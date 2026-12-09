@@ -6,11 +6,11 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 | | |
 |---|---|
-| Hito activo | Propuesta inicial: evaluación, arquitectura, backlog y Linear |
+| Hito activo | Recoger decisiones de negocio (P4) antes de M0 |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
-| Estado | Docs v1.1 listos (crítica Opus aplicada, 24/25). Linear poblado y verificado: 4 proyectos, 13 milestones, 110 historias + 19 decisiones, 158 relaciones ([`linear.md`](linear.md)). PR #1 de docs abierto, sin mergear |
-| Rama | `docs/propuesta-inicial` |
-| Siguiente paso concreto | CEO valida decisiones D1 (vencen 13-dic: DEC-04, DEC-05, DEC-13, DEC-14, TAX-00, DEC-03) → arrancar M0 (DEV-01, DEV-02) |
+| Estado | Docs v1.1 listos (crítica Opus aplicada, 24/25). Linear poblado y verificado ([`linear.md`](linear.md)). PR #1 mergeado (OK del CTO, 9-dic). Formulario de decisiones publicado como artifact privado, esperando respuestas de CEO y contadora |
+| Rama | `docs/formulario-decisiones` |
+| Siguiente paso concreto | Cuando el CTO avise que se llenó: leer respuestas (`db_list` colección `respuestas` del artifact `0cda7972-cda0-439a-af6e-30dc346f6570`), registrarlas en `backlog.md` §P4 y cerrar los issues DEC en Linear. Luego: CEO valida decisiones D1 (vencen 13-dic: DEC-04, DEC-05, DEC-13, DEC-14, TAX-00, DEC-03) → arrancar M0 (DEV-01, DEV-02) |
 
 ## Estado actual
 
@@ -27,6 +27,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | [`backlog.md`](backlog.md) | Backlog final (fuente única para Linear), milestones, decisiones pendientes (§P4) |
 | [`plan-implementacion.md`](plan-implementacion.md) | Plan aprobado por el CTO el 9-dic-2026 |
 | [`linear.md`](linear.md) | Proyectos, documentos y mapa ID → issue de Linear |
+| [`artifacts/decisiones-contadora.html`](artifacts/decisiones-contadora.html) | Formulario de 18 decisiones (todas las de §P4 salvo DEC-15, costos, que es del CEO). Publicado en https://claude.ai/artifact/2b4Khv6L7fLDdEgJzUe4KR (privado; el CTO lo comparte como Contributor). Respuestas en la db del artifact, colección `respuestas`, un documento por ID |
 
 ## Decisiones registradas
 
@@ -37,6 +38,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 9-dic-2026 | Revisión del CEO v2.0 como base del backlog; backlog de la pasante sustituido | Dirección técnica |
 | 9-dic-2026 | Go-live en dos cortes: operativo 28-dic, contable 1-ene-2027 (saldos provisionales + ajuste); corrida en paralelo con asiento resumen diario; regla de corte 20-dic | Propuesta tras crítica adversarial, pendiente de validar con CEO |
 | 9-dic-2026 | Se mantiene CXP-02 en el MVP pese a la crítica (sin pagos, la CxP no sirve desde el 1-ene) | Dirección técnica |
+| 9-dic-2026 | Merge del PR #1 sin CI, con OK explícito del CTO | CTO |
 | 9-dic-2026 | Las decisiones de negocio viven en `backlog.md` §P4 (no en un archivo aparte, para no duplicar) | Dirección técnica |
 
 ## No verificado
