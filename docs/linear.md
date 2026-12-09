@@ -1,0 +1,152 @@
+# Linear — equipo SIS
+
+Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](backlog.md). Creado el 9-dic-2026.
+
+## Proyectos
+
+- [P1](https://linear.app/sistema-contable-sindicato/project/p1-mvp-go-live-28-dic-e47e95a4c9f7)
+- [P2](https://linear.app/sistema-contable-sindicato/project/p2-obligaciones-tesoreria-e-inventario-e8f218e0c674)
+- [P3](https://linear.app/sistema-contable-sindicato/project/p3-planillas-eeff-y-cierre-2b0e07ef6369)
+- [P4](https://linear.app/sistema-contable-sindicato/project/p4-decisiones-de-negocio-contadora-finanzas-c5ce38e70bc9)
+
+## Documentos (en P1, fijados en el Home del equipo)
+
+- [Evaluación contable y financiera](https://linear.app/sistema-contable-sindicato/document/evaluacion-contable-y-financiera-27b9c00bd62b)
+- [Evaluación del backlog (pasante vs CEO vs senior)](https://linear.app/sistema-contable-sindicato/document/evaluacion-del-backlog-pasante-vs-ceo-vs-senior-5c85aa0724cf)
+- [Arquitectura de software](https://linear.app/sistema-contable-sindicato/document/arquitectura-de-software-54600704faeb)
+
+## Mapa ID del backlog → issue Linear
+
+| ID | Issue |
+|---|---|
+| DEV-01 | SIS-2 |
+| DEV-02 | SIS-3 |
+| ROL-01 | SIS-4 |
+| AUD-01 | SIS-5 |
+| PER-01 | SIS-6 |
+| CTB-01 | SIS-7 |
+| CC-01 | SIS-8 |
+| CTB-02 | SIS-9 |
+| NUM-01 | SIS-10 |
+| QA-01 | SIS-11 |
+| UI-01 | SIS-12 |
+| ID-01 | SIS-13 |
+| ID-02 | SIS-14 |
+| CAT-01 | SIS-15 |
+| INV-01 | SIS-16 |
+| AUX-01 | SIS-17 |
+| AUX-02 | SIS-18 |
+| AUX-03 | SIS-19 |
+| AUX-04/05 | SIS-20 |
+| AHO-01 | SIS-21 |
+| AUX-06 | SIS-22 |
+| COM-01 | SIS-23 |
+| NUM-02 | SIS-24 |
+| KAR-01 | SIS-25 |
+| OPE-01 | SIS-26 |
+| OPE-02 | SIS-27 |
+| BAN-01 | SIS-28 |
+| FX-01 | SIS-29 |
+| ARQ-03 | SIS-30 |
+| ARQ-01/02 | SIS-31 |
+| ARQ-04 | SIS-32 |
+| ARQ-05 | SIS-33 |
+| ROL-02 | SIS-34 |
+| REP-01 | SIS-35 |
+| REP-02 | SIS-36 |
+| REP-03 | SIS-37 |
+| REP-04 | SIS-38 |
+| MIG-01 | SIS-39 |
+| MIG-02 | SIS-40 |
+| MIG-03 | SIS-41 |
+| MIG-05 | SIS-42 |
+| DEV-03 | SIS-43 |
+| SEG-03 | SIS-44 |
+| MIG-06 | SIS-45 |
+| CNT-01 | SIS-46 |
+| CAP-01 | SIS-47 |
+| CTB-03 | SIS-48 |
+| CTB-06 | SIS-49 |
+| CXC-01 | SIS-50 |
+| CXC-02 | SIS-51 |
+| CXP-01 | SIS-52 |
+| CXP-02 | SIS-53 |
+| KAR-02 | SIS-54 |
+| MIG-04 | SIS-55 |
+| QA-03 | SIS-56 |
+| IMP-01 | SIS-57 |
+| KAR-03 | SIS-58 |
+| REP-05 | SIS-59 |
+| CXC-03 | SIS-60 |
+| CXC-04 | SIS-61 |
+| CXC-05 | SIS-62 |
+| CXP-03 | SIS-63 |
+| CXP-04 | SIS-64 |
+| SOC-01 | SIS-65 |
+| SOC-02 | SIS-66 |
+| AHO-02 | SIS-67 |
+| AHO-03 | SIS-68 |
+| KAR-04 | SIS-69 |
+| KAR-05 | SIS-70 |
+| ARQ-06 | SIS-71 |
+| QA-02 | SIS-72 |
+| ROL-03 | SIS-73 |
+| APO-01 | SIS-74 |
+| BAN-02 | SIS-75 |
+| BAN-03 | SIS-76 |
+| BAN-04 | SIS-77 |
+| BAN-05 | SIS-78 |
+| CONC-01 | SIS-79 |
+| CTB-04 | SIS-80 |
+| INV-02 | SIS-81 |
+| INV-03 | SIS-82 |
+| EXT-01 | SIS-83 |
+| EXT-02 | SIS-84 |
+| EXT-03 | SIS-85 |
+| EXT-04 | SIS-86 |
+| FX-02 | SIS-87 |
+| PLA-01 | SIS-88 |
+| PLA-02 | SIS-89 |
+| PLA-03 | SIS-90 |
+| ACT-01 | SIS-91 |
+| ACT-02 | SIS-92 |
+| ACT-03 | SIS-93 |
+| EF-01 | SIS-94 |
+| EF-02 | SIS-95 |
+| EF-03 | SIS-96 |
+| EF-04 | SIS-97 |
+| EF-05 | SIS-98 |
+| EF-06 | SIS-99 |
+| EF-07 | SIS-100 |
+| EF-08 | SIS-101 |
+| CC-02 | SIS-102 |
+| QA-04 | SIS-103 |
+| CTB-05 | SIS-104 |
+| COM-02 | SIS-105 |
+| BEN-01 | SIS-106 |
+| DASH-01 | SIS-107 |
+| SEG-01 | SIS-108 |
+| SEG-02 | SIS-109 |
+| SEG-04 | SIS-110 |
+| IMP-02 | SIS-111 |
+| DEC-05 | SIS-112 |
+| DEC-04 | SIS-113 |
+| DEC-13 | SIS-114 |
+| DEC-14 | SIS-115 |
+| TAX-00 | SIS-116 |
+| DEC-03 | SIS-117 |
+| DEC-06 | SIS-118 |
+| DEC-10 | SIS-119 |
+| DEC-18 | SIS-120 |
+| DEC-15 | SIS-121 |
+| DEC-16 | SIS-122 |
+| DEC-07 | SIS-123 |
+| DEC-08 | SIS-124 |
+| DEC-01 | SIS-125 |
+| DEC-02 | SIS-126 |
+| DEC-17 | SIS-127 |
+| DEC-11 | SIS-128 |
+| DEC-12 | SIS-129 |
+| DEC-09 | SIS-130 |
+
+Notas: `save_home_pin` solo admite documentos, por eso los proyectos no están fijados en el Home (se acceden desde el menú del equipo). SIS-1 es el issue de bienvenida de Linear.

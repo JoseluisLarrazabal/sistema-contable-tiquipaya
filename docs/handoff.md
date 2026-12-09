@@ -8,7 +8,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 |---|---|
 | Hito activo | Propuesta inicial: evaluación, arquitectura, backlog y Linear |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
-| Estado | Docs v1.1 (crítica adversarial Opus aplicada: 24 de 25 hallazgos); Linear en población; repo GitHub privado + PR de docs |
+| Estado | Docs v1.1 listos (crítica Opus aplicada, 24/25). Linear poblado y verificado: 4 proyectos, 13 milestones, 110 historias + 19 decisiones, 158 relaciones ([`linear.md`](linear.md)). PR #1 de docs abierto, sin mergear |
 | Rama | `docs/propuesta-inicial` |
 | Siguiente paso concreto | CEO valida decisiones D1 (vencen 13-dic: DEC-04, DEC-05, DEC-13, DEC-14, TAX-00, DEC-03) → arrancar M0 (DEV-01, DEV-02) |
 
@@ -26,6 +26,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | [`arquitectura.md`](arquitectura.md) | Stack, modelo de datos, motor contable, seguridad, migración, costos |
 | [`backlog.md`](backlog.md) | Backlog final (fuente única para Linear), milestones, decisiones pendientes (§P4) |
 | [`plan-implementacion.md`](plan-implementacion.md) | Plan aprobado por el CTO el 9-dic-2026 |
+| [`linear.md`](linear.md) | Proyectos, documentos y mapa ID → issue de Linear |
 
 ## Decisiones registradas
 
