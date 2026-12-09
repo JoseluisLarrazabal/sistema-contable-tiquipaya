@@ -1,0 +1,8 @@
+# Fuentes del cliente: 327 MB, ejecutables del legado, chat con credenciales y datos personales.
+/Documentos sobre los cuales determinar el plan de implementacion del proyct/
+.env*
+!.env.example
+node_modules/
+.next/
+.vercel/
+supabase/.temp/
