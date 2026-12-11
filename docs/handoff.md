@@ -8,9 +8,9 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 |---|---|
 | Hito activo | Arrancar M0 Fundaciones (atrasado: era 9–12 dic) |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
-| Estado | DEV-01, DEV-02 y ROL-01 mergeados (PR #4, #5, #6). PER-01 + NUM-01 en PR: gestiones contiguas de 12 meses calendario, periodos abierto/en revisión/cerrado con `FOR SHARE`, `app.hoy()`, series sin saltos (prueba de 50 sesiones en CI). Revisado por Opus (hallazgos aplicados). AUD-01 en corrección tras review Opus |
-| Rama | `feat/per-num-periodos-correlativos`; luego `feat/aud-01-bitacora` |
-| Siguiente paso concreto | (1) Mergear PER/NUM, luego AUD-01 (rebase sobre `main`; migraciones con versión posterior a la última de `main`; AUD-01 debe enganchar el trigger a `gestion`, `periodo`, `parametro_gestion`, `serie`). (2) CTB-01, CC-01, CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5, Roles). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) Plan de cuentas: esperar exportaciones de la contadora. Bloqueos: DEC-15 costos antes de DEV-03 (~20-dic); fecha de devolución de ahorros 2026 |
+| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01 (PR #4–#7). AUD-01 en PR: bitácora append-only con triggers `ENABLE ALWAYS` en todas las tablas de `app`, `app.auditar_tabla`, `app.fijar_contexto_auditoria`, CON sin ver `usuario_rol`. Revisado por Opus (hallazgos aplicados) |
+| Rama | `feat/aud-01-bitacora` |
+| Siguiente paso concreto | (1) Mergear AUD-01. (2) CTB-01, CC-01, CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) Plan de cuentas: esperar exportaciones de la contadora. Bloqueos: DEC-15 costos antes de DEV-03 (~20-dic); fecha de devolución de ahorros 2026 |
 
 ## Estado actual
 
