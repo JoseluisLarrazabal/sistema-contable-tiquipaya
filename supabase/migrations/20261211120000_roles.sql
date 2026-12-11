@@ -6,43 +6,15 @@
 --   3) insert into app.usuario_rol (org_id, user_id, rol) values ('<org>', '<auth.users.id>', 'ADM');
 -- Desde ahí el ADM asigna roles con public.asignar_rol. Los demás usuarios se crean en Auth (SEG-01).
 
--- Catálogo global de permisos (no por org). Cada historia nueva agrega sus filas en su propia migración.
-create table app.permiso_rol (
-  rol app.rol not null,
-  accion text not null,
-  primary key (rol, accion)
-);
-alter table app.permiso_rol enable row level security;
-grant select on app.permiso_rol to authenticated;
-create policy permiso_rol_select on app.permiso_rol for select to authenticated using (true);
+-- Habilitación de roles por concepto vivirá en CAT-01 (concepto.roles_habilitados, con constraint que limita AUX a ciertas naturalezas);
+-- el control grueso queda como app.exigir_rol(...) en cada RPC.
 
--- AUX (DEC-03): solo hoja, frecuencias, reposición, panters, letreros, emitir y reimprimir.
-insert into app.permiso_rol (rol, accion)
-select r, a
-from unnest(array['venta_hoja', 'cobro_frecuencia', 'cobro_reposicion', 'venta_panter',
-                  'venta_letrero', 'emitir_recibo', 'reimprimir_recibo']) a
-cross join unnest(array['ADM', 'CON', 'AUX']::app.rol[]) r;
-
--- CON y ADM: además, lo que cubrirán las historias posteriores (AUX nunca).
-insert into app.permiso_rol (rol, accion)
-select r, a
-from unnest(array['registrar_egreso', 'registrar_ahorro', 'registrar_compra',
-                  'anular_recibo', 'registrar_ajuste']) a
-cross join unnest(array['ADM', 'CON']::app.rol[]) r;
-
-create function app.exigir_permiso(p_accion text) returns void
-language plpgsql stable security definer set search_path = ''
-as $$
-declare v_rol app.rol := app.rol_actual();
-begin
-  if v_rol is null or not exists (
-    select 1 from app.permiso_rol p where p.rol = v_rol and p.accion = p_accion
-  ) then
-    raise exception 'permiso insuficiente' using errcode = '42501';
-  end if;
-end $$;
-revoke execute on function app.exigir_permiso(text) from public, anon;
-grant execute on function app.exigir_permiso(text) to authenticated;
+-- Trazabilidad: quién creó/desactivó cada fila (sin on delete: el historial no se pierde).
+alter table app.usuario_rol
+  add column creado_por uuid references auth.users (id),
+  add column desactivado_at timestamptz,
+  add column desactivado_por uuid references auth.users (id),
+  add constraint usuario_rol_desactivado_coherente check (activo = (desactivado_at is null));
 
 -- Asigna o cambia el rol de un usuario en la org del ADM. Historial: se desactiva la fila previa, nunca se borra.
 create function public.asignar_rol(p_user_id uuid, p_rol app.rol) returns void
@@ -55,18 +27,23 @@ begin
   perform app.exigir_rol('ADM');
   v_org := app.org_actual();
 
-  if not exists (select 1 from auth.users u where u.id = p_user_id) then
-    raise exception 'usuario inexistente' using errcode = 'P0002';
-  end if;
-
   -- Bloquea los ADM activos de la org: evita que dos llamadas concurrentes dejen la org sin ADM.
   perform 1 from app.usuario_rol where org_id = v_org and rol = 'ADM' and activo for update;
+  -- El llamador pudo ser degradado mientras esperaba el lock.
+  perform app.exigir_rol('ADM');
+
+  -- Anti-captura: solo usuarios sin historial, o cuya última membresía fue de esta org. Un único error para no filtrar existencia.
+  if not exists (select 1 from auth.users u where u.id = p_user_id)
+     or (
+       exists (select 1 from app.usuario_rol ur where ur.user_id = p_user_id)
+       and (select ur.org_id from app.usuario_rol ur where ur.user_id = p_user_id
+            order by ur.created_at desc limit 1) <> v_org
+     ) then
+    raise exception 'usuario no disponible' using errcode = 'P0002';
+  end if;
 
   select * into v_actual from app.usuario_rol ur where ur.user_id = p_user_id and ur.activo;
   if found then
-    if v_actual.org_id <> v_org then
-      raise exception 'el usuario pertenece a otra organización' using errcode = 'P0001';
-    end if;
     if v_actual.rol = p_rol then
       return;
     end if;
@@ -75,10 +52,13 @@ begin
     ) = 1 then
       raise exception 'no se puede quitar el último ADM de la organización' using errcode = 'P0001';
     end if;
-    update app.usuario_rol set activo = false where id = v_actual.id;
+    update app.usuario_rol set activo = false, desactivado_at = now(), desactivado_por = auth.uid()
+    where id = v_actual.id;
   end if;
 
-  insert into app.usuario_rol (org_id, user_id, rol) values (v_org, p_user_id, p_rol);
+  -- clock_timestamp: orden estable del historial aunque haya varias filas en la misma transacción.
+  insert into app.usuario_rol (org_id, user_id, rol, creado_por, created_at)
+  values (v_org, p_user_id, p_rol, auth.uid(), clock_timestamp());
 end $$;
 revoke execute on function public.asignar_rol(uuid, app.rol) from public, anon;
 grant execute on function public.asignar_rol(uuid, app.rol) to authenticated;
@@ -95,6 +75,8 @@ begin
   v_org := app.org_actual();
 
   perform 1 from app.usuario_rol where org_id = v_org and rol = 'ADM' and activo for update;
+  -- El llamador pudo ser degradado mientras esperaba el lock.
+  perform app.exigir_rol('ADM');
 
   select * into v_actual from app.usuario_rol ur
   where ur.user_id = p_user_id and ur.org_id = v_org and ur.activo;
@@ -108,7 +90,8 @@ begin
     raise exception 'no se puede desactivar al último ADM de la organización' using errcode = 'P0001';
   end if;
 
-  update app.usuario_rol set activo = false where id = v_actual.id;
+  update app.usuario_rol set activo = false, desactivado_at = now(), desactivado_por = auth.uid()
+  where id = v_actual.id;
 end $$;
 revoke execute on function public.desactivar_usuario(uuid) from public, anon;
 grant execute on function public.desactivar_usuario(uuid) to authenticated;
