@@ -5,7 +5,7 @@
 | Responsable | CTO (reasignado desde Anett, 10-dic-2026) |
 | Prepara | QUIVO (dirección técnica). **Aprueba**: la contadora, que firma los EEFF. Primer revisor: CEO (Área Empresarial y Financiera) |
 | Meta | Aprobado el **20-dic-2026**, para abrir 2027 directamente en v1 |
-| Estado | Esperando exportaciones del sistema actual (paso 1) |
+| Estado | **En pausa** (10-dic, CTO): el cliente entrega sus datos al final. Las fechas de abajo quedan sin efecto y se recalculan desde la entrega (unos 8 días hasta la aprobación). Rige el plan B: 2027 arranca en v0 y pasa a v1 con CTB-07 |
 
 ## Objetivo
 

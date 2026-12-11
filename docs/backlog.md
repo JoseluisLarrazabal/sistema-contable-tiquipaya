@@ -41,6 +41,8 @@
 2. **Corte contable** (apertura con fecha 1-ene-2027): se registra cuando la contadora entrega los saldos **conciliados** al 31-dic (primeros días de enero, DEC-02). Apertura provisional solo si ella la autoriza. Mientras tanto el sistema actual recibe el asiento resumen diario (REP-05).
 3. **Plan v1** (propuesta QUIVO, DEC-01): si la contadora lo aprueba antes del **20-dic**, la apertura 2027 va en v1. Si no, 2027 arranca en v0 y se pasa a v1 al inicio de un mes con un asiento de traspaso por tabla de equivalencias (CTB-07). Ningún asiento registrado se reescribe.
 
+**Datos reales al final** (CTO, 10-dic): el desarrollo no espera ni carga datos del cliente; se prueba con datos ficticios. MIG-01/02/03/05/06, la carga del plan v0 y CTB-03 se ejecutan cuando el cliente entregue. Los importadores sí se construyen antes. Sin socios, vehículos, saldos de ahorro y correlativos cargados no hay corte operativo: la fecha de entrega condiciona el 28-dic.
+
 **Regla de corte**: si al **20-dic** la contadora no validó las cuentas v0 de la ventanilla, el 28-dic arranca solo con registro operativo y los asientos se generan al validarse (las operaciones quedan con ID único, pendientes de contabilizar una sola vez). El corte operativo no se mueve por el plan de cuentas.
 
 **Capacidad**: ver totales al pie de cada milestone. Ya se recortó del MVP: QA-02, ROL-03, APO-01 (a F2-A) y CTB-04 (a F2-B). Si M1 se atrasa, el siguiente recorte es AUX-02 (si DEC-03 no llega el 13-dic) y QA-03. Nunca se recorta M0. El 24 y 25-dic no se cuentan como días hábiles.
