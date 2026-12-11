@@ -34,7 +34,9 @@ done
 wait
 ok=$(cat "$OUT"/*.res | grep -c '^ok$' || true)
 activos=$(q -c "select count(*) from app.plan_cuentas where org_id='$ORG' and vigente_desde is not null")
-if [ "$ok" = 1 ] && [ "$activos" = 1 ]; then
+# El perdedor debe recibir el rechazo de la regla (con el lock), no un choque del índice único.
+regla=$(cat "$OUT"/*.err | grep -c 'la vigencia debe ser posterior' || true)
+if [ "$ok" = 1 ] && [ "$activos" = 1 ] && [ "$regla" = 1 ]; then
   echo "OK: dos activaciones simultáneas con la misma fecha -> una gana, una rechazada"
 else
   echo "FALLO: exitosas=$ok activos=$activos"; cat "$OUT"/*.err; exit 1
