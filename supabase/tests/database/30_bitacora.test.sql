@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(29);
 
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
@@ -55,6 +55,14 @@ select throws_ok($$update app.audit_log set motivo = 'x'$$, '42501', 'la bitáco
 select throws_ok($$delete from app.audit_log$$, '42501', 'la bitácora es append-only', 'postgres no borra de la bitácora');
 select throws_ok($$truncate app.audit_log$$, '42501', 'la bitácora es append-only', 'postgres no vacía la bitácora');
 
+select throws_ok($$truncate app.usuario_rol$$, '42501', null, 'TRUNCATE de una tabla auditada falla');
+select throws_ok($$truncate app.org cascade$$, '42501', null, 'TRUNCATE de app.org falla');
+update app.usuario_rol set rol = rol where id = '11111111-0000-0000-0000-000000000001';
+select is_empty($$select 1 from app.audit_log where accion = 'UPDATE' and registro_id = '11111111-0000-0000-0000-000000000001'$$,
+  'UPDATE sin cambios no escribe fila de bitácora');
+select throws_ok($$update app.usuario_rol set org_id = 'bbbbbbbb-0000-0000-0000-000000000001' where id = '11111111-0000-0000-0000-000000000003'$$,
+  '42501', 'no se puede cambiar de organización', 'cambiar org_id de una fila auditada falla');
+
 -- ADM A.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
@@ -73,6 +81,8 @@ select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-0000000
 select ok((select count(*) from public.v_bitacora) > 0, 'CON A: ve la bitácora');
 select is_empty($$select 1 from public.v_bitacora where org_id = 'bbbbbbbb-0000-0000-0000-000000000001'$$,
   'CON A: no ve filas de la org B');
+select is_empty($$select 1 from public.v_bitacora where tabla = 'usuario_rol'$$,
+  'CON A: no ve cambios de usuario_rol (RLS más estricta que CON)');
 
 -- AUX A.
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000d","role":"authenticated"}', true);
@@ -80,6 +90,7 @@ select is_empty($$select 1 from public.v_bitacora$$, 'AUX A: no ve nada');
 
 -- ADM B solo ve lo suyo.
 select set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+select ok((select count(*) from public.v_bitacora) > 0, 'ADM B: ve su bitácora');
 select is_empty($$select 1 from public.v_bitacora where org_id <> 'bbbbbbbb-0000-0000-0000-000000000001'$$,
   'ADM B: solo filas de su org');
 
@@ -87,6 +98,28 @@ select is_empty($$select 1 from public.v_bitacora where org_id <> 'bbbbbbbb-0000
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select throws_ok($$select * from public.v_bitacora$$, '42501', null, 'anon no lee v_bitacora');
+
+-- Autocambio (como dueño con claims): se registra el rol anterior, no el posterior. Contexto con autorizado_por.
+reset role;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000d","role":"authenticated"}', true);
+select app.fijar_contexto_auditoria('autoascenso de prueba', 'a0000000-0000-0000-0000-00000000000a');
+update app.usuario_rol set rol = 'CON' where id = '11111111-0000-0000-0000-000000000003';
+select results_eq(
+  $$select rol::text, antes ->> 'rol', despues ->> 'rol', motivo, autorizado_por from app.audit_log
+    where registro_id = '11111111-0000-0000-0000-000000000003' and accion = 'UPDATE'$$,
+  $$values ('AUX', 'AUX', 'CON', 'autoascenso de prueba', 'a0000000-0000-0000-0000-00000000000a'::uuid)$$,
+  'autocambio registra el rol anterior y autorizado_por');
+
+-- Guardas estructurales.
+select is_empty(
+  $$select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'app' and c.relkind in ('r', 'p') and c.relname <> 'audit_log'
+      and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid
+        and t.tgfoid = 'app.auditar'::regproc and t.tgenabled = 'A')$$,
+  'toda tabla de app (salvo audit_log) tiene trigger app.auditar ENABLE ALWAYS');
+select ok(not has_function_privilege('authenticated', 'app.auditar()', 'execute'), 'authenticated no ejecuta app.auditar');
+select ok(not has_function_privilege('authenticated', 'app.auditar_tabla(regclass, text)', 'execute'), 'authenticated no ejecuta app.auditar_tabla');
+select ok(not has_function_privilege('authenticated', 'app.fijar_contexto_auditoria(text, uuid)', 'execute'), 'authenticated no ejecuta app.fijar_contexto_auditoria');
 
 select * from finish();
 rollback;
