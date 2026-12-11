@@ -6,8 +6,8 @@ create table app.centro_costo (
   org_id uuid not null references app.org (id),
   codigo text not null check (codigo ~ '^[A-Za-z0-9_-]{1,20}$'),
   nombre text not null check (btrim(nombre) <> ''),
-  vigente_desde date not null,
-  vigente_hasta date,
+  vigente_desde date not null check (isfinite(vigente_desde)),
+  vigente_hasta date check (isfinite(vigente_hasta)),
   created_at timestamptz not null default now(),
   check (vigente_hasta is null or vigente_hasta >= vigente_desde),
   unique (org_id, codigo),
@@ -48,6 +48,9 @@ begin
   if p_codigo is null or p_codigo !~ '^[A-Za-z0-9_-]{1,20}$' or coalesce(btrim(p_nombre), '') = '' then
     raise exception 'fondo inválido: código alfanumérico (máx. 20) y nombre requeridos' using errcode = 'P0001';
   end if;
+  if p_vigente_desde is not null and not isfinite(p_vigente_desde) then
+    raise exception 'la fecha de inicio debe ser finita' using errcode = 'P0001';
+  end if;
   select * into v_c from app.centro_costo c where c.org_id = v_org and c.codigo = p_codigo for update;
   if found then
     if p_vigente_desde is not null and p_vigente_desde <> v_c.vigente_desde then
@@ -66,7 +69,8 @@ exception when unique_violation then
   raise exception 'ya existe un fondo con código %', p_codigo using errcode = 'P0001';
 end $$;
 
--- Cierra la vigencia. Un fondo ya cerrado solo puede extenderse; no se reabre ni se acorta (la historia ya lo usó).
+-- Cierra la vigencia, o mueve un cierre ya puesto (más tarde o más temprano); no se reabre a null.
+-- CTB-02 agrega el rechazo si el cambio deja líneas de asiento fuera de vigencia.
 create function public.cerrar_centro_costo(p_id uuid, p_vigente_hasta date, p_motivo text) returns void
 language plpgsql security definer set search_path = ''
 as $$
@@ -75,7 +79,7 @@ declare
   v_c app.centro_costo;
 begin
   perform app.exigir_rol('ADM', 'CON');
-  if p_vigente_hasta is null or coalesce(btrim(p_motivo), '') = '' then
+  if p_vigente_hasta is null or not isfinite(p_vigente_hasta) or coalesce(btrim(p_motivo), '') = '' then
     raise exception 'cerrar un fondo requiere fecha y motivo' using errcode = 'P0001';
   end if;
   select * into v_c from app.centro_costo c where c.id = p_id and c.org_id = v_org for update;
@@ -84,9 +88,6 @@ begin
   end if;
   if p_vigente_hasta < v_c.vigente_desde then
     raise exception 'la fecha de cierre es anterior al inicio de vigencia' using errcode = 'P0001';
-  end if;
-  if v_c.vigente_hasta is not null and p_vigente_hasta <= v_c.vigente_hasta then
-    raise exception 'el fondo ya está cerrado al %', v_c.vigente_hasta using errcode = 'P0001';
   end if;
   perform app.fijar_contexto_auditoria(btrim(p_motivo));
   update app.centro_costo set vigente_hasta = p_vigente_hasta where id = v_c.id;

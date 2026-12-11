@@ -11,7 +11,7 @@ create table app.plan_cuentas (
   org_id uuid not null references app.org (id),
   codigo text not null check (codigo ~ '^[A-Za-z0-9_-]{1,20}$'), -- 'v0', 'v1'
   nombre text not null check (btrim(nombre) <> ''),
-  vigente_desde date check (extract(day from vigente_desde) = 1), -- null = borrador
+  vigente_desde date check (isfinite(vigente_desde) and extract(day from vigente_desde) = 1), -- null = borrador
   activado_por uuid references auth.users (id),
   created_at timestamptz not null default now(),
   check ((vigente_desde is null) = (activado_por is null)),
@@ -39,18 +39,29 @@ create table app.cuenta (
   activa boolean not null default true,
   created_at timestamptz not null default now(),
   unique (org_id, plan_id, codigo),
+  unique (org_id, id),
   unique (org_id, plan_id, id), -- destino de la FK del padre: hijo, padre y plan comparten org y plan
   foreign key (org_id, plan_id) references app.plan_cuentas (org_id, id),
   foreign key (org_id, plan_id, padre_id) references app.cuenta (org_id, plan_id, id)
 );
 
--- El plan activo no cambia su fecha de vigencia.
+-- Código del padre: el prefijo del código en el nivel anterior (null en el nivel 1).
+create function app.codigo_padre(p_codigo text) returns text
+language sql immutable set search_path = ''
+as $$ select case length(p_codigo) when 1 then null when 2 then left(p_codigo, 1) when 3 then left(p_codigo, 2)
+                                   when 5 then left(p_codigo, 3) else left(p_codigo, 5) end $$;
+revoke execute on function app.codigo_padre(text) from public, anon, authenticated;
+
+-- El plan activo no cambia su fecha de vigencia; solo vuelve a borrador (null) si es el último plan activo.
 create function app.plan_cuentas_validar() returns trigger
 language plpgsql set search_path = ''
 as $$
 begin
   if old.vigente_desde is not null and new.vigente_desde is distinct from old.vigente_desde then
-    raise exception 'la vigencia de un plan activo no cambia' using errcode = 'P0001';
+    if new.vigente_desde is not null or exists (
+         select 1 from app.plan_cuentas p where p.org_id = old.org_id and p.vigente_desde > old.vigente_desde) then
+      raise exception 'la vigencia de un plan activo no cambia' using errcode = 'P0001';
+    end if;
   end if;
   return new;
 end $$;
@@ -65,7 +76,6 @@ language plpgsql set search_path = ''
 as $$
 declare
   v_activo boolean;
-  v_largo int;
   v_prefijo text;
   v_padre app.cuenta;
 begin
@@ -91,9 +101,7 @@ begin
   end if;
 
   -- El padre es el prefijo del código en el nivel anterior y debe existir.
-  v_largo := length(new.codigo);
-  v_prefijo := case v_largo when 1 then null when 2 then left(new.codigo, 1) when 3 then left(new.codigo, 2)
-                            when 5 then left(new.codigo, 3) else left(new.codigo, 5) end;
+  v_prefijo := app.codigo_padre(new.codigo);
   if v_prefijo is null then
     new.padre_id := null;
   else
@@ -105,7 +113,8 @@ begin
     if v_padre.imputable then
       raise exception 'la cuenta % es imputable y no admite subcuentas', v_padre.codigo using errcode = 'P0001';
     end if;
-    if v_padre.clase <> new.clase then
+    -- La raíz puede agrupar clases (p. ej. «7 Otros» con ingresos y gastos); desde el nivel 2 la clase se hereda.
+    if length(v_padre.codigo) > 1 and v_padre.clase <> new.clase then
       raise exception 'la clase de % debe ser la de su padre %', new.codigo, v_padre.codigo using errcode = 'P0001';
     end if;
     if new.activa and not v_padre.activa then
@@ -115,7 +124,7 @@ begin
   end if;
 
   if tg_op = 'UPDATE' then
-    if (new.imputable and not old.imputable or new.clase <> old.clase)
+    if (new.imputable and not old.imputable or new.clase <> old.clase and length(new.codigo) > 1)
        and exists (select 1 from app.cuenta h where h.padre_id = new.id) then
       raise exception 'la cuenta % tiene subcuentas: no puede ser imputable ni cambiar de clase', new.codigo using errcode = 'P0001';
     end if;
@@ -206,7 +215,8 @@ exception when unique_violation then
 end $$;
 
 -- Valida TODAS las filas y devuelve todos los problemas. Con p_aplicar y sin errores, reemplaza las cuentas del borrador.
--- Fila: {codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar?, moneda?, rubro_eeff?, padre?}.
+-- Fila: {codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar?, moneda?, rubro_eeff?, padre?, nivel?, activa?};
+-- cualquier otra clave es un error de fila.
 create function public.importar_plan_cuentas(p_plan_id uuid, p_filas jsonb, p_aplicar boolean default false)
 returns table (fila int, codigo text, error text)
 language plpgsql security definer set search_path = ''
@@ -220,8 +230,11 @@ declare
   v_cod text;
   v_pref text;
   v_p jsonb;
-  v_largo int;
+  v_k text;
+  v_clase text;
   v_n int;
+  v_permitidas text[] := array['codigo', 'nombre', 'naturaleza', 'clase', 'imputable', 'requiere_auxiliar', 'moneda',
+                               'rubro_eeff', 'padre', 'nivel', 'activa'];
 begin
   perform app.exigir_rol('ADM', 'CON');
   v_plan := app.bloquear_plan(p_plan_id);
@@ -231,8 +244,8 @@ begin
   if p_filas is null or jsonb_typeof(p_filas) <> 'array' or jsonb_array_length(p_filas) = 0 then
     raise exception 'el contenido debe ser una lista no vacía de cuentas' using errcode = 'P0001';
   end if;
-  if jsonb_array_length(p_filas) > 5000 then
-    raise exception 'máximo 5000 filas por importación' using errcode = 'P0001';
+  if jsonb_array_length(p_filas) > 2000 then
+    raise exception 'máximo 2000 filas por importación' using errcode = 'P0001';
   end if;
 
   -- Pasada 1: campos de cada fila.
@@ -242,6 +255,9 @@ begin
       v_e := app.fila_error(v_e, v_i, null, 'la fila no es un objeto');
       continue;
     end if;
+    for v_k in select k from jsonb_object_keys(v_j) k where k <> all (v_permitidas) order by k loop
+      v_e := app.fila_error(v_e, v_i, null, 'clave desconocida: ' || v_k);
+    end loop;
     v_cod := case when jsonb_typeof(v_j -> 'codigo') = 'string' then v_j ->> 'codigo' end;
     if v_cod is null then
       v_e := app.fila_error(v_e, v_i, null, 'codigo faltante o no es texto');
@@ -256,10 +272,10 @@ begin
                        array['deudora', 'acreedora']) is null then
       v_e := app.fila_error(v_e, v_i, v_cod, 'naturaleza inválida (deudora | acreedora)');
     end if;
-    if app.enum_o_null(case when jsonb_typeof(v_j -> 'clase') = 'string' then v_j ->> 'clase' end,
-                       array['activo', 'pasivo', 'patrimonio', 'ingreso', 'gasto']) is null then
+    v_clase := app.enum_o_null(case when jsonb_typeof(v_j -> 'clase') = 'string' then v_j ->> 'clase' end,
+                               array['activo', 'pasivo', 'patrimonio', 'ingreso', 'gasto']);
+    if v_clase is null then
       v_e := app.fila_error(v_e, v_i, v_cod, 'clase inválida (activo | pasivo | patrimonio | ingreso | gasto)');
-      v_cod := null; -- sin clase válida no se compara con el padre
     end if;
     if jsonb_typeof(v_j -> 'imputable') is distinct from 'boolean' then
       v_e := app.fila_error(v_e, v_i, v_cod, 'imputable faltante o no booleano');
@@ -273,10 +289,19 @@ begin
     if v_j ? 'rubro_eeff' and jsonb_typeof(v_j -> 'rubro_eeff') not in ('string', 'null') then
       v_e := app.fila_error(v_e, v_i, v_cod, 'rubro_eeff no es texto');
     end if;
+    if v_j ? 'activa' and jsonb_typeof(v_j -> 'activa') <> 'boolean' then
+      v_e := app.fila_error(v_e, v_i, v_cod, 'activa no booleano');
+    end if;
+    if v_j ? 'nivel' then
+      if jsonb_typeof(v_j -> 'nivel') <> 'number' then
+        v_e := app.fila_error(v_e, v_i, v_cod, 'nivel no es un número');
+      elsif v_cod is not null and (v_j ->> 'nivel')::numeric <>
+            (case length(v_cod) when 1 then 1 when 2 then 2 when 3 then 3 when 5 then 4 else 5 end) then
+        v_e := app.fila_error(v_e, v_i, v_cod, 'nivel no coincide con el del código');
+      end if;
+    end if;
     if v_cod is not null and v_j ? 'padre' and jsonb_typeof(v_j -> 'padre') <> 'null'
-       and (jsonb_typeof(v_j -> 'padre') <> 'string' or v_j ->> 'padre' is distinct from
-            (case length(v_cod) when 1 then null when 2 then left(v_cod, 1) when 3 then left(v_cod, 2)
-                                when 5 then left(v_cod, 3) else left(v_cod, 5) end)) then
+       and (jsonb_typeof(v_j -> 'padre') <> 'string' or v_j ->> 'padre' is distinct from app.codigo_padre(v_cod)) then
       v_e := app.fila_error(v_e, v_i, v_cod, 'padre no coincide con el prefijo del código');
     end if;
 
@@ -285,27 +310,35 @@ begin
         v_e := app.fila_error(v_e, v_i, v_cod, format('codigo duplicado (ya en la fila %s)', v_validas -> v_cod ->> 'fila'));
       else
         v_validas := v_validas || jsonb_build_object(v_cod, jsonb_build_object(
-          'fila', v_i, 'clase', v_j ->> 'clase', 'imputable', v_j -> 'imputable'));
+          'fila', v_i, 'clase', v_clase, 'imputable', v_j -> 'imputable',
+          'activa', case when jsonb_typeof(v_j -> 'activa') = 'boolean' then v_j -> 'activa' else 'true'::jsonb end));
       end if;
     end if;
   end loop;
 
-  -- Pasada 2: relaciones. Cada fila válida y primera aparición de su código.
+  -- Pasada 2: relaciones. Cada fila de código válido y primera aparición.
   for v_i in 1 .. jsonb_array_length(p_filas) loop
     v_j := p_filas -> (v_i - 1);
     continue when jsonb_typeof(v_j) <> 'object' or jsonb_typeof(v_j -> 'codigo') <> 'string';
     v_cod := v_j ->> 'codigo';
     continue when v_cod !~ '^[0-9]+$' or length(v_cod) not in (1, 2, 3, 5, 7);
     continue when (v_validas -> v_cod ->> 'fila') is distinct from v_i::text;
-    v_largo := length(v_cod);
-    if v_largo > 1 then
-      v_pref := case v_largo when 2 then left(v_cod, 1) when 3 then left(v_cod, 2) when 5 then left(v_cod, 3) else left(v_cod, 5) end;
+    v_pref := app.codigo_padre(v_cod);
+    if v_pref is not null then
       v_p := v_validas -> v_pref;
       if v_p is null then
         v_e := app.fila_error(v_e, v_i, v_cod, format('falta la cuenta padre %s', v_pref));
       else
-        if v_p ->> 'clase' is distinct from v_j ->> 'clase' then
+        -- Como en el trigger: bajo la raíz la clase puede variar. Una clase inválida ya tiene su propio error.
+        v_clase := case when jsonb_typeof(v_j -> 'clase') = 'string' then v_j ->> 'clase' end;
+        if length(v_pref) > 1 and v_p ->> 'clase' is not null
+           and app.enum_o_null(v_clase, array['activo', 'pasivo', 'patrimonio', 'ingreso', 'gasto']) is not null
+           and v_p ->> 'clase' <> v_clase then
           v_e := app.fila_error(v_e, v_i, v_cod, format('la clase difiere de la del padre %s', v_pref));
+        end if;
+        if v_p -> 'activa' = 'false'
+           and coalesce(case when jsonb_typeof(v_j -> 'activa') = 'boolean' then v_j -> 'activa' end, 'true'::jsonb) = 'true' then
+          v_e := app.fila_error(v_e, v_i, v_cod, format('una cuenta activa no puede colgar de la cuenta inactiva %s', v_pref));
         end if;
         if v_p -> 'imputable' = 'true' then
           v_e := app.fila_error(v_e, (v_p ->> 'fila')::int, v_pref, format('imputable con subcuentas (%s)', v_cod));
@@ -316,13 +349,17 @@ begin
 
   if p_aplicar and jsonb_array_length(v_e) = 0 then
     -- Reemplazo atómico del borrador; por nivel para que el padre exista cuando entra el hijo.
-    delete from app.cuenta c where c.org_id = v_org and c.plan_id = p_plan_id;
+    begin
+      delete from app.cuenta c where c.org_id = v_org and c.plan_id = p_plan_id;
+    exception when foreign_key_violation then
+      raise exception 'el borrador ya está en uso por reglas o equivalencias; no se puede reimportar' using errcode = 'P0001';
+    end;
     foreach v_n in array array[1, 2, 3, 5, 7] loop
-      insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff)
+      insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff, activa)
       select v_org, p_plan_id, f ->> 'codigo', btrim(f ->> 'nombre'),
              (f ->> 'naturaleza')::app.naturaleza_cuenta, (f ->> 'clase')::app.clase_cuenta,
              (f ->> 'imputable')::boolean, coalesce((f ->> 'requiere_auxiliar')::boolean, false),
-             coalesce(f ->> 'moneda', 'BOB'), nullif(btrim(f ->> 'rubro_eeff'), '')
+             coalesce(f ->> 'moneda', 'BOB'), nullif(btrim(f ->> 'rubro_eeff'), ''), coalesce((f ->> 'activa')::boolean, true)
       from jsonb_array_elements(p_filas) f
       where length(f ->> 'codigo') = v_n;
     end loop;
@@ -335,16 +372,15 @@ begin
 end $$;
 
 -- Crea una cuenta, o la edita si el código ya existe en el plan. En un plan activo (agregar subcuentas)
--- una cuenta existente solo cambia nombre y rubro de EEFF.
+-- una cuenta existente solo cambia nombre y rubro de EEFF (lo hace cumplir el trigger).
 create function public.guardar_cuenta(
   p_plan_id uuid, p_codigo text, p_nombre text, p_naturaleza text, p_clase text, p_imputable boolean,
-  p_requiere_auxiliar boolean default false, p_moneda text default 'BOB', p_rubro_eeff text default null
+  p_requiere_auxiliar boolean, p_moneda text, p_rubro_eeff text
 ) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
-  v_plan app.plan_cuentas;
   v_c app.cuenta;
   v_id uuid;
 begin
@@ -358,7 +394,7 @@ begin
      or (p_rubro_eeff is not null and btrim(p_rubro_eeff) = '') then
     raise exception 'datos de cuenta inválidos' using errcode = 'P0001';
   end if;
-  v_plan := app.bloquear_plan(p_plan_id);
+  perform app.bloquear_plan(p_plan_id);
 
   select * into v_c from app.cuenta c where c.org_id = v_org and c.plan_id = p_plan_id and c.codigo = p_codigo for update;
   if not found then
@@ -369,10 +405,6 @@ begin
     return v_id;
   end if;
 
-  if v_plan.vigente_desde is not null and (v_c.naturaleza::text, v_c.clase::text, v_c.imputable, v_c.requiere_auxiliar, v_c.moneda)
-       is distinct from (p_naturaleza, p_clase, p_imputable, p_requiere_auxiliar, p_moneda) then
-    raise exception 'en un plan activo solo se modifican nombre y rubro de EEFF' using errcode = 'P0001';
-  end if;
   update app.cuenta set nombre = btrim(p_nombre), naturaleza = p_naturaleza::app.naturaleza_cuenta,
     clase = p_clase::app.clase_cuenta, imputable = p_imputable, requiere_auxiliar = p_requiere_auxiliar,
     moneda = p_moneda, rubro_eeff = p_rubro_eeff
@@ -419,7 +451,7 @@ declare
   v_sin_hijos text;
 begin
   perform app.exigir_rol('ADM', 'CON');
-  if p_vigente_desde is null or extract(day from p_vigente_desde) <> 1 then
+  if p_vigente_desde is null or not isfinite(p_vigente_desde) or extract(day from p_vigente_desde) <> 1 then
     raise exception 'el plan rige desde el primer día de un mes' using errcode = 'P0001';
   end if;
   -- Dos activaciones simultáneas de planes distintos no pueden saltarse el orden de vigencias.
@@ -444,11 +476,42 @@ begin
   update app.plan_cuentas set vigente_desde = p_vigente_desde, activado_por = auth.uid() where id = p_plan_id;
 end $$;
 
+-- Devuelve a borrador el último plan activo (el de mayor vigencia). CTB-02 agrega el rechazo si hay asientos que lo usan.
+create function public.desactivar_plan(p_plan_id uuid, p_motivo text) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_plan app.plan_cuentas;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  if coalesce(btrim(p_motivo), '') = '' then
+    raise exception 'desactivar un plan requiere motivo' using errcode = 'P0001';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('plan_cuentas:' || v_org::text, 0));
+  v_plan := app.bloquear_plan(p_plan_id);
+  if v_plan.vigente_desde is null then
+    raise exception 'el plan ya es borrador' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde > v_plan.vigente_desde) then
+    raise exception 'solo se desactiva el último plan activo' using errcode = 'P0001';
+  end if;
+  perform app.fijar_contexto_auditoria(btrim(p_motivo));
+  update app.plan_cuentas set vigente_desde = null, activado_por = null where id = p_plan_id;
+end $$;
+
 create view public.v_planes with (security_invoker = true) as
-  select id, codigo, nombre, vigente_desde,
-         case when vigente_desde is null then 'borrador' else 'activo' end as estado,
-         activado_por, created_at
-  from app.plan_cuentas;
+  -- La fecha de hoy sale de la zona de la org (app.org); app.hoy() no es ejecutable por authenticated.
+  select p.id, p.codigo, p.nombre, p.vigente_desde,
+         case when p.vigente_desde is null then 'borrador'
+              when p.vigente_desde > h.hoy then 'futuro'
+              when p.vigente_desde = (select max(q.vigente_desde) from app.plan_cuentas q
+                                      where q.org_id = p.org_id and q.vigente_desde <= h.hoy) then 'vigente'
+              else 'reemplazado' end as estado,
+         p.activado_por, p.created_at
+  from app.plan_cuentas p
+  join app.org o on o.id = p.org_id
+  cross join lateral (select (now() at time zone o.zona_horaria)::date as hoy) h;
 create view public.v_cuentas with (security_invoker = true) as
   select id, plan_id, codigo, nombre, nivel, padre_id, naturaleza, clase, imputable, requiere_auxiliar,
          moneda, rubro_eeff, activa
@@ -461,12 +524,14 @@ revoke execute on function
   public.importar_plan_cuentas(uuid, jsonb, boolean),
   public.guardar_cuenta(uuid, text, text, text, text, boolean, boolean, text, text),
   public.cambiar_estado_cuenta(uuid, boolean, text),
-  public.activar_plan(uuid, date)
+  public.activar_plan(uuid, date),
+  public.desactivar_plan(uuid, text)
 from public, anon;
 grant execute on function
   public.crear_plan(text, text),
   public.importar_plan_cuentas(uuid, jsonb, boolean),
   public.guardar_cuenta(uuid, text, text, text, text, boolean, boolean, text, text),
   public.cambiar_estado_cuenta(uuid, boolean, text),
-  public.activar_plan(uuid, date)
+  public.activar_plan(uuid, date),
+  public.desactivar_plan(uuid, text)
 to authenticated;

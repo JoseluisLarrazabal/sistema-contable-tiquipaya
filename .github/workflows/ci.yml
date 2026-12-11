@@ -29,5 +29,6 @@ jobs:
       - run: supabase db start
       - run: supabase test db
       - run: bash supabase/tests/concurrencia_correlativos.sh
+      - run: bash supabase/tests/concurrencia_plan.sh
       - run: supabase db lint --fail-on warning
       - run: supabase issues --type security --fail-on warning

@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(31);
 
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
@@ -39,6 +39,8 @@ select throws_ok($$select public.guardar_centro_costo('F02', ' ', '2026-01-01')$
 reset role;
 select throws_ok($$update app.centro_costo set codigo = 'ZZ' where codigo = 'F01' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'P0001', null, 'código inmutable');
 select throws_ok($$update app.centro_costo set vigente_hasta = '2025-12-31' where codigo = 'F01' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, '23514', null, 'vigente_hasta < desde rechazado por constraint');
+select throws_ok($$update app.centro_costo set vigente_hasta = 'infinity' where codigo = 'F01' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, '23514', null, 'vigente_hasta infinito rechazado por constraint');
+select throws_ok($$insert into app.centro_costo (org_id, codigo, nombre, vigente_desde) values ('aaaaaaaa-0000-0000-0000-000000000001', 'FI', 'x', '-infinity')$$, '23514', null, 'vigente_desde infinito rechazado por constraint');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000c","role":"authenticated"}';
 
@@ -46,7 +48,11 @@ select throws_ok($$select public.cerrar_centro_costo((select id from public.v_ce
 select throws_ok($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F01'), '2026-06-30', '')$$, 'P0001', null, 'cierre sin motivo');
 select throws_ok($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F01'), null, 'x')$$, 'P0001', null, 'cierre sin fecha');
 select lives_ok($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F01'), '2026-06-30', 'proyecto terminado')$$, 'cierra con motivo');
-select throws_ok($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F01'), '2026-03-31', 'acortar')$$, 'P0001', null, 'no se acorta un cierre');
+select lives_ok($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F01'), '2026-03-31', 'acortar')$$, 'sí se acorta un cierre ya puesto');
+select throws_ok($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F01'), '2025-12-31', 'acortar de más')$$, 'P0001', null, 'acortar no baja de vigente_desde');
+select throws_ok($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F01'), 'infinity', 'x')$$, 'P0001', null, 'cierre infinito rechazado');
+select throws_ok($$select public.guardar_centro_costo('F03', 'x', 'infinity')$$, 'P0001', null, 'inicio infinito rechazado');
+select throws_ok($$select public.guardar_centro_costo('F03', 'x', '-infinity')$$, 'P0001', null, 'inicio -infinity rechazado');
 select lives_ok($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F01'), '2026-12-31', 'prórroga')$$, 'sí se extiende');
 select throws_ok($$select public.cerrar_centro_costo((select id from b_fondo), '2026-06-30', 'x')$$, 'P0002', null, 'fondo de otra org (id real de B)');
 select throws_ok($$select public.cerrar_centro_costo('00000000-0000-0000-0000-000000000000', '2026-06-30', 'x')$$, 'P0002', null, 'fondo inexistente');
