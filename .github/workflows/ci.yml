@@ -28,3 +28,5 @@ jobs:
           version: 3.5.0
       - run: supabase db start
       - run: supabase test db
+      - run: supabase db lint --fail-on warning
+      - run: supabase issues --type security --fail-on warning

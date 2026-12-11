@@ -128,6 +128,12 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 - **Funciones `SECURITY DEFINER`**: se saltan la RLS, así que cada una (1) deriva la org de `usuario_rol` vía `auth.uid()` y nunca la acepta del payload; (2) verifica que todo ID recibido pertenezca a esa org (además de las FK compuestas); (3) fija `SET search_path = ''` y usa nombres calificados; (4) `REVOKE EXECUTE … FROM public, anon` y `GRANT` solo a `authenticated`. Advisor de seguridad de Supabase en CI.
 - RLS en todas las tablas: `org_id` del usuario + rol. AUX solo lee lo mínimo para vender (búsqueda de socio, vehículo, concepto, tarifa) y sus propios recibos.
 - `service_role` nunca llega al navegador; solo migraciones y tareas de respaldo.
+- **Convenciones de DEV-02** (protegidas por pruebas pgTAP «guarda» que fallan en CI):
+  - Tablas solo en `app` (no expuesto). En `public` solo vistas `security_invoker` y funciones RPC; ninguna tabla ni vista materializada.
+  - `anon` sin acceso a nada; `authenticated` sin INSERT/UPDATE/DELETE/TRUNCATE en tablas ni vistas: toda escritura va por RPC `SECURITY DEFINER` con dueño `postgres`, `search_path = ''` y control con `app.exigir_rol(...)`.
+  - Ninguna función de `public` recibe un parámetro de organización: la org sale de `app.org_actual()`.
+  - Todo cambio de esquema va por migración. Nada se crea desde Studio, porque esos objetos quedan con dueño `supabase_admin` y sus privilegios por defecto dan acceso a `anon`.
+  - Decisiones conscientes, a revisar si cambia el negocio: una sola membresía activa por usuario (un profesional externo con varias orgs exigiría elegir la org en el servidor, nunca desde el cliente); solo ADM lee `usuario_rol` (las pantallas de «quién registró» usarán una RPC); `usuario_rol.user_id` sin `on delete`: los usuarios se desactivan, no se borran.
 - Datos personales (CI, nombres): acceso por rol; exportaciones registradas en bitácora.
 - Respaldos (DEC-11): backups diarios de Supabase (plan Pro, retención corta) + `pg_dump` diario cifrado a almacenamiento externo con **retención ≥ 5 años**; después, entrega al Sindicato (≥ 10 años en total) con registro de entrega. **Prueba de restauración documentada** antes del go-live (SEG-03). Copias y exportaciones: ADM y CON; restauración: ADM.
 - Bitácora: append-only frente a la app; el dueño de la base y `service_role` técnicamente podrían alterarla. Mitigación (SEG-02): cadena de hash por fila y exportación externa periódica. Queda documentado.
