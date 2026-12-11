@@ -158,15 +158,19 @@ Notas: `save_home_pin` solo admite documentos, por eso los proyectos no están f
 
 ## Asignación propuesta a Anett (pasante)
 
-Pendiente: Anett **no está invitada** al workspace de Linear (10-dic solo figura el CTO). Al invitarla, se asignan estos issues. Criterio: trabajo de datos, formatos, validación y entrega con la contadora; el código lo hacen los subagentes con revisión del chairman.
+Anett fue invitada el 10-dic; los issues se asignan cuando acepte (antes Linear no la lista). Criterio: trabajo de datos, formatos, validación y coordinación con la contadora; el código lo hacen los subagentes con revisión del chairman.
 
 | Issue | Qué hace Anett |
 |---|---|
 | DEC-03 (SIS-117) | Conseguir el tarifario vigente y depurar con la contadora los ~104 conceptos (obsoletos, faltantes, precios) |
-| DEC-06 (SIS-118) | Confirmar formato de recibo actual, impresora (modelo, ancho), campos del ticket y formatos de arqueo |
-| MIG-01 (SIS-39), MIG-02 (SIS-40), MIG-03 (SIS-41), MIG-05 (SIS-42), MIG-06 (SIS-45) | Lado datos: llenar y validar con la contadora las plantillas Excel (socios y vehículos, ahorro por socio, kardex 2026, correlativos, stock). El importador lo hace desarrollo |
+| DEC-06 (SIS-118) | Impresora (modelo, ancho, papel) y recibos reales impresos de hoja de ruta, ahorro y venta de materiales; formatos de arqueo |
+| DEC-14 (SIS-115) | Fecha de la devolución de ahorros 2026 y si quedan saldos pendientes al 28-dic |
+| COM-01 (SIS-23) | Validar que los recibos impresos por el sistema coinciden campo por campo con los de la contadora |
+| DEMO-01 (SIS-134) | Armar con datos ficticios pero realistas el juego de prueba: socios, vehículos, placas, líneas, conceptos y un día de cobros |
 | QA-03 (SIS-56) | Reunir el día real del 3-nov y validar que el sistema lo reproduce |
 | CAP-01 (SIS-47) | Preparar y conducir el día simulado con auxiliar y contadora |
 | IMP-01 (SIS-57) | Coordinar la UAT por milestone y las actas |
 | IMP-02 (SIS-111) | Manual de usuario y capacitación |
+
+MIG-01..06 (SIS-39, 40, 41, 42, 45, 55): canceladas el 10-dic (sistema nuevo, sin migración).
 

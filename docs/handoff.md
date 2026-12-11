@@ -6,11 +6,11 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 | | |
 |---|---|
-| Hito activo | Arrancar M0 Fundaciones (atrasado: era 9–12 dic) |
-| Plan | [`plan-implementacion.md`](plan-implementacion.md) |
-| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8). En curso: CTB-01 + CC-01 |
-| Rama | `feat/ctb-01-plan-cuentas` |
-| Siguiente paso concreto | (1) Mergear CTB-01 + CC-01 (en PR). (2) CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. La contadora no puede exportar el catálogo ni los saldos: la fuente es el `.bak` de `kallpalla2025`, que se le pide en persona. El CTO avisa cuando lo tenga; **no bloquea**. **Entrega 0 km**: sin datos precargados, configuración desde la pantalla (CFG-01) y pruebas con datos ficticios (DEMO-01); MIG-* va después. (5) **Corte directo el 28-dic, sin paralelo** (`backlog.md`, «Respuestas de la contadora»). Bloqueos: fecha de devolución de ahorros 2026 |
+| Hito activo | M0 Fundaciones (era 9–12 dic) |
+| Plan | [`plan-implementacion.md`](plan-implementacion.md) · activo: [`plan-motor-contable.md`](plan-motor-contable.md) (CTB-02) |
+| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11). ID-01 + ID-02: código y pruebas hechos, en revisión, sin PR. CTB-02: diseño en crítica, sin código |
+| Rama | `feat/id-01-personas-vehiculos` (ID-01 + ID-02) · `feat/ctb-02-libro` (CTB-02) |
+| Siguiente paso concreto | (1) Aplicar la revisión de ID-01 + ID-02, PR y merge. (2) Cerrar el diseño de CTB-02 y programar 02a (libro) y 02b (reglas y operaciones); QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. La contadora no puede exportar el catálogo ni los saldos: la fuente es el `.bak` de `kallpalla2025`, que se le pide en persona. **Descartado: sistema nuevo, sin migración** (`backlog.md`). **Entrega 0 km**: sin datos precargados, configuración desde la pantalla (CFG-01) y pruebas con datos ficticios (DEMO-01); MIG-* va después. (5) **Corte directo el 28-dic, sin paralelo** (`backlog.md`, «Respuestas de la contadora»). Bloqueos: fecha de devolución de ahorros 2026 |
 
 ## Estado actual
 
@@ -30,6 +30,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | [`backlog.md`](backlog.md) | Backlog final (fuente única para Linear), milestones, decisiones pendientes (§P4) |
 | [`plan-implementacion.md`](plan-implementacion.md) | Plan aprobado por el CTO el 9-dic-2026 |
 | [`plan-cuentas.md`](plan-cuentas.md) | Plan para la propuesta del plan de cuentas v1 (DEC-01): diagnóstico del plan actual, criterios, pasos y meta 20-dic |
+| [`plan-motor-contable.md`](plan-motor-contable.md) | Diseño del libro y del motor de reglas (CTB-02) |
 | [`linear.md`](linear.md) | Proyectos, documentos y mapa ID → issue de Linear |
 | [`fuentes/respuestas-ceo-2026-12-10.md`](fuentes/respuestas-ceo-2026-12-10.md) | Respuestas definitivas del CEO (v2.0, 10-dic). Los PDF (respuestas, guía de consultas a la contadora, DEC-23 módulo EEFF) están en la carpeta de fuentes ignorada, subcarpeta `ceo-2026-12-10/` |
 | [`artifacts/decisiones-contadora.html`](artifacts/decisiones-contadora.html) | Formulario de 18 decisiones (todas las de §P4 salvo DEC-15, costos, que es del CEO). Publicado en https://claude.ai/artifact/2b4Khv6L7fLDdEgJzUe4KR (privado; el CTO lo comparte como Contributor). Respuestas en la db del artifact, colección `respuestas`, un documento por ID |
@@ -57,6 +58,8 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | Vercel gratis y Supabase gratis por el momento; se descartan los planes Pro. El CTO fue advertido de que Vercel Hobby no admite uso comercial (`arquitectura.md` §8) | CTO |
 | 10-dic-2026 | La contadora no acepta arrancar el 28-dic en paralelo con el cierre, ni puede exportar catálogo o saldos de ahorro. Se mantiene el 28-dic como corte directo, sin paralelo; descartado el 1-feb-2027 propuesto por dirección técnica | CTO |
 | 10-dic-2026 | Entrega 0 km: el sistema se entrega listo para usar y vacío; se prueba con datos ficticios; la migración es posterior | CTO |
+| 10-dic-2026 | Sistema nuevo, sin migración: no se cargan cuentas ni saldos del sistema actual ni se espera el `.bak`; se descartan MIG-*, la historia 2022–2026 y el traspaso v0→v1. El plan de cuentas es diseño propio (plan modelo importable). Los formatos de impresión de la contadora (HR, ahorro, venta de materiales) se mantienen | CTO |
+| 10-dic-2026 | Contabilidad Visual es solo referencia: se toma lo que el negocio necesita (conceptos, series, formatos, reportes), no su diseño ni sus defectos. El objetivo es un sistema mejor | CTO |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
