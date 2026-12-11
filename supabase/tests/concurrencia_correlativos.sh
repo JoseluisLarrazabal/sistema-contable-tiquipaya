@@ -18,14 +18,18 @@ q -c "insert into auth.users (id, email) values ('$USR','concurrencia@test.local
       insert into app.org (id, nombre) values ('$ORG','Concurrencia');
       insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$USR','ADM');
       insert into app.serie (org_id, codigo, nombre, ultimo) values ('$ORG','HR','HR',18705);" >/dev/null
+pids=()
 for i in $(seq 1 $N); do
   # transacción con pausa para forzar solapamiento entre sesiones
   psql "$DB" -v ON_ERROR_STOP=1 -qAt -c "begin;
     select set_config('request.jwt.claims','{\"sub\":\"$USR\"}',true);
     select app.siguiente_numero('HR');
     select pg_sleep(0.05); commit;" | grep -E '^[0-9]+$' > "$OUT/$i" &
+  pids+=($!)
 done
-wait
+fail=0
+for pid in "${pids[@]}"; do wait "$pid" || fail=1; done
+[ "$fail" = 0 ] || { echo "FALLO: una sesión terminó con error"; exit 1; }
 sort -n "$OUT"/* > "$OUT/all"
 expected=$(seq 18706 $((18705 + N)))
 if [ "$(cat "$OUT/all")" = "$expected" ]; then

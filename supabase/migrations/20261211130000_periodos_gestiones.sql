@@ -1,4 +1,5 @@
 -- PER-01: gestiones y periodos con estado abierto / en_revision / cerrado (VAL-11, T03).
+create extension if not exists btree_gist with schema extensions;
 create type app.estado_periodo as enum ('abierto', 'en_revision', 'cerrado');
 
 create table app.gestion (
@@ -11,14 +12,16 @@ create table app.gestion (
   created_at timestamptz not null default now(),
   check (fecha_fin > fecha_inicio),
   unique (org_id, anio),
-  unique (org_id, id)
+  unique (org_id, id),
+  -- sin gestiones superpuestas, tampoco bajo concurrencia
+  exclude using gist (org_id extensions.gist_uuid_ops with =, daterange(fecha_inicio, fecha_fin, '[]') with &&)
 );
 
 create table app.periodo (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
   gestion_id uuid not null,
-  mes int not null check (mes between 1 and 12), -- n-ésimo mes de la gestión (puede no ser el mes calendario)
+  mes int not null check (mes between 1 and 12), -- n-ésimo mes de la gestión; los periodos son meses calendario
   fecha_inicio date not null,
   fecha_fin date not null,
   estado app.estado_periodo not null default 'abierto',
@@ -50,9 +53,18 @@ create policy periodo_select on app.periodo for select to authenticated
 create policy parametro_gestion_select on app.parametro_gestion for select to authenticated
   using (org_id = (select app.org_actual()));
 
+-- Hoy en la zona horaria de la org. Las RPC usan app.hoy(), nunca current_date (que es la hora del servidor, UTC).
+create function app.hoy() returns date
+language sql stable security definer set search_path = ''
+as $$
+  select (now() at time zone o.zona_horaria)::date from app.org o where o.id = app.org_actual();
+$$;
+revoke execute on function app.hoy() from public, anon, authenticated;
+
 -- Guardia para futuras RPC de escritura: la fecha contable debe caer en un periodo abierto de la org.
+-- FOR SHARE: cambiar_estado_periodo (FOR UPDATE) espera a los registros en curso.
 create function app.exigir_periodo_abierto(p_fecha date) returns void
-language plpgsql stable security definer set search_path = ''
+language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
@@ -61,18 +73,20 @@ begin
   if p_fecha is null then
     raise exception 'fecha contable requerida' using errcode = 'P0001';
   end if;
-  select p.estado into v_estado from app.periodo p
-  where p.org_id = v_org and p_fecha between p.fecha_inicio and p.fecha_fin;
-  if not found then
+  begin
+    select p.estado into strict v_estado from app.periodo p
+    where p.org_id = v_org and p_fecha between p.fecha_inicio and p.fecha_fin for share;
+  exception when no_data_found then
     raise exception 'no existe periodo para la fecha %', p_fecha using errcode = 'P0001';
-  end if;
+  end;
   if v_estado <> 'abierto' then
     raise exception 'el periodo de la fecha % está %', p_fecha, v_estado using errcode = 'P0001';
   end if;
 end $$;
 revoke execute on function app.exigir_periodo_abierto(date) from public, anon, authenticated;
 
--- Crea gestión + 12 periodos mensuales + parámetros. Por defecto año calendario (DEC-05).
+-- Crea gestión + 12 periodos = meses calendario consecutivos + parámetros. Por defecto año calendario (DEC-05).
+-- Un año no calendario de kardex/hojas (p. ej. 15-ene) va en parametro_gestion, no en los periodos contables.
 create function public.abrir_gestion(p_anio int, p_fecha_inicio date default null, p_fecha_fin date default null)
 returns uuid
 language plpgsql security definer set search_path = ''
@@ -80,15 +94,23 @@ as $$
 declare
   v_org uuid := app.org_actual();
   v_ini date := coalesce(p_fecha_inicio, make_date(p_anio, 1, 1));
-  v_fin date := coalesce(p_fecha_fin, make_date(p_anio, 12, 31));
+  v_fin date := (v_ini + interval '12 months' - interval '1 day')::date;
+  v_ultima date;
   v_id uuid;
 begin
   perform app.exigir_rol('ADM', 'CON');
-  if v_fin <> (v_ini + interval '12 months' - interval '1 day')::date then
-    raise exception 'la gestión debe durar exactamente 12 meses (% a %)', v_ini, v_fin using errcode = 'P0001';
+  if extract(day from v_ini) <> 1 then
+    raise exception 'la gestión debe iniciar el día 1 de un mes (%)', v_ini using errcode = 'P0001';
   end if;
-  if exists (select 1 from app.gestion g where g.org_id = v_org and g.fecha_inicio <= v_fin and g.fecha_fin >= v_ini) then
-    raise exception 'la gestión se superpone con otra existente' using errcode = 'P0001';
+  if p_fecha_fin is not null and p_fecha_fin <> v_fin then
+    raise exception 'la gestión debe durar exactamente 12 meses (% a %)', v_ini, p_fecha_fin using errcode = 'P0001';
+  end if;
+  if p_anio is distinct from extract(year from v_ini)::int then
+    raise exception 'el año % no coincide con la fecha de inicio %', p_anio, v_ini using errcode = 'P0001';
+  end if;
+  select max(g.fecha_fin) into v_ultima from app.gestion g where g.org_id = v_org;
+  if v_ultima is not null and v_ini <> v_ultima + 1 then
+    raise exception 'la gestión debe iniciar el % (continúa a la última)', v_ultima + 1 using errcode = 'P0001';
   end if;
   insert into app.gestion (org_id, anio, fecha_inicio, fecha_fin)
   values (v_org, p_anio, v_ini, v_fin) returning id into v_id;
@@ -101,8 +123,9 @@ begin
   return v_id;
 end $$;
 
--- CON: abierto -> en_revision -> cerrado. Solo ADM reabre (cerrado -> abierto).
-create function public.cambiar_estado_periodo(p_periodo_id uuid, p_estado text) returns void
+-- CON: abierto -> en_revision -> cerrado; en_revision -> abierto (devuelto a corrección).
+-- Solo ADM reabre un cerrado, con motivo (lo lee el trigger de auditoría vía app.motivo).
+create function public.cambiar_estado_periodo(p_periodo_id uuid, p_estado text, p_motivo text default null) returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -120,10 +143,14 @@ begin
   if not found then
     raise exception 'periodo no encontrado' using errcode = 'P0002';
   end if;
-  if (v_actual, v_nuevo) in (('abierto', 'en_revision'), ('en_revision', 'cerrado')) then
+  if (v_actual, v_nuevo) in (('abierto', 'en_revision'), ('en_revision', 'cerrado'), ('en_revision', 'abierto')) then
     null;
   elsif (v_actual, v_nuevo) = ('cerrado', 'abierto') then
     perform app.exigir_rol('ADM');
+    if coalesce(trim(p_motivo), '') = '' then
+      raise exception 'reabrir un periodo requiere motivo' using errcode = 'P0001';
+    end if;
+    perform set_config('app.motivo', p_motivo, true);
   else
     raise exception 'transición no permitida: % -> %', v_actual, v_nuevo using errcode = 'P0001';
   end if;
@@ -136,5 +163,5 @@ create view public.v_periodos with (security_invoker = true) as
 revoke all on public.v_periodos from public, anon, authenticated;
 grant select on public.v_periodos to authenticated;
 
-revoke execute on function public.abrir_gestion(int, date, date), public.cambiar_estado_periodo(uuid, text) from public, anon;
-grant execute on function public.abrir_gestion(int, date, date), public.cambiar_estado_periodo(uuid, text) to authenticated;
+revoke execute on function public.abrir_gestion(int, date, date), public.cambiar_estado_periodo(uuid, text, text) from public, anon;
+grant execute on function public.abrir_gestion(int, date, date), public.cambiar_estado_periodo(uuid, text, text) to authenticated;

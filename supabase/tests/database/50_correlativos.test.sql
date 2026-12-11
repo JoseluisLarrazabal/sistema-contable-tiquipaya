@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(17);
 
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
@@ -33,9 +33,28 @@ select results_eq($$select app.siguiente_numero('HR') from generate_series(1, 20
 select results_eq($$select app.siguiente_numero('AH')$$, array[1::bigint], 'AH empieza en 1');
 select throws_ok($$select app.siguiente_numero('ZZ')$$, 'P0002', null, 'serie desconocida');
 
+-- Un rollback del llamador devuelve el número.
+-- (subtransacción dentro de un DO: un savepoint de nivel superior borraría el estado de pgTAP)
+select lives_ok($$do $t$
+declare a bigint; b bigint;
+begin
+  begin
+    a := app.siguiente_numero('AH');
+    raise exception 'deshacer' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  b := app.siguiente_numero('AH');
+  if a is distinct from b then raise exception 'número no devuelto: % vs %', a, b; end if;
+end $t$ $$, 'tras rollback el siguiente número se repite (sin hueco)');
+
+-- Org B no ve la serie de A (serie HR solo existe en A).
+set local request.jwt.claims = '{"sub":"b0000000-0000-0000-0000-00000000000b","role":"authenticated"}';
+select throws_ok($$select app.siguiente_numero('HR')$$, 'P0002', null, 'org B no obtiene números de una serie de A');
+set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}';
+
 set local role authenticated;
 select throws_ok($$select public.configurar_serie('HR', 'Hoja de ruta', 100)$$, 'P0001', null, 'no se baja el último con números emitidos');
-select lives_ok($$select public.configurar_serie('HR', 'Hoja de ruta', 30000)$$, 'sí se puede subir');
+select throws_ok($$select public.configurar_serie('HR', 'Hoja de ruta', 30000)$$, 'P0001', 'serie en uso: el correlativo no se modifica', 'tampoco se sube con números emitidos');
 
 -- Otros roles y orgs.
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000c","role":"authenticated"}';

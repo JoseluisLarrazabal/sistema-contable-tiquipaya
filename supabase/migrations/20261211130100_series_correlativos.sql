@@ -33,7 +33,7 @@ begin
 end $$;
 revoke execute on function app.siguiente_numero(text) from public, anon, authenticated;
 
--- Fija el número inicial (continúa la numeración heredada, MIG-05). Solo ADM.
+-- Fija el número inicial (continúa la numeración heredada, MIG-05). Solo ADM; tras el primer uso no cambia.
 create function public.configurar_serie(p_codigo text, p_nombre text, p_ultimo bigint) returns void
 language plpgsql security definer set search_path = ''
 as $$
@@ -51,8 +51,8 @@ begin
   if not found then
     insert into app.serie (org_id, codigo, nombre, ultimo) values (v_org, p_codigo, p_nombre, p_ultimo);
   else
-    if v_usada and p_ultimo < v_actual then
-      raise exception 'no se puede bajar el último número de % (% < %)', p_codigo, p_ultimo, v_actual using errcode = 'P0001';
+    if v_usada and p_ultimo <> v_actual then
+      raise exception 'serie en uso: el correlativo no se modifica' using errcode = 'P0001';
     end if;
     update app.serie set nombre = p_nombre, ultimo = p_ultimo where org_id = v_org and codigo = p_codigo;
   end if;
