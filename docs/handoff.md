@@ -58,6 +58,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | Vercel gratis y Supabase gratis por el momento; se descartan los planes Pro. El CTO fue advertido de que Vercel Hobby no admite uso comercial (`arquitectura.md` §8) | CTO |
 | 10-dic-2026 | La contadora no acepta arrancar el 28-dic en paralelo con el cierre, ni puede exportar catálogo o saldos de ahorro. Se mantiene el 28-dic como corte directo, sin paralelo; descartado el 1-feb-2027 propuesto por dirección técnica | CTO |
 | 10-dic-2026 | Entrega 0 km: el sistema se entrega listo para usar y vacío; se prueba con datos ficticios; la migración es posterior | CTO |
+| 10-dic-2026 | Contabilidad Visual es solo referencia: se toma lo que el negocio necesita (conceptos, series, formatos, reportes), no su diseño ni sus defectos. El objetivo es un sistema mejor | CTO |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
