@@ -8,11 +8,14 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 |---|---|
 | Hito activo | Arrancar M0 Fundaciones (atrasado: era 9–12 dic) |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
-| Estado | CEO respondió las decisiones el 10-dic por documento (el formulario web quedó vacío). Volcado en `backlog.md` v1.2 (§P4 estado por decisión, §P5 ampliaciones no aprobadas) y `arquitectura.md`. Lo pendiente lo pregunta el CEO a la contadora con su «Guía de consultas» (38 preguntas). Linear **todavía no** refleja v1.2 |
-| Rama | `docs/respuestas-ceo-dec` |
-| Siguiente paso concreto | (1) CTO aprueba los cambios y el PR; (2) subagente Sonnet sincroniza Linear con `backlog.md` v1.2 (issues DEC con estado y respuesta, historias editadas, CAN-01, CTB-07, EF-10; P5 no entra); (3) M0: DEV-01 y DEV-02 sin esperar a la contadora (lo pendiente es parámetro). Bloqueos reales: DEC-15 costos antes de DEV-03 (~20-dic); cuentas v0 de la ventanilla validadas antes del 20-dic; fecha de devolución de ahorros 2026 (pregunta 07) |
+| Estado | PR #3 mergeado (respuestas del CEO en backlog v1.2). DEV-01 listo en rama: Next.js 16.5 + Supabase CLI 3.5 local + CI (typecheck, lint, build, pgTAP). Verificado local; CI de GitHub sin correr hasta el primer PR. Linear: sincronización con v1.2 en curso (subagente) |
+| Rama | `feat/dev-01-fundaciones` |
+| Siguiente paso concreto | (1) Mergear DEV-01 con CI verde. (2) Cuando el CTO haga público el repo: branch protection en `main` con checks `app` y `db` requeridos, y desde ahí `gh pr merge --auto`. (3) DEV-02: esquema núcleo con aislamiento por org (sensible: Opus + security review). (4) Plan de cuentas: esperar exportaciones de la contadora ([`plan-cuentas.md`](plan-cuentas.md)). Bloqueos: DEC-15 costos antes de DEV-03 (~20-dic); fecha de devolución de ahorros 2026 |
 
 ## Estado actual
+
+- Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523) para no chocar con otros proyectos de la máquina.
+- `next.config.ts` trae `cacheComponents` y `partialPrefetching` del scaffold de Next 16.5; se mantienen mientras no molesten.
 
 - No hay código de producto todavía. Stack decidido: Next.js + Supabase + Vercel ([`arquitectura.md`](arquitectura.md)).
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/` — **ignoradas por git** (327 MB, ejecutables del legado, chat con credenciales y datos personales). No moverlas al repo.
@@ -45,6 +48,8 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | Respuestas P4: kardex por vehículo; 48 hojas solo condicionan el Canastón (sin bloqueo de gestión); fondos como dimensión analítica; solo efectivo; 3 roles; un plan oficial; QUIVO propone el plan nuevo; retenciones manuales; promedio ponderado móvil (propuesta) | CEO |
 | 10-dic-2026 | Ventanilla contabiliza sobre plan v0 (actual de Contabilidad Visual); apertura 2027 con saldos conciliados; v1 al 1-ene si se aprueba antes del 20-dic, si no traspaso v0→v1 (CTB-07) | Propuesta dirección técnica, **pendiente OK del CTO** |
 | 10-dic-2026 | La propuesta del plan de cuentas v1 pasa de Anett al CTO | CTO |
+| 10-dic-2026 | El repo será **público** y sin GitHub Pro. Se le advirtió que `docs/` y el historial contienen finanzas del cliente, situación tributaria, condiciones comerciales y nombres. Lo gestiona el CTO | CTO |
+| 10-dic-2026 | Merge del PR #3 con OK explícito del CTO; instrucción de continuar el proyecto | CTO |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
