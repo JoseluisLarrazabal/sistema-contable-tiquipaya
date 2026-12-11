@@ -35,6 +35,14 @@
 | | D2 Antes de M3 | hasta 20 dic | Insumos para contabilidad y migración |
 | | D3 Antes de fases 2–3 | hasta 15 ene | Planillas, archivo |
 
+**Sistema nuevo, sin migración** (CTO, 10-dic; reemplaza todo lo de abajo sobre plan v0, `.bak`, MIG-*, saldos migrados, CTB-07 y apertura con saldos del sistema actual):
+
+- No se cargan cuentas ni saldos del sistema actual, ni se espera el `.bak`. Contabilidad Visual y los documentos del cliente son referencia para entender cómo opera el sindicato y hacerlo mejor.
+- **Excepción: los formatos de impresión** de la contadora (hoja de ruta, recibo de ahorro, venta de materiales) se siguen usando tal cual (COM-01).
+- **Plan de cuentas**: diseño propio de QUIVO para un sindicato de transporte. Se entrega como **plan modelo** que la contadora importa y ajusta en CFG-01; no viene precargado.
+- Lo que el sindicato tenga al empezar (efectivo en cajas, número de recibo siguiente y, si quiere, otros saldos) lo registra él mismo desde la pantalla: CFG-01 y un asiento de apertura manual (CTB-03), que es función del sistema, no migración.
+- Quedan descartadas MIG-01..06, MIG-H0, la historia 2022–2026 (§P5) y CTB-07 como traspaso v0→v1. El cambio entre versiones del plan sigue existiendo para el futuro.
+
 **Go-live en dos cortes** (corrige la versión anterior):
 
 1. **28-dic, corte operativo**: ventanilla, cajas, arqueos, egresos y reportes diarios (M0–M2). Contabiliza sobre el **plan v0** (plan actual de Contabilidad Visual; la contadora valida solo las cuentas que usa la ventanilla). Los saldos migrados (ahorro por afiliado, stock) se cargan contra una cuenta transitoria "apertura pendiente".
@@ -102,7 +110,7 @@ _Total: 10 historias, 36 puntos._
 | AUX-04/05 | Vender panters y letreros | C | Recaudación | AUX | 1 | 3 | INV-01 | Precio automático; stock suficiente (VAL-03); dos ventas simultáneas de la última unidad: una se rechaza (T05); registra costo de venta |
 | AHO-01 | Registrar ahorro voluntario con recibo AH independiente | A | Ahorros | CON | 1 | 3 | CAT-01 | Importe variable; aumenta caja de ahorro y pasivo del afiliado; nunca ingreso ni interés; AUX no lo registra por separado (DEC-03, DEC-14) |
 | AUX-06 | Emitir y reimprimir recibos | A | Comprobantes | AUX | 1 | 2 | NUM-01 | Reimpresión marcada como copia; no crea cobro ni asiento |
-| COM-01 | Formatos imprimibles de recibos y comprobantes (ingreso, egreso, traspaso) | A | Comprobantes | CON | 1 | 3 | AUX-06 | Ticket térmico propuesto (DEC-06): ancho e impresora por confirmar con Anett, formato configurable. Reproduce los campos de los formatos actuales (línea, placa, semana, código, cantidad, importe, firmas); muestra usuario y origen |
+| COM-01 | Formatos imprimibles de recibos y comprobantes (ingreso, egreso, traspaso) | A | Comprobantes | CON | 1 | 3 | AUX-06 | **Hoja de ruta, recibo de ahorro y venta de materiales siguen los formatos de la contadora** (CTO, 10-dic): mismos campos, orden y textos (línea, placa, semana, código, descripción, cantidad, precio, importe, monto en letras, firmas, hora). Egreso, ingreso y traspaso con el mismo estilo. Muestra usuario y origen; reimpresión marcada como copia |
 | NUM-02 | Monto en letras en recibos | A | Comprobantes | DEV | 2 | 1 | COM-01 | "DOSCIENTOS NOVENTA Y NUEVE 00/100 Bs" correcto para 0,10 a 999.999,99 (prueba unitaria) |
 | KAR-01 | Consultar kardex de hojas por vehículo (placa), socio y gestión | A | Kardex | CON | 2 | 3 | AUX-01 | Kardex independiente por vehículo; dos vehículos del mismo socio no se suman; lista de semanas, recibo, estado, usuario y precio histórico |
 | DEMO-01 | Datos ficticios para probar el sistema completo | A | Calidad | DEV | 1 | 2 | CTB-02, CAT-01, ID-02 | Un comando deja la base local con usuarios de los 3 roles, plan, conceptos, tarifas, socios, vehículos y operaciones, creados con las mismas RPC del sistema; ningún dato real; nunca en producción; crece con cada módulo |

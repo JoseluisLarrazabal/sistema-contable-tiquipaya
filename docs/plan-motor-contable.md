@@ -11,7 +11,7 @@
 ## CTB-02a · Libro
 
 **`app.asiento`**: `org_id`, `numero` (serie interna `AS`, se crea sola), `fecha`, `tipo`, `glosa`, `revierte_a` (único, FK compuesta), `creado_por`, `created_at`, `txid xid8`.
-Tipos: ingreso, egreso, traspaso (entre cajas), ajuste, apertura, cierre, `traspaso_plan` (v0→v1).
+Tipos: ingreso, egreso, traspaso (entre cajas), ajuste, apertura, cierre, `traspaso_plan` (cambio futuro de versión del plan).
 
 **`app.asiento_linea`**: `org_id`, `asiento_id` + `n` (únicos), `cuenta_id`, `debe`, `haber` (Bs), `importe_me`, `tc`, `centro_costo_id`, `persona_id`, `glosa`.
 
@@ -74,4 +74,4 @@ Tipos: ingreso, egreso, traspaso (entre cajas), ajuste, apertura, cierre, `trasp
 
 ## Fuera de alcance
 
-Vistas de libros y sumas y saldos (CTB-06), ajustes manuales (CTB-04), apertura (CTB-03), traspaso v0→v1 (CTB-07), tarifas y roles por concepto (CAT-01). Condición por medio de pago: solo hay efectivo (DEC-18).
+Vistas de libros y sumas y saldos (CTB-06), ajustes manuales (CTB-04), apertura (CTB-03), cambio de versión del plan (CTB-07), tarifas y roles por concepto (CAT-01). Condición por medio de pago: solo hay efectivo (DEC-18).

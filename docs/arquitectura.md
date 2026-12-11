@@ -154,6 +154,8 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 
 ## 6. Migración desde Contabilidad Visual
 
+> **Descartada** (CTO, 10-dic): el sistema es nuevo y no carga cuentas ni saldos del sistema actual. Ver `backlog.md`, «Sistema nuevo, sin migración». Se conserva abajo solo como registro.
+
 Fuente: SQL Server 2005 (`kallpalla2025`) y Excel de la contadora. Estrategia en **dos cortes**:
 
 - **28-dic, corte operativo**: personas, vehículos, ahorro por afiliado, kardex 2026, stock, correlativos y saldo inicial de las 4 cajas. Ahorro y stock se cargan contra una cuenta transitoria "apertura pendiente". La ventanilla contabiliza sobre el **plan v0** (plan actual de Contabilidad Visual, validado por la contadora solo para las cuentas que usa la ventanilla).
