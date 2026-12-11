@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 9-dic-2026 |
 | Estado | Stack aprobado por el CTO; v1.1 con la crítica adversarial (Opus, 9-dic) aplicada |
-| Stack | Next.js (App Router, TypeScript) · Supabase (Postgres, Auth, Storage) · Vercel |
+| Stack | Next.js (App Router, TypeScript) · Supabase (Postgres, Auth, Storage), **sin Vercel ni Supabase Pro** (CTO, 10-dic). Alojamiento por definir (§8) |
 
 ## 1. Principios
 
@@ -21,11 +21,11 @@
 ```
 Navegador (ventanilla / contadora / admin)
    │  HTTPS
-Next.js en Vercel ── Server Components (lectura) ── Server Actions (escritura)
+Next.js (Node) ──── Server Components (lectura) ── Server Actions (escritura)
    │                                   │
    │                         supabase.rpc('registrar_operacion', …)
    ▼                                   ▼
-Supabase Auth (JWT)        Postgres (sa-east-1)
+Supabase Auth (JWT)        Postgres
                             ├─ esquema app: tablas + RLS por org y rol
                             ├─ funciones SECURITY DEFINER (motor contable)
                             ├─ triggers: Debe=Haber, inmutabilidad, bitácora
@@ -141,7 +141,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
   - **Bitácora (AUD-01)**: toda tabla nueva de `app` llama `app.auditar_tabla('app.<tabla>')` en su migración (guarda pgTAP: toda tabla de `app` salvo `audit_log` auditada y con triggers `ENABLE ALWAYS`, para que `session_replication_role = replica` no los salte). Los RPC fijan motivo y autorizador con `app.fijar_contexto_auditoria(...)` (local a la transacción). CON no ve en `v_bitacora` las tablas cuya RLS le es más estricta o que guardan datos personales (lista en la policy de `audit_log`; hoy `usuario_rol`): toda tabla nueva con datos personales se agrega ahí. Tablas calientes (`asiento_linea`, cargas de migración) usarán triggers por sentencia.
   - Decisiones conscientes, a revisar si cambia el negocio: una sola membresía activa por usuario (un profesional externo con varias orgs exigiría elegir la org en el servidor, nunca desde el cliente); solo ADM lee `usuario_rol` (las pantallas de «quién registró» usarán una RPC); `usuario_rol.user_id` sin `on delete`: los usuarios se desactivan, no se borran.
 - Datos personales (CI, nombres): acceso por rol; exportaciones registradas en bitácora.
-- Respaldos (DEC-11): backups diarios de Supabase (plan Pro, retención corta) + `pg_dump` diario cifrado a almacenamiento externo con **retención ≥ 5 años**; después, entrega al Sindicato (≥ 10 años en total) con registro de entrega. **Prueba de restauración documentada** antes del go-live (SEG-03). Copias y exportaciones: ADM y CON; restauración: ADM.
+- Respaldos (DEC-11): sin Supabase Pro no hay backups gestionados; el único respaldo es nuestro `pg_dump` diario cifrado a almacenamiento externo con **retención ≥ 5 años**; después, entrega al Sindicato (≥ 10 años en total) con registro de entrega. **Prueba de restauración documentada** antes del go-live (SEG-03). Copias y exportaciones: ADM y CON; restauración: ADM.
 - Bitácora: append-only frente a la app; el dueño de la base y `service_role` técnicamente podrían alterarla. Mitigación (SEG-02): cadena de hash por fila y exportación externa periódica. Queda documentado.
 - Contingencia: si cae internet o el servicio, la ventanilla usa un talonario preimpreso de serie propia; la contadora registra esos recibos después con su fecha original (CNT-01).
 - Credenciales del sistema actual: no se versionan; se rotan tras la migración.
@@ -175,14 +175,16 @@ Herramienta: plantillas Excel con validación por fila (más simple y auditable 
 - CI en GitHub Actions: typecheck, lint, pgTAP, build. Branch protection con esos checks antes de habilitar merge automático.
 - Entornos: `local` → `staging` (Supabase branch/proyecto) → `prod`.
 
-## 8. Costos de infraestructura (requieren aprobación del CTO)
+## 8. Alojamiento (DEC-15)
 
-| Servicio | Plan | Costo aprox. | Motivo |
-|---|---|---|---|
-| Supabase | Pro | ~US$25/mes | Backups diarios, sin pausa por inactividad |
-| Vercel | Pro | ~US$20/mes por miembro | Hobby no admite uso comercial |
+**Decidido (CTO, 10-dic-2026)**: no se usa Vercel ni Supabase Pro. **Falta decidir** dónde corre producción, antes de DEV-03 (~20-dic).
 
-No contratado. Precios a confirmar al momento de contratar.
+| Opción | A favor | En contra |
+|---|---|---|
+| **A. Servidor propio de QUIVO** (VPS o existente) con Supabase self-hosted en Docker + Next.js. *Recomendada* | Mismas migraciones y código; sin pausas; coincide con la «nube QUIVO» de DEC-11 | QUIVO administra parches, HTTPS, monitoreo y respaldos. La configuración por defecto de Supabase self-hosted no es segura para producción. Mínimo 4 GB RAM, 2 CPU y 40 GB SSD; recomendado 8 GB, 4 CPU y 80 GB |
+| B. Supabase Free + Next.js en otro alojamiento | Sin administrar la base | 500 MB de base, sin backups, se pausa tras una semana con poca actividad. Next.js igual necesita alojamiento |
+
+En ambas, SEG-03 (`pg_dump` diario cifrado fuera del servidor y restauración probada) es requisito para salir a producción. Nada del código depende de Vercel. Requisitos según la documentación de Supabase (10-dic-2026); costo del servidor sin cotizar.
 
 ## 9. Decisiones registradas
 

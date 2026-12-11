@@ -111,7 +111,7 @@ _Total: 14 historias, 41 puntos._
 | MIG-03 | Migrar kardex 2026 por vehículo | A | Migración | DEV/CON | 1 | 3 | MIG-01 | Hojas por vehículo y semana coinciden con el reporte del sistema actual |
 | MIG-05 | Correlativos iniciales y verificación final de carga | A | Migración | DEV | 1 | 1 | NUM-01 | Cada serie continúa en el número siguiente al último del sistema actual |
 | DEV-03 | Despliegue a producción, dominio y monitoreo de errores | A | Plataforma | DEV | 1 | 2 | DEV-01 | Producción separada de staging; errores visibles para el equipo |
-| SEG-03 | Respaldo externo y restauración probada | A | Seguridad | DEV | 1 | 3 | DEV-03 | `pg_dump` diario cifrado fuera de Supabase con retención ≥ 5 años (DEC-11); restauración en entorno limpio recupera asientos, socios, kardex y auxiliares con sus relaciones; procedimiento documentado (T14) |
+| SEG-03 | Respaldo externo y restauración probada | A | Seguridad | DEV | 1 | 3 | DEV-03 | `pg_dump` diario cifrado fuera del servidor de producción (único respaldo: no hay backups gestionados) con retención ≥ 5 años (DEC-11); restauración en entorno limpio recupera asientos, socios, kardex y auxiliares con sus relaciones; procedimiento documentado (T14) |
 | MIG-06 | Migrar stock inicial por producto (cantidad y costo) | A | Migración | DEV/CON | 1 | 1 | INV-01 | Sin stock no se vende (VAL-03); costo inicial = base del promedio móvil; contra cuenta transitoria hasta CTB-03 |
 | CNT-01 | Contingencia: talonario preimpreso y registro posterior | A | Recaudación | CON | 1 | 2 | AUX-01 | Serie propia de contingencia; la contadora registra recibos con su fecha original y marca "contingencia"; queda en bitácora |
 | CAP-01 | Capacitación de ventanilla y arqueo antes del go-live | A | Entrega | DEV | 1 | 2 | ARQ-05 | Auxiliar y contadora operan un día simulado completo (cobro, egreso, corrección, arqueo, reportes) sin asistencia |
@@ -262,7 +262,7 @@ Respondidas por el CEO el 10-dic-2026 («Respuestas definitivas para la base de 
 | DEC-06 | Parcial | USD 100 y 50; Bs 200 a 0,10; configurables. Recibo: propuesta de ticket térmico | Otras denominaciones, formatos de arqueo y recibo (15–16); impresora y ancho con Anett | ARQ-01/02, COM-01 |
 | DEC-10 | Definida | 3 roles. El ADM puede ser el delegado de Hacienda. La contadora cuenta y firma el arqueo; el ADM supervisa si quiere | — | ROL-01, ARQ-01/02 |
 | DEC-18 | Definida | Solo efectivo al arranque. QR futuro, a cuenta institucional | Banco y cuenta cuando se active QR | AUX-01 |
-| DEC-15 | **Sin respuesta** | — | Es del CEO/CTO, no de la contadora | DEV-03 (≈ 20-dic) |
+| DEC-15 | Parcial | Sin Vercel ni Supabase Pro (CTO, 10-dic) | Dónde corre producción (`arquitectura.md` §8). Es del CEO/CTO, no de la contadora | DEV-03 (≈ 20-dic) |
 | DEC-16 | Definida como capacidad | No se fija ahora: la contadora crea y clasifica cada concepto con reglas versionadas | Criterios de clasificación (11) | CAT-01, OPE-01 |
 | DEC-07 | Propuesta | Inventario permanente, promedio ponderado móvil | Aprobación del método, ajustes y reporte (21–22) | INV-01, INV-02 |
 | DEC-08 | Parcial | Fuente BCB; una tasa contable por fecha; tasa real aparte; integración BCB requerida con alternativa manual | Serie exacta y tratamiento de diferencias de cambio (23–24) | FX-01, EXT-02, FX-02 |
