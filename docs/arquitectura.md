@@ -131,6 +131,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 - **Convenciones de DEV-02** (protegidas por pruebas pgTAP «guarda» que fallan en CI):
   - Tablas solo en `app` (no expuesto). En `public` solo vistas `security_invoker` y funciones RPC; ninguna tabla ni vista materializada.
   - `anon` sin acceso a nada; `authenticated` sin INSERT/UPDATE/DELETE/TRUNCATE en tablas ni vistas: toda escritura va por RPC `SECURITY DEFINER` con dueño `postgres`, `search_path = ''` y control con `app.exigir_rol(...)`.
+  - Un usuario autenticado sin membresía activa recibe error `42501` en cualquier vista o RPC (no un resultado vacío): es intencional.
   - Ninguna función de `public` recibe un parámetro de organización: la org sale de `app.org_actual()`.
   - Todo cambio de esquema va por migración. Nada se crea desde Studio, porque esos objetos quedan con dueño `supabase_admin` y sus privilegios por defecto dan acceso a `anon`.
   - Decisiones conscientes, a revisar si cambia el negocio: una sola membresía activa por usuario (un profesional externo con varias orgs exigiría elegir la org en el servidor, nunca desde el cliente); solo ADM lee `usuario_rol` (las pantallas de «quién registró» usarán una RPC); `usuario_rol.user_id` sin `on delete`: los usuarios se desactivan, no se borran.
