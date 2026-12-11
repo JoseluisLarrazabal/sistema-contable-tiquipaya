@@ -6,11 +6,11 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 | | |
 |---|---|
-| Hito activo | Recoger decisiones de negocio (P4) antes de M0 |
+| Hito activo | Arrancar M0 Fundaciones (atrasado: era 9–12 dic) |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
-| Estado | Docs v1.1 listos (crítica Opus aplicada, 24/25). Linear poblado y verificado ([`linear.md`](linear.md)). PR #1 mergeado (OK del CTO, 9-dic). Formulario de decisiones publicado como artifact privado, esperando respuestas de CEO y contadora |
-| Rama | `docs/formulario-decisiones` |
-| Siguiente paso concreto | Cuando el CTO avise que se llenó: leer respuestas (`db_list` colección `respuestas` del artifact `0cda7972-cda0-439a-af6e-30dc346f6570`), registrarlas en `backlog.md` §P4 y cerrar los issues DEC en Linear. Luego: CEO valida decisiones D1 (vencen 13-dic: DEC-04, DEC-05, DEC-13, DEC-14, TAX-00, DEC-03) → arrancar M0 (DEV-01, DEV-02) |
+| Estado | CEO respondió las decisiones el 10-dic por documento (el formulario web quedó vacío). Volcado en `backlog.md` v1.2 (§P4 estado por decisión, §P5 ampliaciones no aprobadas) y `arquitectura.md`. Lo pendiente lo pregunta el CEO a la contadora con su «Guía de consultas» (38 preguntas). Linear **todavía no** refleja v1.2 |
+| Rama | `docs/respuestas-ceo-dec` |
+| Siguiente paso concreto | (1) CTO aprueba los cambios y el PR; (2) subagente Sonnet sincroniza Linear con `backlog.md` v1.2 (issues DEC con estado y respuesta, historias editadas, CAN-01, CTB-07, EF-10; P5 no entra); (3) M0: DEV-01 y DEV-02 sin esperar a la contadora (lo pendiente es parámetro). Bloqueos reales: DEC-15 costos antes de DEV-03 (~20-dic); cuentas v0 de la ventanilla validadas antes del 20-dic; fecha de devolución de ahorros 2026 (pregunta 07) |
 
 ## Estado actual
 
@@ -27,6 +27,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | [`backlog.md`](backlog.md) | Backlog final (fuente única para Linear), milestones, decisiones pendientes (§P4) |
 | [`plan-implementacion.md`](plan-implementacion.md) | Plan aprobado por el CTO el 9-dic-2026 |
 | [`linear.md`](linear.md) | Proyectos, documentos y mapa ID → issue de Linear |
+| [`fuentes/respuestas-ceo-2026-12-10.md`](fuentes/respuestas-ceo-2026-12-10.md) | Respuestas definitivas del CEO (v2.0, 10-dic). Los PDF (respuestas, guía de consultas a la contadora, DEC-23 módulo EEFF) están en la carpeta de fuentes ignorada, subcarpeta `ceo-2026-12-10/` |
 | [`artifacts/decisiones-contadora.html`](artifacts/decisiones-contadora.html) | Formulario de 18 decisiones (todas las de §P4 salvo DEC-15, costos, que es del CEO). Publicado en https://claude.ai/artifact/2b4Khv6L7fLDdEgJzUe4KR (privado; el CTO lo comparte como Contributor). Respuestas en la db del artifact, colección `respuestas`, un documento por ID |
 
 ## Decisiones registradas
@@ -40,6 +41,9 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 9-dic-2026 | Se mantiene CXP-02 en el MVP pese a la crítica (sin pagos, la CxP no sirve desde el 1-ene) | Dirección técnica |
 | 9-dic-2026 | Merge del PR #1 sin CI, con OK explícito del CTO | CTO |
 | 9-dic-2026 | Las decisiones de negocio viven en `backlog.md` §P4 (no en un archivo aparte, para no duplicar) | Dirección técnica |
+| 10-dic-2026 | Respuestas P4: kardex por vehículo; 48 hojas solo condicionan el Canastón (sin bloqueo de gestión); fondos como dimensión analítica; solo efectivo; 3 roles; un plan oficial; QUIVO propone el plan nuevo; retenciones manuales; promedio ponderado móvil (propuesta) | CEO |
+| 10-dic-2026 | Ventanilla contabiliza sobre plan v0 (actual de Contabilidad Visual); apertura 2027 con saldos conciliados; v1 al 1-ene si se aprueba antes del 20-dic, si no traspaso v0→v1 (CTB-07) | Propuesta dirección técnica, **pendiente OK del CTO** |
+| 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
 

@@ -37,7 +37,7 @@ Supabase Auth (JWT)        Postgres (sa-east-1)
 - **Escritura**: solo por funciones RPC. Las tablas contables no tienen permisos `INSERT/UPDATE/DELETE` para los roles de la app.
 - **Impresión**: recibos y comprobantes como páginas con CSS `@page` (media carta o térmica 80 mm, a confirmar con la contadora). Reportes: tabla imprimible + exportación Excel (exceljs). PDF server-side solo si el navegador no alcanza.
 - **Zona horaria**: las funciones calculan explícitamente `(now() at time zone 'America/La_Paz')::date`; no se depende de la zona configurada en la base. "Mismo día" = fecha real de creación, no la fecha contable.
-- **Medios de pago**: efectivo, QR y transferencia. QR/transferencia van a la cuenta bancaria y se excluyen del arqueo de efectivo.
+- **Medios de pago** (DEC-18): al arranque **solo efectivo**. `medio_pago` es catálogo configurable; QR/transferencia se habilitan después, abonan a una cuenta bancaria institucional, quedan `pendiente/confirmado/fallido` con referencia única y nunca suman al efectivo del arqueo.
 
 ## 3. Modelo de datos (lógico)
 
@@ -50,20 +50,21 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `org` | Sindicato, NIT, moneda base, zona horaria |
 | `usuario_rol` | usuario (Supabase Auth) × org × rol (`ADM`, `CON`, `AUX`); activo |
 | `persona` | Una sola identidad: nombre, CI/NIT, tipo (natural/jurídica), banderas `es_proveedor`, `es_trabajador`, `es_cliente` |
-| `afiliacion` | persona × línea × `vigente_desde/hasta` × estado (alta, baja, reingreso); código de afiliación. Si DEC-05 define el mínimo de 48 por puesto, el kardex se asocia aquí y el vehículo es un atributo por vigencia |
+| `afiliacion` | persona × línea × `vigente_desde/hasta` × estado (alta, baja, reingreso); código de afiliación. El kardex **no** cuelga de aquí: la unidad de cumplimiento es el vehículo (DEC-05) |
 | `vehiculo` | placa actual, línea, modalidad (camioneta, radio móvil, volqueta), estado |
 | `vehiculo_placa_hist` | historial de placas |
 | `titularidad` | persona × vehículo × `vigente_desde/hasta` |
-| `centro_costo` | Administración, Pro-Canastón, Pro-Deporte, Pro-Festividad, FAS… |
-| `concepto` | código (10000, 40000…), nombre, tipo (`servicio`, `material`, `ahorro`, `aporte`, `fondo_tercero`, `egreso`), unidad, centro de costo, roles habilitados, serie de comprobante, requiere vehículo/semana |
-| `tarifa` | concepto × precio × moneda × vigencia |
+| `centro_costo` | Fondo/proyecto como **dimensión analítica** (DEC-13 opción B): código, nombre, gestión, vigencia, activo. Sin caja ni balance propio. Catálogo abierto (no solo los 5 del informe); cambiarlo no reclasifica historia |
+| `concepto` | código (10000, 40000…), nombre, **naturaleza configurada por la contadora** (DEC-16: `ingreso_libre`, `ingreso_restringido`, `pasivo_tercero`, `garantia`, `aporte_patrimonial`, `cobro_cxc`, `material`, `ahorro`, `egreso`), unidad, centro de costo por defecto, roles habilitados, serie, requiere vehículo/semana, efectos (kardex, inventario, CxC). Un concepto sin regla aprobada no se puede usar |
+| `tarifa` | concepto × precio × moneda × vigencia (ningún precio en código, DEC-03) |
+| `parametro_gestion` | org × gestión: fechas inicio/fin, mínimo de hojas (48), fecha límite de regularización, reglas de alta a mitad de gestión (DEC-05, DEC-04, DEC-22). Cambiarlo no altera gestiones pasadas |
 | `producto` | concepto tipo material: stock mínimo, método de costo |
 
 ### 3.2 Plan de cuentas y motor
 
 | Tabla | Contenido clave |
 |---|---|
-| `plan_cuentas` | versiones: `pruebas`, `oficial`, `externos`; una activa por org |
+| `plan_cuentas` | **un único plan oficial activo** por org y gestión, con versiones (DEC-01, DEC-12). `v0` = plan actual de Contabilidad Visual; `v1` = propuesta QUIVO aprobada por la contadora. `cuenta_equivalencia` mapea v0→v1. Importación Excel con prevalidación (duplicados, jerarquía) antes de aplicar. Pruebas = copia aislada, no otra contabilidad |
 | `cuenta` | código jerárquico (`1.1.1.01`), nombre, padre, nivel, naturaleza (deudora/acreedora), clase (activo…gasto), `imputable`, `requiere_auxiliar`, moneda, activa |
 | `regla_contable` | evento/concepto × condiciones (moneda, medio de pago, caja) × versión × vigencia |
 | `regla_linea` | cuenta, lado (D/H), fórmula del importe (`total`, `costo`, `parte_ahorro`…), centro de costo, auxiliar (`persona`) |
@@ -83,18 +84,19 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 
 | Tabla | Contenido clave |
 |---|---|
-| `kardex_hoja` | unidad de cumplimiento (vehículo o afiliación, según DEC-05), persona titular a la fecha, gestión, semana (nula en regularizaciones), tipo (`compra`, `regularizacion`), operación, estado. Una fila por semana aunque un recibo compre varias. Índice único parcial `(org, unidad, gestion, semana) where tipo='compra' and estado<>'anulada'` (VAL-07). Semana 53 según DEC-05 |
+| `kardex_hoja` | vehículo (DEC-05), persona titular a la fecha, precio vigente, gestión, semana (nula en regularizaciones), tipo (`compra`, `regularizacion`), operación, estado. Una fila por semana aunque un recibo compre varias. Índice único parcial `(org, unidad, gestion, semana) where tipo='compra' and estado<>'anulada'` (VAL-07). La semana 53 existe en el calendario pero el mínimo sigue siendo el de `parametro_gestion` |
+| `canaston_entrega` | vehículo × gestión × fecha × responsable; único por (vehículo, gestión) no anulado |
 | `obligacion` | CxC o CxP: código, persona, vehículo, concepto, origen, gestión, fecha, vencimiento, moneda, importe original, estado |
 | `aplicacion_pago` | obligación × operación de pago × importe aplicado × TC |
 | `movimiento_inventario` | producto, entrada/salida/ajuste, cantidad, costo unitario, operación |
 | `caja` | `ingresos` / `ahorro` × moneda, cuenta contable, responsable |
 | `cuenta_bancaria` | banco, número, moneda, cuenta contable |
-| `arqueo` + `arqueo_conteo` | caja, moneda, apertura, corte, esperado (calculado), contado, diferencia, responsable, supervisor, estado, versión |
+| `arqueo` + `arqueo_conteo` | caja, moneda, apertura, corte, esperado (calculado), contado, diferencia, responsable, supervisor (opcional, DEC-10), estado, versión |
 | `conciliacion_bancaria` + `extracto_mov` | cuenta, periodo, saldo extracto, partidas |
 | `activo_fijo` + `depreciacion` | (fase 3) |
 | `trabajador`, `parametro_normativo`, `planilla`… | (fase 3) |
 | `periodo` / `gestion` | estado `abierto`, `en_revision`, `cerrado` |
-| `tipo_cambio` | fecha, tipo (USD compra/venta/oficial, UFV), valor, fuente (`BCB`, `manual`), evidencia, usuario |
+| `tipo_cambio` | fecha, serie BCB (la que fije DEC-08), valor, fuente (`BCB`, `manual`), evidencia, momento de consulta, usuario. La operación guarda **tasa contable** y, aparte, la **tasa real** de la transacción si difiere |
 | `audit_log` | append-only: entidad, id, operación, actor, rol, acción, antes/después (jsonb), motivo, autorización, timestamp |
 
 ## 4. Motor contable (funciones)
@@ -107,7 +109,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `revertir_operacion(id, motivo, payload_correcto?)` | Días anteriores: asiento inverso + registro correcto; impide doble reversión; periodo cerrado exige reapertura | ADM |
 | `abrir_arqueo / cerrar_arqueo / reabrir_arqueo` | Esperado = apertura + entradas − salidas (no editable); conteo por denominación; diferencia visible sin ajuste automático | CON (reabrir: ADM) |
 | `cerrar_periodo / reabrir_periodo` | Bloquea registros del periodo | CON / ADM |
-| `cerrar_gestion` | Calcula faltantes de kardex (idempotente), asiento de cierre, apertura siguiente | CON con autorización ADM |
+| `cerrar_gestion` | Cierra kardex y calcula **elegibilidad del Canastón** por vehículo (idempotente, sin crear deuda salvo que DEC-04 lo apruebe), asiento de cierre, apertura siguiente. No bloquea la compra de hojas de la nueva gestión | CON con autorización ADM |
 
 **Garantías en la base**
 
@@ -127,7 +129,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 - RLS en todas las tablas: `org_id` del usuario + rol. AUX solo lee lo mínimo para vender (búsqueda de socio, vehículo, concepto, tarifa) y sus propios recibos.
 - `service_role` nunca llega al navegador; solo migraciones y tareas de respaldo.
 - Datos personales (CI, nombres): acceso por rol; exportaciones registradas en bitácora.
-- Respaldos: backups diarios de Supabase (plan Pro) + exportación semanal descargable + **prueba de restauración documentada** antes del go-live (SEG-03).
+- Respaldos (DEC-11): backups diarios de Supabase (plan Pro, retención corta) + `pg_dump` diario cifrado a almacenamiento externo con **retención ≥ 5 años**; después, entrega al Sindicato (≥ 10 años en total) con registro de entrega. **Prueba de restauración documentada** antes del go-live (SEG-03). Copias y exportaciones: ADM y CON; restauración: ADM.
 - Bitácora: append-only frente a la app; el dueño de la base y `service_role` técnicamente podrían alterarla. Mitigación (SEG-02): cadena de hash por fila y exportación externa periódica. Queda documentado.
 - Contingencia: si cae internet o el servicio, la ventanilla usa un talonario preimpreso de serie propia; la contadora registra esos recibos después con su fecha original (CNT-01).
 - Credenciales del sistema actual: no se versionan; se rotan tras la migración.
@@ -136,9 +138,10 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 
 Fuente: SQL Server 2005 (`kallpalla2025`) y Excel de la contadora. Estrategia en **dos cortes**:
 
-- **28-dic, corte operativo** (no depende del plan oficial): personas, vehículos, ahorro por afiliado, kardex 2026, stock, correlativos y saldo inicial de las 4 cajas. Ahorro y stock se cargan contra una cuenta transitoria "apertura pendiente".
-- **1-ene-2027, corte contable**: saldos al 31-dic provisionales; asiento de ajuste de apertura cuando la contadora cierre 2026 en el sistema actual. Las operaciones del 28 al 31-dic se trasladan al sistema actual como asiento resumen diario (REP-05), que también alimenta la corrida en paralelo (comparación de saldos por cuenta, no de operaciones).
-- **Plan de cuentas del go-live** = exportación del plan vigente de Contabilidad Visual (DEC-01). Si no llega a tiempo, el corte contable se mueve; nunca se registran asientos inmutables sobre el plan de pruebas en producción.
+- **28-dic, corte operativo**: personas, vehículos, ahorro por afiliado, kardex 2026, stock, correlativos y saldo inicial de las 4 cajas. Ahorro y stock se cargan contra una cuenta transitoria "apertura pendiente". La ventanilla contabiliza sobre el **plan v0** (plan actual de Contabilidad Visual, validado por la contadora solo para las cuentas que usa la ventanilla).
+- **Corte contable** (apertura con fecha 1-ene-2027): se registra cuando la contadora entrega los saldos conciliados al 31-dic (primeros días de enero, DEC-02). Apertura provisional solo con su autorización. Mientras tanto la ventanilla sigue operando y el sistema actual recibe el asiento resumen diario (REP-05), que también alimenta la corrida en paralelo.
+- **Plan v1** (propuesta QUIVO, DEC-01): si la contadora la aprueba antes del 20-dic, la apertura 2027 se hace en v1 y las reglas de ventanilla pasan a v1 desde el 1-ene. Si no, 2027 arranca en v0 y el cambio a v1 se hace a inicio de un mes con un asiento de traspaso de saldos por `cuenta_equivalencia` (por cuenta y auxiliar). Nunca se reescriben asientos ya registrados.
+- **Historia 2022–2026** (pedido del 10-dic, fuera de la cotización): ver `backlog.md` §P5. Se importa como consulta de solo lectura con los códigos del legado y la tabla de equivalencias; no se recontabiliza.
 
 Orden de carga:
 
@@ -147,7 +150,7 @@ Orden de carga:
 3. Kardex 2026 por vehículo (hojas compradas por semana) para la regularización de cierre.
 4. Obligaciones abiertas CxC/CxP; préstamos en $us con capital e intereses separados (DEC-17).
 5. Último número de cada serie.
-5b. Stock inicial por producto (cantidad, costo; costo constante hasta DEC-07).
+5b. Stock inicial por producto (cantidad y costo unitario; desde ahí, promedio ponderado móvil, DEC-07).
 6. Saldos de apertura del balance aprobados por la contadora (CTB-03).
 
 Herramienta: plantillas Excel con validación por fila (más simple y auditable que una conexión directa a SQL Server 2005). Cada carga produce un reporte de control: conteos y totales vs. origen.
