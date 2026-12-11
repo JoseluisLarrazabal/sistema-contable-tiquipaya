@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 9-dic-2026 |
 | Estado | Stack aprobado por el CTO; v1.1 con la crítica adversarial (Opus, 9-dic) aplicada |
-| Stack | Next.js (App Router, TypeScript) · Supabase (Postgres, Auth, Storage), **sin Vercel ni Supabase Pro** (CTO, 10-dic). Supabase Free (§8) |
+| Stack | Next.js (App Router, TypeScript) · Supabase (Postgres, Auth, Storage) · Vercel. Planes gratis de ambos (CTO, 10-dic, §8) |
 
 ## 1. Principios
 
@@ -21,7 +21,7 @@
 ```
 Navegador (ventanilla / contadora / admin)
    │  HTTPS
-Next.js (Node) ──── Server Components (lectura) ── Server Actions (escritura)
+Next.js en Vercel ── Server Components (lectura) ── Server Actions (escritura)
    │                                   │
    │                         supabase.rpc('registrar_operacion', …)
    ▼                                   ▼
@@ -183,7 +183,9 @@ Herramienta: plantillas Excel con validación por fila (más simple y auditable 
 
 ## 8. Alojamiento (DEC-15)
 
-**Decidido (CTO, 10-dic-2026)**: **Supabase Free** por el momento. Sin Vercel, sin Supabase Pro y sin servidor propio. **Falta decidir** dónde se aloja Next.js, antes de DEV-03 (~20-dic).
+**Decidido (CTO, 10-dic-2026)**: **Vercel gratis (Hobby) y Supabase gratis** por el momento; se descartan los planes Pro de ambos. No hay servidor propio.
+
+**Riesgo advertido al CTO**: Vercel limita Hobby a uso personal no comercial y QUIVO cobra por este sistema. Vercel podría exigir Pro o suspender la app; los datos no se perderían porque están en Supabase. Mitigación: no usar servicios exclusivos de Vercel (KV, Blob, Cron), para poder mover Next.js a otro alojamiento. Alternativa evaluada: Netlify gratis (su anuncio admite proyectos comerciales; 300 créditos al mes, consumo sin medir). Cloudflare Workers gratis se descartó: 10 ms de CPU por solicitud.
 
 Límites de Supabase Free (documentación de Supabase, 10-dic-2026) y cómo se cubren:
 

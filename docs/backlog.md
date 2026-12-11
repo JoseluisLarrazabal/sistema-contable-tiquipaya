@@ -278,7 +278,7 @@ Respondidas por el CEO el 10-dic-2026 («Respuestas definitivas para la base de 
 | DEC-06 | Parcial | USD 100 y 50; Bs 200 a 0,10; configurables. Recibo: propuesta de ticket térmico | Otras denominaciones, formatos de arqueo y recibo (15–16); impresora y ancho con Anett | ARQ-01/02, COM-01 |
 | DEC-10 | Definida | 3 roles. El ADM puede ser el delegado de Hacienda. La contadora cuenta y firma el arqueo; el ADM supervisa si quiere | — | ROL-01, ARQ-01/02 |
 | DEC-18 | Definida | Solo efectivo al arranque. QR futuro, a cuenta institucional | Banco y cuenta cuando se active QR | AUX-01 |
-| DEC-15 | Parcial | Supabase Free por el momento; sin Vercel, sin Supabase Pro y sin servidor propio (CTO, 10-dic) | Dónde se aloja Next.js (`arquitectura.md` §8). Es del CEO/CTO, no de la contadora | DEV-03 (≈ 20-dic) |
+| DEC-15 | Definida | Vercel gratis y Supabase gratis por el momento; sin planes Pro (CTO, 10-dic). Riesgo de uso comercial en Vercel Hobby: `arquitectura.md` §8 | — | DEV-03 (≈ 20-dic) |
 | DEC-16 | Definida como capacidad | No se fija ahora: la contadora crea y clasifica cada concepto con reglas versionadas | Criterios de clasificación (11) | CAT-01, OPE-01 |
 | DEC-07 | Propuesta | Inventario permanente, promedio ponderado móvil | Aprobación del método, ajustes y reporte (21–22) | INV-01, INV-02 |
 | DEC-08 | Parcial | Fuente BCB; una tasa contable por fecha; tasa real aparte; integración BCB requerida con alternativa manual | Serie exacta y tratamiento de diferencias de cambio (23–24) | FX-01, EXT-02, FX-02 |

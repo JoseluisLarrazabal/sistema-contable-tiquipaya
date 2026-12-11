@@ -10,14 +10,14 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
 | Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8). En curso: CTB-01 + CC-01 |
 | Rama | `feat/ctb-01-plan-cuentas` |
-| Siguiente paso concreto | (1) Mergear CTB-01 + CC-01 (en PR). (2) CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. La contadora no puede exportar el catálogo ni los saldos: la fuente es el `.bak` de `kallpalla2025`, que se le pide en persona. El CTO avisa cuando lo tenga; para llegar al corte hace falta a más tardar el 18-dic. (5) **Corte directo el 28-dic, sin paralelo** (`backlog.md`, «Respuestas de la contadora»). Bloqueos: DEC-15 dónde se aloja Next.js (Supabase Free; sin Vercel ni servidor propio) antes de DEV-03 (~20-dic); fecha de devolución de ahorros 2026 |
+| Siguiente paso concreto | (1) Mergear CTB-01 + CC-01 (en PR). (2) CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. La contadora no puede exportar el catálogo ni los saldos: la fuente es el `.bak` de `kallpalla2025`, que se le pide en persona. El CTO avisa cuando lo tenga; para llegar al corte hace falta a más tardar el 18-dic. (5) **Corte directo el 28-dic, sin paralelo** (`backlog.md`, «Respuestas de la contadora»). Bloqueos: fecha de devolución de ahorros 2026 |
 
 ## Estado actual
 
 - Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523) para no chocar con otros proyectos de la máquina.
 - `next.config.ts` trae `cacheComponents` y `partialPrefetching` del scaffold de Next 16.5; se mantienen mientras no molesten.
 
-- Código de producto: solo base de datos (`supabase/`); sin pantallas todavía. Stack: Next.js + Supabase, sin Vercel ni Supabase Pro ([`arquitectura.md`](arquitectura.md)).
+- Código de producto: solo base de datos (`supabase/`); sin pantallas todavía. Stack: Next.js + Supabase + Vercel, planes gratis ([`arquitectura.md`](arquitectura.md)).
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/` — **ignoradas por git** (327 MB, ejecutables del legado, chat con credenciales y datos personales). No moverlas al repo.
 
 ## Documentos
@@ -54,7 +54,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | ROL-01 sin tabla de permisos por acción: control grueso con `exigir_rol` en cada RPC y tope de conceptos AUX en CAT-01 (una sola fuente de verdad) | Dirección técnica, tras review Opus |
 | 10-dic-2026 | Periodos contables = meses calendario (DEC-05); gestiones contiguas; serie usada no cambia su correlativo | Dirección técnica, tras review Opus |
 | 10-dic-2026 | Los datos reales del cliente (plan de cuentas, saldos, socios, vehículos, kardex, stock, correlativos) no se cargan durante el desarrollo: el cliente los entrega al final. Se desarrolla y prueba con datos ficticios. Consecuencia: el plan v1 no llega al 20-dic y 2027 arranca en v0, salvo que los datos lleguen antes | CTO |
-| 10-dic-2026 | Supabase Free por el momento; sin Vercel, sin Supabase Pro, sin servidor propio. Falta dónde alojar Next.js (`arquitectura.md` §8) | CTO |
+| 10-dic-2026 | Vercel gratis y Supabase gratis por el momento; se descartan los planes Pro. El CTO fue advertido de que Vercel Hobby no admite uso comercial (`arquitectura.md` §8) | CTO |
 | 10-dic-2026 | La contadora no acepta arrancar el 28-dic en paralelo con el cierre, ni puede exportar catálogo o saldos de ahorro. Se mantiene el 28-dic como corte directo, sin paralelo; descartado el 1-feb-2027 propuesto por dirección técnica | CTO |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
@@ -62,7 +62,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 - Normativa tributaria y laboral boliviana 2026.
 - Acceso al servicio web del BCB.
-- Alojamiento de Next.js (DEC-15).
+- Si Vercel considera comercial este uso de Hobby (DEC-15).
 
 ## Registro de planes cerrados
 
