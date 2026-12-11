@@ -41,7 +41,26 @@
 2. **Corte contable** (apertura con fecha 1-ene-2027): se registra cuando la contadora entrega los saldos **conciliados** al 31-dic (primeros días de enero, DEC-02). Apertura provisional solo si ella la autoriza. Mientras tanto el sistema actual recibe el asiento resumen diario (REP-05).
 3. **Plan v1** (propuesta QUIVO, DEC-01): si la contadora lo aprueba antes del **20-dic**, la apertura 2027 va en v1. Si no, 2027 arranca en v0 y se pasa a v1 al inicio de un mes con un asiento de traspaso por tabla de equivalencias (CTB-07). Ningún asiento registrado se reescribe.
 
-**Datos reales al final** (CTO, 10-dic): el desarrollo no espera ni carga datos del cliente; se prueba con datos ficticios. MIG-01/02/03/05/06, la carga del plan v0 y CTB-03 se ejecutan cuando el cliente entregue. Los importadores sí se construyen antes. Sin socios, vehículos, saldos de ahorro y correlativos cargados no hay corte operativo: la fecha de entrega condiciona el 28-dic.
+**Datos reales al final** (CTO, 10-dic): el desarrollo no espera ni carga datos del cliente; se prueba con datos ficticios. MIG-01/02/03/05/06, la carga del plan v0 y CTB-03 se ejecutan cuando el cliente entregue. Los importadores sí se construyen antes. El sistema puede arrancar **en cero**: la migración es posterior y no condiciona el 28-dic (CTO, 10-dic).
+
+**Respuestas de la contadora (10-dic)** a las 5 preguntas que faltaban en su guía. Correspondencia confirmada por el CTO:
+
+| # | Pregunta | Respuesta | Consecuencia |
+|---|---|---|---|
+| 1 | ¿Acepta que la ventanilla arranque el 28-dic mientras ella cierra 2026 en el sistema actual, con un resumen diario? | No | Se cae la corrida en paralelo |
+| 2 | ¿Puede exportar el catálogo completo de cuentas? | No | El plan v0 hay que sacarlo de la base del sistema actual |
+| 3 | ¿Último número de cada serie de recibos a la fecha de corte? | Depende | Se toma el mismo día del corte (MIG-05) |
+| 4 | ¿Quién tiene la base `kallpalla2025` y puede dar un respaldo `.bak`? | La contadora; consultar en persona | El `.bak` es la fuente de catálogo, saldos, socios y series: MIG-H0 pasa a ser el primer paso de la migración |
+| 5 | ¿Puede entregar los saldos de ahorro por socio al 27-dic? | No | Se sacan del `.bak` |
+
+**Decisión (CTO, 10-dic)**: se mantiene el **28-dic, corte directo**: desde ese día todo se registra en el sistema nuevo, sin corrida en paralelo. Se evaluó y descartó el 1-feb-2027. Reemplaza lo que arriba diga de corrida en paralelo. Condiciones para llegar:
+
+- **Entrega 0 km** (CTO, 10-dic): el sistema se entrega listo para usar y sin ningún dato precargado. El sindicato lo configura desde la pantalla (CFG-01) y se prueba con datos ficticios (DEMO-01). Las historias MIG-* salen del corte y pasan a después de la entrega; el `.bak` solo se usa ahí. Lo que eso exige al sistema:
+  - Ventanilla da de alta socio y vehículo en el momento. La migración posterior cruza por placa y documento para no duplicarlos.
+  - El número inicial de cada serie y el saldo de las 4 cajas los escribe el sindicato en CFG-01 antes del primer recibo. La serie no se puede cambiar una vez usada.
+  - Hasta migrar, kardex y ahorros muestran solo lo registrado desde el 28-dic: no sirven para decidir el Canastón ni para devolver ahorros. La pantalla debe decirlo.
+  - Sin plan de cuentas cargado, las operaciones quedan registradas y pendientes de contabilizar (regla de corte de abajo).
+- **Por resolver con la contadora**: los días 28 al 31-dic quedan en el sistema nuevo, pero ella cierra 2026 en el actual. Necesita un único resumen de esos 4 días (REP-05) para su cierre; no es una corrida en paralelo.
 
 **Regla de corte**: si al **20-dic** la contadora no validó las cuentas v0 de la ventanilla, el 28-dic arranca solo con registro operativo y los asientos se generan al validarse (las operaciones quedan con ID único, pendientes de contabilizar una sola vez). El corte operativo no se mueve por el plan de cuentas.
 
@@ -86,8 +105,9 @@ _Total: 10 historias, 36 puntos._
 | COM-01 | Formatos imprimibles de recibos y comprobantes (ingreso, egreso, traspaso) | A | Comprobantes | CON | 1 | 3 | AUX-06 | Ticket térmico propuesto (DEC-06): ancho e impresora por confirmar con Anett, formato configurable. Reproduce los campos de los formatos actuales (línea, placa, semana, código, cantidad, importe, firmas); muestra usuario y origen |
 | NUM-02 | Monto en letras en recibos | A | Comprobantes | DEV | 2 | 1 | COM-01 | "DOSCIENTOS NOVENTA Y NUEVE 00/100 Bs" correcto para 0,10 a 999.999,99 (prueba unitaria) |
 | KAR-01 | Consultar kardex de hojas por vehículo (placa), socio y gestión | A | Kardex | CON | 2 | 3 | AUX-01 | Kardex independiente por vehículo; dos vehículos del mismo socio no se suman; lista de semanas, recibo, estado, usuario y precio histórico |
+| DEMO-01 | Datos ficticios para probar el sistema completo | A | Calidad | DEV | 1 | 2 | CTB-02, CAT-01, ID-02 | Un comando deja la base local con usuarios de los 3 roles, plan, conceptos, tarifas, socios, vehículos y operaciones, creados con las mismas RPC del sistema; ningún dato real; nunca en producción; crece con cada módulo |
 
-_Total: 14 historias, 41 puntos._
+_Total: 15 historias, 43 puntos._
 
 ### M2 Caja, cierre diario y operativo mínimo (18–27 dic)
 
@@ -115,8 +135,9 @@ _Total: 14 historias, 41 puntos._
 | MIG-06 | Migrar stock inicial por producto (cantidad y costo) | A | Migración | DEV/CON | 1 | 1 | INV-01 | Sin stock no se vende (VAL-03); costo inicial = base del promedio móvil; contra cuenta transitoria hasta CTB-03 |
 | CNT-01 | Contingencia: talonario preimpreso y registro posterior | A | Recaudación | CON | 1 | 2 | AUX-01 | Serie propia de contingencia; la contadora registra recibos con su fecha original y marca "contingencia"; queda en bitácora |
 | CAP-01 | Capacitación de ventanilla y arqueo antes del go-live | A | Entrega | DEV | 1 | 2 | ARQ-05 | Auxiliar y contadora operan un día simulado completo (cobro, egreso, corrección, arqueo, reportes) sin asistencia |
+| CFG-01 | Configuración inicial del sistema vacío | A | Plataforma | ADM/CON | 1 | 3 | UI-01, CAT-01, ARQ-03 | Lista guiada de lo que falta (gestión, series, plan, fondos, conceptos, cajas, usuarios); el número inicial de serie se confirma antes de usarse; una base recién creada llega a su primer recibo solo desde la interfaz |
 
-_Total: 22 historias, 56 puntos._
+_Total: 23 historias, 59 puntos._
 
 ### M3 Contabilidad núcleo y UAT (21 dic–3 ene)
 
@@ -262,7 +283,7 @@ Respondidas por el CEO el 10-dic-2026 («Respuestas definitivas para la base de 
 | DEC-06 | Parcial | USD 100 y 50; Bs 200 a 0,10; configurables. Recibo: propuesta de ticket térmico | Otras denominaciones, formatos de arqueo y recibo (15–16); impresora y ancho con Anett | ARQ-01/02, COM-01 |
 | DEC-10 | Definida | 3 roles. El ADM puede ser el delegado de Hacienda. La contadora cuenta y firma el arqueo; el ADM supervisa si quiere | — | ROL-01, ARQ-01/02 |
 | DEC-18 | Definida | Solo efectivo al arranque. QR futuro, a cuenta institucional | Banco y cuenta cuando se active QR | AUX-01 |
-| DEC-15 | Parcial | Sin Vercel ni Supabase Pro (CTO, 10-dic) | Dónde corre producción (`arquitectura.md` §8). Es del CEO/CTO, no de la contadora | DEV-03 (≈ 20-dic) |
+| DEC-15 | Definida | Vercel gratis y Supabase gratis por el momento; sin planes Pro (CTO, 10-dic). Riesgo de uso comercial en Vercel Hobby: `arquitectura.md` §8 | — | DEV-03 (≈ 20-dic) |
 | DEC-16 | Definida como capacidad | No se fija ahora: la contadora crea y clasifica cada concepto con reglas versionadas | Criterios de clasificación (11) | CAT-01, OPE-01 |
 | DEC-07 | Propuesta | Inventario permanente, promedio ponderado móvil | Aprobación del método, ajustes y reporte (21–22) | INV-01, INV-02 |
 | DEC-08 | Parcial | Fuente BCB; una tasa contable por fecha; tasa real aparte; integración BCB requerida con alternativa manual | Serie exacta y tratamiento de diferencias de cambio (23–24) | FX-01, EXT-02, FX-02 |

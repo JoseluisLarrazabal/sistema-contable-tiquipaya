@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 9-dic-2026 |
 | Estado | Stack aprobado por el CTO; v1.1 con la crítica adversarial (Opus, 9-dic) aplicada |
-| Stack | Next.js (App Router, TypeScript) · Supabase (Postgres, Auth, Storage), **sin Vercel ni Supabase Pro** (CTO, 10-dic). Alojamiento por definir (§8) |
+| Stack | Next.js (App Router, TypeScript) · Supabase (Postgres, Auth, Storage) · Vercel. Planes gratis de ambos (CTO, 10-dic, §8) |
 
 ## 1. Principios
 
@@ -21,7 +21,7 @@
 ```
 Navegador (ventanilla / contadora / admin)
    │  HTTPS
-Next.js (Node) ──── Server Components (lectura) ── Server Actions (escritura)
+Next.js en Vercel ── Server Components (lectura) ── Server Actions (escritura)
    │                                   │
    │                         supabase.rpc('registrar_operacion', …)
    ▼                                   ▼
@@ -54,7 +54,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `vehiculo` | placa actual, línea, modalidad (camioneta, radio móvil, volqueta), estado |
 | `vehiculo_placa_hist` | historial de placas |
 | `titularidad` | persona × vehículo × `vigente_desde/hasta` |
-| `centro_costo` | Fondo/proyecto como **dimensión analítica** (DEC-13 opción B): código, nombre, gestión, vigencia, activo. Sin caja ni balance propio. Catálogo abierto (no solo los 5 del informe); cambiarlo no reclasifica historia |
+| `centro_costo` | Fondo/proyecto como **dimensión analítica** (DEC-13 opción B): código, nombre, `vigente_desde/hasta` (sin bandera de activo: se cierra con fecha). Sin caja ni balance propio. Catálogo abierto (no solo los 5 del informe); cambiarlo no reclasifica historia |
 | `concepto` | código (10000, 40000…), nombre, **naturaleza configurada por la contadora** (DEC-16: `ingreso_libre`, `ingreso_restringido`, `pasivo_tercero`, `garantia`, `aporte_patrimonial`, `cobro_cxc`, `material`, `ahorro`, `egreso`), unidad, centro de costo por defecto, roles habilitados, serie, requiere vehículo/semana, efectos (kardex, inventario, CxC). Un concepto sin regla aprobada no se puede usar |
 | `tarifa` | concepto × precio × moneda × vigencia (ningún precio en código, DEC-03) |
 | `parametro_gestion` | org × gestión: fechas inicio/fin, mínimo de hojas (48), fecha límite de regularización, reglas de alta a mitad de gestión (DEC-05, DEC-04, DEC-22). Cambiarlo no altera gestiones pasadas |
@@ -64,8 +64,8 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 
 | Tabla | Contenido clave |
 |---|---|
-| `plan_cuentas` | **un único plan oficial activo** por org y gestión, con versiones (DEC-01, DEC-12). `v0` = plan actual de Contabilidad Visual; `v1` = propuesta QUIVO aprobada por la contadora. `cuenta_equivalencia` mapea v0→v1. Importación Excel con prevalidación (duplicados, jerarquía) antes de aplicar. Pruebas = copia aislada, no otra contabilidad |
-| `cuenta` | código jerárquico (`1.1.1.01`), nombre, padre, nivel, naturaleza (deudora/acreedora), clase (activo…gasto), `imputable`, `requiere_auxiliar`, moneda, activa |
+| `plan_cuentas` | **un único plan oficial por fecha**, con versiones (DEC-01, DEC-12): nace borrador y, al activarlo, rige desde `vigente_desde` (día 1 de un mes). El plan de un asiento es el de mayor `vigente_desde <= fecha` (`app.plan_vigente`). `v0` = plan actual de Contabilidad Visual; `v1` = propuesta QUIVO aprobada por la contadora. `cuenta_equivalencia` mapea v0→v1. Importación Excel con prevalidación (duplicados, jerarquía) antes de aplicar. Pruebas = copia aislada, no otra contabilidad |
+| `cuenta` | código jerárquico del sistema actual, de 1, 2, 3, 5 o 7 dígitos (`1`, `11`, `111`, `11103`, `1110301`); el padre es el prefijo, nombre, padre, nivel, naturaleza (deudora/acreedora), clase (activo…gasto), `imputable`, `requiere_auxiliar`, moneda, activa |
 | `regla_contable` | evento/concepto × condiciones (moneda, medio de pago, caja) × versión × vigencia |
 | `regla_linea` | cuenta, lado (D/H), fórmula del importe (`total`, `costo`, `parte_ahorro`…), centro de costo, auxiliar (`persona`) |
 
@@ -139,6 +139,12 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
   - **Periodos (PER-01)**: periodos contables = meses calendario; la gestión empieza el día 1, dura 12 meses y es contigua a la anterior (exclusión `btree_gist` contra solapes). Un año no calendario de hojas/kardex va en `parametro_gestion`. Toda RPC que registre llama `app.exigir_periodo_abierto(fecha)`, que bloquea el periodo con `FOR SHARE` (un cierre espera a los registros en curso). Pendiente al crear `asiento`/`operacion`: trigger que exija periodo abierto aunque una RPC lo olvide. La fecha de hoy es `app.hoy()` (zona de la org), nunca `current_date`. Reabrir un periodo cerrado: solo ADM y con motivo.
   - **Correlativos (NUM-01)**: `app.siguiente_numero(serie)` dentro de la misma transacción que inserta el documento (rollback devuelve el número; sin saltos). Llamar en READ COMMITTED y sin impresión ni HTTP dentro de la transacción. Una serie usada no cambia su `ultimo`. Cada tabla de documentos lleva `unique (org_id, serie, numero)` sin filtrar anulados.
   - **Bitácora (AUD-01)**: toda tabla nueva de `app` llama `app.auditar_tabla('app.<tabla>')` en su migración (guarda pgTAP: toda tabla de `app` salvo `audit_log` auditada y con triggers `ENABLE ALWAYS`, para que `session_replication_role = replica` no los salte). Los RPC fijan motivo y autorizador con `app.fijar_contexto_auditoria(...)` (local a la transacción). CON no ve en `v_bitacora` las tablas cuya RLS le es más estricta o que guardan datos personales (lista en la policy de `audit_log`; hoy `usuario_rol`): toda tabla nueva con datos personales se agrega ahí. Tablas calientes (`asiento_linea`, cargas de migración) usarán triggers por sentencia.
+  - **Plan de cuentas (CTB-01)**: requisitos que hereda CTB-02, y CTB-07 donde aplique:
+    - Contabilizar toma en modo compartido el advisory lock de `activar_plan`, en una sentencia **previa** a `app.plan_vigente(fecha)`. Sin eso, un asiento puede resolver v0 mientras se activa v1.
+    - `activar_plan` rechaza la activación si ya hay asientos con fecha igual o posterior en otro plan; volver un plan a borrador se rechaza si algún asiento lo usa.
+    - «Cuenta del plan vigente» y «cuenta activa» se exigen al registrar operaciones nuevas, **no** en reversiones ni en el asiento de traspaso v0→v1: una reversión usa las cuentas del asiento original.
+    - Reimportar un borrador recrea las cuentas con ids nuevos: las reglas y equivalencias de v1 se cargan después de la última importación.
+    - Cambiar el cierre de un fondo se rechaza si deja líneas fuera de vigencia.
   - Decisiones conscientes, a revisar si cambia el negocio: una sola membresía activa por usuario (un profesional externo con varias orgs exigiría elegir la org en el servidor, nunca desde el cliente); solo ADM lee `usuario_rol` (las pantallas de «quién registró» usarán una RPC); `usuario_rol.user_id` sin `on delete`: los usuarios se desactivan, no se borran.
 - Datos personales (CI, nombres): acceso por rol; exportaciones registradas en bitácora.
 - Respaldos (DEC-11): sin Supabase Pro no hay backups gestionados; el único respaldo es nuestro `pg_dump` diario cifrado a almacenamiento externo con **retención ≥ 5 años**; después, entrega al Sindicato (≥ 10 años en total) con registro de entrega. **Prueba de restauración documentada** antes del go-live (SEG-03). Copias y exportaciones: ADM y CON; restauración: ADM.
@@ -177,14 +183,20 @@ Herramienta: plantillas Excel con validación por fila (más simple y auditable 
 
 ## 8. Alojamiento (DEC-15)
 
-**Decidido (CTO, 10-dic-2026)**: no se usa Vercel ni Supabase Pro. **Falta decidir** dónde corre producción, antes de DEV-03 (~20-dic).
+**Decidido (CTO, 10-dic-2026)**: **Vercel gratis (Hobby) y Supabase gratis** por el momento; se descartan los planes Pro de ambos. No hay servidor propio.
 
-| Opción | A favor | En contra |
-|---|---|---|
-| **A. Servidor propio de QUIVO** (VPS o existente) con Supabase self-hosted en Docker + Next.js. *Recomendada* | Mismas migraciones y código; sin pausas; coincide con la «nube QUIVO» de DEC-11 | QUIVO administra parches, HTTPS, monitoreo y respaldos. La configuración por defecto de Supabase self-hosted no es segura para producción. Mínimo 4 GB RAM, 2 CPU y 40 GB SSD; recomendado 8 GB, 4 CPU y 80 GB |
-| B. Supabase Free + Next.js en otro alojamiento | Sin administrar la base | 500 MB de base, sin backups, se pausa tras una semana con poca actividad. Next.js igual necesita alojamiento |
+**Riesgo advertido al CTO**: Vercel limita Hobby a uso personal no comercial y QUIVO cobra por este sistema. Vercel podría exigir Pro o suspender la app; los datos no se perderían porque están en Supabase. Mitigación: no usar servicios exclusivos de Vercel (KV, Blob, Cron), para poder mover Next.js a otro alojamiento. Alternativa evaluada: Netlify gratis (su anuncio admite proyectos comerciales; 300 créditos al mes, consumo sin medir). Cloudflare Workers gratis se descartó: 10 ms de CPU por solicitud.
 
-En ambas, SEG-03 (`pg_dump` diario cifrado fuera del servidor y restauración probada) es requisito para salir a producción. Nada del código depende de Vercel. Requisitos según la documentación de Supabase (10-dic-2026); costo del servidor sin cotizar.
+Límites de Supabase Free (documentación de Supabase, 10-dic-2026) y cómo se cubren:
+
+| Límite | Mitigación |
+|---|---|
+| Sin backups | SEG-03 (`pg_dump` diario cifrado a almacenamiento externo y restauración probada) es requisito para salir a producción: es la única copia |
+| Se pausa tras una semana con poca actividad | El uso diario de ventanilla lo evita; riesgo en feriados largos. El aviso llega por correo al dueño del proyecto |
+| 500 MB de base, 1 GB de archivos, 5 GB de salida al mes | Vigilar el tamaño (la bitácora es lo que más crece). Revisar el plan antes de la migración histórica (P5) |
+| 2 proyectos activos | Alcanza para staging y producción |
+
+Pasar a Pro o a self-hosted después no cambia código: mismas migraciones y mismo `pg_dump`.
 
 ## 9. Decisiones registradas
 

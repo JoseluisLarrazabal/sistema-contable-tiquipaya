@@ -151,6 +151,8 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | CAN-01 | SIS-131 |
 | CTB-07 | SIS-132 |
 | EF-10 | SIS-133 |
+| DEMO-01 | SIS-134 |
+| CFG-01 | SIS-135 |
 
 Notas: `save_home_pin` solo admite documentos, por eso los proyectos no están fijados en el Home (se acceden desde el menú del equipo). SIS-1 es el issue de bienvenida de Linear.
 
