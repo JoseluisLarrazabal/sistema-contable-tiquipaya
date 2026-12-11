@@ -43,6 +43,22 @@
 
 **Datos reales al final** (CTO, 10-dic): el desarrollo no espera ni carga datos del cliente; se prueba con datos ficticios. MIG-01/02/03/05/06, la carga del plan v0 y CTB-03 se ejecutan cuando el cliente entregue. Los importadores sí se construyen antes. Sin socios, vehículos, saldos de ahorro y correlativos cargados no hay corte operativo: la fecha de entrega condiciona el 28-dic.
 
+**Respuestas de la contadora (10-dic)** a las 5 preguntas que faltaban en su guía. Correspondencia confirmada por el CTO:
+
+| # | Pregunta | Respuesta | Consecuencia |
+|---|---|---|---|
+| 1 | ¿Acepta que la ventanilla arranque el 28-dic mientras ella cierra 2026 en el sistema actual, con un resumen diario? | No | Se cae la corrida en paralelo |
+| 2 | ¿Puede exportar el catálogo completo de cuentas? | No | El plan v0 hay que sacarlo de la base del sistema actual |
+| 3 | ¿Último número de cada serie de recibos a la fecha de corte? | Depende | Se toma el mismo día del corte (MIG-05) |
+| 4 | ¿Quién tiene la base `kallpalla2025` y puede dar un respaldo `.bak`? | La contadora; consultar en persona | El `.bak` es la fuente de catálogo, saldos, socios y series: MIG-H0 pasa a ser el primer paso de la migración |
+| 5 | ¿Puede entregar los saldos de ahorro por socio al 27-dic? | No | Se sacan del `.bak` |
+
+**Decisión (CTO, 10-dic)**: se mantiene el **28-dic, corte directo**: desde ese día todo se registra en el sistema nuevo, sin corrida en paralelo. Se evaluó y descartó el 1-feb-2027. Reemplaza lo que arriba diga de corrida en paralelo. Condiciones para llegar:
+
+- El `.bak` es la única fuente de plan v0, socios, vehículos, saldos de ahorro y series. Para cargar, corregir y cuadrar tiene que llegar a más tardar el **18-dic** (estimación de dirección técnica).
+- Correlativos y saldos de las 4 cajas se toman el 27-dic al cierre del día.
+- **Por resolver con la contadora**: los días 28 al 31-dic quedan en el sistema nuevo, pero ella cierra 2026 en el actual. Necesita un único resumen de esos 4 días (REP-05) para su cierre; no es una corrida en paralelo.
+
 **Regla de corte**: si al **20-dic** la contadora no validó las cuentas v0 de la ventanilla, el 28-dic arranca solo con registro operativo y los asientos se generan al validarse (las operaciones quedan con ID único, pendientes de contabilizar una sola vez). El corte operativo no se mueve por el plan de cuentas.
 
 **Capacidad**: ver totales al pie de cada milestone. Ya se recortó del MVP: QA-02, ROL-03, APO-01 (a F2-A) y CTB-04 (a F2-B). Si M1 se atrasa, el siguiente recorte es AUX-02 (si DEC-03 no llega el 13-dic) y QA-03. Nunca se recorta M0. El 24 y 25-dic no se cuentan como días hábiles.
@@ -262,7 +278,7 @@ Respondidas por el CEO el 10-dic-2026 («Respuestas definitivas para la base de 
 | DEC-06 | Parcial | USD 100 y 50; Bs 200 a 0,10; configurables. Recibo: propuesta de ticket térmico | Otras denominaciones, formatos de arqueo y recibo (15–16); impresora y ancho con Anett | ARQ-01/02, COM-01 |
 | DEC-10 | Definida | 3 roles. El ADM puede ser el delegado de Hacienda. La contadora cuenta y firma el arqueo; el ADM supervisa si quiere | — | ROL-01, ARQ-01/02 |
 | DEC-18 | Definida | Solo efectivo al arranque. QR futuro, a cuenta institucional | Banco y cuenta cuando se active QR | AUX-01 |
-| DEC-15 | Parcial | Sin Vercel ni Supabase Pro (CTO, 10-dic) | Dónde corre producción (`arquitectura.md` §8). Es del CEO/CTO, no de la contadora | DEV-03 (≈ 20-dic) |
+| DEC-15 | Parcial | Supabase Free por el momento; sin Vercel, sin Supabase Pro y sin servidor propio (CTO, 10-dic) | Dónde se aloja Next.js (`arquitectura.md` §8). Es del CEO/CTO, no de la contadora | DEV-03 (≈ 20-dic) |
 | DEC-16 | Definida como capacidad | No se fija ahora: la contadora crea y clasifica cada concepto con reglas versionadas | Criterios de clasificación (11) | CAT-01, OPE-01 |
 | DEC-07 | Propuesta | Inventario permanente, promedio ponderado móvil | Aprobación del método, ajustes y reporte (21–22) | INV-01, INV-02 |
 | DEC-08 | Parcial | Fuente BCB; una tasa contable por fecha; tasa real aparte; integración BCB requerida con alternativa manual | Serie exacta y tratamiento de diferencias de cambio (23–24) | FX-01, EXT-02, FX-02 |

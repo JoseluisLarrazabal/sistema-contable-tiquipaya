@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 9-dic-2026 |
 | Estado | Stack aprobado por el CTO; v1.1 con la crítica adversarial (Opus, 9-dic) aplicada |
-| Stack | Next.js (App Router, TypeScript) · Supabase (Postgres, Auth, Storage), **sin Vercel ni Supabase Pro** (CTO, 10-dic). Alojamiento por definir (§8) |
+| Stack | Next.js (App Router, TypeScript) · Supabase (Postgres, Auth, Storage), **sin Vercel ni Supabase Pro** (CTO, 10-dic). Supabase Free (§8) |
 
 ## 1. Principios
 
@@ -54,7 +54,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `vehiculo` | placa actual, línea, modalidad (camioneta, radio móvil, volqueta), estado |
 | `vehiculo_placa_hist` | historial de placas |
 | `titularidad` | persona × vehículo × `vigente_desde/hasta` |
-| `centro_costo` | Fondo/proyecto como **dimensión analítica** (DEC-13 opción B): código, nombre, gestión, vigencia, activo. Sin caja ni balance propio. Catálogo abierto (no solo los 5 del informe); cambiarlo no reclasifica historia |
+| `centro_costo` | Fondo/proyecto como **dimensión analítica** (DEC-13 opción B): código, nombre, `vigente_desde/hasta` (sin bandera de activo: se cierra con fecha). Sin caja ni balance propio. Catálogo abierto (no solo los 5 del informe); cambiarlo no reclasifica historia |
 | `concepto` | código (10000, 40000…), nombre, **naturaleza configurada por la contadora** (DEC-16: `ingreso_libre`, `ingreso_restringido`, `pasivo_tercero`, `garantia`, `aporte_patrimonial`, `cobro_cxc`, `material`, `ahorro`, `egreso`), unidad, centro de costo por defecto, roles habilitados, serie, requiere vehículo/semana, efectos (kardex, inventario, CxC). Un concepto sin regla aprobada no se puede usar |
 | `tarifa` | concepto × precio × moneda × vigencia (ningún precio en código, DEC-03) |
 | `parametro_gestion` | org × gestión: fechas inicio/fin, mínimo de hojas (48), fecha límite de regularización, reglas de alta a mitad de gestión (DEC-05, DEC-04, DEC-22). Cambiarlo no altera gestiones pasadas |
@@ -64,8 +64,8 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 
 | Tabla | Contenido clave |
 |---|---|
-| `plan_cuentas` | **un único plan oficial activo** por org y gestión, con versiones (DEC-01, DEC-12). `v0` = plan actual de Contabilidad Visual; `v1` = propuesta QUIVO aprobada por la contadora. `cuenta_equivalencia` mapea v0→v1. Importación Excel con prevalidación (duplicados, jerarquía) antes de aplicar. Pruebas = copia aislada, no otra contabilidad |
-| `cuenta` | código jerárquico (`1.1.1.01`), nombre, padre, nivel, naturaleza (deudora/acreedora), clase (activo…gasto), `imputable`, `requiere_auxiliar`, moneda, activa |
+| `plan_cuentas` | **un único plan oficial por fecha**, con versiones (DEC-01, DEC-12): nace borrador y, al activarlo, rige desde `vigente_desde` (día 1 de un mes). El plan de un asiento es el de mayor `vigente_desde <= fecha` (`app.plan_vigente`). `v0` = plan actual de Contabilidad Visual; `v1` = propuesta QUIVO aprobada por la contadora. `cuenta_equivalencia` mapea v0→v1. Importación Excel con prevalidación (duplicados, jerarquía) antes de aplicar. Pruebas = copia aislada, no otra contabilidad |
+| `cuenta` | código jerárquico del sistema actual, de 1, 2, 3, 5 o 7 dígitos (`1`, `11`, `111`, `11103`, `1110301`); el padre es el prefijo, nombre, padre, nivel, naturaleza (deudora/acreedora), clase (activo…gasto), `imputable`, `requiere_auxiliar`, moneda, activa |
 | `regla_contable` | evento/concepto × condiciones (moneda, medio de pago, caja) × versión × vigencia |
 | `regla_linea` | cuenta, lado (D/H), fórmula del importe (`total`, `costo`, `parte_ahorro`…), centro de costo, auxiliar (`persona`) |
 
@@ -177,14 +177,18 @@ Herramienta: plantillas Excel con validación por fila (más simple y auditable 
 
 ## 8. Alojamiento (DEC-15)
 
-**Decidido (CTO, 10-dic-2026)**: no se usa Vercel ni Supabase Pro. **Falta decidir** dónde corre producción, antes de DEV-03 (~20-dic).
+**Decidido (CTO, 10-dic-2026)**: **Supabase Free** por el momento. Sin Vercel, sin Supabase Pro y sin servidor propio. **Falta decidir** dónde se aloja Next.js, antes de DEV-03 (~20-dic).
 
-| Opción | A favor | En contra |
-|---|---|---|
-| **A. Servidor propio de QUIVO** (VPS o existente) con Supabase self-hosted en Docker + Next.js. *Recomendada* | Mismas migraciones y código; sin pausas; coincide con la «nube QUIVO» de DEC-11 | QUIVO administra parches, HTTPS, monitoreo y respaldos. La configuración por defecto de Supabase self-hosted no es segura para producción. Mínimo 4 GB RAM, 2 CPU y 40 GB SSD; recomendado 8 GB, 4 CPU y 80 GB |
-| B. Supabase Free + Next.js en otro alojamiento | Sin administrar la base | 500 MB de base, sin backups, se pausa tras una semana con poca actividad. Next.js igual necesita alojamiento |
+Límites de Supabase Free (documentación de Supabase, 10-dic-2026) y cómo se cubren:
 
-En ambas, SEG-03 (`pg_dump` diario cifrado fuera del servidor y restauración probada) es requisito para salir a producción. Nada del código depende de Vercel. Requisitos según la documentación de Supabase (10-dic-2026); costo del servidor sin cotizar.
+| Límite | Mitigación |
+|---|---|
+| Sin backups | SEG-03 (`pg_dump` diario cifrado a almacenamiento externo y restauración probada) es requisito para salir a producción: es la única copia |
+| Se pausa tras una semana con poca actividad | El uso diario de ventanilla lo evita; riesgo en feriados largos. El aviso llega por correo al dueño del proyecto |
+| 500 MB de base, 1 GB de archivos, 5 GB de salida al mes | Vigilar el tamaño (la bitácora es lo que más crece). Revisar el plan antes de la migración histórica (P5) |
+| 2 proyectos activos | Alcanza para staging y producción |
+
+Pasar a Pro o a self-hosted después no cambia código: mismas migraciones y mismo `pg_dump`.
 
 ## 9. Decisiones registradas
 
