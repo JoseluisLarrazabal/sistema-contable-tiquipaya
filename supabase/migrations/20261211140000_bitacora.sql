@@ -110,6 +110,10 @@ revoke execute on function app.auditar_tabla(regclass, text) from public, anon, 
 
 select app.auditar_tabla('app.org', 'id');
 select app.auditar_tabla('app.usuario_rol');
+select app.auditar_tabla('app.gestion');
+select app.auditar_tabla('app.periodo');
+select app.auditar_tabla('app.parametro_gestion');
+select app.auditar_tabla('app.serie');
 
 -- Los RPC llaman esto antes de escribir. set_config(..., true) = local a la transacción: con
 -- conexiones en pool, un valor de sesión se filtraría al siguiente cliente.

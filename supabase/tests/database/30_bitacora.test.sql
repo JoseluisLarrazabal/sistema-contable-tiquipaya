@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(38);
 
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
@@ -109,6 +109,28 @@ select results_eq(
     where registro_id = '11111111-0000-0000-0000-000000000003' and accion = 'UPDATE'$$,
   $$values ('AUX', 'AUX', 'CON', 'autoascenso de prueba', 'a0000000-0000-0000-0000-00000000000a'::uuid)$$,
   'autocambio registra el rol anterior y autorizado_por');
+
+-- RPC reales: gestión/periodos (CON abre y cierra, ADM reabre con motivo) y asignar_rol (ADM).
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select lives_ok($$select public.abrir_gestion(2026)$$, 'CON abre gestión');
+select lives_ok($$select public.cambiar_estado_periodo((select id from app.periodo order by fecha_inicio limit 1), 'en_revision')$$, 'CON: abierto -> en_revision');
+select lives_ok($$select public.cambiar_estado_periodo((select id from app.periodo order by fecha_inicio limit 1), 'cerrado')$$, 'CON: en_revision -> cerrado');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select lives_ok($$select public.cambiar_estado_periodo((select id from app.periodo order by fecha_inicio limit 1), 'abierto', 'motivo X')$$, 'ADM reabre el periodo cerrado');
+select lives_ok($$select public.asignar_rol('c0000000-0000-0000-0000-00000000000e', 'AUX')$$, 'ADM asigna rol');
+reset role;
+select ok(exists (select 1 from app.audit_log where tabla = 'periodo' and accion = 'UPDATE' and motivo = 'motivo X'
+  and actor = 'a0000000-0000-0000-0000-00000000000a' and antes ->> 'estado' = 'cerrado' and despues ->> 'estado' = 'abierto'),
+  'reabrir un periodo cerrado registra motivo y actor ADM');
+select ok(exists (select 1 from app.audit_log where tabla = 'usuario_rol'
+  and actor = 'a0000000-0000-0000-0000-00000000000a' and despues ->> 'user_id' = 'c0000000-0000-0000-0000-00000000000e'),
+  'asignar_rol registra filas de usuario_rol con actor ADM');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select is_empty($$select 1 from public.v_bitacora where tabla = 'usuario_rol'$$, 'CON sigue sin ver usuario_rol');
+select ok((select count(*) from public.v_bitacora where tabla = 'periodo') > 0, 'CON ve las filas de periodo');
+reset role;
 
 -- Guardas estructurales.
 select is_empty(
