@@ -10,14 +10,14 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
 | Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8). En curso: CTB-01 + CC-01 |
 | Rama | `feat/ctb-01-plan-cuentas` |
-| Siguiente paso concreto | (1) Revisar y mergear CTB-01 + CC-01. (2) CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. Falta la fecha de entrega. Bloqueos: DEC-15 costos antes de DEV-03 (~20-dic); fecha de devolución de ahorros 2026 |
+| Siguiente paso concreto | (1) Revisar y mergear CTB-01 + CC-01. (2) CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. Falta la fecha de entrega. Bloqueos: DEC-15 dónde corre producción (sin Vercel ni Supabase Pro) antes de DEV-03 (~20-dic); fecha de devolución de ahorros 2026 |
 
 ## Estado actual
 
 - Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523) para no chocar con otros proyectos de la máquina.
 - `next.config.ts` trae `cacheComponents` y `partialPrefetching` del scaffold de Next 16.5; se mantienen mientras no molesten.
 
-- Código de producto: solo base de datos (`supabase/`); sin pantallas todavía. Stack: Next.js + Supabase + Vercel ([`arquitectura.md`](arquitectura.md)).
+- Código de producto: solo base de datos (`supabase/`); sin pantallas todavía. Stack: Next.js + Supabase, sin Vercel ni Supabase Pro ([`arquitectura.md`](arquitectura.md)).
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/` — **ignoradas por git** (327 MB, ejecutables del legado, chat con credenciales y datos personales). No moverlas al repo.
 
 ## Documentos
@@ -54,13 +54,14 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | ROL-01 sin tabla de permisos por acción: control grueso con `exigir_rol` en cada RPC y tope de conceptos AUX en CAT-01 (una sola fuente de verdad) | Dirección técnica, tras review Opus |
 | 10-dic-2026 | Periodos contables = meses calendario (DEC-05); gestiones contiguas; serie usada no cambia su correlativo | Dirección técnica, tras review Opus |
 | 10-dic-2026 | Los datos reales del cliente (plan de cuentas, saldos, socios, vehículos, kardex, stock, correlativos) no se cargan durante el desarrollo: el cliente los entrega al final. Se desarrolla y prueba con datos ficticios. Consecuencia: el plan v1 no llega al 20-dic y 2027 arranca en v0, salvo que los datos lleguen antes | CTO |
+| 10-dic-2026 | No se usa Vercel ni Supabase Pro. Recomendación: servidor de QUIVO con Supabase self-hosted; falta confirmar (`arquitectura.md` §8) | CTO |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
 
 - Normativa tributaria y laboral boliviana 2026.
 - Acceso al servicio web del BCB.
-- Costos de Supabase Pro / Vercel Pro (no contratados; requieren aprobación, DEC-15).
+- Costo y capacidad del servidor de producción (DEC-15).
 
 ## Registro de planes cerrados
 
