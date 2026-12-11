@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NUM-01: 50 sesiones psql en paralelo piden número de la misma serie; deben salir 50 números
-# distintos y consecutivos. Requiere la base local (pnpm db:start). No forma parte de CI.
+# distintos y consecutivos. Requiere la base local (pnpm db:start). Corre en CI (job db).
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 N=50
