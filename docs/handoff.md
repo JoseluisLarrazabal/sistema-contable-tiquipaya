@@ -8,9 +8,9 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 |---|---|
 | Hito activo | Arrancar M0 Fundaciones (atrasado: era 9–12 dic) |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
-| Estado | DEV-01 mergeado (PR #4). DEV-02 (esquema núcleo multi-org) en PR: tablas en `app`, helpers por `auth.uid()`, RLS, 28 pruebas pgTAP con guardas para migraciones futuras, asesor de seguridad en CI. Revisado por security-review + Opus (hallazgos aplicados). Linear sincronizado con v1.2 (SIS-131..133 nuevos) |
-| Rama | `feat/dev-02-esquema-nucleo` |
-| Siguiente paso concreto | (1) Mergear DEV-02 con CI verde (regla 4 nueva). (2) M0 restante: ROL-01, AUD-01, PER-01, NUM-01 sobre las convenciones de DEV-02 (ver `arquitectura.md` §5); luego CTB-01, CC-01, CTB-02, QA-01. (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) Plan de cuentas: esperar exportaciones de la contadora. Bloqueos: DEC-15 costos antes de DEV-03 (~20-dic); fecha de devolución de ahorros 2026 |
+| Estado | DEV-01 y DEV-02 mergeados (PR #4, #5). ROL-01 en PR: `asignar_rol` / `desactivar_usuario` (solo ADM, guarda del último ADM con lock, anti-captura entre orgs, historial con `creado_por` / `desactivado_at` / `desactivado_por`), sin catálogo de permisos por acción (va en CAT-01). Revisado por Opus + security-review (hallazgos aplicados). AUD-01 y PER-01+NUM-01 en ramas propias, en revisión |
+| Rama | `feat/rol-01-roles`; luego `feat/per-num-periodos-correlativos`, `feat/aud-01-bitacora` |
+| Siguiente paso concreto | (1) Mergear ROL-01, luego PER/NUM y AUD-01 (rebase sobre `main`; migraciones con versión posterior a la última de `main`; AUD-01 debe enganchar el trigger a las tablas nuevas). (2) CTB-01, CC-01, CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5, Roles). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) Plan de cuentas: esperar exportaciones de la contadora. Bloqueos: DEC-15 costos antes de DEV-03 (~20-dic); fecha de devolución de ahorros 2026 |
 
 ## Estado actual
 
@@ -51,6 +51,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | El repo será **público** y sin GitHub Pro. Se le advirtió que `docs/` y el historial contienen finanzas del cliente, situación tributaria, condiciones comerciales y nombres. Lo gestiona el CTO | CTO |
 | 10-dic-2026 | Regla global 4: merge sin confirmación si CI verde y gates de revisión pasados, aunque no haya branch protection | CTO |
 | 10-dic-2026 | Merge del PR #3 con OK explícito del CTO; instrucción de continuar el proyecto | CTO |
+| 10-dic-2026 | ROL-01 sin tabla de permisos por acción: control grueso con `exigir_rol` en cada RPC y tope de conceptos AUX en CAT-01 (una sola fuente de verdad) | Dirección técnica, tras review Opus |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
