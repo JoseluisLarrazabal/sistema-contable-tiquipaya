@@ -10,7 +10,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) |
 | Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8). En curso: CTB-01 + CC-01 |
 | Rama | `feat/ctb-01-plan-cuentas` |
-| Siguiente paso concreto | (1) Mergear CTB-01 + CC-01 (en PR). (2) CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. La contadora no puede exportar el catálogo ni los saldos: la fuente es el `.bak` de `kallpalla2025`, que se le pide en persona. El CTO avisa cuando lo tenga; **no bloquea**: el sistema arranca en cero y se migra después. (5) **Corte directo el 28-dic, sin paralelo, en cero** (`backlog.md`, «Respuestas de la contadora»). Bloqueos: fecha de devolución de ahorros 2026 |
+| Siguiente paso concreto | (1) Mergear CTB-01 + CC-01 (en PR). (2) CTB-02, QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. La contadora no puede exportar el catálogo ni los saldos: la fuente es el `.bak` de `kallpalla2025`, que se le pide en persona. El CTO avisa cuando lo tenga; **no bloquea**. **Entrega 0 km**: sin datos precargados, configuración desde la pantalla (CFG-01) y pruebas con datos ficticios (DEMO-01); MIG-* va después. (5) **Corte directo el 28-dic, sin paralelo** (`backlog.md`, «Respuestas de la contadora»). Bloqueos: fecha de devolución de ahorros 2026 |
 
 ## Estado actual
 
@@ -56,6 +56,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | Los datos reales del cliente (plan de cuentas, saldos, socios, vehículos, kardex, stock, correlativos) no se cargan durante el desarrollo: el cliente los entrega al final. Se desarrolla y prueba con datos ficticios. Consecuencia: el plan v1 no llega al 20-dic y 2027 arranca en v0, salvo que los datos lleguen antes | CTO |
 | 10-dic-2026 | Vercel gratis y Supabase gratis por el momento; se descartan los planes Pro. El CTO fue advertido de que Vercel Hobby no admite uso comercial (`arquitectura.md` §8) | CTO |
 | 10-dic-2026 | La contadora no acepta arrancar el 28-dic en paralelo con el cierre, ni puede exportar catálogo o saldos de ahorro. Se mantiene el 28-dic como corte directo, sin paralelo; descartado el 1-feb-2027 propuesto por dirección técnica | CTO |
+| 10-dic-2026 | Entrega 0 km: el sistema se entrega listo para usar y vacío; se prueba con datos ficticios; la migración es posterior | CTO |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
