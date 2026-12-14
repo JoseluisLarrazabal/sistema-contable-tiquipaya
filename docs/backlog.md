@@ -160,7 +160,7 @@ _Total: 23 historias, 59 puntos._
 | KAR-02 | Cierre de kardex y elegibilidad del Canastón por vehículo | A | Kardex | CON | 1 | 3 | KAR-03, MIG-03 | Mínimo, precio y fecha límite salen de `parametro_gestion` (DEC-05, DEC-22); 45 de 48 = no elegible con faltante 3 (Bs 270); ejecutar dos veces no duplica (T07); no crea CxC salvo que la contadora lo apruebe (pregunta 03); alta a mitad de gestión con mínimo individual autorizado |
 | MIG-04 | Migrar obligaciones abiertas (CxC, CxP y préstamos en $us) | A | Migración | DEV/CON | 2 | 2 | CXC-01, CXP-01, DEC-17 | Préstamos con capital e intereses separados; total por persona y moneda = saldo de control |
 | QA-03 | Reproducir un día real del sistema actual (3-nov-2026) | A | Calidad | CON/DEV | 2 | 3 | REP-04 | Caja ingresos: ingresos Bs 12.454,50, egresos Bs 4.410, saldo Bs 8.044,50; caja ahorro: Bs 2.040, verificada por separado (confirmar si el reporte general incluye ahorro) |
-| IMP-01 | UAT incremental y corrida en paralelo con el sistema actual | A | Entrega | CON/DEV | 1 | 5 | REP-05 | UAT por milestone desde la demo del 18-dic; acta por caso; el sistema actual recibe un asiento resumen diario (REP-05); comparación diaria de saldos por cuenta, no de operaciones, durante 2–4 semanas |
+| IMP-01 | UAT incremental por milestone | A | Entrega | CON/DEV | 1 | 5 | REP-05 | UAT por milestone desde la demo del 18-dic; acta por caso. Sin corrida en paralelo (CTO, 10-dic) |
 | KAR-03 | Registrar regularización de hojas hasta la fecha límite, sin bloqueo de la nueva gestión | A | Kardex | CON | 1 | 3 | MIG-03 | Distingue compradas, regularizadas y faltantes; admite abonos parciales hasta la fecha límite de la gestión; 45 + 3 regularizadas a tiempo = elegible; el vehículo compra hojas de la nueva gestión en todo momento (DEC-04); tratamiento de abonos fraccionarios y post-plazo según contadora (pregunta 04) |
 | REP-05 | Asiento resumen diario exportable para el sistema actual | A | Reportes | CON | 1 | 2 | REP-02 | Por día, concepto, caja y fondo; importe = reportes del día; formato acordado con la contadora para la corrida en paralelo |
 
@@ -268,7 +268,7 @@ _Total: 14 historias, 40 puntos._
 | BEN-01 | Beneficios a socios (bonos de cumpleaños y otros) | M/P | Socios | CON | 4 | 3 | DEC-04 | Evita pago duplicado; reglas e importes aprobados |
 | DASH-01 | Tablero de saldos y alertas | M | Reportes | CON | 4 | 3 | EF-01 | Cada cifra abre su detalle; no reemplaza EEFF |
 | SEG-01 | Administración de usuarios, roles y permisos | A | Seguridad | ADM | 2 | 2 | ROL-01 | Desactivar usuario sin perder historial; pruebas de servidor deniegan accesos |
-| SEG-02 | Protección de bitácora, datos personales y respaldos | A | Seguridad | DEV | 2 | 3 | AUD-01 | Ni ADM borra historial; exportaciones de datos personales registradas |
+| SEG-02 | Protección de bitácora, datos personales y respaldos | A | Seguridad | DEV | 2 | 3 | AUD-01 | Ni ADM borra historial; exportaciones de datos personales registradas; revisar quién tiene acceso de dueño a la base: puede saltarse los triggers del libro |
 | SEG-04 | Archivo de gestiones anteriores | A | Seguridad | ADM | 4 | 2 | CTB-05, DEC-11 | No se retira de la base activa sin copia verificada |
 | IMP-02 | Manual, capacitación presencial y acta de aceptación | A | Entrega | DEV | 1 | 3 | todo | Acta firmada por responsables; módulos cotizados probados |
 

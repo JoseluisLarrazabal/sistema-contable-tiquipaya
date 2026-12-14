@@ -8,9 +8,9 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 |---|---|
 | Hito activo | M0 Fundaciones (era 9–12 dic) |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) · activo: [`plan-motor-contable.md`](plan-motor-contable.md) (CTB-02) |
-| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13). CTB-02a (libro): código y pruebas hechos, en revisión, sin PR |
+| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13). CTB-02a (libro contable): revisada por Opus, hallazgos corregidos; va en el PR que trae esta línea |
 | Rama | `feat/ctb-02a-asientos` (CTB-02a) |
-| Siguiente paso concreto | (1) Revisión, PR y merge de CTB-02a (rebasar sobre `main` quitando el cherry-pick de ID-01). (2) CTB-02b (cajas, conceptos, reglas y operaciones); QA-01; CAT-01 con el tope de conceptos AUX (ver `arquitectura.md` §5: Roles, Periodos, Correlativos, Bitácora). (3) Asignar a Anett los issues de `linear.md` cuando el CTO la invite al workspace. (4) **Datos reales: no se cargan ni se esperan; el cliente los entrega al final.** Mientras tanto, datos ficticios. La contadora no puede exportar el catálogo ni los saldos: la fuente es el `.bak` de `kallpalla2025`, que se le pide en persona. **Descartado: sistema nuevo, sin migración** (`backlog.md`). **Entrega 0 km**: sin datos precargados, configuración desde la pantalla (CFG-01) y pruebas con datos ficticios (DEMO-01); MIG-* va después. (5) **Corte directo el 28-dic, sin paralelo** (`backlog.md`, «Respuestas de la contadora»). Bloqueos: fecha de devolución de ahorros 2026 |
+| Siguiente paso concreto | (1) CTB-02b: cajas, conceptos, reglas y operaciones, según `plan-motor-contable.md`. (2) QA-01; CAT-01 con el tope de conceptos AUX (`arquitectura.md` §5); DEMO-01; CFG-01. (3) Anett tiene 9 issues asignados (`linear.md`); DEC-03, DEC-06 y DEC-14 vencieron el 13-dic sin respuesta. **Sistema nuevo, sin migración, entrega 0 km** (`backlog.md`): nada se carga ni se espera del sistema actual; se prueba con datos ficticios. **Corte directo el 28-dic, sin paralelo.** Bloqueo: fecha de devolución de ahorros 2026 (DEC-14) |
 
 ## Estado actual
 
@@ -60,10 +60,13 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | Entrega 0 km: el sistema se entrega listo para usar y vacío; se prueba con datos ficticios; la migración es posterior | CTO |
 | 10-dic-2026 | Sistema nuevo, sin migración: no se cargan cuentas ni saldos del sistema actual ni se espera el `.bak`; se descartan MIG-*, la historia 2022–2026 y el traspaso v0→v1. El plan de cuentas es diseño propio (plan modelo importable). Los formatos de impresión de la contadora (HR, ahorro, venta de materiales) se mantienen | CTO |
 | 10-dic-2026 | Contabilidad Visual es solo referencia: se toma lo que el negocio necesita (conceptos, series, formatos, reportes), no su diseño ni sus defectos. El objetivo es un sistema mejor | CTO |
+| 14-dic-2026 | Anett aceptó la invitación a Linear; se le asignan 9 issues (`linear.md`) | CTO |
+| 14-dic-2026 | El libro exige aislamiento READ COMMITTED y `tc` ≤ 1000. El dueño de la base puede saltarse los triggers (`session_replication_role`, `DISABLE TRIGGER`): no se puede impedir desde la base, queda para SEG-02 | Dirección técnica, tras review Opus |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
 
+- CTB-02a: tiempo de `crear_asiento` con miles de líneas tras quitar la concatenación cuadrática (antes, 4000 líneas = 4,1 s); cómo informa PostgREST un error que ocurre en el COMMIT (importa para las RPC de CTB-02b).
 - Normativa tributaria y laboral boliviana 2026.
 - Acceso al servicio web del BCB.
 - Si Vercel considera comercial este uso de Hobby (DEC-15).
