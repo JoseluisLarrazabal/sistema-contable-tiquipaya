@@ -1,0 +1,80 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Icono } from "@/components/icono";
+import { salir } from "@/lib/acciones-sesion";
+import type { ItemMenu } from "@/lib/menu";
+
+const ENFOCABLES = "a[href], button:not([disabled])";
+
+export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; nombre: string; rol: string; children: React.ReactNode }) {
+  const ruta = usePathname();
+  const [abierto, setAbierto] = useState(false);
+  const boton = useRef<HTMLButtonElement>(null);
+  const lateral = useRef<HTMLElement>(null);
+
+  // Cajón en móvil abierto: foco adentro, Tab no escapa, Escape cierra y devuelve el foco al botón.
+  useEffect(() => {
+    if (!abierto) return;
+    lateral.current?.querySelector<HTMLElement>(ENFOCABLES)?.focus();
+    const ancho = matchMedia("(min-width: 761px)");
+    const alCambiar = () => ancho.matches && setAbierto(false);
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAbierto(false);
+        boton.current?.focus();
+      } else if (e.key === "Tab") {
+        const lista = [boton.current!, ...(lateral.current?.querySelectorAll<HTMLElement>(ENFOCABLES) ?? [])];
+        const primero = lista[0], ultimo = lista[lista.length - 1];
+        if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+        else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+      }
+    };
+    ancho.addEventListener("change", alCambiar);
+    document.addEventListener("keydown", alTeclear);
+    return () => {
+      ancho.removeEventListener("change", alCambiar);
+      document.removeEventListener("keydown", alTeclear);
+    };
+  }, [abierto]);
+
+  return (
+    <div className="shell">
+      <a className="skip" href="#main">Saltar al contenido</a>
+      <header className="topbar on-dark">
+        <button ref={boton} type="button" className="menu-btn" aria-label={abierto ? "Cerrar menú" : "Abrir menú"} aria-expanded={abierto} aria-controls="lateral" onClick={() => setAbierto(!abierto)}>
+          <Icono nombre="menu" />
+        </button>
+        <div className="brand"><span className="brand-bar" aria-hidden="true" />Sistema Contable SMTT</div>
+      </header>
+      <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />
+      <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`} aria-label="Menú principal">
+        <ul className="nav">
+          {items.map((it, i) => (
+            <li key={it.etiqueta}>
+              {i > 0 && items[i - 1].grupo !== it.grupo && <div className="sep" role="separator" />}
+              {it.ruta ? (
+                <Link href={it.ruta} aria-current={ruta === it.ruta ? "page" : undefined} onClick={() => setAbierto(false)}>
+                  <Icono nombre={it.icono} />{it.etiqueta}
+                </Link>
+              ) : (
+                <span role="link" aria-disabled="true">
+                  <Icono nombre={it.icono} />{it.etiqueta}<small>Pronto</small>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="side-foot">
+          <div className="who">{nombre}<small>{rol}</small></div>
+          <form action={salir}>
+            <button className="btn" type="submit" style={{ minHeight: 40, width: "100%" }}><Icono nombre="log-out" />Salir</button>
+          </form>
+        </div>
+      </aside>
+      <main className="main" id="main" tabIndex={-1} inert={abierto}>{children}</main>
+    </div>
+  );
+}
