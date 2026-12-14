@@ -8,9 +8,9 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 |---|---|
 | Hito activo | M0 Fundaciones (era 9–12 dic) |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) · activo: [`plan-motor-contable.md`](plan-motor-contable.md) (CTB-02) |
-| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13). CTB-02a (libro contable): revisada por Opus, hallazgos corregidos; va en el PR que trae esta línea |
-| Rama | `feat/ctb-02a-asientos` (CTB-02a) |
-| Siguiente paso concreto | (1) CTB-02b: cajas, conceptos, reglas y operaciones, según `plan-motor-contable.md`. (2) QA-01; CAT-01 con el tope de conceptos AUX (`arquitectura.md` §5); DEMO-01; CFG-01. (3) Anett tiene 9 issues asignados (`linear.md`); DEC-03, DEC-06 y DEC-14 vencieron el 13-dic sin respuesta. **Sistema nuevo, sin migración, entrega 0 km** (`backlog.md`): nada se carga ni se espera del sistema actual; se prueba con datos ficticios. **Corte directo el 28-dic, sin paralelo.** Bloqueo: fecha de devolución de ahorros 2026 (DEC-14) |
+| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13). CTB-02a (PR #14). CTB-02b (cajas, conceptos, reglas, operaciones): revisada por Opus, hallazgos corregidos; va en el PR que trae esta línea. Avance: 37 de 166 puntos del MVP (22 %) con CTB-02b; sin pantallas |
+| Rama | `feat/ctb-02b-operaciones` (CTB-02b) |
+| Siguiente paso concreto | (1) CAT-01 con el tope de conceptos AUX (`arquitectura.md` §5) y UI-01. (2) AUX-01, AHO-01, AUX-06 y COM-01 (requisitos en `plan-motor-contable.md`). (3) QA-01, DEMO-01, CFG-01. **Alcance en revisión**: con el ritmo actual no llegan completas la demo del 18-dic ni la salida del 28-dic; recorte propuesto al CTO el 14-dic, **sin respuesta aún**. (4) Anett tiene 9 issues asignados (`linear.md`); DEC-03, DEC-06 y DEC-14 vencieron el 13-dic sin respuesta. **Sistema nuevo, sin migración, entrega 0 km** (`backlog.md`): nada se carga ni se espera del sistema actual; se prueba con datos ficticios. **Corte directo el 28-dic, sin paralelo.** Bloqueo: fecha de devolución de ahorros 2026 (DEC-14) |
 
 ## Estado actual
 
@@ -62,12 +62,14 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 10-dic-2026 | Contabilidad Visual es solo referencia: se toma lo que el negocio necesita (conceptos, series, formatos, reportes), no su diseño ni sus defectos. El objetivo es un sistema mejor | CTO |
 | 14-dic-2026 | Anett aceptó la invitación a Linear; se le asignan 9 issues (`linear.md`) | CTO |
 | 14-dic-2026 | El libro exige aislamiento READ COMMITTED y `tc` ≤ 1000. El dueño de la base puede saltarse los triggers (`session_replication_role`, `DISABLE TRIGGER`): no se puede impedir desde la base, queda para SEG-02 | Dirección técnica, tras review Opus |
+| 14-dic-2026 | CTB-02b: el asiento debe mover cada caja exactamente como la operación; la regla de moneda específica gana siempre (revisable con la contadora); una operación sin asiento solo se anula en su mismo mes. Detalle en `plan-motor-contable.md` | Dirección técnica, tras review Opus |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
 
-- Codex (segunda opinión): sin cuota hasta el 3-ene-2027. Pendiente de correr sobre CTB-02a (PR #14) y lo que se mergee hasta entonces.
-- CTB-02a: tiempo de `crear_asiento` con miles de líneas tras quitar la concatenación cuadrática (antes, 4000 líneas = 4,1 s); cómo informa PostgREST un error que ocurre en el COMMIT (importa para las RPC de CTB-02b).
+- Codex (segunda opinión): sin cuota hasta el 3-ene-2027. Pendiente de correr sobre CTB-02a (PR #14), CTB-02b y lo que se mergee hasta entonces.
+- CTB-02a: tiempo de `crear_asiento` con miles de líneas tras quitar la concatenación cuadrática (antes, 4000 líneas = 4,1 s); cómo informa PostgREST un error que ocurre en el COMMIT (importa para las RPC de registro, AUX-01 y OPE-02).
+- CTB-02b: tiempos medidos solo en local con 100 mil operaciones cargadas sin triggers (pendientes 0,22 s; lote de 200, 0,34 s). `guardar_caja` contra asientos en curso: sin prueba de concurrencia propia.
 - Normativa tributaria y laboral boliviana 2026.
 - Acceso al servicio web del BCB.
 - Si Vercel considera comercial este uso de Hobby (DEC-15).
