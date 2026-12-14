@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Objetivo | Que toda operación genere su asiento balanceado, inmutable y trazable, sin que nadie escriba cuentas a mano en ventanilla |
-| Estado | v2: crítica adversarial (Opus, 10-dic) aplicada. 02a corregida tras la revisión de código (14-dic); 02b después |
+| Estado | v2: crítica adversarial (Opus, 10-dic) aplicada. 02a mergeada (PR #14). 02b implementada y corregida tras la revisión adversarial de código (14-dic) |
 | Entregas | **CTB-02a** libro. **CTB-02b** cajas, conceptos, reglas y operaciones. Un PR cada una |
 | Depende de | CTB-01, CC-01, PER-01, NUM-01, AUD-01 (mergeados) e ID-01/02 (auxiliar por persona) |
 | Límite real | La primera operación en producción. Hasta entonces las tablas inmutables admiten columnas nuevas; después no se pueden rellenar |
@@ -45,18 +45,42 @@ Tipos: ingreso, egreso, traspaso (entre cajas), ajuste, apertura, cierre, `trasp
 
 1. **`caja`**: tipo (ingresos, ahorro) × moneda, con `cuenta_codigo`.
 2. **`concepto`**: código, nombre, naturaleza (DEC-16), serie, fondo por defecto, si exige persona. CAT-01 agrega tarifas, roles habilitados y requisitos.
-3. **`regla_contable`** por concepto y sentido, con condición opcional por moneda; **`regla_linea`**: lado, cuenta (caja o código fijo), importe (`total`, `neto`, `retencion`, `costo`, `diferencia_cambio`), persona, fondo. Inmutables una vez usadas. Una versión nueva rige después del último asiento de ese concepto.
+3. **`regla_contable`** por concepto y sentido, con condición opcional por moneda; **`regla_linea`**: lado, cuenta (caja o código fijo), importe (`total`, `neto`, `retencion`, `costo`, `destino`, `diferencia_cambio`), persona, fondo. Inmutables una vez usadas. Una versión nueva no puede cubrir asientos ya hechos: entre su inicio y la versión siguiente no hay asientos del concepto. La regla con moneda específica gana siempre sobre la general.
 4. **Cajas y reglas guardan el código de cuenta, no su id**; se resuelve contra el plan vigente en la fecha. Si no resuelve, la operación queda pendiente con su motivo: nunca frena la ventanilla. `activar_plan` lista las reglas que no resuelven en el plan nuevo.
 5. **`operacion`** (inmutable): `sentido` (entrada, salida), caja, moneda, total, `tc`, `tc_real` (FX-01), persona, vehículo, serie + número, `numero_externo` y `contingencia` (CNT-01), `revierte_a`, `corrige_a`, `motivo`, `idempotency_key` única por org, `grupo_id`, autor y fecha. La jornada de caja llega con ARQ-03, antes de la entrega.
 6. **`operacion_linea`**: concepto, cantidad, precio, importe, `costo_unitario`, fondo, producto, semana, gestión. Guarda todo lo que el asiento necesitará, porque puede generarse semanas después.
 7. **`operacion_retencion`**: cuenta, base, importe, respaldo. Un egreso puede tener varias.
 8. **Cambio o traspaso entre cajas**: única operación con dos cajas (`caja_destino_id`, `importe_destino`). Un cobro de Bs 90 con USD 50 = HR de Bs 90 en caja Bs + cambio de USD 50 por Bs 348, unidos por `grupo_id`.
 9. **Un asiento por operación**: `asiento.operacion_id` único. Un asiento con operación solo se revierte anulando la operación. Las cuentas de caja solo reciben líneas con operación, salvo apertura, reexpresión y `traspaso_plan`.
-10. **Pendiente de contabilizar.** Sin plan o regla para la fecha, la operación se registra sin asiento. Pendiente = sin asiento y sin anular; anular una pendiente en el mismo periodo cancela el par. Un periodo con pendientes no se cierra, y `operacion` lleva el mismo trigger de periodo y de fecha futura que el asiento.
+10. **Pendiente de contabilizar.** Sin plan o regla para la fecha, la operación se registra sin asiento. Pendiente = sin asiento y sin anular; anular una pendiente cancela el par, y solo se permite con fecha de su mismo mes (si no, ese mes no podría cerrarse nunca). Un periodo con pendientes no se cierra, y `operacion` lleva el mismo trigger de periodo y de fecha futura que el asiento.
 11. **Saldos**: caja y arqueo salen siempre de `operacion`. Ahorro = líneas contabilizadas + operaciones pendientes de la persona.
-12. **`contabilizar_pendientes()`** por lotes de ~200, en orden de fecha y creación, originales antes que anulaciones, con `SKIP LOCKED`. Supabase corta las consultas de `authenticated` a los 8 s por defecto.
+12. **`contabilizar_pendientes()`** por lotes de ~200, en orden de fecha y creación, primero las nunca intentadas y luego las intentadas hace más tiempo (las atascadas rotan), con `SKIP LOCKED`. Supabase corta las consultas de `authenticated` a los 8 s por defecto.
 13. **Primer plan**: `activar_plan` rechaza una vigencia posterior a la operación más antigua; si no, esos días quedarían sin plan para siempre.
 14. Los pares de líneas en cero se omiten (letrero con costo 0).
+
+### Decisiones de la implementación (14-dic)
+
+- **Caja = mayor, siempre.** Antes de insertar el asiento se comprueba que la cuenta de cada caja se mueva exactamente como la operación (en USD si la caja es USD). Si la regla está mal armada, la operación queda pendiente con el motivo. Es la invariante principal del motor: toda prueba nueva de operaciones termina comparando caja contra mayor.
+- **`operacion.total` es el efectivo que mueve la caja**: suma de líneas menos retenciones. Las retenciones van en un egreso de una sola línea, y su regla debe tener línea `retencion`.
+- **La anulación** conserva el sentido y la serie del original, toma número nuevo y resta. Un reporte de egresos no debe contarla como ingreso.
+- **Residuo de redondeo**: solo se admite si hay conversión desde USD, hasta Bs 0,05, y nunca se carga a una caja.
+- **Costo de inventario siempre en Bs** (DEC-07), aunque la venta sea en USD. Vender material sin costo informado se rechaza; costo 0 explícito vale.
+- **VAL-01 por fecha**: la caja no queda negativa al cierre de ningún día desde la fecha de la operación, no solo al final.
+- **Cuenta de una caja**: no se cambia si ya tiene líneas en el libro, ni se asigna una que las tenga. Sí se cambia mientras solo haya operaciones pendientes (aún sin plan).
+- **Idempotencia**: candado por clave antes que el del plan. Repetir la clave con otros datos es un error.
+- **`activar_plan` devuelve `jsonb`** con las reglas y cajas que no resuelven en el plan nuevo. Con plan activo, una operación anterior al primer plan se rechaza.
+- **`operacion_motivo`** no se audita: es un diagnóstico que se reescribe en cada intento.
+
+### Requisitos que 02b deja a otras historias
+
+| Historia | Requisito |
+|---|---|
+| AUX-01 | Un grupo (hoja + ahorro, cobro + cambio) bloquea **todas** sus cajas por id antes de la primera operación; registra todas con `p_contabilizar = false` y contabiliza después. Sin esto, dos grupos cruzados dan deadlock (reproducido) |
+| OPE-02, FX-01 | Aviso o confirmación si el tipo de cambio implícito de un cambio se aleja mucho de la tasa contable: hoy se acepta Bs 348 por USD 348 |
+| ROL-02 | Anular una entrada cuyo efectivo ya se gastó exige registrar antes la correcta; si no, la caja quedaría negativa |
+| ARQ-03 | Sumar el saldo de caja desde la última apertura: hoy suma todas las operaciones de la caja |
+| CTB-07 | Versionar la cuenta de la caja al cambiar de plan |
+| FX-02 | La reexpresión de una caja en USD es un `ajuste` con `importe_me = 0` |
 
 ## Decidido, se programa después
 
