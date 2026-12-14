@@ -1,5 +1,5 @@
 begin;
-select plan(311);
+select plan(396);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -42,10 +42,14 @@ from app.plan_cuentas p cross join (values
   ('12', 'Caja ahorro Bs', 'deudora', 'activo', true, false, 'BOB'),
   ('13', 'Caja ingresos USD', 'deudora', 'activo', true, false, 'USD'),
   ('14', 'Inventario', 'deudora', 'activo', true, false, 'BOB'),
+  ('15', 'Caja ahorro USD', 'deudora', 'activo', true, false, 'USD'),
+  ('16', 'Caja USD inactiva', 'deudora', 'activo', true, false, 'USD'),
+  ('17', 'Cuenta en Bs', 'deudora', 'activo', true, false, 'BOB'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB'),
   ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true, 'BOB'),
   ('22', 'Retención IT', 'acreedora', 'pasivo', true, false, 'BOB'),
   ('23', 'Retención IUE', 'acreedora', 'pasivo', true, false, 'BOB'),
+  ('24', 'Retención inactiva', 'acreedora', 'pasivo', true, false, 'BOB'),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, false, 'BOB'),
   ('41', 'Ingreso hojas', 'acreedora', 'ingreso', true, false, 'BOB'),
   ('42', 'Ingreso material', 'acreedora', 'ingreso', true, false, 'BOB'),
@@ -54,8 +58,10 @@ from app.plan_cuentas p cross join (values
   ('5', 'Gastos', 'deudora', 'gasto', false, false, 'BOB'),
   ('51', 'Gasto', 'deudora', 'gasto', true, false, 'BOB'),
   ('52', 'Costo de ventas', 'deudora', 'gasto', true, false, 'BOB'),
-  ('53', 'Diferencia de cambio', 'deudora', 'gasto', true, false, 'BOB')) v (codigo, nombre, nat, clase, imp, aux, mon)
+  ('53', 'Diferencia de cambio', 'deudora', 'gasto', true, false, 'BOB'),
+  ('54', 'Gasto en USD', 'deudora', 'gasto', true, false, 'USD')) v (codigo, nombre, nat, clase, imp, aux, mon)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+update app.cuenta set activa = false where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo in ('16', '24');
 insert into app.centro_costo (org_id, codigo, nombre, vigente_desde, vigente_hasta) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'F1', 'Fondo 1', '2025-01-01', null),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'F2', 'Fondo 2 (cerrado)', '2025-01-01', '2025-01-31');
@@ -91,6 +97,21 @@ select public.guardar_regla('EGRESO', 'salida', null, '2025-01-01',
 select public.guardar_regla('CAMBIO', 'salida', null, '2025-01-01',
   '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","caja":"destino","importe":"destino"},
     {"lado":"debe","cuenta":"53","importe":"diferencia_cambio"}]');
+-- Reglas mal armadas y conceptos de las pruebas de revisión (CTB-02b).
+select public.guardar_concepto(c, c, n, s, null, false, true)
+from (values ('CSER', 'ingreso_libre', 'HR'), ('CONT', 'ingreso_libre', 'HR'), ('CONT2', 'ingreso_libre', 'HR'), ('DESVIO', 'ingreso_libre', 'HR'),
+  ('DESVIO2', 'ingreso_libre', 'HR'), ('DESVIO3', 'ingreso_libre', 'HR'), ('RES', 'ingreso_libre', 'HR'),
+  ('EGSINRET', 'egreso', 'EG'), ('EGUSD', 'egreso', 'EG'), ('CAMBIO2', 'traspaso', 'CB')) v (c, n, s);
+select public.guardar_regla(c, sent, null, '2025-01-01', l::jsonb)
+from (values
+  ('CSER', 'entrada', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]'),
+  ('DESVIO', 'entrada', '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]'),
+  ('DESVIO2', 'entrada', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total"}]'),
+  ('DESVIO3', 'entrada', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"},{"lado":"debe","cuenta":"12","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total"}]'),
+  ('RES', 'entrada', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"},{"lado":"debe","cuenta":"52","importe":"costo"}]'),
+  ('EGSINRET', 'salida', '[{"lado":"debe","cuenta":"51","importe":"neto"},{"lado":"haber","caja":"origen","importe":"neto"}]'),
+  ('EGUSD', 'salida', '[{"lado":"debe","cuenta":"54","importe":"total"},{"lado":"haber","caja":"origen","importe":"neto"},{"lado":"haber","importe":"retencion"}]'),
+  ('CAMBIO2', 'salida', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","caja":"destino","importe":"destino"}]')) v (c, sent, l);
 
 -- ids y utilidades
 create temp table op (k text primary key, id uuid);
@@ -119,6 +140,19 @@ create function pg_temp.lineas(p_op uuid) returns text language sql as $$
 create function pg_temp.saldo(p_caja text, p_org uuid default 'aaaaaaaa-0000-0000-0000-000000000001') returns numeric language sql as $$
   select app.caja_saldo(org_id, id) from app.caja where org_id = p_org and codigo = p_caja $$;
 create function pg_temp.n_asientos(p_op uuid) returns int language sql as $$ select count(*)::int from app.asiento where operacion_id = p_op $$;
+-- Control general: para cada caja, lo contabilizado según operacion (las que tienen asiento) = el saldo del mayor de su cuenta
+-- (importe_me con signo si la caja es USD). Devuelve las cajas que no cuadran, o '' si todas cuadran.
+create function pg_temp.cuadre() returns text language sql as $$
+  select coalesce(string_agg(k.codigo || ': operaciones ' || s.ops || ' vs mayor ' || s.mayor, '; ' order by k.codigo), '')
+  from app.caja k cross join lateral (select
+    (select coalesce(sum((case when o.caja_id = k.id then (case o.sentido when 'entrada' then o.total else -o.total end) else o.importe_destino end)
+                         * (case when o.revierte_a is null then 1 else -1 end)), 0)
+     from app.operacion o where o.org_id = k.org_id and (o.caja_id = k.id or o.caja_destino_id = k.id)
+       and exists (select 1 from app.asiento a where a.org_id = o.org_id and a.operacion_id = o.id)) as ops,
+    (select coalesce(sum(case when k.moneda = 'USD' then l.importe_me * (case when l.debe > 0 then 1 else -1 end) else l.debe - l.haber end), 0)
+     from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
+     where l.org_id = k.org_id and c.codigo = k.cuenta_codigo) as mayor) s
+  where s.ops <> s.mayor $$;
 -- Operación por SQL directo (caja en Bs, una línea), con su flush.
 create function pg_temp.od(p_fecha text, p_sentido text, p_caja text default 'ING', p_total numeric default 10,
   p_concepto text default 'HOJA', p_serie text default 'HR', p_org uuid default 'aaaaaaaa-0000-0000-0000-000000000001')
@@ -140,8 +174,9 @@ select is_empty($$select f::text from unnest(array[
     'app.generar_asiento(app.operacion)', 'app.armar_linea(uuid, app.operacion, app.regla_linea, numeric, text, text, uuid, text)',
     'app.operacion_validar()', 'app.operacion_saldo()', 'app.operacion_hija_validar()', 'app.operacion_verificar()',
     'app.operacion_verificar_id(uuid, uuid)', 'app.regla_validar()', 'app.regla_inmutable()', 'app.periodo_validar()',
-    'app.sin_resolver(uuid, uuid)', 'app.insertar_asiento(date, app.tipo_asiento, text, uuid, uuid, jsonb)',
-    'app.revertir_asiento(uuid, date, text, uuid)', 'app.caja_validar()', 'app.concepto_validar()']::regprocedure[]) f
+    'app.sin_resolver(uuid, uuid)', 'app.insertar_asiento(date, app.tipo_asiento, text, uuid, jsonb, uuid)',
+    'app.revertir_asiento(uuid, date, text, uuid)', 'app.caja_validar()', 'app.concepto_validar()', 'app.caja_dia_negativo(uuid, uuid, date)',
+    'app.cuenta_con_lineas(uuid, text)']::regprocedure[]) f
     where has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute')$$,
   'ni authenticated ni anon ejecutan las funciones internas de operaciones');
 select is_empty($$select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace
@@ -158,9 +193,18 @@ select is_empty($$select 1 from pg_trigger t where t.tgrelid in ('app.operacion'
 select is((select count(*)::int from pg_trigger t where t.tgrelid in ('app.regla_contable'::regclass, 'app.regla_linea'::regclass)
     and t.tgname = 'regla_inmutable' and t.tgenabled = 'A'), 2, 'las reglas no se actualizan (ENABLE ALWAYS)');
 select is_empty($$select c.relname from pg_class c where c.relnamespace = 'app'::regnamespace and c.relkind = 'r'
-    and c.relname in ('caja', 'concepto', 'regla_contable', 'regla_linea', 'operacion_motivo')
+    and c.relname in ('caja', 'concepto', 'regla_contable', 'regla_linea')
     and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgfoid = 'app.auditar'::regproc and t.tgenabled = 'A')$$,
-  'los catálogos y el motivo sí se auditan');
+  'los catálogos sí se auditan');
+select is_empty($$select 1 from pg_trigger t where t.tgrelid = 'app.operacion_motivo'::regclass and t.tgfoid = 'app.auditar'::regproc$$,
+  'operacion_motivo no se audita: es un diagnóstico que se reescribe en cada intento (excepción explícita)');
+select is_empty($$select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'par_cancelado'$$,
+  'la vista de pendientes no llama a una función por fila: par_cancelado ya no existe');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('insertar_asiento', 'revertir_asiento')), 2,
+  'una sola firma de insertar_asiento y de revertir_asiento (sin envoltorios)');
+select ok(not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('insertar_asiento', 'revertir_asiento')
+    and (has_function_privilege('public', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
+  'nadie ejecuta insertar_asiento ni revertir_asiento (ni public)');
 select ok(not has_function_privilege('anon', 'public.contabilizar_pendientes(int)', 'execute')
       and has_function_privilege('authenticated', 'public.contabilizar_pendientes(int)', 'execute'), 'contabilizar_pendientes: solo authenticated');
 select ok(not has_function_privilege('anon', 'public.guardar_regla(text, text, text, date, jsonb)', 'execute'), 'anon no ejecuta guardar_regla');
@@ -175,7 +219,16 @@ select matches(pg_temp.err($$select public.guardar_caja('ING', 'x', 'ingresos', 
 select matches(pg_temp.err($$update app.caja set tipo = 'ahorro' where codigo = 'ING'$$), '^P0001: el código, el tipo y la moneda', 'el tipo no cambia (SQL directo)');
 select matches(pg_temp.err($$update app.caja set codigo = 'XX' where codigo = 'ING'$$), '^P0001: el código, el tipo y la moneda', 'el código no cambia (SQL directo)');
 select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ingresos', 'BOB', '19')$$), '^P0001: ya existe una caja', 'una segunda caja de ingresos en Bs se rechaza');
-select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ahorro', 'USD', '11')$$), '^P0001: ya existe una caja', 'dos cajas sobre la misma cuenta se rechazan');
+select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ahorro', 'USD', '13')$$), '^P0001: ya existe una caja', 'dos cajas sobre la misma cuenta se rechazan');
+-- A6: la cuenta de la caja debe servir en el plan vigente de hoy (imputable, activa, de su moneda).
+select matches(pg_temp.err($$select public.guardar_caja('AUS', 'x', 'ahorro', 'USD', '1')$$), '^P0001: la cuenta 1 del plan vigente debe ser imputable, activa y en USD', 'cuenta no imputable');
+select matches(pg_temp.err($$select public.guardar_caja('AUS', 'x', 'ahorro', 'USD', '16')$$), '^P0001: la cuenta 16 del plan vigente debe ser imputable, activa y en USD', 'cuenta inactiva');
+select matches(pg_temp.err($$select public.guardar_caja('AUS', 'x', 'ahorro', 'USD', '17')$$), '^P0001: la cuenta 17 del plan vigente debe ser imputable, activa y en USD', 'cuenta de otra moneda');
+select is((select count(*)::int from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 3, 'y ninguna de las rechazadas dejó una caja');
+-- B1: la serie AS es la de los asientos.
+select matches(pg_temp.err($$select public.guardar_concepto('X1', 'x', 'ingreso_libre', 'AS', null, false, true)$$), '^P0001: la serie AS es de los asientos', 'un concepto no usa la serie AS (RPC)');
+select matches(pg_temp.err($$insert into app.concepto (org_id, codigo, nombre, naturaleza, serie) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Y', 'y', 'ingreso_libre', 'AS')$$),
+  '^23514: ', 'ni por SQL directo (CHECK)');
 select matches(pg_temp.err($$select public.guardar_caja('Z', 'x', 'otro', 'BOB', '19')$$), '^P0001: caja inválida', 'tipo inválido');
 select matches(pg_temp.err($$select public.guardar_caja('Z', 'x', 'ahorro', 'BOB', 'abc')$$), '^P0001: caja inválida', 'cuenta inválida');
 select matches(pg_temp.err($$insert into app.caja (org_id, codigo, nombre, tipo, moneda, cuenta_codigo) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Q', 'q', 'ahorro', 'BOB', '9999')$$),
@@ -223,13 +276,16 @@ select lives_ok($$select public.guardar_regla('SINREGLA', 'entrada', null, '2025
 select lives_ok($$select public.guardar_regla('SINREGLA', 'entrada', null, '2025-03-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total"}]')$$,
   'la misma versión sin usar se reemplaza');
 select is((select string_agg(cuenta_codigo, ',') from public.v_reglas where concepto = 'SINREGLA' and cuenta_codigo is not null), '42', 'y queda solo la nueva');
-select matches(pg_temp.err($$select public.guardar_regla('SINREGLA', 'entrada', null, '2025-02-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')$$),
-  '^P0001: la versión debe regir después de las versiones anteriores', 'una versión anterior a otra existente (RPC)');
-select matches(pg_temp.err($$insert into app.regla_contable (org_id, concepto_id, sentido, vigente_desde) select org_id, id, 'entrada', '2025-01-15' from app.concepto where codigo = 'SINREGLA'$$),
-  '^P0001: la versión debe regir después de las versiones anteriores', 'una versión anterior a otra existente (SQL directo)');
+-- M1: sin asientos entre medias, una versión puede ser anterior a otras (recibos de contingencia anteriores a la primera regla).
+select lives_ok($$select public.guardar_regla('SINREGLA', 'entrada', null, '2025-02-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')$$,
+  'una versión anterior a otra existente, sin asientos entre ambas (RPC)');
+select lives_ok($$insert into app.regla_contable (org_id, concepto_id, sentido, vigente_desde) select org_id, id, 'entrada', '2025-01-15' from app.concepto where codigo = 'SINREGLA'$$,
+  'ni por SQL directo');
+select is((select count(*)::int from app.regla_contable where concepto_id = (select id from app.concepto where codigo = 'SINREGLA')), 3, 'SINREGLA tiene 3 versiones: 15-ene, 1-feb y 1-mar');
 -- Se retira la regla de prueba para que SINREGLA siga sin regla.
 delete from app.regla_linea where regla_id in (select id from app.regla_contable where concepto_id = (select id from app.concepto where codigo = 'SINREGLA'));
 delete from app.regla_contable where concepto_id = (select id from app.concepto where codigo = 'SINREGLA');
+select is(pg_temp.cuadre(), '', 'control general: sin operaciones todavía, las cajas cuadran');
 
 -- ============================================================ registrar_operacion: forma de los datos
 select matches(pg_temp.err($$select pg_temp.ro('{"foo":1}')$$), '^P0001: clave desconocida foo', 'clave desconocida');
@@ -309,6 +365,7 @@ select results_eq($$select count(*)::int, count(distinct grupo_id)::int from app
   $$values (2, 1)$$, 'la hoja y el ahorro comparten grupo_id');
 select is(pg_temp.saldo('ING'), 5090.00, 'saldo de la caja de ingresos: 5000 + 90');
 select is(pg_temp.saldo('AHO'), 10.00, 'saldo de la caja de ahorro: 10');
+select is(pg_temp.cuadre(), '', 'control general tras la hoja y el ahorro: cada caja = su cuenta en el mayor');
 
 -- ============================================================ caso: venta de material con 4 líneas
 insert into op values ('m1', pg_temp.ro('{"idempotency_key":"k-m1","sentido":"entrada","caja":"ING","fecha":"2025-02-11",
@@ -316,9 +373,12 @@ insert into op values ('m1', pg_temp.ro('{"idempotency_key":"k-m1","sentido":"en
 select is(pg_temp.lineas(pg_temp.id('m1')), '11 D 50.00 | 42 H 50.00 | 52 D 30.00 | 14 H 30.00', 'venta de material: Caja / Ingreso / Costo / Inventario');
 select is((select count(*)::int from app.asiento_linea l join app.asiento a on a.id = l.asiento_id where a.operacion_id = pg_temp.id('m1')), 4, 'son 4 líneas');
 select is((select sum(l.debe) - sum(l.haber) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id where a.operacion_id = pg_temp.id('m1')), 0.00, 'y balancean');
--- Costo cero: el par de costo se omite.
-insert into op values ('m2', pg_temp.ro('{"idempotency_key":"k-m2","sentido":"entrada","caja":"ING","fecha":"2025-02-11","lineas":[{"concepto":"MATERIAL","importe":20}]}'));
-select is(pg_temp.lineas(pg_temp.id('m2')), '11 D 20.00 | 42 H 20.00', 'costo cero: los pares en cero se omiten');
+-- M4: una venta de material exige costo_unitario (0 explícito vale); el par con costo cero se omite.
+select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-m2n","sentido":"entrada","caja":"ING","fecha":"2025-02-11","lineas":[{"concepto":"MATERIAL","importe":20}]}')$$),
+  '^P0001: una venta de material exige costo_unitario', 'material sin costo_unitario se rechaza');
+insert into op values ('m2', pg_temp.ro('{"idempotency_key":"k-m2","sentido":"entrada","caja":"ING","fecha":"2025-02-11","lineas":[{"concepto":"MATERIAL","importe":20,"costo_unitario":0}]}'));
+select is(pg_temp.lineas(pg_temp.id('m2')), '11 D 20.00 | 42 H 20.00', 'costo cero explícito: los pares en cero se omiten');
+select is(pg_temp.cuadre(), '', 'control general tras el material: cada caja = su cuenta en el mayor');
 
 -- ============================================================ caso: cobro de Bs 90 con USD 50 y vuelto (cambio entre cajas)
 insert into op values
@@ -345,6 +405,7 @@ select is(pg_temp.saldo('IUS'), 150.00, 'USD 150 en la caja de USD');
 select lives_ok($$select pg_temp.ro('{"idempotency_key":"k-t1","sentido":"salida","caja":"ING","caja_destino":"AHO","importe_destino":100,"fecha":"2025-02-12","lineas":[{"concepto":"CAMBIO","importe":100}]}')$$,
   'traspaso entre cajas en Bs (la regla no usa la cuenta de diferencia: sin diferencia)');
 select is(pg_temp.saldo('AHO'), 110.00, 'la caja de ahorro recibe 100');
+select is(pg_temp.cuadre(), '', 'control general tras los cambios y traspasos: cada caja = su cuenta en el mayor');
 
 -- ============================================================ caso: egreso con dos retenciones
 insert into op values ('e1', pg_temp.ro(format('{"idempotency_key":"k-e1","sentido":"salida","caja":"ING","fecha":"2025-02-13","persona_id":"%s",
@@ -364,12 +425,14 @@ select is(pg_temp.lineas(pg_temp.id('e2')), '51 D 75.01 | 13 H 67.43 | 22 H 7.58
 select results_eq($$select l.importe_me, l.tc from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.cuenta c on c.id = l.cuenta_id
     where a.operacion_id = pg_temp.id('e2') and c.codigo = '13'$$, $$values (8.99, 7.500000)$$, 'la cuenta en USD conserva USD 8,99 y la tasa');
 select is(pg_temp.saldo('IUS'), 150.00 - 8.99, 'la caja en USD baja el neto en USD');
+select is(pg_temp.cuadre(), '', 'control general tras el egreso con retenciones: cada caja = su cuenta en el mayor');
 -- Regla específica por moneda: gana a la general.
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', 'USD', '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"43","importe":"total"}]')$$,
   'regla de HOJA solo en USD, aunque ya haya asientos en Bs');
 insert into op values ('u1', pg_temp.ro('{"idempotency_key":"k-u1","sentido":"entrada","caja":"IUS","tc":6.96,"fecha":"2025-02-14","lineas":[{"concepto":"HOJA","importe":33.33}]}'));
 select is(pg_temp.lineas(pg_temp.id('u1')), '13 D 231.98 | 43 H 231.98', 'una operación en USD usa la regla de moneda USD (43)');
 select is(pg_temp.lineas(pg_temp.id('h1')), '11 D 90.00 | 41 H 90.00', 'y la de Bs sigue con la general (41)');
+select is(pg_temp.cuadre(), '', 'control general tras la regla en USD: cada caja = su cuenta en el mayor');
 insert into op values ('h2', pg_temp.ro('{"idempotency_key":"k-h2","sentido":"entrada","caja":"ING","fecha":"2025-02-14","lineas":[{"concepto":"HOJA","importe":90}]}'));
 select is(pg_temp.lineas(pg_temp.id('h2')), '11 D 90.00 | 41 H 90.00', 'una hoja en Bs sigue con la regla general');
 select is(pg_temp.ro(format('{"idempotency_key":"k-h1","sentido":"entrada","caja":"ING","fecha":"2025-02-10","grupo_id":"11111111-0000-0000-0000-000000000001",
@@ -426,6 +489,8 @@ select pg_temp.adm();
 insert into op values ('c2x', pg_temp.an(pg_temp.id('c2'), '2025-02-12', 'cliente pagó en Bs'));
 select is(pg_temp.lineas(pg_temp.id('c2x')), '11 D 348.00 | 13 H 348.00', 'la anulación del cambio es el espejo');
 select is(pg_temp.saldo('IUS'), 150.00 - 8.99 + 33.33 - 50, 'la caja en USD recupera su origen: -50 USD');
+select is(pg_temp.cuadre(), '', 'control general tras las anulaciones: cada caja = su cuenta en el mayor');
+
 select results_eq($$select (select count(*) from app.asiento a where a.operacion_id in (pg_temp.id('c2'), pg_temp.id('c2x')))::int$$, $$values (2)$$, 'dos asientos: el cambio y su reversión');
 
 -- ============================================================ VAL-01: la caja no queda en negativo
@@ -442,6 +507,22 @@ select matches(pg_temp.err($$select pg_temp.an((select id from app.operacion whe
 -- Dos cajas: el traspaso baja la de origen.
 select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-neg3","sentido":"salida","caja":"AHO","caja_destino":"ING","importe_destino":1,"fecha":"2025-02-16","lineas":[{"concepto":"CAMBIO","importe":1}]}')$$),
   '^P0001: saldo insuficiente en la caja AHO', 'un traspaso no saca de una caja sin saldo');
+select is(pg_temp.cuadre(), '', 'control general tras VAL-01: cada caja = su cuenta en el mayor');
+-- A3: el saldo no es negativo ningún día desde la fecha de la operación, no solo al final.
+savepoint a3;
+insert into op values ('v1', pg_temp.ro(format('{"idempotency_key":"k-v1","sentido":"entrada","caja":"AHO","fecha":"2025-02-20","persona_id":"%s","lineas":[{"concepto":"AHORRO","importe":50}]}',
+  (select id from app.persona where codigo = 'P1'))::jsonb));
+select is(pg_temp.saldo('AHO'), 50.00, 'A3: la caja de ahorro recibe 50 el 20-feb');
+select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-v2","sentido":"salida","caja":"AHO","fecha":"2025-02-18","lineas":[{"concepto":"EGRESO","importe":30}]}')$$),
+  '^P0001: saldo insuficiente en la caja AHO al 2025-02-18', 'A3: una salida del 18-feb no cabe aunque el saldo final (20) sea positivo');
+select matches(pg_temp.err($$select pg_temp.od('2025-02-18', 'salida', 'AHO', 30, 'EGRESO', 'EG')$$),
+  '^P0001: saldo insuficiente en la caja AHO al 2025-02-18', 'A3: ni por SQL directo');
+select is(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-v3","sentido":"salida","caja":"AHO","fecha":"2025-02-20","lineas":[{"concepto":"EGRESO","importe":30}]}')$$), 'ok',
+  'A3: el mismo día del fondeo sí cabe (se mira el cierre de cada día)');
+select is(pg_temp.saldo('AHO'), 20.00, 'A3: saldo final 20');
+select matches(pg_temp.err(format($$select pg_temp.an('%s', '2025-02-21')$$, pg_temp.id('v1'))), '^P0001: saldo insuficiente en la caja AHO al 2025-02-21', 'A3: anular el fondeo cuando ya se gastó (30 de 50) deja negativo');
+rollback to savepoint a3;
+select is(pg_temp.saldo('AHO'), 0.00, 'A3: tras deshacer el bloque, la caja de ahorro vuelve a 0');
 
 -- ============================================================ operación por SQL directo
 select is(pg_temp.err($$select pg_temp.od('2025-02-17', 'entrada')$$), 'ok', 'una operación directa válida pasa');
@@ -599,8 +680,19 @@ select matches(pg_temp.err($$insert into app.asiento (org_id, numero, fecha, tip
   insert into app.asiento_linea (org_id, asiento_id, n, cuenta_id, debe, haber, importe_me, tc) select a.org_id, a.id, 1, (select id from app.cuenta where codigo = '13' and org_id = a.org_id), 0, 6.96, 1, 6.96 from app.asiento a where a.numero = currval('sq')$$),
   '^P0001: la cuenta de caja 13 solo recibe', 'la caja en USD tampoco (SQL directo)');
 select is(pg_temp.err($$select app.crear_asiento('2025-02-20', 'ajuste', 'x', '[{"cuenta":"41","debe":5},{"cuenta":"42","haber":5}]')$$), 'ok', 'un ajuste sin cuentas de caja sí pasa');
+savepoint apertura;
 select is(pg_temp.err($$select app.crear_asiento('2025-02-20', 'apertura', 'saldo inicial', '[{"cuenta":"11","debe":5},{"cuenta":"41","haber":5}]'); set constraints all immediate; set constraints all deferred$$),
   'ok', 'la apertura sí puede tocar la cuenta de caja');
+rollback to savepoint apertura; -- la apertura movería el mayor sin operación: se deshace para el control general
+-- M5: la reexpresión de una caja en USD (ajuste solo en Bs, importe_me = 0) sí puede tocar su cuenta; con dólares, no.
+select is(pg_temp.err($$select app.crear_asiento('2025-02-20', 'ajuste', 'reexpresión', '[{"cuenta":"13","debe":3,"importe_me":0,"tc":6.96},{"cuenta":"53","haber":3}]'); set constraints all immediate; set constraints all deferred$$),
+  'ok', 'M5: ajuste con importe_me = 0 en la cuenta de caja en USD (reexpresión)');
+select is((select l.debe from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.cuenta c on c.id = l.cuenta_id where a.glosa = 'reexpresión' and c.codigo = '13'), 3.00,
+  'M5: movió Bs 3 en la cuenta 13');
+select matches(pg_temp.err($$select app.crear_asiento('2025-02-20', 'ajuste', 'x', '[{"cuenta":"13","debe":7.5,"importe_me":1,"tc":7.5},{"cuenta":"53","haber":7.5}]')$$),
+  '^P0001: la cuenta de caja 13 solo recibe', 'M5: con importe_me <> 0 la caja en USD sigue vedada');
+select matches(pg_temp.err($$select app.crear_asiento('2025-02-20', 'ajuste', 'x', '[{"cuenta":"11","debe":3},{"cuenta":"53","haber":3}]')$$),
+  '^P0001: la cuenta de caja 11 solo recibe', 'M5: y la caja en Bs no admite reexpresión');
 select matches(pg_temp.err(format($$insert into app.asiento (org_id, numero, fecha, tipo, glosa) values ('aaaaaaaa-0000-0000-0000-000000000001', nextval('sq'), '2025-02-20', 'ajuste', 'x');
   insert into app.asiento_linea (org_id, asiento_id, n, cuenta_id, debe, haber, regla_linea_id) select a.org_id, a.id, 1, (select id from app.cuenta where codigo = '41' and org_id = a.org_id), 0, 5,
     (select id from app.regla_linea limit 1) from app.asiento a where a.numero = currval('sq')$$)),
@@ -643,6 +735,15 @@ select is(public.contabilizar_pendientes(), '{"procesadas":3,"contabilizadas":2,
 select is(pg_temp.n_asientos((select id from app.operacion where revierte_a = pg_temp.id('h2'))), 1, 'la anulación de h2 tiene su asiento');
 select is(pg_temp.lineas((select id from app.operacion where revierte_a = pg_temp.id('h2'))), '11 H 90.00 | 41 D 90.00', 'y es el espejo');
 select is(public.contabilizar_pendientes(), '{"procesadas":1,"contabilizadas":0,"pendientes":1}'::jsonb, 'reintentar la que no tiene regla no la contabiliza');
+-- M3: cada intento fallido actualiza intentado_en (aunque el motivo sea el mismo) y los nunca intentados van primero.
+update app.operacion_motivo set intentado_en = '2000-01-01' where operacion_id = pg_temp.id('p1');
+select is(public.contabilizar_pendientes() ->> 'contabilizadas', '0', 'M3: otro intento fallido');
+select ok((select intentado_en from app.operacion_motivo where operacion_id = pg_temp.id('p1')) > '2000-01-01', 'M3: el intento fallido actualiza intentado_en aunque el motivo no cambie');
+insert into op values ('q1', pg_temp.ro('{"idempotency_key":"k-q1","sentido":"entrada","caja":"ING","fecha":"2025-03-11","lineas":[{"concepto":"HOJA","importe":7}]}', false));
+update app.operacion_motivo set intentado_en = '2000-01-01' where operacion_id = pg_temp.id('p1');
+select is(public.contabilizar_pendientes(1), '{"procesadas":1,"contabilizadas":1,"pendientes":1}'::jsonb,
+  'M3: con lote de 1 se intenta primero la nunca intentada (q1, más nueva) y no la atascada (p1, más vieja)');
+select is(pg_temp.n_asientos(pg_temp.id('q1')), 1, 'M3: q1 se contabilizó');
 select public.cambiar_estado_periodo((select id from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha_inicio = '2025-03-01'), 'en_revision');
 select matches(pg_temp.err($$select public.cambiar_estado_periodo((select id from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha_inicio = '2025-03-01'), 'cerrado')$$),
   '^P0001: el periodo tiene operaciones pendientes de contabilizar', 'un periodo con pendientes no se cierra (RPC)');
@@ -675,11 +776,25 @@ select is(app.contabilizar_operacion(pg_temp.id('p2x')), null, 'ni su anulación
 select is(pg_temp.n_asientos(pg_temp.id('p2')) + pg_temp.n_asientos(pg_temp.id('p2x')), 0, 'sin asientos');
 select is((select sum(case when o.revierte_a is null then o.total else -o.total end) from app.operacion o where o.id in (pg_temp.id('p2'), pg_temp.id('p2x'))), 0.00, 'y el saldo del par suma cero');
 select is(public.contabilizar_pendientes() ->> 'procesadas', '0', 'contabilizar_pendientes las ignora');
--- Pendiente y anulación en otro periodo: no se cancelan; primero la original, luego la anulación.
+-- A4: una operación sin asiento solo se anula dentro de su mes (así el mes sigue abierto por sus pendientes y el par se cancela).
 insert into op values ('p3', pg_temp.ro('{"idempotency_key":"k-p3","sentido":"entrada","caja":"ING","fecha":"2025-04-10","lineas":[{"concepto":"SINREGLA2","importe":9}]}'));
-insert into op values ('p3x', pg_temp.an(pg_temp.id('p3'), '2025-05-03', 'otro mes'));
-select is((select count(*)::int from public.v_operaciones_pendientes where id in (pg_temp.id('p3'), pg_temp.id('p3x'))), 2, 'en periodos distintos las dos quedan pendientes');
-select matches((select motivo from public.v_operaciones_pendientes where id = pg_temp.id('p3x')), '^la operación original aún no está contabilizada', 'la anulación espera a la original');
+select matches(pg_temp.err(format($$select pg_temp.an('%s', '2025-05-03', 'otro mes')$$, pg_temp.id('p3'))),
+  '^P0001: la operación \d+ aún no tiene asiento: anúlala con una fecha de su mismo mes \(2025-04\) o contabilízala antes', 'A4: anular una pendiente en otro mes se rechaza (RPC)');
+select matches(pg_temp.err(format($$select pg_temp.anul_directa('%s', 'ninguno', '2025-05-03')$$, pg_temp.id('p3'))),
+  '^P0001: la operación \d+ aún no tiene asiento: anúlala con una fecha de su mismo mes', 'A4: ni por SQL directo');
+select is((select count(*)::int from app.operacion where revierte_a = pg_temp.id('p3')), 0, 'A4: p3 sigue sin anulación');
+select is((select count(*)::int from public.v_operaciones_pendientes where id = pg_temp.id('p3')), 1, 'p3 queda pendiente');
+-- M6: cerrar un fondo no puede dejar fuera operaciones pendientes que lo usan.
+savepoint m6;
+select public.guardar_centro_costo('F3', 'Fondo 3', '2025-01-01');
+insert into op values ('f3', pg_temp.ro('{"idempotency_key":"k-f3","sentido":"entrada","caja":"ING","fecha":"2025-04-12","lineas":[{"concepto":"SINREGLA2","importe":4,"fondo":"F3"}]}'));
+select is(pg_temp.n_asientos(pg_temp.id('f3')), 0, 'M6: la operación con fondo F3 queda pendiente');
+select matches(pg_temp.err($$select public.cerrar_centro_costo((select id from app.centro_costo where codigo = 'F3'), '2025-04-11', 'cierre')$$),
+  '^P0001: el fondo tiene operaciones pendientes de contabilizar posteriores al 2025-04-11', 'M6: cerrar el fondo antes de la fecha de una pendiente se rechaza (RPC)');
+select matches(pg_temp.err($$update app.centro_costo set vigente_hasta = '2025-04-11' where codigo = 'F3'$$),
+  '^P0001: el fondo tiene operaciones pendientes de contabilizar posteriores al 2025-04-11', 'M6: ni por SQL directo');
+select lives_ok($$select public.cerrar_centro_costo((select id from app.centro_costo where codigo = 'F3'), '2025-04-12', 'cierre')$$, 'M6: cerrar el mismo día de la pendiente sí (sigue vigente)');
+rollback to savepoint m6;
 select lives_ok($$select public.cambiar_estado_periodo((select id from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha_inicio = '2025-04-01'), 'en_revision')$$, 'abril en revisión');
 select matches(pg_temp.err($$select public.cambiar_estado_periodo((select id from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha_inicio = '2025-04-01'), 'cerrado')$$),
   '^P0001: el periodo tiene operaciones pendientes', 'abril tiene la pendiente p3 (y no la cancelada)');
@@ -691,24 +806,37 @@ select lives_ok($$delete from app.regla_linea where regla_id in (select id from 
   delete from app.regla_contable where concepto_id = (select id from app.concepto where codigo = 'SINREGLA2') and vigente_desde = '2025-04-15';
   select public.guardar_regla('SINREGLA2', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')$$,
   'la contadora corrige la regla sin usar (se reemplaza en su misma fecha)');
-select is(public.contabilizar_pendientes(), '{"procesadas":2,"contabilizadas":2,"pendientes":0}'::jsonb, 'se contabilizan las dos: la original y después su anulación');
+select is(public.contabilizar_pendientes(), '{"procesadas":1,"contabilizadas":1,"pendientes":0}'::jsonb, 'se contabiliza la original');
+-- Ya con asiento, sí se anula en otro mes: la anulación nace contabilizada.
+insert into op values ('p3x', pg_temp.an(pg_temp.id('p3'), '2025-05-03', 'otro mes'));
 select is(pg_temp.lineas(pg_temp.id('p3')) || ' / ' || pg_temp.lineas(pg_temp.id('p3x')), '11 D 9.00 | 41 H 9.00 / 11 H 9.00 | 41 D 9.00', 'original y espejo');
 select is((select a.revierte_a from app.asiento a where a.operacion_id = pg_temp.id('p3x')), (select a.id from app.asiento a where a.operacion_id = pg_temp.id('p3')), 'la anulación revierte el asiento de la original');
+select is(pg_temp.cuadre(), '', 'control general tras los pendientes: cada caja = su cuenta en el mayor');
 
 -- ============================================================ primer plan: org B (sin plan)
 select pg_temp.admb();
 select public.configurar_serie('HR', 'Hojas', 0);
 select public.guardar_caja('ING', 'Caja B', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Ahorro B', 'ahorro', 'BOB', '12');
+select public.guardar_caja('IUS', 'Caja USD B', 'ingresos', 'USD', '15');
 select public.guardar_concepto('HOJA', 'Hoja', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_concepto('OTRO', 'Otro', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_regla('OTRO', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total"}]');
 select public.crear_plan('v0', 'Plan B');
 select public.guardar_cuenta((select id from app.plan_cuentas where codigo = 'v0' and org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), c, 'Cuenta ' || c, n, cl, i, false, 'BOB', null)
-from (values ('1', 'deudora', 'activo', false), ('11', 'deudora', 'activo', true), ('4', 'acreedora', 'ingreso', false), ('41', 'acreedora', 'ingreso', true)) v (c, n, cl, i);
+from (values ('1', 'deudora', 'activo', false), ('11', 'deudora', 'activo', true), ('15', 'deudora', 'activo', true), ('4', 'acreedora', 'ingreso', false), ('41', 'acreedora', 'ingreso', true)) v (c, n, cl, i);
 insert into op values ('b1', pg_temp.ro('{"idempotency_key":"k-b1","sentido":"entrada","caja":"ING","fecha":"2025-01-15","lineas":[{"concepto":"HOJA","importe":40}]}'));
 select is(pg_temp.n_asientos(pg_temp.id('b1')), 0, 'sin plan: la operación se registra y queda pendiente');
+-- A6: con operaciones pendientes pero ningún asiento, la caja sí puede cambiar de cuenta (aún no hay plan oficial).
+select lives_ok($$select public.guardar_caja('ING', 'Caja B', 'ingresos', 'BOB', '10')$$, 'A6: con una operación pendiente y sin asientos, la caja cambia de cuenta');
+select is((select cuenta_codigo from app.caja where codigo = 'ING' and org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), '10', 'A6: quedó con la cuenta 10');
+select lives_ok($$select public.guardar_caja('ING', 'Caja B', 'ingresos', 'BOB', '11')$$, 'A6: y vuelve a la 11');
+-- Una retención en una org sin plan no se valida contra el plan (se resuelve al contabilizar).
+savepoint sin_plan;
+select is(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-bret","sentido":"salida","caja":"ING","fecha":"2025-01-16","retenciones":[{"cuenta":"99999","importe":1,"respaldo":"x"}],"lineas":[{"concepto":"HOJA","importe":10}]}')$$), 'ok',
+  'A4: sin plan vigente, la cuenta de una retención no se valida todavía');
+rollback to savepoint sin_plan;
 select matches((select motivo from public.v_operaciones_pendientes where id = pg_temp.id('b1')), '^no hay plan de cuentas vigente al 2025-01-15', 'con el motivo «sin plan»');
 select matches(pg_temp.err($$select public.activar_plan((select id from app.plan_cuentas where codigo = 'v0' and org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), '2025-02-01')$$),
   '^P0001: hay operaciones desde el 2025-01-15: el primer plan debe regir desde esa fecha o antes', 'el primer plan no puede regir después de la operación más antigua (RPC)');
@@ -716,13 +844,131 @@ select matches(pg_temp.err($$update app.plan_cuentas set vigente_desde = '2025-0
   '^P0001: hay operaciones desde el 2025-01-15', 'ni por SQL directo');
 select is((select count(*)::int from app.plan_cuentas where vigente_desde is not null and org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), 0, 'el plan sigue en borrador');
 select is(public.activar_plan((select id from app.plan_cuentas where codigo = 'v0' and org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), '2025-01-01'),
-  '{"reglas":[{"concepto":"OTRO","sentido":"entrada","moneda":null,"cuenta":"42"}],"cajas":[{"caja":"AHO","cuenta":"12"}]}'::jsonb,
-  'activar_plan informa las reglas y cajas que no resuelven en el plan nuevo');
+  '{"reglas":[{"concepto":"OTRO","sentido":"entrada","moneda":null,"cuenta":"42"}],"cajas":[{"caja":"AHO","cuenta":"12"},{"caja":"IUS","cuenta":"15"}]}'::jsonb,
+  'activar_plan informa las reglas y cajas que no resuelven en el plan nuevo (incluida la caja cuya cuenta es de otra moneda)');
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","fecha":"2024-12-15","lineas":[{"concepto":"HOJA","importe":40}]}')$$),
   '^P0001: la fecha 2024-12-15 es anterior al primer plan de cuentas', 'con plan activo, una fecha anterior al primero no se admite');
 select is(public.contabilizar_pendientes(), '{"procesadas":1,"contabilizadas":1,"pendientes":0}'::jsonb, 'con el plan activo, la pendiente se contabiliza');
 select is(pg_temp.lineas(pg_temp.id('b1')), '11 D 40.00 | 41 H 40.00', 'con el plan recién activado');
 select is(pg_temp.saldo('ING', 'bbbbbbbb-0000-0000-0000-000000000001'), 40.00, 'saldo de la caja de B');
+select is(pg_temp.cuadre(), '', 'control general tras el primer plan: cada caja = su cuenta en el mayor');
+
+-- ============================================================ correcciones de revisión: caja contra mayor, residuo, costo, reglas
+select pg_temp.adm();
+-- C1: la regla no puede desviar el efectivo. Las operaciones que no pasan quedan pendientes con su motivo (se deshacen al final).
+savepoint c1;
+insert into op values
+  ('d1', pg_temp.ro('{"idempotency_key":"k-d1","sentido":"entrada","caja":"ING","fecha":"2025-02-18","lineas":[{"concepto":"DESVIO","importe":90}]}')),
+  ('d2', pg_temp.ro('{"idempotency_key":"k-d2","sentido":"entrada","caja":"ING","fecha":"2025-02-18","lineas":[{"concepto":"DESVIO2","importe":90}]}')),
+  ('d3', pg_temp.ro('{"idempotency_key":"k-d3","sentido":"entrada","caja":"ING","fecha":"2025-02-18","lineas":[{"concepto":"DESVIO3","importe":90}]}')),
+  ('d4', pg_temp.ro('{"idempotency_key":"k-d4","sentido":"salida","caja":"ING","fecha":"2025-02-18","retenciones":[{"cuenta":"22","importe":10,"respaldo":"RET-9"}],"lineas":[{"concepto":"EGSINRET","importe":100}]}'));
+select is((select count(*)::int from app.asiento where operacion_id in (pg_temp.id('d1'), pg_temp.id('d2'), pg_temp.id('d3'), pg_temp.id('d4'))), 0, 'C1: ninguna de las cuatro reglas mal armadas generó asiento');
+select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.id('d1')), '^la regla mueve la caja ING en 0 y la operación en 90\.00$',
+  'C1: el asiento no toca la caja (el efectivo iría a otra cuenta)');
+select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.id('d2')), '^la regla mueve la caja ING en 180\.00 y la operación en 90\.00$',
+  'C1: el asiento mueve la caja el doble');
+select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.id('d3')), '^la regla mueve la caja AHO en 90\.00 y la operación en 0$',
+  'C1: el asiento mueve otra caja (la de ahorro) y no la de la operación');
+select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.id('d4')), '^la operación tiene retenciones y su regla no tiene línea de retención$',
+  'C1: con retenciones, la regla debe tener su línea (si no, desaparecerían del pasivo aunque balancee)');
+rollback to savepoint c1;
+-- C1: la cuenta de una caja debe ser de su moneda. Se simula con SQL directo un plan que cambió la moneda de la cuenta.
+savepoint c1m;
+select public.guardar_caja('AUS', 'Ahorro USD', 'ahorro', 'USD', '15');
+update app.caja set cuenta_codigo = '17' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'AUS';
+insert into op values ('aus', pg_temp.ro(format('{"idempotency_key":"k-aus","sentido":"entrada","caja":"AUS","tc":6.96,"fecha":"2025-02-18","persona_id":"%s","lineas":[{"concepto":"AHORRO","importe":5}]}',
+  (select id from app.persona where codigo = 'P1'))::jsonb));
+select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.id('aus')), '^la cuenta 17 de la caja AUS no es en USD$', 'C1: la cuenta de la caja en USD es en Bs: queda pendiente');
+-- A6: con líneas en el libro, la cuenta de una caja ni se cambia ni se asigna a otra.
+select matches(pg_temp.err($$select public.guardar_caja('ING', 'Caja principal', 'ingresos', 'BOB', '19')$$),
+  '^P0001: la cuenta 11 de la caja ya tiene líneas en el libro: no se cambia', 'A6: la cuenta de una caja con líneas no se cambia');
+select matches(pg_temp.err($$select public.guardar_caja('AUS', 'Ahorro USD', 'ahorro', 'USD', '41')$$),
+  '^P0001: la cuenta 41 ya tiene líneas en el libro: no se asigna a una caja', 'A6: ni se asigna una cuenta con líneas');
+select is(pg_temp.err($$select public.guardar_caja('AUS', 'Ahorro USD 2', 'ahorro', 'USD', '15')$$), 'ok', 'A6: una cuenta sin líneas, imputable, activa y en USD sí');
+rollback to savepoint c1m;
+select is((select count(*)::int from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 3, 'las cajas de A siguen siendo 3');
+-- A1: residuo de redondeo.
+savepoint a1;
+insert into op values
+  ('r1', pg_temp.ro('{"idempotency_key":"k-r1","sentido":"entrada","caja":"ING","fecha":"2025-02-18","lineas":[{"concepto":"RES","importe":20,"costo_unitario":0.01}]}')),
+  ('r2', pg_temp.ro('{"idempotency_key":"k-r2","sentido":"salida","caja":"IUS","caja_destino":"ING","importe_destino":348.01,"tc":6.96,"fecha":"2025-02-18","lineas":[{"concepto":"CAMBIO2","importe":50}]}')),
+  ('r3', pg_temp.ro('{"idempotency_key":"k-r3","sentido":"salida","caja":"IUS","tc":7.5,"fecha":"2025-02-18","lineas":[{"concepto":"EGUSD","importe":10}],"retenciones":[{"cuenta":"22","importe":1.01,"respaldo":"RET-4"}]}'));
+select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.id('r1')), '^la regla no balancea: diferencia de 0\.01$', 'A1: todo en Bs, cualquier residuo (0,01) es error');
+select is(pg_temp.n_asientos(pg_temp.id('r1')), 0, 'A1: y no se ajusta ninguna línea');
+select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.id('r2')), '^la regla no balancea \(diferencia de 0\.01\) y no hay una línea fuera de las cajas',
+  'A1: un cambio con residuo y sin línea de diferencia_cambio no ajusta las cajas: queda pendiente');
+select is(pg_temp.lineas(pg_temp.id('r3')), '54 D 75.00 | 13 H 67.43 | 22 H 7.57', 'A1: el residuo (-0,01) va a la línea en Bs (22), no a la mayor en USD (54) ni a la caja (13)');
+select results_eq($$select l.importe_me, l.debe from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.cuenta c on c.id = l.cuenta_id
+    where a.operacion_id = pg_temp.id('r3') and c.codigo = '54'$$, $$values (10.00, 75.00)$$, 'A1: la línea en USD queda intacta: USD 10 = Bs 75.00');
+select is(pg_temp.cuadre(), '', 'control general tras el residuo: cada caja = su cuenta en el mayor');
+rollback to savepoint a1;
+-- A2: el costo es en Bs aunque la venta sea en USD (DEC-07).
+savepoint a2;
+insert into op values ('mu', pg_temp.ro('{"idempotency_key":"k-mu","sentido":"entrada","caja":"IUS","tc":7,"fecha":"2025-02-18","lineas":[{"concepto":"MATERIAL","cantidad":2,"precio":2.5,"costo_unitario":15}]}'));
+select is(pg_temp.lineas(pg_temp.id('mu')), '13 D 35.00 | 42 H 35.00 | 52 D 30.00 | 14 H 30.00', 'A2: venta de USD 5 (Bs 35): el costo 2 x 15 son Bs 30, no se multiplica por el tc');
+select is(pg_temp.cuadre(), '', 'control general tras la venta de material en USD: cada caja = su cuenta en el mayor');
+rollback to savepoint a2;
+-- M4: en generar_asiento, una línea de costo sin costo_unitario es error (no 0). Se registra por SQL directo, que no lo exige.
+savepoint m4;
+insert into op values ('mn', pg_temp.od('2025-02-18', 'entrada', 'ING', 10, 'MATERIAL', 'MV'));
+select is(app.contabilizar_operacion(pg_temp.id('mn')), null, 'M4: una venta de material sin costo (SQL directo) no se contabiliza');
+select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.id('mn')), '^la línea 1 no tiene costo_unitario y la regla genera costo$', 'M4: con su motivo');
+rollback to savepoint m4;
+-- A5: el control de serie solo aplica a la operación original; una anulación copia a la suya aunque el concepto haya cambiado de serie.
+savepoint a5;
+insert into op values ('s5', pg_temp.ro('{"idempotency_key":"k-s5","sentido":"entrada","caja":"ING","fecha":"2025-02-18","lineas":[{"concepto":"CSER","importe":10}]}'));
+select public.guardar_concepto('CSER', 'CSER', 'ingreso_libre', 'MV', null, false, true);
+select is(pg_temp.err(format($$select pg_temp.an('%s', '2025-02-19')$$, pg_temp.id('s5'))), 'ok', 'A5: se anula una operación cuyo concepto cambió de serie');
+select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-s5b","sentido":"entrada","caja":"ING","fecha":"2025-02-19","lineas":[{"concepto":"CSER","importe":10},{"concepto":"HOJA","importe":10}]}')$$),
+  '^P0001: los conceptos de una operación deben ser de una sola serie', 'A5: pero una operación original sigue exigiendo una sola serie');
+rollback to savepoint a5;
+-- M1 y M7: versiones de regla.
+savepoint reglas;
+select public.guardar_regla('CONT', 'entrada', null, '2025-05-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select lives_ok($$select public.guardar_regla('CONT', 'entrada', null, '2025-04-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total"}]')$$,
+  'M1: una versión anterior a la primera, sin asientos, se admite (recibos de contingencia)');
+insert into op values
+  ('ct', pg_temp.ro('{"idempotency_key":"k-ct","sentido":"entrada","caja":"ING","fecha":"2025-04-18","contingencia":true,"lineas":[{"concepto":"CONT","importe":10}]}')),
+  ('ct2', pg_temp.ro('{"idempotency_key":"k-ct2","sentido":"entrada","caja":"ING","fecha":"2025-05-05","lineas":[{"concepto":"CONT","importe":10}]}'));
+select is(pg_temp.lineas(pg_temp.id('ct')) || ' / ' || pg_temp.lineas(pg_temp.id('ct2')), '11 D 10.00 | 42 H 10.00 / 11 D 10.00 | 41 H 10.00', 'M1: el recibo de abril usa la versión del 1-abr y el de mayo la del 1-may');
+select matches(pg_temp.err($$select public.guardar_regla('CONT', 'entrada', null, '2025-04-10', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total"}]')$$),
+  '^P0001: la versión cubriría asientos del concepto anteriores a la versión del 2025-05-01', 'M1: no si cubre un asiento (18-abr) hasta la versión siguiente (RPC)');
+select matches(pg_temp.err($$insert into app.regla_contable (org_id, concepto_id, sentido, vigente_desde) select org_id, id, 'entrada', '2025-04-18' from app.concepto where codigo = 'CONT'$$),
+  '^P0001: la versión cubriría asientos del concepto anteriores a la versión del 2025-05-01', 'M1: ni por SQL directo');
+select lives_ok($$select public.guardar_regla('CONT', 'entrada', null, '2025-04-19', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total"}]')$$,
+  'M1: después del último asiento antes de la versión siguiente sí (el asiento del 5-may es de la versión siguiente y no cuenta)');
+select matches(pg_temp.err($$select public.guardar_regla('CONT', 'entrada', null, '2025-05-02', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total"}]')$$),
+  '^P0001: la versión debe regir después del último asiento del concepto', 'M1: sin versión siguiente, sigue valiendo la regla de después del último asiento (5-may)');
+-- M7: la regla de moneda específica gana siempre, aunque la general tenga una versión más nueva.
+select public.guardar_regla('CONT2', 'entrada', 'USD', '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"43","importe":"total"}]');
+select public.guardar_regla('CONT2', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.guardar_regla('CONT2', 'entrada', null, '2025-02-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total"}]');
+insert into op values
+  ('m7u', pg_temp.ro('{"idempotency_key":"k-m7u","sentido":"entrada","caja":"IUS","tc":7,"fecha":"2025-02-18","lineas":[{"concepto":"CONT2","importe":10}]}')),
+  ('m7b', pg_temp.ro('{"idempotency_key":"k-m7b","sentido":"entrada","caja":"ING","fecha":"2025-02-18","lineas":[{"concepto":"CONT2","importe":10}]}'));
+select is(pg_temp.lineas(pg_temp.id('m7u')), '13 D 70.00 | 43 H 70.00', 'M7: en USD gana la específica (43) aunque la general sea más nueva (1-feb)');
+select is(pg_temp.lineas(pg_temp.id('m7b')), '11 D 10.00 | 44 H 10.00', 'M7: en Bs rige la versión más nueva de la general (44)');
+select is(pg_temp.cuadre(), '', 'control general tras las versiones de regla: cada caja = su cuenta en el mayor');
+rollback to savepoint reglas;
+-- A4: la cuenta de una retención.
+savepoint ret;
+select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-ret1","sentido":"salida","caja":"ING","fecha":"2025-02-18","retenciones":[{"cuenta":"11","importe":5,"respaldo":"x"}],"lineas":[{"concepto":"EGRESO","importe":100}]}')$$),
+  '^P0001: la cuenta 11 es de una caja: no puede ser la de una retención', 'A4: la cuenta de una retención no es la de una caja');
+select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-ret2","sentido":"salida","caja":"ING","fecha":"2025-02-18","retenciones":[{"cuenta":"99999","importe":5,"respaldo":"x"}],"lineas":[{"concepto":"EGRESO","importe":100}]}')$$),
+  '^P0001: la cuenta 99999 de la retención no existe en el plan vigente al 2025-02-18', 'A4: debe existir en el plan');
+select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-ret3","sentido":"salida","caja":"ING","fecha":"2025-02-18","retenciones":[{"cuenta":"2","importe":5,"respaldo":"x"}],"lineas":[{"concepto":"EGRESO","importe":100}]}')$$),
+  '^P0001: la cuenta 2 de la retención debe ser imputable y estar activa', 'A4: imputable');
+select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-ret4","sentido":"salida","caja":"ING","fecha":"2025-02-18","retenciones":[{"cuenta":"24","importe":5,"respaldo":"x"}],"lineas":[{"concepto":"EGRESO","importe":100}]}')$$),
+  '^P0001: la cuenta 24 de la retención debe ser imputable y estar activa', 'A4: y activa');
+select matches(pg_temp.err($$insert into app.operacion (org_id, fecha, sentido, caja_id, moneda, total, serie, numero)
+  select org_id, '2025-02-18', 'salida', id, 'BOB', 95, 'EG', nextval('sq') from app.caja where codigo = 'ING' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+  insert into app.operacion_linea (org_id, operacion_id, n, concepto_id, importe) select o.org_id, o.id, 1, (select id from app.concepto where codigo = 'EGRESO'), 100 from app.operacion o where o.numero = currval('sq');
+  insert into app.operacion_retencion (org_id, operacion_id, n, cuenta_codigo, importe, respaldo) select o.org_id, o.id, 1, '12', 5, 'x' from app.operacion o where o.numero = currval('sq')$$),
+  '^P0001: la cuenta 12 es de una caja', 'A4: ni por SQL directo');
+select is(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-ret5","sentido":"salida","caja":"ING","fecha":"2025-02-18","retenciones":[{"cuenta":"22","importe":5,"respaldo":"x"}],"lineas":[{"concepto":"EGRESO","importe":100}]}')$$), 'ok',
+  'A4: una cuenta de pasivo imputable y activa sirve');
+rollback to savepoint ret;
+select is(pg_temp.cuadre(), '', 'control general al cerrar las correcciones: cada caja = su cuenta en el mayor');
 
 -- ============================================================ roles y aislamiento
 -- AUX registra por la función (como lo hará AUX-01) y solo lee sus propios recibos.
@@ -772,7 +1018,7 @@ select is((select count(*)::int from app.operacion where org_id <> 'bbbbbbbb-000
 select is((select count(*)::int from app.caja where org_id <> 'bbbbbbbb-0000-0000-0000-000000000001') + (select count(*)::int from app.concepto where org_id <> 'bbbbbbbb-0000-0000-0000-000000000001')
         + (select count(*)::int from app.regla_contable where org_id <> 'bbbbbbbb-0000-0000-0000-000000000001') + (select count(*)::int from app.operacion_motivo where org_id <> 'bbbbbbbb-0000-0000-0000-000000000001'), 0,
   'ni cajas, conceptos, reglas ni motivos de A');
-select is((select count(*)::int from public.v_cajas), 2, 'v_cajas de B: sus 2 cajas');
+select is((select count(*)::int from public.v_cajas), 3, 'v_cajas de B: sus 3 cajas');
 reset role;
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
@@ -788,7 +1034,7 @@ select throws_ok($$select public.contabilizar_pendientes(null)$$, 'P0001', null,
 select is(public.contabilizar_pendientes(1) ->> 'procesadas', '0', 'lote de 1 sin pendientes');
 select ok(exists (select 1 from app.audit_log where tabla = 'caja' and accion = 'INSERT' and actor = 'a0000000-0000-0000-0000-00000000000a'), 'guardar_caja deja rastro en la bitácora');
 select ok(exists (select 1 from app.audit_log where tabla = 'regla_contable' and accion = 'INSERT'), 'y guardar_regla');
-select ok(exists (select 1 from app.audit_log where tabla = 'operacion_motivo' and despues ->> 'motivo' like 'no hay regla contable%'), 'el motivo de un pendiente queda en la bitácora');
+select is((select count(*)::int from app.audit_log where tabla = 'operacion_motivo'), 0, 'M3: el motivo de un pendiente no se audita (diagnóstico: cada reintento llenaría la bitácora)');
 select is((select count(*)::int from app.audit_log where tabla in ('operacion', 'operacion_linea', 'operacion_retencion')), 0, 'las operaciones no se auditan');
 
 select * from finish();

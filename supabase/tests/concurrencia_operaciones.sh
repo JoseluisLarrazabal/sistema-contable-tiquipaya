@@ -7,6 +7,8 @@
 #  (d) dos contabilizar_pendientes en paralelo: sin duplicar asientos ni números
 #  (e) registrar mientras se cambia el estado del periodo; contabilizar mientras se cierra
 #  (f) doble anulación simultánea   (g) registrar mientras se activa el primer plan
+#  (h) asiento sin operación sobre una cuenta de caja mientras otra sesión registra y contabiliza (orden de bloqueos, sin deadlock)
+#  (i) anular una pendiente mientras se contabiliza, y contabilizarla mientras se anula (A4: el original se bloquea primero)
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=dddddddd-0000-0000-0000-0000000000e1
@@ -274,6 +276,45 @@ wait
 comprobar "(g2) activación y registro terminan bien" "ok ok" "$(cat "$OUT/g2b.res") $(cat "$OUT/g2a.res")"
 comprobar "(g2) la operación nació contabilizada con el plan recién activado" 1 \
   "$(q -c "select count(*) from app.asiento a join app.operacion o on o.id = a.operacion_id where o.org_id='$ORG2' and o.idempotency_key = 'k-g2'")"
+
+
+# ---------------------------------------------------------------- (h) ajuste sobre una cuenta de caja mientras otra sesión registra y contabiliza
+# h1 retiene la caja (registrar, FOR UPDATE) y pide la serie AS después (contabilizar). h2 es un asiento sin operación sobre la cuenta
+# de la caja: insertar_asiento toma la caja (FOR SHARE) ANTES de la serie AS. Sin ese orden, h2 tomaría AS y esperaría a la caja mientras
+# h1 espera a AS (deadlock); con él, h2 espera a la caja y termina con el error de negocio.
+sesion h1 "begin; $(jwt $ADM) select app.registrar_operacion('{\"idempotency_key\":\"k-bh\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"fecha\":\"2020-06-25\",\"lineas\":[{\"concepto\":\"HOJA\",\"importe\":5}]}', false); select pg_sleep(3); select app.contabilizar_operacion((select id from app.operacion where org_id='$ORG' and idempotency_key='k-bh')); commit;"
+esperar_sleep "k-bh"
+sesion h2 "begin; $(jwt $ADM) select app.crear_asiento('2020-06-25', 'ajuste', 'ajuste sobre la caja', '[{\"cuenta\":\"11\",\"debe\":5},{\"cuenta\":\"41\",\"haber\":5}]'); commit;"
+esperar_bloqueo "crear_asiento" && ok "(h) el asiento sin operación esperó a la caja (antes de tomar la serie AS)" || fallo "(h) el asiento no esperó a la caja"
+wait
+comprobar "(h) registrar y contabilizar termina bien" ok "$(cat "$OUT/h1.res")"
+comprobar "(h) el ajuste sobre la caja es rechazado" fail "$(cat "$OUT/h2.res")"
+grep -q 'solo recibe líneas de una operación' "$OUT/h2.err" && ok "(h) con el error de negocio" || fallo "(h) motivo inesperado: $(cat "$OUT/h2.err")"
+grep -qi 'deadlock' "$OUT/h2.err" "$OUT/h1.err" && fallo "(h) hubo deadlock" || ok "(h) sin deadlock"
+comprobar "(h) la operación quedó contabilizada" 1 "$(q -c "select count(*) from app.asiento a join app.operacion o on o.id = a.operacion_id where o.org_id='$ORG' and o.idempotency_key='k-bh'")"
+
+# ---------------------------------------------------------------- (i) anular una pendiente y contabilizarla a la vez (A4)
+pend() { q -c "begin; $(jwt $ADM) select app.registrar_operacion('{\"idempotency_key\":\"$1\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"fecha\":\"$2\",\"lineas\":[{\"concepto\":\"HOJA\",\"importe\":5}]}', false); commit;" >/dev/null; q -c "select id from app.operacion where org_id='$ORG' and idempotency_key='$1'"; }
+# i1: contabilizar llega primero y retiene el original; anular (otro mes) espera, ve el asiento y entonces es válida (nace contabilizada).
+ID1=$(pend k-i1 2020-07-20)
+sesion i1a "begin; $(jwt $ADM) select app.contabilizar_operacion('$ID1'); select pg_sleep(3); commit;"
+esperar_sleep "contabilizar_operacion('$ID1')"
+sesion i1b "begin; $(jwt $ADM) select app.anular_operacion('$ID1', '2020-08-03', 'otro mes'); commit;"
+esperar_bloqueo "$ID1" && ok "(i1) la anulación esperó al original" || fallo "(i1) la anulación no esperó"
+wait
+comprobar "(i1) ambas terminan bien" "ok ok" "$(cat "$OUT/i1a.res") $(cat "$OUT/i1b.res")"
+comprobar "(i1) original y anulación contabilizadas, la anulación revierte al original" "2/1" \
+  "$(q -c "select count(*) from app.asiento a join app.operacion o on o.id = a.operacion_id where o.org_id='$ORG' and (o.id = '$ID1' or o.revierte_a = '$ID1')")/$(q -c "select count(*) from app.asiento r join app.asiento o on o.id = r.revierte_a where o.operacion_id = '$ID1'")"
+# i2: anular (mismo mes) llega primero; contabilizar el original espera, ve la anulación y no hace nada: el par queda cancelado.
+ID2=$(pend k-i2 2020-07-21)
+sesion i2a "begin; $(jwt $ADM) select app.anular_operacion('$ID2', '2020-07-25', 'mismo mes'); select pg_sleep(3); commit;"
+esperar_sleep "anular_operacion('$ID2'"
+sesion i2b "begin; $(jwt $ADM) select app.contabilizar_operacion('$ID2'); commit;"
+esperar_bloqueo "$ID2" && ok "(i2) contabilizar esperó a la anulación" || fallo "(i2) contabilizar no esperó"
+wait
+comprobar "(i2) ambas terminan bien" "ok ok" "$(cat "$OUT/i2a.res") $(cat "$OUT/i2b.res")"
+comprobar "(i2) sin asientos y sin pendientes: el par quedó cancelado" "0/0" \
+  "$(q -c "select count(*) from app.asiento a join app.operacion o on o.id = a.operacion_id where o.org_id='$ORG' and (o.id = '$ID2' or o.revierte_a = '$ID2')")/$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG' and (id = '$ID2' or revierte_a = '$ID2')")"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
 echo "OK: operaciones bajo concurrencia"

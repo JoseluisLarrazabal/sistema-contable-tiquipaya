@@ -38,7 +38,7 @@ create table app.concepto (
   nombre text not null check (btrim(nombre) <> ''),
   naturaleza text not null check (naturaleza in ('ingreso_libre', 'ingreso_restringido', 'pasivo_tercero', 'garantia',
     'aporte_patrimonial', 'cobro_cxc', 'material', 'ahorro', 'egreso', 'traspaso')),
-  serie text not null,
+  serie text not null check (serie <> 'AS'), -- AS es la serie interna de los asientos: un recibo con ella chocaría con su numeración
   centro_costo_id uuid, -- fondo por defecto
   exige_persona boolean not null default false,
   activo boolean not null default true,
@@ -63,7 +63,7 @@ create trigger concepto_validar before update on app.concepto for each row execu
 
 -- ---------------------------------------------------------------- reglas contables (versionadas)
 -- Una versión nueva rige desde vigente_desde; la de un concepto/sentido/moneda es la de mayor vigente_desde <= fecha.
--- moneda null = cualquier moneda (una regla específica gana al empatar la fecha).
+-- moneda null = cualquier moneda. La regla con moneda específica gana siempre a la general; dentro de cada una rige la de mayor vigente_desde <= fecha.
 create table app.regla_contable (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
@@ -79,7 +79,7 @@ create table app.regla_contable (
 );
 
 -- cuenta_codigo (código fijo) o caja_ref (caja de la operación); las retenciones toman la cuenta de cada retención.
--- importe: total, neto (total - retenciones), retencion (una línea por retención), costo (cantidad x costo_unitario),
+-- importe: total, neto (total - retenciones), retencion (una línea por retención), costo (cantidad x costo_unitario, siempre en Bs: DEC-07),
 -- destino (importe de la caja destino) y diferencia_cambio (Bs que salen - Bs que entran; Debe si es positiva, Haber si es negativa).
 create table app.regla_linea (
   id uuid primary key default gen_random_uuid(),
@@ -136,6 +136,16 @@ create policy regla_linea_select on app.regla_linea for select to authenticated
   using (org_id = (select app.org_actual()) and (select app.rol_actual()) in ('ADM', 'CON'));
 
 -- ---------------------------------------------------------------- RPC
+-- ¿La cuenta (por código, en cualquier plan) ya tiene líneas en el libro? Cambiar de cuenta a una caja con saldo, o
+-- asignarle una con historia, rompería la igualdad entre el saldo de la caja y el del mayor.
+create function app.cuenta_con_lineas(p_org uuid, p_codigo text) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
+                 where l.org_id = p_org and c.codigo = p_codigo);
+$$;
+revoke execute on function app.cuenta_con_lineas(uuid, text) from public, anon, authenticated;
+
 -- Crea la caja, o cambia su nombre y su cuenta si el código ya existe (código, tipo y moneda no cambian).
 create function public.guardar_caja(p_codigo text, p_nombre text, p_tipo text, p_moneda text, p_cuenta_codigo text) returns uuid
 language plpgsql security definer set search_path = ''
@@ -144,6 +154,8 @@ declare
   v_org uuid := app.org_actual();
   v_c app.caja;
   v_id uuid;
+  v_plan uuid;
+  v_cta app.cuenta;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_codigo is null or p_codigo !~ '^[A-Za-z0-9_-]{1,20}$' or coalesce(btrim(p_nombre), '') = ''
@@ -151,11 +163,32 @@ begin
      or p_cuenta_codigo is null or p_cuenta_codigo !~ '^[0-9]+$' or length(p_cuenta_codigo) not in (1, 2, 3, 5, 7) then
     raise exception 'caja inválida: código, nombre, tipo, moneda y código de cuenta requeridos' using errcode = 'P0001';
   end if;
+  -- Misma clave que activar_plan, exclusiva: espera a los asientos en curso y los siguientes esperan a este cambio.
+  perform pg_advisory_xact_lock(hashtextextended('plan_cuentas:' || v_org::text, 0));
   select * into v_c from app.caja c where c.org_id = v_org and c.codigo = p_codigo for update;
-  if found then
+  if v_c.id is not null then
     if v_c.tipo <> p_tipo or v_c.moneda <> p_moneda then
       raise exception 'el tipo y la moneda de una caja no cambian' using errcode = 'P0001';
     end if;
+    if v_c.cuenta_codigo = p_cuenta_codigo then
+      update app.caja set nombre = btrim(p_nombre) where id = v_c.id;
+      return v_c.id;
+    end if;
+    if app.cuenta_con_lineas(v_org, v_c.cuenta_codigo) then
+      raise exception 'la cuenta % de la caja ya tiene líneas en el libro: no se cambia', v_c.cuenta_codigo using errcode = 'P0001';
+    end if;
+  end if;
+  if app.cuenta_con_lineas(v_org, p_cuenta_codigo) then
+    raise exception 'la cuenta % ya tiene líneas en el libro: no se asigna a una caja', p_cuenta_codigo using errcode = 'P0001';
+  end if;
+  -- Si la cuenta ya existe en el plan que rige hoy, debe servir como cuenta de caja (sin plan o sin la cuenta, se resuelve después).
+  select p.id into v_plan from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde <= app.hoy(v_org)
+  order by p.vigente_desde desc limit 1;
+  select * into v_cta from app.cuenta c where c.org_id = v_org and c.plan_id = v_plan and c.codigo = p_cuenta_codigo;
+  if found and (not v_cta.imputable or not v_cta.activa or v_cta.moneda <> p_moneda) then
+    raise exception 'la cuenta % del plan vigente debe ser imputable, activa y en %', p_cuenta_codigo, p_moneda using errcode = 'P0001';
+  end if;
+  if v_c.id is not null then
     update app.caja set nombre = btrim(p_nombre), cuenta_codigo = p_cuenta_codigo where id = v_c.id;
     return v_c.id;
   end if;
@@ -183,6 +216,9 @@ begin
         'aporte_patrimonial', 'cobro_cxc', 'material', 'ahorro', 'egreso', 'traspaso')
      or p_serie is null or p_exige_persona is null or p_activo is null then
     raise exception 'concepto inválido: código, nombre, naturaleza, serie, exige_persona y activo requeridos' using errcode = 'P0001';
+  end if;
+  if p_serie = 'AS' then
+    raise exception 'la serie AS es de los asientos: elige otra serie para el concepto' using errcode = 'P0001';
   end if;
   if not exists (select 1 from app.serie s where s.org_id = v_org and s.codigo = p_serie) then
     raise exception 'serie % no encontrada', p_serie using errcode = 'P0002';

@@ -118,8 +118,8 @@ select is_empty($$select p.proname from pg_proc p where p.pronamespace = 'app'::
     and not (p.prosecdef and p.proconfig @> array['search_path=""'])$$,
   'toda función de trigger del libro es SECURITY DEFINER con search_path vacío');
 select is_empty($$select f::text from unnest(array[
-    'app.crear_asiento(date, app.tipo_asiento, text, jsonb)', 'app.revertir_asiento(uuid, date, text)',
-    'app.insertar_asiento(date, app.tipo_asiento, text, uuid, jsonb)', 'app.num_json(jsonb, text, int)',
+    'app.crear_asiento(date, app.tipo_asiento, text, jsonb)', 'app.revertir_asiento(uuid, date, text, uuid)',
+    'app.insertar_asiento(date, app.tipo_asiento, text, uuid, jsonb, uuid)', 'app.num_json(jsonb, text, int)',
     'app.asiento_validar()', 'app.asiento_linea_validar()', 'app.asiento_verificar()', 'app.libro_inmutable()',
     'app.plan_cuentas_validar()', 'app.centro_costo_validar()', 'app.bloquear_plan_compartido(uuid)', 'app.hoy(uuid)',
     'app.plan_vigente(uuid, date)', 'app.exigir_periodo_abierto(uuid, date)']::regprocedure[]) f
