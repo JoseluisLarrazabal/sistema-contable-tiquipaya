@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Objetivo | Que toda operación genere su asiento balanceado, inmutable y trazable, sin que nadie escriba cuentas a mano en ventanilla |
-| Estado | v2: crítica adversarial (Opus, 10-dic) aplicada. 02a en programación; 02b después |
+| Estado | v2: crítica adversarial (Opus, 10-dic) aplicada. 02a corregida tras la revisión de código (14-dic); 02b después |
 | Entregas | **CTB-02a** libro. **CTB-02b** cajas, conceptos, reglas y operaciones. Un PR cada una |
 | Depende de | CTB-01, CC-01, PER-01, NUM-01, AUD-01 (mergeados) e ID-01/02 (auxiliar por persona) |
 | Límite real | La primera operación en producción. Hasta entonces las tablas inmutables admiten columnas nuevas; después no se pueden rellenar |

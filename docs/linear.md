@@ -156,9 +156,9 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 
 Notas: `save_home_pin` solo admite documentos, por eso los proyectos no están fijados en el Home (se acceden desde el menú del equipo). SIS-1 es el issue de bienvenida de Linear.
 
-## Asignación propuesta a Anett (pasante)
+## Asignación a Anett (pasante)
 
-Anett fue invitada el 10-dic; los issues se asignan cuando acepte (antes Linear no la lista). Criterio: trabajo de datos, formatos, validación y coordinación con la contadora; el código lo hacen los subagentes con revisión del chairman.
+Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Criterio: trabajo de datos, formatos, validación y coordinación con la contadora; el código lo hacen los subagentes con revisión del chairman.
 
 | Issue | Qué hace Anett |
 |---|---|
