@@ -5,6 +5,7 @@
 #  (e) 20 asientos simultáneos desde una org sin serie AS: números 1..20 sin repetir
 #  (b) contabilizar mientras se activa otro plan   (c) ... se cierra el periodo   (d) ... se cierra el fondo
 #  (f) doble reversión simultánea
+#  (g) fuera de READ COMMITTED se rechaza; el UPDATE directo de la vigencia de un plan espera a los asientos en curso
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=cccccccc-0000-0000-0000-0000000000e1
@@ -12,6 +13,7 @@ ADM=cccccccc-0000-0000-0000-0000000000e2
 AUX=cccccccc-0000-0000-0000-0000000000e3
 P0=cccccccc-0000-0000-0000-0000000000e4
 P1=cccccccc-0000-0000-0000-0000000000e5
+P2=cccccccc-0000-0000-0000-0000000000e6
 OUT=$(mktemp -d)
 FALLOS=0
 q() { psql "$DB" -v ON_ERROR_STOP=1 -qAt "$@"; }
@@ -70,7 +72,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','libro-adm@test.local'),
       insert into app.org (id, nombre) values ('$ORG','Concurrencia libro');
       insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX','AUX');
       insert into app.plan_cuentas (id, org_id, codigo, nombre, vigente_desde, activado_por) values ('$P0','$ORG','p0','P0','2020-01-01','$ADM');
-      insert into app.plan_cuentas (id, org_id, codigo, nombre) values ('$P1','$ORG','p1','P1');
+      insert into app.plan_cuentas (id, org_id, codigo, nombre) values ('$P1','$ORG','p1','P1'), ('$P2','$ORG','p2','P2');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable)
         select '$ORG', p, c.codigo, c.nombre, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, c.imp
         from unnest(array['$P0','$P1']::uuid[]) p cross join (values
@@ -184,6 +186,27 @@ wait
 comprobar "(f) exactamente una reversión gana" 1 "$(cat "$OUT"/f?.res | grep -c '^ok$' || true)"
 comprobar "(f) la otra recibe P0001 legible" 1 "$(cat "$OUT"/f?.err | grep -c 'ya fue revertido' || true)"
 comprobar "(f) queda una sola reversión" 1 "$(q -c "select count(*) from app.asiento where org_id='$ORG' and revierte_a='$ORIG'")"
+
+# ---------------------------------------------------------------- (g) aislamiento y UPDATE directo de la vigencia
+for nivel in "repeatable read" "serializable"; do
+  sesion "g1" "begin isolation level $nivel; $(crear g1 0 2020-06-15) commit;"
+  wait
+  comprobar "(g) crear_asiento en $nivel es rechazado" fail "$(cat "$OUT/g1.res")"
+  grep -q 'READ COMMITTED' "$OUT/g1.err" && ok "(g) con el motivo de la regla" || fallo "(g) motivo inesperado: $(cat "$OUT/g1.err")"
+  sesion "g2" "begin isolation level $nivel; update app.plan_cuentas set vigente_desde = '2021-01-01', activado_por = '$ADM' where id = '$P2'; commit;"
+  wait
+  comprobar "(g) activar un plan en $nivel es rechazado" fail "$(cat "$OUT/g2.res")"
+  grep -q 'READ COMMITTED' "$OUT/g2.err" && ok "(g) con el motivo de la regla" || fallo "(g) motivo inesperado: $(cat "$OUT/g2.err")"
+done
+# g3: el asiento llega primero; el UPDATE directo (sin activar_plan) espera su candado y, al despertar, ve el asiento.
+sesion g3a "begin; $(crear g3 3 2020-12-15) commit;"
+esperar_sleep "'g3','"
+sesion g3b "begin; update app.plan_cuentas set vigente_desde = '2020-12-01', activado_por = '$ADM' where id = '$P2'; commit;"
+esperar_bloqueo "update app.plan_cuentas" && ok "(g3) el UPDATE directo esperó al asiento" || fallo "(g3) el UPDATE directo no esperó"
+wait
+comprobar "(g3) el asiento se contabiliza" ok "$(cat "$OUT/g3a.res")"
+comprobar "(g3) el UPDATE directo es rechazado" fail "$(cat "$OUT/g3b.res")"
+grep -q 'ya hay asientos con fecha igual o posterior' "$OUT/g3b.err" && ok "(g3) con el motivo de la regla" || fallo "(g3) motivo inesperado: $(cat "$OUT/g3b.err")"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
 echo "OK: libro contable bajo concurrencia"

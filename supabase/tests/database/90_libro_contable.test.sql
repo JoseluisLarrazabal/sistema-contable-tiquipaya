@@ -1,5 +1,5 @@
 begin;
-select plan(218);
+select plan(232);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -157,7 +157,16 @@ begin
   select txid = pg_current_xact_id() and created_at = now() into v from app.asiento where numero = 9990;
   raise exception 'forjado:%', v;
 end $$;
+create function pg_temp.forjado_autor() returns void language plpgsql as $$
+declare v boolean;
+begin
+  insert into app.asiento (org_id, numero, fecha, tipo, glosa, creado_por) values
+    ('aaaaaaaa-0000-0000-0000-000000000001', 9989, '2025-02-10', 'ingreso', 'x', 'b0000000-0000-0000-0000-00000000000b');
+  select creado_por = auth.uid() into v from app.asiento where numero = 9989;
+  raise exception 'forjado:%', v;
+end $$;
 select is(pg_temp.err($$select pg_temp.forjado()$$), 'P0001: forjado:t', 'un txid o created_at falsos se pisan en el trigger');
+select is(pg_temp.err($$select pg_temp.forjado_autor()$$), 'P0001: forjado:t', 'un creado_por falso se pisa con auth.uid()');
 
 -- ============================================================ argumentos de crear_asiento
 select matches(pg_temp.err($$select app.crear_asiento('2025-02-10', 'ingreso', '  ', '[]')$$), '^P0001: la glosa', 'glosa obligatoria');
@@ -224,7 +233,7 @@ create function pg_temp.linea(p_debe text, p_haber text, p_me text default null,
 returns void language plpgsql as $$
 declare v uuid;
 begin
-  insert into app.asiento (org_id, numero, fecha, tipo, glosa) values ('aaaaaaaa-0000-0000-0000-000000000001', nextval('sq'), '2025-02-10', 'ingreso', 'x') returning id into v;
+  insert into app.asiento (org_id, numero, fecha, tipo, glosa, txid) values ('aaaaaaaa-0000-0000-0000-000000000001', nextval('sq'), '2025-02-10', 'ingreso', 'x', pg_current_xact_id()) returning id into v;
   insert into app.asiento_linea (org_id, asiento_id, n, cuenta_id, debe, haber, importe_me, tc)
   values ('aaaaaaaa-0000-0000-0000-000000000001', v, 1, pg_temp.kid(p_cuenta), p_debe::numeric, p_haber::numeric, p_me::numeric, p_tc::numeric);
 end $$;
@@ -268,6 +277,17 @@ select is(pg_temp.err(format($$select pg_temp.ca('2025-02-10', %L, '[{"cuenta":"
 from unnest(array['ajuste', 'apertura', 'cierre']) t;
 select is(pg_temp.err($$select pg_temp.ca('2025-02-10', 'traspaso_plan', '[{"cuenta":"12","plan":"v0","debe":0.04,"importe_me":0,"tc":6.96},{"cuenta":"41","plan":"v1","haber":0.04}]')$$),
   'ok', 'importe_me = 0 admitido en traspaso_plan (y usa cuentas de dos planes)');
+-- Con importe_me = 0 no rige la tolerancia contra importe_me × tc: un ajuste de Bs 50 pasa.
+select is(pg_temp.err($$select pg_temp.ca('2025-02-10', 'ajuste', '[{"cuenta":"12","debe":50,"importe_me":0,"tc":6.96},{"cuenta":"41","haber":50}]')$$),
+  'ok', 'ajuste con importe_me = 0 y diferencia en Bs de 50');
+select matches(pg_temp.err($$select pg_temp.ca('2025-02-10', 'ingreso', '[{"cuenta":"12","debe":50,"importe_me":0,"tc":6.96},{"cuenta":"41","haber":50}]')$$),
+  '^P0001: importe_me = 0 solo', 'ME = 0 con importe real sigue vedado en ingreso');
+select matches(pg_temp.err($$select pg_temp.ca('2025-02-10', 'ajuste', '[{"cuenta":"12","debe":50,"importe_me":1,"tc":6.96},{"cuenta":"41","haber":50}]')$$),
+  '^P0001: .*no coincide con importe_me', 'con importe_me > 0 la tolerancia sigue vigente');
+-- tc con tope 1000.
+select is(pg_temp.err($$select pg_temp.ca('2025-02-10', 'ingreso', '[{"cuenta":"12","debe":1000,"importe_me":1,"tc":1000},{"cuenta":"41","haber":1000}]')$$), 'ok', 'tc = 1000 (el tope) pasa');
+select matches(pg_temp.err($$select pg_temp.ca('2025-02-10', 'ingreso', '[{"cuenta":"12","debe":1000.01,"importe_me":1,"tc":1000.01},{"cuenta":"41","haber":1000.01}]')$$),
+  '^23514: ', 'tc sobre el tope de 1000: CHECK');
 select matches(pg_temp.err($$select pg_temp.ca('2025-02-10', 'traspaso_plan', '[{"cuenta":"12","debe":1,"importe_me":0,"tc":6.96},{"cuenta":"41","haber":1}]')$$),
   '^P0001: .*exige el plan', 'traspaso_plan exige el plan en cada línea');
 select matches(pg_temp.err($$select pg_temp.ca('2025-02-10', 'traspaso_plan', '[{"cuenta":"11","plan":"zz","debe":1},{"cuenta":"41","plan":"v1","haber":1}]')$$),
@@ -514,12 +534,35 @@ select is((select count(*)::int from app.audit_log where tabla = 'serie' and acc
 update app.serie set codigo = 'XX' where codigo = 'YY' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select is((select tgenabled::text from pg_trigger where tgrelid = 'app.serie'::regclass and tgname = 'auditar_upd'), 'A', 'el trigger de UPDATE de serie sigue ENABLE ALWAYS');
 
+-- Solo el avance exacto queda sin auditar; retroceso, reinicio y avance con otro cambio sí.
+create temp table au2 as select count(*)::int n from app.audit_log where tabla = 'serie' and accion = 'UPDATE';
+create function pg_temp.delta() returns int language sql as $$ select (count(*) - (select n from au2))::int from app.audit_log where tabla = 'serie' and accion = 'UPDATE' $$;
+update app.serie set ultimo = ultimo + 1, usada = true where codigo = 'XX' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select is(pg_temp.delta(), 0, 'avance exacto (ultimo + 1): no se audita');
+update app.serie set ultimo = ultimo - 1 where codigo = 'XX' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select is(pg_temp.delta(), 1, 'retroceso de ultimo (usada = true): se audita');
+update app.serie set ultimo = 0 where codigo = 'XX' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select is(pg_temp.delta(), 2, 'reinicio de ultimo a 0: se audita');
+update app.serie set ultimo = ultimo + 2 where codigo = 'XX' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select is(pg_temp.delta(), 3, 'salto de ultimo + 2: se audita');
+update app.serie set ultimo = ultimo + 1, nombre = 'otro' where codigo = 'XX' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select is(pg_temp.delta(), 4, 'avance que cambia además el nombre: se audita');
+update app.serie set usada = false where codigo = 'XX' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select is(pg_temp.delta(), 5, 'volver usada a false: se audita');
+
 -- ============================================================ cambios en lo ya mergeado (punto 13)
 -- activar_plan: un plan nuevo no puede regir desde una fecha con asientos.
 select is(pg_temp.err($$insert into k select 'o5', pg_temp.ca('2025-10-05', 'ingreso', '[{"cuenta":"11","debe":5},{"cuenta":"41","haber":5}]')$$), 'ok', 'asiento del 5-oct (plan v1)');
 select lives_ok($$select public.crear_plan('v2', 'Plan 2')$$, 'borrador v2');
 select lives_ok($$select public.guardar_cuenta((select id from public.v_planes where codigo = 'v2'), c.cod, c.nom, 'deudora', 'activo', c.imp, false, 'BOB', null)
   from (values ('1', 'Activo', false), ('11', 'Caja', true)) c (cod, nom, imp)$$, 'cuentas de v2');
+-- traspaso_plan no admite cuentas de un plan borrador (v2 aún lo es).
+insert into k select 'v2.' || c.codigo, c.id from app.cuenta c join app.plan_cuentas p on p.id = c.plan_id
+  where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and p.codigo = 'v2';
+select matches(pg_temp.err($$select pg_temp.ca('2025-10-05', 'traspaso_plan', '[{"cuenta":"11","plan":"v2","debe":1},{"cuenta":"41","plan":"v1","haber":1}]')$$),
+  '^P0002: .*plan v2 no encontrado', 'traspaso_plan con un plan borrador (función)');
+select matches(pg_temp.err($$select pg_temp.directo('2025-10-05', 'traspaso_plan', pg_temp.kid('v2.11'), pg_temp.kid('v1.41'))$$),
+  '^P0001: la cuenta 11 es de un plan borrador', 'traspaso_plan con una cuenta de plan borrador (SQL directo)');
 select matches(pg_temp.err($$select public.activar_plan((select id from public.v_planes where codigo = 'v2'), '2025-10-01')$$),
   '^P0001: ya hay asientos con fecha igual o posterior', 'activar_plan rechaza si hay asientos desde esa fecha');
 select matches(pg_temp.err($$update app.plan_cuentas set vigente_desde = '2025-10-01', activado_por = auth.uid() where codigo = 'v2' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$),
@@ -539,7 +582,8 @@ select matches(pg_temp.err($$update app.centro_costo set vigente_hasta = '2025-0
   '^P0001: el fondo tiene asientos posteriores', 'lo mismo por SQL directo');
 select lives_ok($$select public.cerrar_centro_costo(pg_temp.kid('f.F3'), '2025-06-10', 'x')$$, 'cerrar justo el día de la última línea sí');
 select lives_ok($$select pg_temp.rv(pg_temp.kid('o6'), '2025-09-01')$$, 'reversión posterior al cierre del fondo (exenta)');
-select lives_ok($$select public.cerrar_centro_costo(pg_temp.kid('f.F3'), '2025-06-10', 'otra vez')$$, 'las líneas de reversión no impiden mantener el cierre');
+-- Cierre entre el original (10-jun) y su reversión (1-sep): solo pasa si las reversiones no cuentan.
+select lives_ok($$select public.cerrar_centro_costo(pg_temp.kid('f.F3'), '2025-07-15', 'mover el cierre')$$, 'las líneas de reversión no impiden mover el cierre entre el original y la reversión');
 select matches(pg_temp.err($$select public.guardar_centro_costo('F1', 'Fondo 1', '2025-02-01')$$),
   '^P0001: el inicio de vigencia no cambia', 'guardar_centro_costo no puede mover el inicio (no deja líneas fuera de vigencia)');
 select lives_ok($$select public.guardar_centro_costo('F1', 'Fondo 1 renombrado')$$, 'renombrar un fondo con líneas sí');

@@ -66,19 +66,16 @@ begin
 end $$;
 revoke execute on function app.plan_vigente(uuid, date) from public, anon, authenticated;
 
-create or replace function app.plan_vigente(p_fecha date) returns uuid
-language plpgsql volatile security definer set search_path = ''
-as $$
-begin
-  return app.plan_vigente(app.org_actual(), p_fecha);
-end $$;
-
 -- Misma clave que activar_plan / desactivar_plan. Compartido: los asientos no se bloquean entre sí, pero
 -- una activación (exclusivo) espera a los que están en curso y los siguientes esperan a la activación.
 create function app.bloquear_plan_compartido(p_org uuid) returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
+  -- El candado + snapshot por sentencia solo funciona en READ COMMITTED: en otro nivel el snapshot es de la transacción.
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'el libro exige aislamiento READ COMMITTED' using errcode = 'P0001';
+  end if;
   perform pg_advisory_xact_lock_shared(hashtextextended('plan_cuentas:' || p_org::text, 0));
 end $$;
 revoke execute on function app.bloquear_plan_compartido(uuid) from public, anon, authenticated;
@@ -94,7 +91,7 @@ create table app.asiento (
   revierte_a uuid,
   creado_por uuid default auth.uid() references auth.users (id),
   created_at timestamptz not null default now(),
-  txid xid8 not null default pg_current_xact_id(), -- lo fija el trigger; las líneas solo entran en esa transacción
+  txid xid8 not null, -- lo fija el trigger; las líneas solo entran en esa transacción
   constraint asiento_numero_unico unique (org_id, numero),
   constraint asiento_revierte_unico unique (org_id, revierte_a), -- se revierte una sola vez
   unique (org_id, id),
@@ -110,7 +107,7 @@ create table app.asiento_linea (
   debe numeric(18, 2) not null check (debe between 0 and 9999999999999999.99),
   haber numeric(18, 2) not null check (haber between 0 and 9999999999999999.99),
   importe_me numeric(18, 2) check (importe_me between 0 and 9999999999999999.99),
-  tc numeric(18, 6) check (tc > 0 and tc <= 999999999999.999999),
+  tc numeric(18, 6) check (tc > 0 and tc <= 1000),
   centro_costo_id uuid,
   persona_id uuid,
   glosa text,
@@ -153,6 +150,7 @@ begin
   -- Antes de resolver el plan: así un asiento y una activación de plan no se cruzan.
   perform app.bloquear_plan_compartido(new.org_id);
   new.txid := pg_current_xact_id();
+  new.creado_por := auth.uid();
   new.created_at := now();
   if new.fecha > app.hoy(new.org_id) then
     raise exception 'la fecha % es futura', new.fecha using errcode = 'P0001';
@@ -192,15 +190,21 @@ begin
   if not (v_rev or v_a.tipo = 'traspaso_plan') and v_c.plan_id <> app.plan_vigente(new.org_id, v_a.fecha) then
     raise exception 'la cuenta % no es del plan vigente al %', v_c.codigo, v_a.fecha using errcode = 'P0001';
   end if;
+  -- Un plan borrador puede cambiar de moneda o imputabilidad después: no admite asientos ni en traspaso_plan.
+  if v_a.tipo = 'traspaso_plan' and not exists (
+       select 1 from app.plan_cuentas p where p.org_id = new.org_id and p.id = v_c.plan_id and p.vigente_desde is not null) then
+    raise exception 'la cuenta % es de un plan borrador', v_c.codigo using errcode = 'P0001';
+  end if;
 
   if v_c.moneda = 'USD' then
     if new.importe_me is null or new.tc is null then
       raise exception 'la cuenta % es en USD: exige importe_me y tc', v_c.codigo using errcode = 'P0001';
     end if;
-    if new.importe_me = 0 and not (v_rev or v_a.tipo in ('ajuste', 'apertura', 'cierre', 'traspaso_plan')) then
+    if new.importe_me = 0 and not (v_a.tipo in ('ajuste', 'apertura', 'cierre', 'traspaso_plan')) then
       raise exception 'importe_me = 0 solo se admite en ajuste, apertura, cierre y traspaso_plan' using errcode = 'P0001';
     end if;
-    if abs(new.debe + new.haber - new.importe_me * new.tc) > 0.005 * new.tc + 0.01 then
+    -- Con importe_me = 0 (solo diferencia en Bs) no hay conversión que comparar.
+    if new.importe_me <> 0 and abs(new.debe + new.haber - new.importe_me * new.tc) > 0.005 * new.tc + 0.01 then
       raise exception 'el importe en Bs no coincide con importe_me × tc' using errcode = 'P0001';
     end if;
   elsif new.importe_me is not null or new.tc is not null then
@@ -247,6 +251,8 @@ declare
 begin
   if tg_table_name = 'asiento' then v_id := new.id; else v_id := new.asiento_id; end if;
   select * into v_a from app.asiento a where a.org_id = new.org_id and a.id = v_id;
+  -- shortcut: se re-suma el asiento entero por cada línea al COMMIT (cuadrático; 4000 líneas = 2,5 s medido).
+  -- Mejorar (trigger por sentencia o solo en la última línea) si un asiento supera ~1000 líneas.
   select count(*), coalesce(sum(l.debe), 0), coalesce(sum(l.haber), 0) into v_n, v_debe, v_haber
   from app.asiento_linea l where l.org_id = new.org_id and l.asiento_id = v_id;
   if v_n < 2 then
@@ -300,13 +306,12 @@ create policy asiento_linea_select on app.asiento_linea for select to authentica
   using (org_id = (select app.org_actual()) and (select app.rol_actual()) in ('ADM', 'CON'));
 
 -- ---------------------------------------------------------------- bitácora de serie
--- El avance de ultimo/usada (cada asiento) no se audita; nombre y código sí. configurar_serie solo puede
--- cambiar ultimo mientras la serie no se usó (usada false antes y después), y siguiente_numero siempre deja
--- usada = true: esa combinación distingue el número inicial fijado por un ADM del avance.
+-- Solo el avance exacto (ultimo + 1, usada = true, nada más cambia) no se audita; cualquier otro cambio sí,
+-- incluidos un retroceso o reinicio de ultimo.
 drop trigger auditar_upd on app.serie;
 create trigger auditar_upd after update on app.serie for each row
-  when ((to_jsonb(old) - 'ultimo' - 'usada') is distinct from (to_jsonb(new) - 'ultimo' - 'usada')
-        or (not old.usada and not new.usada and old.ultimo <> new.ultimo))
+  when (old.* is distinct from new.* and not (new.usada and new.ultimo = old.ultimo + 1
+        and (to_jsonb(old) - 'ultimo' - 'usada') = (to_jsonb(new) - 'ultimo' - 'usada')))
   execute function app.auditar('org_id');
 alter table app.serie enable always trigger auditar_upd;
 
@@ -317,6 +322,13 @@ create or replace function app.plan_cuentas_validar() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  if new.vigente_desde is distinct from old.vigente_desde then
+    if current_setting('transaction_isolation') <> 'read committed' then
+      raise exception 'el libro exige aislamiento READ COMMITTED' using errcode = 'P0001';
+    end if;
+    -- Misma clave que activar_plan (reentrante): también el SQL directo espera a los asientos en curso.
+    perform pg_advisory_xact_lock(hashtextextended('plan_cuentas:' || old.org_id::text, 0));
+  end if;
   if old.vigente_desde is not null and new.vigente_desde is distinct from old.vigente_desde then
     if new.vigente_desde is not null or exists (
          select 1 from app.plan_cuentas p where p.org_id = old.org_id and p.vigente_desde > old.vigente_desde) then
@@ -418,7 +430,7 @@ declare
   v_org uuid := app.org_actual();
   v_plan uuid;
   v_plan_linea uuid;
-  v_res jsonb := '[]'::jsonb;
+  v_res jsonb[] := '{}'::jsonb[]; -- asignación por índice: O(1) por línea (concatenar jsonb es cuadrático)
   v_l jsonb;
   v_n int := 0;
   v_k text;
@@ -463,7 +475,8 @@ begin
       if jsonb_typeof(v_l -> 'plan') is distinct from 'string' then
         raise exception 'línea %: traspaso_plan exige el plan de cada cuenta', v_n using errcode = 'P0001';
       end if;
-      select p.id into v_plan_linea from app.plan_cuentas p where p.org_id = v_org and p.codigo = v_l ->> 'plan';
+      select p.id into v_plan_linea from app.plan_cuentas p
+      where p.org_id = v_org and p.codigo = v_l ->> 'plan' and p.vigente_desde is not null;
       if not found then
         raise exception 'línea %: plan % no encontrado', v_n, v_l ->> 'plan' using errcode = 'P0002';
       end if;
@@ -506,11 +519,11 @@ begin
       raise exception 'línea %: persona_id inválido', v_n using errcode = 'P0001';
     end if;
 
-    v_res := v_res || jsonb_build_array(jsonb_build_object(
+    v_res[v_n] := jsonb_build_object(
       'n', v_n, 'cuenta_id', v_cuenta, 'debe', v_debe, 'haber', v_haber, 'importe_me', v_me, 'tc', v_tc,
-      'centro_costo_id', v_cc, 'persona_id', v_pers, 'glosa', nullif(btrim(v_l ->> 'glosa'), '')));
+      'centro_costo_id', v_cc, 'persona_id', v_pers, 'glosa', nullif(btrim(v_l ->> 'glosa'), ''));
   end loop;
-  return app.insertar_asiento(p_fecha, p_tipo, p_glosa, null, v_res);
+  return app.insertar_asiento(p_fecha, p_tipo, p_glosa, null, to_jsonb(v_res));
 end $$;
 revoke execute on function app.crear_asiento(date, app.tipo_asiento, text, jsonb) from public, anon, authenticated;
 
