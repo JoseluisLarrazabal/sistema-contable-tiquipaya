@@ -66,6 +66,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## No verificado
 
+- Codex (segunda opinión): sin cuota hasta el 3-ene-2027. Pendiente de correr sobre CTB-02a (PR #14) y lo que se mergee hasta entonces.
 - CTB-02a: tiempo de `crear_asiento` con miles de líneas tras quitar la concatenación cuadrática (antes, 4000 líneas = 4,1 s); cómo informa PostgREST un error que ocurre en el COMMIT (importa para las RPC de CTB-02b).
 - Normativa tributaria y laboral boliviana 2026.
 - Acceso al servicio web del BCB.
