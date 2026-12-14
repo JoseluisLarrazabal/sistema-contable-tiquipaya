@@ -9,6 +9,7 @@
 #  (f) doble anulación simultánea   (g) registrar mientras se activa el primer plan
 #  (h) asiento sin operación sobre una cuenta de caja mientras otra sesión registra y contabiliza (orden de bloqueos, sin deadlock)
 #  (i) anular una pendiente mientras se contabiliza, y contabilizarla mientras se anula (A4: el original se bloquea primero)
+#  (j) guardar_tarifa contra registrar (CAT-01): la tarifa pasada espera a la operación y la rechaza; registrar espera a la tarifa y toma la nueva
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=dddddddd-0000-0000-0000-0000000000e1
@@ -35,6 +36,7 @@ limpiar() {
     alter table app.operacion_retencion enable always trigger inmutable; alter table app.operacion_linea enable always trigger inmutable;
     alter table app.operacion enable always trigger inmutable;
     delete from app.regla_linea where org_id in ('$ORG','$ORG2'); delete from app.regla_contable where org_id in ('$ORG','$ORG2');
+    delete from app.tarifa where org_id in ('$ORG','$ORG2');
     delete from app.concepto where org_id in ('$ORG','$ORG2'); delete from app.caja where org_id in ('$ORG','$ORG2');
     update app.plan_cuentas set vigente_desde = null, activado_por = null where org_id in ('$ORG','$ORG2');
     delete from app.cuenta where org_id in ('$ORG','$ORG2'); delete from app.plan_cuentas where org_id in ('$ORG','$ORG2');
@@ -102,6 +104,9 @@ q -c "insert into auth.users (id, email) values ('$ADM','ope-adm@test.local'), (
       select public.guardar_concepto('EGRESO2','Egreso de otra serie','egreso','CB',null,false,true);
       select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_regla('EGRESO','salida',null,'2020-01-01','[{\"lado\":\"debe\",\"cuenta\":\"51\",\"importe\":\"total\"},{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"}]');
+      select public.guardar_concepto('TARIFA','Con tarifa','ingreso_libre','HR',null,false,true,false,'{ADM,CON,AUX}');
+      select public.guardar_tarifa('TARIFA','2020-01-01',10);
+      select public.guardar_regla('TARIFA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_regla('EGRESO2','salida',null,'2020-01-01','[{\"lado\":\"debe\",\"cuenta\":\"51\",\"importe\":\"total\"},{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"}]');
       $(jwt $ADM2) select public.abrir_gestion(2020);
       select public.configurar_serie('HR','Hojas',0);
@@ -315,6 +320,30 @@ wait
 comprobar "(i2) ambas terminan bien" "ok ok" "$(cat "$OUT/i2a.res") $(cat "$OUT/i2b.res")"
 comprobar "(i2) sin asientos y sin pendientes: el par quedó cancelado" "0/0" \
   "$(q -c "select count(*) from app.asiento a join app.operacion o on o.id = a.operacion_id where o.org_id='$ORG' and (o.id = '$ID2' or o.revierte_a = '$ID2')")/$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG' and (id = '$ID2' or revierte_a = '$ID2')")"
+
+# ---------------------------------------------------------------- (j) guardar_tarifa contra registrar (concepto FOR UPDATE contra FOR SHARE)
+gt() { echo "$(jwt $ADM) select public.guardar_tarifa('TARIFA', '$1', $2); select pg_sleep(${3:-0});"; }
+rt() { echo "$(jwt $ADM) select app.registrar_operacion('{\"idempotency_key\":\"$1\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"fecha\":\"$2\",\"lineas\":[{\"concepto\":\"TARIFA\"}]}'); select pg_sleep(${3:-0});"; }
+precio() { q -c "select l.precio from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.org_id='$ORG' and o.idempotency_key='$1'"; }
+n_tarifas() { q -c "select count(*) from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.org_id='$ORG' and k.codigo='TARIFA'"; }
+# j1: registrar llega primero y retiene el concepto; la tarifa del 1-ago, que cubriría la operación del 10-ago, espera, la ve y se rechaza.
+sesion j1a "begin; $(rt k-j1 2020-08-10 3) commit;"
+esperar_sleep "k-j1"
+sesion j1b "begin; $(gt 2020-08-01 20) commit;"
+esperar_bloqueo "guardar_tarifa" && ok "(j1) la tarifa esperó al registro" || fallo "(j1) la tarifa no esperó"
+wait
+comprobar "(j1) el registro termina bien con la tarifa de 10" ok/10.00 "$(cat "$OUT/j1a.res")/$(precio k-j1)"
+comprobar "(j1) la tarifa es rechazada" fail "$(cat "$OUT/j1b.res")"
+grep -q 'hay operaciones del concepto TARIFA' "$OUT/j1b.err" && ok "(j1) con el motivo de la regla" || fallo "(j1) motivo inesperado: $(cat "$OUT/j1b.err")"
+comprobar "(j1) sigue una sola tarifa" 1 "$(n_tarifas)"
+# j2: la tarifa llega primero; registrar espera y, al despertar, toma el precio nuevo.
+sesion j2a "begin; $(gt 2020-08-20 15 3) commit;"
+esperar_sleep "2020-08-20"
+sesion j2b "begin; $(rt k-j2 2020-08-25 0) commit;"
+esperar_bloqueo "k-j2" && ok "(j2) el registro esperó a la tarifa" || fallo "(j2) el registro no esperó"
+wait
+comprobar "(j2) ambas terminan bien" "ok ok" "$(cat "$OUT/j2a.res") $(cat "$OUT/j2b.res")"
+comprobar "(j2) la operación tomó la tarifa nueva (15) y hay 2 tarifas" "15.00/2" "$(precio k-j2)/$(n_tarifas)"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
 echo "OK: operaciones bajo concurrencia"
