@@ -5,6 +5,7 @@ import { Icono } from "@/components/icono";
 import { avisos, formatearFecha, formatearPlaca, MAX_FILAS, type Fila } from "@/lib/buscar";
 import { salir } from "@/lib/acciones-sesion";
 import { buscarSocios } from "./acciones";
+import { Cobro } from "./cobro";
 
 type Estado = "reposo" | "corto" | "cargando" | "ok" | "red" | "servicio" | "sesion";
 
@@ -97,6 +98,11 @@ export function Buscador() {
     setEstado("reposo");
   }
 
+  function nuevoCobro() {
+    limpiar();
+    entrada.current?.focus();
+  }
+
   function alTeclear(e: React.KeyboardEvent) {
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && filas.length) {
       e.preventDefault();
@@ -178,13 +184,14 @@ export function Buscador() {
         </div>
       </div>
 
-      <div>
+      <div className="s-veh">
         <div className="sec-head">
           <h2 className="sec">Vehículo</h2>
           <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
         </div>
         <div className="veh" aria-live="polite" aria-atomic="true">{elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} /> : <Vacia />}</div>
       </div>
+      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} elegida={elegida} alNuevo={nuevoCobro} />
     </>
   );
 }

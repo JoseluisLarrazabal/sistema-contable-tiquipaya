@@ -4,6 +4,10 @@
 do $$
 declare
   v_org uuid := (select id from app.org where nombre = 'SMTT (desarrollo)');
+  v_hoy date;
+  v_lunes date;
+  v_plan uuid;
+  v_veh uuid;
 begin
   -- Guarda: solo corre donde todo usuario existente es de demostración (nunca sobre datos reales).
   -- ssl = off solo en el Postgres local de Supabase; los proyectos alojados lo tienen encendido.
@@ -44,8 +48,7 @@ where o.nombre = 'SMTT (desarrollo)'
 
   if exists (select 1 from app.persona where org_id = v_org and codigo like 'DEMO-%') then
     raise notice 'los datos de demostración ya existen';
-    return;
-  end if;
+  else
 
   insert into app.linea (org_id, codigo, nombre) values (v_org, 'L101', '101'), (v_org, 'L103', '103'), (v_org, 'L120', '120');
 
@@ -97,4 +100,51 @@ where o.nombre = 'SMTT (desarrollo)'
   select v_org, pe.id, l.id, date '2020-01-01'
   from app.persona pe join app.linea l on l.org_id = v_org and l.codigo = 'L101'
   where pe.org_id = v_org and pe.codigo in ('DEMO-01', 'DEMO-06');
+  end if;
+
+  -- Catálogo y cobros de ventanilla (AUX-01), con las RPC del sistema como ADM; la hoja se cobra como AUX.
+  if exists (select 1 from app.concepto where org_id = v_org and uso = 'hoja') then
+    raise notice 'el catálogo de ventanilla ya existe';
+    return;
+  end if;
+  v_hoy := app.hoy(v_org);
+  v_lunes := v_hoy - (extract(isodow from v_hoy)::int - 1);
+  select id into v_veh from app.vehiculo where org_id = v_org and codigo = 'DEMO-V1';
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+  set local role authenticated;
+
+  if not exists (select 1 from app.gestion where org_id = v_org and anio = 2026) then perform public.abrir_gestion(2026); end if;
+  if not exists (select 1 from app.gestion where org_id = v_org and anio = 2027) then perform public.abrir_gestion(2027); end if;
+
+  v_plan := public.crear_plan('demo', 'Plan de cuentas de demostración');
+  perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, c.aux, 'BOB', null)
+  from (values
+    ('1', 'Activo', 'deudora', 'activo', false, false),
+    ('11', 'Caja de ingresos Bs', 'deudora', 'activo', true, false),
+    ('12', 'Caja de ahorro Bs', 'deudora', 'activo', true, false),
+    ('2', 'Pasivo', 'acreedora', 'pasivo', false, false),
+    ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true),
+    ('4', 'Ingresos', 'acreedora', 'ingreso', false, false),
+    ('41', 'Ingreso por hojas de ruta', 'acreedora', 'ingreso', true, false)) c (cod, nom, nat, clase, imp, aux);
+  perform public.activar_plan(v_plan, date '2026-01-01');
+
+  perform public.configurar_serie('HR', 'Hojas de ruta', 0);
+  perform public.configurar_serie('AH', 'Ahorro', 0);
+  perform public.guardar_caja('ING', 'Caja de ingresos Bs', 'ingresos', 'BOB', '11');
+  perform public.guardar_caja('AHO', 'Caja de ahorro Bs', 'ahorro', 'BOB', '12');
+  perform public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
+  perform public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
+  perform public.guardar_tarifa('HOJA', date '2026-01-01', 90);
+  perform public.fijar_uso_concepto('hoja', 'HOJA');
+  perform public.fijar_uso_concepto('ahorro', 'AHORRO');
+  perform public.guardar_regla('HOJA', 'entrada', null, date '2026-01-01',
+    '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+  perform public.guardar_regla('AHORRO', 'entrada', null, date '2026-01-01',
+    '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
+
+  -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+  perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000001', v_veh,
+    array[v_lunes - 14, v_lunes - 7], null, 180);
+  reset role;
 end $$;
