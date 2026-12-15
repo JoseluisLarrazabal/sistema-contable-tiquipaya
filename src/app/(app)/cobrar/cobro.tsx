@@ -218,6 +218,7 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
     setFase("edicion");
     if (r.motivo === "sesion") setFalla({ texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true });
     else if (r.motivo === "permiso") setFalla({ texto: "No tienes permiso para cobrar." });
+    else if (r.motivo === "entrada") setFalla({ texto: "No se pudo cobrar: los datos del cobro no son válidos. Recarga la página." });
     else if (r.motivo === "negocio") {
       setFalla({ texto: r.mensaje ?? "No se pudo cobrar." });
       void cargarSemanas("despues"); // otro puesto pudo cobrar esas semanas

@@ -10,7 +10,7 @@ export function esFechaReal(s: unknown): s is string {
 
 export function entradaCobroValida(lunes: unknown, ahorro: unknown, totalEsperado: unknown): boolean {
   return (
-    Array.isArray(lunes) && lunes.length >= 1 && lunes.length <= 53 && lunes.every(esFechaReal) &&
+    Array.isArray(lunes) && lunes.length >= 1 && lunes.length <= 54 && lunes.every(esFechaReal) &&
     (ahorro === null || (typeof ahorro === "number" && Number.isFinite(ahorro))) &&
     typeof totalEsperado === "number" && Number.isFinite(totalEsperado)
   );

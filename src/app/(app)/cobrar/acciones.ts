@@ -39,11 +39,11 @@ export async function semanasDeVehiculo(vehiculo: string): Promise<RespuestaSema
 
 export type Recibo = { operacion_id: string; serie: string; numero: number; uso: "hoja" | "ahorro"; gestion: number | null; semana: number | null; importe: number };
 export type Cobro = { grupo: string; total: number; recibos: Recibo[] };
-export type RespuestaCobro = { ok: true; cobro: Cobro } | { ok: false; motivo: "sesion" | "permiso" | "negocio" | "servicio"; mensaje?: string };
+export type RespuestaCobro = { ok: true; cobro: Cobro } | { ok: false; motivo: "sesion" | "permiso" | "negocio" | "entrada" | "servicio"; mensaje?: string };
 
 // p_total_esperado hace que el servidor rechace el cobro si el precio cambió desde que el cajero lo vio.
 export async function cobrarHojas(clave: string, vehiculo: string, lunes: string[], ahorro: number | null, totalEsperado: number): Promise<RespuestaCobro> {
-  if (!UUID.test(clave) || !UUID.test(vehiculo) || !entradaCobroValida(lunes, ahorro, totalEsperado)) return { ok: false, motivo: "servicio" };
+  if (!UUID.test(clave) || !UUID.test(vehiculo) || !entradaCobroValida(lunes, ahorro, totalEsperado)) return { ok: false, motivo: "entrada" }; // rechazada antes de llamar a la BD: nunca se registró
   const supabase = await crearCliente();
   const { data, error } = await supabase.rpc("cobrar_hojas", {
     p_clave: clave, p_vehiculo: vehiculo, p_lunes: lunes, p_ahorro: ahorro, p_total_esperado: totalEsperado,
