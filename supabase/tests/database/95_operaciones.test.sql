@@ -295,7 +295,7 @@ select matches(pg_temp.err($$select app.registrar_operacion('{"sentido":"entrada
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"otro","caja":"ING","lineas":[{"concepto":"HOJA","importe":90}]}')$$), '^P0001: sentido', 'sentido inválido');
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"NOEXISTE","fecha":"2025-02-10","lineas":[{"concepto":"HOJA","importe":90}]}')$$), '^P0002: caja NOEXISTE', 'caja inexistente');
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","fecha":"2025-02-10","lineas":[{"concepto":"NOEXISTE","importe":90}]}')$$), '^P0002: concepto no encontrado', 'concepto inexistente');
-select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOJA"}]}')$$), '^P0001: línea 1: indica el importe o el precio', 'línea sin importe ni precio');
+select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","fecha":"2025-01-10","lineas":[{"concepto":"HOJA"}]}')$$), '^P0001: línea 1: indica el importe o el precio', 'línea sin importe ni precio');
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOJA","importe":90,"foo":1}]}')$$), '^P0001: línea 1: clave desconocida foo', 'clave desconocida en la línea');
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","lineas":[]}')$$), '^P0001: lineas debe ser una lista', 'sin líneas');
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOJA","importe":90.005}]}')$$), '^P0001: importe admite como máximo 2 decimales', 'tres decimales');
