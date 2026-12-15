@@ -1,0 +1,160 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { exigirRol } from "@/lib/sesion";
+import { formatearFecha, formatearPlaca } from "@/lib/buscar";
+import { hoyIso } from "@/lib/fechas";
+import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
+import { Icono } from "@/components/icono";
+import { cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarVehiculo, reactivarVehiculo, transferirVehiculo } from "../../acciones";
+import { Campo, Fecha, Motivo, SelectLinea, SelectModalidad } from "../../campos";
+import { fichaVehiculo, idValido, type Historia } from "../../datos";
+import { ElegirPersona, FormAccion } from "../../formularios";
+
+export const metadata = { title: "Vehículo" };
+
+export default function Page({ params }: PageProps<"/socios/vehiculo/[id]">) {
+  return (
+    <Suspense fallback={null}>
+      <Ficha params={params} />
+    </Suspense>
+  );
+}
+
+function Tabla({ filas, titulo, ver }: { filas: Historia[]; titulo: string; ver: (h: Historia) => React.ReactNode }) {
+  return (
+    <>
+      <h3 className="sec">{titulo}</h3>
+      <div className="recent">
+        <table className="tbl">
+          <thead><tr><th>{titulo.startsWith("Placas") ? "Placa" : "Titular"}</th><th>Desde</th><th>Hasta</th></tr></thead>
+          <tbody>
+            {filas.map((h) => (
+              <tr key={`${h.tipo}-${h.vigente_desde}-${h.valor}`}>
+                <td>{ver(h)}</td><td><span className="num">{formatearFecha(h.vigente_desde)}</span></td><td><span className="num">{h.vigente_hasta ? formatearFecha(h.vigente_hasta) : "Vigente"}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+async function Ficha({ params }: { params: PageProps<"/socios/vehiculo/[id]">["params"] }) {
+  await exigirRol("CON", "ADM");
+  const id = idValido((await params).id);
+  const { vehiculo: v, historia, lineas } = await fichaVehiculo(id);
+  const hoy = hoyIso();
+  const placas = historia.filter((h) => h.tipo === "placa");
+  const titulares = historia.filter((h) => h.tipo === "titular");
+  const baja = v.baja_fecha !== null;
+  // De baja no hay placa ni titular vigentes: se muestran los últimos.
+  const placa = v.placa_actual ?? placas[0]?.valor;
+  const titular = v.titular_nombre ?? titulares[0]?.valor;
+  const titularId = v.titular_id ?? titulares[0]?.persona_id;
+  return (
+    <section className="view soc" aria-labelledby="titulo">
+      <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
+      <h1 id="titulo" className="h1-soc">Vehículo {v.codigo}</h1>
+      <div className="veh">
+        <div className="veh-main">
+          <div className="plate">{placa ? formatearPlaca(placa) : "Sin placa"}</div>
+          <div className="kv"><span className="k">Línea</span><span className="v">{v.linea_nombre ?? "—"}</span></div>
+          <div className="titular">
+            <div className="kv"><span className="k">{baja ? "Último titular" : "Titular"}</span>
+              <span className="v">{titularId ? <Link href={`/socios/persona/${titularId}`}>{titular}</Link> : (titular ?? "—")}</span></div>
+            <div className="kv"><span className="k">Código</span><span className="v num">{v.codigo}</span></div>
+            <div className="kv"><span className="k">Modalidad</span><span className="v">{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</span></div>
+          </div>
+        </div>
+        {baja && (
+          <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
+        )}
+      </div>
+
+      <div className="soc-cols">
+        <div className="soc-col">
+          <Tabla filas={placas} titulo="Placas (historial)" ver={(h) => <span className="num">{formatearPlaca(h.valor)}</span>} />
+          <Tabla filas={titulares} titulo="Titulares (historial)" ver={(h) => (h.persona_id ? <Link href={`/socios/persona/${h.persona_id}`}>{h.valor}</Link> : h.valor)} />
+        </div>
+
+        <div className="soc-col">
+          {baja ? (
+            <details className="acc" name="acciones" open>
+              <summary>Reactivar el vehículo</summary>
+              <p className="hint">Abre una placa y un titular nuevos con el mismo vehículo. La fecha debe ser posterior a la baja.</p>
+              <FormAccion accion={reactivarVehiculo} boton="Reactivar">
+                <input type="hidden" name="vehiculo" value={v.id} />
+                <Campo id="re-placa" name="placa" etiqueta="Placa" required maxLength={12} />
+                <ElegirPersona nombre="persona" etiqueta="Titular" />
+                <Fecha id="re-desde" hoy={hoy} etiqueta="Reactivado desde" />
+                <Motivo id="re-motivo" obligatorio />
+              </FormAccion>
+            </details>
+          ) : (
+            <>
+              <h2 className="sec">Cambios con fecha</h2>
+              <p className="hint">Hechos reales: quedan en el historial.</p>
+              <details className="acc" name="acciones">
+                <summary>Cambiar la placa</summary>
+                <FormAccion accion={cambiarPlaca} boton="Cambiar placa">
+                  <input type="hidden" name="vehiculo" value={v.id} />
+                  <Campo id="cp-placa" name="placa" etiqueta="Placa nueva" required maxLength={12} />
+                  <Fecha id="cp-desde" hoy={hoy} etiqueta="Rige desde" />
+                  <Motivo id="cp-motivo" />
+                </FormAccion>
+              </details>
+              <details className="acc" name="acciones">
+                <summary>Transferir a otro titular</summary>
+                <FormAccion accion={transferirVehiculo} boton="Transferir">
+                  <input type="hidden" name="vehiculo" value={v.id} />
+                  <ElegirPersona nombre="persona" etiqueta="Nuevo titular" />
+                  <Fecha id="tr-desde" hoy={hoy} etiqueta="Rige desde" />
+                  <Motivo id="tr-motivo" />
+                </FormAccion>
+              </details>
+              <details className="acc" name="acciones">
+                <summary>Dar de baja el vehículo</summary>
+                <FormAccion accion={darBajaVehiculo} boton="Dar de baja">
+                  <input type="hidden" name="vehiculo" value={v.id} />
+                  <Fecha id="bj-desde" hoy={hoy} etiqueta="Baja desde" />
+                  <Motivo id="bj-motivo" />
+                </FormAccion>
+              </details>
+
+              <h2 className="sec">Correcciones</h2>
+              <p className="hint">Para arreglar un error de carga, no un cambio real. No crean historial; el motivo es obligatorio. Contabilidad solo corrige lo que cargó hoy.</p>
+              <details className="acc" name="acciones">
+                <summary>Corregir la placa vigente</summary>
+                <FormAccion accion={corregirPlaca} boton="Corregir placa">
+                  <input type="hidden" name="vehiculo" value={v.id} />
+                  <Campo id="co-placa" name="placa" etiqueta="Placa correcta" required maxLength={12} />
+                  <Motivo id="co-pmotivo" obligatorio />
+                </FormAccion>
+              </details>
+              <details className="acc" name="acciones">
+                <summary>Corregir el titular vigente</summary>
+                <FormAccion accion={corregirTitular} boton="Corregir titular">
+                  <input type="hidden" name="vehiculo" value={v.id} />
+                  <ElegirPersona nombre="persona" etiqueta="Titular correcto" />
+                  <Motivo id="co-tmotivo" obligatorio />
+                </FormAccion>
+              </details>
+
+              <h2 className="sec">Datos del vehículo</h2>
+              <details className="acc" name="acciones">
+                <summary>Editar código, línea y modalidad</summary>
+                <FormAccion accion={guardarVehiculo} boton="Guardar datos">
+                  <input type="hidden" name="vehiculo" value={v.id} />
+                  <Campo id="dv-codigo" name="codigo" etiqueta="Código" maxLength={20} defaultValue={v.codigo} />
+                  <SelectLinea id="dv-linea" lineas={lineas} valor={v.linea_id} vacio="Sin cambio" />
+                  <SelectModalidad id="dv-modalidad" valor={v.modalidad} />
+                </FormAccion>
+              </details>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

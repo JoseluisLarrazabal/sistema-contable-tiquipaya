@@ -1,0 +1,61 @@
+import { fechaReal, hoyIso } from "./fechas.ts";
+
+// Entrada de los formularios de /socios, validada en el servidor. La BD sigue siendo quien decide las reglas de negocio.
+export class Invalida extends Error {}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const MODALIDADES = ["hoja_ruta", "camioneta", "radio_movil", "volqueta"] as const;
+export const ETIQUETA_MODALIDAD: Record<string, string> = { hoja_ruta: "Hoja de ruta", camioneta: "Camioneta", radio_movil: "Radio móvil", volqueta: "Volqueta" };
+
+const crudo = (f: FormData, k: string) => {
+  const v = f.get(k);
+  return typeof v === "string" ? v.trim() : "";
+};
+
+export function uuid(f: FormData, k: string, falta = "Falta un dato: recarga la página e intenta de nuevo."): string {
+  const v = crudo(f, k);
+  if (!UUID.test(v)) throw new Invalida(falta);
+  return v;
+}
+
+export function uuidOpcional(f: FormData, k: string): string | null {
+  return crudo(f, k) === "" ? null : uuid(f, k);
+}
+
+export function texto(f: FormData, k: string, etiqueta: string, max: number, obligatorio = false): string | null {
+  const v = crudo(f, k);
+  if (!v) {
+    if (obligatorio) throw new Invalida(`${etiqueta}: es obligatorio.`);
+    return null;
+  }
+  if (v.length > max) throw new Invalida(`${etiqueta}: máximo ${max} caracteres.`);
+  if (/[\u0000-\u001f\u007f]/.test(v)) throw new Invalida(`${etiqueta}: contiene caracteres no válidos.`);
+  return v;
+}
+
+// Vacío = hoy (lo resuelve la BD con la zona de la org). Nunca futura.
+export function fecha(f: FormData, k: string, hoy = hoyIso()): string | null {
+  const v = crudo(f, k);
+  if (!v) return null;
+  if (!fechaReal(v)) throw new Invalida("La fecha no es válida.");
+  if (v > hoy) throw new Invalida("La fecha no puede ser futura.");
+  return v;
+}
+
+export function placa(f: FormData, k: string): string {
+  const v = texto(f, k, "Placa", 12, true)!;
+  if (!/^[A-Za-z0-9][A-Za-z0-9 -]*$/.test(v) || v.replace(/[^A-Za-z0-9]/g, "").length < 3) throw new Invalida("Placa: usa letras y números (mínimo 3).");
+  return v;
+}
+
+export function modalidad(f: FormData, k: string): (typeof MODALIDADES)[number] {
+  const v = crudo(f, k);
+  if (!(MODALIDADES as readonly string[]).includes(v)) throw new Invalida("Elige la modalidad.");
+  return v as (typeof MODALIDADES)[number];
+}
+
+export function tipoPersona(f: FormData, k: string): "natural" | "juridica" {
+  const v = crudo(f, k);
+  if (v !== "natural" && v !== "juridica") throw new Invalida("Elige el tipo de persona.");
+  return v;
+}

@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fecha, Invalida, modalidad, placa, texto, uuid } from "./socios-entrada.ts";
+
+const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
+
+test("uuid exige un uuid", () => {
+  assert.equal(uuid(fd({ a: "11111111-2222-3333-4444-555555555555" }), "a"), "11111111-2222-3333-4444-555555555555");
+  assert.throws(() => uuid(fd({ a: "x" }), "a"), Invalida);
+  assert.throws(() => uuid(fd({}), "a"), Invalida);
+});
+
+test("fecha: vacía es null, real y no futura", () => {
+  assert.equal(fecha(fd({ d: "" }), "d", "2026-12-15"), null);
+  assert.equal(fecha(fd({ d: "2026-12-15" }), "d", "2026-12-15"), "2026-12-15");
+  assert.throws(() => fecha(fd({ d: "2026-12-16" }), "d", "2026-12-15"), /futura/);
+  assert.throws(() => fecha(fd({ d: "2026-02-30" }), "d", "2026-12-15"), /válida/);
+});
+
+test("texto acota largo y obligatoriedad", () => {
+  assert.equal(texto(fd({ t: "  hola " }), "t", "T", 10), "hola");
+  assert.equal(texto(fd({}), "t", "T", 10), null);
+  assert.throws(() => texto(fd({}), "t", "T", 10, true), /obligatorio/);
+  assert.throws(() => texto(fd({ t: "x".repeat(11) }), "t", "T", 10), /máximo/);
+});
+
+test("placa y modalidad", () => {
+  assert.equal(placa(fd({ p: "4821 ktr" }), "p"), "4821 ktr");
+  assert.throws(() => placa(fd({ p: "--" }), "p"), Invalida);
+  assert.throws(() => placa(fd({ p: "AB" }), "p"), Invalida);
+  assert.equal(modalidad(fd({ m: "volqueta" }), "m"), "volqueta");
+  assert.throws(() => modalidad(fd({ m: "moto" }), "m"), Invalida);
+});

@@ -36,3 +36,6 @@ export function avisos(elegida: Fila, filas: Fila[]) {
   );
   return { homonimos: [...homonimos.values()], otrosVehiculos };
 }
+
+// "1234567" -> "****567": en listas y fichas el documento nunca sale completo; solo el formulario de edición lo muestra.
+export const enmascarar = (d: string) => (d.length > 3 ? "*".repeat(d.length - 3) + d.slice(-3) : "*".repeat(d.length));
