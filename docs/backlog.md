@@ -28,8 +28,8 @@
 |---|---|---|---|
 | **P1 · MVP Go-Live 28-dic** | M0 Fundaciones | 9–12 dic | Esquema con aislamiento por org, roles, motor contable, bitácora, pruebas base |
 | | M1 Recaudación | 12–18 dic | Ventanilla completa con recibos; **demo al CEO 18-dic** (inicio de UAT incremental) |
-| | M2 Caja, cierre diario y operativo mínimo | 18–27 dic | Egresos, 4 arqueos, corrección mismo día, 4 reportes diarios, migración operativa, contingencia, capacitación. **Go-live operativo 28-dic** |
-| | M3 Contabilidad núcleo y UAT | 21 dic–3 ene | Apertura contable al 1-ene, libros, CxC/CxP núcleo, regularización, corrida en paralelo |
+| | M2 Caja, cierre diario y operativo mínimo | 18–27 dic | Egresos, 4 arqueos, corrección mismo día, 4 reportes diarios, configuración inicial (CFG-01), contingencia, capacitación. **Go-live operativo 28-dic** |
+| | M3 Contabilidad núcleo y UAT | 21 dic–3 ene | Asiento de apertura (función), libros, CxC/CxP núcleo, regularización |
 | **P2 · Obligaciones, Tesorería e Inventario** | F2-A Cartera y ahorros | 4–10 ene | CxC/CxP completas, ficha 360, devolución de ahorros, aportes, reversión histórica |
 | | F2-B Tesorería y conciliaciones | 11–17 ene | Conciliación bancaria y de auxiliares, ajustes |
 | | F2-C Inventario y moneda extranjera | 18–24 ene | Kardex valorizado, BCB, diferencia de cambio |
@@ -37,7 +37,7 @@
 | | F3-B Activos y estados financieros | 1–12 feb | Activos, 5 EEFF, informe por fondo, indicadores |
 | | F3-C Cierre de gestión y entrega | 10–20 feb | Cierre/apertura, seguridad, capacitación, acta |
 | **P4 · Decisiones de negocio** | D1 Antes de M1 | hasta 13–16 dic | Insumos para ventanilla y esquema |
-| | D2 Antes de M3 | hasta 20 dic | Insumos para contabilidad y migración |
+| | D2 Antes de M3 | hasta 20 dic | Reglas para contabilidad |
 | | D3 Antes de fases 2–3 | hasta 15 ene | Planillas, archivo |
 
 **Sistema nuevo, sin migración** (CTO, 10-dic; reemplaza todo lo de abajo sobre plan v0, `.bak`, MIG-*, saldos migrados, CTB-07 y apertura con saldos del sistema actual):
@@ -48,17 +48,9 @@
 - Lo que el sindicato tenga al empezar (efectivo en cajas, número de recibo siguiente y, si quiere, otros saldos) lo registra él mismo desde la pantalla: CFG-01 y un asiento de apertura manual (CTB-03), que es función del sistema, no migración.
 - Quedan descartadas MIG-01..06, MIG-H0, la historia 2022–2026 (§P5) y CTB-07 como traspaso v0→v1. El cambio entre versiones del plan sigue existiendo para el futuro.
 
-**Go-live en dos cortes** (corrige la versión anterior):
-
-1. **28-dic, corte operativo**: ventanilla, cajas, arqueos, egresos y reportes diarios (M0–M2). Contabiliza sobre el **plan v0** (plan actual de Contabilidad Visual; la contadora valida solo las cuentas que usa la ventanilla). Los saldos migrados (ahorro por afiliado, stock) se cargan contra una cuenta transitoria "apertura pendiente".
-2. **Corte contable** (apertura con fecha 1-ene-2027): se registra cuando la contadora entrega los saldos **conciliados** al 31-dic (primeros días de enero, DEC-02). Apertura provisional solo si ella la autoriza. Mientras tanto el sistema actual recibe el asiento resumen diario (REP-05).
-3. **Plan v1** (propuesta QUIVO, DEC-01): si la contadora lo aprueba antes del **20-dic**, la apertura 2027 va en v1. Si no, 2027 arranca en v0 y se pasa a v1 al inicio de un mes con un asiento de traspaso por tabla de equivalencias (CTB-07). Ningún asiento registrado se reescribe.
-
 **Regla de datos (CTO, 15-dic, firme)**: el sistema se entrega en 0 km. El equipo no carga, migra ni reproduce ningún dato real; todas las pruebas, demos, UAT y capacitaciones usan datos ficticios de DEMO-01 (nombres y placas inventados, nunca datos reales de socios). Las decisiones DEC-* piden solo reglas y formatos, no valores reales para cargar. Cargar la caja inicial, los socios, las tarifas y los saldos es operación del sindicato, con CFG-01, al recibir el sistema y fuera de nuestro alcance. Lo que sigue en este párrafo y en los de arriba que hable de cargar datos reales queda reemplazado por esta regla.
 
-**Datos reales al final** (CTO, 10-dic): el desarrollo no espera ni carga datos del cliente; se prueba con datos ficticios. MIG-01/02/03/05/06, la carga del plan v0 y CTB-03 se ejecutan cuando el cliente entregue. Los importadores sí se construyen antes. El sistema puede arrancar **en cero**: la migración es posterior y no condiciona el 28-dic (CTO, 10-dic).
-
-**Respuestas de la contadora (10-dic)** a las 5 preguntas que faltaban en su guía. Correspondencia confirmada por el CTO:
+**Respuestas de la contadora (10-dic)** a las 5 preguntas que faltaban en su guía (registro histórico: las consecuencias sobre plan v0, `.bak` y MIG-* quedaron sin efecto por la entrega 0 km). Correspondencia confirmada por el CTO:
 
 | # | Pregunta | Respuesta | Consecuencia |
 |---|---|---|---|
@@ -70,14 +62,14 @@
 
 **Decisión (CTO, 10-dic)**: se mantiene el **28-dic, corte directo**: desde ese día todo se registra en el sistema nuevo, sin corrida en paralelo. Se evaluó y descartó el 1-feb-2027. Reemplaza lo que arriba diga de corrida en paralelo. Condiciones para llegar:
 
-- **Entrega 0 km** (CTO, 10-dic): el sistema se entrega listo para usar y sin ningún dato precargado. El sindicato lo configura desde la pantalla (CFG-01) y se prueba con datos ficticios (DEMO-01). Las historias MIG-* salen del corte y pasan a después de la entrega; el `.bak` solo se usa ahí. Lo que eso exige al sistema:
-  - Ventanilla da de alta socio y vehículo en el momento. La migración posterior cruza por placa y documento para no duplicarlos.
+- **Entrega 0 km** (CTO, 10-dic): el sistema se entrega listo para usar y sin ningún dato precargado. El sindicato lo configura desde la pantalla (CFG-01) y se prueba con datos ficticios (DEMO-01). Las historias MIG-* están canceladas. Lo que eso exige al sistema:
+  - Ventanilla da de alta socio y vehículo en el momento (sin duplicar por placa y documento).
   - El número inicial de cada serie y el saldo de las 4 cajas los escribe el sindicato en CFG-01 antes del primer recibo. La serie no se puede cambiar una vez usada.
-  - Hasta migrar, kardex y ahorros muestran solo lo registrado desde el 28-dic: no sirven para decidir el Canastón ni para devolver ahorros. La pantalla debe decirlo.
+  - Kardex y ahorros muestran solo lo registrado desde la puesta en marcha: la pantalla debe decirlo.
   - Sin plan de cuentas cargado, las operaciones quedan registradas y pendientes de contabilizar (regla de corte de abajo).
 - **Por resolver con la contadora**: los días 28 al 31-dic quedan en el sistema nuevo, pero ella cierra 2026 en el actual. REP-05 (resumen para el sistema actual) se canceló el 15-dic: sin corrida en paralelo no hace falta; si ella pide un resumen de esos días, se usa REP-02/REP-04.
 
-**Regla de corte**: si al **20-dic** la contadora no validó las cuentas v0 de la ventanilla, el 28-dic arranca solo con registro operativo y los asientos se generan al validarse (las operaciones quedan con ID único, pendientes de contabilizar una sola vez). El corte operativo no se mueve por el plan de cuentas.
+**Regla de corte**: si al **20-dic** la contadora no aprobó las cuentas del plan modelo que usa la ventanilla, el 28-dic arranca solo con registro operativo y los asientos se generan al validarse (las operaciones quedan con ID único, pendientes de contabilizar una sola vez). El corte operativo no se mueve por el plan de cuentas.
 
 **Capacidad**: ver totales al pie de cada milestone. Ya se recortó del MVP: QA-02, ROL-03, APO-01 (a F2-A) y CTB-04 (a F2-B). Si M1 se atrasa, el siguiente recorte es AUX-02 (si DEC-03 no llega el 13-dic) y QA-03. Nunca se recorta M0. El 24 y 25-dic no se cuentan como días hábiles.
 
