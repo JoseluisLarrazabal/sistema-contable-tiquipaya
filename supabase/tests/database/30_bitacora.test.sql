@@ -138,10 +138,11 @@ select is_empty(
     where n.nspname = 'app' and c.relkind in ('r', 'p') and c.relname <> 'audit_log'
       and c.relname not in ('asiento', 'asiento_linea', 'operacion', 'operacion_linea', 'operacion_retencion') -- inmutables con autor y fecha: no se auditan (CTB-02)
       and c.relname <> 'kardex_hoja' -- deriva de operaciones inmutables que ya guardan autor y fecha (AUX-01)
+      and c.relname <> 'impresion' -- registro inmutable que ya guarda autor y fecha (AUX-06)
       and c.relname <> 'operacion_motivo' -- diagnóstico que se reescribe en cada intento de contabilizar: auditarlo llenaría la bitácora (CTB-02b)
       and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid
         and t.tgfoid = 'app.auditar'::regproc and t.tgenabled = 'A')$$,
-  'toda tabla de app (salvo audit_log, las inmutables asiento y operacion*, kardex_hoja y operacion_motivo) tiene trigger app.auditar ENABLE ALWAYS');
+  'toda tabla de app (salvo audit_log, las inmutables asiento y operacion*, kardex_hoja, impresion y operacion_motivo) tiene trigger app.auditar ENABLE ALWAYS');
 select ok(not has_function_privilege('authenticated', 'app.auditar()', 'execute'), 'authenticated no ejecuta app.auditar');
 select ok(not has_function_privilege('authenticated', 'app.auditar_tabla(regclass, text)', 'execute'), 'authenticated no ejecuta app.auditar_tabla');
 select ok(not has_function_privilege('authenticated', 'app.fijar_contexto_auditoria(text, uuid)', 'execute'), 'authenticated no ejecuta app.fijar_contexto_auditoria');

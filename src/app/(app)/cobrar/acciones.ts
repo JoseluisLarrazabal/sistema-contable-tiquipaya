@@ -5,6 +5,7 @@ import type { Fila } from "@/lib/buscar";
 import { aCentavos } from "@/lib/dinero";
 import type { Semana } from "@/lib/semanas";
 import { entradaCobroValida } from "@/lib/cobro-entrada";
+import type { ReciboImpreso } from "@/lib/impresion";
 
 export type Respuesta = { ok: true; filas: Fila[] } | { ok: false; motivo: "corto" | "sesion" | "servicio" };
 
@@ -64,4 +65,29 @@ export async function ultimosCobros(): Promise<RespuestaRecientes> {
   const supabase = await crearCliente();
   const { data, error } = await supabase.rpc("ultimos_cobros", { p_limite: 10 });
   return error ? { ok: false } : { ok: true, filas: data as Reciente[] };
+}
+
+export type RespuestaImpresion = { ok: true; recibos: ReciboImpreso[] } | { ok: false; motivo: "sesion" | "negocio" | "servicio"; mensaje?: string };
+
+// Imprime recibos por id de operación, o todos los de un cobro (grupo). Cada llamada queda registrada: la repetida sale como COPIA.
+export async function imprimirRecibos(destino: { operaciones: string[] } | { grupo: string }): Promise<RespuestaImpresion> {
+  const supabase = await crearCliente();
+  let ids: string[];
+  if ("grupo" in destino) {
+    if (!UUID.test(destino.grupo)) return { ok: false, motivo: "servicio" };
+    const g = await supabase.rpc("recibos_de_grupo", { p_grupo: destino.grupo });
+    if (g.error) return fallaImpresion(g.error);
+    ids = g.data as string[];
+  } else {
+    ids = destino.operaciones;
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 50 || ids.some((i) => !UUID.test(i))) return { ok: false, motivo: "servicio" };
+  }
+  const { data, error } = await supabase.rpc("imprimir_recibos", { p_operaciones: ids });
+  return error ? fallaImpresion(error) : { ok: true, recibos: data as ReciboImpreso[] };
+}
+
+function fallaImpresion(e: { code?: string; message: string }): RespuestaImpresion {
+  if (e.code === "P0001") return { ok: false, motivo: "negocio", mensaje: e.message };
+  if (esSesion(e.code)) return { ok: false, motivo: "sesion" };
+  return { ok: false, motivo: "servicio" };
 }
