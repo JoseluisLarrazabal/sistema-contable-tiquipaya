@@ -273,7 +273,7 @@ body:has(> .aviso) { padding-top: 40px; }
 .dlg-botones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media print {
   @page { size: letter; margin: 0; }
-  html, body { background: #fff !important; margin: 0; padding: 0; }
+  html, body { background: #fff !important; margin: 0; padding: 0; height: auto !important; overflow: visible !important; }
   body > *:not(.print-root) { display: none !important; }
   .print-root { display: block; color: #000; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
   .pag { position: relative; width: 612pt; height: 790pt; overflow: hidden; break-after: page; page-break-after: always; }

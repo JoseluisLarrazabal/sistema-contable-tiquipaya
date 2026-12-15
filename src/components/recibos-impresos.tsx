@@ -57,6 +57,11 @@ const T = ({ x, y, s = 8, b, children }: { x: number; y: number; s?: number; b?:
 );
 const R = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => <i className="caja" style={{ left: `${x}pt`, top: `${y}pt`, width: `${w}pt`, height: `${h}pt` }} />;
 
+// Entero si es entero; si no, sin ceros de más y sin perder decimales (la columna guarda hasta 4).
+const cantidadCorta = (n: number) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4))));
+// El render no puede lanzar: la BD ya rechaza los totales fuera de rango antes de registrar la impresión.
+const letras = (n: number) => { try { return montoEnLetras(n); } catch { return ""; } };
+
 const LUGAR = "Tiquipaya"; // pendiente: configurable por organización
 
 function Ahorro({ r }: { r: ReciboImpreso }) {
@@ -78,8 +83,8 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
       {[104, 398, 456, 512].map((x) => <i key={x} className="linea-v" style={{ left: `${x}pt`, top: "132pt", height: "54pt" }} />)}
       <T x={35} y={136}>Codigo</T><T x={126} y={136}>Descripciòn</T><T x={402} y={136}>Canti</T><T x={462} y={136}>P.Unit</T><T x={516} y={136}>Importe Bs.</T>
       <T x={30} y={152}>{r.concepto_codigo}</T><T x={108} y={152}>{r.concepto_nombre.toUpperCase()}</T>
-      <T x={410} y={152}>{dosDecimales(r.cantidad)}</T><T x={488} y={152}>{dosDecimales(r.precio)}</T><T x={554} y={152}>{dosDecimales(r.importe)}</T>
-      <T x={35} y={198} b>Son:</T><T x={60} y={198} b>{montoEnLetras(r.total)}</T>
+      <T x={410} y={152}>{cantidadCorta(r.cantidad)}</T><T x={488} y={152}>{dosDecimales(r.precio)}</T><T x={554} y={152}>{dosDecimales(r.importe)}</T>
+      <T x={35} y={198} b>Son:</T><T x={60} y={198} b>{letras(r.total)}</T>
       <R x={424} y={192} w={158} h={40} />
       <i className="linea-h" style={{ left: "424pt", top: "211pt", width: "158pt" }} />
       <T x={428} y={198}>T. PARCIAL</T><T x={560} y={198}>{dosDecimales(r.total)}</T>

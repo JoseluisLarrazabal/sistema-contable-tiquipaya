@@ -94,8 +94,15 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
         setErrImp(r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : r.motivo === "negocio" ? (r.mensaje ?? "No se pudo imprimir.") : "No se pudo preparar la impresión. Vuelve a intentarlo.");
         return;
       }
-      flushSync(() => setParaImprimir(r.recibos));
-      window.print();
+      // Decisión: se registra en el servidor antes de abrir el diálogo; si la cajera cancela, la siguiente impresión sale como COPIA.
+      try {
+        flushSync(() => setParaImprimir(r.recibos));
+        window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
+        window.print();
+      } catch {
+        setParaImprimir(null);
+        setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");
+      }
     } catch {
       setErrImp("No hay conexión con el servidor. Revisa la red y vuelve a intentarlo.");
     } finally {

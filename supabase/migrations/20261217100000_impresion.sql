@@ -23,7 +23,7 @@ create trigger impresion_truncar before truncate on app.impresion for each state
 alter table app.impresion enable always trigger impresion_inmutable;
 alter table app.impresion enable always trigger impresion_truncar;
 
--- Datos para imprimir 1 a 50 recibos de la org (HR y AH). Cada llamada deja una fila por recibo; «copia» es true si ya se había impreso
+-- Datos para imprimir 1 a 60 recibos (un cobro: hasta 54 semanas + ahorro) de la org (HR y AH). Cada llamada deja una fila por recibo; «copia» es true si ya se había impreso
 -- antes de esta llamada. AUX imprime y reimprime cualquier recibo de la org (DEC-03). Cualquier id ajeno o inexistente: un solo error.
 create function public.imprimir_recibos(p_operaciones uuid[]) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -34,18 +34,30 @@ declare
   v_res jsonb;
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX');
-  if p_operaciones is null or array_ndims(p_operaciones) is distinct from 1 or cardinality(p_operaciones) not between 1 and 50 then
-    raise exception 'indica de 1 a 50 recibos' using errcode = 'P0001';
+  if p_operaciones is null or array_ndims(p_operaciones) is distinct from 1 or cardinality(p_operaciones) not between 1 and 60 then
+    raise exception 'indica de 1 a 60 recibos' using errcode = 'P0001';
   end if;
   if exists (select 1 from unnest(p_operaciones) x where x is null) then
     raise exception 'los recibos no pueden ser nulos' using errcode = 'P0001';
   end if;
   select array_agg(distinct x order by x) into v_ids from unnest(p_operaciones) x;
+  if cardinality(v_ids) <> cardinality(p_operaciones) then
+    raise exception 'hay recibos repetidos' using errcode = 'P0001';
+  end if;
   if (select count(*) from app.operacion o where o.org_id = v_org and o.id = any (v_ids)) <> cardinality(v_ids) then
     raise exception 'recibo no encontrado' using errcode = 'P0002';
   end if;
   if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and (o.serie not in ('HR', 'AH') or o.revierte_a is not null)) then
     raise exception 'este recibo aún no tiene formato' using errcode = 'P0001';
+  end if;
+  -- El monto en letras del recibo AH solo cubre 0,10 a 999.999,99: fuera de eso no se imprime ni se registra.
+  if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.serie = 'AH' and (o.total < 0.10 or o.total > 999999.99)) then
+    raise exception 'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)' using errcode = 'P0001';
+  end if;
+  -- El formato imprime una sola línea por recibo: los de cobro tienen exactamente una; si no, no se imprime a medias.
+  if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids)
+             and (select count(*) from app.operacion_linea l where l.org_id = o.org_id and l.operacion_id = o.id) <> 1) then
+    raise exception 'este recibo no tiene el formato de una sola línea' using errcode = 'P0001';
   end if;
   -- Dos impresiones simultáneas del mismo recibo se serializan: solo una es el original.
   perform pg_advisory_xact_lock(hashtextextended('impresion:' || v_org::text || ':' || x::text, 0)) from unnest(v_ids) x;
@@ -74,6 +86,9 @@ begin
     left join app.vehiculo ve on ve.org_id = o.org_id and ve.id = o.vehiculo_id
     left join app.linea li on li.org_id = ve.org_id and li.id = ve.linea_id
   ) r;
+  if jsonb_array_length(v_res) <> cardinality(v_ids) then
+    raise exception 'no se pudieron preparar todos los recibos' using errcode = 'P0001';
+  end if;
   insert into app.impresion (org_id, operacion_id) select v_org, x from unnest(v_ids) x;
   return v_res;
 end $$;
@@ -88,7 +103,7 @@ declare
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX');
   select array_agg(o.id order by o.serie <> 'HR', o.numero) into v_ids
-  from app.operacion o where o.org_id = v_org and o.grupo_id = p_grupo and o.revierte_a is null;
+  from app.operacion o where o.org_id = v_org and o.grupo_id = p_grupo and o.revierte_a is null and o.serie in ('HR', 'AH');
   if v_ids is null then
     raise exception 'cobro no encontrado' using errcode = 'P0002';
   end if;

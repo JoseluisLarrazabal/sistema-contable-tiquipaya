@@ -80,7 +80,7 @@ export async function imprimirRecibos(destino: { operaciones: string[] } | { gru
     ids = g.data as string[];
   } else {
     ids = destino.operaciones;
-    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 50 || ids.some((i) => !UUID.test(i))) return { ok: false, motivo: "servicio" };
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 60 || ids.some((i) => !UUID.test(i))) return { ok: false, motivo: "servicio" };
   }
   const { data, error } = await supabase.rpc("imprimir_recibos", { p_operaciones: ids });
   return error ? fallaImpresion(error) : { ok: true, recibos: data as ReciboImpreso[] };

@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(43);
 
 -- ============================================================ fixture (resumen de 97_cobro_hoja)
 insert into auth.users (id, email) values
@@ -90,7 +90,7 @@ create function pg_temp.id(p_serie text) returns uuid language sql as $$ select 
 grant execute on function pg_temp.id(text) to authenticated;
 -- Un egreso (serie EG) para probar «sin formato».
 select pg_temp.adm();
-create temp table eg as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'eg1', 'sentido', 'salida', 'caja', 'ING',
+create temp table eg as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'eg1', 'sentido', 'salida', 'caja', 'ING', 'grupo_id', 'c0000000-0000-0000-0000-000000000001',
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'EGRESO', 'cantidad', 1, 'importe', 5))), false) as id;
 grant select on eg to authenticated;
 
@@ -123,17 +123,17 @@ create temp table p2 as select public.imprimir_recibos(array[pg_temp.id('HR')]) 
 grant select on p2 to authenticated;
 select is((select (r -> 0 ->> 'copia')::boolean from p2), true, 'segunda impresión: copia');
 select is(pg_temp.nimp(pg_temp.id('HR')), 2, 'la reimpresión también se registra');
-select is((select jsonb_array_length(public.imprimir_recibos(array[pg_temp.id('HR'), pg_temp.id('HR')]))), 2, 'un id repetido se imprime dos veces pero deja una fila');
-select is(pg_temp.nimp(pg_temp.id('HR')), 3, '... una sola fila por llamada');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid, %L::uuid])$$, pg_temp.id('HR'), pg_temp.id('HR')), 'P0001', 'hay recibos repetidos', 'ids duplicados: rechazado');
+select is(pg_temp.nimp(pg_temp.id('HR')), 2, '... y no deja filas');
 
 -- recibos_de_grupo: hojas primero, ahorro al final
-select is((select public.recibos_de_grupo('c0000000-0000-0000-0000-000000000001')), array[pg_temp.id('HR'), pg_temp.id('AH')], 'recibos_de_grupo: HR y luego AH');
+select is((select public.recibos_de_grupo('c0000000-0000-0000-0000-000000000001')), array[pg_temp.id('HR'), pg_temp.id('AH')], 'recibos_de_grupo: HR y luego AH (sin el egreso del mismo grupo)');
 select throws_ok($$select public.recibos_de_grupo('c0000000-0000-0000-0000-0000000000ff')$$, 'P0002', 'cobro no encontrado', 'grupo desconocido');
 
 -- ============================================================ rechazos
-select throws_ok($$select public.imprimir_recibos(array[]::uuid[])$$, 'P0001', 'indica de 1 a 50 recibos', 'cero recibos');
-select throws_ok($$select public.imprimir_recibos(null)$$, 'P0001', 'indica de 1 a 50 recibos', 'nulo');
-select throws_ok($$select public.imprimir_recibos(array(select gen_random_uuid() from generate_series(1, 51)))$$, 'P0001', 'indica de 1 a 50 recibos', '51 recibos');
+select throws_ok($$select public.imprimir_recibos(array[]::uuid[])$$, 'P0001', 'indica de 1 a 60 recibos', 'cero recibos');
+select throws_ok($$select public.imprimir_recibos(null)$$, 'P0001', 'indica de 1 a 60 recibos', 'nulo');
+select throws_ok($$select public.imprimir_recibos(array(select gen_random_uuid() from generate_series(1, 61)))$$, 'P0001', 'indica de 1 a 60 recibos', '61 recibos');
 select throws_ok($$select public.imprimir_recibos(array[null]::uuid[])$$, 'P0001', 'los recibos no pueden ser nulos', 'elemento nulo');
 select throws_ok($$select public.imprimir_recibos(array[gen_random_uuid()])$$, 'P0002', 'recibo no encontrado', 'id desconocido');
 select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid, %L::uuid])$$, pg_temp.id('HR'), gen_random_uuid()), 'P0002', 'recibo no encontrado', 'uno desconocido entre buenos: nada se imprime');
@@ -146,6 +146,25 @@ reset role;
 select pg_temp.adm();
 set local role authenticated;
 select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from eg)), 'P0001', 'este recibo aún no tiene formato', 'serie sin formato');
+
+-- Recibo con dos líneas (AH): no se imprime a medias ni queda registrado.
+reset role;
+select pg_temp.adm();
+create temp table dos as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'dos1', 'sentido', 'entrada', 'caja', 'AHO', 'persona_id', (select v from ids where k = 'juan'),
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'AHORRO', 'cantidad', 1, 'importe', 3), jsonb_build_object('concepto', 'AHORRO', 'cantidad', 1, 'importe', 4))), false) as id;
+grant select on dos to authenticated;
+set local role authenticated;
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid, %L::uuid])$$, pg_temp.id('HR'), (select id from dos)), 'P0001', 'este recibo no tiene el formato de una sola línea', 'recibo con dos líneas: rechazado');
+select is(pg_temp.nimp((select id from dos)), 0, '... y no queda impreso');
+
+-- Total fuera del rango del monto en letras (AH de 0,05): no se imprime.
+reset role;
+select pg_temp.adm();
+create temp table chico as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'chico1', 'sentido', 'entrada', 'caja', 'AHO', 'persona_id', (select v from ids where k = 'juan'),
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'AHORRO', 'cantidad', 1, 'importe', 0.05))), false) as id;
+grant select on chico to authenticated;
+set local role authenticated;
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from chico)), 'P0001', 'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'AH con total fuera de rango: rechazado');
 
 -- ============================================================ anulado y CON/ADM
 reset role;
