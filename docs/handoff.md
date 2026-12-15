@@ -74,7 +74,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 - Codex (segunda opinión): sin cuota hasta el 3-ene-2027. Pendiente de correr sobre CTB-02a (PR #14), CTB-02b (PR #15), UI-01 (PR #16), CAT-01 y lo que se mergee hasta entonces.
 - CTB-02a: tiempo de `crear_asiento` con miles de líneas tras quitar la concatenación cuadrática (antes, 4000 líneas = 4,1 s); (cómo informa PostgREST un error en el COMMIT quedó verificado en AUX-01: HTTP 400 con el código y mensaje originales, y la transacción se revierte entera).
 - CTB-02b: tiempos medidos solo en local con 100 mil operaciones cargadas sin triggers (pendientes 0,22 s; lote de 200, 0,34 s). `guardar_caja` contra asientos en curso: sin prueba de concurrencia propia.
-- CAT-01: la regla «tarifa pasada rechazada si hay ventas vivas» con una anulación en curso está razonada (bloqueo del concepto), no probada en el script de concurrencia.
+- CAT-01: la regla «tarifa pasada rechazada si hay ventas vivas» frente a una anulación en curso se reprodujo a mano en la re-revisión Opus (espera el bloqueo y decide bien en ambos casos); falta como caso j4 del script de concurrencia. Revisión: Opus (NO APTO, corregido; re-revisión APTO), seguridad, `/code-review`, ponytail. Codex: no verificado (sin cuota).
 - UI-01: probado en Chrome sin cabeza (escritorio 1366 y móvil 390); sin lector de pantalla real ni dispositivo táctil. Revisión: Opus (NO APTO, corregido), `/code-review`, ponytail, seguridad y gate de UI. Codex: no verificado (sin cuota).
 - Normativa tributaria y laboral boliviana 2026.
 - Acceso al servicio web del BCB.
