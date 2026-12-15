@@ -4,6 +4,7 @@ import { crearCliente } from "@/lib/supabase/server";
 import type { Fila } from "@/lib/buscar";
 import { aCentavos } from "@/lib/dinero";
 import type { Semana } from "@/lib/semanas";
+import { entradaCobroValida } from "@/lib/cobro-entrada";
 
 export type Respuesta = { ok: true; filas: Fila[] } | { ok: false; motivo: "corto" | "sesion" | "servicio" };
 
@@ -42,13 +43,13 @@ export type RespuestaCobro = { ok: true; cobro: Cobro } | { ok: false; motivo: "
 
 // p_total_esperado hace que el servidor rechace el cobro si el precio cambió desde que el cajero lo vio.
 export async function cobrarHojas(clave: string, vehiculo: string, lunes: string[], ahorro: number | null, totalEsperado: number): Promise<RespuestaCobro> {
-  if (!UUID.test(clave) || !UUID.test(vehiculo) || !Array.isArray(lunes) || lunes.some((l) => !/^\d{4}-\d{2}-\d{2}$/.test(l))) return { ok: false, motivo: "servicio" };
+  if (!UUID.test(clave) || !UUID.test(vehiculo) || !entradaCobroValida(lunes, ahorro, totalEsperado)) return { ok: false, motivo: "servicio" };
   const supabase = await crearCliente();
   const { data, error } = await supabase.rpc("cobrar_hojas", {
     p_clave: clave, p_vehiculo: vehiculo, p_lunes: lunes, p_ahorro: ahorro, p_total_esperado: totalEsperado,
   });
   if (error) {
-    if (error.code === "P0001") return { ok: false, motivo: "negocio", mensaje: error.message };
+    if (error.code === "P0001" || error.code === "P0002") return { ok: false, motivo: "negocio", mensaje: error.message };
     if (error.code === "42501" && /tu rol no está habilitado/.test(error.message)) return { ok: false, motivo: "permiso" };
     if (esSesion(error.code)) return { ok: false, motivo: "sesion" };
     return { ok: false, motivo: "servicio" };

@@ -7,6 +7,8 @@ declare
   v_hoy date;
   v_lunes date;
   v_plan uuid;
+  v_anio int;
+  v_prev date[];
   v_veh uuid;
 begin
   -- Guarda: solo corre donde todo usuario existente es de demostración (nunca sobre datos reales).
@@ -108,13 +110,15 @@ where o.nombre = 'SMTT (desarrollo)'
     return;
   end if;
   v_hoy := app.hoy(v_org);
+  v_anio := extract(year from v_hoy)::int; -- gestión del plan, la tarifa y las reglas: desde el 1 de enero del año en curso
   v_lunes := v_hoy - (extract(isodow from v_hoy)::int - 1);
   select id into v_veh from app.vehiculo where org_id = v_org and codigo = 'DEMO-V1';
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   set local role authenticated;
 
-  if not exists (select 1 from app.gestion where org_id = v_org and anio = 2026) then perform public.abrir_gestion(2026); end if;
-  if not exists (select 1 from app.gestion where org_id = v_org and anio = 2027) then perform public.abrir_gestion(2027); end if;
+  -- La gestión en curso y la siguiente (la semana siguiente a la actual puede caer en la próxima).
+  if not exists (select 1 from app.gestion where org_id = v_org and anio = v_anio) then perform public.abrir_gestion(v_anio); end if;
+  if not exists (select 1 from app.gestion where org_id = v_org and anio = v_anio + 1) then perform public.abrir_gestion(v_anio + 1); end if;
 
   v_plan := public.crear_plan('demo', 'Plan de cuentas de demostración');
   perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, c.aux, 'BOB', null)
@@ -126,7 +130,7 @@ where o.nombre = 'SMTT (desarrollo)'
     ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true),
     ('4', 'Ingresos', 'acreedora', 'ingreso', false, false),
     ('41', 'Ingreso por hojas de ruta', 'acreedora', 'ingreso', true, false)) c (cod, nom, nat, clase, imp, aux);
-  perform public.activar_plan(v_plan, date '2026-01-01');
+  perform public.activar_plan(v_plan, make_date(v_anio, 1, 1));
 
   perform public.configurar_serie('HR', 'Hojas de ruta', 0);
   perform public.configurar_serie('AH', 'Ahorro', 0);
@@ -134,17 +138,20 @@ where o.nombre = 'SMTT (desarrollo)'
   perform public.guardar_caja('AHO', 'Caja de ahorro Bs', 'ahorro', 'BOB', '12');
   perform public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
   perform public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
-  perform public.guardar_tarifa('HOJA', date '2026-01-01', 90);
+  perform public.guardar_tarifa('HOJA', make_date(v_anio, 1, 1), 90);
   perform public.fijar_uso_concepto('hoja', 'HOJA');
   perform public.fijar_uso_concepto('ahorro', 'AHORRO');
-  perform public.guardar_regla('HOJA', 'entrada', null, date '2026-01-01',
+  perform public.guardar_regla('HOJA', 'entrada', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
-  perform public.guardar_regla('AHORRO', 'entrada', null, date '2026-01-01',
+  perform public.guardar_regla('AHORRO', 'entrada', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
 
-  -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual.
-  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
-  perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000001', v_veh,
-    array[v_lunes - 14, v_lunes - 7], null, 180);
+  -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual, si caen en el mismo año ISO (a inicios de año no hay gestión anterior que cobrar).
+  select coalesce(array_agg(d order by d), '{}') into v_prev
+  from unnest(array[v_lunes - 14, v_lunes - 7]) d where extract(isoyear from d) = extract(isoyear from v_lunes);
+  if cardinality(v_prev) > 0 then
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000001', v_veh, v_prev, null, 90 * cardinality(v_prev));
+  end if;
   reset role;
 end $$;
