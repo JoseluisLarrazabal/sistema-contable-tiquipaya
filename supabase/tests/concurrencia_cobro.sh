@@ -161,7 +161,10 @@ cuadre() { q -c "select string_agg(k.codigo || ':' || s.ops || '/' || s.mayor, '
 comprobar "(c) caja = mayor en las dos cajas" "" "$(cuadre)"
 
 # ---------------------------------------------------------------- (d) cobro contra guardar_tarifa
-gt() { echo "begin; $(jwt $ADM) select public.guardar_tarifa('HOJA', '$HOY', $1); select pg_sleep(${2:-0}); commit;"; }
+# guardar_tarifa rechaza cambiar el precio de hoy con ventas vivas de hoy (CAT-01); aquí se toma el mismo candado del concepto y se escribe la tarifa directo.
+gt() { echo "/* guardar_tarifa */ begin; select 1 from app.concepto where org_id = '$ORG' and codigo = 'HOJA' for update;
+  insert into app.tarifa (org_id, concepto_id, vigente_desde, precio) select org_id, id, '$HOY', $1 from app.concepto where org_id = '$ORG' and codigo = 'HOJA'
+    on conflict (org_id, concepto_id, vigente_desde) do update set precio = excluded.precio; select pg_sleep(${2:-0}); commit;"; }
 # d1: la tarifa llega primero y sube a 100; el cobro que el cajero vio a 90 espera, ve 100 y se rechaza.
 sesion d1 "$(gt 100 3)"
 esperar_sleep "guardar_tarifa"

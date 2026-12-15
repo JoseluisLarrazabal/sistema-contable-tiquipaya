@@ -91,9 +91,10 @@ select pg_temp.adm();
 create temp table sem as select s.lunes, s.gestion, s.semana, s.actual, row_number() over (order by s.lunes) as rn from app.semanas_cobrables(pg_temp.hoy()) s;
 grant select on sem to authenticated;
 create function pg_temp.cur() returns date language sql as $$ select lunes from sem where actual $$;
--- Las últimas n semanas cobrables que no son la siguiente (hasta n; con la primera semana del año hay menos).
+-- Las últimas n semanas cobrables, la siguiente incluida (hasta n). Siempre son 2 o más y contienen la actual: con la semana ISO 1 solo
+-- hay la actual y la siguiente (las anteriores son de otra gestión), así que ningún caso debe depender de que haya más de 2.
 create function pg_temp.ult(n int) returns date[] language sql as $$
-  select array_agg(lunes order by lunes) from (select lunes from sem where lunes <= pg_temp.cur() order by lunes desc limit n) x $$;
+  select array_agg(lunes order by lunes) from (select lunes from sem order by lunes desc limit n) x $$;
 grant execute on function pg_temp.cur(), pg_temp.ult(int), pg_temp.k(int), pg_temp.hoy() to authenticated;
 
 create temp table res (k text primary key, r jsonb);
@@ -357,8 +358,9 @@ select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], 5, 90)$$, pg_temp.k(10), pg_temp.v('v5'), pg_temp.cur())),
   '^P0001: el total cambió: ahora es Bs 95.00', 'el ahorro entra en el total');
 select is(pg_temp.n_ops(pg_temp.k(10)), 0, 'y no se cobró nada');
-select pg_temp.adm();
-select public.guardar_tarifa('HOJA', pg_temp.hoy(), 100);
+-- guardar_tarifa ya no permite cambiar el precio de hoy con ventas vivas de hoy (CAT-01): se simula el cambio con SQL directo (misma fila que escribiría).
+insert into app.tarifa (org_id, concepto_id, vigente_desde, precio)
+  select k.org_id, k.id, pg_temp.hoy(), 100 from app.concepto k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.codigo = 'HOJA';
 select pg_temp.aux();
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(10), pg_temp.v('v5'), pg_temp.cur())),
   '^P0001: el total cambió: ahora es Bs 100.00', 'la tarifa subió después de que el cajero vio Bs 90: no cobra otro precio');
@@ -366,8 +368,7 @@ select lives_ok(format($$select pg_temp.cobro('c1', %L, %L, array[%L]::date[], n
 select is((select l.precio::text from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.grupo_id = pg_temp.k(10)), '100.00', 'y a Bs 100');
 -- Repetir un cobro hecho con el precio anterior devuelve lo cobrado aunque hoy valga otro.
 select is(pg_temp.cobro('a1r', pg_temp.k(1), pg_temp.v('v1'), array[pg_temp.cur()], null, 90), pg_temp.r('a1'), 'repetir un cobro viejo devuelve lo que se cobró, no el precio de hoy');
-select pg_temp.adm();
-select public.guardar_tarifa('HOJA', pg_temp.hoy(), 90);
+delete from app.tarifa t using app.concepto k where t.concepto_id = k.id and k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.codigo = 'HOJA' and t.vigente_desde = pg_temp.hoy();
 select pg_temp.aux();
 
 -- ============================================================ validación de semanas, ahorro y datos
@@ -422,10 +423,11 @@ select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L,
 select is(pg_temp.n_ops(pg_temp.k(12)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH'), '0/' || (6 + cardinality(pg_temp.ult(4))) || '/2',
   'todo o nada: ni operaciones ni números gastados');
 select is((select count(*)::int from app.kardex_hoja where vehiculo_id = pg_temp.v('v1')), 1, 'el kardex de v1 sigue con una sola semana');
--- La pagada va ÚLTIMA: la semana libre (anterior) se registra primero y la falla llega después; nada debe quedar.
-select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L, %L]::date[], null, 180)$$, pg_temp.k(16), pg_temp.v('v1'), pg_temp.cur() - 7, pg_temp.cur())),
-  '^P0001: la semana .* ya está pagada \(HR 000001\)', 'con la semana pagada al final: se rechaza todo');
-select is(pg_temp.n_ops(pg_temp.k(16)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH') || '/' || (select count(*) from app.kardex_hoja where vehiculo_id = pg_temp.v('v1')),
+-- La pagada va ÚLTIMA: v3 ya pagó la semana siguiente (b2) y la actual está libre, que se registra primero; la falla llega después y nada debe quedar.
+-- (Con la semana siguiente y no la anterior: en la semana ISO 1 la anterior es de otra gestión y no se cobra.)
+select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L, %L]::date[], null, 180)$$, pg_temp.k(16), pg_temp.v('v3'), pg_temp.cur(), pg_temp.cur() + 7)),
+  '^P0001: la semana .* ya está pagada \(HR 0000\d+\)', 'con la semana pagada al final: se rechaza todo');
+select is(pg_temp.n_ops(pg_temp.k(16)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH') || '/' || (select count(*) from app.kardex_hoja where vehiculo_id = pg_temp.v('v3')),
   '0/' || (6 + cardinality(pg_temp.ult(4))) || '/2/1', 'todo o nada con la pagada al final: sin operaciones, sin fila en el kardex y sin hueco en las series');
 -- Otro vehículo, misma semana: no choca.
 select lives_ok(format($$select pg_temp.cobro('e1', %L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(13), pg_temp.v('v8'), pg_temp.cur()), 'otro vehículo, la misma semana: sin problema');
