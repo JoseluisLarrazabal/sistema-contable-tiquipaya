@@ -259,6 +259,23 @@ body:has(> .aviso) { padding-top: 40px; }
 .sk-txt { width: 96px; height: 12px; background: var(--color-rule); }
 .aviso p { color: var(--color-ink-soft); }
 
+/* caja diaria */
+.fecha-form { display: flex; align-items: center; gap: 8px; }
+.fecha-form label { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); }
+.fecha-form .input { width: auto; }
+.h1-caja { font-size: var(--text-xl); }
+.cajas { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.caja-card { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 12px 14px; border: 1px solid var(--color-ink); background: var(--color-surface); color: inherit; text-decoration: none; }
+.caja-card:hover { background: var(--color-page); }
+.caja-card[aria-current="true"] { border-width: 2px; box-shadow: inset 0 4px 0 var(--color-accent); }
+.caja-nom { font-weight: 700; display: flex; flex-direction: column; }
+.caja-nom small { font-weight: 400; color: var(--color-ink-mute); font-size: var(--text-sm); }
+.caja-fin { display: flex; flex-direction: column; background: var(--color-ink); color: #fff; padding: 8px 10px; margin-top: auto; font-size: var(--text-sm); }
+.caja-fin b { font: 600 20px/1.2 var(--font-num); color: var(--color-accent); overflow-wrap: anywhere; }
+.caja-det { margin-top: 4px; }
+@media (max-width: 1180px) { .cajas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .cajas { grid-template-columns: minmax(0, 1fr); } }
+
 @media (max-width: 1180px) { .vent { --panel-w: 320px; } }
 /* con el panel al lado, 13 columnas dejan celdas de ~20px: menos columnas */
 @media (min-width: 921px) and (max-width: 1100px) { .weeks-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } .wk { height: 38px; } }
