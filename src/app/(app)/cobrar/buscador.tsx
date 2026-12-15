@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { avisos, formatearFecha, formatearPlaca, MAX_FILAS, type Fila } from "@/lib/buscar";
+import { salir } from "@/lib/acciones-sesion";
 import { buscarSocios } from "./acciones";
 
 type Estado = "reposo" | "corto" | "cargando" | "ok" | "red" | "servicio" | "sesion";
@@ -68,11 +69,12 @@ export function Buscador() {
   function programar(valor: string) {
     clearTimeout(espera.current);
     secuencia.current++; // invalida lo que esté en vuelo
+    // El texto cambió: las filas de antes ya no corresponden. Enter no debe poder elegir una de ellas.
+    setFilas([]);
+    setAbierto(false);
     const t = valor.trim();
     if (t.length < 3) {
       setEstado(t ? "corto" : "reposo");
-      setFilas([]);
-      setAbierto(false);
       return;
     }
     setEstado("cargando");
@@ -102,6 +104,7 @@ export function Buscador() {
       setActivo((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + filas.length) % filas.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
+      if (estado === "cargando") return;
       if (abierto && filas[activo]) elegir(filas[activo]);
       else if (estado === "red" || estado === "servicio") consultar(texto.trim());
     } else if (e.key === "Escape") {
@@ -135,7 +138,7 @@ export function Buscador() {
             <input
               ref={entrada} id="q" className="input input-plate" type="text" autoComplete="off" spellCheck={false} autoFocus
               placeholder="Ejemplo: 4821 KTR" role="combobox" aria-expanded={lista} aria-controls="resultados" aria-autocomplete="list"
-              aria-activedescendant={lista ? `opcion-${activo}` : undefined} aria-describedby="q-estado" aria-invalid={falla ? true : undefined}
+              aria-activedescendant={lista ? `opcion-${activo}` : undefined} aria-describedby="q-estado q-falla" aria-invalid={falla ? true : undefined}
               value={texto}
               onChange={(e) => { setTexto(e.target.value); setElegida(null); programar(e.target.value); }}
               onKeyDown={alTeclear}
@@ -145,7 +148,7 @@ export function Buscador() {
             <ul id="resultados" className="results" role="listbox" aria-label="Vehículos y socios encontrados" hidden={!lista}>
               {filas.map((f, i) => (
                 <li key={`${f.persona_id}-${f.vehiculo_id}`} id={`opcion-${i}`} role="option" aria-selected={i === activo}
-                  onPointerDown={(e) => { e.preventDefault(); elegir(f); }}>
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(f)}>
                   <span className="pl">{placaDe(f)}</span>
                   <span className="ln">{f.linea ? `Línea ${f.linea}` : ""}</span>
                   <span>
@@ -160,17 +163,27 @@ export function Buscador() {
             </ul>
           </div>
         </div>
-        <p id="q-estado" className={falla ? "err" : "hint"} role={falla ? "alert" : "status"} style={{ marginTop: 8, minHeight: 20 }}>
-          {falla ? <><Icono nombre="circle-alert" /><span>{falla}{estado === "sesion" && <> <a href="/entrar">Entrar de nuevo</a></>}</span></> : mensaje}
-        </p>
+        {/* Dos regiones fijas: cambiar el role de un mismo nodo no se anuncia de forma fiable. */}
+        <p id="q-estado" className="hint" role="status" style={{ marginTop: 8, minHeight: 20 }}>{falla ? "" : mensaje}</p>
+        <div id="q-falla" className="err" role="alert">
+          {falla && (
+            <>
+              <Icono nombre="circle-alert" />
+              <span>{falla}</span>
+              {estado === "sesion" && (
+                <form action={salir}><button type="submit" className="enlace">Salir y entrar de nuevo</button></form>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <div>
         <div className="sec-head">
           <h2 className="sec">Vehículo</h2>
-          <p className="hint"><kbd>F2</kbd> busca otro</p>
+          <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
         </div>
-        <div className="veh">{elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} /> : <Vacia />}</div>
+        <div className="veh" aria-live="polite" aria-atomic="true">{elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} /> : <Vacia />}</div>
       </div>
     </>
   );
@@ -204,7 +217,7 @@ function Ficha({ f, filas, alElegir }: { f: Fila; filas: Fila[]; alElegir: (f: F
       )}
       {(f.baja_fecha || anterior || homonimos.length > 0 || otrosVehiculos.length > 0) && (
         <div className="warns">
-          {f.baja_fecha && <Aviso><b>Vehículo de baja desde el {formatearFecha(f.baja_fecha)}.</b> Confirma antes de cobrar.</Aviso>}
+          {f.baja_fecha && <Aviso><b>Vehículo de baja desde el {formatearFecha(f.baja_fecha)}.</b> No se le puede cobrar: vehículo dado de baja.</Aviso>}
           {anterior && <Aviso><b>Buscaste una placa anterior ({anterior}).</b> El vehículo ahora tiene la placa {placaDe(f)}.</Aviso>}
           {homonimos.length > 0 && (
             <Aviso>
@@ -235,7 +248,7 @@ function Titular({ f }: { f: Fila }) {
 
 function Aviso({ children, otros }: { children: React.ReactNode; otros?: React.ReactNode }) {
   return (
-    <div className="warn" role="status">
+    <div className="warn">
       <Icono nombre="triangle-alert" />
       <span>{children}</span>
       {otros}

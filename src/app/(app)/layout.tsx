@@ -3,10 +3,11 @@ import { redirect } from "next/navigation";
 import { obtenerContexto } from "@/lib/sesion";
 import { menuPara, ROLES } from "@/lib/menu";
 import { Armazon } from "@/components/armazon";
+import { Esqueleto } from "@/components/esqueleto";
 
 export default function Layout({ children }: LayoutProps<"/">) {
   return (
-    <Suspense fallback={<p className="sr" role="status">Cargando…</p>}>
+    <Suspense fallback={<Esqueleto />}>
       <ConSesion>{children}</ConSesion>
     </Suspense>
   );

@@ -13,7 +13,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "test": "node --test \"src/**/*.test.ts\"",
-    "db:demo": "supabase db query --file supabase/demo.sql"
+    "db:demo": "node scripts/db-demo.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

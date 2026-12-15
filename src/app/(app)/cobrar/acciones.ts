@@ -11,6 +11,6 @@ export async function buscarSocios(texto: string): Promise<Respuesta> {
   if (t.length < 3) return { ok: false, motivo: "corto" };
   const supabase = await crearCliente();
   const { data, error } = await supabase.rpc("buscar_socios", { p_texto: t });
-  if (error) return { ok: false, motivo: error.code === "42501" || error.code.startsWith("PGRST30") ? "sesion" : "servicio" };
+  if (error) return { ok: false, motivo: error.code === "42501" || error.code?.startsWith("PGRST30") ? "sesion" : "servicio" };
   return { ok: true, filas: data as Fila[] };
 }

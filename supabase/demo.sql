@@ -6,6 +6,10 @@ declare
   v_org uuid := (select id from app.org where nombre = 'SMTT (desarrollo)');
 begin
   -- Guarda: solo corre donde todo usuario existente es de demostración (nunca sobre datos reales).
+  -- ssl = off solo en el Postgres local de Supabase; los proyectos alojados lo tienen encendido.
+  if current_setting('ssl') <> 'off' then
+    raise exception 'demo.sql solo corre en la base local (ssl encendido: parece una base remota)';
+  end if;
   if not exists (select 1 from app.org where nombre = 'SMTT (desarrollo)')
      or exists (select 1 from auth.users where email not like '%@smtt.example') then
     raise exception 'demo.sql solo corre en la base local de desarrollo';

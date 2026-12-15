@@ -152,6 +152,12 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 - Contingencia: si cae internet o el servicio, la ventanilla usa un talonario preimpreso de serie propia; la contadora registra esos recibos después con su fecha original (CNT-01).
 - Credenciales del sistema actual: no se versionan; se rotan tras la migración.
 
+### Pendientes de UI-01 antes de producción
+
+- **Límites de Auth por IP compartida.** Un 429 de Supabase Auth durante el refresco del token borra la sesión (`Set-Cookie` con `Max-Age=0`). Todos los inicios de sesión y refrescos salen de la IP del servidor Next, así que los límites por IP (`sign_in_sign_ups` 30/5 min, `token_refresh` 150/5 min) los comparten todos los cajeros. Decidir antes de producción: reenviar la IP del cliente o un límite propio. La atribución de IP en el alojamiento no está verificada.
+- **Cierre de sesión y JWT.** Tras salir, el JWT de acceso sigue siendo válido hasta que expira (≤ 1 h). Es el comportamiento estándar de Supabase; la sesión de refresco sí se revoca.
+- **Caída de Auth.** Con un token vencido y Auth sin responder, la petición espera hasta 8 s en el proxy y 8 s más en la página (≈ 16 s en total) antes de mostrar el error con «Salir y entrar de nuevo». Medido con un destino que no responde; antes eran ~50 s.
+
 ## 6. Migración desde Contabilidad Visual
 
 > **Descartada** (CTO, 10-dic): el sistema es nuevo y no carga cuentas ni saldos del sistema actual. Ver `backlog.md`, «Sistema nuevo, sin migración». Se conserva abajo solo como registro.

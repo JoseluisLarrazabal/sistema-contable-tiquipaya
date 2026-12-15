@@ -1,10 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { conPlazo, esSesionInvalida, opcionesSupabase } from "@/lib/supabase/comun";
 
-// Solo refresca la sesión. La autorización real vive en exigirRol() y en la base.
+const PUBLICAS = ["/entrar", "/sin-acceso"];
+
+// Refresca la sesión y manda a /entrar a quien no la tenga. La autorización real vive en exigirRol() y en la base.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    ...opcionesSupabase(),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(lista, cabeceras) {
@@ -16,10 +20,19 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
+  let anonimo = false;
   try {
-    await supabase.auth.getClaims();
+    const { data, error } = await conPlazo(supabase.auth.getClaims());
+    anonimo = !data?.claims && (!error || esSesionInvalida(error));
   } catch {
     // Si el servicio de autenticación no responde, la página decide qué mostrar.
+  }
+  // Las Server Actions responden por sí solas (motivo "sesion"): una redirección rompería su respuesta.
+  if (anonimo && !PUBLICAS.includes(request.nextUrl.pathname) && !request.headers.has("next-action")) {
+    const salida = NextResponse.redirect(new URL("/entrar", request.url));
+    response.cookies.getAll().forEach((c) => salida.cookies.set(c));
+    response.headers.forEach((v, k) => k === "cache-control" && salida.headers.set(k, v));
+    return salida;
   }
   return response;
 }

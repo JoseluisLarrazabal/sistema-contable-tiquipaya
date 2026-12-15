@@ -50,7 +50,8 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
         <div className="brand"><span className="brand-bar" aria-hidden="true" />Sistema Contable SMTT</div>
       </header>
       <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />
-      <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`} aria-label="Menú principal">
+      <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`}>
+        <nav aria-label="Principal">
         <ul className="nav">
           {items.map((it, i) => (
             <li key={it.etiqueta}>
@@ -60,13 +61,14 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
                   <Icono nombre={it.icono} />{it.etiqueta}
                 </Link>
               ) : (
-                <span role="link" aria-disabled="true">
+                <span aria-disabled="true">
                   <Icono nombre={it.icono} />{it.etiqueta}<small>Pronto</small>
                 </span>
               )}
             </li>
           ))}
         </ul>
+        </nav>
         <div className="side-foot">
           <div className="who">{nombre}<small>{rol}</small></div>
           <form action={salir}>
