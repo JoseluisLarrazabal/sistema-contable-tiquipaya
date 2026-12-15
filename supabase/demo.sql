@@ -1,0 +1,100 @@
+-- Datos ficticios para probar la interfaz en local: `pnpm db:demo`. Nombres inventados; no es parte del seed.
+-- Contraseña de los tres usuarios: Demo-smtt-2026
+-- Una sola sentencia: `supabase db query` no admite varias.
+do $$
+declare
+  v_org uuid := (select id from app.org where nombre = 'SMTT (desarrollo)');
+begin
+  -- Guarda: solo corre donde todo usuario existente es de demostración (nunca sobre datos reales).
+  -- ssl = off solo en el Postgres local de Supabase; los proyectos alojados lo tienen encendido.
+  if current_setting('ssl') <> 'off' then
+    raise exception 'demo.sql solo corre en la base local (ssl encendido: parece una base remota)';
+  end if;
+  if not exists (select 1 from app.org where nombre = 'SMTT (desarrollo)')
+     or exists (select 1 from auth.users where coalesce(email, '') not like '%@smtt.example') then
+    raise exception 'demo.sql solo corre en la base local de desarrollo';
+  end if;
+
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change)
+select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
+  extensions.crypt('Demo-smtt-2026', extensions.gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''
+from (values
+  ('00000000-0000-4000-8000-0000000000a1'::uuid, 'aux@smtt.example'),
+  ('00000000-0000-4000-8000-0000000000c1'::uuid, 'con@smtt.example'),
+  ('00000000-0000-4000-8000-0000000000d1'::uuid, 'adm@smtt.example')) u (id, email)
+on conflict (id) do nothing;
+
+  insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+select u.id, u.id, u.id::text, 'email',
+  jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true), now(), now(), now()
+from auth.users u
+where u.email like '%@smtt.example'
+on conflict do nothing;
+
+  insert into app.usuario_rol (org_id, user_id, rol)
+select o.id, m.id, m.rol::app.rol
+from app.org o,
+  (values ('00000000-0000-4000-8000-0000000000a1'::uuid, 'AUX'), ('00000000-0000-4000-8000-0000000000c1'::uuid, 'CON'),
+          ('00000000-0000-4000-8000-0000000000d1'::uuid, 'ADM')) m (id, rol)
+where o.nombre = 'SMTT (desarrollo)'
+  and not exists (select 1 from app.usuario_rol ur where ur.user_id = m.id and ur.activo);
+
+  if exists (select 1 from app.persona where org_id = v_org and codigo like 'DEMO-%') then
+    raise notice 'los datos de demostración ya existen';
+    return;
+  end if;
+
+  insert into app.linea (org_id, codigo, nombre) values (v_org, 'L101', '101'), (v_org, 'L103', '103'), (v_org, 'L120', '120');
+
+  -- es_cliente cubre a quien no tiene afiliación ni vehículo; el resto aparece a AUX por afiliación o titularidad.
+  insert into app.persona (org_id, codigo, nombre, documento, tipo, es_cliente) values
+    (v_org, 'DEMO-01', 'Juan Mamani Quispe', '4418203', 'natural', true),
+    (v_org, 'DEMO-02', 'Juan Mamani Quispe', '7703156', 'natural', true),
+    (v_org, 'DEMO-03', 'Rosario Colque Flores', '6120945', 'natural', true),
+    (v_org, 'DEMO-04', 'Edwin Choque Villca', '8854127', 'natural', true),
+    (v_org, 'DEMO-05', 'Marcelina Condori Apaza', '3320671', 'natural', true),
+    (v_org, 'DEMO-06', 'Pedro Limachi Gutiérrez', '5127740', 'natural', true),
+    (v_org, 'DEMO-07', 'Lucio Mendoza Tito', '9012345', 'natural', true),
+    (v_org, 'DEMO-08', 'Fabiola Ramos Yujra', '6655443', 'natural', true);
+
+  insert into app.vehiculo (org_id, codigo, linea_id, modalidad, baja_fecha)
+  select v_org, x.cod, l.id, 'hoja_ruta', x.baja
+  from (values
+    ('DEMO-V1', 'L101', null::date), ('DEMO-V2', 'L103', null), ('DEMO-V3', 'L120', null), ('DEMO-V4', 'L101', null),
+    ('DEMO-V5', 'L103', null), ('DEMO-V6', 'L120', date '2025-06-30'), ('DEMO-V7', 'L101', null), ('DEMO-V8', 'L103', null)
+  ) x (cod, lin, baja)
+  join app.linea l on l.org_id = v_org and l.codigo = x.lin;
+
+  -- V5 cambió de placa: 1180 ABC fue la anterior (coincidencia por placa histórica).
+  insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde, vigente_hasta)
+  select v_org, ve.id, x.placa, x.desde, x.hasta
+  from (values
+    ('DEMO-V1', '4821KTR', date '2019-03-01', null::date), ('DEMO-V2', '2290BPD', date '2018-05-10', null),
+    ('DEMO-V3', '3377HNM', date '2017-01-15', null), ('DEMO-V4', '1904XCV', date '2020-08-01', null),
+    ('DEMO-V5', '1180ABC', date '2016-02-01', date '2022-03-31'), ('DEMO-V5', '5562LKD', date '2022-04-01', null),
+    ('DEMO-V6', '4096TSR', date '2015-07-01', null), ('DEMO-V7', '6650MNP', date '2021-11-20', null),
+    ('DEMO-V8', '7718RTS', date '2022-09-05', null)
+  ) x (cod, placa, desde, hasta)
+  join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.cod;
+
+  -- Rosario (DEMO-03) titular de V3 y V4; Marcelina (DEMO-05) fue titular de V6, que está de baja.
+  insert into app.titularidad (org_id, persona_id, vehiculo_id, vigente_desde, vigente_hasta)
+  select v_org, pe.id, ve.id, x.desde, x.hasta
+  from (values
+    ('DEMO-01', 'DEMO-V1', date '2019-03-01', null::date), ('DEMO-02', 'DEMO-V2', date '2018-05-10', null),
+    ('DEMO-03', 'DEMO-V3', date '2017-01-15', null), ('DEMO-03', 'DEMO-V4', date '2020-08-01', null),
+    ('DEMO-04', 'DEMO-V5', date '2016-02-01', null), ('DEMO-05', 'DEMO-V6', date '2015-07-01', date '2025-06-30'),
+    ('DEMO-07', 'DEMO-V7', date '2021-11-20', null), ('DEMO-08', 'DEMO-V8', date '2022-09-05', null)
+  ) x (per, veh, desde, hasta)
+  join app.persona pe on pe.org_id = v_org and pe.codigo = x.per
+  join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.veh;
+
+  -- Pedro (DEMO-06) es socio sin vehículo.
+  insert into app.afiliacion (org_id, persona_id, linea_id, vigente_desde)
+  select v_org, pe.id, l.id, date '2020-01-01'
+  from app.persona pe join app.linea l on l.org_id = v_org and l.codigo = 'L101'
+  where pe.org_id = v_org and pe.codigo in ('DEMO-01', 'DEMO-06');
+end $$;

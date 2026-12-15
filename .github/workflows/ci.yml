@@ -18,6 +18,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+      - run: pnpm test
 
   db:
     runs-on: ubuntu-latest
