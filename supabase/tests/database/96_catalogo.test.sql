@@ -1,5 +1,5 @@
 begin;
-select plan(142);
+select plan(147);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -321,14 +321,16 @@ select is(pg_temp.cuadre(), '', 'control general: cada caja = su cuenta en el ma
 select public.guardar_tarifa('HOY', pg_temp.hoy(), 50);
 select pg_temp.ro('{"idempotency_key":"kh","sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOY"}]}'::jsonb);
 select is((select l.precio::text from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.idempotency_key = 'kh'), '50.00', 'sin fecha rige la tarifa de hoy');
-select lives_ok($$select public.guardar_tarifa('HOY', pg_temp.hoy(), 55)$$, 'corregir la tarifa del mismo día es posible');
-select is((select count(*)::int || '/' || min(t.precio) from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'HOY'), '1/55.00', 'queda una sola, de Bs 55');
+-- (b) reemplazar la tarifa de hoy con una venta de hoy: rechazado, y el cambio puede empezar mañana.
+select matches(pg_temp.err($$select public.guardar_tarifa('HOY', pg_temp.hoy(), 55)$$), '^P0001: hay operaciones del concepto HOY desde el .*; el cambio de precio puede empezar mañana$',
+  'reemplazar la tarifa de hoy con ventas de hoy: rechazado');
+select is((select count(*)::int || '/' || min(t.precio) from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'HOY'), '1/50.00', 'queda una sola, de Bs 50');
 select is(pg_temp.ro('{"idempotency_key":"kh","sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOY"}]}'::jsonb),
-  (select id from app.operacion where idempotency_key = 'kh'), 'repetir el payload devuelve la operación aunque la tarifa haya cambiado');
+  (select id from app.operacion where idempotency_key = 'kh'), 'repetir el payload devuelve la operación');
 select is((select count(*)::int || '/' || min(l.precio) from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.idempotency_key = 'kh'), '1/50.00',
-  'sin duplicar y con el precio de entonces');
+  'sin duplicar y con su precio');
 select pg_temp.ro('{"idempotency_key":"kh2","sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOY"}]}'::jsonb);
-select is((select l.precio::text from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.idempotency_key = 'kh2'), '55.00', 'una operación nueva toma la tarifa corregida');
+select is((select l.precio::text from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.idempotency_key = 'kh2'), '50.00', 'otra venta de hoy toma la misma tarifa');
 select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"kh","sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOY","precio":55}]}')$$),
   '^P0001: la clave de idempotencia kh ya se usó con otros datos', 'la huella sigue siendo la del payload recibido');
 -- Recibo de contingencia: fecha pasada con la tarifa de entonces, aunque hoy rija otra (HOJA vale 100 desde junio).
@@ -368,6 +370,15 @@ select pg_temp.venta('a1', 'CORR', '2025-02-01');
 select public.guardar_tarifa('CORR', '2025-03-01', 14);
 select pg_temp.an(pg_temp.id('a1'), '2025-03-10');
 select lives_ok($$select public.guardar_tarifa('CORR', '2025-03-05', 15)$$, 'CORR: la anulación del 10-mar no bloquea una tarifa del 5-mar (lo que cuenta es la venta original, del 1-feb)');
+-- Tarifa de hoy y ventas del día: el cambio de precio a media jornada rige desde mañana.
+select pg_temp.venta('h1', 'CORR', pg_temp.hoy()::text);
+select matches(pg_temp.err($$select public.guardar_tarifa('CORR', pg_temp.hoy(), 25)$$), '^P0001: hay operaciones del concepto CORR desde el .*; el cambio de precio puede empezar mañana$',
+  '(a) venta de hoy y tarifa nueva fechada hoy: rechazada');
+select lives_ok($$select public.guardar_tarifa('CORR', pg_temp.hoy() + 1, 25)$$, '(d) con ventas hoy, la tarifa de mañana se admite');
+select is(pg_temp.linea('h1'), '1.0000x20.00=20.00 total 20.00', 'y la venta de hoy conserva su precio');
+select pg_temp.an(pg_temp.id('h1'), pg_temp.hoy()::text);
+select lives_ok($$select public.guardar_tarifa('CORR', pg_temp.hoy(), 30)$$, '(e) la venta de hoy anulada no cuenta: la tarifa de hoy se admite');
+select lives_ok($$select public.guardar_tarifa('MAT', pg_temp.hoy(), 8)$$, '(c) sin ventas hoy, la tarifa de hoy se admite');
 
 -- ============================================================ la naturaleza de un concepto con operaciones no cambia
 select matches(pg_temp.err($$select public.guardar_concepto('HOJA', 'Hoja', 'egreso', 'HR', null, false, true, false, '{ADM,CON}')$$),
@@ -401,7 +412,7 @@ set local role authenticated;
 select is((select count(*)::int from public.v_conceptos), (select count(*)::int from app.concepto where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'AUX ve todos los conceptos de la org (tiene_regla no filtra)');
 select is((select count(*)::int from public.v_conceptos where tiene_regla is not null), 0, 'y para AUX tiene_regla es null, no un falso «no»');
 select is((select precio_vigente from public.v_conceptos where codigo = 'HOJA'), 105.00, 'AUX ve el precio vigente');
-select is((select count(*)::int from public.v_tarifas), 18, 'AUX lee las tarifas de la org (18 versiones)');
+select is((select count(*)::int from public.v_tarifas), 21, 'AUX lee las tarifas de la org (21 versiones)');
 select is((select count(*)::int from app.regla_contable), 0, 'pero no las reglas');
 select throws_ok($$insert into app.tarifa (org_id, concepto_id, vigente_desde, precio) select org_id, id, '2030-01-01', 1 from app.concepto limit 1$$, '42501', null, 'AUX no escribe tarifas por SQL directo');
 select throws_ok($$update app.tarifa set precio = 1$$, '42501', null, 'ni las actualiza');
@@ -432,7 +443,7 @@ select lives_ok($$select pg_temp.od('2025-03-20', 'LIBRE', null)$$, 'importe lib
 select pg_temp.an(pg_temp.id('o1'), '2025-07-03');
 select is((select l.precio::text || '/' || o.total from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.revierte_a = pg_temp.id('o1')), '90.00/90.00',
   'anular una venta de marzo en julio: la copia conserva Bs 90, no toma los 100 de julio');
-select is(pg_temp.saldo(), 999.50 + 50 + 55 + 30 + 40 + 90 + 90 - 90::numeric, 'saldo final de la caja: Bs 1264.50');
+select is(pg_temp.saldo(), 999.50 + 50 + 50 + 30 + 40 + 90 + 90 - 90::numeric, 'saldo final de la caja: Bs 1259.50');
 
 -- ============================================================ control caja contra mayor
 select public.contabilizar_pendientes(200);

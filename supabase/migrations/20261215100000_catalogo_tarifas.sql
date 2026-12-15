@@ -37,8 +37,8 @@ grant select on app.tarifa to authenticated;
 create policy tarifa_select on app.tarifa for select to authenticated
   using (org_id = (select app.org_actual()));
 
--- Crea la tarifa o reemplaza la de esa fecha (el cambio queda en la bitácora). Una tarifa pasada no puede reescribir la historia:
--- entre su fecha y la tarifa siguiente (excluida) no debe haber operaciones vivas del concepto (las anuladas no cuentan). Desde hoy en adelante siempre se admite.
+-- Crea la tarifa o reemplaza la de esa fecha (el cambio queda en la bitácora). Una tarifa de hoy o anterior no puede reescribir la historia:
+-- entre su fecha y la tarifa siguiente (excluida) no debe haber operaciones vivas del concepto (las anuladas no cuentan). Un cambio de precio a media jornada rige desde mañana.
 create function public.guardar_tarifa(p_concepto text, p_vigente_desde date, p_precio numeric) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -61,16 +61,16 @@ begin
   if v_k.importe_libre then
     raise exception 'el concepto % tiene importe libre: no lleva tarifa', p_concepto using errcode = 'P0001';
   end if;
-  if p_vigente_desde < app.hoy(v_org) then
-    select min(t.vigente_desde) into v_sig from app.tarifa t
-    where t.org_id = v_org and t.concepto_id = v_k.id and t.vigente_desde > p_vigente_desde;
-    if exists (select 1 from app.operacion_linea l join app.operacion o on o.org_id = l.org_id and o.id = l.operacion_id
-               where l.org_id = v_org and l.concepto_id = v_k.id and o.revierte_a is null
-                 and o.fecha >= p_vigente_desde and (v_sig is null or o.fecha < v_sig)
-                 and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)) then
-      raise exception 'hay operaciones del concepto % desde el %: una tarifa no reescribe la historia', p_concepto, p_vigente_desde
-        using errcode = 'P0001';
-    end if;
+  -- Sin operaciones futuras (el trigger las rechaza), para una fecha futura la búsqueda da falso.
+  select min(t.vigente_desde) into v_sig from app.tarifa t
+  where t.org_id = v_org and t.concepto_id = v_k.id and t.vigente_desde > p_vigente_desde;
+  if exists (select 1 from app.operacion_linea l join app.operacion o on o.org_id = l.org_id and o.id = l.operacion_id
+             where l.org_id = v_org and l.concepto_id = v_k.id and o.revierte_a is null
+               and o.fecha >= p_vigente_desde and (v_sig is null or o.fecha < v_sig)
+               and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)) then
+    raise exception 'hay operaciones del concepto % desde el %: una tarifa no reescribe la historia%', p_concepto, p_vigente_desde,
+      case when p_vigente_desde = app.hoy(v_org) then '; el cambio de precio puede empezar mañana' else '' end
+      using errcode = 'P0001';
   end if;
   insert into app.tarifa (org_id, concepto_id, vigente_desde, precio) values (v_org, v_k.id, p_vigente_desde, p_precio)
   on conflict (org_id, concepto_id, vigente_desde) do update set precio = excluded.precio, creado_por = auth.uid(), created_at = now()
