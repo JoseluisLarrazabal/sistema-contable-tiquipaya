@@ -157,6 +157,9 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 - **Límites de Auth por IP compartida.** Un 429 de Supabase Auth durante el refresco del token borra la sesión (`Set-Cookie` con `Max-Age=0`). Todos los inicios de sesión y refrescos salen de la IP del servidor Next, así que los límites por IP (`sign_in_sign_ups` 30/5 min, `token_refresh` 150/5 min) los comparten todos los cajeros. Decidir antes de producción: reenviar la IP del cliente o un límite propio. La atribución de IP en el alojamiento no está verificada.
 - **Cierre de sesión y JWT.** Tras salir, el JWT de acceso sigue siendo válido hasta que expira (≤ 1 h). Es el comportamiento estándar de Supabase; la sesión de refresco sí se revoca.
 - **Caída de Auth.** Con un token vencido y Auth sin responder, la petición espera hasta 8 s en el proxy y 8 s más en la página (≈ 16 s en total) antes de mostrar el error con «Salir y entrar de nuevo». Medido con un destino que no responde; antes eran ~50 s.
+- **Registro cerrado en el proyecto alojado.** `enable_signup = false` está en `supabase/config.jsonc`, que solo configura el entorno local: el proyecto de Supabase alojado debe tener el registro público desactivado (no verificado, no existe aún).
+- **Server Actions.** El proxy no redirige las peticiones de Server Actions (cabecera `next-action`) porque rompería su respuesta: toda Server Action nueva debe autorizarse sola (RPC con `app.exigir_rol` o `exigirRol`).
+- **Tests pendientes.** `exigirRol` y el mapeo de errores del login (`src/app/entrar/actions.ts`) no tienen test unitario (review ponytail, 15-dic).
 
 ## 6. Migración desde Contabilidad Visual
 

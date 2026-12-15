@@ -8,16 +8,16 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 |---|---|
 | Hito activo | M0 Fundaciones (era 9–12 dic) |
 | Plan | [`plan-implementacion.md`](plan-implementacion.md) · activo: [`plan-motor-contable.md`](plan-motor-contable.md) (CTB-02) |
-| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13). CTB-02a (PR #14). CTB-02b (cajas, conceptos, reglas, operaciones): revisada por Opus, hallazgos corregidos; va en el PR que trae esta línea. Avance: 37 de 166 puntos del MVP (22 %) con CTB-02b; sin pantallas |
-| Rama | `feat/ctb-02b-operaciones` (CTB-02b) |
-| Siguiente paso concreto | (1) CAT-01 con el tope de conceptos AUX (`arquitectura.md` §5) y UI-01. (2) AUX-01, AHO-01, AUX-06 y COM-01 (requisitos en `plan-motor-contable.md`). (3) QA-01, DEMO-01, CFG-01. **Alcance en revisión**: con el ritmo actual no llegan completas la demo del 18-dic ni la salida del 28-dic; recorte propuesto al CTO el 14-dic, **sin respuesta aún**. (4) Anett tiene 9 issues asignados (`linear.md`); DEC-03, DEC-06 y DEC-14 vencieron el 13-dic sin respuesta. **Sistema nuevo, sin migración, entrega 0 km** (`backlog.md`): nada se carga ni se espera del sistema actual; se prueba con datos ficticios. **Corte directo el 28-dic, sin paralelo.** Bloqueo: fecha de devolución de ahorros 2026 (DEC-14) |
+| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13), CTB-02a (PR #14), CTB-02b (PR #15). UI-01 (login, menú por rol, búsqueda de vehículo en ventanilla) va en el PR que trae esta línea: primera pantalla. En curso, en ramas propias: CAT-01 (`feat/cat-01-catalogo`), AUX-01 base de datos (`feat/aux-01-cobro`) y pantalla de cobro (`feat/aux-01-ventanilla`). Avance: 40 de 166 puntos del MVP (24 %) con UI-01 |
+| Rama | `feat/ui-01-shell` (UI-01) |
+| Siguiente paso concreto | (1) Mergear CAT-01 y AUX-01 (base de datos) tras sus revisiones Opus. (2) Pantalla de cobro según la propuesta visual A (`artifacts/ventanilla-a.html`): semanas, ahorro vacío por defecto, efectivo, cobro, últimos cobros; después caja diaria con saldo por caja. (3) AUX-06, COM-01 y NUM-02 (impresión de recibos); QA-01, DEMO-01, CFG-01. **Alcance en revisión**: recorte propuesto al CTO el 14-dic (demo 18-dic: login, socio y vehículo, cobro de hoja + ahorro, recibo impreso; 28-dic: ventanilla, egresos, apertura y arqueo, anulación del mismo día, 4 reportes diarios, respaldo, configuración inicial; el resto en enero), **sin respuesta aún**; se trabaja en ese orden. (4) Anett tiene 9 issues asignados (`linear.md`); DEC-03, DEC-06 y DEC-14 vencieron el 13-dic sin respuesta. **Sistema nuevo, sin migración, entrega 0 km** (`backlog.md`). **Corte directo el 28-dic, sin paralelo.** Bloqueo: fecha de devolución de ahorros 2026 (DEC-14) |
 
 ## Estado actual
 
 - Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523) para no chocar con otros proyectos de la máquina.
 - `next.config.ts` trae `cacheComponents` y `partialPrefetching` del scaffold de Next 16.5; se mantienen mientras no molesten.
 
-- Código de producto: solo base de datos (`supabase/`); sin pantallas todavía. Stack: Next.js + Supabase + Vercel, planes gratis ([`arquitectura.md`](arquitectura.md)).
+- Código de producto: base de datos (`supabase/`) y la primera pantalla (login, menú por rol, búsqueda de vehículo). Datos de demostración locales: `pnpm db:demo` (usuarios en `README.md`; se niega a correr fuera de la base local). Stack: Next.js + Supabase + Vercel, planes gratis ([`arquitectura.md`](arquitectura.md)).
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/` — **ignoradas por git** (327 MB, ejecutables del legado, chat con credenciales y datos personales). No moverlas al repo.
 
 ## Documentos
@@ -63,6 +63,8 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 14-dic-2026 | Anett aceptó la invitación a Linear; se le asignan 9 issues (`linear.md`) | CTO |
 | 14-dic-2026 | El libro exige aislamiento READ COMMITTED y `tc` ≤ 1000. El dueño de la base puede saltarse los triggers (`session_replication_role`, `DISABLE TRIGGER`): no se puede impedir desde la base, queda para SEG-02 | Dirección técnica, tras review Opus |
 | 14-dic-2026 | CTB-02b: el asiento debe mover cada caja exactamente como la operación; la regla de moneda específica gana siempre (revisable con la contadora); una operación sin asiento solo se anula en su mismo mes. Detalle en `plan-motor-contable.md` | Dirección técnica, tras review Opus |
+| 14-dic-2026 | Pantallas: el CTO eligió la propuesta visual A («libro de caja») sobre la B («talonario»), con tres correcciones: saldo separado por caja (no sumar ingresos y ahorro), Enter con el efectivo vacío no cobra, ahorro vacío por defecto (voluntario). Copia en `artifacts/ventanilla-a.html` | CTO |
+| 15-dic-2026 | UI-01: sesión solo en cookies httpOnly del servidor (sin cliente de Supabase en el navegador); sin sesión, el proxy redirige a `/entrar`; token rechazado (4xx) = anónimo, caída (red, 5xx) = página de error con «Salir y entrar de nuevo»; plazo de 8 s por llamada a Auth. Pendientes antes de producción en `arquitectura.md` §5 | Dirección técnica, tras review Opus |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
@@ -70,6 +72,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 - Codex (segunda opinión): sin cuota hasta el 3-ene-2027. Pendiente de correr sobre CTB-02a (PR #14), CTB-02b y lo que se mergee hasta entonces.
 - CTB-02a: tiempo de `crear_asiento` con miles de líneas tras quitar la concatenación cuadrática (antes, 4000 líneas = 4,1 s); cómo informa PostgREST un error que ocurre en el COMMIT (importa para las RPC de registro, AUX-01 y OPE-02).
 - CTB-02b: tiempos medidos solo en local con 100 mil operaciones cargadas sin triggers (pendientes 0,22 s; lote de 200, 0,34 s). `guardar_caja` contra asientos en curso: sin prueba de concurrencia propia.
+- UI-01: probado en Chrome sin cabeza (escritorio 1366 y móvil 390); sin lector de pantalla real ni dispositivo táctil. Revisión: Opus (NO APTO, corregido), `/code-review`, ponytail, seguridad y gate de UI. Codex: no verificado (sin cuota).
 - Normativa tributaria y laboral boliviana 2026.
 - Acceso al servicio web del BCB.
 - Si Vercel considera comercial este uso de Hobby (DEC-15).
