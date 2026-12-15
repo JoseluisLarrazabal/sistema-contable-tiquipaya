@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bsCorto, camposHR, parsearAjuste, partesFecha, type ReciboImpreso } from "./impresion.ts";
+
+const r: ReciboImpreso = {
+  operacion_id: "x", serie: "HR", numero: 18705, numero_texto: "018705", copia: false, anulado: false, fecha: "2026-11-03", hora: "14:14",
+  titular: "Perez Quispe Juan", placa: "1234ABC", linea: "120", semana: 45, gestion: 2026, concepto_codigo: "HOJA", concepto_nombre: "Hoja de ruta",
+  cantidad: 1, precio: 90, importe: 90, total: 90,
+};
+
+test("partesFecha", () => {
+  assert.deepEqual(partesFecha("2026-11-03"), { dia: "03", mes: "11", anio: "2026", larga: "03 de noviembre de 2026" });
+  assert.equal(partesFecha("2027-01-09").larga, "09 de enero de 2027");
+});
+
+test("bsCorto", () => {
+  assert.equal(bsCorto(90), "90");
+  assert.equal(bsCorto(92.5), "92.50");
+});
+
+test("camposHR: textos del ejemplo del documento", () => {
+  const c = camposHR(r);
+  assert.equal(c.length, 21);
+  const t = (x: number, y: number) => c.find((k) => k.x === x && k.y === y)?.t;
+  assert.equal(t(327, 37), "90 Bs.");
+  assert.equal(t(193, 101), "90.00");
+  assert.equal(t(306, 151), "90 Bs");
+  assert.equal(t(212, 47), "1234 ABC");
+  assert.equal(t(200, 27), "PEREZ QUISPE JUAN");
+  assert.equal(t(434, 42), "18705"); // el formulario de la contadora no lleva ceros
+});
+
+test("parsearAjuste", () => {
+  assert.deepEqual(parsearAjuste('{"x":1.5,"y":-2}'), { x: 1.5, y: -2 });
+  for (const raw of [null, "", "no", '{"x":"1","y":0}', '{"x":99,"y":0}', "null"]) assert.deepEqual(parsearAjuste(raw), { x: 0, y: 0 });
+});

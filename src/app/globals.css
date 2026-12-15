@@ -265,3 +265,30 @@ body:has(> .aviso) { padding-top: 40px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Impresión de recibos (AUX-06): el DOM de impresión vive en el body y solo se ve al imprimir. Posiciones en pt sobre carta. */
+.print-root { display: none; }
+.dlg-ajuste { margin: auto; padding: 20px; border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); max-width: 360px; }
+.dlg-ajuste::backdrop { background: rgb(23 23 20 / 0.4); }
+.dlg-botones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+@media print {
+  @page { size: letter; margin: 0; }
+  html, body { background: #fff !important; margin: 0; padding: 0; height: auto !important; overflow: visible !important; }
+  body > *:not(.print-root) { display: none !important; }
+  .print-root { display: block; color: #000; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
+  .pag { position: relative; width: 612pt; height: 790pt; overflow: hidden; break-after: page; page-break-after: always; }
+  .pag:last-child { break-after: auto; page-break-after: auto; }
+  .cal { position: absolute; inset: 0; }
+  .t { position: absolute; white-space: nowrap; line-height: 1; font-weight: 700; }
+  .t.n { font-weight: 400; }
+  .t.serif { font-family: "Times New Roman", "Liberation Serif", serif; }
+  /* Girado 90° antihorario: el borde superior izquierdo queda fijo y el texto sube desde él. */
+  .t.g { transform: rotate(-90deg); transform-origin: 0 0; }
+  .caja { position: absolute; border: 0.5pt solid #000; }
+  .linea-h { position: absolute; border-top: 0.5pt solid #000; }
+  .linea-v { position: absolute; border-left: 0.5pt solid #000; }
+  .sello { position: absolute; left: 306pt; transform: translate(-50%, -50%) rotate(-25deg); font: 700 64pt Helvetica, Arial, "Liberation Sans", sans-serif;
+    color: rgb(0 0 0 / 0.28); border: 4pt solid rgb(0 0 0 / 0.28); padding: 0 14pt; white-space: nowrap; }
+  .sello-hr { top: 560pt; }
+  .sello-ah { top: 112pt; font-size: 44pt; }
+}

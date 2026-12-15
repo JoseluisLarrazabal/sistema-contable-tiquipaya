@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Icono } from "@/components/icono";
 import { formatearPlaca, type Fila } from "@/lib/buscar";
 import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
 import { alternar, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, type Semana } from "@/lib/semanas";
 import { salir } from "@/lib/acciones-sesion";
-import { cobrarHojas, semanasDeVehiculo, ultimosCobros, type Cobro, type DatosSemanas, type Reciente } from "./acciones";
+import type { ReciboImpreso } from "@/lib/impresion";
+import { DialogoAjuste, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { cobrarHojas, imprimirRecibos, semanasDeVehiculo, ultimosCobros, type Cobro, type DatosSemanas, type Reciente } from "./acciones";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
@@ -29,6 +32,11 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
   const [hecho, setHecho] = useState<{ cobro: Cobro; efectivo: number } | null>(null);
   const [recientes, setRecientes] = useState<Reciente[] | null>(null);
   const [verificado, setVerificado] = useState(false); // en «pendiente»: ya se recargaron semanas y últimos cobros
+  const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
+  const [imprimiendo, setImprimiendo] = useState(false);
+  const [errImp, setErrImp] = useState("");
+  const [ajusteAbierto, setAjusteAbierto] = useState(false);
+  const [ajuste, guardarAjuste] = useAjuste();
   const clave = useRef<string | null>(null); // una por cobro pretendido: se conserva en los reintentos y se renueva si cambia lo cobrado
   const enVuelo = useRef(false);
   const efectivoRef = useRef<HTMLInputElement>(null);
@@ -73,6 +81,33 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
       });
     }
     return true;
+  }
+
+  // Pide los datos al servidor (queda registrado: lo repetido sale como COPIA), pinta el DOM de impresión y abre el diálogo del navegador.
+  async function imprimir(destino: Parameters<typeof imprimirRecibos>[0]) {
+    if (imprimiendo) return;
+    setImprimiendo(true);
+    setErrImp("");
+    try {
+      const r = await imprimirRecibos(destino);
+      if (!r.ok) {
+        setErrImp(r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : r.motivo === "negocio" ? (r.mensaje ?? "No se pudo imprimir.") : "No se pudo preparar la impresión. Vuelve a intentarlo.");
+        return;
+      }
+      // Decisión: se registra en el servidor antes de abrir el diálogo; si la cajera cancela, la siguiente impresión sale como COPIA.
+      try {
+        flushSync(() => setParaImprimir(r.recibos));
+        window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
+        window.print();
+      } catch {
+        setParaImprimir(null);
+        setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");
+      }
+    } catch {
+      setErrImp("No hay conexión con el servidor. Revisa la red y vuelve a intentarlo.");
+    } finally {
+      setImprimiendo(false);
+    }
   }
 
   async function cargarRecientes(): Promise<boolean> {
@@ -308,13 +343,15 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
       </div>
 
       <div className="s-recent">
-        <div className="sec-head"><h2 className="sec">Últimos cobros del turno</h2></div>
+        <div className="sec-head"><h2 className="sec">Últimos cobros del turno</h2>
+          <button type="button" className="enlace" onClick={() => setAjusteAbierto(true)}>Ajustar impresión</button></div>
+        {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
         <div className="recent">
           <table className="tbl">
-            <thead><tr><th>Hora</th><th>Cliente</th><th className="col-rec">Recibos</th><th className="num">Total Bs</th></tr></thead>
+            <thead><tr><th>Hora</th><th>Cliente</th><th className="col-rec">Recibos</th><th className="num">Total Bs</th><th><span className="sr-only">Reimprimir</span></th></tr></thead>
             <tbody>
-              {recientes === null ? <tr><td colSpan={4} className="vacio">Cargando…</td></tr>
-                : recientes.length === 0 ? <tr><td colSpan={4} className="vacio">Todavía no cobraste nada hoy.</td></tr>
+              {recientes === null ? <tr><td colSpan={5} className="vacio">Cargando…</td></tr>
+                : recientes.length === 0 ? <tr><td colSpan={5} className="vacio">Todavía no cobraste nada hoy.</td></tr>
                 : recientes.map((r) => (
                   <tr key={r.grupo} className={r.anulado ? "void" : undefined}>
                     <td className="num">{hora(r.hora)}</td>
@@ -322,6 +359,7 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
                       {r.anulado && <span className="tag-void">Anulado</span>}{r.parcial && <span className="tag-void">Anulado en parte</span>}</td>
                     <td className="col-rec num">{r.recibos.join(", ")}</td>
                     <td className="num">{formatearMonto(Math.round(r.total * 100))}</td>
+                    <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo })}>Reimprimir</button></td>
                   </tr>
                 ))}
             </tbody>
@@ -331,7 +369,8 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
 
       <aside className="s-panel panel" aria-label="Cobro" onKeyDown={alTeclearPanel}>
         {fase === "hecho" && hecho ? (
-          <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} nuevoRef={nuevoRef} alNuevo={alNuevo} />
+          <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} nuevoRef={nuevoRef} alNuevo={alNuevo} imprimiendo={imprimiendo} error={errImp}
+            alImprimir={() => void imprimir({ operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) })} alAjustar={() => setAjusteAbierto(true)} />
         ) : (
           <>
             <div className="panel-body">
@@ -396,6 +435,8 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
           </>
         )}
       </aside>
+      {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
+      <DialogoAjuste key={`${ajuste.x}/${ajuste.y}/${ajusteAbierto}`} abierto={ajusteAbierto} alCerrar={() => setAjusteAbierto(false)} ajuste={ajuste} alGuardar={guardarAjuste} />
     </>
   );
 }
@@ -409,7 +450,7 @@ function Linea({ t, v }: { t: string; v: string }) {
   );
 }
 
-function Confirmacion({ cobro, efectivo, nuevoRef, alNuevo }: { cobro: Cobro; efectivo: number; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void }) {
+function Confirmacion({ cobro, efectivo, nuevoRef, alNuevo, imprimiendo, error, alImprimir, alAjustar }: { cobro: Cobro; efectivo: number; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void; imprimiendo: boolean; error: string; alImprimir: () => void; alAjustar: () => void }) {
   const total = Math.round(cobro.total * 100);
   return (
     <div role="status">
@@ -425,7 +466,10 @@ function Confirmacion({ cobro, efectivo, nuevoRef, alNuevo }: { cobro: Cobro; ef
           <Linea t="Efectivo recibido" v={formatearBs(efectivo)} />
         </dl>
         <div className="dlg-vuelto"><span>Vuelto</span><b>{formatearBs(efectivo - total)}</b></div>
-        <button type="button" className="btn btn-secundario" disabled title="Pronto">Imprimir recibos · Pronto</button>
+        <button type="button" className="btn btn-secundario" disabled={imprimiendo} onClick={alImprimir}>
+          {imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibos"}</button>
+        <button type="button" className="enlace" onClick={alAjustar}>Ajustar impresión</button>
+        <p className="err" role="alert">{error}</p>
         <button ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alNuevo}>Nuevo cobro</button>
         <p className="hint"><kbd>Esc</kbd> o <kbd>F2</kbd> también empiezan un cobro nuevo.</p>
       </div>
