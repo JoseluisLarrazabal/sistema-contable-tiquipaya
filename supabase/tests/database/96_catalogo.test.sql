@@ -1,5 +1,5 @@
 begin;
-select plan(131);
+select plan(142);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -125,14 +125,14 @@ create function pg_temp.cuadre() returns text language sql as $$
      where l.org_id = k.org_id and c.codigo = k.cuenta_codigo) as mayor) s
   where s.ops <> s.mayor $$;
 -- Operación por SQL directo con una línea al precio dado (null = solo importe).
-create function pg_temp.od(p_fecha text, p_concepto text, p_precio numeric, p_caja text default 'ING', p_serie text default 'HR') returns uuid language plpgsql as $$
+create function pg_temp.od(p_fecha text, p_concepto text, p_precio numeric, p_caja text default 'ING', p_serie text default 'HR', p_sentido text default 'entrada', p_cant numeric default 1) returns uuid language plpgsql as $$
 declare v uuid;
 begin
   insert into app.operacion (org_id, fecha, sentido, caja_id, moneda, total, tc, serie, numero)
-  select k.org_id, p_fecha::date, 'entrada', k.id, k.moneda, 90, case when k.moneda = 'USD' then 6.96 end, p_serie, nextval('sq')
+  select k.org_id, p_fecha::date, p_sentido, k.id, k.moneda, 90, case when k.moneda = 'USD' then 6.96 end, p_serie, nextval('sq')
   from app.caja k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.codigo = p_caja returning id into v;
-  insert into app.operacion_linea (org_id, operacion_id, n, concepto_id, precio, importe)
-  select c.org_id, v, 1, c.id, p_precio, 90 from app.concepto c where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo = p_concepto;
+  insert into app.operacion_linea (org_id, operacion_id, n, concepto_id, cantidad, precio, importe)
+  select c.org_id, v, 1, c.id, p_cant, p_precio, 90 from app.concepto c where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo = p_concepto;
   perform pg_temp.flush();
   return v;
 end $$;
@@ -195,11 +195,17 @@ select matches(pg_temp.err($$select public.guardar_concepto('E1', 'e', 'ingreso_
   '^P0001: p_roles debe ser una lista no vacía', 'rol nulo (RPC)');
 select matches(pg_temp.err($$select public.guardar_concepto('E1', 'e', 'ingreso_libre', 'HR', null, false, true, true, '{GERENTE}')$$),
   '^P0001: rol desconocido', 'rol que no existe (RPC)');
-select matches(pg_temp.err($$select public.guardar_concepto('E1', 'e', 'ingreso_libre', 'HR', null, false, true, null, '{ADM}')$$),
-  '^P0001: concepto inválido', 'importe_libre nulo (RPC)');
-select matches(pg_temp.err($$select public.guardar_concepto('E1', 'e', 'ingreso_libre', 'HR', null, false, true, true, null)$$),
-  '^P0001: concepto inválido', 'roles nulos (RPC)');
 select is((select count(*)::int from app.concepto where codigo = 'E1'), 0, 'ninguno de los rechazados dejó un concepto');
+-- null = valor por defecto al crear, valor actual al editar.
+select public.guardar_concepto('NUL', 'Nul', 'ingreso_libre', 'HR', null, false, true, null, null);
+select is((select importe_libre || '/' || roles_habilitados::text from app.concepto where codigo = 'NUL' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  'true/{ADM,CON}', 'crear con importe_libre y roles nulos: libre y {ADM,CON}');
+select public.guardar_concepto('HOJA', 'Hoja renombrada', 'ingreso_libre', 'HR', null, false, true);
+select is((select nombre || '/' || importe_libre || '/' || roles_habilitados::text from app.concepto where codigo = 'HOJA' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  'Hoja renombrada/false/{ADM,CON,AUX}', 'renombrar con 7 argumentos no cambia ni la tarifa ni AUX');
+select public.guardar_concepto('HOJA', 'HOJA', 'ingreso_libre', 'HR', null, false, true, null, null);
+select is((select importe_libre || '/' || roles_habilitados::text from app.concepto where codigo = 'HOJA' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  'false/{ADM,CON,AUX}', 'y con nulos explícitos tampoco');
 -- Pasar a importe libre un concepto con AUX lo rechaza la constraint.
 select public.guardar_concepto('FLIP', 'Flip', 'ingreso_libre', 'HR', null, false, true, false, '{ADM,AUX}');
 select matches(pg_temp.err($$select public.guardar_concepto('FLIP', 'Flip', 'ingreso_libre', 'HR', null, false, true, true, '{ADM,AUX}')$$),
@@ -244,9 +250,15 @@ select is((select creado_por from app.tarifa t join app.concepto k on k.id = t.c
 select is(public.guardar_tarifa('CORR', '2025-01-01', 12), (select t.id from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'CORR'),
   'misma fecha: reemplaza y devuelve la misma tarifa');
 select is((select count(*)::int || '/' || min(t.precio) from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'CORR'), '1/12.00', 'una sola fila, con el precio nuevo');
-select results_eq($$select accion, antes ->> 'precio', despues ->> 'precio' from app.audit_log where tabla = 'tarifa' and accion = 'UPDATE'$$,
+select results_eq($$select accion, antes ->> 'precio', despues ->> 'precio' from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'tarifa' and accion = 'UPDATE'$$,
   $$values ('UPDATE', '10.00', '12.00')$$, 'el reemplazo queda en la bitácora con el precio anterior y el nuevo');
-select is((select count(*)::int from app.audit_log where tabla = 'tarifa' and accion = 'INSERT'), 8, 'y las altas también');
+select is((select count(*)::int from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'tarifa' and accion = 'INSERT'), 8, 'y las altas también');
+-- Reemplazar una tarifa deja al autor y la hora del reemplazo (se envejece la fila: dentro de la transacción now() no cambia).
+update app.tarifa set creado_por = 'a0000000-0000-0000-0000-00000000000c', created_at = '2020-01-01'
+where concepto_id = (select id from app.concepto where codigo = 'CORR' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001');
+select public.guardar_tarifa('CORR', '2025-01-01', 12);
+select is((select t.creado_por::text || '/' || (t.created_at > '2020-01-01') from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'CORR'),
+  'a0000000-0000-0000-0000-00000000000a/true', 'reemplazar la tarifa actualiza creado_por y created_at');
 
 -- ============================================================ registrar: el precio sale de la tarifa vigente a la fecha de la operación
 select pg_temp.venta('o1', 'HOJA', '2025-03-10');
@@ -284,6 +296,12 @@ select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"IUS
   '^P0001: el concepto HOJA cobra por tarifa: solo en caja BOB', 'a tarifa solo en caja BOB');
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","fecha":"2025-03-11","lineas":[{"concepto":"LIBRE"}]}')$$),
   '^P0001: línea 1: indica el importe o el precio', 'importe libre: sigue exigiendo precio o importe');
+select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"salida","caja":"ING","fecha":"2025-03-11","lineas":[{"concepto":"HOJA"}]}')$$),
+  '^P0001: línea 1: el concepto HOJA cobra por tarifa: solo en ventas', 'a tarifa solo en entrada: una salida se rechaza');
+select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"salida","caja":"ING","caja_destino":"AHO","importe_destino":90,"fecha":"2025-03-11","lineas":[{"concepto":"HOJA"}]}')$$),
+  '^P0001: línea 1: el concepto HOJA cobra por tarifa: solo en ventas', 'ni un traspaso entre cajas');
+select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","fecha":"2025-03-11","lineas":[{"concepto":"HOJA","cantidad":0.5}]}')$$),
+  '^P0001: línea 1: el concepto HOJA cobra por tarifa: la cantidad debe ser entera', 'ni una cantidad fraccionaria');
 select is(pg_temp.n_ops(), 9, 'los rechazos no dejaron operaciones');
 select pg_temp.ro('{"idempotency_key":"o10","sentido":"entrada","caja":"ING","fecha":"2025-03-11","lineas":[{"concepto":"LIBRE","precio":12.5,"cantidad":2}]}'::jsonb);
 select is((select string_agg(l.precio || '/' || l.importe, ' ') from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.idempotency_key = 'o10'),
@@ -337,6 +355,14 @@ select lives_ok($$select public.guardar_tarifa('FREC', '2025-07-03', 60)$$, 'FRE
 select lives_ok($$select public.guardar_tarifa('HOJA', pg_temp.hoy() + 30, 110)$$, 'HOJA: tarifa futura aunque haya operaciones');
 select lives_ok($$select public.guardar_tarifa('HOJA', pg_temp.hoy(), 105)$$, 'y la de hoy');
 select matches(pg_temp.err($$select public.guardar_tarifa('FREC', '2025-04-01', 58)$$), '^P0001: hay operaciones del concepto FREC', 'FREC: el 1-abr cubriría la operación del 2-jul');
+-- Una venta anulada no es historia: la tarifa se corrige; con otra venta viva en el tramo, se rechaza.
+select pg_temp.venta('v1', 'CORR', '2025-05-01');
+select pg_temp.venta('v2', 'CORR', '2025-05-02');
+select matches(pg_temp.err($$select public.guardar_tarifa('CORR', '2025-05-01', 20)$$), '^P0001: hay operaciones del concepto CORR', 'dos ventas vivas en el tramo: rechazada');
+select pg_temp.an(pg_temp.id('v1'), '2025-05-03');
+select matches(pg_temp.err($$select public.guardar_tarifa('CORR', '2025-05-01', 20)$$), '^P0001: hay operaciones del concepto CORR', 'anulada una, la otra sigue viva: rechazada');
+select pg_temp.an(pg_temp.id('v2'), '2025-05-03');
+select lives_ok($$select public.guardar_tarifa('CORR', '2025-05-01', 20)$$, 'con las dos ventas anuladas la tarifa se corrige');
 -- Una anulación no cuenta: copia a su original y no lo vuelve a cobrar.
 select pg_temp.venta('a1', 'CORR', '2025-02-01');
 select public.guardar_tarifa('CORR', '2025-03-01', 14);
@@ -349,6 +375,11 @@ select matches(pg_temp.err($$select public.guardar_concepto('HOJA', 'Hoja', 'egr
 select is((select naturaleza from app.concepto where codigo = 'HOJA' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'ingreso_libre', 'y sigue igual');
 select lives_ok($$select public.guardar_concepto('FLIP', 'Flip', 'ingreso_restringido', 'HR', null, false, true, true, '{ADM,CON}')$$, 'sin operaciones la naturaleza sí cambia');
 
+-- Un concepto que tuvo tarifa y pasó a importe libre no muestra precio vigente.
+select public.guardar_concepto('FLIP', 'Flip', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON}');
+select public.guardar_tarifa('FLIP', '2025-01-01', 8);
+select public.guardar_concepto('FLIP', 'Flip', 'ingreso_restringido', 'HR', null, false, true, true, null);
+
 -- ============================================================ vistas (con el rol authenticated: la RLS y security_invoker deciden)
 set local role authenticated;
 select is((select string_agg(vigente::text, ' ' order by vigente_desde) from public.v_tarifas where concepto = 'HOJA'), 'false false true false',
@@ -357,6 +388,7 @@ select is((select string_agg(precio::text, ' ' order by vigente_desde) from publ
 select is((select precio_vigente from public.v_conceptos where codigo = 'HOJA'), 105.00, 'v_conceptos: precio vigente hoy de HOJA = 105');
 select is((select precio_vigente from public.v_conceptos where codigo = 'FREC'), 60.00, 'FREC = 60');
 select is((select precio_vigente from public.v_conceptos where codigo = 'LIBRE'), null, 'un concepto libre no tiene precio');
+select is((select precio_vigente from public.v_conceptos where codigo = 'FLIP'), null, 'ni uno libre que conserva una tarifa vieja');
 select is((select importe_libre || '/' || roles_habilitados::text || '/' || tiene_regla from public.v_conceptos where codigo = 'HOJA'), 'false/{ADM,CON,AUX}/true', 'v_conceptos trae importe_libre, roles y tiene_regla');
 select is((select tiene_regla from public.v_conceptos where codigo = 'SINREGLA'), false, 'SINREGLA no tiene regla');
 reset role;
@@ -369,7 +401,7 @@ set local role authenticated;
 select is((select count(*)::int from public.v_conceptos), (select count(*)::int from app.concepto where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'AUX ve todos los conceptos de la org (tiene_regla no filtra)');
 select is((select count(*)::int from public.v_conceptos where tiene_regla is not null), 0, 'y para AUX tiene_regla es null, no un falso «no»');
 select is((select precio_vigente from public.v_conceptos where codigo = 'HOJA'), 105.00, 'AUX ve el precio vigente');
-select is((select count(*)::int from public.v_tarifas), 16, 'AUX lee las tarifas de la org (16 versiones)');
+select is((select count(*)::int from public.v_tarifas), 18, 'AUX lee las tarifas de la org (18 versiones)');
 select is((select count(*)::int from app.regla_contable), 0, 'pero no las reglas');
 select throws_ok($$insert into app.tarifa (org_id, concepto_id, vigente_desde, precio) select org_id, id, '2030-01-01', 1 from app.concepto limit 1$$, '42501', null, 'AUX no escribe tarifas por SQL directo');
 select throws_ok($$update app.tarifa set precio = 1$$, '42501', null, 'ni las actualiza');
@@ -393,6 +425,8 @@ select matches(pg_temp.err($$select pg_temp.od('2025-07-20', 'HOJA', 90)$$), '^P
 select matches(pg_temp.err($$select pg_temp.od('2025-03-20', 'HOJA', null)$$), '^P0001: el concepto HOJA cobra por tarifa', 'línea sin precio: rechazada');
 select matches(pg_temp.err($$select pg_temp.od('2025-02-10', 'NUEVA', 30)$$), '^P0001: el concepto NUEVA no tiene tarifa vigente al 2025-02-10', 'sin tarifa vigente');
 select matches(pg_temp.err($$select pg_temp.od('2025-03-20', 'HOJA', 90, 'IUS')$$), '^P0001: el concepto HOJA cobra por tarifa: solo en caja BOB', 'en una caja USD');
+select matches(pg_temp.err($$select pg_temp.od('2025-03-20', 'HOJA', 90, 'ING', 'HR', 'salida')$$), '^P0001: el concepto HOJA cobra por tarifa: solo en ventas', 'una salida por SQL directo: rechazada');
+select matches(pg_temp.err($$select pg_temp.od('2025-03-20', 'HOJA', 90, 'ING', 'HR', 'entrada', 0.5)$$), '^P0001: el concepto HOJA cobra por tarifa: la cantidad debe ser entera', 'cantidad 0,5 por SQL directo: rechazada');
 select lives_ok($$select pg_temp.od('2025-03-20', 'LIBRE', null)$$, 'importe libre por SQL directo: sin cambios');
 -- Las anulaciones copian al original y quedan exentas: el 3-jul rige 100 y la copia de o1 conserva 90.
 select pg_temp.an(pg_temp.id('o1'), '2025-07-03');

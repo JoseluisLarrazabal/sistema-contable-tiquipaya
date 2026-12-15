@@ -38,7 +38,7 @@ create policy tarifa_select on app.tarifa for select to authenticated
   using (org_id = (select app.org_actual()));
 
 -- Crea la tarifa o reemplaza la de esa fecha (el cambio queda en la bitácora). Una tarifa pasada no puede reescribir la historia:
--- entre su fecha y la tarifa siguiente (excluida) no debe haber operaciones del concepto. Desde hoy en adelante siempre se admite.
+-- entre su fecha y la tarifa siguiente (excluida) no debe haber operaciones vivas del concepto (las anuladas no cuentan). Desde hoy en adelante siempre se admite.
 create function public.guardar_tarifa(p_concepto text, p_vigente_desde date, p_precio numeric) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -66,7 +66,8 @@ begin
     where t.org_id = v_org and t.concepto_id = v_k.id and t.vigente_desde > p_vigente_desde;
     if exists (select 1 from app.operacion_linea l join app.operacion o on o.org_id = l.org_id and o.id = l.operacion_id
                where l.org_id = v_org and l.concepto_id = v_k.id and o.revierte_a is null
-                 and o.fecha >= p_vigente_desde and (v_sig is null or o.fecha < v_sig)) then
+                 and o.fecha >= p_vigente_desde and (v_sig is null or o.fecha < v_sig)
+                 and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)) then
       raise exception 'hay operaciones del concepto % desde el %: una tarifa no reescribe la historia', p_concepto, p_vigente_desde
         using errcode = 'P0001';
     end if;
@@ -81,9 +82,10 @@ end $$;
 drop function public.guardar_concepto(text, text, text, text, text, boolean, boolean);
 -- Crea el concepto, o lo edita si el código ya existe. La serie debe existir (configurar_serie); el fondo va por código.
 -- La naturaleza de un concepto con operaciones no cambia: reclasificaría la historia.
+-- p_importe_libre y p_roles en null: al crear, importe libre y {ADM,CON}; al editar, conservan el valor actual.
 create function public.guardar_concepto(
   p_codigo text, p_nombre text, p_naturaleza text, p_serie text, p_fondo text, p_exige_persona boolean, p_activo boolean,
-  p_importe_libre boolean default true, p_roles text[] default '{ADM,CON}'
+  p_importe_libre boolean default null, p_roles text[] default null
 ) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -98,8 +100,8 @@ begin
   if p_codigo is null or p_codigo !~ '^[A-Za-z0-9_-]{1,20}$' or coalesce(btrim(p_nombre), '') = ''
      or p_naturaleza is null or p_naturaleza not in ('ingreso_libre', 'ingreso_restringido', 'pasivo_tercero', 'garantia',
         'aporte_patrimonial', 'cobro_cxc', 'material', 'ahorro', 'egreso', 'traspaso')
-     or p_serie is null or p_exige_persona is null or p_activo is null or p_importe_libre is null or p_roles is null then
-    raise exception 'concepto inválido: código, nombre, naturaleza, serie, exige_persona, activo, importe_libre y roles requeridos' using errcode = 'P0001';
+     or p_serie is null or p_exige_persona is null or p_activo is null then
+    raise exception 'concepto inválido: código, nombre, naturaleza, serie, exige_persona y activo requeridos' using errcode = 'P0001';
   end if;
   if p_serie = 'AS' then
     raise exception 'la serie AS es de los asientos: elige otra serie para el concepto' using errcode = 'P0001';
@@ -121,11 +123,13 @@ begin
   begin
     if v_id is not null then
       update app.concepto set nombre = btrim(p_nombre), naturaleza = p_naturaleza, serie = p_serie, centro_costo_id = v_cc,
-        exige_persona = p_exige_persona, activo = p_activo, importe_libre = p_importe_libre, roles_habilitados = p_roles::app.rol[]
+        exige_persona = p_exige_persona, activo = p_activo, importe_libre = coalesce(p_importe_libre, importe_libre),
+        roles_habilitados = coalesce(p_roles::app.rol[], roles_habilitados)
       where id = v_id;
     else
       insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, centro_costo_id, exige_persona, activo, importe_libre, roles_habilitados)
-      values (v_org, p_codigo, btrim(p_nombre), p_naturaleza, p_serie, v_cc, p_exige_persona, p_activo, p_importe_libre, p_roles::app.rol[])
+      values (v_org, p_codigo, btrim(p_nombre), p_naturaleza, p_serie, v_cc, p_exige_persona, p_activo, coalesce(p_importe_libre, true),
+              coalesce(p_roles::app.rol[], '{ADM,CON}'))
       returning id into v_id;
     end if;
   exception
@@ -174,6 +178,13 @@ begin
       if not v_k.importe_libre then
         if v_o.moneda <> 'BOB' then
           raise exception 'el concepto % cobra por tarifa: solo en caja BOB', v_k.codigo using errcode = 'P0001';
+        end if;
+        -- Un traspaso o cambio siempre es salida (check de la tabla): basta el sentido.
+        if v_o.sentido <> 'entrada' then
+          raise exception 'el concepto % cobra por tarifa: solo en ventas (entrada, sin caja destino)', v_k.codigo using errcode = 'P0001';
+        end if;
+        if new.cantidad <> trunc(new.cantidad) then
+          raise exception 'el concepto % cobra por tarifa: la cantidad debe ser entera', v_k.codigo using errcode = 'P0001';
         end if;
         select t.precio into v_precio from app.tarifa t
         where t.org_id = new.org_id and t.concepto_id = new.concepto_id and t.vigente_desde <= v_o.fecha order by t.vigente_desde desc limit 1;
@@ -442,6 +453,12 @@ begin
     else
       if v_moneda <> 'BOB' then
         raise exception 'el concepto % cobra por tarifa: solo en caja BOB', v_cod using errcode = 'P0001';
+      end if;
+      if v_sentido <> 'entrada' or v_dest is not null then
+        raise exception 'línea %: el concepto % cobra por tarifa: solo en ventas (entrada, sin caja destino)', v_i, v_cod using errcode = 'P0001';
+      end if;
+      if (v_l ->> 'cantidad')::numeric <> trunc((v_l ->> 'cantidad')::numeric) then
+        raise exception 'línea %: el concepto % cobra por tarifa: la cantidad debe ser entera', v_i, v_cod using errcode = 'P0001';
       end if;
       select t.precio into v_prec from app.tarifa t join app.concepto k on k.org_id = t.org_id and k.id = t.concepto_id
       where t.org_id = v_org and k.codigo = v_cod and t.vigente_desde <= v_fecha order by t.vigente_desde desc limit 1;

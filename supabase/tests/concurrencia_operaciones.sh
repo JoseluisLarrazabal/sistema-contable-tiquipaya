@@ -106,6 +106,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','ope-adm@test.local'), (
       select public.guardar_regla('EGRESO','salida',null,'2020-01-01','[{\"lado\":\"debe\",\"cuenta\":\"51\",\"importe\":\"total\"},{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"}]');
       select public.guardar_concepto('TARIFA','Con tarifa','ingreso_libre','HR',null,false,true,false,'{ADM,CON,AUX}');
       select public.guardar_tarifa('TARIFA','2020-01-01',10);
+      select public.guardar_concepto('NUEVO','Nuevo','ingreso_libre','HR',null,false,true);
       select public.guardar_regla('TARIFA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_regla('EGRESO2','salida',null,'2020-01-01','[{\"lado\":\"debe\",\"cuenta\":\"51\",\"importe\":\"total\"},{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"}]');
       $(jwt $ADM2) select public.abrir_gestion(2020);
@@ -344,6 +345,14 @@ esperar_bloqueo "k-j2" && ok "(j2) el registro esperó a la tarifa" || fallo "(j
 wait
 comprobar "(j2) ambas terminan bien" "ok ok" "$(cat "$OUT/j2a.res") $(cat "$OUT/j2b.res")"
 comprobar "(j2) la operación tomó la tarifa nueva (15) y hay 2 tarifas" "15.00/2" "$(precio k-j2)/$(n_tarifas)"
+# j3: registrar retiene el concepto (sin operaciones aún); cambiar su naturaleza espera, ve la operación al despertar y se rechaza.
+sesion j3a "begin; $(jwt $ADM) select app.registrar_operacion('{\"idempotency_key\":\"k-j3\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"fecha\":\"2020-08-30\",\"lineas\":[{\"concepto\":\"NUEVO\",\"importe\":5}]}', false); select pg_sleep(3); commit;"
+esperar_sleep "k-j3"
+sesion j3b "begin; $(jwt $ADM) select public.guardar_concepto('NUEVO','Nuevo','ingreso_restringido','HR',null,false,true); commit;"
+esperar_bloqueo "guardar_concepto" && ok "(j3) editar el concepto esperó al registro" || fallo "(j3) la edición no esperó"
+wait
+comprobar "(j3) el registro termina bien y la reclasificación es rechazada" "ok/fail" "$(cat "$OUT/j3a.res")/$(cat "$OUT/j3b.res")"
+grep -q 'tiene operaciones: su naturaleza no cambia' "$OUT/j3b.err" && ok "(j3) con el motivo de la regla" || fallo "(j3) motivo inesperado: $(cat "$OUT/j3b.err")"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
 echo "OK: operaciones bajo concurrencia"
