@@ -1,5 +1,5 @@
 begin;
-select plan(238);
+select plan(242);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -417,7 +417,7 @@ select is((select sum(l.haber - l.debe) from app.asiento_linea l join app.cuenta
 -- ============================================================ semana ya pagada y todo o nada
 select is(pg_temp.ultimo('HR'), 6::bigint + cardinality(pg_temp.ult(4)), 'números HR usados hasta aquí');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(12), pg_temp.v('v1'), pg_temp.cur())),
-  format('^P0001: la semana %s ya está pagada \(HR 000001\)', (select semana from sem where actual)), 'la semana ya pagada: mensaje claro con el recibo');
+  format('^P0001: la semana %s de %s ya está pagada \(HR 000001\)', (select semana from sem where actual), (select gestion from sem where actual)), 'la semana ya pagada: mensaje claro con el recibo');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L, %L]::date[], 5, 185)$$, pg_temp.k(12), pg_temp.v('v1'), pg_temp.cur(), pg_temp.cur() + 7)),
   '^P0001: la semana .* ya está pagada \(HR 000001\)', 'con una semana libre y otra pagada: todo se rechaza');
 select is(pg_temp.n_ops(pg_temp.k(12)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH'), '0/' || (6 + cardinality(pg_temp.ult(4))) || '/2',
@@ -552,8 +552,12 @@ select matches(pg_temp.err($$select pg_temp.hd2()$$), '^P0001: una hoja de ruta 
 select is((select count(*)::int from app.kardex_hoja where vehiculo_id = pg_temp.v('v8') and gestion = 2025), 0, 'los rechazos no dejaron filas en el kardex');
 select lives_ok($$select pg_temp.hd((select v from ids where k = 'v8'), 1, 2025)$$, 'una hoja válida por SQL directo entra al kardex (semana 1 de 2025)');
 select is((select count(*)::int from app.kardex_hoja where vehiculo_id = pg_temp.v('v8') and gestion = 2025 and semana = 1 and anulada_por is null), 1, 'y quedó vigente');
-select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v8'), 1, 2025)$$), '^P0001: la semana 1 ya está pagada \(HR 0', 'repetirla por SQL directo: semana ya pagada');
+select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v8'), 1, 2025)$$), '^P0001: la semana 1 de 2025 ya está pagada \(HR 0', 'repetirla por SQL directo: semana ya pagada');
 select lives_ok($$select pg_temp.hd((select v from ids where k = 'v7'), 1, 2025)$$, 'la misma semana de otro vehículo entra');
+select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v7'), 53, 2025)$$), '^P0001: la gestión 2025 no tiene semana 53 \(tiene 52 semanas\)', 'la semana 53 en una gestión de 52 semanas: mensaje claro');
+select lives_ok($$select pg_temp.hd((select v from ids where k = 'v7'), 53, 2026)$$, 'la semana 53 de 2026 (tiene 53) entra');
+select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v7'), 54, 2026)$$), '^23514: ', 'la semana 54: la rechaza el check de la línea');
+select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v7'), 1, 1999)$$), '^23514: ', 'gestión fuera de rango: la rechaza el check de la línea');
 select matches(pg_temp.err($$insert into app.kardex_hoja (org_id, operacion_id, vehiculo_id, gestion, semana)
   select org_id, id, vehiculo_id, 2025, 9 from app.operacion where vehiculo_id is not null limit 1$$), '^P0001: el kardex de hojas lo escribe el sistema', 'nadie inserta en el kardex a mano');
 select matches(pg_temp.err($$update app.kardex_hoja set anulada_por = operacion_id$$), '^P0001: el kardex de hojas lo escribe el sistema', 'ni lo anula a mano');

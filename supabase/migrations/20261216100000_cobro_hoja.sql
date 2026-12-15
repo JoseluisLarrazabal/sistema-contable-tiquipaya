@@ -28,8 +28,10 @@ begin
   end if;
   -- Dos cambios del mismo uso se serializan: el segundo ve el resultado del primero.
   perform pg_advisory_xact_lock(hashtextextended('concepto_uso:' || v_org::text, 0));
+  -- Todos los conceptos afectados (el destino y el que hoy tiene el uso) se bloquean juntos y por id: un solo orden, sin deadlock con el cobro.
+  perform 1 from app.concepto k where k.org_id = v_org and (k.codigo = p_concepto or k.uso = p_uso) order by k.id for update;
   if p_concepto is not null then
-    select k.id into v_id from app.concepto k where k.org_id = v_org and k.codigo = p_concepto for update;
+    select k.id into v_id from app.concepto k where k.org_id = v_org and k.codigo = p_concepto;
     if not found then
       raise exception 'concepto % no encontrado', p_concepto using errcode = 'P0002';
     end if;
@@ -76,6 +78,7 @@ create table app.kardex_hoja (
 -- VAL-07: una semana vigente por vehículo. Anular la libera.
 create unique index kardex_hoja_semana_unica on app.kardex_hoja (org_id, vehiculo_id, gestion, semana) where anulada_por is null;
 create index kardex_hoja_anulada on app.kardex_hoja (org_id, anulada_por) where anulada_por is not null;
+create index operacion_grupo on app.operacion (org_id, grupo_id) where grupo_id is not null;
 
 -- Solo el trigger de las líneas la escribe (pg_trigger_depth() > 1: el UPDATE o INSERT ocurre dentro de otro trigger), y lo único
 -- que cambia es anulada_por, de null a una operación. El resto, también para el dueño de la base, se rechaza.
@@ -133,6 +136,11 @@ begin
      or exists (select 1 from app.operacion_linea l where l.org_id = new.org_id and l.operacion_id = new.operacion_id and l.n <> new.n) then
     raise exception 'una hoja de ruta es una entrada de una sola línea, cantidad 1, con vehículo, semana y gestión' using errcode = 'P0001';
   end if;
+  -- La gestión fuera de 2000 a 2200 y la semana fuera de 1 a 53 ya las rechaza el check de la línea; aquí, las semanas que la gestión no tiene.
+  if new.semana < 1 or new.semana > extract(week from make_date(new.gestion, 12, 28))::int then
+    raise exception 'la gestión % no tiene semana % (tiene % semanas)', new.gestion, new.semana, extract(week from make_date(new.gestion, 12, 28))::int
+      using errcode = 'P0001';
+  end if;
   begin
     insert into app.kardex_hoja (org_id, operacion_id, vehiculo_id, gestion, semana)
     values (new.org_id, new.operacion_id, v_o.vehiculo_id, new.gestion, new.semana);
@@ -140,7 +148,7 @@ begin
     select app.recibo_texto(o.serie, o.numero) into v_pagada
     from app.kardex_hoja h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
     where h.org_id = new.org_id and h.vehiculo_id = v_o.vehiculo_id and h.gestion = new.gestion and h.semana = new.semana and h.anulada_por is null;
-    raise exception 'la semana % ya está pagada (%)', new.semana, v_pagada using errcode = 'P0001';
+    raise exception 'la semana % de % ya está pagada (%)', new.semana, new.gestion, v_pagada using errcode = 'P0001';
   end;
   return null;
 end $$;
@@ -212,6 +220,7 @@ declare
   v_veh app.vehiculo;
   v_titular uuid;
   v_sem int;
+  v_ges int;
   v_pagada text;
   v_ids uuid[] := array[]::uuid[];
   v_id uuid;
@@ -340,14 +349,14 @@ begin
   perform 1 from app.persona p where p.org_id = v_org and p.id = v_titular for share;
 
   -- Semanas ya pagadas (con el mensaje claro; el índice del kardex es la última defensa).
-  select h.semana, app.recibo_texto(o.serie, o.numero) into v_sem, v_pagada
+  select h.semana, h.gestion, app.recibo_texto(o.serie, o.numero) into v_sem, v_ges, v_pagada
   from unnest(v_lunes) l
   join app.kardex_hoja h on h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = extract(isoyear from l)
                         and h.semana = extract(week from l) and h.anulada_por is null
   join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
   order by l limit 1;
   if found then
-    raise exception 'la semana % ya está pagada (%)', v_sem, v_pagada using errcode = 'P0001';
+    raise exception 'la semana % de % ya está pagada (%)', v_sem, v_ges, v_pagada using errcode = 'P0001';
   end if;
 
   -- Operaciones (sin contabilizar), de la semana más antigua a la más nueva.

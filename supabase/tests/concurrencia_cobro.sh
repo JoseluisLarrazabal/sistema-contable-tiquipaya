@@ -2,7 +2,7 @@
 # AUX-01: cobro de hojas y ahorro bajo concurrencia real (sesiones psql en paralelo, COMMIT real, rol authenticated con JWT de AUX).
 # Requiere la base local (pnpm db:start). Repetible: limpia sus datos al empezar y al terminar. Corre en CI (job db).
 #  (a) doble clic: la misma clave en paralelo crea un solo cobro y devuelve los mismos recibos
-#  (b) dos cajeros cobran la misma semana del mismo vehículo: uno gana y el otro recibe «la semana N ya está pagada»
+#  (b) dos cajeros cobran la misma semana del mismo vehículo: uno gana y el otro recibe «la semana N de G ya está pagada»
 #  (c) grupos con y sin ahorro a la vez: sin deadlock, sin números repetidos, caja = mayor
 #  (d) cobro contra guardar_tarifa: el total esperado protege (y si el cobro llega primero, cobra lo que vio)
 #  (e) cobro contra transferencia y baja del vehículo, en los dos órdenes
@@ -138,7 +138,7 @@ sesion b2 "$(cobro $AUX2 4 4 $CUR null 90 0)"
 esperar_bloqueo "$(clave 4)" && ok "(b) el segundo cajero espera al primero" || fallo "(b) el segundo cajero no esperó"
 wait
 comprobar "(b) uno gana y el otro falla" "ok fail" "$(cat "$OUT/b1.res") $(cat "$OUT/b2.res")"
-grep -qE 'la semana [0-9]+ ya está pagada \(HR 0000[0-9]+\)' "$OUT/b2.err" && ok "(b) el perdedor recibe «la semana N ya está pagada (HR …)»" || fallo "(b) mensaje inesperado: $(cat "$OUT/b2.err")"
+grep -qE 'la semana [0-9]+ de [0-9]{4} ya está pagada \(HR 0000[0-9]+\)' "$OUT/b2.err" && ok "(b) el perdedor recibe «la semana N de G ya está pagada (HR …)»" || fallo "(b) mensaje inesperado: $(cat "$OUT/b2.err")"
 comprobar "(b) una sola hoja de esa semana, y el perdedor no gastó número" "1/0" "$(n_ops 3)/$(n_ops 4)"
 comprobar "(b) HR sigue consecutivo" "3" "$(ultimo HR)"
 
