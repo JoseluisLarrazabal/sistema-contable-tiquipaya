@@ -115,14 +115,13 @@ declare
   v_pagada text;
 begin
   select * into v_o from app.operacion o where o.org_id = new.org_id and o.id = new.operacion_id;
-  select k.uso into v_uso from app.concepto k where k.org_id = new.org_id and k.id = new.concepto_id;
   if v_o.revierte_a is not null then
-    -- La anulación copia las líneas del original: libera sus semanas.
-    if v_uso = 'hoja' then
-      update app.kardex_hoja set anulada_por = v_o.id where org_id = new.org_id and operacion_id = v_o.revierte_a and anulada_por is null;
-    end if;
+    -- La anulación copia las líneas del original: libera su semana. Manda la fila del kardex, no el uso actual del concepto
+    -- (pudo cambiar después de la venta); si el original no es una hoja, no hay fila y no pasa nada.
+    update app.kardex_hoja set anulada_por = v_o.id where org_id = new.org_id and operacion_id = v_o.revierte_a and anulada_por is null;
     return null;
   end if;
+  select k.uso into v_uso from app.concepto k where k.org_id = new.org_id and k.id = new.concepto_id;
   if v_uso is distinct from 'hoja' then
     if exists (select 1 from app.operacion_linea l join app.concepto k on k.org_id = l.org_id and k.id = l.concepto_id
                where l.org_id = new.org_id and l.operacion_id = new.operacion_id and k.uso = 'hoja') then
@@ -157,6 +156,7 @@ create policy kardex_hoja_select on app.kardex_hoja for select to authenticated
 
 -- ---------------------------------------------------------------- semanas ISO
 -- Semanas que se pueden cobrar con la fecha p_hoy: las de su año ISO hasta la actual, más la siguiente (aunque sea del otro año).
+-- Como máximo 54 (año de 53 semanas, en su semana 53): es el tope de cobrar_hojas, así todo lo que se muestra se puede cobrar.
 -- Función pura: la fecha es argumento para probar los cambios de año sin tocar el reloj.
 create function app.semanas_cobrables(p_hoy date) returns table (lunes date, gestion int, semana int, actual boolean)
 language sql immutable set search_path = ''
@@ -171,16 +171,18 @@ $$;
 revoke execute on function app.semanas_cobrables(date) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- cobrar
--- {grupo, total, recibos: [...]}: hojas por número y el ahorro al final. Sale del propio grupo, no del concepto actual.
+-- {grupo, total, recibos: [...]}: hojas por número y el ahorro al final. Sale del propio grupo, no del concepto actual. «anulado»
+-- avisa, en una repetición, de los recibos que se anularon después de cobrarlos.
 create function app.cobro_resultado(p_org uuid, p_grupo uuid) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object('grupo', p_grupo, 'total', coalesce(sum(r.importe), 0),
     'recibos', coalesce(jsonb_agg(jsonb_build_object('operacion_id', r.id, 'serie', r.serie, 'numero', r.numero, 'uso', r.uso,
-                                                      'gestion', r.gestion, 'semana', r.semana, 'importe', r.importe)
+                                                      'gestion', r.gestion, 'semana', r.semana, 'importe', r.importe, 'anulado', r.anulado)
                                   order by (r.uso <> 'hoja'), r.numero), '[]'::jsonb))
   from (select o.id, o.serie, o.numero, case when h.operacion_id is not null then 'hoja' else 'ahorro' end as uso,
-               l.gestion, l.semana, l.importe
+               l.gestion, l.semana, l.importe,
+               exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id) as anulado
         from app.operacion o
         join app.operacion_linea l on l.org_id = o.org_id and l.operacion_id = o.id
         left join app.kardex_hoja h on h.org_id = o.org_id and h.operacion_id = o.id
@@ -222,8 +224,8 @@ begin
   if p_total_esperado is null or p_total_esperado <= 0 or p_total_esperado <> round(p_total_esperado, 2) then
     raise exception 'indica el total que viste en pantalla (mayor que cero, hasta 2 decimales)' using errcode = 'P0001';
   end if;
-  if p_lunes is null or array_ndims(p_lunes) is distinct from 1 or cardinality(p_lunes) not between 1 and 53 then
-    raise exception 'las semanas deben ser una lista de 1 a 53 lunes' using errcode = 'P0001';
+  if p_lunes is null or array_ndims(p_lunes) is distinct from 1 or cardinality(p_lunes) not between 1 and 54 then
+    raise exception 'las semanas deben ser una lista de 1 a 54 lunes' using errcode = 'P0001';
   end if;
   if exists (select 1 from unnest(p_lunes) l where l is null or not isfinite(l)) then
     raise exception 'las semanas no pueden ser nulas' using errcode = 'P0001';
@@ -363,6 +365,13 @@ begin
       'persona_id', v_titular, 'vehiculo_id', p_vehiculo, 'grupo_id', p_clave,
       'lineas', jsonb_build_array(jsonb_build_object('concepto', v_aho.codigo, 'cantidad', 1, 'importe', p_ahorro))), false);
   end if;
+  -- Defensa barata contra una carrera estrecha (el uso del concepto cambió a mitad de camino y la tarifa se leyó sin bloqueo):
+  -- lo registrado debe sumar lo que el cajero vio.
+  if (select sum(o.total) from app.operacion o where o.org_id = v_org and o.grupo_id = p_clave and o.revierte_a is null) is distinct from p_total_esperado then
+    raise exception 'el total cambió: ahora es Bs % y esperabas Bs %',
+      (select sum(o.total) from app.operacion o where o.org_id = v_org and o.grupo_id = p_clave and o.revierte_a is null), p_total_esperado
+      using errcode = 'P0001';
+  end if;
   -- Después de todas las operaciones, los asientos. Sin plan o regla quedan pendientes: la ventanilla no se frena.
   foreach v_id in array v_ids loop
     perform app.contabilizar_operacion(v_id);
@@ -407,7 +416,8 @@ begin
   return query
   select g.grupo_id, g.hora,
          (select vp.placa from app.vehiculo_placa vp where vp.org_id = v_org and vp.vehiculo_id = g.vehiculo_id
-            and vp.vigente_desde <= g.fecha and (vp.vigente_hasta is null or vp.vigente_hasta >= g.fecha) limit 1),
+            and vp.vigente_desde <= g.fecha and (vp.vigente_hasta is null or vp.vigente_hasta >= g.fecha)
+            order by vp.vigente_desde desc limit 1),
          (select p.nombre from app.persona p where p.org_id = v_org and p.id = g.persona_id),
          g.recibos, g.total, g.n_anuladas = g.n, g.n_anuladas > 0 and g.n_anuladas < g.n
   from (

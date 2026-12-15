@@ -6,6 +6,8 @@
 #  (c) grupos con y sin ahorro a la vez: sin deadlock, sin números repetidos, caja = mayor
 #  (d) cobro contra guardar_tarifa: el total esperado protege (y si el cobro llega primero, cobra lo que vio)
 #  (e) cobro contra transferencia y baja del vehículo, en los dos órdenes
+#  (f) cobro con ahorro contra un registro agrupado que toma AHO y luego ING (id ascendente): sin el bloqueo temprano de todas las
+#      cajas, el cobro (ING y luego AHO) lo abrazaría en un deadlock
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=eeeeeeee-0000-0000-0000-0000000000e1
@@ -98,6 +100,9 @@ q -c "insert into auth.users (id, email) values ('$ADM','cob-adm@test.local'), (
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(2020, extract(year from now())::int + 1) y;
       select public.configurar_serie('HR','Hojas',0); select public.configurar_serie('AH','Ahorro',0);
       select public.guardar_caja('ING','Caja ingresos','ingresos','BOB','11'); select public.guardar_caja('AHO','Caja ahorro','ahorro','BOB','12');
+      update app.caja set id = '00000000-0000-0000-0000-00000000a040' where org_id = '$ORG' and codigo = 'AHO'; -- AHO antes que ING en el orden por id (caso f)
+      select public.guardar_concepto('LIBRE','Libre','ingreso_libre','HR',null,true,true);
+      select public.guardar_regla('LIBRE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_concepto('HOJA','Hoja','ingreso_restringido','HR',null,false,true,false,'{ADM,CON,AUX}');
       select public.guardar_concepto('AHORRO','Ahorro','ahorro','AH',null,true,true);
       select public.guardar_tarifa('HOJA','2020-01-01',90);
@@ -214,6 +219,21 @@ esperar_bloqueo "$(vid 2)" && ok "(e4) la baja espera al cobro" || fallo "(e4) l
 wait
 comprobar "(e4) ambas terminan bien" "ok ok" "$(cat "$OUT/e7.res") $(cat "$OUT/e8.res")"
 comprobar "(e4) el cobro existe y el vehículo quedó de baja" "1/$HOY" "$(n_ops 14)/$(q -c "select baja_fecha from app.vehiculo where id = '$(vid 2)'")"
+# ---------------------------------------------------------------- (f) cobro con ahorro contra un registro agrupado AHO -> ING
+# f1 (ADM) registra primero el ahorro (retiene AHO) y, tras la pausa, la entrada a ING; todo con p_contabilizar = false y se contabiliza al final.
+# f2 (AUX) cobra con ahorro: como AHO.id < ING.id, toma ambas cajas en ese orden desde el principio y espera a f1 sin retener ING.
+reg() { echo "begin; $(jwt $ADM) select app.registrar_operacion('{\"idempotency_key\":\"f1-aho\",\"sentido\":\"entrada\",\"caja\":\"AHO\",\"persona_id\":\"$T1\",\"grupo_id\":\"$(clave 31)\",\"lineas\":[{\"concepto\":\"AHORRO\",\"cantidad\":1,\"importe\":5}]}'::jsonb, false);
+  select pg_sleep(3);
+  select app.registrar_operacion('{\"idempotency_key\":\"f1-ing\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"persona_id\":\"$T1\",\"grupo_id\":\"$(clave 31)\",\"lineas\":[{\"concepto\":\"LIBRE\",\"cantidad\":1,\"importe\":7}]}'::jsonb, false);
+  select app.contabilizar_operacion(o.id) from app.operacion o where o.org_id = '$ORG' and o.grupo_id = '$(clave 31)'; commit;"; }
+sesion f1 "$(reg)"
+esperar_sleep "f1-ing"
+sesion f2 "$(cobro $AUX1 30 3 $CUR 4 94 0)"
+esperar_bloqueo "$(clave 30)" && ok "(f) el cobro espera al registro agrupado" || fallo "(f) el cobro no esperó"
+wait
+comprobar "(f) ambos terminan bien" "ok ok" "$(cat "$OUT/f1.res") $(cat "$OUT/f2.res")"
+cat "$OUT"/f?.err | grep -qi 'deadlock' && fallo "(f) hubo deadlock" || ok "(f) sin deadlock"
+comprobar "(f) el cobro tiene su hoja y su ahorro, y el registro agrupado sus dos operaciones" "2/2" "$(n_ops 30)/$(n_ops 31)"
 comprobar "(final) caja = mayor" "" "$(cuadre)"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi

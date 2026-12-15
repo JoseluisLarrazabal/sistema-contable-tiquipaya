@@ -1,5 +1,5 @@
 begin;
-select plan(228);
+select plan(238);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -193,6 +193,9 @@ select is((select count(*)::int || ' ' || min(gestion) || ' ' || max(gestion) fr
 select is((select count(*)::int from app.semanas_cobrables('2024-12-30')), 2, '30-dic-2024 ya es la semana 1 de 2025');
 select is((select count(*)::int from app.semanas_cobrables('2026-12-28') s where extract(isodow from s.lunes) <> 1
     or s.gestion::text || lpad(s.semana::text, 2, '0') <> to_char(s.lunes, 'IYYYIW')), 0, 'todas son lunes y su gestión y semana son las ISO');
+-- Lo que se muestra se puede cobrar: nunca más de 54 semanas (el tope de cobrar_hojas), en ninguna fecha.
+select is((select max(c)::int from (select count(*) as c from generate_series('2020-01-01'::date, '2040-12-31'::date, '1 day') d
+                                    cross join lateral app.semanas_cobrables(d::date) group by d) x), 54, 'semanas_cobrables: como máximo 54 en cualquier fecha');
 select is((select count(*)::int from sem where actual), 1, 'hoy hay una sola semana actual');
 select is((select max(lunes) - pg_temp.cur() from sem), 7, 'y la última cobrable es la siguiente');
 
@@ -373,9 +376,9 @@ begin
   return pg_temp.err(format('select public.cobrar_hojas(%L, %L, %s, %s, %s)', pg_temp.k(950), pg_temp.v(p_veh), p_lunes, p_ahorro, p_total));
 end $$;
 grant execute on function pg_temp.c(text, text, text, text), pg_temp.v(text) to authenticated;
-select matches(pg_temp.c('v6', 'null::date[]', 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 53 lunes', 'semanas nulas');
-select matches(pg_temp.c('v6', 'array[]::date[]', 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 53 lunes', 'semanas vacías');
-select matches(pg_temp.c('v6', format('array(select %L::date + 7 * g from generate_series(1, 54) g)', pg_temp.cur()), 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 53 lunes', 'más de 53 semanas');
+select matches(pg_temp.c('v6', 'null::date[]', 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 54 lunes', 'semanas nulas');
+select matches(pg_temp.c('v6', 'array[]::date[]', 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 54 lunes', 'semanas vacías');
+select matches(pg_temp.c('v6', format('array(select %L::date + 7 * g from generate_series(1, 55) g)', pg_temp.cur()), 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 54 lunes', 'más de 54 semanas');
 select matches(pg_temp.c('v6', format('array[%L::date, null]', pg_temp.cur()), 'null', '90'), '^P0001: las semanas no pueden ser nulas', 'un nulo entre las semanas');
 select matches(pg_temp.c('v6', 'array[''infinity''::date]', 'null', '90'), '^P0001: las semanas no pueden ser nulas', 'fecha infinita');
 select matches(pg_temp.c('v6', format('array[%L::date, %L::date]', pg_temp.cur(), pg_temp.cur()), 'null', '180'), '^P0001: hay semanas repetidas', 'semanas repetidas');
@@ -419,6 +422,11 @@ select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L,
 select is(pg_temp.n_ops(pg_temp.k(12)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH'), '0/' || (6 + cardinality(pg_temp.ult(4))) || '/2',
   'todo o nada: ni operaciones ni números gastados');
 select is((select count(*)::int from app.kardex_hoja where vehiculo_id = pg_temp.v('v1')), 1, 'el kardex de v1 sigue con una sola semana');
+-- La pagada va ÚLTIMA: la semana libre (anterior) se registra primero y la falla llega después; nada debe quedar.
+select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L, %L]::date[], null, 180)$$, pg_temp.k(16), pg_temp.v('v1'), pg_temp.cur() - 7, pg_temp.cur())),
+  '^P0001: la semana .* ya está pagada \(HR 000001\)', 'con la semana pagada al final: se rechaza todo');
+select is(pg_temp.n_ops(pg_temp.k(16)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH') || '/' || (select count(*) from app.kardex_hoja where vehiculo_id = pg_temp.v('v1')),
+  '0/' || (6 + cardinality(pg_temp.ult(4))) || '/2/1', 'todo o nada con la pagada al final: sin operaciones, sin fila en el kardex y sin hueco en las series');
 -- Otro vehículo, misma semana: no choca.
 select lives_ok(format($$select pg_temp.cobro('e1', %L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(13), pg_temp.v('v8'), pg_temp.cur()), 'otro vehículo, la misma semana: sin problema');
 
@@ -502,16 +510,16 @@ select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, t
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], 5, 95)$$, pg_temp.k(19), pg_temp.v('v3'), pg_temp.cur())),
   '^42501: tu rol no está habilitado para registrar ahorro', 'ADM no habilitado en el ahorro: rechazado');
 select pg_temp.aux();
-select lives_ok(format($$select pg_temp.cobro('i1', %L, %L, array[%L]::date[], 5, 95)$$, pg_temp.k(20), pg_temp.v('v3'), pg_temp.cur()),
+select lives_ok(format($$select pg_temp.cobro('i1', %L, %L, array[%L]::date[], 5, 95)$$, pg_temp.k(960), pg_temp.v('v3'), pg_temp.cur()),
   'AUX registra ahorro aunque no esté habilitado en el concepto (única vía, junto a una hoja)');
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{CON,AUX}')$$),
   '^P0001: AUX solo se habilita', 'y AUX no puede habilitarse en el ahorro');
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
 select pg_temp.como('a0000000-0000-0000-0000-0000000000ff');
-select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(21), pg_temp.v('v3'), pg_temp.cur())),
+select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(961), pg_temp.v('v3'), pg_temp.cur())),
   '^42501: ', 'un usuario sin membresía no cobra');
-select is(pg_temp.n_ops(pg_temp.k(21)) + pg_temp.n_ops(pg_temp.k(18)) + pg_temp.n_ops(pg_temp.k(19)), 0, 'ningún intento rechazado dejó operaciones');
+select is(pg_temp.n_ops(pg_temp.k(961)) + pg_temp.n_ops(pg_temp.k(18)) + pg_temp.n_ops(pg_temp.k(19)), 0, 'ningún intento rechazado dejó operaciones');
 
 -- ============================================================ SQL directo: el trigger de las líneas y el kardex
 select pg_temp.adm();
@@ -652,6 +660,33 @@ select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01', '[{"lado":"
 select is(public.contabilizar_pendientes(200) ->> 'contabilizadas', '2', 'contabilizar_pendientes contabiliza las dos');
 select is((select count(*)::int from app.operacion_pendiente where org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), 0, 'ya no hay pendientes');
 select is((select sum(l.haber - l.debe) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where c.codigo = '21' and l.persona_id = pg_temp.v('pb')), 5.00, 'el ahorro quedó a nombre del titular de B');
+
+-- ============================================================ repetir un cobro que se anuló después
+select pg_temp.aux();
+select is(pg_temp.r('a1') -> 'recibos' -> 0 ->> 'anulado', 'false', 'un cobro recién hecho: anulado = false');
+select is(pg_temp.cobro('a1r2', pg_temp.k(1), pg_temp.v('v1'), array[pg_temp.cur()], null, 90) -> 'recibos' -> 0 ->> 'anulado', 'true',
+  'repetir un cobro anulado devuelve el recibo con anulado = true');
+select is((select string_agg((x ->> 'uso') || ':' || (x ->> 'anulado'), ',' order by ord)
+           from jsonb_array_elements(pg_temp.cobro('b1r3', pg_temp.k(2), pg_temp.v('v2'), pg_temp.ult(4), 10.25, 90 * cardinality(pg_temp.ult(4)) + 10.25) -> 'recibos') with ordinality t(x, ord)),
+  (select string_agg('hoja:false', ',') from unnest(pg_temp.ult(4))) || ',ahorro:true', 'anulado solo el ahorro: la repetición marca solo ese recibo');
+
+-- ============================================================ anular después de mover el uso del concepto
+select pg_temp.adm();
+insert into ids select 'vuso', public.registrar_vehiculo('VUSO', 'hoja_ruta', null, '4000UUU', (select v from ids where k = 'juan'), pg_temp.hoy() - 10);
+select pg_temp.aux();
+select lives_ok(format($$select pg_temp.cobro('u1', %L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(970), pg_temp.v('vuso'), pg_temp.cur()), 'cobra una hoja');
+select pg_temp.adm();
+select public.fijar_uso_concepto('hoja', 'FREC');
+reset role;
+select app.anular_operacion((select id from app.operacion where grupo_id = pg_temp.k(970) and revierte_a is null), pg_temp.hoy(), 'error');
+select pg_temp.flush();
+select is((select count(*)::int from app.kardex_hoja where vehiculo_id = pg_temp.v('vuso') and anulada_por is not null), 1,
+  'anular con el uso ya movido a otro concepto libera igual la semana');
+select pg_temp.adm();
+select public.fijar_uso_concepto('hoja', 'HOJA');
+select pg_temp.aux();
+select lives_ok(format($$select pg_temp.cobro('u2', %L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(971), pg_temp.v('vuso'), pg_temp.cur()), 'y la semana se puede cobrar otra vez');
+select is((select count(*)::int from app.kardex_hoja where vehiculo_id = pg_temp.v('vuso') and anulada_por is null), 1, 'una sola vigente');
 
 -- ============================================================ control caja contra mayor
 select is(pg_temp.cuadre(), '', 'control general: cada caja = su cuenta en el mayor');
