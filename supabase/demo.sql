@@ -11,7 +11,7 @@ begin
     raise exception 'demo.sql solo corre en la base local (ssl encendido: parece una base remota)';
   end if;
   if not exists (select 1 from app.org where nombre = 'SMTT (desarrollo)')
-     or exists (select 1 from auth.users where email not like '%@smtt.example') then
+     or exists (select 1 from auth.users where coalesce(email, '') not like '%@smtt.example') then
     raise exception 'demo.sql solo corre en la base local de desarrollo';
   end if;
 
