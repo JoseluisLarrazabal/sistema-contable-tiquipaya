@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { avisos, formatearFecha, formatearPlaca, MAX_FILAS, type Fila } from "@/lib/buscar";
 import { salir } from "@/lib/acciones-sesion";
 import { buscarSocios } from "./acciones";
+import { Cobro } from "./cobro";
 
 type Estado = "reposo" | "corto" | "cargando" | "ok" | "red" | "servicio" | "sesion";
 
@@ -22,19 +23,21 @@ export function Buscador() {
   const entrada = useRef<HTMLInputElement>(null);
   const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
   const secuencia = useRef(0); // una respuesta vieja nunca pisa a la nueva
+  const [ocupado, setOcupado] = useState(false); // cobro en vuelo o por confirmar: no se puede cambiar de vehículo
 
   // F2 enfoca el buscador desde cualquier parte de la pantalla.
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key === "F2") {
         e.preventDefault();
+        if (ocupado) return;
         entrada.current?.focus();
         entrada.current?.select();
       }
     };
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
-  }, []);
+  }, [ocupado]);
 
   useEffect(() => () => clearTimeout(espera.current), []);
 
@@ -82,12 +85,13 @@ export function Buscador() {
   }
 
   function elegir(f: Fila) {
+    if (ocupado) return;
     setElegida(f);
     setAbierto(false);
     setTexto(f.placa_actual ? formatearPlaca(f.placa_actual) : f.nombre);
   }
 
-  function limpiar() {
+  const limpiar = useCallback(() => {
     clearTimeout(espera.current);
     secuencia.current++;
     setTexto("");
@@ -95,9 +99,16 @@ export function Buscador() {
     setElegida(null);
     setAbierto(false);
     setEstado("reposo");
-  }
+  }, []);
+
+  // Estable: Cobro lo usa en un efecto y no debe reenganchar (ni robar el foco) en cada render.
+  const nuevoCobro = useCallback(() => {
+    limpiar();
+    entrada.current?.focus();
+  }, [limpiar]);
 
   function alTeclear(e: React.KeyboardEvent) {
+    if (ocupado) return;
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && filas.length) {
       e.preventDefault();
       if (!abierto) return setAbierto(true);
@@ -139,8 +150,8 @@ export function Buscador() {
               ref={entrada} id="q" className="input input-plate" type="text" autoComplete="off" spellCheck={false} autoFocus
               placeholder="Ejemplo: 4821 KTR" role="combobox" aria-expanded={lista} aria-controls="resultados" aria-autocomplete="list"
               aria-activedescendant={lista ? `opcion-${activo}` : undefined} aria-describedby="q-estado q-falla" aria-invalid={falla ? true : undefined}
-              value={texto}
-              onChange={(e) => { setTexto(e.target.value); setElegida(null); programar(e.target.value); }}
+              value={texto} readOnly={ocupado}
+              onChange={(e) => { if (ocupado) return; setTexto(e.target.value); setElegida(null); programar(e.target.value); }}
               onKeyDown={alTeclear}
               onFocus={() => filas.length && !elegida && setAbierto(true)}
               onBlur={() => setAbierto(false)}
@@ -178,13 +189,14 @@ export function Buscador() {
         </div>
       </div>
 
-      <div>
+      <div className="s-veh">
         <div className="sec-head">
           <h2 className="sec">Vehículo</h2>
           <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
         </div>
-        <div className="veh" aria-live="polite" aria-atomic="true">{elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} /> : <Vacia />}</div>
+        <div className="veh" aria-live="polite" aria-atomic="true">{elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} /> : <Vacia />}</div>
       </div>
+      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} elegida={elegida} alNuevo={nuevoCobro} alOcupado={setOcupado} />
     </>
   );
 }
@@ -198,7 +210,7 @@ function Vacia() {
   );
 }
 
-function Ficha({ f, filas, alElegir }: { f: Fila; filas: Fila[]; alElegir: (f: Fila) => void }) {
+function Ficha({ f, filas, alElegir, ocupado }: { f: Fila; filas: Fila[]; alElegir: (f: Fila) => void; ocupado: boolean }) {
   const { homonimos, otrosVehiculos } = avisos(f, filas);
   const anterior = f.placa_historica && f.placa_coincidente ? formatearPlaca(f.placa_coincidente) : null;
   return (
@@ -228,7 +240,7 @@ function Ficha({ f, filas, alElegir }: { f: Fila; filas: Fila[]; alElegir: (f: F
           )}
           {otrosVehiculos.length > 0 && (
             <Aviso otros={otrosVehiculos.map((o) => (
-              <button key={o.vehiculo_id} type="button" className="btn" onClick={() => alElegir(o)}>{placaDe(o)}</button>
+              <button key={o.vehiculo_id} type="button" className="btn" disabled={ocupado} onClick={() => alElegir(o)}>{placaDe(o)}</button>
             ))}><b>Este titular tiene más vehículos en esta búsqueda: </b></Aviso>
           )}
         </div>
