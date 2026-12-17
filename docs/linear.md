@@ -162,15 +162,32 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 
 | Issue | Qué hace Anett |
 |---|---|
-| DEC-03 (SIS-117) | Conseguir el tarifario vigente y depurar con la contadora los ~104 conceptos (obsoletos, faltantes, precios) |
+| DEC-03 (SIS-117) | Definir con la contadora la estructura de los conceptos de cobro (tipos, quién los cobra, vigencias) e inventar precios para DEMO-01; sin precios reales |
 | DEC-06 (SIS-118) | Impresora (modelo, ancho, papel) y recibos reales impresos de hoja de ruta, ahorro y venta de materiales; formatos de arqueo |
 | DEC-14 (SIS-115) | Fecha de la devolución de ahorros 2026 y si quedan saldos pendientes al 28-dic |
-| COM-01 (SIS-23) | Validar que los recibos impresos por el sistema coinciden campo por campo con los de la contadora |
-| DEMO-01 (SIS-134) | Armar con datos ficticios pero realistas el juego de prueba: socios, vehículos, placas, líneas, conceptos y un día de cobros |
-| QA-03 (SIS-56) | Reunir el día real del 3-nov y validar que el sistema lo reproduce |
-| CAP-01 (SIS-47) | Preparar y conducir el día simulado con auxiliar y contadora |
-| IMP-01 (SIS-57) | Coordinar la UAT por milestone y las actas |
-| IMP-02 (SIS-111) | Manual de usuario y capacitación |
+| COM-01 (SIS-23) | Validar que los recibos impresos por el sistema (con datos ficticios) coinciden campo por campo con el formato de la contadora |
+| DEMO-01 (SIS-134) | Armar con datos ficticios pero realistas el juego de prueba, organizado por escenarios por funcionalidad: socios, vehículos, placas, líneas, conceptos y un día de cobros |
+| QA-03 (SIS-56) | Diseñar un día completo de operación con datos ficticios, calcular los totales esperados y validar que el sistema los reproduce |
+| CAP-01 (SIS-47) | Preparar y conducir el día simulado con datos ficticios con auxiliar y contadora |
+| IMP-01 (SIS-57) | Coordinar la UAT por milestone con datos ficticios y las actas |
+| IMP-02 (SIS-111) | Manual de usuario (con capítulo de puesta en marcha del sistema vacío) y capacitación, con ejemplos ficticios |
 
 MIG-01..06 (SIS-39, 40, 41, 42, 45, 55): canceladas el 10-dic (sistema nuevo, sin migración).
+
+## Reorientación a datos ficticios (15-dic-2026)
+
+Decisión del CTO: el sistema se entrega en 0 km, vacío; todo se prueba con datos ficticios (DEMO-01) y los datos reales los carga el sindicato con CFG-01.
+
+| Issue | Estado | Cambio |
+|---|---|---|
+| REP-05 (SIS-59) | Canceled | Sin corrida en paralelo, no hace falta |
+| QA-03 (SIS-56) | Backlog | Renombrado: día completo con datos ficticios |
+| CTB-03 (SIS-48) | Backlog | Función de apertura; el sindicato carga sus saldos |
+| ARQ-03 (SIS-30) | Backlog | Saldo inicial lo escribe el sindicato en CFG-01 |
+| NUM-01 (SIS-10) | Done | Solo título y descripción: número inicial configurable |
+| CTB-01 (SIS-7), CTB-07 (SIS-132) | sin cambio de estado | Importación probada con archivo ficticio; cambio de versión del plan sin plan v0 |
+| DEC-01 (SIS-125), DEC-02 (SIS-126), DEC-03 (SIS-117), DEC-17 (SIS-127) | sin cambio de estado | Piden solo reglas y formatos |
+| KAR-02 (SIS-54), KAR-03 (SIS-58) | Backlog | Sin dependencia de MIG-03; prueba con datos ficticios |
+| AHO-03 (SIS-68), BAN-02 (SIS-75) | Backlog | Prueba con datos ficticios |
+| IMP-01 (SIS-57), IMP-02 (SIS-111), CAP-01 (SIS-47), COM-01 (SIS-23), DEMO-01 (SIS-134), CFG-01 (SIS-135) | sin cambio de estado | Datos ficticios; DEMO-01 es el lugar central |
 

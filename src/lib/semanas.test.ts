@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { alternar, intentoCobro, marcarPendientes, seleccionInicial, type Entrada, type Semana } from "./semanas.ts";
+
+const s = (n: number, lunes: string, extra: Partial<Semana> = {}): Semana => ({ lunes, gestion: 2026, semana: n, actual: false, recibo: null, pagada_el: null, ...extra });
+const semanas = [s(49, "2026-11-30", { recibo: "HR 000001" }), s(50, "2026-12-07"), s(51, "2026-12-14", { actual: true }), s(52, "2026-12-21")];
+
+test("la semana actual se preselecciona si está impaga", () => {
+  assert.deepEqual([...seleccionInicial(semanas, true)], ["2026-12-14"]);
+  const pagada = semanas.map((x) => (x.actual ? { ...x, recibo: "HR 000009" } : x));
+  assert.equal(seleccionInicial(pagada, true).size, 0);
+  assert.equal(seleccionInicial(semanas, false).size, 0);
+});
+
+test("una semana pagada no se alterna; una pendiente sí; sin permiso nada", () => {
+  const vacio = new Set<string>();
+  assert.equal(alternar(vacio, semanas[0], true).size, 0);
+  const una = alternar(vacio, semanas[1], true);
+  assert.deepEqual([...una], ["2026-12-07"]);
+  assert.equal(alternar(una, semanas[1], true).size, 0);
+  assert.equal(alternar(vacio, semanas[1], false).size, 0);
+});
+
+test("P marca las pendientes hasta la actual, no las pagadas ni la siguiente", () => {
+  assert.deepEqual([...marcarPendientes(semanas, true)].sort(), ["2026-12-07", "2026-12-14"]);
+  assert.equal(marcarPendientes(semanas, false).size, 0);
+});
+
+const base: Entrada = { efectivoTexto: "200", efectivo: 20000, total: 19000, nSemanas: 2, ahorroValido: true, puedeCobrar: true };
+test("Enter con efectivo vacío no cobra", () => {
+  assert.equal(intentoCobro({ ...base, efectivoTexto: "", efectivo: null }), "pedir_efectivo");
+  assert.equal(intentoCobro({ ...base, efectivoTexto: "   ", efectivo: null }), "pedir_efectivo");
+});
+test("cobra solo con efectivo explícito >= total", () => {
+  assert.equal(intentoCobro(base), "cobrar");
+  assert.equal(intentoCobro({ ...base, efectivoTexto: "190", efectivo: 19000 }), "cobrar");
+  assert.equal(intentoCobro({ ...base, efectivoTexto: "180", efectivo: 18000 }), "insuficiente");
+  assert.equal(intentoCobro({ ...base, efectivoTexto: "abc", efectivo: null }), "efectivo_invalido");
+  assert.equal(intentoCobro({ ...base, nSemanas: 0 }), "nada");
+  assert.equal(intentoCobro({ ...base, puedeCobrar: false }), "nada");
+  assert.equal(intentoCobro({ ...base, ahorroValido: false }), "ahorro_invalido");
+});

@@ -1,0 +1,38 @@
+export type Fila = {
+  persona_id: string;
+  persona_codigo: string;
+  nombre: string;
+  documento_enmascarado: string | null; // null para AUX
+  es_socio: boolean;
+  vehiculo_id: string | null;
+  vehiculo_codigo: string | null;
+  linea: string | null;
+  modalidad: string | null;
+  baja_fecha: string | null;
+  placa_actual: string | null;
+  placa_coincidente: string | null;
+  placa_historica: boolean | null;
+  coincidencia: string;
+};
+
+export const MAX_FILAS = 30; // la función devuelve hasta 31: la 31 solo avisa que hay más
+
+// "4821KTR" -> "4821 KTR"
+export const formatearPlaca = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
+
+// "2025-06-30" -> "30/06/2025", sin pasar por Date (evita desfases de zona horaria)
+export const formatearFecha = (iso: string) => iso.split("-").reverse().join("/");
+
+const clave = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+// Avisos solo con las filas que la búsqueda devolvió: no se consulta nada más.
+export function avisos(elegida: Fila, filas: Fila[]) {
+  const homonimos = new Map<string, Fila>();
+  for (const f of filas) {
+    if (f.persona_id !== elegida.persona_id && clave(f.nombre) === clave(elegida.nombre) && !homonimos.has(f.persona_id)) homonimos.set(f.persona_id, f);
+  }
+  const otrosVehiculos = filas.filter(
+    (f) => f.persona_id === elegida.persona_id && f.vehiculo_id !== null && f.vehiculo_id !== elegida.vehiculo_id && !f.baja_fecha,
+  );
+  return { homonimos: [...homonimos.values()], otrosVehiculos };
+}

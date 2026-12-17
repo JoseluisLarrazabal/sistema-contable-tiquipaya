@@ -1,0 +1,129 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { AJUSTE_CERO, LIMITE_AJUSTE_MM, camposHR, dosDecimales, parsearAjuste, partesFecha, type Ajuste, type ReciboImpreso } from "@/lib/impresion";
+import { montoEnLetras } from "@/lib/letras";
+
+// Calibración por puesto: desplazamiento x/y en mm, en localStorage.
+const CLAVE = "impresion:ajuste";
+const EVENTO = "impresion:ajuste";
+const suscribir = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  window.addEventListener(EVENTO, cb);
+  return () => { window.removeEventListener("storage", cb); window.removeEventListener(EVENTO, cb); };
+};
+const leer = () => { try { return localStorage.getItem(CLAVE) ?? ""; } catch { return ""; } };
+
+export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
+  const raw = useSyncExternalStore(suscribir, leer, () => "");
+  const guardar = (a: Ajuste) => {
+    try { localStorage.setItem(CLAVE, JSON.stringify(a)); } catch { /* sin almacenamiento: vale solo para esta impresión */ }
+    window.dispatchEvent(new Event(EVENTO));
+  };
+  return [parsearAjuste(raw), guardar];
+}
+
+// Un recibo por hoja carta. Se pinta en el body (portal) y solo se ve al imprimir: la pantalla del cajero queda oculta con @media print.
+export function RecibosImpresos({ recibos, ajuste }: { recibos: ReciboImpreso[]; ajuste: Ajuste }) {
+  return createPortal(
+    <div className="print-root" aria-hidden="true">
+      {recibos.map((r, i) => (
+        <section className="pag" key={`${r.operacion_id}-${i}`}>
+          <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
+            {r.serie === "HR" ? <HojaRuta r={r} /> : <Ahorro r={r} />}
+            {(r.anulado || r.copia) && <div className={`sello ${r.serie === "HR" ? "sello-hr" : "sello-ah"}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
+          </div>
+        </section>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+function HojaRuta({ r }: { r: ReciboImpreso }) {
+  return (
+    <>
+      {camposHR(r).map((c, i) => (
+        <span key={i} className={["t", c.serif && "serif", c.normal && "n", c.girado && "g"].filter(Boolean).join(" ")}
+          style={{ left: `${c.x}pt`, top: `${c.y}pt`, fontSize: `${c.s}pt` }}>{c.t}</span>
+      ))}
+    </>
+  );
+}
+
+const T = ({ x, y, s = 8, b, children }: { x: number; y: number; s?: number; b?: boolean; children: React.ReactNode }) => (
+  <span className={b ? "t" : "t n"} style={{ left: `${x}pt`, top: `${y}pt`, fontSize: `${s}pt` }}>{children}</span>
+);
+const R = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => <i className="caja" style={{ left: `${x}pt`, top: `${y}pt`, width: `${w}pt`, height: `${h}pt` }} />;
+
+// Entero si es entero; si no, sin ceros de más y sin perder decimales (la columna guarda hasta 4).
+const cantidadCorta = (n: number) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4))));
+// El render no puede lanzar: la BD ya rechaza los totales fuera de rango antes de registrar la impresión.
+const letras = (n: number) => { try { return montoEnLetras(n); } catch { return ""; } };
+
+const LUGAR = "Tiquipaya"; // pendiente: configurable por organización
+
+function Ahorro({ r }: { r: ReciboImpreso }) {
+  const f = partesFecha(r.fecha);
+  return (
+    <>
+      {/* El logo del Sindicato va en (66, 12), ≈ 200 x 120 pt: configurable más adelante, no está en el repositorio. */}
+      <R x={390} y={38} w={192} h={20} />
+      <T x={395} y={43} b>RECIBO N°</T><T x={450} y={43} s={9} b>{r.numero_texto}</T>
+      <T x={229} y={59} s={11} b>RECIBO-COBRO</T>
+      <T x={438} y={77}>Semana</T><T x={480} y={77} b>{r.semana}</T>
+      <R x={26} y={90} w={556} h={40} />
+      <T x={50} y={101}>Lugar y Fecha :</T><T x={132} y={101}>{LUGAR}, {f.larga}</T>
+      <T x={390} y={95}>{r.hora}</T><T x={420} y={95}>Linea:</T><T x={450} y={95} b>{r.linea ?? ""}</T>
+      <T x={50} y={113}>Señor(es) :</T><T x={132} y={113} b>{(r.titular ?? "").toUpperCase()}</T>
+      <T x={420} y={113}>Placa</T><T x={450} y={113} b>{r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : ""}</T>
+      <R x={26} y={132} w={556} h={54} />
+      <i className="linea-h" style={{ left: "26pt", top: "148pt", width: "556pt" }} />
+      {[104, 398, 456, 512].map((x) => <i key={x} className="linea-v" style={{ left: `${x}pt`, top: "132pt", height: "54pt" }} />)}
+      <T x={35} y={136}>Codigo</T><T x={126} y={136}>Descripciòn</T><T x={402} y={136}>Canti</T><T x={462} y={136}>P.Unit</T><T x={516} y={136}>Importe Bs.</T>
+      <T x={30} y={152}>{r.concepto_codigo}</T><T x={108} y={152}>{r.concepto_nombre.toUpperCase()}</T>
+      <T x={410} y={152}>{cantidadCorta(r.cantidad)}</T><T x={488} y={152}>{dosDecimales(r.precio)}</T><T x={554} y={152}>{dosDecimales(r.importe)}</T>
+      <T x={35} y={198} b>Son:</T><T x={60} y={198} b>{letras(r.total)}</T>
+      <R x={424} y={192} w={158} h={40} />
+      <i className="linea-h" style={{ left: "424pt", top: "211pt", width: "158pt" }} />
+      <T x={428} y={198}>T. PARCIAL</T><T x={560} y={198}>{dosDecimales(r.total)}</T>
+      <T x={428} y={217} b>TOTAL</T><T x={558} y={217} b>{dosDecimales(r.total)}</T>
+    </>
+  );
+}
+
+
+export function DialogoAjuste({ abierto, alCerrar, ajuste, alGuardar }: { abierto: boolean; alCerrar: () => void; ajuste: Ajuste; alGuardar: (a: Ajuste) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [x, setX] = useState(String(ajuste.x));
+  const [y, setY] = useState(String(ajuste.y));
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (abierto && !d.open) d.showModal();
+    if (!abierto && d.open) d.close();
+  }, [abierto]);
+  const num = (t: string) => (t.trim() !== "" && Number.isFinite(Number(t)) && Math.abs(Number(t)) <= LIMITE_AJUSTE_MM ? Number(t) : null);
+  const nx = num(x.replace(",", "."));
+  const ny = num(y.replace(",", "."));
+  const valido = nx !== null && ny !== null;
+  return (
+    <dialog ref={ref} className="dlg-ajuste" onClose={alCerrar} aria-labelledby="ajuste-t">
+      <form method="dialog" onSubmit={(e) => { e.preventDefault(); if (valido) { alGuardar({ x: nx, y: ny }); alCerrar(); } }}>
+        <h2 id="ajuste-t" className="sec">Ajustar impresión</h2>
+        <p className="hint">Desplaza todo lo impreso en este puesto, en milímetros. Positivo: a la derecha y hacia abajo. Se guarda en este navegador.</p>
+        <div className="field"><label htmlFor="aj-x">Horizontal (mm)</label>
+          <input id="aj-x" className="input num" inputMode="decimal" autoComplete="off" value={x} onChange={(e) => setX(e.target.value)} aria-invalid={nx === null || undefined} /></div>
+        <div className="field"><label htmlFor="aj-y">Vertical (mm)</label>
+          <input id="aj-y" className="input num" inputMode="decimal" autoComplete="off" value={y} onChange={(e) => setY(e.target.value)} aria-invalid={ny === null || undefined} /></div>
+        {!valido && <p className="err" role="alert">Escribe números entre -{LIMITE_AJUSTE_MM} y {LIMITE_AJUSTE_MM}.</p>}
+        <div className="dlg-botones">
+          <button type="button" className="btn" onClick={() => { setX(String(AJUSTE_CERO.x)); setY(String(AJUSTE_CERO.y)); }}>Restablecer</button>
+          <button type="button" className="btn" onClick={alCerrar}>Cancelar</button>
+          <button type="submit" className="btn btn-primary" disabled={!valido}>Guardar</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
