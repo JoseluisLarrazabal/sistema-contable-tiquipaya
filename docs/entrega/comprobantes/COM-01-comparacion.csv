@@ -1,0 +1,17 @@
+campo,hoja_ruta_esperado,ahorro_esperado,venta_materiales_esperado,hoja_ruta_sistema,ahorro_sistema,venta_materiales_sistema,formato_esperado,formato_obtenido,diferencia,severidad,estado
+linea,Si,Si,Si,Si,Si,No,Formato de la contadora (linea visible en cabecera y talon),AUX-06 imprime linea en HR y AH; venta de materiales aun no implementada,,Media,Cumple en HR/AH; falta materiales
+placa,Si,Si,Si,Si,Si,No,Formato de la contadora,AUX-06 imprime placa en HR y AH,,Media,Cumple en HR/AH; falta materiales
+semana,Si,Si,No,Si,Si,No,Formato de la contadora,AUX-06 imprime semana en HR y AH,,Baja,Cumple
+codigo,No,Si,Si,No,Si,No,Formato de la contadora,AUX-06 imprime codigo del concepto en AH,,Media,Cumple en AH; falta materiales
+descripcion,No,Si,Si,No,Si,No,Formato de la contadora,AUX-06 imprime descripcion (nombre del concepto) en AH,,Media,Cumple en AH; falta materiales
+cantidad,No,Si,Si,No,Si,No,Formato de la contadora,AUX-06 imprime cantidad en AH,,Media,Cumple en AH; falta materiales
+precio,No,Si,Si,No,Si,No,Formato de la contadora (P.Unit),AUX-06 imprime precio unitario en AH,,Media,Cumple en AH; falta materiales
+importe,Si,Si,Si,Si,Si,No,Formato de la contadora,AUX-06 imprime importe en HR y AH,,Media,Cumple en HR/AH; falta materiales
+monto_letras,No,Si,Si,No,Si,No,"Son: ... 00/100 Bs",AUX-06 imprime monto en letras en AH,,Media,Cumple en AH; falta materiales
+firmas,No,No,Si,No,No,No,"RECIBI CONFORME / Entregado por / Autorizado por",AUX-06 no implementa venta de materiales,,Media,Falta modulo AUX-04/INV-02
+hora,Si,Si,Si,Si,Si,No,Formato de la contadora,AUX-06 imprime hora en HR y AH,,Baja,Cumple en HR/AH; falta materiales
+usuario,No,No,No,No,No,No,Requerido por COM-01,No figura en ReciboImpreso ni en los componentes de impresion,El recibo no muestra quien lo emitio/imprimio,Alta,Falta
+origen,No,No,No,No,No,No,Requerido por COM-01,No figura en ReciboImpreso ni en los componentes de impresion,El recibo no muestra el origen,Alta,Falta
+reimpresion_copia,No,No,No,Si,Si,No,Requerido por AUX-06/COM-01,AUX-06 marca COPIA en reimpresion y ANULADO si anulado (sello en HR y AH),,Baja,Cumple
+ticket_termico,Si,Si,Si,No,No,No,"Ticket termico 8 cm (DEC-06) con ancho e impresora por confirmar",AUX-06 usa hoja carta (612 x 792 pt) con posiciones absolutas; modo termico sin implementar,No hay formato de ticket termico ni modelo de impresora confirmado,Alta,Falta / pendiente DEC-06
+depende_rol,No,No,No,No,No,No,Recibo imprimible desde ventanilla por rol habilitado,AUX-06 implementa impresion y reimpresion para ADM/CON/AUX; falta probar en navegador con impresora real,,Media,Pendiente prueba en navegador

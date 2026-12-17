@@ -1,0 +1,11 @@
+tipo_cobro,concepto_ficticio_demo,precio_ficticio_demo,variable_por_importe,depende_de_linea,depende_de_vehiculo,precio_por_vigencia,lo_cobra_aux,regla
+Hoja de ruta,HOJA,86.40 hasta 2026-06-30; 91.20 desde 2026-07-01,No,No,No,Si,Si (siempre con importe de tarifa),"Precio fijo por semana ISO; una hoja = una operación = un recibo HR; no se cobra la misma semana dos veces"
+Frecuencia radio movil,FRECUENCIA,31.50,No,No,No,Si,Si (siempre con importe de tarifa),Precio fijo por unidad; serie MV
+Reposicion de material,REPOSICION,17.25,No,No,No,Si,Si (siempre con importe de tarifa),"Precio fijo por unidad; material exige costo_unitario en la linea; serie MV"
+Panter,PANTER,44.60,No,No,No,Si,Si (siempre con importe de tarifa),"Precio fijo por unidad; material exige costo_unitario en la linea; serie MV"
+Letrero,LETRERO,66.30,No,No,No,Si,Si (siempre con importe de tarifa),"Precio fijo por unidad; material exige costo_unitario en la linea; serie MV"
+Ahorro,AHORRO,15.00 (importe ficticio de la demo),Si,No,No,No,"No lo cobra sola; junto a la hoja lo registran ADM, CON o AUX","Pasivo individual del socio; importe variable; recibo AH separado; AUX solo puede registrarlo dentro del cobro de hoja"
+Alquiler,ALQUILER,60.00 (importe ficticio de la demo),Si,No,No,No,No (solo ADM y CON),Ingreso libre; el importe lo pone quien registra; exige persona
+Egresos,EGRESO,40.00 (importe ficticio de la demo),Si,No,No,No,No (solo ADM y CON),"Salida de caja con beneficiario, concepto y respaldo; serie EG"
+Afiliacion y cuotas,AFILIACION (no cargado en la demo),Variable o fijo segun configuracion,No,No,No,Si,No (solo ADM y CON),Se define por vigencia en CFG-01; no se cargan precios reales
+Otros ingresos de contadora,ALQUILER u otro,Variable,No,No,No,No,No (solo ADM y CON),Cada concepto se clasifica con su regla contable; puede ser fijo o libre

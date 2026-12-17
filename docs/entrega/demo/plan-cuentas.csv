@@ -1,0 +1,15 @@
+codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,activa
+1,Activo,deudora,activo,FALSE,FALSE,BOB,TRUE
+11,Caja ingresos Bs,deudora,activo,TRUE,FALSE,BOB,TRUE
+12,Caja ahorro Bs,deudora,activo,TRUE,FALSE,BOB,TRUE
+13,Caja ingresos USD,deudora,activo,TRUE,FALSE,USD,TRUE
+14,Inventario,deudora,activo,TRUE,FALSE,BOB,TRUE
+15,Caja ahorro USD,deudora,activo,TRUE,FALSE,USD,TRUE
+2,Pasivo,acreedora,pasivo,FALSE,FALSE,BOB,TRUE
+21,Ahorro de afiliados,acreedora,pasivo,TRUE,TRUE,BOB,TRUE
+4,Ingresos,acreedora,ingreso,FALSE,FALSE,BOB,TRUE
+41,Ingreso hojas,acreedora,ingreso,TRUE,FALSE,BOB,TRUE
+42,Ingreso material,acreedora,ingreso,TRUE,FALSE,BOB,TRUE
+5,Gastos,deudora,gasto,FALSE,FALSE,BOB,TRUE
+51,Gasto,deudora,gasto,TRUE,FALSE,BOB,TRUE
+52,Costo de ventas,deudora,gasto,TRUE,FALSE,BOB,TRUE

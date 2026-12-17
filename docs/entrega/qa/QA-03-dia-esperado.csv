@@ -1,0 +1,12 @@
+id,operacion,caja,rol,concepto,serie,cantidad,precio_unitario_esperado,importe_esperado,resultado_obtenido,coincide
+1,Cobro de hoja de ruta semana 1 (DEMO-VEH-0001),ING,AUX,HOJA,HR,1,91.20,91.20,,
+2,Cobro de hoja de ruta semana 2 (DEMO-VEH-0001),ING,AUX,HOJA,HR,1,91.20,91.20,,
+3,Cobro de hoja de ruta semana 3 (DEMO-VEH-0001),ING,AUX,HOJA,HR,1,91.20,91.20,,
+4,Cobro de hoja de ruta semana 4 (DEMO-VEH-0001),ING,AUX,HOJA,HR,1,91.20,91.20,,
+5,Cobro de ahorro junto a la hoja (DEMO-VEH-0001),AHO,AUX,AHORRO,AH,1,15.00,15.00,,
+6,Cobro de hoja de ruta (DEMO-VEH-0002),ING,AUX,HOJA,HR,1,91.20,91.20,,
+7,Frecuencia radio movil (DEMO-VEH-0002),ING,CON,FRECUENCIA,MV,1,31.50,31.50,,
+8,Reposicion de material (DEMO-VEH-0003),ING,CON,REPOSICION,MV,1,17.25,17.25,,
+9,Venta de 2 panter (DEMO-VEH-0003),ING,CON,PANTER,MV,2,44.60,89.20,,
+10,Alquiler libre,ING,CON,ALQUILER,MV,1,60.00,60.00,,
+11,Egreso a proveedor,ING,CON,EGRESO,EG,1,40.00,-40.00,,
