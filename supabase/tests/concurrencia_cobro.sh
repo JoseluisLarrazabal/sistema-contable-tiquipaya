@@ -41,7 +41,7 @@ limpiar() {
     alter table app.vehiculo_placa enable always trigger historia; alter table app.titularidad enable always trigger historia;
     alter table app.persona enable always trigger no_borrar; alter table app.vehiculo enable always trigger no_borrar;
     delete from app.regla_linea where org_id = '$ORG'; delete from app.regla_contable where org_id = '$ORG';
-    delete from app.tarifa where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG'; delete from app.caja where org_id = '$ORG';
+    delete from app.gestion_hojas where org_id = '$ORG'; delete from app.tarifa where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG'; delete from app.caja where org_id = '$ORG';
     update app.plan_cuentas set vigente_desde = null, activado_por = null where org_id = '$ORG';
     delete from app.cuenta where org_id = '$ORG'; delete from app.plan_cuentas where org_id = '$ORG';
     delete from app.serie where org_id = '$ORG';
@@ -110,7 +110,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','cob-adm@test.local'), (
       select public.guardar_regla('AHORRO','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"21\",\"importe\":\"total\",\"persona\":true}]');
       select public.fijar_uso_concepto('hoja','HOJA'); select public.fijar_uso_concepto('ahorro','AHORRO');" >/dev/null
 HOY=$(q -c "select app.hoy('$ORG')")
-CUR=$(q -c "select ('$HOY'::date - (extract(isodow from '$HOY'::date)::int - 1))")
+CUR=$(q -c "select lunes from app.semanas_cobrables('$ORG', '$HOY') where actual")
 
 # ---------------------------------------------------------------- (a) doble clic: la misma clave en paralelo
 sesion a1 "$(cobro $AUX1 1 1 $CUR null 90 3)"
@@ -237,6 +237,15 @@ wait
 comprobar "(f) ambos terminan bien" "ok ok" "$(cat "$OUT/f1.res") $(cat "$OUT/f2.res")"
 cat "$OUT"/f?.err | grep -qi 'deadlock' && fallo "(f) hubo deadlock" || ok "(f) sin deadlock"
 comprobar "(f) el cobro tiene su hoja y su ahorro, y el registro agrupado sus dos operaciones" "2/2" "$(n_ops 30)/$(n_ops 31)"
+# ---------------------------------------------------------------- (g) calendario operativo: configurar la gestión espera a un cobro en curso
+# g1 cobra (retiene el candado compartido del calendario durante la pausa); g2 (ADM) configura una gestión lejana con su inicio por defecto y espera.
+sesion g1 "$(cobro $AUX1 40 6 "$(q -c "select ('$CUR'::date + 7)")" null 90 3)"
+esperar_sleep "$(clave 40)"
+sesion g2 "begin; set local role authenticated; $(jwt $ADM) select public.configurar_gestion_hojas(2150, '$(q -c "select app.inicio_gestion('$ORG', 2150)")'); commit;"
+esperar_bloqueo "configurar_gestion_hojas" && ok "(g) configurar el calendario espera al cobro en curso" || fallo "(g) configurar no esperó"
+wait
+comprobar "(g) ambos terminan bien" "ok ok" "$(cat "$OUT/g1.res") $(cat "$OUT/g2.res")"
+comprobar "(g) el cobro existe y la gestión quedó configurada" "1/1" "$(n_ops 40)/$(q -c "select count(*) from app.gestion_hojas where org_id = '$ORG' and gestion = 2150")"
 comprobar "(final) caja = mayor" "" "$(cuadre)"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi

@@ -28,7 +28,7 @@ grant select on h to authenticated;
 create function pg_temp.hoy() returns date language sql as $$ select d from h $$;
 create function pg_temp.err(p text) returns text language plpgsql as $$
 begin execute p; return 'ok'; exception when others then return sqlstate || ': ' || sqlerrm; end $$;
-create temp table sem as select * from app.semanas_cobrables(pg_temp.hoy());
+create temp table sem as select * from app.semanas_cobrables('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy());
 grant select on sem to authenticated;
 create function pg_temp.nimp(p uuid) returns int language sql security definer as $$ select count(*)::int from app.impresion where operacion_id = p $$;
 create function pg_temp.quien(p uuid) returns uuid language sql security definer as $$ select impreso_por from app.impresion where operacion_id = p limit 1 $$;

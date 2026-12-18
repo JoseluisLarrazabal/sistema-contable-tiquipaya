@@ -146,9 +146,11 @@ where o.nombre = 'SMTT (desarrollo)'
   perform public.guardar_regla('AHORRO', 'entrada', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
 
-  -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual, si caen en el mismo año ISO (a inicios de año no hay gestión anterior que cobrar).
-  select coalesce(array_agg(d order by d), '{}') into v_prev
-  from unnest(array[v_lunes - 14, v_lunes - 7]) d where extract(isoyear from d) = extract(isoyear from v_lunes);
+  -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual, si son de la gestión operativa en curso (a inicios de gestión no hay más que cobrar).
+  reset role;
+  select coalesce(array_agg(s.lunes order by s.lunes), '{}') into v_prev
+  from app.semanas_cobrables(v_org, v_hoy) s where s.lunes >= v_lunes - 14 and s.lunes < v_lunes;
+  set local role authenticated;
   if cardinality(v_prev) > 0 then
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
     perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000001', v_veh, v_prev, null, 90 * cardinality(v_prev));
