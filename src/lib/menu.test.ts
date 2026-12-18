@@ -20,6 +20,6 @@ test("ADM ve todo y Autorizaciones va al final", () => {
   assert.equal(n.at(-1), "Autorizaciones");
 });
 
-test("solo Cobrar y Socios y vehículos tienen ruta", () => {
-  assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Socios y vehículos"]);
+test("solo Cobrar, Cajas y arqueo y Socios y vehículos tienen ruta", () => {
+  assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Cajas y arqueo", "Socios y vehículos"]);
 });
