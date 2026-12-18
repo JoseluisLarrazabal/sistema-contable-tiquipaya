@@ -6,11 +6,11 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 | | |
 |---|---|
-| Hito activo | M0 Fundaciones (era 9–12 dic) |
-| Plan | [`plan-implementacion.md`](plan-implementacion.md) · activo: [`plan-motor-contable.md`](plan-motor-contable.md) (CTB-02) |
+| Hito activo | Entrega completa de P1 el 28-dic |
+| Plan | [`plan-28-dic.md`](plan-28-dic.md) (activo) · [`plan-implementacion.md`](plan-implementacion.md) (general) |
 | Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13), CTB-02a (PR #14), CTB-02b (PR #15), UI-01 (PR #16), CAT-01 (PR #17), AUX-01 base de datos (PR #18). AUX-01 pantalla de cobro (PR #19). AUX-06 impresión (PR #20). Pantalla de socios y vehículos (PR #23). La caja diaria con saldo por caja va en el PR que trae esta línea. En curso: egresos OPE-02 (`feat/ope-02-egresos`, [`plan-egresos.md`](plan-egresos.md)), calendario operativo de hojas (`feat/calendario-operativo`, [`plan-calendario-operativo.md`](plan-calendario-operativo.md)) y configuración inicial CFG-01 (`feat/cfg-01-configuracion`, [`plan-configuracion-inicial.md`](plan-configuracion-inicial.md)). Avance: 54 de 166 puntos del MVP (33 %) |
-| Rama | `feat/caj-caja-diaria` (caja diaria, plan en [`plan-caja-diaria.md`](plan-caja-diaria.md)) |
-| Siguiente paso concreto | Orden hasta el 28-dic según la entrega 02 de la contadora ([`fuentes/respuestas-contadora-2026-12-17.md`](fuentes/respuestas-contadora-2026-12-17.md), en la rama del calendario): (1) egresos y pagos por concepto; (2) calendario operativo (semana 1 de 2027 = 28-dic-2026); (3) frecuencias radiomóvil semanal y volqueta anual; (4) recibo AH en ticket térmico de 8 cm; (5) correlativos anuales antes del 1-ene; (6) CFG-01 (a: lista y catálogos; b: conceptos, reglas y tarifas; c: usuarios y plan de cuentas); (7) apertura y arqueo, anulación del mismo día, 4 reportes, respaldo. Calibrar la impresión HR cuando llegue el formulario en blanco. Anett: PR #22 con cambios pedidos (scripts fuera, DEC-14, entrega 02). **Sistema nuevo, entrega 0 km, corte directo el 28-dic.** |
+| Rama | Una por bloque; ver el siguiente paso |
+| Siguiente paso concreto | Seguir [`plan-28-dic.md`](plan-28-dic.md). Primero: cerrar y mergear `feat/calendario-operativo`, `feat/cfg-01-configuracion` y `feat/ope-02-egresos`, en ese orden (las tres están en corrección tras la revisión Opus). Egresos reescribe `imprimir_recibos` sobre la versión del calendario |
 
 ## Estado actual
 
@@ -75,6 +75,9 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 18-dic-2026 | Caja diaria: saldo por caja desde la vista `security_invoker` `app.caja_movimiento` (no funciones por fila con `SET search_path`: 894 ms → 14,5 ms con 30 mil operaciones); anulaciones de días anteriores en columna aparte; usuario mostrado por correo | Dirección técnica, tras review Opus |
 | 18-dic-2026 | La devolución de ahorros 2026 (28–31-dic) se hace desde el sistema actual: el nuevo arranca en 0 km sin saldos de ahorro; AHO-03 queda en enero. Si la contadora espera hacerlo desde el sistema nuevo, decide el CTO | Dirección técnica (respuesta a DEC-14 de Anett) |
 | 18-dic-2026 | El CEO entregó su plan de cuentas V1.0 (262 cuentas). Se adopta como base y reemplaza el borrador propio. V1.1 = V1.0 con 6 códigos cambiados (chocaban con códigos viejos de otro significado), 2 cuentas nuevas en $us y la caja de ahorro activa. Importa y activa en una base local. Falta la contadora (DEC-24 a DEC-26, asignados a Anett). Pendiente en el motor, antes del primer asiento de hojas en producción: reparto por fondo (CC-01) y concepto propio para la nivelación | CTO (pidió revisar y corregir) / dirección técnica (correcciones) |
+| 18-dic-2026 | El 28-dic se entrega el alcance completo de P1, sin recorte. Dirección técnica advirtió que el plazo también depende de terceros (producción, respuestas de la contadora, prueba y capacitación) | CTO |
+| 18-dic-2026 | Egresos sin retenciones: la contadora confirmó que no las hacen. Salen de la pantalla y de `registrar_egreso`; el motor conserva la capacidad | Dirección técnica |
+| 18-dic-2026 | Anett consulta a la contadora en el grupo de WhatsApp y también por medio del CEO | CTO |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
