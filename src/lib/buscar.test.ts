@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { avisos, enmascarar, formatearFecha, formatearPlaca, type Fila } from "./buscar.ts";
+import { avisos, enmascarar, formatearFecha, formatearPlaca, prepararFilas, type Fila } from "./buscar.ts";
 
 const fila = (o: Partial<Fila>): Fila => ({
   persona_id: "p1", persona_codigo: "PER-1", nombre: "Juan Mamani Quispe", documento_enmascarado: null, es_socio: true,
@@ -47,4 +47,13 @@ test("enmascarar deja solo los últimos 3 caracteres", () => {
   assert.equal(enmascarar("123"), "***");
   assert.equal(enmascarar("12"), "**");
   assert.equal(enmascarar(""), "");
+});
+
+test("hayMas sale de las filas crudas aunque al quitar repetidas queden menos de 30", () => {
+  const crudas = Array.from({ length: 31 }, (_, i) => fila({ persona_id: `p${i % 10}`, vehiculo_id: `v${i}` }));
+  const r = prepararFilas(crudas, true);
+  assert.equal(r.filas.length, 10);
+  assert.equal(r.hayMas, true);
+  assert.equal(prepararFilas(crudas.slice(0, 30), false).hayMas, false);
+  assert.equal(prepararFilas(crudas, false).filas.length, 30);
 });

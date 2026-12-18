@@ -1,13 +1,13 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { crearCliente } from "@/lib/supabase/server";
 import { exigirRol } from "@/lib/sesion";
 import { MENSAJE_GENERICO, mensajeDeError } from "@/lib/errores";
 import { fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
-export type Estado = { ok?: string; error?: string };
+// ir: el cliente navega ahí (router.push) en vez de redirect() desde la acción, que su try/catch vería como fallo.
+export type Estado = { ok?: string; error?: string; ir?: string };
 type Resultado = { ok: string; ir?: string };
 
 // Cada acción se autoriza sola (el proxy no cubre las Server Actions) y valida la forma de la entrada; las reglas de negocio las decide la BD.
@@ -32,8 +32,7 @@ function accion(hacer: (f: FormData, rpc: (nombre: string, args: Record<string, 
       return { error: MENSAJE_GENERICO };
     }
     revalidatePath("/socios", "layout");
-    if (r.ir) redirect(r.ir);
-    return { ok: r.ok };
+    return r;
   };
 }
 

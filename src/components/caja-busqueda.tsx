@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Icono } from "@/components/icono";
-import { formatearPlaca, MAX_FILAS, placaDe, type Fila } from "@/lib/buscar";
+import { formatearPlaca, MAX_FILAS, placaDe, prepararFilas, type Fila } from "@/lib/buscar";
 import { salir } from "@/lib/acciones-sesion";
 import { buscarSocios } from "@/lib/acciones-busqueda";
 
@@ -59,9 +59,9 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
       setAbierto(false);
       return;
     }
-    const todas = unaPorPersona ? r.filas.filter((f, i) => r.filas.findIndex((g) => g.persona_id === f.persona_id) === i) : r.filas;
-    setHayMas(todas.length > MAX_FILAS);
-    poner(todas.slice(0, MAX_FILAS));
+    const { filas: todas, hayMas: mas } = prepararFilas(r.filas, unaPorPersona);
+    setHayMas(mas);
+    poner(todas);
     setActivo(0);
     setAbierto(todas.length > 0);
     setEstado("ok");

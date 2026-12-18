@@ -40,3 +40,9 @@ export function avisos(elegida: Fila, filas: Fila[]) {
 
 // "1234567" -> "****567": en listas y fichas el documento nunca sale completo; solo el formulario de edición lo muestra.
 export const enmascarar = (d: string) => (d.length > 3 ? "*".repeat(d.length - 3) + d.slice(-3) : "*".repeat(d.length));
+
+// hayMas se mide con las filas crudas: la función devuelve MAX_FILAS + 1 para avisar el corte, aunque luego se quiten repetidas.
+export function prepararFilas(crudas: Fila[], unaPorPersona: boolean) {
+  const filas = unaPorPersona ? crudas.filter((f, i) => crudas.findIndex((g) => g.persona_id === f.persona_id) === i) : crudas;
+  return { filas: filas.slice(0, MAX_FILAS), hayMas: crudas.length > MAX_FILAS };
+}
