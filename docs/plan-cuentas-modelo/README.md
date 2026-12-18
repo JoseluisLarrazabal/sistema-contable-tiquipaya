@@ -1,44 +1,33 @@
-# Plan de cuentas modelo (DEC-01)
+# Plan de cuentas modelo V1.1 (DEC-01)
 
-Propuesta de QUIVO para el Sindicato Mixto de Transportistas Tiquipaya. La contadora la revisa y la importa en el sistema vacío (0 km) desde la pantalla de importación. No hay migración del plan anterior.
-Datos de ejemplo del sistema, sin saldos ni datos personales.
+Plan de cuentas propuesto por QUIVO para el sindicato: propuesta V1.0 del CEO (18-dic-2026) con las correcciones de dirección técnica. La contadora lo revisa y se importa en el sistema vacío. No trae saldos ni datos personales.
 
 ## Archivos
 
 | Archivo | Qué es |
 |---|---|
-| `plan_cuentas_modelo.csv` | El plan completo: 196 filas (116 cuentas imputables). Es el archivo que se importa. |
-| `equivalencias_referencia.csv` | Código del plan actual → código del modelo, con el motivo. Solo es una tabla de consulta para la contadora. No se usa para migrar. |
-| `cambios.md` | Lo que cambió frente al plan actual, qué cuenta recibe cada concepto y las preguntas abiertas. |
+| `plan_cuentas_modelo.csv` | El plan completo: 393 filas, 264 cuentas de movimiento (156 activas y 108 inactivas). Es el archivo que se importa |
+| `mapa_conceptos.csv` | Cada concepto de cobro y operación de caja actual, con su cuenta nueva, la alternativa y qué falta validar (117 filas) |
+| `cambios.md` | Qué se corrigió de la V1.0, qué falta en el sistema y las preguntas abiertas |
 
 ## Cómo se importa (CFG-01c)
 
 1. Crear un plan en borrador (`crear_plan`).
-2. En la pantalla de importación, subir `plan_cuentas_modelo.csv`. Cada columna es una clave del formato de `public.importar_plan_cuentas`:
-   `codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff, padre, nivel, activa`.
-3. Convertir CSV a JSON sin otros cambios que estos: `imputable`, `requiere_auxiliar` y `activa` pasan de `true`/`false` a booleano. `nivel` pasa a número. `padre` y `rubro_eeff` vacíos pasan a `null`. El `codigo` se queda como texto.
-4. Ejecutar primero con `p_aplicar = false` (solo valida y lista errores). Si no hay errores, repetir con `p_aplicar = true`.
-5. Activar el plan desde un día 1 de mes.
+2. Subir `plan_cuentas_modelo.csv`. Las columnas son las claves de `public.importar_plan_cuentas`.
+3. Conversión de CSV a JSON: `imputable`, `requiere_auxiliar` y `activa` a booleano; `nivel` a número; `padre` y `rubro_eeff` vacíos a `null`. El `codigo` se queda como texto.
+4. Ejecutar con `p_aplicar = false` para ver errores. Sin errores, repetir con `p_aplicar = true`.
+5. Activar el plan desde un día 1 de mes. Para operar el 28-dic-2026 tiene que regir desde el **1-dic-2026** o antes.
 
-La importación reemplaza todas las cuentas del borrador. Después de activar, las cuentas no se eliminan: se inactivan.
+Para activar una cuenta inactiva con `cambiar_estado_cuenta`, primero se activan sus grupos.
 
-## Validación
+## Validación (18-dic-2026)
 
-Script propio, fuera del repo. Resultado:
+En una base local con el esquema de `main` y una organización ficticia:
 
-- 196 filas, 0 errores. Códigos únicos; todo padre existe con el prefijo correcto; solo las cuentas hoja son imputables; naturaleza coherente con la clase (las depreciaciones acumuladas son activo con naturaleza acreedora); columnas presentes; toda hoja tiene rubro.
-- Importación real en una base local con el esquema del repo (organización ficticia): `importar_plan_cuentas` con `p_aplicar = false` → 0 errores; con `p_aplicar = true` → 0 errores y 196 cuentas cargadas, 7 raíces.
+- `importar_plan_cuentas`: 0 errores al validar y al aplicar; 393 cuentas cargadas.
+- `activar_plan`: correcto.
+- `guardar_caja`: acepta ingresos Bs (`1110101`), ingresos $us (`1110104`) y ahorro Bs (`1110105`). Rechaza ahorro $us (`1110107`) mientras esté inactiva.
+- `guardar_regla`: acepta la regla de la hoja en dos vigencias (`2150101` desde el 28-dic y `4110101` desde el 1-ene), la de nivelación y la de ahorro.
+- Todas las cuentas de `mapa_conceptos.csv` existen en el plan.
 
-| Clase | Filas | Imputables |
-|---|---|---|
-| Activo | 58 | 35 |
-| Pasivo | 34 | 19 |
-| Patrimonio | 9 | 4 |
-| Ingreso | 32 | 20 |
-| Gasto (costo, gastos y otros gastos) | 63 | 38 |
-
-La clase 5 (costo de venta) y la 6 (gastos) usan clase `gasto`. La raíz `7` agrupa ingresos (`71`) y gastos (`72`) de diferencia de cambio.
-
-## Por confirmar
-
-Las 19 preguntas de `cambios.md`. Nada de esto está aprobado por la contadora.
+No verificado: asientos completos con este plan (QA-05) y la aprobación de la contadora (DEC-26).

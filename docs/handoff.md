@@ -29,7 +29,8 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | [`arquitectura.md`](arquitectura.md) | Stack, modelo de datos, motor contable, seguridad, migración, costos |
 | [`backlog.md`](backlog.md) | Backlog final (fuente única para Linear), milestones, decisiones pendientes (§P4) |
 | [`plan-implementacion.md`](plan-implementacion.md) | Plan aprobado por el CTO el 9-dic-2026 |
-| [`plan-cuentas.md`](plan-cuentas.md) | Plan para la propuesta del plan de cuentas v1 (DEC-01): diagnóstico del plan actual, criterios, pasos y meta 20-dic |
+| [`plan-cuentas.md`](plan-cuentas.md) | Diagnóstico del plan actual y criterios (DEC-01) |
+| [`plan-cuentas-modelo/`](plan-cuentas-modelo/README.md) | Plan de cuentas V1.1: propuesta V1.0 del CEO con correcciones, CSV importable, mapa de conceptos y preguntas |
 | [`plan-motor-contable.md`](plan-motor-contable.md) | Diseño del libro y del motor de reglas (CTB-02) |
 | [`linear.md`](linear.md) | Proyectos, documentos y mapa ID → issue de Linear |
 | [`fuentes/respuestas-ceo-2026-12-10.md`](fuentes/respuestas-ceo-2026-12-10.md) | Respuestas definitivas del CEO (v2.0, 10-dic). Los PDF (respuestas, guía de consultas a la contadora, DEC-23 módulo EEFF) están en la carpeta de fuentes ignorada, subcarpeta `ceo-2026-12-10/` |
@@ -73,6 +74,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 18-dic-2026 | El CTO delega la toma de decisiones técnicas del plan (goal: «implementar como fullstack senior… completa potestad en la toma de decisiones siguiendo los estándares del plan»); solo se le consulta lo que exige su intervención (cuentas, accesos) | CTO |
 | 18-dic-2026 | Caja diaria: saldo por caja desde la vista `security_invoker` `app.caja_movimiento` (no funciones por fila con `SET search_path`: 894 ms → 14,5 ms con 30 mil operaciones); anulaciones de días anteriores en columna aparte; usuario mostrado por correo | Dirección técnica, tras review Opus |
 | 18-dic-2026 | La devolución de ahorros 2026 (28–31-dic) se hace desde el sistema actual: el nuevo arranca en 0 km sin saldos de ahorro; AHO-03 queda en enero. Si la contadora espera hacerlo desde el sistema nuevo, decide el CTO | Dirección técnica (respuesta a DEC-14 de Anett) |
+| 18-dic-2026 | El CEO entregó su plan de cuentas V1.0 (262 cuentas). Se adopta como base y reemplaza el borrador propio. V1.1 = V1.0 con 6 códigos cambiados (chocaban con códigos viejos de otro significado), 2 cuentas nuevas en $us y la caja de ahorro activa. Importa y activa en una base local. Falta la contadora (DEC-24 a DEC-26, asignados a Anett). Pendiente en el motor, antes del primer asiento de hojas en producción: reparto por fondo (CC-01) y concepto propio para la nivelación | CTO (pidió revisar y corregir) / dirección técnica (correcciones) |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
