@@ -237,6 +237,29 @@ select.input { appearance: auto; }
 .acc > form, .acc > .hint { margin: 12px 14px; }
 @media (max-width: 920px) { .soc-cols { grid-template-columns: minmax(0, 1fr); } }
 
+/* configuración inicial */
+.etq { display: inline-flex; align-items: center; gap: 4px; }
+.etq-falta { background: var(--color-danger-weak); border-color: var(--color-danger); color: var(--color-danger); }
+.etq-aviso { background: var(--color-accent-weak); border-color: var(--color-ink); }
+.cfg-resumen { font-size: var(--text-lg); }
+.cfg-lista, .cfg-filas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-width: 860px; border: 1px solid var(--color-ink); background: var(--color-surface); }
+.cfg-item, .cfg-fila { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--color-rule); }
+.cfg-item:first-child, .cfg-fila:first-child { border-top: 0; }
+.cfg-item .etq { min-width: 92px; justify-content: center; flex: none; }
+.cfg-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cfg-fila { flex-wrap: wrap; }
+.cfg-fila .acc { flex: 1 1 100%; }
+.cfg-tabla { border-collapse: collapse; max-width: 860px; width: 100%; background: var(--color-surface); border: 1px solid var(--color-ink); }
+.cfg-tabla th, .cfg-tabla td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--color-rule); }
+.cfg-tabla th { font-size: var(--text-sm); color: var(--color-ink-soft); border-top: 0; background: var(--color-sunken); }
+.cfg-rev { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 0 8px; min-height: 44px; display: inline-flex; align-items: center; }
+.cfg-tabla td { font-variant-numeric: tabular-nums; }
+.cfg-confirma { align-self: end; min-height: 44px; justify-content: center; }
+.cfg-confirma label { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.cfg-confirma input { width: 20px; height: 20px; accent-color: var(--color-ink); }
+.cfg-alerta { color: var(--color-danger); font-weight: 600; margin-bottom: 8px; }
+@media (max-width: 760px) { .cfg-item { flex-wrap: wrap; } .cfg-tabla { display: block; overflow-x: auto; } }
+
 /* entrada */
 .login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
 .login-side { background: var(--color-ink); color: #fff; padding: 48px; display: flex; flex-direction: column; justify-content: space-between; border-right: 6px solid var(--color-accent); }

@@ -6,9 +6,11 @@ import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { Icono } from "@/components/icono";
 import { cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarVehiculo, reactivarVehiculo, transferirVehiculo } from "../../acciones";
-import { Campo, Fecha, Motivo, SelectLinea, SelectModalidad } from "../../campos";
+import { Fecha, Motivo, SelectLinea, SelectModalidad } from "../../campos";
+import { Campo } from "@/components/campo";
 import { fichaVehiculo, idValido, type Historia } from "../../datos";
-import { ElegirPersona, FormAccion } from "../../formularios";
+import { ElegirPersona } from "../../formularios";
+import { FormAccion } from "@/components/form-accion";
 
 export const metadata = { title: "Vehículo" };
 
