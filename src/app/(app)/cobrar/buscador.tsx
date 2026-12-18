@@ -2,27 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
-import { avisos, formatearFecha, formatearPlaca, MAX_FILAS, type Fila } from "@/lib/buscar";
-import { salir } from "@/lib/acciones-sesion";
-import { buscarSocios } from "./acciones";
+import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
+import { avisos, formatearFecha, formatearPlaca, placaDe, type Fila } from "@/lib/buscar";
 import { Cobro } from "./cobro";
 
-type Estado = "reposo" | "corto" | "cargando" | "ok" | "red" | "servicio" | "sesion";
-
-const placaDe = (f: Fila) => (f.placa_actual ? formatearPlaca(f.placa_actual) : "Sin placa");
-const docDe = (f: Fila) => (f.documento_enmascarado ? `Doc. ${f.documento_enmascarado}` : `Cód. ${f.persona_codigo}`);
 
 export function Buscador() {
-  const [texto, setTexto] = useState("");
   const [filas, setFilas] = useState<Fila[]>([]);
-  const [hayMas, setHayMas] = useState(false);
-  const [estado, setEstado] = useState<Estado>("reposo");
-  const [abierto, setAbierto] = useState(false);
-  const [activo, setActivo] = useState(0);
   const [elegida, setElegida] = useState<Fila | null>(null);
-  const entrada = useRef<HTMLInputElement>(null);
-  const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const secuencia = useRef(0); // una respuesta vieja nunca pisa a la nueva
+  const caja = useRef<ControlBusqueda>(null);
   const [ocupado, setOcupado] = useState(false); // cobro en vuelo o por confirmar: no se puede cambiar de vehículo
 
   // F2 enfoca el buscador desde cualquier parte de la pantalla.
@@ -30,164 +18,25 @@ export function Buscador() {
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key === "F2") {
         e.preventDefault();
-        if (ocupado) return;
-        entrada.current?.focus();
-        entrada.current?.select();
+        if (!ocupado) caja.current?.enfocar();
       }
     };
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
   }, [ocupado]);
 
-  useEffect(() => () => clearTimeout(espera.current), []);
-
-  useEffect(() => {
-    document.getElementById(`opcion-${activo}`)?.scrollIntoView({ block: "nearest" });
-  }, [activo]);
-
-  async function consultar(t: string) {
-    const mia = ++secuencia.current;
-    setEstado("cargando");
-    let r;
-    try {
-      r = await buscarSocios(t);
-    } catch {
-      if (mia === secuencia.current) setEstado("red");
-      return;
-    }
-    if (mia !== secuencia.current) return;
-    if (!r.ok) {
-      setEstado(r.motivo === "corto" ? "corto" : r.motivo);
-      setFilas([]);
-      setAbierto(false);
-      return;
-    }
-    setHayMas(r.filas.length > MAX_FILAS);
-    setFilas(r.filas.slice(0, MAX_FILAS));
-    setActivo(0);
-    setAbierto(r.filas.length > 0);
-    setEstado("ok");
-  }
-
-  function programar(valor: string) {
-    clearTimeout(espera.current);
-    secuencia.current++; // invalida lo que esté en vuelo
-    // El texto cambió: las filas de antes ya no corresponden. Enter no debe poder elegir una de ellas.
-    setFilas([]);
-    setAbierto(false);
-    const t = valor.trim();
-    if (t.length < 3) {
-      setEstado(t ? "corto" : "reposo");
-      return;
-    }
-    setEstado("cargando");
-    espera.current = setTimeout(() => consultar(t), 250);
-  }
-
-  function elegir(f: Fila) {
-    if (ocupado) return;
-    setElegida(f);
-    setAbierto(false);
-    setTexto(f.placa_actual ? formatearPlaca(f.placa_actual) : f.nombre);
-  }
-
-  const limpiar = useCallback(() => {
-    clearTimeout(espera.current);
-    secuencia.current++;
-    setTexto("");
-    setFilas([]);
-    setElegida(null);
-    setAbierto(false);
-    setEstado("reposo");
-  }, []);
-
   // Estable: Cobro lo usa en un efecto y no debe reenganchar (ni robar el foco) en cada render.
   const nuevoCobro = useCallback(() => {
-    limpiar();
-    entrada.current?.focus();
-  }, [limpiar]);
-
-  function alTeclear(e: React.KeyboardEvent) {
-    if (ocupado) return;
-    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && filas.length) {
-      e.preventDefault();
-      if (!abierto) return setAbierto(true);
-      setActivo((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + filas.length) % filas.length);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (estado === "cargando") return;
-      if (abierto && filas[activo]) elegir(filas[activo]);
-      else if (estado === "red" || estado === "servicio") consultar(texto.trim());
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      if (abierto) setAbierto(false);
-      else limpiar();
-    }
-  }
-
-  const lista = abierto && filas.length > 0;
-  const mensaje =
-    estado === "cargando" ? "Buscando…"
-    : estado === "corto" ? "Escribe al menos 3 caracteres."
-    : estado === "ok" && filas.length === 0 ? `No hay ningún socio ni vehículo con "${texto.trim()}". Revisa la placa o busca por nombre o documento.`
-    : estado === "ok" && hayMas ? `Hay más de ${MAX_FILAS} resultados. Escribe más para afinar.`
-    : estado === "ok" && lista ? `${filas.length} ${filas.length === 1 ? "resultado" : "resultados"}. Usa las flechas y Enter.`
-    : "";
-  const falla =
-    estado === "red" ? "No hay conexión con el servidor. Revisa la red y presiona Enter para reintentar."
-    : estado === "servicio" ? "El servicio no respondió. Presiona Enter para reintentar."
-    : estado === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso."
-    : "";
+    caja.current?.limpiar();
+    setElegida(null);
+    caja.current?.enfocar();
+  }, []);
+  const elegir = (f: Fila) => caja.current?.elegir(f);
 
   return (
     <>
-      <div className="s-search">
-        <div className="field">
-          <label htmlFor="q">Placa, nombre o documento del titular</label>
-          <div className="search-wrap">
-            <Icono nombre="search" />
-            <input
-              ref={entrada} id="q" className="input input-plate" type="text" autoComplete="off" spellCheck={false} autoFocus
-              placeholder="Ejemplo: 4821 KTR" role="combobox" aria-expanded={lista} aria-controls="resultados" aria-autocomplete="list"
-              aria-activedescendant={lista ? `opcion-${activo}` : undefined} aria-describedby="q-estado q-falla" aria-invalid={falla ? true : undefined}
-              value={texto} readOnly={ocupado}
-              onChange={(e) => { if (ocupado) return; setTexto(e.target.value); setElegida(null); programar(e.target.value); }}
-              onKeyDown={alTeclear}
-              onFocus={() => filas.length && !elegida && setAbierto(true)}
-              onBlur={() => setAbierto(false)}
-            />
-            <ul id="resultados" className="results" role="listbox" aria-label="Vehículos y socios encontrados" hidden={!lista}>
-              {filas.map((f, i) => (
-                <li key={`${f.persona_id}-${f.vehiculo_id}`} id={`opcion-${i}`} role="option" aria-selected={i === activo}
-                  onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(f)}>
-                  <span className="pl">{placaDe(f)}</span>
-                  <span className="ln">{f.linea ? `Línea ${f.linea}` : ""}</span>
-                  <span>
-                    {f.nombre}
-                    {f.placa_historica && f.placa_coincidente && <span className="sub"> · placa anterior {formatearPlaca(f.placa_coincidente)}</span>}
-                    {f.baja_fecha && <span className="sub"> · de baja</span>}
-                    {!f.vehiculo_id && <span className="sub"> · sin vehículo</span>}
-                  </span>
-                  <span className="ci">{docDe(f)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-        {/* Dos regiones fijas: cambiar el role de un mismo nodo no se anuncia de forma fiable. */}
-        <p id="q-estado" className="hint" role="status" style={{ marginTop: 8, minHeight: 20 }}>{falla ? "" : mensaje}</p>
-        <div id="q-falla" className="err" role="alert">
-          {falla && (
-            <>
-              <Icono nombre="circle-alert" />
-              <span>{falla}</span>
-              {estado === "sesion" && (
-                <form action={salir}><button type="submit" className="enlace">Salir y entrar de nuevo</button></form>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+      <CajaBusqueda ref={caja} etiqueta="Placa, nombre o documento del titular" placeholder="Ejemplo: 4821 KTR" autoFocus
+        ocupado={ocupado} alElegir={setElegida} alEditar={() => setElegida(null)} alFilas={setFilas} />
 
       <div className="s-veh">
         <div className="sec-head">
