@@ -5,7 +5,7 @@
 | Responsable | CTO (reasignado desde Anett, 10-dic-2026) |
 | Prepara | QUIVO (dirección técnica). **Aprueba**: la contadora, que firma los EEFF. Primer revisor: CEO (Área Empresarial y Financiera) |
 | Meta | Aprobado el **20-dic-2026**, para abrir 2027 directamente en v1 |
-| Estado | **Cambia de enfoque** (CTO, 10-dic): diseño propio de QUIVO, entregado como plan modelo que la contadora importa y ajusta en CFG-01. El plan actual es solo referencia; no hay v0, equivalencias ni CTB-07. Texto anterior: **En pausa** (10-dic, CTO): el cliente entrega sus datos al final. Las fechas de abajo quedan sin efecto y se recalculan desde la entrega (unos 8 días hasta la aprobación). Rige el plan B: 2027 arranca en v0 y pasa a v1 con CTB-07 |
+| Estado | **V1.1 lista para revisión (18-dic).** El CEO entregó su propuesta V1.0 (262 cuentas) y se adopta como base, con las correcciones de dirección técnica: [`plan-cuentas-modelo/`](plan-cuentas-modelo/README.md). Falta la aprobación de la contadora (DEC-26). Lo que sigue en este documento es el diagnóstico y el plan de trabajo originales; si algo no coincide, vale la V1.1 |
 
 ## Objetivo
 
