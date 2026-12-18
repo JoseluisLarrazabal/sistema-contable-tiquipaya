@@ -1,0 +1,27 @@
+codigo_legado,descripcion_legado,codigo_modelo,tipo,motivo
+1110102,Caja chica,1110102,igual,Se conserva código y significado.
+11103,Bancos (agrupación),11103,igual,Se conserva como agrupación. Las cuentas bancarias van debajo.
+1110301,Bancos,1110301,igual,Se conserva. Se agrega 1110302 para una cuenta en dólares.
+1120602,Préstamo al afiliado,1120602,igual,Se conserva. Pide auxiliar por afiliado.
+2120102,Garantía de departamentos,2120102,igual,Se conserva. Es pasivo con auxiliar por garante.
+2120201,Devolución de préstamos (pasivo),2120201,igual,Se conserva como préstamo en dólares por pagar. Devolver capital baja este pasivo.
+3110105,Ajuste contable,3110105,igual,Se conserva en patrimonio.
+6110101,Sueldos,6110101,igual,Se conserva. Los demás conceptos de personal tienen cuenta propia.
+6130101,Intereses,6130101,igual,Se conserva. El pago mensual de interés va aquí y no reduce el capital.
+6115005,Bono de cumpleaños,6115005,igual,Se conserva dentro de 61150 que ahora agrupa beneficios a afiliados.
+21304,Inmuebles e impuesto municipal,1210101,divide,"Los inmuebles son activo (terrenos, edificios)."
+21304,Inmuebles e impuesto municipal,2130301,divide,El impuesto por pagar es pasivo.
+21304,Inmuebles e impuesto municipal,6110901,divide,El impuesto del año es gasto. El código 21304 no se reutiliza.
+122,Honorarios profesionales (agrupación de activo),6110201,cambia,Los honorarios son gasto y se imputaban a una agrupación. El código 122 queda sin uso.
+61150,Derecho de uso de frecuencia y retiro de excedente (agrupación),6110801,divide,El derecho de uso de frecuencia es gasto de operación.
+61150,Derecho de uso de frecuencia y retiro de excedente (agrupación),2120502,divide,El retiro de excedente de cooperativa baja un pasivo de terceros. No es gasto.
+11309,Neumáticos (agrupación imputable),1130901,cambia,"Se mantiene 11309 como agrupación y la cuenta hoja es 1130901. Si son compras para uso propio, la contadora lo indica."
+6115001,Cajón de sastre (varios),6110304,divide,Gastos de radio móvil.
+6115001,Cajón de sastre (varios),6110701,divide,Representación.
+6115001,Cajón de sastre (varios),6110601,divide,Servicio de transporte.
+6115001,Cajón de sastre (varios),6110602,divide,Controles y tiqueos.
+6115001,Cajón de sastre (varios),6111101,divide,Aportes al seguro integrado.
+6115001,Cajón de sastre (varios),2120201,divide,"Devoluciones de préstamos: baja el pasivo, no es gasto."
+6115007,Devolución del FAS (gasto),2120504,cambia,"Devolver el FAS baja un pasivo, no es gasto. Pendiente de confirmar si el FAS es dinero administrado."
+6110117,Cuota mortuoria y comité consultivo,2120501,divide,Cuota mortuoria: dinero de terceros. Baja el pasivo al entregarla.
+6110117,Cuota mortuoria y comité consultivo,6115013,divide,"Comité consultivo: si es una ayuda, va como ayuda a afiliados. La contadora confirma."

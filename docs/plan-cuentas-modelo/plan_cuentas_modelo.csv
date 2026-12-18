@@ -1,0 +1,197 @@
+codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,padre,nivel,activa
+1,ACTIVO,deudora,activo,false,false,BOB,,,1,true
+11,Activo corriente,deudora,activo,false,false,BOB,,1,2,true
+111,Disponible,deudora,activo,false,false,BOB,,11,3,true
+11101,Cajas en bolivianos,deudora,activo,false,false,BOB,,111,4,true
+1110101,Caja ingresos Bs,deudora,activo,true,false,BOB,Disponible,11101,5,true
+1110102,Caja chica,deudora,activo,true,false,BOB,Disponible,11101,5,true
+1110103,Caja ahorro Bs,deudora,activo,true,false,BOB,Disponible,11101,5,true
+11102,Cajas en dólares (custodia),deudora,activo,false,false,BOB,,111,4,true
+1110201,Caja ingresos $us,deudora,activo,true,false,USD,Disponible,11102,5,true
+1110202,Caja ahorro $us,deudora,activo,true,false,USD,Disponible,11102,5,true
+11103,Bancos,deudora,activo,false,false,BOB,,111,4,true
+1110301,Banco cuenta Bs,deudora,activo,true,false,BOB,Disponible,11103,5,true
+1110302,Banco cuenta $us,deudora,activo,true,false,USD,Disponible,11103,5,true
+11104,Efectivo en tránsito,deudora,activo,false,false,BOB,,111,4,true
+1110401,Efectivo en tránsito a bancos (transitoria),deudora,activo,true,false,BOB,Disponible,11104,5,true
+112,Exigible,deudora,activo,false,false,BOB,,11,3,true
+11201,Cuentas por cobrar a afiliados,deudora,activo,false,false,BOB,,112,4,true
+1120101,CxC afiliados por nivelación de hojas,deudora,activo,true,true,BOB,Cuentas por cobrar,11201,5,true
+1120102,CxC afiliados por plan de pagos,deudora,activo,true,true,BOB,Cuentas por cobrar,11201,5,true
+1120103,CxC afiliados otras obligaciones,deudora,activo,true,true,BOB,Cuentas por cobrar,11201,5,true
+11202,Cuentas por cobrar a terceros,deudora,activo,false,false,BOB,,112,4,true
+1120201,CxC alquileres y servicios a terceros,deudora,activo,true,true,BOB,Cuentas por cobrar,11202,5,true
+1120202,CxC otros deudores,deudora,activo,true,true,BOB,Cuentas por cobrar,11202,5,true
+11203,Anticipos,deudora,activo,false,false,BOB,,112,4,true
+1120301,Anticipos a proveedores,deudora,activo,true,true,BOB,Cuentas por cobrar,11203,5,true
+1120302,Anticipos al personal,deudora,activo,true,true,BOB,Cuentas por cobrar,11203,5,true
+11206,Préstamos concedidos,deudora,activo,false,false,BOB,,112,4,true
+1120602,Préstamos a afiliados,deudora,activo,true,true,BOB,Préstamos concedidos,11206,5,true
+1120603,Préstamos a instituciones,deudora,activo,true,true,BOB,Préstamos concedidos,11206,5,true
+113,Inventarios,deudora,activo,false,false,BOB,,11,3,true
+11301,Materiales para la venta,deudora,activo,false,false,BOB,,113,4,true
+1130101,Letreros,deudora,activo,true,false,BOB,Inventarios,11301,5,true
+1130102,Panters,deudora,activo,true,false,BOB,Inventarios,11301,5,true
+1130103,Logos y adhesivos,deudora,activo,true,false,BOB,Inventarios,11301,5,true
+1130104,Libretas,deudora,activo,true,false,BOB,Inventarios,11301,5,true
+1130105,Otros materiales para la venta,deudora,activo,true,false,BOB,Inventarios,11301,5,true
+11309,Llantas,deudora,activo,false,false,BOB,,113,4,true
+1130901,Llantas y neumáticos,deudora,activo,true,false,BOB,Inventarios,11309,5,true
+12,Activo no corriente,deudora,activo,false,false,BOB,,1,2,true
+121,Bienes de uso,deudora,activo,false,false,BOB,,12,3,true
+12101,Inmuebles,deudora,activo,false,false,BOB,,121,4,true
+1210101,Terrenos,deudora,activo,true,false,BOB,Bienes de uso,12101,5,true
+1210102,Edificios,deudora,activo,true,false,BOB,Bienes de uso,12101,5,true
+12102,Vehículos,deudora,activo,false,false,BOB,,121,4,true
+1210201,Vehículos,deudora,activo,true,false,BOB,Bienes de uso,12102,5,true
+12103,Muebles y equipo,deudora,activo,false,false,BOB,,121,4,true
+1210301,Muebles y enseres,deudora,activo,true,false,BOB,Bienes de uso,12103,5,true
+1210302,Equipos de computación,deudora,activo,true,false,BOB,Bienes de uso,12103,5,true
+1210303,Equipos de comunicación y radio,deudora,activo,true,false,BOB,Bienes de uso,12103,5,true
+12104,Depreciación acumulada,deudora,activo,false,false,BOB,,121,4,true
+1210401,Depreciación acumulada edificios,acreedora,activo,true,false,BOB,Bienes de uso,12104,5,true
+1210402,Depreciación acumulada vehículos,acreedora,activo,true,false,BOB,Bienes de uso,12104,5,true
+1210403,Depreciación acumulada muebles y enseres,acreedora,activo,true,false,BOB,Bienes de uso,12104,5,true
+1210404,Depreciación acumulada equipos de computación y comunicación,acreedora,activo,true,false,BOB,Bienes de uso,12104,5,true
+123,Intangibles,deudora,activo,false,false,BOB,,12,3,true
+12301,Software y sistemas,deudora,activo,false,false,BOB,,123,4,true
+1230101,Software y sistemas informáticos,deudora,activo,true,false,BOB,Intangibles,12301,5,true
+1230102,Amortización acumulada de intangibles,acreedora,activo,true,false,BOB,Intangibles,12301,5,true
+2,PASIVO,acreedora,pasivo,false,false,BOB,,,1,true
+21,Pasivo corriente,acreedora,pasivo,false,false,BOB,,2,2,true
+211,Cuentas por pagar,acreedora,pasivo,false,false,BOB,,21,3,true
+21101,Proveedores y servicios,acreedora,pasivo,false,false,BOB,,211,4,true
+2110101,Proveedores por pagar,acreedora,pasivo,true,true,BOB,Cuentas por pagar,21101,5,true
+2110102,Honorarios y servicios por pagar,acreedora,pasivo,true,true,BOB,Cuentas por pagar,21101,5,true
+21102,Otras cuentas por pagar,acreedora,pasivo,false,false,BOB,,211,4,true
+2110201,Otras cuentas por pagar,acreedora,pasivo,true,true,BOB,Cuentas por pagar,21102,5,true
+212,Obligaciones con afiliados y terceros,acreedora,pasivo,false,false,BOB,,21,3,true
+21201,Garantías recibidas,acreedora,pasivo,false,false,BOB,,212,4,true
+2120102,Garantías de alquiler de departamentos,acreedora,pasivo,true,true,BOB,Garantías y fondos de terceros,21201,5,true
+2120103,Otras garantías recibidas,acreedora,pasivo,true,true,BOB,Garantías y fondos de terceros,21201,5,true
+21202,Préstamos por pagar,acreedora,pasivo,false,false,BOB,,212,4,true
+2120201,Préstamo en dólares por pagar,acreedora,pasivo,true,true,USD,Préstamos por pagar,21202,5,true
+21203,Intereses por pagar,acreedora,pasivo,false,false,BOB,,212,4,true
+2120301,Intereses por pagar del préstamo en dólares,acreedora,pasivo,true,false,BOB,Préstamos por pagar,21203,5,true
+21204,Ahorros de afiliados por devolver,acreedora,pasivo,false,false,BOB,,212,4,true
+2120401,Ahorros de afiliados por devolver Bs,acreedora,pasivo,true,true,BOB,Ahorros de afiliados,21204,5,true
+2120402,Ahorros de afiliados por devolver $us,acreedora,pasivo,true,true,USD,Ahorros de afiliados,21204,5,true
+21205,Recaudaciones por cuenta de terceros,acreedora,pasivo,false,false,BOB,,212,4,true
+2120501,Cuota mortuoria por entregar,acreedora,pasivo,true,true,BOB,Garantías y fondos de terceros,21205,5,true
+2120502,Excedentes de cooperativa por entregar,acreedora,pasivo,true,true,BOB,Garantías y fondos de terceros,21205,5,true
+2120503,Seguro social recaudado por entregar,acreedora,pasivo,true,true,BOB,Garantías y fondos de terceros,21205,5,true
+2120504,Fondos administrados (FAS) por devolver,acreedora,pasivo,true,true,BOB,Garantías y fondos de terceros,21205,5,true
+2120505,Otras recaudaciones de terceros,acreedora,pasivo,true,true,BOB,Garantías y fondos de terceros,21205,5,true
+213,Obligaciones laborales y municipales,acreedora,pasivo,false,false,BOB,,21,3,true
+21301,Sueldos y cargas sociales por pagar,acreedora,pasivo,false,false,BOB,,213,4,true
+2130101,Sueldos por pagar,acreedora,pasivo,true,true,BOB,Obligaciones laborales y municipales,21301,5,true
+2130102,Aportes y cargas sociales por pagar,acreedora,pasivo,true,false,BOB,Obligaciones laborales y municipales,21301,5,true
+21302,Provisiones laborales,acreedora,pasivo,false,false,BOB,,213,4,true
+2130201,Provisión de aguinaldo,acreedora,pasivo,true,false,BOB,Obligaciones laborales y municipales,21302,5,true
+2130202,Provisión de beneficios sociales,acreedora,pasivo,true,false,BOB,Obligaciones laborales y municipales,21302,5,true
+21303,Impuestos municipales por pagar,acreedora,pasivo,false,false,BOB,,213,4,true
+2130301,Impuesto municipal a inmuebles por pagar,acreedora,pasivo,true,false,BOB,Obligaciones laborales y municipales,21303,5,true
+3,PATRIMONIO,acreedora,patrimonio,false,false,BOB,,,1,true
+31,Patrimonio,acreedora,patrimonio,false,false,BOB,,3,2,true
+311,Patrimonio institucional,acreedora,patrimonio,false,false,BOB,,31,3,true
+31101,Fondo social y ajustes,acreedora,patrimonio,false,false,BOB,,311,4,true
+3110101,Fondo social,acreedora,patrimonio,true,false,BOB,Patrimonio institucional,31101,5,true
+3110105,Ajuste contable,acreedora,patrimonio,true,false,BOB,Patrimonio institucional,31101,5,true
+31102,Resultados,acreedora,patrimonio,false,false,BOB,,311,4,true
+3110201,Resultados acumulados,acreedora,patrimonio,true,false,BOB,Resultados,31102,5,true
+3110202,Resultado de la gestión,acreedora,patrimonio,true,false,BOB,Resultados,31102,5,true
+4,INGRESOS,acreedora,ingreso,false,false,BOB,,,1,true
+41,Ingresos operativos,acreedora,ingreso,false,false,BOB,,4,2,true
+411,Ingresos por servicios y ventas,acreedora,ingreso,false,false,BOB,,41,3,true
+41101,Hojas de ruta y frecuencias,acreedora,ingreso,false,false,BOB,,411,4,true
+4110101,Hojas de ruta,acreedora,ingreso,true,false,BOB,Hojas y frecuencias,41101,5,true
+4110102,Frecuencias radiomóvil,acreedora,ingreso,true,false,BOB,Hojas y frecuencias,41101,5,true
+4110103,Frecuencias camionetas,acreedora,ingreso,true,false,BOB,Hojas y frecuencias,41101,5,true
+4110104,Frecuencia anual volquetas,acreedora,ingreso,true,false,BOB,Hojas y frecuencias,41101,5,true
+41102,Cuotas y aportes,acreedora,ingreso,false,false,BOB,,411,4,true
+4110201,Cuotas sindicales,acreedora,ingreso,true,false,BOB,Cuotas y aportes,41102,5,true
+4110202,Aportes de líneas,acreedora,ingreso,true,false,BOB,Cuotas y aportes,41102,5,true
+4110203,Aportes Pro-Canastón,acreedora,ingreso,true,false,BOB,Cuotas y aportes,41102,5,true
+41103,Afiliaciones y trámites,acreedora,ingreso,false,false,BOB,,411,4,true
+4110301,Afiliaciones,acreedora,ingreso,true,false,BOB,Afiliaciones y trámites,41103,5,true
+4110302,Ingresos de nuevas líneas,acreedora,ingreso,true,false,BOB,Afiliaciones y trámites,41103,5,true
+4110303,"Cambios de nombre, herramienta y modalidad",acreedora,ingreso,true,false,BOB,Afiliaciones y trámites,41103,5,true
+4110304,Habilitaciones y certificaciones,acreedora,ingreso,true,false,BOB,Afiliaciones y trámites,41103,5,true
+41104,Alquileres y servicios,acreedora,ingreso,false,false,BOB,,411,4,true
+4110401,Alquiler de departamentos,acreedora,ingreso,true,false,BOB,Alquileres y servicios,41104,5,true
+4110402,Alquiler de lavadero y auditorio,acreedora,ingreso,true,false,BOB,Alquileres y servicios,41104,5,true
+4110403,Servicios de transporte y tiquets,acreedora,ingreso,true,false,BOB,Alquileres y servicios,41104,5,true
+41105,Venta de materiales,acreedora,ingreso,false,false,BOB,,411,4,true
+4110501,Venta de materiales,acreedora,ingreso,true,false,BOB,Venta de materiales,41105,5,true
+41106,Otros ingresos,acreedora,ingreso,false,false,BOB,,411,4,true
+4110601,Reposiciones de materiales,acreedora,ingreso,true,false,BOB,Otros ingresos,41106,5,true
+4110602,Multas por inasistencia y retrasos,acreedora,ingreso,true,false,BOB,Otros ingresos,41106,5,true
+4110603,Otros ingresos,acreedora,ingreso,true,false,BOB,Otros ingresos,41106,5,true
+5,COSTO DE VENTA,deudora,gasto,false,false,BOB,,,1,true
+51,Costo de venta,deudora,gasto,false,false,BOB,,5,2,true
+511,Costo de ventas,deudora,gasto,false,false,BOB,,51,3,true
+51101,Costo de materiales vendidos,deudora,gasto,false,false,BOB,,511,4,true
+5110101,Costo de venta de materiales,deudora,gasto,true,false,BOB,Costo de venta,51101,5,true
+5110102,Costo de venta de llantas,deudora,gasto,true,false,BOB,Costo de venta,51101,5,true
+5110103,Diferencias de inventario,deudora,gasto,true,false,BOB,Costo de venta,51101,5,true
+6,GASTOS,deudora,gasto,false,false,BOB,,,1,true
+61,Gastos de operación,deudora,gasto,false,false,BOB,,6,2,true
+611,Gastos administrativos y operativos,deudora,gasto,false,false,BOB,,61,3,true
+61101,Personal,deudora,gasto,false,false,BOB,,611,4,true
+6110101,Sueldos y salarios,deudora,gasto,true,false,BOB,Gastos de personal,61101,5,true
+6110102,Aportes patronales a seguridad social,deudora,gasto,true,false,BOB,Gastos de personal,61101,5,true
+6110103,Aguinaldo,deudora,gasto,true,false,BOB,Gastos de personal,61101,5,true
+6110104,Beneficios sociales,deudora,gasto,true,false,BOB,Gastos de personal,61101,5,true
+61102,Honorarios y servicios profesionales,deudora,gasto,false,false,BOB,,611,4,true
+6110201,Honorarios profesionales,deudora,gasto,true,false,BOB,Gastos de administración,61102,5,true
+6110202,Servicios informáticos y mantenimiento de sistemas,deudora,gasto,true,false,BOB,Gastos de administración,61102,5,true
+61103,Servicios básicos y comunicaciones,deudora,gasto,false,false,BOB,,611,4,true
+6110301,Energía eléctrica,deudora,gasto,true,false,BOB,Gastos de administración,61103,5,true
+6110302,Agua,deudora,gasto,true,false,BOB,Gastos de administración,61103,5,true
+6110303,Internet y telefonía,deudora,gasto,true,false,BOB,Gastos de administración,61103,5,true
+6110304,Operación de radiomóvil,deudora,gasto,true,false,BOB,Gastos de operación,61103,5,true
+61104,Materiales y suministros,deudora,gasto,false,false,BOB,,611,4,true
+6110401,Material de oficina y papelería,deudora,gasto,true,false,BOB,Gastos de administración,61104,5,true
+6110402,Material de limpieza,deudora,gasto,true,false,BOB,Gastos de administración,61104,5,true
+61105,Mantenimiento y reparaciones,deudora,gasto,false,false,BOB,,611,4,true
+6110501,Mantenimiento de inmuebles,deudora,gasto,true,false,BOB,Gastos de operación,61105,5,true
+6110502,Mantenimiento de equipos y vehículos,deudora,gasto,true,false,BOB,Gastos de operación,61105,5,true
+61106,Transporte y control operativo,deudora,gasto,false,false,BOB,,611,4,true
+6110601,Servicios de transporte,deudora,gasto,true,false,BOB,Gastos de operación,61106,5,true
+6110602,Controles y tiqueos,deudora,gasto,true,false,BOB,Gastos de operación,61106,5,true
+61107,Representación y atención,deudora,gasto,false,false,BOB,,611,4,true
+6110701,Gastos de representación,deudora,gasto,true,false,BOB,Gastos de administración,61107,5,true
+61108,Tasas y derechos,deudora,gasto,false,false,BOB,,611,4,true
+6110801,Derecho de uso de frecuencia,deudora,gasto,true,false,BOB,Gastos de operación,61108,5,true
+61109,Impuestos municipales,deudora,gasto,false,false,BOB,,611,4,true
+6110901,Impuesto municipal a inmuebles,deudora,gasto,true,false,BOB,Gastos de administración,61109,5,true
+6110902,Tasas y patentes municipales,deudora,gasto,true,false,BOB,Gastos de administración,61109,5,true
+61110,Depreciación y amortización,deudora,gasto,false,false,BOB,,611,4,true
+6111001,Depreciación de edificios,deudora,gasto,true,false,BOB,Depreciación y amortización,61110,5,true
+6111002,Depreciación de vehículos,deudora,gasto,true,false,BOB,Depreciación y amortización,61110,5,true
+6111003,Depreciación de muebles y enseres,deudora,gasto,true,false,BOB,Depreciación y amortización,61110,5,true
+6111004,Depreciación de equipos de computación y comunicación,deudora,gasto,true,false,BOB,Depreciación y amortización,61110,5,true
+6111005,Amortización de intangibles,deudora,gasto,true,false,BOB,Depreciación y amortización,61110,5,true
+61111,Seguros,deudora,gasto,false,false,BOB,,611,4,true
+6111101,Seguros y aportes al seguro integrado,deudora,gasto,true,false,BOB,Gastos de administración,61111,5,true
+61150,Beneficios y atenciones a afiliados,deudora,gasto,false,false,BOB,,611,4,true
+6115005,Bono de cumpleaños,deudora,gasto,true,false,BOB,Beneficios a afiliados,61150,5,true
+6115010,Festividades y eventos,deudora,gasto,true,false,BOB,Beneficios a afiliados,61150,5,true
+6115011,Canastones y obsequios,deudora,gasto,true,false,BOB,Beneficios a afiliados,61150,5,true
+6115012,Actividades deportivas,deudora,gasto,true,false,BOB,Beneficios a afiliados,61150,5,true
+6115013,Ayudas y donaciones a afiliados,deudora,gasto,true,false,BOB,Beneficios a afiliados,61150,5,true
+613,Gastos financieros,deudora,gasto,false,false,BOB,,61,3,true
+61301,Intereses y comisiones,deudora,gasto,false,false,BOB,,613,4,true
+6130101,Intereses del préstamo,deudora,gasto,true,false,BOB,Gastos financieros,61301,5,true
+6130102,Comisiones y gastos bancarios,deudora,gasto,true,false,BOB,Gastos financieros,61301,5,true
+7,OTROS INGRESOS Y GASTOS,deudora,gasto,false,false,BOB,,,1,true
+71,Otros ingresos,acreedora,ingreso,false,false,BOB,,7,2,true
+711,Diferencia de cambio,acreedora,ingreso,false,false,BOB,,71,3,true
+71101,Diferencia de cambio ganada,acreedora,ingreso,false,false,BOB,,711,4,true
+7110101,Diferencia de cambio ganada en operaciones,acreedora,ingreso,true,false,BOB,Diferencia de cambio,71101,5,true
+7110102,Ajuste por moneda extranjera al cierre (ganancia),acreedora,ingreso,true,false,BOB,Diferencia de cambio,71101,5,true
+72,Otros gastos,deudora,gasto,false,false,BOB,,7,2,true
+721,Diferencia de cambio,deudora,gasto,false,false,BOB,,72,3,true
+72101,Diferencia de cambio perdida,deudora,gasto,false,false,BOB,,721,4,true
+7210101,Diferencia de cambio perdida en operaciones,deudora,gasto,true,false,BOB,Diferencia de cambio,72101,5,true
+7210102,Ajuste por moneda extranjera al cierre (pérdida),deudora,gasto,true,false,BOB,Diferencia de cambio,72101,5,true
