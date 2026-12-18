@@ -36,5 +36,6 @@ jobs:
       - run: bash supabase/tests/concurrencia_operaciones.sh
       - run: bash supabase/tests/concurrencia_cobro.sh
       - run: bash supabase/tests/concurrencia_fondos.sh
+      - run: bash supabase/tests/concurrencia_egresos.sh
       - run: supabase db lint --fail-on warning
       - run: supabase issues --type security --fail-on warning

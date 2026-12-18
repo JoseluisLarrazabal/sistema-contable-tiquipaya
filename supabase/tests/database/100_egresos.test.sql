@@ -1,0 +1,353 @@
+begin;
+select plan(126);
+
+-- ============================================================ fixture
+insert into auth.users (id, email) values
+  ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
+  ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local'),
+  ('c0000000-0000-0000-0000-00000000000e', 'nadie@test.local');
+insert into app.org (id, nombre) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
+insert into app.usuario_rol (org_id, user_id, rol) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'ADM'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
+
+create function pg_temp.como(p text) returns void language sql as $$
+  select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
+create function pg_temp.adm() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000a') $$;
+create function pg_temp.con() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000c') $$;
+create function pg_temp.aux() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000d') $$;
+create function pg_temp.admb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000b') $$;
+create temp table h as select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') as d;
+grant select on h to authenticated;
+create function pg_temp.hoy() returns date language sql as $$ select d from h $$;
+create function pg_temp.err(p text) returns text language plpgsql as $$
+begin execute p; return 'ok'; exception when others then return sqlstate || ': ' || sqlerrm; end $$;
+create function pg_temp.flush() returns void language plpgsql as $$
+begin set constraints all immediate; set constraints all deferred; end $$;
+grant execute on function pg_temp.err(text), pg_temp.hoy(), pg_temp.como(text), pg_temp.adm(), pg_temp.con(), pg_temp.aux(), pg_temp.admb(), pg_temp.flush() to authenticated;
+
+select pg_temp.admb();
+select public.abrir_gestion(y) from generate_series(2025, extract(year from pg_temp.hoy())::int) y;
+select public.configurar_serie('EG', 'EG', 0);
+select public.guardar_concepto('EGRESO', 'Egreso de B', 'egreso', 'EG', null, false, true);
+select pg_temp.adm();
+select public.abrir_gestion(y) from generate_series(2025, extract(year from pg_temp.hoy())::int) y;
+
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por)
+values ('aaaaaaaa-0000-0000-0000-000000000001', 'v0', 'Plan 0', '2025-01-01', 'a0000000-0000-0000-0000-00000000000a');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, v.aux, 'BOB'
+from app.plan_cuentas p cross join (values
+  ('1', 'Activo', 'deudora', 'activo', false, false),
+  ('11', 'Caja Bs', 'deudora', 'activo', true, false),
+  ('12', 'Caja ahorro Bs', 'deudora', 'activo', true, false),
+  ('2', 'Pasivo', 'acreedora', 'pasivo', false, false),
+  ('22', 'Retenciones por pagar', 'acreedora', 'pasivo', true, false),
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false, false),
+  ('41', 'Ingresos varios', 'acreedora', 'ingreso', true, false),
+  ('5', 'Gastos', 'deudora', 'gasto', false, false),
+  ('51', 'Gastos generales', 'deudora', 'gasto', true, false)) v (codigo, nombre, nat, clase, imp, aux)
+where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+
+select public.configurar_serie(s, s, 0) from unnest(array['HR', 'EG']) s;
+select public.guardar_caja('CAJ', 'Caja Bs', 'ingresos', 'BOB', '11');
+select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
+select public.guardar_centro_costo('F1', 'Fondo uno', '2025-01-01');
+select public.guardar_centro_costo('F2', 'Fondo dos', '2025-01-01');
+select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'HR', null, false, true);
+select public.guardar_concepto('MATER', 'Material de escritorio', 'egreso', 'EG', null, false, true);
+select public.guardar_concepto('LIMP', 'Servicio de limpieza', 'egreso', 'EG', 'F1', false, true);
+select public.guardar_concepto('SOLOADM', 'Solo administrador', 'egreso', 'EG', null, false, true, null, '{ADM}');
+select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.guardar_regla(c, 'salida', null, '2025-01-01',
+  '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"neto"},{"lado":"haber","importe":"retencion"}]')
+from unnest(array['MATER', 'LIMP', 'SOLOADM']) c;
+
+create temp table ids (k text primary key, v uuid);
+grant all on ids to authenticated;
+insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
+insert into ids select 'maria', public.guardar_persona(null, 'S-002', 'María Gómez', '7654321', 'natural');
+create function pg_temp.v(p text) returns uuid language sql as $$ select v from ids where k = p $$;
+grant execute on function pg_temp.v(text) to authenticated;
+
+-- Fondeo de la caja CAJ: 1000 (entrada libre, sin pasar por egresos).
+select app.registrar_operacion('{"idempotency_key":"fondeo","sentido":"entrada","caja":"CAJ","lineas":[{"concepto":"LIBRE","importe":1000}]}');
+
+create temp table res (k text primary key, r jsonb);
+grant all on res to authenticated;
+create function pg_temp.r(p text) returns jsonb language sql as $$ select r from res where k = p $$;
+grant execute on function pg_temp.r(text) to authenticated;
+-- Registra un egreso con una clave y guarda el resultado bajo ella.
+create function pg_temp.eg(p_k text, p_datos jsonb, p_acep boolean default false) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  v := public.registrar_egreso(p_k, p_datos, p_acep);
+  insert into res values (p_k, v) on conflict (k) do update set r = excluded.r;
+  return v;
+end $$;
+grant execute on function pg_temp.eg(text, jsonb, boolean) to authenticated;
+create function pg_temp.d(p_caja text, p_conc text, p_imp numeric, p_ben text default 'Tiqueo Ortiz', p_extra jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_build_object('caja', p_caja, 'concepto', p_conc, 'importe', p_imp, 'beneficiario', p_ben, 'glosa', 'Pago de prueba', 'respaldo', 'Factura 123') || p_extra $$;
+grant execute on function pg_temp.d(text, text, numeric, text, jsonb) to authenticated;
+create function pg_temp.saldo(p_caja text) returns numeric language sql security definer as $$
+  select app.caja_saldo(org_id, id) from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = p_caja $$;
+create function pg_temp.ultimo(p_org uuid default 'aaaaaaaa-0000-0000-0000-000000000001') returns bigint language sql security definer as $$
+  select ultimo from app.serie where org_id = p_org and codigo = 'EG' $$;
+create function pg_temp.n_eg() returns int language sql security definer as $$
+  select count(*)::int from app.operacion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and serie = 'EG' and revierte_a is null $$;
+create function pg_temp.nimp(p uuid) returns int language sql security definer as $$ select count(*)::int from app.impresion where operacion_id = p $$;
+grant execute on function pg_temp.nimp(uuid) to authenticated;
+create function pg_temp.cuadre() returns text language sql security definer as $$
+  select coalesce(string_agg(k.codigo || ': operaciones ' || s.ops || ' vs mayor ' || s.mayor, '; ' order by k.codigo), '')
+  from app.caja k cross join lateral (select
+    (select coalesce(sum((case when o.caja_id = k.id then (case o.sentido when 'entrada' then o.total else -o.total end) else o.importe_destino end)
+                         * (case when o.revierte_a is null then 1 else -1 end)), 0)
+     from app.operacion o where o.org_id = k.org_id and (o.caja_id = k.id or o.caja_destino_id = k.id)
+       and exists (select 1 from app.asiento a where a.org_id = o.org_id and a.operacion_id = o.id)) as ops,
+    (select coalesce(sum(l.debe - l.haber), 0)
+     from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
+     where l.org_id = k.org_id and c.codigo = k.cuenta_codigo) as mayor) s
+  where s.ops <> s.mayor $$;
+grant execute on function pg_temp.saldo(text), pg_temp.ultimo(uuid), pg_temp.n_eg(), pg_temp.cuadre() to authenticated;
+
+-- ============================================================ registra y numera
+set local role authenticated;
+select pg_temp.con();
+select is(pg_temp.saldo('CAJ'), 1000::numeric, 'la caja arranca con 1000');
+select is((pg_temp.eg('e1', pg_temp.d('CAJ', 'MATER', 100, 'Tiqueo Ortiz')) ->> 'numero')::int, 1, 'CON registra el primer egreso: EG 1');
+select is(pg_temp.r('e1') ->> 'serie', 'EG', 'serie EG');
+select is((pg_temp.r('e1') ->> 'total')::numeric, 100::numeric, 'total del egreso');
+select is((pg_temp.r('e1') ->> 'duplicado')::boolean, false, 'no es duplicado');
+select is(pg_temp.saldo('CAJ'), 900::numeric, 'la caja baja 100');
+select results_eq($$select o.fecha, o.sentido, o.persona_id is null, d.beneficiario, d.glosa, d.respaldo from app.operacion o join app.operacion_detalle d on d.operacion_id = o.id
+                     where o.id = (pg_temp.r('e1') ->> 'operacion_id')::uuid$$,
+  $$values (pg_temp.hoy(), 'salida'::text, true, 'Tiqueo Ortiz'::text, 'Pago de prueba'::text, 'Factura 123'::text)$$, 'fecha de hoy, salida y detalle guardado');
+select is((select count(*)::int from app.asiento where operacion_id = (pg_temp.r('e1') ->> 'operacion_id')::uuid), 1, 'con asiento');
+select is((select o.creado_por from app.operacion o where o.id = (pg_temp.r('e1') ->> 'operacion_id')::uuid), 'a0000000-0000-0000-0000-00000000000c'::uuid, 'quién lo registró');
+select is((pg_temp.eg('e2', pg_temp.d('CAJ', 'MATER', 50, 'Otro Proveedor')) ->> 'numero')::int, 2, 'el segundo es EG 2: correlativo');
+select is(pg_temp.ultimo(), 2::bigint, 'la serie avanzó dos veces');
+select is((pg_temp.eg('e3', pg_temp.d('CAJ', 'MATER', 10, null, jsonb_build_object('persona_id', pg_temp.v('juan')))) ->> 'numero')::int, 3, 'con persona registrada como beneficiario');
+select is((select persona_id from app.operacion where id = (pg_temp.r('e3') ->> 'operacion_id')::uuid), pg_temp.v('juan'), 'queda la persona en la operación');
+select is((select d.beneficiario from app.operacion_detalle d where d.operacion_id = (pg_temp.r('e3') ->> 'operacion_id')::uuid), null, '... y sin texto libre');
+select is(pg_temp.saldo('CAJ'), 840::numeric, 'saldo tras tres egresos');
+select is(pg_temp.cuadre(), '', 'caja = mayor');
+
+-- ============================================================ saldo insuficiente y validaciones
+select matches(pg_temp.err($$select pg_temp.eg('s1', pg_temp.d('CAJ', 'MATER', 5000, 'Saldo uno'))$$), '^P0001: saldo insuficiente en la caja CAJ', 'saldo insuficiente');
+select is(pg_temp.ultimo(), 3::bigint, '... y no gasta número');
+select matches(pg_temp.err($$select pg_temp.eg('s2', pg_temp.d('CAJ', 'MATER', 840.01, 'Saldo dos'))$$), '^P0001: saldo insuficiente', 'un centavo más que el saldo también');
+select is(pg_temp.eg('s3', pg_temp.d('CAJ', 'MATER', 840, 'Saldo tres')) ->> 'numero', '4', 'justo el saldo se puede');
+select is(pg_temp.saldo('CAJ'), 0::numeric, '... y deja la caja en cero, no en negativo');
+reset role;
+select pg_temp.adm();
+select app.registrar_operacion('{"idempotency_key":"fondeo2","sentido":"entrada","caja":"CAJ","lineas":[{"concepto":"LIBRE","importe":2000}]}');
+select app.registrar_operacion('{"idempotency_key":"fondeo-aho","sentido":"entrada","caja":"AHO","lineas":[{"concepto":"LIBRE","importe":100}]}');
+set local role authenticated;
+select pg_temp.con();
+
+select matches(pg_temp.err($$select pg_temp.eg('b1', jsonb_build_object('caja', 'CAJ', 'concepto', 'MATER', 'importe', 10, 'glosa', 'g', 'respaldo', 'r'))$$),
+  '^P0001: indica el beneficiario', 'sin beneficiario: rechazado');
+select matches(pg_temp.err(format($$select pg_temp.eg('b2', pg_temp.d('CAJ', 'MATER', 10, 'Alguien', jsonb_build_object('persona_id', %L)))$$, pg_temp.v('juan'))),
+  '^P0001: indica el beneficiario', 'persona y texto a la vez: rechazado');
+select matches(pg_temp.err($$select pg_temp.eg('b3', pg_temp.d('CAJ', 'MATER', 10, '   '))$$), '^P0001: indica el beneficiario', 'beneficiario en blanco cuenta como ninguno');
+select matches(pg_temp.err($$select pg_temp.eg('b4', pg_temp.d('CAJ', 'MATER', 10, 'X', '{"glosa":"  "}'))$$), '^P0001: la glosa es obligatoria', 'glosa en blanco');
+select matches(pg_temp.err($$select pg_temp.eg('b5', pg_temp.d('CAJ', 'MATER', 10, 'X') - 'glosa')$$), '^P0001: la glosa es obligatoria', 'sin glosa');
+select matches(pg_temp.err($$select pg_temp.eg('b6', pg_temp.d('CAJ', 'MATER', 10, 'X', '{"respaldo":" "}'))$$), '^P0001: el respaldo es obligatorio', 'respaldo en blanco');
+select matches(pg_temp.err($$select pg_temp.eg('b7', pg_temp.d('CAJ', 'MATER', 10, 'X') - 'respaldo')$$), '^P0001: el respaldo es obligatorio', 'sin respaldo');
+select is(pg_temp.eg('b8', pg_temp.d('CAJ', 'MATER', 1, 'X', '{"respaldo":"sin respaldo"}')) ->> 'duplicado', 'false', '«sin respaldo» escrito a propósito sí vale');
+select matches(pg_temp.err($$select pg_temp.eg('b9', pg_temp.d('CAJ', 'MATER', 0))$$), '^P0001: el importe debe ser mayor que cero', 'importe cero');
+select matches(pg_temp.err($$select pg_temp.eg('b10', pg_temp.d('CAJ', 'MATER', 1.234))$$), '^P0001: importe admite como máximo 2 decimales', 'tres decimales');
+select matches(pg_temp.err($$select pg_temp.eg('b11', pg_temp.d('CAJ', 'MATER', 1) - 'importe')$$), '^P0001: el importe debe ser mayor que cero', 'sin importe');
+select matches(pg_temp.err($$select pg_temp.eg('b12', pg_temp.d('CAJ', 'MATER', 1, 'X', '{"fecha":"2025-01-01"}'))$$), '^P0001: clave desconocida fecha', 'la fecha no se elige');
+select matches(pg_temp.err($$select pg_temp.eg('   ', pg_temp.d('CAJ', 'MATER', 1))$$), '^P0001: la clave es obligatoria', 'clave en blanco');
+select matches(pg_temp.err($$select public.registrar_egreso('b13', '[]')$$), '^P0001: los datos del egreso deben ser un objeto', 'datos que no son objeto');
+select matches(pg_temp.err($$select pg_temp.eg('b14', pg_temp.d('CAJ', 'MATER', 1, 'X', '{"persona_id":"no-es-uuid","beneficiario":null}'))$$), '^P0001: persona_id inválido', 'persona_id inválido');
+select matches(pg_temp.err(format($$select pg_temp.eg('b15', pg_temp.d('CAJ', 'MATER', 1, null, jsonb_build_object('persona_id', %L)))$$, gen_random_uuid())), '^P0002: persona no encontrada', 'persona inexistente (o de otra org)');
+select matches(pg_temp.err($$select pg_temp.eg('c1', pg_temp.d('CAJ', 'LIBRE', 10))$$), '^P0001: el concepto LIBRE no es de egreso', 'concepto que no es egreso');
+select matches(pg_temp.err($$select pg_temp.eg('c2', pg_temp.d('CAJ', 'NOEXISTE', 10))$$), '^P0002: concepto NOEXISTE no encontrado', 'concepto inexistente');
+select matches(pg_temp.err($$select pg_temp.eg('c3', pg_temp.d('NOEXISTE', 'MATER', 10))$$), '^P0002: caja NOEXISTE no encontrada', 'caja inexistente');
+select matches(pg_temp.err($$select pg_temp.eg('c4', pg_temp.d('CAJ', 'SOLOADM', 10))$$), '^42501: tu rol no está habilitado para el concepto SOLOADM', 'CON no puede con un concepto solo de ADM');
+select pg_temp.adm();
+select is(pg_temp.eg('c5', pg_temp.d('CAJ', 'SOLOADM', 10)) ->> 'duplicado', 'false', 'ADM sí');
+select is(pg_temp.r('c5') ->> 'serie', 'EG', '... y es un EG');
+select pg_temp.con();
+select is(pg_temp.n_eg(), 6, 'solo se registraron los egresos buenos (3 + saldo justo + sin respaldo + ADM)');
+
+-- ============================================================ roles
+select pg_temp.aux();
+select throws_ok($$select public.registrar_egreso('r1', '{"caja":"CAJ","concepto":"MATER","importe":1,"beneficiario":"X","glosa":"g","respaldo":"r"}')$$, '42501', 'rol insuficiente', 'AUX no registra egresos');
+select pg_temp.como('c0000000-0000-0000-0000-00000000000e');
+select throws_ok($$select public.registrar_egreso('r2', '{}')$$, '42501', null, 'sin membresía: 42501');
+select throws_ok($$select * from public.v_egresos$$, '42501', null, 'sin membresía: la vista da 42501');
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+select throws_ok($$select public.registrar_egreso('r3', '{}')$$, '42501', null, 'anon no registra');
+reset role;
+set local role authenticated;
+select pg_temp.con();
+
+-- ============================================================ posible duplicado
+select pg_temp.eg('p1', pg_temp.d('CAJ', 'LIMP', 30, 'Servicio Tiqueo'));
+select is(pg_temp.n_eg(), 7, 'el primero se registra');
+select pg_temp.eg('p2', pg_temp.d('CAJ', 'LIMP', 30, '  servicio TIQUEO '));
+select is((pg_temp.r('p2') ->> 'duplicado')::boolean, true, 'mismo día, caja, concepto y beneficiario (sin importar mayúsculas ni espacios): avisa');
+select is(pg_temp.n_eg(), 7, '... y no registra');
+select is(pg_temp.ultimo(), 7::bigint, '... ni gasta número');
+select results_eq($$select p ->> 'serie', (p ->> 'numero')::int, (p ->> 'total')::numeric, p ->> 'creado_por_email' from (select pg_temp.r('p2') -> 'previo' p) x$$,
+  $$values ('EG'::text, 7, 30::numeric, 'con-a@test.local'::text)$$, 'el aviso trae serie, número, total y quién lo registró (correo de auth.users)');
+select is(pg_temp.r('p2') ? 'operacion_id', false, 'el aviso no devuelve operación');
+select pg_temp.eg('p3', pg_temp.d('CAJ', 'LIMP', 30, 'Servicio Tiqueo'), true);
+select is((pg_temp.r('p3') ->> 'duplicado')::boolean, false, 'con aceptar_duplicado sí registra');
+select is((pg_temp.r('p3') ->> 'numero')::int, 8, '... con el número siguiente');
+select is((pg_temp.eg('p4', pg_temp.d('CAJ', 'LIMP', 31, 'Servicio Tiqueo'), true) ->> 'duplicado')::boolean, false, 'el importe no entra en la comparación: se acepta otro más');
+select is((pg_temp.eg('p5', pg_temp.d('CAJ', 'MATER', 30, 'Servicio Tiqueo')) ->> 'duplicado')::boolean, false, 'otro concepto: no es duplicado');
+select is((pg_temp.eg('p6', pg_temp.d('AHO', 'LIMP', 30, 'Servicio Tiqueo')) ->> 'duplicado')::boolean, false, 'otra caja: no es duplicado') ;
+select is((pg_temp.eg('p7', pg_temp.d('CAJ', 'LIMP', 30, 'Servicio Tiqueo 2')) ->> 'duplicado')::boolean, false, 'otro beneficiario: no es duplicado');
+-- Con persona registrada: se compara por persona.
+select pg_temp.eg('q1', pg_temp.d('CAJ', 'LIMP', 5, null, jsonb_build_object('persona_id', pg_temp.v('maria'))));
+select is((pg_temp.eg('q2', pg_temp.d('CAJ', 'LIMP', 5, null, jsonb_build_object('persona_id', pg_temp.v('maria')))) ->> 'duplicado')::boolean, true, 'misma persona: avisa');
+select is((pg_temp.eg('q3', pg_temp.d('CAJ', 'LIMP', 5, null, jsonb_build_object('persona_id', pg_temp.v('juan')))) ->> 'duplicado')::boolean, false, 'otra persona: no avisa');
+select is((pg_temp.eg('q4', pg_temp.d('CAJ', 'LIMP', 5, 'María Gómez')) ->> 'duplicado')::boolean, false, 'el texto «María Gómez» no se compara con la persona registrada');
+-- Un egreso anulado no cuenta.
+select pg_temp.adm();
+reset role;
+select app.anular_operacion((pg_temp.r('q1') ->> 'operacion_id')::uuid, pg_temp.hoy(), 'prueba');
+set local role authenticated;
+select pg_temp.con();
+select is((pg_temp.eg('q5', pg_temp.d('CAJ', 'LIMP', 5, null, jsonb_build_object('persona_id', pg_temp.v('maria')))) ->> 'duplicado')::boolean, false, 'el egreso anulado no cuenta como duplicado');
+
+-- ============================================================ idempotencia
+select pg_temp.eg('i1', pg_temp.d('CAJ', 'MATER', 12, 'Idempotente'));
+select is(pg_temp.eg('i1', pg_temp.d('CAJ', 'MATER', 12, 'Idempotente')), pg_temp.r('i1'), 'la misma clave con los mismos datos devuelve el mismo egreso');
+select is(pg_temp.n_eg(), (select count(*)::int from app.operacion_detalle d join app.operacion o on o.id = d.operacion_id where o.serie = 'EG' and o.revierte_a is null), 'sin duplicar la operación (cada egreso, un detalle)');
+select is((select count(*)::int from app.operacion where idempotency_key = 'egreso:i1'), 1, 'una sola operación con esa clave');
+select is((select count(*)::int from app.operacion_detalle where operacion_id = (pg_temp.r('i1') ->> 'operacion_id')::uuid), 1, 'y un solo detalle');
+select matches(pg_temp.err($$select pg_temp.eg('i1', pg_temp.d('CAJ', 'MATER', 12, 'Idempotente', '{"glosa":"Otra glosa"}'))$$), '^P0001: la clave i1 ya se usó con otros datos', 'misma clave, otra glosa: rechazado');
+select matches(pg_temp.err($$select pg_temp.eg('i1', pg_temp.d('CAJ', 'MATER', 12, 'Idempotente', '{"respaldo":"Otro"}'))$$), '^P0001: la clave i1 ya se usó con otros datos', 'misma clave, otro respaldo: rechazado');
+select matches(pg_temp.err($$select pg_temp.eg('i1', pg_temp.d('CAJ', 'MATER', 12, 'Otro nombre'))$$), '^P0001: la clave i1 ya se usó con otros datos', 'misma clave, otro beneficiario: rechazado');
+select matches(pg_temp.err($$select pg_temp.eg('i1', pg_temp.d('CAJ', 'MATER', 13, 'Idempotente'))$$), '^P0001: la clave de idempotencia egreso:i1 ya se usó con otros datos', 'misma clave, otro importe: rechazado');
+select is((select ultimo from app.serie where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'EG'), (select max(numero) from app.operacion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and serie = 'EG'), 'los rechazos no gastaron números');
+-- Un reintento después de un aviso de duplicado con la misma clave no es el egreso previo.
+select pg_temp.adm();
+select matches(pg_temp.err($$select pg_temp.eg('i1', pg_temp.d('CAJ', 'MATER', 12, 'Idempotente'))$$), '^P0001: la clave i1 ya se usó con otros datos', 'otro usuario con la misma clave: rechazado');
+select pg_temp.con();
+select is((pg_temp.eg('i1', pg_temp.d('CAJ', 'MATER', 12, 'Idempotente', '{"beneficiario":"  Idempotente  "}')) ->> 'operacion_id'), pg_temp.r('i1') ->> 'operacion_id', 'espacios sobrantes no cambian los datos');
+
+-- ============================================================ retención: la caja recibe el neto
+create temp table s0 as select pg_temp.saldo('CAJ') v;
+grant select on s0 to authenticated;
+select pg_temp.eg('t1', pg_temp.d('CAJ', 'MATER', 200, 'Contratista', '{"retenciones":[{"cuenta":"22","base":200,"importe":26,"respaldo":"RET-001"}]}'));
+select is((pg_temp.r('t1') ->> 'total')::numeric, 174::numeric, 'el total del egreso es neto de la retención');
+select is(pg_temp.saldo('CAJ'), (select v from s0) - 174, 'la caja baja el neto (174), no el bruto');
+select results_eq($$select sum(l.debe), sum(l.haber) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id where a.operacion_id = (pg_temp.r('t1') ->> 'operacion_id')::uuid$$,
+  $$values (200::numeric, 200::numeric)$$, 'el asiento cuadra: debe 200 = haber 200');
+select is((select sum(l.haber) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.cuenta c on c.id = l.cuenta_id
+           where a.operacion_id = (pg_temp.r('t1') ->> 'operacion_id')::uuid and c.codigo = '22'), 26::numeric, 'la retención va al haber de su cuenta');
+select is((select sum(l.haber) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.cuenta c on c.id = l.cuenta_id
+           where a.operacion_id = (pg_temp.r('t1') ->> 'operacion_id')::uuid and c.codigo = '11'), 174::numeric, 'y la caja, el neto');
+select is(pg_temp.cuadre(), '', 'caja = mayor con la retención');
+select matches(pg_temp.err($$select pg_temp.eg('t2', pg_temp.d('CAJ', 'MATER', 100, 'Contratista 2', '{"retenciones":[{"cuenta":"22","importe":10}]}'))$$), '^P0001: retención 1: cuenta \(código\) y respaldo son obligatorios', 'la retención exige respaldo');
+select matches(pg_temp.err($$select pg_temp.eg('t3', pg_temp.d('CAJ', 'MATER', 100, 'Contratista 3', '{"retenciones":[{"cuenta":"22","importe":100,"respaldo":"x"}]}'))$$), '^23514|^P0001', 'una retención igual al bruto deja el total en cero: rechazado');
+select matches(pg_temp.err($$select pg_temp.eg('t4', pg_temp.d('CAJ', 'MATER', 100, 'Contratista 4', '{"retenciones":{}}'))$$), '^P0001: retenciones debe ser una lista', 'retenciones que no es lista');
+
+-- ============================================================ fondo
+select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo por defecto'));
+select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo elegido', '{"fondo":"F2"}'));
+select pg_temp.eg('f3', pg_temp.d('CAJ', 'MATER', 3, 'Sin fondo'));
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f1') ->> 'operacion_id')::uuid), 'F1', 'sin fondo: el del concepto');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f2') ->> 'operacion_id')::uuid), 'F2', 'con fondo: el elegido');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f3') ->> 'operacion_id')::uuid), null, 'concepto sin fondo y sin elegir: sin fondo');
+select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'MATER', 3, 'Fondo malo', '{"fondo":"NOEXISTE"}'))$$), '^P0002: fondo no encontrado', 'fondo inexistente');
+
+-- ============================================================ vista v_egresos
+select results_eq($$select dia, serie, numero::int, caja, beneficiario, concepto, total, glosa, respaldo, anulado from public.v_egresos where numero = 1$$,
+  $$values (pg_temp.hoy(), 'EG'::text, 1, 'CAJ'::text, 'Tiqueo Ortiz'::text, 'Material de escritorio'::text, 100::numeric, 'Pago de prueba'::text, 'Factura 123'::text, false)$$,
+  'la vista muestra el egreso con su detalle');
+select is((select beneficiario from public.v_egresos where numero = 3), 'Juan Pérez', 'con persona registrada, la vista muestra su nombre');
+select is((select anulado from public.v_egresos where operacion_id = (pg_temp.r('q1') ->> 'operacion_id')::uuid), true, 'el anulado sale marcado');
+select is((select count(*)::int from public.v_egresos), pg_temp.n_eg(), 'una fila por egreso (las anulaciones no salen)');
+select pg_temp.aux();
+select is((select count(*)::int from public.v_egresos), 0, 'AUX no ve egresos');
+select is((select count(*)::int from app.operacion_detalle), 0, '... ni el detalle');
+select pg_temp.admb();
+select is((select count(*)::int from public.v_egresos), 0, 'otra org no ve nada');
+select is((select count(*)::int from app.operacion_detalle), 0, '... ni el detalle');
+select matches(pg_temp.err($$select pg_temp.eg('o1', pg_temp.d('CAJ', 'MATER', 10))$$), '^P0002: caja CAJ no encontrada', 'otra org no usa la caja de A');
+select matches(pg_temp.err($$select pg_temp.eg('o2', pg_temp.d('CAJ', 'MATER', 10))$$), '^P0002', 'ni su concepto');
+select pg_temp.con();
+
+-- ============================================================ impresión de EG
+create temp table pr as select public.imprimir_recibos(array[(pg_temp.r('t1') ->> 'operacion_id')::uuid]) r;
+grant select on pr to authenticated;
+select results_eq($$select r -> 0 ->> 'serie', r -> 0 ->> 'numero_texto', (r -> 0 ->> 'copia')::boolean, (r -> 0 ->> 'anulado')::boolean from pr$$,
+  $$values ('EG'::text, lpad((pg_temp.r('t1') ->> 'numero'), 6, '0'), false, false)$$, 'CON imprime el EG: original, no anulado');
+select results_eq($$select r -> 0 ->> 'beneficiario', r -> 0 ->> 'glosa', r -> 0 ->> 'respaldo', r -> 0 ->> 'caja_codigo', r -> 0 ->> 'concepto_nombre' from pr$$,
+  $$values ('Contratista'::text, 'Pago de prueba'::text, 'Factura 123'::text, 'CAJ'::text, 'Material de escritorio'::text)$$, 'trae beneficiario, glosa, respaldo, caja y concepto');
+select results_eq($$select (r -> 0 ->> 'bruto')::numeric, (r -> 0 ->> 'retencion_total')::numeric, (r -> 0 ->> 'neto')::numeric from pr$$,
+  $$values (200::numeric, 26::numeric, 174::numeric)$$, 'bruto, retención y neto');
+select results_eq($$select x ->> 'cuenta', (x ->> 'importe')::numeric, x ->> 'respaldo' from pr, jsonb_array_elements(r -> 0 -> 'retenciones') x$$,
+  $$values ('22'::text, 26::numeric, 'RET-001'::text)$$, 'detalle de la retención');
+create temp table pr2 as select public.imprimir_recibos(array[(pg_temp.r('t1') ->> 'operacion_id')::uuid]) r;
+grant select on pr2 to authenticated;
+select is((select (r -> 0 ->> 'copia')::boolean from pr2), true, 'la segunda impresión es COPIA');
+select is(pg_temp.nimp((pg_temp.r('t1') ->> 'operacion_id')::uuid), 2, 'ambas quedan registradas');
+select is((select r -> 0 ->> 'fondo_codigo' from (select public.imprimir_recibos(array[(pg_temp.r('f1') ->> 'operacion_id')::uuid]) r) x), 'F1', 'el fondo sale en el comprobante');
+select is((select r -> 0 ->> 'beneficiario' from (select public.imprimir_recibos(array[(pg_temp.r('e3') ->> 'operacion_id')::uuid]) r) x), 'Juan Pérez', 'con persona registrada, imprime su nombre');
+select pg_temp.aux();
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_temp.r('t1') ->> 'operacion_id'), '42501', 'tu rol no imprime comprobantes de egreso', 'AUX no imprime EG');
+select is(pg_temp.nimp((pg_temp.r('t1') ->> 'operacion_id')::uuid), 2, '... y no deja rastro');
+select pg_temp.adm();
+select is(jsonb_array_length(public.imprimir_recibos(array[(pg_temp.r('t1') ->> 'operacion_id')::uuid])), 1, 'ADM también imprime');
+select is((select (public.imprimir_recibos(array[(pg_temp.r('q1') ->> 'operacion_id')::uuid])) -> 0 ->> 'anulado')::boolean, true, 'un EG anulado se reimprime marcado como anulado');
+-- Montos fuera del rango del monto en letras.
+reset role;
+select pg_temp.adm();
+select app.registrar_operacion('{"idempotency_key":"fondeo3","sentido":"entrada","caja":"CAJ","lineas":[{"concepto":"LIBRE","importe":3000000}]}');
+create temp table grande as select pg_temp.eg('g1', pg_temp.d('CAJ', 'MATER', 1000000, 'Monto grande')) r;
+create temp table chico as select pg_temp.eg('g2', pg_temp.d('CAJ', 'MATER', 0.05, 'Monto chico')) r;
+create temp table ret_grande as select pg_temp.eg('g3', pg_temp.d('CAJ', 'MATER', 1000001, 'Bruto grande', '{"retenciones":[{"cuenta":"22","importe":2,"respaldo":"R"}]}')) r;
+grant select on grande, chico, ret_grande to authenticated;
+set local role authenticated;
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select r ->> 'operacion_id' from grande)), 'P0001',
+  'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'EG de un millón: no se imprime');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select r ->> 'operacion_id' from chico)), 'P0001',
+  'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'EG de 0,05: no se imprime');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select r ->> 'operacion_id' from ret_grande)), 'P0001',
+  'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'EG con bruto fuera de rango aunque el neto sea menor: no se imprime');
+select is(pg_temp.nimp((select (r ->> 'operacion_id')::uuid from grande)) + pg_temp.nimp((select (r ->> 'operacion_id')::uuid from chico)), 0, '... y no quedan impresos');
+-- EG sin detalle (SQL directo) y EG con dos líneas.
+reset role;
+select pg_temp.adm();
+create temp table sin as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'sin1', 'sentido', 'salida', 'caja', 'CAJ',
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'MATER', 'importe', 5))), false) as id;
+create temp table dos as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'dos1', 'sentido', 'salida', 'caja', 'CAJ',
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'MATER', 'importe', 5), jsonb_build_object('concepto', 'MATER', 'importe', 6))), false) as id;
+grant select on sin, dos to authenticated;
+set local role authenticated;
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from sin)), 'P0001', 'este egreso no tiene detalle: no se puede imprimir', 'EG sin detalle: no se imprime');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from dos)), 'P0001', 'este recibo no tiene el formato de una sola línea', 'EG de dos líneas: no se imprime');
+select pg_temp.admb();
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_temp.r('t1') ->> 'operacion_id'), 'P0002', 'recibo no encontrado', 'otra org no imprime los EG de A');
+
+-- ============================================================ detalle inmutable, auditado y sin escritura directa
+select pg_temp.adm();
+select throws_ok(format($$insert into app.operacion_detalle (org_id, operacion_id, glosa) values ('aaaaaaaa-0000-0000-0000-000000000001', %L, 'x')$$, (select id from sin)), '42501', null, 'authenticated no inserta en el detalle');
+reset role;
+select throws_ok($$update app.operacion_detalle set glosa = 'cambiada'$$, 'P0001', 'el libro contable es inmutable: se corrige con un asiento de reversión', 'el detalle no se actualiza');
+select throws_ok($$delete from app.operacion_detalle$$, 'P0001', 'el libro contable es inmutable: se corrige con un asiento de reversión', 'ni se borra');
+select throws_ok($$truncate app.operacion_detalle$$, '42501', null, 'ni se vacía');
+select throws_ok(format($$insert into app.operacion_detalle (org_id, operacion_id, glosa) values ('aaaaaaaa-0000-0000-0000-000000000001', %L, '   ')$$, (select id from sin)), '23514', null, 'glosa en blanco: check');
+select throws_ok(format($$insert into app.operacion_detalle (org_id, operacion_id, glosa, beneficiario) values ('aaaaaaaa-0000-0000-0000-000000000001', %L, 'x', ' ')$$, (select id from sin)), '23514', null, 'beneficiario en blanco: check');
+select ok((select count(*) = 3 from pg_trigger where tgrelid = 'app.operacion_detalle'::regclass and tgname in ('auditar_ins_del', 'auditar_upd', 'auditar_no_truncar') and tgenabled = 'A'), 'auditada con triggers ENABLE ALWAYS');
+select ok((select count(*) = 3 from pg_trigger where tgrelid = 'app.operacion_detalle'::regclass and tgname in ('operacion_detalle_validar', 'inmutable', 'inmutable_truncar')), 'validación de transacción e inmutabilidad');
+select lives_ok($$select pg_temp.flush()$$, 'las verificaciones diferidas de todas las operaciones pasan');
+
+select * from finish();
+rollback;

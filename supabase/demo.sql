@@ -10,6 +10,7 @@ declare
   v_anio int;
   v_prev date[];
   v_veh uuid;
+  v_veh2 uuid;
 begin
   -- Guarda: solo corre donde todo usuario existente es de demostración (nunca sobre datos reales).
   -- ssl = off solo en el Postgres local de Supabase; los proyectos alojados lo tienen encendido.
@@ -114,6 +115,7 @@ where o.nombre = 'SMTT (desarrollo)'
   -- La semana que se cobra «hoy»: la penúltima cobrable (la actual; el 25 al 31-dic-2028, sin semana actual, la 52 de la gestión que terminó).
   select s.lunes into v_lunes from app.semanas_cobrables(v_org, v_hoy) s order by s.lunes desc offset 1 limit 1;
   select id into v_veh from app.vehiculo where org_id = v_org and codigo = 'DEMO-V1';
+  select id into v_veh2 from app.vehiculo where org_id = v_org and codigo = 'DEMO-V2';
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   set local role authenticated;
 
@@ -130,15 +132,21 @@ where o.nombre = 'SMTT (desarrollo)'
     ('2', 'Pasivo', 'acreedora', 'pasivo', false, false),
     ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true),
     ('4', 'Ingresos', 'acreedora', 'ingreso', false, false),
-    ('41', 'Ingreso por hojas de ruta', 'acreedora', 'ingreso', true, false)) c (cod, nom, nat, clase, imp, aux);
+    ('41', 'Ingreso por hojas de ruta', 'acreedora', 'ingreso', true, false),
+    ('5', 'Gastos', 'deudora', 'gasto', false, false),
+    ('51', 'Gastos de oficina', 'deudora', 'gasto', true, false),
+    ('52', 'Gastos de servicios', 'deudora', 'gasto', true, false)) c (cod, nom, nat, clase, imp, aux);
   perform public.activar_plan(v_plan, make_date(v_anio, 1, 1));
 
   perform public.configurar_serie('HR', 'Hojas de ruta', 0);
   perform public.configurar_serie('AH', 'Ahorro', 0);
+  perform public.configurar_serie('EG', 'Egresos', 0);
   perform public.guardar_caja('ING', 'Caja de ingresos Bs', 'ingresos', 'BOB', '11');
   perform public.guardar_caja('AHO', 'Caja de ahorro Bs', 'ahorro', 'BOB', '12');
   perform public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
   perform public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
+  perform public.guardar_concepto('MATERIAL', 'Material de escritorio', 'egreso', 'EG', null, false, true);
+  perform public.guardar_concepto('LIMPIEZA', 'Servicio de limpieza', 'egreso', 'EG', null, false, true);
   perform public.guardar_tarifa('HOJA', make_date(v_anio, 1, 1), 90);
   perform public.fijar_uso_concepto('hoja', 'HOJA');
   perform public.fijar_uso_concepto('ahorro', 'AHORRO');
@@ -151,6 +159,10 @@ where o.nombre = 'SMTT (desarrollo)'
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"DEMO-ADM","importe":57},{"fondo":"DEMO-PCA","importe":18},{"fondo":"DEMO-PDE","importe":3},{"fondo":"DEMO-PFE","importe":6},{"fondo":"DEMO-FAS","importe":6}]}]');
   perform public.guardar_regla('AHORRO', 'entrada', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
+  perform public.guardar_regla('MATERIAL', 'salida', null, make_date(v_anio, 1, 1),
+    '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"neto"},{"lado":"haber","importe":"retencion"}]');
+  perform public.guardar_regla('LIMPIEZA', 'salida', null, make_date(v_anio, 1, 1),
+    '[{"lado":"debe","cuenta":"52","importe":"total"},{"lado":"haber","caja":"origen","importe":"neto"},{"lado":"haber","importe":"retencion"}]');
 
   -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual, si son de la gestión operativa en curso (a inicios de gestión no hay más que cobrar).
   reset role;
@@ -165,5 +177,12 @@ where o.nombre = 'SMTT (desarrollo)'
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000002', (select id from app.vehiculo where org_id = v_org and codigo = 'DEMO-V8'),
     array[v_lunes], 20, 110);
+
+  -- Egreso de ejemplo (OPE-02): la caja necesita saldo, así que antes entra el cobro de una hoja de DEMO-V2 (semana actual) en ventanilla.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+  perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000003', v_veh2, array[v_lunes], null, 90);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+  perform public.registrar_egreso('demo-egreso-0001', jsonb_build_object('caja', 'ING', 'concepto', 'MATERIAL', 'importe', 45,
+    'beneficiario', 'Librería Andina (ficticia)', 'glosa', 'Resmas de papel y tinta para ventanilla', 'respaldo', 'Factura 0001-2026 (ficticia)'));
   reset role;
 end $$;

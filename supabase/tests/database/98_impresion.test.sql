@@ -91,7 +91,7 @@ create temp table op as
 grant select on op, cobro to authenticated;
 create function pg_temp.id(p_serie text) returns uuid language sql as $$ select id from op where serie = p_serie $$;
 grant execute on function pg_temp.id(text) to authenticated;
--- Un egreso (serie EG) para probar «sin formato».
+-- Un egreso (serie EG) sin detalle: no se imprime.
 select pg_temp.adm();
 create temp table eg as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'eg1', 'sentido', 'salida', 'caja', 'ING', 'grupo_id', 'c0000000-0000-0000-0000-000000000001',
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'EGRESO', 'cantidad', 1, 'importe', 5))), false) as id;
@@ -148,7 +148,7 @@ select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_
 reset role;
 select pg_temp.adm();
 set local role authenticated;
-select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from eg)), 'P0001', 'este recibo aún no tiene formato', 'serie sin formato');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from eg)), 'P0001', 'este egreso no tiene detalle: no se puede imprimir', 'EG sin detalle: no se imprime');
 
 -- Recibo con dos líneas (AH): no se imprime a medias ni queda registrado.
 reset role;
