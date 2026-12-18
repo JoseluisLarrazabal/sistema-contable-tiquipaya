@@ -258,7 +258,10 @@ select.input { appearance: auto; }
 .cfg-confirma label { display: flex; gap: 8px; align-items: center; font-weight: 600; }
 .cfg-confirma input { width: 20px; height: 20px; accent-color: var(--color-ink); }
 .cfg-alerta { color: var(--color-danger); font-weight: 600; margin-bottom: 8px; }
-@media (max-width: 760px) { .cfg-item { flex-wrap: wrap; } .cfg-tabla { display: block; overflow-x: auto; } }
+.cfg-scroll { max-width: 860px; overflow-x: auto; }
+.cfg-scroll .cfg-tabla { min-width: 480px; }
+.cfg-alerta:empty { margin: 0; }
+@media (max-width: 760px) { .cfg-item { flex-wrap: wrap; } }
 
 /* entrada */
 .login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }

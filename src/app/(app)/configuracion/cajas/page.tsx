@@ -3,7 +3,7 @@ import { Campo } from "@/components/campo";
 import { CAJA_TIPOS, MONEDAS } from "@/lib/configuracion-entrada";
 import { guardarCaja } from "../acciones";
 import { cajas } from "../datos";
-import { Pagina } from "../pagina";
+import { Pagina, Tabla } from "../pagina";
 
 export const metadata = { title: "Cajas" };
 
@@ -37,10 +37,10 @@ async function Cajas() {
       <p className="hint">Una sola caja por tipo y moneda. El tipo y la moneda no se pueden cambiar después.</p>
       <h2 className="sec">Cajas</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay cajas.</p> : (
-        <table className="cfg-tabla">
+        <Tabla etiqueta="Cajas">
           <thead><tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Moneda</th><th>Cuenta</th></tr></thead>
           <tbody>{lista.map((c) => <tr key={c.id}><td>{c.codigo}</td><td>{c.nombre}</td><td>{CAJA_TIPOS[c.tipo] ?? c.tipo}</td><td>{c.moneda}</td><td>{c.cuenta_codigo}</td></tr>)}</tbody>
-        </table>
+        </Tabla>
       )}
     </>
   );

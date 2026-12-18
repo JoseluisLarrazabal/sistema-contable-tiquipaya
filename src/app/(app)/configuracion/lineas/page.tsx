@@ -2,7 +2,7 @@ import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { guardarLinea } from "../acciones";
 import { lineas } from "../datos";
-import { Pagina } from "../pagina";
+import { Pagina, Tabla } from "../pagina";
 
 export const metadata = { title: "Líneas" };
 
@@ -22,10 +22,10 @@ async function Lineas() {
       </div>
       <h2 className="sec">Líneas</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay líneas.</p> : (
-        <table className="cfg-tabla">
+        <Tabla etiqueta="Líneas">
           <thead><tr><th>Código</th><th>Nombre</th></tr></thead>
           <tbody>{lista.map((l) => <tr key={l.id}><td>{l.codigo}</td><td>{l.nombre}</td></tr>)}</tbody>
-        </table>
+        </Tabla>
       )}
     </>
   );

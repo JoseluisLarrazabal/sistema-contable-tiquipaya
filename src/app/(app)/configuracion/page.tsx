@@ -9,6 +9,9 @@ export const metadata = { title: "Configuración" };
 // Pantallas ya construidas; el resto de la lista se completa en las entregas siguientes (CFG-01b y CFG-01c).
 const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas"]);
 
+// Solo ADM fija el número inicial de las series (lo exige la base): CON las ve, no las configura.
+const SOLO_ADM = "/configuracion/series";
+
 export default function Page() {
   return (
     <Suspense fallback={null}>
@@ -18,15 +21,19 @@ export default function Page() {
 }
 
 async function Lista() {
-  await exigirRol("CON", "ADM");
+  const { rol } = await exigirRol("CON", "ADM");
   const items = await estado();
-  const hechos = items.filter((i) => i.ok).length;
-  const completo = hechos === items.length;
+  const hechos = items.filter((i) => i.ok && !i.aviso).length;
+  const completo = items.every((i) => i.ok);
+  const avisos = items.filter((i) => i.ok && i.aviso);
   return (
     <section className="view soc" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-soc">Configuración</h1>
       <p role="status" className="cfg-resumen">
-        <b>{hechos} de {items.length}</b> listos. {completo ? "El sistema está listo para cobrar." : "Completa lo que falta, de arriba abajo."}
+        <b>{hechos} de {items.length}</b> listos.{" "}
+        {!completo ? "Completa lo que falta, de arriba abajo."
+          : avisos.length ? `Ya se puede cobrar, pero hay ${avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`} por revisar: ${avisos.map((a) => a.titulo).join("; ")}.`
+          : "El sistema está listo para cobrar."}
       </p>
       {completo && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
       <ol className="cfg-lista">
@@ -39,9 +46,9 @@ async function Lista() {
               <b>{i.titulo}</b>
               <span className="hint">{i.detalle}</span>
             </div>
-            {CON_PANTALLA.has(i.ruta)
-              ? (i.ok ? <Link href={i.ruta} className="cfg-rev">Revisar</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>)
-              : <span className="hint">Próxima entrega</span>}
+            {!CON_PANTALLA.has(i.ruta) ? <span className="hint">Próxima entrega</span>
+              : i.ruta === SOLO_ADM && rol !== "ADM" && !i.ok ? <span className="hint">Lo configura administración</span>
+              : i.ok ? <Link href={i.ruta} className="cfg-rev">Revisar</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
           </li>
         ))}
       </ol>

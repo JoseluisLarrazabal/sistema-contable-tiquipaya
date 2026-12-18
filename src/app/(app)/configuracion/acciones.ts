@@ -1,14 +1,15 @@
 "use server";
 
 import { crearAccion } from "@/lib/accion";
-import { anioGestion, cuenta, codigo, codigoSerie, desdeFondo, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
+import { anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
+import { fondos, gestiones } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
 // Las series las fija solo ADM: lo exige la base y aquí se corta antes.
 const accionAdm = crearAccion("configuracion", "/configuracion", "ADM");
 
 export const abrirGestion = accion(async (f, rpc) => {
-  const anio = anioGestion(f, "anio");
+  const anio = anioGestion(f, "anio", (await gestiones())[0]?.anio ?? null); // v_gestiones viene del año más nuevo al más viejo
   await rpc("abrir_gestion", { p_anio: anio });
   return { ok: `Gestión ${anio} abierta.` };
 });
@@ -28,9 +29,12 @@ export const guardarCaja = accion(async (f, rpc) => {
   return { ok: "Caja guardada." };
 });
 
+// El código va en mayúsculas, como el de las líneas. Si ya existe, solo cambia el nombre y el inicio de vigencia no se toca (la base lo rechaza).
 export const guardarFondo = accion(async (f, rpc) => {
-  await rpc("guardar_centro_costo", { p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true), p_vigente_desde: desdeFondo(f, "desde") });
-  return { ok: "Fondo creado." };
+  const cod = codigo(f, "codigo").toUpperCase();
+  const existe = (await fondos()).some((x) => x.codigo === cod);
+  await rpc("guardar_centro_costo", { p_codigo: cod, p_nombre: texto(f, "nombre", "Nombre", 80, true), p_vigente_desde: existe ? fecha(f, "desde") : desdeFondo(f, "desde") });
+  return { ok: existe ? "Fondo guardado: se cambió su nombre." : "Fondo guardado." };
 });
 
 export const cerrarFondo = accion(async (f, rpc) => {

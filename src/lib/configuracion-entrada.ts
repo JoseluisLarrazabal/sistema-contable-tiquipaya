@@ -2,7 +2,7 @@ import { fecha, Invalida, texto, uuid } from "./socios-entrada.ts";
 import { hoyIso } from "./fechas.ts";
 
 // Entrada de los formularios de /configuracion, validada en el servidor. La BD sigue siendo quien decide las reglas de negocio.
-export { Invalida, texto, uuid };
+export { fecha, Invalida, texto, uuid };
 
 const crudo = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -25,10 +25,17 @@ export function codigo(f: FormData, k: string, etiqueta = "Código"): string {
   return v;
 }
 
-export function anioGestion(f: FormData, k: string): number {
+// Una gestión no se puede deshacer y abrir_gestion exige continuidad: un año mal escrito (2062) bloquearía la contabilidad.
+// La primera: el año en curso o el anterior. Las siguientes: hasta el año en curso + 1. `ultimo` = año de la última gestión abierta.
+// La casilla confirma el año escrito (su valor es ese año), no solo «sí».
+export function anioGestion(f: FormData, k: string, ultimo: number | null, hoy = hoyIso()): number {
   const v = crudo(f, k);
-  if (!/^\d{4}$/.test(v) || Number(v) < 2000 || Number(v) > 2200) throw new Invalida("Año: escribe cuatro cifras, por ejemplo 2026.");
-  return Number(v);
+  if (!/^\d{4}$/.test(v)) throw new Invalida("Año: escribe cuatro cifras, por ejemplo 2026.");
+  const anio = Number(v), actual = Number(hoy.slice(0, 4));
+  if (ultimo === null && anio !== actual && anio !== actual - 1) throw new Invalida(`La primera gestión solo puede ser ${actual - 1} o ${actual}.`);
+  if (ultimo !== null && anio > actual + 1) throw new Invalida(`Solo se puede abrir hasta la gestión ${actual + 1}.`);
+  if (f.get("confirmo") !== v) throw new Invalida(`Marca la casilla para confirmar que abres la gestión ${v}.`);
+  return anio;
 }
 
 export function codigoSerie(f: FormData, k: string): string {

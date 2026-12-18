@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(57);
 
 -- ============================================================ fixture: A vacía (solo un ADM); B con un AUX y la configuración completa
 insert into auth.users (id, email) values
@@ -131,6 +131,79 @@ insert into app.usuario_rol (org_id, user_id, rol) values ('aaaaaaaa-0000-0000-0
 set local role authenticated;
 select pg_temp.adm();
 select is(pg_temp.ok('usuarios'), true, 'ADM y AUX: hecho');
+
+-- ============================================================ lecturas: CON con membresía, aislamiento y AUX en las vistas
+reset role;
+insert into app.usuario_rol (org_id, user_id, rol) values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON');
+set local role authenticated;
+select pg_temp.admb();
+select public.abrir_gestion(extract(year from pg_temp.hoy())::int + 1); -- B tiene dos gestiones; A, una
+select pg_temp.con();
+select is((select count(*)::int from public.estado_configuracion()), 13, 'CON con membresía lee el estado');
+select is((select count(*)::int from public.v_gestiones), 1, 'CON de A ve solo la gestión de A');
+select is((select count(*)::int from public.v_cajas_catalogo), 2, 'CON de A ve solo las 2 cajas de A');
+select pg_temp.admb();
+select is((select count(*)::int from public.v_gestiones), 2, 'ADM de B ve sus dos gestiones');
+select is((select count(*)::int from public.v_cajas_catalogo), 2, 'ADM de B ve solo sus 2 cajas');
+select pg_temp.auxb();
+select is((select count(*)::int from public.v_gestiones), 2, 'AUX lee las gestiones de su org');
+select is((select count(*)::int from public.v_cajas_catalogo), 0, 'AUX no ve las cajas (la RLS de caja es de ADM y CON)');
+reset role;
+select pg_temp.adm();
+select app.siguiente_numero('HR'); -- HR de A pasa a «usada»
+set local role authenticated;
+select pg_temp.con();
+select is((select usada from public.v_series where codigo = 'HR'), true, 'v_series: HR emitió un número, usada');
+select is((select usada from public.v_series where codigo = 'AH'), false, 'v_series: AH sin emitir, no usada');
+select pg_temp.admb();
+select is((select count(*)::int from public.v_series where usada), 0, 'v_series: la serie usada de A no se ve en B');
+
+-- ============================================================ el estado no miente: cada caso rompe el cobro y debe apagar su ítem (org B, toda hecha)
+-- (a) rol: la hoja debe estar habilitada para AUX; el ahorro no lo necesita (cobrar_hojas exime a AUX)
+reset role;
+update app.concepto set roles_habilitados = '{ADM,CON}' where org_id = 'bbbbbbbb-0000-0000-0000-000000000001' and codigo = 'HOJA';
+set local role authenticated;
+select pg_temp.admb();
+select is(pg_temp.ok('uso_hoja'), false, 'hoja sin AUX habilitado: no está listo');
+select matches(pg_temp.det('uso_hoja'), 'ventanilla \(AUX\)', 'el detalle dice que falta habilitar AUX');
+select is(pg_temp.ok('uso_ahorro'), true, 'ahorro: AUX no necesita habilitación');
+reset role;
+update app.concepto set roles_habilitados = '{ADM,CON,AUX}' where org_id = 'bbbbbbbb-0000-0000-0000-000000000001' and codigo = 'HOJA';
+set local role authenticated;
+
+-- (b) fondo: el fondo por defecto de los conceptos de uso debe estar vigente hoy
+select pg_temp.admb();
+select public.guardar_concepto('HOJA', 'Hoja', 'ingreso_restringido', 'HR', 'F1', false, true, false, '{ADM,CON,AUX}');
+select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', 'F1', true, true, true, '{ADM,CON}');
+select is((pg_temp.ok('uso_hoja'), pg_temp.ok('uso_ahorro')), (true, true), 'con el fondo vigente, los dos usos están listos');
+select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F1'), pg_temp.hoy() - 1, 'prueba');
+select is((pg_temp.ok('uso_hoja'), pg_temp.ok('uso_ahorro')), (false, false), 'fondo por defecto cerrado ayer: ningún uso está listo');
+select matches(pg_temp.det('uso_hoja'), 'fondo por defecto F1 no está vigente hoy', 'el detalle nombra el fondo');
+
+-- (c) periodo: no basta una gestión abierta; el periodo de hoy debe estar abierto
+select public.cambiar_estado_periodo((select id from public.v_periodos where pg_temp.hoy() between fecha_inicio and fecha_fin), 'en_revision');
+select is(pg_temp.ok('gestion'), false, 'periodo de hoy en revisión: la gestión abierta no alcanza');
+select matches(pg_temp.det('gestion'), 'en revisión', 'el detalle dice el estado del periodo');
+select public.cambiar_estado_periodo((select id from public.v_periodos where pg_temp.hoy() between fecha_inicio and fecha_fin), 'abierto');
+select is(pg_temp.ok('gestion'), true, 'periodo devuelto a abierto: listo');
+
+-- sentido de la regla: un egreso con regla solo de entrada no está listo
+select public.guardar_concepto('EGR', 'Egreso', 'egreso', 'EG', null, false, true);
+select public.guardar_regla('EGR', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select is(pg_temp.ok('conceptos'), false, 'egreso con regla de entrada: sentido equivocado');
+select matches(pg_temp.det('conceptos'), '1 con regla del sentido contrario', 'el detalle lo explica');
+select public.guardar_regla('EGR', 'salida', null, '2025-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","cuenta":"41","importe":"total"}]');
+select is(pg_temp.ok('conceptos'), true, 'con regla de salida: listo');
+
+-- moneda: una caja en USD sobre una cuenta en BOB da aviso (guardar_caja lo impide solo si la cuenta ya existe al guardar)
+reset role;
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, '13', 'Caja USD', 'deudora', 'activo', true, false, 'BOB' from app.plan_cuentas p where p.org_id = 'bbbbbbbb-0000-0000-0000-000000000001';
+insert into app.caja (org_id, codigo, nombre, tipo, moneda, cuenta_codigo) values ('bbbbbbbb-0000-0000-0000-000000000001', 'CU', 'Caja USD', 'ingresos', 'USD', '13');
+set local role authenticated;
+select pg_temp.admb();
+select is((pg_temp.ok('cajas'), pg_temp.aviso('cajas')), (true, true), 'caja con cuenta de otra moneda: hecho con aviso');
+select matches(pg_temp.det('cajas'), 'otra moneda', 'el aviso nombra la moneda');
 
 -- ============================================================ permisos
 select pg_temp.auxb();

@@ -22,3 +22,12 @@ async function Cuerpo({ titulo, hijo }: { titulo: string; hijo: (rol: Rol) => Pr
     </section>
   );
 }
+
+// Tabla con su propio contenedor de scroll: en pantallas angostas se desplaza sin perder la semántica de tabla.
+export function Tabla({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
+  return (
+    <div className="cfg-scroll" role="region" aria-label={etiqueta} tabIndex={0}>
+      <table className="cfg-tabla">{children}</table>
+    </div>
+  );
+}

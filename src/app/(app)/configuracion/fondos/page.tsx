@@ -1,9 +1,11 @@
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
+import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { cerrarFondo, guardarFondo } from "../acciones";
 import { fondos } from "../datos";
 import { Pagina } from "../pagina";
+import { CamposFondo } from "./campos-fondo";
 
 export const metadata = { title: "Fondos" };
 
@@ -17,10 +19,8 @@ async function Fondos() {
   return (
     <>
       <div className="caja">
-        <FormAccion accion={guardarFondo} boton="Crear fondo">
-          <Campo id="codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} />
-          <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={80} />
-          <Campo id="desde" name="desde" type="date" max={hoy} etiqueta="Vigente desde" ayuda="Si la dejas vacía, es hoy. No se puede cambiar después." />
+        <FormAccion accion={guardarFondo} boton="Guardar fondo">
+          <CamposFondo existentes={Object.fromEntries(lista.map((f) => [f.codigo, f.nombre]))} hoy={hoy} />
         </FormAccion>
       </div>
       <h2 className="sec">Fondos</h2>
@@ -28,17 +28,22 @@ async function Fondos() {
         <ul className="cfg-filas">{lista.map((f) => (
           <li key={f.id} className="cfg-fila">
             <div className="cfg-txt"><b>{f.codigo} · {f.nombre}</b>
-              <span className="hint">Desde {f.vigente_desde}{f.vigente_hasta ? ` hasta ${f.vigente_hasta} (cerrado)` : ""}</span></div>
-            {!f.vigente_hasta && (
-              <details className="acc">
-                <summary>Cerrar fondo</summary>
-                <FormAccion accion={cerrarFondo} boton="Cerrar fondo">
-                  <input type="hidden" name="fondo" value={f.id} />
-                  <Campo id={`h${f.id}`} name="hasta" type="date" max={hoy} etiqueta="Cerrado el" ayuda="Si la dejas vacía, es hoy." />
-                  <Campo id={`m${f.id}`} name="motivo" etiqueta="Motivo (obligatorio)" required maxLength={200} />
-                </FormAccion>
-              </details>
-            )}
+              <span className="hint">Desde {formatearFecha(f.vigente_desde)}{f.vigente_hasta ? ` hasta ${formatearFecha(f.vigente_hasta)} (cerrado)` : " (vigente)"}</span></div>
+            <details className="acc">
+              <summary>{f.vigente_hasta ? "Cambiar la fecha de cierre" : "Cerrar fondo"}</summary>
+              <FormAccion accion={cerrarFondo} boton={f.vigente_hasta ? "Cambiar fecha" : "Cerrar fondo"}>
+                <p className="hint">
+                  {f.vigente_hasta
+                    ? "Puedes mover la fecha de cierre a otro día. Un fondo cerrado no se vuelve a abrir."
+                    : "Desde la fecha de cierre el fondo ya no se puede usar en recibos nuevos. Lo ya registrado no cambia. No se vuelve a abrir, pero podrás cambiar la fecha de cierre."}
+                  {" "}No se puede cerrar si hay movimientos posteriores a esa fecha.
+                </p>
+                <input type="hidden" name="fondo" value={f.id} />
+                <Campo id={`h${f.id}`} name="hasta" type="date" max={hoy} etiqueta="Cerrado el" required={!!f.vigente_hasta}
+                  defaultValue={f.vigente_hasta ?? undefined} ayuda={f.vigente_hasta ? undefined : "Si la dejas vacía, es hoy."} />
+                <Campo id={`m${f.id}`} name="motivo" etiqueta="Motivo (obligatorio)" required maxLength={200} />
+              </FormAccion>
+            </details>
           </li>
         ))}</ul>
       )}

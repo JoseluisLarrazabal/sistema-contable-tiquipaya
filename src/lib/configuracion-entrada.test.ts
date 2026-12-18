@@ -4,9 +4,18 @@ import { anioGestion, codigo, codigoSerie, cuenta, desdeFondo, Invalida, moneda,
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 
-test("anioGestion: cuatro cifras entre 2000 y 2200", () => {
-  assert.equal(anioGestion(fd({ a: " 2026 " }), "a"), 2026);
-  for (const m of ["", "26", "1999", "2201", "20x6", "2026.5"]) assert.throws(() => anioGestion(fd({ a: m }), "a"), Invalida, m);
+test("anioGestion: primera gestión solo el año en curso o el anterior; la casilla confirma el año", () => {
+  const hoy = "2026-12-18";
+  const g = (anio: string, ultimo: number | null, confirmo = anio) => anioGestion(fd({ a: anio, confirmo }), "a", ultimo, hoy);
+  assert.equal(g("2026", null), 2026);
+  assert.equal(g("2025", null), 2025);
+  for (const m of ["2062", "2024", "2027"]) assert.throws(() => g(m, null), /primera gestión/, m);
+  for (const m of ["", "26", "20x6", "2026.5"]) assert.throws(() => g(m, null), /cuatro cifras/, m);
+  assert.equal(g("2027", 2026), 2027);
+  assert.throws(() => g("2028", 2027), /hasta la gestión 2027/);
+  assert.throws(() => g("2062", 2026), /hasta la gestión 2027/);
+  assert.throws(() => g("2026", null, ""), /casilla/);
+  assert.throws(() => g("2026", null, "2025"), /casilla/); // confirmó otro año
 });
 
 test("codigoSerie solo acepta las series conocidas", () => {

@@ -24,22 +24,36 @@ declare
   v_a int;
   v_b int;
   v_c int;
+  v_d int;
+  v_m int;
   v_txt text;
+  v_plan uuid;
+  v_pest text;
+  v_pmes int;
+  v_prob text[];
   s record;
+  kc app.concepto;
+  fc app.centro_costo;
 begin
   perform app.exigir_rol('ADM', 'CON');
   v_hoy := app.hoy();
 
-  -- Gestión que cubre hoy y está abierta.
-  select g.anio::text into v_txt from app.gestion g
+  -- Gestión abierta que cubre hoy y, dentro de ella, un periodo abierto que contenga hoy (cobrar exige el periodo, no solo la gestión).
+  select g.anio::text, p.estado::text, p.mes into v_txt, v_pest, v_pmes
+  from app.gestion g left join app.periodo p on p.org_id = g.org_id and p.gestion_id = g.id and v_hoy between p.fecha_inicio and p.fecha_fin
   where g.org_id = v_org and g.estado = 'abierto' and v_hoy between g.fecha_inicio and g.fecha_fin;
   clave := 'gestion'; titulo := 'Gestión contable abierta'; ruta := '/configuracion/gestion'; aviso := false;
-  ok := v_txt is not null;
-  detalle := case when ok then 'Gestión ' || v_txt || ' abierta.' else 'No hay una gestión abierta que cubra hoy.' end;
+  ok := v_txt is not null and v_pest = 'abierto';
+  detalle := case when v_txt is null then 'No hay una gestión abierta que cubra hoy.'
+                  when v_pest is distinct from 'abierto' then 'El periodo de hoy (' || lpad(coalesce(v_pmes, 0)::text, 2, '0') || '/' || v_txt || ') '
+                       || case v_pest when 'cerrado' then 'está cerrado: Administración debe reabrirlo para poder cobrar.'
+                                      when 'en_revision' then 'está en revisión: devuélvelo a abierto para poder cobrar.'
+                                      else 'no existe: revisa la gestión.' end
+                  else 'Gestión ' || v_txt || ' abierta, con el periodo de hoy abierto.' end;
   return next;
 
   -- Plan de cuentas que rige hoy.
-  select p.codigo into v_txt from app.plan_cuentas p
+  select p.codigo, p.id into v_txt, v_plan from app.plan_cuentas p
   where p.org_id = v_org and p.vigente_desde <= v_hoy order by p.vigente_desde desc limit 1;
   clave := 'plan'; titulo := 'Plan de cuentas activo'; ruta := '/configuracion/plan'; aviso := false;
   ok := v_txt is not null;
@@ -60,15 +74,16 @@ begin
          count(*) filter (where c.tipo = 'ahorro' and c.moneda = 'BOB'),
          count(*)
     into v_a, v_b, v_n from app.caja c where c.org_id = v_org;
-  select count(*) into v_c from app.caja c
-  where c.org_id = v_org and exists (select 1 from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde <= v_hoy)
-    and not exists (select 1 from app.cuenta u where u.org_id = v_org and u.codigo = c.cuenta_codigo and u.imputable and u.activa
-                    and u.plan_id = (select p.id from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde <= v_hoy order by p.vigente_desde desc limit 1));
+  -- Cuenta ausente o no imputable en el plan vigente (v_c) y cuenta en otra moneda que la caja (v_m).
+  select count(*) filter (where not exists (select 1 from app.cuenta u where u.org_id = v_org and u.plan_id = v_plan and u.codigo = c.cuenta_codigo and u.imputable and u.activa)),
+         count(*) filter (where exists (select 1 from app.cuenta u where u.org_id = v_org and u.plan_id = v_plan and u.codigo = c.cuenta_codigo and u.moneda <> c.moneda))
+    into v_c, v_m from app.caja c where c.org_id = v_org and v_plan is not null;
   clave := 'cajas'; titulo := 'Cajas de ingresos y de ahorro (Bs)'; ruta := '/configuracion/cajas';
   ok := v_a > 0 and v_b > 0;
-  aviso := ok and v_c > 0;
+  aviso := ok and (v_c > 0 or v_m > 0);
   detalle := case when not ok then 'Faltan: ' || concat_ws(' y ', case when v_a = 0 then 'caja de ingresos en Bs' end, case when v_b = 0 then 'caja de ahorro en Bs' end) || '.'
-                  when aviso then v_c || ' caja(s) usan una cuenta que no existe o no es imputable en el plan vigente.'
+                  when aviso then concat_ws(' ', case when v_c > 0 then v_c || ' caja(s) usan una cuenta que no existe o no es imputable en el plan vigente.' end,
+                                                 case when v_m > 0 then v_m || ' caja(s) usan una cuenta de otra moneda que la caja.' end)
                   else v_n || ' caja(s) configuradas.' end;
   return next;
 
@@ -84,23 +99,51 @@ begin
   detalle := case when ok then v_n || ' línea(s).' else 'No hay líneas registradas.' end;
   return next;
 
-  -- Conceptos activos: cada uno necesita regla contable vigente y, si no es de importe libre, tarifa vigente.
+  -- Conceptos activos: cada uno necesita regla contable vigente del sentido que usa (cobros: entrada; egresos: salida)
+  -- y, si no es de importe libre, tarifa vigente. El sentido solo se exige a las naturalezas que lo fijan.
   select count(*),
          count(*) filter (where not exists (select 1 from app.regla_contable r where r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy)),
-         count(*) filter (where not k.importe_libre and not exists (select 1 from app.tarifa t where t.org_id = k.org_id and t.concepto_id = k.id and t.vigente_desde <= v_hoy))
-    into v_n, v_a, v_b from app.concepto k where k.org_id = v_org and k.activo;
+         count(*) filter (where not k.importe_libre and not exists (select 1 from app.tarifa t where t.org_id = k.org_id and t.concepto_id = k.id and t.vigente_desde <= v_hoy)),
+         count(*) filter (where exists (select 1 from app.regla_contable r where r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy)
+                            and not exists (select 1 from app.regla_contable r where r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy
+                                              and r.sentido = case when k.naturaleza = 'egreso' then 'salida' else 'entrada' end)
+                            and k.naturaleza in ('ingreso_libre', 'ingreso_restringido', 'material', 'cobro_cxc', 'aporte_patrimonial', 'ahorro', 'egreso'))
+    into v_n, v_a, v_b, v_d from app.concepto k where k.org_id = v_org and k.activo;
   clave := 'conceptos'; titulo := 'Conceptos con regla contable y tarifa'; ruta := '/configuracion/conceptos'; aviso := false;
-  ok := v_n > 0 and v_a = 0 and v_b = 0;
+  ok := v_n > 0 and v_a = 0 and v_b = 0 and v_d = 0;
   detalle := case when v_n = 0 then 'No hay conceptos activos.'
                   when ok then v_n || ' concepto(s) activos, todos con regla' || (case when exists (select 1 from app.concepto z where z.org_id = v_org and z.activo and not z.importe_libre) then ' y tarifa' else '' end) || '.'
-                  else concat_ws(' · ', case when v_a > 0 then v_a || ' sin regla vigente' end, case when v_b > 0 then v_b || ' sin tarifa vigente' end) || '.' end;
+                  else concat_ws(' · ', case when v_a > 0 then v_a || ' sin regla vigente' end,
+                                        case when v_d > 0 then v_d || ' con regla del sentido contrario (los cobros usan «entrada»; los egresos, «salida»)' end,
+                                        case when v_b > 0 then v_b || ' sin tarifa vigente' end) || '.' end;
   return next;
 
+  -- Concepto de la hoja y del ahorro: lo que cobrar_hojas exige de ellos. AUX es el rol de la ventanilla: la hoja debe estar habilitada para AUX;
+  -- el ahorro no (cobrar_hojas exime a AUX de su habilitación: solo ahorra dentro del cobro, y el constraint concepto_aux_solo_venta lo prohíbe).
   for s in select * from (values ('hoja', 'Concepto de la hoja de ruta (uso «hoja»)'), ('ahorro', 'Concepto del ahorro (uso «ahorro»)')) t (uso, tit) loop
-    select k.codigo into v_txt from app.concepto k where k.org_id = v_org and k.uso = s.uso and k.activo;
+    select * into kc from app.concepto z where z.org_id = v_org and z.uso = s.uso and z.activo;
     clave := 'uso_' || s.uso; titulo := s.tit; ruta := '/configuracion/conceptos'; aviso := false;
-    ok := v_txt is not null;
-    detalle := case when ok then 'Concepto ' || v_txt || '.' else 'Ningún concepto activo tiene este uso.' end;
+    v_prob := array[]::text[];
+    if found then
+      if s.uso = 'hoja' and not ('AUX'::app.rol = any (kc.roles_habilitados)) then
+        v_prob := v_prob || 'no está habilitado para la ventanilla (AUX): habilítalo en el concepto'::text;
+      end if;
+      if kc.centro_costo_id is not null then
+        select * into fc from app.centro_costo z where z.org_id = v_org and z.id = kc.centro_costo_id;
+        if fc.vigente_desde > v_hoy or fc.vigente_hasta < v_hoy then
+          v_prob := v_prob || ('su fondo por defecto ' || fc.codigo || ' no está vigente hoy (rige del ' || to_char(fc.vigente_desde, 'DD/MM/YYYY')
+                     || coalesce(' al ' || to_char(fc.vigente_hasta, 'DD/MM/YYYY'), ' en adelante') || '): elige otro fondo en el concepto o crea uno vigente');
+        end if;
+      end if;
+      if not exists (select 1 from app.regla_contable r where r.org_id = v_org and r.concepto_id = kc.id and r.sentido = 'entrada'
+                       and r.vigente_desde <= v_hoy and (r.moneda is null or r.moneda = 'BOB')) then
+        v_prob := v_prob || 'no tiene una regla contable de entrada vigente en Bs: créala en el concepto'::text;
+      end if;
+    end if;
+    ok := kc.id is not null and cardinality(v_prob) = 0;
+    detalle := case when kc.id is null then 'Ningún concepto activo tiene este uso.'
+                    when ok then 'Concepto ' || kc.codigo || '.'
+                    else 'El concepto ' || kc.codigo || ' ' || array_to_string(v_prob, '; y ') || '.' end;
     return next;
   end loop;
 
