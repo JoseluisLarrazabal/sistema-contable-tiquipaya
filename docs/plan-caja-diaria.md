@@ -14,9 +14,9 @@ La contadora (CON) y el administrador (ADM) ven, para un día, cada una de las 4
 ## Decisiones
 
 1. **Sin tabla de jornada en este PR.** El saldo del día se deriva de `app.operacion` (inmutable) por fecha contable. La apertura y el cierre de jornada (ARQ-03, ARQ-05) llegan con el arqueo: el cierre del arqueo de una caja y fecha bloqueará nuevas operaciones de esa caja en esa fecha. No se bloquea hoy a ventanilla por falta de apertura.
-2. **Una sola fórmula de saldo.** El delta de una operación sobre una caja es el de `app.caja_saldo` y `app.caja_dia_negativo`: entrada +total, salida −total, traspaso recibido +importe_destino, y la anulación con signo opuesto. Se extrae a una función (`app.caja_delta` o una vista `app.caja_movimiento`) que usan las tres; no se copia la expresión.
-3. **Columnas del día.** Entradas = movimientos cuya dirección base suma a la caja (entrada o traspaso recibido) menos sus anulaciones; salidas = movimientos cuya dirección base resta (salida o traspaso enviado) menos sus anulaciones. Una venta anulada el mismo día queda en cero y aparece marcada en el detalle.
-4. **Saldo inicial** = suma de deltas con fecha < día. **Saldo final** = inicial + entradas − salidas. Invariante probado: el saldo final de hoy = `app.caja_saldo` cuando no hay operaciones con fecha futura.
+2. **Una sola fórmula de saldo.** El delta de una operación sobre una caja es el de `app.caja_saldo` y `app.caja_dia_negativo`: entrada +total, salida −total, traspaso recibido +importe_destino, y la anulación con signo opuesto. Vive en la vista `security_invoker` `app.caja_movimiento` (union all origen/destino) que usan las tres; no se copia la expresión. **No** en funciones por fila con `SET search_path` (Postgres no las inlinea: 894 ms frente a 14,5 ms con 30 mil operaciones, medido el 18-dic).
+3. **Columnas del día.** Entradas = operaciones del día cuya dirección base suma a la caja (entrada o traspaso recibido), netas de sus anulaciones del mismo día; salidas = ídem para la dirección que resta (salida o traspaso enviado). Una venta anulada el mismo día queda en cero y aparece marcada en el detalle. **Anulaciones previas** = efecto con signo de anular hoy operaciones de días anteriores (columna aparte para que entradas y salidas nunca salgan negativas).
+4. **Saldo inicial** = suma de deltas con fecha < día. **Saldo final** = inicial + entradas − salidas + anulaciones previas. Invariante probado: el saldo final de hoy = `app.caja_saldo` cuando no hay operaciones con fecha futura.
 5. **Montos en la moneda de la caja**; nunca un total que mezcle cajas o monedas.
 6. **Roles**: CON y ADM. AUX sigue con «Últimos cobros del turno».
 7. El saldo inicial distinto de cero del primer día lo registra CFG-01 como operación (no se teclea un saldo suelto).
@@ -25,7 +25,7 @@ La contadora (CON) y el administrador (ADM) ven, para un día, cada una de las 4
 
 1. Migración `supabase/migrations/20261218100000_caja_diaria.sql`:
    - función o vista común del delta por caja (decisión 2) y `caja_saldo` / `caja_dia_negativo` reescritas sobre ella, sin cambiar sus firmas ni su seguridad;
-   - `public.caja_diaria(p_fecha date)` → jsonb o tabla: por caja activa de la org: id, código, nombre, tipo, moneda, saldo_inicial, entradas, salidas, saldo_final, n_operaciones;
+   - `public.caja_diaria(p_fecha date)` → jsonb o tabla: por caja activa de la org: id, código, nombre, tipo, moneda, saldo_inicial, entradas, salidas, anulaciones_previas, saldo_final;
    - `public.movimientos_caja(p_caja uuid, p_fecha date)` → filas: hora (creado_en en America/La_Paz), serie y número, concepto (primera línea o resumen), placa y titular si hay, entrada, salida, usuario, anulada/anulación, id de operación;
    - SECURITY DEFINER, `search_path=''`, `app.exigir_rol` CON/ADM, org de `app.org_actual()`, fecha null = `app.hoy()`, caja de otra org = P0002.
 2. Tests pgTAP `supabase/tests/database/99_caja_diaria.test.sql`: cuatro cajas separadas, cobro HR + AH cae en cajas distintas, anulación del mismo día neta cero, traspaso entre cajas, salida, días anteriores en el saldo inicial, invariante con `caja_saldo`, roles (AUX 42501), otra org.
