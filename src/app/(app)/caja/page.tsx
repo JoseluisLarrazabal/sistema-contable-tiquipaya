@@ -100,7 +100,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                 <span className="hint">{etiqueta === "hoy" ? "Hoy" : etiqueta} · {elegida.moneda === "USD" ? "USD" : "Bs"}</span>
               </div>
               {errMovs && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudieron cargar los movimientos. Intenta de nuevo.</p>}
-              <div className="recent" tabIndex={0} role="region" aria-label="Movimientos de la caja">
+              {!errMovs && <div className="recent" tabIndex={0} role="region" aria-label="Movimientos de la caja">
                 <table className="tbl" aria-labelledby="movs">
                   <thead>
                     <tr>{["Hora", "Recibo", "Concepto", "Placa", "Titular"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="num">Entrada</th><th scope="col" className="num">Salida</th><th scope="col">Usuario</th></tr>
@@ -118,14 +118,14 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                         <td className="cut">{m.concepto}{m.contraparte ? ` · ${m.contraparte}` : ""}</td>
                         <td className="num">{m.placa ? formatearPlaca(m.placa) : ""}</td>
                         <td className="cut">{m.titular}</td>
-                        <td className="num">{m.entrada == null ? <span aria-label="sin entrada">—</span> : celda(m.entrada)}</td>
-                        <td className="num">{m.salida == null ? <span aria-label="sin salida">—</span> : celda(m.salida)}</td>
+                        <td className="num">{m.entrada == null ? <><span aria-hidden="true">—</span><span className="sr">sin entrada</span></> : celda(m.entrada)}</td>
+                        <td className="num">{m.salida == null ? <><span aria-hidden="true">—</span><span className="sr">sin salida</span></> : celda(m.salida)}</td>
                         <td className="cut">{m.usuario}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
             </>
           )}
         </>

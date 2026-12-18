@@ -1,5 +1,5 @@
 begin;
-select plan(48);
+select plan(53);
 
 -- ============================================================ fixture
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -130,6 +130,10 @@ select pg_temp.an('tp2', 0);
 select pg_temp.an('d', 0);
 select pg_temp.an('k', 0);
 select pg_temp.an('tp', 0);
+-- Traspaso USD→Bs de hace 5 días, anulado 4 días atrás (día posterior): neto cero hoy, pero pesa en la fila de ese día.
+select pg_temp.ins('fz', 6, 'entrada', 'IUS', 100, 'HOJA', 'HR', p_tc => 6.96);
+select pg_temp.ins('tu', 5, 'salida', 'IUS', 10, 'CAMBIO', 'CB', 'ING', 69.60, 6.96);
+select pg_temp.an('tu', 4);
 
 -- ============================================================ cuatro cajas separadas
 -- Literales: inicial|entradas|salidas|anulaciones_previas|final. Hoy ING: 117 de antes; entra 90 + 69,60 (traspaso USD recibido), sale 15;
@@ -139,7 +143,7 @@ select is((select string_agg(codigo, ',' order by ord) from (select codigo, row_
   'orden: ingresos Bs, ingresos USD, ahorro Bs, ahorro USD');
 select is(pg_temp.dia('ING'), '117.00|159.60|15.00|-25.00|236.60', 'ING hoy');
 select is(pg_temp.dia('AHO'), '37.00|25.00|0.00|3.00|65.00', 'AHO hoy: ahorro 10 y traspaso recibido 15; anular la salida k (+8) y el traspaso tp (-5) de ayer = +3');
-select is(pg_temp.dia('IUS'), '50.00|0.00|10.00|0.00|40.00', 'IUS: en USD, el traspaso a Bs resta el total en USD');
+select is(pg_temp.dia('IUS'), '150.00|0.00|10.00|0.00|140.00', 'IUS: en USD, el traspaso a Bs resta el total en USD');
 select is(pg_temp.dia('AUS'), '8.00|0.00|0.00|0.00|8.00', 'AUS: solo el cobro con vehículo de hace dos días');
 select is((select string_agg(moneda, ',' order by codigo) from public.caja_diaria()), 'BOB,USD,BOB,USD', 'cada caja en su moneda');
 select is(pg_temp.dia('ING', 1), '112.00|30.00|25.00|0.00|117.00', 'día anterior: ING con entrada 30 y salidas 20 + 5 (las anulaciones son de hoy)');
@@ -153,6 +157,13 @@ select is(pg_temp.ind('ING'), '117.00|159.60|15.00|-25.00|236.60', 'el cálculo 
 select is((select count(*)::int from public.caja_diaria(pg_temp.hoy()) c where c.saldo_final <> app.caja_saldo('aaaaaaaa-0000-0000-0000-000000000001', c.caja_id)), 0,
   'el saldo final de hoy es app.caja_saldo, que tiene su propio literal en la prueba de rol authenticated');
 select is(app.caja_dia_negativo('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.caja('ING'), pg_temp.hoy() - 5), null, 'caja_dia_negativo: ninguna caja pasa a negativo');
+
+-- Anulación en un día posterior de un traspaso USD→Bs: el destino Bs pierde importe_destino, el origen USD recupera el total.
+select is(pg_temp.dia('ING', 4), '69.60|0.00|0.00|-69.60|0.00', 'día de la anulación: la caja Bs destino recibe -importe_destino (-69,60)');
+select is(pg_temp.dia('IUS', 4), '90.00|0.00|0.00|10.00|100.00', 'día de la anulación: la caja USD origen recibe +total (+10)');
+select is((select count(*)::int from (values ('ING'), ('IUS')) c (k), generate_series(4, 5) d (n)
+           where pg_temp.dia(c.k, d.n) is distinct from pg_temp.ind(c.k, d.n)), 0, 'traspaso anulado otro día: caja_diaria coincide con el cálculo directo');
+select ok((select prosecdef from pg_proc where oid = 'app.caja_dia_negativo(uuid,uuid,date)'::regprocedure), 'caja_dia_negativo es security definer');
 
 -- ============================================================ detalle
 select is((select count(*)::int from public.movimientos_caja(pg_temp.caja('ING'))), 7, 'ING hoy: 7 filas (f, h, t1, t2, tp2 y las anulaciones de d y tp; la de h y tp2 no se lista aparte)');
@@ -198,11 +209,16 @@ select pg_temp.con();
 set local role authenticated;
 select is(app.caja_saldo('aaaaaaaa-0000-0000-0000-000000000001', (select id from cj where k = 'ING')), 236.60, 'caja_saldo como CON: ING');
 select is(app.caja_saldo('aaaaaaaa-0000-0000-0000-000000000001', (select id from cj where k = 'AHO')), 65.00, 'caja_saldo como CON: AHO');
-select is((select string_agg(saldo_final::text, ',' order by codigo) from public.caja_diaria()), '65.00,8.00,236.60,40.00', 'caja_diaria como CON authenticated (por código: AHO, AUS, ING, IUS)');
+select is((select string_agg(saldo_final::text, ',' order by codigo) from public.caja_diaria()), '65.00,8.00,236.60,140.00', 'caja_diaria como CON authenticated (por código: AHO, AUS, ING, IUS)');
 reset role;
+-- AUX con una salida propia de 5 en ING: ve solo lo suyo (-5), mientras que el camino definer ve la caja entera (236,60 - 5) y no la da por negativa.
 select pg_temp.aux();
+select pg_temp.ins('x', 0, 'salida', 'ING', 5, 'EGRESO', 'EG');
+grant execute on function app.caja_dia_negativo(uuid, uuid, date) to authenticated; -- solo en esta prueba: el rollback lo deshace
 set local role authenticated;
-select is(app.caja_saldo('aaaaaaaa-0000-0000-0000-000000000001', (select id from cj where k = 'ING')), 0.00, 'caja_saldo como AUX: la RLS de operacion decide, no ve movimientos ajenos');
+select is(app.caja_saldo('aaaaaaaa-0000-0000-0000-000000000001', (select id from cj where k = 'ING')), -5.00, 'caja_saldo como AUX: la RLS de operacion deja solo su salida propia');
+select is(app.caja_dia_negativo('aaaaaaaa-0000-0000-0000-000000000001', (select id from cj where k = 'ING'), current_date - 10), null,
+  'caja_dia_negativo como AUX: el definer ve todas las filas, la caja no es negativa aunque lo propio sí');
 reset role;
 
 -- ============================================================ roles, fechas y otra org
