@@ -458,7 +458,7 @@ function Confirmacion({ cobro, efectivo, nuevoRef, alNuevo, imprimiendo, error, 
       <div className="panel-body">
         <dl className="rcpt" aria-label="Recibos emitidos">
           {cobro.recibos.map((r) => (
-            <Recibo key={r.operacion_id} n={`${r.serie} ${String(r.numero).padStart(6, "0")}`} d={r.uso === "hoja" ? `Hoja semana ${r.semana}` : "Ahorro"} a={formatearBs(Math.round(r.importe * 100))} />
+            <Recibo key={r.operacion_id} n={`${r.serie} ${String(r.numero).padStart(6, "0")}`} d={r.uso === "hoja" ? `Hoja semana ${r.semana} de ${r.gestion}` : "Ahorro"} a={formatearBs(Math.round(r.importe * 100))} />
           ))}
         </dl>
         <dl className="lines">

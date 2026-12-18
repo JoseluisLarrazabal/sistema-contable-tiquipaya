@@ -72,7 +72,7 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
       <R x={390} y={38} w={192} h={20} />
       <T x={395} y={43} b>RECIBO N°</T><T x={450} y={43} s={9} b>{r.numero_texto}</T>
       <T x={229} y={59} s={11} b>RECIBO-COBRO</T>
-      <T x={438} y={77}>Semana</T><T x={480} y={77} b>{r.semana}</T>
+      <T x={438} y={77}>Semana</T><T x={474} y={77} b>{r.semana}</T><T x={494} y={77}>Gestión</T><T x={530} y={77} b>{r.gestion}</T>
       <R x={26} y={90} w={556} h={40} />
       <T x={50} y={101}>Lugar y Fecha :</T><T x={132} y={101}>{LUGAR}, {f.larga}</T>
       <T x={390} y={95}>{r.hora}</T><T x={420} y={95}>Linea:</T><T x={450} y={95} b>{r.linea ?? ""}</T>
