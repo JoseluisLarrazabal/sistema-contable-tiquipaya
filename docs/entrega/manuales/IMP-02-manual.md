@@ -1,5 +1,18 @@
 # Manual de usuario — índice y plantilla
 
+## Perfiles y usuarios
+
+Cada persona tiene su propio usuario; nunca se usa una cuenta compartida.
+
+| Perfil | Permisos principales |
+|---|---|
+| Contadora | Precios, egresos, pagos, correcciones, arqueo y reportes |
+| Auxiliar | Venta de hojas, frecuencias y materiales; emisión de recibos |
+| Secretaria especial | Ahorros y devolución ordinaria |
+| Delegado | Vende hojas; no edita |
+| Comisión fiscalizadora | Solo lectura |
+| Superadministrador | Administración del sistema |
+
 ## Administrador
 
 1. Inicio de sesión y recuperación de acceso.
@@ -33,6 +46,18 @@
 7. Emisión y reimpresión de recibos.
 8. Qué hacer cuando el sistema rechaza una operación.
 
+## Poner en marcha el sistema vacío
+
+1. Crear la gestión y abrir los periodos.
+2. Configurar series y su vigencia anual.
+3. Cargar el plan de cuentas y activarlo.
+4. Crear fondos y cajas.
+5. Crear conceptos, tarifas y reglas contables.
+6. Crear usuarios y asignar roles (uno por persona).
+7. Cargar socios y vehículos.
+8. Cargar saldos iniciales autorizados.
+9. Verificar que no haya datos de prueba en el sistema que se entrega.
+
 ## Convenciones para el manual final
 
 - Usar capturas de la versión estable.
@@ -47,3 +72,4 @@
 | Versión | Fecha | Autor | Cambios |
 |---|---|---|---|
 | 0.1 |  | Anett | Índice inicial |
+| 0.2 | 2026-12-18 | Anett | Perfiles de la contadora y capítulo de puesta en marcha |

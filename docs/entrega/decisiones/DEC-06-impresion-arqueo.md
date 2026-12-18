@@ -2,6 +2,7 @@
 
 ## Impresora de ventanilla
 
+- Uso: **recibo de ahorro (AH)** en ticket térmico. La hoja de ruta y la venta de materiales siguen en hoja carta.
 - Marca: Pendiente
 - Modelo: Pendiente
 - Ancho de papel: 8 cm (80 mm) × 10 cm de largo
@@ -42,7 +43,12 @@ Todas las muestras deben tener nombres, carnets y datos personales tapados.
 - ¿Se firma por la contadora? Pendiente confirmar.
 - ¿Supervisa el administrador? Opcional / Pendiente confirmar.
 - ¿Banco y cheques se presentan aparte? Pendiente confirmar.
-- Observaciones: Denominaciones USD cerradas en 100 y 50. Tamaño de papel confirmado: 8 cm de ancho × 10 cm de largo, rollo térmico. Formato de arqueo intuitivo en el sistema. Muestras de los 3 recibos en `docs/Sindicato_Archivos/REPORTES/`. AUX-06 ya imprime HR y AH en hoja carta según `docs/formatos-impresion.md`; queda pendiente la calibración contra el formulario físico y el modo ticket térmico.
+- Observaciones: Denominaciones USD cerradas en 100 y 50. Tamaño de papel confirmado: 8 cm de ancho × 10 cm de largo, rollo térmico. **El ticket térmico es solo para el recibo de ahorro (AH); hoja y ahorro siguen separados.** Formato de arqueo intuitivo en el sistema. Muestras de los 3 recibos en `docs/Sindicato_Archivos/REPORTES/`. AUX-06 ya imprime HR y AH en hoja carta según `docs/formatos-impresion.md`; queda pendiente la calibración contra el formulario físico y el modo ticket térmico para AH. Falta el modelo y la marca de la impresora para la prueba de impresión.
+
+## Series anuales
+
+- Los asientos se reinician en 1 cada **1 de enero** (no el 28-dic). Los asientos de 2026 no cambian.
+- Pendiente: la contadora no definió qué series de recibos deben ser anuales (HR, AH, MV, EG u otras). Anotar la definición cuando la confirme.
 
 ## Aprobación
 

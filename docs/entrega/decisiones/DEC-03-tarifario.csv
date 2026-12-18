@@ -1,10 +1,11 @@
 tipo_cobro,concepto_ficticio_demo,precio_ficticio_demo,variable_por_importe,depende_de_linea,depende_de_vehiculo,precio_por_vigencia,lo_cobra_aux,regla
-Hoja de ruta,HOJA,86.40 hasta 2026-06-30; 91.20 desde 2026-07-01,No,No,No,Si,Si (siempre con importe de tarifa),"Precio fijo por semana ISO; una hoja = una operación = un recibo HR; no se cobra la misma semana dos veces"
-Frecuencia radio movil,FRECUENCIA,31.50,No,No,No,Si,Si (siempre con importe de tarifa),Precio fijo por unidad; serie MV
-Reposicion de material,REPOSICION,17.25,No,No,No,Si,Si (siempre con importe de tarifa),"Precio fijo por unidad; material exige costo_unitario en la linea; serie MV"
-Panter,PANTER,44.60,No,No,No,Si,Si (siempre con importe de tarifa),"Precio fijo por unidad; material exige costo_unitario en la linea; serie MV"
-Letrero,LETRERO,66.30,No,No,No,Si,Si (siempre con importe de tarifa),"Precio fijo por unidad; material exige costo_unitario en la linea; serie MV"
-Ahorro,AHORRO,15.00 (importe ficticio de la demo),Si,No,No,No,"No lo cobra sola; junto a la hoja lo registran ADM, CON o AUX","Pasivo individual del socio; importe variable; recibo AH separado; AUX solo puede registrarlo dentro del cobro de hoja"
+Hoja de ruta,HOJA,86.40 hasta 2026-06-30; 91.20 desde 2026-07-01,No,No,No,Si,Si (siempre con importe de tarifa),Precio fijo por semana del calendario operativo; una hoja = una operación = un recibo HR; no se cobra la misma semana dos veces; la semana 01 de 2027 empieza el 28-dic-2026 y conserva la fecha real
+Frecuencia radiomóvil,FRECUENCIA,31.50 (importe ficticio de la demo),No,No,No,Si,Si (siempre con importe de tarifa),"Semanal; 52 por gestión; kardex propio con mínimo 52 y lista de quién debe la semana; no aplica mínimo 48, Canastón ni bloqueo; tarifa configurable (importe ficticio en la demo)"
+Frecuencia volqueta,VOLQUETA,75.00 (importe ficticio de la demo),No,No,No,Si,Si (siempre con importe de tarifa),"Anual, en diciembre; un solo pago por gestión; el segundo intento se bloquea; importe que fija la contadora (ficticio en la demo)"
+Reposicion de material,REPOSICION,17.25,No,No,No,Si,Si (siempre con importe de tarifa),Precio fijo por unidad; material exige costo_unitario en la linea; serie MV
+Panter,PANTER,44.60,No,No,No,Si,Si (siempre con importe de tarifa),Precio fijo por unidad; material exige costo_unitario en la linea; serie MV
+Letrero,LETRERO,66.30,No,No,No,Si,Si (siempre con importe de tarifa),Precio fijo por unidad; material exige costo_unitario en la linea; serie MV
+Ahorro,AHORRO,15.00 (importe ficticio de la demo),Si,No,No,No,"No lo cobra sola; junto a la hoja lo registran ADM, CON o AUX",Pasivo individual del socio; importe variable; recibo AH separado; AUX solo puede registrarlo dentro del cobro de hoja; la recepción cierra el 30-nov y se reanuda en la semana 1 de la gestión nueva (28-dic-2026)
 Alquiler,ALQUILER,60.00 (importe ficticio de la demo),Si,No,No,No,No (solo ADM y CON),Ingreso libre; el importe lo pone quien registra; exige persona
 Egresos,EGRESO,40.00 (importe ficticio de la demo),Si,No,No,No,No (solo ADM y CON),"Salida de caja con beneficiario, concepto y respaldo; serie EG"
 Afiliacion y cuotas,AFILIACION (no cargado en la demo),Variable o fijo segun configuracion,No,No,No,Si,No (solo ADM y CON),Se define por vigencia en CFG-01; no se cargan precios reales

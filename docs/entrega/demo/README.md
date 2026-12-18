@@ -2,6 +2,8 @@
 
 Estos archivos son el insumo para cargar una base local de demostración. No contienen datos reales.
 
+**El cargador oficial es `pnpm db:demo` (`supabase/demo.sql`).** Este script (`cargar-demo.sh`) es la versión de escenarios de QA-03 y no reemplaza al cargador oficial. Los escenarios nuevos que se necesiten en la demo se piden en un issue para mantener una sola fuente.
+
 ## Comandos
 
 ```bash
@@ -28,7 +30,7 @@ Usuarios demo (contraseña `Demo-demo-2026`):
 - Los precios son ficticios y solo sirven para probar; no reemplazan el tarifario de DEC-03.
 - Los datos de negocio se crean con las RPC del sistema (`guardar_persona`, `registrar_vehiculo`, `guardar_concepto`, `guardar_tarifa`, `cobrar_hojas`, `app.registrar_operacion`, etc.). Solo el alta inicial de usuarios de Auth, la org y el primer rol ADM usan SQL directo porque no tienen RPC pública.
 - El cargador verifica que la org demo quede con asientos contabilizados y muestra los saldos por caja.
-- El cargador debe crecer con cada módulo.
+- El cargador debe crecer con cada módulo; los escenarios nuevos se piden en un issue.
 
 ## Estado
 
