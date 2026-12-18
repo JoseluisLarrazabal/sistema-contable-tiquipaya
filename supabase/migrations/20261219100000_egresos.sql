@@ -7,9 +7,13 @@
 create table app.operacion_detalle (
   org_id uuid not null references app.org (id),
   operacion_id uuid primary key,
-  beneficiario text check (beneficiario is null or (btrim(beneficiario) <> '' and length(beneficiario) <= 200)),
-  glosa text not null check (btrim(glosa) <> '' and length(glosa) <= 500),
-  respaldo text check (respaldo is null or (btrim(respaldo) <> '' and length(respaldo) <= 200)),
+  -- Sin caracteres de control ni de dirección de texto (bidi): se imprimen en un comprobante firmado. La glosa admite saltos de línea.
+  beneficiario text check (beneficiario is null or (btrim(beneficiario) <> '' and length(beneficiario) <= 200
+    and beneficiario !~ '[\u0001-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]')),
+  glosa text not null check (btrim(glosa) <> '' and length(glosa) <= 500
+    and glosa !~ '[\u0001-\u0009\u000B-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]'),
+  respaldo text check (respaldo is null or (btrim(respaldo) <> '' and length(respaldo) <= 200
+    and respaldo !~ '[\u0001-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]')),
   foreign key (org_id, operacion_id) references app.operacion (org_id, id)
 );
 
@@ -69,6 +73,9 @@ declare
   v_rol app.rol;
   v_perm text[] := array['caja', 'concepto', 'importe', 'fondo', 'persona_id', 'beneficiario', 'glosa', 'respaldo', 'retenciones'];
   v_k text;
+  v_r jsonb;
+  v_mal constant text := '[\u0001-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]';
+  v_mal_glosa constant text := '[\u0001-\u0009\u000B-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]';
   v_key text;
   v_importe numeric;
   v_pers uuid;
@@ -79,6 +86,7 @@ declare
   v_op jsonb;
   v_hoy date;
   v_caja uuid;
+  v_tipo text;
   v_conc app.concepto;
   v_prev record;
   v_id uuid;
@@ -119,12 +127,15 @@ begin
     raise exception 'persona_id inválido' using errcode = 'P0001';
   end if;
   v_pers := (p_datos ->> 'persona_id')::uuid;
-  v_ben := nullif(btrim(p_datos ->> 'beneficiario'), '');
+  v_ben := nullif(btrim(regexp_replace(p_datos ->> 'beneficiario', '\s+', ' ', 'g')), ''); -- espacios internos colapsados
   if (v_pers is null) = (v_ben is null) then
     raise exception 'indica el beneficiario: una persona registrada o un nombre, no ambos ni ninguno' using errcode = 'P0001';
   end if;
   if length(v_ben) > 200 then
     raise exception 'el beneficiario admite hasta 200 caracteres' using errcode = 'P0001';
+  end if;
+  if v_ben ~ v_mal then
+    raise exception 'el beneficiario contiene caracteres no permitidos (de control o de dirección de texto)' using errcode = 'P0001';
   end if;
   v_glosa := nullif(btrim(p_datos ->> 'glosa'), '');
   if v_glosa is null then
@@ -140,9 +151,23 @@ begin
   if length(v_resp) > 200 then
     raise exception 'el respaldo admite hasta 200 caracteres' using errcode = 'P0001';
   end if;
+  if v_glosa ~ v_mal_glosa then
+    raise exception 'la glosa contiene caracteres no permitidos (de control o de dirección de texto)' using errcode = 'P0001';
+  end if;
+  if v_resp ~ v_mal then
+    raise exception 'el respaldo contiene caracteres no permitidos (de control o de dirección de texto)' using errcode = 'P0001';
+  end if;
   if p_datos ? 'retenciones' and jsonb_typeof(p_datos -> 'retenciones') <> 'array' then
     raise exception 'retenciones debe ser una lista' using errcode = 'P0001';
   end if;
+  for v_r in select e from jsonb_array_elements(coalesce(p_datos -> 'retenciones', '[]'::jsonb)) e where jsonb_typeof(e) = 'object' and jsonb_typeof(e -> 'respaldo') = 'string' loop
+    if length(v_r ->> 'respaldo') > 200 then
+      raise exception 'el respaldo de la retención admite hasta 200 caracteres' using errcode = 'P0001';
+    end if;
+    if v_r ->> 'respaldo' ~ v_mal then
+      raise exception 'el respaldo de la retención contiene caracteres no permitidos (de control o de dirección de texto)' using errcode = 'P0001';
+    end if;
+  end loop;
 
   v_key := 'egreso:' || p_clave;
   v_linea := jsonb_build_object('concepto', p_datos ->> 'concepto', 'cantidad', 1, 'importe', v_importe);
@@ -168,16 +193,20 @@ begin
       raise exception 'la clave % ya se usó con otros datos', p_clave using errcode = 'P0001';
     end if;
     perform app.registrar_operacion(v_op); -- compara la huella del resto (caja, concepto, importe, fondo, retenciones)
-    return jsonb_build_object('operacion_id', v_o.id, 'serie', v_o.serie, 'numero', v_o.numero, 'total', v_o.total, 'duplicado', false);
+    return jsonb_build_object('operacion_id', v_o.id, 'serie', v_o.serie, 'numero', v_o.numero, 'total', v_o.total, 'duplicado', false,
+      'anulado', exists (select 1 from app.operacion a where a.org_id = v_org and a.revierte_a = v_o.id));
   end if;
 
   -- 1) plan (compartido) 2) periodo 3) caja 4) concepto
   perform app.bloquear_plan_compartido(v_org);
   v_hoy := app.hoy(v_org);
   perform app.exigir_periodo_abierto(v_org, v_hoy);
-  select k.id into v_caja from app.caja k where k.org_id = v_org and k.codigo = p_datos ->> 'caja';
+  select k.id, k.tipo into v_caja, v_tipo from app.caja k where k.org_id = v_org and k.codigo = p_datos ->> 'caja';
   if not found then
     raise exception 'caja % no encontrada', p_datos ->> 'caja' using errcode = 'P0002';
+  end if;
+  if v_tipo <> 'ingresos' then
+    raise exception 'los egresos salen de una caja de ingresos; la devolución de ahorros tiene su propio registro' using errcode = 'P0001';
   end if;
   perform 1 from app.caja k where k.org_id = v_org and k.id = v_caja for update;
   select * into v_conc from app.concepto k where k.org_id = v_org and k.codigo = p_datos ->> 'concepto' for share;
@@ -186,6 +215,9 @@ begin
   end if;
   if v_conc.naturaleza <> 'egreso' then
     raise exception 'el concepto % no es de egreso', v_conc.codigo using errcode = 'P0001';
+  end if;
+  if v_conc.serie <> 'EG' then
+    raise exception 'el concepto % no es de la serie EG', v_conc.codigo using errcode = 'P0001';
   end if;
   if not v_conc.activo then
     raise exception 'el concepto % está inactivo', v_conc.codigo using errcode = 'P0001';
@@ -201,7 +233,7 @@ begin
     join app.operacion_detalle d on d.org_id = o.org_id and d.operacion_id = o.id
     join app.operacion_linea l on l.org_id = o.org_id and l.operacion_id = o.id and l.n = 1
     where o.org_id = v_org and o.serie = 'EG' and o.revierte_a is null and o.fecha = v_hoy and o.caja_id = v_caja and l.concepto_id = v_conc.id
-      and (case when v_pers is not null then o.persona_id = v_pers else o.persona_id is null and lower(btrim(d.beneficiario)) = lower(v_ben) end)
+      and (case when v_pers is not null then o.persona_id = v_pers else o.persona_id is null and lower(d.beneficiario) = lower(v_ben) end)
       and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id)
     order by o.numero desc limit 1;
     if found then
@@ -213,7 +245,7 @@ begin
   v_id := app.registrar_operacion(v_op);
   insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo) values (v_org, v_id, v_ben, v_glosa, v_resp);
   select * into v_o from app.operacion o where o.org_id = v_org and o.id = v_id;
-  return jsonb_build_object('operacion_id', v_o.id, 'serie', v_o.serie, 'numero', v_o.numero, 'total', v_o.total, 'duplicado', false);
+  return jsonb_build_object('operacion_id', v_o.id, 'serie', v_o.serie, 'numero', v_o.numero, 'total', v_o.total, 'duplicado', false, 'anulado', false);
 end $$;
 
 -- ---------------------------------------------------------------- impresión de comprobantes de egreso
@@ -243,7 +275,8 @@ begin
   if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and (o.serie not in ('HR', 'AH', 'EG') or o.revierte_a is not null)) then
     raise exception 'este recibo aún no tiene formato' using errcode = 'P0001';
   end if;
-  if app.rol_actual() = 'AUX' and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.serie = 'EG') then
+  if app.rol_actual() = 'AUX' and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids)
+             and (o.serie = 'EG' or exists (select 1 from app.operacion_detalle d where d.org_id = o.org_id and d.operacion_id = o.id))) then
     raise exception 'tu rol no imprime comprobantes de egreso' using errcode = '42501';
   end if;
   -- El monto en letras (AH y EG) solo cubre 0,10 a 999.999,99: fuera de eso no se imprime ni se registra. En EG, también el bruto.

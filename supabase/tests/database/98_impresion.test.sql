@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(44);
 
 -- ============================================================ fixture (resumen de 97_cobro_hoja)
 insert into auth.users (id, email) values
@@ -174,6 +174,7 @@ reset role;
 select app.anular_operacion(pg_temp.id('AH'), pg_temp.hoy(), 'ahorro equivocado');
 set local role authenticated;
 select pg_temp.con();
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select o.id from app.operacion o where o.revierte_a = pg_temp.id('AH'))), 'P0001', 'este recibo aún no tiene formato', 'la anulación misma no tiene formato: no se imprime');
 select is((select (public.imprimir_recibos(array[pg_temp.id('AH')])) -> 0 ->> 'anulado')::boolean, true, 'CON reimprime un recibo anulado marcado como anulado');
 select is((select (public.imprimir_recibos(array[pg_temp.id('HR')])) -> 0 ->> 'anulado')::boolean, false, 'el HR no anulado sigue sin marca');
 select pg_temp.adm();
