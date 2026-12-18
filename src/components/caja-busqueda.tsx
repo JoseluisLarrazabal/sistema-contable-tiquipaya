@@ -86,7 +86,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
     if (ocupado) return;
     setElegida(true);
     setAbierto(false);
-    setTexto(f.placa_actual ? formatearPlaca(f.placa_actual) : f.nombre);
+    setTexto(f.placa_actual && !unaPorPersona ? formatearPlaca(f.placa_actual) : f.nombre); // quien busca personas ve el nombre, no una de sus placas
     alElegir(f);
   }
 
