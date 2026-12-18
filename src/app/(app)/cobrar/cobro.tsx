@@ -343,12 +343,12 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
       </div>
 
       <div className="s-recent">
-        <div className="sec-head"><h2 className="sec">Últimos cobros del turno</h2>
+        <div className="sec-head"><h2 id="ult-cobros" className="sec">Últimos cobros del turno</h2>
           <button type="button" className="enlace" onClick={() => setAjusteAbierto(true)}>Ajustar impresión</button></div>
         {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
-        <div className="recent">
-          <table className="tbl">
-            <thead><tr><th>Hora</th><th>Cliente</th><th className="col-rec">Recibos</th><th className="num">Total Bs</th><th><span className="sr-only">Reimprimir</span></th></tr></thead>
+        <div className="recent" tabIndex={0} role="region" aria-label="Últimos cobros del turno">
+          <table className="tbl" aria-labelledby="ult-cobros">
+            <thead><tr><th scope="col">Hora</th><th scope="col">Cliente</th><th scope="col" className="col-rec">Recibos</th><th scope="col" className="num">Total Bs</th><th scope="col"><span className="sr-only">Reimprimir</span></th></tr></thead>
             <tbody>
               {recientes === null ? <tr><td colSpan={5} className="vacio">Cargando…</td></tr>
                 : recientes.length === 0 ? <tr><td colSpan={5} className="vacio">Todavía no cobraste nada hoy.</td></tr>
