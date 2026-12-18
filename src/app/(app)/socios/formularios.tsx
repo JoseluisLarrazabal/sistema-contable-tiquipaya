@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda } from "@/components/caja-busqueda";
@@ -17,19 +17,26 @@ export function FormAccion({ accion, boton, children, ancho }: {
   const [estado, setEstado] = useState<Estado>({});
   const [pendiente, empezar] = useTransition();
   const [version, setVersion] = useState(0); // remontar los campos los vacía tras guardar
-  const aviso = useRef<HTMLParagraphElement>(null);
+  const idErr = useId();
+  const err = useRef<HTMLParagraphElement>(null);
+  // El foco va al error ya pintado; con éxito no se mueve.
+  useEffect(() => { if (estado.error) err.current?.focus(); }, [estado]);
 
   return (
     <form
-      className={`frm${ancho ? " frm-ancho" : ""}`} aria-busy={pendiente}
+      className={`frm${ancho ? " frm-ancho" : ""}`} aria-busy={pendiente} aria-describedby={estado.error ? idErr : undefined}
       onSubmit={(e) => {
         e.preventDefault();
         const datos = new FormData(e.currentTarget);
         empezar(async () => {
-          const r = await accion(datos);
+          let r: Estado;
+          try {
+            r = await accion(datos);
+          } catch {
+            r = { error: "No hay conexión con el servidor. Lo escrito se conserva; intenta de nuevo." };
+          }
           setEstado(r);
           if (r.ok) setVersion((v) => v + 1);
-          aviso.current?.focus();
         });
       }}
     >
@@ -38,11 +45,9 @@ export function FormAccion({ accion, boton, children, ancho }: {
         <button type="submit" className="btn btn-primary" disabled={pendiente}>
           {pendiente ? (<><Icono nombre="loader-circle" className="spin" />Guardando…</>) : boton}
         </button>
-        <p ref={aviso} tabIndex={-1} role={estado.error ? "alert" : "status"} className={estado.error ? "err" : "okmsg"}>
-          {estado.error && <Icono nombre="circle-alert" />}
-          {estado.error && <span>{estado.error}</span>}
-          {estado.ok && <><Icono nombre="check" /><span>{estado.ok}</span></>}
-        </p>
+        {/* Dos regiones fijas: cambiar el role de un mismo nodo no se anuncia de forma fiable. */}
+        <p role="status" className="okmsg">{estado.ok && !estado.error && <><Icono nombre="check" /><span>{estado.ok}</span></>}</p>
+        <p id={idErr} ref={err} tabIndex={-1} role="alert" className="err">{estado.error && <><Icono nombre="circle-alert" /><span>{estado.error}</span></>}</p>
       </div>
     </form>
   );
@@ -54,7 +59,7 @@ export function ElegirPersona({ nombre, etiqueta, inicial }: { nombre: string; e
     <div className="picker">
       <input type="hidden" name={nombre} value={persona?.id ?? ""} />
       <CajaBusqueda
-        etiqueta={etiqueta} placeholder="Nombre, documento o código"
+        etiqueta={etiqueta} placeholder="Nombre, documento o código" unaPorPersona
         alElegir={(f: Fila) => setPersona({ id: f.persona_id, texto: `${f.nombre} (${f.persona_codigo})` })}
         alEditar={() => setPersona(null)}
       />

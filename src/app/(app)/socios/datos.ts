@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Linea } from "./campos";
+import { UUID } from "@/lib/socios-entrada";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const idValido = (id: string) => (UUID.test(id) ? id : notFound());
 
 // Lecturas por las vistas v_* (security_invoker): la RLS ya limita a ADM y CON de la organización. Un error de lectura llega a error.tsx.

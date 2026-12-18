@@ -12,8 +12,8 @@ export function Campo({ id, etiqueta, ayuda, ...r }: { id: string; etiqueta: str
   );
 }
 
-export function Fecha({ id, hoy, etiqueta = "Fecha", name = "desde" }: { id: string; hoy: string; etiqueta?: string; name?: string }) {
-  return <Campo id={id} name={name} type="date" max={hoy} etiqueta={etiqueta} ayuda="Si la dejas vacía, es hoy." />;
+export function Fecha({ id, hoy, etiqueta = "Fecha", name = "desde", ayuda = "Si la dejas vacía, es hoy." }: { id: string; hoy: string; etiqueta?: string; name?: string; ayuda?: string }) {
+  return <Campo id={id} name={name} type="date" max={hoy} etiqueta={etiqueta} ayuda={ayuda} />;
 }
 
 export function Motivo({ id, obligatorio = false }: { id: string; obligatorio?: boolean }) {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
 import { hoyIso } from "@/lib/fechas";
+import { UUID } from "@/lib/socios-entrada";
 import { registrarVehiculo } from "../../acciones";
 import { Campo, Fecha, SelectLinea, SelectModalidad } from "../../campos";
 import { lineas, nombrePersona } from "../../datos";
@@ -16,8 +17,6 @@ export default function Page({ searchParams }: PageProps<"/socios/vehiculo/nuevo
     </Suspense>
   );
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function Nuevo({ searchParams }: { searchParams: PageProps<"/socios/vehiculo/nuevo">["searchParams"] }) {
   await exigirRol("CON", "ADM");

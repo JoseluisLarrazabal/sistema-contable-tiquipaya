@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Icono } from "@/components/icono";
-import { formatearPlaca, MAX_FILAS, type Fila } from "@/lib/buscar";
+import { formatearPlaca, MAX_FILAS, placaDe, type Fila } from "@/lib/buscar";
 import { salir } from "@/lib/acciones-sesion";
 import { buscarSocios } from "@/lib/acciones-busqueda";
 
@@ -10,15 +10,15 @@ type Estado = "reposo" | "corto" | "cargando" | "ok" | "red" | "servicio" | "ses
 
 export type ControlBusqueda = { enfocar: () => void; limpiar: () => void; elegir: (f: Fila) => void };
 
-const placaDe = (f: Fila) => (f.placa_actual ? formatearPlaca(f.placa_actual) : "Sin placa");
 const docDe = (f: Fila) => (f.documento_enmascarado ? `Doc. ${f.documento_enmascarado}` : `Cód. ${f.persona_codigo}`);
 
 // Búsqueda por placa, nombre, documento o código (buscar_socios). La usan /cobrar y /socios: quien la monta decide qué hacer con la fila elegida.
-export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus = false, alElegir, alEditar, alFilas, ref }: {
+export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus = false, unaPorPersona = false, alElegir, alEditar, alFilas, ref }: {
   etiqueta: string;
   placeholder: string;
   ocupado?: boolean;
   autoFocus?: boolean;
+  unaPorPersona?: boolean; // quien busca personas y no vehículos: una fila por persona
   alElegir: (f: Fila) => void;
   alEditar?: () => void; // el texto cambió: lo elegido antes ya no corresponde
   alFilas?: (filas: Fila[]) => void;
@@ -59,10 +59,11 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
       setAbierto(false);
       return;
     }
-    setHayMas(r.filas.length > MAX_FILAS);
-    poner(r.filas.slice(0, MAX_FILAS));
+    const todas = unaPorPersona ? r.filas.filter((f, i) => r.filas.findIndex((g) => g.persona_id === f.persona_id) === i) : r.filas;
+    setHayMas(todas.length > MAX_FILAS);
+    poner(todas.slice(0, MAX_FILAS));
     setActivo(0);
-    setAbierto(r.filas.length > 0);
+    setAbierto(todas.length > 0);
     setEstado("ok");
   }
 
@@ -179,7 +180,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
             <Icono nombre="circle-alert" />
             <span>{falla}</span>
             {estado === "sesion" && (
-              <form action={salir}><button type="submit" className="enlace">Salir y entrar de nuevo</button></form>
+              <button type="button" className="enlace" onClick={() => salir()}>Salir y entrar de nuevo</button>
             )}
           </>
         )}

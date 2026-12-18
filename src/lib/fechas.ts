@@ -1,4 +1,5 @@
 // Fecha de hoy en la zona de la organización (Bolivia), como AAAA-MM-DD: la base usa app.hoy() y la UI no ofrece fechas posteriores.
+// shortcut: zona fija de la única org; leerla de org.zona_horaria si hay multi-sindicato
 export const hoyIso = (ahora = new Date()) => ahora.toLocaleDateString("en-CA", { timeZone: "America/La_Paz" });
 
 // AAAA-MM-DD que existe en el calendario (rechaza 2026-02-30 y años absurdos).

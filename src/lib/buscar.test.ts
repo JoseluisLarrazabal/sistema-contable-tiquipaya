@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { avisos, formatearFecha, formatearPlaca, type Fila } from "./buscar.ts";
+import { avisos, enmascarar, formatearFecha, formatearPlaca, type Fila } from "./buscar.ts";
 
 const fila = (o: Partial<Fila>): Fila => ({
   persona_id: "p1", persona_codigo: "PER-1", nombre: "Juan Mamani Quispe", documento_enmascarado: null, es_socio: true,
@@ -40,4 +40,11 @@ test("formato de placa y fecha", () => {
   assert.equal(formatearPlaca("4821KTR"), "4821 KTR");
   assert.equal(formatearPlaca("ABC"), "ABC");
   assert.equal(formatearFecha("2025-06-30"), "30/06/2025");
+});
+
+test("enmascarar deja solo los últimos 3 caracteres", () => {
+  assert.equal(enmascarar("1234567"), "****567");
+  assert.equal(enmascarar("123"), "***");
+  assert.equal(enmascarar("12"), "**");
+  assert.equal(enmascarar(""), "");
 });

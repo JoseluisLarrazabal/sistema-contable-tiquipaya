@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { avisos, formatearFecha, formatearPlaca, type Fila } from "@/lib/buscar";
+import { avisos, formatearFecha, formatearPlaca, placaDe, type Fila } from "@/lib/buscar";
 import { Cobro } from "./cobro";
 
-const placaDe = (f: Fila) => (f.placa_actual ? formatearPlaca(f.placa_actual) : "Sin placa");
 
 export function Buscador() {
   const [filas, setFilas] = useState<Fila[]>([]);

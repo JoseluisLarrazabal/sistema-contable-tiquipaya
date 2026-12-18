@@ -19,6 +19,7 @@ export const MAX_FILAS = 30; // la función devuelve hasta 31: la 31 solo avisa 
 
 // "4821KTR" -> "4821 KTR"
 export const formatearPlaca = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
+export const placaDe = (f: Fila) => (f.placa_actual ? formatearPlaca(f.placa_actual) : "Sin placa");
 
 // "2025-06-30" -> "30/06/2025", sin pasar por Date (evita desfases de zona horaria)
 export const formatearFecha = (iso: string) => iso.split("-").reverse().join("/");

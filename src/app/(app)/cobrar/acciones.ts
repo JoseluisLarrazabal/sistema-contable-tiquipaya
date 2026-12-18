@@ -2,12 +2,12 @@
 
 import { crearCliente } from "@/lib/supabase/server";
 import { aCentavos } from "@/lib/dinero";
+import { UUID } from "@/lib/socios-entrada";
 import type { Semana } from "@/lib/semanas";
 import { entradaCobroValida } from "@/lib/cobro-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 
 const esSesion = (c?: string) => c === "42501" || !!c?.startsWith("PGRST30");
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type DatosSemanas = { semanas: Semana[]; precio: number | null }; // precio en centavos; null si no hay tarifa
 export type RespuestaSemanas = { ok: true; datos: DatosSemanas } | { ok: false; motivo: "sesion" | "servicio" };

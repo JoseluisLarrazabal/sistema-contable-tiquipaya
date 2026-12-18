@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
+import { Icono } from "@/components/icono";
 import { enmascarar, formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
@@ -12,17 +13,18 @@ import { FormPersona } from "../formulario";
 
 export const metadata = { title: "Persona" };
 
-export default function Page({ params }: PageProps<"/socios/persona/[id]">) {
+export default function Page({ params, searchParams }: PageProps<"/socios/persona/[id]">) {
   return (
     <Suspense fallback={null}>
-      <Ficha params={params} />
+      <Ficha params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Ficha({ params }: { params: PageProps<"/socios/persona/[id]">["params"] }) {
+async function Ficha({ params, searchParams }: { params: PageProps<"/socios/persona/[id]">["params"]; searchParams: PageProps<"/socios/persona/[id]">["searchParams"] }) {
   await exigirRol("CON", "ADM");
   const id = idValido((await params).id);
+  const bajaHecha = (await searchParams).aviso === "baja";
   const { persona: p, afiliaciones, vehiculos, lineas } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
@@ -35,12 +37,14 @@ async function Ficha({ params }: { params: PageProps<"/socios/persona/[id]">["pa
       </header>
       <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}</p>
 
+      {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
+
       <div className="soc-cols">
         <div className="soc-col">
           <h2 className="sec">Vehículos de esta persona</h2>
           <div className="recent">
             <table className="tbl">
-              <thead><tr><th>Placa</th><th>Código</th><th>Línea</th><th>Modalidad</th></tr></thead>
+              <thead><tr><th scope="col">Placa</th><th scope="col">Código</th><th scope="col">Línea</th><th scope="col">Modalidad</th></tr></thead>
               <tbody>
                 {vehiculos.length === 0 && <tr><td colSpan={4} className="vacio">No es titular de ningún vehículo.</td></tr>}
                 {vehiculos.map((v) => (
@@ -58,11 +62,11 @@ async function Ficha({ params }: { params: PageProps<"/socios/persona/[id]">["pa
           <p className="hint">Es socio mientras tenga una afiliación abierta.</p>
           <div className="recent">
             <table className="tbl">
-              <thead><tr><th>Línea</th><th>Desde</th><th>Hasta</th></tr></thead>
+              <thead><tr><th scope="col">Línea</th><th scope="col" className="num">Desde</th><th scope="col" className="num">Hasta</th></tr></thead>
               <tbody>
                 {afiliaciones.length === 0 && <tr><td colSpan={3} className="vacio">Sin afiliaciones.</td></tr>}
                 {afiliaciones.map((a) => (
-                  <tr key={a.id}><td>{a.linea_nombre}</td><td><span className="num">{formatearFecha(a.vigente_desde)}</span></td><td><span className="num">{a.vigente_hasta ? formatearFecha(a.vigente_hasta) : "Vigente"}</span></td></tr>
+                  <tr key={a.id}><td>{a.linea_nombre}</td><td className="num">{formatearFecha(a.vigente_desde)}</td><td className="num">{a.vigente_hasta ? formatearFecha(a.vigente_hasta) : "Vigente"}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -80,6 +84,7 @@ async function Ficha({ params }: { params: PageProps<"/socios/persona/[id]">["pa
               <summary>Dar de baja la afiliación a {a.linea_nombre}</summary>
               <FormAccion accion={darBajaAfiliacion} boton="Dar de baja">
                 <input type="hidden" name="afiliacion" value={a.id} />
+                <input type="hidden" name="persona" value={p.id} />
                 <Fecha id={`bj-${a.id}`} name="hasta" hoy={hoy} etiqueta="Baja desde" />
                 <Motivo id={`bm-${a.id}`} />
               </FormAccion>
@@ -89,7 +94,10 @@ async function Ficha({ params }: { params: PageProps<"/socios/persona/[id]">["pa
 
         <div className="soc-col">
           <h2 className="sec">Datos personales</h2>
-          <div className="caja"><FormPersona persona={p} /></div>
+          <details className="acc" name="acciones">
+            <summary>Editar datos personales</summary>
+            <FormPersona persona={p} />
+          </details>
         </div>
       </div>
     </section>

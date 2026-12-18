@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { crearCliente } from "@/lib/supabase/server";
 import { exigirRol } from "@/lib/sesion";
+import { MENSAJE_GENERICO, mensajeDeError } from "@/lib/errores";
 import { fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
 export type Estado = { ok?: string; error?: string };
@@ -19,15 +20,16 @@ function accion(hacer: (f: FormData, rpc: (nombre: string, args: Record<string, 
         const supabase = await crearCliente();
         const { data, error } = await supabase.rpc(nombre, args);
         if (error) {
-          if (error.code === "P0001" || error.code === "P0002") throw new Invalida(error.message);
-          if (error.code === "42501") throw new Invalida("No tienes permiso.");
-          throw new Error(error.message);
+          const { mensaje, esperado } = mensajeDeError(error);
+          if (!esperado) console.error(`[socios] rpc ${nombre} falló: ${error.code} ${error.message}`);
+          throw new Invalida(mensaje);
         }
         return data;
       });
     } catch (e) {
       if (e instanceof Invalida) return { error: e.message };
-      return { error: "No se pudo guardar. Revisa la conexión e intenta de nuevo." };
+      console.error("[socios] acción falló:", e);
+      return { error: MENSAJE_GENERICO };
     }
     revalidatePath("/socios", "layout");
     if (r.ir) redirect(r.ir);
@@ -55,8 +57,10 @@ export const afiliar = accion(async (f, rpc) => {
 });
 
 export const darBajaAfiliacion = accion(async (f, rpc) => {
+  const persona = uuid(f, "persona");
   await rpc("dar_baja_afiliacion", { p_afiliacion_id: uuid(f, "afiliacion"), p_hasta: fecha(f, "hasta"), p_motivo: motivo(f) });
-  return { ok: "Baja registrada." };
+  // Al quedar sin afiliación abierta el formulario desaparece: la confirmación va en la página (?aviso=baja).
+  return { ok: "Baja registrada.", ir: `/socios/persona/${persona}?aviso=baja` };
 });
 
 export const registrarVehiculo = accion(async (f, rpc) => {
@@ -78,8 +82,9 @@ export const transferirVehiculo = accion(async (f, rpc) => {
 });
 
 export const darBajaVehiculo = accion(async (f, rpc) => {
-  await rpc("dar_baja_vehiculo", { p_vehiculo_id: uuid(f, "vehiculo"), p_fecha: fecha(f, "desde"), p_motivo: motivo(f) });
-  return { ok: "Vehículo dado de baja." };
+  const vehiculo = uuid(f, "vehiculo");
+  await rpc("dar_baja_vehiculo", { p_vehiculo_id: vehiculo, p_fecha: fecha(f, "desde"), p_motivo: motivo(f) });
+  return { ok: "Vehículo dado de baja.", ir: `/socios/vehiculo/${vehiculo}?aviso=baja` };
 });
 
 export const guardarVehiculo = accion(async (f, rpc) => {
@@ -95,11 +100,11 @@ export const reactivarVehiculo = accion(async (f, rpc) => {
 });
 
 export const corregirPlaca = accion(async (f, rpc) => {
-  await rpc("corregir_placa", { p_vehiculo_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_desde: null, p_motivo: motivo(f, true) });
+  await rpc("corregir_placa", { p_vehiculo_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_desde: fecha(f, "desde"), p_motivo: motivo(f, true) });
   return { ok: "Placa corregida." };
 });
 
 export const corregirTitular = accion(async (f, rpc) => {
-  await rpc("corregir_titular", { p_vehiculo_id: uuid(f, "vehiculo"), p_persona_id: uuid(f, "persona", "Elige el titular correcto."), p_desde: null, p_motivo: motivo(f, true) });
+  await rpc("corregir_titular", { p_vehiculo_id: uuid(f, "vehiculo"), p_persona_id: uuid(f, "persona", "Elige el titular correcto."), p_desde: fecha(f, "desde"), p_motivo: motivo(f, true) });
   return { ok: "Titular corregido." };
 });

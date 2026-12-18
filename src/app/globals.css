@@ -215,7 +215,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .soc-alta { display: flex; gap: 12px; flex-wrap: wrap; }
 .soc-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .soc-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.soc-col h2.sec, .soc-col h3.sec { margin-top: 6px; }
+.soc-col h2.sec { margin-top: 6px; }
 .caja { border: 1px solid var(--color-ink); background: var(--color-surface); padding: 14px 16px; max-width: 720px; }
 .soc .s-search { max-width: 720px; }
 .picker .input-plate { height: 44px; font-size: var(--text-base); font-weight: 400; padding-left: 44px; border-width: 1px; letter-spacing: 0; }
@@ -224,12 +224,15 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .frm-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; align-items: start; }
 .frm-pie { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .frm-pie p { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: var(--text-sm); }
-.frm-pie p:empty { display: none; }
+.frm-pie p:empty { width: 0; height: 0; margin-left: -12px; } /* región viva vacía: sigue en el árbol, sin ocupar espacio */
 .frm-pie p:focus { outline: none; }
 .okmsg { color: var(--color-ok); }
+.ok-pagina { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: var(--text-sm); }
 select.input { appearance: auto; }
 .acc { border: 1px solid var(--color-ink); background: var(--color-surface); }
 .acc > summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; font-weight: 600; cursor: pointer; }
+.acc > summary::after { content: "+"; margin-left: auto; font-size: 20px; font-weight: 400; line-height: 1; }
+.acc[open] > summary::after { content: "\2212"; }
 .acc[open] > summary { border-bottom: 1px solid var(--color-rule); background: var(--color-accent-weak); }
 .acc > form, .acc > .hint { margin: 12px 14px; }
 @media (max-width: 920px) { .soc-cols { grid-template-columns: minmax(0, 1fr); } }

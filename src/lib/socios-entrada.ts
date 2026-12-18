@@ -3,7 +3,7 @@ import { fechaReal, hoyIso } from "./fechas.ts";
 // Entrada de los formularios de /socios, validada en el servidor. La BD sigue siendo quien decide las reglas de negocio.
 export class Invalida extends Error {}
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MODALIDADES = ["hoja_ruta", "camioneta", "radio_movil", "volqueta"] as const;
 export const ETIQUETA_MODALIDAD: Record<string, string> = { hoja_ruta: "Hoja de ruta", camioneta: "Camioneta", radio_movil: "Radio móvil", volqueta: "Volqueta" };
 

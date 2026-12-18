@@ -12,10 +12,10 @@ import { ElegirPersona, FormAccion } from "../../formularios";
 
 export const metadata = { title: "Vehículo" };
 
-export default function Page({ params }: PageProps<"/socios/vehiculo/[id]">) {
+export default function Page({ params, searchParams }: PageProps<"/socios/vehiculo/[id]">) {
   return (
     <Suspense fallback={null}>
-      <Ficha params={params} />
+      <Ficha params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -23,14 +23,14 @@ export default function Page({ params }: PageProps<"/socios/vehiculo/[id]">) {
 function Tabla({ filas, titulo, ver }: { filas: Historia[]; titulo: string; ver: (h: Historia) => React.ReactNode }) {
   return (
     <>
-      <h3 className="sec">{titulo}</h3>
+      <h2 className="sec">{titulo}</h2>
       <div className="recent">
         <table className="tbl">
-          <thead><tr><th>{titulo.startsWith("Placas") ? "Placa" : "Titular"}</th><th>Desde</th><th>Hasta</th></tr></thead>
+          <thead><tr><th scope="col">{titulo.startsWith("Placas") ? "Placa" : "Titular"}</th><th scope="col" className="num">Desde</th><th scope="col" className="num">Hasta</th></tr></thead>
           <tbody>
             {filas.map((h) => (
               <tr key={`${h.tipo}-${h.vigente_desde}-${h.valor}`}>
-                <td>{ver(h)}</td><td><span className="num">{formatearFecha(h.vigente_desde)}</span></td><td><span className="num">{h.vigente_hasta ? formatearFecha(h.vigente_hasta) : "Vigente"}</span></td>
+                <td>{ver(h)}</td><td className="num">{formatearFecha(h.vigente_desde)}</td><td className="num">{h.vigente_hasta ? formatearFecha(h.vigente_hasta) : "Vigente"}</td>
               </tr>
             ))}
           </tbody>
@@ -40,9 +40,10 @@ function Tabla({ filas, titulo, ver }: { filas: Historia[]; titulo: string; ver:
   );
 }
 
-async function Ficha({ params }: { params: PageProps<"/socios/vehiculo/[id]">["params"] }) {
+async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehiculo/[id]">["params"]; searchParams: PageProps<"/socios/vehiculo/[id]">["searchParams"] }) {
   await exigirRol("CON", "ADM");
   const id = idValido((await params).id);
+  const bajaHecha = (await searchParams).aviso === "baja";
   const { vehiculo: v, historia, lineas } = await fichaVehiculo(id);
   const hoy = hoyIso();
   const placas = historia.filter((h) => h.tipo === "placa");
@@ -56,6 +57,7 @@ async function Ficha({ params }: { params: PageProps<"/socios/vehiculo/[id]">["p
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
       <h1 id="titulo" className="h1-soc">Vehículo {v.codigo}</h1>
+      {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
       <div className="veh">
         <div className="veh-main">
           <div className="plate">{placa ? formatearPlaca(placa) : "Sin placa"}</div>
@@ -123,12 +125,13 @@ async function Ficha({ params }: { params: PageProps<"/socios/vehiculo/[id]">["p
               </details>
 
               <h2 className="sec">Correcciones</h2>
-              <p className="hint">Para arreglar un error de carga, no un cambio real. No crean historial; el motivo es obligatorio. Contabilidad solo corrige lo que cargó hoy.</p>
+              <p className="hint">Para arreglar un error de carga, no un cambio real. No crean historial; el motivo es obligatorio. Contabilidad solo corrige datos cargados hoy.</p>
               <details className="acc" name="acciones">
                 <summary>Corregir la placa vigente</summary>
                 <FormAccion accion={corregirPlaca} boton="Corregir placa">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="co-placa" name="placa" etiqueta="Placa correcta" required maxLength={12} />
+                  <Fecha id="co-pdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. Vacía: no cambia." />
                   <Motivo id="co-pmotivo" obligatorio />
                 </FormAccion>
               </details>
@@ -137,6 +140,7 @@ async function Ficha({ params }: { params: PageProps<"/socios/vehiculo/[id]">["p
                 <FormAccion accion={corregirTitular} boton="Corregir titular">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <ElegirPersona nombre="persona" etiqueta="Titular correcto" />
+                  <Fecha id="co-tdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. Vacía: no cambia." />
                   <Motivo id="co-tmotivo" obligatorio />
                 </FormAccion>
               </details>
