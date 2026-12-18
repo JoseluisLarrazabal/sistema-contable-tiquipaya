@@ -9,10 +9,11 @@ precio,No,Si,Si,No,Si,No,Formato de la contadora (P.Unit),AUX-06 imprime precio 
 importe,Si,Si,Si,Si,Si,No,Formato de la contadora,AUX-06 imprime importe en HR y AH,,Media,Cumple en HR/AH; falta materiales
 monto_letras,No,Si,Si,No,Si,No,Son: ... 00/100 Bs,AUX-06 imprime monto en letras en AH,,Media,Cumple en AH; falta materiales
 firmas,No,No,Si,No,No,No,RECIBI CONFORME / Entregado por / Autorizado por,AUX-06 no implementa venta de materiales,,Media,Falta modulo AUX-04/INV-02
-hora,Si,Si,Si,Si,Si,No,Formato de la contadora,AUX-06 imprime hora en HR y AH,,Baja,Cumple en HR/AH; falta materiales
-usuario,No,No,No,No,No,No,Requerido por COM-01,No figura en ReciboImpreso ni en los componentes de impresion,El recibo no muestra quien lo emitio/imprimio,Alta,Falta
-origen,No,No,No,No,No,No,Requerido por COM-01,No figura en ReciboImpreso ni en los componentes de impresion,El recibo no muestra el origen,Alta,Falta
+fecha,Si,Si,Si,Si,Si,No,Formato de la contadora (fecha realizada),AUX-06 imprime fecha en HR y AH,,Baja,Cumple en HR/AH; falta materiales
+hora,Si,Si,Si,Si,Si,No,Formato de la contadora (fecha realizada + hora),AUX-06 imprime hora en HR y AH,,Baja,Cumple en HR/AH; falta materiales
+usuario,No,No,No,No,No,No,Requerido por la contadora (DEC-06),No figura en ReciboImpreso ni en los componentes de impresion,El recibo no muestra el usuario responsable que registro la operacion,Alta,Falta
+origen,No,No,No,No,No,No,Requerido por la contadora (DEC-06),No figura en ReciboImpreso ni en los componentes de impresion,El recibo no muestra el origen de la operacion,Alta,Falta
 reimpresion_copia,No,No,No,Si,Si,No,Requerido por AUX-06/COM-01,AUX-06 marca COPIA en reimpresion y ANULADO si anulado (sello en HR y AH),,Baja,Cumple
-ticket_termico,No,Si,No,No,No,No,Ticket térmico 8 × 10 cm solo para recibo de ahorro (AH); hoja de ruta y materiales en hoja carta,AUX-06 usa hoja carta (612 x 792 pt) para HR y AH; modo térmico para AH sin implementar,Falta modo ticket térmico para AH; falta modelo y marca de impresora,Alta,Falta / pendiente DEC-06
+ticket_termico,No,Si,No,No,No,No,Ticket térmico 80 mm solo para recibo de ahorro (AH); impresora Epson EcoTank L3310 por red; hoja de ruta y materiales en hoja carta,AUX-06 usa hoja carta (612 x 792 pt) para HR y AH; modo térmico para AH sin implementar,Falta modo ticket térmico 80 mm para AH; sin acceso fisico a la impresora,Alta,Falta / pendiente prueba fisica
 depende_rol,No,No,No,No,No,No,Recibo imprimible desde ventanilla por rol habilitado,AUX-06 implementa impresion y reimpresion para ADM/CON/AUX; falta probar en navegador con impresora real,,Media,Pendiente prueba en navegador
 impresion_lotes,Si,Si,Si,No,No,No,Emisión de varios recibos juntos con filtros,No implementado,Falta impresión por lotes,Media,Falta

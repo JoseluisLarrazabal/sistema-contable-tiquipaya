@@ -2,14 +2,70 @@
 
 ## Impresora de ventanilla
 
-- Uso: **recibo de ahorro (AH)** en ticket térmico. La hoja de ruta y la venta de materiales siguen en hoja carta.
-- Marca: Pendiente
-- Modelo: Pendiente
-- Ancho de papel: 8 cm (80 mm) × 10 cm de largo
+- Uso: **recibo de ahorro (AH)** en ticket térmico de 80 mm. La hoja de ruta y la venta de materiales siguen en hoja carta.
+- Marca: **Epson**
+- Modelo: **EcoTank L3310**
+- Ancho de papel: **80 mm** (8 cm); largo 10 cm (confirmado en muestra)
 - Tipo de papel: Rollo térmico
-- Conexión: Pendiente
+- Conexión: **Red**
 - Sistema operativo: Pendiente
 - Driver o utilidad de impresión: Pendiente
+- Acceso físico: **No disponible al momento**. La prueba física de impresión queda pendiente.
+
+## Alcance del reporte general
+
+- El reporte general de ingresos y egresos del sindicato **NO incluye** los ahorros de los socios.
+- Los depósitos y devoluciones de ahorro se gestionan de forma **independiente** (reporte de ahorro aparte).
+
+## Campos del comprobante (recibo de ahorro)
+
+- Formato: ticket térmico de 80 mm.
+- Incluir el **usuario responsable** que registró la operación.
+- Incluir el **origen de la operación** conforme a las definiciones existentes del sistema.
+- Incluir **fecha realizada y hora**.
+- Verificar los demás campos contra los formatos originales del sindicato.
+- Obtener los datos desde los **registros reales de la operación**; no usar valores escritos manualmente ni asignados de forma ficticia.
+
+## Preparación técnica (equipo)
+
+- [x] Entorno de pruebas local con datos ficticios (DEMO-01).
+- [x] Verificar previamente las funcionalidades implementadas.
+- [x] Identificar las funcionalidades disponibles para la validación con la contadora.
+- [x] Documentar las incidencias encontradas.
+- [x] Preparar el acta de aceptación UAT con espacios para resultados, observaciones y firmas (`docs/entrega/uat/acta-aceptacion-uat.md`).
+- [x] Diferenciar las pruebas técnicas del equipo de las pruebas de aceptación de la contadora.
+- [ ] Ejecutar las pruebas de aceptación con la contadora. **No registrar como aprobada una UAT que todavía no se ejecutó.**
+
+## Funcionalidades disponibles para validación con la contadora
+
+Disponibles en `main`:
+
+- Socios y vehículos (alta, consulta y edición).
+- Cobro de hoja de ruta.
+- Cobro de ahorro.
+- Recibos HR y AH en hoja carta, con reimpresión (COPIA) y anulado.
+- Caja diaria: consulta de cajas y movimientos.
+
+No disponibles todavía:
+
+- Ticket térmico de 80 mm para el recibo de ahorro.
+- Usuario responsable y origen en el recibo.
+- Venta de materiales.
+- Frecuencias (radiomóvil y volqueta).
+- Egresos y pagos.
+- Kardex / Canastón.
+- CxC y CxP.
+- Préstamo en USD.
+- Reportes REP-04 y reporte de ahorro.
+- Impresión por lotes.
+
+## Incidencias técnicas documentadas
+
+- AUX-06 imprime HR y AH en hoja carta; falta el modo ticket térmico de 80 mm para AH.
+- El recibo no muestra el usuario responsable ni el origen de la operación.
+- La venta de materiales no está implementada.
+- La impresión por lotes no está implementada.
+- No hay acceso físico a la impresora; falta la prueba real de impresión.
 
 ## Muestras recibidas
 
@@ -43,7 +99,7 @@ Todas las muestras deben tener nombres, carnets y datos personales tapados.
 - ¿Se firma por la contadora? Pendiente confirmar.
 - ¿Supervisa el administrador? Opcional / Pendiente confirmar.
 - ¿Banco y cheques se presentan aparte? Pendiente confirmar.
-- Observaciones: Denominaciones USD cerradas en 100 y 50. Tamaño de papel confirmado: 8 cm de ancho × 10 cm de largo, rollo térmico. **El ticket térmico es solo para el recibo de ahorro (AH); hoja y ahorro siguen separados.** Formato de arqueo intuitivo en el sistema. Muestras de los 3 recibos en `docs/Sindicato_Archivos/REPORTES/`. AUX-06 ya imprime HR y AH en hoja carta según `docs/formatos-impresion.md`; queda pendiente la calibración contra el formulario físico y el modo ticket térmico para AH. Falta el modelo y la marca de la impresora para la prueba de impresión.
+- Observaciones: Denominaciones USD cerradas en 100 y 50. Tamaño de papel confirmado: 80 mm de ancho × 10 cm de largo, rollo térmico. **El ticket térmico es solo para el recibo de ahorro (AH); hoja y ahorro siguen separados.** Formato de arqueo intuitivo en el sistema. Muestras de los 3 recibos en `docs/Sindicato_Archivos/REPORTES/`. AUX-06 ya imprime HR y AH en hoja carta según `docs/formatos-impresion.md`; queda pendiente la calibración contra el formulario físico y el modo ticket térmico para AH. Impresora confirmada: Epson EcoTank L3310 por red; sin acceso físico al momento.
 
 ## Series anuales
 
@@ -52,6 +108,7 @@ Todas las muestras deben tener nombres, carnets y datos personales tapados.
 
 ## Aprobación
 
-- Respondido por:
-- Fecha:
-- Evidencia adjunta:
+- Respondido por: Contadora (información recibida)
+- Fecha: 2026-12-18
+- Evidencia adjunta: Pendiente acta de aceptación firmada
+- Estado: Pendiente de ejecución de la UAT con la contadora

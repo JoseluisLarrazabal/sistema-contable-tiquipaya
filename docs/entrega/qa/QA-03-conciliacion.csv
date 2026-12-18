@@ -1,3 +1,3 @@
 caja,moneda,fecha_referencia,ingresos_esperados_BOB,egresos_esperados_BOB,saldo_esperado_BOB,ingresos_obtenidos_BOB,egresos_obtenidos_BOB,saldo_obtenido_BOB,coincide,estado,observaciones
 Ingresos,BOB,2026-12-16,653.95,40.00,613.95,,,,,Pendiente,Verificado en carga DEMO-01 con SQL: saldo 613.95; falta conciliar contra reporte REP-04. Los casos 12-23 de QA-03-dia-esperado.csv son pruebas separadas (otras fechas) y no se suman a este día.
-Ahorro,BOB,2026-12-16,15.00,0.00,15.00,,,,,Pendiente,"Verificado en carga DEMO-01 con SQL: saldo 15.00; falta reporte REP-04. Pregunta a la contadora: confirmar si el reporte general incluye el ahorro o lo muestra aparte (regla de formato, no dato)."
+Ahorro,BOB,2026-12-16,15.00,0.00,15.00,,,,,Pendiente,"Confirmado por la contadora: el reporte general de ingresos y egresos NO incluye ahorro; depositos y devoluciones se gestionan de forma independiente. Verificado en carga DEMO-01 con SQL: saldo 15.00; falta reporte REP-04."
