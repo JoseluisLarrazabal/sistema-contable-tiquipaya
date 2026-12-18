@@ -19,6 +19,7 @@ export const MAX_FILAS = 30; // la función devuelve hasta 31: la 31 solo avisa 
 
 // "4821KTR" -> "4821 KTR"
 export const formatearPlaca = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
+export const placaDe = (f: Fila) => (f.placa_actual ? formatearPlaca(f.placa_actual) : "Sin placa");
 
 // "2025-06-30" -> "30/06/2025", sin pasar por Date (evita desfases de zona horaria)
 export const formatearFecha = (iso: string) => iso.split("-").reverse().join("/");
@@ -35,4 +36,13 @@ export function avisos(elegida: Fila, filas: Fila[]) {
     (f) => f.persona_id === elegida.persona_id && f.vehiculo_id !== null && f.vehiculo_id !== elegida.vehiculo_id && !f.baja_fecha,
   );
   return { homonimos: [...homonimos.values()], otrosVehiculos };
+}
+
+// "1234567" -> "****567": en listas y fichas el documento nunca sale completo; solo el formulario de edición lo muestra.
+export const enmascarar = (d: string) => (d.length > 3 ? "*".repeat(d.length - 3) + d.slice(-3) : "*".repeat(d.length));
+
+// hayMas se mide con las filas crudas: la función devuelve MAX_FILAS + 1 para avisar el corte, aunque luego se quiten repetidas.
+export function prepararFilas(crudas: Fila[], unaPorPersona: boolean) {
+  const filas = unaPorPersona ? crudas.filter((f, i) => crudas.findIndex((g) => g.persona_id === f.persona_id) === i) : crudas;
+  return { filas: filas.slice(0, MAX_FILAS), hayMas: crudas.length > MAX_FILAS };
 }

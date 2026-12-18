@@ -1,0 +1,53 @@
+import { notFound } from "next/navigation";
+import { crearCliente } from "@/lib/supabase/server";
+import type { Linea } from "./campos";
+import { UUID } from "@/lib/socios-entrada";
+
+export const idValido = (id: string) => (UUID.test(id) ? id : notFound());
+
+// Lecturas por las vistas v_* (security_invoker): la RLS ya limita a ADM y CON de la organización. Un error de lectura llega a error.tsx.
+export type Persona = { id: string; codigo: string; nombre: string; documento: string | null; tipo: "natural" | "juridica"; telefono: string | null; es_socio: boolean };
+export type Vehiculo = { id: string; codigo: string; modalidad: string; linea_id: string | null; linea_nombre: string | null; baja_fecha: string | null; placa_actual: string | null; titular_id: string | null; titular_codigo: string | null; titular_nombre: string | null };
+export type Historia = { vehiculo_id: string; tipo: "placa" | "titular"; valor: string; persona_id: string | null; vigente_desde: string; vigente_hasta: string | null };
+export type Afiliacion = { id: string; linea_codigo: string; linea_nombre: string; vigente_desde: string; vigente_hasta: string | null };
+
+function ok<T>(r: { data: T | null; error: { message: string } | null }): T | null {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+
+export async function lineas(): Promise<Linea[]> {
+  const sb = await crearCliente();
+  return ok(await sb.from("v_lineas").select("id,codigo,nombre").order("codigo")) ?? [];
+}
+
+export async function fichaPersona(id: string) {
+  const sb = await crearCliente();
+  const [p, a, v, l] = await Promise.all([
+    sb.from("v_personas").select("id,codigo,nombre,documento,tipo,telefono,es_socio").eq("id", id).maybeSingle(),
+    sb.from("v_afiliaciones").select("id,linea_codigo,linea_nombre,vigente_desde,vigente_hasta").eq("persona_id", id).order("vigente_desde", { ascending: false }),
+    sb.from("v_vehiculos").select("*").eq("titular_id", id).order("codigo"),
+    lineas(),
+  ]);
+  const persona = ok(p) as Persona | null;
+  if (!persona) notFound();
+  return { persona, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos: (ok(v) ?? []) as Vehiculo[], lineas: l };
+}
+
+export async function fichaVehiculo(id: string) {
+  const sb = await crearCliente();
+  const [v, h, l] = await Promise.all([
+    sb.from("v_vehiculos").select("*").eq("id", id).maybeSingle(),
+    sb.from("v_historial_vehiculo").select("*").eq("vehiculo_id", id).order("vigente_desde", { ascending: false }),
+    lineas(),
+  ]);
+  const vehiculo = ok(v) as Vehiculo | null;
+  if (!vehiculo) notFound();
+  return { vehiculo, historia: (ok(h) ?? []) as Historia[], lineas: l };
+}
+
+export async function nombrePersona(id: string): Promise<{ id: string; texto: string } | undefined> {
+  const sb = await crearCliente();
+  const p = ok(await sb.from("v_personas").select("id,codigo,nombre").eq("id", id).maybeSingle()) as Pick<Persona, "id" | "codigo" | "nombre"> | null;
+  return p ? { id: p.id, texto: `${p.nombre} (${p.codigo})` } : undefined;
+}
