@@ -17,12 +17,12 @@ La contadora (CON) y el administrador (ADM) dan de alta personas y socios, regis
 2. **Búsqueda como entrada**: la misma búsqueda por placa, nombre, CI o código de `/cobrar` (componente reutilizado, no copiado). Resultado: ficha del vehículo o de la persona.
 3. **Cambio vs corrección**: «cambiar placa» y «transferir» crean historia con fecha (hechos reales); «corregir» arregla un error de carga. La UI los separa con textos claros y pide motivo donde la RPC lo pide.
 4. **Fechas**: por defecto hoy; la UI no ofrece fechas futuras. Las fechas pasadas quedan permitidas como hoy en la BD (pendiente registrado en el handoff: pueden quedar antes de un cobro ya hecho).
-5. **Datos personales**: el documento se muestra enmascarado en listas (como en `/cobrar`) y completo solo en el formulario de edición.
+5. **Datos personales**: el documento se muestra enmascarado en listas y encabezados (como en `/cobrar`) y completo solo en el formulario de edición, que va plegado («Editar datos personales»).
 6. Estilo de la propuesta A (tokens de `globals.css`), formularios con validación en el servidor (Server Actions que validan forma y delegan reglas a la BD).
 
 ## Pasos
 
-1. Lecturas que falten (migración `supabase/migrations/20261218200000_fichas_socios.sql` + tests pgTAP).
+1. ~~Lecturas que falten en una migración nueva~~. **Decidido al implementar: sin migración.** Las vistas `v_personas`, `v_vehiculos`, `v_afiliaciones`, `v_historial_vehiculo` y `v_lineas` ya son `security_invoker` con RLS por org y rol (CON/ADM): las fichas las leen directo y no exponen nada nuevo (confirmado en la revisión Opus del 18-dic).
 2. Rutas `/socios` (búsqueda y alta), ficha de vehículo y ficha de persona; acciones con mensajes de la BD (P0001) mostrados tal cual, 42501 como «sin permiso».
 3. Menú: «Socios y vehículos» con ruta (sin «Pronto»).
 
