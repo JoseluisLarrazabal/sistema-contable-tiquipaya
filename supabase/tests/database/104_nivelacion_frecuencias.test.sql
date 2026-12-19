@@ -1,7 +1,7 @@
 -- KAR-03 y AUX-02: nivelación, hojas previas y frecuencias. El reloj se simula con app.hoy(uuid) (test.hoy), como en la 101.
 -- Calendario por defecto: la gestión 2026 va del 29-dic-2025 al 27-dic-2026; la 2027 empieza el lunes 28-dic-2026.
 begin;
-select plan(219);
+select plan(229);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$ ;
 select set_config('test.hoy', '2026-12-28', true);
@@ -88,7 +88,9 @@ insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pére
 -- Hojas de ruta: v1 (47 hojas previas), v2 (48), v3 (52), v4 (0), v5 (exento), v6 (sin previas), v7 y v8 (más casos), vn (creado después de 2026).
 insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta', null, '100' || n || 'ABC', (select v from ids where k = 'juan'), date '2026-12-01')
 from generate_series(1, 12) n;
-insert into ids select 'vn', public.registrar_vehiculo('VN', 'hoja_ruta', null, '2000NEW', (select v from ids where k = 'juan'), date '2026-12-01');
+select set_config('test.hoy', '2027-01-10', true);
+insert into ids select 'vn', public.registrar_vehiculo('VN', 'hoja_ruta', null, '2000NEW', (select v from ids where k = 'juan'), date '2027-01-10');
+select set_config('test.hoy', '2026-12-28', true);
 insert into ids select 'vc', public.registrar_vehiculo('VC', 'camioneta', null, '3000CAM', (select v from ids where k = 'juan'), date '2026-12-01');
 insert into ids select 'vr', public.registrar_vehiculo('VR', 'radio_movil', null, '4001RAD', (select v from ids where k = 'juan'), date '2026-12-01');
 insert into ids select 'vr2', public.registrar_vehiculo('VR2', 'radio_movil', null, '4002RAD', (select v from ids where k = 'juan'), date '2026-12-01');
@@ -257,6 +259,11 @@ select lives_ok(format($$select public.guardar_hojas_previas(%L, 2025, 0, true, 
 select lives_ok(format($$select public.guardar_hojas_previas(%L, 2026, 46, false, null)$$, pg_temp.v('v10')), 'v10: 46 hojas de 2026');
 select pg_temp.aux();
 select lives_ok($$select pg_temp.cob(18, 'v9', array['2026-12-21', '2026-12-28']::date[], 180)$$, 'v9: la semana 52 de 2026 y la 1 de 2027 juntas: 47 + la 52 = 48, al día');
+-- Anular la hoja de 2026 (la semana 52) dejaría a 2026 en falta con una hoja viva de 2027: se rechaza.
+select pg_temp.adm();
+select matches(pg_temp.err($$select app.anular_operacion((select o.id from app.operacion o where o.grupo_id = pg_temp.k(18) and o.revierte_a is null and o.idempotency_key = 'cobro:' || pg_temp.k(18) || ':1'), '2026-12-22', 'prueba')$$), '^P0001: no se puede anular: a la gestión 2026 del vehículo le faltarían 1 hojas y ya compró hojas de la gestión 2027; anula primero esas hojas de 2027', 'anular una hoja de 2026 con hojas vivas de 2027 y faltante: se rechaza');
+select is(pg_temp.f('v9', 2026), 'al_dia:0:48:0', 'y 2026 sigue al día');
+select pg_temp.aux();
 select matches(pg_temp.err($$select pg_temp.cob(19, 'v10', array['2026-12-21', '2026-12-28']::date[], 180)$$), '^P0001: al vehículo 10010ABC le faltan 1 hojas de la gestión 2026',
   'v10: 46 + la 52 = 47: falta 1');
 select matches(pg_temp.err($$select pg_temp.cob(19, 'v3', array['2026-12-21']::date[], 90)$$), '^P0001: las hojas previas, las niveladas y las vendidas de la gestión 2026 pasarían de 52', 'v3 con 52 previas no puede vender otra hoja de 2026');
@@ -377,6 +384,9 @@ select set_config('test.hoy', '2027-02-01', true);
 select is((select string_agg(placa || ' ' || titular || ' ' || gestion || '/' || semana || ' debe ' || debe, ';' order by placa) from public.frecuencias_pendientes()),
   '4001RAD Juan Pérez 2027/6 debe 4;4002RAD Juan Pérez 2027/6 debe 4', 'el 1-feb-2027 (semana 6): cada uno debe 4 (pagaron 2 de 6)');
 select is((select count(*)::int from app.kardex_cobro where tipo = 'frecuencia_semanal' and vehiculo_id in (pg_temp.v('vr'), pg_temp.v('vr2')) and anulada_por is null), 4, 'las pagadas');
+-- Quien pagó la semana actual pero debe anteriores sigue en la lista, y primero va quien más debe.
+select lives_ok($$select pg_temp.fr(300, 'vr', array['2027-02-01']::date[], 54)$$, 'vr paga la semana actual (6)');
+select is((select string_agg(placa || ' debe ' || debe, ';' order by ordinality) from public.frecuencias_pendientes() with ordinality), '4002RAD debe 4;4001RAD debe 3', 'vr sigue pendiente con 3; va primero vr2, que debe 4');
 select set_config('test.hoy', '2028-12-27', true);
 select is((select count(*)::int from public.frecuencias_pendientes()), 0, 'el 27-dic-2028 no tiene semana: sin pendientes');
 select is((select count(*)::int from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas') s where (s ->> 'actual')::boolean), 0, 'ni semana actual en la pantalla');
@@ -414,9 +424,14 @@ select is((select count(*)::int from app.audit_log where tabla = 'kardex_cobro')
 -- ============================================================ usos de concepto
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.fijar_uso_concepto('nivelacion', 'LIBRE')$$), '^P0001: el uso hoja exige un concepto de ingreso', 'la nivelación en un concepto de importe libre: mensaje claro');
-select lives_ok($$select public.fijar_uso_concepto('frecuencia_semanal', 'FRANU')$$, 'mover un uso a otro concepto');
+select matches(pg_temp.err($$select public.fijar_uso_concepto('frecuencia_semanal', 'FRANU')$$), '^P0001: el concepto FRANU ya tiene el uso frecuencia_anual: quítalo primero', 'un concepto con otro uso no se pisa en silencio');
+select is((select uso from app.concepto where codigo = 'FRANU'), 'frecuencia_anual', 'y conserva el suyo');
+select lives_ok($$select public.fijar_uso_concepto('frecuencia_anual', null)$$, 'quitado el uso anterior');
+select lives_ok($$select public.fijar_uso_concepto('frecuencia_semanal', 'FRANU')$$, 'se puede mover un uso a otro concepto');
 select is((select uso from app.concepto where codigo = 'FRSEM'), null, 'el anterior lo pierde');
+select lives_ok($$select public.fijar_uso_concepto('frecuencia_semanal', null)$$, 'se quita');
 select lives_ok($$select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM')$$, 'y se devuelve');
+select lives_ok($$select public.fijar_uso_concepto('frecuencia_anual', 'FRANU')$$, 'junto con el anual');
 select matches(pg_temp.err($$select public.fijar_uso_concepto('otro', 'HOJA')$$), '^P0001: uso inválido', 'uso inválido');
 
 -- ============================================================ revisión: anular, 52, placa repetida, calendario
@@ -452,6 +467,11 @@ select set_config('test.hoy', '2026-12-28', true);
 update app.vehiculo set created_at = '2027-01-10' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'W11';
 select is(pg_temp.f('w11', 2026), 'sin_datos:0:0:0', 'misma placa que un vehículo de la gestión: sin datos, no exento');
 select is(pg_temp.f('vn', 2026), 'al_dia:0:0:0', 'un vehículo con placa nueva sigue exento');
+-- Cargado tarde: su placa y su titular rigen desde antes del fin de 2026, aunque el registro sea de 2027.
+select pg_temp.adm();
+insert into ids select 'vt', public.registrar_vehiculo('VT', 'hoja_ruta', null, '7777TAR', (select v from ids where k = 'juan'), date '2026-12-01');
+update app.vehiculo set created_at = '2027-01-10' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'VT';
+select is(pg_temp.f('vt', 2026), 'sin_datos:0:0:0', 'un vehículo cargado tarde con placa vigente desde antes: sin datos, no exento');
 
 -- Semana 52 (hoy = 22-dic-2027): cobrables 2027/52 y 2028/1.
 select set_config('test.hoy', '2027-12-22', true);

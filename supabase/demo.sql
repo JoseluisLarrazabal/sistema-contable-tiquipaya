@@ -117,7 +117,7 @@ where o.nombre = 'SMTT (desarrollo)'
   -- La semana que se cobra «hoy»: la penúltima cobrable (la actual; el 25 al 31-dic-2028, sin semana actual, la 52 de la gestión que terminó).
   select s.lunes into v_lunes from app.semanas_cobrables(v_org, v_hoy) s order by s.lunes desc offset 1 limit 1;
   select id into v_veh from app.vehiculo where org_id = v_org and codigo = 'DEMO-V1';
-  select id into v_veh2 from app.vehiculo where org_id = v_org and codigo = 'DEMO-V2';
+  select id into v_veh2 from app.vehiculo where org_id = v_org and codigo = 'DEMO-V7';
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   set local role authenticated;
 
@@ -240,7 +240,7 @@ where o.nombre = 'SMTT (desarrollo)'
   perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000002', (select id from app.vehiculo where org_id = v_org and codigo = 'DEMO-V8'),
     array[v_lunes], 20, 110);
 
-  -- Egreso de ejemplo (OPE-02): la caja necesita saldo, así que antes entra el cobro de una hoja de DEMO-V2 (semana actual) en ventanilla.
+  -- Egreso de ejemplo (OPE-02): la caja necesita saldo, así que antes entra el cobro de una hoja de DEMO-V7 (semana actual) en ventanilla.
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
   perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000003', v_veh2, array[v_lunes], null, 90);
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
