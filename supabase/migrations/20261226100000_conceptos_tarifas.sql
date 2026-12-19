@@ -7,6 +7,9 @@
 -- ---------------------------------------------------------------- precio estable
 -- Un concepto de precio estable pide una confirmación aparte para cambiar su precio (lo exige guardar_tarifa).
 alter table app.concepto add column precio_estable boolean not null default false;
+-- El código no se repite aunque cambien las mayúsculas: HOJA y hoja son el mismo concepto. Además de unique (org_id, codigo), así la carrera
+-- de dos altas simultáneas la resuelve el índice y no una consulta previa.
+create unique index concepto_codigo_ci on app.concepto (org_id, lower(codigo));
 
 -- ---------------------------------------------------------------- guardar_concepto: precio_estable
 -- Última versión: 20261223100000_reparto_fondos.sql. Se agrega p_precio_estable (null conserva lo que tenía; al crear, false);
@@ -14,7 +17,7 @@ alter table app.concepto add column precio_estable boolean not null default fals
 drop function public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[]);
 create function public.guardar_concepto(
   p_codigo text, p_nombre text, p_naturaleza text, p_serie text, p_fondo text, p_exige_persona boolean, p_activo boolean,
-  p_importe_libre boolean default null, p_roles text[] default null, p_precio_estable boolean default null
+  p_importe_libre boolean default null, p_roles text[] default null, p_precio_estable boolean default null, p_crear boolean default false
 ) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -24,6 +27,8 @@ declare
   v_id uuid;
   v_nat text;
   v_cons text;
+  v_libre boolean;
+  v_estable boolean;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_codigo is null or p_codigo !~ '^[A-Za-z0-9_-]{1,20}$' or coalesce(btrim(p_nombre), '') = ''
@@ -44,7 +49,17 @@ begin
       raise exception 'fondo % no encontrado', p_fondo using errcode = 'P0002';
     end if;
   end if;
-  select c.id, c.naturaleza into v_id, v_nat from app.concepto c where c.org_id = v_org and c.codigo = p_codigo for update;
+  -- Sin distinguir mayúsculas. p_crear: el alta rechaza un código que ya existe en vez de editarlo.
+  select c.id, c.naturaleza, c.importe_libre, c.precio_estable into v_id, v_nat, v_libre, v_estable
+  from app.concepto c where c.org_id = v_org and lower(c.codigo) = lower(p_codigo) for update;
+  if found and p_crear is true then
+    raise exception 'ya existe un concepto con el código %: ábrelo desde la lista para editarlo', p_codigo using errcode = 'P0001';
+  end if;
+  -- Solo CON cambia precios (guardar_tarifa): con una tarifa ya puesta, ADM tampoco cambia el cobro a importe libre ni quita el precio estable.
+  if v_id is not null and app.rol_actual() <> 'CON' and exists (select 1 from app.tarifa t where t.org_id = v_org and t.concepto_id = v_id)
+     and ((p_importe_libre is not null and p_importe_libre <> v_libre) or (v_estable and p_precio_estable is false)) then
+    raise exception 'el concepto % ya tiene precio: solo Contabilidad cambia el cobro a importe libre o quita el precio estable', p_codigo using errcode = 'P0001';
+  end if;
   if found and v_nat <> p_naturaleza and exists (
        select 1 from app.operacion_linea l where l.org_id = v_org and l.concepto_id = v_id) then
     raise exception 'el concepto % tiene operaciones: su naturaleza no cambia', p_codigo using errcode = 'P0001';
@@ -72,6 +87,8 @@ begin
       returning id into v_id;
     end if;
   exception
+    when unique_violation then
+      raise exception 'ya existe un concepto con el código %: ábrelo desde la lista para editarlo', p_codigo using errcode = 'P0001';
     when invalid_text_representation then
       raise exception 'rol desconocido en p_roles (ADM, CON o AUX)' using errcode = 'P0001';
     when check_violation then
@@ -85,6 +102,43 @@ begin
   end;
   return v_id;
 end $$;
+
+-- ---------------------------------------------------------------- reparto = precio en cada fecha de cambio
+-- Desde p_desde, en cada fecha en que cambia la tarifa o la regla de entrada (Bs) del concepto, si la regla que rige reparte por fondo el
+-- reparto debe sumar el precio de esa fecha. Revisa de la fecha más tardía a la más temprana y rechaza la última que no cuadra: así, quien
+-- recibe el error arregla primero esa fecha (precio con su reparto, o cuenta con su reparto) y repite, y siempre llega al cambio que quería.
+create function app.verificar_reparto_futuro(p_org uuid, p_concepto uuid, p_desde date) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_d date;
+  v_precio numeric;
+  v_suma numeric;
+begin
+  for v_d in
+    select d from (
+      select p_desde as d
+      union select t.vigente_desde from app.tarifa t where t.org_id = p_org and t.concepto_id = p_concepto and t.vigente_desde > p_desde
+      union select r.vigente_desde from app.regla_contable r where r.org_id = p_org and r.concepto_id = p_concepto and r.sentido = 'entrada'
+        and r.reemplazada_en is null and (r.moneda is null or r.moneda = 'BOB') and r.vigente_desde > p_desde) x
+    order by d desc
+  loop
+    select t.precio into v_precio from app.tarifa t
+    where t.org_id = p_org and t.concepto_id = p_concepto and t.vigente_desde <= v_d order by t.vigente_desde desc limit 1;
+    continue when v_precio is null;
+    select sum(f.importe) into v_suma from app.regla_linea_fondo f where f.org_id = p_org and f.regla_linea_id in (
+      select l.id from app.regla_linea l where l.org_id = p_org and l.regla_id = (
+        select r.id from app.regla_contable r
+        where r.org_id = p_org and r.concepto_id = p_concepto and r.sentido = 'entrada' and r.reemplazada_en is null
+          and (r.moneda is null or r.moneda = 'BOB') and r.vigente_desde <= v_d
+        order by (r.moneda is not null) desc, r.vigente_desde desc limit 1));
+    if v_suma is not null and v_suma <> v_precio then
+      raise exception 'desde el % el reparto suma Bs % y el precio es Bs %: antes de seguir, guarda para esa fecha el precio con su reparto (o la cuenta con su reparto) y repite este cambio',
+        v_d, to_char(v_suma, 'FM999999999999990.00'), to_char(v_precio, 'FM999999999999990.00') using errcode = 'P0001';
+    end if;
+  end loop;
+end $$;
+revoke execute on function app.verificar_reparto_futuro(uuid, uuid, date) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- guardar_tarifa: solo CON, confirmación y reparto
 -- Última versión: 20261215100000_catalogo_tarifas.sql (ADM y CON, sin confirmación ni reparto).
@@ -179,6 +233,7 @@ begin
       into v_lineas from app.regla_linea l where l.org_id = v_org and l.regla_id = v_r.id;
     perform public.guardar_regla(p_concepto, v_r.sentido, v_r.moneda, p_vigente_desde, v_lineas);
   end if;
+  perform app.verificar_reparto_futuro(v_org, v_k.id, p_vigente_desde);
   return v_id;
 end $$;
 
@@ -205,6 +260,8 @@ declare
   v_lineas jsonb;
   v_cuenta jsonb;
   v_hay boolean;
+  v_id uuid;
+  v_futuro date;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_concepto is null or p_cuenta is null or p_cuenta !~ '^[0-9]+$' or length(p_cuenta) not in (1, 2, 3, 5, 7)
@@ -244,6 +301,14 @@ begin
   if not exists (select 1 from app.cuenta c where c.org_id = v_org and c.plan_id = v_plan and c.codigo = p_cuenta and c.imputable and c.activa) then
     raise exception 'la cuenta % no es imputable o está desactivada: elige una cuenta de detalle', p_cuenta using errcode = 'P0001';
   end if;
+  -- Un plan ya programado para después también debe tener la cuenta: si no, la regla fallaría el día que ese plan empiece.
+  select p.vigente_desde into v_futuro from app.plan_cuentas p
+  where p.org_id = v_org and p.vigente_desde > p_vigente_desde
+    and not exists (select 1 from app.cuenta c where c.org_id = v_org and c.plan_id = p.id and c.codigo = p_cuenta and c.imputable and c.activa)
+  order by p.vigente_desde limit 1;
+  if v_futuro is not null then
+    raise exception 'la cuenta % no está activa en el plan que rige desde el %: elige una cuenta que esté en los dos planes', p_cuenta, v_futuro using errcode = 'P0001';
+  end if;
   if exists (select 1 from app.caja k where k.org_id = v_org and k.cuenta_codigo = p_cuenta) then
     raise exception 'la cuenta % es la de una caja: elige la cuenta del ingreso, del ahorro o del gasto', p_cuenta using errcode = 'P0001';
   end if;
@@ -275,7 +340,11 @@ begin
   v_lineas := case when v_sentido = 'entrada'
                    then jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), v_cuenta || '{"lado":"haber"}')
                    else jsonb_build_array(v_cuenta || '{"lado":"debe"}', jsonb_build_object('lado', 'haber', 'caja', 'origen', 'importe', 'total')) end;
-  return public.guardar_regla(p_concepto, v_sentido, v_moneda, p_vigente_desde, v_lineas);
+  v_id := public.guardar_regla(p_concepto, v_sentido, v_moneda, p_vigente_desde, v_lineas);
+  if v_sentido = 'entrada' then
+    perform app.verificar_reparto_futuro(v_org, v_k.id, p_vigente_desde);
+  end if;
+  return v_id;
 end $$;
 
 -- ---------------------------------------------------------------- v_conceptos: precio_estable al final
@@ -296,12 +365,12 @@ create or replace view public.v_conceptos with (security_invoker = true) as
 
 -- ---------------------------------------------------------------- permisos
 revoke execute on function
-  public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean),
+  public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean),
   public.guardar_tarifa(text, date, numeric, boolean, jsonb),
   public.guardar_regla_simple(text, text, boolean, boolean, jsonb, date)
 from public, anon;
 grant execute on function
-  public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean),
+  public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean),
   public.guardar_tarifa(text, date, numeric, boolean, jsonb),
   public.guardar_regla_simple(text, text, boolean, boolean, jsonb, date)
 to authenticated;

@@ -600,9 +600,11 @@ select is((select ok::text || '/' || aviso::text from public.estado_configuracio
 select pg_temp.adm();
 
 -- ============================================================ importe libre y reparto
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_concepto('BLQ', 'BLQ', 'ingreso_libre', 'HR', null, false, true, true)$$),
   '^P0001: el concepto BLQ tiene reglas que reparten por fondo', 'un concepto con reparto no pasa a importe libre');
 select lives_ok($$select public.guardar_concepto('BLQ', 'BLQ', 'ingreso_libre', 'HR', null, false, true, false)$$, 'y sí se puede editar sin cambiar a libre');
+select pg_temp.adm();
 
 -- ============================================================ las versiones reemplazadas no cuentan para cerrar un fondo
 -- FW lo reparte la versión 1, usada y reemplazada por otra sin FW: el cierre mira solo la versión vigente.

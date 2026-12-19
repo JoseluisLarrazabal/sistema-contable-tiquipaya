@@ -266,7 +266,7 @@ select matches(pg_temp.err($$update app.concepto set uso = 'hoja' where codigo =
   '^23505: .*concepto_uso_unico', 'un solo concepto por uso en la org (SQL directo)');
 select lives_ok($$select public.fijar_uso_concepto('ahorro', 'AHORRO')$$, 'fija ahorro');
 select lives_ok($$select public.fijar_uso_concepto('hoja', 'HOJA')$$, 'fijar el uso que ya tiene es idempotente');
-select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, true, '{ADM,CON}')$$),
   '^P0001: el uso hoja exige', 'guardar_concepto no deja romper el uso: mensaje claro');
 select matches(pg_temp.err($$select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, false, '{ADM,CON}')$$),

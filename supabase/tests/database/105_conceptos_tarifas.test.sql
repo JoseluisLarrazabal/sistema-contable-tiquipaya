@@ -1,5 +1,5 @@
 begin;
-select plan(90);
+select plan(110);
 
 -- CFG-01b: conceptos, tarifas y reglas desde la pantalla. Fecha fija (app.hoy = 2027-06-16): no depende del día en que corre.
 
@@ -73,13 +73,13 @@ select has_column('app', 'concepto', 'precio_estable', 'concepto.precio_estable'
 select col_default_is('app', 'concepto', 'precio_estable', 'false', 'por defecto, no es estable');
 select has_function('public', 'guardar_tarifa', array['text', 'date', 'numeric', 'boolean', 'jsonb'], 'guardar_tarifa con confirmación y reparto');
 select hasnt_function('public', 'guardar_tarifa', array['text', 'date', 'numeric'], 'sin la sobrecarga de tres parámetros');
-select has_function('public', 'guardar_concepto', array['text', 'text', 'text', 'text', 'text', 'boolean', 'boolean', 'boolean', 'text[]', 'boolean'], 'guardar_concepto con precio estable');
+select has_function('public', 'guardar_concepto', array['text', 'text', 'text', 'text', 'text', 'boolean', 'boolean', 'boolean', 'text[]', 'boolean', 'boolean'], 'guardar_concepto con precio estable');
 select hasnt_function('public', 'guardar_concepto', array['text', 'text', 'text', 'text', 'text', 'boolean', 'boolean', 'boolean', 'text[]'], 'sin la sobrecarga anterior de guardar_concepto');
 select has_function('public', 'guardar_regla_simple', array['text', 'text', 'boolean', 'boolean', 'jsonb', 'date'], 'guardar_regla_simple');
 select ok(not has_function_privilege('anon', 'public.guardar_regla_simple(text, text, boolean, boolean, jsonb, date)', 'execute')
   and has_function_privilege('authenticated', 'public.guardar_regla_simple(text, text, boolean, boolean, jsonb, date)', 'execute')
   and not has_function_privilege('anon', 'public.guardar_tarifa(text, date, numeric, boolean, jsonb)', 'execute')
-  and not has_function_privilege('anon', 'public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean)', 'execute'),
+  and not has_function_privilege('anon', 'public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean)', 'execute'),
   'las tres funciones: solo authenticated');
 select is((select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'v_conceptos' and column_name = 'precio_estable'), 1,
   'v_conceptos expone precio_estable');
@@ -259,5 +259,73 @@ select public.guardar_regla_simple('MON', '42', false, false, null, '2026-01-01'
 select is((select string_agg(coalesce(r.moneda, 'null'), ',' order by r.vigente_desde) from app.regla_contable r join app.concepto k on k.id = r.concepto_id where k.codigo = 'MON'), 'BOB,BOB',
   'una regla en Bs se sigue en Bs');
 
+-- ============================================================ reparto = precio en las fechas ya programadas
+-- Caso a: precio 90 con reparto 90, cambio de cuenta programado al 2028-01-01 con reparto 90; subir a 100 desde hoy dejaría 100 y 90 en 2028.
+select public.guardar_concepto('CA', 'Caso a', 'ingreso_restringido', 'HR', null, false, true, false);
+select pg_temp.con();
+select public.guardar_tarifa('CA', '2027-01-01', 90);
+select pg_temp.adm();
+select public.guardar_regla_simple('CA', '41', false, false, '[{"fondo":"F1","importe":60},{"fondo":"F2","importe":30}]', '2027-01-01');
+select public.guardar_regla_simple('CA', '42', false, false, '[{"fondo":"F1","importe":60},{"fondo":"F2","importe":30}]', '2028-01-01');
+select pg_temp.con();
+select matches(pg_temp.err($$select public.guardar_tarifa('CA', '2027-06-16', 100, false, '[{"fondo":"F1","importe":70},{"fondo":"F2","importe":30}]')$$),
+  '^P0001: desde el 2028-01-01 el reparto suma Bs 90.00 y el precio es Bs 100.00', 'caso a: subir el precio con un cambio de cuenta ya programado con el reparto viejo se rechaza');
+select is(pg_temp.tarifas('CA'), '2027-01-01=90.00', 'caso a: el rechazo no deja la tarifa');
+select is(pg_temp.versiones('CA'), 2, 'caso a: ni una versión de regla');
+-- La salida: primero la fecha más tardía (precio con su reparto), después la de hoy.
+select lives_ok($$select public.guardar_tarifa('CA', '2028-01-01', 100, false, '[{"fondo":"F1","importe":70},{"fondo":"F2","importe":30}]')$$, 'caso a: la salida, paso 1: el precio y el reparto de la fecha programada');
+select lives_ok($$select public.guardar_tarifa('CA', '2027-06-16', 100, false, '[{"fondo":"F1","importe":70},{"fondo":"F2","importe":30}]')$$, 'caso a: paso 2: ahora el cambio de hoy pasa');
+select is(pg_temp.tarifas('CA'), '2027-01-01=90.00 2027-06-16=100.00 2028-01-01=100.00', 'caso a: precios 90, 100 y 100');
+
+-- Caso b: precio 100 programado sin reparto (la regla de esa fecha no reparte); una cuenta con reparto 90 desde hoy dejaría 90 contra 100.
+select pg_temp.adm();
+select public.guardar_concepto('CAB', 'Caso b', 'ingreso_restringido', 'HR', null, false, true, false);
+select pg_temp.con();
+select public.guardar_tarifa('CAB', '2027-01-01', 90);
+select public.guardar_tarifa('CAB', '2028-01-01', 100);
+select pg_temp.adm();
+select public.guardar_regla_simple('CAB', '41', false, false, null, '2027-01-01');
+select matches(pg_temp.err($$select public.guardar_regla_simple('CAB', '41', false, false, '[{"fondo":"F1","importe":60},{"fondo":"F2","importe":30}]', '2027-06-16')$$),
+  '^P0001: desde el 2028-01-01 el reparto suma Bs 90.00 y el precio es Bs 100.00', 'caso b: reparto 90 desde hoy con el precio 100 programado se rechaza');
+select is(pg_temp.versiones('CAB'), 1, 'caso b: sin versión nueva');
+select lives_ok($$select public.guardar_regla_simple('CAB', '41', false, false, '[{"fondo":"F1","importe":70},{"fondo":"F2","importe":30}]', '2028-01-01')$$, 'caso b: la salida, paso 1: la cuenta con reparto 100 en la fecha del precio');
+select lives_ok($$select public.guardar_regla_simple('CAB', '41', false, false, '[{"fondo":"F1","importe":60},{"fondo":"F2","importe":30}]', '2027-06-16')$$, 'caso b: paso 2: el reparto de hoy pasa');
+select is(pg_temp.versiones('CAB'), 3, 'caso b: tres versiones de regla');
+
+-- ============================================================ el alta no sobrescribe, sin distinguir mayúsculas
+select matches(pg_temp.err($$select public.guardar_concepto('s1', 'Otro', 'ingreso_libre', 'HR', null, false, true, true, null, null, true)$$),
+  '^P0001: ya existe un concepto con el código s1', 'el alta rechaza un código existente aunque cambien las mayúsculas');
+select public.guardar_concepto('s1', 'S1 renombrado', 'ingreso_libre', 'HR', null, false, true, true);
+select is((select count(*)::int || ' ' || min(codigo) || ' ' || min(nombre) from app.concepto where lower(codigo) = 's1'), '1 S1 S1 renombrado', 'la edición con otras mayúsculas edita el mismo y no cambia su código');
+select matches(pg_temp.err($$insert into app.concepto (org_id, codigo, nombre, naturaleza, serie) values ('aaaaaaaa-0000-0000-0000-000000000001', 's1', 'x', 'ingreso_libre', 'HR')$$),
+  '^23505', 'y la base misma lo impide: dos altas simultáneas no se cuelan');
+
+-- ============================================================ ADM no elude la regla «solo CON cambia precios»
+select pg_temp.adm();
+select matches(pg_temp.err($$select public.guardar_concepto('S5', 'S5', 'ingreso_restringido', 'HR', null, false, true, true)$$),
+  '^P0001: el concepto S5 ya tiene precio', 'ADM no pasa a importe libre un concepto con tarifa');
+select pg_temp.con();
+select public.guardar_concepto('S5', 'S5', 'ingreso_restringido', 'HR', null, false, true, false, null, true);
+select pg_temp.adm();
+select matches(pg_temp.err($$select public.guardar_concepto('S5', 'S5', 'ingreso_restringido', 'HR', null, false, true, false, null, false)$$),
+  '^P0001: el concepto S5 ya tiene precio', 'ADM no quita el precio estable de un concepto con tarifa');
+select lives_ok($$select public.guardar_concepto('S5', 'S5 con otro nombre', 'ingreso_restringido', 'HR', null, false, true, false, null, true)$$, 'ADM sí edita lo demás, con las mismas marcas');
+select pg_temp.con();
+select lives_ok($$select public.guardar_concepto('S5', 'S5', 'ingreso_restringido', 'HR', null, false, true, false, null, false)$$, 'CON sí quita el precio estable');
+
+-- ============================================================ la cuenta debe estar en el plan ya programado
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por)
+values ('aaaaaaaa-0000-0000-0000-000000000001', 'v1', 'Plan 1', '2028-01-01', 'a0000000-0000-0000-0000-00000000000a');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, activa)
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB', true
+from app.plan_cuentas p cross join (values
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false),
+  ('41', 'Ingreso hojas', 'acreedora', 'ingreso', true)) v (codigo, nombre, nat, clase, imp)
+where p.codigo = 'v1';
+select pg_temp.adm();
+select public.guardar_concepto('FUT', 'FUT', 'ingreso_libre', 'HR', null, false, true, true);
+select matches(pg_temp.err($$select public.guardar_regla_simple('FUT', '42', false, false, null, '2027-06-16')$$),
+  '^P0001: la cuenta 42 no está activa en el plan que rige desde el 2028-01-01', 'una cuenta que falta en el plan programado se rechaza');
+select lives_ok($$select public.guardar_regla_simple('FUT', '41', false, false, null, '2027-06-16')$$, 'una que está en los dos planes pasa');
+
 select * from finish();
-rollback;
