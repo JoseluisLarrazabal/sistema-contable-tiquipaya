@@ -559,12 +559,12 @@ begin
 
   -- Operaciones (sin contabilizar), de la semana más antigua a la más nueva. Una semana ya pagada la rechaza el trigger del kardex
   -- con el recibo que la tiene, y todo el cobro se deshace.
-  for v_i in 1 .. cardinality(v_gs) loop
+  for v_k in 1 .. cardinality(v_gs) loop
     v_ids := v_ids || app.registrar_operacion(jsonb_build_object(
-      'idempotency_key', 'cobro:' || p_clave::text || ':' || v_i, 'sentido', 'entrada', 'caja', v_ci.codigo,
+      'idempotency_key', 'cobro:' || p_clave::text || ':' || v_k, 'sentido', 'entrada', 'caja', v_ci.codigo,
       'persona_id', v_titular, 'vehiculo_id', p_vehiculo, 'grupo_id', p_clave,
       'lineas', jsonb_build_array(jsonb_build_object('concepto', v_con.codigo, 'cantidad', v_cant,
-        'semana', v_ss[v_i], 'gestion', v_gs[v_i]))), false);
+        'semana', v_ss[v_k], 'gestion', v_gs[v_k]))), false);
   end loop;
   if p_ahorro is not null then
     -- El recibo de ahorro lleva la semana y la gestión operativas de hoy, guardadas en su línea: imprimirlo (original o copia) no recalcula con el calendario
