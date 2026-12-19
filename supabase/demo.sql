@@ -149,7 +149,10 @@ where o.nombre = 'SMTT (desarrollo)'
   perform public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
   perform public.guardar_concepto('MATERIAL', 'Material de escritorio', 'egreso', 'EG', null, false, true);
   perform public.guardar_concepto('LIMPIEZA', 'Servicio de limpieza', 'egreso', 'EG', null, false, true);
+  -- Solo CON guarda tarifas.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
   perform public.guardar_tarifa('HOJA', make_date(v_anio, 1, 1), 90);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   perform public.fijar_uso_concepto('hoja', 'HOJA');
   perform public.fijar_uso_concepto('ahorro', 'AHORRO');
   -- Fondos genéricos (si no existen) y reparto de la hoja: 57 + 18 + 3 + 6 + 6 = 90, la tarifa ficticia (CC-01).
@@ -213,9 +216,12 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
     perform public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
     perform public.guardar_concepto('FRANU', 'Frecuencia anual', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
+    -- Solo CON guarda tarifas.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     perform public.guardar_tarifa('NIVEL', make_date(v_anio, 1, 1), 90);
     perform public.guardar_tarifa('FRSEM', make_date(v_anio, 1, 1), 54);
     perform public.guardar_tarifa('FRANU', make_date(v_anio, 1, 1), 1200); -- importe ficticio
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     perform public.fijar_uso_concepto('nivelacion', 'NIVEL');
     perform public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
     perform public.fijar_uso_concepto('frecuencia_anual', 'FRANU');
