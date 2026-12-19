@@ -38,18 +38,22 @@ Pendiente para CFG-01b: guardar la tarifa y el reparto de la hoja en un solo pas
 
 **Nivelación**
 1. Hojas de un vehículo en una gestión = hojas vivas en `kardex_hoja` + nivelaciones vivas + hojas previas cargadas.
-2. `app.hojas_previas` guarda, por vehículo y gestión, las hojas compradas en el sistema anterior, o una exención con motivo (vehículo nuevo). La carga CON y queda auditada.
+2. `app.hoja_previa` guarda, por vehículo y gestión, las hojas compradas en el sistema anterior, o una exención con motivo (vehículo nuevo). La carga CON y queda auditada.
 3. Faltante: si el total sin nivelación es 0, se exigen 52; si no, 48. Los mínimos no van fijos en el código: salen de `parametro_gestion`, con 48 y 52 por defecto.
 4. `cobrar_hojas` rechaza la primera hoja de una gestión si la anterior tiene faltante, y dice cuánto falta. Sin datos de la gestión anterior, pide que la contadora cargue las hojas previas. Un vehículo dado de alta después del fin de la gestión anterior no se bloquea, salvo en la primera gestión del sistema, donde el dato se exige siempre.
 5. `nivelar_hojas(clave, vehículo, gestión, total esperado)` cobra el faltante completo en un solo recibo con cantidad N. No admite pagos parciales.
 6. No crea cuenta por cobrar ni asiento por el faltante.
 7. Solo vehículos con modalidad `hoja_ruta` o `camioneta`.
+8. Lo comprado, lo previo y lo nivelado no pasan de 52 por gestión.
+9. No se anula una nivelación, ni una hoja de G, si deja a G con faltante y el vehículo ya compró hojas de G+1. Primero se anulan esas.
+10. Dar de baja un vehículo y registrarlo de nuevo con la misma placa no lo exime: queda «sin datos» hasta que la contadora cargue lo que corresponde.
 
 **Frecuencias**
 1. `cobrar_frecuencias(clave, vehículo, lunes[], total esperado)` para radiomóviles: una operación por semana, con el mismo calendario y las mismas semanas cobrables que las hojas. Sin bloqueo de nivelación.
 2. `cobrar_frecuencia_anual(clave, vehículo, gestión, total esperado)` para volquetas: un pago por gestión; se ofrece el año en curso y el siguiente.
 3. La modalidad del vehículo decide qué se cobra. Cobrar una hoja a un radiomóvil o una frecuencia a una hoja de ruta se rechaza.
-4. `v_frecuencias_pendientes`: radiomóviles sin la semana actual pagada.
+4. `frecuencias_pendientes()`: radiomóviles con semanas sin pagar del año en curso.
+5. El calendario de una gestión no se mueve si ya hay frecuencias semanales cobradas en ella.
 
 Comparten con `cobrar_hojas` la idempotencia por clave, el orden de bloqueos y el candado del calendario.
 
@@ -69,6 +73,7 @@ Comparten con `cobrar_hojas` la idempotencia por clave, el orden de bloqueos y e
 | La frecuencia de la volqueta corresponde al año en que se paga | El cajero elige el año |
 | Taxis y minibuses siguen sin cobro hasta conocer su régimen | Se agrega una modalidad |
 | Las camionetas se cobran como hoja de ruta | Se cambia la modalidad permitida |
+| Un radiomóvil que entra a mitad de año figura debiendo todo el año en la lista (solo informa) | Se cuenta desde la semana de ingreso |
 
 ## Verificación
 
