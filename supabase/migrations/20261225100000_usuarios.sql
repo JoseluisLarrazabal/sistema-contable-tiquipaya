@@ -56,3 +56,44 @@ create view public.v_planes_cuentas with (security_invoker = true) as
   from app.cuenta group by plan_id;
 revoke all on public.v_planes_cuentas from public, anon, authenticated;
 grant select on public.v_planes_cuentas to authenticated;
+
+-- Arranque de una base vacía (scripts/crear-adm-inicial.mjs): crea la organización, si no hay ninguna, y deja al primer ADM.
+-- La ejecuta solo la clave de servicio: ni anon ni un usuario con sesión (ni siquiera un ADM). Se niega si ya hay un ADM activo,
+-- así que con la clave filtrada no sirve para agregar administradores a un sistema en marcha. Va en public porque app no se expone en la API.
+create function public.crear_adm_inicial(p_nombre text, p_user_id uuid) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid;
+  v_n int;
+begin
+  if auth.uid() is not null then
+    raise exception 'solo el arranque con la clave de servicio' using errcode = '42501';
+  end if;
+  -- Dos arranques a la vez no pueden dejar dos ADM iniciales.
+  perform pg_advisory_xact_lock(hashtextextended('adm_inicial', 0));
+  if exists (select 1 from app.usuario_rol ur where ur.rol = 'ADM' and ur.activo) then
+    raise exception 'ya hay un administrador: el arranque solo sirve en una base vacía' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from auth.users u where u.id = p_user_id) then
+    raise exception 'el usuario no existe en Auth' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from app.usuario_rol ur where ur.user_id = p_user_id) then
+    raise exception 'ese usuario ya tiene historial en una organización' using errcode = 'P0001';
+  end if;
+  select count(*) into v_n from app.org;
+  if v_n > 1 then
+    raise exception 'hay más de una organización sin administrador: el arranque no sabe a cuál asignarlo' using errcode = 'P0001';
+  elsif v_n = 1 then
+    select o.id into v_org from app.org o;
+  else
+    if coalesce(btrim(p_nombre), '') = '' then
+      raise exception 'falta el nombre de la organización' using errcode = 'P0001';
+    end if;
+    insert into app.org (nombre) values (btrim(p_nombre)) returning id into v_org;
+  end if;
+  insert into app.usuario_rol (org_id, user_id, rol, creado_por) values (v_org, p_user_id, 'ADM', p_user_id);
+  return v_org;
+end $$;
+revoke execute on function public.crear_adm_inicial(text, uuid) from public, anon, authenticated;
+grant execute on function public.crear_adm_inicial(text, uuid) to service_role;
