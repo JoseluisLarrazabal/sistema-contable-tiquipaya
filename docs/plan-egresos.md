@@ -24,19 +24,21 @@ La contadora (CON) o el administrador (ADM) registra un pago en efectivo de una 
 2. **Detalle del egreso.** Tabla nueva `app.operacion_detalle (org_id, operacion_id pk, beneficiario text, glosa text not null, respaldo text)`. Es append-only, como la operación, y queda auditada por el trigger de bitácora. El nombre es genérico porque OPE-01 (otros ingresos de la contadora) la reutiliza. Por eso no se agregan columnas a `app.operacion`.
 3. **Respaldo.** Texto obligatorio con el número de factura o recibo, o «sin respaldo» escrito a propósito. El comprobante impreso firmado es el respaldo físico. No se suben archivos en el MVP.
 4. **RPC pública** `public.registrar_egreso(p_clave text, p_datos jsonb, p_aceptar_duplicado boolean default false) returns jsonb`. Roles: `exigir_rol('CON','ADM')`.
-   - Datos: `caja`, `concepto` (de naturaleza `egreso`, habilitado para el rol), `importe`, `fondo` opcional, `persona_id` o `beneficiario`, `glosa`, `respaldo` y `retenciones` opcionales (cuenta, base, importe, respaldo; TAX-00: las captura la contadora a mano).
+   - Datos: `caja`, `concepto` (de naturaleza `egreso`, habilitado para el rol), `importe`, `fondo` opcional, `persona_id` o `beneficiario`, `glosa` y `respaldo`. Sin retenciones: la contadora respondió el 17-dic que el sindicato no las hace. El motor conserva la capacidad.
+   - `fondo` viaja siempre: null significa «sin fondo». Si el concepto tiene fondo, la RPC rechaza null y pide recargar los datos.
    - Fecha = `app.hoy()`, sin elegirla: la fecha contable editable llega con ARQ-03.
-   - Llama a `app.registrar_operacion` con `sentido = 'salida'`. El `total` es neto de retenciones, como ya define el motor.
+   - Llama a `app.registrar_operacion` con `sentido = 'salida'`.
    - Devuelve `{operacion_id, serie, numero, total, duplicado: false}`.
    - Repetir la misma clave con los mismos datos devuelve el mismo egreso (idempotencia del motor).
-5. **Posible duplicado.** Un egreso no anulado del mismo día, misma caja, mismo concepto y mismo beneficiario (misma `persona_id` o mismo texto normalizado con `lower(btrim)`). En ese caso la RPC devuelve `{duplicado: true, previo: {serie, numero, total, creado_por_email}}` sin registrar nada, salvo `p_aceptar_duplicado = true`. La UI muestra el previo y pide confirmar. Es un aviso, no un bloqueo.
+5. **Posible duplicado.** Un egreso no anulado del mismo día, misma caja, mismo concepto y mismo beneficiario (misma `persona_id` o mismo texto sin distinguir mayúsculas, acentos ni espacios). En ese caso la RPC devuelve `{duplicado: true, previo: {serie, numero, total, creado_por_email}}` sin registrar nada, salvo `p_aceptar_duplicado = true`. La UI muestra el previo y pide confirmar. Es un aviso, no un bloqueo.
 6. **Serie EG** con concepto(s) de egreso de esa serie. El número inicial lo fija CFG-01. En demo y en tests: EG desde 0 con datos ficticios.
-7. **Impresión.** Comprobante de egreso en hoja completa con layout propio del sistema, porque la contadora no entregó formulario preimpreso de egreso. Contenido: número EG, fecha, caja, beneficiario, concepto, fondo, glosa, respaldo, importe bruto, retenciones, neto, monto en letras (`src/lib/letras.ts`), y firmas «Entregué conforme» y «Recibí conforme». `imprimir_recibos` se amplía a EG (1 línea, total > 0). El original sin sello y las copias con COPIA, como HR y AH.
+7. **Impresión.** Comprobante de egreso en hoja completa con layout propio del sistema, porque la contadora no entregó formulario preimpreso de egreso. Contenido: número EG, fecha, caja, beneficiario, concepto, fondo, glosa, respaldo, importe, monto en letras (`src/lib/letras.ts`), y firmas «Entregué conforme» y «Recibí conforme». `imprimir_recibos` se amplía a EG (1 línea, total > 0). El original sin sello y las copias con COPIA, como HR y AH.
 8. **Pantalla `/egresos`** (CON/ADM; AUX se redirige como en `/socios`).
-   - Formulario: caja, concepto, importe, fondo, beneficiario (buscador de personas reutilizando `CajaBusqueda` o texto libre), glosa, respaldo, retenciones colapsables.
+   - Formulario: caja, concepto, importe, fondo, beneficiario (buscador de personas reutilizando `CajaBusqueda` o texto libre), glosa, respaldo.
    - Lista de los egresos del día con reimpresión.
    - Saldo de la caja elegida antes de confirmar. Se lee de `caja_saldo`; no se suma entre cajas.
    - Envío con la misma máquina de estados que `/cobrar`: `edicion|enviando|pendiente|hecho`, clave estable, Reintentar con la misma clave.
+   - El envío sin respuesta se guarda en `sessionStorage`, atado al usuario, y sobrevive a F5 y a una sesión vencida. Al volver, la pantalla pregunta al servidor por la clave (`egreso_por_clave`). «Descartar» solo aparece cuando el servidor respondió que no está registrado.
    - Menú: «Egresos».
 9. **Fuera de alcance.** Egresos por banco (BAN-*), cheques, anulación (ROL-02, PR aparte), adjuntar archivos, egresos en USD. La caja USD existe en el modelo, pero la UI del MVP ofrece las cajas BOB; el motor ya valida la moneda.
 
@@ -51,7 +53,6 @@ La contadora (CON) o el administrador (ADM) registra un pago en efectivo de una 
    - AUX → 42501;
    - duplicado avisa y no registra, y con aceptar registra;
    - idempotencia con la misma clave;
-   - retención: neto en caja y asiento cuadrado;
    - fondo por defecto del concepto;
    - otra org no ve nada.
 3. Script de concurrencia: dos egresos simultáneos cuya suma supera el saldo; uno pasa y el otro da «saldo insuficiente».
