@@ -53,10 +53,13 @@ select public.guardar_caja('CA', 'Caja ahorro', 'ahorro', 'BOB', '12');
 select public.guardar_concepto('HOJA', 'Hoja', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
 select public.guardar_concepto('NIVEL', 'Nivelación', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
-select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
+-- Las tarifas se escriben directo: solo CON guarda tarifas y aquí no hay CON en esa org (la prueba es de estado_configuracion).
+reset role;
+insert into app.tarifa (org_id, concepto_id, vigente_desde, precio) select org_id, id, '2025-01-01', 90 from app.concepto where org_id = 'bbbbbbbb-0000-0000-0000-000000000001' and codigo in ('HOJA', 'NIVEL');
+set local role authenticated;
+select pg_temp.admb();
 select public.guardar_regla('NIVEL', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.fijar_uso_concepto('nivelacion', 'NIVEL');
-select public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.fijar_uso_concepto('hoja', 'HOJA');
@@ -121,7 +124,11 @@ select is((pg_temp.aviso('cajas'), pg_temp.ok('cajas')), (true, true), 'la caja 
 -- conceptos: sin tarifa o sin regla no cuentan
 select public.guardar_concepto('HOJA', 'Hoja', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select is(pg_temp.det('conceptos'), '1 sin regla vigente · 1 sin tarifa vigente.', 'concepto sin regla ni tarifa');
-select public.guardar_tarifa('HOJA', '2025-01-01', 90);
+-- La tarifa se escribe directo: solo CON guarda tarifas y aquí no hay CON en esa org (la prueba es de estado_configuracion).
+reset role;
+insert into app.tarifa (org_id, concepto_id, vigente_desde, precio) select org_id, id, '2025-01-01', 90 from app.concepto where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'HOJA';
+set local role authenticated;
+select pg_temp.adm();
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select is(pg_temp.ok('conceptos'), true, 'concepto con regla y tarifa');
 select is(pg_temp.ok('uso_hoja'), false, 'uso hoja aún no');

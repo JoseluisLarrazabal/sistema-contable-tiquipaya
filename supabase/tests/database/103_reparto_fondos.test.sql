@@ -66,8 +66,10 @@ select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'H
 select public.guardar_concepto(c, c, 'ingreso_libre', 'HR', null, false, true, false)
 from unnest(array['CANT', 'CANT2', 'CERR', 'USDX', 'VAL', 'BLQ', 'QQ', 'PQ', 'P250', 'SD']) c;
 select public.guardar_concepto('LIBRE', 'LIBRE', 'ingreso_libre', 'HR', null, false, true);
+select pg_temp.con();
 select public.guardar_tarifa(c, '2025-01-01', t) from (values ('CANT', 100), ('CANT2', 95), ('CERR', 100), ('USDX', 100), ('VAL', 90), ('BLQ', 90),
   ('QQ', 100), ('PQ', 50), ('P250', 90)) v (c, t);
+select pg_temp.adm();
 -- Egresos y traspasos no cobran por tarifa: para probar los caminos del Debe, la retención y el traspaso (que siguen en generar_asiento),
 -- la regla se guarda con el concepto en tarifa y luego se pasa a libre por SQL directo (guardar_concepto lo impide a propósito).
 select public.guardar_concepto(c, c, 'egreso', 'EG', null, false, true, false) from unnest(array['EGR', 'EGR2']) c;
@@ -75,7 +77,9 @@ select public.guardar_concepto('TRAS', 'Traspaso con reparto', 'traspaso', 'CB',
 select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
+select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
+select pg_temp.adm();
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select public.fijar_uso_concepto('ahorro', 'AHORRO');
 select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01',
@@ -402,7 +406,11 @@ select is((select count(*)::int from app.audit_log where tabla = 'regla_contable
 -- ============================================================ un asiento anulado no bloquea la regla del día
 -- Las hojas de hoy (90) se contabilizaron y se anularon: tarifa y regla nuevas de 100 el mismo día, y un cobro de 100 se contabiliza.
 select pg_temp.adm();
-select lives_ok($$select public.guardar_tarifa('HOJA', pg_temp.hoy(), 100)$$, 'tarifa de 100 desde hoy (las hojas de hoy están anuladas)');
+select pg_temp.con();
+select lives_ok($$select public.guardar_tarifa('HOJA', pg_temp.hoy(), 100, false,
+  '[{"fondo":"ADM","importe":67},{"fondo":"PCA","importe":18},{"fondo":"PDE","importe":3},{"fondo":"PFE","importe":6},{"fondo":"FAS","importe":6}]')$$,
+  'tarifa de 100 desde hoy, con su reparto (las hojas de hoy están anuladas)');
+select pg_temp.adm();
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', null, pg_temp.hoy(), '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":67},{"fondo":"PCA","importe":18},{"fondo":"PDE","importe":3},{"fondo":"PFE","importe":6},{"fondo":"FAS","importe":6}]}]')$$,
   'regla nueva de 100 desde hoy: el asiento anulado no la bloquea');
@@ -455,7 +463,12 @@ select public.guardar_regla('BLQ', 'entrada', null, '2025-01-01', '[{"lado":"deb
 select pg_temp.rl('b1', 'BLQ', 90, 3);
 select pg_temp.rl('b2', 'BLQ', 90, 1);
 select is(pg_temp.nasientos(pg_temp.id('b1')) + pg_temp.nasientos(pg_temp.id('b2')), 0, 'los dos cobros de 90 quedan pendientes');
-select lives_ok($$select public.guardar_tarifa('BLQ', pg_temp.hoy(), 100)$$, 'la tarifa pasa a 100 desde hoy');
+-- La tarifa se escribe directo: guardar_tarifa ya exige el reparto y crearía una versión de la regla desde hoy, y aquí se prueba justo el desvío
+-- entre una regla del día 1 que reparte 100 y una tarifa que pasó de 90 a 100.
+reset role;
+select lives_ok($$insert into app.tarifa (org_id, concepto_id, vigente_desde, precio)
+  select org_id, id, pg_temp.hoy(), 100 from app.concepto where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'BLQ'$$, 'la tarifa pasa a 100 desde hoy');
+select pg_temp.adm();
 select lives_ok($$select pg_temp.rl('b3', 'BLQ', 100, 0)$$, 'el cobro de hoy (100)');
 select is(pg_temp.nasientos(pg_temp.id('b3')), 1, 'se contabiliza de inmediato: no espera a los cobros anteriores');
 select is(pg_temp.rep(pg_temp.id('b3')), 'FX H 60.00 | FZ H 40.00', 'con el reparto de la regla del día 1');
@@ -493,13 +506,18 @@ select is((select string_agg(f.codigo || ' ' || (l.debe - l.haber), ' | ' order 
 select is(pg_temp.cuadre(), '', 'caja = mayor');
 
 -- Cobro equivocado y anulado el mismo día de una tarifa y regla nuevas (SD empieza hoy).
+select pg_temp.con();
 select public.guardar_tarifa('SD', pg_temp.hoy(), 90);
+select pg_temp.adm();
 select public.guardar_regla('SD', 'entrada', null, pg_temp.hoy(), '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"FX","importe":50},{"fondo":"FZ","importe":40}]}]');
 select pg_temp.rl('s1', 'SD', 90, 0);
 select is(pg_temp.nasientos(pg_temp.id('s1')), 1, 'cobro de 90 contabilizado el primer día');
 select lives_ok($$select pg_temp.an(pg_temp.id('s1'), 'cobro equivocado')$$, 'se anula');
-select lives_ok($$select public.guardar_tarifa('SD', pg_temp.hoy(), 100)$$, 'tarifa nueva el mismo día (el asiento anulado no cuenta)');
+select pg_temp.con();
+select lives_ok($$select public.guardar_tarifa('SD', pg_temp.hoy(), 100, false, '[{"fondo":"FX","importe":60},{"fondo":"FZ","importe":40}]')$$,
+  'tarifa nueva el mismo día, con su reparto (el asiento anulado no cuenta)');
+select pg_temp.adm();
 select lives_ok($$select public.guardar_regla('SD', 'entrada', null, pg_temp.hoy(), '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"FX","importe":60},{"fondo":"FZ","importe":40}]}]')$$, 'y reparto nuevo el mismo día (revisión de la versión usada)');
 select lives_ok($$select pg_temp.rl('s2', 'SD', 100, 0)$$, 'el cobro de 100');
@@ -567,7 +585,9 @@ select is(pg_temp.motivo(pg_temp.id('frac')), 'el reparto por fondo exige cantid
 
 -- estado_configuracion, fila «conceptos»: con todos los conceptos con regla y tarifa, un reparto que no suma es solo un aviso.
 select public.guardar_concepto('TAR', 'Con tarifa', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON}');
+select pg_temp.con();
 select public.guardar_tarifa('TAR', '2025-01-01', 50);
+select pg_temp.adm();
 select public.guardar_regla('TAR', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":30},{"fondo":"FAS","importe":15}]}]');
 select pg_temp.con();
@@ -588,7 +608,9 @@ select lives_ok($$select public.guardar_concepto('BLQ', 'BLQ', 'ingreso_libre', 
 -- FW lo reparte la versión 1, usada y reemplazada por otra sin FW: el cierre mira solo la versión vigente.
 select public.guardar_centro_costo('FW', 'Fondo W', '2025-01-01');
 select public.guardar_concepto('PW', 'PW', 'ingreso_libre', 'HR', null, false, true, false);
+select pg_temp.con();
 select public.guardar_tarifa('PW', '2025-01-01', 10);
+select pg_temp.adm();
 select public.guardar_regla('PW', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"FW","importe":5},{"fondo":"ADM","importe":5}]}]');
 select pg_temp.rl('w1', 'PW', 10, 0);
@@ -601,7 +623,9 @@ select lives_ok(format($$select public.cerrar_centro_costo(%L, pg_temp.hoy(), 'c
 -- ============================================================ sin_resolver (activar plan) mira solo la versión vigente
 -- SR: la versión 1 usa la cuenta 51 y se usa; la revisión usa la 41. Un plan sin la 51 no la reclama.
 select public.guardar_concepto('SR', 'SR', 'ingreso_libre', 'HR', null, false, true, false);
+select pg_temp.con();
 select public.guardar_tarifa('SR', '2025-01-01', 10);
+select pg_temp.adm();
 select public.guardar_regla('SR', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"51","importe":"total"}]');
 select pg_temp.rl('sr1', 'SR', 10, 0);
 select public.guardar_regla('SR', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');

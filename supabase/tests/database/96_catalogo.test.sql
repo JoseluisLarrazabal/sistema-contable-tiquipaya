@@ -1,27 +1,33 @@
 begin;
-select plan(147);
+select plan(150);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
-  ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local');
+  ('a0000000-0000-0000-0000-00000000000f', 'con2-a@test.local'),
+  ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local'),
+  ('b0000000-0000-0000-0000-00000000000c', 'con-b@test.local');
 insert into app.org (id, nombre) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
 insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'ADM'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000f', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000c', 'CON');
 
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
 create function pg_temp.adm() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000a') $$;
 create function pg_temp.con() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000c') $$;
+create function pg_temp.con2() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000f') $$;
 create function pg_temp.aux() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000d') $$;
 create function pg_temp.admb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000b') $$;
+create function pg_temp.conb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000c') $$;
 create function pg_temp.hoy() returns date language sql as $$ select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') $$;
 
 -- Org B: sin tarifas; su HOJA es de importe libre.
@@ -139,11 +145,13 @@ end $$;
 
 -- ============================================================ estructura
 select hasnt_function('public', 'guardar_concepto', array['text', 'text', 'text', 'text', 'text', 'boolean', 'boolean'], 'la firma vieja de guardar_concepto ya no existe');
-select has_function('public', 'guardar_concepto', array['text', 'text', 'text', 'text', 'text', 'boolean', 'boolean', 'boolean', 'text[]'], 'y existe la nueva, con importe_libre y roles');
-select ok(not has_function_privilege('anon', 'public.guardar_tarifa(text, date, numeric)', 'execute')
-  and has_function_privilege('authenticated', 'public.guardar_tarifa(text, date, numeric)', 'execute'), 'guardar_tarifa: solo authenticated');
-select ok(not has_function_privilege('anon', 'public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[])', 'execute')
-  and has_function_privilege('authenticated', 'public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[])', 'execute'),
+select has_function('public', 'guardar_concepto', array['text', 'text', 'text', 'text', 'text', 'boolean', 'boolean', 'boolean', 'text[]', 'boolean'], 'y existe la nueva, con importe_libre, roles y precio estable');
+select hasnt_function('public', 'guardar_concepto', array['text', 'text', 'text', 'text', 'text', 'boolean', 'boolean', 'boolean', 'text[]'], 'ni la de nueve parámetros: una sola sobrecarga');
+select hasnt_function('public', 'guardar_tarifa', array['text', 'date', 'numeric'], 'guardar_tarifa: la firma de tres parámetros ya no existe');
+select ok(not has_function_privilege('anon', 'public.guardar_tarifa(text, date, numeric, boolean, jsonb)', 'execute')
+  and has_function_privilege('authenticated', 'public.guardar_tarifa(text, date, numeric, boolean, jsonb)', 'execute'), 'guardar_tarifa: solo authenticated');
+select ok(not has_function_privilege('anon', 'public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean)', 'execute')
+  and has_function_privilege('authenticated', 'public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean)', 'execute'),
   'guardar_concepto nueva: solo authenticated');
 select ok(not has_function_privilege('authenticated', 'app.roles_validos(app.rol[])', 'execute'), 'roles_validos es interna');
 select ok(not has_table_privilege('authenticated', 'app.tarifa', 'insert') and not has_table_privilege('authenticated', 'app.tarifa', 'update')
@@ -215,28 +223,54 @@ select lives_ok($$select public.guardar_concepto('FLIP', 'Flip', 'ingreso_libre'
 select is((select importe_libre || '/' || roles_habilitados::text from app.concepto where codigo = 'FLIP' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'true/{ADM,CON}', 'y quedó así');
 
 -- ============================================================ guardar_tarifa: validación y permisos
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('LIBRE', '2025-01-01', 10)$$), '^P0001: el concepto LIBRE tiene importe libre', 'un concepto de importe libre no lleva tarifa');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('FLIP', '2025-01-01', 10)$$), '^P0001: el concepto FLIP tiene importe libre', 'tampoco el que acaba de pasar a libre');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('NOEXISTE', '2025-01-01', 10)$$), '^P0002: concepto NOEXISTE', 'concepto inexistente');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-01-01', 0)$$), '^P0001: tarifa inválida', 'precio cero');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-01-01', -5)$$), '^P0001: tarifa inválida', 'precio negativo');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-01-01', 10.005)$$), '^P0001: tarifa inválida', 'precio con 3 decimales');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-01-01', null)$$), '^P0001: tarifa inválida', 'precio nulo');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', null, 10)$$), '^P0001: tarifa inválida', 'vigencia nula');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', 'infinity', 10)$$), '^P0001: tarifa inválida', 'vigencia infinita');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa(null, '2025-01-01', 10)$$), '^P0001: tarifa inválida', 'concepto nulo');
+select pg_temp.adm();
 select is((select count(*)::int from app.tarifa), 0, 'ninguna de las rechazadas dejó una tarifa');
 select pg_temp.aux();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-01-01', 90)$$), '^42501: ', 'AUX no guarda tarifas');
 select matches(pg_temp.err($$select public.guardar_concepto('E1', 'e', 'ingreso_libre', 'HR', null, false, true)$$), '^42501: ', 'ni conceptos');
-select pg_temp.admb();
+select pg_temp.adm();
+select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-01-01', 90)$$), '^42501: ', 'ADM tampoco: solo CON guarda tarifas');
+select pg_temp.conb();
 select matches(pg_temp.err($$select public.guardar_tarifa('FREC', '2025-01-01', 10)$$), '^P0002: concepto FREC', 'B no ve los conceptos de A');
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-01-01', 10)$$), '^P0001: el concepto HOJA tiene importe libre', 'y su HOJA es libre');
 select pg_temp.adm();
 
 -- ============================================================ tarifas: alta, reemplazo y bitácora
+select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
+select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-06-01', 100);
+select pg_temp.adm();
 select pg_temp.con();
 select public.guardar_tarifa('FREC', '2025-01-01', 54.50);
 select public.guardar_tarifa('MAT', '2025-01-01', 7.25);
@@ -247,8 +281,10 @@ select public.guardar_tarifa('CORR', '2025-01-01', 10);
 select pg_temp.adm();
 select is((select count(*)::int from app.tarifa), 8, 'ADM y CON guardaron 8 tarifas');
 select is((select creado_por from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'FREC'), 'a0000000-0000-0000-0000-00000000000c'::uuid, 'la tarifa guarda su autor');
+select pg_temp.con();
 select is(public.guardar_tarifa('CORR', '2025-01-01', 12), (select t.id from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'CORR'),
   'misma fecha: reemplaza y devuelve la misma tarifa');
+select pg_temp.adm();
 select is((select count(*)::int || '/' || min(t.precio) from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'CORR'), '1/12.00', 'una sola fila, con el precio nuevo');
 select results_eq($$select accion, antes ->> 'precio', despues ->> 'precio' from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'tarifa' and accion = 'UPDATE'$$,
   $$values ('UPDATE', '10.00', '12.00')$$, 'el reemplazo queda en la bitácora con el precio anterior y el nuevo');
@@ -256,9 +292,11 @@ select is((select count(*)::int from app.audit_log where org_id = 'aaaaaaaa-0000
 -- Reemplazar una tarifa deja al autor y la hora del reemplazo (se envejece la fila: dentro de la transacción now() no cambia).
 update app.tarifa set creado_por = 'a0000000-0000-0000-0000-00000000000c', created_at = '2020-01-01'
 where concepto_id = (select id from app.concepto where codigo = 'CORR' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001');
+select pg_temp.con2();
 select public.guardar_tarifa('CORR', '2025-01-01', 12);
+select pg_temp.adm();
 select is((select t.creado_por::text || '/' || (t.created_at > '2020-01-01') from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'CORR'),
-  'a0000000-0000-0000-0000-00000000000a/true', 'reemplazar la tarifa actualiza creado_por y created_at');
+  'a0000000-0000-0000-0000-00000000000f/true', 'reemplazar la tarifa actualiza creado_por y created_at');
 
 -- ============================================================ registrar: el precio sale de la tarifa vigente a la fecha de la operación
 select pg_temp.venta('o1', 'HOJA', '2025-03-10');
@@ -318,12 +356,16 @@ select is(pg_temp.saldo(), 90 + 200 + 90 + 100 + 109 + 29 + 164.50 + 90 + 90 + 2
 select is(pg_temp.cuadre(), '', 'control general: cada caja = su cuenta en el mayor');
 
 -- ============================================================ la fecha de la operación, no hoy; idempotencia y cambios de tarifa
+select pg_temp.con();
 select public.guardar_tarifa('HOY', pg_temp.hoy(), 50);
+select pg_temp.adm();
 select pg_temp.ro('{"idempotency_key":"kh","sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOY"}]}'::jsonb);
 select is((select l.precio::text from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.idempotency_key = 'kh'), '50.00', 'sin fecha rige la tarifa de hoy');
 -- (b) reemplazar la tarifa de hoy con una venta de hoy: rechazado, y el cambio puede empezar mañana.
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOY', pg_temp.hoy(), 55)$$), '^P0001: hay operaciones del concepto HOY desde el .*; el cambio de precio puede empezar mañana$',
   'reemplazar la tarifa de hoy con ventas de hoy: rechazado');
+select pg_temp.adm();
 select is((select count(*)::int || '/' || min(t.precio) from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'HOY'), '1/50.00', 'queda una sola, de Bs 50');
 select is(pg_temp.ro('{"idempotency_key":"kh","sentido":"entrada","caja":"ING","lineas":[{"concepto":"HOY"}]}'::jsonb),
   (select id from app.operacion where idempotency_key = 'kh'), 'repetir el payload devuelve la operación');
@@ -338,47 +380,89 @@ select is(pg_temp.linea('o1'), '1.0000x90.00=90.00 total 90.00', 'una venta fech
 
 -- ============================================================ guardar_tarifa: una tarifa nunca reescribe la historia
 -- Operaciones de HOJA: 10, 11 y 12-mar, 31-may, 1-jun, 1 y 2-jul. Tarifas: 1-ene (90) y 1-jun (100).
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-03-01', 95)$$), '^P0001: hay operaciones del concepto HOJA desde el 2025-03-01', 'tarifa pasada que cubre operaciones: rechazada');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-01-01', 91)$$), '^P0001: hay operaciones del concepto HOJA', 'reemplazar la del 1-ene con operaciones bajo ella: rechazado');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2025-06-01', 101)$$), '^P0001: hay operaciones del concepto HOJA', 'y la del 1-jun');
+select pg_temp.adm();
 select is((select string_agg(t.precio::text, ' ' order by t.vigente_desde) from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'HOJA'), '90.00 100.00', 'las tarifas no cambiaron');
 -- NUEVA: tarifas 1-mar (30) y 1-abr (40); operaciones el 5-mar y el 1-abr.
 select pg_temp.venta('n1', 'NUEVA', '2025-03-05');
 select pg_temp.venta('n2', 'NUEVA', '2025-04-01');
 select is(pg_temp.linea('n1') || ' | ' || pg_temp.linea('n2'), '1.0000x30.00=30.00 total 30.00 | 1.0000x40.00=40.00 total 40.00', 'NUEVA: 30 en marzo y 40 desde el 1-abr');
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('NUEVA', '2025-03-15', 35)$$, 'la operación del 1-abr cae en la tarifa siguiente (excluida): 15-mar se admite');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('NUEVA', '2025-03-05', 33)$$), '^P0001: hay operaciones', 'pero no sobre la operación del 5-mar (mismo día)');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('NUEVA', '2025-03-02', 31)$$), '^P0001: hay operaciones', 'ni antes de ella');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('NUEVA', '2025-03-01', 31)$$), '^P0001: hay operaciones', 'ni corrigiendo la primera');
+select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('NUEVA', '2025-03-06', 36)$$, 'después de la última operación de su tramo sí');
+select pg_temp.adm();
 select is(pg_temp.linea('n1') || ' | ' || pg_temp.linea('n2'), '1.0000x30.00=30.00 total 30.00 | 1.0000x40.00=40.00 total 40.00', 'y las ventas pasadas conservan su precio');
 -- Después de la última operación, o desde hoy, siempre se admite.
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('FREC', '2025-07-03', 60)$$, 'FREC: tarifa posterior a todas sus operaciones');
+select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('HOJA', pg_temp.hoy() + 30, 110)$$, 'HOJA: tarifa futura aunque haya operaciones');
+select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('HOJA', pg_temp.hoy(), 105)$$, 'y la de hoy');
+select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('FREC', '2025-04-01', 58)$$), '^P0001: hay operaciones del concepto FREC', 'FREC: el 1-abr cubriría la operación del 2-jul');
+select pg_temp.adm();
 -- Una venta anulada no es historia: la tarifa se corrige; con otra venta viva en el tramo, se rechaza.
 select pg_temp.venta('v1', 'CORR', '2025-05-01');
 select pg_temp.venta('v2', 'CORR', '2025-05-02');
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('CORR', '2025-05-01', 20)$$), '^P0001: hay operaciones del concepto CORR', 'dos ventas vivas en el tramo: rechazada');
+select pg_temp.adm();
 select pg_temp.an(pg_temp.id('v1'), '2025-05-03');
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('CORR', '2025-05-01', 20)$$), '^P0001: hay operaciones del concepto CORR', 'anulada una, la otra sigue viva: rechazada');
+select pg_temp.adm();
 select pg_temp.an(pg_temp.id('v2'), '2025-05-03');
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('CORR', '2025-05-01', 20)$$, 'con las dos ventas anuladas la tarifa se corrige');
+select pg_temp.adm();
 -- Una anulación no cuenta: copia a su original y no lo vuelve a cobrar.
 select pg_temp.venta('a1', 'CORR', '2025-02-01');
+select pg_temp.con();
 select public.guardar_tarifa('CORR', '2025-03-01', 14);
+select pg_temp.adm();
 select pg_temp.an(pg_temp.id('a1'), '2025-03-10');
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('CORR', '2025-03-05', 15)$$, 'CORR: la anulación del 10-mar no bloquea una tarifa del 5-mar (lo que cuenta es la venta original, del 1-feb)');
+select pg_temp.adm();
 -- Tarifa de hoy y ventas del día: el cambio de precio a media jornada rige desde mañana.
 select pg_temp.venta('h1', 'CORR', pg_temp.hoy()::text);
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('CORR', pg_temp.hoy(), 25)$$), '^P0001: hay operaciones del concepto CORR desde el .*; el cambio de precio puede empezar mañana$',
   '(a) venta de hoy y tarifa nueva fechada hoy: rechazada');
+select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('CORR', pg_temp.hoy() + 1, 25)$$, '(d) con ventas hoy, la tarifa de mañana se admite');
+select pg_temp.adm();
 select is(pg_temp.linea('h1'), '1.0000x20.00=20.00 total 20.00', 'y la venta de hoy conserva su precio');
 select pg_temp.an(pg_temp.id('h1'), pg_temp.hoy()::text);
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('CORR', pg_temp.hoy(), 30)$$, '(e) la venta de hoy anulada no cuenta: la tarifa de hoy se admite');
+select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('MAT', pg_temp.hoy(), 8)$$, '(c) sin ventas hoy, la tarifa de hoy se admite');
+select pg_temp.adm();
 
 -- ============================================================ la naturaleza de un concepto con operaciones no cambia
 select matches(pg_temp.err($$select public.guardar_concepto('HOJA', 'Hoja', 'egreso', 'HR', null, false, true, false, '{ADM,CON}')$$),
@@ -388,7 +472,9 @@ select lives_ok($$select public.guardar_concepto('FLIP', 'Flip', 'ingreso_restri
 
 -- Un concepto que tuvo tarifa y pasó a importe libre no muestra precio vigente.
 select public.guardar_concepto('FLIP', 'Flip', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON}');
+select pg_temp.con();
 select public.guardar_tarifa('FLIP', '2025-01-01', 8);
+select pg_temp.adm();
 select public.guardar_concepto('FLIP', 'Flip', 'ingreso_restringido', 'HR', null, false, true, true, null);
 
 -- ============================================================ vistas (con el rol authenticated: la RLS y security_invoker deciden)
