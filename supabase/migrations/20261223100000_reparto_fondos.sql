@@ -16,19 +16,23 @@ create table app.regla_linea_fondo (
 create trigger regla_inmutable before update on app.regla_linea_fondo for each row execute function app.regla_inmutable();
 alter table app.regla_linea_fondo enable always trigger regla_inmutable;
 
--- Una regla usada es inmutable: su reparto tampoco se borra (ni por cascada). 23503 = el mismo error que da la FK de asiento_linea.
-create function app.regla_linea_fondo_borrar() returns trigger
+-- Una regla usada es inmutable: su reparto no se agrega ni se borra (ni por cascada). 23503 = el mismo error que da la FK de asiento_linea.
+-- El índice parcial evita recorrer asiento_linea (la FK de regla_linea_id no trae índice).
+create index asiento_linea_regla on app.asiento_linea (org_id, regla_linea_id) where regla_linea_id is not null;
+create function app.regla_linea_fondo_usada() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
+declare
+  v_fila app.regla_linea_fondo := case tg_op when 'DELETE' then old else new end;
 begin
-  if exists (select 1 from app.asiento_linea l where l.org_id = old.org_id and l.regla_linea_id = old.regla_linea_id) then
+  if exists (select 1 from app.asiento_linea l where l.org_id = v_fila.org_id and l.regla_linea_id = v_fila.regla_linea_id) then
     raise exception 'la regla ya se usó en un asiento: su reparto es inmutable' using errcode = '23503';
   end if;
-  return old;
+  return v_fila;
 end $$;
-revoke execute on function app.regla_linea_fondo_borrar() from public, anon, authenticated;
-create trigger regla_linea_fondo_borrar before delete on app.regla_linea_fondo for each row execute function app.regla_linea_fondo_borrar();
-alter table app.regla_linea_fondo enable always trigger regla_linea_fondo_borrar;
+revoke execute on function app.regla_linea_fondo_usada() from public, anon, authenticated;
+create trigger regla_linea_fondo_usada before insert or delete on app.regla_linea_fondo for each row execute function app.regla_linea_fondo_usada();
+alter table app.regla_linea_fondo enable always trigger regla_linea_fondo_usada;
 
 select app.auditar_tabla('app.regla_linea_fondo');
 
@@ -150,6 +154,15 @@ begin
       if found then
         raise exception 'línea %: fondo % no encontrado', v_n, v_cod using errcode = 'P0002';
       end if;
+      -- Se lee después del bloqueo: un cierre que acaba de confirmarse se ve. Un fondo con cierre puesto tampoco: la regla seguiría
+      -- rigiendo después de la fecha de cierre (lo mismo que impide cerrar un fondo bajo una regla).
+      select f.codigo into v_cod from app.centro_costo f
+      where f.org_id = v_org and f.codigo in (select x ->> 'fondo' from jsonb_array_elements(v_fd) x)
+        and (p_vigente_desde not between f.vigente_desde and coalesce(f.vigente_hasta, 'infinity') or f.vigente_hasta is not null)
+      order by f.codigo limit 1;
+      if found then
+        raise exception 'línea %: el fondo % no está vigente al %', v_n, v_cod, p_vigente_desde using errcode = 'P0001';
+      end if;
       insert into app.regla_linea_fondo (org_id, regla_linea_id, centro_costo_id, importe)
       select v_org, v_rl, f.id, (x ->> 'importe')::numeric
       from jsonb_array_elements(v_fd) x join app.centro_costo f on f.org_id = v_org and f.codigo = x ->> 'fondo';
@@ -260,20 +273,39 @@ begin
       -- Reparto por fondo (CC-01): una línea por fondo, con la misma cuenta y lado. El reparto de la regla manda sobre el fondo de la
       -- línea de operación. La suma tiene que ser exactamente el importe de la línea: no se reescala ni se ajusta en silencio.
       if v_rl.importe = 'total' and v_rl.con_fondo then
-        select count(*), coalesce(sum(round(f.importe * v_ol.cantidad, 2)), 0), coalesce(sum(f.importe), 0) into v_nf, v_sf, v_su
+        select count(*), coalesce(sum(f.importe * v_ol.cantidad), 0), coalesce(sum(f.importe), 0) into v_nf, v_sf, v_su
         from app.regla_linea_fondo f where f.org_id = v_org and f.regla_linea_id = v_rl.id;
         if v_nf > 0 then
           if p_o.moneda <> 'BOB' then
             raise exception 'el reparto por fondo solo vale para operaciones en Bs y esta es en %', p_o.moneda using errcode = 'P0001';
           end if;
+          if v_ol.cantidad <> trunc(v_ol.cantidad) then
+            raise exception 'el reparto por fondo exige cantidad entera y la línea tiene %', trim_scale(v_ol.cantidad) using errcode = 'P0001';
+          end if;
           if v_sf <> v_ol.importe then
             raise exception 'el reparto por fondo suma Bs % por unidad y el precio cobrado es Bs %: crea una versión de la regla con el reparto nuevo',
               to_char(v_su, 'FM999999999999990.00'), to_char(round(v_ol.importe / v_ol.cantidad, 2), 'FM999999999999990.00') using errcode = 'P0001';
           end if;
+          -- Si hay cobros anteriores del mismo concepto sin asiento bajo esta misma regla, ésta no se usa todavía: así sigue siendo
+          -- reemplazable y los pendientes se pueden arreglar. Pendiente = el mismo criterio del motor (operacion_pendiente: una anulada,
+          -- y su anulación, ya no cuentan). Se parte de operacion_motivo (solo lo que alguna vez falló), no de todas las operaciones.
+          if exists (
+               select 1 from app.operacion_motivo m
+               join app.operacion_pendiente p on p.org_id = m.org_id and p.id = m.operacion_id
+               join app.operacion_linea pl on pl.org_id = p.org_id and pl.operacion_id = p.id
+               where m.org_id = v_org and p.id <> p_o.id and p.revierte_a is null and p.sentido = p_o.sentido
+                 and pl.concepto_id = v_ol.concepto_id
+                 and (p.fecha, p.created_at, p.numero, p.id) < (p_o.fecha, p_o.created_at, p_o.numero, p_o.id)
+                 and (select r.id from app.regla_contable r
+                      where r.org_id = v_org and r.concepto_id = pl.concepto_id and r.sentido = p.sentido
+                        and (r.moneda is null or r.moneda = p.moneda) and r.vigente_desde <= p.fecha
+                      order by (r.moneda is not null) desc, r.vigente_desde desc limit 1) = v_regla) then
+            raise exception 'hay cobros anteriores sin asiento con esta misma regla: corrige primero el reparto' using errcode = 'P0001';
+          end if;
           for v_f in select f.* from app.regla_linea_fondo f join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id
                      where f.org_id = v_org and f.regla_linea_id = v_rl.id order by c.codigo loop
             v_n := v_n + 1;
-            v_res[v_n] := app.armar_linea(v_plan, p_o, v_rl, round(v_f.importe * v_ol.cantidad, 2), 'BOB', v_codigo, v_f.centro_costo_id, null)
+            v_res[v_n] := app.armar_linea(v_plan, p_o, v_rl, v_f.importe * v_ol.cantidad, 'BOB', v_codigo, v_f.centro_costo_id, null)
                           || jsonb_build_object('n', v_n);
           end loop;
           continue;
@@ -349,6 +381,112 @@ begin
 end $$;
 
 revoke execute on function app.generar_asiento(app.operacion) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------- contabilizar_pendientes: en orden de fecha y registro
+-- Última versión: 20261214100100_operaciones.sql. Igual salvo el bucle: el lote se elige como siempre (las atascadas rotan), pero
+-- se contabiliza en orden (fecha, registro): con reparto, una operación espera a las anteriores de su regla y, así, una corrección
+-- de la regla las resuelve todas en una sola llamada.
+create or replace function public.contabilizar_pendientes(p_limite int default 200) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_ids uuid[];
+  v_id uuid;
+  v_hechas int := 0;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  if p_limite is null or p_limite not between 1 and 200 then
+    raise exception 'el lote es de 1 a 200 operaciones' using errcode = 'P0001';
+  end if;
+  perform app.bloquear_plan_compartido(v_org);
+  select array_agg(p.id) into v_ids from (
+    select o.id from app.operacion_pendiente o
+    left join app.operacion_motivo m on m.org_id = o.org_id and m.operacion_id = o.id
+    where o.org_id = v_org
+    order by m.intentado_en nulls first, o.fecha, o.created_at, o.id limit p_limite
+    for update of o skip locked) p;
+  perform 1 from app.caja k where k.org_id = v_org and k.id in (
+    select o.caja_id from app.operacion o where o.org_id = v_org and o.id = any (coalesce(v_ids, '{}'))
+    union select o.caja_destino_id from app.operacion o where o.org_id = v_org and o.id = any (coalesce(v_ids, '{}'))) order by k.id for share;
+  for v_id in select o.id from app.operacion o where o.org_id = v_org and o.id = any (coalesce(v_ids, '{}'))
+              order by o.fecha, o.created_at, o.numero, o.id loop
+    if app.contabilizar_operacion(v_id) is not null then
+      v_hechas := v_hechas + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('procesadas', coalesce(array_length(v_ids, 1), 0), 'contabilizadas', v_hechas,
+    'pendientes', (select count(*) from app.operacion_pendiente o where o.org_id = v_org));
+end $$;
+
+-- ---------------------------------------------------------------- regla_validar: una operación anulada no cuenta
+-- Última versión: 20261214100100_operaciones.sql. Mismo criterio que guardar_tarifa: el asiento de una operación anulada no
+-- impide una versión nueva el mismo día (la anulación espeja el asiento y no consulta la regla).
+create or replace function app.regla_validar() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_sig date;
+begin
+  perform 1 from app.concepto k where k.org_id = new.org_id and k.id = new.concepto_id for update;
+  select min(r.vigente_desde) into v_sig from app.regla_contable r
+  where r.org_id = new.org_id and r.concepto_id = new.concepto_id and r.sentido = new.sentido
+    and r.moneda is not distinct from new.moneda and r.vigente_desde > new.vigente_desde;
+  if exists (
+       select 1 from app.asiento a
+       join app.operacion o on o.org_id = a.org_id and o.id = a.operacion_id
+       join app.operacion_linea l on l.org_id = o.org_id and l.operacion_id = o.id
+       where a.org_id = new.org_id and l.concepto_id = new.concepto_id and a.revierte_a is null and a.fecha >= new.vigente_desde
+         and (v_sig is null or a.fecha < v_sig)
+         and o.sentido = new.sentido and (new.moneda is null or o.moneda = new.moneda)
+         and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)) then
+    if v_sig is null then
+      raise exception 'la versión debe regir después del último asiento del concepto' using errcode = 'P0001';
+    end if;
+    raise exception 'la versión cubriría asientos del concepto anteriores a la versión del %', v_sig using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+-- ---------------------------------------------------------------- centro_costo_validar: tampoco se cierra bajo una regla que reparte al fondo
+-- Última versión: 20261214100100_operaciones.sql (mensajes existentes sin cambios: la pantalla de fondos los traduce). Se agrega:
+-- una versión de regla con reparto al fondo que aún rige después del cierre (sin una versión posterior que empiece a más tardar el día
+-- siguiente). Cubre también a las operaciones pendientes posteriores: su regla vigente es una de ésas. guardar_regla toma el fondo
+-- FOR SHARE y valida su vigencia después, y cerrar_centro_costo lo toma FOR UPDATE: cada lado ve lo que el otro confirmó.
+create or replace function app.centro_costo_validar() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.codigo <> old.codigo or new.vigente_desde <> old.vigente_desde then
+    raise exception 'el código y el inicio de vigencia de un fondo no cambian' using errcode = 'P0001';
+  end if;
+  if new.vigente_hasta is not null and new.vigente_hasta is distinct from old.vigente_hasta then
+    if exists (
+         select 1 from app.asiento_linea l join app.asiento a on a.org_id = l.org_id and a.id = l.asiento_id
+         where l.org_id = new.org_id and l.centro_costo_id = new.id and a.fecha > new.vigente_hasta
+           and a.revierte_a is null and a.tipo not in ('cierre', 'traspaso_plan')) then
+      raise exception 'el fondo tiene asientos posteriores al %', new.vigente_hasta using errcode = 'P0001';
+    end if;
+    if exists (
+         select 1 from app.operacion_linea l join app.operacion_pendiente o on o.org_id = l.org_id and o.id = l.operacion_id
+         where l.org_id = new.org_id and l.centro_costo_id = new.id and o.fecha > new.vigente_hasta and o.revierte_a is null) then
+      raise exception 'el fondo tiene operaciones pendientes de contabilizar posteriores al %', new.vigente_hasta using errcode = 'P0001';
+    end if;
+    if exists (
+         select 1 from app.regla_linea_fondo f
+         join app.regla_linea l on l.org_id = f.org_id and l.id = f.regla_linea_id
+         join app.regla_contable r on r.org_id = l.org_id and r.id = l.regla_id
+         where f.org_id = new.org_id and f.centro_costo_id = new.id
+           and not exists (select 1 from app.regla_contable q
+                           where q.org_id = r.org_id and q.concepto_id = r.concepto_id and q.sentido = r.sentido
+                             and q.moneda is not distinct from r.moneda and q.vigente_desde > r.vigente_desde
+                             and q.vigente_desde <= new.vigente_hasta + 1)) then
+      raise exception 'una regla contable reparte a este fondo después del %: crea antes una versión de la regla sin este fondo, desde el % o antes',
+        new.vigente_hasta, new.vigente_hasta + 1 using errcode = 'P0001';
+    end if;
+  end if;
+  return new;
+end $$;
 
 -- ---------------------------------------------------------------- v_reglas: columna fondos al final
 -- Una sola agregación por línea, unida (no una subconsulta por fila). Con security_invoker la RLS de las tablas aplica al lector.
