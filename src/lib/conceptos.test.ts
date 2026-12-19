@@ -80,7 +80,7 @@ test("usos: nivelación y frecuencias aplican a un ingreso con precio; el mensaj
     assert.ok(!USOS[u].aplica(k({ importe_libre: true })), u);
   }
   const t = traducir(new Invalida("el concepto X ya tiene el uso nivelacion: quítalo primero con fijar_uso_concepto('nivelacion', null)"), "uso");
-  assert.match(t.message, /otro uso «Nivelación de hojas»/);
+  assert.match(t.message, /otro uso \(«Nivelación de hojas»\)/);
   assert.doesNotMatch(t.message, /fijar_uso_concepto/);
   assert.equal(t.campo, "uso");
 });
