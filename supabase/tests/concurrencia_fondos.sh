@@ -2,8 +2,10 @@
 # CC-01: reparto por fondo bajo concurrencia real (sesiones psql en paralelo, COMMIT real, rol authenticated con JWT).
 # Requiere la base local. Repetible: limpia sus datos al empezar y al terminar. DB_URL apunta al stack que se prueba (por defecto, 54522).
 #  (a) guardar_regla con un fondo contra cerrar_centro_costo de ese fondo, en los dos órdenes: el que llega segundo ve lo que el primero confirmó
-#  (b) dos cobros a la vez con la regla equivocada (reparto 100, tarifa 90): los dos quedan pendientes, sin deadlock, y una sola
-#      corrección de la regla los contabiliza
+#  (b) tres cobros a la vez con la regla equivocada (reparto 100, tarifa 90): quedan pendientes, sin deadlock, y una sola
+#      corrección de la regla (sin uso: se reemplaza) los contabiliza con una llamada
+#  (c) revisión de una regla ya usada contra un cobro en curso, en los dos órdenes: el cobro usa una versión u otra, nunca ninguna ni las
+#      dos, y nada queda pendiente
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ffffffff-0000-0000-0000-0000000000e1
@@ -70,7 +72,7 @@ esperar_bloqueo() {
 }
 # en <tag> <actor> <sql> <pausa>: como authenticated con el JWT del actor; la pausa va dentro de la transacción, con los bloqueos tomados.
 en() { echo "/* $1 */ begin; set local role authenticated; $(jwt "$2") $3 select pg_sleep(${4:-0}); commit;"; }
-REGLA() { echo "select public.guardar_regla('LIBRE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\",\"fondos\":[{\"fondo\":\"$1\",\"importe\":60},{\"fondo\":\"$2\",\"importe\":40}]}]');"; }
+REGLA() { echo "select public.guardar_regla('FIJO','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\",\"fondos\":[{\"fondo\":\"$1\",\"importe\":60},{\"fondo\":\"$2\",\"importe\":40}]}]');"; }
 cerrar() { echo "select public.cerrar_centro_costo((select id from app.centro_costo where org_id = '$ORG' and codigo = '$1'), '$HOY'::date - 1, 'prueba');"; }
 n_fondo() { q -c "select count(*) from app.regla_linea_fondo f join app.centro_costo c on c.id = f.centro_costo_id where f.org_id = '$ORG' and c.codigo = '$1'"; }
 hasta() { q -c "select coalesce(vigente_hasta::text, 'abierto') from app.centro_costo where org_id = '$ORG' and codigo = '$1'"; }
@@ -94,12 +96,12 @@ q -c "insert into auth.users (id, email) values ('$ADM','fon-adm@test.local'), (
       select public.guardar_centro_costo(f, f, '2020-01-01') from unnest(array['FA','FB','FC','FD','FE','FF']) f;
       select public.configurar_serie('HR','Hojas',0); select public.configurar_serie('AH','Ahorro',0);
       select public.guardar_caja('ING','Caja ingresos','ingresos','BOB','11');
-      select public.guardar_concepto('LIBRE','Libre','ingreso_libre','HR',null,false,true);
+      select public.guardar_concepto('FIJO','Con tarifa','ingreso_libre','HR',null,false,true,false); select public.guardar_tarifa('FIJO','2020-01-01',100);
       select public.guardar_concepto('HOJA','Hoja','ingreso_restringido','HR',null,false,true,false,'{ADM,CON,AUX}');
       select public.guardar_tarifa('HOJA','2020-01-01',90);
       select public.fijar_uso_concepto('hoja','HOJA');" >/dev/null
 HOY=$(q -c "select app.hoy('$ORG')")
-CUR=$(q -c "select ('$HOY'::date - (extract(isodow from '$HOY'::date)::int - 1))")
+CUR=$(q -c "select max(lunes) from app.semanas_cobrables('$ORG', '$HOY')") # la última semana ofrecida: existe aunque hoy caiga entre dos gestiones
 
 # ---------------------------------------------------------------- (a1) guardar_regla llega primero, después el cierre del mismo fondo
 sesion a1 "$(en a1 $ADM "$(REGLA FA FB)" 3)"
@@ -118,7 +120,7 @@ sesion a4 "$(en a4 $ADM "$(REGLA FC FD)" 0)"
 esperar_bloqueo "/* a4 */" && ok "(a2) la regla espera al cierre" || fallo "(a2) la regla no esperó"
 wait
 comprobar "(a2) el cierre pasa y la regla con el fondo cerrado se rechaza" "ok fail" "$(cat "$OUT/a3.res") $(cat "$OUT/a4.res")"
-grep -q 'el fondo FC no está vigente' "$OUT/a4.err" && ok "(a2) con el motivo claro" || fallo "(a2) mensaje inesperado: $(cat "$OUT/a4.err")"
+grep -q 'el fondo FC cierra el' "$OUT/a4.err" && ok "(a2) con el motivo claro" || fallo "(a2) mensaje inesperado: $(cat "$OUT/a4.err")"
 comprobar "(a2) el fondo quedó cerrado y ninguna regla lo reparte (la anterior sigue)" "0/1" "$(n_fondo FC)/$(n_fondo FA)"
 
 # ---------------------------------------------------------------- (b) dos cobros a la vez con la regla equivocada
@@ -138,6 +140,35 @@ comprobar "(b) todos con el motivo de la suma" "3" "$(q -c "select count(*) from
 q -c "begin; $(jwt $ADM) select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\",\"fondos\":[{\"fondo\":\"FE\",\"importe\":50},{\"fondo\":\"FF\",\"importe\":40}]}]'); commit;" >/dev/null
 comprobar "(b) una llamada a contabilizar_pendientes los resuelve" "3" "$(q -c "begin; $(jwt $ADM) select public.contabilizar_pendientes(200) ->> 'contabilizadas'; commit;" | tail -1)"
 comprobar "(b) cada fondo recibió 3 × su parte" "FE 150.00,FF 120.00" "$(q -c "select string_agg(c.codigo || ' ' || s.t, ',' order by c.codigo) from app.centro_costo c cross join lateral (select sum(l.haber) t from app.asiento_linea l where l.centro_costo_id = c.id) s where c.org_id='$ORG' and s.t is not null and c.codigo in ('FE','FF')")"
+
+# ---------------------------------------------------------------- (c) revisar una regla usada mientras corre un cobro
+# La regla de HOJA ya la usan tres asientos: cada guardar_regla es una revisión (la versión queda reemplazada, se crea otra con la misma fecha).
+CUR2=$(q -c "select lunes from app.semanas_cobrables('$ORG', '$HOY') order by lunes desc offset 1 limit 1")
+repart() { echo "'[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\",\"fondos\":[{\"fondo\":\"FE\",\"importe\":$1},{\"fondo\":\"FF\",\"importe\":$2}]}]'"; }
+revisar() { echo "select public.guardar_regla('HOJA','entrada',null,'2020-01-01',$(repart "$1" "$2"));"; }
+cobro2() { echo "/* $1 */ begin; set local role authenticated; $(jwt "$2") select public.cobrar_hojas('$(clave "$3")', '$(vid "$4")', array['$5']::date[], null, 90)::text; select pg_sleep(${6:-0}); commit;"; }
+repfondos() { q -c "select string_agg(c.codigo || ' ' || l.haber, ',' order by c.codigo) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id
+  join app.operacion o on o.id = a.operacion_id join app.centro_costo c on c.id = l.centro_costo_id where o.org_id = '$ORG' and o.grupo_id = '$(clave "$1")' and o.serie = 'HR'"; }
+# (c1) el cobro llega primero (con la pausa dentro de su transacción), la revisión espera y el cobro usa la versión que había
+sesion c1 "$(cobro2 c1 $AUX1 4 4 "$CUR" 3)"
+esperar_sleep "/* c1 */"
+sesion c2 "$(en c2 $ADM "$(revisar 70 20)" 0)"
+esperar_bloqueo "/* c2 */" && ok "(c1) la revisión espera al cobro en curso" || fallo "(c1) la revisión no esperó"
+wait
+comprobar "(c1) cobro y revisión terminan bien" "ok ok" "$(cat "$OUT/c1.res") $(cat "$OUT/c2.res")"
+comprobar "(c1) el cobro usó la versión anterior (50/40)" "FE 50.00,FF 40.00" "$(repfondos 4)"
+# (c2) la revisión llega primero (con pausa), el cobro espera y usa la versión nueva
+sesion c3 "$(en c3 $ADM "$(revisar 55 35)" 3)"
+esperar_sleep "/* c3 */"
+sesion c4 "$(cobro2 c4 $AUX2 5 1 "$CUR2" 0)"
+esperar_bloqueo "/* c4 */" && ok "(c2) el cobro espera a la revisión" || fallo "(c2) el cobro no esperó"
+wait
+comprobar "(c2) revisión y cobro terminan bien" "ok ok" "$(cat "$OUT/c3.res") $(cat "$OUT/c4.res")"
+comprobar "(c2) el cobro usó la versión nueva (55/35)" "FE 55.00,FF 35.00" "$(repfondos 5)"
+comprobar "(c) cada asiento de hoja usa una sola versión de la regla y no queda nada pendiente" "1 1 1 1 1 0" "$(q -c "select string_agg(n::text, ' ' order by o) || ' ' || (select count(*) from app.operacion_pendiente where org_id = '$ORG') from (
+  select o.id o, count(distinct r.id) n from app.asiento a join app.operacion o on o.id = a.operacion_id join app.asiento_linea l on l.asiento_id = a.id
+  join app.regla_linea rl on rl.id = l.regla_linea_id join app.regla_contable r on r.id = rl.regla_id where o.org_id = '$ORG' and o.serie = 'HR' group by o.id) x")"
+comprobar "(c) una versión reemplazada (la usada por los tres de (b) y c1) y una vigente; la revisión sin uso se reemplazó borrándola" "1/1" "$(q -c "select count(*) filter (where reemplazada_en is not null) || '/' || count(*) filter (where reemplazada_en is null) from app.regla_contable r join app.concepto k on k.id = r.concepto_id where r.org_id = '$ORG' and k.codigo = 'HOJA'")"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
 echo "OK: reparto por fondo bajo concurrencia"

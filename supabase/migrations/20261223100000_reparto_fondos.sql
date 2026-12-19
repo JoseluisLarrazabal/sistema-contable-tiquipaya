@@ -1,6 +1,42 @@
 -- CC-01 (parte A): reparto de una línea de regla entre varios fondos. Una hoja de Bs 90 es un solo ingreso y el asiento la reparte
 -- (57/18/3/6/6). El reparto vive en la línea de la regla, que ya tiene vigencia; los importes son fijos por unidad.
 
+-- ---------------------------------------------------------------- revisión de una regla usada
+-- Una versión usada no se edita ni se borra: guardar_regla la marca como reemplazada (reemplazada_en) y crea la nueva con la misma fecha.
+-- Los asientos hechos siguen apuntando a la vieja; los cobros pendientes y los nuevos usan la nueva. La unicidad por concepto, sentido,
+-- moneda y fecha vale solo entre versiones no reemplazadas. Toda lectura de reglas ignora las reemplazadas.
+alter table app.regla_contable add column reemplazada_en timestamptz;
+alter table app.regla_contable drop constraint regla_contable_org_id_concepto_id_sentido_moneda_vigente_de_key;
+create unique index regla_contable_version_viva on app.regla_contable (org_id, concepto_id, sentido, moneda, vigente_desde) nulls not distinct
+  where reemplazada_en is null;
+
+-- Único cambio permitido: reemplazada_en de null a un valor. Nunca al revés ni otra columna.
+create function app.regla_contable_inmutable() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if old.reemplazada_en is null and new.reemplazada_en is not null
+     and (to_jsonb(new) - 'reemplazada_en') = (to_jsonb(old) - 'reemplazada_en') then
+    return new;
+  end if;
+  raise exception 'las reglas no se modifican: crea una versión nueva' using errcode = 'P0001';
+end $$;
+revoke execute on function app.regla_contable_inmutable() from public, anon, authenticated;
+drop trigger regla_inmutable on app.regla_contable;
+create trigger regla_inmutable before update on app.regla_contable for each row execute function app.regla_contable_inmutable();
+alter table app.regla_contable enable always trigger regla_inmutable;
+
+-- ¿Ninguna versión viva de la misma clave (concepto, sentido, moneda) empieza después de p_desde y a más tardar en p_limite?
+-- Con p_limite = fecha de cierre de un fondo + 1: la versión desde p_desde sigue rigiendo después del cierre.
+create function app.regla_sin_sucesora(p_org uuid, p_concepto uuid, p_sentido text, p_moneda text, p_desde date, p_limite date) returns boolean
+language sql stable set search_path = ''
+as $$
+  select not exists (select 1 from app.regla_contable q
+                     where q.org_id = p_org and q.concepto_id = p_concepto and q.sentido = p_sentido and q.moneda is not distinct from p_moneda
+                       and q.reemplazada_en is null and q.vigente_desde > p_desde and q.vigente_desde <= p_limite)
+$$;
+revoke execute on function app.regla_sin_sucesora(uuid, uuid, text, text, date, date) from public, anon, authenticated;
+
 create table app.regla_linea_fondo (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
@@ -60,6 +96,8 @@ declare
   v_e jsonb;
   v_imp numeric;
   v_cod text;
+  v_libre boolean;
+  v_hasta date;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_sentido is null or p_sentido not in ('entrada', 'salida') or (p_moneda is not null and p_moneda not in ('BOB', 'USD'))
@@ -69,20 +107,22 @@ begin
   if p_lineas is null or jsonb_typeof(p_lineas) <> 'array' or jsonb_array_length(p_lineas) not between 2 and 20 then
     raise exception 'las líneas deben ser una lista de 2 a 20' using errcode = 'P0001';
   end if;
-  select k.id into v_k from app.concepto k where k.org_id = v_org and k.codigo = p_concepto for update;
+  select k.id, k.importe_libre into v_k, v_libre from app.concepto k where k.org_id = v_org and k.codigo = p_concepto for update;
   if not found then
     raise exception 'concepto % no encontrado', p_concepto using errcode = 'P0002';
   end if;
 
   select r.id into v_regla from app.regla_contable r
   where r.org_id = v_org and r.concepto_id = v_k and r.sentido = p_sentido and r.moneda is not distinct from p_moneda
-    and r.vigente_desde = p_vigente_desde for update;
+    and r.vigente_desde = p_vigente_desde and r.reemplazada_en is null for update;
   if found then
+    -- Sin usar: se borra y se recrea. Usada (la FK de asiento_linea lo impide): queda intacta, marcada como reemplazada (revisión).
     begin
       delete from app.regla_linea where regla_id = v_regla;
       delete from app.regla_contable where id = v_regla;
     exception when foreign_key_violation then
-      raise exception 'la regla ya se usó en un asiento: es inmutable, crea una versión con otra fecha' using errcode = 'P0001';
+      perform app.fijar_contexto_auditoria('revisión de una regla usada: la versión queda reemplazada y se crea otra con la misma fecha');
+      update app.regla_contable set reemplazada_en = now() where id = v_regla;
     end;
   end if;
   insert into app.regla_contable (org_id, concepto_id, sentido, moneda, vigente_desde)
@@ -117,6 +157,9 @@ begin
       end if;
       if p_moneda = 'USD' then
         raise exception 'línea %: el reparto por fondo solo vale en reglas en Bs o sin moneda', v_n using errcode = 'P0001';
+      end if;
+      if v_libre then
+        raise exception 'línea %: el concepto % es de importe libre: el reparto por fondo necesita una tarifa', v_n, p_concepto using errcode = 'P0001';
       end if;
       for v_e in select value from jsonb_array_elements(v_fd) loop
         if jsonb_typeof(v_e) <> 'object' then
@@ -154,14 +197,20 @@ begin
       if found then
         raise exception 'línea %: fondo % no encontrado', v_n, v_cod using errcode = 'P0002';
       end if;
-      -- Se lee después del bloqueo: un cierre que acaba de confirmarse se ve. Un fondo con cierre puesto tampoco: la regla seguiría
-      -- rigiendo después de la fecha de cierre (lo mismo que impide cerrar un fondo bajo una regla).
+      -- Se lee después del bloqueo: un cierre que acaba de confirmarse se ve. Un fondo que cierra solo se acepta si otra versión de esta
+      -- regla empieza a más tardar el día siguiente al cierre (el mismo criterio que centro_costo_validar).
       select f.codigo into v_cod from app.centro_costo f
       where f.org_id = v_org and f.codigo in (select x ->> 'fondo' from jsonb_array_elements(v_fd) x)
-        and (p_vigente_desde not between f.vigente_desde and coalesce(f.vigente_hasta, 'infinity') or f.vigente_hasta is not null)
-      order by f.codigo limit 1;
+        and p_vigente_desde not between f.vigente_desde and coalesce(f.vigente_hasta, 'infinity') order by f.codigo limit 1;
       if found then
         raise exception 'línea %: el fondo % no está vigente al %', v_n, v_cod, p_vigente_desde using errcode = 'P0001';
+      end if;
+      select f.codigo, f.vigente_hasta into v_cod, v_hasta from app.centro_costo f
+      where f.org_id = v_org and f.codigo in (select x ->> 'fondo' from jsonb_array_elements(v_fd) x) and f.vigente_hasta is not null
+        and app.regla_sin_sucesora(v_org, v_k, p_sentido, p_moneda, p_vigente_desde, f.vigente_hasta + 1) order by f.codigo limit 1;
+      if found then
+        raise exception 'línea %: el fondo % cierra el % y esta regla seguiría rigiendo después: crea antes la versión siguiente, desde el % o antes',
+          v_n, v_cod, v_hasta, v_hasta + 1 using errcode = 'P0001';
       end if;
       insert into app.regla_linea_fondo (org_id, regla_linea_id, centro_costo_id, importe)
       select v_org, v_rl, f.id, (x ->> 'importe')::numeric
@@ -236,7 +285,7 @@ begin
 
   for v_ol in select * from app.operacion_linea l where l.org_id = v_org and l.operacion_id = p_o.id order by l.n loop
     select r.id into v_regla from app.regla_contable r
-    where r.org_id = v_org and r.concepto_id = v_ol.concepto_id and r.sentido = p_o.sentido
+    where r.org_id = v_org and r.concepto_id = v_ol.concepto_id and r.sentido = p_o.sentido and r.reemplazada_en is null
       and (r.moneda is null or r.moneda = p_o.moneda) and r.vigente_desde <= p_o.fecha
     order by (r.moneda is not null) desc, r.vigente_desde desc limit 1; -- la de moneda específica gana siempre
     if not found then
@@ -285,22 +334,6 @@ begin
           if v_sf <> v_ol.importe then
             raise exception 'el reparto por fondo suma Bs % por unidad y el precio cobrado es Bs %: crea una versión de la regla con el reparto nuevo',
               to_char(v_su, 'FM999999999999990.00'), to_char(round(v_ol.importe / v_ol.cantidad, 2), 'FM999999999999990.00') using errcode = 'P0001';
-          end if;
-          -- Si hay cobros anteriores del mismo concepto sin asiento bajo esta misma regla, ésta no se usa todavía: así sigue siendo
-          -- reemplazable y los pendientes se pueden arreglar. Pendiente = el mismo criterio del motor (operacion_pendiente: una anulada,
-          -- y su anulación, ya no cuentan). Se parte de operacion_motivo (solo lo que alguna vez falló), no de todas las operaciones.
-          if exists (
-               select 1 from app.operacion_motivo m
-               join app.operacion_pendiente p on p.org_id = m.org_id and p.id = m.operacion_id
-               join app.operacion_linea pl on pl.org_id = p.org_id and pl.operacion_id = p.id
-               where m.org_id = v_org and p.id <> p_o.id and p.revierte_a is null and p.sentido = p_o.sentido
-                 and pl.concepto_id = v_ol.concepto_id
-                 and (p.fecha, p.created_at, p.numero, p.id) < (p_o.fecha, p_o.created_at, p_o.numero, p_o.id)
-                 and (select r.id from app.regla_contable r
-                      where r.org_id = v_org and r.concepto_id = pl.concepto_id and r.sentido = p.sentido
-                        and (r.moneda is null or r.moneda = p.moneda) and r.vigente_desde <= p.fecha
-                      order by (r.moneda is not null) desc, r.vigente_desde desc limit 1) = v_regla) then
-            raise exception 'hay cobros anteriores sin asiento con esta misma regla: corrige primero el reparto' using errcode = 'P0001';
           end if;
           for v_f in select f.* from app.regla_linea_fondo f join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id
                      where f.org_id = v_org and f.regla_linea_id = v_rl.id order by c.codigo loop
@@ -382,46 +415,11 @@ end $$;
 
 revoke execute on function app.generar_asiento(app.operacion) from public, anon, authenticated;
 
--- ---------------------------------------------------------------- contabilizar_pendientes: en orden de fecha y registro
--- Última versión: 20261214100100_operaciones.sql. Igual salvo el bucle: el lote se elige como siempre (las atascadas rotan), pero
--- se contabiliza en orden (fecha, registro): con reparto, una operación espera a las anteriores de su regla y, así, una corrección
--- de la regla las resuelve todas en una sola llamada.
-create or replace function public.contabilizar_pendientes(p_limite int default 200) returns jsonb
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_org uuid := app.org_actual();
-  v_ids uuid[];
-  v_id uuid;
-  v_hechas int := 0;
-begin
-  perform app.exigir_rol('ADM', 'CON');
-  if p_limite is null or p_limite not between 1 and 200 then
-    raise exception 'el lote es de 1 a 200 operaciones' using errcode = 'P0001';
-  end if;
-  perform app.bloquear_plan_compartido(v_org);
-  select array_agg(p.id) into v_ids from (
-    select o.id from app.operacion_pendiente o
-    left join app.operacion_motivo m on m.org_id = o.org_id and m.operacion_id = o.id
-    where o.org_id = v_org
-    order by m.intentado_en nulls first, o.fecha, o.created_at, o.id limit p_limite
-    for update of o skip locked) p;
-  perform 1 from app.caja k where k.org_id = v_org and k.id in (
-    select o.caja_id from app.operacion o where o.org_id = v_org and o.id = any (coalesce(v_ids, '{}'))
-    union select o.caja_destino_id from app.operacion o where o.org_id = v_org and o.id = any (coalesce(v_ids, '{}'))) order by k.id for share;
-  for v_id in select o.id from app.operacion o where o.org_id = v_org and o.id = any (coalesce(v_ids, '{}'))
-              order by o.fecha, o.created_at, o.numero, o.id loop
-    if app.contabilizar_operacion(v_id) is not null then
-      v_hechas := v_hechas + 1;
-    end if;
-  end loop;
-  return jsonb_build_object('procesadas', coalesce(array_length(v_ids, 1), 0), 'contabilizadas', v_hechas,
-    'pendientes', (select count(*) from app.operacion_pendiente o where o.org_id = v_org));
-end $$;
-
--- ---------------------------------------------------------------- regla_validar: una operación anulada no cuenta
--- Última versión: 20261214100100_operaciones.sql. Mismo criterio que guardar_tarifa: el asiento de una operación anulada no
--- impide una versión nueva el mismo día (la anulación espeja el asiento y no consulta la regla).
+-- ---------------------------------------------------------------- regla_validar: revisiones y operaciones anuladas
+-- Última versión: 20261214100100_operaciones.sql. Cambios: (1) ignora las versiones reemplazadas; (2) una revisión (hay una versión
+-- reemplazada de la misma clave y fecha) no cubre fechas nuevas: cubre exactamente las de la que reemplaza y no se revalida contra los
+-- asientos; (3) el asiento de una operación anulada no impide una versión nueva el mismo día (mismo criterio que guardar_tarifa: la
+-- anulación espeja el asiento y no consulta la regla). El (3) sigue haciendo falta: una versión con fecha nueva sí cubre fechas.
 create or replace function app.regla_validar() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -429,8 +427,13 @@ declare
   v_sig date;
 begin
   perform 1 from app.concepto k where k.org_id = new.org_id and k.id = new.concepto_id for update;
+  if exists (select 1 from app.regla_contable r
+             where r.org_id = new.org_id and r.concepto_id = new.concepto_id and r.sentido = new.sentido
+               and r.moneda is not distinct from new.moneda and r.vigente_desde = new.vigente_desde and r.reemplazada_en is not null) then
+    return new;
+  end if;
   select min(r.vigente_desde) into v_sig from app.regla_contable r
-  where r.org_id = new.org_id and r.concepto_id = new.concepto_id and r.sentido = new.sentido
+  where r.org_id = new.org_id and r.concepto_id = new.concepto_id and r.sentido = new.sentido and r.reemplazada_en is null
     and r.moneda is not distinct from new.moneda and r.vigente_desde > new.vigente_desde;
   if exists (
        select 1 from app.asiento a
@@ -476,11 +479,8 @@ begin
          select 1 from app.regla_linea_fondo f
          join app.regla_linea l on l.org_id = f.org_id and l.id = f.regla_linea_id
          join app.regla_contable r on r.org_id = l.org_id and r.id = l.regla_id
-         where f.org_id = new.org_id and f.centro_costo_id = new.id
-           and not exists (select 1 from app.regla_contable q
-                           where q.org_id = r.org_id and q.concepto_id = r.concepto_id and q.sentido = r.sentido
-                             and q.moneda is not distinct from r.moneda and q.vigente_desde > r.vigente_desde
-                             and q.vigente_desde <= new.vigente_hasta + 1)) then
+         where f.org_id = new.org_id and f.centro_costo_id = new.id and r.reemplazada_en is null
+           and app.regla_sin_sucesora(r.org_id, r.concepto_id, r.sentido, r.moneda, r.vigente_desde, new.vigente_hasta + 1)) then
       raise exception 'una regla contable reparte a este fondo después del %: crea antes una versión de la regla sin este fondo, desde el % o antes',
         new.vigente_hasta, new.vigente_hasta + 1 using errcode = 'P0001';
     end if;
@@ -488,12 +488,303 @@ begin
   return new;
 end $$;
 
--- ---------------------------------------------------------------- v_reglas: columna fondos al final
+-- ---------------------------------------------------------------- estado_configuracion: un reparto que no suma la tarifa es un aviso
+-- Devuelve, para el concepto con tarifa, el texto del desvío entre el reparto de la regla de entrada en Bs que rige hoy y la tarifa vigente
+-- (null si no hay reparto, no hay tarifa o suman igual). Elige la regla como generar_asiento. Es solo un aviso: el cobro no se frena.
+create function app.reparto_no_suma(p_org uuid, p_concepto uuid, p_hoy date) returns text
+language sql stable security definer set search_path = ''
+as $$
+  select 'el reparto por fondo suma Bs ' || to_char(x.suma, 'FM999999999999990.00') || ' y la tarifa vigente es Bs ' || to_char(x.precio, 'FM999999999999990.00')
+  from (select s.suma, t.precio
+        from (select r.id from app.regla_contable r
+              where r.org_id = p_org and r.concepto_id = p_concepto and r.sentido = 'entrada' and r.reemplazada_en is null
+                and (r.moneda is null or r.moneda = 'BOB') and r.vigente_desde <= p_hoy
+              order by (r.moneda is not null) desc, r.vigente_desde desc limit 1) r
+        join app.regla_linea l on l.org_id = p_org and l.regla_id = r.id
+        join lateral (select sum(f.importe) as suma from app.regla_linea_fondo f where f.regla_linea_id = l.id) s on s.suma is not null
+        join lateral (select q.precio from app.tarifa q where q.org_id = p_org and q.concepto_id = p_concepto and q.vigente_desde <= p_hoy
+                      order by q.vigente_desde desc limit 1) t on true
+        where s.suma <> t.precio limit 1) x
+$$;
+revoke execute on function app.reparto_no_suma(uuid, uuid, date) from public, anon, authenticated;
+
+-- Última versión: 20261221100000_estado_configuracion.sql. Cambia solo lo marcado con CC-01: «conceptos» y los usos hoja/ahorro avisan.
+create or replace function public.estado_configuracion()
+returns table (clave text, titulo text, ok boolean, aviso boolean, detalle text, ruta text)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_hoy date;
+  v_n int;
+  v_a int;
+  v_b int;
+  v_c int;
+  v_d int;
+  v_m int;
+  v_txt text;
+  v_plan uuid;
+  v_pest text;
+  v_pmes int;
+  v_prob text[];
+  v_rep text;
+  v_nrep int;
+  s record;
+  kc app.concepto;
+  fc app.centro_costo;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  v_hoy := app.hoy();
+
+  -- Gestión abierta que cubre hoy y, dentro de ella, un periodo abierto que contenga hoy (cobrar exige el periodo, no solo la gestión).
+  select g.anio::text, p.estado::text, p.mes into v_txt, v_pest, v_pmes
+  from app.gestion g left join app.periodo p on p.org_id = g.org_id and p.gestion_id = g.id and v_hoy between p.fecha_inicio and p.fecha_fin
+  where g.org_id = v_org and g.estado = 'abierto' and v_hoy between g.fecha_inicio and g.fecha_fin;
+  clave := 'gestion'; titulo := 'Gestión contable abierta'; ruta := '/configuracion/gestion'; aviso := false;
+  ok := v_txt is not null and v_pest = 'abierto';
+  detalle := case when v_txt is null then 'No hay una gestión abierta que cubra hoy.'
+                  when v_pest is distinct from 'abierto' then 'El periodo de hoy (' || lpad(coalesce(v_pmes, 0)::text, 2, '0') || '/' || v_txt || ') '
+                       || case v_pest when 'cerrado' then 'está cerrado: Administración debe reabrirlo para poder cobrar.'
+                                      when 'en_revision' then 'está en revisión: devuélvelo a abierto para poder cobrar.'
+                                      else 'no existe: revisa la gestión.' end
+                  else 'Gestión ' || v_txt || ' abierta, con el periodo de hoy abierto.' end;
+  return next;
+
+  -- Plan de cuentas que rige hoy.
+  select p.codigo, p.id into v_txt, v_plan from app.plan_cuentas p
+  where p.org_id = v_org and p.vigente_desde <= v_hoy order by p.vigente_desde desc limit 1;
+  clave := 'plan'; titulo := 'Plan de cuentas activo'; ruta := '/configuracion/plan'; aviso := false;
+  ok := v_txt is not null;
+  detalle := case when ok then 'Plan «' || v_txt || '» vigente.' else 'Ningún plan de cuentas está activo.' end;
+  return next;
+
+  -- Series con número inicial confirmado: existir en app.serie ya significa que alguien lo fijó con configurar_serie.
+  for s in select * from (values ('HR', 'hojas de ruta'), ('AH', 'ahorro'), ('MV', 'materiales y otros cobros'), ('EG', 'egresos')) t (codigo, uso) loop
+    select e.ultimo into v_n from app.serie e where e.org_id = v_org and e.codigo = s.codigo;
+    clave := 'serie_' || lower(s.codigo); titulo := 'Serie ' || s.codigo || ' (' || s.uso || ')'; ruta := '/configuracion/series'; aviso := false;
+    ok := v_n is not null;
+    detalle := case when ok then 'El próximo recibo será el N.º ' || (v_n + 1) || '.' else 'Falta fijar el número inicial.' end;
+    return next;
+  end loop;
+
+  -- Cajas: ingresos y ahorro en Bs son las que usa la ventanilla. Aviso: una caja cuya cuenta no sirve en el plan vigente.
+  select count(*) filter (where c.tipo = 'ingresos' and c.moneda = 'BOB'),
+         count(*) filter (where c.tipo = 'ahorro' and c.moneda = 'BOB'),
+         count(*)
+    into v_a, v_b, v_n from app.caja c where c.org_id = v_org;
+  -- Cuenta ausente o no imputable en el plan vigente (v_c) y cuenta en otra moneda que la caja (v_m).
+  select count(*) filter (where not exists (select 1 from app.cuenta u where u.org_id = v_org and u.plan_id = v_plan and u.codigo = c.cuenta_codigo and u.imputable and u.activa)),
+         count(*) filter (where exists (select 1 from app.cuenta u where u.org_id = v_org and u.plan_id = v_plan and u.codigo = c.cuenta_codigo and u.moneda <> c.moneda))
+    into v_c, v_m from app.caja c where c.org_id = v_org and v_plan is not null;
+  clave := 'cajas'; titulo := 'Cajas de ingresos y de ahorro (Bs)'; ruta := '/configuracion/cajas';
+  ok := v_a > 0 and v_b > 0;
+  aviso := ok and (v_c > 0 or v_m > 0);
+  detalle := case when not ok then 'Faltan: ' || concat_ws(' y ', case when v_a = 0 then 'caja de ingresos en Bs' end, case when v_b = 0 then 'caja de ahorro en Bs' end) || '.'
+                  when aviso then concat_ws(' ', case when v_c > 0 then v_c || ' caja(s) usan una cuenta que no existe o no es imputable en el plan vigente.' end,
+                                                 case when v_m > 0 then v_m || ' caja(s) usan una cuenta de otra moneda que la caja.' end)
+                  else v_n || ' caja(s) configuradas.' end;
+  return next;
+
+  select count(*) into v_n from app.centro_costo f where f.org_id = v_org and f.vigente_desde <= v_hoy and (f.vigente_hasta is null or f.vigente_hasta >= v_hoy);
+  clave := 'fondos'; titulo := 'Fondos'; ruta := '/configuracion/fondos'; aviso := false;
+  ok := v_n > 0;
+  detalle := case when ok then v_n || ' fondo(s) vigentes.' else 'No hay fondos vigentes.' end;
+  return next;
+
+  select count(*) into v_n from app.linea l where l.org_id = v_org;
+  clave := 'lineas'; titulo := 'Líneas'; ruta := '/configuracion/lineas'; aviso := false;
+  ok := v_n > 0;
+  detalle := case when ok then v_n || ' línea(s).' else 'No hay líneas registradas.' end;
+  return next;
+
+  -- Conceptos activos: cada uno necesita regla contable vigente del sentido que usa (cobros: entrada; egresos: salida)
+  -- y, si no es de importe libre, tarifa vigente. El sentido solo se exige a las naturalezas que lo fijan.
+  select count(*),
+         count(*) filter (where not exists (select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy)),
+         count(*) filter (where not k.importe_libre and not exists (select 1 from app.tarifa t where t.org_id = k.org_id and t.concepto_id = k.id and t.vigente_desde <= v_hoy)),
+         count(*) filter (where exists (select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy)
+                            and not exists (select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy
+                                              and r.sentido = case when k.naturaleza = 'egreso' then 'salida' else 'entrada' end)
+                            and k.naturaleza in ('ingreso_libre', 'ingreso_restringido', 'material', 'cobro_cxc', 'aporte_patrimonial', 'ahorro', 'egreso'))
+    into v_n, v_a, v_b, v_d from app.concepto k where k.org_id = v_org and k.activo;
+  clave := 'conceptos'; titulo := 'Conceptos con regla contable y tarifa'; ruta := '/configuracion/conceptos'; aviso := false;
+  ok := v_n > 0 and v_a = 0 and v_b = 0 and v_d = 0;
+  select count(*) into v_nrep from app.concepto k where k.org_id = v_org and k.activo and app.reparto_no_suma(v_org, k.id, v_hoy) is not null;
+  aviso := ok and v_nrep > 0;
+  detalle := case when v_n = 0 then 'No hay conceptos activos.'
+                  when ok then v_n || ' concepto(s) activos, todos con regla' || (case when exists (select 1 from app.concepto z where z.org_id = v_org and z.activo and not z.importe_libre) then ' y tarifa' else '' end) || '.'
+                       || case when aviso then ' Aviso: ' || v_nrep || ' con un reparto por fondo que no suma la tarifa vigente (sus cobros quedan pendientes).' else '' end
+                  else concat_ws(' · ', case when v_a > 0 then v_a || ' sin regla vigente' end,
+                                        case when v_d > 0 then v_d || ' con regla del sentido contrario (los cobros usan «entrada»; los egresos, «salida»)' end,
+                                        case when v_b > 0 then v_b || ' sin tarifa vigente' end) || '.' end;
+  return next;
+
+  -- Concepto de la hoja y del ahorro: lo que cobrar_hojas exige de ellos. AUX es el rol de la ventanilla: la hoja debe estar habilitada para AUX;
+  -- el ahorro no (cobrar_hojas exime a AUX de su habilitación: solo ahorra dentro del cobro, y el constraint concepto_aux_solo_venta lo prohíbe).
+  for s in select * from (values ('hoja', 'Concepto de la hoja de ruta (uso «hoja»)'), ('ahorro', 'Concepto del ahorro (uso «ahorro»)')) t (uso, tit) loop
+    select * into kc from app.concepto z where z.org_id = v_org and z.uso = s.uso and z.activo;
+    clave := 'uso_' || s.uso; titulo := s.tit; ruta := '/configuracion/conceptos'; aviso := false;
+    v_prob := array[]::text[];
+    if found then
+      if s.uso = 'hoja' and not ('AUX'::app.rol = any (kc.roles_habilitados)) then
+        v_prob := v_prob || 'no está habilitado para la ventanilla (AUX): habilítalo en el concepto'::text;
+      end if;
+      if kc.centro_costo_id is not null then
+        select * into fc from app.centro_costo z where z.org_id = v_org and z.id = kc.centro_costo_id;
+        if fc.vigente_desde > v_hoy or fc.vigente_hasta < v_hoy then
+          v_prob := v_prob || ('su fondo por defecto ' || fc.codigo || ' no está vigente hoy (rige del ' || to_char(fc.vigente_desde, 'DD/MM/YYYY')
+                     || coalesce(' al ' || to_char(fc.vigente_hasta, 'DD/MM/YYYY'), ' en adelante') || '): elige otro fondo en el concepto o crea uno vigente');
+        end if;
+      end if;
+      if not exists (select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = v_org and r.concepto_id = kc.id and r.sentido = 'entrada'
+                       and r.vigente_desde <= v_hoy and (r.moneda is null or r.moneda = 'BOB')) then
+        v_prob := v_prob || 'no tiene una regla contable de entrada vigente en Bs: créala en el concepto'::text;
+      end if;
+    end if;
+    ok := kc.id is not null and cardinality(v_prob) = 0;
+    v_rep := case when kc.id is not null then app.reparto_no_suma(v_org, kc.id, v_hoy) end;
+    aviso := ok and v_rep is not null;
+    detalle := case when kc.id is null then 'Ningún concepto activo tiene este uso.'
+                    when aviso then 'Concepto ' || kc.codigo || '. Aviso: ' || v_rep || ' (los cobros quedan pendientes hasta corregir la regla).'
+                    when ok then 'Concepto ' || kc.codigo || '.'
+                    else 'El concepto ' || kc.codigo || ' ' || array_to_string(v_prob, '; y ') || '.' end;
+    return next;
+  end loop;
+
+  -- Usuarios: hace falta al menos un ADM y un AUX; sin CON es solo aviso.
+  select count(*) filter (where u.rol = 'ADM'), count(*) filter (where u.rol = 'CON'), count(*) filter (where u.rol = 'AUX')
+    into v_a, v_b, v_c from app.usuario_rol u where u.org_id = v_org and u.activo;
+  clave := 'usuarios'; titulo := 'Usuarios con rol'; ruta := '/configuracion/usuarios';
+  ok := v_a > 0 and v_c > 0;
+  aviso := ok and v_b = 0;
+  detalle := 'ADM ' || v_a || ' · CON ' || v_b || ' · AUX ' || v_c || case when not ok then '. Hace falta al menos un ADM y un AUX.' when aviso then '. Sin usuario de Contabilidad.' else '.' end;
+  return next;
+end $$;
+revoke execute on function public.estado_configuracion() from public, anon;
+grant execute on function public.estado_configuracion() to authenticated;
+
+-- ---------------------------------------------------------------- lectores de reglas que ignoran las reemplazadas
+-- Última versión de cada uno: v_conceptos en 20261216100000_cobro_hoja.sql; sin_resolver en 20261214100100_operaciones.sql.
+create or replace view public.v_conceptos with (security_invoker = true) as
+  select c.id, c.codigo, c.nombre, c.naturaleza, c.serie, f.codigo as fondo, c.exige_persona, c.activo,
+         c.importe_libre, c.roles_habilitados,
+         (select t.precio from app.tarifa t where t.org_id = c.org_id and t.concepto_id = c.id and not c.importe_libre
+            and t.vigente_desde <= h.hoy order by t.vigente_desde desc limit 1) as precio_vigente,
+         case when (select app.rol_actual()) in ('ADM', 'CON') then exists (
+           select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = c.org_id and r.concepto_id = c.id and r.vigente_desde <= h.hoy) end as tiene_regla,
+         c.uso
+  from app.concepto c
+  left join app.centro_costo f on f.org_id = c.org_id and f.id = c.centro_costo_id
+  join app.org o on o.id = c.org_id
+  cross join lateral (select (now() at time zone o.zona_horaria)::date as hoy) h;
+
+create or replace function app.sin_resolver(p_org uuid, p_plan uuid) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object(
+    'reglas', coalesce((
+      select jsonb_agg(jsonb_build_object('concepto', k.codigo, 'sentido', r.sentido, 'moneda', r.moneda, 'cuenta', l.cuenta_codigo)
+                       order by k.codigo, r.sentido, r.moneda, l.cuenta_codigo)
+      from app.regla_contable r
+      join app.concepto k on k.org_id = r.org_id and k.id = r.concepto_id
+      join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
+      where r.org_id = p_org and l.cuenta_codigo is not null and r.reemplazada_en is null
+        and r.vigente_desde = (select max(q.vigente_desde) from app.regla_contable q
+                               where q.org_id = r.org_id and q.concepto_id = r.concepto_id and q.sentido = r.sentido and q.reemplazada_en is null
+                                 and q.moneda is not distinct from r.moneda)
+        and not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = l.cuenta_codigo
+                        and c.imputable and c.activa)), '[]'::jsonb),
+    'cajas', coalesce((
+      select jsonb_agg(jsonb_build_object('caja', k.codigo, 'cuenta', k.cuenta_codigo) order by k.codigo)
+      from app.caja k
+      where k.org_id = p_org
+        and not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = k.cuenta_codigo
+                        and c.imputable and c.activa and c.moneda = k.moneda)), '[]'::jsonb));
+$$;
+
+-- ---------------------------------------------------------------- guardar_concepto: un concepto con reparto no pasa a importe libre
+-- Última versión: 20261215100000_catalogo_tarifas.sql. Solo se agrega el rechazo marcado.
+create or replace function public.guardar_concepto(
+  p_codigo text, p_nombre text, p_naturaleza text, p_serie text, p_fondo text, p_exige_persona boolean, p_activo boolean,
+  p_importe_libre boolean default null, p_roles text[] default null
+) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_cc uuid;
+  v_id uuid;
+  v_nat text;
+  v_cons text;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  if p_codigo is null or p_codigo !~ '^[A-Za-z0-9_-]{1,20}$' or coalesce(btrim(p_nombre), '') = ''
+     or p_naturaleza is null or p_naturaleza not in ('ingreso_libre', 'ingreso_restringido', 'pasivo_tercero', 'garantia',
+        'aporte_patrimonial', 'cobro_cxc', 'material', 'ahorro', 'egreso', 'traspaso')
+     or p_serie is null or p_exige_persona is null or p_activo is null then
+    raise exception 'concepto inválido: código, nombre, naturaleza, serie, exige_persona y activo requeridos' using errcode = 'P0001';
+  end if;
+  if p_serie = 'AS' then
+    raise exception 'la serie AS es de los asientos: elige otra serie para el concepto' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from app.serie s where s.org_id = v_org and s.codigo = p_serie) then
+    raise exception 'serie % no encontrada', p_serie using errcode = 'P0002';
+  end if;
+  if p_fondo is not null then
+    select f.id into v_cc from app.centro_costo f where f.org_id = v_org and f.codigo = p_fondo for share;
+    if not found then
+      raise exception 'fondo % no encontrado', p_fondo using errcode = 'P0002';
+    end if;
+  end if;
+  select c.id, c.naturaleza into v_id, v_nat from app.concepto c where c.org_id = v_org and c.codigo = p_codigo for update;
+  if found and v_nat <> p_naturaleza and exists (
+       select 1 from app.operacion_linea l where l.org_id = v_org and l.concepto_id = v_id) then
+    raise exception 'el concepto % tiene operaciones: su naturaleza no cambia', p_codigo using errcode = 'P0001';
+  end if;
+  -- CC-01: un reparto por fondo es de importes fijos: pide una tarifa. Cuenta la versión vigente de cada clave y las futuras.
+  if v_id is not null and p_importe_libre is true and exists (
+       select 1 from app.regla_contable r join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
+       join app.regla_linea_fondo f on f.org_id = l.org_id and f.regla_linea_id = l.id
+       where r.org_id = v_org and r.concepto_id = v_id and r.reemplazada_en is null
+         and app.regla_sin_sucesora(r.org_id, r.concepto_id, r.sentido, r.moneda, r.vigente_desde, app.hoy(v_org))) then
+    raise exception 'el concepto % tiene reglas que reparten por fondo: un concepto de importe libre no puede repartir', p_codigo using errcode = 'P0001';
+  end if;
+  begin
+    if v_id is not null then
+      update app.concepto set nombre = btrim(p_nombre), naturaleza = p_naturaleza, serie = p_serie, centro_costo_id = v_cc,
+        exige_persona = p_exige_persona, activo = p_activo, importe_libre = coalesce(p_importe_libre, importe_libre),
+        roles_habilitados = coalesce(p_roles::app.rol[], roles_habilitados)
+      where id = v_id;
+    else
+      insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, centro_costo_id, exige_persona, activo, importe_libre, roles_habilitados)
+      values (v_org, p_codigo, btrim(p_nombre), p_naturaleza, p_serie, v_cc, p_exige_persona, p_activo, coalesce(p_importe_libre, true),
+              coalesce(p_roles::app.rol[], '{ADM,CON}'))
+      returning id into v_id;
+    end if;
+  exception
+    when invalid_text_representation then
+      raise exception 'rol desconocido en p_roles (ADM, CON o AUX)' using errcode = 'P0001';
+    when check_violation then
+      get stacked diagnostics v_cons = constraint_name;
+      if v_cons = 'concepto_roles_validos' then
+        raise exception 'p_roles debe ser una lista no vacía, sin nulos ni repetidos' using errcode = 'P0001';
+      elsif v_cons = 'concepto_aux_solo_venta' then
+        raise exception 'AUX solo se habilita en conceptos ingreso_libre, ingreso_restringido o material con importe_libre = false' using errcode = 'P0001';
+      end if;
+      raise;
+  end;
+  return v_id;
+end $$;
+
+
+
+-- ---------------------------------------------------------------- v_reglas: columna fondos al final; solo versiones no reemplazadas
+-- (el historial de revisiones está en la bitácora: UPDATE de regla_contable con reemplazada_en).
 -- Una sola agregación por línea, unida (no una subconsulta por fila). Con security_invoker la RLS de las tablas aplica al lector.
 create or replace view public.v_reglas with (security_invoker = true) as
   select r.id as regla_id, k.codigo as concepto, r.sentido, r.moneda, r.vigente_desde,
          r.vigente_desde = (select max(q.vigente_desde) from app.regla_contable q
-                            where q.org_id = r.org_id and q.concepto_id = r.concepto_id and q.sentido = r.sentido
+                            where q.org_id = r.org_id and q.concepto_id = r.concepto_id and q.sentido = r.sentido and q.reemplazada_en is null
                               and q.moneda is not distinct from r.moneda and q.vigente_desde <= h.hoy) as vigente,
          l.n, l.lado, l.cuenta_codigo, l.caja_ref, l.importe, l.con_persona, l.con_fondo,
          lf.fondos
@@ -505,4 +796,5 @@ create or replace view public.v_reglas with (security_invoker = true) as
   left join (select x.org_id, x.regla_linea_id,
                     jsonb_agg(jsonb_build_object('fondo', c.codigo, 'importe', x.importe) order by c.codigo) as fondos
              from app.regla_linea_fondo x join app.centro_costo c on c.org_id = x.org_id and c.id = x.centro_costo_id
-             group by x.org_id, x.regla_linea_id) lf on lf.org_id = l.org_id and lf.regla_linea_id = l.id;
+             group by x.org_id, x.regla_linea_id) lf on lf.org_id = l.org_id and lf.regla_linea_id = l.id
+  where r.reemplazada_en is null;

@@ -706,8 +706,9 @@ select matches(pg_temp.err($$select public.guardar_regla('HOJA', 'entrada', null
   '^P0001: la versión debe regir después del último asiento del concepto', 'una versión desde antes del último asiento se rechaza (RPC)');
 select matches(pg_temp.err($$insert into app.regla_contable (org_id, concepto_id, sentido, vigente_desde) select org_id, id, 'entrada', '2025-02-14' from app.concepto where codigo = 'HOJA'$$),
   '^P0001: la versión debe regir después del último asiento del concepto', 'ni el mismo día del último asiento (SQL directo)');
-select matches(pg_temp.err($$select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total"}]')$$),
-  '^P0001: la regla ya se usó en un asiento: es inmutable', 'una regla usada no se reemplaza');
+-- Una regla usada se revisa: la versión queda intacta (reemplazada) y los cobros nuevos usan la nueva, con la misma fecha.
+select lives_ok($$select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total"}]')$$,
+  'una regla usada se revisa');
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', null, '2025-03-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total","fondo":true}]')$$, 'versión nueva desde el 1-mar');
 select is((select count(*)::int from public.v_reglas where concepto = 'HOJA' and sentido = 'entrada' and moneda is null and vigente), 2,
@@ -715,7 +716,7 @@ select is((select count(*)::int from public.v_reglas where concepto = 'HOJA' and
 select is((select string_agg(distinct vigente_desde::text, ',') from public.v_reglas where concepto = 'HOJA' and sentido = 'entrada' and moneda is null and vigente), '2025-03-01', 'y es la nueva');
 insert into op values ('h3', pg_temp.ro('{"idempotency_key":"k-h3","sentido":"entrada","caja":"ING","fecha":"2025-02-20","lineas":[{"concepto":"HOJA","importe":90}]}'));
 insert into op values ('h4', pg_temp.ro('{"idempotency_key":"k-h4","sentido":"entrada","caja":"ING","fecha":"2025-03-05","lineas":[{"concepto":"HOJA","importe":90}]}'));
-select is(pg_temp.lineas(pg_temp.id('h3')), '11 D 90.00 | 41 H 90.00', 'una hoja de febrero usa la versión vieja');
+select is(pg_temp.lineas(pg_temp.id('h3')), '11 D 90.00 | 44 H 90.00', 'una hoja de febrero usa la versión revisada (los asientos anteriores no cambian)');
 select is(pg_temp.lineas(pg_temp.id('h4')), '11 D 90.00 | 44 H 90.00', 'una hoja de marzo usa la versión nueva');
 select isnt((select rl.regla_id from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.regla_linea rl on rl.id = l.regla_linea_id where a.operacion_id = pg_temp.id('h3') limit 1),
             (select rl.regla_id from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.regla_linea rl on rl.id = l.regla_linea_id where a.operacion_id = pg_temp.id('h4') limit 1),

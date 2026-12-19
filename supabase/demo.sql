@@ -143,11 +143,12 @@ where o.nombre = 'SMTT (desarrollo)'
   perform public.fijar_uso_concepto('hoja', 'HOJA');
   perform public.fijar_uso_concepto('ahorro', 'AHORRO');
   -- Fondos genéricos (si no existen) y reparto de la hoja: 57 + 18 + 3 + 6 + 6 = 90, la tarifa ficticia (CC-01).
+  -- Con códigos propios de la demo: no chocan con fondos que alguien creó desde la pantalla.
   perform public.guardar_centro_costo(f.c, f.n, make_date(v_anio, 1, 1))
-  from (values ('ADM', 'Administración'), ('PCA', 'Pro-Canastón'), ('PDE', 'Pro-Deporte'), ('PFE', 'Pro-Festividad'), ('FAS', 'FAS')) f (c, n)
+  from (values ('DEMO-ADM', 'Administración'), ('DEMO-PCA', 'Pro-Canastón'), ('DEMO-PDE', 'Pro-Deporte'), ('DEMO-PFE', 'Pro-Festividad'), ('DEMO-FAS', 'FAS')) f (c, n)
   where not exists (select 1 from app.centro_costo c where c.org_id = v_org and c.codigo = f.c);
   perform public.guardar_regla('HOJA', 'entrada', null, make_date(v_anio, 1, 1),
-    '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":57},{"fondo":"PCA","importe":18},{"fondo":"PDE","importe":3},{"fondo":"PFE","importe":6},{"fondo":"FAS","importe":6}]}]');
+    '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"DEMO-ADM","importe":57},{"fondo":"DEMO-PCA","importe":18},{"fondo":"DEMO-PDE","importe":3},{"fondo":"DEMO-PFE","importe":6},{"fondo":"DEMO-FAS","importe":6}]}]');
   perform public.guardar_regla('AHORRO', 'entrada', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
 
