@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { ErrorCampo } from "@/components/form-accion";
 import { diferencia } from "@/lib/conceptos";
 import { formatearBs, parsearMonto } from "@/lib/dinero";
@@ -15,6 +16,7 @@ export const cuadra = (valores: Record<string, string>, objetivo: number | null)
 export function Reparto({ fondos, valores, onCambio, objetivo }: {
   fondos: FondoOpcion[]; valores: Record<string, string>; onCambio: (codigo: string, v: string) => void; objetivo: number | null;
 }) {
+  const id = useId(); // dos repartos pueden estar en la misma página (precio y cuenta)
   const suma = sumaDe(valores);
   const ok = cuadra(valores, objetivo);
   return (
@@ -23,13 +25,13 @@ export function Reparto({ fondos, valores, onCambio, objetivo }: {
       <div className="cfg-reparto-filas">
         {fondos.map((f) => (
           <div key={f.codigo} className="field">
-            <label htmlFor={`rep-${f.codigo}`}>{f.codigo} <span className="hint">{f.nombre}</span></label>
-            <input id={`rep-${f.codigo}`} name={`rep.${f.codigo}`} className="input num" inputMode="decimal" autoComplete="off" placeholder="0,00"
-              value={valores[f.codigo] ?? ""} onChange={(e) => onCambio(f.codigo, e.target.value)} aria-describedby="rep-suma" />
+            <label htmlFor={`${id}-${f.codigo}`}>{f.codigo} <span className="hint">{f.nombre}</span></label>
+            <input id={`${id}-${f.codigo}`} name={`rep.${f.codigo}`} className="input num" inputMode="decimal" autoComplete="off" placeholder="0,00"
+              value={valores[f.codigo] ?? ""} onChange={(e) => onCambio(f.codigo, e.target.value)} aria-describedby={`${id}-suma`} />
           </div>
         ))}
       </div>
-      <p id="rep-suma" role="status" className={`cfg-suma${ok ? " cfg-suma-ok" : ""}`}>
+      <p id={`${id}-suma`} role="status" className={`cfg-suma${ok ? " cfg-suma-ok" : ""}`}>
         {Object.values(valores).filter((v) => (parsearMonto(v) ?? 0) > 0).length < 2 ? "Pon importes en al menos dos fondos. " : ""}{diferencia(suma, objetivo)}
       </p>
       <ErrorCampo name="reparto" />

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agruparReglas, diferencia, exigirReparto, faltas, leerReparto, reglaVigente, traducir, USOS, type Concepto, type LineaRegla } from "./conceptos.ts";
+import { agruparReglas, diferencia, precioEn, reglaEn, exigirReparto, faltas, leerReparto, reglaVigente, traducir, USOS, type Concepto, type LineaRegla } from "./conceptos.ts";
 import { Invalida } from "./socios-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
@@ -56,4 +56,20 @@ test("traducir: los mensajes técnicos de la base pasan a palabras de contabilid
   assert.equal(t("hay operaciones del concepto HOJA desde el 2026-12-19: x").campo, "precio");
   assert.equal(t("AUX solo se habilita en conceptos ingreso_libre").campo, "ventanilla");
   assert.equal(t("la cuenta 99 no existe en el plan de cuentas vigente").message, "la cuenta 99 no existe en el plan de cuentas vigente");
+});
+
+test("precioEn y reglaEn: lo que rige en la fecha elegida, no el de hoy", () => {
+  const t = [{ vigente_desde: "2028-01-01", precio: 100 }, { vigente_desde: "2027-01-01", precio: 90 }];
+  assert.equal(precioEn(t, "2026-12-31"), null);
+  assert.equal(precioEn(t, "2027-06-16"), 9000);
+  assert.equal(precioEn(t, "2028-01-01"), 10000);
+  const rs = agruparReglas([l({ regla_id: "a", vigente_desde: "2027-01-01" }), l({ regla_id: "b", vigente_desde: "2028-01-01" }), l({ regla_id: "c", vigente_desde: "2028-01-01", moneda: "USD" })]);
+  assert.equal(reglaEn(rs, "ingreso_libre", "2027-06-16")?.id, "a");
+  assert.equal(reglaEn(rs, "ingreso_libre", "2028-02-01")?.id, "b");
+  assert.equal(reglaEn(rs, "ingreso_libre", "2026-01-01"), undefined);
+});
+
+test("usos: la serie que numera cada uno", () => {
+  assert.equal(USOS.hoja.serie, "HR");
+  assert.equal(USOS.ahorro.serie, "AH");
 });

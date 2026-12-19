@@ -20,5 +20,5 @@ async function Cuerpo({ params }: { params: PageProps<"/configuracion/conceptos/
   const cod = decodeURIComponent((await params).codigo);
   const c = await concepto(cod);
   if (!c) notFound();
-  return <Pagina titulo={`${c.codigo} · ${c.nombre}`} hijo={async (rol) => <Ficha c={c} rol={rol} />} />;
+  return <Pagina titulo={`${c.codigo} · ${c.nombre}`} hijo={async (rol) => <Ficha c={c} rol={rol} />} volver={{ href: "/configuracion/conceptos", texto: "Conceptos" }} />;
 }

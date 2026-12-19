@@ -84,5 +84,7 @@ export async function cuentasImputables(): Promise<CuentaImputable[]> {
   const sb = await crearCliente();
   const plan = ok(await sb.from("v_planes").select("id").eq("estado", "vigente").limit(1)) as { id: string }[];
   if (!plan[0]) return [];
-  return ok(await sb.from("v_cuentas").select("codigo,nombre").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo"));
+  const deCaja = new Set((await cajas()).map((k) => k.cuenta_codigo)); // la cuenta de una caja no es de ingreso ni de gasto: la base la rechaza
+  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
+  return todas.filter((c) => !deCaja.has(c.codigo));
 }

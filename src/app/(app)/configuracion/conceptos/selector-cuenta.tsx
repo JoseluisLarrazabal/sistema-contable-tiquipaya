@@ -25,14 +25,14 @@ export function SelectorCuenta({ cuentas, inicial }: { cuentas: Cuenta[]; inicia
       <label htmlFor={`${id}i`}>Cuenta contable</label>
       <input
         id={`${id}i`} className="input" autoComplete="off" spellCheck={false} role="combobox" aria-expanded={abierto && coincide.length > 0} aria-controls={`${id}l`}
-        aria-autocomplete="list" aria-activedescendant={abierto && coincide[activa] ? `${id}o${activa}` : undefined} value={texto}
+        aria-autocomplete="list" data-campo="cuenta" aria-activedescendant={abierto && coincide[activa] ? `${id}o${activa}` : undefined} value={texto}
         aria-invalid={invalido || undefined} aria-describedby={`${id}a${invalido ? ` ${idError}` : ""}`} placeholder="Escribe el código o el nombre"
         onChange={(e) => { setTexto(e.target.value); setElegida(""); setAbierto(true); setActiva(0); }}
         onFocus={() => setAbierto(true)} onBlur={() => setAbierto(false)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setAbierto(true); setActiva((a) => Math.min(a + 1, coincide.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setActiva((a) => Math.max(a - 1, 0)); }
-          else if (e.key === "Enter" && abierto && coincide[activa]) { e.preventDefault(); elegir(coincide[activa]); }
+          else if (e.key === "Enter" && abierto && q && coincide[activa]) { e.preventDefault(); elegir(coincide[activa]); }
           else if (e.key === "Escape") setAbierto(false);
         }}
       />

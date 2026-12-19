@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
 import type { Rol } from "@/lib/menu";
-import { agruparReglas, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, type Concepto } from "@/lib/conceptos";
+import { agruparReglas, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, sentidoDe, USOS, centavos, type Concepto } from "@/lib/conceptos";
 import { formatearFecha } from "@/lib/buscar";
 import { formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
@@ -28,8 +28,8 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
           <p className="hint cfg-alerta">Primero configura las <Link href="/configuracion/series">series de recibos</Link>: cada concepto numera sus recibos con una serie.</p>
         ) : (
           <FormAccion accion={guardarConcepto} boton={c ? "Guardar concepto" : "Crear concepto"}>
-            {c ? <><input type="hidden" name="codigo" value={c.codigo} /><p className="num cfg-codigo"><b>Código {c.codigo}</b></p></>
-              : <Campo id="codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} ayuda="Letras y números, sin espacios. No se puede cambiar después." />}
+            {c ? <><input type="hidden" name="codigo" value={c.codigo} /><div className="field"><span className="etq-campo">Código</span><p className="num cfg-codigo"><b>{c.codigo}</b></p></div></>
+              : <><input type="hidden" name="nuevo" value="si" /><Campo id="codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} ayuda="Letras y números, sin espacios. No se puede cambiar después." /></>}
             <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={80} defaultValue={c?.nombre} />
             <div className="field">
               <label htmlFor="naturaleza">Tipo de concepto</label>
@@ -40,7 +40,8 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
             </div>
             <div className="field">
               <label htmlFor="serie">Serie de los recibos</label>
-              <select id="serie" name="serie" className="input" defaultValue={c?.serie ?? opcionesSerie[0].codigo}>
+              <select id="serie" name="serie" className="input" required defaultValue={c?.serie ?? ""}>
+                <option value="" disabled>Elige la serie…</option>
                 {opcionesSerie.map((s) => <option key={s.codigo} value={s.codigo}>{s.codigo} · {s.nombre}</option>)}
               </select>
               <ErrorCampo name="serie" />
@@ -57,6 +58,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
               <label htmlFor="fondo">Fondo habitual (opcional)</label>
               <select id="fondo" name="fondo" className="input" defaultValue={c?.fondo ?? ""}>
                 <option value="">Ninguno</option>
+                {c?.fondo && !vigentes.some((f) => f.codigo === c.fondo) && <option value={c.fondo}>{c.fondo} (cerrado)</option>}
                 {vigentes.map((f) => <option key={f.id} value={f.codigo}>{f.codigo} · {f.nombre}</option>)}
               </select>
             </div>
@@ -67,6 +69,9 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
             <div className="field cfg-confirma"><label><input type="checkbox" name="estable" value="si" defaultChecked={c?.precio_estable} /> Precio estable</label>
               <span className="hint">Cambiar su precio pide una confirmación aparte.</span></div>
           </FormAccion>
+        )}
+        {c?.uso && USOS[c.uso]?.serie && USOS[c.uso].serie !== c.serie && (
+          <p className="hint cfg-alerta" role="status">El uso «{USOS[c.uso].etiqueta}» numera sus recibos con la serie {USOS[c.uso].serie}, y este concepto usa la serie {c.serie}.</p>
         )}
       </div>
       {c ? <Resto c={c} rol={rol} hoy={hoy} vigentes={vigentes} /> : <p className="hint">Al crear el concepto podrás poner su precio, su cuenta contable y su uso.</p>}
@@ -80,7 +85,11 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
   const regla = reglaVigente(versiones, c.naturaleza);
   const rep = regla ? repartoDe(regla) : null;
   const fondosOp = vigentes.map((f) => ({ codigo: f.codigo, nombre: f.nombre }));
-  const valores = (r: { fondo: string; importe: number }[] | null) => Object.fromEntries((r ?? []).map((x) => [x.fondo, String(x.importe).replace(".", ",")]));
+  const valores = (r: { fondo: string; importe: number }[] | null | undefined) => Object.fromEntries((r ?? []).map((x) => [x.fondo, String(x.importe).replace(".", ",")]));
+  // Las reglas de cobro en Bs, de la más reciente a la más antigua (a igual fecha, la de moneda propia primero), con su reparto en texto.
+  const reglasEntrada = versiones.filter((v) => v.sentido === sentidoDe(c.naturaleza) && (v.moneda === null || v.moneda === "BOB"))
+    .sort((a, b) => b.desde.localeCompare(a.desde) || Number(b.moneda === "BOB") - Number(a.moneda === "BOB"))
+    .map((v) => ({ desde: v.desde, reparto: repartoDe(v) ? valores(repartoDe(v)) : null }));
   const simple = NATURALEZAS[c.naturaleza]?.simple;
   const lineasRegla = regla?.lineas.length ?? 0;
   const usosPosibles = Object.entries(USOS).filter(([, u]) => u.aplica(c));
@@ -92,8 +101,8 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           <p>{c.precio_vigente !== null ? <>Hoy cobra <b className="num">{bs(c.precio_vigente)}</b>.</> : <b className="cfg-alerta">Todavía no tiene precio.</b>}</p>
           {rol === "CON" ? (
             <FormPrecio
-              key={`${c.precio_vigente}|${rep ? JSON.stringify(rep) : ""}`} accion={guardarPrecio} concepto={c.codigo} hoy={hoy} precioInicial={c.precio_vigente !== null ? String(c.precio_vigente).replace(".", ",") : ""}
-              fondos={rep ? fondosOp : null} repartoInicial={valores(rep)} pideConfirmar={c.precio_estable && precios.length > 0}
+              accion={guardarPrecio} concepto={c.codigo} hoy={hoy} precioInicial={c.precio_vigente !== null ? String(c.precio_vigente).replace(".", ",") : ""}
+              fondos={fondosOp} reglas={reglasEntrada} pideConfirmar={c.precio_estable && precios.length > 0}
             />
           ) : <p className="hint">Solo Contabilidad cambia los precios. Aquí puedes verlos.</p>}
           {precios.length > 0 && (
@@ -120,10 +129,10 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
             <p>{regla ? <>Hoy {c.naturaleza === "egreso" ? "paga" : "cobra"} con la cuenta <b className="num">{cuentaDe(regla)}</b>
               {" "}({cuentas.find((x) => x.codigo === cuentaDe(regla))?.nombre ?? "cuenta que ya no está disponible"}).</> : <b className="cfg-alerta">Todavía no tiene cuenta.</b>}</p>
             <FormCuenta
-              key={regla?.id ?? "nueva"} accion={guardarCuenta} concepto={c.codigo} cuentas={cuentas} cuentaInicial={regla ? cuentaDe(regla) : null}
+              accion={guardarCuenta} concepto={c.codigo} cuentas={cuentas} cuentaInicial={regla ? cuentaDe(regla) : null}
               personaInicial={!!regla?.lineas.some((l) => l.con_persona)} fondos={fondosOp} hoy={hoy} puedeRepartir={c.naturaleza !== "egreso" && !c.importe_libre}
               modoInicial={rep ? "reparto" : regla?.lineas.some((l) => l.con_fondo) ? "operacion" : "ninguno"} repartoInicial={valores(rep)}
-              objetivo={c.precio_vigente === null ? null : Math.round(c.precio_vigente * 100)}
+              precios={precios.map((t) => ({ desde: t.vigente_desde, centavos: centavos(t.precio) }))}
             />
           </>
         )}
@@ -152,6 +161,9 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
                 {usosPosibles.map(([k, u]) => <option key={k} value={k}>{u.etiqueta}</option>)}
               </select>
               <ErrorCampo name="uso" />
+              {usosPosibles.some(([, u]) => u.serie && u.serie !== c.serie) && (
+                <span className="hint cfg-alerta">{usosPosibles.filter(([, u]) => u.serie && u.serie !== c.serie).map(([, u]) => `«${u.etiqueta}» numera con la serie ${u.serie}`).join("; ")}, y este concepto usa la serie {c.serie}: cámbiala arriba.</span>
+              )}
               <span className="hint">{c.uso ? `Hoy es el concepto de «${USOS[c.uso]?.etiqueta ?? c.uso}».` : "Si otro concepto ya tiene el uso, lo pierde."}</span>
             </div>
           </FormAccion>

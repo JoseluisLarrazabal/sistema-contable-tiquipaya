@@ -32,14 +32,15 @@ export const VENDIBLES = ["ingreso_libre", "ingreso_restringido", "material"]; /
 export const SOLO_LIBRES = ["egreso", "traspaso"]; // salen dinero: el importe lo pone quien paga, no hay tarifa
 
 // Única lista de usos de un concepto, para ampliarla (nivelación, frecuencias) sin tocar las pantallas. La base los valida de nuevo (concepto_uso_*).
-export type Uso = { etiqueta: string; aplica: (c: Pick<Concepto, "naturaleza" | "importe_libre">) => boolean; requisito: string };
+export type Uso = { etiqueta: string; serie?: string; aplica: (c: Pick<Concepto, "naturaleza" | "importe_libre">) => boolean; requisito: string };
 export const USOS: Record<string, Uso> = {
   hoja: {
     etiqueta: "Hoja de ruta",
+    serie: "HR",
     aplica: (c) => (c.naturaleza === "ingreso_libre" || c.naturaleza === "ingreso_restringido") && !c.importe_libre,
     requisito: "un ingreso con precio fijo",
   },
-  ahorro: { etiqueta: "Ahorro", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
+  ahorro: { etiqueta: "Ahorro", serie: "AH", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
 };
 
 export const sentidoDe = (naturaleza: string): "entrada" | "salida" => (naturaleza === "egreso" ? "salida" : "entrada");
@@ -59,6 +60,17 @@ export function agruparReglas(lineas: LineaRegla[]): Regla[] {
 export function reglaVigente(reglas: Regla[], naturaleza: string): Regla | undefined {
   const s = sentidoDe(naturaleza);
   const c = reglas.filter((r) => r.vigente && r.sentido === s && (r.moneda === null || r.moneda === "BOB"));
+  return c.find((r) => r.moneda === "BOB") ?? c[0];
+}
+
+// Lo que rige en una fecha (no solo hoy): el precio, en centavos, y la regla de cobro en Bs, como las elige la base.
+export function precioEn(tarifas: { vigente_desde: string; precio: number }[], fecha: string): number | null {
+  const t = tarifas.filter((x) => x.vigente_desde <= fecha).sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))[0];
+  return t ? centavos(t.precio) : null;
+}
+export function reglaEn(reglas: Regla[], naturaleza: string, fecha: string): Regla | undefined {
+  const s = sentidoDe(naturaleza);
+  const c = reglas.filter((r) => r.sentido === s && (r.moneda === null || r.moneda === "BOB") && r.desde <= fecha).sort((a, b) => b.desde.localeCompare(a.desde));
   return c.find((r) => r.moneda === "BOB") ?? c[0];
 }
 
@@ -108,6 +120,7 @@ export function traducir(e: Invalida, campo: string): Invalida {
   if (/regir después del último asiento|cubriría asientos/.test(m)) return new Invalida("Ya hay asientos contables desde esa fecha. Elige una fecha posterior al último cobro (por ejemplo, mañana).", campo);
   if (/AUX solo se habilita/.test(m)) return new Invalida("La ventanilla solo cobra ingresos o materiales con precio fijo. Quita la ventanilla o cambia a precio fijo.", "ventanilla");
   if (/importe libre no puede repartir/.test(m)) return new Invalida("Este concepto reparte entre fondos: necesita precio fijo.", "cobro");
+  if (/ya tiene precio: solo Contabilidad/.test(m)) return new Invalida("Este concepto ya tiene precio: solo Contabilidad pasa su cobro a importe libre o le quita el precio estable.", "cobro");
   if (/tiene operaciones: su naturaleza no cambia/.test(m)) return new Invalida("Este concepto ya tiene cobros: no se puede cambiar su tipo.", "naturaleza");
   if (/reparte por fondo: indica el reparto/.test(m)) return new Invalida("La cuenta de este concepto reparte entre fondos: recarga la página para ver el reparto y vuelve a guardar.", "reparto");
   return new Invalida(m, e.campo ?? campo);
