@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
@@ -11,20 +11,17 @@ import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dine
 import { validarEgreso, VACIA, type EntradaEgreso } from "@/lib/egresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { imprimirRecibos } from "../cobrar/acciones";
+import { INICIAL, siguiente } from "@/lib/egreso-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/egreso-pendiente";
-import { consultarEgreso, leerEgresos, registrarEgreso, type Egreso, type Previo } from "./acciones";
+import { consultarEgreso, leerEgresos, registrarEgreso, type Egreso } from "./acciones";
 
 export type Caja = { codigo: string; nombre: string; saldo: number };
 export type Concepto = { codigo: string; nombre: string; fondo: string | null };
 export type Fondo = { codigo: string; nombre: string };
 export type Fila = { operacion_id: string; serie: string; numero: number; beneficiario: string | null; concepto: string; total: number | string; anulado: boolean; created_at: string };
 
-// pendiente: la respuesta se perdió y no sabemos si el servidor registró el egreso; la clave se conserva (también en sessionStorage, para sobrevivir a
-// una recarga) y todo queda bloqueado hasta preguntar al servidor por esa clave.
-type Fase = "edicion" | "enviando" | "pendiente" | "hecho";
-// Qué respondió la consulta de la clave: revisando, no registrado (seguro), sin respuesta, o hay que volver a entrar (sesión o permiso).
-type Consulta = "revisando" | "no_registrado" | "sin_respuesta" | "entrar";
-type Falla = { texto: string; campo?: string; sesion?: boolean };
+// Las fases y sus transiciones viven en src/lib/egreso-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
+// registró el egreso; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 const numero = (n: number) => String(n).padStart(6, "0");
@@ -39,11 +36,12 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
   const [f, setF] = useState<EntradaEgreso>({ ...VACIA, caja: cajas[0]?.codigo ?? "" });
   const [modo, setModo] = useState<"libre" | "persona">("libre");
   const [persona, setPersona] = useState<{ nombre: string; codigo: string } | null>(null);
-  const [fase, setFase] = useState<Fase>("edicion");
-  const [falla, setFalla] = useState<Falla | null>(null);
-  const [dup, setDup] = useState<Previo | null>(null);
-  const [consulta, setConsulta] = useState<Consulta>("revisando");
-  const [hecho, setHecho] = useState<Egreso | null>(null);
+  const [est, dispatch] = useReducer(siguiente, INICIAL);
+  const fase = est.fase;
+  const falla = est.fase === "edicion" || est.fase === "pendiente" ? est.falla : null;
+  const dup = est.fase === "edicion" ? est.dup : null;
+  const consulta = est.fase === "pendiente" ? est.consulta : null;
+  const hecho = est.fase === "hecho" ? est.egreso : null;
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [errImp, setErrImp] = useState("");
@@ -54,20 +52,22 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
   const buscador = useRef<ControlBusqueda>(null);
   const foco = useRef<string | null>(null); // id a enfocar después del próximo render (antes el campo puede seguir deshabilitado o no existir)
 
-  const caja = cajas.find((c) => c.codigo === f.caja);
+  // La caja elegida, o la primera si aún no hay una (la primera lectura pudo fallar) o ya no existe: lo que muestra el selector es lo que se envía.
+  const cajaSel = cajas.some((c) => c.codigo === f.caja) ? f.caja : (cajas[0]?.codigo ?? "");
+  const fe = { ...f, caja: cajaSel };
+  const caja = cajas.find((c) => c.codigo === cajaSel);
   const saldo = caja ? aCentavos(caja.saldo) : 0;
-  const v = validarEgreso(f);
+  const v = validarEgreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(f.importe);
   const falta = importe !== null && importe > saldo;
   // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
   const fondoConcepto = conceptos.find((c) => c.codigo === f.concepto)?.fondo ?? null;
   const fondoVigente = fondoConcepto !== null && fondos.some((x) => x.codigo === fondoConcepto);
-  const editable = fase === "edicion";
+  const editable = est.fase === "edicion" && !est.recargando;
 
   function poner(cambio: Partial<EntradaEgreso>) {
     clave.current = null; // otros datos = otro egreso
-    setFalla(null);
-    setDup(null);
+    dispatch({ t: "edita" });
     setF((a) => ({ ...a, ...cambio }));
   }
 
@@ -110,88 +110,75 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
     }
   }
 
-  // Al montar (y cuando Next vuelve a mostrar esta pantalla oculta): datos frescos, y si quedó un envío sin respuesta de este usuario, a preguntar por su clave.
-  /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador: no se puede leer al renderizar sin romper la hidratación */
-  useEffect(() => {
-    void refrescar();
-    if (clave.current) return; // ya hay un egreso en curso en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), usuario);
-    if (!p) return;
-    clave.current = p.clave;
-    aceptado.current = p.aceptado;
-    setF(p.entrada);
-    setModo(p.entrada.persona ? "persona" : "libre");
-    setPersona(p.persona);
-    setFase("pendiente");
-    setFalla({ texto: "Esta pantalla se cerró o se recargó mientras se guardaba un egreso. Se comprueba si quedó registrado." });
-    foco.current = "eg-reintentar";
-    void consultar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
   async function enviar(aceptar: boolean) {
     if (enVuelo.current || (fase !== "edicion" && fase !== "pendiente")) return;
-    const val = validarEgreso(f);
+    const val = validarEgreso(fe);
     if (!val.ok) {
-      setFalla({ texto: val.error, campo: val.campo });
+      dispatch({ t: "falla", falla: { texto: val.error, campo: val.campo } });
       pedirFoco(val.campo);
       return;
     }
-    if (fondoConcepto && !f.fondo) {
-      setFalla({ texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo.`, campo: "fondo" });
+    if (fondoConcepto && !fe.fondo) {
+      dispatch({ t: "falla", falla: { texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo.`, campo: "fondo" } });
       pedirFoco("fondo");
       return;
     }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     aceptado.current = aceptar;
-    setFase("enviando");
-    setFalla(null);
-    setDup(null);
+    dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
-    guardarPendiente(almacenDeSesion(), { usuario, clave: clave.current, entrada: f, aceptado: aceptar, persona });
+    guardarPendiente(almacenDeSesion(), { usuario, clave: clave.current, entrada: fe, aceptado: aceptar, persona });
     let r;
     try {
-      r = await registrarEgreso(clave.current, f, aceptar);
+      r = await registrarEgreso(clave.current, fe, aceptar);
     } catch (e) {
       enVuelo.current = false;
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar, no es un corte de red
       return sinRespuesta("No hay respuesta del servidor.");
     }
-    enVuelo.current = false;
-    if (r.ok) return registrado(r.egreso);
-    if (r.motivo === "servicio") return sinRespuesta("El servicio no respondió.");
+    if (r.ok) {
+      enVuelo.current = false;
+      return registrado(r.egreso);
+    }
+    if (r.motivo === "servicio") {
+      enVuelo.current = false;
+      return sinRespuesta("El servicio no respondió.");
+    }
     if (desdePendiente && (r.motivo === "sesion" || r.motivo === "permiso")) {
       // El envío anterior pudo haberse registrado: no se descarta nada; se vuelve a entrar y la pantalla lo comprueba con la misma clave.
-      setFase("pendiente");
-      setConsulta("entrar");
-      setFalla({ texto: r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso. El egreso puede haberse registrado: al volver a entrar, esta pantalla lo comprueba." : "Tu cuenta ya no tiene permiso para este egreso. Puede haberse registrado: entra con otra cuenta o pide permiso, y esta pantalla lo comprueba.", sesion: true });
+      enVuelo.current = false;
+      dispatch({ t: "sin_respuesta", falla: { texto: r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso. El egreso puede haberse registrado: al volver a entrar, esta pantalla lo comprueba." : "Tu cuenta ya no tiene permiso para este egreso. Puede haberse registrado: entra con otra cuenta o pide permiso, y esta pantalla lo comprueba.", sesion: true } });
+      dispatch({ t: "consulta", consulta: "entrar" });
       return;
     }
     borrarPendiente(almacenDeSesion()); // el servidor respondió: este envío no se registró
-    setFase("edicion");
     if (r.motivo === "duplicado") {
-      setDup(r.previo);
+      enVuelo.current = false;
+      dispatch({ t: "duplicado", previo: r.previo });
       foco.current = "eg-dup";
       return;
     }
     const campo = r.motivo === "entrada" ? r.campo : undefined;
-    if (r.motivo === "sesion") setFalla({ texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true });
-    else if (r.motivo === "recargar") {
-      setFalla({ texto: "El fondo de este concepto cambió. Ya se cargaron los datos nuevos: revisa el fondo y vuelve a registrar.", campo: "fondo" });
+    if (r.motivo === "recargar") {
+      // El formulario queda bloqueado hasta terminar de releer: así lo que llega no pisa lo que la persona esté cambiando.
+      dispatch({ t: "rechazado", recargando: true, falla: { texto: "El fondo de este concepto cambió. Ya se cargaron los datos nuevos: revisa el fondo y vuelve a registrar.", campo: "fondo" } });
+      const n = await refrescar();
+      const fc = n?.conceptos.find((c) => c.codigo === f.concepto)?.fondo;
+      if (fc && !f.fondo && n?.fondos.some((x) => x.codigo === fc)) {
+        clave.current = null;
+        setF((a) => ({ ...a, fondo: fc }));
+      }
+      enVuelo.current = false;
       pedirFoco("fondo");
-      void refrescar().then((n) => {
-        const fc = n?.conceptos.find((c) => c.codigo === f.concepto)?.fondo;
-        if (fc && !f.fondo && n?.fondos.some((x) => x.codigo === fc)) {
-          clave.current = null;
-          setF((a) => ({ ...a, fondo: fc }));
-        }
-      });
+      dispatch({ t: "recargada" });
       return;
-    } else {
-      setFalla({ texto: r.mensaje ?? "No se pudo registrar el egreso.", campo });
+    }
+    enVuelo.current = false;
+    if (r.motivo === "sesion") dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true } });
+    else {
+      dispatch({ t: "rechazado", falla: { texto: r.mensaje ?? "No se pudo registrar el egreso.", campo } });
       pedirFoco(campo);
     }
     if (r.motivo === "negocio") void refrescar(); // el saldo pudo cambiar en otro puesto
@@ -199,15 +186,12 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
 
   function registrado(egreso: Egreso) {
     borrarPendiente(almacenDeSesion());
-    setHecho(egreso);
-    setFalla(null);
-    setFase("hecho");
+    dispatch({ t: "registrado", egreso });
     void refrescar(); // saldo de la caja y lista de hoy
   }
 
   function sinRespuesta(texto: string) {
-    setFase("pendiente");
-    setFalla({ texto: `${texto} El egreso puede haberse registrado.` });
+    dispatch({ t: "sin_respuesta", falla: { texto: `${texto} El egreso puede haberse registrado.` } });
     foco.current = "eg-reintentar";
     void consultar();
   }
@@ -215,44 +199,62 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
   // Pregunta al servidor por la clave (espera si el envío sigue en curso). Solo «no registrado» permite descartar: sin respuesta no se sabe nada.
   async function consultar() {
     if (!clave.current) return;
-    setConsulta("revisando");
+    dispatch({ t: "consultando" });
     try {
       const r = await consultarEgreso(clave.current);
       if (!r.ok) {
-        setConsulta(r.motivo === "sesion" ? "entrar" : "sin_respuesta");
-        if (r.motivo === "sesion") setFalla({ texto: "Tu sesión terminó o tu cuenta ya no tiene acceso. El egreso puede haberse registrado: al volver a entrar, esta pantalla lo comprueba.", sesion: true });
+        if (r.motivo === "sesion") dispatch({ t: "consulta", consulta: "entrar", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso. El egreso puede haberse registrado: al volver a entrar, esta pantalla lo comprueba.", sesion: true } });
+        else dispatch({ t: "consulta", consulta: "sin_respuesta" });
       } else if (r.egreso) registrado(r.egreso);
-      else {
-        setConsulta("no_registrado");
-        setFalla(null); // el aviso de «puede haberse registrado» ya no aplica: el servidor dijo que no
-      }
+      else dispatch({ t: "consulta", consulta: "no_registrado" });
     } catch (e) {
       unstable_rethrow(e);
-      setConsulta("sin_respuesta");
+      dispatch({ t: "consulta", consulta: "sin_respuesta" });
     }
   }
 
   function descartar() {
     borrarPendiente(almacenDeSesion());
     clave.current = null;
-    setFalla(null);
-    setFase("edicion");
+    dispatch({ t: "descarta" });
     foco.current = "eg-importe";
   }
 
   function nuevo() {
     borrarPendiente(almacenDeSesion());
     clave.current = null;
-    setHecho(null);
-    setFalla(null);
+    dispatch({ t: "nuevo" });
     setErrImp("");
-    setF({ ...VACIA, caja: f.caja });
+    setF({ ...VACIA, caja: cajaSel });
     setModo("libre");
     setPersona(null);
-    setFase("edicion");
     buscador.current?.limpiar();
     foco.current = "eg-concepto"; // el selector sigue deshabilitado hasta el próximo render
   }
+
+  // Al montar (y cuando Next vuelve a mostrar esta pantalla oculta): datos frescos; con un envío sin respuesta, a preguntar por su clave; y si la pantalla
+  // es nueva y quedó un envío guardado de este usuario, se restaura.
+  /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador: no se puede leer al renderizar sin romper la hidratación */
+  useEffect(() => {
+    void refrescar();
+    if (est.fase === "pendiente") {
+      void consultar();
+      return;
+    }
+    if (clave.current) return; // un envío en curso o un egreso ya hecho en esta pantalla
+    const p = leerPendiente(almacenDeSesion(), usuario);
+    if (!p) return;
+    clave.current = p.clave;
+    aceptado.current = p.aceptado;
+    setF(p.entrada);
+    setModo(p.entrada.persona ? "persona" : "libre");
+    setPersona(p.persona);
+    dispatch({ t: "restaura", falla: { texto: "Esta pantalla se cerró o se recargó mientras se guardaba un egreso. Se comprueba si quedó registrado." } });
+    foco.current = "eg-reintentar";
+    void consultar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Igual que /cobrar: se registra en el servidor antes de abrir el diálogo; si se cancela, la siguiente impresión sale como COPIA.
   async function imprimir(id: string) {
@@ -293,7 +295,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
         <div className="frm-campos eg-fila4">
           <div className="field">
             <label htmlFor="eg-caja">Caja</label>
-            <select id="eg-caja" name="caja" className="input" value={f.caja} disabled={!editable} aria-invalid={err("caja")} aria-describedby={desc("caja")} onChange={(e) => poner({ caja: e.target.value })}>
+            <select id="eg-caja" name="caja" className="input" value={cajaSel} disabled={!editable} aria-invalid={err("caja")} aria-describedby={desc("caja")} onChange={(e) => poner({ caja: e.target.value })}>
               {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
             </select>
           </div>
@@ -393,7 +395,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
                   <Icono nombre="triangle-alert" />
                   <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{formatearBs(aCentavos(dup.total))}</b> a este beneficiario, con este concepto y en esta caja{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro pago?</span>
                   <button type="button" className="btn" onClick={() => void enviar(true)}>Registrar de todos modos</button>
-                  <button type="button" className="enlace" onClick={() => { setDup(null); foco.current = "eg-importe"; }}>Revisar los datos</button>
+                  <button type="button" className="enlace" onClick={() => { dispatch({ t: "descarta_aviso" }); foco.current = "eg-importe"; }}>Revisar los datos</button>
                 </div>
               )}
               <div className="err" role="alert" id="eg-falla" tabIndex={-1}>

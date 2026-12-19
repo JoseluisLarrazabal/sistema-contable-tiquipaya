@@ -3,13 +3,14 @@
 import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
 import { validarEgreso, type EntradaEgreso } from "@/lib/egresos-entrada";
+import type { Hecho, Previo } from "@/lib/egreso-estado";
 import { UUID } from "@/lib/socios-entrada";
 import { obtenerContexto } from "@/lib/sesion";
 import { leerTodo } from "./datos";
 import type { Caja, Concepto, Fila, Fondo } from "./egresos";
 
-export type Previo = { serie: string; numero: number; total: number; creado_por_email: string | null };
-export type Egreso = { operacion_id: string; serie: string; numero: number; total: number; anulado: boolean };
+export type { Previo };
+export type Egreso = Hecho;
 // servicio = no sabemos si se registró (corte entre el servidor web y la base): la pantalla conserva la clave y pide revisar.
 export type RespuestaEgreso =
   | { ok: true; egreso: Egreso }
