@@ -18,11 +18,15 @@ Una hoja de Bs 90 se registra como un solo ingreso y se reparte entre varios fon
 3. `generar_asiento` crea una línea por fondo, con la misma cuenta y el importe × cantidad. La suma tiene que ser igual al importe de la línea; si no, el asiento no se genera y la operación queda pendiente con un motivo claro. No se reescala en silencio: si cambia la tarifa, la contadora carga un reparto nuevo con la misma fecha.
 4. El reparto de la regla manda sobre el fondo por defecto del concepto.
 5. `v_reglas` muestra el reparto.
-6. Un asiento con reparto espera si hay cobros anteriores sin asiento bajo la misma versión de la regla. Así la regla sigue sin usarse y se puede reemplazar; al corregirla, `contabilizar_pendientes` los resuelve todos, en orden de fecha. El cobro nunca se frena.
+6. Una versión de regla ya usada se puede **revisar** en su misma fecha: la vieja queda intacta y marcada (`regla_contable.reemplazada_en`), y los asientos hechos siguen apuntando a ella. Los cobros pendientes y los nuevos usan la revisión. Así un reparto mal cargado siempre se puede corregir, y el cobro nunca se frena.
 7. No se puede repartir a un fondo cerrado o que todavía no rige, ni cerrar un fondo mientras una regla le reparte después de esa fecha: primero se crea una versión de la regla sin ese fondo.
 8. La cantidad de una línea con reparto tiene que ser entera.
 
-Límite aceptado: la espera del punto 6 no cubre dos cobros simultáneos de la misma regla en dos cajas distintas. Hoy hay una sola caja de ingresos en Bs. Si se agrega otra, hace falta un candado por concepto en `contabilizar_operacion`.
+**Cómo corregir cobros pendientes por un reparto que no suma:** revisar la regla con el importe que tenían esos cobros, llamar a `contabilizar_pendientes` y, si el precio actual es otro, volver a revisar o crear una versión con el reparto actual. La revisión rige también para los cobros nuevos mientras no se cambie.
+
+Un reparto solo vale para conceptos con tarifa, no para los de importe libre (egresos, traspasos).
+
+Menores registrados de la revisión, sin corregir: marcar una versión como reemplazada sin crear la nueva solo es posible por SQL directo como dueño de la base; una prueba de `95_operaciones` usa la misma cuenta en las dos versiones; `v_sf` sobra en `generar_asiento`.
 
 Pendiente para CFG-01b: guardar la tarifa y el reparto de la hoja en un solo paso, para que no puedan sumar distinto.
 

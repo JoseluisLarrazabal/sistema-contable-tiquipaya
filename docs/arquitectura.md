@@ -68,7 +68,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `cuenta` | código jerárquico del sistema actual, de 1, 2, 3, 5 o 7 dígitos (`1`, `11`, `111`, `11103`, `1110301`); el padre es el prefijo, nombre, padre, nivel, naturaleza (deudora/acreedora), clase (activo…gasto), `imputable`, `requiere_auxiliar`, moneda, activa |
 | `regla_contable` | evento/concepto × condiciones (moneda, medio de pago, caja) × versión × vigencia |
 | `regla_linea` | cuenta, lado (D/H), fórmula del importe (`total`, `costo`, `parte_ahorro`…), centro de costo, auxiliar (`persona`) |
-| `regla_linea_fondo` | reparto de una línea entre fondos: fondo e importe fijo por unidad (CC-01). Sale una línea de asiento por fondo; la suma tiene que ser igual al importe cobrado, o la operación queda pendiente con su motivo. Inmutable cuando la regla ya se usó |
+| `regla_linea_fondo` | reparto de una línea entre fondos: fondo e importe fijo por unidad (CC-01). Sale una línea de asiento por fondo; la suma tiene que ser igual al importe cobrado, o la operación queda pendiente con su motivo. Una regla usada no se edita: se revisa en su misma fecha, la vieja queda marcada con `reemplazada_en` y toda lectura de reglas ignora las reemplazadas |
 
 ### 3.3 Operaciones, comprobantes y asientos
 
