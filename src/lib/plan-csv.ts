@@ -45,7 +45,9 @@ export function leerPlan(texto: string): Lectura {
   });
   for (const c of OBLIGATORIAS) if (!cab.includes(c)) mal(1 + base, `falta la columna «${c}».`);
   if (total) return { filas: [], origen: [], errores, total, parcial: false };
-  if (reg.length - 1 > MAX_FILAS) throw new ArchivoInvalido(`El archivo tiene más de ${MAX_FILAS} filas: divídelo.`);
+  // Solo cuentan las filas con datos (Excel arrastra filas vacías). Cada importación reemplaza a la anterior: no se puede partir un plan en archivos.
+  const conDatos = reg.slice(1).filter((c) => c.some((x) => x.trim() !== "")).length;
+  if (conDatos > MAX_FILAS) throw new ArchivoInvalido(`El archivo tiene ${conDatos} filas con datos y un plan admite hasta ${MAX_FILAS} cuentas.`);
 
   const filas: FilaPlan[] = [], origen: number[] = [];
   for (let k = 1; k < reg.length && total < TOPE_ERRORES; k++) {

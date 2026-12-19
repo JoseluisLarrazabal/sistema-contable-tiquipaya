@@ -58,11 +58,11 @@ export type Propia = {
   cerrarOtras(): Promise<void>;
 };
 export async function cambiarClavePropia(p: Propia, rpc: Rpc, e: { actual: string; nueva: string }): Promise<string> {
+  // Primero se reserva el intento (queda en la bitácora y cuenta para el tope por hora, de forma atómica en la base). Si eso falla, no se comprueba
+  // nada: ni se revela si la contraseña actual era correcta ni se deja adivinar sin rastro.
+  await rpc("reservar_intento_clave", {});
   const v = await p.verificar(e.actual);
-  if (v === "rechazo") {
-    await rpc("registrar_cambio_clave", { p_exito: false }).catch(() => {});
-    throw new Invalida("La contraseña actual no es correcta.");
-  }
+  if (v === "rechazo") throw new Invalida("La contraseña actual no es correcta.");
   if (v === "incierto") throw new Invalida("No se pudo comprobar la contraseña actual (se cortó la conexión). Intenta de nuevo.");
   await rpc("registrar_cambio_clave", { p_exito: true });
   const r = await p.actualizar(e.nueva, e.actual);

@@ -21,6 +21,10 @@ const { data, error } = await sb.auth.admin.createUser({ email: correo.toLowerCa
 if (error || !data.user) salir(error?.code === "email_exists" ? "Ya existe una cuenta con ese correo. No se cambió nada." : `No se pudo crear la cuenta (${error?.code ?? error?.status ?? "sin código"}).`);
 
 const { error: e2 } = await sb.rpc("crear_adm_inicial", { p_nombre: org ?? null, p_user_id: data.user.id });
+if (e2 && !e2.code) {
+  // Sin código de Postgres no hubo respuesta de la base (red, plazo): puede que el ADM sí se haya creado. Borrar la cuenta lo dejaría roto.
+  salir(`No se pudo confirmar el resultado (${e2.message}). La cuenta ${correo} NO se borró. Prueba primero entrar en /entrar con ese correo: si entras, ya es el administrador; si no, vuelve a correr el script (te dirá que el correo ya existe) y pide ayuda a soporte.`);
+}
 if (e2) {
   // La base se negó (ya hay un ADM, falta el nombre de la organización…): la cuenta recién creada no sirve de nada y se borra.
   const { error: e3 } = await sb.auth.admin.deleteUser(data.user.id);

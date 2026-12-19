@@ -27,10 +27,12 @@ El primer administrador no se crea desde la interfaz. Con las migraciones aplica
 1. En el servidor, define en el entorno (no en la línea de comandos ni en el repositorio): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API; es la clave que salta la RLS: solo en el servidor, nunca con prefijo `NEXT_PUBLIC_`).
 2. Crea la organización y el primer ADM, con sus datos también por entorno:
    ```bash
-   ADM_CORREO=nombre@dominio.com ADM_CLAVE='una-clave-de-10-o-más' ORG_NOMBRE='Nombre del sindicato' \
-     node --env-file=.env.local scripts/crear-adm-inicial.mjs
+   read -rs -p 'Clave del ADM: ' ADM_CLAVE; echo      # no se muestra ni queda en el historial
+   export ADM_CLAVE ADM_CORREO=nombre@dominio.com ORG_NOMBRE='Nombre del sindicato'
+   node --env-file=.env.local scripts/crear-adm-inicial.mjs
+   unset ADM_CLAVE ADM_CORREO ORG_NOMBRE
    ```
-   `ORG_NOMBRE` solo hace falta si no existe ninguna organización. El script se niega si ya hay un ADM y no imprime ni la clave ni la URL. Después de entrar, cambia esa clave en «Cambiar mi contraseña» (enlace bajo tu nombre, abajo a la izquierda).
+   `ORG_NOMBRE` solo hace falta si no existe ninguna organización. El script se niega si ya hay un ADM y no imprime ni la clave ni la URL. Si dice que no pudo confirmar el resultado, no borra nada: prueba primero entrar en `/entrar` con ese correo. Después de entrar, cambia esa clave en «Cambiar mi contraseña» (enlace bajo tu nombre, abajo a la izquierda).
 3. Entra en `/entrar` y sigue la lista de `/configuracion`. Usuarios (solo ADM) y plan de cuentas (CON y ADM, desde un CSV; hay plantilla descargable) están ahí.
 4. Sin `SUPABASE_SERVICE_ROLE_KEY` el sistema funciona, pero no se pueden crear usuarios ni restablecer contraseñas (la pantalla lo avisa).
 5. Contraseñas: toda persona (AUX, CON, ADM) cambia la suya en «Cambiar mi contraseña»: pide la actual, la verifica en el servidor y cierra las demás sesiones (las ya emitidas siguen valiendo hasta que vence su token de acceso, hasta una hora). El sistema no obliga a cambiarla al primer ingreso: quien crea un usuario o restablece su clave conoce la temporal, así que hay que pedirle que la cambie (el aviso de alta lo dice). «Restablecer contraseña» (ADM) es solo para quien la olvidó. Cada cambio deja constancia en la bitácora, sin la contraseña. En Supabase alojado activa Authentication → Sign In / Providers → Email → «Secure password change»/«Require current password» (`require_current_password = true` en `config.jsonc` rige en local): así Auth también exige la actual aunque alguien salte la pantalla.

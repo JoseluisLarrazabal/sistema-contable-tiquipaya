@@ -1,5 +1,5 @@
 begin;
-select plan(62);
+select plan(71);
 
 -- ============================================================ fixture: A con ADM, CON, AUX y un usuario sin rol; B con ADM y AUX
 insert into auth.users (id, email) values
@@ -143,8 +143,18 @@ select is((select count(*)::int from public.v_bitacora where accion like 'CLAVE_
 select pg_temp.como('99999999-0000-0000-0000-000000000000');
 select throws_ok($$select public.registrar_cambio_clave(true)$$, '42501', null, 'sin membresía: 42501');
 select pg_temp.admb();
-select lives_ok($$select public.registrar_cambio_clave(true) from generate_series(1, 30)$$, '30 registros por hora son el tope');
-select throws_ok($$select public.registrar_cambio_clave(true)$$, 'P0001', 'demasiados cambios de contraseña seguidos: espera una hora', 'el 31 se frena');
+select lives_ok($$select public.registrar_cambio_clave(true) from generate_series(1, 40)$$, 'registrar el resultado no tiene tope (lo tiene reservar_intento_clave)');
+
+-- ============================================================ reservar_intento_clave: el intento queda registrado antes de comprobar nada
+select pg_temp.aux();
+select lives_ok($$select public.reservar_intento_clave()$$, 'AUX reserva un intento');
+select pg_temp.como('99999999-0000-0000-0000-000000000000');
+select throws_ok($$select public.reservar_intento_clave()$$, '42501', null, 'sin membresía: 42501');
+select pg_temp.con();
+select lives_ok($$select public.reservar_intento_clave() from generate_series(1, 30)$$, '30 intentos por hora');
+select throws_ok($$select public.reservar_intento_clave()$$, 'P0001', 'demasiados intentos de cambiar la contraseña: espera una hora', 'el 31 se rechaza antes de comprobar nada');
+select pg_temp.adm();
+select ok((select count(*) from public.v_bitacora where accion = 'CLAVE_PROPIA_INTENTO') >= 31, 'cada intento queda en la bitácora');
 select pg_temp.adm();
 
 -- ============================================================ sin_resolver_plan
@@ -155,19 +165,27 @@ select pg_temp.aux();
 select throws_ok($$select public.sin_resolver_plan('a1000000-0000-0000-0000-000000000001')$$, '42501', null, 'AUX: 42501');
 select pg_temp.adm();
 
--- ============================================================ importar_plan_cuentas_si: no pisa lo que otra persona hizo
+-- ============================================================ importar_plan_cuentas_si: no pisa lo que otra persona hizo (huella del contenido)
+select ok((select huella from public.huellas_planes() where plan_id = 'a1000000-0000-0000-0000-000000000001') ~ '^[0-9a-f]{32}$', 'huellas_planes da el hash del plan');
 select throws_ok($$select * from public.importar_plan_cuentas_si('a1000000-0000-0000-0000-000000000001',
-  '[{"codigo":"1","nombre":"Activo","naturaleza":"deudora","clase":"activo","imputable":false},{"codigo":"11","nombre":"Caja","naturaleza":"deudora","clase":"activo","imputable":true}]'::jsonb, true, 0)$$,
-  'P0001', 'otra persona cambió este borrador: ahora tiene 2 cuentas y tú viste 0. Recarga la página y revisa de nuevo.', 'aplicar con una vista vieja se rechaza');
+  '[{"codigo":"1","nombre":"Activo","naturaleza":"deudora","clase":"activo","imputable":false}]'::jsonb, true, 'vieja')$$,
+  'P0001', 'otra persona cambió este borrador mientras lo revisabas. Recarga la página y revisa de nuevo.', 'aplicar con una huella vieja se rechaza');
 select is((select count(*)::int from public.importar_plan_cuentas_si('a1000000-0000-0000-0000-000000000001',
-  '[{"codigo":"1","nombre":"Activo","naturaleza":"rara","clase":"activo","imputable":false}]'::jsonb, false, 0)), 1, 'revisar (sin aplicar) no exige la cantidad y devuelve los errores');
+  '[{"codigo":"1","nombre":"Activo","naturaleza":"rara","clase":"activo","imputable":false}]'::jsonb, false, '')), 1, 'revisar (sin aplicar) no exige la huella y devuelve los errores');
 select is((select count(*)::int from app.cuenta where plan_id = 'a1000000-0000-0000-0000-000000000001'), 2, 'el rechazo no tocó el borrador');
+select ok(set_config('t.h1', (select huella from public.huellas_planes() where plan_id = 'a1000000-0000-0000-0000-000000000001'), true) is not null, 'guardo la huella que vio la primera persona');
 select is((select count(*)::int from public.importar_plan_cuentas_si('a1000000-0000-0000-0000-000000000001',
-  '[{"codigo":"1","nombre":"Activo","naturaleza":"deudora","clase":"activo","imputable":false},{"codigo":"11","nombre":"Caja nueva","naturaleza":"deudora","clase":"activo","imputable":true},{"codigo":"12","nombre":"Banco","naturaleza":"deudora","clase":"activo","imputable":true}]'::jsonb, true, 2)), 0, 'con la cantidad vista aplica sin errores');
+  '[{"codigo":"1","nombre":"Activo","naturaleza":"deudora","clase":"activo","imputable":false},{"codigo":"11","nombre":"Caja nueva","naturaleza":"deudora","clase":"activo","imputable":true},{"codigo":"12","nombre":"Banco","naturaleza":"deudora","clase":"activo","imputable":true}]'::jsonb, true, current_setting('t.h1'))), 0, 'con la huella vista aplica sin errores');
 select is((select count(*)::int from public.v_cuentas where plan_id = 'a1000000-0000-0000-0000-000000000001'), 3, 'y reemplaza las cuentas');
-select throws_ok($$select * from public.importar_plan_cuentas_si('b1000000-0000-0000-0000-000000000001', '[]'::jsonb, false, 0)$$, 'P0002', 'plan de cuentas no encontrado', 'plan de otra organización: P0002');
+select ok((select huella from public.huellas_planes() where plan_id = 'a1000000-0000-0000-0000-000000000001') <> current_setting('t.h1'), 'la huella cambió');
+-- Otro archivo con la MISMA cantidad de filas: con la huella vieja se rechaza (comparar solo el conteo lo dejaba pasar).
+select throws_ok($$select * from public.importar_plan_cuentas_si('a1000000-0000-0000-0000-000000000001',
+  '[{"codigo":"1","nombre":"Otro","naturaleza":"deudora","clase":"activo","imputable":false},{"codigo":"11","nombre":"Caja","naturaleza":"deudora","clase":"activo","imputable":true},{"codigo":"12","nombre":"Banco","naturaleza":"deudora","clase":"activo","imputable":true}]'::jsonb, true, current_setting('t.h1'))$$,
+  'P0001', 'otra persona cambió este borrador mientras lo revisabas. Recarga la página y revisa de nuevo.', 'mismas filas, distinto contenido: se rechaza');
+select throws_ok($$select * from public.importar_plan_cuentas_si('b1000000-0000-0000-0000-000000000001', '[]'::jsonb, false, '')$$, 'P0002', 'plan de cuentas no encontrado', 'plan de otra organización: P0002');
 select pg_temp.aux();
-select throws_ok($$select * from public.importar_plan_cuentas_si('a1000000-0000-0000-0000-000000000001', '[]'::jsonb, false, 0)$$, '42501', null, 'AUX: 42501');
+select throws_ok($$select * from public.importar_plan_cuentas_si('a1000000-0000-0000-0000-000000000001', '[]'::jsonb, false, '')$$, '42501', null, 'AUX: 42501');
+select throws_ok($$select * from public.huellas_planes()$$, '42501', null, 'AUX: huellas_planes 42501');
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select throws_ok($$select * from public.listar_usuarios()$$, '42501', null, 'anon: 42501');

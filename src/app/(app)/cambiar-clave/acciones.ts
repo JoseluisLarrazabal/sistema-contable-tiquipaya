@@ -13,8 +13,8 @@ const accion = crearAccion("clave", "/cambiar-clave", "AUX", "CON", "ADM");
 // con un cliente aparte que no guarda sesión: iniciar sesión con ella prueba que es la correcta sin tocar las cookies de esta persona.
 export const cambiarMiClave = accion(async (f, rpc) => {
   const e = claveNueva(f, "actual", "nueva", "repetida");
-  const sb = await crearCliente();
-  const { data } = await sb.auth.getClaims();
+  // Cada llamada a Auth con su propio cliente (y su plazo de 8 s): si una agota el plazo, la siguiente no sale ya abortada.
+  const { data } = await (await crearCliente()).auth.getClaims();
   const correo = data?.claims?.email;
   if (!correo) throw new Invalida("Tu sesión terminó. Sal y vuelve a entrar.");
   const p: Propia = {
@@ -29,11 +29,11 @@ export const cambiarMiClave = accion(async (f, rpc) => {
       return s.session ? "ok" : "incierto";
     },
     async actualizar(nueva, actual) {
-      const { error } = await sb.auth.updateUser({ password: nueva, current_password: actual });
+      const { error } = await (await crearCliente()).auth.updateUser({ password: nueva, current_password: actual });
       return clasificar(error);
     },
     async cerrarOtras() {
-      await sb.auth.signOut({ scope: "others" });
+      await (await crearCliente()).auth.signOut({ scope: "others" });
     },
   };
   return { ok: await cambiarClavePropia(p, rpc, e) };

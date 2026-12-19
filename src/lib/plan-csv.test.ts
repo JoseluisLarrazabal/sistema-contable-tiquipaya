@@ -43,7 +43,7 @@ test("comillas rotas, archivo vacío y demasiadas filas lanzan ArchivoInvalido",
   assert.throws(() => leerPlan(`${CAB}\n1,"A,deudora`), (e) => e instanceof ArchivoInvalido && /Fila 2.*comillas/.test(e.message));
   assert.throws(() => leerPlan(""), /vacío/);
   const fila = "1,A,deudora,activo,true,,,,,,";
-  assert.throws(() => leerPlan(`${CAB}\n${Array(MAX_FILAS + 1).fill(fila).join("\n")}`), /más de 2000/);
+  assert.throws(() => leerPlan(`${CAB}\n${Array(MAX_FILAS + 1).fill(fila).join("\n")}`), /2001 filas con datos/);
   assert.equal(leerPlan(`${CAB}\n${Array(MAX_FILAS).fill(fila).join("\n")}`).filas.length, MAX_FILAS);
 });
 
@@ -81,4 +81,12 @@ test("con miles de errores se deja de leer: total real hasta el tope y solo se m
   assert.ok(r.parcial);
   assert.ok(r.total >= 1000 && r.total < 1500);
   assert.equal(r.errores.length, 200);
+});
+
+test("el tope de filas cuenta solo las filas con datos y el mensaje no manda a dividir el archivo", () => {
+  const cab = "codigo;nombre;naturaleza;clase;imputable\n";
+  const vacias = ";;;;\n".repeat(2500);
+  assert.doesNotThrow(() => leerPlan(cab + "1;Activo;deudora;activo;false\n" + vacias));
+  const muchas = Array.from({ length: 2001 }, (_, i) => `${i};x;deudora;activo;false`).join("\n");
+  assert.throws(() => leerPlan(cab + muchas), (e: Error) => /2001 filas con datos/.test(e.message) && /hasta 2000 cuentas/.test(e.message) && !/divídelo/.test(e.message));
 });

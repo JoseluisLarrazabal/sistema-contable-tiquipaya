@@ -125,15 +125,23 @@ const nuevaE = { actual: "actual-123456", nueva: "nueva-1234567" };
 test("cambio propio correcto: verifica, deja constancia, actualiza y cierra las otras sesiones; sin la contraseña en la RPC", async () => {
   const { p, rpc, ll } = propia();
   const m = await cambiarClavePropia(p, rpc, nuevaE);
-  assert.deepEqual(ll, ["verificar", 'rpc registrar_cambio_clave {"p_exito":true}', "actualizar", "cerrarOtras"]);
+  assert.deepEqual(ll, ["rpc reservar_intento_clave {}", "verificar", 'rpc registrar_cambio_clave {"p_exito":true}', "actualizar", "cerrarOtras"]);
   assert.match(m, /cambiada/);
   assert.ok(!ll.join().includes("123456"));
 });
 
-test("cambio propio con la contraseña actual mala: no se actualiza y queda el intento fallido", async () => {
+test("cambio propio con la contraseña actual mala: no se actualiza y el intento ya quedó reservado", async () => {
   const { p, rpc, ll } = propia({ verificar: async () => "rechazo" as Resp });
   await assert.rejects(() => cambiarClavePropia(p, rpc, nuevaE), /actual no es correcta/);
-  assert.deepEqual(ll, ['rpc registrar_cambio_clave {"p_exito":false}']);
+  assert.deepEqual(ll, ["rpc reservar_intento_clave {}"]); // verificar está sustituido por el doble
+});
+
+test("si no se puede reservar el intento (tope o fallo), no se comprueba la contraseña ni se revela nada", async () => {
+  const ll: string[] = [];
+  const p: Propia = { verificar: async () => (ll.push("verificar"), "ok"), actualizar: async () => (ll.push("actualizar"), "ok"), cerrarOtras: async () => {} };
+  const rpc: Rpc = async () => { throw new Invalida("demasiados intentos de cambiar la contraseña: espera una hora"); };
+  await assert.rejects(() => cambiarClavePropia(p, rpc, nuevaE), /demasiados intentos/);
+  assert.deepEqual(ll, []);
 });
 
 test("cambio propio: Auth rechaza la nueva (se registra) o responde con incertidumbre (no se afirma nada ni se cierran sesiones)", async () => {

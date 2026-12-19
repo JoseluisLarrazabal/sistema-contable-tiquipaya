@@ -10,9 +10,9 @@ import { crearUsuario as altaUsuario, restablecerClave as nuevaClave } from "@/l
 const accion = crearAccion("usuarios", "/configuracion", "ADM");
 
 // Quien actúa no se cambia el rol ni se desactiva a sí mismo: se quedaría sin acceso a mitad de camino (la base solo evita dejar la org sin ADM).
-async function ajeno(f: FormData, k: string, que: string) {
+async function ajeno(f: FormData, k: string, mensaje: string) {
   const id = uuid(f, k);
-  if (id === (await exigirRol("ADM")).userId) throw new Invalida(`No puedes ${que} a ti mismo: pídelo a otro administrador.`);
+  if (id === (await exigirRol("ADM")).userId) throw new Invalida(mensaje);
   return id;
 }
 
@@ -21,17 +21,17 @@ export const crearUsuario = accion(async (f, rpc) => ({
 }));
 
 export const restablecerClave = accion(async (f, rpc) => ({
-  ok: await nuevaClave(authAdmin(), rpc, { userId: uuid(f, "usuario"), clave: claveTemporal(f, "clave") }),
+  ok: await nuevaClave(authAdmin(), rpc, { userId: await ajeno(f, "usuario", "Tu propia contraseña se cambia en «Cambiar mi contraseña» (bajo tu nombre): ahí se pide la actual."), clave: claveTemporal(f, "clave") }),
 }));
 
 export const cambiarRol = accion(async (f, rpc) => {
   const rol = rolUsuario(f, "rol");
-  await rpc("asignar_rol", { p_user_id: await ajeno(f, "usuario", "cambiar el rol de"), p_rol: rol });
+  await rpc("asignar_rol", { p_user_id: await ajeno(f, "usuario", "No puedes cambiar tu propio rol: pídelo a otro administrador."), p_rol: rol });
   // Sirve también para reactivar: asignar_rol sobre quien no tiene membresía activa crea la nueva (la base comprueba que sea de esta organización).
   return { ok: "Rol asignado. Rige desde ya." };
 });
 
 export const desactivarUsuario = accion(async (f, rpc) => {
-  await rpc("desactivar_usuario", { p_user_id: await ajeno(f, "usuario", "desactivar") });
+  await rpc("desactivar_usuario", { p_user_id: await ajeno(f, "usuario", "No puedes desactivarte a ti mismo: pídelo a otro administrador.") });
   return { ok: "Usuario desactivado: ya no puede entrar ni usar el sistema." };
 });

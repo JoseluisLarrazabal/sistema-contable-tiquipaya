@@ -2,6 +2,7 @@ import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
 import { ROLES, type Rol as CodigoRol } from "@/lib/menu";
+import { hoyIso } from "@/lib/fechas";
 import { hayClaveServicio } from "@/lib/supabase/admin";
 import { exigirRol } from "@/lib/sesion";
 import { ROLES_USUARIO } from "@/lib/usuarios-entrada";
@@ -32,7 +33,8 @@ function Rol({ id, defecto }: { id: string; defecto?: string }) {
 async function Usuarios() {
   const [lista, { userId }] = await Promise.all([usuarios(), exigirRol("ADM")]);
   const clave = hayClaveServicio();
-  const fecha = (s: string) => formatearFecha(s.slice(0, 10));
+  // Las marcas vienen en UTC: pasadas las 20:00 de La Paz ya son «mañana» en UTC, así que el día se calcula en la zona de la organización.
+  const fecha = (s: string) => formatearFecha(hoyIso(new Date(s)));
   const rol = (c: string) => ROLES[c as CodigoRol] ?? c;
   return (
     <>
