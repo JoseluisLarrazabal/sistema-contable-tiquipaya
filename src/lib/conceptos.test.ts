@@ -73,3 +73,14 @@ test("usos: la serie que numera cada uno", () => {
   assert.equal(USOS.hoja.serie, "HR");
   assert.equal(USOS.ahorro.serie, "AH");
 });
+
+test("usos: nivelación y frecuencias aplican a un ingreso con precio; el mensaje de «ya tiene otro uso» se traduce", () => {
+  for (const u of ["nivelacion", "frecuencia_semanal", "frecuencia_anual"]) {
+    assert.ok(USOS[u].aplica(k()), u);
+    assert.ok(!USOS[u].aplica(k({ importe_libre: true })), u);
+  }
+  const t = traducir(new Invalida("el concepto X ya tiene el uso nivelacion: quítalo primero con fijar_uso_concepto('nivelacion', null)"), "uso");
+  assert.match(t.message, /otro uso «Nivelación de hojas»/);
+  assert.doesNotMatch(t.message, /fijar_uso_concepto/);
+  assert.equal(t.campo, "uso");
+});

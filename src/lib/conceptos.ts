@@ -33,13 +33,12 @@ export const SOLO_LIBRES = ["egreso", "traspaso"]; // salen dinero: el importe l
 
 // Única lista de usos de un concepto, para ampliarla (nivelación, frecuencias) sin tocar las pantallas. La base los valida de nuevo (concepto_uso_*).
 export type Uso = { etiqueta: string; serie?: string; aplica: (c: Pick<Concepto, "naturaleza" | "importe_libre">) => boolean; requisito: string };
+const ingresoConPrecio: Uso["aplica"] = (c) => (c.naturaleza === "ingreso_libre" || c.naturaleza === "ingreso_restringido") && !c.importe_libre;
 export const USOS: Record<string, Uso> = {
-  hoja: {
-    etiqueta: "Hoja de ruta",
-    serie: "HR",
-    aplica: (c) => (c.naturaleza === "ingreso_libre" || c.naturaleza === "ingreso_restringido") && !c.importe_libre,
-    requisito: "un ingreso con precio fijo",
-  },
+  hoja: { etiqueta: "Hoja de ruta", serie: "HR", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
+  nivelacion: { etiqueta: "Nivelación de hojas", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
+  frecuencia_semanal: { etiqueta: "Frecuencia semanal", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
+  frecuencia_anual: { etiqueta: "Frecuencia anual", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   ahorro: { etiqueta: "Ahorro", serie: "AH", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
 };
 
@@ -120,6 +119,8 @@ export function traducir(e: Invalida, campo: string): Invalida {
   if (/regir después del último asiento|cubriría asientos/.test(m)) return new Invalida("Ya hay asientos contables desde esa fecha. Elige una fecha posterior al último cobro (por ejemplo, mañana).", campo);
   if (/AUX solo se habilita/.test(m)) return new Invalida("La ventanilla solo cobra ingresos o materiales con precio fijo. Quita la ventanilla o cambia a precio fijo.", "ventanilla");
   if (/importe libre no puede repartir/.test(m)) return new Invalida("Este concepto reparte entre fondos: necesita precio fijo.", "cobro");
+  const otro = /ya tiene el uso (\w+): quítalo primero/.exec(m);
+  if (otro) return new Invalida(`Este concepto ya tiene otro uso («${USOS[otro[1]]?.etiqueta ?? otro[1]}»). Primero elige «Quitar el uso» y guarda; después fija el nuevo.`, "uso");
   if (/ya tiene precio: solo Contabilidad/.test(m)) return new Invalida("Este concepto ya tiene precio: solo Contabilidad pasa su cobro a importe libre o le quita el precio estable.", "cobro");
   if (/tiene operaciones: su naturaleza no cambia/.test(m)) return new Invalida("Este concepto ya tiene cobros: no se puede cambiar su tipo.", "naturaleza");
   if (/reparte por fondo: indica el reparto/.test(m)) return new Invalida("La cuenta de este concepto reparte entre fondos: recarga la página para ver el reparto y vuelve a guardar.", "reparto");

@@ -96,7 +96,7 @@ export const guardarUso = accion(async (f, rpc) => {
   if (uso) {
     const c = await concepto(cod);
     if (!c || !USOS[uso].aplica(c)) throw new Invalida(`El uso «${USOS[uso].etiqueta}» pide ${USOS[uso].requisito}.`, "uso");
-    await rpc("fijar_uso_concepto", { p_uso: uso, p_concepto: cod });
+    await conCampo("uso", () => rpc("fijar_uso_concepto", { p_uso: uso, p_concepto: cod }));
     return { ok: `Ahora es el concepto de «${USOS[uso].etiqueta}».` };
   }
   await rpc("fijar_uso_concepto", { p_uso: actual, p_concepto: null });
