@@ -80,6 +80,9 @@ insert into ids select 'vbaja', public.registrar_vehiculo('VBAJA', 'hoja_ruta', 
 select public.dar_baja_vehiculo((select v from ids where k = 'vbaja'));
 insert into app.vehiculo (org_id, codigo, modalidad) values ('aaaaaaaa-0000-0000-0000-000000000001', 'VSIN', 'hoja_ruta');
 insert into ids select 'vsin', id from app.vehiculo where codigo = 'VSIN';
+-- KAR-03: las pruebas de cobro no ejercitan el bloqueo por nivelación (eso es la 104): sus vehículos están exentos de las gestiones 2020-2030.
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g;
 
 -- Org B: un vehículo propio y su concepto de hoja, sin plan, cajas ni uso (se configura durante la prueba).
 select pg_temp.admb();
@@ -88,6 +91,8 @@ select public.configurar_serie('AH', 'AH', 0);
 select public.guardar_concepto('HOJA', 'Hoja de B', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 insert into ids select 'pb', public.guardar_persona(null, 'B-001', 'Pedro de B', '9999999', 'natural');
 insert into ids select 'vb', public.registrar_vehiculo('VB1', 'hoja_ruta', null, '3000BBB', (select v from ids where k = 'pb'), pg_temp.hoy() - 10);
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g on conflict do nothing;
 select pg_temp.adm();
 
 -- Semanas de hoy según la función pura (una vez: el reloj no se toca) y ayudantes.
@@ -689,6 +694,8 @@ select is((select string_agg((x ->> 'uso') || ':' || (x ->> 'anulado'), ',' orde
 -- ============================================================ anular después de mover el uso del concepto
 select pg_temp.adm();
 insert into ids select 'vuso', public.registrar_vehiculo('VUSO', 'hoja_ruta', null, '4000UUU', (select v from ids where k = 'juan'), pg_temp.hoy() - 10);
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g on conflict do nothing;
 select pg_temp.aux();
 select lives_ok(format($$select pg_temp.cobro('u1', %L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(970), pg_temp.v('vuso'), pg_temp.cur()), 'cobra una hoja');
 select pg_temp.adm();

@@ -21,9 +21,8 @@ begin
   if new.uso is not null and not (
        (new.uso = 'ahorro' and new.naturaleza = 'ahorro' and new.importe_libre)
        or (new.uso <> 'ahorro' and new.naturaleza in ('ingreso_libre', 'ingreso_restringido') and not new.importe_libre)) then
-    raise exception 'el uso % exige %. Quita o mueve el uso con fijar_uso_concepto', new.uso,
-      case when new.uso = 'ahorro' then 'un concepto de naturaleza ahorro con importe libre'
-           else 'un concepto de ingreso (libre o restringido) con tarifa (importe_libre = false)' end using errcode = 'P0001';
+    raise exception 'el uso hoja exige un concepto de ingreso (libre o restringido) con tarifa (importe_libre = false), igual que nivelacion, frecuencia_semanal y '
+      'frecuencia_anual; el uso ahorro, naturaleza ahorro con importe libre. Quita o mueve el uso con fijar_uso_concepto' using errcode = 'P0001';
   end if;
   return new;
 end $$;
