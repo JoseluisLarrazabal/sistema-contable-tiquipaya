@@ -15,6 +15,7 @@ DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=dddddddd-0000-0000-0000-0000000000e1
 ADM=dddddddd-0000-0000-0000-0000000000e2
 AUX=dddddddd-0000-0000-0000-0000000000e3
+CON=dddddddd-0000-0000-0000-0000000000e8 # solo CON guarda tarifas
 P0=dddddddd-0000-0000-0000-0000000000e4
 ORG2=dddddddd-0000-0000-0000-0000000000f1
 ADM2=dddddddd-0000-0000-0000-0000000000f2
@@ -43,7 +44,7 @@ limpiar() {
     delete from app.serie where org_id in ('$ORG','$ORG2');
     delete from app.parametro_gestion where org_id in ('$ORG','$ORG2'); delete from app.periodo where org_id in ('$ORG','$ORG2');
     delete from app.gestion where org_id in ('$ORG','$ORG2'); delete from app.usuario_rol where org_id in ('$ORG','$ORG2');
-    delete from app.org where id in ('$ORG','$ORG2'); delete from auth.users where id in ('$ADM','$AUX','$ADM2'); commit;" >/dev/null 2>&1 || true
+    delete from app.org where id in ('$ORG','$ORG2'); delete from auth.users where id in ('$ADM','$AUX','$ADM2','$CON'); commit;" >/dev/null 2>&1 || true
 }
 cleanup() { limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
@@ -84,9 +85,9 @@ saldo() { q -c "select app.caja_saldo('$ORG', id) from app.caja where org_id='$O
 n_ops() { q -c "select count(*) from app.operacion where org_id='$ORG' and idempotency_key = '$1'"; }
 
 # ---------------------------------------------------------------- fixture
-q -c "insert into auth.users (id, email) values ('$ADM','ope-adm@test.local'), ('$AUX','ope-aux@test.local'), ('$ADM2','ope-adm2@test.local');
+q -c "insert into auth.users (id, email) values ('$ADM','ope-adm@test.local'), ('$AUX','ope-aux@test.local'), ('$ADM2','ope-adm2@test.local'), ('$CON','ope-con@test.local');
       insert into app.org (id, nombre) values ('$ORG','Concurrencia operaciones'), ('$ORG2','Concurrencia operaciones 2');
-      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX','AUX'), ('$ORG2','$ADM2','ADM');
+      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX','AUX'), ('$ORG','$CON','CON'), ('$ORG2','$ADM2','ADM');
       insert into app.plan_cuentas (id, org_id, codigo, nombre, vigente_desde, activado_por) values ('$P0','$ORG','p0','P0','2020-01-01','$ADM');
       insert into app.plan_cuentas (id, org_id, codigo, nombre) values ('$P2','$ORG2','p2','P2');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable)
@@ -105,7 +106,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','ope-adm@test.local'), (
       select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_regla('EGRESO','salida',null,'2020-01-01','[{\"lado\":\"debe\",\"cuenta\":\"51\",\"importe\":\"total\"},{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"}]');
       select public.guardar_concepto('TARIFA','Con tarifa','ingreso_libre','HR',null,false,true,false,'{ADM,CON,AUX}');
-      select public.guardar_tarifa('TARIFA','2020-01-01',10);
+      $(jwt $CON) select public.guardar_tarifa('TARIFA','2020-01-01',10); $(jwt $ADM)
       select public.guardar_concepto('NUEVO','Nuevo','ingreso_libre','HR',null,false,true);
       select public.guardar_regla('TARIFA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_regla('EGRESO2','salida',null,'2020-01-01','[{\"lado\":\"debe\",\"cuenta\":\"51\",\"importe\":\"total\"},{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"}]');
@@ -323,7 +324,7 @@ comprobar "(i2) sin asientos y sin pendientes: el par quedó cancelado" "0/0" \
   "$(q -c "select count(*) from app.asiento a join app.operacion o on o.id = a.operacion_id where o.org_id='$ORG' and (o.id = '$ID2' or o.revierte_a = '$ID2')")/$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG' and (id = '$ID2' or revierte_a = '$ID2')")"
 
 # ---------------------------------------------------------------- (j) guardar_tarifa contra registrar (concepto FOR UPDATE contra FOR SHARE)
-gt() { echo "$(jwt $ADM) select public.guardar_tarifa('TARIFA', '$1', $2); select pg_sleep(${3:-0});"; }
+gt() { echo "$(jwt $CON) select public.guardar_tarifa('TARIFA', '$1', $2); select pg_sleep(${3:-0});"; }
 rt() { echo "$(jwt $ADM) select app.registrar_operacion('{\"idempotency_key\":\"$1\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"fecha\":\"$2\",\"lineas\":[{\"concepto\":\"TARIFA\"}]}'); select pg_sleep(${3:-0});"; }
 precio() { q -c "select l.precio from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.org_id='$ORG' and o.idempotency_key='$1'"; }
 n_tarifas() { q -c "select count(*) from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.org_id='$ORG' and k.codigo='TARIFA'"; }

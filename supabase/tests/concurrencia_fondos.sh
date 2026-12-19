@@ -12,6 +12,7 @@ ORG=ffffffff-0000-0000-0000-0000000000e1
 ADM=ffffffff-0000-0000-0000-0000000000e2
 AUX1=ffffffff-0000-0000-0000-0000000000e3
 AUX2=ffffffff-0000-0000-0000-0000000000e4
+CON=ffffffff-0000-0000-0000-0000000000e8 # solo CON guarda tarifas
 P0=ffffffff-0000-0000-0000-0000000000e5
 T1=ffffffff-0000-0000-0000-0000000000e6
 vid() { printf 'ffffffff-0000-0000-0000-%012d' $((100 + $1)); }
@@ -44,7 +45,7 @@ limpiar() {
     delete from app.serie where org_id = '$ORG'; delete from app.centro_costo where org_id = '$ORG';
     delete from app.parametro_gestion where org_id = '$ORG'; delete from app.periodo where org_id = '$ORG';
     delete from app.gestion where org_id = '$ORG'; delete from app.usuario_rol where org_id = '$ORG';
-    delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX1','$AUX2'); commit;" >/dev/null 2>&1 || true
+    delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX1','$AUX2','$CON'); commit;" >/dev/null 2>&1 || true
 }
 cleanup() { limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
@@ -78,9 +79,9 @@ n_fondo() { q -c "select count(*) from app.regla_linea_fondo f join app.centro_c
 hasta() { q -c "select coalesce(vigente_hasta::text, 'abierto') from app.centro_costo where org_id = '$ORG' and codigo = '$1'"; }
 
 # ---------------------------------------------------------------- fixture
-q -c "insert into auth.users (id, email) values ('$ADM','fon-adm@test.local'), ('$AUX1','fon-aux1@test.local'), ('$AUX2','fon-aux2@test.local');
+q -c "insert into auth.users (id, email) values ('$ADM','fon-adm@test.local'), ('$AUX1','fon-aux1@test.local'), ('$AUX2','fon-aux2@test.local'), ('$CON','fon-con@test.local');
       insert into app.org (id, nombre) values ('$ORG','Concurrencia fondos');
-      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX1','AUX'), ('$ORG','$AUX2','AUX');
+      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX1','AUX'), ('$ORG','$AUX2','AUX'), ('$ORG','$CON','CON');
       insert into app.plan_cuentas (id, org_id, codigo, nombre, vigente_desde, activado_por) values ('$P0','$ORG','p0','P0','2020-01-01','$ADM');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar)
         select '$ORG', '$P0', c.codigo, c.nombre, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, c.imp, c.aux from (values
@@ -99,9 +100,9 @@ q -c "insert into auth.users (id, email) values ('$ADM','fon-adm@test.local'), (
       select public.guardar_centro_costo(f, f, '2020-01-01') from unnest(array['FA','FB','FC','FD','FE','FF']) f;
       select public.configurar_serie('HR','Hojas',0); select public.configurar_serie('AH','Ahorro',0);
       select public.guardar_caja('ING','Caja ingresos','ingresos','BOB','11');
-      select public.guardar_concepto('FIJO','Con tarifa','ingreso_libre','HR',null,false,true,false); select public.guardar_tarifa('FIJO','2020-01-01',100);
+      select public.guardar_concepto('FIJO','Con tarifa','ingreso_libre','HR',null,false,true,false); $(jwt $CON) select public.guardar_tarifa('FIJO','2020-01-01',100); $(jwt $ADM)
       select public.guardar_concepto('HOJA','Hoja','ingreso_restringido','HR',null,false,true,false,'{ADM,CON,AUX}');
-      select public.guardar_tarifa('HOJA','2020-01-01',90);
+      $(jwt $CON) select public.guardar_tarifa('HOJA','2020-01-01',90); $(jwt $ADM)
       select public.fijar_uso_concepto('hoja','HOJA');" >/dev/null
 HOY=$(q -c "select app.hoy('$ORG')")
 CUR=$(q -c "select max(lunes) from app.semanas_cobrables('$ORG', '$HOY')") # la última semana ofrecida: existe aunque hoy caiga entre dos gestiones
