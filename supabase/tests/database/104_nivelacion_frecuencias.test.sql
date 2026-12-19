@@ -144,8 +144,8 @@ select lives_ok(format($$select public.guardar_hojas_previas(%L, 2026, 0, false,
 select lives_ok(format($$select public.guardar_hojas_previas(%L, 2026, 0, true, 'vehículo nuevo')$$, pg_temp.v('v5')), 'v5: exento con motivo');
 select lives_ok(format($$select public.guardar_hojas_previas(%L, 2026, 44, false, null)$$, pg_temp.v('v7')), 'v7: 44');
 select lives_ok(format($$select public.guardar_hojas_previas(%L, 2026, 48, false, null)$$, pg_temp.v('v8')), 'v8: 48');
-select is((select count(*)::int from app.audit_log where tabla = 'hoja_previa' and accion = 'INSERT'), 7, 'cada carga queda en la bitácora');
-select is((select motivo from app.audit_log where tabla = 'hoja_previa' and despues ->> 'vehiculo_id' = pg_temp.v('v2')::text), 'Contabilidad Visual', 'con su motivo');
+select is((select count(*)::int from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'hoja_previa' and accion = 'INSERT'), 7, 'cada carga queda en la bitácora');
+select is((select motivo from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'hoja_previa' and despues ->> 'vehiculo_id' = pg_temp.v('v2')::text), 'Contabilidad Visual', 'con su motivo');
 
 -- ============================================================ el faltante: 47, 48, 52, 0, exento, sin datos
 select is(pg_temp.f('v1', 2026), 'falta:1:47:0', '47 hojas: falta 1 (mínimo 48)');
@@ -273,7 +273,7 @@ select lives_ok(format($$select public.guardar_hojas_previas(%L, 2026, 30, false
 select lives_ok(format($$select public.guardar_hojas_previas(%L, 2026, 48, false, 'corrección de la carga')$$, pg_temp.v('v11')), 'y la corrige a 48 mientras no compre');
 select is(pg_temp.f('v11', 2026), 'al_dia:0:48:0', 'la corrección cambia el estado');
 select is((select count(*)::int from app.hoja_previa where vehiculo_id = pg_temp.v('v11')), 1, 'una fila por vehículo y gestión');
-select is((select count(*)::int from app.audit_log where tabla = 'hoja_previa' and accion = 'UPDATE' and motivo = 'corrección de la carga'), 1, 'la corrección queda en la bitácora con su motivo');
+select is((select count(*)::int from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'hoja_previa' and accion = 'UPDATE' and motivo = 'corrección de la carga'), 1, 'la corrección queda en la bitácora con su motivo');
 select matches(pg_temp.err(format($$select public.guardar_hojas_previas(%L, 2026, 47, false, null)$$, pg_temp.v('v4'))), '^P0001: el vehículo 1004ABC tiene una nivelación vigente de la gestión 2026', 'con una nivelación viva tampoco');
 
 -- ============================================================ modalidades
@@ -410,8 +410,8 @@ select matches(pg_temp.err($$delete from app.kardex_cobro$$), '^P0001: el kardex
 select matches(pg_temp.err($$truncate app.kardex_cobro$$), '^(P0001|42501): ', 'ni se trunca');
 select matches(pg_temp.err(format($$insert into app.kardex_cobro (org_id, operacion_id, vehiculo_id, tipo, gestion, cantidad)
   select org_id, id, vehiculo_id, 'nivelacion', 2026, 1 from app.operacion limit 1$$)), '^P0001: el kardex de cobros lo escribe el sistema', 'ni se inserta a mano');
-select is((select count(*)::int from app.audit_log where tabla = 'kardex_cobro' and accion = 'INSERT'), (select count(*)::int from app.kardex_cobro), 'cada fila del kardex quedó en la bitácora');
-select ok((select count(*)::int from app.audit_log where tabla = 'kardex_cobro' and accion = 'UPDATE') > 0, 'y sus anulaciones también');
+select is((select count(*)::int from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'kardex_cobro' and accion = 'INSERT'), (select count(*)::int from app.kardex_cobro), 'cada fila del kardex quedó en la bitácora');
+select ok((select count(*)::int from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'kardex_cobro' and accion = 'UPDATE') > 0, 'y sus anulaciones también');
 
 -- ============================================================ usos de concepto
 select pg_temp.adm();
