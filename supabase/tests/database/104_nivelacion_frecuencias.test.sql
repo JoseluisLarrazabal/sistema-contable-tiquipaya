@@ -1,7 +1,7 @@
 -- KAR-03 y AUX-02: nivelación, hojas previas y frecuencias. El reloj se simula con app.hoy(uuid) (test.hoy), como en la 101.
 -- Calendario por defecto: la gestión 2026 va del 29-dic-2025 al 27-dic-2026; la 2027 empieza el lunes 28-dic-2026.
 begin;
-select plan(199);
+select plan(219);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$ ;
 select set_config('test.hoy', '2026-12-28', true);
@@ -116,8 +116,8 @@ select ok(not has_table_privilege('authenticated', 'app.kardex_cobro', 'insert')
   and not has_table_privilege('authenticated', 'app.hoja_previa', 'update') and not has_table_privilege('anon', 'app.kardex_cobro', 'select')
   and (select relrowsecurity from pg_class where oid = 'app.kardex_cobro'::regclass) and (select relrowsecurity from pg_class where oid = 'app.hoja_previa'::regclass),
   'kardex_cobro y hoja_previa: con RLS y sin escritura directa');
-select is((select count(*)::int from pg_trigger t where t.tgrelid in ('app.kardex_cobro'::regclass, 'app.hoja_previa'::regclass) and t.tgfoid = 'app.auditar'::regproc and t.tgenabled = 'A'), 4,
-  'las dos tablas se auditan (ENABLE ALWAYS)');
+select is((select count(*)::int from pg_trigger t where t.tgrelid in ('app.kardex_cobro'::regclass, 'app.hoja_previa'::regclass) and t.tgfoid = 'app.auditar'::regproc and t.tgenabled = 'A'), 2,
+  'hoja_previa se audita (ENABLE ALWAYS) y kardex_cobro no: deriva de operaciones inmutables');
 
 -- ============================================================ hojas previas: quién y qué
 select pg_temp.aux();
@@ -259,7 +259,7 @@ select pg_temp.aux();
 select lives_ok($$select pg_temp.cob(18, 'v9', array['2026-12-21', '2026-12-28']::date[], 180)$$, 'v9: la semana 52 de 2026 y la 1 de 2027 juntas: 47 + la 52 = 48, al día');
 select matches(pg_temp.err($$select pg_temp.cob(19, 'v10', array['2026-12-21', '2026-12-28']::date[], 180)$$), '^P0001: al vehículo 10010ABC le faltan 1 hojas de la gestión 2026',
   'v10: 46 + la 52 = 47: falta 1');
-select matches(pg_temp.err($$select pg_temp.cob(19, 'v3', array['2026-12-21']::date[], 90)$$), '^P0001: las hojas previas más las vendidas de la gestión 2026 pasarían de 52', 'v3 con 52 previas no puede vender otra hoja de 2026');
+select matches(pg_temp.err($$select pg_temp.cob(19, 'v3', array['2026-12-21']::date[], 90)$$), '^P0001: las hojas previas, las niveladas y las vendidas de la gestión 2026 pasarían de 52', 'v3 con 52 previas no puede vender otra hoja de 2026');
 select set_config('test.hoy', '2026-12-28', true);
 
 -- ============================================================ corregir hojas previas
@@ -344,7 +344,6 @@ select lives_ok($$select pg_temp.fa(44, 'vv', 2027, 1200)$$, 'y se recobra');
 select pg_temp.aux();
 
 -- ============================================================ lecturas
-select is((select jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('v1'))) k order by k limit 1), 'cobra', 'cobro_vehiculo: forma del jsonb');
 select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('v1'))) k), 'cobra,concepto,gestiones,motivo,nivelacion,precio,semanas,vehiculo', 'claves de una hoja de ruta');
 select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('vr'))) k), 'cobra,concepto,gestiones,motivo,precio,semanas,vehiculo', 'claves de un radiomóvil: sin nivelación');
 select is((public.cobro_vehiculo(pg_temp.v('vr')) ->> 'cobra') || ' ' || (public.cobro_vehiculo(pg_temp.v('vr')) ->> 'precio') || ' ' || (public.cobro_vehiculo(pg_temp.v('vr')) -> 'concepto' ->> 'codigo'), 'frecuencia_semanal 54.00 FRSEM', 'radiomóvil: frecuencia semanal a Bs 54');
@@ -382,7 +381,7 @@ select set_config('test.hoy', '2028-12-27', true);
 select is((select count(*)::int from public.frecuencias_pendientes()), 0, 'el 27-dic-2028 no tiene semana: sin pendientes');
 select is((select count(*)::int from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas') s where (s ->> 'actual')::boolean), 0, 'ni semana actual en la pantalla');
 select matches(pg_temp.err($$select pg_temp.fr(50, 'vr', array['2028-12-25']::date[], 54)$$), '^P0001: la semana del 2028-12-25 aún no se puede cobrar', 'el lunes sin gestión no se cobra');
-select matches(pg_temp.err($$select pg_temp.niv(50, 'v2', 2027, 90)$$), '^P0001: solo se puede nivelar la gestión 2028 \(la anterior a la que se cobra ahora\), no la 2027', 'y la nivelación mira 2028 (la 2029 es la siguiente)');
+select matches(pg_temp.err($$select pg_temp.niv(50, 'v2', 2026, 90)$$), '^P0001: solo se puede nivelar la gestión 2027 o 2028 \(la anterior a la que se cobra ahora\), no la 2026', 'la nivelación acepta la anterior a cualquiera de las gestiones cobrables');
 select lives_ok($$select pg_temp.fr(50, 'vr', array['2029-01-01']::date[], 54)$$, 'pero la semana 1 de 2029 (lunes 1-ene) sí');
 select set_config('test.hoy', '2026-12-28', true);
 -- ultimos_cobros incluye lo nuevo (los hizo el AUX).
@@ -410,8 +409,7 @@ select matches(pg_temp.err($$delete from app.kardex_cobro$$), '^P0001: el kardex
 select matches(pg_temp.err($$truncate app.kardex_cobro$$), '^(P0001|42501): ', 'ni se trunca');
 select matches(pg_temp.err(format($$insert into app.kardex_cobro (org_id, operacion_id, vehiculo_id, tipo, gestion, cantidad)
   select org_id, id, vehiculo_id, 'nivelacion', 2026, 1 from app.operacion limit 1$$)), '^P0001: el kardex de cobros lo escribe el sistema', 'ni se inserta a mano');
-select is((select count(*)::int from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'kardex_cobro' and accion = 'INSERT'), (select count(*)::int from app.kardex_cobro), 'cada fila del kardex quedó en la bitácora');
-select ok((select count(*)::int from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla = 'kardex_cobro' and accion = 'UPDATE') > 0, 'y sus anulaciones también');
+select is((select count(*)::int from app.audit_log where tabla = 'kardex_cobro'), 0, 'y no deja filas en la bitácora');
 
 -- ============================================================ usos de concepto
 select pg_temp.adm();
@@ -420,6 +418,66 @@ select lives_ok($$select public.fijar_uso_concepto('frecuencia_semanal', 'FRANU'
 select is((select uso from app.concepto where codigo = 'FRSEM'), null, 'el anterior lo pierde');
 select lives_ok($$select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM')$$, 'y se devuelve');
 select matches(pg_temp.err($$select public.fijar_uso_concepto('otro', 'HOJA')$$), '^P0001: uso inválido', 'uso inválido');
+
+-- ============================================================ revisión: anular, 52, placa repetida, calendario
+select pg_temp.adm();
+insert into ids select 'w' || n, public.registrar_vehiculo('W' || n, 'hoja_ruta', null, '700' || n || 'ABC', (select v from ids where k = 'juan'), date '2026-12-01') from generate_series(1, 9) n;
+insert into ids select 'w10', public.registrar_vehiculo('W10', 'hoja_ruta', null, '7010ABC', (select v from ids where k = 'juan'), date '2026-12-01');
+update app.vehiculo set created_at = '2025-06-01' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo ~ '^W';
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v(k), 2026, h, false, null) from (values ('w1', 40), ('w3', 40), ('w9', 52), ('w8', 52)) t (k, h);
+select public.guardar_hojas_previas(pg_temp.v('w7'), 2026, 0, true, 'fixture');
+select public.guardar_hojas_previas(pg_temp.v('w7'), 2027, 51, false, null);
+-- Anular una nivelación con hojas vivas de la gestión siguiente deja saltado el bloqueo: se rechaza.
+select pg_temp.aux();
+select lives_ok($$select pg_temp.niv(200, 'w1', 2026, 720)$$, 'w1 nivela 2026 (8 hojas)');
+select lives_ok($$select pg_temp.cob(201, 'w1', array['2026-12-28']::date[], 90)$$, 'y compra la primera de 2027');
+select pg_temp.adm();
+select matches(pg_temp.err($$select pg_temp.anular(200)$$), '^P0001: no se puede anular: a la gestión 2026 del vehículo le faltarían 8 hojas y ya compró hojas de la gestión 2027; anula primero esas hojas de 2027',
+  'no se anula la nivelación mientras haya hojas vivas de 2027');
+select is(pg_temp.f('w1', 2026), 'al_dia:0:40:8', 'y la nivelación sigue viva');
+select lives_ok($$select pg_temp.anular(201)$$, 'anulando antes la hoja de 2027');
+select lives_ok($$select pg_temp.anular(200)$$, 'ya se anula la nivelación');
+select is(pg_temp.f('w1', 2026), 'falta:8:40:0', 'y la gestión vuelve a faltar');
+-- Recobrar una semana ya pagada con 51 previas: ya está pagada, no «pasarían de 52».
+select pg_temp.aux();
+select lives_ok($$select pg_temp.cob(210, 'w7', array['2026-12-28']::date[], 90)$$, 'w7: 51 previas + la semana 1 = 52');
+select matches(pg_temp.err($$select pg_temp.cob(211, 'w7', array['2026-12-28']::date[], 90)$$), '^P0001: la semana 1 de 2027 ya está pagada \(HR ', 'recobrar la misma semana: ya está pagada');
+-- Baja y alta con la misma placa no es un vehículo nuevo.
+select pg_temp.adm();
+select public.dar_baja_vehiculo(pg_temp.v('w10'));
+select set_config('test.hoy', '2027-01-10', true);
+insert into ids select 'w11', public.registrar_vehiculo('W11', 'hoja_ruta', null, '7010ABC', (select v from ids where k = 'juan'), date '2027-01-10');
+select set_config('test.hoy', '2026-12-28', true);
+update app.vehiculo set created_at = '2027-01-10' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'W11';
+select is(pg_temp.f('w11', 2026), 'sin_datos:0:0:0', 'misma placa que un vehículo de la gestión: sin datos, no exento');
+select is(pg_temp.f('vn', 2026), 'al_dia:0:0:0', 'un vehículo con placa nueva sigue exento');
+
+-- Semana 52 (hoy = 22-dic-2027): cobrables 2027/52 y 2028/1.
+select set_config('test.hoy', '2027-12-22', true);
+select pg_temp.aux();
+select matches(pg_temp.err($$select pg_temp.cob(220, 'w3', array['2027-12-20']::date[], 90)$$), '^P0001: al vehículo 7003ABC le faltan 8 hojas de la gestión 2026: primero hay que nivelar', 'w3: hay que nivelar 2026');
+select is(public.cobro_vehiculo(pg_temp.v('w3')) -> 'nivelacion' ->> 'gestion', '2026', 'cobro_vehiculo informa 2026, la que bloquea');
+select lives_ok($$select pg_temp.niv(221, 'w3', 2026, 720)$$, 'y nivelar_hojas acepta 2026 aunque la última semana cobrable sea de 2028');
+select lives_ok($$select pg_temp.cob(222, 'w3', array['2027-12-20']::date[], 90)$$, 'con 2026 al día se vende la semana 52 de 2027');
+-- w9: 2026 al día y 2027 con 40: bloquea la venta de 2028, no la de 2027.
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v('w9'), 2027, 40, false, null);
+select pg_temp.aux();
+select is((public.cobro_vehiculo(pg_temp.v('w9')) -> 'nivelacion' ->> 'gestion') || ' ' || (public.cobro_vehiculo(pg_temp.v('w9')) -> 'nivelacion' ->> 'bloquea'), '2027 true', 'w9: bloquea 2027 (la 2026 está al día)');
+select lives_ok($$select pg_temp.niv(223, 'w9', 2027, 720)$$, 'w9 nivela 2027');
+select matches(pg_temp.err($$select pg_temp.niv(224, 'w9', 2025, 90)$$), '^P0001: solo se puede nivelar la gestión 2026 o 2027', 'con dos gestiones cobrables se nombran las dos');
+-- El tope de 52 cuenta las niveladas: w8 (52 previas de 2026) nivela 2027 con 0 previas y vende otra.
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v('w8'), 2027, 0, false, null);
+select pg_temp.aux();
+select lives_ok($$select pg_temp.niv(225, 'w8', 2027, 4680)$$, 'w8 nivela las 52 de 2027');
+select matches(pg_temp.err($$select pg_temp.cob(226, 'w8', array['2027-12-20']::date[], 90)$$), '^P0001: las hojas previas, las niveladas y las vendidas de la gestión 2027 pasarían de 52', 'ya niveladas: otra hoja de 2027 pasaría de 52');
+-- Una frecuencia semanal pagada impide mover el calendario de su gestión.
+select lives_ok($$select pg_temp.fr(227, 'vr2', array['2027-12-27']::date[], 54)$$, 'vr2 paga la semana 1 de 2028');
+select pg_temp.adm();
+select matches(pg_temp.err($$select public.configurar_gestion_hojas(2028, '2027-12-27')$$), '^P0001: ya hay frecuencias semanales vendidas en la gestión 2028', 'el calendario de 2028 ya no se mueve');
+select set_config('test.hoy', '2026-12-28', true);
 
 select * from finish();
 rollback;

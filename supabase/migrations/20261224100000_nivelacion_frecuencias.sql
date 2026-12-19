@@ -82,6 +82,7 @@ create unique index kardex_cobro_anual on app.kardex_cobro (org_id, vehiculo_id,
 create index kardex_cobro_nivelacion on app.kardex_cobro (org_id, vehiculo_id, gestion) where tipo = 'nivelacion' and anulada_por is null;
 create index kardex_cobro_anulada on app.kardex_cobro (org_id, anulada_por) where anulada_por is not null;
 
+-- No se audita (como kardex_hoja): deriva de operaciones inmutables que ya guardan autor y fecha.
 -- Como la de kardex_hoja: solo el trigger de líneas la escribe y lo único que cambia es anulada_por, de null a una operación.
 create function app.kardex_cobro_guardia() returns trigger
 language plpgsql security definer set search_path = ''
@@ -102,7 +103,6 @@ create trigger kardex_escritura before insert or update or delete on app.kardex_
 create trigger kardex_truncar before truncate on app.kardex_cobro for each statement execute function app.kardex_cobro_guardia();
 alter table app.kardex_cobro enable always trigger kardex_escritura;
 alter table app.kardex_cobro enable always trigger kardex_truncar;
-select app.auditar_tabla('app.kardex_cobro');
 
 alter table app.kardex_cobro enable row level security;
 grant select on app.kardex_cobro to authenticated;
@@ -119,12 +119,26 @@ declare
   v_o app.operacion;
   v_uso text;
   v_pagada text;
+  v_g int;
+  v_f record;
 begin
   select * into v_o from app.operacion o where o.org_id = new.org_id and o.id = new.operacion_id;
   if v_o.revierte_a is not null then
     -- Manda la fila del kardex, no el uso actual del concepto (pudo cambiar después de la venta).
     update app.kardex_hoja set anulada_por = v_o.id where org_id = new.org_id and operacion_id = v_o.revierte_a and anulada_por is null;
     update app.kardex_cobro set anulada_por = v_o.id where org_id = new.org_id and operacion_id = v_o.revierte_a and anulada_por is null;
+    -- Anular una hoja o una nivelación de G puede dejar a G en falta; si el vehículo ya compró hojas de G+1, el bloqueo ya no actuaría: se rechaza.
+    select x.gestion into v_g from (select h.gestion from app.kardex_hoja h where h.org_id = new.org_id and h.operacion_id = v_o.revierte_a
+                                    union all
+                                    select c.gestion from app.kardex_cobro c where c.org_id = new.org_id and c.operacion_id = v_o.revierte_a and c.tipo = 'nivelacion') x;
+    if v_g is not null and v_o.vehiculo_id is not null
+       and exists (select 1 from app.kardex_hoja h where h.org_id = new.org_id and h.vehiculo_id = v_o.vehiculo_id and h.gestion = v_g + 1 and h.anulada_por is null) then
+      select * into v_f from app.faltante_hojas(new.org_id, v_o.vehiculo_id, v_g);
+      if v_f.estado = 'falta' then
+        raise exception 'no se puede anular: a la gestión % del vehículo le faltarían % hojas y ya compró hojas de la gestión %; anula primero esas hojas de % o carga las hojas previas',
+          v_g, v_f.faltante, v_g + 1, v_g + 1 using errcode = 'P0001';
+      end if;
+    end if;
     return null;
   end if;
   select k.uso into v_uso from app.concepto k where k.org_id = new.org_id and k.id = new.concepto_id;
@@ -178,6 +192,50 @@ begin
   return null;
 end $$;
 
+-- El calendario de una gestión tampoco cambia con frecuencias semanales vendidas: se podría cobrar dos veces el mismo lunes. (Las hojas previas y
+-- la nivelación van por gestión, no por semana, y no dependen del lunes de inicio: no necesitan esta guarda.)
+create or replace function public.configurar_gestion_hojas(p_gestion int, p_inicio date) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_ant date;
+  v_sig date;
+  v_id uuid;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  if p_gestion is null or p_gestion not between 2000 and 2200 or p_inicio is null or not isfinite(p_inicio) then
+    raise exception 'calendario inválido: gestión de 2000 a 2200 y lunes de inicio' using errcode = 'P0001';
+  end if;
+  if extract(isodow from p_inicio) <> 1 then
+    raise exception 'el inicio de la gestión % debe ser un lunes (%)', p_gestion, p_inicio using errcode = 'P0001';
+  end if;
+  -- cobrar_hojas lo toma compartido: nadie cobra mientras se cambia el calendario, y viceversa.
+  perform pg_advisory_xact_lock(hashtextextended('calendario_hojas:' || v_org::text, 0));
+  if exists (select 1 from app.kardex_hoja h where h.org_id = v_org and h.gestion = p_gestion and h.anulada_por is null) then
+    raise exception 'ya hay hojas vendidas en la gestión %: el calendario no se cambia', p_gestion using errcode = 'P0001';
+  end if;
+  if exists (select 1 from app.kardex_cobro c where c.org_id = v_org and c.gestion = p_gestion and c.tipo = 'frecuencia_semanal' and c.anulada_por is null) then
+    raise exception 'ya hay frecuencias semanales vendidas en la gestión %: el calendario no se cambia', p_gestion using errcode = 'P0001';
+  end if;
+  v_ant := app.inicio_gestion(v_org, p_gestion - 1);
+  if p_inicio < v_ant + 364 then
+    raise exception 'la gestión % empieza el % y termina el %: la gestión % no puede empezar antes del %',
+      p_gestion - 1, v_ant, v_ant + 363, p_gestion, v_ant + 364 using errcode = 'P0001';
+  end if;
+  v_sig := app.inicio_gestion(v_org, p_gestion + 1);
+  if p_inicio + 364 > v_sig then
+    raise exception 'la gestión % empieza el %: la gestión % (52 semanas) no puede empezar después del %; si quieres ese inicio, configura antes la gestión % con un inicio desde el %',
+      p_gestion + 1, v_sig, p_gestion, v_sig - 364, p_gestion + 1, p_inicio + 364 using errcode = 'P0001';
+  end if;
+  insert into app.gestion_hojas (org_id, gestion, inicio) values (v_org, p_gestion, p_inicio)
+  on conflict (org_id, gestion) do update set inicio = excluded.inicio, creado_por = auth.uid(), created_at = now()
+  returning id into v_id;
+  return v_id;
+end $$;
+revoke execute on function public.configurar_gestion_hojas(int, date) from public, anon;
+grant execute on function public.configurar_gestion_hojas(int, date) to authenticated;
+
 -- ---------------------------------------------------------------- hojas previas
 -- Hojas que un vehículo compró en una gestión en el sistema anterior, o su exención (vehículo nuevo), con motivo. Solo la escribe
 -- guardar_hojas_previas (CON). Deriva de lo que la contadora carga: se audita, con su historia de correcciones.
@@ -230,6 +288,13 @@ begin
     end if;
     if (select (v.created_at at time zone o.zona_horaria)::date from app.vehiculo v join app.org o on o.id = v.org_id
         where v.org_id = p_org and v.id = p_vehiculo) > v_ini + 363 then
+      -- Una baja y un alta con la misma placa no es un vehículo nuevo: si esa placa ya circulaba en la gestión, la contadora carga lo que corresponda.
+      if exists (select 1 from app.vehiculo_placa mp join app.vehiculo_placa vp on vp.org_id = mp.org_id and vp.placa = mp.placa and vp.vehiculo_id <> mp.vehiculo_id
+                 where mp.org_id = p_org and mp.vehiculo_id = p_vehiculo and vp.vigente_desde <= v_ini + 363
+                   and (vp.vigente_hasta is null or vp.vigente_hasta >= v_ini)) then
+        return query select 'sin_datos', 0, 0, 0, 0, false;
+        return;
+      end if;
       return query select 'al_dia', 0, 0, 0, 0, true;
       return;
     end if;
@@ -436,10 +501,11 @@ begin
       raise exception 'la semana del % aún no se puede cobrar: solo hasta la semana siguiente', v_l using errcode = 'P0001';
     end if;
   elsif p_uso = 'nivelacion' then
-    -- Solo la gestión que bloquea la venta más reciente: la anterior a la de la última semana cobrable.
-    select max(s.gestion) - 1 into v_g from app.semanas_cobrables(v_org, v_hoy) s;
-    if p_gestion <> v_g then
-      raise exception 'solo se puede nivelar la gestión % (la anterior a la que se cobra ahora), no la %', v_g, p_gestion using errcode = 'P0001';
+    -- Se nivela la gestión anterior a cualquiera de las que se cobran ahora (en la semana 52 son dos: la actual y la siguiente).
+    if not exists (select 1 from app.semanas_cobrables(v_org, v_hoy) s where s.gestion = p_gestion + 1) then
+      raise exception 'solo se puede nivelar la gestión % (la anterior a la que se cobra ahora), no la %',
+        (select coalesce(string_agg(q.g::text, ' o ' order by q.g), 'ninguna') from (select distinct s.gestion - 1 as g from app.semanas_cobrables(v_org, v_hoy) s) q), p_gestion
+        using errcode = 'P0001';
     end if;
   elsif p_gestion not in (extract(year from v_hoy)::int, extract(year from v_hoy)::int + 1) then
     raise exception 'la frecuencia anual se cobra del año en curso (%) o el siguiente (%), no de %',
@@ -497,7 +563,8 @@ begin
   end if;
 
   -- 4b) vehículo y titular. Compartido en las ventas (la transferencia, la baja y la corrección de hojas previas esperan a este cobro y
-  -- viceversa); exclusivo al nivelar: dos nivelaciones del mismo vehículo, o una nivelación y una venta, se serializan.
+  -- viceversa); exclusivo al nivelar. Entre cobros (dos nivelaciones, nivelación y venta) ya serializan las cajas; este candado es el que ordena a la nivelación
+  -- frente a guardar_hojas_previas y a la transferencia.
   if p_uso = 'nivelacion' then
     select * into v_veh from app.vehiculo v where v.org_id = v_org and v.id = p_vehiculo for update;
   else
@@ -528,9 +595,14 @@ begin
     for v_g in select distinct g from unnest(v_gs) g loop
       select coalesce((select hp.hojas from app.hoja_previa hp where hp.org_id = v_org and hp.vehiculo_id = p_vehiculo and hp.gestion = v_g), 0)
            + (select count(*) from app.kardex_hoja h where h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = v_g and h.anulada_por is null)
-           + (select count(*) from unnest(v_gs) x where x = v_g) into v_n;
+           + (select coalesce(sum(c.cantidad), 0) from app.kardex_cobro c
+              where c.org_id = v_org and c.vehiculo_id = p_vehiculo and c.gestion = v_g and c.tipo = 'nivelacion' and c.anulada_por is null)
+           -- las semanas pedidas que ya están pagadas no suman: las rechaza el kardex con el recibo que las tiene
+           + (select count(*) from unnest(v_gs, v_ss) x (g, s) where x.g = v_g
+              and not exists (select 1 from app.kardex_hoja h where h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = x.g and h.semana = x.s and h.anulada_por is null))
+           into v_n;
       if v_n > 52 then
-        raise exception 'las hojas previas más las vendidas de la gestión % pasarían de 52 (%)', v_g, v_placa using errcode = 'P0001';
+        raise exception 'las hojas previas, las niveladas y las vendidas de la gestión % pasarían de 52 (%)', v_g, v_placa using errcode = 'P0001';
       end if;
       -- Primera hoja viva de la gestión: la anterior debe estar al día (con las hojas de G-1 que se compran en este mismo cobro).
       if not exists (select 1 from app.kardex_hoja h where h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = v_g and h.anulada_por is null) then
@@ -636,7 +708,7 @@ end $$;
 --   semanas [{lunes, gestion, semana, actual, operacion_id, recibo, pagada_el}] (hoja y frecuencia_semanal; recibo null = libre)
 --   gestiones [{gestion, operacion_id, recibo, pagada_el}] (frecuencia_anual)
 --   nivelacion (solo hoja): {gestion, estado (al_dia|falta|sin_datos), exento, base, nivelado, minimo, faltante, precio, total, bloquea, motivo}
---     bloquea = la próxima primera hoja de la gestión actual (la de la semana cobrable más reciente) se rechazará mientras no se nivele o se carguen datos.
+--     gestion = la que bloquea la próxima primera hoja (la más antigua si son dos); bloquea = esa venta se rechazará mientras no se nivele o se carguen datos.
 create function public.cobro_vehiculo(p_vehiculo uuid) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -650,6 +722,9 @@ declare
   v_n record;
   v_f record;
   v_gmax int;
+  v_g int;
+  v_ng int;
+  v_bloquea boolean;
   v_res jsonb;
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX');
@@ -701,8 +776,23 @@ begin
       left join app.operacion o on o.org_id = v_org and o.id = c.operacion_id));
   end if;
   if v_cobra = 'hoja' then
+    -- La gestión que bloquea de verdad: la más antigua de las que se cobran ahora, sin hoja viva, cuya anterior no está al día. Si ninguna bloquea, la anterior a la última.
     select max(s.gestion) into v_gmax from app.semanas_cobrables(v_org, v_hoy) s;
-    select * into v_f from app.faltante_hojas(v_org, v_veh.id, v_gmax - 1);
+    v_ng := null;
+    for v_g in select distinct s.gestion from app.semanas_cobrables(v_org, v_hoy) s order by 1 loop
+      if not exists (select 1 from app.kardex_hoja h where h.org_id = v_org and h.vehiculo_id = v_veh.id and h.gestion = v_g and h.anulada_por is null) then
+        select * into v_f from app.faltante_hojas(v_org, v_veh.id, v_g - 1);
+        if v_f.estado <> 'al_dia' then
+          v_ng := v_g;
+          exit;
+        end if;
+      end if;
+    end loop;
+    v_bloquea := v_ng is not null;
+    if not v_bloquea then
+      v_ng := v_gmax;
+      select * into v_f from app.faltante_hojas(v_org, v_veh.id, v_ng - 1);
+    end if;
     select k.codigo, t.precio,
            case when k.id is null then 'falta configurar el concepto de nivelación'
                 when not k.activo then 'el concepto ' || k.codigo || ' está inactivo'
@@ -713,10 +803,9 @@ begin
     left join lateral (select tt.precio from app.tarifa tt where tt.org_id = v_org and tt.concepto_id = k.id and tt.vigente_desde <= v_hoy
                        order by tt.vigente_desde desc limit 1) t on true;
     v_res := v_res || jsonb_build_object('nivelacion', jsonb_build_object(
-      'gestion', v_gmax - 1, 'estado', v_f.estado, 'exento', v_f.exento, 'base', v_f.base, 'nivelado', v_f.nivelado, 'minimo', v_f.minimo,
+      'gestion', v_ng - 1, 'estado', v_f.estado, 'exento', v_f.exento, 'base', v_f.base, 'nivelado', v_f.nivelado, 'minimo', v_f.minimo,
       'faltante', v_f.faltante, 'precio', v_n.precio, 'total', v_n.precio * v_f.faltante,
-      'bloquea', v_f.estado <> 'al_dia' and not exists (select 1 from app.kardex_hoja h where h.org_id = v_org and h.vehiculo_id = v_veh.id
-                                                         and h.gestion = v_gmax and h.anulada_por is null),
+      'bloquea', v_bloquea,
       'motivo', case when v_f.estado = 'falta' then v_n.motivo end));
   end if;
   return v_res;
