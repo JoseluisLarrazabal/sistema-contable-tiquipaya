@@ -276,6 +276,12 @@ select.input { appearance: auto; }
 .eg-modo label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; cursor: pointer; }
 .eg-modo input { width: 20px; height: 20px; accent-color: var(--color-ink); }
 .eg-glosa { height: auto; min-height: 88px; padding: 10px 12px; resize: vertical; line-height: 1.4; }
+.eg-lista .tbl td.cut { max-width: 0; width: 34%; } /* las celdas largas se acortan con «…»; la tabla cabe siempre y «Reimprimir» no se corta */
+.eg-lista .tbl td.cut.col-rec { width: 26%; }
+.eg-lista .tbl td:nth-child(-n+2) { text-align: left; }
+.eg-celda { display: flex; align-items: center; min-width: 0; }
+.eg-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.eg-celda .tag-void { flex: none; }
 .eg-quedaria { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-soft); }
 .eg-quedaria.bad { color: var(--color-danger); }
 .eg-dup { border: 2px solid var(--color-ink); }
@@ -284,6 +290,7 @@ select.input { appearance: auto; }
 .warn-txt { margin: 0 0 8px; font-weight: 600; }
 .hint-alerta { color: var(--color-danger); font-weight: 600; }
 .eg-dup > span { flex-basis: 100%; }
+@media (max-width: 1180px) { .eg { grid-template-areas: "form panel" "lista lista"; } } /* con poco ancho la lista de hoy ocupa todo el ancho, bajo el formulario y el panel */
 @media (max-width: 920px) { .eg { grid-template-columns: minmax(0, 1fr); grid-template-areas: "form" "panel" "lista"; } }
 
 /* entrada */

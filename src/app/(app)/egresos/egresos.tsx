@@ -208,6 +208,8 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
   }
 
   const err = (campo: string) => falla?.campo === campo || undefined;
+  // Ayuda del campo + su error cuando lo hay: el error se anuncia junto al control sin perder la ayuda.
+  const desc = (campo: string, ayuda?: string, idErr = "eg-err") => [ayuda, err(campo) && idErr].filter(Boolean).join(" ") || undefined;
   const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo de la lista.` : null;
   const sinCajas = cajas.length === 0;
 
@@ -218,13 +220,13 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
         <div className="frm-campos eg-fila4">
           <div className="field">
             <label htmlFor="eg-caja">Caja</label>
-            <select id="eg-caja" name="caja" className="input" value={f.caja} disabled={!editable} aria-invalid={err("caja")} onChange={(e) => poner({ caja: e.target.value })}>
+            <select id="eg-caja" name="caja" className="input" value={f.caja} disabled={!editable} aria-invalid={err("caja")} aria-describedby={desc("caja")} onChange={(e) => poner({ caja: e.target.value })}>
               {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
             </select>
           </div>
           <div className="field">
             <label htmlFor="eg-concepto">Concepto</label>
-            <select id="eg-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} onChange={(e) => elegirConcepto(e.target.value)}>
+            <select id="eg-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} onChange={(e) => elegirConcepto(e.target.value)}>
               <option value="">Elige el concepto</option>
               {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
             </select>
@@ -232,12 +234,12 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
           <div className="field">
             <label htmlFor="eg-importe">Importe (Bs)</label>
             <input id="eg-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
-              aria-describedby="eg-importe-h" onChange={(e) => poner({ importe: e.target.value })} />
+              aria-describedby={desc("importe", "eg-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
             <span id="eg-importe-h" className="hint">Lo que sale de la caja. Mínimo 0,10.</span>
           </div>
           <div className="field">
             <label htmlFor="eg-fondo">Fondo</label>
-            <select id="eg-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby="eg-fondo-h" onChange={(e) => poner({ fondo: e.target.value })}>
+            <select id="eg-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby={desc("fondo", "eg-fondo-h")} onChange={(e) => poner({ fondo: e.target.value })}>
               {fondoConcepto ? (f.fondo ? null : <option value="">Elige un fondo</option>) : <option value="">Sin fondo</option>}
               {fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
             </select>
@@ -254,7 +256,7 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
           {modo === "libre" ? (
             <div className="field">
               <label htmlFor="eg-beneficiario" className="sr">Nombre del beneficiario</label>
-              <input id="eg-beneficiario" name="beneficiario" className="input" autoComplete="off" maxLength={200} value={f.beneficiario} aria-invalid={err("beneficiario")}
+              <input id="eg-beneficiario" name="beneficiario" className="input" autoComplete="off" maxLength={200} value={f.beneficiario} aria-invalid={err("beneficiario")} aria-describedby={desc("beneficiario", undefined, "eg-err-ben")}
                 placeholder="Quién recibe el pago, por ejemplo el servicio de tiqueo" onChange={(e) => poner({ beneficiario: e.target.value })} />
             </div>
           ) : null}
@@ -264,24 +266,24 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
               alEditar={() => { poner({ persona: "" }); setPersona(null); }} />
             <p className="hint" role="status">{persona ? `Pago a ${persona.nombre} · Cód. ${persona.codigo}.` : "Elige a la persona de la lista."}</p>
           </div>
-          {falla?.campo === "beneficiario" && <p className="err" role="alert">{falla.texto}</p>}
+          {falla?.campo === "beneficiario" && <p id="eg-err-ben" className="err" role="alert">{falla.texto}</p>}
         </fieldset>
 
         <div className="frm-campos">
           <div className="field">
             <label htmlFor="eg-glosa">Glosa</label>
             <textarea id="eg-glosa" name="glosa" className="input eg-glosa" rows={3} maxLength={500} value={f.glosa} readOnly={!editable} aria-invalid={err("glosa")}
-              aria-describedby="eg-glosa-h" onChange={(e) => poner({ glosa: e.target.value })} />
+              aria-describedby={desc("glosa", "eg-glosa-h")} onChange={(e) => poner({ glosa: e.target.value })} />
             <span id="eg-glosa-h" className="hint">El motivo del pago, como saldrá en el comprobante.</span>
           </div>
           <div className="field">
             <label htmlFor="eg-respaldo">Respaldo</label>
             <input id="eg-respaldo" name="respaldo" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.respaldo} readOnly={!editable} aria-invalid={err("respaldo")}
-              aria-describedby="eg-respaldo-h" onChange={(e) => poner({ respaldo: e.target.value })} />
+              aria-describedby={desc("respaldo", "eg-respaldo-h")} onChange={(e) => poner({ respaldo: e.target.value })} />
             <span id="eg-respaldo-h" className="hint">Número de factura o recibo. Si no hay, escribe «sin respaldo».</span>
           </div>
         </div>
-        {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "caja" || falla?.campo === "fondo") && <p className="err" role="alert">{falla.texto}</p>}
+        {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "caja" || falla?.campo === "fondo") && <p id="eg-err" className="err" role="alert">{falla.texto}</p>}
       </form>
 
       <aside className="s-panel panel" aria-label="Egreso">
@@ -359,9 +361,11 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
                 : lista.map((r) => (
                   <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
                     <td className="num">{hora(r.created_at)}</td>
-                    <td className="num">{r.serie} {numero(r.numero)}{r.anulado && <span className="tag-void">Anulado</span>}</td>
-                    <td className="cut" title={r.beneficiario ?? undefined}>{r.beneficiario ?? "—"}</td>
-                    <td className="cut col-rec">{r.concepto}</td>
+                    <td className="num">{r.serie} {numero(r.numero)}</td>
+                    <td className="cut" title={r.beneficiario ?? undefined}>
+                      <div className="eg-celda"><span className="eg-nom">{r.beneficiario ?? "—"}</span>{r.anulado && <span className="tag-void">Anulado</span>}</div>
+                    </td>
+                    <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
                     <td className="num">{formatearMonto(aCentavos(Number(r.total)))}</td>
                     <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button></td>
                   </tr>
