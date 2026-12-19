@@ -14,7 +14,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Vender material", icono: "package", roles: TODOS, grupo: 0 },
   { etiqueta: "Recibos", icono: "receipt-text", roles: TODOS, grupo: 0 },
   { etiqueta: "Ingresos", icono: "trending-up", roles: CONTABLES, grupo: 1 },
-  { etiqueta: "Egresos", icono: "trending-down", roles: CONTABLES, grupo: 1 },
+  { etiqueta: "Egresos", icono: "trending-down", roles: CONTABLES, grupo: 1, ruta: "/egresos" },
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: CONTABLES, grupo: 1, ruta: "/caja" },
   { etiqueta: "Ahorros", icono: "piggy-bank", roles: CONTABLES, grupo: 1 },
   { etiqueta: "Socios y vehículos", icono: "users", roles: CONTABLES, grupo: 1, ruta: "/socios" },

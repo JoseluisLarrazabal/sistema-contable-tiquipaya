@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(45);
 
 -- ============================================================ fixture (resumen de 97_cobro_hoja)
 insert into auth.users (id, email) values
@@ -91,11 +91,19 @@ create temp table op as
 grant select on op, cobro to authenticated;
 create function pg_temp.id(p_serie text) returns uuid language sql as $$ select id from op where serie = p_serie $$;
 grant execute on function pg_temp.id(text) to authenticated;
--- Un egreso (serie EG) para probar «sin formato».
+-- Un egreso (serie EG) sin detalle: no se imprime.
 select pg_temp.adm();
 create temp table eg as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'eg1', 'sentido', 'salida', 'caja', 'ING', 'grupo_id', 'c0000000-0000-0000-0000-000000000001',
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'EGRESO', 'cantidad', 1, 'importe', 5))), false) as id;
 grant select on eg to authenticated;
+-- Una operación de una serie sin formato (IN, ingreso libre): no se imprime.
+select public.configurar_serie('IN', 'IN', 0);
+select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'IN', null, false, true);
+select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+create temp table libre as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'libre1', 'sentido', 'entrada', 'caja', 'ING',
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'LIBRE', 'cantidad', 1, 'importe', 5))), false) as id;
+grant select on libre to authenticated;
 
 -- ============================================================ primera impresión
 set local role authenticated;
@@ -148,7 +156,8 @@ select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_
 reset role;
 select pg_temp.adm();
 set local role authenticated;
-select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from eg)), 'P0001', 'este recibo aún no tiene formato', 'serie sin formato');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from eg)), 'P0001', 'este egreso no tiene detalle: no se puede imprimir', 'EG sin detalle: no se imprime');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from libre)), 'P0001', 'este recibo aún no tiene formato', 'serie sin formato (IN): no se imprime');
 
 -- Recibo con dos líneas (AH): no se imprime a medias ni queda registrado.
 reset role;
@@ -174,6 +183,7 @@ reset role;
 select app.anular_operacion(pg_temp.id('AH'), pg_temp.hoy(), 'ahorro equivocado');
 set local role authenticated;
 select pg_temp.con();
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select o.id from app.operacion o where o.revierte_a = pg_temp.id('AH'))), 'P0001', 'este recibo aún no tiene formato', 'la anulación misma no tiene formato: no se imprime');
 select is((select (public.imprimir_recibos(array[pg_temp.id('AH')])) -> 0 ->> 'anulado')::boolean, true, 'CON reimprime un recibo anulado marcado como anulado');
 select is((select (public.imprimir_recibos(array[pg_temp.id('HR')])) -> 0 ->> 'anulado')::boolean, false, 'el HR no anulado sigue sin marca');
 select pg_temp.adm();

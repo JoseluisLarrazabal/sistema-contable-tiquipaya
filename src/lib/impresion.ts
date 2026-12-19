@@ -2,7 +2,7 @@
 
 export type ReciboImpreso = {
   operacion_id: string;
-  serie: "HR" | "AH";
+  serie: "HR" | "AH" | "EG";
   numero: number;
   numero_texto: string; // con ceros, como en pantalla: 004881
   copia: boolean;
@@ -20,6 +20,13 @@ export type ReciboImpreso = {
   precio: number;
   importe: number;
   total: number;
+  // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja.
+  caja_nombre?: string;
+  beneficiario?: string;
+  glosa?: string;
+  respaldo?: string | null;
+  fondo_codigo?: string | null;
+  fondo_nombre?: string | null;
 };
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

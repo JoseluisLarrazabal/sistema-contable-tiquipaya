@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { AJUSTE_CERO, LIMITE_AJUSTE_MM, camposHR, dosDecimales, parsearAjuste, partesFecha, type Ajuste, type ReciboImpreso } from "@/lib/impresion";
+import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
 // Calibración por puesto: desplazamiento x/y en mm, en localStorage.
@@ -29,10 +30,10 @@ export function RecibosImpresos({ recibos, ajuste }: { recibos: ReciboImpreso[];
   return createPortal(
     <div className="print-root" aria-hidden="true">
       {recibos.map((r, i) => (
-        <section className="pag" key={`${r.operacion_id}-${i}`}>
+        <section className={r.serie === "EG" ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
           <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
-            {r.serie === "HR" ? <HojaRuta r={r} /> : <Ahorro r={r} />}
-            {(r.anulado || r.copia) && <div className={`sello ${r.serie === "HR" ? "sello-hr" : "sello-ah"}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
+            {r.serie === "HR" ? <HojaRuta r={r} /> : r.serie === "EG" ? <Egreso r={r} /> : <Ahorro r={r} />}
+            {(r.anulado || r.copia) && <div className={`sello sello-${r.serie.toLowerCase()}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
           </div>
         </section>
       ))}
@@ -93,6 +94,41 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
   );
 }
 
+// Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes en Bs con coma
+// decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato).
+function Egreso({ r }: { r: ReciboImpreso }) {
+  const f = partesFecha(r.fecha);
+  return (
+    <article className="eg-doc">
+      <header className="eg-doc-cab">
+        <div>
+          <h1>Comprobante de egreso</h1>
+          <p>{LUGAR}, {f.larga} · {r.hora}</p>
+        </div>
+        <p className="eg-doc-num"><span>N.º</span> EG {r.numero_texto}</p>
+      </header>
+      <dl className="eg-doc-datos">
+        <dt>Se paga a</dt><dd className="fuerte">{r.beneficiario}</dd>
+        <dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
+        <dt>Caja</dt><dd>{r.caja_nombre}</dd>
+        <dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd>
+        <dt>Glosa</dt><dd className="glosa">{r.glosa}</dd>
+        <dt>Respaldo</dt><dd>{r.respaldo}</dd>
+      </dl>
+      <table className="eg-doc-monto">
+        <caption className="sr">Importes del comprobante</caption>
+        <tbody>
+          <tr className="neto"><th scope="row">Importe entregado, Bs</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
+        </tbody>
+      </table>
+      <p className="eg-doc-letras"><b>Son:</b> {letras(r.total)}</p>
+      <div className="eg-doc-firmas">
+        <div><span>Entregué conforme</span><small>Nombre, firma y C.I.</small></div>
+        <div><span>Recibí conforme</span><small>{r.beneficiario} · firma y C.I.</small></div>
+      </div>
+    </article>
+  );
+}
 
 export function DialogoAjuste({ abierto, alCerrar, ajuste, alGuardar }: { abierto: boolean; alCerrar: () => void; ajuste: Ajuste; alGuardar: (a: Ajuste) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
