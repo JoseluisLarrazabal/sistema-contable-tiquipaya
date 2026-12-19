@@ -1,5 +1,5 @@
 begin;
-select plan(143);
+select plan(149);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -67,7 +67,7 @@ select public.guardar_concepto('SOLOADM', 'Solo administrador', 'egreso', 'EG', 
 select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_regla(c, 'salida', null, '2025-01-01',
-  '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"neto"},{"lado":"haber","importe":"retencion"}]')
+  '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]')
 from unnest(array['MATER', 'LIMP', 'SOLOADM']) c;
 
 create temp table ids (k text primary key, v uuid);
@@ -194,10 +194,15 @@ select matches(pg_temp.err($$select pg_temp.eg('k1', pg_temp.d('CAJ', 'MATER', 1
 select matches(pg_temp.err($$select pg_temp.eg('k2', pg_temp.d('CAJ', 'MATER', 10, 'Ana' || chr(8238) || 'x'))$$), '^P0001: el beneficiario contiene caracteres no permitidos', 'beneficiario con carácter bidi (U+202E)');
 select matches(pg_temp.err($$select pg_temp.eg('k3', pg_temp.d('CAJ', 'MATER', 10, 'X', jsonb_build_object('glosa', 'g' || chr(7))))$$), '^P0001: la glosa contiene caracteres no permitidos', 'glosa con carácter de control');
 select matches(pg_temp.err($$select pg_temp.eg('k4', pg_temp.d('CAJ', 'MATER', 10, 'X', jsonb_build_object('respaldo', 'r' || chr(8207))))$$), '^P0001: el respaldo contiene caracteres no permitidos', 'respaldo con carácter bidi (U+200F)');
-select matches(pg_temp.err($$select pg_temp.eg('k5', pg_temp.d('CAJ', 'MATER', 100, 'X', jsonb_build_object('retenciones', jsonb_build_array(jsonb_build_object('cuenta', '22', 'importe', 10, 'respaldo', 'r' || chr(8238))))))$$),
-  '^P0001: el respaldo de la retención contiene caracteres no permitidos', 'respaldo de retención con bidi');
-select matches(pg_temp.err($$select pg_temp.eg('k6', pg_temp.d('CAJ', 'MATER', 100, 'X', jsonb_build_object('retenciones', jsonb_build_array(jsonb_build_object('cuenta', '22', 'importe', 10, 'respaldo', repeat('x', 201))))))$$),
-  '^P0001: el respaldo de la retención admite hasta 200 caracteres', 'respaldo de retención de más de 200 caracteres');
+-- Invisibles (ancho cero, U+061C, U+2060, U+FEFF): esquivarían el aviso de duplicado.
+select matches(pg_temp.err(format($$select pg_temp.eg('k5', pg_temp.d('CAJ', 'MATER', 10, 'Ana' || %L || 'x'))$$, chr(8203))), '^P0001: el beneficiario contiene caracteres no permitidos', 'beneficiario con U+200B');
+select matches(pg_temp.err(format($$select pg_temp.eg('k6', pg_temp.d('CAJ', 'MATER', 10, 'Ana' || %L || 'x'))$$, chr(65279))), '^P0001: el beneficiario contiene caracteres no permitidos', 'beneficiario con U+FEFF');
+select matches(pg_temp.err(format($$select pg_temp.eg('k7', pg_temp.d('CAJ', 'MATER', 10, 'Ana' || %L || 'x'))$$, chr(1564))), '^P0001: el beneficiario contiene caracteres no permitidos', 'beneficiario con U+061C');
+select matches(pg_temp.err(format($$select pg_temp.eg('k8', pg_temp.d('CAJ', 'MATER', 10, 'Ana' || %L || 'x'))$$, chr(8288))), '^P0001: el beneficiario contiene caracteres no permitidos', 'beneficiario con U+2060');
+select matches(pg_temp.err(format($$select pg_temp.eg('k9', pg_temp.d('CAJ', 'MATER', 10, 'Ana' || %L || 'x'))$$, chr(8205))), '^P0001: el beneficiario contiene caracteres no permitidos', 'beneficiario con U+200D');
+select matches(pg_temp.err(format($$select pg_temp.eg('k10', pg_temp.d('CAJ', 'MATER', 10, 'Ana' || %L || 'x'))$$, chr(8204))), '^P0001: el beneficiario contiene caracteres no permitidos', 'beneficiario con U+200C');
+select matches(pg_temp.err(format($$select pg_temp.eg('k11', pg_temp.d('CAJ', 'MATER', 10, 'X', jsonb_build_object('glosa', 'g' || %L)))$$, chr(8203))), '^P0001: la glosa contiene caracteres no permitidos', 'glosa con U+200B');
+select matches(pg_temp.err(format($$select pg_temp.eg('k12', pg_temp.d('CAJ', 'MATER', 10, 'X', jsonb_build_object('respaldo', 'r' || %L)))$$, chr(65279))), '^P0001: el respaldo contiene caracteres no permitidos', 'respaldo con U+FEFF');
 select is(pg_temp.n_eg(), 6, 'solo se registraron los egresos buenos (3 + saldo justo + sin respaldo + ADM)');
 
 -- ============================================================ roles
@@ -271,22 +276,23 @@ select is((select d.beneficiario from app.operacion_detalle d where d.operacion_
 select is((pg_temp.eg('n2', pg_temp.d('CAJ', 'MATER', 2, 'doble espacio   ORTIZ')) ->> 'duplicado')::boolean, true, 'con espacios dobles y otras mayúsculas: sigue siendo duplicado');
 select is((pg_temp.eg('n3', pg_temp.d('CAJ', 'MATER', 2, 'Nota', '{"glosa":"línea uno\nlínea dos"}')) ->> 'duplicado')::boolean, false, 'la glosa admite saltos de línea');
 
--- ============================================================ retención: la caja recibe el neto
+-- ============================================================ el importe es lo que sale de la caja (sin retenciones)
 create temp table s0 as select pg_temp.saldo('CAJ') v;
 grant select on s0 to authenticated;
-select pg_temp.eg('t1', pg_temp.d('CAJ', 'MATER', 200, 'Contratista', '{"retenciones":[{"cuenta":"22","base":200,"importe":26,"respaldo":"RET-001"}]}'));
-select is((pg_temp.r('t1') ->> 'total')::numeric, 174::numeric, 'el total del egreso es neto de la retención');
-select is(pg_temp.saldo('CAJ'), (select v from s0) - 174, 'la caja baja el neto (174), no el bruto');
+select pg_temp.eg('t1', pg_temp.d('CAJ', 'MATER', 200, 'Contratista'));
+select is((pg_temp.r('t1') ->> 'total')::numeric, 200::numeric, 'el total del egreso es el importe');
+select is(pg_temp.saldo('CAJ'), (select v from s0) - 200, 'la caja baja el importe');
 select results_eq($$select sum(l.debe), sum(l.haber) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id where a.operacion_id = (pg_temp.r('t1') ->> 'operacion_id')::uuid$$,
   $$values (200::numeric, 200::numeric)$$, 'el asiento cuadra: debe 200 = haber 200');
-select is((select sum(l.haber) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.cuenta c on c.id = l.cuenta_id
-           where a.operacion_id = (pg_temp.r('t1') ->> 'operacion_id')::uuid and c.codigo = '22'), 26::numeric, 'la retención va al haber de su cuenta');
-select is((select sum(l.haber) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.cuenta c on c.id = l.cuenta_id
-           where a.operacion_id = (pg_temp.r('t1') ->> 'operacion_id')::uuid and c.codigo = '11'), 174::numeric, 'y la caja, el neto');
-select is(pg_temp.cuadre(), '', 'caja = mayor con la retención');
-select matches(pg_temp.err($$select pg_temp.eg('t2', pg_temp.d('CAJ', 'MATER', 100, 'Contratista 2', '{"retenciones":[{"cuenta":"22","importe":10}]}'))$$), '^P0001: retención 1: cuenta \(código\) y respaldo son obligatorios', 'la retención exige respaldo');
-select matches(pg_temp.err($$select pg_temp.eg('t3', pg_temp.d('CAJ', 'MATER', 100, 'Contratista 3', '{"retenciones":[{"cuenta":"22","importe":100,"respaldo":"x"}]}'))$$), '^23514: new row for relation "operacion" violates check constraint "operacion_total_check"', 'una retención igual al bruto deja el total en cero: rechazado');
-select matches(pg_temp.err($$select pg_temp.eg('t4', pg_temp.d('CAJ', 'MATER', 100, 'Contratista 4', '{"retenciones":{}}'))$$), '^P0001: retenciones debe ser una lista', 'retenciones que no es lista');
+select is(pg_temp.cuadre(), '', 'caja = mayor');
+select matches(pg_temp.err($$select pg_temp.eg('t2', pg_temp.d('CAJ', 'MATER', 100, 'Contratista 2', '{"retenciones":[{"cuenta":"22","importe":10,"respaldo":"x"}]}'))$$), '^P0001: clave desconocida retenciones', 'el sindicato no hace retenciones: la clave se rechaza');
+select is((select count(*)::int from app.operacion_retencion), 0, '... y no queda ninguna retención');
+
+-- ============================================================ importe mínimo: el monto en letras empieza en 0,10
+select matches(pg_temp.err($$select pg_temp.eg('m1', pg_temp.d('CAJ', 'MATER', 0.05, 'Mínimo uno'))$$), '^P0001: el importe mínimo es 0,10', '0,05: no se registra (no se podría imprimir)');
+select matches(pg_temp.err($$select pg_temp.eg('m2', pg_temp.d('CAJ', 'MATER', 0.09, 'Mínimo dos'))$$), '^P0001: el importe mínimo es 0,10', '0,09 tampoco');
+select is((select (r ->> 'duplicado')::boolean from (select pg_temp.eg('m3', pg_temp.d('CAJ', 'MATER', 0.10, 'Mínimo tres')) r) x), false, '0,10 sí se registra');
+select lives_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_temp.r('m3') ->> 'operacion_id'), '... y se imprime');
 
 -- ============================================================ fondo
 select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo por defecto'));
@@ -321,10 +327,8 @@ select results_eq($$select r -> 0 ->> 'serie', r -> 0 ->> 'numero_texto', (r -> 
   $$values ('EG'::text, lpad((pg_temp.r('t1') ->> 'numero'), 6, '0'), false, false)$$, 'CON imprime el EG: original, no anulado');
 select results_eq($$select r -> 0 ->> 'beneficiario', r -> 0 ->> 'glosa', r -> 0 ->> 'respaldo', r -> 0 ->> 'caja_codigo', r -> 0 ->> 'concepto_nombre' from pr$$,
   $$values ('Contratista'::text, 'Pago de prueba'::text, 'Factura 123'::text, 'CAJ'::text, 'Material de escritorio'::text)$$, 'trae beneficiario, glosa, respaldo, caja y concepto');
-select results_eq($$select (r -> 0 ->> 'bruto')::numeric, (r -> 0 ->> 'retencion_total')::numeric, (r -> 0 ->> 'neto')::numeric from pr$$,
-  $$values (200::numeric, 26::numeric, 174::numeric)$$, 'bruto, retención y neto');
-select results_eq($$select x ->> 'cuenta', (x ->> 'importe')::numeric, x ->> 'respaldo' from pr, jsonb_array_elements(r -> 0 -> 'retenciones') x$$,
-  $$values ('22'::text, 26::numeric, 'RET-001'::text)$$, 'detalle de la retención');
+select is((select (r -> 0 ->> 'total')::numeric from pr), 200::numeric, 'el importe del comprobante');
+select is((select r -> 0 ? 'retenciones' or r -> 0 ? 'bruto' from pr), false, 'el comprobante ya no trae retenciones ni bruto');
 create temp table pr2 as select public.imprimir_recibos(array[(pg_temp.r('t1') ->> 'operacion_id')::uuid]) r;
 grant select on pr2 to authenticated;
 select is((select (r -> 0 ->> 'copia')::boolean from pr2), true, 'la segunda impresión es COPIA');
@@ -342,17 +346,15 @@ reset role;
 select pg_temp.adm();
 select app.registrar_operacion('{"idempotency_key":"fondeo3","sentido":"entrada","caja":"CAJ","lineas":[{"concepto":"LIBRE","importe":3000000}]}');
 create temp table grande as select pg_temp.eg('g1', pg_temp.d('CAJ', 'MATER', 1000000, 'Monto grande')) r;
-create temp table chico as select pg_temp.eg('g2', pg_temp.d('CAJ', 'MATER', 0.05, 'Monto chico')) r;
-create temp table ret_grande as select pg_temp.eg('g3', pg_temp.d('CAJ', 'MATER', 1000001, 'Bruto grande', '{"retenciones":[{"cuenta":"22","importe":2,"respaldo":"R"}]}')) r;
-grant select on grande, chico, ret_grande to authenticated;
+create temp table chico as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'chico1', 'sentido', 'salida', 'caja', 'CAJ',
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'MATER', 'importe', 0.05))), false) as id; -- por SQL directo: la RPC ya no lo admite
+grant select on grande, chico to authenticated;
 set local role authenticated;
 select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select r ->> 'operacion_id' from grande)), 'P0001',
   'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'EG de un millón: no se imprime');
-select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select r ->> 'operacion_id' from chico)), 'P0001',
-  'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'EG de 0,05: no se imprime');
-select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select r ->> 'operacion_id' from ret_grande)), 'P0001',
-  'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'EG con bruto fuera de rango aunque el neto sea menor: no se imprime');
-select is(pg_temp.nimp((select (r ->> 'operacion_id')::uuid from grande)) + pg_temp.nimp((select (r ->> 'operacion_id')::uuid from chico)), 0, '... y no quedan impresos');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from chico)), 'P0001',
+  'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'EG de 0,05 (por SQL directo): no se imprime');
+select is(pg_temp.nimp((select (r ->> 'operacion_id')::uuid from grande)) + pg_temp.nimp((select id from chico)), 0, '... y no quedan impresos');
 -- EG sin detalle (SQL directo) y EG con dos líneas.
 reset role;
 select pg_temp.adm();

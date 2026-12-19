@@ -1,17 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
-import { validarEgreso, VACIA, type EntradaEgreso, type RetencionEntrada } from "@/lib/egresos-entrada";
+import { validarEgreso, VACIA, type EntradaEgreso } from "@/lib/egresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { imprimirRecibos } from "../cobrar/acciones";
-import { registrarEgreso, type Egreso, type Previo } from "./acciones";
+import { refrescarEgresos, registrarEgreso, type Egreso, type Previo } from "./acciones";
 
 export type Caja = { codigo: string; nombre: string; saldo: number };
 export type Concepto = { codigo: string; nombre: string; fondo: string | null };
@@ -24,17 +24,18 @@ type Falla = { texto: string; campo?: string; sesion?: boolean };
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 const numero = (n: number) => String(n).padStart(6, "0");
-const FILA_RET: RetencionEntrada = { cuenta: "", base: "", importe: "", respaldo: "" };
 
-export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[] }) {
-  const router = useRouter();
+export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }: { cajas: Caja[]; conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[] }) {
+  // Saldos y lista viven en el estado y se releen con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
+  const [cajas, setCajas] = useState(cajasIni);
+  const [lista, setLista] = useState(listaIni);
   const [f, setF] = useState<EntradaEgreso>({ ...VACIA, caja: cajas[0]?.codigo ?? "" });
   const [modo, setModo] = useState<"libre" | "persona">("libre");
-  const [persona, setPersona] = useState<{ nombre: string } | null>(null);
-  const [retAbierto, setRetAbierto] = useState(false);
+  const [persona, setPersona] = useState<{ nombre: string; codigo: string } | null>(null);
   const [fase, setFase] = useState<Fase>("edicion");
   const [falla, setFalla] = useState<Falla | null>(null);
   const [dup, setDup] = useState<Previo | null>(null);
+  const [verificado, setVerificado] = useState<boolean | null>(null); // en «pendiente»: null = revisando, true = lista releída, false = no se pudo leer
   const [hecho, setHecho] = useState<Egreso | null>(null);
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
@@ -44,12 +45,16 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
   const enVuelo = useRef(false);
   const aceptado = useRef(false);
   const buscador = useRef<ControlBusqueda>(null);
+  const foco = useRef<string | null>(null); // id a enfocar después del próximo render (antes el campo puede seguir deshabilitado o no existir)
 
   const caja = cajas.find((c) => c.codigo === f.caja);
   const saldo = caja ? aCentavos(caja.saldo) : 0;
   const v = validarEgreso(f);
-  const neto = v.ok ? v.neto : parsearMonto(f.importe);
-  const falta = neto !== null && neto > saldo;
+  const importe = v.ok ? v.importe : parsearMonto(f.importe);
+  const falta = importe !== null && importe > saldo;
+  // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
+  const fondoConcepto = conceptos.find((c) => c.codigo === f.concepto)?.fondo ?? null;
+  const fondoVigente = fondoConcepto !== null && fondos.some((x) => x.codigo === fondoConcepto);
   const editable = fase === "edicion";
   const bloqueado = fase === "enviando" || fase === "pendiente";
 
@@ -61,17 +66,38 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
   }
 
   function elegirConcepto(codigo: string) {
-    poner({ concepto: codigo, fondo: conceptos.find((c) => c.codigo === codigo)?.fondo ?? "" });
+    const fondo = conceptos.find((c) => c.codigo === codigo)?.fondo ?? "";
+    poner({ concepto: codigo, fondo: fondos.some((x) => x.codigo === fondo) ? fondo : "" });
   }
 
-  function cambiarRetencion(i: number, c: Partial<RetencionEntrada>) {
-    poner({ retenciones: f.retenciones.map((r, j) => (j === i ? { ...r, ...c } : r)) });
+  function pedirFoco(campo?: string) {
+    foco.current = campo === "beneficiario" && modo === "persona" ? "buscador" : campo ? `eg-${campo}` : "eg-falla";
   }
 
-  function enfocar(campo?: string) {
-    if (campo === "beneficiario" && modo === "persona") return buscador.current?.enfocar();
-    if (campo === "retenciones") return setRetAbierto(true);
-    if (campo) document.getElementById(`eg-${campo}`)?.focus();
+  useEffect(() => {
+    const id = foco.current;
+    if (!id) return;
+    if (id === "buscador") buscador.current?.enfocar();
+    else {
+      const el = document.getElementById(id) as HTMLInputElement | null;
+      if (el?.disabled) return; // sigue deshabilitado: se reintenta en el próximo render
+      el?.focus();
+    }
+    foco.current = null;
+  });
+
+  // Devuelve si se pudo leer. No toca el formulario ni la clave ni muestra errores.
+  async function refrescar(): Promise<boolean> {
+    try {
+      const r = await refrescarEgresos();
+      if (!r.ok) return false;
+      setCajas(r.cajas);
+      setLista(r.lista);
+      return true;
+    } catch (e) {
+      unstable_rethrow(e); // redirect() de la sesión: Next debe navegar
+      return false;
+    }
   }
 
   async function enviar(aceptar: boolean) {
@@ -79,7 +105,12 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
     const val = validarEgreso(f);
     if (!val.ok) {
       setFalla({ texto: val.error, campo: val.campo });
-      enfocar(val.campo);
+      pedirFoco(val.campo);
+      return;
+    }
+    if (fondoConcepto && !f.fondo) {
+      setFalla({ texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo.`, campo: "fondo" });
+      pedirFoco("fondo");
       return;
     }
     enVuelo.current = true;
@@ -91,35 +122,50 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
     let r;
     try {
       r = await registrarEgreso(clave.current, f, aceptar);
-    } catch {
+    } catch (e) {
       enVuelo.current = false;
+      unstable_rethrow(e); // redirect() de la sesión: Next debe navegar, no es un corte de red
       return pendiente("No hay respuesta del servidor.");
     }
     enVuelo.current = false;
     if (r.ok) {
       setHecho(r.egreso);
       setFase("hecho");
-      router.refresh(); // saldo de la caja y lista de hoy
+      void refrescar(); // saldo de la caja y lista de hoy
       return;
     }
     if (r.motivo === "servicio") return pendiente("El servicio no respondió.");
     setFase("edicion");
-    if (r.motivo === "duplicado") setDup(r.previo);
-    else if (r.motivo === "sesion") setFalla({ texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true });
-    else setFalla({ texto: r.mensaje ?? "No se pudo registrar el egreso.", campo: r.motivo === "entrada" ? r.campo : undefined });
-    if (r.motivo === "negocio") router.refresh(); // el saldo pudo cambiar en otro puesto
+    if (r.motivo === "duplicado") {
+      setDup(r.previo);
+      foco.current = "eg-dup";
+    } else {
+      const campo = r.motivo === "entrada" ? r.campo : undefined;
+      if (r.motivo === "sesion") setFalla({ texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true });
+      else setFalla({ texto: r.mensaje ?? "No se pudo registrar el egreso.", campo });
+      pedirFoco(campo);
+    }
+    if (r.motivo === "negocio") void refrescar(); // el saldo pudo cambiar en otro puesto
   }
 
   function pendiente(texto: string) {
     setFase("pendiente");
     setFalla({ texto: `${texto} El egreso puede haberse registrado.` });
-    router.refresh();
+    foco.current = "eg-reintentar";
+    revisar();
+  }
+
+  // Relee la lista de hoy para que se vea si el egreso quedó registrado; «Descartar» solo se habilita si esa lectura funcionó.
+  function revisar() {
+    setVerificado(null);
+    void refrescar().then(setVerificado);
   }
 
   function descartar() {
     clave.current = null;
     setFalla(null);
     setFase("edicion");
+    foco.current = "eg-importe";
   }
 
   function nuevo() {
@@ -130,10 +176,9 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
     setF({ ...VACIA, caja: f.caja });
     setModo("libre");
     setPersona(null);
-    setRetAbierto(false);
     setFase("edicion");
     buscador.current?.limpiar();
-    document.getElementById("eg-concepto")?.focus();
+    foco.current = "eg-concepto"; // el selector sigue deshabilitado hasta el próximo render
   }
 
   // Igual que /cobrar: se registra en el servidor antes de abrir el diálogo; si se cancela, la siguiente impresión sale como COPIA.
@@ -163,6 +208,7 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
   }
 
   const err = (campo: string) => falla?.campo === campo || undefined;
+  const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo de la lista.` : null;
   const sinCajas = cajas.length === 0;
 
   return (
@@ -185,17 +231,17 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
           </div>
           <div className="field">
             <label htmlFor="eg-importe">Importe (Bs)</label>
-            <input id="eg-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
+            <input id="eg-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
               aria-describedby="eg-importe-h" onChange={(e) => poner({ importe: e.target.value })} />
-            <span id="eg-importe-h" className="hint">Bruto, antes de retenciones.</span>
+            <span id="eg-importe-h" className="hint">Lo que sale de la caja. Mínimo 0,10.</span>
           </div>
           <div className="field">
             <label htmlFor="eg-fondo">Fondo</label>
-            <select id="eg-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo")} onChange={(e) => poner({ fondo: e.target.value })}>
-              <option value="">Sin fondo</option>
+            <select id="eg-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby="eg-fondo-h" onChange={(e) => poner({ fondo: e.target.value })}>
+              {fondoConcepto ? (f.fondo ? null : <option value="">Elige un fondo</option>) : <option value="">Sin fondo</option>}
               {fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
             </select>
-            <span className="hint">Por defecto, el del concepto.</span>
+            <span id="eg-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
           </div>
         </div>
 
@@ -214,9 +260,9 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
           ) : null}
           <div className="picker" hidden={modo !== "persona"}>
             <CajaBusqueda ref={buscador} etiqueta="Buscar persona" placeholder="Nombre, documento o código" unaPorPersona ocupado={!editable}
-              alElegir={(x) => { poner({ persona: x.persona_id }); setPersona({ nombre: x.nombre }); }}
+              alElegir={(x) => { poner({ persona: x.persona_id }); setPersona({ nombre: x.nombre, codigo: x.persona_codigo }); }}
               alEditar={() => { poner({ persona: "" }); setPersona(null); }} />
-            <p className="hint" role="status">{persona ? `Pago a ${persona.nombre}.` : "Elige a la persona de la lista."}</p>
+            <p className="hint" role="status">{persona ? `Pago a ${persona.nombre} · Cód. ${persona.codigo}.` : "Elige a la persona de la lista."}</p>
           </div>
           {falla?.campo === "beneficiario" && <p className="err" role="alert">{falla.texto}</p>}
         </fieldset>
@@ -230,41 +276,22 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
           </div>
           <div className="field">
             <label htmlFor="eg-respaldo">Respaldo</label>
-            <input id="eg-respaldo" name="respaldo" className="input" autoComplete="off" maxLength={200} value={f.respaldo} readOnly={!editable} aria-invalid={err("respaldo")}
+            <input id="eg-respaldo" name="respaldo" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.respaldo} readOnly={!editable} aria-invalid={err("respaldo")}
               aria-describedby="eg-respaldo-h" onChange={(e) => poner({ respaldo: e.target.value })} />
             <span id="eg-respaldo-h" className="hint">Número de factura o recibo. Si no hay, escribe «sin respaldo».</span>
           </div>
         </div>
-        {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "caja") && <p className="err" role="alert">{falla.texto}</p>}
-
-        <details className="acc" open={retAbierto} onToggle={(e) => setRetAbierto(e.currentTarget.open)}>
-          <summary>Retenciones{f.retenciones.length ? ` (${f.retenciones.length})` : " (opcional)"}</summary>
-          <div className="eg-rets">
-            <p className="hint">Solo si el pago lleva retenciones. La cuenta la indica la contadora.</p>
-            {f.retenciones.map((r, i) => (
-              <div className="eg-ret" key={i} role="group" aria-label={`Retención ${i + 1}`}>
-                <div className="field"><label htmlFor={`eg-r${i}c`}>Cuenta</label>
-                  <input id={`eg-r${i}c`} className="input num" autoComplete="off" value={r.cuenta} readOnly={!editable} onChange={(e) => cambiarRetencion(i, { cuenta: e.target.value })} /></div>
-                <div className="field"><label htmlFor={`eg-r${i}b`}>Base (Bs)</label>
-                  <input id={`eg-r${i}b`} className="input num" inputMode="decimal" autoComplete="off" value={r.base} readOnly={!editable} onChange={(e) => cambiarRetencion(i, { base: e.target.value })} /></div>
-                <div className="field"><label htmlFor={`eg-r${i}i`}>Importe (Bs)</label>
-                  <input id={`eg-r${i}i`} className="input num" inputMode="decimal" autoComplete="off" value={r.importe} readOnly={!editable} onChange={(e) => cambiarRetencion(i, { importe: e.target.value })} /></div>
-                <div className="field"><label htmlFor={`eg-r${i}r`}>Respaldo</label>
-                  <input id={`eg-r${i}r`} className="input" autoComplete="off" value={r.respaldo} readOnly={!editable} onChange={(e) => cambiarRetencion(i, { respaldo: e.target.value })} /></div>
-                <button type="button" className="enlace" disabled={!editable} aria-label={`Quitar la retención ${i + 1}`} onClick={() => poner({ retenciones: f.retenciones.filter((_, j) => j !== i) })}>Quitar</button>
-              </div>
-            ))}
-            <button type="button" className="btn eg-agregar" disabled={!editable || f.retenciones.length >= 10} onClick={() => poner({ retenciones: [...f.retenciones, { ...FILA_RET }] })}>Agregar retención</button>
-            {falla?.campo === "retenciones" && <p className="err" role="alert">{falla.texto}</p>}
-          </div>
-        </details>
+        {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "caja" || falla?.campo === "fondo") && <p className="err" role="alert">{falla.texto}</p>}
       </form>
 
       <aside className="s-panel panel" aria-label="Egreso">
         {fase === "hecho" && hecho ? (
           <div role="status">
-            <div className="ok-band"><Icono nombre="check" /><h2>Egreso registrado</h2></div>
+            <div className={hecho.anulado ? "ok-band eg-anulado" : "ok-band"}>
+              <Icono nombre={hecho.anulado ? "triangle-alert" : "check"} /><h2>{hecho.anulado ? "Este egreso está anulado" : "Egreso registrado"}</h2>
+            </div>
             <div className="panel-body">
+              {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: ya no sale dinero de la caja. Si el pago sigue en pie, regístralo de nuevo con «Nuevo egreso».</p>}
               <dl className="rcpt" aria-label="Comprobante emitido">
                 <dt>{hecho.serie} {numero(hecho.numero)}</dt>
                 <dd className="d">{caja?.nombre}</dd>
@@ -281,21 +308,20 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
             <div className="panel-body">
               <dl className="lines" aria-label="Resumen del egreso">
                 <dt>{caja ? `Saldo de ${caja.nombre}` : "Saldo de la caja"}</dt><dd>{caja ? formatearBs(saldo) : "—"}</dd>
-                {v.ok && v.bruto !== v.neto && <><dt>Importe bruto</dt><dd>{formatearBs(v.bruto)}</dd><dt>Retenciones</dt><dd>−{formatearBs(v.bruto - v.neto)}</dd></>}
               </dl>
             </div>
-            <div className="total"><span className="tl">Sale de la caja</span><span className="tv" aria-live="polite">{neto === null ? "—" : formatearBs(neto)}</span></div>
+            <div className="total"><span className="tl">Sale de la caja</span><span className="tv" aria-live="polite">{importe === null ? "—" : formatearBs(importe)}</span></div>
             <div className="panel-body">
-              {neto !== null && caja && <p className={`eg-quedaria ${falta ? "bad" : ""}`}>{falta ? `Supera el saldo por ${formatearBs(neto - saldo)}.` : `Quedaría ${formatearBs(saldo - neto)} en la caja.`}</p>}
+              {importe !== null && caja && <p className={`eg-quedaria ${falta ? "bad" : ""}`}>{falta ? `Supera el saldo por ${formatearBs(importe - saldo)}.` : `Quedaría ${formatearBs(saldo - importe)} en la caja.`}</p>}
               {dup && (
-                <div className="warn eg-dup" role="alert">
+                <div className="warn eg-dup" role="alert" id="eg-dup" tabIndex={-1}>
                   <Icono nombre="triangle-alert" />
                   <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{formatearBs(aCentavos(dup.total))}</b> a este beneficiario, con este concepto y en esta caja{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro pago?</span>
                   <button type="button" className="btn" onClick={() => void enviar(true)}>Registrar de todos modos</button>
-                  <button type="button" className="enlace" onClick={() => setDup(null)}>Revisar los datos</button>
+                  <button type="button" className="enlace" onClick={() => { setDup(null); foco.current = "eg-importe"; }}>Revisar los datos</button>
                 </div>
               )}
-              <div className="err" role="alert" id="eg-falla">
+              <div className="err" role="alert" id="eg-falla" tabIndex={-1}>
                 {falla && !falla.campo && (
                   <>
                     <Icono nombre="circle-alert" />
@@ -306,13 +332,14 @@ export function Egresos({ cajas, conceptos, fondos, lista }: { cajas: Caja[]; co
               </div>
               {fase === "pendiente" ? (
                 <div className="pend">
-                  <p>Revisa Egresos de hoy: si el egreso aparece ahí, ya está registrado.</p>
-                  <button type="button" className="btn btn-primary btn-big" aria-describedby="eg-falla" onClick={() => void enviar(aceptado.current)}>Reintentar</button>
-                  <button type="button" className="btn" onClick={descartar}>Descartar</button>
+                  <p>{verificado === true ? "Revisa Egresos de hoy, más abajo: si el egreso aparece ahí, ya está registrado." : verificado === false ? "No se pudo revisar la lista de hoy. Puedes volver a revisarla o reintentar: con la misma clave no se duplica." : "Revisando la lista de hoy…"}</p>
+                  <button type="button" id="eg-reintentar" className="btn btn-primary btn-big" aria-describedby="eg-falla" onClick={() => void enviar(aceptado.current)}>Reintentar</button>
+                  <button type="button" className="btn" disabled={verificado !== true} onClick={descartar}>{verificado === true ? "Descartar" : verificado === false ? "Descartar (sin revisar)" : "Descartar (revisando…)"}</button>
+                  {verificado === false && <button type="button" className="enlace" onClick={revisar}>Volver a revisar</button>}
                 </div>
               ) : (
-                <button type="submit" form="eg-form" className="btn btn-primary btn-big" disabled={sinCajas || fase === "enviando"} aria-describedby="eg-falla">
-                  {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : neto !== null ? `Registrar egreso de ${formatearBs(neto)}` : "Registrar egreso"}
+                <button type="submit" id="eg-registrar" form="eg-form" className="btn btn-primary btn-big" disabled={sinCajas || fase === "enviando"} aria-describedby="eg-falla">
+                  {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null ? `Registrar egreso de ${formatearBs(importe)}` : "Registrar egreso"}
                 </button>
               )}
               <p className="saving-note" role="status">{bloqueado && fase === "enviando" ? "Guardando el egreso, no cierres la página." : ""}</p>

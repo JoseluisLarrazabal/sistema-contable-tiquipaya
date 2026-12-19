@@ -20,15 +20,13 @@ export type ReciboImpreso = {
   precio: number;
   importe: number;
   total: number;
-  // Solo en EG (comprobante de egreso): importe = bruto, total = neto.
+  // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja.
   caja_nombre?: string;
   beneficiario?: string;
   glosa?: string;
   respaldo?: string | null;
   fondo_codigo?: string | null;
   fondo_nombre?: string | null;
-  retencion_total?: number;
-  retenciones?: { cuenta: string; base: number | null; importe: number; respaldo: string }[];
 };
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

@@ -9,7 +9,7 @@ test("egreso válido: nombre libre con espacios colapsados, importe en Bs", () =
   const r = validarEgreso(base);
   assert.ok(r.ok);
   assert.deepEqual(r.datos, { caja: "ING", concepto: "MATERIAL", importe: 120.5, glosa: "Resmas de papel", respaldo: "Factura 123", beneficiario: "Tiqueo Ortiz" });
-  assert.equal(r.neto, 12050);
+  assert.equal(r.importe, 12050);
 });
 
 test("persona registrada: va persona_id y se ignora el texto", () => {
@@ -28,30 +28,35 @@ test("sin beneficiario, glosa o respaldo: rechazado con el campo", () => {
   }
 });
 
-test("importe: positivo, hasta 999.999,99 y con a lo sumo 2 decimales", () => {
-  for (const i of ["", "0", "-5", "1,234", "abc", "1000000"]) assert.ok(!mal({ importe: i }).ok, i);
+test("importe: de 0,10 a 999.999,99 (lo que el monto en letras puede escribir) y con a lo sumo 2 decimales", () => {
+  for (const i of ["", "0", "-5", "1,234", "abc", "1000000", "0,05", "0,09"]) assert.ok(!mal({ importe: i }).ok, i);
+  assert.ok(mal({ importe: "0,10" }).ok);
   assert.ok(mal({ importe: "999999,99" }).ok);
 });
 
-test("caracteres de control y bidi: no en beneficiario ni respaldo; la glosa admite saltos de línea", () => {
+test("caracteres de control, bidi e invisibles: no en beneficiario, glosa ni respaldo; la glosa admite saltos de línea", () => {
   assert.ok(!mal({ beneficiario: "Ana\u202Ex" }).ok);
   assert.ok(!mal({ respaldo: "r\u0007" }).ok);
   assert.ok(!mal({ glosa: "g\u200F" }).ok);
   assert.ok(mal({ glosa: "línea uno\nlínea dos" }).ok);
+  assert.ok(mal({ beneficiario: "Ana\tPérez" }).ok); // la base también colapsa los espacios ASCII
 });
 
-test("retenciones: vacías no cuentan; las llenas necesitan cuenta, importe y respaldo, y suman menos que el importe", () => {
-  assert.ok(mal({ retenciones: [{ cuenta: "", base: "", importe: "", respaldo: "" }] }).ok);
-  assert.ok(!mal({ retenciones: [{ cuenta: "", base: "", importe: "10", respaldo: "R1" }] }).ok);
-  assert.ok(!mal({ retenciones: [{ cuenta: "X", base: "", importe: "10", respaldo: "" }] }).ok);
-  assert.ok(!mal({ retenciones: [{ cuenta: "X", base: "", importe: "120,50", respaldo: "R1" }] }).ok);
-  const r = mal({ retenciones: [{ cuenta: "X", base: "100", importe: "13", respaldo: "R1" }] });
+test("invisibles (U+061C, U+200B a U+200D, U+2060, U+FEFF) y NUL: rechazados, también en los bordes del texto", () => {
+  for (const c of ["\u061c", "\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u0000"]) {
+    for (const campo of ["beneficiario", "glosa", "respaldo"] as const) {
+      const r = mal({ [campo]: `${c}Servicio${c}Tiqueo${c}` });
+      assert.ok(!r.ok && r.campo === campo, `${campo} U+${c.charCodeAt(0).toString(16)}`);
+    }
+  }
+});
+
+test("las retenciones ya no existen: la clave sobrante no viaja a la base", () => {
+  const r = validarEgreso({ ...base, retenciones: [{ cuenta: "X", importe: "10" }] } as unknown as EntradaEgreso);
   assert.ok(r.ok);
-  assert.equal(r.neto, 10750);
-  assert.deepEqual(r.datos.retenciones, [{ cuenta: "X", importe: 13, respaldo: "R1", base: 100 }]);
+  assert.ok(!("retenciones" in r.datos));
 });
 
 test("la entrada que no es texto no rompe la validación", () => {
   assert.ok(!validarEgreso({ ...base, caja: 5 as unknown as string }).ok);
-  assert.ok(validarEgreso({ ...base, retenciones: "x" as unknown as [] }).ok); // no es lista: se trata como sin retenciones
 });

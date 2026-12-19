@@ -160,9 +160,9 @@ where o.nombre = 'SMTT (desarrollo)'
   perform public.guardar_regla('AHORRO', 'entrada', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
   perform public.guardar_regla('MATERIAL', 'salida', null, make_date(v_anio, 1, 1),
-    '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"neto"},{"lado":"haber","importe":"retencion"}]');
+    '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
   perform public.guardar_regla('LIMPIEZA', 'salida', null, make_date(v_anio, 1, 1),
-    '[{"lado":"debe","cuenta":"52","importe":"total"},{"lado":"haber","caja":"origen","importe":"neto"},{"lado":"haber","importe":"retencion"}]');
+    '[{"lado":"debe","cuenta":"52","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
 
   -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual, si son de la gestión operativa en curso (a inicios de gestión no hay más que cobrar).
   reset role;

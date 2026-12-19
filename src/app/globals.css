@@ -269,19 +269,20 @@ select.input { appearance: auto; }
 .eg-form { grid-area: form; min-width: 0; }
 .eg .s-panel { grid-area: panel; }
 .eg-lista { grid-area: lista; min-width: 0; }
-.eg-fila4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.eg-fila4 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } /* 240px: «Caja de ingresos Bs» y los conceptos largos se leen completos */
 .eg-ben { border: 1px solid var(--color-ink); background: var(--color-surface); margin: 0; padding: 8px 14px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .eg-ben legend { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); padding: 0 6px; }
 .eg-modo { display: flex; gap: 8px 20px; flex-wrap: wrap; }
 .eg-modo label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; cursor: pointer; }
 .eg-modo input { width: 20px; height: 20px; accent-color: var(--color-ink); }
 .eg-glosa { height: auto; min-height: 88px; padding: 10px 12px; resize: vertical; line-height: 1.4; }
-.eg-rets { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
-.eg-ret { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) auto; gap: 8px 12px; align-items: end; padding-bottom: 12px; border-bottom: 1px solid var(--color-rule); }
-.eg-agregar { align-self: flex-start; }
 .eg-quedaria { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-soft); }
 .eg-quedaria.bad { color: var(--color-danger); }
 .eg-dup { border: 2px solid var(--color-ink); }
+.eg-dup:focus-visible, #eg-falla:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+.eg-anulado { background: var(--color-danger); }
+.warn-txt { margin: 0 0 8px; font-weight: 600; }
+.hint-alerta { color: var(--color-danger); font-weight: 600; }
 .eg-dup > span { flex-basis: 100%; }
 @media (max-width: 920px) { .eg { grid-template-columns: minmax(0, 1fr); grid-template-areas: "form" "panel" "lista"; } }
 
@@ -393,25 +394,28 @@ body:has(> .aviso) { padding-top: 40px; }
     color: rgb(0 0 0 / 0.28); border: 4pt solid rgb(0 0 0 / 0.28); padding: 0 14pt; white-space: nowrap; }
   .sello-hr { top: 560pt; }
   .sello-eg { top: 470pt; font-size: 56pt; }
-  /* Comprobante de egreso: carta completa, en negro sobre blanco. */
-  .eg-doc { position: absolute; inset: 0; padding: 60pt 54pt 54pt; display: flex; flex-direction: column; gap: 18pt; font-size: 11pt; line-height: 1.35; }
+  /* Comprobante de egreso: carta completa, en negro sobre blanco. Si el texto no cabe crece a otra hoja (HR y AH siguen en su hoja fija);
+     el bloque de firmas no se parte y los textos largos sin espacios se cortan. */
+  .pag-eg { height: auto; min-height: 790pt; overflow: visible; }
+  .pag-eg .cal { position: relative; inset: auto; min-height: 790pt; }
+  .eg-doc { box-sizing: border-box; min-height: 790pt; padding: 60pt 54pt 54pt; display: flex; flex-direction: column; gap: 18pt; font-size: 11pt; line-height: 1.35; overflow-wrap: anywhere; }
   .eg-doc-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 24pt; border-bottom: 2pt solid #000; padding-bottom: 12pt; }
+  .eg-doc-cab > div { min-width: 0; }
   .eg-doc-cab h1 { font-size: 20pt; line-height: 1.1; margin: 0 0 4pt; font-weight: 700; }
   .eg-doc-cab p { margin: 0; }
   .eg-doc-num { border: 1.5pt solid #000; padding: 6pt 12pt; font: 700 15pt Helvetica, Arial, "Liberation Sans", sans-serif; white-space: nowrap; }
   .eg-doc-num span { font-weight: 400; font-size: 10pt; }
-  .eg-doc-datos { display: grid; grid-template-columns: 90pt 1fr; gap: 8pt 12pt; margin: 0; }
+  .eg-doc-datos { display: grid; grid-template-columns: 90pt minmax(0, 1fr); gap: 8pt 12pt; margin: 0; }
   .eg-doc-datos dt { font-weight: 400; color: #333; }
   .eg-doc-datos dd { margin: 0; overflow-wrap: anywhere; }
   .eg-doc-datos .fuerte { font-weight: 700; font-size: 13pt; }
   .eg-doc-datos .glosa { white-space: pre-wrap; }
-  .eg-doc-monto { width: 100%; border-collapse: collapse; }
+  .eg-doc-monto { width: 100%; border-collapse: collapse; break-inside: avoid; }
   .eg-doc-monto th { font-weight: 400; text-align: left; padding: 5pt 0; border-bottom: 0.5pt solid #000; }
   .eg-doc-monto td { text-align: right; padding: 5pt 0; border-bottom: 0.5pt solid #000; font-variant-numeric: tabular-nums; }
-  .eg-doc-monto .ret th, .eg-doc-monto .ret td { font-size: 10pt; }
   .eg-doc-monto .neto th, .eg-doc-monto .neto td { font-weight: 700; font-size: 14pt; border-top: 1.5pt solid #000; border-bottom: 1.5pt solid #000; }
-  .eg-doc-letras { margin: 0; font-size: 11pt; }
-  .eg-doc-firmas { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 48pt; padding-top: 90pt; }
+  .eg-doc-letras { margin: 0; font-size: 11pt; break-inside: avoid; }
+  .eg-doc-firmas { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48pt; padding-top: 90pt; break-inside: avoid; }
   .eg-doc-firmas div { border-top: 1pt solid #000; padding-top: 4pt; display: flex; flex-direction: column; gap: 2pt; }
   .eg-doc-firmas span { font-weight: 700; }
   .eg-doc-firmas small { font-size: 9pt; color: #333; overflow-wrap: anywhere; }

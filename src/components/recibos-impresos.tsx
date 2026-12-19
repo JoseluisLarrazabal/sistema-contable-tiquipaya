@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { AJUSTE_CERO, LIMITE_AJUSTE_MM, camposHR, dosDecimales, parsearAjuste, partesFecha, type Ajuste, type ReciboImpreso } from "@/lib/impresion";
+import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
 // Calibración por puesto: desplazamiento x/y en mm, en localStorage.
@@ -29,7 +30,7 @@ export function RecibosImpresos({ recibos, ajuste }: { recibos: ReciboImpreso[];
   return createPortal(
     <div className="print-root" aria-hidden="true">
       {recibos.map((r, i) => (
-        <section className="pag" key={`${r.operacion_id}-${i}`}>
+        <section className={r.serie === "EG" ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
           <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
             {r.serie === "HR" ? <HojaRuta r={r} /> : r.serie === "EG" ? <Egreso r={r} /> : <Ahorro r={r} />}
             {(r.anulado || r.copia) && <div className={`sello sello-${r.serie.toLowerCase()}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
@@ -93,11 +94,10 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
   );
 }
 
-// Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes en Bs.
+// Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes en Bs con coma
+// decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato).
 function Egreso({ r }: { r: ReciboImpreso }) {
   const f = partesFecha(r.fecha);
-  const bruto = r.importe;
-  const rets = r.retenciones ?? [];
   return (
     <article className="eg-doc">
       <header className="eg-doc-cab">
@@ -118,9 +118,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
       <table className="eg-doc-monto">
         <caption className="sr">Importes del comprobante</caption>
         <tbody>
-          <tr><th scope="row">Importe bruto</th><td>{dosDecimales(bruto)}</td></tr>
-          {rets.map((x, i) => <tr key={i} className="ret"><th scope="row">Retención · cuenta {x.cuenta} · respaldo {x.respaldo}</th><td>−{dosDecimales(x.importe)}</td></tr>)}
-          <tr className="neto"><th scope="row">Neto entregado, Bs</th><td>{dosDecimales(r.total)}</td></tr>
+          <tr className="neto"><th scope="row">Importe entregado, Bs</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
         </tbody>
       </table>
       <p className="eg-doc-letras"><b>Son:</b> {letras(r.total)}</p>
