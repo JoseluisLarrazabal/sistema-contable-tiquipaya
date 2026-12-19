@@ -5,6 +5,7 @@
 #  (b) dos egresos idénticos (mismo beneficiario) con claves distintas: el segundo recibe el aviso de duplicado y no se registra
 #  (c) lo mismo con p_aceptar_duplicado: pasan los dos, sin repetir número
 #  (d) doble clic: la misma clave en paralelo crea un solo egreso y devuelve el mismo resultado
+#  (e) la pantalla que perdió la respuesta consulta su clave mientras el envío sigue en curso: espera y ve el egreso
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=dddddddd-0000-0000-0000-0000000000d1
@@ -135,6 +136,16 @@ wait
 comprobar "(d) ambas terminan bien" "ok ok" "$(cat "$OUT/d1.res") $(cat "$OUT/d2.res")"
 comprobar "(d) devuelven el mismo egreso" "$(grep '^{' "$OUT/d1.out")" "$(grep '^{' "$OUT/d2.out")"
 comprobar "(d) una sola operación con esa clave" 1 "$(q -c "select count(*) from app.operacion where org_id='$ORG' and idempotency_key = 'egreso:d-1'")"
+
+# ---------------------------------------------------------------- (e) egreso_por_clave durante un envío en curso
+sesion e1 "$(egreso e-1 'Consulta Clave' 5 false 3)"
+esperar_sleep "e-1"
+sesion e2 "begin; set local role authenticated; $(jwt $CON) select public.egreso_por_clave('e-1')::text; commit;"
+esperar_bloqueo "egreso_por_clave" && ok "(e) la consulta espera al envío en curso" || fallo "(e) la consulta no esperó"
+wait
+comprobar "(e) ambas terminan bien" "ok ok" "$(cat "$OUT/e1.res") $(cat "$OUT/e2.res")"
+grep -q '"serie": "EG"' "$OUT/e2.out" && ok "(e) la consulta ve el egreso recién confirmado" || fallo "(e) la consulta no lo vio: $(cat "$OUT/e2.out")"
+comprobar "(e) una sola operación con esa clave" 1 "$(q -c "select count(*) from app.operacion where org_id='$ORG' and idempotency_key = 'egreso:e-1'")"
 
 # ---------------------------------------------------------------- final
 cuadre() { q -c "select s.ops || '/' || s.mayor from app.caja k cross join lateral (select

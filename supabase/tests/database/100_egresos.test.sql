@@ -1,5 +1,5 @@
 begin;
-select plan(149);
+select plan(182);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -28,6 +28,10 @@ grant select on h to authenticated;
 create function pg_temp.hoy() returns date language sql as $$ select d from h $$;
 create function pg_temp.err(p text) returns text language plpgsql as $$
 begin execute p; return 'ok'; exception when others then return sqlstate || ': ' || sqlerrm; end $$;
+create function pg_temp.hint(p text) returns text language plpgsql as $$
+declare h text;
+begin execute p; return 'ok'; exception when others then get stacked diagnostics h = pg_exception_hint; return h; end $$;
+grant execute on function pg_temp.hint(text) to authenticated;
 create function pg_temp.flush() returns void language plpgsql as $$
 begin set constraints all immediate; set constraints all deferred; end $$;
 grant execute on function pg_temp.err(text), pg_temp.hoy(), pg_temp.como(text), pg_temp.adm(), pg_temp.con(), pg_temp.aux(), pg_temp.admb(), pg_temp.flush() to authenticated;
@@ -94,7 +98,8 @@ begin
 end $$;
 grant execute on function pg_temp.eg(text, jsonb, boolean) to authenticated;
 create function pg_temp.d(p_caja text, p_conc text, p_imp numeric, p_ben text default 'Tiqueo Ortiz', p_extra jsonb default '{}') returns jsonb language sql as $$
-  select jsonb_build_object('caja', p_caja, 'concepto', p_conc, 'importe', p_imp, 'beneficiario', p_ben, 'glosa', 'Pago de prueba', 'respaldo', 'Factura 123') || p_extra $$;
+  select jsonb_build_object('caja', p_caja, 'concepto', p_conc, 'importe', p_imp, 'beneficiario', p_ben, 'glosa', 'Pago de prueba', 'respaldo', 'Factura 123',
+    'fondo', case when p_conc = 'LIMP' then 'F1' end) || p_extra $$; -- la pantalla siempre envía «fondo» (null = sin fondo)
 grant execute on function pg_temp.d(text, text, numeric, text, jsonb) to authenticated;
 create function pg_temp.saldo(p_caja text) returns numeric language sql security definer as $$
   select app.caja_saldo(org_id, id) from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = p_caja $$;
@@ -295,13 +300,70 @@ select is((select (r ->> 'duplicado')::boolean from (select pg_temp.eg('m3', pg_
 select lives_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_temp.r('m3') ->> 'operacion_id'), '... y se imprime');
 
 -- ============================================================ fondo
-select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo por defecto'));
+select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo del concepto'));
 select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo elegido', '{"fondo":"F2"}'));
 select pg_temp.eg('f3', pg_temp.d('CAJ', 'MATER', 3, 'Sin fondo'));
-select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f1') ->> 'operacion_id')::uuid), 'F1', 'sin fondo: el del concepto');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f1') ->> 'operacion_id')::uuid), 'F1', 'el fondo del concepto, enviado por la pantalla');
 select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f2') ->> 'operacion_id')::uuid), 'F2', 'con fondo: el elegido');
 select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f3') ->> 'operacion_id')::uuid), null, 'concepto sin fondo y sin elegir: sin fondo');
 select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'MATER', 3, 'Fondo malo', '{"fondo":"NOEXISTE"}'))$$), '^P0002: fondo no encontrado', 'fondo inexistente');
+-- Concepto con fondo: la pantalla que no lo conocía envía null o no envía la clave; se rechaza para recargar, no se registra con un fondo que nadie vio.
+select matches(pg_temp.err($$select pg_temp.eg('f5', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo nulo', '{"fondo":null}'))$$), '^P0001: el concepto LIMP ahora tiene fondo: recarga los datos', 'fondo null con un concepto que tiene fondo: se rechaza');
+select matches(pg_temp.err($$select pg_temp.eg('f6', pg_temp.d('CAJ', 'LIMP', 3, 'Sin clave fondo') - 'fondo')$$), '^P0001: el concepto LIMP ahora tiene fondo', 'sin la clave fondo: también');
+select is((select count(*)::int from res where k in ('f5', 'f6')), 0, '... y no registra nada');
+select lives_ok($$select pg_temp.eg('f7', pg_temp.d('CAJ', 'MATER', 3, 'Sin clave fondo') - 'fondo')$$, 'un concepto sin fondo acepta que falte la clave (clientes anteriores)');
+select throws_ok($$select public.registrar_egreso('f8', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":null}')$$, 'P0001', null, 'el rechazo es P0001');
+select is((select (e.detail) from (select pg_temp.hint($$select public.registrar_egreso('f9', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":null}')$$) as detail) e), 'recargar', '... con la pista «recargar» para que la pantalla relea los catálogos');
+
+-- ============================================================ duplicado: sin tildes, NFC, mayúsculas
+select pg_temp.eg('zn1', pg_temp.d('CAJ', 'MATER', 4, 'José Muñoz'));
+select is((pg_temp.eg('zn2', pg_temp.d('CAJ', 'MATER', 4, 'JOSE MUNOZ')) ->> 'duplicado')::boolean, true, 'sin tildes ni mayúsculas es el mismo beneficiario');
+select is((pg_temp.eg('zn3', pg_temp.d('CAJ', 'MATER', 4, 'Jose' || chr(769) || ' Mun' || chr(771) || 'oz')) ->> 'duplicado')::boolean, true, 'descompuesto (NFD) también');
+select is((pg_temp.eg('zn4', pg_temp.d('CAJ', 'MATER', 4, 'Jose  Munoz  ')) ->> 'duplicado')::boolean, true, 'con espacios de más también');
+select is((pg_temp.eg('zn5', pg_temp.d('CAJ', 'MATER', 4, 'José Muñoz Pérez')) ->> 'duplicado')::boolean, false, 'otro nombre no es duplicado');
+select is((select beneficiario from public.v_egresos where operacion_id = (pg_temp.r('zn1') ->> 'operacion_id')::uuid), 'José Muñoz', 'se guarda tal cual lo escribió (en NFC)');
+select pg_temp.eg('zn6', pg_temp.d('CAJ', 'MATER', 4, 'Mun' || chr(771) || 'oz Ana'));
+select is((select beneficiario from public.v_egresos where operacion_id = (pg_temp.r('zn6') ->> 'operacion_id')::uuid), 'Muñoz Ana', 'un nombre descompuesto se guarda compuesto (NFC)');
+
+-- ============================================================ invisibles que rellenan o parten palabras
+select matches(pg_temp.err(format($$select pg_temp.eg('zi1', pg_temp.d('CAJ', 'MATER', 4, %L))$$, 'Ana' || chr(173) || 'Paz')), '^P0001: el beneficiario contiene caracteres no permitidos', 'U+00AD en el beneficiario');
+select matches(pg_temp.err(format($$select pg_temp.eg('zi2', pg_temp.d('CAJ', 'MATER', 4, %L))$$, 'Ana' || chr(4447) || 'Paz')), '^P0001: el beneficiario contiene', 'U+115F');
+select matches(pg_temp.err(format($$select pg_temp.eg('zi3', pg_temp.d('CAJ', 'MATER', 4, %L))$$, 'Ana' || chr(4448) || 'Paz')), '^P0001: el beneficiario contiene', 'U+1160');
+select matches(pg_temp.err(format($$select pg_temp.eg('zi4', pg_temp.d('CAJ', 'MATER', 4, %L))$$, 'Ana' || chr(12644) || 'Paz')), '^P0001: el beneficiario contiene', 'U+3164');
+select matches(pg_temp.err(format($$select pg_temp.eg('zi5', pg_temp.d('CAJ', 'MATER', 4, %L))$$, 'Ana' || chr(65440) || 'Paz')), '^P0001: el beneficiario contiene', 'U+FFA0');
+select matches(pg_temp.err(format($$select pg_temp.eg('zi6', pg_temp.d('CAJ', 'MATER', 4, 'Ana', jsonb_build_object('glosa', %L)))$$, 'x' || chr(12644))), '^P0001: la glosa contiene', 'U+3164 en la glosa');
+select matches(pg_temp.err(format($$select pg_temp.eg('zi7', pg_temp.d('CAJ', 'MATER', 4, 'Ana', jsonb_build_object('respaldo', %L)))$$, 'x' || chr(173))), '^P0001: el respaldo contiene', 'U+00AD en el respaldo');
+
+-- ============================================================ periodo cerrado
+reset role;
+update app.periodo set estado = 'cerrado' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin;
+select pg_temp.con();
+select matches(pg_temp.err($$select pg_temp.eg('pc1', pg_temp.d('CAJ', 'MATER', 4, 'Periodo cerrado'))$$), '^P0001: el periodo de la fecha .* está cerrado', 'con el periodo cerrado no se registra');
+select is((select count(*)::int from res where k = 'pc1'), 0, '... y no deja nada');
+reset role;
+update app.periodo set estado = 'abierto' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin;
+set local role authenticated;
+select pg_temp.con();
+
+-- ============================================================ egreso_por_clave
+select is((public.egreso_por_clave('t1') ->> 'numero')::bigint, (pg_temp.r('t1') ->> 'numero')::bigint, 'CON encuentra su egreso por la clave');
+select is(public.egreso_por_clave('t1') ->> 'total', '200.00', '... con su total');
+select is(public.egreso_por_clave('t1') ->> 'fecha', pg_temp.hoy()::text, '... su fecha');
+select is((public.egreso_por_clave('t1') ->> 'anulado')::boolean, false, '... y no anulado');
+select is((public.egreso_por_clave('q1') ->> 'anulado')::boolean, true, 'un egreso anulado sale marcado');
+select is(public.egreso_por_clave('no-existe'), null, 'una clave inexistente da null');
+select throws_ok($$select public.egreso_por_clave('  ')$$, 'P0001', 'la clave es obligatoria (texto de hasta 80 caracteres)', 'clave vacía');
+select pg_temp.adm();
+select is(public.egreso_por_clave('t1'), null, 'ADM no ve la clave de otro usuario (CON)');
+select pg_temp.eg('adm1', pg_temp.d('CAJ', 'MATER', 4, 'Del administrador'));
+select is((public.egreso_por_clave('adm1') ->> 'serie'), 'EG', 'ADM encuentra la suya');
+select pg_temp.con();
+select is(public.egreso_por_clave('adm1'), null, 'CON no ve la clave de ADM');
+select pg_temp.aux();
+select throws_ok($$select public.egreso_por_clave('t1')$$, '42501', null, 'AUX no consulta');
+select pg_temp.admb();
+select is(public.egreso_por_clave('t1'), null, 'otra org no ve nada (ni con la misma clave)');
+select pg_temp.con();
 
 -- ============================================================ vista v_egresos
 select results_eq($$select dia, serie, numero::int, caja, beneficiario, concepto, total, glosa, respaldo, anulado from public.v_egresos where numero = 1$$,

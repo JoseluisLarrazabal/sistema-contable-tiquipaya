@@ -7,13 +7,13 @@
 create table app.operacion_detalle (
   org_id uuid not null references app.org (id),
   operacion_id uuid primary key,
-  -- Sin caracteres de control, de dirección de texto (bidi) ni invisibles (ancho cero, U+061C, U+2060, U+FEFF): se imprimen en un comprobante firmado. La glosa admite saltos de línea.
+  -- Sin caracteres de control, de dirección de texto (bidi) ni invisibles (ancho cero, U+00AD, U+061C, U+115F, U+1160, U+2060, U+3164, U+FEFF, U+FFA0): se imprimen en un comprobante firmado. La glosa admite saltos de línea.
   beneficiario text check (beneficiario is null or (btrim(beneficiario) <> '' and length(beneficiario) <= 200
-    and beneficiario !~ '[\u0001-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]')),
+    and beneficiario !~ '[\u0001-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD\u115F\u1160\u3164\uFFA0]')),
   glosa text not null check (btrim(glosa) <> '' and length(glosa) <= 500
-    and glosa !~ '[\u0001-\u0009\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]'),
+    and glosa !~ '[\u0001-\u0009\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD\u115F\u1160\u3164\uFFA0]'),
   respaldo text check (respaldo is null or (btrim(respaldo) <> '' and length(respaldo) <= 200
-    and respaldo !~ '[\u0001-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]')),
+    and respaldo !~ '[\u0001-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD\u115F\u1160\u3164\uFFA0]')),
   foreign key (org_id, operacion_id) references app.operacion (org_id, id)
 );
 
@@ -73,8 +73,8 @@ declare
   v_rol app.rol;
   v_perm text[] := array['caja', 'concepto', 'importe', 'fondo', 'persona_id', 'beneficiario', 'glosa', 'respaldo'];
   v_k text;
-  v_mal constant text := '[\u0001-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]';
-  v_mal_glosa constant text := '[\u0001-\u0009\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]';
+  v_mal constant text := '[\u0001-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD\u115F\u1160\u3164\uFFA0]';
+  v_mal_glosa constant text := '[\u0001-\u0009\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD\u115F\u1160\u3164\uFFA0]';
   v_key text;
   v_importe numeric;
   v_pers uuid;
@@ -129,7 +129,7 @@ begin
     raise exception 'persona_id inválido' using errcode = 'P0001';
   end if;
   v_pers := (p_datos ->> 'persona_id')::uuid;
-  v_ben := nullif(btrim(regexp_replace(p_datos ->> 'beneficiario', '\s+', ' ', 'g')), ''); -- espacios internos colapsados
+  v_ben := nullif(btrim(regexp_replace(normalize(p_datos ->> 'beneficiario', nfc), '\s+', ' ', 'g')), ''); -- NFC y espacios internos colapsados
   if (v_pers is null) = (v_ben is null) then
     raise exception 'indica el beneficiario: una persona registrada o un nombre, no ambos ni ninguno' using errcode = 'P0001';
   end if;
@@ -214,6 +214,12 @@ begin
     raise exception 'tu rol no está habilitado para el concepto %', v_conc.codigo using errcode = '42501';
   end if;
 
+  -- El concepto ganó fondo después de que la pantalla cargó sus datos: sin esto se registraría con un fondo que la persona no vio.
+  -- La pantalla siempre envía la clave «fondo» (null = sin fondo). El hint le dice que recargue.
+  if v_conc.centro_costo_id is not null and jsonb_typeof(p_datos -> 'fondo') is distinct from 'string' then
+    raise exception 'el concepto % ahora tiene fondo: recarga los datos y elige el fondo', v_conc.codigo using errcode = 'P0001', hint = 'recargar';
+  end if;
+
   -- Posible duplicado: egreso vivo de hoy, misma caja, mismo concepto y mismo beneficiario. Con la caja bloqueada, ve lo confirmado.
   if not p_aceptar_duplicado then
     select o.serie, o.numero, o.total, (select u.email from auth.users u where u.id = o.creado_por)::text as email into v_prev
@@ -221,7 +227,7 @@ begin
     join app.operacion_detalle d on d.org_id = o.org_id and d.operacion_id = o.id
     join app.operacion_linea l on l.org_id = o.org_id and l.operacion_id = o.id and l.n = 1
     where o.org_id = v_org and o.serie = 'EG' and o.revierte_a is null and o.fecha = v_hoy and o.caja_id = v_caja and l.concepto_id = v_conc.id
-      and (case when v_pers is not null then o.persona_id = v_pers else o.persona_id is null and lower(d.beneficiario) = lower(v_ben) end)
+      and (case when v_pers is not null then o.persona_id = v_pers else o.persona_id is null and lower(extensions.unaccent(normalize(d.beneficiario, nfc))) = lower(extensions.unaccent(v_ben)) end)
       and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id)
     order by o.numero desc limit 1;
     if found then
@@ -234,6 +240,31 @@ begin
   insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo) values (v_org, v_id, v_ben, v_glosa, v_resp);
   select * into v_o from app.operacion o where o.org_id = v_org and o.id = v_id;
   return jsonb_build_object('operacion_id', v_o.id, 'serie', v_o.serie, 'numero', v_o.numero, 'total', v_o.total, 'duplicado', false, 'anulado', false);
+end $$;
+
+-- ---------------------------------------------------------------- consulta por clave
+-- Para la pantalla que perdió la respuesta de un envío: ¿quedó registrado el egreso con esta clave? Solo claves del propio usuario.
+-- Toma el mismo candado que registrar_egreso: si el envío sigue en curso, espera a que termine y lo ve.
+create function public.egreso_por_clave(p_clave text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_o app.operacion;
+  v_key text;
+begin
+  perform app.exigir_rol('CON', 'ADM');
+  if p_clave is null or btrim(p_clave) = '' or length(p_clave) > 80 then
+    raise exception 'la clave es obligatoria (texto de hasta 80 caracteres)' using errcode = 'P0001';
+  end if;
+  v_key := 'egreso:' || p_clave;
+  perform pg_advisory_xact_lock(hashtextextended('operacion_clave:' || v_org::text || ':' || v_key, 0));
+  select * into v_o from app.operacion o where o.org_id = v_org and o.idempotency_key = v_key and o.serie = 'EG' and o.creado_por = auth.uid();
+  if not found then
+    return null;
+  end if;
+  return jsonb_build_object('operacion_id', v_o.id, 'serie', v_o.serie, 'numero', v_o.numero, 'total', v_o.total, 'fecha', v_o.fecha,
+    'anulado', exists (select 1 from app.operacion a where a.org_id = v_org and a.revierte_a = v_o.id));
 end $$;
 
 -- ---------------------------------------------------------------- impresión de comprobantes de egreso
@@ -327,3 +358,5 @@ revoke all on public.v_egresos from public, anon;
 grant select on public.v_egresos to authenticated;
 revoke execute on function public.registrar_egreso(text, jsonb, boolean) from public, anon;
 grant execute on function public.registrar_egreso(text, jsonb, boolean) to authenticated;
+revoke execute on function public.egreso_por_clave(text) from public, anon;
+grant execute on function public.egreso_por_clave(text) to authenticated;
