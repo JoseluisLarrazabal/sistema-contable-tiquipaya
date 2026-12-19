@@ -1,0 +1,8 @@
+import { Pagina } from "../../pagina";
+import { Ficha } from "../ficha";
+
+export const metadata = { title: "Nuevo concepto" };
+
+export default function Page() {
+  return <Pagina titulo="Nuevo concepto" hijo={async (rol) => <Ficha c={null} rol={rol} />} />;
+}

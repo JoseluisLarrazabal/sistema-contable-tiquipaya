@@ -1,5 +1,6 @@
 import { crearCliente } from "@/lib/supabase/server";
 import type { Usuario } from "@/lib/usuarios-nucleo";
+import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
 
 // Lecturas por vistas v_* (security_invoker) y la RPC estado_configuracion. Un error de lectura llega a error.tsx.
 export type Item = { clave: string; titulo: string; ok: boolean; aviso: boolean; detalle: string; ruta: string };
@@ -59,4 +60,29 @@ export async function cobrosSinAsiento(): Promise<{ total: number; motivos: Pend
   const m = new Map<string | null, number>();
   filas.forEach((f) => m.set(f.motivo, (m.get(f.motivo) ?? 0) + 1));
   return { total: filas.length, motivos: [...m].map(([motivo, n]) => ({ motivo, n })).sort((a, b) => b.n - a.n) };
+}
+
+export type CuentaImputable = { codigo: string; nombre: string };
+export async function conceptos(): Promise<Concepto[]> {
+  return ok(await (await crearCliente()).from("v_conceptos").select("*").order("codigo"));
+}
+export async function concepto(codigo: string): Promise<Concepto | null> {
+  const r = await (await crearCliente()).from("v_conceptos").select("*").eq("codigo", codigo).maybeSingle();
+  if (r.error) throw new Error(r.error.message);
+  return r.data as Concepto | null;
+}
+export async function tarifas(codigo: string): Promise<Tarifa[]> {
+  return ok(await (await crearCliente()).from("v_tarifas").select("*").eq("concepto", codigo).order("vigente_desde", { ascending: false }));
+}
+// Todas las versiones de las reglas (todos los conceptos, o uno).
+export async function reglas(codigo?: string): Promise<LineaRegla[]> {
+  const q = (await crearCliente()).from("v_reglas").select("*");
+  return ok(await (codigo ? q.eq("concepto", codigo) : q).order("n"));
+}
+// Cuentas donde se puede registrar: imputables y activas del plan que rige hoy.
+export async function cuentasImputables(): Promise<CuentaImputable[]> {
+  const sb = await crearCliente();
+  const plan = ok(await sb.from("v_planes").select("id").eq("estado", "vigente").limit(1)) as { id: string }[];
+  if (!plan[0]) return [];
+  return ok(await sb.from("v_cuentas").select("codigo,nombre").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo"));
 }

@@ -7,7 +7,7 @@ import type { Rol } from "@/lib/menu";
 
 // ir: el cliente navega ahí (router.push) en vez de redirect() desde la acción, que su try/catch vería como fallo.
 // detalle: líneas bajo el mensaje (cada error de un archivo, lo que queda sin resolver). En un error, las pone ConDetalle.
-export type Estado = { ok?: string; error?: string; ir?: string; detalle?: string[] };
+export type Estado = { ok?: string; error?: string; campo?: string; ir?: string; detalle?: string[] };
 export type Resultado = { ok: string; ir?: string; detalle?: string[] };
 export class ConDetalle extends Invalida {
   detalle: string[];
@@ -39,7 +39,7 @@ export function crearAccion(modulo: string, rutaRevalidar: string, ...roles: Rol
           return data;
         });
       } catch (e) {
-        if (e instanceof Invalida) return { error: e.message, detalle: e instanceof ConDetalle ? e.detalle : undefined };
+        if (e instanceof Invalida) return { error: e.message, campo: e.campo, detalle: e instanceof ConDetalle ? e.detalle : undefined };
         console.error(`[${modulo}] acción falló:`, e);
         return { error: MENSAJE_GENERICO };
       }
