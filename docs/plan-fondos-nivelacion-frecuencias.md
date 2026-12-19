@@ -18,6 +18,13 @@ Una hoja de Bs 90 se registra como un solo ingreso y se reparte entre varios fon
 3. `generar_asiento` crea una línea por fondo, con la misma cuenta y el importe × cantidad. La suma tiene que ser igual al importe de la línea; si no, el asiento no se genera y la operación queda pendiente con un motivo claro. No se reescala en silencio: si cambia la tarifa, la contadora carga un reparto nuevo con la misma fecha.
 4. El reparto de la regla manda sobre el fondo por defecto del concepto.
 5. `v_reglas` muestra el reparto.
+6. Un asiento con reparto espera si hay cobros anteriores sin asiento bajo la misma versión de la regla. Así la regla sigue sin usarse y se puede reemplazar; al corregirla, `contabilizar_pendientes` los resuelve todos, en orden de fecha. El cobro nunca se frena.
+7. No se puede repartir a un fondo cerrado o que todavía no rige, ni cerrar un fondo mientras una regla le reparte después de esa fecha: primero se crea una versión de la regla sin ese fondo.
+8. La cantidad de una línea con reparto tiene que ser entera.
+
+Límite aceptado: la espera del punto 6 no cubre dos cobros simultáneos de la misma regla en dos cajas distintas. Hoy hay una sola caja de ingresos en Bs. Si se agrega otra, hace falta un candado por concepto en `contabilizar_operacion`.
+
+Pendiente para CFG-01b: guardar la tarifa y el reparto de la hoja en un solo paso, para que no puedan sumar distinto.
 
 ## B. Nivelación y frecuencias
 
