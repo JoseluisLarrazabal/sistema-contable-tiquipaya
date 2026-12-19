@@ -27,16 +27,11 @@ export const restablecerClave = accion(async (f, rpc) => ({
 export const cambiarRol = accion(async (f, rpc) => {
   const rol = rolUsuario(f, "rol");
   await rpc("asignar_rol", { p_user_id: await ajeno(f, "usuario", "cambiar el rol de"), p_rol: rol });
-  return { ok: "Rol cambiado. Rige desde ya." };
+  // Sirve también para reactivar: asignar_rol sobre quien no tiene membresía activa crea la nueva (la base comprueba que sea de esta organización).
+  return { ok: "Rol asignado. Rige desde ya." };
 });
 
 export const desactivarUsuario = accion(async (f, rpc) => {
   await rpc("desactivar_usuario", { p_user_id: await ajeno(f, "usuario", "desactivar") });
   return { ok: "Usuario desactivado: ya no puede entrar ni usar el sistema." };
-});
-
-// No hay una RPC aparte: asignar_rol sobre quien no tiene membresía activa crea la nueva (la base comprueba que sea de esta organización).
-export const reactivarUsuario = accion(async (f, rpc) => {
-  await rpc("asignar_rol", { p_user_id: uuid(f, "usuario"), p_rol: rolUsuario(f, "rol") });
-  return { ok: "Usuario reactivado." };
 });

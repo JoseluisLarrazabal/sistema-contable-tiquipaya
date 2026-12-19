@@ -26,10 +26,10 @@ export function rolUsuario(f: FormData, k: string): string {
 }
 
 // La contraseña no se recorta: un espacio al final es parte de ella. Se valida solo el largo.
-export function claveTemporal(f: FormData, k: string): string {
+export function claveTemporal(f: FormData, k: string, nombre = "La contraseña temporal"): string {
   const v = f.get(k);
-  if (typeof v !== "string" || v.length < CLAVE_MIN) throw new Invalida(`La contraseña temporal debe tener al menos ${CLAVE_MIN} caracteres.`);
-  if (new TextEncoder().encode(v).length > CLAVE_MAX) throw new Invalida(`La contraseña temporal admite hasta ${CLAVE_MAX} caracteres.`);
+  if (typeof v !== "string" || v.length < CLAVE_MIN) throw new Invalida(`${nombre} debe tener al menos ${CLAVE_MIN} caracteres.`);
+  if (new TextEncoder().encode(v).length > CLAVE_MAX) throw new Invalida(`${nombre} admite hasta ${CLAVE_MAX} caracteres.`);
   if (/[\u0000-\u001f\u007f]/.test(v)) throw new Invalida("La contraseña tiene caracteres no válidos.");
   return v;
 }
@@ -45,4 +45,14 @@ export function generarClave(largo = 16): string {
     }
   }
   return s;
+}
+
+// Cambio de la propia contraseña: la actual tal cual (sin recortar), la nueva con las reglas de siempre y repetida igual.
+export function claveNueva(f: FormData, kActual: string, kNueva: string, kRepetida: string) {
+  const actual = String(f.get(kActual) ?? "");
+  if (!actual) throw new Invalida("Escribe tu contraseña actual.");
+  const nueva = claveTemporal(f, kNueva, "La contraseña nueva");
+  if (String(f.get(kRepetida) ?? "") !== nueva) throw new Invalida("La contraseña nueva y su repetición no coinciden.");
+  if (nueva === actual) throw new Invalida("La contraseña nueva debe ser distinta de la actual.");
+  return { actual, nueva };
 }

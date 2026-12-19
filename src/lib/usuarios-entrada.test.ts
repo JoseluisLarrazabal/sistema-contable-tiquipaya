@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { claveTemporal, correo, generarClave, Invalida, rolUsuario } from "./usuarios-entrada.ts";
+import { claveNueva, claveTemporal, correo, generarClave, Invalida, rolUsuario } from "./usuarios-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 
@@ -42,4 +42,13 @@ test("generarClave: largo pedido, alfabeto sin ambiguos y valores distintos", ()
   }
   assert.equal(vistas.size, 200);
   assert.equal(generarClave(30).length, 30);
+});
+
+test("claveNueva: pide la actual, la nueva válida, repetida igual y distinta de la actual", () => {
+  const ok = fd({ a: "actual-123456", n: "nueva-1234567", r: "nueva-1234567" });
+  assert.deepEqual(claveNueva(ok, "a", "n", "r"), { actual: "actual-123456", nueva: "nueva-1234567" });
+  assert.throws(() => claveNueva(fd({ a: "", n: "nueva-1234567", r: "nueva-1234567" }), "a", "n", "r"), /contraseña actual/);
+  assert.throws(() => claveNueva(fd({ a: "x", n: "corta", r: "corta" }), "a", "n", "r"), /contraseña nueva debe tener al menos 10/);
+  assert.throws(() => claveNueva(fd({ a: "x", n: "nueva-1234567", r: "otra-1234567" }), "a", "n", "r"), /no coinciden/);
+  assert.throws(() => claveNueva(fd({ a: "igual-1234567", n: "igual-1234567", r: "igual-1234567" }), "a", "n", "r"), /distinta de la actual/);
 });

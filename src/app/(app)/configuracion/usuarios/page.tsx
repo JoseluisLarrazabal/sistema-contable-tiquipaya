@@ -1,11 +1,13 @@
+import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
+import { ROLES, type Rol as CodigoRol } from "@/lib/menu";
 import { hayClaveServicio } from "@/lib/supabase/admin";
 import { exigirRol } from "@/lib/sesion";
 import { ROLES_USUARIO } from "@/lib/usuarios-entrada";
 import { usuarios } from "../datos";
 import { Pagina, Tabla } from "../pagina";
-import { cambiarRol, crearUsuario, desactivarUsuario, reactivarUsuario, restablecerClave } from "./acciones";
+import { cambiarRol, crearUsuario, desactivarUsuario, restablecerClave } from "./acciones";
 import { CampoClave } from "./campo-clave";
 import { CamposUsuario } from "./campos-usuario";
 
@@ -31,11 +33,13 @@ async function Usuarios() {
   const [lista, { userId }] = await Promise.all([usuarios(), exigirRol("ADM")]);
   const clave = hayClaveServicio();
   const fecha = (s: string) => formatearFecha(s.slice(0, 10));
+  const rol = (c: string) => ROLES[c as CodigoRol] ?? c;
   return (
     <>
+      <AvisoPagina />
       {clave ? (
         <div className="caja">
-          <FormAccion accion={crearUsuario} boton="Crear usuario"><CamposUsuario /></FormAccion>
+          <FormAccion accion={crearUsuario} boton="Crear usuario" aviso><CamposUsuario /></FormAccion>
         </div>
       ) : (
         <p className="hint cfg-alerta" role="status">
@@ -50,7 +54,7 @@ async function Usuarios() {
           <tbody>{lista.map((u) => (
             <tr key={u.user_id}>
               <td>{u.correo}{u.user_id === userId && <span className="hint"> (tú)</span>}</td>
-              <td>{u.rol}</td>
+              <td>{rol(u.rol)}</td>
               <td>{u.activo ? "Activo" : `Desactivado el ${fecha(u.desactivado_at ?? u.alta)}`}</td>
               <td>{fecha(u.alta)}</td>
             </tr>
@@ -62,28 +66,28 @@ async function Usuarios() {
           <h2 className="sec">Cambiar o dar de baja</h2>
           <ul className="cfg-filas">{lista.filter((u) => u.user_id !== userId).map((u) => (
             <li key={u.user_id} className="cfg-fila">
-              <div className="cfg-txt"><b>{u.correo}</b><span className="hint">{u.activo ? `Activo · ${u.rol}` : "Desactivado"}</span></div>
+              <div className="cfg-txt"><b>{u.correo}</b><span className="hint">{u.activo ? `Activo · ${rol(u.rol)}` : "Desactivado"}</span></div>
               <details className="acc">
-                <summary>{u.activo ? "Gestionar" : "Reactivar"}</summary>
+                <summary>{u.activo ? "Gestionar" : "Reactivar"}<span className="sr-only"> a {u.correo}</span></summary>
                 {u.activo ? (
                   <>
-                    <FormAccion accion={cambiarRol} boton="Cambiar rol">
+                    <FormAccion accion={cambiarRol} boton="Cambiar rol" aviso>
                       <input type="hidden" name="usuario" value={u.user_id} />
                       <Rol id={`r${u.user_id}`} defecto={u.rol} />
                     </FormAccion>
                     {clave && (
-                      <FormAccion accion={restablecerClave} boton="Restablecer contraseña">
+                      <FormAccion accion={restablecerClave} boton="Restablecer contraseña" aviso>
                         <input type="hidden" name="usuario" value={u.user_id} />
                         <CampoClave id={`p${u.user_id}`} />
                       </FormAccion>
                     )}
-                    <FormAccion accion={desactivarUsuario} boton="Desactivar usuario">
+                    <FormAccion accion={desactivarUsuario} boton="Desactivar usuario" aviso>
                       <input type="hidden" name="usuario" value={u.user_id} />
                       <p className="hint">Ya no podrá entrar ni usar el sistema. Su historial se conserva y se puede reactivar. La base impide dejar la organización sin administrador.</p>
                     </FormAccion>
                   </>
                 ) : (
-                  <FormAccion accion={reactivarUsuario} boton="Reactivar usuario">
+                  <FormAccion accion={cambiarRol} boton="Reactivar usuario" aviso>
                     <input type="hidden" name="usuario" value={u.user_id} />
                     <Rol id={`a${u.user_id}`} defecto={u.rol} />
                   </FormAccion>

@@ -29,6 +29,11 @@ export function crearAccion(modulo: string, rutaRevalidar: string, ...roles: Rol
           if (error) {
             const { mensaje, esperado } = mensajeDeError(error);
             if (!esperado) console.error(`[${modulo}] rpc ${nombre} falló: ${error.code} ${error.message}`);
+            // Sin código de Postgres/PostgREST no hubo respuesta de la base: el cambio pudo quedar hecho. Se refresca la pantalla y se dice.
+            if (!error.code) {
+              revalidatePath(rutaRevalidar, "layout");
+              throw new Invalida("No se pudo confirmar si se guardó (se cortó la conexión). Recarga la página y revisa antes de repetirlo.");
+            }
             throw new Invalida(mensaje);
           }
           return data;
