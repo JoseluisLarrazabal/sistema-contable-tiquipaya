@@ -1,7 +1,8 @@
 -- imprimir_recibos se reescribe en dos migraciones (calendario_hojas y egresos). Esta prueba falla si cualquiera de las dos mitades se pierde:
--- (1) el comprobante EG se imprime; (2) un AH cobrado el 28-dic-2026 imprime la semana 1 y la gestión 2027 (calendario operativo, no ISO).
+-- (1) el comprobante EG se imprime; (2) un AH cobrado el 28-dic-2026 imprime la semana 1 y la gestión 2027 (calendario operativo, no ISO);
+-- (3) la semana y la gestión impresas son las guardadas: si luego cambia el inicio de la gestión, la reimpresión no se recalcula.
 begin;
-select plan(11);
+select plan(15);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$ ;
 select set_config('test.hoy', '2026-12-28', true);
@@ -82,6 +83,26 @@ select is((select (r -> 0 ->> 'semana')::int || '/' || (r -> 0 ->> 'gestion') fr
 -- El detalle de egresos no se filtra a los cobros ni al revés.
 select is((select r -> 1 ? 'beneficiario' from imp), false, 'el AH no trae campos de egreso');
 select is((select jsonb_array_length(r) from imp), 3, 'tres recibos en una sola llamada');
+
+-- Mitad calendario, parte 2: el 27-dic-2028 no es de ninguna gestión (la 2028 termina el 24-dic y la 2029 empieza el 1-ene-2029): el AH guarda semana y
+-- gestión nulas. Si después se configura la gestión 2029 desde el 25-dic-2028, ese día pasa a ser la semana 1, pero la reimpresión sigue en blanco.
+reset role;
+select pg_temp.adm();
+select public.abrir_gestion(2028);
+select set_config('test.hoy', '2028-12-27', true);
+select pg_temp.aux();
+set local role authenticated;
+insert into res select 'hueco', public.cobrar_hojas('c0000000-0000-0000-0000-000000000002', (select v from ids where k = 'v1'), array['2029-01-01']::date[], 10, 100);
+reset role;
+insert into app.gestion_hojas (org_id, gestion, inicio) values ('aaaaaaaa-0000-0000-0000-000000000001', 2029, '2028-12-25');
+select is((select semana from app.semana_operativa('aaaaaaaa-0000-0000-0000-000000000001', '2028-12-27')), 1, 'con el calendario nuevo, el 27-dic-2028 es la semana 1 de 2029');
+select pg_temp.aux();
+set local role authenticated;
+create temp table imp2 as select public.imprimir_recibos(array[(select (x ->> 'operacion_id')::uuid from res, jsonb_array_elements(r -> 'recibos') x where k = 'hueco' and x ->> 'serie' = 'AH')]) r;
+grant select on imp2 to authenticated;
+select is((select r -> 0 ->> 'serie' from imp2), 'AH', 'se reimprime el AH del día sin gestión');
+select is((select r -> 0 -> 'semana' from imp2), 'null'::jsonb, 'su semana sigue en blanco: no se recalcula con el calendario de hoy');
+select is((select r -> 0 -> 'gestion' from imp2), 'null'::jsonb, '... ni su gestión');
 
 select * from finish();
 rollback;
