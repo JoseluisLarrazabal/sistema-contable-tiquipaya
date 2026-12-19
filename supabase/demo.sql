@@ -11,6 +11,7 @@ declare
   v_prev date[];
   v_veh uuid;
   v_veh2 uuid;
+  v_veh3 uuid;
   v_nuevo boolean;
 begin
   -- Guarda: solo corre donde todo usuario existente es de demostración (nunca sobre datos reales).
@@ -228,6 +229,34 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_regla(c, 'entrada', null, make_date(v_anio, 1, 1),
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
     from unnest(array['NIVEL', 'FRSEM', 'FRANU']) c;
+    reset role;
+  end if;
+
+  -- OPE-01 y AUX-03: otros ingresos y reposición. Cinco conceptos ficticios; todos asientan en la cuenta 41 (la demo no crea más cuentas).
+  if exists (select 1 from app.concepto where org_id = v_org and codigo = 'REPO') then
+    raise notice 'el catálogo de otros ingresos ya existe';
+  else
+    select id into v_veh3 from app.vehiculo where org_id = v_org and codigo = 'DEMO-V4';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.configurar_serie('IN', 'Otros ingresos', 0);
+    perform public.configurar_serie('MV', 'Reposiciones y varios', 0);
+    perform public.guardar_concepto('AFILIA', 'Afiliación de socio', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
+    perform public.guardar_concepto('REPO', 'Reposición de hoja de ruta', 'ingreso_restringido', 'MV', null, false, true, false, '{ADM,CON,AUX}');
+    perform public.guardar_concepto('ALQUILER', 'Alquiler del salón', 'ingreso_libre', 'IN', null, false, true);
+    perform public.guardar_concepto('GARANTIA', 'Garantía de herramienta', 'garantia', 'IN', null, true, true);
+    perform public.guardar_concepto('SALDOINI', 'Saldo inicial de caja', 'aporte_patrimonial', 'IN', null, false, true);
+    perform public.guardar_tarifa('AFILIA', make_date(v_anio, 1, 1), 150); -- importes ficticios
+    perform public.guardar_tarifa('REPO', make_date(v_anio, 1, 1), 25);
+    perform public.guardar_regla(c, 'entrada', null, make_date(v_anio, 1, 1),
+      '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
+    from unnest(array['AFILIA', 'REPO', 'ALQUILER', 'GARANTIA', 'SALDOINI']) c;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    perform public.registrar_ingreso('demo-ingreso-0001', jsonb_build_object('concepto', 'ALQUILER', 'importe', 200, 'fondo', null,
+      'pagador', 'Club Deportivo (ficticio)', 'glosa', 'Alquiler del salón para una reunión', 'respaldo', 'Recibo 001 (ficticio)'));
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+    perform public.registrar_ingreso('demo-ingreso-0002', jsonb_build_object('concepto', 'REPO', 'importe', 25, 'fondo', null,
+      'vehiculo_id', v_veh3));
     reset role;
   end if;
 
