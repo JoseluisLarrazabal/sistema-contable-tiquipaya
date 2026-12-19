@@ -176,8 +176,8 @@ select matches(pg_temp.err($$select public.configurar_gestion_hojas(2029, 'infin
 select matches(pg_temp.err($$select public.configurar_gestion_hojas(2029, '2028-12-26')$$), '^P0001: el inicio de la gestión 2029 debe ser un lunes', 'el inicio debe ser lunes');
 select matches(pg_temp.err($$select public.configurar_gestion_hojas(2029, '2028-12-18')$$), '^P0001: la gestión 2028 empieza el 2027-12-27 y termina el 2028-12-24: la gestión 2029 no puede empezar antes del 2028-12-25',
   'no se solapa con la anterior');
-select matches(pg_temp.err($$select public.configurar_gestion_hojas(2028, '2028-01-10')$$), '^P0001: la gestión 2029 empieza el 2029-01-01: la gestión 2028 \(52 semanas\) no puede empezar después del 2028-01-03',
-  'no se solapa con la siguiente');
+select matches(pg_temp.err($$select public.configurar_gestion_hojas(2028, '2028-01-10')$$), '^P0001: la gestión 2029 empieza el 2029-01-01: la gestión 2028 \(52 semanas\) no puede empezar después del 2028-01-03; si quieres ese inicio, configura antes la gestión 2029 con un inicio desde el 2029-01-08',
+  'no se solapa con la siguiente, y dice qué hacer');
 select is((select count(*)::int from app.gestion_hojas where gestion in (2028, 2029)), 0, 'los rechazos no dejaron nada');
 select lives_ok($$select public.configurar_gestion_hojas(2029, '2028-12-25')$$, 'ADM adelanta el inicio de 2029 al 25-dic-2028 (sin hueco)');
 select pg_temp.con();

@@ -111,7 +111,8 @@ where o.nombre = 'SMTT (desarrollo)'
   end if;
   v_hoy := app.hoy(v_org);
   v_anio := extract(year from v_hoy)::int; -- gestión del plan, la tarifa y las reglas: desde el 1 de enero del año en curso
-  v_lunes := v_hoy - (extract(isodow from v_hoy)::int - 1);
+  -- La semana que se cobra «hoy»: la penúltima cobrable (la actual; el 25 al 31-dic-2028, sin semana actual, la 52 de la gestión que terminó).
+  select s.lunes into v_lunes from app.semanas_cobrables(v_org, v_hoy) s order by s.lunes desc offset 1 limit 1;
   select id into v_veh from app.vehiculo where org_id = v_org and codigo = 'DEMO-V1';
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   set local role authenticated;

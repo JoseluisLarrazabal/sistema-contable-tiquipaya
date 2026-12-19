@@ -7,6 +7,27 @@
 -- La fecha contable de la operación no cambia: gestión y semana operativas son datos de la línea (RF-02.02).
 -- Las filas de kardex ya guardadas no cambian (en 0 km no hay datos reales; las de la demo se regeneran).
 
+-- ---------------------------------------------------------------- guarda: ventas hechas con semanas ISO
+-- Con ISO, la semana 53 de 2026 empieza el 28-dic-2026; con el calendario operativo ese lunes es la semana 1 de 2027. Una venta viva guardada
+-- con ISO (gestión, semana) cuyo lunes ISO no es el lunes operativo (el de la regla por defecto: aún no hay gestiones configuradas) dejaría
+-- pagar dos veces el mismo lunes (como 2026/53 y como 2027/1). Si existe, la migración se detiene: hay que regularizarla antes. Base vacía: no hace nada.
+do $$
+declare
+  v record;
+begin
+  select h.gestion, h.semana, app.recibo_texto(o.serie, o.numero) as recibo into v
+  from app.kardex_hoja h left join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
+  where h.anulada_por is null
+    and (h.semana > 52
+         or make_date(h.gestion, 1, 4) - (extract(isodow from make_date(h.gestion, 1, 4))::int - 1)
+            <> make_date(h.gestion, 1, 1) - (extract(isodow from make_date(h.gestion, 1, 1))::int - 1))
+  order by h.gestion, h.semana limit 1;
+  if found then
+    raise exception 'hay hojas vendidas con semana ISO que no coincide con el calendario operativo (p. ej. % de la gestión %, recibo %): regularízalas antes de migrar, o se podría cobrar dos veces el mismo lunes',
+      v.semana, v.gestion, v.recibo;
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------- tabla
 -- inicio = lunes de la semana 1; la semana n va de inicio + 7(n-1) a inicio + 7n - 1; la 52 termina en inicio + 363.
 -- Las gestiones de una org no se solapan: inicio(G+1) >= inicio(G) + 364. Solo la escribe configurar_gestion_hojas (que lo verifica).
@@ -108,8 +129,8 @@ begin
   end if;
   v_sig := app.inicio_gestion(v_org, p_gestion + 1);
   if p_inicio + 364 > v_sig then
-    raise exception 'la gestión % empieza el %: la gestión % (52 semanas) no puede empezar después del %',
-      p_gestion + 1, v_sig, p_gestion, v_sig - 364 using errcode = 'P0001';
+    raise exception 'la gestión % empieza el %: la gestión % (52 semanas) no puede empezar después del %; si quieres ese inicio, configura antes la gestión % con un inicio desde el %',
+      p_gestion + 1, v_sig, p_gestion, v_sig - 364, p_gestion + 1, p_inicio + 364 using errcode = 'P0001';
   end if;
   insert into app.gestion_hojas (org_id, gestion, inicio) values (v_org, p_gestion, p_inicio)
   on conflict (org_id, gestion) do update set inicio = excluded.inicio, creado_por = auth.uid(), created_at = now()
