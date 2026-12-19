@@ -357,10 +357,14 @@ begin
         'semana', v_s.semana, 'gestion', v_s.gestion))), false);
   end loop;
   if p_ahorro is not null then
+    -- El recibo de ahorro lleva la semana y la gestión operativas de hoy, guardadas en su línea: imprimirlo (original o copia) no recalcula con el calendario
+    -- de ese momento. En un día sin semana (entre dos gestiones) quedan nulas y el recibo las deja en blanco, antes y después.
+    select so.gestion, so.semana into v_s from app.semana_operativa(v_org, v_hoy) so;
     v_ids := v_ids || app.registrar_operacion(jsonb_build_object(
       'idempotency_key', 'cobro:' || p_clave::text || ':ahorro', 'sentido', 'entrada', 'caja', v_ca.codigo,
       'persona_id', v_titular, 'vehiculo_id', p_vehiculo, 'grupo_id', p_clave,
-      'lineas', jsonb_build_array(jsonb_build_object('concepto', v_aho.codigo, 'cantidad', 1, 'importe', p_ahorro))), false);
+      'lineas', jsonb_build_array(jsonb_build_object('concepto', v_aho.codigo, 'cantidad', 1, 'importe', p_ahorro,
+        'semana', v_s.semana, 'gestion', v_s.gestion))), false);
   end if;
   -- Defensa barata contra una carrera estrecha (el uso del concepto cambió a mitad de camino y la tarifa se leyó sin bloqueo):
   -- lo registrado debe sumar lo que el cajero vio.
@@ -444,8 +448,7 @@ begin
       'placa', (select vp.placa from app.vehiculo_placa vp where vp.org_id = o.org_id and vp.vehiculo_id = o.vehiculo_id
                   and vp.vigente_desde <= o.fecha and (vp.vigente_hasta is null or vp.vigente_hasta >= o.fecha) limit 1),
       'linea', li.codigo,
-      'semana', coalesce(h.semana, l.semana, (select so.semana from app.semana_operativa(o.org_id, o.fecha) so)),
-      'gestion', coalesce(h.gestion, l.gestion, (select so.gestion from app.semana_operativa(o.org_id, o.fecha) so)),
+      'semana', coalesce(h.semana, l.semana), 'gestion', coalesce(h.gestion, l.gestion), -- solo lo guardado: nunca se recalcula con el calendario de hoy
       'concepto_codigo', k.codigo, 'concepto_nombre', k.nombre,
       'cantidad', l.cantidad, 'precio', coalesce(l.precio, l.importe), 'importe', l.importe, 'total', o.total) as j
     from unnest(p_operaciones) with ordinality p (id, ord)

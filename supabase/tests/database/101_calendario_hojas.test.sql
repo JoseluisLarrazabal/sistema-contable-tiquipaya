@@ -1,7 +1,7 @@
 -- RF-02.02: calendario operativo de hojas (52 semanas por gestión, semana 1 = la que contiene el 1-ene o la configurada).
 -- El reloj se simula con app.hoy(uuid) dentro de la transacción (test.hoy), como en las pruebas de AUX-01 con fecha simulada.
 begin;
-select plan(74);
+select plan(90);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$ ;
 select set_config('test.hoy', '2026-12-28', true);
@@ -38,7 +38,18 @@ begin
   perform pg_temp.flush();
   return v;
 end $$;
-grant execute on function pg_temp.err(text), pg_temp.flush(), pg_temp.cob(int, uuid, date[], numeric), pg_temp.k(int) to authenticated;
+create function pg_temp.coba(p_k int, p_veh uuid, p_lunes date, p_ahorro numeric, p_total numeric) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, array[p_lunes], p_ahorro, p_total);
+  perform pg_temp.flush();
+  return v;
+end $$;
+-- Semana y gestión que imprime el recibo de ahorro (AH) del cobro p_k, como AUX, más si es copia.
+create function pg_temp.imp_ah(p_k int) returns text language sql as $$
+  select coalesce(x ->> 'gestion', '-') || '/' || coalesce(x ->> 'semana', '-') || ' copia=' || (x ->> 'copia')
+  from jsonb_array_elements(public.imprimir_recibos(array[(select o.id from app.operacion o where o.grupo_id = pg_temp.k(p_k) and o.serie = 'AH')])) x $$;
+grant execute on function pg_temp.err(text), pg_temp.flush(), pg_temp.cob(int, uuid, date[], numeric), pg_temp.coba(int, uuid, date, numeric, numeric), pg_temp.imp_ah(int), pg_temp.k(int) to authenticated;
 
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
@@ -50,13 +61,21 @@ select public.abrir_gestion(2026), public.abrir_gestion(2027);
 insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por)
 values ('aaaaaaaa-0000-0000-0000-000000000001', 'v0', 'Plan 0', '2025-01-01', 'a0000000-0000-0000-0000-00000000000a');
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
-select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, v.aux, 'BOB'
 from app.plan_cuentas p cross join (values
-  ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja ingresos Bs', 'deudora', 'activo', true),
-  ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ingreso hojas', 'acreedora', 'ingreso', true)) v (codigo, nombre, nat, clase, imp)
+  ('1', 'Activo', 'deudora', 'activo', false, false), ('11', 'Caja ingresos Bs', 'deudora', 'activo', true, false),
+  ('12', 'Caja ahorro Bs', 'deudora', 'activo', true, false), ('2', 'Pasivo', 'acreedora', 'pasivo', false, false),
+  ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true),
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false, false), ('41', 'Ingreso hojas', 'acreedora', 'ingreso', true, false)) v (codigo, nombre, nat, clase, imp, aux)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.configurar_serie('HR', 'HR', 0);
+select public.configurar_serie('AH', 'AH', 0);
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
+select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
+select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
+select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
+select public.fijar_uso_concepto('ahorro', 'AHORRO');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01',
@@ -197,6 +216,56 @@ select is((select count(*)::int from app.semana_operativa('aaaaaaaa-0000-0000-00
 -- ============================================================ cobro en un día sin semana (hoy simulado: 27-dic-2028)
 select set_config('test.hoy', '2028-12-27', true);
 select public.abrir_gestion(2028), public.abrir_gestion(2029);
+
+-- ---- recibo de ahorro: la semana y la gestión se guardan al cobrar; imprimir (original o copia) no las recalcula con el calendario de ese momento
+-- Día con semana: 3-ene-2029 es la semana 1 de 2029. Se anula la hoja (libera la gestión) y se adelanta el inicio de 2029 al 25-dic-2028: hoy sería la semana 2.
+select set_config('test.hoy', '2029-01-03', true);
+select pg_temp.aux();
+set local role authenticated;
+select lives_ok($$select pg_temp.coba(20, pg_temp.v('v3'), '2029-01-01', 10, 100)$$, 'AUX cobra hoja y ahorro el 3-ene-2029');
+reset role;
+select is((select l.gestion || '/' || l.semana from app.operacion_linea l join app.operacion o on o.org_id = l.org_id and o.id = l.operacion_id
+           where o.grupo_id = pg_temp.k(20) and o.serie = 'AH'), '2029/1', 'la línea de ahorro guarda la gestión y la semana operativas de hoy');
+select is((select count(*)::int from app.kardex_hoja h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id where o.grupo_id = pg_temp.k(20) and o.serie = 'AH'), 0,
+  'y esa línea no entra al kardex de hojas');
+select is((select count(*)::int from app.asiento a join app.operacion o on o.id = a.operacion_id where o.grupo_id = pg_temp.k(20) and o.serie = 'AH'), 1, 'el ahorro se contabiliza con su asiento');
+select pg_temp.aux();
+set local role authenticated;
+select is(pg_temp.imp_ah(20), '2029/1 copia=false', 'el recibo de ahorro impreso dice semana 1 de 2029');
+reset role;
+select pg_temp.adm();
+select app.anular_operacion((select h.operacion_id from app.kardex_hoja h where h.vehiculo_id = pg_temp.v('v3') and h.gestion = 2029 and h.anulada_por is null), '2029-01-03', 'prueba');
+select pg_temp.flush();
+select lives_ok($$select public.configurar_gestion_hojas(2029, '2028-12-25')$$, 'se adelanta el inicio de 2029 (sin hojas vivas)');
+select is(pg_temp.so('2029-01-03'), '2029/2 2029-01-01', 'con el calendario nuevo el 3-ene-2029 ya es la semana 2');
+select pg_temp.aux();
+set local role authenticated;
+select is(pg_temp.imp_ah(20), '2029/1 copia=true', 'la copia del recibo de ahorro sigue diciendo semana 1 de 2029');
+reset role;
+select pg_temp.adm();
+select lives_ok($$select public.configurar_gestion_hojas(2029, '2029-01-01')$$, 'se vuelve al inicio por defecto de 2029');
+
+-- Día sin semana: el 27-dic-2028 no es de ninguna gestión, el recibo de ahorro queda en blanco (semana y gestión nulas) antes y después de configurar 2029.
+select set_config('test.hoy', '2028-12-27', true);
+select pg_temp.aux();
+set local role authenticated;
+select lives_ok($$select pg_temp.coba(21, pg_temp.v('v3'), '2028-12-18', 10, 100)$$, 'AUX cobra hoja y ahorro el 27-dic-2028 (sin semana)');
+reset role;
+select is((select l.gestion is null and l.semana is null from app.operacion_linea l join app.operacion o on o.org_id = l.org_id and o.id = l.operacion_id
+           where o.grupo_id = pg_temp.k(21) and o.serie = 'AH'), true, 'la línea de ahorro guarda gestión y semana nulas');
+select pg_temp.aux();
+set local role authenticated;
+select is(pg_temp.imp_ah(21), '-/- copia=false', 'el recibo de ahorro sale en blanco');
+reset role;
+select pg_temp.adm();
+select lives_ok($$select public.configurar_gestion_hojas(2029, '2028-12-25')$$, 'se adelanta el inicio de 2029: el 27-dic-2028 pasa a ser semana 1');
+select is(pg_temp.so('2028-12-27'), '2029/1 2028-12-25', 'con el calendario nuevo ese día ya tiene semana');
+select pg_temp.aux();
+set local role authenticated;
+select is(pg_temp.imp_ah(21), '-/- copia=true', 'la copia sigue en blanco: no recalcula con el calendario nuevo');
+reset role;
+select pg_temp.adm();
+select lives_ok($$select public.configurar_gestion_hojas(2029, '2029-01-01')$$, 'se vuelve al inicio por defecto de 2029');
 select pg_temp.aux();
 select is((select count(*)::int || ' ' || count(*) filter (where actual) || ' ' || max(gestion) from public.semanas_vehiculo(pg_temp.v('v2'))), '53 0 2029',
   'semanas_vehiculo en un día sin semana: 53, ninguna actual, termina en 2029');
