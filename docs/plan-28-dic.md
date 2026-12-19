@@ -30,7 +30,7 @@ Los correlativos anuales tienen que estar antes del 1-ene.
 
 | Qué | Quién | Hasta |
 |---|---|---|
-| Proyecto de Supabase y de Vercel para producción | CTO | 21-dic |
+| Proyecto de Supabase y de Vercel para producción (uno de cada uno; el staging es local). Detalle: [`plan-produccion.md`](plan-produccion.md) | CTO | 21-dic |
 | Anticipo de hojas y reparto por fondo (DEC-24, DEC-25) | Contadora, por Anett | 22-dic |
 | Revisión del plan de cuentas (DEC-26) | Contadora, por Anett | 23-dic |
 | Hoja de ruta preimpresa en blanco | CEO o contadora | 23-dic |
