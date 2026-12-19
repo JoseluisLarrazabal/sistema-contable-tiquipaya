@@ -25,7 +25,7 @@ async function Gestion() {
     <>
       <div className="caja">
         <FormAccion accion={abrirGestion} boton="Abrir gestión">
-          <CamposGestion inicial={lista.length ? "" : String(actual)} ayuda={ayuda} />
+          <CamposGestion key={lista.length} inicial={lista.length ? "" : String(actual)} ayuda={ayuda} />
         </FormAccion>
       </div>
       <h2 className="sec">Gestiones del sistema</h2>

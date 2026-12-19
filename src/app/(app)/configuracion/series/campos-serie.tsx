@@ -32,7 +32,7 @@ export function CamposSerie({ series }: { series: Record<string, SerieElegible> 
       <p role="status" className="hint">{aviso}</p>
       {siguiente && serie && (
         <div className="field cfg-confirma">
-          <label>
+          <label key={`${serie}-${siguiente}`}>
             <input type="checkbox" name="confirmo" value="si" required /> Confirmo: el primer recibo de {serie} será el N.º <b>{siguiente}</b>
             {" "}(ahora: {ahora === null || ahora === undefined ? "sin configurar" : ahora})
           </label>

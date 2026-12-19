@@ -28,14 +28,14 @@ async function Fondos() {
         <ul className="cfg-filas">{lista.map((f) => (
           <li key={f.id} className="cfg-fila">
             <div className="cfg-txt"><b>{f.codigo} · {f.nombre}</b>
-              <span className="hint">Desde {formatearFecha(f.vigente_desde)}{f.vigente_hasta ? ` hasta ${formatearFecha(f.vigente_hasta)} (cerrado)` : " (vigente)"}</span></div>
+              <span className="hint">Desde {formatearFecha(f.vigente_desde)}{f.vigente_hasta ? ` hasta ${formatearFecha(f.vigente_hasta)} (${f.vigente_hasta < hoy ? "cerrado" : "último día: hoy"})` : " (vigente)"}</span></div>
             <details className="acc">
               <summary>{f.vigente_hasta ? "Cambiar la fecha de cierre" : "Cerrar fondo"}</summary>
               <FormAccion accion={cerrarFondo} boton={f.vigente_hasta ? "Cambiar fecha" : "Cerrar fondo"}>
                 <p className="hint">
                   {f.vigente_hasta
-                    ? "Puedes mover la fecha de cierre a otro día. Un fondo cerrado no se vuelve a abrir."
-                    : "Desde la fecha de cierre el fondo ya no se puede usar en recibos nuevos. Lo ya registrado no cambia. No se vuelve a abrir, pero podrás cambiar la fecha de cierre."}
+                    ? "Puedes mover la fecha de cierre a otro día. El fondo se usa hasta ese día, inclusive. No se vuelve a abrir."
+                    : "El fondo se puede usar hasta la fecha de cierre, inclusive; después ya no, en recibos nuevos. Lo ya registrado no cambia. No se vuelve a abrir, pero podrás cambiar la fecha de cierre."}
                   {" "}No se puede cerrar si hay movimientos posteriores a esa fecha.
                 </p>
                 <input type="hidden" name="fondo" value={f.id} />
