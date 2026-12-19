@@ -141,9 +141,9 @@ as $$
                                                'operaciones', t.n, 'anulaciones', t.anulaciones) order by t.email), '[]'::jsonb)
   from (
     select coalesce(u.email::text, '(sin usuario)') as email,
-           coalesce(sum(m.delta) filter (where m.delta > 0), 0) as entradas,
-           -coalesce(sum(m.delta) filter (where m.delta < 0), 0) as salidas,
-           sum(m.delta) as neto, count(*) as n, count(*) filter (where m.revierte_a is not null) as anulaciones
+           coalesce(sum(m.delta) filter (where m.delta > 0), 0)::numeric(18, 2) as entradas,
+           (-coalesce(sum(m.delta) filter (where m.delta < 0), 0))::numeric(18, 2) as salidas,
+           sum(m.delta)::numeric(18, 2) as neto, count(*) as n, count(*) filter (where m.revierte_a is not null) as anulaciones
     from app.caja_movimiento m
     join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
     left join auth.users u on u.id = o.creado_por
