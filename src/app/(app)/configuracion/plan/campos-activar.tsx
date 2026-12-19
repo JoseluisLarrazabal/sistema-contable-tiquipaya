@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ACCION_TERMINADA } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { pendientesDelPlan } from "./acciones";
 
-export type Borrador = { id: string; etiqueta: string };
+export type Borrador = { id: string; etiqueta: string; huella: string };
 type Revision = { plan: string; pendientes: string[] } | { plan: string; error: string };
 
 // Al elegir el plan se muestra, antes de confirmar, qué reglas contables y cajas no encontrarían su cuenta. Si hay alguna, se exige una segunda
@@ -16,18 +17,31 @@ export function CamposActivar({ borradores, desdeInicial }: { borradores: Borrad
   const [plan, setPlan] = useState("");
   const [desde, setDesde] = useState(desdeInicial);
   const [rev, setRev] = useState<Revision | null>(null);
+  const [intento, setIntento] = useState(0);
+  const raiz = useRef<HTMLDivElement>(null);
+  const huella = borradores.find((b) => b.id === plan)?.huella;
+  // Se relee al elegir el plan, cuando cambia su contenido (se importó de nuevo), al pulsar «Reintentar» y tras cada envío del formulario
+  // (por ejemplo si la activación rechazó por pendientes que aparecieron después).
+  useEffect(() => {
+    const f = raiz.current?.closest("form");
+    const alTerminar = () => setIntento((n) => n + 1);
+    f?.addEventListener(ACCION_TERMINADA, alTerminar);
+    return () => f?.removeEventListener(ACCION_TERMINADA, alTerminar);
+  }, []);
   useEffect(() => {
     if (!plan) return;
     let vigente = true;
-    pendientesDelPlan(plan).then((r) => vigente && setRev({ plan, ...r }), () => vigente && setRev({ plan, error: "No hay conexión con el servidor. Intenta de nuevo." }));
+    setRev(null);
+    pendientesDelPlan(plan).then((r) => vigente && setRev({ plan, ...r }), () => vigente && setRev({ plan, error: "No hay conexión con el servidor." }));
     return () => { vigente = false; };
-  }, [plan]);
+  }, [plan, huella, intento]);
   const mia = rev && rev.plan === plan ? rev : null;
   const pendientes = mia && "pendientes" in mia ? mia.pendientes : null;
   const valido = !!plan && /^\d{4}-\d{2}-01$/.test(desde);
   const clave = `${plan}|${desde}`;
   return (
     <>
+      <div ref={raiz} hidden />
       <div className="field">
         <label htmlFor={`${id}p`}>Plan en borrador</label>
         <select id={`${id}p`} name="plan" className="input" required value={plan} onChange={(e) => setPlan(e.target.value)}>
@@ -36,10 +50,13 @@ export function CamposActivar({ borradores, desdeInicial }: { borradores: Borrad
         </select>
       </div>
       <Campo id={`${id}d`} name="desde" type="date" etiqueta="Rige desde" required value={desde} onChange={(e) => setDesde(e.target.value)}
-        ayuda="El primer día de un mes, posterior a la vigencia de los planes ya activos. Para cobrar hoy tiene que ser este mes o antes." />
+        ayuda="El primer día de un mes, posterior a la vigencia de los planes ya activos. Si rige desde un mes futuro, hoy no hay plan vigente: los cobros se registran, pero su asiento queda pendiente hasta esa fecha." />
       <div className="cfg-revision" role="status">
         {plan && !mia && <p className="hint">Comprobando las reglas contables y las cajas…</p>}
-        {mia && "error" in mia && <p className="err"><Icono nombre="circle-alert" /><span>{mia.error}</span></p>}
+        {mia && "error" in mia && (
+          <p className="err"><Icono nombre="circle-alert" /><span>{mia.error} No se puede activar sin comprobar las reglas y las cajas.</span>
+            <button type="button" className="btn" onClick={() => setIntento((n) => n + 1)}>Reintentar</button></p>
+        )}
         {pendientes && pendientes.length === 0 && <p className="okmsg cfg-ok"><Icono nombre="check" /><span>Todas las reglas contables y las cajas encuentran su cuenta en este plan.</span></p>}
         {pendientes && pendientes.length > 0 && (
           <div className="cfg-aviso">

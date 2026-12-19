@@ -34,7 +34,8 @@ export async function lineas(): Promise<Linea[]> {
   return ok(await (await crearCliente()).from("v_lineas").select("id,codigo,nombre").order("codigo"));
 }
 
-export type Plan = { id: string; codigo: string; nombre: string; vigente_desde: string | null; estado: "borrador" | "futuro" | "vigente" | "reemplazado"; cuentas: number; imputables: number };
+export type Plan = { id: string; codigo: string; nombre: string; vigente_desde: string | null; estado: "borrador" | "futuro" | "vigente" | "reemplazado"; cuentas: number; imputables: number; huella: string };
+export type Pendiente = { motivo: string | null; n: number };
 
 export async function usuarios(): Promise<Usuario[]> {
   return ok(await (await crearCliente()).rpc("listar_usuarios")) as Usuario[];
@@ -42,10 +43,20 @@ export async function usuarios(): Promise<Usuario[]> {
 // Planes de la organización, el más reciente primero: los borradores arriba, después por vigencia.
 export async function planes(): Promise<Plan[]> {
   const sb = await crearCliente();
-  const [p, c] = await Promise.all([
+  const [p, c, h] = await Promise.all([
     sb.from("v_planes").select("id,codigo,nombre,vigente_desde,estado,created_at").order("created_at", { ascending: false }),
     sb.from("v_planes_cuentas").select("plan_id,cuentas,imputables"),
+    sb.rpc("huellas_planes"),
   ]);
+  const hu = new Map(ok(h as { data: { plan_id: string; huella: string }[] | null; error: { message: string } | null }).map((x) => [x.plan_id, x.huella]));
   const n = new Map(ok(c as { data: { plan_id: string; cuentas: number; imputables: number }[] | null; error: { message: string } | null }).map((x) => [x.plan_id, x]));
-  return ok(p as { data: Plan[] | null; error: { message: string } | null }).map((x) => ({ ...x, cuentas: n.get(x.id)?.cuentas ?? 0, imputables: n.get(x.id)?.imputables ?? 0 }));
+  return ok(p as { data: Plan[] | null; error: { message: string } | null }).map((x) => ({ ...x, cuentas: n.get(x.id)?.cuentas ?? 0, imputables: n.get(x.id)?.imputables ?? 0, huella: hu.get(x.id) ?? "" }));
+}
+
+// Cobros sin asiento agrupados por motivo (la vista devuelve como máximo 1000 filas: con más, el total mostrado es el de esas filas).
+export async function cobrosSinAsiento(): Promise<{ total: number; motivos: Pendiente[] }> {
+  const filas = ok(await (await crearCliente()).from("v_operaciones_pendientes").select("motivo")) as { motivo: string | null }[];
+  const m = new Map<string | null, number>();
+  filas.forEach((f) => m.set(f.motivo, (m.get(f.motivo) ?? 0) + 1));
+  return { total: filas.length, motivos: [...m].map(([motivo, n]) => ({ motivo, n })).sort((a, b) => b.n - a.n) };
 }

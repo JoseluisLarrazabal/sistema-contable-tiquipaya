@@ -1,10 +1,11 @@
+import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
-import { activarPlan, crearPlan, desactivarPlan } from "./acciones";
-import { planes, type Plan } from "../datos";
+import { activarPlan, contabilizarPendientes, crearPlan, desactivarPlan } from "./acciones";
+import { cobrosSinAsiento, planes, type Plan } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 import { CamposActivar } from "./campos-activar";
 import { ImportarPlan } from "./importar-plan";
@@ -22,7 +23,7 @@ const ESTADO = (p: Plan) =>
   : `Reemplazado (desde ${formatearFecha(p.vigente_desde!)})`;
 
 async function PlanDeCuentas() {
-  const lista = await planes();
+  const [lista, sinAsiento] = await Promise.all([planes(), cobrosSinAsiento()]);
   const vigente = lista.find((p) => p.estado === "vigente");
   const borradores = lista.filter((p) => p.estado === "borrador");
   // Solo el último plan activo (el de mayor vigencia) puede volver a borrador; la base lo exige y rechaza si algún asiento lo usa.
@@ -33,8 +34,20 @@ async function PlanDeCuentas() {
       <AvisoPagina />
       <p role="status" className="cfg-resumen">
         {vigente ? <>Plan activo: <b>{vigente.nombre}</b> ({vigente.codigo}), desde el {formatearFecha(vigente.vigente_desde!)}, con {vigente.cuentas} cuentas.</>
-          : "Ningún plan está activo todavía: sin él no se puede cobrar."}
+          : "Ningún plan está activo todavía: los cobros se registran, pero su asiento contable queda pendiente hasta que haya uno vigente."}
       </p>
+      {sinAsiento.total > 0 && (
+        <>
+          <h2 className="sec">Cobros sin asiento</h2>
+          <div className="caja">
+            <p className="cfg-aviso-linea"><Icono nombre="circle-alert" /><span>
+              Hay <b>{sinAsiento.total}</b> cobros u operaciones registrados cuyo asiento contable está pendiente. Mientras sigan así, el periodo no se puede cerrar.
+            </span></p>
+            <ul className="cfg-detalle">{sinAsiento.motivos.map((m) => <li key={m.motivo ?? "-"}>{m.n} · {m.motivo ?? "Todavía no se intentó contabilizar."}</li>)}</ul>
+            <FormAccion accion={contabilizarPendientes} boton="Contabilizar pendientes" aviso />
+          </div>
+        </>
+      )}
       <h2 className="sec">1. Crear un plan en borrador</h2>
       <div className="caja">
         <FormAccion accion={crearPlan} boton="Crear borrador">
@@ -48,19 +61,19 @@ async function PlanDeCuentas() {
           Archivo CSV con las mismas columnas que la plantilla (el orden no importa); separador coma o punto y coma. Primero se revisa (no guarda nada) y después se aplica.{" "}
           <a href="/configuracion/plan/plantilla" download>Descargar plantilla con cuentas de ejemplo</a>
         </p>
-        <ImportarPlan borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.cuentas} cuentas)`, cuentas: p.cuentas }))} />
+        <ImportarPlan borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.cuentas} cuentas)`, cuentas: p.cuentas, huella: p.huella }))} />
       </div>
       <h2 className="sec">3. Activar</h2>
       <div className="caja">
         <FormAccion accion={activarPlan} boton="Activar plan">
-          <CamposActivar borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.imputables} de movimiento)` }))} desdeInicial={mes} />
+          <CamposActivar borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.imputables} de movimiento)`, huella: p.huella }))} desdeInicial={mes} />
         </FormAccion>
       </div>
       {ultimo && (
         <>
           <h2 className="sec">4. Volver a borrador</h2>
           <div className="caja">
-            <p className="hint">Si activaste un plan por error, el último plan activo puede volver a borrador (la base lo impide si ya hay asientos con él). Queda registrado con su motivo.</p>
+            <p className="hint">Si activaste un plan por error, el último plan activo puede volver a borrador (la base lo impide si ya hay asientos con él). Queda registrado con su motivo. Si era el único plan vigente, los cobros siguen registrándose, pero su asiento queda pendiente hasta activar otro.</p>
             <FormAccion accion={desactivarPlan} boton="Volver a borrador" aviso>
               <input type="hidden" name="plan" value={ultimo.id} />
               <Campo id="plan-motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={`Plan ${ultimo.codigo} · ${ultimo.nombre}, ${ESTADO(ultimo).toLowerCase()}.`} />

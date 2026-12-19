@@ -456,3 +456,5 @@ input[type="file"].input { height: auto; min-height: 44px; padding: 6px 12px; li
 input[type="file"].input::file-selector-button { margin-right: 12px; min-height: 30px; }
 .field > input[type="file"] + .hint { margin-top: 2px; }
 .frm-pie p.avisomsg { background: var(--color-accent-weak); border: 1px solid var(--color-ink); padding: 6px 10px; }
+.cfg-aviso-linea { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; font-weight: 600; }
+.cfg-revision .err .btn { margin-left: 8px; min-height: 36px; padding: 0 12px; }

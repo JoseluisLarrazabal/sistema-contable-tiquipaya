@@ -6,6 +6,7 @@ import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
 import { formatearFecha } from "@/lib/buscar";
 import { codigo, Invalida, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
+import { contabilizarTodo, type Lote } from "@/lib/contabilizar";
 import { ArchivoInvalido, leerPlan, MAX_BYTES } from "@/lib/plan-csv";
 
 const accion = crearAccion("plan", "/configuracion", "CON", "ADM");
@@ -21,8 +22,8 @@ type FilaError = { fila: number; codigo: string | null; error: string };
 // Revisar y aplicar leen el mismo archivo y llaman a la misma RPC; solo cambia p_aplicar. Al aplicar, la base vuelve a validar todo.
 async function importar(f: FormData, rpc: (n: string, a: Record<string, unknown>) => Promise<unknown>, aplicar: boolean) {
   const plan = uuid(f, "plan");
-  const vistas = Number(f.get("vistas"));
-  if (!Number.isInteger(vistas) || vistas < 0 || vistas > 100000) throw new Invalida("Recarga la página e intenta de nuevo.");
+  const huella = String(f.get("huella") ?? "");
+  if (!/^[0-9a-f]{32}$/.test(huella)) throw new Invalida("Recarga la página e intenta de nuevo.");
   const archivo = f.get("archivo");
   if (!(archivo instanceof File) || archivo.size === 0) throw new Invalida("Elige el archivo CSV del plan.");
   if (/\.xlsx?$/i.test(archivo.name)) throw new Invalida("Eso es un archivo de Excel. En Excel usa «Guardar como» y elige «CSV UTF-8 (delimitado por comas)».");
@@ -42,8 +43,8 @@ async function importar(f: FormData, rpc: (n: string, a: Record<string, unknown>
     throw new ConDetalle(`El archivo tiene ${n} errores de forma. Corrígelos y vuelve a revisar: después se comprueban las reglas del plan (padres, clases, duplicados). No se guardó nada.`, mostrar(lectura.errores, lectura.total));
   }
 
-  // La base compara, en la misma transacción que reemplaza, las cuentas que había cuando la persona abrió la pantalla con las que hay ahora.
-  const err = (await rpc("importar_plan_cuentas_si", { p_plan_id: plan, p_filas: lectura.filas, p_aplicar: aplicar, p_cuentas_vistas: vistas })) as FilaError[];
+  // La base compara, en la misma transacción que reemplaza, la huella del contenido que la persona vio con la de ahora.
+  const err = (await rpc("importar_plan_cuentas_si", { p_plan_id: plan, p_filas: lectura.filas, p_aplicar: aplicar, p_huella: huella })) as FilaError[];
   if (err.length) {
     const lineas = err.map((e) => `Fila ${lectura.origen[e.fila - 1] ?? e.fila}${e.codigo ? ` · cuenta ${e.codigo}` : ""}: ${e.error}`);
     // La API devuelve como máximo 1000 filas: con más, el total real puede ser mayor.
@@ -80,7 +81,9 @@ export const activarPlan = accion(async (f, rpc) => {
     throw new ConDetalle(`Reglas o cajas que no encuentran su cuenta en este plan: ${antes.length}. Marca que lo entiendes para activarlo igual, o corrígelas antes.`, antes);
   }
   const r = (await rpc("activar_plan", { p_plan_id: plan, p_vigente_desde: desde })) as SinResolver;
-  const base = `Plan activado: rige desde el ${formatearFecha(desde)}.`;
+  // Los cobros que quedaron sin asiento por no haber plan vigente se contabilizan ahora. Si falla, la activación ya está hecha y no se deshace.
+  const resumen = await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>).catch(() => null);
+  const base = `Plan activado: rige desde el ${formatearFecha(desde)}.${resumen?.contabilizadas ? ` Se contabilizaron ${resumen.contabilizadas} cobros que esperaban asiento.` : ""}${resumen === null ? " No se pudieron contabilizar los cobros pendientes: usa «Contabilizar pendientes»." : ""}`;
   const lineas = lineasSinResolver(r);
   if (!lineas.length) return { ok: `${base} Todas las reglas contables y las cajas encuentran su cuenta.` };
   return {
@@ -95,4 +98,13 @@ export const desactivarPlan = accion(async (f, rpc) => {
   if (f.get("confirmo") !== plan) throw new Invalida("Confirma que quieres volver este plan a borrador.");
   await rpc("desactivar_plan", { p_plan_id: plan, p_motivo: motivo });
   return { ok: "El plan volvió a borrador. Puedes corregirlo, importar cuentas de nuevo y activarlo." };
+});
+
+const motivoFinal = (n: number) => (n === 0 ? "" : ` Quedan ${n} sin asiento; sus motivos están en la lista.`);
+
+export const contabilizarPendientes = accion(async (_f, rpc) => {
+  const r = await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>);
+  if (r.pendientes === 0) return { ok: `Listo: se contabilizaron ${r.contabilizadas} cobros. No queda ninguno sin asiento.` };
+  if (!r.completo) return { ok: `Se contabilizaron ${r.contabilizadas} cobros en esta tanda.${motivoFinal(r.pendientes)} Vuelve a pulsar el botón para seguir.` };
+  return { ok: `Se contabilizaron ${r.contabilizadas} cobros.${motivoFinal(r.pendientes)} Esos no se pueden contabilizar todavía: corrige la causa que dice el motivo y vuelve a intentarlo.` };
 });

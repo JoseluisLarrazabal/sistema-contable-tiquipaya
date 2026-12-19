@@ -7,11 +7,12 @@ import type { Estado } from "@/lib/accion";
 
 // Envía con onSubmit y no con action={}: así React no borra lo escrito cuando la base rechaza el dato.
 export const AVISO_PAGINA = "aviso-pagina";
+export const ACCION_TERMINADA = "accion-terminada";
 
 export function FormAccion({ accion, boton, children, ancho, aviso }: {
   accion: (f: FormData) => Promise<Estado>;
   boton: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   ancho?: boolean;
   aviso?: boolean; // el éxito se anuncia en <AvisoPagina/> (fuera de la fila): la fila puede cambiar o desaparecer al guardar
 }) {
@@ -21,13 +22,14 @@ export function FormAccion({ accion, boton, children, ancho, aviso }: {
   const ir = useRouter();
   const [version, setVersion] = useState(0); // remontar los campos los vacía tras guardar
   const idErr = useId();
+  const formEl = useRef<HTMLFormElement>(null);
   const err = useRef<HTMLParagraphElement>(null);
   // El foco va al error ya pintado; con éxito no se mueve.
   useEffect(() => { if (estado.error) err.current?.focus(); }, [estado]);
 
   return (
     <form
-      className={`frm${ancho ? " frm-ancho" : ""}`} aria-busy={pendiente} aria-describedby={estado.error ? idErr : undefined}
+      ref={formEl} className={`frm${ancho ? " frm-ancho" : ""}`} aria-busy={pendiente} aria-describedby={estado.error ? idErr : undefined}
       onSubmit={(e) => {
         e.preventDefault();
         const datos = new FormData(e.currentTarget);
@@ -40,6 +42,7 @@ export function FormAccion({ accion, boton, children, ancho, aviso }: {
             r = { error: "No hay conexión con el servidor. Lo escrito se conserva; intenta de nuevo." };
           }
           setEstado(r);
+          formEl.current?.dispatchEvent(new CustomEvent(ACCION_TERMINADA, { detail: r })); // los campos hijos pueden releer lo que dependía de la base
           if (r.ir) { setNavegando(true); ir.push(r.ir); return; }
           if (r.ok) setVersion((v) => v + 1);
           if (aviso && r.ok) window.dispatchEvent(new CustomEvent(AVISO_PAGINA, { detail: r.ok }));
