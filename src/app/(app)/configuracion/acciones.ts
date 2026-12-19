@@ -38,13 +38,15 @@ export const guardarFondo = accion(async (f, rpc) => {
   return { ok: existe ? "Fondo guardado: se cambió su nombre." : "Fondo guardado." };
 });
 
-// La base rechaza el cierre si hay movimientos del fondo después de esa fecha, y lo dice con la fecha en ISO y con términos contables.
+// La base rechaza el cierre si hay movimientos del fondo después de esa fecha o si una regla contable aún le reparte, y lo dice con la fecha en ISO y con términos contables.
 export const cerrarFondo = accion(async (f, rpc) => {
   try {
     await rpc("cerrar_centro_costo", { p_id: uuid(f, "fondo"), p_vigente_hasta: desdeFondo(f, "hasta"), p_motivo: texto(f, "motivo", "Motivo", 200, true) });
   } catch (e) {
     const d = e instanceof Invalida ? /posteriores al (\d{4}-\d{2}-\d{2})/.exec(e.message)?.[1] : undefined;
     if (d) throw new Invalida(`No se puede cerrar el fondo el ${formatearFecha(d)}: tiene movimientos registrados después de esa fecha. Elige una fecha posterior.`);
+    const r = e instanceof Invalida ? /una regla contable reparte a este fondo después del (\d{4}-\d{2}-\d{2})/.exec(e.message)?.[1] : undefined;
+    if (r) throw new Invalida(`No se puede cerrar el fondo el ${formatearFecha(r)}: una regla contable todavía reparte importes a este fondo después de esa fecha. Primero cambia el reparto de la regla para quitarlo, y luego cierra el fondo.`);
     throw e;
   }
   return { ok: "Fondo cerrado." };
