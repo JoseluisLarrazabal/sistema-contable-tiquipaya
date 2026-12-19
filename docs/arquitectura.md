@@ -197,7 +197,7 @@ Herramienta: plantillas Excel con validación por fila (más simple y auditable 
 - **Pruebas de base de datos (pgTAP)**: simulación del cap. 9 completa como prueba de aceptación; T01–T14; permisos negativos por rol.
 - Pruebas de UI críticas con Playwright (ventanilla, arqueo).
 - CI en GitHub Actions: typecheck, lint, pgTAP, build. Branch protection con esos checks antes de habilitar merge automático.
-- Entornos: `local` → `staging` (Supabase branch/proyecto) → `prod`.
+- Entornos: `local` (hace de staging) → `prod`. Un solo proyecto de Supabase y uno de Vercel, ambos de producción (CTO, 19-dic-2026, §8).
 
 ## 8. Alojamiento (DEC-15)
 
@@ -212,7 +212,9 @@ Límites de Supabase Free (documentación de Supabase, 10-dic-2026) y cómo se c
 | Sin backups | SEG-03 (`pg_dump` diario cifrado a almacenamiento externo y restauración probada) es requisito para salir a producción: es la única copia |
 | Se pausa tras una semana con poca actividad | El uso diario de ventanilla lo evita; riesgo en feriados largos. El aviso llega por correo al dueño del proyecto |
 | 500 MB de base, 1 GB de archivos, 5 GB de salida al mes | Vigilar el tamaño (la bitácora es lo que más crece). Revisar el plan antes de la migración histórica (P5) |
-| 2 proyectos activos | Alcanza para staging y producción |
+| 2 proyectos activos por cuenta | Este sistema usa uno solo, el de producción |
+
+**Staging local (CTO, 19-dic-2026)**: no hay proyecto de staging en la nube, porque ambos servicios van en plan gratuito. Antes de cada despliegue se ensaya en el stack local: base vacía, todas las migraciones, pruebas y build de producción. Consecuencia: lo que solo existe en la nube (correo de Auth, variables de entorno, región, pausa por inactividad) se comprueba por primera vez en producción, con una lista de verificación después de cada despliegue.
 
 Pasar a Pro o a self-hosted después no cambia código: mismas migraciones y mismo `pg_dump`.
 

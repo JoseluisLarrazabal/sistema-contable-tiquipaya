@@ -1,5 +1,5 @@
 import { fecha, Invalida, texto, uuid } from "./socios-entrada.ts";
-import { hoyIso } from "./fechas.ts";
+import { fechaReal, hoyIso } from "./fechas.ts";
 
 // Entrada de los formularios de /configuracion, validada en el servidor. La BD sigue siendo quien decide las reglas de negocio.
 export { fecha, Invalida, texto, uuid };
@@ -76,4 +76,16 @@ export function cuenta(f: FormData, k: string): string {
 // Inicio de vigencia de un fondo nuevo: vacío es hoy; nunca futura.
 export function desdeFondo(f: FormData, k: string, hoy = hoyIso()): string {
   return fecha(f, k, hoy) ?? hoy;
+}
+
+// Vigencia de un plan: día 1 de un mes, entre 5 años atrás y el año próximo (un 2062 por error dejaría el plan «futuro» y bloquearía los siguientes).
+// La casilla confirma exactamente «plan|fecha»: si cambia el plan o la fecha, la confirmación anterior ya no vale.
+export function vigenciaPlan(f: FormData, kPlan: string, kFecha: string, hoy = hoyIso()): { plan: string; desde: string } {
+  const plan = uuid(f, kPlan);
+  const desde = crudo(f, kFecha);
+  const y = Number(hoy.slice(0, 4));
+  if (!fechaReal(desde) || !desde.endsWith("-01")) throw new Invalida("La fecha de vigencia debe ser el primer día de un mes.");
+  if (Number(desde.slice(0, 4)) < y - 5 || Number(desde.slice(0, 4)) > y + 1) throw new Invalida(`La vigencia debe estar entre ${y - 5} y ${y + 1}.`);
+  if (f.get("confirmo") !== `${plan}|${desde}`) throw new Invalida("Marca la casilla para confirmar la activación de este plan en esa fecha.");
+  return { plan, desde };
 }

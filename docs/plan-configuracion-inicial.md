@@ -48,6 +48,14 @@ Tres PR chicos, en este orden:
     - Plantilla CSV de ejemplo con filas ficticias.
     - El **plan modelo de QUIVO** (DEC-01) se entrega como uno de estos CSV.
 
+### Decisiones de CFG-01c (19-dic)
+
+- Cada persona cambia su contraseña en `/cambiar-clave`, con su propia sesión y la contraseña actual. No se fuerza en el primer ingreso; el alta lo indica.
+- Restablecer la contraseña de otra persona es solo de ADM y queda en la bitácora, sin la contraseña.
+- Si Auth no responde, la pantalla dice que el resultado es incierto. No afirma que nada cambió.
+- Antes de activar un plan se muestra lo que quedaría sin cuenta, y pide una segunda confirmación. «Volver a borrador» usa `desactivar_plan`.
+- Una cuenta creada en Auth sin rol se resuelve con el procedimiento del README: no hay una salida segura desde la pantalla.
+
 ## Reglas comunes
 
 - Todas las pantallas son CON/ADM, salvo usuarios, que es solo ADM. AUX va a `/cobrar`, igual que en `/socios`.

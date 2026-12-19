@@ -70,7 +70,7 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
         </ul>
         </nav>
         <div className="side-foot">
-          <div className="who">{nombre}<small>{rol}</small></div>
+          <div className="who">{nombre}<small>{rol}</small><Link className="who-clave" href="/cambiar-clave" aria-current={ruta === "/cambiar-clave" ? "page" : undefined} onClick={() => setAbierto(false)}>Cambiar mi contraseña</Link></div>
           <form action={salir}>
             <button className="btn" type="submit" style={{ minHeight: 40, width: "100%" }}><Icono nombre="log-out" />Salir</button>
           </form>

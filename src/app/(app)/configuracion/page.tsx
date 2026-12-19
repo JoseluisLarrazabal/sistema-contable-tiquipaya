@@ -6,11 +6,11 @@ import { estado } from "./datos";
 
 export const metadata = { title: "Configuración" };
 
-// Pantallas ya construidas; el resto de la lista se completa en las entregas siguientes (CFG-01b y CFG-01c).
-const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas"]);
+// Pantallas ya construidas; los conceptos llegan en CFG-01b.
+const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas", "/configuracion/plan", "/configuracion/usuarios"]);
 
-// Solo ADM fija el número inicial de las series (lo exige la base): CON las ve, no las configura.
-const SOLO_ADM = "/configuracion/series";
+// Solo ADM fija el número inicial de las series (lo exige la base) y administra usuarios: CON no entra a esas pantallas.
+const SOLO_ADM = new Set(["/configuracion/series", "/configuracion/usuarios"]);
 
 export default function Page() {
   return (
@@ -47,7 +47,7 @@ async function Lista() {
               <span className="hint">{i.detalle}</span>
             </div>
             {!CON_PANTALLA.has(i.ruta) ? <span className="hint">Próxima entrega</span>
-              : i.ruta === SOLO_ADM && rol !== "ADM" && !i.ok ? <span className="hint">Lo configura administración</span>
+              : SOLO_ADM.has(i.ruta) && rol !== "ADM" && (!i.ok || i.ruta === "/configuracion/usuarios") ? <span className="hint">Lo configura administración</span>
               : i.ok ? <Link href={i.ruta} className="cfg-rev">Revisar</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
           </li>
         ))}
