@@ -13,12 +13,13 @@ export type ControlBusqueda = { enfocar: () => void; limpiar: () => void; elegir
 const docDe = (f: Fila) => (f.documento_enmascarado ? `Doc. ${f.documento_enmascarado}` : `Cód. ${f.persona_codigo}`);
 
 // Búsqueda por placa, nombre, documento o código (buscar_socios). La usan /cobrar y /socios: quien la monta decide qué hacer con la fila elegida.
-export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus = false, unaPorPersona = false, alElegir, alEditar, alFilas, ref }: {
+export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus = false, unaPorPersona = false, errorId, alElegir, alEditar, alFilas, ref }: {
   etiqueta: string;
   placeholder: string;
   ocupado?: boolean;
   autoFocus?: boolean;
   unaPorPersona?: boolean; // quien busca personas y no vehículos: una fila por persona
+  errorId?: string; // id del mensaje de error de quien la monta: se enlaza al campo y lo marca como inválido
   alElegir: (f: Fila) => void;
   alEditar?: () => void; // el texto cambió: lo elegido antes ya no corresponde
   alFilas?: (filas: Fila[]) => void;
@@ -147,7 +148,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
           <input
             ref={entrada} id={idQ} className="input input-plate" type="text" autoComplete="off" spellCheck={false} autoFocus={autoFocus}
             placeholder={placeholder} role="combobox" aria-expanded={lista} aria-controls={idRes} aria-autocomplete="list"
-            aria-activedescendant={lista ? idOp(activo) : undefined} aria-describedby={`${uid}e ${uid}f`} aria-invalid={falla ? true : undefined}
+            aria-activedescendant={lista ? idOp(activo) : undefined} aria-describedby={`${uid}e ${uid}f${errorId ? ` ${errorId}` : ""}`} aria-invalid={falla || errorId ? true : undefined}
             value={texto} readOnly={ocupado}
             onChange={(e) => { if (ocupado) return; setTexto(e.target.value); setElegida(false); alEditar?.(); programar(e.target.value); }}
             onKeyDown={alTeclear}

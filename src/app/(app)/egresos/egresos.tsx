@@ -11,31 +11,38 @@ import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dine
 import { validarEgreso, VACIA, type EntradaEgreso } from "@/lib/egresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { imprimirRecibos } from "../cobrar/acciones";
-import { refrescarEgresos, registrarEgreso, type Egreso, type Previo } from "./acciones";
+import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/egreso-pendiente";
+import { consultarEgreso, leerEgresos, registrarEgreso, type Egreso, type Previo } from "./acciones";
 
 export type Caja = { codigo: string; nombre: string; saldo: number };
 export type Concepto = { codigo: string; nombre: string; fondo: string | null };
 export type Fondo = { codigo: string; nombre: string };
 export type Fila = { operacion_id: string; serie: string; numero: number; beneficiario: string | null; concepto: string; total: number | string; anulado: boolean; created_at: string };
 
-// pendiente: la respuesta se perdió y no sabemos si el servidor registró el egreso; la clave se conserva y todo queda bloqueado (igual que /cobrar).
+// pendiente: la respuesta se perdió y no sabemos si el servidor registró el egreso; la clave se conserva (también en sessionStorage, para sobrevivir a
+// una recarga) y todo queda bloqueado hasta preguntar al servidor por esa clave.
 type Fase = "edicion" | "enviando" | "pendiente" | "hecho";
+// Qué respondió la consulta de la clave: revisando, no registrado (seguro), sin respuesta, o hay que volver a entrar (sesión o permiso).
+type Consulta = "revisando" | "no_registrado" | "sin_respuesta" | "entrar";
 type Falla = { texto: string; campo?: string; sesion?: boolean };
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 const numero = (n: number) => String(n).padStart(6, "0");
 
-export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }: { cajas: Caja[]; conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[] }) {
-  // Saldos y lista viven en el estado y se releen con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
-  const [cajas, setCajas] = useState(cajasIni);
-  const [lista, setLista] = useState(listaIni);
+type Datos = { cajas: Caja[]; conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[] };
+
+export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos | null }) {
+  // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
+  const [datos, setDatos] = useState<Datos>(inicial ?? { cajas: [], conceptos: [], fondos: [], lista: [] });
+  const { cajas, conceptos, fondos, lista } = datos;
+  const [leido, setLeido] = useState(inicial !== null); // false = la última lectura falló: lo que se ve puede estar desfasado
   const [f, setF] = useState<EntradaEgreso>({ ...VACIA, caja: cajas[0]?.codigo ?? "" });
   const [modo, setModo] = useState<"libre" | "persona">("libre");
   const [persona, setPersona] = useState<{ nombre: string; codigo: string } | null>(null);
   const [fase, setFase] = useState<Fase>("edicion");
   const [falla, setFalla] = useState<Falla | null>(null);
   const [dup, setDup] = useState<Previo | null>(null);
-  const [verificado, setVerificado] = useState<boolean | null>(null); // en «pendiente»: null = revisando, true = lista releída, false = no se pudo leer
+  const [consulta, setConsulta] = useState<Consulta>("revisando");
   const [hecho, setHecho] = useState<Egreso | null>(null);
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
@@ -56,7 +63,6 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
   const fondoConcepto = conceptos.find((c) => c.codigo === f.concepto)?.fondo ?? null;
   const fondoVigente = fondoConcepto !== null && fondos.some((x) => x.codigo === fondoConcepto);
   const editable = fase === "edicion";
-  const bloqueado = fase === "enviando" || fase === "pendiente";
 
   function poner(cambio: Partial<EntradaEgreso>) {
     clave.current = null; // otros datos = otro egreso
@@ -86,19 +92,43 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
     foco.current = null;
   });
 
-  // Devuelve si se pudo leer. No toca el formulario ni la clave ni muestra errores.
-  async function refrescar(): Promise<boolean> {
+  // Devuelve lo leído, o null si no se pudo. No toca el formulario ni la clave ni muestra errores: solo marca la lectura como desfasada.
+  async function refrescar(): Promise<Datos | null> {
     try {
-      const r = await refrescarEgresos();
-      if (!r.ok) return false;
-      setCajas(r.cajas);
-      setLista(r.lista);
-      return true;
+      const r = await leerEgresos();
+      if (!r.ok) {
+        setLeido(false);
+        return null;
+      }
+      setDatos(r);
+      setLeido(true);
+      return r;
     } catch (e) {
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar
-      return false;
+      setLeido(false);
+      return null;
     }
   }
+
+  // Al montar (y cuando Next vuelve a mostrar esta pantalla oculta): datos frescos, y si quedó un envío sin respuesta de este usuario, a preguntar por su clave.
+  /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador: no se puede leer al renderizar sin romper la hidratación */
+  useEffect(() => {
+    void refrescar();
+    if (clave.current) return; // ya hay un egreso en curso en esta pantalla
+    const p = leerPendiente(almacenDeSesion(), usuario);
+    if (!p) return;
+    clave.current = p.clave;
+    aceptado.current = p.aceptado;
+    setF(p.entrada);
+    setModo(p.entrada.persona ? "persona" : "libre");
+    setPersona(p.persona);
+    setFase("pendiente");
+    setFalla({ texto: "Esta pantalla se cerró o se recargó mientras se guardaba un egreso. Se comprueba si quedó registrado." });
+    foco.current = "eg-reintentar";
+    void consultar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function enviar(aceptar: boolean) {
     if (enVuelo.current || (fase !== "edicion" && fase !== "pendiente")) return;
@@ -113,55 +143,97 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
       pedirFoco("fondo");
       return;
     }
+    const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     aceptado.current = aceptar;
     setFase("enviando");
     setFalla(null);
     setDup(null);
     clave.current ??= crypto.randomUUID();
+    // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
+    guardarPendiente(almacenDeSesion(), { usuario, clave: clave.current, entrada: f, aceptado: aceptar, persona });
     let r;
     try {
       r = await registrarEgreso(clave.current, f, aceptar);
     } catch (e) {
       enVuelo.current = false;
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar, no es un corte de red
-      return pendiente("No hay respuesta del servidor.");
+      return sinRespuesta("No hay respuesta del servidor.");
     }
     enVuelo.current = false;
-    if (r.ok) {
-      setHecho(r.egreso);
-      setFase("hecho");
-      void refrescar(); // saldo de la caja y lista de hoy
+    if (r.ok) return registrado(r.egreso);
+    if (r.motivo === "servicio") return sinRespuesta("El servicio no respondió.");
+    if (desdePendiente && (r.motivo === "sesion" || r.motivo === "permiso")) {
+      // El envío anterior pudo haberse registrado: no se descarta nada; se vuelve a entrar y la pantalla lo comprueba con la misma clave.
+      setFase("pendiente");
+      setConsulta("entrar");
+      setFalla({ texto: r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso. El egreso puede haberse registrado: al volver a entrar, esta pantalla lo comprueba." : "Tu cuenta ya no tiene permiso para este egreso. Puede haberse registrado: entra con otra cuenta o pide permiso, y esta pantalla lo comprueba.", sesion: true });
       return;
     }
-    if (r.motivo === "servicio") return pendiente("El servicio no respondió.");
+    borrarPendiente(almacenDeSesion()); // el servidor respondió: este envío no se registró
     setFase("edicion");
     if (r.motivo === "duplicado") {
       setDup(r.previo);
       foco.current = "eg-dup";
+      return;
+    }
+    const campo = r.motivo === "entrada" ? r.campo : undefined;
+    if (r.motivo === "sesion") setFalla({ texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true });
+    else if (r.motivo === "recargar") {
+      setFalla({ texto: "El fondo de este concepto cambió. Ya se cargaron los datos nuevos: revisa el fondo y vuelve a registrar.", campo: "fondo" });
+      pedirFoco("fondo");
+      void refrescar().then((n) => {
+        const fc = n?.conceptos.find((c) => c.codigo === f.concepto)?.fondo;
+        if (fc && !f.fondo && n?.fondos.some((x) => x.codigo === fc)) {
+          clave.current = null;
+          setF((a) => ({ ...a, fondo: fc }));
+        }
+      });
+      return;
     } else {
-      const campo = r.motivo === "entrada" ? r.campo : undefined;
-      if (r.motivo === "sesion") setFalla({ texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true });
-      else setFalla({ texto: r.mensaje ?? "No se pudo registrar el egreso.", campo });
+      setFalla({ texto: r.mensaje ?? "No se pudo registrar el egreso.", campo });
       pedirFoco(campo);
     }
     if (r.motivo === "negocio") void refrescar(); // el saldo pudo cambiar en otro puesto
   }
 
-  function pendiente(texto: string) {
+  function registrado(egreso: Egreso) {
+    borrarPendiente(almacenDeSesion());
+    setHecho(egreso);
+    setFalla(null);
+    setFase("hecho");
+    void refrescar(); // saldo de la caja y lista de hoy
+  }
+
+  function sinRespuesta(texto: string) {
     setFase("pendiente");
     setFalla({ texto: `${texto} El egreso puede haberse registrado.` });
     foco.current = "eg-reintentar";
-    revisar();
+    void consultar();
   }
 
-  // Relee la lista de hoy para que se vea si el egreso quedó registrado; «Descartar» solo se habilita si esa lectura funcionó.
-  function revisar() {
-    setVerificado(null);
-    void refrescar().then(setVerificado);
+  // Pregunta al servidor por la clave (espera si el envío sigue en curso). Solo «no registrado» permite descartar: sin respuesta no se sabe nada.
+  async function consultar() {
+    if (!clave.current) return;
+    setConsulta("revisando");
+    try {
+      const r = await consultarEgreso(clave.current);
+      if (!r.ok) {
+        setConsulta(r.motivo === "sesion" ? "entrar" : "sin_respuesta");
+        if (r.motivo === "sesion") setFalla({ texto: "Tu sesión terminó o tu cuenta ya no tiene acceso. El egreso puede haberse registrado: al volver a entrar, esta pantalla lo comprueba.", sesion: true });
+      } else if (r.egreso) registrado(r.egreso);
+      else {
+        setConsulta("no_registrado");
+        setFalla(null); // el aviso de «puede haberse registrado» ya no aplica: el servidor dijo que no
+      }
+    } catch (e) {
+      unstable_rethrow(e);
+      setConsulta("sin_respuesta");
+    }
   }
 
   function descartar() {
+    borrarPendiente(almacenDeSesion());
     clave.current = null;
     setFalla(null);
     setFase("edicion");
@@ -169,6 +241,7 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
   }
 
   function nuevo() {
+    borrarPendiente(almacenDeSesion());
     clave.current = null;
     setHecho(null);
     setFalla(null);
@@ -216,7 +289,7 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
   return (
     <div className="eg">
       <form id="eg-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
-        {sinCajas && <p className="err" role="alert"><Icono nombre="circle-alert" />No hay una caja de ingresos en bolivianos configurada.</p>}
+        {sinCajas && leido && <p className="err" role="alert"><Icono nombre="circle-alert" />No hay una caja de ingresos en bolivianos configurada.</p>}
         <div className="frm-campos eg-fila4">
           <div className="field">
             <label htmlFor="eg-caja">Caja</label>
@@ -243,7 +316,7 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
               {fondoConcepto ? (f.fondo ? null : <option value="">Elige un fondo</option>) : <option value="">Sin fondo</option>}
               {fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
             </select>
-            <span id="eg-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
+            <span id="eg-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (!f.concepto ? "El fondo depende del concepto." : fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
           </div>
         </div>
 
@@ -261,7 +334,7 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
             </div>
           ) : null}
           <div className="picker" hidden={modo !== "persona"}>
-            <CajaBusqueda ref={buscador} etiqueta="Buscar persona" placeholder="Nombre, documento o código" unaPorPersona ocupado={!editable}
+            <CajaBusqueda ref={buscador} etiqueta="Buscar persona" placeholder="Nombre, documento o código" unaPorPersona ocupado={!editable} errorId={falla?.campo === "beneficiario" && modo === "persona" ? "eg-err-ben" : undefined}
               alElegir={(x) => { poner({ persona: x.persona_id }); setPersona({ nombre: x.nombre, codigo: x.persona_codigo }); }}
               alEditar={() => { poner({ persona: "" }); setPersona(null); }} />
             <p className="hint" role="status">{persona ? `Pago a ${persona.nombre} · Cód. ${persona.codigo}.` : "Elige a la persona de la lista."}</p>
@@ -334,17 +407,24 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
               </div>
               {fase === "pendiente" ? (
                 <div className="pend">
-                  <p>{verificado === true ? "Revisa Egresos de hoy, más abajo: si el egreso aparece ahí, ya está registrado." : verificado === false ? "No se pudo revisar la lista de hoy. Puedes volver a revisarla o reintentar: con la misma clave no se duplica." : "Revisando la lista de hoy…"}</p>
-                  <button type="button" id="eg-reintentar" className="btn btn-primary btn-big" aria-describedby="eg-falla" onClick={() => void enviar(aceptado.current)}>Reintentar</button>
-                  <button type="button" className="btn" disabled={verificado !== true} onClick={descartar}>{verificado === true ? "Descartar" : verificado === false ? "Descartar (sin revisar)" : "Descartar (revisando…)"}</button>
-                  {verificado === false && <button type="button" className="enlace" onClick={revisar}>Volver a revisar</button>}
+                  <p role="status">{consulta === "revisando" ? "Comprobando con el servidor si el egreso quedó registrado…"
+                    : consulta === "no_registrado" ? "El servidor confirma que este egreso no se registró. Puedes reintentar o descartarlo."
+                    : consulta === "entrar" ? "Entra de nuevo con la misma cuenta: el egreso se comprobará solo."
+                    : "No se pudo comprobar si el egreso quedó registrado. Vuelve a revisar antes de reintentar; con la misma clave no se duplica."}</p>
+                  {consulta !== "entrar" && (
+                    <>
+                      <button type="button" id="eg-reintentar" className="btn btn-primary btn-big" aria-describedby="eg-falla" disabled={consulta === "revisando"} onClick={() => void enviar(aceptado.current)}>Reintentar</button>
+                      {consulta === "no_registrado" && <button type="button" className="btn" onClick={descartar}>Descartar</button>}
+                      {consulta === "sin_respuesta" && <button type="button" className="btn" onClick={() => void consultar()}>Volver a revisar</button>}
+                    </>
+                  )}
                 </div>
               ) : (
                 <button type="submit" id="eg-registrar" form="eg-form" className="btn btn-primary btn-big" disabled={sinCajas || fase === "enviando"} aria-describedby="eg-falla">
                   {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null ? `Registrar egreso de ${formatearBs(importe)}` : "Registrar egreso"}
                 </button>
               )}
-              <p className="saving-note" role="status">{bloqueado && fase === "enviando" ? "Guardando el egreso, no cierres la página." : ""}</p>
+              <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el egreso, no cierres la página." : ""}</p>
             </div>
           </>
         )}
@@ -352,6 +432,10 @@ export function Egresos({ cajas: cajasIni, conceptos, fondos, lista: listaIni }:
 
       <div className="eg-lista">
         <div className="sec-head"><h2 id="eg-hoy" className="sec">Egresos de hoy</h2></div>
+        {!leido && (
+          <p className="warn-txt" role="alert"><Icono nombre="triangle-alert" />Lista sin actualizar: los saldos y los egresos de hoy pueden estar desfasados.{" "}
+            <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></p>
+        )}
         {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Egresos de hoy">
           <table className="tbl" aria-labelledby="eg-hoy">

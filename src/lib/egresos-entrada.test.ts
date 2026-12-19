@@ -8,7 +8,7 @@ const mal = (e: Partial<EntradaEgreso>) => validarEgreso({ ...base, ...e });
 test("egreso válido: nombre libre con espacios colapsados, importe en Bs", () => {
   const r = validarEgreso(base);
   assert.ok(r.ok);
-  assert.deepEqual(r.datos, { caja: "ING", concepto: "MATERIAL", importe: 120.5, glosa: "Resmas de papel", respaldo: "Factura 123", beneficiario: "Tiqueo Ortiz" });
+  assert.deepEqual(r.datos, { caja: "ING", concepto: "MATERIAL", importe: 120.5, fondo: null, glosa: "Resmas de papel", respaldo: "Factura 123", beneficiario: "Tiqueo Ortiz" });
   assert.equal(r.importe, 12050);
 });
 
@@ -42,8 +42,8 @@ test("caracteres de control, bidi e invisibles: no en beneficiario, glosa ni res
   assert.ok(mal({ beneficiario: "Ana\tPérez" }).ok); // la base también colapsa los espacios ASCII
 });
 
-test("invisibles (U+061C, U+200B a U+200D, U+2060, U+FEFF) y NUL: rechazados, también en los bordes del texto", () => {
-  for (const c of ["\u061c", "\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u0000"]) {
+test("invisibles (ancho cero, guion blando, rellenos hangul, U+061C, U+2060, U+FEFF) y NUL: rechazados, también en los bordes del texto", () => {
+  for (const c of ["\u061c", "\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u0000", "\u00ad", "\u115f", "\u1160", "\u3164", "\uffa0"]) {
     for (const campo of ["beneficiario", "glosa", "respaldo"] as const) {
       const r = mal({ [campo]: `${c}Servicio${c}Tiqueo${c}` });
       assert.ok(!r.ok && r.campo === campo, `${campo} U+${c.charCodeAt(0).toString(16)}`);
@@ -59,4 +59,21 @@ test("las retenciones ya no existen: la clave sobrante no viaja a la base", () =
 
 test("la entrada que no es texto no rompe la validación", () => {
   assert.ok(!validarEgreso({ ...base, caja: 5 as unknown as string }).ok);
+});
+
+test("fondo: siempre viaja; null si no se eligió", () => {
+  const sin = validarEgreso(base);
+  assert.ok(sin.ok && sin.datos.fondo === null && "fondo" in sin.datos);
+  const r = mal({ fondo: " F1 " });
+  assert.ok(r.ok && r.datos.fondo === "F1");
+});
+
+test("el beneficiario viaja en NFC", () => {
+  const r = mal({ beneficiario: "Mun\u0303oz" });
+  assert.ok(r.ok && r.datos.beneficiario === "Mu\u00f1oz");
+});
+
+test("un sustituto suelto (emoji cortado) se rechaza en beneficiario, glosa y respaldo", () => {
+  for (const campo of ["beneficiario", "glosa", "respaldo"] as const) assert.ok(!mal({ [campo]: "ab\ud83d" }).ok, campo);
+  assert.ok(mal({ glosa: "ok \ud83d\ude00" }).ok);
 });

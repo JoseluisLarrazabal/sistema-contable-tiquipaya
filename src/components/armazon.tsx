@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { salir } from "@/lib/acciones-sesion";
+import { almacenDeSesion, borrarPendiente } from "@/lib/egreso-pendiente";
 import type { ItemMenu } from "@/lib/menu";
 
 const ENFOCABLES = "a[href], button:not([disabled])";
@@ -71,7 +72,7 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
         </nav>
         <div className="side-foot">
           <div className="who">{nombre}<small>{rol}</small></div>
-          <form action={salir}>
+          <form action={salir} onSubmit={() => borrarPendiente(almacenDeSesion())}>{/* salir a propósito: no queda un egreso pendiente de esta cuenta en la pestaña */}
             <button className="btn" type="submit" style={{ minHeight: 40, width: "100%" }}><Icono nombre="log-out" />Salir</button>
           </form>
         </div>
