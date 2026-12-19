@@ -9,7 +9,7 @@ export function CamposUsuario() {
   const id = useId();
   return (
     <>
-      <Campo id={`${id}c`} name="correo" type="email" etiqueta="Correo" required maxLength={254} autoComplete="off" />
+      <Campo id={`${id}c`} name="correo" type="email" etiqueta="Correo" required maxLength={254} autoComplete="off" spellCheck={false} />
       <div className="field">
         <label htmlFor={`${id}r`}>Rol</label>
         <select id={`${id}r`} name="rol" className="input" required defaultValue="">

@@ -32,7 +32,7 @@ async function importar(f: FormData, rpc: (n: string, a: Record<string, unknown>
     throw e;
   }
   const mostrar = (l: string[], total: number) => (l.length > MOSTRAR ? [...l.slice(0, MOSTRAR), `…y ${total - MOSTRAR} más.`] : l);
-  if (lectura.errores.length) throw new ConDetalle(`El archivo tiene errores de forma (${lectura.errores.length}). No se guardó nada.`, mostrar(lectura.errores, lectura.errores.length));
+  if (lectura.errores.length) throw new ConDetalle(`El archivo tiene ${lectura.errores.length} errores de forma. Corrígelos y vuelve a revisar: después se comprueban las reglas del plan (padres, clases, duplicados). No se guardó nada.`, mostrar(lectura.errores, lectura.errores.length));
 
   const err = (await rpc("importar_plan_cuentas", { p_plan_id: plan, p_filas: lectura.filas, p_aplicar: aplicar })) as FilaError[];
   if (err.length) {

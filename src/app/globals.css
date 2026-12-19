@@ -261,6 +261,7 @@ select.input { appearance: auto; }
 .cfg-scroll { max-width: 720px; overflow-x: auto; }
 .cfg-scroll .cfg-tabla { min-width: 480px; }
 .cfg-alerta:empty { margin: 0; }
+.caja > .hint + .frm { margin-top: 12px; }
 .cfg-detalle { margin: 0; padding: 8px 12px 8px 28px; max-height: 320px; overflow-y: auto; border: 1px solid var(--color-rule); background: var(--color-sunken); font-size: var(--text-sm); }
 .cfg-detalle li + li { margin-top: 2px; }
 @media (max-width: 760px) { .cfg-item { flex-wrap: wrap; } }
