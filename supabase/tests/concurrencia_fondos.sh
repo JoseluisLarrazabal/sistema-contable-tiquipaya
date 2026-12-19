@@ -29,7 +29,7 @@ limpiar() {
     alter table app.persona disable trigger no_borrar; alter table app.vehiculo disable trigger no_borrar;
     delete from app.asiento_linea where org_id = '$ORG'; delete from app.asiento where org_id = '$ORG';
     delete from app.operacion_motivo where org_id = '$ORG'; delete from app.operacion_retencion where org_id = '$ORG';
-    delete from app.kardex_hoja where org_id = '$ORG'; delete from app.operacion_linea where org_id = '$ORG'; delete from app.operacion where org_id = '$ORG';
+    delete from app.hoja_previa where org_id = '$ORG'; delete from app.kardex_hoja where org_id = '$ORG'; delete from app.operacion_linea where org_id = '$ORG'; delete from app.operacion where org_id = '$ORG';
     delete from app.titularidad where org_id = '$ORG'; delete from app.vehiculo_placa where org_id = '$ORG';
     delete from app.vehiculo where org_id = '$ORG'; delete from app.persona where org_id = '$ORG';
     alter table app.asiento_linea enable always trigger inmutable; alter table app.asiento enable always trigger inmutable;
@@ -92,6 +92,9 @@ q -c "insert into auth.users (id, email) values ('$ADM','fon-adm@test.local'), (
         select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '90' || n || 'FFF', current_date - 400 from generate_series(1, 4) n;
       insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde)
         select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '$T1', current_date - 400 from generate_series(1, 4) n;
+      -- KAR-03: vehículos exentos de la nivelación (se prueba en concurrencia_frecuencias.sh).
+      insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+        select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, g, 0, true, 'fixture' from generate_series(1, 4) n cross join generate_series(2020, 2200) g;
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(2020, extract(year from now())::int + 1) y;
       select public.guardar_centro_costo(f, f, '2020-01-01') from unnest(array['FA','FB','FC','FD','FE','FF']) f;
       select public.configurar_serie('HR','Hojas',0); select public.configurar_serie('AH','Ahorro',0);
