@@ -51,6 +51,7 @@ export function FormAccion({ accion, boton, children, ancho }: {
         <p role="status" className="okmsg">{estado.ok && !estado.error && <><Icono nombre="check" /><span>{estado.ok}</span></>}</p>
         <p id={idErr} ref={err} tabIndex={-1} role="alert" className="err">{estado.error && <><Icono nombre="circle-alert" /><span>{estado.error}</span></>}</p>
       </div>
+      {!!estado.detalle?.length && <ul className="cfg-detalle">{estado.detalle.map((d, i) => <li key={i}>{d}</li>)}</ul>}
     </form>
   );
 }

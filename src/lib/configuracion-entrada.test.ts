@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anioGestion, codigo, codigoSerie, cuenta, desdeFondo, Invalida, moneda, numeroInicial, tipoCaja } from "./configuracion-entrada.ts";
+import { anioGestion, codigo, codigoSerie, cuenta, desdeFondo, Invalida, moneda, numeroInicial, tipoCaja, vigenciaPlan } from "./configuracion-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 
@@ -57,4 +57,16 @@ test("desdeFondo: vacío es hoy y nunca futura", () => {
   assert.equal(desdeFondo(fd({}), "d", "2026-12-21"), "2026-12-21");
   assert.equal(desdeFondo(fd({ d: "2026-01-01" }), "d", "2026-12-21"), "2026-01-01");
   assert.throws(() => desdeFondo(fd({ d: "2027-01-01" }), "d", "2026-12-21"), /futura/);
+});
+
+test("vigenciaPlan: día 1, rango razonable y casilla que confirma plan y fecha", () => {
+  const P = "11111111-1111-1111-1111-111111111111", Q = "22222222-2222-2222-2222-222222222222";
+  const v = (plan: string, desde: string, confirmo: string) => vigenciaPlan(fd({ plan, desde, confirmo }), "plan", "desde", "2026-12-19");
+  assert.deepEqual(v(P, "2026-12-01", `${P}|2026-12-01`), { plan: P, desde: "2026-12-01" });
+  for (const d of ["2026-12-15", "2026-02-30", "", "12/01/2026"]) assert.throws(() => v(P, d, `${P}|${d}`), /primer día/, d);
+  for (const d of ["2062-01-01", "2020-01-01"]) assert.throws(() => v(P, d, `${P}|${d}`), /entre 2021 y 2027/, d);
+  assert.throws(() => v(P, "2026-12-01", ""), /casilla/);
+  assert.throws(() => v(P, "2026-12-01", `${Q}|2026-12-01`), /casilla/); // confirmó otro plan
+  assert.throws(() => v(P, "2026-12-01", `${P}|2026-11-01`), /casilla/); // confirmó otra fecha
+  assert.throws(() => v("x", "2026-12-01", ""), Invalida);
 });

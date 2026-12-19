@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ArchivoInvalido, COLUMNAS, leerPlan, MAX_FILAS, PLANTILLA } from "./plan-csv.ts";
+
+const CAB = COLUMNAS.join(",");
+
+test("convierte texto a booleano y número; vacíos fuera; códigos como texto", () => {
+  const r = leerPlan(`${CAB}\n11101,Caja,DEUDORA,Activo,VERDADERO,false,bob,,111,4,true\n`);
+  assert.deepEqual(r.errores, []);
+  assert.deepEqual(r.filas[0], { codigo: "11101", nombre: "Caja", naturaleza: "deudora", clase: "activo", imputable: true, requiere_auxiliar: false, moneda: "BOB", padre: "111", nivel: 4, activa: true });
+  assert.deepEqual(r.origen, [2]);
+});
+
+test("filas en blanco se saltan pero el número de fila sigue siendo el de la hoja", () => {
+  const r = leerPlan(`codigo;nombre;naturaleza;clase;imputable\r\n1;A;deudora;activo;false\r\n;;;;\r\n\r\n2;B;deudora;activo;false\r\n`);
+  assert.deepEqual(r.errores, []);
+  assert.deepEqual(r.origen, [2, 5]);
+});
+
+test("errores con su número de fila; no se envía nada si hay alguno", () => {
+  const r = leerPlan(`${CAB}\n1,A,deudora,activo,quizá,,,,,x,\n2,B,deudora,activo,true\n3,"=SUMA(A1)",deudora,activo,true,,,,,,\n4,${"n".repeat(201)},deudora,activo,true,,,,,,\n`);
+  assert.equal(r.errores.length, 5);
+  assert.match(r.errores[0], /^Fila 2: imputable/);
+  assert.match(r.errores[1], /^Fila 2: nivel/);
+  assert.match(r.errores[2], /^Fila 3: tiene 5 columnas y el encabezado 11/);
+  assert.match(r.errores[3], /^Fila 4: nombre: no puede empezar con = \+ - @/);
+  assert.match(r.errores[4], /^Fila 5: nombre: demasiado largo/);
+});
+
+test("fórmulas: = + - @ al inicio del nombre se rechazan, en medio no", () => {
+  for (const nombre of ["=1+1", "+cmd", "-2", "@x"]) assert.match(leerPlan(`${CAB}\n1,${nombre},deudora,activo,true,,,,,,\n`).errores[0], /fórmula/, nombre);
+  assert.deepEqual(leerPlan(`${CAB}\n1,Caja - principal = 1,deudora,activo,true,,,,,,\n`).errores, []);
+});
+
+test("encabezado: columnas desconocidas, repetidas o ausentes", () => {
+  assert.match(leerPlan("codigo,nombre,naturaleza,clase,imputable,extra\n").errores[0], /Fila 1: columna desconocida «extra»/);
+  assert.match(leerPlan("codigo,nombre,naturaleza,clase\n").errores[0], /falta la columna «imputable»/);
+  assert.match(leerPlan("codigo,codigo,nombre,naturaleza,clase,imputable\n").errores[0], /repetida/);
+  assert.match(leerPlan(`${CAB}\n`).errores[0], /ninguna cuenta/);
+});
+
+test("comillas rotas, archivo vacío y demasiadas filas lanzan ArchivoInvalido", () => {
+  assert.throws(() => leerPlan(`${CAB}\n1,"A,deudora`), (e) => e instanceof ArchivoInvalido && /Fila 2.*comillas/.test(e.message));
+  assert.throws(() => leerPlan(""), /vacío/);
+  const fila = "1,A,deudora,activo,true,,,,,,";
+  assert.throws(() => leerPlan(`${CAB}\n${Array(MAX_FILAS + 1).fill(fila).join("\n")}`), /más de 2000/);
+  assert.equal(leerPlan(`${CAB}\n${Array(MAX_FILAS).fill(fila).join("\n")}`).filas.length, MAX_FILAS);
+});
+
+test("códigos gigantes y caracteres de control no pasan", () => {
+  assert.match(leerPlan(`${CAB}\n${"9".repeat(5000)},A,deudora,activo,true,,,,,,\n`).errores[0], /codigo: demasiado largo/);
+  assert.match(leerPlan(`${CAB}\n1,"A\nB",deudora,activo,true,,,,,,\n`).errores[0], /saltos de línea/);
+});
+
+test("la plantilla descargable se lee sin errores", () => {
+  const r = leerPlan(PLANTILLA);
+  assert.deepEqual(r.errores, []);
+  assert.equal(r.filas.length, 13);
+});
+
+// El plan modelo contiene nombres propios y no viaja con la aplicación; si el repo lo trae (docs/), se prueba contra él.
+test("el plan modelo de docs/ (393 filas, con comas y comillas) se lee completo", { skip: !process.env.PLAN_MODELO }, () => {
+  const r = leerPlan(readFileSync(process.env.PLAN_MODELO!, "utf8"));
+  assert.deepEqual(r.errores, []);
+  assert.equal(r.filas.length, 393);
+});
