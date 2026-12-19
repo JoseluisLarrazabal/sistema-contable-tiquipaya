@@ -16,13 +16,18 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
 
+-- Fecha fija a mitad de mes: las operaciones se insertan por SQL directo (sin asiento) y anularlas con otro mes que el suyo se rechaza a propósito
+-- (operacion_validar), así que la prueba no puede correr un día 1 ni con fechas relativas que crucen el mes. Tampoco mezcla el reloj real con app.hoy.
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-16' $$;
+
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
 create function pg_temp.adm() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000a') $$;
 create function pg_temp.con() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000c') $$;
 create function pg_temp.aux() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000d') $$;
 create function pg_temp.admb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000b') $$;
-create function pg_temp.hoy() returns date language sql as $$ select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') $$;
+create function pg_temp.hoy() returns date language sql security definer as $$ select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') $$;
+grant execute on function pg_temp.hoy() to authenticated;
 create function pg_temp.err(p text) returns text language plpgsql as $$
 begin execute p; return 'ok'; exception when others then return sqlstate; end $$;
 create function pg_temp.flush() returns void language plpgsql as $$
@@ -217,7 +222,7 @@ select pg_temp.ins('x', 0, 'salida', 'ING', 5, 'EGRESO', 'EG');
 grant execute on function app.caja_dia_negativo(uuid, uuid, date) to authenticated; -- solo en esta prueba: el rollback lo deshace
 set local role authenticated;
 select is(app.caja_saldo('aaaaaaaa-0000-0000-0000-000000000001', (select id from cj where k = 'ING')), -5.00, 'caja_saldo como AUX: la RLS de operacion deja solo su salida propia');
-select is(app.caja_dia_negativo('aaaaaaaa-0000-0000-0000-000000000001', (select id from cj where k = 'ING'), current_date - 10), null,
+select is(app.caja_dia_negativo('aaaaaaaa-0000-0000-0000-000000000001', (select id from cj where k = 'ING'), pg_temp.hoy() - 10), null,
   'caja_dia_negativo como AUX: el definer ve todas las filas, la caja no es negativa aunque lo propio sí');
 reset role;
 
@@ -228,8 +233,8 @@ select pg_temp.aux();
 select is(pg_temp.err('select * from public.caja_diaria()'), '42501', 'AUX no ve la caja diaria');
 select is(pg_temp.err(format('select * from public.movimientos_caja(%L)', pg_temp.caja('ING'))), '42501', 'AUX no ve movimientos');
 select pg_temp.con();
-select is(pg_temp.err('select * from public.caja_diaria(current_date + 400)'), 'P0001', 'fecha futura rechazada');
-select is(pg_temp.err(format('select * from public.movimientos_caja(%L, current_date + 400)', pg_temp.caja('ING'))), 'P0001', 'fecha futura rechazada en movimientos');
+select is(pg_temp.err('select * from public.caja_diaria(pg_temp.hoy() + 400)'), 'P0001', 'fecha futura rechazada');
+select is(pg_temp.err(format('select * from public.movimientos_caja(%L, pg_temp.hoy() + 400)', pg_temp.caja('ING'))), 'P0001', 'fecha futura rechazada en movimientos');
 select pg_temp.admb();
 select is_empty($$select * from public.caja_diaria()$$, 'otra org: sin cajas, ve nada de A');
 select is(pg_temp.err(format('select * from public.movimientos_caja(%L)', pg_temp.caja('ING'))), 'P0002', 'caja de otra org: no encontrada');
