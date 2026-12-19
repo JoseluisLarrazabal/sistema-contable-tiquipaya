@@ -52,6 +52,9 @@ create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'v1', public.registrar_vehiculo('V1', 'hoja_ruta', null, '1001ABC', (select v from ids where k = 'juan'), date '2026-12-01');
+-- KAR-03: estas pruebas no ejercitan el bloqueo por nivelación (eso es la 104): sus vehículos están exentos de las gestiones 2020-2030.
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g;
 create temp table res (k text primary key, r jsonb);
 grant all on res to authenticated;
 

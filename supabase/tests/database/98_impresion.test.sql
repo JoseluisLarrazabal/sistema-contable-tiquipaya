@@ -79,6 +79,9 @@ grant all on ids to authenticated;
 insert into ids select 'lin', public.guardar_linea('120', 'Línea 120');
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'v1', public.registrar_vehiculo('V1', 'hoja_ruta', (select v from ids where k = 'lin'), '1001ABC', (select v from ids where k = 'juan'), pg_temp.hoy() - 10);
+-- KAR-03: las pruebas de cobro no ejercitan el bloqueo por nivelación (eso es la 104): sus vehículos están exentos de las gestiones 2020-2030.
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g;
 
 -- Un cobro de hoy: la semana actual más un ahorro de 10.
 select pg_temp.aux();

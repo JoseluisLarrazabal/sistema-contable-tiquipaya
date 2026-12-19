@@ -1,5 +1,5 @@
 begin;
-select plan(57);
+select plan(66);
 
 -- ============================================================ fixture: A vacía (solo un ADM); B con un AUX y la configuración completa
 insert into auth.users (id, email) values
@@ -52,6 +52,10 @@ select public.guardar_caja('CI', 'Caja ingresos', 'ingresos', 'BOB', '11');
 select public.guardar_caja('CA', 'Caja ahorro', 'ahorro', 'BOB', '12');
 select public.guardar_concepto('HOJA', 'Hoja', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
+select public.guardar_concepto('NIVEL', 'Nivelación', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
+select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
+select public.guardar_regla('NIVEL', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
@@ -61,8 +65,8 @@ select public.fijar_uso_concepto('ahorro', 'AHORRO');
 -- ============================================================ A vacía: todo pendiente
 set local role authenticated;
 select pg_temp.adm();
-select is((select count(*)::int from public.estado_configuracion()), 13, 'trece requisitos');
-select is((select count(*)::int from public.estado_configuracion() where ok), 0, 'org vacía: ninguno está hecho');
+select is((select count(*)::int from public.estado_configuracion()), 16, 'dieciséis requisitos');
+select is((select count(*)::int from public.estado_configuracion() where ok and clave not like 'uso_frecuencia%'), 0, 'org vacía: ninguno está hecho (las frecuencias no hacen falta sin vehículos de su modalidad)');
 select is((select count(*)::int from public.estado_configuracion() where ruta is null or detalle is null or titulo is null), 0, 'todos traen título, detalle y ruta');
 select is(pg_temp.det('serie_hr'), 'Falta fijar el número inicial.', 'detalle de serie pendiente');
 
@@ -74,7 +78,7 @@ select is(pg_temp.aviso('cajas'), false, 'cajas sin aviso');
 select is(pg_temp.det('usuarios'), 'ADM 1 · CON 0 · AUX 1. Sin usuario de Contabilidad.', 'sin CON es aviso, no pendiente');
 select is(pg_temp.aviso('usuarios'), true, 'aviso de usuarios');
 select pg_temp.adm();
-select is((select count(*)::int from public.estado_configuracion() where ok), 0, 'A sigue vacía tras configurar B');
+select is((select count(*)::int from public.estado_configuracion() where ok and clave not like 'uso_frecuencia%'), 0, 'A sigue vacía tras configurar B');
 
 -- ============================================================ A: cada configuración enciende su ítem
 select public.abrir_gestion(extract(year from pg_temp.hoy())::int);
@@ -124,6 +128,28 @@ select is(pg_temp.ok('uso_hoja'), false, 'uso hoja aún no');
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select is(pg_temp.ok('uso_hoja'), true, 'uso hoja');
 
+-- nivelación y frecuencias (KAR-03, AUX-02): la nivelación es requisito; las frecuencias, aviso solo si hay vehículos de su modalidad.
+select is(pg_temp.ok('uso_nivelacion'), false, 'uso nivelación aún no');
+select public.guardar_concepto('NIVEL', 'Nivelación', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON}');
+select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
+select public.guardar_regla('NIVEL', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.fijar_uso_concepto('nivelacion', 'NIVEL');
+select is(pg_temp.det('uso_nivelacion'), 'El concepto NIVEL no está habilitado para la ventanilla (AUX): habilítalo en el concepto.', 'la nivelación debe poder cobrarla AUX');
+select public.guardar_concepto('NIVEL', 'Nivelación', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
+select is(pg_temp.ok('uso_nivelacion'), true, 'uso nivelación');
+select is(pg_temp.det('uso_frecuencia_semanal'), 'No hay vehículos de esta modalidad: no hace falta.', 'sin radiomóviles: no hace falta');
+select is(pg_temp.aviso('uso_frecuencia_semanal'), false, 'y sin aviso');
+reset role;
+insert into app.vehiculo (org_id, codigo, modalidad) values ('aaaaaaaa-0000-0000-0000-000000000001', 'R1', 'radio_movil');
+set local role authenticated;
+select pg_temp.adm();
+select is(pg_temp.aviso('uso_frecuencia_semanal'), true, 'con un radiomóvil y sin concepto: aviso');
+select is(pg_temp.ok('uso_frecuencia_semanal'), true, 'que no bloquea');
+select is(pg_temp.aviso('uso_frecuencia_anual'), false, 'sin volquetas: sin aviso');
+select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
+select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
+select is(pg_temp.det('uso_frecuencia_semanal'), 'Aviso: hay vehículos de esta modalidad y el concepto FRSEM no tiene una tarifa vigente: créala en el concepto; y no tiene una regla contable de entrada vigente en Bs: créala en el concepto.', 'el concepto sin tarifa ni regla avisa');
+
 -- usuarios: ADM solo no alcanza
 select is(pg_temp.ok('usuarios'), false, 'sin AUX: pendiente');
 reset role;
@@ -139,7 +165,7 @@ set local role authenticated;
 select pg_temp.admb();
 select public.abrir_gestion(extract(year from pg_temp.hoy())::int + 1); -- B tiene dos gestiones; A, una
 select pg_temp.con();
-select is((select count(*)::int from public.estado_configuracion()), 13, 'CON con membresía lee el estado');
+select is((select count(*)::int from public.estado_configuracion()), 16, 'CON con membresía lee el estado');
 select is((select count(*)::int from public.v_gestiones), 1, 'CON de A ve solo la gestión de A');
 select is((select count(*)::int from public.v_cajas_catalogo), 2, 'CON de A ve solo las 2 cajas de A');
 select pg_temp.admb();
