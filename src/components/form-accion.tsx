@@ -45,7 +45,7 @@ export function FormAccion({ accion, boton, children, ancho, aviso }: {
           formEl.current?.dispatchEvent(new CustomEvent(ACCION_TERMINADA, { detail: r })); // los campos hijos pueden releer lo que dependía de la base
           if (r.ir) { setNavegando(true); ir.push(r.ir); return; }
           if (r.ok) setVersion((v) => v + 1);
-          if (aviso && r.ok) window.dispatchEvent(new CustomEvent(AVISO_PAGINA, { detail: r.ok }));
+          if (aviso && r.ok) window.dispatchEvent(new CustomEvent(AVISO_PAGINA, { detail: { texto: r.ok, aviso: !!r.detalle?.length } }));
         });
       }}
     >

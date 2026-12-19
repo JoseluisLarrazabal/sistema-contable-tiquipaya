@@ -8,7 +8,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { pendientesDelPlan } from "./acciones";
 
 export type Borrador = { id: string; etiqueta: string; huella: string };
-type Revision = { plan: string; pendientes: string[] } | { plan: string; error: string };
+type Revision = ({ pendientes: string[] } | { error: string }) & { plan: string; vez: string }; // vez: huella e intento con que se leyó
 
 // Al elegir el plan se muestra, antes de confirmar, qué reglas contables y cajas no encontrarían su cuenta. Si hay alguna, se exige una segunda
 // confirmación aparte (y la acción del servidor la vuelve a exigir). Las casillas llevan key = plan y fecha: si cambia cualquiera, vuelven a quedar sin marcar.
@@ -31,11 +31,11 @@ export function CamposActivar({ borradores, desdeInicial }: { borradores: Borrad
   useEffect(() => {
     if (!plan) return;
     let vigente = true;
-    setRev(null);
-    pendientesDelPlan(plan).then((r) => vigente && setRev({ plan, ...r }), () => vigente && setRev({ plan, error: "No hay conexión con el servidor." }));
+    const vez = `${huella}|${intento}`;
+    pendientesDelPlan(plan).then((r) => vigente && setRev({ plan, vez, ...r }), () => vigente && setRev({ plan, vez, error: "No hay conexión con el servidor." }));
     return () => { vigente = false; };
   }, [plan, huella, intento]);
-  const mia = rev && rev.plan === plan ? rev : null;
+  const mia = rev && rev.plan === plan && rev.vez === `${huella}|${intento}` ? rev : null;
   const pendientes = mia && "pendientes" in mia ? mia.pendientes : null;
   const valido = !!plan && /^\d{4}-\d{2}-01$/.test(desde);
   const clave = `${plan}|${desde}`;

@@ -105,6 +105,6 @@ const motivoFinal = (n: number) => (n === 0 ? "" : ` Quedan ${n} sin asiento; su
 export const contabilizarPendientes = accion(async (_f, rpc) => {
   const r = await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>);
   if (r.pendientes === 0) return { ok: `Listo: se contabilizaron ${r.contabilizadas} cobros. No queda ninguno sin asiento.` };
-  if (!r.completo) return { ok: `Se contabilizaron ${r.contabilizadas} cobros en esta tanda.${motivoFinal(r.pendientes)} Vuelve a pulsar el botón para seguir.` };
-  return { ok: `Se contabilizaron ${r.contabilizadas} cobros.${motivoFinal(r.pendientes)} Esos no se pueden contabilizar todavía: corrige la causa que dice el motivo y vuelve a intentarlo.` };
+  if (!r.completo) return { ok: `Se contabilizaron ${r.contabilizadas} cobros en esta tanda.${motivoFinal(r.pendientes)} Vuelve a pulsar el botón para seguir.`, detalle: [`Siguen sin asiento: ${r.pendientes}.`] };
+  return { ok: `Se contabilizaron ${r.contabilizadas} cobros.${motivoFinal(r.pendientes)} Esos no se pueden contabilizar todavía: corrige la causa que dice el motivo y vuelve a intentarlo.`, detalle: [`Siguen sin asiento: ${r.pendientes}.`] };
 });
