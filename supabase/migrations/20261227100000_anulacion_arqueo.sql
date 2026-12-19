@@ -24,7 +24,6 @@ begin
 end $$;
 revoke execute on function app.operacion_seq() from public, anon, authenticated;
 create trigger operacion_z_seq before insert on app.operacion for each row execute function app.operacion_seq();
-alter table app.operacion enable always trigger operacion_z_seq; -- también con session_replication_role = replica, como los de inmutabilidad
 
 -- ---------------------------------------------------------------- cortes válidos (un solo lugar)
 -- Billetes y monedas que se cuentan, de mayor a menor. La pantalla los recibe de arqueo_datos.
@@ -448,7 +447,7 @@ begin
   order by s.codigo for update;
 
   -- La más nueva primero.
-  select array_agg(o.id order by o.created_at desc, o.numero desc, o.id desc) into v_orden
+  select array_agg(o.id order by o.seq desc) into v_orden
   from app.operacion o where o.org_id = v_org and o.id = any (v_ids);
   foreach v_id in array v_orden loop
     select * into v_o from app.operacion o where o.org_id = v_org and o.id = v_id;
@@ -457,6 +456,11 @@ begin
     end if;
     if exists (select 1 from app.operacion x where x.org_id = v_org and x.revierte_a = v_o.id) then
       raise exception 'El recibo % ya está anulado.', app.recibo_texto(v_o.serie, v_o.numero) using errcode = 'P0001';
+    end if;
+    if date_trunc('month', v_o.fecha) < date_trunc('month', v_hoy)
+       and not exists (select 1 from app.asiento s where s.org_id = v_org and s.operacion_id = v_o.id) then
+      raise exception 'El recibo % es de un mes anterior y todavía no tiene asiento: primero hay que contabilizarlo.',
+        app.recibo_texto(v_o.serie, v_o.numero) using errcode = 'P0001';
     end if;
     if v_rol = 'CON' and v_o.fecha <> v_hoy then
       raise exception 'El recibo % es del %: solo el administrador anula recibos de otros días.',
@@ -513,18 +517,21 @@ begin
          (select (array_agg(c.nombre order by l.n))[1] || case when count(*) > 1 then format(' (+%s)', count(*) - 1) else '' end
           from app.operacion_linea l join app.concepto c on c.org_id = l.org_id and c.id = l.concepto_id
           where l.org_id = o.org_id and l.operacion_id = o.id),
-         (select h.semana from app.kardex_hoja h where h.org_id = o.org_id and h.operacion_id = o.id),
-         (select h.gestion from app.kardex_hoja h where h.org_id = o.org_id and h.operacion_id = o.id),
+         (select min(l.semana) from app.operacion_linea l where l.org_id = o.org_id and l.operacion_id = o.id),
+         (select min(l.gestion) from app.operacion_linea l where l.org_id = o.org_id and l.operacion_id = o.id),
          o.total, o.moneda, k.codigo, o.fecha, to_char(o.created_at at time zone g.zona_horaria, 'HH24:MI'),
          (select u.email::text from auth.users u where u.id = o.creado_por),
          x.anulado,
-         not x.anulado and (v_rol = 'ADM' or o.fecha = v_hoy),
+         not x.anulado and not x.sin_asiento and (v_rol = 'ADM' or o.fecha = v_hoy),
          case when x.anulado then 'Ya está anulado.'
+              when x.sin_asiento then 'Es de un mes anterior y todavía no tiene asiento: primero hay que contabilizarlo.'
               when v_rol = 'CON' and o.fecha <> v_hoy then 'Es del ' || to_char(o.fecha, 'DD/MM/YYYY') || ': solo el administrador anula recibos de otros días.' end
   from app.operacion o
   join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
   join app.org g on g.id = o.org_id
-  cross join lateral (select exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id) as anulado) x
+  cross join lateral (select exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id) as anulado,
+                             (date_trunc('month', o.fecha) < date_trunc('month', v_hoy)
+                              and not exists (select 1 from app.asiento s where s.org_id = o.org_id and s.operacion_id = o.id)) as sin_asiento) x
   where o.org_id = v_org and o.revierte_a is null and (o.id = p_operacion or (v_grupo is not null and o.grupo_id = v_grupo))
   order by o.serie <> 'HR', o.numero;
 end $$;

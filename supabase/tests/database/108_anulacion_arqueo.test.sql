@@ -1,5 +1,5 @@
 begin;
-select plan(144);
+select plan(170);
 
 -- ROL-02 y ARQ-01 a 05: anulación de recibos y arqueo de caja. No dependen del día en que corren: las fechas salen de app.hoy()
 -- y las semanas de app.semanas_cobrables(org, hoy).
@@ -52,7 +52,7 @@ from app.plan_cuentas p cross join (values
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 
 select public.guardar_centro_costo('ADM', 'Administración', '2025-01-01');
-select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'EG']) s;
+select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'EG', 'FR', 'CB']) s;
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_caja('IUS', 'Caja ingresos USD', 'ingresos', 'USD', '13');
@@ -61,6 +61,13 @@ select public.guardar_concepto('LIBRE', 'Otro ingreso', 'ingreso_libre', 'HR', n
 select public.guardar_concepto('EGR', 'Gasto menor', 'egreso', 'EG', null, false, true);
 select public.guardar_concepto('RET', 'Retiro de ahorro', 'egreso', 'EG', null, false, true);
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
+select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
+select public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'CB', null, false, true);
+select public.guardar_concepto('SINREG', 'Ingreso sin regla', 'ingreso_libre', 'HR', null, false, true); -- sin regla contable: queda sin asiento
+select public.guardar_tarifa('FRSEM', '2025-01-01', 50);
+select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
+select public.guardar_regla('FRSEM', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.guardar_regla('TRASP', 'salida', null, '2025-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","caja":"destino","importe":"destino"}]');
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select public.fijar_uso_concepto('ahorro', 'AHORRO');
@@ -76,6 +83,10 @@ grant all on ids to authenticated;
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta', null, '100' || n || 'ABC', (select v from ids where k = 'juan'), pg_temp.hoy() - 10)
 from generate_series(1, 4) n;
+insert into ids select 'vr', public.registrar_vehiculo('VR', 'radio_movil', null, '4001RAD', (select v from ids where k = 'juan'), pg_temp.hoy() - 10);
+-- KAR-03 rechaza vender la primera hoja sin hojas previas: los vehículos de prueba arrancan exentos.
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g;
 
 -- Org B: lo mínimo para tener un recibo y una caja ajenos.
 select pg_temp.admb();
@@ -167,8 +178,6 @@ select is((select count(*)::int from pg_trigger t where t.tgrelid in ('app.arque
   and t.tgname in ('inmutable', 'inmutable_truncar') and t.tgenabled = 'A'), 4, 'inmutables ante UPDATE, DELETE y TRUNCATE (ENABLE ALWAYS)');
 select is((select count(*)::int from pg_trigger t where t.tgrelid in ('app.arqueo'::regclass, 'app.arqueo_conteo'::regclass)
   and t.tgfoid = 'app.auditar'::regproc and t.tgenabled = 'A'), 4, 'auditadas con app.auditar_tabla');
-select is((select tgenabled::text from pg_trigger where tgrelid = 'app.operacion'::regclass and tgname = 'operacion_z_seq'), 'A', 'seq de operacion se asigna también en modo replica');
-select is((select count(*)::int from app.operacion where seq is null), 0, 'toda operación tiene seq');
 
 -- ============================================================ cobros de partida
 -- Hoy: un cobro de dos hojas y ahorro (AUX), otro de una hoja (AUX), y un ingreso de otro día con ahorro de Bs 100.
@@ -284,6 +293,27 @@ select matches(pg_temp.err($$select * from public.recibos_anulables(null, null)$
 select matches(pg_temp.err($$select * from public.recibos_anulables(gen_random_uuid(), null)$$), '^P0002: Recibo no encontrado', 'recibo inexistente');
 select pg_temp.aux();
 select matches(pg_temp.err($$select * from public.recibos_anulables(null, gen_random_uuid())$$), '^42501: rol insuficiente', 'AUX no usa recibos_anulables');
+
+-- Semana y gestión salen de las líneas de la operación: también las de una frecuencia semanal.
+select pg_temp.aux();
+select lives_ok(format($$select public.cobrar_frecuencias(%L, %L, array[%L]::date[], 50)$$, pg_temp.k(10), (select v from ids where k = 'vr'), pg_temp.sem(0)),
+  'AUX cobra una frecuencia semanal');
+select pg_temp.adm();
+select is((select semana is not null and gestion is not null and serie = 'FR' from public.recibos_anulables(null, pg_temp.k(10))), true,
+  'recibos_anulables: la frecuencia trae su semana y su gestión');
+select is((select r.semana || '/' || r.gestion from public.recibos_anulables(null, pg_temp.k(10)) r),
+  (select l.semana || '/' || l.gestion from app.operacion_linea l join app.operacion o on o.id = l.operacion_id and o.org_id = l.org_id
+   where o.grupo_id = pg_temp.k(10) and o.revierte_a is null), 'y son los de la línea');
+-- Un recibo de un mes anterior que nunca tuvo asiento no se anula: primero hay que contabilizarlo.
+select pg_temp.ro('mesant_sin', jsonb_build_object('sentido', 'entrada', 'caja', 'ING', 'fecha', (pg_temp.hoy() - 40)::text,
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'SINREG', 'importe', 15))));
+select is((select count(*)::int from app.asiento where operacion_id = pg_temp.id('mesant_sin')), 0, 'el recibo de hace 40 días no tiene asiento (concepto sin regla)');
+select is((select anulable from public.recibos_anulables(pg_temp.id('mesant_sin'), null)), false, 'ni ADM lo anula todavía');
+select matches((select motivo_no from public.recibos_anulables(pg_temp.id('mesant_sin'), null)), 'primero hay que contabilizarlo', 'y dice que primero hay que contabilizarlo');
+select matches(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('mesant_sin'))),
+  '^P0001: El recibo HR \d{6} es de un mes anterior y todavía no tiene asiento', 'anular_recibos lo rechaza igual');
+select pg_temp.rl('mesant_con', 15, 40);
+select is((select anulable from public.recibos_anulables(pg_temp.id('mesant_con'), null)), true, 'con asiento, uno de hace 40 días sí se anula (ADM)');
 
 -- ============================================================ aislamiento entre organizaciones
 select pg_temp.admb();
@@ -444,6 +474,81 @@ select ok((select count(*) from app.audit_log where tabla = 'arqueo_conteo' and 
 select ok((select count(*) from app.audit_log where tabla = 'arqueo' and accion = 'INSERT' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001') >= 3, 'y los cierres');
 select pg_temp.adm();
 select is(pg_temp.cuadre(), '', 'control general: cada caja = su cuenta en el mayor');
+
+-- ============================================================ reglas del arqueo y de la anulación (cada una falla si se rompe)
+-- Un lote con un ingreso y el egreso que dependía de él: se anula el egreso primero (orden de la más nueva a la más vieja).
+select pg_temp.adm();
+select pg_temp.rl('dep_ing', 50, 0, 'AHO');
+select pg_temp.ro('dep_egr', jsonb_build_object('sentido', 'salida', 'caja', 'AHO', 'lineas',
+  jsonb_build_array(jsonb_build_object('concepto', 'RET', 'importe', pg_temp.saldo('AHO')))));
+select is(pg_temp.saldo('AHO'), 0.00, 'el egreso vació la caja AHO: depende del ingreso anterior');
+select lives_ok(format($$select pg_temp.anular(array[%L, %L]::uuid[], 'ingreso y egreso mal cargados')$$, pg_temp.id('dep_ing'), pg_temp.id('dep_egr')),
+  'el lote con el ingreso primero en la lista se anula: el egreso va antes');
+select is((select o.seq from app.operacion o where o.revierte_a = pg_temp.id('dep_egr')) < (select o.seq from app.operacion o where o.revierte_a = pg_temp.id('dep_ing')), true,
+  'primero la anulación del egreso, después la del ingreso');
+select is(pg_temp.cuadre(), '', 'caja = mayor tras el lote dependiente');
+
+-- Un segundo conteo sin cerrar el primero conserva el desde del último arqueo cerrado.
+select pg_temp.con();
+insert into e select 'a0', pg_temp.conteo('cnt-a0', 'AHO', pg_temp.saldo('AHO'));
+select lives_ok(format($$select public.cerrar_arqueo(%L, null)$$, (select j ->> 'conteo_id' from e where k = 'a0')), 'arqueo cerrado de AHO');
+select pg_temp.adm();
+select pg_temp.rl('a_mov1', 70, 0, 'AHO');
+select pg_temp.con();
+insert into e select 'a1', pg_temp.conteo('cnt-a1', 'AHO', pg_temp.saldo('AHO') - 5);
+select pg_temp.adm();
+select pg_temp.rl('a_mov2', 30, 0, 'AHO');
+select pg_temp.con();
+insert into e select 'a2', pg_temp.conteo('cnt-a2', 'AHO', pg_temp.saldo('AHO'));
+select is((select c2.desde_seq from app.arqueo_conteo c2 where c2.id = (select (j ->> 'conteo_id')::uuid from e where k = 'a2')),
+  (select c0.hasta_seq from app.arqueo_conteo c0 where c0.id = (select (j ->> 'conteo_id')::uuid from e where k = 'a0')),
+  'el segundo conteo sin cierre previo empieza donde terminó el arqueo cerrado');
+select is((select c2.desde_seq from app.arqueo_conteo c2 where c2.id = (select (j ->> 'conteo_id')::uuid from e where k = 'a2')),
+  (select c1.desde_seq from app.arqueo_conteo c1 where c1.id = (select (j ->> 'conteo_id')::uuid from e where k = 'a1')), 'igual que el primero: un recuento no acorta la ventana');
+select is((select (j ->> 'saldo_inicial')::numeric + (select sum((u ->> 'neto')::numeric) from jsonb_array_elements(j -> 'usuarios') u) from e where k = 'a2'),
+  (select (j ->> 'esperado')::numeric from e where k = 'a2'), 'esperado = saldo inicial + lo movido, también en el recuento');
+select is((select (j ->> 'saldo_inicial')::numeric from e where k = 'a2'), (select (j ->> 'esperado')::numeric from e where k = 'a0'), 'con el saldo inicial del arqueo cerrado');
+
+-- Cierres por SQL directo: con diferencia sin justificar y con un conteo de otra caja.
+insert into e select 'a3', pg_temp.conteo('cnt-a3', 'AHO', pg_temp.saldo('AHO') - 10);
+select matches(pg_temp.err(format($$insert into app.arqueo (org_id, caja_id, conteo_id) select org_id, caja_id, id from app.arqueo_conteo where id = %L$$,
+  (select j ->> 'conteo_id' from e where k = 'a3'))), '^P0001: un arqueo con diferencia se cierra con una justificación', 'por SQL directo, con diferencia y sin justificación: rechazado');
+select matches(pg_temp.err(format($$insert into app.arqueo (org_id, caja_id, conteo_id, justificacion) select org_id, %L, id, 'x' from app.arqueo_conteo where id = %L$$,
+  pg_temp.caja('IUS'), (select j ->> 'conteo_id' from e where k = 'a3'))), '^P0001: el conteo no es de esta caja', 'por SQL directo, con un conteo de otra caja: rechazado');
+-- Justificación con caracteres prohibidos
+select matches(pg_temp.err(format($$select public.cerrar_arqueo(%L, %L)$$, (select j ->> 'conteo_id' from e where k = 'a3'), 'billete' || chr(8238) || 'dañado')),
+  '^P0001: La justificación contiene caracteres no permitidos', 'cerrar_arqueo rechaza caracteres de dirección de texto');
+select matches(pg_temp.err(format($$insert into app.arqueo (org_id, caja_id, conteo_id, justificacion) select org_id, caja_id, id, %L from app.arqueo_conteo where id = %L$$,
+  'billete' || chr(8238) || 'dañado', (select j ->> 'conteo_id' from e where k = 'a3'))), '^23514: ', 'y la tabla también');
+-- Otro usuario repite un cierre ajeno
+select lives_ok(format($$select public.cerrar_arqueo(%L, 'faltan Bs 10 de cambio')$$, (select j ->> 'conteo_id' from e where k = 'a3')), 'CON cierra el conteo con diferencia');
+select pg_temp.adm();
+select matches(pg_temp.err(format($$select public.cerrar_arqueo(%L, 'faltan Bs 10 de cambio')$$, (select j ->> 'conteo_id' from e where k = 'a3'))),
+  '^P0001: Este arqueo ya está cerrado', 'otro usuario no repite el cierre de CON ni con la misma justificación');
+-- AUX en arqueo_detalle
+select pg_temp.aux();
+select matches(pg_temp.err(format($$select public.arqueo_detalle(%L)$$, (select j ->> 'conteo_id' from e where k = 'a3'))), '^42501: rol insuficiente', 'AUX no ve el detalle de un conteo');
+
+-- Conteo de la caja destino justo después de un traspaso: el corte incluye lo recibido.
+select pg_temp.adm();
+select pg_temp.rl('t_base', 200, 0, 'ING');
+select pg_temp.ro('traspaso', jsonb_build_object('sentido', 'salida', 'caja', 'ING', 'caja_destino', 'IUS', 'importe_destino', 25, 'tc', 6.96,
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'TRASP', 'importe', 174))));
+select pg_temp.con();
+insert into e select 't1', public.registrar_conteo('cnt-t1', pg_temp.caja('IUS'), '{"100": 2, "50": 1, "20": 1, "5": 1}');
+select is((select hasta_seq from app.arqueo_conteo where id = (select (j ->> 'conteo_id')::uuid from e where k = 't1')), (select seq from app.operacion where id = pg_temp.id('traspaso')),
+  'el conteo de la caja destino llega hasta el traspaso recibido');
+select is((select (j ->> 'diferencia')::numeric from e where k = 't1'), 0.00, 'y cuadra: lo recibido en el traspaso está en el esperado (275 USD)');
+select is((select (u ->> 'entradas')::numeric from jsonb_array_elements((select j -> 'usuarios' from e where k = 't1')) u where u ->> 'usuario' = 'adm-a@test.local'), 275.00,
+  'el traspaso aparece como entrada de quien lo registró en la caja destino');
+
+-- Con session_replication_role = replica (restaurar solo datos) el seq dado se conserva: no se renumera.
+reset role;
+set local session_replication_role = replica;
+insert into app.operacion (org_id, fecha, sentido, caja_id, moneda, total, serie, numero, seq, txid)
+select org_id, fecha, sentido, caja_id, moneda, 1, serie, 99999999, 777000777, txid from app.operacion where id = pg_temp.id('viejo');
+reset session_replication_role;
+select is((select seq from app.operacion where numero = 99999999 and serie = 'HR'), 777000777::bigint, 'en modo replica el seq que trae el dato se conserva (no se renumera)');
 
 select * from finish();
 rollback;
