@@ -3,10 +3,12 @@
 # Requiere la base local (pnpm db:start) o DB_URL. Repetible: limpia sus datos al empezar y al terminar. Corre en CI (job db).
 #  (a) dos cobros de la misma frecuencia semanal (dos cajeros): uno gana, el otro recibe «ya está pagada»
 #  (b) doble clic: la misma clave en paralelo crea un solo cobro y devuelve lo mismo
-#  (c) nivelar y vender a la vez: la primera hoja espera a la nivelación y, al terminar, pasa
-#  (d) dos nivelaciones a la vez: una sola cobra; la otra ve que ya no falta nada
+#  (c) nivelar y vender a la vez: la primera hoja espera a la nivelación y, al terminar, pasa (las dos usan la misma caja: lo ordena el candado de la caja)
+#  (d) dos nivelaciones a la vez: una sola cobra; la otra ve que ya no falta nada (también las ordena la caja, no el candado del vehículo)
 #  (e) corregir las hojas previas mientras se vende, en los dos órdenes: la venta primero impide la corrección; la corrección primero bloquea la venta
 #  (f) dos cobros de la misma frecuencia anual
+#  (g) la contadora corrige las hojas previas y, a la vez, se nivela: la nivelación espera, lee el dato corregido y no cobra con el viejo (lo ordena el for update del vehículo en nivelar)
+#  (h) lo mismo en el otro orden: la nivelación llega primero y la corrección se rechaza (aquí también ayuda la clave foránea del kardex, así que no prueba el candado por sí sola)
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ffffffff-0000-0000-0000-0000000000f1
@@ -90,14 +92,14 @@ q -c "insert into auth.users (id, email) values ('$ADM','frec-adm@test.local'), 
           ('1','Activo','deudora','activo',false,false), ('11','Caja ingresos','deudora','activo',true,false),
           ('4','Ingresos','acreedora','ingreso',false,false), ('41','Ingreso','acreedora','ingreso',true,false)) c (codigo, nombre, nat, clase, imp, aux);
       insert into app.persona (id, org_id, codigo, nombre, tipo) values ('$T1','$ORG','T1','Titular uno','natural');
-      -- 1 a 3 radiomóviles, 4 volqueta, 5 a 8 hojas de ruta
+      -- 1 a 3 radiomóviles, 4 volqueta, 5 a 10 hojas de ruta
       insert into app.vehiculo (id, org_id, codigo, modalidad)
         select ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '$ORG', 'V' || n,
-               case when n <= 3 then 'radio_movil' when n = 4 then 'volqueta' else 'hoja_ruta' end from generate_series(1, 8) n;
+               case when n <= 3 then 'radio_movil' when n = 4 then 'volqueta' else 'hoja_ruta' end from generate_series(1, 10) n;
       insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde)
-        select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '80' || n || 'FFF', current_date - 400 from generate_series(1, 8) n;
+        select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '80' || n || 'FFF', current_date - 400 from generate_series(1, 10) n;
       insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde)
-        select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '$T1', current_date - 400 from generate_series(1, 8) n;
+        select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '$T1', current_date - 400 from generate_series(1, 10) n;
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(2020, extract(year from app.hoy('$ORG'))::int + 1) y;
       select public.configurar_serie('HR','Hojas',0); select public.configurar_serie('NV','Nivelación',0); select public.configurar_serie('FR','Frecuencias',0);
       select public.guardar_caja('ING','Caja ingresos','ingresos','BOB','11');
@@ -119,10 +121,10 @@ GA=$((GM - 1))
 ANIO=$(q -c "select extract(year from app.hoy('$ORG'))::int")
 # Hojas previas de GA (como CON): V5 y V6 con 44 (faltan 4), V7 y V8 con 50 (al día).
 q -c "$(jwt $CON) select public.guardar_hojas_previas('$(vid 5)', $GA, 44, false, null), public.guardar_hojas_previas('$(vid 6)', $GA, 44, false, null),
-        public.guardar_hojas_previas('$(vid 7)', $GA, 50, false, null), public.guardar_hojas_previas('$(vid 8)', $GA, 50, false, null);" >/dev/null
+        public.guardar_hojas_previas('$(vid 7)', $GA, 50, false, null), public.guardar_hojas_previas('$(vid 8)', $GA, 50, false, null), public.guardar_hojas_previas('$(vid 9)', $GA, 44, false, null), public.guardar_hojas_previas('$(vid 10)', $GA, 44, false, null);" >/dev/null
 # De GA-1 todos exentos: la primera hoja de GA no se prueba aquí.
 q -c "insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
-      select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, $GA - 1, 0, true, 'fixture' from generate_series(5, 8) n;" >/dev/null
+      select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, $GA - 1, 0, true, 'fixture' from generate_series(5, 10) n;" >/dev/null
 comprobar "fixture: V5 con 44 hojas previas: faltan 4" "falta:4" "$(q -c "select estado || ':' || faltante from app.faltante_hojas('$ORG', '$(vid 5)', $GA)")"
 
 # ---------------------------------------------------------------- (a) dos cobros de la misma frecuencia
@@ -194,6 +196,27 @@ esperar_bloqueo "$(clave 11)" && ok "(f) el segundo cobro anual espera al primer
 wait
 comprobar "(f) uno gana y el otro falla" "ok fail" "$(cat "$OUT/f1.res") $(cat "$OUT/f2.res")"
 grep -q "la frecuencia anual de $ANIO ya está pagada" "$OUT/f2.err" && ok "(f) con el motivo claro" || fallo "(f) mensaje inesperado: $(cat "$OUT/f2.err")"
+# ---------------------------------------------------------------- (g) corregir las hojas previas y nivelar a la vez (corrección primero)
+# g1 (CON) corrige a V9 de 44 a 30 y se pausa con el vehículo bloqueado; g2 nivela esperando 4 hojas (Bs 360): espera, lee las 30 y se rechaza por el total.
+sesion g1 "$(rpc $CON "public.guardar_hojas_previas('$(vid 9)', $GA, 30, false, null)" 3)"
+esperar_sleep "guardar_hojas_previas"
+sesion g2 "$(rpc $AUX1 "public.nivelar_hojas('$(clave 12)', '$(vid 9)', $GA, 360)" 0)"
+esperar_bloqueo "$(clave 12)" && ok "(g) la nivelación espera a la corrección" || fallo "(g) la nivelación no esperó"
+wait
+comprobar "(g) la corrección pasa y la nivelación se rechaza" "ok fail" "$(cat "$OUT/g1.res") $(cat "$OUT/g2.res")"
+grep -q "el total cambió" "$OUT/g2.err" && ok "(g) la nivelación vio las 30 hojas (el total cambió)" || fallo "(g) mensaje inesperado: $(cat "$OUT/g2.err")"
+comprobar "(g) no se niveló nada" "0" "$(ops 12)"
+
+# ---------------------------------------------------------------- (h) nivelar y corregir las hojas previas a la vez (nivelación primero)
+# h1 nivela a V9 (faltan 4) y se pausa con el vehículo bloqueado; h2 (CON, otra caja libre) quiere corregir las previas de esa gestión: espera y, al terminar, ve la nivelación y se rechaza.
+sesion h1 "$(rpc $AUX1 "public.nivelar_hojas('$(clave 13)', '$(vid 10)', $GA, 360)" 3)"
+esperar_sleep "$(clave 13)"
+sesion h2 "$(rpc $CON "public.guardar_hojas_previas('$(vid 10)', $GA, 30, false, null)" 0)"
+esperar_bloqueo "guardar_hojas_previas" && ok "(h) la corrección espera a la nivelación" || fallo "(h) la corrección no esperó"
+wait
+comprobar "(h) la nivelación pasa y la corrección se rechaza" "ok fail" "$(cat "$OUT/h1.res") $(cat "$OUT/h2.res")"
+grep -q "tiene una nivelación vigente de la gestión $GA" "$OUT/h2.err" && ok "(h) con el motivo claro" || fallo "(h) mensaje inesperado: $(cat "$OUT/h2.err")"
+comprobar "(h) las hojas previas siguen en 44" "44" "$(q -c "select hojas from app.hoja_previa where org_id='$ORG' and vehiculo_id='$(vid 10)' and gestion = $GA")"
 comprobar "(final) todo contabilizado" 0 "$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG'")"
 comprobar "(final) caja = mayor" "$(q -c "select coalesce(sum(total), 0) from app.operacion where org_id='$ORG' and revierte_a is null")" \
   "$(q -c "select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id where l.org_id='$ORG' and c.codigo = '11'")"
