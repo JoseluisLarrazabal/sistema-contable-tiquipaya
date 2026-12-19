@@ -15,21 +15,31 @@ const detalle = (r: ReciboAnulable) => [r.concepto, r.semana != null ? `semana $
 export function AnularRecibos({ destino, alCerrar, alAnular }: { destino: Destino | null; alCerrar: () => void; alAnular?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const abierto = destino !== null;
+  const hizo = useRef(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (abierto && !d.open) d.showModal();
     if (!abierto && d.open) d.close();
   }, [abierto]);
+  // La pantalla se refresca al cerrar, no al anular: así la confirmación no desaparece bajo el diálogo.
+  function cerrado() {
+    alCerrar();
+    if (!hizo.current) return;
+    hizo.current = false;
+    alAnular?.();
+    // Si el botón que abrió el diálogo ya no existe (el recibo quedó anulado), el foco vuelve al contenido y no se pierde en BODY.
+    setTimeout(() => { if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) document.getElementById("main")?.focus(); }, 300);
+  }
   return (
-    <dialog ref={ref} className="dlg-anular" onClose={alCerrar} aria-labelledby="anu-t">
+    <dialog ref={ref} className="dlg-anular" onClose={cerrado} aria-labelledby="anu-t">
       {/* key: cada vez que se abre sobre otro recibo, el contenido empieza de cero */}
-      {destino && <Contenido key={JSON.stringify(destino)} destino={destino} alCerrar={alCerrar} alAnular={alAnular} />}
+      {destino && <Contenido key={JSON.stringify(destino)} destino={destino} alCerrar={alCerrar} alHecho={() => { hizo.current = true; }} />}
     </dialog>
   );
 }
 
-function Contenido({ destino, alCerrar, alAnular }: { destino: Destino; alCerrar: () => void; alAnular?: () => void }) {
+function Contenido({ destino, alCerrar, alHecho }: { destino: Destino; alCerrar: () => void; alHecho: () => void }) {
   const [recibos, setRecibos] = useState<ReciboAnulable[] | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [motivo, setMotivo] = useState("");
@@ -63,7 +73,7 @@ function Contenido({ destino, alCerrar, alAnular }: { destino: Destino; alCerrar
     empezar(async () => {
       try {
         const r = await anularRecibos([...marcados], motivo);
-        if (r.ok) { setHecho(r.anulados); alAnular?.(); } else setError(r.error);
+        if (r.ok) { setHecho(r.anulados); alHecho(); } else setError(r.error);
       } catch (e) {
         unstable_rethrow(e);
         setError("No hay conexión con el servidor. Intenta de nuevo; si ya se anuló, lo verás en la lista.");

@@ -154,6 +154,7 @@ export function Cobro({ elegida, puedeAnular, alNuevo, alOcupado }: { elegida: F
     nuevoRef.current?.focus();
     const t0 = performance.now();
     const f = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return; // con un diálogo abierto (anular), Esc lo cierra a él y no empieza otro cobro
       if (e.key === "Escape" || e.key === "F2") { e.preventDefault(); alNuevoRef.current(); }
       // Un Enter sostenido (o doble) del cobro no debe activar «Nuevo cobro» y borrar la confirmación.
       else if (e.key === "Enter" && (e.repeat || performance.now() - t0 < 400)) { e.preventDefault(); e.stopPropagation(); }

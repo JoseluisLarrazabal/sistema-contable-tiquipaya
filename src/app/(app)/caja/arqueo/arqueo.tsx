@@ -16,17 +16,25 @@ const fecha = (f: string) => f.split("-").reverse().join("/");
 const cents = (v: number | string) => aCentavos(Number(v));
 const nombreCorte = (c: number, mon: string) => `${moneda(mon)} ${formatearMonto(aCentavos(c))}`;
 
-export function Arqueo({ datos, historial }: { datos: Datos; historial: Historial[] }) {
+export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: Datos; historial: Historial[] }) {
   const mon = datos.caja.moneda;
   const [conteo, setConteo] = useState<Conteo | null>(datos.pendiente); // conteo guardado en pantalla (pendiente, o el que se acaba de cerrar)
   const [cant, setCant] = useState<string[]>(() => datos.cortes.map(() => ""));
   const [justificar, setJustificar] = useState(false);
   const [just, setJust] = useState("");
+  // Pestaña vieja: si la base ya tiene otro conteo pendiente (se recontó en otra pantalla), se muestra ese.
+  const [visto, setVisto] = useState(datos.pendiente?.conteo_id ?? null);
+  const vigente = datos.pendiente?.conteo_id ?? null;
+  if (vigente !== visto) {
+    setVisto(vigente);
+    if (datos.pendiente) { setConteo(datos.pendiente); setJustificar(false); setJust(""); }
+  }
   const [error, setError] = useState("");
   const [paraImprimir, setParaImprimir] = useState<Conteo | null>(null);
   const [pendiente, empezar] = useTransition();
   const [imprimiendo, setImprimiendo] = useState(false);
   const clave = useRef<string>(crypto.randomUUID()); // una por conteo pretendido: se renueva si cambia lo contado
+  const guardado = `arqueo:${usuario}:${datos.caja.id}`; // solo las cantidades, por usuario y caja: sobreviven a recargar o a cambiar de caja
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const guardarRef = useRef<HTMLButtonElement>(null);
   const resultadoRef = useRef<HTMLHeadingElement>(null);
@@ -36,18 +44,28 @@ export function Arqueo({ datos, historial }: { datos: Datos; historial: Historia
   const malas = cant.map((t) => parsearCantidad(t) === null);
   const hayMalas = malas.some(Boolean);
 
+  useEffect(() => {
+    if (datos.pendiente) return;
+    try {
+      const g = JSON.parse(sessionStorage.getItem(guardado) ?? "null");
+      if (Array.isArray(g) && g.length === datos.cortes.length && g.every((x) => typeof x === "string" && /^\d{0,7}$/.test(x))) setCant(g); // eslint-disable-line react-hooks/set-state-in-effect
+    } catch { /* sin almacenamiento o dato dañado: se empieza de cero */ }
+  }, [guardado]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // El foco va al resultado cuando se guarda o se cierra.
   useEffect(() => { if (conteo) resultadoRef.current?.focus(); }, [conteo?.conteo_id, conteo?.estado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const aplicar = (r: Respuesta, despues?: () => void) => {
-    if (r.ok) { setConteo(r.conteo); setError(""); despues?.(); ir.refresh(); } else setError(r.error);
+    if (r.ok) { setConteo(r.conteo); setError(""); despues?.(); ir.refresh(); } else { setError(r.error); ir.refresh(); } // refresca: quizá otra pantalla ya cambió el conteo vigente
   };
   const conRed = (f: () => Promise<void>) => empezar(async () => {
     try { await f(); } catch (e) { unstable_rethrow(e); setError("No hay conexión con el servidor. Lo contado se conserva; intenta de nuevo."); }
   });
 
   function cambiar(i: number, v: string) {
-    setCant((a) => a.map((x, j) => (j === i ? v : x)));
+    const nuevo = cant.map((x, j) => (j === i ? v : x));
+    setCant(nuevo);
+    try { if (nuevo.every((x) => x === "")) sessionStorage.removeItem(guardado); else sessionStorage.setItem(guardado, JSON.stringify(nuevo)); } catch { /* sin almacenamiento */ }
     clave.current = crypto.randomUUID();
   }
   function teclear(e: React.KeyboardEvent<HTMLInputElement>, i: number) {
@@ -58,7 +76,7 @@ export function Arqueo({ datos, historial }: { datos: Datos; historial: Historia
   }
   const guardar = () => {
     if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
-    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant))));
+    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant)), () => { try { sessionStorage.removeItem(guardado); } catch { /* sin almacenamiento */ } }));
   };
   const cerrar = () => {
     if (!conteo) return;

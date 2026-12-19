@@ -40,7 +40,7 @@ export const ETIQUETA_ESTADO: Record<string, string> = { cerrado: "Cerrado", pen
 
 // Motivo de una anulación: lo mismo que exige la base (3 a 300 letras); devuelve el texto limpio o el mensaje.
 export function motivoAnulacion(texto: string): { ok: true; motivo: string } | { ok: false; error: string } {
-  const m = texto.trim();
+  const m = texto.trim().replace(/\s+/g, " "); // Enter o tabulador dentro del motivo no son caracteres válidos para la base
   if (m.length < 3) return { ok: false, error: "Escribe el motivo de la anulación (al menos 3 letras)." };
   if (m.length > 300) return { ok: false, error: "El motivo admite hasta 300 caracteres." };
   return { ok: true, motivo: m };

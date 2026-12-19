@@ -31,6 +31,8 @@ test("textoDiferencia dice faltan, sobran o cuadra", () => {
 
 test("motivoAnulacion pide al menos 3 letras y recorta", () => {
   assert.deepEqual(motivoAnulacion("  error de semana "), { ok: true, motivo: "error de semana" });
+  assert.deepEqual(motivoAnulacion("error\n de\t semana\r\n"), { ok: true, motivo: "error de semana" });
   assert.equal(motivoAnulacion("ab").ok, false);
+  assert.equal(motivoAnulacion(" a \n\n ").ok, false);
   assert.equal(motivoAnulacion("x".repeat(301)).ok, false);
 });
