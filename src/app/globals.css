@@ -274,7 +274,7 @@ select.input { appearance: auto; }
 .cfg-opciones li { padding: 10px 12px; min-height: 44px; display: flex; gap: 8px; align-items: center; cursor: pointer; border-top: 1px solid var(--color-rule); }
 .cfg-opciones li:first-child { border-top: 0; }
 .cfg-opciones li[aria-selected="true"] { background: var(--color-accent-weak); box-shadow: inset 4px 0 0 var(--color-accent); }
-.cfg-modos { border: 0; padding: 0; margin: 0; min-width: 0; }
+.cfg-modos { border: 0; padding: 0; margin: 0; min-width: 0; gap: 0; }
 .cfg-modos legend { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); padding: 0 0 6px; }
 .cfg-modos label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
 .cfg-modos input { width: 20px; height: 20px; accent-color: var(--color-ink); }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Campo } from "@/components/campo";
-import { FormAccion } from "@/components/form-accion";
+import { ErrorCampo, FormAccion } from "@/components/form-accion";
 import type { Estado } from "@/lib/accion";
 import { parsearMonto } from "@/lib/dinero";
 import { Reparto, cuadra, type FondoOpcion } from "./reparto";
@@ -24,7 +24,7 @@ export function FormPrecio({ accion, concepto, precioInicial, hoy, fondos, repar
       <Campo id="desde-precio" name="desde" type="date" etiqueta="Rige desde" required defaultValue={hoy} ayuda="Puede ser una fecha futura." />
       {pideConfirmar && (
         <div className="field cfg-confirma"><label><input type="checkbox" name="confirmo" value="si" /> Confirmo el cambio de precio</label>
-          <span className="hint">Este concepto es de precio estable.</span></div>
+          <span className="hint">Este concepto es de precio estable.</span><ErrorCampo name="confirmo" /></div>
       )}
       {fondos && <div className="frm-todo"><Reparto fondos={fondos} valores={rep} onCambio={(c, v) => setRep((r) => ({ ...r, [c]: v }))} objetivo={objetivo && objetivo > 0 ? objetivo : null} /></div>}
     </FormAccion>

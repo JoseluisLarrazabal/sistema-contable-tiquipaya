@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Campo } from "@/components/campo";
-import { FormAccion } from "@/components/form-accion";
+import { ErrorCampo, FormAccion } from "@/components/form-accion";
 import type { Rol } from "@/lib/menu";
 import { agruparReglas, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, type Concepto } from "@/lib/conceptos";
 import { formatearFecha } from "@/lib/buscar";
@@ -36,12 +36,14 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
               <select id="naturaleza" name="naturaleza" className="input" defaultValue={c?.naturaleza ?? "ingreso_libre"}>
                 {Object.entries(NATURALEZAS).map(([k, v]) => <option key={k} value={k}>{v.etiqueta}</option>)}
               </select>
+              <ErrorCampo name="naturaleza" />
             </div>
             <div className="field">
               <label htmlFor="serie">Serie de los recibos</label>
               <select id="serie" name="serie" className="input" defaultValue={c?.serie ?? opcionesSerie[0].codigo}>
                 {opcionesSerie.map((s) => <option key={s.codigo} value={s.codigo}>{s.codigo} · {s.nombre}</option>)}
               </select>
+              <ErrorCampo name="serie" />
             </div>
             <div className="field">
               <label htmlFor="cobro">Cómo se cobra</label>
@@ -49,6 +51,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
                 <option value="precio">Precio fijo (tarifa)</option>
                 <option value="libre">Importe libre</option>
               </select>
+              <ErrorCampo name="cobro" />
             </div>
             <div className="field">
               <label htmlFor="fondo">Fondo habitual (opcional)</label>
@@ -60,7 +63,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
             <div className="field cfg-confirma"><label><input type="checkbox" name="activo" value="si" defaultChecked={c?.activo ?? true} /> Activo (se puede cobrar)</label></div>
             <div className="field cfg-confirma"><label><input type="checkbox" name="exige_persona" value="si" defaultChecked={c?.exige_persona} /> Pedir el socio o persona en cada operación</label></div>
             <div className="field cfg-confirma"><label><input type="checkbox" name="ventanilla" value="si" defaultChecked={c?.roles_habilitados.includes("AUX")} /> Se cobra en ventanilla</label>
-              <span className="hint">Solo ingresos y materiales con precio fijo.</span></div>
+              <span className="hint">Solo ingresos y materiales con precio fijo.</span><ErrorCampo name="ventanilla" /></div>
             <div className="field cfg-confirma"><label><input type="checkbox" name="estable" value="si" defaultChecked={c?.precio_estable} /> Precio estable</label>
               <span className="hint">Cambiar su precio pide una confirmación aparte.</span></div>
           </FormAccion>
@@ -148,6 +151,7 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
                 <option value="">{c.uso ? "Quitar el uso" : "Ninguno"}</option>
                 {usosPosibles.map(([k, u]) => <option key={k} value={k}>{u.etiqueta}</option>)}
               </select>
+              <ErrorCampo name="uso" />
               <span className="hint">{c.uso ? `Hoy es el concepto de «${USOS[c.uso]?.etiqueta ?? c.uso}».` : "Si otro concepto ya tiene el uso, lo pierde."}</span>
             </div>
           </FormAccion>
