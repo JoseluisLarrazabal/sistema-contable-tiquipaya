@@ -5,7 +5,8 @@ import { CsvInvalido, leerCsv } from "./csv.ts";
 export const MAX_BYTES = 400 * 1024; // el cuerpo de una Server Action admite 1 MB por defecto: sobra margen para el resto del formulario
 export const MAX_FILAS = 2000; // el mismo tope que importar_plan_cuentas
 const MAX_CELDA = 200;
-const MAX_ERRORES = 200;
+const MAX_ERRORES = 200; // los que se muestran
+const TOPE_ERRORES = 1000; // con tantos errores de forma se deja de leer: el archivo no está listo y no se manda a la base
 
 export const COLUMNAS = ["codigo", "nombre", "naturaleza", "clase", "imputable", "requiere_auxiliar", "moneda", "rubro_eeff", "padre", "nivel", "activa"];
 const OBLIGATORIAS = ["codigo", "nombre", "naturaleza", "clase", "imputable"];
@@ -13,36 +14,46 @@ const BOOLEANAS = ["imputable", "requiere_auxiliar", "activa"];
 const SI = ["true", "verdadero", "si", "sí", "1"], NO = ["false", "falso", "no", "0"]; // Excel en español escribe VERDADERO/FALSO
 
 export type FilaPlan = Record<string, string | boolean | number>;
-export type Lectura = { filas: FilaPlan[]; origen: number[]; errores: string[] };
+// total: cuántos errores hay de verdad (errores trae solo los primeros); parcial: se dejó de contar al llegar al tope.
+export type Lectura = { filas: FilaPlan[]; origen: number[]; errores: string[]; total: number; parcial: boolean };
 
 export class ArchivoInvalido extends Error {}
 
 // origen[i] es el número de fila en la hoja (1 = encabezado) de filas[i]: la base numera desde 1 sobre lo que recibe, la persona ve la hoja.
 export function leerPlan(texto: string): Lectura {
   let reg: string[][];
+  let base = 0;
   try {
-    reg = leerCsv(texto);
+    // Excel con la línea «sep=;» arriba (la pone para abrir en columnas): no es parte del plan.
+    const sinSep = texto.replace(/^\uFEFF?sep=.[ \t]*(\r\n|\n|\r)/i, "");
+    if (sinSep !== texto) base = 1; // la hoja de Excel mostraría esa línea como fila 1
+    reg = leerCsv(sinSep);
   } catch (e) {
-    if (e instanceof CsvInvalido) throw new ArchivoInvalido(`Fila ${e.fila}: ${e.message}. Revisa las comillas de esa fila.`);
+    if (e instanceof CsvInvalido) throw new ArchivoInvalido(`Fila ${e.fila + base}: ${e.message}. Revisa las comillas de esa fila.`);
     throw e;
   }
   if (reg.length === 0) throw new ArchivoInvalido("El archivo está vacío.");
   const cab = reg[0].map((c) => c.trim().toLowerCase());
+  // Columnas vacías al final (Excel las arrastra: «;;;;»): se ignoran en el encabezado y en las filas, mientras estén vacías.
+  while (cab.length && cab[cab.length - 1] === "") cab.pop();
   const errores: string[] = [];
-  const mal = (fila: number, m: string) => { if (errores.length < MAX_ERRORES) errores.push(`Fila ${fila}: ${m}`); };
+  let total = 0;
+  const mal = (fila: number, m: string) => { total++; if (errores.length < MAX_ERRORES) errores.push(`Fila ${fila}: ${m}`); };
   cab.forEach((c, i) => {
-    if (!COLUMNAS.includes(c)) mal(1, `columna desconocida «${c.slice(0, 40)}». Usa las columnas de la plantilla.`);
-    else if (cab.indexOf(c) !== i) mal(1, `la columna «${c}» está repetida.`);
+    if (!COLUMNAS.includes(c)) mal(1 + base, `columna desconocida «${c.slice(0, 40)}». Usa las columnas de la plantilla.`);
+    else if (cab.indexOf(c) !== i) mal(1 + base, `la columna «${c}» está repetida.`);
   });
-  for (const c of OBLIGATORIAS) if (!cab.includes(c)) mal(1, `falta la columna «${c}».`);
-  if (errores.length) return { filas: [], origen: [], errores };
+  for (const c of OBLIGATORIAS) if (!cab.includes(c)) mal(1 + base, `falta la columna «${c}».`);
+  if (total) return { filas: [], origen: [], errores, total, parcial: false };
   if (reg.length - 1 > MAX_FILAS) throw new ArchivoInvalido(`El archivo tiene más de ${MAX_FILAS} filas: divídelo.`);
 
   const filas: FilaPlan[] = [], origen: number[] = [];
-  reg.slice(1).forEach((celdas, k) => {
-    const n = k + 2;
-    if (celdas.every((c) => c.trim() === "")) return; // fila en blanco (Excel arrastra `;;;;`)
-    if (celdas.length !== cab.length) return mal(n, `tiene ${celdas.length} columnas y el encabezado ${cab.length}. Puede haber un separador o unas comillas de más.`);
+  for (let k = 1; k < reg.length && total < TOPE_ERRORES; k++) {
+    const celdas = reg[k].slice();
+    const n = k + 1 + base;
+    if (celdas.every((c) => c.trim() === "")) continue; // fila en blanco (Excel arrastra `;;;;`)
+    while (celdas.length > cab.length && celdas[celdas.length - 1].trim() === "") celdas.pop();
+    if (celdas.length !== cab.length) { mal(n, `tiene ${celdas.length} columnas y el encabezado ${cab.length}. Puede haber un separador o unas comillas de más.`); continue; }
     const fila: FilaPlan = {};
     let bien = true;
     cab.forEach((col, i) => {
@@ -65,13 +76,14 @@ export function leerPlan(texto: string): Lectura {
       } else fila[col] = col === "naturaleza" || col === "clase" ? v.toLowerCase() : col === "moneda" ? v.toUpperCase() : v;
     });
     if (bien) { filas.push(fila); origen.push(n); }
-  });
-  if (!errores.length && filas.length === 0) mal(1, "no hay ninguna cuenta debajo del encabezado.");
-  return { filas, origen, errores };
+  }
+  if (!total && filas.length === 0) mal(1 + base, "no hay ninguna cuenta debajo del encabezado.");
+  return { filas, origen, errores, total, parcial: total >= TOPE_ERRORES };
 }
 
 // Plantilla con cuentas ficticias: un plan mínimo y completo (cada grupo con su cuenta de movimiento), con punto y coma y BOM para que Excel en español la abra en columnas.
 const PLANTILLA_FILAS = [
+  "sep=;", // Excel la usa para abrir en columnas sea cual sea su configuración regional; leerPlan la ignora
   COLUMNAS.join(";"),
   "1;ACTIVO;deudora;activo;false;false;BOB;;;1;true",
   "11;Activo corriente;deudora;activo;false;false;BOB;;1;2;true",

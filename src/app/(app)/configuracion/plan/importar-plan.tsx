@@ -31,6 +31,7 @@ export function ImportarPlan({ borradores }: { borradores: Borrador[] }) {
     const datos = new FormData();
     datos.set("plan", plan);
     datos.set("archivo", archivo);
+    datos.set("vistas", String(b?.cuentas ?? 0)); // cuántas cuentas tenía el borrador al abrir la pantalla: la base rechaza si otra persona lo cambió
     empezar(async () => {
       let r: Estado;
       try {
@@ -53,21 +54,21 @@ export function ImportarPlan({ borradores }: { borradores: Borrador[] }) {
       <div className="frm-campos">
         <div className="field">
           <label htmlFor={`${id}p`}>Plan en borrador</label>
-          <select id={`${id}p`} name="plan" className="input" required value={plan} onChange={(e) => { setPlan(e.target.value); cambio(); }}>
+          <select id={`${id}p`} name="plan" className="input" required disabled={pendiente} value={plan} onChange={(e) => { setPlan(e.target.value); cambio(); }}>
             <option value="" disabled>{borradores.length ? "Elige…" : "Primero crea un plan en borrador"}</option>
             {borradores.map((x) => <option key={x.id} value={x.id}>{x.etiqueta}</option>)}
           </select>
         </div>
         <div className="field">
           <label htmlFor={`${id}f`}>Archivo CSV</label>
-          <input ref={entrada} id={`${id}f`} name="archivo" type="file" accept=".csv,text/csv" className="input" required aria-describedby={`${id}a`}
+          <input ref={entrada} id={`${id}f`} name="archivo" type="file" accept=".csv,text/csv" className="input" required disabled={pendiente} aria-describedby={`${id}a`}
             onChange={(e) => { setArchivo(e.target.files?.[0] ?? null); cambio(); }} />
           <span id={`${id}a`} className="hint">En Excel: Guardar como → CSV UTF-8. Hasta {MAX_BYTES / 1024} KB y 2000 filas.</span>
         </div>
       </div>
       {revisado && reemplaza && (
         <div className="field cfg-confirma">
-          <label><input type="checkbox" checked={confirma} onChange={(e) => setConfirma(e.target.checked)} /> Confirmo: reemplazar las {b.cuentas} cuentas que ya tiene este borrador.</label>
+          <label><input type="checkbox" checked={confirma} disabled={pendiente} onChange={(e) => setConfirma(e.target.checked)} /><span>Confirmo: reemplazar las {b.cuentas} cuentas que ya tiene este borrador.</span></label>
         </div>
       )}
       <div className="frm-pie">

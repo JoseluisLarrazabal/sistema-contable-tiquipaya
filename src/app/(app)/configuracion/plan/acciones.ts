@@ -1,6 +1,9 @@
 "use server";
 
 import { ConDetalle, crearAccion } from "@/lib/accion";
+import { exigirRol } from "@/lib/sesion";
+import { crearCliente } from "@/lib/supabase/server";
+import { mensajeDeError } from "@/lib/errores";
 import { formatearFecha } from "@/lib/buscar";
 import { codigo, Invalida, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
 import { ArchivoInvalido, leerPlan, MAX_BYTES } from "@/lib/plan-csv";
@@ -18,6 +21,8 @@ type FilaError = { fila: number; codigo: string | null; error: string };
 // Revisar y aplicar leen el mismo archivo y llaman a la misma RPC; solo cambia p_aplicar. Al aplicar, la base vuelve a validar todo.
 async function importar(f: FormData, rpc: (n: string, a: Record<string, unknown>) => Promise<unknown>, aplicar: boolean) {
   const plan = uuid(f, "plan");
+  const vistas = Number(f.get("vistas"));
+  if (!Number.isInteger(vistas) || vistas < 0 || vistas > 100000) throw new Invalida("Recarga la página e intenta de nuevo.");
   const archivo = f.get("archivo");
   if (!(archivo instanceof File) || archivo.size === 0) throw new Invalida("Elige el archivo CSV del plan.");
   if (/\.xlsx?$/i.test(archivo.name)) throw new Invalida("Eso es un archivo de Excel. En Excel usa «Guardar como» y elige «CSV UTF-8 (delimitado por comas)».");
@@ -32,9 +37,13 @@ async function importar(f: FormData, rpc: (n: string, a: Record<string, unknown>
     throw e;
   }
   const mostrar = (l: string[], total: number) => (l.length > MOSTRAR ? [...l.slice(0, MOSTRAR), `…y ${total - MOSTRAR} más.`] : l);
-  if (lectura.errores.length) throw new ConDetalle(`El archivo tiene ${lectura.errores.length} errores de forma. Corrígelos y vuelve a revisar: después se comprueban las reglas del plan (padres, clases, duplicados). No se guardó nada.`, mostrar(lectura.errores, lectura.errores.length));
+  if (lectura.total) {
+    const n = lectura.parcial ? `${lectura.total} o más` : String(lectura.total);
+    throw new ConDetalle(`El archivo tiene ${n} errores de forma. Corrígelos y vuelve a revisar: después se comprueban las reglas del plan (padres, clases, duplicados). No se guardó nada.`, mostrar(lectura.errores, lectura.total));
+  }
 
-  const err = (await rpc("importar_plan_cuentas", { p_plan_id: plan, p_filas: lectura.filas, p_aplicar: aplicar })) as FilaError[];
+  // La base compara, en la misma transacción que reemplaza, las cuentas que había cuando la persona abrió la pantalla con las que hay ahora.
+  const err = (await rpc("importar_plan_cuentas_si", { p_plan_id: plan, p_filas: lectura.filas, p_aplicar: aplicar, p_cuentas_vistas: vistas })) as FilaError[];
   if (err.length) {
     const lineas = err.map((e) => `Fila ${lectura.origen[e.fila - 1] ?? e.fila}${e.codigo ? ` · cuenta ${e.codigo}` : ""}: ${e.error}`);
     // La API devuelve como máximo 1000 filas: con más, el total real puede ser mayor.
@@ -49,16 +58,41 @@ export const revisarPlan = accion(async (f, rpc) => ({ ok: `Revisión sin errore
 export const aplicarPlan = accion(async (f, rpc) => ({ ok: `Importado: ${await importar(f, rpc, true)} Ya puedes activar el plan.` }));
 
 type SinResolver = { reglas: { concepto: string; sentido: string; moneda: string | null; cuenta: string }[]; cajas: { caja: string; cuenta: string }[] };
+const lineasSinResolver = (r: SinResolver) => [
+  ...r.reglas.map((x) => `Concepto ${x.concepto} (${x.sentido}${x.moneda ? `, ${x.moneda}` : ""}): la cuenta ${x.cuenta} no sirve en este plan.`),
+  ...r.cajas.map((x) => `Caja ${x.caja}: la cuenta ${x.cuenta} no sirve en este plan.`),
+];
+
+// Lo que quedaría sin resolver al activar este plan, para mostrarlo ANTES de confirmar. Solo lectura (la base lo calcula con las reglas y cajas de hoy).
+export async function pendientesDelPlan(plan: string): Promise<{ pendientes: string[] } | { error: string }> {
+  await exigirRol("CON", "ADM");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(plan)) return { error: "Plan no válido." };
+  const { data, error } = await (await crearCliente()).rpc("sin_resolver_plan", { p_plan_id: plan });
+  if (error) return { error: error.code ? mensajeDeError(error).mensaje : "No se pudo comprobar. Intenta de nuevo." };
+  return { pendientes: lineasSinResolver(data as SinResolver) };
+}
 
 export const activarPlan = accion(async (f, rpc) => {
   const { plan, desde } = vigenciaPlan(f, "plan", "desde");
+  // Se vuelve a calcular aquí: la confirmación aparte es obligatoria aunque alguien llame la acción sin pasar por la pantalla.
+  const antes = lineasSinResolver((await rpc("sin_resolver_plan", { p_plan_id: plan })) as SinResolver);
+  if (antes.length && f.get("entiendo") !== plan) {
+    throw new ConDetalle(`Reglas o cajas que no encuentran su cuenta en este plan: ${antes.length}. Marca que lo entiendes para activarlo igual, o corrígelas antes.`, antes);
+  }
   const r = (await rpc("activar_plan", { p_plan_id: plan, p_vigente_desde: desde })) as SinResolver;
-  const reglas = r.reglas.map((x) => `Concepto ${x.concepto} (${x.sentido}${x.moneda ? `, ${x.moneda}` : ""}): la cuenta ${x.cuenta} no sirve en este plan.`);
-  const cajas = r.cajas.map((x) => `Caja ${x.caja}: la cuenta ${x.cuenta} no sirve en este plan.`);
   const base = `Plan activado: rige desde el ${formatearFecha(desde)}.`;
-  if (!reglas.length && !cajas.length) return { ok: `${base} Todas las reglas contables y las cajas encuentran su cuenta.` };
+  const lineas = lineasSinResolver(r);
+  if (!lineas.length) return { ok: `${base} Todas las reglas contables y las cajas encuentran su cuenta.` };
   return {
-    ok: `${base} Quedan ${reglas.length + cajas.length} sin resolver: no existen en el plan, no son de movimiento o están inactivas. Corrígelos antes de cobrar.`,
-    detalle: [...reglas, ...cajas],
+    ok: `${base} Quedan ${lineas.length} sin resolver: los cobros con esos conceptos o cajas se registran, pero su asiento contable queda pendiente (y el periodo no se puede cerrar) hasta corregirlos o volver el plan a borrador.`,
+    detalle: lineas,
   };
+});
+
+export const desactivarPlan = accion(async (f, rpc) => {
+  const plan = uuid(f, "plan");
+  const motivo = texto(f, "motivo", "Motivo", 200, true);
+  if (f.get("confirmo") !== plan) throw new Invalida("Confirma que quieres volver este plan a borrador.");
+  await rpc("desactivar_plan", { p_plan_id: plan, p_motivo: motivo });
+  return { ok: "El plan volvió a borrador. Puedes corregirlo, importar cuentas de nuevo y activarlo." };
 });

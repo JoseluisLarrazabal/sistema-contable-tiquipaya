@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { ArchivoInvalido, COLUMNAS, leerPlan, MAX_FILAS, PLANTILLA } from "./plan-csv.ts";
 
 const CAB = COLUMNAS.join(",");
@@ -59,9 +58,27 @@ test("la plantilla descargable se lee sin errores", () => {
   assert.equal(r.filas.length, 13);
 });
 
-// El plan modelo contiene nombres propios y no viaja con la aplicación; si el repo lo trae (docs/), se prueba contra él.
-test("el plan modelo de docs/ (393 filas, con comas y comillas) se lee completo", { skip: !process.env.PLAN_MODELO }, () => {
-  const r = leerPlan(readFileSync(process.env.PLAN_MODELO!, "utf8"));
+// Forma de un plan real exportado por Excel en español (comas dentro de comillas, "" escapadas, VERDADERO/FALSO, CRLF, columnas vacías arrastradas), con cuentas ficticias.
+const EXCEL = [
+  "sep=;",
+  "codigo;nombre;naturaleza;clase;imputable;requiere_auxiliar;moneda;rubro_eeff;padre;nivel;activa;;",
+  '1;"ACTIVO, total";deudora;activo;FALSO;FALSO;BOB;;;1;VERDADERO;;',
+  '11;"Caja ""chica"", ejemplo";deudora;activo;VERDADERO;FALSO;BOB;;1;2;VERDADERO;;',
+  ";;;;;;;;;;;;",
+].join("\r\n");
+test("un CSV de Excel con «sep=;», columnas vacías al final, comillas y VERDADERO/FALSO se lee completo", () => {
+  const r = leerPlan(EXCEL);
   assert.deepEqual(r.errores, []);
-  assert.equal(r.filas.length, 393);
+  assert.equal(r.filas.length, 2);
+  assert.equal(r.filas[0].nombre, "ACTIVO, total");
+  assert.equal(r.filas[1].nombre, 'Caja "chica", ejemplo');
+  assert.deepEqual(r.origen, [3, 4]);
+});
+
+test("con miles de errores se deja de leer: total real hasta el tope y solo se muestran los primeros", () => {
+  const malas = Array.from({ length: 1500 }, (_, i) => `${i};x;rara;activo;quizás`).join("\n");
+  const r = leerPlan("codigo;nombre;naturaleza;clase;imputable\n" + malas);
+  assert.ok(r.parcial);
+  assert.ok(r.total >= 1000 && r.total < 1500);
+  assert.equal(r.errores.length, 200);
 });

@@ -1,8 +1,9 @@
+import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
-import { activarPlan, crearPlan } from "./acciones";
+import { activarPlan, crearPlan, desactivarPlan } from "./acciones";
 import { planes, type Plan } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 import { CamposActivar } from "./campos-activar";
@@ -24,9 +25,12 @@ async function PlanDeCuentas() {
   const lista = await planes();
   const vigente = lista.find((p) => p.estado === "vigente");
   const borradores = lista.filter((p) => p.estado === "borrador");
+  // Solo el último plan activo (el de mayor vigencia) puede volver a borrador; la base lo exige y rechaza si algún asiento lo usa.
+  const ultimo = lista.filter((p) => p.vigente_desde).sort((a, b) => b.vigente_desde!.localeCompare(a.vigente_desde!))[0];
   const mes = `${hoyIso().slice(0, 7)}-01`;
   return (
     <>
+      <AvisoPagina />
       <p role="status" className="cfg-resumen">
         {vigente ? <>Plan activo: <b>{vigente.nombre}</b> ({vigente.codigo}), desde el {formatearFecha(vigente.vigente_desde!)}, con {vigente.cuentas} cuentas.</>
           : "Ningún plan está activo todavía: sin él no se puede cobrar."}
@@ -41,7 +45,7 @@ async function PlanDeCuentas() {
       <h2 className="sec">2. Importar sus cuentas</h2>
       <div className="caja">
         <p className="hint">
-          Archivo CSV con el mismo orden de columnas que la plantilla; separador coma o punto y coma. Primero se revisa (no guarda nada) y después se aplica.{" "}
+          Archivo CSV con las mismas columnas que la plantilla (el orden no importa); separador coma o punto y coma. Primero se revisa (no guarda nada) y después se aplica.{" "}
           <a href="/configuracion/plan/plantilla" download>Descargar plantilla con cuentas de ejemplo</a>
         </p>
         <ImportarPlan borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.cuentas} cuentas)`, cuentas: p.cuentas }))} />
@@ -52,6 +56,21 @@ async function PlanDeCuentas() {
           <CamposActivar borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.imputables} de movimiento)` }))} desdeInicial={mes} />
         </FormAccion>
       </div>
+      {ultimo && (
+        <>
+          <h2 className="sec">4. Volver a borrador</h2>
+          <div className="caja">
+            <p className="hint">Si activaste un plan por error, el último plan activo puede volver a borrador (la base lo impide si ya hay asientos con él). Queda registrado con su motivo.</p>
+            <FormAccion accion={desactivarPlan} boton="Volver a borrador" aviso>
+              <input type="hidden" name="plan" value={ultimo.id} />
+              <Campo id="plan-motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={`Plan ${ultimo.codigo} · ${ultimo.nombre}, ${ESTADO(ultimo).toLowerCase()}.`} />
+              <div className="field cfg-confirma">
+                <label><input type="checkbox" name="confirmo" value={ultimo.id} required /><span>Confirmo: volver {ultimo.codigo} a borrador.</span></label>
+              </div>
+            </FormAccion>
+          </div>
+        </>
+      )}
       <h2 className="sec">Planes</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay planes.</p> : (
         <Tabla etiqueta="Planes de cuentas">
