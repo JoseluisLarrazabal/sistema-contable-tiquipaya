@@ -433,8 +433,8 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
       <div className="eg-lista">
         <div className="sec-head"><h2 id="eg-hoy" className="sec">Egresos de hoy</h2></div>
         {!leido && (
-          <p className="warn-txt" role="alert"><Icono nombre="triangle-alert" />Lista sin actualizar: los saldos y los egresos de hoy pueden estar desfasados.{" "}
-            <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></p>
+          <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: los saldos y los egresos de hoy pueden estar desfasados.{" "}
+            <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></span></p>
         )}
         {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Egresos de hoy">
