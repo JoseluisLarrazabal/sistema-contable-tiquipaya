@@ -504,6 +504,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 
 /* arqueo (ARQ-01 a 05) */
 .arq { display: grid; gap: 16px; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; max-width: 1280px; }
+.arq .sec-head { flex-wrap: wrap; }
 .cajas-arq { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
 .arq-tabla th[scope="row"] { font-weight: 600; font-size: 15px; color: var(--color-ink); border-bottom: 1px solid var(--color-rule); padding: 3px 10px; }
 .arq-tabla td { padding: 3px 10px; }
