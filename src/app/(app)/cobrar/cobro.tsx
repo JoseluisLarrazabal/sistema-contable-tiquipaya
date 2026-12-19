@@ -8,6 +8,7 @@ import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } fr
 import { alternar, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, type Semana } from "@/lib/semanas";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
+import { AnularRecibos } from "@/components/anular-recibos";
 import { DialogoAjuste, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { cobrarHojas, imprimirRecibos, semanasDeVehiculo, ultimosCobros, type Cobro, type DatosSemanas, type Reciente } from "./acciones";
 
@@ -18,7 +19,7 @@ type Falla = { texto: string; sesion?: boolean };
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 
-export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
+export function Cobro({ elegida, puedeAnular, alNuevo, alOcupado }: { elegida: Fila | null; puedeAnular: boolean; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
   const vehiculo = elegida?.vehiculo_id ?? null;
   const baja = !!elegida?.baja_fecha;
   const [carga, setCarga] = useState<Carga>(vehiculo ? "cargando" : "ok");
@@ -36,6 +37,7 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
   const [imprimiendo, setImprimiendo] = useState(false);
   const [errImp, setErrImp] = useState("");
   const [ajusteAbierto, setAjusteAbierto] = useState(false);
+  const [anular, setAnular] = useState<string | null>(null); // grupo del cobro que se anula
   const [ajuste, guardarAjuste] = useAjuste();
   const clave = useRef<string | null>(null); // una por cobro pretendido: se conserva en los reintentos y se renueva si cambia lo cobrado
   const enVuelo = useRef(false);
@@ -348,7 +350,7 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
         {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Últimos cobros del turno">
           <table className="tbl" aria-labelledby="ult-cobros">
-            <thead><tr><th scope="col">Hora</th><th scope="col">Cliente</th><th scope="col" className="col-rec">Recibos</th><th scope="col" className="num">Total Bs</th><th scope="col"><span className="sr-only">Reimprimir</span></th></tr></thead>
+            <thead><tr><th scope="col">Hora</th><th scope="col">Cliente</th><th scope="col" className="col-rec">Recibos</th><th scope="col" className="num">Total Bs</th><th scope="col"><span className="sr-only">Reimprimir{puedeAnular ? " o anular" : ""}</span></th></tr></thead>
             <tbody>
               {recientes === null ? <tr><td colSpan={5} className="vacio">Cargando…</td></tr>
                 : recientes.length === 0 ? <tr><td colSpan={5} className="vacio">Todavía no cobraste nada hoy.</td></tr>
@@ -359,7 +361,8 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
                       {r.anulado && <span className="tag-void">Anulado</span>}{r.parcial && <span className="tag-void">Anulado en parte</span>}</td>
                     <td className="col-rec num">{r.recibos.join(", ")}</td>
                     <td className="num">{formatearMonto(Math.round(r.total * 100))}</td>
-                    <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo })}>Reimprimir</button></td>
+                    <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo })}>Reimprimir</button>
+                      {puedeAnular && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.recibos.join(", ")}`} onClick={() => setAnular(r.grupo)}>Anular</button></>}</td>
                   </tr>
                 ))}
             </tbody>
@@ -435,6 +438,7 @@ export function Cobro({ elegida, alNuevo, alOcupado }: { elegida: Fila | null; a
           </>
         )}
       </aside>
+      {puedeAnular && <AnularRecibos destino={anular ? { grupo: anular } : null} alCerrar={() => setAnular(null)} alAnular={() => void Promise.all([cargarRecientes(), cargarSemanas("despues")])} />}
       {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
       <DialogoAjuste key={`${ajuste.x}/${ajuste.y}/${ajusteAbierto}`} abierto={ajusteAbierto} alCerrar={() => setAjusteAbierto(false)} ajuste={ajuste} alGuardar={guardarAjuste} />
     </>

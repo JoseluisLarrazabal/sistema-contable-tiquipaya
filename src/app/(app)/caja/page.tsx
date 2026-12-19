@@ -6,6 +6,7 @@ import { crearCliente } from "@/lib/supabase/server";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { formatearPlaca, formatearFecha } from "@/lib/buscar";
 import { Icono } from "@/components/icono";
+import { AnularMovimiento } from "@/components/anular-movimiento";
 
 export const metadata = { title: "Cajas y arqueo" };
 
@@ -67,6 +68,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
           {elegida && <input type="hidden" name="caja" value={elegida.caja_id} />}
           <button type="submit" className="btn">Ver</button>
         </form>
+        <Link href={elegida ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className="btn btn-primary">Hacer arqueo</Link>
       </div>
 
       {fechaMala && <p className="err" role="alert"><Icono nombre="circle-alert" />La fecha «{pedida}» no es válida o es futura; se muestra hoy.</p>}
@@ -103,10 +105,10 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
               {!errMovs && <div className="recent" tabIndex={0} role="region" aria-label="Movimientos de la caja">
                 <table className="tbl" aria-labelledby="movs">
                   <thead>
-                    <tr>{["Hora", "Recibo", "Concepto", "Placa", "Titular"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="num">Entrada</th><th scope="col" className="num">Salida</th><th scope="col">Usuario</th></tr>
+                    <tr>{["Hora", "Recibo", "Concepto", "Placa", "Titular"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="num">Entrada</th><th scope="col" className="num">Salida</th><th scope="col">Usuario</th><th scope="col"><span className="sr">Anular</span></th></tr>
                   </thead>
                   <tbody>
-                    {filas.length === 0 && <tr><td className="vacio" colSpan={8}>Sin movimientos en esta fecha.</td></tr>}
+                    {filas.length === 0 && <tr><td className="vacio" colSpan={9}>Sin movimientos en esta fecha.</td></tr>}
                     {filas.map((m) => (
                       <tr key={m.operacion_id} className={m.anulada ? "void" : undefined}>
                         <td className="num">{m.hora}</td>
@@ -121,6 +123,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                         <td className="num">{m.entrada == null ? <><span aria-hidden="true">—</span><span className="sr">sin entrada</span></> : celda(m.entrada)}</td>
                         <td className="num">{m.salida == null ? <><span aria-hidden="true">—</span><span className="sr">sin salida</span></> : celda(m.salida)}</td>
                         <td className="cut">{m.usuario}</td>
+                        <td>{!m.anulada && !m.es_anulacion && <AnularMovimiento operacion={m.operacion_id} recibo={m.recibo} />}</td>
                       </tr>
                     ))}
                   </tbody>

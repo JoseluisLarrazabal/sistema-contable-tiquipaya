@@ -1,0 +1,47 @@
+import { aCentavos, formatearMonto } from "./dinero.ts";
+
+// Lo que ve la contadora al contar. Los cortes válidos vienen de la base (arqueo_datos): aquí no se repiten.
+export const MAX_CANTIDAD = 1_000_000;
+
+export const moneda = (m: string) => (m === "USD" ? "USD" : "Bs");
+export const montoMoneda = (centavos: number, m: string) => `${moneda(m)} ${formatearMonto(centavos)}`;
+
+// «26», «26 » -> 26; vacío -> 0; cualquier otra cosa (signo, coma, letras) -> null.
+export function parsearCantidad(texto: string): number | null {
+  const t = texto.trim();
+  if (t === "") return 0;
+  if (!/^\d{1,7}$/.test(t)) return null;
+  const n = Number(t);
+  return n <= MAX_CANTIDAD ? n : null;
+}
+
+// Total contado en centavos. Una cantidad inválida cuenta como cero (la pantalla la marca aparte).
+export function totalContado(cortes: number[], cantidades: string[]): number {
+  return cortes.reduce((s, c, i) => s + aCentavos(c) * (parsearCantidad(cantidades[i] ?? "") ?? 0), 0);
+}
+
+// Objeto para registrar_conteo: {"200": 3, "0.5": 2}. Solo cortes con cantidad.
+export function armarCortes(cortes: number[], cantidades: string[]): Record<string, number> {
+  const o: Record<string, number> = {};
+  cortes.forEach((c, i) => {
+    const n = parsearCantidad(cantidades[i] ?? "") ?? 0;
+    if (n > 0) o[String(c)] = n;
+  });
+  return o;
+}
+
+// «Faltan Bs 20,00», «Sobran Bs 5,00», «La caja cuadra». La diferencia es contado - esperado.
+export function textoDiferencia(difCentavos: number, m: string): string {
+  if (difCentavos === 0) return "La caja cuadra";
+  return `${difCentavos < 0 ? "Faltan" : "Sobran"} ${montoMoneda(Math.abs(difCentavos), m)}`;
+}
+
+export const ETIQUETA_ESTADO: Record<string, string> = { cerrado: "Cerrado", pendiente: "Sin cerrar", recontado: "Recontado" };
+
+// Motivo de una anulación: lo mismo que exige la base (3 a 300 letras); devuelve el texto limpio o el mensaje.
+export function motivoAnulacion(texto: string): { ok: true; motivo: string } | { ok: false; error: string } {
+  const m = texto.trim();
+  if (m.length < 3) return { ok: false, error: "Escribe el motivo de la anulación (al menos 3 letras)." };
+  if (m.length > 300) return { ok: false, error: "El motivo admite hasta 300 caracteres." };
+  return { ok: true, motivo: m };
+}

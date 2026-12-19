@@ -14,12 +14,12 @@ export default function Page() {
 }
 
 async function Cobrar() {
-  await exigirRol("AUX", "CON", "ADM");
+  const ctx = await exigirRol("AUX", "CON", "ADM");
   return (
     <section className="view" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-vent">Cobrar hoja de ruta</h1>
       <div className="vent">
-        <Buscador />
+        <Buscador puedeAnular={ctx.rol !== "AUX"} />
       </div>
     </section>
   );
