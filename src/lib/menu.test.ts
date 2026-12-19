@@ -4,8 +4,8 @@ import { menuPara } from "./menu.ts";
 
 const nombres = (r: Parameters<typeof menuPara>[0]) => menuPara(r).map((i) => i.etiqueta);
 
-test("AUX ve solo Cobrar, Vender material y Recibos", () => {
-  assert.deepEqual(nombres("AUX"), ["Cobrar", "Vender material", "Recibos"]);
+test("AUX ve solo Cobrar, Otros ingresos, Vender material y Recibos", () => {
+  assert.deepEqual(nombres("AUX"), ["Cobrar", "Otros ingresos", "Vender material", "Recibos"]);
 });
 
 test("CON ve lo de AUX más lo contable, sin Autorizaciones", () => {
@@ -20,6 +20,6 @@ test("ADM ve todo y Autorizaciones va al final", () => {
   assert.equal(n.at(-1), "Autorizaciones");
 });
 
-test("solo Cobrar, Egresos, Cajas y arqueo, Socios y vehículos y Configuración tienen ruta", () => {
-  assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Egresos", "Cajas y arqueo", "Socios y vehículos", "Configuración"]);
+test("solo Cobrar, Otros ingresos, Egresos, Cajas y arqueo, Socios y vehículos y Configuración tienen ruta", () => {
+  assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Otros ingresos", "Egresos", "Cajas y arqueo", "Socios y vehículos", "Configuración"]);
 });

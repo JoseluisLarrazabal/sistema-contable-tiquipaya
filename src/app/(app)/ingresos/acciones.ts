@@ -1,0 +1,72 @@
+"use server";
+
+import { crearCliente } from "@/lib/supabase/server";
+import { mensajeDeError } from "@/lib/errores";
+import { validarIngreso, type EntradaIngreso } from "@/lib/ingresos-entrada";
+import type { Hecho, Previo } from "@/lib/envio-estado";
+import { UUID } from "@/lib/socios-entrada";
+import { obtenerContexto } from "@/lib/sesion";
+import { leerTodo } from "./datos";
+import type { Concepto, Fila, Fondo } from "./ingresos";
+
+export type { Previo };
+export type Ingreso = Hecho;
+// servicio = no sabemos si se registró (corte entre el servidor web y la base): la pantalla conserva la clave y pide revisar.
+export type RespuestaIngreso =
+  | { ok: true; ingreso: Ingreso }
+  | { ok: false; motivo: "duplicado"; previo: Previo }
+  | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar"; mensaje?: string; campo?: string };
+
+// Como en /egresos: un 42501 es falta de permiso solo si el servidor lo dice («tu rol no está habilitado…»); el resto es una sesión vencida o sin acceso.
+const esSesion = (c: string, mensaje?: string) => c.startsWith("PGRST30") || (c === "42501" && !/tu rol no está habilitado/.test(mensaje ?? ""));
+
+export async function registrarIngreso(clave: string, entrada: EntradaIngreso, aceptarDuplicado: boolean): Promise<RespuestaIngreso> {
+  if (!UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
+  const v = validarIngreso(entrada);
+  if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.error, campo: v.campo };
+  const supabase = await crearCliente();
+  const { data, error } = await supabase.rpc("registrar_ingreso", { p_clave: clave, p_datos: v.datos, p_aceptar_duplicado: aceptarDuplicado === true });
+  if (error) {
+    const c = error.code ?? "";
+    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    const { mensaje, esperado } = mensajeDeError(error);
+    if (!esperado) {
+      console.error(`registrar_ingreso: ${c} ${error.message}`);
+      return { ok: false, motivo: "servicio" };
+    }
+    if (error.hint === "recargar") return { ok: false, motivo: "recargar", mensaje };
+    return { ok: false, motivo: c === "42501" ? "permiso" : "negocio", mensaje };
+  }
+  const r = data as { duplicado: boolean; previo?: Previo } & Partial<Ingreso>;
+  if (r.duplicado && r.previo) return { ok: false, motivo: "duplicado", previo: r.previo };
+  return { ok: true, ingreso: { operacion_id: r.operacion_id!, serie: r.serie!, numero: r.numero!, total: r.total!, anulado: r.anulado === true } };
+}
+
+// «¿Quedó registrado el ingreso con esta clave?»: el servidor espera si el envío sigue en curso. null = no se registró.
+export type RespuestaConsulta = { ok: true; ingreso: Ingreso | null } | { ok: false; motivo: "sesion" | "servicio" };
+
+export async function consultarIngreso(clave: string): Promise<RespuestaConsulta> {
+  if (!UUID.test(clave)) return { ok: false, motivo: "servicio" };
+  const supabase = await crearCliente();
+  const { data, error } = await supabase.rpc("ingreso_por_clave", { p_clave: clave });
+  if (error) {
+    const c = error.code ?? "";
+    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    console.error(`ingreso_por_clave: ${c} ${error.message}`);
+    return { ok: false, motivo: "servicio" };
+  }
+  return { ok: true, ingreso: data ? (data as Ingreso) : null };
+}
+
+export type RespuestaLectura = { ok: true; lista: Fila[]; conceptos: Concepto[]; fondos: Fondo[] } | { ok: false; motivo: "sesion" | "servicio" };
+
+// Relee la lista, el catálogo y los fondos sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
+export async function leerIngresos(): Promise<RespuestaLectura> {
+  const ctx = await obtenerContexto();
+  if (ctx.tipo !== "ok") return { ok: false, motivo: "sesion" };
+  const supabase = await crearCliente();
+  const r = await leerTodo(supabase, ctx.rol);
+  if (r.ok) return r;
+  console.error(`leerIngresos: ${r.codigo ?? ""} ${r.mensaje}`);
+  return { ok: false, motivo: esSesion(r.codigo ?? "") ? "sesion" : "servicio" };
+}

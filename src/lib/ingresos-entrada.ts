@@ -1,0 +1,57 @@
+import { aBs, parsearMonto } from "./dinero.ts";
+import { bienFormado, colapsar, MALOS, MALOS_GLOSA, MAX_IMPORTE, MIN_IMPORTE, s } from "./egresos-entrada.ts";
+import { UUID } from "./socios-entrada.ts";
+
+// Entrada del formulario de ingresos. La misma función corre en el navegador (aviso temprano) y en el Server Action (frontera de confianza);
+// la base de datos decide el precio, el rol y el titular. Quien paga: vehículo, persona registrada o nombre; solo uno de los tres.
+export type EntradaIngreso = {
+  concepto: string;
+  cantidad: string;
+  importe: string; // el total que la persona vio: lo escrito (importe libre) o cantidad × tarifa (la pantalla lo calcula)
+  fondo: string;
+  vehiculo: string; // id, o ""
+  persona: string; // id, o ""
+  pagador: string; // nombre libre
+  glosa: string;
+  respaldo: string;
+};
+export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", importe: "", fondo: "", vehiculo: "", persona: "", pagador: "", glosa: "", respaldo: "" };
+
+export type ValidadaIngreso = { ok: true; datos: Record<string, unknown>; importe: number } | { ok: false; error: string; campo: string };
+const mal = (campo: string, error: string): ValidadaIngreso => ({ ok: false, campo, error });
+
+export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
+  const concepto = s(e.concepto).trim();
+  if (!concepto || concepto.length > 40) return mal("concepto", "Elige el concepto.");
+  const cant = s(e.cantidad).trim();
+  if (!/^\d{1,3}$/.test(cant) || Number(cant) < 1) return mal("cantidad", "La cantidad es un número entero de 1 a 999.");
+  const importe = parsearMonto(s(e.importe));
+  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 120 o 120,50.");
+  if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10: el recibo no podría escribirlo en letras.");
+  if (importe > MAX_IMPORTE) return mal("importe", "El importe no puede pasar de 999.999,99: el recibo no podría escribirlo en letras.");
+  const vehiculo = s(e.vehiculo).trim();
+  const persona = s(e.persona).trim();
+  if ((vehiculo && !UUID.test(vehiculo)) || (persona && !UUID.test(persona))) return mal("pagador", "Elige de nuevo a quien paga.");
+  const nombre = colapsar(s(e.pagador));
+  if ((vehiculo ? 1 : 0) + (persona ? 1 : 0) + (nombre ? 1 : 0) !== 1) return mal("pagador", "Indica quién paga: busca la placa o el nombre, o escribe un nombre.");
+  if (!vehiculo && !persona) {
+    if (nombre.length > 200) return mal("pagador", "El nombre admite hasta 200 caracteres.");
+    if (MALOS.test(s(e.pagador).replace(/[ \t\n\v\f\r]+/g, " ")) || !bienFormado(s(e.pagador))) return mal("pagador", "El nombre contiene caracteres no permitidos.");
+  }
+  const glosa = s(e.glosa).trim();
+  if (glosa.length > 500) return mal("glosa", "La glosa admite hasta 500 caracteres.");
+  if (MALOS_GLOSA.test(s(e.glosa)) || !bienFormado(s(e.glosa))) return mal("glosa", "La glosa contiene caracteres no permitidos.");
+  const respaldo = s(e.respaldo).trim();
+  if (respaldo.length > 200) return mal("respaldo", "El respaldo admite hasta 200 caracteres.");
+  if (MALOS.test(s(e.respaldo)) || !bienFormado(s(e.respaldo))) return mal("respaldo", "El respaldo contiene caracteres no permitidos.");
+  const fondo = s(e.fondo).trim();
+  if (fondo.length > 20) return mal("fondo", "Elige el fondo de la lista.");
+
+  // «fondo» va siempre (null = sin fondo): el servidor distingue «no elegí fondo» de «esta pantalla no conoce el fondo del concepto».
+  const datos: Record<string, unknown> = {
+    concepto, cantidad: Number(cant), importe: aBs(importe), fondo: fondo || null,
+    ...(glosa ? { glosa } : {}), ...(respaldo ? { respaldo } : {}),
+    ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : { pagador: nombre }),
+  };
+  return { ok: true, datos, importe };
+}
