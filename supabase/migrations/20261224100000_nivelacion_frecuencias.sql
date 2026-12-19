@@ -316,7 +316,7 @@ language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object('grupo', p_grupo, 'total', coalesce(sum(r.importe), 0),
     'recibos', coalesce(jsonb_agg(jsonb_build_object('operacion_id', r.id, 'serie', r.serie, 'numero', r.numero, 'uso', r.uso,
-                                                      'gestion', r.gestion, 'semana', r.semana, 'cantidad', r.cantidad, 'importe', r.importe,
+                                                      'gestion', r.gestion, 'semana', r.semana, 'cantidad', r.cantidad::int, 'importe', r.importe,
                                                       'anulado', r.anulado)
                                   order by (r.uso = 'ahorro'), r.numero), '[]'::jsonb))
   from (select o.id, o.serie, o.numero, case when h.operacion_id is not null then 'hoja' else coalesce(c.tipo, 'ahorro') end as uso,
