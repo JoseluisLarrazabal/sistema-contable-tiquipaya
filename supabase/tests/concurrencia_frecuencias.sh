@@ -107,8 +107,8 @@ q -c "insert into auth.users (id, email) values ('$ADM','frec-adm@test.local'), 
       select public.guardar_concepto('NIVEL','Nivelación','ingreso_restringido','NV',null,false,true,false,'{ADM,CON,AUX}');
       select public.guardar_concepto('FRSEM','Frecuencia semanal','ingreso_restringido','FR',null,false,true,false,'{ADM,CON,AUX}');
       select public.guardar_concepto('FRANU','Frecuencia anual','ingreso_restringido','FR',null,false,true,false,'{ADM,CON,AUX}');
-      select public.guardar_tarifa('HOJA','2020-01-01',90); select public.guardar_tarifa('NIVEL','2020-01-01',90);
-      select public.guardar_tarifa('FRSEM','2020-01-01',54); select public.guardar_tarifa('FRANU','2020-01-01',1200);
+      $(jwt $CON) select public.guardar_tarifa('HOJA','2020-01-01',90); select public.guardar_tarifa('NIVEL','2020-01-01',90);
+      select public.guardar_tarifa('FRSEM','2020-01-01',54); select public.guardar_tarifa('FRANU','2020-01-01',1200); $(jwt $ADM)
       select public.guardar_regla(c,'entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]')
         from unnest(array['HOJA','NIVEL','FRSEM','FRANU']) c;
       select public.fijar_uso_concepto('hoja','HOJA'); select public.fijar_uso_concepto('nivelacion','NIVEL');

@@ -138,7 +138,10 @@ select is(pg_temp.ok('uso_hoja'), true, 'uso hoja');
 -- nivelación y frecuencias (KAR-03, AUX-02): la nivelación es requisito; las frecuencias, aviso solo si hay vehículos de su modalidad.
 select is(pg_temp.ok('uso_nivelacion'), false, 'uso nivelación aún no');
 select public.guardar_concepto('NIVEL', 'Nivelación', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON}');
-select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
+reset role;
+insert into app.tarifa (org_id, concepto_id, vigente_desde, precio) select org_id, id, '2025-01-01', 90 from app.concepto where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'NIVEL';
+set local role authenticated;
+select pg_temp.adm();
 select public.guardar_regla('NIVEL', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 select is(pg_temp.det('uso_nivelacion'), 'El concepto NIVEL no está habilitado para la ventanilla (AUX): habilítalo en el concepto.', 'la nivelación debe poder cobrarla AUX');
