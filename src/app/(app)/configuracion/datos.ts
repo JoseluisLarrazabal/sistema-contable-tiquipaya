@@ -1,4 +1,5 @@
 import { crearCliente } from "@/lib/supabase/server";
+import type { Usuario } from "@/lib/usuarios-nucleo";
 
 // Lecturas por vistas v_* (security_invoker) y la RPC estado_configuracion. Un error de lectura llega a error.tsx.
 export type Item = { clave: string; titulo: string; ok: boolean; aviso: boolean; detalle: string; ruta: string };
@@ -31,4 +32,20 @@ export async function fondos(): Promise<Fondo[]> {
 }
 export async function lineas(): Promise<Linea[]> {
   return ok(await (await crearCliente()).from("v_lineas").select("id,codigo,nombre").order("codigo"));
+}
+
+export type Plan = { id: string; codigo: string; nombre: string; vigente_desde: string | null; estado: "borrador" | "futuro" | "vigente" | "reemplazado"; cuentas: number; imputables: number };
+
+export async function usuarios(): Promise<Usuario[]> {
+  return ok(await (await crearCliente()).rpc("listar_usuarios")) as Usuario[];
+}
+// Planes de la organización, el más reciente primero: los borradores arriba, después por vigencia.
+export async function planes(): Promise<Plan[]> {
+  const sb = await crearCliente();
+  const [p, c] = await Promise.all([
+    sb.from("v_planes").select("id,codigo,nombre,vigente_desde,estado,created_at").order("created_at", { ascending: false }),
+    sb.from("v_planes_cuentas").select("plan_id,cuentas,imputables"),
+  ]);
+  const n = new Map(ok(c as { data: { plan_id: string; cuentas: number; imputables: number }[] | null; error: { message: string } | null }).map((x) => [x.plan_id, x]));
+  return ok(p as { data: Plan[] | null; error: { message: string } | null }).map((x) => ({ ...x, cuentas: n.get(x.id)?.cuentas ?? 0, imputables: n.get(x.id)?.imputables ?? 0 }));
 }

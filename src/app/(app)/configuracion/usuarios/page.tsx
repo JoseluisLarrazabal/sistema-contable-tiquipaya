@@ -1,0 +1,98 @@
+import { FormAccion } from "@/components/form-accion";
+import { formatearFecha } from "@/lib/buscar";
+import { hayClaveServicio } from "@/lib/supabase/admin";
+import { exigirRol } from "@/lib/sesion";
+import { ROLES_USUARIO } from "@/lib/usuarios-entrada";
+import { usuarios } from "../datos";
+import { Pagina, Tabla } from "../pagina";
+import { cambiarRol, crearUsuario, desactivarUsuario, reactivarUsuario, restablecerClave } from "./acciones";
+import { CampoClave } from "./campo-clave";
+import { CamposUsuario } from "./campos-usuario";
+
+export const metadata = { title: "Usuarios" };
+
+export default function Page() {
+  return <Pagina titulo="Usuarios" hijo={Usuarios} roles={["ADM"]} />;
+}
+
+function Rol({ id, defecto }: { id: string; defecto?: string }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>Rol</label>
+      <select id={id} name="rol" className="input" required defaultValue={defecto ?? ""}>
+        {!defecto && <option value="" disabled>Elige…</option>}
+        {Object.entries(ROLES_USUARIO).map(([c, n]) => <option key={c} value={c}>{n} ({c})</option>)}
+      </select>
+    </div>
+  );
+}
+
+async function Usuarios() {
+  const [lista, { userId }] = await Promise.all([usuarios(), exigirRol("ADM")]);
+  const clave = hayClaveServicio();
+  const fecha = (s: string) => formatearFecha(s.slice(0, 10));
+  return (
+    <>
+      {clave ? (
+        <div className="caja">
+          <FormAccion accion={crearUsuario} boton="Crear usuario"><CamposUsuario /></FormAccion>
+        </div>
+      ) : (
+        <p className="hint cfg-alerta" role="status">
+          Todavía no se pueden crear usuarios ni restablecer contraseñas: falta configurar la clave de servicio en el servidor (SUPABASE_SERVICE_ROLE_KEY).
+          Avisa a soporte. Cambiar roles y desactivar usuarios sí funciona.
+        </p>
+      )}
+      <h2 className="sec">Usuarios de la organización</h2>
+      {lista.length === 0 ? <p className="hint">Todavía no hay usuarios.</p> : (
+        <Tabla etiqueta="Usuarios de la organización">
+          <thead><tr><th>Correo</th><th>Rol</th><th>Estado</th><th>Alta</th></tr></thead>
+          <tbody>{lista.map((u) => (
+            <tr key={u.user_id}>
+              <td>{u.correo}{u.user_id === userId && <span className="hint"> (tú)</span>}</td>
+              <td>{u.rol}</td>
+              <td>{u.activo ? "Activo" : `Desactivado el ${fecha(u.desactivado_at ?? u.alta)}`}</td>
+              <td>{fecha(u.alta)}</td>
+            </tr>
+          ))}</tbody>
+        </Tabla>
+      )}
+      {lista.filter((u) => u.user_id !== userId).length > 0 && (
+        <>
+          <h2 className="sec">Cambiar o dar de baja</h2>
+          <ul className="cfg-filas">{lista.filter((u) => u.user_id !== userId).map((u) => (
+            <li key={u.user_id} className="cfg-fila">
+              <div className="cfg-txt"><b>{u.correo}</b><span className="hint">{u.activo ? `Activo · ${u.rol}` : "Desactivado"}</span></div>
+              <details className="acc">
+                <summary>{u.activo ? "Gestionar" : "Reactivar"}</summary>
+                {u.activo ? (
+                  <>
+                    <FormAccion accion={cambiarRol} boton="Cambiar rol">
+                      <input type="hidden" name="usuario" value={u.user_id} />
+                      <Rol id={`r${u.user_id}`} defecto={u.rol} />
+                    </FormAccion>
+                    {clave && (
+                      <FormAccion accion={restablecerClave} boton="Restablecer contraseña">
+                        <input type="hidden" name="usuario" value={u.user_id} />
+                        <CampoClave id={`p${u.user_id}`} />
+                      </FormAccion>
+                    )}
+                    <FormAccion accion={desactivarUsuario} boton="Desactivar usuario">
+                      <input type="hidden" name="usuario" value={u.user_id} />
+                      <p className="hint">Ya no podrá entrar ni usar el sistema. Su historial se conserva y se puede reactivar. La base impide dejar la organización sin administrador.</p>
+                    </FormAccion>
+                  </>
+                ) : (
+                  <FormAccion accion={reactivarUsuario} boton="Reactivar usuario">
+                    <input type="hidden" name="usuario" value={u.user_id} />
+                    <Rol id={`a${u.user_id}`} defecto={u.rol} />
+                  </FormAccion>
+                )}
+              </details>
+            </li>
+          ))}</ul>
+        </>
+      )}
+    </>
+  );
+}

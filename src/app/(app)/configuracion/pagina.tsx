@@ -3,17 +3,17 @@ import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
 import type { Rol } from "@/lib/menu";
 
-// Marco común de las pantallas de configuración: CON y ADM, migas de regreso a la lista y título. `hijo` recibe el rol para ocultar lo que solo ADM escribe.
-export function Pagina({ titulo, hijo }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode> }) {
+// Marco común de las pantallas de configuración: CON y ADM (o los `roles` que se pidan), migas de regreso a la lista y título. `hijo` recibe el rol para ocultar lo que solo ADM escribe.
+export function Pagina({ titulo, hijo, roles = ["CON", "ADM"] }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles?: Rol[] }) {
   return (
     <Suspense fallback={null}>
-      <Cuerpo titulo={titulo} hijo={hijo} />
+      <Cuerpo titulo={titulo} hijo={hijo} roles={roles} />
     </Suspense>
   );
 }
 
-async function Cuerpo({ titulo, hijo }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode> }) {
-  const ctx = await exigirRol("CON", "ADM");
+async function Cuerpo({ titulo, hijo, roles }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles: Rol[] }) {
+  const ctx = await exigirRol(...roles);
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/configuracion">← Configuración</Link></p>
