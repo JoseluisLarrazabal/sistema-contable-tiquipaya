@@ -26,6 +26,12 @@ test("P marca las pendientes hasta la actual, no las pagadas ni la siguiente", (
   assert.equal(marcarPendientes(semanas, false).size, 0);
 });
 
+test("P sin semana actual (25 al 31-dic-2028) marca hasta la 52 de la gestión que terminó, no la 1 siguiente", () => {
+  const hueco = [s(51, "2028-12-11"), s(52, "2028-12-18"), s(1, "2029-01-01", { gestion: 2029 })];
+  assert.deepEqual([...marcarPendientes(hueco, true)].sort(), ["2028-12-11", "2028-12-18"]);
+  assert.equal(marcarPendientes([], true).size, 0);
+});
+
 const base: Entrada = { efectivoTexto: "200", efectivo: 20000, total: 19000, nSemanas: 2, ahorroValido: true, puedeCobrar: true };
 test("Enter con efectivo vacío no cobra", () => {
   assert.equal(intentoCobro({ ...base, efectivoTexto: "", efectivo: null }), "pedir_efectivo");

@@ -13,13 +13,13 @@ test("fechas: solo días reales del calendario", () => {
   assert.ok(!esFechaReal(20261214));
 });
 
-test("entrada: lunes 1..54, ahorro null o finito, total finito", () => {
+test("entrada: lunes 1..53, ahorro null o finito, total finito", () => {
   const l = ["2026-12-14"];
   assert.ok(entradaCobroValida(l, null, 90));
   assert.ok(entradaCobroValida(l, 10.5, 100.5));
-  assert.ok(entradaCobroValida(Array.from({ length: 54 }, () => "2026-12-14"), null, 90));
+  assert.ok(entradaCobroValida(Array.from({ length: 53 }, () => "2026-12-14"), null, 90));
   assert.ok(!entradaCobroValida([], null, 90));
-  assert.ok(!entradaCobroValida(Array.from({ length: 55 }, () => "2026-12-14"), null, 90));
+  assert.ok(!entradaCobroValida(Array.from({ length: 54 }, () => "2026-12-14"), null, 90));
   assert.ok(!entradaCobroValida(["2026-02-30"], null, 90));
   assert.ok(!entradaCobroValida(l, Number.NaN, 90));
   assert.ok(!entradaCobroValida(l, Infinity, 90));

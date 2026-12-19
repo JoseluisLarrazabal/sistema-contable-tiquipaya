@@ -17,6 +17,9 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
 
+-- Fecha fija (un día con semana actual): la prueba no depende del día en que corre. Los cambios de año los cubre 101_calendario_hojas.
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-16' $$;
+
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
 create function pg_temp.adm() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000a') $$;
@@ -28,7 +31,7 @@ grant select on h to authenticated;
 create function pg_temp.hoy() returns date language sql as $$ select d from h $$;
 create function pg_temp.err(p text) returns text language plpgsql as $$
 begin execute p; return 'ok'; exception when others then return sqlstate || ': ' || sqlerrm; end $$;
-create temp table sem as select * from app.semanas_cobrables(pg_temp.hoy());
+create temp table sem as select * from app.semanas_cobrables('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy());
 grant select on sem to authenticated;
 create function pg_temp.nimp(p uuid) returns int language sql security definer as $$ select count(*)::int from app.impresion where operacion_id = p $$;
 create function pg_temp.quien(p uuid) returns uuid language sql security definer as $$ select impreso_por from app.impresion where operacion_id = p limit 1 $$;

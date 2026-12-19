@@ -34,3 +34,9 @@ test("parsearAjuste", () => {
   assert.deepEqual(parsearAjuste('{"x":1.5,"y":-2}'), { x: 1.5, y: -2 });
   for (const raw of [null, "", "no", '{"x":"1","y":0}', '{"x":99,"y":0}', "null"]) assert.deepEqual(parsearAjuste(raw), { x: 0, y: 0 });
 });
+
+test("camposHR: la semana lleva la gestión solo si no es el año de la fecha (28-dic-2026 = semana 1 de 2027)", () => {
+  const sem = (x: ReciboImpreso) => camposHR(x).filter((c) => c.y === 42 && c.x === 535).map((c) => c.t);
+  assert.deepEqual(sem(r), ["45"]);
+  assert.deepEqual(sem({ ...r, fecha: "2026-12-28", semana: 1, gestion: 2027 }), ["1/2027"]);
+});
