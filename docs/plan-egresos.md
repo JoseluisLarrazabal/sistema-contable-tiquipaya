@@ -42,7 +42,7 @@ La contadora (CON) o el administrador (ADM) registra un pago en efectivo de una 
 
 ## Pasos
 
-1. Migración `20261219100000_egresos.sql`: `app.operacion_detalle` (RLS por org, bitácora, inmutable), vista `public.v_egresos` (security_invoker; día, caja, número, beneficiario, concepto, fondo, total, anulado), `public.registrar_egreso`, ampliación de `imprimir_recibos` y `recibos_de_grupo` (o una función hermana) a EG.
+1. Migración `20261222100000_egresos.sql`: `app.operacion_detalle` (RLS por org, bitácora, inmutable), vista `public.v_egresos` (security_invoker; día, caja, número, beneficiario, concepto, fondo, total, anulado), `public.registrar_egreso`, ampliación de `imprimir_recibos` y `recibos_de_grupo` (o una función hermana) a EG.
 2. pgTAP `100_egresos.test.sql`, independiente de la fecha:
    - registra y numera;
    - saldo insuficiente;

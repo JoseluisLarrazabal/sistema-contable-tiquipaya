@@ -237,7 +237,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- impresión de comprobantes de egreso
--- Igual que la de AUX-06, con EG: una línea, detalle presente y montos en letras (de 0,10 a 999.999,99). Solo ADM y CON imprimen EG.
+-- Parte del cuerpo de calendario_hojas (semana y gestión operativas: app.semana_operativa) y suma EG: una línea, detalle presente y montos en letras (de 0,10 a 999.999,99). Solo ADM y CON imprimen EG.
 create or replace function public.imprimir_recibos(p_operaciones uuid[]) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -294,7 +294,8 @@ begin
       'placa', (select vp.placa from app.vehiculo_placa vp where vp.org_id = o.org_id and vp.vehiculo_id = o.vehiculo_id
                   and vp.vigente_desde <= o.fecha and (vp.vigente_hasta is null or vp.vigente_hasta >= o.fecha) limit 1),
       'linea', li.codigo,
-      'semana', coalesce(h.semana, l.semana, extract(week from o.fecha)::int), 'gestion', coalesce(h.gestion, l.gestion, extract(isoyear from o.fecha)::int),
+      'semana', coalesce(h.semana, l.semana, (select so.semana from app.semana_operativa(o.org_id, o.fecha) so)),
+      'gestion', coalesce(h.gestion, l.gestion, (select so.gestion from app.semana_operativa(o.org_id, o.fecha) so)),
       'concepto_codigo', k.codigo, 'concepto_nombre', k.nombre,
       'cantidad', l.cantidad, 'precio', coalesce(l.precio, l.importe), 'importe', l.importe, 'total', o.total)
       || case when o.serie = 'EG' then jsonb_build_object(
