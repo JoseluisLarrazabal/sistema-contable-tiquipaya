@@ -4,9 +4,11 @@ import { exigirRol } from "@/lib/sesion";
 import { hoyIso } from "@/lib/fechas";
 import { UUID } from "@/lib/socios-entrada";
 import { registrarVehiculo } from "../../acciones";
-import { Campo, Fecha, SelectLinea, SelectModalidad } from "../../campos";
+import { Fecha, SelectLinea, SelectModalidad } from "../../campos";
+import { Campo } from "@/components/campo";
 import { lineas, nombrePersona } from "../../datos";
-import { ElegirPersona, FormAccion } from "../../formularios";
+import { ElegirPersona } from "../../formularios";
+import { FormAccion } from "@/components/form-accion";
 
 export const metadata = { title: "Registrar vehículo" };
 

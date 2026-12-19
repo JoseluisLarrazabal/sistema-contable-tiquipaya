@@ -1,6 +1,6 @@
 import { guardarPersona } from "../acciones";
-import { Campo } from "../campos";
-import { FormAccion } from "../formularios";
+import { Campo } from "@/components/campo";
+import { FormAccion } from "@/components/form-accion";
 import type { Persona } from "../datos";
 
 // Sin "use client": es un Server Component que arma los campos y se los pasa a FormAccion.
