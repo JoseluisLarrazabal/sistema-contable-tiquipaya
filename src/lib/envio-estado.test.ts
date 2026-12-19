@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INICIAL, siguiente, type Estado, type Evento, type Hecho } from "./egreso-estado.ts";
+import { INICIAL, siguiente, type Estado, type Evento, type Hecho } from "./envio-estado.ts";
 
-const egreso: Hecho = { operacion_id: "x", serie: "EG", numero: 1, total: 5, anulado: false };
+const hecho: Hecho = { operacion_id: "x", serie: "EG", numero: 1, total: 5, anulado: false };
 const corre = (evs: Evento[], e: Estado = INICIAL) => evs.reduce(siguiente, e);
 const falla = { texto: "t" };
 
 test("envío con respuesta perdida: pendiente, consulta, y registrado", () => {
-  const e = corre([{ t: "envia" }, { t: "sin_respuesta", falla }, { t: "consulta", consulta: "sin_respuesta" }, { t: "consultando" }, { t: "registrado", egreso }]);
-  assert.deepEqual(e, { fase: "hecho", egreso });
+  const e = corre([{ t: "envia" }, { t: "sin_respuesta", falla }, { t: "consulta", consulta: "sin_respuesta" }, { t: "consultando" }, { t: "registrado", hecho }]);
+  assert.deepEqual(e, { fase: "hecho", hecho });
 });
 
 test("«no registrado» limpia el aviso y solo entonces se puede descartar", () => {
@@ -54,13 +54,13 @@ test("duplicado: aviso en edición sin error; «Revisar los datos» lo quita", (
 test("eventos que no corresponden a la fase no hacen nada (sin estados imposibles)", () => {
   assert.equal(siguiente(INICIAL, { t: "consulta", consulta: "no_registrado" }), INICIAL);
   assert.deepEqual(siguiente(INICIAL, { t: "recargada" }), INICIAL);
-  const hecho = corre([{ t: "registrado", egreso }]);
-  assert.equal(siguiente(hecho, { t: "envia" }), hecho);
-  assert.equal(siguiente(hecho, { t: "rechazado", falla }), hecho);
-  assert.equal(siguiente(hecho, { t: "registrado", egreso: { ...egreso, numero: 2 } }), hecho);
+  const fin = corre([{ t: "registrado", hecho }]);
+  assert.equal(siguiente(fin, { t: "envia" }), fin);
+  assert.equal(siguiente(fin, { t: "rechazado", falla }), fin);
+  assert.equal(siguiente(fin, { t: "registrado", hecho: { ...hecho, numero: 2 } }), fin);
   const env = corre([{ t: "envia" }]);
   assert.equal(siguiente(env, { t: "edita" }), env);
-  assert.deepEqual(siguiente(hecho, { t: "nuevo" }), INICIAL);
+  assert.deepEqual(siguiente(fin, { t: "nuevo" }), INICIAL);
 });
 
 test("pantalla nueva con un envío guardado arranca en pendiente, solo desde edición", () => {

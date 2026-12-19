@@ -12,8 +12,8 @@ import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dine
 import { validarEgreso, VACIA, type EntradaEgreso } from "@/lib/egresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { imprimirRecibos } from "../cobrar/acciones";
-import { INICIAL, siguiente } from "@/lib/egreso-estado";
-import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/egreso-pendiente";
+import { INICIAL, siguiente } from "@/lib/envio-estado";
+import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
 import { consultarEgreso, leerEgresos, registrarEgreso, type Egreso } from "./acciones";
 
 export type Caja = { codigo: string; nombre: string; saldo: number };
@@ -21,9 +21,10 @@ export type Concepto = { codigo: string; nombre: string; fondo: string | null };
 export type Fondo = { codigo: string; nombre: string };
 export type Fila = { operacion_id: string; serie: string; numero: number; beneficiario: string | null; concepto: string; total: number | string; anulado: boolean; created_at: string };
 
-// Las fases y sus transiciones viven en src/lib/egreso-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
+// Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
 // registró el egreso; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
 
+const LLAVE = "egreso-pendiente"; // la llave guardada de egresos no cambia
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 const numero = (n: number) => String(n).padStart(6, "0");
 
@@ -42,7 +43,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
   const falla = est.fase === "edicion" || est.fase === "pendiente" ? est.falla : null;
   const dup = est.fase === "edicion" ? est.dup : null;
   const consulta = est.fase === "pendiente" ? est.consulta : null;
-  const hecho = est.fase === "hecho" ? est.egreso : null;
+  const hecho = est.fase === "hecho" ? est.hecho : null;
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
   const [anular, setAnular] = useState<string | null>(null); // operación del egreso que se anula
   const [imprimiendo, setImprimiendo] = useState(false);
@@ -131,7 +132,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
-    guardarPendiente(almacenDeSesion(), { usuario, clave: clave.current, entrada: fe, aceptado: aceptar, persona });
+    guardarPendiente(almacenDeSesion(), LLAVE, { usuario, clave: clave.current, entrada: fe, aceptado: aceptar, persona });
     let r;
     try {
       r = await registrarEgreso(clave.current, fe, aceptar);
@@ -155,7 +156,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
       dispatch({ t: "consulta", consulta: "entrar" });
       return;
     }
-    borrarPendiente(almacenDeSesion()); // el servidor respondió: este envío no se registró
+    borrarPendiente(almacenDeSesion(), LLAVE); // el servidor respondió: este envío no se registró
     if (r.motivo === "duplicado") {
       enVuelo.current = false;
       dispatch({ t: "duplicado", previo: r.previo });
@@ -187,8 +188,8 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
   }
 
   function registrado(egreso: Egreso) {
-    borrarPendiente(almacenDeSesion());
-    dispatch({ t: "registrado", egreso });
+    borrarPendiente(almacenDeSesion(), LLAVE);
+    dispatch({ t: "registrado", hecho: egreso });
     void refrescar(); // saldo de la caja y lista de hoy
   }
 
@@ -216,14 +217,14 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
   }
 
   function descartar() {
-    borrarPendiente(almacenDeSesion());
+    borrarPendiente(almacenDeSesion(), LLAVE);
     clave.current = null;
     dispatch({ t: "descarta" });
     foco.current = "eg-importe";
   }
 
   function nuevo() {
-    borrarPendiente(almacenDeSesion());
+    borrarPendiente(almacenDeSesion(), LLAVE);
     clave.current = null;
     dispatch({ t: "nuevo" });
     setErrImp("");
@@ -244,7 +245,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
       return;
     }
     if (clave.current) return; // un envío en curso o un egreso ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), usuario);
+    const p = leerPendiente(almacenDeSesion(), LLAVE, usuario, VACIA);
     if (!p) return;
     clave.current = p.clave;
     aceptado.current = p.aceptado;

@@ -1,4 +1,4 @@
-// Máquina de estados de la pantalla de egresos, pura y sin React. Cada fase lleva solo lo que le corresponde: no puede haber una consulta sin envío
+// Máquina de estados de las pantallas que registran un documento con clave (egresos, ingresos), pura y sin React. Cada fase lleva solo lo que le corresponde: no puede haber una consulta sin envío
 // pendiente, un egreso hecho con un error, ni un duplicado mientras se envía.
 export type Previo = { serie: string; numero: number; total: number; creado_por_email: string | null };
 export type Hecho = { operacion_id: string; serie: string; numero: number; total: number; anulado: boolean };
@@ -11,14 +11,14 @@ export type Estado =
   | { fase: "edicion"; falla: Falla | null; dup: Previo | null; recargando: boolean }
   | { fase: "enviando" }
   | { fase: "pendiente"; consulta: Consulta; falla: Falla | null }
-  | { fase: "hecho"; egreso: Hecho };
+  | { fase: "hecho"; hecho: Hecho };
 
 export type Evento =
   | { t: "edita" } // cambió un dato: el error y el aviso de duplicado ya no aplican
   | { t: "falla"; falla: Falla } // error de validación del cliente, sin enviar
   | { t: "descarta_aviso" } // «Revisar los datos»
   | { t: "envia" }
-  | { t: "registrado"; egreso: Hecho }
+  | { t: "registrado"; hecho: Hecho }
   | { t: "rechazado"; falla: Falla; recargando?: boolean } // el servidor respondió que no se registró
   | { t: "duplicado"; previo: Previo }
   | { t: "sin_respuesta"; falla: Falla } // el envío no tuvo respuesta: se comprueba la clave
@@ -43,7 +43,7 @@ export function siguiente(e: Estado, ev: Evento): Estado {
     case "envia":
       return e.fase === "edicion" || e.fase === "pendiente" ? { fase: "enviando" } : e;
     case "registrado":
-      return e.fase === "hecho" ? e : { fase: "hecho", egreso: ev.egreso };
+      return e.fase === "hecho" ? e : { fase: "hecho", hecho: ev.hecho };
     case "rechazado":
       return e.fase === "enviando" ? { fase: "edicion", falla: ev.falla, dup: null, recargando: ev.recargando === true } : e;
     case "duplicado":
