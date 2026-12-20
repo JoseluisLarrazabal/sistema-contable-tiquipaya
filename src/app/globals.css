@@ -209,6 +209,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .h1-soc, .soc-head h1 { font-size: var(--text-xl); }
 .soc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .migas { font-size: var(--text-sm); }
+.migas a { display: inline-block; padding-block: 13px; margin-block: -13px; } /* blanco táctil de 44 px sin mover el diseño */
 .migas a, .soc a:not(.btn) { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .etq { display: inline-block; padding: 2px 8px; border: 1px solid var(--color-ink); border-radius: var(--radius); font-size: var(--text-sm); font-weight: 700; background: var(--color-sunken); }
 .etq-ok { background: var(--color-ok-weak); border-color: var(--color-ok); color: var(--color-ok); }
@@ -267,6 +268,29 @@ select.input { appearance: auto; }
 .cfg-detalle { margin: 0; padding: 8px 12px 8px 28px; max-height: 320px; overflow-y: auto; border: 1px solid var(--color-rule); background: var(--color-sunken); font-size: var(--text-sm); }
 .cfg-detalle li + li { margin-top: 2px; }
 @media (max-width: 760px) { .cfg-item { flex-wrap: wrap; } }
+.field > .err:empty { height: 0; margin-top: -6px; }
+.etq-campo { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); }
+.cfg-codigo { min-height: 44px; display: flex; align-items: center; margin: 0; }
+.cfg-combo { position: relative; }
+.cfg-opciones { position: absolute; top: 72px; left: 0; right: 0; z-index: 5; margin: 0; padding: 0; list-style: none; background: var(--color-surface); border: 1px solid var(--color-ink); max-height: 260px; overflow-y: auto; }
+.cfg-opciones li { padding: 10px 12px; min-height: 44px; display: flex; gap: 8px; align-items: center; cursor: pointer; border-top: 1px solid var(--color-rule); }
+.cfg-opciones li:first-child { border-top: 0; }
+.cfg-opciones li[aria-selected="true"] { background: var(--color-accent-weak); box-shadow: inset 4px 0 0 var(--color-accent); }
+.cfg-modos { border: 0; padding: 0; margin: 0; min-width: 0; gap: 0; }
+.cfg-modos legend { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); padding: 0 0 6px; }
+.cfg-modos label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
+.cfg-modos input { width: 20px; height: 20px; accent-color: var(--color-ink); }
+.frm-todo { grid-column: 1 / -1; }
+.cfg-reparto { border: 1px solid var(--color-ink); padding: 10px 14px 14px; margin: 0; min-width: 0; background: var(--color-page); }
+.cfg-reparto legend { font-weight: 700; padding: 0 6px; }
+.cfg-reparto-filas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin-bottom: 10px; }
+.cfg-reparto label .hint { font-weight: 400; }
+.cfg-suma { font-weight: 600; font-size: var(--text-sm); color: var(--color-danger); }
+.cfg-suma-ok { color: var(--color-ok); }
+.caja + .caja, .caja + p.hint { margin-top: 16px; }
+.caja > .cfg-scroll { margin-top: 12px; }
+.caja > h2.sec { margin-bottom: 8px; }
+.caja .frm { margin-top: 10px; }
 
 /* egresos */
 .h1-eg { font-size: var(--text-xl); margin-bottom: 12px; }

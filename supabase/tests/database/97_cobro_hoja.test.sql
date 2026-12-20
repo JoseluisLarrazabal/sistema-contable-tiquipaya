@@ -7,7 +7,8 @@ insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000e', 'aux2-a@test.local'),
-  ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local');
+  ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local'),
+  ('b0000000-0000-0000-0000-00000000000c', 'con-b@test.local');
 insert into app.org (id, nombre) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
@@ -16,7 +17,8 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'AUX'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000c', 'CON');
 
 -- Fecha fija (un día con semana actual): la prueba no depende del día en que corre. Los cambios de año los cubre 101_calendario_hojas.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-16' $$;
@@ -28,6 +30,7 @@ create function pg_temp.con() returns void language sql as $$ select pg_temp.com
 create function pg_temp.aux() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000d') $$;
 create function pg_temp.aux2() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000e') $$;
 create function pg_temp.admb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000b') $$;
+create function pg_temp.conb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000c') $$;
 create function pg_temp.hoy() returns date language sql as $$ select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') $$;
 create function pg_temp.k(n int) returns uuid language sql as $$ select ('c0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
 
@@ -61,8 +64,12 @@ select public.guardar_concepto('FREC', 'Otra con tarifa', 'ingreso_libre', 'HR',
 select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_concepto('EGRESO', 'Egreso', 'egreso', 'EG', null, false, true);
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
+select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
+select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_tarifa('FREC', '2025-01-01', 40);
+select pg_temp.adm();
 select public.guardar_regla(c, 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
 from unnest(array['HOJA', 'FREC', 'LIBRE']) c;
@@ -259,7 +266,7 @@ select matches(pg_temp.err($$update app.concepto set uso = 'hoja' where codigo =
   '^23505: .*concepto_uso_unico', 'un solo concepto por uso en la org (SQL directo)');
 select lives_ok($$select public.fijar_uso_concepto('ahorro', 'AHORRO')$$, 'fija ahorro');
 select lives_ok($$select public.fijar_uso_concepto('hoja', 'HOJA')$$, 'fijar el uso que ya tiene es idempotente');
-select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, true, '{ADM,CON}')$$),
   '^P0001: el uso hoja exige', 'guardar_concepto no deja romper el uso: mensaje claro');
 select matches(pg_temp.err($$select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, false, '{ADM,CON}')$$),
@@ -645,7 +652,9 @@ select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 70)$$, pg_temp.k(1), pg_temp.v('vb'), pg_temp.cur())),
   '^P0001: falta la tarifa vigente del concepto HOJA', 'sin tarifa');
+select pg_temp.conb();
 select public.guardar_tarifa('HOJA', '2025-01-01', 70);
+select pg_temp.admb();
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], 5, 75)$$, pg_temp.k(1), pg_temp.v('vb'), pg_temp.cur())),
   '^P0001: falta configurar la caja de ahorro en Bs', 'con ahorro y sin caja de ahorro');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');

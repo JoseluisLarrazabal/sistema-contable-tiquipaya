@@ -3,20 +3,21 @@ import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
 import type { Rol } from "@/lib/menu";
 
-// Marco común de las pantallas de configuración: CON y ADM (o los `roles` que se pidan), migas de regreso a la lista y título. `hijo` recibe el rol para ocultar lo que solo ADM escribe.
-export function Pagina({ titulo, hijo, roles = ["CON", "ADM"] }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles?: Rol[] }) {
+// Marco común de las pantallas de configuración: CON y ADM (o los `roles` que se pidan), migas de regreso (a la lista, o a `volver`) y título. `hijo` recibe el rol para ocultar lo que solo ADM escribe.
+type Volver = { href: string; texto: string };
+export function Pagina({ titulo, hijo, roles = ["CON", "ADM"], volver }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles?: Rol[]; volver?: Volver }) {
   return (
     <Suspense fallback={null}>
-      <Cuerpo titulo={titulo} hijo={hijo} roles={roles} />
+      <Cuerpo titulo={titulo} hijo={hijo} roles={roles} volver={volver} />
     </Suspense>
   );
 }
 
-async function Cuerpo({ titulo, hijo, roles }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles: Rol[] }) {
+async function Cuerpo({ titulo, hijo, roles, volver }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles: Rol[]; volver?: Volver }) {
   const ctx = await exigirRol(...roles);
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <p className="migas"><Link href="/configuracion">← Configuración</Link></p>
+      <p className="migas"><Link href={volver?.href ?? "/configuracion"}>← {volver?.texto ?? "Configuración"}</Link></p>
       <h1 id="titulo" className="h1-soc">{titulo}</h1>
       {await hijo(ctx.rol)}
     </section>

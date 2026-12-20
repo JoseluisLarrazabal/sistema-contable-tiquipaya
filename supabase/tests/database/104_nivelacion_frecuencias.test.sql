@@ -74,10 +74,12 @@ select public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restrin
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('FRANU', 'Frecuencia anual', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON}');
 select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'HR', null, true, true);
+select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
 select public.guardar_tarifa('FRANU', '2025-01-01', 1200);
 select public.guardar_tarifa('FRSEM', '2025-01-01', 50);
+select pg_temp.adm();
 select public.guardar_regla(c, 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]') from unnest(array['HOJA', 'NIVEL', 'FRSEM', 'FRANU']) c;
 select public.fijar_uso_concepto('hoja', 'HOJA');

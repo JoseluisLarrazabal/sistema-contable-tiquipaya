@@ -16,6 +16,7 @@ ORG=eeeeeeee-0000-0000-0000-0000000000e1
 ADM=eeeeeeee-0000-0000-0000-0000000000e2
 AUX1=eeeeeeee-0000-0000-0000-0000000000e3
 AUX2=eeeeeeee-0000-0000-0000-0000000000e4
+CON=eeeeeeee-0000-0000-0000-0000000000e8 # solo CON guarda tarifas
 P0=eeeeeeee-0000-0000-0000-0000000000e5
 T1=eeeeeeee-0000-0000-0000-0000000000e6
 T2=eeeeeeee-0000-0000-0000-0000000000e7
@@ -49,7 +50,7 @@ limpiar() {
     delete from app.serie where org_id = '$ORG';
     delete from app.parametro_gestion where org_id = '$ORG'; delete from app.periodo where org_id = '$ORG';
     delete from app.gestion where org_id = '$ORG'; delete from app.usuario_rol where org_id = '$ORG';
-    delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX1','$AUX2'); commit;" >/dev/null 2>&1 || true
+    delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX1','$AUX2','$CON'); commit;" >/dev/null 2>&1 || true
 }
 cleanup() { limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
@@ -84,9 +85,9 @@ n_ops() { q -c "select count(*) from app.operacion where org_id='$ORG' and revie
 ultimo() { q -c "select ultimo from app.serie where org_id='$ORG' and codigo='$1'"; }
 
 # ---------------------------------------------------------------- fixture
-q -c "insert into auth.users (id, email) values ('$ADM','cob-adm@test.local'), ('$AUX1','cob-aux1@test.local'), ('$AUX2','cob-aux2@test.local');
+q -c "insert into auth.users (id, email) values ('$ADM','cob-adm@test.local'), ('$AUX1','cob-aux1@test.local'), ('$AUX2','cob-aux2@test.local'), ('$CON','cob-con@test.local');
       insert into app.org (id, nombre) values ('$ORG','Concurrencia cobro');
-      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX1','AUX'), ('$ORG','$AUX2','AUX');
+      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX1','AUX'), ('$ORG','$AUX2','AUX'), ('$ORG','$CON','CON');
       insert into app.plan_cuentas (id, org_id, codigo, nombre, vigente_desde, activado_por) values ('$P0','$ORG','p0','P0','2020-01-01','$ADM');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar)
         select '$ORG', '$P0', c.codigo, c.nombre, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, c.imp, c.aux from (values
@@ -110,7 +111,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','cob-adm@test.local'), (
       select public.guardar_regla('LIBRE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_concepto('HOJA','Hoja','ingreso_restringido','HR',null,false,true,false,'{ADM,CON,AUX}');
       select public.guardar_concepto('AHORRO','Ahorro','ahorro','AH',null,true,true);
-      select public.guardar_tarifa('HOJA','2020-01-01',90);
+      $(jwt $CON) select public.guardar_tarifa('HOJA','2020-01-01',90); $(jwt $ADM)
       select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_regla('AHORRO','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"21\",\"importe\":\"total\",\"persona\":true}]');
       select public.fijar_uso_concepto('hoja','HOJA'); select public.fijar_uso_concepto('ahorro','AHORRO');" >/dev/null
