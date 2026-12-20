@@ -45,6 +45,7 @@ Revisión del 20-dic-2026. Las fechas y prioridades son las de Linear.
 | 20-dic-2026 | Se descartan los cambios no asignados (arqueo, materiales y REP-04) y se actualiza la rama local con `origin/main`. | Commit local `8d86079`; árbol de trabajo sin cambios de código. |
 | 20-dic-2026 | SIS-139 y SIS-140 entregados: `mapa_conceptos.csv` completo y `asientos_guia.csv` con los asientos guía. | `docs/plan-cuentas-modelo/`; PR propio. |
 | 20-dic-2026 | Correcciones del CTO en PR #22: fila 21 del día esperado con importe 0.00, fila 17 de ahorro en térmica movida al 28-dic y reposición sin costo ni inventario. | `QA-03-dia-esperado.csv` y `DEC-03-tarifario.csv`. |
+| 20-dic-2026 | Reposición queda como servicio sin stock también en la demo: `conceptos.csv` pasa de `material` a `ingreso_libre`; el cargador ya no le pide `costo_unitario`. | `demo/conceptos.csv` y `demo/cargar-demo.sh`. |
 
 ## Entregables DEMO-01
 

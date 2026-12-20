@@ -6,7 +6,7 @@ id,fecha,operacion,caja,rol,concepto,serie,cantidad,precio_unitario_esperado,imp
 5,2026-12-16,Cobro de ahorro junto a la hoja (DEMO-VEH-0001),AHO,AUX,AHORRO,AH,1,15.00,15.00,,,Recibo AH separado; en térmica 8×10 cm (ver caso 17)
 6,2026-12-16,Cobro de hoja de ruta (DEMO-VEH-0002),ING,AUX,HOJA,HR,1,91.20,91.20,,,Semana del calendario operativo
 7,2026-12-16,Frecuencia radiomóvil semanal (DEMO-VEH-0002),ING,CON,FRECUENCIA,MV,1,31.50,31.50,,,"Importe ficticio; kardex propio, mínimo 52, sin Canastón ni bloqueo"
-8,2026-12-16,Reposicion de material (DEMO-VEH-0003),ING,CON,REPOSICION,MV,1,17.25,17.25,,,
+8,2026-12-16,Reposicion de material (DEMO-VEH-0003),ING,CON,REPOSICION,MV,1,17.25,17.25,,,Servicio sin stock: no pide costo_unitario ni inventario; precio de tarifa
 9,2026-12-16,Venta de 2 panter (DEMO-VEH-0003),ING,CON,PANTER,MV,2,44.60,89.20,,,
 10,2026-12-16,Alquiler libre,ING,CON,ALQUILER,MV,1,60.00,60.00,,,
 11,2026-12-16,Egreso a proveedor,ING,CON,EGRESO,EG,1,40.00,-40.00,,,
