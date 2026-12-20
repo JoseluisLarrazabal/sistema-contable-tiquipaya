@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarCortes, motivoAnulacion, parsearCantidad, textoDiferencia, totalContado } from "./arqueo.ts";
+import { armarCortes, conteoObsoleto, motivoAnulacion, parsearCantidad, textoDiferencia, totalContado } from "./arqueo.ts";
 
 const BOB = [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1];
 
@@ -35,4 +35,11 @@ test("motivoAnulacion pide al menos 3 letras y recorta", () => {
   assert.equal(motivoAnulacion("ab").ok, false);
   assert.equal(motivoAnulacion(" a \n\n ").ok, false);
   assert.equal(motivoAnulacion("x".repeat(301)).ok, false);
+});
+
+test("conteoObsoleto: un conteo sin cerrar ya no es vigente en la base; uno cerrado se queda", () => {
+  assert.equal(conteoObsoleto({ estado: "pendiente" }, null), true);
+  assert.equal(conteoObsoleto({ estado: "pendiente" }, "x"), false);
+  assert.equal(conteoObsoleto({ estado: "cerrado" }, null), false);
+  assert.equal(conteoObsoleto(null, null), false);
 });

@@ -463,7 +463,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
           </table>
         </div>
       </div>
-      <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={() => void refrescar()} />
+      <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />
       {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
     </div>
   );

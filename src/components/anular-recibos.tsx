@@ -6,16 +6,18 @@ import { Icono } from "@/components/icono";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { moneda } from "@/lib/arqueo";
 import { anularRecibos, recibosAnulables, type Anulado, type Destino, type ReciboAnulable } from "@/lib/acciones-anulacion";
+import { marcasIniciales, yaAnulado } from "@/lib/anulacion";
 
 const fecha = (f: string) => f.split("-").reverse().join("/");
 const detalle = (r: ReciboAnulable) => [r.concepto, r.semana != null ? `semana ${r.semana}` : null].filter(Boolean).join(" · ");
 
 // Ventana para anular uno o varios recibos del mismo cobro. La usan /cobrar, /egresos y /caja.
 // La base decide quién puede anular qué; aquí solo se muestra y se pide el motivo.
-export function AnularRecibos({ destino, alCerrar, alAnular }: { destino: Destino | null; alCerrar: () => void; alAnular?: () => void }) {
+export function AnularRecibos({ destino, alCerrar, alAnular }: { destino: Destino | null; alCerrar: () => void; alAnular?: (anulados: string[]) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const abierto = destino !== null;
-  const hizo = useRef(false);
+  const hizo = useRef<string[] | null>(null); // ids anulados en esta apertura; null = nada cambió
+  const ocupadoRef = useRef(false); // hay una petición en curso: no se puede cerrar
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -24,22 +26,26 @@ export function AnularRecibos({ destino, alCerrar, alAnular }: { destino: Destin
   }, [abierto]);
   // La pantalla se refresca al cerrar, no al anular: así la confirmación no desaparece bajo el diálogo.
   function cerrado() {
+    // Chrome cierra con la segunda Esc aunque se cancele la primera: con la petición en curso se vuelve a abrir, sin soltar el contenido.
+    if (ocupadoRef.current) { ref.current?.showModal(); return; }
     alCerrar();
     if (!hizo.current) return;
-    hizo.current = false;
-    alAnular?.();
+    const ids = hizo.current;
+    hizo.current = null;
+    alAnular?.(ids);
     // Si el botón que abrió el diálogo ya no existe (el recibo quedó anulado), el foco vuelve al contenido y no se pierde en BODY.
     setTimeout(() => { if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) document.getElementById("main")?.focus(); }, 300);
   }
   return (
-    <dialog ref={ref} className="dlg-anular" onClose={cerrado} aria-labelledby="anu-t">
+    <dialog ref={ref} className="dlg-anular" onClose={cerrado} aria-labelledby="anu-t"
+      onCancel={(e) => { if (ocupadoRef.current) e.preventDefault(); }} onKeyDown={(e) => { if (e.key === "Escape" && ocupadoRef.current) e.preventDefault(); }}>
       {/* key: cada vez que se abre sobre otro recibo, el contenido empieza de cero */}
-      {destino && <Contenido key={JSON.stringify(destino)} destino={destino} alCerrar={alCerrar} alHecho={() => { hizo.current = true; }} />}
+      {destino && <Contenido key={JSON.stringify(destino)} destino={destino} alCerrar={alCerrar} alHecho={(ids) => { hizo.current = [...(hizo.current ?? []), ...ids]; }} ocupadoRef={ocupadoRef} />}
     </dialog>
   );
 }
 
-function Contenido({ destino, alCerrar, alHecho }: { destino: Destino; alCerrar: () => void; alHecho: () => void }) {
+function Contenido({ destino, alCerrar, alHecho, ocupadoRef }: { destino: Destino; alCerrar: () => void; alHecho: (ids: string[]) => void; ocupadoRef: React.RefObject<boolean> }) {
   const [recibos, setRecibos] = useState<ReciboAnulable[] | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [motivo, setMotivo] = useState("");
@@ -50,17 +56,26 @@ function Contenido({ destino, alCerrar, alHecho }: { destino: Destino; alCerrar:
   const motivoRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    ocupadoRef.current = pendiente;
+    return () => { ocupadoRef.current = false; };
+  }, [pendiente, ocupadoRef]);
+
+  // Depende del id (un valor primitivo): el padre crea `destino` en cada render y no debe volver a marcar lo que la persona desmarcó.
+  const esOperacion = "operacion" in destino;
+  const id = "operacion" in destino ? destino.operacion : destino.grupo;
+  useEffect(() => {
     let vigente = true;
-    recibosAnulables(destino)
+    const d: Destino = esOperacion ? { operacion: id } : { grupo: id };
+    recibosAnulables(d)
       .then((r) => {
         if (!vigente) return;
         if (!r.ok) { setError(r.error); setRecibos([]); return; }
         setRecibos(r.recibos);
-        setMarcados(new Set(r.recibos.filter((x) => x.anulable).map((x) => x.operacion_id)));
+        setMarcados(marcasIniciales(d, r.recibos));
       })
       .catch((e) => { unstable_rethrow(e); if (vigente) { setError("No hay conexión con el servidor. Cierra e intenta de nuevo."); setRecibos([]); } });
     return () => { vigente = false; };
-  }, [destino]);
+  }, [esOperacion, id]);
 
   const anulables = (recibos ?? []).filter((r) => r.anulable);
   const total = (recibos ?? []).filter((r) => marcados.has(r.operacion_id)).reduce((s, r) => s + aCentavos(Number(r.total)), 0);
@@ -73,10 +88,12 @@ function Contenido({ destino, alCerrar, alHecho }: { destino: Destino; alCerrar:
     empezar(async () => {
       try {
         const r = await anularRecibos([...marcados], motivo);
-        if (r.ok) { setHecho(r.anulados); alHecho(); } else setError(r.error);
+        if (r.ok) { setHecho(r.anulados); alHecho(r.anulados.map((a) => a.operacion_id)); }
+        else { setError(r.error); if (yaAnulado(r.error)) alHecho([]); } // otra pantalla ya la anuló: al cerrar se refresca la lista
       } catch (e) {
         unstable_rethrow(e);
         setError("No hay conexión con el servidor. Intenta de nuevo; si ya se anuló, lo verás en la lista.");
+        alHecho([]); // pudo anularse sin que llegara la respuesta: al cerrar se refresca la lista
       }
     });
   }

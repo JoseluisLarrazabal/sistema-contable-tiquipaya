@@ -45,3 +45,6 @@ export function motivoAnulacion(texto: string): { ok: true; motivo: string } | {
   if (m.length > 300) return { ok: false, error: "El motivo admite hasta 300 caracteres." };
   return { ok: true, motivo: m };
 }
+
+// Un conteo «sin cerrar» que esta pantalla muestra pero que la base ya no tiene como pendiente (otra persona lo cerró o lo reemplazó).
+export const conteoObsoleto = (c: { estado: string } | null, vigenteId: string | null) => c !== null && c.estado === "pendiente" && vigenteId === null;

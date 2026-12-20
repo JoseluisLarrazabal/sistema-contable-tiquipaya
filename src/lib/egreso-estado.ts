@@ -27,6 +27,7 @@ export type Evento =
   | { t: "consulta"; consulta: Exclude<Consulta, "revisando">; falla?: Falla | null }
   | { t: "recargada" }
   | { t: "descarta" } // «Descartar» (solo tras «no registrado»)
+  | { t: "anulado"; id: string } // se anuló desde la lista el egreso que la pantalla muestra como recién registrado
   | { t: "nuevo" };
 
 export const INICIAL: Estado = { fase: "edicion", falla: null, dup: null, recargando: false };
@@ -61,6 +62,8 @@ export function siguiente(e: Estado, ev: Evento): Estado {
       return e.fase === "edicion" ? { ...e, recargando: false } : e;
     case "descarta":
       return e.fase === "pendiente" && e.consulta === "no_registrado" ? INICIAL : e;
+    case "anulado":
+      return e.fase === "hecho" && e.egreso.operacion_id === ev.id ? { fase: "hecho", egreso: { ...e.egreso, anulado: true } } : e;
     case "nuevo":
       return e.fase === "hecho" ? INICIAL : e;
   }

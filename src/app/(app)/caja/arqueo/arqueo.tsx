@@ -6,7 +6,7 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { armarCortes, ETIQUETA_ESTADO, moneda, montoMoneda, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 
 export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; pendiente: Conteo | null; ultimo: Conteo | null };
@@ -22,14 +22,15 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
   const [cant, setCant] = useState<string[]>(() => datos.cortes.map(() => ""));
   const [justificar, setJustificar] = useState(false);
   const [just, setJust] = useState("");
+  const [error, setError] = useState("");
   // Pestaña vieja: si la base ya tiene otro conteo pendiente (se recontó en otra pantalla), se muestra ese.
   const [visto, setVisto] = useState(datos.pendiente?.conteo_id ?? null);
   const vigente = datos.pendiente?.conteo_id ?? null;
   if (vigente !== visto) {
     setVisto(vigente);
     if (datos.pendiente) { setConteo(datos.pendiente); setJustificar(false); setJust(""); }
+    else if (conteoObsoleto(conteo, vigente)) { setConteo(null); setJustificar(false); setJust(""); setError("Otra persona ya cerró este conteo. Mira «Arqueos anteriores»; si hace falta, cuenta de nuevo."); }
   }
-  const [error, setError] = useState("");
   const [paraImprimir, setParaImprimir] = useState<Conteo | null>(null);
   const [pendiente, empezar] = useTransition();
   const [imprimiendo, setImprimiendo] = useState(false);
@@ -55,6 +56,7 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
   // El foco va al resultado cuando se guarda o se cierra.
   useEffect(() => { if (conteo) resultadoRef.current?.focus(); }, [conteo?.conteo_id, conteo?.estado]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const olvidar = () => { try { sessionStorage.removeItem(guardado); } catch { /* sin almacenamiento */ } };
   const aplicar = (r: Respuesta, despues?: () => void) => {
     if (r.ok) { setConteo(r.conteo); setError(""); despues?.(); ir.refresh(); } else { setError(r.error); ir.refresh(); } // refresca: quizá otra pantalla ya cambió el conteo vigente
   };
@@ -76,15 +78,16 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
   }
   const guardar = () => {
     if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
-    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant)), () => { try { sessionStorage.removeItem(guardado); } catch { /* sin almacenamiento */ } }));
+    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant)), olvidar));
   };
   const cerrar = () => {
     if (!conteo) return;
     if (cents(conteo.diferencia) !== 0 && just.trim() === "") { setError("La caja no cuadra: escribe la justificación para cerrar."); return; }
-    conRed(async () => aplicar(await cerrarConteo(conteo.conteo_id, just), () => setJustificar(false)));
+    conRed(async () => aplicar(await cerrarConteo(conteo.conteo_id, just), () => { setJustificar(false); olvidar(); }));
   };
   function recontar() {
     setConteo(null); setCant(datos.cortes.map(() => "")); setJustificar(false); setJust(""); setError(""); clave.current = crypto.randomUUID();
+    olvidar(); // lo escrito en un reconteo abandonado no debe reaparecer en otro arqueo
     setTimeout(() => refs.current[0]?.focus(), 0);
   }
   async function imprimir(id: string, ya?: Conteo) {

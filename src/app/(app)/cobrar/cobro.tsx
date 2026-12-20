@@ -9,6 +9,7 @@ import { alternar, estaPagada, intentoCobro, marcarPendientes, seleccionable, se
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { estadoCobro, marcarAnulados } from "@/lib/anulacion";
 import { DialogoAjuste, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { cobrarHojas, imprimirRecibos, semanasDeVehiculo, ultimosCobros, type Cobro, type DatosSemanas, type Reciente } from "./acciones";
 
@@ -271,6 +272,13 @@ export function Cobro({ elegida, puedeAnular, alNuevo, alOcupado }: { elegida: F
     void Promise.all([cargarSemanas("pendiente"), cargarRecientes()]).then((r) => setVerificado(r.every(Boolean)));
   }
 
+  // Lo recién cobrado puede ser lo que se anuló: el panel deja de decir «Cobro registrado». En «pendiente» solo se refrescan los datos:
+  // recortar la selección o soltar la clave haría que «Reintentar» cobrara de nuevo.
+  function alAnular(ids: string[]) {
+    setHecho((h) => h && { ...h, cobro: { ...h.cobro, recibos: marcarAnulados(h.cobro.recibos, ids) } });
+    void Promise.all([cargarRecientes(), cargarSemanas(fase === "pendiente" ? "pendiente" : "despues")]);
+  }
+
   function descartar() {
     clave.current = null;
     setFalla(null);
@@ -439,7 +447,7 @@ export function Cobro({ elegida, puedeAnular, alNuevo, alOcupado }: { elegida: F
           </>
         )}
       </aside>
-      {puedeAnular && <AnularRecibos destino={anular ? { grupo: anular } : null} alCerrar={() => setAnular(null)} alAnular={() => void Promise.all([cargarRecientes(), cargarSemanas("despues")])} />}
+      {puedeAnular && <AnularRecibos destino={anular ? { grupo: anular } : null} alCerrar={() => setAnular(null)} alAnular={alAnular} />}
       {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
       <DialogoAjuste key={`${ajuste.x}/${ajuste.y}/${ajusteAbierto}`} abierto={ajusteAbierto} alCerrar={() => setAjusteAbierto(false)} ajuste={ajuste} alGuardar={guardarAjuste} />
     </>
@@ -457,20 +465,27 @@ function Linea({ t, v }: { t: string; v: string }) {
 
 function Confirmacion({ cobro, efectivo, nuevoRef, alNuevo, imprimiendo, error, alImprimir, alAjustar }: { cobro: Cobro; efectivo: number; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void; imprimiendo: boolean; error: string; alImprimir: () => void; alAjustar: () => void }) {
   const total = Math.round(cobro.total * 100);
+  const estado = estadoCobro(cobro.recibos);
   return (
     <div role="status">
-      <div className="ok-band"><Icono nombre="check" /><h2>Cobro registrado</h2></div>
+      <div className={estado === "vigente" ? "ok-band" : "ok-band eg-anulado"}>
+        <Icono nombre={estado === "vigente" ? "check" : "triangle-alert"} />
+        <h2>{estado === "vigente" ? "Cobro registrado" : estado === "anulado" ? "Este cobro está anulado" : "Este cobro está anulado en parte"}</h2>
+      </div>
       <div className="panel-body">
+        {estado !== "vigente" && <p className="warn-txt">Se registró antes y después se {estado === "anulado" ? "anuló" : "anuló en parte"}: no hay vuelto que dar. Si el pago sigue en pie, cóbralo de nuevo con «Nuevo cobro».</p>}
         <dl className="rcpt" aria-label="Recibos emitidos">
           {cobro.recibos.map((r) => (
-            <Recibo key={r.operacion_id} n={`${r.serie} ${String(r.numero).padStart(6, "0")}`} d={r.uso === "hoja" ? `Hoja semana ${r.semana} de ${r.gestion}` : "Ahorro"} a={formatearBs(Math.round(r.importe * 100))} />
+            <Recibo key={r.operacion_id} n={`${r.serie} ${String(r.numero).padStart(6, "0")}`} d={r.uso === "hoja" ? `Hoja semana ${r.semana} de ${r.gestion}` : "Ahorro"} a={formatearBs(Math.round(r.importe * 100))} anulado={r.anulado} />
           ))}
         </dl>
-        <dl className="lines">
-          <Linea t="Total" v={formatearBs(total)} />
-          <Linea t="Efectivo recibido" v={formatearBs(efectivo)} />
-        </dl>
-        <div className="dlg-vuelto"><span>Vuelto</span><b>{formatearBs(efectivo - total)}</b></div>
+        {estado === "vigente" && <>
+          <dl className="lines">
+            <Linea t="Total" v={formatearBs(total)} />
+            <Linea t="Efectivo recibido" v={formatearBs(efectivo)} />
+          </dl>
+          <div className="dlg-vuelto"><span>Vuelto</span><b>{formatearBs(efectivo - total)}</b></div>
+        </>}
         <button type="button" className="btn btn-secundario" disabled={imprimiendo} onClick={alImprimir}>
           {imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibos"}</button>
         <button type="button" className="enlace" onClick={alAjustar}>Ajustar impresión</button>
@@ -482,10 +497,10 @@ function Confirmacion({ cobro, efectivo, nuevoRef, alNuevo, imprimiendo, error, 
   );
 }
 
-function Recibo({ n, d, a }: { n: string; d: string; a: string }) {
+function Recibo({ n, d, a, anulado }: { n: string; d: string; a: string; anulado: boolean }) {
   return (
     <>
-      <dt>{n}</dt>
+      <dt>{n}{anulado && <span className="tag-void">Anulado</span>}</dt>
       <dd className="d">{d}</dd>
       <dd className="a">{a}</dd>
     </>
