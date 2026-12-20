@@ -5,20 +5,36 @@
 | Fecha | 19-dic-2026 |
 | Historias | DEV-03 (2 puntos), SEG-03 (3 puntos) |
 | Decisión del CTO (19-dic) | Un solo proyecto de Supabase y uno de Vercel, ambos de producción y en plan gratuito. El staging es el stack local |
-| Estado | Esperando las cuentas |
+| Estado | Cuentas creadas y enlazadas (19 y 20-dic). Base vacía, sin despliegue. Falta lo de «Qué hace el CTO» |
+
+## Qué hay creado
+
+| Qué | Detalle |
+|---|---|
+| Supabase | Proyecto `kdumwbowlnxkranahdtq`, organización quivo, São Paulo (`sa-east-1`), plan gratuito. Lo creó el CTO el 19-dic |
+| Acceso de Claude a Supabase | Servidor MCP `supabase-smtt`, configurado solo para este repositorio y en modo de solo lectura. El MCP `supabase` global apunta a la base real de otro proyecto: aquí no se usa |
+| Vercel | Proyecto `sistema-contable-tiquipaya`, unido a este repositorio. Rama de producción `main`, región `gru1`, vistas previas desactivadas. Lo creó la dirección técnica con permiso del CTO |
+| Variables de Vercel | Cargadas el 19-dic por la integración de Supabase, solo en producción. La clave de servicio es «sensitive» y no se puede leer |
+
+La integración cargó también la contraseña y las cadenas de conexión de Postgres, que la app no usa. Conviene quitarlas cuando el sistema esté estable: quien controle el servidor de la app tendría acceso directo a la base.
+
+### Comprobado el 20-dic en el proyecto de Supabase
+
+- No hay tablas ni migraciones.
+- **El registro público está abierto** (`disable_signup: false`). Hay que cerrarlo antes de aplicar las migraciones.
+- Supabase creó `public.rls_auto_enable()`, que `anon` y `authenticated` pueden ejecutar (avisos 0028 y 0029). El stack local no la tiene. Una migración le quita el permiso, si existe, y se comprueba que nuestras migraciones funcionan con ella.
 
 ## Qué hace el CTO
 
 | Qué | Detalle |
 |---|---|
-| Crear el proyecto de Supabase | Región São Paulo (`sa-east-1`). El plan gratuito admite 2 proyectos activos por cuenta, y la cuenta del CLI ya los tiene |
-| Crear o elegir la cuenta de Vercel | Con el GitHub `JoseluisLarrazabal`, dueño del repositorio. La conexión actual de Claude usa otra cuenta, unida a otro GitHub |
-| Cargar los secretos | Por su cuenta, en los paneles o con `gh secret set`. Nunca por el chat |
+| Cerrar el registro | Supabase, Authentication, Sign In / Providers: apagar «Allow new users to sign up». En el proveedor Email, activar «Require current password» |
+| Dar la conexión para migrar | Archivo `.env.produccion` en la raíz del repositorio (ignorado por git), con `SUPABASE_DB_URL` igual a la cadena «Session pooler» del botón Connect. Nunca por el chat |
 | Guardar la clave privada de los respaldos | Fuera de GitHub y de Supabase, en dos lugares. Sin ella los respaldos no se abren |
 
 ## Despliegue
 
-1. `supabase link` y `supabase db push` desde main, con la base vacía. Nunca se corre `demo.sql` ni `seed.sql` en producción.
+1. `supabase db push` desde main con la cadena de `.env.produccion`, primero con `--dry-run` y con la base vacía. `supabase link` no sirve: la cuenta del CLI no pertenece a la organización quivo. Nunca se corre `demo.sql` ni `seed.sql` en producción.
 2. Auth: registro público cerrado, «Require current password» activo, largo mínimo igual al de `config.jsonc` y URL del sitio de Vercel.
 3. API: solo el esquema `public`. `app` no se expone.
 4. Vercel: región `gru1`. Variables solo en el entorno de producción. `SUPABASE_SERVICE_ROLE_KEY` como «sensitive» y nunca con prefijo `NEXT_PUBLIC_`.
