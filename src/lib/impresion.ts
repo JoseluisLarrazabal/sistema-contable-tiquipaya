@@ -2,7 +2,7 @@
 
 export type ReciboImpreso = {
   operacion_id: string;
-  serie: "HR" | "AH";
+  serie: "HR" | "AH" | "EG";
   numero: number;
   numero_texto: string; // con ceros, como en pantalla: 004881
   copia: boolean;
@@ -12,14 +12,21 @@ export type ReciboImpreso = {
   titular: string | null;
   placa: string | null;
   linea: string | null;
-  semana: number;
-  gestion: number;
+  semana: number | null; // semana y gestión operativas; null solo en un recibo AH de un día sin semana (entre dos gestiones)
+  gestion: number | null;
   concepto_codigo: string;
   concepto_nombre: string;
   cantidad: number;
   precio: number;
   importe: number;
   total: number;
+  // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja.
+  caja_nombre?: string;
+  beneficiario?: string;
+  glosa?: string;
+  respaldo?: string | null;
+  fondo_codigo?: string | null;
+  fondo_nombre?: string | null;
 };
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -44,7 +51,8 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
   const placa = r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : "";
   const linea = r.linea ?? "";
   const num = String(r.numero);
-  const sem = String(r.semana);
+  // La gestión se imprime solo cuando no es el año de la fecha (28 al 31-dic: «1/2027»), para no tocar el campo del formulario el resto del año.
+  const sem = r.gestion !== null && r.gestion !== Number(f.anio) ? `${r.semana}/${r.gestion}` : String(r.semana ?? "");
   return [
     { t: linea, x: 62, y: 47, s: 11 },
     { t: titular, x: 200, y: 27, s: 7 },

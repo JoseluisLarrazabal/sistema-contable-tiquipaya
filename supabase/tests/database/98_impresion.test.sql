@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(45);
 
 -- ============================================================ fixture (resumen de 97_cobro_hoja)
 insert into auth.users (id, email) values
@@ -17,6 +17,9 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
 
+-- Fecha fija (un día con semana actual): la prueba no depende del día en que corre. Los cambios de año los cubre 101_calendario_hojas.
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-16' $$;
+
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
 create function pg_temp.adm() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000a') $$;
@@ -28,7 +31,7 @@ grant select on h to authenticated;
 create function pg_temp.hoy() returns date language sql as $$ select d from h $$;
 create function pg_temp.err(p text) returns text language plpgsql as $$
 begin execute p; return 'ok'; exception when others then return sqlstate || ': ' || sqlerrm; end $$;
-create temp table sem as select * from app.semanas_cobrables(pg_temp.hoy());
+create temp table sem as select * from app.semanas_cobrables('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy());
 grant select on sem to authenticated;
 create function pg_temp.nimp(p uuid) returns int language sql security definer as $$ select count(*)::int from app.impresion where operacion_id = p $$;
 create function pg_temp.quien(p uuid) returns uuid language sql security definer as $$ select impreso_por from app.impresion where operacion_id = p limit 1 $$;
@@ -63,7 +66,9 @@ select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('EGRESO', 'Egreso', 'egreso', 'EG', null, false, true);
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
+select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
+select pg_temp.adm();
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01',
@@ -76,6 +81,9 @@ grant all on ids to authenticated;
 insert into ids select 'lin', public.guardar_linea('120', 'Línea 120');
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'v1', public.registrar_vehiculo('V1', 'hoja_ruta', (select v from ids where k = 'lin'), '1001ABC', (select v from ids where k = 'juan'), pg_temp.hoy() - 10);
+-- KAR-03: las pruebas de cobro no ejercitan el bloqueo por nivelación (eso es la 104): sus vehículos están exentos de las gestiones 2020-2030.
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g;
 
 -- Un cobro de hoy: la semana actual más un ahorro de 10.
 select pg_temp.aux();
@@ -88,11 +96,19 @@ create temp table op as
 grant select on op, cobro to authenticated;
 create function pg_temp.id(p_serie text) returns uuid language sql as $$ select id from op where serie = p_serie $$;
 grant execute on function pg_temp.id(text) to authenticated;
--- Un egreso (serie EG) para probar «sin formato».
+-- Un egreso (serie EG) sin detalle: no se imprime.
 select pg_temp.adm();
 create temp table eg as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'eg1', 'sentido', 'salida', 'caja', 'ING', 'grupo_id', 'c0000000-0000-0000-0000-000000000001',
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'EGRESO', 'cantidad', 1, 'importe', 5))), false) as id;
 grant select on eg to authenticated;
+-- Una operación de una serie sin formato (IN, ingreso libre): no se imprime.
+select public.configurar_serie('IN', 'IN', 0);
+select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'IN', null, false, true);
+select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+create temp table libre as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'libre1', 'sentido', 'entrada', 'caja', 'ING',
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'LIBRE', 'cantidad', 1, 'importe', 5))), false) as id;
+grant select on libre to authenticated;
 
 -- ============================================================ primera impresión
 set local role authenticated;
@@ -145,7 +161,8 @@ select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_
 reset role;
 select pg_temp.adm();
 set local role authenticated;
-select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from eg)), 'P0001', 'este recibo aún no tiene formato', 'serie sin formato');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from eg)), 'P0001', 'este egreso no tiene detalle: no se puede imprimir', 'EG sin detalle: no se imprime');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from libre)), 'P0001', 'este recibo aún no tiene formato', 'serie sin formato (IN): no se imprime');
 
 -- Recibo con dos líneas (AH): no se imprime a medias ni queda registrado.
 reset role;
@@ -171,6 +188,7 @@ reset role;
 select app.anular_operacion(pg_temp.id('AH'), pg_temp.hoy(), 'ahorro equivocado');
 set local role authenticated;
 select pg_temp.con();
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select o.id from app.operacion o where o.revierte_a = pg_temp.id('AH'))), 'P0001', 'este recibo aún no tiene formato', 'la anulación misma no tiene formato: no se imprime');
 select is((select (public.imprimir_recibos(array[pg_temp.id('AH')])) -> 0 ->> 'anulado')::boolean, true, 'CON reimprime un recibo anulado marcado como anulado');
 select is((select (public.imprimir_recibos(array[pg_temp.id('HR')])) -> 0 ->> 'anulado')::boolean, false, 'el HR no anulado sigue sin marca');
 select pg_temp.adm();

@@ -8,7 +8,7 @@ import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { afiliar, darBajaAfiliacion } from "../../acciones";
 import { Fecha, Motivo, SelectLinea } from "../../campos";
 import { fichaPersona, idValido } from "../../datos";
-import { FormAccion } from "../../formularios";
+import { FormAccion } from "@/components/form-accion";
 import { FormPersona } from "../formulario";
 
 export const metadata = { title: "Persona" };

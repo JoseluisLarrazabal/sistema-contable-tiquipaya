@@ -21,7 +21,9 @@ export function alternar(sel: Set<string>, s: Semana, puedeCobrar: boolean): Set
 
 // P: marca todas las pendientes hasta la semana actual (la siguiente no se marca sola: se cobra por adelantado a propósito).
 export function marcarPendientes(semanas: Semana[], puedeCobrar: boolean): Set<string> {
-  const act = semanas.find((s) => s.actual)?.lunes ?? "";
+  // Sin semana actual (días entre dos gestiones) el tope es el último lunes de la gestión que terminó: la menor de la lista.
+  const g0 = Math.min(...semanas.map((s) => s.gestion));
+  const act = semanas.find((s) => s.actual)?.lunes ?? semanas.filter((s) => s.gestion === g0).reduce((m, s) => (s.lunes > m ? s.lunes : m), "");
   return new Set(semanas.filter((s) => seleccionable(s, puedeCobrar) && s.lunes <= act).map((s) => s.lunes));
 }
 

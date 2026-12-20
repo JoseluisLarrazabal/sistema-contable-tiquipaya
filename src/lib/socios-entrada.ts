@@ -1,7 +1,14 @@
 import { fechaReal, hoyIso } from "./fechas.ts";
 
 // Entrada de los formularios de /socios, validada en el servidor. La BD sigue siendo quien decide las reglas de negocio.
-export class Invalida extends Error {}
+// `campo`: el name del campo del formulario que causó el error; la pantalla lo muestra junto a ese campo.
+export class Invalida extends Error {
+  readonly campo?: string;
+  constructor(mensaje: string, campo?: string) {
+    super(mensaje);
+    this.campo = campo;
+  }
+}
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MODALIDADES = ["hoja_ruta", "camioneta", "radio_movil", "volqueta"] as const;

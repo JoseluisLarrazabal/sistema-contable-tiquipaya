@@ -10,6 +10,8 @@ declare
   v_anio int;
   v_prev date[];
   v_veh uuid;
+  v_veh2 uuid;
+  v_nuevo boolean;
 begin
   -- Guarda: solo corre donde todo usuario existente es de demostración (nunca sobre datos reales).
   -- ssl = off solo en el Postgres local de Supabase; los proyectos alojados lo tienen encendido.
@@ -105,14 +107,17 @@ where o.nombre = 'SMTT (desarrollo)'
   end if;
 
   -- Catálogo y cobros de ventanilla (AUX-01), con las RPC del sistema como ADM; la hoja se cobra como AUX.
-  if exists (select 1 from app.concepto where org_id = v_org and uso = 'hoja') then
+  v_nuevo := not exists (select 1 from app.concepto where org_id = v_org and uso = 'hoja');
+  if not v_nuevo then
     raise notice 'el catálogo de ventanilla ya existe';
-    return;
   end if;
   v_hoy := app.hoy(v_org);
   v_anio := extract(year from v_hoy)::int; -- gestión del plan, la tarifa y las reglas: desde el 1 de enero del año en curso
-  v_lunes := v_hoy - (extract(isodow from v_hoy)::int - 1);
+  if v_nuevo then
+  -- La semana que se cobra «hoy»: la penúltima cobrable (la actual; el 25 al 31-dic-2028, sin semana actual, la 52 de la gestión que terminó).
+  select s.lunes into v_lunes from app.semanas_cobrables(v_org, v_hoy) s order by s.lunes desc offset 1 limit 1;
   select id into v_veh from app.vehiculo where org_id = v_org and codigo = 'DEMO-V1';
+  select id into v_veh2 from app.vehiculo where org_id = v_org and codigo = 'DEMO-V7';
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   set local role authenticated;
 
@@ -129,26 +134,109 @@ where o.nombre = 'SMTT (desarrollo)'
     ('2', 'Pasivo', 'acreedora', 'pasivo', false, false),
     ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true),
     ('4', 'Ingresos', 'acreedora', 'ingreso', false, false),
-    ('41', 'Ingreso por hojas de ruta', 'acreedora', 'ingreso', true, false)) c (cod, nom, nat, clase, imp, aux);
+    ('41', 'Ingreso por hojas de ruta', 'acreedora', 'ingreso', true, false),
+    ('5', 'Gastos', 'deudora', 'gasto', false, false),
+    ('51', 'Gastos de oficina', 'deudora', 'gasto', true, false),
+    ('52', 'Gastos de servicios', 'deudora', 'gasto', true, false)) c (cod, nom, nat, clase, imp, aux);
   perform public.activar_plan(v_plan, make_date(v_anio, 1, 1));
 
   perform public.configurar_serie('HR', 'Hojas de ruta', 0);
   perform public.configurar_serie('AH', 'Ahorro', 0);
+  perform public.configurar_serie('EG', 'Egresos', 0);
   perform public.guardar_caja('ING', 'Caja de ingresos Bs', 'ingresos', 'BOB', '11');
   perform public.guardar_caja('AHO', 'Caja de ahorro Bs', 'ahorro', 'BOB', '12');
   perform public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
   perform public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
+  perform public.guardar_concepto('MATERIAL', 'Material de escritorio', 'egreso', 'EG', null, false, true);
+  perform public.guardar_concepto('LIMPIEZA', 'Servicio de limpieza', 'egreso', 'EG', null, false, true);
+  -- Solo CON guarda tarifas.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
   perform public.guardar_tarifa('HOJA', make_date(v_anio, 1, 1), 90);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   perform public.fijar_uso_concepto('hoja', 'HOJA');
   perform public.fijar_uso_concepto('ahorro', 'AHORRO');
+  -- Fondos genéricos (si no existen) y reparto de la hoja: 57 + 18 + 3 + 6 + 6 = 90, la tarifa ficticia (CC-01).
+  -- Con códigos propios de la demo: no chocan con fondos que alguien creó desde la pantalla.
+  perform public.guardar_centro_costo(f.c, f.n, make_date(v_anio, 1, 1))
+  from (values ('DEMO-ADM', 'Administración'), ('DEMO-PCA', 'Pro-Canastón'), ('DEMO-PDE', 'Pro-Deporte'), ('DEMO-PFE', 'Pro-Festividad'), ('DEMO-FAS', 'FAS')) f (c, n)
+  where not exists (select 1 from app.centro_costo c where c.org_id = v_org and c.codigo = f.c);
   perform public.guardar_regla('HOJA', 'entrada', null, make_date(v_anio, 1, 1),
-    '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+    '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"DEMO-ADM","importe":57},{"fondo":"DEMO-PCA","importe":18},{"fondo":"DEMO-PDE","importe":3},{"fondo":"DEMO-PFE","importe":6},{"fondo":"DEMO-FAS","importe":6}]}]');
   perform public.guardar_regla('AHORRO', 'entrada', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
+  perform public.guardar_regla('MATERIAL', 'salida', null, make_date(v_anio, 1, 1),
+    '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
+  perform public.guardar_regla('LIMPIEZA', 'salida', null, make_date(v_anio, 1, 1),
+    '[{"lado":"debe","cuenta":"52","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
 
-  -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual, si caen en el mismo año ISO (a inicios de año no hay gestión anterior que cobrar).
-  select coalesce(array_agg(d order by d), '{}') into v_prev
-  from unnest(array[v_lunes - 14, v_lunes - 7]) d where extract(isoyear from d) = extract(isoyear from v_lunes);
+  end if;
+
+  -- KAR-03 y AUX-02: nivelación y frecuencias. Va antes de los cobros de abajo, que ya dependen de las hojas previas.
+  -- DEMO-V2 queda con faltante (40 hojas previas) y DEMO-V3 sin datos (nadie cargó las suyas); los demás están al día. Un radiomóvil y una volqueta sin cobros.
+  if exists (select 1 from app.concepto where org_id = v_org and uso = 'nivelacion') then
+    raise notice 'el catálogo de nivelación y frecuencias ya existe';
+  else
+    reset role;
+    insert into app.vehiculo (org_id, codigo, linea_id, modalidad)
+    select v_org, x.cod, l.id, x.modalidad
+    from (values ('DEMO-V9', 'L120', 'radio_movil'), ('DEMO-V10', 'L101', 'volqueta')) x (cod, lin, modalidad)
+    join app.linea l on l.org_id = v_org and l.codigo = x.lin
+    where not exists (select 1 from app.vehiculo e where e.org_id = v_org and e.codigo = x.cod);
+    insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde)
+    select v_org, ve.id, x.placa, x.desde
+    from (values ('DEMO-V9', '8801RDM', date '2021-03-01'), ('DEMO-V10', '9902VQT', date '2020-06-01')) x (cod, placa, desde)
+    join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.cod;
+    insert into app.titularidad (org_id, persona_id, vehiculo_id, vigente_desde)
+    select v_org, pe.id, ve.id, x.desde
+    from (values ('DEMO-06', 'DEMO-V9', date '2021-03-01'), ('DEMO-05', 'DEMO-V10', date '2020-06-01')) x (per, veh, desde)
+    join app.persona pe on pe.org_id = v_org and pe.codigo = x.per
+    join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.veh;
+    -- Hojas previas de la gestión anterior y de la actual: así se puede cobrar cualquier día del año, incluido el 28-dic (la primera hoja de la gestión siguiente).
+    insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+    select v_org, ve.id, v_anio + x.d, x.hojas, x.exento, x.motivo
+    from (values
+      ('DEMO-V1', -1, 52, false, 'Demo: hojas del sistema anterior'),
+      ('DEMO-V1', 0, 0, true, 'Demo: cargado del sistema anterior'),
+      ('DEMO-V4', -1, 52, false, 'Demo: hojas del sistema anterior'),
+      ('DEMO-V4', 0, 0, true, 'Demo: cargado del sistema anterior'),
+      ('DEMO-V5', -1, 52, false, 'Demo: hojas del sistema anterior'),
+      ('DEMO-V5', 0, 0, true, 'Demo: cargado del sistema anterior'),
+      ('DEMO-V7', -1, 52, false, 'Demo: hojas del sistema anterior'),
+      ('DEMO-V7', 0, 0, true, 'Demo: cargado del sistema anterior'),
+      ('DEMO-V8', -1, 52, false, 'Demo: hojas del sistema anterior'),
+      ('DEMO-V8', 0, 0, true, 'Demo: cargado del sistema anterior'),
+      ('DEMO-V2', -1, 40, false, 'Demo: le faltan hojas por nivelar'),
+      ('DEMO-V2', 0, 40, false, 'Demo: le faltan hojas por nivelar')) x (cod, d, hojas, exento, motivo)
+    join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.cod
+    on conflict do nothing;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.configurar_serie('NV', 'Nivelación de hojas', 0);
+    perform public.configurar_serie('FR', 'Frecuencias', 0);
+    perform public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
+    perform public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
+    perform public.guardar_concepto('FRANU', 'Frecuencia anual', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
+    -- Solo CON guarda tarifas.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    perform public.guardar_tarifa('NIVEL', make_date(v_anio, 1, 1), 90);
+    perform public.guardar_tarifa('FRSEM', make_date(v_anio, 1, 1), 54);
+    perform public.guardar_tarifa('FRANU', make_date(v_anio, 1, 1), 1200); -- importe ficticio
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    perform public.fijar_uso_concepto('nivelacion', 'NIVEL');
+    perform public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
+    perform public.fijar_uso_concepto('frecuencia_anual', 'FRANU');
+    perform public.guardar_regla(c, 'entrada', null, make_date(v_anio, 1, 1),
+      '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
+    from unnest(array['NIVEL', 'FRSEM', 'FRANU']) c;
+    reset role;
+  end if;
+
+  if v_nuevo then
+  -- DEMO-V1 (4821 KTR) ya pagó las dos semanas anteriores a la actual, si son de la gestión operativa en curso (a inicios de gestión no hay más que cobrar).
+  reset role;
+  select coalesce(array_agg(s.lunes order by s.lunes), '{}') into v_prev
+  from app.semanas_cobrables(v_org, v_hoy) s where s.lunes >= v_lunes - 14 and s.lunes < v_lunes;
+  set local role authenticated;
   if cardinality(v_prev) > 0 then
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
     perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000001', v_veh, v_prev, null, 90 * cardinality(v_prev));
@@ -157,5 +245,13 @@ where o.nombre = 'SMTT (desarrollo)'
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
   perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000002', (select id from app.vehiculo where org_id = v_org and codigo = 'DEMO-V8'),
     array[v_lunes], 20, 110);
+
+  -- Egreso de ejemplo (OPE-02): la caja necesita saldo, así que antes entra el cobro de una hoja de DEMO-V7 (semana actual) en ventanilla.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+  perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000003', v_veh2, array[v_lunes], null, 90);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+  perform public.registrar_egreso('demo-egreso-0001', jsonb_build_object('caja', 'ING', 'concepto', 'MATERIAL', 'importe', 45,
+    'beneficiario', 'Librería Andina (ficticia)', 'glosa', 'Resmas de papel y tinta para ventanilla', 'respaldo', 'Factura 0001-2026 (ficticia)'));
   reset role;
+  end if;
 end $$;

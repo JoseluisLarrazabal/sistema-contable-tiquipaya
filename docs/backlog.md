@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versión | 1.3 — 15-dic-2026 (entrega 0 km: todo se prueba con datos ficticios) |
+| Versión | 1.4 — 18-dic-2026 (plan de cuentas V1.1) |
 | Base | Revisión del CEO v2.0 (8-dic) + correcciones de [`evaluacion-backlog.md`](evaluacion-backlog.md) + «Respuestas definitivas para la base de datos» v2.0 del CEO (10-dic) |
 | Fuente única para Linear | Equipo `SIS` — cada fila = un issue. El ID va al inicio del título: `[AUX-01] …` |
 | Convenciones | **Tipo** (del CEO): C corrección · A alcance · M mejora · P pendiente de decisión. **Prioridad** Linear: 1 urgente · 2 alta · 3 media · 4 baja. **Est.**: puntos (1, 2, 3, 5, 8). **Rol**: ADM, CON, AUX, DEV. |
@@ -19,6 +19,7 @@
 
 **Registro de cambios**
 
+- **1.4 (18-dic-2026)**: el CEO entregó su plan de cuentas V1.0; se adopta con correcciones ([`plan-cuentas-modelo/cambios.md`](plan-cuentas-modelo/cambios.md)). Issues nuevos, asignados a Anett: DEC-24, DEC-25, DEC-26, CAT-02 y QA-05. CC-01 suma el reparto de un cobro entre varios fondos y FX-02, las cuentas separadas de ganancia y pérdida.
 - **1.3 (15-dic-2026)**: decisión firme del CTO: el sistema se entrega en 0 km, vacío. No se migra ni se carga ningún dato real del sindicato ni del sistema actual. Todo lo que decía cargar, migrar, importar o reproducir datos reales se reorienta a datos ficticios (DEMO-01) para probar cada funcionalidad. Los datos reales los carga el sindicato al final, con las pantallas de CFG-01. Se cancela REP-05 (sin corrida en paralelo). Cambian: QA-03, CTB-03, ARQ-03, CTB-01, CTB-07, NUM-01, CAT-01, KAR-02, KAR-03, AHO-03, BAN-02, IMP-01, IMP-02, CAP-01, DEMO-01, CFG-01, DEC-01, DEC-02, DEC-03, DEC-17. Los totales por milestone no se recalcularon.
 - **1.2 (10-dic-2026)**: respuestas del CEO a las decisiones P4.
 
@@ -81,13 +82,13 @@
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
-| DEV-01 | Repositorio, CI y entornos (Next.js + Supabase local/staging) | A | Plataforma | DEV | 1 | 3 | — | `supabase start` + `next dev` levantan; CI corre typecheck, lint, pgTAP y build en cada PR; branch protection activa |
+| DEV-01 | Repositorio, CI y entornos (Next.js + Supabase local, que hace de staging) | A | Plataforma | DEV | 1 | 3 | — | `supabase start` + `next dev` levantan; CI corre typecheck, lint, pgTAP y build en cada PR; branch protection activa |
 | DEV-02 | Esquema núcleo multi-organización con aislamiento garantizado en la base | A | Plataforma | DEV | 1 | 5 | DEV-01 | Todas las tablas con `org_id` y FK compuestas `(org_id, id)`; vistas `security_invoker`; funciones `SECURITY DEFINER` con `search_path=''`, org derivada de `auth.uid()` (nunca del payload) y `EXECUTE` revocado a `public/anon`; pgTAP: usuario de la org A con IDs de la org B recibe error en cada función y vista; advisor de seguridad de Supabase en CI |
 | ROL-01 | Roles ADM/CON/AUX con cuentas personales y permisos en servidor | C | Seguridad | ADM | 1 | 3 | DEV-02 | Solo 3 roles (DEC-10). AUX: solo hoja, frecuencias, reposición, panters, letreros, emitir y reimprimir (DEC-03); el servidor rechaza todo lo demás (T01); sin usuarios compartidos |
 | AUD-01 | Bitácora append-only y consulta con filtros | A | Seguridad | ADM/CON | 1 | 3 | DEV-02 | Cada cambio registra actor, rol, acción, antes/después, motivo, timestamp; nadie (ni ADM) puede editar o borrar la bitácora; filtros por módulo, usuario y fecha |
 | PER-01 | Periodos y gestiones con estado abierto / en revisión / cerrado | A | Contabilidad | CON | 1 | 2 | DEV-02 | Registro en periodo cerrado rechazado en servidor (VAL-11, T03) |
 | CTB-01 | Plan de cuentas jerárquico: un plan oficial activo con versiones e importación Excel | A | Contabilidad | CON | 1 | 3 | DEV-02 | Código único y jerárquico (VAL-12); solo cuentas imputables reciben líneas; cuenta con movimientos no se elimina, se inactiva; importación Excel prevalida duplicados y jerarquía antes de aplicar (se prueba con un archivo ficticio); crear desde cero o agregar subcuentas; un solo plan activo (DEC-01, DEC-12); el plan modelo de QUIVO se entrega como archivo importable en CFG-01, no precargado ni cargado desde el sistema actual |
-| CC-01 | Fondo/proyecto como dimensión analítica en reglas y líneas de asiento | A | Contabilidad | CON | 2 | 2 | CTB-01 | DEC-13 opción B: sin caja ni balance por fondo. Catálogo abierto con vigencia (no solo los 5 del informe); cada concepto define su fondo por defecto; desactivar un fondo no reclasifica historia |
+| CC-01 | Fondo/proyecto como dimensión analítica en reglas y líneas de asiento | A | Contabilidad | CON | 2 | 2 | CTB-01 | DEC-13 opción B: sin caja ni balance por fondo. Catálogo abierto con vigencia (no solo los 5 del informe); cada concepto define su fondo por defecto, o un reparto de importes fijos entre varios fondos que suma el total (DEC-25; falta en el motor); desactivar un fondo no reclasifica historia |
 | CTB-02 | Motor de reglas contables multi-línea, condicional y versionado | C | Contabilidad | CON | 1 | 8 | CTB-01, CC-01 | Regla dura: una operación = una caja + una moneda + una serie. Venta de material: 4 líneas (Caja/Ingreso/Costo/Inventario). Hoja: Caja ingresos 90 / Ingreso 90; ahorro en operación aparte: Caja ahorro 10 / Ahorro del afiliado 10. Condiciones por moneda y medio de pago; líneas de retención capturadas a mano por la contadora con respaldo, sin cálculo automático (TAX-00); cuenta en USD exige importe ME y TC; residuo de redondeo a la línea mayor que no sea de caja; cada asiento mueve la caja exactamente como la operación; cambiar una regla no altera asientos anteriores; Debe=Haber obligatorio (VAL-05) |
 | NUM-01 | Series y correlativos sin saltos, con número inicial configurable | A | Comprobantes | DEV | 1 | 2 | DEV-02 | Series HR, AH, MV, EG, IN, TR configurables con número inicial (lo escribe el sindicato en CFG-01); 50 registros concurrentes no producen saltos ni duplicados |
 | QA-01 | Suite de pruebas de BD: VAL-01..12 y base de T01–T14 | A | Calidad | DEV | 1 | 5 | CTB-02 | Cada validación transversal tiene una prueba pgTAP en CI |
@@ -137,14 +138,15 @@ _Total: 15 historias, 43 puntos._
 | MIG-02 | **CANCELADA (sistema nuevo, sin migración).** Migrar saldos de ahorro por afiliado | A | Migración | DEV/CON | 1 | 2 | MIG-01 | Carga contra cuenta transitoria "apertura pendiente" (no depende de DEC-01/02); suma de auxiliares = saldo informado por la contadora; se reclasifica en CTB-03 |
 | MIG-03 | **CANCELADA (sistema nuevo, sin migración).** Migrar kardex 2026 por vehículo | A | Migración | DEV/CON | 1 | 3 | MIG-01 | Hojas por vehículo y semana coinciden con el reporte del sistema actual |
 | MIG-05 | **CANCELADA (sistema nuevo, sin migración).** Correlativos iniciales y verificación final de carga | A | Migración | DEV | 1 | 1 | NUM-01 | Cada serie continúa en el número siguiente al último del sistema actual |
-| DEV-03 | Despliegue a producción, dominio y monitoreo de errores | A | Plataforma | DEV | 1 | 2 | DEV-01 | Producción separada de staging; errores visibles para el equipo |
+| DEV-03 | Despliegue a producción, dominio y monitoreo de errores | A | Plataforma | DEV | 1 | 2 | DEV-01 | Producción separada del staging local; errores visibles para el equipo |
 | SEG-03 | Respaldo externo y restauración probada | A | Seguridad | DEV | 1 | 3 | DEV-03 | `pg_dump` diario cifrado fuera del servidor de producción (único respaldo: no hay backups gestionados) con retención ≥ 5 años (DEC-11); restauración en entorno limpio recupera asientos, socios, kardex y auxiliares con sus relaciones; procedimiento documentado (T14) |
 | MIG-06 | **CANCELADA (sistema nuevo, sin migración).** Migrar stock inicial por producto (cantidad y costo) | A | Migración | DEV/CON | 1 | 1 | INV-01 | Sin stock no se vende (VAL-03); costo inicial = base del promedio móvil; contra cuenta transitoria hasta CTB-03 |
 | CNT-01 | Contingencia: talonario preimpreso y registro posterior | A | Recaudación | CON | 1 | 2 | AUX-01 | Serie propia de contingencia; la contadora registra recibos con su fecha original y marca "contingencia"; queda en bitácora |
 | CAP-01 | Capacitación de ventanilla y arqueo antes del go-live | A | Entrega | DEV | 1 | 2 | ARQ-05, DEMO-01 | Auxiliar y contadora operan un día simulado completo (cobro, egreso, corrección, arqueo, reportes) sin asistencia, con datos ficticios de DEMO-01; el sistema que se entrega queda vacío |
 | CFG-01 | Configuración inicial del sistema vacío | A | Plataforma | ADM/CON | 1 | 3 | UI-01, CAT-01, ARQ-03 | Lista guiada de lo que falta (gestión, series, plan, fondos, conceptos, cajas, usuarios); el número inicial de serie se confirma antes de usarse; una base recién creada llega a su primer recibo solo desde la interfaz; los datos reales (caja inicial, socios, tarifas, saldos) los carga el sindicato al recibir el sistema, fuera de nuestro alcance; plantillas Excel de ejemplo con filas ficticias |
+| CAT-02 | Ficha de cada concepto de cobro y pago con su cuenta contable | A | Catálogos | CON | 2 | 2 | CAT-01, DEC-01 | `mapa_conceptos.csv` con serie, quién cobra, fondo, precio estable, importe libre y persona en cada fila; sin precios reales; toda cuenta existe en el plan modelo; insumo de CFG-01b |
 
-_Total: 23 historias, 59 puntos._
+_Total: 24 historias, 61 puntos._
 
 ### M3 Contabilidad núcleo y UAT (21 dic–3 ene)
 
@@ -162,8 +164,9 @@ _Total: 23 historias, 59 puntos._
 | IMP-01 | UAT incremental por milestone | A | Entrega | CON/DEV | 1 | 5 | DEMO-01 | UAT por milestone desde la demo del 18-dic, con datos ficticios de DEMO-01; acta por caso con el escenario usado. Sin corrida en paralelo (CTO, 10-dic) |
 | KAR-03 | Registrar regularización de hojas hasta la fecha límite, sin bloqueo de la nueva gestión | A | Kardex | CON | 1 | 3 | DEMO-01 | Distingue compradas, regularizadas y faltantes; admite abonos parciales hasta la fecha límite de la gestión; 45 + 3 regularizadas a tiempo = elegible; el vehículo compra hojas de la nueva gestión en todo momento (DEC-04); tratamiento de abonos fraccionarios y post-plazo según contadora (pregunta 04); se prueba con vehículos y hojas ficticios, sin cargar kardex del sistema actual |
 | REP-05 | **CANCELADO 15-dic (sin corrida en paralelo).** Asiento resumen diario exportable para el sistema actual | A | Reportes | CON | 1 | 2 | REP-02 | Por día, concepto, caja y fondo; importe = reportes del día; formato acordado con la contadora para la corrida en paralelo |
+| QA-05 | Casos de prueba con los asientos guía del plan de cuentas | A | Calidad | CON/DEV | 2 | 2 | DEC-01 | Los asientos de las págs. 24–27 de la V1.0 en una tabla con códigos V1.1; cada caso cuadra; incluye los casos sin asiento; entrada de una prueba pgTAP |
 
-_Total: 12 historias, 40 puntos._
+_Total: 13 historias, 42 puntos._
 
 ---
 
@@ -295,6 +298,9 @@ Respondidas por el CEO el 10-dic-2026 («Respuestas definitivas para la base de 
 | DEC-07 | Propuesta | Inventario permanente, promedio ponderado móvil | Aprobación del método, ajustes y reporte (21–22) | INV-01, INV-02 |
 | DEC-08 | Parcial | Fuente BCB; una tasa contable por fecha; tasa real aparte; integración BCB requerida con alternativa manual | Serie exacta y tratamiento de diferencias de cambio (23–24) | FX-01, EXT-02, FX-02 |
 | DEC-01 | **Cambió** | No se exporta el plan actual tal cual: QUIVO propone un plan completo que aprueba la contadora. **Responsable: CTO** (reasignado desde Anett el 10-dic). Enfoque: evolución del plan actual (misma codificación de 7 dígitos, corrección de imputaciones), ver [`plan-cuentas.md`](plan-cuentas.md). Meta: aprobado el 20-dic. El catálogo del sistema actual es solo referencia de diseño; el plan se entrega como plan modelo importable, no precargado | Correcciones a la propuesta, catálogo completo o manual (25–26) | CTB-01, CTB-03, CTB-07 |
+| DEC-24 | Pendiente | Propuesta V1.0: las hojas y frecuencias de 2027 cobradas antes del 1-ene son anticipo (`2150101`). Sin respuesta al 22-dic se usa esa propuesta, con pase a ingreso el 1-ene | ¿Ingreso o anticipo? ¿Pase único o por semana? | Reglas contables de HR y frecuencias |
+| DEC-25 | Pendiente | Reparto histórico de la hoja: 57/18/3/6/6. El reparto no crea más ingreso | Vigencia para 2027, nivelación, frecuencia y fondo de los demás conceptos | CC-01, CC-02 |
+| DEC-26 | Pendiente | Revisión del plan V1.1: seis códigos cambiados, dos cuentas nuevas y cuentas inactivas | Qué activar desde el 28-dic; de quién es el dinero del FAS, seguro social, Pro-Canastón adicional, cuota mortuoria y aportes de línea | DEC-01, CFG-01 |
 | DEC-02 | Parcial + ampliación | Cierre 31-dic; saldos conciliados los primeros días de enero; apertura provisional solo autorizada. **Pide migrar 3–5 años de historia** (fuera de la cotización, ver §P5) | Solo reglas y formato: formato de entrega de saldos, qué es «conciliado», cuándo se admite apertura provisional, plazo tras el cierre (27–32). No se piden saldos reales | CTB-03, MIG-*, P5 |
 | DEC-17 | Sin respuesta | Estructura de préstamos en dólares en CxP aprobada. Ya no se pide el estado ni el saldo real: si existen, los registra el sindicato | Solo reglas: capital e intereses por separado, datos del préstamo, tratamiento de mora y de diferencia de cambio (33–34) | CXP-01, FX-02 |
 | DEC-11 | Definida | ≥ 5 años en la nube QUIVO; luego respaldo entregado al Sindicato, ≥ 10 años en total. ADM y CON piden copias; ADM restaura | Plazo legal y custodio local (38) | SEG-03, SEG-04 |

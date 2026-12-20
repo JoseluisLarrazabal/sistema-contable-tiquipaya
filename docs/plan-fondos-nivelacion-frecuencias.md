@@ -1,0 +1,82 @@
+# Plan: reparto por fondo, nivelación y frecuencias
+
+| | |
+|---|---|
+| Fecha | 18-dic-2026 |
+| Bloque | 19–20 dic de [`plan-28-dic.md`](plan-28-dic.md) |
+| Issues | CC-01, KAR-03, AUX-02 |
+| Origen | Plan de cuentas V1.0 (pág. 23) y respuestas de la contadora del 17-dic (entregas 01 y 02) |
+
+Son tres PR: **A** reparto por fondo (base de datos), **B** nivelación y frecuencias (base de datos, después del calendario) y **C** pantallas y recibo.
+
+## A. Reparto por fondo
+
+Una hoja de Bs 90 se registra como un solo ingreso y se reparte entre varios fondos (57/18/3/6/6).
+
+1. El reparto vive en la **línea de la regla contable**, que ya tiene vigencia. Tabla `app.regla_linea_fondo (org_id, regla_linea_id, centro_costo_id, importe)`, con importes fijos por unidad.
+2. `guardar_regla` acepta `fondos: [{fondo, importe}]` en una línea. Excluye `fondo: true` y solo vale con `importe: total` y reglas en Bs.
+3. `generar_asiento` crea una línea por fondo, con la misma cuenta y el importe × cantidad. La suma tiene que ser igual al importe de la línea; si no, el asiento no se genera y la operación queda pendiente con un motivo claro. No se reescala en silencio: si cambia la tarifa, la contadora carga un reparto nuevo con la misma fecha.
+4. El reparto de la regla manda sobre el fondo por defecto del concepto.
+5. `v_reglas` muestra el reparto.
+6. Una versión de regla ya usada se puede **revisar** en su misma fecha: la vieja queda intacta y marcada (`regla_contable.reemplazada_en`), y los asientos hechos siguen apuntando a ella. Los cobros pendientes y los nuevos usan la revisión. Así un reparto mal cargado siempre se puede corregir, y el cobro nunca se frena.
+7. No se puede repartir a un fondo cerrado o que todavía no rige, ni cerrar un fondo mientras una regla le reparte después de esa fecha: primero se crea una versión de la regla sin ese fondo.
+8. La cantidad de una línea con reparto tiene que ser entera.
+
+**Cómo corregir cobros pendientes por un reparto que no suma:** revisar la regla con el importe que tenían esos cobros, llamar a `contabilizar_pendientes` y, si el precio actual es otro, volver a revisar o crear una versión con el reparto actual. La revisión rige también para los cobros nuevos mientras no se cambie.
+
+Un reparto solo vale para conceptos con tarifa, no para los de importe libre (egresos, traspasos).
+
+Menores registrados de la revisión, sin corregir: marcar una versión como reemplazada sin crear la nueva solo es posible por SQL directo como dueño de la base; una prueba de `95_operaciones` usa la misma cuenta en las dos versiones; `v_sf` sobra en `generar_asiento`.
+
+Pendiente para CFG-01b: guardar la tarifa y el reparto de la hoja en un solo paso, para que no puedan sumar distinto.
+
+## B. Nivelación y frecuencias
+
+**Tabla única** `app.kardex_cobro`: operación (clave), vehículo, tipo (`nivelacion`, `frecuencia_semanal`, `frecuencia_anual`), gestión, semana (nula si no aplica), cantidad y `anulada_por`. La escribe solo el trigger de líneas, igual que `kardex_hoja`. Un índice único parcial impide dos frecuencias vivas del mismo vehículo, gestión y semana (o gestión, si es anual). Anular libera.
+
+**Usos de concepto nuevos:** `nivelacion`, `frecuencia_semanal` y `frecuencia_anual`, además de `hoja` y `ahorro`. Todos con tarifa.
+
+**Nivelación**
+1. Hojas de un vehículo en una gestión = hojas vivas en `kardex_hoja` + nivelaciones vivas + hojas previas cargadas.
+2. `app.hoja_previa` guarda, por vehículo y gestión, las hojas compradas en el sistema anterior, o una exención con motivo (vehículo nuevo). La carga CON y queda auditada.
+3. Faltante: si el total sin nivelación es 0, se exigen 52; si no, 48. Los mínimos no van fijos en el código: salen de `parametro_gestion`, con 48 y 52 por defecto.
+4. `cobrar_hojas` rechaza la primera hoja de una gestión si la anterior tiene faltante, y dice cuánto falta. Sin datos de la gestión anterior, pide que la contadora cargue las hojas previas. Un vehículo dado de alta después del fin de la gestión anterior no se bloquea, salvo en la primera gestión del sistema, donde el dato se exige siempre.
+5. `nivelar_hojas(clave, vehículo, gestión, total esperado)` cobra el faltante completo en un solo recibo con cantidad N. No admite pagos parciales.
+6. No crea cuenta por cobrar ni asiento por el faltante.
+7. Solo vehículos con modalidad `hoja_ruta` o `camioneta`.
+8. Lo comprado, lo previo y lo nivelado no pasan de 52 por gestión.
+9. No se anula una nivelación, ni una hoja de G, si deja a G con faltante y el vehículo ya compró hojas de G+1. Primero se anulan esas.
+10. Dar de baja un vehículo y registrarlo de nuevo con la misma placa no lo exime: queda «sin datos» hasta que la contadora cargue lo que corresponde.
+
+**Frecuencias**
+1. `cobrar_frecuencias(clave, vehículo, lunes[], total esperado)` para radiomóviles: una operación por semana, con el mismo calendario y las mismas semanas cobrables que las hojas. Sin bloqueo de nivelación.
+2. `cobrar_frecuencia_anual(clave, vehículo, gestión, total esperado)` para volquetas: un pago por gestión; se ofrece el año en curso y el siguiente.
+3. La modalidad del vehículo decide qué se cobra. Cobrar una hoja a un radiomóvil o una frecuencia a una hoja de ruta se rechaza.
+4. `frecuencias_pendientes()`: radiomóviles con semanas sin pagar del año en curso.
+5. El calendario de una gestión no se mueve si ya hay frecuencias semanales cobradas en ella.
+
+Comparten con `cobrar_hojas` la idempotencia por clave, el orden de bloqueos y el candado del calendario.
+
+## C. Pantallas
+
+- `/cobrar` muestra lo que corresponde a la modalidad del vehículo: hojas, frecuencia semanal o frecuencia anual. Si falta nivelar, muestra el faltante y el botón para cobrarlo antes que las hojas.
+- Carga de hojas previas en la ficha del vehículo, solo CON.
+- Lista de frecuencias pendientes de la semana.
+- Recibo genérico para las series sin formulario propio (COM-01).
+
+## Supuestos, por confirmar con la contadora
+
+| Supuesto | Si cambia |
+|---|---|
+| La nivelación sale en un recibo con cantidad N, no en N hojas | Se emite una operación por hoja |
+| La nivelación usa la tarifa vigente de su concepto | Se ajusta la tarifa |
+| La frecuencia de la volqueta corresponde al año en que se paga | El cajero elige el año |
+| Taxis y minibuses siguen sin cobro hasta conocer su régimen | Se agrega una modalidad |
+| Las camionetas se cobran como hoja de ruta | Se cambia la modalidad permitida |
+| Un radiomóvil que entra a mitad de año figura debiendo todo el año en la lista (solo informa) | Se cuenta desde la semana de ingreso |
+
+## Verificación
+
+- pgTAP por regla, incluidos los bordes: 47, 48 y 0 hojas; sin datos; exento; anular y volver a cobrar; primera hoja de 2027 el 28-dic-2026; reparto que no suma.
+- Concurrencia: dos cobros de la misma frecuencia; nivelar y vender a la vez.
+- Mutación: quitar el bloqueo, el índice único o la comprobación de la suma hace fallar una prueba.

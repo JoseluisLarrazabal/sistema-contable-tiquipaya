@@ -26,6 +26,7 @@ select is_empty(
   $$select p.proname from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prosecdef
       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+      and p.proname <> 'crear_adm_inicial' -- arranque: solo service_role, se niega si ya hay un ADM (probada en 106_adm_inicial)
       and p.prosrc !~ 'app\.(exigir_rol|org_actual)\('$$,
   'toda función SECURITY DEFINER de public referencia app.exigir_rol( o app.org_actual(');
 

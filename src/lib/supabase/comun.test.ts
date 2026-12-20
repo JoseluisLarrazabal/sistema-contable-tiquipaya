@@ -17,3 +17,12 @@ test("caída de red o 5xx no es anónimo", () => {
 test("conPlazo deja pasar lo que responde a tiempo", async () => {
   assert.equal(await conPlazo(Promise.resolve(7)), 7);
 });
+
+test("clasificar: 4xx es rechazo; sin respuesta o 5xx es incierto", async () => {
+  const { clasificar } = await import("./comun.ts");
+  assert.equal(clasificar(null), "ok");
+  assert.equal(clasificar({ status: 422 }), "rechazo");
+  assert.equal(clasificar({ status: 0 }), "incierto");
+  assert.equal(clasificar({ status: 503 }), "incierto");
+  assert.equal(clasificar({}), "incierto");
+});

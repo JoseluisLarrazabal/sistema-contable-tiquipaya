@@ -1,5 +1,5 @@
 begin;
-select plan(242);
+select plan(245);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -7,7 +7,8 @@ insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000e', 'aux2-a@test.local'),
-  ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local');
+  ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local'),
+  ('b0000000-0000-0000-0000-00000000000c', 'con-b@test.local');
 insert into app.org (id, nombre) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
@@ -16,7 +17,11 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'AUX'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000c', 'CON');
+
+-- Fecha fija (un día con semana actual): la prueba no depende del día en que corre. Los cambios de año los cubre 101_calendario_hojas.
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-16' $$;
 
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
@@ -25,6 +30,7 @@ create function pg_temp.con() returns void language sql as $$ select pg_temp.com
 create function pg_temp.aux() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000d') $$;
 create function pg_temp.aux2() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000e') $$;
 create function pg_temp.admb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000b') $$;
+create function pg_temp.conb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000c') $$;
 create function pg_temp.hoy() returns date language sql as $$ select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') $$;
 create function pg_temp.k(n int) returns uuid language sql as $$ select ('c0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
 
@@ -58,8 +64,12 @@ select public.guardar_concepto('FREC', 'Otra con tarifa', 'ingreso_libre', 'HR',
 select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_concepto('EGRESO', 'Egreso', 'egreso', 'EG', null, false, true);
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
+select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
+select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_tarifa('FREC', '2025-01-01', 40);
+select pg_temp.adm();
 select public.guardar_regla(c, 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
 from unnest(array['HOJA', 'FREC', 'LIBRE']) c;
@@ -77,6 +87,9 @@ insert into ids select 'vbaja', public.registrar_vehiculo('VBAJA', 'hoja_ruta', 
 select public.dar_baja_vehiculo((select v from ids where k = 'vbaja'));
 insert into app.vehiculo (org_id, codigo, modalidad) values ('aaaaaaaa-0000-0000-0000-000000000001', 'VSIN', 'hoja_ruta');
 insert into ids select 'vsin', id from app.vehiculo where codigo = 'VSIN';
+-- KAR-03: las pruebas de cobro no ejercitan el bloqueo por nivelación (eso es la 104): sus vehículos están exentos de las gestiones 2020-2030.
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g;
 
 -- Org B: un vehículo propio y su concepto de hoja, sin plan, cajas ni uso (se configura durante la prueba).
 select pg_temp.admb();
@@ -85,17 +98,21 @@ select public.configurar_serie('AH', 'AH', 0);
 select public.guardar_concepto('HOJA', 'Hoja de B', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 insert into ids select 'pb', public.guardar_persona(null, 'B-001', 'Pedro de B', '9999999', 'natural');
 insert into ids select 'vb', public.registrar_vehiculo('VB1', 'hoja_ruta', null, '3000BBB', (select v from ids where k = 'pb'), pg_temp.hoy() - 10);
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g on conflict do nothing;
 select pg_temp.adm();
 
 -- Semanas de hoy según la función pura (una vez: el reloj no se toca) y ayudantes.
-create temp table sem as select s.lunes, s.gestion, s.semana, s.actual, row_number() over (order by s.lunes) as rn from app.semanas_cobrables(pg_temp.hoy()) s;
+create temp table sem as select s.lunes, s.gestion, s.semana, s.actual, row_number() over (order by s.lunes) as rn from app.semanas_cobrables('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy()) s;
 grant select on sem to authenticated;
 create function pg_temp.cur() returns date language sql as $$ select lunes from sem where actual $$;
--- Las últimas n semanas cobrables, la siguiente incluida (hasta n). Siempre son 2 o más y contienen la actual: con la semana ISO 1 solo
+-- La semana siguiente a la actual: +7 días, o +14 si el 25-31-dic-2028 queda sin semana entre las dos gestiones.
+create function pg_temp.sig() returns date language sql as $$ select max(lunes) from sem $$;
+-- Las últimas n semanas cobrables, la siguiente incluida (hasta n). Siempre son 2 o más y contienen la actual: con la semana 1 solo
 -- hay la actual y la siguiente (las anteriores son de otra gestión), así que ningún caso debe depender de que haya más de 2.
 create function pg_temp.ult(n int) returns date[] language sql as $$
   select array_agg(lunes order by lunes) from (select lunes from sem order by lunes desc limit n) x $$;
-grant execute on function pg_temp.cur(), pg_temp.ult(int), pg_temp.k(int), pg_temp.hoy() to authenticated;
+grant execute on function pg_temp.cur(), pg_temp.sig(), pg_temp.ult(int), pg_temp.k(int), pg_temp.hoy() to authenticated;
 
 create temp table res (k text primary key, r jsonb);
 grant all on res to authenticated;
@@ -162,7 +179,7 @@ select ok(has_function_privilege('authenticated', 'public.semanas_vehiculo(uuid)
   and not has_function_privilege('anon', 'public.ultimos_cobros(int)', 'execute')
   and has_function_privilege('authenticated', 'public.fijar_uso_concepto(text, text)', 'execute')
   and not has_function_privilege('anon', 'public.fijar_uso_concepto(text, text)', 'execute'), 'semanas_vehiculo, ultimos_cobros y fijar_uso_concepto: solo authenticated');
-select is_empty($$select f from unnest(array['app.semanas_cobrables(date)', 'app.cobro_resultado(uuid, uuid)', 'app.kardex_hoja_registrar()',
+select is_empty($$select f from unnest(array['app.semanas_cobrables(uuid, date)', 'app.cobro_resultado(uuid, uuid)', 'app.kardex_hoja_registrar()',
     'app.kardex_hoja_guardia()', 'app.recibo_texto(text, bigint)']) f where has_function_privilege('authenticated', f, 'execute')$$,
   'las funciones internas de AUX-01 no las ejecuta authenticated');
 select ok(not has_table_privilege('authenticated', 'app.kardex_hoja', 'insert') and not has_table_privilege('authenticated', 'app.kardex_hoja', 'update')
@@ -174,31 +191,36 @@ select is((select count(*)::int from pg_trigger t where t.tgrelid = 'app.kardex_
 select is((select count(*)::int from pg_trigger t where t.tgrelid = 'app.kardex_hoja'::regclass and t.tgname in ('kardex_escritura', 'kardex_truncar') and t.tgenabled = 'A'), 2,
   'sus triggers de guarda son ENABLE ALWAYS');
 
--- ============================================================ semanas ISO: la función pura con la fecha como argumento
-select is((select count(*)::int from app.semanas_cobrables('2026-12-28')), 54, '2026-12-28 (lunes, semana 53): 53 semanas + la siguiente');
-select is((select lunes || ' ' || gestion || '/' || semana || ' ' || actual from app.semanas_cobrables('2026-12-28') order by lunes desc offset 1 limit 1),
-  '2026-12-28 2026/53 true', 'la semana 53 de 2026 existe y es la actual');
-select is((select lunes || ' ' || gestion || '/' || semana || ' ' || actual from app.semanas_cobrables('2026-12-28') order by lunes desc limit 1),
-  '2027-01-04 2027/1 false', 'la siguiente a fin de año es la semana 1 de 2027, de otra gestión');
-select is((select lunes || ' ' || gestion || '/' || semana from app.semanas_cobrables('2026-12-28') order by lunes limit 1), '2025-12-29 2026/1',
+-- ============================================================ semanas operativas: la función pura con la fecha como argumento (calendario por defecto: la semana 1 contiene el 1-ene)
+create function pg_temp.sc(d date) returns table (lunes date, gestion int, semana int, actual boolean) language sql as $$
+  select * from app.semanas_cobrables('aaaaaaaa-0000-0000-0000-000000000001', d) $$;
+create function pg_temp.fila(d date, desde date) returns text language sql as $$
+  select string_agg(lunes || ' ' || gestion || '/' || semana || ' ' || actual, ' ; ' order by lunes) from pg_temp.sc(d) where lunes >= desde $$;
+select is(pg_temp.fila('2026-12-28', '2026-12-21'), '2026-12-28 2027/1 true ; 2027-01-04 2027/2 false',
+  'el 28-dic-2026 (lunes) abre la semana 1 de 2027: solo ella y la siguiente');
+select is(pg_temp.fila('2026-12-27', '2026-12-14'), '2026-12-14 2026/51 false ; 2026-12-21 2026/52 true ; 2026-12-28 2027/1 false',
+  'el domingo 27-dic-2026 sigue en la semana 52 de 2026; la siguiente es la 1 de 2027');
+select is((select count(*)::int || ' ' || min(gestion) || ' ' || max(gestion) from pg_temp.sc('2026-12-27')), '53 2026 2027', '2026 tiene 52 semanas: 52 + la siguiente (semana 1 de 2027)');
+select is((select lunes || ' ' || gestion || '/' || semana from pg_temp.sc('2026-12-27') order by lunes limit 1), '2025-12-29 2026/1',
   'la semana 1 de 2026 empieza el lunes 29-dic-2025 (el 1-ene es jueves)');
-select is((select string_agg(lunes || ' ' || gestion || '/' || semana || ' ' || actual, ' ; ' order by lunes) from app.semanas_cobrables('2027-01-02')
-  where lunes >= '2026-12-21'), '2026-12-21 2026/52 false ; 2026-12-28 2026/53 true ; 2027-01-04 2027/1 false',
-  'el sábado 2-ene-2027 sigue en la semana 53 de 2026');
-select is((select string_agg(lunes || ' ' || gestion || '/' || semana || ' ' || actual, ' ; ' order by lunes) from app.semanas_cobrables('2027-01-04')),
-  '2027-01-04 2027/1 true ; 2027-01-11 2027/2 false', 'el 4-ene-2027 abre la gestión 2027: solo su semana 1 y la siguiente (la 53 de 2026 ya no)');
-select is((select string_agg(lunes || ' ' || gestion || '/' || semana || ' ' || actual, ' ; ' order by lunes) from app.semanas_cobrables('2026-01-01')),
-  '2025-12-29 2026/1 true ; 2026-01-05 2026/2 false', 'el 1-ene-2026 (jueves) está en la semana 1 de 2026, que empezó en 2025');
-select is((select count(*)::int || ' ' || min(gestion) || ' ' || max(gestion) from app.semanas_cobrables('2025-12-28')), '53 2025 2026',
-  '2025 tiene 52 semanas: 52 + la siguiente (semana 1 de 2026)');
-select is((select count(*)::int from app.semanas_cobrables('2024-12-30')), 2, '30-dic-2024 ya es la semana 1 de 2025');
-select is((select count(*)::int from app.semanas_cobrables('2026-12-28') s where extract(isodow from s.lunes) <> 1
-    or s.gestion::text || lpad(s.semana::text, 2, '0') <> to_char(s.lunes, 'IYYYIW')), 0, 'todas son lunes y su gestión y semana son las ISO');
--- Lo que se muestra se puede cobrar: nunca más de 54 semanas (el tope de cobrar_hojas), en ninguna fecha.
+select is(pg_temp.fila('2027-01-02', '2026-12-21'), '2026-12-28 2027/1 true ; 2027-01-04 2027/2 false', 'el sábado 2-ene-2027 es la semana 1 de 2027 (28-dic a 3-ene)');
+select is(pg_temp.fila('2027-01-04', '2026-12-21'), '2026-12-28 2027/1 false ; 2027-01-04 2027/2 true ; 2027-01-11 2027/3 false'
+  , 'el 4-ene-2027 es la semana 2 de 2027; la 1 (28-dic) sigue cobrable por ser de la gestión actual');
+select is(pg_temp.fila('2026-01-01', '2025-12-01'), '2025-12-29 2026/1 true ; 2026-01-05 2026/2 false', 'el 1-ene-2026 (jueves) está en la semana 1 de 2026, que empezó en 2025');
+select is((select count(*)::int || ' ' || min(gestion) || ' ' || max(gestion) from pg_temp.sc('2025-12-28')), '53 2025 2026', '2025 tiene 52 semanas: 52 + la siguiente (semana 1 de 2026)');
+select is(pg_temp.fila('2027-12-26', '2027-12-13'), '2027-12-13 2027/51 false ; 2027-12-20 2027/52 true ; 2027-12-27 2028/1 false', 'el 26-dic-2027 es la semana 52 de 2027');
+select is(pg_temp.fila('2028-12-27', '2028-12-11'), '2028-12-11 2028/51 false ; 2028-12-18 2028/52 false ; 2029-01-01 2029/1 false',
+  'el 27-dic-2028 no es de ninguna gestión (2029 empieza el 1-ene-2029): ninguna semana es la actual; se ofrece la 52 de 2028 y la 1 de 2029');
+select is(pg_temp.fila('2028-12-24', '2028-12-11'), '2028-12-11 2028/51 false ; 2028-12-18 2028/52 true ; 2029-01-01 2029/1 false',
+  'el domingo 24-dic-2028 es la semana 52 de 2028; la siguiente es la 1 de 2029 (hay un hueco de una semana)');
+select is((select count(*)::int from pg_temp.sc('2028-12-24')), 53, 'en la semana 52 se cobran 53 semanas (la gestión completa y la 1 de la siguiente)');
+select is((select count(*)::int from pg_temp.sc('2026-12-28') s where extract(isodow from s.lunes) <> 1
+    or app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', s.gestion, s.semana) is distinct from s.lunes), 0, 'todas son lunes y concuerdan con lunes_de');
+-- Lo que se muestra se puede cobrar: nunca más de 53 semanas (el tope de cobrar_hojas), en ninguna fecha.
 select is((select max(c)::int from (select count(*) as c from generate_series('2020-01-01'::date, '2040-12-31'::date, '1 day') d
-                                    cross join lateral app.semanas_cobrables(d::date) group by d) x), 54, 'semanas_cobrables: como máximo 54 en cualquier fecha');
+                                    cross join lateral pg_temp.sc(d::date) group by d) x), 53, 'semanas_cobrables: como máximo 53 en cualquier fecha');
 select is((select count(*)::int from sem where actual), 1, 'hoy hay una sola semana actual');
-select is((select max(lunes) - pg_temp.cur() from sem), 7, 'y la última cobrable es la siguiente');
+select is((select max(lunes) from sem), pg_temp.sig(), 'y la última cobrable es la siguiente');
 
 -- ============================================================ sin uso configurado
 select pg_temp.aux();
@@ -244,7 +266,7 @@ select matches(pg_temp.err($$update app.concepto set uso = 'hoja' where codigo =
   '^23505: .*concepto_uso_unico', 'un solo concepto por uso en la org (SQL directo)');
 select lives_ok($$select public.fijar_uso_concepto('ahorro', 'AHORRO')$$, 'fija ahorro');
 select lives_ok($$select public.fijar_uso_concepto('hoja', 'HOJA')$$, 'fijar el uso que ya tiene es idempotente');
-select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, true, '{ADM,CON}')$$),
   '^P0001: el uso hoja exige', 'guardar_concepto no deja romper el uso: mensaje claro');
 select matches(pg_temp.err($$select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, false, '{ADM,CON}')$$),
@@ -278,7 +300,7 @@ select is((select r ->> 'total' from res where k = 'a1')::numeric, 90::numeric, 
 select is((select r -> 'recibos' -> 0 ->> 'serie' || ' ' || (r -> 'recibos' -> 0 ->> 'numero') || ' ' || (r -> 'recibos' -> 0 ->> 'uso') || ' ' ||
   (r -> 'recibos' -> 0 ->> 'importe') from res where k = 'a1'), 'HR 1 hoja 90.00', 'un recibo HR 1 de hoja, Bs 90');
 select is((select (r -> 'recibos' -> 0 ->> 'gestion') || '/' || (r -> 'recibos' -> 0 ->> 'semana') from res where k = 'a1'),
-  (select gestion || '/' || semana from sem where actual), 'con la gestión y la semana ISO de hoy');
+  (select gestion || '/' || semana from sem where actual), 'con la gestión y la semana operativas de hoy');
 select is((select r ->> 'grupo' from res where k = 'a1'), pg_temp.k(1)::text, 'el grupo es la clave');
 select is((select o.grupo_id::text || ' ' || o.fecha || ' ' || o.sentido || ' ' || o.moneda || ' ' || o.total || ' ' || o.creado_por || ' ' || o.idempotency_key
   || ' ' || o.persona_id::text || ' ' || o.vehiculo_id::text from app.operacion o where o.id = (select (r -> 'recibos' -> 0 ->> 'operacion_id')::uuid from res where k = 'a1')),
@@ -319,13 +341,13 @@ select is((select count(*)::int from app.kardex_hoja h join app.operacion o on o
 select is((select count(distinct o.id)::int from app.operacion o where o.grupo_id = pg_temp.k(2) and o.created_at = (select min(created_at) from app.operacion where grupo_id = pg_temp.k(2))),
   cardinality(pg_temp.ult(4)) + 1, 'todo en una sola transacción');
 -- La semana siguiente también se cobra (aunque caiga en otra gestión).
-select lives_ok(format($$select pg_temp.cobro('b2', %L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(3), pg_temp.v('v3'), pg_temp.cur() + 7), 'se cobra la semana siguiente');
+select lives_ok(format($$select pg_temp.cobro('b2', %L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(3), pg_temp.v('v3'), pg_temp.sig()), 'se cobra la semana siguiente');
 select is((select (r -> 'recibos' -> 0 ->> 'gestion') || '/' || (r -> 'recibos' -> 0 ->> 'semana') from res where k = 'b2'),
-  (select gestion || '/' || semana from sem where lunes = pg_temp.cur() + 7), 'con la gestión y semana de esa semana');
+  (select gestion || '/' || semana from sem where lunes = pg_temp.sig()), 'con la gestión y semana de esa semana');
 -- Orden de entrada: las semanas se pueden pasar desordenadas.
-select lives_ok(format($$select pg_temp.cobro('b3', %L, %L, %L::date[], null, 180)$$, pg_temp.k(4), pg_temp.v('v4'), array[pg_temp.cur() + 7, pg_temp.cur()]), 'las semanas llegan desordenadas');
+select lives_ok(format($$select pg_temp.cobro('b3', %L, %L, %L::date[], null, 180)$$, pg_temp.k(4), pg_temp.v('v4'), array[pg_temp.sig(), pg_temp.cur()]), 'las semanas llegan desordenadas');
 select is((select string_agg(x ->> 'semana', ',' order by ord) from jsonb_array_elements(pg_temp.r('b3') -> 'recibos') with ordinality t(x, ord)),
-  (select string_agg(semana::text, ',' order by lunes) from sem where lunes in (pg_temp.cur(), pg_temp.cur() + 7)), 'y se registran de la más antigua a la más nueva');
+  (select string_agg(semana::text, ',' order by lunes) from sem where lunes in (pg_temp.cur(), pg_temp.sig())), 'y se registran de la más antigua a la más nueva');
 
 -- ============================================================ idempotencia por p_clave
 select is(pg_temp.n_ops(pg_temp.k(2)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH'), (cardinality(pg_temp.ult(4)) + 1) || '/' || (1 + cardinality(pg_temp.ult(4)) + 1 + 2) || '/1', 'contadores antes de repetir');
@@ -377,17 +399,17 @@ begin
   return pg_temp.err(format('select public.cobrar_hojas(%L, %L, %s, %s, %s)', pg_temp.k(950), pg_temp.v(p_veh), p_lunes, p_ahorro, p_total));
 end $$;
 grant execute on function pg_temp.c(text, text, text, text), pg_temp.v(text) to authenticated;
-select matches(pg_temp.c('v6', 'null::date[]', 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 54 lunes', 'semanas nulas');
-select matches(pg_temp.c('v6', 'array[]::date[]', 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 54 lunes', 'semanas vacías');
-select matches(pg_temp.c('v6', format('array(select %L::date + 7 * g from generate_series(1, 55) g)', pg_temp.cur()), 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 54 lunes', 'más de 54 semanas');
+select matches(pg_temp.c('v6', 'null::date[]', 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 53 lunes', 'semanas nulas');
+select matches(pg_temp.c('v6', 'array[]::date[]', 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 53 lunes', 'semanas vacías');
+select matches(pg_temp.c('v6', format('array(select %L::date + 7 * g from generate_series(1, 54) g)', pg_temp.cur()), 'null', '90'), '^P0001: las semanas deben ser una lista de 1 a 53 lunes', 'más de 53 semanas');
 select matches(pg_temp.c('v6', format('array[%L::date, null]', pg_temp.cur()), 'null', '90'), '^P0001: las semanas no pueden ser nulas', 'un nulo entre las semanas');
 select matches(pg_temp.c('v6', 'array[''infinity''::date]', 'null', '90'), '^P0001: las semanas no pueden ser nulas', 'fecha infinita');
 select matches(pg_temp.c('v6', format('array[%L::date, %L::date]', pg_temp.cur(), pg_temp.cur()), 'null', '180'), '^P0001: hay semanas repetidas', 'semanas repetidas');
 select matches(pg_temp.c('v6', format('array[%L::date + 1]', pg_temp.cur()), 'null', '90'), '^P0001: cada semana se indica por su lunes', 'un martes');
 select matches(pg_temp.c('v6', format('array[%L::date - 1]', pg_temp.cur()), 'null', '90'), '^P0001: cada semana se indica por su lunes', 'un domingo');
 select matches(pg_temp.c('v6', format('array[(select min(lunes) - 7 from sem)]'), 'null', '90'), '^P0001: la semana del .* es de una gestión anterior: se regulariza aparte', 'semana de la gestión anterior: es regularización');
-select matches(pg_temp.c('v6', format('array[%L::date + 14]', pg_temp.cur()), 'null', '90'), '^P0001: la semana del .* aún no se puede cobrar', 'dos semanas adelante: aún no');
-select matches(pg_temp.c('v6', format('array[%L::date + 14, %L::date]', pg_temp.cur(), pg_temp.cur()), 'null', '180'), '^P0001: la semana del .* aún no se puede cobrar', 'una buena y una futura: se rechaza todo');
+select matches(pg_temp.c('v6', format('array[%L::date + 7]', pg_temp.sig()), 'null', '90'), '^P0001: la semana del .* aún no se puede cobrar', 'dos semanas adelante: aún no');
+select matches(pg_temp.c('v6', format('array[%L::date + 7, %L::date]', pg_temp.sig(), pg_temp.cur()), 'null', '180'), '^P0001: la semana del .* aún no se puede cobrar', 'una buena y una futura: se rechaza todo');
 select matches(pg_temp.c('v6', format('array[%L::date]', pg_temp.cur()), '0', '90'), '^P0001: el ahorro debe ser mayor que cero', 'ahorro cero');
 select matches(pg_temp.c('v6', format('array[%L::date]', pg_temp.cur()), '-5', '85'), '^P0001: el ahorro debe ser mayor que cero', 'ahorro negativo');
 select matches(pg_temp.c('v6', format('array[%L::date]', pg_temp.cur()), '5.001', '95'), '^P0001: el ahorro debe ser mayor que cero, con hasta 2 decimales', 'ahorro con 3 decimales');
@@ -418,14 +440,14 @@ select is((select sum(l.haber - l.debe) from app.asiento_linea l join app.cuenta
 select is(pg_temp.ultimo('HR'), 6::bigint + cardinality(pg_temp.ult(4)), 'números HR usados hasta aquí');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(12), pg_temp.v('v1'), pg_temp.cur())),
   format('^P0001: la semana %s de %s ya está pagada \(HR 000001\)', (select semana from sem where actual), (select gestion from sem where actual)), 'la semana ya pagada: mensaje claro con el recibo');
-select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L, %L]::date[], 5, 185)$$, pg_temp.k(12), pg_temp.v('v1'), pg_temp.cur(), pg_temp.cur() + 7)),
+select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L, %L]::date[], 5, 185)$$, pg_temp.k(12), pg_temp.v('v1'), pg_temp.cur(), pg_temp.sig())),
   '^P0001: la semana .* ya está pagada \(HR 000001\)', 'con una semana libre y otra pagada: todo se rechaza');
 select is(pg_temp.n_ops(pg_temp.k(12)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH'), '0/' || (6 + cardinality(pg_temp.ult(4))) || '/2',
   'todo o nada: ni operaciones ni números gastados');
 select is((select count(*)::int from app.kardex_hoja where vehiculo_id = pg_temp.v('v1')), 1, 'el kardex de v1 sigue con una sola semana');
 -- La pagada va ÚLTIMA: v3 ya pagó la semana siguiente (b2) y la actual está libre, que se registra primero; la falla llega después y nada debe quedar.
--- (Con la semana siguiente y no la anterior: en la semana ISO 1 la anterior es de otra gestión y no se cobra.)
-select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L, %L]::date[], null, 180)$$, pg_temp.k(16), pg_temp.v('v3'), pg_temp.cur(), pg_temp.cur() + 7)),
+-- (Con la semana siguiente y no la anterior: en la semana 1 la anterior es de otra gestión y no se cobra.)
+select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L, %L]::date[], null, 180)$$, pg_temp.k(16), pg_temp.v('v3'), pg_temp.cur(), pg_temp.sig())),
   '^P0001: la semana .* ya está pagada \(HR 0000\d+\)', 'con la semana pagada al final: se rechaza todo');
 select is(pg_temp.n_ops(pg_temp.k(16)) || '/' || pg_temp.ultimo('HR') || '/' || pg_temp.ultimo('AH') || '/' || (select count(*) from app.kardex_hoja where vehiculo_id = pg_temp.v('v3')),
   '0/' || (6 + cardinality(pg_temp.ult(4))) || '/2/1', 'todo o nada con la pagada al final: sin operaciones, sin fila en el kardex y sin hueco en las series');
@@ -460,7 +482,7 @@ select is((select string_agg(coalesce(recibo, '-'), ',' order by lunes) from pub
   (select string_agg('HR ' || lpad((1 + g)::text, 6, '0'), ',' order by g) from generate_series(1, cardinality(pg_temp.ult(4))) g), 'las pagadas traen su recibo con formato HR 000002');
 select is((select count(*)::int from public.semanas_vehiculo(pg_temp.v('v2')) where recibo is null), (select count(*)::int from sem) - cardinality(pg_temp.ult(4)), 'y las demás están libres');
 select ok((select bool_and((recibo is null) = (pagada_el is null)) from public.semanas_vehiculo(pg_temp.v('v2'))), 'pagada_el solo en las pagadas');
-select is((select gestion || '/' || semana from public.semanas_vehiculo(pg_temp.v('v2')) where actual), (select gestion || '/' || semana from sem where actual), 'gestión y semana ISO');
+select is((select gestion || '/' || semana from public.semanas_vehiculo(pg_temp.v('v2')) where actual), (select gestion || '/' || semana from sem where actual), 'gestión y semana operativas');
 select matches(pg_temp.err(format($$select * from public.semanas_vehiculo(%L)$$, gen_random_uuid())), '^P0002: vehículo no encontrado', 'vehículo inexistente');
 select matches(pg_temp.err(format($$select * from public.semanas_vehiculo(%L)$$, pg_temp.v('vb'))), '^P0002: vehículo no encontrado', 'vehículo de otra org');
 -- AUX no lee el kardex de otros, pero semanas_vehiculo (definer) sí le muestra lo pagado por CON.
@@ -554,8 +576,8 @@ select lives_ok($$select pg_temp.hd((select v from ids where k = 'v8'), 1, 2025)
 select is((select count(*)::int from app.kardex_hoja where vehiculo_id = pg_temp.v('v8') and gestion = 2025 and semana = 1 and anulada_por is null), 1, 'y quedó vigente');
 select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v8'), 1, 2025)$$), '^P0001: la semana 1 de 2025 ya está pagada \(HR 0', 'repetirla por SQL directo: semana ya pagada');
 select lives_ok($$select pg_temp.hd((select v from ids where k = 'v7'), 1, 2025)$$, 'la misma semana de otro vehículo entra');
-select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v7'), 53, 2025)$$), '^P0001: la gestión 2025 no tiene semana 53 \(tiene 52 semanas\)', 'la semana 53 en una gestión de 52 semanas: mensaje claro');
-select lives_ok($$select pg_temp.hd((select v from ids where k = 'v7'), 53, 2026)$$, 'la semana 53 de 2026 (tiene 53) entra');
+select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v7'), 53, 2025)$$), '^P0001: la gestión 2025 no tiene semana 53 \(una gestión operativa tiene 52 semanas\)', 'la semana 53: toda gestión operativa tiene 52 semanas, mensaje claro');
+select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v7'), 53, 2026)$$), '^P0001: la gestión 2026 no tiene semana 53', 'tampoco la 53 de 2026 (con ISO sí existía)');
 select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v7'), 54, 2026)$$), '^23514: ', 'la semana 54: la rechaza el check de la línea');
 select matches(pg_temp.err($$select pg_temp.hd((select v from ids where k = 'v7'), 1, 1999)$$), '^23514: ', 'gestión fuera de rango: la rechaza el check de la línea');
 select matches(pg_temp.err($$insert into app.kardex_hoja (org_id, operacion_id, vehiculo_id, gestion, semana)
@@ -630,7 +652,9 @@ select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 70)$$, pg_temp.k(1), pg_temp.v('vb'), pg_temp.cur())),
   '^P0001: falta la tarifa vigente del concepto HOJA', 'sin tarifa');
+select pg_temp.conb();
 select public.guardar_tarifa('HOJA', '2025-01-01', 70);
+select pg_temp.admb();
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], 5, 75)$$, pg_temp.k(1), pg_temp.v('vb'), pg_temp.cur())),
   '^P0001: falta configurar la caja de ahorro en Bs', 'con ahorro y sin caja de ahorro');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
@@ -679,6 +703,8 @@ select is((select string_agg((x ->> 'uso') || ':' || (x ->> 'anulado'), ',' orde
 -- ============================================================ anular después de mover el uso del concepto
 select pg_temp.adm();
 insert into ids select 'vuso', public.registrar_vehiculo('VUSO', 'hoja_ruta', null, '4000UUU', (select v from ids where k = 'juan'), pg_temp.hoy() - 10);
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+select v.org_id, v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2030) g on conflict do nothing;
 select pg_temp.aux();
 select lives_ok(format($$select pg_temp.cobro('u1', %L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(970), pg_temp.v('vuso'), pg_temp.cur()), 'cobra una hoja');
 select pg_temp.adm();

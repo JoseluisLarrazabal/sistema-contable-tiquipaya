@@ -6,11 +6,11 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 | | |
 |---|---|
-| Hito activo | M0 Fundaciones (era 9–12 dic) |
-| Plan | [`plan-implementacion.md`](plan-implementacion.md) · activo: [`plan-motor-contable.md`](plan-motor-contable.md) (CTB-02) |
-| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13), CTB-02a (PR #14), CTB-02b (PR #15), UI-01 (PR #16), CAT-01 (PR #17), AUX-01 base de datos (PR #18). AUX-01 pantalla de cobro (PR #19). AUX-06 impresión (PR #20). Pantalla de socios y vehículos (PR #23). La caja diaria con saldo por caja va en el PR que trae esta línea. En curso: egresos OPE-02 (`feat/ope-02-egresos`, [`plan-egresos.md`](plan-egresos.md)), calendario operativo de hojas (`feat/calendario-operativo`, [`plan-calendario-operativo.md`](plan-calendario-operativo.md)) y configuración inicial CFG-01 (`feat/cfg-01-configuracion`, [`plan-configuracion-inicial.md`](plan-configuracion-inicial.md)). Avance: 54 de 166 puntos del MVP (33 %) |
-| Rama | `feat/caj-caja-diaria` (caja diaria, plan en [`plan-caja-diaria.md`](plan-caja-diaria.md)) |
-| Siguiente paso concreto | Orden hasta el 28-dic según la entrega 02 de la contadora ([`fuentes/respuestas-contadora-2026-12-17.md`](fuentes/respuestas-contadora-2026-12-17.md), en la rama del calendario): (1) egresos y pagos por concepto; (2) calendario operativo (semana 1 de 2027 = 28-dic-2026); (3) frecuencias radiomóvil semanal y volqueta anual; (4) recibo AH en ticket térmico de 8 cm; (5) correlativos anuales antes del 1-ene; (6) CFG-01 (a: lista y catálogos; b: conceptos, reglas y tarifas; c: usuarios y plan de cuentas); (7) apertura y arqueo, anulación del mismo día, 4 reportes, respaldo. Calibrar la impresión HR cuando llegue el formulario en blanco. Anett: PR #22 con cambios pedidos (scripts fuera, DEC-14, entrega 02). **Sistema nuevo, entrega 0 km, corte directo el 28-dic.** |
+| Hito activo | Entrega completa de P1 el 28-dic |
+| Plan | [`plan-28-dic.md`](plan-28-dic.md) (activo) · [`plan-produccion.md`](plan-produccion.md) (cuentas creadas, falta la conexión para migrar) · [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md) (bloque 19–20 dic) · [`plan-implementacion.md`](plan-implementacion.md) (general) |
+| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13), CTB-02a (PR #14), CTB-02b (PR #15), UI-01 (PR #16), CAT-01 (PR #17), AUX-01 base de datos (PR #18). AUX-01 pantalla de cobro (PR #19). AUX-06 impresión (PR #20). Pantalla de socios y vehículos (PR #23). Caja diaria con saldo por caja (PR #24). Calendario operativo (PR #27). Configuración inicial, parte A (PR #28). En curso: egresos OPE-02 ([`plan-egresos.md`](plan-egresos.md)), nivelación y frecuencias ([`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md)). Avance: 54 de 166 puntos del MVP (33 %) |
+| Rama | Una por bloque; ver el siguiente paso |
+| Siguiente paso concreto | Seguir [`plan-28-dic.md`](plan-28-dic.md). En main: calendario operativo (PR #27), configuración parte A (PR #28), reparto por fondo (PR #29), egresos (PR #30) y la base de datos de nivelación y frecuencias (PR #32); faltan sus pantallas (parte C de [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md)). Usuarios, plan de cuentas y arranque de la base vacía (CFG-01c, PR #31). Conceptos, precios y cuenta contable desde la pantalla (CFG-01b, PR #35, [`plan-conceptos-tarifas.md`](plan-conceptos-tarifas.md)). En curso, cada una con su plan en la rama: `feat/arq-anulacion-arqueo` y `feat/ope-01-ingresos`. El primer despliegue de Vercel funciona (20-dic) sobre una base todavía vacía. **Producción:** un solo proyecto de Supabase y uno de Vercel; el staging es el stack local ([`arquitectura.md`](arquitectura.md) §8). Activar «Require current password» en Supabase Auth y cargar `SUPABASE_SERVICE_ROLE_KEY` solo en el servidor |
 
 ## Estado actual
 
@@ -29,7 +29,8 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | [`arquitectura.md`](arquitectura.md) | Stack, modelo de datos, motor contable, seguridad, migración, costos |
 | [`backlog.md`](backlog.md) | Backlog final (fuente única para Linear), milestones, decisiones pendientes (§P4) |
 | [`plan-implementacion.md`](plan-implementacion.md) | Plan aprobado por el CTO el 9-dic-2026 |
-| [`plan-cuentas.md`](plan-cuentas.md) | Plan para la propuesta del plan de cuentas v1 (DEC-01): diagnóstico del plan actual, criterios, pasos y meta 20-dic |
+| [`plan-cuentas.md`](plan-cuentas.md) | Diagnóstico del plan actual y criterios (DEC-01) |
+| [`plan-cuentas-modelo/`](plan-cuentas-modelo/README.md) | Plan de cuentas V1.1: propuesta V1.0 del CEO con correcciones, CSV importable, mapa de conceptos y preguntas |
 | [`plan-motor-contable.md`](plan-motor-contable.md) | Diseño del libro y del motor de reglas (CTB-02) |
 | [`linear.md`](linear.md) | Proyectos, documentos y mapa ID → issue de Linear |
 | [`fuentes/respuestas-ceo-2026-12-10.md`](fuentes/respuestas-ceo-2026-12-10.md) | Respuestas definitivas del CEO (v2.0, 10-dic). Los PDF (respuestas, guía de consultas a la contadora, DEC-23 módulo EEFF) están en la carpeta de fuentes ignorada, subcarpeta `ceo-2026-12-10/` |
@@ -73,6 +74,10 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 18-dic-2026 | El CTO delega la toma de decisiones técnicas del plan (goal: «implementar como fullstack senior… completa potestad en la toma de decisiones siguiendo los estándares del plan»); solo se le consulta lo que exige su intervención (cuentas, accesos) | CTO |
 | 18-dic-2026 | Caja diaria: saldo por caja desde la vista `security_invoker` `app.caja_movimiento` (no funciones por fila con `SET search_path`: 894 ms → 14,5 ms con 30 mil operaciones); anulaciones de días anteriores en columna aparte; usuario mostrado por correo | Dirección técnica, tras review Opus |
 | 18-dic-2026 | La devolución de ahorros 2026 (28–31-dic) se hace desde el sistema actual: el nuevo arranca en 0 km sin saldos de ahorro; AHO-03 queda en enero. Si la contadora espera hacerlo desde el sistema nuevo, decide el CTO | Dirección técnica (respuesta a DEC-14 de Anett) |
+| 18-dic-2026 | El CEO entregó su plan de cuentas V1.0 (262 cuentas). Se adopta como base y reemplaza el borrador propio. V1.1 = V1.0 con 6 códigos cambiados (chocaban con códigos viejos de otro significado), 2 cuentas nuevas en $us y la caja de ahorro activa. Importa y activa en una base local. Falta la contadora (DEC-24 a DEC-26, asignados a Anett). Pendiente en el motor, antes del primer asiento de hojas en producción: reparto por fondo (CC-01) y concepto propio para la nivelación | CTO (pidió revisar y corregir) / dirección técnica (correcciones) |
+| 18-dic-2026 | El 28-dic se entrega el alcance completo de P1, sin recorte. Dirección técnica advirtió que el plazo también depende de terceros (producción, respuestas de la contadora, prueba y capacitación) | CTO |
+| 18-dic-2026 | Egresos sin retenciones: la contadora confirmó que no las hacen. Salen de la pantalla y de `registrar_egreso`; el motor conserva la capacidad | Dirección técnica |
+| 18-dic-2026 | Anett consulta a la contadora en el grupo de WhatsApp y también por medio del CEO | CTO |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado

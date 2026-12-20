@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { exigirRol } from "@/lib/sesion";
+import { Icono } from "@/components/icono";
+import { estado } from "./datos";
+
+export const metadata = { title: "Configuración" };
+
+// Pantallas ya construidas; el resto de la lista se completa en las entregas siguientes.
+const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas", "/configuracion/plan", "/configuracion/usuarios", "/configuracion/conceptos"]);
+
+// Solo ADM fija el número inicial de las series (lo exige la base) y administra usuarios: CON no entra a esas pantallas.
+const SOLO_ADM = new Set(["/configuracion/series", "/configuracion/usuarios"]);
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <Lista />
+    </Suspense>
+  );
+}
+
+async function Lista() {
+  const { rol } = await exigirRol("CON", "ADM");
+  const items = await estado();
+  const hechos = items.filter((i) => i.ok && !i.aviso).length;
+  const completo = items.every((i) => i.ok);
+  const avisos = items.filter((i) => i.ok && i.aviso);
+  return (
+    <section className="view soc" aria-labelledby="titulo">
+      <h1 id="titulo" className="h1-soc">Configuración</h1>
+      <p role="status" className="cfg-resumen">
+        <b>{hechos} de {items.length}</b> listos.{" "}
+        {!completo ? "Completa lo que falta, de arriba abajo."
+          : avisos.length ? `Ya se puede cobrar, pero hay ${avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`} por revisar: ${avisos.map((a) => a.titulo).join("; ")}.`
+          : "El sistema está listo para cobrar."}
+      </p>
+      {completo && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
+      <ol className="cfg-lista">
+        {items.map((i) => (
+          <li key={i.clave} className="cfg-item">
+            <span className={`etq ${i.ok ? (i.aviso ? "etq-aviso" : "etq-ok") : "etq-falta"}`}>
+              <Icono nombre={i.ok && !i.aviso ? "check" : "circle-alert"} />{i.ok ? (i.aviso ? "Con aviso" : "Hecho") : "Falta"}
+            </span>
+            <div className="cfg-txt">
+              <b>{i.titulo}</b>
+              <span className="hint">{i.detalle}</span>
+            </div>
+            {!CON_PANTALLA.has(i.ruta) ? <span className="hint">Próxima entrega</span>
+              : SOLO_ADM.has(i.ruta) && rol !== "ADM" && (!i.ok || i.ruta === "/configuracion/usuarios") ? <span className="hint">Lo configura administración</span>
+              : i.ok ? <Link href={i.ruta} className="cfg-rev">Revisar</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

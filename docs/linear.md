@@ -153,6 +153,11 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | EF-10 | SIS-133 |
 | DEMO-01 | SIS-134 |
 | CFG-01 | SIS-135 |
+| DEC-24 | SIS-136 |
+| DEC-25 | SIS-137 |
+| DEC-26 | SIS-138 |
+| CAT-02 | SIS-139 |
+| QA-05 | SIS-140 |
 
 Notas: `save_home_pin` solo admite documentos, por eso los proyectos no están fijados en el Home (se acceden desde el menú del equipo). SIS-1 es el issue de bienvenida de Linear.
 
@@ -170,6 +175,11 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | QA-03 (SIS-56) | Diseñar un día completo de operación con datos ficticios, calcular los totales esperados y validar que el sistema los reproduce |
 | CAP-01 (SIS-47) | Preparar y conducir el día simulado con datos ficticios con auxiliar y contadora |
 | IMP-01 (SIS-57) | Coordinar la UAT por milestone con datos ficticios y las actas |
+| DEC-24 (SIS-136) | Hojas cobradas antes del 1-ene: ingreso o anticipo (22-dic) |
+| DEC-25 (SIS-137) | Reparto de la hoja entre los cinco fondos (22-dic) |
+| DEC-26 (SIS-138) | Revisión del plan de cuentas V1.1 con la contadora (23-dic) |
+| CAT-02 (SIS-139) | Completar la ficha de cada concepto con su cuenta (23-dic) |
+| QA-05 (SIS-140) | Pasar los asientos guía a una tabla de casos de prueba (29-dic) |
 | IMP-02 (SIS-111) | Manual de usuario (con capítulo de puesta en marcha del sistema vacío) y capacitación, con ejemplos ficticios |
 
 MIG-01..06 (SIS-39, 40, 41, 42, 45, 55): canceladas el 10-dic (sistema nuevo, sin migración).

@@ -32,3 +32,9 @@ export function esSesionInvalida(error: { name?: string; status?: number }) {
   if (error.name === "AuthSessionMissingError" || error.name === "AuthInvalidJwtError" || error.name === "AuthInvalidTokenResponseError") return true;
   return typeof error.status === "number" && error.status >= 400 && error.status < 500;
 }
+
+// Resultado de una llamada de escritura a Auth: sin error = ok; 4xx = Auth contestó que no (no se hizo); sin respuesta o 5xx = no se sabe (puede haberse hecho).
+export function clasificar(error: { status?: number } | null | undefined): "ok" | "rechazo" | "incierto" {
+  if (!error) return "ok";
+  return typeof error.status === "number" && error.status >= 400 && error.status < 500 ? "rechazo" : "incierto";
+}
