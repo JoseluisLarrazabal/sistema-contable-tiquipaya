@@ -8,9 +8,8 @@
 -- toman la caja. created_at no sirve (es la hora de inicio de la transacción, no de su turno) y txid no sobrevive a una restauración
 -- de pg_dump. seq se asigna dentro de operacion_validar, que ya bloqueó las cajas: en una caja, mayor seq = registrado después.
 create sequence app.operacion_seq;
--- Las filas existentes reciben su número al reescribir la tabla (no dispara los triggers de inmutabilidad).
+-- El default numera las filas existentes y también las que entran con session_replication_role = replica (el trigger no corre ahí).
 alter table app.operacion add column seq bigint not null default nextval('app.operacion_seq');
-alter table app.operacion alter column seq drop default;
 create index operacion_caja_seq on app.operacion (org_id, caja_id, seq);
 create index operacion_caja_destino_seq on app.operacion (org_id, caja_destino_id, seq) where caja_destino_id is not null;
 
