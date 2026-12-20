@@ -22,7 +22,8 @@ La integración cargó también la contraseña y las cadenas de conexión de Pos
 
 - No hay tablas ni migraciones.
 - **El registro público está abierto** (`disable_signup: false`). Hay que cerrarlo antes de aplicar las migraciones.
-- Supabase creó `public.rls_auto_enable()`, que `anon` y `authenticated` pueden ejecutar (avisos 0028 y 0029). El stack local no la tiene. Una migración le quita el permiso, si existe, y se comprueba que nuestras migraciones funcionan con ella.
+- Supabase creó `public.rls_auto_enable()`, que `anon` y `authenticated` pueden ejecutar (avisos 0028 y 0029). El stack local no la tiene. Es la función del event trigger `ensure_rls`, que activa RLS en las tablas nuevas de `public`; nuestras tablas van en `app`, así que no las toca. La migración `20261226200000_revocar_rls_auto_enable.sql` le quita el permiso de ejecución a `public`, `anon` y `authenticated`, si existe. El event trigger sigue corriendo igual.
+- 20-dic: `.env.produccion` creado por el CTO (session pooler, sa-east-1). `db push --dry-run` conecta y aplicaría las 24 migraciones de main, sin seeds.
 
 ## Qué hace el CTO
 
