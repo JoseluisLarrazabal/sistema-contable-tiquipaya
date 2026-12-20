@@ -6,11 +6,13 @@ import { Icono } from "@/components/icono";
 import type { Estado } from "@/lib/accion";
 
 // Error de un campo concreto (Invalida con `campo`): el campo lo pinta junto a sí con useCampo/ErrorCampo y el pie no lo repite.
-const CtxCampo = createContext<{ campo?: string; error?: string }>({});
+// `base` es el useId del formulario: dos formularios de la misma página con un campo del mismo nombre no repiten el id del error.
+const CtxCampo = createContext<{ campo?: string; error?: string; base?: string }>({});
+export const idErrorCampo = (base: string | undefined, name: string) => `${base ?? ""}err-${name}`;
 export function useCampo(name: string) {
   const c = useContext(CtxCampo);
   const activo = c.campo === name && !!c.error;
-  return { invalido: activo, idError: `err-${name}`, error: activo ? c.error : undefined };
+  return { invalido: activo, idError: idErrorCampo(c.base, name), error: activo ? c.error : undefined };
 }
 export function ErrorCampo({ name }: { name: string }) {
   const { idError, error } = useCampo(name);
@@ -46,7 +48,7 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
   }, [estado]);
 
   return (
-    <CtxCampo value={{ campo: estado.campo, error: estado.error }}>
+    <CtxCampo value={{ campo: estado.campo, error: estado.error, base: idErr }}>
     <form
       ref={formEl} className={`frm${ancho ? " frm-ancho" : ""}`} aria-busy={pendiente} aria-describedby={estado.error ? idErr : undefined}
       onSubmit={(e) => {
@@ -61,7 +63,7 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
             r = { error: "No hay conexión con el servidor. Lo escrito se conserva; intenta de nuevo." };
           }
           // Un error de un campo que este formulario no muestra (p. ej. el reparto, que depende de la fecha) va al pie: nunca queda invisible.
-          if (r.campo && !formEl.current?.querySelector(`[id="err-${r.campo}"]`)) r = { ...r, campo: undefined };
+          if (r.campo && !formEl.current?.querySelector(`[id="${idErrorCampo(idErr, r.campo)}"]`)) r = { ...r, campo: undefined };
           setEstado(r);
           if (r.ok) alGuardar?.();
           formEl.current?.dispatchEvent(new CustomEvent(ACCION_TERMINADA, { detail: r })); // los campos hijos pueden releer lo que dependía de la base
