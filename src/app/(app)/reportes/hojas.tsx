@@ -35,10 +35,11 @@ function Marca({ d }: { d: Pick<Documento, "anulado" | "anula"> }) {
 // REP-01. Los importes de una fila anulada se muestran tachados y la base no los suma.
 export function HojaIngresosDocumento({ d, c }: { d: Ingresos; c: Cab }) {
   return (
-    <article className="rep-hoja rep-v" aria-label={REPORTES["ingresos-documento"].titulo}>
+    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={REPORTES["ingresos-documento"].titulo}>
       <Cabecera clave="ingresos-documento" c={c} />
       {d.grupos.length === 0 ? <Vacio c={c} que="ingresos" /> : (
         <table className="rep-tbl">
+          <caption className="sr">Ingresos por documento, agrupados por tipo y concepto</caption>
           <thead>
             <tr><th scope="col">Fecha</th><th scope="col">Documento</th><th scope="col">Cliente</th><th scope="col">Código</th><th scope="col" className="num">Cant.</th><th scope="col" className="num">Total Bs</th><th scope="col" className="num">Total $us</th></tr>
           </thead>
@@ -83,10 +84,11 @@ function ConceptoFilas({ k }: { k: Ingresos["grupos"][number]["conceptos"][numbe
 // REP-02
 export function HojaResumenIngresos({ d, c }: { d: Ingresos; c: Cab }) {
   return (
-    <article className="rep-hoja rep-v" aria-label={REPORTES["resumen-ingresos"].titulo}>
+    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={REPORTES["resumen-ingresos"].titulo}>
       <Cabecera clave="resumen-ingresos" c={c} />
       {d.grupos.length === 0 ? <Vacio c={c} que="ingresos" /> : (
         <table className="rep-tbl">
+          <caption className="sr">Resumen de ingresos por concepto</caption>
           <thead>
             <tr><th scope="col">Código</th><th scope="col">Nombre</th><th scope="col" className="num">Cant.</th><th scope="col" className="num">Total Bs</th><th scope="col" className="num">Total $us</th></tr>
           </thead>
@@ -119,20 +121,21 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
   const fila = (etq: string, f: (k: CajaPeriodo) => number, fuerte = false) => (
     <tr className={fuerte ? "rep-total" : undefined}>
       <th scope="row">{etq}</th>
-      <td className="num">{bob ? (fuerte ? <b>{dinero(f(bob))}</b> : dinero(f(bob))) : ""}</td>
-      {usd && <td className="num">{dol ? (fuerte ? <b>{dinero(f(dol))}</b> : dinero(f(dol))) : ""}</td>}
+      <td className="num">{fuerte ? <b>{dinero(bob ? f(bob) : 0)}</b> : dinero(bob ? f(bob) : 0)}</td>
+      {usd && <td className="num">{fuerte ? <b>{dinero(dol ? f(dol) : 0)}</b> : dinero(dol ? f(dol) : 0)}</td>}
     </tr>
   );
   return (
-    <article className="rep-hoja rep-h" aria-label={REPORTES[clave].titulo}>
+    <article className="rep-hoja rep-h" role="region" tabIndex={0} aria-label={REPORTES[clave].titulo}>
       <Cabecera clave={clave} c={c}>
         <dl className="rep-inicial">
           <dt>Saldo inicial</dt>
-          <dd className="num">Bs {bob ? dinero(bob.saldo_inicial) : "0,00"}</dd>
-          {usd && <dd className="num">$us {dol ? dinero(dol.saldo_inicial) : "0,00"}</dd>}
+          <dd className="num">Bs {bob ? dinero(bob.saldo_inicial) : "0,00"}</dd>
+          {usd && <dd className="num">$us {dol ? dinero(dol.saldo_inicial) : "0,00"}</dd>}
         </dl>
       </Cabecera>
       <table className="rep-tbl rep-mov">
+        <caption className="sr">Movimientos de caja del periodo</caption>
         <thead>
           <tr>
             <th scope="col">Fecha y hora</th><th scope="col">Operación</th><th scope="col">Cliente</th><th scope="col">Detalle</th><th scope="col">N.º recibo</th>
