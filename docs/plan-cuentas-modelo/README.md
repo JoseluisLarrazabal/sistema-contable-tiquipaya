@@ -7,7 +7,8 @@ Plan de cuentas propuesto por QUIVO para el sindicato: propuesta V1.0 del CEO (1
 | Archivo | Qué es |
 |---|---|
 | `plan_cuentas_modelo.csv` | El plan completo: 393 filas, 264 cuentas de movimiento (156 activas y 108 inactivas). Es el archivo que se importa |
-| `mapa_conceptos.csv` | Cada concepto de cobro y operación de caja actual, con su cuenta nueva, la alternativa y qué falta validar (117 filas) |
+| `mapa_conceptos.csv` | Cada concepto de cobro y operación de caja actual, con su cuenta nueva, la alternativa, qué falta validar y las seis columnas de configuración: `serie`, `quien_cobra`, `fondo`, `precio_estable`, `importe_libre`, `pide_persona` (117 filas) |
+| `asientos_guia.csv` | Asientos de ejemplo de las págs. 24 a 27 del plan V1.0 con códigos V1.1, una fila por línea: `caso`, `linea`, `cuenta`, `debe`, `haber`, `moneda`, `control`. Incluye 5 casos sin asiento |
 | `cambios.md` | Qué se corrigió de la V1.0, qué falta en el sistema y las preguntas abiertas |
 
 ## Cómo se importa (CFG-01c)
@@ -31,3 +32,19 @@ En una base local con el esquema de `main` y una organización ficticia:
 - Todas las cuentas de `mapa_conceptos.csv` existen en el plan.
 
 No verificado: asientos completos con este plan (QA-05) y la aprobación de la contadora (DEC-26).
+
+## Comparación con el catálogo y las operaciones de caja (SIS-139)
+
+- **Catálogo de ingresos** (`docs/PLAN DE CUENTAS INGRESOS.xls`): 47 filas numéricas. El mapa cubre los 46 conceptos únicos. La fila 10033 aparece dos veces en el archivo actualizado (`PRECIOS DE SERVICIOS Y AMTERIALES.xls`): alquiler de lavadero y multa por inasistencia a reunión de radiomóvil. Queda como observación para la contadora.
+- **Artículos**: 48 códigos de letreros, panter, logos y libretas. No van en el mapa porque son inventario; se venden bajo 10017 (panters, letreros y logotipos) y 10018 (llantas).
+- **Repetidos resueltos**: 10008 se unifica en 10002; 10036 en 10015; 10030 y 10032 en 10020. Esas cuatro filas quedan con estado `no crear`. 10031 ya estaba `no crear` por inactivo.
+- **Fila 10000-01**: no está en el catálogo de ingresos y comparte concepto con 10010 (Nivelación de hojas). Se mantiene porque el plan V1.1 la acepta, pero conviene confirmar si reemplaza a 10010.
+- **Operaciones de caja** (`PLAN DE CUENTAS EGRESOS.docx`, capturas de «Operaciones de Caja»): 69 filas de egreso y traspaso cubren las operaciones repetidas agrupadas por cuenta. Las cuentas del mapa existen en el plan V1.1 y son imputables.
+- **Valores por defecto**: `fondo` queda `por validar` en todas las filas, salvo la hoja (10000), que es `reparto`. Depende de DEC-25. Las demás columnas se completaron con la información del catálogo, los escenarios y las respuestas de la contadora; los casos que dependen de una definición llevan `por validar`.
+
+## Observaciones de los asientos guía (SIS-140)
+
+- Los ejemplos no traen código en varias cuentas de caja/banco: «Caja real» se resolvió como `1110101`, «banco real» como `1110301`, la caja de ahorro como `1110105` y el faltante de stock con `1130106` (el documento dice `1.1.3.01.xx`). Están anotados en `control`.
+- Cuatro cuentas usadas por los ejemplos están **inactivas** en la V1.1: `1120103` (nivelaciones CxC), `1110102` (caja chica Administración) y `6110105` (indemnizaciones). Existen en el plan; hay que activarlas o validar la alternativa antes de usarlas.
+- Los ajustes por moneda extranjera de la pág. 24 muestran el importe en Bs pero usan cuentas en USD (`1110104`, `1120102`, `2120105`). Se puso `BOB` en `moneda` y se anotó la partida en USD en `control`.
+- Se aplicaron los seis cambios de código de la V1.1: `2120105` (préstamo M/E; V1.0 `2120102`) y `2120203` (intereses por pagar; V1.0 `2120201`).
