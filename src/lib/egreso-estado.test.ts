@@ -75,3 +75,10 @@ test("error de validación del cliente: solo en edición, sin pasar por «envian
   const env = corre([{ t: "envia" }]);
   assert.equal(siguiente(env, { t: "falla", falla }), env);
 });
+
+test("anular lo recién registrado lo marca anulado; otro egreso o otra fase no cambian nada", () => {
+  const hecho = corre([{ t: "registrado", egreso }]);
+  assert.deepEqual(siguiente(hecho, { t: "anulado", id: egreso.operacion_id }), { fase: "hecho", egreso: { ...egreso, anulado: true } });
+  assert.equal(siguiente(hecho, { t: "anulado", id: "otro" }), hecho);
+  assert.equal(siguiente(INICIAL, { t: "anulado", id: egreso.operacion_id }), INICIAL);
+});

@@ -158,7 +158,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .sec-head .hint { margin: 0; }
 
 /* últimos cobros */
-.recent { border: 1px solid var(--color-ink); background: var(--color-surface); overflow-x: auto; }
+.recent { border: 1px solid var(--color-ink); background: var(--color-surface); overflow-x: auto; position: relative; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl th { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--color-ink); white-space: nowrap; }
 .tbl th.num, .tbl td.num { text-align: right; }
@@ -484,3 +484,59 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .cfg-revision .err .btn { margin-left: 8px; min-height: 36px; padding: 0 12px; }
 .aviso-pagina.avisomsg { background: var(--color-accent-weak); border: 1px solid var(--color-ink); padding: 6px 10px; }
 .frm-pie p.avisomsg:empty { padding: 0; border: 0; background: none; }
+
+
+/* anulación de recibos (ROL-02) */
+.enlace-peligro { color: var(--color-danger); }
+.dlg-anular { margin: auto; padding: 0; border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.dlg-anular::backdrop { background: rgb(23 23 20 / 0.4); }
+.dlg-cuerpo { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+.dlg-cuerpo .ok-band { margin: -16px -18px 0; }
+.anu-recibos { border: 1px solid var(--color-ink); padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; max-height: 36dvh; overflow-y: auto; }
+.anu-recibos > p { padding: 6px 10px; margin: 0; }
+.anu-fila { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--color-rule); min-height: 44px; cursor: pointer; }
+.anu-fila input { width: 20px; height: 20px; accent-color: var(--color-ink); }
+.anu-no { color: var(--color-ink-mute); cursor: default; }
+.anu-txt { display: flex; flex-direction: column; min-width: 0; }
+.anu-motivo { height: auto; padding: 8px 12px; resize: vertical; font: inherit; }
+.anu-lista { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.dlg-cuerpo .err:empty { display: none; }
+
+/* arqueo (ARQ-01 a 05) */
+.arq { display: grid; gap: 16px; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; max-width: 1280px; }
+.arq .sec-head { flex-wrap: wrap; }
+.cajas-arq { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
+.arq-tabla th[scope="row"] { font-weight: 600; font-size: 15px; color: var(--color-ink); border-bottom: 1px solid var(--color-rule); padding: 3px 10px; }
+.arq-tabla td { padding: 3px 10px; }
+.arq-cant { width: 96px; height: 40px; text-align: right; font: 500 16px var(--font-num); }
+.arq-total { display: flex; justify-content: space-between; align-items: baseline; background: var(--color-ink); color: #fff; padding: 10px 12px; }
+.arq-total output { font: 600 22px var(--font-num); color: var(--color-accent); }
+.arq-mal { background: var(--color-danger); }
+.arq-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.arq-cap { text-align: left; font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); padding: 4px 10px; caption-side: top; }
+.dif-mal { color: var(--color-danger); font-weight: 600; }
+@media (max-width: 1100px) { .arq { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1180px) { .cajas-arq { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .cajas-arq { grid-template-columns: minmax(0, 1fr); } }
+@media print {
+  /* Arqueo compacto: media hoja carta, en negro sobre blanco, con tres firmas. */
+  .arq-doc { box-sizing: border-box; width: 612pt; padding: 36pt 40pt; font-size: 9.5pt; line-height: 1.3; display: flex; flex-direction: column; gap: 10pt; break-inside: avoid; }
+  .arq-cab { display: flex; justify-content: space-between; gap: 16pt; border-bottom: 1.5pt solid #000; padding-bottom: 6pt; }
+  .arq-cab h1 { font-size: 15pt; margin: 0; line-height: 1.1; }
+  .arq-cab p { margin: 2pt 0 0; }
+  .arq-meta { text-align: right; }
+  .arq-cuerpo { display: grid; grid-template-columns: 200pt minmax(0, 1fr); gap: 18pt; align-items: start; }
+  .arq-cuerpo table { width: 100%; border-collapse: collapse; }
+  .arq-cuerpo th, .arq-cuerpo td { padding: 1.5pt 3pt; border-bottom: 0.5pt solid #000; text-align: right; }
+  .arq-cuerpo th:first-child, .arq-cuerpo td:first-child { text-align: left; }
+  .arq-cuerpo caption { text-align: left; font-weight: 700; padding: 6pt 0 2pt; }
+  .arq-cuerpo tfoot th, .arq-cuerpo tfoot td { font-weight: 700; border-top: 1pt solid #000; }
+  .arq-res { display: grid; grid-template-columns: 1fr auto; gap: 2pt 10pt; margin: 0; }
+  .arq-res dd { margin: 0; text-align: right; }
+  .arq-res .fuerte { font-weight: 700; font-size: 12pt; border-top: 1pt solid #000; padding-top: 3pt; }
+  .arq-just { margin: 0; overflow-wrap: anywhere; }
+  .arq-firmas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28pt; padding-top: 44pt; break-inside: avoid; }
+  .arq-firmas div { border-top: 1pt solid #000; padding-top: 3pt; display: flex; flex-direction: column; }
+  .arq-firmas span { font-weight: 700; }
+  .arq-firmas small { font-size: 8pt; color: #333; }
+}

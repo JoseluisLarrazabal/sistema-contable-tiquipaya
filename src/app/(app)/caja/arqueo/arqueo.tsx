@@ -1,0 +1,217 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { Icono } from "@/components/icono";
+import { ArqueoImpreso } from "@/components/arqueo-impreso";
+import { aCentavos, formatearMonto } from "@/lib/dinero";
+import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
+
+export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; pendiente: Conteo | null; ultimo: Conteo | null };
+export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null };
+
+const fecha = (f: string) => f.split("-").reverse().join("/");
+const cents = (v: number | string) => aCentavos(Number(v));
+const nombreCorte = (c: number, mon: string) => `${moneda(mon)} ${formatearMonto(aCentavos(c))}`;
+
+export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: Datos; historial: Historial[] }) {
+  const mon = datos.caja.moneda;
+  const [conteo, setConteo] = useState<Conteo | null>(datos.pendiente); // conteo guardado en pantalla (pendiente, o el que se acaba de cerrar)
+  const [cant, setCant] = useState<string[]>(() => datos.cortes.map(() => ""));
+  const [justificar, setJustificar] = useState(false);
+  const [just, setJust] = useState("");
+  const [error, setError] = useState("");
+  // Pestaña vieja: si la base ya tiene otro conteo pendiente (se recontó en otra pantalla), se muestra ese.
+  const [visto, setVisto] = useState(datos.pendiente?.conteo_id ?? null);
+  const vigente = datos.pendiente?.conteo_id ?? null;
+  if (vigente !== visto) {
+    setVisto(vigente);
+    if (datos.pendiente) { setConteo(datos.pendiente); setJustificar(false); setJust(""); }
+    else if (conteoObsoleto(conteo, vigente)) { setConteo(null); setJustificar(false); setJust(""); setError("Otra persona ya cerró este conteo. Mira «Arqueos anteriores»; si hace falta, cuenta de nuevo."); }
+  }
+  const [paraImprimir, setParaImprimir] = useState<Conteo | null>(null);
+  const [pendiente, empezar] = useTransition();
+  const [imprimiendo, setImprimiendo] = useState(false);
+  const clave = useRef<string>(crypto.randomUUID()); // una por conteo pretendido: se renueva si cambia lo contado
+  const guardado = `arqueo:${usuario}:${datos.caja.id}`; // solo las cantidades, por usuario y caja: sobreviven a recargar o a cambiar de caja
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const guardarRef = useRef<HTMLButtonElement>(null);
+  const resultadoRef = useRef<HTMLHeadingElement>(null);
+  const ir = useRouter();
+
+  const total = useMemo(() => totalContado(datos.cortes, cant), [datos.cortes, cant]);
+  const malas = cant.map((t) => parsearCantidad(t) === null);
+  const hayMalas = malas.some(Boolean);
+
+  useEffect(() => {
+    if (datos.pendiente) return;
+    try {
+      const g = JSON.parse(sessionStorage.getItem(guardado) ?? "null");
+      if (Array.isArray(g) && g.length === datos.cortes.length && g.every((x) => typeof x === "string" && /^\d{0,7}$/.test(x))) setCant(g); // eslint-disable-line react-hooks/set-state-in-effect
+    } catch { /* sin almacenamiento o dato dañado: se empieza de cero */ }
+  }, [guardado]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // El foco va al resultado cuando se guarda o se cierra.
+  useEffect(() => { if (conteo) resultadoRef.current?.focus(); }, [conteo?.conteo_id, conteo?.estado]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const olvidar = () => { try { sessionStorage.removeItem(guardado); } catch { /* sin almacenamiento */ } };
+  const aplicar = (r: Respuesta, despues?: () => void) => {
+    if (r.ok) { setConteo(r.conteo); setError(""); despues?.(); ir.refresh(); } else { setError(r.error); ir.refresh(); } // refresca: quizá otra pantalla ya cambió el conteo vigente
+  };
+  const conRed = (f: () => Promise<void>) => empezar(async () => {
+    try { await f(); } catch (e) { unstable_rethrow(e); setError("No hay conexión con el servidor. Lo contado se conserva; intenta de nuevo."); }
+  });
+
+  function cambiar(i: number, v: string) {
+    const nuevo = cant.map((x, j) => (j === i ? v : x));
+    setCant(nuevo);
+    try { if (nuevo.every((x) => x === "")) sessionStorage.removeItem(guardado); else sessionStorage.setItem(guardado, JSON.stringify(nuevo)); } catch { /* sin almacenamiento */ }
+    clave.current = crypto.randomUUID();
+  }
+  function teclear(e: React.KeyboardEvent<HTMLInputElement>, i: number) {
+    if (e.key !== "Enter") return;
+    e.preventDefault(); // Enter baja al siguiente corte; en el último, al botón de guardar
+    if (i + 1 < datos.cortes.length) refs.current[i + 1]?.focus();
+    else guardarRef.current?.focus();
+  }
+  const guardar = () => {
+    if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
+    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant)), olvidar));
+  };
+  const cerrar = () => {
+    if (!conteo) return;
+    if (cents(conteo.diferencia) !== 0 && just.trim() === "") { setError("La caja no cuadra: escribe la justificación para cerrar."); return; }
+    conRed(async () => aplicar(await cerrarConteo(conteo.conteo_id, just), () => { setJustificar(false); olvidar(); }));
+  };
+  function recontar() {
+    setConteo(null); setCant(datos.cortes.map(() => "")); setJustificar(false); setJust(""); setError(""); clave.current = crypto.randomUUID();
+    olvidar(); // lo escrito en un reconteo abandonado no debe reaparecer en otro arqueo
+    setTimeout(() => refs.current[0]?.focus(), 0);
+  }
+  async function imprimir(id: string, ya?: Conteo) {
+    if (imprimiendo) return;
+    setImprimiendo(true); setError("");
+    try {
+      const c = ya ?? (await detalleConteo(id).then((r) => (r.ok ? r.conteo : (setError(r.error), null))));
+      if (!c) return;
+      flushSync(() => setParaImprimir(c));
+      window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
+      window.print();
+    } catch (e) {
+      unstable_rethrow(e);
+      setParaImprimir(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");
+    } finally { setImprimiendo(false); }
+  }
+
+  const u = datos.ultimo;
+  return (
+    <div className="arq">
+      <div className="arq-izq">
+        <div className="sec-head"><h2 id="arq-cont" className="sec">{conteo ? "Conteo guardado" : `Contar ${datos.caja.nombre}`}</h2>
+          {u && !conteo && <span className="hint">Último arqueo cerrado: {fecha(u.fecha)} {u.hora}</span>}</div>
+        {conteo ? (
+          <Resultado c={conteo} mon={conteo.moneda} justificar={justificar} just={just} setJust={setJust} pendiente={pendiente} imprimiendo={imprimiendo}
+            resultadoRef={resultadoRef} alRecontar={recontar} alCerrar={() => (cents(conteo.diferencia) === 0 ? cerrar() : justificar ? cerrar() : setJustificar(true))}
+            alImprimir={() => void imprimir(conteo.conteo_id, conteo)} />
+        ) : (
+          <form className="panel arq-form" aria-labelledby="arq-cont" aria-busy={pendiente} onSubmit={(e) => { e.preventDefault(); guardar(); }}>
+            <div className="panel-body">
+              <p className="hint">Cuenta billetes y monedas de {moneda(mon) === "Bs" ? "bolivianos" : "dólares"} y escribe cuántos hay de cada corte. <kbd>Enter</kbd> pasa al siguiente. La diferencia aparece al guardar.</p>
+              <table className="tbl arq-tabla">
+                <thead><tr><th scope="col">Corte</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Subtotal</th></tr></thead>
+                <tbody>
+                  {datos.cortes.map((c, i) => (
+                    <tr key={c}>
+                      <th scope="row"><label htmlFor={`c-${i}`}>{nombreCorte(c, mon)}</label></th>
+                      <td className="num"><input id={`c-${i}`} ref={(el) => { refs.current[i] = el; }} className="input num arq-cant" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+                        value={cant[i]} placeholder="0" aria-invalid={malas[i] || undefined} onChange={(e) => cambiar(i, e.target.value)} onKeyDown={(e) => teclear(e, i)} onFocus={(e) => e.currentTarget.select()} disabled={pendiente} /></td>
+                      <td className="num">{formatearMonto((parsearCantidad(cant[i]) ?? 0) * aCentavos(c))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="arq-total"><span>Total contado</span><output aria-live="polite" className="num">{montoMoneda(total, mon)}</output></div>
+              <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
+              <button ref={guardarRef} type="submit" className="btn btn-primary btn-big" disabled={pendiente}>
+                {pendiente ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : "Guardar conteo"}</button>
+            </div>
+          </form>
+        )}
+        {conteo && <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>}
+      </div>
+
+      <div className="arq-der">
+        <div className="sec-head"><h2 id="arq-hist" className="sec">Arqueos anteriores</h2></div>
+        <div className="recent" tabIndex={0} role="region" aria-label="Arqueos anteriores de la caja">
+          <table className="tbl" aria-labelledby="arq-hist">
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col" className="num">Contado</th><th scope="col">Resultado</th><th scope="col">Estado</th><th scope="col"><span className="sr">Imprimir</span></th></tr></thead>
+            <tbody>
+              {historial.length === 0 ? <tr><td colSpan={6} className="vacio">Esta caja todavía no tiene conteos.</td></tr>
+                : historial.map((h) => (
+                  <tr key={h.conteo_id} className={h.estado === "recontado" ? "void" : undefined}>
+                    <td className="num">{fecha(h.fecha)} {h.hora}</td>
+                    <td className="cut" title={h.usuario ?? undefined}>{h.usuario}</td>
+                    <td className="num">{formatearMonto(cents(h.contado))}</td>
+                    <td className={cents(h.diferencia) === 0 ? "" : "dif-mal"}>{textoDiferencia(cents(h.diferencia), mon)}</td>
+                    <td>{ETIQUETA_ESTADO[h.estado]}</td>
+                    <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Imprimir el conteo del ${fecha(h.fecha)} ${h.hora}`} onClick={() => void imprimir(h.conteo_id)}>Imprimir</button></td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {paraImprimir && <ArqueoImpreso c={paraImprimir} />}
+    </div>
+  );
+}
+
+function Resultado({ c, mon, justificar, just, setJust, pendiente, imprimiendo, resultadoRef, alRecontar, alCerrar, alImprimir }: {
+  c: Conteo; mon: string; justificar: boolean; just: string; setJust: (s: string) => void; pendiente: boolean; imprimiendo: boolean;
+  resultadoRef: React.RefObject<HTMLHeadingElement | null>; alRecontar: () => void; alCerrar: () => void; alImprimir: () => void;
+}) {
+  const dif = cents(c.diferencia);
+  const cerrado = c.estado === "cerrado";
+  return (
+    <div className="panel arq-res-panel">
+      <div className={dif === 0 ? "ok-band" : "ok-band arq-mal"}>
+        <Icono nombre={dif === 0 ? "check" : "triangle-alert"} />
+        <h2 ref={resultadoRef} tabIndex={-1}>{textoDiferencia(dif, mon)}</h2>
+      </div>
+      <div className="panel-body">
+        <dl className="lines">
+          <dt>Contado</dt><dd>{montoMoneda(cents(c.contado), mon)}</dd>
+          <dt>Esperado en caja</dt><dd>{montoMoneda(cents(c.esperado), mon)}</dd>
+          <dt>Saldo del arqueo anterior</dt><dd>{montoMoneda(cents(c.saldo_inicial), mon)}</dd>
+        </dl>
+        <div className="recent" tabIndex={0} role="region" aria-label="Movido por cada usuario desde el arqueo anterior">
+          <table className="tbl">
+            <caption className="arq-cap">Movido desde el arqueo anterior</caption>
+            <thead><tr><th scope="col">Usuario</th><th scope="col" className="num">Entró</th><th scope="col" className="num">Salió</th></tr></thead>
+            <tbody>
+              {c.usuarios.length === 0 ? <tr><td colSpan={3} className="vacio">Nadie registró movimientos en esta caja.</td></tr>
+                : c.usuarios.map((x) => <tr key={x.usuario}><td className="cut" title={x.usuario}>{x.usuario}</td><td className="num">{formatearMonto(cents(x.entradas))}</td><td className="num">{formatearMonto(cents(x.salidas))}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+        {cerrado ? (
+          <p className="hint"><b>Arqueo cerrado</b> por {c.cierre?.cerrado_por ?? "—"} el {fecha(c.cierre?.fecha ?? c.fecha)} {c.cierre?.hora}.{c.cierre?.justificacion ? ` Justificación: ${c.cierre.justificacion}` : ""}</p>
+        ) : justificar && dif !== 0 ? (
+          <div className="field"><label htmlFor="arq-just">Justificación de la diferencia</label>
+            <textarea id="arq-just" className="input anu-motivo" rows={3} maxLength={500} autoFocus value={just} onChange={(e) => setJust(e.target.value)} disabled={pendiente}
+              placeholder="Ej.: billete de Bs 20 dañado, se cambia el lunes" />
+            <span className="hint">El sistema no ajusta nada solo: la diferencia queda registrada con tu justificación.</span></div>
+        ) : null}
+        <div className="arq-acciones">
+          {!cerrado && <button type="button" className="btn btn-primary" onClick={alCerrar} disabled={pendiente || (justificar && dif !== 0 && just.trim() === "")}>
+            {pendiente ? <><Icono nombre="loader-circle" className="spin" />Cerrando…</> : dif === 0 ? "Cerrar arqueo" : justificar ? "Cerrar con esta diferencia" : "Cerrar con diferencia…"}</button>}
+          <button type="button" className="btn" onClick={alRecontar} disabled={pendiente}>{cerrado ? "Nuevo conteo" : "Recontar"}</button>
+          <button type="button" className="btn" onClick={alImprimir} disabled={imprimiendo}>{imprimiendo ? "Preparando…" : "Imprimir arqueo"}</button>
+        </div>
+        {!cerrado && dif !== 0 && !justificar && <p className="hint">Recontar guarda un conteo nuevo; el anterior queda en el historial.</p>}
+      </div>
+    </div>
+  );
+}

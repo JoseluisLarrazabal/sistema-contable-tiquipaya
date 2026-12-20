@@ -25,7 +25,7 @@ export async function semanasDeVehiculo(vehiculo: string): Promise<RespuestaSema
   return { ok: true, datos: { semanas: s.data as Semana[], precio: p == null ? null : aCentavos(Number(p)) } };
 }
 
-export type Recibo = { operacion_id: string; serie: string; numero: number; uso: "hoja" | "ahorro"; gestion: number | null; semana: number | null; importe: number };
+export type Recibo = { operacion_id: string; serie: string; numero: number; uso: "hoja" | "ahorro"; gestion: number | null; semana: number | null; importe: number; anulado: boolean };
 export type Cobro = { grupo: string; total: number; recibos: Recibo[] };
 export type RespuestaCobro = { ok: true; cobro: Cobro } | { ok: false; motivo: "sesion" | "permiso" | "negocio" | "entrada" | "servicio"; mensaje?: string };
 

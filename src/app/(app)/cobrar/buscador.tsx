@@ -7,7 +7,7 @@ import { avisos, formatearFecha, formatearPlaca, placaDe, type Fila } from "@/li
 import { Cobro } from "./cobro";
 
 
-export function Buscador() {
+export function Buscador({ puedeAnular }: { puedeAnular: boolean }) {
   const [filas, setFilas] = useState<Fila[]>([]);
   const [elegida, setElegida] = useState<Fila | null>(null);
   const caja = useRef<ControlBusqueda>(null);
@@ -45,7 +45,7 @@ export function Buscador() {
         </div>
         <div className="veh" aria-live="polite" aria-atomic="true">{elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} /> : <Vacia />}</div>
       </div>
-      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} elegida={elegida} alNuevo={nuevoCobro} alOcupado={setOcupado} />
+      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} puedeAnular={puedeAnular} elegida={elegida} alNuevo={nuevoCobro} alOcupado={setOcupado} />
     </>
   );
 }

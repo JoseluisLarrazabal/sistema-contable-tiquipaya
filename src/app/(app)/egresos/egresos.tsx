@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
+import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
@@ -43,6 +44,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
   const consulta = est.fase === "pendiente" ? est.consulta : null;
   const hecho = est.fase === "hecho" ? est.egreso : null;
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
+  const [anular, setAnular] = useState<string | null>(null); // operación del egreso que se anula
   const [imprimiendo, setImprimiendo] = useState(false);
   const [errImp, setErrImp] = useState("");
   const [ajuste] = useAjuste();
@@ -453,13 +455,15 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
                     </td>
                     <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
                     <td className="num">{formatearMonto(aCentavos(Number(r.total)))}</td>
-                    <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button></td>
+                    <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>
+                      {!r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
       </div>
+      <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />
       {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
     </div>
   );
