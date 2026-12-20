@@ -1,5 +1,5 @@
 begin;
-select plan(80);
+select plan(88);
 
 -- ============================================================ fixture
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -185,7 +185,7 @@ select is(public.resumen_ingresos(pg_temp.hoy() - 400, pg_temp.hoy() - 399) -> '
 -- ============================================================ REP-04 (cajas de ingresos) y REP-03 (ahorro)
 create temp table c4 as select public.reporte_caja('ingresos', pg_temp.hoy() - 2, pg_temp.hoy()) r;
 create temp table c3 as select public.reporte_caja('ahorro', pg_temp.hoy() - 2, pg_temp.hoy()) r;
-select is(pg_temp.cj((select r from c4), 'ING'), '300.00|151.60|35.00|116.60|416.60', 'ING: inicial 300; ingresos -100+12+60+20+90+69,60; egresos 20+15');
+select is(pg_temp.cj((select r from c4), 'ING'), '300.00|251.60|35.00|116.60|416.60', 'ING: inicial 300; ingresos 12+60+20+90+69,60; egresos 20+15; la anulación de a (-100) va aparte');
 select is(pg_temp.cj((select r from c4), 'IUS'), '100.00|25.00|10.00|15.00|115.00', 'IUS en dólares, aparte');
 select is((select string_agg(c ->> 'codigo', ',' order by ord) from c4, jsonb_array_elements(r -> 'cajas') with ordinality c (c, ord)), 'ING,IUS', 'REP-04 solo trae las cajas de ingresos');
 select is((select string_agg(c ->> 'codigo', ',' order by ord) from c3, jsonb_array_elements(r -> 'cajas') with ordinality c (c, ord)), 'AHO,AUS', 'REP-03 solo trae las cajas de ahorro');
@@ -242,6 +242,31 @@ select is(pg_temp.err('select public.reporte_caja(''ingresos'', pg_temp.hoy(), p
 select is(pg_temp.err('select public.reporte_ingresos(''-infinity'', pg_temp.hoy())'), 'P0001', 'fecha infinita');
 select is(pg_temp.err('select public.reporte_caja(''otra'', pg_temp.hoy(), pg_temp.hoy())'), 'P0001', 'tipo de caja inválido');
 select is(pg_temp.err('select public.reporte_caja(null, pg_temp.hoy(), pg_temp.hoy())'), 'P0001', 'tipo de caja nulo');
+
+-- ============================================================ REP-03/04 contra /caja (caja_diaria), con anulaciones de días anteriores
+-- Un día suelto: sin operaciones anuladas dentro del periodo por una anulación de otro día, ingresos, egresos y anulaciones previas son los de /caja.
+create function pg_temp.caja_rep(p_tipo text, p_dias int) returns text language sql as $$
+  select string_agg(concat_ws('|', c ->> 'codigo', trim_scale((c ->> 'ingresos')::numeric), trim_scale((c ->> 'egresos')::numeric), trim_scale((c ->> 'anulaciones_previas')::numeric), trim_scale((c ->> 'saldo_final')::numeric)), ';' order by c ->> 'codigo')
+  from jsonb_array_elements(public.reporte_caja(p_tipo, pg_temp.hoy() - p_dias, pg_temp.hoy() - p_dias) -> 'cajas') c $$;
+create function pg_temp.caja_dia(p_tipo text, p_dias int) returns text language sql as $$
+  select string_agg(concat_ws('|', d.codigo, trim_scale(d.entradas), trim_scale(d.salidas), trim_scale(d.anulaciones_previas), trim_scale(d.saldo_final)), ';' order by d.codigo)
+  from public.caja_diaria(pg_temp.hoy() - p_dias) d where d.tipo = p_tipo $$;
+select is(pg_temp.caja_rep('ingresos', 1), pg_temp.caja_dia('ingresos', 1), 'REP-04 un día con la anulación de a (de antes): ingresos, egresos, anulaciones previas y saldo = /caja');
+select is(pg_temp.caja_rep('ingresos', 0), pg_temp.caja_dia('ingresos', 0), 'REP-04 hoy con las anulaciones de c y d (de antes): = /caja');
+select is(pg_temp.caja_rep('ahorro', 1), pg_temp.caja_dia('ahorro', 1), 'REP-03 un día: = /caja');
+select is(pg_temp.caja_rep('ahorro', 0), pg_temp.caja_dia('ahorro', 0), 'REP-03 hoy: = /caja');
+select is((select (c ->> 'anulaciones_previas')::numeric from jsonb_array_elements(public.reporte_caja('ingresos', pg_temp.hoy() - 1, pg_temp.hoy() - 1) -> 'cajas') c where c ->> 'codigo' = 'ING'),
+  -100.00, 'la anulación de a (Bs 100 de antes) es una línea aparte, no resta de los ingresos');
+
+-- ============================================================ anulación por la vía pública (public.anular_recibos, de la anulación de recibos)
+select pg_temp.con();
+create temp table ya as select pg_temp.conc(public.reporte_ingresos(pg_temp.hoy(), pg_temp.hoy()), 'HOJA') antes;
+select pg_temp.ins('y', 0, 'entrada', 'ING', 33, 'HOJA', 'HR');
+select public.anular_recibos(array[(select id from op where k = 'y')], 'prueba de reportes');
+select pg_temp.flush();
+select is(pg_temp.conc(public.reporte_ingresos(pg_temp.hoy(), pg_temp.hoy()), 'HOJA'), (select antes from ya), 'anular_recibos: el recibo anulado hoy no suma en REP-01');
+select is(pg_temp.doc(public.reporte_ingresos(pg_temp.hoy(), pg_temp.hoy()), 'HOJA', pg_temp.rec('y')) ->> 'anulado', 'true', 'anular_recibos: sale una sola fila, marcada «Anulado»');
+select is(pg_temp.mv(public.reporte_caja('ingresos', pg_temp.hoy(), pg_temp.hoy()), 'ING', 'y') ->> 'anulado', 'true', 'anular_recibos: REP-04 también lo marca');
 
 -- ============================================================ roles, otra org y permisos
 select pg_temp.adm();

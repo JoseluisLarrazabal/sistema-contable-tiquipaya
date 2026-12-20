@@ -38,12 +38,12 @@ language sql stable set search_path = ''
 as $$
   select case k.naturaleza when 'ingreso_libre' then 'servicios' when 'ingreso_restringido' then 'servicios' when 'cobro_cxc' then 'servicios'
            when 'material' then 'materiales' else 'otras' end,
-         k.id, k.codigo, k.nombre, o.fecha, o.created_at, o.serie || ' ' || lpad(o.numero::text, 6, '0'), p.nombre,
+         k.id, k.codigo, k.nombre, o.fecha, o.created_at, app.recibo_texto(o.serie, o.numero), p.nombre,
          l.cantidad * s.signo,
          case when o.moneda = 'BOB' then l.importe * s.signo else 0 end,
          case when o.moneda = 'USD' then l.importe * s.signo else 0 end,
          (a.id is not null and a.fecha <= p_hasta),
-         case when r.id is not null then r.serie || ' ' || lpad(r.numero::text, 6, '0') end
+         case when r.id is not null then app.recibo_texto(r.serie, r.numero) end
   from app.operacion o
   join app.caja ca on ca.org_id = o.org_id and ca.id = o.caja_id and ca.tipo = 'ingresos'
   join app.operacion_linea l on l.org_id = o.org_id and l.operacion_id = o.id
@@ -67,8 +67,8 @@ as $$
            coalesce(sum(f.cantidad) filter (where not f.anulado), 0) as cantidad,
            coalesce(sum(f.bs) filter (where not f.anulado), 0) as bs,
            coalesce(sum(f.usd) filter (where not f.anulado), 0) as usd,
-           case when p_detalle then jsonb_agg(jsonb_build_object('fecha', f.fecha, 'recibo', f.recibo, 'cliente', f.cliente, 'cantidad', f.cantidad,
-                'bs', f.bs, 'usd', f.usd, 'anulado', f.anulado, 'anula', f.anula) order by f.fecha, f.creado, f.recibo) end as documentos
+           jsonb_agg(jsonb_build_object('fecha', f.fecha, 'recibo', f.recibo, 'cliente', f.cliente, 'cantidad', f.cantidad,
+                'bs', f.bs, 'usd', f.usd, 'anulado', f.anulado, 'anula', f.anula) order by f.fecha, f.creado, f.recibo) filter (where p_detalle) as documentos
     from f group by f.grupo, f.codigo, f.nombre),
   g as (
     select c.grupo, sum(c.cantidad) as cantidad, sum(c.bs) as bs, sum(c.usd) as usd,
@@ -115,7 +115,7 @@ end $$;
 -- REP-03 (p_tipo 'ahorro') y REP-04 ('ingresos'): control de ingresos y egresos de las cajas de ese tipo, hasta 31 días.
 -- Un ingreso es lo que suma a la caja y un egreso lo que resta (traspasos incluidos); la anulación sale con signo opuesto, como en /caja.
 -- Una operación anulada dentro del periodo sale una sola vez, marcada, y no suma; la anulación de una de antes sale en negativo.
--- saldo_final = saldo_inicial + ingresos - egresos, en la moneda de cada caja: no hay total entre cajas.
+-- anulaciones_previas: la anulación de una operación de antes del periodo, aparte, como en /caja. saldo_final = saldo_inicial + ingresos - egresos + anulaciones_previas, en la moneda de cada caja: no hay total entre cajas.
 create function public.reporte_caja(p_tipo text, p_desde date default null, p_hasta date default null) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -135,7 +135,7 @@ begin
     m as (
       select k.codigo, k.moneda, cm.caja_id, cm.fecha, cm.base, cm.delta, o.id as operacion_id, o.created_at, o.serie, o.numero,
              o.persona_id, o.vehiculo_id, o.caja_id as origen_id, o.caja_destino_id,
-             (a.id is not null and a.fecha <= v_p[2]) as anulado, r.serie || ' ' || lpad(r.numero::text, 6, '0') as anula
+             (a.id is not null and a.fecha <= v_p[2]) as anulado, app.recibo_texto(r.serie, r.numero) as anula
       from k
       join app.caja_movimiento cm on cm.org_id = k.org_id and cm.caja_id = k.id and cm.fecha between v_p[1] and v_p[2]
       join app.operacion o on o.org_id = cm.org_id and o.id = cm.operacion_id
@@ -144,15 +144,17 @@ begin
       where not (r.id is not null and r.fecha >= v_p[1])),
     ini as (select cm.caja_id, sum(cm.delta) as saldo from app.caja_movimiento cm
             where cm.org_id = v_org and cm.caja_id in (select id from k) and cm.fecha < v_p[1] group by cm.caja_id),
-    tot as (select m.caja_id, coalesce(sum(m.delta) filter (where m.base > 0 and not m.anulado), 0) as ingresos,
-                   -coalesce(sum(m.delta) filter (where m.base < 0 and not m.anulado), 0) as egresos
+    tot as (select m.caja_id, coalesce(sum(m.delta) filter (where m.base > 0 and not m.anulado and m.anula is null), 0) as ingresos,
+                   -coalesce(sum(m.delta) filter (where m.base < 0 and not m.anulado and m.anula is null), 0) as egresos,
+                   coalesce(sum(m.delta) filter (where m.anula is not null), 0) as anulaciones_previas
             from m group by m.caja_id)
     select jsonb_build_object(
       'tipo', p_tipo, 'desde', v_p[1], 'hasta', v_p[2],
       'cajas', coalesce((select jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'moneda', k.moneda,
           'saldo_inicial', coalesce(i.saldo, 0), 'ingresos', coalesce(t.ingresos, 0), 'egresos', coalesce(t.egresos, 0),
-          'neto', coalesce(t.ingresos, 0) - coalesce(t.egresos, 0),
-          'saldo_final', coalesce(i.saldo, 0) + coalesce(t.ingresos, 0) - coalesce(t.egresos, 0)) order by k.moneda, k.codigo)
+          'anulaciones_previas', coalesce(t.anulaciones_previas, 0),
+          'neto', coalesce(t.ingresos, 0) - coalesce(t.egresos, 0) + coalesce(t.anulaciones_previas, 0),
+          'saldo_final', coalesce(i.saldo, 0) + coalesce(t.ingresos, 0) - coalesce(t.egresos, 0) + coalesce(t.anulaciones_previas, 0)) order by k.moneda, k.codigo)
         from k left join ini i on i.caja_id = k.id left join tot t on t.caja_id = k.id), '[]'::jsonb),
       'movimientos', coalesce((select jsonb_agg(jsonb_build_object(
           'fecha', m.fecha, 'hora', to_char(m.created_at at time zone v_zona, 'HH24:MI'), 'caja', m.codigo, 'moneda', m.moneda,
@@ -163,7 +165,7 @@ begin
                           else coalesce(d.glosa, (select vp.placa from app.vehiculo_placa vp where vp.org_id = v_org and vp.vehiculo_id = m.vehiculo_id
                                                    and vp.vigente_desde <= m.fecha and (vp.vigente_hasta is null or vp.vigente_hasta >= m.fecha)
                                                    order by vp.vigente_desde desc limit 1)) end,
-          'recibo', m.serie || ' ' || lpad(m.numero::text, 6, '0'),
+          'recibo', app.recibo_texto(m.serie, m.numero),
           'ingreso', case when m.base > 0 then case when m.anulado then m.base else m.delta end end,
           'egreso', case when m.base < 0 then case when m.anulado then -m.base else -m.delta end end,
           'anulado', m.anulado, 'anula', m.anula) order by m.fecha, m.created_at, m.serie, m.numero, m.codigo)

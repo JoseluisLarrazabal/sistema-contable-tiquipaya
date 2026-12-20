@@ -55,6 +55,7 @@ La contadora elige un periodo, ve el reporte, lo imprime (o lo guarda como PDF) 
 - **Grupos.** Servicios = `ingreso_libre`, `ingreso_restringido` y `cobro_cxc`; Materiales = `material`; Otras entradas = el resto (garantía, aporte patrimonial, pasivo de terceros). Una sola fuente: `app.filas_ingresos`; REP-02 es REP-01 sin documentos (`app.ingresos_json`).
 - **Bs y $us.** Las columnas siguen la moneda de la caja de la operación; nunca se convierte ni se suma entre ellas.
 - **Anulación dentro del periodo.** Cuenta cuando la anulación cae en el periodo (sale la fila del original marcada y no suma); la anulación de un original anterior sale en negativo con el recibo que anula.
+- **Anulaciones de días anteriores (REP-03/04).** Línea aparte, igual que en /caja (`anulaciones_previas`): no resta de ingresos ni de egresos. saldo_final = inicial + ingresos − egresos + anulaciones_previas.
 - **Caja.** Ingreso = lo que suma a la caja y egreso lo que resta (traspasos incluidos). `saldo_final = saldo_inicial + ingresos − egresos`; coincide con `caja_diaria` del último día. Dólares: REP-04 siempre; REP-03 solo si la caja en dólares tiene saldo o movimientos.
 - **Retenciones.** REP-01/02 suman el importe de las líneas (bruto); `/caja` suma el neto de retenciones. Hoy ninguna pantalla registra retenciones; cuando exista, hay que mostrarlas en el reporte para que cuadre.
 - **Excel.** `write-excel-file` (4.1.21, MIT, sin vulnerabilidades en `pnpm audit`); `exceljs` quedó descartada en `docs/arquitectura.md`. Ruta `/reportes/excel` (CON y ADM, 401/403/400 con texto).

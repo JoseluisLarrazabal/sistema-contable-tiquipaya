@@ -165,6 +165,7 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
           {fila("Saldo inicial", (k) => k.saldo_inicial)}
           {fila("Total ingresos", (k) => k.ingresos)}
           {fila("Total egresos", (k) => k.egresos)}
+          {d.cajas.some((k) => Number(k.anulaciones_previas) !== 0) && fila("Anulaciones de días anteriores", (k) => k.anulaciones_previas)}
           {clave === "caja-ahorro" && fila("Total neto", (k) => k.neto)}
           {fila(clave === "caja-ahorro" ? "Saldo final" : "Saldo en efectivo y total en dólares", (k) => k.saldo_final, true)}
         </tbody>

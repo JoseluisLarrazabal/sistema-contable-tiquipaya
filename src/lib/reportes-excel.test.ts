@@ -37,8 +37,8 @@ test("REP-02: sin documentos, cinco columnas", () => {
 });
 
 const caja: CajaReporte = { tipo: "ingresos", desde: "2026-12-01", hasta: "2026-12-01", cajas: [
-  { codigo: "ING", nombre: "Caja Bs", moneda: "BOB", saldo_inicial: 10, ingresos: 5, egresos: 2, neto: 3, saldo_final: 13 },
-  { codigo: "IUS", nombre: "Caja USD", moneda: "USD", saldo_inicial: 1, ingresos: 0, egresos: 0, neto: 0, saldo_final: 1 }],
+  { codigo: "ING", nombre: "Caja Bs", moneda: "BOB", saldo_inicial: 10, ingresos: 5, egresos: 2, anulaciones_previas: -1, neto: 2, saldo_final: 12 },
+  { codigo: "IUS", nombre: "Caja USD", moneda: "USD", saldo_inicial: 1, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 1 }],
   movimientos: [{ fecha: "2026-12-01", hora: "09:30", caja: "ING", moneda: "BOB", operacion: "Hoja", cliente: null, detalle: null, recibo: "HR 000001", ingreso: 5, egreso: null, anulado: false },
     { fecha: "2026-12-01", hora: "10:00", caja: "IUS", moneda: "USD", operacion: "Hoja", cliente: null, detalle: null, recibo: "HR 000002", ingreso: null, egreso: 1, anulado: false }] };
 
@@ -48,6 +48,13 @@ test("REP-04: Bs y $us en columnas separadas, nunca sumados", () => {
   const us = h.filas.find((f) => (f[5] as { value: unknown })?.value === "HR 000002")!.map((c) => (c as { value: unknown })?.value);
   assert.deepEqual([bs[6], bs[7], bs[8], bs[9]], [5, "", "", ""]); // Ingreso Bs, Ingreso $us, Egreso Bs, Egreso $us
   assert.deepEqual([us[6], us[7], us[8], us[9]], ["", "", "", 1]);
+});
+
+test("REP-03/04: el resumen de cajas trae las anulaciones de días anteriores", () => {
+  const h = hojaCaja("caja-ingresos", caja);
+  const i = h.filas.findIndex((f) => (f[0] as { value: unknown })?.value === "Caja");
+  assert.deepEqual(h.filas[i].map((c) => (c as { value: unknown }).value), ["Caja", "Moneda", "Saldo inicial", "Ingresos", "Egresos", "Anulaciones de días anteriores", "Neto", "Saldo final"]);
+  assert.equal((h.filas[i + 1][5] as { value: unknown }).value, -1);
 });
 
 test("REP-03 sin dólares: sin columnas ni saldos en $us", () => {

@@ -22,7 +22,7 @@ export type Concepto = Cifras & { codigo: string; nombre: string; documentos?: D
 export type Grupo = Cifras & { grupo: string; nombre: string; conceptos: Concepto[] };
 export type Ingresos = { desde: string; hasta: string; grupos: Grupo[]; total: Cifras };
 
-export type CajaPeriodo = { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo_inicial: number; ingresos: number; egresos: number; neto: number; saldo_final: number };
+export type CajaPeriodo = { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo_inicial: number; ingresos: number; egresos: number; anulaciones_previas: number; neto: number; saldo_final: number };
 export type Movimiento = { fecha: string; hora: string; caja: string; moneda: "BOB" | "USD"; operacion: string; cliente: string | null; detalle: string | null;
   recibo: string; ingreso: number | null; egreso: number | null; anulado: boolean; anula?: string };
 export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: string; cajas: CajaPeriodo[]; movimientos: Movimiento[] };
