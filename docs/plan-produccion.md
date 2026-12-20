@@ -25,6 +25,15 @@ La integración cargó también la contraseña y las cadenas de conexión de Pos
 - Supabase creó `public.rls_auto_enable()`, que `anon` y `authenticated` pueden ejecutar (avisos 0028 y 0029). El stack local no la tiene. Es la función del event trigger `ensure_rls`, que activa RLS en las tablas nuevas de `public`; nuestras tablas van en `app`, así que no las toca. La migración `20261226200000_revocar_rls_auto_enable.sql` le quita el permiso de ejecución a `public`, `anon` y `authenticated`, si existe. El event trigger sigue corriendo igual.
 - 20-dic: `.env.produccion` creado por el CTO (session pooler, sa-east-1). `db push --dry-run` conecta y aplicaría las 24 migraciones de main, sin seeds.
 
+### Despliegue de la base, 20-dic
+
+- El CTO cerró el registro público (`disable_signup: true`, comprobado en `/auth/v1/settings`) y activó «Require current password».
+- `supabase db push` aplicó las 26 migraciones de main hasta `20261227100000_anulacion_arqueo.sql`, sin seeds ni datos de demo.
+- Comprobado por SQL de solo lectura: 34 tablas en `app`, ninguna en `public`; `anon` no ejecuta ninguna función ni lee ninguna vista de `public`; `rls_auto_enable` solo la ejecuta `postgres`; 0 organizaciones.
+- `get_advisors` de seguridad: sin el aviso 0028 (`anon`). Quedan 58 avisos 0029 por diseño (las RPC de `public` son SECURITY DEFINER para `authenticated` y cada una exige rol con `app.exigir_rol`) y 2 informativos 0008 (`app.gestion_hojas` y `app.impresion` tienen RLS sin políticas: solo se llega a ellas por funciones).
+- Falta: el primer administrador con `scripts/crear-adm-inicial.mjs` (lo corre el CTO en su terminal, con la clave de servicio y la contraseña fuera del chat) y la lista posterior al despliegue con usuarios reales.
+- Volver atrás: la base no retrocede; se corrige con otra migración.
+
 ## Qué hace el CTO
 
 | Qué | Detalle |

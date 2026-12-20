@@ -181,6 +181,10 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | CAT-02 (SIS-139) | Completar la ficha de cada concepto con su cuenta (23-dic) |
 | QA-05 (SIS-140) | Pasar los asientos guía a una tabla de casos de prueba (29-dic) |
 | IMP-02 (SIS-111) | Manual de usuario (con capítulo de puesta en marcha del sistema vacío) y capacitación, con ejemplos ficticios |
+| DEC-04 (SIS-113) | Regularización de hojas: faltante como cuenta por cobrar o solo pierde el Canastón, abonos, altas a mitad de gestión (asignada 20-dic, vence 22-dic) |
+| DEC-07 (SIS-123) | Método de inventario, faltantes y sobrantes, columnas del reporte de existencias (asignada 20-dic, vence 22-dic) |
+| DEC-08 (SIS-124) | Tasa del BCB que se usa y registro de la diferencia de cambio (asignada 20-dic, vence 22-dic) |
+| DEC-17 (SIS-127) | Reglas de préstamos en dólares, con un ejemplo ficticio (asignada 20-dic, vence 22-dic) |
 
 MIG-01..06 (SIS-39, 40, 41, 42, 45, 55): canceladas el 10-dic (sistema nuevo, sin migración).
 
