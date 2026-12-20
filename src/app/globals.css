@@ -209,6 +209,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .h1-soc, .soc-head h1 { font-size: var(--text-xl); }
 .soc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .migas { font-size: var(--text-sm); }
+.migas a { display: inline-block; padding-block: 13px; margin-block: -13px; } /* blanco táctil de 44 px sin mover el diseño */
 .migas a, .soc a:not(.btn) { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .etq { display: inline-block; padding: 2px 8px; border: 1px solid var(--color-ink); border-radius: var(--radius); font-size: var(--text-sm); font-weight: 700; background: var(--color-sunken); }
 .etq-ok { background: var(--color-ok-weak); border-color: var(--color-ok); color: var(--color-ok); }

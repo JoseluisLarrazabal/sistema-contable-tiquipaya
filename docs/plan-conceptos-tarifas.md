@@ -21,6 +21,8 @@ La contadora crea un concepto, elige su cuenta, pone el precio y lo deja listo p
 5. **Uso del concepto.** Hoja, ahorro, nivelación y frecuencias se eligen en la ficha (`fijar_uso_concepto`). La pantalla ofrece los usos que acepta la base.
 6. Precio y regla rigen desde una fecha. La pantalla muestra el historial y lo programado.
 
+7. **Revisión (20-dic).** La cuenta que exige persona pide persona en el concepto y en la regla; con precio en Bs no valen las cuentas en dólares (la pantalla no las ofrece). `guardar_concepto` no quita «pedir persona» ni pasa a precio mientras una regla viva o programada lo impida. Cambiar la cuenta con una versión posterior de otra cuenta pide confirmación (`p_confirmar`, mismo patrón que el precio estable). El reparto se compara línea por línea con el precio y `guardar_tarifa` no iguala repartos distintos entre líneas. «Quién puede cobrarlo» (Solo Contabilidad / Contabilidad y Administración / También ventanilla) conserva los roles actuales, también si no son ninguno de los tres.
+
 ## Pantallas
 
 - `/configuracion/conceptos`: lista con código, nombre, serie, precio de hoy, cuenta y lo que falta para poder cobrar.
