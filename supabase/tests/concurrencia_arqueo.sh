@@ -106,7 +106,8 @@ q -c "insert into auth.users (id, email) values ('$ADM','arq-adm@test.local'), (
       select public.guardar_concepto('LIBRE','Libre','ingreso_libre','HR',null,false,true);
       select public.guardar_regla('LIBRE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_concepto('HOJA','Hoja','ingreso_restringido','HR',null,false,true,false,'{ADM,CON,AUX}');
-      select public.guardar_tarifa('HOJA','2020-01-01',90);
+      $(jwt $CON) select public.guardar_tarifa('HOJA','2020-01-01',90); -- solo CON
+      $(jwt $ADM)
       select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.fijar_uso_concepto('hoja','HOJA');" >/dev/null
 CAJA=$(q -c "select id from app.caja where org_id='$ORG' and codigo = 'ING'")

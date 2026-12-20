@@ -64,11 +64,15 @@ select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, t
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'CB', null, false, true);
 select public.guardar_concepto('SINREG', 'Ingreso sin regla', 'ingreso_libre', 'HR', null, false, true); -- sin regla contable: queda sin asiento
+select pg_temp.con(); -- guardar_tarifa es solo de CON
 select public.guardar_tarifa('FRSEM', '2025-01-01', 50);
+select pg_temp.adm();
 select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
 select public.guardar_regla('FRSEM', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_regla('TRASP', 'salida', null, '2025-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","caja":"destino","importe":"destino"}]');
+select pg_temp.con(); -- guardar_tarifa es solo de CON
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
+select pg_temp.adm();
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select public.fijar_uso_concepto('ahorro', 'AHORRO');
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
