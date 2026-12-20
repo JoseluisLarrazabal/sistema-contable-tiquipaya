@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agruparReglas, diferencia, precioEn, reglaEn, exigirReparto, faltas, leerReparto, reglaVigente, traducir, USOS, type Concepto, type LineaRegla } from "./conceptos.ts";
+import { agruparReglas, cobradoresDe, cuentaProgramada, problemaDeCuenta, rolesDeCobradores, diferencia, precioEn, reglaEn, exigirReparto, faltas, leerReparto, reglaVigente, traducir, USOS, type Concepto, type LineaRegla } from "./conceptos.ts";
 import { Invalida } from "./socios-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
@@ -83,4 +83,55 @@ test("usos: nivelación y frecuencias aplican a un ingreso con precio; el mensaj
   assert.match(t.message, /otro uso \(«Nivelación de hojas»\)/);
   assert.doesNotMatch(t.message, /fijar_uso_concepto/);
   assert.equal(t.campo, "uso");
+});
+
+test("cobradores: las tres opciones se reconocen sin importar el orden y otro conjunto se conserva", () => {
+  assert.equal(cobradoresDe(["CON"]), "con");
+  assert.equal(cobradoresDe(["CON", "ADM"]), "adm_con");
+  assert.equal(cobradoresDe(["AUX", "CON", "ADM"]), "ventanilla");
+  assert.equal(cobradoresDe(["ADM"]), "otro");
+  assert.equal(cobradoresDe(["CON", "AUX"]), "otro");
+  assert.deepEqual(rolesDeCobradores("con", ["ADM", "CON"]), ["CON"]);
+  assert.deepEqual(rolesDeCobradores("ventanilla", ["CON"]), ["ADM", "CON", "AUX"]);
+  assert.deepEqual(rolesDeCobradores("otro", ["CON", "AUX"]), ["CON", "AUX"]);
+  assert.deepEqual(rolesDeCobradores("", ["CON"]), ["CON"]);
+  assert.deepEqual(rolesDeCobradores("", null), ["ADM", "CON"]);
+});
+
+test("cuentaProgramada: la primera versión posterior con otra cuenta", () => {
+  const dos = (id: string, desde: string, cta: string, o: Partial<LineaRegla> = {}) => [
+    l({ regla_id: id, vigente_desde: desde, ...o }), l({ regla_id: id, vigente_desde: desde, n: 2, lado: "haber", caja_ref: null, cuenta_codigo: cta, ...o })];
+  const v = agruparReglas([...dos("a", "2027-01-01", "41"), ...dos("b", "2028-01-01", "41"), ...dos("c", "2029-01-01", "42"), ...dos("d", "2030-01-01", "43")]);
+  assert.deepEqual(cuentaProgramada(v, "ingreso_libre", "2027-06-16", "41"), { desde: "2029-01-01", cuenta: "42" });
+  assert.equal(cuentaProgramada(v, "ingreso_libre", "2030-01-01", "43"), null);
+  assert.deepEqual(cuentaProgramada(v, "ingreso_libre", "2027-06-16", "42"), { desde: "2028-01-01", cuenta: "41" });
+  assert.equal(cuentaProgramada(v, "egreso", "2027-06-16", "41"), null, "otro sentido: no es la misma regla");
+  const usd = agruparReglas(dos("u", "2029-01-01", "42", { moneda: "USD" }));
+  assert.equal(cuentaProgramada(usd, "ingreso_libre", "2027-06-16", "41"), null, "una regla en USD no es la de Bs");
+});
+
+test("problemaDeCuenta: persona y moneda antes de enviar", () => {
+  const o = { exigePersona: true, persona: true, importeLibre: false };
+  assert.equal(problemaDeCuenta(undefined, o), null);
+  assert.equal(problemaDeCuenta({ requiere_auxiliar: false, moneda: "BOB" }, { ...o, exigePersona: false, persona: false }), null);
+  assert.equal(problemaDeCuenta({ requiere_auxiliar: true, moneda: "BOB" }, o), null);
+  assert.match(problemaDeCuenta({ requiere_auxiliar: true, moneda: "BOB" }, { ...o, exigePersona: false })!, /actívalo en «Datos del concepto»/);
+  assert.match(problemaDeCuenta({ requiere_auxiliar: true, moneda: "BOB" }, { ...o, persona: false })!, /marca «Pedir el socio/);
+  assert.match(problemaDeCuenta({ requiere_auxiliar: false, moneda: "USD" }, o)!, /dólares/);
+  assert.equal(problemaDeCuenta({ requiere_auxiliar: false, moneda: "USD" }, { ...o, importeLibre: true }), null);
+});
+
+test("traducir: el error del trigger de usos, persona, dólares y confirmación van a su campo", () => {
+  const t = (m: string) => traducir(new Invalida(m), "cuenta");
+  const uso = t("el uso hoja exige un concepto de ingreso (libre o restringido) con tarifa (importe_libre = false), igual que x. Quita o mueve el uso con fijar_uso_concepto");
+  assert.equal(uso.message, "Este concepto tiene un uso asignado: quítalo primero en el bloque Uso.");
+  assert.equal(uso.campo, undefined);
+  assert.equal(t("la cuenta 21 exige persona en cada asiento: activa «x»").campo, "cuenta");
+  assert.equal(t("la cuenta 21 de este concepto exige persona: no se puede quitar").campo, "exige_persona");
+  assert.equal(t("la cuenta 45 es en dólares y el concepto HOJA cobra un precio en Bs").campo, "cuenta");
+  assert.equal(t("la cuenta 45 de este concepto es en dólares y un concepto con precio cobra en Bs").campo, "cobro");
+  const c = t("desde el 2028-01-31 ya hay programada la cuenta 42: ese día vuelve");
+  assert.equal(c.campo, "confirmo");
+  assert.match(c.message, /Marca «Confirmo guardar así»: desde el 31\/01\/2028 ya está programada la cuenta 42/);
+  assert.equal(t("la regla de HOJA reparte distinto en cada línea: x").campo, "precio");
 });

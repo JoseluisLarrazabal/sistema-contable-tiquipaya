@@ -4,7 +4,7 @@ import { crearAccion } from "@/lib/accion";
 import { fechaReal, hoyIso } from "@/lib/fechas";
 import { codigo, cuenta, Invalida, texto } from "@/lib/configuracion-entrada";
 import { parsearMonto } from "@/lib/dinero";
-import { exigirReparto, leerReparto, NATURALEZAS, precioEn, SOLO_LIBRES, traducir, USOS, VENDIBLES } from "@/lib/conceptos";
+import { exigirReparto, leerReparto, NATURALEZAS, precioEn, rolesDeCobradores, SOLO_LIBRES, traducir, USOS, VENDIBLES } from "@/lib/conceptos";
 import { concepto, tarifas } from "../datos";
 
 const accion = crearAccion("conceptos", "/configuracion", "CON", "ADM");
@@ -40,14 +40,17 @@ export const guardarConcepto = accion(async (f, rpc) => {
   if (!serie) throw new Invalida("Elige la serie de los recibos.", "serie");
   const libre = crudo(f, "cobro") === "libre";
   if (!libre && SOLO_LIBRES.includes(naturaleza)) throw new Invalida("Este tipo de concepto no lleva precio fijo: el importe lo pone quien registra. Elige «Importe libre».", "cobro");
-  const ventanilla = marca(f, "ventanilla");
-  if (ventanilla && (libre || !VENDIBLES.includes(naturaleza))) {
-    throw new Invalida("La ventanilla solo cobra ingresos o materiales con precio fijo.", "ventanilla");
+  // Quién cobra: una de las tres opciones, o «conservar» los roles que ya tiene (también si no es ninguna de las tres). Al crear, Contabilidad y Administración.
+  const quien = crudo(f, "quien");
+  const actual = nuevo ? null : (await concepto(cod))?.roles_habilitados ?? null;
+  const roles = rolesDeCobradores(quien, actual);
+  if (roles.includes("AUX") && (libre || !VENDIBLES.includes(naturaleza))) {
+    throw new Invalida("La ventanilla solo cobra ingresos o materiales con precio fijo. Elige otra opción en «Quién puede cobrarlo».", "quien");
   }
   await conCampo("codigo", () => rpc("guardar_concepto", {
     p_codigo: cod, p_nombre: nombre, p_naturaleza: naturaleza, p_serie: serie, p_fondo: crudo(f, "fondo") || null,
     p_exige_persona: marca(f, "exige_persona"), p_activo: marca(f, "activo"), p_importe_libre: libre,
-    p_roles: ventanilla ? ["ADM", "CON", "AUX"] : ["ADM", "CON"], p_precio_estable: !libre && marca(f, "estable"), p_crear: nuevo,
+    p_roles: roles, p_precio_estable: !libre && marca(f, "estable"), p_crear: nuevo,
   }));
   return !nuevo ? { ok: "Concepto guardado." } : { ok: "Concepto creado.", ir: `/configuracion/conceptos/${encodeURIComponent(cod)}` };
 });
@@ -83,7 +86,7 @@ export const guardarCuenta = accion(async (f, rpc) => {
   if (modo === "reparto") exigirReparto(reparto, c.importe_libre ? null : precioEn(await tarifas(cod), rige));
   await conCampo("cuenta", () => rpc("guardar_regla_simple", {
     p_concepto: cod, p_cuenta: cta, p_con_persona: marca(f, "persona"), p_con_fondo: modo === "operacion",
-    p_fondos: modo === "reparto" ? reparto : null, p_vigente_desde: rige,
+    p_fondos: modo === "reparto" ? reparto : null, p_vigente_desde: rige, p_confirmar: marca(f, "confirmo"),
   }));
   return { ok: "Cuenta guardada." };
 });

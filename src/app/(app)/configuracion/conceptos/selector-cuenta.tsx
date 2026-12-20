@@ -1,25 +1,30 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ErrorCampo, useCampo } from "@/components/form-accion";
 
-type Cuenta = { codigo: string; nombre: string };
+type Cuenta = { codigo: string; nombre: string; moneda?: string; requiere_auxiliar?: boolean };
+const etiquetaDe = (c: Cuenta) => `${c.codigo} · ${c.nombre}${c.moneda && c.moneda !== "BOB" ? ` (${c.moneda})` : ""}`;
 const clave = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // Buscador de cuentas: se escribe parte del código o del nombre y se elige de la lista. Solo llegan cuentas imputables y activas.
-export function SelectorCuenta({ cuentas, inicial }: { cuentas: Cuenta[]; inicial?: string | null }) {
+// onCodigo avisa al formulario qué cuenta quedó elegida ("" si ninguna), para avisar antes de enviar si no da asiento.
+// ocultas: cuentas que existen pero no se ofrecen (en dólares con precio en Bs): si lo escrito coincide con una, se dice el motivo.
+export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [] }: { cuentas: Cuenta[]; inicial?: string | null; onCodigo?: (codigo: string) => void; ocultas?: Cuenta[] }) {
   const id = useId();
   const ini = cuentas.find((c) => c.codigo === inicial);
-  const [texto, setTexto] = useState(ini ? `${ini.codigo} · ${ini.nombre}` : inicial ?? "");
+  const [texto, setTexto] = useState(ini ? etiquetaDe(ini) : inicial ?? "");
   const [elegida, setElegida] = useState<string>(ini?.codigo ?? "");
   const [abierto, setAbierto] = useState(false);
   const [activa, setActiva] = useState(0);
   const { invalido, idError } = useCampo("cuenta");
   const q = clave(texto.trim());
   const coincide = elegida ? [] : cuentas.filter((c) => !q || c.codigo.startsWith(q) || clave(c.nombre).includes(q)).slice(0, 8);
+  const oculta = !elegida && coincide.length === 0 && q ? ocultas.find((c) => c.codigo.startsWith(q) || clave(c.nombre).includes(q)) : undefined;
   const exacta = elegida || cuentas.find((c) => c.codigo === texto.trim())?.codigo || "";
 
-  const elegir = (c: Cuenta) => { setElegida(c.codigo); setTexto(`${c.codigo} · ${c.nombre}`); setAbierto(false); };
+  useEffect(() => { onCodigo?.(exacta); }, [exacta, onCodigo]);
+  const elegir = (c: Cuenta) => { setElegida(c.codigo); setTexto(etiquetaDe(c)); setAbierto(false); };
   return (
     <div className="field cfg-combo">
       <label htmlFor={`${id}i`}>Cuenta contable</label>
@@ -40,12 +45,13 @@ export function SelectorCuenta({ cuentas, inicial }: { cuentas: Cuenta[]; inicia
       <ul id={`${id}l`} role="listbox" className="cfg-opciones" hidden={!abierto || coincide.length === 0} aria-label="Cuentas">
         {coincide.map((c, i) => (
           <li key={c.codigo} id={`${id}o${i}`} role="option" aria-selected={i === activa} onMouseDown={(e) => { e.preventDefault(); elegir(c); }}>
-            <b className="num">{c.codigo}</b> {c.nombre}
+            <b className="num">{c.codigo}</b> {c.nombre}{c.moneda && c.moneda !== "BOB" && <span className="hint"> (en {c.moneda})</span>}
           </li>
         ))}
       </ul>
       <span id={`${id}a`} className="hint" role="status">
         {exacta ? `Cuenta ${exacta}: ${cuentas.find((c) => c.codigo === exacta)?.nombre}.`
+          : oculta ? `La cuenta ${oculta.codigo} (${oculta.nombre}) es en dólares y este concepto cobra un precio en Bs: elige una cuenta en bolivianos.`
           : texto.trim() && coincide.length === 0 ? "No hay una cuenta de detalle (imputable) con ese código o nombre." : "Solo se ofrecen las cuentas de detalle del plan vigente."}
       </span>
       <ErrorCampo name="cuenta" />

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
 import type { Rol } from "@/lib/menu";
-import { agruparReglas, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, sentidoDe, USOS, centavos, type Concepto } from "@/lib/conceptos";
+import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, centavos, type Concepto } from "@/lib/conceptos";
 import { formatearFecha } from "@/lib/buscar";
 import { formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
@@ -63,9 +63,15 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
               </select>
             </div>
             <div className="field cfg-confirma"><label><input type="checkbox" name="activo" value="si" defaultChecked={c?.activo ?? true} /> Activo (se puede cobrar)</label></div>
-            <div className="field cfg-confirma"><label><input type="checkbox" name="exige_persona" value="si" defaultChecked={c?.exige_persona} /> Pedir el socio o persona en cada operación</label></div>
-            <div className="field cfg-confirma"><label><input type="checkbox" name="ventanilla" value="si" defaultChecked={c?.roles_habilitados.includes("AUX")} /> Se cobra en ventanilla</label>
-              <span className="hint">Solo ingresos y materiales con precio fijo.</span><ErrorCampo name="ventanilla" /></div>
+            <div className="field cfg-confirma"><label><input type="checkbox" name="exige_persona" value="si" defaultChecked={c?.exige_persona} /> Pedir el socio o persona en cada operación</label><ErrorCampo name="exige_persona" /></div>
+            <div className="field">
+              <label htmlFor="quien">Quién puede cobrarlo</label>
+              <select id="quien" name="quien" className="input" defaultValue={c ? cobradoresDe(c.roles_habilitados) : "adm_con"}>
+                {Object.entries(COBRADORES).map(([k, v]) => <option key={k} value={k}>{v.etiqueta}</option>)}
+                {c && cobradoresDe(c.roles_habilitados) === "otro" && <option value="otro">Se conserva: {c.roles_habilitados.join(", ")}</option>}
+              </select>
+              <span className="hint">«También ventanilla» solo vale para ingresos y materiales con precio fijo.</span><ErrorCampo name="quien" />
+            </div>
             <div className="field cfg-confirma"><label><input type="checkbox" name="estable" value="si" defaultChecked={c?.precio_estable} /> Precio estable</label>
               <span className="hint">Cambiar su precio pide una confirmación aparte.</span></div>
           </FormAccion>
@@ -86,10 +92,10 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
   const rep = regla ? repartoDe(regla) : null;
   const fondosOp = vigentes.map((f) => ({ codigo: f.codigo, nombre: f.nombre }));
   const valores = (r: { fondo: string; importe: number }[] | null | undefined) => Object.fromEntries((r ?? []).map((x) => [x.fondo, String(x.importe).replace(".", ",")]));
-  // Las reglas de cobro en Bs, de la más reciente a la más antigua (a igual fecha, la de moneda propia primero), con su reparto en texto.
-  const reglasEntrada = versiones.filter((v) => v.sentido === sentidoDe(c.naturaleza) && (v.moneda === null || v.moneda === "BOB"))
-    .sort((a, b) => b.desde.localeCompare(a.desde) || Number(b.moneda === "BOB") - Number(a.moneda === "BOB"))
-    .map((v) => ({ desde: v.desde, reparto: repartoDe(v) ? valores(repartoDe(v)) : null }));
+  // Con precio (Bs) no se ofrecen las cuentas en dólares (la base las rechaza); la cuenta que ya tiene la regla se conserva en la lista.
+  const actual = regla ? cuentaDe(regla) : null;
+  const ofrecida = (x: { codigo: string; moneda: string }) => c.importe_libre || x.moneda === "BOB" || x.codigo === actual;
+  const opcionesCuenta = cuentas.filter(ofrecida), ocultas = cuentas.filter((x) => !ofrecida(x));
   const simple = NATURALEZAS[c.naturaleza]?.simple;
   const lineasRegla = regla?.lineas.length ?? 0;
   const usosPosibles = Object.entries(USOS).filter(([, u]) => u.aplica(c));
@@ -101,8 +107,8 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           <p>{c.precio_vigente !== null ? <>Hoy cobra <b className="num">{bs(c.precio_vigente)}</b>.</> : <b className="cfg-alerta">Todavía no tiene precio.</b>}</p>
           {rol === "CON" ? (
             <FormPrecio
-              accion={guardarPrecio} concepto={c.codigo} hoy={hoy} precioInicial={c.precio_vigente !== null ? String(c.precio_vigente).replace(".", ",") : ""}
-              fondos={fondosOp} reglas={reglasEntrada} pideConfirmar={c.precio_estable && precios.length > 0}
+              accion={guardarPrecio} concepto={c.codigo} naturaleza={c.naturaleza} hoy={hoy} precioInicial={c.precio_vigente !== null ? String(c.precio_vigente).replace(".", ",") : ""}
+              fondos={fondosOp} reglas={versiones} pideConfirmar={c.precio_estable && precios.length > 0}
             />
           ) : <p className="hint">Solo Contabilidad cambia los precios. Aquí puedes verlos.</p>}
           {precios.length > 0 && (
@@ -129,8 +135,8 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
             <p>{regla ? <>Hoy {c.naturaleza === "egreso" ? "paga" : "cobra"} con la cuenta <b className="num">{cuentaDe(regla)}</b>
               {" "}({cuentas.find((x) => x.codigo === cuentaDe(regla))?.nombre ?? "cuenta que ya no está disponible"}).</> : <b className="cfg-alerta">Todavía no tiene cuenta.</b>}</p>
             <FormCuenta
-              accion={guardarCuenta} concepto={c.codigo} cuentas={cuentas} cuentaInicial={regla ? cuentaDe(regla) : null}
-              personaInicial={!!regla?.lineas.some((l) => l.con_persona)} fondos={fondosOp} hoy={hoy} puedeRepartir={c.naturaleza !== "egreso" && !c.importe_libre}
+              accion={guardarCuenta} concepto={c.codigo} naturaleza={c.naturaleza} cuentas={opcionesCuenta} cuentaInicial={regla ? cuentaDe(regla) : null}
+              personaInicial={!!regla?.lineas.some((l) => l.con_persona)} exigePersona={c.exige_persona} importeLibre={c.importe_libre} ocultas={ocultas} versiones={versiones} fondos={fondosOp} hoy={hoy} puedeRepartir={c.naturaleza !== "egreso" && !c.importe_libre}
               modoInicial={rep ? "reparto" : regla?.lineas.some((l) => l.con_fondo) ? "operacion" : "ninguno"} repartoInicial={valores(rep)}
               precios={precios.map((t) => ({ desde: t.vigente_desde, centavos: centavos(t.precio) }))}
             />

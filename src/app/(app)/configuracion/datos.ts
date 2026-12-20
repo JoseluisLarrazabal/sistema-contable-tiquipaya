@@ -62,7 +62,7 @@ export async function cobrosSinAsiento(): Promise<{ total: number; motivos: Pend
   return { total: filas.length, motivos: [...m].map(([motivo, n]) => ({ motivo, n })).sort((a, b) => b.n - a.n) };
 }
 
-export type CuentaImputable = { codigo: string; nombre: string };
+export type CuentaImputable = { codigo: string; nombre: string; moneda: string; requiere_auxiliar: boolean };
 export async function conceptos(): Promise<Concepto[]> {
   return ok(await (await crearCliente()).from("v_conceptos").select("*").order("codigo"));
 }
@@ -74,10 +74,10 @@ export async function concepto(codigo: string): Promise<Concepto | null> {
 export async function tarifas(codigo: string): Promise<Tarifa[]> {
   return ok(await (await crearCliente()).from("v_tarifas").select("*").eq("concepto", codigo).order("vigente_desde", { ascending: false }));
 }
-// Todas las versiones de las reglas (todos los conceptos, o uno).
+// Con un concepto: todas sus versiones (historial y programadas). Sin él, solo las vigentes de todos: la lista no usa el resto y PostgREST corta en 1000 filas.
 export async function reglas(codigo?: string): Promise<LineaRegla[]> {
   const q = (await crearCliente()).from("v_reglas").select("*");
-  return ok(await (codigo ? q.eq("concepto", codigo) : q).order("n"));
+  return ok(await (codigo ? q.eq("concepto", codigo) : q.eq("vigente", true)).order("n"));
 }
 // Cuentas donde se puede registrar: imputables y activas del plan que rige hoy.
 export async function cuentasImputables(): Promise<CuentaImputable[]> {
@@ -85,6 +85,6 @@ export async function cuentasImputables(): Promise<CuentaImputable[]> {
   const plan = ok(await sb.from("v_planes").select("id").eq("estado", "vigente").limit(1)) as { id: string }[];
   if (!plan[0]) return [];
   const deCaja = new Set((await cajas()).map((k) => k.cuenta_codigo)); // la cuenta de una caja no es de ingreso ni de gasto: la base la rechaza
-  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
+  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre,moneda,requiere_auxiliar").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
   return todas.filter((c) => !deCaja.has(c.codigo));
 }

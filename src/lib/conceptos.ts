@@ -42,6 +42,26 @@ export const USOS: Record<string, Uso> = {
   ahorro: { etiqueta: "Ahorro", serie: "AH", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
 };
 
+// Quién puede cobrar un concepto (roles_habilitados). La ficha ofrece tres combinaciones; otro conjunto que ya exista se conserva tal cual.
+export const COBRADORES = {
+  con: { etiqueta: "Solo Contabilidad", roles: ["CON"] },
+  adm_con: { etiqueta: "Contabilidad y Administración", roles: ["ADM", "CON"] },
+  ventanilla: { etiqueta: "También ventanilla", roles: ["ADM", "CON", "AUX"] },
+} as const;
+export type Cobradores = keyof typeof COBRADORES | "otro";
+export function cobradoresDe(roles: readonly string[]): Cobradores {
+  const k = (Object.keys(COBRADORES) as (keyof typeof COBRADORES)[]).find((x) => {
+    const r: readonly string[] = COBRADORES[x].roles;
+    return r.length === roles.length && r.every((y) => roles.includes(y));
+  });
+  return k ?? "otro";
+}
+// Los roles que se mandan a la base: lo elegido, o los actuales si la elección es «conservar» (o no es ninguna de las tres).
+export function rolesDeCobradores(eleccion: string, actuales: readonly string[] | null): string[] {
+  if (Object.hasOwn(COBRADORES, eleccion)) return [...COBRADORES[eleccion as keyof typeof COBRADORES].roles];
+  return actuales ? [...actuales] : [...COBRADORES.adm_con.roles];
+}
+
 export const sentidoDe = (naturaleza: string): "entrada" | "salida" => (naturaleza === "egreso" ? "salida" : "entrada");
 
 export function agruparReglas(lineas: LineaRegla[]): Regla[] {
@@ -71,6 +91,23 @@ export function reglaEn(reglas: Regla[], naturaleza: string, fecha: string): Reg
   const s = sentidoDe(naturaleza);
   const c = reglas.filter((r) => r.sentido === s && (r.moneda === null || r.moneda === "BOB") && r.desde <= fecha).sort((a, b) => b.desde.localeCompare(a.desde));
   return c.find((r) => r.moneda === "BOB") ?? c[0];
+}
+
+// Una versión posterior de la regla con otra cuenta: en su fecha la cuenta que se guarde hoy se deshace. La primera por fecha (como la base).
+export function cuentaProgramada(versiones: Regla[], naturaleza: string, despuesDe: string, cuenta: string): { desde: string; cuenta: string } | null {
+  const s = sentidoDe(naturaleza);
+  const v = versiones.filter((r) => r.sentido === s && (r.moneda === null || r.moneda === "BOB") && r.desde > despuesDe && cuentaDe(r) && cuentaDe(r) !== cuenta)
+    .sort((a, b) => a.desde.localeCompare(b.desde))[0];
+  return v ? { desde: v.desde, cuenta: cuentaDe(v)! } : null;
+}
+
+// ¿La cuenta elegida da asiento? Una cuenta que exige persona pide persona en el concepto y en la línea; una en dólares no vale con precio en Bs.
+export function problemaDeCuenta(c: { requiere_auxiliar: boolean; moneda: string } | undefined, o: { exigePersona: boolean; persona: boolean; importeLibre: boolean }): string | null {
+  if (!c) return null;
+  if (c.requiere_auxiliar && !o.exigePersona) return "Esta cuenta exige persona en cada asiento, y el concepto no pide el socio o persona al cobrar: actívalo en «Datos del concepto» o elige otra cuenta.";
+  if (c.requiere_auxiliar && !o.persona) return "Esta cuenta exige persona en cada asiento: marca «Pedir el socio o persona en el asiento».";
+  if (c.moneda !== "BOB" && !o.importeLibre) return "Esta cuenta es en dólares y el concepto cobra un precio en Bs: elige una cuenta en bolivianos.";
+  return null;
 }
 
 export const cuentaDe = (r: Regla) => r.lineas.find((l) => l.cuenta_codigo)?.cuenta_codigo ?? null;
@@ -121,6 +158,14 @@ export function traducir(e: Invalida, campo: string): Invalida {
   if (/importe libre no puede repartir/.test(m)) return new Invalida("Este concepto reparte entre fondos: necesita precio fijo.", "cobro");
   const otro = /ya tiene el uso (\w+): quítalo primero/.exec(m);
   if (otro) return new Invalida(`Este concepto ya tiene otro uso («${USOS[otro[1]]?.etiqueta ?? otro[1]}»). Primero elige «Quitar el uso» y guarda; después fija el nuevo.`, "uso");
+  if (/Quita o mueve el uso con fijar_uso_concepto/.test(m)) return new Invalida("Este concepto tiene un uso asignado: quítalo primero en el bloque Uso.");
+  if (/^la cuenta \S+ exige persona en cada asiento/.test(m)) return new Invalida(m, "cuenta");
+  if (/^la cuenta \S+ es en dólares y el concepto \S+ cobra/.test(m)) return new Invalida(m, "cuenta");
+  if (/^la cuenta \S+ de este concepto exige persona/.test(m)) return new Invalida(m, "exige_persona");
+  if (/^la cuenta \S+ de este concepto es en dólares/.test(m)) return new Invalida(m, "cobro");
+  const prog = /^desde el (\d{4})-(\d{2})-(\d{2}) ya hay programada la cuenta (\S+):/.exec(m);
+  if (prog) return new Invalida(`Marca «Confirmo guardar así»: desde el ${prog[3]}/${prog[2]}/${prog[1]} ya está programada la cuenta ${prog[4]} y ese día este cambio se deshace.`, "confirmo");
+  if (/reparte distinto en cada línea/.test(m)) return new Invalida(m, "precio");
   if (/ya tiene precio: solo Contabilidad/.test(m)) return new Invalida("Este concepto ya tiene precio: solo Contabilidad pasa su cobro a importe libre o le quita el precio estable.", "cobro");
   if (/tiene operaciones: su naturaleza no cambia/.test(m)) return new Invalida("Este concepto ya tiene cobros: no se puede cambiar su tipo.", "naturaleza");
   if (/reparte por fondo: indica el reparto/.test(m)) return new Invalida("La cuenta de este concepto reparte entre fondos: recarga la página para ver el reparto y vuelve a guardar.", "reparto");
