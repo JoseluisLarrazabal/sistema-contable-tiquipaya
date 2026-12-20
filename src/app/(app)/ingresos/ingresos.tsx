@@ -60,10 +60,11 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const concepto = conceptos.find((c) => c.codigo === f.concepto) ?? null;
   const editable = est.fase === "edicion" && !est.recargando;
   const aux = rol === "AUX";
+  const libre = concepto?.libre === true; // solo en un concepto de importe libre se elige el fondo; con tarifa se aplica el del concepto (lo exige el servidor)
   // Concepto con tarifa: el total se muestra, no se escribe. Se calcula mientras se edita; en cualquier otra fase vale lo que se envió (no cambia si el catálogo se relee).
   const derivado = concepto && !concepto.libre && concepto.precio !== null && /^\d{1,3}$/.test(f.cantidad) ? concepto.precio * Number(f.cantidad) : null;
   const importeTxt = est.fase === "edicion" && concepto && !concepto.libre ? (derivado === null ? "" : (derivado / 100).toFixed(2)) : f.importe;
-  const fondoSel = aux ? (concepto?.fondo ?? "") : f.fondo;
+  const fondoSel = libre ? f.fondo : (concepto?.fondo ?? "");
   const fe: EntradaIngreso = { ...f, importe: importeTxt, cantidad: concepto?.libre ? "1" : f.cantidad, fondo: fondoSel };
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
@@ -130,9 +131,10 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       pedirFoco("pagador");
       return;
     }
-    if (fondoConcepto && !fe.fondo) {
-      dispatch({ t: "falla", falla: { texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. ${aux ? "Avisa a Contabilidad." : "Elige otro fondo."}`, campo: aux ? undefined : "fondo" } });
-      pedirFoco(aux ? undefined : "fondo");
+    // Solo al editar: en «pendiente» el reductor ignora «falla» y Reintentar no haría nada; ahí decide el servidor.
+    if (fase === "edicion" && fondoConcepto && !fe.fondo) {
+      dispatch({ t: "falla", falla: { texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. ${libre ? "Elige otro fondo." : "Avisa a Contabilidad."}`, campo: libre ? "fondo" : undefined } });
+      pedirFoco(libre ? "fondo" : undefined);
       return;
     }
     const desdePendiente = fase === "pendiente";
@@ -297,8 +299,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const err = (campo: string) => falla?.campo === campo || undefined;
   // Ayuda del campo + su error cuando lo hay: el error se anuncia junto al control sin perder la ayuda.
   const desc = (campo: string, ayuda?: string, idErr = "in-err") => [ayuda, err(campo) && idErr].filter(Boolean).join(" ") || undefined;
-  const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente.${aux ? " Avisa a Contabilidad." : " Elige otro fondo de la lista."}` : null;
-  const libre = concepto?.libre === true;
+  const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente.${libre ? " Elige otro fondo de la lista." : " Avisa a Contabilidad."}` : null;
   const cantidad = concepto && !concepto.libre ? Number(f.cantidad) : 1;
   const hechoNombre = hecho ? lista.find((r) => r.operacion_id === hecho.operacion_id) : undefined;
 
@@ -356,7 +357,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
               <span id="in-importe-h" className="hint">Lo que entra a la caja. Mínimo 0,10.</span>
             </div>
           )}
-          {!aux && (
+          {libre && (
             <div className="field">
               <label htmlFor="in-fondo">Fondo</label>
               <select id="in-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby={desc("fondo", "in-fondo-h")} onChange={(e) => poner({ fondo: e.target.value })}>
@@ -367,7 +368,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
             </div>
           )}
         </div>
-        {aux && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
+        {!libre && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
 
         <div className="frm-campos">
           <div className="field">

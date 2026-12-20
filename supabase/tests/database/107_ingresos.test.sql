@@ -1,5 +1,5 @@
 begin;
-select plan(105);
+select plan(137);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -68,6 +68,12 @@ select public.guardar_concepto('CARNET', 'Carnet de socio', 'ingreso_restringido
 select public.guardar_concepto('SOLOCON', 'Solo contabilidad', 'ingreso_restringido', 'MV', null, false, true, false, '{ADM,CON}');
 select public.guardar_concepto('MINIMO', 'Cobro de diez centavos', 'ingreso_restringido', 'MV', null, false, true, false, '{ADM,CON,AUX}');
 -- Rechazados: ahorro, material, cobro de deuda, egreso, traspaso, uso, serie HR, inactivo.
+-- Con tarifa y fondo propio: una regla que reparte entre dos fondos (REPFON) y una que no lleva fondo (SINFON). Y tres de nombre difícil.
+select public.guardar_concepto('REPFON', 'Cuota con reparto', 'ingreso_restringido', 'MV', 'F1', false, true, false, '{ADM,CON,AUX}');
+select public.guardar_concepto('SINFON', 'Cuota sin fondo en el libro', 'ingreso_restringido', 'MV', 'F1', false, true, false, '{ADM,CON,AUX}');
+select public.guardar_concepto('NOMINV', 'Cuota' || chr(8203) || ' invisible', 'ingreso_libre', 'IN', null, false, true);
+select public.guardar_concepto('NOMLARGO', repeat('Largo ', 150), 'ingreso_libre', 'IN', null, false, true);
+select public.guardar_concepto('NOMVACIO', chr(8203) || chr(12644), 'ingreso_libre', 'IN', null, false, true);
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'IN', null, false, true);
 select public.guardar_concepto('MATERIAL', 'Material de venta', 'material', 'MV', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('CXC', 'Cobro de deuda', 'cobro_cxc', 'IN', null, false, true);
@@ -76,16 +82,26 @@ select public.guardar_concepto('TRASP', 'Traspaso', 'traspaso', 'IN', null, fals
 select public.guardar_concepto('HOJAU', 'Hoja con uso', 'ingreso_restringido', 'MV', null, false, true, false, '{ADM,CON}');
 select public.guardar_concepto('LIBRE_HR', 'Libre en serie HR', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_concepto('VIEJO', 'Concepto inactivo', 'ingreso_libre', 'IN', null, false, false);
+select pg_temp.con(); -- otra rama deja guardar_tarifa solo para CON
 select public.guardar_tarifa('REPO', '2025-01-01', 25);
 select public.guardar_tarifa('CARNET', '2025-01-01', 7.5);
 select public.guardar_tarifa('SOLOCON', '2025-01-01', 40);
 select public.guardar_tarifa('MINIMO', '2025-01-01', 0.10);
 select public.guardar_tarifa('MATERIAL', '2025-01-01', 5);
 select public.guardar_tarifa('HOJAU', '2025-01-01', 90);
+select public.guardar_tarifa('REPFON', '2025-01-01', 10);
+select public.guardar_tarifa('SINFON', '2025-01-01', 5);
+select pg_temp.adm();
 select public.fijar_uso_concepto('hoja', 'HOJAU');
 select public.guardar_regla(c, 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
-from unnest(array['AFIL', 'ALQ', 'GARANT', 'SALDO', 'PASIVO', 'REPO', 'CARNET', 'SOLOCON', 'MINIMO']) c;
+from unnest(array['AFIL', 'GARANT', 'SALDO', 'PASIVO', 'REPO', 'SOLOCON', 'MINIMO', 'SINFON', 'NOMINV', 'NOMLARGO', 'NOMVACIO']) c;
+-- ALQ y CARNET llevan el fondo al libro; REPFON lo reparte entre F1 y F2 (la regla manda sobre el fondo del concepto).
+select public.guardar_regla(c, 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondo":true}]')
+from unnest(array['ALQ', 'CARNET']) c;
+select public.guardar_regla('REPFON', 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"F1","importe":6},{"fondo":"F2","importe":4}]}]');
 
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
@@ -94,6 +110,7 @@ insert into ids select 'maria', public.guardar_persona(null, 'S-002', 'María G�
 insert into ids select 'v1', public.registrar_vehiculo('V1', 'hoja_ruta', null, '1001ABC', (select v from ids where k = 'juan'), date '2025-06-01');
 insert into ids select 'v2', public.registrar_vehiculo('V2', 'hoja_ruta', null, '1002ABC', (select v from ids where k = 'maria'), date '2025-06-01');
 insert into ids select 'vbaja', public.registrar_vehiculo('VBAJA', 'hoja_ruta', null, '1003ABC', (select v from ids where k = 'juan'), date '2025-06-01');
+insert into ids select 'v3', public.registrar_vehiculo('V3', 'hoja_ruta', null, '1005ABC', (select v from ids where k = 'maria'), date '2025-06-01');
 select public.dar_baja_vehiculo((select v from ids where k = 'vbaja'));
 select public.registrar_vehiculo('VSIN', 'hoja_ruta', null, '1004ABC', (select v from ids where k = 'juan'), date '2025-06-01');
 insert into ids select 'vsin', id from app.vehiculo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'VSIN';
@@ -114,7 +131,7 @@ begin
 end $$;
 -- Datos de la pantalla: «fondo» siempre va (null = sin fondo).
 create function pg_temp.d(p_conc text, p_imp numeric, p_pag jsonb default '{"pagador":"Taller Mecánico Uno"}', p_extra jsonb default '{}') returns jsonb language sql as $$
-  select jsonb_build_object('concepto', p_conc, 'importe', p_imp, 'fondo', case p_conc when 'ALQ' then 'F1' when 'CARNET' then 'F1' end) || p_pag || p_extra $$;
+  select jsonb_build_object('concepto', p_conc, 'importe', p_imp, 'fondo', case p_conc when 'ALQ' then 'F1' when 'CARNET' then 'F1' when 'REPFON' then 'F1' when 'SINFON' then 'F1' end) || p_pag || p_extra $$;
 create function pg_temp.veh(p text) returns jsonb language sql as $$ select jsonb_build_object('vehiculo_id', pg_temp.v(p)) $$;
 create function pg_temp.hoy() returns date language sql security definer as $$ select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') $$;
 create function pg_temp.n_in() returns int language sql security definer as $$
@@ -125,11 +142,14 @@ create function pg_temp.nimp(p uuid) returns int language sql security definer a
 create function pg_temp.cuadre() returns text language sql security definer as $$
   select coalesce(string_agg(k.codigo || ': operaciones ' || s.ops || ' vs mayor ' || s.mayor, '; '), '')
   from app.caja k cross join lateral (select
-    (select coalesce(sum(case o.sentido when 'entrada' then o.total else -o.total end), 0) from app.operacion o where o.org_id = k.org_id and o.caja_id = k.id
+    (select coalesce(sum((case when o.revierte_a is null then 1 else -1 end) * (case o.sentido when 'entrada' then o.total else -o.total end)), 0) from app.operacion o where o.org_id = k.org_id and o.caja_id = k.id
        and exists (select 1 from app.asiento a where a.org_id = o.org_id and a.operacion_id = o.id)) as ops,
     (select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
      where l.org_id = k.org_id and c.codigo = k.cuenta_codigo) as mayor) s
   where s.ops <> s.mayor $$;
+create function pg_temp.nfondos(p uuid) returns int language sql security definer as $$
+  select count(distinct l.centro_costo_id)::int from app.asiento a join app.asiento_linea l on l.asiento_id = a.id where a.operacion_id = p $$;
+create function pg_temp.glosa(p uuid) returns text language sql security definer as $$ select glosa from app.operacion_detalle where operacion_id = p $$;
 create function pg_temp.pagador(p uuid) returns text language sql security definer as $$ select beneficiario from app.operacion_detalle where operacion_id = p $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
@@ -199,6 +219,15 @@ select is(pg_temp.err($$select public.registrar_ingreso('r13', pg_temp.d('AFIL',
 select is(pg_temp.hint($$select public.registrar_ingreso('f1', jsonb_build_object('concepto', 'ALQ', 'importe', 10, 'pagador', 'Club'))$$), 'recargar', 'el concepto tiene fondo y no se envió: recargar');
 select is(pg_temp.err($$select public.registrar_ingreso('f2', pg_temp.d('ALQ', 10, '{"pagador":"Club"}', '{"fondo":"F2"}'))$$), 'ok', 'CON puede elegir otro fondo');
 select is(pg_temp.err($$select public.registrar_ingreso('f3', pg_temp.d('ALQ', 10, '{"pagador":"Club Dos"}', '{"fondo":"ZZ"}'))$$), 'P0002: fondo no encontrado', 'fondo inexistente');
+-- Con tarifa nadie elige fondo (ni CON): el del concepto, el que vio la persona.
+select is(pg_temp.hint($$select public.registrar_ingreso('fx1', pg_temp.d('CARNET', 7.5, '{"pagador":"Ana Fondo"}', '{"fondo":"F2"}'))$$), 'recargar', 'CON con un fondo distinto en un concepto con tarifa: recargar');
+select is(pg_temp.hint($$select public.registrar_ingreso('fx2', pg_temp.d('CARNET', 7.5, '{"pagador":"Ana Fondo"}', '{"fondo":null}'))$$), 'recargar', 'CON sin el fondo del concepto con tarifa: recargar');
+select is((pg_temp.ing('fx3', pg_temp.d('CARNET', 7.5, '{"pagador":"Ana Fondo"}')) ->> 'total')::numeric, 7.5::numeric, 'CON con el fondo del concepto con tarifa: se registra');
+select is(pg_temp.hint($$select public.registrar_ingreso('fx4', pg_temp.d('SOLOCON', 40, '{"pagador":"Ana Fondo"}', '{"fondo":"F1"}'))$$), 'recargar', 'concepto con tarifa y sin fondo: un fondo inventado también se recarga');
+select is((pg_temp.ing('rf1', pg_temp.d('REPFON', 20, '{"pagador":"Cliente Reparto"}', '{"cantidad":2}')) ->> 'total')::numeric, 20::numeric, 'concepto con tarifa, fondo propio y una regla que reparte entre F1 y F2');
+select is(pg_temp.nfondos((pg_temp.r('rf1') ->> 'operacion_id')::uuid), 2, 'el asiento reparte entre dos fondos');
+select is((pg_temp.ing('rf2', pg_temp.d('SINFON', 5, '{"pagador":"Cliente Sin Fondo"}')) ->> 'total')::numeric, 5::numeric, 'concepto con fondo propio y una regla que no lleva fondo al libro');
+select is(pg_temp.nfondos((pg_temp.r('rf2') ->> 'operacion_id')::uuid), 0, 'el asiento no usa ningún fondo');
 select pg_temp.aux();
 select is(pg_temp.hint($$select public.registrar_ingreso('f4', pg_temp.d('REPO', 25, pg_temp.veh('v2'), '{"fondo":"F2"}'))$$), 'recargar', 'AUX con un fondo que el concepto no tiene: recargar');
 select is(pg_temp.hint($$select public.registrar_ingreso('f5', pg_temp.d('CARNET', 7.5, pg_temp.veh('v2'), '{"fondo":null}'))$$), 'recargar', 'AUX sin el fondo del concepto: recargar');
@@ -253,9 +282,39 @@ select is((pg_temp.ing('d4', pg_temp.d('AFIL', 50, '{"pagador":"Taller Mecánico
 select is((pg_temp.ing('d5', pg_temp.d('REPO', 25, pg_temp.veh('v1'))) ->> 'duplicado')::boolean, true, 'mismo vehículo y concepto que el cobro de AUX (t1): aviso');
 select is((pg_temp.ing('d6', pg_temp.d('REPO', 25, pg_temp.veh('v2'))) ->> 'duplicado')::boolean, false, 'otro vehículo: no es duplicado');
 
+select is((pg_temp.ing('d8', pg_temp.d('REPO', 25, pg_temp.veh('v3'))) ->> 'duplicado')::boolean, true, 'otro vehículo de la misma persona (v2 y v3 son de María): aviso');
+select is((pg_temp.ing('d9', pg_temp.d('REPO', 25, jsonb_build_object('persona_id', pg_temp.v('maria')))) ->> 'duplicado')::boolean, true, 'la misma persona sin vehículo: aviso');
+select is((pg_temp.ing('d10', pg_temp.d('CARNET', 7.5, pg_temp.veh('v3'))) ->> 'duplicado')::boolean, true, 'cobrado a la persona (t2) y ahora por un vehículo suyo: aviso');
+select is((pg_temp.ing('d11', pg_temp.d('CARNET', 7.5, pg_temp.veh('v1'))) ->> 'duplicado')::boolean, false, 'el vehículo de otra persona: no es duplicado');
+select is((pg_temp.ing('d12', pg_temp.d('REPO', 25, jsonb_build_object('persona_id', pg_temp.v('maria'))), true) ->> 'duplicado')::boolean, false, 'sigue siendo un aviso que se acepta');
+
+-- ============================================================ la misma clave con otro fondo
+select is(pg_temp.err($$select public.registrar_ingreso('i3', pg_temp.d('ALQ', 120, '{"pagador":"Club Deportivo"}', '{"fondo":"F2"}'))$$), 'P0001: la clave i3 ya se usó con otros datos', 'la misma clave con otro fondo se rechaza');
+select is((pg_temp.ing('i3', pg_temp.d('ALQ', 120, '{"pagador":"Club Deportivo"}')) = pg_temp.r('i3')), true, 'con el mismo fondo devuelve el mismo recibo');
+
+-- ============================================================ ingresos anulados
+select is((pg_temp.ing('x1', pg_temp.d('AFIL', 33, '{"pagador":"Pagador Anulado"}')) ->> 'duplicado')::boolean, false, 'un ingreso que luego se anula');
+reset role;
+select app.anular_operacion((pg_temp.r('x1') ->> 'operacion_id')::uuid, pg_temp.hoy(), 'prueba');
+set local role authenticated;
+select pg_temp.con();
+select is((pg_temp.ing('x1', pg_temp.d('AFIL', 33, '{"pagador":"Pagador Anulado"}')) ->> 'anulado')::boolean, true, 'el reintento de un ingreso anulado vuelve marcado como anulado');
+select is((public.ingreso_por_clave('x1') ->> 'anulado')::boolean, true, 'ingreso_por_clave lo marca anulado');
+select is((select i.anulado from public.ingresos_de_hoy() i where i.operacion_id = (pg_temp.r('x1') ->> 'operacion_id')::uuid), true, 'ingresos_de_hoy lo marca anulado');
+select is((pg_temp.r('i1') ->> 'anulado')::boolean, false, 'un ingreso vivo sale sin marca de anulado');
+select is((pg_temp.ing('x2', pg_temp.d('AFIL', 33, '{"pagador":"Pagador Anulado"}')) ->> 'duplicado')::boolean, false, 'el ingreso anulado no cuenta como duplicado: el cobro nuevo se registra');
+
+-- ============================================================ el nombre del concepto como glosa de reserva
+select is(pg_temp.glosa((pg_temp.ing('n1', pg_temp.d('NOMINV', 5, '{"pagador":"Ana"}')) ->> 'operacion_id')::uuid), 'Cuota invisible', 'un nombre de concepto con carácter invisible: se limpia');
+select is(length(pg_temp.glosa((pg_temp.ing('n2', pg_temp.d('NOMLARGO', 5, '{"pagador":"Ana"}')) ->> 'operacion_id')::uuid)), 500, 'un nombre de concepto muy largo: se recorta a 500');
+select is(pg_temp.glosa((pg_temp.ing('n3', pg_temp.d('NOMVACIO', 5, '{"pagador":"Ana"}')) ->> 'operacion_id')::uuid), 'Ingreso', 'un nombre que queda vacío: valor de reserva');
+
 -- ============================================================ la lista del día y la lectura del detalle
 select is((select count(*)::int from public.ingresos_de_hoy()), (select pg_temp.n_in()), 'CON ve todos los ingresos de hoy');
 select pg_temp.aux();
+select is((pg_temp.ing('d7', pg_temp.d('REPO', 25, pg_temp.veh('v2'))) ->> 'duplicado')::boolean, true, 'AUX también recibe el aviso de duplicado');
+select is(pg_temp.r('d7') #>> '{previo,creado_por_email}', null, 'pero sin el correo de su compañero');
+select is((pg_temp.r('d7') #>> '{previo,numero}')::int > 0, true, 'con el número del recibo previo');
 select is((select count(*)::int from public.ingresos_de_hoy()), (select count(*)::int from app.operacion where creado_por = 'a0000000-0000-0000-0000-00000000000d' and serie = 'MV'), 'AUX ve solo los que registró');
 select results_eq($$select pagador, placa, concepto, total from public.ingresos_de_hoy() where numero = (pg_temp.r('t1') ->> 'numero')::bigint and serie = 'MV'$$,
   $$values ('Juan Pérez'::text, '1001ABC'::text, 'Reposición de hoja'::text, 50.00::numeric)$$, 'la fila trae pagador, placa, concepto y total (AUX no lee persona ni placas)');
@@ -275,8 +334,14 @@ select is((public.imprimir_recibos(array[(pg_temp.r('t1') ->> 'operacion_id')::u
 select results_eq($$select r ->> 'serie', r ->> 'placa', r ->> 'concepto_nombre', (r ->> 'cantidad')::numeric, (r ->> 'total')::numeric, r ->> 'copia', r ->> 'caja_nombre', r ->> 'glosa' from
   (select public.imprimir_recibos(array[(pg_temp.r('t1') ->> 'operacion_id')::uuid]) -> 0 as r) x$$,
   $$values ('MV'::text, '1001ABC'::text, 'Reposición de hoja'::text, 2::numeric, 50::numeric, 'true'::text, 'Caja Bs'::text, 'Reposición de hoja'::text)$$, 'el segundo es COPIA y trae placa, concepto, cantidad, total, caja y glosa');
+select is(pg_temp.err(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_temp.r('i1') ->> 'operacion_id')), '42501: solo puedes imprimir los ingresos que registraste tú', 'AUX no imprime el ingreso de otro por su id');
+select pg_temp.aux2();
+select is(pg_temp.err(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_temp.r('t1') ->> 'operacion_id')), '42501: solo puedes imprimir los ingresos que registraste tú', 'ni el de otro AUX');
 select pg_temp.con();
-select is((select r ->> 'fondo_codigo' from (select public.imprimir_recibos(array[(pg_temp.r('i3') ->> 'operacion_id')::uuid]) -> 0 as r) x), 'F1', 'el recibo trae el fondo');
+select is((select r ->> 'fondo_codigo' from (select public.imprimir_recibos(array[(pg_temp.r('i3') ->> 'operacion_id')::uuid]) -> 0 as r) x), 'F1', 'el recibo trae el fondo cuando el asiento lo usa');
+select is((select r ->> 'fondo_codigo' from (select public.imprimir_recibos(array[(pg_temp.r('rf1') ->> 'operacion_id')::uuid]) -> 0 as r) x), null, 'con reparto entre dos fondos el recibo no imprime uno solo');
+select is((select r ->> 'fondo_codigo' from (select public.imprimir_recibos(array[(pg_temp.r('rf2') ->> 'operacion_id')::uuid]) -> 0 as r) x), null, 'si el asiento no usa fondo, el recibo tampoco lo imprime');
+select is((select r ->> 'fondo_codigo' from (select public.imprimir_recibos(array[(pg_temp.r('fx3') ->> 'operacion_id')::uuid]) -> 0 as r) x), 'F1', 'concepto con tarifa y regla con fondo: el del concepto');
 select is((select r ->> 'copia' from (select public.imprimir_recibos(array[(pg_temp.r('i1') ->> 'operacion_id')::uuid]) -> 0 as r) x), 'false', 'CON imprime el original de un ingreso de libre importe');
 select is(pg_temp.nimp((pg_temp.r('i1') ->> 'operacion_id')::uuid), 1, 'queda registrada una impresión');
 select pg_temp.aux();
@@ -290,7 +355,9 @@ select pg_temp.adm();
 select public.guardar_regla('EGMAT', 'salida', null, '2025-01-01',
   '[{"lado":"debe","cuenta":"41","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
 select public.guardar_concepto('NIVEL', 'Nivelación', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
+select pg_temp.con();
 select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
+select pg_temp.adm();
 create temp table sinfmt as select
   app.registrar_operacion(jsonb_build_object('idempotency_key', 'nv1', 'sentido', 'entrada', 'caja', 'CAJ', 'persona_id', pg_temp.v('juan'), 'vehiculo_id', pg_temp.v('v1'),
     'lineas', jsonb_build_array(jsonb_build_object('concepto', 'NIVEL', 'cantidad', 3, 'gestion', 2026))), false) as nv,
@@ -316,7 +383,7 @@ reset role;
 select is(pg_temp.cuadre(), '', 'la caja cuadra con el mayor');
 select lives_ok($$select pg_temp.flush()$$, 'las verificaciones diferidas de todas las operaciones pasan');
 select is((select count(*)::int from app.operacion o where o.serie in ('IN', 'MV') and o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001'
-  and o.id <> (select mini from sinfmt) and not exists (select 1 from app.operacion_detalle d where d.operacion_id = o.id)), 0, 'cada ingreso tiene su detalle');
+  and o.id <> (select mini from sinfmt) and o.revierte_a is null and not exists (select 1 from app.operacion_detalle d where d.operacion_id = o.id)), 0, 'cada ingreso tiene su detalle (las anulaciones no)');
 select is((select count(*)::int from app.operacion_pendiente where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and id not in (select unnest(array[nv, eg, mini]) from sinfmt)), 0, 'sin operaciones pendientes de asiento (salvo las tres creadas a mano sin contabilizar)');
 
 select * from finish();

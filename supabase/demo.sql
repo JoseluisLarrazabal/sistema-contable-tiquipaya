@@ -246,8 +246,10 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_concepto('ALQUILER', 'Alquiler del salón', 'ingreso_libre', 'IN', null, false, true);
     perform public.guardar_concepto('GARANTIA', 'Garantía de herramienta', 'garantia', 'IN', null, true, true);
     perform public.guardar_concepto('SALDOINI', 'Saldo inicial de caja', 'aporte_patrimonial', 'IN', null, false, true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true); -- las tarifas las guarda CON
     perform public.guardar_tarifa('AFILIA', make_date(v_anio, 1, 1), 150); -- importes ficticios
     perform public.guardar_tarifa('REPO', make_date(v_anio, 1, 1), 25);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     perform public.guardar_regla(c, 'entrada', null, make_date(v_anio, 1, 1),
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
     from unnest(array['AFILIA', 'REPO', 'ALQUILER', 'GARANTIA', 'SALDOINI']) c;

@@ -8,7 +8,9 @@
 -- p_datos: {concepto, cantidad?, importe, fondo?, vehiculo_id? | persona_id? | pagador?, glosa?, respaldo?}. La caja es la única de ingresos en Bs (unique por tipo y moneda).
 -- importe = el total que vio la persona: el que escribió (concepto de importe libre) o cantidad × tarifa (concepto con tarifa). Si la tarifa cambió se rechaza con hint «recargar».
 -- Con vehículo paga su titular vigente: se resuelve dentro de la transacción, con el vehículo ya bloqueado.
+-- Fondo: solo el concepto de importe libre lo deja elegir; con tarifa se aplica el del concepto. El recibo imprime el fondo que usó el asiento (la regla manda).
 -- Devuelve {operacion_id, serie, numero, total, duplicado: false, anulado}, o {duplicado: true, previo: {...}} sin registrar nada.
+-- En el aviso de duplicado, creado_por_email va en null si quien cobra es AUX.
 create function public.registrar_ingreso(p_clave text, p_datos jsonb, p_aceptar_duplicado boolean default false) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -30,6 +32,7 @@ declare
   v_glosa text;
   v_resp text;
   v_nombre text;
+  v_nom text;
   v_fondo_c text;
   v_fondo_in text;
   v_hoy date;
@@ -124,7 +127,8 @@ begin
     if not found or v_o.creado_por is distinct from auth.uid() or v_o.serie in ('HR', 'AH', 'EG')
        or not exists (select 1 from app.operacion_linea l join app.concepto k on k.org_id = l.org_id and k.id = l.concepto_id
                       where l.org_id = v_org and l.operacion_id = v_o.id and l.n = 1 and k.codigo = p_datos ->> 'concepto'
-                        and l.cantidad = v_cant and l.importe = v_importe)
+                        and l.cantidad = v_cant and l.importe = v_importe
+                        and (v_fondo_in is null or l.centro_costo_id = (select f.id from app.centro_costo f where f.org_id = v_org and f.codigo = v_fondo_in)))
        or (v_veh is not null and v_o.vehiculo_id is distinct from v_veh)
        or (v_pers is not null and (v_o.persona_id is distinct from v_pers or v_o.vehiculo_id is not null))
        or (v_pag is not null and (v_d.beneficiario is distinct from v_pag or v_o.persona_id is not null or v_o.vehiculo_id is not null))
@@ -160,9 +164,10 @@ begin
     raise exception 'tu rol no está habilitado para el concepto %', v_conc.codigo using errcode = '42501';
   end if;
   select f.codigo into v_fondo_c from app.centro_costo f where f.org_id = v_org and f.id = v_conc.centro_costo_id;
-  -- La pantalla siempre envía la clave «fondo» (null = sin fondo). AUX no elige fondo: el del concepto, el que vio, o se recarga.
+  -- La pantalla siempre envía la clave «fondo» (null = sin fondo). Solo el concepto de importe libre deja elegir fondo: con tarifa
+  -- (y para AUX siempre) se envía el del concepto, el que vio la persona, o se recarga.
   if (v_conc.centro_costo_id is not null and jsonb_typeof(p_datos -> 'fondo') is distinct from 'string')
-     or (v_rol = 'AUX' and v_fondo_in is distinct from v_fondo_c) then
+     or ((v_rol = 'AUX' or not v_conc.importe_libre) and v_fondo_in is distinct from v_fondo_c) then
     raise exception 'el fondo del concepto % cambió: recarga los datos y vuelve a registrar', v_conc.codigo using errcode = 'P0001', hint = 'recargar';
   end if;
 
@@ -215,16 +220,19 @@ begin
     raise exception 'el concepto % exige una persona registrada: elige un socio o un vehículo', v_conc.codigo using errcode = 'P0001';
   end if;
 
-  -- Posible duplicado: ingreso vivo de hoy, misma caja, mismo concepto y mismo pagador. Con la caja bloqueada, ve lo confirmado.
+  -- Glosa de reserva: el nombre del concepto, limpio y recortado como el del pagador (el CHECK del detalle rechazaría un nombre con invisibles o muy largo).
+  v_nom := coalesce(nullif(left(btrim(regexp_replace(regexp_replace(normalize(v_conc.nombre, nfc), v_mal, '', 'g'), '\s+', ' ', 'g')), 500), ''), 'Ingreso');
+
+  -- Posible duplicado: ingreso vivo de hoy, misma caja, mismo concepto y mismo pagador (vehículo o persona resuelta; o el nombre escrito). Con la caja bloqueada, ve lo confirmado.
   if not p_aceptar_duplicado then
-    select o.serie, o.numero, o.total, (select u.email from auth.users u where u.id = o.creado_por)::text as email into v_prev
+    select o.serie, o.numero, o.total,
+           case when v_rol <> 'AUX' then (select u.email from auth.users u where u.id = o.creado_por)::text end as email into v_prev -- AUX no ve el correo de un compañero
     from app.operacion o
     join app.operacion_detalle d on d.org_id = o.org_id and d.operacion_id = o.id
     join app.operacion_linea l on l.org_id = o.org_id and l.operacion_id = o.id and l.n = 1
     where o.org_id = v_org and o.sentido = 'entrada' and o.serie not in ('HR', 'AH', 'EG') and o.revierte_a is null and o.fecha = v_hoy
       and o.caja_id = v_caja and l.concepto_id = v_conc.id
-      and (case when v_veh is not null then o.vehiculo_id = v_veh
-                when v_pers is not null then o.persona_id = v_pers and o.vehiculo_id is null
+      and (case when v_veh is not null or v_pers is not null then o.vehiculo_id = v_veh or o.persona_id = v_pers -- el mismo vehículo o la misma persona (por otro de sus vehículos o directo)
                 else o.persona_id is null and o.vehiculo_id is null
                      and lower(extensions.unaccent(normalize(d.beneficiario, nfc))) = lower(extensions.unaccent(v_pag)) end)
       and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id)
@@ -235,10 +243,8 @@ begin
     end if;
   end if;
 
-  v_linea := jsonb_build_object('concepto', v_conc.codigo, 'cantidad', v_cant);
-  if v_conc.importe_libre then
-    v_linea := v_linea || jsonb_build_object('importe', v_importe);
-  end if;
+  -- Siempre el importe que vio la persona: registrar_operacion rechaza uno distinto de cantidad × tarifa.
+  v_linea := jsonb_build_object('concepto', v_conc.codigo, 'cantidad', v_cant, 'importe', v_importe);
   if v_fondo_in is not null then
     v_linea := v_linea || jsonb_build_object('fondo', v_fondo_in);
   end if;
@@ -251,7 +257,7 @@ begin
   end if;
   v_id := app.registrar_operacion(v_op);
   insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo)
-  values (v_org, v_id, v_pag, coalesce(v_glosa, v_conc.nombre), v_resp);
+  values (v_org, v_id, v_pag, coalesce(v_glosa, v_nom), v_resp);
   select * into v_o from app.operacion o where o.org_id = v_org and o.id = v_id;
   return jsonb_build_object('operacion_id', v_o.id, 'serie', v_o.serie, 'numero', v_o.numero, 'total', v_o.total, 'duplicado', false, 'anulado', false);
 end $$;
@@ -342,6 +348,11 @@ begin
   if app.rol_actual() = 'AUX' and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.sentido = 'salida') then
     raise exception 'tu rol no imprime comprobantes de egreso' using errcode = '42501';
   end if;
+  -- AUX imprime solo lo que registró cuando hay detalle (pagador, glosa): sin él (hojas, ahorros, nivelaciones, frecuencias) no hay nada ajeno que leer.
+  if app.rol_actual() = 'AUX' and exists (select 1 from app.operacion o join app.operacion_detalle d on d.org_id = o.org_id and d.operacion_id = o.id
+                                          where o.org_id = v_org and o.id = any (v_ids) and o.creado_por is distinct from auth.uid()) then
+    raise exception 'solo puedes imprimir los ingresos que registraste tú' using errcode = '42501';
+  end if;
   if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.serie <> 'HR' and (o.total < 0.10 or o.total > 999999.99)) then
     raise exception 'el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)' using errcode = 'P0001';
   end if;
@@ -377,7 +388,7 @@ begin
            'fondo_codigo', f.codigo, 'fondo_nombre', f.nombre)
          when o.serie not in ('HR', 'AH') then jsonb_build_object(
            'caja_nombre', ca.nombre, 'pagador', coalesce(d.beneficiario, pe.nombre), 'glosa', coalesce(d.glosa, k.nombre), 'respaldo', d.respaldo,
-           'fondo_codigo', f.codigo, 'fondo_nombre', f.nombre)
+           'fondo_codigo', fa.codigo, 'fondo_nombre', fa.nombre)
          else '{}'::jsonb end as j
     from unnest(p_operaciones) with ordinality p (id, ord)
     join app.operacion o on o.org_id = v_org and o.id = p.id
@@ -387,6 +398,11 @@ begin
     join app.caja ca on ca.org_id = o.org_id and ca.id = o.caja_id
     left join app.operacion_detalle d on d.org_id = o.org_id and d.operacion_id = o.id
     left join app.centro_costo f on f.org_id = l.org_id and f.id = l.centro_costo_id
+    -- Fondo del recibo de ingreso: el que el asiento usó (un solo fondo). Si la regla reparte entre varios o no lleva fondo, no se imprime ninguno.
+    left join lateral (select max(c.codigo) as codigo, max(c.nombre) as nombre from app.asiento a
+                       join app.asiento_linea al on al.org_id = a.org_id and al.asiento_id = a.id and al.centro_costo_id is not null
+                       join app.centro_costo c on c.org_id = al.org_id and c.id = al.centro_costo_id
+                       where a.org_id = o.org_id and a.operacion_id = o.id having count(distinct al.centro_costo_id) = 1) fa on true
     left join app.kardex_hoja h on h.org_id = o.org_id and h.operacion_id = o.id
     left join app.persona pe on pe.org_id = o.org_id and pe.id = o.persona_id
     left join app.vehiculo ve on ve.org_id = o.org_id and ve.id = o.vehiculo_id

@@ -6,11 +6,13 @@
 #  (c) doble clic: la misma clave en paralelo crea un solo ingreso y devuelve el mismo resultado
 #  (d) la pantalla que perdió la respuesta consulta su clave mientras el envío sigue en curso: espera y ve el ingreso
 #  (e) una transferencia del vehículo espera al cobro en curso: el recibo sale a nombre del titular de ese momento
+#  (f) un cobro espera a una transferencia en curso: el titular se lee con el vehículo ya bloqueado, y es el nuevo
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=eeeeeeee-0000-0000-0000-0000000000e1
 ADM=eeeeeeee-0000-0000-0000-0000000000e2
 AUX=eeeeeeee-0000-0000-0000-0000000000e3
+CON=eeeeeeee-0000-0000-0000-0000000000e4
 P0=eeeeeeee-0000-0000-0000-0000000000e5
 OUT=$(mktemp -d)
 FALLOS=0
@@ -42,7 +44,7 @@ limpiar() {
     delete from app.serie where org_id = '$ORG';
     delete from app.parametro_gestion where org_id = '$ORG'; delete from app.periodo where org_id = '$ORG';
     delete from app.gestion where org_id = '$ORG'; delete from app.usuario_rol where org_id = '$ORG';
-    delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX'); commit;" >/dev/null 2>&1 || true
+    delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX','$CON'); commit;" >/dev/null 2>&1 || true
 }
 cleanup() { limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
@@ -80,9 +82,9 @@ ultimo() { q -c "select ultimo from app.serie where org_id='$ORG' and codigo = '
 V1=$(printf 'eeeeeeee-0000-0000-0000-%012d' 101)
 
 # ---------------------------------------------------------------- fixture
-q -c "insert into auth.users (id, email) values ('$ADM','ing-adm@test.local'), ('$AUX','ing-aux@test.local');
+q -c "insert into auth.users (id, email) values ('$ADM','ing-adm@test.local'), ('$AUX','ing-aux@test.local'), ('$CON','ing-con@test.local');
       insert into app.org (id, nombre) values ('$ORG','Concurrencia ingresos');
-      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX','AUX');
+      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX','AUX'), ('$ORG','$CON','CON');
       insert into app.plan_cuentas (id, org_id, codigo, nombre, vigente_desde, activado_por) values ('$P0','$ORG','p0','P0','2020-01-01','$ADM');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar)
         select '$ORG', '$P0', c.codigo, c.nombre, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, c.imp, false from (values
@@ -92,13 +94,14 @@ q -c "insert into auth.users (id, email) values ('$ADM','ing-adm@test.local'), (
       select public.configurar_serie('MV','Reposiciones',0);
       select public.guardar_caja('CAJ','Caja','ingresos','BOB','11');
       select public.guardar_concepto('REPO','Reposición','ingreso_restringido','MV',null,false,true,false,'{ADM,AUX}');
-      select public.guardar_tarifa('REPO','2020-01-01',25);
+      $(jwt $CON) select public.guardar_tarifa('REPO','2020-01-01',25);
       select public.guardar_regla('REPO','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_persona(null,'CI-1','Titular Uno','1111111','natural');
       select public.guardar_persona(null,'CI-2','Titular Dos','2222222','natural');" >/dev/null
 T1=$(q -c "select id from app.persona where org_id='$ORG' and codigo='CI-1'")
 T2=$(q -c "select id from app.persona where org_id='$ORG' and codigo='CI-2'")
 V1=$(q -c "$(jwt $ADM) select public.registrar_vehiculo('CV1','hoja_ruta',null,'7001CCC','$T1','2020-06-01')" | tail -1)
+V2=$(q -c "$(jwt $ADM) select public.registrar_vehiculo('CV2','hoja_ruta',null,'7002CCC','$T1','2020-06-01')" | tail -1)
 
 # ---------------------------------------------------------------- (a) mismo vehículo y concepto, claves distintas
 sesion a1 "$(ingreso a-1 $V1 false 3)"
@@ -152,6 +155,16 @@ sesion e3 "$(ingreso e-1 $V1 true 0)"
 wait
 comprobar "(e) el reintento tras la transferencia devuelve el mismo recibo, no uno nuevo ni un error" "ok" "$(cat "$OUT/e3.res")"
 comprobar "(e) sigue una sola operación con esa clave" 1 "$(q -c "select count(*) from app.operacion where org_id='$ORG' and idempotency_key = 'ingreso:e-1'")"
+
+# ---------------------------------------------------------------- (f) cobro durante una transferencia
+# La transferencia retiene el vehículo; el cobro espera ahí y, al despertar, lee el titular nuevo (sin el bloqueo leería el viejo).
+sesion f1 "begin; $(jwt $ADM) set local role authenticated; select public.transferir_vehiculo('$V2', '$T2', null, 'prueba f'); select pg_sleep(3); commit;"
+esperar_sleep "prueba f"
+sesion f2 "$(ingreso f-2 $V2 true 0)"
+esperar_bloqueo "f-2" && ok "(f) el cobro espera a la transferencia" || fallo "(f) el cobro no esperó"
+wait
+comprobar "(f) ambas terminan bien" "ok ok" "$(cat "$OUT/f1.res") $(cat "$OUT/f2.res")"
+comprobar "(f) el recibo sale a nombre del titular nuevo" "$T2" "$(q -c "select persona_id from app.operacion where org_id='$ORG' and idempotency_key = 'ingreso:f-2'")"
 
 # ---------------------------------------------------------------- final
 cuadre() { q -c "select s.ops || '/' || s.mayor from app.caja k cross join lateral (select

@@ -152,7 +152,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
         <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × Bs {formatearMonto(aCentavos(r.precio))}</dd>
         {periodo && <><dt>Periodo</dt><dd>{periodo}</dd></>}
         <dt>Caja</dt><dd>{r.caja_nombre}</dd>
-        <dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd>
+        {r.fondo_codigo && <><dt>Fondo</dt><dd>{r.fondo_codigo} · {r.fondo_nombre}</dd></>}
         <dt>Glosa</dt><dd className="glosa">{r.glosa || r.concepto_nombre}</dd>
         {r.respaldo && <><dt>Respaldo</dt><dd>{r.respaldo}</dd></>}
       </dl>
