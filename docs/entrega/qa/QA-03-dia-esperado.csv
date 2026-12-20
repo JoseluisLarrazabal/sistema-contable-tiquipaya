@@ -15,10 +15,10 @@ id,fecha,operacion,caja,rol,concepto,serie,cantidad,precio_unitario_esperado,imp
 14,2027-01-02,Cobro parcial de CxC,ING,CON,CXC,RC,1,90.00,90.00,,,CxC 270 - 90 = 180; el cobro no aumenta ingreso; pendiente módulo CxC
 15,2027-01-31,Interés mensual de préstamo,CXP,CON,INTERES,INT,1,50.00,50.00,,,Interés separado; el capital no baja; pendiente módulo préstamo
 16,2026-12-15,Frecuencia anual de volqueta,ING,CON,VOLQUETA,MV,1,75.00,75.00,,,Un solo pago por gestión; segundo intento bloqueado; importe ficticio
-17,2026-12-16,Recibo de ahorro en ticket térmico,AHO,AUX,AHORRO,AH,1,15.00,15.00,,,Ticket térmico 8×10 cm solo para AH; hoja y ahorro separados
+17,2026-12-28,Recibo de ahorro en ticket térmico,AHO,AUX,AHORRO,AH,1,15.00,15.00,,,"Ticket térmico 8×10 cm solo para AH; hoja y ahorro separados; fecha cambiada al 28-dic (reanudación semana 1), prueba separada del día base"
 18,2026-12-28,Nivelación: vehículo con 45 hojas,ING,AUX,HOJA,HR,3,91.20,273.60,,,No puede comprar semana 1 de 2027 hasta comprar 3 semanas de 2026
 19,2026-12-28,Nivelación: vehículo sin compras en todo el año,ING,AUX,HOJA,HR,52,91.20,4742.40,,,Debe pagar 52 hojas de la gestión anterior antes de comprar la nueva
 20,2027-02-01,Nivelación: vehículo que vuelve en febrero,ING,AUX,HOJA,HR,0,91.20,0.00,,,Rechazado hasta nivelar la gestión anterior; luego puede comprar
-21,2026-12-28,Intento de abono de Bs 45,ING,AUX,HOJA,HR,0,45.00,45.00,,,Rechazado: el abono parcial no cubre una hoja completa
+21,2026-12-28,Intento de abono de Bs 45,ING,AUX,HOJA,HR,0,45.00,0.00,,,Rechazado: el abono parcial no cubre una hoja completa
 22,2027-01-02,Cambio de precio por rol,CAT,CON,HOJA,HR,0,91.20,0.00,,,Solo la contadora cambia precios; precio estable pide confirmación adicional; ADM/AUX no pueden
 23,2026-12-28,Semana 52 de 2027 y límite de nivelación,ING,CON,HOJA,HR,0,91.20,0.00,,,Semana 52 de 2027 empieza 20-dic-2027; sábado 25-dic-2027 es el último día para nivelar el Canastón
