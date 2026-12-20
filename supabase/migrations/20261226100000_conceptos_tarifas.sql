@@ -29,6 +29,7 @@ declare
   v_cons text;
   v_libre boolean;
   v_estable boolean;
+  v_cta text;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_codigo is null or p_codigo !~ '^[A-Za-z0-9_-]{1,20}$' or coalesce(btrim(p_nombre), '') = ''
@@ -71,6 +72,29 @@ begin
        where r.org_id = v_org and r.concepto_id = v_id and r.reemplazada_en is null
          and app.regla_sin_sucesora(r.org_id, r.concepto_id, r.sentido, r.moneda, r.vigente_desde, app.hoy(v_org))) then
     raise exception 'el concepto % tiene reglas que reparten por fondo: un concepto de importe libre no puede repartir', p_codigo using errcode = 'P0001';
+  end if;
+  -- Una regla viva o programada (sin otra que la reemplace desde hoy) cuenta como «en uso»: es la que algún cobro puede aplicar.
+  -- Quitar «pedir persona» deja sin asiento los cobros de una cuenta que exige persona.
+  if v_id is not null and p_exige_persona is false then
+    select l.cuenta_codigo into v_cta from app.regla_contable r join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
+    join app.cuenta c on c.org_id = l.org_id and c.codigo = l.cuenta_codigo and c.requiere_auxiliar
+    where r.org_id = v_org and r.concepto_id = v_id and r.reemplazada_en is null
+      and app.regla_sin_sucesora(r.org_id, r.concepto_id, r.sentido, r.moneda, r.vigente_desde, app.hoy(v_org))
+    order by l.cuenta_codigo limit 1;
+    if found then
+      raise exception 'la cuenta % de este concepto exige persona: no se puede quitar «pedir el socio o persona» mientras la use; cambia antes la cuenta', v_cta using errcode = 'P0001';
+    end if;
+  end if;
+  -- Pasar a tarifa (Bs) con una cuenta en dólares dejaría los cobros sin asiento.
+  if v_id is not null and p_importe_libre is false then
+    select l.cuenta_codigo into v_cta from app.regla_contable r join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
+    join app.cuenta c on c.org_id = l.org_id and c.codigo = l.cuenta_codigo and c.moneda <> 'BOB'
+    where r.org_id = v_org and r.concepto_id = v_id and r.sentido = 'entrada' and r.reemplazada_en is null and (r.moneda is null or r.moneda = 'BOB')
+      and app.regla_sin_sucesora(r.org_id, r.concepto_id, r.sentido, r.moneda, r.vigente_desde, app.hoy(v_org))
+    order by l.cuenta_codigo limit 1;
+    if found then
+      raise exception 'la cuenta % de este concepto es en dólares y un concepto con precio cobra en Bs: cambia antes la cuenta por una en bolivianos', v_cta using errcode = 'P0001';
+    end if;
   end if;
   begin
     if v_id is not null then
@@ -126,13 +150,17 @@ begin
     select t.precio into v_precio from app.tarifa t
     where t.org_id = p_org and t.concepto_id = p_concepto and t.vigente_desde <= v_d order by t.vigente_desde desc limit 1;
     continue when v_precio is null;
-    select sum(f.importe) into v_suma from app.regla_linea_fondo f where f.org_id = p_org and f.regla_linea_id in (
-      select l.id from app.regla_linea l where l.org_id = p_org and l.regla_id = (
+    -- Cada línea que reparte se compara sola con el precio (como generar_asiento): no se suman los fondos de todas las líneas juntas.
+    select x.s into v_suma from (
+      select sum(f.importe) as s from app.regla_linea l join app.regla_linea_fondo f on f.org_id = l.org_id and f.regla_linea_id = l.id
+      where l.org_id = p_org and l.regla_id = (
         select r.id from app.regla_contable r
         where r.org_id = p_org and r.concepto_id = p_concepto and r.sentido = 'entrada' and r.reemplazada_en is null
           and (r.moneda is null or r.moneda = 'BOB') and r.vigente_desde <= v_d
-        order by (r.moneda is not null) desc, r.vigente_desde desc limit 1));
-    if v_suma is not null and v_suma <> v_precio then
+        order by (r.moneda is not null) desc, r.vigente_desde desc limit 1)
+      group by l.id) x
+    where x.s <> v_precio order by x.s limit 1;
+    if found then
       raise exception 'desde el % el reparto suma Bs % y el precio es Bs %: antes de seguir, guarda para esa fecha el precio con su reparto (o la cuenta con su reparto) y repite este cambio',
         v_d, to_char(v_suma, 'FM999999999999990.00'), to_char(v_precio, 'FM999999999999990.00') using errcode = 'P0001';
     end if;
@@ -201,6 +229,13 @@ begin
   v_reparte := found and exists (select 1 from app.regla_linea l join app.regla_linea_fondo f on f.org_id = l.org_id and f.regla_linea_id = l.id
                                  where l.org_id = v_org and l.regla_id = v_r.id);
   if v_reparte then
+    -- El reparto nuevo se pone igual en todas las líneas que repartían: si hoy difieren, igualarlos cambiaría la regla sin avisar.
+    if (select count(distinct r.rep) from (
+          select (select string_agg(c.codigo || '=' || f.importe, ',' order by c.codigo) from app.regla_linea_fondo f
+                  join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id where f.org_id = l.org_id and f.regla_linea_id = l.id) as rep
+          from app.regla_linea l where l.org_id = v_org and l.regla_id = v_r.id) r where r.rep is not null) > 1 then
+      raise exception 'la regla de % reparte distinto en cada línea: un cambio de precio no puede igualarlos; revisa antes la regla', p_concepto using errcode = 'P0001';
+    end if;
     if p_fondos is null or jsonb_typeof(p_fondos) <> 'array'
        or exists (select 1 from jsonb_array_elements(p_fondos) x
                   where jsonb_typeof(x) <> 'object' or jsonb_typeof(x -> 'importe') is distinct from 'number') then
@@ -242,9 +277,12 @@ end $$;
 -- El sentido sale de la naturaleza (egreso: salida; el resto: entrada). Materiales (costo) y traspasos (dos cajas) llevan más líneas: las crean
 -- INV-01 y BAN-01. Si la regla que rige esa fecha tiene más de dos líneas, se rechaza: esta pantalla no la reescribe.
 -- p_con_fondo: el fondo lo pone cada operación. p_fondos [{fondo, importe}]: reparto fijo por fondo (solo entrada; suma la tarifa si ya hay).
+-- La cuenta que exige persona pide que el concepto exija persona y la línea la lleve; una cuenta en dólares no vale para un concepto con tarifa (Bs).
+-- p_confirmar: si una versión posterior de la regla (p. ej. de un precio programado) tiene otra cuenta, esa versión no se toca y ese día vuelve
+-- su cuenta: se rechaza hasta que se confirme.
 -- Bloqueos: plan compartido (como contabilizar), luego el concepto (guardar_regla) y los fondos.
 create function public.guardar_regla_simple(
-  p_concepto text, p_cuenta text, p_con_persona boolean, p_con_fondo boolean, p_fondos jsonb, p_vigente_desde date
+  p_concepto text, p_cuenta text, p_con_persona boolean, p_con_fondo boolean, p_fondos jsonb, p_vigente_desde date, p_confirmar boolean default false
 ) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -262,6 +300,9 @@ declare
   v_hay boolean;
   v_id uuid;
   v_futuro date;
+  v_c app.cuenta;
+  v_sig_desde date;
+  v_sig_cuenta text;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_concepto is null or p_cuenta is null or p_cuenta !~ '^[0-9]+$' or length(p_cuenta) not in (1, 2, 3, 5, 7)
@@ -312,6 +353,13 @@ begin
   if exists (select 1 from app.caja k where k.org_id = v_org and k.cuenta_codigo = p_cuenta) then
     raise exception 'la cuenta % es la de una caja: elige la cuenta del ingreso, del ahorro o del gasto', p_cuenta using errcode = 'P0001';
   end if;
+  select * into v_c from app.cuenta c where c.org_id = v_org and c.plan_id = v_plan and c.codigo = p_cuenta;
+  if v_c.requiere_auxiliar and not (coalesce(p_con_persona, false) and v_k.exige_persona) then
+    raise exception 'la cuenta % exige persona en cada asiento: activa «Pedir el socio o persona en cada operación» en los datos del concepto y marca «Pedir el socio o persona en el asiento», o elige otra cuenta', p_cuenta using errcode = 'P0001';
+  end if;
+  if v_c.moneda <> 'BOB' and not v_k.importe_libre then
+    raise exception 'la cuenta % es en dólares y el concepto % cobra un precio en Bs: elige una cuenta en bolivianos', p_cuenta, p_concepto using errcode = 'P0001';
+  end if;
 
   -- La regla vigente (la que elegiría generar_asiento en Bs): más de dos líneas no se toca; su moneda se conserva para no quedar tapada por ella.
   select r.* into v_ant from app.regla_contable r
@@ -340,6 +388,15 @@ begin
   v_lineas := case when v_sentido = 'entrada'
                    then jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), v_cuenta || '{"lado":"haber"}')
                    else jsonb_build_array(v_cuenta || '{"lado":"debe"}', jsonb_build_object('lado', 'haber', 'caja', 'origen', 'importe', 'total')) end;
+  -- La primera versión posterior viva con otra cuenta: guardar_regla no la toca, y ese día la cuenta de hoy se deshace sola.
+  select r.vigente_desde, l.cuenta_codigo into v_sig_desde, v_sig_cuenta from app.regla_contable r
+  join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id and l.cuenta_codigo is not null
+  where r.org_id = v_org and r.concepto_id = v_k.id and r.sentido = v_sentido and r.moneda is not distinct from v_moneda
+    and r.reemplazada_en is null and r.vigente_desde > p_vigente_desde and l.cuenta_codigo <> p_cuenta
+  order by r.vigente_desde, l.n limit 1;
+  if found and p_confirmar is not true then
+    raise exception 'desde el % ya hay programada la cuenta %: ese día vuelve esa cuenta y este cambio se deshace. Confirma para guardar de todos modos, o programa también ese cambio', v_sig_desde, v_sig_cuenta using errcode = 'P0001';
+  end if;
   v_id := public.guardar_regla(p_concepto, v_sentido, v_moneda, p_vigente_desde, v_lineas);
   if v_sentido = 'entrada' then
     perform app.verificar_reparto_futuro(v_org, v_k.id, p_vigente_desde);
@@ -367,10 +424,10 @@ create or replace view public.v_conceptos with (security_invoker = true) as
 revoke execute on function
   public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean),
   public.guardar_tarifa(text, date, numeric, boolean, jsonb),
-  public.guardar_regla_simple(text, text, boolean, boolean, jsonb, date)
+  public.guardar_regla_simple(text, text, boolean, boolean, jsonb, date, boolean)
 from public, anon;
 grant execute on function
   public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean),
   public.guardar_tarifa(text, date, numeric, boolean, jsonb),
-  public.guardar_regla_simple(text, text, boolean, boolean, jsonb, date)
+  public.guardar_regla_simple(text, text, boolean, boolean, jsonb, date, boolean)
 to authenticated;
