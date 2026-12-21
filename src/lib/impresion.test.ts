@@ -40,3 +40,11 @@ test("camposHR: la semana lleva la gestión solo si no es el año de la fecha (2
   assert.deepEqual(sem(r), ["45"]);
   assert.deepEqual(sem({ ...r, fecha: "2026-12-28", semana: 1, gestion: 2027 }), ["1/2027"]);
 });
+
+test("el formato sale de la serie y el periodo del recibo de ingreso solo si hay gestión", async () => {
+  const { formatoDe, periodoDe } = await import("./impresion.ts");
+  assert.deepEqual(["HR", "AH", "EG", "IN", "NV", "FR", "MV"].map(formatoDe), ["hr", "ah", "eg", "ing", "ing", "ing", "ing"]);
+  assert.equal(periodoDe({ semana: null, gestion: null }), null);
+  assert.equal(periodoDe({ semana: null, gestion: 2026 }), "Gestión 2026");
+  assert.equal(periodoDe({ semana: 3, gestion: 2026 }), "Semana 3 · Gestión 2026");
+});

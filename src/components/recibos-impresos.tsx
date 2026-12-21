@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AJUSTE_CERO, LIMITE_AJUSTE_MM, camposHR, dosDecimales, parsearAjuste, partesFecha, type Ajuste, type ReciboImpreso } from "@/lib/impresion";
+import { AJUSTE_CERO, LIMITE_AJUSTE_MM, camposHR, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, type Ajuste, type ReciboImpreso } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
@@ -30,10 +30,10 @@ export function RecibosImpresos({ recibos, ajuste }: { recibos: ReciboImpreso[];
   return createPortal(
     <div className="print-root" aria-hidden="true">
       {recibos.map((r, i) => (
-        <section className={r.serie === "EG" ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
+        <section className={formatoDe(r.serie) === "eg" || formatoDe(r.serie) === "ing" ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
           <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
-            {r.serie === "HR" ? <HojaRuta r={r} /> : r.serie === "EG" ? <Egreso r={r} /> : <Ahorro r={r} />}
-            {(r.anulado || r.copia) && <div className={`sello sello-${r.serie.toLowerCase()}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
+            {formatoDe(r.serie) === "hr" ? <HojaRuta r={r} /> : formatoDe(r.serie) === "eg" ? <Egreso r={r} /> : formatoDe(r.serie) === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
+            {(r.anulado || r.copia) && <div className={`sello sello-${formatoDe(r.serie) === "ing" ? "eg" : r.serie.toLowerCase()}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
           </div>
         </section>
       ))}
@@ -125,6 +125,47 @@ function Egreso({ r }: { r: ReciboImpreso }) {
       <div className="eg-doc-firmas">
         <div><span>Entregué conforme</span><small>Nombre, firma y C.I.</small></div>
         <div><span>Recibí conforme</span><small>{r.beneficiario} · firma y C.I.</small></div>
+      </div>
+    </article>
+  );
+}
+
+// Recibo de ingreso: hermano del comprobante de egreso (mismo papel, mismas clases). «Recibí de» es el pagador guardado al registrar; con vehículo salen placa y línea.
+// Sirve para otros ingresos, reposiciones, nivelación y frecuencias (estas dos no tienen glosa propia: se imprime el nombre del concepto).
+function Ingreso({ r }: { r: ReciboImpreso }) {
+  const f = partesFecha(r.fecha);
+  const periodo = periodoDe(r);
+  const pagador = r.pagador ?? r.titular ?? "";
+  return (
+    <article className="eg-doc">
+      <header className="eg-doc-cab">
+        <div>
+          <h1>Recibo de ingreso</h1>
+          <p>{LUGAR}, {f.larga} · {r.hora}</p>
+        </div>
+        <p className="eg-doc-num"><span>N.º</span> {r.serie} {r.numero_texto}</p>
+      </header>
+      <dl className="eg-doc-datos">
+        <dt>Recibí de</dt><dd className="fuerte">{pagador || "—"}</dd>
+        {r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
+        <dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
+        <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × Bs {formatearMonto(aCentavos(r.precio))}</dd>
+        {periodo && <><dt>Periodo</dt><dd>{periodo}</dd></>}
+        <dt>Caja</dt><dd>{r.caja_nombre}</dd>
+        {r.fondo_codigo && <><dt>Fondo</dt><dd>{r.fondo_codigo} · {r.fondo_nombre}</dd></>}
+        <dt>Glosa</dt><dd className="glosa">{r.glosa || r.concepto_nombre}</dd>
+        {r.respaldo && <><dt>Respaldo</dt><dd>{r.respaldo}</dd></>}
+      </dl>
+      <table className="eg-doc-monto">
+        <caption className="sr">Importes del recibo</caption>
+        <tbody>
+          <tr className="neto"><th scope="row">Importe recibido, Bs</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
+        </tbody>
+      </table>
+      <p className="eg-doc-letras"><b>Son:</b> {letras(r.total)}</p>
+      <div className="eg-doc-firmas">
+        <div><span>Recibí conforme</span><small>Nombre y firma</small></div>
+        <div><span>Entregué conforme</span><small>{pagador} · firma y C.I.</small></div>
       </div>
     </article>
   );

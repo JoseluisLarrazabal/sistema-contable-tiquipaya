@@ -2,7 +2,7 @@
 
 export type ReciboImpreso = {
   operacion_id: string;
-  serie: "HR" | "AH" | "EG";
+  serie: string; // HR y AH: formularios del sindicato; EG: comprobante de egreso; cualquier otra: recibo de ingreso
   numero: number;
   numero_texto: string; // con ceros, como en pantalla: 004881
   copia: boolean;
@@ -20,7 +20,8 @@ export type ReciboImpreso = {
   precio: number;
   importe: number;
   total: number;
-  // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja.
+  // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
+  pagador?: string;
   caja_nombre?: string;
   beneficiario?: string;
   glosa?: string;
@@ -93,3 +94,11 @@ export function parsearAjuste(raw: string | null | undefined): Ajuste {
     return AJUSTE_CERO;
   }
 }
+
+// Qué formato lleva cada recibo: la serie decide. HR y AH copian formularios preimpresos; EG es el comprobante de egreso; todo lo demás es recibo de ingreso.
+export type Formato = "hr" | "ah" | "eg" | "ing";
+export const formatoDe = (serie: string): Formato => (serie === "HR" ? "hr" : serie === "AH" ? "ah" : serie === "EG" ? "eg" : "ing");
+
+// Línea del periodo que cubre el recibo de ingreso (gestión o semana), o null si no tiene.
+export const periodoDe = (r: Pick<ReciboImpreso, "semana" | "gestion">) =>
+  r.gestion === null ? null : r.semana === null ? `Gestión ${r.gestion}` : `Semana ${r.semana} · Gestión ${r.gestion}`;

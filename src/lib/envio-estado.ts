@@ -1,4 +1,4 @@
-// Máquina de estados de la pantalla de egresos, pura y sin React. Cada fase lleva solo lo que le corresponde: no puede haber una consulta sin envío
+// Máquina de estados de las pantallas que registran un documento con clave (egresos, ingresos), pura y sin React. Cada fase lleva solo lo que le corresponde: no puede haber una consulta sin envío
 // pendiente, un egreso hecho con un error, ni un duplicado mientras se envía.
 export type Previo = { serie: string; numero: number; total: number; creado_por_email: string | null };
 export type Hecho = { operacion_id: string; serie: string; numero: number; total: number; anulado: boolean };
@@ -11,14 +11,14 @@ export type Estado =
   | { fase: "edicion"; falla: Falla | null; dup: Previo | null; recargando: boolean }
   | { fase: "enviando" }
   | { fase: "pendiente"; consulta: Consulta; falla: Falla | null }
-  | { fase: "hecho"; egreso: Hecho };
+  | { fase: "hecho"; hecho: Hecho };
 
 export type Evento =
   | { t: "edita" } // cambió un dato: el error y el aviso de duplicado ya no aplican
   | { t: "falla"; falla: Falla } // error de validación del cliente, sin enviar
   | { t: "descarta_aviso" } // «Revisar los datos»
   | { t: "envia" }
-  | { t: "registrado"; egreso: Hecho }
+  | { t: "registrado"; hecho: Hecho }
   | { t: "rechazado"; falla: Falla; recargando?: boolean } // el servidor respondió que no se registró
   | { t: "duplicado"; previo: Previo }
   | { t: "sin_respuesta"; falla: Falla } // el envío no tuvo respuesta: se comprueba la clave
@@ -27,7 +27,7 @@ export type Evento =
   | { t: "consulta"; consulta: Exclude<Consulta, "revisando">; falla?: Falla | null }
   | { t: "recargada" }
   | { t: "descarta" } // «Descartar» (solo tras «no registrado»)
-  | { t: "anulado"; id: string } // se anuló desde la lista el egreso que la pantalla muestra como recién registrado
+  | { t: "anulado"; id: string } // se anuló desde la lista el recibo que la pantalla muestra como recién registrado
   | { t: "nuevo" };
 
 export const INICIAL: Estado = { fase: "edicion", falla: null, dup: null, recargando: false };
@@ -43,7 +43,7 @@ export function siguiente(e: Estado, ev: Evento): Estado {
     case "envia":
       return e.fase === "edicion" || e.fase === "pendiente" ? { fase: "enviando" } : e;
     case "registrado":
-      return e.fase === "hecho" ? e : { fase: "hecho", egreso: ev.egreso };
+      return e.fase === "hecho" ? e : { fase: "hecho", hecho: ev.hecho };
     case "rechazado":
       return e.fase === "enviando" ? { fase: "edicion", falla: ev.falla, dup: null, recargando: ev.recargando === true } : e;
     case "duplicado":
@@ -63,7 +63,7 @@ export function siguiente(e: Estado, ev: Evento): Estado {
     case "descarta":
       return e.fase === "pendiente" && e.consulta === "no_registrado" ? INICIAL : e;
     case "anulado":
-      return e.fase === "hecho" && e.egreso.operacion_id === ev.id ? { fase: "hecho", egreso: { ...e.egreso, anulado: true } } : e;
+      return e.fase === "hecho" && e.hecho.operacion_id === ev.id ? { fase: "hecho", hecho: { ...e.hecho, anulado: true } } : e;
     case "nuevo":
       return e.fase === "hecho" ? INICIAL : e;
   }

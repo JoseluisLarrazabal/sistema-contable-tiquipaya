@@ -3,7 +3,7 @@
 import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
 import { validarEgreso, type EntradaEgreso } from "@/lib/egresos-entrada";
-import type { Hecho, Previo } from "@/lib/egreso-estado";
+import type { Hecho, Previo } from "@/lib/envio-estado";
 import { UUID } from "@/lib/socios-entrada";
 import { obtenerContexto } from "@/lib/sesion";
 import { leerTodo } from "./datos";

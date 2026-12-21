@@ -1,11 +1,11 @@
-import { VACIA, type EntradaEgreso } from "./egresos-entrada.ts";
 import { UUID } from "./socios-entrada.ts";
 
 // Un envío sin respuesta: se guarda ANTES de enviar y se borra cuando se sabe el resultado. Así, aunque la persona recargue la pestaña (F5)
-// o la sesión venza, la pantalla puede preguntar al servidor por la clave y no registrar el egreso dos veces. Va atado al usuario.
-export type Pendiente = { usuario: string; clave: string; entrada: EntradaEgreso; aceptado: boolean; persona: { nombre: string; codigo: string } | null };
+// o la sesión venza, la pantalla puede preguntar al servidor por la clave y no registrar el documento dos veces. Va atado al usuario.
+// Cada pantalla usa su propia llave de almacenamiento y su formulario vacío (que fija qué campos de texto se esperan).
+export type Referencia = { nombre: string; codigo: string };
+export type Pendiente<E extends Record<string, string>> = { usuario: string; clave: string; entrada: E; aceptado: boolean; persona: Referencia | null };
 export type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-export const LLAVE_PENDIENTE = "egreso-pendiente";
 
 // Sin sessionStorage (modo privado, política del navegador) la pantalla funciona como antes: recuperación solo mientras no se recarga.
 export function almacenDeSesion(): Almacen | null {
@@ -16,40 +16,40 @@ export function almacenDeSesion(): Almacen | null {
   }
 }
 
-export function guardarPendiente(a: Almacen | null, p: Pendiente): void {
+export function guardarPendiente<E extends Record<string, string>>(a: Almacen | null, llave: string, p: Pendiente<E>): void {
   try {
-    a?.setItem(LLAVE_PENDIENTE, JSON.stringify(p));
+    a?.setItem(llave, JSON.stringify(p));
   } catch {
     // cuota o acceso denegado: se sigue sin recuperación tras recargar
   }
 }
 
-export function borrarPendiente(a: Almacen | null): void {
+export function borrarPendiente(a: Almacen | null, llave: string): void {
   try {
-    a?.removeItem(LLAVE_PENDIENTE);
+    a?.removeItem(llave);
   } catch {
     // nada que borrar
   }
 }
 
 // Devuelve el envío pendiente del usuario, o null. Lo ajeno (otro usuario) o dañado se borra: no es recuperable y no debe quedar a la vista.
-export function leerPendiente(a: Almacen | null, usuario: string): Pendiente | null {
+export function leerPendiente<E extends Record<string, string>>(a: Almacen | null, llave: string, usuario: string, vacia: E): Pendiente<E> | null {
   let crudo: string | null;
   try {
-    crudo = a?.getItem(LLAVE_PENDIENTE) ?? null;
+    crudo = a?.getItem(llave) ?? null;
   } catch {
     return null;
   }
   if (crudo === null) return null;
-  const p = validar(crudo);
+  const p = validar(crudo, vacia);
   if (!p || p.usuario !== usuario) {
-    borrarPendiente(a);
+    borrarPendiente(a, llave);
     return null;
   }
   return p;
 }
 
-function validar(crudo: string): Pendiente | null {
+function validar<E extends Record<string, string>>(crudo: string, vacia: E): Pendiente<E> | null {
   let x: unknown;
   try {
     x = JSON.parse(crudo);
@@ -61,12 +61,12 @@ function validar(crudo: string): Pendiente | null {
   if (typeof o.usuario !== "string" || typeof o.clave !== "string" || !UUID.test(o.clave) || typeof o.aceptado !== "boolean") return null;
   if (typeof o.entrada !== "object" || o.entrada === null) return null;
   const e = o.entrada as Record<string, unknown>;
-  const entrada = { ...VACIA };
-  for (const k of Object.keys(VACIA) as (keyof EntradaEgreso)[]) {
-    if (typeof e[k] !== "string") return null;
-    entrada[k] = e[k];
+  const entrada = { ...vacia };
+  for (const k of Object.keys(vacia) as (keyof E)[]) {
+    if (typeof e[k as string] !== "string") return null;
+    entrada[k] = e[k as string] as E[keyof E];
   }
-  let persona: Pendiente["persona"] = null;
+  let persona: Referencia | null = null;
   if (o.persona !== null && o.persona !== undefined) {
     const q = o.persona as Record<string, unknown>;
     if (typeof q !== "object" || typeof q.nombre !== "string" || typeof q.codigo !== "string") return null;

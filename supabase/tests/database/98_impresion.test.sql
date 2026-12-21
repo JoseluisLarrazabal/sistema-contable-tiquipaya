@@ -101,12 +101,12 @@ select pg_temp.adm();
 create temp table eg as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'eg1', 'sentido', 'salida', 'caja', 'ING', 'grupo_id', 'c0000000-0000-0000-0000-000000000001',
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'EGRESO', 'cantidad', 1, 'importe', 5))), false) as id;
 grant select on eg to authenticated;
--- Una operación de una serie sin formato (IN, ingreso libre): no se imprime.
+-- Una salida de una serie sin formato (IN, no es EG): no se imprime. Las entradas de una línea sí tienen recibo de ingreso (107).
 select public.configurar_serie('IN', 'IN', 0);
 select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'IN', null, false, true);
 select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
-create temp table libre as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'libre1', 'sentido', 'entrada', 'caja', 'ING',
+create temp table libre as select app.registrar_operacion(jsonb_build_object('idempotency_key', 'libre1', 'sentido', 'salida', 'caja', 'ING',
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'LIBRE', 'cantidad', 1, 'importe', 5))), false) as id;
 grant select on libre to authenticated;
 
@@ -162,7 +162,7 @@ reset role;
 select pg_temp.adm();
 set local role authenticated;
 select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from eg)), 'P0001', 'este egreso no tiene detalle: no se puede imprimir', 'EG sin detalle: no se imprime');
-select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from libre)), 'P0001', 'este recibo aún no tiene formato', 'serie sin formato (IN): no se imprime');
+select throws_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select id from libre)), 'P0001', 'este recibo aún no tiene formato', 'salida sin formato (IN): no se imprime');
 
 -- Recibo con dos líneas (AH): no se imprime a medias ni queda registrado.
 reset role;

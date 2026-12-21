@@ -11,9 +11,9 @@ const CONTABLES: Rol[] = ["CON", "ADM"];
 // Única fuente del menú. Ocultar una entrada no es seguridad: cada página llama a exigirRol().
 const MENU: Entrada[] = [
   { etiqueta: "Cobrar", icono: "banknote", roles: TODOS, grupo: 0, ruta: "/cobrar" },
+  { etiqueta: "Otros ingresos", icono: "trending-up", roles: TODOS, grupo: 0, ruta: "/ingresos" },
   { etiqueta: "Vender material", icono: "package", roles: TODOS, grupo: 0 },
   { etiqueta: "Recibos", icono: "receipt-text", roles: TODOS, grupo: 0 },
-  { etiqueta: "Ingresos", icono: "trending-up", roles: CONTABLES, grupo: 1 },
   { etiqueta: "Egresos", icono: "trending-down", roles: CONTABLES, grupo: 1, ruta: "/egresos" },
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: CONTABLES, grupo: 1, ruta: "/caja" },
   { etiqueta: "Ahorros", icono: "piggy-bank", roles: CONTABLES, grupo: 1 },
