@@ -29,3 +29,16 @@ yarn-error.log*
 .vercel
 *.tsbuildinfo
 next-env.d.ts
+
+# Documentos confidenciales del sindicato
+/docs/*.xls
+/docs/*.xlsx
+/docs/*.pdf
+/docs/*.docx
+/docs/*.zip
+/docs/*.jpeg
+/docs/Sindicato_Archivos/
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc

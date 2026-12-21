@@ -1,0 +1,8 @@
+id,tipo,sentido,caja,concepto,cantidad,importe,persona_codigo,vehiculo_codigo,semanas,ahorro,observaciones
+DEMO-OP-0001,cobro_hojas,entrada,ING,HOJA,,,DEMO-SOC-0001,DEMO-VEH-0001,4,15.00,Cobro de 4 semanas con ahorro
+DEMO-OP-0002,cobro_hojas,entrada,ING,HOJA,,,DEMO-SOC-0002,DEMO-VEH-0002,1,,Cobro de 1 semana sin ahorro
+DEMO-OP-0003,operacion,entrada,ING,FRECUENCIA,1,,DEMO-SOC-0002,DEMO-VEH-0002,,,Ingreso por frecuencia
+DEMO-OP-0004,operacion,entrada,ING,REPOSICION,1,,DEMO-SOC-0003,DEMO-VEH-0003,,,Ingreso por reposicion
+DEMO-OP-0005,operacion,entrada,ING,PANTER,2,,DEMO-SOC-0003,DEMO-VEH-0003,,,Venta de 2 panters
+DEMO-OP-0006,operacion,entrada,ING,ALQUILER,1,60.00,DEMO-SOC-0003,,, ,Ingreso libre por alquiler
+DEMO-OP-0007,operacion,salida,ING,EGRESO,1,40.00,DEMO-SOC-0005,,, ,Egreso pagado a proveedor

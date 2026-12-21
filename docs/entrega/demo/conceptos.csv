@@ -1,0 +1,9 @@
+codigo,nombre,naturaleza,serie,fondo,exige_persona,activo,importe_libre,roles_habilitados,uso
+HOJA,Hoja de ruta demo,ingreso_restringido,HR,ADMIN,FALSE,TRUE,FALSE,ADM;CON;AUX,hoja
+AHORRO,Ahorro demo,ahorro,AH,,TRUE,TRUE,TRUE,ADM;CON,ahorro
+FRECUENCIA,Frecuencia demo,ingreso_libre,MV,ADMIN,FALSE,TRUE,FALSE,ADM;CON;AUX,
+REPOSICION,Reposicion demo,ingreso_libre,MV,ADMIN,FALSE,TRUE,FALSE,ADM;CON;AUX,
+PANTER,Panter demo,material,MV,ADMIN,FALSE,TRUE,FALSE,ADM;CON;AUX,
+LETRERO,Letrero demo,material,MV,ADMIN,FALSE,TRUE,FALSE,ADM;CON;AUX,
+ALQUILER,Alquiler demo,ingreso_libre,MV,ADMIN,TRUE,TRUE,TRUE,ADM;CON,
+EGRESO,Egreso demo,egreso,EG,ADMIN,TRUE,TRUE,TRUE,ADM;CON,
