@@ -1,0 +1,144 @@
+// Kardex por vehículo, semanas sin comprar y elegibilidad del Canastón (KAR-01, KAR-02): tipos de lo que devuelve la base, filtros de la URL y textos.
+// Las cifras y los veredictos vienen hechos de la base (una sola regla: la de la ventanilla); aquí solo se valida y se da formato.
+import { fechaReal } from "./fechas.ts";
+import { formatearFecha } from "./buscar.ts";
+
+export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_anual";
+export type Anulacion = { recibo: string; fecha: string; hora: string; usuario: string | null; motivo: string | null };
+export type Compra = { recibo: string; fecha: string; hora: string; usuario: string | null; cantidad: number; precio: number; importe: number; anulacion?: Anulacion | null };
+export type Semana = { semana: number; lunes: string; estado: "comprada" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; anuladas: Compra[] };
+export type Kardex = {
+  vehiculo: { id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string; baja_fecha: string | null; alta: string | null };
+  gestion: number; hoy: string; cobra: Cobra; gestiones: number[];
+  semanas: Semana[];
+  resumen: { compradas: number; sin_comprar: number; por_venir: number; fuera: number; anuladas: number };
+  anual: { compra: Compra | null; anuladas: Compra[] } | null;
+  previas: { hojas: number; exento: boolean; motivo: string | null } | null;
+  nivelaciones: (Compra & { anulada: boolean })[];
+  nivelacion: { estado: "al_dia" | "falta" | "sin_datos"; exento: boolean; motivo: string | null; base: number; previas: number; nivelado: number; niveladas_tarde: number; minimo: number; faltante: number; precio: number | null; total: number | null } | null;
+};
+
+export type FilaSemanas = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string;
+  compradas: number; sin_comprar: number; previas: number; niveladas: number; semanas: number[] };
+export type ListaSemanas = { gestion: number; hoy: string; gestiones: number[]; transcurridas: number; filtros: { linea: string | null; modalidad: string | null };
+  total: { vehiculos: number; semanas: number }; vehiculos: FilaSemanas[] };
+
+export type Veredicto = "elegible" | "no_elegible" | "sin_datos" | "exento";
+export type FilaCanaston = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string;
+  baja_fecha: string | null; alta: string | null; alta_mitad: boolean; estado: Veredicto;
+  compradas: number | null; previas: number | null; niveladas: number | null; niveladas_tarde: number | null; minimo: number | null; faltante: number | null; monto: number | null; motivo: string | null };
+export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; precio: number | null; gestiones: number[];
+  resumen: { total: number; elegibles: number; no_elegibles: number; sin_datos: number; exentos: number; faltante: number; monto: number | null }; vehiculos: FilaCanaston[] };
+
+export type Vista = "vehiculo" | "semanas" | "canaston";
+export const VISTAS: Record<Vista, { corto: string; titulo: string }> = {
+  vehiculo: { corto: "Kardex del vehículo", titulo: "Kardex del vehículo" },
+  semanas: { corto: "Semanas sin comprar", titulo: "Vehículos con semanas sin comprar" },
+  canaston: { corto: "Canastón", titulo: "Elegibilidad para el Canastón" },
+};
+export const CLAVES_VISTA = Object.keys(VISTAS) as Vista[];
+export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] as const;
+
+export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Las hojas del sistema anterior no tienen semana: esas semanas salen como sin comprar.";
+export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
+export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", sin_datos: "Sin datos", exento: "Exento" };
+
+// La hoja se compra; la frecuencia se paga.
+export function estadoSemana(e: Semana["estado"], cobra: Cobra): string {
+  if (cobra !== "hoja" && e === "comprada") return "Pagada";
+  if (cobra !== "hoja" && e === "sin_comprar") return "Sin pagar";
+  return ESTADO_SEMANA[e];
+}
+export const textoAnulacion = (x: Compra) =>
+  x.anulacion ? `Anulada con ${x.anulacion.recibo} el ${formatearFecha(x.anulacion.fecha)}${x.anulacion.motivo ? `: ${x.anulacion.motivo}` : ""}` : "Anulada";
+// Lo nivelado tarde libera la venta pero no el Canastón: el kardex y la lista lo dicen igual.
+export const fraseTarde = (n: number) =>
+  `${n === 1 ? "1 hoja nivelada" : `${n} hojas niveladas`} después de la fecha límite no ${n === 1 ? "cuenta" : "cuentan"} para el Canastón`;
+// A mitad de gestión «No cumple» no es definitivo. Vacío si la gestión ya terminó.
+export function fraseEnCurso(semanas: number | null): string {
+  if (semanas == null) return "";
+  const quedan = semanas === 0 ? "en su última semana" : semanas === 1 ? "queda 1 semana por empezar" : `quedan ${semanas} semanas por empezar`;
+  return `La gestión sigue en curso (${quedan}): «${VEREDICTO.no_elegible}» todavía puede cambiar.`;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Param = string | string[] | undefined;
+const uno = (v: Param) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
+
+export type Entrada = { vista: Vista; vehiculo?: string; gestion?: number; linea?: string; modalidad?: string; corte?: string; errores: string[] };
+
+// Todo lo que llega por la URL: lo que no sirve se descarta con un mensaje y no viaja a la base (que igual lo vuelve a validar).
+export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
+  const t = uno(sp.t);
+  const vista: Vista = CLAVES_VISTA.includes(t as Vista) ? (t as Vista) : "vehiculo";
+  const errores: string[] = [];
+  const id = (v: string | undefined, que: string) => {
+    if (v === undefined) return undefined;
+    if (!UUID.test(v)) { errores.push(`${que} pedido no es válido. Elígelo de la lista.`); return undefined; }
+    return v.toLowerCase();
+  };
+  const g = uno(sp.g);
+  let gestion: number | undefined;
+  if (g !== undefined) {
+    if (/^\d{4}$/.test(g) && Number(g) >= 2000 && Number(g) <= 2200) gestion = Number(g);
+    else errores.push("La gestión no es válida.");
+  }
+  const vehiculo = vista === "vehiculo" ? id(uno(sp.v), "El vehículo") : undefined;
+  const linea = vista === "vehiculo" ? undefined : id(uno(sp.linea), "La línea");
+  let modalidad: string | undefined;
+  const m = vista === "semanas" ? uno(sp.modalidad) : undefined;
+  if (m !== undefined) {
+    if ((MODALIDADES_SEMANALES as readonly string[]).includes(m)) modalidad = m;
+    else errores.push("La modalidad no es válida.");
+  }
+  let corte: string | undefined;
+  const c = vista === "canaston" ? uno(sp.corte) : undefined;
+  if (c !== undefined) {
+    if (!fechaReal(c)) errores.push(`La fecha de corte «${c}» no es válida.`);
+    else if (c > hoy) errores.push(`La fecha de corte no puede ser futura: hoy es ${formatearFecha(hoy)}.`);
+    else corte = c;
+  }
+  return { vista, vehiculo, gestion, linea, modalidad, corte, errores };
+}
+
+function consulta(e: Omit<Entrada, "errores">): string {
+  const q = new URLSearchParams({ t: e.vista });
+  for (const [k, v] of [["v", e.vehiculo], ["g", e.gestion], ["linea", e.linea], ["modalidad", e.modalidad], ["corte", e.corte]] as const) if (v !== undefined) q.set(k, String(v));
+  return q.toString();
+}
+export const rutaKardex = (e: Omit<Entrada, "errores">) => `/kardex?${consulta(e)}`;
+export const rutaExcel = (e: Omit<Entrada, "errores">) => `/kardex/excel?${consulta(e)}`;
+export const rutaVehiculo = (vehiculo: string, gestion?: number) => rutaKardex({ vista: "vehiculo", vehiculo, gestion });
+
+// [46,47,48,50] -> "46 a 48, 50"
+export function rangos(semanas: number[]): string {
+  const tramos: [number, number][] = [];
+  for (const n of semanas) {
+    const u = tramos[tramos.length - 1];
+    if (u && n === u[1] + 1) u[1] = n;
+    else tramos.push([n, n]);
+  }
+  return tramos.map(([a, b]) => (a === b ? `${a}` : b === a + 1 ? `${a}, ${b}` : `${a} a ${b}`)).join(", ");
+}
+
+// La conclusión de las hojas de un vehículo en la gestión, en una frase (la misma en pantalla, papel y Excel). dinero: cómo se escribe un importe.
+export function fraseNivelacion(k: Kardex, dinero: (n: number) => string): string {
+  const n = k.nivelacion;
+  if (!n) return "";
+  if (n.estado === "sin_datos") return `Sin datos de la gestión ${k.gestion}: falta cargar las hojas del sistema anterior. No se puede decir si cumple.`;
+  if (n.exento) return `Exento en la gestión ${k.gestion}${n.motivo ? `: ${n.motivo}` : ""}.`;
+  const cuenta = `Cuenta ${n.base + n.nivelado} de ${n.minimo} hojas`;
+  if (n.faltante === 0) return `${cuenta}: está al día.`;
+  return `${cuenta}: ${n.faltante === 1 ? "falta 1" : `faltan ${n.faltante}`}${n.total == null ? "" : ` (Bs ${dinero(n.total)} con el precio de hoy)`}.`;
+}
+
+// Lo que además hay que saber de una fila del Canastón.
+export function notaCanaston(f: FilaCanaston): string {
+  const notas: string[] = [];
+  if (f.estado === "exento" && f.motivo) notas.push(f.motivo);
+  if (f.estado === "sin_datos") notas.push("Falta cargar las hojas del sistema anterior");
+  if (f.alta_mitad && f.alta) notas.push(`Entró el ${formatearFecha(f.alta)}`);
+  if (f.baja_fecha) notas.push(`De baja desde el ${formatearFecha(f.baja_fecha)}`);
+  if (f.niveladas_tarde) notas.push(fraseTarde(f.niveladas_tarde));
+  return notas.join(". ");
+}

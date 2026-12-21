@@ -703,3 +703,44 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .lib-check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--text-sm); font-weight: 600; }
 .lib-check input { width: 20px; height: 20px; }
 .lib-hoja td.nowrap { white-space: nowrap; }
+
+/* Kardex y Canastón (KAR-01, KAR-02): la hoja es la de los reportes (.rep-*); aquí solo lo propio. */
+.kdx-buscar { max-width: 720px; }
+.kdx-resumen { margin-bottom: 8px; font-size: 14px; }
+.kdx-niv { margin-bottom: 10px; padding: 6px 12px; border: 1px solid var(--color-ink); font-size: 14px; }
+.kdx-niveladas { margin-bottom: 14px; }
+.kdx-niveladas caption { text-align: left; font-weight: 700; font-size: 14px; padding-bottom: 4px; }
+.kdx .rep-tbl tbody th { text-align: left; font-weight: 600; color: var(--color-ink); }
+.kdx .rep-tbl tbody th.num { text-align: right; font-family: var(--font-num); }
+.kdx .rep-tbl td, .kdx .rep-tbl tbody th { vertical-align: top; }
+.kdx-sin_comprar .kdx-estado { font-weight: 700; color: var(--color-danger); }
+.kdx-por_venir, .kdx-fuera { color: var(--color-ink-mute); }
+.kdx-usuario { overflow-wrap: anywhere; }
+.kdx-semanas, .kdx-nota { min-width: 16ch; }
+.kdx .etq { white-space: nowrap; }
+.etq.kdx-elegible { background: var(--color-ok-weak); color: var(--color-ok); }
+.etq.kdx-no_elegible { background: var(--color-danger-weak); color: var(--color-danger); }
+.etq.kdx-sin_datos { background: var(--color-accent-weak); }
+.etq.kdx-exento { background: var(--color-sunken); }
+.kdx .rep-hoja a { color: inherit; text-underline-offset: 3px; }
+@media (pointer: coarse) { .kdx .rep-hoja tbody a { display: inline-flex; align-items: center; min-height: 44px; } }
+@media print {
+  .kdx .rep-hoja a { text-decoration: none; }
+  .kdx-niv { font-size: 8.5pt; border: 1pt solid #000; }
+  .kdx-resumen, .kdx-niveladas caption { font-size: 8.5pt; }
+  .kdx .etq { background: none; border: 0; padding: 0; font-size: 8.5pt; }
+  .kdx-sin_comprar .kdx-estado { text-decoration: underline; }
+}
+
+/* Bitácora (AUD-01): cada cambio es una ficha que se lee de arriba abajo. */
+.bit-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-ink); background: var(--color-surface); }
+.bit-lista li { padding: 8px 14px; border-bottom: 1px solid var(--color-rule); font-size: 14px; overflow-wrap: anywhere; }
+.bit-lista li:last-child { border-bottom: 0; }
+.bit-lista h2 { font-size: var(--text-base); font-weight: 700; }
+.bit-cuando { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--text-sm); color: var(--color-ink-mute); }
+.bit-lista dl { margin: 4px 0; }
+.bit-lista dl div { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 12px; }
+.bit-lista dt { color: var(--color-ink-mute); }
+.bit-lista dd { margin: 0; }
+.bit-limpiar { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 560px) { .bit-lista dl div { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; } }
