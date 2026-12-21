@@ -22,7 +22,7 @@ config_para() { # nombre prefijo seed(true|false)
 }
 limpiar() {
   for n in a b; do
-    config_para "sc-respaldo-$n" 6000 true 2>/dev/null && "$SB" stop --no-backup >/dev/null 2>&1 || true
+    if config_para "sc-respaldo-$n" 6000 true 2>/dev/null; then "$SB" stop --no-backup >/dev/null 2>&1 || true; fi
   done
   git checkout -- supabase/config.jsonc; rm -f supabase/config.jsonc.orig
   rm -rf "$WORK"
@@ -33,6 +33,21 @@ trap limpiar EXIT
 
 arrancar() { config_para "$1" "$2" "$3"; "$SB" start -x "$EXCLUIDOS" >"$WORK/start-$1.log" 2>&1 || { tail -20 "$WORK/start-$1.log" >&2; exit 1; }; }
 
+# Inicia sesión con el primer usuario de demostración de la pila que esté arriba (deja filas en auth.audit_log_entries, sessions y refresh_tokens)
+login_demo() { # puerto_api
+  local anon email
+  anon=$("$SB" status -o env 2>/dev/null | sed -n 's/^ANON_KEY="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')
+  email=$(psql "$2" -Atq -c "select email from auth.users order by email limit 1")
+  [ -n "$anon" ] || { echo "no se obtuvo la llave anon" >&2; return 1; }
+  [ -n "$email" ] || { echo "no hay usuarios" >&2; return 1; }
+  API="http://127.0.0.1:$1" ANON="$anon" EMAIL="$email" node --input-type=module -e '
+import { createClient } from "@supabase/supabase-js";
+const c = createClient(process.env.API, process.env.ANON, { auth: { persistSession: false } });
+const { data, error } = await c.auth.signInWithPassword({ email: process.env.EMAIL, password: "Demo-smtt-2026" });
+if (error || !data.session) { console.error("login falló:", error?.message); process.exit(1); }
+console.log("login ok:", process.env.EMAIL);'
+}
+
 # Consultas de comparación (idénticas en A y B)
 comparar_sql() { cat <<'SQL'
 select 'asientos_descuadrados', count(*)::text from (select asiento_id from app.asiento_linea group by 1 having sum(debe) <> sum(haber)) x
@@ -40,6 +55,7 @@ union all select 'asientos_debe_haber_md5', md5(coalesce(string_agg(asiento_id |
 union all select 'caja_saldos', coalesce(string_agg(c.id || '=' || app.caja_saldo(c.org_id, c.id)::text, ',' order by c.id), '-') from app.caja c
 union all select 'caja_movimiento_md5', md5(coalesce(string_agg(m::text, '|' order by m::text), '-')) from app.caja_movimiento m
 union all select 'operacion_pendiente_md5', md5(coalesce(string_agg(m::text, '|' order by m::text), '-')) from app.operacion_pendiente m
+union all select 'auth_audit_log_entries', count(*)::text from auth.audit_log_entries
 union all select 'triggers_always_reactivados', count(*)::text from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_namespace n on n.oid = c.relnamespace where not g.tgisinternal and g.tgenabled = 'A' and n.nspname = 'app';
 SQL
 }
@@ -52,12 +68,19 @@ echo "== Pila A: migraciones + demo"
 arrancar sc-respaldo-a $A_PREFIJO true
 A=$(db $A_PREFIJO)
 "$SB" db query --file supabase/demo.sql >/dev/null 2>&1 || { echo "falló demo.sql" >&2; exit 1; }
+echo "== Login en A antes del respaldo (deja filas en auth.audit_log_entries)"
+login_demo ${A_PREFIJO}1 "$A" || fallo "el login en A falló"
 psql "$A" -Atq -F'|' -f scripts/conteo-tablas.sql >"$WORK/conteo_a.txt"
 comparar_sql | psql "$A" -v ON_ERROR_STOP=1 -Atq -F'|' >"$WORK/chk_a.txt"
+[ "$(psql "$A" -Atq -c "select count(*) from auth.audit_log_entries")" -gt 0 ] || fallo "A no tiene filas en auth.audit_log_entries: la prueba no probaría --forzar con login"
 [ "$(awk -F'|' '$1=="app.operacion"{print $2}' "$WORK/conteo_a.txt")" -gt 0 ] || fallo "A no tiene operaciones: la prueba no probaría nada"
 
+echo "== respaldar.sh rechaza una URL con más de una @ sin imprimirla"
+if SUPABASE_DB_URL='postgresql://u:claveSECRETA@x@host:5432/db' AGE_RECIPIENT="$PUB" SUPABASE="$SB" scripts/respaldar.sh "$WORK/x.tar.age" >"$WORK/arroba.out" 2>&1; then fallo "respaldar.sh aceptó una URL con dos @"; fi
+! grep -q claveSECRETA "$WORK/arroba.out" || fallo "respaldar.sh imprimió la clave"
 echo "== Respaldo de A (mismo script que el workflow)"
 SUPABASE_DB_URL="$A" AGE_RECIPIENT="$PUB" SUPABASE="$SB" scripts/respaldar.sh "$WORK/respaldo.tar.age"
+tar -tf <(age -d -i "$WORK/id.txt" "$WORK/respaldo.tar.age") | sort | tr '\n' ' ' | grep -q 'migraciones.sql' || fallo "el respaldo no trae migraciones.sql"
 "$SB" stop --no-backup >/dev/null 2>&1
 
 echo "== Pila B: solo migraciones, sin seed"
@@ -88,21 +111,19 @@ echo "-- chequeos (A | B)"; paste -d'#' "$WORK/chk_a.txt" "$WORK/chk_b.txt" | se
 diff -q "$WORK/chk_a.txt" "$WORK/chk_b.txt" >/dev/null || fallo "debe/haber o caja distintos entre A y B"
 [ "$(awk -F'|' '$1=="asientos_descuadrados"{print $2}' "$WORK/chk_b.txt")" = 0 ] || fallo "hay asientos descuadrados en B"
 
-echo "== Segunda restauración con --forzar (debe dejar B igual)"
-scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >/dev/null 2>&1 || fallo "--forzar falló"
+echo "== Login en B (ensucia auth.audit_log_entries) y segunda restauración con --forzar (debe dejar B igual)"
+login_demo ${B_PREFIJO}1 "$B" || fallo "el login en B falló"
+# sin confirmación y sin terminal, o con un host equivocado, no borra nada
+if scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" </dev/null >/dev/null 2>&1; then fallo "--forzar corrió sin confirmación"; fi
+if CONFIRMAR=otro-host scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >/dev/null 2>&1; then fallo "--forzar corrió con un host equivocado"; fi
+psql "$B" -Atq -c "select count(*) from app.org" | grep -qv '^0$' || fallo "una confirmación fallida borró datos"
+CONFIRMAR=127.0.0.1 scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >"$WORK/forzar.out" 2>&1 || { tail -5 "$WORK/forzar.out" >&2; fallo "--forzar falló"; }
+grep -q "BORRAR" "$WORK/forzar.out" || fallo "--forzar no mostró qué iba a borrar"
 psql "$B" -Atq -F'|' -f scripts/conteo-tablas.sql | diff -q "$WORK/conteo_a.txt" - >/dev/null || fallo "tras --forzar B difiere de A"
+comparar_sql | psql "$B" -v ON_ERROR_STOP=1 -Atq -F'|' | diff -q "$WORK/chk_a.txt" - >/dev/null || fallo "tras --forzar los chequeos de B difieren de A"
 
 echo "== Login en B con un usuario de demostración"
-API="http://127.0.0.1:${B_PREFIJO}1"
-ANON=$("$SB" status -o env 2>/dev/null | sed -n 's/^ANON_KEY="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')
-EMAIL=$(psql "$B" -Atq -c "select email from auth.users order by email limit 1")
-[ -n "$ANON" ] && [ -n "$EMAIL" ] || fallo "no se obtuvo la llave anon o un usuario de B"
-API="$API" ANON="$ANON" EMAIL="$EMAIL" node --input-type=module -e '
-import { createClient } from "@supabase/supabase-js";
-const c = createClient(process.env.API, process.env.ANON, { auth: { persistSession: false } });
-const { data, error } = await c.auth.signInWithPassword({ email: process.env.EMAIL, password: "Demo-smtt-2026" });
-if (error || !data.session) { console.error("login falló:", error?.message); process.exit(1); }
-console.log("login ok:", process.env.EMAIL);' || fallo "el login en B falló"
+login_demo ${B_PREFIJO}1 "$B" || fallo "el login en B falló"
 
 echo
 if [ "$FALLOS" -eq 0 ]; then echo "SIMULACRO OK: A y B coinciden"; else echo "SIMULACRO FALLÓ: $FALLOS problema(s)"; exit 1; fi
