@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { FormAccion } from "@/components/form-accion";
+import { Campo } from "@/components/campo";
+import { Icono } from "@/components/icono";
+import { formatearFecha } from "@/lib/buscar";
+import { hoyIso } from "@/lib/fechas";
+import { FUENTES, tasaTexto } from "@/lib/tesoreria-entrada";
+import { guardarTasa } from "../acciones";
+import { tasaDeHoy, tasas } from "../datos";
+import { Pagina } from "../pagina";
+
+export const metadata = { title: "Tipo de cambio" };
+
+export default function Page() {
+  return <Pagina titulo="Tipo de cambio" hijo={Cambio} />;
+}
+
+function CamposTasa({ prefijo, fuente = "BCB", valor, evidencia }: { prefijo: string; fuente?: string; valor?: string; evidencia?: string }) {
+  return (
+    <>
+      <Campo id={`${prefijo}-valor`} name="valor" etiqueta="Bolivianos por dólar" inputMode="decimal" spellCheck={false} required defaultValue={valor} ayuda="Por ejemplo 6,96." />
+      <div className="field">
+        <label htmlFor={`${prefijo}-fuente`}>Fuente</label>
+        <select id={`${prefijo}-fuente`} name="fuente" className="input" defaultValue={fuente}>
+          {Object.entries(FUENTES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      <Campo id={`${prefijo}-evidencia`} name="evidencia" etiqueta="Evidencia" required maxLength={500} defaultValue={evidencia} ayuda="De dónde sale: la página del BCB, el número de comunicado o quién la dio." />
+    </>
+  );
+}
+
+async function Cambio() {
+  const [hoyTasa, lista] = await Promise.all([tasaDeHoy(), tasas()]);
+  const hoy = hoyIso();
+  const hay = hoyTasa.valor !== null;
+  return (
+    <>
+      <p className="hint">Los cambios y los ahorros en dólares usan la tasa contable del día, la que se registra aquí. Una vez usada, ya no se corrige.</p>
+      {hay ? (
+        <p role="status" className="okmsg tasa-hoy"><Icono nombre="check" /><span>Tasa de hoy: <b className="num">{tasaTexto(hoyTasa.valor!)}</b> Bs por dólar ({hoyTasa.fuente === "BCB" ? "BCB" : "otra fuente"}).</span></p>
+      ) : (
+        <p role="alert" className="err"><Icono nombre="circle-alert" /><span>Falta la tasa de hoy ({formatearFecha(hoyTasa.fecha)}). Sin ella no se pueden registrar cambios ni ahorros en dólares.</span></p>
+      )}
+
+      <div className="caja">
+        <h2 className="sec">{hay ? "Registrar la tasa de otro día" : "Registrar la tasa de hoy"}</h2>
+        {!hay && hoyTasa.ultima && <p className="hint">Se propone la última tasa registrada ({tasaTexto(hoyTasa.ultima.valor)}, del {formatearFecha(hoyTasa.ultima.fecha)}). Confírmala o cámbiala, y escribe de dónde sale la de hoy.</p>}
+        <FormAccion accion={guardarTasa} boton="Guardar tasa">
+          <Campo id="tc-fecha" name="fecha" type="date" max={hoy} etiqueta="Fecha" required defaultValue={hay ? undefined : hoyTasa.fecha} />
+          <CamposTasa prefijo="tc" valor={!hay && hoyTasa.ultima ? tasaTexto(hoyTasa.ultima.valor) : undefined} />
+          <Campo id="tc-motivo" name="motivo" etiqueta="Motivo de la corrección" maxLength={300} ayuda="Solo si corriges una tasa ya registrada de esa fecha." />
+        </FormAccion>
+      </div>
+
+      <h2 className="sec">Historial</h2>
+      {lista.length === 0 ? <p className="hint">Todavía no hay tasas registradas.</p> : (
+        <ul className="cfg-filas">{lista.map((t) => (
+          <li key={`${t.fecha}-${t.valor}`} className="cfg-fila">
+            <div className="cfg-txt"><b>{formatearFecha(t.fecha)} · <span className="num">{tasaTexto(t.valor)}</span> Bs por dólar</b>
+              <span className="hint">{t.fuente === "BCB" ? "BCB" : "Otra fuente"} · {t.evidencia}{t.registrado_por ? ` · registrada por ${t.registrado_por}` : ""}</span></div>
+            {t.usada ? <span className="hint">Ya se usó: no se corrige.</span> : (
+              <details className="acc">
+                <summary>Corregir <span className="sr">la tasa del {formatearFecha(t.fecha)}</span></summary>
+                <FormAccion accion={guardarTasa} boton="Guardar corrección">
+                  <input type="hidden" name="fecha" value={t.fecha} />
+                  <CamposTasa prefijo={`c${t.fecha}`} fuente={t.fuente} valor={tasaTexto(t.valor)} evidencia={t.evidencia} />
+                  <Campo id={`c${t.fecha}-motivo`} name="motivo" etiqueta="Motivo de la corrección (obligatorio)" required maxLength={300} />
+                </FormAccion>
+              </details>
+            )}
+          </li>
+        ))}</ul>
+      )}
+      <p className="hint"><Link href="/configuracion">← Volver a Configuración</Link></p>
+    </>
+  );
+}

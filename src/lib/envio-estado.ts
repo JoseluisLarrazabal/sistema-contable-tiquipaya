@@ -36,7 +36,8 @@ export function siguiente(e: Estado, ev: Evento): Estado {
   switch (ev.t) {
     case "edita":
       return e.fase === "edicion" ? { ...e, falla: null, dup: null } : e;
-    case "falla":
+    case "falla": // en «pendiente», «Reintentar» también valida: callarlo dejaría el botón sin efecto
+      if (e.fase === "pendiente") return { ...e, falla: ev.falla };
       return e.fase === "edicion" ? { ...e, falla: ev.falla, dup: null } : e;
     case "descarta_aviso":
       return e.fase === "edicion" ? { ...e, dup: null } : e;

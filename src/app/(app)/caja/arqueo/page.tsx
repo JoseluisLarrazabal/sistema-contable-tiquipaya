@@ -34,7 +34,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
   const supabase = await crearCliente();
   const lista = await supabase.rpc("caja_diaria");
   const errLista = manejar("caja_diaria", lista.error);
-  const cajas = (lista.data ?? []) as CajaFila[];
+  // Un banco no se arquea: su saldo se compara con el extracto del banco, no con un conteo de billetes.
+  const cajas = ((lista.data ?? []) as CajaFila[]).filter((c) => c.tipo !== "banco");
   const elegida = cajas.find((c) => c.caja_id === pedida) ?? cajas[0];
   const [datos, historial] = elegida
     ? await Promise.all([supabase.rpc("arqueo_datos", { p_caja: elegida.caja_id }), supabase.rpc("arqueos_anteriores", { p_caja: elegida.caja_id, p_limite: 30 })])

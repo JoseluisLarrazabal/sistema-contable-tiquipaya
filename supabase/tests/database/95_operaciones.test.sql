@@ -218,7 +218,7 @@ select matches(pg_temp.err($$select public.guardar_caja('ING', 'x', 'ahorro', 'B
 select matches(pg_temp.err($$select public.guardar_caja('ING', 'x', 'ingresos', 'USD', '11')$$), '^P0001: el tipo y la moneda', 'la moneda de una caja no cambia (RPC)');
 select matches(pg_temp.err($$update app.caja set tipo = 'ahorro' where codigo = 'ING'$$), '^P0001: el código, el tipo y la moneda', 'el tipo no cambia (SQL directo)');
 select matches(pg_temp.err($$update app.caja set codigo = 'XX' where codigo = 'ING'$$), '^P0001: el código, el tipo y la moneda', 'el código no cambia (SQL directo)');
-select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ingresos', 'BOB', '19')$$), '^P0001: ya existe una caja', 'una segunda caja de ingresos en Bs se rechaza');
+select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ingresos', 'BOB', '17')$$), '^P0001: ya existe una caja', 'una segunda caja de ingresos en Bs se rechaza');
 select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ahorro', 'USD', '13')$$), '^P0001: ya existe una caja', 'dos cajas sobre la misma cuenta se rechazan');
 -- A6: la cuenta de la caja debe servir en el plan vigente de hoy (imputable, activa, de su moneda).
 select matches(pg_temp.err($$select public.guardar_caja('AUS', 'x', 'ahorro', 'USD', '1')$$), '^P0001: la cuenta 1 del plan vigente debe ser imputable, activa y en USD', 'cuenta no imputable');

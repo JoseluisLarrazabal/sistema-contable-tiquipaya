@@ -52,7 +52,10 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
   const { data, error } = await supabase.rpc("caja_diaria", valida ? { p_fecha: valida } : {});
   const errCajas = manejar("caja_diaria", error);
   const cajas = (data ?? []) as Caja[];
-  const elegida = cajas.find((c) => c.caja_id === uno(sp.caja)) ?? cajas[0];
+  // El banco va aparte y nunca se suma con el efectivo; tampoco se arquea.
+  const efectivo = cajas.filter((c) => c.tipo !== "banco");
+  const bancos = cajas.filter((c) => c.tipo === "banco");
+  const elegida = cajas.find((c) => c.caja_id === uno(sp.caja)) ?? efectivo[0] ?? cajas[0];
   const movs = elegida ? await supabase.rpc("movimientos_caja", { p_caja: elegida.caja_id, ...(valida ? { p_fecha: valida } : {}) }) : null;
   const errMovs = manejar("movimientos_caja", movs?.error ?? null);
   const filas = (movs?.data ?? []) as Mov[];
@@ -68,7 +71,8 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
           {elegida && <input type="hidden" name="caja" value={elegida.caja_id} />}
           <button type="submit" className="btn">Ver</button>
         </form>
-        <Link href={elegida ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className="btn btn-primary">Hacer arqueo</Link>
+        <Link href="/caja/traspasos" className="btn">Traspaso</Link>
+        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className="btn btn-primary">Hacer arqueo</Link>
       </div>
 
       {fechaMala && <p className="err" role="alert"><Icono nombre="circle-alert" />La fecha «{pedida}» no es válida o es futura; se muestra hoy.</p>}
@@ -79,7 +83,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
       ) : (
         <>
           <ul className="cajas" aria-label="Cajas">
-            {cajas.map((c) => (
+            {efectivo.map((c) => (
               <li key={c.caja_id}>
                 <Link href={`/caja?${valida ? `fecha=${valida}&` : ""}caja=${c.caja_id}`} className="caja-card" aria-current={c.caja_id === elegida?.caja_id ? "true" : undefined}>
                   <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small></span>
@@ -94,6 +98,28 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
               </li>
             ))}
           </ul>
+          {bancos.length > 0 && (
+            <>
+              <h2 className="sec">Bancos</h2>
+              <p className="hint">Cuentas de banco: no se arquean ni se suman con el efectivo.</p>
+              <ul className="cajas" aria-label="Bancos">
+                {bancos.map((c) => (
+                  <li key={c.caja_id}>
+                    <Link href={`/caja?${valida ? `fecha=${valida}&` : ""}caja=${c.caja_id}`} className="caja-card" aria-current={c.caja_id === elegida?.caja_id ? "true" : undefined}>
+                      <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small></span>
+                      <dl className="lines">
+                        <dt>Saldo inicial</dt><dd>{monto(c.saldo_inicial, c.moneda)}</dd>
+                        <dt>Entradas</dt><dd>{monto(c.entradas, c.moneda)}</dd>
+                        <dt>Salidas</dt><dd>{monto(c.salidas, c.moneda)}</dd>
+                        {Number(c.anulaciones_previas) !== 0 && <><dt>Anulaciones de días anteriores</dt><dd>{monto(c.anulaciones_previas, c.moneda)}</dd></>}
+                      </dl>
+                      <span className={`caja-fin${Number(c.saldo_final) < 0 ? " neg" : ""}`}><span>Saldo final</span><b className="num">{monto(c.saldo_final, c.moneda)}</b></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
 
           {elegida && (
             <>

@@ -82,3 +82,8 @@ test("anular lo recién registrado lo marca anulado; otro egreso o otra fase no 
   assert.equal(siguiente(e, { t: "anulado", id: "otro" }), e);
   assert.equal(siguiente(INICIAL, { t: "anulado", id: hecho.operacion_id }), INICIAL);
 });
+
+test("en pendiente, el error de validación de «Reintentar» se muestra y la consulta sigue igual", () => {
+  const e = corre([{ t: "envia" }, { t: "sin_respuesta", falla }, { t: "consulta", consulta: "no_registrado" }, { t: "falla", falla: { texto: "revisa" } }]);
+  assert.deepEqual(e, { fase: "pendiente", consulta: "no_registrado", falla: { texto: "revisa" } });
+});
