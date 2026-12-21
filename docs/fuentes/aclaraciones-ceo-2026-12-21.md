@@ -21,6 +21,17 @@ Documento de una página, «Aclaraciones sistema contable 21 dic». No tiene dat
 
 Anett envió además un recibo real de frecuencia: **un solo recibo por cuatro semanas** (cantidad 4, «Semana 49, 50, 51 y 52»), con el mismo formato RECIBO-COBRO del ahorro. El sistema emite uno por semana: se corrige en el mismo plan. La foto tiene datos personales y no se versiona. Confirma además que el 21-dic-2026 es la semana 52.
 
+### Ahorro (CEO, 21-dic, por confirmar el 22-dic)
+
+Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro» y que el ahorro lleva subcuentas por socio. Adjunta un ejemplo: caja `1110101` 100 al debe; ingreso por hojas `4110101` 90 y ahorros por devolver `2140101` 10 al haber.
+
+| Punto | Contra lo construido |
+|---|---|
+| 90 de ingreso y 10 de pasivo | Igual |
+| Subcuenta por socio | Ya existe: `2140101` lleva auxiliar por persona, sin crear una cuenta por socio en el plan |
+| Los 100 en una sola caja `1110101` | **Distinto.** El sistema pone 90 en `1110101` y 10 en la caja de ahorro `1110105`, en dos recibos y dos asientos. Así lo piden el plan V1.0 del CEO (pág. 25), su respuesta del 10-dic y el arqueo separado. No se cambia salvo confirmación |
+| El ahorro va al banco | **Distinto.** Hoy la caja de ahorro no se traspasa. Lectura propuesta: Debe `1110303` (fondos bancarios de ahorro separados, hoy inactiva), Haber `1110105` |
+
 ## Preguntas que quedan para la contadora (22-dic)
 
 1. Al nivelar gestiones pasadas, ¿se cobra el precio de hoy o el de cada año?
@@ -28,7 +39,7 @@ Anett envió además un recibo real de frecuencia: **un solo recibo por cuatro s
 3. La volqueta, ¿paga una vez al año, como se respondió el 17-dic, o por semanas?
 4. La hoja de ruta, ¿sigue en su formulario preimpreso, una por semana, o sale también en el RECIBO-COBRO?
 5. La frecuencia, ¿se reparte entre fondos?
-6. El efectivo del ahorro, ¿también va al banco cada mañana? ¿A la misma cuenta o a otra?
+6. Cada mañana, el efectivo del ahorro ¿va a una cuenta de banco propia del ahorro (`1110303`) o a la misma cuenta que lo demás? ¿También los dólares? Y en caja, ¿el ahorro se sigue contando aparte, como en el arqueo actual, o todo junto?
 7. Los anticipos de hojas, ¿pasan a ingreso todos juntos el 1 de enero o semana por semana?
 
 Mientras no haya respuesta: precio de hoy; sin Canastón para radiomóviles y volquetas; volqueta anual; hoja preimpresa; frecuencia completa a Administración; el ahorro no se deposita con lo demás; pase único el 1 de enero.
