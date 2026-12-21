@@ -4,27 +4,28 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Escrito el 21-dic-2026 a las 08:45. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Escrito el 21-dic-2026 a las 13:45. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
 | Hito activo | Entrega completa de P1 el **28-dic**, sin recortes (CTO, 18-dic). Objetivo del CTO: implementarlo como fullstack senior, con potestad técnica, y consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo y fechas de terceros |
-| Avance | **97 de 164 puntos (59 %)** con nivelación y frecuencias (PR #45). Contado en Linear el 21-dic |
-| Producción | Supabase `kdumwbowlnxkranahdtq`. Con el merge del PR #45 le toca la migración `20261230100000_pantallas_nivelacion`: son **29**. Comprobar con `db push --dry-run`. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | Dos ramas locales, **sin empujar**: libros y obligaciones (abajo) |
+| Avance | **102 de 164 puntos (62 %)** con los libros contables (PR #46). Contado en Linear el 21-dic |
+| Producción | Supabase `kdumwbowlnxkranahdtq`. Con el merge del PR #46 le toca la migración `20261231100000_libros`: son **30**. Comprobar con `db push --dry-run`. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | Dos ramas locales, **sin empujar**: obligaciones y tesorería (abajo) |
 
 ### Ramas en curso
 
 | Rama y worktree | Estado al escribir esto | Qué falta |
 |---|---|---|
-| `feat/ctb-06-libros` · `.claude/worktrees/libros` · pila `sc-libros` | Libro diario, mayor y sumas y saldos, con pantallas y Excel. Primera revisión aplicada (13 puntos) y verificada en `dabae98`: 3462 pgTAP, 209 unitarias, Mayor anual de 27.000 hojas en 2,1 s. Plan: `docs/plan-libros.md` | Segunda revisión, rebase sobre `main` (choca en `globals.css`), PR |
 | `feat/cxc-cxp-obligaciones` · `.claude/worktrees/obligaciones` · pila `sc-oblig` | Plan v2 con la crítica adversarial aplicada (`docs/plan-obligaciones.md`). Base de datos en construcción | PR 1, base de datos; PR 2, pantallas |
+| `feat/ahorro-cambio-bancos` · `.claude/worktrees/tesoreria` · pila `sc-tesoro` | AHO-01, FX-01 y BAN-01. Plan escrito (`docs/plan-ahorro-cambio-bancos.md`); código en construcción | Base de datos, pantallas, revisión, PR. Después, el «segundo paso» del plan, cuando obligaciones esté mergeada |
 
 - `supabase/config.jsonc` aparece modificado en esos worktrees por la pila local: **nunca se commitea**.
 - Obligaciones agrega una columna al libro, que es inmutable: tiene que estar en producción **antes de la primera operación real**.
 - Obligaciones exige plan de cuentas vigente: hay que activarlo antes del 28 (DEC-26).
-- Orden de las migraciones: nivelación `20261230100000`, libros `20261231100000`, obligaciones `20261231200000`.
+- Orden de las migraciones: libros `20261231100000`, obligaciones `20261231200000`, tesorería `20270101100000`. Obligaciones se mergea antes que tesorería.
+- Mientras las dos ramas vivan, tesorería no toca `registrar_egreso`, `imprimir_recibos`, `filas_ingresos` ni las funciones del asiento.
 - Gates de cada una: `/code-review high`, `/ponytail-review`, seguridad y un Opus; con pantallas, también la revisión de UI.
 
 ### Después, en el orden del plan
@@ -34,7 +35,7 @@ Escrito el 21-dic-2026 a las 08:45. Con este archivo, los planes que enlaza, Lin
 | Caja y moneda | AHO-01 (SIS-21), FX-01 (SIS-29), BAN-01 (SIS-28), COM-01 (SIS-23, Anett) | AHO-01 imprime en térmica de 8 cm; falta el modelo de la impresora. Con BAN-01, REP-04 agrega la línea de egresos por banco |
 | Inventario y ventas | INV-01 (SIS-16), AUX-04/05 (SIS-20) | |
 | Cuentas por cobrar y pagar | CXC-01/02 (SIS-50, 51), CXP-01/02 (SIS-52, 53) | En curso. Origen de los casos: [`fuentes/archivos-ceo-2026-12-20.md`](fuentes/archivos-ceo-2026-12-20.md) |
-| Contabilidad | CTB-06 (SIS-49), CTB-03 (SIS-48) | CTB-03 usa las tablas de obligaciones para las deudas de la apertura. Cuando exista CTB-05, Sumas al 31-dic necesita poder excluir el asiento de cierre |
+| Contabilidad | CTB-03 (SIS-48) | CTB-03 usa las tablas de obligaciones para las deudas de la apertura. Cuando exista CTB-05, Sumas al 31-dic necesita poder excluir el asiento de cierre |
 | Kardex | KAR-01/02 (SIS-25, 54) | Con la lista de semanas no compradas de todos los vehículos |
 | Seguridad y operación | AUD-01, consulta con filtros (SIS-5); DEV-03, monitoreo de errores (SIS-43); CNT-01 (SIS-46) | La bitácora ya se escribe; falta la pantalla |
 | Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140). Pendiente también el pulido visual del arqueo |
@@ -43,8 +44,6 @@ Escrito el 21-dic-2026 a las 08:45. Con este archivo, los planes que enlaza, Lin
 
 | Qué | Quién | Hasta | Si no llega |
 |---|---|---|---|
-| Merge del [PR #1 del repo de respaldos](https://github.com/JoseluisLarrazabal/sistema-contable-tiquipaya-respaldos/pull/1) | **CTO** (ese repo no tiene CI, por eso se pide permiso) | cuanto antes | El respaldo diario funciona igual; solo puede fallar si alguien cambia el workflow durante una corrida |
-| R2: regla que borre `diario/` a los 90 días y bucket lock en `mensual/` | **CTO**, en Cloudflare | antes del 28 | Las copias se acumulan; no se pierde nada |
 | DEC-24, 25, 27, 28, 04, 07, 08 y 17 | Contadora, por Anett | 22-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
 | Impresoras (térmica de 8 cm y hojas) | Contadora, por Anett | 22-dic | |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
@@ -56,7 +55,8 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 
 - Procedimiento completo: [`respaldo.md`](respaldo.md). Corre a diario a las 03:17 desde el repo **privado** `sistema-contable-tiquipaya-respaldos`: guarda en GitHub y en Cloudflare R2, cifrado.
 - **Probado el 20-dic:** respaldo real restaurado con la clave verdadera; «Enforce SSL» activo; corrida manual correcta de punta a punta, con copia en R2 (`respaldo-2026-12-20-2312`).
-- **La primera corrida automática, la del 21-dic a las 03:17, no ocurrió.** El workflow está activo y no se encontró error de configuración; las corridas manuales funcionan. Comprobar después de las 03:17 del 22-dic con `gh run list -R JoseluisLarrazabal/sistema-contable-tiquipaya-respaldos --event schedule`. Si tampoco corre, agregar un disparador que no dependa del horario de GitHub.
+- **Corrida automática comprobada:** la del 21-dic empezó a las **12:53**, no a las 03:17 (GitHub atrasa las tareas programadas), y terminó bien, con copia en GitHub y en R2. Hay una copia por día, pero la hora no es fija.
+- PR #1 de ese repo mergeado el 21-dic con aprobación del CTO. El CTO informó que ya configuró en R2 el borrado de `diario/` a los 90 días y el bloqueo de `mensual/`; no se comprobó desde aquí.
 - `scripts/respaldar.sh` tiene una copia idéntica en ese repo: si se cambia una, se cambia la otra.
 - **No borrar** `~/smtt-respaldos-clave-privada-age.txt` ni `docs/keys/`: el CTO los conserva a propósito. Nunca se versionan ni se imprimen.
 
@@ -79,8 +79,8 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 
 ## Estado actual
 
-- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios y la impresión de recibos.
-- **Qué está solo en la base, sin pantalla en `main`:** motor contable y bitácora.
+- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos) y la impresión de recibos.
+- **Qué está solo en la base, sin pantalla en `main`:** la bitácora.
 - Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523). Datos de demostración: `pnpm db:demo` (se niega a correr fuera de la base local).
 - El repo sigue **privado**. Hacerlo público es decisión del CTO.
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/`: ignoradas por git (credenciales del sistema viejo y datos personales). No moverlas al repo.
@@ -185,3 +185,5 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 | [`plan-anulacion-arqueo.md`](plan-anulacion-arqueo.md) | Mergeado: PR #36 |
 | [`plan-ingresos.md`](plan-ingresos.md) | Mergeado: PR #39 |
 | [`plan-reportes.md`](plan-reportes.md) | Mergeado: PR #43 |
+| [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md) | Mergeado; las pantallas, en el PR #45 |
+| [`plan-libros.md`](plan-libros.md) | Mergeado: PR #46. Sin medir en Vercel: el Excel anual de una cuenta (2,6 MB) contra su límite de 4,5 MB |

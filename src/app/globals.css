@@ -655,3 +655,45 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .fr .tbl tbody tr:hover { background: var(--color-accent-weak); }
 @media (max-width: 560px) { .fr .c-opc { display: none; } .fr .tbl th, .fr .tbl td { padding-inline: 0.5rem; } }
 @media (pointer: coarse) { .sec-lado .enlace, .fr .tbl a.enlace { display: inline-flex; align-items: center; min-height: 44px; } }
+/* Libros contables (CTB-06): la hoja es la de los reportes (.rep-*); aquí solo lo propio de los libros. */
+.lib-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin-bottom: 8px; }
+.lib-form .field { min-width: 150px; }
+.lib-form .field.lib-cuenta { flex: 1 1 280px; max-width: 460px; }
+.lib-form .btn { min-height: 44px; }
+.lib-atajos { margin: 0 0 4px; }
+.lib-aviso { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--color-ink); font-size: 14px; }
+.lib-aviso .ic { margin-top: 2px; }
+.lib-pend, .lib-nota { background: var(--color-accent-weak); }
+.lib-error { background: var(--color-danger-weak); border-color: var(--color-danger); color: var(--color-danger); font-weight: 600; }
+.lib-motivos { margin: 4px 0 0; padding-left: 18px; }
+.lib-pend .frm { margin-top: 0; gap: 0; }
+.lib-tipo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--color-ink-soft); margin-right: 6px; }
+.lib-recibo { margin-left: 10px; font-weight: 500; }
+.lib-glosa { color: var(--color-ink-mute); font-size: 12px; font-weight: 400; }
+.lib-contrario { font-size: 11px; font-weight: 700; color: var(--color-danger); font-family: var(--font-ui); }
+.lib-coincide td { background: var(--color-accent-weak); font-weight: 600; }
+.lib-coincide td:first-child { box-shadow: inset 3px 0 0 var(--color-ink); }
+.lib-otra td { color: var(--color-ink-mute); }
+.lib-asiento th { text-align: left; font-weight: 600; color: var(--color-ink); font-size: 14px; }
+.lib-sumas .lib-grupo { text-align: center; border-bottom: 1px solid var(--color-rule); }
+.lib-sumas thead th[rowspan] { vertical-align: bottom; }
+.lib-hoja a { color: inherit; text-underline-offset: 3px; }
+.lib-hoja td.cut { min-width: 16ch; max-width: 280px; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; } /* la glosa de la línea se lee entera */
+.lib-mayor td:nth-child(3) { min-width: 280px; }
+@page lib-h { size: letter landscape; margin: 12mm 10mm 16mm; @bottom-right { content: "Hoja " counter(page) " de " counter(pages); font: 8pt Helvetica, Arial, sans-serif; } }
+.lib-hoja { page: lib-h; }
+@media (max-width: 760px) { .lib-form .field, .lib-form .field.lib-cuenta { flex: 1 1 100%; max-width: none; } }
+@media print {
+  .lib-aviso { border: 1pt solid #000; background: none; color: #000; padding: 3pt 6pt; margin-bottom: 6pt; font-size: 8.5pt; }
+  .lib-aviso .ic { display: none; }
+  .lib-aviso .tag-void, .lib-contrario { color: #000; }
+  .lib-coincide td { background: none; box-shadow: none; border-left: 0; font-weight: 700; }
+  .lib-coincide td:first-child { border-left: 2.5pt solid #000; }
+  .lib-hoja a { text-decoration: none; }
+  .lib-hoja td.cut { max-width: none; }
+  .lib-tipo { font-size: 7pt; }
+  .lib-diario tbody { break-inside: avoid; }
+}
+.lib-check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--text-sm); font-weight: 600; }
+.lib-check input { width: 20px; height: 20px; }
+.lib-hoja td.nowrap { white-space: nowrap; }

@@ -6,15 +6,15 @@ import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
 import { REPORTES, mostrarUsd, type CajaReporte, type ClaveReporte, type Ingresos } from "./reportes.ts";
 
-const FORMATO_BS = "#,##0.00";
+export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
 const FORMATO_CANT = "#,##0.####";
 
-const texto = (value: string | null | undefined, negrita = false) => ({ value: value ?? "", type: String, ...(negrita && { fontWeight: "bold" as const }) });
-const num = (n: number | null | undefined, format = FORMATO_BS, negrita = false) =>
+export const texto = (value: string | null | undefined, negrita = false) => ({ value: value ?? "", type: String, ...(negrita && { fontWeight: "bold" as const }) });
+export const num = (n: number | null | undefined, format = FORMATO_BS, negrita = false) =>
   n == null ? { value: "", type: String } : { value: aCentavos(n) / 100, type: Number, format, align: "right" as const, ...(negrita && { fontWeight: "bold" as const }) };
 const cantidad = (n: number, negrita = false) => ({ value: Math.round(n * 10_000) / 10_000, type: Number, format: FORMATO_CANT, align: "right" as const, ...(negrita && { fontWeight: "bold" as const }) });
-const fecha = (iso: string) => ({ value: new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))), type: Date, format: FORMATO_FECHA, align: "left" as const });
+export const fecha = (iso: string) => ({ value: new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))), type: Date, format: FORMATO_FECHA, align: "left" as const });
 
 export type HojaExcel = { nombre: string; filas: Row[]; anchos: number[]; horizontal: boolean };
 
