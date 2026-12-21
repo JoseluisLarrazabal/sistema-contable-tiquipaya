@@ -155,6 +155,7 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | CFG-01 | SIS-135 |
 | DEC-24 | SIS-136 |
 | DEC-25 | SIS-137 |
+| DEC-28 | SIS-142 |
 | DEC-26 | SIS-138 |
 | CAT-02 | SIS-139 |
 | QA-05 | SIS-140 |
@@ -177,6 +178,7 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | IMP-01 (SIS-57) | Coordinar la UAT por milestone con datos ficticios y las actas |
 | DEC-24 (SIS-136) | Hojas cobradas antes del 1-ene: ingreso o anticipo (22-dic) |
 | DEC-25 (SIS-137) | Reparto de la hoja entre los cinco fondos (22-dic) |
+| DEC-28 (SIS-142) | Una caja compartida o una por persona (22-dic) |
 | DEC-26 (SIS-138) | Revisión del plan de cuentas V1.1 con la contadora (23-dic) |
 | CAT-02 (SIS-139) | Completar la ficha de cada concepto con su cuenta (23-dic) |
 | QA-05 (SIS-140) | Pasar los asientos guía a una tabla de casos de prueba (29-dic) |
