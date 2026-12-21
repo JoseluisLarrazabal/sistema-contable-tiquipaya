@@ -12,6 +12,7 @@ import { AnularRecibos } from "@/components/anular-recibos";
 import { estadoCobro, marcarAnulados } from "@/lib/anulacion";
 import { DialogoAjuste, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { cobrarHojas, imprimirRecibos, semanasDeVehiculo, ultimosCobros, type Cobro, type DatosSemanas, type Reciente } from "./acciones";
+import { imprimirComo } from "@/lib/imprimir";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
@@ -101,7 +102,7 @@ export function Cobro({ elegida, puedeAnular, alNuevo, alOcupado }: { elegida: F
       try {
         flushSync(() => setParaImprimir(r.recibos));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-        window.print();
+        imprimirComo("documento");
       } catch {
         setParaImprimir(null);
         setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");

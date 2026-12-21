@@ -1,0 +1,75 @@
+// Reportes diarios (REP-01 a REP-04): tipos de lo que devuelve la base, periodo y atajos. Las cifras vienen hechas de la base (una sola fuente
+// para pantalla, impresión y Excel); aquí solo se validan fechas y se dan formato.
+import { fechaReal } from "./fechas.ts";
+import { formatearFecha } from "./buscar.ts";
+import { aCentavos, formatearMonto } from "./dinero.ts";
+
+export type ClaveReporte = "ingresos-documento" | "resumen-ingresos" | "caja-ahorro" | "caja-ingresos";
+
+export const REPORTES: Record<ClaveReporte, { codigo: string; titulo: string; corto: string; maxDias: number; horizontal: boolean }> = {
+  "ingresos-documento": { codigo: "REP-01", titulo: "Ingresos por documento", corto: "Ingresos por documento", maxDias: 31, horizontal: false },
+  "resumen-ingresos": { codigo: "REP-02", titulo: "Resumen de ingresos", corto: "Resumen de ingresos", maxDias: 366, horizontal: false },
+  "caja-ahorro": { codigo: "REP-03", titulo: "Control de ingresos y egresos de la caja de ahorro", corto: "Caja de ahorro", maxDias: 31, horizontal: true },
+  "caja-ingresos": { codigo: "REP-04", titulo: "Control de ingresos y egresos de caja", corto: "Ingresos y egresos", maxDias: 31, horizontal: true },
+};
+export const CLAVES = Object.keys(REPORTES) as ClaveReporte[];
+export const esClave = (v: string | undefined): v is ClaveReporte => v !== undefined && Object.hasOwn(REPORTES, v);
+
+// ---- lo que devuelve la base (numeric llega como número; la base ya sumó)
+export type Cifras = { cantidad: number; bs: number; usd: number };
+export type Documento = Cifras & { fecha: string; recibo: string; cliente: string | null; anulado: boolean; anula?: string };
+export type Concepto = Cifras & { codigo: string; nombre: string; documentos?: Documento[] };
+export type Grupo = Cifras & { grupo: string; nombre: string; conceptos: Concepto[] };
+export type Ingresos = { desde: string; hasta: string; grupos: Grupo[]; total: Cifras };
+
+export type CajaPeriodo = { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo_inicial: number; ingresos: number; egresos: number; anulaciones_previas: number; neto: number; saldo_final: number };
+export type Movimiento = { fecha: string; hora: string; caja: string; moneda: "BOB" | "USD"; operacion: string; cliente: string | null; detalle: string | null;
+  recibo: string; ingreso: number | null; egreso: number | null; anulado: boolean; anula?: string };
+export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: string; cajas: CajaPeriodo[]; movimientos: Movimiento[] };
+
+// ---- importes: la base manda numeric; se muestra en centavos enteros, sin decimales binarios
+export const dinero = (n: number) => formatearMonto(aCentavos(n));
+// Celda de importe: vacía si no hay (el reporte actual no rellena con ceros); cero real sí se muestra en los totales.
+export const celda = (n: number | null | undefined) => (n == null ? "" : dinero(n));
+export const cant = (n: number) => {
+  const [ent, dec] = String(Number.isInteger(n) ? n : Number(n.toFixed(4))).split(".");
+  return ent.replace(/\B(?=(\d{3})+$)/g, ".") + (dec ? `,${dec}` : "");
+};
+
+// El reporte de caja muestra dólares cuando es de ingresos (siempre) o cuando la caja en dólares tiene saldo o movimientos.
+export function mostrarUsd(r: CajaReporte): boolean {
+  return r.tipo === "ingresos" || r.cajas.some((c) => c.moneda === "USD" && (c.saldo_inicial !== 0 || c.saldo_final !== 0)) || r.movimientos.some((m) => m.moneda === "USD");
+}
+
+// ---- periodo
+const MS_DIA = 86_400_000;
+const aMs = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+export const diasInclusive = (desde: string, hasta: string) => Math.round((aMs(hasta) - aMs(desde)) / MS_DIA) + 1;
+export const sumarDias = (iso: string, n: number) => new Date(aMs(iso) + n * MS_DIA).toISOString().slice(0, 10);
+
+export type Periodo = { ok: true; desde: string; hasta: string; explicito: boolean } | { ok: false; mensaje: string };
+
+const fmt = formatearFecha;
+
+// Sin fechas: hoy. Solo una: ese día. Nunca futuro, nunca invertido, con el tope del reporte.
+export function validarPeriodo(desde: string | undefined, hasta: string | undefined, hoy: string, maxDias: number): Periodo {
+  const d = desde?.trim() || undefined;
+  const h = hasta?.trim() || undefined;
+  for (const f of [d, h]) if (f !== undefined && !fechaReal(f)) return { ok: false, mensaje: `La fecha «${f}» no es válida. Usa el formato día/mes/año.` };
+  const ini = d ?? h ?? hoy;
+  const fin = h ?? d ?? hoy;
+  if (ini > fin) return { ok: false, mensaje: `La fecha inicial (${fmt(ini)}) es posterior a la final (${fmt(fin)}).` };
+  if (fin > hoy) return { ok: false, mensaje: `No se pueden pedir fechas futuras: hoy es ${fmt(hoy)}.` };
+  const n = diasInclusive(ini, fin);
+  if (n > maxDias) return { ok: false, mensaje: `Este reporte admite hasta ${maxDias} días y pediste ${n}. Acorta el periodo.` };
+  return { ok: true, desde: ini, hasta: fin, explicito: d !== undefined || h !== undefined };
+}
+
+export function atajos(hoy: string): { etiqueta: string; desde: string; hasta: string }[] {
+  const ayer = sumarDias(hoy, -1);
+  return [
+    { etiqueta: "Hoy", desde: hoy, hasta: hoy },
+    { etiqueta: "Ayer", desde: ayer, hasta: ayer },
+    { etiqueta: "Este mes", desde: `${hoy.slice(0, 8)}01`, hasta: hoy },
+  ];
+}

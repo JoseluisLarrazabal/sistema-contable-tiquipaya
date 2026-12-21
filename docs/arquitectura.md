@@ -35,7 +35,7 @@ Supabase Auth (JWT)        Postgres
 
 - **Lectura**: vistas SQL (`v_libro_diario`, `v_mayor`, `v_sumas_saldos`, `v_reporte_caja_diaria`, `v_kardex`, `v_saldo_ahorro`) creadas **`with (security_invoker = true)`**: sin eso Postgres las ejecuta con privilegios del dueño y se saltan la RLS. Prueba pgTAP entre organizaciones por cada vista.
 - **Escritura**: solo por funciones RPC. Las tablas contables no tienen permisos `INSERT/UPDATE/DELETE` para los roles de la app.
-- **Impresión**: recibos y comprobantes como páginas con CSS `@page` (media carta o térmica 80 mm, a confirmar con la contadora). Reportes: tabla imprimible + exportación Excel (exceljs). PDF server-side solo si el navegador no alcanza.
+- **Impresión**: recibos y comprobantes como páginas con CSS `@page` (media carta o térmica 80 mm, a confirmar con la contadora). Reportes: tabla imprimible + exportación Excel (`write-excel-file`: pequeña, mantenida, escribe .xlsx en el servidor sin dependencias pesadas; las cadenas son siempre texto, nunca fórmulas). PDF server-side solo si el navegador no alcanza.
 - **Zona horaria**: las funciones calculan explícitamente `(now() at time zone 'America/La_Paz')::date`; no se depende de la zona configurada en la base. "Mismo día" = fecha real de creación, no la fecha contable.
 - **Medios de pago** (DEC-18): al arranque **solo efectivo**. `medio_pago` es catálogo configurable; QR/transferencia se habilitan después, abonan a una cuenta bancaria institucional, quedan `pendiente/confirmado/fallido` con referencia única y nunca suman al efectivo del arqueo.
 

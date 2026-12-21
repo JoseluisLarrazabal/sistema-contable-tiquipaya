@@ -1,0 +1,176 @@
+import { cant, celda, dinero, mostrarUsd, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos } from "@/lib/reportes";
+import { formatearFecha } from "@/lib/buscar";
+
+type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string };
+
+function Cabecera({ clave, c, children }: { clave: keyof typeof REPORTES; c: Cab; children?: React.ReactNode }) {
+  return (
+    <header className="rep-cab">
+      <div>
+        <p className="rep-org">{c.org}</p>
+        <h2 className="rep-titulo">{REPORTES[clave].titulo}</h2>
+        <p className="rep-periodo">Periodo: desde {formatearFecha(c.desde)} al {formatearFecha(c.hasta)}</p>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+const Pie = ({ c }: { c: Cab }) => <footer className="rep-pie">Emitido el {c.emitido} · {c.usuario}</footer>;
+const Vacio = ({ c, que }: { c: Cab; que: string }) => <p className="rep-vacio">No hay {que} entre el {formatearFecha(c.desde)} y el {formatearFecha(c.hasta)}.</p>;
+
+const Numeros = ({ x, fuerte }: { x: Cifras; fuerte?: boolean }) => (
+  <>
+    <td className="num">{fuerte ? <b>{cant(x.cantidad)}</b> : cant(x.cantidad)}</td>
+    <td className="num">{fuerte ? <b>{dinero(x.bs)}</b> : dinero(x.bs)}</td>
+    <td className="num">{fuerte ? <b>{dinero(x.usd)}</b> : dinero(x.usd)}</td>
+  </>
+);
+
+function Marca({ d }: { d: Pick<Documento, "anulado" | "anula"> }) {
+  if (d.anulado) return <span className="tag-void">Anulado</span>;
+  return d.anula ? <span className="tag-void">Anula {d.anula}</span> : null;
+}
+
+// REP-01. Los importes de una fila anulada se muestran tachados y la base no los suma.
+export function HojaIngresosDocumento({ d, c }: { d: Ingresos; c: Cab }) {
+  return (
+    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={REPORTES["ingresos-documento"].titulo}>
+      <Cabecera clave="ingresos-documento" c={c} />
+      {d.grupos.length === 0 ? <Vacio c={c} que="ingresos" /> : (
+        <table className="rep-tbl">
+          <caption className="sr">Ingresos por documento, agrupados por tipo y concepto</caption>
+          <thead>
+            <tr><th scope="col">Fecha</th><th scope="col">Documento</th><th scope="col">Cliente</th><th scope="col">Código</th><th scope="col" className="num">Cant.</th><th scope="col" className="num">Total Bs</th><th scope="col" className="num">Total $us</th></tr>
+          </thead>
+          {d.grupos.map((g) => (
+            <tbody key={g.grupo}>
+              <tr className="rep-grupo"><th scope="colgroup" colSpan={7}>{g.nombre}</th></tr>
+              {g.conceptos.map((k) => (
+                <ConceptoFilas key={k.codigo} k={k} />
+              ))}
+              <tr className="rep-sub"><th scope="row" colSpan={4}>Subtotal {g.nombre}</th><Numeros x={g} fuerte /></tr>
+            </tbody>
+          ))}
+          <tfoot>
+            <tr className="rep-total"><th scope="row" colSpan={4}>Total general</th><Numeros x={d.total} fuerte /></tr>
+          </tfoot>
+        </table>
+      )}
+      <Pie c={c} />
+    </article>
+  );
+}
+
+function ConceptoFilas({ k }: { k: Ingresos["grupos"][number]["conceptos"][number] }) {
+  return (
+    <>
+      <tr className="rep-conc"><th scope="row" colSpan={3}>{k.nombre}</th><td>{k.codigo}</td><Numeros x={k} fuerte /></tr>
+      {(k.documentos ?? []).map((x, i) => (
+        <tr key={`${x.recibo}-${i}`} className={x.anulado ? "void" : undefined}>
+          <td className="mono">{formatearFecha(x.fecha)}</td>
+          <td className="mono">{x.recibo}<Marca d={x} /></td>
+          <td className="cut">{x.cliente}</td>
+          <td>{k.codigo}</td>
+          <td className="num">{cant(x.cantidad)}</td>
+          <td className="num">{x.bs === 0 ? "" : dinero(x.bs)}</td>
+          <td className="num">{x.usd === 0 ? "" : dinero(x.usd)}</td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
+// REP-02
+export function HojaResumenIngresos({ d, c }: { d: Ingresos; c: Cab }) {
+  return (
+    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={REPORTES["resumen-ingresos"].titulo}>
+      <Cabecera clave="resumen-ingresos" c={c} />
+      {d.grupos.length === 0 ? <Vacio c={c} que="ingresos" /> : (
+        <table className="rep-tbl">
+          <caption className="sr">Resumen de ingresos por concepto</caption>
+          <thead>
+            <tr><th scope="col">Código</th><th scope="col">Nombre</th><th scope="col" className="num">Cant.</th><th scope="col" className="num">Total Bs</th><th scope="col" className="num">Total $us</th></tr>
+          </thead>
+          {d.grupos.map((g) => (
+            <tbody key={g.grupo}>
+              <tr className="rep-grupo"><th scope="colgroup" colSpan={5}>{g.nombre}</th></tr>
+              {g.conceptos.map((k) => (
+                <tr key={k.codigo}><td>{k.codigo}</td><td className="cut">{k.nombre}</td><Numeros x={k} /></tr>
+              ))}
+              <tr className="rep-sub"><th scope="row" colSpan={2}>Subtotal {g.nombre}</th><Numeros x={g} fuerte /></tr>
+            </tbody>
+          ))}
+          <tfoot>
+            <tr className="rep-total"><th scope="row" colSpan={2}>Total general</th><Numeros x={d.total} fuerte /></tr>
+          </tfoot>
+        </table>
+      )}
+      <Pie c={c} />
+    </article>
+  );
+}
+
+// REP-03 y REP-04: Bs y $us siempre en columnas aparte; los saldos y totales salen de la base, por caja.
+export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingresos"; d: CajaReporte; c: Cab }) {
+  const usd = mostrarUsd(d);
+  const bob = d.cajas.find((k) => k.moneda === "BOB");
+  const dol = usd ? d.cajas.find((k) => k.moneda === "USD") : undefined;
+  const mon = (m: Pick<CajaReporte["movimientos"][number], "moneda">, v: number | null, en: "BOB" | "USD") => (m.moneda === en ? celda(v) : "");
+  const cols = 5 + (usd ? 4 : 2);
+  const fila = (etq: string, f: (k: CajaPeriodo) => number, fuerte = false) => (
+    <tr className={fuerte ? "rep-total" : undefined}>
+      <th scope="row">{etq}</th>
+      <td className="num">{fuerte ? <b>{dinero(bob ? f(bob) : 0)}</b> : dinero(bob ? f(bob) : 0)}</td>
+      {usd && <td className="num">{fuerte ? <b>{dinero(dol ? f(dol) : 0)}</b> : dinero(dol ? f(dol) : 0)}</td>}
+    </tr>
+  );
+  return (
+    <article className="rep-hoja rep-h" role="region" tabIndex={0} aria-label={REPORTES[clave].titulo}>
+      <Cabecera clave={clave} c={c}>
+        <dl className="rep-inicial">
+          <dt>Saldo inicial</dt>
+          <dd className="num">Bs {bob ? dinero(bob.saldo_inicial) : "0,00"}</dd>
+          {usd && <dd className="num">$us {dol ? dinero(dol.saldo_inicial) : "0,00"}</dd>}
+        </dl>
+      </Cabecera>
+      <table className="rep-tbl rep-mov">
+        <caption className="sr">Movimientos de caja del periodo</caption>
+        <thead>
+          <tr>
+            <th scope="col">Fecha y hora</th><th scope="col">Operación</th><th scope="col">Cliente</th><th scope="col">Detalle</th><th scope="col">N.º recibo</th>
+            <th scope="col" className="num">Ingreso Bs</th>{usd && <th scope="col" className="num">Ingreso $us</th>}
+            <th scope="col" className="num">Egreso Bs</th>{usd && <th scope="col" className="num">Egreso $us</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {d.movimientos.length === 0 && <tr><td className="vacio" colSpan={cols}>No hay movimientos entre el {formatearFecha(c.desde)} y el {formatearFecha(c.hasta)}.</td></tr>}
+          {d.movimientos.map((m, i) => (
+            <tr key={`${m.recibo}-${m.caja}-${i}`} className={m.anulado ? "void" : undefined}>
+              <td className="mono">{formatearFecha(m.fecha)} {m.hora}</td>
+              <td className="cut">{m.operacion}</td>
+              <td className="cut">{m.cliente}</td>
+              <td className="cut">{m.detalle}</td>
+              <td className="mono">{m.recibo}<Marca d={m} /></td>
+              <td className="num">{mon(m, m.ingreso, "BOB")}</td>{usd && <td className="num">{mon(m, m.ingreso, "USD")}</td>}
+              <td className="num">{mon(m, m.egreso, "BOB")}</td>{usd && <td className="num">{mon(m, m.egreso, "USD")}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <table className="rep-resumen">
+        <caption className="sr">Totales del periodo</caption>
+        <thead><tr><th scope="col"><span className="sr">Concepto</span></th><th scope="col" className="num">Efectivo Bs</th>{usd && <th scope="col" className="num">Dólares $us</th>}</tr></thead>
+        <tbody>
+          {fila("Saldo inicial", (k) => k.saldo_inicial)}
+          {fila("Total ingresos", (k) => k.ingresos)}
+          {fila("Total egresos", (k) => k.egresos)}
+          {d.cajas.some((k) => Number(k.anulaciones_previas) !== 0) && fila("Anulaciones de días anteriores", (k) => k.anulaciones_previas)}
+          {clave === "caja-ahorro" && fila("Total neto", (k) => k.neto)}
+          {fila(clave === "caja-ahorro" ? "Saldo final" : "Saldo en efectivo y total en dólares", (k) => k.saldo_final, true)}
+        </tbody>
+      </table>
+      <Pie c={c} />
+    </article>
+  );
+}

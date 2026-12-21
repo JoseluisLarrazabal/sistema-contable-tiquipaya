@@ -17,6 +17,7 @@ import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
 import { consultarIngreso, leerIngresos, registrarIngreso, type Ingreso } from "./acciones";
+import { imprimirComo } from "@/lib/imprimir";
 
 // precio en centavos (null si el concepto es de importe libre); libre: la persona escribe el importe.
 export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean };
@@ -293,7 +294,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       try {
         flushSync(() => setParaImprimir(r.recibos));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-        window.print();
+        imprimirComo("documento");
       } catch {
         setParaImprimir(null);
         setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");
