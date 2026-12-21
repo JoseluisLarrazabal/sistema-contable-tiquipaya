@@ -11,21 +11,22 @@ Escrito el 21-dic-2026 a las 13:45. Con este archivo, los planes que enlaza, Lin
 | Hito activo | Entrega completa de P1 el **28-dic**, sin recortes (CTO, 18-dic). Objetivo del CTO: implementarlo como fullstack senior, con potestad técnica, y consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo y fechas de terceros |
 | Avance | **102 de 164 puntos (62 %)** con los libros contables (PR #46). Contado en Linear el 21-dic |
-| Producción | Supabase `kdumwbowlnxkranahdtq`. Con el merge del PR #46 le toca la migración `20261231100000_libros`: son **30**. Comprobar con `db push --dry-run`. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | Dos ramas locales, **sin empujar**: obligaciones y tesorería (abajo) |
+| Producción | Supabase `kdumwbowlnxkranahdtq`. Tiene **30** migraciones, hasta `20261231100000_libros` (aplicada el 21-dic). Con el merge de esta rama le tocan dos más: `20261231200000_obligaciones` y `20261231200100_obligaciones_rpc`. Comprobar con `db push --dry-run`. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | Tres ramas: obligaciones, tesorería, y kardex y bitácora (abajo) |
 
 ### Ramas en curso
 
 | Rama y worktree | Estado al escribir esto | Qué falta |
 |---|---|---|
-| `feat/cxc-cxp-obligaciones` · `.claude/worktrees/obligaciones` · pila `sc-oblig` | Plan v2 con la crítica adversarial aplicada (`docs/plan-obligaciones.md`). Base de datos en construcción | PR 1, base de datos; PR 2, pantallas |
+| `feat/cxc-cxp-obligaciones` · `.claude/worktrees/obligaciones` · pila `sc-oblig` | **PR 1, base de datos: escrito y probado; en revisión.** El contrato de las funciones está en `docs/plan-obligaciones.md`, «Decisiones de la implementación» | PR 2: pantallas de Cuentas por cobrar y por pagar, y marcar cuentas en Configuración |
 | `feat/ahorro-cambio-bancos` · `.claude/worktrees/tesoreria` · pila `sc-tesoro` | AHO-01, FX-01 y BAN-01. Plan escrito (`docs/plan-ahorro-cambio-bancos.md`); código en construcción | Base de datos, pantallas, revisión, PR. Después, el «segundo paso» del plan, cuando obligaciones esté mergeada |
+| `feat/kardex-bitacora` · `.claude/worktrees/consultas` · pila `sc-consul` | KAR-01, KAR-02 y AUD-01, solo lectura. Plan en la rama (`docs/plan-kardex-bitacora.md`); código en construcción | Pantallas `/kardex` y `/configuracion/bitacora`, revisión y PR |
 
 - `supabase/config.jsonc` aparece modificado en esos worktrees por la pila local: **nunca se commitea**.
 - Obligaciones agrega una columna al libro, que es inmutable: tiene que estar en producción **antes de la primera operación real**.
 - Obligaciones exige plan de cuentas vigente: hay que activarlo antes del 28 (DEC-26).
-- Orden de las migraciones: libros `20261231100000`, obligaciones `20261231200000`, tesorería `20270101100000`. Obligaciones se mergea antes que tesorería.
-- Mientras las dos ramas vivan, tesorería no toca `registrar_egreso`, `imprimir_recibos`, `filas_ingresos` ni las funciones del asiento.
+- Orden de las migraciones: libros `20261231100000`, obligaciones `20261231200000`, tesorería `20270101100000`, kardex `20270102100000`. Si una rama se mergea antes que otra con fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha.
+- Mientras obligaciones y tesorería vivan, tesorería no toca `registrar_egreso`, `imprimir_recibos`, `filas_ingresos` ni las funciones del asiento.
 - Gates de cada una: `/code-review high`, `/ponytail-review`, seguridad y un Opus; con pantallas, también la revisión de UI.
 
 ### Después, en el orden del plan
@@ -36,8 +37,8 @@ Escrito el 21-dic-2026 a las 13:45. Con este archivo, los planes que enlaza, Lin
 | Inventario y ventas | INV-01 (SIS-16), AUX-04/05 (SIS-20) | |
 | Cuentas por cobrar y pagar | CXC-01/02 (SIS-50, 51), CXP-01/02 (SIS-52, 53) | En curso. Origen de los casos: [`fuentes/archivos-ceo-2026-12-20.md`](fuentes/archivos-ceo-2026-12-20.md) |
 | Contabilidad | CTB-03 (SIS-48) | CTB-03 usa las tablas de obligaciones para las deudas de la apertura. Cuando exista CTB-05, Sumas al 31-dic necesita poder excluir el asiento de cierre |
-| Kardex | KAR-01/02 (SIS-25, 54) | Con la lista de semanas no compradas de todos los vehículos |
-| Seguridad y operación | AUD-01, consulta con filtros (SIS-5); DEV-03, monitoreo de errores (SIS-43); CNT-01 (SIS-46) | La bitácora ya se escribe; falta la pantalla |
+| Kardex | KAR-01/02 (SIS-25, 54) | En curso. Con la lista de semanas no compradas de todos los vehículos |
+| Seguridad y operación | AUD-01, consulta con filtros (SIS-5); DEV-03, monitoreo de errores (SIS-43); CNT-01 (SIS-46) | La bitácora ya se escribe; la pantalla está en curso |
 | Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140). Pendiente también el pulido visual del arqueo |
 
 ### Esperando a otras personas
@@ -80,7 +81,7 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 ## Estado actual
 
 - **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos) y la impresión de recibos.
-- **Qué está solo en la base, sin pantalla en `main`:** la bitácora.
+- **Qué está solo en la base, sin pantalla en `main`:** la bitácora y, con esta rama, las cuentas por cobrar y por pagar.
 - Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523). Datos de demostración: `pnpm db:demo` (se niega a correr fuera de la base local).
 - El repo sigue **privado**. Hacerlo público es decisión del CTO.
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/`: ignoradas por git (credenciales del sistema viejo y datos personales). No moverlas al repo.
