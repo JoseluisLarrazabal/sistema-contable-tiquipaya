@@ -139,3 +139,21 @@ Migraciones `20261231200000_obligaciones.sql` (tablas, libro y motor) y `2026123
 - En una deuda en Bs, un asiento que no balancea es un error: no se fabrica una diferencia de cambio.
 - Orden de candados también en `insertar_asiento`: cajas antes que deudas.
 - Las respuestas idempotentes llevan `anulado`. «Los de hoy» muestra a la persona como pagador.
+
+## Diseño de las pantallas (PR 2, 21-dic-2026)
+
+Rama `feat/pantallas-obligaciones`. Sin mundo visual nuevo: mismas piezas que `/ahorros`, `/egresos` y `/kardex`.
+
+**Rutas**
+
+- `/cuentas`: pestañas «Por cobrar» y «Por pagar» en la URL (`?tipo=`), filtro por persona y estado también en la URL. Totales por moneda, nunca sumados. Entrada de menú «Cuentas» para CON y ADM.
+- `/cuentas/nueva`: primero el caso (los cinco de «Cómo nace una deuda»), después solo los campos de ese caso. Solo CON.
+- `/cuentas/[id]`: datos, cuotas, movimientos con recibo o asiento. Cobrar o Pagar, y Rendir o Condonar: solo CON y con saldo. Anular: CON el mismo día, ADM cualquier fecha; el efectivo con `AnularRecibos`, el asiento con `anular_asiento_obligacion`.
+- `/configuracion/deudas`: marcar y desmarcar cuentas; un formulario crea los dos conceptos (`deuda_entrada`, `deuda_salida`) con su regla de cuatro líneas a partir de las cuentas de ganancia y pérdida por diferencia de cambio.
+
+**Decisiones**
+
+- **Migración chica** `20270103100000_obligacion_por_clave.sql`: `obligacion_por_clave(p_clase, p_clave)`, espejo de `traspaso_por_clave`. Las otras pantallas de dinero preguntan por la clave tras un corte; sin esta función no se podría ofrecer «Descartar» con seguridad.
+- El enlace de la fila `deudas` de Configuración se cambia en la pantalla, no en la base: `estado_configuracion` es larga y redefinirla solo por una ruta no se justifica.
+- Cobros y pagos: la moneda de la caja decide los campos. Solo se ofrecen las cajas que la base admite (punto 14 y sin la caja de ahorro).
+- Todo importe viaja como texto decimal validado en centavos; la vista previa es informativa y el resultado lo da la base.
