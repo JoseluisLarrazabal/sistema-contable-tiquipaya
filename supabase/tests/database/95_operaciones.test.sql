@@ -845,7 +845,7 @@ select matches(pg_temp.err($$update app.plan_cuentas set vigente_desde = '2025-0
   '^P0001: hay operaciones desde el 2025-01-15', 'ni por SQL directo');
 select is((select count(*)::int from app.plan_cuentas where vigente_desde is not null and org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), 0, 'el plan sigue en borrador');
 select is(public.activar_plan((select id from app.plan_cuentas where codigo = 'v0' and org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), '2025-01-01'),
-  '{"reglas":[{"concepto":"OTRO","sentido":"entrada","moneda":null,"cuenta":"42"}],"cajas":[{"caja":"AHO","cuenta":"12"},{"caja":"IUS","cuenta":"15"}]}'::jsonb,
+  '{"reglas":[{"concepto":"OTRO","sentido":"entrada","moneda":null,"cuenta":"42"}],"cajas":[{"caja":"AHO","cuenta":"12"},{"caja":"IUS","cuenta":"15"}],"deudas":[]}'::jsonb,
   'activar_plan informa las reglas y cajas que no resuelven en el plan nuevo (incluida la caja cuya cuenta es de otra moneda)');
 select matches(pg_temp.err($$select pg_temp.ro('{"sentido":"entrada","caja":"ING","fecha":"2024-12-15","lineas":[{"concepto":"HOJA","importe":40}]}')$$),
   '^P0001: la fecha 2024-12-15 es anterior al primer plan de cuentas', 'con plan activo, una fecha anterior al primero no se admite');

@@ -7,7 +7,7 @@
 --   asiento_linea_validar, insertar_asiento, revertir_asiento (20261214100100_operaciones); asiento_verificar, crear_asiento (20261212100000_libro_contable);
 --   generar_asiento (20261223100000_reparto_fondos); anular_recibos (20261227100000_anulacion_arqueo); registrar_egreso (20261222100000_egresos);
 --   imprimir_recibos (20261228100000_ingresos); filas_ingresos e ingresos_json (20261229100000_reportes);
---   fijar_uso_concepto y concepto_uso_validar (20261224100000_nivelacion_frecuencias).
+--   fijar_uso_concepto, concepto_uso_validar y estado_configuracion (20261224100000_nivelacion_frecuencias); sin_resolver (20261223100000_reparto_fondos).
 
 -- ---------------------------------------------------------------- usos de concepto: deuda_entrada y deuda_salida
 -- Un concepto por uso (índice único existente). deuda_entrada = entra efectivo (cobro de una deuda, préstamo recibido); deuda_salida = sale
@@ -238,6 +238,24 @@ alter table app.obligacion enable always trigger inmutable_truncar;
 alter table app.obligacion_movimiento enable always trigger inmutable;
 alter table app.obligacion_movimiento enable always trigger inmutable_truncar;
 
+-- Ni una regla ni una retención escriben en una cuenta de deudas: su línea no tendría deuda y la operación quedaría pendiente.
+create function app.cuenta_deuda_reservada() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.cuenta_codigo is not null then
+    perform app.bloquear_plan_compartido(new.org_id); -- marcar_cuenta_deuda toma la clave exclusiva
+    if exists (select 1 from app.cuenta_deuda d where d.org_id = new.org_id and d.cuenta_codigo = new.cuenta_codigo) then
+      raise exception 'la cuenta % lleva el saldo por deuda: se mueve desde Cuentas por cobrar o por pagar, no con una regla ni con una retención', new.cuenta_codigo
+        using errcode = 'P0001';
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function app.cuenta_deuda_reservada() from public, anon, authenticated;
+create trigger regla_linea_cuenta_deuda before insert on app.regla_linea for each row execute function app.cuenta_deuda_reservada();
+create trigger operacion_retencion_cuenta_deuda before insert on app.operacion_retencion for each row execute function app.cuenta_deuda_reservada();
+
 -- ---------------------------------------------------------------- saldo: sale del mayor
 -- Bs y, en las deudas en USD, dólares. Suma de las líneas con obligacion_id (el origen suma, las aplicaciones y las reversiones restan).
 create function app.obligacion_saldo(p_org uuid, p_id uuid) returns table (bs numeric, me numeric)
@@ -450,22 +468,219 @@ create constraint trigger obligacion_verificar after insert on app.obligacion
 create constraint trigger obligacion_cuota_verificar after insert or update or delete on app.obligacion_cuota
   deferrable initially deferred for each row execute function app.obligacion_verificar();
 
--- ---------------------------------------------------------------- anular una operación de una deuda: el candado de la deuda
--- anular_recibos ya toma las deudas (antes de las series); esto cubre a cualquier otro camino que anule una operación.
-create function app.operacion_obligacion_bloquear() returns trigger
-language plpgsql security definer set search_path = ''
+-- ---------------------------------------------------------------- avisos de configuración: activar un plan y estado inicial
+-- Última versión: 20261223100000_reparto_fondos.sql. Se agrega 'deudas'.
+create or replace function app.sin_resolver(p_org uuid, p_plan uuid) returns jsonb
+language sql stable security definer set search_path = ''
 as $$
+  select jsonb_build_object(
+    'reglas', coalesce((
+      select jsonb_agg(jsonb_build_object('concepto', k.codigo, 'sentido', r.sentido, 'moneda', r.moneda, 'cuenta', l.cuenta_codigo)
+                       order by k.codigo, r.sentido, r.moneda, l.cuenta_codigo)
+      from app.regla_contable r
+      join app.concepto k on k.org_id = r.org_id and k.id = r.concepto_id
+      join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
+      where r.org_id = p_org and l.cuenta_codigo is not null and r.reemplazada_en is null
+        and r.vigente_desde = (select max(q.vigente_desde) from app.regla_contable q
+                               where q.org_id = r.org_id and q.concepto_id = r.concepto_id and q.sentido = r.sentido and q.reemplazada_en is null
+                                 and q.moneda is not distinct from r.moneda)
+        and not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = l.cuenta_codigo
+                        and c.imputable and c.activa)), '[]'::jsonb),
+    'cajas', coalesce((
+      select jsonb_agg(jsonb_build_object('caja', k.codigo, 'cuenta', k.cuenta_codigo) order by k.codigo)
+      from app.caja k
+      where k.org_id = p_org
+        and not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = k.cuenta_codigo
+                        and c.imputable and c.activa and c.moneda = k.moneda)), '[]'::jsonb),
+    -- Cuentas de deuda que el plan no tiene, o no sirven, o cambian la moneda de sus deudas: desde ahí no se cobran ni se pagan.
+    'deudas', coalesce((
+      select jsonb_agg(jsonb_build_object('cuenta', d.cuenta_codigo, 'tipo', d.tipo) order by d.cuenta_codigo)
+      from app.cuenta_deuda d
+      where d.org_id = p_org
+        and not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = d.cuenta_codigo
+                        and c.imputable and c.activa
+                        and not exists (select 1 from app.obligacion o where o.org_id = p_org and o.cuenta_codigo = d.cuenta_codigo and o.moneda <> c.moneda))),
+      '[]'::jsonb));
+$$;
+
+-- Última versión: 20261224100000_nivelacion_frecuencias.sql. Se agrega la fila de las deudas.
+create or replace function public.estado_configuracion()
+returns table (clave text, titulo text, ok boolean, aviso boolean, detalle text, ruta text)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_hoy date;
+  v_n int;
+  v_a int;
+  v_b int;
+  v_c int;
+  v_d int;
+  v_m int;
+  v_txt text;
+  v_plan uuid;
+  v_pest text;
+  v_pmes int;
+  v_prob text[];
+  v_rep text;
+  v_listo boolean;
+  v_hay boolean;
+  v_nrep int;
+  s record;
+  kc app.concepto;
+  fc app.centro_costo;
 begin
-  if new.revierte_a is not null then
-    perform 1 from app.obligacion d
-    where d.org_id = new.org_id and d.id in (select m.obligacion_id from app.obligacion_movimiento m where m.org_id = new.org_id and m.operacion_id = new.revierte_a)
-    order by d.id for update;
+  perform app.exigir_rol('ADM', 'CON');
+  v_hoy := app.hoy();
+
+  -- Gestión abierta que cubre hoy y, dentro de ella, un periodo abierto que contenga hoy (cobrar exige el periodo, no solo la gestión).
+  select g.anio::text, p.estado::text, p.mes into v_txt, v_pest, v_pmes
+  from app.gestion g left join app.periodo p on p.org_id = g.org_id and p.gestion_id = g.id and v_hoy between p.fecha_inicio and p.fecha_fin
+  where g.org_id = v_org and g.estado = 'abierto' and v_hoy between g.fecha_inicio and g.fecha_fin;
+  clave := 'gestion'; titulo := 'Gestión contable abierta'; ruta := '/configuracion/gestion'; aviso := false;
+  ok := v_txt is not null and v_pest = 'abierto';
+  detalle := case when v_txt is null then 'No hay una gestión abierta que cubra hoy.'
+                  when v_pest is distinct from 'abierto' then 'El periodo de hoy (' || lpad(coalesce(v_pmes, 0)::text, 2, '0') || '/' || v_txt || ') '
+                       || case v_pest when 'cerrado' then 'está cerrado: Administración debe reabrirlo para poder cobrar.'
+                                      when 'en_revision' then 'está en revisión: devuélvelo a abierto para poder cobrar.'
+                                      else 'no existe: revisa la gestión.' end
+                  else 'Gestión ' || v_txt || ' abierta, con el periodo de hoy abierto.' end;
+  return next;
+
+  -- Plan de cuentas que rige hoy.
+  select p.codigo, p.id into v_txt, v_plan from app.plan_cuentas p
+  where p.org_id = v_org and p.vigente_desde <= v_hoy order by p.vigente_desde desc limit 1;
+  clave := 'plan'; titulo := 'Plan de cuentas activo'; ruta := '/configuracion/plan'; aviso := false;
+  ok := v_txt is not null;
+  detalle := case when ok then 'Plan «' || v_txt || '» vigente.' else 'Ningún plan de cuentas está activo.' end;
+  return next;
+
+  -- Series con número inicial confirmado: existir en app.serie ya significa que alguien lo fijó con configurar_serie.
+  for s in select * from (values ('HR', 'hojas de ruta'), ('AH', 'ahorro'), ('MV', 'materiales y otros cobros'), ('EG', 'egresos')) t (codigo, uso) loop
+    select e.ultimo into v_n from app.serie e where e.org_id = v_org and e.codigo = s.codigo;
+    clave := 'serie_' || lower(s.codigo); titulo := 'Serie ' || s.codigo || ' (' || s.uso || ')'; ruta := '/configuracion/series'; aviso := false;
+    ok := v_n is not null;
+    detalle := case when ok then 'El próximo recibo será el N.º ' || (v_n + 1) || '.' else 'Falta fijar el número inicial.' end;
+    return next;
+  end loop;
+
+  -- Cajas: ingresos y ahorro en Bs son las que usa la ventanilla. Aviso: una caja cuya cuenta no sirve en el plan vigente.
+  select count(*) filter (where c.tipo = 'ingresos' and c.moneda = 'BOB'),
+         count(*) filter (where c.tipo = 'ahorro' and c.moneda = 'BOB'),
+         count(*)
+    into v_a, v_b, v_n from app.caja c where c.org_id = v_org;
+  -- Cuenta ausente o no imputable en el plan vigente (v_c) y cuenta en otra moneda que la caja (v_m).
+  select count(*) filter (where not exists (select 1 from app.cuenta u where u.org_id = v_org and u.plan_id = v_plan and u.codigo = c.cuenta_codigo and u.imputable and u.activa)),
+         count(*) filter (where exists (select 1 from app.cuenta u where u.org_id = v_org and u.plan_id = v_plan and u.codigo = c.cuenta_codigo and u.moneda <> c.moneda))
+    into v_c, v_m from app.caja c where c.org_id = v_org and v_plan is not null;
+  clave := 'cajas'; titulo := 'Cajas de ingresos y de ahorro (Bs)'; ruta := '/configuracion/cajas';
+  ok := v_a > 0 and v_b > 0;
+  aviso := ok and (v_c > 0 or v_m > 0);
+  detalle := case when not ok then 'Faltan: ' || concat_ws(' y ', case when v_a = 0 then 'caja de ingresos en Bs' end, case when v_b = 0 then 'caja de ahorro en Bs' end) || '.'
+                  when aviso then concat_ws(' ', case when v_c > 0 then v_c || ' caja(s) usan una cuenta que no existe o no es imputable en el plan vigente.' end,
+                                                 case when v_m > 0 then v_m || ' caja(s) usan una cuenta de otra moneda que la caja.' end)
+                  else v_n || ' caja(s) configuradas.' end;
+  return next;
+
+  select count(*) into v_n from app.centro_costo f where f.org_id = v_org and f.vigente_desde <= v_hoy and (f.vigente_hasta is null or f.vigente_hasta >= v_hoy);
+  clave := 'fondos'; titulo := 'Fondos'; ruta := '/configuracion/fondos'; aviso := false;
+  ok := v_n > 0;
+  detalle := case when ok then v_n || ' fondo(s) vigentes.' else 'No hay fondos vigentes.' end;
+  return next;
+
+  select count(*) into v_n from app.linea l where l.org_id = v_org;
+  clave := 'lineas'; titulo := 'Líneas'; ruta := '/configuracion/lineas'; aviso := false;
+  ok := v_n > 0;
+  detalle := case when ok then v_n || ' línea(s).' else 'No hay líneas registradas.' end;
+  return next;
+
+  -- Conceptos activos: cada uno necesita regla contable vigente del sentido que usa (cobros: entrada; egresos: salida)
+  -- y, si no es de importe libre, tarifa vigente. El sentido solo se exige a las naturalezas que lo fijan.
+  select count(*),
+         count(*) filter (where not exists (select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy)),
+         count(*) filter (where not k.importe_libre and not exists (select 1 from app.tarifa t where t.org_id = k.org_id and t.concepto_id = k.id and t.vigente_desde <= v_hoy)),
+         count(*) filter (where exists (select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy)
+                            and not exists (select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = k.org_id and r.concepto_id = k.id and r.vigente_desde <= v_hoy
+                                              and r.sentido = case when k.naturaleza = 'egreso' then 'salida' else 'entrada' end)
+                            and k.naturaleza in ('ingreso_libre', 'ingreso_restringido', 'material', 'cobro_cxc', 'aporte_patrimonial', 'ahorro', 'egreso'))
+    into v_n, v_a, v_b, v_d from app.concepto k where k.org_id = v_org and k.activo;
+  clave := 'conceptos'; titulo := 'Conceptos con regla contable y tarifa'; ruta := '/configuracion/conceptos'; aviso := false;
+  ok := v_n > 0 and v_a = 0 and v_b = 0 and v_d = 0;
+  select count(*) into v_nrep from app.concepto k where k.org_id = v_org and k.activo and app.reparto_no_suma(v_org, k.id, v_hoy) is not null;
+  aviso := ok and v_nrep > 0;
+  detalle := case when v_n = 0 then 'No hay conceptos activos.'
+                  when ok then v_n || ' concepto(s) activos, todos con regla' || (case when exists (select 1 from app.concepto z where z.org_id = v_org and z.activo and not z.importe_libre) then ' y tarifa' else '' end) || '.'
+                       || case when aviso then ' Aviso: ' || v_nrep || ' con un reparto por fondo que no suma la tarifa vigente (sus cobros quedan pendientes).' else '' end
+                  else concat_ws(' · ', case when v_a > 0 then v_a || ' sin regla vigente' end,
+                                        case when v_d > 0 then v_d || ' con regla del sentido contrario (los cobros usan «entrada»; los egresos, «salida»)' end,
+                                        case when v_b > 0 then v_b || ' sin tarifa vigente' end) || '.' end;
+  return next;
+
+  -- Concepto de la hoja y del ahorro: lo que cobrar_hojas exige de ellos. AUX es el rol de la ventanilla: la hoja debe estar habilitada para AUX;
+  -- el ahorro no (cobrar_hojas exime a AUX de su habilitación: solo ahorra dentro del cobro, y el constraint concepto_aux_solo_venta lo prohíbe).
+  for s in select * from (values ('hoja', 'Concepto de la hoja de ruta (uso «hoja»)', null), ('ahorro', 'Concepto del ahorro (uso «ahorro»)', null),
+                                 ('nivelacion', 'Concepto de la nivelación (uso «nivelacion»)', null),
+                                 ('frecuencia_semanal', 'Concepto de la frecuencia semanal (uso «frecuencia_semanal»)', 'radio_movil'),
+                                 ('frecuencia_anual', 'Concepto de la frecuencia anual (uso «frecuencia_anual»)', 'volqueta')) t (uso, tit, modalidad) loop
+    select * into kc from app.concepto z where z.org_id = v_org and z.uso = s.uso and z.activo;
+    clave := 'uso_' || s.uso; titulo := s.tit; ruta := '/configuracion/conceptos'; aviso := false;
+    v_prob := array[]::text[];
+    if found then
+      if s.uso <> 'ahorro' and not ('AUX'::app.rol = any (kc.roles_habilitados)) then
+        v_prob := v_prob || 'no está habilitado para la ventanilla (AUX): habilítalo en el concepto'::text;
+      end if;
+      if kc.centro_costo_id is not null then
+        select * into fc from app.centro_costo z where z.org_id = v_org and z.id = kc.centro_costo_id;
+        if fc.vigente_desde > v_hoy or fc.vigente_hasta < v_hoy then
+          v_prob := v_prob || ('su fondo por defecto ' || fc.codigo || ' no está vigente hoy (rige del ' || to_char(fc.vigente_desde, 'DD/MM/YYYY')
+                     || coalesce(' al ' || to_char(fc.vigente_hasta, 'DD/MM/YYYY'), ' en adelante') || '): elige otro fondo en el concepto o crea uno vigente');
+        end if;
+      end if;
+      if s.uso <> 'ahorro' and not exists (select 1 from app.tarifa t where t.org_id = v_org and t.concepto_id = kc.id and t.vigente_desde <= v_hoy) then
+        v_prob := v_prob || 'no tiene una tarifa vigente: créala en el concepto'::text;
+      end if;
+      if not exists (select 1 from app.regla_contable r where r.reemplazada_en is null and r.org_id = v_org and r.concepto_id = kc.id and r.sentido = 'entrada'
+                       and r.vigente_desde <= v_hoy and (r.moneda is null or r.moneda = 'BOB')) then
+        v_prob := v_prob || 'no tiene una regla contable de entrada vigente en Bs: créala en el concepto'::text;
+      end if;
+    end if;
+    v_listo := kc.id is not null and cardinality(v_prob) = 0;
+    -- Frecuencias: solo hacen falta si hay vehículos de esa modalidad; sin concepto listo es un aviso, no un bloqueo.
+    v_hay := s.modalidad is not null and exists (select 1 from app.vehiculo ve where ve.org_id = v_org and ve.modalidad = s.modalidad and ve.baja_fecha is null);
+    ok := v_listo or s.modalidad is not null;
+    v_rep := case when kc.id is not null then app.reparto_no_suma(v_org, kc.id, v_hoy) end;
+    aviso := (v_listo and v_rep is not null) or (not v_listo and v_hay);
+    detalle := case when not v_listo and s.modalidad is not null and not v_hay then 'No hay vehículos de esta modalidad: no hace falta.'
+                    when not v_listo and s.modalidad is not null and kc.id is null then 'Aviso: hay vehículos de esta modalidad y ningún concepto activo tiene este uso.'
+                    when not v_listo and s.modalidad is not null then 'Aviso: hay vehículos de esta modalidad y el concepto ' || kc.codigo || ' ' || array_to_string(v_prob, '; y ') || '.'
+                    when kc.id is null then 'Ningún concepto activo tiene este uso.'
+                    when aviso then 'Concepto ' || kc.codigo || '. Aviso: ' || v_rep || ' (los cobros quedan pendientes hasta corregir la regla).'
+                    when ok then 'Concepto ' || kc.codigo || '.'
+                    else 'El concepto ' || kc.codigo || ' ' || array_to_string(v_prob, '; y ') || '.' end;
+    return next;
+  end loop;
+
+  -- Usuarios: hace falta al menos un ADM y un AUX; sin CON es solo aviso.
+  select count(*) filter (where u.rol = 'ADM'), count(*) filter (where u.rol = 'CON'), count(*) filter (where u.rol = 'AUX')
+    into v_a, v_b, v_c from app.usuario_rol u where u.org_id = v_org and u.activo;
+  clave := 'usuarios'; titulo := 'Usuarios con rol'; ruta := '/configuracion/usuarios';
+  ok := v_a > 0 and v_c > 0;
+  aviso := ok and v_b = 0;
+  detalle := 'ADM ' || v_a || ' · CON ' || v_b || ' · AUX ' || v_c || case when not ok then '. Hace falta al menos un ADM y un AUX.' when aviso then '. Sin usuario de Contabilidad.' else '.' end;
+  return next;
+
+  -- Deudas (opcional): solo aparece si algo de ellas está configurado; avisa si quedó a medias.
+  select count(*) into v_a from app.concepto k where k.org_id = v_org and k.activo and k.uso in ('deuda_entrada', 'deuda_salida');
+  select count(*) into v_b from app.cuenta_deuda d where d.org_id = v_org;
+  if v_a > 0 or v_b > 0 then
+    clave := 'deudas'; titulo := 'Cuentas por cobrar y por pagar'; ruta := case when v_b = 0 then '/configuracion/plan' else '/configuracion/conceptos' end;
+    ok := true; aviso := v_a < 2 or v_b = 0;
+    detalle := case when v_b = 0 then 'Aviso: hay un concepto de deudas y ninguna cuenta marcada como cuenta de deudas.'
+                    when v_a < 2 then 'Aviso: hay cuentas de deudas y falta un concepto activo con uso «deuda_entrada» o «deuda_salida».'
+                    else v_b || ' cuenta(s) de deudas y sus dos conceptos.' end;
+    return next;
   end if;
-  return new;
 end $$;
-revoke execute on function app.operacion_obligacion_bloquear() from public, anon, authenticated;
--- Después de operacion_validar (que toma las cajas): el nombre ordena los triggers.
-create trigger operacion_validar_obligacion before insert on app.operacion for each row execute function app.operacion_obligacion_bloquear();
 
 -- ---------------------------------------------------------------- RLS
 -- ADM y CON leen; AUX no entra (la deuda es de tesorería). Se escribe solo por las RPC.
@@ -669,9 +884,6 @@ begin
   where c.org_id = v_org and c.id in (select (x ->> 'cuenta_id')::uuid from jsonb_array_elements(p_lineas) x) for share;
   perform 1 from app.centro_costo f
   where f.org_id = v_org and f.id in (select (x ->> 'centro_costo_id')::uuid from jsonb_array_elements(p_lineas) x) for share;
-  -- Las deudas, por id y antes de las series (plan de obligaciones, punto 20): el saldo que se valida al COMMIT no cambia debajo.
-  perform 1 from app.obligacion d
-  where d.org_id = v_org and d.id in (select (x ->> 'obligacion_id')::uuid from jsonb_array_elements(p_lineas) x) order by d.id for update;
   -- Sin operación, la validación de la línea lee las cajas de sus cuentas (FOR SHARE): se toman aquí, antes de la serie AS,
   -- porque registrar y anular retienen la caja (FOR UPDATE) y piden la serie después; al revés sería un deadlock.
   if p_operacion_id is null then
@@ -680,6 +892,9 @@ begin
       where c.org_id = v_org and c.id in (select (x ->> 'cuenta_id')::uuid from jsonb_array_elements(p_lineas) x))
     order by k.id for share;
   end if;
+  -- Las deudas, por id: después de las cajas y antes de las series (plan de obligaciones, punto 20), como el cobro. Al revés sería un deadlock.
+  perform 1 from app.obligacion d
+  where d.org_id = v_org and d.id in (select (x ->> 'obligacion_id')::uuid from jsonb_array_elements(p_lineas) x) order by d.id for update;
 
   insert into app.serie (org_id, codigo, nombre) values (v_org, 'AS', 'Asientos') on conflict (org_id, codigo) do nothing;
   insert into app.asiento (org_id, numero, fecha, tipo, glosa, revierte_a, operacion_id)
@@ -895,7 +1110,7 @@ begin
     if p_m.importe > v_s.me then
       raise exception 'el importe (USD %) supera el saldo de la deuda % (USD %)', p_m.importe, p_d.codigo, v_s.me using errcode = 'P0001';
     end if;
-    v_bs := case when p_m.importe = v_s.me then v_s.bs else round(v_s.bs * p_m.importe / v_s.me, 2) end;
+    v_bs := round(v_s.bs * p_m.importe / v_s.me, 2); -- el último pago (importe = saldo) da exactamente lo que queda en Bs
   end if;
   if v_bs <= 0 then
     raise exception 'el importe es demasiado pequeño: no baja la deuda % ni un centavo de boliviano', p_d.codigo using errcode = 'P0001';
@@ -1076,6 +1291,10 @@ begin
     if v_om.id is not null then
       select coalesce(sum((x ->> 'debe')::numeric - (x ->> 'haber')::numeric), 0) into v_falta from unnest(v_res) x;
       if v_falta <> 0 then
+        if v_d.moneda = 'BOB' then
+          raise exception 'la regla no balancea: el efectivo y la deuda % difieren en Bs % y en bolivianos no hay diferencia de cambio', v_d.codigo, abs(v_falta)
+            using errcode = 'P0001';
+        end if;
         v_dl := null;
         foreach v_rl in array v_difs loop
           if v_rl.lado = (case when v_falta > 0 then 'haber' else 'debe' end) then
@@ -1381,7 +1600,9 @@ begin
   if not found then
     raise exception 'concepto % no encontrado', p_datos ->> 'concepto' using errcode = 'P0002';
   end if;
-  if v_conc.uso is not null then
+  -- También sin el uso: su regla pide una deuda y el egreso quedaría pendiente para siempre.
+  if v_conc.uso is not null or exists (select 1 from app.regla_contable r join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
+       where r.org_id = v_org and r.concepto_id = v_conc.id and r.reemplazada_en is null and l.importe = 'obligacion') then
     raise exception 'el concepto % es de deudas: se paga desde Cuentas por pagar', v_conc.codigo using errcode = 'P0001', hint = 'recargar';
   end if;
   if v_conc.naturaleza <> 'egreso' then
@@ -1453,9 +1674,11 @@ begin
              and (o.revierte_a is not null or not (o.serie in ('HR', 'AH', 'EG')
                   -- Las series son libres (las fija cada concepto): lo que da formato es el concepto. Cobros de ingreso (los mismos que registrar_ingreso admite) y nivelación o frecuencias.
                   or (o.sentido = 'entrada' and o.caja_destino_id is null and exists (
+                        select 1 from app.obligacion_movimiento m where m.org_id = o.org_id and m.operacion_id = o.id))
+                  or (o.sentido = 'entrada' and o.caja_destino_id is null and exists (
                         select 1 from app.operacion_linea l join app.concepto k on k.org_id = l.org_id and k.id = l.concepto_id
                         where l.org_id = o.org_id and l.operacion_id = o.id and l.n = 1
-                          and (k.uso in ('nivelacion', 'frecuencia_semanal', 'frecuencia_anual', 'deuda_entrada')
+                          and (k.uso in ('nivelacion', 'frecuencia_semanal', 'frecuencia_anual')
                                or (k.uso is null and k.naturaleza in ('ingreso_libre', 'ingreso_restringido', 'pasivo_tercero', 'garantia', 'aporte_patrimonial')))))))) then
     raise exception 'este recibo aún no tiene formato' using errcode = 'P0001';
   end if;
@@ -1536,7 +1759,8 @@ returns table (grupo text, concepto_id uuid, codigo text, nombre text, fecha dat
                cantidad numeric, bs numeric, usd numeric, anulado boolean, anula text)
 language sql stable set search_path = ''
 as $$
-  select case when k.uso = 'deuda_entrada' then 'deudas'
+  -- Es de deudas por lo que pasó (tiene movimiento; la anulación, el de su original), no por el uso que el concepto tenga hoy.
+  select case when exists (select 1 from app.obligacion_movimiento m where m.org_id = o.org_id and m.operacion_id = coalesce(o.revierte_a, o.id)) then 'deudas'
               else case k.naturaleza when 'ingreso_libre' then 'servicios' when 'ingreso_restringido' then 'servicios' when 'cobro_cxc' then 'servicios'
                      when 'material' then 'materiales' else 'otras' end end,
          k.id, k.codigo, k.nombre, o.fecha, o.created_at, app.recibo_texto(o.serie, o.numero), p.nombre,

@@ -8,6 +8,7 @@
 #  (e) un cobro contra la anulación del origen, en los dos órdenes: con el pago vivo el origen no se anula; con el origen anulado no se cobra
 #  (f) dos rendiciones de la misma deuda: pasa una, la otra recibe «lo de más es un egreso aparte»
 #  (g) un cobro contra el cierre del periodo, en los dos órdenes
+#  (h) un asiento manual con la deuda y la caja (se rechazará) contra quien tiene la caja y va por la deuda, como un cobro: caja antes que deuda, sin deadlock
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=dddddddd-0000-0000-0000-0000000000d1
@@ -219,6 +220,22 @@ wait
 comprobar "(g2) el cobro se rechaza con el periodo cerrado" "ok fail" "$(cat "$OUT/g3.res") $(cat "$OUT/g4.res")"
 grep -q 'en_revision' "$OUT/g4.err" && ok "(g2) con el motivo del periodo" || fallo "(g2) mensaje inesperado: $(cat "$OUT/g4.err")"
 comprobar "(g2) la deuda sigue en 90" "90.00" "$(saldo_bs "$D8")"
+
+# ---------------------------------------------------------------- (h) asiento manual contra el orden caja -> deuda
+# La sesión hh repite el orden de un cobro (caja, pausa, deuda). Si el asiento toma la deuda antes que la caja, se cruzan.
+q -c "begin; $(jwt $ADM) select public.cambiar_estado_periodo((select id from app.periodo where org_id='$ORG' and '$HOY' between fecha_inicio and fecha_fin), 'abierto'); commit;" >/dev/null
+D9=$(deuda_sin 100 USD "deuda h" '{"tc":6.96}')
+asiento_h="begin; $(jwt $ADM) select app.crear_asiento('$HOY', 'ajuste', 'asiento h', jsonb_build_array(
+  jsonb_build_object('cuenta','15','haber',69.60,'importe_me',10,'tc',6.96,'persona_id','$PER','obligacion_id','$D9'),
+  jsonb_build_object('cuenta','13','debe',69.60,'importe_me',10,'tc',6.96))); commit;"
+sesion hh "begin; select 1 from app.caja where org_id = '$ORG' and codigo = 'IUS' for update; select pg_sleep(3); select 1 from app.obligacion where id = '$D9' for update; commit;"
+esperar_sleep "codigo = 'IUS' for update"
+sesion h1 "$asiento_h"
+esperar_bloqueo "asiento h" && ok "(h) el asiento espera la caja" || fallo "(h) el asiento no esperó"
+wait
+comprobar "(h) pasa el cobro y el asiento llega hasta la validación" "ok fail" "$(cat "$OUT/hh.res") $(cat "$OUT/h1.res")"
+grep -q 'solo recibe líneas de una operación' "$OUT/h1.err" && ok "(h) con el motivo de la caja, no por un cruce de candados" || fallo "(h) mensaje inesperado: $(cat "$OUT/h1.err")"
+grep -qi deadlock "$OUT"/h*.err && fallo "(h) hubo deadlock" || ok "(h) sin deadlock"
 
 # ---------------------------------------------------------------- final
 comprobar "(final) sin operaciones pendientes de asiento" 0 "$(q -c "select count(*) from app.operacion o where o.org_id='$ORG' and not exists (select 1 from app.asiento a where a.org_id = o.org_id and a.operacion_id = o.id)")"

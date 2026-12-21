@@ -156,13 +156,15 @@ begin
 end $$;
 revoke execute on function app.obl_serie(uuid, text) from public, anon, authenticated;
 
--- La respuesta de una orden depende solo de lo que quedó registrado, no del saldo de hoy: repetir la clave devuelve lo mismo.
+-- La respuesta de una orden depende solo de lo que quedó registrado, no del saldo de hoy: repetir la clave devuelve lo mismo, salvo «anulado».
 create or replace function app.obl_respuesta(p_org uuid, p_mov uuid) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object('obligacion_id', d.id, 'codigo', d.codigo, 'movimiento_id', m.id, 'clase', m.clase, 'importe', m.importe,
            'moneda', d.moneda, 'operacion_id', o.id, 'serie', o.serie, 'numero', o.numero, 'asiento_id', coalesce(m.asiento_id, a.id),
-           'asiento_numero', coalesce(a2.numero, a.numero))
+           'asiento_numero', coalesce(a2.numero, a.numero),
+           'anulado', exists (select 1 from app.operacion x where x.org_id = m.org_id and x.revierte_a = m.operacion_id)
+                      or exists (select 1 from app.asiento x where x.org_id = m.org_id and x.revierte_a = m.asiento_id))
   from app.obligacion_movimiento m
   join app.obligacion d on d.org_id = m.org_id and d.id = m.obligacion_id
   left join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
@@ -313,6 +315,15 @@ begin
   if app.cuenta_con_lineas(v_org, p_cuenta) then
     raise exception 'la cuenta % ya tiene líneas en el libro sin deuda: no se marca', p_cuenta using errcode = 'P0001';
   end if;
+  -- Una regla viva (la de hoy o una programada) o una retención ya registrada escribirían en ella sin deuda.
+  if exists (select 1 from app.regla_contable q join app.regla_linea l on l.org_id = q.org_id and l.regla_id = q.id
+             where q.org_id = v_org and l.cuenta_codigo = p_cuenta and q.reemplazada_en is null
+               and app.regla_sin_sucesora(q.org_id, q.concepto_id, q.sentido, q.moneda, q.vigente_desde, app.hoy(v_org))) then
+    raise exception 'la cuenta % la usa una regla contable: cambia la regla antes de marcarla', p_cuenta using errcode = 'P0001';
+  end if;
+  if exists (select 1 from app.operacion_retencion x where x.org_id = v_org and x.cuenta_codigo = p_cuenta) then
+    raise exception 'la cuenta % la usa una retención: no se marca', p_cuenta using errcode = 'P0001';
+  end if;
   insert into app.cuenta_deuda (org_id, cuenta_codigo, tipo) values (v_org, p_cuenta, p_tipo) returning id into v_id;
   return v_id;
 end $$;
@@ -345,7 +356,7 @@ create or replace view public.v_cuentas_deuda with (security_invoker = true) as
                      order by p.vigente_desde desc limit 1);
 
 -- ---------------------------------------------------------------- crear una deuda con efectivo
--- p_datos: {tipo, persona_id, vehiculo_id?, cuenta, caja, importe, fecha?, tc?, tasa_pactada?, descripcion, respaldo?, vencimiento? | cuotas?}.
+-- p_datos: {tipo, persona_id, vehiculo_id?, cuenta, caja, importe, tc?, tasa_pactada?, descripcion, respaldo?, vencimiento? | cuotas?}. La fecha es siempre hoy: mueve la caja.
 -- cobrar = préstamo o anticipo entregado (sale de la caja, concepto con uso deuda_salida); pagar = préstamo recibido (entra, uso deuda_entrada).
 -- La moneda de la deuda es la de la caja; en USD exige tc (la tasa contable del día).
 -- Devuelve {obligacion_id, codigo, movimiento_id, clase, importe, moneda, operacion_id, serie, numero, asiento_id, asiento_numero}.
@@ -360,7 +371,6 @@ declare
   v_cuenta text;
   v_caja app.caja;
   v_importe numeric;
-  v_fecha date;
   v_hoy date;
   v_tc numeric;
   v_tasa numeric;
@@ -381,7 +391,7 @@ declare
   v_msg text;
 begin
   perform app.exigir_rol('CON');
-  perform app.obl_claves(p_datos, array['tipo', 'persona_id', 'vehiculo_id', 'cuenta', 'caja', 'importe', 'fecha', 'tc', 'tasa_pactada', 'descripcion',
+  perform app.obl_claves(p_datos, array['tipo', 'persona_id', 'vehiculo_id', 'cuenta', 'caja', 'importe', 'tc', 'tasa_pactada', 'descripcion',
                                         'respaldo', 'vencimiento', 'cuotas'], 'la deuda');
   v_tipo := p_datos ->> 'tipo';
   if jsonb_typeof(p_datos -> 'tipo') is distinct from 'string' or v_tipo not in ('cobrar', 'pagar') then
@@ -397,7 +407,6 @@ begin
   if v_importe is null or v_importe < 0.10 then
     raise exception 'el importe mínimo es 0,10: el comprobante no podría escribirlo en letras' using errcode = 'P0001';
   end if;
-  v_fecha := app.obl_fecha(p_datos -> 'fecha', 'fecha');
   v_tc := app.num_json(p_datos -> 'tc', 'tc', 6);
   v_tasa := app.num_json(p_datos -> 'tasa_pactada', 'tasa_pactada', 6);
   v_desc := app.obl_texto(p_datos -> 'descripcion', 'la descripción', 500, true);
@@ -414,12 +423,8 @@ begin
   -- 1) plan (compartido) 2) periodo 3) caja
   perform app.bloquear_plan_compartido(v_org);
   v_hoy := app.hoy(v_org);
-  v_fecha := coalesce(v_fecha, v_hoy);
-  v_tc := app.obl_tasa(v_org, v_fecha, v_tc);
-  if v_fecha > v_hoy then
-    raise exception 'la fecha % es futura', v_fecha using errcode = 'P0001';
-  end if;
-  perform app.exigir_periodo_abierto(v_org, v_fecha);
+  v_tc := app.obl_tasa(v_org, v_hoy, v_tc);
+  perform app.exigir_periodo_abierto(v_org, v_hoy);
   select * into v_caja from app.caja k where k.org_id = v_org and k.codigo = p_datos ->> 'caja';
   if not found then
     raise exception 'caja % no encontrada', p_datos ->> 'caja' using errcode = 'P0002';
@@ -450,7 +455,7 @@ begin
   end if;
 
   -- 5) operación sin contabilizar (toma persona, fondos y la serie del recibo); 6) la deuda (serie CXC/CXP); 7) movimiento; 8) asiento
-  v_op := jsonb_build_object('idempotency_key', v_key, 'sentido', v_sentido, 'caja', v_caja.codigo, 'fecha', v_fecha, 'persona_id', v_pers,
+  v_op := jsonb_build_object('idempotency_key', v_key, 'sentido', v_sentido, 'caja', v_caja.codigo, 'fecha', v_hoy, 'persona_id', v_pers,
                              'lineas', jsonb_build_array(jsonb_build_object('concepto', v_conc.codigo, 'cantidad', 1, 'importe', v_importe)));
   if v_veh is not null then
     v_op := v_op || jsonb_build_object('vehiculo_id', v_veh);
@@ -462,7 +467,7 @@ begin
 
   v_serie := app.obl_serie(v_org, v_tipo);
   insert into app.obligacion (org_id, tipo, serie, numero, persona_id, vehiculo_id, cuenta_codigo, moneda, importe, tasa_pactada, fecha, descripcion, respaldo)
-  values (v_org, v_tipo, v_serie, app.siguiente_numero(v_serie), v_pers, v_veh, v_cuenta, v_caja.moneda, v_importe, v_tasa, v_fecha, v_desc, v_resp)
+  values (v_org, v_tipo, v_serie, app.siguiente_numero(v_serie), v_pers, v_veh, v_cuenta, v_caja.moneda, v_importe, v_tasa, v_hoy, v_desc, v_resp)
   returning id into v_id;
   insert into app.obligacion_cuota (org_id, obligacion_id, n, vencimiento, importe)
   select v_org, v_id, x.n, x.vencimiento, x.importe from jsonb_to_recordset(v_cuotas) as x (n int, vencimiento date, importe numeric) order by x.n;
@@ -474,7 +479,7 @@ begin
     select m.motivo into v_msg from app.operacion_motivo m where m.org_id = v_org and m.operacion_id = v_opid;
     raise exception 'no se pudo contabilizar la deuda: %', coalesce(v_msg, 'sin motivo registrado') using errcode = 'P0001';
   end if;
-  insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo) values (v_org, v_opid, null, v_desc, v_resp);
+  insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo) values (v_org, v_opid, (select p.nombre from app.persona p where p.org_id = v_org and p.id = v_pers), v_desc, v_resp);
   return app.obl_respuesta(v_org, v_mov);
 end $$;
 
@@ -733,7 +738,7 @@ begin
     raise exception 'no se pudo contabilizar: %', coalesce(v_msg, 'sin motivo registrado') using errcode = 'P0001';
   end if;
   insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo)
-  values (v_org, v_opid, v_nom, coalesce(v_glosa, (case v_d.tipo when 'cobrar' then 'Cobro de ' else 'Pago de ' end) || v_d.codigo), null);
+  values (v_org, v_opid, coalesce(v_nom, (select p.nombre from app.persona p where p.org_id = v_org and p.id = v_d.persona_id)), coalesce(v_glosa, (case v_d.tipo when 'cobrar' then 'Cobro de ' else 'Pago de ' end) || v_d.codigo), null);
   return app.obl_respuesta(v_org, v_mov);
 end $$;
 
@@ -816,6 +821,9 @@ begin
   end if;
   if exists (select 1 from app.obligacion_resumen(v_org, array[v_idd]) r where r.anulada) then
     raise exception 'la deuda % está anulada', v_d.codigo using errcode = 'P0001';
+  end if;
+  if v_clase = 'rendicion' and v_d.tipo <> 'cobrar' then
+    raise exception 'la rendición es de dinero entregado (deudas por cobrar): una deuda por pagar solo admite condonación' using errcode = 'P0001';
   end if;
   select * into v_s from app.obligacion_saldo(v_org, v_idd);
   if v_total > (case v_d.moneda when 'USD' then v_s.me else v_s.bs end) then

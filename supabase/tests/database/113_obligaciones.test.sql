@@ -1,5 +1,5 @@
 begin;
-select plan(213);
+select plan(250);
 
 -- CXC-01/02 y CXP-01/02: cuentas por cobrar y por pagar. Base de datos (PR 1 de docs/plan-obligaciones.md).
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre.
@@ -9,6 +9,7 @@ insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000e', 'con2-a@test.local'),
   ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local'),
   ('b0000000-0000-0000-0000-00000000000c', 'con-b@test.local');
 insert into app.org (id, nombre) values
@@ -18,6 +19,7 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'ADM'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'CON'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000c', 'CON');
 
@@ -54,6 +56,7 @@ from app.plan_cuentas p cross join (values
   ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true, 'BOB'),
   ('24', 'Cuentas por pagar Bs', 'acreedora', 'pasivo', true, false, 'BOB'),
   ('25', 'Cuentas por pagar USD', 'acreedora', 'pasivo', true, false, 'USD'),
+  ('26', 'Otra cuenta en dólares', 'acreedora', 'pasivo', true, false, 'USD'),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, false, 'BOB'),
   ('31', 'Capital', 'acreedora', 'patrimonio', true, false, 'BOB'),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, false, 'BOB'),
@@ -144,11 +147,11 @@ create function pg_temp.cuadre() returns text language sql as $$
   where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and s.ops <> s.mayor $$;
 -- Mayor de cada cuenta de deuda = suma de los saldos de sus deudas (en Bs, con el signo del tipo).
 create function pg_temp.cuadre_deudas() returns text language sql as $$
-  select coalesce(string_agg(c.codigo || ': mayor ' || x.mayor || ' vs deudas ' || x.deudas, '; '), '')
+  select coalesce(string_agg(cd.cuenta_codigo || ': mayor ' || x.mayor || ' vs deudas ' || x.deudas, '; '), '')
   from app.cuenta_deuda cd
-  join app.cuenta c on c.org_id = cd.org_id and c.codigo = cd.cuenta_codigo
   cross join lateral (select
-    (select coalesce(sum(l.debe - l.haber), 0) * (case cd.tipo when 'cobrar' then 1 else -1 end) from app.asiento_linea l where l.org_id = c.org_id and l.cuenta_id = c.id) as mayor,
+    (select coalesce(sum(l.debe - l.haber), 0) * (case cd.tipo when 'cobrar' then 1 else -1 end) from app.asiento_linea l
+     join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id where l.org_id = cd.org_id and c.codigo = cd.cuenta_codigo) as mayor,
     (select coalesce(sum(s.bs), 0) from app.obligacion d cross join lateral app.obligacion_saldo(d.org_id, d.id) s where d.org_id = cd.org_id and d.cuenta_codigo = cd.cuenta_codigo) as deudas) x
   where x.mayor <> x.deudas $$;
 grant execute on function pg_temp.flush(), pg_temp.err(text), pg_temp.p(text), pg_temp.o(text, text, jsonb, text), pg_temp.j(text, text), pg_temp.oid(text),
@@ -194,7 +197,9 @@ select matches(pg_temp.err($$select public.marcar_cuenta_deuda('41', 'cobrar')$$
 select matches(pg_temp.err($$select public.marcar_cuenta_deuda('99', 'cobrar')$$), '^P0002', 'una cuenta que no existe no se marca');
 select matches(pg_temp.err($$select public.guardar_caja('X', 'X', 'ingresos', 'BOB', '14')$$), 'lleva deudas', 'una cuenta de deudas no sirve de caja');
 select lives_ok($$select public.marcar_cuenta_deuda('19', 'cobrar'), public.desmarcar_cuenta_deuda('19')$$, 'marcar y desmarcar una cuenta sin uso');
+set local role authenticated; -- la vista filtra la organización por RLS
 select is((select count(*)::int from public.v_cuentas_deuda), 5, 'la vista lista las cuentas marcadas');
+reset role;
 
 -- ============================================================ deuda sin efectivo (T08 y T09)
 select pg_temp.con();
@@ -248,7 +253,7 @@ select matches(pg_temp.err($$select pg_temp.sin('{"importe":0}')$$), 'mayor que 
 select matches(pg_temp.err($$select pg_temp.sin('{"descripcion":" "}')$$), 'obligatorio', 'la descripción es obligatoria');
 select matches(pg_temp.err($$select pg_temp.sin('{"otra":1}')$$), 'clave desconocida otra', 'una clave desconocida se rechaza');
 select matches(pg_temp.err($$select pg_temp.sin('{"moneda":"BOB","tasa_pactada":7}')$$), 'solo van en una deuda en dólares', 'la tasa pactada solo en dólares');
-select is((select count(*)::int from app.obligacion), 2, 'las deudas rechazadas no dejan nada');
+select is((select count(*)::int from app.obligacion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 2, 'las deudas rechazadas no dejan nada');
 
 -- Contrapartida de inventario: una cuenta que una regla acredita por costo.
 select pg_temp.adm();
@@ -277,7 +282,7 @@ select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', 
   'caja', 'IUS', 'importe', 10, 'descripcion', 'x'))$$), 'exige la tasa contable', 'en dólares exige tc');
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
   'caja', 'IUS', 'tc', 6.96, 'importe', 10, 'descripcion', 'x'))$$), 'es en USD y la deuda en|es en BOB y la deuda en USD', 'una deuda en dólares va a una cuenta en dólares');
-select is((select count(*)::int from app.obligacion), 4, 'nada quedó de los intentos fallidos');
+select is((select count(*)::int from app.obligacion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 4, 'nada quedó de los intentos fallidos');
 
 -- ============================================================ idempotencia
 select is(pg_temp.o('idem1', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14', 'caja', 'ING', 'importe', 50,
@@ -422,7 +427,6 @@ select lives_ok($$select pg_temp.o('sin3', 'crear_obligacion_sin_efectivo', json
   'contrapartida', jsonb_build_object('cuenta', '31'), 'moneda', 'BOB', 'importe', 70, 'descripcion', 'Con un pago'))$$, 'una deuda con un pago vigente');
 select lives_ok($$select pg_temp.pago('sin3p', 'sin3', 'ING', 10)$$, 'se cobran Bs 10');
 select matches(pg_temp.err($$select pg_temp.anas('sin3')$$), 'pagos o movimientos vigentes', 'el origen sin efectivo no se anula con pagos vigentes');
-select matches(pg_temp.err($$select pg_temp.anas('rend')$$), 'ok|^$', 'x') where false;
 select lives_ok($$select pg_temp.anas('rend')$$, 'una rendición se anula como cualquier asiento sin efectivo');
 select is(pg_temp.sb('fondo'), 800.00, 'el fondo vuelve a deber lo rendido');
 select matches(pg_temp.err($$select pg_temp.anas('t09a')$$), 'los recibos se anulan con anular_recibos', 'un recibo no se anula por esta vía');
@@ -486,12 +490,13 @@ select pg_temp.con();
 -- ============================================================ un egreso común no toca una cuenta de deuda
 select pg_temp.adm();
 select public.guardar_concepto('EGRD', 'Egreso mal armado', 'egreso', 'EG', null, false, true, true, '{ADM,CON}');
-select public.guardar_regla('EGRD', 'salida', null, '2025-01-01', '[{"lado":"debe","cuenta":"14","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
+select matches(pg_temp.err($$select public.guardar_regla('EGRD', 'salida', null, '2025-01-01', '[{"lado":"debe","cuenta":"14","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]')$$),
+  'lleva el saldo por deuda', 'una regla no escribe en una cuenta de deudas');
+select matches(pg_temp.err($$select public.guardar_regla_simple('EGRD', '14', false, false, null, pg_temp.hoy(), false)$$), 'lleva el saldo por deuda', 'ni la regla simple');
+select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"ret-14","sentido":"salida","caja":"ING","lineas":[{"concepto":"EGR","importe":10}],"retenciones":[{"cuenta":"14","importe":1,"respaldo":"r"}]}'::jsonb, false)$$),
+  'lleva el saldo por deuda', 'ni una retención');
 select pg_temp.con();
-select lives_ok($$select public.registrar_egreso('eg-1', jsonb_build_object('caja', 'ING', 'concepto', 'EGRD', 'importe', 10, 'beneficiario', 'Alguien', 'glosa', 'g', 'respaldo', 'r'))$$,
-  'el egreso se registra pero no se contabiliza');
-select matches((select m.motivo from app.operacion_motivo m order by m.intentado_en desc limit 1), 'lleva el saldo por deuda', 'con el motivo: la cuenta de deuda exige su deuda');
-select is((select count(*)::int from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where c.codigo in ('14', '15', '16', '24', '25') and l.obligacion_id is null), 0,
+select is((select count(*)::int from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where l.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo in ('14', '15', '16', '24', '25') and l.obligacion_id is null), 0,
   'ninguna línea de una cuenta de deuda queda sin deuda');
 
 -- ============================================================ usos de concepto y reglas
@@ -570,7 +575,7 @@ select is((select count(*)::int from public.v_cuentas_deuda), 5, 'la vista de cu
 select is((select count(*)::int from public.v_cuentas_deuda where nombre is not null), 5, 'y trae el nombre de cada cuenta');
 reset role;
 select pg_temp.con();
-select is((select count(*)::int from app.obligacion where org_id <> 'aaaaaaaa-0000-0000-0000-000000000001'), 0, 'ninguna deuda es de otra organización');
+select is((select count(*)::int from app.obligacion where org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), 0, 'ninguna deuda quedó en la otra organización');
 select throws_ok($$update app.obligacion set importe = 1$$, null, null, 'una deuda no se modifica');
 select throws_ok($$delete from app.obligacion_movimiento$$, null, null, 'ni un movimiento se borra');
 select is(pg_temp.cuadre(), '', 'caja = mayor al final');
@@ -579,7 +584,7 @@ select is(pg_temp.cuadre_deudas(), '', 'el mayor de cada cuenta de deuda = la su
 -- ============================================================ si no se puede contabilizar, no se guarda nada
 create function pg_temp.sin_cuenta() returns void language plpgsql as $$
 begin
-  perform public.cambiar_estado_cuenta((select c.id from app.cuenta c where c.codigo = '14'), false, 'prueba de cuenta inactiva');
+  perform public.cambiar_estado_cuenta((select c.id from app.cuenta c where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo = '14'), false, 'prueba de cuenta inactiva');
   perform pg_temp.pago('x', 't08', 'ING', 10);
 end $$;
 grant execute on function pg_temp.sin_cuenta() to authenticated;
@@ -588,6 +593,136 @@ create temp table antes as select (select count(*) from app.operacion) as ops, (
 select pg_temp.con();
 select matches(pg_temp.err($$select pg_temp.sin_cuenta()$$), 'no se pudo contabilizar: .*imputable y estar activa', 'sin asiento posible, la orden falla con el motivo');
 select is((select count(*) from app.operacion) || '/' || (select count(*) from app.obligacion_movimiento), (select ops || '/' || movs from antes), 'y no deja operación ni movimiento');
+
+-- ============================================================ revisión: cada prueba falla sin su corrección
+-- 1. Deuda se reconoce por el movimiento, no por el uso que el concepto tenga hoy.
+create function pg_temp.total_ing() returns numeric language sql as $$
+  select (app.ingresos_json('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy() - 1, pg_temp.hoy() + 1, false) -> 'total' ->> 'bs')::numeric $$;
+create function pg_temp.cfg() returns text language sql as $$ select ok::text || '/' || aviso::text from public.estado_configuracion() where clave = 'deudas' $$;
+select pg_temp.adm();
+select is(pg_temp.cfg(), 'true/false', 'configuración: deudas completas, sin aviso');
+select public.fijar_uso_concepto('deuda_entrada', null);
+select is(pg_temp.total_ing(), 50000.00, 'quitar el uso no mete los cobros ni los préstamos recibidos en los ingresos');
+select is(pg_temp.cfg(), 'true/true', 'y la configuración avisa que falta un concepto');
+select pg_temp.con();
+select lives_ok($$select public.imprimir_recibos(array[pg_temp.opid('recib')]), public.imprimir_recibos(array[pg_temp.opid('t08p')])$$, 'los recibos de deudas se siguen imprimiendo');
+select pg_temp.adm();
+select public.fijar_uso_concepto('deuda_entrada', 'DEUDAE');
+select public.fijar_uso_concepto('deuda_salida', null);
+select pg_temp.con();
+select matches(pg_temp.err($$select public.registrar_egreso('eg-3', jsonb_build_object('caja', 'ING', 'concepto', 'DEUDAS', 'importe', 10, 'beneficiario', 'A', 'glosa', 'g', 'respaldo', 'r'))$$),
+  'es de deudas', 'sin el uso, un egreso común tampoco toma el concepto cuya regla pide una deuda');
+select pg_temp.adm();
+select public.fijar_uso_concepto('deuda_salida', 'DEUDAS');
+select pg_temp.admb();
+select is((select count(*)::int from public.estado_configuracion() where clave = 'deudas'), 0, 'sin nada de deudas, la fila no aparece');
+
+-- 2. No se marca una cuenta que una regla viva o una retención usan.
+select pg_temp.adm();
+select matches(pg_temp.err($$select public.marcar_cuenta_deuda('17', 'cobrar')$$), 'la usa una regla', 'una cuenta con regla viva no se marca');
+select lives_ok($$select app.registrar_operacion('{"idempotency_key":"ret-19","sentido":"salida","caja":"ING","lineas":[{"concepto":"EGR","importe":10}],"retenciones":[{"cuenta":"19","importe":1,"respaldo":"r"}]}'::jsonb, false)$$,
+  'un egreso pendiente con retención a la cuenta 19');
+select matches(pg_temp.err($$select public.marcar_cuenta_deuda('19', 'cobrar')$$), 'la usa una retención', 'una cuenta con retención no se marca');
+
+-- 3. Activar un plan avisa las cuentas de deuda que quedan sin servir: la 24 falta, la 15 cambia de moneda y la 16 está inactiva.
+insert into app.plan_cuentas (org_id, codigo, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'v9', 'Plan 9');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, activa)
+select c.org_id, p.id, c.codigo, c.nombre, c.naturaleza, c.clase, c.imputable, c.requiere_auxiliar,
+       case c.codigo when '15' then 'BOB' else c.moneda end, c.codigo <> '16'
+from app.cuenta c join app.plan_cuentas v on v.id = c.plan_id and v.codigo = 'v0'
+join app.plan_cuentas p on p.org_id = c.org_id and p.codigo = 'v9'
+where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo <> '24'
+order by length(c.codigo), c.codigo;
+select is((select string_agg(x ->> 'cuenta', ',') from jsonb_array_elements(public.sin_resolver_plan((select id from app.plan_cuentas where codigo = 'v9' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001')) -> 'deudas') x),
+  '15,16,24', 'sin_resolver lista las cuentas de deuda que el plan nuevo no atiende');
+
+-- 4. Un préstamo con efectivo es siempre de hoy: no reescribe la caja de un día cerrado.
+select pg_temp.con();
+select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14', 'caja', 'ING',
+  'importe', 700, 'descripcion', 'x', 'fecha', (pg_temp.hoy() - 3)::text))$$), 'clave desconocida fecha', 'con efectivo no se elige la fecha');
+
+-- 6. En bolivianos no hay diferencia de cambio: una regla que no balancea no se disfraza de pérdida.
+select pg_temp.adm();
+select public.guardar_concepto('DEUDAX', 'Cobro con regla mal armada', 'cobro_cxc', 'RC', null, true, true, true, '{CON}');
+select public.fijar_uso_concepto('deuda_entrada', 'DEUDAX');
+select public.guardar_regla('DEUDAX', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"},
+  {"lado":"haber","cuenta":"41","importe":"total"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
+select pg_temp.con();
+select matches(pg_temp.err($$select pg_temp.pago('x', 't08', 'ING', 10)$$), 'no hay diferencia de cambio', 'en Bs, lo que no balancea es un error');
+select pg_temp.adm();
+select public.fijar_uso_concepto('deuda_entrada', 'DEUDAE');
+
+-- 7. Solo se rinde dinero entregado.
+select pg_temp.con();
+create function pg_temp.rc(p_k text, p_deuda text, p_clase text, p_importes numeric[], p_clave text default null) returns jsonb language sql as $$
+  select pg_temp.o(p_k, 'rendir_condonar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid(p_deuda), 'clase', p_clase,
+    'lineas', (select jsonb_agg(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', x, 'comprobante', 'C')) from unnest(p_importes) x)), p_clave) $$;
+grant execute on function pg_temp.rc(text, text, text, numeric[], text) to authenticated;
+select matches(pg_temp.err($$select pg_temp.rc('x', 't09', 'rendicion', array[1])$$), 'solo admite condonación', 'una deuda por pagar no se rinde');
+
+-- 8. Repetir una clave avisa si aquello ya se anuló.
+select lives_ok($$select pg_temp.o('an1', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('t08'), 'caja', 'ING', 'importe', 10), 'clave-anul')$$, 'un cobro');
+select is(pg_temp.j('an1', 'anulado'), 'false', 'vigente');
+-- 9. «Los de hoy» dice quién pagó.
+select is((select string_agg(pagador, ',' order by pagador) from public.ingresos_de_hoy() where operacion_id in (pg_temp.opid('an1'), pg_temp.opid('recib'))),
+  'Juan Pérez,Proveedor SRL', 'el pagador de un cobro y de un préstamo recibido es su persona');
+select lives_ok($$select pg_temp.anul(array[pg_temp.opid('an1')])$$, 'se anula');
+select is(pg_temp.o('an2', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('t08'), 'caja', 'ING', 'importe', 10), 'clave-anul') ->> 'anulado', 'true',
+  'la misma clave responde que está anulado');
+select lives_ok($$select pg_temp.rc('co1', 't08', 'condonacion', array[5], 'clave-cond')$$, 'una condonación');
+select lives_ok($$select pg_temp.anas('co1')$$, 'que se anula');
+select is(pg_temp.rc('co2', 't08', 'condonacion', array[5], 'clave-cond') ->> 'anulado', 'true', 'y su clave también lo dice');
+
+-- ============================================================ invariantes y bordes
+-- La clave es de quien la usó.
+select lives_ok($$select pg_temp.o('au1', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('t08'), 'caja', 'ING', 'importe', 1), 'clave-autor')$$, 'CON cobra con una clave');
+select pg_temp.como('a0000000-0000-0000-0000-00000000000e');
+select matches(pg_temp.err($$select pg_temp.o('au2', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('t08'), 'caja', 'ING', 'importe', 1), 'clave-autor')$$),
+  'ya se usó', 'otro usuario no recibe la respuesta de una clave ajena');
+
+-- Dólares: rendir o condonar baja a valor en libros, repartido por mayor resto.
+select pg_temp.con();
+select pg_temp.usd('usdc', 'cobrar', 100, 6.96);
+select lives_ok($$select pg_temp.rc('usr', 'usdc', 'rendicion', array[11.11, 11.11, 11.11])$$, 'se rinden USD 33,33 en tres líneas');
+select is(pg_temp.saldo('usdc'), '66.67/464.02', 'baja su valor en libros (Bs 231,98), no una tasa de hoy');
+select is((select string_agg(l.debe::text, ',' order by l.n) from app.asiento_linea l where l.asiento_id = pg_temp.asid('usr') and l.debe > 0), '77.33,77.33,77.32',
+  'repartidos entre las líneas por mayor resto');
+
+-- «Saldar»: en la franja entre 0,005 × tasa y la tolerancia, el redondeo de la división pediría un centavo de dólar más que el saldo.
+select pg_temp.usd('usds', 'cobrar', 100, 6.96);
+select lives_ok($$select pg_temp.pago('usds1', 'usds', 'ING', 696.04, null, 6.96)$$, 'Bs 696,04 a 6,96 saldan USD 100');
+select is(pg_temp.saldo('usds'), '0.00/0.00', 'saldada');
+
+-- Sin dólares no quedan bolivianos, y con dólares no faltan.
+select pg_temp.usd('inv', 'cobrar', 100, 6.96);
+select pg_temp.adm();
+select matches(pg_temp.err(format($$select pg_temp.asj(jsonb_build_array(jsonb_build_object('cuenta', '15', 'haber', 690, 'importe_me', 100, 'tc', 6.9, 'obligacion_id', %L, 'persona_id', %L),
+  jsonb_build_object('cuenta', '31', 'debe', 690)))$$, pg_temp.oid('inv'), pg_temp.p('juan'))), 'sin dólares no deben quedar bolivianos', 'USD 0 con Bs 6 se rechaza');
+select matches(pg_temp.err(format($$select pg_temp.asj(jsonb_build_array(jsonb_build_object('cuenta', '15', 'haber', 696, 'importe_me', 90, 'tc', 7.733333, 'obligacion_id', %L, 'persona_id', %L),
+  jsonb_build_object('cuenta', '31', 'debe', 696)))$$, pg_temp.oid('inv'), pg_temp.p('juan'))), 'con dólares tampoco pueden faltar', 'USD 10 con Bs 0 se rechaza');
+
+-- Una deuda nace con cuotas que suman su importe y con su movimiento de origen.
+select pg_temp.con();
+create function pg_temp.directo(p_cuota numeric) returns void language plpgsql as $$
+declare d uuid; v_org uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+begin
+  insert into app.obligacion (org_id, tipo, serie, numero, persona_id, cuenta_codigo, moneda, importe, fecha, descripcion)
+  values (v_org, 'cobrar', 'CXC', app.siguiente_numero('CXC'), pg_temp.p('juan'), '14', 'BOB', 100, pg_temp.hoy(), 'directa') returning id into d;
+  insert into app.obligacion_cuota (org_id, obligacion_id, n, importe) values (v_org, d, 1, p_cuota);
+  perform pg_temp.flush();
+end $$;
+select matches(pg_temp.err($$select pg_temp.directo(90)$$), 'las cuotas de la deuda .* suman 90', 'las cuotas suman el importe (también por SQL directo)');
+select matches(pg_temp.err($$select pg_temp.directo(100)$$), 'no tiene su movimiento de origen', 'sin origen no se confirma');
+
+select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"26"}}')$$), 'es en dólares: la contrapartida', 'la contrapartida va en Bs');
+
+-- Con el periodo de hoy cerrado no se anula ni se mira nada más.
+select pg_temp.adm();
+select public.cambiar_estado_periodo((select id from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin), 'en_revision');
+select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'en_revision', 'anular exige el periodo de hoy abierto, antes que nada');
+select public.cambiar_estado_periodo((select id from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin), 'abierto');
+select is(pg_temp.cuadre(), '', 'caja = mayor tras la revisión');
+select is(pg_temp.cuadre_deudas(), '', 'y cada cuenta de deuda = sus deudas');
 
 select * from finish();
 rollback;
