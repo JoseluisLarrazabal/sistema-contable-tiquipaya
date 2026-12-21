@@ -353,8 +353,11 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.crear_obligacion_sin_efectivo('demo-deuda-0006', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 250,
       'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-08'), 'descripcion', 'Deuda anterior al sistema (ficticia)',
       'contrapartida', jsonb_build_object('cuenta', '31'), 'fecha', make_date(v_anio, 1, 1)));
-    -- 7) Deuda en dólares reconocida a 6,96 y cobrada en parte en bolivianos a 7,00.
-    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100, 'tc', 6.96,
+    -- 7) Deuda en dólares (la tasa contable es la registrada hoy) cobrada en parte en bolivianos a 7,00.
+    if not exists (select 1 from app.tipo_cambio where org_id = v_org and fecha = v_hoy) then
+      perform public.guardar_tipo_cambio(v_hoy, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
+    end if;
+    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100,
       'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-01'), 'descripcion', 'Venta en dólares a cobrar (ficticia)',
       'contrapartida', jsonb_build_object('cuenta', '31')));
     perform public.cobrar_pagar_obligacion('demo-cobro-0002', jsonb_build_object('obligacion_id', v_j ->> 'obligacion_id', 'caja', 'ING', 'importe', 350, 'tc_real', 7));
@@ -398,8 +401,12 @@ where o.nombre = 'SMTT (desarrollo)'
 
     -- Tasas contables ficticias: la de ayer y la de hoy.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-    perform public.guardar_tipo_cambio(v_hoy - 1, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
-    perform public.guardar_tipo_cambio(v_hoy, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
+    if not exists (select 1 from app.tipo_cambio where org_id = v_org and fecha = v_hoy - 1) then
+      perform public.guardar_tipo_cambio(v_hoy - 1, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
+    end if;
+    if not exists (select 1 from app.tipo_cambio where org_id = v_org and fecha = v_hoy) then
+      perform public.guardar_tipo_cambio(v_hoy, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
+    end if;
 
     -- Traspasos: solo si la caja de ingresos tiene con qué (depende de los cobros de la demo).
     reset role;

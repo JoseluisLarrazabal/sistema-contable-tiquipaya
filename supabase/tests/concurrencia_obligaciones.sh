@@ -41,6 +41,7 @@ limpiar() {
     delete from app.cuenta where org_id = '$ORG'; delete from app.plan_cuentas where org_id = '$ORG';
     delete from app.serie where org_id = '$ORG';
     delete from app.parametro_gestion where org_id = '$ORG'; delete from app.periodo where org_id = '$ORG';
+    delete from app.tipo_cambio where org_id = '$ORG';
     delete from app.gestion where org_id = '$ORG'; delete from app.usuario_rol where org_id = '$ORG';
     delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$CON'); commit;" >/dev/null 2>&1 || true
 }
@@ -89,6 +90,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','obl-adm@test.local'), (
       select public.configurar_serie(s, s, 0) from unnest(array['HR','EG','RC']) s;
       select public.guardar_caja('ING','Caja ingresos Bs','ingresos','BOB','11');
       select public.guardar_caja('IUS','Caja ingresos USD','ingresos','USD','13');
+      select public.guardar_tipo_cambio(app.hoy('$ORG'), 6.96, 'BCB', 'prueba');
       select public.guardar_concepto('LIBRE','Libre','ingreso_libre','HR',null,false,true);
       select public.guardar_concepto('DEUDAE','Cobro de deuda','cobro_cxc','RC',null,true,true,true,'{CON}');
       select public.guardar_concepto('DEUDAS','Pago de deuda','egreso','EG',null,true,true,true,'{CON}');

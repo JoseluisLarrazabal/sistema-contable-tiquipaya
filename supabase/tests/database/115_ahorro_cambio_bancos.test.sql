@@ -1,5 +1,5 @@
 begin;
-select plan(184);
+select plan(210);
 
 -- AHO-01, FX-01 y BAN-01: ahorro sin hoja, tipo de cambio y cuentas de banco con traspasos.
 -- ============================================================ fixture
@@ -198,7 +198,7 @@ select matches(pg_temp.err($$select public.guardar_tipo_cambio(pg_temp.hoy(), 0,
 select matches(pg_temp.err($$select public.guardar_tipo_cambio(pg_temp.hoy(), 6.96, 'BCB', '  ')$$), '^P0001: Escribe la evidencia', 'sin evidencia: rechaza');
 select matches(pg_temp.err($$select public.guardar_tipo_cambio(pg_temp.hoy(), 6.96, 'otra', 'x')$$), '^P0001: La fuente', 'fuente inválida: rechaza');
 -- Una operación con tasa pero sin tasa registrada ese día (anterior a la tabla): la tasa nueva no puede contradecirla. El fondeo de CJU usó 6,96.
-select matches(pg_temp.err($$select public.guardar_tipo_cambio(pg_temp.hoy(), 7.00, 'BCB', 'Comunicado 1')$$), '^P0001: Ya hay operaciones en dólares del', 'una tasa distinta de la ya usada ese día se rechaza');
+select matches(pg_temp.err($$select public.guardar_tipo_cambio(pg_temp.hoy(), 7.00, 'BCB', 'Comunicado 1')$$), '^P0001: Ya hay operaciones o asientos en dólares del', 'una tasa distinta de la ya usada ese día se rechaza');
 select is(public.guardar_tipo_cambio(pg_temp.hoy(), 6.96, 'BCB', 'Comunicado BCB 21/12') ->> 'corregida', 'false', 'CON registra la tasa de hoy (la que ya usó el fondeo)');
 select pg_temp.aux();
 select matches(pg_temp.err($$select public.guardar_tipo_cambio(pg_temp.hoy(), 6.96, 'BCB', 'x')$$), '^42501: ', 'AUX no registra tasas');
@@ -441,6 +441,24 @@ select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BN1', 'Banco
 select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BN1', 'Banco Uno', 'Banco Uno', '999', 'BOB', '131')$$), '^P0001: La cuenta BN1 ya tiene movimientos', 'M5: ni el número');
 select lives_ok($$select public.guardar_cuenta_bancaria('BN1', 'Banco Uno Bs', 'Banco Uno', '100-200-300', 'BOB', '131')$$, 'M5: el nombre sí');
 
+-- ============================================================ revisión: estado de la configuración (M4, I2)
+select is((select detalle from public.estado_configuracion() where clave = 'cajas'),
+  (select count(*) || ' caja(s) configuradas.' from public.v_cajas_catalogo where tipo <> 'banco'), 'M4: un banco no se cuenta como caja');
+select is((select aviso::text || ' ' || ruta from public.estado_configuracion() where clave = 'traspasos'), 'false /configuracion/traspasos', 'I2: traspasos configurados, sin aviso');
+select is((select aviso::text from public.estado_configuracion() where clave = 'ahorro_usd'), 'false', 'I2: ahorro en dólares configurado, sin aviso');
+select pg_temp.adm();
+select public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'TR', null, false, false);
+select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, false);
+select pg_temp.con();
+select is((select ok::text || ' ' || aviso::text from public.estado_configuracion() where clave = 'traspasos'), 'true true', 'I2: sin concepto de traspaso, avisa sin frenar los cobros');
+select is((select aviso::text from public.estado_configuracion() where clave = 'ahorro_usd'), 'true', 'I2: sin cuenta del ahorro en dólares, avisa');
+select pg_temp.adm();
+select public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'TR', null, false, true);
+select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
+select pg_temp.admb();
+select is((select count(*)::int from public.estado_configuracion() where clave in ('traspasos', 'ahorro_usd')), 0, 'I2: sin bancos ni cajas en dólares, las filas no aparecen');
+select pg_temp.con();
+
 -- ============================================================ revisión: mensajes (I2, M1, M7)
 select matches(pg_temp.err($$select public.registrar_traspaso('m1', pg_temp.d('CJU', 'CAJ', 999999.99, 0.10), true)$$), '^P0001: Con esos importes la tasa real sería cero', 'M1: tasa real cero, con mensaje claro');
 select matches(pg_temp.err($$select public.registrar_traspaso('m7', pg_temp.d('CAJ', 'BN1', 1), null)$$), '^P0001: No se pudo leer la confirmación', 'M7: sin nombres internos');
@@ -449,6 +467,102 @@ select pg_temp.adm();
 select public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'TR', null, false, false);
 select pg_temp.con();
 select matches(pg_temp.err($$select pg_temp.tr('i2', pg_temp.d('CAJ', 'BN1', 1))$$), 'Configuración, Traspasos y ahorro en dólares', 'I2: el error manda a la pantalla');
+
+-- ============================================================ deudas y tasa del día (CXC + FX-01)
+reset role;
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, v.mon
+from app.plan_cuentas p cross join (values
+  ('18', 'Cuentas por cobrar USD', 'deudora', 'activo', true, 'USD'),
+  ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, 'BOB'),
+  ('31', 'Capital', 'acreedora', 'patrimonio', true, 'BOB')) v (codigo, nombre, nat, clase, imp, mon)
+where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+-- La caja en dólares necesita saldo ya el día del préstamo.
+select pg_temp.con();
+select app.registrar_operacion(jsonb_build_object('idempotency_key', 'fondeo-d4', 'sentido', 'entrada', 'caja', 'CJU', 'fecha', pg_temp.hoy() - 4, 'tc', 6.96,
+  'lineas', jsonb_build_array(jsonb_build_object('concepto', 'LIBRE', 'importe', 200))));
+-- El día contable de la organización, n días atrás (0 a 6): un huso corrido hace que app.hoy() dé ese día. La Paz es UTC-4.
+create function pg_temp.dia(n int) returns void language sql security definer as $$
+  update app.org set zona_horaria = case when n = 0 then 'America/La_Paz' else '<d>+' || (4 + 24 * n) end where id = 'aaaaaaaa-0000-0000-0000-000000000001' $$;
+create function pg_temp.tasa(n int, p numeric) returns jsonb language sql as $$
+  select public.guardar_tipo_cambio(pg_temp.hoy() - n, p, 'BCB', 'Comunicado', p_confirmar => true) $$;
+create function pg_temp.usada(n int) returns boolean language sql as $$ select usada from public.tipos_cambio() where fecha = pg_temp.hoy() - n $$;
+create function pg_temp.o(p_k text, p_rpc text, p_datos jsonb) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  execute format('select public.%I($1, $2)', p_rpc) into v using p_k, p_datos;
+  set constraints all immediate; set constraints all deferred;
+  insert into res values (p_k, v) on conflict (k) do update set r = excluded.r;
+  return v;
+end $$;
+create function pg_temp.deuda(p jsonb) returns jsonb language sql as $$
+  select jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.v('juan'), 'cuenta', '18', 'descripcion', 'Préstamo en dólares') || p $$;
+create function pg_temp.cobro(p_de text, p jsonb) returns jsonb language sql as $$
+  select jsonb_build_object('obligacion_id', pg_temp.r(p_de) ->> 'obligacion_id') || p $$;
+create function pg_temp.saldo_d(p_de text) returns text language sql security definer as $$
+  select s.me || '/' || s.bs from app.obligacion_saldo('aaaaaaaa-0000-0000-0000-000000000001', (select (r ->> 'obligacion_id')::uuid from res where k = p_de)) s $$;
+create function pg_temp.asi_d(p_k text) returns text language sql security definer as $$
+  select string_agg(c.codigo || ' ' || l.debe || '/' || l.haber || coalesce(' @' || trim_scale(l.tc), ''), ' | ' order by c.codigo)
+  from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where l.asiento_id = (select (r ->> 'asiento_id')::uuid from res where k = p_k) $$;
+grant execute on function pg_temp.dia(int), pg_temp.tasa(int, numeric), pg_temp.usada(int), pg_temp.o(text, text, jsonb), pg_temp.deuda(jsonb),
+  pg_temp.cobro(text, jsonb), pg_temp.saldo_d(text), pg_temp.asi_d(text) to authenticated;
+set local role authenticated;
+select pg_temp.adm();
+select public.configurar_serie('RC', 'Cobros de deudas', 0);
+select public.guardar_concepto('DEUDAE', 'Cobro de deuda', 'cobro_cxc', 'RC', null, true, true, true, '{CON}');
+select public.guardar_concepto('DEUDAS', 'Préstamo entregado', 'egreso', 'EG', null, true, true, true, '{CON}');
+select public.fijar_uso_concepto('deuda_entrada', 'DEUDAE');
+select public.fijar_uso_concepto('deuda_salida', 'DEUDAS');
+select public.guardar_regla('DEUDAE', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"},
+  {"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"52","importe":"diferencia_cambio"}]');
+select public.guardar_regla('DEUDAS', 'salida', null, '2025-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"},
+  {"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"52","importe":"diferencia_cambio"}]');
+select public.marcar_cuenta_deuda('18', 'cobrar');
+select pg_temp.con();
+
+-- Préstamo de USD 100 con efectivo el día -4 (6,96), cobro en dólares el -3 (7,20) y en bolivianos el -2 (tasa usada 7,10).
+select pg_temp.tasa(4, 6.96);
+select pg_temp.dia(4);
+select matches(pg_temp.err($$select pg_temp.o('p0', 'crear_obligacion_efectivo', pg_temp.deuda('{"caja":"CJU","importe":100,"tc":7}'))$$),
+  '^P0001: El tipo de cambio registrado del .* es 6.96 y la orden trae 7', 'una deuda no se crea con otra tasa que la del día');
+select lives_ok($$select pg_temp.o('p1', 'crear_obligacion_efectivo', pg_temp.deuda('{"caja":"CJU","importe":100}'))$$, 'sin tc: la toma del día');
+select is(pg_temp.tc_op((pg_temp.r('p1') ->> 'operacion_id')::uuid), '6.960000/-', 'la operación lleva la tasa registrada');
+select pg_temp.dia(3);
+select is(pg_temp.hint($$select pg_temp.o('c1', 'cobrar_pagar_obligacion', pg_temp.cobro('p1', '{"caja":"CJU","importe":40}'))$$), 'sin_tasa',
+  'otro día sin tasa: cobrar en dólares se rechaza, no usa la de ayer');
+select pg_temp.dia(0);
+select pg_temp.tasa(3, 7.20);
+select pg_temp.dia(3);
+select lives_ok($$select pg_temp.o('c1', 'cobrar_pagar_obligacion', pg_temp.cobro('p1', '{"caja":"CJU","importe":40}'))$$, 'se cobran USD 40 a la tasa de ese día');
+select is(pg_temp.asi_d('c1'), '14 288.00/0.00 @7.2 | 18 0.00/278.40 @6.96 | 42 0.00/9.60', 'ganancia de Bs 9,60 contra el valor en libros');
+select pg_temp.dia(2);
+select lives_ok($$select pg_temp.o('c2', 'cobrar_pagar_obligacion', pg_temp.cobro('p1', '{"caja":"CAJ","importe":426,"tc_real":7.1}'))$$,
+  'el resto en bolivianos, un día sin tasa registrada: vale la usada');
+select is(pg_temp.asi_d('c2'), '11 426.00/0.00 | 18 0.00/417.60 @6.96 | 42 0.00/8.40', 'ganancia de Bs 8,40');
+select is(pg_temp.saldo_d('p1'), '0.00/0.00', 'la deuda queda en cero dólares y cero bolivianos');
+select is(pg_temp.cuadre(), '', 'caja = mayor');
+select pg_temp.dia(0);
+select is(pg_temp.usada(3), true, 'el cobro en dólares usó la tasa de su día');
+select is(pg_temp.tasa(2, 7.05) ->> 'corregida', 'false', 'la tasa en libros del cobro en Bs no es la del día: no impide registrar otra');
+select is(pg_temp.usada(2), false, 'ni la marca como usada');
+
+-- Deuda en dólares sin efectivo: su tasa sí es la del día. Se borra la fila, como una deuda anterior a la tabla.
+select pg_temp.tasa(6, 6.80);
+select lives_ok($$select pg_temp.o('s1', 'crear_obligacion_sin_efectivo', pg_temp.deuda(jsonb_build_object('moneda', 'USD', 'importe', 50,
+  'fecha', pg_temp.hoy() - 6, 'contrapartida', jsonb_build_object('cuenta', '31'))))$$, 'deuda en dólares sin efectivo, con la tasa de su fecha');
+reset role;
+delete from app.tipo_cambio where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha = pg_temp.hoy() - 6;
+set local role authenticated;
+select matches(pg_temp.err($$select pg_temp.tasa(6, 7.00)$$), '^P0001: Ya hay operaciones o asientos en dólares del', 'la deuda sin efectivo cuenta: no se registra otra tasa');
+select is(pg_temp.tasa(6, 6.80) ->> 'corregida', 'false', 'la que usó sí');
+select is(pg_temp.usada(6), true, 'y figura como usada');
+-- Rendirla otro día arrastra la tasa en libros (6,80), que no es la de ese día.
+select pg_temp.dia(5);
+select lives_ok($$select pg_temp.o('rn', 'rendir_condonar_obligacion', pg_temp.cobro('s1',
+  '{"clase":"rendicion","lineas":[{"cuenta":"31","importe":20,"comprobante":"Factura 1"}]}'))$$, 'se rinden USD 20 un día sin tasa');
+select pg_temp.dia(0);
+select is(pg_temp.tasa(5, 6.99) ->> 'corregida', 'false', 'la rendición no impide registrar la tasa de su día');
+select is(pg_temp.usada(5), false, 'ni la marca como usada');
 
 select * from finish();
 rollback;

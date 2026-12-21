@@ -62,8 +62,9 @@
 Esa rama redefine `registrar_egreso`, `imprimir_recibos`, `filas_ingresos` y las funciones del asiento. **Esta rama no las toca.** Quedan para un PR chico posterior:
 
 - egreso e ingreso en dólares y egreso desde banco;
-- comprobante impreso del traspaso (COM-01);
-- que obligaciones tome la tasa de `app.tc_del_dia`.
+- comprobante impreso del traspaso (COM-01).
+
+Que obligaciones tome la tasa de `app.tc_del_dia` se hizo en esta rama, tras mergear obligaciones (decisiones 19–21).
 
 ## Supuestos, por confirmar con la contadora
 
@@ -72,6 +73,7 @@ Esa rama redefine `registrar_egreso`, `imprimir_recibos`, `filas_ingresos` y las
 | Una sola tasa contable por fecha, la oficial del BCB que ella elija (DEC-08) | Se agrega una segunda columna |
 | La recepción del ahorro cierra el 30-nov: hoy no se bloquea después de esa fecha | Se agrega una fecha por gestión |
 | «Caja chica» no es una quinta caja (DEC-28) | Se agrega un tipo de caja, con arqueo |
+| **Por preguntar:** la diferencia de cambio de los traspasos va a **una sola cuenta**, para ganancia y pérdida (las deudas usan dos). ¿Le sirve o quiere dos? Aceptado así para esta entrega (decisión 16) | Se cambia el motor o la regla del traspaso |
 
 ## Verificación
 
@@ -88,8 +90,8 @@ Esa rama redefine `registrar_egreso`, `imprimir_recibos`, `filas_ingresos` y las
 
 Estado: base de datos y cuatro pantallas hechas en la rama `feat/ahorro-cambio-bancos`. Migración `20270101100000_ahorro_cambio_bancos.sql`, pruebas `115_ahorro_cambio_bancos.test.sql` y `concurrencia_traspasos.sh`. Estas decisiones no estaban en el plan; la CTO o el CEO pueden revertirlas.
 
-1. **La tasa de la tabla es obligatoria en las funciones nuevas, no en el motor.** `registrar_traspaso` y `registrar_ahorro` toman la tasa de `app.tc_del_dia` y rechazan sin ella (con la pista `sin_tasa`, que la pantalla traduce en un enlace). `app.registrar_operacion` sigue aceptando cualquier tasa si **no hay fila** en `tipo_cambio` ese día, porque las pruebas 95, 96, 97, 103 y 108 registran operaciones en USD con tasas arbitrarias. Si hay fila, el disparador `operacion_validar_tesoreria` rechaza una tasa distinta. Se endurece en el segundo paso (egreso e ingreso en dólares, obligaciones).
-2. **El concepto de traspaso se busca por `naturaleza = 'traspaso'`** (uno solo activo), no por un `uso` nuevo: así no se redefine `fijar_uso_concepto`. La lista de «Configuración» no incluye la tasa ni el banco (ver «Pendiente tras mergear obligaciones»); `/configuracion` enlaza aparte a la tasa, a Cajas y a «Traspasos y ahorro en dólares».
+1. **La tasa de la tabla es obligatoria en las funciones nuevas, no en el motor.** `registrar_traspaso` y `registrar_ahorro` toman la tasa de `app.tc_del_dia` y rechazan sin ella (con la pista `sin_tasa`, que la pantalla traduce en un enlace). `app.registrar_operacion` sigue aceptando cualquier tasa si **no hay fila** en `tipo_cambio` ese día, porque las pruebas 95, 96, 97, 103 y 108 registran operaciones en USD con tasas arbitrarias. Si hay fila, el disparador `operacion_validar_tesoreria` rechaza una tasa distinta. Las obligaciones ya la exigen (decisión 19); egreso e ingreso en dólares quedan para el segundo paso.
+2. **El concepto de traspaso se busca por `naturaleza = 'traspaso'`** (uno solo activo), no por un `uso` nuevo: así no se redefine `fijar_uso_concepto`. La lista de «Configuración» no tiene una fila para la tasa del día (las de traspasos y ahorro en dólares, en la decisión 21); `/configuracion` enlaza aparte a la tasa, a Cajas y a «Traspasos y ahorro en dólares».
 3. **«Persona afiliada» = afiliación vigente o titularidad vigente de un vehículo.** La demo casi no tiene afiliaciones y el ahorro de la hoja ya va al titular. Confirmar con la contadora.
 4. **`guardar_cuenta_bancaria` es una función nueva**; `guardar_caja` no admite el tipo `banco` (su comprobación de cuenta cambió: decisión 13).
 5. **Un banco solo se mueve con traspasos** (disparador en el motor): cobros y egresos desde banco quedan para el segundo paso, y ese disparador se relaja entonces.
@@ -110,14 +112,10 @@ Estado: base de datos y cuatro pantallas hechas en la rama `feat/ahorro-cambio-b
 17. **Pantalla `/configuracion/traspasos`** (ADM y CON): crea el concepto `TRASP` (serie `TR`, que fija ADM en Series) con su regla, y la regla en USD del ahorro. La regla rige desde hoy; si hoy ya hay asientos con la cuenta anterior, se cambia desde mañana.
 18. **Asiento pendiente:** un traspaso o un ahorro cuyo asiento no se pudo generar **se muestra como registrado** (el dinero se movió y la operación existe). Se ve en la lista de pendientes, agrupada por motivo, en Configuración → Plan de cuentas (vista `v_operaciones_pendientes`); se contabiliza con `contabilizar_pendientes`.
 
-### Pendiente tras mergear obligaciones
+### Tras mergear obligaciones
 
-`estado_configuracion` la redefine la rama de obligaciones (fila «deudas»), que entra primero. Después del rebase, redefinirla **partiendo de esa versión** con estos dos cambios (estaban escritos y probados contra la versión de `20261224100000`, y se retiraron):
+19. **Las deudas en dólares usan la tasa del día** (`app.obl_tasa` → `app.tc_del_dia`). `tc` en la orden es opcional; si viene y no es la registrada, se rechaza. Sin tasa registrada no se crea ni se cobra o paga en dólares (con `fecha` pasada en una deuda sin efectivo, la de esa fecha). Cobrar en bolivianos sigue usando `tc_real`, que escribe la persona, y no exige tasa registrada. El candado de la tasa se toma después de los de caja y deuda.
+20. **Qué tasas cuentan como usadas** (`app.tasas_vivas`): el `tc` de las operaciones vivas y el de las líneas de asientos vivos **sin operación**, salvo las que llevan la tasa en libros (`round(bs / importe_me, 6)`): rendición y condonación (movimiento `aplicacion`) y arrastres de saldo (`cierre`, `traspaso_plan`). Las líneas de un asiento con operación no cuentan: la de la deuda lleva la tasa en libros.
+21. **`estado_configuracion`** parte de la versión de obligaciones: la fila `cajas` no cuenta bancos (tampoco en sus avisos) y hay dos filas nuevas que no frenan el cobro, `traspasos` (si hay un banco o una caja de ingresos en USD) y `ahorro_usd` (si hay caja de ahorro en USD), con aviso y ruta `/configuracion/traspasos`.
 
-- **M4:** la fila `cajas` no cuenta bancos: en los tres `count` sobre `app.caja`, excluir `tipo = 'banco'`. Prueba: el detalle dice tantas cajas como `v_cajas_catalogo` con `tipo <> 'banco'`.
-- **I2:** dos filas, ambas con `ok = true` (no frenan el cobro), `aviso = not listo` y ruta `/configuracion/traspasos`:
-  - `traspasos`, solo si hay un banco o una caja de ingresos en USD. Listo: exactamente un concepto `traspaso` activo con regla viva `salida`, sin moneda, vigente hoy, con línea `diferencia_cambio`.
-  - `ahorro_usd`, solo si hay caja de ahorro en USD. Listo: el concepto de uso `ahorro` tiene regla viva `entrada` (USD o sin moneda) vigente hoy cuya línea al Haber usa una cuenta USD del plan vigente.
-  - Pruebas: sin aviso configurado; aviso al desactivar el concepto; las filas no aparecen en una organización sin bancos ni cajas en USD.
-
-Pendiente / no hecho: comprobante impreso del traspaso (COM-01), egreso desde banco, ingreso y egreso en USD, obligaciones con `tc_del_dia`, devolución de ahorro (AHO-03), «efectivo en tránsito».
+Pendiente / no hecho: comprobante impreso del traspaso (COM-01), egreso desde banco, ingreso y egreso en USD, devolución de ahorro (AHO-03), «efectivo en tránsito».
