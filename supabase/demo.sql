@@ -13,6 +13,7 @@ declare
   v_veh2 uuid;
   v_veh3 uuid;
   v_nuevo boolean;
+  v_j jsonb;
 begin
   -- Guarda: solo corre donde todo usuario existente es de demostración (nunca sobre datos reales).
   -- ssl = off solo en el Postgres local de Supabase; los proyectos alojados lo tienen encendido.
@@ -284,5 +285,79 @@ where o.nombre = 'SMTT (desarrollo)'
   perform public.registrar_egreso('demo-egreso-0001', jsonb_build_object('caja', 'ING', 'concepto', 'MATERIAL', 'importe', 45,
     'beneficiario', 'Librería Andina (ficticia)', 'glosa', 'Resmas de papel y tinta para ventanilla', 'respaldo', 'Factura 0001-2026 (ficticia)'));
   reset role;
+  end if;
+  -- CXC-01/02 y CXP-01/02: deudas ficticias, una de cada caso (con y sin efectivo, en Bs y en dólares, vencida, con rendición y con cobro parcial).
+  -- Agrega las cuentas de deuda al plan que rige, los conceptos con su uso y su regla, y marca las cuentas que llevan el saldo por deuda.
+  if exists (select 1 from app.concepto where org_id = v_org and codigo = 'DEUDAE') then
+    raise notice 'las deudas de demostración ya existen';
+  else
+    v_hoy := app.hoy(v_org);
+    v_anio := extract(year from v_hoy)::int;
+    select p.id into v_plan from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde is not null order by p.vigente_desde desc limit 1;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, false, c.mon, null)
+    from (values
+      ('13', 'Cuentas por cobrar Bs', 'deudora', 'activo', true, 'BOB'),
+      ('14', 'Cuentas por cobrar USD', 'deudora', 'activo', true, 'USD'),
+      ('22', 'Cuentas por pagar Bs', 'acreedora', 'pasivo', true, 'BOB'),
+      ('23', 'Cuentas por pagar USD', 'acreedora', 'pasivo', true, 'USD'),
+      ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, 'BOB'),
+      ('31', 'Capital y deudas anteriores al sistema', 'acreedora', 'patrimonio', true, 'BOB'),
+      ('42', 'Ganancia por diferencia de cambio', 'acreedora', 'ingreso', true, 'BOB'),
+      ('6', 'Gastos financieros', 'deudora', 'gasto', false, 'BOB'),
+      ('62', 'Pérdida por diferencia de cambio', 'deudora', 'gasto', true, 'BOB')) c (cod, nom, nat, clase, imp, mon)
+    where not exists (select 1 from app.cuenta x where x.org_id = v_org and x.plan_id = v_plan and x.codigo = c.cod);
+    if not exists (select 1 from app.serie where org_id = v_org and codigo = 'RC') then
+      perform public.configurar_serie('RC', 'Cobros de deudas y préstamos', 0);
+    end if;
+    perform public.guardar_concepto('DEUDAE', 'Cobro de deuda o préstamo recibido', 'cobro_cxc', 'RC', null, true, true, true, '{CON}');
+    perform public.guardar_concepto('DEUDAS', 'Pago de deuda o préstamo entregado', 'egreso', 'EG', null, true, true, true, '{CON}');
+    perform public.fijar_uso_concepto('deuda_entrada', 'DEUDAE');
+    perform public.fijar_uso_concepto('deuda_salida', 'DEUDAS');
+    perform public.guardar_regla('DEUDAE', 'entrada', null, make_date(v_anio, 1, 1),
+      '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
+    perform public.guardar_regla('DEUDAS', 'salida', null, make_date(v_anio, 1, 1),
+      '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
+    perform public.marcar_cuenta_deuda(c.cod, c.tipo)
+    from (values ('13', 'cobrar'), ('14', 'cobrar'), ('22', 'pagar'), ('23', 'pagar')) c (cod, tipo);
+
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    -- La caja necesita fondos para prestar y pagar.
+    perform public.registrar_ingreso('demo-ingreso-0003', jsonb_build_object('concepto', 'SALDOINI', 'importe', 5000, 'fondo', null,
+      'pagador', 'Saldo inicial (ficticio)', 'glosa', 'Fondos para las deudas de demostración', 'respaldo', 'Acta 001 (ficticia)'));
+    -- 1) Préstamo entregado en efectivo, en dos cuotas, con un cobro parcial.
+    v_j := public.crear_obligacion_efectivo('demo-deuda-0001', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'caja', 'ING', 'importe', 500,
+      'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-03'), 'descripcion', 'Préstamo a socia (ficticio)',
+      'cuotas', jsonb_build_array(jsonb_build_object('vencimiento', v_hoy + 30, 'importe', 250), jsonb_build_object('vencimiento', v_hoy + 60, 'importe', 250))));
+    perform public.cobrar_pagar_obligacion('demo-cobro-0001', jsonb_build_object('obligacion_id', v_j ->> 'obligacion_id', 'caja', 'ING', 'importe', 200));
+    -- 2) Dinero con cargo a rendir: 300 entregados, 200 rendidos con comprobante (queda 100 por devolver).
+    v_j := public.crear_obligacion_efectivo('demo-deuda-0002', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'caja', 'ING', 'importe', 300,
+      'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-04'), 'descripcion', 'Dinero con cargo a rendir: viaje (ficticio)'));
+    perform public.rendir_condonar_obligacion('demo-rend-0001', jsonb_build_object('obligacion_id', v_j ->> 'obligacion_id', 'clase', 'rendicion',
+      'lineas', jsonb_build_array(jsonb_build_object('cuenta', '52', 'fondo', 'DEMO-ADM', 'importe', 200, 'comprobante', 'Factura 0045 (ficticia)'))));
+    -- 3) Préstamo recibido en efectivo, con un pago parcial.
+    v_j := public.crear_obligacion_efectivo('demo-deuda-0003', jsonb_build_object('tipo', 'pagar', 'cuenta', '22', 'caja', 'ING', 'importe', 1000,
+      'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-05'), 'descripcion', 'Préstamo recibido de un socio (ficticio)',
+      'vencimiento', v_hoy + 90));
+    perform public.cobrar_pagar_obligacion('demo-pago-0001', jsonb_build_object('obligacion_id', v_j ->> 'obligacion_id', 'caja', 'ING', 'importe', 400));
+    -- 4) Deuda reconocida y vencida (multa), sin efectivo.
+    perform public.crear_obligacion_sin_efectivo('demo-deuda-0004', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 120,
+      'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-06'), 'descripcion', 'Multa por inasistencia (ficticia)',
+      'contrapartida', jsonb_build_object('cuenta', '41', 'fondo', 'DEMO-ADM'), 'vencimiento', v_hoy - 20));
+    -- 5) Compra a crédito (por pagar), sin efectivo.
+    perform public.crear_obligacion_sin_efectivo('demo-deuda-0005', jsonb_build_object('tipo', 'pagar', 'cuenta', '22', 'moneda', 'BOB', 'importe', 800,
+      'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-07'), 'descripcion', 'Compra de pasajes a crédito (ficticia)',
+      'respaldo', 'Factura 1234 (ficticia)', 'contrapartida', jsonb_build_object('cuenta', '51', 'fondo', 'DEMO-ADM'), 'vencimiento', v_hoy + 15));
+    -- 6) Deuda anterior al sistema, contra una cuenta patrimonial.
+    perform public.crear_obligacion_sin_efectivo('demo-deuda-0006', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 250,
+      'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-08'), 'descripcion', 'Deuda anterior al sistema (ficticia)',
+      'contrapartida', jsonb_build_object('cuenta', '31'), 'fecha', make_date(v_anio, 1, 1)));
+    -- 7) Deuda en dólares reconocida a 6,96 y cobrada en parte en bolivianos a 7,00.
+    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100, 'tc', 6.96,
+      'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-01'), 'descripcion', 'Venta en dólares a cobrar (ficticia)',
+      'contrapartida', jsonb_build_object('cuenta', '31')));
+    perform public.cobrar_pagar_obligacion('demo-cobro-0002', jsonb_build_object('obligacion_id', v_j ->> 'obligacion_id', 'caja', 'ING', 'importe', 350, 'tc_real', 7));
+    reset role;
   end if;
 end $$;

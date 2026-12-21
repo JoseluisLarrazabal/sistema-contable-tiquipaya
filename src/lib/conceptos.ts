@@ -40,6 +40,8 @@ export const USOS: Record<string, Uso> = {
   frecuencia_semanal: { etiqueta: "Frecuencia semanal", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   frecuencia_anual: { etiqueta: "Frecuencia anual", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   ahorro: { etiqueta: "Ahorro", serie: "AH", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
+  deuda_entrada: { etiqueta: "Deudas: dinero que entra (cobros y préstamos recibidos)", aplica: (c) => c.naturaleza === "cobro_cxc" && c.importe_libre, requisito: "un cobro a cuenta con importe libre" },
+  deuda_salida: { etiqueta: "Deudas: dinero que sale (pagos y préstamos entregados)", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
 };
 
 // Quién puede cobrar un concepto (roles_habilitados). La ficha ofrece tres combinaciones; otro conjunto que ya exista se conserva tal cual.

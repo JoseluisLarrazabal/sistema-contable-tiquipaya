@@ -138,6 +138,7 @@ select is_empty(
     where n.nspname = 'app' and c.relkind in ('r', 'p') and c.relname <> 'audit_log'
       and c.relname not in ('asiento', 'asiento_linea', 'operacion', 'operacion_linea', 'operacion_retencion') -- inmutables con autor y fecha: no se auditan (CTB-02)
       and c.relname not in ('kardex_hoja', 'kardex_cobro') -- derivan de operaciones inmutables que ya guardan autor y fecha (AUX-01)
+      and c.relname not in ('obligacion', 'obligacion_movimiento') -- inmutables con autor y fecha: no se auditan (CXC-01, como asiento y operacion)
       and c.relname <> 'impresion' -- registro inmutable que ya guarda autor y fecha (AUX-06)
       and c.relname <> 'operacion_motivo' -- diagnóstico que se reescribe en cada intento de contabilizar: auditarlo llenaría la bitácora (CTB-02b)
       and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid

@@ -135,3 +135,10 @@ test("traducir: el error del trigger de usos, persona, dólares y confirmación 
   assert.match(c.message, /Marca «Confirmo guardar así»: desde el 31\/01\/2028 ya está programada la cuenta 42/);
   assert.equal(t("la regla de HOJA reparte distinto en cada línea: x").campo, "precio");
 });
+
+test("los usos de deudas se ofrecen solo al concepto que la base admite", () => {
+  const usos = (naturaleza: string, importe_libre: boolean) => Object.keys(USOS).filter((u) => u.startsWith("deuda") && USOS[u].aplica({ naturaleza, importe_libre } as Concepto));
+  assert.deepEqual(usos("cobro_cxc", true), ["deuda_entrada"]);
+  assert.deepEqual(usos("egreso", true), ["deuda_salida"]);
+  assert.deepEqual(usos("egreso", false), []);
+});
