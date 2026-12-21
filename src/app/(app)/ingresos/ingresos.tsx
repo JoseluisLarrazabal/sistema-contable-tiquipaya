@@ -10,7 +10,7 @@ import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
-import { validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
+import { entradaAEnviar, fondoAEnviar, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import type { Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
@@ -66,8 +66,9 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   // Concepto con tarifa: el total se muestra, no se escribe. Se calcula mientras se edita; en cualquier otra fase vale lo que se envió (no cambia si el catálogo se relee).
   const derivado = concepto && !concepto.libre && concepto.precio !== null && /^\d{1,3}$/.test(f.cantidad) ? concepto.precio * Number(f.cantidad) : null;
   const importeTxt = est.fase === "edicion" && concepto && !concepto.libre ? (derivado === null ? "" : (derivado / 100).toFixed(2)) : f.importe;
-  const fondoSel = libre ? f.fondo : (concepto?.fondo ?? "");
-  const fe: EntradaIngreso = { ...f, importe: importeTxt, cantidad: concepto?.libre ? "1" : f.cantidad, fondo: fondoSel };
+  const elige = libre && !aux; // AUX nunca elige fondo: el servidor le exige el del concepto
+  const fondoSel = fondoAEnviar(elige, f.fondo, concepto?.fondo ?? null);
+  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, importe: importeTxt, cantidad: concepto?.libre ? "1" : f.cantidad, fondo: fondoSel });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
   // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
@@ -135,8 +136,8 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
     }
     // Solo al editar: en «pendiente» el reductor ignora «falla» y Reintentar no haría nada; ahí decide el servidor.
     if (fase === "edicion" && fondoConcepto && !fe.fondo) {
-      dispatch({ t: "falla", falla: { texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. ${libre ? "Elige otro fondo." : "Avisa a Contabilidad."}`, campo: libre ? "fondo" : undefined } });
-      pedirFoco(libre ? "fondo" : undefined);
+      dispatch({ t: "falla", falla: { texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. ${elige ? "Elige otro fondo." : "Avisa a Contabilidad."}`, campo: elige ? "fondo" : undefined } });
+      pedirFoco(elige ? "fondo" : undefined);
       return;
     }
     const desdePendiente = fase === "pendiente";
@@ -169,6 +170,12 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       dispatch({ t: "sin_respuesta", falla: { texto: r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso. El cobro puede haberse registrado: al volver a entrar, esta pantalla lo comprueba." : "Tu cuenta ya no tiene permiso para este cobro. Puede haberse registrado: entra con otra cuenta o pide permiso, y esta pantalla lo comprueba.", sesion: true } });
       dispatch({ t: "consulta", consulta: "entrar" });
       return;
+    }
+    if (desdePendiente) {
+      // Con una clave ya enviada, un rechazo (incluido «la clave ya se usó con otros datos») no prueba que no se registró: la clave se conserva y se comprueba.
+      enVuelo.current = false;
+      void refrescar();
+      return sinRespuesta("El servidor no aceptó el reintento.");
     }
     borrarPendiente(almacenDeSesion(), LLAVE); // el servidor respondió: este envío no se registró
     if (r.motivo === "duplicado") {
@@ -301,7 +308,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const err = (campo: string) => falla?.campo === campo || undefined;
   // Ayuda del campo + su error cuando lo hay: el error se anuncia junto al control sin perder la ayuda.
   const desc = (campo: string, ayuda?: string, idErr = "in-err") => [ayuda, err(campo) && idErr].filter(Boolean).join(" ") || undefined;
-  const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente.${libre ? " Elige otro fondo de la lista." : " Avisa a Contabilidad."}` : null;
+  const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente.${elige ? " Elige otro fondo de la lista." : " Avisa a Contabilidad."}` : null;
   const cantidad = concepto && !concepto.libre ? Number(f.cantidad) : 1;
   const hechoNombre = hecho ? lista.find((r) => r.operacion_id === hecho.operacion_id) : undefined;
 
@@ -359,7 +366,13 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
               <span id="in-importe-h" className="hint">Lo que entra a la caja. Mínimo 0,10.</span>
             </div>
           )}
-          {libre && (
+          {libre && aux && fondoConcepto && (
+            <div className="field">
+              <label htmlFor="in-fondo">Fondo</label>
+              <input id="in-fondo" className="input" readOnly value={[fondoConcepto, fondos.find((x) => x.codigo === fondoConcepto)?.nombre].filter(Boolean).join(" · ")} />
+            </div>
+          )}
+          {elige && (
             <div className="field">
               <label htmlFor="in-fondo">Fondo</label>
               <select id="in-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby={desc("fondo", "in-fondo-h")} onChange={(e) => poner({ fondo: e.target.value })}>
@@ -370,7 +383,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
             </div>
           )}
         </div>
-        {!libre && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
+        {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
 
         <div className="frm-campos">
           <div className="field">

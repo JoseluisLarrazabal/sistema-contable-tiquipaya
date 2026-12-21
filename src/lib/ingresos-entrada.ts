@@ -17,6 +17,12 @@ export type EntradaIngreso = {
 };
 export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", importe: "", fondo: "", vehiculo: "", persona: "", pagador: "", glosa: "", respaldo: "" };
 
+// Qué se envía: al editar, lo calculado con el catálogo de hoy; en cualquier otra fase (enviando, pendiente, hecho), lo guardado en el primer envío,
+// porque la misma clave con otros datos el servidor la rechaza aunque el cobro ya exista.
+export const entradaAEnviar = (enEdicion: boolean, guardada: EntradaIngreso, calculada: EntradaIngreso): EntradaIngreso => (enEdicion ? calculada : guardada);
+// Solo quien puede elegir fondo (importe libre y no AUX) envía el suyo; el resto, el del concepto (el servidor lo exige).
+export const fondoAEnviar = (eligeFondo: boolean, elegido: string, delConcepto: string | null): string => (eligeFondo ? elegido : (delConcepto ?? ""));
+
 export type ValidadaIngreso = { ok: true; datos: Record<string, unknown>; importe: number } | { ok: false; error: string; campo: string };
 const mal = (campo: string, error: string): ValidadaIngreso => ({ ok: false, campo, error });
 

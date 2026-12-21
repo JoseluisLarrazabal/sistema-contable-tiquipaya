@@ -1,5 +1,5 @@
 begin;
-select plan(137);
+select plan(138);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -364,7 +364,10 @@ create temp table sinfmt as select
   app.registrar_operacion(jsonb_build_object('idempotency_key', 'eg1', 'sentido', 'salida', 'caja', 'CAJ',
     'lineas', jsonb_build_array(jsonb_build_object('concepto', 'EGMAT', 'cantidad', 1, 'importe', 5))), false) as eg,
   app.registrar_operacion(jsonb_build_object('idempotency_key', 'mini', 'sentido', 'entrada', 'caja', 'CAJ',
-    'lineas', jsonb_build_array(jsonb_build_object('concepto', 'AFIL', 'cantidad', 1, 'importe', 0.05))), false) as mini;
+    'lineas', jsonb_build_array(jsonb_build_object('concepto', 'AFIL', 'cantidad', 1, 'importe', 0.05))), false) as mini,
+  -- Una entrada interna (venta de material): no es un cobro de ingreso ni tiene formato de recibo.
+  app.registrar_operacion(jsonb_build_object('idempotency_key', 'mat1', 'sentido', 'entrada', 'caja', 'CAJ',
+    'lineas', jsonb_build_array(jsonb_build_object('concepto', 'MATERIAL', 'cantidad', 1, 'costo_unitario', 0))), false) as mat;
 grant select on sinfmt to authenticated;
 set local role authenticated;
 select pg_temp.aux();
@@ -375,6 +378,7 @@ select is(pg_temp.err(format($$select public.imprimir_recibos(array[%L::uuid])$$
 select is(pg_temp.err(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select mini from sinfmt))), 'P0001: el monto del recibo no se puede expresar en letras (de 0,10 a 999.999,99)', 'un monto de 0,05 no se imprime');
 select pg_temp.con();
 select is(pg_temp.err(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select eg from sinfmt))), 'P0001: este egreso no tiene detalle: no se puede imprimir', 'CON: el egreso sin detalle sigue sin imprimirse');
+select is(pg_temp.err(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select mat from sinfmt))), 'P0001: este recibo aún no tiene formato', 'una entrada interna (material) no imprime como recibo de ingreso');
 select pg_temp.admb();
 select is(pg_temp.err(format($$select public.imprimir_recibos(array[%L::uuid])$$, (select nv from sinfmt))), 'P0002: recibo no encontrado', 'otra org no imprime recibos ajenos');
 
@@ -383,8 +387,8 @@ reset role;
 select is(pg_temp.cuadre(), '', 'la caja cuadra con el mayor');
 select lives_ok($$select pg_temp.flush()$$, 'las verificaciones diferidas de todas las operaciones pasan');
 select is((select count(*)::int from app.operacion o where o.serie in ('IN', 'MV') and o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001'
-  and o.id <> (select mini from sinfmt) and o.revierte_a is null and not exists (select 1 from app.operacion_detalle d where d.operacion_id = o.id)), 0, 'cada ingreso tiene su detalle (las anulaciones no)');
-select is((select count(*)::int from app.operacion_pendiente where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and id not in (select unnest(array[nv, eg, mini]) from sinfmt)), 0, 'sin operaciones pendientes de asiento (salvo las tres creadas a mano sin contabilizar)');
+  and o.id not in (select mini from sinfmt union select mat from sinfmt) and o.revierte_a is null and not exists (select 1 from app.operacion_detalle d where d.operacion_id = o.id)), 0, 'cada ingreso tiene su detalle (las anulaciones no)');
+select is((select count(*)::int from app.operacion_pendiente where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and id not in (select unnest(array[nv, eg, mini, mat]) from sinfmt)), 0, 'sin operaciones pendientes de asiento (salvo las cuatro creadas a mano sin contabilizar)');
 
 select * from finish();
 rollback;

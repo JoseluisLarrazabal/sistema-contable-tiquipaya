@@ -317,7 +317,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- impresión de recibos
--- Parte del cuerpo de egresos (20261222100000) y suma el recibo de ingreso: toda entrada de una línea que no sea HR ni AH (incluidas NV y FR, que no tienen detalle).
+-- Parte del cuerpo de egresos (20261222100000) y suma el recibo de ingreso: las entradas de una línea de un concepto de ingreso, nivelación o frecuencias (sin detalle). Material, cobros a cuenta y demás siguen sin formato.
 -- AUX imprime entradas, nunca salidas. El monto en letras (0,10 a 999.999,99) se exige a todo lo que no es HR.
 create or replace function public.imprimir_recibos(p_operaciones uuid[]) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -342,7 +342,13 @@ begin
     raise exception 'recibo no encontrado' using errcode = 'P0002';
   end if;
   if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids)
-             and (o.revierte_a is not null or not (o.serie in ('HR', 'AH', 'EG') or (o.sentido = 'entrada' and o.caja_destino_id is null)))) then
+             and (o.revierte_a is not null or not (o.serie in ('HR', 'AH', 'EG')
+                  -- Las series son libres (las fija cada concepto): lo que da formato es el concepto. Cobros de ingreso (los mismos que registrar_ingreso admite) y nivelación o frecuencias.
+                  or (o.sentido = 'entrada' and o.caja_destino_id is null and exists (
+                        select 1 from app.operacion_linea l join app.concepto k on k.org_id = l.org_id and k.id = l.concepto_id
+                        where l.org_id = o.org_id and l.operacion_id = o.id and l.n = 1
+                          and (k.uso in ('nivelacion', 'frecuencia_semanal', 'frecuencia_anual')
+                               or (k.uso is null and k.naturaleza in ('ingreso_libre', 'ingreso_restringido', 'pasivo_tercero', 'garantia', 'aporte_patrimonial')))))))) then
     raise exception 'este recibo aún no tiene formato' using errcode = 'P0001';
   end if;
   if app.rol_actual() = 'AUX' and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.sentido = 'salida') then
