@@ -5,10 +5,11 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { Icono } from "@/components/icono";
-import { cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarVehiculo, reactivarVehiculo, transferirVehiculo } from "../../acciones";
+import { cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, reactivarVehiculo, transferirVehiculo } from "../../acciones";
 import { Fecha, Motivo, SelectLinea, SelectModalidad } from "../../campos";
 import { Campo } from "@/components/campo";
-import { fichaVehiculo, idValido, type Historia } from "../../datos";
+import { fichaVehiculo, hojasPrevias, idValido, type Historia } from "../../datos";
+import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
 
@@ -43,11 +44,17 @@ function Tabla({ filas, titulo, ver }: { filas: Historia[]; titulo: string; ver:
 }
 
 async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehiculo/[id]">["params"]; searchParams: PageProps<"/socios/vehiculo/[id]">["searchParams"] }) {
-  await exigirRol("CON", "ADM");
+  const ctx = await exigirRol("CON", "ADM");
   const id = idValido((await params).id);
-  const bajaHecha = (await searchParams).aviso === "baja";
+  const sp = await searchParams;
+  const bajaHecha = sp.aviso === "baja";
   const { vehiculo: v, historia, lineas } = await fichaVehiculo(id);
   const hoy = hoyIso();
+  // Hojas previas: solo CON las carga (la base lo exige) y solo tienen sentido en modalidades que compran hojas.
+  const conPrevias = ctx.rol === "CON" && (v.modalidad === "hoja_ruta" || v.modalidad === "camioneta");
+  const previas = conPrevias ? await hojasPrevias(id) : [];
+  const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
+  const gestionPrevia = pedida !== null && pedida >= 2000 && pedida <= 2200 ? pedida : Number(hoy.slice(0, 4)) - 1;
   const placas = historia.filter((h) => h.tipo === "placa");
   const titulares = historia.filter((h) => h.tipo === "titular");
   const baja = v.baja_fecha !== null;
@@ -146,6 +153,37 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                   <Motivo id="co-tmotivo" obligatorio />
                 </FormAccion>
               </details>
+
+              {conPrevias && (
+                <>
+                  <h2 className="sec" id="hojas-previas">Hojas del sistema anterior</h2>
+                  <p className="hint">Sirven para saber si al vehículo le faltan hojas por nivelar. Sin este dato, la ventanilla no puede vender la primera hoja de la gestión siguiente.</p>
+                  {previas.length > 0 && (
+                    <div className="recent">
+                      <table className="tbl">
+                        <thead><tr><th scope="col" className="num">Gestión</th><th scope="col" className="num">Hojas</th><th scope="col">Motivo</th><th scope="col"><span className="sr-only">Corregir</span></th></tr></thead>
+                        <tbody>
+                          {previas.map((p) => (
+                            <tr key={p.gestion}>
+                              <td className="num">{p.gestion}</td>
+                              <td className="num">{p.exento ? "Exento" : p.hojas}</td>
+                              <td className="cut" title={p.motivo ?? undefined}>{p.motivo ?? "—"}</td>
+                              <td><Link href={`?hojas=${p.gestion}`} aria-label={`Corregir la gestión ${p.gestion}`}>Corregir</Link></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <details className="acc" name="acciones" open={pedida !== null || undefined}>
+                    <summary>{previas.some((p) => p.gestion === gestionPrevia) ? `Corregir las hojas de ${gestionPrevia}` : "Cargar hojas previas"}</summary>
+                    <FormAccion key={gestionPrevia} accion={guardarHojasPrevias} boton="Guardar">
+                      <input type="hidden" name="vehiculo" value={v.id} />
+                      <CamposHojasPrevias gestion={gestionPrevia} previa={previas.find((p) => p.gestion === gestionPrevia)} />
+                    </FormAccion>
+                  </details>
+                </>
+              )}
 
               <h2 className="sec">Datos del vehículo</h2>
               <details className="acc" name="acciones">

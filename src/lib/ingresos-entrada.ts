@@ -19,7 +19,7 @@ export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", impo
 
 // Qué se envía: al editar, lo calculado con el catálogo de hoy; en cualquier otra fase (enviando, pendiente, hecho), lo guardado en el primer envío,
 // porque la misma clave con otros datos el servidor la rechaza aunque el cobro ya exista.
-export const entradaAEnviar = (enEdicion: boolean, guardada: EntradaIngreso, calculada: EntradaIngreso): EntradaIngreso => (enEdicion ? calculada : guardada);
+export const entradaAEnviar = <T>(enEdicion: boolean, guardada: T, calculada: T): T => (enEdicion ? calculada : guardada); // genérica: también la usa /cobrar
 // Solo quien puede elegir fondo (importe libre y no AUX) envía el suyo; el resto, el del concepto (el servidor lo exige).
 export const fondoAEnviar = (eligeFondo: boolean, elegido: string, delConcepto: string | null): string => (eligeFondo ? elegido : (delConcepto ?? ""));
 

@@ -9,6 +9,7 @@ export const idValido = (id: string) => (UUID.test(id) ? id : notFound());
 export type Persona = { id: string; codigo: string; nombre: string; documento: string | null; tipo: "natural" | "juridica"; telefono: string | null; es_socio: boolean };
 export type Vehiculo = { id: string; codigo: string; modalidad: string; linea_id: string | null; linea_nombre: string | null; baja_fecha: string | null; placa_actual: string | null; titular_id: string | null; titular_codigo: string | null; titular_nombre: string | null };
 export type Historia = { vehiculo_id: string; tipo: "placa" | "titular"; valor: string; persona_id: string | null; vigente_desde: string; vigente_hasta: string | null };
+export type HojaPrevia = { vehiculo_id: string; gestion: number; hojas: number; exento: boolean; motivo: string | null; updated_at: string };
 export type Afiliacion = { id: string; linea_codigo: string; linea_nombre: string; vigente_desde: string; vigente_hasta: string | null };
 
 function ok<T>(r: { data: T | null; error: { message: string } | null }): T | null {
@@ -50,4 +51,10 @@ export async function nombrePersona(id: string): Promise<{ id: string; texto: st
   const sb = await crearCliente();
   const p = ok(await sb.from("v_personas").select("id,codigo,nombre").eq("id", id).maybeSingle()) as Pick<Persona, "id" | "codigo" | "nombre"> | null;
   return p ? { id: p.id, texto: `${p.nombre} (${p.codigo})` } : undefined;
+}
+
+// Hojas previas de un vehículo (v_hojas_previas: solo ADM y CON las ven; AUX recibe vacío).
+export async function hojasPrevias(id: string): Promise<HojaPrevia[]> {
+  const sb = await crearCliente();
+  return (ok(await sb.from("v_hojas_previas").select("*").eq("vehiculo_id", id).order("gestion", { ascending: false })) ?? []) as HojaPrevia[];
 }

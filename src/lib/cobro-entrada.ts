@@ -15,3 +15,36 @@ export function entradaCobroValida(lunes: unknown, ahorro: unknown, totalEsperad
     typeof totalEsperado === "number" && Number.isFinite(totalEsperado)
   );
 }
+
+// Qué se envía a cobrar, según lo que corresponde al vehículo. El total va en Bs (lo que el cajero vio) y el servidor lo confirma o rechaza.
+export type EnvioCobro =
+  | { modo: "hoja"; lunes: string[]; ahorro: number | null; total: number }
+  | { modo: "frecuencia_semanal"; lunes: string[]; total: number }
+  | { modo: "frecuencia_anual"; gestion: number; total: number }
+  | { modo: "nivelacion"; gestion: number; total: number; hojas?: number }; // hojas: solo para mostrar el panel; la base no lo recibe
+
+const gestionValida = (g: unknown) => typeof g === "number" && Number.isInteger(g) && g >= 2000 && g <= 2200;
+const totalValido = (t: unknown) => typeof t === "number" && Number.isFinite(t) && t > 0;
+
+export function envioCobroValido(e: unknown): e is EnvioCobro {
+  if (typeof e !== "object" || e === null) return false;
+  const x = e as Record<string, unknown>;
+  if (!totalValido(x.total)) return false;
+  switch (x.modo) {
+    case "hoja": return entradaCobroValida(x.lunes, x.ahorro ?? null, x.total);
+    case "frecuencia_semanal": return entradaCobroValida(x.lunes, null, x.total);
+    case "frecuencia_anual": case "nivelacion": return gestionValida(x.gestion);
+    default: return false;
+  }
+}
+
+// La función de la base que cobra cada modo y sus argumentos.
+export function llamadaDeCobro(clave: string, vehiculo: string, e: EnvioCobro): [string, Record<string, unknown>] {
+  const base = { p_clave: clave, p_vehiculo: vehiculo, p_total_esperado: e.total };
+  switch (e.modo) {
+    case "hoja": return ["cobrar_hojas", { ...base, p_lunes: e.lunes, p_ahorro: e.ahorro }];
+    case "frecuencia_semanal": return ["cobrar_frecuencias", { ...base, p_lunes: e.lunes }];
+    case "frecuencia_anual": return ["cobrar_frecuencia_anual", { ...base, p_gestion: e.gestion }];
+    case "nivelacion": return ["nivelar_hojas", { ...base, p_gestion: e.gestion }];
+  }
+}

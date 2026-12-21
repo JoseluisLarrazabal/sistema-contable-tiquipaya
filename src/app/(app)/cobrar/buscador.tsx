@@ -1,17 +1,27 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { avisos, formatearFecha, formatearPlaca, placaDe, type Fila } from "@/lib/buscar";
+import { avisos, formatearFecha, formatearPlaca, placaDe, prepararFilas, type Fila } from "@/lib/buscar";
+import { buscarSocios } from "@/lib/acciones-busqueda";
+import type { Rol } from "@/lib/menu";
+import { UUID } from "@/lib/socios-entrada";
 import { Cobro } from "./cobro";
 
-
-export function Buscador({ puedeAnular }: { puedeAnular: boolean }) {
+// inicial: viene de la lista de frecuencias pendientes (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear.
+export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: string; texto: string } }) {
   const [filas, setFilas] = useState<Fila[]>([]);
   const [elegida, setElegida] = useState<Fila | null>(null);
   const caja = useRef<ControlBusqueda>(null);
   const [ocupado, setOcupado] = useState(false); // cobro en vuelo o por confirmar: no se puede cambiar de vehículo
+  // Lo escribe Cobro al cambiar de fase y NO se limpia al ocultarse la pantalla (Activity): con un cobro por confirmar, la llegada desde otra pantalla no lo pisa.
+  const ocupadoRef = useRef(false);
+  const alOcupado = useCallback((o: boolean) => { ocupadoRef.current = o; setOcupado(o); }, []);
+  const [llegada, setLlegada] = useState<string | null>(null); // por qué la llegada desde la lista no cambió el vehículo
+  const manual = useRef(0); // cuenta lo que hace la cajera: toda búsqueda automática en curso queda cancelada
+  const auto = useRef(false); // la elección en curso es la automática, no una de la cajera
 
   // F2 enfoca el buscador desde cualquier parte de la pantalla.
   useEffect(() => {
@@ -31,21 +41,72 @@ export function Buscador({ puedeAnular }: { puedeAnular: boolean }) {
     setElegida(null);
     caja.current?.enfocar();
   }, []);
+  const nuevoDeLaCajera = useCallback(() => { manual.current++; setLlegada(null); nuevoCobro(); }, [nuevoCobro]);
   const elegir = (f: Fila) => caja.current?.elegir(f);
+  const alElegirManual = (f: Fila) => { // la llegada automática (auto) no cuenta como acción de la cajera
+    if (!auto.current) { manual.current++; setLlegada(null); }
+    setElegida(f);
+  };
+
+  // Llegada desde la lista de frecuencias (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear. La verdad es la URL de ahora
+  // (se limpia al terminar), no lo que traía la página: así un Atrás no repite la llegada. Con Activity el efecto corre cada vez que se muestra.
+  const vehiculoInicial = inicial?.vehiculo, textoInicial = inicial?.texto;
+  useEffect(() => {
+    const url = new URLSearchParams(window.location.search);
+    const v = url.get("v"), q = (url.get("q") ?? "").trim().slice(0, 60);
+    if (!v || !UUID.test(v) || q.length < 3) return;
+    const limpiarUrl = () => window.history.replaceState(null, "", "/cobrar");
+    if (ocupadoRef.current) {
+      // Manda el cobro por confirmar: se ve por qué no cambió el vehículo.
+      setLlegada("No se cambió de vehículo: hay un cobro sin confirmar. Termínalo o descártalo y busca el otro vehículo.");
+      limpiarUrl();
+      return;
+    }
+    let activo = true; // se apaga si el efecto se limpia: otra llegada o la pantalla se ocultó
+    nuevoCobro();
+    setLlegada(null);
+    const inicio = manual.current;
+    const vigente = () => activo && manual.current === inicio && !ocupadoRef.current;
+    void buscarSocios(q).then((r) => {
+      if (!vigente()) { if (activo) limpiarUrl(); return; } // la cajera ya eligió: sin limpiar, un Atrás repetiría la llegada
+      const filas = r.ok ? prepararFilas(r.filas, false).filas : [];
+      const f = filas.find((x) => x.vehiculo_id === v);
+      if (!f) {
+        setLlegada(r.ok ? "No se encontró ese vehículo en la búsqueda. Búscalo a mano con su placa o el nombre del titular." : "No se pudo buscar el vehículo. Búscalo a mano con su placa o el nombre del titular.");
+      } else {
+        setFilas(filas); // antes de elegir: los avisos de homónimos y de otros vehículos del titular salen de estas filas
+        auto.current = true;
+        try { caja.current?.elegir(f); } finally { auto.current = false; }
+      }
+      limpiarUrl();
+    }).catch(() => {
+      if (vigente()) setLlegada("No se pudo buscar el vehículo. Búscalo a mano con su placa o el nombre del titular.");
+      if (activo) limpiarUrl();
+    });
+    return () => { activo = false; };
+  }, [vehiculoInicial, textoInicial, nuevoCobro]);
 
   return (
     <>
       <CajaBusqueda ref={caja} etiqueta="Placa, nombre o documento del titular" placeholder="Ejemplo: 4821 KTR" autoFocus
-        ocupado={ocupado} alElegir={setElegida} alEditar={() => setElegida(null)} alFilas={setFilas} />
+        ocupado={ocupado} alElegir={alElegirManual} alEditar={() => { manual.current++; setLlegada(null); setElegida(null); }} alFilas={setFilas} />
 
       <div className="s-veh">
         <div className="sec-head">
           <h2 className="sec">Vehículo</h2>
-          <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
+          <div className="sec-lado">
+            {ocupado
+              ? <span className="enlace" aria-disabled="true" title="Termina o descarta el cobro pendiente antes de salir a la lista.">Frecuencias pendientes</span>
+              : <Link href="/cobrar/frecuencias" className="enlace">Frecuencias pendientes</Link>}
+            <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
+          </div>
         </div>
-        <div className="veh" aria-live="polite" aria-atomic="true">{elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} /> : <Vacia />}</div>
+        <div className="veh" aria-live="polite" aria-atomic="true">
+          {llegada && <p className="err" role="alert"><Icono nombre="circle-alert" />{llegada}</p>}
+          {elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} /> : <Vacia />}
+        </div>
       </div>
-      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} puedeAnular={puedeAnular} elegida={elegida} alNuevo={nuevoCobro} alOcupado={setOcupado} />
+      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} rol={rol} elegida={elegida} alNuevo={nuevoDeLaCajera} alOcupado={alOcupado} />
     </>
   );
 }
