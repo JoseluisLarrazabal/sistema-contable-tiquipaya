@@ -102,15 +102,15 @@ Migraciones `20261231200000_obligaciones.sql` (tablas, libro y motor) y `2026123
 - **Punto 3, marcar una cuenta:** se rechaza si la cuenta tiene **cualquier** línea en el libro (no solo «con saldo») o si es de una caja: una línea vieja sin deuda no se podría revertir. Desmarcar, solo sin líneas. Las dos toman la clave exclusiva del plan (como `guardar_caja`); un trigger impide que una cuenta de deudas sea de una caja y al revés.
 - **Punto 27, quién registra:** solo CON crea deudas, cobra, paga y rinde. ADM consulta, anula y marca cuentas. AUX no entra.
 - **Punto 7, invariante:** además de «saldo nunca negativo» y «cero USD ⇒ cero Bs», se exige «quedan USD ⇒ quedan Bs».
-- **Redefiniciones fuera de las seis del punto 16** (cada una desde su última versión): `anular_recibos` (bloquea las deudas por id entre las cajas y las series: sin eso, un cobro y una anulación de otro pago de la misma deuda se bloquean entre sí; la prueba de concurrencia lo reproduce al quitarlo), `registrar_egreso` (rechaza un concepto con uso), `imprimir_recibos` (admite `deuda_entrada`), `filas_ingresos` e `ingresos_json` (punto 19), `concepto_uso_validar` y `fijar_uso_concepto` (usos nuevos y series `AS`, `CXC`, `CXP` reservadas). Un trigger `operacion_validar_obligacion` en `operacion` bloquea la deuda cuando se anula una operación que la mueve. No se tocan `guardar_concepto`, `guardar_regla` ni `recibos_de_grupo`.
+- **Redefiniciones fuera de las seis del punto 16** (cada una desde su última versión): `anular_recibos` (bloquea las deudas por id entre las cajas y las series: sin eso, un cobro y una anulación de otro pago de la misma deuda se bloquean entre sí; la prueba de concurrencia lo reproduce al quitarlo), `registrar_egreso` (rechaza un concepto con uso), `imprimir_recibos` (admite `deuda_entrada`), `filas_ingresos` e `ingresos_json` (punto 19), `concepto_uso_validar` y `fijar_uso_concepto` (usos nuevos y series `AS`, `CXC`, `CXP` reservadas). No se tocan `guardar_concepto`, `guardar_regla` ni `recibos_de_grupo`.
 - **Punto 16, `generar_asiento`:** la línea `obligacion` la arma `app.armar_linea_obligacion`; la `diferencia_cambio` de una operación de deuda no usa la fórmula con la caja destino: se emite **al final**, en el lado que falte para balancear (`falta > 0` ⇒ la línea al Haber, la ganancia). **La regla de un concepto de deuda debe traer las dos líneas de diferencia** (ganancia al Haber y pérdida al Debe), también en Bs: con un cobro en Bs de una deuda en USD hace falta.
 
 **Contrato de las RPC** (`security definer`, `search_path = ''`; todas devuelven `jsonb` salvo las de marcar)
 
-- `crear_obligacion_efectivo(p_clave, p_datos)`: `{tipo, persona_id, vehiculo_id?, cuenta, caja, importe, fecha?, tc?, tasa_pactada?, descripcion, respaldo?, vencimiento? | cuotas?}`. `cobrar` = sale de la caja (concepto con uso `deuda_salida`); `pagar` = entra (`deuda_entrada`). La moneda de la deuda es la de la caja; en USD exige `tc`.
+- `crear_obligacion_efectivo(p_clave, p_datos)`: `{tipo, persona_id, vehiculo_id?, cuenta, caja, importe, tc?, tasa_pactada?, descripcion, respaldo?, vencimiento? | cuotas?}`. `cobrar` = sale de la caja (concepto con uso `deuda_salida`); `pagar` = entra (`deuda_entrada`). La moneda de la deuda es la de la caja; en USD exige `tc`. **La fecha es siempre hoy** (con fecha atrasada reescribiría la caja de un día cerrado y arqueado); solo la deuda sin efectivo admite `fecha`.
 - `crear_obligacion_sin_efectivo(p_clave, p_datos)`: `{tipo, persona_id, vehiculo_id?, cuenta, contrapartida: {cuenta, fondo?}, moneda, importe, fecha?, tc?, tasa_pactada?, descripcion, respaldo?, vencimiento? | cuotas?}`. Asiento de tipo `ajuste` el día de la deuda.
 - `cobrar_pagar_obligacion(p_clave, p_datos)`: `{obligacion_id, caja, importe, tc?, tc_real?, a_nombre_de?, glosa?}`. `importe` es lo que mueve la caja. Cobrar una deuda en USD con caja en Bs exige `tc_real`; los dólares son `importe ÷ tc_real` y, si cubren el saldo dentro de `0,005 × tc_real + 0,01` Bs, se aplica todo el saldo («saldar»).
-- `rendir_condonar_obligacion(p_clave, p_datos)`: `{obligacion_id, clase: rendicion|condonacion, glosa?, lineas: [{cuenta, fondo?, importe, comprobante}]}`. Importes en la moneda de la deuda, hasta el saldo; los Bs de cada línea salen del valor en libros por mayor resto.
+- `rendir_condonar_obligacion(p_clave, p_datos)`: `{obligacion_id, clase: rendicion|condonacion, glosa?, lineas: [{cuenta, fondo?, importe, comprobante}]}`. Importes en la moneda de la deuda, hasta el saldo; `rendicion` solo en deudas por cobrar (las por pagar solo se condonan); los Bs de cada línea salen del valor en libros por mayor resto.
 - `anular_asiento_obligacion(p_asiento_id, p_motivo)`: `{asiento_id, revierte_a, obligacion_id}`. Solo asientos `ajuste` de **una** deuda; los de apertura o de varias deudas se corrigen con un movimiento. Los recibos se anulan con `anular_recibos`.
 - `lista_obligaciones(p_filtros)`: `{tipo?, persona_id?, vehiculo_id?, estado?}` → `{filas: [...], totales: [{tipo, moneda, cantidad, importe, saldo, saldo_bs}]}`; los totales no mezclan monedas ni cuentan las anuladas.
 - `ficha_obligacion(p_id)`: datos, `estado`, `saldo`, `saldo_bs`, `aplicado`, `cuotas` (con `aplicado`, `pendiente`, `vencida`) y `movimientos` (con recibo o asiento y `anulado`).
@@ -120,9 +120,22 @@ Migraciones `20261231200000_obligaciones.sql` (tablas, libro y motor) y `2026123
 
 **Límites conocidos**
 
-- Un `traspaso_plan` con deudas no funciona hasta que CTB-07 versione `cuenta_codigo` en la deuda.
-- Con tasas de seis decimales, deudas en USD de más de unos USD 90.000 pueden chocar con la tolerancia de conversión de la línea.
+- Un `traspaso_plan` con deudas funciona si la cuenta conserva su código en el plan nuevo (no probado). Si cambia de código, falta que CTB-07 versione `cuenta_codigo` en la deuda.
+- La tolerancia de conversión en USD solo falla con una reexpresión de más de unos USD 89.600 en una línea (la tasa lleva seis decimales).
+- **Centavos que la caja no puede cobrar:** si queda un saldo menor que lo que un recibo admite (0,10) o un resto en USD, se cierra con una condonación.
+- **Deuda anterior al sistema:** su fecha original no se guarda; la fecha de la deuda es la de su asiento. Va en la descripción si hace falta.
+- **Rendición o condonación** solo se distingue por la glosa del asiento: el movimiento es `aplicacion` en los dos casos.
 - «Inventario» no es una marca de la cuenta: se reconoce por la regla que la acredita por costo (`shortcut` en `app.obl_contrapartida`).
 - El préstamo entregado sale con la serie `EG`: aparece en `v_egresos` y en el reporte de caja. `ingresos_de_hoy` lista también los cobros de deudas.
 - Los vencimientos de varias cuotas no pueden retroceder: lo exige la RPC, no la tabla (reprogramar es de enero). Se admiten vencimientos pasados.
 - Crear deudas del mismo tipo se serializa en la fila de la serie `CXC`/`CXP`.
+
+### Correcciones de la revisión (clean-context)
+
+- Un recibo y un renglón de reporte son «de deudas» porque la operación tiene movimiento, no por el `uso` que el concepto tenga hoy. `registrar_egreso` rechaza además un concepto cuya regla pide la línea de deuda, aunque le hayan quitado el uso. La ficha del concepto ofrece los dos usos y `/egresos` no lista conceptos con uso.
+- Una cuenta de deudas no se marca si la usa una regla viva o una retención; reglas y retenciones no escriben en una cuenta marcada.
+- `activar_plan` y `sin_resolver_plan` devuelven `deudas: [{cuenta, tipo}]`: cuentas de deuda que el plan nuevo no tiene, no sirven o cambian la moneda de sus deudas.
+- `estado_configuracion` agrega la fila `deudas` solo si hay algo de deudas configurado; avisa (no bloquea) si quedó a medias.
+- En una deuda en Bs, un asiento que no balancea es un error: no se fabrica una diferencia de cambio.
+- Orden de candados también en `insertar_asiento`: cajas antes que deudas.
+- Las respuestas idempotentes llevan `anulado`. «Los de hoy» muestra a la persona como pagador.
