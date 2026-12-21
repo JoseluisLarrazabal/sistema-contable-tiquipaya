@@ -28,7 +28,23 @@
 5. Un recibo de una sola semana queda igual que hoy. Los recibos ya emitidos se siguen leyendo e imprimiendo.
 6. La unicidad por vehículo, gestión y semana, la idempotencia por clave y el orden de bloqueos se conservan.
 
+## C. Radiomóviles y volquetas también completan semanas para el Canastón
+
+Confirmado con la contadora y enviado por Anett el 21-dic: «Frecuencias de radiomóviles, volquetas y hoja de ruta manejan el mismo formato y se cobra el total de semanas para poder nivelarse para poder recibir su canastón». Reemplaza la respuesta del 17-dic («al radiomóvil no se le aplica el Canastón»).
+
+1. **Radiomóvil:** entra en la elegibilidad del Canastón con el total de semanas, **52** (el mínimo que la contadora fijó el 17-dic para la frecuencia). Configurable por gestión, aparte del mínimo de hojas.
+2. **Volqueta:** su pago anual cubre el total de semanas en un solo cobro. Con la gestión pagada es elegible; sin pagarla, no.
+3. Se aplica la misma fecha límite que a las hojas (A.8).
+4. **Nivelarse** es pagar las semanas que faltan, a la tarifa de la frecuencia, en un solo recibo (parte B). Se admiten también semanas de gestiones anteriores, sin límite de años: hoy la base las rechaza.
+5. **No bloquea la venta:** la frase condiciona el Canastón, no seguir pagando. El bloqueo de la primera compra sigue siendo solo de las hojas.
+6. De una gestión que el sistema no cubrió entera no se sabe qué semanas se pagaron antes. La pantalla lo avisa al cobrar semanas de esa gestión, y la elegibilidad muestra «sin datos», no «le faltan 52».
+7. La hoja de ruta mantiene 48, o 52 con cero hojas: lo dijeron la contadora el 17-dic y el CEO el 21-dic.
+
+**Interpretado, por confirmar el 22-dic:** que las frecuencias completan 52 y no 48; que la volqueta sigue pagando una vez al año; que no hay bloqueo para ellas.
+
 ## Verificación
+
+- Radiomóvil con 52, 51 y 0 semanas, con pago después de la fecha límite y con una gestión sin cubrir; volqueta pagada, sin pagar y anulada; semanas de una gestión anterior y de la actual en un mismo recibo.
 
 - pgTAP: debe dos y tres gestiones; orden; hueco sin datos en el medio; 0, 26, 40 y 48 hojas; anulaciones; hojas previas antiguas; Canastón con nivelación tardía, con y sin fecha límite.
 - pgTAP: una, cuatro y 53 semanas en un recibo; cruce de gestión; una semana ya pagada rechaza todo; anular libera todas; reintento con la misma clave y otro orden.
