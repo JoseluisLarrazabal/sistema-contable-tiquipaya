@@ -21,6 +21,10 @@ Documento de una página, «Aclaraciones sistema contable 21 dic». No tiene dat
 
 Anett envió además un recibo real de frecuencia: **un solo recibo por cuatro semanas** (cantidad 4, «Semana 49, 50, 51 y 52»), con el mismo formato RECIBO-COBRO del ahorro. El sistema emite uno por semana: se corrige en el mismo plan. La foto tiene datos personales y no se versiona. Confirma además que el 21-dic-2026 es la semana 52.
 
+### Frecuencias y Canastón (contadora, por Anett, 21-dic)
+
+«Frecuencias de radiomóviles, volquetas y hoja de ruta manejan el mismo formato y se cobra el total de semanas para poder nivelarse para poder recibir su canastón». El CTO confirma que es **lo último acordado con la contadora**: reemplaza la respuesta del 17-dic, que excluía al radiomóvil del Canastón. Diseño en [`../plan-nivelacion-frecuencias-2.md`](../plan-nivelacion-frecuencias-2.md), parte C.
+
 ### Ahorro (CEO, 21-dic, por confirmar el 22-dic)
 
 Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro» y que el ahorro lleva subcuentas por socio. Adjunta un ejemplo: caja `1110101` 100 al debe; ingreso por hojas `4110101` 90 y ahorros por devolver `2140101` 10 al haber.
@@ -35,11 +39,11 @@ Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro�
 ## Preguntas que quedan para la contadora (22-dic)
 
 1. Al nivelar gestiones pasadas, ¿se cobra el precio de hoy o el de cada año?
-2. Radiomóviles y volquetas, ¿reciben Canastón si completan sus semanas? Anett dice que sí; la contadora escribió el 17-dic que al radiomóvil no se le aplican ni el Canastón ni el bloqueo.
-3. La volqueta, ¿paga una vez al año, como se respondió el 17-dic, o por semanas?
+2. Para el Canastón, el radiomóvil ¿completa 52 semanas o 48? Si le faltan de la gestión anterior, ¿puede seguir pagando la nueva?
+3. La volqueta, ¿sigue pagando las semanas del año en un solo cobro?
 4. La hoja de ruta, ¿sigue en su formulario preimpreso, una por semana, o sale también en el RECIBO-COBRO?
 5. La frecuencia, ¿se reparte entre fondos?
 6. Cada mañana, el efectivo del ahorro ¿va a una cuenta de banco propia del ahorro (`1110303`) o a la misma cuenta que lo demás? ¿También los dólares? Y en caja, ¿el ahorro se sigue contando aparte, como en el arqueo actual, o todo junto?
 7. Los anticipos de hojas, ¿pasan a ingreso todos juntos el 1 de enero o semana por semana?
 
-Mientras no haya respuesta: precio de hoy; sin Canastón para radiomóviles y volquetas; volqueta anual; hoja preimpresa; frecuencia completa a Administración; el ahorro no se deposita con lo demás; pase único el 1 de enero.
+Mientras no haya respuesta: precio de hoy; Canastón también para radiomóviles (52 semanas, sin bloqueo) y volquetas (pago anual hecho); hoja preimpresa; frecuencia completa a Administración; el ahorro no se deposita con lo demás; pase único el 1 de enero.
