@@ -161,11 +161,20 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     }
   }
 
+  // Relee el vehículo y los últimos cobros: hasta tener los dos no se puede descartar.
+  function revisar() {
+    void Promise.all([cargarDatos("pendiente"), cargarRecientes()]).then((r) => setVerificado(r.every(Boolean)));
+  }
+
   useEffect(() => {
     // Se monta una vez por vehículo (el padre usa key): la carga inicial no depende de nada más. Los setState ocurren tras un await.
     // Con Activity el efecto vuelve a correr al regresar a la pantalla: lo ya elegido no se pierde.
-    void cargarDatos(cargado.current ? "despues" : "inicial");
-    void cargarRecientes();
+    // Con un cobro sin respuesta se repite la revisión: esta lectura anula la que quedó a medias y sin ella «Descartar» no se habilitaría.
+    if (sinRespuesta.current && !enVuelo.current) revisar();
+    else {
+      void cargarDatos(cargado.current ? "despues" : "inicial");
+      void cargarRecientes();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -330,7 +339,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
       setFase("pendiente");
       setFalla({ texto: `${texto} El cobro anterior puede haberse registrado.`, sesion: r.motivo === "sesion" });
       setVerificado(false);
-      void Promise.all([cargarDatos("pendiente"), cargarRecientes()]).then((x) => setVerificado(x.every(Boolean)));
+      revisar();
       return;
     }
     envio.current = null;
@@ -346,7 +355,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     setFase("pendiente");
     setFalla({ texto: `${texto} El cobro puede haberse registrado.` });
     setVerificado(false);
-    void Promise.all([cargarDatos("pendiente"), cargarRecientes()]).then((r) => setVerificado(r.every(Boolean)));
+    revisar();
   }
 
   // Lo recién cobrado puede ser lo que se anuló: el panel deja de decir «Cobro registrado».
@@ -507,7 +516,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                       : <dd className="vacio">Elige la gestión que paga.</dd>)}
                     {(modo === "hoja" || modo === "frecuencia_semanal") && (
                       <>
-                        {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? "Elige las semanas que paga." : "Todavía no se puede vender."}</dd>}
+                        {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? "Elige las semanas que paga." : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
                         {semanas.filter((s) => sel.has(s.lunes)).map((s) => (
                           <Linea key={s.lunes} t={`${modo === "hoja" ? "Hoja" : "Frecuencia"} semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precio ?? 0)} />
                         ))}

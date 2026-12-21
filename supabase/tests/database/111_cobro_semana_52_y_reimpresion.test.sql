@@ -1,7 +1,7 @@
 -- Pantallas de nivelación y frecuencias: (1) en la semana 52 con 47 hojas la nivelación bloquea la 1 de 2027 pero no la 52, y (2) «Reimprimir» de un
 -- cobro (recibos_de_grupo) sirve para hojas con ahorro, nivelación y frecuencias, y no cruza organizaciones. Hoy = 22-dic-2026 (semana 52 de 2026).
 begin;
-select plan(26);
+select plan(28);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2026-12-22'::date $$;
 
@@ -127,6 +127,10 @@ select is((select jsonb_array_length(public.imprimir_recibos(public.recibos_de_g
 select pg_temp.adm();
 select app.anular_operacion((select o.id from app.operacion o where o.grupo_id = pg_temp.k(12) and o.revierte_a is null), '2026-12-22', 'prueba');
 select is(pg_temp.series(12), 'FR', 'el cobro anulado se reimprime sin su anulación');
+-- El uso del concepto cambia después de la venta: manda la fila del kardex.
+select public.fijar_uso_concepto('nivelacion', null);
+select is(pg_temp.series(11), 'NV', 'sin el uso «nivelacion», el cobro ya hecho sigue teniendo su recibo');
+select is((select jsonb_array_length(public.imprimir_recibos(public.recibos_de_grupo(pg_temp.k(11))))), 1, 'y se imprime');
 select matches(pg_temp.err($$select public.recibos_de_grupo('c0000000-0000-0000-0000-0000000000ff')$$), '^P0002: cobro no encontrado', 'grupo desconocido');
 select pg_temp.admb();
 select matches(pg_temp.err(format($$select public.recibos_de_grupo(%L)$$, pg_temp.k(11))), '^P0002: cobro no encontrado', 'otra organización no ve el grupo');

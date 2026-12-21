@@ -68,7 +68,7 @@ export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: str
     const inicio = manual.current;
     const vigente = () => activo && manual.current === inicio && !ocupadoRef.current;
     void buscarSocios(q).then((r) => {
-      if (!vigente()) return;
+      if (!vigente()) { if (activo) limpiarUrl(); return; } // la cajera ya eligió: sin limpiar, un Atrás repetiría la llegada
       const filas = r.ok ? prepararFilas(r.filas, false).filas : [];
       const f = filas.find((x) => x.vehiculo_id === v);
       if (!f) {
@@ -79,7 +79,10 @@ export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: str
         try { caja.current?.elegir(f); } finally { auto.current = false; }
       }
       limpiarUrl();
-    }).catch(() => { if (vigente()) { setLlegada("No se pudo buscar el vehículo. Búscalo a mano con su placa o el nombre del titular."); limpiarUrl(); } });
+    }).catch(() => {
+      if (vigente()) setLlegada("No se pudo buscar el vehículo. Búscalo a mano con su placa o el nombre del titular.");
+      if (activo) limpiarUrl();
+    });
     return () => { activo = false; };
   }, [vehiculoInicial, textoInicial, nuevoCobro]);
 
