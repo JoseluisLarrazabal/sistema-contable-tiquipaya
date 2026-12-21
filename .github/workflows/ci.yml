@@ -40,5 +40,6 @@ jobs:
       - run: bash supabase/tests/concurrencia_ingresos.sh
       - run: bash supabase/tests/concurrencia_frecuencias.sh
       - run: bash supabase/tests/concurrencia_arqueo.sh
+      - run: bash supabase/tests/concurrencia_obligaciones.sh
       - run: supabase db lint --fail-on warning
       - run: supabase issues --type security --fail-on warning

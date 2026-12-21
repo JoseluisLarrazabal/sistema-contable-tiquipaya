@@ -55,6 +55,7 @@ union all select 'asientos_debe_haber_md5', md5(coalesce(string_agg(asiento_id |
 union all select 'caja_saldos', coalesce(string_agg(c.id || '=' || app.caja_saldo(c.org_id, c.id)::text, ',' order by c.id), '-') from app.caja c
 union all select 'caja_movimiento_md5', md5(coalesce(string_agg(m::text, '|' order by m::text), '-')) from app.caja_movimiento m
 union all select 'operacion_pendiente_md5', md5(coalesce(string_agg(m::text, '|' order by m::text), '-')) from app.operacion_pendiente m
+union all select 'obligacion_saldos_md5', md5(coalesce(string_agg(d.id || ':' || s.bs || ':' || s.me, ',' order by d.id), '-')) from app.obligacion d cross join lateral app.obligacion_saldo(d.org_id, d.id) s
 union all select 'auth_audit_log_entries', count(*)::text from auth.audit_log_entries
 union all select 'triggers_always_reactivados', count(*)::text from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_namespace n on n.oid = c.relnamespace where not g.tgisinternal and g.tgenabled = 'A' and n.nspname = 'app';
 SQL
@@ -74,6 +75,7 @@ psql "$A" -Atq -F'|' -f scripts/conteo-tablas.sql >"$WORK/conteo_a.txt"
 comparar_sql | psql "$A" -v ON_ERROR_STOP=1 -Atq -F'|' >"$WORK/chk_a.txt"
 [ "$(psql "$A" -Atq -c "select count(*) from auth.audit_log_entries")" -gt 0 ] || fallo "A no tiene filas en auth.audit_log_entries: la prueba no probaría --forzar con login"
 [ "$(awk -F'|' '$1=="app.operacion"{print $2}' "$WORK/conteo_a.txt")" -gt 0 ] || fallo "A no tiene operaciones: la prueba no probaría nada"
+[ "$(awk -F'|' '$1=="app.obligacion"{print $2}' "$WORK/conteo_a.txt")" -gt 0 ] || fallo "A no tiene deudas: la prueba no probaría las tablas de CXC/CXP"
 
 echo "== respaldar.sh rechaza una URL con más de una @ sin imprimirla"
 if SUPABASE_DB_URL='postgresql://u:claveSECRETA@x@host:5432/db' AGE_RECIPIENT="$PUB" SUPABASE="$SB" scripts/respaldar.sh "$WORK/x.tar.age" >"$WORK/arroba.out" 2>&1; then fallo "respaldar.sh aceptó una URL con dos @"; fi

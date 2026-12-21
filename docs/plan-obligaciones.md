@@ -1,0 +1,128 @@
+# Plan: cuentas por cobrar y por pagar (CXC-01/02, CXP-01/02)
+
+| | |
+|---|---|
+| Fecha | 21-dic-2026 |
+| Historias | CXC-01 (SIS-50), CXC-02 (SIS-51), CXP-01 (SIS-52), CXP-02 (SIS-53): 12 puntos |
+| Entregas | **PR 1:** base de datos (`feat/cxc-cxp-obligaciones`). **PR 2:** pantallas |
+| Estado | v2, con la crítica adversarial (Opus, 21-dic) aplicada. **PR 1 (base de datos) implementado** en `feat/cxc-cxp-obligaciones`: ver «Decisiones de la implementación» |
+| Límite real | `asiento_linea.obligacion_id` y la regla que la exige tienen que estar antes de la primera operación en producción: el libro es inmutable y no se rellena después |
+| Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic). La contadora confirma el tratamiento de la diferencia de cambio (DEC-08) |
+
+## Objetivo
+
+La contadora sabe quién debe, a quién se le debe, cuánto queda y cuándo vence, y ese saldo **es** el del mayor. Cobrar una deuda no es un ingreso nuevo y pagarla no es un gasto nuevo.
+
+## Cómo nace una deuda
+
+| Caso | Efectivo | Asiento |
+|---|---|---|
+| Préstamo o anticipo entregado; dinero con cargo a rendir | Sale de caja | Debe CxC · Haber caja |
+| Préstamo recibido | Entra a caja | Debe caja · Haber CxP |
+| Deuda reconocida (cuota, multa, alquiler) | No se mueve | Debe CxC · Haber la cuenta que elige la contadora |
+| Compra o servicio a crédito | No se mueve | Debe gasto o activo · Haber CxP |
+| Deuda anterior al sistema | No se mueve | Contra la cuenta patrimonial que elige la contadora. CTB-03 usa la misma tabla y calcula la diferencia **por deuda** |
+
+**Fuera de alcance:** nivelaciones y frecuencias. Ya tienen su cobro en `/cobrar`, que acredita el ingreso y actualiza el kardex; reconocerlas aquí duplicaría el ingreso.
+
+## Esquema
+
+1. **`app.obligacion`** (inmutable): `tipo` (`cobrar`, `pagar`), código `CXC-001` o `CXP-001` (serie que se crea sola, como `AS`, y que ningún concepto puede usar), `persona_id` obligatoria, `vehiculo_id` opcional, `cuenta_codigo`, `moneda`, `importe`, `tasa_pactada` (nula si no hay), `fecha`, `descripcion`, `respaldo`. No guarda operación ni asiento: con dos tablas inmutables sería una referencia circular.
+2. **`app.obligacion_movimiento`** (inmutable): deuda, `clase` (`origen`, `aplicacion`), `operacion_id` **o** `asiento_id` (exactamente uno), `importe` en la moneda de la deuda, `clave`, `huella`, autor y fecha. Únicos: `(org_id, operacion_id)`, `(org_id, asiento_id, obligacion_id)`, `(org_id, clave)` y un solo origen por deuda. Un asiento puede tener varias deudas (apertura); una operación, una.
+3. **`app.cuenta_deuda`** (`org_id`, `cuenta_codigo`, `tipo`): qué cuentas llevan el saldo por deuda. En ellas toda línea **exige** `obligacion_id`, con la misma persona, cuenta y moneda; en las demás se prohíbe. No sirve `requiere_auxiliar`, que también marca ahorros, garantías y sueldos. Una cuenta con saldo sin deuda no se puede marcar. Toma la decisión que dejó abierta el punto 8 de [`plan-motor-contable.md`](plan-motor-contable.md).
+4. **`app.obligacion_cuota`** (auditada, no inmutable: reprogramar es normal y no toca el libro): número, vencimiento, importe. Suma el importe de la deuda. Sin plan de cuotas hay una sola, con vencimiento opcional.
+5. **`asiento_linea.obligacion_id`**, con FK compuesta e índice parcial `(org_id, obligacion_id)`. La reversión también la lleva.
+
+## Saldo
+
+6. **Sale del mayor**: suma de las líneas con `obligacion_id`, en dólares y en Bs. Es el principio 4 de [`arquitectura.md`](arquitectura.md): no hay un segundo libro que desincronizar. `obligacion_movimiento` solo vincula.
+7. **Un trigger diferido en `asiento_linea`** revisa cada deuda tocada: saldo nunca negativo, y con cero dólares, cero bolivianos. Cubre VAL-04, anular un origen con pagos vigentes y cualquier vía futura.
+8. **Este módulo exige plan de cuentas vigente y asiento inmediato.** Si la operación no se puede contabilizar, la RPC falla con el motivo y no guarda nada. Hay que activar el plan antes del 28.
+9. Estado (`pendiente`, `parcial`, `pagada`, `anulada`, `vencida`) y reparto entre cuotas (la más antigua primero): calculados, nunca guardados.
+
+## Dólares
+
+10. **La deuda baja a su valor en libros**: `Bs pendientes × USD aplicados ÷ USD pendientes`; el último pago toma todo lo que queda en Bs. La diferencia contra la caja va a resultado. Así no queda residuo aunque cambie la tasa. Ejemplo: USD 100 a 7,50, reconocidos a 6,96: Debe caja 750; Haber CxC 696; Haber ganancia 54.
+11. **Dos cuentas para la diferencia**: ganancia `4210201`, pérdida `6310201`, en la regla. La diferencia es lo que falta para balancear, no otra fórmula.
+12. La tasa contable del día va en `operacion.tc` y la usada en el cobro en `operacion.tc_real`. La línea de la deuda lleva la tasa que resulta de su valor en libros.
+13. **«Saldar»**: si lo pagado cubre el saldo dentro del redondeo de la tasa, se aplica todo el saldo.
+14. Combinaciones admitidas: deuda en Bs con caja en Bs; deuda en USD con caja en USD; **cobrar** deuda en USD con caja en Bs. Las demás se rechazan con un mensaje claro.
+
+## Motor
+
+15. **`regla_linea.importe = 'obligacion'`**, con cuenta y `caja_ref` nulas, igual que `retencion`: la cuenta sale de la deuda. `caja_ref` no cambia.
+16. Se redefinen seis funciones, cada una desde su **última** versión: `asiento_verificar` (el espejo compara `obligacion_id`), `revertir_asiento`, `insertar_asiento`, `crear_asiento`, `asiento_linea_validar` y `generar_asiento` (`diferencia_cambio` sin caja destino). No cambian `registrar_operacion`, `anular_operacion` ni `contabilizar_operacion`.
+17. **Con efectivo**, orden de creación: deuda (si nace) → operación con `p_contabilizar = false` → movimiento → `contabilizar_operacion`. **Sin efectivo:** deuda → `crear_asiento` de tipo `ajuste` → movimiento.
+18. **Dos usos de concepto nuevos**, `deuda_entrada` y `deuda_salida`. `registrar_egreso` rechaza un concepto con uso, como ya hace `registrar_ingreso`. `imprimir_recibos` los admite.
+19. **Reportes:** un cobro de deuda y un préstamo recibido no se suman a los ingresos del Resumen: van en su propio renglón, «Cobros de deudas y préstamos». El dinero que entra a caja sigue en REP-04.
+20. **Orden de bloqueos:** clave → plan → periodo → operaciones originales por id → cajas por id → **deudas por id** → conceptos → personas → fondos → serie del recibo → serie `CXC`/`CXP` → `AS`. La deuda va después de la caja porque `anular_recibos` ya toma operaciones y cajas. En la anulación, el candado de la deuda lo toma un trigger en `operacion`.
+21. **Idempotencia:** la RPC mira la clave antes de hacer nada. Sin efectivo, `clave` y `huella` están en el movimiento.
+
+## Reglas
+
+22. **Contrapartida sin efectivo:** ni caja, ni cuenta de deuda, ni cuenta con auxiliar, ni inventario. Lleva fondo cuando es ingreso o gasto: sin él, ese importe falta en el informe por fondo.
+23. **Rendición:** varias líneas de gasto con cuenta, fondo, importe y comprobante. Tope, el saldo; lo gastado de más es un egreso aparte. Lo que sobra se cobra. La misma RPC sirve para condonar.
+24. **Anular:** los movimientos con efectivo, por la vía actual (`anular_recibos`). Los asientos sin efectivo, con una RPC propia y la misma regla de roles: CON el mismo día, ADM cualquier fecha, reversión con fecha de hoy y motivo. El origen no se anula con pagos vigentes. Una deuda de la apertura no se anula: se corrige con un movimiento.
+25. Un pago no es anterior a su deuda. `operacion.persona_id` es siempre el deudor o acreedor; quien paga en su nombre va en el detalle.
+26. Una deuda ya empezada se carga con lo pendiente a esa fecha y las cuotas que faltan.
+27. **Permisos:** CON registra; ADM consulta y anula como hoy; AUX no entra.
+28. **Intereses:** ingreso o egreso aparte. No bajan el capital.
+
+## Pantallas (PR 2)
+
+- `/cuentas`: Por cobrar y Por pagar; filtro por persona y estado; total por moneda, nunca sumadas.
+- Nueva deuda: primero el caso, después los campos que ese caso usa.
+- Ficha: datos, cuotas, movimientos con su recibo y asiento; Cobrar, Pagar, Rendir y Anular.
+- La cuenta de una deuda nueva se elige solo entre las de `cuenta_deuda`.
+
+**Se deja para enero**, sin perder nada irreversible: pagar en una moneda deudas de otra (salvo el punto 14), reprogramar cuotas desde la pantalla, compensar, castigar con previsión, y formato propio de recibo.
+
+## Verificación
+
+- 270 − 90 = 180 (T08), con una cuota. Compra a crédito de 3.000, pagos de 1.000 y 500: queda 1.500 (T09). El resultado no cambia con los pagos.
+- Dólares: 33,33 + 33,33 + 33,34 a la misma tasa; 50 a tasa 10 y 50 a tasa 11; el ejemplo del punto 10; anular el primer pago después del segundo. Siempre cero dólares con cero Bs.
+- **Mutación:** sin `obligacion_id` en `revertir_asiento`, la prueba falla.
+- Un egreso común a una cuenta de deuda (`1120602`) no deja una línea sin deuda.
+- Repetir la clave con datos iguales y distintos, con y sin efectivo.
+- Fondo de 1.000: 800 en comprobantes y 200 devueltos dejan 0, y el gasto sale con su fondo.
+- Anular pago; origen con y sin pagos; origen y pago en un mismo lote; asiento sin efectivo por CON hoy, por CON otro día (se rechaza) y por ADM.
+- Asiento de apertura con dos deudas: anular una se rechaza.
+- Concurrencia real: dos cobros con la misma caja y con cajas distintas; cobro contra anulación de otro pago (el interbloqueo del punto 20); cobro contra anulación del origen; dos rendiciones; cobro contra cierre de periodo.
+- El cobro de una deuda no suma en los ingresos; caja = mayor en todos los casos.
+- Otra organización con sus propias deudas, y AUX: sin acceso.
+- Respaldo y restauración con las tablas nuevas.
+
+## Decisiones de la implementación (PR 1)
+
+Migraciones `20261231200000_obligaciones.sql` (tablas, libro y motor) y `20261231200100_obligaciones_rpc.sql` (RPC y vistas). Pruebas: `113_obligaciones.test.sql` y `concurrencia_obligaciones.sh`.
+
+**Cambios respecto del plan v2**
+
+- **Punto 17, orden con efectivo:** operación (sin contabilizar) → deuda → cuotas → movimiento → `contabilizar_operacion`. La deuda ya no nace antes de la operación: así la serie del recibo se toma antes que la `CXC`/`CXP`, como pide el punto 20. Con la deuda primero, el orden real era el contrario.
+- **Punto 3, marcar una cuenta:** se rechaza si la cuenta tiene **cualquier** línea en el libro (no solo «con saldo») o si es de una caja: una línea vieja sin deuda no se podría revertir. Desmarcar, solo sin líneas. Las dos toman la clave exclusiva del plan (como `guardar_caja`); un trigger impide que una cuenta de deudas sea de una caja y al revés.
+- **Punto 27, quién registra:** solo CON crea deudas, cobra, paga y rinde. ADM consulta, anula y marca cuentas. AUX no entra.
+- **Punto 7, invariante:** además de «saldo nunca negativo» y «cero USD ⇒ cero Bs», se exige «quedan USD ⇒ quedan Bs».
+- **Redefiniciones fuera de las seis del punto 16** (cada una desde su última versión): `anular_recibos` (bloquea las deudas por id entre las cajas y las series: sin eso, un cobro y una anulación de otro pago de la misma deuda se bloquean entre sí; la prueba de concurrencia lo reproduce al quitarlo), `registrar_egreso` (rechaza un concepto con uso), `imprimir_recibos` (admite `deuda_entrada`), `filas_ingresos` e `ingresos_json` (punto 19), `concepto_uso_validar` y `fijar_uso_concepto` (usos nuevos y series `AS`, `CXC`, `CXP` reservadas). Un trigger `operacion_validar_obligacion` en `operacion` bloquea la deuda cuando se anula una operación que la mueve. No se tocan `guardar_concepto`, `guardar_regla` ni `recibos_de_grupo`.
+- **Punto 16, `generar_asiento`:** la línea `obligacion` la arma `app.armar_linea_obligacion`; la `diferencia_cambio` de una operación de deuda no usa la fórmula con la caja destino: se emite **al final**, en el lado que falte para balancear (`falta > 0` ⇒ la línea al Haber, la ganancia). **La regla de un concepto de deuda debe traer las dos líneas de diferencia** (ganancia al Haber y pérdida al Debe), también en Bs: con un cobro en Bs de una deuda en USD hace falta.
+
+**Contrato de las RPC** (`security definer`, `search_path = ''`; todas devuelven `jsonb` salvo las de marcar)
+
+- `crear_obligacion_efectivo(p_clave, p_datos)`: `{tipo, persona_id, vehiculo_id?, cuenta, caja, importe, fecha?, tc?, tasa_pactada?, descripcion, respaldo?, vencimiento? | cuotas?}`. `cobrar` = sale de la caja (concepto con uso `deuda_salida`); `pagar` = entra (`deuda_entrada`). La moneda de la deuda es la de la caja; en USD exige `tc`.
+- `crear_obligacion_sin_efectivo(p_clave, p_datos)`: `{tipo, persona_id, vehiculo_id?, cuenta, contrapartida: {cuenta, fondo?}, moneda, importe, fecha?, tc?, tasa_pactada?, descripcion, respaldo?, vencimiento? | cuotas?}`. Asiento de tipo `ajuste` el día de la deuda.
+- `cobrar_pagar_obligacion(p_clave, p_datos)`: `{obligacion_id, caja, importe, tc?, tc_real?, a_nombre_de?, glosa?}`. `importe` es lo que mueve la caja. Cobrar una deuda en USD con caja en Bs exige `tc_real`; los dólares son `importe ÷ tc_real` y, si cubren el saldo dentro de `0,005 × tc_real + 0,01` Bs, se aplica todo el saldo («saldar»).
+- `rendir_condonar_obligacion(p_clave, p_datos)`: `{obligacion_id, clase: rendicion|condonacion, glosa?, lineas: [{cuenta, fondo?, importe, comprobante}]}`. Importes en la moneda de la deuda, hasta el saldo; los Bs de cada línea salen del valor en libros por mayor resto.
+- `anular_asiento_obligacion(p_asiento_id, p_motivo)`: `{asiento_id, revierte_a, obligacion_id}`. Solo asientos `ajuste` de **una** deuda; los de apertura o de varias deudas se corrigen con un movimiento. Los recibos se anulan con `anular_recibos`.
+- `lista_obligaciones(p_filtros)`: `{tipo?, persona_id?, vehiculo_id?, estado?}` → `{filas: [...], totales: [{tipo, moneda, cantidad, importe, saldo, saldo_bs}]}`; los totales no mezclan monedas ni cuentan las anuladas.
+- `ficha_obligacion(p_id)`: datos, `estado`, `saldo`, `saldo_bs`, `aplicado`, `cuotas` (con `aplicado`, `pendiente`, `vencida`) y `movimientos` (con recibo o asiento y `anulado`).
+- `marcar_cuenta_deuda(p_cuenta, p_tipo)`, `desmarcar_cuenta_deuda(p_cuenta)`, vista `v_cuentas_deuda`.
+- **Idempotencia:** la clave se mira antes de hacer nada, con el mismo candado de `registrar_operacion`; vive en el movimiento (`clave` y `huella` de nombre de RPC + datos). Repetida con los mismos datos devuelve la misma respuesta (que no lleva saldos, solo lo registrado); con otros datos, error.
+- **Tasa:** se lee solo en `app.obl_tasa(org, fecha, dado)`, que hoy devuelve el `tc` de la orden; cuando exista `app.tc_del_dia` se cambia ese cuerpo.
+
+**Límites conocidos**
+
+- Un `traspaso_plan` con deudas no funciona hasta que CTB-07 versione `cuenta_codigo` en la deuda.
+- Con tasas de seis decimales, deudas en USD de más de unos USD 90.000 pueden chocar con la tolerancia de conversión de la línea.
+- «Inventario» no es una marca de la cuenta: se reconoce por la regla que la acredita por costo (`shortcut` en `app.obl_contrapartida`).
+- El préstamo entregado sale con la serie `EG`: aparece en `v_egresos` y en el reporte de caja. `ingresos_de_hoy` lista también los cobros de deudas.
+- Los vencimientos de varias cuotas no pueden retroceder: lo exige la RPC, no la tabla (reprogramar es de enero). Se admiten vencimientos pasados.
+- Crear deudas del mismo tipo se serializa en la fila de la serie `CXC`/`CXP`.
