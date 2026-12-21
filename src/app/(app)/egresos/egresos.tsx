@@ -15,6 +15,7 @@ import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
 import { consultarEgreso, leerEgresos, registrarEgreso, type Egreso } from "./acciones";
+import { imprimirComo } from "@/lib/imprimir";
 
 export type Caja = { codigo: string; nombre: string; saldo: number };
 export type Concepto = { codigo: string; nombre: string; fondo: string | null };
@@ -273,7 +274,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
       try {
         flushSync(() => setParaImprimir(r.recibos));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-        window.print();
+        imprimirComo("documento");
       } catch {
         setParaImprimir(null);
         setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");

@@ -8,6 +8,7 @@ import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
+import { imprimirComo } from "@/lib/imprimir";
 
 export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; pendiente: Conteo | null; ultimo: Conteo | null };
 export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null };
@@ -98,7 +99,7 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
       if (!c) return;
       flushSync(() => setParaImprimir(c));
       window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-      window.print();
+      imprimirComo("documento");
     } catch (e) {
       unstable_rethrow(e);
       setParaImprimir(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");

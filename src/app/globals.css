@@ -420,8 +420,8 @@ body:has(> .aviso) { padding-top: 40px; }
 @media print {
   @page { size: letter; margin: 0; }
   html, body { background: #fff !important; margin: 0; padding: 0; height: auto !important; overflow: visible !important; }
-  body:not(:has(.rep-hoja)) > *:not(.print-root) { display: none !important; }
-  .print-root { display: block; color: #000; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
+  html[data-imprime="documento"] body > *:not(.print-root) { display: none !important; }
+  html[data-imprime="documento"] .print-root { display: block; color: #000; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
   .pag { position: relative; width: 612pt; height: 790pt; overflow: hidden; break-after: page; page-break-after: always; }
   .pag:last-child { break-after: auto; page-break-after: auto; }
   .cal { position: absolute; inset: 0; }
@@ -598,9 +598,9 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .rep-v { page: rep-v; }
 .rep-h { page: rep-h; }
 @media print {
-  body:has(.rep-hoja) .topbar, body:has(.rep-hoja) .side, body:has(.rep-hoja) .scrim, body:has(.rep-hoja) .skip, .rep-ui { display: none !important; }
-  body:has(.rep-hoja) .shell { display: block; height: auto; }
-  body:has(.rep-hoja) .main, body:has(.rep-hoja) .view { overflow: visible; padding: 0; max-width: none; }
+  html[data-imprime="reporte"] .topbar, html[data-imprime="reporte"] .side, html[data-imprime="reporte"] .scrim, html[data-imprime="reporte"] .skip, .rep-ui { display: none !important; }
+  html[data-imprime="reporte"] .shell { display: block; height: auto; }
+  html[data-imprime="reporte"] .main, html[data-imprime="reporte"] .view { overflow: visible; padding: 0; max-width: none; }
   .rep-hoja { border: 0; padding: 0; overflow: visible; color: #000; font-size: 9pt; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
   .rep-hoja * { color: #000 !important; }
   .rep-titulo { font-size: 15pt; }
