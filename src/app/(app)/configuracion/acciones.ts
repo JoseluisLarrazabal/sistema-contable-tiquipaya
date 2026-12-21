@@ -2,8 +2,10 @@
 
 import { crearAccion } from "@/lib/accion";
 import { formatearFecha } from "@/lib/buscar";
-import { anioGestion, cuenta, codigo, codigoSerie, desdeFondo, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
-import { fondos, gestiones } from "./datos";
+import { hoyIso } from "@/lib/fechas";
+import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
+import { anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
+import { conceptos, fondos, gestiones } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
 // Las series las fija solo ADM: lo exige la base y aquí se corta antes.
@@ -55,4 +57,65 @@ export const cerrarFondo = accion(async (f, rpc) => {
 export const guardarLinea = accion(async (f, rpc) => {
   await rpc("guardar_linea", { p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true) });
   return { ok: "Línea guardada." };
+});
+
+// Una cuenta de banco es una caja aparte (guardar_cuenta_bancaria): el tipo y la moneda no se cambian, y el banco nunca se arquea.
+export const guardarCuentaBancaria = accion(async (f, rpc) => {
+  await rpc("guardar_cuenta_bancaria", {
+    p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true), p_banco: texto(f, "banco", "Banco", 80, true),
+    p_numero: texto(f, "numero", "Número de cuenta", 40, true), p_moneda: moneda(f, "moneda"), p_cuenta_codigo: cuenta(f, "cuenta"),
+  });
+  return { ok: "Cuenta bancaria guardada." };
+});
+
+// Una tasa nueva o la corrección de una que nadie usó todavía: la base decide cuál de las dos es y rechaza la corrección si ya se usó.
+export const guardarTasa = accion(async (f, rpc) => {
+  const dia = fecha(f, "fecha");
+  if (!dia) throw new Invalida("Indica la fecha de la tasa.", "fecha");
+  const r = (await rpc("guardar_tipo_cambio", {
+    p_fecha: dia, p_valor: tasa(f, "valor"), p_fuente: fuenteTasa(f, "fuente"), p_evidencia: texto(f, "evidencia", "Evidencia", 500, true), p_motivo: texto(f, "motivo", "Motivo", 300),
+    p_confirmar: f.get("confirmar") === "si",
+  })) as { corregida: boolean; requiere_confirmar: boolean; valor: number; ultima?: { fecha: string; valor: number } };
+  if (r.requiere_confirmar && r.ultima) {
+    return { ok: "", confirmar: `¿Seguro? La última tasa fue ${tasaTexto(r.ultima.valor)} (del ${formatearFecha(r.ultima.fecha)}) y esta es ${tasaTexto(r.valor)}.` };
+  }
+  return { ok: r.corregida ? `Tasa del ${formatearFecha(dia)} corregida.` : `Tasa del ${formatearFecha(dia)} guardada.` };
+});
+
+// La regla de una cuenta nueva rige desde hoy. Si hoy ya hay asientos con la anterior, la base lo rechaza en términos contables.
+async function guardarRegla(rpc: (n: string, a: Record<string, unknown>) => Promise<unknown>, concepto: string, sentido: "entrada" | "salida", moneda: "USD" | null, lineas: unknown[]) {
+  try {
+    await rpc("guardar_regla", { p_concepto: concepto, p_sentido: sentido, p_moneda: moneda, p_vigente_desde: hoyIso(), p_lineas: lineas });
+  } catch (e) {
+    if (e instanceof Invalida && /debe regir después|cubriría asientos/.test(e.message)) throw new Invalida("Hoy ya hay movimientos contabilizados con la cuenta anterior: cámbiala desde mañana.", "cuenta");
+    throw e;
+  }
+}
+
+// BAN-01: el concepto de traspasos (se crea si falta) y su regla. La cuenta de diferencia de cambio recibe la ganancia y la pérdida.
+export const guardarTraspasos = accion(async (f, rpc) => {
+  const cta = cuenta(f, "cuenta");
+  const activos = (await conceptos()).filter((c) => c.naturaleza === "traspaso" && c.activo);
+  if (activos.length > 1) throw new Invalida("Hay más de un concepto de traspaso activo: deja solo uno en Conceptos.");
+  const cod = activos[0]?.codigo ?? "TRASP";
+  if (!activos[0]) {
+    await rpc("guardar_concepto", { p_codigo: cod, p_nombre: "Traspaso entre cajas", p_naturaleza: "traspaso", p_serie: "TR", p_fondo: null, p_exige_persona: false, p_activo: true, p_crear: true });
+  }
+  await guardarRegla(rpc, cod, "salida", null, [
+    { lado: "debe", caja: "destino", importe: "destino" },
+    { lado: "haber", caja: "origen", importe: "total" },
+    { lado: "debe", cuenta: cta, importe: "diferencia_cambio" },
+  ]);
+  return { ok: "Traspasos configurados." };
+});
+
+export const guardarAhorroDolares = accion(async (f, rpc) => {
+  const cta = cuenta(f, "cuenta");
+  const c = (await conceptos()).find((x) => x.uso === "ahorro" && x.activo);
+  if (!c) throw new Invalida("Falta el concepto del ahorro: créalo en Conceptos.");
+  await guardarRegla(rpc, c.codigo, "entrada", "USD", [
+    { lado: "debe", caja: "origen", importe: "total" },
+    { lado: "haber", cuenta: cta, importe: "total", persona: true },
+  ]);
+  return { ok: "Cuenta del ahorro en dólares guardada." };
 });

@@ -6,7 +6,9 @@ import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
 export type Item = { clave: string; titulo: string; ok: boolean; aviso: boolean; detalle: string; ruta: string };
 export type Gestion = { id: string; anio: number; fecha_inicio: string; fecha_fin: string; estado: string };
 export type Serie = { codigo: string; nombre: string; ultimo: number; usada: boolean };
-export type Caja = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; cuenta_codigo: string };
+export type Caja = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; cuenta_codigo: string; banco: string | null; numero_cuenta: string | null };
+export type TasaHoy = { fecha: string; valor: number | null; fuente: string | null; evidencia: string | null; ultima: { fecha: string; valor: number; fuente: string } | null };
+export type Tasa = { fecha: string; valor: number; fuente: string; evidencia: string; registrado_por: string | null; registrado_en: string; usada: boolean };
 export type Fondo = { id: string; codigo: string; nombre: string; vigente_desde: string; vigente_hasta: string | null };
 export type Linea = { id: string; codigo: string; nombre: string };
 
@@ -27,6 +29,12 @@ export async function series(): Promise<Serie[]> {
 }
 export async function cajas(): Promise<Caja[]> {
   return ok(await (await crearCliente()).from("v_cajas_catalogo").select("*").order("codigo"));
+}
+export async function tasaDeHoy(): Promise<TasaHoy> {
+  return ok(await (await crearCliente()).rpc("tipo_cambio_del_dia")) as unknown as TasaHoy;
+}
+export async function tasas(): Promise<Tasa[]> {
+  return ok(await (await crearCliente()).rpc("tipos_cambio", { p_limite: 60 })) as Tasa[];
 }
 export async function fondos(): Promise<Fondo[]> {
   return ok(await (await crearCliente()).from("v_centros_costo").select("*").order("codigo"));
@@ -62,7 +70,7 @@ export async function cobrosSinAsiento(): Promise<{ total: number; motivos: Pend
   return { total: filas.length, motivos: [...m].map(([motivo, n]) => ({ motivo, n })).sort((a, b) => b.n - a.n) };
 }
 
-export type CuentaImputable = { codigo: string; nombre: string; moneda: string; requiere_auxiliar: boolean };
+export type CuentaImputable = { codigo: string; nombre: string; moneda: string; requiere_auxiliar: boolean; clase: string };
 export async function conceptos(): Promise<Concepto[]> {
   return ok(await (await crearCliente()).from("v_conceptos").select("*").order("codigo"));
 }
@@ -85,6 +93,6 @@ export async function cuentasImputables(): Promise<CuentaImputable[]> {
   const plan = ok(await sb.from("v_planes").select("id").eq("estado", "vigente").limit(1)) as { id: string }[];
   if (!plan[0]) return [];
   const deCaja = new Set((await cajas()).map((k) => k.cuenta_codigo)); // la cuenta de una caja no es de ingreso ni de gasto: la base la rechaza
-  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre,moneda,requiere_auxiliar").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
+  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre,moneda,requiere_auxiliar,clase").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
   return todas.filter((c) => !deCaja.has(c.codigo));
 }

@@ -229,6 +229,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .frm-pie p:empty { width: 0; height: 0; margin-left: -12px; } /* región viva vacía: sigue en el árbol, sin ocupar espacio */
 .frm-pie p:focus { outline: none; }
 .okmsg { color: var(--color-ok); }
+.okmsg.tasa-hoy { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: var(--text-sm); }
 .avisomsg { color: var(--color-ink); }
 .avisomsg .ic { color: var(--color-warn, var(--color-ink)); }
 .ok-pagina { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: var(--text-sm); }
@@ -309,13 +310,18 @@ select.input { appearance: auto; }
 .eg-lista .tbl td.cut { max-width: 0; width: 34%; } /* las celdas largas se acortan con «…»; la tabla cabe siempre y «Reimprimir» no se corta */
 .eg-lista .tbl td.cut.col-rec { width: 26%; }
 .eg-lista .tbl td:nth-child(-n+2) { text-align: left; }
+.eg-lista .tbl td.tr-ruta { white-space: normal; text-align: left; min-width: 180px; }
+/* La columna de acciones queda fija a la derecha: «Anular» se alcanza en pantallas angostas sin desplazar la tabla. */
+.tbl-fija tr > :last-child { position: sticky; right: 0; background: var(--color-surface); }
+.tr-ruta > span { display: block; }
+.tr-ruta > .tag-void { display: inline-block; }
 .eg-celda { display: flex; align-items: center; min-width: 0; }
 .eg-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .eg-celda .tag-void { flex: none; }
 .eg-quedaria { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-soft); }
 .eg-quedaria.bad { color: var(--color-danger); }
 .eg-dup { border: 2px solid var(--color-ink); }
-.eg-dup:focus-visible, #eg-falla:focus-visible, #in-falla:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+.eg-dup:focus-visible, #eg-falla:focus-visible, #in-falla:focus-visible, #ah-falla:focus-visible, #tr-falla:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
 .eg-anulado { background: var(--color-danger); }
 .warn-txt { margin: 0 0 8px; font-weight: 600; }
 .eg-aviso { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; font-weight: 600; font-size: var(--text-sm); }

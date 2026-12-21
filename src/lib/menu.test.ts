@@ -20,6 +20,6 @@ test("ADM ve todo y Autorizaciones va al final", () => {
   assert.equal(n.at(-1), "Autorizaciones");
 });
 
-test("solo Cobrar, Otros ingresos, Egresos, Cajas y arqueo, Socios y vehículos, Reportes, Contabilidad y Configuración tienen ruta", () => {
-  assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Otros ingresos", "Egresos", "Cajas y arqueo", "Socios y vehículos", "Reportes", "Contabilidad", "Configuración"]);
+test("solo Cobrar, Otros ingresos, Egresos, Cajas y arqueo, Ahorros, Socios y vehículos, Reportes, Contabilidad y Configuración tienen ruta", () => {
+  assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Otros ingresos", "Egresos", "Cajas y arqueo", "Ahorros", "Socios y vehículos", "Reportes", "Contabilidad", "Configuración"]);
 });

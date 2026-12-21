@@ -353,11 +353,82 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.crear_obligacion_sin_efectivo('demo-deuda-0006', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 250,
       'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-08'), 'descripcion', 'Deuda anterior al sistema (ficticia)',
       'contrapartida', jsonb_build_object('cuenta', '31'), 'fecha', make_date(v_anio, 1, 1)));
-    -- 7) Deuda en dólares reconocida a 6,96 y cobrada en parte en bolivianos a 7,00.
-    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100, 'tc', 6.96,
+    -- 7) Deuda en dólares (la tasa contable es la registrada hoy) cobrada en parte en bolivianos a 7,00.
+    if not exists (select 1 from app.tipo_cambio where org_id = v_org and fecha = v_hoy) then
+      perform public.guardar_tipo_cambio(v_hoy, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
+    end if;
+    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100,
       'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-01'), 'descripcion', 'Venta en dólares a cobrar (ficticia)',
       'contrapartida', jsonb_build_object('cuenta', '31')));
     perform public.cobrar_pagar_obligacion('demo-cobro-0002', jsonb_build_object('obligacion_id', v_j ->> 'obligacion_id', 'caja', 'ING', 'importe', 350, 'tc_real', 7));
     reset role;
+  end if;
+
+  -- AHO-01, FX-01 y BAN-01: una cuenta de banco, cajas en dólares, tasas de cambio, traspasos y un ahorro sin hoja. Va al final y con su propia guarda:
+  -- `supabase db query` solo admite una sentencia, así que no puede ser otro bloque `do`.
+  if exists (select 1 from app.caja where org_id = v_org and codigo = 'BNU') then
+    raise notice 'las cuentas de banco, las tasas y los traspasos de demostración ya existen';
+  else
+    declare
+      v_p uuid;
+    begin
+      v_hoy := app.hoy(v_org);
+      v_anio := extract(year from v_hoy)::int;
+    select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
+    select id into v_p from app.persona where org_id = v_org and codigo = 'DEMO-01';
+
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, c.aux, c.mon, null)
+    from (values
+      ('16', 'Bancos', 'deudora', 'activo', false, false, 'BOB'),
+      ('161', 'Banco Unión Bs', 'deudora', 'activo', true, false, 'BOB'),
+      ('162', 'Banco Unión USD', 'deudora', 'activo', true, false, 'USD'),
+      ('17', 'Caja de ingresos USD', 'deudora', 'activo', true, false, 'USD'),
+      ('18', 'Caja de ahorro USD', 'deudora', 'activo', true, false, 'USD'),
+      ('24', 'Ahorro de afiliados USD', 'acreedora', 'pasivo', true, true, 'USD'),
+      ('53', 'Diferencia de cambio', 'deudora', 'gasto', true, false, 'BOB')) c (cod, nom, nat, clase, imp, aux, mon);
+    perform public.guardar_caja('CJU', 'Caja de ingresos USD', 'ingresos', 'USD', '17');
+    perform public.guardar_caja('AHU', 'Caja de ahorro USD', 'ahorro', 'USD', '18');
+    perform public.guardar_cuenta_bancaria('BNU', 'Banco Unión Bs', 'Banco Unión (ficticio)', '10000-0001-DEMO', 'BOB', '161');
+    perform public.guardar_cuenta_bancaria('BNUD', 'Banco Unión USD', 'Banco Unión (ficticio)', '10000-0002-DEMO', 'USD', '162');
+    perform public.configurar_serie('TR', 'Traspasos', 0);
+    perform public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'TR', null, false, true);
+    perform public.guardar_regla('TRASP', 'salida', null, make_date(v_anio, 1, 1),
+      '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","cuenta":"53","importe":"diferencia_cambio"}]');
+    perform public.guardar_regla('AHORRO', 'entrada', 'USD', make_date(v_anio, 1, 1),
+      '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"24","importe":"total","persona":true}]');
+
+    -- Tasas contables ficticias: la de ayer y la de hoy.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    if not exists (select 1 from app.tipo_cambio where org_id = v_org and fecha = v_hoy - 1) then
+      perform public.guardar_tipo_cambio(v_hoy - 1, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
+    end if;
+    if not exists (select 1 from app.tipo_cambio where org_id = v_org and fecha = v_hoy) then
+      perform public.guardar_tipo_cambio(v_hoy, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
+    end if;
+
+    -- Traspasos: solo si la caja de ingresos tiene con qué (depende de los cobros de la demo).
+    reset role;
+    if app.caja_saldo(v_org, (select id from app.caja where org_id = v_org and codigo = 'ING')) >= 200 then
+      perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+      set local role authenticated;
+      perform public.registrar_traspaso('demo-traspaso-0001', jsonb_build_object('origen', 'ING', 'destino', 'BNU', 'importe', 100,
+        'referencia', 'Boleta de depósito 0001 (ficticia)', 'glosa', 'Depósito de lo cobrado'), false);
+      perform public.registrar_traspaso('demo-traspaso-0002', jsonb_build_object('origen', 'BNU', 'destino', 'ING', 'importe', 20,
+        'referencia', 'Cheque 0001 (ficticio)', 'glosa', 'Retiro para gastos menores'), false);
+      perform public.registrar_traspaso('demo-traspaso-0003', jsonb_build_object('origen', 'ING', 'destino', 'CJU', 'importe', 69.60, 'recibido', 10,
+        'glosa', 'Cambio de bolivianos a dólares'), false);
+    else
+      raise notice 'la caja de ingresos tiene menos de Bs 200: no se registran traspasos de demostración';
+    end if;
+
+    -- Un ahorro sin hoja, en bolivianos y otro en dólares (lo registra CON; AUX no ahorra).
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.registrar_ahorro('demo-ahorro-0001', jsonb_build_object('persona_id', v_p, 'importe', 30, 'moneda', 'BOB'));
+    perform public.registrar_ahorro('demo-ahorro-0002', jsonb_build_object('persona_id', v_p, 'importe', 10, 'moneda', 'USD'));
+    reset role;
+    end;
   end if;
 end $$;

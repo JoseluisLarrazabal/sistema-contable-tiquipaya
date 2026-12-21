@@ -158,6 +158,14 @@ grant execute on function pg_temp.flush(), pg_temp.err(text), pg_temp.p(text), p
   pg_temp.opid(text), pg_temp.asid(text), pg_temp.saldo(text), pg_temp.sb(text), pg_temp.sme(text), pg_temp.estado(text), pg_temp.mayor(text),
   pg_temp.cuadre(), pg_temp.cuadre_deudas(), pg_temp.hoy(), pg_temp.como(text), pg_temp.adm(), pg_temp.con(), pg_temp.aux(), pg_temp.admb(), pg_temp.conb() to authenticated;
 
+-- La tasa del día de la Org A (FX-01): la registrada manda. null la borra. La prueba simula días distintos cambiándola en la tabla, porque
+-- guardar_tipo_cambio no corrige una tasa ya usada (eso lo prueba 115).
+create function pg_temp.tasa(p numeric) returns void language sql security definer as $$
+  delete from app.tipo_cambio where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha = pg_temp.hoy();
+  insert into app.tipo_cambio (org_id, fecha, valor, evidencia) select 'aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy(), p, 'prueba' where p is not null;
+$$;
+grant execute on function pg_temp.tasa(numeric) to authenticated;
+
 -- Operaciones de arranque (como 108): fondos en las cajas para poder pagar.
 create temp sequence sk start 1000;
 create function pg_temp.ro(p_k text, p jsonb) returns uuid language plpgsql as $$
@@ -240,6 +248,7 @@ select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"52"
 select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"31","fondo":"SOC"}}')$$), 'no lleva fondo', 'una cuenta de patrimonio no lleva fondo');
 select matches(pg_temp.err($$select pg_temp.sin('{"cuenta":"19"}')$$), 'no está marcada como cuenta de deudas', 'la cuenta de la deuda debe estar marcada');
 select matches(pg_temp.err($$select pg_temp.sin('{"cuenta":"24"}')$$), 'no sirve para una deuda por cobrar', 'la cuenta es del mismo tipo');
+select pg_temp.tasa(6.96);
 select matches(pg_temp.err($$select pg_temp.sin('{"moneda":"USD","tc":6.96}')$$), 'es en BOB y la deuda en USD', 'la cuenta es de la moneda de la deuda');
 select matches(pg_temp.err($$select pg_temp.sin('{"fecha":"2999-01-01"}')$$), 'es futura', 'una deuda no es del futuro');
 select matches(pg_temp.err($$select pg_temp.sin('{"persona_id":"00000000-0000-0000-0000-000000000009"}')$$), '^P0002', 'la persona debe existir');
@@ -278,8 +287,10 @@ select is((select count(*)::int from app.obligacion_cuota c where c.obligacion_i
 select is(pg_temp.cuadre(), '', 'caja = mayor con los préstamos');
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
   'caja', 'AHO', 'importe', 10, 'descripcion', 'x'))$$), 'caja de ingresos', 'no se mueve la caja de ahorro');
+select pg_temp.tasa(null);
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
-  'caja', 'IUS', 'importe', 10, 'descripcion', 'x'))$$), 'exige la tasa contable', 'en dólares exige tc');
+  'caja', 'IUS', 'importe', 10, 'descripcion', 'x'))$$), 'Falta el tipo de cambio', 'en dólares exige la tasa del día');
+select pg_temp.tasa(6.96);
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
   'caja', 'IUS', 'tc', 6.96, 'importe', 10, 'descripcion', 'x'))$$), 'es en USD y la deuda en|es en BOB y la deuda en USD', 'una deuda en dólares va a una cuenta en dólares');
 select is((select count(*)::int from app.obligacion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 4, 'nada quedó de los intentos fallidos');
@@ -331,9 +342,11 @@ select is(pg_temp.cuadre_deudas(), '', 'el mayor de cada cuenta de deuda = la su
 
 -- ============================================================ dólares
 create function pg_temp.usd(p_k text, p_tipo text, p_imp numeric, p_tc numeric, p_pers text default 'juan') returns jsonb language sql as $$
+  select pg_temp.tasa(p_tc);
   select pg_temp.o(p_k, 'crear_obligacion_sin_efectivo', jsonb_build_object('tipo', p_tipo, 'persona_id', pg_temp.p(p_pers), 'cuenta', case p_tipo when 'cobrar' then '15' else '25' end,
     'contrapartida', jsonb_build_object('cuenta', '31'), 'moneda', 'USD', 'importe', p_imp, 'tc', p_tc, 'descripcion', 'Deuda en dólares ' || p_k)) $$;
 create function pg_temp.pago(p_k text, p_deuda text, p_caja text, p_imp numeric, p_tc numeric default null, p_tcr numeric default null) returns jsonb language sql as $$
+  select pg_temp.tasa(p_tc) where p_tc is not null;
   select pg_temp.o(p_k, 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid(p_deuda), 'caja', p_caja, 'importe', p_imp)
     || case when p_tc is null then '{}'::jsonb else jsonb_build_object('tc', p_tc) end || case when p_tcr is null then '{}'::jsonb else jsonb_build_object('tc_real', p_tcr) end) $$;
 create function pg_temp.asi(p_k text) returns text language sql as $$
@@ -374,9 +387,11 @@ select lives_ok($$select pg_temp.usd('uf', 'pagar', 100, 6.96, 'prov')$$, 'deuda
 select matches(pg_temp.err($$select pg_temp.pago('x', 'uf', 'ING', 100, null, 7)$$), 'combinación de monedas no admitida', 'pagar una deuda en USD con una caja en Bs se rechaza');
 select matches(pg_temp.err($$select pg_temp.pago('x', 't08', 'IUS', 10, 6.96)$$), 'combinación de monedas no admitida', 'una deuda en Bs con una caja en USD se rechaza');
 select matches(pg_temp.err($$select pg_temp.pago('x', 'ud', 'ING', 100)$$), 'exige la tasa usada \(tc_real\)', 'cobrar en Bs una deuda en USD exige la tasa usada');
-select matches(pg_temp.err($$select pg_temp.pago('x', 'ud', 'IUS', 10)$$), 'exige la tasa contable', 'con caja en USD exige la tasa contable');
+select pg_temp.tasa(null);
+select matches(pg_temp.err($$select pg_temp.pago('x', 'ud', 'IUS', 10)$$), 'Falta el tipo de cambio', 'con caja en USD exige la tasa del día');
 select lives_ok($$select pg_temp.pago('uf1', 'uf', 'IUS', 40, 7)$$, 'se paga una deuda en USD con una caja en USD');
 select is(pg_temp.asi('uf1'), '13:0.00/280.00:40.00 25:278.40/0.00:40.00 62:1.60/0.00', 'Debe CxP 278,40, Haber caja 280: pérdida de 1,60');
+select pg_temp.tasa(6.96);
 select lives_ok($$select pg_temp.o('ug', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '15', 'caja', 'IUS', 'tc', 6.96,
   'importe', 100, 'descripcion', 'Préstamo en dólares'))$$, 'un préstamo en dólares con efectivo');
 select is(pg_temp.asi('ug'), '13:0.00/696.00:100.00 15:696.00/0.00:100.00', 'sale de la caja en dólares y nace la deuda');

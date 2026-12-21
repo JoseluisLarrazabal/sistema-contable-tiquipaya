@@ -51,9 +51,11 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
     <CtxCampo value={{ campo: estado.campo, error: estado.error, base: idErr }}>
     <form
       ref={formEl} className={`frm${ancho ? " frm-ancho" : ""}`} aria-busy={pendiente} aria-describedby={estado.error ? idErr : undefined}
+      // Cambiar un dato retira la pregunta: «Sí» nunca confirma un valor distinto del que se preguntó.
+      onChange={() => { if (estado.confirmar) setEstado({}); }}
       onSubmit={(e) => {
         e.preventDefault();
-        const datos = new FormData(e.currentTarget);
+        const datos = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); // el botón «Sí» viaja como dato
         empezar(async () => {
           let r: Estado;
           try {
@@ -74,6 +76,13 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
       }}
     >
       <div className="frm-campos" key={version}>{children}</div>
+      {estado.confirmar && (
+        <div className="warn eg-dup" role="alert">
+          <Icono nombre="triangle-alert" />
+          <span>{estado.confirmar}</span>
+          <button type="submit" name="confirmar" value="si" className="btn" disabled={pendiente}>Sí, es correcta: guardar</button>
+        </div>
+      )}
       <div className="frm-pie">
         <button type="submit" className="btn btn-primary" disabled={pendiente || navegando || deshabilitado}>
           {pendiente || navegando ? (<><Icono nombre="loader-circle" className="spin" />Guardando…</>) : boton}
