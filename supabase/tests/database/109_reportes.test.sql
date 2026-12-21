@@ -1,5 +1,5 @@
 begin;
-select plan(88);
+select plan(95);
 
 -- ============================================================ fixture
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -267,6 +267,31 @@ select pg_temp.flush();
 select is(pg_temp.conc(public.reporte_ingresos(pg_temp.hoy(), pg_temp.hoy()), 'HOJA'), (select antes from ya), 'anular_recibos: el recibo anulado hoy no suma en REP-01');
 select is(pg_temp.doc(public.reporte_ingresos(pg_temp.hoy(), pg_temp.hoy()), 'HOJA', pg_temp.rec('y')) ->> 'anulado', 'true', 'anular_recibos: sale una sola fila, marcada «Anulado»');
 select is(pg_temp.mv(public.reporte_caja('ingresos', pg_temp.hoy(), pg_temp.hoy()), 'ING', 'y') ->> 'anulado', 'true', 'anular_recibos: REP-04 también lo marca');
+
+-- ============================================================ otros ingresos (serie IN) y reposiciones (serie MV) por public.registrar_ingreso
+select pg_temp.adm();
+select public.configurar_serie(s, s, 0) from unnest(array['IN', 'MV']) s;
+select public.guardar_concepto('AFIL', 'Afiliación', 'ingreso_restringido', 'IN', null, false, true);
+select public.guardar_concepto('REPO', 'Reposición de hoja', 'ingreso_restringido', 'MV', null, false, true, false, '{ADM,CON,AUX}');
+select pg_temp.con();
+select public.guardar_tarifa('REPO', date '2025-01-01', 25);
+create temp table ri as select pg_temp.grp(r, 'servicios') serv, pg_temp.grp(r, 'materiales') mat, (select concat_ws('|', c ->> 'ingresos') from jsonb_array_elements(public.reporte_caja('ingresos', pg_temp.hoy(), pg_temp.hoy()) -> 'cajas') c where c ->> 'codigo' = 'ING') ing
+  from (select public.resumen_ingresos(pg_temp.hoy(), pg_temp.hoy()) r) x;
+select public.registrar_ingreso('rep-in', '{"concepto":"AFIL","importe":40,"pagador":"Taller Uno"}'::jsonb);
+select public.registrar_ingreso('rep-mv1', '{"concepto":"REPO","importe":25,"pagador":"Taller Uno"}'::jsonb);
+select public.registrar_ingreso('rep-mv2', '{"concepto":"REPO","importe":25,"pagador":"Taller Dos"}'::jsonb);
+select pg_temp.flush();
+create temp table r5 as select public.resumen_ingresos(pg_temp.hoy(), pg_temp.hoy()) r;
+select is(pg_temp.conc((select r from r5), 'AFIL'), '1.0000|40.00|0', 'REP-02: el otro ingreso (serie IN) sale con su concepto');
+select is(pg_temp.conc((select r from r5), 'REPO'), '2.0000|50.00|0', 'REP-02: las reposiciones (serie MV) salen agrupadas por concepto');
+select is(pg_temp.grp((select r from r5), 'materiales'), (select mat from ri), 'REP-02: las reposiciones no van en «Materiales»');
+select is((select (split_part(pg_temp.grp(r, 'servicios'), '|', 2)::numeric - split_part(serv, '|', 2)::numeric) from r5, ri), 90.00, 'REP-02: van en Servicios (40 + 25 + 25)');
+select is((select count(*)::int from jsonb_array_elements(public.reporte_ingresos(pg_temp.hoy(), pg_temp.hoy()) -> 'grupos') g, jsonb_array_elements(g -> 'conceptos') c, jsonb_array_elements(c -> 'documentos') d
+           where c ->> 'codigo' in ('AFIL', 'REPO')), 3, 'REP-01: los tres recibos salen como documentos');
+select is((select count(*)::int from jsonb_array_elements(public.reporte_caja('ingresos', pg_temp.hoy(), pg_temp.hoy()) -> 'movimientos') m where m ->> 'operacion' in ('Afiliación', 'Reposición de hoja')),
+  3, 'REP-04: los tres recibos salen en los movimientos de la caja');
+select is((select (c ->> 'ingresos')::numeric from jsonb_array_elements(public.reporte_caja('ingresos', pg_temp.hoy(), pg_temp.hoy()) -> 'cajas') c where c ->> 'codigo' = 'ING') - (select ing::numeric from ri),
+  90.00, 'REP-04: los ingresos de la caja suben 90');
 
 -- ============================================================ roles, otra org y permisos
 select pg_temp.adm();

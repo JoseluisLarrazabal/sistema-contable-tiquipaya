@@ -69,7 +69,7 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte)
       ing[0], ...(usd ? [ing[1]] : []), egr[0], ...(usd ? [egr[1]] : []), texto(m.anulado ? "Anulado" : m.anula ? `Anula ${m.anula}` : "")]);
   }
   filas.push([]);
-  filas.push(["Caja", "Moneda", "Saldo inicial", "Ingresos", "Egresos", "Anulaciones de días anteriores", "Neto", "Saldo final"].map((h) => texto(h, true)));
+  filas.push(["Caja", "Moneda", "Saldo inicial", "Ingresos", "Egresos", "Anulaciones de días anteriores", "Neto", "Saldo final"].map((h) => ({ ...texto(h, true), wrap: true })));
   for (const c of monedas) {
     filas.push([texto(c.nombre), texto(c.moneda === "USD" ? "$us" : "Bs"), num(c.saldo_inicial), num(c.ingresos), num(c.egresos), num(c.anulaciones_previas), num(c.neto), num(c.saldo_final, FORMATO_BS, true)]);
   }
