@@ -6,7 +6,7 @@ import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
 import { formatearFecha } from "@/lib/buscar";
 import { codigo, Invalida, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
-import { contabilizarTodo, type Lote } from "@/lib/contabilizar";
+import { contabilizarTodo, textoResumen, type Lote } from "@/lib/contabilizar";
 import { ArchivoInvalido, leerPlan, MAX_BYTES } from "@/lib/plan-csv";
 
 const accion = crearAccion("plan", "/configuracion", "CON", "ADM");
@@ -83,7 +83,10 @@ export const activarPlan = accion(async (f, rpc) => {
   const r = (await rpc("activar_plan", { p_plan_id: plan, p_vigente_desde: desde })) as SinResolver;
   // Los cobros que quedaron sin asiento por no haber plan vigente se contabilizan ahora. Si falla, la activación ya está hecha y no se deshace.
   const resumen = await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>).catch(() => null);
-  const base = `Plan activado: rige desde el ${formatearFecha(desde)}.${resumen?.contabilizadas ? ` Se contabilizaron ${resumen.contabilizadas} cobros que esperaban asiento.` : ""}${resumen === null ? " No se pudieron contabilizar los cobros pendientes: usa «Contabilizar pendientes»." : ""}`;
+  const base = `Plan activado: rige desde el ${formatearFecha(desde)}.${resumen?.contabilizadas ? ` Se contabilizaron ${resumen.contabilizadas} cobros que esperaban asiento.` : ""}${
+    resumen === null ? " No se pudieron contabilizar los cobros pendientes: usa «Contabilizar pendientes»."
+    : resumen.fallo ? ` Quedaban ${resumen.pendientes} sin asiento antes del fallo («${resumen.fallo}»): usa «Contabilizar pendientes» para seguir.`
+    : resumen.pendientes > 0 ? ` Quedan ${resumen.pendientes} cobros sin asiento: usa «Contabilizar pendientes» y mira sus motivos.` : ""}`;
   const lineas = lineasSinResolver(r);
   if (!lineas.length) return { ok: `${base} Todas las reglas contables y las cajas encuentran su cuenta.` };
   return {
@@ -100,11 +103,4 @@ export const desactivarPlan = accion(async (f, rpc) => {
   return { ok: "El plan volvió a borrador. Puedes corregirlo, importar cuentas de nuevo y activarlo." };
 });
 
-const motivoFinal = (n: number) => (n === 0 ? "" : ` Quedan ${n} sin asiento; sus motivos están en la lista.`);
-
-export const contabilizarPendientes = accion(async (_f, rpc) => {
-  const r = await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>);
-  if (r.pendientes === 0) return { ok: `Listo: se contabilizaron ${r.contabilizadas} cobros. No queda ninguno sin asiento.` };
-  if (!r.completo) return { ok: `Se contabilizaron ${r.contabilizadas} cobros en esta tanda.${motivoFinal(r.pendientes)} Vuelve a pulsar el botón para seguir.`, detalle: [`Siguen sin asiento: ${r.pendientes}.`] };
-  return { ok: `Se contabilizaron ${r.contabilizadas} cobros.${motivoFinal(r.pendientes)} Esos no se pueden contabilizar todavía: corrige la causa que dice el motivo y vuelve a intentarlo.`, detalle: [`Siguen sin asiento: ${r.pendientes}.`] };
-});
+export const contabilizarPendientes = accion(async (_f, rpc) => textoResumen(await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>), (n) => `${n} ${n === 1 ? "cobro" : "cobros"}`));
