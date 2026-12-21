@@ -461,6 +461,9 @@ comment on table app.serie is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Se
 comment on table app.arqueo is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Cierre de arqueo","registro":["caja_id"]}';
 comment on table app.arqueo_conteo is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Conteo de arqueo","registro":["caja_id","fecha"]}';
 comment on table app.operacion_detalle is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Beneficiario y detalle de un recibo","registro":["operacion_id"]}';
+comment on table app.tipo_cambio is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Tipo de cambio","registro":["fecha"]}';
+comment on table app.cuenta_deuda is 'bitacora:{"modulo":"Cuentas por cobrar y por pagar","nombre":"Cuenta de deudas","registro":["cuenta_codigo"]}';
+comment on table app.obligacion_cuota is 'bitacora:{"modulo":"Cuentas por cobrar y por pagar","nombre":"Cuota de una deuda","registro":["obligacion_id","n"]}';
 
 -- Tablas con auditoría y cómo se llaman. Una auditada sin comentario sale con módulo null (la prueba 118 lo impide).
 create function app.bitacora_catalogo() returns table (tabla text, modulo text, nombre text, registro text[])
@@ -502,7 +505,7 @@ as $$
       ('vigente_desde', 'Vigente desde'), ('vigente_hasta', 'Vigente hasta'), ('rol', 'Rol'), ('activo', 'Activo'), ('activa', 'Activa'), ('desactivado_at', 'Desactivado el'),
       ('user_id', 'Usuario'), ('persona_id', 'Persona'), ('vehiculo_id', 'Vehículo'), ('linea_id', 'Línea'), ('concepto_id', 'Concepto'), ('centro_costo_id', 'Fondo'),
       ('caja_id', 'Caja'), ('plan_id', 'Plan de cuentas'), ('padre_id', 'Cuenta superior'), ('gestion_id', 'Gestión'), ('regla_id', 'Regla'),
-      ('regla_linea_id', 'Línea de la regla'), ('operacion_id', 'Recibo'), ('conteo_id', 'Conteo'), ('anio', 'Año'), ('mes', 'Mes'), ('gestion', 'Gestión'),
+      ('regla_linea_id', 'Línea de la regla'), ('operacion_id', 'Recibo'), ('obligacion_id', 'Deuda'), ('conteo_id', 'Conteo'), ('numero_cuenta', 'Número de cuenta'), ('anio', 'Año'), ('mes', 'Mes'), ('gestion', 'Gestión'),
       ('fecha_inicio', 'Inicio'), ('fecha_fin', 'Fin'), ('estado', 'Estado'), ('minimo_hojas', 'Mínimo de hojas'), ('minimo_hojas_cero', 'Mínimo si no compró ninguna'),
       ('fecha_limite_regularizacion', 'Fecha límite para regularizar'), ('inicio', 'Lunes de inicio'), ('hojas', 'Hojas'), ('exento', 'Exento'), ('motivo', 'Motivo'),
       ('precio', 'Precio'), ('importe', 'Importe'), ('sentido', 'Sentido'), ('moneda', 'Moneda'), ('lado', 'Lado'), ('naturaleza', 'Naturaleza'), ('clase', 'Clase'),
@@ -525,7 +528,7 @@ as $$
       ('ADM', 'Administración'), ('CON', 'Contabilidad'), ('AUX', 'Auxiliar de ventanilla'), ('hoja_ruta', 'Hoja de ruta'), ('camioneta', 'Camioneta'),
       ('radio_movil', 'Radiomóvil'), ('volqueta', 'Volqueta'), ('natural', 'Persona natural'), ('juridica', 'Persona jurídica'), ('deudora', 'Deudora'),
       ('acreedora', 'Acreedora'), ('abierto', 'Abierto'), ('en_revision', 'En revisión'), ('cerrado', 'Cerrado'), ('entrada', 'Entrada'), ('salida', 'Salida'),
-      ('ingresos', 'Ingresos'), ('ahorro', 'Ahorro'), ('debe', 'Debe'), ('haber', 'Haber'), ('BOB', 'Bs'), ('USD', 'Dólares'),
+      ('ingresos', 'Ingresos'), ('ahorro', 'Ahorro'), ('banco', 'Banco'), ('debe', 'Debe'), ('haber', 'Haber'), ('BOB', 'Bs'), ('USD', 'Dólares'),
       ('ingreso_libre', 'Ingreso libre'), ('ingreso_restringido', 'Ingreso restringido'), ('egreso', 'Egreso'), ('material', 'Material'), ('garantia', 'Garantía'),
       ('aporte_patrimonial', 'Aporte patrimonial'), ('hoja', 'Hoja de ruta'), ('nivelacion', 'Nivelación'), ('frecuencia_semanal', 'Frecuencia semanal'),
       ('frecuencia_anual', 'Frecuencia anual')) e (k, n) where e.k = p_valor),
@@ -561,6 +564,7 @@ begin
     when 'regla_linea_id' then (select k.codigo || ', línea ' || l.n from app.regla_linea l join app.regla_contable x on x.org_id = l.org_id and x.id = l.regla_id
                                 join app.concepto k on k.org_id = x.org_id and k.id = x.concepto_id where l.org_id = p_org and l.id = v_id)
     when 'operacion_id' then (select app.recibo_texto(x.serie, x.numero) from app.operacion x where x.org_id = p_org and x.id = v_id)
+    when 'obligacion_id' then (select x.codigo from app.obligacion x where x.org_id = p_org and x.id = v_id)
     when 'conteo_id' then (select 'conteo del ' || to_char(x.fecha, 'DD/MM/YYYY') from app.arqueo_conteo x where x.org_id = p_org and x.id = v_id)
     when 'user_id' then (select u.email::text from auth.users u where u.id = v_id)
   end;
