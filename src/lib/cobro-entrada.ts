@@ -21,7 +21,7 @@ export type EnvioCobro =
   | { modo: "hoja"; lunes: string[]; ahorro: number | null; total: number }
   | { modo: "frecuencia_semanal"; lunes: string[]; total: number }
   | { modo: "frecuencia_anual"; gestion: number; total: number }
-  | { modo: "nivelacion"; gestion: number; total: number };
+  | { modo: "nivelacion"; gestion: number; total: number; hojas?: number }; // hojas: solo para mostrar el panel; la base no lo recibe
 
 const gestionValida = (g: unknown) => typeof g === "number" && Number.isInteger(g) && g >= 2000 && g <= 2200;
 const totalValido = (t: unknown) => typeof t === "number" && Number.isFinite(t) && t > 0;

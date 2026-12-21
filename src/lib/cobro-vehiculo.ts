@@ -1,5 +1,5 @@
 import { aCentavos } from "./dinero.ts";
-import type { Semana } from "./semanas.ts";
+import { seleccionable, type Semana } from "./semanas.ts";
 
 // Lo que la ventanilla sabe de un vehículo (cobro_vehiculo). Los importes llegan en Bs y aquí quedan en centavos. Nada se calcula aquí:
 // qué se cobra, cuánto falta y por qué no se puede cobrar lo decide el servidor.
@@ -50,14 +50,29 @@ export function avisoNivelacion(d: DatosCobro): AvisoNivelacion | null {
 }
 
 export type Modo = Cobra | "nivelacion";
-// modo: lo que el panel cobra ahora (nivelacion si bloquea, o si la persona pidió cobrarla); null si no se puede cobrar nada.
-// semanasActivas: la rejilla de semanas se puede tocar (con una nivelación por cobrar, o sin datos, se ven pero no se tocan).
-export function vistaCobro(d: DatosCobro | null, nivelando: boolean): { modo: Modo | null; aviso: AvisoNivelacion | null; semanasActivas: boolean } {
-  if (!d || d.cobra === null || d.motivo !== null) return { modo: null, aviso: null, semanasActivas: false };
+export type Vista = {
+  modo: Modo | null; aviso: AvisoNivelacion | null;
+  semanasActivas: boolean; // hay semanas que se pueden elegir
+  limite: number | null; // última gestión vendible; las posteriores están bloqueadas (null: ninguna lo está)
+  hayVendibles: boolean;
+};
+// modo: lo que el panel cobra ahora; null si no se puede cobrar nada. Una nivelación o unos datos por cargar bloquean solo las semanas de la
+// gestión SIGUIENTE a la del aviso: las anteriores se venden normalmente. El panel pasa a nivelación solo si pidieron cobrarla o si no queda
+// ninguna semana vendible.
+export function vistaCobro(d: DatosCobro | null, nivelando: boolean): Vista {
+  if (!d || d.cobra === null || d.motivo !== null) return { modo: null, aviso: null, semanasActivas: false, limite: null, hayVendibles: false };
   const aviso = avisoNivelacion(d);
-  const pagaNivel = aviso?.tipo === "falta" && aviso.noPuede === null && (aviso.bloquea || nivelando);
+  const limite = aviso?.bloquea ? aviso.gestion : null;
+  const hayVendibles = d.cobra === "frecuencia_anual" ? d.gestiones.some((g) => g.recibo === null) : d.semanas.some((s) => seleccionable(s, true, limite));
+  const pagaNivel = aviso?.tipo === "falta" && aviso.noPuede === null && (nivelando || (aviso.bloquea && !hayVendibles));
   const modo: Modo = pagaNivel ? "nivelacion" : d.cobra;
-  return { modo, aviso, semanasActivas: modo === d.cobra && !aviso?.bloquea };
+  return { modo, aviso, semanasActivas: modo === d.cobra && hayVendibles, limite, hayVendibles };
+}
+
+// Por qué una semana está bloqueada, para su nombre accesible.
+export function motivoBloqueo(aviso: AvisoNivelacion | null): string {
+  if (!aviso?.bloquea) return "";
+  return aviso.tipo === "falta" ? `bloqueada hasta cobrar la nivelación de ${aviso.gestion}` : `bloqueada: faltan los datos de ${aviso.gestion}`;
 }
 
 type ReciboCobro = { uso: string; gestion: number | null; semana: number | null; cantidad: number };

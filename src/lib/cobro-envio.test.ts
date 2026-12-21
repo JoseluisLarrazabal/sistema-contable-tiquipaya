@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { EnvioCobro } from "./cobro-entrada.ts";
+import { cobroAEnviar, leerTodas, lineasDeEnvio } from "./cobro-envio.ts";
+import type { Semana } from "./semanas.ts";
+
+const sem = (semana: number, gestion = 2026): Semana => ({ lunes: `${gestion}-W${semana}`, gestion, semana, actual: false, recibo: null, pagada_el: null });
+const semanas = [sem(51), sem(52), sem(1, 2027)];
+
+const hoja: EnvioCobro = { modo: "hoja", lunes: ["2026-W51", "2026-W52"], ahorro: 10, total: 190 };
+const frs: EnvioCobro = { modo: "frecuencia_semanal", lunes: ["2026-W52"], total: 54 };
+const fra: EnvioCobro = { modo: "frecuencia_anual", gestion: 2027, total: 1200 };
+const niv: EnvioCobro = { modo: "nivelacion", gestion: 2025, total: 720, hojas: 8 };
+const otro = (e: EnvioCobro): EnvioCobro => ({ ...e, total: e.total + 5 }); // lo que daría hoy un precio que subió
+
+for (const e of [hoja, frs, fra, niv]) {
+  test(`${e.modo}: en un reintento se envía lo guardado y el efectivo se valida contra su total, aunque lo calculado hoy sea otro`, () => {
+    const r = cobroAEnviar("pendiente", e, otro(e));
+    assert.equal(r?.envio, e);
+    assert.equal(r?.totalCent, Math.round(e.total * 100));
+    assert.equal(cobroAEnviar("pendiente", e, null)?.envio, e); // aunque lo releído ya no permita calcular nada (nivelación ya registrada)
+  });
+  test(`${e.modo}: en edición se envía lo calculado`, () => {
+    const r = cobroAEnviar("edicion", e, otro(e));
+    assert.equal(r?.totalCent, Math.round((e.total + 5) * 100));
+    assert.equal(cobroAEnviar("edicion", e, null), null);
+  });
+}
+
+test("un reintento sin nada guardado no inventa un cobro con lo calculado", () => {
+  assert.equal(cobroAEnviar("pendiente", null, hoja), null);
+});
+
+test("las líneas salen de lo enviado: semanas, gestión y nivelación con su cantidad", () => {
+  assert.deepEqual(lineasDeEnvio(hoja, semanas), [{ t: "Hoja semana 51", v: 9000 }, { t: "Hoja semana 52", v: 9000 }]);
+  assert.deepEqual(lineasDeEnvio({ ...hoja, lunes: ["2026-W52", "2027-W1"], total: 180, ahorro: null }, semanas), [{ t: "Hoja semana 52", v: 9000 }, { t: "Hoja semana 1 de 2027", v: 9000 }]);
+  assert.deepEqual(lineasDeEnvio(frs, semanas), [{ t: "Frecuencia semana 52", v: 5400 }]);
+  assert.deepEqual(lineasDeEnvio(fra, semanas), [{ t: "Frecuencia anual 2027", v: 120000 }]);
+  assert.deepEqual(lineasDeEnvio(niv, semanas), [{ t: "Nivelación 2025 · 8 hojas", v: 72000 }]);
+});
+
+test("leerTodas pide páginas hasta una incompleta y no devuelve una lista cortada", async () => {
+  const filas = Array.from({ length: 2500 }, (_, i) => i);
+  const pedidas: number[] = [];
+  const pag = async (d: number, h: number) => { pedidas.push(d); return filas.slice(d, Math.min(h + 1, d + 1000)); };
+  assert.equal((await leerTodas(pag))?.length, 2500);
+  assert.deepEqual(pedidas, [0, 1000, 2000]);
+  assert.equal((await leerTodas(async (d) => filas.slice(d, d + 1000), 1000, 2)), null); // pasa del máximo de páginas
+  assert.equal((await leerTodas(async () => null)), null);
+  assert.deepEqual(await leerTodas(async () => []), []);
+});

@@ -4,6 +4,7 @@ import { crearCliente } from "@/lib/supabase/server";
 import { UUID } from "@/lib/socios-entrada";
 import { envioCobroValido, llamadaDeCobro, type EnvioCobro } from "@/lib/cobro-entrada";
 import { leerDatosCobro, type DatosCobro } from "@/lib/cobro-vehiculo";
+import { leerTodas } from "@/lib/cobro-envio";
 import type { ReciboImpreso } from "@/lib/impresion";
 
 const esSesion = (c?: string) => c === "42501" || !!c?.startsWith("PGRST30");
@@ -47,9 +48,15 @@ export type RespuestaPendientes = { ok: true; filas: Pendiente[] } | { ok: false
 // Radiomóviles con semanas sin pagar de la gestión en curso (solo informa: no cobra).
 export async function frecuenciasPendientes(): Promise<RespuestaPendientes> {
   const supabase = await crearCliente();
-  const { data, error } = await supabase.rpc("frecuencias_pendientes");
-  if (error) return { ok: false, motivo: esSesion(error.code) ? "sesion" : "servicio" };
-  return { ok: true, filas: data as Pendiente[] };
+  let falla: { code?: string } | null = null;
+  // PostgREST corta cada respuesta en max_rows (1000): se lee por páginas para no entregar una lista cortada sin avisar.
+  const filas = await leerTodas<Pendiente>(async (desde, hasta) => {
+    const { data, error } = await supabase.rpc("frecuencias_pendientes").range(desde, hasta);
+    if (error) { falla = error; return null; }
+    return data as Pendiente[];
+  });
+  if (!filas) return { ok: false, motivo: falla && esSesion((falla as { code?: string }).code) ? "sesion" : "servicio" };
+  return { ok: true, filas };
 }
 
 export type Reciente = { grupo: string; hora: string; placa: string | null; titular: string | null; recibos: string[]; total: number; anulado: boolean; parcial: boolean };

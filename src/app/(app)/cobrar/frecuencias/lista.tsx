@@ -34,6 +34,12 @@ export function Lista() {
     void leer();
   }, []);
 
+  // Toda la fila lleva a cobrar, salvo un clic que ya es de un enlace (lo navega él) o con modificador (nueva pestaña, selección): ahí no se hace nada más.
+  function alClicFila(e: React.MouseEvent, href: string) {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (e.target as HTMLElement).closest("a, button")) return;
+    ir.push(href);
+  }
+
   const vistas = filtrarPendientes(filas, texto);
   const f0 = filas[0];
   return (
@@ -59,7 +65,7 @@ export function Lista() {
                 // La búsqueda no conoce el código del vehículo: sin placa se busca por el nombre del titular.
                 const href = `/cobrar?${new URLSearchParams({ v: r.vehiculo_id, q: r.placa ?? r.titular ?? "" })}`;
                 return (
-                  <tr key={r.vehiculo_id} onClick={() => ir.push(href)}>
+                  <tr key={r.vehiculo_id} onClick={(e) => alClicFila(e, href)}>
                     <td className="l"><b>{placa}</b></td>
                     <td className="l c-opc">{r.codigo}</td>
                     <td className="cut" title={r.titular ?? undefined}>{r.titular ?? "—"}</td>

@@ -145,6 +145,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .wk.pend { font-weight: 700; }
 .wk.future { border-style: dashed; border-color: var(--color-rule); color: var(--color-ink-mute); cursor: not-allowed; }
 .wk.off { cursor: not-allowed; }
+.wk.bloq { opacity: .55; border-style: dashed; }
 .wk.pend:not(.sel):not(.off):hover { background: var(--color-accent-weak); }
 .wk:disabled { cursor: progress; }
 .wk.cur::after { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 5px; background: var(--color-ink); }
