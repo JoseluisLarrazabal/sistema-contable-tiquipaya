@@ -10,12 +10,25 @@ Documento de una página, «Aclaraciones sistema contable 21 dic». No tiene dat
 | 4 | La frecuencia no tiene distribución entre fondos, pero la contadora lo explica el 22-dic | Por defecto, completa a Administración | Sin cambio hasta su respuesta (DEC-25) |
 | 5 | Nivelar es pagar todas las hojas del tiempo sin trabajar: un año y medio son 52 + 26. No da derecho al Canastón de gestiones pasadas | Se cobra solo la gestión anterior: 52 si no compró ninguna, o lo que falte para **48** si compró alguna | **Hay diferencia de dinero.** Con 26 hojas compradas, el CEO cobra 26 y el sistema 22 (48 − 26), y no se cobran gestiones más antiguas. Se pregunta antes de cambiarlo, porque la contadora fijó el mínimo de 48 el 17-dic |
 
-## Preguntas que quedan
+## Respuestas de la misma noche (21-dic)
 
-1. ¿La semana 1 empieza el 28 de **diciembre** de 2026? (el documento dice 28/10/26)
-2. Un vehículo que compró 26 hojas y dejó de trabajar medio año, ¿paga 26 (hasta 52) o 22 (hasta 48)? ¿Y uno que compró 40 sin dejar de trabajar?
-3. Si faltó más de una gestión, ¿se cobran todas? ¿Hay un tope de años? ¿A qué precio, el de hoy o el de cada año?
-4. El efectivo del ahorro, ¿también va al banco cada mañana? ¿A la misma cuenta o a otra?
-5. Los anticipos de hojas, ¿pasan a ingreso todos juntos el 1 de enero o semana por semana?
+| Pregunta | Respuesta | Efecto |
+|---|---|---|
+| ¿28 de octubre o de diciembre? | **28-dic-2026**. «28/10» era un error (CTO) | Ninguno: el calendario ya es ese |
+| ¿Compró 26 hojas y paga 26 o 22? ¿Y con 40? | Tiene que **llegar a 48**, para el Canastón y para seguir trabajando (CEO) | Ninguno: paga 22 y 8, como está construido. Reemplaza el «52 + 26» del documento cuando el vehículo compró alguna hoja; con cero hojas siguen siendo 52 (contadora, 17-dic) |
+| Si faltó más de una gestión, ¿se cobran todas? | **Sí, sin límite** (CEO) | Cambia: hoy solo se exige la anterior. [`../plan-nivelacion-frecuencias-2.md`](../plan-nivelacion-frecuencias-2.md) |
+| ¿A qué precio? | Sin consultar. Se pregunta el 22-dic | Mientras tanto, el precio vigente el día del pago |
 
-Mientras no haya respuesta: 28-dic; la nivelación queda como está; el ahorro no se deposita con lo demás; el pase es único, el 1 de enero.
+Anett envió además un recibo real de frecuencia: **un solo recibo por cuatro semanas** (cantidad 4, «Semana 49, 50, 51 y 52»), con el mismo formato RECIBO-COBRO del ahorro. El sistema emite uno por semana: se corrige en el mismo plan. La foto tiene datos personales y no se versiona. Confirma además que el 21-dic-2026 es la semana 52.
+
+## Preguntas que quedan para la contadora (22-dic)
+
+1. Al nivelar gestiones pasadas, ¿se cobra el precio de hoy o el de cada año?
+2. Radiomóviles y volquetas, ¿reciben Canastón si completan sus semanas? Anett dice que sí; la contadora escribió el 17-dic que al radiomóvil no se le aplican ni el Canastón ni el bloqueo.
+3. La volqueta, ¿paga una vez al año, como se respondió el 17-dic, o por semanas?
+4. La hoja de ruta, ¿sigue en su formulario preimpreso, una por semana, o sale también en el RECIBO-COBRO?
+5. La frecuencia, ¿se reparte entre fondos?
+6. El efectivo del ahorro, ¿también va al banco cada mañana? ¿A la misma cuenta o a otra?
+7. Los anticipos de hojas, ¿pasan a ingreso todos juntos el 1 de enero o semana por semana?
+
+Mientras no haya respuesta: precio de hoy; sin Canastón para radiomóviles y volquetas; volqueta anual; hoja preimpresa; frecuencia completa a Administración; el ahorro no se deposita con lo demás; pase único el 1 de enero.
