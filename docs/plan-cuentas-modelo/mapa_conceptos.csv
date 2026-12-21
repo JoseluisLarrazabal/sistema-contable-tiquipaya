@@ -16,7 +16,7 @@ ingreso,10012,Amortización de plan de pagos,1120101,1120102,base,No es ingreso:
 ingreso,10013,Aporte de línea,4120102,3110102,por validar,Aporte propio o patrimonial (DEC-16),IN,CON,por validar,no,por validar,si
 ingreso,10014,Multa por inasistencia,4120201,,base,,IN,CON,por validar,no,no,si
 ingreso,10015,Garantía de departamento,2140103,2140104,base,No es ingreso. Canónico: unificar 10036 aquí,IN,CON,por validar,no,si,si
-ingreso,10016,Reposición de material,4130106,4140106,base,"Servicio, o venta si sale stock",MV,ambos,por validar,no,no,no
+ingreso,10016,Reposición de material,4130106,4140106,base,"Servicio, o venta si sale stock. La contadora dijo el 17-dic que el monto es manual y lo fija ella; confirmar si lo cobra la auxiliar",MV,por validar,por validar,no,por validar,no
 ingreso,10017,"Panters, letreros y logotipos",4140101,4140102,base,Separar por familia (4140101 a 4140103). Costo en 5110101 a 5110103,MV,ambos,por validar,si,no,no
 ingreso,10018,Llantas,4140105,,base,Costo en 5110105,MV,ambos,por validar,no,no,no
 ingreso,10019,Cuota sindical,4120101,,base,Confirmar que es un cobro adicional a la hoja,IN,CON,por validar,si,no,si
