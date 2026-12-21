@@ -36,6 +36,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | [`fuentes/respuestas-ceo-2026-12-10.md`](fuentes/respuestas-ceo-2026-12-10.md) | Respuestas definitivas del CEO (v2.0, 10-dic). Los PDF (respuestas, guía de consultas a la contadora, DEC-23 módulo EEFF) están en la carpeta de fuentes ignorada, subcarpeta `ceo-2026-12-10/` |
 | [`fuentes/archivos-ceo-2026-12-20.md`](fuentes/archivos-ceo-2026-12-20.md) | Excel, presentación y fotos que envió el CEO el 20-dic: cruce con el backlog, lo que se agregó (CC-02, CXC-01, CXC-02, KAR-01), la decisión nueva DEC-28 y los valores por defecto. Los originales no se versionan |
 | [`artifacts/decisiones-contadora.html`](artifacts/decisiones-contadora.html) | Formulario de 18 decisiones (todas las de §P4 salvo DEC-15, costos, que es del CEO). Publicado en https://claude.ai/artifact/2b4Khv6L7fLDdEgJzUe4KR (privado; el CTO lo comparte como Contributor). Respuestas en la db del artifact, colección `respuestas`, un documento por ID |
+| [`respaldo.md`](respaldo.md) | Respaldo externo cifrado (SEG-03): qué se guarda, retención, restauración tras un desastre y simulacro mensual |
 
 ## Decisiones registradas
 

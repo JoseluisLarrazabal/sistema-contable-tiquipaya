@@ -77,9 +77,8 @@ El plan gratuito de Supabase no hace copias. Esta es la única.
 2. **Cómo.** Un trabajo diario de GitHub Actions a las 02:00 de La Paz:
    - `pg_dump` por el pooler de sesión, porque la conexión directa del plan gratuito es solo IPv6;
    - incluye `app`, `public`, `auth` y el historial de migraciones;
-   - restaura la copia en un Postgres 17 vacío y compara conteos, Debe = Haber y saldos por caja;
-   - solo si cuadra, la cifra con `age` y la clave pública, y la sube.
-3. **Retención.** Copias diarias por 90 días y la primera de cada mes por 5 años o más (DEC-11).
+   - valida el volcado, la cifra con `age` y la clave pública, y la sube. Restaurar y comparar antes de cada subida **no se hace** (exigiría la llave privada en GitHub): ver [`respaldo.md`](respaldo.md).
+3. **Retención.** Los 90 respaldos más recientes y la primera copia de cada mes por 5 años o más (DEC-11).
 4. **Aviso.** Si falla, GitHub manda un correo al dueño del repositorio. Además, la pantalla de Configuración puede mostrar la fecha de la última copia buena. Eso queda para después del 28.
 5. **A mano.** Un comando para copiar antes de cada migración.
 6. **Secretos.** La cadena de conexión vive solo en los secretos de ese repositorio. La clave privada de `age` no está en ningún servidor.
