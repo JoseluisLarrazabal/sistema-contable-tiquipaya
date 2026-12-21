@@ -1,0 +1,78 @@
+caso,linea,cuenta,debe,haber,moneda,control
+ajuste_caja_usd_100,1,1110104,100,,BOB,Partida USD 100; tasa 10→11; 1.000→1.100. Cuenta M/E (USD); el ajuste se expresa en Bs. V1.0 pág. 24
+ajuste_caja_usd_100,2,4210202,,100,BOB,Ajuste por diferencia de cambio ganada al cierre; mostrar neto del rubro Diferencias de Cambio. V1.0 pág. 24
+ajuste_prestamo_usd_1000,1,6310202,1000,,BOB,Partida USD 1.000; tasa 10→11; 10.000→11.000. V1.0 pág. 24
+ajuste_prestamo_usd_1000,2,2120105,,1000,BOB,Préstamos por pagar M/E corto plazo (V1.1; V1.0 decía 2120102). Cuenta en USD; ajuste en Bs. V1.0 pág. 24
+ajuste_cxc_socio_usd_100,1,6310202,100,,BOB,Partida USD 100; tasa 11→10; 1.100→1.000. V1.0 pág. 24
+ajuste_cxc_socio_usd_100,2,1120102,,100,BOB,Cuentas por cobrar socios M/E. Cuenta en USD; ajuste en Bs. V1.0 pág. 24
+hoja_devengada_90,1,1110101,90,,BOB,V1.0 pág. 25
+hoja_devengada_90,2,4110101,,90,BOB,"Actualizar kardex; reparto 57/18/3/6/6, no duplicar. V1.0 pág. 25"
+hoja_2027_anticipo_90,1,1110101,90,,BOB,V1.0 pág. 25
+hoja_2027_anticipo_90,2,2150101,,90,BOB,"Fecha real 2026, semana 01 2027; devengo según política. V1.0 pág. 25"
+reconocer_ingreso_anticipo_90,1,2150101,90,,BOB,V1.0 pág. 25
+reconocer_ingreso_anticipo_90,2,4110101,,90,BOB,No volver a recibir efectivo. V1.0 pág. 25
+frecuencia_radiomovil_54,1,1110101,54,,BOB,V1.0 pág. 25
+frecuencia_radiomovil_54,2,4110201,,54,BOB,Kardex semanal; volquetas distinta periodicidad. V1.0 pág. 25
+nivelacion_3_hojas_cxc_270,1,1120103,270,,BOB,Cuenta 1120103 inactiva en V1.1: activar antes de usar. V1.0 pág. 25
+nivelacion_3_hojas_cxc_270,2,4110102,,270,BOB,SOLO si existe criterio de nacimiento de CxC y devengo. V1.0 pág. 25
+cobrar_1_hoja_cxc_90,1,1110101,90,,BOB,V1.0 pág. 25
+cobrar_1_hoja_cxc_90,2,1120103,,90,BOB,Saldo 180; cobro íntegro de cada hoja; no ingreso otra vez. Cuenta 1120103 inactiva en V1.1. V1.0 pág. 25
+ahorro_socio_10,1,1110105,10,,BOB,Caja real = 1110105 (caja de ahorros separada). V1.0 pág. 25
+ahorro_socio_10,2,2140101,,10,BOB,Recibo separado y auxiliar por socio. V1.0 pág. 25
+devolver_ahorro_10,1,2140101,10,,BOB,V1.0 pág. 25
+devolver_ahorro_10,2,1110105,,10,BOB,Secretaria campaña; contadora anticipada con carta. V1.0 pág. 25
+garantia_reembolsable_800,1,1110101,800,,BOB,V1.0 pág. 25
+garantia_reembolsable_800,2,2140103,,800,BOB,"Contrato; tarifario histórico 800 de referencia, no fija. V1.0 pág. 25"
+devolucion_garantia_800,1,2140103,800,,BOB,V1.0 pág. 25
+devolucion_garantia_800,2,1110101,,800,BOB,No es gasto de alquiler. V1.0 pág. 25
+amortizacion_cxc_300,1,1110101,300,,BOB,Caja/banco real: se usa 1110101; alternativa 1110301. V1.0 pág. 25
+amortizacion_cxc_300,2,1120101,,300,BOB,"Capital, intereses y moneda diferenciados. V1.0 pág. 25"
+sin_asiento_faltante_hojas,1,,0,0,BOB,Sin asiento: faltante operativo sin CxC aprobada no genera asiento por sí mismo; no permite abonos incompletos por hoja. V1.0 pág. 25
+sin_asiento_alerta,1,,0,0,BOB,Sin asiento: alerta no genera asiento. V1.0 pág. 25
+sin_asiento_calculo_canaston,1,,0,0,BOB,Sin asiento: cálculo de Canastón no genera asiento. V1.0 pág. 25
+sin_asiento_reimpresion,1,,0,0,BOB,Sin asiento: reimpresión no genera asiento. V1.0 pág. 25
+sin_asiento_alta_socio,1,,0,0,BOB,Sin asiento: registro maestro / alta de socio no genera asiento. V1.0 pág. 25
+compra_10_panters_credito_600,1,1130101,600,,BOB,V1.0 pág. 26
+compra_10_panters_credito_600,2,2110101,,600,BOB,Recepción stock; documento proveedor. V1.0 pág. 26
+venta_2_panters_contado_160,1,1110101,160,,BOB,Caja real. V1.0 pág. 26; margen bruto 40
+venta_2_panters_contado_160,2,5110101,120,,BOB,Costo de venta 2 × 60. V1.0 pág. 26; margen bruto 40
+venta_2_panters_contado_160,3,4140101,,160,BOB,Venta 2 × 80. V1.0 pág. 26; margen bruto 40
+venta_2_panters_contado_160,4,1130101,,120,BOB,Salida de inventario 2 × 60. V1.0 pág. 26; margen bruto 40
+pagar_proveedor_600,1,2110101,600,,BOB,V1.0 pág. 26
+pagar_proveedor_600,2,1110301,,600,BOB,Banco real = 1110301. No nuevo gasto. V1.0 pág. 26
+canaston_comprado_credito_1000,1,1130201,1000,,BOB,V1.0 pág. 26
+canaston_comprado_credito_1000,2,2110103,,1000,BOB,Almacén si bienes se mantienen antes de entrega. V1.0 pág. 26
+entrega_canaston_costo_1000,1,6120101,1000,,BOB,V1.0 pág. 26
+entrega_canaston_costo_1000,2,1130201,,1000,BOB,Acta de entrega; no volver a reconocer gasto al pagar proveedor. V1.0 pág. 26
+depositar_efectivo_500,1,1110301,500,,BOB,V1.0 pág. 26
+depositar_efectivo_500,2,1110101,,500,BOB,"Si no confirmado, considerar 1110501 (efectivo y depósitos en tránsito). V1.0 pág. 26"
+constituir_caja_chica_200,1,1110102,200,,BOB,Cuenta 1110102 inactiva en V1.1: activar antes de usar. V1.0 pág. 26
+constituir_caja_chica_200,2,1110101,,200,BOB,Fondo real autorizado. V1.0 pág. 26
+entregar_dinero_para_rendir_300,1,1120303,300,,BOB,V1.0 pág. 26
+entregar_dinero_para_rendir_300,2,1110101,,300,BOB,Gasto al liquidar rendición; devolver sobrante. V1.0 pág. 26
+impuesto_inmueble_devengado_100,1,6111001,100,,BOB,V1.0 pág. 26
+impuesto_inmueble_devengado_100,2,2130201,,100,BOB,Al pagar: D pasivo / H caja o banco. V1.0 pág. 26
+retiro_banco_200,1,1110101,200,,BOB,V1.0 pág. 26
+retiro_banco_200,2,1110301,,200,BOB,No es egreso económico. V1.0 pág. 26
+faltante_stock_30,1,6410102,30,,BOB,V1.0 pág. 26
+faltante_stock_30,2,1130106,,30,BOB,"Acta de conteo, SKU y autorización. V1.0 usa 1.1.3.01.xx; se elige 1130106 Otros materiales para venta; validar contra el SKU. V1.0 pág. 26"
+desembolso_prestamo_1000,1,1110101,1000,,BOB,Caja/banco real: se usa 1110101; alternativa 1110301. V1.0 pág. 27
+desembolso_prestamo_1000,2,2120101,,1000,BOB,No ingreso. Si USD conservar unidades y tasa. V1.0 da 2.1.2.01.01/2.1.2.01.02; para M/E la V1.1 es 2120105 (V1.0 2120102). V1.0 pág. 27
+interes_mensual_devengado_1800,1,6310101,1800,,BOB,V1.0 pág. 27
+interes_mensual_devengado_1800,2,2120203,,1800,BOB,"Monto informado, no deducir tasa. V1.1: 2120203 (V1.0 2120201). V1.0 pág. 27"
+pagar_interes_devengado_1800,1,2120203,1800,,BOB,V1.0 pág. 27
+pagar_interes_devengado_1800,2,1110101,,1800,BOB,Capital sin cambio. Caja/banco real: 1110101; alternativa 1110301. V1.0 pág. 27
+amortizar_capital_500,1,2120101,500,,BOB,V1.0 usa 2.1.2.01.xx; se elige 2120101 M/N. V1.0 pág. 27
+amortizar_capital_500,2,1110101,,500,BOB,Actualizar contrato; diferencia cambio si aplica. Caja/banco real: 1110101; alternativa 1110301. V1.0 pág. 27
+prestar_a_socio_300,1,1120602,300,,BOB,V1.0 pág. 27
+prestar_a_socio_300,2,1110101,,300,BOB,"Derecho recuperable, no egreso económico. V1.0 pág. 27"
+devengar_sueldos_2000,1,6110101,2000,,BOB,V1.0 pág. 27
+devengar_sueldos_2000,2,2130101,,2000,BOB,Sin descuentos ilustrativos; cálculo real validado. V1.0 pág. 27
+pagar_sueldos_2000,1,2130101,2000,,BOB,V1.0 pág. 27
+pagar_sueldos_2000,2,1110101,,2000,BOB,Pago no repite gasto. Banco/caja real: se usa 1110101; alternativa 1110301. V1.0 pág. 27
+adquirir_equipo_propio_1000,1,1230802,1000,,BOB,Código V1.0 1.2.3.08.02 = 1230802. V1.0 pág. 27
+adquirir_equipo_propio_1000,2,1110301,,1000,BOB,Banco real o CxP: se usa 1110301; alternativa 2110101. Registro activo. V1.0 pág. 27
+depreciacion_mensual_20,1,6210104,20,,BOB,V1.0 pág. 27
+depreciacion_mensual_20,2,1240106,,20,BOB,Vida útil y método aprobados; no terreno. V1.0 pág. 27
+provision_beneficio_100,1,6110105,100,,BOB,Cuenta 6110105 inactiva en V1.1: activar o validar con la contadora. V1.0 pág. 27
+provision_beneficio_100,2,2130102,,100,BOB,Obligación y vencimiento reales. V1.0 da 2.1.3.01.02/2.2.2.01.02; se usa 2130102 corriente; alternativa 2220102 largo plazo (inactiva en V1.1). V1.0 pág. 27

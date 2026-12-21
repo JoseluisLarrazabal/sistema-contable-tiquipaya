@@ -1,118 +1,118 @@
-tipo,codigo_actual,concepto,cuenta,cuenta_alternativa,estado,criterio
-ingreso,10000,Hoja de circulación semanal (Bs 90),4110101,2150101,por validar,Devengo de las hojas cobradas antes del 1-ene (DEC-24). Reparto por fondo (DEC-25)
-ingreso,10000-01,Nivelación de hojas,4110102,1120103,por validar,Ingreso nuevo salvo que exista una CxC reconocida. Igual que 10010
-ingreso,10001,Frecuencia radiomóvil (Bs 54),4110201,2150101,por validar,Semanal. Mismo criterio de devengo que la hoja
-ingreso,10002,Frecuencia camionetas,4110202,,por validar,Confirmar tarifa y periodicidad
-ingreso,10003,Frecuencia volquetas,4110203,,base,"Anual en diciembre, importe variable"
-ingreso,10004,Cambio de nombre,4110401,,base,
-ingreso,10005,Cambio de herramienta,4110402,,base,
-ingreso,10006,Afiliación radiomóvil,4110301,,base,
-ingreso,10007,Habilitación FAS,4110406,2140202,por validar,Ingreso propio o aporte reembolsable (DEC-16)
-ingreso,10008,Frecuencia sector camionetas,4110202,,duplicado,Posible duplicado de 10002. No crear los dos conceptos
-ingreso,10009,Tiquete de lavadero,4130104,2150103,base,
-ingreso,10010,Nivelación de hojas,4110102,1120103,por validar,"Si hay una CxC reconocida, el cobro baja la CxC y no es ingreso"
-ingreso,10011,Alquiler de departamento,4130101,2150102,base,
-ingreso,10012,Amortización de plan de pagos,1120101,1120102,base,No es ingreso: baja la CxC. El interés va aparte
-ingreso,10013,Aporte de línea,4120102,3110102,por validar,Aporte propio o patrimonial (DEC-16)
-ingreso,10014,Multa por inasistencia,4120201,,base,
-ingreso,10015,Garantía de departamento,2140103,2140104,base,No es ingreso. Unificar con 10036
-ingreso,10016,Reposición de material,4130106,4140106,base,"Servicio, o venta si sale stock"
-ingreso,10017,"Panters, letreros y logotipos",4140101,4140102,base,Separar por familia (4140101 a 4140103). Costo en 5110101 a 5110103
-ingreso,10018,Llantas,4140105,,base,Costo en 5110105
-ingreso,10019,Cuota sindical,4120101,,base,Confirmar que es un cobro adicional a la hoja
-ingreso,10020,Ingreso de línea nueva,4110304,3110102,por validar,Un solo concepto con la línea como detalle (DEC-16)
-ingreso,10021,Devolución de préstamo a institución,1120601,1120603,base,No es ingreso: baja el préstamo otorgado
-ingreso,10023,Habilitación doble herramienta,4110403,,base,
-ingreso,10024,Certificación GNV,4110405,,base,
-ingreso,10025,Servicio de transporte,4130105,,base,
-ingreso,10026,Caja chica,1110102,1110103,base,Traspaso o rendición. No es ingreso
-ingreso,10027,Otros ingresos,4310101,,base,Detalle obligatorio
-ingreso,10030,Ingreso de línea nueva,4110304,3110102,por validar,Igual que 10020
-ingreso,10031,Ingresos varios,4310101,,no crear,Inactivo en el catálogo actual
-ingreso,10032,Ingreso de línea nueva,4110304,3110102,por validar,Igual que 10020
-ingreso,10033,Alquiler de lavadero,4130102,,base,
-ingreso,10034,Alquiler de auditorio,4130103,,base,
-ingreso,10035,Multa por retraso,4120202,,base,
-ingreso,10036,Garantía de departamento,2140103,2140104,duplicado,Unificar con 10015
-ingreso,10037,Venta prematura,2150103,,por validar,Definir qué se vende y cuándo se devenga
-ingreso,10038,Cambio de modalidad,4110404,,base,
-ingreso,10039,Certificaciones,4110405,,base,
-ingreso,10040,Adhesivo de libreta,4140103,4130106,base,"Material con stock, o servicio"
-ingreso,10041,Afiliación camionetas,4110302,,base,
-ingreso,10042,Pro-Canastón adicional,4120103,2140203,por validar,No repetir la parte incluida en la hoja (DEC-16)
-ingreso,10043,Pro-Canastón radiomóvil,4120104,2140203,por validar,DEC-16
-ingreso,10045,Afiliación volquetas,4110303,,base,
-ingreso,10050,Adhesivo de libreta,4140103,4130106,base,Igual que 10040
-ingreso,20000,Derecho de trabajo,4110103,,por validar,Confirmar si se cobra aparte o es parte de la hoja
-ingreso,30000,Seguro social,2140201,4120105,por validar,Dinero de un tercero o aporte propio (DEC-16)
-ingreso,40000,Ahorro de afiliado,2140101,2140102,base,"Pasivo, nunca ingreso. Recibo y caja separados"
-ingreso,60001,Devolución a caja o bancos,1110101,1110301,base,Traspaso. No es ingreso
-ingreso,1030,Intereses bancarios,4210101,,base,
-egreso,1230801,Activo fijo,1230801,1230802,base,Según la categoría del bien (1230801 a 1230806)
-egreso,3110105,Ajuste contable,3210103,6410108,por validar,Nunca como comodín. Corregir la cuenta original si se puede
-egreso,6115001,Aporte a central de transporte,6111106,,base,
-egreso,6115008,Aportes sindicales y otros,6111106,,base,
-egreso,6110102,Beneficios sociales,6110102,2130102,base,
-egreso,1130901,Bienes de uso,1230801,6110802,base,Activo si se capitaliza; gasto si se consume
-egreso,6115005,Bono de cumpleaños,6120103,,base,
-egreso,1110102,Caja chica / desembolso,1110102,,base,Traspaso. El gasto va en la rendición
-egreso,6111102,Colaboración a instituciones y OTB,6111102,,base,
-egreso,6110117,Comité consultivo,6110117,,base,
-egreso,6110117,Cuota mortuoria,6120104,,por validar,Gasto del sindicato o recaudación de terceros (DEC-16)
-egreso,6115006,"Deporte, habilitaciones y arbitrajes",6120201,,base,Fondo Pro-Deporte
-egreso,1110301,Depósito bancario,1110301,1110501,base,Traspaso. No es gasto
-egreso,61150,Derecho de uso de frecuencia,6111003,6111002,base,Separar derecho y tasa
-egreso,7010101,Devolución de cobro excedente HR,4320101,2150101,por validar,Revertir el cobro original si se puede
-egreso,6110601,Devolución de garantía de alquiler,2140103,2140104,base,Baja el pasivo. No es gasto
-egreso,6115007,Devolución FAS,2140202,6120105,por validar,DEC-16
-egreso,2120201,Devolución de préstamos,2120101,2120105,base,Baja el capital. No es gasto
-egreso,6115001,Devoluciones de préstamos,2120101,2120105,base,Igual que la anterior
-egreso,6110108,Dietas de directorio,6110108,,base,
-egreso,6110109,Dietas Tribunal de Honor,6110109,,base,
-egreso,6110801,"Elaboración de panters, letreros y logos",1130106,6110801,base,Inventario si es para venta; gasto si es para uso propio
-egreso,6110205,Fotocopias e impresiones,6110205,,base,
-egreso,2120102,Garantía de departamentos,2140103,1140201,base,Recibida: pasivo. Entregada: activo
-egreso,6115001,Gastos radiomóvil,6110704,,base,
-egreso,6115008,Gastos y tasas ATT,6111002,2130202,base,
-egreso,6111101,Órgano fiscalizador y comisiones,6111101,,base,
-egreso,6111004,Comité electoral,6111104,,base,
-egreso,6115002,Aniversario y fiestas costumbristas,6120202,,base,Fondo Pro-Festividad
-egreso,6115001,Gastos de compra de terreno,1230103,6130104,base,Activo (cuenta del predio) solo si el costo es capitalizable
-egreso,6115010,Multas y sanciones ATT,6111006,,base,
-egreso,6115011,Derechos de telecomunicaciones,6111003,,base,
-egreso,6110502,Gastos notariales,6110502,,base,
-egreso,6115008,Telecomunicaciones y transporte,6110301,6110703,base,Separar por concepto
-egreso,6115001,Gastos varios,6130103,,base,Detalle obligatorio
-egreso,122,Honorarios profesionales,6110401,2110201,base,
-egreso,21304,Impuesto municipal a inmuebles,6111001,2130201,base,"Al pagar una obligación ya reconocida, baja el pasivo"
-egreso,1110301,Ingreso por transferencia,1110301,,base,Traspaso
-egreso,6115004,Insumos y abarrotes del Canastón,1130201,6120101,base,Stock al recibir; gasto al entregar
-egreso,6130101,Intereses de préstamos,6310101,2120203,base,"Al pagar un interés ya devengado, baja el pasivo"
-egreso,6110902,Mantenimientos y reparaciones,6110902,,base,
-egreso,6110201,Material de escritorio,6110201,,base,
-egreso,6110203,Limpieza y bioseguridad,6110203,,base,
-egreso,11309,Neumáticos,1130105,6110802,base,Venta o consumo propio
-egreso,6110601,Pago de alquiler,6110601,,base,
-egreso,6115001,Seguro integrado de transporte,6120106,2140201,por validar,Gasto propio o traslado de lo recaudado (DEC-16)
-egreso,6110403,Servicio de auditoría,6110403,,base,
-egreso,6115001,Servicio de transporte,6110703,,base,
-egreso,1120602,Préstamo al afiliado,1120602,1120603,base,Activo por cobrar. No es gasto
-egreso,6130102,Préstamo por nivelación de hojas,1120602,1120103,por validar,Préstamo real o CxC reconocida
-egreso,1110103,Caja chica Tribunal de Honor,1110103,,base,Requiere activar la cuenta
-egreso,6110208,Refrigerios y refrescos,6110208,,base,
-egreso,6111103,Resguardo de paradas y aportes a Tránsito,6111103,,base,
-egreso,1110301,Retiro bancario,1110101,1110301,base,Traspaso
-egreso,61150,Retiro de excedente de cooperativa,1110101,1110301,por validar,Según el destino del dinero. No es gasto
-egreso,2120201,Reversión de venta de línea,4320101,2150103,por validar,
-egreso,6110303,Agua potable,6110303,,base,
-egreso,6110402,Asesoría legal,6110402,,base,
-egreso,6110302,Energía eléctrica,6110302,,base,
-egreso,6115001,Controles y tiqueos,6110701,,base,
-egreso,6115001,Operador radiomóvil,6110702,,base,
-egreso,6110301,Telefonía y comunicación,6110301,,base,
-egreso,6110108,Servicios dominicales,6110110,,base,Separar de las dietas
-egreso,1250101,Sistema contable,6110404,1250101,base,Gasto; activo solo si se capitaliza
-egreso,6110101,Sueldos del personal administrativo,6110101,2130101,base,
-egreso,1130901,Venta de llantas (en egresos),1130105,,base,Registrar como venta (10018) o como compra de stock
-egreso,6110108,Viáticos de directorio,1120303,6110111,base,"Anticipo por rendir, o gasto ya rendido"
-egreso,6115001,Gastos de representación,6111105,,base,
+tipo,codigo_actual,concepto,cuenta,cuenta_alternativa,estado,criterio,serie,quien_cobra,fondo,precio_estable,importe_libre,pide_persona
+ingreso,10000,Hoja de circulación semanal (Bs 90),4110101,2150101,por validar,Devengo de las hojas cobradas antes del 1-ene (DEC-24). Reparto por fondo (DEC-25),HR,ambos,reparto,si,no,no
+ingreso,10000-01,Nivelación de hojas,4110102,1120103,por validar,Ingreso nuevo salvo que exista una CxC reconocida. Igual que 10010,HR,ambos,por validar,si,no,no
+ingreso,10001,Frecuencia radiomóvil (Bs 54),4110201,2150101,por validar,Semanal. Mismo criterio de devengo que la hoja,MV,ambos,por validar,si,no,no
+ingreso,10002,Frecuencia camionetas,4110202,,por validar,Confirmar tarifa y periodicidad. Canónico: unificar 10008 aquí,MV,ambos,por validar,si,no,no
+ingreso,10003,Frecuencia volquetas,4110203,,base,"Anual en diciembre, importe variable",MV,ambos,por validar,si,no,no
+ingreso,10004,Cambio de nombre,4110401,,base,,MV,ambos,por validar,no,no,si
+ingreso,10005,Cambio de herramienta,4110402,,base,,MV,ambos,por validar,no,no,no
+ingreso,10006,Afiliación radiomóvil,4110301,,base,,MV,ambos,por validar,no,no,si
+ingreso,10007,Habilitación FAS,4110406,2140202,por validar,Ingreso propio o aporte reembolsable (DEC-16),MV,ambos,por validar,no,no,si
+ingreso,10008,Frecuencia sector camionetas,4110202,,no crear,Duplicado de 10002; unificar en 10002. No crear,MV,ambos,por validar,si,no,no
+ingreso,10009,Tiquete de lavadero,4130104,2150103,base,,MV,ambos,por validar,no,no,no
+ingreso,10010,Nivelación de hojas,4110102,1120103,por validar,"Si hay una CxC reconocida, el cobro baja la CxC y no es ingreso",HR,ambos,por validar,si,no,no
+ingreso,10011,Alquiler de departamento,4130101,2150102,base,,IN,CON,por validar,no,si,si
+ingreso,10012,Amortización de plan de pagos,1120101,1120102,base,No es ingreso: baja la CxC. El interés va aparte,IN,CON,por validar,no,si,si
+ingreso,10013,Aporte de línea,4120102,3110102,por validar,Aporte propio o patrimonial (DEC-16),IN,CON,por validar,no,por validar,si
+ingreso,10014,Multa por inasistencia,4120201,,base,,IN,CON,por validar,no,no,si
+ingreso,10015,Garantía de departamento,2140103,2140104,base,No es ingreso. Canónico: unificar 10036 aquí,IN,CON,por validar,no,si,si
+ingreso,10016,Reposición de material,4130106,4140106,base,"Servicio, o venta si sale stock",MV,ambos,por validar,no,no,no
+ingreso,10017,"Panters, letreros y logotipos",4140101,4140102,base,Separar por familia (4140101 a 4140103). Costo en 5110101 a 5110103,MV,ambos,por validar,si,no,no
+ingreso,10018,Llantas,4140105,,base,Costo en 5110105,MV,ambos,por validar,no,no,no
+ingreso,10019,Cuota sindical,4120101,,base,Confirmar que es un cobro adicional a la hoja,IN,CON,por validar,si,no,si
+ingreso,10020,Ingreso de línea nueva,4110304,3110102,por validar,Un solo concepto con la línea como detalle (DEC-16). Canónico: unificar 10030 y 10032 aquí,IN,CON,por validar,no,por validar,si
+ingreso,10021,Devolución de préstamo a institución,1120601,1120603,base,No es ingreso: baja el préstamo otorgado,IN,CON,por validar,no,si,si
+ingreso,10023,Habilitación doble herramienta,4110403,,base,,MV,ambos,por validar,no,no,no
+ingreso,10024,Certificación GNV,4110405,,base,,MV,ambos,por validar,no,no,no
+ingreso,10025,Servicio de transporte,4130105,,base,,IN,CON,por validar,no,no,no
+ingreso,10026,Caja chica,1110102,1110103,base,Traspaso o rendición. No es ingreso,TR,CON,por validar,no,si,no
+ingreso,10027,Otros ingresos,4310101,,base,Detalle obligatorio,IN,CON,por validar,no,si,no
+ingreso,10030,Ingreso de línea nueva,4110304,3110102,no crear,Duplicado de 10020; unificar en 10020. No crear,IN,CON,por validar,no,por validar,si
+ingreso,10031,Ingresos varios,4310101,,no crear,Inactivo en el catálogo actual. No crear,IN,CON,por validar,no,si,no
+ingreso,10032,Ingreso de línea nueva,4110304,3110102,no crear,Duplicado de 10020; unificar en 10020. No crear,IN,CON,por validar,no,por validar,si
+ingreso,10033,Alquiler de lavadero,4130102,,base,,IN,CON,por validar,no,si,si
+ingreso,10034,Alquiler de auditorio,4130103,,base,,IN,CON,por validar,no,si,si
+ingreso,10035,Multa por retraso,4120202,,base,,IN,CON,por validar,no,no,si
+ingreso,10036,Garantía de departamento,2140103,2140104,no crear,Duplicado de 10015; unificar en 10015. No crear,IN,CON,por validar,no,si,si
+ingreso,10037,Venta prematura,2150103,,por validar,Definir qué se vende y cuándo se devenga,IN,CON,por validar,no,por validar,por validar
+ingreso,10038,Cambio de modalidad,4110404,,base,,MV,ambos,por validar,no,por validar,no
+ingreso,10039,Certificaciones,4110405,,base,,MV,ambos,por validar,no,no,por validar
+ingreso,10040,Adhesivo de libreta,4140103,4130106,base,"Material con stock, o servicio",MV,ambos,por validar,no,no,no
+ingreso,10041,Afiliación camionetas,4110302,,base,,MV,ambos,por validar,no,no,si
+ingreso,10042,Pro-Canastón adicional,4120103,2140203,por validar,No repetir la parte incluida en la hoja (DEC-16),IN,ambos,por validar,si,no,no
+ingreso,10043,Pro-Canastón radiomóvil,4120104,2140203,por validar,DEC-16,IN,ambos,por validar,si,no,no
+ingreso,10045,Afiliación volquetas,4110303,,base,,MV,ambos,por validar,no,no,si
+ingreso,10050,Adhesivo de libreta,4140103,4130106,base,Igual que 10040,MV,ambos,por validar,no,no,no
+ingreso,20000,Derecho de trabajo,4110103,,por validar,Confirmar si se cobra aparte o es parte de la hoja,HR,ambos,por validar,si,no,no
+ingreso,30000,Seguro social,2140201,4120105,por validar,Dinero de un tercero o aporte propio (DEC-16),IN,CON,por validar,no,por validar,si
+ingreso,40000,Ahorro de afiliado,2140101,2140102,base,"Pasivo, nunca ingreso. Recibo y caja separados",AH,CON,por validar,no,si,si
+ingreso,60001,Devolución a caja o bancos,1110101,1110301,base,Traspaso. No es ingreso,TR,CON,por validar,no,si,no
+ingreso,1030,Intereses bancarios,4210101,,base,,IN,CON,por validar,no,si,no
+egreso,1230801,Activo fijo,1230801,1230802,base,Según la categoría del bien (1230801 a 1230806),EG,CON,por validar,no,si,si
+egreso,3110105,Ajuste contable,3210103,6410108,por validar,Nunca como comodín. Corregir la cuenta original si se puede,EG,CON,por validar,no,si,no
+egreso,6115001,Aporte a central de transporte,6111106,,base,,EG,CON,por validar,no,si,no
+egreso,6115008,Aportes sindicales y otros,6111106,,base,,EG,CON,por validar,no,si,no
+egreso,6110102,Beneficios sociales,6110102,2130102,base,,EG,CON,por validar,no,si,si
+egreso,1130901,Bienes de uso,1230801,6110802,base,Activo si se capitaliza; gasto si se consume,EG,CON,por validar,no,si,si
+egreso,6115005,Bono de cumpleaños,6120103,,base,,EG,CON,por validar,no,si,si
+egreso,1110102,Caja chica / desembolso,1110102,,base,Traspaso. El gasto va en la rendición,TR,CON,por validar,no,si,no
+egreso,6111102,Colaboración a instituciones y OTB,6111102,,base,,EG,CON,por validar,no,si,no
+egreso,6110117,Comité consultivo,6110117,,base,,EG,CON,por validar,no,si,no
+egreso,6110117,Cuota mortuoria,6120104,,por validar,Gasto del sindicato o recaudación de terceros (DEC-16),EG,CON,por validar,no,si,si
+egreso,6115006,"Deporte, habilitaciones y arbitrajes",6120201,,base,Fondo Pro-Deporte,EG,CON,por validar,no,si,si
+egreso,1110301,Depósito bancario,1110301,1110501,base,Traspaso. No es gasto,TR,CON,por validar,no,si,no
+egreso,61150,Derecho de uso de frecuencia,6111003,6111002,base,Separar derecho y tasa,EG,CON,por validar,no,si,no
+egreso,7010101,Devolución de cobro excedente HR,4320101,2150101,por validar,Revertir el cobro original si se puede,EG,CON,por validar,no,si,si
+egreso,6110601,Devolución de garantía de alquiler,2140103,2140104,base,Baja el pasivo. No es gasto,EG,CON,por validar,no,si,si
+egreso,6115007,Devolución FAS,2140202,6120105,por validar,DEC-16,EG,CON,por validar,no,si,si
+egreso,2120201,Devolución de préstamos,2120101,2120105,base,Baja el capital. No es gasto,EG,CON,por validar,no,si,si
+egreso,6115001,Devoluciones de préstamos,2120101,2120105,base,Igual que la anterior,EG,CON,por validar,no,si,si
+egreso,6110108,Dietas de directorio,6110108,,base,,EG,CON,por validar,no,si,si
+egreso,6110109,Dietas Tribunal de Honor,6110109,,base,,EG,CON,por validar,no,si,si
+egreso,6110801,"Elaboración de panters, letreros y logos",1130106,6110801,base,Inventario si es para venta; gasto si es para uso propio,EG,CON,por validar,no,si,si
+egreso,6110205,Fotocopias e impresiones,6110205,,base,,EG,CON,por validar,no,si,si
+egreso,2120102,Garantía de departamentos,2140103,1140201,base,Recibida: pasivo. Entregada: activo,EG,CON,por validar,no,si,si
+egreso,6115001,Gastos radiomóvil,6110704,,base,,EG,CON,por validar,no,si,si
+egreso,6115008,Gastos y tasas ATT,6111002,2130202,base,,EG,CON,por validar,no,si,no
+egreso,6111101,Órgano fiscalizador y comisiones,6111101,,base,,EG,CON,por validar,no,si,si
+egreso,6111004,Comité electoral,6111104,,base,,EG,CON,por validar,no,si,no
+egreso,6115002,Aniversario y fiestas costumbristas,6120202,,base,Fondo Pro-Festividad,EG,CON,por validar,no,si,si
+egreso,6115001,Gastos de compra de terreno,1230103,6130104,base,Activo (cuenta del predio) solo si el costo es capitalizable,EG,CON,por validar,no,si,si
+egreso,6115010,Multas y sanciones ATT,6111006,,base,,EG,CON,por validar,no,si,no
+egreso,6115011,Derechos de telecomunicaciones,6111003,,base,,EG,CON,por validar,no,si,no
+egreso,6110502,Gastos notariales,6110502,,base,,EG,CON,por validar,no,si,si
+egreso,6115008,Telecomunicaciones y transporte,6110301,6110703,base,Separar por concepto,EG,CON,por validar,no,si,si
+egreso,6115001,Gastos varios,6130103,,base,Detalle obligatorio,EG,CON,por validar,no,si,si
+egreso,122,Honorarios profesionales,6110401,2110201,base,,EG,CON,por validar,no,si,si
+egreso,21304,Impuesto municipal a inmuebles,6111001,2130201,base,"Al pagar una obligación ya reconocida, baja el pasivo",EG,CON,por validar,no,si,no
+egreso,1110301,Ingreso por transferencia,1110301,,base,Traspaso,TR,CON,por validar,no,si,no
+egreso,6115004,Insumos y abarrotes del Canastón,1130201,6120101,base,Stock al recibir; gasto al entregar,EG,CON,por validar,no,si,si
+egreso,6130101,Intereses de préstamos,6310101,2120203,base,"Al pagar un interés ya devengado, baja el pasivo",EG,CON,por validar,no,si,si
+egreso,6110902,Mantenimientos y reparaciones,6110902,,base,,EG,CON,por validar,no,si,si
+egreso,6110201,Material de escritorio,6110201,,base,,EG,CON,por validar,no,si,si
+egreso,6110203,Limpieza y bioseguridad,6110203,,base,,EG,CON,por validar,no,si,si
+egreso,11309,Neumáticos,1130105,6110802,base,Venta o consumo propio,EG,CON,por validar,no,si,si
+egreso,6110601,Pago de alquiler,6110601,,base,,EG,CON,por validar,no,si,si
+egreso,6115001,Seguro integrado de transporte,6120106,2140201,por validar,Gasto propio o traslado de lo recaudado (DEC-16),EG,CON,por validar,no,si,si
+egreso,6110403,Servicio de auditoría,6110403,,base,,EG,CON,por validar,no,si,si
+egreso,6115001,Servicio de transporte,6110703,,base,,EG,CON,por validar,no,si,si
+egreso,1120602,Préstamo al afiliado,1120602,1120603,base,Activo por cobrar. No es gasto,EG,CON,por validar,no,si,si
+egreso,6130102,Préstamo por nivelación de hojas,1120602,1120103,por validar,Préstamo real o CxC reconocida,EG,CON,por validar,no,si,si
+egreso,1110103,Caja chica Tribunal de Honor,1110103,,base,Requiere activar la cuenta,TR,CON,por validar,no,si,no
+egreso,6110208,Refrigerios y refrescos,6110208,,base,,EG,CON,por validar,no,si,si
+egreso,6111103,Resguardo de paradas y aportes a Tránsito,6111103,,base,,EG,CON,por validar,no,si,no
+egreso,1110301,Retiro bancario,1110101,1110301,base,Traspaso,TR,CON,por validar,no,si,no
+egreso,61150,Retiro de excedente de cooperativa,1110101,1110301,por validar,Según el destino del dinero. No es gasto,TR,CON,por validar,no,si,no
+egreso,2120201,Reversión de venta de línea,4320101,2150103,por validar,,EG,CON,por validar,no,si,si
+egreso,6110303,Agua potable,6110303,,base,,EG,CON,por validar,no,si,si
+egreso,6110402,Asesoría legal,6110402,,base,,EG,CON,por validar,no,si,si
+egreso,6110302,Energía eléctrica,6110302,,base,,EG,CON,por validar,no,si,si
+egreso,6115001,Controles y tiqueos,6110701,,base,,EG,CON,por validar,no,si,si
+egreso,6115001,Operador radiomóvil,6110702,,base,,EG,CON,por validar,no,si,si
+egreso,6110301,Telefonía y comunicación,6110301,,base,,EG,CON,por validar,no,si,si
+egreso,6110108,Servicios dominicales,6110110,,base,Separar de las dietas,EG,CON,por validar,no,si,si
+egreso,1250101,Sistema contable,6110404,1250101,base,Gasto; activo solo si se capitaliza,EG,CON,por validar,no,si,si
+egreso,6110101,Sueldos del personal administrativo,6110101,2130101,base,,EG,CON,por validar,no,si,si
+egreso,1130901,Venta de llantas (en egresos),1130105,,base,Registrar como venta (10018) o como compra de stock,EG,CON,por validar,no,si,si
+egreso,6110108,Viáticos de directorio,1120303,6110111,base,"Anticipo por rendir, o gasto ya rendido",EG,CON,por validar,no,si,si
+egreso,6115001,Gastos de representación,6111105,,base,,EG,CON,por validar,no,si,si
