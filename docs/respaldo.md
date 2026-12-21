@@ -4,10 +4,10 @@
 Todos los días, a las 03:17 (hora de La Paz), un workflow del repo privado `sistema-contable-tiquipaya-respaldos` copia la base de producción. Guarda:
 - Los datos del esquema `app` (todo el negocio).
 - `auth.users` y `auth.identities`, y el resto de datos de `auth`. Los accesos sobreviven.
-- La lista de versiones de migraciones aplicadas y, aparte, el historial completo `migraciones.sql` (`supabase_migrations.schema_migrations`; la columna `statements` trae el SQL de cada migración).
+- La lista de versiones de migraciones aplicadas y, aparte, el historial completo `migraciones.sql` (`supabase_migrations.schema_migrations`, con su DDL y sus filas; la columna `statements` trae el SQL de cada migración).
 - El esquema (`app` y `public`) y los roles, solo como referencia. El esquema real se reconstruye con las migraciones.
 
-El workflow pide TLS (`PGSSLMODE=require`). No está comprobado que la CLI pase esa variable a su `pg_dump`; para exigirlo desde el servidor, active «Enforce SSL» en Supabase. El respaldo falla, y GitHub avisa, si el volcado sale casi vacío o si las migraciones cambiaron mientras se volcaba.
+**TLS.** El workflow define `PGSSLMODE=require`, pero eso solo cubre a `psql`: la CLI 3.5.0 genera un script de `pg_dump` que exporta solo `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` y `PGDATABASE` (comprobado con `db dump --dry-run` en local), así que ni esa variable ni `?sslmode=require` llegan al volcado. Lo que obliga TLS en el volcado es activar «Enforce SSL» en Supabase (Database → Settings → SSL Configuration). Es un requisito de configuración. El respaldo falla, y GitHub avisa, si el volcado sale casi vacío o si las migraciones cambiaron mientras se volcaba.
 
 No se respalda Storage ni las variables de Vercel. Hoy el sistema no usa Storage.
 
@@ -32,21 +32,35 @@ Todo se cifra con `age` antes de salir de la base. Nada queda en claro.
 Necesita: la llave privada, el respaldo `.tar.age` elegido, y este repo. Los datos de conexión y los ajustes de un proyecto nuevo están en [`plan-produccion.md`](plan-produccion.md) (secciones de conexión y de respaldo); aquí no se repiten.
 
 1. **Elegir el respaldo.** Normalmente el más reciente. Si el problema es corrupción de datos, el último **anterior al incidente**, no el más reciente. Bájelo del repo de respaldos (`gh release download respaldo-AAAA-MM-DD-HHMM -R JoseluisLarrazabal/sistema-contable-tiquipaya-respaldos`) o de R2 (`aws s3 cp s3://BUCKET/diario/respaldo-AAAA-MM-DD-HHMM.tar.age . --endpoint-url ENDPOINT`).
-2. **Crear un proyecto Supabase nuevo** (misma región; Postgres 17) y anotar la cadena del pooler de sesión (puerto 5432). Ciérrele el registro público, active «Require current password» y exponga solo `public`, como indica `plan-produccion.md`.
+2. **Crear un proyecto Supabase nuevo** (misma región; Postgres 17) y anotar la cadena del pooler de sesión (puerto 5432). Ciérrele el registro público, active «Require current password» y exponga solo `public`, como indica `plan-produccion.md`. Active también «Enforce SSL» (Database → Settings → SSL Configuration): es lo que obliga TLS en los respaldos.
 3. **Aplicar las migraciones.** Nada de `supabase link`: `supabase db push --db-url "$DB_URL"` con la cadena de conexión (el mismo comando de `plan-produccion.md`). No cargue `seed.sql` ni `demo.sql`. El destino debe quedar con exactamente las migraciones del respaldo: si `main` tiene migraciones posteriores al respaldo, haga checkout del commit cuyas migraciones coincidan con las del respaldo, restaure, y después aplique las demás.
 4. **Restaurar los datos:**
    ```bash
    scripts/restaurar-respaldo.sh respaldo-AAAA-MM-DD-HHMM.tar.age ~/ruta/llave-age.txt "$DB_URL"
    ```
-   El script descifra a un directorio temporal y lo borra al salir. Exige que el destino tenga exactamente las mismas migraciones que el respaldo. Se niega si `app.org` o `app.operacion` ya tienen filas. `--forzar` vacía `app` y todas las tablas de `auth` salvo `schema_migrations`, muestra el host y las filas que borrará y pide escribir el nombre del host (`CONFIRMAR=<host>` sin terminal). Todo entra en una sola transacción. Al final imprime las filas por tabla: revíselas.
-5. **Revisar.** Entre con un usuario real. Mire la caja del día y un asiento. **Revise los accesos:** la restauración revive a los usuarios que se dieron de baja después del respaldo; vuelva a darlos de baja.
+   El script descifra a un directorio temporal y lo borra al salir. Exige que el destino tenga exactamente las mismas migraciones que el respaldo. Se niega si `app.org` o `app.operacion` ya tienen filas. `--forzar` vacía `app` y todas las tablas de `auth` salvo `schema_migrations`, muestra `usuario@host` y las filas que borrará y pide escribir `usuario@host` (`CONFIRMAR=<usuario@host>` sin terminal). El host solo no basta: el pooler de sesión de Supabase tiene el mismo host para todos los proyectos de la región y el proyecto lo distingue el usuario (`postgres.<ref>`). El usuario puede ir codificado en la URL; si la URL no trae usuario, aborta. Nunca imprime la clave. Todo entra en una sola transacción. Al final imprime las filas por tabla: revíselas.
+5. **Revisar.** Entre con un usuario real. Mire la caja del día y un asiento. **Revise los accesos:** la restauración revive a los usuarios que se dieron de baja después del respaldo; vuelva a darlos de baja. **Cierre las sesiones y restablezca contraseñas:** también revive contraseñas viejas y sesiones ya cerradas. Con `psql "$DB_URL"`:
+   ```sql
+   delete from auth.sessions;       -- en cascada borra sus refresh_tokens y mfa_amr_claims
+   delete from auth.refresh_tokens; -- los que no tengan sesión
+   ```
+   Luego restablezca las contraseñas que se cambiaron después del respaldo (el simulacro prueba que `postgres` puede hacer este borrado).
 6. **Vercel.** En el proyecto, cambie las variables de entorno al proyecto nuevo (URL de Supabase, llave anon y llave de servicio, y las demás que haya) y vuelva a desplegar. Revise también la URL de redirección de Auth en Supabase.
 7. **Respaldos.** En el repo de respaldos, cambie el secreto `SUPABASE_DB_URL` a la base nueva.
 8. **Dejar constancia** en `docs/handoff.md`: fecha, qué respaldo se usó, cuántos datos se perdieron (desde el respaldo hasta la caída).
 
 Se pierde, como máximo, lo hecho desde el último respaldo (hasta 24 horas).
 
-**Si se perdió el repo de código.** El respaldo trae `migraciones.sql`: son filas de `supabase_migrations.schema_migrations` y la columna `statements` tiene el SQL de cada migración. Cargue ese archivo en una base vacía de pruebas y extraiga de ahí las migraciones, en orden de `version`, para aplicarlas a la base nueva antes de restaurar. El restaurador no aplica este archivo: solo compara versiones.
+**Si se perdió el repo de código.** El respaldo trae `migraciones.sql`: crea `supabase_migrations.schema_migrations` y trae sus filas, con el SQL de cada migración en la columna `statements`. Se carga tal cual en una base vacía de pruebas (el simulacro lo prueba). Extraiga de ahí las migraciones a archivos, en orden de `version`, y aplíquelas a la base nueva antes de restaurar. El restaurador no aplica este archivo: solo compara versiones.
+```bash
+age -d -i ~/ruta/llave-age.txt respaldo-AAAA-MM-DD-HHMM.tar.age | tar -xOf - migraciones.sql >migraciones.sql
+createdb mig_vacia    # o la base vacía de pruebas que tenga; BASE_VACIA es su cadena de conexión
+psql "$BASE_VACIA" -v ON_ERROR_STOP=1 -q -f migraciones.sql
+mkdir -p supabase/migrations
+psql "$BASE_VACIA" -Atq -F' ' -c "select version, name from supabase_migrations.schema_migrations order by 1" | while read -r v n; do
+  psql "$BASE_VACIA" -Atq -c "select string_agg(s || ';', E'\n' order by i) from supabase_migrations.schema_migrations, unnest(statements) with ordinality u(s, i) where version = '$v'" >"supabase/migrations/${v}_${n}.sql"
+done
+```
 
 ## Simulacro de restauración
 Es la prueba de que los respaldos sirven. Se corre **a mano, cada mes y antes de salir a producción**. No está en CI.
@@ -58,7 +72,9 @@ Necesita docker, `age`, `psql` y `pnpm install`. Levanta dos pilas locales (`sc-
 1. A: migraciones y datos de demostración. Se respalda con el mismo `respaldar.sh` del workflow.
 2. B: solo migraciones. Se restaura con `restaurar-respaldo.sh`.
 3. Hay un inicio de sesión en A antes del respaldo y otro en B antes del segundo `--forzar`, para probar que `--forzar` vacía también `auth` (registro de auditoría de auth incluido).
-4. Compara A y B: filas y huella del contenido de cada tabla de `app` y de `auth.users`/`identities`, debe = haber por asiento, saldos de caja y movimientos de caja, un segundo `--forzar`, y el inicio de sesión de un usuario en B.
+4. Carga `migraciones.sql` del respaldo en una base vacía de B (`create database`, luego borrada) y comprueba que las versiones coinciden y que `statements` no está vacío.
+5. `--forzar` se niega con solo el host o con el mismo host y otro usuario, y aborta si la URL no trae usuario; después se prueba con el usuario codificado. Se prueba también que `postgres` borre `auth.sessions` y `auth.refresh_tokens`.
+6. Compara A y B: filas y huella del contenido de cada tabla de `app` y de `auth.users`/`identities`, debe = haber por asiento, saldos de caja y movimientos de caja, un segundo `--forzar`, y el inicio de sesión de un usuario en B.
 
 Sale con código distinto de 0 si algo no coincide. Al terminar apaga las pilas y borra las llaves y los archivos descifrados. Si usted cambia `scripts/respaldar.sh`, copie el cambio al repo de respaldos (son copias idénticas).
 

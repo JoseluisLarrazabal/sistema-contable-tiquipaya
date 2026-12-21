@@ -98,6 +98,14 @@ if scripts/restaurar-respaldo.sh "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >/
 psql "$B" -Atq -c "delete from supabase_migrations.schema_migrations where version='99999999999999'" >/dev/null
 # 3) la restauración real
 scripts/restaurar-respaldo.sh "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" || fallo "la restauración devolvió error"
+# 3b) migraciones.sql se carga tal cual en una base vacía: mismas versiones y SQL de cada migración presente
+psql "$B" -Atq -c "create database mig_vacia" >/dev/null
+BV="${B%/postgres}/mig_vacia"
+age -d -i "$WORK/id.txt" "$WORK/respaldo.tar.age" | tar -xOf - migraciones.sql >"$WORK/migraciones.sql"
+psql "$BV" -v ON_ERROR_STOP=1 -q -f "$WORK/migraciones.sql" >/dev/null 2>&1 || fallo "migraciones.sql no carga en una base vacía"
+[ "$(psql "$BV" -Atq -c "select version from supabase_migrations.schema_migrations order by 1" | md5sum)" = "$(psql "$B" -Atq -c "select version from supabase_migrations.schema_migrations order by 1" | md5sum)" ] || fallo "las versiones de migraciones.sql no coinciden con las del destino"
+[ "$(psql "$BV" -Atq -c "select count(*) from supabase_migrations.schema_migrations where coalesce(array_length(statements,1),0) = 0")" = 0 ] || fallo "migraciones.sql trae migraciones con statements vacío"
+psql "$B" -Atq -c "drop database mig_vacia" >/dev/null
 # 4) sobre una base con datos debe negarse sin --forzar
 if scripts/restaurar-respaldo.sh "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >/dev/null 2>&1; then fallo "restauró sobre una base con datos sin --forzar"; fi
 
@@ -113,15 +121,22 @@ diff -q "$WORK/chk_a.txt" "$WORK/chk_b.txt" >/dev/null || fallo "debe/haber o ca
 
 echo "== Login en B (ensucia auth.audit_log_entries) y segunda restauración con --forzar (debe dejar B igual)"
 login_demo ${B_PREFIJO}1 "$B" || fallo "el login en B falló"
-# sin confirmación y sin terminal, o con un host equivocado, no borra nada
+# sin confirmación y sin terminal, con solo el host, o con el mismo host y otro usuario, no borra nada
 if scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" </dev/null >/dev/null 2>&1; then fallo "--forzar corrió sin confirmación"; fi
-if CONFIRMAR=otro-host scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >/dev/null 2>&1; then fallo "--forzar corrió con un host equivocado"; fi
+if CONFIRMAR=127.0.0.1 scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >/dev/null 2>&1; then fallo "--forzar corrió confirmando solo el host"; fi
+if CONFIRMAR=postgres.otroproyecto@127.0.0.1 scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >/dev/null 2>&1; then fallo "--forzar corrió con el mismo host y otro usuario"; fi
+CONFIRMAR=postgres@127.0.0.1 scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "${B/postgres:postgres@/:postgres@}" >"$WORK/sinusuario.out" 2>&1 && fallo "--forzar corrió con una URL sin usuario"
+grep -q "no trae usuario" "$WORK/sinusuario.out" || fallo "--forzar no abortó por falta de usuario"
 psql "$B" -Atq -c "select count(*) from app.org" | grep -qv '^0$' || fallo "una confirmación fallida borró datos"
-CONFIRMAR=127.0.0.1 scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "$B" >"$WORK/forzar.out" 2>&1 || { tail -5 "$WORK/forzar.out" >&2; fallo "--forzar falló"; }
+CONFIRMAR=postgres@127.0.0.1 scripts/restaurar-respaldo.sh --forzar "$WORK/respaldo.tar.age" "$WORK/id.txt" "${B/postgres:/%70ostgres:}" >"$WORK/forzar.out" 2>&1 || { tail -5 "$WORK/forzar.out" >&2; fallo "--forzar falló"; }
 grep -q "BORRAR" "$WORK/forzar.out" || fallo "--forzar no mostró qué iba a borrar"
 psql "$B" -Atq -F'|' -f scripts/conteo-tablas.sql | diff -q "$WORK/conteo_a.txt" - >/dev/null || fallo "tras --forzar B difiere de A"
 comparar_sql | psql "$B" -v ON_ERROR_STOP=1 -Atq -F'|' | diff -q "$WORK/chk_a.txt" - >/dev/null || fallo "tras --forzar los chequeos de B difieren de A"
 
+echo "== Cierre de sesiones tras restaurar: postgres puede borrar auth.sessions y auth.refresh_tokens"
+[ "$(psql "$B" -Atq -c "select count(*) from auth.sessions")" -gt 0 ] || fallo "B no tiene sesiones: la prueba no probaría nada"
+psql "$B" -v ON_ERROR_STOP=1 -Atq -c "delete from auth.sessions; delete from auth.refresh_tokens" >/dev/null || fallo "no se pudieron borrar las sesiones"
+[ "$(psql "$B" -Atq -c "select (select count(*) from auth.sessions) + (select count(*) from auth.refresh_tokens) + (select count(*) from auth.mfa_amr_claims)")" = 0 ] || fallo "quedaron sesiones o tokens"
 echo "== Login en B con un usuario de demostración"
 login_demo ${B_PREFIJO}1 "$B" || fallo "el login en B falló"
 

@@ -30,8 +30,11 @@ ejecutar() {
 # lista de versiones antes y después del volcado de datos: si una migración se aplicó a mitad, el respaldo no es coherente
 VERSIONES="select version from supabase_migrations.schema_migrations order by 1"
 ejecutar migraciones.txt psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -Atq -c "$VERSIONES"
-# historial completo (la columna statements trae el SQL de cada migración): permite reconstruir sin el repo de código
-ejecutar migraciones.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --data-only --schema supabase_migrations
+# historial completo (la columna statements trae el SQL de cada migración): permite reconstruir sin el repo de código.
+# migraciones.sql = DDL del esquema + filas, para cargarlo tal cual en una base vacía (el volcado solo de datos no crea la tabla)
+ejecutar migraciones_ddl.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --schema supabase_migrations
+ejecutar migraciones_datos.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --data-only --schema supabase_migrations
+cat "$T/migraciones_ddl.sql" "$T/migraciones_datos.sql" >"$T/migraciones.sql"
 # datos de app (negocio) y auth (usuarios, identidades): el CLI antepone session_replication_role=replica y usa el pg_dump de la versión del servidor
 ejecutar datos.sql "$SB" db dump --remote="$SUPABASE_DB_URL" --data-only --schema app,auth
 ejecutar migraciones_despues.txt psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -Atq -c "$VERSIONES"
@@ -47,6 +50,7 @@ grep -q '^INSERT INTO "auth"."users"' "$T/datos.sql" || { echo "datos.sql sin fi
 grep -q '"app"."operacion"' "$T/esquema.sql" || { echo "esquema.sql sin app.operacion" >&2; exit 1; }
 grep -q 'FUNCTION "public"."abrir_gestion"' "$T/esquema.sql" || { echo "esquema.sql sin la función public.abrir_gestion" >&2; exit 1; }
 [ "$(wc -l <"$T/migraciones.txt")" -ge 1 ] || { echo "migraciones.txt vacío" >&2; exit 1; }
+grep -q '^CREATE TABLE IF NOT EXISTS "supabase_migrations"."schema_migrations"' "$T/migraciones.sql" || { echo "migraciones.sql sin la tabla" >&2; exit 1; }
 grep -q '^INSERT INTO "supabase_migrations"."schema_migrations"' "$T/migraciones.sql" || { echo "migraciones.sql sin filas" >&2; exit 1; }
 
 tar -C "$T" -cf - datos.sql esquema.sql roles.sql migraciones.txt migraciones.sql | age -r "$AGE_RECIPIENT" -o "$SALIDA"

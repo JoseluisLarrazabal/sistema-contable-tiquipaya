@@ -2,7 +2,8 @@
 # Restaura un respaldo cifrado (el que hace respaldar.sh) en una base con las migraciones ya aplicadas.
 # Uso: scripts/restaurar-respaldo.sh [--forzar] RESPALDO.tar.age IDENTIDAD_AGE DB_URL
 #   --forzar: vacía antes las tablas de app y todas las de auth menos schema_migrations (sin él, se niega si app.org o app.operacion tienen filas).
-#             Muestra el host y las filas que borra, y pide escribir el host. Sin terminal: CONFIRMAR=<host>.
+#             Muestra usuario@host y las filas que borra, y pide escribir usuario@host (el pooler de Supabase tiene el mismo host para todos
+#             los proyectos de la región; el proyecto lo distingue el usuario postgres.<ref>). Sin terminal: CONFIRMAR=<usuario@host>.
 set -euo pipefail
 FORZAR=0
 [ "${1:-}" = "--forzar" ] && { FORZAR=1; shift; }
@@ -14,6 +15,13 @@ trap 'rm -rf "$T"' EXIT
 q() { psql "$DB" -v ON_ERROR_STOP=1 -Atq "$@"; }
 # el mensaje de psql puede traer el host: la URL no se imprime y los errores van tachados
 fallo() { echo "$1" >&2; exit 1; }
+if [ "$FORZAR" -eq 1 ]; then
+  host="${DB##*@}"; host="${host%%[:/?]*}"
+  # usuario = lo que va entre :// y el primer ':' de la parte de acceso (la clave no se toca ni se imprime); puede venir codificado (%2E)
+  usr="${DB#*://}"; usr="${usr%@*}"; usr="${usr%%:*}"; usr=$(printf '%b' "${usr//%/\\x}")
+  if [ "$DB" = "${DB#*://*@}" ] || [ -z "$usr" ]; then fallo "la URL no trae usuario: --forzar exige usuario@host para saber qué proyecto se borra"; fi
+  destino="$usr@$host"
+fi
 
 age -d -i "$IDENT" "$ARCHIVO" | tar -C "$T" -xf - || fallo "no se pudo descifrar o abrir el respaldo"
 for f in datos.sql migraciones.txt; do [ -s "$T/$f" ] || fallo "al respaldo le falta $f"; done
@@ -30,13 +38,12 @@ if [ "$FORZAR" -eq 0 ]; then
   n=$(q -c "select (select count(*) from app.org) + (select count(*) from app.operacion)")
   [ "$n" = "0" ] || fallo "el destino ya tiene datos (app.org o app.operacion). Use --forzar solo si es lo que quiere: borra esos datos."
 else
-  host="${DB##*@}"; host="${host%%[:/?]*}"
-  echo "--forzar: se van a BORRAR estas filas en el host $host (app y auth.users/identities; el resto de auth se vacía también):" >&2
+  echo "--forzar: se van a BORRAR estas filas en $destino (app y auth.users/identities; el resto de auth se vacía también):" >&2
   q -F'|' -f "$AQUI/conteo-tablas.sql" 2>/dev/null | awk -F'|' '{printf "  %-34s %s\n", $1, $2}' >&2
   if [ -n "${CONFIRMAR:-}" ]; then resp="$CONFIRMAR"
-  elif [ -t 0 ]; then read -r -p "Escriba el nombre del host para seguir: " resp
-  else fallo "--forzar sin terminal: defina CONFIRMAR=$host"; fi
-  [ "$resp" = "$host" ] || fallo "confirmación distinta del host: no se borró nada"
+  elif [ -t 0 ]; then read -r -p "Escriba usuario@host para seguir: " resp
+  else fallo "--forzar sin terminal: defina CONFIRMAR=$destino"; fi
+  [ "$resp" = "$destino" ] || fallo "confirmación distinta de usuario@host: no se borró nada"
 fi
 
 # Los triggers de auditoría e inmutabilidad de app son ENABLE ALWAYS: session_replication_role=replica no los apaga y escribirían filas
