@@ -4,21 +4,96 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
+Escrito el 21-dic-2026 a las 03:30. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+
 | | |
 |---|---|
-| Hito activo | Entrega completa de P1 el 28-dic |
-| Plan | [`plan-28-dic.md`](plan-28-dic.md) (activo) · [`plan-produccion.md`](plan-produccion.md) (cuentas creadas, falta la conexión para migrar) · [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md) (bloque 19–20 dic) · [`plan-implementacion.md`](plan-implementacion.md) (general) |
-| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13), CTB-02a (PR #14), CTB-02b (PR #15), UI-01 (PR #16), CAT-01 (PR #17), AUX-01 base de datos (PR #18). AUX-01 pantalla de cobro (PR #19). AUX-06 impresión (PR #20). Pantalla de socios y vehículos (PR #23). Caja diaria con saldo por caja (PR #24). Calendario operativo (PR #27). Configuración inicial, parte A (PR #28). En curso: egresos OPE-02 ([`plan-egresos.md`](plan-egresos.md)), nivelación y frecuencias ([`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md)). Avance: 54 de 166 puntos del MVP (33 %) |
-| Rama | Una por bloque; ver el siguiente paso |
-| Siguiente paso concreto | Seguir [`plan-28-dic.md`](plan-28-dic.md). En main: calendario operativo (PR #27), configuración parte A (PR #28), reparto por fondo (PR #29), egresos (PR #30) y la base de datos de nivelación y frecuencias (PR #32); faltan sus pantallas (parte C de [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md)). Usuarios, plan de cuentas y arranque de la base vacía (CFG-01c, PR #31). Conceptos, precios y cuenta contable desde la pantalla (CFG-01b, PR #35, [`plan-conceptos-tarifas.md`](plan-conceptos-tarifas.md)). Anulación de recibos y arqueo de caja (ROL-02, ARQ-01 a 05, [`plan-anulacion-arqueo.md`](plan-anulacion-arqueo.md)): PR de `feat/arq-anulacion-arqueo`. Otros ingresos (OPE-01, AUX-03, [`plan-ingresos.md`](plan-ingresos.md)): rama `feat/ope-01-ingresos`, rebasada sobre la anulación de main, con «Anular» en `/ingresos` para ADM/CON; falta el PR. En curso, con su plan en la rama: `feat/rep-reportes-diarios`. El primer despliegue de Vercel funciona (20-dic) sobre una base todavía vacía. **Producción:** un solo proyecto de Supabase y uno de Vercel; el staging es el stack local ([`arquitectura.md`](arquitectura.md) §8). Activar «Require current password» en Supabase Auth y cargar `SUPABASE_SERVICE_ROLE_KEY` solo en el servidor |
+| Hito activo | Entrega completa de P1 el **28-dic**, sin recortes (CTO, 18-dic). Objetivo del CTO: implementarlo como fullstack senior, con potestad técnica, y consultarle solo lo que exija su intervención (cuentas, accesos) |
+| Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo y fechas de terceros |
+| Avance | **92 de 164 puntos (56 %)** mergeados; 10 en curso; 62 sin empezar. Contado en Linear el 21-dic |
+| `main` | `99f7495`, CI verde. Incluye reportes (PR #43) y respaldo (PR #42) |
+| Producción | Supabase `kdumwbowlnxkranahdtq` con **28 migraciones**, hasta `20261229100000_reportes`. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | Rama `feat/kar-03-pantallas-nivelacion`, en `.claude/worktrees/nivelacion` (commit `9477803`, empujado, **sin revisar y sin PR**) |
+| Procesos vivos | Ninguno: sin subagentes, pilas de Supabase ni servidores de este proyecto |
+
+### Siguiente paso concreto: cerrar nivelación y frecuencias (KAR-03, AUX-02)
+
+Alcance y decisiones de pantalla: parte C de [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md), leída **en esa rama**. El subagente se cortó en la verificación final, con el código escrito.
+
+- **Verificado:** typecheck, lint, 178 pruebas unitarias y build. En navegador, al menos: error al corregir hojas previas ya usadas, vehículo exento, y que ADM no ve la sección de hojas previas.
+- **No verificado:** `supabase test db`, `db lint`, la auditoría `impeccable`, y qué casos del navegador quedaron cubiertos. Se corren todos de nuevo.
+
+Falta, en este orden:
+
+1. Rebase sobre `main`. Hay conflicto en `src/app/(app)/cobrar/cobro.tsx` y `src/app/globals.css`.
+2. En `cobro.tsx` la impresión tiene que quedar con `imprimirComo("documento")` de `src/lib/imprimir.ts`. La prueba `src/lib/imprimir.test.ts` falla si queda un `window.print()` directo.
+3. Renombrar `109_vista_hojas_previas.test.sql` a `110_…`: `main` ya tiene `109_reportes.test.sql`. La migración `20261230100000` está bien ordenada.
+4. Correr typecheck, lint, test, build, `supabase test db`, `db lint --fail-on warning` y las pruebas `concurrencia_*.sh` con `DB_URL` explícito.
+5. Navegador con datos de demostración:
+   - hoja normal; vehículo con 40 hojas que nivela y después compra;
+   - vehículo sin datos, como AUX y como CON; ADM sin la sección de hojas previas;
+   - radiomóvil; volqueta con el segundo intento bloqueado;
+   - anulación; pérdida de respuesta y reintento; 390 px y teclado; impresión del recibo.
+6. Revisiones: es dinero, así que van `/code-review high`, `/ponytail-review`, seguridad, un Opus y la revisión de UI.
+7. PR, CI verde, merge, migración a producción, limpieza, y SIS-58 y SIS-18 a Done.
+
+### Después, en el orden del plan
+
+| Bloque | Historias (issue) | Notas que no están en el issue |
+|---|---|---|
+| Caja y moneda | AHO-01 (SIS-21), FX-01 (SIS-29), BAN-01 (SIS-28), COM-01 (SIS-23, Anett) | AHO-01 imprime en térmica de 8 cm; falta el modelo de la impresora. Con BAN-01, REP-04 agrega la línea de egresos por banco |
+| Inventario y ventas | INV-01 (SIS-16), AUX-04/05 (SIS-20) | |
+| Cuentas por cobrar y pagar | CXC-01/02 (SIS-50, 51), CXP-01/02 (SIS-52, 53) | Cuotas, deuda en dólares cobrada en Bs a tasa pactada y dinero por rendir: ver [`fuentes/archivos-ceo-2026-12-20.md`](fuentes/archivos-ceo-2026-12-20.md) |
+| Contabilidad | CTB-06 (SIS-49), CTB-03 (SIS-48) | |
+| Kardex | KAR-01/02 (SIS-25, 54) | Con la lista de semanas no compradas de todos los vehículos |
+| Seguridad y operación | AUD-01, consulta con filtros (SIS-5); DEV-03, monitoreo de errores (SIS-43); CNT-01 (SIS-46) | La bitácora ya se escribe; falta la pantalla |
+| Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140). Pendiente también el pulido visual del arqueo |
+
+### Esperando a otras personas
+
+| Qué | Quién | Hasta | Si no llega |
+|---|---|---|---|
+| Merge del [PR #1 del repo de respaldos](https://github.com/JoseluisLarrazabal/sistema-contable-tiquipaya-respaldos/pull/1) | **CTO** (ese repo no tiene CI, por eso se pide permiso) | cuanto antes | El respaldo diario funciona igual; solo puede fallar si alguien cambia el workflow durante una corrida |
+| R2: regla que borre `diario/` a los 90 días y bucket lock en `mensual/` | **CTO**, en Cloudflare | antes del 28 | Las copias se acumulan; no se pierde nada |
+| DEC-24, 25, 27, 28, 04, 07, 08 y 17 | Contadora, por Anett | 22-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
+| Impresoras (térmica de 8 cm y hojas) | Contadora, por Anett | 22-dic | |
+| Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
+| DEC-26 (plan de cuentas) y hoja de ruta preimpresa en blanco | Contadora o CEO | 23-dic | Se usa el plan V1.1 |
+
+Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, los precios de 10 parecen de relleno, y hay diferencias sin explicar en su Excel (Bs 10,52) y en la presentación (Bs 437.011,11).
+
+### Respaldos (SEG-03, hecho)
+
+- Procedimiento completo: [`respaldo.md`](respaldo.md). Corre a diario a las 03:17 desde el repo **privado** `sistema-contable-tiquipaya-respaldos`: guarda en GitHub y en Cloudflare R2, cifrado.
+- **Probado el 20-dic:** respaldo real restaurado con la clave verdadera; «Enforce SSL» activo; corrida manual correcta de punta a punta, con copia en R2 (`respaldo-2026-12-20-2312`).
+- **No verificado:** la primera corrida automática. Comprobar con `gh run list -R JoseluisLarrazabal/sistema-contable-tiquipaya-respaldos`.
+- `scripts/respaldar.sh` tiene una copia idéntica en ese repo: si se cambia una, se cambia la otra.
+- **No borrar** `~/smtt-respaldos-clave-privada-age.txt` ni `docs/keys/`: el CTO los conserva a propósito. Nunca se versionan ni se imprimen.
+
+### Comandos y trampas
+
+- **Migrar producción**, desde la raíz de `main` y solo con el PR mergeado. Primero con `--dry-run`:
+  ```bash
+  set -a && . ./.env.produccion && set +a
+  node_modules/.bin/supabase db push --db-url "$SUPABASE_DB_URL" --yes 2>&1 | sed -E 's#postgres(ql)?://[^ ]+#<url>#g'
+  ```
+  Nunca `seed.sql` ni `demo.sql` ahí. Nunca imprimir los valores de `.env.produccion`.
+- **MCP de Supabase:** `supabase-smtt` es este proyecto y se usa solo para leer. El MCP `supabase` a secas es **otro proyecto real (taxi)**: nunca escribir ahí.
+- **Cada worktree, su pila:** cambiar `project_id` y puertos en `supabase/config.jsonc` sin commitearlo, y arrancar con `-x studio,logflare,vector,imgproxy,storage-api,realtime,edge-runtime,mailpit,postgres-meta`. Al terminar, `supabase stop --project-id <nombre> --no-backup`. No tocar contenedores de otros proyectos.
+- **Next 16.5** tiene cambios incompatibles: leer `node_modules/next/dist/docs/` antes de escribir. Con `cacheComponents`, las páginas visitadas siguen ocultas en el DOM.
+- **Base de datos:** tablas en `app`; en `public`, solo vistas `security_invoker` y funciones con `search_path=''` y `app.exigir_rol`. Dos ramas no reescriben la misma función a la vez. Máximo tres ramas.
+- **Reglas de ventanilla del CTO:** el saldo se muestra por caja y nunca suma ingresos con ahorro; Enter con el efectivo vacío no cobra; el ahorro arranca vacío.
+- **Datos:** solo ficticios. `docs/ultimo enviado por el ceo/` y la carpeta de fuentes tienen nombres reales: no copiar nada de ahí al repo ni a Linear.
+- **Codex** no tiene cuota hasta el 3-ene-2027: en cada PR se escribe «Codex: no verificado (sin cuota)».
+- **Si un cambio toca un PR o una tarea de Anett**, se comenta ahí para que le llegue el aviso.
 
 ## Estado actual
 
-- Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523) para no chocar con otros proyectos de la máquina.
-- `next.config.ts` trae `cacheComponents` y `partialPrefetching` del scaffold de Next 16.5; se mantienen mientras no molesten.
-
-- Código de producto: base de datos (`supabase/`) y la primera pantalla (login, menú por rol, búsqueda de vehículo). Datos de demostración locales: `pnpm db:demo` (usuarios en `README.md`; se niega a correr fuera de la base local). Stack: Next.js + Supabase + Vercel, planes gratis ([`arquitectura.md`](arquitectura.md)).
-- Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/` — **ignoradas por git** (327 MB, ejecutables del legado, chat con credenciales y datos personales). No moverlas al repo.
+- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios y la impresión de recibos.
+- **Qué está solo en la base, sin pantalla en `main`:** nivelación, frecuencias, motor contable y bitácora.
+- Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523). Datos de demostración: `pnpm db:demo` (se niega a correr fuera de la base local).
+- El repo sigue **privado**. Hacerlo público es decisión del CTO.
+- Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/`: ignoradas por git (credenciales del sistema viejo y datos personales). No moverlas al repo.
 
 ## Documentos
 
@@ -80,9 +155,16 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 18-dic-2026 | El 28-dic se entrega el alcance completo de P1, sin recorte. Dirección técnica advirtió que el plazo también depende de terceros (producción, respuestas de la contadora, prueba y capacitación) | CTO |
 | 18-dic-2026 | Egresos sin retenciones: la contadora confirmó que no las hacen. Salen de la pantalla y de `registrar_egreso`; el motor conserva la capacidad | Dirección técnica |
 | 18-dic-2026 | Anett consulta a la contadora en el grupo de WhatsApp y también por medio del CEO | CTO |
+| 20-dic-2026 | Respaldo diario en un repo privado aparte, con la conexión de producción como secreto, y segunda copia en Cloudflare R2. Las dos claves de R2 se cargaron con autorización expresa | CTO |
+| 20-dic-2026 | «Enforce SSL» activo en producción: la base rechaza conexiones sin cifrar. Se revierte en Supabase, Database, Settings, SSL Configuration | CTO |
+| 20-dic-2026 | No se restaura el respaldo antes de cada subida: exigiría la clave privada en GitHub. Lo reemplazan las validaciones del volcado y el simulacro mensual | Dirección técnica, tras review Opus |
+| 20-dic-2026 | La clave privada de respaldos queda también en la máquina del CTO, además de sus otras copias | CTO |
+| 20-dic-2026 | Reportes: una sola fuente para pantalla, papel y Excel; ingresos y ahorro nunca se suman, ni Bs con dólares. Detalle en `plan-reportes.md` | Dirección técnica |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 
 ## No verificado
+- Reportes (PR #43): impresora real y diálogo de impresión, y el alto de la fila de encabezado en Excel de escritorio. Con Ctrl+P sale la pantalla tal cual; la hoja limpia sale con el botón. REP-01/02 suman el importe bruto: si algún día se registran retenciones, hay que mostrarlas para que cuadre con `/caja`. Codex: no verificado (sin cuota).
+- Respaldo (PR #42): restaurar en un proyecto alojado de Supabase, donde `--forzar` podría no tener permiso para vaciar alguna tabla de `auth` (el procedimiento de desastre usa un proyecto nuevo, sin `--forzar`). Codex: no verificado (sin cuota).
 - Anulación y arqueo (20-dic): la prueba en rojo en navegador se hizo solo para «anular con cobro pendiente»; los demás arreglos de la revisión se comprobaron con el arreglo puesto. Solo Chrome headless, rol CON y datos de demo. Si se anula mientras el panel «hecho» está abierto y la respuesta se pierde, el panel no cambia hasta reintentar. La pantalla de arqueo no se refresca sola: se entera de que otra persona cerró el conteo en la siguiente acción. Codex: no verificado (sin cuota).
 
 - Codex (segunda opinión): sin cuota hasta el 3-ene-2027. Pendiente de correr sobre CTB-02a (PR #14), CTB-02b (PR #15), UI-01 (PR #16), CAT-01 y lo que se mergee hasta entonces.
@@ -101,4 +183,15 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Registro de planes cerrados
 
-(vacío)
+| Plan | Resultado |
+|---|---|
+| [`plan-motor-contable.md`](plan-motor-contable.md) | Mergeado: PR #14 y #15 |
+| [`plan-socios-vehiculos.md`](plan-socios-vehiculos.md) | Mergeado: PR #23 |
+| [`plan-caja-diaria.md`](plan-caja-diaria.md) | Mergeado: PR #24 |
+| [`plan-calendario-operativo.md`](plan-calendario-operativo.md) | Mergeado: PR #27 |
+| [`plan-configuracion-inicial.md`](plan-configuracion-inicial.md) | Mergeado: PR #28 y #31 |
+| [`plan-egresos.md`](plan-egresos.md) | Mergeado: PR #30 |
+| [`plan-conceptos-tarifas.md`](plan-conceptos-tarifas.md) | Mergeado: PR #35 |
+| [`plan-anulacion-arqueo.md`](plan-anulacion-arqueo.md) | Mergeado: PR #36 |
+| [`plan-ingresos.md`](plan-ingresos.md) | Mergeado: PR #39 |
+| [`plan-reportes.md`](plan-reportes.md) | Mergeado: PR #43 |
