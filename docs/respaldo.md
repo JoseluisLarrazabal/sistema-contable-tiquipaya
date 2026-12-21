@@ -7,7 +7,7 @@ Todos los días, a las 03:17 (hora de La Paz), un workflow del repo privado `sis
 - La lista de versiones de migraciones aplicadas y, aparte, el historial completo `migraciones.sql` (`supabase_migrations.schema_migrations`; la columna `statements` trae el SQL de cada migración).
 - El esquema (`app` y `public`) y los roles, solo como referencia. El esquema real se reconstruye con las migraciones.
 
-La conexión usa siempre TLS (`PGSSLMODE=require`). El respaldo falla, y GitHub avisa, si el volcado sale casi vacío o si las migraciones cambiaron mientras se volcaba.
+El workflow pide TLS (`PGSSLMODE=require`). No está comprobado que la CLI pase esa variable a su `pg_dump`; para exigirlo desde el servidor, active «Enforce SSL» en Supabase. El respaldo falla, y GitHub avisa, si el volcado sale casi vacío o si las migraciones cambiaron mientras se volcaba.
 
 No se respalda Storage ni las variables de Vercel. Hoy el sistema no usa Storage.
 
