@@ -622,3 +622,35 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .rep-tbl tr.void td.num { text-decoration: line-through; }
   .rep-pie { font-size: 7.5pt; }
 }
+
+/* nivelación, frecuencia anual y frecuencias pendientes (KAR-03, AUX-02) */
+.niv { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; padding: 10px 16px; border: 2px solid var(--color-ink); background: var(--color-accent-weak); }
+.niv > div { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.niv > div b { font-size: var(--text-base); }
+.niv .btn { min-height: 44px; text-decoration: none; color: inherit; }
+.niv .btn-primary { background: var(--color-accent); }
+.niv-avisa { white-space: nowrap; }
+.weeks-grid.en-pausa .wk { opacity: .6; }
+.gest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gest-op { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 10px 14px; border: 1px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); text-align: left; touch-action: manipulation; }
+.gest-anio { display: flex; align-items: center; gap: 6px; font-size: 24px; font-weight: 700; }
+.gest-anio .ic { width: 16px; height: 16px; }
+.gest-est { font-size: var(--text-sm); color: var(--color-ink-soft); }
+.gest-op.pend:not(.sel):not(.off):hover { background: var(--color-accent-weak); }
+.gest-op.sel { background: var(--color-accent); border: 2px solid var(--color-ink); }
+.gest-op.sel .gest-est { color: var(--color-ink); font-weight: 600; }
+.gest-op.paid { background: var(--color-sunken); border-color: var(--color-rule); cursor: default; }
+.gest-op.paid .gest-anio { font-weight: 400; color: var(--color-ink-mute); }
+.gest-op.off { cursor: not-allowed; }
+.gest-op:disabled { cursor: progress; }
+@media (max-width: 560px) { .gest { grid-template-columns: minmax(0, 1fr); } }
+.sec-lado { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; font-size: var(--text-sm); }
+.chk { display: flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 500; }
+.chk input { width: 20px; height: 20px; accent-color: var(--color-ink); }
+.fr { max-width: 1000px; display: flex; flex-direction: column; gap: 10px; }
+.fr-buscar { max-width: 420px; }
+.fr .tbl td.l { font-family: var(--font-num); text-align: left; }
+.fr .tbl tbody tr { cursor: pointer; }
+.fr .tbl tbody tr:hover { background: var(--color-accent-weak); }
+@media (max-width: 560px) { .fr .c-opc { display: none; } .fr .tbl th, .fr .tbl td { padding-inline: 0.5rem; } }
+@media (pointer: coarse) { .sec-lado .enlace, .fr .tbl a.enlace { display: inline-flex; align-items: center; min-height: 44px; } }

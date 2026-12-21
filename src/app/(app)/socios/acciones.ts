@@ -1,7 +1,7 @@
 "use server";
 
 import { crearAccion } from "@/lib/accion";
-import { fecha, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
+import { entero, fecha, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
 const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
@@ -75,4 +75,16 @@ export const corregirPlaca = accion(async (f, rpc) => {
 export const corregirTitular = accion(async (f, rpc) => {
   await rpc("corregir_titular", { p_vehiculo_id: uuid(f, "vehiculo"), p_persona_id: uuid(f, "persona", "Elige el titular correcto."), p_desde: fecha(f, "desde"), p_motivo: motivo(f, true) });
   return { ok: "Titular corregido." };
+});
+
+// Hojas que el vehículo compró en el sistema anterior, o su exención con motivo: solo Contabilidad (la base lo exige).
+const accionCon = crearAccion("socios", "/socios", "CON");
+export const guardarHojasPrevias = accionCon(async (f, rpc) => {
+  const vehiculo = uuid(f, "vehiculo");
+  const gestion = entero(f, "gestion", "Gestión", 2000, 2200);
+  const exento = f.get("exento") === "on";
+  const hojas = exento ? 0 : entero(f, "hojas", "Hojas", 0, 52);
+  const motivo = texto(f, "motivo", "Motivo", 200, exento);
+  await rpc("guardar_hojas_previas", { p_vehiculo: vehiculo, p_gestion: gestion, p_hojas: hojas, p_exento: exento, p_motivo: motivo });
+  return { ok: exento ? `Gestión ${gestion}: exento, guardado.` : `Gestión ${gestion}: ${hojas} ${hojas === 1 ? "hoja" : "hojas"} guardadas.` };
 });

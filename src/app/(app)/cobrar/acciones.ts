@@ -1,48 +1,55 @@
 "use server";
 
 import { crearCliente } from "@/lib/supabase/server";
-import { aCentavos } from "@/lib/dinero";
 import { UUID } from "@/lib/socios-entrada";
-import type { Semana } from "@/lib/semanas";
-import { entradaCobroValida } from "@/lib/cobro-entrada";
+import { envioCobroValido, llamadaDeCobro, type EnvioCobro } from "@/lib/cobro-entrada";
+import { leerDatosCobro, type DatosCobro } from "@/lib/cobro-vehiculo";
 import type { ReciboImpreso } from "@/lib/impresion";
 
 const esSesion = (c?: string) => c === "42501" || !!c?.startsWith("PGRST30");
 
-export type DatosSemanas = { semanas: Semana[]; precio: number | null }; // precio en centavos; null si no hay tarifa
-export type RespuestaSemanas = { ok: true; datos: DatosSemanas } | { ok: false; motivo: "sesion" | "servicio" };
+export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro } | { ok: false; motivo: "sesion" | "servicio" };
 
-export async function semanasDeVehiculo(vehiculo: string): Promise<RespuestaSemanas> {
+// Todo lo que la ventanilla necesita del vehículo en una llamada: qué se cobra, el precio, las semanas o gestiones, la nivelación y el motivo si no se puede cobrar.
+export async function cobroDeVehiculo(vehiculo: string): Promise<RespuestaCobroVehiculo> {
   if (!UUID.test(vehiculo)) return { ok: false, motivo: "servicio" };
   const supabase = await crearCliente();
-  const [s, c] = await Promise.all([
-    supabase.rpc("semanas_vehiculo", { p_vehiculo: vehiculo }),
-    supabase.from("v_conceptos").select("precio_vigente").eq("uso", "hoja").maybeSingle(),
-  ]);
-  const err = s.error ?? c.error;
-  if (err) return { ok: false, motivo: esSesion(err.code) ? "sesion" : "servicio" };
-  const p = (c.data as { precio_vigente: number | string | null } | null)?.precio_vigente;
-  return { ok: true, datos: { semanas: s.data as Semana[], precio: p == null ? null : aCentavos(Number(p)) } };
+  const { data, error } = await supabase.rpc("cobro_vehiculo", { p_vehiculo: vehiculo });
+  if (error) return { ok: false, motivo: esSesion(error.code) ? "sesion" : "servicio" };
+  return { ok: true, datos: leerDatosCobro(data as Record<string, unknown>) };
 }
 
-export type Recibo = { operacion_id: string; serie: string; numero: number; uso: "hoja" | "ahorro"; gestion: number | null; semana: number | null; importe: number; anulado: boolean };
+export type Recibo = {
+  operacion_id: string; serie: string; numero: number; uso: "hoja" | "ahorro" | "nivelacion" | "frecuencia_semanal" | "frecuencia_anual";
+  gestion: number | null; semana: number | null; cantidad: number; importe: number; anulado: boolean;
+};
 export type Cobro = { grupo: string; total: number; recibos: Recibo[] };
 export type RespuestaCobro = { ok: true; cobro: Cobro } | { ok: false; motivo: "sesion" | "permiso" | "negocio" | "entrada" | "servicio"; mensaje?: string };
 
-// p_total_esperado hace que el servidor rechace el cobro si el precio cambió desde que el cajero lo vio.
-export async function cobrarHojas(clave: string, vehiculo: string, lunes: string[], ahorro: number | null, totalEsperado: number): Promise<RespuestaCobro> {
-  if (!UUID.test(clave) || !UUID.test(vehiculo) || !entradaCobroValida(lunes, ahorro, totalEsperado)) return { ok: false, motivo: "entrada" }; // rechazada antes de llamar a la BD: nunca se registró
+// total esperado: el servidor rechaza el cobro si el precio cambió desde que el cajero lo vio. La misma clave con los mismos datos devuelve los mismos recibos.
+export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro): Promise<RespuestaCobro> {
+  if (!UUID.test(clave) || !UUID.test(vehiculo) || !envioCobroValido(envio)) return { ok: false, motivo: "entrada" }; // rechazada antes de llamar a la BD: nunca se registró
   const supabase = await crearCliente();
-  const { data, error } = await supabase.rpc("cobrar_hojas", {
-    p_clave: clave, p_vehiculo: vehiculo, p_lunes: lunes, p_ahorro: ahorro, p_total_esperado: totalEsperado,
-  });
+  const [rpc, args] = llamadaDeCobro(clave, vehiculo, envio);
+  const { data, error } = await supabase.rpc(rpc, args);
   if (error) {
-    if (error.code === "P0001" || error.code === "P0002") return { ok: false, motivo: "negocio", mensaje: error.message };
+    if (error.code === "P0001" || error.code === "P0002") return { ok: false, motivo: "negocio", mensaje: error.message.charAt(0).toUpperCase() + error.message.slice(1) };
     if (error.code === "42501" && /tu rol no está habilitado/.test(error.message)) return { ok: false, motivo: "permiso" };
     if (esSesion(error.code)) return { ok: false, motivo: "sesion" };
     return { ok: false, motivo: "servicio" };
   }
   return { ok: true, cobro: data as Cobro };
+}
+
+export type Pendiente = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; gestion: number; semana: number; debe: number };
+export type RespuestaPendientes = { ok: true; filas: Pendiente[] } | { ok: false; motivo: "sesion" | "servicio" };
+
+// Radiomóviles con semanas sin pagar de la gestión en curso (solo informa: no cobra).
+export async function frecuenciasPendientes(): Promise<RespuestaPendientes> {
+  const supabase = await crearCliente();
+  const { data, error } = await supabase.rpc("frecuencias_pendientes");
+  if (error) return { ok: false, motivo: esSesion(error.code) ? "sesion" : "servicio" };
+  return { ok: true, filas: data as Pendiente[] };
 }
 
 export type Reciente = { grupo: string; hora: string; placa: string | null; titular: string | null; recibos: string[]; total: number; anulado: boolean; parcial: boolean };

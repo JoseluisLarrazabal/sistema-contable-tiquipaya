@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { avisos, formatearFecha, formatearPlaca, placaDe, type Fila } from "@/lib/buscar";
+import { buscarSocios } from "@/lib/acciones-busqueda";
+import type { Rol } from "@/lib/menu";
 import { Cobro } from "./cobro";
 
-
-export function Buscador({ puedeAnular }: { puedeAnular: boolean }) {
+// inicial: viene de la lista de frecuencias pendientes (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear.
+export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: string; texto: string } }) {
   const [filas, setFilas] = useState<Fila[]>([]);
   const [elegida, setElegida] = useState<Fila | null>(null);
   const caja = useRef<ControlBusqueda>(null);
@@ -33,6 +36,21 @@ export function Buscador({ puedeAnular }: { puedeAnular: boolean }) {
   }, []);
   const elegir = (f: Fila) => caja.current?.elegir(f);
 
+  // Con Activity la página sigue montada al volver por el mismo enlace: se empieza un cobro nuevo en vez de mostrar el anterior. Si hay un cobro en vuelo, no se toca.
+  const ocupadoRef = useRef(ocupado);
+  useEffect(() => { ocupadoRef.current = ocupado; });
+  const vehiculoInicial = inicial?.vehiculo, textoInicial = inicial?.texto;
+  useEffect(() => {
+    if (!vehiculoInicial || !textoInicial || ocupadoRef.current) return;
+    let vigente = true;
+    nuevoCobro();
+    void buscarSocios(textoInicial).then((r) => {
+      const f = r.ok ? r.filas.find((x) => x.vehiculo_id === vehiculoInicial) : undefined;
+      if (f && vigente && !ocupadoRef.current) caja.current?.elegir(f);
+    }).catch(() => {}); // sin respuesta, la persona busca el vehículo a mano
+    return () => { vigente = false; };
+  }, [vehiculoInicial, textoInicial, nuevoCobro]);
+
   return (
     <>
       <CajaBusqueda ref={caja} etiqueta="Placa, nombre o documento del titular" placeholder="Ejemplo: 4821 KTR" autoFocus
@@ -41,11 +59,14 @@ export function Buscador({ puedeAnular }: { puedeAnular: boolean }) {
       <div className="s-veh">
         <div className="sec-head">
           <h2 className="sec">Vehículo</h2>
-          <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
+          <div className="sec-lado">
+            <Link href="/cobrar/frecuencias" className="enlace">Frecuencias pendientes</Link>
+            <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
+          </div>
         </div>
         <div className="veh" aria-live="polite" aria-atomic="true">{elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} /> : <Vacia />}</div>
       </div>
-      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} puedeAnular={puedeAnular} elegida={elegida} alNuevo={nuevoCobro} alOcupado={setOcupado} />
+      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} rol={rol} elegida={elegida} alNuevo={nuevoCobro} alOcupado={setOcupado} />
     </>
   );
 }

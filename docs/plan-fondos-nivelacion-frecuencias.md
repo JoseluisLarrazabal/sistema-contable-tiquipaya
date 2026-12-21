@@ -64,6 +64,15 @@ Comparten con `cobrar_hojas` la idempotencia por clave, el orden de bloqueos y e
 - Lista de frecuencias pendientes de la semana.
 - Recibo genérico para las series sin formulario propio (COM-01).
 
+Decisiones de las pantallas (rama `feat/kar-03-pantallas-nivelacion`):
+
+1. `/cobrar` lee `cobro_vehiculo` (reemplaza a `semanas_vehiculo`) y un solo Server Action `cobrar` llama a la función de la base que corresponde (`cobrar_hojas`, `cobrar_frecuencias`, `cobrar_frecuencia_anual`, `nivelar_hojas`). El ahorro solo existe con hojas. La pantalla no calcula la nivelación: usa el total del servidor.
+2. Nivelación que bloquea (`falta`): el panel de la derecha pasa a cobrar la nivelación (con efectivo y vuelto como cualquier cobro) y la rejilla de semanas se ve pero no se toca. Tras cobrar, «Seguir con las hojas» recarga el vehículo. Si falta pero no bloquea, solo informa y ofrece «Cobrar nivelación» (y «Volver a las hojas»). `sin_datos`: explica que Contabilidad carga las hojas; CON ve el enlace a la ficha, AUX y ADM «Avisa a Contabilidad». Con la baja, sin titular o sin tarifa manda el `motivo` y la nivelación no se muestra.
+3. Reintentos: la clave se conserva y fuera de edición se reenvía exactamente lo guardado en el primer envío (`entradaAEnviar`, ahora genérica). Un rechazo tras un envío sin respuesta deja la pantalla en «pendiente» (consulta primero) en vez de volver a edición. No se guarda el envío pendiente en `sessionStorage`: recargar la pestaña en ese estado no lo recupera (igual que antes para las hojas).
+4. Hojas previas: sección en la ficha del vehículo, solo CON (`guardar_hojas_previas` exige CON; ADM no) y solo hoja de ruta y camioneta. La lectura es la vista `v_hojas_previas` (migración 20261230100000, con RLS de la tabla). Los errores de la base se muestran tal cual (por ejemplo, «ya compró hojas de la gestión siguiente»).
+5. Frecuencias pendientes: `/cobrar/frecuencias`, con enlace desde la cabecera de «Vehículo» en `/cobrar`. Un clic en la fila abre `/cobrar?v=<vehículo>&q=<placa o titular>` con el vehículo ya elegido (la búsqueda no conoce el código del vehículo).
+6. Recibo: el recibo genérico de ingreso ya dice concepto, cantidad × precio, periodo (semana y gestión, o gestión) y placa; no hizo falta cambiarlo. «Últimos cobros» y «Anular» ya incluían estos cobros (filtran por clave `cobro:`).
+
 ## Supuestos, por confirmar con la contadora
 
 | Supuesto | Si cambia |
