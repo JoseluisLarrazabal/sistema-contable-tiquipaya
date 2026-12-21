@@ -12,7 +12,7 @@ Todos los días, a las 03:17 (hora de La Paz), un workflow del repo privado `sis
 No se respalda Storage ni las variables de Vercel. Hoy el sistema no usa Storage.
 
 ## Adónde va
-Todo se cifra con `age` antes de salir de la base. Nada queda en claro.
+Todo se cifra con `age` en la máquina temporal de GitHub Actions, antes de subirse. Lo que se guarda nunca queda en claro.
 1. **GitHub.** Un release `respaldo-AAAA-MM-DD-HHMM` (hora de La Paz) del repo privado de respaldos. Nunca pisa uno anterior.
 2. **Cloudflare R2.** Una segunda copia en `diario/respaldo-AAAA-MM-DD-HHMM.tar.age` y, si en `mensual/` todavía no hay ninguna de ese mes, otra en `mensual/`.
 
@@ -92,3 +92,11 @@ Además, **ahora y en cada simulacro mensual**, pruebe la llave real: descargue 
 - Si GitHub deshabilita el workflow por inactividad, no hay respaldo. La regla de los 60 días está documentada para repos públicos; no consta que aplique a privados. Aun así, revise de vez en cuando que haya un release reciente.
 - Un respaldo diario puede perder hasta 24 horas de datos.
 - Un respaldo que nunca se restauró no es un respaldo: haga el simulacro.
+
+## Registro de pruebas
+| Fecha | Qué | Resultado |
+|---|---|---|
+| 20-dic-2026 | Respaldo real `respaldo-2026-12-20-2300`, bajado de GitHub, descifrado con la llave verdadera y restaurado en una pila local con las 27 migraciones | Correcto. 1 usuario, 1 sindicato, 27 migraciones, 111 triggers de auditoría activos |
+| 20-dic-2026 | «Enforce SSL» en producción (lo activó el CTO) | Una conexión sin TLS se rechaza (`ESSLREQUIRED`); con TLS entra |
+
+El CTO confirmó el 20-dic que guardó la llave privada en varios lugares. La copia de su máquina se conserva a propósito.
