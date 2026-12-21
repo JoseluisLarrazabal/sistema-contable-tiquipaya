@@ -18,6 +18,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: CONTABLES, grupo: 1, ruta: "/caja" },
   { etiqueta: "Ahorros", icono: "piggy-bank", roles: CONTABLES, grupo: 1, ruta: "/ahorros" },
   { etiqueta: "Socios y vehículos", icono: "users", roles: CONTABLES, grupo: 1, ruta: "/socios" },
+  { etiqueta: "Kardex", icono: "clipboard-list", roles: CONTABLES, grupo: 1, ruta: "/kardex" },
   { etiqueta: "Reportes", icono: "file-text", roles: CONTABLES, grupo: 1, ruta: "/reportes" },
   { etiqueta: "Contabilidad", icono: "book-open", roles: CONTABLES, grupo: 1, ruta: "/contabilidad" },
   { etiqueta: "Configuración", icono: "settings", roles: CONTABLES, grupo: 1, ruta: "/configuracion" },

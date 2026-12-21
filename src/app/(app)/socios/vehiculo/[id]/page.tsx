@@ -4,6 +4,7 @@ import { exigirRol } from "@/lib/sesion";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
+import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
 import { cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, reactivarVehiculo, transferirVehiculo } from "../../acciones";
 import { Fecha, Motivo, SelectLinea, SelectModalidad } from "../../campos";
@@ -66,6 +67,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
       <h1 id="titulo" className="h1-soc">Vehículo {v.codigo}</h1>
+      <p><Link href={rutaVehiculo(v.id)}>Ver el kardex: semanas compradas y recibos</Link></p>
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
       <div className="veh">
         <div className="veh-main">

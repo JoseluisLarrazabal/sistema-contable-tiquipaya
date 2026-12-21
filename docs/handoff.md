@@ -4,42 +4,50 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Escrito el 21-dic-2026 a las 13:45. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Escrito el 21-dic-2026 por la noche, al cerrar la sesión. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
-| Hito activo | Entrega completa de P1 el **28-dic**, sin recortes (CTO, 18-dic). Objetivo del CTO: implementarlo como fullstack senior, con potestad técnica, y consultarle solo lo que exija su intervención (cuentas, accesos) |
+| Hito activo | Entrega completa de P1 el **28-dic**, sin recortes (CTO, 18-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo y fechas de terceros |
-| Avance | **102 de 164 puntos (62 %)** con los libros contables (PR #46). Contado en Linear el 21-dic |
-| Producción | Supabase `kdumwbowlnxkranahdtq`. Tiene **30** migraciones, hasta `20261231100000_libros` (aplicada el 21-dic). Con el merge de esta rama le tocan dos más: `20261231200000_obligaciones` y `20261231200100_obligaciones_rpc`. Comprobar con `db push --dry-run`. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | Tres ramas: obligaciones, tesorería, y kardex y bitácora (abajo) |
+| Avance | **119 de 164 puntos (73 %)** con los PR #48 (tesorería) y #49 (kardex y bitácora). Las 4 historias de deudas (12 puntos) no cuentan todavía: falta su pantalla |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **34** migraciones, hasta `20270102100000_kardex_bitacora`. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | **Nada a medias.** No quedan ramas, worktrees ni pilas locales de esta sesión |
 
-### Ramas en curso
+### Siguiente paso concreto
 
-| Rama y worktree | Estado al escribir esto | Qué falta |
-|---|---|---|
-| `feat/cxc-cxp-obligaciones` · `.claude/worktrees/obligaciones` · pila `sc-oblig` | **PR 1, base de datos: escrito y probado; en revisión.** El contrato de las funciones está en `docs/plan-obligaciones.md`, «Decisiones de la implementación» | PR 2: pantallas de Cuentas por cobrar y por pagar, y marcar cuentas en Configuración |
-| `feat/ahorro-cambio-bancos` · `.claude/worktrees/tesoreria` · pila `sc-tesoro` | AHO-01, FX-01 y BAN-01. Plan escrito (`docs/plan-ahorro-cambio-bancos.md`); código en construcción | Base de datos, pantallas, revisión, PR. Después, el «segundo paso» del plan, cuando obligaciones esté mergeada |
-| `feat/kardex-bitacora` · `.claude/worktrees/consultas` · pila `sc-consul` | KAR-01, KAR-02 y AUD-01, solo lectura. Plan en la rama (`docs/plan-kardex-bitacora.md`); código en construcción | Pantallas `/kardex` y `/configuracion/bitacora`, revisión y PR |
+**Pantallas de cuentas por cobrar y por pagar** (SIS-50 a SIS-53), rama nueva desde `main`:
 
-- `supabase/config.jsonc` aparece modificado en esos worktrees por la pila local: **nunca se commitea**.
-- Obligaciones agrega una columna al libro, que es inmutable: tiene que estar en producción **antes de la primera operación real**.
-- Obligaciones exige plan de cuentas vigente: hay que activarlo antes del 28 (DEC-26).
-- Orden de las migraciones: libros `20261231100000`, obligaciones `20261231200000`, tesorería `20270101100000`, kardex `20270102100000`. Si una rama se mergea antes que otra con fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha.
-- Mientras obligaciones y tesorería vivan, tesorería no toca `registrar_egreso`, `imprimir_recibos`, `filas_ingresos` ni las funciones del asiento.
-- Gates de cada una: `/code-review high`, `/ponytail-review`, seguridad y un Opus; con pantallas, también la revisión de UI.
+1. Leer en [`plan-obligaciones.md`](plan-obligaciones.md) «Pantallas (PR 2)» y «Decisiones de la implementación» (el contrato de las RPC). La base ya está en producción (PR #47).
+2. Una diferencia con ese contrato: desde el PR #48 la tasa sale de la tabla del día. `tc` es opcional y se rechaza si difiere; sin tasa, el error trae la pista `sin_tasa` (`/ahorros` y `/caja/traspasos` ya la convierten en un enlace: reusar eso).
+3. Incluir la pantalla para marcar cuentas de deudas (`marcar_cuenta_deuda`). Sin eso no se puede crear ninguna deuda.
+4. Es UI y dinero: cargar `ui-workflow` y pasar los gates de la fila «Sensible» más el de UI.
+
+**Antes de la primera operación real:** activar el plan de cuentas y marcar las cuentas de deudas (en el modelo, `1120602`, préstamos a afiliados, entre otras). Una cuenta que ya tiene líneas en el libro no se puede marcar nunca.
 
 ### Después, en el orden del plan
 
 | Bloque | Historias (issue) | Notas que no están en el issue |
 |---|---|---|
-| Caja y moneda | AHO-01 (SIS-21), FX-01 (SIS-29), BAN-01 (SIS-28), COM-01 (SIS-23, Anett) | AHO-01 imprime en térmica de 8 cm; falta el modelo de la impresora. Con BAN-01, REP-04 agrega la línea de egresos por banco |
+| Caja y moneda, segundo paso | COM-01 (SIS-23, Anett) | PR chico: egreso e ingreso en dólares, egreso desde banco, comprobante impreso del traspaso, recibo de ahorro en 8 cm y en dólares. Falta el modelo de la impresora. REP-04 agrega la línea de egresos por banco. Detalle en [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md), «Segundo paso» |
 | Inventario y ventas | INV-01 (SIS-16), AUX-04/05 (SIS-20) | |
-| Cuentas por cobrar y pagar | CXC-01/02 (SIS-50, 51), CXP-01/02 (SIS-52, 53) | En curso. Origen de los casos: [`fuentes/archivos-ceo-2026-12-20.md`](fuentes/archivos-ceo-2026-12-20.md) |
-| Contabilidad | CTB-03 (SIS-48) | CTB-03 usa las tablas de obligaciones para las deudas de la apertura. Cuando exista CTB-05, Sumas al 31-dic necesita poder excluir el asiento de cierre |
-| Kardex | KAR-01/02 (SIS-25, 54) | En curso. Con la lista de semanas no compradas de todos los vehículos |
-| Seguridad y operación | AUD-01, consulta con filtros (SIS-5); DEV-03, monitoreo de errores (SIS-43); CNT-01 (SIS-46) | La bitácora ya se escribe; la pantalla está en curso |
-| Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140). Pendiente también el pulido visual del arqueo |
+| Contabilidad | CTB-03 (SIS-48) | Usa las tablas de deudas para la apertura. Cuando exista CTB-05, Sumas al 31-dic necesita poder excluir el asiento de cierre |
+| Operación | DEV-03, monitoreo de errores (SIS-43); CNT-01 (SIS-46) | |
+| Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140) y el pulido visual del arqueo |
+
+### Sin verificar
+
+- En el navegador: las filas nuevas de `/configuracion` (deudas, traspasos, ahorro en dólares), el aviso de cuentas de deuda al activar un plan y el guardado correcto de la cuenta del ahorro en dólares.
+- Impresión real en papel, y Excel de los libros en Vercel (el anual pesa 2,6 MB; el límite es 4,5).
+- `/code-review high` y `/security-review` como comandos en los PR #47, #48 y #49. Cada uno pasó la revisión adversarial de un Opus con contexto limpio y se corrigió lo hallado; las correcciones posteriores las revisó el chairman, no otro Opus.
+- Codex: sin cuota hasta el 3-ene-2027. Correrlo entonces sobre lo pendiente.
+- Error menor conocido: en `supabase/demo.sql`, `DEMO-V6` está de baja con la placa sin cerrar y `reactivar_vehiculo` falla con él. Solo afecta a la demo.
+
+### Reglas entre ramas
+
+- `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270102100000`.
+- Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
 
 ### Esperando a otras personas
 
@@ -48,6 +56,7 @@ Escrito el 21-dic-2026 a las 13:45. Con este archivo, los planes que enlaza, Lin
 | DEC-24, 25, 27, 28, 04, 07, 08 y 17 | Contadora, por Anett | 22-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
 | Impresoras (térmica de 8 cm y hojas) | Contadora, por Anett | 22-dic | |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
+| Preguntas nuevas del 21-dic, sin enviar todavía: ¿las camionetas entran al Canastón?; ¿cuenta un vehículo que cambió de modalidad a mitad de gestión?; ¿una sola cuenta de diferencia de cambio para los traspasos?; ¿quién puede ahorrar sin hoja? | Contadora, por Anett | 23-dic | Camionetas sí; vale la modalidad de hoy; una sola cuenta; afiliados y titulares vigentes |
 | DEC-26 (plan de cuentas) y hoja de ruta preimpresa en blanco | Contadora o CEO | 23-dic | Se usa el plan V1.1 |
 
 Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, los precios de 10 parecen de relleno, y hay diferencias sin explicar en su Excel (Bs 10,52) y en la presentación (Bs 437.011,11).
@@ -80,8 +89,8 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 
 ## Estado actual
 
-- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos) y la impresión de recibos.
-- **Qué está solo en la base, sin pantalla en `main`:** la bitácora y, con esta rama, las cuentas por cobrar y por pagar.
+- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos), ahorro sin hoja, tipo de cambio, bancos y traspasos, kardex con semanas sin comprar y Canastón, consulta de la bitácora y la impresión de recibos.
+- **Qué está solo en la base, sin pantalla en `main`:** las cuentas por cobrar y por pagar.
 - Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523). Datos de demostración: `pnpm db:demo` (se niega a correr fuera de la base local).
 - El repo sigue **privado**. Hacerlo público es decisión del CTO.
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/`: ignoradas por git (credenciales del sistema viejo y datos personales). No moverlas al repo.
@@ -188,3 +197,5 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 | [`plan-reportes.md`](plan-reportes.md) | Mergeado: PR #43 |
 | [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md) | Mergeado; las pantallas, en el PR #45 |
 | [`plan-libros.md`](plan-libros.md) | Mergeado: PR #46. Sin medir en Vercel: el Excel anual de una cuenta (2,6 MB) contra su límite de 4,5 MB |
+| [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md) | Mergeado: PR #48. Queda el «Segundo paso» |
+| [`plan-kardex-bitacora.md`](plan-kardex-bitacora.md) | Mergeado: PR #49 |
