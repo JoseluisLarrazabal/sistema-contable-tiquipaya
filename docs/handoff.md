@@ -11,14 +11,16 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 | Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
 | Avance | **131 de 164 puntos de P1 (80 %)** con las pantallas de cuentas por cobrar y por pagar. P2 (83) y P3 (77), sin empezar |
-| Producción | Supabase `kdumwbowlnxkranahdtq`: **36** migraciones, hasta `20270104100000_correlativos_anuales`. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | Dos ramas en worktrees: `feat/cierre-a-banco` (cierre del día; migración `20270106100000`) y `feat/nivelacion-y-frecuencias` (misma regla de 48 semanas para todas las modalidades; `20270105100000`), construida y sin revisar. Si el cierre se integra primero, la nivelación cambia la fecha de su migración |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **37** migraciones, hasta `20270105100000_nivelacion_frecuencias_2`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | Dos ramas en worktrees: `feat/cierre-a-banco` (migración `20270106100000`) y `feat/asiento-manual` (`20270107100000`), construidas y corregidas tras una crítica adversarial. Se integran en ese orden |
 
 ### Siguiente paso concreto
 
-1. **Cierre del día** (`feat/cierre-a-banco`, [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md)): precierre, arqueo, ajuste de la diferencia autorizado por ADM, cierre definitivo y pase a banco con fecha del día siguiente. Reglas aprobadas por el CEO el 21-dic.
-2. **Nivelación** (`feat/nivelacion-y-frecuencias`): rebase, revisión completa e integración. Redefine `kardex_hoja_registrar`, `cobro_vehiculo` y `estado_configuracion` sobre una versión anterior a la numeración anual: al citar un recibo hay que usar `app.recibo_ref`, no `recibo_texto` (la prueba 120 falla si no). La volqueta y el radiomóvil esperan una decisión del CTO; las respuestas están en [`fuentes/respuestas-anett-2026-12-21.md`](fuentes/respuestas-anett-2026-12-21.md).
-3. **Asiento manual y cierre de mes** (`feat/asiento-manual`, [`plan-asiento-manual.md`](plan-asiento-manual.md)).
+1. **Cierre del día** (`feat/cierre-a-banco`, [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md)): rebase sobre `main`, nueva revisión de las correcciones e integración. La nivelación y el cierre redefinen `public.recibos_anulables`: se unen a mano (la nivelación agrega las semanas al concepto; el cierre, los motivos de no poder anular).
+2. **Asiento manual y cierre de mes** (`feat/asiento-manual`, [`plan-asiento-manual.md`](plan-asiento-manual.md)), después del cierre: agregar a `concurrencia_asientos.sh` los casos contra `cerrar_dia` y `precierre_dia`, e impedir cerrar un mes con un día en precierre. `ci.yml` choca con el cierre.
+3. **Roles y accesos** ([`plan-roles.md`](plan-roles.md), SIS-158) con el ahorro para la auxiliar (SIS-153): hace falta para crear los usuarios reales. Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147, migración `20270108…` o posterior).
+
+**Antes del 28-dic, según lo que responda la contadora en SIS-159:** desde cuántas hojas compradas vale el mínimo de 48 (hoy basta una; con ninguna son 52), si las semanas pagadas tarde cuentan para el Canastón (hoy sí) y el precio semanal de la volqueta (sin él no se le puede cobrar). Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclaraciones-ceo-2026-12-21.md). Las semanas ya transcurridas se cobran con el concepto y la tarifa de nivelación: si no están configurados, no se cobran.
 
 **Antes de la primera operación real:** activar el plan de cuentas y marcar las cuentas de deudas (en el modelo, `1120602`, préstamos a afiliados, entre otras). Una cuenta que ya tiene líneas en el libro no se puede marcar nunca.
 
@@ -34,6 +36,7 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 
 ### Sin verificar
 
+- Nivelación de varias gestiones: impresión en papel, lector de pantalla y el cruce de la medianoche del domingo (una semana pasa de actual a atrasada y cambia de tarifa: el servidor rechaza el total viejo).
 - Numeración anual: los scripts de concurrencia no se corrieron con el reloj adelantado (la suite pgTAP sí, del 31-dic al 3-ene). El relleno de años de la migración no tiene prueba propia; en producción no hay documentos.
 - Cuentas por cobrar y por pagar: `imprimir_recibos` acepta una operación en dólares y no devuelve la moneda. Las pantallas no ofrecen imprimirla; el formato en dólares es de COM-01. Sin probar: lector de pantalla, impresión en papel y el cruce de medianoche.
 - En el navegador: las filas nuevas de `/configuracion` (deudas, traspasos, ahorro en dólares), el aviso de cuentas de deuda al activar un plan y el guardado correcto de la cuenta del ahorro en dólares.
@@ -44,19 +47,18 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 ### Reglas entre ramas
 
 - `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
-- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270105100000`, reservada por la rama de nivelación.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270107100000`, reservada por la rama del asiento manual.
 - Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
 
 ### Esperando a otras personas
 
 | Qué | Quién | Hasta | Si no llega |
 |---|---|---|---|
-| Respuestas a las 7 preguntas del 21-dic: casi todas llegaron como **propuesta** de Anett, no como confirmación de la contadora. Lo que falta está en Linear: SIS-141 (volquetas, radiomóviles, hojas atrasadas), SIS-136 (hojas de 2027 vendidas en 2026), SIS-137 (reparto de frecuencias), SIS-143 (hoja de ruta y recibo único), SIS-113 (alta a mitad de gestión), SIS-145 (banco del ahorro, dólares y faltantes) | Anett, con la contadora | 22-dic | **SIS-136 antes de la primera venta del 28-dic**: el asiento es inmutable |
-| Dos decisiones que chocan con la rama de nivelación: volqueta con cobro anual o por semana, y si el radiomóvil con semanas atrasadas puede pagar la gestión nueva | CTO | | La parte C de `feat/nivelacion-y-frecuencias` no se mergea |
+| **Lista única de preguntas: SIS-159** (regla de 48, Canastón, feriados, hojas de 2027 cobradas en diciembre, volqueta, dólares, entre otras) | Contadora y CEO, por Anett | 22-dic | Queda como está construido. La regla de 48 y el precio de la volqueta, antes del 28-dic |
+| Quién aprueba el ajuste de caja: la contadora sola, o la contadora prepara y QUIVO aprueba | CEO | 22-dic | Vale lo segundo |
 | DEC-24, 25, 27, 28, 04, 07, 08 y 17 | Contadora, por Anett | 22-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
 | Impresoras (térmica de 8 cm y hojas) | Contadora, por Anett | 22-dic | |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
-| Preguntas nuevas del 21-dic, sin enviar todavía: ¿las camionetas entran al Canastón?; ¿cuenta un vehículo que cambió de modalidad a mitad de gestión?; ¿una sola cuenta de diferencia de cambio para los traspasos?; ¿quién puede ahorrar sin hoja? | Contadora, por Anett | 23-dic | Camionetas sí; vale la modalidad de hoy; una sola cuenta; afiliados y titulares vigentes |
 | DEC-26 (plan de cuentas) y hoja de ruta preimpresa en blanco | Contadora o CEO | 23-dic | Se usa el plan V1.1 |
 
 Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, los precios de 10 parecen de relleno, y hay diferencias sin explicar en su Excel (Bs 10,52) y en la presentación (Bs 437.011,11).
@@ -162,6 +164,9 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
 | 21-dic-2026 | Nada queda planificado para enero: P2 y P3 pasan al 28-dic, incluida la devolución de ahorros (AHO-03). Se le avisó que son 205 puntos y que al ritmo medido entran unos 96; el orden está en [`plan-28-dic.md`](plan-28-dic.md) | CTO |
 | 21-dic-2026 | Se elimina Codex del flujo: la revisión queda en `/code-review`, ponytail, seguridad y un Opus con contexto limpio. No queda nada pendiente de pasar por Codex | CTO |
+| 21-dic-2026 | Todas las modalidades pagan por semana, con el mismo mínimo de 48 (52 si no compró ninguna), la misma nivelación y el mismo bloqueo. Quien no trabaja paga todas las semanas del tiempo parado | CTO y CEO |
+| 21-dic-2026 | Al nivelar no se entrega hoja de ruta: las semanas pasadas salen en un solo recibo; la hoja es solo para la semana actual o la siguiente. La hoja y el recibo son dos papeles distintos | CEO |
+| 21-dic-2026 | En el sindicato la única con papel de administración es la contadora. Modifican la contadora, la auxiliar y la secretaría de ahorro (solo ahorro); el delegado ve y vende hojas; los fiscalizadores solo ven; QUIVO también modifica | CEO |
 
 ## No verificado
 - Reportes (PR #43): impresora real y diálogo de impresión, y el alto de la fila de encabezado en Excel de escritorio. Con Ctrl+P sale la pantalla tal cual; la hoja limpia sale con el botón. REP-01/02 suman el importe bruto: si algún día se registran retenciones, hay que mostrarlas para que cuadre con `/caja`.
@@ -199,3 +204,4 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 | [`plan-libros.md`](plan-libros.md) | Mergeado: PR #46. Sin medir en Vercel: el Excel anual de una cuenta (2,6 MB) contra su límite de 4,5 MB |
 | [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md) | Mergeado: PR #48. Queda el «Segundo paso» |
 | [`plan-kardex-bitacora.md`](plan-kardex-bitacora.md) | Mergeado: PR #49 |
+| [`plan-nivelacion-frecuencias-2.md`](plan-nivelacion-frecuencias-2.md) | Mergeado: PR #52. Queda ajustar la regla de 48 y el Canastón según SIS-159 |
