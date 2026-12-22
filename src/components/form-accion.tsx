@@ -25,7 +25,7 @@ export const ACCION_TERMINADA = "accion-terminada";
 
 export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitado, alGuardar }: {
   accion: (f: FormData) => Promise<Estado>;
-  boton: string;
+  boton: React.ReactNode;
   children?: React.ReactNode;
   ancho?: boolean;
   alGuardar?: () => void; // se llama tras un guardado correcto (p. ej. para volver a armar un formulario con estado propio)

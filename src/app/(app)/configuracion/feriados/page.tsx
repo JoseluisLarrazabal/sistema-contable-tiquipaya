@@ -28,8 +28,8 @@ async function Feriados(rol: Rol) {
               <tr key={f.fecha}>
                 <td className="num">{formatearFecha(f.fecha)}</td>
                 <td>{f.nombre}</td>
-                {edita && <td>{f.fecha > hoy && (
-                  <FormAccion accion={borrarFeriado} boton={`Quitar ${formatearFecha(f.fecha)}`}><input type="hidden" name="fecha" value={f.fecha} /></FormAccion>
+                {edita && <td className="fer-quitar">{f.fecha > hoy && (
+                  <FormAccion accion={borrarFeriado} boton={<>Quitar<span className="sr"> {f.nombre} del {formatearFecha(f.fecha)}</span></>}><input type="hidden" name="fecha" value={f.fecha} /></FormAccion>
                 )}</td>}
               </tr>
             ))}

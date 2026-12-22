@@ -230,7 +230,7 @@ function Diferencia({ d, soloLectura, autoriza, posterior, pendiente, enviar }: 
               <input id={`aj-m-${d.conteo_id}`} className="input" required minLength={3} maxLength={300} value={motivo} onChange={(x) => setMotivo(x.target.value)} autoComplete="off" /></div>
             <div className="field"><label htmlFor={`aj-r-${d.conteo_id}`}>Respaldo (acta, informe o nota)</label>
               <input id={`aj-r-${d.conteo_id}`} className="input" required maxLength={200} value={respaldo} onChange={(x) => setRespaldo(x.target.value)} autoComplete="off" /></div>
-            <div className="frm-pie"><button type="submit" className="btn btn-primary" disabled={pendiente}>Registrar el ajuste de {texto.toLowerCase()}</button></div>
+            <div className="frm-pie"><button type="submit" className="btn btn-primary" disabled={pendiente}>Registrar el ajuste<span className="sr"> de {d.caja_nombre}</span></button></div>
           </form>
         </details>
       )}

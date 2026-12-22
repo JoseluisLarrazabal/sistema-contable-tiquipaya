@@ -587,7 +587,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
               <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>
             </div>
             <div className="keys" aria-label="Atajos de teclado">
-              <span><kbd>F2</kbd>Placa</span><span><kbd>F3</kbd>Semanas</span>
+              <span><kbd>F2</kbd>Placa</span>{!anual && <span><kbd>F3</kbd>Semanas</span>}
               <span><kbd>F4</kbd>Efectivo</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd>Cobrar</span>
             </div>
           </>
