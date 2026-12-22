@@ -18,7 +18,7 @@ revoke all on app.asiento_manual from public, anon, authenticated;
 grant select on app.asiento_manual to authenticated;
 create policy asiento_manual_select on app.asiento_manual for select to authenticated
   using (org_id = (select app.org_actual()) and (select app.rol_actual()) in ('ADM', 'CON'));
--- Como el asiento: no se edita ni se borra, así que no se audita.
+-- No se edita ni se borra; se audita para que la bitácora diga quién lo registró.
 create trigger inmutable before update or delete on app.asiento_manual for each row execute function app.libro_inmutable();
 create trigger inmutable_truncar before truncate on app.asiento_manual for each statement execute function app.libro_inmutable();
 alter table app.asiento_manual enable always trigger inmutable;
@@ -66,7 +66,9 @@ begin
     from app.regla_contable q join app.regla_linea l on l.org_id = q.org_id and l.regla_id = q.id
     where q.org_id = new.org_id and q.concepto_id = new.id and l.cuenta_codigo is not null and l.importe <> 'diferencia_cambio';
   end if;
-  perform app.bloquear_plan_compartido(new.org_id);
+  -- Solo el candado del plan: app.bloquear_plan_compartido toma antes el del cierre del día, y aquí el concepto ya puede estar bloqueado
+  -- (el cierre del día toma el suyo y después el concepto).
+  perform pg_advisory_xact_lock_shared(hashtextextended('plan_cuentas:' || new.org_id::text, 0));
   select x into v_codigo from unnest(v_codigos) x
   where exists (select 1 from app.asiento_manual m
                 join app.asiento_linea al on al.org_id = m.org_id and al.asiento_id = m.asiento_id
@@ -109,8 +111,7 @@ declare
   v_l jsonb;
   v_n bigint;
   r record;
-  v_reexpresion boolean := false;
-  v_de_balance int := 0;
+  v_tc numeric;
   v_id uuid;
 begin
   perform app.exigir_rol('CON');
@@ -145,19 +146,20 @@ begin
     perform app.obl_claves(v_l, array['cuenta', 'debe', 'haber', 'importe_me', 'tc', 'fondo', 'persona_id'], 'la línea ' || v_n);
   end loop;
 
+  -- El candado del cierre del día va antes que el del plan, como en app.bloquear_plan_compartido y en el cierre: al revés sería un deadlock.
+  -- No se puede llamar a bloquear_plan_compartido aquí: tomar el plan compartido y después exclusivo interbloquea dos asientos a la vez.
+  perform pg_advisory_xact_lock_shared(hashtextextended('cierre:' || v_org::text, 0));
   -- Clave exclusiva del plan (guardar_caja, marcar_cuenta_deuda y las reglas esperan): lo que se compruebe abajo no cambia hasta confirmar.
   -- En su propia sentencia, para que las consultas siguientes vean lo confirmado mientras se esperaba.
   perform pg_advisory_xact_lock(hashtextextended('plan_cuentas:' || v_org::text, 0));
   for r in
     select x.n, c.codigo, c.clase, c.moneda, c.requiere_auxiliar, app.cuenta_reservada(v_org, c.codigo) as reservada,
-           x.l -> 'importe_me' as me, x.l ->> 'fondo' as fondo, x.l ->> 'persona_id' as persona
+           x.l -> 'tc' as tc, x.l ->> 'fondo' as fondo, x.l ->> 'persona_id' as persona
     from jsonb_array_elements(v_lineas) with ordinality x(l, n)
     join app.cuenta c on c.org_id = v_org and c.plan_id = app.plan_vigente(v_org, v_fecha) and c.codigo = x.l ->> 'cuenta'
     order by x.n
   loop
-    if r.reservada = 'caja' and r.moneda = 'USD' and r.me = '0'::jsonb then
-      v_reexpresion := true; -- reexpresión: cambia los Bs de la caja en dólares sin mover sus dólares
-    elsif r.reservada = 'caja' then
+    if r.reservada = 'caja' then
       raise exception 'línea %: la cuenta % es de caja o banco: el dinero se mueve con recibo, egreso o traspaso', r.n, r.codigo using errcode = 'P0001';
     elsif r.reservada = 'deuda' then
       raise exception 'línea %: la cuenta % lleva el saldo por deuda: se mueve desde Cuentas por cobrar o por pagar', r.n, r.codigo using errcode = 'P0001';
@@ -168,19 +170,21 @@ begin
       if r.fondo is null then
         raise exception 'línea %: la cuenta % es de ingreso o gasto: exige fondo', r.n, r.codigo using errcode = 'P0001';
       end if;
-    else
-      v_de_balance := v_de_balance + 1;
-      if r.fondo is not null then
-        raise exception 'línea %: la cuenta % no es de ingreso ni gasto: no lleva fondo', r.n, r.codigo using errcode = 'P0001';
-      end if;
+    elsif r.fondo is not null then
+      raise exception 'línea %: la cuenta % no es de ingreso ni gasto: no lleva fondo', r.n, r.codigo using errcode = 'P0001';
     end if;
     if r.persona is not null and not r.requiere_auxiliar then
       raise exception 'línea %: la cuenta % no lleva persona', r.n, r.codigo using errcode = 'P0001';
     end if;
+    -- En dólares va la tasa contable del día del asiento, no una escrita a mano. Sin tasa registrada, app.tc_del_dia rechaza.
+    if r.moneda = 'USD' then
+      v_tc := coalesce(v_tc, app.tc_del_dia(v_org, v_fecha));
+      if r.tc is distinct from to_jsonb(v_tc) then
+        raise exception 'línea %: el tipo de cambio registrado del % es %: el asiento lleva ese', r.n, to_char(v_fecha, 'DD/MM/YYYY'), trim_scale(v_tc)
+          using errcode = 'P0001';
+      end if;
+    end if;
   end loop;
-  if v_reexpresion and v_de_balance > 1 then
-    raise exception 'la reexpresión de una caja en dólares (0 dólares) solo va contra cuentas de ingreso o de gasto' using errcode = 'P0001';
-  end if;
 
   v_id := app.crear_asiento(v_fecha, 'ajuste', v_glosa, (
     select jsonb_agg((x.l - 'fondo') || case when x.l ? 'fondo' then jsonb_build_object('centro_costo', x.l -> 'fondo') else '{}'::jsonb end order by x.n)
@@ -276,7 +280,7 @@ end $$;
 revoke execute on function public.asientos_manuales(date) from public, anon;
 grant execute on function public.asientos_manuales(date) to authenticated;
 
--- Lo que el formulario deja elegir: cuentas imputables y activas del plan de hoy, sin las reservadas (la caja en dólares solo para reexpresarla).
+-- Lo que el formulario deja elegir: cuentas imputables y activas del plan de hoy, sin las reservadas.
 -- shortcut: con fecha de un plan anterior la base rechaza la cuenta; pedir las opciones por fecha si alguna vez hay dos planes vivos.
 create function public.asiento_manual_opciones() returns jsonb
 language plpgsql security definer set search_path = ''
@@ -290,11 +294,10 @@ begin
   return jsonb_build_object(
     'hoy', app.hoy(v_org),
     'cuentas', coalesce((
-      select jsonb_agg(jsonb_build_object('codigo', x.codigo, 'nombre', x.nombre, 'clase', x.clase, 'moneda', x.moneda,
-                                          'persona', x.requiere_auxiliar, 'reexpresion', x.reservada is not null) order by x.codigo collate "C")
-      from (select c.*, app.cuenta_reservada(v_org, c.codigo) as reservada from app.cuenta c
-            where c.org_id = v_org and c.plan_id = v_plan and c.imputable and c.activa) x
-      where x.reservada is null or (x.reservada = 'caja' and x.moneda = 'USD')), '[]'::jsonb),
+      select jsonb_agg(jsonb_build_object('codigo', c.codigo, 'nombre', c.nombre, 'clase', c.clase, 'moneda', c.moneda,
+                                          'persona', c.requiere_auxiliar) order by c.codigo collate "C")
+      from app.cuenta c
+      where c.org_id = v_org and c.plan_id = v_plan and c.imputable and c.activa and app.cuenta_reservada(v_org, c.codigo) is null), '[]'::jsonb),
     'fondos', coalesce((
       select jsonb_agg(jsonb_build_object('codigo', f.codigo, 'nombre', f.nombre) order by f.codigo)
       from app.centro_costo f where f.org_id = v_org), '[]'::jsonb));
@@ -303,25 +306,46 @@ revoke execute on function public.asiento_manual_opciones() from public, anon;
 grant execute on function public.asiento_manual_opciones() to authenticated;
 
 -- ---------------------------------------------------------------- cierre de mes
--- Los meses de una gestión con lo que impide cerrarlos: app.periodo_validar no deja cerrar un mes con operaciones sin asiento.
--- El cambio de estado sigue siendo public.cambiar_estado_periodo, sin reglas nuevas.
+-- El cambio de estado sigue siendo public.cambiar_estado_periodo. Regla nueva: un mes que todavía no empezó no se manda a revisión ni se cierra
+-- (dejaría sin registrar lo de cuando llegue). En un trigger propio, para no redefinir app.periodo_validar.
+create function app.periodo_sin_adelantar() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.estado <> 'abierto' and new.fecha_inicio > app.hoy(new.org_id) then
+    raise exception 'Ese mes todavía no empezó: no se puede pasar a revisión ni cerrar.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke execute on function app.periodo_sin_adelantar() from public, anon, authenticated;
+create trigger periodo_sin_adelantar before update of estado on app.periodo
+  for each row when (new.estado is distinct from old.estado) execute function app.periodo_sin_adelantar();
+
+-- Los meses de una gestión con lo que impide cerrarlos (app.periodo_validar no deja cerrar un mes con operaciones sin asiento) y cuántos meses
+-- anteriores siguen sin cerrar, para avisarlo. La lista de gestiones siempre incluye la de hoy, esté abierta o no.
 create function public.periodos_cierre(p_anio int default null) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
   v_hoy date;
+  v_actual int;
   v_anio int;
 begin
   perform app.exigir_rol('ADM', 'CON');
   v_hoy := app.hoy(v_org);
-  v_anio := coalesce(p_anio, extract(year from v_hoy)::int);
+  v_actual := coalesce((select g.anio from app.gestion g where g.org_id = v_org and v_hoy between g.fecha_inicio and g.fecha_fin),
+                       extract(year from v_hoy)::int);
+  v_anio := coalesce(p_anio, v_actual);
   return jsonb_build_object(
     'hoy', v_hoy, 'anio', v_anio,
-    'anios', coalesce((select jsonb_agg(g.anio order by g.anio) from app.gestion g where g.org_id = v_org), '[]'::jsonb),
+    'anios', (select jsonb_agg(x.anio order by x.anio)
+              from (select g.anio::int as anio from app.gestion g where g.org_id = v_org union select v_actual) x),
     'periodos', coalesce((
       select jsonb_agg(jsonb_build_object('id', p.id, 'fecha_inicio', p.fecha_inicio, 'fecha_fin', p.fecha_fin, 'estado', p.estado,
-        'pendientes', (select count(*) from app.operacion_pendiente o where o.org_id = v_org and o.fecha between p.fecha_inicio and p.fecha_fin))
+        'pendientes', (select count(*) from app.operacion_pendiente o where o.org_id = v_org and o.fecha between p.fecha_inicio and p.fecha_fin),
+        'sin_cerrar_antes', (select count(*) from app.periodo q where q.org_id = v_org and q.fecha_inicio < p.fecha_inicio and q.estado <> 'cerrado'),
+        'sin_cerrar_desde', (select min(q.fecha_inicio) from app.periodo q where q.org_id = v_org and q.fecha_inicio < p.fecha_inicio and q.estado <> 'cerrado'))
         order by p.fecha_inicio)
       from app.periodo p join app.gestion g on g.org_id = p.org_id and g.id = p.gestion_id
       where p.org_id = v_org and g.anio = v_anio), '[]'::jsonb));

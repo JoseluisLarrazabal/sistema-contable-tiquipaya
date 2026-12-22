@@ -8,13 +8,18 @@ import { Icono } from "@/components/icono";
 import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, ponerLineas, totales, validarAsiento, type CuentaOpcion, type EntradaAsiento, type Linea } from "@/lib/asientos-entrada";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
+import { tasaTexto } from "@/lib/tesoreria-entrada";
 import { hoyContable } from "../../ahorros/datos";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
-import { consultarAsiento, registrarAsiento, releerOpciones, type DocAsiento } from "./acciones";
+import { consultarAsiento, registrarAsiento, releerOpciones, releerTasa, type DocAsiento } from "./acciones";
 import type { Opciones } from "./datos";
+
+// La tasa contable de una fecha. valor: null = sin registrar; undefined = no se pudo leer.
+type Tasa = { fecha: string; valor: number | null | undefined };
 
 export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string; inicial: Opciones | null; alRegistrar: () => void }) {
   const [cat, setCat] = useState<Opciones | null>(inicial);
+  const [tasa, setTasa] = useState<Tasa | null>(null);
   const nueva = useRef<number | null>(null); // línea cuya cuenta recibe el foco después de agregar o quitar
   const hoy = cat?.hoy ?? hoyContable();
 
@@ -38,12 +43,34 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
     registrar: registrarAsiento,
     consultar: consultarAsiento,
     alRegistrar,
-    alRechazar: () => void releer(),
+    alRechazar: () => { void releer(); if (hayUsd) void leerTasa(f.fecha); }, // la cuenta o la tasa pudieron cambiar en otro puesto
     trasDescartar: "glosa",
   });
   const { f, poner, editable, fase, doc, id, invalido, desc } = envio;
   const lineas = leerLineas(f.lineas) ?? [];
   const t = totales(lineas);
+  const esUsd = (l: Linea) => cat?.cuentas.find((c) => c.codigo === l.cuenta)?.moneda === "USD";
+  const hayUsd = lineas.some(esUsd);
+  const tasaDelDia = tasa?.fecha === f.fecha ? tasa : null; // null = todavía leyendo
+
+  async function leerTasa(fecha: string) {
+    try {
+      const r = await releerTasa(fecha);
+      setTasa({ fecha, valor: r.ok ? r.valor : undefined });
+    } catch (e) {
+      unstable_rethrow(e);
+      setTasa({ fecha, valor: undefined });
+    }
+  }
+
+  // Con una línea en dólares, y al volver a mostrarse la pantalla (p. ej. tras registrar la tasa).
+  useEffect(() => {
+    if (hayUsd) void leerTasa(f.fecha);
+  }, [hayUsd, f.fecha]);
+
+  // La tasa que ve la persona viaja con las líneas en dólares; un reintento repite lo que ya se envió.
+  const enviar = () => envio.enviar(fase !== "edicion" ? undefined
+    : { lineas: ponerLineas(lineas.map((l) => ({ ...l, tc: esUsd(l) ? String(tasaDelDia?.valor ?? "") : "" }))) });
 
   useEffect(() => {
     if (nueva.current === null) return;
@@ -66,7 +93,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
   }
 
   return (
-    <form className="frm cta-form" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
+    <form className="frm cta-form" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
       <h2 className="sec">Nuevo asiento</h2>
       <p className="hint">Para devengos, depreciación y ajustes. El dinero de cajas y bancos se mueve con recibo, egreso o traspaso; las deudas, desde Cuentas; el ahorro, desde Ahorros.</p>
       {!cat && <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>No se pudieron leer las cuentas. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>}
@@ -87,7 +114,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
       </div>
 
       {lineas.map((l, i) => (
-        <LineaAsiento key={i} i={i} l={l} cat={cat} envio={envio} total={lineas.length}
+        <LineaAsiento key={i} i={i} l={l} cat={cat} envio={envio} total={lineas.length} tasa={tasaDelDia} reintentarTasa={() => void leerTasa(f.fecha)} fecha={f.fecha}
           cambiar={(c) => cambiar(i, c)}
           quitar={() => { nueva.current = Math.max(0, i - 1); ponerTodas(lineas.filter((_, j) => j !== i)); }} />
       ))}
@@ -106,20 +133,20 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
         </p>
       </div>
 
-      <PieEnvio envio={envio} bloqueado={!cat} boton={t.diferencia === 0 && t.debe > 0 ? `Registrar asiento de ${formatearBs(t.debe)}` : "Registrar asiento"} />
+      <PieEnvio envio={envio} bloqueado={!cat || (hayUsd && !tasaDelDia)} boton={t.diferencia === 0 && t.debe > 0 ? `Registrar asiento de ${formatearBs(t.debe)}` : "Registrar asiento"} />
     </form>
   );
 }
 
-function LineaAsiento({ i, l, cat, envio, total, cambiar, quitar }: {
-  i: number; l: Linea; cat: Opciones | null; total: number;
+function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, cambiar, quitar }: {
+  i: number; l: Linea; cat: Opciones | null; total: number; tasa: Tasa | null; reintentarTasa: () => void; fecha: string;
   envio: Pick<ReturnType<typeof useEnvio<EntradaAsiento, DocAsiento>>, "id" | "invalido" | "desc" | "editable">;
   cambiar: (c: Partial<Linea>) => void; quitar: () => void;
 }) {
   const { id, invalido, desc, editable } = envio;
   const c: CuentaOpcion | undefined = cat?.cuentas.find((x) => x.codigo === l.cuenta);
   const campo = (k: string) => ({ id: id(`l${i}-${k}`), "aria-invalid": invalido(`l${i}-${k}`), "aria-describedby": desc(`l${i}-${k}`) });
-  const texto = (k: "debe" | "haber" | "me" | "tc", etiqueta: string, cambio: (v: string) => Partial<Linea>) => (
+  const texto = (k: "debe" | "haber" | "me", etiqueta: string, cambio: (v: string) => Partial<Linea>) => (
     <div className="field">
       <label htmlFor={id(`l${i}-${k}`)}>{etiqueta}</label>
       <input {...campo(k)} className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={l[k]} readOnly={!editable} onChange={(e) => cambiar(cambio(e.target.value))} />
@@ -132,8 +159,7 @@ function LineaAsiento({ i, l, cat, envio, total, cambiar, quitar }: {
         <label htmlFor={id(`l${i}-cuenta`)}>Cuenta</label>
         <select {...campo("cuenta")} className="input" value={l.cuenta} disabled={!editable}
           onChange={(e) => {
-            const elegida = cat?.cuentas.find((x) => x.codigo === e.target.value);
-            cambiar({ cuenta: e.target.value, fondo: "", persona: "", personaNombre: "", me: elegida?.reexpresion ? "0" : "", tc: "" });
+            cambiar({ cuenta: e.target.value, fondo: "", persona: "", personaNombre: "", me: "", tc: "" });
           }}>
           <option value="">Elige la cuenta</option>
           {cat?.cuentas.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}{x.moneda === "USD" ? " (USD)" : ""}</option>)}
@@ -152,9 +178,16 @@ function LineaAsiento({ i, l, cat, envio, total, cambiar, quitar }: {
       )}
       {c?.moneda === "USD" && (
         <>
-          {!c.reexpresion && texto("me", "Dólares (USD)", (v) => ({ me: v }))}
-          {texto("tc", "Tasa (Bs por dólar)", (v) => ({ tc: v }))}
-          {c.reexpresion && <p className="hint frm-todo">Solo reexpresión: cambia el valor en Bs de la caja y sus dólares quedan igual. La otra línea va a una cuenta de ingreso o gasto.</p>}
+          {texto("me", "Dólares (USD)", (v) => ({ me: v }))}
+          {!tasa ? <p className="hint frm-todo" role="status">Leyendo el tipo de cambio…</p>
+            : typeof tasa.valor === "number" ? <p className="hint frm-todo" role="status">Tipo de cambio del {formatearFecha(fecha)}: <b className="num">{tasaTexto(tasa.valor)}</b> Bs por dólar.</p>
+            : (
+              <p className="err frm-todo" role="alert"><Icono nombre="circle-alert" /><span>
+                {tasa.valor === null
+                  ? <>Falta el tipo de cambio del {formatearFecha(fecha)}. <Link href="/configuracion/cambio" className="enlace">Registrar la tasa</Link></>
+                  : <>No se pudo leer el tipo de cambio. <button type="button" className="enlace" onClick={reintentarTasa}>Volver a leer</button></>}
+              </span></p>
+            )}
         </>
       )}
       {c?.persona && (

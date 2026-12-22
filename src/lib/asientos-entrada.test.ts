@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { asientoVacio, leerLineas, LINEA_VACIA, ponerLineas, totales, validarAsiento, type CuentaOpcion, type Linea } from "./asientos-entrada.ts";
 
 const HOY = "2026-06-15";
-const c = (codigo: string, mas: Partial<CuentaOpcion> = {}): CuentaOpcion => ({ codigo, nombre: codigo, clase: "activo", moneda: "BOB", persona: false, reexpresion: false, ...mas });
-const CUENTAS = [c("15"), c("21", { clase: "pasivo" }), c("51", { clase: "gasto" }), c("22", { persona: true }), c("13", { moneda: "USD", reexpresion: true })];
+const c = (codigo: string, mas: Partial<CuentaOpcion> = {}): CuentaOpcion => ({ codigo, nombre: codigo, clase: "activo", moneda: "BOB", persona: false, ...mas });
+const CUENTAS = [c("15"), c("21", { clase: "pasivo" }), c("51", { clase: "gasto" }), c("22", { persona: true }), c("13", { moneda: "USD" })];
 const l = (mas: Partial<Linea>): Linea => ({ ...LINEA_VACIA, ...mas });
 const de = (lineas: Linea[], mas = {}) => ({ fecha: HOY, glosa: "  Devengo   de junio ", respaldo: "Acta 4", lineas: ponerLineas(lineas), ...mas });
 const BIEN = [l({ cuenta: "51", debe: "100,50", fondo: "ADM" }), l({ cuenta: "21", haber: "100.50" })];
@@ -42,14 +42,14 @@ test("líneas: forma, lados, fondo, persona y cuadre", () => {
   assert.equal(campo(de([BIEN[0], l({ cuenta: "21", haber: "100,49" })])), "lineas");
 });
 
-test("dólares: la reexpresión lleva 0 dólares y la tasa", () => {
+test("dólares: importe en dólares (puede ser 0) y la tasa del día; sin tasa, «sin_tasa»", () => {
   const usd = (mas: Partial<Linea>) => [l({ cuenta: "13", debe: "100", me: "0", tc: "11", ...mas }), l({ cuenta: "21", haber: "100" })];
   const v = validarAsiento(de(usd({})), HOY, CUENTAS);
   assert.ok(v.ok);
   assert.deepEqual((v.datos.lineas as unknown[])[0], { cuenta: "13", debe: 100, importe_me: 0, tc: 11 });
   assert.equal(campo(de(usd({ me: "" }))), "l0-me");
-  assert.equal(campo(de(usd({ tc: "" }))), "l0-tc");
-  assert.equal(campo(de(usd({ tc: "0" }))), "l0-tc");
+  assert.equal(campo(de(usd({ tc: "" }))), "sin_tasa");
+  assert.equal(campo(de(usd({ tc: "0" }))), "sin_tasa");
 });
 
 test("sin catálogo (servidor) se revisa la forma y decide la base", () => {

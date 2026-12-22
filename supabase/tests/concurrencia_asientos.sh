@@ -7,6 +7,7 @@
 #  (d) doble envío con la misma clave: un solo asiento y las dos respuestas iguales
 #  (e) dos anulaciones a la vez: pasa una
 #  (f) registrar mientras se cobra (y al revés): pasan los dos, sin deadlock
+#  (g) registrar contra el cierre del día, en los dos órdenes: uno espera al otro en el candado del cierre, sin deadlock
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=dddddddd-0000-0000-0000-0000000000e1
@@ -191,6 +192,33 @@ wait
 comprobar "(f2) asiento primero: pasan los dos" "ok ok" "$(dos j)"
 sin_deadlock "(f2)" j
 comprobar "(f) los números de asiento no se repiten" 0 "$(q -c "select count(*) from (select 1 from app.asiento where org_id='$ORG' group by extract(year from fecha), numero having count(*) > 1) x")"
+
+# ---------------------------------------------------------------- (g) contra el cierre del día
+# precierre_dia y cerrar_dia llegan con la migración del cierre del día: aquí se toman sus mismos candados en su mismo orden (app.bloquear_cierre,
+# exclusivo, y después el del plan compartido de app.bloquear_plan_compartido). Los casos con las funciones reales se agregan al integrar.
+CIERRE="hashtextextended('cierre:$ORG', 0)"
+cierre_dia() { echo "begin; select pg_advisory_xact_lock($CIERRE) /* $1 */; select pg_sleep(${2:-0}); select pg_advisory_xact_lock_shared(hashtextextended('plan_cuentas:$ORG', 0)); commit;"; }
+espera_cierre() {
+  for _ in $(seq 1 30); do
+    [ "$(q -c "select count(*) from pg_locks where locktype = 'advisory' and not granted and ((classid::bigint << 32) | objid::bigint) = $CIERRE")" -gt 0 ] && return 0
+    sleep 0.1
+  done
+  return 1
+}
+sesion k1 "$(cierre_dia dia-k 3)"
+esperar_sleep "dia-k"
+sesion k2 "$(registrar k-2 "$HOY" 15 21)"
+espera_cierre && ok "(g1) el asiento espera al cierre del día" || fallo "(g1) el asiento no esperó al cierre del día"
+wait
+comprobar "(g1) pasan los dos" "ok ok" "$(dos k)"
+sin_deadlock "(g1)" k
+sesion l1 "$(registrar l-1 "$HOY" 15 21 3)"
+esperar_sleep "l-1"
+sesion l2 "$(cierre_dia dia-l)"
+espera_cierre && ok "(g2) el cierre del día espera al asiento en su primer candado" || fallo "(g2) el cierre del día no esperó en su primer candado"
+wait
+comprobar "(g2) pasan los dos" "ok ok" "$(dos l)"
+sin_deadlock "(g2)" l
 
 # ---------------------------------------------------------------- final
 comprobar "(final) caja = mayor" "$(q -c "select coalesce(sum(total), 0) from app.operacion where org_id='$ORG'")" \

@@ -68,6 +68,18 @@ export async function releerOpciones(): Promise<{ ok: true; opciones: Opciones }
   }
 }
 
+// La tasa contable registrada de una fecha; null = falta registrarla.
+export async function releerTasa(fecha: string): Promise<{ ok: true; valor: number | null } | { ok: false }> {
+  const r = await rol();
+  if ((r !== "CON" && r !== "ADM") || typeof fecha !== "string" || !fechaReal(fecha)) return { ok: false };
+  const { data, error } = await (await crearCliente()).rpc("tipo_cambio_del_dia", { p_fecha: fecha });
+  if (error) {
+    console.error(`tipo_cambio_del_dia: ${error.code ?? ""} ${error.message}`);
+    return { ok: false };
+  }
+  return { ok: true, valor: (data as { valor: number | null }).valor };
+}
+
 export async function releerAsientos(mes: string): Promise<{ ok: true; asientos: AsientoLista[] } | { ok: false }> {
   const r = await rol();
   if ((r !== "CON" && r !== "ADM") || typeof mes !== "string" || !fechaReal(`${mes}-01`)) return { ok: false };

@@ -70,6 +70,7 @@ export function Meses({ rol, inicial }: { rol: Rol; inicial: Cierre }) {
               <span className="cie-mes">{nombreMes(m.fecha_inicio)}{m.fecha_inicio <= cierre.hoy && cierre.hoy <= m.fecha_fin && <small>mes en curso</small>}</span>
               <span className={ESTADOS[m.estado].clase}>{ESTADOS[m.estado].texto}</span>
               <span className="cie-falta">
+                {m.fecha_inicio > cierre.hoy && <span className="hint">Todavía no empieza.</span>}
                 {m.pendientes > 0 && (
                   <>
                     <Icono nombre="triangle-alert" />
@@ -80,8 +81,8 @@ export function Meses({ rol, inicial }: { rol: Rol; inicial: Cierre }) {
                 )}
               </span>
               <span className="cie-acciones">
-                {m.estado === "abierto" && boton(m, "en_revision")}
-                {m.estado === "en_revision" && <>{m.pendientes === 0 && boton(m, "cerrado")}{boton(m, "abierto")}</>}
+                {m.estado === "abierto" && m.fecha_inicio <= cierre.hoy && boton(m, "en_revision")}
+                {m.estado === "en_revision" && <>{m.pendientes === 0 && m.fecha_inicio <= cierre.hoy && boton(m, "cerrado")}{boton(m, "abierto")}</>}
                 {m.estado === "cerrado" && (rol === "ADM" ? boton(m, "abierto") : <span className="hint">Lo reabre el administrador.</span>)}
               </span>
             </li>
@@ -154,6 +155,9 @@ function Contenido({ cambio, hoy, alCerrar, ocupadoRef }: { cambio: Cambio; hoy:
       )}
       {a === "en_revision" && mes.pendientes > 0 && (
         <p className="eg-aviso"><Icono nombre="triangle-alert" /><span>Tiene operaciones sin asiento: en revisión no se pueden contabilizar ni cerrar.</span></p>
+      )}
+      {a === "cerrado" && mes.sin_cerrar_antes > 0 && mes.sin_cerrar_desde && (
+        <p className="eg-aviso"><Icono nombre="triangle-alert" /><span>{mes.sin_cerrar_antes === 1 ? "Queda 1 mes anterior sin cerrar" : `Quedan ${mes.sin_cerrar_antes} meses anteriores sin cerrar`} (el más antiguo, {nombreMes(mes.sin_cerrar_desde).toLowerCase()}). Se puede cerrar este igual.</span></p>
       )}
       {a === "cerrado" && <p className="hint">Después solo el administrador puede reabrirlo, con motivo.</p>}
       {reabrir && (

@@ -1,5 +1,5 @@
 begin;
-select plan(120);
+select plan(125);
 
 -- CTB-04: asiento manual (docs/plan-asiento-manual.md). Las cuentas son las del plan modelo y los casos, los de docs/plan-cuentas-modelo/asientos_guia.csv.
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre. Los meses cerrados son de 2025, siempre pasados.
@@ -132,6 +132,8 @@ from app.plan_cuentas p cross join (values
 order by p.org_id, length(v.codigo), v.codigo;
 
 select public.guardar_centro_costo('ADM', 'Administración', '2025-01-01');
+-- Tasa contable de hoy; ayer queda sin registrar a propósito.
+select public.guardar_tipo_cambio(pg_temp.hoy(), 11, 'BCB', 'comunicado de prueba');
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'EG', 'RC', 'CB']) s;
 select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '1110101');
 select public.guardar_caja('IUS', 'Caja USD', 'ingresos', 'USD', '1110104');
@@ -236,7 +238,7 @@ insert into guia values
   ('provision_beneficio_100', 1, '6110105', 100, null),
   ('provision_beneficio_100', 2, '2130102', null, 100);
 grant all on guia to authenticated;
--- Lo que la pantalla agrega a cada línea: fondo en ingresos y gastos, persona donde la cuenta la exige, 0 dólares al reexpresar.
+-- Lo que la pantalla agrega a cada línea: fondo en ingresos y gastos, persona donde la cuenta la exige; en dólares, 0 dólares y la tasa del día.
 create function pg_temp.caso(p_caso text) returns jsonb language sql security definer as $$
   select pg_temp.d(jsonb_agg(pg_temp.l(g.cuenta, g.debe, g.haber,
     jsonb_strip_nulls(jsonb_build_object(
@@ -254,10 +256,25 @@ select public.cambiar_estado_cuenta(c.id, true, 'la usa la guía') from app.cuen
 select pg_temp.con();
 
 select is(pg_temp.intento(pg_temp.caso(c)), 'ok', 'guía: ' || c)
-from (select distinct caso as c from guia order by 1) x;
-select is(pg_temp.asientos(), 15::bigint, 'quedaron los 15 asientos de la guía');
-select is(pg_temp.mayor('1110104'), 100::numeric, 'la reexpresión sube los Bs de la caja en dólares');
-select is(pg_temp.cuadre(), '', 'caja = mayor después de los casos de la guía (la reexpresión no mueve dólares)');
+from (select distinct caso as c from guia where caso <> 'ajuste_caja_usd_100' order by 1) x;
+-- La diferencia de cambio de la caja la hará FX-02 junto con la del ahorro y las deudas: a mano no se toca ninguna caja, tampoco con 0 dólares.
+select matches(pg_temp.intento(pg_temp.caso('ajuste_caja_usd_100')), '^P0001: línea 1: la cuenta 1110104 es de caja o banco', 'guía: reexpresar la caja en dólares se rechaza');
+select is(pg_temp.asientos(), 14::bigint, 'quedaron los otros 14 asientos de la guía');
+select is(pg_temp.mayor('1110104'), 0::numeric, 'la caja en dólares no se movió');
+select is(pg_temp.cuadre(), '', 'caja = mayor después de los casos de la guía');
+-- El cierre del día toma «cierre» y después el plan: registrar los toma en el mismo orden.
+select ok(exists (select 1 from pg_locks l where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.mode = 'ShareLock' and l.granted
+  and ((l.classid::bigint << 32) | l.objid::bigint) = hashtextextended('cierre:aaaaaaaa-0000-0000-0000-000000000001', 0)),
+  'registrar toma, compartido, el candado del cierre del día');
+
+-- ============================================================ tipo de cambio: el registrado del día, no uno escrito a mano
+create function pg_temp.usd(p_tc numeric, p_fecha date default null) returns jsonb language sql as $$
+  select pg_temp.d(jsonb_build_array(pg_temp.l('6310202', 10 * p_tc, null, '{"fondo":"ADM"}'),
+    pg_temp.l('2120105', null, 10 * p_tc, jsonb_build_object('importe_me', 10, 'tc', p_tc, 'persona_id', pg_temp.p('juan')))), p_fecha) $$;
+select matches(pg_temp.intento(pg_temp.usd(12)), '^P0001: línea 2: el tipo de cambio registrado del .* es 11: el asiento lleva ese', 'otra tasa: rechaza');
+select matches(pg_temp.intento(pg_temp.usd(11, pg_temp.hoy() - 1)), '^P0001: Falta el tipo de cambio del', 'sin tasa registrada ese día: rechaza');
+select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1130101', 10, null),
+  pg_temp.l('2120105', null, 10, jsonb_build_object('persona_id', pg_temp.p('juan')))))), '^P0001: línea 2: el tipo de cambio registrado', 'línea en dólares sin tasa: rechaza');
 
 -- ============================================================ lo que un asiento manual no toca
 select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1110101', 10, null), pg_temp.l('2130201', null, 10)))),
@@ -266,15 +283,11 @@ select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('2130201', 
   '^P0001: línea 2: la cuenta 1110301 es de caja o banco', 'banco: rechaza');
 select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1110104', 100, null, '{"importe_me":10,"tc":10}'),
   pg_temp.l('4210202', null, 100, '{"fondo":"ADM"}')))), '^P0001: línea 1: la cuenta 1110104 es de caja o banco', 'caja en dólares moviendo dólares: rechaza');
-select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1110104', 100, null, '{"importe_me":0,"tc":11}'), pg_temp.l('2130201', null, 100)))),
-  '^P0001: la reexpresión de una caja en dólares', 'la reexpresión no va contra una cuenta de balance');
-select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1110104', 100, null, '{"importe_me":0,"tc":11}'),
-  pg_temp.l('1110104', null, 100, '{"importe_me":0,"tc":10}')))), '^P0001: la reexpresión de una caja en dólares', 'ni una caja contra otra');
 select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1120101', 10, null, jsonb_build_object('persona_id', pg_temp.p('juan'))), pg_temp.l('2130201', null, 10)))),
   '^P0001: línea 1: la cuenta 1120101 lleva el saldo por deuda', 'cuenta de deudas: rechaza');
 select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('2130201', 10, null), pg_temp.l('2140101', null, 10, jsonb_build_object('persona_id', pg_temp.p('juan')))))),
   '^P0001: línea 2: la cuenta 2140101 es del ahorro', 'el ahorro de un socio: rechaza');
-select is(pg_temp.asientos(), 15::bigint, 'los rechazos no dejaron asientos');
+select is(pg_temp.asientos(), 14::bigint, 'los rechazos no dejaron asientos');
 -- La regla de ahorro no puede apropiarse de una cuenta que ya tiene asientos manuales.
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01',
@@ -289,6 +302,13 @@ select public.guardar_regla('GAR', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"2130201","importe":"total"}]');
 select matches(pg_temp.err($$select public.guardar_concepto('GAR', 'Fondo de terceros', 'ahorro', 'RC', null, true, true)$$),
   '^P0001: la cuenta 2130201 ya tiene asientos manuales', 'ni por cambio de naturaleza del concepto');
+-- Con el cierre del día, app.bloquear_plan_compartido toma antes su candado, y este trigger corre con el concepto ya bloqueado: no pasa por ahí.
+create temp table orig as select pg_get_functiondef('app.bloquear_plan_compartido(uuid)'::regprocedure) as d;
+create or replace function app.bloquear_plan_compartido(p_org uuid) returns void language plpgsql as $f$
+begin raise exception 'pasó por bloquear_plan_compartido'; end $f$;
+select matches(pg_temp.err($$update app.concepto set naturaleza = 'ahorro' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'GAR'$$),
+  '^P0001: la cuenta 2130201 ya tiene asientos manuales', 'el trigger del ahorro toma solo el candado del plan');
+do $$ begin execute (select d from orig); end $$;
 select pg_temp.con();
 
 -- Por prefijo: también lo que cuelga de una cuenta reservada y sus agrupadoras.
@@ -348,7 +368,7 @@ select is(public.asiento_manual_por_clave('mayo'), null, 'ni se consulta');
 select pg_temp.con();
 select is(public.asiento_manual_por_clave('mayo') ->> 'asiento_id', pg_temp.id('mayo')::text, '«¿quedó registrado?»: sí');
 select is(public.asiento_manual_por_clave('nunca'), null, '«¿quedó registrado?»: no');
-select is(pg_temp.asientos(), 16::bigint, 'repetir no crea otro asiento');
+select is(pg_temp.asientos(), 15::bigint, 'repetir no crea otro asiento');
 
 -- ============================================================ roles
 select pg_temp.adm();
@@ -369,7 +389,7 @@ select is((select count(*) from app.asiento_manual), 0::bigint, 'RLS: AUX no lee
 select pg_temp.conb();
 select is((select count(*) from app.asiento_manual), 0::bigint, 'RLS: ni CON de otra organización');
 select pg_temp.con();
-select is((select count(*) from app.asiento_manual), 16::bigint, 'RLS: CON lee los suyos');
+select is((select count(*) from app.asiento_manual), 15::bigint, 'RLS: CON lee los suyos');
 select throws_ok($$insert into app.asiento_manual select * from app.asiento_manual$$, '42501', null, 'y no escribe');
 reset role;
 select throws_ok($$update app.asiento_manual set respaldo = 'otro'$$, null, null, 'no se edita');
@@ -378,9 +398,7 @@ select throws_ok($$delete from app.asiento_manual$$, null, null, 'ni se borra');
 -- ============================================================ opciones del formulario
 select pg_temp.con();
 select is((select string_agg(x ->> 'codigo', ' ') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x
-           where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1120101', '1130101')), '1110104 1130101', 'no ofrece caja en Bs, banco ni deudas');
-select is((select x ->> 'reexpresion' from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x where x ->> 'codigo' = '1110104'), 'true',
-  'la caja en dólares va marcada como reexpresión');
+           where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1120101', '1130101')), '1130101', 'no ofrece caja (tampoco en dólares), banco ni deudas');
 
 -- ============================================================ anular
 select pg_temp.con();
@@ -407,11 +425,6 @@ select matches(pg_temp.err(format($$select public.anular_asiento_manual(%L, 'err
   (select r.id from app.asiento r where r.revierte_a = pg_temp.id('ayer')))), '^P0002: asiento manual no encontrado', 'la anulación no se anula');
 select is((select x -> 'anulacion' ->> 'glosa' from jsonb_array_elements(public.asientos_manuales()) x where x ->> 'id' = pg_temp.id('hoy')::text),
   'Anulación: error de carga', 'la lista muestra la anulación y su motivo');
--- La reexpresión de la caja en dólares también se anula.
-select lives_ok(format($$select public.anular_asiento_manual(%L, 'tasa equivocada')$$,
-  (select a.id from app.asiento a where a.glosa = 'ajuste_caja_usd_100')), 'se anula la reexpresión');
-select pg_temp.flush();
-select is(pg_temp.mayor('1110104'), 0::numeric, 'la caja en dólares vuelve a su valor en Bs');
 -- Con el mes de hoy sin abrir no se anula (la anulación lleva fecha de hoy).
 select public.cambiar_estado_periodo(id, 'en_revision') from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin;
 select matches(pg_temp.err(format($$select public.anular_asiento_manual(%L, 'error de carga')$$, pg_temp.id('mayo'))),
@@ -446,6 +459,26 @@ select matches(pg_temp.err($$select public.periodos_cierre()$$), '^42501: ', 'AU
 select pg_temp.conb();
 select is(pg_temp.mes(public.periodos_cierre()) ->> 'pendientes', '0', 'otra organización no ve las pendientes de A');
 select is(has_function_privilege('anon', 'public.periodos_cierre(int)', 'execute'), false, 'anon no ejecuta periodos_cierre');
+
+-- Los meses anteriores sin cerrar, para avisar al cerrar (marzo y mayo de 2025 están cerrados; enero, febrero y abril no).
+select pg_temp.con();
+select is((select (x ->> 'sin_cerrar_antes') || ' desde ' || (x ->> 'sin_cerrar_desde') from pg_temp.mes(public.periodos_cierre(2025), '2025-06-15') x),
+  '3 desde 2025-01-01', 'cuántos meses anteriores siguen sin cerrar');
+-- Un mes que no empezó no se manda a revisión ni se cierra.
+create temp table futuro as select id from app.periodo
+  where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha_inicio > pg_temp.hoy() order by fecha_inicio limit 1;
+select matches(pg_temp.err(format($$select public.cambiar_estado_periodo(%L, 'en_revision')$$, (select id from futuro))),
+  '^P0001: Ese mes todavía no empezó', 'un mes futuro no pasa a revisión');
+select matches(pg_temp.err(format($$update app.periodo set estado = 'cerrado' where id = %L$$, (select id from futuro))),
+  '^P0001: Ese mes todavía no empezó', 'ni se cierra');
+-- La gestión de hoy sale en la lista aunque no esté abierta (un 1 de enero hay que poder llegar a diciembre).
+insert into auth.users (id, email) values ('c0000000-0000-0000-0000-00000000000a', 'adm-c@test.local');
+insert into app.org (id, nombre) values ('cccccccc-0000-0000-0000-000000000001', 'Org C');
+insert into app.usuario_rol (org_id, user_id, rol) values ('cccccccc-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-00000000000a', 'ADM');
+select pg_temp.como('c0000000-0000-0000-0000-00000000000a');
+select public.abrir_gestion(2020);
+select is(public.periodos_cierre() -> 'anios', jsonb_build_array(2020, extract(year from pg_temp.hoy())::int), 'los años: las gestiones abiertas y la de hoy');
+select is(public.periodos_cierre() -> 'periodos', '[]'::jsonb, 'la de hoy sin abrir: sin meses');
 
 select * from finish();
 rollback;

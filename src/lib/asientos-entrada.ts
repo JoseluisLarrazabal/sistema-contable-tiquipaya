@@ -1,6 +1,7 @@
 import { aBs, parsearMonto } from "./dinero.ts";
 import { s } from "./egresos-entrada.ts";
 import { fechaReal } from "./fechas.ts";
+import { formatearFecha } from "./buscar.ts";
 import { tasaMillonesimas, texto, type Invalido } from "./obligaciones-entrada.ts";
 import { UUID } from "./socios-entrada.ts";
 
@@ -10,7 +11,7 @@ import { UUID } from "./socios-entrada.ts";
 // me = dólares; personaNombre solo sirve para mostrar un envío restaurado.
 export type Linea = { cuenta: string; debe: string; haber: string; me: string; tc: string; fondo: string; persona: string; personaNombre: string };
 export const LINEA_VACIA: Linea = { cuenta: "", debe: "", haber: "", me: "", tc: "", fondo: "", persona: "", personaNombre: "" };
-export type CuentaOpcion = { codigo: string; nombre: string; clase: string; moneda: string; persona: boolean; reexpresion: boolean };
+export type CuentaOpcion = { codigo: string; nombre: string; clase: string; moneda: string; persona: boolean };
 
 export type EntradaAsiento = { fecha: string; glosa: string; respaldo: string; lineas: string };
 export const MAX_LINEAS = 100;
@@ -78,7 +79,8 @@ export function validarAsiento(e: EntradaAsiento, hoy: string, cuentas?: CuentaO
       const me = l.me === "0" ? 0 : parsearMonto(l.me);
       if (me === null) return falta("me", "escribe los dólares de la línea.");
       const tc = tasaMillonesimas(l.tc);
-      if (tc === null || tc <= 0 || tc > 1_000_000_000) return falta("tc", "escribe la tasa en Bs por dólar, como 6,96.");
+      // La pantalla pone la tasa registrada de la fecha; «sin_tasa» hace que junto al mensaje vaya el enlace para registrarla.
+      if (tc === null) return mal("sin_tasa", `Línea ${n}: falta el tipo de cambio del ${formatearFecha(fecha)}.`);
       x.importe_me = aBs(me);
       x.tc = tc / 1_000_000;
     }
