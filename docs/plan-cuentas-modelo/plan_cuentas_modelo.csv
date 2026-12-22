@@ -226,7 +226,7 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 412,Aportes y multas,acreedora,ingreso,false,false,BOB,,41,3,true
 41201,Cuotas y aportes propios,acreedora,ingreso,false,false,BOB,,412,4,true
 4120101,Cuota sindical,acreedora,ingreso,true,false,BOB,Aportes y multas,41201,5,true
-4120102,Aportes de líneas,acreedora,ingreso,true,false,BOB,Aportes y multas,41201,5,true
+4120102,Aportes de líneas,acreedora,ingreso,true,false,BOB,Aportes y multas,41201,5,false
 4120103,Pro-Canastón adicional,acreedora,ingreso,true,false,BOB,Aportes y multas,41201,5,true
 4120104,Pro-Canastón Radiomóvil,acreedora,ingreso,true,false,BOB,Aportes y multas,41201,5,true
 4120105,Aportes propios para otros fines,acreedora,ingreso,true,false,BOB,Aportes y multas,41201,5,false
