@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { Icono } from "@/components/icono";
@@ -28,7 +29,7 @@ function manejar(nombre: string, e: { code?: string; message: string } | null) {
 }
 
 async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arqueo">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const sp = await searchParams;
   const pedida = Array.isArray(sp.caja) ? sp.caja[0] : sp.caja;
   const supabase = await crearCliente();
@@ -61,7 +62,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
               </li>
             ))}
           </ul>
-          <Arqueo key={elegida.caja_id} usuario={ctx.userId} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
+          <Arqueo key={elegida.caja_id} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
         </>
       )}
     </section>

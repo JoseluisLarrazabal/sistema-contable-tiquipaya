@@ -15,12 +15,12 @@ export default function Page() {
 }
 
 async function Pantalla() {
-  await exigirRol("AUX", "CON", "ADM");
+  const ctx = await exigirRol("AUX", "VEN", "CON", "ADM");
   return (
     <section className="view fr" aria-labelledby="titulo">
       <p className="migas"><Link href="/cobrar">Cobrar</Link></p>
       <h1 id="titulo" className="h1-soc">Frecuencias pendientes de la semana</h1>
-      <Lista />
+      <Lista puedeCobrar={ctx.rol !== "VEN"} />
     </section>
   );
 }

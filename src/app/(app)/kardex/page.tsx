@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
@@ -26,7 +27,7 @@ export default function Page({ searchParams }: PageProps<"/kardex">) {
 }
 
 async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const hoy = hoyIso();
   const e = leerEntrada(await searchParams, hoy);
   const supabase = await crearCliente();

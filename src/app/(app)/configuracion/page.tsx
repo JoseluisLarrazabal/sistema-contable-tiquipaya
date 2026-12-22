@@ -1,3 +1,4 @@
+import { escribe, LECTURA } from "@/lib/menu";
 import Link from "next/link";
 import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
@@ -9,9 +10,6 @@ export const metadata = { title: "Configuración" };
 // Pantallas ya construidas; el resto de la lista se completa en las entregas siguientes.
 const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas", "/configuracion/plan", "/configuracion/usuarios", "/configuracion/conceptos", "/configuracion/traspasos", "/configuracion/deudas"]);
 
-// Solo ADM fija el número inicial de las series (lo exige la base) y administra usuarios: CON no entra a esas pantallas.
-const SOLO_ADM = new Set(["/configuracion/series", "/configuracion/usuarios"]);
-
 export default function Page() {
   return (
     <Suspense fallback={null}>
@@ -21,7 +19,8 @@ export default function Page() {
 }
 
 async function Lista() {
-  const { rol } = await exigirRol("CON", "ADM");
+  const { rol } = await exigirRol(...LECTURA);
+  const edita = escribe(rol);
   // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas.
   const items = (await estado()).map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
   const hechos = items.filter((i) => i.ok && !i.aviso).length;
@@ -36,7 +35,7 @@ async function Lista() {
           : avisos.length ? `Ya se puede cobrar, pero hay ${avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`} por revisar: ${avisos.map((a) => a.titulo).join("; ")}.`
           : "El sistema está listo para cobrar."}
       </p>
-      {completo && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
+      {completo && rol !== "FIS" && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
       <ol className="cfg-lista">
         {items.map((i) => (
           <li key={i.clave} className="cfg-item">
@@ -48,8 +47,8 @@ async function Lista() {
               <span className="hint">{i.detalle}</span>
             </div>
             {!CON_PANTALLA.has(i.ruta) ? <span className="hint">Próxima entrega</span>
-              : SOLO_ADM.has(i.ruta) && rol !== "ADM" && (!i.ok || i.ruta === "/configuracion/usuarios") ? <span className="hint">Lo configura administración</span>
-              : i.ok ? <Link href={i.ruta} className="cfg-rev">Revisar</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
+              : i.ruta === "/configuracion/usuarios" && rol !== "ADM" ? <span className="hint">Lo configura administración</span>
+              : i.ok || !edita ? <Link href={i.ruta} className="cfg-rev">{edita ? "Revisar" : "Ver"}</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
           </li>
         ))}
       </ol>

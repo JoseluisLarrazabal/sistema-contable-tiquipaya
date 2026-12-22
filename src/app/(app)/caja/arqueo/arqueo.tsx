@@ -19,7 +19,7 @@ const fecha = (f: string) => f.split("-").reverse().join("/");
 const cents = (v: number | string) => aCentavos(Number(v));
 const nombreCorte = (c: number, mon: string) => `${moneda(mon)} ${formatearMonto(aCentavos(c))}`;
 
-export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: Datos; historial: Historial[] }) {
+export function Arqueo({ usuario, soloLectura, datos, historial }: { usuario: string; soloLectura: boolean; datos: Datos; historial: Historial[] }) {
   const mon = datos.caja.moneda;
   const [conteo, setConteo] = useState<Conteo | null>(datos.pendiente); // conteo guardado en pantalla (pendiente, o el que se acaba de cerrar)
   const [cant, setCant] = useState<string[]>(() => datos.cortes.map(() => ""));
@@ -115,8 +115,8 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
 
   const u = datos.ultimo;
   return (
-    <div className="arq">
-      <div className="arq-izq">
+    <div className={soloLectura ? "arq arq-lectura" : "arq"}>
+      {!soloLectura && <div className="arq-izq">
         <div className="sec-head"><h2 id="arq-cont" className="sec">{conteo ? "Conteo guardado" : `Contar ${datos.caja.nombre}`}</h2>
           {u && !conteo && <span className="hint">Último arqueo cerrado: {fecha(u.fecha)} {u.hora}</span>}</div>
         {datos.precierre && (
@@ -159,7 +159,7 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
           </form>
         )}
         {conteo && <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>}
-      </div>
+      </div>}
 
       <div className="arq-der">
         <div className="sec-head"><h2 id="arq-hist" className="sec">Arqueos anteriores</h2></div>

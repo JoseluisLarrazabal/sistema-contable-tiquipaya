@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import writeExcelFile from "write-excel-file/node";
+import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { leerEntrada, mensajeLibro } from "@/lib/libros";
@@ -11,11 +12,11 @@ const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 const sinCache = { "Cache-Control": "no-store" };
 const texto = (mensaje: string, status: number) => new Response(mensaje, { status, headers: { "Content-Type": "text/plain; charset=utf-8", ...sinCache } });
 
-// Descarga de un libro en .xlsx. Mismo control que la página: sesión, rol CON o ADM y periodo válido; la base vuelve a exigir el rol.
+// Descarga de un libro en .xlsx. Mismo control que la página: sesión, rol de lectura y periodo válido; la base vuelve a exigir el rol.
 export async function GET(request: NextRequest) {
   const ctx = await obtenerContexto();
   if (ctx.tipo === "anonimo") return texto("Inicia sesión para descargar el libro.", 401);
-  if (ctx.tipo === "sin_acceso" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return texto("Tu rol no tiene acceso a los libros.", 403);
+  if (ctx.tipo === "sin_acceso" || !LECTURA.includes(ctx.rol)) return texto("Tu rol no tiene acceso a los libros.", 403);
 
   const e = leerEntrada(Object.fromEntries(request.nextUrl.searchParams), hoyIso());
   if (!e.periodo.ok) return texto(e.periodo.mensaje, 400);

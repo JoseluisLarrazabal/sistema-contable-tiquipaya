@@ -5,7 +5,7 @@ import { ROLES, type Rol as CodigoRol } from "@/lib/menu";
 import { hoyIso } from "@/lib/fechas";
 import { hayClaveServicio } from "@/lib/supabase/admin";
 import { exigirRol } from "@/lib/sesion";
-import { ROLES_USUARIO } from "@/lib/usuarios-entrada";
+import { PUEDE_ROL, ROLES_USUARIO } from "@/lib/usuarios-entrada";
 import { usuarios } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 import { cambiarRol, crearUsuario, desactivarUsuario, restablecerClave } from "./acciones";
@@ -49,6 +49,8 @@ async function Usuarios() {
           Avisa a soporte. Cambiar roles y desactivar usuarios sí funciona.
         </p>
       )}
+      <h2 className="sec">Qué puede cada rol</h2>
+      <ul className="cfg-detalle">{Object.entries(ROLES_USUARIO).map(([c, n]) => <li key={c}><b>{n} ({c}).</b> {PUEDE_ROL[c]}</li>)}</ul>
       <h2 className="sec">Usuarios de la organización</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay usuarios.</p> : (
         <Tabla etiqueta="Usuarios de la organización">

@@ -1,3 +1,4 @@
+import { escribe, type Rol } from "@/lib/menu";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
@@ -22,7 +23,8 @@ const ESTADO = (p: Plan) =>
   : p.estado === "futuro" ? `Futuro: rige desde ${formatearFecha(p.vigente_desde!)}`
   : `Reemplazado (desde ${formatearFecha(p.vigente_desde!)})`;
 
-async function PlanDeCuentas() {
+async function PlanDeCuentas(rol: Rol) {
+  const edita = escribe(rol);
   const [lista, sinAsiento] = await Promise.all([planes(), cobrosSinAsiento()]);
   const vigente = lista.find((p) => p.estado === "vigente");
   const borradores = lista.filter((p) => p.estado === "borrador");
@@ -44,44 +46,48 @@ async function PlanDeCuentas() {
               Hay <b>{sinAsiento.total}</b> cobros u operaciones registrados cuyo asiento contable está pendiente. Mientras sigan así, el periodo no se puede cerrar.
             </span></p>
             <ul className="cfg-detalle">{sinAsiento.motivos.map((m) => <li key={m.motivo ?? "-"}>{m.n} · {m.motivo ?? "Todavía no se intentó contabilizar."}</li>)}</ul>
-            <FormAccion accion={contabilizarPendientes} boton="Contabilizar pendientes" aviso />
+            {edita && <FormAccion accion={contabilizarPendientes} boton="Contabilizar pendientes" aviso />}
           </div>
         </>
       )}
-      <h2 className="sec">1. Crear un plan en borrador</h2>
-      <div className="caja">
-        <FormAccion accion={crearPlan} boton="Crear borrador">
-          <Campo id="plan-cod" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} ayuda="Por ejemplo v1. Letras, números, guion." />
-          <Campo id="plan-nom" name="nombre" etiqueta="Nombre" required maxLength={80} />
-        </FormAccion>
-      </div>
-      <h2 className="sec">2. Importar sus cuentas</h2>
-      <div className="caja">
-        <p className="hint">
-          Archivo CSV con las mismas columnas que la plantilla (el orden no importa); separador coma o punto y coma. Primero se revisa (no guarda nada) y después se aplica.{" "}
-          <a href="/configuracion/plan/plantilla" download>Descargar plantilla con cuentas de ejemplo</a>
-        </p>
-        <ImportarPlan borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.cuentas} cuentas)`, cuentas: p.cuentas, huella: p.huella }))} />
-      </div>
-      <h2 className="sec">3. Activar</h2>
-      <div className="caja">
-        <FormAccion accion={activarPlan} boton="Activar plan">
-          <CamposActivar borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.imputables} de movimiento)`, huella: p.huella }))} desdeInicial={mes} />
-        </FormAccion>
-      </div>
-      {ultimo && (
+      {edita && (
         <>
-          <h2 className="sec">4. Volver a borrador</h2>
+          <h2 className="sec">1. Crear un plan en borrador</h2>
           <div className="caja">
-            <p className="hint">Si activaste un plan por error, el último plan activo puede volver a borrador (la base lo impide si ya hay asientos con él). Queda registrado con su motivo. Si era el único plan vigente, los cobros siguen registrándose, pero su asiento queda pendiente hasta activar otro.</p>
-            <FormAccion accion={desactivarPlan} boton="Volver a borrador" aviso>
-              <input type="hidden" name="plan" value={ultimo.id} />
-              <Campo id="plan-motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={`Plan ${ultimo.codigo} · ${ultimo.nombre}, ${ESTADO(ultimo).toLowerCase()}.`} />
-              <div className="field cfg-confirma">
-                <label><input type="checkbox" name="confirmo" value={ultimo.id} required /><span>Confirmo: volver {ultimo.codigo} a borrador.</span></label>
-              </div>
+            <FormAccion accion={crearPlan} boton="Crear borrador">
+              <Campo id="plan-cod" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} ayuda="Por ejemplo v1. Letras, números, guion." />
+              <Campo id="plan-nom" name="nombre" etiqueta="Nombre" required maxLength={80} />
             </FormAccion>
           </div>
+          <h2 className="sec">2. Importar sus cuentas</h2>
+          <div className="caja">
+            <p className="hint">
+              Archivo CSV con las mismas columnas que la plantilla (el orden no importa); separador coma o punto y coma. Primero se revisa (no guarda nada) y después se aplica.{" "}
+              <a href="/configuracion/plan/plantilla" download>Descargar plantilla con cuentas de ejemplo</a>
+            </p>
+            <ImportarPlan borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.cuentas} cuentas)`, cuentas: p.cuentas, huella: p.huella }))} />
+          </div>
+          <h2 className="sec">3. Activar</h2>
+          <div className="caja">
+            <FormAccion accion={activarPlan} boton="Activar plan">
+              <CamposActivar borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.imputables} de movimiento)`, huella: p.huella }))} desdeInicial={mes} />
+            </FormAccion>
+          </div>
+          {ultimo && (
+            <>
+              <h2 className="sec">4. Volver a borrador</h2>
+              <div className="caja">
+                <p className="hint">Si activaste un plan por error, el último plan activo puede volver a borrador (la base lo impide si ya hay asientos con él). Queda registrado con su motivo. Si era el único plan vigente, los cobros siguen registrándose, pero su asiento queda pendiente hasta activar otro.</p>
+                <FormAccion accion={desactivarPlan} boton="Volver a borrador" aviso>
+                  <input type="hidden" name="plan" value={ultimo.id} />
+                  <Campo id="plan-motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={`Plan ${ultimo.codigo} · ${ultimo.nombre}, ${ESTADO(ultimo).toLowerCase()}.`} />
+                  <div className="field cfg-confirma">
+                    <label><input type="checkbox" name="confirmo" value={ultimo.id} required /><span>Confirmo: volver {ultimo.codigo} a borrador.</span></label>
+                  </div>
+                </FormAccion>
+              </div>
+            </>
+          )}
         </>
       )}
       <h2 className="sec">Planes</h2>

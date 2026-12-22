@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
-import type { Rol } from "@/lib/menu";
+import { escribe, ROLES, type Rol } from "@/lib/menu";
 import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, centavos, type Concepto } from "@/lib/conceptos";
 import { formatearFecha } from "@/lib/buscar";
 import { formatearBs } from "@/lib/dinero";
@@ -20,11 +20,23 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
   const [lista, fnd] = await Promise.all([series(), fondos()]);
   const vigentes = fnd.filter((f) => f.vigente_desde <= hoy && (!f.vigente_hasta || f.vigente_hasta >= hoy));
   const opcionesSerie = lista.filter((s) => s.codigo !== "AS");
+  const edita = escribe(rol);
   return (
     <>
       <div className="caja">
         <h2 className="sec">Datos del concepto</h2>
-        {opcionesSerie.length === 0 ? (
+        {c && !edita ? (
+          <dl className="cta-datos">
+            <dt>Código</dt><dd className="num">{c.codigo}</dd>
+            <dt>Nombre</dt><dd>{c.nombre}</dd>
+            <dt>Tipo</dt><dd>{NATURALEZAS[c.naturaleza]?.etiqueta ?? c.naturaleza}</dd>
+            <dt>Serie</dt><dd>{c.serie}</dd>
+            <dt>Cómo se cobra</dt><dd>{c.importe_libre ? "Importe libre" : "Precio fijo (tarifa)"}</dd>
+            <dt>Fondo habitual</dt><dd>{c.fondo ?? "Ninguno"}</dd>
+            <dt>Quién puede cobrarlo</dt><dd>{c.roles_habilitados.map((r) => ROLES[r as Rol] ?? r).join(", ")}</dd>
+            <dt>Estado</dt><dd>{c.activo ? "Activo" : "Inactivo"}</dd>
+          </dl>
+        ) : opcionesSerie.length === 0 ? (
           <p className="hint cfg-alerta">Primero configura las <Link href="/configuracion/series">series de recibos</Link>: cada concepto numera sus recibos con una serie.</p>
         ) : (
           <FormAccion accion={guardarConcepto} boton={c ? "Guardar concepto" : "Crear concepto"}>
@@ -86,6 +98,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
 }
 
 async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: string; vigentes: { codigo: string; nombre: string }[] }) {
+  const edita = escribe(rol);
   const [precios, lineas, cuentas] = await Promise.all([tarifas(c.codigo), reglas(c.codigo), cuentasImputables()]);
   const versiones = agruparReglas(lineas);
   const regla = reglaVigente(versiones, c.naturaleza);
@@ -134,12 +147,12 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           <>
             <p>{regla ? <>Hoy {c.naturaleza === "egreso" ? "paga" : "cobra"} con la cuenta <b className="num">{cuentaDe(regla)}</b>
               {" "}({cuentas.find((x) => x.codigo === cuentaDe(regla))?.nombre ?? "cuenta que ya no está disponible"}).</> : <b className="cfg-alerta">Todavía no tiene cuenta.</b>}</p>
-            <FormCuenta
+            {edita && <FormCuenta
               accion={guardarCuenta} concepto={c.codigo} naturaleza={c.naturaleza} cuentas={opcionesCuenta} cuentaInicial={regla ? cuentaDe(regla) : null}
               personaInicial={!!regla?.lineas.some((l) => l.con_persona)} exigePersona={c.exige_persona} importeLibre={c.importe_libre} ocultas={ocultas} versiones={versiones} fondos={fondosOp} hoy={hoy} puedeRepartir={c.naturaleza !== "egreso" && !c.importe_libre}
               modoInicial={rep ? "reparto" : regla?.lineas.some((l) => l.con_fondo) ? "operacion" : "ninguno"} repartoInicial={valores(rep)}
               precios={precios.map((t) => ({ desde: t.vigente_desde, centavos: centavos(t.precio) }))}
-            />
+            />}
           </>
         )}
         {versiones.length > 0 && (
@@ -156,7 +169,7 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
       <div className="caja">
         <h2 className="sec">Uso</h2>
         <p className="hint">Algunos conceptos tienen un papel especial en la ventanilla. Solo un concepto puede tener cada uso.</p>
-        {usosPosibles.length === 0 && !c.uso ? <p className="hint">Este concepto no tiene usos disponibles: {Object.values(USOS).map((u) => `«${u.etiqueta}» pide ${u.requisito}`).join("; ")}.</p> : (
+        {!edita ? <p>{c.uso ? `Hoy es el concepto de «${USOS[c.uso]?.etiqueta ?? c.uso}».` : "Sin uso especial."}</p> : usosPosibles.length === 0 && !c.uso ? <p className="hint">Este concepto no tiene usos disponibles: {Object.values(USOS).map((u) => `«${u.etiqueta}» pide ${u.requisito}`).join("; ")}.</p> : (
           <FormAccion accion={guardarUso} boton="Guardar uso">
             <input type="hidden" name="concepto" value={c.codigo} />
             <input type="hidden" name="actual" value={c.uso ?? ""} />

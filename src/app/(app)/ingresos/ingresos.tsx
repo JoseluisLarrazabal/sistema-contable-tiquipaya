@@ -12,7 +12,7 @@ import { formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { entradaAEnviar, fondoAEnviar, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
-import type { Rol } from "@/lib/menu";
+import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
@@ -62,6 +62,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const concepto = conceptos.find((c) => c.codigo === f.concepto) ?? null;
   const editable = est.fase === "edicion" && !est.recargando;
   const aux = rol === "AUX";
+  const soloLectura = soloMira(rol);
   const [anular, setAnular] = useState<string | null>(null); // operación del ingreso que se anula
   const libre = concepto?.libre === true; // solo en un concepto de importe libre se elige el fondo; con tarifa se aplica el del concepto (lo exige el servidor)
   // Concepto con tarifa: el total se muestra, no se escribe. Se calcula mientras se edita; en cualquier otra fase vale lo que se envió (no cambia si el catálogo se relee).
@@ -314,165 +315,169 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const hechoNombre = hecho ? lista.find((r) => r.operacion_id === hecho.operacion_id) : undefined;
 
   return (
-    <div className="eg">
-      <form id="in-form" ref={formRef} className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
-        {conceptos.length === 0 && leido && <p className="err" role="alert"><Icono nombre="circle-alert" />No hay conceptos de ingreso habilitados para tu rol.</p>}
-        <fieldset className="eg-ben" disabled={!editable}>
-          <legend>Quién paga</legend>
-          <div className="eg-modo" role="radiogroup" aria-label="Cómo indicar quién paga">
-            <label><input type="radio" name="in-modo" checked={modo === "buscar"} onChange={() => { setModo("buscar"); poner({ pagador: "" }); }} />Placa o nombre</label>
-            <label><input type="radio" name="in-modo" checked={modo === "nombre"} onChange={() => { setModo("nombre"); poner({ vehiculo: "", persona: "" }); setPersona(null); buscador.current?.limpiar(); }} />Otro nombre</label>
-          </div>
-          {modo === "nombre" ? (
-            <div className="field">
-              <label htmlFor="in-pagador" className="sr">Nombre de quien paga</label>
-              <input id="in-pagador" name="pagador" className="input" autoComplete="off" maxLength={200} value={f.pagador} aria-invalid={err("pagador")} aria-describedby={desc("pagador", undefined, "in-err-pag")}
-                placeholder="Nombre de quien paga, por ejemplo un taller o un club" onChange={(e) => poner({ pagador: e.target.value })} />
-            </div>
-          ) : null}
-          <div className="picker" hidden={modo !== "buscar"}>
-            <CajaBusqueda ref={buscador} autoFocus etiqueta="Buscar placa, nombre o documento" placeholder="Por ejemplo 4821 o Pérez" ocupado={!editable} errorId={falla?.campo === "pagador" && modo === "buscar" ? "in-err-pag" : undefined}
-              alElegir={(x) => {
-                poner(x.vehiculo_id ? { vehiculo: x.vehiculo_id, persona: "" } : { persona: x.persona_id, vehiculo: "" });
-                setPersona({ nombre: x.nombre, codigo: x.vehiculo_id ? (x.placa_actual ? formatearPlaca(x.placa_actual) : (x.vehiculo_codigo ?? "")) : x.persona_codigo });
-                foco.current = "in-concepto";
-              }}
-              alEditar={() => { poner({ vehiculo: "", persona: "" }); setPersona(null); }} />
-            <p className="hint" role="status">{persona ? `Cobra a ${persona.nombre} · ${f.vehiculo ? "Placa" : "Cód."} ${persona.codigo}.` : "Elige de la lista. Con un vehículo paga su titular."}</p>
-          </div>
-          {falla?.campo === "pagador" && <p id="in-err-pag" className="err" role="alert">{falla.texto}</p>}
-        </fieldset>
-
-        <div className="frm-campos eg-fila4">
-          <div className="field">
-            <label htmlFor="in-concepto">Concepto</label>
-            <select id="in-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} onChange={(e) => elegirConcepto(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); formRef.current?.requestSubmit(); } }}>
-              <option value="">Elige el concepto</option>
-              {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}{c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}</option>)}
-            </select>
-          </div>
-          {concepto && !libre && (
-            <div className="field">
-              <label htmlFor="in-cantidad">Cantidad</label>
-              <input id="in-cantidad" name="cantidad" className="input num" inputMode="numeric" autoComplete="off" maxLength={3} value={f.cantidad} readOnly={!editable} aria-invalid={err("cantidad")}
-                aria-describedby={desc("cantidad")} onChange={(e) => poner({ cantidad: e.target.value })} />
-            </div>
-          )}
-          {libre && (
-            <div className="field">
-              <label htmlFor="in-importe">Importe (Bs)</label>
-              <input id="in-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
-                aria-describedby={desc("importe", "in-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
-              <span id="in-importe-h" className="hint">Lo que entra a la caja. Mínimo 0,10.</span>
-            </div>
-          )}
-          {libre && aux && fondoConcepto && (
-            <div className="field">
-              <label htmlFor="in-fondo">Fondo</label>
-              <input id="in-fondo" className="input" readOnly value={[fondoConcepto, fondos.find((x) => x.codigo === fondoConcepto)?.nombre].filter(Boolean).join(" · ")} />
-            </div>
-          )}
-          {elige && (
-            <div className="field">
-              <label htmlFor="in-fondo">Fondo</label>
-              <select id="in-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby={desc("fondo", "in-fondo-h")} onChange={(e) => poner({ fondo: e.target.value })}>
-                {fondoConcepto ? (f.fondo ? null : <option value="">Elige un fondo</option>) : <option value="">Sin fondo</option>}
-                {fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
-              </select>
-              <span id="in-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (!f.concepto ? "El fondo depende del concepto." : fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
-            </div>
-          )}
-        </div>
-        {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
-
-        <div className="frm-campos">
-          <div className="field">
-            <label htmlFor="in-glosa">Glosa (opcional)</label>
-            <textarea id="in-glosa" name="glosa" className="input eg-glosa" rows={2} maxLength={500} value={f.glosa} readOnly={!editable} aria-invalid={err("glosa")}
-              aria-describedby={desc("glosa", "in-glosa-h")} onChange={(e) => poner({ glosa: e.target.value })} />
-            <span id="in-glosa-h" className="hint">Sale en el recibo. Vacía, se imprime el nombre del concepto.</span>
-          </div>
-          <div className="field">
-            <label htmlFor="in-respaldo">Respaldo (opcional)</label>
-            <input id="in-respaldo" name="respaldo" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.respaldo} readOnly={!editable} aria-invalid={err("respaldo")}
-              aria-describedby={desc("respaldo", "in-respaldo-h")} onChange={(e) => poner({ respaldo: e.target.value })} />
-            <span id="in-respaldo-h" className="hint">Un número de documento, si hay. El recibo lo emite el sindicato.</span>
-          </div>
-        </div>
-        {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "cantidad" || falla?.campo === "fondo") && <p id="in-err" className="err" role="alert">{falla.texto}</p>}
-      </form>
-
-      <aside className="s-panel panel" aria-label="Cobro">
-        {fase === "hecho" && hecho ? (
-          <div role="status">
-            <div className={hecho.anulado ? "ok-band eg-anulado" : "ok-band"}>
-              <Icono nombre={hecho.anulado ? "triangle-alert" : "check"} /><h2>{hecho.anulado ? "Este cobro está anulado" : "Cobro registrado"}</h2>
-            </div>
-            <div className="panel-body">
-              {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: ya no entra dinero a la caja. Si el cobro sigue en pie, regístralo de nuevo con «Nuevo cobro».</p>}
-              <dl className="rcpt" aria-label="Recibo emitido">
-                <dt>{hecho.serie} {numero(hecho.numero)}</dt>
-                <dd className="d">{hechoNombre ? `${hechoNombre.pagador}${hechoNombre.placa ? ` · ${formatearPlaca(hechoNombre.placa)}` : ""}` : (persona?.nombre ?? f.pagador)}</dd>
-                <dd className="a">{formatearBs(aCentavos(hecho.total))}</dd>
-              </dl>
-              <button type="button" className="btn btn-primary btn-big" autoFocus disabled={imprimiendo} onClick={() => void imprimir(hecho.operacion_id)}>
-                {imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
-              <p className="err" role="alert">{errImp}</p>
-              <button type="button" className="btn" onClick={nuevo}>Nuevo cobro</button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="panel-body">
-              <dl className="lines" aria-label="Resumen del cobro">
-                <dt>Concepto</dt><dd>{concepto?.nombre ?? "—"}</dd>
-                {concepto && !libre && concepto.precio !== null && <><dt>Precio</dt><dd className="num">{formatearBs(concepto.precio)}{cantidad > 1 ? ` × ${cantidad}` : ""}</dd></>}
-              </dl>
-            </div>
-            <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : formatearBs(importe)}</span></div>
-            <div className="panel-body">
-              {dup && (
-                <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
-                  <Icono nombre="triangle-alert" />
-                  <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{formatearBs(aCentavos(dup.total))}</b> a este pagador con este concepto{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro cobro?</span>
-                  <button type="button" className="btn" onClick={() => void enviar(true)}>Registrar de todos modos</button>
-                  <button type="button" className="enlace" onClick={() => { dispatch({ t: "descarta_aviso" }); foco.current = "buscador"; }}>Revisar los datos</button>
-                </div>
-              )}
-              <div className="err" role="alert" id="in-falla" tabIndex={-1}>
-                {falla && !falla.campo && (
-                  <>
-                    <Icono nombre="circle-alert" />
-                    <span>{falla.texto}</span>
-                    {falla.sesion && <form action={salir}><button type="submit" className="enlace">Salir y entrar de nuevo</button></form>}
-                  </>
-                )}
+    <div className={soloLectura ? "eg eg-lectura" : "eg"}>
+      {!soloLectura && (
+        <>
+          <form id="in-form" ref={formRef} className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
+            {conceptos.length === 0 && leido && <p className="err" role="alert"><Icono nombre="circle-alert" />No hay conceptos de ingreso habilitados para tu rol.</p>}
+            <fieldset className="eg-ben" disabled={!editable}>
+              <legend>Quién paga</legend>
+              <div className="eg-modo" role="radiogroup" aria-label="Cómo indicar quién paga">
+                <label><input type="radio" name="in-modo" checked={modo === "buscar"} onChange={() => { setModo("buscar"); poner({ pagador: "" }); }} />Placa o nombre</label>
+                <label><input type="radio" name="in-modo" checked={modo === "nombre"} onChange={() => { setModo("nombre"); poner({ vehiculo: "", persona: "" }); setPersona(null); buscador.current?.limpiar(); }} />Otro nombre</label>
               </div>
-              {fase === "pendiente" ? (
-                <div className="pend">
-                  <p role="status">{consulta === "revisando" ? "Comprobando con el servidor si el cobro quedó registrado…"
-                    : consulta === "no_registrado" ? "El servidor confirma que este cobro no se registró. Puedes reintentar o descartarlo."
-                    : consulta === "entrar" ? "Entra de nuevo con la misma cuenta: el cobro se comprobará solo."
-                    : "No se pudo comprobar si el cobro quedó registrado. Vuelve a revisar antes de reintentar; con la misma clave no se duplica."}</p>
-                  {consulta !== "entrar" && (
-                    <>
-                      <button type="button" id="in-reintentar" className="btn btn-primary btn-big" aria-describedby="in-falla" disabled={consulta === "revisando"} onClick={() => void enviar(aceptado.current)}>Reintentar</button>
-                      {consulta === "no_registrado" && <button type="button" className="btn" onClick={descartar}>Descartar</button>}
-                      {consulta === "sin_respuesta" && <button type="button" className="btn" onClick={() => void consultar()}>Volver a revisar</button>}
-                    </>
-                  )}
+              {modo === "nombre" ? (
+                <div className="field">
+                  <label htmlFor="in-pagador" className="sr">Nombre de quien paga</label>
+                  <input id="in-pagador" name="pagador" className="input" autoComplete="off" maxLength={200} value={f.pagador} aria-invalid={err("pagador")} aria-describedby={desc("pagador", undefined, "in-err-pag")}
+                    placeholder="Nombre de quien paga, por ejemplo un taller o un club" onChange={(e) => poner({ pagador: e.target.value })} />
                 </div>
-              ) : (
-                <button type="submit" id="in-registrar" form="in-form" className="btn btn-primary btn-big" disabled={conceptos.length === 0 || fase === "enviando"} aria-describedby="in-falla">
-                  {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && concepto ? `Cobrar ${formatearBs(importe)}` : "Cobrar"}
-                </button>
+              ) : null}
+              <div className="picker" hidden={modo !== "buscar"}>
+                <CajaBusqueda ref={buscador} autoFocus etiqueta="Buscar placa, nombre o documento" placeholder="Por ejemplo 4821 o Pérez" ocupado={!editable} errorId={falla?.campo === "pagador" && modo === "buscar" ? "in-err-pag" : undefined}
+                  alElegir={(x) => {
+                    poner(x.vehiculo_id ? { vehiculo: x.vehiculo_id, persona: "" } : { persona: x.persona_id, vehiculo: "" });
+                    setPersona({ nombre: x.nombre, codigo: x.vehiculo_id ? (x.placa_actual ? formatearPlaca(x.placa_actual) : (x.vehiculo_codigo ?? "")) : x.persona_codigo });
+                    foco.current = "in-concepto";
+                  }}
+                  alEditar={() => { poner({ vehiculo: "", persona: "" }); setPersona(null); }} />
+                <p className="hint" role="status">{persona ? `Cobra a ${persona.nombre} · ${f.vehiculo ? "Placa" : "Cód."} ${persona.codigo}.` : "Elige de la lista. Con un vehículo paga su titular."}</p>
+              </div>
+              {falla?.campo === "pagador" && <p id="in-err-pag" className="err" role="alert">{falla.texto}</p>}
+            </fieldset>
+
+            <div className="frm-campos eg-fila4">
+              <div className="field">
+                <label htmlFor="in-concepto">Concepto</label>
+                <select id="in-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} onChange={(e) => elegirConcepto(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); formRef.current?.requestSubmit(); } }}>
+                  <option value="">Elige el concepto</option>
+                  {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}{c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}</option>)}
+                </select>
+              </div>
+              {concepto && !libre && (
+                <div className="field">
+                  <label htmlFor="in-cantidad">Cantidad</label>
+                  <input id="in-cantidad" name="cantidad" className="input num" inputMode="numeric" autoComplete="off" maxLength={3} value={f.cantidad} readOnly={!editable} aria-invalid={err("cantidad")}
+                    aria-describedby={desc("cantidad")} onChange={(e) => poner({ cantidad: e.target.value })} />
+                </div>
               )}
-              <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>
+              {libre && (
+                <div className="field">
+                  <label htmlFor="in-importe">Importe (Bs)</label>
+                  <input id="in-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
+                    aria-describedby={desc("importe", "in-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
+                  <span id="in-importe-h" className="hint">Lo que entra a la caja. Mínimo 0,10.</span>
+                </div>
+              )}
+              {libre && aux && fondoConcepto && (
+                <div className="field">
+                  <label htmlFor="in-fondo">Fondo</label>
+                  <input id="in-fondo" className="input" readOnly value={[fondoConcepto, fondos.find((x) => x.codigo === fondoConcepto)?.nombre].filter(Boolean).join(" · ")} />
+                </div>
+              )}
+              {elige && (
+                <div className="field">
+                  <label htmlFor="in-fondo">Fondo</label>
+                  <select id="in-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby={desc("fondo", "in-fondo-h")} onChange={(e) => poner({ fondo: e.target.value })}>
+                    {fondoConcepto ? (f.fondo ? null : <option value="">Elige un fondo</option>) : <option value="">Sin fondo</option>}
+                    {fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
+                  </select>
+                  <span id="in-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (!f.concepto ? "El fondo depende del concepto." : fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
+                </div>
+              )}
             </div>
-          </>
-        )}
-      </aside>
+            {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
+
+            <div className="frm-campos">
+              <div className="field">
+                <label htmlFor="in-glosa">Glosa (opcional)</label>
+                <textarea id="in-glosa" name="glosa" className="input eg-glosa" rows={2} maxLength={500} value={f.glosa} readOnly={!editable} aria-invalid={err("glosa")}
+                  aria-describedby={desc("glosa", "in-glosa-h")} onChange={(e) => poner({ glosa: e.target.value })} />
+                <span id="in-glosa-h" className="hint">Sale en el recibo. Vacía, se imprime el nombre del concepto.</span>
+              </div>
+              <div className="field">
+                <label htmlFor="in-respaldo">Respaldo (opcional)</label>
+                <input id="in-respaldo" name="respaldo" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.respaldo} readOnly={!editable} aria-invalid={err("respaldo")}
+                  aria-describedby={desc("respaldo", "in-respaldo-h")} onChange={(e) => poner({ respaldo: e.target.value })} />
+                <span id="in-respaldo-h" className="hint">Un número de documento, si hay. El recibo lo emite el sindicato.</span>
+              </div>
+            </div>
+            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "cantidad" || falla?.campo === "fondo") && <p id="in-err" className="err" role="alert">{falla.texto}</p>}
+          </form>
+
+          <aside className="s-panel panel" aria-label="Cobro">
+            {fase === "hecho" && hecho ? (
+              <div role="status">
+                <div className={hecho.anulado ? "ok-band eg-anulado" : "ok-band"}>
+                  <Icono nombre={hecho.anulado ? "triangle-alert" : "check"} /><h2>{hecho.anulado ? "Este cobro está anulado" : "Cobro registrado"}</h2>
+                </div>
+                <div className="panel-body">
+                  {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: ya no entra dinero a la caja. Si el cobro sigue en pie, regístralo de nuevo con «Nuevo cobro».</p>}
+                  <dl className="rcpt" aria-label="Recibo emitido">
+                    <dt>{hecho.serie} {numero(hecho.numero)}</dt>
+                    <dd className="d">{hechoNombre ? `${hechoNombre.pagador}${hechoNombre.placa ? ` · ${formatearPlaca(hechoNombre.placa)}` : ""}` : (persona?.nombre ?? f.pagador)}</dd>
+                    <dd className="a">{formatearBs(aCentavos(hecho.total))}</dd>
+                  </dl>
+                  <button type="button" className="btn btn-primary btn-big" autoFocus disabled={imprimiendo} onClick={() => void imprimir(hecho.operacion_id)}>
+                    {imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
+                  <p className="err" role="alert">{errImp}</p>
+                  <button type="button" className="btn" onClick={nuevo}>Nuevo cobro</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="panel-body">
+                  <dl className="lines" aria-label="Resumen del cobro">
+                    <dt>Concepto</dt><dd>{concepto?.nombre ?? "—"}</dd>
+                    {concepto && !libre && concepto.precio !== null && <><dt>Precio</dt><dd className="num">{formatearBs(concepto.precio)}{cantidad > 1 ? ` × ${cantidad}` : ""}</dd></>}
+                  </dl>
+                </div>
+                <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : formatearBs(importe)}</span></div>
+                <div className="panel-body">
+                  {dup && (
+                    <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
+                      <Icono nombre="triangle-alert" />
+                      <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{formatearBs(aCentavos(dup.total))}</b> a este pagador con este concepto{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro cobro?</span>
+                      <button type="button" className="btn" onClick={() => void enviar(true)}>Registrar de todos modos</button>
+                      <button type="button" className="enlace" onClick={() => { dispatch({ t: "descarta_aviso" }); foco.current = "buscador"; }}>Revisar los datos</button>
+                    </div>
+                  )}
+                  <div className="err" role="alert" id="in-falla" tabIndex={-1}>
+                    {falla && !falla.campo && (
+                      <>
+                        <Icono nombre="circle-alert" />
+                        <span>{falla.texto}</span>
+                        {falla.sesion && <form action={salir}><button type="submit" className="enlace">Salir y entrar de nuevo</button></form>}
+                      </>
+                    )}
+                  </div>
+                  {fase === "pendiente" ? (
+                    <div className="pend">
+                      <p role="status">{consulta === "revisando" ? "Comprobando con el servidor si el cobro quedó registrado…"
+                        : consulta === "no_registrado" ? "El servidor confirma que este cobro no se registró. Puedes reintentar o descartarlo."
+                        : consulta === "entrar" ? "Entra de nuevo con la misma cuenta: el cobro se comprobará solo."
+                        : "No se pudo comprobar si el cobro quedó registrado. Vuelve a revisar antes de reintentar; con la misma clave no se duplica."}</p>
+                      {consulta !== "entrar" && (
+                        <>
+                          <button type="button" id="in-reintentar" className="btn btn-primary btn-big" aria-describedby="in-falla" disabled={consulta === "revisando"} onClick={() => void enviar(aceptado.current)}>Reintentar</button>
+                          {consulta === "no_registrado" && <button type="button" className="btn" onClick={descartar}>Descartar</button>}
+                          {consulta === "sin_respuesta" && <button type="button" className="btn" onClick={() => void consultar()}>Volver a revisar</button>}
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <button type="submit" id="in-registrar" form="in-form" className="btn btn-primary btn-big" disabled={conceptos.length === 0 || fase === "enviando"} aria-describedby="in-falla">
+                      {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && concepto ? `Cobrar ${formatearBs(importe)}` : "Cobrar"}
+                    </button>
+                  )}
+                  <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>
+                </div>
+              </>
+            )}
+          </aside>
+        </>
+      )}
 
       <div className="eg-lista">
         <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2></div>
@@ -496,15 +501,15 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
                     <td className="num">{r.moneda === "USD" ? "USD" : "Bs"} {formatearMonto(aCentavos(r.total))}</td>
                     <td>{/* El formato impreso es solo en Bs. */}
-                      {r.moneda !== "USD" && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
-                      {!aux && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
+                      {r.moneda !== "USD" && !soloLectura && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
+                      {escribe(rol) && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
       </div>
-      {!aux && <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />}
+      {escribe(rol) && <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />}
       {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
     </div>
   );

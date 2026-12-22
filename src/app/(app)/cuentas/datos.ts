@@ -54,7 +54,7 @@ export async function leerFicha(supabase: SupabaseClient, id: string): Promise<L
     leerCatalogos(),
     Promise.all(dudosos.map(async (m) => {
       const x = await supabase.rpc("recibos_anulables", { p_operacion: m.operacion_id });
-      if (x.error) throw x.error;
+      if (x.error && x.error.code !== "42501") throw x.error; // VEN y FIS no la llaman: se quedan sin el botón de imprimir
       const fila = (x.data as { operacion_id: string; moneda: Moneda }[]).find((o) => o.operacion_id === m.operacion_id);
       return [m.operacion_id!, fila?.moneda ?? "USD"] as const;
     })),

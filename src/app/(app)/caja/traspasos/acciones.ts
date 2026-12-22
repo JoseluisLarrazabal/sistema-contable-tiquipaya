@@ -4,6 +4,7 @@ import { crearCliente } from "@/lib/supabase/server";
 import { fallaDeRpc, esSesion, type MotivoFalla } from "@/lib/envio-servidor";
 import { validarTraspaso, type EntradaTraspaso } from "@/lib/tesoreria-entrada";
 import { UUID } from "@/lib/socios-entrada";
+import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { cajasDeTraspaso, leerTodo, type CajaSaldo, type Fila, type Tasa } from "./datos";
 
@@ -49,7 +50,7 @@ export type RespuestaLectura = { ok: true; cajas: CajaSaldo[]; lista: Fila[]; ta
 // Relee saldos, lista y tasa sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
 export async function leerTraspasos(): Promise<RespuestaLectura> {
   const ctx = await obtenerContexto();
-  if (ctx.tipo !== "ok" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return { ok: false, motivo: "sesion" };
+  if (ctx.tipo !== "ok" || !LECTURA.includes(ctx.rol)) return { ok: false, motivo: "sesion" };
   const r = await leerTodo(await crearCliente());
   if (r.ok) return r;
   console.error(`leerTraspasos: ${r.codigo ?? ""} ${r.mensaje}`);

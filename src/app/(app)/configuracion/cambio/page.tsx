@@ -1,3 +1,4 @@
+import { escribe, type Rol } from "@/lib/menu";
 import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
@@ -30,7 +31,8 @@ function CamposTasa({ prefijo, fuente = "BCB", valor, evidencia }: { prefijo: st
   );
 }
 
-async function Cambio() {
+async function Cambio(rol: Rol) {
+  const edita = escribe(rol);
   const [hoyTasa, lista] = await Promise.all([tasaDeHoy(), tasas()]);
   const hoy = hoyIso();
   const hay = hoyTasa.valor !== null;
@@ -43,15 +45,17 @@ async function Cambio() {
         <p role="alert" className="err"><Icono nombre="circle-alert" /><span>Falta la tasa de hoy ({formatearFecha(hoyTasa.fecha)}). Sin ella no se pueden registrar cambios ni ahorros en dólares.</span></p>
       )}
 
-      <div className="caja">
-        <h2 className="sec">{hay ? "Registrar la tasa de otro día" : "Registrar la tasa de hoy"}</h2>
-        {!hay && hoyTasa.ultima && <p className="hint">Se propone la última tasa registrada ({tasaTexto(hoyTasa.ultima.valor)}, del {formatearFecha(hoyTasa.ultima.fecha)}). Confírmala o cámbiala, y escribe de dónde sale la de hoy.</p>}
-        <FormAccion accion={guardarTasa} boton="Guardar tasa">
-          <Campo id="tc-fecha" name="fecha" type="date" max={hoy} etiqueta="Fecha" required defaultValue={hay ? undefined : hoyTasa.fecha} />
-          <CamposTasa prefijo="tc" valor={!hay && hoyTasa.ultima ? tasaTexto(hoyTasa.ultima.valor) : undefined} />
-          <Campo id="tc-motivo" name="motivo" etiqueta="Motivo de la corrección" maxLength={300} ayuda="Solo si corriges una tasa ya registrada de esa fecha." />
-        </FormAccion>
-      </div>
+      {edita && (
+        <div className="caja">
+          <h2 className="sec">{hay ? "Registrar la tasa de otro día" : "Registrar la tasa de hoy"}</h2>
+          {!hay && hoyTasa.ultima && <p className="hint">Se propone la última tasa registrada ({tasaTexto(hoyTasa.ultima.valor)}, del {formatearFecha(hoyTasa.ultima.fecha)}). Confírmala o cámbiala, y escribe de dónde sale la de hoy.</p>}
+          <FormAccion accion={guardarTasa} boton="Guardar tasa">
+            <Campo id="tc-fecha" name="fecha" type="date" max={hoy} etiqueta="Fecha" required defaultValue={hay ? undefined : hoyTasa.fecha} />
+            <CamposTasa prefijo="tc" valor={!hay && hoyTasa.ultima ? tasaTexto(hoyTasa.ultima.valor) : undefined} />
+            <Campo id="tc-motivo" name="motivo" etiqueta="Motivo de la corrección" maxLength={300} ayuda="Solo si corriges una tasa ya registrada de esa fecha." />
+          </FormAccion>
+        </div>
+      )}
 
       <h2 className="sec">Historial</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay tasas registradas.</p> : (
@@ -59,7 +63,7 @@ async function Cambio() {
           <li key={`${t.fecha}-${t.valor}`} className="cfg-fila">
             <div className="cfg-txt"><b>{formatearFecha(t.fecha)} · <span className="num">{tasaTexto(t.valor)}</span> Bs por dólar</b>
               <span className="hint">{t.fuente === "BCB" ? "BCB" : "Otra fuente"} · {t.evidencia}{t.registrado_por ? ` · registrada por ${t.registrado_por}` : ""}</span></div>
-            {t.usada ? <span className="hint">Ya se usó: no se corrige.</span> : (
+            {t.usada ? <span className="hint">Ya se usó: no se corrige.</span> : edita && (
               <details className="acc">
                 <summary>Corregir <span className="sr">la tasa del {formatearFecha(t.fecha)}</span></summary>
                 <FormAccion accion={guardarTasa} boton="Guardar corrección">

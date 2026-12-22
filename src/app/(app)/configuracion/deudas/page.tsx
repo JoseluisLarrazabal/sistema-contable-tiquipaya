@@ -1,3 +1,4 @@
+import { escribe, type Rol } from "@/lib/menu";
 import Link from "next/link";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
@@ -13,7 +14,8 @@ export default function Page() {
   return <Pagina titulo="Cuentas por cobrar y por pagar" hijo={Deudas} />;
 }
 
-async function Deudas(rol: string) {
+async function Deudas(rol: Rol) {
+  const edita = escribe(rol);
   const [marcadas, cuentas, todos, listaSeries] = await Promise.all([cuentasDeuda(), cuentasImputables(), conceptos(), series()]);
   const entrada = todos.find((c) => c.uso === "deuda_entrada");
   const salida = todos.find((c) => c.uso === "deuda_salida");
@@ -27,7 +29,7 @@ async function Deudas(rol: string) {
   const deResultado = (clase: string) => libres.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && c.clase === clase);
   const nombre = (codigo: string) => cuentas.find((c) => c.codigo === codigo)?.nombre;
 
-  const formConceptos = (
+  const formConceptos = edita && (
     <FormAccion accion={guardarDeudas} boton="Guardar cuentas de diferencia">
       <SelectorCuenta name="ganancia" etiqueta="Cuenta de ganancia por diferencia de cambio" cuentas={deResultado("ingreso")} inicial={a?.ganancia ?? b?.ganancia} />
       <SelectorCuenta name="perdida" etiqueta="Cuenta de pérdida por diferencia de cambio" cuentas={deResultado("gasto")} inicial={a?.perdida ?? b?.perdida} />
@@ -48,23 +50,25 @@ async function Deudas(rol: string) {
         <AvisoPagina />
         {marcadas.length === 0 ? <p>Todavía no hay cuentas marcadas.</p> : (
           <Tabla etiqueta="Cuentas de deudas">
-            <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Uso</th><th scope="col">Moneda</th><th scope="col">Acción</th></tr></thead>
+            <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Uso</th><th scope="col">Moneda</th>{edita && <th scope="col">Acción</th>}</tr></thead>
             <tbody>
               {marcadas.map((m) => (
                 <tr key={m.cuenta_codigo}>
                   <td className="num">{m.cuenta_codigo}</td><td>{m.nombre ?? "No está en el plan vigente"}</td><td>{TIPOS[m.tipo].titulo}</td><td>{m.moneda ?? "—"}</td>
-                  <td>
-                    <FormAccion accion={desmarcarCuentaDeuda} boton="Desmarcar" aviso>
-                      <input type="hidden" name="cuenta" value={m.cuenta_codigo} />
-                    </FormAccion>
-                  </td>
+                  {edita && (
+                    <td>
+                      <FormAccion accion={desmarcarCuentaDeuda} boton="Desmarcar" aviso>
+                        <input type="hidden" name="cuenta" value={m.cuenta_codigo} />
+                      </FormAccion>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </Tabla>
         )}
-        <details className="acc" open={!marcadas.some((m) => m.tipo === "cobrar")}><summary>Marcar una cuenta por cobrar</summary>{formMarcar("cobrar", "activo")}</details>
-        <details className="acc" open={!marcadas.some((m) => m.tipo === "pagar")}><summary>Marcar una cuenta por pagar</summary>{formMarcar("pagar", "pasivo")}</details>
+        {edita && <details className="acc" open={!marcadas.some((m) => m.tipo === "cobrar")}><summary>Marcar una cuenta por cobrar</summary>{formMarcar("cobrar", "activo")}</details>}
+        {edita && <details className="acc" open={!marcadas.some((m) => m.tipo === "pagar")}><summary>Marcar una cuenta por pagar</summary>{formMarcar("pagar", "pasivo")}</details>}
       </div>
       <div className="caja">
         <h2 className="sec">2. Cobros y pagos de deudas</h2>
@@ -73,13 +77,13 @@ async function Deudas(rol: string) {
           <p className="hint cfg-alerta">El concepto {inactivo.codigo} está inactivo: actívalo en <Link href="/configuracion/conceptos" className="enlace">Conceptos</Link>.</p>
         ) : sinSerie.length ? (
           <p className="hint">Antes hay que fijar el número inicial de {sinSerie.length === 1 ? `la serie ${sinSerie[0]}` : `las series ${sinSerie.join(" y ")}`}.{" "}
-            {rol === "ADM" ? <Link href="/configuracion/series" className="enlace">Fijarlo en Series de recibos</Link> : "Lo hace Administración, en Series de recibos."}</p>
+            {edita ? <Link href="/configuracion/series" className="enlace">Fijarlo en Series de recibos</Link> : "Lo hacen Contabilidad o Administración, en Series de recibos."}</p>
         ) : listo ? (
           <>
             <p>Configurado. Ganancia: <b className="num">{a.ganancia}</b> {nombre(a.ganancia)}. Pérdida: <b className="num">{a.perdida}</b> {nombre(a.perdida)}.</p>
-            <details className="acc"><summary>Cambiar las cuentas</summary>{formConceptos}</details>
+            {edita && <details className="acc"><summary>Cambiar las cuentas</summary>{formConceptos}</details>}
           </>
-        ) : formConceptos}
+        ) : formConceptos || <p className="hint">Sin configurar todavía.</p>}
       </div>
       <p className="hint">Las cuentas nuevas se agregan en el <Link href="/configuracion/plan" className="enlace">Plan de cuentas</Link>.</p>
     </>

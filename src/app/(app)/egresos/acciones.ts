@@ -5,6 +5,7 @@ import { mensajeDeError } from "@/lib/errores";
 import { validarEgreso, type EntradaEgreso } from "@/lib/egresos-entrada";
 import type { Hecho, Previo } from "@/lib/envio-estado";
 import { UUID } from "@/lib/socios-entrada";
+import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { leerTodo } from "./datos";
 import type { Caja, Concepto, Fila, Fondo } from "./egresos";
@@ -64,7 +65,7 @@ export type RespuestaLectura = { ok: true; cajas: Caja[]; lista: Fila[]; concept
 // Relee saldos, lista, conceptos y fondos sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
 export async function leerEgresos(): Promise<RespuestaLectura> {
   const ctx = await obtenerContexto();
-  if (ctx.tipo !== "ok" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return { ok: false, motivo: "sesion" };
+  if (ctx.tipo !== "ok" || !LECTURA.includes(ctx.rol)) return { ok: false, motivo: "sesion" };
   const supabase = await crearCliente();
   const r = await leerTodo(supabase, ctx.rol);
   if (r.ok) return r;

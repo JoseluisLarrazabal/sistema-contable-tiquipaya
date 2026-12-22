@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
@@ -35,7 +36,7 @@ function SelectorCuenta({ id, opciones, valor, obligatoria }: { id: string; opci
 }
 
 async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contabilidad">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const hoy = hoyIso();
   const e = leerEntrada(await searchParams, hoy);
   const { libro, periodo: p } = e;
@@ -60,7 +61,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const hasta = p.ok ? p.hasta : e.crudo.hasta ?? "";
   const filtros = { desde: p.ok && p.explicito ? p.desde : undefined, hasta: p.ok && p.explicito ? p.hasta : undefined, fondo: e.fondo, cuenta: e.cuenta, nivel: e.nivel, detalle: e.detalle };
   const cab = p.ok
-    ? { org: ctx.orgNombre, usuario: ctx.nombre, desde: p.desde, hasta: p.hasta,
+    ? { org: ctx.orgNombre, usuario: ctx.nombre, desde: p.desde, hasta: p.hasta, contabiliza: !soloMira(ctx.rol),
         emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) }
     : null;
   const excel = p.ok ? rutaExcel(libro, { desde: p.desde, hasta: p.hasta, cuenta: e.cuenta, fondo: e.fondo, nivel: e.nivel, detalle: e.detalle }) : null;
@@ -121,7 +122,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
         )}
         {grande && <p className="err" role="alert"><Icono nombre="circle-alert" />Este periodo tiene {filas.toLocaleString("es-BO")} {libro === "mayor" ? "movimientos" : "renglones"}: son demasiados para la pantalla y el PDF. Acorta el periodo o descarga el Excel, que trae todo.</p>}
         {grande && cab && lectura?.ok && (
-          <Avisos p={lectura.datos.pendientes} hasta={cab.hasta} avisos={lectura.libro === "diario" ? avisosDescuadre("diario", lectura.datos, !!lectura.datos.fondo) : []} />
+          <Avisos p={lectura.datos.pendientes} c={cab} avisos={lectura.libro === "diario" ? avisosDescuadre("diario", lectura.datos, !!lectura.datos.fondo) : []} />
         )}
         {cab && lectura?.ok && (
           <div className="rep-acciones">

@@ -8,9 +8,8 @@ import { AnularRecibos } from "@/components/anular-recibos";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { TIPOS } from "@/lib/obligaciones-entrada";
-import type { Rol } from "@/lib/menu";
+import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
-import { hoyContable } from "../../ahorros/datos";
 import { anularAsiento, releerFicha } from "../acciones";
 import { EtiquetaEstado, monto } from "../comun";
 import type { LecturaFicha, Movimiento } from "../datos";
@@ -48,14 +47,12 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
 
   const { ficha, catalogos, monedaRecibo } = lectura;
   const palabras = TIPOS[ficha.tipo];
-  const hoy = hoyContable();
   const usd = ficha.moneda === "USD";
   const puede = rol === "CON" && Number(ficha.saldo) > 0 && ficha.estado !== "anulada";
   const conMovimientos = ficha.movimientos.some((m) => m.clase === "aplicacion" && !m.anulado);
   const nombreDe = (m: Movimiento) => (m.clase === "origen" ? "Origen de la deuda" : m.operacion_id ? palabras.movimiento : "Rendición o condonación");
   const comprobante = (m: Movimiento) => (m.serie ? `${m.serie} ${String(m.numero).padStart(6, "0")}` : `Asiento N.º ${m.asiento_numero ?? "—"}`);
   const seAnula = (m: Movimiento) => !m.anulado && (m.clase !== "origen" || !conMovimientos);
-  const deOtroDia = rol === "CON" && ficha.movimientos.some((m) => !m.anulado && m.fecha !== hoy);
   const conCuotas = ficha.cuotas.length > 1 || ficha.cuotas.some((c) => c.vencimiento);
 
   return (
@@ -123,10 +120,10 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
                 <td className="cut col-rec" title={m.creado_por ?? undefined}>{m.creado_por ?? "—"}</td>
                 <td>
                   {/* El formato impreso es solo en Bs. */}
-                  {m.operacion_id && (monedaRecibo[m.operacion_id] ?? ficha.moneda) === "BOB" && (
+                  {!soloMira(rol) && m.operacion_id && (monedaRecibo[m.operacion_id] ?? ficha.moneda) === "BOB" && (
                     <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Imprimir ${comprobante(m)}`} onClick={() => void imp.imprimir(m.operacion_id!)}>Imprimir</button>
                   )}
-                  {seAnula(m) && (rol === "ADM" || m.fecha === hoy) && (
+                  {seAnula(m) && escribe(rol) && (
                     <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${comprobante(m)}`}
                       onClick={() => (m.operacion_id ? setRecibo(m.operacion_id) : setAsiento({ id: m.asiento_id!, numero: m.asiento_numero, fecha: m.fecha }))}>Anular</button></>
                   )}
@@ -137,7 +134,6 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
         </table>
       </div>
       {conMovimientos && <p className="hint">El origen de la deuda se puede anular cuando no quede ningún {palabras.movimiento.toLowerCase()}, rendición o condonación vigente: anula primero esos.</p>}
-      {deOtroDia && <p className="hint">Solo el administrador anula movimientos de otros días.</p>}
 
       <AnularRecibos destino={recibo ? { operacion: recibo } : null} alCerrar={() => setRecibo(null)} alAnular={() => void refrescar(true)} />
       <AnularAsiento anular={anularAsiento} efecto="No se borra nada: se crea la anulación con la fecha de hoy y el saldo de la deuda vuelve a como estaba." asiento={asiento} alCerrar={() => setAsiento(null)} alAnular={() => void refrescar()} />
