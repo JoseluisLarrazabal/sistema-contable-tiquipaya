@@ -128,7 +128,8 @@ export function Apertura({ usuario, rol, inicial }: { usuario: string; rol: Rol;
             <ul className="cfg-detalle">
               <li><b>cuenta</b>: el número de cuenta en «codigo», el importe en «debe» o en «haber», y el código de la persona solo si la cuenta lo pide.</li>
               <li><b>caja</b>: el código de la caja o del banco en «codigo» y el importe en «debe».</li>
-              <li><b>ahorro</b>: el código del socio en «persona» y lo ahorrado en «haber». Ese dinero entra a la caja de ahorro. Si ya está en el banco, registra después su depósito y no lo pongas también en la fila del banco.</li>
+              <li><b>ahorro</b>: el código del socio en «persona» y lo ahorrado en «haber». Ese dinero entra a la caja de ahorro. El ahorro que ya está en el banco no se carga todavía.</li>
+              <li>Carga las cajas con la ventanilla parada: si se cobra entre revisar y registrar, hay que revisar otra vez.</li>
               <li><b>deuda</b>: la cuenta de deudas en «codigo», la persona, y «debe» si es por cobrar o «haber» si es por pagar. «vencimiento» y «detalle» son opcionales.</li>
               <li>En dólares llena «dolares»: los bolivianos salen de la tasa registrada de la fecha.</li>
               <li>Los importes van como 1234,50 o 1.234,50. Si usas punto decimal en alguno, no pongas separador de miles con punto. Guarda desde Excel como CSV UTF-8.</li>
@@ -233,7 +234,7 @@ export function Apertura({ usuario, rol, inicial }: { usuario: string; rol: Rol;
 
 // Lo que conviene mirar antes de confirmar. Lo que queda por cuadrar va en la casilla.
 function ListaAvisos({ a }: { a: Revision["avisos"] }) {
-  if (!a.cajas.length && !a.cuentas.length && !a.arqueos.length) return null;
+  if (!a.cajas.length && !a.cuentas.length) return null;
   const en = (moneda: "BOB" | "USD", n: number) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(aCentavos(n))}`;
   return (
     <div>
@@ -241,7 +242,6 @@ function ListaAvisos({ a }: { a: Revision["avisos"] }) {
       <ul className="cfg-detalle">
         {a.cajas.map((c) => <li key={c.codigo}>{c.codigo} · {c.nombre} ya tiene movimientos: hoy hay {en(c.moneda, c.saldo)} y quedará en {en(c.moneda, c.resultante)}. Comprueba que ese importe no esté ya registrado.</li>)}
         {a.cuentas.map((c) => <li key={c.codigo}>La cuenta {c.codigo} · {c.nombre} lleva persona y no está marcada como cuenta de deudas. Con saldo cargado ya no se podrá marcar: si es una deuda, márcala antes en <Link href="/configuracion/deudas">Cuentas de deudas</Link> y usa filas «deuda».</li>)}
-        {a.arqueos.map((c) => <li key={"arqueo" + c.codigo}>El último arqueo de {c.codigo} se cerró con una diferencia de {en(c.moneda, c.diferencia)} sin ajustar. Si esa diferencia es este saldo, no la ajustes después: quedaría contada dos veces.</li>)}
       </ul>
     </div>
   );

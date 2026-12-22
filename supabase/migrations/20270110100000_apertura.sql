@@ -135,7 +135,7 @@ select pg_temp.parchar('app.filas_ingresos(uuid, date, date)',
   'select case when exists (select 1 from app.obligacion_movimiento m',
   'select case when o.serie = ''AP'' then ''apertura'' when exists (select 1 from app.obligacion_movimiento m');
 select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)',
-  'else ''Otras entradas'' end', 'when ''apertura'' then ''Saldos de apertura'' else ''Otras entradas'' end');
+  'else ''Otras entradas'' end', 'when ''apertura'' then ''Saldos de apertura (no suma al total)'' else ''Otras entradas'' end');
 select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)', 'when ''otras'' then 3 else 4 end', 'when ''otras'' then 3 when ''deudas'' then 4 else 5 end');
 select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)', 'sum(g.cantidad) from g where g.grupo <> ''deudas''', 'sum(g.cantidad) from g where g.grupo not in (''deudas'', ''apertura'')');
 select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)', 'sum(g.bs) from g where g.grupo <> ''deudas''', 'sum(g.bs) from g where g.grupo not in (''deudas'', ''apertura'')');
@@ -145,6 +145,16 @@ select pg_temp.parchar('public.recibos_anulables(uuid, uuid)', 'not x.anulado an
 select pg_temp.parchar('public.recibos_anulables(uuid, uuid)', 'case when x.anulado then ''Ya está anulado.''',
   'case when x.anulado then ''Ya está anulado.''
               when o.serie = ''AP'' then ''Es un saldo de apertura: se anula la carga completa.''');
+
+-- Un saldo de apertura que entra después de contar deja superado el conteo: ajustar su diferencia lo registraría dos veces.
+select pg_temp.parchar('app.conteo_superado(uuid, uuid)', 'and r.revierte_a is not null and', 'and (r.revierte_a is not null or r.origen = ''apertura'') and');
+select pg_temp.parchar('app.conteo_superado(uuid, uuid)', 'o.id = r.revierte_a', 'o.id = coalesce(r.revierte_a, r.id)');
+select pg_temp.parchar('app.conteo_superado(uuid, uuid)', 'or (r.seq > c.visto and o.seq <= c.visto)',
+  'or (r.seq > c.visto and o.seq <= c.visto)
+     or (r.revierte_a is null and r.seq > c.visto and not exists (select 1 from app.operacion x where x.org_id = r.org_id and x.revierte_a = r.id))');
+select pg_temp.parchar('app.conteo_superado(uuid, uuid)', 'select case when v.fuera_del_dia',
+  'select case when r.revierte_a is null then format(''Después de este conteo entró un saldo de apertura (%s): cuenta de nuevo la caja.'', app.recibo_texto(o.serie, o.numero))
+      when v.fuera_del_dia');
 
 -- ============================================================ validación (la misma para revisar y para registrar)
 -- Importe del archivo: texto con punto decimal. Vacío o cero = no hay importe en esa columna.
@@ -524,15 +534,9 @@ as $$
     select coalesce(jsonb_agg(jsonb_build_object('codigo', c.codigo, 'nombre', c.nombre) order by c.codigo), '[]') as j
     from app.cuenta c where c.org_id = p_org
       and c.id in (select (x ->> 'cuenta_id')::uuid from f where x ->> 'tipo' = 'cuenta' and x ->> 'persona_id' is not null)),
-  a as (  -- un arqueo cerrado con diferencia sin ajustar: ajustarlo después contaría el saldo dos veces
-    select coalesce(jsonb_agg(jsonb_build_object('codigo', k.codigo, 'moneda', k.moneda, 'diferencia', n.diferencia) order by k.codigo), '[]') as j
-    from app.caja k
-    cross join lateral (select c.id, c.diferencia from app.arqueo_conteo c where c.org_id = k.org_id and c.caja_id = k.id order by c.n desc limit 1) n
-    where k.org_id = p_org and n.diferencia <> 0 and k.id in (select (x ->> 'caja_id')::uuid from f where x ->> 'caja_id' is not null)
-      and not exists (select 1 from app.arqueo_ajuste j where j.org_id = p_org and j.conteo_id = n.id)),
-  r as (select jsonb_build_object('cajas', c.j, 'cuentas', u.j, 'arqueos', a.j) as avisos,
+  r as (select jsonb_build_object('cajas', c.j, 'cuentas', u.j) as avisos,
           app.apertura_puente_saldo(p_org, btrim(p_datos ->> 'puente')) + (p_validado ->> 'debe')::numeric - (p_validado ->> 'haber')::numeric as queda
-        from c, u, a)
+        from c, u)
   select jsonb_build_object('avisos', r.avisos, 'queda', r.queda,
     'revision', case when jsonb_array_length(p_validado -> 'errores') = 0
                      then md5(jsonb_build_array(p_datos, p_validado -> 'filas', r.avisos, r.queda)::text) end)
@@ -803,7 +807,7 @@ begin
   end if;
 
   -- Lo cargado no se puede sacar si ya se usó. Se mira el libro sin la carga y sin lo anulado (original y reversión):
-  -- el ahorro de cada socio de la carga y, operación por operación desde la carga, el saldo de cada una de sus cajas.
+  -- el ahorro de cada socio de la carga y, en cada una de sus cajas, el saldo de partida y el de cada operación posterior.
   select string_agg(p.nombre || ' (' || p.codigo || ')', ', ' order by p.codigo) into v_msg
   from (select distinct o.caja_id, o.persona_id from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro'
         where o.org_id = v_org and o.grupo_id = p_id and o.revierte_a is null) c
@@ -820,13 +824,14 @@ begin
         group by o.caja_id) c
   join app.caja k on k.org_id = v_org and k.id = c.caja_id
   where exists (
-    select 1 from (select o.seq, sum(m.delta) over (order by o.seq) as saldo
+    -- Lo anterior a la carga se junta en su posición: es el saldo de partida.
+    select 1 from (select sum(m.delta) over (order by greatest(o.seq, c.desde)) as saldo
                    from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
                    where m.org_id = v_org and m.caja_id = c.caja_id and o.grupo_id is distinct from p_id
                      and o.revierte_a is null and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)) t
-    where t.seq > c.desde and t.saldo < 0);
+    where t.saldo < 0);
   if v_msg is not null then
-    raise exception 'No se puede anular: sin esta carga, la caja % habría quedado en negativo porque ese dinero ya se usó. Anula primero lo que salió de ella después de la carga (traspasos, pases a banco, egresos o retiros) y vuelve a anular la carga.', v_msg
+    raise exception 'No se puede anular: sin esta carga, la caja % habría quedado en negativo porque ese dinero ya se usó. Anula primero lo que salió de ella después de la carga (traspasos, pases a banco, egresos, retiros o ajustes de arqueo) y vuelve a anular la carga.', v_msg
       using errcode = 'P0001';
   end if;
 

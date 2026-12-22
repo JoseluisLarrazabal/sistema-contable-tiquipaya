@@ -20,7 +20,6 @@ export type EstadoApertura = { hoy: string; plan: boolean; puente: string | null
 export type Avisos = {
   cajas: { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo: number; resultante: number }[];
   cuentas: { codigo: string; nombre: string }[];
-  arqueos: { codigo: string; moneda: "BOB" | "USD"; diferencia: number }[];
 };
 export type Revision = { errores: string[]; filas: number; debe: number; haber: number; queda: number; avisos: Avisos; revision: string | null; por_tipo: { tipo: string; lado: "debe" | "haber"; filas: number; bs: number; usd: number }[] };
 // Lo que responde la base, con los nombres que usa el envío compartido (use-envio.tsx).
@@ -51,7 +50,7 @@ function preparar(e: EntradaApertura): { ok: true; datos: object } | { ok: false
 export async function revisarApertura(entrada: EntradaApertura): Promise<{ ok: true; revision: Revision } | { ok: false; error: string }> {
   if (!(await autorizado())) return { ok: false, error: SIN_ACCESO };
   const v = preparar(entrada);
-  if (!v.ok) return { ok: true, revision: { errores: v.errores, filas: 0, debe: 0, haber: 0, queda: 0, avisos: { cajas: [], cuentas: [], arqueos: [] }, revision: null, por_tipo: [] } };
+  if (!v.ok) return { ok: true, revision: { errores: v.errores, filas: 0, debe: 0, haber: 0, queda: 0, avisos: { cajas: [], cuentas: [] }, revision: null, por_tipo: [] } };
   const { data, error } = await (await crearCliente()).rpc("revisar_apertura", { p_datos: v.datos });
   if (error) {
     const f = fallaDeRpc("revisar_apertura", error);

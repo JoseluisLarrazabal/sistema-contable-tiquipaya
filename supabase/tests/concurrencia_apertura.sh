@@ -2,7 +2,7 @@
 # CTB-03: saldos de apertura bajo concurrencia real (sesiones psql en paralelo, COMMIT real, rol authenticated con JWT).
 # Requiere la base local (pnpm db:start) o DB_URL. Repetible: limpia sus datos al empezar y al terminar. Corre en CI (job db).
 #  (a) doble envío con la misma clave: una sola carga y la misma respuesta
-#  (b) dos cargas del mismo saldo a la vez: entra una sola
+#  (b) dos cargas del mismo saldo a la vez: entra una sola; también solo de cuentas, que no toman ninguna caja
 #  (c) carga contra precierre_dia, en los dos órdenes: uno espera al otro, sin deadlock
 #  (d) carga contra un cobro, en los dos órdenes, sin deadlock ni números repetidos; con el cobro primero la carga ya revisada se rechaza
 #  (e) dos anulaciones a la vez: pasa una
@@ -130,6 +130,17 @@ comprobar "(b) las dos responden (la segunda, con errores)" "ok ok" "$(dos b)"
 grep -q 'ya está en la carga' "$OUT/b2.out" && ok "(b) la segunda rechaza el saldo repetido" || fallo "(b) respuesta inesperada: $(cat "$OUT/b2.out")"
 comprobar "(b) una sola carga" 1 "$(cargas)"
 sin_deadlock "(b)" b
+deshacer
+
+solo_cuentas='[{"fila":2,"tipo":"cuenta","codigo":"17","debe":"30"}]'
+sesion i1 "$(cargar cta-una "$solo_cuentas" 3)"
+esperar_sleep "cta-una"
+sesion i2 "$(cargar cta-otra "$solo_cuentas")"
+esperar_bloqueo "registrar_apertura" && ok "(b2) la segunda carga de cuentas espera" || fallo "(b2) la segunda no esperó"
+wait
+grep -q 'ya está en la carga' "$OUT/i2.out" && ok "(b2) la segunda rechaza el saldo repetido" || fallo "(b2) respuesta inesperada: $(cat "$OUT/i2.out")"
+comprobar "(b2) una sola carga" 1 "$(cargas)"
+sin_deadlock "(b2)" i
 deshacer
 
 # ---------------------------------------------------------------- (d) contra un cobro

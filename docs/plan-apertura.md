@@ -34,7 +34,7 @@ La contadora sube un archivo con sus saldos conciliados, corrige las filas con e
 9. **Fecha configurable:** hasta hoy, en un mes abierto y en un día no cerrado.
 10. **Anular la carga entera**, con motivo: revierte operaciones y asiento con fecha de hoy. Si algo ya se usó (una deuda con pagos, dinero que ya salió, ahorro que el socio ya retiró), se rechaza y dice qué y cómo corregirlo. No se anulan partes sueltas desde otras pantallas.
 11. **Permisos:** la contadora y QUIVO. La auxiliar, nada.
-12. **Reportes:** estos importes no son ingresos. En el reporte de ingresos salen en su renglón «Saldos de apertura», fuera del «Total general» (como las deudas).
+12. **Reportes:** estos importes no son ingresos. En el reporte de ingresos salen en su renglón «Saldos de apertura (no suma al total)», fuera del «Total general» (como las deudas).
 
 ## Pantalla
 
@@ -58,11 +58,12 @@ Migración `20270110100000_apertura.sql`, pantalla `/contabilidad/apertura`, pru
 
 **Precisiones y desvíos sobre las decisiones de arriba:**
 
-- La fila `ahorro` entra en la caja de ahorro y acredita el pasivo del socio; no pasa por la puente. Si ese dinero ya está en el banco, el depósito se registra después: hoy el sistema no deja mover ahorro a mano a un banco, lo resuelve CAJ-01 (SIS-177). **Hasta CAJ-01 no se cargan ahorros que estén en el banco.** No se agrega otra forma de fila.
+- La fila `ahorro` entra en la caja de ahorro y acredita el pasivo del socio; no pasa por la puente. **El ahorro que ya está en el banco no se carga todavía:** hoy el sistema no deja mover ahorro a mano a un banco; lo resuelve CAJ-01 (SIS-177). No se agrega otra forma de fila.
 - **Tope: 200 filas por carga.** Medido en local antes de las comprobaciones de anulación: con 800 ahorros, anular tardó 4,1 s + 2,0 s al confirmar (la API corta a los 8 s); con 500, 3,4 s. Con 200 ahorros y las comprobaciones de anulación ya puestas: registrar 0,8 s y anular 1,1 s, contando lo que se comprueba al confirmar.
-- **Avisos al revisar:** saldo actual y resultante de cada caja o banco que ya tenga movimientos; cuentas con persona que no están marcadas como de deudas (con saldo ya no se pueden marcar); un arqueo cerrado con diferencia sin ajustar; lo que queda por cuadrar. La casilla de confirmación se desmarca con cada revisión y el registro se rechaza si algo de eso cambió.
-- Una fila `caja` o `ahorro` se rechaza si su caja tiene un conteo sin cerrar o un ajuste de arqueo preparado y sin autorizar. Un arqueo ya cerrado con diferencia solo se avisa.
-- **Anular** mira el libro sin la carga y sin lo anulado: se rechaza si algún socio de la carga quedaría con ahorro negativo, o si el saldo de alguna de sus cajas, operación por operación desde la carga, habría quedado negativo (no solo el saldo final).
+- **Avisos al revisar:** saldo actual y resultante de cada caja o banco que ya tenga movimientos; cuentas con persona que no están marcadas como de deudas (con saldo ya no se pueden marcar); lo que queda por cuadrar. La casilla de confirmación se desmarca con cada revisión y el registro se rechaza si algo de eso cambió.
+- Una fila `caja` o `ahorro` se rechaza si su caja tiene un conteo sin cerrar o un ajuste de arqueo preparado y sin autorizar. Un conteo anterior a una carga viva de su caja queda superado (`app.conteo_superado`): su diferencia ya no se ajusta, hay que contar de nuevo. Las cajas se cargan con la ventanilla parada, porque un cobro obliga a revisar otra vez.
+- **Anular** mira el libro sin la carga y sin lo anulado: se rechaza si algún socio de la carga quedaría con ahorro negativo, o si el saldo de alguna de sus cajas habría quedado negativo, al partir (todo lo anterior a la carga) o en alguna operación posterior (no solo el saldo final).
+- **Límite del saldo corrido:** va por orden de registro. Si un cobro de hoy se registró antes que el pase del cierre de ayer, ese cobro cuenta como si cubriera el pase y la anulación se admite aunque el pase se haya llevado el dinero cargado.
 - El cierre del día solo frena las cargas que traen filas `caja` o `ahorro`, al registrar y al anular. El periodo contable abierto se exige siempre.
 - **Importes del archivo:** el formato se decide por archivo. Si algún importe usa punto decimal (`10.50`), un «123.456» se rechaza por ambiguo; si no, es miles. Lo que empieza en `0.` nunca es miles.
 - Una cuenta reservada por cualquier módulo se rechaza en una fila `cuenta`.
@@ -73,12 +74,12 @@ Migración `20270110100000_apertura.sql`, pantalla `/contabilidad/apertura`, pru
 - Inventario se reconoce por el rubro `Inventarios` de la cuenta.
 - La carga no se anula si el plan de cuentas cambió desde que se registró.
 - «Queda por cuadrar» es el saldo entero de la cuenta puente: incluye lo que esa cuenta ya tuviera por otros asientos.
-- En el reporte de ingresos, lo cargado a cajas de ingresos sale en «Saldos de apertura», fuera del total (pantalla y Excel usan el total de la base); banco y ahorro no aparecen porque ese reporte solo cubre las cajas de ingresos.
+- En el reporte de ingresos, lo cargado a cajas de ingresos sale en «Saldos de apertura (no suma al total)», fuera del total (pantalla y Excel usan el total de la base); banco y ahorro no aparecen porque ese reporte solo cubre las cajas de ingresos.
 - Los recibos `AP` no se anulan sueltos: `recibos_anulables` lo dice («se anula la carga completa»).
 - Las operaciones de la carga se arman directo, sin regla contable para los conceptos `AP-*`.
 
 **Roles (ROL-04, ya en `main`):** ADM y CON registran y anulan; VEN y FIS ven la pantalla en solo lectura (cargas y lo que queda por cuadrar, por `apertura_estado` y RLS), sin formulario ni plantilla ni anular; AUX y SEC, nada. Las 5 funciones están en la matriz de `124_roles_matriz.test.sql`.
 
-**Funciones existentes tocadas** (reemplazo puntual de texto, con error si el texto no está): `app.operacion_hija_validar`, `app.operacion_tesoreria`, `app.filas_ingresos`, `app.ingresos_json` y `public.recibos_anulables`. Además, `operacion_origen_check` admite `apertura` y hay triggers nuevos en `app.operacion`, `app.asiento` y `app.concepto`.
+**Funciones existentes tocadas** (reemplazo puntual de texto, con error si el texto no está): `app.operacion_hija_validar`, `app.operacion_tesoreria`, `app.filas_ingresos`, `app.ingresos_json`, `public.recibos_anulables` y `app.conteo_superado`. Además, `operacion_origen_check` admite `apertura` y hay triggers nuevos en `app.operacion`, `app.asiento` y `app.concepto`.
 
 **Por confirmar con la contadora:** si el ahorro histórico está hoy en el banco y no en efectivo, y qué se hace con el ahorro de quien ya no es socio.
