@@ -309,6 +309,12 @@ select pg_temp.parchar('public.anular_recibos(uuid[], text)',
   'order by s.codigo for update;
   perform 1 from app.existencia e where e.org_id = v_org and e.id in (
     select m.existencia_id from app.inventario_movimiento m where m.org_id = v_org and m.operacion_id = any (v_ids)) order by e.id for update;');
+-- El asiento manual tampoco toca (ni ofrece) una cuenta de existencias.
+select pg_temp.parchar('app.cuenta_reservada(uuid, text)', $a$then 'ahorro'$a$, $b$then 'ahorro'
+    when exists (select 1 from app.existencia e where e.org_id = p_org and (starts_with(p_codigo, e.cuenta_codigo) or starts_with(e.cuenta_codigo, p_codigo))) then 'inventario'$b$);
+select pg_temp.parchar('public.registrar_asiento_manual(text, jsonb)', $a$elsif r.reservada = 'ahorro' then$a$, $b$elsif r.reservada = 'inventario' then
+      raise exception 'línea %: la cuenta % es de inventario: se mueve al comprar, vender o anular artículos', r.n, r.codigo using errcode = 'P0001';
+    elsif r.reservada = 'ahorro' then$b$);
 -- Anular una compra al crédito: las existencias se bloquean antes que la serie AS, como en la venta.
 select pg_temp.parchar('public.anular_asiento_obligacion(uuid, text)',
   'v_rev := app.revertir_asiento(p_asiento_id, v_hoy',
@@ -737,7 +743,7 @@ begin
   return app.inventario_respuesta(v_org, 'inicial:' || p_clave);
 end $$;
 
--- Anula una existencia inicial mal cargada, si no hay movimientos vivos posteriores. CON solo la de hoy; ADM cualquiera.
+-- Anula una existencia inicial mal cargada, si no hay movimientos vivos posteriores.
 create function public.anular_existencia_inicial(p_asiento_id uuid, p_motivo text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -746,7 +752,6 @@ declare
   v_hoy date;
   v_motivo text;
   v_m app.inventario_movimiento;
-  v_fecha date;
   v_rev uuid;
 begin
   perform app.exigir_rol('ADM', 'CON');
@@ -765,10 +770,6 @@ begin
   perform 1 from app.existencia e where e.org_id = v_org and e.id = v_m.existencia_id for update;
   if not app.inventario_vivo(v_m) then
     raise exception 'la existencia inicial ya está anulada' using errcode = 'P0001';
-  end if;
-  select a.fecha into v_fecha from app.asiento a where a.org_id = v_org and a.id = p_asiento_id;
-  if app.rol_actual() = 'CON' and v_fecha <> v_hoy then
-    raise exception 'solo el administrador anula un asiento de otro día' using errcode = '42501';
   end if;
   if exists (select 1 from app.inventario_movimiento m where m.org_id = v_org and m.existencia_id = v_m.existencia_id
              and m.orden > v_m.orden and app.inventario_vivo(m)) then
@@ -839,14 +840,14 @@ begin
   limit 50; -- shortcut: las últimas 50; la historia completa está en /materiales por artículo
 end $$;
 
--- Existencias con su valor (= saldo de la cuenta de inventario).
+-- Existencias con su valor (= saldo de la cuenta de inventario). Quien solo mira (VEN, FIS) también ve el costo.
 create function public.materiales() returns table (codigo text, nombre text, activo boolean, precio numeric, cantidad int, valor numeric, cuenta text)
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
 begin
-  perform app.exigir_rol('ADM', 'CON');
+  perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
   return query
   select k.codigo, k.nombre, k.activo, t.precio, e.cantidad, e.valor, e.cuenta_codigo
   from app.existencia e
@@ -867,7 +868,7 @@ declare
   v_org uuid := app.org_actual();
   v_hoy date;
 begin
-  perform app.exigir_rol('ADM', 'CON');
+  perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
   v_hoy := app.hoy(v_org);
   return query
   select coalesce(o.fecha, a.fecha), to_char(m.created_at at time zone g.zona_horaria, 'HH24:MI'), m.clase,

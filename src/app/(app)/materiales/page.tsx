@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AnularMovimiento } from "@/components/anular-movimiento";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
+import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { AnularInicial } from "./anular-inicial";
@@ -22,7 +23,8 @@ export default function Page({ searchParams }: PageProps<"/materiales">) {
 }
 
 async function Materiales({ searchParams }: { searchParams: PageProps<"/materiales">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
+  const actua = escribe(ctx.rol); // VEN y FIS solo miran
   const { articulo } = await searchParams;
   const supabase = await crearCliente();
   const codigo = typeof articulo === "string" ? articulo : "";
@@ -37,17 +39,19 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
     <section className="view soc" aria-labelledby="titulo">
       <div className="sec-head inv-cab">
         <h1 id="titulo" className="h1-soc">Materiales</h1>
-        <div className="soc-alta">
-          {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
-          <Link href="/materiales/inicial" className="enlace">Existencia inicial</Link>
-          <Link href="/materiales/comprar" className="btn btn-primary">Comprar</Link>
-        </div>
+        {actua && (
+          <div className="soc-alta">
+            {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
+            <Link href="/materiales/inicial" className="enlace">Existencia inicial</Link>
+            <Link href="/materiales/comprar" className="btn btn-primary">Comprar</Link>
+          </div>
+        )}
       </div>
       <div className="recent" role="region" aria-label="Existencias" tabIndex={0}>
         <table className="tbl cta-tabla inv-tbl">
           <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Quedan</th><th scope="col" className="num">Valor Bs</th><th scope="col" className="num">Cuenta</th></tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={5} className="vacio">Todavía no hay artículos. El primero lo crea Contabilidad con «Nuevo artículo».</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={5} className="vacio">Todavía no hay artículos.{actua && " El primero lo crea Contabilidad con «Nuevo artículo»."}</td></tr>}
             {filas.map((f) => (
               <tr key={f.codigo}>
                 <td><Link href={`/materiales?articulo=${encodeURIComponent(f.codigo)}`} aria-current={f.codigo === codigo ? "true" : undefined}>{f.nombre}</Link>{!f.activo && <span className="tag-void">Inactivo</span>}</td>
@@ -72,7 +76,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
             <table className="tbl tbl-fija cta-mov">
               <thead><tr><th scope="col">Fecha</th><th scope="col">Qué</th><th scope="col">Documento</th><th scope="col" className="num">Unidades</th><th scope="col" className="num">Valor Bs</th><th scope="col" className="num">Quedan</th><th scope="col" className="num">Valen Bs</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
               <tbody>
-                {movs.length === 0 && <tr><td colSpan={8} className="vacio">Sin movimientos. Si ya hay unidades en el estante, carga la <Link href="/materiales/inicial">existencia inicial</Link> antes de comprar.</td></tr>}
+                {movs.length === 0 && <tr><td colSpan={8} className="vacio">Sin movimientos.{actua && <> Si ya hay unidades en el estante, carga la <Link href="/materiales/inicial">existencia inicial</Link> antes de comprar.</>}</td></tr>}
                 {movs.map((v, i) => (
                   <tr key={i}>
                     <td>{formatearFecha(v.fecha)} {v.hora}</td>
@@ -83,9 +87,9 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
                     <td className="num">{v.saldo_cantidad}</td>
                     <td className="num">{bs(v.saldo_valor)}</td>
                     <td className="num">
-                      {v.anulable_como === "recibo" && v.operacion_id && <AnularMovimiento operacion={v.operacion_id} recibo={v.referencia} />}
+                      {actua && v.anulable_como === "recibo" && v.operacion_id && <AnularMovimiento operacion={v.operacion_id} recibo={v.referencia} />}
                       {v.anulable_como === "deuda" && v.obligacion_id && <Link href={`/cuentas/${v.obligacion_id}`}>Ver deuda</Link>}
-                      {v.anulable_como === "inicial" && v.asiento_id && <AnularInicial asiento={{ id: v.asiento_id, numero: v.asiento_numero, fecha: v.fecha }} />}
+                      {actua && v.anulable_como === "inicial" && v.asiento_id && <AnularInicial asiento={{ id: v.asiento_id, numero: v.asiento_numero, fecha: v.fecha }} />}
                     </td>
                   </tr>
                 ))}

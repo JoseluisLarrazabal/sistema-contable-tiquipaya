@@ -40,7 +40,7 @@ La auxiliar vende panters, letreros y demás con el precio puesto solo, y no pue
 - Concurrencia: última unidad, compra y venta a la vez, venta y anulación, venta y precierre.
 - Navegador a 1366 y 390 px, teclado incluido.
 
-## Al integrar con otras ramas
+## Al integrar con otras ramas (hecho el 22-dic sobre `main` con asiento manual y roles)
 
 - **Roles:** clasificar las funciones nuevas. Delegado y fiscalizadores ven existencias; nadie más que auxiliar, contadora y QUIVO vende o compra.
 - **Asiento manual:** `app.cuenta_reservada` debe incluir las cuentas de inventario en uso.
@@ -53,13 +53,14 @@ Lo que se apartó de las decisiones o las precisa:
 - **«Un artículo» es un material con existencia.** Los conceptos `material` creados antes a mano siguen como estaban: ninguna pantalla los vende ni los compra.
 - **Invariante 13:** lo exige un disparador diferido sobre `asiento_linea` y `inventario_movimiento`, así que cubre asiento manual, egresos, deudas, reversiones y reglas mal armadas.
 - **Última unidad (3):** no hace falta un caso aparte; `round(V × n ÷ n, 2)` ya es `V`.
-- **Crear un artículo:** solo CON, porque pone precio. Comprar y cargar existencia inicial: CON y ADM.
+- **Crear un artículo:** solo CON, porque pone precio. Comprar y cargar existencia inicial: CON y ADM. Vender: AUX, CON y ADM. VEN y FIS ven existencias y movimientos, con su costo, sin botones de acción; SEC, nada; AUX, sin costos.
 - **Compra al contado y existencia inicial** llevan la fecha de hoy. La compra al contado usa la serie `MV` y no tiene comprobante impreso.
-- **La existencia inicial se anula** (`anular_existencia_inicial`) con motivo, desde los movimientos del artículo, si no hay compras ni ventas vivas posteriores; después se puede cargar de nuevo. CON solo la de hoy, ADM cualquiera.
+- **La existencia inicial se anula** (`anular_existencia_inicial`) con motivo, desde los movimientos del artículo, si no hay compras ni ventas vivas posteriores; después se puede cargar de nuevo. CON y ADM, de cualquier día (como el resto de anulaciones desde los roles).
 - **Funciones existentes cambiadas por texto** (sin redefinirlas ni tocar sus guardas): `app.registrar_operacion`, `app.operacion_hija_validar`, `app.generar_asiento`, `public.guardar_tarifa` (en un material solo las ventas impiden reescribir el precio), `public.anular_recibos` (bloquea las existencias), `public.anular_asiento_obligacion` y `public.imprimir_recibos` (acepta ventas y devuelve `lineas`).
-- **Cuenta de inventario:** el alta exige saldo cero. Después solo la mueven las compras y ventas de sus artículos: una regla que la toque sin mover stock deja esa operación pendiente con su motivo, sin frenar el resto del lote. No puede ser la de una caja ni de un banco.
+- **Cuenta de inventario:** el alta exige saldo cero. Después solo la mueven las compras y ventas de sus artículos: una regla que la toque sin mover stock deja esa operación pendiente con su motivo, sin frenar el resto del lote. No puede ser la de una caja ni de un banco, y el asiento manual no la ofrece ni la acepta (`app.cuenta_reservada`).
 - **Artículo inactivo:** no se vende, no se compra ni recibe existencia inicial.
 - **La cuenta del artículo no se cambia.** Si una versión nueva del plan de cuentas cambia ese código, no hay forma de moverla (mismo límite que las cajas, CTB-07).
+- **Caja:** vender y comprar usan la caja de ingresos en Bs, buscada en un solo sitio (`app.inventario_abrir`). Cuando haya varias cajas por tipo y moneda hay que cambiarlo junto con los demás cobros.
 - **Lectura propia `ventas_de_hoy`:** `ingresos_de_hoy` solo lista entradas con detalle de pagador y una venta no lo lleva, así que las ventas tampoco aparecen en «Otros ingresos».
 
-Pendiente al integrar, además de lo de arriba: clasificar en roles también `ventas_de_hoy` y `inventario_consultar`; el cierre de gestión (CTB-05) no puede saldar cuentas de inventario.
+Pendiente: el cierre de gestión (CTB-05) no puede saldar cuentas de inventario.

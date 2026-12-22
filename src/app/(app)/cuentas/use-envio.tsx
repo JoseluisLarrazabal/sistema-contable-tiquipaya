@@ -7,8 +7,7 @@ import { Icono } from "@/components/icono";
 import { salir } from "@/lib/acciones-sesion";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
-import type { Doc } from "./acciones";
-import type { MotivoFalla } from "@/lib/envio-servidor";
+import type { Doc, RespuestaConsulta, RespuestaDoc } from "./acciones";
 
 // El envío con clave que comparten la deuda nueva, el cobro o pago, la rendición o condonación y el inventario (venta, compra, existencia inicial). Las fases son las de src/lib/envio-estado.ts.
 // La clave se conserva en los reintentos (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.

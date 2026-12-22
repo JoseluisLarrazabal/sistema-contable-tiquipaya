@@ -1,5 +1,5 @@
 begin;
-select plan(140);
+select plan(143);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -7,6 +7,7 @@ insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000e', 'aux2-a@test.local'),
+  ('a0000000-0000-0000-0000-0000000000f1', 'fis-a@test.local'),
   ('b0000000-0000-0000-0000-00000000000c', 'con-b@test.local'),
   ('b0000000-0000-0000-0000-00000000000a', 'adm-b@test.local');
 insert into app.org (id, nombre) values
@@ -17,6 +18,7 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'AUX'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000000f1', 'FIS'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000c', 'CON'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000a', 'ADM');
 
@@ -403,24 +405,23 @@ select is((select anulable_como from public.inventario_movimientos('TALON') wher
 select throws_like(format($$select public.anular_existencia_inicial(%L, 'x')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%5 caracteres%', 'con motivo');
 select throws_ok(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 'c2' union all select gen_random_uuid()::text limit 1)),
   'P0002', null, 'solo un asiento de existencia inicial');
-reset role;
-alter table app.asiento disable trigger inmutable;
-update app.asiento set fecha = fecha - 1 where id = (select (j ->> 'asiento_id')::uuid from res where k = 't1');
-set local role authenticated;
-select pg_temp.con();
-select throws_ok(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 't1')),
-  '42501', 'solo el administrador anula un asiento de otro día', 'CON no anula la de otro día');
-select pg_temp.adm();
-select is(pg_temp.err(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 't1'))), 'ok', 'ADM sí');
-reset role;
-alter table app.asiento enable always trigger inmutable;
-set local role authenticated;
+select is(pg_temp.err(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 't1'))), 'ok', 'se anula la inicial');
 select pg_temp.con();
 select is(pg_temp.st('TALON'), '0 / 0.00', 'sale lo cargado');
 select throws_like(format($$select public.anular_existencia_inicial(%L, 'otra vez')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%ya está anulada%', 'no dos veces');
 select is(pg_temp.err($$select public.cargar_existencia_inicial('t3', '{"articulo":"TALON","cantidad":4,"valor":8,"cuenta":"31"}')$$), 'ok', 'y se vuelve a cargar bien');
 select is(pg_temp.st('TALON'), '4 / 8.00', 'con la cantidad correcta');
 select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 tras anular la inicial');
+
+-- ============================================================ quien solo mira, y el asiento manual
+select pg_temp.como('a0000000-0000-0000-0000-0000000000f1');
+select is((select cantidad || ' / ' || valor from public.materiales() where codigo = 'TALON'), '4 / 8.00', 'FIS ve las existencias con su valor');
+select is((select count(*)::int from public.inventario_movimientos('TALON') where valor <> 0), 5, 'y los movimientos');
+select pg_temp.con();
+select is((select string_agg(c ->> 'codigo', ',') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') c where c ->> 'codigo' in ('12', '13', '15', '17', '18', '31')), '31',
+  'el asiento manual no ofrece las cuentas de inventario');
+select throws_like($$select public.registrar_asiento_manual('am1', jsonb_build_object('fecha', pg_temp.hoy(), 'glosa', 'a mano', 'respaldo', 'acta ficticia',
+  'lineas', '[{"cuenta":"18","debe":5},{"cuenta":"31","haber":5}]'::jsonb))$$, '%es de inventario%', 'ni las acepta');
 
 -- ============================================================ día en precierre y periodo cerrado
 select pg_temp.con();

@@ -24,7 +24,7 @@ export async function consultarInicial(clave: string): Promise<ConsultaInventari
   return consultarInventario("inicial", clave);
 }
 
-// CON solo la de hoy y ADM cualquiera, y sin movimientos posteriores: lo decide la base.
+// Solo sin movimientos posteriores: lo decide la base.
 export async function anularInicial(asiento: string, motivo: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await obtenerContexto();
   if (ctx.tipo !== "ok" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return { ok: false, error: "Tu sesión terminó o tu cuenta ya no tiene acceso." };
@@ -33,7 +33,6 @@ export async function anularInicial(asiento: string, motivo: string): Promise<{ 
   if (typeof asiento !== "string" || !UUID.test(asiento)) return { ok: false, error: "Recarga la página e intenta de nuevo." };
   const { error } = await (await crearCliente()).rpc("anular_existencia_inicial", { p_asiento_id: asiento, p_motivo: m.v });
   if (error) {
-    if (error.code === "42501" && /^solo el administrador/.test(error.message)) return { ok: false, error: "Solo el administrador anula un asiento de otro día." }; // no es la sesión
     const f = fallaDeRpc("anular_existencia_inicial", error);
     return { ok: false, error: f.mensaje ?? (f.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : "No se pudo anular. Recarga la página y revisa antes de repetirlo.") };
   }
