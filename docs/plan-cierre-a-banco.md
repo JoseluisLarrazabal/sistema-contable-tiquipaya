@@ -90,3 +90,13 @@ Saldo al precierre 10.000, contado 9.980, faltante 20. Con el ajuste autorizado:
 - Una operación común con fecha futura se sigue rechazando.
 - Caja = mayor en todos los casos; solo el ajuste cambia el resultado del mes.
 - Concurrencia: cobro durante el precierre; dos cierres; cierre contra traspaso a mano.
+
+## Cómo quedó (21-dic)
+
+- Barrera: un trigger `operacion_cierre` sobre `app.operacion`, por donde pasan todos los caminos. Candado `cierre:<org>`: compartido en las operaciones (dentro de `bloquear_plan_compartido`), exclusivo en precierre, reapertura, cierre y cambio de destino. Orden: cierre, plan, periodo, cajas por id, serie.
+- Los destinos y las cuentas del ajuste los cambia solo ADM.
+- El motivo del conteo se pide desde el segundo conteo del mismo momento (mismo precierre, o mismo día sin precierre).
+- Un ajuste preparado por conteo; para rehacerlo se cuenta de nuevo. Sus conceptos (`ARQ-FALTANTE`, `ARQ-SOBRANTE`, serie `AJ`) quedan inactivos: no se usan a mano.
+- El pase en dólares usa la tasa de D+1 si ya está cargada; si no, la de D. Los pases no cuentan para la tasa del día.
+- El periodo de D+1 tiene que estar abierto aunque no haya nada que pasar.
+- Pruebas: `supabase/tests/database/122_cierre_dia.test.sql` y `supabase/tests/concurrencia_cierre.sh`.
