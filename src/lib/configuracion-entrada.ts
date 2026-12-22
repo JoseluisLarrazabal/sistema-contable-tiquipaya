@@ -26,6 +26,13 @@ export function codigo(f: FormData, k: string, etiqueta = "Código"): string {
   return v;
 }
 
+// El año que el formulario mostró al confirmar; la base lo rechaza si ya cambió.
+export function anioConfirmado(f: FormData, k: string): number {
+  const v = crudo(f, k);
+  if (!/^\d{4}$/.test(v)) throw new Invalida("Recarga la página y vuelve a confirmar la serie.");
+  return Number(v);
+}
+
 // Una gestión no se puede deshacer y abrir_gestion exige continuidad: un año mal escrito (2062) bloquearía la contabilidad.
 // La primera: el año en curso o el anterior. Las siguientes: hasta el año en curso + 1. `ultimo` = año de la última gestión abierta.
 // La casilla confirma el año escrito (su valor es ese año), no solo «sí».
@@ -45,7 +52,7 @@ export function codigoSerie(f: FormData, k: string): string {
   return v;
 }
 
-// El último número ya emitido se escribe dos veces y se confirma con la casilla: un error aquí corre la numeración para siempre.
+// El último número ya emitido se escribe dos veces y se confirma con la casilla: un error aquí corre la numeración de todo el año.
 export function numeroInicial(f: FormData, k: string): number {
   const a = crudo(f, k), b = crudo(f, `${k}2`);
   if (!/^\d{1,8}$/.test(a)) throw new Invalida(`Número: solo cifras, de 0 a ${MAX_NUMERO}.`);

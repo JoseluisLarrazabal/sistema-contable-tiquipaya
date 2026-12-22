@@ -128,7 +128,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
                   )}
                   {seAnula(m) && (rol === "ADM" || m.fecha === hoy) && (
                     <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${comprobante(m)}`}
-                      onClick={() => (m.operacion_id ? setRecibo(m.operacion_id) : setAsiento({ id: m.asiento_id!, numero: m.asiento_numero }))}>Anular</button></>
+                      onClick={() => (m.operacion_id ? setRecibo(m.operacion_id) : setAsiento({ id: m.asiento_id!, numero: m.asiento_numero, fecha: m.fecha }))}>Anular</button></>
                   )}
                 </td>
               </tr>

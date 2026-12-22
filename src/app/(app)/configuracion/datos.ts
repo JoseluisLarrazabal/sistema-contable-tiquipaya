@@ -5,7 +5,7 @@ import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
 // Lecturas por vistas v_* (security_invoker) y la RPC estado_configuracion. Un error de lectura llega a error.tsx.
 export type Item = { clave: string; titulo: string; ok: boolean; aviso: boolean; detalle: string; ruta: string };
 export type Gestion = { id: string; anio: number; fecha_inicio: string; fecha_fin: string; estado: string };
-export type Serie = { codigo: string; nombre: string; ultimo: number; usada: boolean };
+export type Serie = { codigo: string; nombre: string; ultimo: number; usada: boolean; anio: number | null }; // anio: null en CXC y CXP, que no se reinician
 export type Caja = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; cuenta_codigo: string; banco: string | null; numero_cuenta: string | null };
 export type TasaHoy = { fecha: string; valor: number | null; fuente: string | null; evidencia: string | null; ultima: { fecha: string; valor: number; fuente: string } | null };
 export type Tasa = { fecha: string; valor: number; fuente: string; evidencia: string; registrado_por: string | null; registrado_en: string; usada: boolean };
@@ -25,7 +25,7 @@ export async function gestiones(): Promise<Gestion[]> {
   return ok(await (await crearCliente()).from("v_gestiones").select("*").order("anio", { ascending: false }));
 }
 export async function series(): Promise<Serie[]> {
-  return ok(await (await crearCliente()).from("v_series").select("codigo,nombre,ultimo,usada").order("codigo"));
+  return ok(await (await crearCliente()).from("v_series").select("codigo,nombre,ultimo,usada,anio").order("codigo"));
 }
 export async function cajas(): Promise<Caja[]> {
   return ok(await (await crearCliente()).from("v_cajas_catalogo").select("*").order("codigo"));

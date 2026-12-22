@@ -72,7 +72,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
           <thead><tr><th scope="col" className="num">Hojas</th><EncCobrado /><th scope="col" className="num">Importe Bs</th></tr></thead>
           <tbody>
             {k.nivelaciones.map((x) => (
-              <Fragment key={x.recibo}>
+              <Fragment key={`${x.fecha} ${x.recibo}`}>
                 <tr className={x.anulada ? "void" : undefined}><td className="num">{x.cantidad}</td><Cobrado x={x} /><td className="num">{dinero(x.importe)}</td></tr>
                 {x.anulada && <tr className="void"><td /><td colSpan={5}>{textoAnulacion(x)}</td></tr>}
               </Fragment>
@@ -93,7 +93,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
                   <Cobrado x={s.compra} />
                 </tr>
                 {s.anuladas.map((x) => (
-                  <Fragment key={x.recibo}>
+                  <Fragment key={`${x.fecha} ${x.recibo}`}>
                     <tr className="void"><td /><td /><td>Anulada</td><Cobrado x={x} /></tr>
                     <tr className="void"><td /><td colSpan={6}>{textoAnulacion(x)}</td></tr>
                   </Fragment>
@@ -109,7 +109,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
           <tbody>
             {(k.anual.compra || k.cobra === "frecuencia_anual") && <tr><th scope="row">{k.anual.compra ? "Pagada" : "Sin pagar"}</th><Cobrado x={k.anual.compra} /></tr>}
             {k.anual.anuladas.map((x) => (
-              <Fragment key={x.recibo}>
+              <Fragment key={`${x.fecha} ${x.recibo}`}>
                 <tr className="void"><th scope="row">Anulada</th><Cobrado x={x} /></tr>
                 <tr className="void"><td /><td colSpan={4}>{textoAnulacion(x)}</td></tr>
               </Fragment>

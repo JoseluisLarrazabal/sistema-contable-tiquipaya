@@ -179,7 +179,7 @@ select is((select coalesce(sum(entrada), 0) || '|' || coalesce(sum(salida), 0) f
 select is((select coalesce(sum(entrada), 0) - coalesce(sum(salida), 0) from public.movimientos_caja(pg_temp.caja('ING')) where es_anulacion), -25.00,
   'las anulaciones del detalle suman anulaciones_previas');
 select is((select entrada from public.movimientos_caja(pg_temp.caja('ING')) where es_anulacion and entrada is not null), -30.00, 'la anulación de una entrada de ayer sale con signo opuesto');
-select is((select anula from public.movimientos_caja(pg_temp.caja('ING')) where es_anulacion and entrada is not null), (select app.recibo_texto(serie, numero) from app.operacion where id = (select id from op where k = 'd')),
+select is((select anula from public.movimientos_caja(pg_temp.caja('ING')) where es_anulacion and entrada is not null), (select app.recibo_ref(o.serie, o.numero, o.fecha, a.fecha) from app.operacion o join app.operacion a on a.revierte_a = o.id where o.id = (select id from op where k = 'd')),
   'y apunta al recibo original');
 select is((select contraparte from public.movimientos_caja(pg_temp.caja('ING')) where salida = 15), 'AHO', 'el traspaso muestra la otra caja');
 select is((select entrada from public.movimientos_caja(pg_temp.caja('ING')) where contraparte = 'IUS'), 69.60, 'el traspaso USD a Bs entra con el importe destino');
@@ -191,7 +191,7 @@ select is((select count(*)::int from public.movimientos_caja(pg_temp.caja('AHO')
 select is((select count(*)::int from public.movimientos_caja(pg_temp.caja('ING'), pg_temp.hoy() - 1)), 3, 'ING ayer: d, e y el traspaso tp');
 -- anulación de una salida y de un traspaso, en las dos cajas
 select is((select salida from public.movimientos_caja(pg_temp.caja('AHO')) where es_anulacion and salida is not null), -8.00, 'anular una salida de ayer: sale con signo opuesto');
-select is((select anula from public.movimientos_caja(pg_temp.caja('AHO')) where es_anulacion and salida is not null), (select app.recibo_texto(serie, numero) from app.operacion where id = (select id from op where k = 'k')),
+select is((select anula from public.movimientos_caja(pg_temp.caja('AHO')) where es_anulacion and salida is not null), (select app.recibo_ref(o.serie, o.numero, o.fecha, a.fecha) from app.operacion o join app.operacion a on a.revierte_a = o.id where o.id = (select id from op where k = 'k')),
   'y apunta a la salida original');
 select is((select salida || '|' || contraparte from public.movimientos_caja(pg_temp.caja('ING')) where es_anulacion and contraparte = 'AHO'), '-5.00|AHO',
   'traspaso de ayer anulado hoy, visto en la caja de origen');

@@ -11,15 +11,14 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 | Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
 | Avance | **131 de 164 puntos de P1 (80 %)** con las pantallas de cuentas por cobrar y por pagar. P2 (83) y P3 (77), sin empezar |
-| Producción | Supabase `kdumwbowlnxkranahdtq`: **35** migraciones, hasta `20270103100000_obligacion_por_clave`. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | Dos ramas en worktrees: `feat/correlativos-anuales` (numeración que empieza en 1 cada año; migración `20270104100000`) y `feat/nivelacion-y-frecuencias` (misma regla de 48 semanas para todas las modalidades; `20270105100000`). Se integran en ese orden |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **36** migraciones, hasta `20270104100000_correlativos_anuales`. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | Dos ramas en worktrees: `feat/cierre-a-banco` (cierre del día; migración `20270106100000`) y `feat/nivelacion-y-frecuencias` (misma regla de 48 semanas para todas las modalidades; `20270105100000`), construida y sin revisar. Si el cierre se integra primero, la nivelación cambia la fecha de su migración |
 
 ### Siguiente paso concreto
 
-1. Terminar e integrar `feat/correlativos-anuales`. Trae además el registro de las aclaraciones del CEO del 21-dic y los planes de los pasos 3 y 4. Tiene que estar en producción **antes del 1-ene**.
-2. Rebase de `feat/nivelacion-y-frecuencias` sobre lo anterior: las dos redefinen `kardex_hoja_registrar`, `cobro_vehiculo` y `estado_configuracion`. Al citar un recibo hay que usar `app.recibo_ref`, no `recibo_texto`.
-3. **Cierre del día** (`feat/cierre-a-banco`): precierre, arqueo, ajuste de la diferencia autorizado por ADM, cierre definitivo y pase a banco con fecha del día siguiente. Reglas aprobadas por el CEO el 21-dic.
-4. **Asiento manual y cierre de mes** (`feat/asiento-manual`).
+1. **Cierre del día** (`feat/cierre-a-banco`, [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md)): precierre, arqueo, ajuste de la diferencia autorizado por ADM, cierre definitivo y pase a banco con fecha del día siguiente. Reglas aprobadas por el CEO el 21-dic.
+2. **Nivelación** (`feat/nivelacion-y-frecuencias`): rebase, revisión completa e integración. Redefine `kardex_hoja_registrar`, `cobro_vehiculo` y `estado_configuracion` sobre una versión anterior a la numeración anual: al citar un recibo hay que usar `app.recibo_ref`, no `recibo_texto` (la prueba 120 falla si no). La volqueta y el radiomóvil esperan una decisión del CTO; las respuestas están en [`fuentes/respuestas-anett-2026-12-21.md`](fuentes/respuestas-anett-2026-12-21.md).
+3. **Asiento manual y cierre de mes** (`feat/asiento-manual`, [`plan-asiento-manual.md`](plan-asiento-manual.md)).
 
 **Antes de la primera operación real:** activar el plan de cuentas y marcar las cuentas de deudas (en el modelo, `1120602`, préstamos a afiliados, entre otras). Una cuenta que ya tiene líneas en el libro no se puede marcar nunca.
 
@@ -35,6 +34,7 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 
 ### Sin verificar
 
+- Numeración anual: los scripts de concurrencia no se corrieron con el reloj adelantado (la suite pgTAP sí, del 31-dic al 3-ene). El relleno de años de la migración no tiene prueba propia; en producción no hay documentos.
 - Cuentas por cobrar y por pagar: `imprimir_recibos` acepta una operación en dólares y no devuelve la moneda. Las pantallas no ofrecen imprimirla; el formato en dólares es de COM-01. Sin probar: lector de pantalla, impresión en papel y el cruce de medianoche.
 - En el navegador: las filas nuevas de `/configuracion` (deudas, traspasos, ahorro en dólares), el aviso de cuentas de deuda al activar un plan y el guardado correcto de la cuenta del ahorro en dólares.
 - Impresión real en papel, y Excel de los libros en Vercel (el anual pesa 2,6 MB; el límite es 4,5).

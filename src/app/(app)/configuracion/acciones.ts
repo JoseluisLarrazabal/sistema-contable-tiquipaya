@@ -5,7 +5,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
 import { cuentasDeDiferencia, esTipo, lineasDeDeuda } from "@/lib/obligaciones-entrada";
-import { anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
+import { anioConfirmado, anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
 import { conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
@@ -21,8 +21,9 @@ export const abrirGestion = accion(async (f, rpc) => {
 export const configurarSerie = accionAdm(async (f, rpc) => {
   const cod = codigoSerie(f, "serie");
   const ultimo = numeroInicial(f, "ultimo");
-  await rpc("configurar_serie", { p_codigo: cod, p_nombre: SERIES[cod], p_ultimo: ultimo });
-  return { ok: `Serie ${cod} guardada: el primer recibo será el N.º ${ultimo + 1}.` };
+  const anio = anioConfirmado(f, "anio");
+  await rpc("configurar_serie", { p_codigo: cod, p_nombre: SERIES[cod], p_ultimo: ultimo, p_anio: anio });
+  return { ok: `Serie ${cod} guardada: el primer recibo de ${anio} será el N.º ${ultimo + 1}.` };
 });
 
 export const guardarCaja = accion(async (f, rpc) => {

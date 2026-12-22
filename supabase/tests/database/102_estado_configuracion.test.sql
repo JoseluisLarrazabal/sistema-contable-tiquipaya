@@ -186,7 +186,7 @@ select is((select count(*)::int from public.v_gestiones), 2, 'AUX lee las gestio
 select is((select count(*)::int from public.v_cajas_catalogo), 0, 'AUX no ve las cajas (la RLS de caja es de ADM y CON)');
 reset role;
 select pg_temp.adm();
-select app.siguiente_numero('HR'); -- HR de A pasa a «usada»
+select app.siguiente_numero('HR', app.hoy()); -- HR de A pasa a «usada»
 set local role authenticated;
 select pg_temp.con();
 select is((select usada from public.v_series where codigo = 'HR'), true, 'v_series: HR emitió un número, usada');

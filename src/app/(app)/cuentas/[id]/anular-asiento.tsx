@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
+import { formatearFecha } from "@/lib/buscar";
 import { validarMotivo } from "@/lib/obligaciones-entrada";
 import { anularAsiento } from "../acciones";
 
-export type Asiento = { id: string; numero: number | null };
+export type Asiento = { id: string; numero: number | null; fecha: string }; // con la fecha: los números se repiten cada año
 
 // Como AnularRecibos, para los movimientos sin recibo (deuda sin efectivo, rendición, condonación): pide el motivo y no se cierra con la petición en curso.
 export function AnularAsiento({ asiento, alCerrar, alAnular }: { asiento: Asiento | null; alCerrar: () => void; alAnular: () => void }) {
@@ -70,7 +71,7 @@ function Contenido({ asiento, alCerrar, alCambiar, ocupadoRef }: { asiento: Asie
   if (hecho) {
     return (
       <div className="dlg-cuerpo">
-        <div className="ok-band"><Icono nombre="check" /><h2 id="anu-as-t">Asiento N.º {asiento.numero} anulado</h2></div>
+        <div className="ok-band"><Icono nombre="check" /><h2 id="anu-as-t">Asiento N.º {asiento.numero} del {formatearFecha(asiento.fecha)} anulado</h2></div>
         <p className="hint">El asiento original no se borra: queda guardado junto con su anulación.</p>
         <div className="dlg-botones"><button type="button" className="btn btn-primary" autoFocus onClick={alCerrar}>Cerrar</button></div>
       </div>
@@ -78,7 +79,7 @@ function Contenido({ asiento, alCerrar, alCambiar, ocupadoRef }: { asiento: Asie
   }
   return (
     <form className="dlg-cuerpo" onSubmit={(e) => { e.preventDefault(); confirmar(); }} aria-busy={pendiente}>
-      <h2 id="anu-as-t" className="sec">Anular el asiento N.º {asiento.numero}</h2>
+      <h2 id="anu-as-t" className="sec">Anular el asiento N.º {asiento.numero} del {formatearFecha(asiento.fecha)}</h2>
       <p className="hint">No se borra nada: se crea la anulación con la fecha de hoy y el saldo de la deuda vuelve a como estaba.</p>
       <div className="field">
         <label htmlFor={idMotivo}>Motivo de la anulación</label>

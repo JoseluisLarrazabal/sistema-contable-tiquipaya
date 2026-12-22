@@ -1,0 +1,82 @@
+# Plan: cierre del día, arqueo y pase automático a banco (BAN-01, ARQ)
+
+| | |
+|---|---|
+| Fecha | 21-dic-2026 |
+| Origen | Contadora, por Anett, 21-dic: «después de hacer el arqueo del día se crea un asiento contable de manera automática para pasar a la cuenta de banco e inician el saldo con 0,00». El CEO dijo lo mismo ese día: todo el efectivo va al banco a la mañana siguiente y la caja empieza en cero |
+| Orden | CEO, 21-dic, 20:13: «tiene que ser posible cerrar día», después se hace el arqueo, y «luego de validar el arqueo, el asiento automático de caja como primer asiento del día siguiente» |
+| Flujo | CEO, 21-dic, 20:17: precierre diario, arqueo, regularización de diferencias y cierre definitivo, con un ejemplo de faltante de Bs 20 |
+| Aprobado | CEO, 21-dic, por medio del CTO, las cuatro reglas: ajuste preparado por Contabilidad y autorizado por Administración, dos personas distintas (10); importe tomado del arqueo (8); se puede cerrar con el faltante en investigación (11); el día no se reabre después del cierre definitivo (12) |
+| Reemplaza | «No se implementa un traslado incondicional» (17-dic) y la decisión 6 de [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md) en lo que toca al ahorro |
+| Rama | `feat/cierre-a-banco`, cuando se libere una de las tres activas |
+| Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic) |
+
+## Para qué
+
+Control contra el retiro de dinero (CEO, 21-dic, 20:14): «si no cierra y hace arqueo, podría aún anular y sacar plata». Hoy Contabilidad puede anular un recibo del mismo día aunque el arqueo ya esté cerrado: ese es el hueco que se tapa.
+
+## Diseño
+
+El día es de todo el sindicato, no de una caja, y pasa por tres estados: **abierto**, **en precierre** y **cerrado**.
+
+### 1. Precierre
+
+1. CON o ADM hace el precierre desde Cajas y arqueo. Congela el saldo según sistema de cada caja.
+2. Desde ahí no entra ninguna operación ordinaria con esa fecha: cobros, ingresos, egresos, ahorros, traspasos, deudas con efectivo ni **anulaciones**. El mensaje dice quién hizo el precierre y a qué hora.
+3. Se controla en la base, en un solo punto (al insertar la operación), no en cada pantalla. Precierre y cobro se serializan: el cobro entra antes o se rechaza.
+4. **Solo ADM reabre**, con motivo y registro en la bitácora, y solo antes del cierre definitivo. Si CON pudiera reabrir, podría anular y volver a cerrar. Los conteos hechos antes de reabrir se conservan, pero ya no sirven para cerrar: hay que contar de nuevo.
+
+### 2. Arqueo
+
+5. Se cuenta cada caja de efectivo y se compara con el saldo congelado. Contar antes del precierre sigue permitido como control, pero no sirve para cerrar.
+6. **Corregir un conteo es hacer otro.** Ya funciona así: los conteos no se modifican y guardan fecha y usuario. Falta pedir el **motivo** desde el segundo conteo.
+7. **El arqueo muestra las anulaciones** del periodo que abarca, en pantalla e impreso: recibo, importe, motivo, quién y a qué hora. El precierre no impide anular un recibo **antes** y quedarse con el efectivo, y en ese caso el arqueo cuadra. Solo se detecta viendo la lista.
+
+### 3. Regularización de diferencias
+
+8. Los cobros y egresos originales no se tocan. La diferencia se regulariza con un **ajuste de arqueo**, la única operación permitida durante el precierre. Está ligado al conteo y su importe es el de la diferencia: no se escribe a mano.
+9. Faltante: Debe `6410101` (Faltantes de caja reconocidos), Haber la caja. Sobrante: Debe la caja, Haber `4310103` (Sobrantes de arqueo reconocidos). Las dos cuentas ya están en el plan modelo, **inactivas**: hay que activarlas.
+10. CON lo prepara, con motivo y respaldo; **ADM lo autoriza** y recién ahí se registra. La base exige que sean dos usuarios distintos.
+11. Es opcional («cuando corresponda»). Si el faltante todavía se investiga, el día se puede cerrar con la diferencia justificada y sin ajuste; queda a la vista como saldo de caja y se regulariza otro día, con la fecha de ese día.
+
+### 4. Cierre definitivo y pase a banco
+
+12. Exige el arqueo cerrado de cada caja de efectivo con movimiento o con saldo. No se reabre: un error posterior se corrige con una anulación en otro día, que ya es solo de ADM.
+13. **Destino por caja, configurable.** Cada caja de efectivo puede tener una cuenta de banco de destino, de su misma moneda. Sin destino no hay pase. Así lo que falta confirmar (ahorro y dólares) se configura, no se programa.
+14. El cierre registra los pases de todas las cajas **en la misma transacción**: o queda todo o nada.
+15. **Fecha: el día siguiente al cerrado.** Como el día anterior ya no admite nada, son los primeros asientos del siguiente. Son las únicas operaciones que pueden llevar fecha de mañana: hoy la base rechaza toda fecha futura (`operacion`, `asiento`), y la excepción se limita a este origen.
+16. El saldo final del día sigue mostrando el efectivo que se contó, y el siguiente empieza con el pase y queda en 0,00. El efectivo del 31 de diciembre figura en caja en el balance y pasa al banco el 1 de enero. El periodo del día siguiente tiene que existir y estar abierto; si no, el cierre lo dice y no se hace.
+17. **Importe:** lo contado, sin pasar del saldo según libros. Con la diferencia regularizada son iguales y la caja queda en 0,00. Con importe 0 no se crea.
+18. **Se avisa antes de cerrar:** «Pasan Bs X a <banco> con fecha <mañana> y la caja queda en Bs Y».
+19. **Ahorro:** se levanta la prohibición solo hacia el banco configurado como destino de esa caja. Los traspasos a mano con la caja de ahorro siguen rechazados. Cuenta prevista: `1110303`, que hay que activar.
+20. **Anular el pase** devuelve el dinero a la caja, con los permisos de siempre y desde su fecha. El arqueo no se modifica.
+
+### Reglas comunes
+
+21. Un ajuste contable sin caja ni banco (CTB-04) sí puede llevar la fecha de un día cerrado si el mes sigue abierto. Sin eso, la contadora no podría registrar en enero la depreciación del 31 de diciembre.
+22. Si un día quedó sin cerrar y ya hay operaciones del siguiente, la ventanilla no se bloquea: se avisa, y el arqueo siguiente abarca los dos días.
+23. Orden de bloqueos: plan, periodo, cajas por id. `cerrar_arqueo` hoy toma solo la caja: se corrige.
+
+### Ejemplo (CEO)
+
+Saldo al precierre 10.000, contado 9.980, faltante 20. Con el ajuste autorizado: Debe `6410101` 20, Haber caja 20, con la fecha del día. Al día siguiente, primer asiento: Debe banco 9.980, Haber caja 9.980. La caja empieza en 0,00. Es el caso de prueba principal.
+
+## Por confirmar con la contadora (22-dic)
+
+- El ahorro, ¿a una cuenta de banco propia o a la misma? ¿Los dólares también? Sin respuesta, esas cajas quedan sin destino.
+- El faltante, ¿es siempre gasto del sindicato (`6410101`) o se le cobra a quien manejaba la caja (cuenta por cobrar)? Sin respuesta: gasto, autorizado por ADM.
+- ¿Se registra el número de la boleta cuando se hace el depósito?
+- Después del sábado, ¿el asiento lleva fecha del domingo o del lunes? Sin respuesta: el día calendario siguiente.
+
+## Verificación
+
+- El ejemplo del CEO completo, y el mismo caso con sobrante.
+- Cada tipo de operación contra un día en precierre y contra uno cerrado; anular con CON y con ADM.
+- CON no puede reabrir ni autorizar su propio ajuste; ajuste repetido; ajuste sobre un conteo que ya no es el último.
+- Reabrir y volver a hacer el precierre; cerrar sin contar, con un conteo viejo o con una caja sin contar; cierre repetido (un solo pase por caja).
+- Cerrar sin regularizar; regularizar otro día.
+- Cero, sin destino, plan sin las cuentas o sin regla, anulación del pase.
+- Los pases son los primeros asientos del día siguiente; 31 de diciembre con numeración anual; fin de mes con el periodo siguiente cerrado o inexistente.
+- Una operación común con fecha futura se sigue rechazando.
+- Caja = mayor en todos los casos; solo el ajuste cambia el resultado del mes.
+- Concurrencia: cobro durante el precierre; dos cierres; cierre contra traspaso a mano.

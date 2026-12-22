@@ -212,7 +212,7 @@ select matches(pg_temp.err(format($$select public.anular_recibos(array[%L, %L]::
   '^P0001: Hay recibos repetidos', 'recibos repetidos');
 select matches(pg_temp.err($$select public.anular_recibos(array[gen_random_uuid()], 'error de cobro')$$), '^P0002: Recibo no encontrado', 'recibo inexistente');
 select matches(pg_temp.err(format($$select public.anular_recibos(%L::uuid[], 'error de cobro')$$, array[pg_temp.id('viejo')])),
-  '^42501: El recibo HR \d{6} es del \d\d/\d\d/\d{4}: solo el administrador anula recibos de otros días', 'CON no anula un recibo de otro día');
+  '^42501: El recibo HR \d{6}( \(\d{4}\))? es del \d\d/\d\d/\d{4}: solo el administrador anula recibos de otros días', 'CON no anula un recibo de otro día');
 select is((select count(*)::int from app.operacion where revierte_a is not null), 0, 'ninguna anulación quedó registrada');
 
 -- ============================================================ anular_recibos: un recibo de un cobro
@@ -229,9 +229,9 @@ select is((select count(*)::int from app.kardex_hoja where anulada_por = pg_temp
 select is(pg_temp.cuadre(), '', 'el asiento inverso deja la caja igual al mayor');
 select is((select count(*)::int from app.asiento where operacion_id = pg_temp.anul_de((pg_temp.grupo(pg_temp.k(1)))[1])), 1, 'la anulación tiene su asiento');
 select matches(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'otra vez')$$, (pg_temp.grupo(pg_temp.k(1)))[1])),
-  '^P0001: El recibo HR \d{6} ya está anulado\.$', 'anular dos veces se rechaza con un mensaje claro');
+  '^P0001: El recibo HR \d{6}( \(\d{4}\))? ya está anulado\.$', 'anular dos veces se rechaza con un mensaje claro');
 select matches(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'otra vez')$$, pg_temp.anul_de((pg_temp.grupo(pg_temp.k(1)))[1]))),
-  '^P0001: El recibo HR \d{6} es una anulación', 'una anulación no se anula');
+  '^P0001: El recibo HR \d{6}( \(\d{4}\))? es una anulación', 'una anulación no se anula');
 select is(public.imprimir_recibos(array[(pg_temp.grupo(pg_temp.k(1)))[1]]) -> 0 ->> 'anulado', 'true', 'la reimpresión del recibo anulado sale marcada «anulado»');
 -- La semana liberada se puede volver a cobrar.
 select pg_temp.aux();
@@ -241,7 +241,7 @@ select lives_ok(format($$select pg_temp.cobro(%L, %L, array[%L]::date[], null, 9
 -- ============================================================ todo o nada y orden del lote
 select pg_temp.con();
 select matches(pg_temp.err(format($$select public.anular_recibos(%L::uuid[], 'prueba de lote')$$,
-  array[(pg_temp.grupo(pg_temp.k(2)))[1], (pg_temp.grupo(pg_temp.k(1)))[1]])), '^P0001: El recibo HR \d{6} ya está anulado', 'un lote con un recibo ya anulado se rechaza entero');
+  array[(pg_temp.grupo(pg_temp.k(2)))[1], (pg_temp.grupo(pg_temp.k(1)))[1]])), '^P0001: El recibo HR \d{6}( \(\d{4}\))? ya está anulado', 'un lote con un recibo ya anulado se rechaza entero');
 select is((select count(*)::int from app.operacion where revierte_a = (pg_temp.grupo(pg_temp.k(2)))[1]), 0, 'y el recibo válido del lote no se anuló');
 select matches(pg_temp.err(format($$select public.anular_recibos(array[%L, gen_random_uuid()]::uuid[], 'prueba de lote')$$, (pg_temp.grupo(pg_temp.k(2)))[1])),
   '^P0002: Recibo no encontrado', 'un id inexistente en el lote lo rechaza entero');
@@ -275,7 +275,7 @@ update app.org set zona_horaria = 'Pacific/Pago_Pago' where id = 'aaaaaaaa-0000-
 select pg_temp.rl('rezago', 10, 0);
 update app.org set zona_horaria = 'Pacific/Kiritimati' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select pg_temp.con();
-select matches(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('rezago'))), '^42501: El recibo HR \d{6} es del',
+select matches(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('rezago'))), '^42501: El recibo HR \d{6}( \(\d{4}\))? es del',
   'el «hoy» de CON sale de la zona de la organización, no del reloj del servidor');
 select pg_temp.rl('adelante', 10, 0);
 select lives_ok(format($$select pg_temp.anular(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('adelante')), 'y lo de hoy en esa zona sí se anula');
@@ -315,7 +315,7 @@ select is((select count(*)::int from app.asiento where operacion_id = pg_temp.id
 select is((select anulable from public.recibos_anulables(pg_temp.id('mesant_sin'), null)), false, 'ni ADM lo anula todavía');
 select matches((select motivo_no from public.recibos_anulables(pg_temp.id('mesant_sin'), null)), 'primero hay que contabilizarlo', 'y dice que primero hay que contabilizarlo');
 select matches(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('mesant_sin'))),
-  '^P0001: El recibo HR \d{6} es de un mes anterior y todavía no tiene asiento', 'anular_recibos lo rechaza igual');
+  '^P0001: El recibo HR \d{6}( \(\d{4}\))? es de un mes anterior y todavía no tiene asiento', 'anular_recibos lo rechaza igual');
 select pg_temp.rl('mesant_con', 15, 40);
 select is((select anulable from public.recibos_anulables(pg_temp.id('mesant_con'), null)), true, 'con asiento, uno de hace 40 días sí se anula (ADM)');
 
@@ -413,7 +413,7 @@ select matches(pg_temp.err($$select public.cerrar_arqueo(gen_random_uuid(), 'x')
 -- ============================================================ movimiento por usuario y cortes sin huecos ni solapes
 -- Movimiento nuevo de dos usuarios y un egreso, y un segundo conteo que cuadra.
 select pg_temp.aux();
-select lives_ok(format($$select pg_temp.cobro(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(4), (select v from ids where k = 'v3'), pg_temp.sem(2)), 'AUX cobra una hoja después del corte');
+select lives_ok(format($$select pg_temp.cobro(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(4), (select v from ids where k = 'v3'), pg_temp.sem(0)), 'AUX cobra una hoja después del corte');
 select pg_temp.con();
 select lives_ok($$select pg_temp.rl('post', 45)$$, 'CON registra otro ingreso');
 select lives_ok($$select pg_temp.anular(array[(select id from op where k = 'post')]::uuid[], 'ingreso duplicado')$$, 'y lo anula (resta a su nombre)');
