@@ -120,3 +120,5 @@ Donde esta sección difiera del diseño de arriba, manda esta. Cambios del 21-di
 - Si la caja de ahorro pasa a banco, no hay cómo traer dinero del banco para las devoluciones: la caja de ahorro no se traspasa. Se resuelve en AHO-03.
 - Autorizar el ajuste primero y anular después el recibo que causaba la diferencia también la corrige dos veces; el siguiente conteo lo muestra como sobrante (o faltante).
 - La comprobación de «diferencia ya corregida» mira anulaciones. Una diferencia corregida registrando después lo que faltaba (un recibo nuevo) no la detecta: antes de autorizar hay que mirar lo registrado desde el conteo.
+- «Anulaciones que afectan esta caja», en el arqueo, tiene su propia ventana: si el día anterior quedó sin cerrar, puede omitir una anulación que sí suma en «Movido por cada usuario» (visto por lectura, sin reproducir).
+- Repetir un conteo sin recargar, tras una respuesta perdida y una reapertura, muestra el conteo viejo; al cerrar el arqueo la base lo rechaza.
