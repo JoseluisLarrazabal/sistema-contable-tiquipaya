@@ -31,7 +31,7 @@ test("falta que bloquea la gestión 2025: todas las semanas de 2026 en adelante 
   assert.equal(v.hayVendibles, false);
   assert.equal(v.modo, "nivelacion");
   assert.equal(v.semanasActivas, false);
-  assert.deepEqual(v.aviso, { tipo: "falta", unidad: "hojas", desde: 2026, bloquea: true, gestion: 2025, faltante: 8, precio: 9000, total: 72000, noPuede: null,
+  assert.deepEqual(v.aviso, { tipo: "falta", unidad: "hojas", desde: 2026, bloquea: true, gestion: 2025, faltante: 8, precio: 9000, total: 72000, noPuede: null, antes52: false,
     pendientes: [{ gestion: 2025, faltante: 8, precio: 9000, total: 72000 }], totalPendiente: 72000, sinDatosDe: null });
 });
 

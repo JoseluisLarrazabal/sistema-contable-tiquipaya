@@ -134,8 +134,11 @@ select set_config('test.hoy', '2027-12-20', true);
 select pg_temp.comprar(111, 'v45', 1, 45);
 select pg_temp.comprar(112, 'v48', 1, 48);
 select pg_temp.comprar(113, 'v52', 1, 52);
-select pg_temp.comprar(114, 'vniv', 1, 45);
-select pg_temp.comprar(115, 'vtarde', 1, 45);
+-- La 52 ya comprada: con ella por vender no se nivela la gestión en curso.
+select pg_temp.comprar(114, 'vniv', 1, 44);
+select pg_temp.comprar(1141, 'vniv', 52, 52);
+select pg_temp.comprar(115, 'vtarde', 1, 44);
+select pg_temp.comprar(1151, 'vtarde', 52, 52);
 select pg_temp.comprar(116, 'vprev', 1, 8);
 select pg_temp.comprar(117, 'vcorte', 21, 48);
 select pg_temp.comprar(118, 'vanul', 1, 48);

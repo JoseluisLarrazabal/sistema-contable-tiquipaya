@@ -1,7 +1,7 @@
 -- Reglas del 22-dic-2026 (docs/plan-reglas-hojas.md): mínimo por modalidad, pago anual de la volqueta, precio de cada gestión y feriados.
 -- Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(101);
+select plan(117);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -361,6 +361,95 @@ select set_config('test.hoy', '2027-06-05', true);
 select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(31), pg_temp.v('vol1'), 2027, 800), pg_temp.flush()$$, 'en feriado se cobra igual');
 select pg_temp.adm();
 select is((select count(*)::int from app.audit_log where org_id = pg_temp.org() and tabla = 'feriado' and accion = 'DELETE'), 1, 'borrar un feriado queda en la bitácora');
+
+-- ============================================================ semana 52: no se nivela la gestión en curso con su 52 por vender
+select set_config('test.hoy', '2027-12-22', true);
+select pg_temp.adm();
+select pg_temp.veh('s52', 'hoja_ruta', '9001SEM');
+select pg_temp.veh('r52', 'radio_movil', '9002SEM');
+select pg_temp.con();
+select pg_temp.antes(x), pg_temp.prev(x, 2026, 52), pg_temp.prev(x, 2027, 39) from unnest(array['s52', 'r52']) x;
+select pg_temp.aux();
+select matches((select concat_ws(' ', n ->> 'antes52', n ->> 'faltante', n ->> 'motivo') from (select public.cobro_vehiculo(pg_temp.v('s52')) -> 'nivelacion' as n) x),
+  '^true 13 primero vende la hoja de la semana 52 de 2027', 'la pantalla lleva a vender primero la hoja');
+select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('s52'), 2027, 1300)$$), '^P0001: primero vende la hoja de la semana 52 de 2027', 'y la base no deja nivelar');
+select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('r52'), 2027, 650)$$), '^P0001: primero cobra la semana 52 de 2027', 'el radiomóvil, igual');
+select lives_ok($$select public.cobrar_hojas(pg_temp.k(51), pg_temp.v('s52'), array[app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', 2027, 52)], null, 90, 0), pg_temp.flush()$$, 'se vende la 52');
+select is((select concat_ws(' ', n ->> 'faltante', n ->> 'antes52') from (select public.cobro_vehiculo(pg_temp.v('s52')) -> 'nivelacion' as n) x), '8', 'quedan 40: se nivelan 8');
+select lives_ok($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('s52'), 2027, 800), pg_temp.flush()$$, 'y ahí se nivela');
+
+-- ============================================================ cambio de modalidad con la gestión cubierta para la de hoy
+select pg_temp.adm();
+select pg_temp.veh('cam48', 'radio_movil', '9003CAM');
+select pg_temp.con();
+select pg_temp.antes('cam48', 2026);
+select pg_temp.aux();
+select pg_temp.comprar(52, 'cam48', 48);
+select pg_temp.con();
+select public.guardar_vehiculo(pg_temp.v('cam48'), null, null, 'hoja_ruta');
+select pg_temp.adm();
+select is((select f.estado || ':' || f.faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('cam48'), 2027) f), 'revisar:4',
+  'radiomóvil con 48 de 52 que pasa a hoja de ruta: no está al día');
+
+-- ============================================================ huecos: no se saltan
+-- El sistema arrancó en 2027: de antes solo se sabe lo que se cargue.
+update app.org set created_at = '2027-01-01' where id = pg_temp.org();
+select pg_temp.veh('hue', 'hoja_ruta', '9004HUE');
+select pg_temp.veh('vhue', 'volqueta', '9005HUE');
+select pg_temp.con();
+select pg_temp.prev('hue', 2023, 52), pg_temp.prev('hue', 2025, 40), pg_temp.prev('hue', 2026, 52);
+select pg_temp.prev('vhue', 2023, 52), pg_temp.prev('vhue', 2025, 0), pg_temp.prev('vhue', 2026, 52);
+select pg_temp.adm();
+select is((select string_agg(d.gestion || ':' || d.estado, ' ' order by d.gestion) from app.hojas_debidas(pg_temp.org(), pg_temp.v('hue'), 2027) d),
+  '2024:sin_datos 2025:falta', 'el hueco de 2024 se informa; antes de la primera con datos, nada');
+select pg_temp.aux();
+select is((select concat_ws(' ', n ->> 'gestion', n ->> 'estado') from (select public.cobro_vehiculo(pg_temp.v('hue')) -> 'nivelacion' as n) x), '2024 sin_datos', 'la pantalla pide el hueco primero');
+select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(53), pg_temp.v('hue'), 2025, 640)$$), '^P0001: falta cargar cuántas hojas compró .* en 2024', 'no se nivela saltando el hueco');
+select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(54), pg_temp.v('vhue'), 2025, 600)$$), '^P0001: falta cargar .* la gestión 2024', 'la volqueta tampoco');
+
+-- ============================================================ anular atrás con una frecuencia anual posterior
+select pg_temp.adm();
+update app.org set created_at = '2020-01-01' where id = pg_temp.org();
+select pg_temp.veh('atr', 'radio_movil', '9006ATR');
+select pg_temp.con();
+select pg_temp.antes('atr', 2026);
+select pg_temp.aux();
+select pg_temp.comprar(55, 'atr', 52);
+select pg_temp.con();
+select public.guardar_vehiculo(pg_temp.v('atr'), null, null, 'volqueta');
+select pg_temp.aux();
+select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(56), pg_temp.v('atr'), 2028, 800), pg_temp.flush()$$, 'paga 2028 por año');
+select pg_temp.adm();
+select matches(pg_temp.err($$select app.anular_operacion(pg_temp.op(55), '2027-12-22', 'prueba'), pg_temp.flush()$$),
+  '^P0001: no se puede anular: la gestión 2027 quedaría sin completar y ya pagó la frecuencia anual de la 2028', 'no se anulan las semanas de 2027');
+
+-- ============================================================ volqueta con la anual pagada que pasa a hoja de ruta
+select pg_temp.veh('vh', 'volqueta', '9007VOL');
+select pg_temp.con();
+select pg_temp.antes('vh', 2026);
+select pg_temp.aux();
+select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(57), pg_temp.v('vh'), 2027, 800), pg_temp.flush()$$, 'paga 2027 por año');
+select pg_temp.con();
+select public.guardar_vehiculo(pg_temp.v('vh'), null, null, 'hoja_ruta');
+select pg_temp.aux();
+select matches(pg_temp.err($$select public.cobrar_hojas(pg_temp.k(58), pg_temp.v('vh'), array[app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', 2027, 52)], null, 90, 0)$$),
+  '^P0001: el vehículo 9007VOL ya pagó toda la gestión 2027 con la frecuencia anual \(recibo FR .*primero hay que anular ese recibo', 'dice qué hay que anular');
+
+-- ============================================================ la fecha del precio solo la pone la base
+select pg_temp.adm();
+create function pg_temp.fp() returns text language plpgsql as $$
+declare v_r text; v_op uuid := (select o.id from app.operacion o where o.idempotency_key = 'con-1');
+begin
+  begin
+    insert into app.operacion_linea (org_id, operacion_id, n, concepto_id, cantidad, precio, importe, centro_costo_id, fecha_precio)
+    select l.org_id, l.operacion_id, 2, l.concepto_id, 1, l.precio, l.precio, l.centro_costo_id, '2000-01-01' from app.operacion_linea l where l.operacion_id = v_op;
+    select coalesce(l.fecha_precio::text, 'sin fecha') into v_r from app.operacion_linea l where l.operacion_id = v_op and l.n = 2;
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v_r;
+end $$;
+select is(pg_temp.fp(), 'sin fecha', 'una fecha de precio mandada desde fuera se descarta');
 
 select * from finish();
 rollback;

@@ -1,7 +1,7 @@
 -- KAR-03, AUX-02 (docs/plan-nivelacion-frecuencias-2.md): todas las gestiones, un recibo por varias semanas y la misma regla para todas las
 -- modalidades. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(234);
+select plan(235);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -177,22 +177,26 @@ select matches(pg_temp.err($$select pg_temp.anular(111)$$), '^P0001: no se puede
 select lives_ok($$select pg_temp.anular(112), pg_temp.anular(111), pg_temp.anular(110)$$, 'y en orden inverso sí');
 select is(pg_temp.f('tresr', 2024) || ' ' || pg_temp.f('tresr', 2026), 'falta:26:26:0 falta:52:0:0', 'vuelven a faltar');
 
--- Hueco sin datos en el medio: 2025 no se inventa; 2024 cargada sí bloquea.
+-- Hueco sin datos en el medio: 2025 no se inventa ni se salta; 2024 cargada bloquea primero.
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('hueco'), g, h, false, null) from (values (2024, 40), (2026, 52)) p (g, h);
 select is(public.cobro_vehiculo(pg_temp.v('hueco')) -> 'nivelacion' -> 'pendientes', '[{"gestion": 2024, "faltante": 12, "precio": 60.00, "total": 720.00}]'::jsonb, 'camioneta con 2025 sin datos: solo se le cobra 2024');
 select pg_temp.aux();
 select matches(pg_temp.err($$select pg_temp.vender(120, 'hueco', '{1}')$$), '^P0001: al vehículo 5003DDD le faltan 12 semanas de la gestión 2024', 'la antigua con datos bloquea');
 select lives_ok($$select pg_temp.niv(121, 'hueco', 2024, 720)$$, 'la nivela');
-select lives_ok($$select pg_temp.vender(120, 'hueco', '{1}')$$, 'y compra: el hueco sin datos no bloquea');
+select matches(pg_temp.err($$select pg_temp.vender(120, 'hueco', '{1}')$$), '^P0001: falta cargar cuántas semanas pagó el vehículo 5003DDD en 2025', 'el hueco no se salta: la contadora lo carga');
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v('hueco'), 2025, 52, false, null);
+select pg_temp.aux();
+select lives_ok($$select pg_temp.vender(120, 'hueco', '{1}')$$, 'cargado el hueco, compra');
 -- La anterior sin datos sigue bloqueando aunque lo más antiguo se deba.
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('viejo'), 2024, 40, false, null);
 update app.vehiculo set created_at = '2028-02-01' where id = pg_temp.v('viejo');
-select is((select concat_ws(' ', n ->> 'gestion', n ->> 'estado', n ->> 'sin_datos_de') from (select public.cobro_vehiculo(pg_temp.v('viejo')) -> 'nivelacion' as n) x), '2024 falta 2026', 'dice lo que se cobra y lo que falta cargar');
+select is((select concat_ws(' ', n ->> 'gestion', n ->> 'estado', n ->> 'sin_datos_de') from (select public.cobro_vehiculo(pg_temp.v('viejo')) -> 'nivelacion' as n) x), '2024 falta 2025', 'dice lo que se cobra y el primer hueco por cargar');
 select pg_temp.aux();
 select lives_ok($$select pg_temp.niv(130, 'viejo', 2024, 720)$$, 'lo antiguo se puede nivelar');
-select matches(pg_temp.err($$select pg_temp.vender(131, 'viejo', '{1}')$$), '^P0001: falta cargar cuántas hojas compró el vehículo 5008DDD en 2026', 'pero la anterior sigue siendo obligatoria');
+select matches(pg_temp.err($$select pg_temp.vender(131, 'viejo', '{1}')$$), '^P0001: falta cargar cuántas hojas compró el vehículo 5008DDD en 2025', 'pero el hueco no se salta');
 
 -- ============================================================ un recibo por varias semanas
 select is((select concat_ws(' ', r ->> 'uso', r ->> 'cantidad', r ->> 'importe', r ->> 'semana', jsonb_array_length(r -> 'semanas')) from jsonb_array_elements(pg_temp.vender(200, 'uno', '{1}') -> 'recibos') r),
@@ -295,7 +299,7 @@ select ok((public.semanas_sin_comprar(2027, null, 'camioneta') -> 'total' ->> 'v
 
 -- ============================================================ recibo de otro año calendario: se cita con su año (NUM-01)
 select pg_temp.con();
-select public.guardar_hojas_previas(pg_temp.v('viejo'), g, 48, false, null) from unnest(array[2026, 2027]) g;
+select public.guardar_hojas_previas(pg_temp.v('viejo'), g, 48, false, null) from unnest(array[2025, 2026, 2027]) g;
 select set_config('test.hoy', '2027-12-27', true); -- semana 1 de 2028 cobrada con fecha de 2027
 select pg_temp.aux();
 select lives_ok($$select pg_temp.vender(600, 'viejo', '{1}', 2028)$$, 'hoja de 2028 vendida en 2027');

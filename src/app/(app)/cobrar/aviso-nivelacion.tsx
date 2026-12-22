@@ -34,7 +34,7 @@ export function AvisoNivelacion({ aviso, vehiculo, rol, nivelando, hayVendibles,
         <Icono nombre="triangle-alert" />
         <div>
           <b>{aviso.bloquea ? `No se pueden ${hojas ? "vender" : "cobrar"} ${bloqueadas}: hay que revisar ${aviso.gestion}.` : `Hay que revisar ${aviso.gestion}.`}</b>
-          <span>El vehículo cambió de modalidad y en {aviso.gestion} pagó en parte con la otra. Contabilidad la revisa y, si está al día, la marca como exenta con el motivo.{aviso.bloquea ? sigue : ` No impide cobrar las ${u}.`}</span>
+          <span>El vehículo cambió de modalidad y en {aviso.gestion} pagó en parte con la otra. Contabilidad la revisa y, si está al día, la marca como exenta con el motivo. Si esa gestión tiene pagos vigentes, primero se anulan y después se marca exenta.{aviso.bloquea ? sigue : ` No impide cobrar las ${u}.`}</span>
         </div>
         {enlace(aviso.gestion)}
       </div>
@@ -50,13 +50,15 @@ export function AvisoNivelacion({ aviso, vehiculo, rol, nivelando, hayVendibles,
         {varias && (
           <>
             <ul className="niv-lista">
-              {aviso.pendientes.map((p) => <li key={p.gestion}><span>{p.gestion}: {cuantas(p.faltante, u)}{p.precio !== null && ` × ${formatearBs(p.precio)}`}</span><span className="num">{p.total !== null ? formatearBs(p.total) : "sin precio"}</span></li>)}
+              {aviso.pendientes.map((p) => <li key={p.gestion}><span>{p.gestion}: {cuantas(p.faltante, u)}{p.precio !== null && ` × ${formatearBs(p.precio)}`}{p.antes52 && " · antes va la semana 52"}</span><span className="num">{p.total !== null ? formatearBs(p.total) : "sin precio"}</span></li>)}
               {aviso.totalPendiente !== null && <li className="niv-total"><span>Total por nivelar</span><span className="num">{formatearBs(aviso.totalPendiente)}</span></li>}
             </ul>
             <span>Se cobra de la más antigua a la más nueva, un recibo por gestión.</span>
           </>
         )}
-        {aviso.noPuede ? (
+        {aviso.antes52 && aviso.noPuede ? (
+          <span>{aviso.noPuede.charAt(0).toUpperCase() + aviso.noPuede.slice(1)}.{aviso.bloquea ? sigue : ""}</span>
+        ) : aviso.noPuede ? (
           <span>No se puede cobrar la nivelación: {aviso.noPuede}.{!aviso.noPuede.startsWith("tu rol no cobra") && " Avisa a Contabilidad."}{aviso.bloquea ? ` Hasta entonces no se pueden ${hojas ? "vender" : "cobrar"} ${bloqueadas}.${sigue}` : ""}</span>
         ) : aviso.bloquea ? (
           <span>Antes de {hojas ? "vender" : "cobrar"} {bloqueadas} hay que cobrar la nivelación{varias ? "" : `: ${detalle}`}.{sigue}</span>

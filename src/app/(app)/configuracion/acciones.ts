@@ -198,17 +198,21 @@ export const guardarCuentasArqueo = accion(async (f, rpc) => {
   return { ok: "Cuentas del ajuste guardadas." };
 });
 
+// La base avisa si un pase a banco ya hecho quedaría con otra fecha: se muestra como aviso y no como éxito limpio.
+const conAviso = (ok: string, aviso: unknown) => (typeof aviso === "string" ? { ok, detalle: [aviso] } : { ok });
+// Al quitar, la fila (y su formulario) desaparece: el aviso va entero en el mensaje, que recoge <AvisoPagina/>.
+const conAvisoEnPagina = (ok: string, aviso: unknown) => (typeof aviso === "string" ? { ok: `${ok} ${aviso}`, detalle: [aviso] } : { ok });
+
 // Los propuestos llegan como «AAAA-MM-DD nombre» (casillas marcadas); el suelto, como fecha y nombre. La base valida cada uno.
 export const guardarFeriados = accion(async (f, rpc) => {
   const lista = f.has("fecha")
     ? [{ fecha: String(f.get("fecha")), nombre: texto(f, "nombre", "Nombre", 80, true) }] // fecha() rechaza las futuras; la base valida esta
     : f.getAll("feriado").map((v) => ({ fecha: String(v).slice(0, 10), nombre: String(v).slice(11) }));
   if (lista.length === 0) throw new Invalida("Marca al menos un feriado.");
-  await rpc("guardar_feriados", { p_feriados: lista });
-  return { ok: lista.length === 1 ? "Feriado guardado." : `${lista.length} feriados guardados.` };
+  const aviso = await rpc("guardar_feriados", { p_feriados: lista });
+  return conAviso(lista.length === 1 ? "Feriado guardado." : `${lista.length} feriados guardados.`, aviso);
 });
 
 export const borrarFeriado = accion(async (f, rpc) => {
-  await rpc("borrar_feriado", { p_fecha: String(f.get("fecha")) });
-  return { ok: "Feriado quitado." };
+  return conAvisoEnPagina("Feriado quitado.", await rpc("borrar_feriado", { p_fecha: String(f.get("fecha")) }));
 });

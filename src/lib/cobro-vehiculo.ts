@@ -7,11 +7,12 @@ import { listaSemanas, seleccionable, type Semana, type SemanaRef } from "./sema
 export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_anual";
 export type Unidad = "hojas" | "semanas";
 // Cada gestión se cobra al precio que regía en ella.
-export type Pendiente = { gestion: number; faltante: number; precio: number | null; total: number | null };
+// antes52: la gestión en curso no se nivela hasta vender su semana 52.
+export type Pendiente = { gestion: number; faltante: number; precio: number | null; total: number | null; antes52?: boolean };
 export type Nivelacion = {
   // La gestión que toca nivelar ahora (la más antigua que se debe) y su detalle.
   gestion: number; estado: "al_dia" | "falta" | "sin_datos" | "revisar"; exento: boolean; base: number; nivelado: number; minimo: number; faltante: number;
-  precio: number | null; total: number | null; bloquea: boolean; motivo: string | null;
+  precio: number | null; total: number | null; bloquea: boolean; motivo: string | null; antes52?: boolean;
   pendientes: Pendiente[]; total_pendiente: number | null; sin_datos_de: number | null; bloquea_desde: number | null;
 };
 export type DatosCobro = {
@@ -51,7 +52,7 @@ export function motivoSinCobro(d: DatosCobro): string | null {
 
 // desde: la primera gestión cuyas semanas no se pueden vender; null si no bloquea nada.
 export type AvisoNivelacion =
-  | { tipo: "falta"; unidad: Unidad; desde: number | null; bloquea: boolean; gestion: number; faltante: number; precio: number | null; total: number | null; noPuede: string | null; pendientes: Pendiente[]; totalPendiente: number | null; sinDatosDe: number | null }
+  | { tipo: "falta"; unidad: Unidad; desde: number | null; bloquea: boolean; gestion: number; faltante: number; precio: number | null; total: number | null; noPuede: string | null; antes52: boolean; pendientes: Pendiente[]; totalPendiente: number | null; sinDatosDe: number | null }
   | { tipo: "sin_datos"; unidad: Unidad; desde: number | null; bloquea: boolean; gestion: number }
   // Se pagó en parte con otra modalidad y no está completa: nadie la cobra hasta que Contabilidad la revise.
   | { tipo: "revisar"; unidad: Unidad; desde: number | null; bloquea: boolean; gestion: number };
@@ -62,7 +63,7 @@ export function avisoNivelacion(d: DatosCobro): AvisoNivelacion | null {
   if (d.cobra === null || d.motivo !== null || !n) return null;
   const comun = { unidad: (d.cobra === "hoja" ? "hojas" : "semanas") as Unidad, desde: n.bloquea_desde, bloquea: n.bloquea, gestion: n.gestion };
   if (n.estado === "sin_datos" || n.estado === "revisar") return { tipo: n.estado, ...comun };
-  if (n.estado === "falta") return { tipo: "falta", ...comun, faltante: n.faltante, precio: n.precio, total: n.total, noPuede: n.motivo, pendientes: n.pendientes, totalPendiente: n.total_pendiente, sinDatosDe: n.sin_datos_de };
+  if (n.estado === "falta") return { tipo: "falta", ...comun, faltante: n.faltante, precio: n.precio, total: n.total, noPuede: n.motivo, antes52: !!n.antes52, pendientes: n.pendientes, totalPendiente: n.total_pendiente, sinDatosDe: n.sin_datos_de };
   return null;
 }
 

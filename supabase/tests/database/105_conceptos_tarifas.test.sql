@@ -163,20 +163,20 @@ select lives_ok($$select public.guardar_tarifa('HOJA', '2026-01-01', 100, false,
   'con el reparto que suma, se guardan el precio y la regla');
 select is(pg_temp.tarifas('HOJA'), '2025-01-01=90.00 2026-01-01=100.00', 'la tarifa nueva');
 select is(pg_temp.versiones('HOJA'), 2, 'y una versión nueva de la regla');
-select is(pg_temp.lineas('HOJA', '2026-01-01'), 'debe origen total p=false f=false | haber 41 total p=false f=true F1=20.00,F2=20.00,F3=20.00,F4=20.00,F5=20.00',
-  'con las mismas líneas y el reparto nuevo, con la misma fecha de la tarifa');
+select is(pg_temp.lineas('HOJA', '2027-06-16'), 'debe origen total p=false f=false | haber 41 total p=false f=true F1=20.00,F2=20.00,F3=20.00,F4=20.00,F5=20.00',
+  'con las mismas líneas y el reparto nuevo, con fecha de hoy: nunca una regla con fecha pasada');
 select is(pg_temp.lineas('HOJA', '2025-01-01'), 'debe origen total p=false f=false | haber 41 total p=false f=true F1=18.00,F2=18.00,F3=18.00,F4=18.00,F5=18.00',
   'la versión anterior queda intacta');
 -- Misma fecha, versión sin usar: se reemplaza, no se duplica.
 select lives_ok($$select public.guardar_tarifa('HOJA', '2026-01-01', 95, false,
   '[{"fondo":"F1","importe":50},{"fondo":"F2","importe":45}]')$$, 'misma fecha otra vez: precio y reparto nuevos');
 select is(pg_temp.versiones('HOJA'), 2, 'sigue habiendo dos versiones vivas, no tres');
-select is(pg_temp.lineas('HOJA', '2026-01-01'), 'debe origen total p=false f=false | haber 41 total p=false f=true F1=50.00,F2=45.00',
+select is(pg_temp.lineas('HOJA', '2027-06-16'), 'debe origen total p=false f=false | haber 41 total p=false f=true F1=50.00,F2=45.00',
   'con el reparto último');
 select is(pg_temp.tarifas('HOJA'), '2025-01-01=90.00 2026-01-01=95.00', 'y el precio último');
 -- La regla de una fecha posterior sigue rigiendo desde su fecha; una tarifa anterior a ella usa la regla que rige a su fecha.
-select lives_ok($$select public.guardar_tarifa('HOJA', '2025-06-01', 92, false, '[{"fondo":"F1","importe":52},{"fondo":"F2","importe":40}]')$$, 'una tarifa intermedia copia la regla que regía ese día');
-select is(pg_temp.lineas('HOJA', '2025-06-01'), 'debe origen total p=false f=false | haber 41 total p=false f=true F1=52.00,F2=40.00', 'con sus líneas y su reparto');
+select lives_ok($$select public.guardar_tarifa('HOJA', '2025-06-01', 92, false, '[{"fondo":"F1","importe":52},{"fondo":"F2","importe":40}]')$$, 'un precio pasado que ya tiene sucesor se guarda con su reparto');
+select is(pg_temp.versiones('HOJA') || ' ' || coalesce(pg_temp.lineas('HOJA', '2025-06-01'), 'sin regla'), '2 sin regla', 'y no crea ninguna regla');
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.guardar_tarifa('HOJA', '2027-01-01', 100, false, '[{"fondo":"F1","importe":100}]')$$), '^42501', 'ADM no cambia precios aunque mande el reparto');
 select pg_temp.con();

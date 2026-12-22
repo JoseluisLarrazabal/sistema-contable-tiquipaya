@@ -1,7 +1,7 @@
 -- KAR-03 y AUX-02: nivelación, hojas previas y frecuencias. El reloj se simula con app.hoy(uuid) (test.hoy), como en la 101.
 -- Calendario por defecto: la gestión 2026 va del 29-dic-2025 al 27-dic-2026; la 2027 empieza el lunes 28-dic-2026.
 begin;
-select plan(227);
+select plan(230);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$ ;
 select set_config('test.hoy', '2026-12-28', true);
@@ -493,14 +493,17 @@ select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('w9'), 2027, 40, false, null);
 select pg_temp.aux();
 select is((public.cobro_vehiculo(pg_temp.v('w9')) -> 'nivelacion' ->> 'gestion') || ' ' || (public.cobro_vehiculo(pg_temp.v('w9')) -> 'nivelacion' ->> 'bloquea'), '2027 true', 'w9: bloquea 2027 (la 2026 está al día)');
-select lives_ok($$select pg_temp.niv(223, 'w9', 2027, 720)$$, 'w9 nivela 2027');
+select matches(pg_temp.err($$select pg_temp.niv(223, 'w9', 2027, 720)$$), '^P0001: primero vende la hoja de la semana 52 de 2027', 'w9: con la semana 52 por vender no se nivela la gestión en curso');
+select lives_ok($$select pg_temp.cob(2270, 'w9', array['2027-12-20']::date[], 90)$$, 'w9 compra la 52');
+select lives_ok($$select pg_temp.niv(223, 'w9', 2027, 630)$$, 'w9 nivela las 7 que quedan de 2027');
 select matches(pg_temp.err($$select pg_temp.niv(224, 'w9', 2028, 90)$$), '^P0001: solo se pueden nivelar gestiones anteriores a la 2028, no la 2028', 'con dos gestiones cobrables, hasta la anterior a la más nueva');
 -- El tope de 52 cuenta las niveladas: w8 (52 previas de 2026) nivela 2027 con 0 previas y vende otra.
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('w8'), 2027, 0, false, null);
 select pg_temp.aux();
-select lives_ok($$select pg_temp.niv(225, 'w8', 2027, 4680)$$, 'w8 nivela las 52 de 2027');
-select matches(pg_temp.err($$select pg_temp.cob(226, 'w8', array['2027-12-20']::date[], 90)$$), '^P0001: las hojas previas, las niveladas y las vendidas de la gestión 2027 pasarían de 52', 'ya niveladas: otra hoja de 2027 pasaría de 52');
+select lives_ok($$select pg_temp.cob(2280, 'w8', array['2027-12-20']::date[], 90)$$, 'w8 compra la 52');
+select lives_ok($$select pg_temp.niv(225, 'w8', 2027, 4590)$$, 'w8 nivela las 51 que quedan de 2027');
+select matches(pg_temp.err($$select pg_temp.cob(226, 'w8', array['2027-12-13']::date[], 90)$$), '^P0001: las hojas previas, las niveladas y las vendidas de la gestión 2027 pasarían de 52', 'ya niveladas: otra hoja de 2027 pasaría de 52');
 -- Una frecuencia semanal pagada impide mover el calendario de su gestión.
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('vr2'), 2027, 50, false, null);

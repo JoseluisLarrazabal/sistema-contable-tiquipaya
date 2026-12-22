@@ -83,6 +83,7 @@ declare
   v_minimo int;
   v_falta int;
   v_otras text[];
+  v_otra int;
   v_propia boolean;
   v_estado text;
   v_motivo text;
@@ -144,32 +145,44 @@ begin
   v_falta := greatest(0, v_minimo - v_base - v_hecho);
   v_estado := case when v_falta > 0 then 'falta' else 'al_dia' end;
 
-  if v_falta > 0 then
-    -- Cambio de modalidad: una gestión pagada solo con otra modalidad no se cobra con las reglas de la de hoy. Si con las reglas
-    -- de aquella quedó completa, está al día; si no, se revisa a mano (nunca se cobra a ciegas).
-    select coalesce(bool_or(x.f = v_mia), false) or p_extra > 0, array_agg(distinct x.f) filter (where x.f <> v_mia) into v_propia, v_otras
-    from (select 'hoja' as f from app.kardex_hoja h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.anulada_por is null
-          union all
-          select case c.tipo when 'nivelacion' then 'hoja' else c.tipo end from app.kardex_cobro c
-          where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.anulada_por is null) x;
-    -- Primero lo que ya quedó completo: la volqueta que niveló la gestión cuando pagaba por semana, o quien cumplió con la otra modalidad.
-    if (v_mia = 'frecuencia_anual' and v_niv > 0 and v_sem + v_niv >= v_min)
-       or (v_otras is not null and not v_propia and exists (select 1 from unnest(v_otras) f
-             where v_sem + v_niv + 52 * v_anual >= case f when 'hoja' then case when v_sem > 0 and v_cero - v_sem <= v_margen then v_min else v_cero end
-                                                          when 'frecuencia_semanal' then v_radio when 'frecuencia_camioneta' then v_camioneta
-                                                          when 'frecuencia_volqueta' then v_min else 52 end)) then
-      v_estado := 'al_dia';
-      v_falta := 0;
-    elsif (v_mia = 'frecuencia_anual' and coalesce(v_prev.hojas, 0) between 1 and 51) or (v_otras is not null and not v_propia) then
-      v_estado := 'revisar';
-    end if;
-    if v_estado = 'revisar' then
-      v_motivo := 'Se pagó en parte con otra modalidad: Contabilidad tiene que revisar esta gestión';
-    end if;
+  -- Cambio de modalidad: una gestión pagada solo con otra modalidad se juzga con el mínimo de aquella, aunque con la de hoy no
+  -- falte nada. Si no queda completa, se revisa a mano (nunca se cobra a ciegas).
+  select coalesce(bool_or(x.f = v_mia), false) or p_extra > 0, array_agg(distinct x.f) filter (where x.f <> v_mia) into v_propia, v_otras
+  from (select 'hoja' as f from app.kardex_hoja h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.anulada_por is null
+        union all
+        select case c.tipo when 'nivelacion' then 'hoja' else c.tipo end from app.kardex_cobro c
+        where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.anulada_por is null) x;
+  -- Lo que le falta con la modalidad en la que más cerca quedó (null si no hay pagos solo de otra).
+  select case when count(*) > 0 then greatest(0, min(case f when 'hoja' then case when v_sem > 0 and v_cero - v_sem <= v_margen then v_min else v_cero end
+                                when 'frecuencia_semanal' then v_radio when 'frecuencia_camioneta' then v_camioneta
+                                when 'frecuencia_volqueta' then v_min else 52 end) - v_sem - v_niv - 52 * v_anual) end
+    into v_otra
+  from unnest(v_otras) f where not v_propia;
+  -- La volqueta que niveló la gestión cuando pagaba por semana ya la completó.
+  if v_otra = 0 or (v_mia = 'frecuencia_anual' and v_falta > 0 and v_niv > 0 and v_sem + v_niv >= v_min) then
+    v_estado := 'al_dia';
+    v_falta := 0;
+  elsif v_otra > 0 or (v_mia = 'frecuencia_anual' and v_falta > 0 and coalesce(v_prev.hojas, 0) between 1 and 51) then
+    v_estado := 'revisar';
+    v_falta := coalesce(nullif(v_falta, 0), v_otra);
+    v_motivo := 'Se pagó en parte con otra modalidad: Contabilidad tiene que revisar esta gestión';
   end if;
   return query select v_estado, v_base, v_hecho, v_minimo, v_falta, false, coalesce(v_prev.hojas, 0), v_tarde, v_motivo;
 end $function$
 ;
+
+-- La gestión más antigua en la que este vehículo tiene algo anotado o cobrado.
+create function app.primera_gestion(p_org uuid, p_vehiculo uuid) returns int
+language sql stable set search_path = ''
+as $$
+  select min(x.g)
+  from (select hp.gestion as g from app.hoja_previa hp where hp.org_id = p_org and hp.vehiculo_id = p_vehiculo
+        union all
+        select h.gestion from app.kardex_hoja h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.anulada_por is null
+        union all
+        select c.gestion from app.kardex_cobro c where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.anulada_por is null) x
+$$;
+revoke execute on function app.primera_gestion(uuid, uuid) from public, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION app.hojas_debidas(p_org uuid, p_vehiculo uuid, p_antes integer, p_extra integer DEFAULT 0)
  RETURNS TABLE(gestion integer, estado text, faltante integer)
@@ -177,14 +190,18 @@ CREATE OR REPLACE FUNCTION app.hojas_debidas(p_org uuid, p_vehiculo uuid, p_ante
  STABLE
  SET search_path TO ''
 AS $function$
+  with d as (select app.primera_gestion(p_org, p_vehiculo) as primera)
   select g.g, f.estado, f.faltante
   from (select hp.gestion as g from app.hoja_previa hp where hp.org_id = p_org and hp.vehiculo_id = p_vehiculo and hp.gestion < p_antes
         union
         select generate_series(extract(year from o.created_at at time zone o.zona_horaria)::int, p_antes - 1) from app.org o where o.id = p_org
         union
-        select p_antes - 1) g
+        select p_antes - 1
+        union
+        select generate_series(d.primera, p_antes - 1) from d) g
   cross join lateral app.faltante_hojas_a(p_org, p_vehiculo, g.g, case when g.g = p_antes - 1 then p_extra else 0 end) f
-  where f.estado in ('falta', 'revisar') or (f.estado = 'sin_datos' and g.g = p_antes - 1)
+  -- Sin datos se informa la gestión anterior y cualquier hueco desde la primera con datos: un hueco no se salta en silencio.
+  where f.estado in ('falta', 'revisar') or (f.estado = 'sin_datos' and (g.g = p_antes - 1 or g.g >= (select d.primera from d)))
   order by g.g
 $function$
 ;
@@ -971,10 +988,11 @@ begin
                   where jsonb_typeof(x) <> 'object' or jsonb_typeof(x -> 'importe') is distinct from 'number') then
       raise exception 'la regla de % reparte por fondo: indica el reparto de cada fondo, que debe sumar el precio', p_concepto using errcode = 'P0001';
     end if;
-    if exists (select 1 from jsonb_array_elements(p_fondos) x
+    -- Sin regla nueva no hay quien valide los fondos: se hace aquí.
+    if v_pasado and not v_en_vigor and (exists (select 1 from jsonb_array_elements(p_fondos) x
                where not exists (select 1 from app.centro_costo f where f.org_id = v_org and f.codigo = x ->> 'fondo')
                   or (x ->> 'importe')::numeric <= 0 or (x ->> 'importe')::numeric <> round((x ->> 'importe')::numeric, 2))
-       or (select count(distinct x ->> 'fondo') from jsonb_array_elements(p_fondos) x) <> jsonb_array_length(p_fondos) then
+       or (select count(distinct x ->> 'fondo') from jsonb_array_elements(p_fondos) x) <> jsonb_array_length(p_fondos)) then
       raise exception 'reparto inválido: cada fondo una sola vez, con un importe mayor que cero y hasta 2 decimales' using errcode = 'P0001';
     end if;
     select sum((x ->> 'importe')::numeric) into v_suma from jsonb_array_elements(p_fondos) x;
@@ -1014,6 +1032,14 @@ end $function$
 ;
 
 -- ================================================================ A y B. Cobro, kardex y consultas
+create function app.semana_52_por_vender(p_org uuid, p_vehiculo uuid, p_gestion int, p_hoy date) returns boolean
+language sql stable set search_path = ''
+as $$
+  select exists (select 1 from app.semanas_cobrables(p_org, p_hoy) s where s.gestion = p_gestion and s.semana = 52)
+     and not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.semana = 52)
+$$;
+revoke execute on function app.semana_52_por_vender(uuid, uuid, int, date) from public, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION app.cobrar(p_uso text, p_clave uuid, p_vehiculo uuid, p_lunes date[], p_gestion integer, p_ahorro numeric, p_total_esperado numeric, p_atrasadas integer DEFAULT 0)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1056,6 +1082,7 @@ declare
   v_n bigint;
   v_ids uuid[] := array[]::uuid[];
   v_id uuid;
+  v_anual_ref text;
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX', 'VEN');
   v_rol := app.rol_actual();
@@ -1273,6 +1300,13 @@ begin
               and not exists (select 1 from app.semana_pagada h where h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = x.g and h.semana = x.s))
            into v_n;
       if v_n > 52 then
+        select app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy) into v_anual_ref
+        from app.kardex_cobro c join app.operacion o on o.org_id = c.org_id and o.id = c.operacion_id
+        where c.org_id = v_org and c.vehiculo_id = p_vehiculo and c.gestion = v_g and c.tipo = 'frecuencia_anual' and c.anulada_por is null;
+        if found then
+          raise exception 'el vehículo % ya pagó toda la gestión % con la frecuencia anual (recibo %): para cobrarle % de esa gestión primero hay que anular ese recibo',
+            v_placa, v_g, v_anual_ref, v_pal using errcode = 'P0001';
+        end if;
         raise exception 'las % previas, las niveladas y las % de la gestión % pasarían de 52 (%)', v_pal,
           case when v_pal = 'hojas' then 'vendidas' else 'pagadas' end, v_g, v_placa using errcode = 'P0001';
       end if;
@@ -1331,9 +1365,20 @@ begin
       raise exception 'al vehículo % no le falta ninguna % de la gestión %', v_placa, case when v_pal = 'hojas' then 'hoja' else 'semana' end, p_gestion using errcode = 'P0001';
     end if;
     v_cant := v_f.faltante;
+    -- En la semana 52 esa hoja todavía se vende y cuenta para el mínimo: nivelar antes cobraría de más y ya no dejaría dársela.
+    if app.semana_52_por_vender(v_org, p_vehiculo, p_gestion, v_hoy) then
+      raise exception 'primero % la semana 52 de % al vehículo %: cuenta para el mínimo y después se nivela lo que falte',
+        case when v_pal = 'hojas' then 'vende la hoja de' else 'cobra' end, p_gestion, v_placa using errcode = 'P0001';
+    end if;
     -- De la más antigua a la más nueva, una gestión por recibo.
-    select d.gestion into v_g from app.hojas_debidas(v_org, p_vehiculo, p_gestion) d where d.estado in ('falta', 'revisar') order by d.gestion limit 1;
-    if found then
+    -- Un hueco entre gestiones con datos no se salta; antes de la primera con datos no hay hueco.
+    select d.gestion, d.estado into v_f from app.hojas_debidas(v_org, p_vehiculo, p_gestion) d
+    where d.estado <> 'sin_datos' or d.gestion > app.primera_gestion(v_org, p_vehiculo) order by d.gestion limit 1;
+    if found and v_f.estado = 'sin_datos' then
+      raise exception 'falta cargar cuántas % % el vehículo % en %: lo carga la contadora', v_pal,
+        case when v_pal = 'hojas' then 'compró' else 'pagó' end, v_placa, v_f.gestion using errcode = 'P0001';
+    elsif found then
+      v_g := v_f.gestion;
       raise exception 'primero hay que nivelar la gestión % del vehículo %: se nivela de la más antigua a la más nueva', v_g, v_placa using errcode = 'P0001';
     end if;
   end if;
@@ -1430,11 +1475,19 @@ begin
                    then 'la frecuencia anual' else 'la nivelación' end, v_sig using errcode = 'P0001';
           end if;
         end if;
-        select min(h.gestion) into v_sig from app.semana_pagada h
-        where h.org_id = new.org_id and h.vehiculo_id = v_o.vehiculo_id and h.gestion > v_g;
+        select least(
+                 (select min(h.gestion) from app.semana_pagada h
+                  where h.org_id = new.org_id and h.vehiculo_id = v_o.vehiculo_id and h.gestion > v_g),
+                 (select min(c.gestion) from app.kardex_cobro c where c.org_id = new.org_id and c.vehiculo_id = v_o.vehiculo_id
+                  and c.tipo = 'frecuencia_anual' and c.anulada_por is null and c.gestion > v_g)) into v_sig;
         if v_sig is not null then
           select * into v_f from app.faltante_hojas(new.org_id, v_o.vehiculo_id, v_g);
           if v_f.estado in ('falta', 'revisar') then
+            if exists (select 1 from app.kardex_cobro c where c.org_id = new.org_id and c.vehiculo_id = v_o.vehiculo_id
+                       and c.tipo = 'frecuencia_anual' and c.anulada_por is null and c.gestion = v_sig) then
+              raise exception 'no se puede anular: la gestión % quedaría sin completar y ya pagó la frecuencia anual de la %; anula primero esa', v_g, v_sig
+                using errcode = 'P0001';
+            end if;
             select case when app.cobra_modalidad(v.modalidad) = 'hoja' then 'hojas' else 'semanas' end into v_pal
             from app.vehiculo v where v.org_id = new.org_id and v.id = v_o.vehiculo_id;
             raise exception 'no se puede anular: a la gestión % del vehículo le faltarían % % y ya % % de la gestión %; anula primero esas % de %',
@@ -1544,6 +1597,7 @@ declare
   v_sin_datos int;
   v_revisar int;
   v_ref int;
+  v_52 boolean; -- la gestión que toca es la en curso y su semana 52 está por vender
   v_precio numeric;
   v_semanal boolean;
   v_res jsonb;
@@ -1618,7 +1672,7 @@ begin
     -- Todo lo que se debe antes, de la más antigua a la más nueva; se cobra la primera.
     select min(d.gestion) filter (where d.estado = 'falta'), min(d.gestion) filter (where d.estado = 'sin_datos'), min(d.gestion) filter (where d.estado = 'revisar')
       into v_primera, v_sin_datos, v_revisar from app.hojas_debidas(v_org, v_veh.id, v_ng) d;
-    v_ref := coalesce(least(v_primera, v_revisar), v_ng - 1);
+    v_ref := coalesce(least(v_primera, v_sin_datos, v_revisar), v_ng - 1); -- la más antigua, sea cual sea lo que le pasa
     select * into v_f from app.faltante_hojas(v_org, v_veh.id, v_ref);
     -- precio: el de hoy (semanas ya transcurridas de la gestión en curso); el de cada gestión que se nivela sale de precio_gestion.
     select k.codigo, k.uso, t.precio,
@@ -1630,10 +1684,14 @@ begin
     left join lateral (select tt.precio from app.tarifa tt where tt.org_id = v_org and tt.concepto_id = k.id and tt.vigente_desde <= v_hoy
                        order by tt.vigente_desde desc limit 1) t on true;
     v_precio := app.precio_gestion(v_org, v_n.uso, v_ref, v_hoy);
-    select coalesce(jsonb_agg(jsonb_build_object('gestion', d.gestion, 'faltante', d.faltante, 'precio', p.precio, 'total', p.precio * d.faltante) order by d.gestion), '[]'::jsonb)
+    select coalesce(jsonb_agg(jsonb_build_object('gestion', d.gestion, 'faltante', d.faltante, 'precio', p.precio, 'total', p.precio * d.faltante)
+                              || case when app.semana_52_por_vender(v_org, v_veh.id, d.gestion, v_hoy) then '{"antes52": true}'::jsonb else '{}'::jsonb end
+                              order by d.gestion), '[]'::jsonb)
       into v_pend from app.hojas_debidas(v_org, v_veh.id, v_ng) d
       cross join lateral (select app.precio_gestion(v_org, v_n.uso, d.gestion, v_hoy) as precio) p
       where d.estado = 'falta';
+    v_52 := v_f.estado = 'falta' and v_n.motivo is null and v_precio is not null and v_rol <> 'VEN'
+            and app.semana_52_por_vender(v_org, v_veh.id, v_ref, v_hoy);
     v_res := v_res || jsonb_build_object('nivelacion', jsonb_build_object(
       'gestion', v_ref, 'pendientes', v_pend,
       'total_pendiente', (select case when bool_or(x ->> 'total' is null) then null else sum((x ->> 'total')::numeric) end from jsonb_array_elements(v_pend) x),
@@ -1644,7 +1702,10 @@ begin
       'motivo', case when v_f.estado = 'revisar' then 'la gestión ' || v_ref || ' se pagó en parte con otra modalidad: Contabilidad tiene que revisarla'
                      when v_f.estado = 'falta' then coalesce(v_n.motivo,
                        case when v_precio is null then 'falta el precio que regía en la gestión ' || v_ref || ' del concepto ' || v_n.codigo || ': lo carga la contadora'
-                            when v_rol = 'VEN' then 'tu rol no cobra la nivelación suelta: la cobra la ventanilla' end) end));
+                            when v_rol = 'VEN' then 'tu rol no cobra la nivelación suelta: la cobra la ventanilla'
+                            when v_52 then format('primero %s la semana 52 de %s: cuenta para el mínimo y después se nivela lo que falte',
+                                                  case when v_cobra = 'hoja' then 'vende la hoja de' else 'cobra' end, v_ref) end) end)
+      || case when v_52 then '{"antes52": true}'::jsonb else '{}'::jsonb end);
     -- Las semanas ya transcurridas de una hoja de ruta se cobran con la nivelación, sin hoja.
     if v_cobra = 'hoja' then
       v_res := v_res || jsonb_build_object('atrasadas', jsonb_build_object('precio', v_n.precio,
@@ -2698,7 +2759,26 @@ as $$
 $$;
 
 -- p_feriados: [{fecha, nombre}]. Si la fecha ya está, cambia el nombre.
-create function public.guardar_feriados(p_feriados jsonb) returns void
+-- Un pase ya hecho no se recalcula solo: si el calendario nuevo le daría otra fecha, se avisa.
+create function app.aviso_pase(p_org uuid, p_fechas date[]) returns text
+language sql stable set search_path = ''
+as $$
+  select 'Ojo: ' || string_agg(t.linea, '; ') || '. Ese pase no se cambia solo: avisa a Contabilidad.'
+  from (select distinct p.fecha, format('el cierre del %s pasó el dinero a banco con fecha %s y con este cambio le tocaría el %s',
+          to_char(p.fecha, 'DD/MM/YYYY'), to_char(o.fecha, 'DD/MM/YYYY'), to_char(n.dia, 'DD/MM/YYYY')) as linea
+        from app.precierre p
+        join app.precierre_fin f on f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'cierre'
+        join app.cierre_caja cc on cc.org_id = f.org_id and cc.fin_id = f.id
+        join app.operacion o on o.org_id = cc.org_id and o.id = cc.operacion_id
+        cross join lateral (select app.fecha_pase(p_org, p.fecha) as dia) n
+        where p.org_id = p_org and o.fecha <> n.dia
+          and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)
+          and exists (select 1 from unnest(p_fechas) d where d > p.fecha and d <= greatest(o.fecha, n.dia))
+        order by p.fecha) t
+$$;
+revoke execute on function app.aviso_pase(uuid, date[]) from public, anon, authenticated;
+
+create function public.guardar_feriados(p_feriados jsonb) returns text
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -2724,9 +2804,10 @@ begin
     insert into app.feriado (org_id, fecha, nombre) values (v_org, (v_x ->> 'fecha')::date, v_nombre)
     on conflict (org_id, fecha) do update set nombre = excluded.nombre where app.feriado.nombre <> excluded.nombre;
   end loop;
+  return app.aviso_pase(v_org, array(select (x ->> 'fecha')::date from jsonb_array_elements(p_feriados) x));
 end $$;
 
-create function public.borrar_feriado(p_fecha date) returns void
+create function public.borrar_feriado(p_fecha date) returns text
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -2741,6 +2822,7 @@ begin
   if not found then
     raise exception 'Ese feriado no está cargado.' using errcode = 'P0002';
   end if;
+  return app.aviso_pase(v_org, array[p_fecha]);
 end $$;
 revoke execute on function public.guardar_feriados(jsonb), public.borrar_feriado(date) from public, anon;
 grant execute on function public.guardar_feriados(jsonb), public.borrar_feriado(date) to authenticated;

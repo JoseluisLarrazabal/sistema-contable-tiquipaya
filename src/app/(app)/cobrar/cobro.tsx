@@ -504,7 +504,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
 
       <aside className="s-panel panel" aria-label="Cobro" onKeyDown={alTeclearPanel}>
         {fase === "hecho" && hecho ? (
-          <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} modo={hecho.modo} siguienteAnual={debeAnual?.gestion ?? null} nuevoRef={nuevoRef} alNuevo={alNuevo} alSeguir={seguirConSemanas} imprimiendo={imprimiendo} error={errImp}
+          <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} modo={hecho.modo} siguienteAnual={debeAnual?.estado === "falta" && debeAnual.precio !== null ? debeAnual.gestion : null} nuevoRef={nuevoRef} alNuevo={alNuevo} alSeguir={seguirConSemanas} imprimiendo={imprimiendo} error={errImp}
             alImprimir={() => void imprimir({ operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) })} alAjustar={() => setAjusteAbierto(true)} />
         ) : (
           <>
@@ -612,6 +612,13 @@ function Linea({ t, v }: { t: string; v: string }) {
 function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo, alSeguir, imprimiendo, error, alImprimir, alAjustar }: { cobro: Cobro; efectivo: number; modo: Modo; siguienteAnual: number | null; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void; alSeguir: () => void; imprimiendo: boolean; error: string; alImprimir: () => void; alAjustar: () => void }) {
   const total = Math.round(cobro.total * 100);
   const estado = estadoCobro(cobro.recibos);
+  // La siguiente anual solo se ofrece si es otra (antes de releer el vehículo, la primera que «debe» es la recién cobrada).
+  const seguir = estado === "vigente" && (modo === "nivelacion" || (modo === "frecuencia_anual" && siguienteAnual !== null && siguienteAnual !== cobro.recibos[0]?.gestion));
+  const otroRef = useRef<HTMLButtonElement>(null); // «Nuevo cobro» cuando no es lo principal
+  // El botón puede aparecer después, al releer: el foco pasa a él solo si nadie lo movió a otro lado.
+  useEffect(() => {
+    if (seguir && (document.activeElement === otroRef.current || document.activeElement === document.body)) nuevoRef.current?.focus();
+  }, [seguir, nuevoRef]);
   return (
     <div role="status">
       <div className={estado === "vigente" ? "ok-band" : "ok-band eg-anulado"}>
@@ -637,14 +644,8 @@ function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo
         <button type="button" className="enlace" onClick={alAjustar}>Ajustar impresión</button>
         <p className="err" role="alert">{error}</p>
         {/* Tras la nivelación, o si la volqueta debe otra gestión, lo siguiente es el mismo vehículo: el foco va ahí, y «Nuevo cobro» queda aparte. */}
-        {(modo === "nivelacion" || (modo === "frecuencia_anual" && siguienteAnual !== null)) && estado === "vigente" ? (
-          <>
-            <button ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alSeguir}>{modo === "nivelacion" ? `Seguir con las ${cobro.recibos[0]?.unidad ?? "semanas"}` : `Cobrar la gestión ${siguienteAnual}`}</button>
-            <button type="button" className="btn btn-secundario" onClick={alNuevo}>Nuevo cobro</button>
-          </>
-        ) : (
-          <button ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alNuevo}>Nuevo cobro</button>
-        )}
+        {seguir && <button key="seguir" ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alSeguir}>{modo === "nivelacion" ? `Seguir con las ${cobro.recibos[0]?.unidad ?? "semanas"}` : `Cobrar la gestión ${siguienteAnual}`}</button>}
+        <button key="nuevo" ref={seguir ? otroRef : nuevoRef} type="button" className={seguir ? "btn btn-secundario" : "btn btn-primary btn-big"} onClick={alNuevo}>Nuevo cobro</button>
         <p className="hint"><kbd>Esc</kbd> o <kbd>F2</kbd> también empiezan un cobro nuevo.</p>
       </div>
     </div>

@@ -1,5 +1,5 @@
 begin;
-select plan(295);
+select plan(296);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -316,6 +316,28 @@ begin
 end $$;
 create temp table fer as select pg_temp.caso_feriado() as j;
 select is((select j from fer), '{"anuncia": 3, "pase": 70.00, "en_caja": 70.00, "cuadre": ""}'::jsonb, 'con dos feriados seguidos el cierre se hace y el dinero pasa a banco el primer día hábil');
+-- Un feriado que cae sobre un pase ya hecho: se avisa, el pase no se toca.
+create function pg_temp.caso_aviso() returns jsonb language plpgsql as $$
+declare v jsonb; v_d date := pg_temp.sab() + 4;
+begin
+  begin
+    perform pg_temp.adm(); perform pg_temp.ing(70, v_d); perform public.precierre_dia('p-avi', v_d);
+    perform pg_temp.con(); perform pg_temp.conteo('avi', 'ING', 70, null); perform pg_temp.arquear('avi'); perform pg_temp.cerrar('c-avi');
+    v := jsonb_build_object(
+      'otro_dia', public.guardar_feriados(jsonb_build_array(jsonb_build_object('fecha', v_d + 20, 'nombre', 'Feriado lejano'))),
+      'sobre_el_pase', public.guardar_feriados(jsonb_build_array(jsonb_build_object('fecha', v_d + 1, 'nombre', 'Feriado ficticio'))) like 'Ojo: el cierre del % pasó el dinero a banco con fecha %',
+      'sigue', (pg_temp.pase_de(v_d + 1)).total);
+    -- Quitarlo vuelve a dejar el pase como estaba: sin aviso (se fija «hoy» en el día cerrado para poder borrarlo).
+    perform pg_temp.adm();
+    execute format('create or replace function app.hoy(p_org uuid) returns date language sql stable as %L', 'select ' || quote_literal(v_d) || '::date');
+    perform pg_temp.con();
+    v := v || jsonb_build_object('al_quitarlo', public.borrar_feriado(v_d + 1));
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+select is(pg_temp.caso_aviso(), '{"otro_dia": null, "sobre_el_pase": true, "sigue": 70.00, "al_quitarlo": null}'::jsonb, 'un feriado sobre un pase ya hecho se avisa; otro día o volver atrás, no');
 select pg_temp.adm();
 
 -- ============================================================ saldo cero con movimiento: se cuenta y no hay pase (punto 17)

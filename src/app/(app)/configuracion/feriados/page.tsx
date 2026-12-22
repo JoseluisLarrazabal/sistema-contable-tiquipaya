@@ -1,6 +1,7 @@
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { escribe, type Rol } from "@/lib/menu";
+import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { borrarFeriado } from "../acciones";
 import { feriados } from "../datos";
@@ -20,6 +21,7 @@ async function Feriados(rol: Rol) {
   return (
     <>
       <p className="hint">En un feriado el banco no atiende: el efectivo del cierre pasa al banco con la fecha del siguiente día hábil. El feriado no impide cobrar.</p>
+      {edita && <AvisoPagina />}
       {lista.length === 0 ? <p>Todavía no hay feriados cargados.</p> : (
         <Tabla etiqueta="Feriados cargados">
           <thead><tr><th scope="col">Fecha</th><th scope="col">Feriado</th>{edita && <th scope="col"><span className="sr-only">Quitar</span></th>}</tr></thead>
@@ -29,7 +31,7 @@ async function Feriados(rol: Rol) {
                 <td className="num">{formatearFecha(f.fecha)}</td>
                 <td>{f.nombre}</td>
                 {edita && <td className="fer-quitar">{f.fecha > hoy && (
-                  <FormAccion accion={borrarFeriado} boton={<>Quitar<span className="sr"> {f.nombre} del {formatearFecha(f.fecha)}</span></>}><input type="hidden" name="fecha" value={f.fecha} /></FormAccion>
+                  <FormAccion accion={borrarFeriado} aviso boton={<>Quitar<span className="sr"> {f.nombre} del {formatearFecha(f.fecha)}</span></>}><input type="hidden" name="fecha" value={f.fecha} /></FormAccion>
                 )}</td>}
               </tr>
             ))}
