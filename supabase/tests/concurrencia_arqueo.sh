@@ -75,7 +75,7 @@ esperar_bloqueo() {
   return 1
 }
 # cortes: 100 billetes de 100 = Bs 10.000 (el conteo solo necesita ser válido; lo que se mira es el esperado).
-conteo() { echo "begin; set local role authenticated; $(jwt $CON) select public.registrar_conteo('$1', '$CAJA', '{\"100\": 1}'::jsonb)::text; select pg_sleep(${2:-0}); commit;"; }
+conteo() { echo "begin; set local role authenticated; $(jwt $CON) select public.registrar_conteo('$1', '$CAJA', '{\"100\": 1}'::jsonb, 'Recuento')::text; select pg_sleep(${2:-0}); commit;"; }
 cobro() { echo "begin; set local role authenticated; $(jwt $AUX) select public.cobrar_hojas('$(clave "$1")', '$(vid "$2")', array['$3']::date[], null, 90)::text; select pg_sleep(${4:-0}); commit;"; }
 anular() { echo "begin; set local role authenticated; $(jwt $CON) select public.anular_recibos(array[$1]::uuid[], 'prueba de concurrencia')::text; select pg_sleep(${2:-0}); commit;"; }
 ingreso() { q -c "begin; $(jwt $ADM) select app.registrar_operacion('{\"idempotency_key\":\"ing-$1\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"lineas\":[{\"concepto\":\"LIBRE\",\"importe\":$2}]}'::jsonb); commit;" | grep -E "^[0-9a-f]{8}-[0-9a-f-]{27}$" | tail -1; }
@@ -129,7 +129,7 @@ comprobar "(a) ambas terminan bien" "ok ok" "$(cat "$OUT/a1.res") $(cat "$OUT/a2
 comprobar "(a) el conteo no incluye el cobro: esperado 500" "500.00" "$(q -c "select esperado from app.arqueo_conteo where org_id='$ORG' and clave = 'cnt-a'")"
 comprobar "(a) el cobro quedó después del corte" "t" "$(q -c "select o.seq > c.hasta_seq from app.operacion o, app.arqueo_conteo c where o.org_id='$ORG' and o.grupo_id = '$(clave 1)' and c.clave = 'cnt-a'")"
 q -c "begin; $(jwt $CON) select public.cerrar_arqueo((select id from app.arqueo_conteo where org_id='$ORG' and clave = 'cnt-a'), 'prueba de concurrencia'); commit;" >/dev/null
-q -c "begin; $(jwt $CON) select public.registrar_conteo('cnt-a2', '$CAJA', '{\"100\": 1}'::jsonb); commit;" >/dev/null
+q -c "begin; $(jwt $CON) select public.registrar_conteo('cnt-a2', '$CAJA', '{\"100\": 1}'::jsonb, 'Recuento'); commit;" >/dev/null
 comprobar "(a) el corte siguiente trae el cobro, una sola vez (neto 90, 1 operación)" "90.00/1" "$(usuarios_neto cnt-a2)"
 
 # ---------------------------------------------------------------- (b) un conteo mientras un cobro tiene la caja

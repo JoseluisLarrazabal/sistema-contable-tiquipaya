@@ -393,11 +393,17 @@ where o.nombre = 'SMTT (desarrollo)'
       ('17', 'Caja de ingresos USD', 'deudora', 'activo', true, false, 'USD'),
       ('18', 'Caja de ahorro USD', 'deudora', 'activo', true, false, 'USD'),
       ('24', 'Ahorro de afiliados USD', 'acreedora', 'pasivo', true, true, 'USD'),
-      ('53', 'Diferencia de cambio', 'deudora', 'gasto', true, false, 'BOB')) c (cod, nom, nat, clase, imp, aux, mon);
+      ('53', 'Diferencia de cambio', 'deudora', 'gasto', true, false, 'BOB'),
+      ('57', 'Faltantes de caja', 'deudora', 'gasto', true, false, 'BOB'),
+      ('47', 'Sobrantes de caja', 'acreedora', 'ingreso', true, false, 'BOB')) c (cod, nom, nat, clase, imp, aux, mon);
     perform public.guardar_caja('CJU', 'Caja de ingresos USD', 'ingresos', 'USD', '17');
     perform public.guardar_caja('AHU', 'Caja de ahorro USD', 'ahorro', 'USD', '18');
     perform public.guardar_cuenta_bancaria('BNU', 'Banco Unión Bs', 'Banco Unión (ficticio)', '10000-0001-DEMO', 'BOB', '161');
     perform public.guardar_cuenta_bancaria('BNUD', 'Banco Unión USD', 'Banco Unión (ficticio)', '10000-0002-DEMO', 'USD', '162');
+    -- Cierre del día: a dónde pasa cada caja de ingresos y las cuentas del ajuste de arqueo.
+    perform public.fijar_destino_cierre('ING', 'BNU');
+    perform public.fijar_destino_cierre('CJU', 'BNUD');
+    perform public.guardar_cuentas_arqueo('57', '47');
     perform public.configurar_serie('TR', 'Traspasos', 0);
     perform public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'TR', null, false, true);
     perform public.guardar_regla('TRASP', 'salida', null, make_date(v_anio, 1, 1),

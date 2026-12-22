@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, type CajaCierre } from "./cierre.ts";
+
+const caja = (x: Partial<CajaCierre>): CajaCierre => ({
+  caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
+  diferencia: "-20.00", sirve: true, cerrado: true, destino_id: "b", destino_nombre: "Banco", importe: "9980.00", ...x,
+});
+
+test("el ejemplo del CEO: pasan 9.980 y quedan 20", () => {
+  assert.deepEqual(avisosDePase([caja({})], "2027-01-01"), ["Pasan Bs 9.980,00 de Caja ingresos a Banco con fecha 01/01/2027 y la caja queda en Bs 20,00."]);
+  assert.deepEqual(pasesDe([caja({})]), { c1: 9980 });
+});
+
+test("sin destino se dice que la plata se queda; en cero no se dice nada", () => {
+  assert.match(avisosDePase([caja({ importe: 0, destino_id: null })], "2027-01-01")[0], /no tiene banco de destino\): queda con Bs 10\.000,00/);
+  assert.deepEqual(avisosDePase([caja({ importe: 0, saldo: 0 })], "2027-01-01"), []);
+});
+
+test("sin el arqueo cerrado no se anuncia lo que pasará", () => {
+  assert.deepEqual(avisosDePase([caja({ sirve: false, importe: 0 })], "2027-01-01"), []);
+  assert.deepEqual(avisosDePase([caja({ cerrado: false, importe: 0 })], "2027-01-01"), []);
+});
+
+test("qué impide cerrar", () => {
+  assert.equal(pasoCaja(caja({ sirve: false })), "sin_contar");
+  assert.equal(pasoCaja(caja({ cerrado: false })), "sin_cerrar");
+  assert.equal(pasoCaja(caja({ requerida: false, sirve: false })), "no_requiere");
+  assert.deepEqual(pendientesDeCierre([caja({}), caja({ sirve: false }), caja({ cerrado: false })]),
+    ["Falta contar Caja ingresos después del precierre.", "Falta cerrar el arqueo de Caja ingresos."]);
+});

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
-import { guardarAhorroDolares, guardarTraspasos } from "../acciones";
+import { fijarDestinosCierre, guardarAhorroDolares, guardarCuentasArqueo, guardarTraspasos } from "../acciones";
 import { SelectorCuenta } from "../conceptos/selector-cuenta";
-import { conceptos, cuentasImputables, reglas, series } from "../datos";
+import { cierreConfiguracion, conceptos, cuentasImputables, reglas, series } from "../datos";
 import { Pagina } from "../pagina";
 
 export const metadata = { title: "Traspasos y ahorro en dólares" };
@@ -12,7 +12,7 @@ export default function Page() {
 }
 
 async function Traspasos(rol: string) {
-  const [todos, listaSeries, cuentas] = await Promise.all([conceptos(), series(), cuentasImputables()]);
+  const [todos, listaSeries, cuentas, cierre] = await Promise.all([conceptos(), series(), cuentasImputables(), cierreConfiguracion()]);
   const activos = todos.filter((c) => c.naturaleza === "traspaso" && c.activo);
   const traspaso = activos[0];
   const ahorro = todos.find((c) => c.uso === "ahorro" && c.activo);
@@ -21,6 +21,7 @@ async function Traspasos(rol: string) {
   const dolares = reglasA.find((l) => l.vigente && l.sentido === "entrada" && l.moneda === "USD" && l.lado === "haber")?.cuenta_codigo;
   const nombre = (codigo: string) => cuentas.find((c) => c.codigo === codigo)?.nombre;
   const deResultado = cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && (c.clase === "ingreso" || c.clase === "gasto"));
+  const deAjuste = cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar);
   const deSocios = cuentas.filter((c) => c.moneda === "USD" && c.requiere_auxiliar && c.clase === "pasivo");
   const faltaSerie = !traspaso && !listaSeries.some((s) => s.codigo === "TR");
 
@@ -63,6 +64,35 @@ async function Traspasos(rol: string) {
             <details className="acc"><summary>Cambiar la cuenta</summary>{formAhorro}</details>
           </>
         ) : formAhorro}
+      </div>
+      <div className="caja">
+        <h2 className="sec">Cierre del día: a qué banco pasa cada caja</h2>
+        <p className="hint">Al cerrar el día, el efectivo contado pasa solo a este banco. Sin destino, se queda en la caja.</p>
+        {rol === "ADM" ? (
+          <FormAccion accion={fijarDestinosCierre} boton="Guardar destinos">
+            {cierre.cajas.map((k) => (
+              <div key={k.codigo} className="field"><label htmlFor={`destino-${k.codigo}`}>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</label>
+                <select id={`destino-${k.codigo}`} name={`destino-${k.codigo}`} className="input" defaultValue={k.destino ?? ""}>
+                  <option value="">Se queda en la caja</option>
+                  {cierre.bancos.filter((b) => b.moneda === k.moneda).map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
+                </select></div>
+            ))}
+          </FormAccion>
+        ) : cierre.cajas.map((k) => <p key={k.codigo}><b>{k.nombre}:</b> {k.destino_nombre ?? "se queda en la caja"}</p>)}
+        {rol !== "ADM" && <p className="hint">Lo cambia Administración.</p>}
+      </div>
+      <div className="caja">
+        <h2 className="sec">Cuentas del ajuste de arqueo</h2>
+        <p className="hint">Dónde queda un faltante o un sobrante que Administración autoriza a regularizar.</p>
+        <p>Faltantes: <b className="num">{cierre.faltante}</b> {nombre(cierre.faltante) ?? "(no está activa en el plan)"}. Sobrantes: <b className="num">{cierre.sobrante}</b> {nombre(cierre.sobrante) ?? "(no está activa en el plan)"}.</p>
+        {rol === "ADM" ? (
+          <details className="acc"><summary>Cambiar las cuentas</summary>
+            <FormAccion accion={guardarCuentasArqueo} boton="Guardar cuentas del ajuste">
+              <SelectorCuenta name="faltante" etiqueta="Cuenta de faltantes" cuentas={deAjuste} inicial={cierre.faltante} />
+              <SelectorCuenta name="sobrante" etiqueta="Cuenta de sobrantes" cuentas={deAjuste} inicial={cierre.sobrante} />
+            </FormAccion>
+          </details>
+        ) : <p className="hint">Las cambia Administración.</p>}
       </div>
       <p className="hint">Las cuentas de banco se crean en <Link href="/configuracion/cajas" className="enlace">Cajas</Link> y la tasa del día en <Link href="/configuracion/cambio" className="enlace">Tipo de cambio</Link>.</p>
     </>

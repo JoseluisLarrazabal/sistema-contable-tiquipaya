@@ -101,3 +101,11 @@ export type CuentaDeuda = { cuenta_codigo: string; tipo: "cobrar" | "pagar"; nom
 export async function cuentasDeuda(): Promise<CuentaDeuda[]> {
   return ok(await (await crearCliente()).from("v_cuentas_deuda").select("cuenta_codigo,tipo,nombre,moneda").order("cuenta_codigo"));
 }
+
+export type CierreConfig = {
+  cajas: { codigo: string; nombre: string; moneda: string; destino: string | null; destino_nombre: string | null }[];
+  bancos: { codigo: string; nombre: string; moneda: string }[]; faltante: string; sobrante: string;
+};
+export async function cierreConfiguracion(): Promise<CierreConfig> {
+  return ok(await (await crearCliente()).rpc("cierre_configuracion")) as CierreConfig;
+}

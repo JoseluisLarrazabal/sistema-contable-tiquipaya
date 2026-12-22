@@ -1,0 +1,47 @@
+import { aCentavos } from "./dinero.ts";
+import { montoMoneda } from "./arqueo.ts";
+
+// Lo que devuelve cierre_estado(). Los importes y las reglas los decide la base; aquí solo se dicen.
+export type CajaCierre = {
+  caja_id: string; codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo: number | string; requerida: boolean;
+  conteo_id: string | null; contado: number | string | null; diferencia: number | string | null; sirve: boolean; cerrado: boolean;
+  destino_id: string | null; destino_nombre: string | null; importe: number | string;
+};
+export type DiferenciaCierre = {
+  conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean;
+  ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null; es_mio: boolean } | null;
+};
+export type EstadoCierre = {
+  hoy: string; dia: string; manana: string;
+  precierre: { id: string; fecha: string; hora: string; usuario: string | null } | null;
+  fechas: string[]; sin_cerrar_desde: string | null;
+  ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
+    pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean }[] } | null;
+  cajas: CajaCierre[]; diferencias: DiferenciaCierre[];
+};
+
+export const dma = (f: string) => f.split("-").reverse().join("/");
+export const centavos = (v: number | string) => aCentavos(Number(v));
+
+export type PasoCaja = "sin_contar" | "sin_cerrar" | "listo" | "no_requiere";
+export const pasoCaja = (c: Pick<CajaCierre, "requerida" | "sirve" | "cerrado">): PasoCaja =>
+  c.sirve ? (c.cerrado ? "listo" : "sin_cerrar") : c.requerida ? "sin_contar" : "no_requiere";
+
+// Lo que impide cerrar, en palabras.
+export const pendientesDeCierre = (cajas: CajaCierre[]) =>
+  cajas.filter((c) => c.requerida && pasoCaja(c) !== "listo")
+    .map((c) => (pasoCaja(c) === "sin_contar" ? `Falta contar ${c.nombre} después del precierre.` : `Falta cerrar el arqueo de ${c.nombre}.`));
+
+// Lo que se le promete a la persona y se le manda a la base para que confirme que no cambió (punto 18).
+export const pasesDe = (cajas: CajaCierre[]) =>
+  Object.fromEntries(cajas.filter((c) => centavos(c.importe) > 0).map((c) => [c.caja_id, Number(c.importe)]));
+
+export function avisosDePase(cajas: CajaCierre[], manana: string): string[] {
+  return cajas.flatMap((c) => {
+    if (c.destino_id && c.requerida && pasoCaja(c) !== "listo") return []; // sin arqueo cerrado todavía no hay importe que prometer
+    const saldo = centavos(c.saldo), pasa = centavos(c.importe);
+    if (pasa > 0) return [`Pasan ${montoMoneda(pasa, c.moneda)} de ${c.nombre} a ${c.destino_nombre} con fecha ${dma(manana)} y la caja queda en ${montoMoneda(saldo - pasa, c.moneda)}.`];
+    if (saldo === 0) return [];
+    return [`${c.nombre} no pasa nada a banco${c.destino_id ? "" : " (no tiene banco de destino)"}: queda con ${montoMoneda(saldo, c.moneda)}.`];
+  });
+}
