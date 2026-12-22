@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 21-dic-2026 |
 | Origen | CEO, 21-dic: quién modifica y quién solo ve. Contadora, 17-dic, consulta 8 |
-| Rama | `feat/roles`, cuando se libere una de las tres activas |
+| Rama | `feat/roles` (ROL-04 y ROL-05 construidos; ver «Cómo quedó») |
 | Límite | Antes del 28-dic: se crean los usuarios reales al arrancar |
 
 ## Quién puede qué
@@ -24,7 +24,7 @@ Cada persona con su propio usuario.
 
 1. Migración aparte para los valores nuevos de `app.rol`: Postgres no deja usarlos en la misma transacción que los agrega.
 2. **Lo que pasa de ADM a CON también:** anular recibos y asientos de otros días y reabrir un mes. `configurar_serie` y `cambiar_estado_periodo` se revisan una por una. Siguen siendo solo de ADM: usuarios, roles y claves.
-3. **Ver:** `app.puede_ver()` incluye a FIS y VEN en las RPC de consulta y en las políticas de lectura. La lista sale del catálogo: cada función pública se clasifica como consulta o cambio, y una prueba falla si aparece una sin clasificar. Una función que escribe nunca admite FIS.
+3. **Ver:** FIS y VEN entran en las RPC de consulta y en las políticas de lectura. La lista sale del catálogo: cada función pública se clasifica como consulta o cambio, y una prueba falla si aparece una sin clasificar. Una función que escribe nunca admite FIS.
 4. **VEN:** `cobrar_hojas`, `cobro_vehiculo`, `imprimir_recibos` y la búsqueda. No cobra frecuencias, otros ingresos ni ahorro, salvo que el CEO diga otra cosa.
 5. **Ahorro:** `registrar_ahorro`, `ahorro_por_clave` y `ahorro_de_persona` admiten AUX y SEC. Ninguno de los dos anula.
 6. Pantalla: `menuPara` y `exigirRol` por rol. Con FIS, las pantallas se ven sin botones de acción; la base rechaza igual.
@@ -34,13 +34,45 @@ Cada persona con su propio usuario.
 
 ## Por confirmar
 
+- Datos personales de VEN y FIS: hoy los ven (documento, teléfono, fichas y su bitácora). Si no deben, se cambia `app.ve_datos_personales`.
 - Ajuste de arqueo: el CEO aprobó dos personas distintas, pero en el sindicato solo la contadora puede autorizar. Hoy autoriza ADM (QUIVO).
 - Si el delegado vende también frecuencias.
-- Si los fiscalizadores ven también datos personales y usuarios.
+- Si los fiscalizadores ven también usuarios (hoy no: ni usuarios, ni roles, ni claves).
+
+## Cómo quedó (22-dic)
+
+Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La segunda no copia funciones: reescribe el texto exacto que cambia sobre `pg_get_functiondef`, y falla si no aparece las veces esperadas. Así conserva dueño, permisos y lo que agreguen otras ramas.
+
+| Función sensible | ADM | CON | AUX | SEC | VEN | FIS |
+|---|---|---|---|---|---|---|
+| Usuarios, roles, claves ajenas | sí | — | — | — | — | — |
+| Series (número inicial), reabrir un mes, anular de otro día, corregir placa o titular de otro día | sí | **sí (nuevo)** | — | — | — | — |
+| Precios (`guardar_tarifa`), deudas y sus cobros, semanas previas | — (igual que antes) | sí | — | — | — | — |
+| Anular recibos | sí | sí | — | — | — | — |
+| `cobrar_hojas` | sí | sí | sí | — | sí, sin ahorro | — |
+| Frecuencias, otros ingresos, nivelación suelta | sí | sí | sí | — | — | — |
+| `imprimir_recibos` | sí | sí | sí, solo entradas | solo AH | solo hojas y nivelación | — |
+| `registrar_ahorro`, `ahorro_por_clave` | sí | sí | sí | sí | — | — |
+| Saldo y movimientos de ahorro | sí | sí | sí | sí | sí | sí |
+| Reportes, libros, caja, arqueos, kardex, bitácora, configuración (lectura) | sí | sí | — | — | sí | sí |
+
+- `concepto.roles_habilitados` sigue admitiendo solo ADM, CON y AUX. VEN cuenta como AUX al vender hojas (`app.rol_habilitado`); AUX y SEC no necesitan que el concepto de ahorro los habilite.
+- `tests/database/124_roles_matriz.test.sql` clasifica toda función pública ejecutable por `authenticated` como consulta, cambio o propia, con sus roles. Una función nueva sin clasificar hace fallar la prueba: se agrega en la tabla `catalogo` del principio del archivo.
+- Pantalla: cada rol ve su menú; quien no puede entrar a una ruta va a la primera de su menú. VEN y FIS ven sin formularios ni botones de escritura (VEN cobra hojas).
+- `/ahorros` (AUX, SEC, CON, ADM; VEN y FIS en lectura): registrar, recibo AH, saldo y movimientos por socio.
+
+## Límites
+
+- La devolución de ahorro (AHO-03) no existe: nadie la hace.
+- AUX ve en «Ahorros de hoy» solo lo que registró; los movimientos de un socio muestran los últimos 200.
+- El interruptor de datos personales cubre las tablas y la búsqueda; los reportes, el kardex y los libros muestran nombres a quien puede abrirlos.
+- VEN y FIS ven la bitácora (con el correo de quien hizo cada cambio), sin las filas de usuarios.
+- FIS no imprime recibos: imprimir deja registro.
+- VEN puede volver a imprimir hojas y nivelaciones de otros, no un grupo que incluya un recibo AH.
 
 ## Verificación
 
-- pgTAP: una matriz de los seis roles contra todas las RPC públicas, permitido y rechazado; lectura por RLS; otra organización.
-- Mutación: dar a FIS una función que escribe hace fallar una prueba.
-- Navegador: recorrer el menú con cada rol nuevo.
-- Gate sensible completo, con crítica de un Opus con contexto limpio.
+- pgTAP 124: matriz de los seis roles y sin membresía contra todas las RPC públicas, lectura por RLS y vistas, otra organización, ahorro de AUX y SEC, VEN sin ahorro.
+- Mutaciones probadas: FIS con una función que escribe, AUX-por-VEN en el ahorro del cobro y una función sin clasificar hacen fallar la prueba.
+- Navegador: menú de los seis roles a 1366 y 390 px.
+- Pendiente: gate sensible completo, con crítica de un Opus con contexto limpio.
