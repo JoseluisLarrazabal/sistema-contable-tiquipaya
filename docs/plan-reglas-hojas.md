@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 22-dic-2026 |
 | Aprobado | CTO, 22-dic: las cinco reglas de la contadora. CEO, 22-dic: puntos 3a, 4, 5 y 9 ([`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md)) |
-| Rama | `feat/reglas-hojas`, migración `20270111100000_reglas_hojas.sql`, prueba `127_reglas_hojas` |
+| Rama | `feat/reglas-hojas`, migración `20270108200000_reglas_hojas.sql`, prueba `127_reglas_hojas` |
 | Límite | Antes del 28-dic: ese día se cobra la nivelación de 2026 |
 | Reemplaza | «Es la misma ley para todos» (CTO, 21-dic) y la parte C de [`plan-nivelacion-frecuencias-2.md`](plan-nivelacion-frecuencias-2.md) |
 
@@ -63,7 +63,7 @@
 
 ## Cómo quedó (22-dic)
 
-Migración `20270111100000_reglas_hojas.sql`, prueba `127_reglas_hojas`.
+Migración `20270108200000_reglas_hojas.sql`, prueba `127_reglas_hojas`.
 
 **Criterios donde el plan no alcanzaba** (se eligió rechazar antes que cobrar mal):
 
