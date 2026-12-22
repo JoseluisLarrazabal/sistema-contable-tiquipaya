@@ -25,7 +25,7 @@ async function Pantalla({ params }: { params: PageProps<"/cuentas/[id]">["params
   // Si la lectura falla la pantalla se monta igual y relee sola: así no se pierde la clave de un cobro pendiente.
   let lectura: LecturaFicha | null | "fallo" = "fallo";
   try {
-    lectura = await leerFicha(await crearCliente(), id);
+    lectura = await leerFicha(await crearCliente(), id, ctx.rol);
   } catch (e) {
     console.error("cuentas/ficha:", e);
   }

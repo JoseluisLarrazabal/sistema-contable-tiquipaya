@@ -241,6 +241,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador: no se puede leer al renderizar sin romper la hidratación */
   useEffect(() => {
     void refrescar();
+    if (soloLectura) return; // quien solo mira no tiene formulario: un envío guardado de cuando escribía no se restaura ni se consulta
     if (est.fase === "pendiente") {
       void consultar();
       return;

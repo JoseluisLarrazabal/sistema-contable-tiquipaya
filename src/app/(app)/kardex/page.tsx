@@ -59,7 +59,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
   return (
     <section className="view rep kdx" aria-labelledby="kdx-titulo">
       <div className="rep-ui">
-        <div className="sec-head"><h1 id="kdx-titulo" className="h1-caja">Kardex</h1></div>
+        <div className="sec-head"><h1 id="kdx-titulo" className="h1-caja">Kardex</h1><Link href="/cobrar/frecuencias" className="enlace">Frecuencias pendientes</Link></div>
         <nav aria-label="Consulta" className="rep-tabs">
           {CLAVES_VISTA.map((v) => (
             <Link key={v} href={rutaKardex({ vista: v, gestion: e.gestion })} aria-current={v === e.vista ? "page" : undefined}>{VISTAS[v].corto}</Link>

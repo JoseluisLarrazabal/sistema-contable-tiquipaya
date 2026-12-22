@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { leerCierre } from "./datos";
@@ -16,7 +17,7 @@ export default function Page({ searchParams }: PageProps<"/contabilidad/cierre">
 }
 
 async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilidad/cierre">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const { anio } = await searchParams;
   const pedido = typeof anio === "string" && /^\d{4}$/.test(anio) ? Number(anio) : null;
   const cierre = await leerCierre(await crearCliente(), pedido);

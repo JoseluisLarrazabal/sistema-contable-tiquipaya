@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { fechaReal, hoyIso } from "@/lib/fechas";
+import { LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { Asientos } from "./asientos";
@@ -17,7 +18,7 @@ export default function Page({ searchParams }: PageProps<"/contabilidad/asientos
 }
 
 async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilidad/asientos">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const { mes: pedido } = await searchParams;
   const actual = hoyIso().slice(0, 7);
   const mes = typeof pedido === "string" && fechaReal(`${pedido}-01`) ? pedido : actual;
@@ -25,7 +26,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   // La pantalla se monta aunque una lectura falle: así no se pierde la clave de un envío pendiente.
   const fallo = (e: unknown) => { console.error("contabilidad/asientos:", e); return null; };
   const [opciones, lista] = await Promise.all([
-    leerOpciones(supabase).catch(fallo),
+    soloMira(ctx.rol) ? null : leerOpciones(supabase).catch(fallo), // las opciones son del formulario
     leerAsientos(supabase, mes).catch(fallo),
   ]);
   return (

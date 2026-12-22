@@ -95,7 +95,7 @@ export async function releerFicha(id: string, cambio = false): Promise<{ ok: tru
   if (!r || !LECTURA.includes(r) || typeof id !== "string" || !UUID.test(id)) return { ok: false };
   if (cambio === true) revalidatePath("/cuentas", "layout");
   try {
-    const lectura = await leerFicha(await crearCliente(), id);
+    const lectura = await leerFicha(await crearCliente(), id, r);
     return lectura ? { ok: true, lectura } : { ok: false };
   } catch (e) {
     console.error("ficha de deuda:", e);

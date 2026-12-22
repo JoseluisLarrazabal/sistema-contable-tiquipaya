@@ -56,7 +56,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   const enVuelo = useRef(false);
   const buscador = useRef<ControlBusqueda>(null);
   const foco = useRef<string | null>(null); // id a enfocar después del próximo render (antes el campo puede seguir deshabilitado o no existir)
-  const editable = est.fase === "edicion";
+  const editable = mira || est.fase === "edicion"; // quien solo mira siempre puede buscar
 
   const v = validarAhorro(f);
   const importe = v.ok ? v.importe : parsearMonto(f.importe);
@@ -214,6 +214,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador: no se puede leer al renderizar sin romper la hidratación */
   useEffect(() => {
     void refrescar();
+    if (mira) return; // no tiene formulario: un envío guardado de cuando registraba no se restaura ni se consulta (dejaría el buscador bloqueado)
     if (est.fase === "pendiente") {
       void consultar();
       return;

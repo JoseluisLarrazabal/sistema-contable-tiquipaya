@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { soloMira, type Rol } from "@/lib/menu";
 import type { Tipo } from "@/lib/obligaciones-entrada";
 import { hoyContable, type Tasa } from "../ahorros/datos";
 import { cajas, cuentasDeuda, cuentasImputables, fondos, tasaDeHoy, type Caja, type CuentaDeuda, type CuentaImputable, type Fondo } from "../configuracion/datos";
@@ -41,7 +42,7 @@ export async function leerCatalogos(): Promise<Catalogos> {
 }
 
 // null = la deuda no existe (o no es de esta organización).
-export async function leerFicha(supabase: SupabaseClient, id: string): Promise<LecturaFicha | null> {
+export async function leerFicha(supabase: SupabaseClient, id: string, rol: Rol): Promise<LecturaFicha | null> {
   const r = await supabase.rpc("ficha_obligacion", { p_id: id });
   if (r.error) {
     if (r.error.code === "P0002") return null;
@@ -49,12 +50,13 @@ export async function leerFicha(supabase: SupabaseClient, id: string): Promise<L
   }
   const ficha = r.data as Ficha;
   // La moneda de un recibo es la de su caja; solo puede diferir de la deuda al cobrar en Bs una deuda en dólares. El formato impreso es solo en Bs.
-  const dudosos = ficha.moneda === "USD" && ficha.tipo === "cobrar" ? ficha.movimientos.filter((m) => m.clase === "aplicacion" && m.operacion_id) : [];
+  // Solo importa para el botón de imprimir: quien solo mira no lo tiene y la base no le deja llamar a recibos_anulables.
+  const dudosos = !soloMira(rol) && ficha.moneda === "USD" && ficha.tipo === "cobrar" ? ficha.movimientos.filter((m) => m.clase === "aplicacion" && m.operacion_id) : [];
   const [catalogos, monedas] = await Promise.all([
     leerCatalogos(),
     Promise.all(dudosos.map(async (m) => {
       const x = await supabase.rpc("recibos_anulables", { p_operacion: m.operacion_id });
-      if (x.error && x.error.code !== "42501") throw x.error; // VEN y FIS no la llaman: se quedan sin el botón de imprimir
+      if (x.error) throw x.error;
       const fila = (x.data as { operacion_id: string; moneda: Moneda }[]).find((o) => o.operacion_id === m.operacion_id);
       return [m.operacion_id!, fila?.moneda ?? "USD"] as const;
     })),

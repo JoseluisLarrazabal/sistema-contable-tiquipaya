@@ -5,7 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
-import type { Rol } from "@/lib/menu";
+import { escribe, type Rol } from "@/lib/menu";
 import { cambiarMes, releerCierre } from "./acciones";
 import type { Cierre, EstadoMes, Mes } from "./datos";
 
@@ -56,7 +56,7 @@ export function Meses({ rol, inicial }: { rol: Rol; inicial: Cierre }) {
   return (
     <>
       <p className="hint">Con el mes <b>en revisión</b> o <b>cerrado</b> no se registra ni se anula nada con fecha de ese mes: ni cobros, ni pagos, ni asientos.
-        De revisión se puede volver a abrir; un mes cerrado solo lo reabre el administrador, con motivo.</p>
+        De revisión se puede volver a abrir; un mes cerrado se reabre con motivo.</p>
       {cierre.anios.length > 1 && (
         <nav aria-label="Gestión" className="rep-tabs">
           {cierre.anios.map((a) => <Link key={a} href={`/contabilidad/cierre?anio=${a}`} aria-current={a === cierre.anio ? "page" : undefined}>{a}</Link>)}
@@ -75,16 +75,16 @@ export function Meses({ rol, inicial }: { rol: Rol; inicial: Cierre }) {
                   <>
                     <Icono nombre="triangle-alert" />
                     <span>No se puede cerrar: {m.pendientes} {m.pendientes === 1 ? "operación sin asiento" : "operaciones sin asiento"}.{" "}
-                      {m.estado === "abierto" ? <Link href={`/contabilidad?desde=${m.fecha_inicio}&hasta=${m.fecha_fin < cierre.hoy ? m.fecha_fin : cierre.hoy}`}>Contabilizarlas</Link>
+                      {!escribe(rol) ? null : m.estado === "abierto" ? <Link href={`/contabilidad?desde=${m.fecha_inicio}&hasta=${m.fecha_fin < cierre.hoy ? m.fecha_fin : cierre.hoy}`}>Contabilizarlas</Link>
                         : "Para contabilizarlas, vuelve a abrirlo."}</span>
                   </>
                 )}
               </span>
-              <span className="cie-acciones">
+              {escribe(rol) && <span className="cie-acciones">
                 {m.estado === "abierto" && m.fecha_inicio <= cierre.hoy && boton(m, "en_revision")}
                 {m.estado === "en_revision" && <>{m.pendientes === 0 && m.fecha_inicio <= cierre.hoy && boton(m, "cerrado")}{boton(m, "abierto")}</>}
-                {m.estado === "cerrado" && (rol === "ADM" ? boton(m, "abierto") : <span className="hint">Lo reabre el administrador.</span>)}
-              </span>
+                {m.estado === "cerrado" && boton(m, "abierto")}
+              </span>}
             </li>
           ))}
         </ul>
@@ -159,7 +159,7 @@ function Contenido({ cambio, hoy, alCerrar, ocupadoRef }: { cambio: Cambio; hoy:
       {a === "cerrado" && mes.sin_cerrar_antes > 0 && mes.sin_cerrar_desde && (
         <p className="eg-aviso"><Icono nombre="triangle-alert" /><span>{mes.sin_cerrar_antes === 1 ? "Queda 1 mes anterior sin cerrar" : `Quedan ${mes.sin_cerrar_antes} meses anteriores sin cerrar`} (el más antiguo, {nombreMes(mes.sin_cerrar_desde).toLowerCase()}). Se puede cerrar este igual.</span></p>
       )}
-      {a === "cerrado" && <p className="hint">Después solo el administrador puede reabrirlo, con motivo.</p>}
+      {a === "cerrado" && <p className="hint">Reabrirlo después pide un motivo.</p>}
       {reabrir && (
         <div className="field">
           <label htmlFor={idMotivo}>Motivo para reabrirlo</label>

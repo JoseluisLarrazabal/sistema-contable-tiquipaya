@@ -103,8 +103,11 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
         </>
       )}
 
-      <Cobro ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
-      <Rendicion ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
+      {/* Quien solo mira no los monta: ni restauran ni consultan un envío guardado de cuando escribía. */}
+      {!soloMira(rol) && <>
+        <Cobro ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
+        <Rendicion ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
+      </>}
 
       <h2 className="sec" id="cta-mov">Movimientos</h2>
       <p className="err" role="alert">{imp.error}</p>
@@ -133,7 +136,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
           </tbody>
         </table>
       </div>
-      {conMovimientos && <p className="hint">El origen de la deuda se puede anular cuando no quede ningún {palabras.movimiento.toLowerCase()}, rendición o condonación vigente: anula primero esos.</p>}
+      {conMovimientos && escribe(rol) && <p className="hint">El origen de la deuda se puede anular cuando no quede ningún {palabras.movimiento.toLowerCase()}, rendición o condonación vigente: anula primero esos.</p>}
 
       <AnularRecibos destino={recibo ? { operacion: recibo } : null} alCerrar={() => setRecibo(null)} alAnular={() => void refrescar(true)} />
       <AnularAsiento anular={anularAsiento} efecto="No se borra nada: se crea la anulación con la fecha de hoy y el saldo de la deuda vuelve a como estaba." asiento={asiento} alCerrar={() => setAsiento(null)} alAnular={() => void refrescar()} />

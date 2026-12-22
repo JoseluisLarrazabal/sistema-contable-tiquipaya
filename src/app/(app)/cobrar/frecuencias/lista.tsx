@@ -10,7 +10,7 @@ import { frecuenciasPendientes, type Pendiente } from "../acciones";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 
-// Radiomóviles y volquetas con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido (el delegado no cobra frecuencias).
+// Radiomóviles y volquetas con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido (ni el delegado ni fiscalización cobran frecuencias).
 export function Lista({ puedeCobrar }: { puedeCobrar: boolean }) {
   const [filas, setFilas] = useState<Pendiente[]>([]);
   const [carga, setCarga] = useState<Carga>("cargando");
