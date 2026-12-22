@@ -134,13 +134,13 @@ begin
   end loop;
 end $$;
 
--- Dos personas (punto 10): se exige aquí, no en la RPC, para que no haya un camino que la salte.
 -- Quién autoriza un ajuste de arqueo y, por tanto, quién lo puede anular. Está consultado al CEO: cambiarlo es cambiar esta línea.
 create function app.puede_autorizar_ajuste() returns boolean
 language sql stable security definer set search_path = ''
 as $$ select coalesce(app.rol_actual() = any (array['ADM']::app.rol[]), false) $$;
 revoke execute on function app.puede_autorizar_ajuste() from public, anon, authenticated;
 
+-- Dos personas (punto 10): se exige aquí, no en la RPC, para que no haya un camino que la salte.
 create function app.ajuste_hecho_validar() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -1324,8 +1324,8 @@ begin
       exception when sqlstate 'P0001' then
         get stacked diagnostics v_msg = message_text;
         if v_msg like 'saldo insuficiente%' then
-          raise exception 'No se puede pasar % a banco: después del % salió dinero de esa caja (un pago, un traspaso o una anulación) y ya no alcanza para los Bs % de ese día. Puedes anular esa salida si se registró por error, o reabrir el precierre, hacer el de hoy y contar de nuevo la caja.',
-            v_x.nombre, to_char(v_pre.fecha, 'DD/MM/YYYY'), translate(to_char(v_x.importe, 'FM999,999,999,990.00'), ',.', '.,') using errcode = 'P0001';
+          raise exception 'No se puede pasar % a banco: después del % salió dinero de esa caja (un pago, un traspaso o una anulación) y ya no alcanza para los % % de ese día. Puedes anular esa salida si se registró por error, o reabrir el precierre, hacer el de hoy y contar de nuevo la caja.',
+            v_x.nombre, to_char(v_pre.fecha, 'DD/MM/YYYY'), case v_x.moneda when 'USD' then 'USD' else 'Bs' end, translate(to_char(v_x.importe, 'FM999,999,999,990.00'), ',.', '.,') using errcode = 'P0001';
         end if;
         raise exception 'No se puede pasar % a banco: %', v_x.nombre, v_msg using errcode = 'P0001';
       end;
