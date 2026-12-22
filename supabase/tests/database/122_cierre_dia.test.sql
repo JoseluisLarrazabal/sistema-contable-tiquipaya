@@ -1,5 +1,5 @@
 begin;
-select plan(286);
+select plan(294);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -788,6 +788,70 @@ begin
   return v;
 end $$;
 
+-- El cuadro «movido por cada usuario», sobre todos los conteos de la organización. Vacío si: en cada conteo saldo inicial +
+-- movido = esperado; cada arqueo cerrado parte del esperado del anterior; y entre los cerrados no se pierde ni repite un movimiento.
+create function pg_temp.cuadro() returns text language sql security definer as $$
+  with c as (
+    select x.caja_id, x.n, x.esperado, x.saldo_inicial, x.hasta_seq, a.id is not null as cerrado,
+      coalesce((select p.fecha from app.precierre p where p.org_id = x.org_id and p.id = x.precierre_id), x.fecha) as dia,
+      app.arqueo_conteo_json(x.org_id, x.id) -> 'usuarios' as u
+    from app.arqueo_conteo x left join app.arqueo a on a.org_id = x.org_id and a.conteo_id = x.id where x.org_id = pg_temp.org()
+  ), s as (
+    select c.*, coalesce((select sum((e ->> 'neto')::numeric) from jsonb_array_elements(c.u) e), 0) as movido,
+      coalesce((select sum((e ->> 'operaciones')::int) from jsonb_array_elements(c.u) e), 0) as ops
+    from c
+  ), k as (
+    select s.*, coalesce(lag(esperado) over w, 0) as esperado_antes, sum(ops) over w as vistas from s where cerrado
+    window w as (partition by caja_id order by n)
+  )
+  select concat_ws(' ',
+    (select 'suma:' || string_agg(format('n%s %s+%s<>%s', n, saldo_inicial, movido, esperado), ',') from s where saldo_inicial + movido <> esperado),
+    (select 'saldo:' || string_agg(format('n%s %s<>%s', n, saldo_inicial, esperado_antes), ',') from k where saldo_inicial <> esperado_antes),
+    (select 'ops:' || string_agg(format('n%s %s<>%s', k.n, k.vistas, m.n), ',') from k
+       cross join lateral (select count(*) as n from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
+         where m.org_id = pg_temp.org() and m.caja_id = k.caja_id and o.seq <= k.hasta_seq and m.fecha <= k.dia) m
+     where k.vistas <> m.n))
+$$;
+
+-- Precierre de ayer: hoy entran 500, se autoriza el ajuste de ayer y se recuenta. Los 500 no son de ayer: salen en el arqueo siguiente.
+create function pg_temp.caso_cuadro() returns jsonb language plpgsql as $$
+declare v jsonb; v_s numeric;
+begin
+  begin
+    perform pg_temp.adm(); perform pg_temp.ing(1000, pg_temp.ayer()); v_s := pg_temp.saldo('ING');
+    perform pg_temp.con(); perform public.precierre_dia('x-cq', pg_temp.ayer());
+    perform pg_temp.adm(); perform pg_temp.ing(500, pg_temp.hoy());
+    perform pg_temp.con(); perform pg_temp.conteo('x-q1', 'ING', v_s + 20); perform pg_temp.ajustar('x-q1');
+    perform pg_temp.con(); perform pg_temp.conteo('x-q2', 'ING', v_s + 20); perform pg_temp.arquear('x-q2');
+    v := jsonb_build_object('ayer', pg_temp.cuadro(), 'libros_ayer', v_s + 20);
+    perform pg_temp.contar_resto(); perform pg_temp.cerrar('x-cqc');
+    perform pg_temp.con(); perform pg_temp.conteo('x-q3', 'ING', pg_temp.saldo('ING', pg_temp.hoy())); perform pg_temp.arquear('x-q3');
+    v := v || jsonb_build_object('hoy', pg_temp.cuadro(), 'saldo_q3', pg_temp.r('x-q3') -> 'saldo_inicial',
+      'entradas_q3', (select sum((e ->> 'entradas')::numeric) from jsonb_array_elements(pg_temp.r('x-q3') -> 'usuarios') e));
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+
+-- Repetir la clave de un precierre que ya se reabrió.
+create function pg_temp.caso_clave_reabierta() returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  begin
+    perform pg_temp.adm(); perform pg_temp.ing(10, pg_temp.ayer());
+    perform pg_temp.con(); perform public.precierre_dia('x-kr', pg_temp.ayer());
+    v := jsonb_build_object('repetido', pg_temp.err(format('select public.precierre_dia(%L, %L)', 'x-kr', pg_temp.ayer())));
+    perform public.reabrir_dia('x-krr', pg_temp.pre(), 'para probar');
+    v := v || jsonb_build_object('reabierto', pg_temp.err(format('select public.precierre_dia(%L, %L)', 'x-kr', pg_temp.ayer())));
+    perform public.precierre_dia('x-kr2', pg_temp.ayer());
+    v := v || jsonb_build_object('nuevo', pg_temp.pre() is not null);
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+
 -- El mensaje de saldo que no alcanza, en la moneda de la caja.
 create function pg_temp.caso_dolares() returns jsonb language plpgsql as $$
 declare v jsonb;
@@ -849,6 +913,16 @@ select matches((select j ->> 'sin_contar_razon' from r6), 'se anuló: cuenta de 
 select is((select j ->> 'sin_contar_dif' from r6)::numeric, 20.00, 'y vuelve a mostrar la diferencia que se ajustó');
 select is((select j ->> 'reabierto_dif' from r6)::numeric, 20.00, 'reabierto y contado hoy, se ve el sobrante real');
 select is((select j -> 'reabierto_ajustable' from r6), 'true'::jsonb, 'y ya se puede ajustar');
+
+create temp table r9 as select pg_temp.caso_cuadro() as j;
+select is((select j ->> 'ayer' from r9), '', 'en precierre: saldo inicial + movido = esperado, sin lo cobrado hoy');
+select is((select j ->> 'hoy' from r9), '', 'el arqueo siguiente parte del esperado anterior: nada se pierde ni se repite');
+select is((select (j ->> 'entradas_q3')::numeric from r9), 500.00, 'y lo cobrado hoy sale a nombre de quien lo cobró');
+select is((select (j ->> 'saldo_q3')::numeric from r9), (select (j ->> 'libros_ayer')::numeric from r9), 'con el saldo del día cerrado como punto de partida');
+create temp table r10 as select pg_temp.caso_clave_reabierta() as j;
+select is((select j ->> 'repetido' from r10), 'ok', 'repetir el precierre vigente no hace nada más');
+select is((select j ->> 'reabierto' from r10), 'P0001: Ese precierre ya se reabrió: haz el precierre de nuevo.', 'repetir uno ya reabierto no dice «hecho»');
+select is((select j -> 'nuevo' from r10), 'true'::jsonb, 'con clave nueva se precierra otra vez');
 
 create temp table r7 as select pg_temp.caso_dolares() as j;
 select matches((select j ->> 'cierre' from r7), '^P0001: No se puede pasar Caja ingresos USD a banco: .* ya no alcanza para los USD [0-9.]+,[0-9]{2} de ese día', 'el saldo que no alcanza, en la moneda de la caja');
@@ -987,6 +1061,7 @@ select pg_temp.con();
 select matches(pg_temp.err($$select public.precierre_dia('p-mas', pg_temp.hoy())$$), '^P0001: Ese día no se puede precerrar', 'un día cerrado no se vuelve a precerrar');
 select ok(not (select anulable from public.recibos_anulables((pg_temp.pase(pg_temp.hoy(), 'ING')).id)), 'el pase de mañana aún no se anula');
 select is(pg_temp.cuadre(), '', 'caja = mayor tras el cierre de hoy');
+select is(pg_temp.cuadro(), '', 'el cuadro por usuario cuadra en todos los arqueos de la prueba');
 
 select * from finish();
 rollback;

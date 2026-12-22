@@ -7,7 +7,7 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
 import { avisoPosterior } from "@/lib/cierre";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
@@ -226,7 +226,7 @@ function Resultado({ c, mon, justificar, just, setJust, pendiente, imprimiendo, 
           </div>
         )}
         {c.ajuste && (
-          <p className="hint">{c.ajuste.recibo ? <><b>Regularizado</b> con {c.ajuste.recibo}: {c.ajuste.motivo}. Autorizó {c.ajuste.autorizado_por ?? "—"}.</> : <><b>Ajuste preparado</b> por {c.ajuste.preparado_por ?? "—"}, sin autorizar: {c.ajuste.motivo}.</>}</p>
+          <p className="hint"><b>{notaAjuste(c.ajuste)[0]}</b>{notaAjuste(c.ajuste)[1]}</p>
         )}
         {cerrado && dif !== 0 && !c.ajuste && <p className="hint">La diferencia se puede regularizar en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>, con autorización de Administración.</p>}
         {cerrado ? (

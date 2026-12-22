@@ -117,7 +117,7 @@ SEM=$(q -c "select lunes from app.semanas_cobrables('$ORG', '$HOY') order by lun
 ingreso base 500 >/dev/null
 comprobar "(fixture) la caja arranca con 500" "500.00" "$(saldo)"
 usuarios_neto() { q -c "select coalesce(sum((u ->> 'neto')::numeric), 0) || '/' || coalesce(sum((u ->> 'operaciones')::int), 0)
-  from app.arqueo_conteo c cross join lateral jsonb_array_elements(app.arqueo_usuarios(c.org_id, c.caja_id, c.desde_seq, c.hasta_seq)) u where c.org_id='$ORG' and c.clave = '$1'"; }
+  from app.arqueo_conteo c cross join lateral jsonb_array_elements(app.arqueo_usuarios(c.org_id, c.id)) u where c.org_id='$ORG' and c.clave = '$1'"; }
 
 # ---------------------------------------------------------------- (a) un cobro mientras se guarda un conteo
 sesion a1 "$(conteo cnt-a 3)"

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { avisoPosterior, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { avisoPosterior, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
 import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, prepararAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
@@ -31,6 +31,9 @@ export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoC
     document.addEventListener("visibilitychange", releer);
     return () => document.removeEventListener("visibilitychange", releer);
   }, []);
+  // Con el día ya en precierre esa clave cumplió, aunque la respuesta se perdiera: tras reabrir, repetirlo es un envío nuevo.
+  const enPrecierre = e.precierre?.fecha;
+  useEffect(() => { if (enPrecierre) olvidar(`precierre:${enPrecierre}`); });
 
   // Una clave por envío pretendido: sobrevive a recargar la pestaña, así repetir tras un corte no registra dos veces.
   const llaveDe = (que: string) => `cierre:${usuario}:${que}`;
@@ -99,9 +102,7 @@ export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoC
             </details>
           </>
         ) : e.fechas.length === 0 ? (
-          <p className="hint">{e.ultimo_cierre && e.ultimo_cierre.pases.some((x) => x.fecha > e.hoy)
-            ? "No hay ningún día por precerrar: el pase del último cierre lleva fecha del lunes, y lo de hoy entra en el cierre del lunes."
-            : "No hay ningún día por precerrar: hoy ya está cerrado."}</p>
+          <p className="hint">{sinDiaPorPrecerrar(e)}</p>
         ) : (
           <form className="frm" onSubmit={(x) => { x.preventDefault(); setConfirmaPre(dia); }}>
             <p className="hint">Desde el precierre no entran operaciones con esa fecha ni anteriores. Después se cuentan las cajas y se cierra.</p>

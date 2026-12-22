@@ -94,6 +94,9 @@ alter table app.arqueo_conteo add column motivo text;
 -- El 0 es para los conteos anteriores a esta columna; para ellos vale hasta_seq (greatest de las dos).
 alter table app.arqueo_conteo add column corte bigint not null default 0;
 alter table app.arqueo_conteo alter column corte drop default;
+-- Día que cubrió el arqueo cerrado del que parte la ventana: «ya visto» es seq <= desde_seq Y con fecha hasta ese día.
+-- null en los conteos anteriores a esta columna (entonces no había fechas posteriores): basta desde_seq.
+alter table app.arqueo_conteo add column desde_fecha date;
 alter table app.arqueo_conteo add foreign key (org_id, precierre_id) references app.precierre (org_id, id);
 -- Los conceptos del ajuste nunca se activan: así no aparecen en ingresos ni egresos.
 alter table app.concepto add constraint concepto_ajuste_inactivo check (serie <> 'AJ' or not activo);
@@ -494,6 +497,30 @@ as $$
 $$;
 revoke execute on function app.arqueo_anulaciones(uuid, uuid) from public, anon, authenticated;
 
+-- Lo movido por cada usuario: lo que este conteo ve (hasta su día) y el arqueo cerrado anterior no vio. Así siempre
+-- saldo inicial + movido = esperado, y lo cobrado con fecha posterior al día que se cierra sale en el arqueo siguiente.
+drop function app.arqueo_usuarios(uuid, uuid, bigint, bigint);
+create function app.arqueo_usuarios(p_org uuid, p_conteo uuid) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('usuario', t.email, 'entradas', t.entradas, 'salidas', t.salidas, 'neto', t.neto,
+                                               'operaciones', t.n, 'anulaciones', t.anulaciones) order by t.email), '[]'::jsonb)
+  from (
+    select coalesce(u.email::text, '(sin usuario)') as email,
+           coalesce(sum(m.delta) filter (where m.delta > 0), 0)::numeric(18, 2) as entradas,
+           (-coalesce(sum(m.delta) filter (where m.delta < 0), 0))::numeric(18, 2) as salidas,
+           sum(m.delta)::numeric(18, 2) as neto, count(*) as n, count(*) filter (where m.revierte_a is not null) as anulaciones
+    from app.arqueo_conteo c
+    join app.caja_movimiento m on m.org_id = c.org_id and m.caja_id = c.caja_id
+      and m.fecha <= coalesce((select p.fecha from app.precierre p where p.org_id = c.org_id and p.id = c.precierre_id), c.fecha)
+    join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id and o.seq <= c.hasta_seq
+      and not (o.seq <= c.desde_seq and m.fecha <= coalesce(c.desde_fecha, 'infinity'))
+    left join auth.users u on u.id = o.creado_por
+    where c.org_id = p_org and c.id = p_conteo
+    group by coalesce(u.email::text, '(sin usuario)')) t
+$$;
+revoke execute on function app.arqueo_usuarios(uuid, uuid) from public, anon, authenticated;
+
 create or replace function app.arqueo_conteo_json(p_org uuid, p_id uuid)
  returns jsonb
  language sql
@@ -505,7 +532,7 @@ as $function$
     'org_nombre', g.nombre, 'fecha', c.fecha, 'hora', to_char(c.created_at at time zone g.zona_horaria, 'HH24:MI'),
     'usuario', (select u.email::text from auth.users u where u.id = c.creado_por),
     'cortes', c.detalle, 'contado', c.contado, 'esperado', c.esperado, 'diferencia', c.diferencia, 'saldo_inicial', c.saldo_inicial,
-    'usuarios', app.arqueo_usuarios(c.org_id, c.caja_id, c.desde_seq, c.hasta_seq),
+    'usuarios', app.arqueo_usuarios(c.org_id, c.id),
     'dia', (select p.fecha from app.precierre p where p.org_id = c.org_id and p.id = c.precierre_id),
     'motivo', c.motivo,
     'anulaciones', app.arqueo_anulaciones(c.org_id, c.id),
@@ -601,6 +628,7 @@ declare
   v_esperado numeric;
   v_inicial numeric;
   v_desde bigint;
+  v_desde_fecha date;
   v_hasta bigint;
   v_id uuid;
 begin
@@ -678,16 +706,20 @@ begin
   select coalesce(max(o.seq) filter (where o.fecha <= coalesce(v_pre.fecha, v_hoy)), 0), coalesce(max(o.seq), 0) into v_hasta, v_ultima
   from app.operacion o where o.org_id = v_org and (o.caja_id = p_caja or o.caja_destino_id = p_caja);
   -- La ventana empieza donde terminó el último arqueo cerrado: un recuento no la acorta.
-  select coalesce(max(c.hasta_seq), 0) into v_desde from app.arqueo a
-  join app.arqueo_conteo c on c.org_id = a.org_id and c.id = a.conteo_id where a.org_id = v_org and a.caja_id = p_caja;
+  -- Solo se cierra el último conteo, así que los cerrados van en orden de n.
+  select c.hasta_seq, coalesce(p.fecha, c.fecha) into v_desde, v_desde_fecha from app.arqueo a
+  join app.arqueo_conteo c on c.org_id = a.org_id and c.id = a.conteo_id
+  left join app.precierre p on p.org_id = c.org_id and p.id = c.precierre_id
+  where a.org_id = v_org and a.caja_id = p_caja order by c.n desc limit 1;
+  v_desde := coalesce(v_desde, 0);
   select coalesce(sum(m.delta), 0) into v_inicial from app.caja_movimiento m
   join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
-  where m.org_id = v_org and m.caja_id = p_caja and o.seq <= v_desde and m.fecha <= coalesce(v_pre.fecha, v_hoy);
+  where m.org_id = v_org and m.caja_id = p_caja and o.seq <= v_desde and m.fecha <= least(v_desde_fecha, coalesce(v_pre.fecha, v_hoy));
 
   insert into app.arqueo_conteo (org_id, caja_id, moneda, clave, huella, detalle, contado, esperado, diferencia, saldo_inicial,
-                                 desde_seq, hasta_seq, fecha, precierre_id, motivo, corte)
+                                 desde_seq, hasta_seq, fecha, precierre_id, motivo, corte, desde_fecha)
   values (v_org, p_caja, v_k.moneda, p_clave, v_huella, v_det, v_contado, v_esperado, v_contado - v_esperado, v_inicial,
-          v_desde, greatest(v_desde, v_hasta), v_hoy, v_pre.id, v_motivo, v_ultima)
+          v_desde, greatest(v_desde, v_hasta), v_hoy, v_pre.id, v_motivo, v_ultima, v_desde_fecha)
   returning id into v_id;
   return app.arqueo_conteo_json(v_org, v_id);
 end $function$;
@@ -1027,6 +1059,10 @@ begin
   if found then
     if v_prev.fecha is distinct from p_fecha then
       raise exception 'La clave % ya se usó con otros datos.', p_clave using errcode = 'P0001';
+    end if;
+    -- Repetir un envío cuyo precierre ya se reabrió no lo rehace: decir «hecho» dejaría el día abierto.
+    if exists (select 1 from app.precierre_fin f where f.org_id = v_org and f.precierre_id = v_prev.id and f.tipo = 'reapertura') then
+      raise exception 'Ese precierre ya se reabrió: haz el precierre de nuevo.' using errcode = 'P0001';
     end if;
     return public.cierre_estado();
   end if;
