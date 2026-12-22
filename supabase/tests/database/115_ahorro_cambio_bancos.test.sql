@@ -389,9 +389,9 @@ select is((select saldo from public.ahorro_de_persona(pg_temp.v('juan')) where m
 
 -- ============================================================ permisos y aislamiento del ahorro
 select pg_temp.aux();
-select matches(pg_temp.err($$select public.registrar_ahorro('x1', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 5, 'moneda', 'BOB'))$$), '^42501: ', 'AUX no registra ahorros (DEC-03)');
-select matches(pg_temp.err($$select public.ahorro_de_persona(pg_temp.v('juan'))$$), '^42501: ', 'ni consulta lo ahorrado');
-select matches(pg_temp.err($$select public.ahorro_por_clave('h1')$$), '^42501: ', 'ni por clave');
+select matches(pg_temp.err($$select public.registrar_ahorro('x1', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 0, 'moneda', 'BOB'))$$), '^P0001: ', 'AUX registra ahorros (ROL-05): pasa el permiso y solo lo frena el importe');
+select lives_ok($$select * from public.ahorro_de_persona(pg_temp.v('juan'))$$, 'y consulta lo ahorrado');
+select is(public.ahorro_por_clave('h1'), null, 'pero por clave no ve lo que registró otro');
 select is((select count(*)::int from public.v_ahorros), 0, 'v_ahorros: AUX no ve nada');
 select pg_temp.admb();
 select is((select count(*)::int from public.v_ahorros), 0, 'otra organización no ve los ahorros');

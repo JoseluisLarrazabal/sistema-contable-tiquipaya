@@ -108,7 +108,7 @@ select ok((select cardinality(ids) from directo_con) < (select cardinality(ids) 
 select is(pg_temp.ids_de(public.bitacora(null, null, null, null, null, 200)), (select ids from directo_adm), 'ADM: la consulta ve exactamente lo mismo que la política (v_bitacora)');
 select pg_temp.con();
 select is(pg_temp.ids_de(public.bitacora(null, null, null, null, null, 200)), (select ids from directo_con), 'CON: la consulta ve exactamente lo mismo que la política (v_bitacora)');
-select is_empty($$select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'objeto' in ('Rol de usuario', 'Persona')$$, 'CON no ve cambios de roles ni de personas');
+select is_empty($$select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'objeto' = 'Rol de usuario'$$, 'CON no ve cambios de roles (los de personas sí: ROL-04)');
 select is_empty($$select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'accion' like '%contraseña%'$$, 'ni los restablecimientos de contraseña (son de usuario_rol)');
 select pg_temp.adm();
 select ok(exists (select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'objeto' = 'Rol de usuario'), 'el ADM sí ve los roles');
@@ -234,7 +234,7 @@ select is((select count(*)::int from jsonb_array_elements(public.bitacora() -> '
 -- Lo esperado se arma como dueño con la lista escrita a mano: la de la política anterior.
 create temp table esperado as select
   (select array_agg(id order by id desc) from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001') adm,
-  (select array_agg(id order by id desc) from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla not in ('usuario_rol', 'persona')) con;
+  (select array_agg(id order by id desc) from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla <> 'usuario_rol') con;
 set local role authenticated;
 select pg_temp.adm();
 create temp table pol_adm as select array_agg(id order by id desc) ids from public.v_bitacora;
@@ -244,7 +244,7 @@ select pg_temp.aux();
 create temp table pol_aux as select count(*)::int n from public.v_bitacora;
 reset role;
 select is((select ids from pol_adm), (select adm from esperado), 'ADM: todo lo de su organización, como antes');
-select is((select ids from pol_con), (select con from esperado), 'CON: sin roles ni personas, como antes');
+select is((select ids from pol_con), (select con from esperado), 'CON: sin roles (ROL-04: las personas ya las ve)');
 select is((select n from pol_aux), 0, 'AUX: nada, como antes');
 create or replace function app.bitacora_ocultas(p_rol app.rol) returns text[] language sql immutable set search_path = ''
 as $$ select case when p_rol = 'CON' then array['usuario_rol', 'persona', 'linea'] else array[]::text[] end $$;
