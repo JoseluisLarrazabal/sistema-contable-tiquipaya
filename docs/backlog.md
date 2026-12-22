@@ -270,7 +270,7 @@ _Total: 14 historias, 40 puntos._
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
 | CTB-09 | Apartado «Ajustes y cierre de gestión» | A | Contabilidad | CON | 1 | 5 | CTB-04, CTB-06 | Seis pasos en orden, del balance preliminar a la apertura; el sistema propone y la contadora contabiliza; cada tipo de ajuste se habilita o se apaga; balance preliminar + ajustes = balance ajustado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
-| EF-32 | Emisión de los estados financieros revisados, solo del superadministrador | A | EEFF | ADM | 1 | 3 | EF-01, CTB-05 | La contadora ve los preliminares marcados y no los exporta por ningún camino; emitir exige gestión cerrada y datos del auditor externo; la versión emitida no cambia |
+| EF-32 | Emisión de los estados financieros revisados, solo del superadministrador | A | EEFF | ADM | 1 | 3 | EF-01, CTB-05 | La contadora ve los preliminares marcados y no los exporta por ningún camino; emitir exige gestión cerrada, revisión aprobada y nombre y matrícula de quien firma por QUIVO; la versión emitida no cambia |
 | CTB-05 | Cierre de gestión y apertura de la siguiente | A | Contabilidad | ADM/CON | 1 | 5 | EF-02, KAR-02 | Traslada saldos patrimoniales; resultados y kardex nuevo en cero; reapertura solo ADM con bitácora |
 | COM-02 | Respaldos adjuntos, comprobantes anulados y versiones | A | Comprobantes | CON | 3 | 3 | COM-01 | Desde el recibo se llega al asiento y a la operación; anulados visibles |
 | BEN-01 | Beneficios a socios (bonos de cumpleaños y otros) | M/P | Socios | CON | 4 | 3 | DEC-04 | Evita pago duplicado; reglas e importes aprobados |
