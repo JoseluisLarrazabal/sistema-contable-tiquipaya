@@ -208,6 +208,7 @@ where o.nombre = 'SMTT (desarrollo)'
       ('DEMO-V7', 0, 0, true, 'Demo: cargado del sistema anterior'),
       ('DEMO-V8', -1, 52, false, 'Demo: hojas del sistema anterior'),
       ('DEMO-V8', 0, 0, true, 'Demo: cargado del sistema anterior'),
+      ('DEMO-V2', -3, 40, false, 'Demo: le faltan hojas por nivelar'),
       ('DEMO-V2', -2, 40, false, 'Demo: le faltan hojas por nivelar'),
       ('DEMO-V2', -1, 40, false, 'Demo: le faltan hojas por nivelar'),
       ('DEMO-V2', 0, 40, false, 'Demo: le faltan hojas por nivelar'),
@@ -227,7 +228,8 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_concepto('FRANU', 'Frecuencia anual de volquetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
     -- Solo CON guarda tarifas.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-    perform public.guardar_tarifa('NIVEL', make_date(v_anio - 2, 1, 1), 70); -- importes ficticios: cada gestión se nivela a su precio
+    perform public.guardar_tarifa('NIVEL', make_date(v_anio - 3, 1, 1), 60); -- importes ficticios: cada gestión se nivela a su precio
+    perform public.guardar_tarifa('NIVEL', make_date(v_anio - 2, 1, 1), 70, true);
     perform public.guardar_tarifa('NIVEL', make_date(v_anio - 1, 1, 1), 80, true);
     perform public.guardar_tarifa('NIVEL', make_date(v_anio, 1, 1), 90, true);
     perform public.guardar_tarifa('FRSEM', make_date(v_anio, 1, 1), 54);
