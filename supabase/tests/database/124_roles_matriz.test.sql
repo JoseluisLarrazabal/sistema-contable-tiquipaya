@@ -1,5 +1,5 @@
 begin;
-select plan(60);
+select plan(63);
 
 -- ROL-04 y ROL-05: los seis roles contra todas las funciones públicas, la lectura por RLS y vistas, y lo propio de AUX, SEC y VEN.
 -- El «hoy» se fija: miércoles 16-jun-2027.
@@ -32,6 +32,9 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX VEN', 'cobrar_hojas'),
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
   ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
+  ('cambio', 'ADM CON', 'registrar_asiento_manual anular_asiento_manual'),
+  ('consulta', 'ADM CON', 'asiento_manual_por_clave asiento_manual_opciones'),
+  ('consulta', 'ADM CON VEN FIS', 'asientos_manuales periodos_cierre'),
   ('cambio', 'ADM', 'asignar_rol autorizar_ajuste desactivar_usuario registrar_clave_usuario'), -- autorizar_ajuste: CON entra y app.puede_autorizar_ajuste la rechaza
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
@@ -135,6 +138,8 @@ select pg_temp.como('CON');
 select public.guardar_tarifa('FREC', '2026-01-01', 50);
 select public.crear_obligacion_sin_efectivo('ob-1', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'BOB', 'importe', 100,
   'persona_id', pg_temp.v('juan'), 'descripcion', 'Deuda ficticia', 'contrapartida', jsonb_build_object('cuenta', '31')));
+insert into ids select 'manual', (public.registrar_asiento_manual('m1', '{"fecha":"2027-06-15","glosa":"Ajuste ficticio","respaldo":"Acta ficticia",
+  "lineas":[{"cuenta":"31","debe":5},{"cuenta":"31","haber":5}]}') ->> 'asiento_id')::uuid;
 select pg_temp.flush();
 
 -- ============================================================ matriz: cada rol contra cada función
@@ -225,10 +230,10 @@ begin
 end $$;
 select is_empty($$select l.rol, l.rel, l.n, c.n as con from lee l join lee c on c.rel = l.rel and c.rol = 'CON' where l.rol in ('VEN', 'FIS') and l.n <> c.n$$,
   'VEN y FIS leen lo mismo que CON en cada tabla y vista');
-select is((select count(*)::int from lee where rol = 'CON' and rel in ('app.persona', 'app.vehiculo', 'app.operacion', 'v_ahorros', 'v_egresos', 'v_vehiculos', 'v_personas', 'v_bitacora') and n::int > 0), 8,
+select is((select count(*)::int from lee where rol = 'CON' and rel in ('app.persona', 'app.vehiculo', 'app.operacion', 'v_ahorros', 'v_egresos', 'v_vehiculos', 'v_personas', 'v_bitacora', 'app.asiento_manual') and n::int > 0), 9,
   'y la comparación no es en vacío');
 select is_empty($$select rel, n from lee where rol = 'SEC' and n <> '0'$$, 'SEC no lee ninguna tabla ni vista: su pantalla solo usa funciones');
-select is_empty($$select rol, rel, n from lee where rol in ('VEN-B', 'FIS-B', 'SEC-B') and rel in ('app.persona', 'app.vehiculo', 'app.operacion', 'app.concepto', 'app.caja', 'v_ahorros', 'v_egresos', 'v_vehiculos', 'v_personas') and n <> '0'$$,
+select is_empty($$select rol, rel, n from lee where rol in ('VEN-B', 'FIS-B', 'SEC-B') and rel in ('app.persona', 'app.vehiculo', 'app.operacion', 'app.concepto', 'app.caja', 'app.asiento_manual', 'v_ahorros', 'v_egresos', 'v_vehiculos', 'v_personas') and n <> '0'$$,
   'otra organización: no ve nada de A');
 select pg_temp.como('FIS-B');
 select is((select count(*)::int from public.ahorro_movimientos(pg_temp.v('juan'))), 0, 'ni por los movimientos de ahorro');
@@ -249,6 +254,7 @@ select pg_temp.como('CON');
 select lives_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2027 and mes = 1), 'en_revision')$$, 'CON pasa enero a revisión');
 select lives_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2027 and mes = 1), 'cerrado')$$, 'lo cierra');
 select lives_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2027 and mes = 1), 'abierto', 'corrección de prueba')$$, 'y lo reabre con motivo');
+select lives_ok($$select public.anular_asiento_manual(pg_temp.v('manual'), 'error de carga')$$, 'CON anula un asiento manual de ayer');
 
 -- ============================================================ lo propio de cada rol
 select pg_temp.como('ADM');
@@ -281,6 +287,21 @@ select is_empty($$select 1 from public.estado_configuracion() where clave = 'usu
 select is((select count(*)::int from public.buscar_socios('Rojas')), 1, 'y encuentra a quien no es socio');
 select pg_temp.como('CON');
 select is((select count(*)::int from public.estado_configuracion() where clave = 'usuarios'), 1, 'CON sí ve la fila de usuarios');
+
+-- Reimprimir sale de lo registrado: mover los usos a otros conceptos no le quita a SEC ni a VEN los recibos ya emitidos.
+select pg_temp.como('CON');
+select public.guardar_concepto('AHORRO2', 'Ahorro nuevo', 'ahorro', 'AH', null, true, true);
+select public.guardar_concepto('HOJA2', 'Hoja nueva', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
+select public.guardar_concepto('NIVA2', 'Nivelación nueva', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
+select public.fijar_uso_concepto('ahorro', 'AHORRO2'), public.fijar_uso_concepto('hoja', 'HOJA2'), public.fijar_uso_concepto('nivelacion', 'NIVA2');
+select pg_temp.como('SEC');
+select lives_ok($$select public.imprimir_recibos(array(select operacion_id from public.ahorro_movimientos(pg_temp.v('juan'))))$$,
+  'SEC reimprime los ahorros aunque el uso esté en otro concepto');
+select pg_temp.como('VEN');
+select lives_ok($$select public.imprimir_recibos(public.recibos_de_grupo('c0000000-0000-0000-0000-000000000002'))$$,
+  'VEN reimprime su hoja y la nivelación aunque los usos estén en otros conceptos');
+select pg_temp.como('CON');
+select public.fijar_uso_concepto('ahorro', 'AHORRO'), public.fijar_uso_concepto('hoja', 'HOJA'), public.fijar_uso_concepto('nivelacion', 'NIVA');
 
 select pg_temp.como('ADM');
 select public.anular_recibos(array[(select operacion_id from public.ahorro_movimientos(pg_temp.v('juan')) where importe = 20)], 'ahorro repetido');

@@ -3,12 +3,17 @@
 -- Las funciones no se copian: se reescribe el texto exacto que cambia sobre su definición vigente (así no se pisa lo que agreguen otras migraciones),
 -- y si el texto no aparece las veces esperadas la migración falla. `create or replace` conserva dueño, permisos y search_path.
 
--- Va después del cierre del día: con el orden cambiado, el cierre pisaría las reescrituras y sus lecturas quedarían sin VEN y FIS.
+-- Va después del cierre del día y del asiento manual: con el orden cambiado, pisarían las reescrituras y sus lecturas quedarían sin VEN y FIS.
 do $do$
+declare
+  f text;
 begin
-  if to_regprocedure('public.cierre_estado()') is null or to_regprocedure('public.cierre_configuracion()') is null then
-    raise exception 'roles: faltan public.cierre_estado() o public.cierre_configuracion(); la migración 20270106100000_cierre_dia.sql tiene que aplicarse antes que esta';
-  end if;
+  foreach f in array array['public.cierre_estado()', 'public.cierre_configuracion()', 'public.anular_asiento_manual(uuid,text)',
+                           'public.asientos_manuales(date)', 'public.periodos_cierre(integer)'] loop
+    if to_regprocedure(f) is null then
+      raise exception 'roles: falta %; las migraciones 20270106100000_cierre_dia.sql y 20270107100000_asiento_manual.sql tienen que aplicarse antes que esta', f;
+    end if;
+  end loop;
 end $do$;
 
 create function pg_temp.reescribir(p_fn regprocedure, p_viejo text, p_nuevo text, p_veces int default 1)
@@ -98,7 +103,7 @@ alter policy org_select on app.org using (id = (select app.org_actual()) and (se
 select pg_temp.roles(array[
   'public.arqueo_datos', 'public.arqueo_detalle', 'public.arqueos_anteriores', 'public.bitacora', 'public.bitacora_opciones', 'public.caja_diaria',
   'public.cierre_configuracion', 'public.cierre_estado',
-  'public.elegibilidad_canaston', 'public.estado_configuracion', 'public.ficha_obligacion', 'public.huellas_planes', 'public.kardex_vehiculo',
+  'public.asientos_manuales', 'public.periodos_cierre', 'public.elegibilidad_canaston', 'public.estado_configuracion', 'public.ficha_obligacion', 'public.huellas_planes', 'public.kardex_vehiculo',
   'public.libro_diario', 'public.libro_mayor', 'public.libro_opciones', 'public.lista_obligaciones', 'public.movimientos_caja',
   'public.reporte_caja', 'public.reporte_ingresos', 'public.resumen_ingresos', 'public.semanas_sin_comprar', 'public.sin_resolver_plan',
   'public.sumas_y_saldos'], $a$'ADM', 'CON'$a$, $b$'ADM', 'CON', 'VEN', 'FIS'$b$);
@@ -138,10 +143,10 @@ select pg_temp.reescribir('public.recibos_anulables'::regproc::regprocedure,
 -- Ya nadie lee v_rol: primero la asignación y después la declaración, o la función intermedia no compila.
 select pg_temp.reescribir('public.recibos_anulables'::regproc::regprocedure, E'  v_rol := app.rol_actual();\n', '');
 select pg_temp.reescribir('public.recibos_anulables'::regproc::regprocedure, E'  v_rol app.rol;\n', '');
-select pg_temp.reescribir('public.anular_asiento_obligacion'::regproc::regprocedure, $a$  if app.rol_actual() = 'CON' and v_a.fecha <> v_hoy then
+select pg_temp.reescribir(f, $a$  if app.rol_actual() = 'CON' and v_a.fecha <> v_hoy then
     raise exception 'solo el administrador anula un asiento de otro día' using errcode = '42501';
   end if;
-$a$, '');
+$a$, '') from unnest(array['public.anular_asiento_obligacion', 'public.anular_asiento_manual']::regproc[]::regprocedure[]) f;
 -- Corregir placa o titular cargados otro día.
 select pg_temp.reescribir('public.corregir_placa'::regproc::regprocedure, 'perform app.exigir_correccion(p.created_at);', '');
 select pg_temp.reescribir('public.corregir_titular'::regproc::regprocedure, 'perform app.exigir_correccion(t.created_at);', '');
@@ -170,10 +175,13 @@ select pg_temp.roles(array['public.imprimir_recibos'], $a$'ADM', 'CON', 'AUX'$a$
 select pg_temp.reescribir('public.imprimir_recibos'::regproc::regprocedure,
   $a$  if app.rol_actual() = 'AUX' and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.sentido = 'salida') then$a$,
   $b$  if app.rol_actual() in ('SEC', 'VEN') and exists (
-       select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and (o.sentido <> 'entrada' or not exists (
-         select 1 from app.operacion_linea l join app.concepto k on k.org_id = l.org_id and k.id = l.concepto_id
-         where l.org_id = o.org_id and l.operacion_id = o.id and l.n = 1
-           and k.uso = any (case app.rol_actual() when 'SEC' then array['ahorro'] else array['hoja', 'nivelacion'] end)))) then
+       -- Por lo que quedó registrado, no por el uso que hoy tiene el concepto (Contabilidad puede moverlo): el kardex para hojas y nivelación,
+       -- la serie y la caja para el ahorro.
+       select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and (o.sentido <> 'entrada' or not case app.rol_actual()
+         when 'SEC' then o.serie = 'AH' and exists (select 1 from app.caja k where k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro')
+         else exists (select 1 from app.kardex_hoja h where h.org_id = o.org_id and h.operacion_id = o.id)
+              or exists (select 1 from app.kardex_cobro c where c.org_id = o.org_id and c.operacion_id = o.id and c.tipo = 'nivelacion')
+         end)) then
     raise exception 'tu rol no está habilitado para imprimir ese recibo' using errcode = '42501';
   end if;
   if app.rol_actual() = 'AUX' and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.sentido = 'salida') then$b$);
