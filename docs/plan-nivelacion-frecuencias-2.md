@@ -41,6 +41,8 @@ Confirmado con la contadora por Anett y precisado por el CTO el 21-dic: «para t
 
 **Interpretado, por confirmar el 22-dic:** que «misma ley» incluye el bloqueo de la primera semana; que la volqueta paga por semana y con qué tarifa.
 
+**En revisión desde el 21-dic por la noche:** Anett responde que la volqueta paga una vez al año, en diciembre, y propone que el radiomóvil pueda pagar la gestión nueva debiendo semanas. Contradice C1 y C4. No se mergea esta parte hasta que el CTO decida. Detalle en [`fuentes/respuestas-anett-2026-12-21.md`](fuentes/respuestas-anett-2026-12-21.md).
+
 **Consecuencia para el arranque:** antes del 28-dic la contadora tiene que cargar las semanas de 2026 de **todos** los vehículos, también radiomóviles y volquetas. Sin eso no se les puede cobrar la semana 1.
 
 ## Verificación
