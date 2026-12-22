@@ -1,5 +1,5 @@
 begin;
-select plan(293);
+select plan(295);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -297,6 +297,27 @@ select is(pg_temp.cuadre(), '', 'caja = mayor con el pase del lunes');
 select pg_temp.adm();
 select lives_ok($$select public.guardar_fecha_pase(false)$$, 'se vuelve al valor por defecto');
 
+-- ============================================================ feriados: el pase avanza al primer día hábil (22-dic)
+create function pg_temp.caso_feriado() returns jsonb language plpgsql as $$
+declare v jsonb; v_d date := pg_temp.sab() + 4;
+begin
+  begin
+    perform pg_temp.con();
+    perform public.guardar_feriados(jsonb_build_array(jsonb_build_object('fecha', v_d + 1, 'nombre', 'Feriado ficticio'),
+      jsonb_build_object('fecha', v_d + 2, 'nombre', 'Puente ficticio')));
+    perform pg_temp.adm(); perform pg_temp.ing(70, v_d); perform public.precierre_dia('p-fer', v_d);
+    v := jsonb_build_object('anuncia', (public.cierre_estado() ->> 'manana')::date - v_d);
+    perform pg_temp.con(); perform pg_temp.conteo('fer', 'ING', 70, null); perform pg_temp.arquear('fer'); perform pg_temp.cerrar('c-fer');
+    v := v || jsonb_build_object('pase', (pg_temp.pase_de(v_d + 3)).total, 'en_caja', pg_temp.saldo('ING', v_d + 2), 'cuadre', pg_temp.cuadre());
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+create temp table fer as select pg_temp.caso_feriado() as j;
+select is((select j from fer), '{"anuncia": 3, "pase": 70.00, "en_caja": 70.00, "cuadre": ""}'::jsonb, 'con dos feriados seguidos el cierre se hace y el dinero pasa a banco el primer día hábil');
+select pg_temp.adm();
+
 -- ============================================================ saldo cero con movimiento: se cuenta y no hay pase (punto 17)
 select pg_temp.adm();
 select lives_ok($$select pg_temp.ing(40, pg_temp.d(8, 15, 1))$$, 'entra');
@@ -328,6 +349,33 @@ select is((pg_temp.r('ceo') ->> 'diferencia')::numeric, -20.00, 'faltan 20');
 select pg_temp.conteo('ceo-aho', 'AHO', 100, null);
 select pg_temp.arquear('ceo-aho');
 select matches(pg_temp.err($$select pg_temp.cerrar('c-31')$$), '^P0001: Falta cerrar el arqueo de Caja ingresos Bs', 'sin el arqueo cerrado no se cierra');
+
+-- 22-dic: un solo paso. Se prueba aparte y se deshace, para seguir abajo con el ajuste preparado de antes.
+create function pg_temp.caso_un_paso() returns jsonb language plpgsql as $$
+declare v jsonb; v_1 jsonb; v_2 jsonb;
+begin
+  begin
+    reset role;
+    update app.cuenta set activa = true where org_id = pg_temp.org() and codigo in ('6410101', '4310103');
+    perform pg_temp.aux();
+    v := jsonb_build_object('aux', split_part(pg_temp.err($q$select public.registrar_ajuste('aj-uno', pg_temp.cid('ceo'), 'Billete faltante', 'Acta ficticia 1')$q$), ':', 1));
+    perform pg_temp.con();
+    v_1 := public.registrar_ajuste('aj-uno', pg_temp.cid('ceo'), 'Billete faltante', 'Acta ficticia 1');
+    perform pg_temp.flush();
+    v_2 := public.registrar_ajuste('aj-uno', pg_temp.cid('ceo'), 'Billete faltante', 'Acta ficticia 1');
+    reset role;
+    v := v || jsonb_build_object('igual', v_1 = v_2, 'ajustes', (select count(*) from app.operacion where origen = 'arqueo_ajuste'),
+      'importe', (select total from app.operacion where origen = 'arqueo_ajuste'));
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+create temp table uno as select pg_temp.caso_un_paso() as j;
+grant select on uno to authenticated;
+select pg_temp.con();
+select is((select j from uno), '{"aux": "42501", "igual": true, "ajustes": 1, "importe": 20.00}'::jsonb,
+  'registrar_ajuste: la contadora lo registra en un paso, repetirlo no duplica y la auxiliar no puede');
 
 -- Ajuste (puntos 8 a 10)
 select matches(pg_temp.err($$select public.preparar_ajuste('x', pg_temp.cid('control'), 'motivo', 'acta')$$), '^P0001: Hay un conteo más reciente', 'no se ajusta un conteo que ya no es el último');

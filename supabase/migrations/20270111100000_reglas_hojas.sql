@@ -1273,6 +1273,13 @@ begin
     end loop;
   elsif p_uso = 'frecuencia_anual' then
     -- Una gestión se paga una vez, y de la más antigua a la más nueva.
+    if exists (select 1 from app.kardex_cobro c where c.org_id = v_org and c.vehiculo_id = p_vehiculo and c.tipo = 'frecuencia_anual'
+               and c.gestion = p_gestion and c.anulada_por is null) then
+      raise exception 'la frecuencia anual de la gestión % ya está pagada (%)', p_gestion,
+        (select app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy) from app.kardex_cobro c join app.operacion o on o.org_id = c.org_id and o.id = c.operacion_id
+         where c.org_id = v_org and c.vehiculo_id = p_vehiculo and c.tipo = 'frecuencia_anual' and c.gestion = p_gestion and c.anulada_por is null)
+        using errcode = 'P0001';
+    end if;
     select d.gestion, d.estado into v_f from app.anual_debidas(v_org, p_vehiculo, v_hoy) d order by d.gestion limit 1;
     if not found or v_f.gestion > p_gestion then
       raise exception 'el vehículo % no debe la frecuencia anual de la gestión %', v_placa, p_gestion using errcode = 'P0001';
@@ -1782,6 +1789,7 @@ declare
   v_precio numeric;
   v_semanal numeric;
   v_margen int;
+  v_radio int;
   v_res jsonb;
 begin
   perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
@@ -1801,12 +1809,13 @@ begin
   if v_corte < v_ini then
     raise exception 'la gestión % empieza el %', v_g, to_char(v_ini, 'DD/MM/YYYY') using errcode = 'P0001';
   end if;
-  select pg.fecha_limite_regularizacion, pg.minimo_hojas, pg.minimo_hojas_cero, pg.margen_hojas into v_limite, v_min, v_cero, v_margen
+  select pg.fecha_limite_regularizacion, pg.minimo_hojas, pg.minimo_hojas_cero, pg.margen_hojas, pg.minimo_radio_movil into v_limite, v_min, v_cero, v_margen, v_radio
   from app.gestion g join app.parametro_gestion pg on pg.org_id = g.org_id and pg.gestion_id = g.id where g.org_id = v_org and g.anio = v_g;
   v_limite := coalesce(v_limite, app.lunes_de(v_org, v_g, 52) + 5); -- sin fecha configurada: el último sábado de la semana 52
   v_min := coalesce(v_min, 48);
   v_cero := coalesce(v_cero, 52);
   v_margen := coalesce(v_margen, 12);
+  v_radio := coalesce(v_radio, 52);
   v_precio := app.precio_gestion(v_org, 'nivelacion', v_g, v_hoy);
   v_semanal := app.precio_gestion(v_org, 'frecuencia_semanal', v_g, v_hoy);
 
@@ -1829,7 +1838,7 @@ begin
     from calc c)
   select jsonb_build_object(
            'gestion', v_g, 'corte', v_corte, 'hoy', v_hoy, 'limite', v_limite,
-           'semanas_restantes', case when v_hoy <= v_ini + 363 then (select count(*) from generate_series(1, 52) n where app.lunes_de(v_org, v_g, n) > v_hoy) end, 'minimo', v_min, 'minimo_cero', v_cero, 'margen', v_margen, 'precio', v_precio, 'precio_semanal', v_semanal,
+           'semanas_restantes', case when v_hoy <= v_ini + 363 then (select count(*) from generate_series(1, 52) n where app.lunes_de(v_org, v_g, n) > v_hoy) end, 'minimo', v_min, 'minimo_cero', v_cero, 'margen', v_margen, 'minimo_radio', v_radio, 'precio', v_precio, 'precio_semanal', v_semanal,
            'gestiones', app.gestiones_para_elegir(v_org, v_g),
            'resumen', jsonb_build_object('total', count(*), 'elegibles', count(*) filter (where f.veredicto = 'elegible'),
                                          'no_elegibles', count(*) filter (where f.veredicto = 'no_elegible'), 'sin_datos', count(*) filter (where f.veredicto = 'sin_datos'),
