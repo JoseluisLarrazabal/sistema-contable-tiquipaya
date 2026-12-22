@@ -58,6 +58,17 @@ Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro�
 | Los 100 en una sola caja `1110101` | **Distinto.** El sistema pone 90 en `1110101` y 10 en la caja de ahorro `1110105`, en dos recibos y dos asientos. Así lo piden el plan V1.0 del CEO (pág. 25), su respuesta del 10-dic y el arqueo separado. No se cambia salvo confirmación |
 | El ahorro va al banco | **Distinto.** Hoy la caja de ahorro no se traspasa. Lectura propuesta: Debe `1110303` (fondos bancarios de ahorro separados, hoy inactiva), Haber `1110105` |
 
+## Decisiones de la noche del 21-dic
+
+Se le mandaron al CEO y a Anett sus respuestas lado a lado. Prevalece la del CEO (CTO, 21-dic).
+
+| Tema | Decisión | Falta |
+|---|---|---|
+| Hojas de 2027 cobradas del 28 al 31 de diciembre | **Ingreso de 2026**, el día de la venta. No es anticipo | La valida con la contadora el 22-dic |
+| Pase de caja a banco | Automático al cerrar el día, con fecha del día siguiente. Si no se deposita, se anula el pase y se registra el depósito el día real | Feriados: con la contadora |
+| Ahorro sin hoja | **Se aprueba lo de Anett:** la auxiliar puede registrar ahorro solo, emitir su recibo y consultar saldo y movimientos. Las devoluciones tienen permiso aparte. Reemplaza lo que el CEO respondió el 10-dic (punto 6.2) y DEC-03 | Construirlo (SIS-153) |
+| Año y medio sin trabajar | 52 + 26 = **78 semanas**. Reemplaza «con cero hojas siguen siendo 52» de arriba | Confirmarlo con la contadora, que el 17-dic dijo otra cosa |
+
 ## Preguntas que quedan para la contadora (22-dic)
 
 1. Al nivelar gestiones pasadas, ¿se cobra el precio de hoy o el de cada año?

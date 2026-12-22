@@ -43,8 +43,25 @@ Confirmado con la contadora por Anett y precisado por el CTO el 21-dic: «para t
 
 **Consecuencia para el arranque:** antes del 28-dic la contadora tiene que cargar las semanas de 2026 de **todos** los vehículos, también radiomóviles y volquetas. Sin eso no se les puede cobrar la semana 1.
 
+## D. Volver después de una inactividad total
+
+Decidido por el CEO el 21-dic: un año y medio sin trabajar son **52 + 26 = 78 semanas** («¿por qué no pagaría las 26?»). La contadora había dicho el 17-dic que solo se nivela la gestión anterior; se le confirma el 22-dic.
+
+1. Quien no compró **ninguna** semana en G−1 paga, para volver, la nivelación de G−1 (52) y las semanas de G ya transcurridas (`app.semanas_retorno`). Quien compró alguna solo completa 48.
+2. «Ya transcurridas» son las anteriores a la semana en que vuelve: la de su primera venta vigente en G o, si no tiene, la de hoy.
+3. Son ventas normales de G: tienen su número de semana y cuentan para las 48 de G. En hoja de ruta sale una hoja y un recibo por semana; en frecuencias, un solo recibo.
+4. La base rechaza el cobro que omita alguna. La ventanilla las muestra elegidas y no deja quitarlas.
+5. No se exige ninguna si G tiene semanas previas cargadas, exención o nivelación: no se sabe cuáles son las que faltan.
+6. Si se anula una de esas semanas, el cobro siguiente la vuelve a exigir.
+7. Un vehículo dado de alta a mitad de G−1 y sin ninguna semana sí entra en la regla. Las altas a mitad de gestión siguen pendientes (SIS-113).
+
+**Alcance en 2027:** puede afectar desde enero a los vehículos con 0 semanas en 2026.
+
+**Por confirmar con la contadora:** si se imprimen las hojas de ruta de semanas ya pasadas (hasta 51) o basta un recibo por todas.
+
 ## Verificación
 
+- Vuelta: 0 semanas y 1 semana en G−1; venta que omite una exigida; anulación; frecuencias en un solo recibo; semanas previas y exención.
 - Las mismas pruebas de mínimo, bloqueo, nivelación y Canastón para hoja de ruta, radiomóvil y volqueta: 48, 47 y 0 semanas, con y sin datos previos.
 
 - pgTAP: debe dos y tres gestiones; orden; hueco sin datos en el medio; 0, 26, 40 y 48 hojas; anulaciones; hojas previas antiguas; Canastón con nivelación tardía, con y sin fecha límite.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versión | 1.4 — 18-dic-2026 (plan de cuentas V1.1) |
+| Versión | 1.5 — 21-dic-2026 (requerimientos de Anett) |
 | Base | Revisión del CEO v2.0 (8-dic) + correcciones de [`evaluacion-backlog.md`](evaluacion-backlog.md) + «Respuestas definitivas para la base de datos» v2.0 del CEO (10-dic) |
 | Fuente única para Linear | Equipo `SIS` — cada fila = un issue. El ID va al inicio del título: `[AUX-01] …` |
 | Convenciones | **Tipo** (del CEO): C corrección · A alcance · M mejora · P pendiente de decisión. **Prioridad** Linear: 1 urgente · 2 alta · 3 media · 4 baja. **Est.**: puntos (1, 2, 3, 5, 8). **Rol**: ADM, CON, AUX, DEV. |
@@ -19,6 +19,7 @@
 
 **Registro de cambios**
 
+- **1.5 (21-dic-2026)**: quince historias y decisiones nuevas (de DEC-27 a QA-06), casi todas de los requerimientos de Anett, con su estado contra lo construido en [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). No suman puntos a P1 hasta que se aprueben. Cambia DEC-03: la auxiliar puede registrar ahorro sin hoja (CEO, 21-dic).
 - **1.4 (18-dic-2026)**: el CEO entregó su plan de cuentas V1.0; se adopta con correcciones ([`plan-cuentas-modelo/cambios.md`](plan-cuentas-modelo/cambios.md)). Issues nuevos, asignados a Anett: DEC-24, DEC-25, DEC-26, CAT-02 y QA-05. CC-01 suma el reparto de un cobro entre varios fondos y FX-02, las cuentas separadas de ganancia y pérdida.
 - **1.3 (15-dic-2026)**: decisión firme del CTO: el sistema se entrega en 0 km, vacío. No se migra ni se carga ningún dato real del sindicato ni del sistema actual. Todo lo que decía cargar, migrar, importar o reproducir datos reales se reorienta a datos ficticios (DEMO-01) para probar cada funcionalidad. Los datos reales los carga el sindicato al final, con las pantallas de CFG-01. Se cancela REP-05 (sin corrida en paralelo). Cambian: QA-03, CTB-03, ARQ-03, CTB-01, CTB-07, NUM-01, CAT-01, KAR-02, KAR-03, AHO-03, BAN-02, IMP-01, IMP-02, CAP-01, DEMO-01, CFG-01, DEC-01, DEC-02, DEC-03, DEC-17. Los totales por milestone no se recalcularon.
 - **1.2 (10-dic-2026)**: respuestas del CEO a las decisiones P4.
