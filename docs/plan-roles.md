@@ -46,7 +46,9 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 | Función sensible | ADM | CON | AUX | SEC | VEN | FIS |
 |---|---|---|---|---|---|---|
 | Usuarios, roles, claves ajenas | sí | — | — | — | — | — |
-| Series (número inicial), reabrir un mes, anular de otro día, corregir placa o titular de otro día | sí | **sí (nuevo)** | — | — | — | — |
+| Series (número inicial), reabrir un mes, anular de otro día (también un pase a banco del cierre), corregir placa o titular de otro día | sí | **sí (nuevo)** | — | — | — | — |
+| Precierre, reapertura, preparar el ajuste de arqueo, cerrar el día y su configuración | sí | sí | — | — | — | — |
+| Autorizar o anular un ajuste de arqueo | sí | — | — | — | — | — |
 | Precios (`guardar_tarifa`), deudas y sus cobros, semanas previas | — (igual que antes) | sí | — | — | — | — |
 | Anular recibos | sí | sí | — | — | — | — |
 | `cobrar_hojas` | sí | sí | sí | — | sí, sin ahorro | — |
@@ -54,7 +56,7 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 | `imprimir_recibos` | sí | sí | sí, solo entradas | solo AH | solo hojas y nivelación | — |
 | `registrar_ahorro`, `ahorro_por_clave` | sí | sí | sí | sí | — | — |
 | Saldo y movimientos de ahorro | sí | sí | sí | sí | sí | sí |
-| Reportes, libros, caja, arqueos, kardex, bitácora, configuración (lectura) | sí | sí | — | — | sí | sí |
+| Reportes, libros, caja, arqueos, cierre del día, kardex, bitácora, configuración (lectura) | sí | sí | — | — | sí | sí |
 
 - `concepto.roles_habilitados` sigue admitiendo solo ADM, CON y AUX. VEN cuenta como AUX al vender hojas (`app.rol_habilitado`); AUX y SEC no necesitan que el concepto de ahorro los habilite.
 - `tests/database/124_roles_matriz.test.sql` clasifica toda función pública ejecutable por `authenticated` como consulta, cambio o propia, con sus roles. Una función nueva sin clasificar hace fallar la prueba: se agrega en la tabla `catalogo` del principio del archivo.
@@ -65,14 +67,16 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 
 - La devolución de ahorro (AHO-03) no existe: nadie la hace.
 - AUX ve en «Ahorros de hoy» solo lo que registró; los movimientos de un socio muestran los últimos 200.
-- El interruptor de datos personales cubre las tablas y la búsqueda; los reportes, el kardex y los libros muestran nombres a quien puede abrirlos.
-- VEN y FIS ven la bitácora (con el correo de quien hizo cada cambio), sin las filas de usuarios.
+- El interruptor de datos personales cubre las tablas y la búsqueda (documento y personas que no son socias); los reportes, el kardex y los libros muestran nombres a quien puede abrirlos.
+- VEN y FIS ven la bitácora, con el correo **y el rol** de quien hizo cada cambio, sin las filas de usuarios. CON también ve los cambios de `persona`.
+- FIS no tiene Cobrar ni Frecuencias pendientes: son pantallas de venta. Consulta lo mismo en Kardex (semanas sin comprar por modalidad y exentos por vehículo), Cajas y Movimientos; la lista de Frecuencias pendientes, que ya descuenta a los exentos, no la ve como tal. Otros ingresos sí lo ve, sin formulario.
 - FIS no imprime recibos: imprimir deja registro.
 - VEN puede volver a imprimir hojas y nivelaciones de otros, no un grupo que incluya un recibo AH.
 
 ## Verificación
 
 - pgTAP 124: matriz de los seis roles y sin membresía contra todas las RPC públicas, lectura por RLS y vistas, otra organización, ahorro de AUX y SEC, VEN sin ahorro.
-- Mutaciones probadas: FIS con una función que escribe, AUX-por-VEN en el ahorro del cobro y una función sin clasificar hacen fallar la prueba.
+- Mutaciones probadas: FIS con una función que escribe, AUX-por-VEN en el ahorro del cobro, una función sin clasificar, VEN en los roles de un concepto, VEN habilitado sin AUX, SEC o el interruptor viendo a quien no es socio, VEN y FIS sin las deudas, los ingresos de hoy o el cierre, la fila de usuarios visible, VEN con algo que no sea hojas o sin el motivo de la nivelación y un ahorro anulado sin marca hacen fallar la prueba.
+- La segunda migración se corta con un mensaje si el cierre del día (`20270106100000`) no está aplicado.
 - Navegador: menú de los seis roles a 1366 y 390 px.
 - Pendiente: gate sensible completo, con crítica de un Opus con contexto limpio.
