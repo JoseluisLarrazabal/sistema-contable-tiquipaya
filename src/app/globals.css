@@ -437,7 +437,7 @@ body:has(> .aviso) { padding-top: 40px; }
   .t.serif { font-family: "Times New Roman", "Liberation Serif", serif; }
   /* Girado 90° antihorario: el borde superior izquierdo queda fijo y el texto sube desde él. */
   .t.g { transform: rotate(-90deg); transform-origin: 0 0; }
-  .caja { position: absolute; border: 0.5pt solid #000; }
+  .caja { position: absolute; border: 0.5pt solid #000; max-width: none; } /* el tope de 720px de pantalla recortaba los recuadros de 556pt */
   .linea-h { position: absolute; border-top: 0.5pt solid #000; }
   .linea-v { position: absolute; border-left: 0.5pt solid #000; }
   .sello { position: absolute; left: 306pt; transform: translate(-50%, -50%) rotate(-25deg); font: 700 64pt Helvetica, Arial, "Liberation Sans", sans-serif;
