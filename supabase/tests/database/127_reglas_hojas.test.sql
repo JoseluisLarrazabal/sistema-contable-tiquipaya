@@ -1,7 +1,7 @@
 -- Reglas del 22-dic-2026 (docs/plan-reglas-hojas.md): mínimo por modalidad, pago anual de la volqueta, precio de cada gestión y feriados.
 -- Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(119);
+select plan(120);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -260,6 +260,12 @@ select is(pg_temp.pas('pas-1', '2027-12-23'), 'ADM 6.00 | NUE 4.00', 'precio vig
 select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('PAS', '2025-01-01', 8, false, '[{"fondo":"ADM","importe":5},{"fondo":"NUE","importe":3}]')$$,
   'un precio de 2025 con el de 2026 ya usado: no choca con el precio siguiente');
+select pg_temp.adm();
+select is((select string_agg(f.importe::int::text, '/' order by c.codigo) from app.regla_linea_fondo f join app.centro_costo c on c.id = f.centro_costo_id
+  where f.regla_linea_id = (select l.id from app.regla_contable r join app.regla_linea l on l.regla_id = r.id join app.concepto k on k.id = r.concepto_id
+    where k.codigo = 'PAS' and r.reemplazada_en is null and r.vigente_desde <= current_setting('test.hoy')::date and l.lado = 'haber' order by r.vigente_desde desc limit 1)),
+  '6/4', 'y no toca el reparto que rige hoy');
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('PAS', '2027-01-01', 12, false, '[{"fondo":"ADM","importe":8},{"fondo":"NUE","importe":4}]')$$),
   '^P0001: hay operaciones', 'con un cobro posterior no se cambia');
 select lives_ok($$select public.guardar_tarifa('PAS', '2027-12-24', 12, false, '[{"fondo":"ADM","importe":8},{"fondo":"NUE","importe":4}]')$$, 'precio futuro: con su regla, como siempre');
