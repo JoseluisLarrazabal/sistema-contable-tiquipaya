@@ -49,14 +49,17 @@ La auxiliar vende panters, letreros y demás con el precio puesto solo, y no pue
 
 Lo que se apartó de las decisiones o las precisa:
 
-- **Bloqueos (11):** al contado, el número de la serie `MV` se toma antes que la existencia, porque la operación se inserta antes que sus líneas. Todos los caminos que toman `MV` lo hacen en ese orden y las existencias se bloquean por id; la compra al crédito y la existencia inicial no toman `MV`. No hay ciclo (lo prueba `concurrencia_inventario.sh`).
+- **Bloqueos (11):** la venta y la compra al contado toman el número de la serie `MV` antes que la existencia, porque la operación se inserta antes que sus líneas; `anular_recibos` hace lo mismo (series y después existencias por id). La compra al crédito, la anulación de su deuda, la existencia inicial y su anulación toman la existencia antes que su serie (`CXP`, `AS`). Todas bloquean las existencias por id. Lo prueba `concurrencia_inventario.sh`.
 - **«Un artículo» es un material con existencia.** Los conceptos `material` creados antes a mano siguen como estaban: ninguna pantalla los vende ni los compra.
 - **Invariante 13:** lo exige un disparador diferido sobre `asiento_linea` y `inventario_movimiento`, así que cubre asiento manual, egresos, deudas, reversiones y reglas mal armadas.
 - **Última unidad (3):** no hace falta un caso aparte; `round(V × n ÷ n, 2)` ya es `V`.
 - **Crear un artículo:** solo CON, porque pone precio. Comprar y cargar existencia inicial: CON y ADM.
 - **Compra al contado y existencia inicial** llevan la fecha de hoy. La compra al contado usa la serie `MV` y no tiene comprobante impreso.
-- **La existencia inicial no se anula desde el sistema.** La pantalla lo advierte.
-- **Funciones existentes cambiadas por texto** (sin redefinirlas ni tocar sus guardas): `app.registrar_operacion`, `app.operacion_hija_validar`, `app.generar_asiento`, `public.anular_asiento_obligacion` y `public.imprimir_recibos` (acepta ventas y devuelve `lineas`).
+- **La existencia inicial se anula** (`anular_existencia_inicial`) con motivo, desde los movimientos del artículo, si no hay compras ni ventas vivas posteriores; después se puede cargar de nuevo. CON solo la de hoy, ADM cualquiera.
+- **Funciones existentes cambiadas por texto** (sin redefinirlas ni tocar sus guardas): `app.registrar_operacion`, `app.operacion_hija_validar`, `app.generar_asiento`, `public.guardar_tarifa` (en un material solo las ventas impiden reescribir el precio), `public.anular_recibos` (bloquea las existencias), `public.anular_asiento_obligacion` y `public.imprimir_recibos` (acepta ventas y devuelve `lineas`).
+- **Cuenta de inventario:** el alta exige saldo cero. Después solo la mueven las compras y ventas de sus artículos: una regla que la toque sin mover stock deja esa operación pendiente con su motivo, sin frenar el resto del lote. No puede ser la de una caja ni de un banco.
+- **Artículo inactivo:** no se vende, no se compra ni recibe existencia inicial.
+- **La cuenta del artículo no se cambia.** Si una versión nueva del plan de cuentas cambia ese código, no hay forma de moverla (mismo límite que las cajas, CTB-07).
 - **Lectura propia `ventas_de_hoy`:** `ingresos_de_hoy` solo lista entradas con detalle de pagador y una venta no lo lleva, así que las ventas tampoco aparecen en «Otros ingresos».
 
 Pendiente al integrar, además de lo de arriba: clasificar en roles también `ventas_de_hoy` y `inventario_consultar`; el cierre de gestión (CTB-05) no puede saldar cuentas de inventario.

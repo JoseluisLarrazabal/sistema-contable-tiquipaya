@@ -5,6 +5,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
+import { AnularInicial } from "./anular-inicial";
 import { exigirLectura, type Material, type Movimiento } from "./datos";
 
 export const metadata = { title: "Materiales" };
@@ -37,8 +38,8 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
       <div className="sec-head inv-cab">
         <h1 id="titulo" className="h1-soc">Materiales</h1>
         <div className="soc-alta">
-          {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="btn">Nuevo artículo</Link>}
-          <Link href="/materiales/inicial" className="btn">Existencia inicial</Link>
+          {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
+          <Link href="/materiales/inicial" className="enlace">Existencia inicial</Link>
           <Link href="/materiales/comprar" className="btn btn-primary">Comprar</Link>
         </div>
       </div>
@@ -76,7 +77,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
                   <tr key={i}>
                     <td>{formatearFecha(v.fecha)} {v.hora}</td>
                     <td>{CLASES[v.clase]}</td>
-                    <td>{v.referencia}</td>
+                    <td>{v.referencia}{v.respaldo && <span className="hint inv-respaldo">Respaldo: {v.respaldo}</span>}</td>
                     <td className="num">{v.cantidad > 0 ? `+${v.cantidad}` : v.cantidad}</td>
                     <td className="num">{bs(v.valor)}</td>
                     <td className="num">{v.saldo_cantidad}</td>
@@ -84,6 +85,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
                     <td className="num">
                       {v.anulable_como === "recibo" && v.operacion_id && <AnularMovimiento operacion={v.operacion_id} recibo={v.referencia} />}
                       {v.anulable_como === "deuda" && v.obligacion_id && <Link href={`/cuentas/${v.obligacion_id}`}>Ver deuda</Link>}
+                      {v.anulable_como === "inicial" && v.asiento_id && <AnularInicial asiento={{ id: v.asiento_id, numero: v.asiento_numero, fecha: v.fecha }} />}
                     </td>
                   </tr>
                 ))}

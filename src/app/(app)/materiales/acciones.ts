@@ -1,10 +1,15 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { crearAccion } from "@/lib/accion";
 import { parsearMonto } from "@/lib/dinero";
 import { validarCompra, validarInicial, type EntradaCompra, type EntradaInicial } from "@/lib/inventario-entrada";
 import { consultarInventario, enviarInventario, type ConsultaInventario, type RespuestaInventario } from "@/lib/inventario-rpc";
-import { Invalida } from "@/lib/socios-entrada";
+import { fallaDeRpc } from "@/lib/envio-servidor";
+import { validarMotivo } from "@/lib/obligaciones-entrada";
+import { obtenerContexto } from "@/lib/sesion";
+import { Invalida, UUID } from "@/lib/socios-entrada";
+import { crearCliente } from "@/lib/supabase/server";
 
 export async function registrarCompra(clave: string, entrada: EntradaCompra): Promise<RespuestaInventario> {
   return enviarInventario("comprar_articulos", clave, validarCompra(entrada));
@@ -17,6 +22,23 @@ export async function registrarInicial(clave: string, entrada: EntradaInicial): 
 }
 export async function consultarInicial(clave: string): Promise<ConsultaInventario> {
   return consultarInventario("inicial", clave);
+}
+
+// CON solo la de hoy y ADM cualquiera, y sin movimientos posteriores: lo decide la base.
+export async function anularInicial(asiento: string, motivo: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await obtenerContexto();
+  if (ctx.tipo !== "ok" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return { ok: false, error: "Tu sesión terminó o tu cuenta ya no tiene acceso." };
+  const m = validarMotivo(motivo);
+  if (!m.ok) return { ok: false, error: m.error };
+  if (typeof asiento !== "string" || !UUID.test(asiento)) return { ok: false, error: "Recarga la página e intenta de nuevo." };
+  const { error } = await (await crearCliente()).rpc("anular_existencia_inicial", { p_asiento_id: asiento, p_motivo: m.v });
+  if (error) {
+    if (error.code === "42501" && /^solo el administrador/.test(error.message)) return { ok: false, error: "Solo el administrador anula un asiento de otro día." }; // no es la sesión
+    const f = fallaDeRpc("anular_existencia_inicial", error);
+    return { ok: false, error: f.mensaje ?? (f.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : "No se pudo anular. Recarga la página y revisa antes de repetirlo.") };
+  }
+  revalidatePath("/materiales", "layout");
+  return { ok: true };
 }
 
 // El código del artículo es único: repetir el alta se rechaza, no necesita clave de envío.

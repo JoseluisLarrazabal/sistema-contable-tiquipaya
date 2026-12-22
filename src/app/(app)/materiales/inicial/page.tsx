@@ -21,7 +21,7 @@ async function Pantalla() {
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/materiales">← Materiales</Link></p>
       <h1 id="titulo" className="h1-soc">Existencia inicial</h1>
-      <p>Lo que ya está en el estante al empezar. Se carga una sola vez por artículo, antes de comprarlo o venderlo, <b>y no se puede anular desde el sistema</b>: revisa antes de guardar.</p>
+      <p>Lo que ya está en el estante al empezar. Se carga antes de comprarlo o venderlo. Si te equivocas, se anula desde los movimientos del artículo mientras no tenga compras ni ventas posteriores.</p>
       <Inicial usuario={ctx.userId} datos={datos} />
     </section>
   );

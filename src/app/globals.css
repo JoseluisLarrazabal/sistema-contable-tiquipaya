@@ -345,6 +345,9 @@ select.input { appearance: auto; }
 .ven-tbl .input { width: 88px; text-align: right; }
 .ven-tbl .input:disabled { background: var(--color-sunken); border-color: var(--color-rule); }
 .inv-cab { flex-wrap: wrap; }
+.inv-cab .soc-alta { align-items: center; }
+.inv-cab .enlace { display: inline-flex; align-items: center; min-height: 44px; }
+.inv-respaldo { display: block; white-space: normal; overflow-wrap: anywhere; }
 .inv-tbl td:first-child { white-space: normal; }
 .inv-linea { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px 12px; align-items: end; }
 .inv-linea .btn { min-height: 44px; }
