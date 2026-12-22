@@ -19,7 +19,7 @@ Actualizado el 22-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 1. **Decisión del CTO sobre las respuestas de la contadora del 22-dic** ([`fuentes/respuestas-contadora-2026-12-22.md`](fuentes/respuestas-contadora-2026-12-22.md)): volqueta anual, radiomóvil con 52, hoja de ruta con el límite de 12, camioneta sin Canastón y quién autoriza un faltante. Hace falta antes del 28-dic, porque ese día se cobra la nivelación de 2026. Nada se cambió todavía.
 2. **Inventario y venta de materiales** (`feat/inventario`, SIS-16 y SIS-20). Al integrar, `app.cuenta_reservada` tiene que incluir las cuentas de inventario en uso.
 3. **Saldos de apertura** (`feat/apertura`, SIS-48). Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147).
-4. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic).
+4. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El lineamiento V1.1 del 22-dic propone que emita un profesional externo: falta que el CEO lo decida.
 
 Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclaraciones-ceo-2026-12-21.md). Las semanas ya transcurridas se cobran con el concepto y la tarifa de nivelación: si no están configurados, no se cobran.
 
