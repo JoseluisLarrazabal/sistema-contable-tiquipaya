@@ -1,0 +1,38 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { fechaReal, hoyIso } from "@/lib/fechas";
+import { exigirRol } from "@/lib/sesion";
+import { crearCliente } from "@/lib/supabase/server";
+import { Asientos } from "./asientos";
+import { leerAsientos, leerOpciones } from "./datos";
+
+export const metadata = { title: "Asientos manuales" };
+
+export default function Page({ searchParams }: PageProps<"/contabilidad/asientos">) {
+  return (
+    <Suspense fallback={null}>
+      <Pantalla searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilidad/asientos">["searchParams"] }) {
+  const ctx = await exigirRol("CON", "ADM");
+  const { mes: pedido } = await searchParams;
+  const actual = hoyIso().slice(0, 7);
+  const mes = typeof pedido === "string" && fechaReal(`${pedido}-01`) ? pedido : actual;
+  const supabase = await crearCliente();
+  // La pantalla se monta aunque una lectura falle: así no se pierde la clave de un envío pendiente.
+  const fallo = (e: unknown) => { console.error("contabilidad/asientos:", e); return null; };
+  const [opciones, lista] = await Promise.all([
+    leerOpciones(supabase).catch(fallo),
+    leerAsientos(supabase, mes).catch(fallo),
+  ]);
+  return (
+    <section className="view soc" aria-labelledby="titulo">
+      <p className="migas"><Link href="/contabilidad">← Contabilidad</Link></p>
+      <h1 id="titulo" className="h1-soc">Asientos manuales</h1>
+      <Asientos usuario={ctx.userId} rol={ctx.rol} mes={mes} actual={actual} opciones={opciones} lista={lista} />
+    </section>
+  );
+}

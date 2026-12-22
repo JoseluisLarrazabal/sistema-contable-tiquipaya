@@ -5,15 +5,18 @@ import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { validarMotivo } from "@/lib/obligaciones-entrada";
-import { anularAsiento } from "../acciones";
 
 export type Asiento = { id: string; numero: number | null; fecha: string }; // con la fecha: los números se repiten cada año
 
-// Como AnularRecibos, para los movimientos sin recibo (deuda sin efectivo, rendición, condonación): pide el motivo y no se cierra con la petición en curso.
-export function AnularAsiento({ asiento, alCerrar, alAnular }: { asiento: Asiento | null; alCerrar: () => void; alAnular: () => void }) {
+type Anular = (asiento: string, motivo: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+type Propios = { anular: Anular; efecto: string }; // la acción de servidor y qué pasa al anular
+
+// Como AnularRecibos, para lo que no tiene recibo (deuda sin efectivo, rendición, condonación, asiento manual): pide el motivo y no se cierra con la
+// petición en curso.
+export function AnularAsiento({ asiento, alCerrar, alAnular, anular, efecto }: Propios & { asiento: Asiento | null; alCerrar: () => void; alAnular: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const ocupadoRef = useRef(false);
-  const cambio = useRef(false); // pudo anularse: al cerrar se relee la ficha
+  const cambio = useRef(false); // pudo anularse: al cerrar se relee la pantalla
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -33,12 +36,12 @@ export function AnularAsiento({ asiento, alCerrar, alAnular }: { asiento: Asient
   return (
     <dialog ref={ref} className="dlg-anular" onClose={cerrado} aria-labelledby="anu-as-t"
       onCancel={(e) => { if (ocupadoRef.current) e.preventDefault(); }} onKeyDown={(e) => { if (e.key === "Escape" && ocupadoRef.current) e.preventDefault(); }}>
-      {asiento && <Contenido key={asiento.id} asiento={asiento} alCerrar={alCerrar} alCambiar={() => { cambio.current = true; }} ocupadoRef={ocupadoRef} />}
+      {asiento && <Contenido key={asiento.id} anular={anular} efecto={efecto} asiento={asiento} alCerrar={alCerrar} alCambiar={() => { cambio.current = true; }} ocupadoRef={ocupadoRef} />}
     </dialog>
   );
 }
 
-function Contenido({ asiento, alCerrar, alCambiar, ocupadoRef }: { asiento: Asiento; alCerrar: () => void; alCambiar: () => void; ocupadoRef: React.RefObject<boolean> }) {
+function Contenido({ anular, efecto, asiento, alCerrar, alCambiar, ocupadoRef }: Propios & { asiento: Asiento; alCerrar: () => void; alCambiar: () => void; ocupadoRef: React.RefObject<boolean> }) {
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState("");
   const [hecho, setHecho] = useState(false);
@@ -56,14 +59,14 @@ function Contenido({ asiento, alCerrar, alCambiar, ocupadoRef }: { asiento: Asie
     setError("");
     empezar(async () => {
       try {
-        const r = await anularAsiento(asiento.id, motivo);
+        const r = await anular(asiento.id, motivo);
         alCambiar(); // también tras un error: otra pantalla pudo anularlo antes
         if (r.ok) setHecho(true);
         else setError(r.error);
       } catch (e) {
         unstable_rethrow(e);
         alCambiar();
-        setError("No hay conexión con el servidor. Cierra y revisa la ficha antes de repetirlo.");
+        setError("No hay conexión con el servidor. Cierra y revisa antes de repetirlo.");
       }
     });
   }
@@ -80,7 +83,7 @@ function Contenido({ asiento, alCerrar, alCambiar, ocupadoRef }: { asiento: Asie
   return (
     <form className="dlg-cuerpo" onSubmit={(e) => { e.preventDefault(); confirmar(); }} aria-busy={pendiente}>
       <h2 id="anu-as-t" className="sec">Anular el asiento N.º {asiento.numero} del {formatearFecha(asiento.fecha)}</h2>
-      <p className="hint">No se borra nada: se crea la anulación con la fecha de hoy y el saldo de la deuda vuelve a como estaba.</p>
+      <p className="hint">{efecto}</p>
       <div className="field">
         <label htmlFor={idMotivo}>Motivo de la anulación</label>
         <textarea id={idMotivo} ref={motivoRef} className="input anu-motivo" rows={2} maxLength={300} autoComplete="off" value={motivo} disabled={pendiente} onChange={(e) => setMotivo(e.target.value)} />

@@ -4,7 +4,8 @@ import { UUID } from "./socios-entrada.ts";
 // o la sesión venza, la pantalla puede preguntar al servidor por la clave y no registrar el documento dos veces. Va atado al usuario.
 // Cada pantalla usa su propia llave de almacenamiento y su formulario vacío (que fija qué campos de texto se esperan).
 export type Referencia = { nombre: string; codigo: string };
-export type Pendiente<E extends Record<string, string>> = { usuario: string; clave: string; entrada: E; aceptado: boolean; persona: Referencia | null };
+// editable: el servidor respondió que no se registró (sesión vencida): vuelve como formulario y se valida entero. Sin la marca, no se sabe: pendiente.
+export type Pendiente<E extends Record<string, string>> = { usuario: string; clave: string; entrada: E; aceptado: boolean; persona: Referencia | null; editable?: true };
 export type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 // Sin sessionStorage (modo privado, política del navegador) la pantalla funciona como antes: recuperación solo mientras no se recarga.
@@ -72,5 +73,5 @@ function validar<E extends Record<string, string>>(crudo: string, vacia: E): Pen
     if (typeof q !== "object" || typeof q.nombre !== "string" || typeof q.codigo !== "string") return null;
     persona = { nombre: q.nombre, codigo: q.codigo };
   }
-  return { usuario: o.usuario, clave: o.clave, entrada, aceptado: o.aceptado, persona };
+  return { usuario: o.usuario, clave: o.clave, entrada, aceptado: o.aceptado, persona, ...(o.editable === true && { editable: true as const }) };
 }

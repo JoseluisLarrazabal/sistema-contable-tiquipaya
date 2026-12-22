@@ -16,8 +16,8 @@ export type Doc = {
   obligacion_id: string; codigo: string; movimiento_id: string; clase: "origen" | "aplicacion"; importe: number; moneda: Moneda;
   operacion_id: string | null; serie: string | null; numero: number | null; asiento_id: string | null; asiento_numero: number | null; anulado: boolean;
 };
-export type RespuestaDoc = { ok: true; doc: Doc } | { ok: false; motivo: MotivoFalla; mensaje?: string; campo?: string };
-export type RespuestaConsulta = { ok: true; doc: Doc | null } | { ok: false; motivo: "sesion" | "servicio" };
+export type RespuestaDoc<D = Doc> = { ok: true; doc: D } | { ok: false; motivo: MotivoFalla; mensaje?: string; campo?: string };
+export type RespuestaConsulta<D = Doc> = { ok: true; doc: D | null } | { ok: false; motivo: "sesion" | "servicio" };
 
 async function rol() {
   const ctx = await obtenerContexto();

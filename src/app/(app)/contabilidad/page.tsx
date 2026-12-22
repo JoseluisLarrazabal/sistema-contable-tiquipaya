@@ -72,7 +72,13 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   return (
     <section className="view rep" aria-labelledby="titulo">
       <div className="rep-ui">
-        <div className="sec-head"><h1 id="titulo" className="h1-caja">Contabilidad</h1></div>
+        <div className="sec-head">
+          <h1 id="titulo" className="h1-caja">Contabilidad</h1>
+          <div className="rep-acciones">
+            <Link href="/contabilidad/asientos" className="btn">Asientos manuales</Link>
+            <Link href="/contabilidad/cierre" className="btn">Cierre de mes</Link>
+          </div>
+        </div>
         <nav aria-label="Libro" className="rep-tabs">
           {CLAVES_LIBRO.map((k: ClaveLibro) => (
             <Link key={k} href={rutaLibro(k, { ...filtros, cuenta: k === "sumas" ? undefined : filtros.cuenta })} aria-current={k === libro ? "page" : undefined}>
