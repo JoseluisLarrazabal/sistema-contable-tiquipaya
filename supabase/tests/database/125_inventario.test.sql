@@ -1,5 +1,5 @@
 begin;
-select plan(90);
+select plan(95);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -171,6 +171,33 @@ select is(pg_temp.asiento('l1') || ' | ' || pg_temp.asiento('l2') || ' | ' || pg
   '11:7.00:0.00 42:0.00:7.00 52:3.33:0.00 13:0.00:3.33 | 11:7.00:0.00 42:0.00:7.00 52:3.34:0.00 13:0.00:3.34 | 11:7.00:0.00 42:0.00:7.00 52:3.33:0.00 13:0.00:3.33',
   'los centavos se reparten sin residuo');
 select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 al agotar');
+
+-- Varias unidades: se redondea el total, no el unitario (3 a Bs 10: dos cuestan 6,67, no 6,66).
+select pg_temp.con();
+select pg_temp.art('GORRA', 7, '13', '42', '52');
+select public.cargar_existencia_inicial('i2', '{"articulo":"GORRA","cantidad":3,"valor":10,"cuenta":"31"}');
+select pg_temp.aux();
+select pg_temp.vender('g20', pg_temp.lin('GORRA', 2), 14);
+select is(pg_temp.st('GORRA'), '1 / 3.33', 'el costo de varias unidades se redondea una sola vez');
+-- Con la regla rota el motivo del asiento trae cifras de costo: AUX no lo recibe.
+select pg_temp.con();
+select pg_temp.art('ROTO', 7, '13', '42', '52');
+reset role;
+insert into app.regla_contable (org_id, concepto_id, sentido, moneda, vigente_desde)
+  select org_id, id, 'entrada', 'BOB', '2025-01-01' from app.concepto where codigo = 'ROTO';
+insert into app.regla_linea (org_id, regla_id, n, lado, cuenta_codigo, caja_ref, importe)
+  select r.org_id, r.id, x.n, x.lado, x.cuenta, x.caja, x.importe from app.regla_contable r join app.concepto k on k.id = r.concepto_id
+  cross join (values (1, 'debe', null, 'origen', 'total'), (2, 'haber', '42', null, 'total'), (3, 'debe', '52', null, 'costo')) x (n, lado, cuenta, caja, importe)
+  where k.codigo = 'ROTO' and r.moneda = 'BOB';
+set local role authenticated;
+select pg_temp.con();
+select public.cargar_existencia_inicial('i3', '{"articulo":"ROTO","cantidad":2,"valor":8.66,"cuenta":"31"}');
+select matches(pg_temp.err($$select pg_temp.vender('r1', pg_temp.lin('ROTO', 1), 7)$$), 'no balancea.*4\.33', 'CON ve por qué no se pudo');
+select pg_temp.aux();
+select is(pg_temp.err($$select pg_temp.vender('r2', pg_temp.lin('ROTO', 1), 7)$$), 'P0001: no se pudo registrar la venta: Contabilidad debe revisar la configuración del artículo',
+  'AUX recibe un motivo sin cifras');
+select is(pg_temp.st('ROTO'), '2 / 8.66', 'y no se vendió nada');
+select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 con varias unidades y regla rota');
 
 -- ============================================================ anulaciones
 select pg_temp.con();

@@ -107,7 +107,7 @@ end $$;
 revoke execute on function app.inventario_mover(app.existencia, text, int, numeric, uuid, int, uuid) from public, anon, authenticated;
 
 -- Líneas de un artículo (con existencia): aquí se calcula el costo; el que llegue se ignora. Venta: promedio móvil por valor
--- (la última unidad se lleva todo). Compra: entra su importe. Anulación: vuelve lo que salió, o sale lo que entró.
+-- (vender todo lo que queda se lleva todo el valor). Compra: entra su importe. Anulación: vuelve lo que salió, o sale lo que entró.
 create function app.inventario_linea() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -146,7 +146,7 @@ begin
     end if;
     v_clase := 'venta';
     v_q := -new.cantidad::int;
-    v_v := case when new.cantidad = v_e.cantidad then -v_e.valor else -round(v_e.valor * new.cantidad / v_e.cantidad, 2) end;
+    v_v := -round(v_e.valor * new.cantidad / v_e.cantidad, 2); -- todas las unidades: todo el valor, exacto
   else
     v_clase := 'compra';
     v_q := new.cantidad::int;
@@ -724,7 +724,7 @@ end $$;
 -- Movimientos de un artículo, el último primero. anulable_como: 'recibo' (con su operación) o 'deuda' (compra al crédito).
 create function public.inventario_movimientos(p_articulo text) returns table (
   fecha date, hora text, clase text, referencia text, cantidad int, valor numeric, saldo_cantidad int, saldo_valor numeric,
-  operacion_id uuid, anulable_como text)
+  operacion_id uuid, obligacion_id uuid, anulable_como text)
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
@@ -736,7 +736,7 @@ begin
   return query
   select coalesce(o.fecha, a.fecha), to_char(m.created_at at time zone g.zona_horaria, 'HH24:MI'), m.clase,
          case when o.id is not null then app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy) else coalesce(d.codigo, 'asiento ' || a.numero) end,
-         m.cantidad, m.valor, m.saldo_cantidad, m.saldo_valor, m.operacion_id,
+         m.cantidad, m.valor, m.saldo_cantidad, m.saldo_valor, m.operacion_id, d.id,
          case when m.clase in ('venta', 'compra') and m.operacion_id is not null
                    and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id) then 'recibo'
               when m.clase = 'compra' and m.asiento_id is not null
