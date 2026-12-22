@@ -9,6 +9,7 @@
 #  (f) dos rendiciones de la misma deuda: pasa una, la otra recibe «lo de más es un egreso aparte»
 #  (g) un cobro contra el cierre del periodo, en los dos órdenes
 #  (h) un asiento manual con la deuda y la caja (se rechazará) contra quien tiene la caja y va por la deuda, como un cobro: caja antes que deuda, sin deadlock
+#  (i) preguntar por la clave de un cobro en curso (obligacion_por_clave): espera y contesta con lo registrado
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=dddddddd-0000-0000-0000-0000000000d1
@@ -238,6 +239,17 @@ wait
 comprobar "(h) pasa el cobro y el asiento llega hasta la validación" "ok fail" "$(cat "$OUT/hh.res") $(cat "$OUT/h1.res")"
 grep -q 'solo recibe líneas de una operación' "$OUT/h1.err" && ok "(h) con el motivo de la caja, no por un cruce de candados" || fallo "(h) mensaje inesperado: $(cat "$OUT/h1.err")"
 grep -qi deadlock "$OUT"/h*.err && fallo "(h) hubo deadlock" || ok "(h) sin deadlock"
+
+# ---------------------------------------------------------------- (i) preguntar por la clave de un cobro que sigue en curso
+# La pantalla pregunta tras un corte: si contestara «no está» antes del COMMIT, ofrecería descartar algo que sí se va a registrar.
+D10=$(deuda_sin 100 BOB "deuda i" '{}')
+sesion i1 "$(cobro i-1 "$D10" ING 20 3)"
+esperar_sleep "i-1"
+sesion i2 "$(sql_con "select public.obligacion_por_clave('pago', 'i-1') ->> 'movimiento_id';")"
+esperar_bloqueo "obligacion_por_clave" && ok "(i) la consulta espera al cobro en curso" || fallo "(i) la consulta no esperó"
+wait
+MOV=$(q -c "select id from app.obligacion_movimiento where org_id = '$ORG' and clave = 'pago:i-1'")
+comprobar "(i) y contesta con lo que quedó registrado" "ok ok $MOV" "$(cat "$OUT/i1.res") $(cat "$OUT/i2.res") $(grep -E '^[0-9a-f]{8}-' "$OUT/i2.out" | tail -1)"
 
 # ---------------------------------------------------------------- final
 comprobar "(final) sin operaciones pendientes de asiento" 0 "$(q -c "select count(*) from app.operacion o where o.org_id='$ORG' and not exists (select 1 from app.asiento a where a.org_id = o.org_id and a.operacion_id = o.id)")"

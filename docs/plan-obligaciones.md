@@ -5,7 +5,7 @@
 | Fecha | 21-dic-2026 |
 | Historias | CXC-01 (SIS-50), CXC-02 (SIS-51), CXP-01 (SIS-52), CXP-02 (SIS-53): 12 puntos |
 | Entregas | **PR 1:** base de datos (`feat/cxc-cxp-obligaciones`). **PR 2:** pantallas |
-| Estado | v2, con la crítica adversarial (Opus, 21-dic) aplicada. **PR 1 (base de datos) implementado** en `feat/cxc-cxp-obligaciones`: ver «Decisiones de la implementación» |
+| Estado | **Implementado.** PR 1 (base de datos): #47. PR 2 (pantallas): `feat/pantallas-obligaciones`, ver «Diseño de las pantallas» |
 | Límite real | `asiento_linea.obligacion_id` y la regla que la exige tienen que estar antes de la primera operación en producción: el libro es inmutable y no se rellena después |
 | Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic). La contadora confirma el tratamiento de la diferencia de cambio (DEC-08) |
 
@@ -75,7 +75,7 @@ La contadora sabe quién debe, a quién se le debe, cuánto queda y cuándo venc
 - Ficha: datos, cuotas, movimientos con su recibo y asiento; Cobrar, Pagar, Rendir y Anular.
 - La cuenta de una deuda nueva se elige solo entre las de `cuenta_deuda`.
 
-**Se deja para enero**, sin perder nada irreversible: pagar en una moneda deudas de otra (salvo el punto 14), reprogramar cuotas desde la pantalla, compensar, castigar con previsión, y formato propio de recibo.
+**Fuera de estos dos PR**, sin perder nada irreversible (el CTO lo pasó de enero al 28-dic, ver [`plan-28-dic.md`](plan-28-dic.md)): pagar en una moneda deudas de otra (salvo el punto 14), reprogramar cuotas desde la pantalla, compensar, castigar con previsión, y formato propio de recibo.
 
 ## Verificación
 
@@ -127,7 +127,7 @@ Migraciones `20261231200000_obligaciones.sql` (tablas, libro y motor) y `2026123
 - **Rendición o condonación** solo se distingue por la glosa del asiento: el movimiento es `aplicacion` en los dos casos.
 - «Inventario» no es una marca de la cuenta: se reconoce por la regla que la acredita por costo (`shortcut` en `app.obl_contrapartida`).
 - El préstamo entregado sale con la serie `EG`: aparece en `v_egresos` y en el reporte de caja. `ingresos_de_hoy` lista también los cobros de deudas.
-- Los vencimientos de varias cuotas no pueden retroceder: lo exige la RPC, no la tabla (reprogramar es de enero). Se admiten vencimientos pasados.
+- Los vencimientos de varias cuotas no pueden retroceder: lo exige la RPC, no la tabla (reprogramar va en un PR posterior). Se admiten vencimientos pasados.
 - Crear deudas del mismo tipo se serializa en la fila de la serie `CXC`/`CXP`.
 
 ### Correcciones de la revisión (clean-context)
@@ -139,3 +139,21 @@ Migraciones `20261231200000_obligaciones.sql` (tablas, libro y motor) y `2026123
 - En una deuda en Bs, un asiento que no balancea es un error: no se fabrica una diferencia de cambio.
 - Orden de candados también en `insertar_asiento`: cajas antes que deudas.
 - Las respuestas idempotentes llevan `anulado`. «Los de hoy» muestra a la persona como pagador.
+
+## Diseño de las pantallas (PR 2, 21-dic-2026)
+
+Rama `feat/pantallas-obligaciones`. Sin mundo visual nuevo: mismas piezas que `/ahorros`, `/egresos` y `/kardex`.
+
+**Rutas**
+
+- `/cuentas`: pestañas «Por cobrar» y «Por pagar» en la URL (`?tipo=`), filtro por persona y estado también en la URL. Totales por moneda, nunca sumados. Entrada de menú «Cuentas» para CON y ADM.
+- `/cuentas/nueva`: primero el caso (los cinco de «Cómo nace una deuda»), después solo los campos de ese caso. Solo CON.
+- `/cuentas/[id]`: datos, cuotas, movimientos con recibo o asiento. Cobrar o Pagar, y Rendir o Condonar: solo CON y con saldo. Anular: CON el mismo día, ADM cualquier fecha; el efectivo con `AnularRecibos`, el asiento con `anular_asiento_obligacion`.
+- `/configuracion/deudas`: marcar y desmarcar cuentas; un formulario crea los dos conceptos (`deuda_entrada`, `deuda_salida`) con su regla de cuatro líneas a partir de las cuentas de ganancia y pérdida por diferencia de cambio.
+
+**Decisiones**
+
+- **Migración chica** `20270103100000_obligacion_por_clave.sql`: `obligacion_por_clave(p_clase, p_clave)`, espejo de `traspaso_por_clave`. Las otras pantallas de dinero preguntan por la clave tras un corte; sin esta función no se podría ofrecer «Descartar» con seguridad.
+- El enlace de la fila `deudas` de Configuración se cambia en la pantalla, no en la base: `estado_configuracion` es larga y redefinirla solo por una ruta no se justifica.
+- Cobros y pagos: la moneda de la caja decide los campos. Solo se ofrecen las cajas que la base admite (punto 14 y sin la caja de ahorro).
+- Todo importe viaja como texto decimal validado en centavos; la vista previa es informativa y el resultado lo da la base.

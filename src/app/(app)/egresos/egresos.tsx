@@ -20,7 +20,7 @@ import { imprimirComo } from "@/lib/imprimir";
 export type Caja = { codigo: string; nombre: string; saldo: number };
 export type Concepto = { codigo: string; nombre: string; fondo: string | null };
 export type Fondo = { codigo: string; nombre: string };
-export type Fila = { operacion_id: string; serie: string; numero: number; beneficiario: string | null; concepto: string; total: number | string; anulado: boolean; created_at: string };
+export type Fila = { operacion_id: string; serie: string; numero: number; beneficiario: string | null; concepto: string; total: number | string; anulado: boolean; created_at: string; moneda: "BOB" | "USD" };
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
 // registró el egreso; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -445,7 +445,7 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
         {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Egresos de hoy">
           <table className="tbl" aria-labelledby="eg-hoy">
-            <thead><tr><th scope="col">Hora</th><th scope="col">N.º</th><th scope="col">Beneficiario</th><th scope="col" className="col-rec">Concepto</th><th scope="col" className="num">Total Bs</th><th scope="col"><span className="sr">Reimprimir</span></th></tr></thead>
+            <thead><tr><th scope="col">Hora</th><th scope="col">N.º</th><th scope="col">Beneficiario</th><th scope="col" className="col-rec">Concepto</th><th scope="col" className="num">Total</th><th scope="col"><span className="sr">Reimprimir</span></th></tr></thead>
             <tbody>
               {lista.length === 0 ? <tr><td colSpan={6} className="vacio">Todavía no se registró ningún egreso hoy.</td></tr>
                 : lista.map((r) => (
@@ -456,8 +456,9 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
                       <div className="eg-celda"><span className="eg-nom">{r.beneficiario ?? "—"}</span>{r.anulado && <span className="tag-void">Anulado</span>}</div>
                     </td>
                     <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
-                    <td className="num">{formatearMonto(aCentavos(Number(r.total)))}</td>
-                    <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>
+                    <td className="num">{r.moneda === "USD" ? "USD" : "Bs"} {formatearMonto(aCentavos(Number(r.total)))}</td>
+                    <td>{/* El formato impreso es solo en Bs. */}
+                      {r.moneda !== "USD" && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
                       {!r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}

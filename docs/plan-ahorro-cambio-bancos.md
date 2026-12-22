@@ -47,7 +47,7 @@
 
 13. `registrar_ahorro`: persona afiliada, vehículo opcional, importe y moneda. Usa la caja de ahorro de esa moneda y el concepto de uso `ahorro`. Mismos roles que un egreso; **AUX no** (DEC-03).
 14. Aumenta caja y pasivo del afiliado. Nunca es ingreso ni genera interés.
-15. La pantalla muestra lo ahorrado por esa persona, por moneda, sin sumar monedas. La devolución (AHO-03) es de enero y no se ofrece.
+15. La pantalla muestra lo ahorrado por esa persona, por moneda, sin sumar monedas. La devolución (AHO-03) va en un PR posterior, antes del 28-dic, y todavía no se ofrece.
 
 ## Pantallas
 

@@ -25,18 +25,20 @@
 
 ## 1. Proyectos y milestones
 
+> **21-dic-2026 (CTO):** nada queda para enero ni febrero; P2 y P3 pasan al 28-dic. Orden y riesgo en [`plan-28-dic.md`](plan-28-dic.md).
+
 | Proyecto | Milestone | Fechas | Objetivo |
 |---|---|---|---|
 | **P1 · MVP Go-Live 28-dic** | M0 Fundaciones | 9–12 dic | Esquema con aislamiento por org, roles, motor contable, bitácora, pruebas base |
 | | M1 Recaudación | 12–18 dic | Ventanilla completa con recibos; **demo al CEO 18-dic** (inicio de UAT incremental) |
 | | M2 Caja, cierre diario y operativo mínimo | 18–27 dic | Egresos, 4 arqueos, corrección mismo día, 4 reportes diarios, configuración inicial (CFG-01), contingencia, capacitación. **Go-live operativo 28-dic** |
 | | M3 Contabilidad núcleo y UAT | 21 dic–3 ene | Asiento de apertura (función), libros, CxC/CxP núcleo, regularización |
-| **P2 · Obligaciones, Tesorería e Inventario** | F2-A Cartera y ahorros | 4–10 ene | CxC/CxP completas, ficha 360, devolución de ahorros, aportes, reversión histórica |
-| | F2-B Tesorería y conciliaciones | 11–17 ene | Conciliación bancaria y de auxiliares, ajustes |
-| | F2-C Inventario y moneda extranjera | 18–24 ene | Kardex valorizado, BCB, diferencia de cambio |
-| **P3 · Planillas, EEFF y Cierre** | F3-A Planillas | 25 ene–4 feb | Motor salarial por vigencia |
-| | F3-B Activos y estados financieros | 1–12 feb | Activos, 5 EEFF, informe por fondo, indicadores |
-| | F3-C Cierre de gestión y entrega | 10–20 feb | Cierre/apertura, seguridad, capacitación, acta |
+| **P2 · Obligaciones, Tesorería e Inventario** | F2-A Cartera y ahorros | hasta 28 dic | CxC/CxP completas, ficha 360, devolución de ahorros, aportes, reversión histórica |
+| | F2-B Tesorería y conciliaciones | hasta 28 dic | Conciliación bancaria y de auxiliares, ajustes |
+| | F2-C Inventario y moneda extranjera | hasta 28 dic | Kardex valorizado, BCB, diferencia de cambio |
+| **P3 · Planillas, EEFF y Cierre** | F3-A Planillas | hasta 28 dic | Motor salarial por vigencia |
+| | F3-B Activos y estados financieros | hasta 28 dic | Activos, 5 EEFF, informe por fondo, indicadores |
+| | F3-C Cierre de gestión y entrega | hasta 28 dic | Cierre/apertura, seguridad, capacitación, acta |
 | **P4 · Decisiones de negocio** | D1 Antes de M1 | hasta 13–16 dic | Insumos para ventanilla y esquema |
 | | D2 Antes de M3 | hasta 20 dic | Reglas para contabilidad |
 | | D3 Antes de fases 2–3 | hasta 15 ene | Planillas, archivo |
@@ -170,9 +172,9 @@ _Total: 13 historias, 42 puntos._
 
 ---
 
-## P2 · Obligaciones, Tesorería e Inventario (enero)
+## P2 · Obligaciones, Tesorería e Inventario
 
-### F2-A Cartera y ahorros (4–10 ene)
+### F2-A Cartera y ahorros
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -196,7 +198,7 @@ _Total: 13 historias, 42 puntos._
 
 _Total: 16 historias, 44 puntos._
 
-### F2-B Tesorería y conciliaciones (11–17 ene)
+### F2-B Tesorería y conciliaciones
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -211,7 +213,7 @@ _Total: 16 historias, 44 puntos._
 
 _Total: 7 historias, 19 puntos._
 
-### F2-C Inventario y moneda extranjera (18–24 ene)
+### F2-C Inventario y moneda extranjera
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -227,9 +229,9 @@ _Total: 7 historias, 20 puntos._
 
 ---
 
-## P3 · Planillas, EEFF y Cierre (febrero)
+## P3 · Planillas, EEFF y Cierre
 
-### F3-A Planillas (25 ene–4 feb)
+### F3-A Planillas
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -239,7 +241,7 @@ _Total: 7 historias, 20 puntos._
 
 _Total: 3 historias, 13 puntos._
 
-### F3-B Activos y estados financieros (1–12 feb)
+### F3-B Activos y estados financieros
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -261,7 +263,7 @@ _Total: 3 historias, 13 puntos._
 
 _Total: 14 historias, 40 puntos._
 
-### F3-C Cierre de gestión y entrega (10–20 feb)
+### F3-C Cierre de gestión y entrega
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|

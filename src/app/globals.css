@@ -437,7 +437,7 @@ body:has(> .aviso) { padding-top: 40px; }
   .t.serif { font-family: "Times New Roman", "Liberation Serif", serif; }
   /* Girado 90° antihorario: el borde superior izquierdo queda fijo y el texto sube desde él. */
   .t.g { transform: rotate(-90deg); transform-origin: 0 0; }
-  .caja { position: absolute; border: 0.5pt solid #000; }
+  .caja { position: absolute; border: 0.5pt solid #000; max-width: none; } /* el tope de 720px de pantalla recortaba los recuadros de 556pt */
   .linea-h { position: absolute; border-top: 0.5pt solid #000; }
   .linea-v { position: absolute; border-left: 0.5pt solid #000; }
   .sello { position: absolute; left: 306pt; transform: translate(-50%, -50%) rotate(-25deg); font: 700 64pt Helvetica, Arial, "Liberation Sans", sans-serif;
@@ -744,3 +744,38 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .bit-lista dd { margin: 0; }
 .bit-limpiar { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 560px) { .bit-lista dl div { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; } }
+
+/* ---------- Cuentas por cobrar y por pagar ---------- */
+.cta-totales { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+.cta-totales > div { border: 1px solid var(--color-ink); background: var(--color-surface); padding: 8px 14px; min-width: 200px; }
+.cta-totales dt { font-size: var(--text-sm); color: var(--color-ink-soft); }
+.cta-totales dd { margin: 0; }
+.cta-totales dd.num { font-size: 22px; font-weight: 600; }
+.cta-tabla td { height: 44px; }
+.cta-tabla td a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; }
+.cta-tabla td.cut a { display: block; line-height: 44px; overflow: hidden; text-overflow: ellipsis; }
+.cta-mov .enlace { min-height: 44px; }
+.cta-mov td.cta-que { white-space: normal; min-width: 130px; }
+.cta-que .hint { display: block; }
+.cta-mono { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.cta-hecho { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.soc .rep-tabs a { text-decoration: none; }
+.cta-datos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.cta-datos dt { color: var(--color-ink-soft); }
+.cta-datos dd { margin: 0; overflow-wrap: anywhere; }
+.cta-linea { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 12px; align-items: end; border: 1px solid var(--color-rule); padding: 10px; margin: 0; min-width: 0; }
+.cta-linea legend { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); padding: 0 4px; }
+.cta-linea .enlace { min-height: 44px; }
+.cta-form { max-width: 720px; }
+.cta-form fieldset.cta-casos { border: 1px solid var(--color-ink); background: var(--color-surface); margin: 0; padding: 8px 14px 12px; min-width: 0; display: grid; gap: 2px; }
+.cta-casos legend { font-weight: 600; padding: 0 6px; }
+.cta-casos label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 0; min-height: 44px; cursor: pointer; }
+.cta-casos input { width: 20px; height: 20px; accent-color: var(--color-ink); }
+.cta-casos small { display: block; color: var(--color-ink-mute); font-size: var(--text-sm); }
+@media (max-width: 760px) { .cta-tabla th, .cta-tabla td { padding-inline: 6px; } .cta-tabla td.cut { max-width: 96px; } .cta-datos { grid-template-columns: minmax(0, 1fr); } .cta-datos dd { margin-bottom: 6px; } }
+.cta-pie .err:not(:empty) { margin-bottom: 10px; }
+.cta-confirma button { min-height: 44px; }
+.cta-confirma b { white-space: nowrap; }
+.cta-acc { max-width: 720px; }
+.cta-cuerpo { padding: 12px 14px; }
+.cta-acc > form.cta-cuerpo { margin: 0; }

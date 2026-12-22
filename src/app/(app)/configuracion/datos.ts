@@ -96,3 +96,8 @@ export async function cuentasImputables(): Promise<CuentaImputable[]> {
   const todas = ok(await sb.from("v_cuentas").select("codigo,nombre,moneda,requiere_auxiliar,clase").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
   return todas.filter((c) => !deCaja.has(c.codigo));
 }
+
+export type CuentaDeuda = { cuenta_codigo: string; tipo: "cobrar" | "pagar"; nombre: string | null; moneda: string | null };
+export async function cuentasDeuda(): Promise<CuentaDeuda[]> {
+  return ok(await (await crearCliente()).from("v_cuentas_deuda").select("cuenta_codigo,tipo,nombre,moneda").order("cuenta_codigo"));
+}

@@ -10,14 +10,14 @@ const clave = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
 // Buscador de cuentas: se escribe parte del código o del nombre y se elige de la lista. Solo llegan cuentas imputables y activas.
 // onCodigo avisa al formulario qué cuenta quedó elegida ("" si ninguna), para avisar antes de enviar si no da asiento.
 // ocultas: cuentas que existen pero no se ofrecen (en dólares con precio en Bs): si lo escrito coincide con una, se dice el motivo.
-export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [] }: { cuentas: Cuenta[]; inicial?: string | null; onCodigo?: (codigo: string) => void; ocultas?: Cuenta[] }) {
+export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name = "cuenta", etiqueta = "Cuenta contable" }: { cuentas: Cuenta[]; inicial?: string | null; onCodigo?: (codigo: string) => void; ocultas?: Cuenta[]; name?: string; etiqueta?: string }) {
   const id = useId();
   const ini = cuentas.find((c) => c.codigo === inicial);
   const [texto, setTexto] = useState(ini ? etiquetaDe(ini) : inicial ?? "");
   const [elegida, setElegida] = useState<string>(ini?.codigo ?? "");
   const [abierto, setAbierto] = useState(false);
   const [activa, setActiva] = useState(0);
-  const { invalido, idError } = useCampo("cuenta");
+  const { invalido, idError } = useCampo(name);
   const q = clave(texto.trim());
   const coincide = elegida ? [] : cuentas.filter((c) => !q || c.codigo.startsWith(q) || clave(c.nombre).includes(q)).slice(0, 8);
   const oculta = !elegida && coincide.length === 0 && q ? ocultas.find((c) => c.codigo.startsWith(q) || clave(c.nombre).includes(q)) : undefined;
@@ -27,10 +27,10 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [] }: { c
   const elegir = (c: Cuenta) => { setElegida(c.codigo); setTexto(etiquetaDe(c)); setAbierto(false); };
   return (
     <div className="field cfg-combo">
-      <label htmlFor={`${id}i`}>Cuenta contable</label>
+      <label htmlFor={`${id}i`}>{etiqueta}</label>
       <input
         id={`${id}i`} className="input" autoComplete="off" spellCheck={false} role="combobox" aria-expanded={abierto && coincide.length > 0} aria-controls={`${id}l`}
-        aria-autocomplete="list" data-campo="cuenta" aria-activedescendant={abierto && coincide[activa] ? `${id}o${activa}` : undefined} value={texto}
+        aria-autocomplete="list" data-campo={name} aria-activedescendant={abierto && coincide[activa] ? `${id}o${activa}` : undefined} value={texto}
         aria-invalid={invalido || undefined} aria-describedby={`${id}a${invalido ? ` ${idError}` : ""}`} placeholder="Escribe el código o el nombre"
         onChange={(e) => { setTexto(e.target.value); setElegida(""); setAbierto(true); setActiva(0); }}
         onFocus={() => setAbierto(true)} onBlur={() => setAbierto(false)}
@@ -41,7 +41,7 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [] }: { c
           else if (e.key === "Escape") setAbierto(false);
         }}
       />
-      <input type="hidden" name="cuenta" value={exacta} />
+      <input type="hidden" name={name} value={exacta} />
       <ul id={`${id}l`} role="listbox" className="cfg-opciones" hidden={!abierto || coincide.length === 0} aria-label="Cuentas">
         {coincide.map((c, i) => (
           <li key={c.codigo} id={`${id}o${i}`} role="option" aria-selected={i === activa} onMouseDown={(e) => { e.preventDefault(); elegir(c); }}>
@@ -54,7 +54,7 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [] }: { c
           : oculta ? `La cuenta ${oculta.codigo} (${oculta.nombre}) es en dólares y este concepto cobra un precio en Bs: elige una cuenta en bolivianos.`
           : texto.trim() && coincide.length === 0 ? "No hay una cuenta de detalle (imputable) con ese código o nombre." : "Solo se ofrecen las cuentas de detalle del plan vigente."}
       </span>
-      <ErrorCampo name="cuenta" />
+      <ErrorCampo name={name} />
     </div>
   );
 }
