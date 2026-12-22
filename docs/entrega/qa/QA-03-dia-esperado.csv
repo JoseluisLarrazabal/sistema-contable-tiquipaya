@@ -5,7 +5,7 @@ id,fecha,operacion,caja,rol,concepto,serie,cantidad,precio_unitario_esperado,imp
 4,2026-12-16,Cobro de hoja de ruta semana 4 (DEMO-VEH-0001),ING,AUX,HOJA,HR,1,91.20,91.20,,,Semana del calendario operativo
 5,2026-12-16,Cobro de ahorro junto a la hoja (DEMO-VEH-0001),AHO,AUX,AHORRO,AH,1,15.00,15.00,,,Recibo AH separado; en térmica 8×10 cm (ver caso 17)
 6,2026-12-16,Cobro de hoja de ruta (DEMO-VEH-0002),ING,AUX,HOJA,HR,1,91.20,91.20,,,Semana del calendario operativo
-7,2026-12-16,Frecuencia radiomóvil semanal (DEMO-VEH-0002),ING,CON,FRECUENCIA,MV,1,31.50,31.50,,,"Importe ficticio; kardex propio, mínimo 52, sin Canastón ni bloqueo"
+7,2026-12-16,Frecuencia radiomóvil semanal (DEMO-VEH-0002),ING,CON,FRECUENCIA,MV,1,31.50,31.50,,,"Importe ficticio; kardex propio, mínimo 48, con Canastón y bloqueo"
 8,2026-12-16,Reposicion de material (DEMO-VEH-0003),ING,CON,REPOSICION,MV,1,17.25,17.25,,,Servicio sin stock: no pide costo_unitario ni inventario; precio de tarifa
 9,2026-12-16,Venta de 2 panter (DEMO-VEH-0003),ING,CON,PANTER,MV,2,44.60,89.20,,,
 10,2026-12-16,Alquiler libre,ING,CON,ALQUILER,MV,1,60.00,60.00,,,
@@ -14,7 +14,7 @@ id,fecha,operacion,caja,rol,concepto,serie,cantidad,precio_unitario_esperado,imp
 13,2027-01-01,Primer asiento de 2027,ING,CON,ALQUILER,MV,1,60.00,60.00,,,Asiento número 1 de 2027; los asientos de 2026 no cambian
 14,2027-01-02,Cobro parcial de CxC,ING,CON,CXC,RC,1,90.00,90.00,,,CxC 270 - 90 = 180; el cobro no aumenta ingreso; pendiente módulo CxC
 15,2027-01-31,Interés mensual de préstamo,CXP,CON,INTERES,INT,1,50.00,50.00,,,Interés separado; el capital no baja; pendiente módulo préstamo
-16,2026-12-15,Frecuencia anual de volqueta,ING,CON,VOLQUETA,MV,1,75.00,75.00,,,Un solo pago por gestión; segundo intento bloqueado; importe ficticio
+16,2026-12-15,Frecuencia semanal de volqueta (1 semana),ING,CON,VOLQUETA,MV,1,75.00,75.00,,,La misma semana no se paga dos veces; importe ficticio
 17,2026-12-28,Recibo de ahorro en ticket térmico,AHO,AUX,AHORRO,AH,1,15.00,15.00,,,"Ticket térmico 8×10 cm solo para AH; hoja y ahorro separados; fecha cambiada al 28-dic (reanudación semana 1), prueba separada del día base"
 18,2026-12-28,Nivelación: vehículo con 45 hojas,ING,AUX,HOJA,HR,3,91.20,273.60,,,No puede comprar semana 1 de 2027 hasta comprar 3 semanas de 2026
 19,2026-12-28,Nivelación: vehículo sin compras en todo el año,ING,AUX,HOJA,HR,52,91.20,4742.40,,,Debe pagar 52 hojas de la gestión anterior antes de comprar la nueva

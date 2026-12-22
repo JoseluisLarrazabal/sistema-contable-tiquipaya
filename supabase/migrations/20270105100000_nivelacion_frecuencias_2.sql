@@ -54,8 +54,9 @@ begin
   return new;
 end $function$;
 
--- El concepto conserva su tarifa: antes de vender, Contabilidad tiene que cargar la tarifa por semana.
-update app.concepto set uso = 'frecuencia_volqueta' where uso = 'frecuencia_anual';
+-- El concepto del pago anual queda sin uso (conserva su tarifa y su historial): con ese precio no se puede vender por semana.
+-- La volqueta se cobra cuando Contabilidad cargue el precio semanal y le asigne el uso «frecuencia_volqueta».
+update app.concepto set uso = null where uso = 'frecuencia_anual';
 alter table app.concepto add constraint concepto_uso_valor
   check (uso in ('hoja', 'ahorro', 'nivelacion', 'frecuencia_semanal', 'frecuencia_volqueta', 'deuda_entrada', 'deuda_salida'));
 alter table app.concepto add constraint concepto_uso_naturaleza check (uso is null
@@ -409,25 +410,31 @@ $function$;
 revoke execute on function app.hojas_debidas(uuid, uuid, int, int) from public, anon, authenticated;
 
 -- Vuelta de una inactividad total: quien no compró ninguna semana en p_gestion - 1 (previas incluidas; nivelarla no cuenta) paga también las
--- semanas de p_gestion anteriores a la semana en que vuelve (la de su primera venta vigente en la gestión; sin ventas, la de hoy).
--- Devuelve las que todavía no están pagadas. Anular una la vuelve a exigir en la venta siguiente.
+-- semanas de p_gestion anteriores a la semana en que vuelve, hayan estado o no vigentes su placa o su titularidad (se paga el tiempo sin trabajar).
+-- Vuelve hoy si no tiene ninguna venta vigente en la gestión; si tiene, en la fecha de su primera venta, contando las anuladas: anular la primera
+-- no mueve la vuelta y solo se vuelve a exigir lo anulado. Devuelve las que todavía no están pagadas.
 create function app.semanas_retorno(p_org uuid, p_vehiculo uuid, p_gestion int, p_hoy date)
 returns table (semana int)
 language sql stable set search_path = '' as $function$
-  select s.semana
-  from (select coalesce(min(o.fecha), p_hoy) as d
-        from app.semana_pagada h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
-        where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion) f
-  cross join lateral app.semanas_en_servicio(p_org, p_gestion, p_vehiculo) s
-  where s.lunes < f.d - (extract(isodow from f.d)::int - 1)
-    and not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.semana = s.semana)
+  select s.n
+  from (select case when exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion)
+                    then (select min(o.fecha)
+                          from (select h.operacion_id from app.kardex_hoja h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion
+                                union all
+                                select c.operacion_id from app.kardex_cobro c
+                                where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.semana is not null) m
+                          join app.operacion o on o.org_id = p_org and o.id = m.operacion_id)
+                    else p_hoy end as d) f
+  cross join generate_series(1, 52) s(n)
+  where app.lunes_de(p_org, p_gestion, s.n) < f.d - (extract(isodow from f.d)::int - 1)
+    and not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.semana = s.n)
     -- exento (también el incorporado después) y sin datos no entran
     and exists (select 1 from app.faltante_hojas_a(p_org, p_vehiculo, p_gestion - 1) g where not g.exento and g.estado <> 'sin_datos' and g.base = 0)
     -- Con semanas de p_gestion del sistema anterior, niveladas o pagadas por año no se sabe cuáles son: no se exige ninguna.
     and not exists (select 1 from app.hoja_previa hp where hp.org_id = p_org and hp.vehiculo_id = p_vehiculo and hp.gestion = p_gestion and (hp.exento or hp.hojas > 0))
     and not exists (select 1 from app.kardex_cobro c where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.anulada_por is null and c.semana is null
                     and (c.gestion = p_gestion or (c.gestion = p_gestion - 1 and c.tipo = 'frecuencia_anual')))
-  order by s.semana
+  order by s.n
 $function$;
 revoke execute on function app.semanas_retorno(uuid, uuid, int, date) from public, anon, authenticated;
 

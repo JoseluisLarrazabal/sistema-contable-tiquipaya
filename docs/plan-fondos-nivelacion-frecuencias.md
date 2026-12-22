@@ -1,5 +1,7 @@
 # Plan: reparto por fondo, nivelación y frecuencias
 
+> **Frecuencias y nivelación superadas el 21-dic:** ya no hay pago anual de volqueta; todas las modalidades pagan por semana. Vale [`plan-nivelacion-frecuencias-2.md`](plan-nivelacion-frecuencias-2.md).
+
 | | |
 |---|---|
 | Fecha | 18-dic-2026 |

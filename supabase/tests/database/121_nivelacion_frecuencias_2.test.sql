@@ -1,7 +1,7 @@
 -- KAR-03, AUX-02 (docs/plan-nivelacion-frecuencias-2.md): todas las gestiones, un recibo por varias semanas y la misma regla para todas las
 -- modalidades. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(150);
+select plan(172);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -361,6 +361,71 @@ select is(pg_temp.exig(x.k), '0', x.n) from (values ('run', 'compró una semana 
   ('rpg', 'con semanas de 2027 del sistema anterior: no se sabe cuáles, no se exige')) x (k, n);
 select lives_ok($$select pg_temp.niv(730, 'run', 2026, 4230), pg_temp.vuelve(731, 'run', '{27}')$$, 'con una semana en 2026 solo completa las 48 y compra la 27');
 select lives_ok($$select pg_temp.vuelve(732, 'rex', '{27}'), pg_temp.vuelve(733, 'rnu', '{27}')$$, 'exento e incorporado compran solo la 27');
+
+-- La semana exigida no depende de la vigencia de placa o titular: se paga todo el tiempo sin trabajar (semana 23 = 1-jun-2027).
+select set_config('test.hoy', '2027-06-01', true);
+select pg_temp.adm();
+insert into ids select x.k, public.registrar_vehiculo(upper(x.k), x.modalidad, null, x.placa, (select v from ids where k = 'juan'), x.desde)
+from (values ('ri', 'hoja_ruta', '6011RET', date '2027-06-01'), ('rba', 'volqueta', '6012RET', date '2020-01-01'), ('rne', 'radio_movil', '6013RET', date '2027-06-01')) x (k, modalidad, placa, desde);
+update app.vehiculo set created_at = '2027-06-01' where codigo in ('RI', 'RNE');
+update app.vehiculo set created_at = '2026-01-15' where codigo = 'RBA';
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v(x), 2026, 0, false, null) from unnest(array['ri', 'rba']) x;
+select public.dar_baja_vehiculo(pg_temp.v('rba'), '2026-01-31', 'Sale de servicio');
+select public.reactivar_vehiculo(pg_temp.v('rba'), '6012RET', pg_temp.v('juan'), '2027-06-01', 'Vuelve');
+select pg_temp.aux();
+select is(pg_temp.exig(x), '22 1 22', x || ': inactivo en 2026 y en alta recién hoy, exige las 22 de 2027') from unnest(array['ri', 'rba']) x;
+select is(pg_temp.exig('rne'), '0', 'vehículo de verdad nuevo (registrado después de 2026, sin previas): no se le exige nada');
+select lives_ok($$select pg_temp.niv(740, 'ri', 2026, 4680), pg_temp.niv(741, 'rba', 2026, 3120)$$, 'nivelan 2026');
+select matches(pg_temp.err($$select pg_temp.vuelve(742, 'ri', '{23}')$$), 'faltan 22, desde la semana 1\)', 'registrado el día que vuelve: el cobro exige lo mismo que la pantalla');
+select matches(pg_temp.err($$select pg_temp.vuelve(743, 'rba', '{23}')$$), 'faltan 22, desde la semana 1\)', 'baja y reactivación: igual');
+select lives_ok($$select pg_temp.vuelve(742, 'ri', array(select generate_series(1, 23))), pg_temp.vuelve(743, 'rba', array(select generate_series(1, 23)))$$,
+  'las semanas anteriores a la placa se venden');
+select lives_ok($$select pg_temp.vuelve(744, 'rne', '{23}')$$, 'el nuevo compra solo la de hoy');
+
+-- Anular la primera venta no mueve la semana de vuelta: solo se vuelve a exigir lo anulado.
+select pg_temp.adm();
+insert into ids select x.k, public.registrar_vehiculo(upper(x.k), x.modalidad, null, x.placa, (select v from ids where k = 'juan'), date '2020-01-01')
+from (values ('ran', 'hoja_ruta', '6021RET'), ('rar', 'radio_movil', '6022RET'), ('rvn', 'hoja_ruta', '6023RET')) x (k, modalidad, placa);
+update app.vehiculo set created_at = '2026-01-15' where codigo in ('RAN', 'RAR', 'RVN');
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v(x), 2026, 0, false, null) from unnest(array['ran', 'rar', 'rvn']) x;
+select set_config('test.hoy', '2027-01-12', true); -- semana 3
+select pg_temp.aux();
+select lives_ok($$select pg_temp.niv(750, 'ran', 2026, 4680), pg_temp.niv(751, 'rar', 2026, 2600), pg_temp.niv(752, 'rvn', 2026, 4680)$$, 'los tres nivelan en enero');
+select is(pg_temp.exig(x), '2 1 2', x || ': vuelve en la semana 3, se le exigen 2') from unnest(array['ran', 'rar']) x;
+select lives_ok($$select pg_temp.vuelve(753, 'ran', '{1,2,3}'), pg_temp.vuelve(754, 'rar', '{1,2,3}'), pg_temp.vuelve(755, 'rvn', '{1,2,3}')$$, 'pagan de la 1 a la 3');
+select set_config('test.hoy', '2027-06-01', true);
+select lives_ok($$select pg_temp.vuelve(756, 'ran', '{23}'), pg_temp.vuelve(757, 'rar', '{23}')$$, 'en junio pagan la 23');
+select pg_temp.adm();
+select lives_ok($$select app.anular_operacion(h.operacion_id, current_setting('test.hoy')::date, 'prueba') from app.kardex_hoja h
+  where h.vehiculo_id in (pg_temp.v('ran'), pg_temp.v('rvn')) and h.gestion = 2027 and h.semana <= 3 and h.anulada_por is null$$, 'se anulan las hojas de enero');
+select lives_ok($$select pg_temp.anular(754), pg_temp.flush()$$, 'y el recibo de enero del radiomóvil');
+select pg_temp.aux();
+select is(pg_temp.exig(x), '2 1 2', x || ': con una venta viva posterior se exigen solo las 2 de antes, no 21') from unnest(array['ran', 'rar']) x;
+select is(pg_temp.exig('rvn'), '22 1 22', 'vender y anular en enero, sin nada vivo, no evita pagar de la 1 a la 22');
+
+-- El concepto del pago anual no pasa a cobrarse por semana: se ejecuta la sentencia de la migración sobre un concepto con ese uso.
+select pg_temp.adm();
+alter table app.concepto drop constraint concepto_uso_valor, drop constraint concepto_uso_naturaleza;
+alter table app.concepto disable trigger user;
+update app.concepto set uso = 'frecuencia_anual' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'FRVOL';
+do $$
+declare v text;
+begin
+  select x into strict v from supabase_migrations.schema_migrations m, unnest(m.statements) x
+  where m.version = '20270105100000' and x ~ 'where uso = ''frecuencia_anual''';
+  execute v;
+end $$;
+alter table app.concepto enable trigger user;
+select is((select concat_ws(' ', coalesce(k.uso, 'sin uso'), (select count(*) from app.tarifa t where t.concepto_id = k.id))
+  from app.concepto k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.codigo = 'FRVOL'), 'sin uso 1', 'queda sin uso, con su tarifa e historial');
+select pg_temp.aux();
+select is(public.cobro_vehiculo(pg_temp.v('rv')) ->> 'motivo', 'falta configurar el concepto', 'la ventanilla de una volqueta queda bloqueada');
+select matches(pg_temp.err($$select public.cobrar_frecuencias(pg_temp.k(760), pg_temp.v('rv'), array[pg_temp.lun(23)], 60)$$),
+  '^P0001: falta configurar el concepto de la frecuencia de volquetas', 'y el cobro también, con mensaje claro');
+select pg_temp.adm();
+select is((select concat_ws(' ', e.ok, e.aviso) from public.estado_configuracion() e where e.clave = 'uso_frecuencia_volqueta'), 't t', 'configuración lo muestra pendiente');
 
 select * from finish();
 rollback;

@@ -35,7 +35,7 @@ Confirmado con la contadora por Anett y precisado por el CTO el 21-dic: «para t
 1. Hoja de ruta, camioneta, radiomóvil y **volqueta** pagan **por semana**, con el mismo calendario de 52 semanas, el mismo mínimo (48, o 52 si no pagó ninguna), la misma nivelación, el mismo bloqueo de la primera semana de una gestión nueva y las mismas reglas del Canastón. Un solo cálculo de faltante, con los mismos parámetros.
 2. Solo cambian el **concepto y su tarifa** (la volqueta tiene la suya) y el **recibo**: la hoja de ruta, uno por semana en su formulario; las frecuencias, uno solo por las N semanas (parte B).
 3. **Nivelar una frecuencia** cobra el faltante con el concepto y la tarifa de esa frecuencia. Es una línea con gestión y cantidad, sin semana. No hace falta un concepto de nivelación por modalidad; el de las hojas sigue como está.
-4. El **pago anual desaparece**: el uso `frecuencia_anual` pasa a ser el de la frecuencia semanal de volquetas, y se quita `cobrar_frecuencia_anual`. Quien no pagó sus semanas las paga juntas al nivelar. Pagar por adelantado llega hasta la semana siguiente a la actual, igual que en las demás modalidades. Producción está vacía: no hay pagos anuales que convertir.
+4. El **pago anual desaparece**: el concepto que tenía el uso `frecuencia_anual` queda **sin uso** (conserva su tarifa y su historial), para no vender semanas al precio de un año, y se quita `cobrar_frecuencia_anual`. La volqueta no se puede cobrar hasta que Contabilidad cargue el precio semanal y asigne el uso `frecuencia_volqueta`. Quien no pagó sus semanas las paga juntas al nivelar. Pagar por adelantado llega hasta la semana siguiente a la actual, igual que en las demás modalidades. Producción está vacía: no hay pagos anuales que convertir.
 5. **Hojas previas** pasa a ser «semanas previas» para todas las modalidades. Sin ese dato de la gestión anterior, la primera venta se bloquea, igual que con las hojas.
 6. Taxis y minibuses siguen sin cobro hasta conocer su régimen.
 
@@ -48,12 +48,12 @@ Confirmado con la contadora por Anett y precisado por el CTO el 21-dic: «para t
 Decidido por el CEO el 21-dic: un año y medio sin trabajar son **52 + 26 = 78 semanas** («¿por qué no pagaría las 26?»). La contadora había dicho el 17-dic que solo se nivela la gestión anterior; se le confirma el 22-dic.
 
 1. Quien no compró **ninguna** semana en G−1 paga, para volver, la nivelación de G−1 (52) y las semanas de G ya transcurridas (`app.semanas_retorno`). Quien compró alguna solo completa 48.
-2. «Ya transcurridas» son las anteriores a la semana en que vuelve: la de su primera venta vigente en G o, si no tiene, la de hoy.
+2. «Ya transcurridas» son las semanas 1 a 52 de G anteriores a la semana en que vuelve, **aunque su placa o su titularidad no estuvieran vigentes** (se paga todo el tiempo sin trabajar). Vuelve hoy si no tiene ninguna venta vigente en G; si tiene alguna, en la fecha de su primera venta de G, contando las anuladas. Un vehículo de verdad nuevo (exento, o registrado después de terminar G−1) no debe nada.
 3. Son ventas normales de G: tienen su número de semana y cuentan para las 48 de G. En hoja de ruta sale una hoja y un recibo por semana; en frecuencias, un solo recibo.
 4. La base rechaza el cobro que omita alguna. La ventanilla las muestra elegidas y no deja quitarlas.
 5. No se exige ninguna si G tiene semanas previas cargadas, exención o nivelación: no se sabe cuáles son las que faltan.
-6. Si se anula una de esas semanas, el cobro siguiente la vuelve a exigir.
-7. Un vehículo dado de alta a mitad de G−1 y sin ninguna semana sí entra en la regla. Las altas a mitad de gestión siguen pendientes (SIS-113).
+6. Si se anula una de esas semanas, el cobro siguiente la vuelve a exigir; anular la primera venta no mueve la semana de vuelta. Sin ninguna venta vigente en G, se exige todo lo transcurrido hasta hoy.
+7. Un vehículo dado de alta a mitad de G−1 y sin ninguna semana sí entra en la regla. La **baja formal también paga** el tiempo fuera mientras la contadora no diga otra cosa. Las altas y bajas a mitad de gestión siguen pendientes (SIS-113).
 
 **Alcance en 2027:** puede afectar desde enero a los vehículos con 0 semanas en 2026.
 

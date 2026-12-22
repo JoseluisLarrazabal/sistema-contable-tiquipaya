@@ -12,7 +12,7 @@ La UAT se ejecuta sobre el entorno de pruebas con datos ficticios de DEMO-01. Ca
 ## Orden de prioridad (P0 del 28-dic)
 
 1. Venta de hojas de ruta.
-2. Venta de frecuencias (radiomóvil semanal y volqueta anual).
+2. Venta de frecuencias (radiomóvil y volqueta, por semana).
 3. Egresos.
 4. Pagos.
 5. Ahorro y ticket térmico.
@@ -41,4 +41,4 @@ No disponibles todavía: ticket térmico 80 mm, usuario y origen en el recibo, v
 
 ## Casos mínimos
 
-Ver `matriz-uat.csv`. Incluye los casos de la entrega 01 y de la sección 07 de la entrega 02: hoja del 28-dic, primer asiento de 2027, cobro parcial de CxC, interés mensual de préstamo, frecuencia anual de volqueta, recibo de ahorro en térmica (80 mm, Epson EcoTank L3310 por red), ahorro independiente del reporte general, nivelación que bloquea, precios e impresión por lotes.
+Ver `matriz-uat.csv`. Incluye los casos de la entrega 01 y de la sección 07 de la entrega 02: hoja del 28-dic, primer asiento de 2027, cobro parcial de CxC, interés mensual de préstamo, frecuencia semanal de volqueta, recibo de ahorro en térmica (80 mm, Epson EcoTank L3310 por red), ahorro independiente del reporte general, nivelación que bloquea, precios e impresión por lotes.
