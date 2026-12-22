@@ -4,7 +4,7 @@
 #  (a) doble envío con la misma clave: una sola carga y la misma respuesta
 #  (b) dos cargas del mismo saldo a la vez: entra una sola
 #  (c) carga contra precierre_dia, en los dos órdenes: uno espera al otro, sin deadlock
-#  (d) carga contra un cobro, en los dos órdenes: pasan los dos, sin deadlock ni números repetidos
+#  (d) carga contra un cobro, en los dos órdenes, sin deadlock ni números repetidos; con el cobro primero la carga ya revisada se rechaza
 #  (e) dos anulaciones a la vez: pasa una
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
@@ -92,7 +92,8 @@ HOY=$(q -c "select app.hoy('$ORG')")
 como() { echo "begin; set local role authenticated; $(jwt $1) $2 select pg_sleep(${3:-0}); commit;"; }
 filas_caja='[{"fila":2,"tipo":"caja","codigo":"ING","debe":"100"},{"fila":3,"tipo":"deuda","codigo":"15","persona":"S-001","debe":"20"}]'
 # cargar <clave> <filas> [pausa]
-cargar() { como $CON "select public.registrar_apertura('$1', jsonb_build_object('fecha','$HOY','puente','31','filas','$2'::jsonb))::text;" "${3:-0}"; }
+# La revisión se toma en la misma sentencia, antes de los candados de registrar (como la pantalla, que revisa y después registra).
+cargar() { como $CON "select public.registrar_apertura('$1', x.d, public.revisar_apertura(x.d) ->> 'revision')::text from (select jsonb_build_object('fecha','$HOY','puente','31','filas','$2'::jsonb) as d) x;" "${3:-0}"; }
 cargas() { q -c "select count(*) from app.apertura a where a.org_id = '$ORG' and not exists (select 1 from app.apertura_anulacion x where x.apertura_id = a.id)"; }
 anular() { como $ADM "select public.anular_apertura('$1', 'prueba de concurrencia')::text;" "${2:-0}"; }
 ultima() { q -c "select a.id from app.apertura a where a.org_id = '$ORG' and not exists (select 1 from app.apertura_anulacion x where x.apertura_id = a.id)"; }
@@ -138,14 +139,16 @@ esperar_sleep "d-op"
 sesion d2 "$(cargar d-carga "$filas_caja")"
 esperar_bloqueo "registrar_apertura" && ok "(d1) la carga espera la caja del cobro" || fallo "(d1) la carga no esperó"
 wait
-comprobar "(d1) cobro primero: pasan los dos" "ok ok" "$(dos d)"
+comprobar "(d1) cobro primero: responden los dos" "ok ok" "$(dos d)"
+grep -q 'cambiaron desde la revisión' "$OUT/d2.out" && ok "(d1) la revisión se recalcula con la caja tomada" || fallo "(d1) respuesta inesperada: $(cat "$OUT/d2.out")"
+comprobar "(d1) no quedó carga" 0 "$(cargas)"
 sin_deadlock "(d1)" d
-deshacer
 sesion f1 "$(cargar f-carga "$filas_caja" 3)"
 esperar_sleep "f-carga"
 sesion f2 "$(cobro f-op)"
 wait
 comprobar "(d2) carga primero: pasan los dos" "ok ok" "$(dos f)"
+comprobar "(d2) la carga quedó" 1 "$(cargas)"
 sin_deadlock "(d2)" f
 comprobar "(d) los números de asiento no se repiten" 0 "$(q -c "select count(*) from (select 1 from app.asiento where org_id='$ORG' group by extract(year from fecha), numero having count(*) > 1) x")"
 deshacer

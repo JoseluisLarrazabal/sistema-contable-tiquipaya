@@ -3,16 +3,21 @@ import { CsvInvalido, leerCsv } from "./csv.ts";
 // Convierte el CSV de saldos a las filas de revisar_apertura y registrar_apertura. Solo cambia la forma (columnas, importes y fechas como los
 // escribe Excel); las reglas de cada fila las decide la base, con el número de fila de la hoja.
 export const MAX_BYTES = 200 * 1024;
-export const MAX_FILAS = 500; // el mismo tope que app.apertura_validar
+export const MAX_FILAS = 200; // el mismo tope que app.apertura_validar
 const MAX_CELDA = 200;
 
 export const COLUMNAS = ["tipo", "codigo", "persona", "debe", "haber", "dolares", "vencimiento", "detalle"] as const;
 export type FilaApertura = { fila: number } & Partial<Record<(typeof COLUMNAS)[number], string>>;
 export type LecturaApertura = { filas: FilaApertura[]; errores: string[] };
 
+const IMPORTES: readonly string[] = ["debe", "haber", "dolares"];
+const PUNTO_DECIMAL = /^(\d+|\d{1,3}(,\d{3})+)\.\d{1,2}$/; // «1234.5», «1,234.50»
+// Con un solo punto y tres cifras no se sabe si es de miles o decimal. Lo que empieza en «0.» no es de miles.
+export const ambiguo = (v: string) => /^[1-9]\d{0,2}\.\d{3}$/.test(v);
+
 // «1.234,50», «1,234.50», «1234,5» y «1234.50» → «1234.50». Lo demás pasa como está y la base dice qué fila está mal.
 export function importeDeHoja(v: string): string {
-  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(v)) return v.replaceAll(".", "").replace(",", ".");
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d{1,2})?$/.test(v)) return v.replaceAll(".", "").replace(",", ".");
   if (/^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(v)) return v.replaceAll(",", "");
   return /^\d+,\d{1,2}$/.test(v) ? v.replace(",", ".") : v;
 }
@@ -47,6 +52,8 @@ export function leerApertura(texto: string): LecturaApertura {
   }
 
   const filas: FilaApertura[] = [], errores: string[] = [];
+  // El formato de los importes es del archivo entero: si usa punto decimal, «123.456» deja de leerse como miles.
+  const conPunto = reg.slice(1).some((r) => r.some((c, i) => IMPORTES.includes(cab[i]) && PUNTO_DECIMAL.test(c.trim())));
   for (let k = 1; k < reg.length; k++) {
     const celdas = reg[k].map((c) => c.trim());
     if (celdas.every((c) => c === "")) continue; // Excel arrastra filas vacías
@@ -60,7 +67,8 @@ export function leerApertura(texto: string): LecturaApertura {
       if (v.length > MAX_CELDA) errores.push(`Fila ${n}: ${col} es demasiado largo (máximo ${MAX_CELDA} caracteres).`);
       // Un texto que empieza así se ejecuta como fórmula si se reabre exportado en Excel.
       else if (col === "detalle" && /^[=+\-@]/.test(v)) errores.push(`Fila ${n}: el detalle no puede empezar con = + - @. Quita ese símbolo.`);
-      else fila[col] = col === "debe" || col === "haber" || col === "dolares" ? importeDeHoja(v) : col === "vencimiento" ? fechaDeHoja(v) : v;
+      else if (IMPORTES.includes(col) && conPunto && ambiguo(v)) errores.push(`Fila ${n}: ${col} «${v}» es ambiguo porque el archivo usa punto decimal. Escríbelo sin separador de miles.`);
+      else fila[col] = IMPORTES.includes(col) ? importeDeHoja(v) : col === "vencimiento" ? fechaDeHoja(v) : v;
     });
     filas.push(fila);
   }

@@ -110,7 +110,8 @@ revoke execute on function app.asiento_apertura() from public, anon, authenticat
 create trigger apertura_guardia before insert on app.asiento for each row when (new.revierte_a is not null) execute function app.asiento_apertura();
 
 -- ============================================================ cambios puntuales en funciones vigentes
-create function pg_temp.parchar(p_funcion regprocedure, p_antes text, p_despues text) returns void language plpgsql as $$
+-- El CLI aplica todas las migraciones en una sesión: otra puede tener un parchar con esta firma, así que se reemplaza y se borra al final.
+create or replace function pg_temp.parchar(p_funcion regprocedure, p_antes text, p_despues text) returns void language plpgsql as $$
 declare
   v_def text := pg_get_functiondef(p_funcion);
 begin
@@ -128,6 +129,22 @@ select pg_temp.parchar('app.operacion_tesoreria()',
   'if new.caja_destino_id is null then',
   'if new.caja_destino_id is null and new.origen is distinct from ''apertura''
        and not exists (select 1 from app.operacion o where o.org_id = new.org_id and o.id = new.revierte_a and o.origen = ''apertura'') then');
+
+-- Los saldos de apertura no son ingresos: salen en su renglón y, como las deudas, no suman al total.
+select pg_temp.parchar('app.filas_ingresos(uuid, date, date)',
+  'select case when exists (select 1 from app.obligacion_movimiento m',
+  'select case when o.serie = ''AP'' then ''apertura'' when exists (select 1 from app.obligacion_movimiento m');
+select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)',
+  'else ''Otras entradas'' end', 'when ''apertura'' then ''Saldos de apertura'' else ''Otras entradas'' end');
+select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)', 'when ''otras'' then 3 else 4 end', 'when ''otras'' then 3 when ''deudas'' then 4 else 5 end');
+select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)', 'sum(g.cantidad) from g where g.grupo <> ''deudas''', 'sum(g.cantidad) from g where g.grupo not in (''deudas'', ''apertura'')');
+select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)', 'sum(g.bs) from g where g.grupo <> ''deudas''', 'sum(g.bs) from g where g.grupo not in (''deudas'', ''apertura'')');
+select pg_temp.parchar('app.ingresos_json(uuid, date, date, boolean)', 'sum(g.usd) from g where g.grupo <> ''deudas''', 'sum(g.usd) from g where g.grupo not in (''deudas'', ''apertura'')');
+-- Una operación de la carga no se anula sola.
+select pg_temp.parchar('public.recibos_anulables(uuid, uuid)', 'not x.anulado and not x.sin_asiento', 'o.serie <> ''AP'' and not x.anulado and not x.sin_asiento');
+select pg_temp.parchar('public.recibos_anulables(uuid, uuid)', 'case when x.anulado then ''Ya está anulado.''',
+  'case when x.anulado then ''Ya está anulado.''
+              when o.serie = ''AP'' then ''Es un saldo de apertura: se anula la carga completa.''');
 
 -- ============================================================ validación (la misma para revisar y para registrar)
 -- Importe del archivo: texto con punto decimal. Vacío o cero = no hay importe en esa columna.
@@ -147,14 +164,38 @@ begin
 end $$;
 revoke execute on function app.apertura_monto(text, text) from public, anon, authenticated;
 
+-- La puente: patrimonio en bolivianos, de último nivel, sin auxiliar y sin otro uso reservado, en el plan dado.
+create function app.apertura_puente_sirve(p_org uuid, p_plan uuid, p_codigo text) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = p_codigo and c.clase = 'patrimonio'
+                 and c.imputable and c.activa and not c.requiere_auxiliar and c.moneda = 'BOB')
+     and app.cuenta_reservada(p_org, p_codigo) is null
+$$;
+revoke execute on function app.apertura_puente_sirve(uuid, uuid, text) from public, anon, authenticated;
+
+-- Un conteo sin cerrar o un ajuste preparado y sin autorizar: si la carga entra antes, la diferencia se contaría dos veces.
+create function app.apertura_arqueo_pendiente(p_org uuid, p_caja uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from app.arqueo_conteo c where c.org_id = p_org and c.caja_id = p_caja
+      and not exists (select 1 from app.arqueo_conteo x where x.org_id = c.org_id and x.caja_id = c.caja_id and x.n > c.n)
+      and not exists (select 1 from app.precierre_fin f where f.org_id = c.org_id and f.precierre_id = c.precierre_id and f.tipo = 'reapertura')
+      and (not exists (select 1 from app.arqueo a where a.org_id = c.org_id and a.conteo_id = c.id)
+           or exists (select 1 from app.arqueo_ajuste j where j.org_id = c.org_id and j.conteo_id = c.id
+                      and not exists (select 1 from app.arqueo_ajuste_hecho h where h.org_id = j.org_id and h.ajuste_id = j.id))))
+$$;
+revoke execute on function app.apertura_arqueo_pendiente(uuid, uuid) from public, anon, authenticated;
+
 -- p_datos: {fecha, puente, filas: [{fila, tipo, codigo, persona, debe, haber, dolares, vencimiento, detalle}]}, todo texto salvo fila.
 -- Devuelve {errores: [{fila, mensaje}] (fila null = de toda la carga), filas: [resueltas], debe, haber}. No escribe nada.
 create function app.apertura_validar(p_org uuid, p_datos jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
-  -- 500: anular una carga de 500 ahorros tarda 3,4 s medidos (800, 6,1 s) y la API corta a los 8 s.
-  v_max constant int := 500;
+  -- 200: cada fila de caja o ahorro es una operación con su asiento; anular 500 tardó 3,4 s y la API corta a los 8 s.
+  v_max constant int := 200;
   v_err jsonb[] := '{}'::jsonb[];
   v_res jsonb[] := '{}'::jsonb[];
   v_debe_t numeric := 0;
@@ -216,21 +257,25 @@ begin
       get stacked diagnostics v_msg = message_text;
       v_err := v_err || jsonb_build_object('fila', null, 'mensaje', v_msg);
     end;
-    v_msg := app.rechazo_cierre(p_org, v_fecha);
-    if v_msg is not null then
-      v_err := v_err || jsonb_build_object('fila', null, 'mensaje', v_msg);
+    -- El cierre del día protege las cajas: una carga que no mueve dinero no lo toca.
+    if exists (select 1 from jsonb_array_elements(p_datos -> 'filas') x where lower(btrim(x ->> 'tipo')) in ('caja', 'ahorro')) then
+      v_msg := app.rechazo_cierre(p_org, v_fecha);
+      if v_msg is not null then
+        v_err := v_err || jsonb_build_object('fila', null, 'mensaje', v_msg);
+      end if;
     end if;
   end if;
 
-  select * into v_c from app.cuenta c where c.org_id = p_org and c.plan_id = v_plan and c.codigo = v_puente;
-  if not found or v_c.clase <> 'patrimonio' or not v_c.imputable or not v_c.activa or v_c.requiere_auxiliar or v_c.moneda <> 'BOB'
-     or app.cuenta_reservada(p_org, v_puente) is not null then
-    v_err := v_err || jsonb_build_object('fila', null, 'mensaje',
-      'Elige la cuenta puente: una cuenta de patrimonio en bolivianos, de último nivel y sin auxiliar.');
-  end if;
   select a.puente_codigo, a.fecha into v_otra from app.apertura a
   where a.org_id = p_org and not exists (select 1 from app.apertura_anulacion x where x.org_id = a.org_id and x.apertura_id = a.id) limit 1;
-  if found and v_otra.puente_codigo <> v_puente then
+  if v_otra.puente_codigo is not null and not app.apertura_puente_sirve(p_org, v_plan, v_otra.puente_codigo) then
+    v_err := v_err || jsonb_build_object('fila', null, 'mensaje',
+      format('La cuenta puente %s, fijada por la carga del %s, ya no sirve en el plan vigente al %s: con un cambio de plan entre cargas no se puede seguir cargando. Lo que falte se registra con asientos manuales.',
+        v_otra.puente_codigo, to_char(v_otra.fecha, 'DD/MM/YYYY'), to_char(v_fecha, 'DD/MM/YYYY')));
+  elsif not app.apertura_puente_sirve(p_org, v_plan, v_puente) then
+    v_err := v_err || jsonb_build_object('fila', null, 'mensaje',
+      'Elige la cuenta puente: una cuenta de patrimonio en bolivianos, de último nivel y sin auxiliar.');
+  elsif v_otra.puente_codigo <> v_puente then
     v_err := v_err || jsonb_build_object('fila', null, 'mensaje',
       format('La cuenta puente es la %s (la fijó la carga del %s).', v_otra.puente_codigo, to_char(v_otra.fecha, 'DD/MM/YYYY')));
   end if;
@@ -364,11 +409,12 @@ begin
         if v_cod = v_puente then
           raise exception 'la cuenta puente no se carga: es la contrapartida de todo lo demás' using errcode = 'P0001';
         end if;
-        case app.cuenta_reservada(p_org, v_cod)
+        case coalesce(app.cuenta_reservada(p_org, v_cod), '')
           when 'caja' then raise exception 'la cuenta % es de caja o banco: usa una fila «caja» con el código de la caja', v_cod using errcode = 'P0001';
           when 'deuda' then raise exception 'la cuenta % lleva deudas: usa una fila «deuda»', v_cod using errcode = 'P0001';
           when 'ahorro' then raise exception 'la cuenta % es del ahorro: usa una fila «ahorro» por socio', v_cod using errcode = 'P0001';
-          else null;
+          when '' then null;
+          else raise exception 'la cuenta % está reservada: su saldo se carga desde su propia pantalla', v_cod using errcode = 'P0001';
         end case;
         if not v_c.imputable or not v_c.activa then
           raise exception 'la cuenta % no recibe saldos: usa una cuenta activa de último nivel', v_cod using errcode = 'P0001';
@@ -394,6 +440,10 @@ begin
 
       -- La cuenta de la caja también tiene que servir en el plan vigente.
       if v_k.id is not null then
+        if app.apertura_arqueo_pendiente(p_org, v_k.id) then
+          raise exception 'la caja % tiene un arqueo o un ajuste sin terminar: ciérralo o autorízalo antes de cargar su saldo', v_k.codigo
+            using errcode = 'P0001';
+        end if;
         select * into v_cc from app.cuenta c where c.org_id = p_org and c.plan_id = v_plan and c.codigo = v_k.cuenta_codigo;
         if not found or not v_cc.imputable or not v_cc.activa or v_cc.requiere_auxiliar or v_cc.moneda <> v_k.moneda then
           raise exception 'la cuenta % de la caja % no sirve en el plan vigente', v_k.cuenta_codigo, v_k.codigo using errcode = 'P0001';
@@ -457,6 +507,39 @@ as $$
 $$;
 revoke execute on function app.apertura_puente_saldo(uuid, text) from public, anon, authenticated;
 
+-- Lo que hay que ver antes de confirmar y la huella de eso y de los datos. registrar la recalcula con los candados tomados.
+create function app.apertura_revision(p_org uuid, p_datos jsonb, p_validado jsonb) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  with f as (select x from jsonb_array_elements(p_validado -> 'filas') x),
+  c as (  -- cajas y bancos que reciben saldo y ya tenían movimientos
+    select coalesce(jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'moneda', k.moneda, 'saldo', s.saldo,
+             'resultante', s.saldo + t.entra) order by k.codigo), '[]') as j
+    from (select (x ->> 'caja_id')::uuid as id, sum(coalesce((x ->> 'usd')::numeric, (x ->> 'bs')::numeric)) as entra
+          from f where x ->> 'caja_id' is not null group by 1) t
+    join app.caja k on k.org_id = p_org and k.id = t.id
+    cross join lateral (select app.caja_saldo(p_org, k.id) as saldo) s
+    where exists (select 1 from app.caja_movimiento m where m.org_id = p_org and m.caja_id = k.id)),
+  u as (  -- cuentas con persona que no están marcadas como de deudas
+    select coalesce(jsonb_agg(jsonb_build_object('codigo', c.codigo, 'nombre', c.nombre) order by c.codigo), '[]') as j
+    from app.cuenta c where c.org_id = p_org
+      and c.id in (select (x ->> 'cuenta_id')::uuid from f where x ->> 'tipo' = 'cuenta' and x ->> 'persona_id' is not null)),
+  a as (  -- un arqueo cerrado con diferencia sin ajustar: ajustarlo después contaría el saldo dos veces
+    select coalesce(jsonb_agg(jsonb_build_object('codigo', k.codigo, 'moneda', k.moneda, 'diferencia', n.diferencia) order by k.codigo), '[]') as j
+    from app.caja k
+    cross join lateral (select c.id, c.diferencia from app.arqueo_conteo c where c.org_id = k.org_id and c.caja_id = k.id order by c.n desc limit 1) n
+    where k.org_id = p_org and n.diferencia <> 0 and k.id in (select (x ->> 'caja_id')::uuid from f where x ->> 'caja_id' is not null)
+      and not exists (select 1 from app.arqueo_ajuste j where j.org_id = p_org and j.conteo_id = n.id)),
+  r as (select jsonb_build_object('cajas', c.j, 'cuentas', u.j, 'arqueos', a.j) as avisos,
+          app.apertura_puente_saldo(p_org, btrim(p_datos ->> 'puente')) + (p_validado ->> 'debe')::numeric - (p_validado ->> 'haber')::numeric as queda
+        from c, u, a)
+  select jsonb_build_object('avisos', r.avisos, 'queda', r.queda,
+    'revision', case when jsonb_array_length(p_validado -> 'errores') = 0
+                     then md5(jsonb_build_array(p_datos, p_validado -> 'filas', r.avisos, r.queda)::text) end)
+  from r
+$$;
+revoke execute on function app.apertura_revision(uuid, jsonb, jsonb) from public, anon, authenticated;
+
 -- ============================================================ RPC
 -- Revisa sin escribir. queda = lo que quedaría por cuadrar en la puente después de registrar esta carga.
 create function public.revisar_apertura(p_datos jsonb) returns jsonb
@@ -470,11 +553,11 @@ begin
   v_r := app.apertura_validar(v_org, p_datos);
   return jsonb_build_object('errores', v_r -> 'errores', 'debe', v_r -> 'debe', 'haber', v_r -> 'haber',
     'filas', jsonb_array_length(p_datos -> 'filas'),
-    'queda', app.apertura_puente_saldo(v_org, btrim(p_datos ->> 'puente')) + (v_r ->> 'debe')::numeric - (v_r ->> 'haber')::numeric,
     'por_tipo', (select coalesce(jsonb_agg(t order by t.tipo, t.lado), '[]')
                  from (select x ->> 'tipo' as tipo, x ->> 'lado' as lado, count(*) as filas, sum((x ->> 'bs')::numeric) as bs,
                               coalesce(sum((x ->> 'usd')::numeric), 0) as usd
-                       from jsonb_array_elements(v_r -> 'filas') x group by 1, 2) t));
+                       from jsonb_array_elements(v_r -> 'filas') x group by 1, 2) t))
+    || app.apertura_revision(v_org, p_datos, v_r);
 end $$;
 
 create function app.apertura_json(p_org uuid, p_id uuid) returns jsonb
@@ -488,8 +571,8 @@ as $$
 $$;
 revoke execute on function app.apertura_json(uuid, uuid) from public, anon, authenticated;
 
--- Todo o nada. Con errores devuelve {errores} y no escribe; repetir la clave con los mismos datos devuelve lo registrado.
-create function public.registrar_apertura(p_clave text, p_datos jsonb) returns jsonb
+-- Todo o nada. Con errores, o si lo revisado cambió, devuelve {errores} y no escribe; repetir la clave con los mismos datos devuelve lo registrado.
+create function public.registrar_apertura(p_clave text, p_datos jsonb, p_revision text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -533,15 +616,24 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended('apertura:' || v_org::text, 0));
   perform app.bloquear_plan_compartido(v_org);
+  -- Periodo y cajas antes de validar: la revisión se recalcula sobre saldos que ya nadie puede mover.
+  v_fecha := app.obl_fecha(p_datos -> 'fecha', 'fecha');
+  perform 1 from app.periodo p where p.org_id = v_org and v_fecha between p.fecha_inicio and p.fecha_fin for share;
+  perform 1 from app.caja k where k.org_id = v_org and exists (
+    select 1 from jsonb_array_elements(case when jsonb_typeof(p_datos -> 'filas') = 'array' then p_datos -> 'filas' else '[]' end) x
+    where (lower(btrim(x ->> 'tipo')) = 'caja' and upper(btrim(x ->> 'codigo')) = upper(k.codigo))
+       or (lower(btrim(x ->> 'tipo')) = 'ahorro' and k.tipo = 'ahorro'))
+  order by k.id for update;
   v_r := app.apertura_validar(v_org, p_datos);
   if jsonb_array_length(v_r -> 'errores') > 0 then
     return jsonb_build_object('errores', v_r -> 'errores');
   end if;
-  v_fecha := (p_datos ->> 'fecha')::date;
+  if p_revision is distinct from app.apertura_revision(v_org, p_datos, v_r) ->> 'revision' then
+    return jsonb_build_object('errores', jsonb_build_array(jsonb_build_object('fila', null, 'mensaje',
+      'Los datos cambiaron desde la revisión (saldos de caja, cuentas o lo que queda por cuadrar): revisa el archivo de nuevo.')));
+  end if;
   v_puente := btrim(p_datos ->> 'puente');
   select c.id into v_puente_id from app.cuenta c where c.org_id = v_org and c.plan_id = app.plan_vigente(v_fecha) and c.codigo = v_puente;
-  perform 1 from app.caja k where k.org_id = v_org and k.id in (select (x ->> 'caja_id')::uuid from jsonb_array_elements(v_r -> 'filas') x)
-  order by k.id for update;
 
   insert into app.serie (org_id, codigo, nombre) values (v_org, 'AP', 'Saldos de apertura') on conflict (org_id, codigo) do nothing;
   insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, exige_persona, activo, importe_libre)
@@ -682,10 +774,7 @@ begin
   perform app.bloquear_plan_compartido(v_org);
   v_hoy := app.hoy(v_org);
   perform app.exigir_periodo_abierto(v_org, v_hoy);
-  v_msg := app.rechazo_cierre(v_org, v_hoy);
-  if v_msg is not null then
-    raise exception '%', v_msg using errcode = 'P0001', hint = 'precierre';
-  end if;
+  -- El cierre del día lo exige la propia anulación de cada operación: una carga solo de cuentas no lo toca.
   select * into v_a from app.apertura a where a.org_id = v_org and a.id = p_id;
   if not found then
     raise exception 'Carga no encontrada.' using errcode = 'P0002';
@@ -713,6 +802,34 @@ begin
     raise exception 'No se puede anular: ya hay pagos de %. Anula primero esos pagos.', v_msg using errcode = 'P0001';
   end if;
 
+  -- Lo cargado no se puede sacar si ya se usó. Se mira el libro sin la carga y sin lo anulado (original y reversión):
+  -- el ahorro de cada socio de la carga y, operación por operación desde la carga, el saldo de cada una de sus cajas.
+  select string_agg(p.nombre || ' (' || p.codigo || ')', ', ' order by p.codigo) into v_msg
+  from (select distinct o.caja_id, o.persona_id from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro'
+        where o.org_id = v_org and o.grupo_id = p_id and o.revierte_a is null) c
+  join app.persona p on p.org_id = v_org and p.id = c.persona_id
+  where (select coalesce(sum(m.delta), 0) from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
+         where m.org_id = v_org and m.caja_id = c.caja_id and o.persona_id = c.persona_id and o.grupo_id is distinct from p_id
+           and o.revierte_a is null and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)) < 0;
+  if v_msg is not null then
+    raise exception 'No se puede anular: sin esta carga, % quedaría con ahorro negativo porque ya retiró ese dinero. Anula primero sus retiros y vuelve a anular la carga.', v_msg
+      using errcode = 'P0001';
+  end if;
+  select string_agg(k.codigo, ', ' order by k.codigo) into v_msg
+  from (select o.caja_id, min(o.seq) as desde from app.operacion o where o.org_id = v_org and o.grupo_id = p_id and o.revierte_a is null
+        group by o.caja_id) c
+  join app.caja k on k.org_id = v_org and k.id = c.caja_id
+  where exists (
+    select 1 from (select o.seq, sum(m.delta) over (order by o.seq) as saldo
+                   from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
+                   where m.org_id = v_org and m.caja_id = c.caja_id and o.grupo_id is distinct from p_id
+                     and o.revierte_a is null and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)) t
+    where t.seq > c.desde and t.saldo < 0);
+  if v_msg is not null then
+    raise exception 'No se puede anular: sin esta carga, la caja % habría quedado en negativo porque ese dinero ya se usó. Anula primero lo que salió de ella después de la carga (traspasos, pases a banco, egresos o retiros) y vuelve a anular la carga.', v_msg
+      using errcode = 'P0001';
+  end if;
+
   insert into app.apertura_anulacion (org_id, apertura_id, fecha, motivo) values (v_org, p_id, v_hoy, v_motivo);
   -- shortcut: una operación y un asiento por fila, sin agrupar; el tope de filas de una carga lo mantiene dentro del límite de la API.
   for v_op in select o.id, a.id as asiento_id from app.operacion o join app.asiento a on a.org_id = o.org_id and a.operacion_id = o.id
@@ -726,7 +843,9 @@ begin
   return app.apertura_json(v_org, p_id);
 end $$;
 
-revoke execute on function public.revisar_apertura(jsonb), public.registrar_apertura(text, jsonb), public.apertura_por_clave(text),
+revoke execute on function public.revisar_apertura(jsonb), public.registrar_apertura(text, jsonb, text), public.apertura_por_clave(text),
   public.apertura_estado(), public.anular_apertura(uuid, text) from public, anon;
-grant execute on function public.revisar_apertura(jsonb), public.registrar_apertura(text, jsonb), public.apertura_por_clave(text),
+grant execute on function public.revisar_apertura(jsonb), public.registrar_apertura(text, jsonb, text), public.apertura_por_clave(text),
   public.apertura_estado(), public.anular_apertura(uuid, text) to authenticated;
+
+drop function pg_temp.parchar(regprocedure, text, text);

@@ -13,10 +13,16 @@ import type { RespuestaConsulta, RespuestaDoc } from "../../cuentas/acciones";
 
 // Cada acción se autoriza sola (el proxy no cubre las Server Actions). El archivo se lee aquí; las reglas de cada fila las decide la base.
 
-export type EntradaApertura = { fecha: string; puente: string; archivo: string; csv: string };
+// revision: la huella de lo que la persona vio y confirmó; viaja en los reintentos con la misma clave.
+export type EntradaApertura = { fecha: string; puente: string; archivo: string; csv: string; revision: string };
 export type Carga = { id: string; fecha: string; creado: string; filas: number; debe: number; haber: number; usuario: string | null; anulada: { fecha: string; motivo: string } | null };
 export type EstadoApertura = { hoy: string; plan: boolean; puente: string | null; queda: number | null; puentes: { codigo: string; nombre: string }[]; cargas: Carga[] };
-export type Revision = { errores: string[]; filas: number; debe: number; haber: number; queda: number; por_tipo: { tipo: string; lado: "debe" | "haber"; filas: number; bs: number; usd: number }[] };
+export type Avisos = {
+  cajas: { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo: number; resultante: number }[];
+  cuentas: { codigo: string; nombre: string }[];
+  arqueos: { codigo: string; moneda: "BOB" | "USD"; diferencia: number }[];
+};
+export type Revision = { errores: string[]; filas: number; debe: number; haber: number; queda: number; avisos: Avisos; revision: string | null; por_tipo: { tipo: string; lado: "debe" | "haber"; filas: number; bs: number; usd: number }[] };
 // Lo que responde la base, con los nombres que usa el envío compartido (use-envio.tsx).
 export type DocApertura = Carga & { movimiento_id: string; operacion_id: null; serie: null; numero: null; asiento_numero: null; importe: number; anulado: boolean };
 type ErrorDeFila = { fila: number | null; mensaje: string };
@@ -45,7 +51,7 @@ function preparar(e: EntradaApertura): { ok: true; datos: object } | { ok: false
 export async function revisarApertura(entrada: EntradaApertura): Promise<{ ok: true; revision: Revision } | { ok: false; error: string }> {
   if (!(await autorizado())) return { ok: false, error: SIN_ACCESO };
   const v = preparar(entrada);
-  if (!v.ok) return { ok: true, revision: { errores: v.errores, filas: 0, debe: 0, haber: 0, queda: 0, por_tipo: [] } };
+  if (!v.ok) return { ok: true, revision: { errores: v.errores, filas: 0, debe: 0, haber: 0, queda: 0, avisos: { cajas: [], cuentas: [], arqueos: [] }, revision: null, por_tipo: [] } };
   const { data, error } = await (await crearCliente()).rpc("revisar_apertura", { p_datos: v.datos });
   if (error) {
     const f = fallaDeRpc("revisar_apertura", error);
@@ -61,7 +67,7 @@ export async function registrarApertura(clave: string, entrada: EntradaApertura)
   if (typeof clave !== "string" || !UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   const v = preparar(entrada);
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.errores[0], campo: v.campo };
-  const { data, error } = await (await crearCliente()).rpc("registrar_apertura", { p_clave: clave, p_datos: v.datos });
+  const { data, error } = await (await crearCliente()).rpc("registrar_apertura", { p_clave: clave, p_datos: v.datos, p_revision: String(entrada.revision) });
   if (error) return fallaDeRpc("registrar_apertura", error);
   const errores = (data as { errores?: ErrorDeFila[] }).errores;
   if (errores) return { ok: false, motivo: "negocio", mensaje: `No se registró nada. ${textos(errores)[0]}${errores.length > 1 ? ` (y ${errores.length - 1} más: revisa el archivo).` : ""}` };

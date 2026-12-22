@@ -1,5 +1,5 @@
 begin;
-select plan(124);
+select plan(191);
 
 -- CTB-03: saldos de apertura (docs/plan-apertura.md). Todo ficticio. Las fechas salen de app.hoy().
 
@@ -48,6 +48,7 @@ from app.plan_cuentas p cross join (values
   ('11', 'Caja Bs', 'deudora', 'activo', true, false, 'BOB', true),
   ('12', 'Caja ahorro', 'deudora', 'activo', true, false, 'BOB', true),
   ('13', 'Caja USD', 'deudora', 'activo', true, false, 'USD', true),
+  ('10', 'Caja ahorro USD', 'deudora', 'activo', true, false, 'USD', true),
   ('14', 'Banco Uno', 'deudora', 'activo', true, false, 'BOB', true),
   ('15', 'Por cobrar Bs', 'deudora', 'activo', true, true, 'BOB', true),
   ('16', 'Por cobrar USD', 'deudora', 'activo', true, true, 'USD', true),
@@ -71,6 +72,7 @@ update app.cuenta set rubro_eeff = 'Inventarios' where codigo = '19';
 
 select public.guardar_centro_costo('ADM', 'Administración', '2025-01-01');
 select public.guardar_tipo_cambio(pg_temp.hoy(), 7, 'BCB', 'comunicado de prueba');
+select public.guardar_tipo_cambio(pg_temp.hoy() - 1, 6.973, 'BCB', 'comunicado de ayer');
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'EG', 'RC', 'CB']) s;
 select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja de ahorro', 'ahorro', 'BOB', '12');
@@ -83,6 +85,11 @@ select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, t
 select public.fijar_uso_concepto('ahorro', 'AHORRO');
 select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"22","importe":"total","persona":true}]');
+select public.guardar_regla('AHORRO', 'salida', null, '2025-01-01',
+  '[{"lado":"debe","cuenta":"22","importe":"total","persona":true},{"lado":"haber","caja":"origen","importe":"total"}]');
+select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'HR', null, false, true, true, '{ADM,CON}');
+select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.guardar_concepto('TRAS', 'Traspaso', 'traspaso', 'CB', null, false, true, true, '{ADM,CON}');
 select public.guardar_concepto('DEUDAE', 'Cobro de deuda', 'cobro_cxc', 'RC', null, true, true, true, '{ADM,CON}');
 select public.fijar_uso_concepto('deuda_entrada', 'DEUDAE');
 select public.guardar_regla('DEUDAE', 'entrada', null, '2025-01-01',
@@ -94,6 +101,10 @@ create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'ana', public.guardar_persona(null, 'S-002', 'Ana Quispe', '7654321', 'natural');
+
+select pg_temp.admb();
+select public.guardar_persona(null, 'S-999', 'Persona de otra organización', '999', 'natural');
+select pg_temp.adm();
 
 create function pg_temp.flush() returns void language plpgsql as $$
 begin set constraints all immediate; set constraints all deferred; end $$;
@@ -122,10 +133,21 @@ grant all on r to authenticated;
 create function pg_temp.reg(p_k text, p_datos jsonb) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.registrar_apertura(p_k, p_datos);
+  v := public.registrar_apertura(p_k, p_datos, public.revisar_apertura(p_datos) ->> 'revision');
   perform pg_temp.flush();
   insert into r values (p_k, v) on conflict (k) do update set j = excluded.j;
   return v;
+end $$;
+create function pg_temp.rev(p_datos jsonb) returns text language sql as $$ select public.revisar_apertura(p_datos) ->> 'revision' $$;
+-- Registrar con una revisión dada: 'ok' o el primer mensaje.
+create function pg_temp.con_rev(p_k text, p_datos jsonb, p_rev text) returns text language plpgsql as $$
+declare v jsonb;
+begin
+  v := public.registrar_apertura(p_k, p_datos, p_rev);
+  perform pg_temp.flush();
+  if v ? 'errores' then return v -> 'errores' -> 0 ->> 'mensaje'; end if;
+  insert into r values (p_k, v) on conflict (k) do update set j = excluded.j;
+  return 'ok';
 end $$;
 create function pg_temp.id(p_k text) returns uuid language sql as $$ select (j ->> 'id')::uuid from r where k = p_k $$;
 create function pg_temp.anular(p_k text) returns text language sql as $$
@@ -154,7 +176,7 @@ create function pg_temp.cuantos() returns text language sql security definer as 
                    (select count(*) from app.obligacion), (select count(*) from app.concepto where serie = 'AP')) $$;
 
 -- ============================================================ permisos
-select ok(not has_function_privilege('anon', 'public.registrar_apertura(text, jsonb)', 'execute')
+select ok(not has_function_privilege('anon', 'public.registrar_apertura(text, jsonb, text)', 'execute')
   and not has_function_privilege('anon', 'public.revisar_apertura(jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.anular_apertura(uuid, text)', 'execute')
   and not has_function_privilege('anon', 'public.apertura_estado()', 'execute')
@@ -163,7 +185,7 @@ select ok(not has_table_privilege('authenticated', 'app.apertura', 'insert') and
   and not has_function_privilege('authenticated', 'app.apertura_validar(uuid, jsonb)', 'execute'), 'sin escritura directa ni funciones internas');
 select pg_temp.aux();
 select throws_ok($$select public.revisar_apertura(pg_temp.d('[]'))$$, '42501', null, 'AUX no revisa');
-select throws_ok($$select public.registrar_apertura('x', pg_temp.d('[]'))$$, '42501', null, 'AUX no registra');
+select throws_ok($$select public.registrar_apertura('x', pg_temp.d('[]'), 'x')$$, '42501', null, 'AUX no registra');
 select throws_ok($$select public.apertura_estado()$$, '42501', null, 'AUX no lee las cargas');
 select throws_ok($$select public.anular_apertura(gen_random_uuid(), 'error de carga')$$, '42501', null, 'AUX no anula');
 select throws_ok($$select public.apertura_por_clave('x')$$, '42501', null, 'AUX no consulta por clave');
@@ -218,7 +240,7 @@ select matches((public.revisar_apertura(pg_temp.d(jsonb_build_array(pg_temp.f('c
 
 -- errores de toda la carga
 select matches(pg_temp.general(pg_temp.d('[]')), 'una carga admite de 1 a', 'archivo vacío');
-select matches(pg_temp.general(pg_temp.d((select jsonb_agg(pg_temp.f('cuenta', '17', null, '1', null)) from generate_series(1, 501)))), 'trae 501 filas: una carga admite de 1 a 500', 'tope de filas');
+select matches(pg_temp.general(pg_temp.d((select jsonb_agg(pg_temp.f('cuenta', '17', null, '1', null)) from generate_series(1, 201)))), 'trae 201 filas: una carga admite de 1 a 200', 'tope de filas');
 select matches(pg_temp.general(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"1"}]', '32', pg_temp.hoy() + 1)), 'no puede ser futura', 'fecha futura');
 select matches(pg_temp.general(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"1"}]', '31', '2024-06-01')), 'No hay un plan de cuentas activo', 'sin plan');
 select matches(pg_temp.general(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"1"}]', '17')), 'Elige la cuenta puente', 'la puente es de patrimonio');
@@ -269,7 +291,7 @@ grant execute on function pg_temp.como(text) to authenticated;
 set local role authenticated;
 select pg_temp.como('a0000000-0000-0000-0000-0000000000e2');
 select is((select count(*)::int from app.apertura), 1, 'VEN lee la carga');
-select throws_ok($$select public.registrar_apertura('v', '{}')$$, '42501', null, 'VEN no registra');
+select throws_ok($$select public.registrar_apertura('v', '{}', 'x')$$, '42501', null, 'VEN no registra');
 select pg_temp.como('a0000000-0000-0000-0000-0000000000e3');
 select is((select jsonb_array_length(public.apertura_estado() -> 'cargas')), 1, 'FIS ve las cargas');
 select is((select count(*)::int from app.apertura), 1, 'y la lee por RLS');
@@ -280,10 +302,10 @@ select pg_temp.con();
 select is(pg_temp.reg('uno', pg_temp.completo()) ->> 'id', pg_temp.id('uno')::text, 'repetir la clave devuelve la misma carga');
 select is(pg_temp.id('uno')::text, public.apertura_por_clave('uno') ->> 'id', 'por clave');
 select is((select count(*)::int from app.apertura), 1, 'sin duplicar');
-select throws_ok($$select public.registrar_apertura('uno', pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"1"}]'))$$,
+select throws_ok($$select public.registrar_apertura('uno', pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"1"}]'), 'x')$$,
   'P0001', 'La clave uno ya se usó con otros datos.', 'misma clave, otros datos');
 select pg_temp.con2();
-select throws_ok($$select public.registrar_apertura('uno', pg_temp.completo())$$, 'P0001', 'La clave uno ya se usó con otros datos.', 'otra persona, misma clave');
+select throws_ok($$select public.registrar_apertura('uno', pg_temp.completo(), 'x')$$, 'P0001', 'La clave uno ya se usó con otros datos.', 'otra persona, misma clave');
 select is(public.apertura_por_clave('uno'), null, 'la clave es de quien la usó');
 select pg_temp.con();
 
@@ -338,14 +360,14 @@ select lives_ok($$select public.anular_recibos(array[(select operacion_id from a
   'se anula el pago');
 select lives_ok($$select app.registrar_operacion('{"idempotency_key":"t-gasto","sentido":"salida","caja":"ING","lineas":[{"concepto":"EGR","importe":400}]}'), pg_temp.flush()$$, 'sale dinero de la caja');
 create temp table antes3 as select pg_temp.cuantos() c;
-select matches(pg_temp.anular('uno'), 'saldo insuficiente en la caja ING', 'con dinero ya gastado no se anula');
+select matches(pg_temp.anular('uno'), 'la caja ING habría quedado en negativo', 'con dinero ya gastado no se anula');
 select is(pg_temp.cuantos(), (select c from antes3), 'sin cambios');
 select lives_ok($$select app.anular_operacion((select id from app.operacion where serie = 'EG' and revierte_a is null), pg_temp.hoy(), 'gasto equivocado'), pg_temp.flush()$$,
   'se devuelve el dinero');
 
 -- ============================================================ cierre y periodo
 select lives_ok($$select public.precierre_dia('pre', pg_temp.hoy())$$, 'precierre de hoy');
-select matches(pg_temp.general(pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"1"}]')), 'está en precierre', 'no entra en un día en precierre');
+select matches(pg_temp.general(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"1"}]')), 'está en precierre', 'no entra en un día en precierre');
 select matches(pg_temp.anular('uno'), 'está en precierre', 'ni se anula');
 select lives_ok($$select public.reabrir_dia('rea', (app.precierre_vigente('aaaaaaaa-0000-0000-0000-000000000001')).id, 'prueba de apertura')$$, 'se reabre');
 select public.cambiar_estado_periodo(id, 'en_revision') from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha_inicio = '2025-03-01';
@@ -360,6 +382,175 @@ select is((select (x ->> 'puente') from public.apertura_estado() x), null, 'sin 
 select pg_temp.adm();
 select lives_ok($$select pg_temp.reg('tres', pg_temp.completo())$$, 'QUIVO (ADM) la vuelve a cargar');
 select is(pg_temp.cuadre(), '', 'auxiliares = mayor tras recargar');
+
+-- ============================================================ anular lo que ya se usó (se mira el saldo corrido y el ahorro de cada socio)
+select is(pg_temp.anular('tres'), 'ok', 'se limpia para los casos siguientes');
+create function pg_temp.op(p_k text, p_sentido text, p_caja text, p_concepto text, p_importe numeric, p_persona text default null) returns uuid language sql as $$
+  select app.registrar_operacion(jsonb_strip_nulls(jsonb_build_object('idempotency_key', p_k, 'sentido', p_sentido, 'caja', p_caja,
+    'persona_id', (select v from ids where k = p_persona), 'lineas', jsonb_build_array(jsonb_build_object('concepto', p_concepto, 'importe', p_importe))))) $$;
+create function pg_temp.deshacer(p_op uuid) returns text language sql as $$
+  select pg_temp.err(format('select public.anular_recibos(array[%L::uuid], %L)', p_op, 'movimiento de prueba')) $$;
+
+-- a) ING 1.000 de ayer, pase de 1.000 al banco y un cobro nuevo de 1.200: el saldo final alcanza, pero el pase no.
+select lives_ok($$select pg_temp.reg('a', pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"1000"}]', '31', pg_temp.hoy() - 1))$$, 'a: 1.000 de ayer');
+insert into ids select 'pase', (public.registrar_traspaso('pase-a', '{"origen":"ING","destino":"BN1","importe":1000,"referencia":"dep","glosa":"pase"}', true) ->> 'operacion_id')::uuid;
+insert into ids select 'cobro', pg_temp.op('cobro-a', 'entrada', 'ING', 'LIBRE', 1200);
+select pg_temp.flush();
+create temp table antes4 as select pg_temp.cuantos() c;
+select matches(pg_temp.anular('a'), 'la caja ING habría quedado en negativo.*Anula primero', 'a: no se anula, nombra la caja y dice cómo');
+select is(pg_temp.cuantos(), (select c from antes4), 'a: sin cambios');
+select is(pg_temp.deshacer((select v from ids where k = 'pase')), 'ok', 'a: se anula el pase');
+select is(pg_temp.anular('a'), 'ok', 'a: y entonces sí');
+select is(pg_temp.caja('ING'), 1200::numeric, 'a: queda el cobro');
+select is(pg_temp.deshacer((select v from ids where k = 'cobro')), 'ok', 'a: limpio');
+
+-- b) ahorro 300, salida de 300 y depósito de otro socio de 300.
+select lives_ok($$select pg_temp.reg('b', pg_temp.d('[{"tipo":"ahorro","persona":"S-001","haber":"300"}]'))$$, 'b: ahorro de Juan');
+insert into ids select 'retiro', pg_temp.op('ret-b', 'salida', 'AHO', 'AHORRO', 300, 'juan');
+insert into ids select 'deposito', pg_temp.op('dep-b', 'entrada', 'AHO', 'AHORRO', 300, 'ana');
+select pg_temp.flush();
+select matches(pg_temp.anular('b'), 'Juan Pérez \(S-001\) quedaría con ahorro negativo', 'b: no se anula y nombra al socio');
+select is(pg_temp.deshacer((select v from ids where k = 'retiro')), 'ok', 'b: se anula el retiro');
+select is(pg_temp.anular('b'), 'ok', 'b: y entonces sí');
+select is(pg_temp.deshacer((select v from ids where k = 'deposito')), 'ok', 'b: limpio');
+-- c) con el depósito antes del retiro la caja nunca baja de cero, pero el socio sí.
+select lives_ok($$select pg_temp.reg('c', pg_temp.d('[{"tipo":"ahorro","persona":"S-001","haber":"300"}]'))$$, 'c: ahorro de Juan');
+insert into ids select 'dep-c', pg_temp.op('dep-c', 'entrada', 'AHO', 'AHORRO', 300, 'ana');
+insert into ids select 'ret-c', pg_temp.op('ret-c', 'salida', 'AHO', 'AHORRO', 300, 'juan');
+select pg_temp.flush();
+select matches(pg_temp.anular('c'), 'Juan Pérez \(S-001\) quedaría con ahorro negativo', 'c: el ahorro del socio se mira aunque la caja alcance');
+select is(pg_temp.deshacer((select v from ids where k = 'ret-c')), 'ok', 'c: se anula el retiro');
+select is(pg_temp.anular('c'), 'ok', 'c: anulada');
+select is(pg_temp.deshacer((select v from ids where k = 'dep-c')), 'ok', 'c: limpio');
+select is(pg_temp.cuadre(), '', 'auxiliares = mayor tras los tres casos');
+
+-- ============================================================ arqueo sin terminar
+create temp table k (k text primary key, j jsonb);
+grant all on k to authenticated;
+create function pg_temp.contar(p_k text, p_cortes jsonb) returns void language sql as $$
+  insert into k select p_k, public.registrar_conteo(p_k, (select c.id from app.caja c where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo = 'ING'),
+    p_cortes, 'conteo de prueba') $$;
+create function pg_temp.cid(p_k text) returns uuid language sql as $$ select (j ->> 'conteo_id')::uuid from k where k = p_k $$;
+select pg_temp.contar('k1', '{"100": 1}');
+select matches(pg_temp.msg(pg_temp.f('caja', 'ING', null, '100', null)), 'la caja ING tiene un arqueo o un ajuste sin terminar', 'con un conteo sin cerrar no se carga');
+select is(pg_temp.msg(pg_temp.f('caja', 'BN1', null, '100', null)), 'ok', 'la otra caja sí');
+select public.cerrar_arqueo(pg_temp.cid('k1'), 'sobrante de prueba');
+select is(pg_temp.msg(pg_temp.f('caja', 'ING', null, '100', null)), 'ok', 'cerrado el arqueo, sí');
+select is(public.revisar_apertura(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"100"}]')) -> 'avisos' -> 'arqueos',
+  '[{"codigo":"ING","moneda":"BOB","diferencia":100.00}]'::jsonb, 'y avisa de la diferencia sin ajustar');
+select public.preparar_ajuste('aj-k1', pg_temp.cid('k1'), 'Sobrante de prueba', 'Acta ficticia');
+select matches(pg_temp.msg(pg_temp.f('caja', 'ING', null, '100', null)), 'sin terminar', 'con un ajuste preparado tampoco');
+select pg_temp.contar('k2', '{}');
+select public.cerrar_arqueo(pg_temp.cid('k2'), null);
+select is(public.revisar_apertura(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"100"}]')) -> 'avisos' -> 'arqueos', '[]'::jsonb,
+  'un conteo nuevo y cerrado deja atrás el anterior y su ajuste');
+select public.guardar_cuentas_arqueo('51', '41');
+select pg_temp.contar('k3', '{"10": 1}');
+select public.cerrar_arqueo(pg_temp.cid('k3'), 'sobrante de prueba');
+select pg_temp.con();
+select public.preparar_ajuste('aj-k3', pg_temp.cid('k3'), 'Sobrante de prueba', 'Acta ficticia');
+select pg_temp.adm();
+select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('k3'))), pg_temp.flush();
+select pg_temp.con();
+select is((select jsonb_build_array(x -> 'errores', x -> 'avisos' -> 'arqueos') from public.revisar_apertura(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"100"}]')) x),
+  '[[], []]'::jsonb, 'con la diferencia ya ajustada no hay aviso ni bloqueo');
+
+-- ============================================================ no suma a los ingresos y no se anula suelta
+create function pg_temp.ing(p_grupo text default null) returns numeric language sql as $$
+  select case when p_grupo is null then (x -> 'total' ->> 'bs')::numeric
+              else coalesce((select (g ->> 'bs')::numeric from jsonb_array_elements(x -> 'grupos') g where g ->> 'grupo' = p_grupo), 0) end
+  from public.reporte_ingresos(pg_temp.hoy() - 1, pg_temp.hoy()) x $$;
+create temp table ing0 as select pg_temp.ing() t, pg_temp.ing('apertura') a;
+select lives_ok($$select pg_temp.reg('i', pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"100"}]'))$$, 'saldo de ING');
+select is(pg_temp.ing(), (select t from ing0), 'el saldo de apertura no suma al total de ingresos');
+select is(pg_temp.ing('apertura') - (select a from ing0), 100::numeric, 'sale en su propio renglón');
+select is((select g ->> 'nombre' from public.reporte_ingresos() x, jsonb_array_elements(x -> 'grupos') g where g ->> 'grupo' = 'apertura'),
+  'Saldos de apertura', 'con su nombre');
+select is((select (anulable, motivo_no)::text from public.recibos_anulables((pg_temp.ops('i'))[1])),
+  '(f,"Es un saldo de apertura: se anula la carga completa.")', 'ni se ofrece anular el recibo');
+
+-- ============================================================ lo que se confirma es lo que se registra
+create function pg_temp.d100(p text default '100', p_fecha date default null) returns jsonb language sql as $$
+  select pg_temp.d(jsonb_build_array(pg_temp.f('caja', 'BN1', null, p, null)), '31', p_fecha) $$;
+select is((select (x -> 'avisos' -> 'cajas' -> 0) - 'nombre' from public.revisar_apertura(pg_temp.d(jsonb_build_array(pg_temp.f('cuenta', '17', null, '1', null),
+    pg_temp.f('caja', 'IUS', null, null, null, '{"dolares":"3"}')))) x),
+  '{"codigo":"IUS","moneda":"USD","saldo":0,"resultante":3}'::jsonb, 'avisa lo que hay y lo que quedará, en la moneda de la caja');
+select is((select x -> 'avisos' -> 'cuentas' from public.revisar_apertura(pg_temp.d(jsonb_build_array(pg_temp.f('cuenta', '24', 'S-001', null, '5'),
+    pg_temp.f('cuenta', '17', null, '1', null)))) x),
+  '[{"codigo":"24","nombre":"Sueldos por pagar"}]'::jsonb, 'avisa de la cuenta con persona sin marcar como de deudas');
+select is(public.revisar_apertura(pg_temp.d('[{"tipo":"caja","codigo":"ZZ","debe":"1"}]')) ->> 'revision', null, 'con errores no hay revisión');
+create temp table v as select pg_temp.rev(pg_temp.d100()) r;
+select matches(pg_temp.con_rev('v', pg_temp.d100(), null), 'cambiaron desde la revisión', 'sin revisión no registra');
+select matches(pg_temp.con_rev('v', pg_temp.d100('101'), (select r from v)), 'cambiaron desde la revisión', 'ni con otro importe');
+select matches(pg_temp.con_rev('v', pg_temp.d100('100', pg_temp.hoy() - 1), (select r from v)), 'cambiaron desde la revisión', 'ni con otra fecha');
+insert into ids select 'mov-v', pg_temp.op('mov-v', 'salida', 'ING', 'EGR', 1);
+select pg_temp.flush();
+select is(pg_temp.con_rev('v', pg_temp.d100(), (select r from v)), 'ok', 'un movimiento en otra caja no la invalida');
+select is(pg_temp.con_rev('v', pg_temp.d100(), 'otra'), 'ok', 'la misma clave devuelve lo registrado sin revisar de nuevo');
+select is(pg_temp.anular('v'), 'ok', 'fuera');
+update v set r = pg_temp.rev(pg_temp.d100());
+insert into ids select 'pase-v', (public.registrar_traspaso('pase-v', '{"origen":"ING","destino":"BN1","importe":1,"referencia":"dep","glosa":"pase"}', true) ->> 'operacion_id')::uuid;
+select pg_temp.flush();
+create temp table antes5 as select pg_temp.cuantos() c;
+select matches(pg_temp.con_rev('w', pg_temp.d100(), (select r from v)), 'cambiaron desde la revisión', 'si la caja se movió, hay que revisar de nuevo');
+select is(pg_temp.cuantos(), (select c from antes5), 'y no escribe');
+-- Lo que queda por cuadrar también es parte de lo confirmado.
+update v set r = pg_temp.rev(pg_temp.d('[{"tipo":"cuenta","codigo":"17","debe":"90"}]'));
+select lives_ok($$select pg_temp.reg('q', pg_temp.d('[{"tipo":"cuenta","codigo":"32","haber":"40"}]'))$$, 'entra otra carga');
+select matches(pg_temp.con_rev('x', pg_temp.d('[{"tipo":"cuenta","codigo":"17","debe":"90"}]'), (select r from v)), 'cambiaron desde la revisión',
+  'si cambió lo que queda por cuadrar, hay que revisar de nuevo');
+select is(pg_temp.anular('q'), 'ok', 'fuera');
+select is(pg_temp.deshacer((select v from ids where k = 'pase-v')), 'ok', 'fuera el pase');
+select is(pg_temp.deshacer((select v from ids where k = 'mov-v')), 'ok', 'y el gasto');
+select is(pg_temp.anular('i'), 'ok', 'fuera');
+
+-- ============================================================ redondeo y claves de repetido
+select is((public.revisar_apertura(pg_temp.d('[{"tipo":"cuenta","codigo":"18","dolares":"10.55"}]', '31', pg_temp.hoy() - 1)) ->> 'debe')::numeric,
+  73.57, '10,55 dólares a 6,973 son 73,57: se redondea');
+select is(public.revisar_apertura(pg_temp.d('[{"tipo":"cuenta","codigo":"18","debe":"73.57","dolares":"10.55"}]', '31', pg_temp.hoy() - 1)) -> 'errores',
+  '[]'::jsonb, 'con los bolivianos redondeados');
+select matches(public.revisar_apertura(pg_temp.d('[{"tipo":"cuenta","codigo":"18","debe":"73.56","dolares":"10.55"}]', '31', pg_temp.hoy() - 1))
+  -> 'errores' -> 0 ->> 'mensaje', 'son 73.57', 'un centavo de menos no pasa');
+select public.guardar_caja('AHU', 'Caja de ahorro USD', 'ahorro', 'USD', '10');
+select is(public.revisar_apertura(pg_temp.d('[{"tipo":"ahorro","persona":"S-001","dolares":"5"}]')) -> 'avisos' -> 'cajas', '[]'::jsonb,
+  'una caja sin movimientos no se avisa');
+select is(public.revisar_apertura(pg_temp.d('[{"tipo":"ahorro","persona":"S-001","haber":"10"},{"tipo":"ahorro","persona":"S-001","dolares":"5"}]')) -> 'errores',
+  '[]'::jsonb, 'el ahorro en bolivianos y en dólares del mismo socio no se repiten');
+select is(public.revisar_apertura(pg_temp.d('[{"tipo":"deuda","codigo":"15","persona":"S-001","debe":"10","detalle":"a"},{"tipo":"deuda","codigo":"15","persona":"S-001","debe":"10","detalle":"b"}]')) -> 'errores',
+  '[]'::jsonb, 'dos deudas iguales con distinto detalle');
+select matches(public.revisar_apertura(pg_temp.d('[{"tipo":"deuda","codigo":"15","persona":"S-001","debe":"10","detalle":"a"},{"tipo":"deuda","codigo":"15","persona":"S-001","debe":"10","detalle":"A"}]'))
+  -> 'errores' -> 0 ->> 'mensaje', 'distínguelas en «detalle»', 'y con el mismo, repetidas');
+
+-- ============================================================ el cierre del día solo frena lo que mueve dinero
+select lives_ok($$select pg_temp.reg('cta', pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"5"}]'))$$, 'carga solo de cuentas');
+select lives_ok($$select public.precierre_dia('pre-2', pg_temp.hoy())$$, 'precierre de hoy');
+select matches(pg_temp.general(pg_temp.d('[{"tipo":"ahorro","persona":"S-001","haber":"1"}]')), 'está en precierre', 'el ahorro tampoco entra');
+select lives_ok($$select pg_temp.reg('cta2', pg_temp.d('[{"tipo":"cuenta","codigo":"32","haber":"1"},{"tipo":"deuda","codigo":"15","persona":"S-001","debe":"1"}]'))$$,
+  'una carga de cuentas y deudas entra en precierre');
+select is(pg_temp.anular('cta'), 'ok', 'y una carga de cuentas se anula');
+select is(pg_temp.anular('cta2'), 'ok', 'con deudas también');
+select lives_ok($$select public.reabrir_dia('rea-2', (app.precierre_vigente('aaaaaaaa-0000-0000-0000-000000000001')).id, 'prueba de apertura')$$, 'se reabre');
+
+-- ============================================================ cambio de plan entre cargas
+-- El plan nuevo rige desde el día 1 de este mes: la carga «de antes» es del último día del mes pasado.
+create function pg_temp.antes() returns date language sql as $$ select date_trunc('month', pg_temp.hoy())::date - 1 $$;
+select lives_ok($$select pg_temp.reg('p', pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"7"}]', '31', pg_temp.antes()))$$, 'carga del mes pasado con el plan 0');
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'v1', 'Plan 1', date_trunc('month', pg_temp.hoy())::date, 'a0000000-0000-0000-0000-00000000000a');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, activa)
+select c.org_id, n.id, c.codigo, c.nombre, c.naturaleza, c.clase, c.imputable, c.requiere_auxiliar, c.moneda, c.activa
+from app.plan_cuentas n join app.plan_cuentas o on o.org_id = n.org_id and o.codigo = 'v0' join app.cuenta c on c.plan_id = o.id and c.codigo <> '31'
+where n.codigo = 'v1' and n.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select matches(pg_temp.anular('p'), 'El plan de cuentas cambió desde la carga', 'no se anula una carga del plan anterior');
+select matches(pg_temp.general(pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"1"}]')), '^La cuenta puente 31, fijada por la carga del .* ya no sirve',
+  'la puente fijada ya no sirve: lo dice, sin pedir que se elija otra');
+select matches(pg_temp.general(pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"1"}]', '32')), '^La cuenta puente 31, fijada.*asientos manuales', 'tampoco con otra');
+
+-- ============================================================ una cuenta reservada por un módulo nuevo (al final: reemplaza la función)
+create or replace function app.cuenta_reservada(p_org uuid, p_codigo text) returns text
+language sql stable security definer set search_path = '' as $$ select case p_codigo when '17' then 'otro módulo' end $$;
+select matches(public.revisar_apertura(pg_temp.d('[{"tipo":"cuenta","codigo":"17","debe":"1"}]', '31', pg_temp.antes())) -> 'errores' -> 0 ->> 'mensaje',
+  'la cuenta 17 está reservada', 'cualquier reserva se rechaza');
 
 select * from finish();
 rollback;
