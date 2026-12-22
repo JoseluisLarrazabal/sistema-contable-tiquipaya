@@ -53,7 +53,7 @@ export async function nombrePersona(id: string): Promise<{ id: string; texto: st
   return p ? { id: p.id, texto: `${p.nombre} (${p.codigo})` } : undefined;
 }
 
-// Hojas previas de un vehículo (v_hojas_previas: solo ADM y CON las ven; AUX recibe vacío).
+// Hojas previas de un vehículo (v_hojas_previas: las ven ADM, CON, VEN y FIS; AUX recibe vacío).
 export async function hojasPrevias(id: string): Promise<HojaPrevia[]> {
   const sb = await crearCliente();
   return (ok(await sb.from("v_hojas_previas").select("*").eq("vehiculo_id", id).order("gestion", { ascending: false })) ?? []) as HojaPrevia[];

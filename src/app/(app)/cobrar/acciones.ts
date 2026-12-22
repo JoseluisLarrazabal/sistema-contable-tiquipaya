@@ -6,17 +6,16 @@ import { envioCobroValido, llamadaDeCobro, type EnvioCobro } from "@/lib/cobro-e
 import { leerDatosCobro, type DatosCobro } from "@/lib/cobro-vehiculo";
 import { leerTodas } from "@/lib/cobro-envio";
 import type { ReciboImpreso } from "@/lib/impresion";
+import { motivoDeRpc } from "@/lib/envio-servidor";
 
-const esSesion = (c?: string) => c === "42501" || !!c?.startsWith("PGRST30");
-
-export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro } | { ok: false; motivo: "sesion" | "servicio" };
+export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro } | { ok: false; motivo: "sesion" | "permiso" | "servicio" };
 
 // Todo lo que la ventanilla necesita del vehículo en una llamada: qué se cobra, el precio, las semanas, la nivelación y el motivo si no se puede cobrar.
 export async function cobroDeVehiculo(vehiculo: string): Promise<RespuestaCobroVehiculo> {
   if (!UUID.test(vehiculo)) return { ok: false, motivo: "servicio" };
   const supabase = await crearCliente();
   const { data, error } = await supabase.rpc("cobro_vehiculo", { p_vehiculo: vehiculo });
-  if (error) return { ok: false, motivo: esSesion(error.code) ? "sesion" : "servicio" };
+  if (error) return { ok: false, motivo: motivoDeRpc(error) };
   return { ok: true, datos: leerDatosCobro(data as Record<string, unknown>) };
 }
 
@@ -36,27 +35,25 @@ export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro)
   const { data, error } = await supabase.rpc(rpc, args);
   if (error) {
     if (error.code === "P0001" || error.code === "P0002") return { ok: false, motivo: "negocio", mensaje: error.message.charAt(0).toUpperCase() + error.message.slice(1) };
-    if (error.code === "42501" && /tu rol no está habilitado/.test(error.message)) return { ok: false, motivo: "permiso" };
-    if (esSesion(error.code)) return { ok: false, motivo: "sesion" };
-    return { ok: false, motivo: "servicio" };
+    return { ok: false, motivo: motivoDeRpc(error) };
   }
   return { ok: true, cobro: data as Cobro };
 }
 
 export type Pendiente = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; gestion: number; semana: number; debe: number };
-export type RespuestaPendientes = { ok: true; filas: Pendiente[] } | { ok: false; motivo: "sesion" | "servicio" };
+export type RespuestaPendientes = { ok: true; filas: Pendiente[] } | { ok: false; motivo: "sesion" | "permiso" | "servicio" };
 
 // Radiomóviles y volquetas con semanas sin pagar de la gestión en curso (solo informa: no cobra).
 export async function frecuenciasPendientes(): Promise<RespuestaPendientes> {
   const supabase = await crearCliente();
-  let falla: { code?: string } | null = null;
+  let falla: { code?: string; message: string } | null = null;
   // PostgREST corta cada respuesta en max_rows (1000): se lee por páginas para no entregar una lista cortada sin avisar.
   const filas = await leerTodas<Pendiente>(async (desde, hasta) => {
     const { data, error } = await supabase.rpc("frecuencias_pendientes").range(desde, hasta);
     if (error) { falla = error; return null; }
     return data as Pendiente[];
   });
-  if (!filas) return { ok: false, motivo: falla && esSesion((falla as { code?: string }).code) ? "sesion" : "servicio" };
+  if (!filas) return { ok: false, motivo: falla ? motivoDeRpc(falla) : "servicio" };
   return { ok: true, filas };
 }
 
@@ -90,6 +87,6 @@ export async function imprimirRecibos(destino: { operaciones: string[] } | { gru
 
 function fallaImpresion(e: { code?: string; message: string }): RespuestaImpresion {
   if (e.code === "P0001") return { ok: false, motivo: "negocio", mensaje: e.message };
-  if (esSesion(e.code)) return { ok: false, motivo: "sesion" };
-  return { ok: false, motivo: "servicio" };
+  const motivo = motivoDeRpc(e);
+  return motivo === "permiso" ? { ok: false, motivo: "negocio", mensaje: "No tienes permiso para imprimir ese recibo." } : { ok: false, motivo };
 }

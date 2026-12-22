@@ -8,7 +8,7 @@ import { formatearPlaca } from "@/lib/buscar";
 import { filtrarPendientes, totalDebe } from "@/lib/frecuencias";
 import { frecuenciasPendientes, type Pendiente } from "../acciones";
 
-type Carga = "cargando" | "ok" | "servicio" | "sesion";
+type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 
 // Radiomóviles y volquetas con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido (el delegado no cobra frecuencias).
 export function Lista({ puedeCobrar }: { puedeCobrar: boolean }) {
@@ -58,6 +58,7 @@ export function Lista({ puedeCobrar }: { puedeCobrar: boolean }) {
           <tbody>
             {carga === "cargando" ? <tr><td colSpan={6} className="vacio"><Icono nombre="loader-circle" className="spin" /> Cargando…</td></tr>
               : carga === "servicio" ? <tr><td colSpan={6} className="vacio" role="alert">No se pudo leer la lista. <button type="button" className="enlace" onClick={() => void leer()}>Reintentar</button></td></tr>
+              : carga === "permiso" ? <tr><td colSpan={6} className="vacio" role="alert">No tienes permiso para ver esta lista.</td></tr>
               : carga === "sesion" ? <tr><td colSpan={6} className="vacio" role="alert">Tu sesión terminó o tu cuenta ya no tiene acceso.</td></tr>
               : vistas.length === 0 ? <tr><td colSpan={6} className="vacio">{filas.length === 0 ? "No hay frecuencias pendientes esta semana." : "Ningún vehículo coincide con la búsqueda."}</td></tr>
               : vistas.map((r) => {

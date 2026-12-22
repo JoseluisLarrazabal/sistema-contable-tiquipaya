@@ -9,7 +9,6 @@ import { anioConfirmado, anioGestion, cuenta, codigo, codigoSerie, desdeFondo, f
 import { cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
-// Las series las fija solo ADM: lo exige la base y aquí se corta antes.
 
 export const abrirGestion = accion(async (f, rpc) => {
   const anio = anioGestion(f, "anio", (await gestiones())[0]?.anio ?? null); // v_gestiones viene del año más nuevo al más viejo

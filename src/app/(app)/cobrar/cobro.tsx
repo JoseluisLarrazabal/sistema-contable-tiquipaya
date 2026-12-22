@@ -19,7 +19,7 @@ import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros,
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
 
-type Carga = "cargando" | "ok" | "servicio" | "sesion";
+type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
 type Fase = "edicion" | "enviando" | "pendiente" | "hecho";
 type Falla = { texto: string; sesion?: boolean };
@@ -432,10 +432,11 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
         )}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
-            <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || motivoNo ? "alert" : "status"}>
+            <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || carga === "permiso" || motivoNo ? "alert" : "status"}>
               {carga === "cargando" ? <><Icono nombre="loader-circle" className="spin" />Cargando…</>
                 : carga === "servicio" ? <span>No se pudo cargar el vehículo. <button type="button" className="enlace" onClick={() => { setCarga("cargando"); void cargarDatos("inicial"); }}>Reintentar</button></span>
                 : carga === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso."
+                : carga === "permiso" ? "No tienes permiso para cobrar."
                 : motivoNo || "Las semanas aparecen al elegir un vehículo."}
             </div>
           ) : (

@@ -2,6 +2,7 @@
 
 import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
+import { esSesion } from "@/lib/envio-servidor";
 import { validarIngreso, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { Hecho, Previo } from "@/lib/envio-estado";
 import { UUID } from "@/lib/socios-entrada";
@@ -16,9 +17,6 @@ export type RespuestaIngreso =
   | { ok: true; ingreso: Ingreso }
   | { ok: false; motivo: "duplicado"; previo: Previo }
   | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar"; mensaje?: string; campo?: string };
-
-// Como en /egresos: un 42501 es falta de permiso solo si el servidor lo dice («tu rol no está habilitado…»); el resto es una sesión vencida o sin acceso.
-const esSesion = (c: string, mensaje?: string) => c.startsWith("PGRST30") || (c === "42501" && !/tu rol no está habilitado/.test(mensaje ?? ""));
 
 export async function registrarIngreso(clave: string, entrada: EntradaIngreso, aceptarDuplicado: boolean): Promise<RespuestaIngreso> {
   if (!UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
@@ -51,7 +49,7 @@ export async function consultarIngreso(clave: string): Promise<RespuestaConsulta
   const { data, error } = await supabase.rpc("ingreso_por_clave", { p_clave: clave });
   if (error) {
     const c = error.code ?? "";
-    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    if (esSesion(c)) return { ok: false, motivo: "sesion" };
     console.error(`ingreso_por_clave: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }

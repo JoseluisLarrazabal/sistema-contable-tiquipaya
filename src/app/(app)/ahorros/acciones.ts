@@ -27,7 +27,7 @@ export async function consultarAhorro(clave: string): Promise<RespuestaConsulta>
   const { data, error } = await (await crearCliente()).rpc("ahorro_por_clave", { p_clave: clave });
   if (error) {
     const c = error.code ?? "";
-    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    if (esSesion(c)) return { ok: false, motivo: "sesion" };
     console.error(`ahorro_por_clave: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }

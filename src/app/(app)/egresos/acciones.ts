@@ -2,6 +2,7 @@
 
 import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
+import { esSesion } from "@/lib/envio-servidor";
 import { validarEgreso, type EntradaEgreso } from "@/lib/egresos-entrada";
 import type { Hecho, Previo } from "@/lib/envio-estado";
 import { UUID } from "@/lib/socios-entrada";
@@ -17,10 +18,6 @@ export type RespuestaEgreso =
   | { ok: true; egreso: Egreso }
   | { ok: false; motivo: "duplicado"; previo: Previo }
   | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar"; mensaje?: string; campo?: string };
-
-// Como en /cobrar: un 42501 es falta de permiso solo si el servidor lo dice («tu rol no está habilitado…»); el resto (función sin permiso para el
-// rol anónimo, «rol insuficiente») es una sesión vencida o sin acceso. Un token vencido también llega como PGRST30x.
-const esSesion = (c: string, mensaje?: string) => c.startsWith("PGRST30") || (c === "42501" && !/tu rol no está habilitado/.test(mensaje ?? ""));
 
 export async function registrarEgreso(clave: string, entrada: EntradaEgreso, aceptarDuplicado: boolean): Promise<RespuestaEgreso> {
   if (!UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
@@ -53,7 +50,7 @@ export async function consultarEgreso(clave: string): Promise<RespuestaConsulta>
   const { data, error } = await supabase.rpc("egreso_por_clave", { p_clave: clave });
   if (error) {
     const c = error.code ?? "";
-    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    if (esSesion(c)) return { ok: false, motivo: "sesion" };
     console.error(`egreso_por_clave: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }
