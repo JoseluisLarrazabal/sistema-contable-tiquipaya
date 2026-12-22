@@ -196,7 +196,7 @@ export function Apertura({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                   <label>
                     <input type="checkbox" checked={confirmada === r} disabled={!editable} onChange={(e) => setConfirmada(e.target.checked ? r : null)} />
                     <span>
-                      {r.queda === 0 ? "Confirmo estos saldos." : `Autorizo la apertura provisional: quedan ${bs(r.queda)} por cuadrar (faltan saldos ${lado(r.queda)}).`}
+                      {r.queda === 0 ? "Confirmo estos saldos." : `Autorizo la apertura provisional: quedan ${bs(r.queda)} por cuadrar; faltan saldos ${lado(r.queda)}.`}
                       {" "}El registro es definitivo: no se edita ni se borra, solo se anula la carga completa.
                     </span>
                   </label>
