@@ -34,7 +34,7 @@ export function AvisoNivelacion({ aviso, vehiculo, rol, nivelando, hayVendibles,
         <Icono nombre="triangle-alert" />
         <div>
           <b>{aviso.bloquea ? `No se pueden ${hojas ? "vender" : "cobrar"} ${bloqueadas}: hay que revisar ${aviso.gestion}.` : `Hay que revisar ${aviso.gestion}.`}</b>
-          <span>El vehículo cambió de modalidad y en {aviso.gestion} pagó en parte con la otra. Contabilidad la revisa y, si está al día, la marca como exenta con el motivo. Si esa gestión tiene pagos vigentes, primero se anulan y después se marca exenta.{aviso.bloquea ? sigue : ` No impide cobrar las ${u}.`}</span>
+          <span>El vehículo cambió de modalidad y en {aviso.gestion} pagó en parte con la otra. Si se le cobra lo que falta, Contabilidad vuelve a la modalidad anterior, nivela y la cambia de nuevo; si se le perdona, la marca exenta con el motivo. Para marcarla exenta solo hay que anular antes si ya hay nivelación o pago anual de esa gestión, o pagos de gestiones posteriores.{aviso.bloquea ? sigue : ` No impide cobrar las ${u}.`}</span>
         </div>
         {enlace(aviso.gestion)}
       </div>

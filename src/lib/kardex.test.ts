@@ -82,5 +82,5 @@ test("fraseNivelacion: la volqueta habla del año y la gestión por revisar no p
   const bs = (x: number) => x.toFixed(2);
   assert.equal(fraseNivelacion(k({}), bs), "Falta pagar la frecuencia anual 2025 (Bs 600.00).");
   assert.equal(fraseNivelacion(k({ estado: "al_dia", faltante: 0 }), bs), "La frecuencia anual 2025 está pagada.");
-  assert.equal(fraseNivelacion(k({ estado: "revisar" }), bs), "Gestión 2025 por revisar: se pagó en parte con otra modalidad. La revisa Contabilidad: con pagos vigentes, primero se anulan y después se marca exenta.");
+  assert.equal(fraseNivelacion(k({ estado: "revisar" }), bs), "Gestión 2025 por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta.");
 });

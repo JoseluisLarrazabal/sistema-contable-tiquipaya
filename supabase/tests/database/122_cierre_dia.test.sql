@@ -1,5 +1,5 @@
 begin;
-select plan(296);
+select plan(309);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -234,6 +234,8 @@ select lives_ok($$select public.fijar_destino_cierre('ING', 'BN1')$$, 'CON fija 
 select lives_ok($$select public.guardar_cuentas_arqueo('51', '41')$$, 'y las cuentas del ajuste');
 reset role;
 delete from app.cierre_config where org_id = pg_temp.org(); -- la historia sigue con las cuentas del plan modelo
+-- Lo que sigue usa fechas del año pasado: con el fin de semana desactivado no dependen del día en que caigan.
+insert into app.cierre_config (org_id, pase_salta_domingo) values (pg_temp.org(), false);
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'BU1')$$), '^P0001: El destino de una caja de efectivo es una cuenta de banco de su misma moneda', 'de su misma moneda');
 select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'AHO')$$), '^P0001: El destino', 'y un banco, no otra caja');
@@ -268,34 +270,80 @@ select is((select count(*)::int from app.precierre_fin where org_id = pg_temp.or
 select lives_ok($$select pg_temp.cerrar('c-mes')$$, 'con el periodo abierto, se cierra');
 select is((pg_temp.pase(pg_temp.d(6, 30, 1), 'ING')).total, 1001.00, 'el pase lleva la fecha del mes siguiente');
 
--- ============================================================ sábado con el pase configurado para el lunes («por confirmar»)
-create function pg_temp.sab() returns date language sql as $$ select pg_temp.d(7, 1, 1) + ((13 - extract(isodow from pg_temp.d(7, 1, 1))::int) % 7) $$;
+-- ============================================================ fin de semana: el banco atiende de lunes a viernes (SIS-175)
+create function pg_temp.sab() returns date language sql as $$ select pg_temp.d(7, 3, 1) + ((13 - extract(isodow from pg_temp.d(7, 3, 1))::int) % 7) $$;
 create function pg_temp.pase_de(p_fecha date) returns app.operacion language sql security definer as $$
   select o.* from app.operacion o where o.org_id = pg_temp.org() and o.origen = 'cierre_pase' and o.fecha = p_fecha and o.caja_id = pg_temp.caja('ING') $$;
+create function pg_temp.pasa(p_fecha date) returns numeric language sql security definer as $$
+  select sum(o.total) from app.operacion o where o.org_id = pg_temp.org() and o.origen = 'cierre_pase' and o.fecha = p_fecha and o.caja_id = pg_temp.caja('ING') $$;
+create function pg_temp.fp(p_fecha date) returns date language sql as $$ select app.fecha_pase(pg_temp.org(), p_fecha) $$;
+create function pg_temp.ing_cierre(p_campo text) returns text language sql as $$
+  select c ->> p_campo from jsonb_array_elements(public.cierre_estado() -> 'cajas') c where c ->> 'codigo' = 'ING' $$;
+select is(pg_temp.fp(pg_temp.sab() - 1), pg_temp.sab(), 'con la opción apagada, el pase del viernes va el sábado');
+reset role;
+delete from app.cierre_config where org_id = pg_temp.org();
 select pg_temp.con();
-select lives_ok($$select public.guardar_fecha_pase(true)$$, 'CON configura que el pase del sábado vaya el lunes');
+select is(public.cierre_configuracion() ->> 'salta_domingo', 'true', 'sin nada configurado, la pantalla lo muestra activado');
+reset role;
+select is((select column_default from information_schema.columns where table_schema = 'app' and table_name = 'cierre_config' and column_name = 'pase_salta_domingo'),
+  'true', 'y una configuración nueva nace activada');
+select is(array[pg_temp.fp(pg_temp.sab() - 1), pg_temp.fp(pg_temp.sab()), pg_temp.fp(pg_temp.sab() + 1)],
+  array[pg_temp.sab() + 2, pg_temp.sab() + 2, pg_temp.sab() + 2], 'por defecto, los pases de viernes, sábado y domingo van el lunes');
+create function pg_temp.lunes_feriado() returns date language plpgsql as $$
+declare v date;
+begin
+  begin
+    insert into app.feriado (org_id, fecha, nombre) values (pg_temp.org(), pg_temp.sab() + 2, 'Lunes ficticio');
+    v := pg_temp.fp(pg_temp.sab() - 1);
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+select is(pg_temp.lunes_feriado(), pg_temp.sab() + 3, 'viernes antes de un lunes feriado: el martes');
+select pg_temp.con();
+select lives_ok($$select public.guardar_fecha_pase(true)$$, 'CON activa el salto del fin de semana');
+select is(public.cierre_configuracion() ->> 'salta_domingo', 'true', 'y la pantalla lo lee');
+-- Dos cierres, viernes y sábado, con el pase el mismo lunes: cada peso pasa una sola vez.
 select pg_temp.adm();
-select lives_ok($$select pg_temp.ing(300, pg_temp.sab())$$, 'ventas del sábado');
-select lives_ok($$select public.precierre_dia('p-sab', pg_temp.sab())$$, 'precierre del sábado');
+select lives_ok($$select pg_temp.ing(200, pg_temp.sab() - 1)$$, 'ventas del viernes');
+select lives_ok($$select public.precierre_dia('p-vie', pg_temp.sab() - 1)$$, 'precierre del viernes');
 select is((public.cierre_estado() ->> 'manana')::date, pg_temp.sab() + 2, 'el aviso anuncia el lunes');
-select lives_ok($$select pg_temp.ing(50, pg_temp.sab() + 1)$$, 'entra una venta del domingo');
+select pg_temp.con();
+select pg_temp.conteo('vie', 'ING', 200, null);
+select pg_temp.arquear('vie');
+select lives_ok($$select pg_temp.cerrar('c-vie')$$, 'cierre del viernes');
+select pg_temp.adm();
+select lives_ok($$select pg_temp.ing(100, pg_temp.sab())$$, 'se cobra el sábado');
+select lives_ok($$select public.precierre_dia('p-sab', pg_temp.sab())$$, 'y el sábado se cierra, aunque el pase del viernes sea del lunes');
+select is(concat_ws(' ', pg_temp.ing_cierre('saldo'), pg_temp.ing_cierre('comprometido'), pg_temp.ing_cierre('posterior')), '300.00 200.00 0',
+  'en la caja siguen los 200 del viernes, que ya tienen pase');
 select pg_temp.con();
 select pg_temp.conteo('sab', 'ING', 300, null);
 select pg_temp.arquear('sab');
+select is(pg_temp.ing_cierre('importe'), '100.00', 'solo pasa lo del sábado');
 select lives_ok($$select pg_temp.cerrar('c-sab')$$, 'cierre del sábado');
-select is((pg_temp.pase_de(pg_temp.sab() + 2)).total, 300.00, 'el pase lleva la fecha del lunes');
-select is(pg_temp.saldo('ING', pg_temp.sab() + 1), 350.00, 'el domingo el dinero sigue en caja');
-select matches(pg_temp.err($$select public.precierre_dia('p-dom', pg_temp.sab() + 1)$$), '^P0001: Ese día no se puede precerrar', 'el domingo no se cierra aparte: el pase se duplicaría');
+select is(pg_temp.pasa(pg_temp.sab() + 2), 300.00, 'los dos pases llevan la fecha del lunes');
+select is(pg_temp.saldo('ING', pg_temp.sab() + 1), 300.00, 'hasta entonces el dinero sigue en caja');
+select pg_temp.adm();
+select lives_ok($$select pg_temp.ing(50, pg_temp.sab() + 1)$$, 'y una venta del domingo');
+select lives_ok($$select public.precierre_dia('p-dom', pg_temp.sab() + 1)$$, 'el domingo también se puede cerrar');
+select pg_temp.con();
+select pg_temp.conteo('dom', 'ING', 350, null);
+select pg_temp.arquear('dom');
+select lives_ok($$select pg_temp.cerrar('c-dom')$$, 'cierre del domingo');
+select is(pg_temp.pasa(pg_temp.sab() + 2), 350.00, 'el lunes pasa todo, una vez');
+select pg_temp.adm();
 select lives_ok($$select pg_temp.ing(5, pg_temp.sab() + 2)$$, 'ventas del lunes');
-select lives_ok($$select public.precierre_dia('p-lun', pg_temp.sab() + 2)$$, 'precierre del lunes, que abarca el domingo');
-select pg_temp.conteo('lun', 'ING', 55, null);
+select lives_ok($$select public.precierre_dia('p-lun', pg_temp.sab() + 2)$$, 'precierre del lunes');
+select pg_temp.conteo('lun', 'ING', 5, null);
 select pg_temp.arquear('lun');
 select lives_ok($$select pg_temp.cerrar('c-lun')$$, 'cierre del lunes');
-select is((pg_temp.pase_de(pg_temp.sab() + 3)).total, 55.00, 'pasa solo lo del domingo y el lunes, una vez');
+select is((pg_temp.pase_de(pg_temp.sab() + 3)).total, 5.00, 'pasa solo lo del lunes');
 select is(pg_temp.saldo('ING'), 0.00, 'la caja queda en 0,00');
-select is(pg_temp.cuadre(), '', 'caja = mayor con el pase del lunes');
+select is(pg_temp.cuadre(), '', 'caja = mayor con los pases del fin de semana');
 select pg_temp.adm();
-select lives_ok($$select public.guardar_fecha_pase(false)$$, 'se vuelve al valor por defecto');
+select lives_ok($$select public.guardar_fecha_pase(false)$$, 'y se puede desactivar');
 
 -- ============================================================ feriados: el pase avanza al primer día hábil (22-dic)
 create function pg_temp.caso_feriado() returns jsonb language plpgsql as $$

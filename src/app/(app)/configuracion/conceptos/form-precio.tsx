@@ -17,6 +17,7 @@ export function FormPrecio({ accion, concepto, naturaleza, precioInicial, hoy, f
 }) {
   // La regla que manda, elegida como la base (la de moneda propia primero), con su reparto en texto. Un precio con fecha pasada
   // se reparte entre los fondos de la regla de hoy, que es con la que se contabiliza.
+  // shortcut: si la regla de hoy ya no reparte, la pantalla no ofrece corregir el reparto de un precio pasado (la base sí lo acepta).
   const reglaEn = (f: string) => {
     const r = reglaModelo(reglas, naturaleza, f < hoy ? hoy : f), rep = r && repartoDe(r);
     return r ? { reparto: rep ? Object.fromEntries(rep.map((x) => [x.fondo, String(x.importe).replace(".", ",")])) : null } : undefined;
@@ -40,7 +41,7 @@ export function FormPrecio({ accion, concepto, naturaleza, precioInicial, hoy, f
       <Fragment key={firma}>
         <input type="hidden" name="concepto" value={concepto} />
         <Campo id="precio" name="precio" etiqueta="Precio (Bs)" inputMode="decimal" required value={precio} onChange={(e) => setPrecio(e.target.value)} />
-        <Campo id="desde-precio" name="desde" type="date" etiqueta="Rige desde" required value={fecha} ayuda="Puede ser una fecha futura. La nivelación de una gestión pasada usa el precio que regía en ella: cárgalo con una fecha de ese año. Solo se acepta si no hay cobros de este concepto desde esa fecha hasta el precio siguiente."
+        <Campo id="desde-precio" name="desde" type="date" etiqueta="Rige desde" required value={fecha} ayuda="Puede ser una fecha futura. La nivelación de una gestión pasada usa el precio que regía en ella: cárgalo con una fecha de ese año. Si ya hay cobros a ese precio no cambia el importe: solo se corrige su reparto por fondo, con el mismo importe y la misma fecha."
           onChange={(e) => { setFecha(e.target.value); const r = fechaReal(e.target.value) ? reglaEn(e.target.value) : undefined; setRep(r?.reparto ?? {}); }} />
         {pideConfirmar && (
           <div className="field cfg-confirma"><label><input type="checkbox" name="confirmo" value="si" /> Confirmo el cambio de precio</label>

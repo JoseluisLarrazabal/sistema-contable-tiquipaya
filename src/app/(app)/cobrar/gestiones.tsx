@@ -15,7 +15,7 @@ export function Gestiones({ anual }: { anual: Anual }) {
           <span className="gest-anio num">{primera.gestion}</span>
           <span className="gest-est">
             {primera.estado === "sin_datos" ? "Faltan los datos: los carga la contadora"
-              : primera.estado === "revisar" ? "Se pagó en parte con otra modalidad: la revisa Contabilidad. Con pagos vigentes, primero se anulan y después se marca exenta"
+              : primera.estado === "revisar" ? "Pagó en parte con otra modalidad: Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta"
               : primera.precio === null ? "Falta el precio de esa gestión: lo carga la contadora"
               : `Se cobra ahora · ${formatearBs(primera.precio)}`}
           </span>

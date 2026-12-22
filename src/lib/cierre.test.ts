@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, avisoComprometido, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -45,12 +45,7 @@ test("«Regularizado» no se dice mientras la caja siga en la lista de diferenci
   assert.equal(tarjetaAjustada(caja({}), []), null);
 });
 
-test("«el pase lleva fecha posterior» solo si el cierre fue antes de hoy", () => {
-  const cierre = (fecha: string, pase: string) => ({ fecha, hora: "", usuario: null,
-    pases: [{ caja: "Caja", banco: "Banco", moneda: "BOB" as const, importe: "1.00", recibo: "TR 000001", fecha: pase, anulado: false }] });
-  // Cerrado hoy: el pase es de mañana, y no es «del lunes».
-  assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: cierre("2026-12-22", "2026-12-23") }), /hoy ya está cerrado/);
-  // Cerrado el sábado, visto el domingo (o un feriado).
-  assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-20", ultimo_cierre: cierre("2026-12-19", "2026-12-21") }), /fecha del 21\/12\/2026/);
-  assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: null }), /hoy ya está cerrado/);
+test("el dinero con pase pendiente sigue en la caja: se cuenta y no se vuelve a pasar", () => {
+  assert.equal(avisoComprometido("0.00", "BOB"), null);
+  assert.match(avisoComprometido("100.00", "BOB")!, /^Bs 100,00 de un cierre anterior .* cuéntalos también/);
 });

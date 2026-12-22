@@ -135,7 +135,7 @@ export function fraseNivelacion(k: Kardex, dinero: (n: number) => string): strin
   const anual = k.cobra === "frecuencia_anual";
   if (n.estado === "sin_datos") return anual ? `Sin datos de la gestión ${k.gestion}: falta cargar si se pagó antes del sistema.` : `Sin datos de la gestión ${k.gestion}: falta cargar las ${u} del sistema anterior. No se puede decir si cumple.`;
   if (n.exento) return `Exento en la gestión ${k.gestion}${n.motivo ? `: ${n.motivo}` : ""}.`;
-  if (n.estado === "revisar") return `Gestión ${k.gestion} por revisar: se pagó en parte con otra modalidad. La revisa Contabilidad: con pagos vigentes, primero se anulan y después se marca exenta.`;
+  if (n.estado === "revisar") return `Gestión ${k.gestion} por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta.`;
   if (anual) return n.faltante === 0 ? `La frecuencia anual ${k.gestion} está pagada.` : `Falta pagar la frecuencia anual ${k.gestion}${n.total == null ? "" : ` (Bs ${dinero(n.total)})`}.`;
   const cuenta = `Cuenta ${n.base + n.nivelado} de ${n.minimo} ${u}`;
   if (n.faltante === 0) return `${cuenta}: está al día.`;

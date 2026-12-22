@@ -79,17 +79,17 @@ async function Traspasos(rol: Rol) {
                 {cierre.bancos.filter((b) => b.moneda === k.moneda).map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
               </select></div>
           ))}
-          <div className="field"><label htmlFor="sabado">Fecha del pase de un cierre de sábado</label>
+          <div className="field"><label htmlFor="sabado">El pase al banco y el fin de semana</label>
             <select key={String(cierre.salta_domingo)} id="sabado" name="sabado" className="input" defaultValue={cierre.salta_domingo ? "lunes" : "domingo"}>
-              <option value="domingo">Domingo (el día siguiente)</option>
-              <option value="lunes">Lunes</option>
+              <option value="lunes">Sábado y domingo no: pasa el lunes</option>
+              <option value="domingo">El día siguiente, aunque sea fin de semana</option>
             </select></div>
         </FormAccion> : <dl className="lines">
           {cierre.cajas.map((k) => (
             <Fragment key={k.codigo}><dt>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</dt>
               <dd>{cierre.bancos.find((b) => b.codigo === k.destino)?.nombre ?? "Se queda en la caja"}</dd></Fragment>
           ))}
-          <dt>Fecha del pase de un cierre de sábado</dt><dd>{cierre.salta_domingo ? "Lunes" : "Domingo"}</dd>
+          <dt>El pase al banco y el fin de semana</dt><dd>{cierre.salta_domingo ? "Sábado y domingo no: pasa el lunes" : "Al día siguiente"}</dd>
         </dl>}
         <p className="hint">Si ese día es feriado, el pase lleva la fecha del siguiente día hábil. Los feriados se cargan en <Link href="/configuracion/feriados" className="enlace">Feriados</Link>.</p>
       </div>

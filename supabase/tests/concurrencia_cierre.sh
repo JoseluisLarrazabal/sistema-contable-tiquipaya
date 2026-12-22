@@ -128,7 +128,7 @@ pases() { q -c "select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('
 # Deja un día listo para cerrar: ventas, precierre, conteo y arqueo. Imprime «precierre|pases».
 listo() { ingreso "$1" 100 "$2"; q -c "begin; $(jwt $CON) $(precierre "pre-$1" "$2"); commit;" >/dev/null; arquear "cnt-$1"; echo "$(prid)|$(pases)"; }
 cerrar() { echo "select public.cerrar_dia('$1', '$2', '$3')::text"; }
-n_pases() { q -c "select count(*) from app.operacion where org_id='$ORG' and origen = 'cierre_pase' and fecha = date '$1' + 1"; }
+n_pases() { q -c "select count(*) from app.operacion where org_id='$ORG' and origen = 'cierre_pase' and fecha = app.fecha_pase('$ORG', date '$1')"; }
 
 # ---------------------------------------------------------------- (a) dos cierres a la vez
 D=$(dia 6); IFS='|' read -r PRE PAS <<<"$(listo a "$D")"

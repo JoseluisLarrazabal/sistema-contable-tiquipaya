@@ -242,6 +242,50 @@ revoke execute on function app.precio_gestion(uuid, text, int, date) from public
 alter table app.operacion_linea add column fecha_precio date;
 -- Reparto por fondo de un precio cargado con fecha pasada: [{fondo, importe}] por unidad. Lo escribe solo guardar_tarifa.
 alter table app.tarifa add column reparto jsonb check (reparto is null or jsonb_typeof(reparto) = 'array');
+-- Entre la regla y el reparto de la tarifa manda lo guardado al final: hora real, no la del inicio de la transacción.
+alter table app.regla_contable alter column created_at set default clock_timestamp();
+
+-- Última versión: 20261223100000_reparto_fondos.sql (sin cambios salvo el final): un fondo que reparte un precio guardado no se cierra.
+create or replace function app.centro_costo_validar() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare v_precio text;
+begin
+  if new.codigo <> old.codigo or new.vigente_desde <> old.vigente_desde then
+    raise exception 'el código y el inicio de vigencia de un fondo no cambian' using errcode = 'P0001';
+  end if;
+  if new.vigente_hasta is not null and new.vigente_hasta is distinct from old.vigente_hasta then
+    if exists (
+         select 1 from app.asiento_linea l join app.asiento a on a.org_id = l.org_id and a.id = l.asiento_id
+         where l.org_id = new.org_id and l.centro_costo_id = new.id and a.fecha > new.vigente_hasta
+           and a.revierte_a is null and a.tipo not in ('cierre', 'traspaso_plan')) then
+      raise exception 'el fondo tiene asientos posteriores al %', new.vigente_hasta using errcode = 'P0001';
+    end if;
+    if exists (
+         select 1 from app.operacion_linea l join app.operacion_pendiente o on o.org_id = l.org_id and o.id = l.operacion_id
+         where l.org_id = new.org_id and l.centro_costo_id = new.id and o.fecha > new.vigente_hasta and o.revierte_a is null) then
+      raise exception 'el fondo tiene operaciones pendientes de contabilizar posteriores al %', new.vigente_hasta using errcode = 'P0001';
+    end if;
+    if exists (
+         select 1 from app.regla_linea_fondo f
+         join app.regla_linea l on l.org_id = f.org_id and l.id = f.regla_linea_id
+         join app.regla_contable r on r.org_id = l.org_id and r.id = l.regla_id
+         where f.org_id = new.org_id and f.centro_costo_id = new.id and r.reemplazada_en is null
+           and app.regla_sin_sucesora(r.org_id, r.concepto_id, r.sentido, r.moneda, r.vigente_desde, new.vigente_hasta + 1)) then
+      raise exception 'una regla contable reparte a este fondo después del %: crea antes una versión de la regla sin este fondo, desde el % o antes',
+        new.vigente_hasta, new.vigente_hasta + 1 using errcode = 'P0001';
+    end if;
+    -- El reparto de un precio se usa al cobrar gestiones pasadas, sin fecha límite.
+    select format('%s, precio de Bs %s del %s', k.codigo, to_char(t.precio, 'FM999999999999990.00'), to_char(t.vigente_desde, 'DD/MM/YYYY')) into v_precio
+    from app.tarifa t join app.concepto k on k.org_id = t.org_id and k.id = t.concepto_id
+    where t.org_id = new.org_id and t.reparto @> jsonb_build_array(jsonb_build_object('fondo', new.codigo))
+    order by k.codigo, t.vigente_desde limit 1;
+    if found then
+      raise exception 'el fondo reparte un precio guardado (%): corrige antes el reparto de ese precio en Conceptos y tarifas', v_precio using errcode = 'P0001';
+    end if;
+  end if;
+  return new;
+end $$;
 
 CREATE OR REPLACE FUNCTION app.registrar_operacion(p_datos jsonb, p_contabilizar boolean DEFAULT true)
  RETURNS uuid
@@ -672,7 +716,7 @@ declare
   v_glosa text;
   v_codigo text;
   v_f record;
-  v_rep jsonb; -- importes por fondo y por unidad del precio cobrado
+  v_rep jsonb; v_alt jsonb; -- importes por fondo y por unidad del precio cobrado
   v_sf numeric;
   v_su numeric;
   v_om app.obligacion_movimiento;
@@ -770,23 +814,28 @@ begin
         from app.regla_linea_fondo f join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id
         where f.org_id = v_org and f.regla_linea_id = v_rl.id;
         if v_rep is not null then
-          -- Regla, cuentas y fondos son los del día de la operación; del pasado solo vienen los importes por fondo del precio
-          -- cobrado: los de su tarifa o, si no los tiene, los de la regla de ese día. Un precio vigente usa la regla y, solo si
-          -- esta ya no lo suma (precio cargado con fecha pasada), los de su tarifa.
-          if v_ol.fecha_precio < p_o.fecha or v_su * v_ol.cantidad <> v_ol.importe then
-            v_rep := coalesce(
-              (select t.reparto from app.tarifa t where t.org_id = v_org and t.concepto_id = v_ol.concepto_id
-                 and t.vigente_desde <= coalesce(v_ol.fecha_precio, p_o.fecha) order by t.vigente_desde desc limit 1),
-              (select jsonb_agg(jsonb_build_object('fondo', c.codigo, 'importe', f.importe))
-               from app.regla_linea_fondo f join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id
-               where f.org_id = v_org and f.regla_linea_id = (
-                 select l.id from app.regla_contable r join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
-                 where r.org_id = v_org and r.concepto_id = v_ol.concepto_id and r.sentido = p_o.sentido and r.reemplazada_en is null
-                   and (r.moneda is null or r.moneda = p_o.moneda) and r.vigente_desde <= v_ol.fecha_precio
-                   and exists (select 1 from app.regla_linea_fondo z where z.org_id = l.org_id and z.regla_linea_id = l.id)
-                 order by (r.moneda is not null) desc, r.vigente_desde desc, (l.lado = v_rl.lado) desc, l.n limit 1)),
-              v_rep);
-          end if;
+          -- Regla, cuentas y fondos son los del día de la operación; del precio cobrado solo vienen los importes por fondo. Manda lo
+          -- último que la contadora guardó entre LA regla que regía en la fecha del precio (si reparte; nunca una anterior) y el
+          -- reparto de esa tarifa, siempre que sume lo cobrado. Si ninguno sirve, queda el de la regla del día.
+          select c.rep into v_alt from (
+            select t.reparto as rep, t.created_at as guardado, 1 as desempate
+            from (select t.* from app.tarifa t where t.org_id = v_org and t.concepto_id = v_ol.concepto_id
+                    and t.vigente_desde <= coalesce(v_ol.fecha_precio, p_o.fecha) order by t.vigente_desde desc limit 1) t
+            union all
+            select (select jsonb_agg(jsonb_build_object('fondo', c.codigo, 'importe', f.importe))
+                    from app.regla_linea_fondo f join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id
+                    where f.org_id = v_org and f.regla_linea_id = (
+                      select l.id from app.regla_linea l where l.org_id = v_org and l.regla_id = r.id
+                        and exists (select 1 from app.regla_linea_fondo z where z.org_id = v_org and z.regla_linea_id = l.id)
+                      order by (l.n = v_rl.n) desc, (l.lado = v_rl.lado) desc, l.n limit 1)),
+                   r.created_at, 2
+            from (select r.id, r.created_at from app.regla_contable r
+                  where r.org_id = v_org and r.concepto_id = v_ol.concepto_id and r.sentido = p_o.sentido and r.reemplazada_en is null
+                    and (r.moneda is null or r.moneda = p_o.moneda) and r.vigente_desde <= coalesce(v_ol.fecha_precio, p_o.fecha)
+                  order by (r.moneda is not null) desc, r.vigente_desde desc limit 1) r) c
+          where (select sum(x.importe) from jsonb_to_recordset(c.rep) x (importe numeric)) * v_ol.cantidad = v_ol.importe
+          order by c.guardado desc, c.desempate limit 1;
+          v_rep := coalesce(v_alt, v_rep);
           select coalesce(sum(x.importe * v_ol.cantidad), 0), coalesce(sum(x.importe), 0) into v_sf, v_su
           from jsonb_to_recordset(v_rep) x (fondo text, importe numeric);
           if p_o.moneda <> 'BOB' then
@@ -796,9 +845,10 @@ begin
             raise exception 'el reparto por fondo exige cantidad entera y la línea tiene %', trim_scale(v_ol.cantidad) using errcode = 'P0001';
           end if;
           if v_sf <> v_ol.importe then
-            raise exception 'el reparto por fondo suma Bs % por unidad y el precio cobrado es Bs %: crea una versión de la regla con el reparto %',
+            raise exception 'el reparto por fondo suma Bs % por unidad y el precio cobrado es Bs %: corrige el reparto del precio del % (Conceptos y tarifas, con el mismo importe y la misma fecha)',
               to_char(v_su, 'FM999999999999990.00'), to_char(round(v_ol.importe / v_ol.cantidad, 2), 'FM999999999999990.00'),
-              case when v_ol.fecha_precio < p_o.fecha then 'de ese precio, con fecha ' || to_char(v_ol.fecha_precio, 'DD/MM/YYYY') || ' o anterior' else 'nuevo' end
+              (select to_char(max(t.vigente_desde), 'DD/MM/YYYY') from app.tarifa t where t.org_id = v_org and t.concepto_id = v_ol.concepto_id
+                 and t.vigente_desde <= coalesce(v_ol.fecha_precio, p_o.fecha))
               using errcode = 'P0001';
           end if;
           for v_f in select c.id as centro_costo_id, x.importe from jsonb_to_recordset(v_rep) x (fondo text, importe numeric)
@@ -923,6 +973,9 @@ declare
   v_pasado boolean;
   v_en_vigor boolean; -- ¿es el precio que se cobra hoy?
   v_desde date;       -- desde cuándo rige la versión de la regla, si hace falta una
+  v_usado boolean;    -- ¿ya hay cobros a este precio? Entonces solo se le puede corregir el reparto
+  v_mismo boolean;    -- ¿es el mismo importe en la misma fecha?
+  v_nueva boolean;    -- ¿este cambio crea una versión de la regla?
 begin
   perform app.exigir_rol('CON');
   if p_concepto is null or p_vigente_desde is null or not isfinite(p_vigente_desde) or p_precio is null
@@ -951,16 +1004,6 @@ begin
   -- Sin operaciones futuras (el trigger las rechaza), para una fecha futura la búsqueda da falso.
   select min(t.vigente_desde) into v_sig from app.tarifa t
   where t.org_id = v_org and t.concepto_id = v_k.id and t.vigente_desde > p_vigente_desde;
-  if exists (select 1 from app.operacion_linea l join app.operacion o on o.org_id = l.org_id and o.id = l.operacion_id
-             where l.org_id = v_org and l.concepto_id = v_k.id and o.revierte_a is null
-               -- lo que cuenta es la fecha con la que se tomó el precio: una nivelación de hoy puede haber usado el de otra gestión
-               and coalesce(l.fecha_precio, o.fecha) >= p_vigente_desde and (v_sig is null or coalesce(l.fecha_precio, o.fecha) < v_sig)
-               and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)) then
-    raise exception 'hay operaciones del concepto % desde el %: una tarifa no reescribe la historia%', p_concepto, p_vigente_desde,
-      case when p_vigente_desde = v_hoy then '; el cambio de precio puede empezar mañana' else '' end
-      using errcode = 'P0001';
-  end if;
-
   -- La regla que generar_asiento elegiría para un cobro en Bs ese día (la de moneda propia gana).
   select r.* into v_r from app.regla_contable r
   where r.org_id = v_org and r.concepto_id = v_k.id and r.sentido = 'entrada' and r.reemplazada_en is null
@@ -975,9 +1018,32 @@ begin
   end if;
   v_reparte := found and exists (select 1 from app.regla_linea l join app.regla_linea_fondo f on f.org_id = l.org_id and f.regla_linea_id = l.id
                                  where l.org_id = v_org and l.regla_id = v_r.id);
+  v_usado := exists (select 1 from app.operacion_linea l join app.operacion o on o.org_id = l.org_id and o.id = l.operacion_id
+             where l.org_id = v_org and l.concepto_id = v_k.id and o.revierte_a is null
+               -- lo que cuenta es la fecha con la que se tomó el precio: una nivelación de hoy puede haber usado el de otra gestión
+               and coalesce(l.fecha_precio, o.fecha) >= p_vigente_desde and (v_sig is null or coalesce(l.fecha_precio, o.fecha) < v_sig)
+               and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id));
+  -- Con cobros no cambia el importe, pero el reparto sí se corrige: los asientos hechos quedan y los pendientes lo toman.
+  v_mismo := exists (select 1 from app.tarifa t where t.org_id = v_org and t.concepto_id = v_k.id and t.vigente_desde = p_vigente_desde and t.precio = p_precio);
+  -- Una regla con fecha anterior o igual a un asiento no entra: en ese caso basta el reparto de la tarifa, que es lo último guardado.
+  v_nueva := v_reparte and v_en_vigor and not (v_mismo and exists (
+    select 1 from app.asiento a join app.operacion o on o.org_id = a.org_id and o.id = a.operacion_id
+    join app.operacion_linea l on l.org_id = o.org_id and l.operacion_id = o.id
+    where a.org_id = v_org and l.concepto_id = v_k.id and a.revierte_a is null and a.fecha >= v_desde and o.sentido = 'entrada'));
+  if v_usado then
+    -- La regla de hoy puede haber dejado de repartir: queda pendiente lo de días en que sí repartía.
+    v_reparte := v_reparte or exists (select 1 from app.regla_contable r join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
+      join app.regla_linea_fondo f on f.org_id = l.org_id and f.regla_linea_id = l.id
+      where r.org_id = v_org and r.concepto_id = v_k.id and r.sentido = 'entrada' and r.reemplazada_en is null);
+    if not v_mismo or not v_reparte or p_fondos is null then
+      raise exception 'hay operaciones del concepto % desde el %: una tarifa no reescribe la historia%', p_concepto, p_vigente_desde,
+        case when p_vigente_desde = v_hoy then '; el cambio de precio puede empezar mañana' else '' end
+        using errcode = 'P0001';
+    end if;
+  end if;
   if v_reparte then
     -- El reparto nuevo se pone igual en todas las líneas que repartían: si hoy difieren, igualarlos cambiaría la regla sin avisar.
-    if (select count(distinct r.rep) from (
+    if v_nueva and (select count(distinct r.rep) from (
           select (select string_agg(c.codigo || '=' || f.importe, ',' order by c.codigo) from app.regla_linea_fondo f
                   join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id where f.org_id = l.org_id and f.regla_linea_id = l.id) as rep
           from app.regla_linea l where l.org_id = v_org and l.regla_id = v_r.id) r where r.rep is not null) > 1 then
@@ -988,12 +1054,17 @@ begin
                   where jsonb_typeof(x) <> 'object' or jsonb_typeof(x -> 'importe') is distinct from 'number') then
       raise exception 'la regla de % reparte por fondo: indica el reparto de cada fondo, que debe sumar el precio', p_concepto using errcode = 'P0001';
     end if;
-    -- Sin regla nueva no hay quien valide los fondos: se hace aquí.
-    if v_pasado and not v_en_vigor and (exists (select 1 from jsonb_array_elements(p_fondos) x
-               where not exists (select 1 from app.centro_costo f where f.org_id = v_org and f.codigo = x ->> 'fondo')
-                  or (x ->> 'importe')::numeric <= 0 or (x ->> 'importe')::numeric <> round((x ->> 'importe')::numeric, 2))
-       or (select count(distinct x ->> 'fondo') from jsonb_array_elements(p_fondos) x) <> jsonb_array_length(p_fondos)) then
-      raise exception 'reparto inválido: cada fondo una sola vez, con un importe mayor que cero y hasta 2 decimales' using errcode = 'P0001';
+    -- Sin versión de regla nadie valida el reparto guardado: fondos vigentes hoy, bloqueados contra un cierre simultáneo.
+    if (v_pasado or v_usado) and not v_nueva then
+      perform 1 from app.centro_costo f where f.org_id = v_org and f.codigo in (select x ->> 'fondo' from jsonb_array_elements(p_fondos) x)
+      order by f.id for share;
+      if exists (select 1 from jsonb_array_elements(p_fondos) x
+                 where not exists (select 1 from app.centro_costo f where f.org_id = v_org and f.codigo = x ->> 'fondo'
+                                     and v_hoy between f.vigente_desde and coalesce(f.vigente_hasta, 'infinity'))
+                    or (x ->> 'importe')::numeric <= 0 or (x ->> 'importe')::numeric <> round((x ->> 'importe')::numeric, 2))
+         or (select count(distinct x ->> 'fondo') from jsonb_array_elements(p_fondos) x) <> jsonb_array_length(p_fondos) then
+        raise exception 'reparto inválido: cada fondo una sola vez, vigente hoy, con un importe mayor que cero y hasta 2 decimales' using errcode = 'P0001';
+      end if;
     end if;
     select sum((x ->> 'importe')::numeric) into v_suma from jsonb_array_elements(p_fondos) x;
     if v_suma <> p_precio then
@@ -1004,12 +1075,13 @@ begin
     raise exception 'el concepto % no reparte por fondo en la regla de esa fecha: quita el reparto, o crea antes la regla que reparte', p_concepto using errcode = 'P0001';
   end if;
 
-  insert into app.tarifa (org_id, concepto_id, vigente_desde, precio, reparto)
-  values (v_org, v_k.id, p_vigente_desde, p_precio, case when v_pasado and v_reparte then p_fondos end)
-  on conflict (org_id, concepto_id, vigente_desde) do update set precio = excluded.precio, reparto = excluded.reparto, creado_por = auth.uid(), created_at = now()
+  -- created_at dice cuándo se guardó este reparto (manda lo último, contra la regla).
+  insert into app.tarifa (org_id, concepto_id, vigente_desde, precio, reparto, created_at)
+  values (v_org, v_k.id, p_vigente_desde, p_precio, case when (v_pasado or v_usado) and v_reparte then p_fondos end, clock_timestamp())
+  on conflict (org_id, concepto_id, vigente_desde) do update set precio = excluded.precio, reparto = excluded.reparto, creado_por = auth.uid(), created_at = excluded.created_at
   returning id into v_id;
 
-  if v_reparte and v_en_vigor then
+  if v_nueva then
     -- Mismas líneas, con el reparto nuevo en las que repartían. Una versión con otra fecha deja la anterior intacta; con la misma, la reemplaza.
     select jsonb_agg(
              jsonb_build_object('lado', l.lado, 'importe', l.importe, 'persona', l.con_persona)
@@ -1024,7 +1096,7 @@ begin
     perform public.guardar_regla(p_concepto, v_r.sentido, v_r.moneda, v_desde, v_lineas);
   end if;
   -- Un precio pasado que ya tiene sucesor no toca ninguna regla.
-  if v_en_vigor or not v_pasado then
+  if v_nueva or (not v_usado and (v_en_vigor or not v_pasado)) then
     perform app.verificar_reparto_futuro(v_org, v_k.id, v_desde);
   end if;
   return v_id;
@@ -2747,15 +2819,102 @@ create view public.v_feriados with (security_invoker = true) as select f.fecha, 
 revoke all on public.v_feriados from public, anon, authenticated;
 grant select on public.v_feriados to authenticated;
 
--- El primer día después de p_dia que no sea feriado ni, si así está configurado, domingo. El feriado no frena cobrar: solo mueve el pase.
+-- El banco atiende de lunes a viernes (SIS-175, contadora, 22-dic): pase_salta_domingo salta sábado y domingo (conserva el nombre) y
+-- viene activado.
+alter table app.cierre_config alter column pase_salta_domingo set default true;
+update app.cierre_config set pase_salta_domingo = true;
+
+-- El primer día después de p_dia que no sea feriado ni, salvo que se desactive, fin de semana. No frena cobrar: solo mueve el pase.
 create or replace function app.fecha_pase(p_org uuid, p_dia date) returns date
 language sql stable security definer set search_path = ''
 as $$
   select p_dia + n from generate_series(1, 60) n
   where not exists (select 1 from app.feriado f where f.org_id = p_org and f.fecha = p_dia + n)
-    and not (extract(isodow from p_dia + n) = 7
-             and exists (select 1 from app.cierre_config x where x.org_id = p_org and x.pase_salta_domingo))
+    and not (extract(isodow from p_dia + n) > 5
+             and coalesce((select x.pase_salta_domingo from app.cierre_config x where x.org_id = p_org), true))
   order by n limit 1
+$$;
+
+-- Última versión de estas tres: 20270106100000_cierre_dia.sql (cierre_configuracion, en 20270108100100_roles.sql).
+create or replace function public.guardar_fecha_pase(p_salta_domingo boolean) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  perform app.bloquear_cierre(v_org); -- no cambia la fecha a mitad de un cierre
+  insert into app.cierre_config (org_id, pase_salta_domingo) values (v_org, coalesce(p_salta_domingo, true))
+  on conflict (org_id) do update set pase_salta_domingo = excluded.pase_salta_domingo;
+end $$;
+
+-- Se parcha el texto vigente: la migración de roles le cambió quién puede leerla.
+do $$
+declare
+  v_def text := pg_get_functiondef('public.cierre_configuracion()'::regprocedure);
+  v_viejo constant text := 'where x.org_id = v_org), false));';
+begin
+  if position(v_viejo in v_def) = 0 then
+    raise exception 'cierre_configuracion: no está el texto «%»', v_viejo;
+  end if;
+  execute replace(v_def, v_viejo, 'where x.org_id = v_org), true));');
+end $$;
+
+drop function app.cierre_cajas(uuid, date, uuid);
+create function app.cierre_cajas(p_org uuid, p_fecha date, p_precierre uuid)
+returns table (caja_id uuid, codigo text, nombre text, moneda text, saldo numeric, requerida boolean, conteo_id uuid, contado numeric,
+               diferencia numeric, sirve boolean, cerrado boolean, destino_id uuid, destino_codigo text, destino_nombre text, importe numeric, posterior numeric,
+               comprometido numeric)
+language sql stable security definer set search_path = ''
+as $$
+  with previo as (
+    select max(p.fecha) as fecha from app.precierre p
+    join app.precierre_fin f on f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'cierre'
+    where p.org_id = p_org and p.fecha < p_fecha
+  )
+  select k.id, k.codigo, k.nombre, k.moneda, s.saldo,
+         s.saldo <> 0 or exists (select 1 from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
+             where m.org_id = p_org and m.caja_id = k.id and m.fecha <= p_fecha and m.fecha > coalesce(previo.fecha, '-infinity')
+               and o.origen is distinct from 'cierre_pase'),
+         c.id, c.contado, c.diferencia,
+         c.precierre_id is not distinct from p_precierre and c.id is not null and p_precierre is not null,
+         a.id is not null,
+         b.id, b.codigo, b.nombre,
+         -- Lo contado, sin pasar del saldo según libros HASTA D (puntos 17 y 26).
+         case when b.id is not null and c.precierre_id = p_precierre and a.id is not null then greatest(least(c.contado, s.saldo) - t.comprometido, 0) else 0 end,
+         -- Lo que entró o salió con fecha posterior a D: está en la caja física y no en el saldo de D.
+         (select coalesce(sum(m.delta), 0) from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
+          left join app.operacion r on r.org_id = o.org_id and r.id = o.revierte_a
+          where m.org_id = p_org and m.caja_id = k.id and m.fecha > p_fecha and coalesce(r.origen, o.origen) is distinct from 'cierre_pase'),
+         t.comprometido
+  from app.caja k
+  cross join previo
+  cross join lateral (select coalesce(sum(m.delta), 0) as saldo from app.caja_movimiento m
+                      where m.org_id = p_org and m.caja_id = k.id and m.fecha <= p_fecha) s
+  -- Pases de cierres anteriores con fecha posterior a D: ese dinero sigue en la caja y en su saldo, pero ya no se vuelve a pasar.
+  cross join lateral (select greatest(-coalesce(sum(m.delta), 0), 0) as comprometido from app.caja_movimiento m
+                      join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
+                      left join app.operacion r on r.org_id = o.org_id and r.id = o.revierte_a
+                      where m.org_id = p_org and m.caja_id = k.id and m.fecha > p_fecha and coalesce(r.origen, o.origen) = 'cierre_pase') t
+  left join lateral (select x.* from app.arqueo_conteo x where x.org_id = p_org and x.caja_id = k.id order by x.n desc limit 1) c on true
+  left join app.arqueo a on a.org_id = p_org and a.conteo_id = c.id
+  left join app.caja b on b.org_id = p_org and b.id = k.destino_id
+  where k.org_id = p_org and k.tipo <> 'banco'
+$$;
+revoke execute on function app.cierre_cajas(uuid, date, uuid) from public, anon, authenticated;
+
+create or replace function app.fechas_precierre(p_org uuid) returns date[]
+language sql stable security definer set search_path = ''
+as $$
+  with x as (
+    select app.hoy(p_org) as hoy,
+      (select max(o.fecha) from app.operacion o where o.org_id = p_org and o.origen is distinct from 'cierre_pase') as ultima,
+      (select b.fecha from app.barrera_cierre(p_org) b) as cerrada
+  )
+  select coalesce(array_agg(f order by f desc), '{}') from x,
+    lateral (select x.hoy as f union select x.ultima where x.ultima < x.hoy) d
+  -- Un pase ya fechado para después (el lunes, por un cierre de viernes) no impide cerrar el sábado: cierre_cajas lo descuenta.
+  where (x.cerrada is null or f > x.cerrada)
 $$;
 
 -- p_feriados: [{fecha, nombre}]. Si la fecha ya está, cambia el nombre.
