@@ -4,7 +4,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Actualizado el 22-dic-2026 de madrugada. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
@@ -37,6 +37,8 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 | Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140) y el pulido visual del arqueo |
 
 ### Sin verificar
+
+- `docs/entrega/demo/cargar-demo.sh` no carga: ya fallaba en `main` (faltan las hojas previas) y ahora además necesita el concepto de nivelación. No afecta a producción ni a `supabase/demo.sql`. Hay que arreglarlo antes de la demostración y la capacitación.
 
 - Nivelación de varias gestiones: impresión en papel, lector de pantalla y el cruce de la medianoche del domingo (una semana pasa de actual a atrasada: la pantalla manda cuántas atrasadas vio y el servidor rechaza si ya no coincide, aunque las dos tarifas sean iguales; probado con pgTAP y con la fecha simulada, no en la noche real).
 - Numeración anual: los scripts de concurrencia no se corrieron con el reloj adelantado (la suite pgTAP sí, del 31-dic al 3-ene). El relleno de años de la migración no tiene prueba propia; en producción no hay documentos.
