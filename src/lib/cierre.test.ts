@@ -4,7 +4,7 @@ import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, av
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
-  diferencia: "-20.00", sirve: true, cerrado: true, destino_id: "b", destino_nombre: "Banco", importe: "9980.00", posterior: 0, ...x,
+  diferencia: "-20.00", sirve: true, cerrado: true, destino_id: "b", destino_nombre: "Banco", importe: "9980.00", posterior: 0, comprometido: 0, ...x,
 });
 
 test("el ejemplo del CEO: pasan 9.980 y quedan 20", () => {
