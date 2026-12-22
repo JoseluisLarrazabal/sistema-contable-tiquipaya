@@ -19,7 +19,7 @@ Actualizado el 22-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 1. **Decisión del CTO sobre las respuestas de la contadora del 22-dic** ([`fuentes/respuestas-contadora-2026-12-22.md`](fuentes/respuestas-contadora-2026-12-22.md)): volqueta anual, radiomóvil con 52, hoja de ruta con el límite de 12, camioneta sin Canastón y quién autoriza un faltante. Hace falta antes del 28-dic, porque ese día se cobra la nivelación de 2026. Nada se cambió todavía.
 2. **Inventario y venta de materiales** (`feat/inventario`, SIS-16 y SIS-20). Al integrar, `app.cuenta_reservada` tiene que incluir las cuentas de inventario en uso.
 3. **Saldos de apertura** (`feat/apertura`, SIS-48). Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147).
-4. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El lineamiento V1.1 del 22-dic propone que emita un profesional externo: falta que el CEO lo decida.
+4. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El profesional externo del lineamiento V1.1 es QUIVO, el mismo superadministrador (CTO, 22-dic).
 
 Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclaraciones-ceo-2026-12-21.md). Las semanas ya transcurridas se cobran con el concepto y la tarifa de nivelación: si no están configurados, no se cobran.
 
@@ -66,7 +66,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 | Qué | Quién | Hasta | Si no llega |
 |---|---|---|---|
 | **Dudas que dejaron las respuestas del 22-dic:** importe de la camioneta, ejemplo de la regla de 12, cuentas de deudas, cuenta de banco de cada caja (SIS-159, SIS-174) | Contadora, por Anett | 23-dic | Queda como está construido; sin la cuenta de banco no hay pase automático |
-| Ajustes de cierre que usa el sindicato y auditor externo (SIS-167) | Contadora, por Anett | 23-dic | El ajuste por inflación y el de UFV, apagados |
+| Ajustes de cierre que usa el sindicato (SIS-167) | Contadora, por Anett | 23-dic | El ajuste por inflación y el de UFV, apagados |
 | DEC-25, 28, 04 y 17 | Contadora, por Anett | 23-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
 | Impresoras (térmica de 8 cm y hojas) | Contadora, por Anett | 23-dic | |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
