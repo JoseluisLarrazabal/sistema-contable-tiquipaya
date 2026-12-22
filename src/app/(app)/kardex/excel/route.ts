@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import writeExcelFile from "write-excel-file/node";
+import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { leerEntrada } from "@/lib/kardex";
@@ -13,11 +14,11 @@ const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 const sinCache = { "Cache-Control": "no-store" };
 const texto = (mensaje: string, status: number) => new Response(mensaje, { status, headers: { "Content-Type": "text/plain; charset=utf-8", ...sinCache } });
 
-// Descarga en .xlsx de la vista que se está viendo. Mismo control que la página: sesión y rol CON o ADM; la base vuelve a exigir el rol.
+// Descarga en .xlsx de la vista que se está viendo. Mismo control que la página: sesión y rol de lectura; la base vuelve a exigir el rol.
 export async function GET(request: NextRequest) {
   const ctx = await obtenerContexto();
   if (ctx.tipo === "anonimo") return texto("Inicia sesión para descargar el kardex.", 401);
-  if (ctx.tipo === "sin_acceso" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return texto("Tu rol no tiene acceso al kardex.", 403);
+  if (ctx.tipo === "sin_acceso" || !LECTURA.includes(ctx.rol)) return texto("Tu rol no tiene acceso al kardex.", 403);
 
   const e = leerEntrada(Object.fromEntries(request.nextUrl.searchParams), hoyIso());
   if (e.errores.length) return texto(e.errores[0], 400);

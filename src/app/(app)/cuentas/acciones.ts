@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { crearCliente } from "@/lib/supabase/server";
+import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { esSesion, fallaDeRpc, type MotivoFalla } from "@/lib/envio-servidor";
 import { hoyIso } from "@/lib/fechas";
@@ -59,7 +60,7 @@ async function consultar(clase: "deuda" | "deuda-sin" | "pago" | "rend", clave: 
   const { data, error } = await (await crearCliente()).rpc("obligacion_por_clave", { p_clase: clase, p_clave: clave });
   if (error) {
     const c = error.code ?? "";
-    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    if (esSesion(c)) return { ok: false, motivo: "sesion" };
     console.error(`obligacion_por_clave: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }
@@ -91,10 +92,10 @@ export async function catalogos(): Promise<{ ok: true; catalogos: Catalogos } | 
 // cambio: se anuló un recibo con la ventana compartida, que no refresca /cuentas; sin esto «Atrás» muestra la lista con el saldo anterior.
 export async function releerFicha(id: string, cambio = false): Promise<{ ok: true; lectura: LecturaFicha } | { ok: false }> {
   const r = await rol();
-  if ((r !== "CON" && r !== "ADM") || typeof id !== "string" || !UUID.test(id)) return { ok: false };
+  if (!r || !LECTURA.includes(r) || typeof id !== "string" || !UUID.test(id)) return { ok: false };
   if (cambio === true) revalidatePath("/cuentas", "layout");
   try {
-    const lectura = await leerFicha(await crearCliente(), id);
+    const lectura = await leerFicha(await crearCliente(), id, r);
     return lectura ? { ok: true, lectura } : { ok: false };
   } catch (e) {
     console.error("ficha de deuda:", e);
@@ -102,7 +103,7 @@ export async function releerFicha(id: string, cambio = false): Promise<{ ok: tru
   }
 }
 
-// Anula el asiento sin caja de una deuda (origen sin efectivo, rendición o condonación). CON solo lo de hoy y ADM cualquiera: lo decide la base.
+// Anula el asiento sin caja de una deuda (origen sin efectivo, rendición o condonación).
 export async function anularAsiento(asiento: string, motivo: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await rol();
   if (r !== "CON" && r !== "ADM") return { ok: false, error: "Tu sesión terminó o tu cuenta ya no tiene acceso." };
@@ -111,7 +112,6 @@ export async function anularAsiento(asiento: string, motivo: string): Promise<{ 
   if (typeof asiento !== "string" || !UUID.test(asiento)) return { ok: false, error: "Recarga la página e intenta de nuevo." };
   const { error } = await (await crearCliente()).rpc("anular_asiento_obligacion", { p_asiento_id: asiento, p_motivo: m.v });
   if (error) {
-    if (error.code === "42501" && /^solo el administrador/.test(error.message)) return { ok: false, error: "Solo el administrador anula un asiento de otro día." }; // no es la sesión
     const f = fallaDeRpc("anular_asiento_obligacion", error);
     return { ok: false, error: f.mensaje ?? (f.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : "No se pudo anular. Recarga la página y revisa antes de repetirlo.") };
   }

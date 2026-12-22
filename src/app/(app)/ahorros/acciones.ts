@@ -27,7 +27,7 @@ export async function consultarAhorro(clave: string): Promise<RespuestaConsulta>
   const { data, error } = await (await crearCliente()).rpc("ahorro_por_clave", { p_clave: clave });
   if (error) {
     const c = error.code ?? "";
-    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    if (esSesion(c)) return { ok: false, motivo: "sesion" };
     console.error(`ahorro_por_clave: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }
@@ -39,19 +39,24 @@ export type RespuestaLectura = { ok: true; lista: Fila[]; tasa: Tasa } | { ok: f
 // Relee la lista y la tasa sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
 export async function leerAhorros(): Promise<RespuestaLectura> {
   const ctx = await obtenerContexto();
-  if (ctx.tipo !== "ok" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return { ok: false, motivo: "sesion" };
+  if (ctx.tipo !== "ok") return { ok: false, motivo: "sesion" };
   const r = await leerTodo(await crearCliente());
   if (r.ok) return r;
   console.error(`leerAhorros: ${r.codigo ?? ""} ${r.mensaje}`);
   return { ok: false, motivo: esSesion(r.codigo ?? "") ? "sesion" : "servicio" };
 }
 
-// Lo ahorrado por el socio, por moneda (nunca sumadas).
+// Lo ahorrado por el socio, por moneda (nunca sumadas), y sus movimientos. Qué rol puede lo decide la base.
 export type Ahorrado = { moneda: "BOB" | "USD"; saldo: number | string }[];
-export async function ahorroDeSocio(persona: string): Promise<{ ok: true; ahorrado: Ahorrado } | { ok: false }> {
+export type Movimiento = { operacion_id: string; fecha: string; serie: string; numero: number; moneda: "BOB" | "USD"; importe: number | string; anulado: boolean };
+export async function ahorroDeSocio(persona: string): Promise<{ ok: true; ahorrado: Ahorrado; movimientos: Movimiento[] } | { ok: false }> {
   const ctx = await obtenerContexto();
-  if (ctx.tipo !== "ok" || (ctx.rol !== "CON" && ctx.rol !== "ADM") || !UUID.test(persona)) return { ok: false };
-  const { data, error } = await (await crearCliente()).rpc("ahorro_de_persona", { p_persona: persona });
-  if (error) return { ok: false };
-  return { ok: true, ahorrado: data as Ahorrado };
+  if (ctx.tipo !== "ok" || !UUID.test(persona)) return { ok: false };
+  const supabase = await crearCliente();
+  const [saldo, movimientos] = await Promise.all([
+    supabase.rpc("ahorro_de_persona", { p_persona: persona }),
+    supabase.rpc("ahorro_movimientos", { p_persona: persona }),
+  ]);
+  if (saldo.error || movimientos.error) return { ok: false };
+  return { ok: true, ahorrado: saldo.data as Ahorrado, movimientos: movimientos.data as Movimiento[] };
 }

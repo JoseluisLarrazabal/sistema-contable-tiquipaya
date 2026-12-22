@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
@@ -45,7 +46,7 @@ function Tabla({ filas, titulo, ver }: { filas: Historia[]; titulo: string; ver:
 }
 
 async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehiculo/[id]">["params"]; searchParams: PageProps<"/socios/vehiculo/[id]">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const id = idValido((await params).id);
   const sp = await searchParams;
   const bajaHecha = sp.aviso === "baja";
@@ -93,7 +94,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
           <Tabla filas={titulares} titulo="Titulares (historial)" ver={(h) => (h.persona_id ? <Link href={`/socios/persona/${h.persona_id}`}>{h.valor}</Link> : h.valor)} />
         </div>
 
-        <div className="soc-col">
+        {!soloMira(ctx.rol) && <div className="soc-col">
           {baja ? (
             <details className="acc" name="acciones" open>
               <summary>Reactivar el vehículo</summary>
@@ -138,7 +139,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               </details>
 
               <h2 className="sec">Correcciones</h2>
-              <p className="hint">Para arreglar un error de carga, no un cambio real. No crean historial; el motivo es obligatorio. Contabilidad solo corrige datos cargados hoy.</p>
+              <p className="hint">Para arreglar un error de carga, no un cambio real. No crean historial; el motivo es obligatorio.</p>
               <details className="acc" name="acciones">
                 <summary>Corregir la placa vigente</summary>
                 <FormAccion accion={corregirPlaca} boton="Corregir placa">
@@ -201,7 +202,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               </details>
             </>
           )}
-        </div>
+        </div>}
       </div>
     </section>
   );

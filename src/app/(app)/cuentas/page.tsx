@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { ESTADOS, leerFiltros, rutaCuentas, TIPOS, type Tipo } from "@/lib/obligaciones-entrada";
+import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { EtiquetaEstado, monto } from "./comun";
@@ -21,7 +22,7 @@ export default function Page({ searchParams }: PageProps<"/cuentas">) {
 }
 
 async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const q = leerFiltros(await searchParams);
   const supabase = await crearCliente();
   const [r, persona, marcadas] = await Promise.all([

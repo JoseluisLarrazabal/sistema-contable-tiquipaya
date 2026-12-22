@@ -45,7 +45,7 @@ export function AvisoNivelacion({ aviso, vehiculo, rol, nivelando, hayVendibles,
           </>
         )}
         {aviso.noPuede ? (
-          <span>No se puede cobrar la nivelación: {aviso.noPuede}. Avisa a Contabilidad.{aviso.bloquea ? ` Hasta entonces no se pueden ${hojas ? "vender" : "cobrar"} ${bloqueadas}.${sigue}` : ""}</span>
+          <span>No se puede cobrar la nivelación: {aviso.noPuede}.{!aviso.noPuede.startsWith("tu rol no cobra") && " Avisa a Contabilidad."}{aviso.bloquea ? ` Hasta entonces no se pueden ${hojas ? "vender" : "cobrar"} ${bloqueadas}.${sigue}` : ""}</span>
         ) : aviso.bloquea ? (
           <span>Antes de {hojas ? "vender" : "cobrar"} {bloqueadas} hay que cobrar la nivelación{varias ? "" : `: ${detalle}`}.{sigue}</span>
         ) : (

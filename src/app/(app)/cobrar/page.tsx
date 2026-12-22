@@ -15,7 +15,7 @@ export default function Page({ searchParams }: PageProps<"/cobrar">) {
 }
 
 async function Cobrar({ searchParams }: { searchParams: PageProps<"/cobrar">["searchParams"] }) {
-  const ctx = await exigirRol("AUX", "CON", "ADM");
+  const ctx = await exigirRol("AUX", "VEN", "CON", "ADM");
   const { v, q } = await searchParams;
   const inicial = typeof v === "string" && UUID.test(v) && typeof q === "string" && q.trim().length >= 3 ? { vehiculo: v, texto: q.trim().slice(0, 60) } : undefined;
   return (

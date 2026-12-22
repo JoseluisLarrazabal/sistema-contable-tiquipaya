@@ -6,7 +6,7 @@ import { formatearPlaca, MAX_FILAS, placaDe, prepararFilas, type Fila } from "@/
 import { salir } from "@/lib/acciones-sesion";
 import { buscarSocios } from "@/lib/acciones-busqueda";
 
-type Estado = "reposo" | "corto" | "cargando" | "ok" | "red" | "servicio" | "sesion";
+type Estado = "reposo" | "corto" | "cargando" | "ok" | "red" | "servicio" | "sesion" | "permiso";
 
 export type ControlBusqueda = { enfocar: () => void; limpiar: () => void; elegir: (f: Fila) => void };
 
@@ -137,6 +137,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
     estado === "red" ? "No hay conexión con el servidor. Revisa la red y presiona Enter para reintentar."
     : estado === "servicio" ? "El servicio no respondió. Presiona Enter para reintentar."
     : estado === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso."
+    : estado === "permiso" ? "No tienes permiso para buscar."
     : "";
 
   return (

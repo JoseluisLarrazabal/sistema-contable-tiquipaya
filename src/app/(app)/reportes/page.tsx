@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
@@ -25,7 +26,7 @@ export default function Page({ searchParams }: PageProps<"/reportes">) {
 }
 
 async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">["searchParams"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const sp = await searchParams;
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const clave: ClaveReporte = esClave(uno(sp.r)) ? (uno(sp.r) as ClaveReporte) : "ingresos-documento";

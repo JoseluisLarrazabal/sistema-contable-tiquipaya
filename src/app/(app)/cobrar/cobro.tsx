@@ -9,7 +9,7 @@ import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, sele
 import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
 import { cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
-import type { Rol } from "@/lib/menu";
+import { escribe, type Rol } from "@/lib/menu";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { AnularRecibos } from "@/components/anular-recibos";
@@ -19,7 +19,7 @@ import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros,
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
 
-type Carga = "cargando" | "ok" | "servicio" | "sesion";
+type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
 type Fase = "edicion" | "enviando" | "pendiente" | "hecho";
 type Falla = { texto: string; sesion?: boolean };
@@ -27,7 +27,7 @@ type Falla = { texto: string; sesion?: boolean };
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 
 export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | null; rol: Rol; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
-  const puedeAnular = rol !== "AUX";
+  const puedeAnular = escribe(rol);
   const vehiculo = elegida?.vehiculo_id ?? null;
   const baja = !!elegida?.baja_fecha;
   const [carga, setCarga] = useState<Carga>(vehiculo ? "cargando" : "ok");
@@ -432,10 +432,11 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
         )}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
-            <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || motivoNo ? "alert" : "status"}>
+            <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || carga === "permiso" || motivoNo ? "alert" : "status"}>
               {carga === "cargando" ? <><Icono nombre="loader-circle" className="spin" />Cargando…</>
                 : carga === "servicio" ? <span>No se pudo cargar el vehículo. <button type="button" className="enlace" onClick={() => { setCarga("cargando"); void cargarDatos("inicial"); }}>Reintentar</button></span>
                 : carga === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso."
+                : carga === "permiso" ? "No tienes permiso para cobrar."
                 : motivoNo || "Las semanas aparecen al elegir un vehículo."}
             </div>
           ) : (
@@ -524,7 +525,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                 )}
                 {ahorroPanel > 0 && <Linea t="Ahorro" v={formatearBs(ahorroPanel)} />}
               </dl>
-              {modo === "hoja" && (
+              {modo === "hoja" && rol !== "VEN" && (
                 <div className="field">
                   <label htmlFor="ahorro">Ahorro (opcional, Bs)</label>
                   <input className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroTxt} readOnly={bloqueado}

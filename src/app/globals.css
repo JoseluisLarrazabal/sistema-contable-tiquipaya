@@ -302,6 +302,9 @@ select.input { appearance: auto; }
 .eg-form { grid-area: form; min-width: 0; }
 .eg .s-panel { grid-area: panel; }
 .eg-lista { grid-area: lista; min-width: 0; }
+.eg-lista .recent + .sec-head { margin-top: 16px; } /* dos tablas seguidas (ahorros del socio y del día) */
+.eg.eg-consulta { grid-template-columns: minmax(0, 1fr); grid-template-areas: "form" "lista"; } /* ahorros en solo lectura: queda el buscador */
+.eg.eg-lectura { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lista"; } /* VEN y FIS: sin formulario ni panel */
 .eg-fila4 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } /* 240px: «Caja de ingresos Bs» y los conceptos largos se leen completos */
 .eg-ben { border: 1px solid var(--color-ink); background: var(--color-surface); margin: 0; padding: 8px 14px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .eg-ben legend { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); padding: 0 6px; }
@@ -551,6 +554,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 /* arqueo (ARQ-01 a 05) */
 .arq { display: grid; gap: 16px; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; max-width: 1280px; }
 .arq .sec-head { flex-wrap: wrap; }
+.arq.arq-lectura { grid-template-columns: minmax(0, 1fr); }
 .cajas-arq { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
 .arq-tabla th[scope="row"] { font-weight: 600; font-size: 15px; color: var(--color-ink); border-bottom: 1px solid var(--color-rule); padding: 3px 10px; }
 .arq-tabla td { padding: 3px 10px; }

@@ -7,7 +7,7 @@ import { AnularAsiento, type Asiento } from "@/components/anular-asiento";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import type { Rol } from "@/lib/menu";
+import { escribe, type Rol } from "@/lib/menu";
 import { hoyContable } from "../../ahorros/datos";
 import { anularAsientoManual, releerAsientos } from "./acciones";
 import type { AsientoLista } from "./datos";
@@ -58,7 +58,7 @@ export function Lista({ rol, mes, actual, inicial, version }: { rol: Rol; mes: s
                     <span className="lib-glosa"> · Respaldo: {a.respaldo}</span>
                     {a.anulacion ? (
                       <span className="asi-anulado"><span className="tag-void">Anulado</span> con el asiento N.º {a.anulacion.numero} del {formatearFecha(a.anulacion.fecha)}. {a.anulacion.glosa}</span>
-                    ) : (rol === "ADM" || a.fecha === hoy) && (
+                    ) : escribe(rol) && (
                       <button type="button" className="enlace enlace-peligro" aria-label={`Anular el asiento N.º ${a.numero} del ${formatearFecha(a.fecha)}`} onClick={() => setAnular({ id: a.id, numero: a.numero, fecha: a.fecha })}>Anular</button>
                     )}
                   </th>

@@ -439,8 +439,7 @@ select pg_temp.con();
 select lives_ok($$select pg_temp.reg('hoy', pg_temp.simple(20))$$, 'un asiento de hoy');
 select lives_ok($$select pg_temp.reg('ayer', pg_temp.simple(30, pg_temp.hoy() - 1))$$, 'uno de ayer');
 select matches(pg_temp.err(format($$select public.anular_asiento_manual(%L, 'no')$$, pg_temp.id('hoy'))), '^P0001: el motivo debe explicar', 'motivo corto');
-select matches(pg_temp.err(format($$select public.anular_asiento_manual(%L, 'error de carga')$$, pg_temp.id('ayer'))),
-  '^42501: solo el administrador anula un asiento de otro día', 'CON no anula el de ayer');
+select lives_ok(format($$select public.anular_asiento_manual(%L, 'error de carga')$$, pg_temp.id('ayer')), 'CON anula también el de ayer');
 select pg_temp.conb();
 select matches(pg_temp.err(format($$select public.anular_asiento_manual(%L, 'error de carga')$$, pg_temp.id('hoy'))), '^P0002: ', 'otra organización no anula');
 select is(public.asientos_manuales(), '[]'::jsonb, 'ni ve los asientos');
@@ -452,7 +451,7 @@ select pg_temp.flush();
 select matches(pg_temp.err(format($$select public.anular_asiento_manual(%L, 'otra vez')$$, pg_temp.id('hoy'))), '^P0001: el asiento \d+ ya fue revertido', 'doble anulación');
 select is(public.asiento_manual_por_clave('hoy') ->> 'anulado', 'true', 'la consulta por clave lo dice anulado');
 select pg_temp.adm();
-select lives_ok(format($$select public.anular_asiento_manual(%L, 'error de carga')$$, pg_temp.id('ayer')), 'ADM anula el de otro día');
+select matches(pg_temp.err(format($$select public.anular_asiento_manual(%L, 'error de carga')$$, pg_temp.id('ayer'))), '^P0001: el asiento \d+ ya fue revertido', 'ADM tampoco anula dos veces');
 select pg_temp.flush();
 select is((select count(*) from app.asiento a join app.asiento r on r.revierte_a = a.id where a.id in (pg_temp.id('hoy'), pg_temp.id('ayer'))), 2::bigint, 'cada uno con su asiento inverso');
 select matches(pg_temp.err(format($$select public.anular_asiento_manual(%L, 'error de carga')$$,

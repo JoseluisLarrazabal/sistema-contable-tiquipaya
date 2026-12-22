@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { escribe, type Rol } from "@/lib/menu";
 import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
 import { fijarDestinosCierre, guardarAhorroDolares, guardarCuentasArqueo, guardarTraspasos } from "../acciones";
@@ -11,7 +13,8 @@ export default function Page() {
   return <Pagina titulo="Traspasos y ahorro en dólares" hijo={Traspasos} />;
 }
 
-async function Traspasos(rol: string) {
+async function Traspasos(rol: Rol) {
+  const edita = escribe(rol);
   const [todos, listaSeries, cuentas, cierre] = await Promise.all([conceptos(), series(), cuentasImputables(), cierreConfiguracion()]);
   const activos = todos.filter((c) => c.naturaleza === "traspaso" && c.activo);
   const traspaso = activos[0];
@@ -25,12 +28,12 @@ async function Traspasos(rol: string) {
   const deSocios = cuentas.filter((c) => c.moneda === "USD" && c.requiere_auxiliar && c.clase === "pasivo");
   const faltaSerie = !traspaso && !listaSeries.some((s) => s.codigo === "TR");
 
-  const formTraspaso = (
+  const formTraspaso = edita && (
     <FormAccion accion={guardarTraspasos} boton="Guardar cuenta de diferencia">
       <SelectorCuenta cuentas={deResultado} inicial={diferencia} />
     </FormAccion>
   );
-  const formAhorro = (
+  const formAhorro = edita && (
     <FormAccion accion={guardarAhorroDolares} boton="Guardar cuenta del ahorro">
       <SelectorCuenta cuentas={deSocios} inicial={dolares} />
     </FormAccion>
@@ -45,13 +48,13 @@ async function Traspasos(rol: string) {
           <p className="hint cfg-alerta">Hay más de un concepto de traspaso activo: deja solo uno en <Link href="/configuracion/conceptos" className="enlace">Conceptos</Link>.</p>
         ) : faltaSerie ? (
           <p className="hint">Antes hay que fijar el número inicial de la serie TR (Traspasos).{" "}
-            {rol === "ADM" ? <Link href="/configuracion/series" className="enlace">Fijarlo en Series de recibos</Link> : "Lo hace Administración, en Series de recibos."}</p>
+            {edita ? <Link href="/configuracion/series" className="enlace">Fijarlo en Series de recibos</Link> : "Lo hacen Contabilidad o Administración, en Series de recibos."}</p>
         ) : diferencia ? (
           <>
             <p>Configurado. Diferencia de cambio: <b className="num">{diferencia}</b> {nombre(diferencia)}.</p>
-            <details className="acc"><summary>Cambiar la cuenta</summary>{formTraspaso}</details>
+            {edita && <details className="acc"><summary>Cambiar la cuenta</summary>{formTraspaso}</details>}
           </>
-        ) : formTraspaso}
+        ) : formTraspaso || <p className="hint">Sin configurar todavía.</p>}
       </div>
       <div className="caja">
         <h2 className="sec">Ahorro en dólares</h2>
@@ -61,14 +64,14 @@ async function Traspasos(rol: string) {
         ) : dolares ? (
           <>
             <p>Configurado: <b className="num">{dolares}</b> {nombre(dolares)}.</p>
-            <details className="acc"><summary>Cambiar la cuenta</summary>{formAhorro}</details>
+            {edita && <details className="acc"><summary>Cambiar la cuenta</summary>{formAhorro}</details>}
           </>
-        ) : formAhorro}
+        ) : formAhorro || <p className="hint">Sin configurar todavía.</p>}
       </div>
       <div className="caja">
         <h2 className="sec">Cierre del día: a qué banco pasa cada caja</h2>
         <p className="hint">Al cerrar el día, el efectivo contado pasa solo a este banco. Sin destino, se queda en la caja.</p>
-        <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
+        {edita ? <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
           {cierre.cajas.map((k) => (
             <div key={k.codigo} className="field"><label htmlFor={`destino-${k.codigo}`}>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</label>
               <select key={k.destino ?? ""} id={`destino-${k.codigo}`} name={`destino-${k.codigo}`} className="input" defaultValue={k.destino ?? ""}>
@@ -81,18 +84,24 @@ async function Traspasos(rol: string) {
               <option value="domingo">Domingo (el día siguiente)</option>
               <option value="lunes">Lunes</option>
             </select></div>
-        </FormAccion>
+        </FormAccion> : <dl className="lines">
+          {cierre.cajas.map((k) => (
+            <Fragment key={k.codigo}><dt>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</dt>
+              <dd>{cierre.bancos.find((b) => b.codigo === k.destino)?.nombre ?? "Se queda en la caja"}</dd></Fragment>
+          ))}
+          <dt>Fecha del pase de un cierre de sábado</dt><dd>{cierre.salta_domingo ? "Lunes" : "Domingo"}</dd>
+        </dl>}
       </div>
       <div className="caja">
         <h2 className="sec">Cuentas del ajuste de arqueo</h2>
         <p className="hint">Dónde queda un faltante o un sobrante que Administración autoriza a regularizar.</p>
         <p>Faltantes: <b className="num">{cierre.faltante}</b> {nombre(cierre.faltante) ?? "(no está activa en el plan)"}. Sobrantes: <b className="num">{cierre.sobrante}</b> {nombre(cierre.sobrante) ?? "(no está activa en el plan)"}.</p>
-        <details className="acc"><summary>Cambiar las cuentas</summary>
+        {edita && <details className="acc"><summary>Cambiar las cuentas</summary>
           <FormAccion accion={guardarCuentasArqueo} boton="Guardar cuentas del ajuste">
             <SelectorCuenta name="faltante" etiqueta="Cuenta de faltantes" cuentas={deAjuste} inicial={cierre.faltante} />
             <SelectorCuenta name="sobrante" etiqueta="Cuenta de sobrantes" cuentas={deAjuste} inicial={cierre.sobrante} />
           </FormAccion>
-        </details>
+        </details>}
       </div>
       <p className="hint">Las cuentas de banco se crean en <Link href="/configuracion/cajas" className="enlace">Cajas</Link> y la tasa del día en <Link href="/configuracion/cambio" className="enlace">Tipo de cambio</Link>.</p>
     </>

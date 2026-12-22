@@ -1,6 +1,7 @@
 "use server";
 
 import { crearCliente } from "@/lib/supabase/server";
+import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { mensajeDeError, MENSAJE_GENERICO } from "@/lib/errores";
 import { UUID } from "@/lib/socios-entrada";
@@ -42,7 +43,7 @@ export async function cerrarConteo(conteo: string, justificacion: string): Promi
 }
 
 export async function detalleConteo(conteo: string): Promise<Respuesta> {
-  await exigirRol("CON", "ADM");
+  await exigirRol(...LECTURA);
   if (!UUID.test(conteo)) return { ok: false, error: MENSAJE_GENERICO };
   const { data, error } = await (await crearCliente()).rpc("arqueo_detalle", { p_conteo: conteo });
   return error ? falla(error) : { ok: true, conteo: data as Conteo };

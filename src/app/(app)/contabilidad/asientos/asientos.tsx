@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Rol } from "@/lib/menu";
+import { escribe, type Rol } from "@/lib/menu";
 import type { AsientoLista, Opciones } from "./datos";
 import { Formulario } from "./formulario";
 import { Lista } from "./lista";
@@ -12,7 +12,7 @@ export function Asientos({ usuario, rol, mes, actual, opciones, lista }: {
   const [registrados, setRegistrados] = useState(0); // al registrar, la lista se relee
   return (
     <>
-      <Formulario usuario={usuario} inicial={opciones} alRegistrar={() => setRegistrados((n) => n + 1)} />
+      {escribe(rol) && <Formulario usuario={usuario} inicial={opciones} alRegistrar={() => setRegistrados((n) => n + 1)} />}
       <Lista key={mes} rol={rol} mes={mes} actual={actual} inicial={lista} version={registrados} />
     </>
   );

@@ -433,10 +433,10 @@ select is(pg_temp.estado('sin1'), 'anulada', 'la deuda queda anulada');
 select is((select count(*)::int from app.asiento_linea l join app.asiento a on a.id = l.asiento_id where a.revierte_a = pg_temp.asid('sin1') and l.obligacion_id = pg_temp.oid('sin1')), 1,
   'la reversión lleva la deuda de su línea');
 select matches(pg_temp.err($$select pg_temp.anas('sin1')$$), 'ya está anulado', 'no se anula dos veces');
-select matches(pg_temp.err($$select pg_temp.anas('sin2')$$), '^42501: solo el administrador', 'CON no anula el asiento de otro día');
 select matches(pg_temp.err($$select pg_temp.anas('sin2', 'x')$$), 'mínimo 5 caracteres', 'el motivo explica la anulación');
+select lives_ok($$select pg_temp.anas('sin2')$$, 'CON anula el asiento de otro día (ROL-04)');
 select pg_temp.adm();
-select lives_ok($$select pg_temp.anas('sin2')$$, 'ADM anula el asiento de otro día');
+select matches(pg_temp.err($$select pg_temp.anas('sin2')$$), 'ya está anulado', 'y ADM no lo anula dos veces');
 select pg_temp.con();
 select lives_ok($$select pg_temp.o('sin3', 'crear_obligacion_sin_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
   'contrapartida', jsonb_build_object('cuenta', '31'), 'moneda', 'BOB', 'importe', 70, 'descripcion', 'Con un pago'))$$, 'una deuda con un pago vigente');

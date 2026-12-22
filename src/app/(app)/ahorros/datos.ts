@@ -10,7 +10,7 @@ export const hoyContable = () => new Date().toLocaleDateString("en-CA", { timeZo
 // Lo que muestra la pantalla y puede cambiar: los ahorros de hoy (sin hoja) y la tasa del día, que hace falta para ahorrar en dólares.
 export async function leerTodo(supabase: SupabaseClient): Promise<Lectura> {
   const [lista, tasa] = await Promise.all([
-    supabase.from("v_ahorros").select("operacion_id, serie, numero, persona, persona_codigo, placa, moneda, total, anulado, created_at").eq("dia", hoyContable()).order("created_at", { ascending: false }).limit(50),
+    supabase.rpc("ahorros_de_hoy"), // la base decide el día y que AUX vea solo los suyos
     supabase.rpc("tipo_cambio_del_dia"),
   ]);
   const falla = lista.error ?? tasa.error;

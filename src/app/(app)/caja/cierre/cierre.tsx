@@ -11,7 +11,7 @@ import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, prepararAjuste,
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
 const SIN_RED = "No se pudo confirmar si se guardó (se cortó la conexión). Vuelve a intentarlo: no se registra dos veces.";
 
-export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoCierre }) {
+export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; soloLectura: boolean; inicial: EstadoCierre }) {
   const [e, setE] = useState(inicial);
   const [error, setError] = useState("");
   const [hecho, setHecho] = useState("");
@@ -91,7 +91,7 @@ export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoC
         {p ? (
           <>
             <p>Lo hizo {p.usuario ?? "—"} el {p.hora}. No entran operaciones con fecha {dma(p.fecha)} ni anterior; las de días siguientes siguen entrando.</p>
-            <details className="acc">
+            {!soloLectura && <details className="acc">
               <summary>Reabrir el día</summary>
               <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`reabrir:${p.id}`, (c) => reabrirDia(c, p.id, motivo), "El día se reabrió: vuelven a entrar operaciones.", () => { setMotivo(""); setConfirmando(false); }); }}>
                 <div className="field"><label htmlFor="cie-motivo">Motivo de la reapertura</label>
@@ -99,11 +99,11 @@ export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoC
                   <span className="hint">Los conteos hechos en este precierre dejan de servir.</span></div>
                 <div className="frm-pie"><button type="submit" className="btn" disabled={pendiente}>{pendiente ? girando : "Reabrir el día"}</button></div>
               </form>
-            </details>
+            </details>}
           </>
         ) : e.fechas.length === 0 ? (
           <p className="hint">{sinDiaPorPrecerrar(e)}</p>
-        ) : (
+        ) : soloLectura ? <p className="hint">No hay ningún día en precierre.</p> : (
           <form className="frm" onSubmit={(x) => { x.preventDefault(); setConfirmaPre(dia); }}>
             <p className="hint">Desde el precierre no entran operaciones con esa fecha ni anteriores. Después se cuentan las cajas y se cierra.</p>
             {e.fechas.length > 1 && (
@@ -144,7 +144,7 @@ export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoC
                 </dl>
                 {p && paso !== "listo" && avisoPosterior(c.posterior, c.moneda, p.fecha) && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(c.posterior, c.moneda, p.fecha)}</span></p>}
                 {p && <p className={`cie-paso${paso === "listo" ? " okmsg" : ""}`}><Icono nombre={paso === "listo" ? "check" : "circle-alert"} />{PASO[paso]}</p>}
-                {p && paso !== "listo" && <Link href={`/caja/arqueo?caja=${c.caja_id}`} className="btn">{paso === "sin_cerrar" ? "Cerrar arqueo" : "Contar"}<span className="sr"> de {c.nombre}</span></Link>}
+                {!soloLectura && p && paso !== "listo" && <Link href={`/caja/arqueo?caja=${c.caja_id}`} className="btn">{paso === "sin_cerrar" ? "Cerrar arqueo" : "Contar"}<span className="sr"> de {c.nombre}</span></Link>}
               </li>
             );
           })}
@@ -154,19 +154,19 @@ export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoC
       {e.diferencias.length > 0 && (
         <>
           <h2 className="sec">Diferencias sin regularizar</h2>
-          {e.diferencias.map((d) => <Diferencia key={d.conteo_id} d={d} autoriza={e.autoriza_ajustes} pendiente={pendiente} enviar={enviar}
+          {e.diferencias.map((d) => <Diferencia key={d.conteo_id} d={d} soloLectura={soloLectura} autoriza={e.autoriza_ajustes} pendiente={pendiente} enviar={enviar}
             posterior={p && avisoPosterior(e.cajas.find((c) => c.caja_id === d.caja_id)?.posterior, d.moneda, p.fecha)} />)}
         </>
       )}
 
       {p && (
         <div className="caja">
-          <h2 className="sec">3. Cerrar el día {dma(p.fecha)}</h2>
+          <h2 className="sec">{soloLectura ? "3. Cierre pendiente del día" : "3. Cerrar el día"} {dma(p.fecha)}</h2>
           {pases.length > 0 && <ul className="cie-pases">{pases.map((t) => <li key={t}>{t}</li>)}</ul>}
           {pases.length === 0 && faltan.length === 0 && <p className="hint">No hay efectivo que pasar a banco.</p>}
           {faltan.length > 0 && <p className="hint">Cuánto pasa a cada banco se ve con las cajas contadas y sus arqueos cerrados.</p>}
           {faltan.length > 0 && <ul className="cie-faltan">{faltan.map((t) => <li key={t}><Icono nombre="circle-alert" />{t}</li>)}</ul>}
-          {confirmando && faltan.length === 0 ? (
+          {soloLectura ? null : confirmando && faltan.length === 0 ? (
             <div className="warn eg-dup cie-confirma" role="alert">
               <Icono nombre="triangle-alert" />
               <span>Un día cerrado no se reabre. ¿Cerrar el {dma(p.fecha)} con los pases de arriba?</span>
@@ -198,8 +198,8 @@ export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoC
   );
 }
 
-function Diferencia({ d, autoriza, posterior, pendiente, enviar }: {
-  d: DiferenciaCierre; autoriza: boolean; posterior: string | null; pendiente: boolean;
+function Diferencia({ d, soloLectura, autoriza, posterior, pendiente, enviar }: {
+  d: DiferenciaCierre; soloLectura: boolean; autoriza: boolean; posterior: string | null; pendiente: boolean;
   enviar: (que: string, f: (clave: string) => Promise<RespuestaCierre>, exito: string) => void;
 }) {
   const [motivo, setMotivo] = useState("");
@@ -223,7 +223,7 @@ function Diferencia({ d, autoriza, posterior, pendiente, enviar }: {
             : <div className="frm-pie"><button type="button" className="btn btn-primary" disabled={pendiente}
                 onClick={() => enviar(`autorizar:${a.id}`, () => autorizarAjuste(a.id), `Ajuste de ${d.caja_nombre} autorizado y registrado.`)}>Autorizar el ajuste<span className="sr"> de {d.caja_nombre}</span></button></div>}
         </>
-      ) : !d.ajustable ? <p className="hint">{d.razon}</p> : (
+      ) : !d.ajustable ? <p className="hint">{d.razon}</p> : soloLectura ? <p className="hint">Sin ajuste preparado.</p> : (
         <details className="acc">
           <summary>Preparar el ajuste</summary>
           <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`ajuste:${d.conteo_id}`, (c) => prepararAjuste(c, d.conteo_id, motivo, respaldo), "Ajuste preparado. Falta que Administración lo autorice."); }}>

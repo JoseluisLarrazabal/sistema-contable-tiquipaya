@@ -17,7 +17,7 @@ Migración `20270107100000_asiento_manual.sql`. Pantallas `/contabilidad/asiento
 
 **Asiento manual**
 
-1. CON y ADM registran y consultan (CEO, 21-dic). Anular: CON solo lo fechado hoy; ADM cualquiera.
+1. CON y ADM registran y consultan (CEO, 21-dic). Anular: CON solo lo fechado hoy; ADM cualquiera. **Cambiado el 22-dic:** CON anula cualquier fecha ([`plan-roles.md`](plan-roles.md)).
 2. Fecha, glosa, respaldo y dos o más líneas: cuenta, debe o haber, fondo si es ingreso o gasto, persona si la cuenta la exige. No se guarda si no cuadra.
 3. No entra ninguna cuenta de caja ni de banco, sin excepción, tampoco en dólares (el dinero se mueve con recibo o traspaso, para que caja y mayor coincidan). Cuenta como de caja o banco la configurada y también toda la del rubro «Disponibilidades», aunque todavía no se haya dado de alta, incluida 1110501 (efectivo en tránsito), sin excepción. Tampoco entran las de deudas (se mueven desde `/cuentas`) ni las de ahorro.
 4. En una cuenta en dólares el tipo de cambio es el registrado para la fecha del asiento. La pantalla lo muestra y no se escribe; sin tasa de ese día se rechaza y enlaza a Configuración.
@@ -31,7 +31,7 @@ La diferencia de cambio al cierre (cajas, ahorro y deudas en dólares) no se hac
 
 **Cierre de mes**
 
-Cada mes pasa de abierto a en revisión y a cerrado; solo ADM reabre uno cerrado, con motivo. Un mes que todavía no empezó no se pasa a revisión ni se cierra, y tampoco el mes de un día en precierre ni el de su pase a banco (cerrar el día 31 pasa el efectivo con fecha del 1): primero se cierra o se reabre ese día. Lo impide la base. Al cerrar un mes con meses anteriores abiertos, la confirmación lo dice y deja seguir.
+Cada mes pasa de abierto a en revisión y a cerrado; uno cerrado se reabre con motivo (ADM, y desde el 22-dic también CON). Un mes que todavía no empezó no se pasa a revisión ni se cierra, y tampoco el mes de un día en precierre ni el de su pase a banco (cerrar el día 31 pasa el efectivo con fecha del 1): primero se cierra o se reabre ese día. Lo impide la base. Al cerrar un mes con meses anteriores abiertos, la confirmación lo dice y deja seguir.
 
 **Convivencia con el cierre del día:** registrar toma primero, compartido, el candado `cierre:<org>` y después el del plan, el mismo orden que `precierre_dia` y `cerrar_dia`. La guardia del mes no toma ese candado: el mes ya está bloqueado y se cruzaría con `precierre_dia`; el bloqueo de la fila basta. `concurrencia_asientos.sh` (g) y (h) lo prueban con las funciones reales.
 
@@ -40,7 +40,6 @@ Cada mes pasa de abierto a en revisión y a cerrado; solo ADM reabre uno cerrado
 ## Avisos para la contadora
 
 - **Anular no cambia el mes del asiento original.** El asiento inverso lleva la fecha del día en que se anula: si en enero se anula un asiento de diciembre, diciembre queda igual y la corrección aparece en enero. Lo que deba corregirse dentro de diciembre se hace antes de cerrarlo, con un asiento nuevo fechado en diciembre.
-- **Quien registra con fecha de ayer (o anterior) necesita a Administración para anularlo.** Contabilidad solo anula asientos fechados hoy.
 
 ## Apertura y cierre del diario
 
