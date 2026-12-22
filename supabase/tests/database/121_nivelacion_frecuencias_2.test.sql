@@ -1,7 +1,7 @@
 -- KAR-03, AUX-02 (docs/plan-nivelacion-frecuencias-2.md): todas las gestiones, un recibo por varias semanas y la misma regla para todas las
 -- modalidades. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(113);
+select plan(119);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -285,6 +285,23 @@ select pg_temp.aux();
 select is((select debe from public.frecuencias_pendientes() where codigo = 'CAMBIA'), 18, 'la volqueta sale con lo que debe (23 - 5)');
 select pg_temp.adm();
 select ok((public.semanas_sin_comprar(2027, null, 'volqueta') -> 'total' ->> 'vehiculos')::int > 0, 'semanas sin comprar acepta volqueta');
+
+-- ============================================================ recibo de otro año calendario: se cita con su año (NUM-01)
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v('viejo'), g, 48, false, null) from unnest(array[2026, 2027]) g;
+select set_config('test.hoy', '2027-12-27', true); -- semana 1 de 2028 cobrada con fecha de 2027
+select pg_temp.aux();
+select lives_ok($$select pg_temp.vender(600, 'viejo', '{1}', 2028)$$, 'hoja de 2028 vendida en 2027');
+select set_config('test.hoy', '2028-01-05', true);
+select matches(pg_temp.err($$select pg_temp.vender(601, 'viejo', '{1}', 2028)$$), '^P0001: la semana 1 de 2028 ya está pagada \(HR \d{6} \(2027\)\)', 'el bloqueo de la hoja dice el año del recibo');
+select matches(pg_temp.err($$select pg_temp.vender(602, 'tarde', '{1}', 2028)$$), '^P0001: la frecuencia de la semana 1 de 2028 ya está pagada \(FR \d{6} \(2027\)\)', 'y el de la frecuencia');
+select matches((select s ->> 'recibo' from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('tarde')) -> 'semanas') s where s ->> 'gestion' = '2028' and s ->> 'semana' = '1'),
+  '^FR \d{6} \(2027\)$', 'la semana pagada de la ventanilla');
+select pg_temp.adm();
+select matches(public.kardex_vehiculo(pg_temp.v('tarde'), 2028) -> 'semanas' -> 0 -> 'compra' ->> 'recibo', '^FR \d{6} \(2027\)$', 'y el kardex');
+-- Los choques simultáneos (unique_violation) no se alcanzan desde una sola sesión: ninguna cita puede quedar sin año.
+select is_empty($$select f::regprocedure::text from unnest(array['public.cobro_vehiculo', 'app.kardex_hoja_registrar', 'app.kardex_detalle']::regproc[]) f
+  where pg_get_functiondef(f) ~ 'app\.recibo_texto\('$$, 'ninguna de estas cita un recibo sin año');
 
 select * from finish();
 rollback;

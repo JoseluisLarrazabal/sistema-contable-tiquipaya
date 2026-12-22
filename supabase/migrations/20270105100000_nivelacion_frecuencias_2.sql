@@ -164,7 +164,7 @@ begin
 
   -- Series con número inicial confirmado: existir en app.serie ya significa que alguien lo fijó con configurar_serie.
   for s in select * from (values ('HR', 'hojas de ruta'), ('AH', 'ahorro'), ('MV', 'materiales y otros cobros'), ('EG', 'egresos')) t (codigo, uso) loop
-    select e.ultimo into v_n from app.serie e where e.org_id = v_org and e.codigo = s.codigo;
+    select case when e.anual and e.anio < extract(year from v_hoy) then 0 else e.ultimo end into v_n from app.serie e where e.org_id = v_org and e.codigo = s.codigo;
     clave := 'serie_' || lower(s.codigo); titulo := 'Serie ' || s.codigo || ' (' || s.uso || ')'; ruta := '/configuracion/series'; aviso := false;
     ok := v_n is not null;
     detalle := case when ok then 'El próximo recibo será el N.º ' || (v_n + 1) || '.' else 'Falta fijar el número inicial.' end;
@@ -805,7 +805,7 @@ begin
     if new.semana < 1 or new.semana > 52 then
       raise exception 'la gestión % no tiene semana % (una gestión operativa tiene 52 semanas)', new.gestion, new.semana using errcode = 'P0001';
     end if;
-    select app.recibo_texto(o.serie, o.numero) into v_pagada
+    select app.recibo_ref(o.serie, o.numero, o.fecha, app.hoy(new.org_id)) into v_pagada
     from app.semana_pagada h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
     where h.org_id = new.org_id and h.vehiculo_id = v_o.vehiculo_id and h.gestion = new.gestion and h.semana = new.semana;
     if found then -- también la pagada como frecuencia antes de un cambio de modalidad
@@ -815,7 +815,7 @@ begin
       insert into app.kardex_hoja (org_id, operacion_id, vehiculo_id, gestion, semana)
       values (new.org_id, new.operacion_id, v_o.vehiculo_id, new.gestion, new.semana);
     exception when unique_violation then
-      select app.recibo_texto(o.serie, o.numero) into v_pagada
+      select app.recibo_ref(o.serie, o.numero, o.fecha, app.hoy(new.org_id)) into v_pagada
       from app.kardex_hoja h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
       where h.org_id = new.org_id and h.vehiculo_id = v_o.vehiculo_id and h.gestion = new.gestion and h.semana = new.semana and h.anulada_por is null;
       raise exception 'la semana % de % ya está pagada (%)', new.semana, new.gestion, v_pagada using errcode = 'P0001';
@@ -834,7 +834,7 @@ begin
       raise exception 'la frecuencia semanal lleva una semana por unidad cobrada' using errcode = 'P0001';
     end if;
     for v_g, v_s in select (x ->> 0)::int, (x ->> 1)::int from jsonb_array_elements(v_semanas) x order by 1, 2 loop
-      select app.recibo_texto(o.serie, o.numero) into v_pagada
+      select app.recibo_ref(o.serie, o.numero, o.fecha, app.hoy(new.org_id)) into v_pagada
       from app.semana_pagada h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
       where h.org_id = new.org_id and h.vehiculo_id = v_o.vehiculo_id and h.gestion = v_g and h.semana = v_s;
       if found then
@@ -860,7 +860,7 @@ CREATE OR REPLACE FUNCTION app.kardex_detalle(p_org uuid, p_operacion uuid, p_tz
  STABLE
  SET search_path TO ''
 AS $function$
-  select jsonb_build_object('recibo', app.recibo_texto(o.serie, o.numero), 'fecha', o.fecha, 'hora', to_char(o.created_at at time zone p_tz, 'HH24:MI'),
+  select jsonb_build_object('recibo', app.recibo_ref(o.serie, o.numero, o.fecha, app.hoy(p_org)), 'fecha', o.fecha, 'hora', to_char(o.created_at at time zone p_tz, 'HH24:MI'),
            'usuario', u.email::text, 'cantidad', case when f.semanas > 1 then 1 else l.cantidad end, 'precio', l.precio,
            'importe', case when f.semanas > 1 then l.precio else l.importe end)
   from app.operacion o
@@ -929,7 +929,7 @@ begin
     -- Una semana pagada lo está con cualquier modalidad.
     v_res := v_res || jsonb_build_object('semanas', (
       select coalesce(jsonb_agg(jsonb_build_object('lunes', s.lunes, 'gestion', s.gestion, 'semana', s.semana, 'actual', s.actual,
-               'operacion_id', o.id, 'recibo', app.recibo_texto(o.serie, o.numero), 'pagada_el', o.created_at) order by s.lunes), '[]'::jsonb)
+               'operacion_id', o.id, 'recibo', app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy), 'pagada_el', o.created_at) order by s.lunes), '[]'::jsonb)
       from app.semanas_cobrables(v_org, v_hoy) s
       left join app.semana_pagada h on h.org_id = v_org and h.vehiculo_id = v_veh.id and h.gestion = s.gestion and h.semana = s.semana
       left join app.operacion o on o.org_id = v_org and o.id = h.operacion_id));
