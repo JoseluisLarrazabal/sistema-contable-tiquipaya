@@ -269,7 +269,8 @@ create trigger inventario_concepto before update on app.concepto for each row ex
 
 -- ---------------------------------------------------------------- cambios puntuales en funciones vigentes
 -- Se reescriben desde la definición actual (como en cierre_dia) para no copiar cientos de líneas ni pisar a otras ramas.
-create function pg_temp.parchar(p_funcion regprocedure, p_antes text, p_despues text) returns void language plpgsql as $$
+-- El CLI aplica todas las migraciones en una sesión: otra puede tener un parchar con esta firma, así que se reemplaza y se borra al final.
+create or replace function pg_temp.parchar(p_funcion regprocedure, p_antes text, p_despues text) returns void language plpgsql as $$
 declare
   v_def text := pg_get_functiondef(p_funcion);
 begin
@@ -899,3 +900,5 @@ revoke execute on function public.crear_articulo(jsonb), public.vender(text, jso
 grant execute on function public.crear_articulo(jsonb), public.vender(text, jsonb), public.comprar_articulos(text, jsonb),
   public.cargar_existencia_inicial(text, jsonb), public.anular_existencia_inicial(uuid, text), public.inventario_consultar(text, text), public.articulos_en_venta(), public.materiales(),
   public.inventario_movimientos(text), public.ventas_de_hoy() to authenticated;
+
+drop function pg_temp.parchar(regprocedure, text, text);
