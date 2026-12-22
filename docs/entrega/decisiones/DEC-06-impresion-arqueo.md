@@ -5,7 +5,7 @@
 - Uso: **recibo de ahorro (AH)** en ticket térmico de 80 mm. La hoja de ruta y la venta de materiales siguen en hoja carta.
 - Marca: **Epson**
 - Modelo: **EcoTank L3310**
-- Ancho de papel: **80 mm** (8 cm); largo 10 cm (confirmado en muestra)
+- Ancho de papel: **80 mm** (8 cm); largo **80 mm** (confirmado el 22-dic-2026)
 - Tipo de papel: Rollo térmico
 - Conexión: **Red**
 - Sistema operativo: Pendiente
@@ -99,7 +99,7 @@ Todas las muestras deben tener nombres, carnets y datos personales tapados.
 - ¿Se firma por la contadora? Pendiente confirmar.
 - ¿Supervisa el administrador? Opcional / Pendiente confirmar.
 - ¿Banco y cheques se presentan aparte? Pendiente confirmar.
-- Observaciones: Denominaciones USD cerradas en 100 y 50. Tamaño de papel confirmado: 80 mm de ancho × 10 cm de largo, rollo térmico. **El ticket térmico es solo para el recibo de ahorro (AH); hoja y ahorro siguen separados.** Formato de arqueo intuitivo en el sistema. Muestras de los 3 recibos en `docs/Sindicato_Archivos/REPORTES/`. AUX-06 ya imprime HR y AH en hoja carta según `docs/formatos-impresion.md`; queda pendiente la calibración contra el formulario físico y el modo ticket térmico para AH. Impresora confirmada: Epson EcoTank L3310 por red; sin acceso físico al momento.
+- Observaciones: Denominaciones USD cerradas en 100 y 50. Tamaño de papel confirmado: 80 mm de ancho × 80 mm de largo, rollo térmico. **El ticket térmico es solo para el recibo de ahorro (AH); hoja y ahorro siguen separados.** Formato de arqueo intuitivo en el sistema. Muestras de los 3 recibos en `docs/Sindicato_Archivos/REPORTES/`. AUX-06 imprime HR en hoja carta y AH en ticket térmico de 80 mm × 80 mm; queda pendiente la calibración contra el formulario físico y la prueba con la impresora. Impresora confirmada: Epson EcoTank L3310 por red; sin acceso físico al momento.
 
 ## Series anuales
 

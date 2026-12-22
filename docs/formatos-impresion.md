@@ -39,9 +39,11 @@ Talón (texto girado 90° en sentido antihorario; se lee de abajo hacia arriba; 
 | Día | 03 | 341 | 228–238 | 8 |
 | Hora | 14:14 | 352 | 88–109 | 7 |
 
-## 2. Recibo de ahorro (serie AH): recibo completo
+## 2. Recibo de ahorro (serie AH): ticket térmico de 80 mm × 80 mm
 
-Se imprime todo: logo del Sindicato arriba a la izquierda, título «RECIBO-COBRO» al centro, recuadro «RECIBO N°» a la derecha. Carta, mitad superior (≈ 0–220 pt).
+Se imprime en ticket térmico de **80 mm × 80 mm** (confirmado el 22-dic-2026). El diseño usa un formato vertical compacto con los mismos datos del recibo: título, número, fecha y hora, titular, placa, línea, semana y gestión, concepto, cantidad, precio unitario, importe, monto en letras y total. El recibo lleva sello COPIA o ANULADO cuando corresponde.
+
+La tabla siguiente corresponde al formato de hoja carta de referencia de la contadora; el ticket térmico resume esos mismos campos en 80 mm de ancho.
 
 | Elemento | Ejemplo | x | y |
 |---|---|---|---|

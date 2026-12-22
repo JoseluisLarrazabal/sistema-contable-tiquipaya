@@ -29,14 +29,20 @@ export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
 export function RecibosImpresos({ recibos, ajuste }: { recibos: ReciboImpreso[]; ajuste: Ajuste }) {
   return createPortal(
     <div className="print-root" aria-hidden="true">
-      {recibos.map((r, i) => (
-        <section className={formatoDe(r.serie) === "eg" || formatoDe(r.serie) === "ing" ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
-          <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
-            {formatoDe(r.serie) === "hr" ? <HojaRuta r={r} /> : formatoDe(r.serie) === "eg" ? <Egreso r={r} /> : formatoDe(r.serie) === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
-            {(r.anulado || r.copia) && <div className={`sello sello-${formatoDe(r.serie) === "ing" ? "eg" : r.serie.toLowerCase()}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
-          </div>
-        </section>
-      ))}
+      {recibos.map((r, i) => {
+        const formato = formatoDe(r.serie);
+        const ticket = formato === "ah";
+        const clase = ticket ? "pag pag-ticket" : formato === "eg" || formato === "ing" ? "pag pag-eg" : "pag";
+        const sello = ticket ? "sello-ticket" : `sello-${formato === "ing" ? "eg" : r.serie.toLowerCase()}`;
+        return (
+          <section className={clase} key={`${r.operacion_id}-${i}`}>
+            <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
+              {formato === "hr" ? <HojaRuta r={r} /> : formato === "eg" ? <Egreso r={r} /> : formato === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
+              {(r.anulado || r.copia) && <div className={`sello ${sello}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
+            </div>
+          </section>
+        );
+      })}
     </div>,
     document.body,
   );
@@ -53,11 +59,6 @@ function HojaRuta({ r }: { r: ReciboImpreso }) {
   );
 }
 
-const T = ({ x, y, s = 8, b, children }: { x: number; y: number; s?: number; b?: boolean; children: React.ReactNode }) => (
-  <span className={b ? "t" : "t n"} style={{ left: `${x}pt`, top: `${y}pt`, fontSize: `${s}pt` }}>{children}</span>
-);
-const R = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => <i className="caja" style={{ left: `${x}pt`, top: `${y}pt`, width: `${w}pt`, height: `${h}pt` }} />;
-
 // Entero si es entero; si no, sin ceros de más y sin perder decimales (la columna guarda hasta 4).
 const cantidadCorta = (n: number) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4))));
 // El render no puede lanzar: la BD ya rechaza los totales fuera de rango antes de registrar la impresión.
@@ -66,31 +67,32 @@ const letras = (n: number) => { try { return montoEnLetras(n); } catch { return 
 const LUGAR = "Tiquipaya"; // pendiente: configurable por organización
 
 function Ahorro({ r }: { r: ReciboImpreso }) {
+  // Ticket térmico de 80 mm x 80 mm (DEC-06 / COM-01). El formato de hoja carta anterior se reemplaza por este ticket.
   const f = partesFecha(r.fecha);
+  const placa = r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : "";
   return (
-    <>
-      {/* El logo del Sindicato va en (66, 12), ≈ 200 x 120 pt: configurable más adelante, no está en el repositorio. */}
-      <R x={390} y={38} w={192} h={20} />
-      <T x={395} y={43} b>RECIBO N°</T><T x={450} y={43} s={9} b>{r.numero_texto}</T>
-      <T x={229} y={59} s={11} b>RECIBO-COBRO</T>
-      <T x={438} y={77}>Semana</T><T x={474} y={77} b>{r.semana}</T><T x={494} y={77}>Gestión</T><T x={530} y={77} b>{r.gestion}</T>
-      <R x={26} y={90} w={556} h={40} />
-      <T x={50} y={101}>Lugar y Fecha :</T><T x={132} y={101}>{LUGAR}, {f.larga}</T>
-      <T x={390} y={95}>{r.hora}</T><T x={420} y={95}>Linea:</T><T x={450} y={95} b>{r.linea ?? ""}</T>
-      <T x={50} y={113}>Señor(es) :</T><T x={132} y={113} b>{(r.titular ?? "").toUpperCase()}</T>
-      <T x={420} y={113}>Placa</T><T x={450} y={113} b>{r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : ""}</T>
-      <R x={26} y={132} w={556} h={54} />
-      <i className="linea-h" style={{ left: "26pt", top: "148pt", width: "556pt" }} />
-      {[104, 398, 456, 512].map((x) => <i key={x} className="linea-v" style={{ left: `${x}pt`, top: "132pt", height: "54pt" }} />)}
-      <T x={35} y={136}>Codigo</T><T x={126} y={136}>Descripciòn</T><T x={402} y={136}>Canti</T><T x={462} y={136}>P.Unit</T><T x={516} y={136}>Importe Bs.</T>
-      <T x={30} y={152}>{r.concepto_codigo}</T><T x={108} y={152}>{r.concepto_nombre.toUpperCase()}</T>
-      <T x={410} y={152}>{cantidadCorta(r.cantidad)}</T><T x={488} y={152}>{dosDecimales(r.precio)}</T><T x={554} y={152}>{dosDecimales(r.importe)}</T>
-      <T x={35} y={198} b>Son:</T><T x={60} y={198} b>{letras(r.total)}</T>
-      <R x={424} y={192} w={158} h={40} />
-      <i className="linea-h" style={{ left: "424pt", top: "211pt", width: "158pt" }} />
-      <T x={428} y={198}>T. PARCIAL</T><T x={560} y={198}>{dosDecimales(r.total)}</T>
-      <T x={428} y={217} b>TOTAL</T><T x={558} y={217} b>{dosDecimales(r.total)}</T>
-    </>
+    <article className="tk">
+      <header className="tk-head"><b>RECIBO-COBRO</b><span>N.° {r.numero_texto}</span></header>
+      <div className="tk-row"><span>{LUGAR}, {f.larga}</span><span>{r.hora}</span></div>
+      <div className="tk-row"><span>Señor(es): <b>{(r.titular ?? "").toUpperCase()}</b></span></div>
+      <div className="tk-row"><span>Placa: <b>{placa}</b></span>{r.linea && <span>Línea: <b>{r.linea}</b></span>}</div>
+      {r.semana !== null && <div>Semana {r.semana}{r.gestion !== null ? ` · Gestión ${r.gestion}` : ""}</div>}
+      <table className="tk-tabla">
+        <caption className="sr">Detalle del cobro</caption>
+        <thead><tr><th>Cód.</th><th>Descripción</th><th className="num">Cant.</th><th className="num">P.Unit</th><th className="num">Importe</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>{r.concepto_codigo}</td>
+            <td>{r.concepto_nombre.toUpperCase()}</td>
+            <td className="num">{cantidadCorta(r.cantidad)}</td>
+            <td className="num">{dosDecimales(r.precio)}</td>
+            <td className="num">{dosDecimales(r.importe)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="tk-letras"><b>Son:</b> {letras(r.total)}</div>
+      <div className="tk-total"><span>TOTAL Bs</span><b>{dosDecimales(r.total)}</b></div>
+    </article>
   );
 }
 

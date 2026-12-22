@@ -426,11 +426,15 @@ body:has(> .aviso) { padding-top: 40px; }
 .dlg-botones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media print {
   @page { size: letter; margin: 0; }
+  @page ticket { size: 80mm 80mm; margin: 0; }
   html, body { background: #fff !important; margin: 0; padding: 0; height: auto !important; overflow: visible !important; }
   html[data-imprime="documento"] body > *:not(.print-root) { display: none !important; }
   html[data-imprime="documento"] .print-root { display: block; color: #000; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
   .pag { position: relative; width: 612pt; height: 790pt; overflow: hidden; break-after: page; page-break-after: always; }
   .pag:last-child { break-after: auto; page-break-after: auto; }
+  .pag-ticket { page: ticket; width: 80mm; height: 80mm; overflow: hidden; break-after: page; page-break-after: always; }
+  .pag-ticket:last-child { break-after: auto; page-break-after: auto; }
+  .pag-ticket .cal { position: relative; inset: auto; width: 100%; height: 100%; }
   .cal { position: absolute; inset: 0; }
   .t { position: absolute; white-space: nowrap; line-height: 1; font-weight: 700; }
   .t.n { font-weight: 400; }
@@ -469,7 +473,22 @@ body:has(> .aviso) { padding-top: 40px; }
   .eg-doc-firmas div { border-top: 1pt solid #000; padding-top: 4pt; display: flex; flex-direction: column; gap: 2pt; }
   .eg-doc-firmas span { font-weight: 700; }
   .eg-doc-firmas small { font-size: 9pt; color: #333; overflow-wrap: anywhere; }
-  .sello-ah { top: 112pt; font-size: 44pt; }
+  .sello-ticket { left: 40mm; top: 40mm; font-size: 22pt; border-width: 2pt; padding: 0 6pt; }
+  /* Ticket térmico del recibo de ahorro (AH): 80 mm x 80 mm. */
+  .tk { box-sizing: border-box; width: 80mm; height: 80mm; padding: 3mm; display: flex; flex-direction: column; gap: 1.1mm; font-size: 6.8pt; line-height: 1.2; color: #000; overflow: hidden; }
+  .tk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; border-bottom: 1pt solid #000; padding-bottom: 1mm; font-size: 9pt; }
+  .tk-row { display: flex; justify-content: space-between; gap: 2mm; flex-wrap: wrap; }
+  .tk-row > span { min-width: 0; overflow-wrap: anywhere; }
+  .tk-tabla { width: 100%; border-collapse: collapse; font-size: 6pt; table-layout: fixed; }
+  .tk-tabla th, .tk-tabla td { border-top: 0.5pt solid #000; border-bottom: 0.5pt solid #000; padding: 0.8pt 0.4pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .tk-tabla th.num, .tk-tabla td.num { text-align: right; }
+  .tk-tabla th:nth-child(1), .tk-tabla td:nth-child(1) { width: 9mm; }
+  .tk-tabla th:nth-child(2), .tk-tabla td:nth-child(2) { width: 38mm; }
+  .tk-tabla th:nth-child(3), .tk-tabla td:nth-child(3) { width: 9mm; }
+  .tk-tabla th:nth-child(4), .tk-tabla td:nth-child(4) { width: 12mm; }
+  .tk-tabla th:nth-child(5), .tk-tabla td:nth-child(5) { width: 15mm; }
+  .tk-letras { font-size: 6pt; text-transform: uppercase; overflow-wrap: anywhere; }
+  .tk-total { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; border-top: 1.2pt solid #000; padding-top: 1mm; font-size: 9pt; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .aviso-pagina:focus { outline: none; }
