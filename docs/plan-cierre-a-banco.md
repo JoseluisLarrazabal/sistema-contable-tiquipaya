@@ -93,12 +93,28 @@ Saldo al precierre 10.000, contado 9.980, faltante 20. Con el ajuste autorizado:
 
 ## Cómo quedó (21-dic)
 
+Donde esta sección difiera del diseño de arriba, manda esta. Cambios del 21-dic tras la revisión adversarial y la decisión del CEO sobre permisos (en el sindicato no hay nadie de Administración: la única con ese papel es la contadora, CON; ADM es el superadministrador de QUIVO).
+
 - Barrera: un trigger `operacion_cierre` sobre `app.operacion`, por donde pasan todos los caminos. Candado `cierre:<org>`: compartido en las operaciones (dentro de `bloquear_plan_compartido`), exclusivo en precierre, reapertura, cierre y cambio de destino. Orden: cierre, plan, periodo, cajas por id, serie.
-- Los destinos y las cuentas del ajuste los cambia solo ADM.
+- **Permisos:** CON y ADM hacen precierre, cuentan, cierran, reabren (con motivo), fijan el banco de cada caja, las cuentas del ajuste y la fecha del pase. AUX no ve nada del cierre; solo lee el rechazo, que dice que lo reabre Contabilidad. Reemplaza al punto 4 («solo ADM reabre»).
+- **Ajuste:** lo prepara CON o ADM y lo autoriza ADM, persona distinta. Está consultado al CEO. Quién autoriza, y por tanto quién anula un ajuste, vive en `app.puede_autorizar_ajuste()`; en la pantalla hay textos que nombran a Administración. Consecuencia mientras no cambie: la contadora prepara, pero solo QUIVO puede autorizar.
+- **Ajuste anulado:** su diferencia vuelve a «sin regularizar» hasta contar otra vez; con el conteo nuevo se rehace.
+- **Diferencia ya corregida:** si después de un conteo (o con fecha posterior al día que se cierra) se anuló algo que el conteo incluía, ese conteo no se ajusta y la pantalla dice por qué.
 - El motivo del conteo se pide desde el segundo conteo del mismo momento (mismo precierre, o mismo día sin precierre).
-- Un ajuste preparado por conteo; para rehacerlo se cuenta de nuevo. Sus conceptos (`ARQ-FALTANTE`, `ARQ-SOBRANTE`, serie `AJ`) quedan inactivos: no se usan a mano.
+- Un ajuste preparado por conteo; para rehacerlo se cuenta de nuevo. Sus conceptos (`ARQ-FALTANTE`, `ARQ-SOBRANTE`, serie `AJ`) quedan inactivos: no se usan a mano. `6410101` y `4310103` van activas en el plan modelo.
+- El precierre pide confirmación y propone el día pendiente más antiguo. Al contar y al ajustar en precierre se muestra cuánto de la caja es de operaciones posteriores.
+- Si el cierre no puede pasar el efectivo porque después salió dinero de la caja, lo dice con las salidas: anular esa salida, o reabrir y cerrar el día de hoy.
+- El cierre confirma por caja el importe, el banco y la fecha del pase; si algo cambió, no cierra.
+- **Feriado o depósito que no se hizo:** CON anula el pase el día de su fecha (ADM, después también) y el dinero vuelve completo a la caja, también el del ahorro. No se borra ni se modifica.
+- Hay una sola cuenta de banco: las cajas en bolivianos pasan a la misma. Se pueden crear otras en Cajas y cambiar el destino; lo ya cerrado conserva su banco.
 - El pase en dólares usa la tasa de D+1 si ya está cargada; si no, la de D. Los pases no cuentan para la tasa del día.
 - El periodo del día del pase tiene que estar abierto aunque no haya nada que pasar.
-- La fecha del pase es D+1. ADM puede configurar que el pase de un cierre de sábado lleve fecha del lunes; en ese caso el domingo no se cierra aparte.
+- La fecha del pase es D+1. Se puede configurar que el pase de un cierre de sábado lleve fecha del lunes; en ese caso el domingo no se cierra aparte.
 - Sin hacer: registrar el número de boleta del depósito y cobrar el faltante a quien manejaba la caja (hoy la cuenta se puede cambiar, pero no admite auxiliar).
 - Pruebas: `supabase/tests/database/122_cierre_dia.test.sql` y `supabase/tests/concurrencia_cierre.sh`.
+
+### Límites conocidos
+
+- Nada confirma que el depósito se hizo: el pase se registra al cerrar, sin boleta. Es la pregunta de la boleta (SIS-145).
+- Si la caja de ahorro pasa a banco, no hay cómo traer dinero del banco para las devoluciones: la caja de ahorro no se traspasa. Se resuelve en AHO-03.
+- La comprobación de «diferencia ya corregida» mira anulaciones. Una diferencia corregida registrando después lo que faltaba (un recibo nuevo) no la detecta: antes de autorizar hay que mirar lo registrado desde el conteo.
