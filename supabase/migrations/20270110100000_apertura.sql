@@ -153,7 +153,8 @@ create function app.apertura_validar(p_org uuid, p_datos jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
-  v_max constant int := 1000;
+  -- 500: anular una carga de 500 ahorros tarda 3,4 s medidos (800, 6,1 s) y la API corta a los 8 s.
+  v_max constant int := 500;
   v_err jsonb[] := '{}'::jsonb[];
   v_res jsonb[] := '{}'::jsonb[];
   v_debe_t numeric := 0;

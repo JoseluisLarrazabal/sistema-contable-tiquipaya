@@ -1,5 +1,5 @@
 begin;
-select plan(115);
+select plan(116);
 
 -- CTB-03: saldos de apertura (docs/plan-apertura.md). Todo ficticio. Las fechas salen de app.hoy().
 
@@ -213,6 +213,7 @@ select matches((public.revisar_apertura(pg_temp.d(jsonb_build_array(pg_temp.f('c
 
 -- errores de toda la carga
 select matches(pg_temp.general(pg_temp.d('[]')), 'una carga admite de 1 a', 'archivo vacío');
+select matches(pg_temp.general(pg_temp.d((select jsonb_agg(pg_temp.f('cuenta', '17', null, '1', null)) from generate_series(1, 501)))), 'trae 501 filas: una carga admite de 1 a 500', 'tope de filas');
 select matches(pg_temp.general(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"1"}]', '32', pg_temp.hoy() + 1)), 'no puede ser futura', 'fecha futura');
 select matches(pg_temp.general(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"1"}]', '31', '2024-06-01')), 'No hay un plan de cuentas activo', 'sin plan');
 select matches(pg_temp.general(pg_temp.d('[{"tipo":"caja","codigo":"ING","debe":"1"}]', '17')), 'Elige la cuenta puente', 'la puente es de patrimonio');
