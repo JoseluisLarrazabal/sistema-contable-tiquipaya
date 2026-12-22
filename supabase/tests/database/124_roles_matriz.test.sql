@@ -1,5 +1,5 @@
 begin;
-select plan(44);
+select plan(60);
 
 -- ROL-04 y ROL-05: los seis roles contra todas las funciones públicas, la lectura por RLS y vistas, y lo propio de AUX, SEC y VEN.
 -- El «hoy» se fija: miércoles 16-jun-2027.
@@ -10,7 +10,8 @@ create or replace function app.hoy(p_org uuid) returns date language sql stable 
 -- Los roles son los de su app.exigir_rol.
 create temp table catalogo (tipo text not null, roles text not null, fns text not null);
 insert into catalogo values
-  ('consulta', 'ADM CON VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores bitacora bitacora_opciones caja_diaria elegibilidad_canaston estado_configuracion
+  ('consulta', 'ADM CON VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
+     elegibilidad_canaston estado_configuracion
      ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
   ('consulta', 'ADM CON AUX VEN FIS', 'cobro_vehiculo frecuencias_pendientes ingresos_de_hoy recibos_de_grupo semanas_vehiculo ultimos_cobros'),
@@ -26,11 +27,12 @@ insert into catalogo values
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_conteo registrar_egreso registrar_traspaso
      registrar_vehiculo transferir_vehiculo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa rendir_condonar_obligacion'),
+  ('cambio', 'ADM CON', 'cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia'),
   ('cambio', 'ADM CON AUX', 'cobrar_frecuencias nivelar_hojas registrar_ingreso'),
   ('cambio', 'ADM CON AUX VEN', 'cobrar_hojas'),
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
   ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
-  ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
+  ('cambio', 'ADM', 'asignar_rol autorizar_ajuste desactivar_usuario registrar_clave_usuario'), -- autorizar_ajuste: CON entra y app.puede_autorizar_ajuste la rechaza
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
 create temp view expuestas as select p.oid, p.proname::text as fn, p.proargtypes, p.proisstrict, p.prosrc from pg_proc p
@@ -111,6 +113,28 @@ select app.registrar_operacion(jsonb_build_object('idempotency_key', 'k-eg2', 's
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'EGR', 'importe', 10))), true);
 insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo)
 select org_id, id, 'Proveedor ficticio', 'glosa', 'respaldo' from app.operacion where idempotency_key = 'k-eg2';
+select pg_temp.flush();
+
+-- Para lo que sigue a la matriz: alguien que no es socio ni cliente, un ingreso de ADM, una deuda, una radiomóvil y una hoja con gestión pasada sin cubrir.
+select pg_temp.como('ADM');
+insert into ids select 'prov', public.guardar_persona(null, 'P-001', 'Proveedor Rojas', '7654321', 'natural');
+select public.registrar_ingreso('i-adm', jsonb_build_object('concepto', 'LIBRE', 'importe', 40, 'fondo', null, 'pagador', 'Pagador Ficticio'));
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
+from app.plan_cuentas p cross join (values ('14', 'Cuentas por cobrar', 'deudora', 'activo', true), ('3', 'Patrimonio', 'acreedora', 'patrimonio', false),
+  ('31', 'Capital', 'acreedora', 'patrimonio', true)) v (codigo, nombre, nat, clase, imp)
+where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select public.marcar_cuenta_deuda('14', 'cobrar');
+select public.guardar_concepto('FREC', 'Frecuencia semanal', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
+select public.fijar_uso_concepto('frecuencia_semanal', 'FREC');
+insert into ids select 'radio', public.registrar_vehiculo('R1', 'radio_movil', null, '2001RDM', pg_temp.v('juan'), '2027-01-01');
+insert into ids select 'atrasado', public.registrar_vehiculo('V3', 'hoja_ruta', null, '1003ABC', pg_temp.v('juan'), '2026-01-01');
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+values ('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('atrasado'), 2026, 0, false, 'fixture de prueba');
+select pg_temp.como('CON');
+select public.guardar_tarifa('FREC', '2026-01-01', 50);
+select public.crear_obligacion_sin_efectivo('ob-1', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'BOB', 'importe', 100,
+  'persona_id', pg_temp.v('juan'), 'descripcion', 'Deuda ficticia', 'contrapartida', jsonb_build_object('cuenta', '31')));
 select pg_temp.flush();
 
 -- ============================================================ matriz: cada rol contra cada función
@@ -226,6 +250,45 @@ select lives_ok($$select public.cambiar_estado_periodo((select id from public.v_
 select lives_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2027 and mes = 1), 'cerrado')$$, 'lo cierra');
 select lives_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2027 and mes = 1), 'abierto', 'corrección de prueba')$$, 'y lo reabre con motivo');
 
+-- ============================================================ lo propio de cada rol
+select pg_temp.como('ADM');
+select is_empty($$select r from unnest(array['VEN', 'SEC', 'FIS']) r
+  where pg_temp.err(format('select public.guardar_concepto(''LIBRE'', ''Otro ingreso'', ''ingreso_libre'', ''NV'', null, false, true, false, ''{ADM,%s}'')', r)) !~ '^P0001: .*de ADM, CON o AUX'$$,
+  'ningún concepto habilita a VEN, SEC ni FIS');
+select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON}');
+select pg_temp.como('VEN');
+select matches(pg_temp.err($$select public.cobrar_hojas('c0000000-0000-0000-0000-000000000004', pg_temp.v('v2'), array['2027-06-14']::date[], null, 90)$$),
+  '^42501: tu rol no está habilitado para cobrar', 'un concepto de hojas sin AUX tampoco lo vende VEN');
+select pg_temp.como('ADM');
+select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
+
+select pg_temp.como('CON');
+select is((select count(*)::int from public.buscar_socios('Rojas')), 1, 'CON encuentra a quien no es socio');
+select pg_temp.como('SEC');
+select is_empty($$select 1 from public.buscar_socios('Rojas')$$, 'SEC no');
+
+select pg_temp.como('VEN');
+select is((select count(*)::int from app.obligacion), 1, 'VEN lee las deudas');
+select is((select count(*)::int from public.ingresos_de_hoy() where pagador = 'Pagador Ficticio'), 1, 'y los ingresos de hoy de todos');
+select is_empty($$select 1 from public.estado_configuracion() where clave = 'usuarios'$$, 'sin la fila de usuarios de la puesta en marcha');
+select is(public.cobro_vehiculo(pg_temp.v('radio')) ->> 'motivo', 'tu rol no está habilitado para este cobro', 'a VEN solo se le ofrecen hojas');
+select is(public.cobro_vehiculo(pg_temp.v('atrasado')) -> 'nivelacion' ->> 'motivo', 'tu rol no cobra la nivelación suelta: la cobra la ventanilla',
+  'y se le dice por qué no cobra la nivelación');
+select pg_temp.como('FIS');
+select is((select count(*)::int from app.obligacion), 1, 'FIS lee las deudas');
+select is((select count(*)::int from public.ingresos_de_hoy() where pagador = 'Pagador Ficticio'), 1, 'y los ingresos de hoy de todos');
+select is_empty($$select 1 from public.estado_configuracion() where clave = 'usuarios'$$, 'sin la fila de usuarios');
+select is((select count(*)::int from public.buscar_socios('Rojas')), 1, 'y encuentra a quien no es socio');
+select pg_temp.como('CON');
+select is((select count(*)::int from public.estado_configuracion() where clave = 'usuarios'), 1, 'CON sí ve la fila de usuarios');
+
+select pg_temp.como('ADM');
+select public.anular_recibos(array[(select operacion_id from public.ahorro_movimientos(pg_temp.v('juan')) where importe = 20)], 'ahorro repetido');
+select pg_temp.flush();
+select pg_temp.como('SEC');
+select results_eq($$select importe, anulado from public.ahorro_movimientos(pg_temp.v('juan')) order by importe$$,
+  $$values (20.00, true), (30.00, false)$$, 'los movimientos marcan el ahorro anulado');
+
 -- ============================================================ datos personales: un solo sitio
 reset role;
 create or replace function app.ve_datos_personales(p_rol app.rol) returns boolean language sql immutable set search_path = ''
@@ -234,6 +297,7 @@ set local role authenticated;
 select pg_temp.como('FIS');
 select is((select count(*)::int from app.persona), 0, 'quitar a FIS de ve_datos_personales oculta las personas');
 select is((select documento_enmascarado from public.buscar_socios('Juan') limit 1), null, 'el documento de la búsqueda');
+select is_empty($$select 1 from public.buscar_socios('Rojas')$$, 'quien no es socio de la búsqueda');
 select is_empty($$select 1 from public.v_bitacora where tabla = 'persona'$$, 'y la bitácora de personas');
 
 select * from finish();

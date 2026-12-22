@@ -3,6 +3,14 @@
 -- Las funciones no se copian: se reescribe el texto exacto que cambia sobre su definición vigente (así no se pisa lo que agreguen otras migraciones),
 -- y si el texto no aparece las veces esperadas la migración falla. `create or replace` conserva dueño, permisos y search_path.
 
+-- Va después del cierre del día: con el orden cambiado, el cierre pisaría las reescrituras y sus lecturas quedarían sin VEN y FIS.
+do $do$
+begin
+  if to_regprocedure('public.cierre_estado()') is null or to_regprocedure('public.cierre_configuracion()') is null then
+    raise exception 'roles: faltan public.cierre_estado() o public.cierre_configuracion(); la migración 20270106100000_cierre_dia.sql tiene que aplicarse antes que esta';
+  end if;
+end $do$;
+
 create function pg_temp.reescribir(p_fn regprocedure, p_viejo text, p_nuevo text, p_veces int default 1)
 returns void language plpgsql as $f$
 declare
@@ -89,6 +97,7 @@ alter policy org_select on app.org using (id = (select app.org_actual()) and (se
 -- ---- Consultas: también VEN y FIS --------------------------------------------------------------------------------------------------------------
 select pg_temp.roles(array[
   'public.arqueo_datos', 'public.arqueo_detalle', 'public.arqueos_anteriores', 'public.bitacora', 'public.bitacora_opciones', 'public.caja_diaria',
+  'public.cierre_configuracion', 'public.cierre_estado',
   'public.elegibilidad_canaston', 'public.estado_configuracion', 'public.ficha_obligacion', 'public.huellas_planes', 'public.kardex_vehiculo',
   'public.libro_diario', 'public.libro_mayor', 'public.libro_opciones', 'public.lista_obligaciones', 'public.movimientos_caja',
   'public.reporte_caja', 'public.reporte_ingresos', 'public.resumen_ingresos', 'public.semanas_sin_comprar', 'public.sin_resolver_plan',
@@ -169,9 +178,9 @@ select pg_temp.reescribir('public.imprimir_recibos'::regproc::regprocedure,
   end if;
   if app.rol_actual() = 'AUX' and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.sentido = 'salida') then$b$);
 
--- ---- Búsqueda de la ventanilla: SEC busca como AUX (solo socios y clientes, sin documento); VEN y FIS según los datos personales -------------------
+-- ---- Búsqueda de la ventanilla: quién ve personas no socias y documentos lo dice ve_datos_personales (SEC busca como AUX) ------------------------
 select pg_temp.roles(array['public.buscar_socios'], $a$'ADM', 'CON', 'AUX'$a$, $b$'ADM', 'CON', 'AUX', 'SEC', 'VEN', 'FIS'$b$);
-select pg_temp.reescribir('public.buscar_socios'::regproc::regprocedure, $a$v_rol <> 'AUX' or pe.es_cliente$a$, $b$v_rol not in ('AUX', 'SEC') or pe.es_cliente$b$);
+select pg_temp.reescribir('public.buscar_socios'::regproc::regprocedure, $a$v_rol <> 'AUX' or pe.es_cliente$a$, $b$app.ve_datos_personales(v_rol) or pe.es_cliente$b$);
 select pg_temp.reescribir('public.buscar_socios'::regproc::regprocedure, $a$v_rol <> 'AUX' and length(v_doc) >= 3$a$,
   'app.ve_datos_personales(v_rol) and length(v_doc) >= 3');
 select pg_temp.reescribir('public.buscar_socios'::regproc::regprocedure, $a$case when v_rol = 'AUX' or pe.documento is null$a$,

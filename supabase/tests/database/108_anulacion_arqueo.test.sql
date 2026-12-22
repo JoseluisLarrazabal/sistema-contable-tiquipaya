@@ -277,7 +277,8 @@ update app.org set zona_horaria = 'Pacific/Pago_Pago' where id = 'aaaaaaaa-0000-
 select pg_temp.rl('rezago', 10, 0);
 update app.org set zona_horaria = 'Pacific/Kiritimati' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select pg_temp.con();
-select lives_ok(format($$select pg_temp.anular(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('rezago')), 'CON anula un recibo de otro día (ROL-04)');
+-- Sin anularlo: la anulación quedaría con la fecha de Kiritimati, que en La Paz puede ser mañana, y el arqueo de abajo dependería de la hora.
+select is((select anulable from public.recibos_anulables(pg_temp.id('rezago'), null)), true, 'CON puede anular un recibo de otro día (ROL-04)');
 select pg_temp.rl('adelante', 10, 0);
 select lives_ok(format($$select pg_temp.anular(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('adelante')), 'y lo de hoy en esa zona sí se anula');
 update app.org set zona_horaria = 'America/La_Paz' where id = 'aaaaaaaa-0000-0000-0000-000000000001';

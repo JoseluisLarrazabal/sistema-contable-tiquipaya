@@ -1,5 +1,5 @@
 begin;
-select plan(294);
+select plan(293);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -939,11 +939,9 @@ select is(pg_temp.cuadre(), '', 'caja = mayor tras regularizar');
 
 -- ============================================================ anular un pase (punto 20)
 select pg_temp.con();
-select matches(pg_temp.err($$select public.anular_recibos(array[(pg_temp.pase(pg_temp.d(12, 31, 1), 'AHO')).id], 'depósito no hecho')$$), '^42501', 'CON no anula un pase de otro día');
-select pg_temp.adm();
 create temp table arq as select count(*)::int as n, sum(contado) as contado from app.arqueo_conteo;
 select is(pg_temp.saldo('AHO'), 0.00, 'el ahorro estaba en el banco');
-select lives_ok($$select public.anular_recibos(array[(pg_temp.pase(pg_temp.d(12, 31, 1), 'AHO')).id], 'depósito no hecho'), pg_temp.flush()$$, 'ADM anula el pase del ahorro');
+select lives_ok($$select public.anular_recibos(array[(pg_temp.pase(pg_temp.d(12, 31, 1), 'AHO')).id], 'depósito no hecho'), pg_temp.flush()$$, 'CON anula el pase del ahorro de otro día (ROL-04)');
 select is(pg_temp.saldo('AHO'), 100.00, 'el dinero vuelve a la caja');
 select is((select count(*)::int from app.arqueo_conteo), (select n from arq), 'el arqueo no se modifica');
 select is(pg_temp.cuadre(), '', 'caja = mayor tras anular el pase');
