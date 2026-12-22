@@ -15,9 +15,10 @@ export function FormPrecio({ accion, concepto, naturaleza, precioInicial, hoy, f
   accion: (f: FormData) => Promise<Estado>; concepto: string; naturaleza: string; precioInicial: string; hoy: string;
   fondos: FondoOpcion[]; reglas: Regla[]; pideConfirmar: boolean;
 }) {
-  // La regla que rige en esa fecha, elegida como la base (la de moneda propia primero), con su reparto en texto.
+  // La regla que manda, elegida como la base (la de moneda propia primero), con su reparto en texto. Un precio con fecha pasada
+  // se reparte entre los fondos de la regla de hoy, que es con la que se contabiliza.
   const reglaEn = (f: string) => {
-    const r = reglaModelo(reglas, naturaleza, f), rep = r && repartoDe(r);
+    const r = reglaModelo(reglas, naturaleza, f < hoy ? hoy : f), rep = r && repartoDe(r);
     return r ? { reparto: rep ? Object.fromEntries(rep.map((x) => [x.fondo, String(x.importe).replace(".", ",")])) : null } : undefined;
   };
   const inicial = reglaEn(hoy)?.reparto ?? {};

@@ -96,7 +96,7 @@ export function reglaEn(reglas: Regla[], naturaleza: string, fecha: string): Reg
   return c.find((r) => r.moneda === "BOB") ?? c[0];
 }
 
-// Para una fecha anterior a la primera regla (precios de gestiones pasadas) la base toma la primera como modelo y pide su reparto.
+// Sin regla todavía a esa fecha, la base toma la primera como modelo y pide su reparto.
 export function reglaModelo(reglas: Regla[], naturaleza: string, fecha: string): Regla | undefined {
   const s = sentidoDe(naturaleza);
   return reglaEn(reglas, naturaleza, fecha) ?? reglas.filter((r) => r.sentido === s && (r.moneda === null || r.moneda === "BOB"))
