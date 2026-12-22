@@ -82,6 +82,11 @@ Se le mandaron al CEO y a Anett sus respuestas lado a lado. Prevalece la del CEO
 | Banco | Hay una sola cuenta; todo pasa a esa. Tiene que poder configurarse, por si abren otras | Ya es así: cada caja tiene su banco de destino en Configuración. Lo podrá cambiar la contadora |
 | Feriados | De acuerdo hasta consultarlo. Dentro del día se podría «modificar o borrar» el asiento automático | La contadora **anula** el pase ese mismo día: el dinero vuelve a la caja y queda el rastro. No se borra |
 
+**Lo consulta con la contadora el 22-dic** (SIS-141). No se cambia nada hasta la respuesta:
+
+- Si las semanas pagadas atrasadas cuentan para el Canastón. Hoy las del año en curso suman para las 48.
+- Cuántas hojas hay que haber comprado en el año para completar solo hasta 48. Hoy basta una; con ninguna son 52. **Hace falta antes del 28-dic:** ese día se empieza a cobrar la nivelación de 2026 y el recibo no se edita.
+
 ## Preguntas que quedan para la contadora (22-dic)
 
 1. Al nivelar gestiones pasadas, ¿se cobra el precio de hoy o el de cada año?
