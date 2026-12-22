@@ -279,7 +279,8 @@ begin
   where t.org_id = v_org and k.uso = 'hoja' and t.vigente_desde <= app.hoy(v_org)
   order by t.vigente_desde desc limit 1;
   v_total := v_precio * v_n + coalesce({ahorro_sql}, 0);
-  perform public.cobrar_hojas({q(clave)}::uuid, v_veh, v_lunes, {ahorro_sql}, v_total);
+  perform public.cobrar_hojas({q(clave)}::uuid, v_veh, v_lunes, {ahorro_sql}, v_total,
+    (select count(*)::int from unnest(v_lunes) l where l < date_trunc('week', app.hoy(v_org))));
 end $$;
 """)
     else:
