@@ -1,7 +1,7 @@
 -- NUM-01 / RF-02.03: los correlativos empiezan en 1 cada 1 de enero; la identidad de un comprobante es serie + año + número.
 -- Las fechas salen de app.hoy(): «Y» es el año en curso y «Y-1» el anterior, así la prueba no depende del día en que corre.
 begin;
-select plan(72);
+select plan(73);
 
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
@@ -188,12 +188,18 @@ update app.serie set anio = anio + 1, ultimo = 1 where codigo = 'HR' and org_id 
 select is(pg_temp.auditadas('serie', 'UPDATE') - (select serie from au2), 1, 'reiniciar a mano sin archivar el contador queda auditado');
 update app.serie_anio set ultimo = ultimo - 1 where codigo = 'HR' and anio = pg_temp.y() - 1 and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select is(pg_temp.auditadas('serie_anio', 'UPDATE') - (select anio from au2), 1, 'retroceder el contador de un año pasado queda auditado');
+-- Serie sin usar con un contador archivado: llevarla a mano a otro año haría repetir números, y se parece a un primer cobro.
+insert into app.serie (org_id, codigo, nombre, ultimo, anio) values ('aaaaaaaa-0000-0000-0000-000000000001', 'ZZ', 'Prueba', 0, pg_temp.y());
+insert into app.serie_anio (org_id, codigo, anio, ultimo) values ('aaaaaaaa-0000-0000-0000-000000000001', 'ZZ', pg_temp.y() - 1, 500);
+create temp table au_zz as select pg_temp.auditadas('serie', 'UPDATE') as n;
+update app.serie set anio = pg_temp.y() - 2, ultimo = 1, usada = true where codigo = 'ZZ' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select is(pg_temp.auditadas('serie', 'UPDATE') - (select n from au_zz), 1, 'cambiar a mano el año de una serie sin usar con contador archivado queda auditado');
 
 -- ============================================================ permisos
 select ok(has_function_privilege('authenticated', 'public.configurar_serie(text, text, bigint, int)', 'execute')
   and not has_function_privilege('anon', 'public.configurar_serie(text, text, bigint, int)', 'execute'), 'configurar_serie: authenticated sí, anon no');
 select is((select count(*)::int from pg_trigger where tgrelid = 'app.serie_anio'::regclass and tgname like 'auditar%' and tgenabled = 'A'), 3, 'auditoría ENABLE ALWAYS');
-select is_empty($$select f::text from unnest(array['app.siguiente_numero(text, date)', 'app.serie_archivada(app.serie)', 'app.recibo_ref(text, bigint, date, date)']::regprocedure[]) f
+select is_empty($$select f::text from unnest(array['app.siguiente_numero(text, date)', 'app.serie_archivada(app.serie)', 'app.serie_con_archivo(app.serie)', 'app.recibo_ref(text, bigint, date, date)']::regprocedure[]) f
   where has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute')$$, 'funciones internas cerradas');
 set local role authenticated;
 select ok((select count(*) from app.serie_anio) > 0, 'ADM lee los contadores de su organización');

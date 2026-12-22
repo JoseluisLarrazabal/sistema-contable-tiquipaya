@@ -56,19 +56,26 @@ alter table app.serie_anio enable always trigger auditar_upd;
 
 -- El cambio de año de app.serie tampoco se audita: deja UNA fila, la del contador archivado. Solo se calla si ese archivo existe
 -- (insertarlo se audita), así un reinicio hecho a mano sin archivar queda en la bitácora.
--- Tampoco el primer número de una serie sin usar ni inicial, aunque su año no sea el del alta: es un cobro, no un cambio.
+-- Tampoco el primer número de una serie sin usar ni inicial, aunque su año no sea el del alta: es un cobro, no un cambio. Con algún contador
+-- archivado siguiente_numero ya no adopta otro año, así que ese cambio solo puede ser a mano y sí se audita.
 create function app.serie_archivada(p app.serie) returns boolean
 language sql set search_path = ''
 as $$
   select exists (select 1 from app.serie_anio a where a.org_id = p.org_id and a.codigo = p.codigo and a.anio = p.anio and a.ultimo = p.ultimo)
 $$;
 revoke execute on function app.serie_archivada(app.serie) from public, anon, authenticated;
+create function app.serie_con_archivo(p app.serie) returns boolean
+language sql set search_path = ''
+as $$
+  select exists (select 1 from app.serie_anio a where a.org_id = p.org_id and a.codigo = p.codigo)
+$$;
+revoke execute on function app.serie_con_archivo(app.serie) from public, anon, authenticated;
 drop trigger auditar_upd on app.serie;
 create trigger auditar_upd after update on app.serie for each row
   when (old.* is distinct from new.* and not (new.usada
         and (to_jsonb(old) - 'ultimo' - 'usada' - 'anio') = (to_jsonb(new) - 'ultimo' - 'usada' - 'anio')
         and ((new.anio = old.anio and new.ultimo = old.ultimo + 1)
-             or (not old.usada and old.ultimo = 0 and new.ultimo = 1)
+             or (not old.usada and old.ultimo = 0 and new.ultimo = 1 and not app.serie_con_archivo(old))
              or (new.anio > old.anio and new.ultimo = 1 and app.serie_archivada(old)))))
   execute function app.auditar('org_id');
 alter table app.serie enable always trigger auditar_upd;
