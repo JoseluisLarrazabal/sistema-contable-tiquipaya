@@ -1,5 +1,6 @@
+# Respuestas de la contadora del 22-dic por la tarde (SIS-175, por medio de Anett)
 
-## Respuestas de la contadora del 22-dic por la tarde (SIS-175, por medio de Anett)
+Lo que dijo el CEO el mismo día está en `aclaraciones-ceo-2026-12-22.md` y prevalece.
 
 | Tema | Respuesta | Qué se hace |
 |---|---|---|
