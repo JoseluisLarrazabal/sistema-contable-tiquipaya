@@ -1,5 +1,5 @@
 begin;
-select plan(95);
+select plan(97);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -154,6 +154,10 @@ select throws_ok($$select costo from app.operacion_linea$$, '42501', null, 'ni e
 select throws_ok($$select costo_unitario from app.operacion_linea$$, '42501', null, 'ni el unitario');
 select throws_ok(format($$select public.anular_recibos(array[%L]::uuid[], 'no quiero')$$, pg_temp.op('v1')), '42501', null, 'AUX no anula');
 select throws_ok($$select public.cargar_existencia_inicial('i0', '{"articulo":"PANTER","cantidad":1,"valor":1,"cuenta":"31"}')$$, '42501', null, 'AUX no carga existencias');
+select results_eq($$select operacion_id, total, anulado from public.ventas_de_hoy()$$, format($$values (%L::uuid, 30.00::numeric, false)$$, pg_temp.op('v1')), 'AUX ve su venta de hoy');
+select pg_temp.con();
+select is((select count(*)::int from public.ventas_de_hoy()), 1, 'las compras no son ventas');
+select pg_temp.aux();
 
 -- ============================================================ existencia inicial y centavos
 select pg_temp.con();

@@ -703,6 +703,32 @@ begin
   order by k.nombre;
 end $$;
 
+-- Las ventas de material de hoy, para reimprimir o anular. AUX ve las suyas. Sin costos.
+-- (ingresos_de_hoy no sirve: solo lista entradas con detalle de pagador, y una venta no lo lleva.)
+create function public.ventas_de_hoy() returns table (operacion_id uuid, recibo text, hora text, comprador text, total numeric, anulado boolean)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_rol app.rol;
+  v_hoy date;
+begin
+  perform app.exigir_rol('ADM', 'CON', 'AUX');
+  v_rol := app.rol_actual();
+  v_hoy := app.hoy(v_org);
+  return query
+  select o.id, app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy), to_char(o.created_at at time zone g.zona_horaria, 'HH24:MI'), p.nombre, o.total,
+         exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id)
+  from app.operacion o
+  join app.org g on g.id = o.org_id
+  left join app.persona p on p.org_id = o.org_id and p.id = o.persona_id
+  where o.org_id = v_org and o.fecha = v_hoy and o.sentido = 'entrada' and o.revierte_a is null
+    and (v_rol in ('ADM', 'CON') or o.creado_por = auth.uid())
+    and exists (select 1 from app.inventario_movimiento m where m.org_id = o.org_id and m.operacion_id = o.id and m.clase = 'venta')
+  order by o.created_at desc, o.numero desc
+  limit 50; -- shortcut: las últimas 50; la historia completa está en /materiales por artículo
+end $$;
+
 -- Existencias con su valor (= saldo de la cuenta de inventario).
 create function public.materiales() returns table (codigo text, nombre text, activo boolean, precio numeric, cantidad int, valor numeric, cuenta text)
 language plpgsql stable security definer set search_path = ''
@@ -756,7 +782,7 @@ end $$;
 
 revoke execute on function public.crear_articulo(jsonb), public.vender(text, jsonb), public.comprar_articulos(text, jsonb),
   public.cargar_existencia_inicial(text, jsonb), public.inventario_consultar(text, text), public.articulos_en_venta(), public.materiales(),
-  public.inventario_movimientos(text) from public, anon;
+  public.inventario_movimientos(text), public.ventas_de_hoy() from public, anon;
 grant execute on function public.crear_articulo(jsonb), public.vender(text, jsonb), public.comprar_articulos(text, jsonb),
   public.cargar_existencia_inicial(text, jsonb), public.inventario_consultar(text, text), public.articulos_en_venta(), public.materiales(),
-  public.inventario_movimientos(text) to authenticated;
+  public.inventario_movimientos(text), public.ventas_de_hoy() to authenticated;

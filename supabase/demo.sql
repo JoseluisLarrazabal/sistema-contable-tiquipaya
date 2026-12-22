@@ -450,4 +450,30 @@ where o.nombre = 'SMTT (desarrollo)'
     reset role;
     end;
   end if;
+
+  -- INV-01 y AUX-04: dos artículos ficticios y una compra al contado.
+  if exists (select 1 from app.existencia where org_id = v_org) then
+    raise notice 'los materiales de demostración ya existen';
+  else
+    v_hoy := app.hoy(v_org);
+    select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, true, false, 'BOB', null)
+    from (values
+      ('15', 'Inventario de panters', 'deudora', 'activo'),
+      ('19', 'Inventario de letreros', 'deudora', 'activo'),
+      ('44', 'Venta de materiales', 'acreedora', 'ingreso'),
+      ('54', 'Costo de materiales vendidos', 'deudora', 'gasto')) c (cod, nom, nat, clase);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    perform public.crear_articulo(jsonb_build_object('codigo', a.cod, 'nombre', a.nom, 'precio', a.precio, 'cuenta_inventario', a.inv, 'cuenta_venta', '44', 'cuenta_costo', '54'))
+    from (values ('PANTER', 'Panter', 35, '15'), ('LETRERO', 'Letrero de línea', 60, '19')) a (cod, nom, precio, inv);
+    reset role;
+    if app.caja_saldo(v_org, (select id from app.caja where org_id = v_org and codigo = 'ING')) >= 560 then
+      set local role authenticated;
+      perform public.comprar_articulos('demo-compra-0001', jsonb_build_object('forma', 'contado', 'respaldo', 'Factura 0002-2026 (ficticia)',
+        'lineas', jsonb_build_array(jsonb_build_object('articulo', 'PANTER', 'cantidad', 10, 'importe', 200), jsonb_build_object('articulo', 'LETRERO', 'cantidad', 9, 'importe', 360))));
+    end if;
+    reset role;
+  end if;
 end $$;
