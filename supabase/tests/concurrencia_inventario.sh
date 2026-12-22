@@ -11,6 +11,7 @@
 #  (h-k) compra al crédito, anulación de la deuda, existencia inicial y su anulación toman la existencia antes que la serie
 #  (l) anular dos ventas toma las existencias por id, como la compra al crédito
 #  (m) el alta de un artículo espera a quien está usando el plan de cuentas
+#  (n) consultar una venta en vuelo (tras un corte de red) la espera: no responde «no se guardó»
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=1a1a1a1a-0000-0000-0000-0000000000a1
@@ -196,6 +197,12 @@ sesion m2 "$(tx $CON "$ALTA /* alta-m */")"
 esperar_bloqueo alta-m && ok "(m) el alta espera" || fallo "(m) el alta no esperó al plan"
 wait
 comprobar "(m) y después termina bien" "ok ok" "$(resultados m)"
+
+# (n) consulta con la venta en vuelo
+hacer $CON "$(contado k-n0 1 20)"
+carrera n $AUX "$(venta v-n 1)" v-n $AUX "select public.inventario_consultar('venta','v-n')::text" cons-n
+comprobar "(n) ambas terminan bien" "ok ok" "$(resultados n)"
+comprobar "(n) la consulta devuelve la venta" "$(grep '^{' "$OUT/n1.out")" "$(grep '^{' "$OUT/n2.out" || true)"
 
 # (g) precierre en curso
 HOY=$(q -c "select app.hoy('$ORG')")

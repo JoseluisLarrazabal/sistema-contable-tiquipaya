@@ -340,6 +340,15 @@ select pg_temp.parchar('public.imprimir_recibos(uuid[])',
                      and exists (select 1 from app.inventario_movimiento m where m.org_id = x.org_id and m.operacion_id = x.operacion_id)
                    having count(*) > 0), ''{}''::jsonb)');
 
+-- AUX reimprime solo las ventas de material que registró, como sus demás ingresos.
+select pg_temp.parchar('public.imprimir_recibos(uuid[])',
+  '-- AUX imprime solo lo que registró cuando hay detalle',
+  'if app.rol_actual() = ''AUX'' and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.creado_por is distinct from auth.uid()
+      and exists (select 1 from app.inventario_movimiento m where m.org_id = o.org_id and m.operacion_id = o.id)) then
+    raise exception ''solo puedes imprimir los ingresos que registraste tú'' using errcode = ''42501'';
+  end if;
+  -- AUX imprime solo lo que registró cuando hay detalle');
+
 -- ---------------------------------------------------------------- ayudas de las órdenes
 -- Valida la lista y la devuelve ordenada por existencia (el orden en que se bloquean).
 create function app.inventario_lineas(p_org uuid, p_lineas jsonb, p_con_importe boolean) returns jsonb
@@ -459,7 +468,6 @@ declare
   v_inv text;
   v_venta text;
   v_costo text;
-  v_f jsonb;
   v_x record;
   v_c app.cuenta;
   v_concepto uuid;
@@ -494,20 +502,28 @@ begin
      or exists (select 1 from app.cuenta_deuda d where d.org_id = v_org and d.cuenta_codigo = v_inv) then
     raise exception 'la cuenta % es de una caja o de deudas: el inventario necesita la suya', v_inv using errcode = 'P0001';
   end if;
-  -- Con artículos, el saldo ya es el valor de sus existencias.
-  if not exists (select 1 from app.existencia e where e.org_id = v_org and e.cuenta_codigo = v_inv)
-     and (select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
-          where l.org_id = v_org and c.codigo = v_inv) <> 0 then
-    raise exception 'la cuenta % tiene saldo en el libro: el inventario necesita una cuenta en cero', v_inv using errcode = 'P0001';
+  -- Sin usar, o la de otro artículo. Saldo cero no basta: anular después un recibo viejo de la cuenta dejaría su asiento pendiente
+  -- para siempre (inventario_solo_material) y el mes no cerraría.
+  if not exists (select 1 from app.existencia e where e.org_id = v_org and e.cuenta_codigo = v_inv) then
+    if app.cuenta_con_lineas(v_org, v_inv) then
+      raise exception 'la cuenta % ya tiene movimientos en el libro: el inventario necesita una cuenta sin usar', v_inv using errcode = 'P0001';
+    end if;
+    if exists (select 1 from app.operacion_pendiente p
+               join app.operacion_linea l on l.org_id = p.org_id and l.operacion_id = p.id
+               join app.regla_contable r on r.org_id = p.org_id and r.concepto_id = l.concepto_id and r.sentido = p.sentido and r.reemplazada_en is null
+               join app.regla_linea x on x.org_id = r.org_id and x.regla_id = r.id
+               where p.org_id = v_org and x.cuenta_codigo = v_inv) then
+      raise exception 'la cuenta % tiene operaciones pendientes de contabilizar: el inventario necesita una cuenta sin usar', v_inv using errcode = 'P0001';
+    end if;
   end if;
 
   v_concepto := public.guardar_concepto(v_cod, v_nombre, 'material', 'MV', v_fondo, false, true, false, '{ADM,CON,AUX}', false, true);
   perform public.guardar_tarifa(v_cod, v_hoy, v_precio);
-  v_f := case when v_fondo is null then '{}'::jsonb else '{"fondo":true}'::jsonb end;
+  -- Fondo siempre: sin él hoy, el que se le ponga después al concepto vale en las ventas siguientes.
   perform public.guardar_regla(v_cod, 'entrada', null, v_hoy, jsonb_build_array(
     jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'),
-    jsonb_build_object('lado', 'haber', 'cuenta', v_venta, 'importe', 'total') || v_f,
-    jsonb_build_object('lado', 'debe', 'cuenta', v_costo, 'importe', 'costo') || v_f,
+    jsonb_build_object('lado', 'haber', 'cuenta', v_venta, 'importe', 'total', 'fondo', true),
+    jsonb_build_object('lado', 'debe', 'cuenta', v_costo, 'importe', 'costo', 'fondo', true),
     jsonb_build_object('lado', 'haber', 'cuenta', v_inv, 'importe', 'costo')));
   perform public.guardar_regla(v_cod, 'salida', null, v_hoy, jsonb_build_array(
     jsonb_build_object('lado', 'debe', 'cuenta', v_inv, 'importe', 'total'),
@@ -783,12 +799,14 @@ end $$;
 -- ---------------------------------------------------------------- lecturas
 -- ¿Quedó registrada la orden de esta persona con esta clave? (tras un corte de red). AUX solo puede haber vendido.
 create function public.inventario_consultar(p_tipo text, p_clave text) returns jsonb
-language plpgsql stable security definer set search_path = ''
+language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX');
+  -- El candado de la orden (inventario_repetida): con ella en vuelo se espera, o se diría «no se guardó» y se cobraría dos veces.
+  perform pg_advisory_xact_lock(hashtextextended('operacion_clave:' || v_org::text || ':' || p_tipo || ':' || p_clave, 0));
   if not exists (select 1 from app.inventario_envio v where v.org_id = v_org and v.clave = p_tipo || ':' || p_clave and v.creado_por = auth.uid()) then
     return null;
   end if;

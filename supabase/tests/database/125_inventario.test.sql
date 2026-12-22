@@ -1,5 +1,5 @@
 begin;
-select plan(148);
+select plan(155);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -88,6 +88,13 @@ from app.plan_cuentas p cross join (values
   ('4', 'Ingresos', 'acreedora', 'ingreso'), ('41', 'Venta de panters', 'acreedora', 'ingreso'), ('42', 'Venta de letreros', 'acreedora', 'ingreso'),
   ('5', 'Gastos', 'deudora', 'gasto'), ('51', 'Costo panters', 'deudora', 'gasto'), ('52', 'Costo letreros', 'deudora', 'gasto')) v (codigo, nombre, nat, clase)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, '10', 'Más activos', 'deudora', 'activo', false, false, 'BOB' from app.plan_cuentas p where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.codigo, v.nombre, 'deudora', 'activo', true, v.aux, v.moneda
+from app.plan_cuentas p cross join (values ('101', 'Pendiente de regla', false, 'BOB'),
+  ('103', 'Con auxiliar', true, 'BOB'), ('104', 'En dólares', false, 'USD'), ('105', 'Inventario gotas', false, 'BOB')) v (codigo, nombre, aux, moneda)
+where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'EG', 'MV']) s;
 select public.guardar_caja('CAJ', 'Caja Bs', 'ingresos', 'BOB', '11');
 select public.guardar_centro_costo('F1', 'Fondo uno', '2025-01-01');
@@ -102,7 +109,7 @@ select public.registrar_ingreso('saldo', '{"concepto":"SALDO","importe":5000,"pa
 -- Un movimiento previo en la cuenta 14: no sirve de cuenta de inventario.
 select app.crear_asiento(pg_temp.hoy(), 'ajuste', 'previo',
   '[{"cuenta":"14","debe":1},{"cuenta":"31","haber":1}]');
--- La 15 tiene líneas pero quedó en cero: sí sirve.
+-- La 15 tiene líneas pero quedó en cero: tampoco sirve.
 select app.crear_asiento(pg_temp.hoy(), 'ajuste', 'entra', '[{"cuenta":"15","debe":1},{"cuenta":"31","haber":1}]');
 select app.crear_asiento(pg_temp.hoy(), 'ajuste', 'sale', '[{"cuenta":"31","debe":1},{"cuenta":"15","haber":1}]');
 
@@ -121,7 +128,11 @@ select pg_temp.adm();
 select throws_ok($$select pg_temp.art('PANTER', 30, '12', '41', '51')$$, '42501', null, 'ADM tampoco: el alta pone un precio y eso es de Contabilidad');
 select pg_temp.con();
 select throws_like($$select pg_temp.art('PANTER', 30, '41', '41', '51')$$, '%no sirve como cuenta de inventario%', 'el inventario va en una cuenta de activo');
-select throws_like($$select pg_temp.art('PANTER', 30, '14', '41', '51')$$, '%tiene saldo en el libro%', 'ni en una cuenta con saldo');
+select throws_like($$select pg_temp.art('PANTER', 30, '14', '41', '51')$$, '%ya tiene movimientos en el libro%', 'ni en una cuenta con saldo');
+select throws_like($$select pg_temp.art('PANTER', 30, '15', '41', '51')$$, '%ya tiene movimientos en el libro%', 'ni en una usada que quedó en cero');
+select throws_like($$select pg_temp.art('PANTER', 30, '16', '41', '51')$$, '%de una caja o de deudas%', 'ni en la de deudas');
+select throws_like($$select pg_temp.art('PANTER', 30, '103', '41', '51')$$, '%no sirve como cuenta de inventario%', 'ni en una con auxiliar');
+select throws_like($$select pg_temp.art('PANTER', 30, '104', '41', '51')$$, '%no sirve como cuenta de inventario%', 'ni en dólares');
 select throws_like($$select pg_temp.art('PANTER', 30, '11', '41', '51')$$, '%de una caja o de deudas%', 'ni en la de una caja');
 select is(pg_temp.art('PANTER', 30, '12', '41', '51'), 'PANTER', 'CON crea el artículo');
 select is(pg_temp.art('LETRERO', 7, '13', '42', '52', 'F1'), 'LETRERO', 'con fondo');
@@ -156,6 +167,10 @@ select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.ve
   'anulado,asiento_id,importe,operacion_id,referencia', 'la respuesta de la venta no trae costos');
 insert into res values ('rec', public.imprimir_recibos(array[pg_temp.op('v1')]) -> 0);
 select is((select string_agg(x, ',') from res r cross join jsonb_object_keys(r.j) x where r.k = 'rec' and x ~ 'cost|valor|saldo'), null, 'el recibo tampoco');
+select pg_temp.aux2();
+select throws_ok($$select public.imprimir_recibos(array[pg_temp.op('v1')])$$, '42501', 'solo puedes imprimir los ingresos que registraste tú', 'otra auxiliar no reimprime la venta');
+select pg_temp.aux();
+select lives_ok($$select public.imprimir_recibos(array[pg_temp.op('v1')])$$, 'la que vendió sí la reimprime');
 select is((select j -> 'lineas' from res where k = 'rec'), '[{"precio": 30.00, "importe": 30.00, "cantidad": 1.0000, "concepto_codigo": "PANTER", "concepto_nombre": "Panter"}]'::jsonb, 'el recibo lista lo vendido');
 select throws_ok($$select * from public.materiales()$$, '42501', null, 'AUX no ve valores');
 select throws_ok($$select * from public.inventario_movimientos('PANTER')$$, '42501', null, 'ni movimientos');
@@ -307,6 +322,7 @@ select throws_ok($$update app.inventario_movimiento set valor = 0$$, 'P0001', nu
 set local role authenticated;
 select pg_temp.conb();
 select is_empty($$select * from public.materiales()$$, 'la org B no ve artículos de A');
+select is_empty($$select * from public.inventario_movimientos('PANTER')$$, 'ni sus movimientos');
 select throws_ok($$select pg_temp.vender('b1', pg_temp.lin('PANTER', 1), 30)$$, 'P0002', 'artículo PANTER no encontrado', 'ni los vende');
 select throws_like($$select pg_temp.art('OTRO', 5, '12', '41', '51')$$, '%no hay plan de cuentas vigente%', 'sin plan no hay artículos');
 reset role;
@@ -320,11 +336,18 @@ select throws_like($$select public.comprar_articulos('b3', '{"forma":"contado","
 
 -- ============================================================ centavos grandes, precio del día y respaldo
 select pg_temp.con();
-select is(pg_temp.art('GOTA', 1, '15', '41', '51'), 'GOTA', 'una cuenta con líneas pero en cero sirve');
+select is(pg_temp.art('GOTA', 1, '105', '41', '51'), 'GOTA', 'artículo sin fondo');
+select public.guardar_concepto('GOTA', 'Gota', 'material', 'MV', 'F1', false, true);
 select public.cargar_existencia_inicial('g300', '{"articulo":"GOTA","cantidad":300,"valor":100,"cuenta":"31"}');
 select pg_temp.aux();
 select pg_temp.vender('gota', pg_temp.lin('GOTA', 299), 299);
-select is(pg_temp.asiento('gota'), '11:299.00:0.00 41:0.00:299.00 51:99.67:0.00 15:0.00:99.67', '299 de 300 que valen 100: el costo se redondea una vez');
+select is(pg_temp.asiento('gota'), '11:299.00:0.00 41:0.00:299.00 51:99.67:0.00 105:0.00:99.67', '299 de 300 que valen 100: el costo se redondea una vez');
+reset role;
+select is((select string_agg(c.codigo || ':' || coalesce(f.codigo, '-'), ' ' order by c.codigo) from app.asiento a
+  join app.asiento_linea l on l.org_id = a.org_id and l.asiento_id = a.id join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
+  left join app.centro_costo f on f.org_id = l.org_id and f.id = l.centro_costo_id where a.operacion_id = pg_temp.op('gota') and c.codigo in ('41', '51')),
+  '41:F1 51:F1', 'el fondo puesto después en el concepto vale en la venta y en el costo');
+set local role authenticated;
 select is(pg_temp.st('GOTA'), '1 / 0.33', 'y queda el resto');
 select pg_temp.con();
 select is(pg_temp.art('HOY', 8, '17', '42', '52'), 'HOY', 'artículo para el precio del día');
@@ -423,31 +446,32 @@ select pg_temp.como('a0000000-0000-0000-0000-0000000000f1');
 select is((select cantidad || ' / ' || valor from public.materiales() where codigo = 'TALON'), '4 / 8.00', 'FIS ve las existencias con su valor');
 select is((select count(*)::int from public.inventario_movimientos('TALON') where valor <> 0), 7, 'y los movimientos');
 select pg_temp.con();
-select is((select string_agg(c ->> 'codigo', ',') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') c where c ->> 'codigo' in ('12', '13', '15', '17', '18', '31')), '31',
+select is((select string_agg(c ->> 'codigo', ',') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') c where c ->> 'codigo' in ('12', '13', '105', '17', '18', '31')), '31',
   'el asiento manual no ofrece las cuentas de inventario');
 select throws_like($$select public.registrar_asiento_manual('am1', jsonb_build_object('fecha', pg_temp.hoy(), 'glosa', 'a mano', 'respaldo', 'acta ficticia',
   'lineas', '[{"cuenta":"18","debe":5},{"cuenta":"31","haber":5}]'::jsonb))$$, '%línea 1: la cuenta 18 es de inventario%', 'ni las acepta');
 
--- ============================================================ una cuenta usada antes del alta: anular lo viejo no frena ni toca el inventario
+-- ============================================================ una cuenta usada antes del alta no sirve, aunque quede en cero
 select pg_temp.con();
 select public.guardar_concepto('GAS19', 'Gasto antiguo', 'egreso', 'EG', null, false, true);
 select public.guardar_regla('GAS19', 'salida', null, pg_temp.hoy(), '[{"lado":"debe","cuenta":"19","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
 select public.registrar_egreso('g19', '{"concepto":"GAS19","caja":"CAJ","importe":6,"beneficiario":"X","glosa":"prueba","respaldo":"sin respaldo"}');
 reset role;
 select app.crear_asiento(pg_temp.hoy(), 'ajuste', 'la deja en cero', '[{"cuenta":"31","debe":6},{"cuenta":"19","haber":6}]');
-insert into ids select 'viejo', l.operacion_id from app.operacion_linea l join app.concepto k on k.id = l.concepto_id where k.codigo = 'GAS19';
 set local role authenticated;
 select pg_temp.con();
-select is(pg_temp.art('VIEJO', 3, '19', '42', '52'), 'VIEJO', 'artículo en una cuenta con pasado');
-select is(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'gasto repetido')$$, (select v from ids where k = 'viejo'))), 'ok', 'la anulación no se frena');
+select throws_like($$select pg_temp.art('VIEJO', 3, '19', '42', '52')$$, '%la cuenta 19 ya tiene movimientos%', 'egreso y asiento manual que la deja en cero: alta rechazada');
+
+-- Sin líneas todavía, pero con un egreso pendiente cuya regla va a ella.
+select public.guardar_concepto('PEND1', 'Gasto sin regla', 'egreso', 'EG', null, false, true);
+select public.registrar_egreso('p1', '{"concepto":"PEND1","caja":"CAJ","importe":2,"beneficiario":"X","glosa":"prueba","respaldo":"sin respaldo"}');
+select public.guardar_regla('PEND1', 'salida', null, pg_temp.hoy(), '[{"lado":"debe","cuenta":"101","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
+select throws_like($$select pg_temp.art('VIEJO', 3, '101', '42', '52')$$, '%la cuenta 101 tiene operaciones pendientes%', 'con un pendiente cuya regla la usa, tampoco');
 reset role;
-select is((select (a.id is null) || ':' || (m.motivo ~ 'es de inventario') from app.operacion o left join app.asiento a on a.operacion_id = o.id
-  left join app.operacion_motivo m on m.operacion_id = o.id where o.revierte_a = (select v from ids where k = 'viejo')), 'true:true', 'y su asiento queda pendiente con el motivo');
--- Sin el artículo la reversión se contabiliza: con ella pendiente no se podría cerrar el mes.
-delete from app.existencia e using app.concepto k where k.id = e.concepto_id and k.codigo = 'VIEJO';
+insert into ids select k.codigo, l.operacion_id from app.operacion_linea l join app.concepto k on k.id = l.concepto_id where k.codigo = 'PEND1';
 set local role authenticated;
 select pg_temp.con();
-select public.contabilizar_pendientes(50);
+select public.anular_recibos(array[(select v from ids where k = 'PEND1')], 'prueba terminada');
 
 -- ============================================================ día en precierre y periodo cerrado
 select pg_temp.con();

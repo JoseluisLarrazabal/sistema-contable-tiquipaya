@@ -57,10 +57,14 @@ Lo que se apartó de las decisiones o las precisa:
 - **Compra al contado y existencia inicial** llevan la fecha de hoy. La compra al contado usa la serie `MV` y no tiene comprobante impreso.
 - **La existencia inicial se anula** (`anular_existencia_inicial`) con motivo, desde los movimientos del artículo, si no hay compras ni ventas vivas posteriores; después se puede cargar de nuevo. CON y ADM, de cualquier día (como el resto de anulaciones desde los roles).
 - **Funciones existentes cambiadas por texto** (sin redefinirlas ni tocar sus guardas): `app.registrar_operacion`, `app.operacion_hija_validar`, `app.generar_asiento`, `public.guardar_tarifa` (en un material solo las ventas impiden reescribir el precio), `public.anular_recibos` (bloquea las existencias), `public.anular_asiento_obligacion` y `public.imprimir_recibos` (acepta ventas y devuelve `lineas`).
-- **Cuenta de inventario:** el alta exige saldo cero. Después solo la mueven las compras y ventas de sus artículos: una regla que la toque sin mover stock deja esa operación pendiente con su motivo, sin frenar el resto del lote. No puede ser la de una caja ni de un banco, y el asiento manual no la ofrece ni la acepta (`app.cuenta_reservada`).
+- **Cuenta de inventario:** el alta exige una cuenta sin usar: sin líneas en el libro y sin operaciones pendientes que irían a ella, salvo que ya sea de otro artículo. Saldo cero no alcanza, porque anular después un recibo viejo de esa cuenta dejaría un asiento pendiente para siempre y el mes no cerraría. Después solo la mueven las compras y ventas de sus artículos: una regla que la toque sin mover stock deja esa operación pendiente con su motivo, sin frenar el resto del lote. No puede ser la de una caja ni de un banco, y el asiento manual no la ofrece ni la acepta (`app.cuenta_reservada`).
+- **Fondo:** las líneas de venta y de costo de la regla llevan siempre `fondo`, así que un fondo que se ponga después en el concepto vale en las ventas siguientes. En la existencia inicial, con cuenta de ingreso o de gasto el fondo es obligatorio.
+- **AUX** reimprime solo las ventas de material que registró.
 - **Artículo inactivo:** no se vende, no se compra ni recibe existencia inicial.
 - **La cuenta del artículo no se cambia.** Si una versión nueva del plan de cuentas cambia ese código, no hay forma de moverla (mismo límite que las cajas, CTB-07).
 - **Caja:** vender y comprar usan la caja de ingresos en Bs, buscada en un solo sitio (`app.inventario_abrir`). Cuando haya varias cajas por tipo y moneda hay que cambiarlo junto con los demás cobros.
 - **Lectura propia `ventas_de_hoy`:** `ingresos_de_hoy` solo lista entradas con detalle de pagador y una venta no lo lleva, así que las ventas tampoco aparecen en «Otros ingresos».
+
+**Por confirmar con la contadora:** anular una compra vieja después de vender puede dejar un costo unitario fuera de rango. Ejemplo: se compran 10 unidades a Bs 1 cada una y después 10 a Bs 100 cada una, se venden 9 y se anula la primera compra: queda 1 unidad a Bs 545,50. El comportamiento no se cambió.
 
 Pendiente: el cierre de gestión (CTB-05) no puede saldar cuentas de inventario.

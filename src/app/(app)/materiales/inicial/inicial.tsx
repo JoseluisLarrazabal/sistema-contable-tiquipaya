@@ -58,9 +58,9 @@ export function Inicial({ usuario, datos }: { usuario: string; datos: Formulario
         </div>
         {conFondo && (
           <div className="field">
-            <label htmlFor={id("fondo")}>Fondo (opcional)</label>
+            <label htmlFor={id("fondo")}>Fondo</label>
             <select id={id("fondo")} className="input" value={f.fondo} disabled={!editable} aria-invalid={invalido("fondo")} aria-describedby={desc("fondo")} onChange={(e) => poner({ fondo: e.target.value })}>
-              <option value="">Sin fondo</option>
+              <option value="">Elige el fondo</option>
               {datos?.fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.nombre}</option>)}
             </select>
           </div>
