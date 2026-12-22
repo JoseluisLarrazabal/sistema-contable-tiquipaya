@@ -4,8 +4,9 @@ import { crearAccion } from "@/lib/accion";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
+import { cuentasDeDiferencia, esTipo, lineasDeDeuda } from "@/lib/obligaciones-entrada";
 import { anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
-import { conceptos, fondos, gestiones } from "./datos";
+import { conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
 // Las series las fija solo ADM: lo exige la base y aquí se corta antes.
@@ -118,4 +119,63 @@ export const guardarAhorroDolares = accion(async (f, rpc) => {
     { lado: "haber", cuenta: cta, importe: "total", persona: true },
   ]);
   return { ok: "Cuenta del ahorro en dólares guardada." };
+});
+
+// Cuentas por cobrar y por pagar. La base decide qué cuenta se puede marcar (sin líneas en el libro, sin caja ni regla viva).
+export const marcarCuentaDeuda = accion(async (f, rpc) => {
+  const cta = cuenta(f, "cuenta");
+  const tipo = f.get("tipo");
+  if (!esTipo(tipo)) throw new Invalida("Elige si la cuenta es por cobrar o por pagar.");
+  // La base no mira la clase: un gasto no puede guardar lo que nos deben. Lo demás (cuenta de caja, con líneas o con regla) lo rechaza ella.
+  const clase = tipo === "cobrar" ? "activo" : "pasivo";
+  const c = (await cuentasImputables()).find((x) => x.codigo === cta);
+  if (c && c.clase !== clase) throw new Invalida(`Una cuenta por ${tipo} tiene que ser de ${clase}: la ${cta} no lo es.`, "cuenta");
+  await rpc("marcar_cuenta_deuda", { p_cuenta: cta, p_tipo: tipo });
+  return { ok: `Cuenta ${cta} marcada como cuenta por ${tipo}.` };
+});
+
+export const desmarcarCuentaDeuda = accion(async (f, rpc) => {
+  const cta = cuenta(f, "cuenta");
+  await rpc("desmarcar_cuenta_deuda", { p_cuenta: cta });
+  return { ok: `Cuenta ${cta} desmarcada.` };
+});
+
+// Los dos conceptos con que se registra el dinero de las deudas. Son varias RPC: si se corta a la mitad, repetirlo termina lo que falta sin duplicar.
+const CONCEPTOS_DEUDA = [
+  { uso: "deuda_entrada", sentido: "entrada", codigo: "DEUDAE", de: "los cobros", nombre: "Cobros de deudas y préstamos recibidos", naturaleza: "cobro_cxc", serie: "RC" },
+  { uso: "deuda_salida", sentido: "salida", codigo: "DEUDAS", de: "los pagos", nombre: "Préstamos entregados y pagos de deudas", naturaleza: "egreso", serie: "EG" },
+] as const;
+
+export const guardarDeudas = accion(async (f, rpc) => {
+  const elegida = (campo: string, de: string) => {
+    if (!f.get(campo)) throw new Invalida(`Elige de la lista la cuenta de ${de}.`, campo);
+    return cuenta(f, campo);
+  };
+  const ganancia = elegida("ganancia", "ganancia");
+  const perdida = elegida("perdida", "pérdida");
+  const todos = await conceptos();
+  let cambiada = ""; // regla que ya quedó con las cuentas nuevas
+  for (const d of CONCEPTOS_DEUDA) {
+    let c = todos.find((x) => x.uso === d.uso);
+    const cod = c?.codigo ?? d.codigo;
+    if (!c) {
+      c = todos.find((x) => x.codigo === d.codigo); // quedó creado y sin uso en un intento cortado
+      if (!c) {
+        await rpc("guardar_concepto", { p_codigo: cod, p_nombre: d.nombre, p_naturaleza: d.naturaleza, p_serie: d.serie, p_fondo: null, p_exige_persona: true, p_activo: true, p_importe_libre: true, p_roles: ["CON"], p_crear: true });
+      }
+      await rpc("fijar_uso_concepto", { p_uso: d.uso, p_concepto: cod });
+    }
+    if (c && !c.activo) throw new Invalida(`El concepto ${cod} está inactivo: actívalo en Conceptos y vuelve a guardar.`);
+    const vigente = cuentasDeDiferencia((await reglas(cod)).filter((l) => l.vigente && l.sentido === d.sentido && l.moneda === null));
+    if (vigente?.ganancia === ganancia && vigente.perdida === perdida) continue;
+    try {
+      await guardarRegla(rpc, cod, d.sentido, null, lineasDeDeuda(d.sentido, ganancia, perdida));
+    } catch (e) {
+      // Son dos RPC: sin revalidar, para que el formulario y este aviso sigan en pantalla.
+      if (e instanceof Invalida && cambiada) throw new Invalida(`Se cambiaron las cuentas de ${cambiada}; las de ${d.de} no. ${e.message} Guarda de nuevo para completarlo.`);
+      throw e;
+    }
+    cambiada = d.de;
+  }
+  return { ok: "Cobros y pagos de deudas configurados." };
 });

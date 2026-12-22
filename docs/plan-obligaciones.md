@@ -5,7 +5,7 @@
 | Fecha | 21-dic-2026 |
 | Historias | CXC-01 (SIS-50), CXC-02 (SIS-51), CXP-01 (SIS-52), CXP-02 (SIS-53): 12 puntos |
 | Entregas | **PR 1:** base de datos (`feat/cxc-cxp-obligaciones`). **PR 2:** pantallas |
-| Estado | v2, con la crítica adversarial (Opus, 21-dic) aplicada. **PR 1 (base de datos) implementado** en `feat/cxc-cxp-obligaciones`: ver «Decisiones de la implementación» |
+| Estado | **Implementado.** PR 1 (base de datos): #47. PR 2 (pantallas): `feat/pantallas-obligaciones`, ver «Diseño de las pantallas» |
 | Límite real | `asiento_linea.obligacion_id` y la regla que la exige tienen que estar antes de la primera operación en producción: el libro es inmutable y no se rellena después |
 | Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic). La contadora confirma el tratamiento de la diferencia de cambio (DEC-08) |
 

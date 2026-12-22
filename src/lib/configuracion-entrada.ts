@@ -12,6 +12,7 @@ const crudo = (f: FormData, k: string) => {
 // Series que el sindicato configura: las cuatro de la lista guiada y las dos que el backlog prevé (NUM-01).
 export const SERIES: Record<string, string> = {
   HR: "Hojas de ruta", AH: "Ahorro", MV: "Materiales y otros cobros", EG: "Egresos", IN: "Ingresos", TR: "Traspasos",
+  RC: "Cobros de deudas y préstamos",
 };
 export const CAJA_TIPOS: Record<string, string> = { ingresos: "Ingresos", ahorro: "Ahorro" };
 export const MONEDAS = ["BOB", "USD"] as const;

@@ -4,24 +4,22 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Escrito el 21-dic-2026 por la noche, al cerrar la sesión. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
-| Hito activo | Entrega completa de P1 el **28-dic**, sin recortes (CTO, 18-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
-| Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo y fechas de terceros |
-| Avance | **119 de 164 puntos (73 %)** con los PR #48 (tesorería) y #49 (kardex y bitácora). Las 4 historias de deudas (12 puntos) no cuentan todavía: falta su pantalla |
-| Producción | Supabase `kdumwbowlnxkranahdtq`: **34** migraciones, hasta `20270102100000_kardex_bitacora`. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | **Nada a medias.** No quedan ramas, worktrees ni pilas locales de esta sesión |
+| Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
+| Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
+| Avance | **131 de 164 puntos de P1 (80 %)** con las pantallas de cuentas por cobrar y por pagar. P2 (83) y P3 (77), sin empezar |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **35** migraciones, hasta `20270103100000_obligacion_por_clave`. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | Dos ramas en worktrees: `feat/correlativos-anuales` (numeración que empieza en 1 cada año; migración `20270104100000`) y `feat/nivelacion-y-frecuencias` (misma regla de 48 semanas para todas las modalidades; `20270105100000`). Se integran en ese orden |
 
 ### Siguiente paso concreto
 
-**Pantallas de cuentas por cobrar y por pagar** (SIS-50 a SIS-53), rama nueva desde `main`:
-
-1. Leer en [`plan-obligaciones.md`](plan-obligaciones.md) «Pantallas (PR 2)» y «Decisiones de la implementación» (el contrato de las RPC). La base ya está en producción (PR #47).
-2. Una diferencia con ese contrato: desde el PR #48 la tasa sale de la tabla del día. `tc` es opcional y se rechaza si difiere; sin tasa, el error trae la pista `sin_tasa` (`/ahorros` y `/caja/traspasos` ya la convierten en un enlace: reusar eso).
-3. Incluir la pantalla para marcar cuentas de deudas (`marcar_cuenta_deuda`). Sin eso no se puede crear ninguna deuda.
-4. Es UI y dinero: cargar `ui-workflow` y pasar los gates de la fila «Sensible» más el de UI.
+1. Terminar e integrar `feat/correlativos-anuales`. Trae además el registro de las aclaraciones del CEO del 21-dic y los planes de los pasos 3 y 4. Tiene que estar en producción **antes del 1-ene**.
+2. Rebase de `feat/nivelacion-y-frecuencias` sobre lo anterior: las dos redefinen `kardex_hoja_registrar`, `cobro_vehiculo` y `estado_configuracion`. Al citar un recibo hay que usar `app.recibo_ref`, no `recibo_texto`.
+3. **Cierre del día** (`feat/cierre-a-banco`): precierre, arqueo, ajuste de la diferencia autorizado por ADM, cierre definitivo y pase a banco con fecha del día siguiente. Reglas aprobadas por el CEO el 21-dic.
+4. **Asiento manual y cierre de mes** (`feat/asiento-manual`).
 
 **Antes de la primera operación real:** activar el plan de cuentas y marcar las cuentas de deudas (en el modelo, `1120602`, préstamos a afiliados, entre otras). Una cuenta que ya tiene líneas en el libro no se puede marcar nunca.
 
@@ -37,6 +35,7 @@ Escrito el 21-dic-2026 por la noche, al cerrar la sesión. Con este archivo, los
 
 ### Sin verificar
 
+- Cuentas por cobrar y por pagar: `imprimir_recibos` acepta una operación en dólares y no devuelve la moneda. Las pantallas no ofrecen imprimirla; el formato en dólares es de COM-01. Sin probar: lector de pantalla, impresión en papel y el cruce de medianoche.
 - En el navegador: las filas nuevas de `/configuracion` (deudas, traspasos, ahorro en dólares), el aviso de cuentas de deuda al activar un plan y el guardado correcto de la cuenta del ahorro en dólares.
 - Impresión real en papel, y Excel de los libros en Vercel (el anual pesa 2,6 MB; el límite es 4,5).
 - `/code-review high` y `/security-review` como comandos en los PR #47, #48 y #49. Cada uno pasó la revisión adversarial de un Opus con contexto limpio y se corrigió lo hallado; las correcciones posteriores las revisó el chairman, no otro Opus.
@@ -46,13 +45,15 @@ Escrito el 21-dic-2026 por la noche, al cerrar la sesión. Con este archivo, los
 ### Reglas entre ramas
 
 - `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
-- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270102100000`.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270105100000`, reservada por la rama de nivelación.
 - Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
 
 ### Esperando a otras personas
 
 | Qué | Quién | Hasta | Si no llega |
 |---|---|---|---|
+| Respuestas a las 7 preguntas del 21-dic: casi todas llegaron como **propuesta** de Anett, no como confirmación de la contadora. Lo que falta está en Linear: SIS-141 (volquetas, radiomóviles, hojas atrasadas), SIS-136 (hojas de 2027 vendidas en 2026), SIS-137 (reparto de frecuencias), SIS-143 (hoja de ruta y recibo único), SIS-113 (alta a mitad de gestión), SIS-145 (banco del ahorro, dólares y faltantes) | Anett, con la contadora | 22-dic | **SIS-136 antes de la primera venta del 28-dic**: el asiento es inmutable |
+| Dos decisiones que chocan con la rama de nivelación: volqueta con cobro anual o por semana, y si el radiomóvil con semanas atrasadas puede pagar la gestión nueva | CTO | | La parte C de `feat/nivelacion-y-frecuencias` no se mergea |
 | DEC-24, 25, 27, 28, 04, 07, 08 y 17 | Contadora, por Anett | 22-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
 | Impresoras (térmica de 8 cm y hojas) | Contadora, por Anett | 22-dic | |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
@@ -89,8 +90,8 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 
 ## Estado actual
 
-- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos), ahorro sin hoja, tipo de cambio, bancos y traspasos, kardex con semanas sin comprar y Canastón, consulta de la bitácora y la impresión de recibos.
-- **Qué está solo en la base, sin pantalla en `main`:** las cuentas por cobrar y por pagar.
+- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos), ahorro sin hoja, tipo de cambio, bancos y traspasos, cuentas por cobrar y por pagar, kardex con semanas sin comprar y Canastón, consulta de la bitácora y la impresión de recibos.
+- **Qué está solo en la base, sin pantalla en `main`:** el asiento manual (`app.crear_asiento`) y el cierre de mes (`cambiar_estado_periodo`).
 - Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523). Datos de demostración: `pnpm db:demo` (se niega a correr fuera de la base local).
 - El repo sigue **privado**. Hacerlo público es decisión del CTO.
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/`: ignoradas por git (credenciales del sistema viejo y datos personales). No moverlas al repo.

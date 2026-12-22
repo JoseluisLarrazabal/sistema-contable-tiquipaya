@@ -7,7 +7,7 @@ import { estado } from "./datos";
 export const metadata = { title: "Configuración" };
 
 // Pantallas ya construidas; el resto de la lista se completa en las entregas siguientes.
-const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas", "/configuracion/plan", "/configuracion/usuarios", "/configuracion/conceptos", "/configuracion/traspasos"]);
+const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas", "/configuracion/plan", "/configuracion/usuarios", "/configuracion/conceptos", "/configuracion/traspasos", "/configuracion/deudas"]);
 
 // Solo ADM fija el número inicial de las series (lo exige la base) y administra usuarios: CON no entra a esas pantallas.
 const SOLO_ADM = new Set(["/configuracion/series", "/configuracion/usuarios"]);
@@ -22,7 +22,8 @@ export default function Page() {
 
 async function Lista() {
   const { rol } = await exigirRol("CON", "ADM");
-  const items = await estado();
+  // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas.
+  const items = (await estado()).map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
   const hechos = items.filter((i) => i.ok && !i.aviso).length;
   const completo = items.every((i) => i.ok);
   const avisos = items.filter((i) => i.ok && i.aviso);
@@ -57,6 +58,8 @@ async function Lista() {
       <p><Link href="/configuracion/cambio" className="cfg-rev">Tipo de cambio: la tasa del día</Link></p>
       <p><Link href="/configuracion/cajas" className="cfg-rev">Cuentas de banco (en Cajas)</Link></p>
       <p><Link href="/configuracion/traspasos" className="cfg-rev">Traspasos y ahorro en dólares</Link></p>
+      <h2 className="sec">Cuentas por cobrar y por pagar</h2>
+      <p><Link href="/configuracion/deudas" className="cfg-rev">Cuentas de deudas y sus cobros y pagos</Link></p>
       <h2 className="sec">Consulta</h2>
       <p><Link href="/configuracion/bitacora">Bitácora: quién cambió qué, cuándo y por qué</Link></p>
     </section>

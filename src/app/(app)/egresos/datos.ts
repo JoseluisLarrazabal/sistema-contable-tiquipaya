@@ -17,7 +17,7 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol): Promise<Lect
   const hoy = hoyContable();
   const [cajas, lista, conceptos, fondos] = await Promise.all([
     supabase.rpc("caja_diaria"),
-    supabase.from("v_egresos").select("operacion_id, serie, numero, beneficiario, concepto, total, anulado, created_at").eq("dia", hoy).order("created_at", { ascending: false }).limit(50),
+    supabase.from("v_egresos").select("operacion_id, serie, numero, beneficiario, concepto, total, moneda, anulado, created_at").eq("dia", hoy).order("created_at", { ascending: false }).limit(50),
     supabase.from("v_conceptos").select("codigo, nombre, fondo, roles_habilitados, serie").eq("naturaleza", "egreso").eq("activo", true).is("uso", null).order("nombre"),
     supabase.from("v_centros_costo").select("codigo, nombre, vigente_desde, vigente_hasta").order("codigo"),
   ]);

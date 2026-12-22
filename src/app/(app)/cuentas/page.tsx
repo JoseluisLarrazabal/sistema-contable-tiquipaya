@@ -1,0 +1,127 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Icono } from "@/components/icono";
+import { formatearFecha } from "@/lib/buscar";
+import { ESTADOS, leerFiltros, rutaCuentas, TIPOS, type Tipo } from "@/lib/obligaciones-entrada";
+import { exigirRol } from "@/lib/sesion";
+import { crearCliente } from "@/lib/supabase/server";
+import { EtiquetaEstado, monto } from "./comun";
+import type { Lista } from "./datos";
+import { FiltroPersona } from "./filtro-persona";
+
+export const metadata = { title: "Cuentas por cobrar y por pagar" };
+
+export default function Page({ searchParams }: PageProps<"/cuentas">) {
+  return (
+    <Suspense fallback={null}>
+      <Cuentas searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["searchParams"] }) {
+  const ctx = await exigirRol("CON", "ADM");
+  const q = leerFiltros(await searchParams);
+  const supabase = await crearCliente();
+  const [r, persona, marcadas] = await Promise.all([
+    supabase.rpc("lista_obligaciones", { p_filtros: { tipo: q.tipo, ...(q.persona ? { persona_id: q.persona } : {}), ...(q.estado ? { estado: q.estado } : {}) } }),
+    q.persona ? supabase.from("v_personas").select("nombre").eq("id", q.persona).maybeSingle() : null,
+    supabase.from("v_cuentas_deuda").select("cuenta_codigo").eq("tipo", q.tipo).limit(1),
+  ]);
+  const falla = r.error ?? persona?.error ?? marcadas.error;
+  if (falla) {
+    if (falla.code === "42501") redirect("/sin-acceso");
+    if (falla.code?.startsWith("PGRST30")) redirect("/entrar");
+    throw new Error(falla.message);
+  }
+  const { filas, totales } = r.data as Lista;
+  const filtrando = !!q.persona || !!q.estado;
+  const registra = ctx.rol === "CON";
+
+  return (
+    <section className="view soc" aria-labelledby="cta-t">
+      <div className="sec-head">
+        <h1 id="cta-t" className="h1-soc">Cuentas</h1>
+        {registra && <Link href="/cuentas/nueva" className="btn btn-primary">Nueva deuda</Link>}
+      </div>
+      <nav aria-label="Tipo de cuenta" className="rep-tabs">
+        {(Object.keys(TIPOS) as Tipo[]).map((t) => (
+          <Link key={t} href={rutaCuentas({ tipo: t, persona: q.persona, estado: q.estado })} aria-current={t === q.tipo ? "page" : undefined}>
+            {TIPOS[t].titulo}<small>{t === "cobrar" ? "nos deben" : "debemos"}</small>
+          </Link>
+        ))}
+      </nav>
+      {q.errores.map((e) => <p key={e} className="err" role="alert"><Icono nombre="circle-alert" />{e}</p>)}
+
+      <FiltroPersona key={`${q.tipo}|${q.persona ?? ""}`} tipo={q.tipo} estado={q.estado} />
+      {q.persona && (
+        <p>Persona: <b>{(persona?.data as { nombre: string } | null)?.nombre ?? "no encontrada"}</b>{" "}
+          <Link href={rutaCuentas({ tipo: q.tipo, estado: q.estado })}>Quitar el filtro de persona</Link></p>
+      )}
+      <form method="get" className="lib-form" aria-label="Filtro por estado" key={`${q.tipo}|${q.estado ?? ""}|${q.persona ?? ""}`}>
+        <input type="hidden" name="tipo" value={q.tipo} />
+        {q.persona && <input type="hidden" name="persona" value={q.persona} />}
+        <div className="field"><label htmlFor="cta-estado">Estado</label>
+          <select id="cta-estado" name="estado" className="input" defaultValue={q.estado ?? ""}>
+            <option value="">Todos</option>
+            {Object.entries(ESTADOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        </div>
+        <button type="submit" className="btn">Ver</button>
+      </form>
+
+      {totales.length > 0 && (
+        <dl className="cta-totales" aria-label={`Saldo ${TIPOS[q.tipo].titulo.toLowerCase()}, por moneda`}>
+          {totales.map((t) => (
+            <div key={t.moneda}>
+              <dt>Saldo en {t.moneda === "USD" ? "dólares" : "bolivianos"} · {t.cantidad} {t.cantidad === 1 ? "deuda" : "deudas"}</dt>
+              <dd className="num">{monto(t.saldo, t.moneda)}</dd>
+              {t.moneda === "USD" && <dd className="hint">En libros: {monto(t.saldo_bs, "BOB")}</dd>}
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {filas.length === 0 ? (
+        <div className="caja">
+          {filtrando ? (
+            <p>Ninguna deuda coincide con los filtros. <Link href={rutaCuentas({ tipo: q.tipo })}>Quitar los filtros</Link></p>
+          ) : (
+            <>
+              <p>Todavía no hay deudas {TIPOS[q.tipo].titulo.toLowerCase()}.</p>
+              {(marcadas.data ?? []).length === 0 ? (
+                <p className="hint">Antes hay que elegir en qué cuentas del plan quedan: <Link href="/configuracion/deudas">Configurar las cuentas de deudas</Link>.</p>
+              ) : registra ? (
+                <p><Link href="/cuentas/nueva">Registrar la primera deuda</Link></p>
+              ) : (
+                <p className="hint">Las registra Contabilidad.</p>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="recent" role="region" aria-label={`Deudas ${TIPOS[q.tipo].titulo.toLowerCase()}`} tabIndex={0}>
+          <table className="tbl cta-tabla">
+            <thead>
+              <tr><th scope="col">Código</th><th scope="col">Persona</th><th scope="col" className="col-rec">Descripción</th><th scope="col" className="col-rec">Vence</th><th scope="col" className="num col-rec">Importe</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr>
+            </thead>
+            <tbody>
+              {filas.map((f) => (
+                <tr key={f.id} className={f.estado === "anulada" ? "void" : undefined}>
+                  <td className="cta-mono"><Link href={`/cuentas/${f.id}`}>{f.codigo}</Link></td>
+                  <td className="cut"><Link href={`/cuentas/${f.id}`} title={f.persona}>{f.persona}</Link></td>
+                  <td className="cut col-rec" title={f.descripcion}>{f.descripcion}</td>
+                  <td className="cta-mono col-rec">{f.vence ? formatearFecha(f.vence) : "—"}</td>
+                  <td className="num col-rec">{monto(f.importe, f.moneda)}</td>
+                  <td className="num">{monto(f.saldo, f.moneda)}</td>
+                  <td><EtiquetaEstado estado={f.estado} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
