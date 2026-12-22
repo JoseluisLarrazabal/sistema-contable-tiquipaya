@@ -6,7 +6,7 @@ import { avisosDescuadre, lineasFiltro, LIBROS, notaNiveles, textoAnuladas, text
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 
 const tc = (n: number | null | undefined) => (n == null ? texto("") : { value: n, type: Number, format: "#,##0.00####", align: "right" as const });
-const marca = (x: { revierte?: number | null; revertido_por?: number | null }) => [x.revierte ? `Anula el asiento ${x.revierte}` : "", x.revertido_por ? `Anulado por el asiento ${x.revertido_por}` : ""].filter(Boolean).join("; ");
+const marca = (x: { revierte?: number | string | null; revertido_por?: number | string | null }) => [x.revierte ? `Anula el asiento ${x.revierte}` : "", x.revertido_por ? `Anulado por el asiento ${x.revertido_por}` : ""].filter(Boolean).join("; ");
 
 // Lo mismo que dice la hoja impresa antes de la tabla: organización, título, periodo y moneda, filtros y avisos (lineasFiltro es la misma función que usa la hoja).
 // El aviso de operaciones sin asiento va también aquí: el libro está incompleto. Los recibos anulados antes de contabilizarse, aparte: son una nota, no un error.

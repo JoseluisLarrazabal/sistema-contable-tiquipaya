@@ -28,13 +28,15 @@ export type Pendientes = { cantidad: number; atascadas: number; motivos: { motiv
 export type Referencia = { id: string; codigo: string; nombre: string };
 export type LineaDiario = { n: number; cuenta_id: string; codigo: string; cuenta: string; fondo?: string; persona?: string; glosa?: string; debe: number; haber: number;
   importe_me?: number; tc?: number; coincide?: boolean };
-export type AsientoDiario = { id: string; numero: number; fecha: string; tipo: string; glosa: string; recibo?: string; revierte?: number; revertido_por?: number;
+// Número del otro asiento; si es de otro año llega como «12 de 2026», porque los números se repiten cada año.
+type NumeroAsiento = number | string;
+export type AsientoDiario = { id: string; numero: number; fecha: string; tipo: string; glosa: string; recibo?: string; revierte?: NumeroAsiento; revertido_por?: NumeroAsiento;
   debe: number; haber: number; lineas: LineaDiario[] };
 // excede: la base no armó las filas (pasan del tope) y dice cuántas eran en filas; los totales, saldos y avisos vienen igual.
 export type Diario = { desde: string; hasta: string; cuenta?: Referencia; fondo?: Referencia; detalle: boolean; excede?: boolean; filas?: number; asientos: AsientoDiario[];
   total: { asientos: number; lineas: number; debe: number; haber: number }; coincidentes?: { debe: number; haber: number }; pendientes: Pendientes };
 
-export type MovimientoMayor = { fecha: string; numero: number; asiento_id: string; tipo: string; glosa: string; recibo?: string | null; revierte?: number | null; revertido_por?: number | null;
+export type MovimientoMayor = { fecha: string; numero: number; asiento_id: string; tipo: string; glosa: string; recibo?: string | null; revierte?: NumeroAsiento | null; revertido_por?: NumeroAsiento | null;
   fondo?: string | null; persona?: string | null; importe_me?: number | null; tc?: number | null; debe: number; haber: number; saldo: number };
 export type Mayor = { desde: string; hasta: string; cuenta: { id: string; codigo: string; nombre: string; naturaleza: "deudora" | "acreedora"; moneda: "BOB" | "USD"; plan: string };
   fondo?: Referencia; excede?: boolean; filas?: number; saldo_anterior: number; movimientos: MovimientoMayor[]; total: { movimientos: number; debe: number; haber: number }; saldo_final: number; pendientes: Pendientes };

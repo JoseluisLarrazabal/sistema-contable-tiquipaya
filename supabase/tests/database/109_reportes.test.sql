@@ -88,6 +88,10 @@ create function pg_temp.caja(p text) returns uuid language sql as $$
 -- Recibo de una operación como lo muestran los reportes.
 create function pg_temp.rec(p_k text) returns text language sql as $$
   select app.recibo_texto(serie, numero) from app.operacion where id = (select id from op where k = p_k) $$;
+-- El recibo tal como lo nombra su anulación: con el año si es de otro.
+create function pg_temp.anulado(p_k text) returns text language sql as $$
+  select app.recibo_ref(o.serie, o.numero, o.fecha, a.fecha) from app.operacion o join app.operacion a on a.revierte_a = o.id
+  where o.id = (select id from op where k = p_k) $$;
 -- Documento de un concepto en un reporte (por recibo).
 create function pg_temp.doc(r jsonb, p_concepto text, p_recibo text) returns jsonb language sql as $$
   select d from jsonb_array_elements(r -> 'grupos') g, jsonb_array_elements(g -> 'conceptos') c, jsonb_array_elements(c -> 'documentos') d
@@ -153,7 +157,7 @@ select is(pg_temp.doc((select r from r1), 'HOJA', pg_temp.rec('c')) ->> 'anulado
 select is((select count(*)::int from r1, jsonb_array_elements(r -> 'grupos') g, jsonb_array_elements(g -> 'conceptos') c, jsonb_array_elements(c -> 'documentos') d
            where (d ->> 'anulado')::boolean), 3, 'tres filas anuladas: b, c y d');
 select is((select d ->> 'bs' || '|' || (d ->> 'anula') from r1, jsonb_array_elements(r -> 'grupos') g, jsonb_array_elements(g -> 'conceptos') c, jsonb_array_elements(c -> 'documentos') d
-           where d ->> 'anula' is not null), '-100.00|' || pg_temp.rec('a'), 'anulación de un original anterior al periodo: sale en negativo con el recibo que anula');
+           where d ->> 'anula' is not null), '-100.00|' || pg_temp.anulado('a'), 'anulación de un original anterior al periodo: sale en negativo con el recibo que anula');
 select is(pg_temp.doc((select r from r1), 'HOJA', pg_temp.rec('e')) ->> 'cliente', 'Persona 1', 'cliente del documento');
 -- Anulación fuera del periodo: ayer, d (anulada hoy) cuenta normal; c (anulada hoy) también; la anulación de a sale negativa.
 create temp table r2 as select public.reporte_ingresos(pg_temp.hoy() - 2, pg_temp.hoy() - 1) r;
@@ -209,7 +213,7 @@ select is(pg_temp.mv((select r from c4), 'ING', 'b') ->> 'anulado', 'true', 'anu
 select is(pg_temp.mv((select r from c4), 'ING', 'b') ->> 'ingreso', '50.00', 'con su importe, sin sumarlo');
 select is(pg_temp.mv((select r from c4), 'ING', 'b') ->> 'egreso', null, 'y sin egreso');
 select is((select m ->> 'ingreso' || '|' || (m ->> 'anula') from c4, jsonb_array_elements(r -> 'movimientos') m where m ->> 'anula' is not null and m ->> 'caja' = 'ING'),
-          '-100.00|' || pg_temp.rec('a'), 'anulación de una operación anterior: ingreso en negativo y el recibo que anula');
+          '-100.00|' || pg_temp.anulado('a'), 'anulación de una operación anterior: ingreso en negativo y el recibo que anula');
 select is(pg_temp.mv((select r from c4), 'ING', 'e1') ->> 'egreso', '20.00', 'egreso');
 select is(pg_temp.mv((select r from c4), 'ING', 'e1') ->> 'operacion', 'Egreso', 'operación = concepto');
 select is(pg_temp.mv((select r from c4), 'ING', 'e') ->> 'operacion', 'Hoja de ruta (+1)', 'varias líneas: la primera y cuántas más');

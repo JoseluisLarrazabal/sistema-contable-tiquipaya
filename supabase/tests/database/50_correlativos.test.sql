@@ -24,14 +24,14 @@ select lives_ok($$select public.configurar_serie('HR', 'Hoja de ruta', 18700)$$,
 select lives_ok($$select public.configurar_serie('HR', 'Hoja de ruta', 18705)$$, 'se restablece 18705');
 
 -- siguiente_numero no es ejecutable por authenticated.
-select throws_ok($$select app.siguiente_numero('HR')$$, '42501', null, 'authenticated no ejecuta siguiente_numero');
+select throws_ok($$select app.siguiente_numero('HR', '2000-01-01')$$, '42501', null, 'authenticated no ejecuta siguiente_numero');
 
 -- Secuencial sin saltos (como dueño, con el JWT de A).
 reset role;
-select results_eq($$select app.siguiente_numero('HR') from generate_series(1, 20)$$,
+select results_eq($$select app.siguiente_numero('HR', app.hoy()) from generate_series(1, 20)$$,
   $$select generate_series(18706, 18725)::bigint$$, 'HR continúa 18706..18725 sin saltos');
-select results_eq($$select app.siguiente_numero('AH')$$, array[1::bigint], 'AH empieza en 1');
-select throws_ok($$select app.siguiente_numero('ZZ')$$, 'P0002', null, 'serie desconocida');
+select results_eq($$select app.siguiente_numero('AH', app.hoy())$$, array[1::bigint], 'AH empieza en 1');
+select throws_ok($$select app.siguiente_numero('ZZ', app.hoy())$$, 'P0002', null, 'serie desconocida');
 
 -- Un rollback del llamador devuelve el número.
 -- (subtransacción dentro de un DO: un savepoint de nivel superior borraría el estado de pgTAP)
@@ -39,17 +39,17 @@ select lives_ok($$do $t$
 declare a bigint; b bigint;
 begin
   begin
-    a := app.siguiente_numero('AH');
+    a := app.siguiente_numero('AH', app.hoy());
     raise exception 'deshacer' using errcode = 'P0099';
   exception when sqlstate 'P0099' then null;
   end;
-  b := app.siguiente_numero('AH');
+  b := app.siguiente_numero('AH', app.hoy());
   if a is distinct from b then raise exception 'número no devuelto: % vs %', a, b; end if;
 end $t$ $$, 'tras rollback el siguiente número se repite (sin hueco)');
 
 -- Org B no ve la serie de A (serie HR solo existe en A).
 set local request.jwt.claims = '{"sub":"b0000000-0000-0000-0000-00000000000b","role":"authenticated"}';
-select throws_ok($$select app.siguiente_numero('HR')$$, 'P0002', null, 'org B no obtiene números de una serie de A');
+select throws_ok($$select app.siguiente_numero('HR', app.hoy())$$, 'P0002', null, 'org B no obtiene números de una serie de A');
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}';
 
 set local role authenticated;

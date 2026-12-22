@@ -62,7 +62,7 @@ export function Avisos({ p, hasta, avisos }: { p: Pendientes; hasta: string; avi
   );
 }
 
-const Marcas = ({ x }: { x: { revierte?: number | null; revertido_por?: number | null } }) => (
+const Marcas = ({ x }: { x: { revierte?: number | string | null; revertido_por?: number | string | null } }) => (
   <>
     {x.revierte != null && <span className="tag-void">Anula el asiento {x.revierte}</span>}
     {x.revertido_por != null && <span className="tag-void">Anulado por el asiento {x.revertido_por}</span>}
