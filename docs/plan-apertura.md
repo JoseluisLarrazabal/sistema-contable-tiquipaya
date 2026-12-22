@@ -51,3 +51,24 @@ La contadora sube un archivo con sus saldos conciliados, corrige las filas con e
 
 - Roles: clasificar las funciones nuevas; delegado y fiscalizadores ven las cargas.
 - Inventario: la cuenta de existencias también se rechaza en una fila `cuenta`; la existencia inicial propone la cuenta puente.
+
+## Cómo quedó (22-dic)
+
+Migración `20270110100000_apertura.sql`, pantalla `/contabilidad/apertura`, pruebas `126_apertura.test.sql`, `concurrencia_apertura.sh` (en CI) y `src/lib/apertura-csv.test.ts`.
+
+**Precisiones y desvíos sobre las decisiones de arriba:**
+
+- La fila `ahorro` entra en la caja de ahorro y acredita el pasivo del socio; no pasa por la puente. Ese dinero no se repite en una fila de banco: el pase del cierre del día lo lleva al banco.
+- **Tope: 500 filas por carga.** Medido en local con 800 ahorros: revisar 0,1 s, registrar 1,9 s + 0,8 s de comprobaciones al confirmar, anular 4,1 s + 2,0 s (la API corta a los 8 s). Con 500: registrar 1,5 s, anular 3,4 s. Con 800 deudas todo queda por debajo de 1,5 s. Lo que crece es la comprobación de caja negativa en cada anulación.
+- Un saldo que ya está en una carga vigente (cuenta, caja, ahorro de la persona o deuda idéntica) se rechaza. Dos deudas distintas de la misma persona se distinguen en `detalle`.
+- Una fila en dólares sin `debe` ni `haber` toma el lado natural de la cuenta. Un importe en cero cuenta como vacío.
+- La persona de una fila `ahorro` no necesita ser socia.
+- Inventario se reconoce por el rubro `Inventarios` de la cuenta.
+- La carga no se anula si el plan de cuentas cambió desde que se registró.
+- «Queda por cuadrar» es el saldo entero de la cuenta puente: incluye lo que esa cuenta ya tuviera por otros asientos.
+- Las cargas de caja salen en «Otras entradas» del reporte de ingresos; el banco no aparece porque ese reporte solo cubre las cajas de ingresos.
+- Las operaciones de la carga se arman directo, sin regla contable para los conceptos `AP-*`.
+
+**Funciones existentes tocadas** (reemplazo puntual de texto, con error si el texto no está): `app.operacion_hija_validar` y `app.operacion_tesoreria`. Además, `operacion_origen_check` admite `apertura` y hay triggers nuevos en `app.operacion`, `app.asiento` y `app.concepto`.
+
+**Por confirmar con la contadora:** si el ahorro histórico está hoy en el banco y no en efectivo, y qué se hace con el ahorro de quien ya no es socio.
