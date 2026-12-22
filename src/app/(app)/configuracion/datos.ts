@@ -103,7 +103,7 @@ export async function cuentasDeuda(): Promise<CuentaDeuda[]> {
 }
 
 export type CierreConfig = {
-  cajas: { codigo: string; nombre: string; moneda: string; destino: string | null; destino_nombre: string | null }[];
+  cajas: { codigo: string; nombre: string; moneda: string; destino: string | null }[];
   bancos: { codigo: string; nombre: string; moneda: string }[]; faltante: string; sobrante: string; salta_domingo: boolean;
 };
 export async function cierreConfiguracion(): Promise<CierreConfig> {

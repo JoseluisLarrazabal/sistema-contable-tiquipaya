@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, type CajaCierre } from "./cierre.ts";
+import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -36,4 +36,11 @@ test("qué impide cerrar", () => {
   assert.equal(pasoCaja(caja({ requerida: false, sirve: false })), "no_requiere");
   assert.deepEqual(pendientesDeCierre([caja({}), caja({ sirve: false }), caja({ cerrado: false })]),
     ["Falta contar Caja ingresos después del precierre.", "Falta cerrar el arqueo de Caja ingresos."]);
+});
+
+test("«Regularizado» no se dice mientras la caja siga en la lista de diferencias", () => {
+  const c = caja({ contado: "9980.00", saldo: "9980.00", diferencia: "-20.00" });
+  assert.equal(tarjetaAjustada(c, []), "Regularizado");
+  assert.equal(tarjetaAjustada(c, [{ caja_id: "c1" }]), "Sin regularizar");
+  assert.equal(tarjetaAjustada(caja({}), []), null);
 });

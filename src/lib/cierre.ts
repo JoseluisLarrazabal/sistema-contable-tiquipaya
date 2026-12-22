@@ -27,6 +27,12 @@ export type PasoCaja = "sin_contar" | "sin_cerrar" | "listo" | "no_requiere";
 export const pasoCaja = (c: Pick<CajaCierre, "requerida" | "sirve" | "cerrado">): PasoCaja =>
   c.sirve ? (c.cerrado ? "listo" : "sin_cerrar") : c.requerida ? "sin_contar" : "no_requiere";
 
+// El libro ya iguala lo contado pero el conteo no cuadró: un ajuste autorizado. Si la caja sigue en la lista de diferencias
+// (se anuló), no está regularizada. null: la tarjeta dice el resultado del conteo.
+export const tarjetaAjustada = (c: CajaCierre, diferencias: Pick<DiferenciaCierre, "caja_id">[]) =>
+  centavos(c.diferencia ?? 0) === 0 || centavos(c.contado ?? 0) !== centavos(c.saldo) ? null
+    : diferencias.some((d) => d.caja_id === c.caja_id) ? "Sin regularizar" : "Regularizado";
+
 // Lo que impide cerrar, en palabras.
 export const pendientesDeCierre = (cajas: CajaCierre[]) =>
   cajas.filter((c) => c.requerida && pasoCaja(c) !== "listo")

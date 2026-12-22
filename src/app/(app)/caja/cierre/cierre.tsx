@@ -5,7 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { avisoPosterior, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { avisoPosterior, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
 import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, prepararAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
@@ -129,14 +129,15 @@ export function Cierre({ usuario, inicial }: { usuario: string; inicial: EstadoC
         <ul className="cajas cie-cajas" aria-labelledby="cie-cajas">
           {e.cajas.map((c) => {
             const paso = pasoCaja(c);
+            const ajustada = tarjetaAjustada(c, e.diferencias);
             return (
               <li key={c.caja_id} className="caja-card">
                 <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small></span>
                 <dl className="lines">
                   <dt>{p ? "Según libros" : "Saldo de hoy"}</dt><dd>{montoMoneda(centavos(c.saldo), c.moneda)}</dd>
                   {p && c.sirve && <><dt>Contado</dt><dd>{montoMoneda(centavos(c.contado ?? 0), c.moneda)}</dd>
-                    <dt>Resultado</dt>{centavos(c.diferencia ?? 0) !== 0 && centavos(c.contado ?? 0) === centavos(c.saldo)
-                      ? <dd>Regularizado</dd> // el ajuste autorizado ya igualó el libro con lo contado
+                    <dt>Resultado</dt>{ajustada
+                      ? <dd className={ajustada === "Regularizado" ? undefined : "dif-mal"}>{ajustada}</dd>
                       : <dd className={centavos(c.diferencia ?? 0) === 0 ? undefined : "dif-mal"}>{textoDiferencia(centavos(c.diferencia ?? 0), c.moneda)}</dd>}</>}
                   <dt>Pasa a</dt><dd className="cie-banco">{c.destino_nombre ?? "Se queda en la caja"}</dd>
                 </dl>
@@ -206,7 +207,7 @@ function Diferencia({ d, autoriza, posterior, pendiente, enviar }: {
   const a = d.ajuste;
   return (
     <div className="caja">
-      <p><b>{d.caja_nombre}:</b> <span className="dif-mal">{texto}</span> <span className="hint">(conteo del {dma(d.fecha)}{d.dia && d.dia !== d.fecha ? `, cierre del ${dma(d.dia)}` : ""})</span></p>
+      <p><b>{d.caja_nombre}:</b> <span className={centavos(d.diferencia) === 0 ? undefined : "dif-mal"}>{texto}</span> <span className="hint">(conteo del {dma(d.fecha)}{d.dia && d.dia !== d.fecha ? `, cierre del ${dma(d.dia)}` : ""})</span></p>
       {posterior && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{posterior}</span></p>}
       {a ? (
         <>

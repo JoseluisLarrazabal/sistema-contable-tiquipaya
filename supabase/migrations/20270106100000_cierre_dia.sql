@@ -90,6 +90,10 @@ alter table app.caja add foreign key (org_id, destino_id) references app.caja (o
 alter table app.operacion add column origen text check (origen in ('arqueo_ajuste', 'cierre_pase'));
 alter table app.arqueo_conteo add column precierre_id uuid;
 alter table app.arqueo_conteo add column motivo text;
+-- Última operación de la caja al contar, de cualquier fecha (hasta_seq solo llega al día que se cuenta): dice qué existía ya.
+-- El 0 es para los conteos anteriores a esta columna; para ellos vale hasta_seq (greatest de las dos).
+alter table app.arqueo_conteo add column corte bigint not null default 0;
+alter table app.arqueo_conteo alter column corte drop default;
 alter table app.arqueo_conteo add foreign key (org_id, precierre_id) references app.precierre (org_id, id);
 -- Los conceptos del ajuste nunca se activan: así no aparecen en ingresos ni egresos.
 alter table app.concepto add constraint concepto_ajuste_inactivo check (serie <> 'AJ' or not activo);
@@ -525,26 +529,6 @@ as $function$
   where c.org_id = p_org and c.id = p_id
 $function$;
 
--- Algo que el conteo incluía se anuló fuera de él (después de contar, o hoy sobre un día en precierre, que el conteo de ese día no
--- ve aunque se cuente otra vez): la diferencia puede estar ya corregida y ajustarla la corregiría dos veces. Devuelve qué decir, o null.
-create function app.conteo_superado(p_org uuid, p_conteo uuid) returns text
-language sql stable security definer set search_path = ''
-as $$
-  with c as (
-    select x.*, coalesce((select p.fecha from app.precierre p where p.org_id = x.org_id and p.id = x.precierre_id), x.fecha) as dia
-    from app.arqueo_conteo x where x.org_id = p_org and x.id = p_conteo
-  )
-  select case when r.fecha > c.dia
-      then format('Con fecha posterior al %s se anuló %s, de ese día: la diferencia puede estar ya corregida. Cierra o reabre el día y cuenta la caja de nuevo.',
-             to_char(c.dia, 'DD/MM/YYYY'), app.recibo_texto(o.serie, o.numero))
-      else format('Después de este conteo se anuló %s, que el conteo incluía: cuenta de nuevo la caja.', app.recibo_texto(o.serie, o.numero)) end
-  from c
-  join app.operacion r on r.org_id = c.org_id and r.revierte_a is not null and (r.caja_id = c.caja_id or r.caja_destino_id = c.caja_id) and r.seq > c.hasta_seq
-  join app.operacion o on o.org_id = r.org_id and o.id = r.revierte_a and o.seq <= c.hasta_seq and o.fecha <= c.dia
-  order by (r.fecha > c.dia) desc, r.seq limit 1 -- primero la que contar de nuevo no resuelve
-$$;
-revoke execute on function app.conteo_superado(uuid, uuid) from public, anon, authenticated;
-
 -- El precierre vigente (sin reapertura ni cierre). Solo hay uno (punto 25).
 create function app.precierre_vigente(p_org uuid) returns app.precierre
 language sql stable security definer set search_path = ''
@@ -554,6 +538,32 @@ as $$
   order by p.created_at desc limit 1
 $$;
 revoke execute on function app.precierre_vigente(uuid) from public, anon, authenticated;
+
+-- La diferencia de un conteo puede estar ya corregida, y ajustarla la corregiría dos veces, si: (a) después de contar se anuló algo que
+-- ya existía al contar, o (b) con fecha posterior al día que se cuenta se anuló algo de ese día, que un conteo de ese día no ve aunque se
+-- repita. Devuelve qué decir, o null.
+create function app.conteo_superado(p_org uuid, p_conteo uuid) returns text
+language sql stable security definer set search_path = ''
+as $$
+  with c as (
+    select x.*, coalesce((select p.fecha from app.precierre p where p.org_id = x.org_id and p.id = x.precierre_id), x.fecha) as dia,
+           greatest(x.corte, x.hasta_seq) as visto
+    from app.arqueo_conteo x where x.org_id = p_org and x.id = p_conteo
+  )
+  select case when v.fuera_del_dia
+      then format('Con fecha posterior al %s se anuló %s, de ese día: la diferencia puede estar ya corregida. %s',
+             to_char(c.dia, 'DD/MM/YYYY'), app.recibo_texto(o.serie, o.numero),
+             case when c.precierre_id = (app.precierre_vigente(p_org)).id then 'Cierra o reabre el día y cuenta la caja de nuevo.'
+                  else 'Cuenta de nuevo la caja.' end)
+      else format('Después de este conteo se anuló %s, que ya estaba registrado al contar: cuenta de nuevo la caja.', app.recibo_texto(o.serie, o.numero)) end
+  from c
+  join app.operacion r on r.org_id = c.org_id and r.revierte_a is not null and (r.caja_id = c.caja_id or r.caja_destino_id = c.caja_id)
+  join app.operacion o on o.org_id = r.org_id and o.id = r.revierte_a
+  cross join lateral (select r.fecha > c.dia and o.fecha <= c.dia as fuera_del_dia) v
+  where v.fuera_del_dia or (r.seq > c.visto and o.seq <= c.visto)
+  order by v.fuera_del_dia desc, r.seq limit 1 -- primero la que contar de nuevo no resuelve
+$$;
+revoke execute on function app.conteo_superado(uuid, uuid) from public, anon, authenticated;
 
 -- El siguiente conteo de la caja corrige uno anterior del mismo momento (punto 6): pide motivo.
 create function app.conteo_pide_motivo(p_org uuid, p_caja uuid) returns boolean
@@ -573,6 +583,7 @@ create function public.registrar_conteo(p_clave text, p_caja uuid, p_cortes json
  set search_path to ''
 as $function$
 declare
+  v_ultima bigint;
   v_org uuid := app.org_actual();
   v_k app.caja;
   v_validos numeric[];
@@ -664,8 +675,8 @@ begin
   -- En precierre se compara con lo que hay HASTA ese día (puntos 5 y 26). Sin precierre, el pase de mañana todavía no salió de la caja.
   select coalesce(sum(m.delta), 0) into v_esperado from app.caja_movimiento m where m.org_id = v_org and m.caja_id = p_caja
     and m.fecha <= coalesce(v_pre.fecha, v_hoy);
-  select coalesce(max(o.seq), 0) into v_hasta from app.operacion o
-  where o.org_id = v_org and (o.caja_id = p_caja or o.caja_destino_id = p_caja) and o.fecha <= coalesce(v_pre.fecha, v_hoy);
+  select coalesce(max(o.seq) filter (where o.fecha <= coalesce(v_pre.fecha, v_hoy)), 0), coalesce(max(o.seq), 0) into v_hasta, v_ultima
+  from app.operacion o where o.org_id = v_org and (o.caja_id = p_caja or o.caja_destino_id = p_caja);
   -- La ventana empieza donde terminó el último arqueo cerrado: un recuento no la acorta.
   select coalesce(max(c.hasta_seq), 0) into v_desde from app.arqueo a
   join app.arqueo_conteo c on c.org_id = a.org_id and c.id = a.conteo_id where a.org_id = v_org and a.caja_id = p_caja;
@@ -674,9 +685,9 @@ begin
   where m.org_id = v_org and m.caja_id = p_caja and o.seq <= v_desde and m.fecha <= coalesce(v_pre.fecha, v_hoy);
 
   insert into app.arqueo_conteo (org_id, caja_id, moneda, clave, huella, detalle, contado, esperado, diferencia, saldo_inicial,
-                                 desde_seq, hasta_seq, fecha, precierre_id, motivo)
+                                 desde_seq, hasta_seq, fecha, precierre_id, motivo, corte)
   values (v_org, p_caja, v_k.moneda, p_clave, v_huella, v_det, v_contado, v_esperado, v_contado - v_esperado, v_inicial,
-          v_desde, greatest(v_desde, v_hasta), v_hoy, v_pre.id, v_motivo)
+          v_desde, greatest(v_desde, v_hasta), v_hoy, v_pre.id, v_motivo, v_ultima)
   returning id into v_id;
   return app.arqueo_conteo_json(v_org, v_id);
 end $function$;
@@ -962,7 +973,8 @@ begin
     'cajas', coalesce((select jsonb_agg(to_jsonb(x) order by x.codigo) from app.cierre_cajas(v_org, v_dia, v_pre.id) x), '[]'::jsonb),
     'autoriza_ajustes', app.puede_autorizar_ajuste(),
     -- Diferencias sin regularizar: el último conteo de cada caja, si no cuadró y no tiene ajuste autorizado. Un ajuste anulado
-    -- devuelve la suya (la del conteo que ajustó) hasta que la caja se cuente otra vez.
+    -- devuelve la suya (la del conteo que ajustó) hasta que la caja se cuente otra vez. Con el día en precierre, si se anuló con
+    -- fecha posterior, contar ese día otra vez no lo ve («ciego»): se muestra el último conteo, cuadre o no, hasta cerrar o reabrir.
     'diferencias', coalesce((
       select jsonb_agg(jsonb_build_object('conteo_id', c.id, 'caja_id', k.id, 'caja_nombre', k.nombre, 'moneda', c.moneda, 'diferencia', c.diferencia,
           'fecha', c.fecha, 'dia', (select p.fecha from app.precierre p where p.org_id = c.org_id and p.id = c.precierre_id),
@@ -972,22 +984,25 @@ begin
         order by k.codigo)
       from app.caja k
       join lateral (select x.* from app.arqueo_conteo x where x.org_id = k.org_id and x.caja_id = k.id order by x.n desc limit 1) u on true
-      left join lateral (select y.conteo_id, app.recibo_texto(o.serie, o.numero) as recibo
+      left join lateral (select y.conteo_id, app.recibo_texto(o.serie, o.numero) as recibo,
+            coalesce(o.fecha <= v_pre.fecha and r.fecha > v_pre.fecha, false) as ciego
           from app.arqueo_ajuste y
           join app.arqueo_conteo t on t.org_id = y.org_id and t.id = y.conteo_id
           join app.arqueo_ajuste_hecho h on h.org_id = y.org_id and h.ajuste_id = y.id
           join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
           join app.operacion r on r.org_id = o.org_id and r.revierte_a = o.id and r.seq > u.hasta_seq
-          where y.org_id = k.org_id and t.caja_id = k.id order by r.seq desc limit 1) z on true
-      join app.arqueo_conteo c on c.org_id = k.org_id and c.id = coalesce(z.conteo_id, u.id)
+          where y.org_id = k.org_id and t.caja_id = k.id order by ciego desc, r.seq desc limit 1) z on true
+      join app.arqueo_conteo c on c.org_id = k.org_id and c.id = case when not z.ciego then z.conteo_id else u.id end
       left join app.arqueo_ajuste j on j.org_id = c.org_id and j.conteo_id = c.id
       cross join lateral (select case
+          when z.ciego then format('El ajuste %s se anuló con fecha posterior al %s: cierra o reabre el día y cuenta la caja de nuevo.',
+            z.recibo, to_char(v_pre.fecha, 'DD/MM/YYYY'))
           when z.recibo is not null then format('El ajuste %s se anuló: cuenta de nuevo la caja.', z.recibo)
           when case when v_pre.id is not null then c.precierre_id is distinct from v_pre.id
                     else exists (select 1 from app.precierre_fin f where f.org_id = c.org_id and f.precierre_id = c.precierre_id and f.tipo = 'reapertura') end
             then 'Ese conteo ya no sirve: cuenta de nuevo la caja.'
           else app.conteo_superado(c.org_id, c.id) end as razon) m
-      where k.org_id = v_org and c.diferencia <> 0
+      where k.org_id = v_org and (c.diferencia <> 0 or z.ciego)
         and (z.recibo is not null or not exists (select 1 from app.arqueo_ajuste_hecho h where h.org_id = v_org and h.ajuste_id = j.id))), '[]'::jsonb));
 end $$;
 
@@ -1415,7 +1430,7 @@ declare
 begin
   perform app.exigir_rol('ADM', 'CON');
   return jsonb_build_object(
-    'cajas', coalesce((select jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'moneda', k.moneda, 'destino', b.codigo, 'destino_nombre', b.nombre) order by k.codigo)
+    'cajas', coalesce((select jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'moneda', k.moneda, 'destino', b.codigo) order by k.codigo)
       from app.caja k left join app.caja b on b.org_id = k.org_id and b.id = k.destino_id where k.org_id = v_org and k.tipo <> 'banco'), '[]'::jsonb),
     'bancos', coalesce((select jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'moneda', k.moneda) order by k.codigo)
       from app.caja k where k.org_id = v_org and k.tipo = 'banco'), '[]'::jsonb),
