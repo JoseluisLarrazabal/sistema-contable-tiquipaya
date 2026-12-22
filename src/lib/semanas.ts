@@ -11,7 +11,14 @@ export function listaSemanas(items: SemanaRef[], base?: number): string {
   const porGestion = new Map<number, number[]>();
   for (const s of items) porGestion.set(s.gestion, [...(porGestion.get(s.gestion) ?? []), s.semana]);
   return [...porGestion].map(([g, n]) => {
-    const lista = n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}` : String(n[0]);
+    const partes: string[] = [];
+    for (let i = 0; i < n.length; ) {
+      let j = i;
+      while (n[j + 1] === n[j] + 1) j++;
+      partes.push(...(j - i >= 4 ? [`${n[i]} a ${n[j]}`] : n.slice(i, j + 1).map(String))); // cinco o más seguidas: «1 a 51»
+      i = j + 1;
+    }
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0];
     return porGestion.size > 1 || g !== base ? `${lista} de ${g}` : lista;
   }).join(" · ");
 }

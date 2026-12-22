@@ -51,6 +51,8 @@ test("la lista de semanas de un recibo: con año solo si hace falta", () => {
   const g = (gestion: number, ...n: number[]) => n.map((semana) => ({ gestion, semana }));
   assert.equal(listaSemanas(g(2026, 49, 50, 51, 52), 2026), "49, 50, 51 y 52");
   assert.equal(listaSemanas(g(2026, 52), 2026), "52");
+  assert.equal(listaSemanas(g(2026, ...Array.from({ length: 51 }, (_, i) => i + 1)), 2026), "1 a 51");
+  assert.equal(listaSemanas(g(2026, 1, 2, 5, 6, 7, 8, 9, 20), 2026), "1, 2, 5 a 9 y 20");
   assert.equal(listaSemanas(g(2027, 1), 2026), "1 de 2027");
   assert.equal(listaSemanas(g(2026, 1, 2)), "1 y 2 de 2026");
   assert.equal(listaSemanas([...g(2026, 51, 52), ...g(2027, 1)], 2026), "51 y 52 de 2026 · 1 de 2027");
