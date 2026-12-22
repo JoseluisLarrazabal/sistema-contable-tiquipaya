@@ -51,7 +51,8 @@ export function Inicial({ usuario, datos }: { usuario: string; datos: Formulario
           <label htmlFor={id("cuenta")}>Cuenta de contrapartida</label>
           <select id={id("cuenta")} className="input" value={f.cuenta} disabled={!editable} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta", id("cuenta-h"))} onChange={(e) => poner({ cuenta: e.target.value, fondo: "" })}>
             <option value="">Elige la cuenta</option>
-            {datos?.contrapartidas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}
+            {/* Las de inventario no sirven de contrapartida: la base las rechaza. */}
+            {datos?.contrapartidas.filter((c) => !datos.materiales.some((m) => m.cuenta === c.codigo)).map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}
           </select>
           <span id={id("cuenta-h")} className="hint">De dónde viene ese valor; normalmente una cuenta de patrimonio.</span>
         </div>

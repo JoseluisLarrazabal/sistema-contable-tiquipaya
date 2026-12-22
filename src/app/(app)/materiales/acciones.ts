@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { crearAccion } from "@/lib/accion";
 import { parsearMonto } from "@/lib/dinero";
 import { validarCompra, validarInicial, type EntradaCompra, type EntradaInicial } from "@/lib/inventario-entrada";
@@ -36,8 +35,7 @@ export async function anularInicial(asiento: string, motivo: string): Promise<{ 
     const f = fallaDeRpc("anular_existencia_inicial", error);
     return { ok: false, error: f.mensaje ?? (f.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : "No se pudo anular. Recarga la página y revisa antes de repetirlo.") };
   }
-  revalidatePath("/materiales", "layout");
-  return { ok: true };
+  return { ok: true }; // sin revalidar: quitaría la fila, y con ella la ventana antes de avisar; la pantalla se relee al cerrar
 }
 
 // El código del artículo es único: repetir el alta se rechaza, no necesita clave de envío.
