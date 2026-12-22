@@ -25,6 +25,10 @@ Anett envió además un recibo real de frecuencia: **un solo recibo por cuatro s
 
 «Frecuencias de radiomóviles, volquetas y hoja de ruta manejan el mismo formato y se cobra el total de semanas para poder nivelarse para poder recibir su canastón». El CTO confirma que es **lo último acordado con la contadora**: reemplaza la respuesta del 17-dic, que excluía al radiomóvil del Canastón. **Es la misma regla para todas las modalidades**, volquetas incluidas: mínimo 48 semanas y todos pueden nivelarse (CTO, 21-dic). Diseño en [`../plan-nivelacion-frecuencias-2.md`](../plan-nivelacion-frecuencias-2.md), parte C.
 
+### Cierre de caja (contadora, por Anett, 21-dic)
+
+Después del arqueo del día se crea automáticamente el asiento que pasa el dinero a la cuenta de banco, y la caja empieza en 0,00. Reemplaza el punto 1 de arriba («nunca es automático»). Diseño en [`../plan-cierre-a-banco.md`](../plan-cierre-a-banco.md).
+
 ### Ahorro (CEO, 21-dic, por confirmar el 22-dic)
 
 Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro» y que el ahorro lleva subcuentas por socio. Adjunta un ejemplo: caja `1110101` 100 al debe; ingreso por hojas `4110101` 90 y ahorros por devolver `2140101` 10 al haber.
@@ -43,7 +47,7 @@ Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro�
 3. ¿Cuánto paga la volqueta por semana?
 4. La hoja de ruta, ¿sigue en su formulario preimpreso, una por semana, o sale también en el RECIBO-COBRO?
 5. La frecuencia, ¿se reparte entre fondos?
-6. Cada mañana, el efectivo del ahorro ¿va a una cuenta de banco propia del ahorro (`1110303`) o a la misma cuenta que lo demás? ¿También los dólares? Y en caja, ¿el ahorro se sigue contando aparte, como en el arqueo actual, o todo junto?
+6. Al cerrar el arqueo, el ahorro ¿pasa a una cuenta de banco propia (`1110303`) o a la misma que lo demás? ¿También los dólares? Si el arqueo no cuadra, ¿a qué cuenta va la diferencia? ¿Se registra la boleta del depósito al día siguiente?
 7. Los anticipos de hojas, ¿pasan a ingreso todos juntos el 1 de enero o semana por semana?
 
 Mientras no haya respuesta: precio de hoy; la misma regla para todas las modalidades, con bloqueo, y la volqueta por semana; hoja preimpresa; frecuencia completa a Administración; el ahorro no se deposita con lo demás; pase único el 1 de enero.
