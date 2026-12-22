@@ -62,7 +62,7 @@ select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'H
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
 select public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
-select public.guardar_concepto('FRVOL', 'Frecuencia de volquetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
+select public.guardar_concepto('FRVOL', 'Frecuencia de camionetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
 select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
@@ -77,12 +77,12 @@ select public.fijar_uso_concepto('hoja', 'HOJA');
 select public.fijar_uso_concepto('ahorro', 'AHORRO');
 select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
-select public.fijar_uso_concepto('frecuencia_volqueta', 'FRVOL');
+select public.fijar_uso_concepto('frecuencia_camioneta', 'FRVOL');
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'v1', public.registrar_vehiculo('V1', 'hoja_ruta', null, '1001ABC', (select v from ids where k = 'juan'), date '2026-12-01');
 insert into ids select 'v2', public.registrar_vehiculo('V2', 'hoja_ruta', null, '1002ABC', (select v from ids where k = 'juan'), date '2026-12-01');
 insert into ids select 'vr', public.registrar_vehiculo('VR', 'radio_movil', null, '4001RAD', (select v from ids where k = 'juan'), date '2026-12-01');
-insert into ids select 'vv', public.registrar_vehiculo('VV', 'volqueta', null, '5001VOL', (select v from ids where k = 'juan'), date '2026-12-01');
+insert into ids select 'vv', public.registrar_vehiculo('VV', 'camioneta', null, '5001VOL', (select v from ids where k = 'juan'), date '2026-12-01');
 update app.vehiculo set created_at = '2026-01-15' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'; -- de 2025 no deben nada
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('v1'), 2025, 0, true, 'fixture');

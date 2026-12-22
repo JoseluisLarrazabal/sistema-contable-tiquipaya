@@ -336,15 +336,17 @@ select matches(pg_temp.err($$select public.preparar_ajuste('x', pg_temp.cid('ceo
 select lives_ok($$select public.preparar_ajuste('aj-ceo', pg_temp.cid('ceo'), 'Billete faltante', 'Acta ficticia 1')$$, 'CON prepara el ajuste');
 select lives_ok($$select public.preparar_ajuste('aj-ceo', pg_temp.cid('ceo'), 'Billete faltante', 'Acta ficticia 1')$$, 'repetir la clave no prepara otro');
 select matches(pg_temp.err($$select public.preparar_ajuste('aj-otro', pg_temp.cid('ceo'), 'Billete faltante', 'Acta ficticia 1')$$), '^P0001: Ese conteo ya tiene un ajuste', 'ajuste repetido');
-select matches(pg_temp.err($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('ceo')))$$), '^42501', 'CON no autoriza su propio ajuste');
+select pg_temp.aux();
+select matches(pg_temp.err($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('ceo')))$$), '^42501', 'AUX no autoriza un ajuste');
+select pg_temp.con();
 select is(pg_temp.saldo('ING'), 10000.00, 'sin autorizar no se registra nada');
 create temp table r0 as select pg_temp.resultado() as r;
 grant select on r0 to authenticated;
-select pg_temp.adm();
+-- 22-dic: la contadora registra y aprueba sola (antes lo autorizaba Administración).
 select matches(pg_temp.err($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('ceo')))$$),
   '^P0001: La cuenta 6410101 del faltante no está en el plan o está inactiva', 'plan sin la cuenta activa: lo dice y no registra');
 update app.cuenta set activa = true where org_id = pg_temp.org() and codigo in ('6410101', '4310103');
-select lives_ok($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('ceo'))), pg_temp.flush()$$, 'ADM lo autoriza durante el precierre');
+select lives_ok($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('ceo'))), pg_temp.flush()$$, 'la contadora, que lo preparó, lo autoriza durante el precierre');
 select lives_ok($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('ceo')))$$, 'repetirlo no registra otro');
 select is((select count(*)::int from app.operacion where origen = 'arqueo_ajuste'), 1, 'un solo ajuste');
 select is((select pg_temp.lin(id) from app.operacion where origen = 'arqueo_ajuste'), '6410101 D 20.00 | 11 H 20.00', 'Debe faltantes 20, Haber caja 20');
@@ -398,11 +400,9 @@ select pg_temp.con();
 select pg_temp.conteo('sob', 'ING', 520, null);
 select pg_temp.adm();
 select lives_ok($$select public.preparar_ajuste('aj-sob', pg_temp.cid('sob'), 'Billete de más', 'Acta ficticia 2')$$, 'esta vez lo prepara Administración');
-select matches(pg_temp.err($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('sob')))$$),
-  '^P0001: Quien preparó el ajuste no puede autorizarlo', 'ni ADM autoriza lo que preparó (punto 10)');
-select is(pg_temp.saldo('ING'), 500.00, 'y no queda nada registrado');
-select pg_temp.adm2();
-select lives_ok($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('sob'))), pg_temp.flush()$$, 'lo autoriza otra persona de Administración');
+select is(pg_temp.saldo('ING'), 500.00, 'preparado sin autorizar no registra nada');
+select lives_ok($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('sob'))), pg_temp.flush()$$, 'quien lo preparó también lo autoriza (22-dic: una sola persona)');
+select is(pg_temp.saldo('ING'), 520.00, 'y queda registrado');
 select pg_temp.con();
 select is((select pg_temp.lin(id) from app.operacion where origen = 'arqueo_ajuste' and fecha = pg_temp.d(1, 1)), '11 D 20.00 | 4310103 H 20.00', 'Debe caja, Haber sobrantes');
 select pg_temp.arquear('sob');
@@ -516,12 +516,14 @@ begin
     select o.id into v_op from app.operacion o where o.org_id = pg_temp.org() and o.origen = 'arqueo_ajuste' order by o.seq desc limit 1;
     perform pg_temp.con();
     select * into v_r from public.recibos_anulables(v_op);
+    perform pg_temp.aux();
     v := jsonb_build_object('anulable', v_r.anulable, 'motivo_no', v_r.motivo_no, 'con_anula', pg_temp.anula(array[v_op]),
-      'con_anula_directo', pg_temp.err(format('select app.anular_operacion(%L, pg_temp.hoy(), ''sin pasar por la pantalla'', false)', v_op)),
-      'sigue', pg_temp.saldo('ING') - v_s);
+      'con_anula_directo', pg_temp.err(format('select app.anular_operacion(%L, pg_temp.hoy(), ''sin pasar por la pantalla'', false)', v_op)));
+    perform pg_temp.con();
+    v := v || jsonb_build_object('sigue', pg_temp.saldo('ING') - v_s);
     -- Un conteo posterior que cuadra no esconde la anulación que viene después.
     perform pg_temp.conteo('x-a2', 'ING', v_s + 20);
-    perform pg_temp.adm();
+    perform pg_temp.con();
     v := v || jsonb_build_object('adm_anula', pg_temp.anula(array[v_op]));
     perform pg_temp.con();
     v_d := pg_temp.dif('ING');
@@ -628,12 +630,12 @@ select is((select j ->> 'banco_de_antes' from caso), '0', 'el último cierre sig
 select is((select j ->> 'destino_nuevo' from caso), 'BN9', 'la cuenta nueva queda como destino');
 
 create temp table c1 as select pg_temp.caso_ajuste_anulado() as j;
-select is((select j -> 'anulable' from c1), 'false'::jsonb, 'CON no puede anular un ajuste autorizado');
-select matches((select j ->> 'motivo_no' from c1), '^Es un ajuste de arqueo', 'y la ventana dice por qué');
-select matches((select j ->> 'con_anula' from c1), '^P0001: .*Un ajuste de arqueo solo lo anula', 'la base lo rechaza');
+select is((select j -> 'anulable' from c1), 'true'::jsonb, 'la contadora puede anular un ajuste autorizado');
+select is((select j ->> 'motivo_no' from c1), null, 'y la ventana no le pone trabas');
+select matches((select j ->> 'con_anula' from c1), '^42501', 'la auxiliar no lo anula');
 select matches((select j ->> 'con_anula_directo' from c1), '^P0001: Un ajuste de arqueo solo lo anula', 'por cualquier camino que anule');
 select is((select j ->> 'sigue' from c1)::numeric, 20.00, 'el sobrante sigue en libros');
-select is((select j ->> 'adm_anula' from c1), 'ok', 'quien autoriza sí lo anula');
+select is((select j ->> 'adm_anula' from c1), 'ok', 'quien autoriza (la contadora) sí lo anula');
 select is((select j ->> 'vuelve' from c1)::numeric, 20.00, 'la diferencia vuelve a estar sin regularizar');
 select is((select j -> 'es_el_ajustado' from c1), 'true'::jsonb, 'aunque hubo un conteo posterior que cuadraba');
 select is((select j -> 'ajustable' from c1), 'false'::jsonb, 'no se rehace sobre el conteo viejo');

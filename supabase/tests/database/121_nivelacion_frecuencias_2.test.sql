@@ -1,7 +1,7 @@
 -- KAR-03, AUX-02 (docs/plan-nivelacion-frecuencias-2.md): todas las gestiones, un recibo por varias semanas y la misma regla para todas las
 -- modalidades. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(233);
+select plan(234);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -49,19 +49,19 @@ select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
-select public.guardar_concepto('FRVOL', 'Frecuencia de volquetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
+select public.guardar_concepto('FRVOL', 'Frecuencia de camionetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
 select pg_temp.con();
-select public.guardar_tarifa('HOJA', '2025-01-01', 90);
-select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
-select public.guardar_tarifa('FRVOL', '2025-01-01', 60);
-select public.guardar_tarifa('FRSEM', '2025-01-01', 50);
+select public.guardar_tarifa('HOJA', '2024-01-01', 90);
+select public.guardar_tarifa('NIVEL', '2024-01-01', 90);
+select public.guardar_tarifa('FRVOL', '2024-01-01', 60);
+select public.guardar_tarifa('FRSEM', '2024-01-01', 50);
 select pg_temp.adm();
 select public.guardar_regla(c, 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]') from unnest(array['HOJA', 'NIVEL', 'FRSEM', 'FRVOL']) c;
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
-select public.fijar_uso_concepto('frecuencia_volqueta', 'FRVOL');
+select public.fijar_uso_concepto('frecuencia_camioneta', 'FRVOL');
 -- Lunes de la semana n de la gestión g.
 create function pg_temp.lun(n int, g int default 2027) returns date language sql as $$ select app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', g, n) $$;
 create function pg_temp.precio(p_veh text) returns numeric language sql security definer as $$
@@ -75,7 +75,7 @@ create function pg_temp.vender(p_k int, p_veh text, p_sem int[], p_g int default
 declare v_l date[]; v jsonb;
 begin
   select array_agg(pg_temp.lun(n, p_g) order by ord) into v_l from unnest(p_sem) with ordinality x (n, ord);
-  if (select x.modalidad from app.vehiculo x where x.id = pg_temp.v(p_veh)) in ('hoja_ruta', 'camioneta') then
+  if (select x.modalidad from app.vehiculo x where x.id = pg_temp.v(p_veh)) in ('hoja_ruta', 'hoja_ruta') then
     v := public.cobrar_hojas(pg_temp.k(p_k), pg_temp.v(p_veh), v_l, null, pg_temp.precio(p_veh) * cardinality(v_l), pg_temp.atr(v_l));
   else
     v := public.cobrar_frecuencias(pg_temp.k(p_k), pg_temp.v(p_veh), v_l, pg_temp.precio(p_veh) * cardinality(v_l));
@@ -98,38 +98,40 @@ create function pg_temp.canaston(p_veh text, p_g int) returns text language sql 
 grant execute on all functions in schema pg_temp to authenticated;
 
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Nora Vargas', '1234567', 'natural');
--- Las tres modalidades con la misma batería: 48, 47, 0 semanas y sin datos de 2026. Placa desde 2020.
-create temp table mods (m text, modalidad text, n int, precio int);
+-- Las tres modalidades semanales con la misma batería: justo su mínimo, una menos, 0 semanas y sin datos de 2026. Placa desde 2020.
+-- Mínimos (plan-reglas-hojas.md): hoja de ruta 48 (le faltan hasta 12 para 52), radiomóvil y camioneta 52. La camioneta no tiene Canastón.
+create temp table mods (m text, modalidad text, n int, precio int, minimo int);
 grant select on mods to authenticated;
-insert into mods values ('h', 'hoja_ruta', 1, 90), ('r', 'radio_movil', 2, 50), ('v', 'volqueta', 3, 60);
+insert into mods values ('h', 'hoja_ruta', 1, 90, 48), ('r', 'radio_movil', 2, 50, 52), ('v', 'camioneta', 3, 60, 52);
 insert into ids select m || c.c, public.registrar_vehiculo(upper(m || c.c), modalidad, null, (1000 + n * 100 + c.i)::text || 'ABC', (select v from ids where k = 'juan'), date '2020-01-01')
 from mods cross join (values ('48', 1), ('47', 2), ('0', 3), ('sin', 4)) c (c, i);
 -- Otros casos.
 insert into ids select x.k, public.registrar_vehiculo(upper(x.k), x.modalidad, null, x.placa, (select v from ids where k = 'juan'), date '2020-01-01')
-from (values ('tres', 'hoja_ruta', '5001DDD'), ('tresr', 'radio_movil', '5002DDD'), ('hueco', 'volqueta', '5003DDD'), ('uno', 'radio_movil', '5004DDD'),
-             ('largo', 'volqueta', '5005DDD'), ('tarde', 'radio_movil', '5006DDD'), ('cambia', 'hoja_ruta', '5007DDD'), ('viejo', 'camioneta', '5008DDD')) x (k, modalidad, placa);
+from (values ('tres', 'hoja_ruta', '5001DDD'), ('tresr', 'radio_movil', '5002DDD'), ('hueco', 'camioneta', '5003DDD'), ('uno', 'radio_movil', '5004DDD'),
+             ('largo', 'camioneta', '5005DDD'), ('tarde', 'radio_movil', '5006DDD'), ('cambia', 'hoja_ruta', '5007DDD'), ('viejo', 'hoja_ruta', '5008DDD')) x (k, modalidad, placa);
 -- Registrados en 2026: de las gestiones anteriores solo cuenta lo que Contabilidad cargue. Los «sin», cargados tarde: sin datos de 2026.
 update app.vehiculo set created_at = '2026-01-15' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo not like '%SIN';
 update app.vehiculo set created_at = '2028-02-01' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo like '%SIN';
 select pg_temp.con();
-select public.guardar_hojas_previas(pg_temp.v(m || '48'), 2026, 48, false, null), public.guardar_hojas_previas(pg_temp.v(m || '47'), 2026, 47, false, null) from mods;
-select public.guardar_hojas_previas(pg_temp.v(x), 2026, 48, false, null) from unnest(array['uno', 'largo', 'tarde', 'cambia']) x;
+-- Las claves dicen 48 y 47 por «en su mínimo» y «una menos».
+select public.guardar_hojas_previas(pg_temp.v(m || '48'), 2026, minimo, false, null), public.guardar_hojas_previas(pg_temp.v(m || '47'), 2026, minimo - 1, false, null) from mods;
+select public.guardar_hojas_previas(pg_temp.v(x), 2026, 52, false, null) from unnest(array['uno', 'largo', 'tarde', 'cambia']) x;
 select pg_temp.adm();
 
 -- ============================================================ la misma regla en las tres modalidades
 select is(pg_temp.f(m || '48', 2026) || ' ' || pg_temp.f(m || '47', 2026) || ' ' || pg_temp.f(m || '0', 2026) || ' ' || pg_temp.f(m || 'sin', 2026),
-  'al_dia:0:48:0 falta:1:47:0 falta:52:0:0 sin_datos:0:0:0', modalidad || ': 48 al día, 47 falta 1, 0 faltan 52, sin datos') from mods order by n;
-select is(pg_temp.canaston(m || '48', 2026), 'elegible', modalidad || ': 48 en 2026, elegible') from mods order by n;
-select is(pg_temp.canaston(m || '47', 2026), 'no_elegible faltan=1 bs=' || precio || '.00', modalidad || ': 47, no elegible') from mods order by n;
-select is(pg_temp.canaston(m || '0', 2026), 'no_elegible faltan=52 bs=' || (52 * precio) || '.00', modalidad || ': 0, faltan las 52') from mods order by n;
-select is(pg_temp.canaston(m || 'sin', 2026), 'sin_datos', modalidad || ': sin datos') from mods order by n;
-select lives_ok(format($$select pg_temp.vender(%s, %L, '{1}')$$, 10 * n, m || '48'), modalidad || ': con 48 compra la semana 1') from mods order by n;
+  format('al_dia:0:%s:0 falta:1:%s:0 falta:52:0:0 sin_datos:0:0:0', minimo, minimo - 1), modalidad || ': en su mínimo al día, una menos falta 1, 0 faltan 52, sin datos') from mods order by n;
+select is(pg_temp.canaston(m || '48', 2026), case m when 'v' then 'no_corresponde' else 'elegible' end, modalidad || ': en su mínimo') from mods order by n;
+select is(pg_temp.canaston(m || '47', 2026), case m when 'v' then 'no_corresponde' else 'no_elegible faltan=1 bs=' || precio || '.00' end, modalidad || ': una menos') from mods order by n;
+select is(pg_temp.canaston(m || '0', 2026), case m when 'v' then 'no_corresponde' else 'no_elegible faltan=52 bs=' || (52 * precio) || '.00' end, modalidad || ': con 0') from mods order by n;
+select is(pg_temp.canaston(m || 'sin', 2026), case m when 'v' then 'no_corresponde' else 'sin_datos' end, modalidad || ': sin datos') from mods order by n;
+select lives_ok(format($$select pg_temp.vender(%s, %L, '{1}')$$, 10 * n, m || '48'), modalidad || ': en su mínimo compra la semana 1') from mods order by n;
 select matches(pg_temp.err(format($$select pg_temp.vender(%s, %L, '{1}')$$, 10 * n + 1, m || '47')),
-  '^P0001: al vehículo ....ABC le faltan 1 ' || case when m = 'h' then 'hojas' else 'semanas' end || ' de la gestión 2026: primero hay que nivelar', modalidad || ': con 47 se bloquea') from mods order by n;
+  '^P0001: al vehículo ....ABC le faltan 1 ' || case when m = 'h' then 'hojas' else 'semanas' end || ' de la gestión 2026: primero hay que nivelar', modalidad || ': una menos se bloquea') from mods order by n;
 select matches(pg_temp.err(format($$select pg_temp.vender(%s, %L, '{1}')$$, 10 * n + 2, m || '0')), '^P0001: al vehículo ....ABC le faltan 52 ', modalidad || ': con 0 le faltan las 52') from mods order by n;
 select matches(pg_temp.err(format($$select pg_temp.vender(%s, %L, '{1}')$$, 10 * n + 3, m || 'sin')),
   '^P0001: falta cargar cuántas ' || case when m = 'h' then 'hojas compró' else 'semanas pagó' end || ' el vehículo ....ABC en 2026', modalidad || ': sin datos, pide cargarlos') from mods order by n;
-select is(pg_temp.canaston(m || '48', 2027), 'no_elegible faltan=47 bs=' || (47 * precio) || '.00', modalidad || ': en la gestión en curso cuenta lo pagado, a su tarifa') from mods order by n;
+select is(pg_temp.canaston(m || '48', 2027), case m when 'v' then 'no_corresponde' else 'no_elegible faltan=51 bs=' || (51 * precio) || '.00' end, modalidad || ': en la gestión en curso cuenta lo pagado, a su tarifa (con 1 comprada faltan para 52)') from mods order by n;
 -- Nivelar con el concepto y la tarifa de su modalidad.
 select is((select concat_ws(' ', r ->> 'uso', r ->> 'unidad', r ->> 'cantidad', r ->> 'importe', r ->> 'serie') from jsonb_array_elements(pg_temp.niv(10 * n + 4, m || '47', 2026, precio) -> 'recibos') r),
   'nivelacion ' || case when m = 'h' then 'hojas 1 90.00 NV' else 'semanas 1 ' || precio || '.00 FR' end, modalidad || ': nivela 1') from mods order by n;
@@ -137,23 +139,23 @@ select is((select concat_ws(' ', c.uso, x.tipo, x.semana is null) from app.opera
     join app.operacion_linea l on l.operacion_id = o.id join app.concepto c on c.id = l.concepto_id join app.kardex_cobro x on x.operacion_id = o.id
     where o.grupo_id = pg_temp.k(10 * q.n + 4)),
   concat_ws(' ', u, u, 't'), modalidad || ': con su concepto, sin semana')
-from (select m.*, case m.m when 'h' then 'nivelacion' when 'r' then 'frecuencia_semanal' else 'frecuencia_volqueta' end as u from mods m) q order by n;
+from (select m.*, case m.m when 'h' then 'nivelacion' when 'r' then 'frecuencia_semanal' else 'frecuencia_camioneta' end as u from mods m) q order by n;
 select lives_ok(format($$select pg_temp.vender(%s, %L, '{1}')$$, 10 * n + 5, m || '47'), modalidad || ': nivelado, ya compra 2027') from mods order by n;
 select lives_ok(format($$select pg_temp.niv(%s, %L, 2026, %s)$$, 10 * n + 6, m || '0', 52 * precio), modalidad || ': con 0 nivela las 52') from mods order by n;
-select is(pg_temp.canaston(m || '0', 2026), 'no_elegible faltan=52 bs=' || (52 * precio) || '.00 tarde=52', modalidad || ': nivelar después del último sábado de la semana 52 no da Canastón') from mods order by n;
+select is(pg_temp.canaston(m || '0', 2026), case m when 'v' then 'no_corresponde tarde=52' else 'no_elegible faltan=52 bs=' || (52 * precio) || '.00 tarde=52' end, modalidad || ': nivelar después del último sábado de la semana 52 no da Canastón') from mods order by n;
 
 -- ============================================================ varias gestiones: tres deudas, de la más antigua a la más nueva
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v(x), g, h, false, null) from unnest(array['tres', 'tresr']) x cross join (values (2024, 26), (2025, 40), (2026, 0)) p (g, h);
 select pg_temp.aux();
 select is(public.cobro_vehiculo(pg_temp.v('tres')) -> 'nivelacion' -> 'pendientes',
-  '[{"gestion": 2024, "faltante": 22, "total": 1980.00}, {"gestion": 2025, "faltante": 8, "total": 720.00}, {"gestion": 2026, "faltante": 52, "total": 4680.00}]'::jsonb, 'cobro_vehiculo lista las tres deudas con su importe (26, 40 y 0)');
+  '[{"gestion": 2024, "faltante": 26, "precio": 90.00, "total": 2340.00}, {"gestion": 2025, "faltante": 8, "precio": 90.00, "total": 720.00}, {"gestion": 2026, "faltante": 52, "precio": 90.00, "total": 4680.00}]'::jsonb, 'cobro_vehiculo lista las tres deudas con su importe (26, 40 y 0)');
 select is((select concat_ws(' ', n ->> 'gestion', n ->> 'faltante', n ->> 'total', n ->> 'total_pendiente', n ->> 'bloquea_desde') from (select public.cobro_vehiculo(pg_temp.v('tres')) -> 'nivelacion' as n) x),
-  '2024 22 1980.00 7380.00 2027', 'toca la más antigua; total y gestión bloqueada');
-select matches(pg_temp.err($$select pg_temp.vender(100, 'tres', '{1}')$$), '^P0001: al vehículo 5001DDD le faltan 22 hojas de la gestión 2024', 'la venta nombra la más antigua');
+  '2024 26 2340.00 7740.00 2027', 'toca la más antigua; total y gestión bloqueada');
+select matches(pg_temp.err($$select pg_temp.vender(100, 'tres', '{1}')$$), '^P0001: al vehículo 5001DDD le faltan 26 hojas de la gestión 2024', 'la venta nombra la más antigua');
 select matches(pg_temp.err($$select pg_temp.niv(101, 'tres', 2025, 720)$$), '^P0001: primero hay que nivelar la gestión 2024 del vehículo 5001DDD', 'saltarse la más antigua se rechaza');
 select matches(pg_temp.err($$select pg_temp.niv(101, 'tres', 2026, 4680)$$), '^P0001: primero hay que nivelar la gestión 2024', 'también desde la más nueva');
-select lives_ok($$select pg_temp.niv(102, 'tres', 2024, 1980)$$, 'nivela 2024');
+select lives_ok($$select pg_temp.niv(102, 'tres', 2024, 2340)$$, 'nivela 2024');
 select matches(pg_temp.err($$select pg_temp.vender(100, 'tres', '{1}')$$), '^P0001: al vehículo 5001DDD le faltan 8 hojas de la gestión 2025', 'queda 2025');
 select lives_ok($$select pg_temp.niv(103, 'tres', 2025, 720)$$, 'nivela 2025');
 select matches(pg_temp.err($$select pg_temp.vender(100, 'tres', '{1}')$$), '^P0001: al vehículo 5001DDD le faltan 52 hojas de la gestión 2026', 'queda 2026');
@@ -169,19 +171,19 @@ select matches(pg_temp.err(format($$select public.guardar_hojas_previas(%L, 2022
 select matches(pg_temp.err(format($$select public.guardar_hojas_previas(%L, 2025, 41, false, null)$$, pg_temp.v('tres'))), '^P0001: el vehículo 5001DDD ya compró hojas de la gestión 2027', 'ni se corrige una intermedia');
 -- El radiomóvil, igual.
 select pg_temp.aux();
-select lives_ok($$select pg_temp.niv(110, 'tresr', 2024, 1100), pg_temp.niv(111, 'tresr', 2025, 400), pg_temp.niv(112, 'tresr', 2026, 2600)$$, 'radiomóvil: nivela las tres en orden');
+select lives_ok($$select pg_temp.niv(110, 'tresr', 2024, 1300), pg_temp.niv(111, 'tresr', 2025, 600), pg_temp.niv(112, 'tresr', 2026, 2600)$$, 'radiomóvil: nivela las tres en orden');
 select pg_temp.adm();
 select matches(pg_temp.err($$select pg_temp.anular(111)$$), '^P0001: no se puede anular: la nivelación de la gestión 2026 se cobró después', 'radiomóvil: se anula al revés del cobro');
 select lives_ok($$select pg_temp.anular(112), pg_temp.anular(111), pg_temp.anular(110)$$, 'y en orden inverso sí');
-select is(pg_temp.f('tresr', 2024) || ' ' || pg_temp.f('tresr', 2026), 'falta:22:26:0 falta:52:0:0', 'vuelven a faltar');
+select is(pg_temp.f('tresr', 2024) || ' ' || pg_temp.f('tresr', 2026), 'falta:26:26:0 falta:52:0:0', 'vuelven a faltar');
 
 -- Hueco sin datos en el medio: 2025 no se inventa; 2024 cargada sí bloquea.
 select pg_temp.con();
-select public.guardar_hojas_previas(pg_temp.v('hueco'), g, h, false, null) from (values (2024, 40), (2026, 48)) p (g, h);
-select is(public.cobro_vehiculo(pg_temp.v('hueco')) -> 'nivelacion' -> 'pendientes', '[{"gestion": 2024, "faltante": 8, "total": 480.00}]'::jsonb, 'volqueta con 2025 sin datos: solo se le cobra 2024');
+select public.guardar_hojas_previas(pg_temp.v('hueco'), g, h, false, null) from (values (2024, 40), (2026, 52)) p (g, h);
+select is(public.cobro_vehiculo(pg_temp.v('hueco')) -> 'nivelacion' -> 'pendientes', '[{"gestion": 2024, "faltante": 12, "precio": 60.00, "total": 720.00}]'::jsonb, 'camioneta con 2025 sin datos: solo se le cobra 2024');
 select pg_temp.aux();
-select matches(pg_temp.err($$select pg_temp.vender(120, 'hueco', '{1}')$$), '^P0001: al vehículo 5003DDD le faltan 8 semanas de la gestión 2024', 'la antigua con datos bloquea');
-select lives_ok($$select pg_temp.niv(121, 'hueco', 2024, 480)$$, 'la nivela');
+select matches(pg_temp.err($$select pg_temp.vender(120, 'hueco', '{1}')$$), '^P0001: al vehículo 5003DDD le faltan 12 semanas de la gestión 2024', 'la antigua con datos bloquea');
+select lives_ok($$select pg_temp.niv(121, 'hueco', 2024, 720)$$, 'la nivela');
 select lives_ok($$select pg_temp.vender(120, 'hueco', '{1}')$$, 'y compra: el hueco sin datos no bloquea');
 -- La anterior sin datos sigue bloqueando aunque lo más antiguo se deba.
 select pg_temp.con();
@@ -245,13 +247,13 @@ select is((select concat_ws(' ', count(*), min(r ->> 'cantidad'), min(r ->> 'imp
 select pg_temp.adm();
 select ok((select concepto like '% de 2027; 1 de 2028' from public.recibos_anulables(null, pg_temp.k(300))), 'cruza de gestión: cada grupo con la suya');
 select is(public.kardex_vehiculo(pg_temp.v('largo'), 2027) -> 'resumen' ->> 'compradas', '52', 'las 52 de 2027');
-select is(pg_temp.canaston('largo', 2027), 'elegible', 'quien paga el año junto queda elegible');
+select is(pg_temp.canaston('largo', 2027), 'no_corresponde', 'la camioneta no tiene Canastón ni pagando el año junto');
 select lives_ok($$select pg_temp.anular(300)$$, 'anular libera las 53');
 select is((select count(*)::int from app.kardex_cobro where vehiculo_id = pg_temp.v('largo') and anulada_por is null), 0, 'ninguna queda');
 
 -- ============================================================ Canastón: nivelación tardía, con y sin fecha límite
 select pg_temp.con();
-select public.guardar_hojas_previas(pg_temp.v('tarde'), 2027, 47, false, null);
+select public.guardar_hojas_previas(pg_temp.v('tarde'), 2027, 51, false, null);
 select set_config('test.hoy', '2027-12-27', true); -- lunes de la semana 1 de 2028
 select pg_temp.aux();
 select lives_ok($$select pg_temp.niv(400, 'tarde', 2027, 50)$$, 'nivela 2027 después de que terminó');
@@ -273,12 +275,13 @@ select public.guardar_vehiculo(pg_temp.v('cambia'), null, null, 'radio_movil');
 select pg_temp.aux();
 select matches(pg_temp.err($$select pg_temp.vender(501, 'cambia', '{3,4}')$$), '^P0001: la frecuencia de la semana 3 de 2027 ya está pagada \(NV ', 'ya radiomóvil: no paga dos veces la misma semana (pagada como atrasada de hoja)');
 select lives_ok($$select pg_temp.vender(502, 'cambia', '{4,5}')$$, 'paga 2 frecuencias');
-select is(pg_temp.f('cambia', 2027), 'falta:43:5:0', '3 hojas y 2 frecuencias: 5 semanas');
+select is(pg_temp.f('cambia', 2027), 'falta:47:5:0', '3 hojas y 2 frecuencias: 5 semanas, con el mínimo del radiomóvil');
 select pg_temp.adm();
-select public.guardar_vehiculo(pg_temp.v('cambia'), null, null, 'volqueta');
+select public.guardar_vehiculo(pg_temp.v('cambia'), null, null, 'camioneta');
 select is(public.cobro_vehiculo(pg_temp.v('cambia')) ->> 'precio', '60.00', 'desde el cambio se cobra la tarifa de volqueta');
 select is((select count(*)::int from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('cambia')) -> 'semanas') s where s ->> 'recibo' is not null), 5, 'sus 5 semanas salen pagadas');
-select is(pg_temp.canaston('cambia', 2027), 'no_elegible faltan=43 bs=2580.00', 'el faltante a la tarifa de hoy');
+select is(pg_temp.canaston('cambia', 2027), 'no_corresponde', 'ya camioneta: sin Canastón');
+select is(pg_temp.f('cambia', 2027), 'revisar:47:5:0', 'pagada con otras modalidades, sin completar ninguna y nada como camioneta: se revisa');
 select matches(pg_temp.err(format($$select public.guardar_hojas_previas(%L, 2027, 50, false, null)$$, pg_temp.v('cambia'))), '^42501: ', 'las previas son de Contabilidad');
 select pg_temp.con();
 select matches(pg_temp.err(format($$select public.guardar_hojas_previas(%L, 2027, 50, false, null)$$, pg_temp.v('cambia'))), '^P0001: las semanas previas más las pagadas en el sistema pasarían de 52', 'previas más pagadas no pasan de 52');
@@ -288,7 +291,7 @@ select matches(pg_temp.err(format($$select public.guardar_hojas_previas(%L, 2027
 select pg_temp.aux();
 select is((select debe from public.frecuencias_pendientes() where codigo = 'CAMBIA'), 18, 'la volqueta sale con lo que debe (23 - 5)');
 select pg_temp.adm();
-select ok((public.semanas_sin_comprar(2027, null, 'volqueta') -> 'total' ->> 'vehiculos')::int > 0, 'semanas sin comprar acepta volqueta');
+select ok((public.semanas_sin_comprar(2027, null, 'camioneta') -> 'total' ->> 'vehiculos')::int > 0, 'semanas sin comprar acepta volqueta');
 
 -- ============================================================ recibo de otro año calendario: se cita con su año (NUM-01)
 select pg_temp.con();
@@ -310,7 +313,7 @@ select is_empty($$select f::regprocedure::text from unnest(array['public.cobro_v
 -- ============================================================ vuelta de una inactividad total: 0 semanas en G-1 paga G-1 y lo transcurrido de G
 select pg_temp.adm();
 insert into ids select x.k, public.registrar_vehiculo(upper(x.k), x.modalidad, null, x.placa, (select v from ids where k = 'juan'), x.desde)
-from (values ('rh', 'hoja_ruta', '6001RET', date '2020-01-01'), ('rr', 'radio_movil', '6002RET', date '2020-01-01'), ('rv', 'volqueta', '6003RET', date '2020-01-01'),
+from (values ('rh', 'hoja_ruta', '6001RET', date '2020-01-01'), ('rr', 'radio_movil', '6002RET', date '2020-01-01'), ('rv', 'camioneta', '6003RET', date '2020-01-01'),
              ('run', 'hoja_ruta', '6004RET', date '2020-01-01'), ('rex', 'hoja_ruta', '6005RET', date '2020-01-01'), ('rpg', 'hoja_ruta', '6006RET', date '2020-01-01'),
              ('rnu', 'hoja_ruta', '6007RET', date '2027-03-01')) x (k, modalidad, placa, desde);
 update app.vehiculo set created_at = '2026-01-15' where codigo in ('RH', 'RR', 'RV', 'RUN', 'REX', 'RPG');
@@ -341,7 +344,7 @@ select is((select string_agg(o.serie || ':' || l.cantidad::int || ':' || o.total
   from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.vehiculo_id = pg_temp.v('rh')),
   'NV:52:4680.00 NV:26:2340.00 HR:1:90.00', '52 + 26 = 78 semanas, Bs 7.020, sin hoja; la 27 con su hoja');
 select is(public.kardex_vehiculo(pg_temp.v('rh'), 2027) -> 'resumen' ->> 'compradas', '27', 'cuentan como semanas de 2027');
-select is(pg_temp.canaston('rh', 2027), 'no_elegible faltan=21 bs=1890.00', 'y para su Canastón');
+select is(pg_temp.canaston('rh', 2027), 'no_elegible faltan=25 bs=2250.00', 'y para su Canastón: con 27 compradas faltan para 52');
 select is(pg_temp.canaston('rh', 2026), 'no_elegible faltan=52 bs=4680.00 tarde=52', 'las de 2026 no dan Canastón');
 select pg_temp.aux();
 select is(pg_temp.exig('rh'), '0', 'pagadas, no se exige nada');
@@ -365,14 +368,14 @@ select is((select concat_ws(' ', r ->> 'cantidad', r ->> 'importe') from jsonb_a
 -- A quién no se le aplica.
 select is(pg_temp.exig(x.k), '0', x.n) from (values ('run', 'compró una semana en 2026: no aplica'), ('rex', 'exento: no aplica'), ('rnu', 'incorporado durante 2027: no aplica'),
   ('rpg', 'con semanas de 2027 del sistema anterior: no se sabe cuáles, no se exige')) x (k, n);
-select lives_ok($$select pg_temp.niv(730, 'run', 2026, 4230), pg_temp.vuelve(731, 'run', '{27}')$$, 'con una semana en 2026 solo completa las 48 y compra la 27');
+select lives_ok($$select pg_temp.niv(730, 'run', 2026, 4590), pg_temp.vuelve(731, 'run', '{27}')$$, 'con una semana en 2026 completa las 52 (compró menos de 40) y compra la 27');
 select lives_ok($$select pg_temp.vuelve(732, 'rex', '{27}'), pg_temp.vuelve(733, 'rnu', '{27}')$$, 'exento e incorporado compran solo la 27');
 
 -- La semana exigida no depende de la vigencia de placa o titular: se paga todo el tiempo sin trabajar (semana 23 = 1-jun-2027).
 select set_config('test.hoy', '2027-06-01', true);
 select pg_temp.adm();
 insert into ids select x.k, public.registrar_vehiculo(upper(x.k), x.modalidad, null, x.placa, (select v from ids where k = 'juan'), x.desde)
-from (values ('ri', 'hoja_ruta', '6011RET', date '2027-06-01'), ('rba', 'volqueta', '6012RET', date '2020-01-01'), ('rne', 'radio_movil', '6013RET', date '2027-06-01')) x (k, modalidad, placa, desde);
+from (values ('ri', 'hoja_ruta', '6011RET', date '2027-06-01'), ('rba', 'camioneta', '6012RET', date '2020-01-01'), ('rne', 'radio_movil', '6013RET', date '2027-06-01')) x (k, modalidad, placa, desde);
 update app.vehiculo set created_at = '2027-06-01' where codigo in ('RI', 'RNE');
 update app.vehiculo set created_at = '2026-01-15' where codigo = 'RBA';
 select pg_temp.con();
@@ -541,7 +544,7 @@ select pg_temp.adm();
 select is((select concat_ws(' ', count(*), min(tipo), min(semana), max(semana), count(distinct operacion_id), (select count(*) from app.kardex_hoja h where h.vehiculo_id = pg_temp.v('pa')))
   from app.kardex_cobro where vehiculo_id = pg_temp.v('pa')), '3 nivelacion 1 3 1 0', 'tres filas de kardex con semana, ninguna hoja');
 select is(concat_ws(' ', pg_temp.f('pa', 2027), pg_temp.canaston('pa', 2027), public.kardex_vehiculo(pg_temp.v('pa'), 2027) -> 'resumen' ->> 'compradas'),
-  'falta:45:3:0 no_elegible faltan=45 bs=3600.00 3', 'cuentan para las 48, el Canastón y el kardex');
+  'falta:49:3:0 no_elegible faltan=49 bs=3920.00 3', 'cuentan para el mínimo, el Canastón y el kardex (con 3 compradas faltan para 52)');
 select is((select count(*)::int from public.semanas_vehiculo(pg_temp.v('pa')) where recibo ~ '^NV ' and pagada_el is not null), 3, 'semanas_vehiculo las ve pagadas');
 select is((select concat_ws(' ', x ->> 'frecuencia', x ->> 'serie', jsonb_array_length(x -> 'semanas'), x ->> 'cantidad', x ->> 'total')
   from jsonb_array_elements(public.imprimir_recibos(array[(select o.id from app.operacion o where o.grupo_id = pg_temp.k(800))])) x),
@@ -621,9 +624,9 @@ select matches(pg_temp.err($$select public.registrar_ingreso('frvol-por-otros-in
 select pg_temp.aux();
 select is(public.cobro_vehiculo(pg_temp.v('rv')) ->> 'motivo', 'falta configurar el concepto', 'la ventanilla de una volqueta queda bloqueada');
 select matches(pg_temp.err($$select public.cobrar_frecuencias(pg_temp.k(760), pg_temp.v('rv'), array[pg_temp.lun(23)], 60)$$),
-  '^P0001: falta configurar el concepto de la frecuencia de volquetas', 'y el cobro también, con mensaje claro');
+  '^P0001: falta configurar el concepto de la frecuencia de camionetas', 'y el cobro también, con mensaje claro');
 select pg_temp.adm();
-select is((select concat_ws(' ', e.ok, e.aviso) from public.estado_configuracion() e where e.clave = 'uso_frecuencia_volqueta'), 't t', 'configuración lo muestra pendiente');
+select is((select concat_ws(' ', e.ok, e.aviso) from public.estado_configuracion() e where e.clave = 'uso_frecuencia_camioneta'), 't t', 'configuración lo muestra pendiente');
 
 select * from finish();
 rollback;
