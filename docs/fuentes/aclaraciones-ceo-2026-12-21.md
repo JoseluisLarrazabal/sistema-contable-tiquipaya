@@ -36,6 +36,11 @@ Después del arqueo del día se crea automáticamente el asiento que pasa el din
 - Ejemplo: la hoja 01 de 2027 vendida el 28-dic-2026 por Bs 90 es **ingreso de 2026** y hoja de 2027. Una sola operación alimenta los dos módulos.
 - El ejemplo aclara que falta la ratificación de la contadora. **Contradice el punto 3 de su documento** («se registran como anticipos»). Vale lo último, que además es lo que hace el sistema. Ver [`../plan-anticipos.md`](../plan-anticipos.md).
 
+- Reglas generales que envió después: la gestión contable sale de la fecha de reconocimiento y la operativa, del calendario de 52 semanas; pueden ser distintas en una misma operación; los cobros anticipados son pasivo hasta que se devenguen; cambiar de gestión no duplica ingresos, gastos ni caja.
+- Asiento de ejemplo de la hoja 01 de 2027, con fecha 28-dic-2026: Debe `1110101` 90, Haber `4110101` 90. El 1-ene no se vuelve a registrar el ingreso. Es el asiento que genera el sistema con la regla de la hoja del plan modelo. Sigue «sujeto a confirmación de la contadora».
+- Las dos cosas son compatibles: si la hoja se devenga al emitirla, no es un cobro anticipado. La regla del pasivo queda para otros cobros, como un alquiler pagado por adelantado (`2150102`). Pasarlos a ingreso necesita un asiento de ajuste (CTB-04, enero).
+- Si la contadora confirma, el caso `hoja_2027_anticipo_90` de `asientos_guia.csv` cambia a ingreso y se quita `reconocer_ingreso_anticipo_90`.
+
 ### Ahorro (CEO, 21-dic, por confirmar el 22-dic)
 
 Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro» y que el ahorro lleva subcuentas por socio. Adjunta un ejemplo: caja `1110101` 100 al debe; ingreso por hojas `4110101` 90 y ahorros por devolver `2140101` 10 al haber.
