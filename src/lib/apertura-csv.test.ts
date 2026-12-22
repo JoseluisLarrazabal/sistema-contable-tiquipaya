@@ -9,6 +9,8 @@ test("importes como los escribe Excel; lo ambiguo o inválido pasa tal cual para
   assert.equal(fechaDeHoja("31-12-2026"), "2026-12-31");
   assert.equal(fechaDeHoja("2027-01-31"), "2027-01-31");
   assert.equal(fechaDeHoja("pronto"), "pronto");
+  assert.equal(fechaDeHoja("31/13/2026"), "31/13/2026");
+  assert.equal(fechaDeHoja("31/02/2027"), "31/02/2027");
 });
 
 test("lee la hoja con sep=, BOM y filas vacías, con el número de fila que se ve en Excel", () => {

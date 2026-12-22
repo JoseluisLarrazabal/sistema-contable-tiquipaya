@@ -20,7 +20,10 @@ export function importeDeHoja(v: string): string {
 // «31/12/2026» → «2026-12-31».
 export function fechaDeHoja(v: string): string {
   const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(v);
-  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : v;
+  if (!m) return v;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const d = new Date(iso);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : v; // una fecha imposible la nombra la base como se escribió
 }
 
 export function leerApertura(texto: string): LecturaApertura {

@@ -15,7 +15,7 @@ import {
 } from "./acciones";
 
 const VACIA: EntradaApertura = { fecha: "", puente: "", archivo: "", csv: "" };
-const TIPOS: Record<string, string> = { cuenta: "Cuentas contables", caja: "Caja y bancos", ahorro: "Ahorro de socios", deuda: "Deudas" };
+const TIPOS: Record<string, string> = { cuenta: "Cuentas contables", caja: "Caja y bancos", ahorro: "Ahorro de socios" };
 const monto = (n: number) => (n ? formatearMonto(aCentavos(n)) : "");
 const bs = (n: number) => formatearBs(aCentavos(Math.abs(n)));
 // queda = saldo acreedor de la puente: positivo, sobran saldos del debe (faltan del haber).
@@ -110,7 +110,7 @@ export function Apertura({ usuario, inicial }: { usuario: string; inicial: Estad
       {!estado.plan ? (
         <p className="cfg-alerta">No hay un plan de cuentas activo: sin él no se pueden cargar saldos. <Link href="/configuracion/plan">Activar el plan de cuentas</Link></p>
       ) : doc ? (
-        <div>
+        <div className="frm">
           <div className="ok-band" role="status"><Icono nombre="check" /><h2>{doc.anulado ? "Esa carga ya está anulada" : `Saldos registrados: ${doc.filas} filas`}</h2></div>
           <p><button type="button" className="btn" onClick={envio.nuevo}>Cargar otro archivo</button></p>
         </div>
@@ -160,7 +160,7 @@ export function Apertura({ usuario, inicial }: { usuario: string; inicial: Estad
             <p role="alert" className="err">{falloRevision && <><Icono nombre="circle-alert" /><span>{falloRevision}</span></>}</p>
           </div>
 
-          <div aria-live="polite">
+          <div aria-live="polite" className="frm">
             {r && r.errores.length > 0 && (
               <>
                 <p className="cfg-alerta">{r.errores.length === 1 ? "Hay 1 error" : `Hay ${r.errores.length} errores`}: corrige el archivo y vuelve a elegirlo. No se registró nada.</p>
@@ -175,7 +175,7 @@ export function Apertura({ usuario, inicial }: { usuario: string; inicial: Estad
                     <tbody>
                       {r.por_tipo.map((t) => (
                         <tr key={t.tipo + t.lado}>
-                          <td>{TIPOS[t.tipo]}{t.usd ? <span className="hint"> (incluye USD {monto(t.usd)})</span> : null}</td>
+                          <td>{t.tipo === "deuda" ? `Deudas por ${t.lado === "debe" ? "cobrar" : "pagar"}` : TIPOS[t.tipo]}{t.usd ? <span className="hint"> (incluye USD {monto(t.usd)})</span> : null}</td>
                           <td className="num">{t.filas}</td>
                           <td className="num">{t.lado === "debe" || t.tipo === "ahorro" ? monto(t.bs) : ""}</td>
                           <td className="num">{t.lado === "haber" ? monto(t.bs) : ""}</td>
@@ -213,7 +213,7 @@ export function Apertura({ usuario, inicial }: { usuario: string; inicial: Estad
           </div>
         )}
       </section>
-      <AnularAsiento asiento={anular} alCerrar={() => setAnular(null)} alAnular={() => { setRevision(null); void releer(); }} anular={anularApertura}
+      <AnularAsiento asiento={anular} alCerrar={() => setAnular(null)} alAnular={() => { if (doc) envio.nuevo(); setRevision(null); void releer(); }} anular={anularApertura}
         efecto="Se anula la carga entera: no se borra nada, se crean las anulaciones con la fecha de hoy. Si algo de la carga ya se usó (una deuda con pagos o dinero que salió de la caja), no se anula."
         textos={{
           titulo: `Anular la carga de saldos del ${anular ? formatearFecha(anular.fecha) : ""}`,
@@ -233,7 +233,7 @@ function FilaCarga({ c, alAnular }: { c: Carga; alAnular: () => void }) {
       <td className="num">{monto(c.debe)}</td>
       <td className="num">{monto(c.haber)}</td>
       <td>{c.usuario ?? "—"}</td>
-      <td>
+      <td className="ape-estado">
         {c.anulada
           ? <><span className="tag-void">Anulada</span> el {formatearFecha(c.anulada.fecha)}: {c.anulada.motivo}</>
           : <button type="button" className="enlace enlace-peligro" aria-label={`Anular la carga del ${formatearFecha(c.fecha)} de ${c.filas} filas`} onClick={alAnular}>Anular</button>}
