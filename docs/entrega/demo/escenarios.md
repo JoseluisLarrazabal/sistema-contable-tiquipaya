@@ -26,7 +26,7 @@ Usuarios demo (contraseña `Demo-demo-2026`):
 | Operaciones | 11 | 6 recibos de cobro (5 HR + 1 AH) y 5 operaciones de otros ingresos/egreso |
 | Asientos | 11 | todos contabilizados; 0 pendientes |
 
-La frecuencia anual de volqueta es un concepto distinto de la frecuencia radiomóvil. Se documenta como caso adicional en la sección 6; se agregará al cargador cuando se pida en un issue.
+La frecuencia semanal de volqueta es un concepto distinto de la frecuencia radiomóvil. Se documenta como caso adicional en la sección 6; se agregará al cargador cuando se pida en un issue.
 
 ## 2. Escenario: socios, vehículos, placas y titularidad (ID-01/ID-02)
 
@@ -47,7 +47,7 @@ La frecuencia anual de volqueta es un concepto distinto de la frecuencia radiom�
 | AUX solo vende conceptos habilitados | HOJA, FRECUENCIA (radiomóvil), REPOSICION, PANTER y LETRERO tienen `roles_habilitados = {ADM,CON,AUX}` | AUX puede cobrar esos conceptos con tarifa; no puede cobrar AHORRO aparte, ALQUILER ni EGRESO |
 | Importe libre | ALQUILER y EGRESO tienen `importe_libre = true` | Quien registra (ADM/CON) indica el importe; no llevan tarifa |
 | Fondo analítico | Conceptos de ingreso/material usan el fondo ADMIN | Las líneas guardan el fondo ADMIN y el asiento lo conserva |
-| Frecuencias con kardex | Radiomóvil: semanal, 52 por gestión, kardex propio, mínimo 52, tarifa configurable (ficticia en la demo). Volqueta: anual, en diciembre, un solo pago por gestión, importe fijado por la contadora (ficticio en la demo) | Radiomóvil no aplica mínimo 48, Canastón ni bloqueo. Volqueta bloquea el segundo pago de la gestión |
+| Frecuencias con kardex | Radiomóvil y volqueta: semanales, 52 por gestión, kardex propio, cada una con su tarifa (ficticia en la demo) | Mínimo 48 (52 si no pagó ninguna), nivelación, bloqueo de la primera semana y Canastón, igual que la hoja de ruta. Una semana no se paga dos veces |
 | Solo la contadora cambia precios | Precio estable o vigente | Solo CON cambia precios; un precio estable pide una confirmación adicional. ADM y AUX no cambian precios |
 
 ## 4. Escenario: cobro de hoja de ruta y ahorro (AUX-01)
@@ -100,8 +100,8 @@ Estos casos se agregan a `docs/entrega/qa/QA-03-dia-esperado.csv` y a `docs/entr
 | Semana operativa | Hoja del 28-dic-2026 | Es la semana 01 de 2027; la fecha real 2026-12-28 se conserva |
 | Calendario de 52 semanas | Gestión 2027 | Semana 52 empieza el 20-dic-2027; sábado 25-dic-2027 es el último día para nivelar el Canastón |
 | Primer asiento de 2027 | Operación del 01-ene-2027 | Asiento número 1 de 2027; los asientos de 2026 no cambian |
-| Frecuencia radiomóvil | Semanal, 52 por gestión, Bs 31.50 ficticio | Kardex propio, mínimo 52 y lista de quién debe la semana; no aplica mínimo 48, Canastón ni bloqueo |
-| Frecuencia volqueta | Anual, diciembre, Bs 75.00 ficticio | Un solo pago por gestión; el segundo intento se bloquea |
+| Frecuencia radiomóvil | Semanal, 52 por gestión, Bs 31.50 ficticio | Kardex propio y lista de quién debe la semana; mínimo 48, nivelación, bloqueo y Canastón |
+| Frecuencia volqueta | Semanal, 52 por gestión, Bs 75.00 ficticio | Misma regla que la hoja de ruta; una semana ya pagada se rechaza |
 | Nivelación bloquea: 45 hojas | Vehículo con 45 hojas de 2026 | No puede comprar la semana 1 de 2027 hasta comprar 3 semanas de la gestión anterior |
 | Nivelación bloquea: sin compras | Vehículo sin compras en todo el año | Debe pagar 52 hojas de la gestión anterior antes de comprar la nueva |
 | Nivelación bloquea: vuelve en febrero | Vehículo que vuelve en febrero | Primero nivela la gestión anterior; después puede comprar |
@@ -121,8 +121,8 @@ Estos escenarios están documentados para que DEMO-01 crezca con cada módulo. N
 | Módulo | Escenario | Datos de entrada (ficticios) | Resultado esperado | Estado |
 |---|---|---|---|---|
 | Kardex y Canastón (KAR-01/02/03) | Vehículo con 45 hojas en 2026 intenta comprar la semana 1 de 2027 | 45 hojas de 2026 | No puede comprar hasta nivelar 3 semanas de 2026; el Canastón exige 48 hojas (o 52 si no trabajó todo el año) | Pendiente módulo |
-| Frecuencia radiomóvil (KAR-01) | Semana 1 de 2027 | Bs 31.50 ficticio | Kardex propio, mínimo 52, lista de quién debe la semana; sin mínimo 48, Canastón ni bloqueo | Pendiente módulo |
-| Frecuencia volqueta (CAT-01) | Diciembre de 2026 | Bs 75.00 ficticio | Un solo pago por gestión; segundo intento bloqueado | Pendiente módulo |
+| Frecuencia radiomóvil (KAR-01) | Semana 1 de 2027 | Bs 31.50 ficticio | Kardex propio y lista de quién debe la semana; mínimo 48, nivelación, bloqueo y Canastón | Pendiente módulo |
+| Frecuencia volqueta (CAT-01) | Semana 1 de 2027 | Bs 75.00 ficticio por semana | Misma regla que la hoja de ruta; una semana ya pagada se rechaza | Pendiente módulo |
 | Inventario y compras (INV-01/02, CXP-01) | Compra de 10 unidades a Bs 20 y luego 10 a Bs 25; venta de 4 | Ingresos: 10 × 20 = 200; 10 × 25 = 250 | Promedio ponderado móvil Bs 22.50; stock 20 valorado en 450; al vender 4: costo Bs 90 y stock final 16 valorado en 360 | Pendiente módulo |
 | CxC / CxP (CXC-01/02, CXP-01/02) | Deuda de socio por Bs 270; cobro parcial de Bs 90. Compra a crédito por Bs 3.000; pagos de Bs 1.000 y Bs 500 | CxC 270; cobro 90; CxP 3.000; pagos 1.000 y 500 | Saldo CxC Bs 180; el cobro no aumenta ingreso. Saldo CxP Bs 1.500; los pagos no vuelven a reconocer gasto | Pendiente módulo |
 | Préstamo en dólares (FX-02, CXP-01) | Préstamo de USD 1.000 con TC contable 6.96 y TC real 7.00; interés separado | Capital USD 1.000; interés USD 50 | Pasivo en USD 1.000, interés en cuenta separada, diferencia de cambio registrada y nada se recalcula después | Pendiente módulo |

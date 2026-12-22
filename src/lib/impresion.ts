@@ -1,4 +1,5 @@
 // Datos y posiciones de los recibos impresos (docs/formatos-impresion.md). Unidades: pt sobre carta (612 x 792), origen arriba a la izquierda.
+import { listaSemanas, type SemanaRef } from "./semanas.ts";
 
 export type ReciboImpreso = {
   operacion_id: string;
@@ -28,7 +29,19 @@ export type ReciboImpreso = {
   respaldo?: string | null;
   fondo_codigo?: string | null;
   fondo_nombre?: string | null;
+  // Solo en recibos de frecuencia y de semanas atrasadas de hoja de ruta ("nivelacion"): se imprimen como RECIBO-COBRO.
+  // semanas vacía: nivelación (o la anual anterior) de `gestion`.
+  frecuencia?: "frecuencia_semanal" | "frecuencia_volqueta" | "frecuencia_anual" | "nivelacion";
+  semanas?: SemanaRef[];
+  semana_cobro?: number | null; // la semana y gestión operativas del día del cobro
+  gestion_cobro?: number | null;
 };
+
+// Lo que va bajo la descripción del recibo de frecuencia: «SEMANA 49, 50, 51 Y 52» (el año solo si no es el del cobro).
+export function detalleFrecuencia(r: Pick<ReciboImpreso, "semanas" | "frecuencia" | "gestion" | "gestion_cobro">): string {
+  if (r.semanas?.length) return `SEMANA ${listaSemanas(r.semanas, r.gestion_cobro ?? undefined)}`.toUpperCase();
+  return r.frecuencia === "frecuencia_anual" ? `GESTIÓN ${r.gestion}` : `NIVELACIÓN ${r.gestion}`;
+}
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 

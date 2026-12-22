@@ -1,6 +1,27 @@
-export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null };
+// atrasada: hoja de ruta de una semana ya transcurrida; se cobra sin hoja, con la tarifa de nivelación.
+// exigida: ya transcurrida de la gestión en curso de quien vuelve sin haber comprado nada el año anterior; va en el cobro y no se puede quitar.
+export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean; atrasada?: boolean };
 
 export const estaPagada = (s: Semana) => s.recibo !== null;
+
+export type SemanaRef = { gestion: number; semana: number };
+
+// «49, 50, 51 y 52». El año sale por grupo cuando hay más de una gestión o la única no es `base` (sin base, siempre): «51 y 52 de 2026 · 1 de 2027».
+export function listaSemanas(items: SemanaRef[], base?: number): string {
+  const porGestion = new Map<number, number[]>();
+  for (const s of items) porGestion.set(s.gestion, [...(porGestion.get(s.gestion) ?? []), s.semana]);
+  return [...porGestion].map(([g, n]) => {
+    const partes: string[] = [];
+    for (let i = 0; i < n.length; ) {
+      let j = i;
+      while (n[j + 1] === n[j] + 1) j++;
+      partes.push(...(j - i >= 4 ? [`${n[i]} a ${n[j]}`] : n.slice(i, j + 1).map(String))); // cinco o más seguidas: «1 a 51»
+      i = j + 1;
+    }
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0];
+    return porGestion.size > 1 || g !== base ? `${lista} de ${g}` : lista;
+  }).join(" · ");
+}
 
 // El servidor solo devuelve las semanas cobrables (hasta la siguiente a la actual), así que lo no pagado es seleccionable.
 // Con el vehículo de baja o sin titular nada lo es.
@@ -12,9 +33,14 @@ export function seleccionInicial(semanas: Semana[], puedeCobrar: boolean, limite
   return a && seleccionable(a, puedeCobrar, limite) ? new Set([a.lunes]) : new Set();
 }
 
-// Alterna una semana; una no seleccionable no cambia nada.
+// Lo que se cobra: lo elegido más las exigidas que hoy se pueden vender.
+export function conExigidas(sel: Set<string>, semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Set<string> {
+  return new Set([...sel, ...semanas.filter((s) => s.exigida && seleccionable(s, puedeCobrar, limite)).map((s) => s.lunes)]);
+}
+
+// Alterna una semana; una no seleccionable o exigida no cambia nada.
 export function alternar(sel: Set<string>, s: Semana, puedeCobrar: boolean, limite: number | null = null): Set<string> {
-  if (!seleccionable(s, puedeCobrar, limite)) return sel;
+  if (s.exigida || !seleccionable(s, puedeCobrar, limite)) return sel;
   const n = new Set(sel);
   if (!n.delete(s.lunes)) n.add(s.lunes);
   return n;

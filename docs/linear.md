@@ -159,6 +159,28 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | DEC-26 | SIS-138 |
 | CAT-02 | SIS-139 |
 | QA-05 | SIS-140 |
+| DEC-27 | SIS-141 |
+| AUX-07 | SIS-143 |
+| REP-06 | SIS-144 |
+| DEC-29 | SIS-145 |
+| CFG-02 | SIS-147 |
+| ID-03 | SIS-148 |
+| ID-04 | SIS-149 |
+| KAR-06 | SIS-150 |
+| DEC-30 | SIS-151 |
+| AHO-04 | SIS-152 |
+| DEC-31 | SIS-153 |
+| DEC-32 | SIS-154 |
+| NUM-03 | SIS-155 |
+| DEC-33 | SIS-156 |
+| QA-06 | SIS-157 |
+| ROL-04 | SIS-158 |
+| DEC-34 | SIS-159 |
+| DEC-35 | SIS-167 |
+| CTB-09 | SIS-168 |
+| EF-32 | SIS-169 |
+
+Los de SIS-143 a SIS-157 salen de lo que pidió Anett el 21-dic: [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). Todos están asignados a Anett.
 
 Notas: `save_home_pin` solo admite documentos, por eso los proyectos no están fijados en el Home (se acceden desde el menú del equipo). SIS-1 es el issue de bienvenida de Linear.
 

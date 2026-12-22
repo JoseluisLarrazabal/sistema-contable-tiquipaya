@@ -31,7 +31,7 @@ Cada persona usa su propio usuario; nunca una cuenta compartida.
 3. Venta de hoja de ruta.
 4. Venta de hoja de ruta con ahorro.
 5. Venta de frecuencia radiomóvil semanal.
-6. Venta de frecuencia anual de volqueta.
+6. Venta de frecuencia semanal de volqueta.
 7. Venta de reposición de material.
 8. Venta de panter o letrero.
 9. Emisión y reimpresión de un recibo.

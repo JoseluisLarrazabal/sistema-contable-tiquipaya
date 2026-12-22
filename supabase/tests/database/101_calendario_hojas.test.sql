@@ -31,17 +31,21 @@ create function pg_temp.k(n int) returns uuid language sql as $$ select ('c00000
 -- Semana operativa de una fecha de la org A, como texto: «gestión/semana lunes» (null/null en un día sin semana).
 create function pg_temp.so(d date) returns text language sql as $$
   select gestion || '/' || semana || ' ' || lunes from app.semana_operativa('aaaaaaaa-0000-0000-0000-000000000001', d) $$;
+-- Las semanas ya transcurridas que la ventanilla vio en lo que envía (van sin hoja); la base rechaza si no coincide.
+create function pg_temp.atr(p_lunes date[]) returns int language sql security definer as $$
+  select count(*)::int from unnest(p_lunes) l, (select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') as d) h where l < h.d - (extract(isodow from h.d)::int - 1) $$;
+grant execute on function pg_temp.atr(date[]) to authenticated;
 create function pg_temp.cob(p_k int, p_veh uuid, p_lunes date[], p_total numeric) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, p_lunes, null, p_total);
+  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, p_lunes, null, p_total, pg_temp.atr(p_lunes));
   perform pg_temp.flush();
   return v;
 end $$;
 create function pg_temp.coba(p_k int, p_veh uuid, p_lunes date, p_ahorro numeric, p_total numeric) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, array[p_lunes], p_ahorro, p_total);
+  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, array[p_lunes], p_ahorro, p_total, pg_temp.atr(array[p_lunes]));
   perform pg_temp.flush();
   return v;
 end $$;
@@ -70,6 +74,7 @@ from app.plan_cuentas p cross join (values
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.configurar_serie('HR', 'HR', 0);
 select public.configurar_serie('AH', 'AH', 0);
+select public.configurar_serie('NV', 'NV', 0); -- las semanas ya transcurridas van sin hoja, en el recibo de nivelación
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
@@ -83,6 +88,13 @@ select pg_temp.adm();
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.fijar_uso_concepto('hoja', 'HOJA');
+select public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
+select pg_temp.con();
+select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
+select pg_temp.adm();
+select public.guardar_regla('NIVEL', 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta', null, '100' || n || 'ABC', (select v from ids where k = 'juan'), date '2026-12-01')
 from generate_series(1, 3) n;
@@ -278,7 +290,7 @@ set local role authenticated;
 select lives_ok($$select pg_temp.cob(10, pg_temp.v('v2'), array['2029-01-01']::date[], 90)$$, 'se cobra la semana 1 de 2029 (lunes 1-ene-2029) desde el día sin semana');
 select lives_ok($$select pg_temp.cob(11, pg_temp.v('v2'), array['2028-12-18']::date[], 90)$$, 'y la 52 de 2028');
 reset role;
-select is((select string_agg(h.gestion || '/' || h.semana, ',' order by h.gestion) from app.kardex_hoja h where h.vehiculo_id = pg_temp.v('v2') and h.anulada_por is null), '2028/52,2029/1', 'quedaron en el kardex');
+select is((select string_agg(h.gestion || '/' || h.semana, ',' order by h.gestion) from app.semana_pagada h where h.vehiculo_id = pg_temp.v('v2')), '2028/52,2029/1', 'quedaron en el kardex');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array['2028-12-25']::date[], null, 90)$$, pg_temp.k(12), pg_temp.v('v3'))),
   '^P0001: la semana del 2028-12-25 aún no se puede cobrar', 'el lunes 25-dic-2028 no es una semana');
 

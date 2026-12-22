@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versión | 1.4 — 18-dic-2026 (plan de cuentas V1.1) |
+| Versión | 1.5 — 21-dic-2026 (requerimientos de Anett) |
 | Base | Revisión del CEO v2.0 (8-dic) + correcciones de [`evaluacion-backlog.md`](evaluacion-backlog.md) + «Respuestas definitivas para la base de datos» v2.0 del CEO (10-dic) |
 | Fuente única para Linear | Equipo `SIS` — cada fila = un issue. El ID va al inicio del título: `[AUX-01] …` |
 | Convenciones | **Tipo** (del CEO): C corrección · A alcance · M mejora · P pendiente de decisión. **Prioridad** Linear: 1 urgente · 2 alta · 3 media · 4 baja. **Est.**: puntos (1, 2, 3, 5, 8). **Rol**: ADM, CON, AUX, DEV. |
@@ -19,6 +19,8 @@
 
 **Registro de cambios**
 
+- **1.6 (22-dic-2026)**: CTB-09 (ajustes y cierre de gestión), EF-32 (emisión de los estados financieros) y la consulta DEC-35, pedidas por el CEO el 21-dic ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)). Suman 8 puntos.
+- **1.5 (21-dic-2026)**: quince historias y decisiones nuevas (de DEC-27 a QA-06), casi todas de los requerimientos de Anett, con su estado contra lo construido en [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). No suman puntos a P1 hasta que se aprueben. Cambia DEC-03: la auxiliar puede registrar ahorro sin hoja (CEO, 21-dic).
 - **1.4 (18-dic-2026)**: el CEO entregó su plan de cuentas V1.0; se adopta con correcciones ([`plan-cuentas-modelo/cambios.md`](plan-cuentas-modelo/cambios.md)). Issues nuevos, asignados a Anett: DEC-24, DEC-25, DEC-26, CAT-02 y QA-05. CC-01 suma el reparto de un cobro entre varios fondos y FX-02, las cuentas separadas de ganancia y pérdida.
 - **1.3 (15-dic-2026)**: decisión firme del CTO: el sistema se entrega en 0 km, vacío. No se migra ni se carga ningún dato real del sindicato ni del sistema actual. Todo lo que decía cargar, migrar, importar o reproducir datos reales se reorienta a datos ficticios (DEMO-01) para probar cada funcionalidad. Los datos reales los carga el sindicato al final, con las pantallas de CFG-01. Se cancela REP-05 (sin corrida en paralelo). Cambian: QA-03, CTB-03, ARQ-03, CTB-01, CTB-07, NUM-01, CAT-01, KAR-02, KAR-03, AHO-03, BAN-02, IMP-01, IMP-02, CAP-01, DEMO-01, CFG-01, DEC-01, DEC-02, DEC-03, DEC-17. Los totales por milestone no se recalcularon.
 - **1.2 (10-dic-2026)**: respuestas del CEO a las decisiones P4.
@@ -267,6 +269,8 @@ _Total: 14 historias, 40 puntos._
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
+| CTB-09 | Apartado «Ajustes y cierre de gestión» | A | Contabilidad | CON | 1 | 5 | CTB-04, CTB-06 | Seis pasos en orden, del balance preliminar a la apertura; el sistema propone y la contadora contabiliza; cada tipo de ajuste se habilita o se apaga; balance preliminar + ajustes = balance ajustado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
+| EF-32 | Emisión de los estados financieros revisados, solo del superadministrador | A | EEFF | ADM | 1 | 3 | EF-01, CTB-05 | La contadora ve los preliminares marcados y no los exporta por ningún camino; emitir exige gestión cerrada y datos del auditor externo; la versión emitida no cambia |
 | CTB-05 | Cierre de gestión y apertura de la siguiente | A | Contabilidad | ADM/CON | 1 | 5 | EF-02, KAR-02 | Traslada saldos patrimoniales; resultados y kardex nuevo en cero; reapertura solo ADM con bitácora |
 | COM-02 | Respaldos adjuntos, comprobantes anulados y versiones | A | Comprobantes | CON | 3 | 3 | COM-01 | Desde el recibo se llega al asiento y a la operación; anulados visibles |
 | BEN-01 | Beneficios a socios (bonos de cumpleaños y otros) | M/P | Socios | CON | 4 | 3 | DEC-04 | Evita pago duplicado; reglas e importes aprobados |
@@ -276,7 +280,7 @@ _Total: 14 historias, 40 puntos._
 | SEG-04 | Archivo de gestiones anteriores | A | Seguridad | ADM | 4 | 2 | CTB-05, DEC-11 | No se retira de la base activa sin copia verificada |
 | IMP-02 | Manual, capacitación presencial y acta de aceptación | A | Entrega | DEV | 1 | 3 | todo | Acta firmada por responsables; módulos cotizados probados con datos ficticios; manual con capítulo de puesta en marcha del sistema vacío (CFG-01) |
 
-_Total: 8 historias, 24 puntos._
+_Total: 10 historias, 32 puntos._
 
 ---
 

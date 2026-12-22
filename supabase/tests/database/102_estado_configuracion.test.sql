@@ -155,7 +155,7 @@ set local role authenticated;
 select pg_temp.adm();
 select is(pg_temp.aviso('uso_frecuencia_semanal'), true, 'con un radiomóvil y sin concepto: aviso');
 select is(pg_temp.ok('uso_frecuencia_semanal'), true, 'que no bloquea');
-select is(pg_temp.aviso('uso_frecuencia_anual'), false, 'sin volquetas: sin aviso');
+select is(pg_temp.aviso('uso_frecuencia_volqueta'), false, 'sin volquetas: sin aviso');
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
 select is(pg_temp.det('uso_frecuencia_semanal'), 'Aviso: hay vehículos de esta modalidad y el concepto FRSEM no tiene una tarifa vigente: créala en el concepto; y no tiene una regla contable de entrada vigente en Bs: créala en el concepto.', 'el concepto sin tarifa ni regla avisa');

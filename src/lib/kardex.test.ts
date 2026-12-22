@@ -19,7 +19,8 @@ test("la URL: vista por defecto, ids y gestión; lo que no sirve se avisa y no v
 test("cada vista solo toma sus filtros", () => {
   const s = leerEntrada({ t: "semanas", v: ID, linea: ID, modalidad: "camioneta", corte: "2026-01-01" }, HOY);
   assert.deepEqual([s.vehiculo, s.linea, s.modalidad, s.corte], [undefined, ID, "camioneta", undefined]);
-  assert.equal(leerEntrada({ t: "semanas", modalidad: "volqueta" }, HOY).errores.length, 1);
+  assert.equal(leerEntrada({ t: "semanas", modalidad: "volqueta" }, HOY).errores.length, 0);
+  assert.equal(leerEntrada({ t: "semanas", modalidad: "taxi" }, HOY).errores.length, 1);
   const c = leerEntrada({ t: "canaston", modalidad: "camioneta", corte: HOY }, HOY);
   assert.deepEqual([c.modalidad, c.corte, c.errores], [undefined, HOY, []]);
   assert.match(leerEntrada({ t: "canaston", corte: "2026-12-22" }, HOY).errores[0], /no puede ser futura: hoy es 21\/12\/2026/);
@@ -38,7 +39,7 @@ test("las semanas seguidas se escriben como tramo", () => {
 });
 
 const conN = (n: Partial<NonNullable<Kardex["nivelacion"]>>) =>
-  ({ gestion: 2027, nivelacion: { estado: "al_dia", exento: false, motivo: null, base: 45, previas: 0, nivelado: 0, minimo: 48, faltante: 3, precio: 90, total: 270, ...n } }) as Kardex;
+  ({ gestion: 2027, cobra: "hoja", nivelacion: { estado: "al_dia", exento: false, motivo: null, base: 45, previas: 0, nivelado: 0, minimo: 48, faltante: 3, precio: 90, total: 270, ...n } }) as Kardex;
 
 test("la conclusión de las hojas, en una frase", () => {
   const bs = (n: number) => n.toFixed(2);
@@ -48,10 +49,11 @@ test("la conclusión de las hojas, en una frase", () => {
   assert.match(fraseNivelacion(conN({ estado: "sin_datos" }), bs), /^Sin datos de la gestión 2027/);
   assert.equal(fraseNivelacion(conN({ exento: true, motivo: "Vehículo nuevo" }), bs), "Exento en la gestión 2027: Vehículo nuevo.");
   assert.equal(fraseNivelacion({ nivelacion: null } as Kardex, bs), "");
+  assert.equal(fraseNivelacion({ ...conN({ estado: "falta" }), cobra: "frecuencia_volqueta" }, bs), "Cuenta 45 de 48 semanas: faltan 3 (Bs 270.00 con el precio de hoy).");
 });
 
 test("la observación del Canastón junta lo que haya", () => {
-  const f = { estado: "no_elegible", motivo: null, alta_mitad: true, alta: "2027-03-01", baja_fecha: null, niveladas_tarde: 3 } as FilaCanaston;
+  const f = { cobra: "hoja", estado: "no_elegible", motivo: null, alta_mitad: true, alta: "2027-03-01", baja_fecha: null, niveladas_tarde: 3 } as FilaCanaston;
   assert.equal(notaCanaston(f), "Entró el 01/03/2027. 3 hojas niveladas después de la fecha límite no cuentan para el Canastón");
   assert.equal(notaCanaston({ ...f, estado: "exento", motivo: "Nuevo", alta_mitad: false, niveladas_tarde: 0 }), "Nuevo");
 });
@@ -66,6 +68,7 @@ test("la hoja se compra y la frecuencia se paga; la anulada dice con qué recibo
 test("lo nivelado tarde y la gestión en curso se avisan", () => {
   assert.equal(fraseTarde(1), "1 hoja nivelada después de la fecha límite no cuenta para el Canastón");
   assert.equal(fraseTarde(3), "3 hojas niveladas después de la fecha límite no cuentan para el Canastón");
+  assert.equal(fraseTarde(1, "semanas"), "1 semana nivelada después de la fecha límite no cuenta para el Canastón");
   assert.equal(fraseEnCurso(null), "");
   assert.equal(fraseEnCurso(29), "La gestión sigue en curso (quedan 29 semanas por empezar): «No cumple» todavía puede cambiar.");
   assert.match(fraseEnCurso(1), /queda 1 semana por empezar/);

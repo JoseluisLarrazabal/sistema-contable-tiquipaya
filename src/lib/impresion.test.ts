@@ -48,3 +48,14 @@ test("el formato sale de la serie y el periodo del recibo de ingreso solo si hay
   assert.equal(periodoDe({ semana: null, gestion: 2026 }), "Gestión 2026");
   assert.equal(periodoDe({ semana: 3, gestion: 2026 }), "Semana 3 · Gestión 2026");
 });
+
+test("lo que va bajo la descripción del recibo de frecuencia", async () => {
+  const { detalleFrecuencia: d } = await import("./impresion.ts");
+  const semanas = [49, 50, 51, 52].map((semana) => ({ gestion: 2026, semana }));
+  const base = { frecuencia: "frecuencia_semanal" as const, gestion: null, gestion_cobro: 2026 };
+  assert.equal(d({ ...base, semanas }), "SEMANA 49, 50, 51 Y 52");
+  assert.equal(d({ ...base, semanas: [{ gestion: 2027, semana: 1 }] }), "SEMANA 1 DE 2027");
+  assert.equal(d({ ...base, semanas, gestion_cobro: null }), "SEMANA 49, 50, 51 Y 52 DE 2026"); // cobrado en un día sin semana
+  assert.equal(d({ ...base, semanas: [], gestion: 2025 }), "NIVELACIÓN 2025");
+  assert.equal(d({ ...base, frecuencia: "frecuencia_anual", semanas: [], gestion: 2026 }), "GESTIÓN 2026");
+});

@@ -3,7 +3,7 @@ ingreso,10000,Hoja de circulación semanal (Bs 90),4110101,2150101,por validar,D
 ingreso,10000-01,Nivelación de hojas,4110102,1120103,por validar,Ingreso nuevo salvo que exista una CxC reconocida. Igual que 10010,HR,ambos,por validar,si,no,no
 ingreso,10001,Frecuencia radiomóvil (Bs 54),4110201,2150101,por validar,Semanal. Mismo criterio de devengo que la hoja,MV,ambos,por validar,si,no,no
 ingreso,10002,Frecuencia camionetas,4110202,,por validar,Confirmar tarifa y periodicidad. Canónico: unificar 10008 aquí,MV,ambos,por validar,si,no,no
-ingreso,10003,Frecuencia volquetas,4110203,,base,"Anual en diciembre, importe variable",MV,ambos,por validar,si,no,no
+ingreso,10003,Frecuencia volquetas,4110203,,base,"Por semana (CTO, 21-dic); precio semanal sin definir (SIS-141)",MV,ambos,por validar,si,no,no
 ingreso,10004,Cambio de nombre,4110401,,base,,MV,ambos,por validar,no,no,si
 ingreso,10005,Cambio de herramienta,4110402,,base,,MV,ambos,por validar,no,no,no
 ingreso,10006,Afiliación radiomóvil,4110301,,base,,MV,ambos,por validar,no,no,si

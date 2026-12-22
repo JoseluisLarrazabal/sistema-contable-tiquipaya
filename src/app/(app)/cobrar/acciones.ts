@@ -11,7 +11,7 @@ const esSesion = (c?: string) => c === "42501" || !!c?.startsWith("PGRST30");
 
 export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro } | { ok: false; motivo: "sesion" | "servicio" };
 
-// Todo lo que la ventanilla necesita del vehículo en una llamada: qué se cobra, el precio, las semanas o gestiones, la nivelación y el motivo si no se puede cobrar.
+// Todo lo que la ventanilla necesita del vehículo en una llamada: qué se cobra, el precio, las semanas, la nivelación y el motivo si no se puede cobrar.
 export async function cobroDeVehiculo(vehiculo: string): Promise<RespuestaCobroVehiculo> {
   if (!UUID.test(vehiculo)) return { ok: false, motivo: "servicio" };
   const supabase = await crearCliente();
@@ -21,8 +21,9 @@ export async function cobroDeVehiculo(vehiculo: string): Promise<RespuestaCobroV
 }
 
 export type Recibo = {
-  operacion_id: string; serie: string; numero: number; uso: "hoja" | "ahorro" | "nivelacion" | "frecuencia_semanal" | "frecuencia_anual";
+  operacion_id: string; serie: string; numero: number; uso: "hoja" | "atrasadas" | "ahorro" | "nivelacion" | "frecuencia_semanal" | "frecuencia_anual"; // atrasadas: semanas pasadas de hoja de ruta, sin hoja
   gestion: number | null; semana: number | null; cantidad: number; importe: number; anulado: boolean;
+  semanas: { gestion: number; semana: number }[] | null; unidad: "hojas" | "semanas"; // un recibo de frecuencia puede pagar varias semanas
 };
 export type Cobro = { grupo: string; total: number; recibos: Recibo[] };
 export type RespuestaCobro = { ok: true; cobro: Cobro } | { ok: false; motivo: "sesion" | "permiso" | "negocio" | "entrada" | "servicio"; mensaje?: string };
@@ -45,7 +46,7 @@ export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro)
 export type Pendiente = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; gestion: number; semana: number; debe: number };
 export type RespuestaPendientes = { ok: true; filas: Pendiente[] } | { ok: false; motivo: "sesion" | "servicio" };
 
-// Radiomóviles con semanas sin pagar de la gestión en curso (solo informa: no cobra).
+// Radiomóviles y volquetas con semanas sin pagar de la gestión en curso (solo informa: no cobra).
 export async function frecuenciasPendientes(): Promise<RespuestaPendientes> {
   const supabase = await crearCliente();
   let falla: { code?: string } | null = null;

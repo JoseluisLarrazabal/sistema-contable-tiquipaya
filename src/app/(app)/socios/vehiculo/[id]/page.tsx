@@ -51,8 +51,10 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const bajaHecha = sp.aviso === "baja";
   const { vehiculo: v, historia, lineas } = await fichaVehiculo(id);
   const hoy = hoyIso();
-  // Hojas previas: solo CON las carga (la base lo exige) y solo tienen sentido en modalidades que compran hojas.
-  const conPrevias = ctx.rol === "CON" && (v.modalidad === "hoja_ruta" || v.modalidad === "camioneta");
+  // Semanas previas: solo CON las carga (la base lo exige) y solo tienen sentido en modalidades que pagan por semana.
+  const porHojas = v.modalidad === "hoja_ruta" || v.modalidad === "camioneta";
+  const conPrevias = ctx.rol === "CON" && (porHojas || v.modalidad === "radio_movil" || v.modalidad === "volqueta");
+  const unidad = porHojas ? "hojas" : "semanas";
   const previas = conPrevias ? await hojasPrevias(id) : [];
   const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
   const gestionPrevia = pedida !== null && pedida >= 2000 && pedida <= 2200 ? pedida : Number(hoy.slice(0, 4)) - 1;
@@ -158,12 +160,12 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
 
               {conPrevias && (
                 <>
-                  <h2 className="sec" id="hojas-previas">Hojas del sistema anterior</h2>
-                  <p className="hint">Sirven para saber si al vehículo le faltan hojas por nivelar. Sin este dato, la ventanilla no puede vender la primera hoja de la gestión siguiente.</p>
+                  <h2 className="sec" id="hojas-previas">{porHojas ? "Hojas" : "Semanas"} del sistema anterior</h2>
+                  <p className="hint">Sirven para saber si al vehículo le faltan {unidad} por nivelar. Sin las de la gestión anterior, la ventanilla no puede {porHojas ? "vender" : "cobrar"} la primera semana de la siguiente. Se pueden cargar también gestiones más antiguas: escribe la gestión.</p>
                   {previas.length > 0 && (
                     <div className="recent">
                       <table className="tbl">
-                        <thead><tr><th scope="col" className="num">Gestión</th><th scope="col" className="num">Hojas</th><th scope="col">Motivo</th><th scope="col"><span className="sr-only">Corregir</span></th></tr></thead>
+                        <thead><tr><th scope="col" className="num">Gestión</th><th scope="col" className="num">{porHojas ? "Hojas" : "Semanas"}</th><th scope="col">Motivo</th><th scope="col"><span className="sr-only">Corregir</span></th></tr></thead>
                         <tbody>
                           {previas.map((p) => (
                             <tr key={p.gestion}>
@@ -178,10 +180,10 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                     </div>
                   )}
                   <details className="acc" name="acciones" open={pedida !== null || undefined}>
-                    <summary>{previas.some((p) => p.gestion === gestionPrevia) ? `Corregir las hojas de ${gestionPrevia}` : "Cargar hojas previas"}</summary>
+                    <summary>{previas.some((p) => p.gestion === gestionPrevia) ? `Corregir las ${unidad} de ${gestionPrevia}` : `Cargar ${unidad} previas`}</summary>
                     <FormAccion key={gestionPrevia} accion={guardarHojasPrevias} boton="Guardar">
                       <input type="hidden" name="vehiculo" value={v.id} />
-                      <CamposHojasPrevias gestion={gestionPrevia} previa={previas.find((p) => p.gestion === gestionPrevia)} />
+                      <CamposHojasPrevias gestion={gestionPrevia} unidad={unidad} previa={previas.find((p) => p.gestion === gestionPrevia)} />
                     </FormAccion>
                   </details>
                 </>
