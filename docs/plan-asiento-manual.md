@@ -23,3 +23,5 @@ El libro diario se consulta en Contabilidad y se llena solo con cada cobro, pago
 ## Apertura y cierre del diario
 
 El diario no se abre ni se cierra cada día: cada operación queda en su fecha y no se puede modificar. Lo que se cierra cada día es la **caja**, con el arqueo. Si la contadora necesita cerrar el diario por día, se diseña aparte.
+
+**Cierre de mes:** la base ya lo tiene (`cambiar_estado_periodo`: abierto, en revisión, cerrado) y rechaza registros en un mes cerrado, pero tampoco hay pantalla. Entra en esta misma entrega: la contadora lo necesita para cerrar diciembre.
