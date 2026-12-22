@@ -3,7 +3,9 @@
 import { fechaReal } from "./fechas.ts";
 import { formatearFecha } from "./buscar.ts";
 
-export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_anual";
+export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_volqueta";
+// La hoja de ruta se compra por hojas; radiomóviles y volquetas pagan semanas.
+export const unidadDe = (cobra: Cobra) => (cobra === "hoja" ? "hojas" : "semanas");
 export type Anulacion = { recibo: string; fecha: string; hora: string; usuario: string | null; motivo: string | null };
 export type Compra = { recibo: string; fecha: string; hora: string; usuario: string | null; cantidad: number; precio: number; importe: number; anulacion?: Anulacion | null };
 export type Semana = { semana: number; lunes: string; estado: "comprada" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; anuladas: Compra[] };
@@ -24,10 +26,10 @@ export type ListaSemanas = { gestion: number; hoy: string; gestiones: number[]; 
   total: { vehiculos: number; semanas: number }; vehiculos: FilaSemanas[] };
 
 export type Veredicto = "elegible" | "no_elegible" | "sin_datos" | "exento";
-export type FilaCanaston = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string;
+export type FilaCanaston = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string; cobra: Cobra;
   baja_fecha: string | null; alta: string | null; alta_mitad: boolean; estado: Veredicto;
   compradas: number | null; previas: number | null; niveladas: number | null; niveladas_tarde: number | null; minimo: number | null; faltante: number | null; monto: number | null; motivo: string | null };
-export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; precio: number | null; gestiones: number[];
+export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; precio: number | null; precio_semanal: number | null; precio_volqueta: number | null; gestiones: number[];
   resumen: { total: number; elegibles: number; no_elegibles: number; sin_datos: number; exentos: number; faltante: number; monto: number | null }; vehiculos: FilaCanaston[] };
 
 export type Vista = "vehiculo" | "semanas" | "canaston";
@@ -37,9 +39,9 @@ export const VISTAS: Record<Vista, { corto: string; titulo: string }> = {
   canaston: { corto: "Canastón", titulo: "Elegibilidad para el Canastón" },
 };
 export const CLAVES_VISTA = Object.keys(VISTAS) as Vista[];
-export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] as const;
+export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil", "volqueta"] as const;
 
-export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Las hojas del sistema anterior no tienen semana: esas semanas salen como sin comprar.";
+export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: esas salen como sin comprar.";
 export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
 export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", sin_datos: "Sin datos", exento: "Exento" };
 
@@ -52,8 +54,8 @@ export function estadoSemana(e: Semana["estado"], cobra: Cobra): string {
 export const textoAnulacion = (x: Compra) =>
   x.anulacion ? `Anulada con ${x.anulacion.recibo} el ${formatearFecha(x.anulacion.fecha)}${x.anulacion.motivo ? `: ${x.anulacion.motivo}` : ""}` : "Anulada";
 // Lo nivelado tarde libera la venta pero no el Canastón: el kardex y la lista lo dicen igual.
-export const fraseTarde = (n: number) =>
-  `${n === 1 ? "1 hoja nivelada" : `${n} hojas niveladas`} después de la fecha límite no ${n === 1 ? "cuenta" : "cuentan"} para el Canastón`;
+export const fraseTarde = (n: number, unidad: "hojas" | "semanas" = "hojas") =>
+  `${n === 1 ? `1 ${unidad.slice(0, -1)} nivelada` : `${n} ${unidad} niveladas`} después de la fecha límite no ${n === 1 ? "cuenta" : "cuentan"} para el Canastón`;
 // A mitad de gestión «No cumple» no es definitivo. Vacío si la gestión ya terminó.
 export function fraseEnCurso(semanas: number | null): string {
   if (semanas == null) return "";
@@ -121,13 +123,14 @@ export function rangos(semanas: number[]): string {
   return tramos.map(([a, b]) => (a === b ? `${a}` : b === a + 1 ? `${a}, ${b}` : `${a} a ${b}`)).join(", ");
 }
 
-// La conclusión de las hojas de un vehículo en la gestión, en una frase (la misma en pantalla, papel y Excel). dinero: cómo se escribe un importe.
+// La conclusión de las semanas de un vehículo en la gestión, en una frase (la misma en pantalla, papel y Excel). dinero: cómo se escribe un importe.
 export function fraseNivelacion(k: Kardex, dinero: (n: number) => string): string {
   const n = k.nivelacion;
   if (!n) return "";
-  if (n.estado === "sin_datos") return `Sin datos de la gestión ${k.gestion}: falta cargar las hojas del sistema anterior. No se puede decir si cumple.`;
+  const u = unidadDe(k.cobra);
+  if (n.estado === "sin_datos") return `Sin datos de la gestión ${k.gestion}: falta cargar las ${u} del sistema anterior. No se puede decir si cumple.`;
   if (n.exento) return `Exento en la gestión ${k.gestion}${n.motivo ? `: ${n.motivo}` : ""}.`;
-  const cuenta = `Cuenta ${n.base + n.nivelado} de ${n.minimo} hojas`;
+  const cuenta = `Cuenta ${n.base + n.nivelado} de ${n.minimo} ${u}`;
   if (n.faltante === 0) return `${cuenta}: está al día.`;
   return `${cuenta}: ${n.faltante === 1 ? "falta 1" : `faltan ${n.faltante}`}${n.total == null ? "" : ` (Bs ${dinero(n.total)} con el precio de hoy)`}.`;
 }
@@ -136,9 +139,9 @@ export function fraseNivelacion(k: Kardex, dinero: (n: number) => string): strin
 export function notaCanaston(f: FilaCanaston): string {
   const notas: string[] = [];
   if (f.estado === "exento" && f.motivo) notas.push(f.motivo);
-  if (f.estado === "sin_datos") notas.push("Falta cargar las hojas del sistema anterior");
+  if (f.estado === "sin_datos") notas.push(`Falta cargar las ${unidadDe(f.cobra)} del sistema anterior`);
   if (f.alta_mitad && f.alta) notas.push(`Entró el ${formatearFecha(f.alta)}`);
   if (f.baja_fecha) notas.push(`De baja desde el ${formatearFecha(f.baja_fecha)}`);
-  if (f.niveladas_tarde) notas.push(fraseTarde(f.niveladas_tarde));
+  if (f.niveladas_tarde) notas.push(fraseTarde(f.niveladas_tarde, unidadDe(f.cobra)));
   return notas.join(". ");
 }

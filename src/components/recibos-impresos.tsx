@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AJUSTE_CERO, LIMITE_AJUSTE_MM, camposHR, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, type Ajuste, type ReciboImpreso } from "@/lib/impresion";
+import { AJUSTE_CERO, LIMITE_AJUSTE_MM, camposHR, detalleFrecuencia, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, type Ajuste, type ReciboImpreso } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
@@ -29,14 +29,17 @@ export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
 export function RecibosImpresos({ recibos, ajuste }: { recibos: ReciboImpreso[]; ajuste: Ajuste }) {
   return createPortal(
     <div className="print-root" aria-hidden="true">
-      {recibos.map((r, i) => (
-        <section className={formatoDe(r.serie) === "eg" || formatoDe(r.serie) === "ing" ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
-          <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
-            {formatoDe(r.serie) === "hr" ? <HojaRuta r={r} /> : formatoDe(r.serie) === "eg" ? <Egreso r={r} /> : formatoDe(r.serie) === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
-            {(r.anulado || r.copia) && <div className={`sello sello-${formatoDe(r.serie) === "ing" ? "eg" : r.serie.toLowerCase()}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
-          </div>
-        </section>
-      ))}
+      {recibos.map((r, i) => {
+        const formato = r.frecuencia ? "ah" : formatoDe(r.serie); // la frecuencia copia el recibo de ahorro, con su propia serie
+        return (
+          <section className={formato === "eg" || formato === "ing" ? "pag pag-eg" : r.frecuencia ? "pag pag-fr" : "pag"} key={`${r.operacion_id}-${i}`}>
+            <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
+              {r.frecuencia ? <Frecuencia r={r} /> : formato === "hr" ? <HojaRuta r={r} /> : formato === "eg" ? <Egreso r={r} /> : formato === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
+              {(r.anulado || r.copia) && <div className={`sello sello-${formato === "ing" ? "eg" : formato}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
+            </div>
+          </section>
+        );
+      })}
     </div>,
     document.body,
   );
@@ -65,7 +68,8 @@ const letras = (n: number) => { try { return montoEnLetras(n); } catch { return 
 
 const LUGAR = "Tiquipaya"; // pendiente: configurable por organización
 
-function Ahorro({ r }: { r: ReciboImpreso }) {
+// Cabecera del RECIBO-COBRO (ahorro y frecuencia): número, semana y gestión, y el recuadro de lugar, señor, línea y placa.
+function CabeceraCobro({ r, semana, gestion }: { r: ReciboImpreso; semana: number | null | undefined; gestion: number | null | undefined }) {
   const f = partesFecha(r.fecha);
   return (
     <>
@@ -73,12 +77,20 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
       <R x={390} y={38} w={192} h={20} />
       <T x={395} y={43} b>RECIBO N°</T><T x={450} y={43} s={9} b>{r.numero_texto}</T>
       <T x={229} y={59} s={11} b>RECIBO-COBRO</T>
-      <T x={438} y={77}>Semana</T><T x={474} y={77} b>{r.semana}</T><T x={494} y={77}>Gestión</T><T x={530} y={77} b>{r.gestion}</T>
+      <T x={438} y={77}>Semana</T><T x={474} y={77} b>{semana}</T><T x={494} y={77}>Gestión</T><T x={530} y={77} b>{gestion}</T>
       <R x={26} y={90} w={556} h={40} />
       <T x={50} y={101}>Lugar y Fecha :</T><T x={132} y={101}>{LUGAR}, {f.larga}</T>
       <T x={390} y={95}>{r.hora}</T><T x={420} y={95}>Linea:</T><T x={450} y={95} b>{r.linea ?? ""}</T>
       <T x={50} y={113}>Señor(es) :</T><T x={132} y={113} b>{(r.titular ?? "").toUpperCase()}</T>
       <T x={420} y={113}>Placa</T><T x={450} y={113} b>{r.placa ? r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2") : ""}</T>
+    </>
+  );
+}
+
+function Ahorro({ r }: { r: ReciboImpreso }) {
+  return (
+    <>
+      <CabeceraCobro r={r} semana={r.semana} gestion={r.gestion} />
       <R x={26} y={132} w={556} h={54} />
       <i className="linea-h" style={{ left: "26pt", top: "148pt", width: "556pt" }} />
       {[104, 398, 456, 512].map((x) => <i key={x} className="linea-v" style={{ left: `${x}pt`, top: "132pt", height: "54pt" }} />)}
@@ -90,6 +102,29 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
       <i className="linea-h" style={{ left: "424pt", top: "211pt", width: "158pt" }} />
       <T x={428} y={198}>T. PARCIAL</T><T x={560} y={198}>{dosDecimales(r.total)}</T>
       <T x={428} y={217} b>TOTAL</T><T x={558} y={217} b>{dosDecimales(r.total)}</T>
+    </>
+  );
+}
+
+// Recibo de frecuencia: el mismo RECIBO-COBRO, con la tabla en flujo porque la lista de semanas (hasta 53) ocupa varias líneas y empuja el total.
+function Frecuencia({ r }: { r: ReciboImpreso }) {
+  return (
+    <>
+      <CabeceraCobro r={r} semana={r.semana_cobro} gestion={r.gestion_cobro} />
+      <div className="rc-cuerpo">
+        <table className="rc-tabla">
+          <thead><tr><th>Codigo</th><th>Descripciòn</th><th>Canti</th><th>P.Unit</th><th>Importe Bs.</th></tr></thead>
+          <tbody><tr>
+            <td>{r.concepto_codigo}</td>
+            <td>{r.concepto_nombre.toUpperCase()}<br />{detalleFrecuencia(r)}</td>
+            <td className="num">{dosDecimales(r.cantidad)}</td><td className="num">{dosDecimales(r.precio)}</td><td className="num">{dosDecimales(r.importe)}</td>
+          </tr></tbody>
+        </table>
+        <div className="rc-pie">
+          <p><b>Son: {letras(r.total)}</b></p>
+          <dl><dt>T. PARCIAL</dt><dd>{dosDecimales(r.total)}</dd><dt className="rc-total">TOTAL</dt><dd className="rc-total">{dosDecimales(r.total)}</dd></dl>
+        </div>
+      </div>
     </>
   );
 }
@@ -131,7 +166,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
 }
 
 // Recibo de ingreso: hermano del comprobante de egreso (mismo papel, mismas clases). «Recibí de» es el pagador guardado al registrar; con vehículo salen placa y línea.
-// Sirve para otros ingresos, reposiciones, nivelación y frecuencias (estas dos no tienen glosa propia: se imprime el nombre del concepto).
+// Sirve para otros ingresos, reposiciones y la nivelación de hojas (sin glosa propia: se imprime el nombre del concepto).
 function Ingreso({ r }: { r: ReciboImpreso }) {
   const f = partesFecha(r.fecha);
   const periodo = periodoDe(r);

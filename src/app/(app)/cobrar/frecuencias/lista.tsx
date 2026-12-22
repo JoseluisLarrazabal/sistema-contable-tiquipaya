@@ -10,7 +10,7 @@ import { frecuenciasPendientes, type Pendiente } from "../acciones";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion";
 
-// Radiomóviles con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido.
+// Radiomóviles y volquetas con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido.
 export function Lista() {
   const [filas, setFilas] = useState<Pendiente[]>([]);
   const [carga, setCarga] = useState<Carga>("cargando");

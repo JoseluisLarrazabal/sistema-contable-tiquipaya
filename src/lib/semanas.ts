@@ -2,6 +2,18 @@ export type Semana = { lunes: string; gestion: number; semana: number; actual: b
 
 export const estaPagada = (s: Semana) => s.recibo !== null;
 
+export type SemanaRef = { gestion: number; semana: number };
+
+// «49, 50, 51 y 52». El año sale por grupo cuando hay más de una gestión o la única no es `base` (sin base, siempre): «51 y 52 de 2026 · 1 de 2027».
+export function listaSemanas(items: SemanaRef[], base?: number): string {
+  const porGestion = new Map<number, number[]>();
+  for (const s of items) porGestion.set(s.gestion, [...(porGestion.get(s.gestion) ?? []), s.semana]);
+  return [...porGestion].map(([g, n]) => {
+    const lista = n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}` : String(n[0]);
+    return porGestion.size > 1 || g !== base ? `${lista} de ${g}` : lista;
+  }).join(" · ");
+}
+
 // El servidor solo devuelve las semanas cobrables (hasta la siguiente a la actual), así que lo no pagado es seleccionable.
 // Con el vehículo de baja o sin titular nada lo es.
 // limite: la última gestión que se puede vender (una nivelación o unos datos por cargar bloquean las posteriores); null = sin límite.

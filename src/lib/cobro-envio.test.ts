@@ -9,8 +9,8 @@ const semanas = [sem(51), sem(52), sem(1, 2027)];
 
 const hoja: EnvioCobro = { modo: "hoja", lunes: ["2026-W51", "2026-W52"], ahorro: 10, total: 190 };
 const frs: EnvioCobro = { modo: "frecuencia_semanal", lunes: ["2026-W52"], total: 54 };
-const fra: EnvioCobro = { modo: "frecuencia_anual", gestion: 2027, total: 1200 };
-const niv: EnvioCobro = { modo: "nivelacion", gestion: 2025, total: 720, hojas: 8 };
+const fra: EnvioCobro = { modo: "frecuencia_semanal", lunes: ["2026-W51", "2026-W52", "2027-W1"], total: 162 };
+const niv: EnvioCobro = { modo: "nivelacion", gestion: 2025, total: 720, cantidad: 8, unidad: "hojas" };
 const otro = (e: EnvioCobro): EnvioCobro => ({ ...e, total: e.total + 5 }); // lo que daría hoy un precio que subió
 
 for (const e of [hoja, frs, fra, niv]) {
@@ -35,8 +35,12 @@ test("las líneas salen de lo enviado: semanas, gestión y nivelación con su ca
   assert.deepEqual(lineasDeEnvio(hoja, semanas), [{ t: "Hoja semana 51", v: 9000 }, { t: "Hoja semana 52", v: 9000 }]);
   assert.deepEqual(lineasDeEnvio({ ...hoja, lunes: ["2026-W52", "2027-W1"], total: 180, ahorro: null }, semanas), [{ t: "Hoja semana 52", v: 9000 }, { t: "Hoja semana 1 de 2027", v: 9000 }]);
   assert.deepEqual(lineasDeEnvio(frs, semanas), [{ t: "Frecuencia semana 52", v: 5400 }]);
-  assert.deepEqual(lineasDeEnvio(fra, semanas), [{ t: "Frecuencia anual 2027", v: 120000 }]);
+  // varias semanas de frecuencia son un recibo: una línea con el total
+  assert.deepEqual(lineasDeEnvio(fra, semanas), [{ t: "Frecuencia · 3 semanas: 51 y 52 de 2026 · 1 de 2027", v: 16200 }]);
+  assert.deepEqual(lineasDeEnvio({ ...fra, lunes: ["2026-W51", "2026-W52"] }, semanas), [{ t: "Frecuencia · 2 semanas: 51 y 52", v: 16200 }]);
+  assert.deepEqual(lineasDeEnvio({ ...fra, lunes: ["2026-W52", "otro"] }, semanas), [{ t: "Frecuencia · 2 semanas", v: 16200 }]);
   assert.deepEqual(lineasDeEnvio(niv, semanas), [{ t: "Nivelación 2025 · 8 hojas", v: 72000 }]);
+  assert.deepEqual(lineasDeEnvio({ ...niv, cantidad: 1, unidad: "semanas" }, semanas), [{ t: "Nivelación 2025 · 1 semana", v: 72000 }]);
 });
 
 test("leerTodas pide páginas hasta una incompleta y no devuelve una lista cortada", async () => {

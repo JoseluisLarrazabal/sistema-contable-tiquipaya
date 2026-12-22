@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import { marcarPendientes, seleccionable, seleccionInicial } from "./semanas.ts";
 import { avisoNivelacion, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
 
-const niv = (o: Record<string, unknown>) => ({ gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o });
+const niv = (o: Record<string, unknown>) => {
+  const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
+  return { pendientes: n.estado === "falta" ? [{ gestion: n.gestion, faltante: n.faltante, total: n.total }] : [], total_pendiente: n.total, sin_datos_de: null, bloquea_desde: n.bloquea ? n.gestion + 1 : null, ...n };
+};
 // La semana de hoy (52 de 2026) y la siguiente (1 de 2027), como las devuelve el servidor.
 const s52 = { lunes: "2026-12-21", gestion: 2026, semana: 52, actual: true, recibo: null, pagada_el: null };
 const s1 = { lunes: "2026-12-28", gestion: 2027, semana: 1, actual: false, recibo: null, pagada_el: null };
-const datos = (o: Record<string, unknown> = {}) => leerDatosCobro({ cobra: "hoja", concepto: { codigo: "HOJA", nombre: "Hoja" }, precio: "90.00", motivo: null, semanas: [s52, s1], gestiones: [], nivelacion: niv({}), ...o });
+const datos = (o: Record<string, unknown> = {}) => leerDatosCobro({ cobra: "hoja", concepto: { codigo: "HOJA", nombre: "Hoja" }, precio: "90.00", motivo: null, semanas: [s52, s1], nivelacion: niv({}), ...o });
 
 test("los importes del servidor quedan en centavos", () => {
   const d = datos();
@@ -28,7 +31,8 @@ test("falta que bloquea la gestión 2025: todas las semanas de 2026 en adelante 
   assert.equal(v.hayVendibles, false);
   assert.equal(v.modo, "nivelacion");
   assert.equal(v.semanasActivas, false);
-  assert.deepEqual(v.aviso, { tipo: "falta", bloquea: true, gestion: 2025, faltante: 8, precio: 9000, total: 72000, noPuede: null });
+  assert.deepEqual(v.aviso, { tipo: "falta", unidad: "hojas", desde: 2026, bloquea: true, gestion: 2025, faltante: 8, precio: 9000, total: 72000, noPuede: null,
+    pendientes: [{ gestion: 2025, faltante: 8, total: 72000 }], totalPendiente: 72000, sinDatosDe: null });
 });
 
 test("47 hojas en la semana 52 (nivelación de 2026 que bloquea): se vende la 52 en modo hoja y la 1 de 2027 no", () => {
@@ -85,7 +89,8 @@ test("al día, frecuencias y sin cobro", () => {
   assert.equal(avisoNivelacion(datos({ nivelacion: niv({ estado: "al_dia", bloquea: false, faltante: 0 }) })), null);
   const f = datos({ cobra: "frecuencia_semanal", nivelacion: undefined });
   assert.deepEqual([vistaCobro(f, false).modo, vistaCobro(f, false).semanasActivas], ["frecuencia_semanal", true]);
-  assert.equal(vistaCobro(datos({ cobra: "frecuencia_anual" }), false).modo, "frecuencia_anual");
+  // la volqueta cobra semanas igual que la frecuencia semanal
+  assert.equal(vistaCobro(datos({ cobra: "frecuencia_volqueta", nivelacion: undefined }), false).modo, "frecuencia_semanal");
   assert.equal(vistaCobro(datos({ cobra: null, motivo: "esta modalidad aún no tiene cobro" }), false).modo, null);
   assert.equal(vistaCobro(datos({ motivo: "el vehículo está dado de baja" }), false).modo, null); // la baja manda sobre la nivelación
   assert.equal(vistaCobro(null, false).modo, null);
@@ -98,5 +103,20 @@ test("cada recibo dice qué semana o gestión pagó", async () => {
   assert.equal(d({ uso: "frecuencia_anual", gestion: 2027, semana: null, cantidad: 1 }), "Frecuencia anual 2027");
   assert.equal(d({ uso: "nivelacion", gestion: 2025, semana: null, cantidad: 8 }), "Nivelación 2025: 8 hojas");
   assert.equal(d({ uso: "nivelacion", gestion: 2025, semana: null, cantidad: 1 }), "Nivelación 2025: 1 hoja");
+  assert.equal(d({ uso: "nivelacion", gestion: 2025, semana: null, cantidad: 8, unidad: "semanas" }), "Nivelación 2025: 8 semanas");
+  const semanas = [49, 50, 51, 52].map((semana) => ({ gestion: 2026, semana }));
+  assert.equal(d({ uso: "frecuencia_semanal", gestion: null, semana: null, cantidad: 4, semanas, unidad: "semanas" }), "Frecuencia semanas 49, 50, 51 y 52 de 2026");
+  assert.equal(d({ uso: "frecuencia_semanal", gestion: 2026, semana: 3, cantidad: 1, semanas: [{ gestion: 2026, semana: 3 }] }), "Frecuencia semana 3 de 2026");
   assert.equal(d({ uso: "ahorro", gestion: 2026, semana: 51, cantidad: 1 }), "Ahorro");
+});
+
+test("varias gestiones por nivelar en un radiomóvil: se cobra la primera, en semanas, y se bloquea desde la gestión que dice el servidor", () => {
+  const pendientes = [{ gestion: 2024, faltante: 22, total: "1100.00" }, { gestion: 2025, faltante: 8, total: "400.00" }];
+  const d = datos({ cobra: "frecuencia_semanal", nivelacion: niv({ gestion: 2024, faltante: 22, total: "1100.00", pendientes, total_pendiente: "1500.00", sin_datos_de: 2026, bloquea_desde: 2026 }) });
+  const v = vistaCobro(d, false);
+  assert.deepEqual([v.limite, v.modo, v.hayVendibles], [2025, "nivelacion", false]);
+  assert.ok(v.aviso?.tipo === "falta" && v.aviso.unidad === "semanas" && v.aviso.gestion === 2024 && v.aviso.sinDatosDe === 2026);
+  assert.deepEqual(v.aviso.pendientes.map((p) => p.total), [110000, 40000]);
+  assert.equal(v.aviso.totalPendiente, 150000);
+  assert.equal(motivoBloqueo(v.aviso), "bloqueada hasta nivelar las gestiones pendientes");
 });

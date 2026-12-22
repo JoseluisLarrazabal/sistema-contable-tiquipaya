@@ -470,6 +470,24 @@ body:has(> .aviso) { padding-top: 40px; }
   .eg-doc-firmas span { font-weight: 700; }
   .eg-doc-firmas small { font-size: 9pt; color: #333; overflow-wrap: anywhere; }
   .sello-ah { top: 112pt; font-size: 44pt; }
+  /* Recibo de frecuencia: la tabla crece con la lista de semanas. */
+  .rc-cuerpo { position: absolute; left: 26pt; top: 132pt; width: 556pt; font-size: 8pt; line-height: 1.3; }
+  .rc-tabla { width: 100%; border-collapse: collapse; table-layout: fixed; border: 0.5pt solid #000; }
+  .rc-tabla th, .rc-tabla td { border-left: 0.5pt solid #000; padding: 3pt 4pt; text-align: left; vertical-align: top; font-weight: 400; }
+  .rc-tabla th { border-bottom: 0.5pt solid #000; }
+  .rc-tabla th:nth-child(1) { width: 78pt; }
+  .rc-tabla th:nth-child(3) { width: 58pt; }
+  .rc-tabla th:nth-child(4) { width: 56pt; }
+  .rc-tabla th:nth-child(5) { width: 70pt; }
+  .rc-tabla td { height: 38pt; }
+  .rc-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .rc-pie { display: flex; justify-content: space-between; align-items: flex-start; gap: 12pt; margin-top: 6pt; }
+  .rc-pie p { margin: 6pt 0 0 9pt; }
+  .rc-pie dl { flex: none; width: 158pt; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; row-gap: 8pt; margin: 0; padding: 6pt 4pt; border: 0.5pt solid #000; }
+  .rc-pie dd { margin: 0; text-align: right; }
+  /* El recuadro de datos al ancho de la tabla: la clase .caja de pantalla lo recorta. */
+  .pag-fr .caja { max-width: none; }
+  .rc-total { font-weight: 700; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .aviso-pagina:focus { outline: none; }
@@ -630,27 +648,17 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .rep-pie { font-size: 7.5pt; }
 }
 
-/* nivelación, frecuencia anual y frecuencias pendientes (KAR-03, AUX-02) */
+/* nivelación y frecuencias pendientes (KAR-03, AUX-02) */
 .niv { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; padding: 10px 16px; border: 2px solid var(--color-ink); background: var(--color-accent-weak); }
 .niv > div { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .niv > div b { font-size: var(--text-base); }
 .niv .btn { min-height: 44px; text-decoration: none; color: inherit; }
 .niv .btn-primary { background: var(--color-accent); }
 .niv-avisa { white-space: nowrap; }
+.niv-lista { list-style: none; margin: 4px 0; padding: 0; max-width: 320px; }
+.niv-lista li { display: flex; justify-content: space-between; gap: 16px; }
+.niv-total { border-top: 1px solid var(--color-ink); font-weight: 700; }
 .weeks-grid.en-pausa .wk { opacity: .6; }
-.gest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.gest-op { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 10px 14px; border: 1px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); text-align: left; touch-action: manipulation; }
-.gest-anio { display: flex; align-items: center; gap: 6px; font-size: 24px; font-weight: 700; }
-.gest-anio .ic { width: 16px; height: 16px; }
-.gest-est { font-size: var(--text-sm); color: var(--color-ink-soft); }
-.gest-op.pend:not(.sel):not(.off):hover { background: var(--color-accent-weak); }
-.gest-op.sel { background: var(--color-accent); border: 2px solid var(--color-ink); }
-.gest-op.sel .gest-est { color: var(--color-ink); font-weight: 600; }
-.gest-op.paid { background: var(--color-sunken); border-color: var(--color-rule); cursor: default; }
-.gest-op.paid .gest-anio { font-weight: 400; color: var(--color-ink-mute); }
-.gest-op.off { cursor: not-allowed; }
-.gest-op:disabled { cursor: progress; }
-@media (max-width: 560px) { .gest { grid-template-columns: minmax(0, 1fr); } }
 .sec-lado { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; font-size: var(--text-sm); }
 .chk { display: flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 500; }
 .chk input { width: 20px; height: 20px; accent-color: var(--color-ink); }

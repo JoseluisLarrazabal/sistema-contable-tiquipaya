@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, rangos, rutaVehiculo, VEREDICTO, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "@/lib/kardex";
+import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, rangos, rutaVehiculo, unidadDe, VEREDICTO, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "@/lib/kardex";
 
 export type Cab = { org: string; usuario: string; emitido: string };
 
@@ -39,7 +39,8 @@ const EncCobrado = ({ precio = "Precio Bs" }: { precio?: string }) => (
 export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
   const v = k.vehiculo;
   const hoja = k.cobra === "hoja";
-  const que = hoja ? "hojas de ruta" : k.cobra === "frecuencia_semanal" ? "frecuencias semanales" : "frecuencia anual";
+  const que = hoja ? "hojas de ruta" : k.cobra === "frecuencia_semanal" ? "frecuencias semanales" : "frecuencias de volqueta";
+  const u = unidadDe(k.cobra);
   const r = k.resumen;
   return (
     <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={VISTAS.vehiculo.titulo}>
@@ -47,21 +48,20 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
         `Vehículo ${v.codigo} · ${placa(v.placa)} · ${modalidad(v.modalidad)}${v.linea ? ` · Línea ${v.linea}` : ""}`,
         `${v.baja_fecha ? "Último titular" : "Titular"}: ${v.titular ?? "—"}${v.alta ? ` · En el sindicato desde el ${formatearFecha(v.alta)}` : ""}${v.baja_fecha ? ` · De baja desde el ${formatearFecha(v.baja_fecha)}` : ""}`,
       ]} />
-      {/* Tras un cambio de modalidad puede haber semanas y pago anual en la misma gestión: sale lo que haya. */}
       {k.semanas.length > 0 && (
         <>
           <p className="kdx-resumen">
             <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · <b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
             {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
-            {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden{k.cobra !== "frecuencia_anual" && " (antes del alta o mientras estuvo de baja)"}</>}
+            {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
             {r.anuladas > 0 && <> · <b>{r.anuladas}</b> anuladas, que no cuentan</>}
           </p>
-          {hoja && k.nivelacion && (
+          {k.nivelacion && (
             <div className="kdx-niv">
               <p><b>{fraseNivelacion(k, dinero)}</b></p>
-              {k.nivelacion.niveladas_tarde > 0 && <p>{fraseTarde(k.nivelacion.niveladas_tarde)}.</p>}
-              {!!k.previas?.hojas && <p>{k.previas.hojas} hojas vienen del sistema anterior. No tienen semana: las semanas en que se compraron salen abajo como sin comprar.</p>}
-              {k.nivelacion.nivelado > 0 && <p>{k.nivelacion.nivelado} hojas niveladas, sin semana.</p>}
+              {k.nivelacion.niveladas_tarde > 0 && <p>{fraseTarde(k.nivelacion.niveladas_tarde, u)}.</p>}
+              {!!k.previas?.hojas && <p>{k.previas.hojas} {u} vienen del sistema anterior. No se sabe cuáles: esas salen abajo como {estadoSemana("sin_comprar", k.cobra).toLowerCase()}.</p>}
+              {k.nivelacion.nivelado > 0 && <p>{k.nivelacion.nivelado} {u} niveladas, sin número de semana.</p>}
             </div>
           )}
         </>
@@ -69,7 +69,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
       {k.nivelaciones.length > 0 && (
         <table className="rep-tbl kdx-niveladas">
           <caption>Nivelaciones de la gestión {k.gestion}</caption>
-          <thead><tr><th scope="col" className="num">Hojas</th><EncCobrado /><th scope="col" className="num">Importe Bs</th></tr></thead>
+          <thead><tr><th scope="col" className="num">{hoja ? "Hojas" : "Semanas"}</th><EncCobrado /><th scope="col" className="num">Importe Bs</th></tr></thead>
           <tbody>
             {k.nivelaciones.map((x) => (
               <Fragment key={`${x.fecha} ${x.recibo}`}>
@@ -103,11 +103,12 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
           </tbody>
         </table>
       )}
+      {/* Pagos anuales de volquetas anteriores a la frecuencia semanal. */}
       {k.anual && (
         <table className="rep-tbl">
           <thead><tr><th scope="col">Gestión {k.gestion}</th><EncCobrado precio="Importe Bs" /></tr></thead>
           <tbody>
-            {(k.anual.compra || k.cobra === "frecuencia_anual") && <tr><th scope="row">{k.anual.compra ? "Pagada" : "Sin pagar"}</th><Cobrado x={k.anual.compra} /></tr>}
+            {k.anual.compra && <tr><th scope="row">Pagada</th><Cobrado x={k.anual.compra} /></tr>}
             {k.anual.anuladas.map((x) => (
               <Fragment key={`${x.fecha} ${x.recibo}`}>
                 <tr className="void"><th scope="row">Anulada</th><Cobrado x={x} /></tr>
@@ -157,19 +158,23 @@ export function HojaSemanas({ d, c, filtros }: { d: ListaSemanas; c: Cab; filtro
 }
 
 // ---- KAR-02: elegibilidad del Canastón
+const preciosCanaston = (d: Canaston) => {
+  const p = ([["Hoja", d.precio], ["Frecuencia", d.precio_semanal], ["Volqueta", d.precio_volqueta]] as const).filter(([, v]) => v != null).map(([n, v]) => `${n} a Bs ${dinero(v!)}`);
+  return p.length ? ` · ${p.join(" · ")} con la tarifa vigente` : "";
+};
 export function HojaCanaston({ d, c, filtros }: { d: Canaston; c: Cab; filtros: string }) {
   const r = d.resumen;
   return (
     <article className="rep-hoja rep-h" role="region" tabIndex={0} aria-label={VISTAS.canaston.titulo}>
       <Cabecera c={c} titulo={`${VISTAS.canaston.titulo} · gestión ${d.gestion}`} lineas={[
         `Al ${formatearFecha(d.corte)}${d.limite ? ` · Fecha límite para regularizar: ${formatearFecha(d.limite)}` : ""} · ${filtros}`,
-        `Mínimo ${d.minimo} hojas (${d.minimo_cero} si no compró ninguna)${d.precio == null ? "" : ` · Hoja a Bs ${dinero(d.precio)} con la tarifa vigente`}`,
-        `${r.total} vehículos: ${r.elegibles} ${r.elegibles === 1 ? "cumple" : "cumplen"} · ${r.no_elegibles} no ${r.no_elegibles === 1 ? "cumple" : "cumplen"} (${r.faltante} hojas${r.monto == null ? "" : `, Bs ${dinero(r.monto)}`}) · ${r.sin_datos} sin datos · ${r.exentos} exentos`,
+        `Mínimo ${d.minimo} semanas (${d.minimo_cero} si no compró ninguna)${preciosCanaston(d)}`,
+        `${r.total} vehículos: ${r.elegibles} ${r.elegibles === 1 ? "cumple" : "cumplen"} · ${r.no_elegibles} no ${r.no_elegibles === 1 ? "cumple" : "cumplen"} (${r.faltante} semanas${r.monto == null ? "" : `, Bs ${dinero(r.monto)}`}) · ${r.sin_datos} sin datos · ${r.exentos} exentos`,
         ...(d.semanas_restantes == null ? [] : [fraseEnCurso(d.semanas_restantes)]),
       ]} />
-      {d.vehiculos.length === 0 ? <p className="rep-vacio">No hay vehículos de hoja de ruta ni camionetas con estos filtros.</p> : (
+      {d.vehiculos.length === 0 ? <p className="rep-vacio">No hay vehículos de hoja de ruta, camionetas, radiomóviles ni volquetas con estos filtros.</p> : (
         <table className="rep-tbl">
-          <thead><tr><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Línea</th><th scope="col">Resultado</th>
+          <thead><tr><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Línea</th><th scope="col">Modalidad</th><th scope="col">Resultado</th>
             <th scope="col" className="num">Compradas</th><th scope="col" className="num">Sistema anterior</th><th scope="col" className="num">Niveladas</th><th scope="col" className="num">Mínimo</th>
             <th scope="col" className="num">Faltan</th><th scope="col" className="num">Bs</th><th scope="col">Observación</th></tr></thead>
           <tbody>
@@ -178,6 +183,7 @@ export function HojaCanaston({ d, c, filtros }: { d: Canaston; c: Cab; filtros: 
                 <th scope="row" className="mono"><Link href={rutaVehiculo(v.vehiculo_id, d.gestion)}>{placa(v.placa)}</Link></th>
                 <td>{v.titular ?? "—"}</td>
                 <td>{v.linea ?? "—"}</td>
+                <td>{modalidad(v.modalidad)}</td>
                 <td><span className={`etq kdx-${v.estado}`}>{VEREDICTO[v.estado]}</span></td>
                 <td className="num">{v.compradas ?? ""}</td>
                 <td className="num">{v.previas || ""}</td>
@@ -191,7 +197,7 @@ export function HojaCanaston({ d, c, filtros }: { d: Canaston; c: Cab; filtros: 
           </tbody>
         </table>
       )}
-      <Pie c={c} nota="Esta lista no crea deudas. Las hojas anuladas no cuentan." />
+      <Pie c={c} nota="Esta lista no crea deudas. Lo anulado no cuenta." />
     </article>
   );
 }
