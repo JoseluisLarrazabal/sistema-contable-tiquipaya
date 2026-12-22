@@ -29,6 +29,10 @@ Anett envió además un recibo real de frecuencia: **un solo recibo por cuatro s
 
 Después del arqueo del día se crea automáticamente el asiento que pasa el dinero a la cuenta de banco, y la caja empieza en 0,00. Reemplaza el punto 1 de arriba («nunca es automático»). Diseño en [`../plan-cierre-a-banco.md`](../plan-cierre-a-banco.md).
 
+### Devengado (CEO, 21-dic)
+
+Los ingresos y gastos se registran en la gestión en que se generan, no en la que se cobran o pagan. Confirma el anticipo de las hojas de 2027 y su pase a ingreso en esa gestión. Diseño en [`../plan-anticipos.md`](../plan-anticipos.md).
+
 ### Ahorro (CEO, 21-dic, por confirmar el 22-dic)
 
 Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro» y que el ahorro lleva subcuentas por socio. Adjunta un ejemplo: caja `1110101` 100 al debe; ingreso por hojas `4110101` 90 y ahorros por devolver `2140101` 10 al haber.
@@ -48,6 +52,6 @@ Dice que todo lo de caja va al banco, que «la cuenta del debe es la del ahorro�
 4. La hoja de ruta, ¿sigue en su formulario preimpreso, una por semana, o sale también en el RECIBO-COBRO?
 5. La frecuencia, ¿se reparte entre fondos?
 6. Al cerrar el arqueo, el ahorro ¿pasa a una cuenta de banco propia (`1110303`) o a la misma que lo demás? ¿También los dólares? Si el arqueo no cuadra, ¿a qué cuenta va la diferencia? ¿Se registra la boleta del depósito al día siguiente?
-7. Los anticipos de hojas, ¿pasan a ingreso todos juntos el 1 de enero o semana por semana?
+7. Las hojas de 2027 cobradas en diciembre pasan a ingreso en un solo asiento el 1 de enero. ¿De acuerdo?
 
 Mientras no haya respuesta: precio de hoy; la misma regla para todas las modalidades, con bloqueo, y la volqueta por semana; hoja preimpresa; frecuencia completa a Administración; el ahorro no se deposita con lo demás; pase único el 1 de enero.
