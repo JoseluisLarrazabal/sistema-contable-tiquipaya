@@ -1,7 +1,7 @@
 -- Reglas del 22-dic-2026 (docs/plan-reglas-hojas.md): mínimo por modalidad, pago anual de la volqueta, precio de cada gestión y feriados.
 -- Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(88);
+select plan(90);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -257,6 +257,18 @@ select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(26), pg_temp.v
 select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(27), pg_temp.v('vol1'), 2027, 800)$$), '^P0001: primero .*2026', 'con una sola gestión debida, igual de obligatoria');
 select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(27), pg_temp.v('vol1'), 2026, 700), pg_temp.flush()$$, 'la paga');
 select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(28), pg_temp.v('volm'), 2026, 700)$$), '^P0001: .*revisar', 'con 30 previas no se sabe cuánto falta: se revisa, no se cobra');
+-- Una gestión que quedó completa con la regla de antes no se revisa ni se vuelve a cobrar.
+select pg_temp.adm();
+select pg_temp.veh('volm2', 'hoja_ruta', '8004VOL');
+select pg_temp.con();
+select pg_temp.antes('volm2');
+select pg_temp.prev('volm2', 2026, 40);
+select pg_temp.aux();
+select lives_ok($$select public.nivelar_hojas(pg_temp.k(29), pg_temp.v('volm2'), 2026, 720), pg_temp.flush()$$, 'como hoja de ruta completa 2026 con la nivelación');
+select pg_temp.con();
+select public.guardar_vehiculo(pg_temp.v('volm2'), null, null, 'volqueta');
+select pg_temp.adm();
+select is((select f.estado || ':' || f.faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('volm2'), 2026) f), 'al_dia:0', 'al pasar a volqueta, esa gestión sigue al día');
 
 -- ============================================================ feriados: fecha en que pasa el dinero a banco
 select pg_temp.con();

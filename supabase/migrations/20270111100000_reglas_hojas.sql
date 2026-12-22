@@ -152,18 +152,16 @@ begin
           union all
           select case c.tipo when 'nivelacion' then 'hoja' else c.tipo end from app.kardex_cobro c
           where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.anulada_por is null) x;
-    if v_mia = 'frecuencia_anual' and coalesce(v_prev.hojas, 0) between 1 and 51 then
+    -- Primero lo que ya quedó completo: la volqueta que niveló la gestión cuando pagaba por semana, o quien cumplió con la otra modalidad.
+    if (v_mia = 'frecuencia_anual' and v_niv > 0 and v_sem + v_niv >= v_min)
+       or (v_otras is not null and not v_propia and exists (select 1 from unnest(v_otras) f
+             where v_sem + v_niv + 52 * v_anual >= case f when 'hoja' then case when v_sem > 0 and v_cero - v_sem <= v_margen then v_min else v_cero end
+                                                          when 'frecuencia_semanal' then v_radio when 'frecuencia_camioneta' then v_camioneta
+                                                          when 'frecuencia_volqueta' then v_min else 52 end)) then
+      v_estado := 'al_dia';
+      v_falta := 0;
+    elsif (v_mia = 'frecuencia_anual' and coalesce(v_prev.hojas, 0) between 1 and 51) or (v_otras is not null and not v_propia) then
       v_estado := 'revisar';
-    elsif v_otras is not null and not v_propia then
-      if exists (select 1 from unnest(v_otras) f
-                 where v_sem + v_niv + 52 * v_anual >= case f when 'hoja' then case when v_sem > 0 and v_cero - v_sem <= v_margen then v_min else v_cero end
-                                                              when 'frecuencia_semanal' then v_radio when 'frecuencia_camioneta' then v_camioneta
-                                                              when 'frecuencia_volqueta' then v_min else 52 end) then
-        v_estado := 'al_dia';
-        v_falta := 0;
-      else
-        v_estado := 'revisar';
-      end if;
     end if;
     if v_estado = 'revisar' then
       v_motivo := 'Se pagó en parte con otra modalidad: Contabilidad tiene que revisar esta gestión';
