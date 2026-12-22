@@ -133,9 +133,11 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
       dispatch({ t: "consulta", consulta: "entrar" });
       return;
     }
-    borrarPendiente(almacenDeSesion(), o.llave); // el servidor respondió: este envío no se registró
-    if (r.motivo === "sesion") dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true } });
-    else {
+    if (r.motivo === "sesion") {
+      // No se registró, pero lo guardado no se borra: al volver a entrar con la misma cuenta, la pantalla recupera el formulario.
+      dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso. Lo que escribiste se conserva: vuelve a entrar con la misma cuenta.", sesion: true } });
+    } else {
+      borrarPendiente(almacenDeSesion(), o.llave); // el servidor respondió: este envío no se registró
       // «sin_tasa» no es un campo del formulario: marca que junto al mensaje va el enlace al tipo de cambio.
       const campo = r.motivo === "entrada" ? r.campo : r.motivo === "sin_tasa" ? "sin_tasa" : undefined;
       dispatch({ t: "rechazado", falla: { texto: r.mensaje ?? "No se pudo registrar.", campo } });
