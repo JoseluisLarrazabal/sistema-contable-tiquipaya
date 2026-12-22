@@ -8,6 +8,9 @@
 #  (e) venta en curso contra la anulación de la compra: la anulación espera y se rechaza
 #  (f) doble clic: la misma clave en paralelo vende una sola vez
 #  (g) precierre en curso contra venta: la venta espera y se rechaza
+#  (h-k) compra al crédito, anulación de la deuda, existencia inicial y su anulación toman la existencia antes que la serie
+#  (l) anular dos ventas toma las existencias por id, como la compra al crédito
+#  (m) el alta de un artículo espera a quien está usando el plan de cuentas
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=1a1a1a1a-0000-0000-0000-0000000000a1
@@ -76,7 +79,19 @@ venta() { echo "select public.vender('$1', '{\"lineas\":[{\"articulo\":\"ART\",\
 contado() { echo "select public.comprar_articulos('$1', '{\"forma\":\"contado\",\"lineas\":[{\"articulo\":\"ART\",\"cantidad\":$2,\"importe\":$3}]}')::text"; }
 credito() { echo "select public.comprar_articulos('$1', '{\"forma\":\"credito\",\"cuenta\":\"21\",\"persona_id\":\"$PROV\",\"lineas\":[{\"articulo\":\"ART\",\"cantidad\":$2,\"importe\":$3}]}')::text"; }
 hacer() { q -c "$(tx "$1" "$2")" >/dev/null; }
-stock() { q -c "select cantidad || ' / ' || valor from app.existencia where org_id = '$ORG'"; }
+stock() { q -c "select e.cantidad || ' / ' || e.valor from app.existencia e join app.concepto k on k.id = e.concepto_id where e.org_id = '$ORG' and k.codigo = 'ART'"; }
+existencia() { q -c "select e.id from app.existencia e join app.concepto k on k.id = e.concepto_id where e.org_id = '$ORG' and k.codigo = '$1'"; }
+# retenida <n> <sql que toma un candado> <usuario> <orden> <clave> <fila que debe seguir libre> <qué>: con el candado retenido,
+# la orden espera y todavía no ha tomado la fila que va después en el orden de bloqueo.
+retenida() {
+  sesion "${1}1" "begin; $2; select pg_sleep(3) /* ret-$1 */; commit;"
+  esperar_sleep "ret-$1"
+  sesion "${1}2" "$(tx "$3" "$4 /* $5 */")"
+  esperar_bloqueo "$5" && ok "($1) espera" || fallo "($1) no esperó: $(cat "$OUT/${1}2.err" 2>/dev/null)"
+  q -c "select 1 from $6 for update nowait" >/dev/null 2>&1 && ok "($1) $7" || fallo "($1) ya había tomado: $7"
+  wait
+  comprobar "($1) y después termina bien" "ok ok" "$(resultados "$1")"
+}
 # carrera <n> <quién1> <orden1> <clave1> <quién2> <orden2> <clave2>: la primera se pausa dentro de su transacción y la segunda llega.
 carrera() {
   sesion "${1}1" "$(tx "$2" "$3 /* $4 */" 3)"
@@ -96,7 +111,8 @@ q -c "insert into auth.users (id, email) values ('$ADM','inv-adm@test.local'), (
         select '$ORG', '$P0', c.codigo, c.codigo, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, length(c.codigo) > 1, false from (values
           ('1','deudora','activo'), ('11','deudora','activo'), ('12','deudora','activo'), ('2','acreedora','pasivo'), ('21','acreedora','pasivo'),
           ('3','acreedora','patrimonio'), ('31','acreedora','patrimonio'), ('4','acreedora','ingreso'), ('41','acreedora','ingreso'),
-          ('5','deudora','gasto'), ('51','deudora','gasto')) c (codigo, nat, clase);
+          ('5','deudora','gasto'), ('51','deudora','gasto'),
+          ('13','deudora','activo'), ('14','deudora','activo')) c (codigo, nat, clase);
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(2020, extract(year from now())::int + 1) y;
       select public.configurar_serie('MV','Materiales',0);
       select public.guardar_caja('CAJ','Caja','ingresos','BOB','11');
@@ -104,7 +120,8 @@ q -c "insert into auth.users (id, email) values ('$ADM','inv-adm@test.local'), (
       select public.guardar_concepto('SALDO','Saldo','aporte_patrimonial','MV',null,false,true);
       select public.guardar_regla('SALDO','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"31\",\"importe\":\"total\"}]');
       select public.registrar_ingreso('saldo', '{\"concepto\":\"SALDO\",\"importe\":1000,\"pagador\":\"Apertura\",\"glosa\":\"saldo\",\"fondo\":null}');
-      $(jwt $CON) select public.crear_articulo('{\"codigo\":\"ART\",\"nombre\":\"Artículo\",\"precio\":30,\"cuenta_inventario\":\"12\",\"cuenta_venta\":\"41\",\"cuenta_costo\":\"51\"}');" >/dev/null
+      $(jwt $CON) select public.crear_articulo('{\"codigo\":\"ART\",\"nombre\":\"Artículo\",\"precio\":30,\"cuenta_inventario\":\"12\",\"cuenta_venta\":\"41\",\"cuenta_costo\":\"51\"}');
+      select public.crear_articulo('{\"codigo\":\"ART2\",\"nombre\":\"Otro\",\"precio\":30,\"cuenta_inventario\":\"13\",\"cuenta_venta\":\"41\",\"cuenta_costo\":\"51\"}');" >/dev/null
 PROV=$(q -c "begin; $(jwt $ADM) select public.guardar_persona(null, 'P-1', 'Proveedor Ficticio', '1234567', 'natural'); commit;" | grep -E '^[0-9a-f-]{36}$')
 
 # (a) última unidad
@@ -145,16 +162,52 @@ comprobar "(f) ambas terminan bien" "ok ok" "$(resultados f)"
 comprobar "(f) devuelven lo mismo" "$(grep '^{' "$OUT/f1.out")" "$(grep '^{' "$OUT/f2.out")"
 comprobar "(f) vendió una sola vez" "1 / 20.00" "$(stock)"
 
+# (h) compra al crédito: con la existencia retenida no ha numerado la deuda
+E1=$(existencia ART); E2=$(existencia ART2)
+SERIE="app.serie where org_id = '$ORG' and codigo"
+retenida h "select 1 from app.existencia where id = '$E1' for update" $CON "$(credito k-h 1 30)" k-h "$SERIE = 'CXP'" "la serie CXP sigue libre"
+
+# (i) anular la compra al crédito: existencia antes que la serie AS
+ASIENTO=$(q -c "select asiento_id from app.inventario_envio where org_id = '$ORG' and clave = 'compra:k-h'")
+retenida i "select 1 from app.existencia where id = '$E1' for update" $CON "select public.anular_asiento_obligacion('$ASIENTO', 'factura equivocada')" anula-i "$SERIE = 'AS'" "la serie AS sigue libre"
+
+# (j) existencia inicial y (k) su anulación
+INICIAL="select public.cargar_existencia_inicial('k-j', '{\"articulo\":\"ART2\",\"cantidad\":3,\"valor\":9,\"cuenta\":\"31\"}')::text"
+retenida j "select 1 from app.existencia where id = '$E2' for update" $CON "$INICIAL" k-j "$SERIE = 'AS'" "la serie AS sigue libre"
+ASIENTO=$(q -c "select asiento_id from app.inventario_envio where org_id = '$ORG' and clave = 'inicial:k-j'")
+retenida k "select 1 from app.existencia where id = '$E2' for update" $CON "select public.anular_existencia_inicial('$ASIENTO', 'cantidad equivocada')" anula-k "$SERIE = 'AS'" "la serie AS sigue libre"
+
+# (l) dos ventas, la más nueva del artículo de id mayor: la anulación toma primero la existencia de id menor
+hacer $CON "$(contado k-l0 2 40)"
+hacer $CON "select public.comprar_articulos('k-l1', '{\"forma\":\"contado\",\"lineas\":[{\"articulo\":\"ART2\",\"cantidad\":2,\"importe\":40}]}')"
+MENOR=$(q -c "select k.codigo from app.existencia e join app.concepto k on k.id = e.concepto_id where e.org_id = '$ORG' order by e.id limit 1")
+MAYOR=$([ "$MENOR" = ART ] && echo ART2 || echo ART)
+for par in "l-1 $MENOR" "l-2 $MAYOR"; do
+  hacer $CON "select public.vender('${par% *}', '{\"lineas\":[{\"articulo\":\"${par#* }\",\"cantidad\":1}],\"total\":30}')"
+done
+VENTAS=$(q -c "select string_agg(quote_literal(operacion_id), ',') from app.inventario_envio where org_id = '$ORG' and clave in ('venta:l-1', 'venta:l-2')")
+retenida l "select 1 from app.existencia where id = '$(existencia $MENOR)' for update" $CON "select public.anular_recibos(array[$VENTAS]::uuid[], 'error de registro')::text" anula-l "app.existencia where id = '$(existencia $MAYOR)'" "la existencia de id mayor sigue libre"
+
+# (m) alta de artículo con el plan en uso (el candado compartido de quien contabiliza)
+ALTA="select public.crear_articulo('{\"codigo\":\"ART3\",\"nombre\":\"Tercero\",\"precio\":30,\"cuenta_inventario\":\"14\",\"cuenta_venta\":\"41\",\"cuenta_costo\":\"51\"}')"
+sesion m1 "begin; select pg_advisory_xact_lock_shared(hashtextextended('plan_cuentas:$ORG', 0)); select pg_sleep(3) /* ret-m */; commit;"
+esperar_sleep ret-m
+sesion m2 "$(tx $CON "$ALTA /* alta-m */")"
+esperar_bloqueo alta-m && ok "(m) el alta espera" || fallo "(m) el alta no esperó al plan"
+wait
+comprobar "(m) y después termina bien" "ok ok" "$(resultados m)"
+
 # (g) precierre en curso
 HOY=$(q -c "select app.hoy('$ORG')")
+ANTES=$(stock)
 carrera g $CON "select public.precierre_dia('pre-g', '$HOY')" pre-g $AUX "$(venta v-g2 1)" v-g2
 comprobar "(g) el precierre pasa y la venta no" "ok fail" "$(resultados g)"
-comprobar "(g) la existencia no se tocó" "1 / 20.00" "$(stock)"
+comprobar "(g) la existencia no se tocó" "$ANTES" "$(stock)"
 
-comprobar "(final) existencias = movimientos = libro" "t" "$(q -c "select e.valor = (select sum(m.valor) from app.inventario_movimiento m where m.org_id = e.org_id)
-  and e.cantidad = (select sum(m.cantidad) from app.inventario_movimiento m where m.org_id = e.org_id)
+comprobar "(final) existencias = movimientos = libro" "t" "$(q -c "select e.valor = (select sum(m.valor) from app.inventario_movimiento m where m.existencia_id = e.id)
+  and e.cantidad = (select sum(m.cantidad) from app.inventario_movimiento m where m.existencia_id = e.id)
   and e.valor = (select sum(l.debe - l.haber) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id where l.org_id = e.org_id and c.codigo = '12')
-  from app.existencia e where e.org_id = '$ORG'")"
+  from app.existencia e where e.org_id = '$ORG' and e.cuenta_codigo = '12'")"
 comprobar "(final) sin operaciones pendientes de asiento" 0 "$(q -c "select count(*) from app.operacion_pendiente where org_id = '$ORG'")"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi

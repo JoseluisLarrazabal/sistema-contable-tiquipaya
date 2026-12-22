@@ -106,6 +106,49 @@ begin
 end $$;
 revoke execute on function app.inventario_mover(app.existencia, text, int, numeric, uuid, int, uuid) from public, anon, authenticated;
 
+-- Un movimiento de compra, venta o existencia inicial sigue vivo mientras no se anule su operación o su asiento.
+create function app.inventario_vivo(p_m app.inventario_movimiento) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select p_m.clase <> 'anulacion'
+    and not exists (select 1 from app.operacion x where x.org_id = p_m.org_id and x.revierte_a = p_m.operacion_id)
+    and not exists (select 1 from app.asiento x where x.org_id = p_m.org_id and x.revierte_a = p_m.asiento_id);
+$$;
+revoke execute on function app.inventario_vivo(app.inventario_movimiento) from public, anon, authenticated;
+
+-- El control diferido frenaría el lote entero de contabilizar_pendientes: la operación que no movió stock se rechaza al generar su
+-- asiento (P0001) y queda pendiente ella sola, con su motivo.
+create function app.inventario_solo_material(p_org uuid, p_operacion uuid, p_cuentas uuid[]) returns void
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_cod text;
+begin
+  if exists (select 1 from app.inventario_movimiento m where m.org_id = p_org and m.operacion_id = p_operacion) then
+    return;
+  end if;
+  select c.codigo into v_cod from app.cuenta c join app.existencia e on e.org_id = c.org_id and e.cuenta_codigo = c.codigo
+  where c.org_id = p_org and c.id = any (p_cuentas) limit 1;
+  if found then
+    raise exception 'la cuenta % es de inventario: solo la mueven la compra y la venta de artículos', v_cod using errcode = 'P0001';
+  end if;
+end $$;
+revoke execute on function app.inventario_solo_material(uuid, uuid, uuid[]) from public, anon, authenticated;
+
+-- La cuenta de un artículo no puede pasar a ser la de una caja o un banco (guardar_caja, guardar_cuenta_bancaria).
+-- marcar_cuenta_deuda ya la rechaza: la usa la regla del artículo.
+create function app.inventario_cuenta_libre() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (select 1 from app.existencia e where e.org_id = new.org_id and e.cuenta_codigo = new.cuenta_codigo) then
+    raise exception 'la cuenta % es de inventario: no sirve para una caja ni un banco', new.cuenta_codigo using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke execute on function app.inventario_cuenta_libre() from public, anon, authenticated;
+create trigger inventario_cuenta_libre before insert or update of cuenta_codigo on app.caja for each row execute function app.inventario_cuenta_libre();
+
 -- Líneas de un artículo (con existencia): aquí se calcula el costo; el que llegue se ignora. Venta: promedio móvil por valor
 -- (vender todo lo que queda se lleva todo el valor). Compra: entra su importe. Anulación: vuelve lo que salió, o sale lo que entró.
 create function app.inventario_linea() returns trigger
@@ -247,6 +290,25 @@ select pg_temp.parchar('app.operacion_hija_validar()',
 select pg_temp.parchar('app.generar_asiento(app.operacion)',
   'when ''costo'' then round(v_ol.cantidad * v_ol.costo_unitario, 2)',
   'when ''costo'' then coalesce(v_ol.costo, round(v_ol.cantidad * v_ol.costo_unitario, 2))');
+select pg_temp.parchar('app.generar_asiento(app.operacion)',
+  'return app.revertir_asiento(v_orig, p_o.fecha, v_glosa, p_o.id);',
+  'perform app.inventario_solo_material(v_org, p_o.id, (select array_agg(l.cuenta_id) from app.asiento_linea l where l.org_id = v_org and l.asiento_id = v_orig));
+    return app.revertir_asiento(v_orig, p_o.fecha, v_glosa, p_o.id);');
+select pg_temp.parchar('app.generar_asiento(app.operacion)',
+  'select coalesce(array_agg(c.id), ''{}'') into v_cajas',
+  'perform app.inventario_solo_material(v_org, p_o.id, (select array_agg((x ->> ''cuenta_id'')::uuid) from unnest(v_res) x));
+
+  select coalesce(array_agg(c.id), ''{}'') into v_cajas');
+-- El precio de venta de un material se puede cambiar el mismo día que se compró: la compra no usa la tarifa.
+select pg_temp.parchar('public.guardar_tarifa(text, date, numeric, boolean, jsonb)',
+  'where l.org_id = v_org and l.concepto_id = v_k.id and o.revierte_a is null',
+  'where l.org_id = v_org and l.concepto_id = v_k.id and o.revierte_a is null and (v_k.naturaleza <> ''material'' or o.sentido = ''entrada'')');
+-- Anular varias ventas: las existencias por id (el orden de la compra al crédito) y después de las series, como en la venta.
+select pg_temp.parchar('public.anular_recibos(uuid[], text)',
+  'order by s.codigo for update;',
+  'order by s.codigo for update;
+  perform 1 from app.existencia e where e.org_id = v_org and e.id in (
+    select m.existencia_id from app.inventario_movimiento m where m.org_id = v_org and m.operacion_id = any (v_ids)) order by e.id for update;');
 -- Anular una compra al crédito: las existencias se bloquean antes que la serie AS, como en la venta.
 select pg_temp.parchar('public.anular_asiento_obligacion(uuid, text)',
   'v_rev := app.revertir_asiento(p_asiento_id, v_hoy',
@@ -298,10 +360,14 @@ begin
         raise exception 'indica cuánto costó cada artículo (mayor que cero)' using errcode = 'P0001';
       end if;
     end if;
-    select e.id, k.codigo, k.nombre into v_e from app.existencia e join app.concepto k on k.org_id = e.org_id and k.id = e.concepto_id
+    select e.id, k.codigo, k.nombre, k.activo into v_e from app.existencia e join app.concepto k on k.org_id = e.org_id and k.id = e.concepto_id
     where e.org_id = p_org and k.codigo = v_l ->> 'articulo';
     if not found then
       raise exception 'artículo % no encontrado', v_l ->> 'articulo' using errcode = 'P0002';
+    end if;
+    -- La venta lo revisa aparte, con su propio mensaje y según el rol.
+    if p_con_importe and not v_e.activo then
+      raise exception '% está inactivo: no se compra ni recibe existencia', v_e.nombre using errcode = 'P0001', hint = 'recargar';
     end if;
     v_res := v_res || jsonb_build_object('existencia_id', v_e.id, 'concepto', v_e.codigo, 'nombre', v_e.nombre, 'cantidad', v_cant, 'importe', v_imp);
   end loop;
@@ -421,8 +487,11 @@ begin
      or exists (select 1 from app.cuenta_deuda d where d.org_id = v_org and d.cuenta_codigo = v_inv) then
     raise exception 'la cuenta % es de una caja o de deudas: el inventario necesita la suya', v_inv using errcode = 'P0001';
   end if;
-  if not exists (select 1 from app.existencia e where e.org_id = v_org and e.cuenta_codigo = v_inv) and app.cuenta_con_lineas(v_org, v_inv) then
-    raise exception 'la cuenta % ya tiene movimientos en el libro: el inventario necesita una cuenta sin usar', v_inv using errcode = 'P0001';
+  -- Con artículos, el saldo ya es el valor de sus existencias.
+  if not exists (select 1 from app.existencia e where e.org_id = v_org and e.cuenta_codigo = v_inv)
+     and (select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
+          where l.org_id = v_org and c.codigo = v_inv) <> 0 then
+    raise exception 'la cuenta % tiene saldo en el libro: el inventario necesita una cuenta en cero', v_inv using errcode = 'P0001';
   end if;
 
   v_concepto := public.guardar_concepto(v_cod, v_nombre, 'material', 'MV', v_fondo, false, true, false, '{ADM,CON,AUX}', false, true);
@@ -627,7 +696,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- existencia inicial
--- p_datos {articulo, cantidad, valor, cuenta, fondo?}: contra la cuenta que elija Contabilidad. Una vez por artículo y antes de cualquier movimiento.
+-- p_datos {articulo, cantidad, valor, cuenta, fondo?}: contra la cuenta que elija Contabilidad. Antes de cualquier movimiento vivo.
 create function public.cargar_existencia_inicial(p_clave text, p_datos jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -656,7 +725,7 @@ begin
   perform app.exigir_periodo_abierto(v_org, v_hoy);
   perform app.plan_vigente(v_org, v_hoy);
   select * into v_e from app.existencia e where e.org_id = v_org and e.id = (v_l ->> 'existencia_id')::uuid for update;
-  if exists (select 1 from app.inventario_movimiento m where m.org_id = v_org and m.existencia_id = v_e.id) then
+  if exists (select 1 from app.inventario_movimiento m where m.org_id = v_org and m.existencia_id = v_e.id and app.inventario_vivo(m)) then
     raise exception '% ya tiene movimientos: la existencia inicial se carga una sola vez y antes de todo', v_l ->> 'nombre' using errcode = 'P0001';
   end if;
   v_contra := app.obl_contrapartida(v_org, app.obl_texto(p_datos -> 'cuenta', 'la cuenta', 20, true),
@@ -666,6 +735,47 @@ begin
   perform app.inventario_mover(v_e, 'inicial', (v_l ->> 'cantidad')::numeric::int, v_valor, null, null, v_asi);
   insert into app.inventario_envio (org_id, clave, huella, asiento_id, importe) values (v_org, 'inicial:' || p_clave, v_huella, v_asi, v_valor);
   return app.inventario_respuesta(v_org, 'inicial:' || p_clave);
+end $$;
+
+-- Anula una existencia inicial mal cargada, si no hay movimientos vivos posteriores. CON solo la de hoy; ADM cualquiera.
+create function public.anular_existencia_inicial(p_asiento_id uuid, p_motivo text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+  v_hoy date;
+  v_motivo text;
+  v_m app.inventario_movimiento;
+  v_fecha date;
+  v_rev uuid;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  v_motivo := app.obl_texto(to_jsonb(p_motivo), 'el motivo', 300, true);
+  if length(v_motivo) < 5 then
+    raise exception 'el motivo debe explicar la anulación (mínimo 5 caracteres)' using errcode = 'P0001';
+  end if;
+  perform app.bloquear_plan_compartido(v_org);
+  v_hoy := app.hoy(v_org);
+  perform app.exigir_periodo_abierto(v_org, v_hoy);
+  select * into v_m from app.inventario_movimiento m where m.org_id = v_org and m.asiento_id = p_asiento_id and m.clase = 'inicial';
+  if not found then
+    raise exception 'ese asiento no es una existencia inicial' using errcode = 'P0002';
+  end if;
+  -- La existencia antes que la serie AS, como en la venta; después se mira qué pasó mientras se esperaba.
+  perform 1 from app.existencia e where e.org_id = v_org and e.id = v_m.existencia_id for update;
+  if not app.inventario_vivo(v_m) then
+    raise exception 'la existencia inicial ya está anulada' using errcode = 'P0001';
+  end if;
+  select a.fecha into v_fecha from app.asiento a where a.org_id = v_org and a.id = p_asiento_id;
+  if app.rol_actual() = 'CON' and v_fecha <> v_hoy then
+    raise exception 'solo el administrador anula un asiento de otro día' using errcode = '42501';
+  end if;
+  if exists (select 1 from app.inventario_movimiento m where m.org_id = v_org and m.existencia_id = v_m.existencia_id
+             and m.orden > v_m.orden and app.inventario_vivo(m)) then
+    raise exception 'hay compras o ventas posteriores: anúlalas antes que la existencia inicial' using errcode = 'P0001';
+  end if;
+  v_rev := app.revertir_asiento(p_asiento_id, v_hoy, 'Anulación: ' || v_motivo);
+  return jsonb_build_object('asiento_id', v_rev, 'revierte_a', p_asiento_id);
 end $$;
 
 -- ---------------------------------------------------------------- lecturas
@@ -750,7 +860,7 @@ end $$;
 -- Movimientos de un artículo, el último primero. anulable_como: 'recibo' (con su operación) o 'deuda' (compra al crédito).
 create function public.inventario_movimientos(p_articulo text) returns table (
   fecha date, hora text, clase text, referencia text, cantidad int, valor numeric, saldo_cantidad int, saldo_valor numeric,
-  operacion_id uuid, obligacion_id uuid, anulable_como text)
+  operacion_id uuid, obligacion_id uuid, anulable_como text, respaldo text, asiento_id uuid, asiento_numero bigint)
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
@@ -763,10 +873,12 @@ begin
   select coalesce(o.fecha, a.fecha), to_char(m.created_at at time zone g.zona_horaria, 'HH24:MI'), m.clase,
          case when o.id is not null then app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy) else coalesce(d.codigo, 'asiento ' || a.numero) end,
          m.cantidad, m.valor, m.saldo_cantidad, m.saldo_valor, m.operacion_id, d.id,
-         case when m.clase in ('venta', 'compra') and m.operacion_id is not null
-                   and not exists (select 1 from app.operacion x where x.org_id = o.org_id and x.revierte_a = o.id) then 'recibo'
-              when m.clase = 'compra' and m.asiento_id is not null
-                   and not exists (select 1 from app.asiento x where x.org_id = a.org_id and x.revierte_a = a.id) then 'deuda' end
+         case when not app.inventario_vivo(m) then null
+              when m.operacion_id is not null then 'recibo'
+              when m.clase = 'compra' then 'deuda'
+              when not exists (select 1 from app.inventario_movimiento x where x.org_id = m.org_id and x.existencia_id = m.existencia_id
+                               and x.orden > m.orden and app.inventario_vivo(x)) then 'inicial' end,
+         case when m.clase = 'compra' then coalesce(o.numero_externo, d.respaldo) end, m.asiento_id, a.numero
   from app.inventario_movimiento m
   join app.existencia e on e.org_id = m.org_id and e.id = m.existencia_id
   join app.concepto k on k.org_id = e.org_id and k.id = e.concepto_id
@@ -781,8 +893,8 @@ begin
 end $$;
 
 revoke execute on function public.crear_articulo(jsonb), public.vender(text, jsonb), public.comprar_articulos(text, jsonb),
-  public.cargar_existencia_inicial(text, jsonb), public.inventario_consultar(text, text), public.articulos_en_venta(), public.materiales(),
+  public.cargar_existencia_inicial(text, jsonb), public.anular_existencia_inicial(uuid, text), public.inventario_consultar(text, text), public.articulos_en_venta(), public.materiales(),
   public.inventario_movimientos(text), public.ventas_de_hoy() from public, anon;
 grant execute on function public.crear_articulo(jsonb), public.vender(text, jsonb), public.comprar_articulos(text, jsonb),
-  public.cargar_existencia_inicial(text, jsonb), public.inventario_consultar(text, text), public.articulos_en_venta(), public.materiales(),
+  public.cargar_existencia_inicial(text, jsonb), public.anular_existencia_inicial(uuid, text), public.inventario_consultar(text, text), public.articulos_en_venta(), public.materiales(),
   public.inventario_movimientos(text), public.ventas_de_hoy() to authenticated;
