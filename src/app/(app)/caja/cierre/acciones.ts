@@ -2,6 +2,7 @@
 
 import { crearCliente } from "@/lib/supabase/server";
 import { exigirRol } from "@/lib/sesion";
+import { LECTURA } from "@/lib/menu";
 import { mensajeDeError, MENSAJE_GENERICO } from "@/lib/errores";
 import { fechaReal } from "@/lib/fechas";
 import { UUID } from "@/lib/socios-entrada";
@@ -34,7 +35,7 @@ async function ejecutar(roles: Rol[], nombre: string | null, args: Record<string
 const mala = async (): Promise<RespuestaCierre> => ({ definitiva: true, error: MENSAJE_GENERICO });
 
 export async function leerCierre() {
-  return ejecutar(["CON", "ADM"], null);
+  return ejecutar(LECTURA, null);
 }
 export async function hacerPrecierre(clave: string, fecha: string) {
   if (!UUID.test(clave) || !fechaReal(fecha)) return mala();

@@ -38,7 +38,7 @@ export async function consultarTraspaso(clave: string): Promise<RespuestaConsult
   const { data, error } = await (await crearCliente()).rpc("traspaso_por_clave", { p_clave: clave });
   if (error) {
     const c = error.code ?? "";
-    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    if (esSesion(c)) return { ok: false, motivo: "sesion" };
     console.error(`traspaso_por_clave: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }

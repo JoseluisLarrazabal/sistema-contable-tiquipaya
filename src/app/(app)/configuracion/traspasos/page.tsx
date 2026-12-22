@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { escribe, type Rol } from "@/lib/menu";
 import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
@@ -70,7 +71,7 @@ async function Traspasos(rol: Rol) {
       <div className="caja">
         <h2 className="sec">Cierre del día: a qué banco pasa cada caja</h2>
         <p className="hint">Al cerrar el día, el efectivo contado pasa solo a este banco. Sin destino, se queda en la caja.</p>
-        <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
+        {edita ? <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
           {cierre.cajas.map((k) => (
             <div key={k.codigo} className="field"><label htmlFor={`destino-${k.codigo}`}>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</label>
               <select key={k.destino ?? ""} id={`destino-${k.codigo}`} name={`destino-${k.codigo}`} className="input" defaultValue={k.destino ?? ""}>
@@ -83,18 +84,24 @@ async function Traspasos(rol: Rol) {
               <option value="domingo">Domingo (el día siguiente)</option>
               <option value="lunes">Lunes</option>
             </select></div>
-        </FormAccion>
+        </FormAccion> : <dl className="lines">
+          {cierre.cajas.map((k) => (
+            <Fragment key={k.codigo}><dt>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</dt>
+              <dd>{cierre.bancos.find((b) => b.codigo === k.destino)?.nombre ?? "Se queda en la caja"}</dd></Fragment>
+          ))}
+          <dt>Fecha del pase de un cierre de sábado</dt><dd>{cierre.salta_domingo ? "Lunes" : "Domingo"}</dd>
+        </dl>}
       </div>
       <div className="caja">
         <h2 className="sec">Cuentas del ajuste de arqueo</h2>
         <p className="hint">Dónde queda un faltante o un sobrante que Administración autoriza a regularizar.</p>
         <p>Faltantes: <b className="num">{cierre.faltante}</b> {nombre(cierre.faltante) ?? "(no está activa en el plan)"}. Sobrantes: <b className="num">{cierre.sobrante}</b> {nombre(cierre.sobrante) ?? "(no está activa en el plan)"}.</p>
-        <details className="acc"><summary>Cambiar las cuentas</summary>
+        {edita && <details className="acc"><summary>Cambiar las cuentas</summary>
           <FormAccion accion={guardarCuentasArqueo} boton="Guardar cuentas del ajuste">
             <SelectorCuenta name="faltante" etiqueta="Cuenta de faltantes" cuentas={deAjuste} inicial={cierre.faltante} />
             <SelectorCuenta name="sobrante" etiqueta="Cuenta de sobrantes" cuentas={deAjuste} inicial={cierre.sobrante} />
           </FormAccion>
-        </details>
+        </details>}
       </div>
       <p className="hint">Las cuentas de banco se crean en <Link href="/configuracion/cajas" className="enlace">Cajas</Link> y la tasa del día en <Link href="/configuracion/cambio" className="enlace">Tipo de cambio</Link>.</p>
     </>
