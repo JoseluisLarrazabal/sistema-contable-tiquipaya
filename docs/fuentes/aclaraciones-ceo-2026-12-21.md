@@ -33,6 +33,8 @@ Después del arqueo del día se crea automáticamente el asiento que pasa el din
 
 **Flujo que envió a las 20:17:** 1) precierre diario: se bloquean las operaciones ordinarias y se congela el saldo; 2) arqueo contra el saldo congelado; 3) regularización de diferencias con asientos de ajuste autorizados, sin modificar los registros originales; 4) cierre definitivo: se bloquea el día y se conserva el historial. Ejemplo: sistema 10.000, contado 9.980, faltante 20. Si se corrige el arqueo se conservan el conteo original, la corrección, el motivo, la fecha y el usuario.
 
+**Aprobó las cuatro reglas propuestas** (por medio del CTO, 21-dic): Contabilidad prepara el ajuste y Administración lo autoriza, y son dos personas distintas; el importe sale del arqueo; se puede cerrar el día con el faltante en investigación; después del cierre definitivo el día no se reabre y los errores se corrigen con una anulación en otro día, solo de Administración.
+
 ### Devengado y dos calendarios (CEO, 21-dic, lo último que envió)
 
 - Los ingresos y gastos se registran en la gestión en que se generan, no en la que se cobran o pagan.

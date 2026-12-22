@@ -6,6 +6,7 @@
 | Origen | Contadora, por Anett, 21-dic: «después de hacer el arqueo del día se crea un asiento contable de manera automática para pasar a la cuenta de banco e inician el saldo con 0,00». El CEO dijo lo mismo ese día: todo el efectivo va al banco a la mañana siguiente y la caja empieza en cero |
 | Orden | CEO, 21-dic, 20:13: «tiene que ser posible cerrar día», después se hace el arqueo, y «luego de validar el arqueo, el asiento automático de caja como primer asiento del día siguiente» |
 | Flujo | CEO, 21-dic, 20:17: precierre diario, arqueo, regularización de diferencias y cierre definitivo, con un ejemplo de faltante de Bs 20 |
+| Aprobado | CEO, 21-dic, por medio del CTO, las cuatro reglas: ajuste preparado por Contabilidad y autorizado por Administración, dos personas distintas (10); importe tomado del arqueo (8); se puede cerrar con el faltante en investigación (11); el día no se reabre después del cierre definitivo (12) |
 | Reemplaza | «No se implementa un traslado incondicional» (17-dic) y la decisión 6 de [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md) en lo que toca al ahorro |
 | Rama | `feat/cierre-a-banco`, cuando se libere una de las tres activas |
 | Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic) |
@@ -66,7 +67,6 @@ Saldo al precierre 10.000, contado 9.980, faltante 20. Con el ajuste autorizado:
 - El faltante, ¿es siempre gasto del sindicato (`6410101`) o se le cobra a quien manejaba la caja (cuenta por cobrar)? Sin respuesta: gasto, autorizado por ADM.
 - ¿Se registra el número de la boleta cuando se hace el depósito?
 - Después del sábado, ¿el asiento lleva fecha del domingo o del lunes? Sin respuesta: el día calendario siguiente.
-- ¿Quién autoriza el ajuste? Sin respuesta: Administración, distinta de quien lo prepara.
 
 ## Verificación
 
