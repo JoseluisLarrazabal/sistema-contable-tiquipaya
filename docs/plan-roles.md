@@ -30,6 +30,8 @@ Cada persona con su propio usuario.
 6. Pantalla: `menuPara` y `exigirRol` por rol. Con FIS, las pantallas se ven sin botones de acción; la base rechaza igual.
 7. Alta de usuarios: el selector muestra los seis roles con una línea que explica cada uno.
 
+8. **Estados financieros:** CON ve los preliminares en pantalla; emitirlos y exportarlos es solo de ADM ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)). Se construye con ellos, no en esta rama.
+
 ## Por confirmar
 
 - Ajuste de arqueo: el CEO aprobó dos personas distintas, pero en el sindicato solo la contadora puede autorizar. Hoy autoriza ADM (QUIVO).

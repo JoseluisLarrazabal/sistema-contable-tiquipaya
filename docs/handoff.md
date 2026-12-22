@@ -20,6 +20,8 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 2. **Asiento manual y cierre de mes** (`feat/asiento-manual`, [`plan-asiento-manual.md`](plan-asiento-manual.md)), después del cierre: agregar a `concurrencia_asientos.sh` los casos contra `cerrar_dia` y `precierre_dia`, e impedir cerrar un mes con un día en precierre. `ci.yml` choca con el cierre.
 3. **Roles y accesos** ([`plan-roles.md`](plan-roles.md), SIS-158) con el ahorro para la auxiliar (SIS-153): hace falta para crear los usuarios reales. Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147, migración `20270108…` o posterior).
 
+4. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic).
+
 **Antes del 28-dic, según lo que responda la contadora en SIS-159:** desde cuántas hojas compradas vale el mínimo de 48 (hoy basta una; con ninguna son 52), si las semanas pagadas tarde cuentan para el Canastón (hoy sí) y el precio semanal de la volqueta (sin él no se le puede cobrar). Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclaraciones-ceo-2026-12-21.md). Las semanas ya transcurridas se cobran con el concepto y la tarifa de nivelación: si no están configurados, no se cobran.
 
 **Antes de la primera operación real:** activar el plan de cuentas y marcar las cuentas de deudas (en el modelo, `1120602`, préstamos a afiliados, entre otras). Una cuenta que ya tiene líneas en el libro no se puede marcar nunca.
@@ -55,7 +57,9 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 | Qué | Quién | Hasta | Si no llega |
 |---|---|---|---|
 | **Lista única de preguntas: SIS-159** (regla de 48, Canastón, feriados, hojas de 2027 cobradas en diciembre, volqueta, dólares, entre otras) | Contadora y CEO, por Anett | 22-dic | Queda como está construido. La regla de 48 y el precio de la volqueta, antes del 28-dic |
-| Quién aprueba el ajuste de caja: la contadora sola, o la contadora prepara y QUIVO aprueba | CEO | 22-dic | Vale lo segundo |
+| Quién aprueba el ajuste de caja: la contadora sola, o la contadora prepara y QUIVO aprueba | CEO | 22-dic | Vale lo segundo. Anett anotó lo primero en SIS-145 como decisión del CEO; falta que el CTO lo confirme |
+| **Notas de Anett del 22-dic que chocan con lo decidido:** volqueta a Bs 50 anuales (SIS-141) y hojas de 2027 como anticipo (SIS-136). Se le pidió quién lo dijo | Anett y CTO | 22-dic | Prevalece lo del CEO: volqueta por semana e ingreso de 2026 |
+| Ajustes de cierre que usa el sindicato y auditor externo (SIS-167) | Contadora, por Anett | 23-dic | El ajuste por inflación y el de UFV, apagados |
 | DEC-24, 25, 27, 28, 04, 07, 08 y 17 | Contadora, por Anett | 22-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
 | Impresoras (térmica de 8 cm y hojas) | Contadora, por Anett | 22-dic | |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |

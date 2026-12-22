@@ -24,7 +24,7 @@ Decisión del CTO, 21-dic por la noche: «nada queda planificado para enero, tod
 | 5 | Estados financieros e informe a las bases | EF-10, EF-01, EF-02, EF-07, EF-08, CC-02 |
 | 6 | Cartera, ficha del socio, aportes, conciliaciones | CXC-03/04, CXP-03/04, SOC-01/02, APO-01, CONC-01, BAN-02 a 05, KAR-04 |
 | 7 | Inventario valorizado y moneda extranjera | INV-02/03, FX-02, EXT-01 a 04 |
-| 8 | Cierre de gestión, activos y resto de estados financieros | CTB-05, ACT-01 a 03, EF-03 a 06 |
+| 8 | Cierre de gestión, activos y resto de estados financieros | CTB-09, CTB-05, EF-32, ACT-01 a 03, EF-03 a 06 ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
 | 9 | Planillas y lo demás | PLA-01 a 03, CTB-07, COM-02, BEN-01, DASH-01, SEG-01, SEG-02, SEG-04 |
 | 10 | Pruebas y entrega | QA-01 a 04, IMP-01, IMP-02, CAP-01. QA-01, QA-03, IMP-01 y CAP-01 conservan su fecha (26 y 27) |
 

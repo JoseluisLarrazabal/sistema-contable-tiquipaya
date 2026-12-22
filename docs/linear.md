@@ -176,6 +176,9 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | QA-06 | SIS-157 |
 | ROL-04 | SIS-158 |
 | DEC-34 | SIS-159 |
+| DEC-35 | SIS-167 |
+| CTB-09 | SIS-168 |
+| EF-32 | SIS-169 |
 
 Los de SIS-143 a SIS-157 salen de lo que pidió Anett el 21-dic: [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). Todos están asignados a Anett.
 

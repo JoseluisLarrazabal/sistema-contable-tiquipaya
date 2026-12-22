@@ -82,10 +82,27 @@ Se le mandaron al CEO y a Anett sus respuestas lado a lado. Prevalece la del CEO
 | Banco | Hay una sola cuenta; todo pasa a esa. Tiene que poder configurarse, por si abren otras | Ya es así: cada caja tiene su banco de destino en Configuración. Lo podrá cambiar la contadora |
 | Feriados | De acuerdo hasta consultarlo. Dentro del día se podría «modificar o borrar» el asiento automático | La contadora **anula** el pase ese mismo día: el dinero vuelve a la caja y queda el rastro. No se borra |
 
+| Contable y operativo (22:31) | El dinero entra contablemente a caja y operativamente va a un proyecto o a la Bolsa Común | Es la diferencia entre cuenta y fondo. Ya está en el diseño |
+| Estados financieros (22:42) | Solo el superadministrador genera los revisados, listos para exportar. La contadora cierra el año y ve los preliminares, solo en el sistema y sin validar por el auditor externo. «Por fines estratégicos» | [`../plan-cierre-gestion.md`](../plan-cierre-gestion.md) (EF-32) |
+| Cierre de año (22:46) | Envió tres imágenes: ciclo de seis pasos, tipos de ajuste, uso de la UFV y un apartado «Ajustes y cierre de gestión» | [`../plan-cierre-gestion.md`](../plan-cierre-gestion.md) (CTB-09) |
+
 **Lo consulta con la contadora el 22-dic** (SIS-141). No se cambia nada hasta la respuesta:
 
 - Si las semanas pagadas atrasadas cuentan para el Canastón. Hoy las del año en curso suman para las 48.
 - Cuántas hojas hay que haber comprado en el año para completar solo hasta 48. Hoy basta una; con ninguna son 52. **Hace falta antes del 28-dic:** ese día se empieza a cobrar la nivelación de 2026 y el recibo no se edita.
+
+## Lo que Anett anotó en Linear en la madrugada del 22-dic
+
+Cerró varias consultas. Coincide con lo decidido, salvo esto. **No se cambia nada hasta que el CTO lo resuelva:** lo del CEO prevalece y sus notas no dicen quién dio el dato ni cuándo.
+
+| Tema | Lo que anotó | Lo decidido y construido |
+|---|---|---|
+| Volqueta (SIS-141) | Bs 50 **anuales**, un solo cobro en diciembre | Paga por semana, como todos (CTO, 21-dic). Si se carga 50 como precio semanal, se cobrarían Bs 2.600 al año |
+| Hojas de 2027 cobradas del 28 al 31 de diciembre (SIS-136) | **Anticipo**, no ingreso de 2026 | Ingreso de 2026 (CEO, 21-dic) |
+| Ajuste de caja (SIS-145) | Lo autoriza **solo la contadora**; QUIVO no | Prepara la contadora y autoriza QUIVO. Era una pregunta abierta al CEO |
+| Caja por persona (SIS-142, SIS-161) | Cada responsable cuenta su caja y la entrega con constancia firmada | Una caja compartida por moneda |
+
+Nuevo y sin choque: medio Canastón con 27 hojas para el vehículo nuevo y la segunda herramienta (SIS-113), avisos de fechas límite y ahorro fuera de plazo con autorización (SIS-152, SIS-164), Bolsa Común (SIS-154, SIS-166), número de boleta del depósito (SIS-162) y anulación parcial del recibo único (SIS-163).
 
 ## Preguntas que quedan para la contadora (22-dic)
 
