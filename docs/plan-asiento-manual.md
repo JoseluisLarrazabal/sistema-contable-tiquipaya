@@ -17,15 +17,17 @@ Migración `20270107100000_asiento_manual.sql`. Pantallas `/contabilidad/asiento
 
 **Asiento manual**
 
-1. Solo CON registra. ADM consulta y anula. CON anula solo lo fechado hoy.
+1. CON y ADM registran y consultan (CEO, 21-dic). Anular: CON solo lo fechado hoy; ADM cualquiera.
 2. Fecha, glosa, respaldo y dos o más líneas: cuenta, debe o haber, fondo si es ingreso o gasto, persona si la cuenta la exige. No se guarda si no cuadra.
-3. No entra ninguna cuenta de caja ni de banco, sin excepción, tampoco en dólares (el dinero se mueve con recibo o traspaso, para que caja y mayor coincidan). Tampoco las de deudas (se mueven desde `/cuentas`) ni las de ahorro.
+3. No entra ninguna cuenta de caja ni de banco, sin excepción, tampoco en dólares (el dinero se mueve con recibo o traspaso, para que caja y mayor coincidan). Cuenta como de caja o banco la configurada y también toda la del rubro «Disponibilidades», aunque todavía no se haya dado de alta, incluida 1110501 (efectivo en tránsito), sin excepción. Tampoco entran las de deudas (se mueven desde `/cuentas`) ni las de ahorro.
 4. En una cuenta en dólares el tipo de cambio es el registrado para la fecha del asiento. La pantalla lo muestra y no se escribe; sin tasa de ese día se rechaza y enlaza a Configuración.
 5. Solo en un mes abierto y sin fecha futura.
 6. No se edita ni se borra: se anula con un asiento inverso y motivo. Queda en la bitácora.
 7. Clave de reintento. Si la sesión vence al registrar, lo escrito se conserva y se recupera al volver a entrar con la misma cuenta (también en Cuentas).
 
 La diferencia de cambio al cierre (cajas, ahorro y deudas en dólares) no se hace a mano: queda para FX-02.
+
+**Límite conocido: deudas y ahorro antes de configurarse.** El plan modelo no tiene un dato que distinga sus cuentas (el rubro «Derechos de cobro», «Préstamos por pagar» o «Ahorros, garantías y fondos de terceros» también cubre cuentas que sí llevan asiento manual). Hasta que se marcan como de deuda o se escribe la regla del ahorro, se ofrecen. Si reciben un asiento manual: para el ahorro basta anularlo; una cuenta de deuda ya no se puede marcar, ni anulándolo. **Marcar las cuentas de deuda y configurar el ahorro antes de usar esta pantalla.**
 
 **Cierre de mes**
 
