@@ -1,5 +1,5 @@
 begin;
-select plan(120);
+select plan(124);
 
 -- CTB-03: saldos de apertura (docs/plan-apertura.md). Todo ficticio. Las fechas salen de app.hoy().
 
@@ -9,6 +9,8 @@ insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000e', 'con2-a@test.local'),
+  ('a0000000-0000-0000-0000-0000000000e2', 'ven-a@test.local'),
+  ('a0000000-0000-0000-0000-0000000000e3', 'fis-a@test.local'),
   ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local');
 insert into app.org (id, nombre) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'),
@@ -18,6 +20,8 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'CON'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000000e2', 'VEN'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000000e3', 'FIS'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
 
 create function pg_temp.como(p text) returns void language sql as $$
@@ -259,6 +263,18 @@ select is((select coalesce(sum(ultimo), 0)::int from app.serie where codigo in (
 select is((select count(*)::int from public.v_ahorros), 0, 'no sale en los ahorros de ventanilla');
 select is((select count(*)::int from app.concepto where serie = 'AP' and not activo), 2, 'conceptos propios, inactivos');
 select is((select (x ->> 'queda')::numeric from public.apertura_estado() x), 0::numeric, 'queda por cuadrar 0');
+
+-- El delegado y la fiscalización ven las cargas (por la función y por RLS) y no registran.
+grant execute on function pg_temp.como(text) to authenticated;
+set local role authenticated;
+select pg_temp.como('a0000000-0000-0000-0000-0000000000e2');
+select is((select count(*)::int from app.apertura), 1, 'VEN lee la carga');
+select throws_ok($$select public.registrar_apertura('v', '{}')$$, '42501', null, 'VEN no registra');
+select pg_temp.como('a0000000-0000-0000-0000-0000000000e3');
+select is((select jsonb_array_length(public.apertura_estado() -> 'cargas')), 1, 'FIS ve las cargas');
+select is((select count(*)::int from app.apertura), 1, 'y la lee por RLS');
+reset role;
+select pg_temp.con();
 
 -- ============================================================ clave de reintento
 select is(pg_temp.reg('uno', pg_temp.completo()) ->> 'id', pg_temp.id('uno')::text, 'repetir la clave devuelve la misma carga');

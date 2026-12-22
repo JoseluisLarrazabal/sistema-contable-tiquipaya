@@ -39,9 +39,9 @@ create table app.apertura_anulacion (
 alter table app.apertura enable row level security;
 alter table app.apertura_anulacion enable row level security;
 create policy apertura_select on app.apertura for select to authenticated
-  using (org_id = (select app.org_actual()) and (select app.rol_actual()) in ('ADM', 'CON'));
+  using (org_id = (select app.org_actual()) and (select app.rol_actual()) in ('ADM', 'CON', 'VEN', 'FIS'));
 create policy apertura_anulacion_select on app.apertura_anulacion for select to authenticated
-  using (org_id = (select app.org_actual()) and (select app.rol_actual()) in ('ADM', 'CON'));
+  using (org_id = (select app.org_actual()) and (select app.rol_actual()) in ('ADM', 'CON', 'VEN', 'FIS'));
 revoke all on app.apertura, app.apertura_anulacion from public, anon, authenticated;
 grant select on app.apertura, app.apertura_anulacion to authenticated;
 
@@ -643,7 +643,7 @@ declare
   v_plan uuid;
   v_puente text;
 begin
-  perform app.exigir_rol('ADM', 'CON');
+  perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
   v_hoy := app.hoy(v_org);
   select p.id into v_plan from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde <= v_hoy order by p.vigente_desde desc limit 1;
   select a.puente_codigo into v_puente from app.apertura a

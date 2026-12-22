@@ -8,6 +8,7 @@ import { Icono } from "@/components/icono";
 import { MAX_BYTES, MAX_FILAS } from "@/lib/apertura-csv";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
+import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import {
   anularApertura, consultarApertura, registrarApertura, releerEstado, revisarApertura,
@@ -22,7 +23,7 @@ const bs = (n: number) => formatearBs(aCentavos(Math.abs(n)));
 const lado = (queda: number) => (queda > 0 ? "del haber (deudas por pagar, ahorros, patrimonio)" : "del debe (caja, bancos, deudas por cobrar, bienes)");
 const llaveDe = (e: EntradaApertura) => JSON.stringify([e.fecha, e.puente, e.csv]);
 
-export function Apertura({ usuario, inicial }: { usuario: string; inicial: EstadoApertura | null }) {
+export function Apertura({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: EstadoApertura | null }) {
   const [estado, setEstado] = useState(inicial);
   const [alDia, setAlDia] = useState(inicial !== null); // false = la última lectura falló
   const [anular, setAnular] = useState<Asiento | null>(null);
@@ -108,8 +109,8 @@ export function Apertura({ usuario, inicial }: { usuario: string; inicial: Estad
       )}
 
       {!estado.plan ? (
-        <p className="cfg-alerta">No hay un plan de cuentas activo: sin él no se pueden cargar saldos. <Link href="/configuracion/plan">Activar el plan de cuentas</Link></p>
-      ) : doc ? (
+        <p className="cfg-alerta">No hay un plan de cuentas activo: sin él no se pueden cargar saldos. <Link href="/configuracion/plan">{soloMira(rol) ? "Ver el plan de cuentas" : "Activar el plan de cuentas"}</Link></p>
+      ) : soloMira(rol) ? null : doc ? (
         <div className="frm">
           <div className="ok-band" role="status"><Icono nombre="check" /><h2>{doc.anulado ? "Esa carga ya está anulada" : `Saldos registrados: ${doc.filas} filas`}</h2></div>
           <p><button type="button" className="btn" onClick={envio.nuevo}>Cargar otro archivo</button></p>
@@ -208,7 +209,7 @@ export function Apertura({ usuario, inicial }: { usuario: string; inicial: Estad
           <div className="recent" role="region" aria-label="Cargas anteriores" tabIndex={0}>
             <table className="rep-tbl">
               <thead><tr><th scope="col">Saldos al</th><th scope="col" className="num">Filas</th><th scope="col" className="num">Debe Bs</th><th scope="col" className="num">Haber Bs</th><th scope="col">Registró</th><th scope="col">Estado</th></tr></thead>
-              <tbody>{estado.cargas.map((c) => <FilaCarga key={c.id} c={c} alAnular={() => setAnular({ id: c.id, numero: null, fecha: c.fecha })} />)}</tbody>
+              <tbody>{estado.cargas.map((c) => <FilaCarga key={c.id} c={c} puedeAnular={escribe(rol)} alAnular={() => setAnular({ id: c.id, numero: null, fecha: c.fecha })} />)}</tbody>
             </table>
           </div>
         )}
@@ -225,7 +226,7 @@ export function Apertura({ usuario, inicial }: { usuario: string; inicial: Estad
   );
 }
 
-function FilaCarga({ c, alAnular }: { c: Carga; alAnular: () => void }) {
+function FilaCarga({ c, puedeAnular, alAnular }: { c: Carga; puedeAnular: boolean; alAnular: () => void }) {
   return (
     <tr className={c.anulada ? "void" : undefined}>
       <td className="mono">{formatearFecha(c.fecha)}</td>
@@ -236,7 +237,7 @@ function FilaCarga({ c, alAnular }: { c: Carga; alAnular: () => void }) {
       <td className="ape-estado">
         {c.anulada
           ? <><span className="tag-void">Anulada</span> el {formatearFecha(c.anulada.fecha)}: {c.anulada.motivo}</>
-          : <button type="button" className="enlace enlace-peligro" aria-label={`Anular la carga del ${formatearFecha(c.fecha)} de ${c.filas} filas`} onClick={alAnular}>Anular</button>}
+          : !puedeAnular ? "Vigente" : <button type="button" className="enlace enlace-peligro" aria-label={`Anular la carga del ${formatearFecha(c.fecha)} de ${c.filas} filas`} onClick={alAnular}>Anular</button>}
       </td>
     </tr>
   );

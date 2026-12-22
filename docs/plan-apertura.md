@@ -69,6 +69,8 @@ Migración `20270110100000_apertura.sql`, pantalla `/contabilidad/apertura`, pru
 - Las cargas de caja salen en «Otras entradas» del reporte de ingresos; el banco no aparece porque ese reporte solo cubre las cajas de ingresos.
 - Las operaciones de la carga se arman directo, sin regla contable para los conceptos `AP-*`.
 
+**Roles (ROL-04, ya en `main`):** ADM y CON registran y anulan; VEN y FIS ven la pantalla en solo lectura (cargas y lo que queda por cuadrar, por `apertura_estado` y RLS), sin formulario ni plantilla ni anular; AUX y SEC, nada. Las 5 funciones están en la matriz de `124_roles_matriz.test.sql`.
+
 **Funciones existentes tocadas** (reemplazo puntual de texto, con error si el texto no está): `app.operacion_hija_validar` y `app.operacion_tesoreria`. Además, `operacion_origen_check` admite `apertura` y hay triggers nuevos en `app.operacion`, `app.asiento` y `app.concepto`.
 
 **Por confirmar con la contadora:** si el ahorro histórico está hoy en el banco y no en efectivo, y qué se hace con el ahorro de quien ya no es socio.

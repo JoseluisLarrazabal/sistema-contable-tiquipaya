@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { leerApertura, MAX_BYTES } from "@/lib/apertura-csv";
 import { esSesion, fallaDeRpc } from "@/lib/envio-servidor";
 import { fechaReal, hoyIso } from "@/lib/fechas";
+import { ESCRIBE, escribe, LECTURA } from "@/lib/menu";
 import { validarMotivo } from "@/lib/obligaciones-entrada";
 import { obtenerContexto } from "@/lib/sesion";
 import { UUID } from "@/lib/socios-entrada";
@@ -28,7 +29,7 @@ async function rol() {
   const ctx = await obtenerContexto();
   return ctx.tipo === "ok" ? ctx.rol : null;
 }
-const autorizado = async () => ["CON", "ADM"].includes((await rol()) ?? "");
+const autorizado = async (roles = ESCRIBE) => roles.includes((await rol()) ?? "AUX"); // sin sesión cuenta como sin permiso
 
 function preparar(e: EntradaApertura): { ok: true; datos: object } | { ok: false; campo: string; errores: string[] } {
   const mal = (campo: string, ...errores: string[]) => ({ ok: false as const, campo, errores });
@@ -56,7 +57,7 @@ export async function revisarApertura(entrada: EntradaApertura): Promise<{ ok: t
 
 export async function registrarApertura(clave: string, entrada: EntradaApertura): Promise<RespuestaDoc<DocApertura>> {
   const r = await rol();
-  if (r !== "CON" && r !== "ADM") return { ok: false, motivo: r ? "permiso" : "sesion", mensaje: r ? "Tu cuenta ya no tiene permiso para registrar saldos." : undefined };
+  if (!r || !escribe(r)) return { ok: false, motivo: r ? "permiso" : "sesion", mensaje: r ? "Tu cuenta ya no tiene permiso para registrar saldos." : undefined };
   if (typeof clave !== "string" || !UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   const v = preparar(entrada);
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.errores[0], campo: v.campo };
@@ -84,7 +85,7 @@ export async function consultarApertura(clave: string): Promise<RespuestaConsult
 }
 
 export async function releerEstado(): Promise<{ ok: true; estado: EstadoApertura } | { ok: false }> {
-  if (!(await autorizado())) return { ok: false };
+  if (!(await autorizado(LECTURA))) return { ok: false };
   const { data, error } = await (await crearCliente()).rpc("apertura_estado");
   if (error) {
     console.error(`apertura_estado: ${error.code ?? ""} ${error.message}`);
