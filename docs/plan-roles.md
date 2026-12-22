@@ -81,7 +81,7 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 ## Verificación
 
 - pgTAP 124: matriz de los seis roles y sin membresía contra todas las RPC públicas, lectura por RLS y vistas, otra organización, ahorro de AUX y SEC, VEN sin ahorro.
-- Mutaciones probadas: FIS con una función que escribe, AUX-por-VEN en el ahorro del cobro, una función sin clasificar, VEN en los roles de un concepto, VEN habilitado sin AUX, SEC o el interruptor viendo a quien no es socio, VEN y FIS sin las deudas, los ingresos de hoy o el cierre, la fila de usuarios visible, VEN con algo que no sea hojas o sin el motivo de la nivelación un ahorro anulado sin marca, CON limitado otra vez a anular lo de hoy, VEN y FIS sin asientos manuales o sin el cierre de mes (función o política) y SEC o VEN imprimiendo según el uso actual del concepto hacen fallar la prueba.
+- Mutaciones probadas: FIS con una función que escribe, AUX-por-VEN en el ahorro del cobro, una función sin clasificar, VEN en los roles de un concepto, VEN habilitado sin AUX, SEC o el interruptor viendo a quien no es socio, VEN y FIS sin las deudas, los ingresos de hoy o el cierre, la fila de usuarios visible, VEN con algo que no sea hojas o sin el motivo de la nivelación, un ahorro anulado sin marca, CON limitado otra vez a anular lo de hoy, VEN y FIS sin asientos manuales o sin el cierre de mes (función o política) y SEC o VEN imprimiendo según el uso actual del concepto hacen fallar la prueba.
 - La segunda migración se corta con un mensaje si el cierre del día (`20270106100000`) o el asiento manual (`20270107100000`) no están aplicados.
 - Navegador: menú de los seis roles a 1366 y 390 px.
-- Pendiente: gate sensible completo, con crítica de un Opus con contexto limpio.
+- Gate sensible completo el 22-dic: crítica de un Opus con contexto limpio (apto en permisos), `/code-review high` y, sobre la última vuelta, `medium` sin hallazgos.
