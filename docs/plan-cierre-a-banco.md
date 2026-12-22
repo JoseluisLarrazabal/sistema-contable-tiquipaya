@@ -98,8 +98,8 @@ Donde esta sección difiera del diseño de arriba, manda esta. Cambios del 21-di
 - Barrera: un trigger `operacion_cierre` sobre `app.operacion`, por donde pasan todos los caminos. Candado `cierre:<org>`: compartido en las operaciones (dentro de `bloquear_plan_compartido`), exclusivo en precierre, reapertura, cierre y cambio de destino. Orden: cierre, plan, periodo, cajas por id, serie.
 - **Permisos:** CON y ADM hacen precierre, cuentan, cierran, reabren (con motivo), fijan el banco de cada caja, las cuentas del ajuste y la fecha del pase. AUX no ve nada del cierre; solo lee el rechazo, que dice que lo reabre Contabilidad. Reemplaza al punto 4 («solo ADM reabre»).
 - **Ajuste:** lo prepara CON o ADM y lo autoriza ADM, persona distinta. Está consultado al CEO. Quién autoriza, y por tanto quién anula un ajuste, vive en `app.puede_autorizar_ajuste()`; en la pantalla hay textos que nombran a Administración. Consecuencia mientras no cambie: la contadora prepara, pero solo QUIVO puede autorizar.
-- **Ajuste anulado:** su diferencia vuelve a «sin regularizar» hasta contar otra vez; con el conteo nuevo se rehace.
-- **Diferencia ya corregida:** si después de un conteo (o con fecha posterior al día que se cierra) se anuló algo que el conteo incluía, ese conteo no se ajusta y la pantalla dice por qué.
+- **Ajuste anulado:** su diferencia vuelve a «sin regularizar» hasta contar otra vez; con el conteo nuevo se rehace. Con el día en precierre, si el ajuste de ese día se anuló después (hoy, sobre el de ayer), contar ayer otra vez no lo ve: se muestra el último conteo, cuadre o no, y se pide cerrar o reabrir primero.
+- **Diferencia ya corregida:** un conteo no se ajusta, y la pantalla dice por qué, si (a) después de contar se anuló algo que ya estaba registrado al contar, de cualquier fecha (el conteo guarda en `corte` la última operación de la caja), o (b) con fecha posterior al día contado se anuló algo de ese día. Lo anulado antes de contar no estorba.
 - El motivo del conteo se pide desde el segundo conteo del mismo momento (mismo precierre, o mismo día sin precierre).
 - Un ajuste preparado por conteo; para rehacerlo se cuenta de nuevo. Sus conceptos (`ARQ-FALTANTE`, `ARQ-SOBRANTE`, serie `AJ`) quedan inactivos: no se usan a mano. `6410101` y `4310103` van activas en el plan modelo.
 - El precierre pide confirmación y propone el día pendiente más antiguo. Al contar y al ajustar en precierre se muestra cuánto de la caja es de operaciones posteriores.
@@ -117,4 +117,5 @@ Donde esta sección difiera del diseño de arriba, manda esta. Cambios del 21-di
 
 - Nada confirma que el depósito se hizo: el pase se registra al cerrar, sin boleta. Es la pregunta de la boleta (SIS-145).
 - Si la caja de ahorro pasa a banco, no hay cómo traer dinero del banco para las devoluciones: la caja de ahorro no se traspasa. Se resuelve en AHO-03.
+- Autorizar el ajuste primero y anular después el recibo que causaba la diferencia también la corrige dos veces; el siguiente conteo lo muestra como sobrante (o faltante).
 - La comprobación de «diferencia ya corregida» mira anulaciones. Una diferencia corregida registrando después lo que faltaba (un recibo nuevo) no la detecta: antes de autorizar hay que mirar lo registrado desde el conteo.
