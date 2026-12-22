@@ -1,5 +1,5 @@
 begin;
-select plan(143);
+select plan(148);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -82,7 +82,7 @@ select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo'), ('11', 'Caja Bs', 'deudora', 'activo'), ('12', 'Inventario panters', 'deudora', 'activo'),
   ('13', 'Inventario letreros', 'deudora', 'activo'), ('14', 'Cuenta usada', 'deudora', 'activo'),
-  ('15', 'Cuenta usada en cero', 'deudora', 'activo'), ('16', 'Por cobrar', 'deudora', 'activo'), ('17', 'Inventario gorras', 'deudora', 'activo'), ('18', 'Inventario sin usar', 'deudora', 'activo'),
+  ('15', 'Cuenta usada en cero', 'deudora', 'activo'), ('16', 'Por cobrar', 'deudora', 'activo'), ('17', 'Inventario gorras', 'deudora', 'activo'), ('18', 'Inventario sin usar', 'deudora', 'activo'), ('19', 'Cuenta con pasado', 'deudora', 'activo'),
   ('2', 'Pasivo', 'acreedora', 'pasivo'), ('21', 'Proveedores', 'acreedora', 'pasivo'),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio'), ('31', 'Saldos iniciales', 'acreedora', 'patrimonio'),
   ('4', 'Ingresos', 'acreedora', 'ingreso'), ('41', 'Venta de panters', 'acreedora', 'ingreso'), ('42', 'Venta de letreros', 'acreedora', 'ingreso'),
@@ -401,6 +401,11 @@ select matches(pg_temp.err(format($$select public.anular_existencia_inicial(%L, 
   'posteriores', 'con una venta viva no se anula');
 select is((select string_agg(clase || ':' || coalesce(anulable_como, '-'), ' ' order by clase) from public.inventario_movimientos('TALON')), 'inicial:- venta:recibo', 'ni se ofrece');
 select is(pg_temp.anular('t2'), 'ok', 'se anula la venta');
+-- Con una compra posterior la reversión cabría en la existencia: la rechaza la orden, no la falta de unidades.
+insert into res values ('t4', public.comprar_articulos('t4', '{"forma":"contado","lineas":[{"articulo":"TALON","cantidad":20,"importe":40}]}'));
+select throws_like(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 't1')),
+  '%anúlalas antes que la existencia inicial%', 'con una compra viva tampoco');
+select is(pg_temp.anular('t4'), 'ok', 'se anula la compra');
 select is((select anulable_como from public.inventario_movimientos('TALON') where clase = 'inicial'), 'inicial', 'ahora sí se ofrece');
 select throws_like(format($$select public.anular_existencia_inicial(%L, 'x')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%5 caracteres%', 'con motivo');
 select throws_ok(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 'c2' union all select gen_random_uuid()::text limit 1)),
@@ -416,12 +421,33 @@ select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 tras anular la inicial');
 -- ============================================================ quien solo mira, y el asiento manual
 select pg_temp.como('a0000000-0000-0000-0000-0000000000f1');
 select is((select cantidad || ' / ' || valor from public.materiales() where codigo = 'TALON'), '4 / 8.00', 'FIS ve las existencias con su valor');
-select is((select count(*)::int from public.inventario_movimientos('TALON') where valor <> 0), 5, 'y los movimientos');
+select is((select count(*)::int from public.inventario_movimientos('TALON') where valor <> 0), 7, 'y los movimientos');
 select pg_temp.con();
 select is((select string_agg(c ->> 'codigo', ',') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') c where c ->> 'codigo' in ('12', '13', '15', '17', '18', '31')), '31',
   'el asiento manual no ofrece las cuentas de inventario');
 select throws_like($$select public.registrar_asiento_manual('am1', jsonb_build_object('fecha', pg_temp.hoy(), 'glosa', 'a mano', 'respaldo', 'acta ficticia',
-  'lineas', '[{"cuenta":"18","debe":5},{"cuenta":"31","haber":5}]'::jsonb))$$, '%es de inventario%', 'ni las acepta');
+  'lineas', '[{"cuenta":"18","debe":5},{"cuenta":"31","haber":5}]'::jsonb))$$, '%línea 1: la cuenta 18 es de inventario%', 'ni las acepta');
+
+-- ============================================================ una cuenta usada antes del alta: anular lo viejo no frena ni toca el inventario
+select pg_temp.con();
+select public.guardar_concepto('GAS19', 'Gasto antiguo', 'egreso', 'EG', null, false, true);
+select public.guardar_regla('GAS19', 'salida', null, pg_temp.hoy(), '[{"lado":"debe","cuenta":"19","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
+select public.registrar_egreso('g19', '{"concepto":"GAS19","caja":"CAJ","importe":6,"beneficiario":"X","glosa":"prueba","respaldo":"sin respaldo"}');
+reset role;
+select app.crear_asiento(pg_temp.hoy(), 'ajuste', 'la deja en cero', '[{"cuenta":"31","debe":6},{"cuenta":"19","haber":6}]');
+insert into ids select 'viejo', l.operacion_id from app.operacion_linea l join app.concepto k on k.id = l.concepto_id where k.codigo = 'GAS19';
+set local role authenticated;
+select pg_temp.con();
+select is(pg_temp.art('VIEJO', 3, '19', '42', '52'), 'VIEJO', 'artículo en una cuenta con pasado');
+select is(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'gasto repetido')$$, (select v from ids where k = 'viejo'))), 'ok', 'la anulación no se frena');
+reset role;
+select is((select (a.id is null) || ':' || (m.motivo ~ 'es de inventario') from app.operacion o left join app.asiento a on a.operacion_id = o.id
+  left join app.operacion_motivo m on m.operacion_id = o.id where o.revierte_a = (select v from ids where k = 'viejo')), 'true:true', 'y su asiento queda pendiente con el motivo');
+-- Sin el artículo la reversión se contabiliza: con ella pendiente no se podría cerrar el mes.
+delete from app.existencia e using app.concepto k where k.id = e.concepto_id and k.codigo = 'VIEJO';
+set local role authenticated;
+select pg_temp.con();
+select public.contabilizar_pendientes(50);
 
 -- ============================================================ día en precierre y periodo cerrado
 select pg_temp.con();
