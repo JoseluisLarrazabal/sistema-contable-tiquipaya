@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(44);
 
 -- ROL-04 y ROL-05: los seis roles contra todas las funciones públicas, la lectura por RLS y vistas, y lo propio de AUX, SEC y VEN.
 -- El «hoy» se fija: miércoles 16-jun-2027.
@@ -173,6 +173,7 @@ select matches(pg_temp.err($$select public.imprimir_recibos(array[(select operac
   '^42501: tu rol no está habilitado para imprimir', 'VEN no imprime recibos de ahorro');
 select matches(pg_temp.err($$select public.imprimir_recibos(array(select id from app.operacion where serie = 'EG'))$$), '^42501: ', 'ni egresos');
 select is((public.cobro_vehiculo(pg_temp.v('v2')) -> 'motivo')::text, 'null', 'la ventanilla de VEN ofrece la hoja');
+select matches(pg_temp.err($$select public.nivelar_hojas('c0000000-0000-0000-0000-000000000003', pg_temp.v('v2'), 2026, 80)$$), '^42501: ', 'VEN no cobra nivelación suelta');
 insert into ids select 'hr', id from app.operacion where serie = 'HR' and grupo_id is not null;
 select pg_temp.como('SEC');
 select matches(pg_temp.err($$select public.imprimir_recibos(array[pg_temp.v('hr')])$$), '^42501: tu rol no está habilitado para imprimir', 'SEC no imprime hojas');

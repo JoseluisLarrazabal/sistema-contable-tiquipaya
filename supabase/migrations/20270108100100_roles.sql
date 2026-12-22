@@ -126,6 +126,9 @@ select pg_temp.reescribir('public.recibos_anulables'::regproc::regprocedure, $a$
 select pg_temp.reescribir('public.recibos_anulables'::regproc::regprocedure,
   $a$when v_rol = 'CON' and o.fecha <> v_hoy then 'Es del ' || to_char(o.fecha, 'DD/MM/YYYY') || ': solo el administrador anula recibos de otros días.' end$a$,
   'end');
+-- Ya nadie lee v_rol: primero la asignación y después la declaración, o la función intermedia no compila.
+select pg_temp.reescribir('public.recibos_anulables'::regproc::regprocedure, E'  v_rol := app.rol_actual();\n', '');
+select pg_temp.reescribir('public.recibos_anulables'::regproc::regprocedure, E'  v_rol app.rol;\n', '');
 select pg_temp.reescribir('public.anular_asiento_obligacion'::regproc::regprocedure, $a$  if app.rol_actual() = 'CON' and v_a.fecha <> v_hoy then
     raise exception 'solo el administrador anula un asiento de otro día' using errcode = '42501';
   end if;
@@ -149,6 +152,9 @@ select pg_temp.reescribir('public.cobro_vehiculo'::regproc::regprocedure,
 select pg_temp.reescribir('public.cobro_vehiculo'::regproc::regprocedure,
   $a$when not (v_rol = any (k.roles_habilitados)) then 'tu rol no está habilitado para la nivelación' end$a$,
   $b$when not app.rol_habilitado(k.roles_habilitados, v_rol) then 'tu rol no está habilitado para la nivelación' end$b$);
+
+select pg_temp.reescribir('public.cobro_vehiculo'::regproc::regprocedure, $a$'motivo', case when v_f.estado = 'falta' then v_n.motivo end));$a$,
+  $b$'motivo', case when v_f.estado = 'falta' then coalesce(v_n.motivo, case when v_rol = 'VEN' then 'tu rol no cobra la nivelación suelta: la cobra la ventanilla' end) end));$b$);
 
 -- Imprimir: el delegado, hojas y nivelación; la secretaria de ahorro, ahorros. FIS no (imprimir deja registro).
 select pg_temp.roles(array['public.imprimir_recibos'], $a$'ADM', 'CON', 'AUX'$a$, $b$'ADM', 'CON', 'AUX', 'SEC', 'VEN'$b$);
