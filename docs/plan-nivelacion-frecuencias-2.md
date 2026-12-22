@@ -35,13 +35,11 @@ Confirmado con la contadora por Anett y precisado por el CTO el 21-dic: «para t
 1. Hoja de ruta, camioneta, radiomóvil y **volqueta** pagan **por semana**, con el mismo calendario de 52 semanas, el mismo mínimo (48, o 52 si no pagó ninguna), la misma nivelación, el mismo bloqueo de la primera semana de una gestión nueva y las mismas reglas del Canastón. Un solo cálculo de faltante, con los mismos parámetros.
 2. Solo cambian el **concepto y su tarifa** (la volqueta tiene la suya) y el **recibo**: la hoja de ruta, uno por semana en su formulario; las frecuencias, uno solo por las N semanas (parte B).
 3. **Nivelar una frecuencia** cobra el faltante con el concepto y la tarifa de esa frecuencia. Es una línea con gestión y cantidad, sin semana. No hace falta un concepto de nivelación por modalidad; el de las hojas sigue como está.
-4. El **pago anual desaparece**: el uso `frecuencia_anual` pasa a ser el de la frecuencia semanal de volquetas, y se quita `cobrar_frecuencia_anual`. Quien quiera pagar el año junto elige todas sus semanas en un recibo. Producción está vacía: no hay pagos anuales que convertir.
+4. El **pago anual desaparece**: el uso `frecuencia_anual` pasa a ser el de la frecuencia semanal de volquetas, y se quita `cobrar_frecuencia_anual`. Quien no pagó sus semanas las paga juntas al nivelar. Pagar por adelantado llega hasta la semana siguiente a la actual, igual que en las demás modalidades. Producción está vacía: no hay pagos anuales que convertir.
 5. **Hojas previas** pasa a ser «semanas previas» para todas las modalidades. Sin ese dato de la gestión anterior, la primera venta se bloquea, igual que con las hojas.
 6. Taxis y minibuses siguen sin cobro hasta conocer su régimen.
 
-**Interpretado, por confirmar el 22-dic:** que «misma ley» incluye el bloqueo de la primera semana; que la volqueta paga por semana y con qué tarifa.
-
-**En revisión desde el 21-dic por la noche:** Anett responde que la volqueta paga una vez al año, en diciembre, y propone que el radiomóvil pueda pagar la gestión nueva debiendo semanas. Contradice C1 y C4. No se mergea esta parte hasta que el CTO decida. Detalle en [`fuentes/respuestas-anett-2026-12-21.md`](fuentes/respuestas-anett-2026-12-21.md).
+**Decidido por el CTO (21-dic, noche):** «la volqueta también paga semana a semana, lo del único pago es para cuando no pagan y quieren Canastón, es el mismo procedimiento para todos». Quedan firmes los puntos 1 a 5, incluido el bloqueo de la primera semana. El «pago único en diciembre» del que hablaban Anett y la contadora es la nivelación. Falta el precio semanal de la volqueta (SIS-141): sin él no se le puede cobrar.
 
 **Consecuencia para el arranque:** antes del 28-dic la contadora tiene que cargar las semanas de 2026 de **todos** los vehículos, también radiomóviles y volquetas. Sin eso no se les puede cobrar la semana 1.
 
