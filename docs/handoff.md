@@ -12,11 +12,13 @@ Actualizado el 22-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
 | Avance | **131 de 164 puntos de P1 (80 %)** con las pantallas de cuentas por cobrar y por pagar. P2 (83) y P3 (77), sin empezar |
 | Producción | Supabase `kdumwbowlnxkranahdtq`: **41** migraciones, hasta `20270108100100_roles`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | `feat/inventario` (`20270109100000`, `docs/plan-inventario.md` en su rama): construido y criticado, en arreglos. `feat/apertura` (`20270110100000`, CTB-03, `docs/plan-apertura.md` en su rama): construido, falta terminar sus chequeos y revisarlo |
+| En curso | `feat/reglas-hojas` (`20270111100000`): recién abierta. `feat/inventario` (`20270109100000`, `docs/plan-inventario.md` en su rama): construido y criticado, en arreglos. `feat/apertura` (`20270110100000`, CTB-03, `docs/plan-apertura.md` en su rama): construido, falta terminar sus chequeos y revisarlo |
 
 ### Siguiente paso concreto
 
-1. **Decisión del CTO sobre las respuestas de la contadora del 22-dic** ([`fuentes/respuestas-contadora-2026-12-22.md`](fuentes/respuestas-contadora-2026-12-22.md)): volqueta anual, radiomóvil con 52, hoja de ruta con el límite de 12, camioneta sin Canastón y quién autoriza un faltante. Hace falta antes del 28-dic, porque ese día se cobra la nivelación de 2026. Nada se cambió todavía.
+1. **Reglas de hojas del 22-dic** (`feat/reglas-hojas`, [`plan-reglas-hojas.md`](plan-reglas-hojas.md)): aprobadas por el CTO y el CEO. Mínimo por modalidad, volqueta anual, precio de cada gestión, feriados, faltante de caja por la contadora sola y dos firmas en el arqueo. Tiene que estar en producción antes del 28-dic.
+   - Siguen [`plan-cajas-por-responsable.md`](plan-cajas-por-responsable.md) (cuatro cajas y ahorro al banco a mano; después de inventario) y [`plan-deuda-hojas.md`](plan-deuda-hojas.md) (asiento de fin de año y plan de pagos; antes del 31-dic).
+   - Todo lo que mandó el CEO ese día: [`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md).
 2. **Inventario y venta de materiales** (`feat/inventario`, SIS-16 y SIS-20). Al integrar, `app.cuenta_reservada` tiene que incluir las cuentas de inventario en uso.
 3. **Saldos de apertura** (`feat/apertura`, SIS-48). Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147).
 4. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El profesional externo del lineamiento V1.1 es QUIVO, el mismo superadministrador (CTO, 22-dic).
@@ -58,21 +60,21 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 ### Reglas entre ramas
 
 - `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
-- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270110100000`; `20270109…` es de inventario y `20270110…` de apertura. Anett anotó en SIS-164 una rama `feat/reglas-ceo-22` con una migración también `20270109100000` (ahorro fuera de plazo): no está en el remoto y habrá que cambiarle la fecha. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270111100000`; `20270109…` es de inventario, `20270110…` de apertura y `20270111…` de reglas de hojas. Anett anotó en SIS-164 una rama `feat/reglas-ceo-22` con una migración también `20270109100000` (ahorro fuera de plazo): no está en el remoto y habrá que cambiarle la fecha. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
 - Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
 
 ### Esperando a otras personas
 
 | Qué | Quién | Hasta | Si no llega |
 |---|---|---|---|
-| **Dudas que dejaron las respuestas del 22-dic:** importe de la camioneta, ejemplo de la regla de 12, cuentas de deudas, cuenta de banco de cada caja (SIS-159, SIS-174) | Contadora, por Anett | 23-dic | Queda como está construido; sin la cuenta de banco no hay pase automático |
 | Ajustes de cierre que usa el sindicato (SIS-167) | Contadora, por Anett | 23-dic | El ajuste por inflación y el de UFV, apagados |
+| **Dudas que quedan del 22-dic** (SIS-175): camioneta por semana o por mes, precios de años pasados, plazo de la volqueta, caja del delegado y de la secretaria, feriados, plan de pagos | Contadora, por Anett | 23-dic | Camioneta sin precio: no se le cobra. Una gestión sin precio cargado no se puede nivelar |
 | DEC-25, 28, 04 y 17 | Contadora, por Anett | 23-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
-| Impresoras (térmica de 8 cm y hojas) | Contadora, por Anett | 23-dic | |
+| Impresora de rollo de 8 cm (la de hojas es una Epson L3310) | Contadora, por Anett (SIS-175) | 23-dic | Los recibos salen en hoja |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
 | Hoja de ruta preimpresa en blanco (el plan V1.1 lo aprobó el CEO el 22-dic) | Contadora o CEO | 23-dic | Se usa el plan V1.1 |
 
-Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, los precios de 10 parecen de relleno, y hay diferencias sin explicar en su Excel (Bs 10,52) y en la presentación (Bs 437.011,11).
+Avisar a la contadora, si no se hizo: hay diferencias sin explicar en su Excel (Bs 10,52) y en la presentación (Bs 437.011,11).
 
 ### Respaldos (SEG-03, hecho)
 
