@@ -1,5 +1,5 @@
 import type { EnvioCobro } from "./cobro-entrada.ts";
-import { cuantas } from "./cobro-vehiculo.ts";
+import { cuantas, rangoDeSemanas } from "./cobro-vehiculo.ts";
 import { aCentavos } from "./dinero.ts";
 import { listaSemanas, type Semana } from "./semanas.ts";
 
@@ -17,18 +17,38 @@ export function lineaDeFrecuencias(lunes: string[], semanas: Semana[]): string {
   return `Frecuencia · ${lunes.length} semanas${lista}`;
 }
 
-// Las líneas del panel de un cobro ya enviado, en centavos: salen de lo enviado, no de lo que se relea. Con un precio uniforme, cada semana vale (total - ahorro) / semanas.
+// Detalle de un cobro de hojas, en centavos. Las ya transcurridas (las primeras atraso.n, van en orden) salen en una sola línea y sin hoja.
+export function lineasDeHojas(lunes: string[], semanas: Semana[], precio: number, atraso?: { n: number; precio: number }): { t: string; v: number }[] {
+  const base = semanas[0]?.gestion;
+  const de = (l: string) => semanas.find((x) => x.lunes === l);
+  const n = atraso?.n ?? 0;
+  const pasadas = lunes.slice(0, n).map(de).filter((s) => s !== undefined);
+  const rangos = [...new Set(pasadas.map((s) => s.gestion))].map((g) => `${rangoDeSemanas(pasadas.filter((s) => s.gestion === g))}${g !== base ? ` de ${g}` : ""}`);
+  const lista = n > 0 && pasadas.length === n ? `: ${rangos.join(" · ")}` : ""; // tras releer puede faltar alguna
+  return [
+    ...(atraso && n > 0 ? [{ t: `${n === 1 ? "1 semana atrasada" : `${n} semanas atrasadas`}, sin hoja de ruta${lista}`, v: n * atraso.precio }] : []),
+    ...lunes.slice(n).map((l) => {
+      const s = de(l);
+      return { t: s ? `Hoja semana ${s.semana}${s.gestion !== base ? ` de ${s.gestion}` : ""}` : `Hoja del ${l}`, v: precio };
+    }),
+  ];
+}
+
+// Las líneas del panel de un cobro ya enviado, en centavos: salen de lo enviado, no de lo que se relea. Cada semana no atrasada vale lo que queda
+// del total entre las que son.
 export function lineasDeEnvio(e: EnvioCobro, semanas: Semana[]): { t: string; v: number }[] {
   const base = semanas[0]?.gestion;
   switch (e.modo) {
-    case "hoja": case "frecuencia_semanal": {
-      if (e.modo === "frecuencia_semanal" && e.lunes.length > 1) return [{ t: lineaDeFrecuencias(e.lunes, semanas), v: aCentavos(e.total) }];
-      const unidad = Math.round((aCentavos(e.total) - (e.modo === "hoja" && e.ahorro ? aCentavos(e.ahorro) : 0)) / e.lunes.length);
-      const nombre = e.modo === "hoja" ? "Hoja" : "Frecuencia";
-      return e.lunes.map((l) => {
-        const s = semanas.find((x) => x.lunes === l);
-        return { t: s ? `${nombre} semana ${s.semana}${s.gestion !== base ? ` de ${s.gestion}` : ""}` : `${nombre} del ${l}`, v: unidad };
-      });
+    case "hoja": {
+      const atraso = e.atraso ? e.atraso.n * e.atraso.precio : 0;
+      const hojas = e.lunes.length - (e.atraso?.n ?? 0);
+      const unidad = hojas ? Math.round((aCentavos(e.total) - atraso - (e.ahorro ? aCentavos(e.ahorro) : 0)) / hojas) : 0;
+      return lineasDeHojas(e.lunes, semanas, unidad, e.atraso);
+    }
+    case "frecuencia_semanal": {
+      if (e.lunes.length > 1) return [{ t: lineaDeFrecuencias(e.lunes, semanas), v: aCentavos(e.total) }];
+      const s = semanas.find((x) => x.lunes === e.lunes[0]);
+      return [{ t: s ? `Frecuencia semana ${s.semana}${s.gestion !== base ? ` de ${s.gestion}` : ""}` : `Frecuencia del ${e.lunes[0]}`, v: aCentavos(e.total) }];
     }
     case "nivelacion": return [{ t: `Nivelación ${e.gestion}${e.cantidad ? ` · ${cuantas(e.cantidad, e.unidad ?? "hojas")}` : ""}`, v: aCentavos(e.total) }];
   }

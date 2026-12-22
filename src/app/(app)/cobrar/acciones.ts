@@ -21,7 +21,7 @@ export async function cobroDeVehiculo(vehiculo: string): Promise<RespuestaCobroV
 }
 
 export type Recibo = {
-  operacion_id: string; serie: string; numero: number; uso: "hoja" | "ahorro" | "nivelacion" | "frecuencia_semanal" | "frecuencia_anual";
+  operacion_id: string; serie: string; numero: number; uso: "hoja" | "atrasadas" | "ahorro" | "nivelacion" | "frecuencia_semanal" | "frecuencia_anual"; // atrasadas: semanas pasadas de hoja de ruta, sin hoja
   gestion: number | null; semana: number | null; cantidad: number; importe: number; anulado: boolean;
   semanas: { gestion: number; semana: number }[] | null; unidad: "hojas" | "semanas"; // un recibo de frecuencia puede pagar varias semanas
 };

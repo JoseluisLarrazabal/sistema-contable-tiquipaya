@@ -6,9 +6,9 @@ import { Icono } from "@/components/icono";
 import { formatearPlaca, type Fila } from "@/lib/buscar";
 import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
 import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, type Semana } from "@/lib/semanas";
-import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio } from "@/lib/cobro-envio";
+import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
-import { cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, rangoDeSemanas, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
+import { cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import type { Rol } from "@/lib/menu";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
@@ -222,14 +222,18 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const retorno = datos ? fraseRetorno(semanas, datos.cobra === "hoja" ? "hojas" : "semanas", !rejillaActiva) : null;
   // Cuántas cosas se cobran: semanas elegidas o la nivelación de la gestión entera. El importe de la nivelación lo da el servidor.
   const unidades = modo === "nivelacion" ? (aviso?.tipo === "falta" && aviso.total ? 1 : 0) : lunesSel.length;
-  const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (aviso.total ?? 0) : 0) : totalCobro(lunesSel.length, precio ?? 0, ahorro);
+  // Hoja de ruta: las semanas ya transcurridas no llevan hoja y valen la tarifa de nivelación.
+  const nAtr = modo === "hoja" ? semanas.filter((s) => s.atrasada && marcadas.has(s.lunes)).length : 0;
+  const atraso = nAtr > 0 ? { n: nAtr, precio: datos?.atrasadas?.precio ?? 0 } : undefined;
+  const sinAtrasadas = atraso ? (datos?.atrasadas?.motivo ?? null) : null;
+  const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (aviso.total ?? 0) : 0) : totalCobro(lunesSel.length - nAtr, precio ?? 0, ahorro) + nAtr * (atraso?.precio ?? 0);
   const efectivo = parsearMonto(efectivoTxt);
   const hayEfectivo = efectivoTxt.trim() !== "";
 
   // Lo que se enviaría ahora, o null si no hay nada que cobrar.
   function calculado(): EnvioCobro | null {
-    if (!base || unidades === 0) return null;
-    if (modo === "hoja") return { modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total) };
+    if (!base || unidades === 0 || sinAtrasadas) return null;
+    if (modo === "hoja") return { modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total), atraso };
     if (modo === "frecuencia_semanal") return { modo, lunes: lunesSel, total: aBs(total) };
     if (modo === "nivelacion" && aviso?.tipo === "falta") return { modo, gestion: aviso.gestion, total: aBs(total), cantidad: aviso.faltante, unidad: aviso.unidad };
     return null;
@@ -402,7 +406,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const mostrar = congelado && enviado ? enviado : null; // lo enviado manda en el panel mientras se espera la respuesta
   const totalPanel = mostrar ? Math.round(mostrar.total * 100) : total;
   const faltan = hayEfectivo && efectivo !== null ? totalPanel - efectivo : 0;
-  const conEfectivo = hayEfectivo && efectivo !== null && (mostrar !== null || unidades > 0);
+  const conEfectivo = hayEfectivo && efectivo !== null && (mostrar !== null || (unidades > 0 && !sinAtrasadas));
   const ahorroPanel = mostrar ? (mostrar.modo === "hoja" && mostrar.ahorro ? Math.round(mostrar.ahorro * 100) : 0) : ahorro;
   const nombre = datos?.cobra === "frecuencia_semanal" ? "Frecuencia semanal" : datos?.cobra === "frecuencia_volqueta" ? "Frecuencia de volquetas" : "Semanas";
   const titulo = gestion ? `${nombre} de ${gestion}` : nombre;
@@ -422,6 +426,9 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
         {fase === "edicion" && aviso && <AvisoNivelacion aviso={aviso} vehiculo={vehiculo!} rol={rol} nivelando={nivelando} hayVendibles={vista.hayVendibles} alCobrar={cobrarNivelacion} alVolver={() => setNivelando(false)} />}
         {fase === "edicion" && carga === "ok" && !motivoNo && retorno && (
           <div className="niv" role="status"><Icono nombre="triangle-alert" /><div><span>{retorno}</span></div></div>
+        )}
+        {fase === "edicion" && carga === "ok" && !motivoNo && sinAtrasadas && (
+          <div className="niv" role="alert"><Icono nombre="circle-alert" /><div><span>Las semanas ya transcurridas no se pueden cobrar: {sinAtrasadas}. Avisa a Contabilidad.</span></div></div>
         )}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
@@ -504,14 +511,13 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                     {(modo === "hoja" || modo === "frecuencia_semanal") && (
                       <>
                         {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? "Elige las semanas que paga." : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
-                        {modo === "frecuencia_semanal" && lunesSel.length > 1
-                          ? <Linea t={lineaDeFrecuencias(lunesSel, semanas)} v={formatearBs(total)} />
-                          : <>
-                            {fijas.length > 1 && <Linea t={`${fijas.length} hojas atrasadas: semanas ${rangoDeSemanas(fijas)}`} v={formatearBs(fijas.length * (precio ?? 0))} />}
-                            {semanas.filter((s) => marcadas.has(s.lunes) && !(s.exigida && fijas.length > 1)).map((s) => (
-                              <Linea key={s.lunes} t={`${modo === "hoja" ? "Hoja" : "Frecuencia"} semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precio ?? 0)} />
+                        {modo === "hoja"
+                          ? lineasDeHojas(lunesSel, semanas, precio ?? 0, atraso).map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)
+                          : lunesSel.length > 1
+                            ? <Linea t={lineaDeFrecuencias(lunesSel, semanas)} v={formatearBs(total)} />
+                            : semanas.filter((s) => marcadas.has(s.lunes)).map((s) => (
+                              <Linea key={s.lunes} t={`Frecuencia semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precio ?? 0)} />
                             ))}
-                          </>}
                       </>
                     )}
                   </>
@@ -531,7 +537,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                 <button type="button" className="btn btn-secundario" onClick={() => { cambioDeCobro(); setNivelando(false); }}>Volver a las {deHojas ? "hojas" : "semanas"}</button>
               )}
             </div>
-            <div className="total"><span className="tl">Total a cobrar</span><span className="tv" aria-live="polite">{formatearBs(totalPanel)}</span></div>
+            <div className="total"><span className="tl">Total a cobrar</span><span className="tv" aria-live="polite">{sinAtrasadas && !mostrar ? "—" : formatearBs(totalPanel)}</span></div>
             <div className="panel-body">
               <div className="field">
                 <label htmlFor="efectivo">Efectivo recibido (Bs)</label>
@@ -563,9 +569,9 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                   </button>
                 </div>
               ) : (
-                <button type="button" className="btn btn-primary btn-big" disabled={!puedeCobrar && fase !== "enviando"} aria-disabled={fase === "enviando" || undefined}
+                <button type="button" className="btn btn-primary btn-big" disabled={(!puedeCobrar || !!sinAtrasadas) && fase !== "enviando"} aria-disabled={fase === "enviando" || undefined}
                   aria-describedby="cobro-falla" onClick={() => void cobrar()}>
-                  {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : unidades ? `Cobrar ${formatearBs(totalPanel)}` : "Cobrar"}
+                  {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : unidades && !sinAtrasadas ? `Cobrar ${formatearBs(totalPanel)}` : "Cobrar"}
                 </button>
               )}
               <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>

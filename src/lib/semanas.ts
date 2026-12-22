@@ -1,5 +1,6 @@
+// atrasada: hoja de ruta de una semana ya transcurrida; se cobra sin hoja, con la tarifa de nivelación.
 // exigida: ya transcurrida de la gestión en curso de quien vuelve sin haber comprado nada el año anterior; va en el cobro y no se puede quitar.
-export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean };
+export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean; atrasada?: boolean };
 
 export const estaPagada = (s: Semana) => s.recibo !== null;
 

@@ -24,7 +24,10 @@
 1. `cobrar_frecuencias` emite **un solo recibo** con cantidad N y el importe total, no uno por semana. El kardex sigue teniendo una fila por semana.
 2. El recibo dice «Semana 49, 50, 51 y 52» bajo el concepto. Si cruza de gestión, indica la gestión de cada grupo.
 3. Anular el recibo libera todas sus semanas juntas.
-4. La hoja de ruta no cambia: una hoja, un recibo y un número por semana.
+4. Hoja de ruta (CEO, 21-dic: «cuando se nivele no se da hoja, solo cuando paga para trabajar»):
+   - La semana actual y la siguiente salen como siempre: una hoja y un recibo HR por semana.
+   - Las semanas **ya transcurridas** (lunes anterior al de esta semana), exigidas o elegidas a mano, no llevan hoja: salen todas juntas en un recibo del concepto de nivelación (uso `nivelacion`, su serie, su tarifa y su regla de asiento), como RECIBO-COBRO con la lista de semanas. Sin ese concepto o su tarifa no se pueden cobrar; el resto funciona igual.
+   - Siguen siendo semanas de su gestión (filas de `kardex_cobro` de tipo `nivelacion` con semana): cuentan para las 48 y el Canastón, se ven pagadas, no se pagan dos veces y anular el recibo las libera juntas. Un cobro puede llevar atrasadas, hojas y ahorro.
 5. Un recibo de una sola semana queda igual que hoy. Los recibos ya emitidos se siguen leyendo e imprimiendo.
 6. La unicidad por vehículo, gestión y semana, la idempotencia por clave y el orden de bloqueos se conservan.
 
@@ -49,15 +52,13 @@ Decidido por el CEO el 21-dic: un año y medio sin trabajar son **52 + 26 = 78 s
 
 1. Quien no compró **ninguna** semana en G−1 paga, para volver, la nivelación de G−1 (52) y las semanas de G ya transcurridas (`app.semanas_retorno`). Quien compró alguna solo completa 48.
 2. «Ya transcurridas» son las semanas 1 a 52 de G anteriores a la semana en que vuelve, **aunque su placa o su titularidad no estuvieran vigentes** (se paga todo el tiempo sin trabajar). Vuelve hoy si no tiene ninguna venta vigente en G; si tiene alguna, en la fecha de su primera venta de G, contando las anuladas. Un vehículo de verdad nuevo (exento, o registrado después de terminar G−1) no debe nada.
-3. Son ventas normales de G: tienen su número de semana y cuentan para las 48 de G. En hoja de ruta sale una hoja y un recibo por semana; en frecuencias, un solo recibo.
+3. Son ventas normales de G: tienen su número de semana y cuentan para las 48 de G. En hoja de ruta las transcurridas van sin hoja, en un recibo de nivelación (parte B, punto 4), y la semana en que vuelve con su hoja; en frecuencias, un solo recibo. El CEO, el 21-dic: «si no trabaja 2 años, 3 meses y 1 semana debe pagar el total de semanas» (52 + 52 + 14, y la semana 15 aparte).
 4. La base rechaza el cobro que omita alguna. La ventanilla las muestra elegidas y no deja quitarlas.
 5. No se exige ninguna si G tiene semanas previas cargadas, exención o nivelación: no se sabe cuáles son las que faltan.
 6. Si se anula una de esas semanas, el cobro siguiente la vuelve a exigir; anular la primera venta no mueve la semana de vuelta. Sin ninguna venta vigente en G, se exige todo lo transcurrido hasta hoy.
 7. Un vehículo dado de alta a mitad de G−1 y sin ninguna semana sí entra en la regla. La **baja formal también paga** el tiempo fuera mientras la contadora no diga otra cosa. Las altas y bajas a mitad de gestión siguen pendientes (SIS-113).
 
 **Alcance en 2027:** puede afectar desde enero a los vehículos con 0 semanas en 2026.
-
-**Por confirmar con la contadora:** si se imprimen las hojas de ruta de semanas ya pasadas (hasta 51) o basta un recibo por todas.
 
 ## Verificación
 

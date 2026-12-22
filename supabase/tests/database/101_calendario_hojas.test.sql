@@ -70,6 +70,7 @@ from app.plan_cuentas p cross join (values
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.configurar_serie('HR', 'HR', 0);
 select public.configurar_serie('AH', 'AH', 0);
+select public.configurar_serie('NV', 'NV', 0); -- las semanas ya transcurridas van sin hoja, en el recibo de nivelación
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
@@ -83,6 +84,13 @@ select pg_temp.adm();
 select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.fijar_uso_concepto('hoja', 'HOJA');
+select public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
+select pg_temp.con();
+select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
+select pg_temp.adm();
+select public.guardar_regla('NIVEL', 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta', null, '100' || n || 'ABC', (select v from ids where k = 'juan'), date '2026-12-01')
 from generate_series(1, 3) n;
@@ -278,7 +286,7 @@ set local role authenticated;
 select lives_ok($$select pg_temp.cob(10, pg_temp.v('v2'), array['2029-01-01']::date[], 90)$$, 'se cobra la semana 1 de 2029 (lunes 1-ene-2029) desde el día sin semana');
 select lives_ok($$select pg_temp.cob(11, pg_temp.v('v2'), array['2028-12-18']::date[], 90)$$, 'y la 52 de 2028');
 reset role;
-select is((select string_agg(h.gestion || '/' || h.semana, ',' order by h.gestion) from app.kardex_hoja h where h.vehiculo_id = pg_temp.v('v2') and h.anulada_por is null), '2028/52,2029/1', 'quedaron en el kardex');
+select is((select string_agg(h.gestion || '/' || h.semana, ',' order by h.gestion) from app.semana_pagada h where h.vehiculo_id = pg_temp.v('v2')), '2028/52,2029/1', 'quedaron en el kardex');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array['2028-12-25']::date[], null, 90)$$, pg_temp.k(12), pg_temp.v('v3'))),
   '^P0001: la semana del 2028-12-25 aún no se puede cobrar', 'el lunes 25-dic-2028 no es una semana');
 

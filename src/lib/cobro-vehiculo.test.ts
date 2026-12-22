@@ -96,6 +96,12 @@ test("al día, frecuencias y sin cobro", () => {
   assert.equal(vistaCobro(null, false).modo, null);
 });
 
+test("la tarifa de las semanas atrasadas llega aparte, en centavos, y solo en hoja de ruta", () => {
+  assert.deepEqual(datos({ atrasadas: { precio: "80.00", motivo: null } }).atrasadas, { precio: 8000, motivo: null });
+  assert.deepEqual(datos({ atrasadas: { precio: null, motivo: "falta configurar el concepto de nivelación" } }).atrasadas, { precio: null, motivo: "falta configurar el concepto de nivelación" });
+  assert.equal(datos().atrasadas, null);
+});
+
 test("cada recibo dice qué semana o gestión pagó", async () => {
   const { detalleDeRecibo: d } = await import("./cobro-vehiculo.ts");
   assert.equal(d({ uso: "hoja", gestion: 2026, semana: 51, cantidad: 1 }), "Hoja semana 51 de 2026");
@@ -108,6 +114,8 @@ test("cada recibo dice qué semana o gestión pagó", async () => {
   assert.equal(d({ uso: "frecuencia_semanal", gestion: null, semana: null, cantidad: 4, semanas, unidad: "semanas" }), "Frecuencia semanas 49, 50, 51 y 52 de 2026");
   assert.equal(d({ uso: "frecuencia_semanal", gestion: 2026, semana: 3, cantidad: 1, semanas: [{ gestion: 2026, semana: 3 }] }), "Frecuencia semana 3 de 2026");
   assert.equal(d({ uso: "ahorro", gestion: 2026, semana: 51, cantidad: 1 }), "Ahorro");
+  assert.equal(d({ uso: "atrasadas", gestion: null, semana: null, cantidad: 4, semanas }), "Sin hoja de ruta: semanas 49, 50, 51 y 52 de 2026");
+  assert.equal(d({ uso: "atrasadas", gestion: 2026, semana: 3, cantidad: 1 }), "Sin hoja de ruta: semana 3 de 2026");
 });
 
 test("varias gestiones por nivelar en un radiomóvil: se cobra la primera, en semanas, y se bloquea desde la gestión que dice el servidor", () => {

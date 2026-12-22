@@ -10,13 +10,14 @@
 alter table app.kardex_cobro drop constraint kardex_cobro_pkey;
 alter table app.kardex_cobro add column id bigint generated always as identity primary key;
 alter table app.kardex_cobro add constraint kardex_cobro_operacion_semana unique nulls not distinct (operacion_id, gestion, semana);
--- tipo: el uso del concepto; 'nivelacion' es la de las hojas. Sin semana = nivelación por cantidad. 'frecuencia_anual' solo queda para
+-- tipo: el uso del concepto; 'nivelacion' es la de las hojas. Sin semana = nivelación por cantidad; con semana = semana ya transcurrida de una
+-- hoja de ruta, cobrada con la nivelación y sin hoja (cuenta como cualquier semana comprada). 'frecuencia_anual' solo queda para
 -- las filas ya cargadas en bases de demostración (producción no tiene pagos anuales): se leen, se anulan y cubren las 52 semanas.
 alter table app.kardex_cobro drop constraint kardex_cobro_tipo_check;
 alter table app.kardex_cobro drop constraint kardex_cobro_check;
 alter table app.kardex_cobro drop constraint kardex_cobro_check1;
 alter table app.kardex_cobro add constraint kardex_cobro_tipo_check check (tipo in ('nivelacion', 'frecuencia_semanal', 'frecuencia_volqueta', 'frecuencia_anual'));
-alter table app.kardex_cobro add constraint kardex_cobro_semana_tipo check (semana is null or tipo in ('frecuencia_semanal', 'frecuencia_volqueta'));
+alter table app.kardex_cobro add constraint kardex_cobro_semana_tipo check (semana is null or tipo in ('nivelacion', 'frecuencia_semanal', 'frecuencia_volqueta'));
 alter table app.kardex_cobro add constraint kardex_cobro_semana_cantidad check (semana is null or cantidad = 1);
 -- Una semana se paga una sola vez aunque el vehículo cambie de modalidad.
 drop index app.kardex_cobro_semanal;
@@ -463,6 +464,10 @@ declare
   v_precio numeric;
   v_total numeric;
   v_cant int := 1;
+  v_np int := 0;  -- semanas ya transcurridas de un cobro de hojas: no llevan hoja, van en un recibo con el concepto de la nivelación
+  v_atr app.concepto;
+  v_patr numeric;
+  v_junto int;    -- semanas (las más antiguas) que salen en un solo recibo
   v_veh app.vehiculo;
   v_placa text;
   v_corresponde text;
@@ -474,7 +479,6 @@ declare
   v_n bigint;
   v_ids uuid[] := array[]::uuid[];
   v_id uuid;
-  v_un_recibo boolean;
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX');
   v_rol := app.rol_actual();
@@ -524,7 +528,7 @@ begin
              select 'hoja:' || h.gestion || ':' || h.semana as t from app.kardex_hoja h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
              where o.org_id = v_org and o.grupo_id = p_clave and o.revierte_a is null
              union all
-             select case when c.semana is null then 'nivelacion' else 'frecuencia_semanal' end || ':' || c.gestion || ':' || coalesce(c.semana, 0) from app.kardex_cobro c join app.operacion o on o.org_id = c.org_id and o.id = c.operacion_id
+             select case when c.semana is null then 'nivelacion' when c.tipo = 'nivelacion' then 'hoja' else 'frecuencia_semanal' end || ':' || c.gestion || ':' || coalesce(c.semana, 0) from app.kardex_cobro c join app.operacion o on o.org_id = c.org_id and o.id = c.operacion_id
              where o.org_id = v_org and o.grupo_id = p_clave and o.revierte_a is null) y)
           is distinct from (select coalesce(array_agg(p_uso || ':' || x.gestion || ':' || coalesce(x.semana, 0) order by p_uso || ':' || x.gestion || ':' || coalesce(x.semana, 0)), '{}')
                             from app.cobro_items(v_org, p_uso, p_lunes, p_gestion) x) then
@@ -561,6 +565,9 @@ begin
   v_pal := case when v_mod = 'hoja' then 'hojas' else 'semanas' end;
   select array_agg(x.gestion order by x.gestion, x.semana), array_agg(x.semana order by x.gestion, x.semana) into v_gs, v_ss
   from app.cobro_items(v_org, p_uso, v_lunes, p_gestion) x;
+  if p_uso = 'hoja' then
+    select count(*) into v_np from unnest(v_lunes) l where l < v_hoy - (extract(isodow from v_hoy)::int - 1);
+  end if;
 
   -- 1) plan (compartido) 2) periodo 3) todas las cajas por id, antes de la primera operación
   perform app.bloquear_plan_compartido(v_org);
@@ -578,7 +585,7 @@ begin
   perform 1 from app.caja k where k.org_id = v_org and k.id in (v_ci.id, v_ca.id) order by k.id for update;
 
   -- 4) conceptos (por id; con ellos bloqueados, la tarifa leída es la que registrar_operacion aplicará)
-  perform 1 from app.concepto k where k.org_id = v_org and (k.uso = v_uso or (p_ahorro is not null and k.uso = 'ahorro')) order by k.id for share;
+  perform 1 from app.concepto k where k.org_id = v_org and (k.uso = v_uso or (v_np > 0 and k.uso = 'nivelacion') or (p_ahorro is not null and k.uso = 'ahorro')) order by k.id for share;
   select * into v_con from app.concepto k where k.org_id = v_org and k.uso = v_uso;
   if not found then
     raise exception 'falta configurar el concepto de % (fijar_uso_concepto)', replace(v_et, 'hojas de ruta', 'hoja de ruta') using errcode = 'P0001';
@@ -608,6 +615,23 @@ begin
   where t.org_id = v_org and t.concepto_id = v_con.id and t.vigente_desde <= v_hoy order by t.vigente_desde desc limit 1;
   if not found then
     raise exception 'falta la tarifa vigente del concepto % (guardar_tarifa)', v_con.codigo using errcode = 'P0001';
+  end if;
+  if v_np > 0 then
+    select * into v_atr from app.concepto k where k.org_id = v_org and k.uso = 'nivelacion';
+    if not found then
+      raise exception 'falta configurar el concepto de nivelación: con él se cobran las semanas ya transcurridas, sin hoja de ruta (fijar_uso_concepto)' using errcode = 'P0001';
+    end if;
+    if not v_atr.activo then
+      raise exception 'el concepto de nivelación % está inactivo: sin él no se cobran las semanas ya transcurridas', v_atr.codigo using errcode = 'P0001';
+    end if;
+    if not (v_rol = any (v_atr.roles_habilitados)) then
+      raise exception 'tu rol no está habilitado para cobrar las semanas ya transcurridas (concepto de nivelación %)', v_atr.codigo using errcode = '42501';
+    end if;
+    select t.precio into v_patr from app.tarifa t
+    where t.org_id = v_org and t.concepto_id = v_atr.id and t.vigente_desde <= v_hoy order by t.vigente_desde desc limit 1;
+    if not found then
+      raise exception 'falta la tarifa vigente del concepto % (guardar_tarifa): con ella se cobran las semanas ya transcurridas', v_atr.codigo using errcode = 'P0001';
+    end if;
   end if;
 
   -- 4b) vehículo y titular. Compartido en las ventas (la transferencia, la baja y la corrección de hojas previas esperan a este cobro y
@@ -692,27 +716,28 @@ begin
     end if;
   end if;
 
-  v_total := v_precio * case when v_semanal then cardinality(v_lunes) else v_cant end + coalesce(p_ahorro, 0);
+  v_total := v_precio * case when v_semanal then cardinality(v_lunes) - v_np else v_cant end + coalesce(v_patr * v_np, 0) + coalesce(p_ahorro, 0);
   if v_total <> p_total_esperado then
     raise exception 'el total cambió: ahora es Bs % y esperabas Bs %', v_total, p_total_esperado using errcode = 'P0001';
   end if;
 
   -- Operaciones (sin contabilizar), de la semana más antigua a la más nueva. Una semana ya pagada la rechaza el trigger del kardex
   -- con el recibo que la tiene, y todo el cobro se deshace.
-  -- Varias semanas de frecuencia salen en UN recibo (cantidad N, sin semana ni gestión en la línea): el trigger del kardex toma las semanas
-  -- de este ajuste de la transacción y escribe una fila por semana, que es donde quedan guardadas.
-  v_un_recibo := p_uso = 'frecuencia_semanal' and cardinality(v_gs) > 1;
-  if v_un_recibo then
-    perform set_config('app.frecuencia_semanas',
-      (select jsonb_agg(jsonb_build_array(x.g, x.s)) from unnest(v_gs, v_ss) x (g, s))::text, true);
-    v_cant := cardinality(v_gs);
+  -- Van en UN recibo las semanas de frecuencia y, de las hojas de ruta, las ya transcurridas; la actual y la siguiente llevan una hoja cada una.
+  -- El recibo conjunto lleva cantidad N, sin semana ni gestión en la línea: el trigger del kardex toma las semanas de este ajuste de la
+  -- transacción y escribe una fila por semana, que es donde quedan guardadas.
+  v_junto := case when p_uso = 'frecuencia_semanal' then cardinality(v_gs) else v_np end;
+  if v_junto > 1 then
+    perform set_config('app.semanas_recibo',
+      (select jsonb_agg(jsonb_build_array(x.g, x.s)) from unnest(v_gs[1:v_junto], v_ss[1:v_junto]) x (g, s))::text, true);
   end if;
-  for v_k in 1 .. case when v_un_recibo then 1 else cardinality(v_gs) end loop
+  for v_k in greatest(v_junto, 1) .. cardinality(v_gs) loop -- la vuelta v_junto es el recibo conjunto
     v_ids := v_ids || app.registrar_operacion(jsonb_build_object(
       'idempotency_key', 'cobro:' || p_clave::text || ':' || v_k, 'sentido', 'entrada', 'caja', v_ci.codigo,
       'persona_id', v_titular, 'vehiculo_id', p_vehiculo, 'grupo_id', p_clave,
-      'lineas', jsonb_build_array(jsonb_build_object('concepto', v_con.codigo, 'cantidad', v_cant,
-        'semana', case when not v_un_recibo then v_ss[v_k] end, 'gestion', case when not v_un_recibo then v_gs[v_k] end))), false);
+      'lineas', jsonb_build_array(jsonb_build_object('concepto', case when v_k = v_junto and v_np > 0 then v_atr.codigo else v_con.codigo end,
+        'cantidad', case when v_k = v_junto then v_junto else v_cant end,
+        'semana', case when v_k <> v_junto or v_junto = 1 then v_ss[v_k] end, 'gestion', case when v_k <> v_junto or v_junto = 1 then v_gs[v_k] end))), false);
   end loop;
   if p_ahorro is not null then
     -- El recibo de ahorro lleva la semana y la gestión operativas de hoy, guardadas en su línea: imprimirlo (original o copia) no recalcula con el calendario
@@ -748,9 +773,9 @@ AS $function$
     'recibos', coalesce(jsonb_agg(jsonb_build_object('operacion_id', r.id, 'serie', r.serie, 'numero', r.numero, 'uso', r.uso,
                                                       'gestion', r.gestion, 'semana', r.semana, 'cantidad', r.cantidad::int, 'importe', r.importe,
                                                       'anulado', r.anulado, 'semanas', r.semanas, 'unidad', r.unidad)
-                                  order by (r.uso = 'ahorro'), r.numero), '[]'::jsonb))
+                                  order by (r.uso = 'ahorro'), (r.uso <> 'atrasadas'), r.numero), '[]'::jsonb))
   from (select o.id, o.serie, o.numero, case when h.operacion_id is not null then 'hoja' when c.tipo is null then 'ahorro' when c.tipo = 'frecuencia_anual' then c.tipo
-                    when c.semanas is null then 'nivelacion' else 'frecuencia_semanal' end as uso,
+                    when c.semanas is null then 'nivelacion' when c.tipo = 'nivelacion' then 'atrasadas' else 'frecuencia_semanal' end as uso,
                l.gestion, l.semana, l.cantidad, l.importe, c.semanas,
                case when c.tipo like 'frecuencia%' then 'semanas' else 'hojas' end as unidad,
                exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id) as anulado
@@ -831,7 +856,7 @@ begin
     end if;
     return null;
   end if;
-  if v_o.sentido <> 'entrada' or v_o.vehiculo_id is null or (new.gestion is null and v_uso not in ('frecuencia_semanal', 'frecuencia_volqueta')) or new.cantidad <> trunc(new.cantidad)
+  if v_o.sentido <> 'entrada' or v_o.vehiculo_id is null or (new.gestion is null and v_uso = 'hoja') or new.cantidad <> trunc(new.cantidad)
      or exists (select 1 from app.operacion_linea l where l.org_id = new.org_id and l.operacion_id = new.operacion_id and l.n <> new.n) then
     raise exception '%', case when v_uso = 'hoja' then 'una hoja de ruta es una entrada de una sola línea, cantidad 1, con vehículo, semana y gestión'
                               else 'un cobro de nivelación o frecuencia es una entrada de una sola línea, con vehículo, gestión y cantidad entera' end using errcode = 'P0001';
@@ -860,23 +885,24 @@ begin
     end;
     return null;
   end if;
-  if v_uso <> 'nivelacion' and not (new.semana is null and new.gestion is not null) then
-    -- Frecuencia por semanas: una (en la línea) o varias en un recibo (las trae app.cobrar y se consumen una sola vez).
+  if not (new.semana is null and new.gestion is not null) then
+    -- Semanas de frecuencia, o ya transcurridas de una hoja de ruta: una (en la línea) o varias en un recibo (las trae app.cobrar y se consumen una sola vez).
     if new.semana is not null and new.gestion is not null and new.cantidad = 1 then
       v_semanas := jsonb_build_array(jsonb_build_array(new.gestion, new.semana));
     elsif new.semana is null and new.gestion is null and new.cantidad between 2 and 53 then
-      v_semanas := nullif(current_setting('app.frecuencia_semanas', true), '')::jsonb;
-      perform set_config('app.frecuencia_semanas', '', true);
+      v_semanas := nullif(current_setting('app.semanas_recibo', true), '')::jsonb;
+      perform set_config('app.semanas_recibo', '', true);
     end if;
     if v_semanas is null or jsonb_array_length(v_semanas) <> new.cantidad then
-      raise exception 'la frecuencia semanal lleva una semana por unidad cobrada' using errcode = 'P0001';
+      raise exception 'el recibo por semanas lleva una semana por unidad cobrada' using errcode = 'P0001';
     end if;
     for v_g, v_s in select (x ->> 0)::int, (x ->> 1)::int from jsonb_array_elements(v_semanas) x order by 1, 2 loop
       select app.recibo_ref(o.serie, o.numero, o.fecha, app.hoy(new.org_id)) into v_pagada
       from app.semana_pagada h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
       where h.org_id = new.org_id and h.vehiculo_id = v_o.vehiculo_id and h.gestion = v_g and h.semana = v_s;
       if found then
-        raise exception 'la frecuencia de la semana % de % ya está pagada (%)', v_s, v_g, v_pagada using errcode = 'P0001';
+        raise exception '% % de % ya está pagada (%)', case when v_uso = 'nivelacion' then 'la semana' else 'la frecuencia de la semana' end,
+          v_s, v_g, v_pagada using errcode = 'P0001';
       end if;
       insert into app.kardex_cobro (org_id, operacion_id, vehiculo_id, tipo, gestion, semana, cantidad)
       values (new.org_id, new.operacion_id, v_o.vehiculo_id, v_uso, v_g, v_s, 1);
@@ -884,7 +910,7 @@ begin
     return null;
   end if;
   -- Nivelación por cantidad: la de hojas (uso 'nivelacion') o la de una frecuencia (su mismo concepto, sin semana).
-  if new.semana is not null or new.cantidad not between 1 and 52 then
+  if new.cantidad not between 1 and 52 then
     raise exception 'la nivelación lleva gestión y cantidad (1 a 52), sin semana' using errcode = 'P0001';
   end if;
   insert into app.kardex_cobro (org_id, operacion_id, vehiculo_id, tipo, gestion, semana, cantidad)
@@ -969,6 +995,7 @@ begin
       with r as materialized (select g.gestion, x.semana from (select distinct c.gestion from app.semanas_cobrables(v_org, v_hoy) c) g
                               cross join lateral app.semanas_retorno(v_org, v_veh.id, g.gestion, v_hoy) x)
       select coalesce(jsonb_agg(jsonb_build_object('lunes', s.lunes, 'gestion', s.gestion, 'semana', s.semana, 'actual', s.actual, 'exigida', r.semana is not null,
+               'atrasada', v_cobra = 'hoja' and s.lunes < v_hoy - (extract(isodow from v_hoy)::int - 1),
                'operacion_id', o.id, 'recibo', app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy), 'pagada_el', o.created_at) order by s.lunes), '[]'::jsonb)
       from app.semanas_cobrables(v_org, v_hoy) s
       left join app.semana_pagada h on h.org_id = v_org and h.vehiculo_id = v_veh.id and h.gestion = s.gestion and h.semana = s.semana
@@ -1009,6 +1036,10 @@ begin
       'faltante', v_f.faltante, 'precio', v_n.precio, 'total', v_n.precio * v_f.faltante,
       'bloquea', v_bloquea,
       'motivo', case when v_f.estado = 'falta' then v_n.motivo end));
+    -- Las semanas ya transcurridas de una hoja de ruta se cobran con la nivelación, sin hoja.
+    if v_cobra = 'hoja' then
+      v_res := v_res || jsonb_build_object('atrasadas', jsonb_build_object('precio', v_n.precio, 'motivo', v_n.motivo));
+    end if;
   end if;
   return v_res;
 end $function$;
@@ -1163,7 +1194,7 @@ begin
     left join app.kardex_hoja h on h.org_id = o.org_id and h.operacion_id = o.id
     left join lateral (select min(c.tipo) as tipo,
                          jsonb_agg(jsonb_build_object('gestion', c.gestion, 'semana', c.semana) order by c.gestion, c.semana) filter (where c.semana is not null) as semanas
-                       from app.kardex_cobro c where c.org_id = o.org_id and c.operacion_id = o.id and c.tipo <> 'nivelacion') fr on true
+                       from app.kardex_cobro c where c.org_id = o.org_id and c.operacion_id = o.id and (c.tipo <> 'nivelacion' or c.semana is not null)) fr on true
     left join lateral app.semana_operativa(v_org, o.fecha) so on true
     left join app.persona pe on pe.org_id = o.org_id and pe.id = o.persona_id
     left join app.vehiculo ve on ve.org_id = o.org_id and ve.id = o.vehiculo_id
@@ -1253,7 +1284,8 @@ begin
   end if;
   -- cobrar_hojas lo toma compartido: nadie cobra mientras se cambia el calendario, y viceversa.
   perform pg_advisory_xact_lock(hashtextextended('calendario_hojas:' || v_org::text, 0));
-  if exists (select 1 from app.kardex_hoja h where h.org_id = v_org and h.gestion = p_gestion and h.anulada_por is null) then
+  if exists (select 1 from app.kardex_hoja h where h.org_id = v_org and h.gestion = p_gestion and h.anulada_por is null)
+     or exists (select 1 from app.kardex_cobro c where c.org_id = v_org and c.gestion = p_gestion and c.tipo = 'nivelacion' and c.semana is not null and c.anulada_por is null) then
     raise exception 'ya hay hojas vendidas en la gestión %: el calendario no se cambia', p_gestion using errcode = 'P0001';
   end if;
   if exists (select 1 from app.kardex_cobro c where c.org_id = v_org and c.gestion = p_gestion and c.semana is not null and c.anulada_por is null) then

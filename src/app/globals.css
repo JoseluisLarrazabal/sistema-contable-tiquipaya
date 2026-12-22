@@ -393,7 +393,7 @@ body:has(> .aviso) { padding-top: 40px; }
   .keys { display: none; }
   .col-rec { display: none; }
   .rcpt { grid-template-columns: 1fr auto; }
-  .rcpt .d { grid-column: 1 / -1; }
+  .rcpt .d, .rcpt .a { grid-column: 1 / -1; }
   .total .tv { font-size: 34px; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .menu-btn { display: flex; }

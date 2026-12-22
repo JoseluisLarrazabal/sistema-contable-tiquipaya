@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { EnvioCobro } from "./cobro-entrada.ts";
-import { cobroAEnviar, leerTodas, lineasDeEnvio } from "./cobro-envio.ts";
+import { cobroAEnviar, leerTodas, lineasDeEnvio, lineasDeHojas } from "./cobro-envio.ts";
 import type { Semana } from "./semanas.ts";
 
 const sem = (semana: number, gestion = 2026): Semana => ({ lunes: `${gestion}-W${semana}`, gestion, semana, actual: false, recibo: null, pagada_el: null });
@@ -41,6 +41,17 @@ test("las líneas salen de lo enviado: semanas, gestión y nivelación con su ca
   assert.deepEqual(lineasDeEnvio({ ...fra, lunes: ["2026-W52", "otro"] }, semanas), [{ t: "Frecuencia · 2 semanas", v: 16200 }]);
   assert.deepEqual(lineasDeEnvio(niv, semanas), [{ t: "Nivelación 2025 · 8 hojas", v: 72000 }]);
   assert.deepEqual(lineasDeEnvio({ ...niv, cantidad: 1, unidad: "semanas" }, semanas), [{ t: "Nivelación 2025 · 1 semana", v: 72000 }]);
+});
+
+test("las semanas atrasadas de una hoja de ruta van en una línea, sin hoja y a su tarifa", () => {
+  const sem4 = [sem(52), sem(1, 2027), sem(2, 2027), sem(3, 2027)];
+  const lunes = sem4.map((s) => s.lunes);
+  const esperado = [{ t: "3 semanas atrasadas, sin hoja de ruta: 52 · 1 y 2 de 2027", v: 24000 }, { t: "Hoja semana 3 de 2027", v: 9000 }];
+  assert.deepEqual(lineasDeHojas(lunes, sem4, 9000, { n: 3, precio: 8000 }), esperado);
+  // Enviado: el precio de la hoja sale de lo que queda del total (330 + 10 de ahorro = 340).
+  assert.deepEqual(lineasDeEnvio({ modo: "hoja", lunes, ahorro: 10, total: 340, atraso: { n: 3, precio: 8000 } }, sem4), esperado);
+  assert.deepEqual(lineasDeEnvio({ modo: "hoja", lunes: lunes.slice(0, 1), ahorro: null, total: 80, atraso: { n: 1, precio: 8000 } }, sem4), [{ t: "1 semana atrasada, sin hoja de ruta: 52", v: 8000 }]);
+  assert.deepEqual(lineasDeHojas(["otro", lunes[1]], sem4, 9000, { n: 2, precio: 8000 }), [{ t: "2 semanas atrasadas, sin hoja de ruta", v: 16000 }]);
 });
 
 test("leerTodas pide páginas hasta una incompleta y no devuelve una lista cortada", async () => {

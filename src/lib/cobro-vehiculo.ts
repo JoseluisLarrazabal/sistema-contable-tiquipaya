@@ -15,6 +15,7 @@ export type Nivelacion = {
 export type DatosCobro = {
   cobra: Cobra | null; concepto: { codigo: string; nombre: string } | null; precio: number | null; motivo: string | null;
   semanas: Semana[]; nivelacion: Nivelacion | null;
+  atrasadas: { precio: number | null; motivo: string | null } | null; // solo hoja de ruta: la tarifa de las semanas ya transcurridas
 };
 
 type Bs = number | string | null;
@@ -23,12 +24,14 @@ type NivelacionBs = Omit<Nivelacion, "precio" | "total" | "total_pendiente" | "p
 
 export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   const n = j.nivelacion as NivelacionBs | undefined | null;
+  const a = j.atrasadas as { precio: Bs; motivo: string | null } | undefined | null;
   return {
     cobra: (j.cobra as Cobra | null) ?? null,
     concepto: (j.concepto as DatosCobro["concepto"]) ?? null,
     precio: cent(j.precio as Bs),
     motivo: (j.motivo as string | null) ?? null,
     semanas: (j.semanas as Semana[]) ?? [],
+    atrasadas: a ? { precio: cent(a.precio), motivo: a.motivo } : null,
     nivelacion: n ? { ...n, precio: cent(n.precio), total: cent(n.total), total_pendiente: cent(n.total_pendiente), pendientes: (n.pendientes ?? []).map((p) => ({ ...p, total: cent(p.total) })) } : null,
   };
 }
@@ -106,6 +109,7 @@ export function detalleDeRecibo(r: ReciboCobro): string {
   const de = (s: string) => `${s} semana ${r.semana} de ${r.gestion}`;
   switch (r.uso) {
     case "hoja": return de("Hoja");
+    case "atrasadas": return `Sin hoja de ruta: ${r.cantidad === 1 ? "semana" : "semanas"} ${listaSemanas(r.semanas ?? [{ gestion: r.gestion!, semana: r.semana! }])}`;
     case "frecuencia_semanal": return r.semanas && r.semanas.length > 1 ? `Frecuencia semanas ${listaSemanas(r.semanas)}` : de("Frecuencia");
     case "frecuencia_anual": return `Frecuencia anual ${r.gestion}`; // recibos anteriores a la frecuencia semanal de volquetas
     case "nivelacion": return `Nivelación ${r.gestion}: ${cuantas(r.cantidad, r.unidad ?? "hojas")}`;

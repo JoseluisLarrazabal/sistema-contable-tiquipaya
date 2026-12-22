@@ -36,12 +36,17 @@ grant all on ids to authenticated;
 create function pg_temp.v(p text) returns uuid language sql as $$ select v from ids where k = p $$;
 -- Lunes de la semana n de la gestión 2027, y compra de las semanas a..b a la tarifa de hoy (una operación por semana).
 create function pg_temp.lun(n int, g int default 2027) returns date language sql as $$ select app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', g, n) $$;
-create function pg_temp.comprar(p_k int, p_veh text, a int, b int, g int default 2027) returns void language plpgsql as $$
-declare v_l date[]; v_p numeric;
+-- Operaciones HR directas (no cobrar_hojas, que hoy cobra las semanas ya transcurridas sin hoja): el kardex se prueba con hojas por semana.
+create function pg_temp.comprar(p_k int, p_veh text, a int, b int, g int default 2027) returns void language plpgsql security definer as $$
+declare v_titular uuid; v_id uuid;
 begin
-  select array_agg(pg_temp.lun(n, g) order by n) into v_l from generate_series(a, b) n;
-  v_p := app.precio_uso('aaaaaaaa-0000-0000-0000-000000000001', 'hoja', current_setting('test.hoy')::date);
-  perform public.cobrar_hojas(pg_temp.k(p_k), pg_temp.v(p_veh), v_l, null, v_p * cardinality(v_l));
+  select t.persona_id into v_titular from app.titularidad t where t.vehiculo_id = pg_temp.v(p_veh) and t.vigente_hasta is null;
+  for n in a .. b loop
+    v_id := app.registrar_operacion(jsonb_build_object('idempotency_key', 'cobro:' || pg_temp.k(p_k) || ':' || (n - a + 1), 'sentido', 'entrada', 'caja', 'ING',
+      'persona_id', v_titular, 'vehiculo_id', pg_temp.v(p_veh), 'grupo_id', pg_temp.k(p_k),
+      'lineas', jsonb_build_array(jsonb_build_object('concepto', 'HOJA', 'cantidad', 1, 'semana', n, 'gestion', g))), false);
+    perform app.contabilizar_operacion(v_id);
+  end loop;
   perform pg_temp.flush();
 end $$;
 create function pg_temp.niv(p_k int, p_veh text, p_g int, p_total numeric) returns void language plpgsql as $$
@@ -452,7 +457,7 @@ select is(pg_temp.kv('vanul') -> 'resumen', '{"fuera": 0, "anuladas": 1, "compra
 select public.guardar_vehiculo(pg_temp.v('vvol'), null, null, 'hoja_ruta');
 select is(pg_temp.kv('vvol') -> 'resumen' ->> 'compradas', '47', 'la volqueta que pasa a hoja de ruta conserva sus semanas pagadas');
 select matches(pg_temp.sem(pg_temp.kv('vvol'), 1) -> 'compra' ->> 'recibo', '^FR \d{6}$', 'con su recibo de frecuencia');
-select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 100)$$, pg_temp.k(151), pg_temp.v('vvol'), pg_temp.lun(47))),
+select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(151), pg_temp.v('vvol'), pg_temp.lun(47))),
   '^P0001: la semana 47 de 2027 ya está pagada \(FR ', 'y no la puede comprar otra vez como hoja');
 
 -- ============================================================ rendimiento: el calendario se calcula una vez, no por vehículo y semana

@@ -18,7 +18,8 @@ export function entradaCobroValida(lunes: unknown, ahorro: unknown, totalEsperad
 
 // Qué se envía a cobrar, según lo que corresponde al vehículo. El total va en Bs (lo que el cajero vio) y el servidor lo confirma o rechaza.
 export type EnvioCobro =
-  | { modo: "hoja"; lunes: string[]; ahorro: number | null; total: number }
+  // atraso: las primeras n semanas de lunes ya pasaron (sin hoja, a otra tarifa en centavos). Solo para el panel; la base no lo recibe.
+  | { modo: "hoja"; lunes: string[]; ahorro: number | null; total: number; atraso?: { n: number; precio: number } }
   | { modo: "frecuencia_semanal"; lunes: string[]; total: number }
   | { modo: "nivelacion"; gestion: number; total: number; cantidad?: number; unidad?: "hojas" | "semanas" }; // cantidad y unidad: solo para mostrar el panel; la base no los recibe
 

@@ -109,7 +109,7 @@ select matches(pg_temp.err($$select pg_temp.cob(3, 'v2', array['2026-12-28']::da
 
 -- ============================================================ reimprimir: recibos_de_grupo
 -- Hoja con ahorro (grupo 10), nivelación (11), frecuencia de radiomóvil (12) y de volqueta (13).
-select lives_ok($$select pg_temp.cob(10, 'v1', array['2026-12-14']::date[], 10, 100)$$, 'una hoja de 2026 con ahorro de 10');
+select lives_ok($$select pg_temp.cob(10, 'v1', array['2026-12-28']::date[], 10, 100)$$, 'una hoja con ahorro de 10');
 select lives_ok($$select pg_temp.niv(11, 'v2', 2026, 630)$$, 'v2 nivela 7 hojas');
 select lives_ok($$select pg_temp.fr(12, 'vr', array['2026-12-21']::date[], 50)$$, 'una frecuencia semanal');
 select lives_ok($$select pg_temp.fr(13, 'vv', array['2026-12-21']::date[], 60)$$, 'una frecuencia de volqueta');
