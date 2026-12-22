@@ -31,7 +31,7 @@ async function Pantalla() {
       <nav className="migas" aria-label="Ruta"><Link href="/caja">Cajas</Link> <span aria-hidden="true">/</span> <span>Cierre del día</span></nav>
       <h1 id="titulo" className="h1-caja">Cierre del día</h1>
       {error ? <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar el cierre. Intenta de nuevo.</p>
-        : <Cierre usuario={ctx.userId} esAdm={ctx.rol === "ADM"} inicial={data as EstadoCierre} />}
+        : <Cierre usuario={ctx.userId} inicial={data as EstadoCierre} />}
     </section>
   );
 }

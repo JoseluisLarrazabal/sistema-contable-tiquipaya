@@ -1,5 +1,5 @@
 begin;
-select plan(209);
+select plan(257);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -50,6 +50,7 @@ from app.plan_cuentas p cross join (values
   ('15', 'Banco Uno Bs', 'deudora', 'activo', true, false, 'BOB', true),
   ('16', 'Banco del ahorro', 'deudora', 'activo', true, false, 'BOB', true),
   ('17', 'Banco Uno USD', 'deudora', 'activo', true, false, 'USD', true),
+  ('18', 'Banco Nueve', 'deudora', 'activo', true, false, 'BOB', true),
   ('14', 'Cuentas por cobrar', 'deudora', 'activo', true, false, 'BOB', true),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB', true),
   ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true, 'BOB', true),
@@ -176,7 +177,8 @@ create function pg_temp.arquear(p_k text) returns jsonb language sql as $$ selec
 create function pg_temp.pre() returns uuid language sql security definer as $$ select (app.precierre_vigente(pg_temp.org())).id $$;
 create function pg_temp.pre_fecha() returns date language sql security definer as $$ select (app.precierre_vigente(pg_temp.org())).fecha $$;
 create function pg_temp.pases() returns jsonb language sql security definer as $$
-  select coalesce(jsonb_object_agg(x.caja_id, x.importe), '{}') from app.cierre_cajas(pg_temp.org(), pg_temp.pre_fecha(), pg_temp.pre()) x where x.importe > 0 $$;
+  select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('importe', x.importe, 'destino', x.destino_id, 'fecha', app.fecha_pase(pg_temp.org(), pg_temp.pre_fecha()))), '{}')
+  from app.cierre_cajas(pg_temp.org(), pg_temp.pre_fecha(), pg_temp.pre()) x where x.importe > 0 $$;
 create function pg_temp.cerrar(p_k text) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin v := public.cerrar_dia(p_k, pg_temp.pre(), pg_temp.pases()); perform pg_temp.flush(); return v; end $$;
@@ -223,10 +225,16 @@ select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::
   and has_function_privilege('anon', p.oid, 'execute')), 0, 'anon no ejecuta ninguna');
 
 -- ============================================================ configuración: destino por caja (punto 13)
+select pg_temp.aux();
+select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'BN1')$$), '^42501', 'AUX no decide a dónde va la plata');
+select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('41', '51')$$), '^42501', 'ni las cuentas del ajuste');
+select matches(pg_temp.err($$select public.guardar_fecha_pase(true)$$), '^42501', 'ni la fecha del pase');
 select pg_temp.con();
-select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'BN1')$$), '^42501', 'CON no decide a dónde va la plata');
+select lives_ok($$select public.fijar_destino_cierre('ING', 'BN1')$$, 'CON fija el banco de la caja de ingresos');
+select lives_ok($$select public.guardar_cuentas_arqueo('51', '41')$$, 'y las cuentas del ajuste');
+reset role;
+delete from app.cierre_config where org_id = pg_temp.org(); -- la historia sigue con las cuentas del plan modelo
 select pg_temp.adm();
-select lives_ok($$select public.fijar_destino_cierre('ING', 'BN1')$$, 'ADM fija el banco de la caja de ingresos');
 select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'BU1')$$), '^P0001: El destino de una caja de efectivo es una cuenta de banco de su misma moneda', 'de su misma moneda');
 select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'AHO')$$), '^P0001: El destino', 'y un banco, no otra caja');
 select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('41', '999')$$), '^P0001: La cuenta 999 no sirve', 'cuenta del ajuste inexistente');
@@ -262,9 +270,8 @@ create function pg_temp.sab() returns date language sql as $$ select pg_temp.d(7
 create function pg_temp.pase_de(p_fecha date) returns app.operacion language sql security definer as $$
   select o.* from app.operacion o where o.org_id = pg_temp.org() and o.origen = 'cierre_pase' and o.fecha = p_fecha and o.caja_id = pg_temp.caja('ING') $$;
 select pg_temp.con();
-select matches(pg_temp.err($$select public.guardar_fecha_pase(true)$$), '^42501', 'CON no cambia la fecha del pase');
+select lives_ok($$select public.guardar_fecha_pase(true)$$, 'CON configura que el pase del sábado vaya el lunes');
 select pg_temp.adm();
-select lives_ok($$select public.guardar_fecha_pase(true)$$, 'ADM configura que el pase del sábado vaya el lunes');
 select lives_ok($$select pg_temp.ing(300, pg_temp.sab())$$, 'ventas del sábado');
 select lives_ok($$select public.precierre_dia('p-sab', pg_temp.sab())$$, 'precierre del sábado');
 select is((public.cierre_estado() ->> 'manana')::date, pg_temp.sab() + 2, 'el aviso anuncia el lunes');
@@ -347,7 +354,8 @@ select is(pg_temp.resultado(), (select r + 20 from r0), 'el ajuste sí cambia el
 select pg_temp.con();
 select matches(pg_temp.err($$select pg_temp.cerrar('c-31')$$), '^P0001: Falta cerrar el arqueo', 'el ajuste no cierra el arqueo por sí solo');
 select pg_temp.arquear('ceo');
-select is(pg_temp.pases(), jsonb_build_object(pg_temp.caja('ING'), 9980.00, pg_temp.caja('AHO'), 100.00), 'avisa lo que va a pasar (punto 18)');
+select is((select jsonb_object_agg(x.key, x.value -> 'importe') from jsonb_each(pg_temp.pases()) x),
+  jsonb_build_object(pg_temp.caja('ING'), 9980.00, pg_temp.caja('AHO'), 100.00), 'avisa lo que va a pasar (punto 18)');
 select matches(pg_temp.err($$select public.cerrar_dia('c-31', pg_temp.pre(), jsonb_build_object(pg_temp.caja('ING'), 10000, pg_temp.caja('AHO'), 100))$$),
   '^P0001: Lo que pasa a banco cambió', 'si lo avisado ya no vale, no cierra');
 select matches(pg_temp.err($$select public.cerrar_dia('c-31', pg_temp.pre(), '{}')$$), '^P0001: Lo que pasa a banco cambió', 'ni con un aviso vacío');
@@ -365,7 +373,8 @@ select is(pg_temp.saldo('ING'), 0.00, 'la caja queda en 0,00');
 select is(pg_temp.saldo('ING', pg_temp.d(12, 31, 1)), 9980.00, 'el 31 muestra en caja lo que se contó (punto 16)');
 select is(pg_temp.resultado(), (select r from antes), 'el pase no cambia el resultado del mes');
 select is(pg_temp.cuadre(), '', 'caja = mayor tras el cierre');
-select matches(pg_temp.err($$select public.reabrir_dia('r-31', (select pre from antes), 'me equivoqué')$$), '^42501', 'CON no reabre');
+select pg_temp.aux();
+select matches(pg_temp.err($$select public.reabrir_dia('r-31', (select pre from antes), 'me equivoqué')$$), '^42501', 'AUX no reabre');
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.reabrir_dia('r-31', (select pre from antes), 'me equivoqué')$$), '^P0001: El día ya está cerrado: no se reabre', 'el cierre no se reabre (punto 12)');
 select throws_ok($$update app.precierre_fin set tipo = 'reapertura', motivo = 'x'$$, 'P0001', 'el precierre, el cierre y los ajustes no se modifican', 'inmutable');
@@ -434,6 +443,228 @@ select is((select count(*)::int from jsonb_array_elements(public.cierre_estado()
 select is(pg_temp.cuadre(), '', 'caja = mayor con faltante sin regularizar');
 -- La tasa del día del pase se puede registrar después: el pase no la «usa».
 select lives_ok($$select public.guardar_tipo_cambio(pg_temp.d(1, 4), 7.10, 'BCB', 'Comunicado ficticio')$$, 'el pase no bloquea la tasa de su día');
+
+-- Las otras cajas efectivas con saldo o movimiento.
+create function pg_temp.contar_resto() returns void language plpgsql as $$
+declare v record;
+begin
+  for v in select * from app.cierre_cajas(pg_temp.org(), pg_temp.pre_fecha(), pg_temp.pre()) x where x.requerida and not (x.sirve and x.cerrado) loop
+    perform public.registrar_conteo('resto-' || nextval('sq'), v.caja_id, pg_temp.cortes(v.saldo, v.moneda), 'Recuento de prueba');
+    perform public.cerrar_arqueo((select id from app.arqueo_conteo where caja_id = v.caja_id order by n desc limit 1), null);
+  end loop;
+end $$;
+grant execute on function pg_temp.contar_resto() to authenticated;
+
+-- ============================================================ revisión adversarial: cada caso corre sobre «ayer» u «hoy» y se deshace
+-- La función lanza al final para revertir la subtransacción; lo observado sobrevive en la variable y se comprueba fuera.
+create function pg_temp.ayer() returns date language sql as $$ select pg_temp.hoy() - 1 $$;
+create function pg_temp.pase_hoy(p_caja text) returns uuid language sql security definer as $$
+  select id from app.operacion where org_id = pg_temp.org() and origen = 'cierre_pase' and fecha = pg_temp.hoy() and caja_id = pg_temp.caja(p_caja) $$;
+create function pg_temp.dif(p_caja text) returns jsonb language sql as $$
+  select x from jsonb_array_elements(public.cierre_estado() -> 'diferencias') x where x ->> 'caja_id' = pg_temp.caja(p_caja)::text $$;
+create function pg_temp.anula(p_ids uuid[]) returns text language plpgsql as $$
+declare v text;
+begin v := pg_temp.err(format('select public.anular_recibos(%L::uuid[], ''Motivo de prueba''), pg_temp.flush()', p_ids)); return v; end $$;
+create function pg_temp.cierres() returns text language sql security definer as $$
+  select string_agg(caja_id || ':' || coalesce(destino_id::text, '-') || ':' || importe, ',' order by fin_id, caja_id) from app.cierre_caja where org_id = pg_temp.org() $$;
+
+-- Pases anulados por CON el día de su fecha, dos cajas (ingresos y ahorro) al mismo banco, y otra cuenta después.
+create function pg_temp.caso_pases() returns jsonb language plpgsql as $$
+declare v jsonb; v_ing numeric; v_aho numeric; v_bn numeric; v_antes text; v_ids uuid[];
+begin
+  begin
+    perform pg_temp.con(); perform public.fijar_destino_cierre('AHO', 'BN1');
+    perform pg_temp.adm(); perform pg_temp.ing(1000, pg_temp.ayer());
+    perform pg_temp.op(jsonb_build_object('sentido', 'entrada', 'caja', 'AHO', 'fecha', pg_temp.ayer()::text, 'persona_id', pg_temp.id('juan'),
+      'lineas', jsonb_build_array(jsonb_build_object('concepto', 'AHORRO', 'importe', 100))));
+    perform pg_temp.con(); perform public.precierre_dia('x-pases', pg_temp.ayer()); perform pg_temp.contar_resto();
+    v_ing := pg_temp.saldo('ING'); v_aho := pg_temp.saldo('AHO'); v_bn := pg_temp.saldo('BN1');
+    perform pg_temp.cerrar('x-cierre');
+    v_ids := array[pg_temp.pase_hoy('ING'), pg_temp.pase_hoy('AHO')];
+    v := jsonb_build_object(
+      'mismo_banco', (select count(*) from jsonb_array_elements(public.cierre_estado() -> 'ultimo_cierre' -> 'pases') x where x ->> 'banco' = 'Banco Uno Bs' and x ->> 'caja' like any (array['Caja ingresos Bs', 'Caja ahorro Bs'])),
+      'banco_suma', pg_temp.saldo('BN1') - v_bn = (v_ing - pg_temp.saldo('ING')) + (v_aho - pg_temp.saldo('AHO')),
+      'ahorro_salio', v_aho - pg_temp.saldo('AHO'));
+    v_antes := pg_temp.cierres();
+    v := v || jsonb_build_object('anulables', (select count(*) from unnest(v_ids) i cross join lateral public.recibos_anulables(i) r where r.anulable),
+      'con_anula', pg_temp.anula(v_ids),
+      'vuelve', pg_temp.saldo('ING') = v_ing and pg_temp.saldo('AHO') = v_aho and pg_temp.saldo('BN1') = v_bn,
+      'cuadre', pg_temp.cuadre());
+    perform public.guardar_cuenta_bancaria('BN9', 'Banco Nueve', 'Banco Nueve', '900-9', 'BOB', '18');
+    perform public.fijar_destino_cierre('ING', 'BN9');
+    v := v || jsonb_build_object('cerrado_igual', pg_temp.cierres() = v_antes,
+      'banco_de_antes', (select count(*) from jsonb_array_elements(public.cierre_estado() -> 'ultimo_cierre' -> 'pases') x where x ->> 'banco' = 'Banco Nueve'),
+      'destino_nuevo', (select x ->> 'destino' from jsonb_array_elements(public.cierre_configuracion() -> 'cajas') x where x ->> 'codigo' = 'ING'));
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+
+-- Punto 1: el ajuste solo lo anula quien autoriza; anulado, su diferencia vuelve y se rehace con un conteo nuevo.
+create function pg_temp.caso_ajuste_anulado() returns jsonb language plpgsql as $$
+declare v jsonb; v_s numeric; v_op uuid; v_d jsonb; v_r record;
+begin
+  begin
+    perform pg_temp.adm(); perform pg_temp.ing(1000, pg_temp.hoy());
+    v_s := pg_temp.saldo('ING');
+    perform pg_temp.con(); perform pg_temp.conteo('x-a1', 'ING', v_s + 20);
+    perform pg_temp.ajustar('x-a1');
+    select o.id into v_op from app.operacion o where o.org_id = pg_temp.org() and o.origen = 'arqueo_ajuste' order by o.seq desc limit 1;
+    perform pg_temp.con();
+    select * into v_r from public.recibos_anulables(v_op);
+    v := jsonb_build_object('anulable', v_r.anulable, 'motivo_no', v_r.motivo_no, 'con_anula', pg_temp.anula(array[v_op]),
+      'con_anula_directo', pg_temp.err(format('select app.anular_operacion(%L, pg_temp.hoy(), ''sin pasar por la pantalla'', false)', v_op)),
+      'sigue', pg_temp.saldo('ING') - v_s);
+    -- Un conteo posterior que cuadra no esconde la anulación que viene después.
+    perform pg_temp.conteo('x-a2', 'ING', v_s + 20);
+    perform pg_temp.adm();
+    v := v || jsonb_build_object('adm_anula', pg_temp.anula(array[v_op]));
+    perform pg_temp.con();
+    v_d := pg_temp.dif('ING');
+    v := v || jsonb_build_object('vuelve', v_d ->> 'diferencia', 'es_el_ajustado', v_d ->> 'conteo_id' = pg_temp.cid('x-a1')::text,
+      'ajustable', v_d -> 'ajustable', 'razon', v_d ->> 'razon', 'ajuste', v_d -> 'ajuste',
+      'anulado', pg_temp.r('x-a1') is not null and (app.arqueo_conteo_json(pg_temp.org(), pg_temp.cid('x-a1')) -> 'ajuste' ->> 'anulado')::boolean,
+      'repreparar', pg_temp.err($q$select public.preparar_ajuste('x-re', pg_temp.cid('x-a1'), 'motivo', 'acta')$q$));
+    perform pg_temp.conteo('x-a3', 'ING', v_s + 20);
+    v := v || jsonb_build_object('nuevo_ajustable', pg_temp.dif('ING') -> 'ajustable');
+    perform pg_temp.ajustar('x-a3');
+    perform pg_temp.con();
+    v := v || jsonb_build_object('regularizado', pg_temp.dif('ING') is null, 'saldo', pg_temp.saldo('ING') - v_s, 'cuadre', pg_temp.cuadre());
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+
+-- Punto 2: anulado algo que el conteo incluía, no se ajusta sin contar de nuevo.
+create function pg_temp.caso_superado() returns jsonb language plpgsql as $$
+declare v jsonb; v_s numeric; v_dup uuid; v_d jsonb;
+begin
+  begin
+    perform pg_temp.adm(); perform pg_temp.ing(1000, pg_temp.hoy());
+    v_dup := pg_temp.ing(200, pg_temp.hoy()); -- recibo repetido: ese dinero nunca entró
+    v_s := pg_temp.saldo('ING');
+    perform pg_temp.con(); perform pg_temp.conteo('x-y1', 'ING', v_s - 200);
+    perform public.preparar_ajuste('x-aj-y1', pg_temp.cid('x-y1'), 'Faltante', 'Acta ficticia');
+    v := jsonb_build_object('antes', pg_temp.dif('ING') -> 'ajustable', 'con_anula', pg_temp.anula(array[v_dup]));
+    v_d := pg_temp.dif('ING');
+    v := v || jsonb_build_object('ajustable', v_d -> 'ajustable', 'razon', v_d ->> 'razon');
+    perform pg_temp.adm();
+    v := v || jsonb_build_object('autorizar', pg_temp.err($q$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = pg_temp.cid('x-y1')))$q$),
+      'saldo', pg_temp.saldo('ING') - (v_s - 200));
+    v_dup := pg_temp.ing(30, pg_temp.hoy());
+    perform pg_temp.con(); perform pg_temp.conteo('x-y2', 'ING', v_s - 200);
+    perform pg_temp.anula(array[v_dup]);
+    v := v || jsonb_build_object('preparar', pg_temp.err($q$select public.preparar_ajuste('x-aj-y2', pg_temp.cid('x-y2'), 'Faltante', 'Acta ficticia')$q$));
+    -- Anular algo registrado después del conteo no lo invalida.
+    perform pg_temp.conteo('x-y3', 'ING', v_s - 210);
+    perform pg_temp.adm(); v_dup := pg_temp.ing(40, pg_temp.hoy());
+    perform pg_temp.con(); perform pg_temp.anula(array[v_dup]);
+    v := v || jsonb_build_object('posterior_no_estorba', pg_temp.dif('ING') -> 'ajustable');
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+
+-- Puntos 2, 3, 5, 6 y 7 en un precierre de ayer.
+create function pg_temp.caso_ayer() returns jsonb language plpgsql as $$
+declare v jsonb; v_s numeric; v_dup uuid; v_eg uuid; v_p jsonb; v_ing text := pg_temp.caja('ING')::text;
+begin
+  begin
+    perform pg_temp.adm(); perform pg_temp.ing(1000, pg_temp.ayer());
+    v_dup := pg_temp.ing(200, pg_temp.ayer());
+    v_s := pg_temp.saldo('ING');
+    perform pg_temp.con(); perform public.precierre_dia('x-ayer', pg_temp.ayer());
+    v := jsonb_build_object('rechazo', pg_temp.err($q$select pg_temp.ing(1, pg_temp.ayer())$q$));
+    perform pg_temp.adm(); perform pg_temp.ing(500, pg_temp.hoy());
+    perform pg_temp.con();
+    v := v || jsonb_build_object(
+      'posterior', (select (x ->> 'posterior')::numeric from jsonb_array_elements(public.cierre_estado() -> 'cajas') x where x ->> 'codigo' = 'ING'),
+      'posterior_arqueo', (public.arqueo_datos(pg_temp.caja('ING')) ->> 'posterior')::numeric);
+    perform pg_temp.conteo('x-w1', 'ING', v_s - 200);
+    perform pg_temp.adm(); perform pg_temp.anula(array[v_dup]); -- anulado hoy, después del día que se cierra
+    perform pg_temp.con();
+    perform pg_temp.conteo('x-w2', 'ING', v_s - 200);
+    v := v || jsonb_build_object('recontado', pg_temp.dif('ING') -> 'ajustable',
+      'preparar', pg_temp.err($q$select public.preparar_ajuste('x-aj-w2', pg_temp.cid('x-w2'), 'Faltante', 'Acta ficticia')$q$));
+    perform pg_temp.arquear('x-w2');
+    perform pg_temp.contar_resto();
+    v_p := pg_temp.pases();
+    v := v || jsonb_build_object(
+      'nulo', pg_temp.err(format('select public.cerrar_dia(''x-n'', pg_temp.pre(), %L)', jsonb_build_object(v_ing, null))),
+      'nulo_dentro', pg_temp.err(format('select public.cerrar_dia(''x-n'', pg_temp.pre(), %L)', jsonb_set(v_p, array[v_ing], 'null'))),
+      'otra_fecha', pg_temp.err(format('select public.cerrar_dia(''x-f'', pg_temp.pre(), %L)', jsonb_set(v_p, array[v_ing, 'fecha'], '"2000-01-01"'))));
+    perform public.fijar_destino_cierre('ING', 'BNA');
+    v := v || jsonb_build_object('otro_banco', pg_temp.err(format('select public.cerrar_dia(''x-d'', pg_temp.pre(), %L)', v_p)));
+    perform public.fijar_destino_cierre('ING', 'BN1');
+    -- Hoy se gasta casi todo, también lo de ayer.
+    v_eg := (public.registrar_egreso('x-eg', jsonb_build_object('caja', 'ING', 'concepto', 'EGR', 'importe', pg_temp.saldo('ING') - 10,
+      'beneficiario', 'X', 'glosa', 'g', 'respaldo', 'r')) ->> 'operacion_id')::uuid;
+    v := v || jsonb_build_object('gastado', pg_temp.err($q$select pg_temp.cerrar('x-g')$q$));
+    perform pg_temp.anula(array[v_eg]);
+    v := v || jsonb_build_object('salida', pg_temp.err($q$select pg_temp.cerrar('x-g2')$q$));
+    raise exception using errcode = 'XX999';
+  exception when sqlstate 'XX999' then null;
+  end;
+  return v;
+end $$;
+grant execute on all functions in schema pg_temp to authenticated;
+
+create temp table caso as select pg_temp.caso_pases() as j;
+select is((select j ->> 'mismo_banco' from caso), '2', 'dos cajas con el mismo banco de destino: dos pases a ese banco');
+select is((select j -> 'banco_suma' from caso), 'true'::jsonb, 'y el banco recibe la suma');
+select ok((select (j ->> 'ahorro_salio')::numeric >= 100 from caso), 'el ahorro salió a su banco');
+select is((select j ->> 'anulables' from caso), '2', 'el día de su fecha, CON puede anular los dos pases');
+select is((select j ->> 'con_anula' from caso), 'ok', 'y los anula (feriado o depósito que no se hizo), también el del ahorro');
+select is((select j -> 'vuelve' from caso), 'true'::jsonb, 'el dinero vuelve completo a las dos cajas y sale del banco');
+select is((select j ->> 'cuadre' from caso), '', 'caja = mayor tras anular los pases');
+select is((select j -> 'cerrado_igual' from caso), 'true'::jsonb, 'cambiar el destino a otra cuenta no toca lo ya cerrado');
+select is((select j ->> 'banco_de_antes' from caso), '0', 'el último cierre sigue diciendo el banco al que fue');
+select is((select j ->> 'destino_nuevo' from caso), 'BN9', 'la cuenta nueva queda como destino');
+
+create temp table c1 as select pg_temp.caso_ajuste_anulado() as j;
+select is((select j -> 'anulable' from c1), 'false'::jsonb, 'CON no puede anular un ajuste autorizado');
+select matches((select j ->> 'motivo_no' from c1), '^Es un ajuste de arqueo', 'y la ventana dice por qué');
+select matches((select j ->> 'con_anula' from c1), '^P0001: .*Un ajuste de arqueo solo lo anula', 'la base lo rechaza');
+select matches((select j ->> 'con_anula_directo' from c1), '^P0001: Un ajuste de arqueo solo lo anula', 'por cualquier camino que anule');
+select is((select j ->> 'sigue' from c1)::numeric, 20.00, 'el sobrante sigue en libros');
+select is((select j ->> 'adm_anula' from c1), 'ok', 'quien autoriza sí lo anula');
+select is((select j ->> 'vuelve' from c1)::numeric, 20.00, 'la diferencia vuelve a estar sin regularizar');
+select is((select j -> 'es_el_ajustado' from c1), 'true'::jsonb, 'aunque hubo un conteo posterior que cuadraba');
+select is((select j -> 'ajustable' from c1), 'false'::jsonb, 'no se rehace sobre el conteo viejo');
+select matches((select j ->> 'razon' from c1), '^El ajuste AJ .+ se anuló: cuenta de nuevo', 'dice qué hacer');
+select is((select j -> 'ajuste' from c1), 'null'::jsonb, 'sin ofrecer autorizar el anulado');
+select is((select j -> 'anulado' from c1), 'true'::jsonb, 'el arqueo dice que el ajuste está anulado');
+select matches((select j ->> 'repreparar' from c1), '^P0001: El ajuste de ese conteo se anuló', 'tampoco por la base');
+select is((select j -> 'nuevo_ajustable' from c1), 'true'::jsonb, 'con un conteo nuevo se ofrece otra vez');
+select is((select j -> 'regularizado' from c1), 'true'::jsonb, 'y se rehace');
+select is((select j ->> 'saldo' from c1)::numeric, 20.00, 'el libro queda como lo contado');
+select is((select j ->> 'cuadre' from c1), '', 'caja = mayor tras rehacer');
+
+create temp table c2 as select pg_temp.caso_superado() as j;
+select is((select j -> 'antes' from c2), 'true'::jsonb, 'antes de la anulación el ajuste se ofrece');
+select is((select j ->> 'con_anula' from c2), 'ok', 'se anula el recibo repetido');
+select is((select j -> 'ajustable' from c2), 'false'::jsonb, 'ya no se ofrece el ajuste');
+select matches((select j ->> 'razon' from c2), '^Después de este conteo se anuló', 'y dice por qué');
+select matches((select j ->> 'autorizar' from c2), '^P0001: Después de este conteo se anuló', 'anulado entre preparar y autorizar: no se autoriza');
+select is((select j ->> 'saldo' from c2)::numeric, 0.00, 'no se corrigió dos veces');
+select matches((select j ->> 'preparar' from c2), '^P0001: Después de este conteo se anuló', 'ni se prepara');
+select is((select j -> 'posterior_no_estorba' from c2), 'true'::jsonb, 'anular algo posterior al conteo no lo invalida');
+
+create temp table c3 as select pg_temp.caso_ayer() as j;
+select matches((select j ->> 'rechazo' from c3), 'Contabilidad puede reabrirlo\.$', 'la ventanilla lee que lo reabre Contabilidad');
+select is((select j ->> 'posterior' from c3)::numeric, 500.00, 'el cierre dice cuánto de la caja es de operaciones posteriores');
+select is((select j ->> 'posterior_arqueo' from c3)::numeric, 500.00, 'y la pantalla de contar también');
+select is((select j -> 'recontado' from c3), 'false'::jsonb, 'anulado después del día: contar otra vez en ese precierre tampoco habilita el ajuste');
+select matches((select j ->> 'preparar' from c3), '^P0001: Con fecha posterior al .* se anuló', 'y lo dice');
+select matches((select j ->> 'nulo' from c3), '^P0001: Lo que pasa a banco cambió', '{caja: null} no salta la comprobación');
+select matches((select j ->> 'nulo_dentro' from c3), '^P0001: Lo que pasa a banco cambió', 'ni un null entre los demás');
+select matches((select j ->> 'otra_fecha' from c3), '^P0001: Lo que pasa a banco cambió', 'si cambió la fecha del pase, no se cierra');
+select matches((select j ->> 'otro_banco' from c3), '^P0001: Lo que pasa a banco cambió', 'si cambió el banco, no se cierra');
+select matches((select j ->> 'gastado' from c3), '^P0001: No se puede pasar Caja ingresos Bs a banco: después del .* salió dinero .* anular esa salida .* reabrir', 'gastado lo de ayer: dice la causa y las salidas');
+select is((select j ->> 'salida' from c3), 'ok', 'anulada la salida, se cierra');
 
 -- Se regulariza otro día, con la fecha de ese día.
 select pg_temp.con();
@@ -519,12 +750,13 @@ select is((select (x ->> 'importe')::numeric from jsonb_array_elements(pg_temp.r
 select pg_temp.arquear('hoy-ing');
 
 -- ============================================================ reapertura (punto 4)
-select matches(pg_temp.err($$select public.reabrir_dia('r-hoy', pg_temp.pre(), 'abrir')$$), '^42501', 'CON no reabre');
-select pg_temp.adm();
+select pg_temp.aux();
+select matches(pg_temp.err($$select public.reabrir_dia('r-hoy', pg_temp.pre(), 'abrir')$$), '^42501', 'AUX no reabre');
+select pg_temp.con();
 select matches(pg_temp.err($$select public.reabrir_dia('r-hoy', pg_temp.pre(), ' ')$$), '^P0001: Escribe el motivo', 'reabrir exige motivo');
 create temp table p1 as select pg_temp.pre() as id;
 grant select on p1 to authenticated;
-select lives_ok($$select public.reabrir_dia('r-hoy', (select id from p1), 'Faltó cobrar una hoja')$$, 'ADM reabre');
+select lives_ok($$select public.reabrir_dia('r-hoy', (select id from p1), 'Faltó cobrar una hoja')$$, 'CON reabre');
 select lives_ok($$select public.reabrir_dia('r-hoy', (select id from p1), 'Faltó cobrar una hoja')$$, 'idempotente');
 select lives_ok($$select pg_temp.ing(30, pg_temp.hoy())$$, 'reabierto, vuelve a entrar');
 select pg_temp.con();
@@ -537,16 +769,6 @@ select matches(pg_temp.err($$select pg_temp.cerrar('c-hoy')$$), '^P0001: Falta c
 select lives_ok($$select pg_temp.conteo('hoy-ing2', 'ING', 1200, null)$$, 'se cuenta de nuevo (sin motivo: es el primero del precierre nuevo)');
 select pg_temp.arquear('hoy-ing2');
 select matches(pg_temp.err($$select pg_temp.cerrar('c-hoy')$$), '^P0001: Falta contar Caja ahorro Bs|^P0001: Falta contar Caja ingresos USD', 'con una caja sin contar no se cierra');
--- Las otras cajas efectivas con saldo o movimiento.
-create function pg_temp.contar_resto() returns void language plpgsql as $$
-declare v record;
-begin
-  for v in select * from app.cierre_cajas(pg_temp.org(), pg_temp.pre_fecha(), pg_temp.pre()) x where x.requerida and not (x.sirve and x.cerrado) loop
-    perform public.registrar_conteo('resto-' || nextval('sq'), v.caja_id, pg_temp.cortes(v.saldo, v.moneda), 'Recuento de prueba');
-    perform public.cerrar_arqueo((select id from app.arqueo_conteo where caja_id = v.caja_id order by n desc limit 1), null);
-  end loop;
-end $$;
-grant execute on function pg_temp.contar_resto() to authenticated;
 select pg_temp.contar_resto();
 select pg_temp.adm();
 update app.concepto set activo = false where org_id = pg_temp.org() and codigo = 'TRASP';

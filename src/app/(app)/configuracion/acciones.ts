@@ -181,8 +181,8 @@ export const guardarDeudas = accion(async (f, rpc) => {
   return { ok: "Cobros y pagos de deudas configurados." };
 });
 
-// Cierre del día (BAN-01): a qué banco pasa cada caja y las cuentas del ajuste de arqueo. Solo ADM: decide a dónde va la plata.
-export const fijarDestinosCierre = accionAdm(async (f, rpc) => {
+// Cierre del día (BAN-01): a qué banco pasa cada caja y las cuentas del ajuste de arqueo. CON y ADM.
+export const fijarDestinosCierre = accion(async (f, rpc) => {
   const actual = await cierreConfiguracion();
   const salta = f.get("sabado") === "lunes";
   if (salta !== actual.salta_domingo) await rpc("guardar_fecha_pase", { p_salta_domingo: salta });
@@ -195,7 +195,7 @@ export const fijarDestinosCierre = accionAdm(async (f, rpc) => {
   return { ok: "Pase a banco guardado." };
 });
 
-export const guardarCuentasArqueo = accionAdm(async (f, rpc) => {
+export const guardarCuentasArqueo = accion(async (f, rpc) => {
   await rpc("guardar_cuentas_arqueo", { p_faltante: cuenta(f, "faltante"), p_sobrante: cuenta(f, "sobrante") });
   return { ok: "Cuentas del ajuste guardadas." };
 });

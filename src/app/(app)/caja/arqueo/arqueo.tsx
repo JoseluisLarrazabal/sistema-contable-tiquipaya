@@ -8,10 +8,11 @@ import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { avisoPosterior } from "@/lib/cierre";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
-export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; pide_motivo: boolean };
+export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
 export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null; motivo: string | null };
 
 const fecha = (f: string) => f.split("-").reverse().join("/");
@@ -120,6 +121,9 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
           {u && !conteo && <span className="hint">Último arqueo cerrado: {fecha(u.fecha)} {u.hora}</span>}</div>
         {datos.precierre && (
           <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>El día {fecha(datos.precierre)} está en precierre: se cuenta contra el saldo de ese día. Con el arqueo cerrado, sigue en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>.</span></p>
+        )}
+        {datos.precierre && avisoPosterior(datos.posterior, mon, datos.precierre) && (
+          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(datos.posterior, mon, datos.precierre)}</span></p>
         )}
         {conteo ? (
           <Resultado c={conteo} mon={conteo.moneda} justificar={justificar} just={just} setJust={setJust} pendiente={pendiente} imprimiendo={imprimiendo}

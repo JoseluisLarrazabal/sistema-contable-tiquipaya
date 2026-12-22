@@ -14,7 +14,7 @@ export type Conteo = {
   cierre: { justificacion: string | null; cerrado_por: string | null; fecha: string; hora: string } | null;
   dia: string | null; motivo: string | null; // dia: el del precierre en que se contó; motivo: por qué se volvió a contar
   anulaciones: { recibo: string; anulacion: string; importe: number | string; motivo: string | null; usuario: string | null; fecha: string; hora: string }[];
-  ajuste: { motivo: string; respaldo: string; preparado_por: string | null; autorizado_por: string | null; recibo: string | null } | null;
+  ajuste: { motivo: string; respaldo: string; preparado_por: string | null; autorizado_por: string | null; recibo: string | null; anulado: boolean | null } | null;
 };
 // pideMotivo: la base exige el motivo del nuevo conteo (otra pantalla ya contó esta caja).
 export type Respuesta = { ok: true; conteo: Conteo } | { ok: false; error: string; pideMotivo?: boolean };

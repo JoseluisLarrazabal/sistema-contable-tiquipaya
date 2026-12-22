@@ -8,7 +8,6 @@ create table app.precierre (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
   fecha date not null check (isfinite(fecha)), -- D: la barrera es «hasta D» (punto 24)
-  seq_corte bigint not null, -- última operación que existía: las anulaciones del periodo se cuentan desde aquí
   clave text not null check (btrim(clave) <> '' and length(clave) <= 80),
   creado_por uuid not null default auth.uid(),
   created_at timestamptz not null default now(),
@@ -136,12 +135,18 @@ begin
 end $$;
 
 -- Dos personas (punto 10): se exige aquí, no en la RPC, para que no haya un camino que la salte.
+-- Quién autoriza un ajuste de arqueo y, por tanto, quién lo puede anular. Está consultado al CEO: cambiarlo es cambiar esta línea.
+create function app.puede_autorizar_ajuste() returns boolean
+language sql stable security definer set search_path = ''
+as $$ select coalesce(app.rol_actual() = any (array['ADM']::app.rol[]), false) $$;
+revoke execute on function app.puede_autorizar_ajuste() from public, anon, authenticated;
+
 create function app.ajuste_hecho_validar() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
   if exists (select 1 from app.arqueo_ajuste a where a.org_id = new.org_id and a.id = new.ajuste_id and a.preparado_por = new.autorizado_por) then
-    raise exception 'Quien preparó el ajuste no puede autorizarlo: lo autoriza otra persona de Administración.' using errcode = 'P0001';
+    raise exception 'Quien preparó el ajuste no puede autorizarlo: lo autoriza otra persona.' using errcode = 'P0001';
   end if;
   return new;
 end $$;
@@ -228,7 +233,7 @@ language sql stable security definer set search_path = ''
 as $$
   select case when b.cerrado
       then format('El día %s ya está cerrado (lo cerró %s el %s): no entran operaciones con esa fecha ni anteriores.', to_char(b.fecha, 'DD/MM/YYYY'), coalesce(b.quien, '—'), b.cuando)
-      else format('El día %s está en precierre (lo hizo %s el %s): no entran operaciones con esa fecha ni anteriores. Administración puede reabrirlo.', to_char(b.fecha, 'DD/MM/YYYY'), coalesce(b.quien, '—'), b.cuando)
+      else format('El día %s está en precierre (lo hizo %s el %s): no entran operaciones con esa fecha ni anteriores. Contabilidad puede reabrirlo.', to_char(b.fecha, 'DD/MM/YYYY'), coalesce(b.quien, '—'), b.cuando)
     end
   from app.barrera_cierre(p_org) b where p_fecha <= b.fecha
 $$;
@@ -243,6 +248,11 @@ declare
   v_msg text;
 begin
   perform pg_advisory_xact_lock_shared(hashtextextended('cierre:' || new.org_id::text, 0));
+  -- Deshacer un ajuste vale lo mismo que autorizarlo: si no, quien cuenta lo anula y saca el sobrante sin que quede diferencia.
+  if new.revierte_a is not null and not app.puede_autorizar_ajuste()
+     and exists (select 1 from app.operacion o where o.org_id = new.org_id and o.id = new.revierte_a and o.origen = 'arqueo_ajuste') then
+    raise exception 'Un ajuste de arqueo solo lo anula quien puede autorizarlo (Administración).' using errcode = 'P0001';
+  end if;
   if new.origen = 'arqueo_ajuste' then
     -- Solo el ajuste preparado, por el importe de su conteo, que sigue siendo el último de la caja.
     if new.revierte_a is not null or new.caja_destino_id is not null or not exists (
@@ -498,7 +508,8 @@ as $function$
     'ajuste', (select jsonb_build_object('motivo', j.motivo, 'respaldo', j.respaldo,
         'preparado_por', (select u.email::text from auth.users u where u.id = j.preparado_por),
         'autorizado_por', (select u.email::text from auth.users u where u.id = h.autorizado_por),
-        'recibo', (select app.recibo_texto(o.serie, o.numero) from app.operacion o where o.org_id = h.org_id and o.id = h.operacion_id))
+        'recibo', (select app.recibo_texto(o.serie, o.numero) from app.operacion o where o.org_id = h.org_id and o.id = h.operacion_id),
+        'anulado', exists (select 1 from app.operacion r where r.org_id = h.org_id and r.revierte_a = h.operacion_id))
       from app.arqueo_ajuste j left join app.arqueo_ajuste_hecho h on h.org_id = j.org_id and h.ajuste_id = j.id
       where j.org_id = c.org_id and j.conteo_id = c.id),
     'estado', case when a.id is not null then 'cerrado'
@@ -513,6 +524,26 @@ as $function$
   left join app.arqueo a on a.org_id = c.org_id and a.conteo_id = c.id
   where c.org_id = p_org and c.id = p_id
 $function$;
+
+-- Algo que el conteo incluía se anuló fuera de él (después de contar, o hoy sobre un día en precierre, que el conteo de ese día no
+-- ve aunque se cuente otra vez): la diferencia puede estar ya corregida y ajustarla la corregiría dos veces. Devuelve qué decir, o null.
+create function app.conteo_superado(p_org uuid, p_conteo uuid) returns text
+language sql stable security definer set search_path = ''
+as $$
+  with c as (
+    select x.*, coalesce((select p.fecha from app.precierre p where p.org_id = x.org_id and p.id = x.precierre_id), x.fecha) as dia
+    from app.arqueo_conteo x where x.org_id = p_org and x.id = p_conteo
+  )
+  select case when r.fecha > c.dia
+      then format('Con fecha posterior al %s se anuló %s, de ese día: la diferencia puede estar ya corregida. Cierra o reabre el día y cuenta la caja de nuevo.',
+             to_char(c.dia, 'DD/MM/YYYY'), app.recibo_texto(o.serie, o.numero))
+      else format('Después de este conteo se anuló %s, que el conteo incluía: cuenta de nuevo la caja.', app.recibo_texto(o.serie, o.numero)) end
+  from c
+  join app.operacion r on r.org_id = c.org_id and r.revierte_a is not null and (r.caja_id = c.caja_id or r.caja_destino_id = c.caja_id) and r.seq > c.hasta_seq
+  join app.operacion o on o.org_id = r.org_id and o.id = r.revierte_a and o.seq <= c.hasta_seq and o.fecha <= c.dia
+  order by (r.fecha > c.dia) desc, r.seq limit 1 -- primero la que contar de nuevo no resuelve
+$$;
+revoke execute on function app.conteo_superado(uuid, uuid) from public, anon, authenticated;
 
 -- El precierre vigente (sin reapertura ni cierre). Solo hay uno (punto 25).
 create function app.precierre_vigente(p_org uuid) returns app.precierre
@@ -733,6 +764,8 @@ begin
     'caja', jsonb_build_object('id', v_k.id, 'codigo', v_k.codigo, 'nombre', v_k.nombre, 'tipo', v_k.tipo, 'moneda', v_k.moneda),
     'cortes', to_jsonb(app.cortes_arqueo(v_k.moneda)),
     'precierre', case when v_pre.id is not null then v_pre.fecha end,
+    'posterior', case when v_pre.id is not null then (select coalesce(sum(m.delta), 0) from app.caja_movimiento m
+                        where m.org_id = v_org and m.caja_id = p_caja and m.fecha > v_pre.fecha) end,
     'pide_motivo', app.conteo_pide_motivo(v_org, p_caja),
     'pendiente', case when v_pend is not null then app.arqueo_conteo_json(v_org, v_pend) end,
     'ultimo', case when v_ult is not null then app.arqueo_conteo_json(v_org, v_ult) end);
@@ -813,8 +846,10 @@ begin
          o.total, o.moneda, k.codigo, o.fecha, to_char(o.created_at at time zone g.zona_horaria, 'HH24:MI'),
          (select u.email::text from auth.users u where u.id = o.creado_por),
          x.anulado,
-         not x.anulado and not x.sin_asiento and v_rechazo is null and o.fecha <= v_hoy and (v_rol = 'ADM' or o.fecha = v_hoy),
+         not x.anulado and not x.sin_asiento and v_rechazo is null and o.fecha <= v_hoy and (v_rol = 'ADM' or o.fecha = v_hoy)
+           and (o.origen is distinct from 'arqueo_ajuste' or app.puede_autorizar_ajuste()),
          case when x.anulado then 'Ya está anulado.'
+              when o.origen = 'arqueo_ajuste' and not app.puede_autorizar_ajuste() then 'Es un ajuste de arqueo: solo lo anula quien puede autorizarlo (Administración).'
               when v_rechazo is not null then v_rechazo
               when o.fecha > v_hoy then 'Es del ' || to_char(o.fecha, 'DD/MM/YYYY') || ': se puede anular desde ese día.'
               when x.sin_asiento then 'Es de un mes anterior y todavía no tiene asiento: primero hay que contabilizarlo.'
@@ -833,7 +868,7 @@ end $function$;
 -- Estado de cada caja de efectivo al día D. La usan la pantalla y el cierre: lo que se avisa es lo que se registra (punto 18).
 create function app.cierre_cajas(p_org uuid, p_fecha date, p_precierre uuid)
 returns table (caja_id uuid, codigo text, nombre text, moneda text, saldo numeric, requerida boolean, conteo_id uuid, contado numeric,
-               diferencia numeric, sirve boolean, cerrado boolean, destino_id uuid, destino_codigo text, destino_nombre text, importe numeric)
+               diferencia numeric, sirve boolean, cerrado boolean, destino_id uuid, destino_codigo text, destino_nombre text, importe numeric, posterior numeric)
 language sql stable security definer set search_path = ''
 as $$
   with previo as (
@@ -850,7 +885,9 @@ as $$
          a.id is not null,
          b.id, b.codigo, b.nombre,
          -- Lo contado, sin pasar del saldo según libros HASTA D (puntos 17 y 26).
-         case when b.id is not null and c.precierre_id = p_precierre and a.id is not null then greatest(least(c.contado, s.saldo), 0) else 0 end
+         case when b.id is not null and c.precierre_id = p_precierre and a.id is not null then greatest(least(c.contado, s.saldo), 0) else 0 end,
+         -- Lo que entró o salió con fecha posterior a D: está en la caja física y no en el saldo de D.
+         (select coalesce(sum(m.delta), 0) from app.caja_movimiento m where m.org_id = p_org and m.caja_id = k.id and m.fecha > p_fecha)
   from app.caja k
   cross join previo
   cross join lateral (select coalesce(sum(m.delta), 0) as saldo from app.caja_movimiento m
@@ -923,20 +960,35 @@ begin
       join app.org g on g.id = f.org_id
       where f.org_id = v_org and f.tipo = 'cierre' order by p.fecha desc limit 1),
     'cajas', coalesce((select jsonb_agg(to_jsonb(x) order by x.codigo) from app.cierre_cajas(v_org, v_dia, v_pre.id) x), '[]'::jsonb),
-    -- Diferencias sin regularizar: el último conteo de cada caja, si no cuadró y no tiene ajuste autorizado.
+    'autoriza_ajustes', app.puede_autorizar_ajuste(),
+    -- Diferencias sin regularizar: el último conteo de cada caja, si no cuadró y no tiene ajuste autorizado. Un ajuste anulado
+    -- devuelve la suya (la del conteo que ajustó) hasta que la caja se cuente otra vez.
     'diferencias', coalesce((
       select jsonb_agg(jsonb_build_object('conteo_id', c.id, 'caja_id', k.id, 'caja_nombre', k.nombre, 'moneda', c.moneda, 'diferencia', c.diferencia,
           'fecha', c.fecha, 'dia', (select p.fecha from app.precierre p where p.org_id = c.org_id and p.id = c.precierre_id),
-          'ajustable', case when v_pre.id is not null then c.precierre_id is not distinct from v_pre.id
-                            else not exists (select 1 from app.precierre_fin f where f.org_id = c.org_id and f.precierre_id = c.precierre_id and f.tipo = 'reapertura') end,
-          'ajuste', case when j.id is not null then jsonb_build_object('id', j.id, 'motivo', j.motivo, 'respaldo', j.respaldo,
+          'ajustable', m.razon is null, 'razon', m.razon,
+          'ajuste', case when j.id is not null and z.recibo is null then jsonb_build_object('id', j.id, 'motivo', j.motivo, 'respaldo', j.respaldo,
               'preparado_por', (select u.email::text from auth.users u where u.id = j.preparado_por), 'es_mio', j.preparado_por = auth.uid()) end)
         order by k.codigo)
       from app.caja k
-      join lateral (select x.* from app.arqueo_conteo x where x.org_id = k.org_id and x.caja_id = k.id order by x.n desc limit 1) c on true
+      join lateral (select x.* from app.arqueo_conteo x where x.org_id = k.org_id and x.caja_id = k.id order by x.n desc limit 1) u on true
+      left join lateral (select y.conteo_id, app.recibo_texto(o.serie, o.numero) as recibo
+          from app.arqueo_ajuste y
+          join app.arqueo_conteo t on t.org_id = y.org_id and t.id = y.conteo_id
+          join app.arqueo_ajuste_hecho h on h.org_id = y.org_id and h.ajuste_id = y.id
+          join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
+          join app.operacion r on r.org_id = o.org_id and r.revierte_a = o.id and r.seq > u.hasta_seq
+          where y.org_id = k.org_id and t.caja_id = k.id order by r.seq desc limit 1) z on true
+      join app.arqueo_conteo c on c.org_id = k.org_id and c.id = coalesce(z.conteo_id, u.id)
       left join app.arqueo_ajuste j on j.org_id = c.org_id and j.conteo_id = c.id
+      cross join lateral (select case
+          when z.recibo is not null then format('El ajuste %s se anuló: cuenta de nuevo la caja.', z.recibo)
+          when case when v_pre.id is not null then c.precierre_id is distinct from v_pre.id
+                    else exists (select 1 from app.precierre_fin f where f.org_id = c.org_id and f.precierre_id = c.precierre_id and f.tipo = 'reapertura') end
+            then 'Ese conteo ya no sirve: cuenta de nuevo la caja.'
+          else app.conteo_superado(c.org_id, c.id) end as razon) m
       where k.org_id = v_org and c.diferencia <> 0
-        and not exists (select 1 from app.arqueo_ajuste_hecho h where h.org_id = v_org and h.ajuste_id = j.id)), '[]'::jsonb));
+        and (z.recibo is not null or not exists (select 1 from app.arqueo_ajuste_hecho h where h.org_id = v_org and h.ajuste_id = j.id))), '[]'::jsonb));
 end $$;
 
 create function public.precierre_dia(p_clave text, p_fecha date) returns jsonb
@@ -960,7 +1012,7 @@ begin
     return public.cierre_estado();
   end if;
   if (app.precierre_vigente(v_org)).id is not null then
-    raise exception 'Ya hay un precierre del día %: ciérralo o pide a Administración que lo reabra.',
+    raise exception 'Ya hay un precierre del día %: ciérralo o reábrelo antes de hacer otro.',
       to_char((app.precierre_vigente(v_org)).fecha, 'DD/MM/YYYY') using errcode = 'P0001';
   end if;
   if p_fecha is null or not (p_fecha = any (app.fechas_precierre(v_org))) then
@@ -968,8 +1020,7 @@ begin
   end if;
   perform app.bloquear_plan_compartido(v_org);
   perform app.exigir_periodo_abierto(v_org, p_fecha);
-  insert into app.precierre (org_id, fecha, seq_corte, clave)
-  values (v_org, p_fecha, coalesce((select max(o.seq) from app.operacion o where o.org_id = v_org), 0), p_clave)
+  insert into app.precierre (org_id, fecha, clave) values (v_org, p_fecha, p_clave)
   returning id into v_id;
   insert into app.precierre_saldo (org_id, precierre_id, caja_id, saldo)
   select v_org, v_id, x.caja_id, x.saldo from app.cierre_cajas(v_org, p_fecha, v_id) x;
@@ -984,7 +1035,7 @@ declare
   v_motivo text := btrim(p_motivo);
   v_prev app.precierre_fin;
 begin
-  perform app.exigir_rol('ADM');
+  perform app.exigir_rol('ADM', 'CON');
   if p_clave is null or btrim(p_clave) = '' or length(p_clave) > 80 then
     raise exception 'La clave es obligatoria (texto de hasta 80 caracteres).' using errcode = 'P0001';
   end if;
@@ -1047,6 +1098,10 @@ begin
     end if;
     return app.arqueo_conteo_json(v_org, p_conteo);
   end if;
+  if exists (select 1 from app.arqueo_ajuste j join app.arqueo_ajuste_hecho h on h.org_id = j.org_id and h.ajuste_id = j.id
+             join app.operacion r on r.org_id = h.org_id and r.revierte_a = h.operacion_id where j.org_id = v_org and j.conteo_id = p_conteo) then
+    raise exception 'El ajuste de ese conteo se anuló: cuenta de nuevo la caja.' using errcode = 'P0001';
+  end if;
   if exists (select 1 from app.arqueo_ajuste j where j.org_id = v_org and j.conteo_id = p_conteo) then
     raise exception 'Ese conteo ya tiene un ajuste preparado.' using errcode = 'P0001';
   end if;
@@ -1060,6 +1115,9 @@ begin
   if (v_pre.id is not null and v_c.precierre_id is distinct from v_pre.id)
      or exists (select 1 from app.precierre_fin f where f.org_id = v_org and f.precierre_id = v_c.precierre_id and f.tipo = 'reapertura') then
     raise exception 'Ese conteo ya no sirve: cuenta de nuevo la caja.' using errcode = 'P0001';
+  end if;
+  if app.conteo_superado(v_org, p_conteo) is not null then
+    raise exception '%', app.conteo_superado(v_org, p_conteo) using errcode = 'P0001';
   end if;
   insert into app.arqueo_ajuste (org_id, conteo_id, motivo, respaldo, clave) values (v_org, p_conteo, v_motivo, v_respaldo, p_clave);
   return app.arqueo_conteo_json(v_org, p_conteo);
@@ -1092,7 +1150,10 @@ declare
   v_lc jsonb;
   v_lk jsonb;
 begin
-  perform app.exigir_rol('ADM');
+  perform app.exigir_rol('ADM', 'CON');
+  if not app.puede_autorizar_ajuste() then
+    raise exception 'rol insuficiente' using errcode = '42501';
+  end if;
   select * into v_j from app.arqueo_ajuste j where j.org_id = v_org and j.id = p_ajuste;
   if not found then
     raise exception 'Ajuste no encontrado.' using errcode = 'P0002';
@@ -1116,6 +1177,9 @@ begin
      or (v_pre.id is not null and v_c.precierre_id is distinct from v_pre.id)
      or exists (select 1 from app.precierre_fin f where f.org_id = v_org and f.precierre_id = v_c.precierre_id and f.tipo = 'reapertura') then
     raise exception 'El conteo de ese ajuste ya no es el vigente: cuenta de nuevo y prepara otro.' using errcode = 'P0001';
+  end if;
+  if app.conteo_superado(v_org, v_c.id) is not null then
+    raise exception '%', app.conteo_superado(v_org, v_c.id) using errcode = 'P0001';
   end if;
 
   v_falta := v_c.diferencia < 0;
@@ -1166,7 +1230,7 @@ begin
   return app.arqueo_conteo_json(v_org, v_c.id);
 end $$;
 
--- p_pases: lo que la pantalla avisó que iba a pasar, {caja_id: importe}. Si ya no coincide, no se cierra (punto 18).
+-- p_pases: lo que la pantalla avisó que iba a pasar, {caja_id: {importe, destino, fecha}}. Si algo ya no coincide, no se cierra (punto 18).
 create function public.cerrar_dia(p_clave text, p_precierre uuid, p_pases jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -1227,11 +1291,10 @@ begin
       raise exception 'Falta cerrar el arqueo de %.', v_x.nombre using errcode = 'P0001';
     end if;
   end loop;
-  if (select count(*) from jsonb_object_keys(p_pases)) <> (select count(*) from app.cierre_cajas(v_org, v_pre.fecha, v_pre.id) x where x.importe > 0)
-     or exists (select 1 from app.cierre_cajas(v_org, v_pre.fecha, v_pre.id) x
-                where x.importe > 0 and (p_pases ->> x.caja_id::text) is distinct from null and (p_pases ->> x.caja_id::text)::numeric <> x.importe)
-     or exists (select 1 from app.cierre_cajas(v_org, v_pre.fecha, v_pre.id) x where x.importe > 0 and not (p_pases ? x.caja_id::text)) then
-    raise exception 'Lo que pasa a banco cambió desde que lo viste: revisa los importes y vuelve a cerrar.' using errcode = 'P0001';
+  if p_pases is distinct from (
+       select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('importe', x.importe, 'destino', x.destino_id, 'fecha', v_dia)), '{}')
+       from app.cierre_cajas(v_org, v_pre.fecha, v_pre.id) x where x.importe > 0) then
+    raise exception 'Lo que pasa a banco cambió desde que lo viste (importe, banco o fecha): revisa y vuelve a cerrar.' using errcode = 'P0001';
   end if;
 
   insert into app.precierre_fin (org_id, precierre_id, tipo, clave) values (v_org, p_precierre, 'cierre', p_clave) returning id into v_fin;
@@ -1260,6 +1323,10 @@ begin
         returning id into v_id;
       exception when sqlstate 'P0001' then
         get stacked diagnostics v_msg = message_text;
+        if v_msg like 'saldo insuficiente%' then
+          raise exception 'No se puede pasar % a banco: después del % salió dinero de esa caja (un pago, un traspaso o una anulación) y ya no alcanza para los Bs % de ese día. Puedes anular esa salida si se registró por error, o reabrir el precierre, hacer el de hoy y contar de nuevo la caja.',
+            v_x.nombre, to_char(v_pre.fecha, 'DD/MM/YYYY'), translate(to_char(v_x.importe, 'FM999,999,999,990.00'), ',.', '.,') using errcode = 'P0001';
+        end if;
         raise exception 'No se puede pasar % a banco: %', v_x.nombre, v_msg using errcode = 'P0001';
       end;
       insert into app.operacion_linea (org_id, operacion_id, n, concepto_id, cantidad, importe) values (v_org, v_id, 1, v_concepto.id, 1, v_x.importe);
@@ -1278,7 +1345,7 @@ begin
   return public.cierre_estado();
 end $$;
 
--- Configuración: a dónde pasa cada caja (punto 13) y las cuentas del ajuste. Solo ADM: decide a dónde va la plata.
+-- Configuración: a dónde pasa cada caja (punto 13) y las cuentas del ajuste. CON y ADM (CEO, 21-dic: la única administradora del sindicato es la contadora).
 create function public.fijar_destino_cierre(p_caja text, p_banco text default null) returns void
 language plpgsql security definer set search_path = ''
 as $$
@@ -1287,7 +1354,7 @@ declare
   v_destino uuid;
   v_caja app.caja;
 begin
-  perform app.exigir_rol('ADM');
+  perform app.exigir_rol('ADM', 'CON');
   perform app.bloquear_cierre(v_org); -- no cambia el destino a mitad de un cierre
   select * into v_caja from app.caja k where k.org_id = v_org and k.codigo = p_caja and k.tipo <> 'banco' for update;
   if not found then
@@ -1310,7 +1377,7 @@ declare
   v_codigo text;
   v_plan uuid;
 begin
-  perform app.exigir_rol('ADM');
+  perform app.exigir_rol('ADM', 'CON');
   perform app.bloquear_plan_compartido(v_org);
   v_plan := app.plan_vigente(v_org, app.hoy(v_org));
   foreach v_codigo in array array[p_faltante, p_sobrante] loop
@@ -1333,7 +1400,7 @@ as $$
 declare
   v_org uuid := app.org_actual();
 begin
-  perform app.exigir_rol('ADM');
+  perform app.exigir_rol('ADM', 'CON');
   perform app.bloquear_cierre(v_org); -- no cambia la fecha a mitad de un cierre
   insert into app.cierre_config (org_id, pase_salta_domingo) values (v_org, coalesce(p_salta_domingo, false))
   on conflict (org_id) do update set pase_salta_domingo = excluded.pase_salta_domingo;

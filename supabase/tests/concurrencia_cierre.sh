@@ -124,7 +124,7 @@ prid() { q -c "select (app.precierre_vigente('$ORG')).id"; }
 arquear() { q -c "begin; $(jwt $CON)
   select public.registrar_conteo('$1', '$CAJA', jsonb_build_object('1', (select sum(delta)::int from app.caja_movimiento where caja_id = '$CAJA' and fecha <= (app.precierre_vigente('$ORG')).fecha)), 'Recuento');
   select public.cerrar_arqueo((select id from app.arqueo_conteo where org_id='$ORG' and clave = '$1'), null); commit;" >/dev/null; }
-pases() { q -c "select coalesce(jsonb_object_agg(x.caja_id, x.importe), '{}') from app.cierre_cajas('$ORG', (app.precierre_vigente('$ORG')).fecha, (app.precierre_vigente('$ORG')).id) x where x.importe > 0"; }
+pases() { q -c "select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('importe', x.importe, 'destino', x.destino_id, 'fecha', app.fecha_pase('$ORG', (app.precierre_vigente('$ORG')).fecha))), '{}') from app.cierre_cajas('$ORG', (app.precierre_vigente('$ORG')).fecha, (app.precierre_vigente('$ORG')).id) x where x.importe > 0"; }
 # Deja un día listo para cerrar: ventas, precierre, conteo y arqueo. Imprime «precierre|pases».
 listo() { ingreso "$1" 100 "$2"; q -c "begin; $(jwt $CON) $(precierre "pre-$1" "$2"); commit;" >/dev/null; arquear "cnt-$1"; echo "$(prid)|$(pases)"; }
 cerrar() { echo "select public.cerrar_dia('$1', '$2', '$3')::text"; }

@@ -400,8 +400,9 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_caja('AHU', 'Caja de ahorro USD', 'ahorro', 'USD', '18');
     perform public.guardar_cuenta_bancaria('BNU', 'Banco Unión Bs', 'Banco Unión (ficticio)', '10000-0001-DEMO', 'BOB', '161');
     perform public.guardar_cuenta_bancaria('BNUD', 'Banco Unión USD', 'Banco Unión (ficticio)', '10000-0002-DEMO', 'USD', '162');
-    -- Cierre del día: a dónde pasa cada caja de ingresos y las cuentas del ajuste de arqueo.
+    -- Cierre del día: a dónde pasa cada caja y las cuentas del ajuste de arqueo.
     perform public.fijar_destino_cierre('ING', 'BNU');
+    perform public.fijar_destino_cierre('AHO', 'BNU'); -- una sola cuenta de banco en bolivianos
     perform public.fijar_destino_cierre('CJU', 'BNUD');
     perform public.guardar_cuentas_arqueo('57', '47');
     perform public.configurar_serie('TR', 'Traspasos', 0);

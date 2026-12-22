@@ -1,15 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, type CajaCierre } from "./cierre.ts";
+import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
-  diferencia: "-20.00", sirve: true, cerrado: true, destino_id: "b", destino_nombre: "Banco", importe: "9980.00", ...x,
+  diferencia: "-20.00", sirve: true, cerrado: true, destino_id: "b", destino_nombre: "Banco", importe: "9980.00", posterior: 0, ...x,
 });
 
 test("el ejemplo del CEO: pasan 9.980 y quedan 20", () => {
   assert.deepEqual(avisosDePase([caja({})], "2027-01-01"), ["Pasan Bs 9.980,00 de Caja ingresos a Banco con fecha 01/01/2027 y la caja queda en Bs 20,00."]);
-  assert.deepEqual(pasesDe([caja({})]), { c1: 9980 });
+  assert.deepEqual(pasesDe([caja({})], "2027-01-01"), { c1: { importe: 9980, destino: "b", fecha: "2027-01-01" } });
+  assert.deepEqual(pasesDe([caja({ importe: 0 })], "2027-01-01"), {});
+});
+
+test("lo posterior al día que se cierra se aparta antes de contar", () => {
+  assert.equal(avisoPosterior("500.00", "BOB", "2026-12-20"), "Bs 500,00 son de operaciones posteriores al 20/12/2026: apártalos antes de contar.");
+  assert.match(avisoPosterior(-30, "BOB", "2026-12-20")!, /salieron Bs 30,00 .* corto/);
+  assert.equal(avisoPosterior("0.00", "BOB", "2026-12-20"), null);
+  assert.equal(avisoPosterior(null, "BOB", "2026-12-20"), null);
 });
 
 test("sin destino se dice que la plata se queda; en cero no se dice nada", () => {

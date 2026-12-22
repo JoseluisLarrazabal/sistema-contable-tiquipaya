@@ -68,37 +68,31 @@ async function Traspasos(rol: string) {
       <div className="caja">
         <h2 className="sec">Cierre del día: a qué banco pasa cada caja</h2>
         <p className="hint">Al cerrar el día, el efectivo contado pasa solo a este banco. Sin destino, se queda en la caja.</p>
-        {rol === "ADM" ? (
-          <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
-            {cierre.cajas.map((k) => (
-              <div key={k.codigo} className="field"><label htmlFor={`destino-${k.codigo}`}>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</label>
-                <select key={k.destino ?? ""} id={`destino-${k.codigo}`} name={`destino-${k.codigo}`} className="input" defaultValue={k.destino ?? ""}>
-                  <option value="">Se queda en la caja</option>
-                  {cierre.bancos.filter((b) => b.moneda === k.moneda).map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
-                </select></div>
-            ))}
-            <div className="field"><label htmlFor="sabado">Fecha del pase de un cierre de sábado</label>
-              <select key={String(cierre.salta_domingo)} id="sabado" name="sabado" className="input" defaultValue={cierre.salta_domingo ? "lunes" : "domingo"}>
-                <option value="domingo">Domingo (el día siguiente)</option>
-                <option value="lunes">Lunes</option>
+        <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
+          {cierre.cajas.map((k) => (
+            <div key={k.codigo} className="field"><label htmlFor={`destino-${k.codigo}`}>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</label>
+              <select key={k.destino ?? ""} id={`destino-${k.codigo}`} name={`destino-${k.codigo}`} className="input" defaultValue={k.destino ?? ""}>
+                <option value="">Se queda en la caja</option>
+                {cierre.bancos.filter((b) => b.moneda === k.moneda).map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
               </select></div>
-          </FormAccion>
-        ) : cierre.cajas.map((k) => <p key={k.codigo}><b>{k.nombre}:</b> {k.destino_nombre ?? "se queda en la caja"}</p>)}
-        {rol !== "ADM" && <p>El pase de un cierre de sábado lleva fecha del <b>{cierre.salta_domingo ? "lunes" : "domingo"}</b>.</p>}
-        {rol !== "ADM" && <p className="hint">Lo cambia Administración.</p>}
+          ))}
+          <div className="field"><label htmlFor="sabado">Fecha del pase de un cierre de sábado</label>
+            <select key={String(cierre.salta_domingo)} id="sabado" name="sabado" className="input" defaultValue={cierre.salta_domingo ? "lunes" : "domingo"}>
+              <option value="domingo">Domingo (el día siguiente)</option>
+              <option value="lunes">Lunes</option>
+            </select></div>
+        </FormAccion>
       </div>
       <div className="caja">
         <h2 className="sec">Cuentas del ajuste de arqueo</h2>
         <p className="hint">Dónde queda un faltante o un sobrante que Administración autoriza a regularizar.</p>
         <p>Faltantes: <b className="num">{cierre.faltante}</b> {nombre(cierre.faltante) ?? "(no está activa en el plan)"}. Sobrantes: <b className="num">{cierre.sobrante}</b> {nombre(cierre.sobrante) ?? "(no está activa en el plan)"}.</p>
-        {rol === "ADM" ? (
-          <details className="acc"><summary>Cambiar las cuentas</summary>
-            <FormAccion accion={guardarCuentasArqueo} boton="Guardar cuentas del ajuste">
-              <SelectorCuenta name="faltante" etiqueta="Cuenta de faltantes" cuentas={deAjuste} inicial={cierre.faltante} />
-              <SelectorCuenta name="sobrante" etiqueta="Cuenta de sobrantes" cuentas={deAjuste} inicial={cierre.sobrante} />
-            </FormAccion>
-          </details>
-        ) : <p className="hint">Las cambia Administración.</p>}
+        <details className="acc"><summary>Cambiar las cuentas</summary>
+          <FormAccion accion={guardarCuentasArqueo} boton="Guardar cuentas del ajuste">
+            <SelectorCuenta name="faltante" etiqueta="Cuenta de faltantes" cuentas={deAjuste} inicial={cierre.faltante} />
+            <SelectorCuenta name="sobrante" etiqueta="Cuenta de sobrantes" cuentas={deAjuste} inicial={cierre.sobrante} />
+          </FormAccion>
+        </details>
       </div>
       <p className="hint">Las cuentas de banco se crean en <Link href="/configuracion/cajas" className="enlace">Cajas</Link> y la tasa del día en <Link href="/configuracion/cambio" className="enlace">Tipo de cambio</Link>.</p>
     </>

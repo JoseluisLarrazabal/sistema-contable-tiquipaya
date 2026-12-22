@@ -54,7 +54,7 @@ export function ArqueoImpreso({ c }: { c: Conteo }) {
           </div>
         )}
         {c.motivo && <p className="arq-just">Motivo del nuevo conteo: {c.motivo}</p>}
-        {c.ajuste && <p className="arq-just">{c.ajuste.recibo ? `Regularizado con ${c.ajuste.recibo}: ${c.ajuste.motivo}. Respaldo: ${c.ajuste.respaldo}. Preparó ${c.ajuste.preparado_por ?? "—"}, autorizó ${c.ajuste.autorizado_por ?? "—"}.` : `Ajuste preparado, sin autorizar: ${c.ajuste.motivo}.`}</p>}
+        {c.ajuste && <p className="arq-just">{c.ajuste.recibo ? `${c.ajuste.anulado ? "Ajuste anulado" : "Regularizado con"} ${c.ajuste.recibo}: ${c.ajuste.motivo}. Respaldo: ${c.ajuste.respaldo}. Preparó ${c.ajuste.preparado_por ?? "—"}, autorizó ${c.ajuste.autorizado_por ?? "—"}.` : `Ajuste preparado, sin autorizar: ${c.ajuste.motivo}.`}</p>}
         <p className="arq-just"><b>{ETIQUETA_ESTADO[c.estado]}.</b>{c.cierre?.justificacion ? ` Justificación: ${c.cierre.justificacion}` : ""}{c.cierre ? ` (cerrado por ${c.cierre.cerrado_por ?? "—"}, ${fecha(c.cierre.fecha)} ${c.cierre.hora})` : ""}</p>
         <div className="arq-firmas">
           <div><span>Contadora</span><small>Nombre y firma</small></div>

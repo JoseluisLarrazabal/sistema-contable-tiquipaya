@@ -5,10 +5,10 @@ import { montoMoneda } from "./arqueo.ts";
 export type CajaCierre = {
   caja_id: string; codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo: number | string; requerida: boolean;
   conteo_id: string | null; contado: number | string | null; diferencia: number | string | null; sirve: boolean; cerrado: boolean;
-  destino_id: string | null; destino_nombre: string | null; importe: number | string;
+  destino_id: string | null; destino_nombre: string | null; importe: number | string; posterior: number | string;
 };
 export type DiferenciaCierre = {
-  conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean;
+  conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null;
   ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null; es_mio: boolean } | null;
 };
 export type EstadoCierre = {
@@ -17,7 +17,7 @@ export type EstadoCierre = {
   fechas: string[]; sin_cerrar_desde: string | null;
   ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
     pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean }[] } | null;
-  cajas: CajaCierre[]; diferencias: DiferenciaCierre[];
+  cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
 };
 
 export const dma = (f: string) => f.split("-").reverse().join("/");
@@ -33,8 +33,17 @@ export const pendientesDeCierre = (cajas: CajaCierre[]) =>
     .map((c) => (pasoCaja(c) === "sin_contar" ? `Falta contar ${c.nombre} después del precierre.` : `Falta cerrar el arqueo de ${c.nombre}.`));
 
 // Lo que se le promete a la persona y se le manda a la base para que confirme que no cambió (punto 18).
-export const pasesDe = (cajas: CajaCierre[]) =>
-  Object.fromEntries(cajas.filter((c) => centavos(c.importe) > 0).map((c) => [c.caja_id, Number(c.importe)]));
+export type Pases = Record<string, { importe: number; destino: string; fecha: string }>;
+export const pasesDe = (cajas: CajaCierre[], manana: string): Pases =>
+  Object.fromEntries(cajas.filter((c) => centavos(c.importe) > 0).map((c) => [c.caja_id, { importe: Number(c.importe), destino: c.destino_id!, fecha: manana }]));
+
+// Lo que entró o salió con fecha posterior al día que se cierra está en la caja física y no en el saldo de ese día.
+export function avisoPosterior(posterior: number | string | null | undefined, moneda: "BOB" | "USD", dia: string): string | null {
+  const c = centavos(posterior ?? 0);
+  if (c > 0) return `${montoMoneda(c, moneda)} son de operaciones posteriores al ${dma(dia)}: apártalos antes de contar.`;
+  if (c < 0) return `Después del ${dma(dia)} salieron ${montoMoneda(-c, moneda)} de esta caja: el conteo va a salir corto en ese importe.`;
+  return null;
+}
 
 export function avisosDePase(cajas: CajaCierre[], manana: string): string[] {
   return cajas.flatMap((c) => {
