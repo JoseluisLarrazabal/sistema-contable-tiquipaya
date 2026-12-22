@@ -260,8 +260,9 @@ sesion j2 "$(rpc $AUX2 "public.cobrar_hojas('$(clave 20)', '$(vid 11)', array[$L
 esperar_bloqueo "$(clave 20)" && ok "(j) la segunda caja espera a la primera" || fallo "(j) la segunda caja no esperó"
 wait
 comprobar "(j) una cobra y la otra falla" "ok fail" "$(cat "$OUT/j1.res") $(cat "$OUT/j2.res")"
-grep -qE 'la semana [0-9]+ de [0-9]{4} ya está pagada \(HR [0-9]+\)' "$OUT/j2.err" && ok "(j) con el motivo claro" || fallo "(j) mensaje inesperado: $(cat "$OUT/j2.err")"
-comprobar "(j) las semanas quedan pagadas una sola vez y nada del perdedor" "$N/$N/0" "$(ops 19)/$(q -c "select count(*) from app.kardex_hoja where org_id='$ORG' and vehiculo_id='$(vid 11)' and anulada_por is null")/$(ops 20)"
+grep -qE 'la semana [0-9]+ de [0-9]{4} ya está pagada \((HR|NV) [0-9]+\)' "$OUT/j2.err" && ok "(j) con el motivo claro" || fallo "(j) mensaje inesperado: $(cat "$OUT/j2.err")"
+# Las transcurridas van en un solo recibo sin hoja y la actual con la suya: 2 operaciones (1 si no hay nada transcurrido).
+comprobar "(j) las semanas quedan pagadas una sola vez y nada del perdedor" "$((N > 1 ? 2 : 1))/$N/1/0" "$(ops 19)/$(q -c "select count(*) from app.semana_pagada where org_id='$ORG' and vehiculo_id='$(vid 11)'")/$(q -c "select count(*) from app.kardex_hoja where org_id='$ORG' and vehiculo_id='$(vid 11)' and anulada_por is null")/$(ops 20)"
 
 comprobar "(final) todo contabilizado" 0 "$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG'")"
 comprobar "(final) caja = mayor" "$(q -c "select coalesce(sum(total), 0) from app.operacion where org_id='$ORG' and revierte_a is null")" \
