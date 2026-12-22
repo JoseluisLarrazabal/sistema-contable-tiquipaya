@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
 import type { Estado } from "@/lib/accion";
-import { reglaEn as reglaDeLaBase, repartoDe, type Regla } from "@/lib/conceptos";
+import { reglaModelo, repartoDe, type Regla } from "@/lib/conceptos";
 import { fechaReal } from "@/lib/fechas";
 import { parsearMonto } from "@/lib/dinero";
 import { Reparto, cuadra, type FondoOpcion } from "./reparto";
@@ -17,7 +17,7 @@ export function FormPrecio({ accion, concepto, naturaleza, precioInicial, hoy, f
 }) {
   // La regla que rige en esa fecha, elegida como la base (la de moneda propia primero), con su reparto en texto.
   const reglaEn = (f: string) => {
-    const r = reglaDeLaBase(reglas, naturaleza, f), rep = r && repartoDe(r);
+    const r = reglaModelo(reglas, naturaleza, f), rep = r && repartoDe(r);
     return r ? { reparto: rep ? Object.fromEntries(rep.map((x) => [x.fondo, String(x.importe).replace(".", ",")])) : null } : undefined;
   };
   const inicial = reglaEn(hoy)?.reparto ?? {};
@@ -39,7 +39,7 @@ export function FormPrecio({ accion, concepto, naturaleza, precioInicial, hoy, f
       <Fragment key={firma}>
         <input type="hidden" name="concepto" value={concepto} />
         <Campo id="precio" name="precio" etiqueta="Precio (Bs)" inputMode="decimal" required value={precio} onChange={(e) => setPrecio(e.target.value)} />
-        <Campo id="desde-precio" name="desde" type="date" etiqueta="Rige desde" required value={fecha} ayuda="Puede ser una fecha futura."
+        <Campo id="desde-precio" name="desde" type="date" etiqueta="Rige desde" required value={fecha} ayuda="Puede ser una fecha futura. La nivelación de una gestión pasada usa el precio que regía en ella: cárgalo con una fecha de ese año. Solo se acepta si no hay cobros de este concepto desde esa fecha hasta el precio siguiente."
           onChange={(e) => { setFecha(e.target.value); const r = fechaReal(e.target.value) ? reglaEn(e.target.value) : undefined; setRep(r?.reparto ?? {}); }} />
         {pideConfirmar && (
           <div className="field cfg-confirma"><label><input type="checkbox" name="confirmo" value="si" /> Confirmo el cambio de precio</label>

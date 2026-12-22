@@ -3,8 +3,8 @@
 import { fechaReal } from "./fechas.ts";
 import { formatearFecha } from "./buscar.ts";
 
-export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_volqueta";
-// La hoja de ruta se compra por hojas; radiomóviles y volquetas pagan semanas.
+export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_anual";
+// La hoja de ruta se compra por hojas; radiomóviles y camionetas pagan semanas. La volqueta paga por año (no tiene semanas).
 export const unidadDe = (cobra: Cobra) => (cobra === "hoja" ? "hojas" : "semanas");
 export type Anulacion = { recibo: string; fecha: string; hora: string; usuario: string | null; motivo: string | null };
 export type Compra = { recibo: string; fecha: string; hora: string; usuario: string | null; cantidad: number; precio: number; importe: number; anulacion?: Anulacion | null };
@@ -17,7 +17,7 @@ export type Kardex = {
   anual: { compra: Compra | null; anuladas: Compra[] } | null;
   previas: { hojas: number; exento: boolean; motivo: string | null } | null;
   nivelaciones: (Compra & { anulada: boolean })[];
-  nivelacion: { estado: "al_dia" | "falta" | "sin_datos"; exento: boolean; motivo: string | null; base: number; previas: number; nivelado: number; niveladas_tarde: number; minimo: number; faltante: number; precio: number | null; total: number | null } | null;
+  nivelacion: { estado: "al_dia" | "falta" | "sin_datos" | "revisar"; exento: boolean; motivo: string | null; base: number; previas: number; nivelado: number; niveladas_tarde: number; minimo: number; faltante: number; precio: number | null; total: number | null } | null;
 };
 
 export type FilaSemanas = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string;
@@ -25,12 +25,12 @@ export type FilaSemanas = { vehiculo_id: string; codigo: string; placa: string |
 export type ListaSemanas = { gestion: number; hoy: string; gestiones: number[]; transcurridas: number; filtros: { linea: string | null; modalidad: string | null };
   total: { vehiculos: number; semanas: number }; vehiculos: FilaSemanas[] };
 
-export type Veredicto = "elegible" | "no_elegible" | "sin_datos" | "exento";
+export type Veredicto = "elegible" | "no_elegible" | "revisar" | "sin_datos" | "exento" | "no_corresponde"; // camioneta y volqueta no tienen Canastón
 export type FilaCanaston = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string; cobra: Cobra;
   baja_fecha: string | null; alta: string | null; alta_mitad: boolean; estado: Veredicto;
   compradas: number | null; previas: number | null; niveladas: number | null; niveladas_tarde: number | null; minimo: number | null; faltante: number | null; monto: number | null; motivo: string | null };
-export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; precio: number | null; precio_semanal: number | null; precio_volqueta: number | null; gestiones: number[];
-  resumen: { total: number; elegibles: number; no_elegibles: number; sin_datos: number; exentos: number; faltante: number; monto: number | null }; vehiculos: FilaCanaston[] };
+export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; margen: number; minimo_radio: number; precio: number | null; precio_semanal: number | null; gestiones: number[];
+  resumen: { total: number; elegibles: number; no_elegibles: number; sin_datos: number; exentos: number; revisar: number; no_corresponde: number; faltante: number; monto: number | null }; vehiculos: FilaCanaston[] };
 
 export type Vista = "vehiculo" | "semanas" | "canaston";
 export const VISTAS: Record<Vista, { corto: string; titulo: string }> = {
@@ -39,11 +39,15 @@ export const VISTAS: Record<Vista, { corto: string; titulo: string }> = {
   canaston: { corto: "Canastón", titulo: "Elegibilidad para el Canastón" },
 };
 export const CLAVES_VISTA = Object.keys(VISTAS) as Vista[];
-export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil", "volqueta"] as const;
+export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] as const;
 
 export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: esas salen como sin comprar.";
 export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
-export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", sin_datos: "Sin datos", exento: "Exento" };
+export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", revisar: "Por revisar", sin_datos: "Sin datos", exento: "Exento", no_corresponde: "No corresponde" };
+
+// La regla del mínimo de la gestión, en una frase (pantalla, papel y Excel).
+export const fraseMinimos = (d: Pick<Canaston, "minimo" | "minimo_cero" | "margen" | "minimo_radio">) =>
+  `Hoja de ruta: ${d.minimo} semanas si le faltan ${d.margen} o menos para ${d.minimo_cero}; si no, ${d.minimo_cero}. Radio móvil: ${d.minimo_radio}. Camionetas y volquetas no tienen Canastón`;
 
 // La hoja se compra; la frecuencia se paga.
 export function estadoSemana(e: Semana["estado"], cobra: Cobra): string {
@@ -128,20 +132,23 @@ export function fraseNivelacion(k: Kardex, dinero: (n: number) => string): strin
   const n = k.nivelacion;
   if (!n) return "";
   const u = unidadDe(k.cobra);
-  if (n.estado === "sin_datos") return `Sin datos de la gestión ${k.gestion}: falta cargar las ${u} del sistema anterior. No se puede decir si cumple.`;
+  const anual = k.cobra === "frecuencia_anual";
+  if (n.estado === "sin_datos") return anual ? `Sin datos de la gestión ${k.gestion}: falta cargar si se pagó antes del sistema.` : `Sin datos de la gestión ${k.gestion}: falta cargar las ${u} del sistema anterior. No se puede decir si cumple.`;
   if (n.exento) return `Exento en la gestión ${k.gestion}${n.motivo ? `: ${n.motivo}` : ""}.`;
+  if (n.estado === "revisar") return `Gestión ${k.gestion} por revisar: se pagó en parte con otra modalidad. La revisa Contabilidad.`;
+  if (anual) return n.faltante === 0 ? `La frecuencia anual ${k.gestion} está pagada.` : `Falta pagar la frecuencia anual ${k.gestion}${n.total == null ? "" : ` (Bs ${dinero(n.total)})`}.`;
   const cuenta = `Cuenta ${n.base + n.nivelado} de ${n.minimo} ${u}`;
   if (n.faltante === 0) return `${cuenta}: está al día.`;
-  return `${cuenta}: ${n.faltante === 1 ? "falta 1" : `faltan ${n.faltante}`}${n.total == null ? "" : ` (Bs ${dinero(n.total)} con el precio de hoy)`}.`;
+  return `${cuenta}: ${n.faltante === 1 ? "falta 1" : `faltan ${n.faltante}`}${n.total == null ? "" : ` (Bs ${dinero(n.total)} al precio de esa gestión)`}.`;
 }
 
 // Lo que además hay que saber de una fila del Canastón.
 export function notaCanaston(f: FilaCanaston): string {
   const notas: string[] = [];
-  if (f.estado === "exento" && f.motivo) notas.push(f.motivo);
+  if ((f.estado === "exento" || f.estado === "revisar") && f.motivo) notas.push(f.motivo);
   if (f.estado === "sin_datos") notas.push(`Falta cargar las ${unidadDe(f.cobra)} del sistema anterior`);
   if (f.alta_mitad && f.alta) notas.push(`Entró el ${formatearFecha(f.alta)}`);
   if (f.baja_fecha) notas.push(`De baja desde el ${formatearFecha(f.baja_fecha)}`);
-  if (f.niveladas_tarde) notas.push(fraseTarde(f.niveladas_tarde, unidadDe(f.cobra)));
+  if (f.niveladas_tarde && f.estado !== "no_corresponde") notas.push(fraseTarde(f.niveladas_tarde, unidadDe(f.cobra)));
   return notas.join(". ");
 }

@@ -30,8 +30,9 @@ export type ReciboImpreso = {
   fondo_codigo?: string | null;
   fondo_nombre?: string | null;
   // Solo en recibos de frecuencia y de semanas atrasadas de hoja de ruta ("nivelacion"): se imprimen como RECIBO-COBRO.
-  // semanas vacía: nivelación (o la anual anterior) de `gestion`.
-  frecuencia?: "frecuencia_semanal" | "frecuencia_volqueta" | "frecuencia_anual" | "nivelacion";
+  // semanas vacía: nivelación o frecuencia anual de `gestion`.
+  // "frecuencia_volqueta": recibos de cuando las volquetas pagaban por semana; se siguen reimprimiendo.
+  frecuencia?: "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_volqueta" | "frecuencia_anual" | "nivelacion";
   semanas?: SemanaRef[];
   semana_cobro?: number | null; // la semana y gestión operativas del día del cobro
   gestion_cobro?: number | null;

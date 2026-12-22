@@ -5,7 +5,7 @@ import { avisoNivelacion, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSin
 
 const niv = (o: Record<string, unknown>) => {
   const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
-  return { pendientes: n.estado === "falta" ? [{ gestion: n.gestion, faltante: n.faltante, total: n.total }] : [], total_pendiente: n.total, sin_datos_de: null, bloquea_desde: n.bloquea ? n.gestion + 1 : null, ...n };
+  return { pendientes: n.estado === "falta" ? [{ gestion: n.gestion, faltante: n.faltante, precio: n.precio, total: n.total }] : [], total_pendiente: n.total, sin_datos_de: null, bloquea_desde: n.bloquea ? n.gestion + 1 : null, ...n };
 };
 // La semana de hoy (52 de 2026) y la siguiente (1 de 2027), como las devuelve el servidor.
 const s52 = { lunes: "2026-12-21", gestion: 2026, semana: 52, actual: true, recibo: null, pagada_el: null };
@@ -32,7 +32,7 @@ test("falta que bloquea la gestión 2025: todas las semanas de 2026 en adelante 
   assert.equal(v.modo, "nivelacion");
   assert.equal(v.semanasActivas, false);
   assert.deepEqual(v.aviso, { tipo: "falta", unidad: "hojas", desde: 2026, bloquea: true, gestion: 2025, faltante: 8, precio: 9000, total: 72000, noPuede: null,
-    pendientes: [{ gestion: 2025, faltante: 8, total: 72000 }], totalPendiente: 72000, sinDatosDe: null });
+    pendientes: [{ gestion: 2025, faltante: 8, precio: 9000, total: 72000 }], totalPendiente: 72000, sinDatosDe: null });
 });
 
 test("47 hojas en la semana 52 (nivelación de 2026 que bloquea): se vende la 52 en modo hoja y la 1 de 2027 no", () => {
@@ -136,4 +136,22 @@ test("quien vuelve: la frase dice qué semanas paga además y por qué", () => {
   assert.equal(fraseRetorno([sem(3, true)], "semanas", true), "No pagó ninguna semana en 2026: después de nivelar, para volver paga también la semana 3 de 2027, ya transcurrida.");
   assert.equal(fraseRetorno([sem(1, true), sem(3, true)], "hojas", false), "No compró ninguna hoja en 2026: para volver paga también las semanas 1 y 3 de 2027, ya transcurridas.");
   assert.equal(fraseRetorno([sem(4, false)], "hojas", false), null);
+});
+
+test("volqueta: se cobra la gestión más antigua que debe, a su precio; sin precio, sin datos o por revisar no se cobra nada", () => {
+  const anual = (debidas: unknown[]) => datos({ cobra: "frecuencia_anual", semanas: [], nivelacion: undefined, anual: { debidas, pagadas: [] } });
+  const d = anual([{ gestion: 2025, estado: "falta", precio: "600.00" }, { gestion: 2026, estado: "falta", precio: "700.00" }]);
+  assert.equal(d.anual?.debidas[0].precio, 60000);
+  assert.deepEqual([vistaCobro(d, false).modo, vistaCobro(d, false).semanasActivas], ["frecuencia_anual", false]);
+  for (const g of [{ estado: "falta", precio: null }, { estado: "sin_datos", precio: "600.00" }, { estado: "revisar", precio: "600.00" }]) {
+    assert.equal(vistaCobro(anual([{ gestion: 2025, ...g }, { gestion: 2026, estado: "falta", precio: "700.00" }]), false).modo, null);
+  }
+  assert.equal(vistaCobro(anual([]), false).modo, null);
+});
+
+test("una gestión por revisar bloquea como la que no tiene datos y no ofrece cobrar la nivelación", () => {
+  const d = datos({ nivelacion: niv({ estado: "revisar", faltante: 0, total: "0.00" }) });
+  const v = vistaCobro(d, true);
+  assert.deepEqual([v.aviso?.tipo, v.modo, v.limite], ["revisar", "hoja", 2025]);
+  assert.equal(motivoBloqueo(v.aviso), "bloqueada: Contabilidad tiene que revisar 2025");
 });

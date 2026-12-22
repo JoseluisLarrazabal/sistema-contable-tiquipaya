@@ -676,6 +676,17 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 }
 
 /* nivelación y frecuencias pendientes (KAR-03, AUX-02) */
+.fer-lista { display: flex; flex-direction: column; gap: 4px; border: 0; margin: 0; padding: 0; }
+.gest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.gest-op { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 10px 14px; border: 1px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); }
+.gest-anio { display: flex; align-items: center; gap: 6px; font-size: 24px; font-weight: 700; }
+.gest-anio .ic { width: 16px; height: 16px; }
+.gest-est { font-size: var(--text-sm); color: var(--color-ink-soft); }
+.gest-op.sel { background: var(--color-accent); border-width: 2px; }
+.gest-op.sel .gest-est { color: var(--color-ink); font-weight: 600; }
+.gest-op.paid { background: var(--color-sunken); border-color: var(--color-rule); }
+.gest-op.paid .gest-anio { font-weight: 400; color: var(--color-ink-mute); }
+@media (max-width: 560px) { .gest { grid-template-columns: minmax(0, 1fr); } }
 .niv { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; padding: 10px 16px; border: 2px solid var(--color-ink); background: var(--color-accent-weak); }
 .niv > div { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .niv > div b { font-size: var(--text-base); }
@@ -757,6 +768,8 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .etq.kdx-no_elegible { background: var(--color-danger-weak); color: var(--color-danger); }
 .etq.kdx-sin_datos { background: var(--color-accent-weak); }
 .etq.kdx-exento { background: var(--color-sunken); }
+.etq.kdx-revisar { background: var(--color-accent-weak); }
+.etq.kdx-no_corresponde { background: var(--color-sunken); }
 .kdx .rep-hoja a { color: inherit; text-underline-offset: 3px; }
 @media (pointer: coarse) { .kdx .rep-hoja tbody a { display: inline-flex; align-items: center; min-height: 44px; } }
 @media print {

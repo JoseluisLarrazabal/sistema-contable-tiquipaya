@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, rangos, rutaVehiculo, unidadDe, VEREDICTO, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "@/lib/kardex";
+import { estadoSemana, fraseEnCurso, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, rangos, rutaVehiculo, unidadDe, VEREDICTO, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "@/lib/kardex";
 
 export type Cab = { org: string; usuario: string; emitido: string };
 
@@ -39,7 +39,7 @@ const EncCobrado = ({ precio = "Precio Bs" }: { precio?: string }) => (
 export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
   const v = k.vehiculo;
   const hoja = k.cobra === "hoja";
-  const que = hoja ? "hojas de ruta" : k.cobra === "frecuencia_semanal" ? "frecuencias semanales" : "frecuencias de volqueta";
+  const que = hoja ? "hojas de ruta" : k.cobra === "frecuencia_semanal" ? "frecuencias semanales" : k.cobra === "frecuencia_camioneta" ? "frecuencias de camionetas" : "la frecuencia anual";
   const u = unidadDe(k.cobra);
   const r = k.resumen;
   return (
@@ -48,6 +48,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
         `Vehículo ${v.codigo} · ${placa(v.placa)} · ${modalidad(v.modalidad)}${v.linea ? ` · Línea ${v.linea}` : ""}`,
         `${v.baja_fecha ? "Último titular" : "Titular"}: ${v.titular ?? "—"}${v.alta ? ` · En el sindicato desde el ${formatearFecha(v.alta)}` : ""}${v.baja_fecha ? ` · De baja desde el ${formatearFecha(v.baja_fecha)}` : ""}`,
       ]} />
+      {k.cobra === "frecuencia_anual" && k.nivelacion && <div className="kdx-niv"><p><b>{fraseNivelacion(k, dinero)}</b></p></div>}
       {k.semanas.length > 0 && (
         <>
           <p className="kdx-resumen">
@@ -56,7 +57,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
             {r.anuladas > 0 && <> · <b>{r.anuladas}</b> anuladas, que no cuentan</>}
           </p>
-          {k.nivelacion && (
+          {k.nivelacion && k.cobra !== "frecuencia_anual" && (
             <div className="kdx-niv">
               <p><b>{fraseNivelacion(k, dinero)}</b></p>
               {k.nivelacion.niveladas_tarde > 0 && <p>{fraseTarde(k.nivelacion.niveladas_tarde, u)}.</p>}
@@ -103,7 +104,7 @@ export function HojaKardex({ k, c }: { k: Kardex; c: Cab }) {
           </tbody>
         </table>
       )}
-      {/* Pagos anuales de volquetas anteriores a la frecuencia semanal. */}
+      {/* Pago anual de la volqueta. */}
       {k.anual && (
         <table className="rep-tbl">
           <thead><tr><th scope="col">Gestión {k.gestion}</th><EncCobrado precio="Importe Bs" /></tr></thead>
@@ -159,8 +160,8 @@ export function HojaSemanas({ d, c, filtros }: { d: ListaSemanas; c: Cab; filtro
 
 // ---- KAR-02: elegibilidad del Canastón
 const preciosCanaston = (d: Canaston) => {
-  const p = ([["Hoja", d.precio], ["Frecuencia", d.precio_semanal], ["Volqueta", d.precio_volqueta]] as const).filter(([, v]) => v != null).map(([n, v]) => `${n} a Bs ${dinero(v!)}`);
-  return p.length ? ` · ${p.join(" · ")} con la tarifa vigente` : "";
+  const p = ([["Hoja", d.precio], ["Frecuencia", d.precio_semanal]] as const).filter(([, v]) => v != null).map(([n, v]) => `${n} a Bs ${dinero(v!)}`);
+  return p.length ? ` · ${p.join(" · ")}, al precio de la gestión ${d.gestion}` : "";
 };
 export function HojaCanaston({ d, c, filtros }: { d: Canaston; c: Cab; filtros: string }) {
   const r = d.resumen;
@@ -168,8 +169,8 @@ export function HojaCanaston({ d, c, filtros }: { d: Canaston; c: Cab; filtros: 
     <article className="rep-hoja rep-h" role="region" tabIndex={0} aria-label={VISTAS.canaston.titulo}>
       <Cabecera c={c} titulo={`${VISTAS.canaston.titulo} · gestión ${d.gestion}`} lineas={[
         `Al ${formatearFecha(d.corte)}${d.limite ? ` · Fecha límite para regularizar: ${formatearFecha(d.limite)}` : ""} · ${filtros}`,
-        `Mínimo ${d.minimo} semanas (${d.minimo_cero} si no compró ninguna)${preciosCanaston(d)}`,
-        `${r.total} vehículos: ${r.elegibles} ${r.elegibles === 1 ? "cumple" : "cumplen"} · ${r.no_elegibles} no ${r.no_elegibles === 1 ? "cumple" : "cumplen"} (${r.faltante} semanas${r.monto == null ? "" : `, Bs ${dinero(r.monto)}`}) · ${r.sin_datos} sin datos · ${r.exentos} exentos`,
+        `${fraseMinimos(d)}${preciosCanaston(d)}`,
+        `${r.total} vehículos: ${r.elegibles} ${r.elegibles === 1 ? "cumple" : "cumplen"} · ${r.no_elegibles} no ${r.no_elegibles === 1 ? "cumple" : "cumplen"} (${r.faltante} semanas${r.monto == null ? "" : `, Bs ${dinero(r.monto)}`}) · ${r.sin_datos} sin datos · ${r.exentos} exentos${r.revisar ? ` · ${r.revisar} por revisar` : ""}${r.no_corresponde ? ` · ${r.no_corresponde} sin Canastón` : ""}`,
         ...(d.semanas_restantes == null ? [] : [fraseEnCurso(d.semanas_restantes)]),
       ]} />
       {d.vehiculos.length === 0 ? <p className="rep-vacio">No hay vehículos de hoja de ruta, camionetas, radiomóviles ni volquetas con estos filtros.</p> : (

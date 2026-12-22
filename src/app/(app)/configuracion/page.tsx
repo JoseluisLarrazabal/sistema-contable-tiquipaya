@@ -57,6 +57,7 @@ async function Lista() {
       <p><Link href="/configuracion/cambio" className="cfg-rev">Tipo de cambio: la tasa del día</Link></p>
       <p><Link href="/configuracion/cajas" className="cfg-rev">Cuentas de banco (en Cajas)</Link></p>
       <p><Link href="/configuracion/traspasos" className="cfg-rev">Traspasos y ahorro en dólares</Link></p>
+      <p><Link href="/configuracion/feriados" className="cfg-rev">Feriados: cuando el banco no atiende</Link></p>
       <h2 className="sec">Cuentas por cobrar y por pagar</h2>
       <p><Link href="/configuracion/deudas" className="cfg-rev">Cuentas de deudas y sus cobros y pagos</Link></p>
       <h2 className="sec">Consulta</h2>

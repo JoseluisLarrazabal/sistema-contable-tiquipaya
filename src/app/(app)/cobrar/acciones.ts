@@ -43,7 +43,7 @@ export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro)
 export type Pendiente = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; gestion: number; semana: number; debe: number };
 export type RespuestaPendientes = { ok: true; filas: Pendiente[] } | { ok: false; motivo: "sesion" | "permiso" | "servicio" };
 
-// Radiomóviles y volquetas con semanas sin pagar de la gestión en curso (solo informa: no cobra).
+// Radiomóviles y camionetas con semanas sin pagar de la gestión en curso (solo informa: no cobra).
 export async function frecuenciasPendientes(): Promise<RespuestaPendientes> {
   const supabase = await crearCliente();
   let falla: { code?: string; message: string } | null = null;

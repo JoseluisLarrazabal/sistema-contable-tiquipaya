@@ -9,7 +9,7 @@ export type CajaCierre = {
 };
 export type DiferenciaCierre = {
   conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null;
-  ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null; es_mio: boolean } | null;
+  ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null } | null;
 };
 export type EstadoCierre = {
   hoy: string; dia: string; manana: string;
@@ -35,10 +35,12 @@ export const tarjetaAjustada = (c: CajaCierre, diferencias: Pick<DiferenciaCierr
 
 // Sin días por precerrar. Lo del lunes solo vale si el cierre fue antes de hoy (un sábado, visto el domingo): el pase de
 // un cierre hecho hoy también lleva fecha posterior.
-export const sinDiaPorPrecerrar = (e: Pick<EstadoCierre, "hoy" | "ultimo_cierre">) =>
-  e.ultimo_cierre && e.ultimo_cierre.fecha < e.hoy && e.ultimo_cierre.pases.some((x) => x.fecha > e.hoy)
-    ? "No hay ningún día por precerrar: el pase del último cierre lleva fecha del lunes, y lo de hoy entra en el cierre del lunes."
+// Domingo o feriado: el pase del último cierre lleva una fecha que todavía no llegó, y lo de hoy entra en el cierre de ese día.
+export function sinDiaPorPrecerrar(e: Pick<EstadoCierre, "hoy" | "ultimo_cierre">) {
+  const pase = e.ultimo_cierre && e.ultimo_cierre.fecha < e.hoy ? e.ultimo_cierre.pases.find((x) => x.fecha > e.hoy)?.fecha : undefined;
+  return pase ? `No hay ningún día por precerrar: el pase del último cierre lleva fecha del ${dma(pase)}, y lo de hoy entra en el cierre de ese día.`
     : "No hay ningún día por precerrar: hoy ya está cerrado.";
+}
 
 // Lo que impide cerrar, en palabras.
 export const pendientesDeCierre = (cajas: CajaCierre[]) =>

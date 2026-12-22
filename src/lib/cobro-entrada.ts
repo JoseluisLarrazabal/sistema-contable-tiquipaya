@@ -21,6 +21,7 @@ export type EnvioCobro =
   // atraso: las primeras n semanas de lunes ya pasaron (sin hoja, a otra tarifa en centavos). La base recibe n y rechaza si ya no coincide.
   | { modo: "hoja"; lunes: string[]; ahorro: number | null; total: number; atraso?: { n: number; precio: number } }
   | { modo: "frecuencia_semanal"; lunes: string[]; total: number }
+  | { modo: "frecuencia_anual"; gestion: number; total: number } // volqueta: un pago por gestión
   | { modo: "nivelacion"; gestion: number; total: number; cantidad?: number; unidad?: "hojas" | "semanas" }; // cantidad y unidad: solo para mostrar el panel; la base no los recibe
 
 const gestionValida = (g: unknown) => typeof g === "number" && Number.isInteger(g) && g >= 2000 && g <= 2200;
@@ -38,6 +39,7 @@ export function envioCobroValido(e: unknown): e is EnvioCobro {
   switch (x.modo) {
     case "hoja": return entradaCobroValida(x.lunes, x.ahorro ?? null, x.total) && atrasoValido(x.atraso);
     case "frecuencia_semanal": return entradaCobroValida(x.lunes, null, x.total);
+    case "frecuencia_anual":
     case "nivelacion": return gestionValida(x.gestion);
     default: return false;
   }
@@ -49,6 +51,7 @@ export function llamadaDeCobro(clave: string, vehiculo: string, e: EnvioCobro): 
   switch (e.modo) {
     case "hoja": return ["cobrar_hojas", { ...base, p_lunes: e.lunes, p_ahorro: e.ahorro, p_atrasadas: e.atraso?.n ?? 0 }];
     case "frecuencia_semanal": return ["cobrar_frecuencias", { ...base, p_lunes: e.lunes }];
+    case "frecuencia_anual": return ["cobrar_frecuencia_anual", { ...base, p_gestion: e.gestion }];
     case "nivelacion": return ["nivelar_hojas", { ...base, p_gestion: e.gestion }];
   }
 }

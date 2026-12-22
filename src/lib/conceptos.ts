@@ -38,7 +38,8 @@ export const USOS: Record<string, Uso> = {
   hoja: { etiqueta: "Hoja de ruta", serie: "HR", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   nivelacion: { etiqueta: "Nivelación de hojas", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   frecuencia_semanal: { etiqueta: "Frecuencia semanal", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
-  frecuencia_volqueta: { etiqueta: "Frecuencia de volquetas", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
+  frecuencia_camioneta: { etiqueta: "Frecuencia de camionetas", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
+  frecuencia_anual: { etiqueta: "Frecuencia anual (volquetas)", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   ahorro: { etiqueta: "Ahorro", serie: "AH", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
   deuda_entrada: { etiqueta: "Deudas: dinero que entra (cobros y préstamos recibidos)", aplica: (c) => c.naturaleza === "cobro_cxc" && c.importe_libre, requisito: "un cobro a cuenta con importe libre" },
   deuda_salida: { etiqueta: "Deudas: dinero que sale (pagos y préstamos entregados)", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
@@ -93,6 +94,13 @@ export function reglaEn(reglas: Regla[], naturaleza: string, fecha: string): Reg
   const s = sentidoDe(naturaleza);
   const c = reglas.filter((r) => r.sentido === s && (r.moneda === null || r.moneda === "BOB") && r.desde <= fecha).sort((a, b) => b.desde.localeCompare(a.desde));
   return c.find((r) => r.moneda === "BOB") ?? c[0];
+}
+
+// Para una fecha anterior a la primera regla (precios de gestiones pasadas) la base toma la primera como modelo y pide su reparto.
+export function reglaModelo(reglas: Regla[], naturaleza: string, fecha: string): Regla | undefined {
+  const s = sentidoDe(naturaleza);
+  return reglaEn(reglas, naturaleza, fecha) ?? reglas.filter((r) => r.sentido === s && (r.moneda === null || r.moneda === "BOB"))
+    .sort((a, b) => a.desde.localeCompare(b.desde) || Number(b.moneda === "BOB") - Number(a.moneda === "BOB"))[0];
 }
 
 // Una versión posterior de la regla con otra cuenta: en su fecha la cuenta que se guarde hoy se deshace. La primera por fecha (como la base).

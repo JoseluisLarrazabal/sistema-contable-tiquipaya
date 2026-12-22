@@ -1,3 +1,4 @@
+import type { Feriado } from "@/lib/feriados";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Usuario } from "@/lib/usuarios-nucleo";
 import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
@@ -108,4 +109,8 @@ export type CierreConfig = {
 };
 export async function cierreConfiguracion(): Promise<CierreConfig> {
   return ok(await (await crearCliente()).rpc("cierre_configuracion")) as CierreConfig;
+}
+
+export async function feriados(): Promise<Feriado[]> {
+  return ok(await (await crearCliente()).from("v_feriados").select("*").order("fecha")) as Feriado[];
 }

@@ -91,10 +91,11 @@ async function Traspasos(rol: Rol) {
           ))}
           <dt>Fecha del pase de un cierre de sábado</dt><dd>{cierre.salta_domingo ? "Lunes" : "Domingo"}</dd>
         </dl>}
+        <p className="hint">Si ese día es feriado, el pase lleva la fecha del siguiente día hábil. Los feriados se cargan en <Link href="/configuracion/feriados" className="enlace">Feriados</Link>.</p>
       </div>
       <div className="caja">
         <h2 className="sec">Cuentas del ajuste de arqueo</h2>
-        <p className="hint">Dónde queda un faltante o un sobrante que Administración autoriza a regularizar.</p>
+        <p className="hint">Dónde queda un faltante o un sobrante cuando se registra el ajuste.</p>
         <p>Faltantes: <b className="num">{cierre.faltante}</b> {nombre(cierre.faltante) ?? "(no está activa en el plan)"}. Sobrantes: <b className="num">{cierre.sobrante}</b> {nombre(cierre.sobrante) ?? "(no está activa en el plan)"}.</p>
         {edita && <details className="acc"><summary>Cambiar las cuentas</summary>
           <FormAccion accion={guardarCuentasArqueo} boton="Guardar cuentas del ajuste">
