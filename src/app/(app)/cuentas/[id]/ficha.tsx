@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
+import { AnularAsiento, type Asiento } from "@/components/anular-asiento";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
@@ -10,11 +11,10 @@ import { TIPOS } from "@/lib/obligaciones-entrada";
 import type { Rol } from "@/lib/menu";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
 import { hoyContable } from "../../ahorros/datos";
-import { releerFicha } from "../acciones";
+import { anularAsiento, releerFicha } from "../acciones";
 import { EtiquetaEstado, monto } from "../comun";
 import type { LecturaFicha, Movimiento } from "../datos";
 import { useImprimir } from "../use-imprimir";
-import { AnularAsiento, type Asiento } from "./anular-asiento";
 import { Cobro } from "./cobro";
 import { Rendicion } from "./rendicion";
 
@@ -140,7 +140,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
       {deOtroDia && <p className="hint">Solo el administrador anula movimientos de otros días.</p>}
 
       <AnularRecibos destino={recibo ? { operacion: recibo } : null} alCerrar={() => setRecibo(null)} alAnular={() => void refrescar(true)} />
-      <AnularAsiento asiento={asiento} alCerrar={() => setAsiento(null)} alAnular={() => void refrescar()} />
+      <AnularAsiento anular={anularAsiento} efecto="No se borra nada: se crea la anulación con la fecha de hoy y el saldo de la deuda vuelve a como estaba." asiento={asiento} alCerrar={() => setAsiento(null)} alAnular={() => void refrescar()} />
       {imp.hoja}
     </>
   );

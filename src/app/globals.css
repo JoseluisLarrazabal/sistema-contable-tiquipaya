@@ -810,3 +810,31 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .cta-acc { max-width: 720px; }
 .cta-cuerpo { padding: 12px 14px; }
 .cta-acc > form.cta-cuerpo { margin: 0; }
+
+/* ---------------------------------------------------------------- asientos manuales y cierre de mes (CTB-04) */
+.asi-linea .frm-todo { grid-column: 1 / -1; }
+.asi-linea > .enlace { justify-self: start; }
+form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bottom: 130px; } /* el foco no queda detrás de los totales pegados abajo */
+.asi-totales { position: sticky; bottom: 0; z-index: 2; border: 2px solid var(--color-ink); background: var(--color-surface); padding: 8px 12px; }
+.asi-totales dl { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
+.asi-totales dt { font-size: var(--text-sm); color: var(--color-ink-soft); }
+.asi-totales dd { margin: 0; font-size: 20px; font-weight: 600; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.asi-totales p { margin: 4px 0 0; }
+.asi-lista { display: flex; flex-direction: column; gap: 8px; max-width: 900px; }
+.asi-tbl .nowrap { white-space: nowrap; font-family: var(--font-num); }
+.asi-tbl th[colspan] { overflow-wrap: anywhere; }
+.asi-tbl th .enlace { display: block; min-height: 44px; }
+.asi-anulado { display: block; font-weight: 500; }
+.cie-meses { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-ink); background: var(--color-surface); max-width: 900px; }
+.cie-meses li { display: grid; grid-template-columns: minmax(150px, 1fr) 110px minmax(0, 2fr) minmax(0, max-content); gap: 8px 16px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--color-rule); }
+.cie-meses li:last-child { border-bottom: 0; }
+.cie-meses .etq { justify-self: start; }
+.cie-mes { font-weight: 600; display: flex; flex-direction: column; }
+.cie-mes small { font-weight: 400; color: var(--color-ink-mute); font-size: var(--text-sm); }
+.cie-falta { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-sm); font-weight: 600; }
+.cie-acciones { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; min-width: 250px; }
+@media (max-width: 760px) {
+  .cie-meses li { grid-template-columns: minmax(0, 1fr) max-content; }
+  .cie-falta, .cie-acciones { grid-column: 1 / -1; min-width: 0; justify-content: flex-start; }
+  .cie-falta:empty { display: none; }
+}

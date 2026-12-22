@@ -12,27 +12,30 @@ import type { Doc, RespuestaConsulta, RespuestaDoc } from "./acciones";
 // El envío con clave que comparten la deuda nueva, el cobro o pago y la rendición o condonación. Las fases son las de src/lib/envio-estado.ts.
 // La clave se conserva en los reintentos (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
 
-type Opciones<E extends Record<string, string>> = {
+// Lo que la pantalla necesita saber de lo que se guardó, sea un recibo o un asiento.
+type DocBase = Pick<Doc, "operacion_id" | "movimiento_id" | "serie" | "numero" | "asiento_numero" | "importe" | "anulado">;
+
+type Opciones<E extends Record<string, string>, D extends DocBase> = {
   llave: string; // de sessionStorage: una por documento (la de una ficha lleva el id de la deuda)
   usuario: string;
   vacia: E;
   que: string; // «la deuda», «el cobro»…
   // reintento: el envío ya salió una vez y no se compara con datos que quizá ya lo incluyen (el saldo); decide la base.
   validar: (f: E, reintento: boolean) => { ok: true } | { ok: false; campo: string; error: string };
-  registrar: (clave: string, f: E) => Promise<RespuestaDoc>;
-  consultar: (clave: string, f: E) => Promise<RespuestaConsulta>;
-  alRegistrar?: (doc: Doc) => void;
+  registrar: (clave: string, f: E) => Promise<RespuestaDoc<D>>;
+  consultar: (clave: string, f: E) => Promise<RespuestaConsulta<D>>;
+  alRegistrar?: (doc: D) => void;
   alRechazar?: () => void; // los datos pudieron cambiar en otro puesto: releerlos
   alRestaurar?: (persona: Referencia | null, entrada: E) => void;
   trasDescartar: string; // campo que recibe el foco al descartar
   enfocar?: Record<string, () => void>; // campos que no se enfocan por id
 };
 
-export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
+export function useEnvio<E extends Record<string, string>, D extends DocBase = Doc>(o: Opciones<E, D>) {
   const base = useId();
   const [f, setF] = useState<E>(o.vacia);
   const [est, dispatch] = useReducer(siguiente, INICIAL);
-  const [doc, setDoc] = useState<Doc | null>(null);
+  const [doc, setDoc] = useState<D | null>(null);
   const clave = useRef<string | null>(null); // una por documento pretendido: se renueva si cambia algo
   const enviado = useRef<E>(o.vacia); // lo que viajó con la clave: la consulta lo necesita aunque el estado aún no se haya repintado
   const enVuelo = useRef(false);
@@ -64,7 +67,7 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
     setF((a) => ({ ...a, ...cambio }));
   }
 
-  function registrado(d: Doc) {
+  function registrado(d: D) {
     borrarPendiente(almacenDeSesion(), o.llave);
     setDoc(d);
     dispatch({ t: "registrado", hecho: { operacion_id: d.operacion_id ?? d.movimiento_id, serie: d.serie ?? "", numero: d.numero ?? d.asiento_numero ?? 0, total: Number(d.importe), anulado: d.anulado } });
@@ -113,7 +116,7 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
     enviado.current = entrada;
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
     guardarPendiente(almacenDeSesion(), o.llave, { usuario: o.usuario, clave: clave.current, entrada, aceptado: false, persona: referencia.current });
-    let r: RespuestaDoc;
+    let r: RespuestaDoc<D>;
     try {
       r = await o.registrar(clave.current, entrada);
     } catch (e) {
