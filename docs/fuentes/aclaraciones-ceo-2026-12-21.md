@@ -31,6 +31,8 @@ Después del arqueo del día se crea automáticamente el asiento que pasa el din
 
 **CEO, 21-dic, 20:13:** «tiene que ser posible cerrar día», porque después se hace el arqueo, y «luego de validar el arqueo, el asiento automático de caja como primer asiento del día siguiente». Orden: cerrar el día, contar, validar, pase a banco con fecha del día siguiente. Motivo (20:14): sin cierre ni arqueo «podría aún anular y sacar plata».
 
+**Flujo que envió a las 20:17:** 1) precierre diario: se bloquean las operaciones ordinarias y se congela el saldo; 2) arqueo contra el saldo congelado; 3) regularización de diferencias con asientos de ajuste autorizados, sin modificar los registros originales; 4) cierre definitivo: se bloquea el día y se conserva el historial. Ejemplo: sistema 10.000, contado 9.980, faltante 20. Si se corrige el arqueo se conservan el conteo original, la corrección, el motivo, la fecha y el usuario.
+
 ### Devengado y dos calendarios (CEO, 21-dic, lo último que envió)
 
 - Los ingresos y gastos se registran en la gestión en que se generan, no en la que se cobran o pagan.

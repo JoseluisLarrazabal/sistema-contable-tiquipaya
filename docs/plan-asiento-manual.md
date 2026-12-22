@@ -22,6 +22,6 @@ El libro diario se consulta en Contabilidad y se llena solo con cada cobro, pago
 
 ## Apertura y cierre del diario
 
-El CEO confirmó el 21-dic que el día se tiene que poder cerrar, antes del arqueo. Está en [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md). No hay apertura: el día siguiente empieza solo.
+El CEO confirmó el 21-dic que el día se cierra: precierre, arqueo, ajuste de la diferencia y cierre definitivo. Está en [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md). No hay apertura: el día siguiente empieza solo.
 
 **Cierre de mes:** la base ya lo tiene (`cambiar_estado_periodo`: abierto, en revisión, cerrado) y rechaza registros en un mes cerrado, pero tampoco hay pantalla. Entra en esta misma entrega: la contadora lo necesita para cerrar diciembre.
