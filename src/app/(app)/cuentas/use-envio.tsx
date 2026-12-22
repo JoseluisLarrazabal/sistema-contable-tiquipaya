@@ -36,6 +36,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
   const [f, setF] = useState<E>(o.vacia);
   const [est, dispatch] = useReducer(siguiente, INICIAL);
   const [doc, setDoc] = useState<D | null>(null);
+  const [sinSesion, setSinSesion] = useState(false); // la sesión venció al registrar y el formulario sigue editable
   const clave = useRef<string | null>(null); // una por documento pretendido: se renueva si cambia algo
   const enviado = useRef<E>(o.vacia); // lo que viajó con la clave: la consulta lo necesita aunque el estado aún no se haya repintado
   const enVuelo = useRef(false);
@@ -60,6 +61,11 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
     }
     foco.current = null;
   });
+
+  // Con la sesión vencida, lo que se siga editando también se guarda: es lo que se recupera al volver a entrar.
+  useEffect(() => {
+    if (sinSesion) guardarPendiente(almacenDeSesion(), o.llave, { usuario: o.usuario, clave: clave.current ?? crypto.randomUUID(), entrada: f, aceptado: false, persona: referencia.current });
+  }, [sinSesion, f, o.llave, o.usuario]);
 
   function poner(cambio: Partial<E>) {
     clave.current = null; // otros datos = otro documento
@@ -111,6 +117,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
     }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
+    setSinSesion(false);
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     enviado.current = entrada;
@@ -135,6 +142,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
     }
     if (r.motivo === "sesion") {
       // No se registró, pero lo guardado no se borra: al volver a entrar con la misma cuenta, la pantalla recupera el formulario.
+      setSinSesion(true);
       dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso. Lo que escribiste se conserva: vuelve a entrar con la misma cuenta.", sesion: true } });
     } else {
       borrarPendiente(almacenDeSesion(), o.llave); // el servidor respondió: este envío no se registró
@@ -147,6 +155,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
   }
 
   function limpiar() {
+    setSinSesion(false);
     borrarPendiente(almacenDeSesion(), o.llave);
     clave.current = null;
   }
@@ -188,7 +197,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
 
   const invalido = (campo: string) => falla?.campo === campo || undefined;
   return {
-    f, setF, poner, fase, falla, consulta, doc, editable, id, enviar, consultar, descartar, nuevo,
+    f, setF, poner, fase, falla, consulta, doc, editable, id, enviar, consultar, descartar, nuevo, sinSesion,
     recordar: (p: Referencia | null) => { referencia.current = p; },
     invalido,
     desc: (campo: string, ayuda?: string) => [ayuda, invalido(campo) && id("falla")].filter(Boolean).join(" ") || undefined,
@@ -198,7 +207,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
 export type Envio = ReturnType<typeof useEnvio<Record<string, string>>>;
 
 // Pie de los tres formularios: el error, el envío sin respuesta (reintentar, volver a revisar, descartar) o el botón de registrar.
-export function PieEnvio({ envio, boton, bloqueado }: { envio: Pick<Envio, "fase" | "falla" | "consulta" | "id" | "enviar" | "consultar" | "descartar">; boton: string; bloqueado?: boolean }) {
+export function PieEnvio({ envio, boton, bloqueado }: { envio: Pick<Envio, "fase" | "falla" | "consulta" | "id" | "enviar" | "consultar" | "descartar" | "sinSesion">; boton: string; bloqueado?: boolean }) {
   const { fase, falla, consulta, id } = envio;
   return (
     <div className="frm-todo cta-pie">
@@ -211,7 +220,7 @@ export function PieEnvio({ envio, boton, bloqueado }: { envio: Pick<Envio, "fase
         )}
       </div>
       {/* Sin <form>: este pie va dentro del formulario de la pantalla, y un envío anidado volvería a registrar. */}
-      {falla?.sesion && <button type="button" className="enlace" onClick={() => void salir()}>Salir y entrar de nuevo</button>}
+      {(falla?.sesion || envio.sinSesion) && <button type="button" className="enlace" onClick={() => void salir()}>Salir y entrar de nuevo</button>}
       {fase === "pendiente" ? (
         <div className="pend">
           <p role="status">{consulta === "revisando" ? "Comprobando con el servidor si quedó guardado…"

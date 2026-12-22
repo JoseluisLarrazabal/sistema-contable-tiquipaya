@@ -42,6 +42,14 @@ test("líneas: forma, lados, fondo, persona y cuadre", () => {
   assert.equal(campo(de([BIEN[0], l({ cuenta: "21", haber: "100,49" })])), "lineas");
 });
 
+test("dólares: los Bs tienen que ser USD × tasa, con la tolerancia de la base", () => {
+  const usd = (debe: string, me = "100", tc = "11") => de([l({ cuenta: "13", debe, me, tc }), l({ cuenta: "21", haber: debe })]);
+  assert.deepEqual(validarAsiento(usd("100"), HOY, CUENTAS), { ok: false, campo: "l0-debe", error: "Línea 1: USD 100,00 a 11,00 son Bs 1.100,00." });
+  assert.equal(campo(usd("1100,06")), "ok"); // 0,005 × 11 + 0,01 = 0,065
+  assert.equal(campo(usd("1099,93")), "l0-debe");
+  assert.equal(campo(usd("69,60", "10", "6.96")), "ok");
+});
+
 test("dólares: importe en dólares (puede ser 0) y la tasa del día; sin tasa, «sin_tasa»", () => {
   const usd = (mas: Partial<Linea>) => [l({ cuenta: "13", debe: "100", me: "0", tc: "11", ...mas }), l({ cuenta: "21", haber: "100" })];
   const v = validarAsiento(de(usd({})), HOY, CUENTAS);

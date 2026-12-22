@@ -1,4 +1,4 @@
-import { aBs, parsearMonto } from "./dinero.ts";
+import { aBs, formatearMonto, parsearMonto } from "./dinero.ts";
 import { s } from "./egresos-entrada.ts";
 import { fechaReal } from "./fechas.ts";
 import { formatearFecha } from "./buscar.ts";
@@ -83,6 +83,9 @@ export function validarAsiento(e: EntradaAsiento, hoy: string, cuentas?: CuentaO
       if (tc === null) return mal("sin_tasa", `Línea ${n}: falta el tipo de cambio del ${formatearFecha(fecha)}.`);
       x.importe_me = aBs(me);
       x.tc = tc / 1_000_000;
+      // La tolerancia de la base (0,005 × tasa + 0,01 Bs), en enteros. Con 0 dólares (ajuste solo en Bs) no hay conversión que comparar.
+      if (me && Math.abs(importe * 1_000_000 - me * tc) > 0.5 * tc + 1_000_000)
+        return falta(lado, `USD ${formatearMonto(me)} a ${(tc / 1_000_000).toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} son Bs ${formatearMonto(Math.round((me * tc) / 1_000_000))}.`);
     }
     salida.push(x);
   }
