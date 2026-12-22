@@ -26,9 +26,6 @@ export function codigo(f: FormData, k: string, etiqueta = "Código"): string {
   return v;
 }
 
-// Una gestión no se puede deshacer y abrir_gestion exige continuidad: un año mal escrito (2062) bloquearía la contabilidad.
-// La primera: el año en curso o el anterior. Las siguientes: hasta el año en curso + 1. `ultimo` = año de la última gestión abierta.
-// La casilla confirma el año escrito (su valor es ese año), no solo «sí».
 // El año que el formulario mostró al confirmar; la base lo rechaza si ya cambió.
 export function anioConfirmado(f: FormData, k: string): number {
   const v = crudo(f, k);
@@ -36,6 +33,9 @@ export function anioConfirmado(f: FormData, k: string): number {
   return Number(v);
 }
 
+// Una gestión no se puede deshacer y abrir_gestion exige continuidad: un año mal escrito (2062) bloquearía la contabilidad.
+// La primera: el año en curso o el anterior. Las siguientes: hasta el año en curso + 1. `ultimo` = año de la última gestión abierta.
+// La casilla confirma el año escrito (su valor es ese año), no solo «sí».
 export function anioGestion(f: FormData, k: string, ultimo: number | null, hoy = hoyIso()): number {
   const v = crudo(f, k);
   if (!/^\d{4}$/.test(v)) throw new Invalida("Año: escribe cuatro cifras, por ejemplo 2026.");
