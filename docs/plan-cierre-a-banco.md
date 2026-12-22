@@ -8,7 +8,7 @@
 | Flujo | CEO, 21-dic, 20:17: precierre diario, arqueo, regularización de diferencias y cierre definitivo, con un ejemplo de faltante de Bs 20 |
 | Aprobado | CEO, 21-dic, por medio del CTO, las cuatro reglas: ajuste preparado por Contabilidad y autorizado por Administración, dos personas distintas (10); importe tomado del arqueo (8); se puede cerrar con el faltante en investigación (11); el día no se reabre después del cierre definitivo (12) |
 | Reemplaza | «No se implementa un traslado incondicional» (17-dic) y la decisión 6 de [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md) en lo que toca al ahorro |
-| Rama | `feat/cierre-a-banco`, cuando se libere una de las tres activas |
+| Rama | `feat/cierre-a-banco`, sobre `feat/correlativos-anuales`. Migración `20270106100000` |
 | Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic) |
 
 ## Para qué
@@ -56,6 +56,16 @@ El día es de todo el sindicato, no de una caja, y pasa por tres estados: **abie
 21. Un ajuste contable sin caja ni banco (CTB-04) sí puede llevar la fecha de un día cerrado si el mes sigue abierto. Sin eso, la contadora no podría registrar en enero la depreciación del 31 de diciembre.
 22. Si un día quedó sin cerrar y ya hay operaciones del siguiente, la ventanilla no se bloquea: se avisa, y el arqueo siguiente abarca los dos días.
 23. Orden de bloqueos: plan, periodo, cajas por id. `cerrar_arqueo` hoy toma solo la caja: se corrige.
+
+### Precisiones para la base (21-dic, noche)
+
+24. **La barrera es «hasta tal fecha», no «tal día».** Con un precierre o cierre vigente del día D se rechaza toda operación con fecha menor o igual a D. Si no, quedaría abierta la puerta de cargar algo con fecha anterior.
+25. **Qué día se puede precerrar:** hoy, o el último día con operaciones si después de él no hay ninguna (caso «ayer nadie cerró y aún no se vendió nada»). Si ya hay operaciones posteriores, se cierra hoy y abarca los días pendientes (22). Solo hay un precierre vigente a la vez.
+26. **Medianoche.** Entre el precierre y el cierre puede cambiar el día y pueden entrar ventas de D+1. El saldo congelado, el tope del pase (17) y el ajuste se calculan con lo que hay hasta D, nunca con el saldo del momento. El pase saca de la caja lo de D y deja intacto lo vendido en D+1.
+27. **Serialización.** Toda operación toma un candado compartido del cierre de su organización antes de comprobar la barrera; el precierre, la reapertura y el cierre lo toman exclusivo. El precierre no bloquea cajas: con el exclusivo tomado ya no hay operaciones en curso y su lectura es firme. Hay que demostrar que no hay interbloqueo con el orden plan, periodo, cajas.
+28. **Reintentos.** Repetir con la misma clave un cobro ya registrado antes del precierre devuelve su recibo: la barrera solo frena operaciones nuevas. El precierre, el ajuste y el cierre también son idempotentes.
+29. **El pase y el ajuste son operaciones reales** (recibo, asiento, bitácora), no asientos sueltos: caja y mayor tienen que seguir iguales.
+30. **Primer uso.** Sin ningún cierre previo no hay barrera y todo funciona como hoy.
 
 ### Ejemplo (CEO)
 
