@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 21-dic-2026 |
 | Origen | El CEO preguntó el 21-dic cómo se hacen los asientos diarios y no encontró dónde |
-| Estado | Construido y corregido tras la revisión adversarial (21-dic). Sin desplegar; se integra después del cierre del día |
+| Estado | Construido, corregido tras la revisión adversarial (21-dic) e integrado con el cierre del día (22-dic). Sin desplegar |
 | Rama | `feat/asiento-manual` |
 
 ## Qué falta
@@ -21,7 +21,7 @@ Migración `20270107100000_asiento_manual.sql`. Pantallas `/contabilidad/asiento
 2. Fecha, glosa, respaldo y dos o más líneas: cuenta, debe o haber, fondo si es ingreso o gasto, persona si la cuenta la exige. No se guarda si no cuadra.
 3. No entra ninguna cuenta de caja ni de banco, sin excepción, tampoco en dólares (el dinero se mueve con recibo o traspaso, para que caja y mayor coincidan). Cuenta como de caja o banco la configurada y también toda la del rubro «Disponibilidades», aunque todavía no se haya dado de alta, incluida 1110501 (efectivo en tránsito), sin excepción. Tampoco entran las de deudas (se mueven desde `/cuentas`) ni las de ahorro.
 4. En una cuenta en dólares el tipo de cambio es el registrado para la fecha del asiento. La pantalla lo muestra y no se escribe; sin tasa de ese día se rechaza y enlaza a Configuración.
-5. Solo en un mes abierto y sin fecha futura.
+5. Solo en un mes abierto y sin fecha futura. El precierre y el cierre del día no lo frenan: el asiento manual no toca caja ni banco, así que entra en un día en precierre o ya cerrado mientras su mes siga abierto (a propósito, fijado por prueba). También contra las cuentas del ajuste de arqueo (6410101, 4310103): no altera el cierre.
 6. No se edita ni se borra: se anula con un asiento inverso y motivo. Queda en la bitácora.
 7. Clave de reintento. Si la sesión vence al registrar, lo escrito se conserva y se recupera al volver a entrar con la misma cuenta (también en Cuentas).
 
@@ -31,9 +31,11 @@ La diferencia de cambio al cierre (cajas, ahorro y deudas en dólares) no se hac
 
 **Cierre de mes**
 
-Cada mes pasa de abierto a en revisión y a cerrado; solo ADM reabre uno cerrado, con motivo. Un mes que todavía no empezó no se pasa a revisión ni se cierra (lo impide la base). Al cerrar un mes con meses anteriores abiertos, la confirmación lo dice y deja seguir.
+Cada mes pasa de abierto a en revisión y a cerrado; solo ADM reabre uno cerrado, con motivo. Un mes que todavía no empezó no se pasa a revisión ni se cierra, y tampoco el mes de un día en precierre ni el de su pase a banco (cerrar el día 31 pasa el efectivo con fecha del 1): primero se cierra o se reabre ese día. Lo impide la base. Al cerrar un mes con meses anteriores abiertos, la confirmación lo dice y deja seguir.
 
-**Convivencia con el cierre del día:** registrar toma primero, compartido, el candado `cierre:<org>` y después el del plan, el mismo orden que `precierre_dia` y `cerrar_dia`. Al integrar faltan en `concurrencia_asientos.sh` los casos con las funciones reales (hoy se simulan con los mismos candados).
+**Convivencia con el cierre del día:** registrar toma primero, compartido, el candado `cierre:<org>` y después el del plan, el mismo orden que `precierre_dia` y `cerrar_dia`. La guardia del mes no toma ese candado: el mes ya está bloqueado y se cruzaría con `precierre_dia`; el bloqueo de la fila basta. `concurrencia_asientos.sh` (g) y (h) lo prueban con las funciones reales.
+
+**Límite:** la guardia mira el precierre confirmado. Si alguien pasa a revisión el mes del pase justo mientras se hace un precierre del último día del mes anterior, pasan los dos y `cerrar_dia` pide reabrir el mes.
 
 ## Avisos para la contadora
 
