@@ -12,6 +12,13 @@ const s52 = { lunes: "2026-12-21", gestion: 2026, semana: 52, actual: true, reci
 const s1 = { lunes: "2026-12-28", gestion: 2027, semana: 1, actual: false, recibo: null, pagada_el: null };
 const datos = (o: Record<string, unknown> = {}) => leerDatosCobro({ cobra: "hoja", concepto: { codigo: "HOJA", nombre: "Hoja" }, precio: "90.00", motivo: null, semanas: [s52, s1], nivelacion: niv({}), ...o });
 
+test("recepción de ahorros: abierta por defecto y se lee la del servidor", () => {
+  assert.equal(datos().ahorroAbierto, true);
+  const cerrada = datos({ ahorro_recepcion: { abierta: false, reanuda: "2027-12-27" } });
+  assert.equal(cerrada.ahorroAbierto, false);
+  assert.equal(cerrada.ahorroReanuda, "2027-12-27");
+});
+
 test("los importes del servidor quedan en centavos", () => {
   const d = datos();
   assert.equal(d.precio, 9000);

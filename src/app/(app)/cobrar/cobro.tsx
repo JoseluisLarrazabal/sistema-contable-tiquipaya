@@ -213,10 +213,11 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     return () => document.removeEventListener("keydown", f);
   }, []);
 
+  const ahorroCerrado = datos?.ahorroAbierto === false;
   const ahorroVacio = ahorroTxt.trim() === "";
   const ahorroMonto = ahorroVacio ? 0 : parsearMonto(ahorroTxt);
-  const ahorroValido = ahorroMonto !== null || modo !== "hoja"; // el ahorro solo existe con hojas
-  const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
+  const ahorroValido = ahorroCerrado || ahorroMonto !== null || modo !== "hoja"; // el ahorro solo existe con hojas
+  const ahorro = modo === "hoja" && !ahorroCerrado ? (ahorroMonto ?? 0) : 0;
   const marcadas = conExigidas(sel, semanas, rejillaActiva, limite);
   const lunesSel = semanas.filter((s) => marcadas.has(s.lunes)).map((s) => s.lunes);
   // Las exigidas a quien vuelve: en el detalle van en una sola línea (pueden ser 51).
@@ -537,10 +538,14 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
               {modo === "hoja" && rol !== "VEN" && (
                 <div className="field">
                   <label htmlFor="ahorro">Ahorro (opcional, Bs)</label>
-                  <input className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroTxt} readOnly={bloqueado}
-                    aria-describedby="ahorro-h" aria-invalid={!ahorroValido || undefined}
+                  <input className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroCerrado ? "" : ahorroTxt}
+                    readOnly={bloqueado || ahorroCerrado} aria-describedby="ahorro-h" aria-invalid={!ahorroValido || undefined}
                     onChange={(e) => { setAhorroTxt(e.target.value); cambioDeCobro(); }} />
-                  <p className={ahorroValido ? "hint" : "err"} id="ahorro-h">{ahorroValido ? "Voluntario. Vacío o 0: sin recibo de ahorro." : "Escribe un monto como 10 o 10,50."}</p>
+                  <p className={ahorroValido ? "hint" : "err"} id="ahorro-h" role={ahorroCerrado ? "alert" : undefined}>
+                    {ahorroCerrado
+                      ? `La recepción ordinaria de ahorros cerró el 30 de noviembre${datos?.ahorroReanuda ? ` y se reanuda el ${datos.ahorroReanuda.split("-").reverse().join("/")}` : ""}. El ahorro fuera de plazo se registra aparte, desde Ahorros y con autorización de la contadora.`
+                      : ahorroValido ? "Voluntario. Vacío o 0: sin recibo de ahorro." : "Escribe un monto como 10 o 10,50."}
+                  </p>
                 </div>
               )}
               {modo === "nivelacion" && fase === "edicion" && nivelando && aviso?.tipo === "falta" && vista.hayVendibles && (

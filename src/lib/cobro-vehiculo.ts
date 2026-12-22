@@ -20,6 +20,8 @@ export type DatosCobro = {
   semanas: Semana[]; nivelacion: Nivelacion | null;
   atrasadas: { precio: number | null; motivo: string | null } | null; // solo hoja de ruta: la tarifa de las semanas ya transcurridas
   anual: Anual | null; // solo volqueta
+  ahorroAbierto: boolean; // recepción ordinaria de ahorros (después del 30-nov se registra aparte, con autorización)
+  ahorroReanuda: string | null;
 };
 export type AnualDebida = { gestion: number; estado: "falta" | "sin_datos" | "revisar"; precio: number | null };
 export type Anual = { debidas: AnualDebida[]; pagadas: { gestion: number; recibo: string; pagada_el: string }[] };
@@ -32,7 +34,10 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   const n = j.nivelacion as NivelacionBs | undefined | null;
   const a = j.atrasadas as { precio: Bs; motivo: string | null } | undefined | null;
   const an = j.anual as { debidas: (Omit<AnualDebida, "precio"> & { precio: Bs })[]; pagadas: Anual["pagadas"] } | undefined | null;
+  const r = j.ahorro_recepcion as { abierta?: boolean; reanuda?: string | null } | undefined | null;
   return {
+    ahorroAbierto: r?.abierta ?? true,
+    ahorroReanuda: r?.reanuda ?? null,
     cobra: (j.cobra as Cobra | null) ?? null,
     concepto: (j.concepto as DatosCobro["concepto"]) ?? null,
     precio: cent(j.precio as Bs),

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { Ahorros } from "./ahorros";
@@ -17,7 +16,7 @@ export default function Page() {
 }
 
 async function Pantalla() {
-  const ctx = await exigirRol("AUX", "SEC", ...LECTURA);
+  const ctx = await exigirRol("CON", "ADM");
   const lectura = await leerTodo(await crearCliente());
   if (!lectura.ok) console.error(`ahorros: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
   // Siempre se monta la pantalla, aunque la lectura falle: Next vuelve a renderizar esta página en la respuesta de cada envío, y si aquí se mostrara

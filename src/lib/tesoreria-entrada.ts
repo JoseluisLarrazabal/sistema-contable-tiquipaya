@@ -10,11 +10,12 @@ export const esMoneda = (m: unknown): m is Moneda => m === "BOB" || m === "USD";
 const mal = (campo: string, error: string) => ({ ok: false as const, campo, error });
 
 // ---------------------------------------------------------------- ahorro sin hoja
-export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string };
-export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB" };
+export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string; motivo: string };
+export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB", motivo: "" };
 export type AhorroValido = { ok: true; datos: Record<string, unknown>; importe: number } | ReturnType<typeof mal>;
 
-export function validarAhorro(e: EntradaAhorro): AhorroValido {
+// requiereMotivo: fuera de plazo (después del 30 de noviembre) la contadora escribe por qué autoriza el ahorro.
+export function validarAhorro(e: EntradaAhorro, requiereMotivo = false): AhorroValido {
   const persona = s(e.persona).trim();
   if (!UUID.test(persona)) return mal("persona", "Elige al socio de la lista.");
   const vehiculo = s(e.vehiculo).trim();
@@ -24,7 +25,11 @@ export function validarAhorro(e: EntradaAhorro): AhorroValido {
   if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 20 o 20,50.");
   if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10.");
   if (importe > MAX_IMPORTE) return mal("importe", "El importe no puede pasar de 999.999,99.");
-  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda } };
+  const motivo = s(e.motivo).trim();
+  if (requiereMotivo && motivo.length < 3) return mal("motivo", "Escribe el motivo de la autorización (al menos 3 letras).");
+  if (s(e.motivo).length > 300) return mal("motivo", "El motivo admite hasta 300 caracteres.");
+  if (s(e.motivo) && (MALOS.test(s(e.motivo)) || !bienFormado(s(e.motivo)))) return mal("motivo", "El motivo contiene caracteres no permitidos.");
+  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}) } };
 }
 
 // ---------------------------------------------------------------- traspasos

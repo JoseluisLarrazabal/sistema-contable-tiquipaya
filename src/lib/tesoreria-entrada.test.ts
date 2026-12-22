@@ -12,9 +12,25 @@ test("ahorro: lo mínimo y el envío al servidor", () => {
   assert.ok(v.ok);
   assert.deepEqual(v.datos, { persona_id: P, importe: 20.5, moneda: "BOB" });
   assert.equal(v.importe, 2050);
-  const w = validarAhorro({ persona: P, vehiculo: V, importe: "10", moneda: "USD" });
+  const w = validarAhorro({ ...AHORRO_VACIO, persona: P, vehiculo: V, importe: "10", moneda: "USD" });
   assert.ok(w.ok);
   assert.deepEqual(w.datos, { persona_id: P, vehiculo_id: V, importe: 10, moneda: "USD" });
+});
+
+test("ahorro fuera de plazo: exige motivo y lo envía", () => {
+  const base = { ...AHORRO_VACIO, persona: P, importe: "20" };
+  const sin = validarAhorro(base, true);
+  assert.ok(!sin.ok);
+  assert.equal(sin.campo, "motivo");
+  const v = validarAhorro({ ...base, motivo: "  Autoriza la contadora  " }, true);
+  assert.ok(v.ok);
+  assert.equal(v.datos.motivo, "Autoriza la contadora");
+  const largo = validarAhorro({ ...base, motivo: "x".repeat(301) }, true);
+  assert.ok(!largo.ok);
+  assert.equal(largo.campo, "motivo");
+  const malo = validarAhorro({ ...base, motivo: "a\u0000b" }, true);
+  assert.ok(!malo.ok);
+  assert.equal(malo.campo, "motivo");
 });
 
 test("ahorro: rechaza persona, importe y moneda mal puestos, con el campo que corresponde", () => {

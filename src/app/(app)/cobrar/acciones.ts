@@ -14,9 +14,13 @@ export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro } | { ok: fal
 export async function cobroDeVehiculo(vehiculo: string): Promise<RespuestaCobroVehiculo> {
   if (!UUID.test(vehiculo)) return { ok: false, motivo: "servicio" };
   const supabase = await crearCliente();
-  const { data, error } = await supabase.rpc("cobro_vehiculo", { p_vehiculo: vehiculo });
-  if (error) return { ok: false, motivo: motivoDeRpc(error) };
-  return { ok: true, datos: leerDatosCobro(data as Record<string, unknown>) };
+  const [veh, rec] = await Promise.all([
+    supabase.rpc("cobro_vehiculo", { p_vehiculo: vehiculo }),
+    supabase.rpc("ahorro_recepcion"),
+  ]);
+  if (veh.error) return { ok: false, motivo: motivoDeRpc(veh.error) };
+  if (rec.error) return { ok: false, motivo: motivoDeRpc(rec.error) };
+  return { ok: true, datos: leerDatosCobro({ ...(veh.data as Record<string, unknown>), ahorro_recepcion: rec.data }) };
 }
 
 export type Recibo = {
