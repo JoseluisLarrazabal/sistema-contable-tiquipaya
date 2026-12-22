@@ -82,7 +82,8 @@ create table app.arqueo_ajuste_hecho (
 create table app.cierre_config (
   org_id uuid primary key references app.org (id),
   cuenta_faltante text not null default '6410101',
-  cuenta_sobrante text not null default '4310103'
+  cuenta_sobrante text not null default '4310103',
+  pase_salta_domingo boolean not null default false
 );
 
 alter table app.caja add column destino_id uuid; -- banco que recibe el pase (punto 13); null = no hay pase
@@ -100,6 +101,14 @@ comment on table app.precierre_fin is 'bitacora:{"modulo":"Cajas y recibos","nom
 comment on table app.cierre_caja is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Cierre del día por caja","registro":["fin_id","caja_id"]}';
 comment on table app.arqueo_ajuste is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Ajuste de arqueo preparado","registro":["conteo_id"]}';
 comment on table app.arqueo_ajuste_hecho is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Ajuste de arqueo autorizado","registro":["ajuste_id"]}';
+-- Fecha del pase («por confirmar»): el día siguiente; si se configura, el de un cierre de sábado pasa al lunes.
+create function app.fecha_pase(p_org uuid, p_dia date) returns date
+language sql stable security definer set search_path = ''
+as $$
+  select p_dia + case when extract(isodow from p_dia + 1) = 7
+    and exists (select 1 from app.cierre_config x where x.org_id = p_org and x.pase_salta_domingo) then 2 else 1 end
+$$;
+revoke execute on function app.fecha_pase(uuid, date) from public, anon, authenticated;
 comment on table app.cierre_config is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Cuentas del ajuste de arqueo","registro":["org_id"]}';
 
 create function app.cierre_inmutable() returns trigger
@@ -257,7 +266,7 @@ begin
          select 1 from app.precierre_fin f
          join app.precierre p on p.org_id = f.org_id and p.id = f.precierre_id
          join app.caja k on k.org_id = f.org_id and k.id = new.caja_id
-         where f.org_id = new.org_id and f.tipo = 'cierre' and f.txid = pg_current_xact_id() and new.fecha = p.fecha + 1
+         where f.org_id = new.org_id and f.tipo = 'cierre' and f.txid = pg_current_xact_id() and new.fecha = app.fecha_pase(new.org_id, p.fecha)
            and k.tipo <> 'banco' and k.destino_id = new.caja_destino_id) then
       raise exception 'el pase a banco solo nace del cierre del día' using errcode = 'P0001';
     end if;
@@ -864,7 +873,9 @@ as $$
   )
   select coalesce(array_agg(f order by f desc), '{}') from x,
     lateral (select x.hoy as f union select x.ultima where x.ultima < x.hoy) d
-  where x.cerrada is null or f > x.cerrada
+  where (x.cerrada is null or f > x.cerrada)
+    -- Un pase fechado después de f (el lunes, por un cierre de sábado) no está en el saldo de f: cerrar f lo pasaría dos veces.
+    and not exists (select 1 from app.operacion o where o.org_id = p_org and o.origen = 'cierre_pase' and o.fecha > f)
 $$;
 revoke execute on function app.fechas_precierre(uuid) from public, anon, authenticated;
 
@@ -890,7 +901,7 @@ begin
   return jsonb_build_object(
     'hoy', v_hoy,
     'dia', v_dia,
-    'manana', v_dia + 1,
+    'manana', app.fecha_pase(v_org, v_dia),
     'precierre', case when v_pre.id is not null then (select jsonb_build_object('id', v_pre.id, 'fecha', v_pre.fecha,
         'hora', to_char(v_pre.created_at at time zone o.zona_horaria, 'DD/MM HH24:MI'),
         'usuario', (select u.email::text from auth.users u where u.id = v_pre.creado_por)) from app.org o where o.id = v_org) end,
@@ -1196,7 +1207,7 @@ begin
     raise exception '%', case v_prev.tipo when 'cierre' then 'Ese día ya está cerrado.' else 'Ese precierre se reabrió: haz el precierre de nuevo.' end
       using errcode = 'P0001';
   end if;
-  v_dia := v_pre.fecha + 1;
+  v_dia := app.fecha_pase(v_org, v_pre.fecha);
 
   -- Plan, periodo, cajas por id (punto 23). El periodo de mañana tiene que existir y estar abierto (punto 16).
   perform app.bloquear_plan_compartido(v_org);
@@ -1315,6 +1326,19 @@ begin
   on conflict (org_id) do update set cuenta_faltante = excluded.cuenta_faltante, cuenta_sobrante = excluded.cuenta_sobrante;
 end $$;
 
+-- El pase de un cierre de sábado, ¿con fecha del domingo o del lunes?
+create function public.guardar_fecha_pase(p_salta_domingo boolean) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_org uuid := app.org_actual();
+begin
+  perform app.exigir_rol('ADM');
+  perform app.bloquear_cierre(v_org); -- no cambia la fecha a mitad de un cierre
+  insert into app.cierre_config (org_id, pase_salta_domingo) values (v_org, coalesce(p_salta_domingo, false))
+  on conflict (org_id) do update set pase_salta_domingo = excluded.pase_salta_domingo;
+end $$;
+
 -- Lo que la pantalla de configuración necesita: cajas con su destino, bancos y las cuentas del ajuste.
 create function public.cierre_configuracion() returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -1329,14 +1353,15 @@ begin
     'bancos', coalesce((select jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'moneda', k.moneda) order by k.codigo)
       from app.caja k where k.org_id = v_org and k.tipo = 'banco'), '[]'::jsonb),
     'faltante', coalesce((select x.cuenta_faltante from app.cierre_config x where x.org_id = v_org), '6410101'),
-    'sobrante', coalesce((select x.cuenta_sobrante from app.cierre_config x where x.org_id = v_org), '4310103'));
+    'sobrante', coalesce((select x.cuenta_sobrante from app.cierre_config x where x.org_id = v_org), '4310103'),
+    'salta_domingo', coalesce((select x.pase_salta_domingo from app.cierre_config x where x.org_id = v_org), false));
 end $$;
 
 do $$
 declare f text;
 begin
   foreach f in array array['cierre_estado()', 'precierre_dia(text, date)', 'reabrir_dia(text, uuid, text)', 'preparar_ajuste(text, uuid, text, text)',
-    'autorizar_ajuste(uuid)', 'cerrar_dia(text, uuid, jsonb)', 'fijar_destino_cierre(text, text)', 'guardar_cuentas_arqueo(text, text)', 'cierre_configuracion()'] loop
+    'autorizar_ajuste(uuid)', 'cerrar_dia(text, uuid, jsonb)', 'fijar_destino_cierre(text, text)', 'guardar_cuentas_arqueo(text, text)', 'guardar_fecha_pase(boolean)', 'cierre_configuracion()'] loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;

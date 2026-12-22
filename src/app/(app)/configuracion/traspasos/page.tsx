@@ -69,16 +69,22 @@ async function Traspasos(rol: string) {
         <h2 className="sec">Cierre del día: a qué banco pasa cada caja</h2>
         <p className="hint">Al cerrar el día, el efectivo contado pasa solo a este banco. Sin destino, se queda en la caja.</p>
         {rol === "ADM" ? (
-          <FormAccion accion={fijarDestinosCierre} boton="Guardar destinos">
+          <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
             {cierre.cajas.map((k) => (
               <div key={k.codigo} className="field"><label htmlFor={`destino-${k.codigo}`}>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</label>
-                <select id={`destino-${k.codigo}`} name={`destino-${k.codigo}`} className="input" defaultValue={k.destino ?? ""}>
+                <select key={k.destino ?? ""} id={`destino-${k.codigo}`} name={`destino-${k.codigo}`} className="input" defaultValue={k.destino ?? ""}>
                   <option value="">Se queda en la caja</option>
                   {cierre.bancos.filter((b) => b.moneda === k.moneda).map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
                 </select></div>
             ))}
+            <div className="field"><label htmlFor="sabado">Fecha del pase de un cierre de sábado</label>
+              <select key={String(cierre.salta_domingo)} id="sabado" name="sabado" className="input" defaultValue={cierre.salta_domingo ? "lunes" : "domingo"}>
+                <option value="domingo">Domingo (el día siguiente)</option>
+                <option value="lunes">Lunes</option>
+              </select></div>
           </FormAccion>
         ) : cierre.cajas.map((k) => <p key={k.codigo}><b>{k.nombre}:</b> {k.destino_nombre ?? "se queda en la caja"}</p>)}
+        {rol !== "ADM" && <p>El pase de un cierre de sábado lleva fecha del <b>{cierre.salta_domingo ? "lunes" : "domingo"}</b>.</p>}
         {rol !== "ADM" && <p className="hint">Lo cambia Administración.</p>}
       </div>
       <div className="caja">

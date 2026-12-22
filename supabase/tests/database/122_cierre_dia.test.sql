@@ -1,5 +1,5 @@
 begin;
-select plan(192);
+select plan(209);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -219,7 +219,7 @@ select ok(not has_table_privilege('authenticated', 'app.precierre', 'insert') an
   and not has_table_privilege('authenticated', 'app.arqueo_ajuste', 'insert') and not has_table_privilege('anon', 'app.precierre', 'select'),
   'authenticated solo lee, anon nada');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('cierre_estado', 'precierre_dia', 'reabrir_dia',
-  'preparar_ajuste', 'autorizar_ajuste', 'cerrar_dia', 'fijar_destino_cierre', 'guardar_cuentas_arqueo', 'cierre_configuracion', 'registrar_conteo')
+  'preparar_ajuste', 'autorizar_ajuste', 'cerrar_dia', 'fijar_destino_cierre', 'guardar_cuentas_arqueo', 'guardar_fecha_pase', 'cierre_configuracion', 'registrar_conteo')
   and has_function_privilege('anon', p.oid, 'execute')), 0, 'anon no ejecuta ninguna');
 
 -- ============================================================ configuración: destino por caja (punto 13)
@@ -256,6 +256,36 @@ set local session_replication_role = origin;
 select is((select count(*)::int from app.precierre_fin where org_id = pg_temp.org()), 0, 'el cierre fallido no dejó nada');
 select lives_ok($$select pg_temp.cerrar('c-mes')$$, 'con el periodo abierto, se cierra');
 select is((pg_temp.pase(pg_temp.d(6, 30, 1), 'ING')).total, 1001.00, 'el pase lleva la fecha del mes siguiente');
+
+-- ============================================================ sábado con el pase configurado para el lunes («por confirmar»)
+create function pg_temp.sab() returns date language sql as $$ select pg_temp.d(7, 1, 1) + ((13 - extract(isodow from pg_temp.d(7, 1, 1))::int) % 7) $$;
+create function pg_temp.pase_de(p_fecha date) returns app.operacion language sql security definer as $$
+  select o.* from app.operacion o where o.org_id = pg_temp.org() and o.origen = 'cierre_pase' and o.fecha = p_fecha and o.caja_id = pg_temp.caja('ING') $$;
+select pg_temp.con();
+select matches(pg_temp.err($$select public.guardar_fecha_pase(true)$$), '^42501', 'CON no cambia la fecha del pase');
+select pg_temp.adm();
+select lives_ok($$select public.guardar_fecha_pase(true)$$, 'ADM configura que el pase del sábado vaya el lunes');
+select lives_ok($$select pg_temp.ing(300, pg_temp.sab())$$, 'ventas del sábado');
+select lives_ok($$select public.precierre_dia('p-sab', pg_temp.sab())$$, 'precierre del sábado');
+select is((public.cierre_estado() ->> 'manana')::date, pg_temp.sab() + 2, 'el aviso anuncia el lunes');
+select lives_ok($$select pg_temp.ing(50, pg_temp.sab() + 1)$$, 'entra una venta del domingo');
+select pg_temp.con();
+select pg_temp.conteo('sab', 'ING', 300, null);
+select pg_temp.arquear('sab');
+select lives_ok($$select pg_temp.cerrar('c-sab')$$, 'cierre del sábado');
+select is((pg_temp.pase_de(pg_temp.sab() + 2)).total, 300.00, 'el pase lleva la fecha del lunes');
+select is(pg_temp.saldo('ING', pg_temp.sab() + 1), 350.00, 'el domingo el dinero sigue en caja');
+select matches(pg_temp.err($$select public.precierre_dia('p-dom', pg_temp.sab() + 1)$$), '^P0001: Ese día no se puede precerrar', 'el domingo no se cierra aparte: el pase se duplicaría');
+select lives_ok($$select pg_temp.ing(5, pg_temp.sab() + 2)$$, 'ventas del lunes');
+select lives_ok($$select public.precierre_dia('p-lun', pg_temp.sab() + 2)$$, 'precierre del lunes, que abarca el domingo');
+select pg_temp.conteo('lun', 'ING', 55, null);
+select pg_temp.arquear('lun');
+select lives_ok($$select pg_temp.cerrar('c-lun')$$, 'cierre del lunes');
+select is((pg_temp.pase_de(pg_temp.sab() + 3)).total, 55.00, 'pasa solo lo del domingo y el lunes, una vez');
+select is(pg_temp.saldo('ING'), 0.00, 'la caja queda en 0,00');
+select is(pg_temp.cuadre(), '', 'caja = mayor con el pase del lunes');
+select pg_temp.adm();
+select lives_ok($$select public.guardar_fecha_pase(false)$$, 'se vuelve al valor por defecto');
 
 -- ============================================================ saldo cero con movimiento: se cuenta y no hay pase (punto 17)
 select pg_temp.adm();

@@ -99,7 +99,9 @@ export function Cierre({ usuario, esAdm, inicial }: { usuario: string; esAdm: bo
             ) : <p className="hint">Si hace falta registrar algo de ese día, Administración puede reabrirlo.</p>}
           </>
         ) : e.fechas.length === 0 ? (
-          <p className="hint">No hay ningún día por precerrar: hoy ya está cerrado.</p>
+          <p className="hint">{e.ultimo_cierre && e.ultimo_cierre.pases.some((x) => x.fecha > e.hoy)
+            ? "No hay ningún día por precerrar: el pase del último cierre lleva fecha del lunes, y lo de hoy entra en el cierre del lunes."
+            : "No hay ningún día por precerrar: hoy ya está cerrado."}</p>
         ) : (
           <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`precierre:${dia}`, (c) => hacerPrecierre(c, dia), `Precierre del ${dma(dia)} hecho. Ahora cuenta las cajas.`); }}>
             <p className="hint">Desde el precierre no entran operaciones con esa fecha ni anteriores. Después se cuentan las cajas y se cierra.</p>

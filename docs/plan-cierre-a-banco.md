@@ -98,5 +98,7 @@ Saldo al precierre 10.000, contado 9.980, faltante 20. Con el ajuste autorizado:
 - El motivo del conteo se pide desde el segundo conteo del mismo momento (mismo precierre, o mismo día sin precierre).
 - Un ajuste preparado por conteo; para rehacerlo se cuenta de nuevo. Sus conceptos (`ARQ-FALTANTE`, `ARQ-SOBRANTE`, serie `AJ`) quedan inactivos: no se usan a mano.
 - El pase en dólares usa la tasa de D+1 si ya está cargada; si no, la de D. Los pases no cuentan para la tasa del día.
-- El periodo de D+1 tiene que estar abierto aunque no haya nada que pasar.
+- El periodo del día del pase tiene que estar abierto aunque no haya nada que pasar.
+- La fecha del pase es D+1. ADM puede configurar que el pase de un cierre de sábado lleve fecha del lunes; en ese caso el domingo no se cierra aparte.
+- Sin hacer: registrar el número de boleta del depósito y cobrar el faltante a quien manejaba la caja (hoy la cuenta se puede cambiar, pero no admite auxiliar).
 - Pruebas: `supabase/tests/database/122_cierre_dia.test.sql` y `supabase/tests/concurrencia_cierre.sh`.
