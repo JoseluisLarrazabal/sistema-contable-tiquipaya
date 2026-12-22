@@ -28,7 +28,7 @@ select app.auditar_tabla('app.asiento_manual');
 
 -- ---------------------------------------------------------------- cuentas que un asiento manual no toca
 -- Devuelve 'caja' (caja o banco), 'deuda', 'ahorro' o null. Por prefijo del código y en los dos sentidos: ni la cuenta, ni una que cuelgue de ella,
--- agrupadora suya (el plan puede cambiar de versión y el código es lo que identifica la cuenta).
+-- ni una agrupadora suya (el plan puede cambiar de versión y el código es lo que identifica la cuenta).
 -- Es de caja o banco la configurada como tal y, aunque todavía no lo esté, la del rubro «Disponibilidades» (si no, un asiento manual la dejaría
 -- con líneas y ya no se podría dar de alta). Deudas y ahorro no tienen en el plan un dato que las distinga: solo cuenta lo configurado.
 create function app.cuenta_reservada(p_org uuid, p_codigo text) returns text
@@ -312,14 +312,30 @@ revoke execute on function public.asiento_manual_opciones() from public, anon;
 grant execute on function public.asiento_manual_opciones() to authenticated;
 
 -- ---------------------------------------------------------------- cierre de mes
--- El cambio de estado sigue siendo public.cambiar_estado_periodo. Regla nueva: un mes que todavía no empezó no se manda a revisión ni se cierra
--- (dejaría sin registrar lo de cuando llegue). En un trigger propio, para no redefinir app.periodo_validar.
+-- El cambio de estado sigue siendo public.cambiar_estado_periodo. Reglas nuevas: no se manda a revisión ni se cierra un mes que todavía no empezó
+-- (dejaría sin registrar lo de cuando llegue), ni el mes de un día en precierre o el de su pase a banco (ese día ya no se podría cerrar).
+-- En un trigger propio, para no redefinir app.periodo_validar.
 create function app.periodo_sin_adelantar() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
+declare
+  v_dia date;
+  v_pase date;
 begin
-  if new.estado <> 'abierto' and new.fecha_inicio > app.hoy(new.org_id) then
+  if new.estado = 'abierto' then
+    return new;
+  end if;
+  if new.fecha_inicio > app.hoy(new.org_id) then
     raise exception 'Ese mes todavía no empezó: no se puede pasar a revisión ni cerrar.' using errcode = 'P0001';
+  end if;
+  -- Sin el candado «cierre»: el mes ya está bloqueado y se cruzaría con precierre_dia, que al pedir esta fila espera a que se confirme.
+  v_dia := (app.precierre_vigente(new.org_id)).fecha; -- null sin precierre: las dos comparaciones quedan en null
+  v_pase := app.fecha_pase(new.org_id, v_dia);
+  if v_dia between new.fecha_inicio and new.fecha_fin or v_pase between new.fecha_inicio and new.fecha_fin then
+    raise exception 'No se puede pasar a revisión ni cerrar este mes: el día % está en precierre%. Primero cierra ese día o reábrelo en Cajas y arqueo, Cierre del día.',
+      to_char(v_dia, 'DD/MM/YYYY'),
+      case when v_dia < new.fecha_inicio then format(' y al cerrarlo el efectivo pasa a banco con fecha %s, de este mes', to_char(v_pase, 'DD/MM/YYYY')) else '' end
+      using errcode = 'P0001';
   end if;
   return new;
 end $$;

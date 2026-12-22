@@ -251,7 +251,10 @@ select is((select count(*)::int from app.precierre where org_id = pg_temp.org())
 select is((select saldo from app.precierre_saldo s where s.caja_id = pg_temp.caja('ING')), 1001.00, 'congela el saldo según sistema');
 select pg_temp.conteo('mes-ing', 'ING', 1001, null);
 select pg_temp.arquear('mes-ing');
+-- Forzado sin triggers: con un precierre pendiente la base ya no deja cerrar ese mes (asiento manual); aquí se prueba la defensa de cerrar_dia.
+set local session_replication_role = replica;
 update app.periodo set estado = 'cerrado' where org_id = pg_temp.org() and pg_temp.d(7, 1, 1) between fecha_inicio and fecha_fin;
+set local session_replication_role = origin;
 select matches(pg_temp.err($$select pg_temp.cerrar('c-mes')$$), '^P0001: No se puede cerrar: el día siguiente no admite asientos \(el periodo', 'periodo siguiente cerrado: no se cierra');
 update app.periodo set estado = 'abierto' where org_id = pg_temp.org() and pg_temp.d(7, 1, 1) between fecha_inicio and fecha_fin;
 set local session_replication_role = replica;

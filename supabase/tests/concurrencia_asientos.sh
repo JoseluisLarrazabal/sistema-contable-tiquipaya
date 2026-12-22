@@ -7,7 +7,8 @@
 #  (d) doble envío con la misma clave: un solo asiento y las dos respuestas iguales; preguntar por la clave mientras se registra, espera
 #  (e) dos anulaciones a la vez: pasa una
 #  (f) registrar mientras se cobra (y al revés): pasan los dos, sin deadlock
-#  (g) registrar contra el cierre del día, en los dos órdenes: uno espera al otro en el candado del cierre, sin deadlock
+#  (g) registrar contra precierre_dia y cerrar_dia, en los dos órdenes: uno espera al otro en el candado del cierre, sin deadlock
+#  (h) pasar el mes a revisión contra el precierre de un día de ese mes, en los dos órdenes: gana el primero y el otro se rechaza
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=dddddddd-0000-0000-0000-0000000000e1
@@ -19,16 +20,18 @@ FALLOS=0
 q() { psql "$DB" -v ON_ERROR_STOP=1 -qAt "$@"; }
 jwt() { echo "select set_config('request.jwt.claims','{\"sub\":\"$1\",\"role\":\"authenticated\"}',true);"; }
 limpiar() {
+  local T="arqueo arqueo_conteo asiento_manual asiento_linea asiento operacion_linea operacion_detalle operacion cierre_caja precierre_fin precierre_saldo precierre"
   q -c "begin;
-    alter table app.asiento_manual disable trigger inmutable; alter table app.asiento_linea disable trigger inmutable; alter table app.asiento disable trigger inmutable;
-    alter table app.operacion_linea disable trigger inmutable; alter table app.operacion disable trigger inmutable; alter table app.operacion_detalle disable trigger inmutable;
+    $(for t in $T; do echo "alter table app.$t disable trigger inmutable;"; done)
+    delete from app.cierre_caja where org_id = '$ORG'; delete from app.arqueo where org_id = '$ORG'; delete from app.arqueo_conteo where org_id = '$ORG';
+    delete from app.precierre_fin where org_id = '$ORG'; delete from app.precierre_saldo where org_id = '$ORG'; delete from app.precierre where org_id = '$ORG';
     delete from app.asiento_manual where org_id = '$ORG'; delete from app.asiento_linea where org_id = '$ORG'; delete from app.asiento where org_id = '$ORG';
     delete from app.operacion_motivo where org_id = '$ORG'; delete from app.operacion_detalle where org_id = '$ORG';
     delete from app.operacion_linea where org_id = '$ORG'; delete from app.operacion where org_id = '$ORG';
-    alter table app.asiento_manual enable always trigger inmutable; alter table app.asiento_linea enable always trigger inmutable; alter table app.asiento enable always trigger inmutable;
-    alter table app.operacion_linea enable always trigger inmutable; alter table app.operacion enable always trigger inmutable; alter table app.operacion_detalle enable always trigger inmutable;
+    $(for t in $T; do echo "alter table app.$t enable always trigger inmutable;"; done)
     delete from app.regla_linea where org_id = '$ORG'; delete from app.regla_contable where org_id = '$ORG';
-    delete from app.concepto where org_id = '$ORG'; delete from app.caja where org_id = '$ORG'; delete from app.centro_costo where org_id = '$ORG';
+    delete from app.concepto where org_id = '$ORG'; update app.caja set destino_id = null where org_id = '$ORG';
+    delete from app.caja where org_id = '$ORG'; delete from app.centro_costo where org_id = '$ORG';
     update app.plan_cuentas set vigente_desde = null, activado_por = null where org_id = '$ORG';
     delete from app.cuenta where org_id = '$ORG'; delete from app.plan_cuentas where org_id = '$ORG';
     delete from app.serie_anio where org_id = '$ORG'; delete from app.serie where org_id = '$ORG';
@@ -72,15 +75,19 @@ q -c "insert into auth.users (id, email) values ('$ADM','asm-adm@test.local'), (
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
         select '$ORG', '$P0', c.codigo, c.nombre, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, c.imp, false, 'BOB' from (values
           ('1','Activo','deudora','activo',false), ('11','Caja','deudora','activo',true), ('14','Futura caja','deudora','activo',true),
-          ('15','Activo A','deudora','activo',true), ('16','Activo B','deudora','activo',true), ('17','Otra futura caja','deudora','activo',true),
+          ('19','Banco del cierre','deudora','activo',true), ('15','Activo A','deudora','activo',true), ('16','Activo B','deudora','activo',true), ('17','Otra futura caja','deudora','activo',true),
           ('2','Pasivo','acreedora','pasivo',false), ('21','Pasivo A','acreedora','pasivo',true), ('22','Futuro ahorro','acreedora','pasivo',true),
           ('23','Otro futuro ahorro','acreedora','pasivo',true),
           ('4','Ingresos','acreedora','ingreso',false), ('41','Ingreso','acreedora','ingreso',true)
         ) c (codigo, nombre, nat, clase, imp);
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(2020, extract(year from app.hoy('$ORG'))::int + 1) y;
       select public.guardar_centro_costo('ADM','Administración','2020-01-01');
-      select public.configurar_serie(s, s, 0) from unnest(array['HR','AH']) s;
+      select public.configurar_serie(s, s, 0) from unnest(array['HR','AH','CB']) s;
       select public.guardar_caja('ING','Caja','ingresos','BOB','11');
+      select public.guardar_cuenta_bancaria('BN1','Banco del cierre','Banco','1-2','BOB','19');
+      select public.fijar_destino_cierre('ING','BN1');
+      select public.guardar_concepto('TRASP','Traspaso','traspaso','CB',null,false,true);
+      select public.guardar_regla('TRASP','salida',null,'2020-01-01','[{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"debe\",\"caja\":\"destino\",\"importe\":\"destino\"}]');
       select public.guardar_concepto('LIBRE','Libre','ingreso_libre','HR',null,false,true);
       select public.guardar_concepto('AHORRO','Ahorro','ahorro','AH',null,true,true,true,'{CON}');
       select public.guardar_regla('LIBRE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');" >/dev/null
@@ -201,11 +208,8 @@ comprobar "(f2) asiento primero: pasan los dos" "ok ok" "$(dos j)"
 sin_deadlock "(f2)" j
 comprobar "(f) los números de asiento no se repiten" 0 "$(q -c "select count(*) from (select 1 from app.asiento where org_id='$ORG' group by extract(year from fecha), numero having count(*) > 1) x")"
 
-# ---------------------------------------------------------------- (g) contra el cierre del día
-# precierre_dia y cerrar_dia llegan con la migración del cierre del día: aquí se toman sus mismos candados en su mismo orden (app.bloquear_cierre,
-# exclusivo, y después el del plan compartido de app.bloquear_plan_compartido). Los casos con las funciones reales se agregan al integrar.
+# ---------------------------------------------------------------- (g) contra el precierre y el cierre del día
 CIERRE="hashtextextended('cierre:$ORG', 0)"
-cierre_dia() { echo "begin; select pg_advisory_xact_lock($CIERRE) /* $1 */; select pg_sleep(${2:-0}); select pg_advisory_xact_lock_shared(hashtextextended('plan_cuentas:$ORG', 0)); commit;"; }
 espera_cierre() {
   for _ in $(seq 1 30); do
     [ "$(q -c "select count(*) from pg_locks where locktype = 'advisory' and not granted and ((classid::bigint << 32) | objid::bigint) = $CIERRE")" -gt 0 ] && return 0
@@ -213,23 +217,78 @@ espera_cierre() {
   done
   return 1
 }
-sesion k1 "$(cierre_dia dia-k 3)"
-esperar_sleep "dia-k"
+precierre() { como $CON "select public.precierre_dia('$1', '$HOY')::text;" "${2:-0}"; }
+vigente() { q -c "select (app.precierre_vigente('$ORG')).id"; }
+reabrir() { q -c "$(como $CON "select public.reabrir_dia('$1', '$(vigente)', 'prueba de concurrencia')::text;")" >/dev/null; }
+
+sesion k1 "$(precierre pre-k 3)"
+esperar_sleep "pre-k"
 sesion k2 "$(registrar k-2 "$HOY" 15 21)"
-espera_cierre && ok "(g1) el asiento espera al cierre del día" || fallo "(g1) el asiento no esperó al cierre del día"
+espera_cierre && ok "(g1) el asiento espera al precierre" || fallo "(g1) el asiento no esperó al precierre"
 wait
 comprobar "(g1) pasan los dos" "ok ok" "$(dos k)"
 sin_deadlock "(g1)" k
+reabrir re-g1
 sesion l1 "$(registrar l-1 "$HOY" 15 21 3)"
 esperar_sleep "l-1"
-sesion l2 "$(cierre_dia dia-l)"
-espera_cierre && ok "(g2) el cierre del día espera al asiento en su primer candado" || fallo "(g2) el cierre del día no esperó en su primer candado"
+sesion l2 "$(precierre pre-l)"
+espera_cierre && ok "(g2) el precierre espera al asiento" || fallo "(g2) el precierre no esperó al asiento"
 wait
 comprobar "(g2) pasan los dos" "ok ok" "$(dos l)"
 sin_deadlock "(g2)" l
+reabrir re-g2
+
+# ---------------------------------------------------------------- (h) el mes a revisión contra el precierre
+MES=$(periodo "$HOY")
+sesion n1 "$(precierre pre-n 3)"
+esperar_sleep "pre-n"
+sesion n2 "$(cerrar "$MES" en_revision)"
+esperar_bloqueo "cambiar_estado_periodo" && ok "(h1) la revisión espera al precierre" || fallo "(h1) la revisión no esperó"
+wait
+comprobar "(h1) queda el precierre y el mes sigue abierto" "ok fail" "$(dos n)"
+grep -q 'está en precierre' "$OUT/n2.err" && ok "(h1) con su motivo" || fallo "(h1) mensaje inesperado: $(cat "$OUT/n2.err")"
+sin_deadlock "(h1)" n
+reabrir re-h1
+sesion o1 "$(cerrar "$MES" en_revision 3)"
+esperar_sleep "$MES"
+sesion o2 "$(precierre pre-o)"
+esperar_bloqueo "precierre_dia" && ok "(h2) el precierre espera a la revisión" || fallo "(h2) el precierre no esperó"
+wait
+comprobar "(h2) queda el mes en revisión y no el precierre" "ok fail" "$(dos o)"
+grep -q 'está en_revision' "$OUT/o2.err" && ok "(h2) con el motivo del mes" || fallo "(h2) mensaje inesperado: $(cat "$OUT/o2.err")"
+sin_deadlock "(h2)" o
+q -c "$(cerrar "$MES" abierto)" >/dev/null
+
+# ---------------------------------------------------------------- (g) contra cerrar_dia
+# Día listo para cerrar: precierre, conteo (en piezas de Bs 1, lo que dice el libro) y arqueo cerrado. Los cobros de (f) pasan a banco.
+q -c "$(precierre pre-g)" >/dev/null
+CAJA=$(q -c "select id from app.caja where org_id = '$ORG' and codigo = 'ING'")
+q -c "begin; $(jwt $CON)
+  select public.registrar_conteo('cnt-g', '$CAJA', jsonb_build_object('1', (select sum(delta)::int from app.caja_movimiento where caja_id = '$CAJA')), 'Recuento');
+  select public.cerrar_arqueo((select id from app.arqueo_conteo where org_id = '$ORG' and clave = 'cnt-g'), null); commit;" >/dev/null
+PRE=$(vigente)
+PASES=$(q -c "select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('importe', x.importe, 'destino', x.destino_id, 'fecha', app.fecha_pase('$ORG', '$HOY'))), '{}')
+  from app.cierre_cajas('$ORG', '$HOY', '$PRE') x where x.importe > 0")
+# cerrar_el_dia <clave> <pausa> <commit|rollback>
+cerrar_el_dia() { echo "begin; set local role authenticated; $(jwt $CON) select public.cerrar_dia('$1', '$PRE', '$PASES')::text; select pg_sleep($2); $3;"; }
+sesion r1 "$(registrar r-1 "$HOY" 15 21 3)"
+esperar_sleep "r-1"
+sesion r2 "$(cerrar_el_dia dia-r 0 rollback)" # sin confirmar: el día tiene que seguir abierto para el otro orden
+espera_cierre && ok "(g3) el cierre del día espera al asiento" || fallo "(g3) el cierre del día no esperó al asiento"
+wait
+comprobar "(g3) pasan los dos" "ok ok" "$(dos r)"
+sin_deadlock "(g3)" r
+sesion s1 "$(cerrar_el_dia dia-s 3 commit)"
+esperar_sleep "dia-s"
+sesion s2 "$(registrar s-2 "$HOY" 15 21)"
+espera_cierre && ok "(g4) el asiento espera al cierre del día" || fallo "(g4) el asiento no esperó al cierre del día"
+wait
+comprobar "(g4) pasan los dos: un asiento manual entra en un día cerrado con el mes abierto" "ok ok" "$(dos s)"
+sin_deadlock "(g4)" s
+comprobar "(g4) el pase a banco quedó" 1 "$(q -c "select count(*) from app.operacion where org_id = '$ORG' and origen = 'cierre_pase'")"
 
 # ---------------------------------------------------------------- final
-comprobar "(final) caja = mayor" "$(q -c "select coalesce(sum(total), 0) from app.operacion where org_id='$ORG'")" \
+comprobar "(final) caja = mayor" "$(q -c "select coalesce(sum(case sentido when 'entrada' then total else -total end), 0) from app.operacion where org_id='$ORG'")" \
   "$(q -c "select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where l.org_id='$ORG' and c.codigo = '11'")"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi

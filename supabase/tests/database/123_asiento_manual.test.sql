@@ -1,5 +1,5 @@
 begin;
-select plan(134);
+select plan(145);
 
 -- CTB-04: asiento manual (docs/plan-asiento-manual.md). Las cuentas son las del plan modelo y los casos, los de docs/plan-cuentas-modelo/asientos_guia.csv.
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre. Los meses cerrados son de 2025, siempre pasados.
@@ -98,6 +98,9 @@ from app.plan_cuentas p cross join (values
   ('63101', 'Gastos financieros', 'deudora', 'gasto', false, false, 'BOB', true),
   ('63102', 'Diferencias de cambio y mantenimiento de valor (pérdida)', 'deudora', 'gasto', false, false, 'BOB', true),
   ('64101', 'Pérdidas, deterioros y ajustes', 'deudora', 'gasto', false, false, 'BOB', true),
+  ('43', 'Otros ingresos', 'acreedora', 'ingreso', false, false, 'BOB', true),
+  ('431', 'Otros ingresos', 'acreedora', 'ingreso', false, false, 'BOB', true),
+  ('43101', 'Otros ingresos', 'acreedora', 'ingreso', false, false, 'BOB', true),
   ('1110101', 'Caja moneda nacional (M/N)', 'deudora', 'activo', true, false, 'BOB', true),
   ('1110102', 'Caja chica Administración', 'deudora', 'activo', true, false, 'BOB', true),
   ('1110104', 'Caja moneda extranjera (M/E)', 'deudora', 'activo', true, false, 'USD', true),
@@ -131,6 +134,8 @@ from app.plan_cuentas p cross join (values
   ('6210104', 'Depreciación equipos de computación', 'deudora', 'gasto', true, false, 'BOB', true),
   ('6310101', 'Intereses pagados/devengados de préstamos', 'deudora', 'gasto', true, false, 'BOB', true),
   ('6310202', 'Ajuste por diferencia de cambio perdida al cierre', 'deudora', 'gasto', true, false, 'BOB', true),
+  ('4310103', 'Sobrantes de arqueo/inventario reconocidos', 'acreedora', 'ingreso', true, false, 'BOB', true),
+  ('6410101', 'Faltantes de caja reconocidos', 'deudora', 'gasto', true, false, 'BOB', true),
   ('6410102', 'Faltantes y mermas de inventario', 'deudora', 'gasto', true, false, 'BOB', true)) v (codigo, nombre, nat, clase, imp, aux, mon, activa)
 order by p.org_id, length(v.codigo), v.codigo;
 -- El rubro del plan modelo: todo en B (que no configura cajas ni bancos) y, en A, solo el efectivo en tránsito, que nunca se configura.
@@ -268,10 +273,10 @@ select matches(pg_temp.intento(pg_temp.caso('ajuste_caja_usd_100')), '^P0001: l�
 select is(pg_temp.asientos(), 14::bigint, 'quedaron los otros 14 asientos de la guía');
 select is(pg_temp.mayor('1110104'), 0::numeric, 'la caja en dólares no se movió');
 select is(pg_temp.cuadre(), '', 'caja = mayor después de los casos de la guía');
--- El cierre del día toma «cierre» y después el plan: registrar los toma en el mismo orden.
-select ok(exists (select 1 from pg_locks l where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.mode = 'ShareLock' and l.granted
-  and ((l.classid::bigint << 32) | l.objid::bigint) = hashtextextended('cierre:aaaaaaaa-0000-0000-0000-000000000001', 0)),
-  'registrar toma, compartido, el candado del cierre del día');
+-- El cierre del día toma «cierre» y después el plan: registrar los toma en el mismo orden. Se mira el código porque en esta transacción la
+-- preparación ya retiene ese candado; la espera real la prueba concurrencia_asientos.sh (g).
+select ok(strpos(prosrc, $$'cierre:'$$) between 1 and strpos(prosrc, $$'plan_cuentas:'$$), 'registrar toma el candado del cierre del día antes que el del plan')
+from pg_proc where oid = 'public.registrar_asiento_manual(text,jsonb)'::regprocedure;
 
 -- ============================================================ tipo de cambio: el registrado del día, no uno escrito a mano
 create function pg_temp.usd(p_tc numeric, p_fecha date default null) returns jsonb language sql as $$
@@ -508,6 +513,72 @@ select pg_temp.como('c0000000-0000-0000-0000-00000000000a');
 select public.abrir_gestion(2020);
 select is(public.periodos_cierre() -> 'anios', jsonb_build_array(2020, extract(year from pg_temp.hoy())::int), 'los años: las gestiones abiertas y la de hoy');
 select is(public.periodos_cierre() -> 'periodos', '[]'::jsonb, 'la de hoy sin abrir: sin meses');
+
+-- ============================================================ con el cierre del día (organización B)
+-- El asiento manual no toca caja ni banco: se permite en un día en precierre o cerrado, con el mes abierto. El mes, en cambio, no se pasa a
+-- revisión ni se cierra con un día en precierre: ese día ya no se podría cerrar.
+create function pg_temp.fin_mes() returns date language sql as $$ select date_trunc('month', pg_temp.hoy())::date - 1 $$;
+create function pg_temp.periodo_b(p_fecha date) returns uuid language sql security definer as $$
+  select id from app.periodo where org_id = 'bbbbbbbb-0000-0000-0000-000000000001' and p_fecha between fecha_inicio and fecha_fin $$;
+create function pg_temp.estado_b(p_fecha date, p_estado text) returns text language sql as $$
+  select pg_temp.err(format('select public.cambiar_estado_periodo(%L, %L)', pg_temp.periodo_b(p_fecha), p_estado)) $$;
+create function pg_temp.pre_b() returns uuid language sql security definer as $$ select (app.precierre_vigente('bbbbbbbb-0000-0000-0000-000000000001')).id $$;
+create function pg_temp.ajuste_b() returns jsonb language sql as $$
+  select pg_temp.d(jsonb_build_array(pg_temp.l('6410101', 3, null, '{"fondo":"ADM"}'), pg_temp.l('4310103', null, 3, '{"fondo":"ADM"}'))) $$;
+create function pg_temp.cobro_b(p_k text, p_importe numeric, p_fecha date) returns void language sql as $$
+  select app.registrar_operacion(jsonb_build_object('idempotency_key', p_k, 'sentido', 'entrada', 'caja', 'ING', 'fecha', p_fecha,
+    'lineas', jsonb_build_array(jsonb_build_object('concepto', 'LIBRE', 'importe', p_importe)))) $$;
+
+select pg_temp.admb();
+select public.configurar_serie(s, s, 0) from unnest(array['HR', 'CB']) s;
+select public.guardar_centro_costo('ADM', 'Administración', '2025-01-01');
+select public.guardar_caja('ING', 'Caja B', 'ingresos', 'BOB', '1110101');
+select public.guardar_cuenta_bancaria('BN1', 'Banco B', 'Banco', '9-9', 'BOB', '1110301');
+select public.fijar_destino_cierre('ING', 'BN1');
+select public.guardar_concepto('LIBRE', 'Otro ingreso', 'ingreso_libre', 'HR', null, false, true);
+select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"4110101","importe":"total"}]');
+select public.guardar_concepto('TRASP', 'Traspaso', 'traspaso', 'CB', null, false, true);
+select public.guardar_regla('TRASP', 'salida', null, '2025-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","caja":"destino","importe":"destino"}]');
+select pg_temp.cobro_b('b-ant', 40, pg_temp.fin_mes());
+select pg_temp.flush();
+
+-- Precierre del último día del mes anterior: su pase a banco lleva fecha del 1.
+select pg_temp.conb();
+select lives_ok($$select public.precierre_dia('pb-ant', pg_temp.fin_mes())$$, 'precierre del último día del mes anterior');
+select matches(pg_temp.estado_b(pg_temp.fin_mes(), 'en_revision'),
+  '^P0001: No se puede pasar a revisión ni cerrar este mes: el día ' || to_char(pg_temp.fin_mes(), 'DD/MM/YYYY') || ' está en precierre\. Primero cierra ese día o reábrelo',
+  'ni el mes de ese día');
+select matches(pg_temp.estado_b(pg_temp.hoy(), 'en_revision'),
+  'está en precierre y al cerrarlo el efectivo pasa a banco con fecha ' || to_char(pg_temp.fin_mes() + 1, 'DD/MM/YYYY') || ', de este mes',
+  'ni el mes de su pase a banco');
+select is(pg_temp.estado_b('2025-02-15', 'en_revision'), 'ok', 'otro mes sí');
+select public.reabrir_dia('rb', pg_temp.pre_b(), 'prueba del mes');
+
+-- Precierre de hoy.
+select pg_temp.admb();
+select pg_temp.cobro_b('b-hoy', 100, pg_temp.hoy());
+select pg_temp.flush();
+select pg_temp.conb();
+select public.precierre_dia('pb-hoy', pg_temp.hoy());
+select lives_ok($$select pg_temp.reg('b-pre', pg_temp.ajuste_b())$$, 'con el día en precierre, el asiento manual entra (también contra las cuentas del arqueo)');
+select matches(pg_temp.estado_b(pg_temp.hoy(), 'en_revision'), 'el día ' || to_char(pg_temp.hoy(), 'DD/MM/YYYY') || ' está en precierre\.', 'el mes de hoy, con precierre, no pasa a revisión');
+-- Falta 1 Bs: se ajusta contra 6410101, con los asientos manuales en esas cuentas, y el día se cierra.
+select public.registrar_conteo('cb', (select id from app.caja where org_id = 'bbbbbbbb-0000-0000-0000-000000000001' and codigo = 'ING'), '{"1": 139}', 'Falta un billete');
+create temp table cb as select id from app.arqueo_conteo where org_id = 'bbbbbbbb-0000-0000-0000-000000000001' and clave = 'cb';
+grant select on cb to authenticated;
+select public.preparar_ajuste('aj-b', (select id from cb), 'Billete faltante', 'Acta ficticia');
+select pg_temp.admb();
+select lives_ok($$select public.autorizar_ajuste((select id from app.arqueo_ajuste where conteo_id = (select id from cb)))$$, 'el ajuste del arqueo se autoriza');
+select pg_temp.flush();
+select pg_temp.conb();
+select public.cerrar_arqueo((select id from cb), 'Faltante en investigación');
+create temp table pases as select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('importe', x.importe, 'destino', x.destino_id, 'fecha', pg_temp.hoy() + 1)), '{}') as p
+  from app.cierre_cajas('bbbbbbbb-0000-0000-0000-000000000001', pg_temp.hoy(), pg_temp.pre_b()) x where x.importe > 0;
+select lives_ok($$select public.cerrar_dia('cb-dia', pg_temp.pre_b(), (select p from pases)), pg_temp.flush()$$, 'el día se cierra con su pase a banco');
+select lives_ok($$select pg_temp.reg('b-cerrado', pg_temp.ajuste_b())$$, 'con el día cerrado y el mes abierto, el asiento manual entra');
+select lives_ok($$select public.anular_asiento_manual(pg_temp.id('b-cerrado'), 'prueba de anulación'), pg_temp.flush()$$, 'y se anula');
+-- Cerrado el día, el mes se cierra (la fecha del pase cae en el mes siguiente solo si hoy es fin de mes, y ya no hay precierre).
+select is(pg_temp.estado_b(pg_temp.hoy(), 'en_revision') || ' ' || pg_temp.estado_b(pg_temp.hoy(), 'cerrado'), 'ok ok', 'con el día cerrado, el mes se cierra');
 
 select * from finish();
 rollback;
