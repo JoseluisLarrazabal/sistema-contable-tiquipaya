@@ -4,20 +4,20 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Actualizado el 22-dic-2026 de madrugada. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Actualizado el 22-dic-2026 por la mañana. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
 | Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
 | Avance | **131 de 164 puntos de P1 (80 %)** con las pantallas de cuentas por cobrar y por pagar. P2 (83) y P3 (77), sin empezar |
-| Producción | Supabase `kdumwbowlnxkranahdtq`: **38** migraciones, hasta `20270106100000_cierre_dia`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | Dos ramas en worktrees, construidas: `feat/asiento-manual` (migración `20270107100000`), corregida tras dos revisiones adversariales; `feat/roles` (`20270108100000` y `20270108100100`), en revisión adversarial. Se integran en ese orden |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **39** migraciones, hasta `20270107100000_asiento_manual`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | `feat/roles` (migraciones `20270108100000` y `20270108100100`): la revisión adversarial dio apto en permisos y datos personales; falta unirla con el cierre del día y el asiento manual, y sus gates. `feat/inventario` (`20270109100000`, `docs/plan-inventario.md` en su rama): en construcción |
 
 ### Siguiente paso concreto
 
-1. **Asiento manual y cierre de mes** (`feat/asiento-manual`, [`plan-asiento-manual.md`](plan-asiento-manual.md)): rebase sobre el cierre del día, agregar a `concurrencia_asientos.sh` los casos contra `cerrar_dia` y `precierre_dia`, e impedir cerrar un mes con un día en precierre. `ci.yml` choca.
-2. **Roles y accesos** (`feat/roles`, [`plan-roles.md`](plan-roles.md), SIS-158) con el ahorro para la auxiliar (SIS-153): al rebasar hay que clasificar las funciones nuevas del cierre y del asiento. También: actualizar en la 122 las pruebas que esperan que Contabilidad no anule un pase de otro día, quitar «solo hoy» de `anular_asiento_manual` y dar lectura de cierre y asientos a delegado y fiscalizadores. Hace falta para crear los usuarios reales. Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147, migración `20270109…` o posterior).
+1. **Roles y accesos** (`feat/roles`, [`plan-roles.md`](plan-roles.md), SIS-158) con el ahorro para la auxiliar (SIS-153): al rebasar hay que clasificar en la prueba 124 las funciones nuevas del asiento, quitar «solo hoy» de `anular_asiento_manual`, dejar que Contabilidad reabra un mes en `cierre/meses.tsx` y dar lectura de asientos y cierre de mes a delegado y fiscalizadores. Hace falta para crear los usuarios reales. Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147, migración posterior a `20270109…`).
+2. **Inventario y venta de materiales** (`feat/inventario`, SIS-16 y SIS-20). Al integrar, `app.cuenta_reservada` tiene que incluir las cuentas de inventario en uso.
 3. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic).
 
 **Antes del 28-dic, según lo que responda la contadora en SIS-159:** desde cuántas hojas compradas vale el mínimo de 48 (hoy basta una; con ninguna son 52), si las semanas pagadas tarde cuentan para el Canastón (hoy sí) y el precio semanal de la volqueta (sin él no se le puede cobrar). Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclaraciones-ceo-2026-12-21.md). Las semanas ya transcurridas se cobran con el concepto y la tarifa de nivelación: si no están configurados, no se cobran.
@@ -33,7 +33,6 @@ Actualizado el 22-dic-2026 de madrugada. Con este archivo, los planes que enlaza
 | Bloque | Historias (issue) | Notas que no están en el issue |
 |---|---|---|
 | Caja y moneda, segundo paso | COM-01 (SIS-23, Anett) | PR chico: egreso e ingreso en dólares, egreso desde banco, comprobante impreso del traspaso, recibo de ahorro en 8 cm y en dólares. Falta el modelo de la impresora. REP-04 agrega la línea de egresos por banco. Detalle en [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md), «Segundo paso» |
-| Inventario y ventas | INV-01 (SIS-16), AUX-04/05 (SIS-20) | |
 | Contabilidad | CTB-03 (SIS-48) | Usa las tablas de deudas para la apertura. Cuando exista CTB-05, Sumas al 31-dic necesita poder excluir el asiento de cierre |
 | Operación | DEV-03, monitoreo de errores (SIS-43); CNT-01 (SIS-46) | |
 | Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140) y el pulido visual del arqueo |
@@ -51,16 +50,19 @@ Actualizado el 22-dic-2026 de madrugada. Con este archivo, los planes que enlaza
 - `/code-review high` y `/security-review` como comandos en los PR #47, #48 y #49. Cada uno pasó la revisión adversarial de un Opus con contexto limpio y se corrigió lo hallado; las correcciones posteriores las revisó el chairman, no otro Opus.
 - Error menor conocido: en `supabase/demo.sql`, `DEMO-V6` está de baja con la placa sin cerrar y `reactivar_vehiculo` falla con él. Solo afecta a la demo.
 
+- Asiento manual: lector de pantalla. Si se pasa a revisión el mes del pase justo mientras se hace el precierre del último día del mes anterior, pasan los dos y `cerrar_dia` pide reabrir el mes (por lectura, sin reproducir).
+
 ### Reglas entre ramas
 
 - `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
-- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270108100100`; `20270107100000` es del asiento manual y `20270108…` de roles. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270109100000`; `20270108…` es de roles y `20270109…` de inventario. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
 - Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
 
 ### Esperando a otras personas
 
 | Qué | Quién | Hasta | Si no llega |
 |---|---|---|---|
+| **Cinco preguntas urgentes para la visita del 22-dic: SIS-170 a SIS-174** (volqueta, hojas de 2027, faltantes de caja, regla de 48, plan de cuentas e impresoras) | Contadora, por Anett | 22-dic a mediodía | Queda como está construido |
 | **Lista única de preguntas: SIS-159** (regla de 48, Canastón, feriados, hojas de 2027 cobradas en diciembre, volqueta, dólares, entre otras) | Contadora y CEO, por Anett | 22-dic | Queda como está construido. La regla de 48 y el precio de la volqueta, antes del 28-dic |
 | Quién aprueba el ajuste de caja: la contadora sola, o la contadora prepara y QUIVO aprueba | CEO | 22-dic | Vale lo segundo. Anett anotó lo primero en SIS-145 como decisión del CEO; falta que el CTO lo confirme |
 | **Notas de Anett del 22-dic que chocan con lo decidido:** volqueta a Bs 50 anuales (SIS-141) y hojas de 2027 como anticipo (SIS-136). Se le pidió quién lo dijo | Anett y CTO | 22-dic | Prevalece lo del CEO: volqueta por semana e ingreso de 2026 |
@@ -99,8 +101,7 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 
 ## Estado actual
 
-- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos), ahorro sin hoja, tipo de cambio, bancos y traspasos, cuentas por cobrar y por pagar, kardex con semanas sin comprar y Canastón, consulta de la bitácora y la impresión de recibos.
-- **Qué está solo en la base, sin pantalla en `main`:** el asiento manual (`app.crear_asiento`) y el cierre de mes (`cambiar_estado_periodo`).
+- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos), ahorro sin hoja, tipo de cambio, bancos y traspasos, cuentas por cobrar y por pagar, kardex con semanas sin comprar y Canastón, consulta de la bitácora, cierre del día con pase a banco, asientos manuales, cierre de mes y la impresión de recibos.
 - Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523). Datos de demostración: `pnpm db:demo` (se niega a correr fuera de la base local).
 - El repo sigue **privado**. Hacerlo público es decisión del CTO.
 - Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/`: ignoradas por git (credenciales del sistema viejo y datos personales). No moverlas al repo.
@@ -214,3 +215,5 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 | [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md) | Mergeado: PR #48. Queda el «Segundo paso» |
 | [`plan-kardex-bitacora.md`](plan-kardex-bitacora.md) | Mergeado: PR #49 |
 | [`plan-nivelacion-frecuencias-2.md`](plan-nivelacion-frecuencias-2.md) | Mergeado: PR #52. Queda ajustar la regla de 48 y el Canastón según SIS-159 |
+| [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md) | Mergeado: PR #53. Quedan el depósito real con su boleta y quién autoriza el ajuste (SIS-172) |
+| [`plan-asiento-manual.md`](plan-asiento-manual.md) | Mergeado: PR #54 |
