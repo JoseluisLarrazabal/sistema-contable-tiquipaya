@@ -69,6 +69,19 @@ Se le mandaron al CEO y a Anett sus respuestas lado a lado. Prevalece la del CEO
 | Ahorro sin hoja | **Se aprueba lo de Anett:** la auxiliar puede registrar ahorro solo, emitir su recibo y consultar saldo y movimientos. Las devoluciones tienen permiso aparte. Reemplaza lo que el CEO respondió el 10-dic (punto 6.2) y DEC-03 | Construirlo (SIS-153) |
 | Año y medio sin trabajar | 52 + 26 = **78 semanas**. Reemplaza «con cero hojas siguen siendo 52» de arriba | Confirmarlo con la contadora, que el 17-dic dijo otra cosa |
 
+## Últimos mensajes del 21-dic
+
+| Tema | Qué dijo el CEO | Qué se hace |
+|---|---|---|
+| Nivelación y hoja de ruta | «Cuando se nivele no se da hoja, solo cuando paga para trabajar» | Las semanas ya pasadas salen en un solo recibo, sin hoja de ruta. La actual y la siguiente, con su hoja |
+| Cuánto paga quien vuelve | «Si no trabaja 2 años, 3 meses y 1 semana debe pagar el total de semanas» | Igual a lo construido: 52 + 52 + 14 = 118. Sin respuesta expresa: quien compró **alguna** hoja en el año anterior, ¿paga también las semanas ya pasadas del año en curso? Hoy no |
+| Hoja y recibo | «Una cosa es la hoja y otra el recibo» (CTO) | Hoy la hoja de ruta lleva el número HR y no sale un recibo aparte. Falta separar los dos documentos (AUX-07) |
+| Futuro de la hoja de ruta | QUIVO CONTROL la reemplazará, por acuerdo ya cerrado con el sindicato: más adelante no se imprimirá (CTO). Sin fecha | El cobro y su recibo no pueden depender de imprimir la hoja. No se construye la conexión todavía |
+| Quién administra | No hay nadie de Administración en el sindicato: la única con ese papel es la contadora | [`../plan-roles.md`](../plan-roles.md) |
+| Quién modifica | Contadora, auxiliar y secretaria extraordinaria de ahorro. El delegado solo ve y vende hojas. Los fiscalizadores solo ven. El superadministrador (QUIVO) también modifica | Reemplaza su respuesta del 10-dic (8.1, «solo tres perfiles») y coincide con la contadora del 17-dic |
+| Banco | Hay una sola cuenta; todo pasa a esa. Tiene que poder configurarse, por si abren otras | Ya es así: cada caja tiene su banco de destino en Configuración. Lo podrá cambiar la contadora |
+| Feriados | De acuerdo hasta consultarlo. Dentro del día se podría «modificar o borrar» el asiento automático | La contadora **anula** el pase ese mismo día: el dinero vuelve a la caja y queda el rastro. No se borra |
+
 ## Preguntas que quedan para la contadora (22-dic)
 
 1. Al nivelar gestiones pasadas, ¿se cobra el precio de hoy o el de cada año?
