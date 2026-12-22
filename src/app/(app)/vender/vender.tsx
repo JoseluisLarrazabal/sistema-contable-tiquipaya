@@ -59,6 +59,12 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const total = lineas.reduce((s, l) => s + l.n * l.precio, 0);
   const falta = lineas.find((l) => l.n > l.cantidad);
 
+  function cobrar() {
+    // Lo escrito para un artículo que ya no está en la lista (se dio de baja mientras tanto) no viaja: si no, la venta quedaría trabada.
+    const vigentes = Object.fromEntries(Object.entries(cantidades).filter(([c]) => articulos.some((a) => a.codigo === c)));
+    void envio.enviar(fase === "edicion" ? { lineas: JSON.stringify(vigentes), total: String(total) } : undefined);
+  }
+
   function otra() {
     envio.nuevo();
     setComprador("");
@@ -70,7 +76,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   return (
     <div className="eg">
       {/* display: contents — el formulario y su panel son dos celdas de la rejilla, con un solo envío */}
-      <form className="ven-form" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(fase === "edicion" ? { total: String(total) } : undefined); }}>
+      <form className="ven-form" noValidate onSubmit={(e) => { e.preventDefault(); cobrar(); }}>
         <div className="eg-form frm">
           {(!datos || falloLectura) && (
             <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>No se pudieron leer los artículos. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>

@@ -44,3 +44,19 @@ La auxiliar vende panters, letreros y demás con el precio puesto solo, y no pue
 
 - **Roles:** clasificar las funciones nuevas. Delegado y fiscalizadores ven existencias; nadie más que auxiliar, contadora y QUIVO vende o compra.
 - **Asiento manual:** `app.cuenta_reservada` debe incluir las cuentas de inventario en uso.
+
+## Cómo quedó (22-dic-2026)
+
+Lo que se apartó de las decisiones o las precisa:
+
+- **Bloqueos (11):** al contado, el número de la serie `MV` se toma antes que la existencia, porque la operación se inserta antes que sus líneas. Todos los caminos que toman `MV` lo hacen en ese orden y las existencias se bloquean por id; la compra al crédito y la existencia inicial no toman `MV`. No hay ciclo (lo prueba `concurrencia_inventario.sh`).
+- **«Un artículo» es un material con existencia.** Los conceptos `material` creados antes a mano siguen como estaban: ninguna pantalla los vende ni los compra.
+- **Invariante 13:** lo exige un disparador diferido sobre `asiento_linea` y `inventario_movimiento`, así que cubre asiento manual, egresos, deudas, reversiones y reglas mal armadas.
+- **Última unidad (3):** no hace falta un caso aparte; `round(V × n ÷ n, 2)` ya es `V`.
+- **Crear un artículo:** solo CON, porque pone precio. Comprar y cargar existencia inicial: CON y ADM.
+- **Compra al contado y existencia inicial** llevan la fecha de hoy. La compra al contado usa la serie `MV` y no tiene comprobante impreso.
+- **La existencia inicial no se anula desde el sistema.** La pantalla lo advierte.
+- **Funciones existentes cambiadas por texto** (sin redefinirlas ni tocar sus guardas): `app.registrar_operacion`, `app.operacion_hija_validar`, `app.generar_asiento`, `public.anular_asiento_obligacion` y `public.imprimir_recibos` (acepta ventas y devuelve `lineas`).
+- **Lectura propia `ventas_de_hoy`:** `ingresos_de_hoy` solo lista entradas con detalle de pagador y una venta no lo lleva, así que las ventas tampoco aparecen en «Otros ingresos».
+
+Pendiente al integrar, además de lo de arriba: clasificar en roles también `ventas_de_hoy` y `inventario_consultar`; el cierre de gestión (CTB-05) no puede saldar cuentas de inventario.
