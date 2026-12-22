@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Form from "next/form";
 import { unstable_rethrow } from "next/navigation";
 import { AnularAsiento, type Asiento } from "@/components/anular-asiento";
 import { Icono } from "@/components/icono";
@@ -39,10 +40,10 @@ export function Lista({ rol, mes, actual, inicial, version }: { rol: Rol; mes: s
   return (
     <section aria-labelledby="asi-lista-t" className="asi-lista">
       <h2 id="asi-lista-t" className="sec">Registrados</h2>
-      <form method="get" className="lib-form" aria-label="Mes de los asientos">
-        <div className="field"><label htmlFor="asi-mes">Mes</label><input id="asi-mes" name="mes" type="month" className="input" defaultValue={mes} max={actual} required /></div>
+      <Form action="/contabilidad/asientos" scroll={false} className="lib-form" aria-label="Mes de los asientos">
+        <div className="field"><label htmlFor="asi-mes">Mes</label><input id="asi-mes" name="mes" type="month" className="input" defaultValue={mes} max={[actual, hoy.slice(0, 7)].sort()[1]} required /></div>
         <button type="submit" className="btn">Ver</button>
-      </form>
+      </Form>
       {!alDia && <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No se pudo leer la lista: puede estar desactualizada. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>}
       {asientos && asientos.length === 0 && <p className="hint">No hay asientos manuales en este mes.</p>}
       {asientos && asientos.length > 0 && (

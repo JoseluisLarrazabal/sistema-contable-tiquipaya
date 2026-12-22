@@ -21,7 +21,8 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
   const [cat, setCat] = useState<Opciones | null>(inicial);
   const [tasa, setTasa] = useState<Tasa | null>(null);
   const nueva = useRef<number | null>(null); // línea cuya cuenta recibe el foco después de agregar o quitar
-  const hoy = cat?.hoy ?? hoyContable();
+  // «Hoy» es la mayor de la del servidor y la del navegador: cat.hoy puede ser de ayer si la pantalla pasó la medianoche abierta.
+  const fechaHoy = () => [cat?.hoy ?? "", hoyContable()].sort()[1];
 
   async function releer() {
     try {
@@ -39,7 +40,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
 
   const envio = useEnvio<EntradaAsiento, DocAsiento>({
     llave: "asiento-pendiente", usuario, vacia: asientoVacio(hoyContable()), que: "el asiento",
-    validar: (e, reintento) => validarAsiento(e, hoy, reintento ? undefined : cat?.cuentas),
+    validar: (e, reintento) => validarAsiento(e, fechaHoy(), reintento ? undefined : cat?.cuentas),
     registrar: registrarAsiento,
     consultar: consultarAsiento,
     alRegistrar,
@@ -100,7 +101,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
       <div className="frm-campos">
         <div className="field">
           <label htmlFor={id("fecha")}>Fecha</label>
-          <input id={id("fecha")} type="date" className="input" value={f.fecha} max={hoy} readOnly={!editable} aria-invalid={invalido("fecha")} aria-describedby={desc("fecha")} onChange={(e) => poner({ fecha: e.target.value })} />
+          <input id={id("fecha")} type="date" className="input" value={f.fecha} max={fechaHoy()} readOnly={!editable} aria-invalid={invalido("fecha")} aria-describedby={desc("fecha")} onChange={(e) => poner({ fecha: e.target.value })} />
         </div>
         <div className="field">
           <label htmlFor={id("respaldo")}>Respaldo</label>

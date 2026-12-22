@@ -36,7 +36,9 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
   const [f, setF] = useState<E>(o.vacia);
   const [est, dispatch] = useReducer(siguiente, INICIAL);
   const [doc, setDoc] = useState<D | null>(null);
-  const [sinSesion, setSinSesion] = useState(false); // la sesión venció al registrar y el formulario sigue editable
+  // Lo que no se registró por sesión vencida y se sigue editando: se guarda cada cambio. «vencida» además ofrece volver a entrar.
+  const [borrador, setBorrador] = useState<"vencida" | "recuperado" | null>(null);
+  const sinSesion = borrador === "vencida";
   const clave = useRef<string | null>(null); // una por documento pretendido: se renueva si cambia algo
   const enviado = useRef<E>(o.vacia); // lo que viajó con la clave: la consulta lo necesita aunque el estado aún no se haya repintado
   const enVuelo = useRef(false);
@@ -62,10 +64,9 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
     foco.current = null;
   });
 
-  // Con la sesión vencida, lo que se siga editando también se guarda: es lo que se recupera al volver a entrar.
   useEffect(() => {
-    if (sinSesion) guardarPendiente(almacenDeSesion(), o.llave, { usuario: o.usuario, clave: clave.current ?? crypto.randomUUID(), entrada: f, aceptado: false, persona: referencia.current });
-  }, [sinSesion, f, o.llave, o.usuario]);
+    if (borrador) guardarPendiente(almacenDeSesion(), o.llave, { usuario: o.usuario, clave: clave.current ?? crypto.randomUUID(), entrada: f, aceptado: false, persona: referencia.current, editable: true });
+  }, [borrador, f, o.llave, o.usuario]);
 
   function poner(cambio: Partial<E>) {
     clave.current = null; // otros datos = otro documento
@@ -117,7 +118,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
     }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
-    setSinSesion(false);
+    setBorrador(null);
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     enviado.current = entrada;
@@ -142,7 +143,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
     }
     if (r.motivo === "sesion") {
       // No se registró, pero lo guardado no se borra: al volver a entrar con la misma cuenta, la pantalla recupera el formulario.
-      setSinSesion(true);
+      setBorrador("vencida");
       dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso. Lo que escribiste se conserva: vuelve a entrar con la misma cuenta.", sesion: true } });
     } else {
       borrarPendiente(almacenDeSesion(), o.llave); // el servidor respondió: este envío no se registró
@@ -155,7 +156,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
   }
 
   function limpiar() {
-    setSinSesion(false);
+    setBorrador(null);
     borrarPendiente(almacenDeSesion(), o.llave);
     clave.current = null;
   }
@@ -188,6 +189,12 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
     referencia.current = p.persona;
     setF(p.entrada);
     o.alRestaurar?.(p.persona, p.entrada);
+    if (p.editable) {
+      setBorrador("recuperado");
+      dispatch({ t: "falla", falla: { texto: `No se guardó ${o.que}: tu sesión había terminado. Revisa los datos y vuelve a registrar.` } });
+      foco.current = "falla";
+      return;
+    }
     dispatch({ t: "restaura", falla: { texto: `Esta pantalla se cerró o se recargó mientras se guardaba ${o.que}. Se comprueba si quedó guardado.` } });
     foco.current = "reintentar";
     void consultar();
