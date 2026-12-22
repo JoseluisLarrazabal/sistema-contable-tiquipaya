@@ -21,6 +21,8 @@ export type ReciboImpreso = {
   precio: number;
   importe: number;
   total: number;
+  // Solo en ventas de material: un recibo con uno o más artículos (concepto_*, cantidad y precio de arriba son los de la primera línea).
+  lineas?: { concepto_codigo: string; concepto_nombre: string; cantidad: number; precio: number; importe: number }[];
   // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
   pagador?: string;
   caja_nombre?: string;

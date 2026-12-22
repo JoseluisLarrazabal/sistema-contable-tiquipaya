@@ -183,17 +183,20 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
       <dl className="eg-doc-datos">
         <dt>Recibí de</dt><dd className="fuerte">{pagador || "—"}</dd>
         {r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
-        <dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
-        <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × Bs {formatearMonto(aCentavos(r.precio))}</dd>
+        {!r.lineas && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
+        <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × Bs {formatearMonto(aCentavos(r.precio))}</dd></>}
         {periodo && <><dt>Periodo</dt><dd>{periodo}</dd></>}
         <dt>Caja</dt><dd>{r.caja_nombre}</dd>
         {r.fondo_codigo && <><dt>Fondo</dt><dd>{r.fondo_codigo} · {r.fondo_nombre}</dd></>}
-        <dt>Glosa</dt><dd className="glosa">{r.glosa || r.concepto_nombre}</dd>
+        {!r.lineas && <><dt>Glosa</dt><dd className="glosa">{r.glosa || r.concepto_nombre}</dd></>}
         {r.respaldo && <><dt>Respaldo</dt><dd>{r.respaldo}</dd></>}
       </dl>
       <table className="eg-doc-monto">
         <caption className="sr">Importes del recibo</caption>
         <tbody>
+          {r.lineas?.map((l) => (
+            <tr key={l.concepto_codigo}><th scope="row">{cantidadCorta(l.cantidad)} × {l.concepto_nombre}, a Bs {formatearMonto(aCentavos(l.precio))}</th><td>{formatearMonto(aCentavos(l.importe))}</td></tr>
+          ))}
           <tr className="neto"><th scope="row">Importe recibido, Bs</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
         </tbody>
       </table>

@@ -14,12 +14,12 @@ test("CON ve lo mismo que ADM, Autorizaciones incluida", () => {
 
 test("ADM ve todo y Autorizaciones va al final", () => {
   const n = nombres("ADM");
-  assert.equal(n.length, 14);
+  assert.equal(n.length, 15);
   assert.equal(n.at(-1), "Autorizaciones");
 });
 
-test("solo Cobrar, Otros ingresos, Egresos, Cajas y arqueo, Ahorros, Cuentas, Socios y vehículos, Kardex, Reportes, Contabilidad y Configuración tienen ruta", () => {
-  assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Otros ingresos", "Egresos", "Cajas y arqueo", "Ahorros", "Cuentas", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Configuración"]);
+test("solo Cobrar, Otros ingresos, Vender material, Materiales, Egresos, Cajas y arqueo, Ahorros, Cuentas, Socios y vehículos, Kardex, Reportes, Contabilidad y Configuración tienen ruta", () => {
+  assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Otros ingresos", "Vender material", "Egresos", "Cajas y arqueo", "Ahorros", "Cuentas", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Configuración"]);
 });
 
 test("SEC solo ve Ahorros", () => {
@@ -27,7 +27,7 @@ test("SEC solo ve Ahorros", () => {
 });
 
 test("VEN y FIS ven las pantallas de consulta, sin entradas vacías; FIS no tiene Cobrar", () => {
-  const consulta = ["Otros ingresos", "Egresos", "Cajas y arqueo", "Ahorros", "Cuentas", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Configuración"];
+  const consulta = ["Otros ingresos", "Egresos", "Cajas y arqueo", "Ahorros", "Cuentas", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Configuración"];
   assert.deepEqual(nombres("VEN"), ["Cobrar", ...consulta]);
   assert.deepEqual(nombres("FIS"), consulta);
 });

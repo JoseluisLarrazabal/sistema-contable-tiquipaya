@@ -1,0 +1,24 @@
+"use server";
+
+import { validarVenta, type EntradaVenta } from "@/lib/inventario-entrada";
+import { consultarInventario, enviarInventario, type ConsultaInventario, type RespuestaInventario } from "@/lib/inventario-rpc";
+import { crearCliente } from "@/lib/supabase/server";
+import { leerVenta, type Lectura } from "./datos";
+
+export async function registrarVenta(clave: string, entrada: EntradaVenta): Promise<RespuestaInventario> {
+  return enviarInventario("vender", clave, validarVenta(entrada));
+}
+
+export async function consultarVenta(clave: string): Promise<ConsultaInventario> {
+  return consultarInventario("venta", clave);
+}
+
+// Relee sin recargar la página. null: no se pudo leer (la pantalla conserva lo que tenía y lo dice).
+export async function releerVenta(): Promise<Lectura | null> {
+  try {
+    return await leerVenta(await crearCliente());
+  } catch (e) {
+    console.error("vender:", e);
+    return null;
+  }
+}
