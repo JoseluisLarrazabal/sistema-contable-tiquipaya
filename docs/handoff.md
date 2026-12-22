@@ -161,6 +161,7 @@ Avisar a la contadora, si no se hizo: el código 10033 está usado dos veces, lo
 | 20-dic-2026 | La clave privada de respaldos queda también en la máquina del CTO, además de sus otras copias | CTO |
 | 20-dic-2026 | Reportes: una sola fuente para pantalla, papel y Excel; ingresos y ahorro nunca se suman, ni Bs con dólares. Detalle en `plan-reportes.md` | Dirección técnica |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
+| 21-dic-2026 | Nada queda planificado para enero: P2 y P3 pasan al 28-dic, incluida la devolución de ahorros (AHO-03). Se le avisó que son 205 puntos y que al ritmo medido entran unos 96; el orden está en [`plan-28-dic.md`](plan-28-dic.md) | CTO |
 
 ## No verificado
 - Reportes (PR #43): impresora real y diálogo de impresión, y el alto de la fila de encabezado en Excel de escritorio. Con Ctrl+P sale la pantalla tal cual; la hoja limpia sale con el botón. REP-01/02 suman el importe bruto: si algún día se registran retenciones, hay que mostrarlas para que cuadre con `/caja`. Codex: no verificado (sin cuota).

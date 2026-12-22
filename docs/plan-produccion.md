@@ -79,7 +79,7 @@ El plan gratuito de Supabase no hace copias. Esta es la única.
    - incluye `app`, `public`, `auth` y el historial de migraciones;
    - valida el volcado, la cifra con `age` y la clave pública, y la sube. Restaurar y comparar antes de cada subida **no se hace** (exigiría la llave privada en GitHub): ver [`respaldo.md`](respaldo.md).
 3. **Retención.** Los 90 respaldos más recientes y la primera copia de cada mes por 5 años o más (DEC-11).
-4. **Aviso.** Si falla, GitHub manda un correo al dueño del repositorio. Además, la pantalla de Configuración puede mostrar la fecha de la última copia buena. Eso queda para después del 28.
+4. **Aviso.** Si falla, GitHub manda un correo al dueño del repositorio. Además, la pantalla de Configuración puede mostrar la fecha de la última copia buena. Eso también entra al 28 (CTO, 21-dic).
 5. **A mano.** Un comando para copiar antes de cada migración.
 6. **Secretos.** La cadena de conexión vive solo en los secretos de ese repositorio. La clave privada de `age` no está en ningún servidor.
 

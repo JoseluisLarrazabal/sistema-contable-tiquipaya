@@ -1,4 +1,4 @@
-# Plan hasta el 28-dic: alcance completo de P1
+# Plan hasta el 28-dic: alcance completo
 
 | | |
 |---|---|
@@ -7,7 +7,30 @@
 | Punto de partida | 54 de 164 puntos construidos: 24 cerrados y 30 en tareas abiertas |
 | Reemplaza | El orden de «Siguiente paso concreto» del handoff |
 
-## Orden de trabajo
+## Ampliación del 21-dic: nada queda para enero
+
+Decisión del CTO, 21-dic por la noche: «nada queda planificado para enero, todo será para el 28». Deja sin efecto las fechas de P2 (enero) y P3 (febrero) del backlog y todo «se deja para enero» de los demás planes. Se interpreta que incluye P3, que tenía fechas entre el 25-ene y el 20-feb.
+
+**Lo que falta, en puntos:** P1 45, P2 83, P3 77. Son **205**, más lo pedido el 21-dic, que no está estimado (correlativos anuales, nivelación de varias gestiones, pase automático a banco).
+
+**Riesgo, avisado al CTO:** entre el 18 y el 21-dic se construyeron 65 puntos, unos 16 por día. Entre el 22 y el 27 harían falta 34 por día, el doble. A ese ritmo entran unos 96: P1 completo y algo más de la mitad de P2. Por eso el orden de abajo importa: si algo no llega, es lo último de la lista. Los controles y las pruebas no se recortan para ganar tiempo.
+
+| Orden | Bloque | Historias |
+|---|---|---|
+| 1 | En curso: cuentas por cobrar y pagar, correlativos anuales, nivelación y frecuencias | CXC-01/02, CXP-01/02 |
+| 2 | Lo que se usa el primer día y para cerrar diciembre: cierre del día y pase automático a banco, asiento manual y cierre de mes, apertura, devolución de ahorros con su consulta | CTB-04, CTB-03, AHO-02, AHO-03 |
+| 3 | Resto de P1: inventario y venta de materiales, dólares y comprobantes, monitoreo, contingencia | INV-01, AUX-04/05, COM-01, DEV-03, CNT-01 |
+| 4 | Corregir errores de días anteriores y entregar el Canastón | ROL-03, KAR-05, ARQ-06, CXC-05, CAN-01 |
+| 5 | Estados financieros e informe a las bases | EF-10, EF-01, EF-02, EF-07, EF-08, CC-02 |
+| 6 | Cartera, ficha del socio, aportes, conciliaciones | CXC-03/04, CXP-03/04, SOC-01/02, APO-01, CONC-01, BAN-02 a 05, KAR-04 |
+| 7 | Inventario valorizado y moneda extranjera | INV-02/03, FX-02, EXT-01 a 04 |
+| 8 | Cierre de gestión, activos y resto de estados financieros | CTB-05, ACT-01 a 03, EF-03 a 06 |
+| 9 | Planillas y lo demás | PLA-01 a 03, CTB-07, COM-02, BEN-01, DASH-01, SEG-01, SEG-02, SEG-04 |
+| 10 | Pruebas y entrega | QA-01 a 04, IMP-01, IMP-02, CAP-01. QA-01, QA-03, IMP-01 y CAP-01 conservan su fecha (26 y 27) |
+
+**No depende solo del desarrollo:** planillas necesita la respuesta de DEC-09 (régimen, bono de antigüedad, formatos); el tipo de cambio automático, el acceso al servicio del BCB; el acta de IMP-02, la firma del sindicato. Se construye con parámetros y se deja listo para completar.
+
+## Orden de trabajo de P1 (18-dic)
 
 Lo que la contadora marcó como indispensable va primero. Cada bloque termina mergeado, con CI verde y revisado.
 

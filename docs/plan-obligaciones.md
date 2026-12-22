@@ -75,7 +75,7 @@ La contadora sabe quién debe, a quién se le debe, cuánto queda y cuándo venc
 - Ficha: datos, cuotas, movimientos con su recibo y asiento; Cobrar, Pagar, Rendir y Anular.
 - La cuenta de una deuda nueva se elige solo entre las de `cuenta_deuda`.
 
-**Se deja para enero**, sin perder nada irreversible: pagar en una moneda deudas de otra (salvo el punto 14), reprogramar cuotas desde la pantalla, compensar, castigar con previsión, y formato propio de recibo.
+**Fuera de estos dos PR**, sin perder nada irreversible (el CTO lo pasó de enero al 28-dic, ver [`plan-28-dic.md`](plan-28-dic.md)): pagar en una moneda deudas de otra (salvo el punto 14), reprogramar cuotas desde la pantalla, compensar, castigar con previsión, y formato propio de recibo.
 
 ## Verificación
 
@@ -127,7 +127,7 @@ Migraciones `20261231200000_obligaciones.sql` (tablas, libro y motor) y `2026123
 - **Rendición o condonación** solo se distingue por la glosa del asiento: el movimiento es `aplicacion` en los dos casos.
 - «Inventario» no es una marca de la cuenta: se reconoce por la regla que la acredita por costo (`shortcut` en `app.obl_contrapartida`).
 - El préstamo entregado sale con la serie `EG`: aparece en `v_egresos` y en el reporte de caja. `ingresos_de_hoy` lista también los cobros de deudas.
-- Los vencimientos de varias cuotas no pueden retroceder: lo exige la RPC, no la tabla (reprogramar es de enero). Se admiten vencimientos pasados.
+- Los vencimientos de varias cuotas no pueden retroceder: lo exige la RPC, no la tabla (reprogramar va en un PR posterior). Se admiten vencimientos pasados.
 - Crear deudas del mismo tipo se serializa en la fila de la serie `CXC`/`CXP`.
 
 ### Correcciones de la revisión (clean-context)
