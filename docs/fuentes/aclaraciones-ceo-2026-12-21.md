@@ -29,6 +29,8 @@ Anett envió además un recibo real de frecuencia: **un solo recibo por cuatro s
 
 Después del arqueo del día se crea automáticamente el asiento que pasa el dinero a la cuenta de banco, y la caja empieza en 0,00. Reemplaza el punto 1 de arriba («nunca es automático»). Diseño en [`../plan-cierre-a-banco.md`](../plan-cierre-a-banco.md).
 
+**CEO, 21-dic, 20:13:** «tiene que ser posible cerrar día», porque después se hace el arqueo, y «luego de validar el arqueo, el asiento automático de caja como primer asiento del día siguiente». Orden: cerrar el día, contar, validar, pase a banco con fecha del día siguiente.
+
 ### Devengado y dos calendarios (CEO, 21-dic, lo último que envió)
 
 - Los ingresos y gastos se registran en la gestión en que se generan, no en la que se cobran o pagan.

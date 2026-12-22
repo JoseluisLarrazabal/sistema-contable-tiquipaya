@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 21-dic-2026 |
 | Origen | El CEO preguntó el 21-dic cómo se hacen los asientos diarios y no encontró dónde |
-| Estado | Por construir. Estaba en enero (F2-B); **se propone adelantarlo**, después del pase automático a banco |
+| Estado | Por construir. **Antes del 28-dic** (CTO, 21-dic), después del pase automático a banco |
 | Rama | `feat/asiento-manual` |
 
 ## Qué falta
@@ -22,6 +22,6 @@ El libro diario se consulta en Contabilidad y se llena solo con cada cobro, pago
 
 ## Apertura y cierre del diario
 
-El diario no se abre ni se cierra cada día: cada operación queda en su fecha y no se puede modificar. Lo que se cierra cada día es la **caja**, con el arqueo. Si la contadora necesita cerrar el diario por día, se diseña aparte.
+El CEO confirmó el 21-dic que el día se tiene que poder cerrar, antes del arqueo. Está en [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md). No hay apertura: el día siguiente empieza solo.
 
 **Cierre de mes:** la base ya lo tiene (`cambiar_estado_periodo`: abierto, en revisión, cerrado) y rechaza registros en un mes cerrado, pero tampoco hay pantalla. Entra en esta misma entrega: la contadora lo necesita para cerrar diciembre.
