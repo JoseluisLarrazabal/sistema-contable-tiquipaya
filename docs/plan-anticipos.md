@@ -7,6 +7,16 @@
 | Rama | `feat/anticipos`, después de las activas. **Antes del 28-dic**: el asiento de una venta es inmutable |
 | Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic). La contadora confirma el pase el 22-dic |
 
+## Estado: en pausa, no se construye todavía
+
+El mismo 21-dic, después de lo anterior, el CEO envió un ejemplo que dice lo contrario del anticipo: hoja 01 de 2027 vendida el 28-dic-2026, fecha de devengado 28-dic-2026, **ingreso de la gestión contable 2026** y kardex de 2027. Supone que el derecho se otorga entero al emitir la hoja, «criterio pendiente de ratificación por la contadora».
+
+- **Es lo que el sistema ya hace:** el asiento usa la fecha de la operación y el kardex, la gestión de la semana. Si la contadora lo ratifica, este plan se cancela sin escribir código.
+- Si prefiere el anticipo, hay una salida sin desarrollo para el arranque: dos vigencias de la regla contable (`2150101` desde el 28-dic y `4110101` desde el 1-ene), ya validada en [`plan-cuentas-modelo/README.md`](plan-cuentas-modelo/README.md). Desde el 28-dic la ventanilla solo vende semanas de 2027, así que no mezcla gestiones. Este plan la reemplazaría en enero.
+- **Hay que decidirlo antes de la primera venta del 28-dic:** su asiento no se modifica después.
+
+Lo que sigue es el diseño del anticipo, por si se elige.
+
 ## Regla
 
 1. Una semana cuya **gestión es posterior al año de la fecha de cobro** no es ingreso todavía: va al pasivo `2150101`. Las demás son ingreso el día que se cobran.
