@@ -457,7 +457,7 @@ select is(pg_temp.kv('vanul') -> 'resumen', '{"fuera": 0, "anuladas": 1, "compra
 select public.guardar_vehiculo(pg_temp.v('vvol'), null, null, 'hoja_ruta');
 select is(pg_temp.kv('vvol') -> 'resumen' ->> 'compradas', '47', 'la volqueta que pasa a hoja de ruta conserva sus semanas pagadas');
 select matches(pg_temp.sem(pg_temp.kv('vvol'), 1) -> 'compra' ->> 'recibo', '^FR \d{6}$', 'con su recibo de frecuencia');
-select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90)$$, pg_temp.k(151), pg_temp.v('vvol'), pg_temp.lun(47))),
+select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90, 1)$$, pg_temp.k(151), pg_temp.v('vvol'), pg_temp.lun(47))),
   '^P0001: la semana 47 de 2027 ya está pagada \(FR ', 'y no la puede comprar otra vez como hoja');
 
 -- ============================================================ rendimiento: el calendario se calcula una vez, no por vehículo y semana

@@ -254,9 +254,9 @@ LISTA=$(q -c "select string_agg(quote_literal(lunes), ',' order by lunes) || ' '
   select app.lunes_de('$ORG', $GH, r.semana) as lunes from app.semanas_retorno('$ORG', '$(vid 11)', $GH, '$HOY') r
   union select lunes from app.semana_operativa('$ORG', '$HOY')) x")
 N=${LISTA##* }; LISTA=${LISTA% *}
-sesion j1 "$(rpc $AUX1 "public.cobrar_hojas('$(clave 19)', '$(vid 11)', array[$LISTA]::date[], null, $((90 * N)))" 3)"
+sesion j1 "$(rpc $AUX1 "public.cobrar_hojas('$(clave 19)', '$(vid 11)', array[$LISTA]::date[], null, $((90 * N)), $((N - 1)))" 3)"
 esperar_sleep "$(clave 19)"
-sesion j2 "$(rpc $AUX2 "public.cobrar_hojas('$(clave 20)', '$(vid 11)', array[$LISTA]::date[], null, $((90 * N)))" 0)"
+sesion j2 "$(rpc $AUX2 "public.cobrar_hojas('$(clave 20)', '$(vid 11)', array[$LISTA]::date[], null, $((90 * N)), $((N - 1)))" 0)"
 esperar_bloqueo "$(clave 20)" && ok "(j) la segunda caja espera a la primera" || fallo "(j) la segunda caja no esperó"
 wait
 comprobar "(j) una cobra y la otra falla" "ok fail" "$(cat "$OUT/j1.res") $(cat "$OUT/j2.res")"

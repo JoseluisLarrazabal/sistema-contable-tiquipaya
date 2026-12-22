@@ -34,8 +34,12 @@ create function pg_temp.k(n int) returns uuid language sql as $$ select ('c00000
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
 create function pg_temp.v(p text) returns uuid language sql as $$ select v from ids where k = p $$;
+-- Las semanas ya transcurridas que la ventanilla vio en lo que envía (van sin hoja); la base rechaza si no coincide.
+create function pg_temp.atr(p_lunes date[]) returns int language sql security definer as $$
+  select count(*)::int from unnest(p_lunes) l, (select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') as d) h where l < h.d - (extract(isodow from h.d)::int - 1) $$;
+grant execute on function pg_temp.atr(date[]) to authenticated;
 create function pg_temp.cob(p_k int, p_veh text, p_lunes date[], p_total numeric) returns jsonb language plpgsql as $$
-declare v jsonb; begin v := public.cobrar_hojas(pg_temp.k(p_k), pg_temp.v(p_veh), p_lunes, null, p_total); perform pg_temp.flush(); return v; end $$;
+declare v jsonb; begin v := public.cobrar_hojas(pg_temp.k(p_k), pg_temp.v(p_veh), p_lunes, null, p_total, pg_temp.atr(p_lunes)); perform pg_temp.flush(); return v; end $$;
 create function pg_temp.niv(p_k int, p_veh text, p_g int, p_total numeric) returns jsonb language plpgsql as $$
 declare v jsonb; begin v := public.nivelar_hojas(pg_temp.k(p_k), pg_temp.v(p_veh), p_g, p_total); perform pg_temp.flush(); return v; end $$;
 create function pg_temp.fr(p_k int, p_veh text, p_lunes date[], p_total numeric) returns jsonb language plpgsql as $$
@@ -112,7 +116,7 @@ select ok((select bool_and(has_function_privilege('authenticated', f, 'execute')
   'public.nivelar_hojas(uuid, uuid, int, numeric)', 'public.cobrar_frecuencias(uuid, uuid, date[], numeric)',
   'public.guardar_hojas_previas(uuid, int, int, boolean, text)', 'public.cobro_vehiculo(uuid)', 'public.frecuencias_pendientes()']) f), 'las RPC nuevas: solo authenticated');
 select is(to_regprocedure('public.cobrar_frecuencia_anual(uuid, uuid, int, numeric)'), null, 'el pago anual ya no existe');
-select is_empty($$select f from unnest(array['app.cobrar(text, uuid, uuid, date[], int, numeric, numeric)', 'app.faltante_hojas(uuid, uuid, int, int)',
+select is_empty($$select f from unnest(array['app.cobrar(text, uuid, uuid, date[], int, numeric, numeric, int)', 'app.faltante_hojas(uuid, uuid, int, int)',
     'app.cobra_modalidad(text)', 'app.cobro_items(uuid, text, date[], int)']) f where has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute')$$,
   'las funciones internas no las ejecuta authenticated ni anon');
 select ok(not has_table_privilege('authenticated', 'app.kardex_cobro', 'insert') and not has_table_privilege('authenticated', 'app.hoja_previa', 'insert')

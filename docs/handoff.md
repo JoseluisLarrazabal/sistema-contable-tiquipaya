@@ -38,7 +38,7 @@ Actualizado el 21-dic-2026 por la noche. Con este archivo, los planes que enlaza
 
 ### Sin verificar
 
-- Nivelación de varias gestiones: impresión en papel, lector de pantalla y el cruce de la medianoche del domingo (una semana pasa de actual a atrasada y cambia de tarifa: el servidor rechaza el total viejo).
+- Nivelación de varias gestiones: impresión en papel, lector de pantalla y el cruce de la medianoche del domingo (una semana pasa de actual a atrasada: la pantalla manda cuántas atrasadas vio y el servidor rechaza si ya no coincide, aunque las dos tarifas sean iguales; probado con pgTAP y con la fecha simulada, no en la noche real).
 - Numeración anual: los scripts de concurrencia no se corrieron con el reloj adelantado (la suite pgTAP sí, del 31-dic al 3-ene). El relleno de años de la migración no tiene prueba propia; en producción no hay documentos.
 - Cuentas por cobrar y por pagar: `imprimir_recibos` acepta una operación en dólares y no devuelve la moneda. Las pantallas no ofrecen imprimirla; el formato en dólares es de COM-01. Sin probar: lector de pantalla, impresión en papel y el cruce de medianoche.
 - En el navegador: las filas nuevas de `/configuracion` (deudas, traspasos, ahorro en dólares), el aviso de cuentas de deuda al activar un plan y el guardado correcto de la cuenta del ahorro en dólares.

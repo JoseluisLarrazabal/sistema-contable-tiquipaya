@@ -42,12 +42,14 @@ test("envío: cada modo valida lo suyo", () => {
   assert.ok(!envioCobroValido({ modo: "nivelacion", gestion: 2025, total: 0 }));
   assert.ok(!envioCobroValido({ modo: "otro", total: 5 }));
   assert.ok(!envioCobroValido(null));
+  for (const atraso of [null, {}, { n: -1 }, { n: 1.5 }, { n: "1" }, { n: 54 }]) assert.ok(!envioCobroValido({ modo: "hoja", lunes: l, ahorro: null, total: 90, atraso }), JSON.stringify(atraso));
 });
 
 test("llamada: la función de la base y los argumentos de cada modo", () => {
   const k = "00000000-0000-4000-8000-000000000001", v = "00000000-0000-4000-8000-000000000002";
   assert.deepEqual(llamadaDeCobro(k, v, { modo: "hoja", lunes: ["2026-12-14"], ahorro: 10, total: 100 }),
-    ["cobrar_hojas", { p_clave: k, p_vehiculo: v, p_total_esperado: 100, p_lunes: ["2026-12-14"], p_ahorro: 10 }]);
+    ["cobrar_hojas", { p_clave: k, p_vehiculo: v, p_total_esperado: 100, p_lunes: ["2026-12-14"], p_ahorro: 10, p_atrasadas: 0 }]);
+  assert.equal(llamadaDeCobro(k, v, { modo: "hoja", lunes: ["2026-12-14"], ahorro: null, total: 80, atraso: { n: 1, precio: 8000 } })[1].p_atrasadas, 1);
   assert.equal(llamadaDeCobro(k, v, { modo: "frecuencia_semanal", lunes: ["2026-12-14"], total: 54 })[0], "cobrar_frecuencias");
   assert.deepEqual(llamadaDeCobro(k, v, { modo: "nivelacion", gestion: 2025, total: 720, cantidad: 8, unidad: "semanas" })[1], { p_clave: k, p_vehiculo: v, p_total_esperado: 720, p_gestion: 2025 });
   assert.equal(llamadaDeCobro(k, v, { modo: "nivelacion", gestion: 2025, total: 720 })[0], "nivelar_hojas");

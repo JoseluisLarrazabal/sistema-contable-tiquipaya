@@ -31,17 +31,21 @@ create function pg_temp.k(n int) returns uuid language sql as $$ select ('c00000
 -- Semana operativa de una fecha de la org A, como texto: «gestión/semana lunes» (null/null en un día sin semana).
 create function pg_temp.so(d date) returns text language sql as $$
   select gestion || '/' || semana || ' ' || lunes from app.semana_operativa('aaaaaaaa-0000-0000-0000-000000000001', d) $$;
+-- Las semanas ya transcurridas que la ventanilla vio en lo que envía (van sin hoja); la base rechaza si no coincide.
+create function pg_temp.atr(p_lunes date[]) returns int language sql security definer as $$
+  select count(*)::int from unnest(p_lunes) l, (select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') as d) h where l < h.d - (extract(isodow from h.d)::int - 1) $$;
+grant execute on function pg_temp.atr(date[]) to authenticated;
 create function pg_temp.cob(p_k int, p_veh uuid, p_lunes date[], p_total numeric) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, p_lunes, null, p_total);
+  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, p_lunes, null, p_total, pg_temp.atr(p_lunes));
   perform pg_temp.flush();
   return v;
 end $$;
 create function pg_temp.coba(p_k int, p_veh uuid, p_lunes date, p_ahorro numeric, p_total numeric) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, array[p_lunes], p_ahorro, p_total);
+  v := public.cobrar_hojas(pg_temp.k(p_k), p_veh, array[p_lunes], p_ahorro, p_total, pg_temp.atr(array[p_lunes]));
   perform pg_temp.flush();
   return v;
 end $$;

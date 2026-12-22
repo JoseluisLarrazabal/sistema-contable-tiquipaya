@@ -277,7 +277,7 @@ where o.nombre = 'SMTT (desarrollo)'
   set local role authenticated;
   if cardinality(v_prev) > 0 then
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
-    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000001', v_veh, v_prev, null, 90 * cardinality(v_prev));
+    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000001', v_veh, v_prev, null, 90 * cardinality(v_prev), cardinality(v_prev)); -- ya pasaron: sin hoja
   end if;
   -- DEMO-V8 (7718 RTS) paga la semana actual con ahorro (lo cobra ADM: el concepto no está habilitado para AUX): así la caja de ahorro tiene un movimiento.
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);

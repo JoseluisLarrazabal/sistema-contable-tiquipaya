@@ -18,20 +18,25 @@ export function entradaCobroValida(lunes: unknown, ahorro: unknown, totalEsperad
 
 // Qué se envía a cobrar, según lo que corresponde al vehículo. El total va en Bs (lo que el cajero vio) y el servidor lo confirma o rechaza.
 export type EnvioCobro =
-  // atraso: las primeras n semanas de lunes ya pasaron (sin hoja, a otra tarifa en centavos). Solo para el panel; la base no lo recibe.
+  // atraso: las primeras n semanas de lunes ya pasaron (sin hoja, a otra tarifa en centavos). La base recibe n y rechaza si ya no coincide.
   | { modo: "hoja"; lunes: string[]; ahorro: number | null; total: number; atraso?: { n: number; precio: number } }
   | { modo: "frecuencia_semanal"; lunes: string[]; total: number }
   | { modo: "nivelacion"; gestion: number; total: number; cantidad?: number; unidad?: "hojas" | "semanas" }; // cantidad y unidad: solo para mostrar el panel; la base no los recibe
 
 const gestionValida = (g: unknown) => typeof g === "number" && Number.isInteger(g) && g >= 2000 && g <= 2200;
 const totalValido = (t: unknown) => typeof t === "number" && Number.isFinite(t) && t > 0;
+const atrasoValido = (a: unknown) => {
+  if (a === undefined) return true;
+  const n = (a as { n?: unknown } | null)?.n;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 53;
+};
 
 export function envioCobroValido(e: unknown): e is EnvioCobro {
   if (typeof e !== "object" || e === null) return false;
   const x = e as Record<string, unknown>;
   if (!totalValido(x.total)) return false;
   switch (x.modo) {
-    case "hoja": return entradaCobroValida(x.lunes, x.ahorro ?? null, x.total);
+    case "hoja": return entradaCobroValida(x.lunes, x.ahorro ?? null, x.total) && atrasoValido(x.atraso);
     case "frecuencia_semanal": return entradaCobroValida(x.lunes, null, x.total);
     case "nivelacion": return gestionValida(x.gestion);
     default: return false;
@@ -42,7 +47,7 @@ export function envioCobroValido(e: unknown): e is EnvioCobro {
 export function llamadaDeCobro(clave: string, vehiculo: string, e: EnvioCobro): [string, Record<string, unknown>] {
   const base = { p_clave: clave, p_vehiculo: vehiculo, p_total_esperado: e.total };
   switch (e.modo) {
-    case "hoja": return ["cobrar_hojas", { ...base, p_lunes: e.lunes, p_ahorro: e.ahorro }];
+    case "hoja": return ["cobrar_hojas", { ...base, p_lunes: e.lunes, p_ahorro: e.ahorro, p_atrasadas: e.atraso?.n ?? 0 }];
     case "frecuencia_semanal": return ["cobrar_frecuencias", { ...base, p_lunes: e.lunes }];
     case "nivelacion": return ["nivelar_hojas", { ...base, p_gestion: e.gestion }];
   }

@@ -55,9 +55,10 @@ begin
   return new;
 end $function$;
 
--- El concepto del pago anual queda sin uso (conserva su tarifa y su historial): con ese precio no se puede vender por semana.
--- La volqueta se cobra cuando Contabilidad cargue el precio semanal y le asigne el uso «frecuencia_volqueta».
-update app.concepto set uso = null where uso = 'frecuencia_anual';
+-- El concepto del pago anual queda sin uso e inactivo (conserva su tarifa y su historial): con ese precio no se puede vender por semana, y activo
+-- se podría cobrar en Otros ingresos sin quedar en el kardex. La volqueta se cobra cuando Contabilidad tenga un concepto con el precio semanal y el
+-- uso «frecuencia_volqueta».
+update app.concepto set uso = null, activo = false where uso = 'frecuencia_anual';
 alter table app.concepto add constraint concepto_uso_valor
   check (uso in ('hoja', 'ahorro', 'nivelacion', 'frecuencia_semanal', 'frecuencia_volqueta', 'deuda_entrada', 'deuda_salida'));
 alter table app.concepto add constraint concepto_uso_naturaleza check (uso is null
@@ -412,20 +413,23 @@ revoke execute on function app.hojas_debidas(uuid, uuid, int, int) from public, 
 
 -- Vuelta de una inactividad total: quien no compró ninguna semana en p_gestion - 1 (previas incluidas; nivelarla no cuenta) paga también las
 -- semanas de p_gestion anteriores a la semana en que vuelve, hayan estado o no vigentes su placa o su titularidad (se paga el tiempo sin trabajar).
--- Vuelve hoy si no tiene ninguna venta vigente en la gestión; si tiene, en la fecha de su primera venta, contando las anuladas: anular la primera
--- no mueve la vuelta y solo se vuelve a exigir lo anulado. Devuelve las que todavía no están pagadas.
+-- Volver es comprar una semana en curso o futura el día de la operación: pagar solo atrasadas no cuenta. De esas ventas, sea L la primera vigente
+-- (menor seq): la vuelta es la menor fecha entre las vigentes y las anuladas después de L (anular la primera no la mueve, solo vuelve a exigir lo
+-- anulado); las que ya estaban anuladas al hacer L no cuentan. Sin ninguna vigente, hoy. Devuelve las que todavía no están pagadas.
 create function app.semanas_retorno(p_org uuid, p_vehiculo uuid, p_gestion int, p_hoy date)
 returns table (semana int)
 language sql stable set search_path = '' as $function$
+  with ventas as (
+    select o.fecha, o.seq, m.anulada_por
+    from (select h.operacion_id, h.semana, h.anulada_por from app.kardex_hoja h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion
+          union all
+          select c.operacion_id, c.semana, c.anulada_por from app.kardex_cobro c
+          where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.semana is not null) m
+    join app.operacion o on o.org_id = p_org and o.id = m.operacion_id
+    where app.lunes_de(p_org, p_gestion, m.semana) >= o.fecha - (extract(isodow from o.fecha)::int - 1))
   select s.n
-  from (select case when exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion)
-                    then (select min(o.fecha)
-                          from (select h.operacion_id from app.kardex_hoja h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion
-                                union all
-                                select c.operacion_id from app.kardex_cobro c
-                                where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.semana is not null) m
-                          join app.operacion o on o.org_id = p_org and o.id = m.operacion_id)
-                    else p_hoy end as d) f
+  from (select coalesce((select min(v.fecha) from ventas v left join app.operacion a on a.org_id = p_org and a.id = v.anulada_por
+                         where v.anulada_por is null or a.seq > (select min(l.seq) from ventas l where l.anulada_por is null)), p_hoy) as d) f
   cross join generate_series(1, 52) s(n)
   where app.lunes_de(p_org, p_gestion, s.n) < f.d - (extract(isodow from f.d)::int - 1)
     and not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.semana = s.n)
@@ -439,7 +443,9 @@ language sql stable set search_path = '' as $function$
 $function$;
 revoke execute on function app.semanas_retorno(uuid, uuid, int, date) from public, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION app.cobrar(p_uso text, p_clave uuid, p_vehiculo uuid, p_lunes date[], p_gestion integer, p_ahorro numeric, p_total_esperado numeric)
+-- p_atrasadas: cuántas semanas ya transcurridas vio la ventanilla en un cobro de hojas (solo cobrar_hojas lo usa).
+drop function app.cobrar(text, uuid, uuid, date[], int, numeric, numeric);
+CREATE FUNCTION app.cobrar(p_uso text, p_clave uuid, p_vehiculo uuid, p_lunes date[], p_gestion integer, p_ahorro numeric, p_total_esperado numeric, p_atrasadas integer default 0)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -567,6 +573,13 @@ begin
   from app.cobro_items(v_org, p_uso, v_lunes, p_gestion) x;
   if p_uso = 'hoja' then
     select count(*) into v_np from unnest(v_lunes) l where l < v_hoy - (extract(isodow from v_hoy)::int - 1);
+    -- La pantalla pudo cargarse antes de que cambiara la semana: con las dos tarifas iguales el total no lo delata y saldría sin hoja sin avisar.
+    if v_np is distinct from coalesce(p_atrasadas, 0) then
+      raise exception 'cambió la semana: %revisa el cobro',
+        case when v_np > coalesce(p_atrasadas, 0) and p_atrasadas >= 0
+             then format('la semana %s de %s ya transcurrió y no lleva hoja; ', v_ss[p_atrasadas + 1], v_gs[p_atrasadas + 1])
+             else 'las semanas sin hoja ya no son las que viste; ' end using errcode = 'P0001';
+    end if;
   end if;
 
   -- 1) plan (compartido) 2) periodo 3) todas las cajas por id, antes de la primera operación
@@ -761,6 +774,39 @@ begin
     perform app.contabilizar_operacion(v_id);
   end loop;
   return app.cobro_resultado(v_org, p_clave);
+end $function$;
+revoke execute on function app.cobrar(text, uuid, uuid, date[], int, numeric, numeric, int) from public, anon, authenticated;
+
+-- Un parámetro más: las semanas ya transcurridas que vio la ventanilla (van sin hoja). Sin él, ninguna.
+drop function public.cobrar_hojas(uuid, uuid, date[], numeric, numeric);
+create function public.cobrar_hojas(p_clave uuid, p_vehiculo uuid, p_lunes date[], p_ahorro numeric, p_total_esperado numeric, p_atrasadas int default 0) returns jsonb
+language plpgsql security definer set search_path = ''
+as $function$
+begin
+  perform app.exigir_rol('ADM', 'CON', 'AUX');
+  return app.cobrar('hoja', p_clave, p_vehiculo, p_lunes, null, p_ahorro, p_total_esperado, p_atrasadas);
+end $function$;
+revoke execute on function public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, int) from public, anon;
+grant execute on function public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, int) to authenticated;
+
+-- La semana pagada sale de app.semana_pagada: también las atrasadas de hoja de ruta, que no tienen hoja.
+create or replace function public.semanas_vehiculo(p_vehiculo uuid)
+returns table (lunes date, gestion int, semana int, actual boolean, recibo text, pagada_el timestamptz)
+language plpgsql security definer set search_path = ''
+as $function$
+declare
+  v_org uuid := app.org_actual();
+begin
+  perform app.exigir_rol('ADM', 'CON', 'AUX');
+  if p_vehiculo is null or not exists (select 1 from app.vehiculo v where v.org_id = v_org and v.id = p_vehiculo) then
+    raise exception 'vehículo no encontrado' using errcode = 'P0002';
+  end if;
+  return query
+  select s.lunes, s.gestion, s.semana, s.actual, app.recibo_texto(o.serie, o.numero), o.created_at
+  from app.semanas_cobrables(v_org, app.hoy(v_org)) s
+  left join app.semana_pagada h on h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = s.gestion and h.semana = s.semana
+  left join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
+  order by s.lunes;
 end $function$;
 
 CREATE OR REPLACE FUNCTION app.cobro_resultado(p_org uuid, p_grupo uuid)

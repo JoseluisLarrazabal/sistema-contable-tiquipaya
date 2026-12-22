@@ -171,8 +171,8 @@ begin
 end $$;
 
 -- ============================================================ estructura
-select ok(has_function_privilege('authenticated', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric)', 'execute')
-  and not has_function_privilege('anon', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric)', 'execute'), 'cobrar_hojas: solo authenticated');
+select ok(has_function_privilege('authenticated', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, integer)', 'execute')
+  and not has_function_privilege('anon', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, integer)', 'execute'), 'cobrar_hojas: solo authenticated');
 select ok(has_function_privilege('authenticated', 'public.semanas_vehiculo(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.semanas_vehiculo(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.ultimos_cobros(int)', 'execute')
