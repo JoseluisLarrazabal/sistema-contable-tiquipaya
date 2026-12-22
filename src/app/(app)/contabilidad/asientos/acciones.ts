@@ -31,7 +31,7 @@ async function rol() {
 
 export async function registrarAsiento(clave: string, entrada: EntradaAsiento): Promise<RespuestaDoc<DocAsiento>> {
   const r = await rol();
-  if (r !== "CON") return { ok: false, motivo: r ? "permiso" : "sesion", mensaje: r ? "Los asientos los registra Contabilidad." : undefined };
+  if (r !== "CON" && r !== "ADM") return { ok: false, motivo: r ? "permiso" : "sesion", mensaje: r ? "Tu cuenta ya no tiene permiso para registrar asientos." : undefined };
   if (typeof clave !== "string" || !UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   const v = validarAsiento(entrada, hoyIso());
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.error, campo: v.campo };

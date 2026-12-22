@@ -28,12 +28,16 @@ select app.auditar_tabla('app.asiento_manual');
 
 -- ---------------------------------------------------------------- cuentas que un asiento manual no toca
 -- Devuelve 'caja' (caja o banco), 'deuda', 'ahorro' o null. Por prefijo del código y en los dos sentidos: ni la cuenta, ni una que cuelgue de ella,
--- ni una agrupadora suya (el plan puede cambiar de versión y el código es lo que identifica la cuenta).
+-- agrupadora suya (el plan puede cambiar de versión y el código es lo que identifica la cuenta).
+-- Es de caja o banco la configurada como tal y, aunque todavía no lo esté, la del rubro «Disponibilidades» (si no, un asiento manual la dejaría
+-- con líneas y ya no se podría dar de alta). Deudas y ahorro no tienen en el plan un dato que las distinga: solo cuenta lo configurado.
 create function app.cuenta_reservada(p_org uuid, p_codigo text) returns text
 language sql stable set search_path = ''
 as $$
   select case
-    when exists (select 1 from app.caja k where k.org_id = p_org and (starts_with(p_codigo, k.cuenta_codigo) or starts_with(k.cuenta_codigo, p_codigo))) then 'caja'
+    when exists (select 1 from app.caja k where k.org_id = p_org and (starts_with(p_codigo, k.cuenta_codigo) or starts_with(k.cuenta_codigo, p_codigo)))
+      or exists (select 1 from app.cuenta c where c.org_id = p_org and lower(btrim(c.rubro_eeff)) = 'disponibilidades'
+                 and (starts_with(p_codigo, c.codigo) or starts_with(c.codigo, p_codigo))) then 'caja'
     when exists (select 1 from app.cuenta_deuda d where d.org_id = p_org and (starts_with(p_codigo, d.cuenta_codigo) or starts_with(d.cuenta_codigo, p_codigo))) then 'deuda'
     -- El pasivo de ahorro: la cuenta de las reglas (de cualquier versión) de los conceptos de ahorro, sin la de diferencia de cambio.
     when exists (select 1 from app.concepto c
@@ -73,7 +77,9 @@ begin
   where exists (select 1 from app.asiento_manual m
                 join app.asiento_linea al on al.org_id = m.org_id and al.asiento_id = m.asiento_id
                 join app.cuenta c on c.org_id = al.org_id and c.id = al.cuenta_id
-                where m.org_id = new.org_id and (starts_with(c.codigo, x) or starts_with(x, c.codigo)))
+                where m.org_id = new.org_id and (starts_with(c.codigo, x) or starts_with(x, c.codigo))
+                  -- uno anulado no cuenta: su inverso lo deja en cero
+                  and not exists (select 1 from app.asiento r where r.org_id = al.org_id and r.revierte_a = al.asiento_id))
   limit 1;
   if v_codigo is not null then
     raise exception 'la cuenta % ya tiene asientos manuales: no puede ser la del ahorro', v_codigo using errcode = 'P0001';
@@ -114,7 +120,7 @@ declare
   v_tc numeric;
   v_id uuid;
 begin
-  perform app.exigir_rol('CON');
+  perform app.exigir_rol('ADM', 'CON');
   if p_clave is null or p_clave = '' or length(p_clave) > 80 then
     raise exception 'clave de idempotencia requerida (hasta 80 caracteres)' using errcode = 'P0001';
   end if;

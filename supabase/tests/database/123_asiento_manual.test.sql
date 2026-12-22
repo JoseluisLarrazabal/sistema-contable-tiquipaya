@@ -1,5 +1,5 @@
 begin;
-select plan(125);
+select plan(134);
 
 -- CTB-04: asiento manual (docs/plan-asiento-manual.md). Las cuentas son las del plan modelo y los casos, los de docs/plan-cuentas-modelo/asientos_guia.csv.
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre. Los meses cerrados son de 2025, siempre pasados.
@@ -76,6 +76,7 @@ from app.plan_cuentas p cross join (values
   ('641', 'Ajustes y pérdidas', 'deudora', 'gasto', false, false, 'BOB', true),
   ('11101', 'Caja y fondos fijos', 'deudora', 'activo', false, false, 'BOB', true),
   ('11103', 'Bancos y cooperativas', 'deudora', 'activo', false, false, 'BOB', true),
+  ('11105', 'Efectivo en tránsito', 'deudora', 'activo', false, false, 'BOB', true),
   ('11201', 'Cuentas por cobrar a socios', 'deudora', 'activo', false, false, 'BOB', true),
   ('11301', 'Mercadería / almacén para venta', 'deudora', 'activo', false, false, 'BOB', true),
   ('11302', 'Materiales y bienes para distribución/consumo', 'deudora', 'activo', false, false, 'BOB', true),
@@ -101,6 +102,7 @@ from app.plan_cuentas p cross join (values
   ('1110102', 'Caja chica Administración', 'deudora', 'activo', true, false, 'BOB', true),
   ('1110104', 'Caja moneda extranjera (M/E)', 'deudora', 'activo', true, false, 'USD', true),
   ('1110301', 'Bancos y cooperativas M/N', 'deudora', 'activo', true, false, 'BOB', true),
+  ('1110501', 'Efectivo y depósitos en tránsito', 'deudora', 'activo', true, false, 'BOB', true),
   ('1120101', 'Cuentas por cobrar socios M/N', 'deudora', 'activo', true, true, 'BOB', true),
   ('1120102', 'Cuentas por cobrar socios M/E', 'deudora', 'activo', true, true, 'USD', true),
   ('1120103', 'Nivelaciones de hojas reconocidas M/N', 'deudora', 'activo', true, true, 'BOB', false),
@@ -117,6 +119,7 @@ from app.plan_cuentas p cross join (values
   ('2130102', 'Beneficios sociales por pagar', 'acreedora', 'pasivo', true, true, 'BOB', true),
   ('2130201', 'Impuesto municipal a inmuebles por pagar', 'acreedora', 'pasivo', true, false, 'BOB', true),
   ('2140101', 'Ahorros de afiliados por devolver M/N', 'acreedora', 'pasivo', true, true, 'BOB', true),
+  ('2140105', 'Fondos de terceros en custodia M/N', 'acreedora', 'pasivo', true, true, 'BOB', true),
   ('2150101', 'Hojas y frecuencias cobradas por anticipado', 'acreedora', 'pasivo', true, false, 'BOB', true),
   ('4110101', 'Venta de hojas de circulación semanal', 'acreedora', 'ingreso', true, false, 'BOB', true),
   ('4110102', 'Ingresos por nivelación de hojas', 'acreedora', 'ingreso', true, false, 'BOB', true),
@@ -130,6 +133,9 @@ from app.plan_cuentas p cross join (values
   ('6310202', 'Ajuste por diferencia de cambio perdida al cierre', 'deudora', 'gasto', true, false, 'BOB', true),
   ('6410102', 'Faltantes y mermas de inventario', 'deudora', 'gasto', true, false, 'BOB', true)) v (codigo, nombre, nat, clase, imp, aux, mon, activa)
 order by p.org_id, length(v.codigo), v.codigo;
+-- El rubro del plan modelo: todo en B (que no configura cajas ni bancos) y, en A, solo el efectivo en tránsito, que nunca se configura.
+update app.cuenta set rubro_eeff = 'Disponibilidades'
+where imputable and codigo like '111%' and (org_id = 'bbbbbbbb-0000-0000-0000-000000000001' or codigo = '1110501');
 
 select public.guardar_centro_costo('ADM', 'Administración', '2025-01-01');
 -- Tasa contable de hoy; ayer queda sin registrar a propósito.
@@ -309,13 +315,25 @@ begin raise exception 'pasó por bloquear_plan_compartido'; end $f$;
 select matches(pg_temp.err($$update app.concepto set naturaleza = 'ahorro' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'GAR'$$),
   '^P0001: la cuenta 2130201 ya tiene asientos manuales', 'el trigger del ahorro toma solo el candado del plan');
 do $$ begin execute (select d from orig); end $$;
+select public.guardar_concepto('GAR2', 'Fondo en custodia', 'pasivo_tercero', 'RC', null, false, true);
+select public.guardar_regla('GAR2', 'entrada', null, '2025-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"2140105","importe":"total","persona":true}]');
+select pg_temp.con();
+select lives_ok($$select pg_temp.reg('custodia', pg_temp.d(jsonb_build_array(pg_temp.l('1130101', 4, null),
+  pg_temp.l('2140105', null, 4, jsonb_build_object('persona_id', pg_temp.p('juan'))))))$$, 'un asiento en la custodia');
+select matches(pg_temp.err($$update app.concepto set naturaleza = 'ahorro' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'GAR2'$$),
+  '^P0001: la cuenta 2140105 ya tiene asientos manuales', 'con el asiento vivo no pasa a ser del ahorro');
+select public.anular_asiento_manual(pg_temp.id('custodia'), 'cuenta equivocada');
+select pg_temp.flush();
+select lives_ok($$update app.concepto set naturaleza = 'ahorro' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'GAR2'$$,
+  'anulado el asiento, sí puede ser la del ahorro');
 select pg_temp.con();
 
 -- Por prefijo: también lo que cuelga de una cuenta reservada y sus agrupadoras.
 reset role;
 select is(app.cuenta_reservada('aaaaaaaa-0000-0000-0000-000000000001', c), e, 'reservada ' || c || ' = ' || coalesce(e, 'libre'))
 from (values ('1110101', 'caja'), ('11101', 'caja'), ('111', 'caja'), ('1', 'caja'), ('1120101', 'deuda'), ('11201', 'deuda'),
-             ('1110102', 'caja'), ('2140101', 'ahorro'), ('21401', 'ahorro'), ('1120102', null), ('2150101', null), ('2130201', null)) v (c, e);
+             ('1110102', 'caja'), ('1110501', 'caja'), ('2140101', 'ahorro'), ('21401', 'ahorro'), ('1120102', null), ('2150101', null), ('2130201', null)) v (c, e);
 
 -- ============================================================ forma del asiento
 select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1130101', 10, null), pg_temp.l('2130201', null, 9)))),
@@ -368,11 +386,14 @@ select is(public.asiento_manual_por_clave('mayo'), null, 'ni se consulta');
 select pg_temp.con();
 select is(public.asiento_manual_por_clave('mayo') ->> 'asiento_id', pg_temp.id('mayo')::text, '«¿quedó registrado?»: sí');
 select is(public.asiento_manual_por_clave('nunca'), null, '«¿quedó registrado?»: no');
-select is(pg_temp.asientos(), 15::bigint, 'repetir no crea otro asiento');
+select is(pg_temp.asientos(), 16::bigint, 'repetir no crea otro asiento');
 
 -- ============================================================ roles
 select pg_temp.adm();
-select matches(pg_temp.err($$select public.registrar_asiento_manual('r1', pg_temp.simple())$$), '^42501: ', 'ADM no registra');
+select lives_ok($$select pg_temp.reg('r1', pg_temp.simple())$$, 'ADM registra');
+select is(public.asiento_manual_por_clave('r1') ->> 'asiento_id', pg_temp.id('r1')::text, 'ADM consulta su clave');
+select ok(jsonb_array_length(public.asiento_manual_opciones() -> 'cuentas') > 0 and public.asientos_manuales() @> jsonb_build_array(jsonb_build_object('id', pg_temp.id('r1'))),
+  'ADM ve las cuentas y la lista');
 select pg_temp.aux();
 select matches(pg_temp.err($$select public.registrar_asiento_manual('r2', pg_temp.simple())$$), '^42501: ', 'AUX no registra');
 select matches(pg_temp.err($$select public.asientos_manuales()$$), '^42501: ', 'AUX no consulta');
@@ -389,7 +410,7 @@ select is((select count(*) from app.asiento_manual), 0::bigint, 'RLS: AUX no lee
 select pg_temp.conb();
 select is((select count(*) from app.asiento_manual), 0::bigint, 'RLS: ni CON de otra organización');
 select pg_temp.con();
-select is((select count(*) from app.asiento_manual), 15::bigint, 'RLS: CON lee los suyos');
+select is((select count(*) from app.asiento_manual), 17::bigint, 'RLS: CON lee los suyos');
 select throws_ok($$insert into app.asiento_manual select * from app.asiento_manual$$, '42501', null, 'y no escribe');
 reset role;
 select throws_ok($$update app.asiento_manual set respaldo = 'otro'$$, null, null, 'no se edita');
@@ -399,6 +420,14 @@ select throws_ok($$delete from app.asiento_manual$$, null, null, 'ni se borra');
 select pg_temp.con();
 select is((select string_agg(x ->> 'codigo', ' ') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x
            where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1120101', '1130101')), '1130101', 'no ofrece caja (tampoco en dólares), banco ni deudas');
+
+-- Sin cajas ni bancos dados de alta (organización B), el rubro «Disponibilidades» basta: ni se ofrecen ni se registran.
+select pg_temp.conb();
+select is((select string_agg(x ->> 'codigo', ' ') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x
+           where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1110501', '1130101')), '1130101', 'sin configurar: tampoco se ofrecen caja, banco ni tránsito');
+select matches(pg_temp.err(format($$select public.registrar_asiento_manual('sc-%s', pg_temp.d(jsonb_build_array(pg_temp.l(%L, 1, null), pg_temp.l('2130201', null, 1))))$$, c, c)),
+  '^P0001: línea 1: la cuenta ' || c || ' es de caja o banco', 'sin configurar: no se registra en ' || c)
+from unnest(array['1110301', '1110501']) c;
 
 -- ============================================================ anular
 select pg_temp.con();

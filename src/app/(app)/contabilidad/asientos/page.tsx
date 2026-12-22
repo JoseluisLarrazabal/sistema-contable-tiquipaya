@@ -25,7 +25,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   // La pantalla se monta aunque una lectura falle: así no se pierde la clave de un envío pendiente.
   const fallo = (e: unknown) => { console.error("contabilidad/asientos:", e); return null; };
   const [opciones, lista] = await Promise.all([
-    ctx.rol === "CON" ? leerOpciones(supabase).catch(fallo) : null,
+    leerOpciones(supabase).catch(fallo),
     leerAsientos(supabase, mes).catch(fallo),
   ]);
   return (

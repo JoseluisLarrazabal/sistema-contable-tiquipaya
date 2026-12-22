@@ -4,7 +4,7 @@
 #  (a) registrar contra el cierre del mes, en los dos órdenes: con el asiento antes, entra; con el cierre antes, se rechaza
 #  (b) registrar contra una caja o banco sobre la misma cuenta, en los dos órdenes: nunca quedan los dos
 #  (c) registrar contra la regla de ahorro sobre la misma cuenta, en los dos órdenes: nunca quedan los dos
-#  (d) doble envío con la misma clave: un solo asiento y las dos respuestas iguales
+#  (d) doble envío con la misma clave: un solo asiento y las dos respuestas iguales; preguntar por la clave mientras se registra, espera
 #  (e) dos anulaciones a la vez: pasa una
 #  (f) registrar mientras se cobra (y al revés): pasan los dos, sin deadlock
 #  (g) registrar contra el cierre del día, en los dos órdenes: uno espera al otro en el candado del cierre, sin deadlock
@@ -164,6 +164,14 @@ wait
 comprobar "(d) las dos responden" "ok ok" "$(dos g)"
 comprobar "(d) un solo asiento" 1 "$(hay g-1)"
 comprobar "(d) la misma respuesta" "$(grep asiento_id "$OUT/g1.out")" "$(grep asiento_id "$OUT/g2.out")"
+
+sesion m1 "$(registrar m-1 "$HOY" 15 21 3)"
+esperar_sleep "m-1"
+sesion m2 "$(como $CON "select public.asiento_manual_por_clave('m-1')::text;")"
+esperar_bloqueo "asiento_manual_por_clave" && ok "(d) la consulta por clave espera al envío" || fallo "(d) la consulta por clave no esperó"
+wait
+comprobar "(d) las dos responden" "ok ok" "$(dos m)"
+comprobar "(d) la consulta devuelve el asiento" "$(grep asiento_id "$OUT/m1.out")" "$(grep asiento_id "$OUT/m2.out")"
 
 # ---------------------------------------------------------------- (e) dos anulaciones
 ID=$(q -c "select asiento_id from app.asiento_manual where org_id = '$ORG' and clave = 'g-1'")

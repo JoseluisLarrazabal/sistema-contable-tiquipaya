@@ -12,8 +12,7 @@ export function Asientos({ usuario, rol, mes, actual, opciones, lista }: {
   const [registrados, setRegistrados] = useState(0); // al registrar, la lista se relee
   return (
     <>
-      {rol === "CON" ? <Formulario usuario={usuario} inicial={opciones} alRegistrar={() => setRegistrados((n) => n + 1)} />
-        : <div className="caja"><p>Los asientos los registra Contabilidad. Con tu rol puedes consultarlos y anularlos.</p></div>}
+      <Formulario usuario={usuario} inicial={opciones} alRegistrar={() => setRegistrados((n) => n + 1)} />
       <Lista key={mes} rol={rol} mes={mes} actual={actual} inicial={lista} version={registrados} />
     </>
   );
