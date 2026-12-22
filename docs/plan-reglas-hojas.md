@@ -60,3 +60,23 @@
 - Las pruebas 104, 117, 121 y 122 cambian por regla: cada cambio con su motivo.
 - Concurrencia: dos cobros anuales de la misma gestión a la vez.
 - Navegador a 1366 y 390 px: cobrar una nivelación de tres gestiones con tres precios, una anual de volqueta, un faltante, un feriado y el arqueo impreso.
+
+## Cómo quedó (22-dic)
+
+Migración `20270111100000_reglas_hojas.sql`, prueba `127_reglas_hojas`.
+
+**Criterios donde el plan no alcanzaba** (se eligió rechazar antes que cobrar mal):
+
+- **Último día de la gestión G:** el día anterior al inicio de la gestión operativa G+1; mientras G no terminó, rige la fecha del cobro. La fecha la pone la base (`operacion_linea.fecha_precio`), nunca llega desde fuera.
+- **Lo ya cobrado con la regla anterior** (nivelaciones y semanas) queda como está y sigue contando. Una gestión nivelada a 48 a la que le faltaban más de 12 aparece ahora debiendo la diferencia. Producción no tiene datos.
+- **Cambio de modalidad entre gestiones:** manda la modalidad de hoy, salvo que la gestión tenga pagos solo de otra modalidad. En ese caso, si con la regla de aquella quedó completa, está al día; si no, queda «Por revisar»: no se cobra nada de ella, bloquea como «sin datos», y Contabilidad la marca exenta con el motivo o anula y corrige. Una gestión con solo hojas previas (sin modalidad registrada) se juzga con la de hoy. Las camionetas que compraron hojas se juzgan con la regla de la hoja para esas gestiones.
+- **Conceptos en una base que ya los tenga:** `frecuencia_volqueta` pierde el uso y queda inactivo (recibos y anulaciones siguen funcionando por el kardex). El concepto anual de antes no se reactiva solo: la contadora le asigna el uso `frecuencia_anual` y la tarifa. `frecuencia_camioneta` nace sin concepto ni precio.
+- **Volqueta y previas:** solo 52 (pagada) o 0; un valor intermedio cargado antes del cambio de modalidad deja la gestión por revisar.
+- **Anual:** se paga de la más antigua a la más nueva y se anula en orden inverso. La gestión siguiente pagada en la semana 52 usa el precio del día.
+- **Reparto por fondo con precio de otra gestión:** el de la regla que regía en la fecha del precio, si repartía; si no, el de hoy. Si no suma el precio, el cobro queda registrado y el asiento pendiente con el motivo. Los fondos tienen que estar vigentes en esa fecha pasada.
+- **Precios pasados:** se cargan con fecha del año, solo si no hay cobros del concepto desde esa fecha hasta el precio siguiente. Si la regla reparte, el formulario pide el reparto.
+- **Ajuste de arqueo:** `registrar_ajuste` (ADM o CON) prepara y aprueba en un paso. Los preparados antes se registran con un botón.
+- **Feriados:** la pantalla propone los nacionales (DS 2750, traslado de domingo a lunes según DS 5483 de 2025) y el 14 de septiembre; la contadora los revisa y guarda. La migración no carga ninguno. El de un año concreto puede cambiar por decreto.
+- **Tarifario modelo:** la multa de radiomóvil quedó con el código propuesto 10051.
+
+**Por confirmar con la contadora o el CEO:** las gestiones niveladas a 48 con la regla vieja; las gestiones con solo previas de un vehículo que cambió de modalidad; el código 10051; qué hacer con una gestión «Por revisar».

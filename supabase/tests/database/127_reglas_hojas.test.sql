@@ -1,7 +1,7 @@
 -- Reglas del 22-dic-2026 (docs/plan-reglas-hojas.md): mínimo por modalidad, pago anual de la volqueta, precio de cada gestión y feriados.
 -- Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(87);
+select plan(88);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -136,6 +136,8 @@ select pg_temp.param('margen_hojas', 5);
 select is((pg_temp.faltan('p', 'h', 2026))[5], 12, 'con margen 5, quien compró 40 paga 12');
 select pg_temp.param('margen_hojas', 13);
 select is((pg_temp.faltan('p', 'h', 2026))[4], 9, 'con margen 13, quien compró 39 paga 9');
+select pg_temp.param('margen_hojas', 52);
+select is((pg_temp.faltan('p', 'h', 2026))[1], 52, 'sin haber comprado nada no hay mínimo rebajado, sea cual sea el margen');
 select pg_temp.param('margen_hojas', 12);
 select pg_temp.param('minimo_hojas', 45);
 select is((pg_temp.faltan('p', 'h', 2026))[5], 5, 'con mínimo 45, quien compró 40 paga 5');
