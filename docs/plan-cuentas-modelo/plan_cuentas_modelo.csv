@@ -264,7 +264,7 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 43101,Otros ingresos y ajustes acreedores,acreedora,ingreso,false,false,BOB,,431,4,true
 4310101,Otros ingresos propios identificados,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,true
 4310102,Ganancia por baja/venta de activos fijos,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,false
-4310103,Sobrantes de arqueo/inventario reconocidos,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,false
+4310103,Sobrantes de arqueo/inventario reconocidos,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,true
 4310104,Reversión de deterioros y provisiones,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,false
 4310105,Donaciones y aportes no reembolsables,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,false
 4310106,Ajustes por inflación / tenencia ganados,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,false
@@ -384,7 +384,7 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 64,Ajustes y pérdidas,deudora,gasto,false,false,BOB,,6,2,true
 641,Ajustes y pérdidas,deudora,gasto,false,false,BOB,,64,3,true
 64101,"Pérdidas, deterioros y ajustes",deudora,gasto,false,false,BOB,,641,4,true
-6410101,Faltantes de caja reconocidos,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false
+6410101,Faltantes de caja reconocidos,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,true
 6410102,Faltantes y mermas de inventario,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,true
 6410103,Deterioro de inventarios,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false
 6410104,Previsión/deterioro de CxC,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false

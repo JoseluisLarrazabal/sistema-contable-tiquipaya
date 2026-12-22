@@ -11,18 +11,20 @@ Actualizado el 22-dic-2026 de madrugada. Con este archivo, los planes que enlaza
 | Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
 | Avance | **131 de 164 puntos de P1 (80 %)** con las pantallas de cuentas por cobrar y por pagar. P2 (83) y P3 (77), sin empezar |
-| Producción | Supabase `kdumwbowlnxkranahdtq`: **37** migraciones, hasta `20270105100000_nivelacion_frecuencias_2`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
-| En curso | Dos ramas en worktrees: `feat/cierre-a-banco` (migración `20270106100000`) y `feat/asiento-manual` (`20270107100000`), construidas y corregidas tras una crítica adversarial. Se integran en ese orden |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **38** migraciones, hasta `20270106100000_cierre_dia`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
+| En curso | Dos ramas en worktrees, construidas: `feat/asiento-manual` (migración `20270107100000`), corregida tras dos revisiones adversariales; `feat/roles` (`20270108100000` y `20270108100100`), en revisión adversarial. Se integran en ese orden |
 
 ### Siguiente paso concreto
 
-1. **Cierre del día** (`feat/cierre-a-banco`, [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md)): rebase sobre `main`, nueva revisión de las correcciones e integración. La nivelación y el cierre redefinen `public.recibos_anulables`: se unen a mano (la nivelación agrega las semanas al concepto; el cierre, los motivos de no poder anular).
-2. **Asiento manual y cierre de mes** (`feat/asiento-manual`, [`plan-asiento-manual.md`](plan-asiento-manual.md)), después del cierre: agregar a `concurrencia_asientos.sh` los casos contra `cerrar_dia` y `precierre_dia`, e impedir cerrar un mes con un día en precierre. `ci.yml` choca con el cierre.
-3. **Roles y accesos** ([`plan-roles.md`](plan-roles.md), SIS-158) con el ahorro para la auxiliar (SIS-153): hace falta para crear los usuarios reales. Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147, migración `20270108…` o posterior).
-
-4. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic).
+1. **Asiento manual y cierre de mes** (`feat/asiento-manual`, [`plan-asiento-manual.md`](plan-asiento-manual.md)): rebase sobre el cierre del día, agregar a `concurrencia_asientos.sh` los casos contra `cerrar_dia` y `precierre_dia`, e impedir cerrar un mes con un día en precierre. `ci.yml` choca.
+2. **Roles y accesos** (`feat/roles`, [`plan-roles.md`](plan-roles.md), SIS-158) con el ahorro para la auxiliar (SIS-153): al rebasar hay que clasificar las funciones nuevas del cierre y del asiento. También: actualizar en la 122 las pruebas que esperan que Contabilidad no anule un pase de otro día, quitar «solo hoy» de `anular_asiento_manual` y dar lectura de cierre y asientos a delegado y fiscalizadores. Hace falta para crear los usuarios reales. Después, **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147, migración `20270109…` o posterior).
+3. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic).
 
 **Antes del 28-dic, según lo que responda la contadora en SIS-159:** desde cuántas hojas compradas vale el mínimo de 48 (hoy basta una; con ninguna son 52), si las semanas pagadas tarde cuentan para el Canastón (hoy sí) y el precio semanal de la volqueta (sin él no se le puede cobrar). Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclaraciones-ceo-2026-12-21.md). Las semanas ya transcurridas se cobran con el concepto y la tarifa de nivelación: si no están configurados, no se cobran.
+
+**Antes de usar el cierre del día en producción** ([`plan-cierre-a-banco.md`](plan-cierre-a-banco.md), «Cómo quedó»): fijar el banco de destino de cada caja, tener el concepto de traspaso y activar `6410101`, `4310103` y la cuenta de banco del ahorro (`1110303`) si aplica. Contabilidad prepara el ajuste de un faltante o sobrante y lo autoriza un administrador distinto (`app.puede_autorizar_ajuste()`); falta que el CTO confirme quién autoriza. Si la caja de ahorro pasa a banco, no hay cómo traer dinero para devoluciones hasta AHO-03.
+
+**Antes de registrar asientos a mano:** marcar las cuentas de deudas y configurar el ahorro. Una cuenta con un asiento manual ya no se puede marcar como de deuda, ni anulándolo.
 
 **Antes de la primera operación real:** activar el plan de cuentas y marcar las cuentas de deudas (en el modelo, `1120602`, préstamos a afiliados, entre otras). Una cuenta que ya tiene líneas en el libro no se puede marcar nunca.
 
@@ -40,6 +42,7 @@ Actualizado el 22-dic-2026 de madrugada. Con este archivo, los planes que enlaza
 
 - `docs/entrega/demo/cargar-demo.sh` no carga: ya fallaba en `main` (faltan las hojas previas) y ahora además necesita el concepto de nivelación. No afecta a producción ni a `supabase/demo.sql`. Hay que arreglarlo antes de la demostración y la capacitación.
 
+- Cierre del día: la migración sobre una base que ya tenga conteos de arqueo (en producción no hay), impresión en papel y lector de pantalla.
 - Nivelación de varias gestiones: impresión en papel, lector de pantalla y el cruce de la medianoche del domingo (una semana pasa de actual a atrasada: la pantalla manda cuántas atrasadas vio y el servidor rechaza si ya no coincide, aunque las dos tarifas sean iguales; probado con pgTAP y con la fecha simulada, no en la noche real).
 - Numeración anual: los scripts de concurrencia no se corrieron con el reloj adelantado (la suite pgTAP sí, del 31-dic al 3-ene). El relleno de años de la migración no tiene prueba propia; en producción no hay documentos.
 - Cuentas por cobrar y por pagar: `imprimir_recibos` acepta una operación en dólares y no devuelve la moneda. Las pantallas no ofrecen imprimirla; el formato en dólares es de COM-01. Sin probar: lector de pantalla, impresión en papel y el cruce de medianoche.
@@ -51,7 +54,7 @@ Actualizado el 22-dic-2026 de madrugada. Con este archivo, los planes que enlaza
 ### Reglas entre ramas
 
 - `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
-- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270107100000`, reservada por la rama del asiento manual.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. La próxima migración debe ser posterior a `20270108100100`; `20270107100000` es del asiento manual y `20270108…` de roles. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
 - Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
 
 ### Esperando a otras personas

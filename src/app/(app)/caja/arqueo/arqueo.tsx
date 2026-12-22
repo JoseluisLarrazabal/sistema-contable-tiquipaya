@@ -2,16 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
+import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { avisoPosterior } from "@/lib/cierre";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
-export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; pendiente: Conteo | null; ultimo: Conteo | null };
-export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null };
+export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
+export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null; motivo: string | null };
 
 const fecha = (f: string) => f.split("-").reverse().join("/");
 const cents = (v: number | string) => aCentavos(Number(v));
@@ -24,6 +26,10 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
   const [justificar, setJustificar] = useState(false);
   const [just, setJust] = useState("");
   const [error, setError] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [exigido, setExigido] = useState(false); // la base pidió el motivo aunque esta pantalla no lo sabía
+  const pideMotivo = datos.pide_motivo || exigido;
+  const motivoRef = useRef<HTMLInputElement>(null);
   // Pestaña vieja: si la base ya tiene otro conteo pendiente (se recontó en otra pantalla), se muestra ese.
   const [visto, setVisto] = useState(datos.pendiente?.conteo_id ?? null);
   const vigente = datos.pendiente?.conteo_id ?? null;
@@ -59,7 +65,7 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
 
   const olvidar = () => { try { sessionStorage.removeItem(guardado); } catch { /* sin almacenamiento */ } };
   const aplicar = (r: Respuesta, despues?: () => void) => {
-    if (r.ok) { setConteo(r.conteo); setError(""); despues?.(); ir.refresh(); } else { setError(r.error); ir.refresh(); } // refresca: quizá otra pantalla ya cambió el conteo vigente
+    if (r.ok) { setConteo(r.conteo); setError(""); setMotivo(""); despues?.(); ir.refresh(); } else { setError(r.error); if (r.pideMotivo) setExigido(true); ir.refresh(); } // refresca: quizá otra pantalla ya cambió el conteo vigente
   };
   const conRed = (f: () => Promise<void>) => empezar(async () => {
     try { await f(); } catch (e) { unstable_rethrow(e); setError("No hay conexión con el servidor. Lo contado se conserva; intenta de nuevo."); }
@@ -79,7 +85,8 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
   }
   const guardar = () => {
     if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
-    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant)), olvidar));
+    if (pideMotivo && motivo.trim().length < 3) { setError("Esta caja ya se contó: escribe el motivo del nuevo conteo (al menos 3 letras)."); motivoRef.current?.focus(); return; }
+    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : ""), olvidar));
   };
   const cerrar = () => {
     if (!conteo) return;
@@ -112,6 +119,12 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
       <div className="arq-izq">
         <div className="sec-head"><h2 id="arq-cont" className="sec">{conteo ? "Conteo guardado" : `Contar ${datos.caja.nombre}`}</h2>
           {u && !conteo && <span className="hint">Último arqueo cerrado: {fecha(u.fecha)} {u.hora}</span>}</div>
+        {datos.precierre && (
+          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>El día {fecha(datos.precierre)} está en precierre: se cuenta contra el saldo de ese día. Con el arqueo cerrado, sigue en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>.</span></p>
+        )}
+        {datos.precierre && avisoPosterior(datos.posterior, mon, datos.precierre) && (
+          <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(datos.posterior, mon, datos.precierre)}</span></p>
+        )}
         {conteo ? (
           <Resultado c={conteo} mon={conteo.moneda} justificar={justificar} just={just} setJust={setJust} pendiente={pendiente} imprimiendo={imprimiendo}
             resultadoRef={resultadoRef} alRecontar={recontar} alCerrar={() => (cents(conteo.diferencia) === 0 ? cerrar() : justificar ? cerrar() : setJustificar(true))}
@@ -134,6 +147,11 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
                 </tbody>
               </table>
               <div className="arq-total"><span>Total contado</span><output aria-live="polite" className="num">{montoMoneda(total, mon)}</output></div>
+              {pideMotivo && (
+                <div className="field"><label htmlFor="arq-motivo">Motivo del nuevo conteo</label>
+                  <input ref={motivoRef} id="arq-motivo" className="input" maxLength={300} autoComplete="off" value={motivo} disabled={pendiente}
+                    onChange={(e) => { setMotivo(e.target.value); clave.current = crypto.randomUUID(); }} placeholder="Ej.: faltó contar un fajo" /></div>
+              )}
               <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
               <button ref={guardarRef} type="submit" className="btn btn-primary btn-big" disabled={pendiente}>
                 {pendiente ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : "Guardar conteo"}</button>
@@ -156,7 +174,7 @@ export function Arqueo({ usuario, datos, historial }: { usuario: string; datos: 
                     <td className="cut" title={h.usuario ?? undefined}>{h.usuario}</td>
                     <td className="num">{formatearMonto(cents(h.contado))}</td>
                     <td className={cents(h.diferencia) === 0 ? "" : "dif-mal"}>{textoDiferencia(cents(h.diferencia), mon)}</td>
-                    <td>{ETIQUETA_ESTADO[h.estado]}</td>
+                    <td title={h.motivo ?? undefined}>{ETIQUETA_ESTADO[h.estado]}{h.motivo && <small className="hint"> · {h.motivo}</small>}</td>
                     <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Imprimir el conteo del ${fecha(h.fecha)} ${h.hora}`} onClick={() => void imprimir(h.conteo_id)}>Imprimir</button></td>
                   </tr>
                 ))}
@@ -186,7 +204,9 @@ function Resultado({ c, mon, justificar, just, setJust, pendiente, imprimiendo, 
           <dt>Contado</dt><dd>{montoMoneda(cents(c.contado), mon)}</dd>
           <dt>Esperado en caja</dt><dd>{montoMoneda(cents(c.esperado), mon)}</dd>
           <dt>Saldo del arqueo anterior</dt><dd>{montoMoneda(cents(c.saldo_inicial), mon)}</dd>
+          {c.dia && <><dt>Día que se cierra</dt><dd>{fecha(c.dia)}</dd></>}
         </dl>
+        {c.motivo && <p className="hint">Motivo del nuevo conteo: {c.motivo}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Movido por cada usuario desde el arqueo anterior">
           <table className="tbl">
             <caption className="arq-cap">Movido desde el arqueo anterior</caption>
@@ -197,6 +217,18 @@ function Resultado({ c, mon, justificar, just, setJust, pendiente, imprimiendo, 
             </tbody>
           </table>
         </div>
+        {c.anulaciones.length > 0 && (
+          <div>
+            <h3 className="arq-cap">Anulaciones que afectan esta caja</h3>
+            <ul className="arq-anul">
+              {c.anulaciones.map((a) => <li key={a.anulacion}><b className="num">{a.recibo}</b> · {formatearMonto(cents(a.importe))} · {a.motivo} <span className="hint">({a.anulacion}, {a.usuario ?? "—"}, {fecha(a.fecha)} {a.hora})</span></li>)}
+            </ul>
+          </div>
+        )}
+        {c.ajuste && (
+          <p className="hint"><b>{notaAjuste(c.ajuste)[0]}</b>{notaAjuste(c.ajuste)[1]}</p>
+        )}
+        {cerrado && dif !== 0 && !c.ajuste && <p className="hint">La diferencia se puede regularizar en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>, con autorización de Administración.</p>}
         {cerrado ? (
           <p className="hint"><b>Arqueo cerrado</b> por {c.cierre?.cerrado_por ?? "—"} el {fecha(c.cierre?.fecha ?? c.fecha)} {c.cierre?.hora}.{c.cierre?.justificacion ? ` Justificación: ${c.cierre.justificacion}` : ""}</p>
         ) : justificar && dif !== 0 ? (

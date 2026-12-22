@@ -8,7 +8,7 @@
 | Flujo | CEO, 21-dic, 20:17: precierre diario, arqueo, regularización de diferencias y cierre definitivo, con un ejemplo de faltante de Bs 20 |
 | Aprobado | CEO, 21-dic, por medio del CTO, las cuatro reglas: ajuste preparado por Contabilidad y autorizado por Administración, dos personas distintas (10); importe tomado del arqueo (8); se puede cerrar con el faltante en investigación (11); el día no se reabre después del cierre definitivo (12) |
 | Reemplaza | «No se implementa un traslado incondicional» (17-dic) y la decisión 6 de [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md) en lo que toca al ahorro |
-| Rama | `feat/cierre-a-banco`, cuando se libere una de las tres activas |
+| Rama | `feat/cierre-a-banco`, sobre `feat/correlativos-anuales`. Migración `20270106100000` |
 | Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic) |
 
 ## Para qué
@@ -57,6 +57,16 @@ El día es de todo el sindicato, no de una caja, y pasa por tres estados: **abie
 22. Si un día quedó sin cerrar y ya hay operaciones del siguiente, la ventanilla no se bloquea: se avisa, y el arqueo siguiente abarca los dos días.
 23. Orden de bloqueos: plan, periodo, cajas por id. `cerrar_arqueo` hoy toma solo la caja: se corrige.
 
+### Precisiones para la base (21-dic, noche)
+
+24. **La barrera es «hasta tal fecha», no «tal día».** Con un precierre o cierre vigente del día D se rechaza toda operación con fecha menor o igual a D. Si no, quedaría abierta la puerta de cargar algo con fecha anterior.
+25. **Qué día se puede precerrar:** hoy, o el último día con operaciones si después de él no hay ninguna (caso «ayer nadie cerró y aún no se vendió nada»). Si ya hay operaciones posteriores, se cierra hoy y abarca los días pendientes (22). Solo hay un precierre vigente a la vez.
+26. **Medianoche.** Entre el precierre y el cierre puede cambiar el día y pueden entrar ventas de D+1. El saldo congelado, el tope del pase (17) y el ajuste se calculan con lo que hay hasta D, nunca con el saldo del momento. El pase saca de la caja lo de D y deja intacto lo vendido en D+1.
+27. **Serialización.** Toda operación toma un candado compartido del cierre de su organización antes de comprobar la barrera; el precierre, la reapertura y el cierre lo toman exclusivo. El precierre no bloquea cajas: con el exclusivo tomado ya no hay operaciones en curso y su lectura es firme. Hay que demostrar que no hay interbloqueo con el orden plan, periodo, cajas.
+28. **Reintentos.** Repetir con la misma clave un cobro ya registrado antes del precierre devuelve su recibo: la barrera solo frena operaciones nuevas. El precierre, el ajuste y el cierre también son idempotentes.
+29. **El pase y el ajuste son operaciones reales** (recibo, asiento, bitácora), no asientos sueltos: caja y mayor tienen que seguir iguales.
+30. **Primer uso.** Sin ningún cierre previo no hay barrera y todo funciona como hoy.
+
 ### Ejemplo (CEO)
 
 Saldo al precierre 10.000, contado 9.980, faltante 20. Con el ajuste autorizado: Debe `6410101` 20, Haber caja 20, con la fecha del día. Al día siguiente, primer asiento: Debe banco 9.980, Haber caja 9.980. La caja empieza en 0,00. Es el caso de prueba principal.
@@ -80,3 +90,35 @@ Saldo al precierre 10.000, contado 9.980, faltante 20. Con el ajuste autorizado:
 - Una operación común con fecha futura se sigue rechazando.
 - Caja = mayor en todos los casos; solo el ajuste cambia el resultado del mes.
 - Concurrencia: cobro durante el precierre; dos cierres; cierre contra traspaso a mano.
+
+## Cómo quedó (21-dic)
+
+Donde esta sección difiera del diseño de arriba, manda esta. Cambios del 21-dic tras la revisión adversarial y la decisión del CEO sobre permisos (en el sindicato no hay nadie de Administración: la única con ese papel es la contadora, CON; ADM es el superadministrador de QUIVO).
+
+- Barrera: un trigger `operacion_cierre` sobre `app.operacion`, por donde pasan todos los caminos. Candado `cierre:<org>`: compartido en las operaciones (dentro de `bloquear_plan_compartido`), exclusivo en precierre, reapertura, cierre y cambio de destino. Orden: cierre, plan, periodo, cajas por id, serie.
+- **Permisos:** CON y ADM hacen precierre, cuentan, cierran, reabren (con motivo), fijan el banco de cada caja, las cuentas del ajuste y la fecha del pase. AUX no ve nada del cierre; solo lee el rechazo, que dice que lo reabre Contabilidad. Reemplaza al punto 4 («solo ADM reabre»).
+- **Ajuste:** lo prepara CON o ADM y lo autoriza ADM, persona distinta. Está consultado al CEO. Quién autoriza, y por tanto quién anula un ajuste, vive en `app.puede_autorizar_ajuste()`; en la pantalla hay textos que nombran a Administración. Consecuencia mientras no cambie: la contadora prepara, pero solo QUIVO puede autorizar.
+- **Ajuste anulado:** su diferencia vuelve a «sin regularizar» hasta contar otra vez; con el conteo nuevo se rehace. Con el día en precierre, si el ajuste de ese día se anuló después (hoy, sobre el de ayer), contar ayer otra vez no lo ve: se muestra el último conteo, cuadre o no, y se pide cerrar o reabrir primero.
+- **Diferencia ya corregida:** un conteo no se ajusta, y la pantalla dice por qué, si (a) después de contar se anuló algo que ya estaba registrado al contar, de cualquier fecha (el conteo guarda en `corte` la última operación de la caja), o (b) con fecha posterior al día contado se anuló algo de ese día. Lo anulado antes de contar no estorba.
+- **Movido por cada usuario:** lo que el conteo ve (hasta su día) y el arqueo cerrado anterior no vio, así saldo inicial + movido = esperado. Lo cobrado con fecha posterior al día que se cierra sale en el arqueo siguiente (el conteo guarda en `desde_fecha` hasta qué día vio el anterior).
+- El motivo del conteo se pide desde el segundo conteo del mismo momento (mismo precierre, o mismo día sin precierre).
+- Un ajuste preparado por conteo; para rehacerlo se cuenta de nuevo. Sus conceptos (`ARQ-FALTANTE`, `ARQ-SOBRANTE`, serie `AJ`) quedan inactivos: no se usan a mano. `6410101` y `4310103` van activas en el plan modelo.
+- El precierre pide confirmación y propone el día pendiente más antiguo. Al contar y al ajustar en precierre se muestra cuánto de la caja es de operaciones posteriores.
+- Si el cierre no puede pasar el efectivo porque después salió dinero de la caja, lo dice con las salidas: anular esa salida, o reabrir y cerrar el día de hoy.
+- El cierre confirma por caja el importe, el banco y la fecha del pase; si algo cambió, no cierra.
+- **Feriado o depósito que no se hizo:** CON anula el pase el día de su fecha (ADM, después también) y el dinero vuelve completo a la caja, también el del ahorro. No se borra ni se modifica.
+- Hay una sola cuenta de banco: las cajas en bolivianos pasan a la misma. Se pueden crear otras en Cajas y cambiar el destino; lo ya cerrado conserva su banco.
+- El pase en dólares usa la tasa de D+1 si ya está cargada; si no, la de D. Los pases no cuentan para la tasa del día.
+- El periodo del día del pase tiene que estar abierto aunque no haya nada que pasar.
+- La fecha del pase es D+1. Se puede configurar que el pase de un cierre de sábado lleve fecha del lunes; en ese caso el domingo no se cierra aparte.
+- Sin hacer: registrar el número de boleta del depósito y cobrar el faltante a quien manejaba la caja (hoy la cuenta se puede cambiar, pero no admite auxiliar).
+- Pruebas: `supabase/tests/database/122_cierre_dia.test.sql` y `supabase/tests/concurrencia_cierre.sh`.
+
+### Límites conocidos
+
+- Nada confirma que el depósito se hizo: el pase se registra al cerrar, sin boleta. Es la pregunta de la boleta (SIS-145).
+- Si la caja de ahorro pasa a banco, no hay cómo traer dinero del banco para las devoluciones: la caja de ahorro no se traspasa. Se resuelve en AHO-03.
+- Autorizar el ajuste primero y anular después el recibo que causaba la diferencia también la corrige dos veces; el siguiente conteo lo muestra como sobrante (o faltante).
+- La comprobación de «diferencia ya corregida» mira anulaciones. Una diferencia corregida registrando después lo que faltaba (un recibo nuevo) no la detecta: antes de autorizar hay que mirar lo registrado desde el conteo.
+- «Anulaciones que afectan esta caja», en el arqueo, tiene su propia ventana: si el día anterior quedó sin cerrar, puede omitir una anulación que sí suma en «Movido por cada usuario» (visto por lectura, sin reproducir).
+- Repetir un conteo sin recargar, tras una respuesta perdida y una reapertura, muestra el conteo viejo; al cerrar el arqueo la base lo rechaza.

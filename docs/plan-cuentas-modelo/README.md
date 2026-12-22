@@ -6,7 +6,7 @@ Plan de cuentas propuesto por QUIVO para el sindicato: propuesta V1.0 del CEO (1
 
 | Archivo | Qué es |
 |---|---|
-| `plan_cuentas_modelo.csv` | El plan completo: 393 filas, 264 cuentas de movimiento (156 activas y 108 inactivas). Es el archivo que se importa |
+| `plan_cuentas_modelo.csv` | El plan completo: 393 filas, 264 cuentas de movimiento (158 activas y 106 inactivas). Es el archivo que se importa |
 | `mapa_conceptos.csv` | Cada concepto de cobro y operación de caja actual, con su cuenta nueva, la alternativa, qué falta validar y las seis columnas de configuración: `serie`, `quien_cobra`, `fondo`, `precio_estable`, `importe_libre`, `pide_persona` (117 filas) |
 | `asientos_guia.csv` | Asientos de ejemplo de las págs. 24 a 27 del plan V1.0 con códigos V1.1, una fila por línea: `caso`, `linea`, `cuenta`, `debe`, `haber`, `moneda`, `control`. Incluye 5 casos sin asiento |
 | `cambios.md` | Qué se corrigió de la V1.0, qué falta en el sistema y las preguntas abiertas |

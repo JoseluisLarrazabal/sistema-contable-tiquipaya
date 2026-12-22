@@ -16,7 +16,7 @@ export function ArqueoImpreso({ c }: { c: Conteo }) {
       <article className="arq-doc">
         <header className="arq-cab">
           <div><h1>Arqueo de caja</h1><p>{c.org_nombre}</p></div>
-          <div className="arq-meta"><b>{c.caja_nombre}</b> ({c.caja_codigo}) · {c.moneda === "USD" ? "dólares" : "bolivianos"}<br />{fecha(c.fecha)} {c.hora} · contó {c.usuario ?? "—"}</div>
+          <div className="arq-meta"><b>{c.caja_nombre}</b> ({c.caja_codigo}) · {c.moneda === "USD" ? "dólares" : "bolivianos"}<br />{fecha(c.fecha)} {c.hora} · contó {c.usuario ?? "—"}{c.dia && <><br />Cierre del día {fecha(c.dia)}</>}</div>
         </header>
         <div className="arq-cuerpo">
           <table className="arq-cortes">
@@ -44,6 +44,17 @@ export function ArqueoImpreso({ c }: { c: Conteo }) {
             </table>
           </div>
         </div>
+        {c.anulaciones.length > 0 && (
+          <div className="arq-cuerpo arq-anulaciones">
+            <table>
+              <caption>Anulaciones que afectan esta caja</caption>
+              <thead><tr><th>Recibo anulado</th><th>Importe</th><th>Motivo y quién anuló</th></tr></thead>
+              <tbody>{c.anulaciones.map((a) => <tr key={a.anulacion}><td>{a.recibo}</td><td>{m(a.importe)}</td><td>{a.motivo} ({a.anulacion}, {a.usuario ?? "—"}, {fecha(a.fecha)} {a.hora})</td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
+        {c.motivo && <p className="arq-just">Motivo del nuevo conteo: {c.motivo}</p>}
+        {c.ajuste && <p className="arq-just">{c.ajuste.recibo ? `${c.ajuste.anulado ? "Ajuste anulado" : "Regularizado con"} ${c.ajuste.recibo}: ${c.ajuste.motivo}. Respaldo: ${c.ajuste.respaldo}. Preparó ${c.ajuste.preparado_por ?? "—"}, autorizó ${c.ajuste.autorizado_por ?? "—"}.` : `Ajuste preparado, sin autorizar: ${c.ajuste.motivo}.`}</p>}
         <p className="arq-just"><b>{ETIQUETA_ESTADO[c.estado]}.</b>{c.cierre?.justificacion ? ` Justificación: ${c.cierre.justificacion}` : ""}{c.cierre ? ` (cerrado por ${c.cierre.cerrado_por ?? "—"}, ${fecha(c.cierre.fecha)} ${c.cierre.hora})` : ""}</p>
         <div className="arq-firmas">
           <div><span>Contadora</span><small>Nombre y firma</small></div>

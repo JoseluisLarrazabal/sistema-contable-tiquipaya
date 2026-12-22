@@ -6,7 +6,7 @@ import { hoyIso } from "@/lib/fechas";
 import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
 import { cuentasDeDiferencia, esTipo, lineasDeDeuda } from "@/lib/obligaciones-entrada";
 import { anioConfirmado, anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
-import { conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
+import { cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
 // Las series las fija solo ADM: lo exige la base y aquí se corta antes.
@@ -179,4 +179,23 @@ export const guardarDeudas = accion(async (f, rpc) => {
     cambiada = d.de;
   }
   return { ok: "Cobros y pagos de deudas configurados." };
+});
+
+// Cierre del día (BAN-01): a qué banco pasa cada caja y las cuentas del ajuste de arqueo. CON y ADM.
+export const fijarDestinosCierre = accion(async (f, rpc) => {
+  const actual = await cierreConfiguracion();
+  const salta = f.get("sabado") === "lunes";
+  if (salta !== actual.salta_domingo) await rpc("guardar_fecha_pase", { p_salta_domingo: salta });
+  for (const c of actual.cajas) {
+    const campo = `destino-${c.codigo}`;
+    if (!f.has(campo)) continue; // la caja se creó después de abrir la pantalla
+    const banco = f.get(campo) === "" ? null : codigo(f, campo, "Banco");
+    if (banco !== c.destino) await rpc("fijar_destino_cierre", { p_caja: c.codigo, p_banco: banco });
+  }
+  return { ok: "Pase a banco guardado." };
+});
+
+export const guardarCuentasArqueo = accion(async (f, rpc) => {
+  await rpc("guardar_cuentas_arqueo", { p_faltante: cuenta(f, "faltante"), p_sobrante: cuenta(f, "sobrante") });
+  return { ok: "Cuentas del ajuste guardadas." };
 });

@@ -515,7 +515,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 
 /* anulación de recibos (ROL-02) */
 .enlace-peligro { color: var(--color-danger); }
-.dlg-anular { margin: auto; padding: 0; border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.dlg-anular { margin: auto; padding: 0; white-space: normal; /* se abre dentro de una celda, que es nowrap */ border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
 .dlg-anular::backdrop { background: rgb(23 23 20 / 0.4); }
 .dlg-cuerpo { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
 .dlg-cuerpo .ok-band { margin: -16px -18px 0; }
@@ -528,6 +528,25 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .anu-motivo { height: auto; padding: 8px 12px; resize: vertical; font: inherit; }
 .anu-lista { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .dlg-cuerpo .err:empty { display: none; }
+
+/* cierre del día (BAN-01) */
+.cie-aviso:focus { outline: none; }
+.cie-aviso p { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: var(--text-sm); }
+.cie-aviso p:empty { height: 0; margin: 0; }
+.cie-cajas { margin-bottom: 0; }
+.cie-cajas .caja-card:hover { background: var(--color-surface); }
+.cie-cajas .btn { margin-top: auto; }
+.cie-paso { display: flex; gap: 6px; align-items: center; font-weight: 600; font-size: var(--text-sm); }
+.lines dd.cie-banco { font-family: var(--font-ui); }
+.lines.cie-ajuste { grid-template-columns: auto minmax(0, 1fr); margin: 8px 0; }
+.lines.cie-ajuste dd { font-family: var(--font-ui); text-align: left; overflow-wrap: anywhere; }
+.cie-pases { margin: 8px 0 12px; padding-left: 18px; overflow-wrap: anywhere; }
+.cie-pases li + li { margin-top: 6px; }
+.cie-faltan { list-style: none; margin: 0 0 12px; padding: 0; color: var(--color-danger); font-weight: 600; font-size: var(--text-sm); }
+.cie-faltan li { display: flex; gap: 6px; align-items: center; }
+.warn.cie-confirma .btn { min-height: 44px; } /* cierre irreversible: blanco táctil completo */
+.caja > p + .acc, .caja > .lines + .frm-pie, .caja > p + .frm { margin-top: 10px; }
+.arq-anul { margin: 0; padding-left: 18px; font-size: 14px; overflow-wrap: anywhere; }
 
 /* arqueo (ARQ-01 a 05) */
 .arq { display: grid; gap: 16px; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; max-width: 1280px; }
@@ -562,6 +581,8 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .arq-res dd { margin: 0; text-align: right; }
   .arq-res .fuerte { font-weight: 700; font-size: 12pt; border-top: 1pt solid #000; padding-top: 3pt; }
   .arq-just { margin: 0; overflow-wrap: anywhere; }
+  .arq-cuerpo.arq-anulaciones { display: block; }
+  .arq-anulaciones th:last-child, .arq-anulaciones td:last-child { text-align: left; overflow-wrap: anywhere; }
   .arq-firmas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28pt; padding-top: 44pt; break-inside: avoid; }
   .arq-firmas div { border-top: 1pt solid #000; padding-top: 3pt; display: flex; flex-direction: column; }
   .arq-firmas span { font-weight: 700; }

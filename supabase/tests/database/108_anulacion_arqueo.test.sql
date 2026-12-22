@@ -165,7 +165,7 @@ begin
   return v_j;
 end $$;
 create function pg_temp.conteo(p_clave text, p_caja text, p_monto numeric) returns jsonb language sql as $$
-  select public.registrar_conteo(p_clave, pg_temp.caja(p_caja), pg_temp.cortes(p_monto)) $$;
+  select public.registrar_conteo(p_clave, pg_temp.caja(p_caja), pg_temp.cortes(p_monto), 'Recuento de prueba') $$;
 grant execute on function pg_temp.err(text), pg_temp.flush(), pg_temp.ro(text, jsonb), pg_temp.rl(text, numeric, int, text), pg_temp.id(text),
   pg_temp.cobro(uuid, uuid, date[], numeric, numeric), pg_temp.anular(uuid[], text), pg_temp.grupo(uuid), pg_temp.anul_de(uuid), pg_temp.saldo(text),
   pg_temp.caja(text, uuid), pg_temp.cuadre(), pg_temp.cortes(numeric, text), pg_temp.conteo(text, text, numeric) to authenticated;
@@ -539,7 +539,7 @@ select pg_temp.rl('t_base', 200, 0, 'ING');
 select pg_temp.ro('traspaso', jsonb_build_object('sentido', 'salida', 'caja', 'ING', 'caja_destino', 'IUS', 'importe_destino', 25, 'tc', 6.96,
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'TRASP', 'importe', 174))));
 select pg_temp.con();
-insert into e select 't1', public.registrar_conteo('cnt-t1', pg_temp.caja('IUS'), '{"100": 2, "50": 1, "20": 1, "5": 1}');
+insert into e select 't1', public.registrar_conteo('cnt-t1', pg_temp.caja('IUS'), '{"100": 2, "50": 1, "20": 1, "5": 1}', 'Tras el traspaso');
 select is((select hasta_seq from app.arqueo_conteo where id = (select (j ->> 'conteo_id')::uuid from e where k = 't1')), (select seq from app.operacion where id = pg_temp.id('traspaso')),
   'el conteo de la caja destino llega hasta el traspaso recibido');
 select is((select (j ->> 'diferencia')::numeric from e where k = 't1'), 0.00, 'y cuadra: lo recibido en el traspaso está en el esperado (275 USD)');

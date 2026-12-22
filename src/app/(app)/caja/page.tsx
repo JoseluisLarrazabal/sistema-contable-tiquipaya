@@ -72,6 +72,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
           <button type="submit" className="btn">Ver</button>
         </form>
         <Link href="/caja/traspasos" className="btn">Traspaso</Link>
+        <Link href="/caja/cierre" className="btn">Cierre del día</Link>
         <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className="btn btn-primary">Hacer arqueo</Link>
       </div>
 

@@ -1,0 +1,56 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+
+const caja = (x: Partial<CajaCierre>): CajaCierre => ({
+  caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
+  diferencia: "-20.00", sirve: true, cerrado: true, destino_id: "b", destino_nombre: "Banco", importe: "9980.00", posterior: 0, ...x,
+});
+
+test("el ejemplo del CEO: pasan 9.980 y quedan 20", () => {
+  assert.deepEqual(avisosDePase([caja({})], "2027-01-01"), ["Pasan Bs 9.980,00 de Caja ingresos a Banco con fecha 01/01/2027 y la caja queda en Bs 20,00."]);
+  assert.deepEqual(pasesDe([caja({})], "2027-01-01"), { c1: { importe: 9980, destino: "b", fecha: "2027-01-01" } });
+  assert.deepEqual(pasesDe([caja({ importe: 0 })], "2027-01-01"), {});
+});
+
+test("lo posterior al día que se cierra se aparta antes de contar", () => {
+  assert.equal(avisoPosterior("500.00", "BOB", "2026-12-20"), "Bs 500,00 son de operaciones posteriores al 20/12/2026: apártalos antes de contar.");
+  assert.match(avisoPosterior(-30, "BOB", "2026-12-20")!, /salieron Bs 30,00 .* corto/);
+  assert.equal(avisoPosterior("0.00", "BOB", "2026-12-20"), null);
+  assert.equal(avisoPosterior(null, "BOB", "2026-12-20"), null);
+});
+
+test("sin destino se dice que la plata se queda; en cero no se dice nada", () => {
+  assert.match(avisosDePase([caja({ importe: 0, destino_id: null })], "2027-01-01")[0], /no tiene banco de destino\): queda con Bs 10\.000,00/);
+  assert.deepEqual(avisosDePase([caja({ importe: 0, saldo: 0 })], "2027-01-01"), []);
+});
+
+test("sin el arqueo cerrado no se anuncia lo que pasará", () => {
+  assert.deepEqual(avisosDePase([caja({ sirve: false, importe: 0 })], "2027-01-01"), []);
+  assert.deepEqual(avisosDePase([caja({ cerrado: false, importe: 0 })], "2027-01-01"), []);
+});
+
+test("qué impide cerrar", () => {
+  assert.equal(pasoCaja(caja({ sirve: false })), "sin_contar");
+  assert.equal(pasoCaja(caja({ cerrado: false })), "sin_cerrar");
+  assert.equal(pasoCaja(caja({ requerida: false, sirve: false })), "no_requiere");
+  assert.deepEqual(pendientesDeCierre([caja({}), caja({ sirve: false }), caja({ cerrado: false })]),
+    ["Falta contar Caja ingresos después del precierre.", "Falta cerrar el arqueo de Caja ingresos."]);
+});
+
+test("«Regularizado» no se dice mientras la caja siga en la lista de diferencias", () => {
+  const c = caja({ contado: "9980.00", saldo: "9980.00", diferencia: "-20.00" });
+  assert.equal(tarjetaAjustada(c, []), "Regularizado");
+  assert.equal(tarjetaAjustada(c, [{ caja_id: "c1" }]), "Sin regularizar");
+  assert.equal(tarjetaAjustada(caja({}), []), null);
+});
+
+test("«el pase lleva fecha del lunes» solo si el cierre fue antes de hoy", () => {
+  const cierre = (fecha: string, pase: string) => ({ fecha, hora: "", usuario: null,
+    pases: [{ caja: "Caja", banco: "Banco", moneda: "BOB" as const, importe: "1.00", recibo: "TR 000001", fecha: pase, anulado: false }] });
+  // Cerrado hoy: el pase es de mañana, y no es «del lunes».
+  assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: cierre("2026-12-22", "2026-12-23") }), /hoy ya está cerrado/);
+  // Cerrado el sábado, visto el domingo.
+  assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-20", ultimo_cierre: cierre("2026-12-19", "2026-12-21") }), /fecha del lunes/);
+  assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: null }), /hoy ya está cerrado/);
+});
