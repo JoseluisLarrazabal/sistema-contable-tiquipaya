@@ -1,5 +1,5 @@
 begin;
-select plan(116);
+select plan(120);
 
 -- CTB-03: saldos de apertura (docs/plan-apertura.md). Todo ficticio. Las fechas salen de app.hoy().
 
@@ -162,6 +162,7 @@ select throws_ok($$select public.revisar_apertura(pg_temp.d('[]'))$$, '42501', n
 select throws_ok($$select public.registrar_apertura('x', pg_temp.d('[]'))$$, '42501', null, 'AUX no registra');
 select throws_ok($$select public.apertura_estado()$$, '42501', null, 'AUX no lee las cargas');
 select throws_ok($$select public.anular_apertura(gen_random_uuid(), 'error de carga')$$, '42501', null, 'AUX no anula');
+select throws_ok($$select public.apertura_por_clave('x')$$, '42501', null, 'AUX no consulta por clave');
 
 -- ============================================================ errores de fila
 select pg_temp.con();
@@ -243,6 +244,8 @@ select is((select jsonb_build_object('errores', x -> 'errores', 'debe', (x ->> '
     'queda', (x ->> 'queda')::numeric, 'filas', x -> 'filas') from public.revisar_apertura(pg_temp.completo()) x),
   '{"errores": [], "debe": 11620, "haber": 11620, "queda": 0, "filas": 10}'::jsonb, 'revisar da los totales');
 select is(pg_temp.cuantos(), (select c from antes), 'revisar no escribe');
+select is((public.revisar_apertura(pg_temp.d('[{"tipo":"cuenta","codigo":"17","debe":"90"}]')) ->> 'queda')::numeric, 90::numeric,
+  'revisar dice lo que quedaría por cuadrar, con su signo');
 select lives_ok($$select pg_temp.reg('uno', pg_temp.completo())$$, 'se registra la carga completa');
 select is(pg_temp.cuadre(), '', 'auxiliares = mayor');
 select is(array[pg_temp.caja('ING'), pg_temp.caja('BN1'), pg_temp.caja('IUS'), pg_temp.caja('AHO')], array[1000, 5000, 100, 300]::numeric[], 'saldos de caja, banco y ahorro');
@@ -280,6 +283,11 @@ select is(pg_temp.cuadre(), '', 'auxiliares = mayor tras la segunda');
 -- ============================================================ conceptos y anulación por otras vías
 select matches(pg_temp.err($$select public.guardar_concepto('AP-SALDO', 'Otro', 'aporte_patrimonial', 'AP', null, false, true)$$), 'saldos de apertura', 'el concepto no se cambia');
 select matches(pg_temp.err($$select public.guardar_concepto('MIO', 'Mío', 'ingreso_libre', 'AP', null, false, true)$$), 'concepto_apertura', 'la serie AP es reservada');
+-- Las dos restricciones, sin pasar por las RPC (org B no tiene conceptos).
+select matches(pg_temp.err($$insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, activo) values
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'MIO', 'Mío', 'aporte_patrimonial', 'AP', false)$$), 'concepto_apertura_reservado', 'en la serie AP no entra otro código');
+select matches(pg_temp.err($$insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, activo) values
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'AP-SALDO', 'Saldo', 'aporte_patrimonial', 'AP', true)$$), 'concepto_apertura_inactivo', 'ni nace activo');
 select matches(pg_temp.err($$select public.fijar_uso_concepto('ahorro', 'AP-AHORRO')$$), 'saldos de apertura|ahorro', 'no toma un uso');
 select matches(pg_temp.err($$select public.registrar_ingreso('i1', jsonb_build_object('concepto', 'AP-SALDO', 'importe', 10, 'pagador', 'X'))$$),
   '.', 'no se cobra en otros ingresos');
