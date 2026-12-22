@@ -1,7 +1,7 @@
 -- Reglas del 22-dic-2026 (docs/plan-reglas-hojas.md): mínimo por modalidad, pago anual de la volqueta, precio de cada gestión y feriados.
 -- Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(117);
+select plan(119);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -227,6 +227,18 @@ select pg_temp.adm();
 select is(pg_temp.rep(pg_temp.op(10)), 'ADM 320.00 | NUE 160.00', 'con los importes de ese precio');
 select is((select string_agg(distinct c.codigo, ',') from app.asiento a join app.asiento_linea l on l.asiento_id = a.id
   join app.cuenta c on c.id = l.cuenta_id where a.operacion_id = pg_temp.op(10) and l.haber > 0), '42', 'en la cuenta de hoy');
+
+-- Un precio pasado igual al de hoy también se reparte como entonces, aunque el reparto de hoy sume lo mismo.
+select pg_temp.adm();
+select pg_temp.veh('igual', 'hoja_ruta', '7003IGU');
+select pg_temp.con();
+select public.guardar_tarifa('NIVEL', '2021-01-01', 100, false, '[{"fondo":"ADM","importe":90},{"fondo":"NUE","importe":10}]');
+select pg_temp.prev('igual', 2021, 40);
+select public.guardar_hojas_previas(pg_temp.v('igual'), g, 0, true, 'fixture') from generate_series(2022, 2026) g;
+select pg_temp.aux();
+select lives_ok($$select public.nivelar_hojas(pg_temp.k(11), pg_temp.v('igual'), 2021, 800), pg_temp.flush()$$, '2021 a Bs 100, como hoy');
+select pg_temp.adm();
+select is(pg_temp.rep(pg_temp.op(11)), 'ADM 720.00 | NUE 80.00', 'con el reparto de entonces, no con el de hoy');
 
 -- Un concepto cuya única regla empieza en dic-2026: los precios anteriores se cargan sin crear reglas atrás.
 select public.guardar_concepto('PAS', 'PAS', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
