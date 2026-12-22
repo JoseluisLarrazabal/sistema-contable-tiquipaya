@@ -851,7 +851,11 @@ begin
   select o.id, app.recibo_texto(o.serie, o.numero), o.serie,
          (select (array_agg(c.nombre order by l.n))[1] || case when count(*) > 1 then format(' (+%s)', count(*) - 1) else '' end
           from app.operacion_linea l join app.concepto c on c.org_id = l.org_id and c.id = l.concepto_id
-          where l.org_id = o.org_id and l.operacion_id = o.id),
+          where l.org_id = o.org_id and l.operacion_id = o.id)
+         || coalesce((select ' · semanas ' || string_agg(g.lista, '; ' order by g.gestion)
+                      from (select c.gestion, string_agg(c.semana::text, ', ' order by c.semana) || ' de ' || c.gestion as lista, count(*) as n
+                            from app.kardex_cobro c where c.org_id = o.org_id and c.operacion_id = o.id and c.semana is not null group by c.gestion) g
+                      having sum(g.n) > 1), ''),
          (select min(l.semana) from app.operacion_linea l where l.org_id = o.org_id and l.operacion_id = o.id),
          (select min(l.gestion) from app.operacion_linea l where l.org_id = o.org_id and l.operacion_id = o.id),
          o.total, o.moneda, k.codigo, o.fecha, to_char(o.created_at at time zone g.zona_horaria, 'HH24:MI'),

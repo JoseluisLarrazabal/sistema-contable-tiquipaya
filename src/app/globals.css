@@ -515,7 +515,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 
 /* anulación de recibos (ROL-02) */
 .enlace-peligro { color: var(--color-danger); }
-.dlg-anular { margin: auto; padding: 0; border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.dlg-anular { margin: auto; padding: 0; white-space: normal; /* se abre dentro de una celda, que es nowrap */ border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
 .dlg-anular::backdrop { background: rgb(23 23 20 / 0.4); }
 .dlg-cuerpo { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
 .dlg-cuerpo .ok-band { margin: -16px -18px 0; }
