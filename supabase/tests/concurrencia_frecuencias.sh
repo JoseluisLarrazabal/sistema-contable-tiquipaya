@@ -117,12 +117,13 @@ q -c "insert into auth.users (id, email) values ('$ADM','frec-adm@test.local'), 
       select public.fijar_uso_concepto('hoja','HOJA'); select public.fijar_uso_concepto('nivelacion','NIVEL');
       select public.fijar_uso_concepto('frecuencia_semanal','FRSEM'); select public.fijar_uso_concepto('frecuencia_camioneta','FRVOL');" >/dev/null
 HOY=$(q -c "select app.hoy('$ORG')")
-# La última semana cobrable es la siguiente; su gestión es la que pide la nivelación de la anterior. La primera hoja de esa gestión es la que se bloquea.
-SIG=$(q -c "select lunes from app.semanas_cobrables('$ORG', '$HOY') order by lunes desc limit 1")
-GM=$(q -c "select gestion from app.semana_operativa('$ORG', '$SIG')")
+# Se venden semanas de la gestión en curso (GM) y se nivela la anterior (GA), ya cerrada: la que está en curso no se nivela
+# mientras su semana 52 siga por vender, así que en esa semana no sirve la «siguiente» (ya es de otra gestión).
+GM=$(q -c "select gestion from app.semanas_cobrables('$ORG', '$HOY') order by lunes desc offset 1 limit 1")
 GA=$((GM - 1))
-# La semana cobrable anterior a la siguiente (la de hoy; puede ser todavía de la gestión GA).
-L2=$(q -c "select lunes from app.semanas_cobrables('$ORG', '$HOY') order by lunes desc offset 1 limit 1")
+# SIG: la última semana cobrable de GM (la siguiente; en la semana 52, la de hoy). L2: la cobrable anterior a SIG (puede ser de GA).
+SIG=$(q -c "select max(lunes) from app.semanas_cobrables('$ORG', '$HOY') where gestion = $GM")
+L2=$(q -c "select max(lunes) from app.semanas_cobrables('$ORG', '$HOY') where lunes < '$SIG'")
 # Hojas previas de GA (como CON): V5 y V6 con 44 (faltan 4), V7 y V8 con 50 (al día).
 q -c "$(jwt $CON) select public.guardar_hojas_previas('$(vid 5)', $GA, 44, false, null), public.guardar_hojas_previas('$(vid 6)', $GA, 44, false, null),
         public.guardar_hojas_previas('$(vid 7)', $GA, 50, false, null), public.guardar_hojas_previas('$(vid 8)', $GA, 50, false, null), public.guardar_hojas_previas('$(vid 9)', $GA, 44, false, null), public.guardar_hojas_previas('$(vid 10)', $GA, 44, false, null);" >/dev/null
