@@ -1,4 +1,5 @@
-export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null };
+// exigida: ya transcurrida de la gestión en curso de quien vuelve sin haber comprado nada el año anterior; va en el cobro y no se puede quitar.
+export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean };
 
 export const estaPagada = (s: Semana) => s.recibo !== null;
 
@@ -24,9 +25,14 @@ export function seleccionInicial(semanas: Semana[], puedeCobrar: boolean, limite
   return a && seleccionable(a, puedeCobrar, limite) ? new Set([a.lunes]) : new Set();
 }
 
-// Alterna una semana; una no seleccionable no cambia nada.
+// Lo que se cobra: lo elegido más las exigidas que hoy se pueden vender.
+export function conExigidas(sel: Set<string>, semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Set<string> {
+  return new Set([...sel, ...semanas.filter((s) => s.exigida && seleccionable(s, puedeCobrar, limite)).map((s) => s.lunes)]);
+}
+
+// Alterna una semana; una no seleccionable o exigida no cambia nada.
 export function alternar(sel: Set<string>, s: Semana, puedeCobrar: boolean, limite: number | null = null): Set<string> {
-  if (!seleccionable(s, puedeCobrar, limite)) return sel;
+  if (s.exigida || !seleccionable(s, puedeCobrar, limite)) return sel;
   const n = new Set(sel);
   if (!n.delete(s.lunes)) n.add(s.lunes);
   return n;

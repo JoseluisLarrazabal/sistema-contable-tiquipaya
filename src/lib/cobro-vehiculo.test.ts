@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcarPendientes, seleccionable, seleccionInicial } from "./semanas.ts";
-import { avisoNivelacion, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
+import { avisoNivelacion, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
 
 const niv = (o: Record<string, unknown>) => {
   const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
@@ -119,4 +119,13 @@ test("varias gestiones por nivelar en un radiomóvil: se cobra la primera, en se
   assert.deepEqual(v.aviso.pendientes.map((p) => p.total), [110000, 40000]);
   assert.equal(v.aviso.totalPendiente, 150000);
   assert.equal(motivoBloqueo(v.aviso), "bloqueada hasta nivelar las gestiones pendientes");
+});
+
+test("quien vuelve: la frase dice qué semanas paga además y por qué", () => {
+  const sem = (n: number, exigida: boolean) => ({ lunes: `l${n}`, gestion: 2027, semana: n, actual: false, recibo: null, pagada_el: null, exigida });
+  const tres = [sem(1, true), sem(2, true), sem(3, true), sem(4, false)];
+  assert.equal(fraseRetorno(tres, "hojas", false), "No compró ninguna hoja en 2026: para volver paga también las semanas 1 a 3 de 2027, ya transcurridas.");
+  assert.equal(fraseRetorno([sem(3, true)], "semanas", true), "No pagó ninguna semana en 2026: después de nivelar, para volver paga también la semana 3 de 2027, ya transcurrida.");
+  assert.equal(fraseRetorno([sem(1, true), sem(3, true)], "hojas", false), "No compró ninguna hoja en 2026: para volver paga también las semanas 1 y 3 de 2027, ya transcurridas.");
+  assert.equal(fraseRetorno([sem(4, false)], "hojas", false), null);
 });

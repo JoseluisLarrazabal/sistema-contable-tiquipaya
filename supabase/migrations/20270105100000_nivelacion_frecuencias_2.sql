@@ -408,6 +408,29 @@ language sql stable set search_path = '' as $function$
 $function$;
 revoke execute on function app.hojas_debidas(uuid, uuid, int, int) from public, anon, authenticated;
 
+-- Vuelta de una inactividad total: quien no compró ninguna semana en p_gestion - 1 (previas incluidas; nivelarla no cuenta) paga también las
+-- semanas de p_gestion anteriores a la semana en que vuelve (la de su primera venta vigente en la gestión; sin ventas, la de hoy).
+-- Devuelve las que todavía no están pagadas. Anular una la vuelve a exigir en la venta siguiente.
+create function app.semanas_retorno(p_org uuid, p_vehiculo uuid, p_gestion int, p_hoy date)
+returns table (semana int)
+language sql stable set search_path = '' as $function$
+  select s.semana
+  from (select coalesce(min(o.fecha), p_hoy) as d
+        from app.semana_pagada h join app.operacion o on o.org_id = h.org_id and o.id = h.operacion_id
+        where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion) f
+  cross join lateral app.semanas_en_servicio(p_org, p_gestion, p_vehiculo) s
+  where s.lunes < f.d - (extract(isodow from f.d)::int - 1)
+    and not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.semana = s.semana)
+    -- exento (también el incorporado después) y sin datos no entran
+    and exists (select 1 from app.faltante_hojas_a(p_org, p_vehiculo, p_gestion - 1) g where not g.exento and g.estado <> 'sin_datos' and g.base = 0)
+    -- Con semanas de p_gestion del sistema anterior, niveladas o pagadas por año no se sabe cuáles son: no se exige ninguna.
+    and not exists (select 1 from app.hoja_previa hp where hp.org_id = p_org and hp.vehiculo_id = p_vehiculo and hp.gestion = p_gestion and (hp.exento or hp.hojas > 0))
+    and not exists (select 1 from app.kardex_cobro c where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.anulada_por is null and c.semana is null
+                    and (c.gestion = p_gestion or (c.gestion = p_gestion - 1 and c.tipo = 'frecuencia_anual')))
+  order by s.semana
+$function$;
+revoke execute on function app.semanas_retorno(uuid, uuid, int, date) from public, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION app.cobrar(p_uso text, p_clave uuid, p_vehiculo uuid, p_lunes date[], p_gestion integer, p_ahorro numeric, p_total_esperado numeric)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -636,6 +659,14 @@ begin
           raise exception 'falta cargar cuántas % % el vehículo % en %: lo carga la contadora', v_pal,
             case when v_pal = 'hojas' then 'compró' else 'pagó' end, v_placa, v_f.gestion using errcode = 'P0001';
         end if;
+      end if;
+      -- Quien vuelve sin haber comprado nada el año anterior lleva en el mismo cobro las semanas ya transcurridas.
+      select count(*), min(r.semana) into v_n, v_i from app.semanas_retorno(v_org, p_vehiculo, v_g, v_hoy) r
+      where not exists (select 1 from unnest(v_gs, v_ss) x (g, s) where x.g = v_g and x.s = r.semana);
+      if v_n > 0 then
+        raise exception 'el vehículo % no % ninguna % en %: para volver paga también las semanas ya transcurridas de % (en este cobro faltan %, desde la semana %)',
+          v_placa, case when v_pal = 'hojas' then 'compró' else 'pagó' end, case when v_pal = 'hojas' then 'hoja' else 'semana' end, v_g - 1, v_g, v_n, v_i
+          using errcode = 'P0001';
       end if;
     end loop;
   else
@@ -928,11 +959,14 @@ begin
   if v_cobra is not null then
     -- Una semana pagada lo está con cualquier modalidad.
     v_res := v_res || jsonb_build_object('semanas', (
-      select coalesce(jsonb_agg(jsonb_build_object('lunes', s.lunes, 'gestion', s.gestion, 'semana', s.semana, 'actual', s.actual,
+      with r as materialized (select g.gestion, x.semana from (select distinct c.gestion from app.semanas_cobrables(v_org, v_hoy) c) g
+                              cross join lateral app.semanas_retorno(v_org, v_veh.id, g.gestion, v_hoy) x)
+      select coalesce(jsonb_agg(jsonb_build_object('lunes', s.lunes, 'gestion', s.gestion, 'semana', s.semana, 'actual', s.actual, 'exigida', r.semana is not null,
                'operacion_id', o.id, 'recibo', app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy), 'pagada_el', o.created_at) order by s.lunes), '[]'::jsonb)
       from app.semanas_cobrables(v_org, v_hoy) s
       left join app.semana_pagada h on h.org_id = v_org and h.vehiculo_id = v_veh.id and h.gestion = s.gestion and h.semana = s.semana
-      left join app.operacion o on o.org_id = v_org and o.id = h.operacion_id));
+      left join app.operacion o on o.org_id = v_org and o.id = h.operacion_id
+      left join r on r.gestion = s.gestion and r.semana = s.semana));
     -- La gestión que bloquea de verdad: la más antigua de las que se cobran ahora, sin semana viva, con algo pendiente antes.
     select max(s.gestion) into v_gmax from app.semanas_cobrables(v_org, v_hoy) s;
     v_ng := null;

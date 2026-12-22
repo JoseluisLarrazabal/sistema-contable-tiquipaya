@@ -84,6 +84,22 @@ export function motivoBloqueo(aviso: AvisoNivelacion | null): string {
 
 export const cuantas = (n: number, unidad: Unidad) => `${n} ${n === 1 ? unidad.slice(0, -1) : unidad}`;
 
+// «1 a 26», «3» o la lista, para semanas de una misma gestión.
+export function rangoDeSemanas(semanas: Semana[]): string {
+  const n = semanas.map((s) => s.semana);
+  return n.length > 2 && n[n.length - 1] - n[0] === n.length - 1 ? `${n[0]} a ${n[n.length - 1]}` : listaSemanas(semanas, semanas[0]?.gestion);
+}
+
+// Por qué hay semanas que no se pueden quitar; null si no hay ninguna. despues: antes hay que cobrar la nivelación.
+export function fraseRetorno(semanas: Semana[], unidad: Unidad, despues: boolean): string | null {
+  const e = semanas.filter((s) => s.exigida);
+  if (!e.length) return null;
+  const g = e[0].gestion;
+  const causa = unidad === "hojas" ? `No compró ninguna hoja en ${g - 1}` : `No pagó ninguna semana en ${g - 1}`;
+  const cuales = `${e.length === 1 ? "la semana" : "las semanas"} ${rangoDeSemanas(e)} de ${g}`;
+  return `${causa}: ${despues ? "después de nivelar, " : ""}para volver paga también ${cuales}, ya ${e.length === 1 ? "transcurrida" : "transcurridas"}.`;
+}
+
 type ReciboCobro = { uso: string; gestion: number | null; semana: number | null; cantidad: number; semanas?: SemanaRef[] | null; unidad?: Unidad };
 // Qué pagó cada recibo, en una línea: las semanas o la gestión que el socio reclama.
 export function detalleDeRecibo(r: ReciboCobro): string {

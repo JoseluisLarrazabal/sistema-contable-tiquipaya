@@ -5,10 +5,10 @@ import { flushSync } from "react-dom";
 import { Icono } from "@/components/icono";
 import { formatearPlaca, type Fila } from "@/lib/buscar";
 import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
-import { alternar, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, type Semana } from "@/lib/semanas";
+import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
-import { cuantas, detalleDeRecibo, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
+import { cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, rangoDeSemanas, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import type { Rol } from "@/lib/menu";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
@@ -215,7 +215,11 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const ahorroMonto = ahorroVacio ? 0 : parsearMonto(ahorroTxt);
   const ahorroValido = ahorroMonto !== null || modo !== "hoja"; // el ahorro solo existe con hojas
   const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
-  const lunesSel = semanas.filter((s) => sel.has(s.lunes)).map((s) => s.lunes);
+  const marcadas = conExigidas(sel, semanas, rejillaActiva, limite);
+  const lunesSel = semanas.filter((s) => marcadas.has(s.lunes)).map((s) => s.lunes);
+  // Las exigidas a quien vuelve: en el detalle van en una sola línea (pueden ser 51).
+  const fijas = semanas.filter((s) => s.exigida && marcadas.has(s.lunes));
+  const retorno = datos ? fraseRetorno(semanas, datos.cobra === "hoja" ? "hojas" : "semanas", !rejillaActiva) : null;
   // Cuántas cosas se cobran: semanas elegidas o la nivelación de la gestión entera. El importe de la nivelación lo da el servidor.
   const unidades = modo === "nivelacion" ? (aviso?.tipo === "falta" && aviso.total ? 1 : 0) : lunesSel.length;
   const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (aviso.total ?? 0) : 0) : totalCobro(lunesSel.length, precio ?? 0, ahorro);
@@ -416,6 +420,9 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
           <p className="hint" aria-live="polite">{vehiculo && carga === "ok" && !motivoNo ? unidad : ""}</p>
         </div>
         {fase === "edicion" && aviso && <AvisoNivelacion aviso={aviso} vehiculo={vehiculo!} rol={rol} nivelando={nivelando} hayVendibles={vista.hayVendibles} alCobrar={cobrarNivelacion} alVolver={() => setNivelando(false)} />}
+        {fase === "edicion" && carga === "ok" && !motivoNo && retorno && (
+          <div className="niv" role="status"><Icono nombre="triangle-alert" /><div><span>{retorno}</span></div></div>
+        )}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
             <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || motivoNo ? "alert" : "status"}>
@@ -430,14 +437,15 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                 {celdas.map((c, i) => {
                   if (typeof c === "number") return <button key={`f${c}`} type="button" className="wk future" aria-disabled="true" tabIndex={-1} aria-label={`Semana ${c}, todavía no se puede cobrar`}>{c}</button>;
                   const pagada = estaPagada(c);
-                  const marcada = sel.has(c.lunes);
+                  const marcada = marcadas.has(c.lunes);
+                  const fija = marcada && !!c.exigida;
                   const bloqueada = !pagada && limite !== null && c.gestion > limite;
-                  const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", !seleccionable(c, rejillaActiva, limite) && "off", bloqueada && "bloq"].filter(Boolean).join(" ");
+                  const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
                   return (
                     <button key={c.lunes} type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
-                      aria-pressed={pagada ? undefined : marcada} aria-disabled={!seleccionable(c, rejillaActiva, limite) || undefined}
-                      aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
-                      title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : undefined} onClick={() => tocar(c)}>
+                      aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
+                      aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
+                      title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
                       {pagada && <Icono nombre="check" />}{c.semana}
                     </button>
                   );
@@ -446,6 +454,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
               <div className="legend" aria-hidden="true">
                 <span><i className="l-paid" />Pagada</span><span><i />Pendiente</span><span><i className="l-sel" />Se cobra ahora</span>
                 <span><i className="l-cur" />Semana actual</span>
+                {fijas.length > 0 && <span><i className="l-fija" />Obligatoria</span>}
                 <span className="hint">Flechas para moverse, <kbd>Espacio</kbd> marca, <kbd>P</kbd> marca las pendientes</span>
               </div>
             </>
@@ -497,9 +506,12 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                         {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? "Elige las semanas que paga." : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
                         {modo === "frecuencia_semanal" && lunesSel.length > 1
                           ? <Linea t={lineaDeFrecuencias(lunesSel, semanas)} v={formatearBs(total)} />
-                          : semanas.filter((s) => sel.has(s.lunes)).map((s) => (
-                            <Linea key={s.lunes} t={`${modo === "hoja" ? "Hoja" : "Frecuencia"} semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precio ?? 0)} />
-                          ))}
+                          : <>
+                            {fijas.length > 1 && <Linea t={`${fijas.length} hojas atrasadas: semanas ${rangoDeSemanas(fijas)}`} v={formatearBs(fijas.length * (precio ?? 0))} />}
+                            {semanas.filter((s) => marcadas.has(s.lunes) && !(s.exigida && fijas.length > 1)).map((s) => (
+                              <Linea key={s.lunes} t={`${modo === "hoja" ? "Hoja" : "Frecuencia"} semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precio ?? 0)} />
+                            ))}
+                          </>}
                       </>
                     )}
                   </>

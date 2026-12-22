@@ -10,6 +10,7 @@
 #  (g) la contadora corrige las hojas previas y, a la vez, se nivela: la nivelación espera, lee el dato corregido y no cobra con el viejo (lo ordena el for update del vehículo en nivelar)
 #  (h) lo mismo en el otro orden: la nivelación llega primero y la corrección se rechaza (aquí también ayuda la clave foránea del kardex, así que no prueba el candado por sí sola)
 #  (i) nivelar y vender a la vez en frecuencias: la venta de la semana espera a la nivelación y, al terminar, pasa
+#  (j) dos cajas a la vez con un vehículo que vuelve de no comprar nada: una cobra lo transcurrido entero y la otra no cobra nada
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ffffffff-0000-0000-0000-0000000000f1
@@ -241,6 +242,27 @@ wait
 comprobar "(h) la nivelación pasa y la corrección se rechaza" "ok fail" "$(cat "$OUT/h1.res") $(cat "$OUT/h2.res")"
 grep -q "tiene una nivelación vigente de la gestión $GA" "$OUT/h2.err" && ok "(h) con el motivo claro" || fallo "(h) mensaje inesperado: $(cat "$OUT/h2.err")"
 comprobar "(h) las hojas previas siguen en 44" "44" "$(q -c "select hojas from app.hoja_previa where org_id='$ORG' and vehiculo_id='$(vid 10)' and gestion = $GA")"
+# ---------------------------------------------------------------- (j) dos cajas con el mismo vehículo que vuelve
+GH=$(q -c "select gestion from app.semana_operativa('$ORG', '$HOY')")
+q -c "insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid 11)', '$ORG', 'V11', 'hoja_ruta');
+      insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde) values ('$ORG', '$(vid 11)', '8011FFF', current_date - 400);
+      insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 11)', '$T1', current_date - 400);
+      insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo) values ('$ORG', '$(vid 11)', $GH - 2, 0, true, 'fixture'), ('$ORG', '$(vid 11)', $GH - 1, 0, false, 'fixture');" >/dev/null
+q -c "begin; set local role authenticated; $(jwt $AUX1) select public.nivelar_hojas('$(clave 18)', '$(vid 11)', $GH - 1, 4680); commit;" >/dev/null
+# Lo exigido más la semana actual. En la semana 1 no hay nada exigido y la carrera es por una sola hoja.
+LISTA=$(q -c "select string_agg(quote_literal(lunes), ',' order by lunes) || ' ' || count(*) from (
+  select app.lunes_de('$ORG', $GH, r.semana) as lunes from app.semanas_retorno('$ORG', '$(vid 11)', $GH, '$HOY') r
+  union select lunes from app.semana_operativa('$ORG', '$HOY')) x")
+N=${LISTA##* }; LISTA=${LISTA% *}
+sesion j1 "$(rpc $AUX1 "public.cobrar_hojas('$(clave 19)', '$(vid 11)', array[$LISTA]::date[], null, $((90 * N)))" 3)"
+esperar_sleep "$(clave 19)"
+sesion j2 "$(rpc $AUX2 "public.cobrar_hojas('$(clave 20)', '$(vid 11)', array[$LISTA]::date[], null, $((90 * N)))" 0)"
+esperar_bloqueo "$(clave 20)" && ok "(j) la segunda caja espera a la primera" || fallo "(j) la segunda caja no esperó"
+wait
+comprobar "(j) una cobra y la otra falla" "ok fail" "$(cat "$OUT/j1.res") $(cat "$OUT/j2.res")"
+grep -qE 'la semana [0-9]+ de [0-9]{4} ya está pagada \(HR [0-9]+\)' "$OUT/j2.err" && ok "(j) con el motivo claro" || fallo "(j) mensaje inesperado: $(cat "$OUT/j2.err")"
+comprobar "(j) las semanas quedan pagadas una sola vez y nada del perdedor" "$N/$N/0" "$(ops 19)/$(q -c "select count(*) from app.kardex_hoja where org_id='$ORG' and vehiculo_id='$(vid 11)' and anulada_por is null")/$(ops 20)"
+
 comprobar "(final) todo contabilizado" 0 "$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG'")"
 comprobar "(final) caja = mayor" "$(q -c "select coalesce(sum(total), 0) from app.operacion where org_id='$ORG' and revierte_a is null")" \
   "$(q -c "select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id where l.org_id='$ORG' and c.codigo = '11'")"

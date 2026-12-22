@@ -1,7 +1,7 @@
 -- KAR-03, AUX-02 (docs/plan-nivelacion-frecuencias-2.md): todas las gestiones, un recibo por varias semanas y la misma regla para todas las
 -- modalidades. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(119);
+select plan(150);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -157,7 +157,7 @@ select pg_temp.adm();
 select matches(pg_temp.err($$select pg_temp.anular(102)$$), '^P0001: no se puede anular: la nivelación de la gestión 2025 se cobró después', 'no se anula 2024 con la de 2025 viva');
 select pg_temp.aux();
 select lives_ok($$select pg_temp.niv(104, 'tres', 2026, 4680)$$, 'nivela 2026');
-select lives_ok($$select pg_temp.vender(100, 'tres', '{1}')$$, 'con las tres al día, compra');
+select lives_ok($$select pg_temp.vender(100, 'tres', array(select generate_series(1, 22)))$$, 'con las tres al día, compra (2026 en 0: con las semanas de 2027 ya transcurridas)');
 select pg_temp.adm();
 select matches(pg_temp.err($$select pg_temp.anular(104)$$), '^P0001: no se puede anular: a la gestión 2026 del vehículo le faltarían 52 hojas y ya compró hojas de la gestión 2027', 'con semanas de 2027 no se anula la de 2026');
 select pg_temp.con();
@@ -302,6 +302,65 @@ select matches(public.kardex_vehiculo(pg_temp.v('tarde'), 2028) -> 'semanas' -> 
 -- Los choques simultáneos (unique_violation) no se alcanzan desde una sola sesión: ninguna cita puede quedar sin año.
 select is_empty($$select f::regprocedure::text from unnest(array['public.cobro_vehiculo', 'app.kardex_hoja_registrar', 'app.kardex_detalle']::regproc[]) f
   where pg_get_functiondef(f) ~ 'app\.recibo_texto\('$$, 'ninguna de estas cita un recibo sin año');
+
+-- ============================================================ vuelta de una inactividad total: 0 semanas en G-1 paga G-1 y lo transcurrido de G
+select pg_temp.adm();
+insert into ids select x.k, public.registrar_vehiculo(upper(x.k), x.modalidad, null, x.placa, (select v from ids where k = 'juan'), x.desde)
+from (values ('rh', 'hoja_ruta', '6001RET', date '2020-01-01'), ('rr', 'radio_movil', '6002RET', date '2020-01-01'), ('rv', 'volqueta', '6003RET', date '2020-01-01'),
+             ('run', 'hoja_ruta', '6004RET', date '2020-01-01'), ('rex', 'hoja_ruta', '6005RET', date '2020-01-01'), ('rpg', 'hoja_ruta', '6006RET', date '2020-01-01'),
+             ('rnu', 'hoja_ruta', '6007RET', date '2027-03-01')) x (k, modalidad, placa, desde);
+update app.vehiculo set created_at = '2026-01-15' where codigo in ('RH', 'RR', 'RV', 'RUN', 'REX', 'RPG');
+update app.vehiculo set created_at = '2027-03-01' where codigo = 'RNU';
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v(x), 2026, 0, false, null) from unnest(array['rh', 'rr', 'rv', 'rpg']) x;
+select public.guardar_hojas_previas(pg_temp.v('run'), 2026, 1, false, null);
+select public.guardar_hojas_previas(pg_temp.v('rex'), 2026, 0, true, 'vehículo nuevo');
+select public.guardar_hojas_previas(pg_temp.v('rpg'), 2027, 10, false, null);
+-- Semanas de la gestión que el vehículo está obligado a llevar: cuántas, la primera y la última.
+create function pg_temp.exig(p_veh text) returns text language sql as $$
+  select concat_ws(' ', count(*), min((s ->> 'semana')::int), max((s ->> 'semana')::int)) from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v(p_veh)) -> 'semanas') s where (s ->> 'exigida')::boolean $$;
+create function pg_temp.vuelve(p_k int, p_veh text, p_sem int[]) returns jsonb language sql as $$ select pg_temp.vender(p_k, p_veh, p_sem) $$;
+grant execute on all functions in schema pg_temp to authenticated;
+select set_config('test.hoy', '2026-12-29', true); -- semana 1 de 2027
+select pg_temp.aux();
+select is(pg_temp.exig('rh'), '0', 'vuelve en la semana 1: no hay transcurridas');
+select set_config('test.hoy', '2027-06-30', true); -- semana 27 de 2027
+select is(pg_temp.exig(x), '26 1 26', x || ': 0 semanas en 2026, vuelve en la 27: exige de la 1 a la 26') from unnest(array['rh', 'rr', 'rv']) x;
+select matches(pg_temp.err($$select pg_temp.vuelve(700, 'rh', '{27}')$$), '^P0001: al vehículo 6001RET le faltan 52 hojas de la gestión 2026', 'antes hay que nivelar las 52');
+select lives_ok($$select pg_temp.niv(701, 'rh', 2026, 4680)$$, 'nivela las 52 de 2026: Bs 4.680');
+select is(pg_temp.exig('rh'), '26 1 26', 'haber nivelado no quita la regla');
+select matches(pg_temp.err($$select pg_temp.vuelve(700, 'rh', '{27}')$$), '^P0001: el vehículo 6001RET no compró ninguna hoja en 2026: para volver paga también las semanas ya transcurridas de 2027 \(en este cobro faltan 26, desde la semana 1\)', 'solo la semana de vuelta se rechaza');
+select matches(pg_temp.err($$select pg_temp.vuelve(700, 'rh', array(select generate_series(1, 25)) || 27)$$), 'faltan 1, desde la semana 26\)', 'omitir una exigida se rechaza');
+select lives_ok($$select pg_temp.vuelve(702, 'rh', array(select generate_series(1, 27)))$$, 'las 26 transcurridas y la 27 en un cobro');
+select pg_temp.adm();
+select is((select concat_ws(' ', sum(o.total) filter (where l.semana is null), sum(o.total) filter (where l.semana < 27), sum(o.total) filter (where l.semana = 27), sum(o.total))
+  from app.operacion o join app.operacion_linea l on l.operacion_id = o.id where o.vehiculo_id = pg_temp.v('rh')), '4680.00 2340.00 90.00 7110.00', '52 + 26 = 78 semanas, Bs 7.020; más la 27, Bs 90');
+select is(public.kardex_vehiculo(pg_temp.v('rh'), 2027) -> 'resumen' ->> 'compradas', '27', 'cuentan como semanas de 2027');
+select is(pg_temp.canaston('rh', 2027), 'no_elegible faltan=21 bs=1890.00', 'y para su Canastón');
+select is(pg_temp.canaston('rh', 2026), 'no_elegible faltan=52 bs=4680.00 tarde=52', 'las de 2026 no dan Canastón');
+select pg_temp.aux();
+select is(pg_temp.exig('rh'), '0', 'pagadas, no se exige nada');
+select set_config('test.hoy', '2027-07-21', true); -- semana 30
+select lives_ok($$select pg_temp.vuelve(703, 'rh', '{30}')$$, 'después de volver, saltarse semanas es como siempre');
+select pg_temp.adm();
+select lives_ok($$select app.anular_operacion((select h.operacion_id from app.kardex_hoja h where h.vehiculo_id = pg_temp.v('rh') and h.gestion = 2027 and h.semana = 3 and h.anulada_por is null),
+  current_setting('test.hoy')::date, 'prueba'), pg_temp.flush()$$, 'se anula una exigida');
+select pg_temp.aux();
+select is(pg_temp.exig('rh'), '1 3 3', 'se vuelve a exigir');
+select matches(pg_temp.err($$select pg_temp.vuelve(704, 'rh', '{31}')$$), 'faltan 1, desde la semana 3\)', 'no se vende otra sin ella');
+select lives_ok($$select pg_temp.vuelve(705, 'rh', '{3,31}')$$, 'con ella sí');
+-- Radiomóvil y volqueta: su concepto y tarifa, en un recibo.
+select set_config('test.hoy', '2027-06-30', true);
+select lives_ok($$select pg_temp.niv(710, 'rr', 2026, 2600), pg_temp.niv(720, 'rv', 2026, 3120)$$, 'radiomóvil y volqueta nivelan las 52');
+select matches(pg_temp.err($$select pg_temp.vuelve(711, 'rr', '{27}')$$), 'no pagó ninguna semana en 2026: .*faltan 26, desde la semana 1\)', 'radiomóvil: igual');
+select matches(pg_temp.err($$select pg_temp.vuelve(721, 'rv', '{27}')$$), 'no pagó ninguna semana en 2026: .*faltan 26, desde la semana 1\)', 'volqueta: igual');
+select is((select concat_ws(' ', r ->> 'cantidad', r ->> 'importe') from jsonb_array_elements(pg_temp.vuelve(712, 'rr', array(select generate_series(1, 27))) -> 'recibos') r), '27 1350.00', 'radiomóvil: 27 semanas, Bs 1.350');
+select is((select concat_ws(' ', r ->> 'cantidad', r ->> 'importe') from jsonb_array_elements(pg_temp.vuelve(722, 'rv', array(select generate_series(1, 27))) -> 'recibos') r), '27 1620.00', 'volqueta: 27 semanas, Bs 1.620');
+-- A quién no se le aplica.
+select is(pg_temp.exig(x.k), '0', x.n) from (values ('run', 'compró una semana en 2026: no aplica'), ('rex', 'exento: no aplica'), ('rnu', 'incorporado durante 2027: no aplica'),
+  ('rpg', 'con semanas de 2027 del sistema anterior: no se sabe cuáles, no se exige')) x (k, n);
+select lives_ok($$select pg_temp.niv(730, 'run', 2026, 4230), pg_temp.vuelve(731, 'run', '{27}')$$, 'con una semana en 2026 solo completa las 48 y compra la 27');
+select lives_ok($$select pg_temp.vuelve(732, 'rex', '{27}'), pg_temp.vuelve(733, 'rnu', '{27}')$$, 'exento e incorporado compran solo la 27');
 
 select * from finish();
 rollback;
