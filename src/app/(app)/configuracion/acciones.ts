@@ -199,9 +199,7 @@ export const guardarCuentasArqueo = accion(async (f, rpc) => {
 });
 
 // La base avisa si un pase a banco ya hecho quedaría con otra fecha: se muestra como aviso y no como éxito limpio.
-const conAviso = (ok: string, aviso: unknown) => (typeof aviso === "string" ? { ok, detalle: [aviso] } : { ok });
-// Al quitar, la fila (y su formulario) desaparece: el aviso va entero en el mensaje, que recoge <AvisoPagina/>.
-const conAvisoEnPagina = (ok: string, aviso: unknown) => (typeof aviso === "string" ? { ok: `${ok} ${aviso}`, detalle: [aviso] } : { ok });
+const conAviso = (ok: string, aviso: unknown) => (typeof aviso === "string" ? { ok: `${ok} ${aviso}`, alerta: true } : { ok });
 
 // Los propuestos llegan como «AAAA-MM-DD nombre» (casillas marcadas); el suelto, como fecha y nombre. La base valida cada uno.
 export const guardarFeriados = accion(async (f, rpc) => {
@@ -214,5 +212,5 @@ export const guardarFeriados = accion(async (f, rpc) => {
 });
 
 export const borrarFeriado = accion(async (f, rpc) => {
-  return conAvisoEnPagina("Feriado quitado.", await rpc("borrar_feriado", { p_fecha: String(f.get("fecha")) }));
+  return conAviso("Feriado quitado.", await rpc("borrar_feriado", { p_fecha: String(f.get("fecha")) }));
 });

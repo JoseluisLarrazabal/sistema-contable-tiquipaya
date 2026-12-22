@@ -18,7 +18,7 @@ export function ProponerFeriados({ hoy, cargados }: { hoy: string; cargados: str
         <select id="fer-anio" className="input" value={anio} onChange={(e) => setAnio(Number(e.target.value))}>
           {[actual, actual + 1, actual + 2].map((a) => <option key={a} value={a}>{a}</option>)}
         </select></div>
-      <FormAccion key={anio} accion={guardarFeriados} boton="Guardar los marcados">
+      <FormAccion key={anio} accion={guardarFeriados} boton="Guardar los marcados" aviso>
         <fieldset className="fer-lista">
           <legend className="sr-only">Feriados de {anio}</legend>
           {feriadosDe(anio).map((f) => {
@@ -40,7 +40,7 @@ export function AgregarFeriado() {
   return (
     <details className="acc">
       <summary>Agregar un feriado</summary>
-      <FormAccion accion={guardarFeriados} boton="Guardar feriado">
+      <FormAccion accion={guardarFeriados} boton="Guardar feriado" aviso>
         <Campo id="fer-fecha" name="fecha" type="date" etiqueta="Fecha" required />
         <Campo id="fer-nombre" name="nombre" etiqueta="Nombre" minLength={3} maxLength={80} required />
       </FormAccion>
