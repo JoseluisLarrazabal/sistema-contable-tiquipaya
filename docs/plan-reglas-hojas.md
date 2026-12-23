@@ -22,7 +22,12 @@
 3. Vale para todas las gestiones que se deban, no solo 2026.
 4. El Canastón exige el mínimo de esa misma tabla: quien compró 39 y no nivela a 52 dentro del plazo no lo recibe. Camioneta y volqueta salen como «no corresponde».
 5. **Volqueta:** vuelve el pago anual (uso `frecuencia_anual`, `cobrar_frecuencia_anual`), que se quitó el 21-dic; está en la historia (`f6fa60c`). Una gestión se paga una sola vez y en orden: primero la más antigua que se deba. No se le exigen semanas ni semanas de retorno. El concepto `frecuencia_volqueta` deja de usarse.
-6. **Camioneta:** uso nuevo `frecuencia_camioneta`. Bs 70 por semana, 52 al año (contadora y CTO, 22-dic). También puede pagar juntas las semanas del mes: hoy se juntan las atrasadas, la actual y la siguiente. **Falta el mes por adelantado**: PR chico después de este.
+6. **Camioneta:** uso nuevo `frecuencia_camioneta`. Bs 70 por semana, 52 al año (contadora y CTO, 22-dic). También puede pagar juntas las semanas del mes: hoy se juntan las atrasadas, la actual y la siguiente. El mes por adelantado quedó así (23-dic, `20270110200000_camioneta_mes.sql`, prueba `137_camioneta_mes`):
+   - Se cobran semanas hasta la última cuyo lunes cae en el **mes calendario siguiente** al de hoy. Ese tope cubre el mes en curso y un mes entero por adelantado en cualquier día del mes; con menos, a principio de mes no se podría juntar el que viene. Las demás modalidades siguen hasta la semana siguiente.
+   - «Marcar enero (4 semanas)» (tecla `M`) suma a lo marcado las semanas sin pagar del mes de la primera sin pagar desde la actual; las atrasadas quedan para `P`. El mes de una semana es el de su **lunes**: el 2 de diciembre, con la semana del 30-nov sin pagar, el botón dice «noviembre (1 semana)».
+   - Gestión siguiente: se cobra cuando la anterior está completa (antes, la rejilla la muestra bloqueada con el motivo). No hay otro bloqueo: sin calendario configurado rige el lunes en o antes del 1-ene, y **cada semana se cobra al precio vigente el día del cobro** (un precio cargado para enero no alcanza a lo pagado en diciembre).
+   - Cobrar semanas de una gestión congela su calendario: configurar 2027 **antes** del primer adelanto.
+   - `app.semanas_cobrables` no cambió: nivelación, semana 52, avisos, deudas, pendientes y retorno miran lo mismo que antes. El tope ampliado está en `app.semanas_vendibles` (validación del cobro y lista de la pantalla).
 
 ## B. Precio de cada gestión
 

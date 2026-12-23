@@ -145,13 +145,16 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .wk.pend { font-weight: 700; }
 .wk.future { border-style: dashed; border-color: var(--color-rule); color: var(--color-ink-mute); cursor: not-allowed; }
 .wk.off { cursor: not-allowed; }
+.wk.adel { border-style: dotted; border-width: 2px; } /* todavía no empezó (camioneta): se distingue sin depender del color */
 .wk.bloq { opacity: .55; border-style: dashed; }
 .wk.pend:not(.sel):not(.off):hover { background: var(--color-accent-weak); }
 .wk:disabled { cursor: progress; }
 .wk.cur::after { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 5px; background: var(--color-ink); }
 .wk.fija { box-shadow: inset 0 -4px 0 var(--color-ink); }
+.mes { margin-top: 10px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: var(--text-sm); color: var(--color-ink-soft); align-items: center; }
 .legend i { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--color-ink); vertical-align: -2px; margin-right: 5px; border-radius: var(--radius); }
+.legend .l-adel { border-style: dotted; border-width: 2px; }
 .legend .l-paid { background: var(--color-sunken); border-color: var(--color-rule); }
 .legend .l-sel { background: var(--color-accent); border-width: 2px; }
 .legend .l-cur { box-shadow: inset 0 4px 0 var(--color-ink); }

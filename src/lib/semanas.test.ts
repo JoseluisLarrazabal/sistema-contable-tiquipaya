@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, type Entrada, type Semana } from "./semanas.ts";
+import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, semanasDelMes, textoDelMes, type Entrada, type Semana } from "./semanas.ts";
 
 const s = (n: number, lunes: string, extra: Partial<Semana> = {}): Semana => ({ lunes, gestion: 2026, semana: n, actual: false, recibo: null, pagada_el: null, ...extra });
 const semanas = [s(49, "2026-11-30", { recibo: "HR 000001" }), s(50, "2026-12-07"), s(51, "2026-12-14", { actual: true }), s(52, "2026-12-21")];
@@ -66,4 +66,28 @@ test("las exigidas entran solas en el cobro, no se pueden quitar y esperan a la 
   assert.equal(alternar(sel, v[0], true), sel);
   assert.equal(conExigidas(new Set(), v, false).size, 0);
   assert.equal(conExigidas(new Set(), v, true, 2025).size, 0); // bloqueada por la nivelación
+});
+
+const adel = (n: number, lunes: string, extra: Partial<Semana> = {}) => s(n, lunes, { adelantada: true, ...extra });
+const camioneta = [s(48, "2026-11-23"), s(49, "2026-11-30", { actual: true, recibo: "FR 000001" }), adel(50, "2026-12-07"), adel(51, "2026-12-14"),
+  adel(1, "2026-12-28", { gestion: 2027, bloqueo: "falta" }), adel(2, "2027-01-04", { gestion: 2027, bloqueo: "falta" })];
+
+test("el mes: las sin pagar del mes de la primera desde la actual, sin las atrasadas ni las bloqueadas", () => {
+  assert.deepEqual(semanasDelMes(camioneta, true).map((x) => x.lunes), ["2026-12-07", "2026-12-14"]);
+  assert.equal(textoDelMes(semanasDelMes(camioneta, true)), "Marcar diciembre (2 semanas)");
+  const enero = camioneta.map((x) => ({ ...x, bloqueo: undefined, recibo: x.gestion === 2026 && x.adelantada ? "FR 000002" : x.recibo }));
+  assert.deepEqual(semanasDelMes(enero, true).map((x) => x.lunes), ["2026-12-28"]); // el lunes manda: la semana 1 de 2027 es de diciembre
+  assert.equal(textoDelMes(semanasDelMes(enero, true)), "Marcar diciembre (1 semana)");
+  assert.equal(textoDelMes([adel(2, "2027-01-04")]), "Marcar enero (1 semana)");
+});
+
+test("sin nada que marcar no hay botón: todo pagado, sin permiso, bloqueado o limitado por la nivelación", () => {
+  assert.equal(semanasDelMes(camioneta, false).length, 0);
+  assert.equal(semanasDelMes(camioneta, true, 2025).length, 0);
+  assert.equal(semanasDelMes([camioneta[0], camioneta[4]], true).length, 0);
+});
+
+test("una semana bloqueada no se alterna ni la marca P", () => {
+  assert.equal(alternar(new Set(), camioneta[4], true).size, 0);
+  assert.deepEqual([...marcarPendientes(camioneta, true)], ["2026-11-23"]); // ni las adelantadas
 });
