@@ -10,6 +10,7 @@ import { mensajeDeError } from "@/lib/errores";
 import { rutaLibro } from "@/lib/libros";
 import { dinero, sumarDias, validarPeriodo } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
+import { leerConciliacion } from "../conciliacion/datos";
 
 export const metadata = { title: "Estados financieros" };
 
@@ -133,6 +134,19 @@ function Avisos({ d, conEnlace }: { d: Datos; conEnlace: boolean }) {
   );
 }
 
+// Una línea: si el detalle (socios, deudas, materiales y cajas) coincide con el libro a la misma fecha. El desglose está en Conciliación.
+function Auxiliares({ r, corte }: { r: Awaited<ReturnType<typeof leerConciliacion>>; corte: string }) {
+  const n = "datos" in r ? r.datos.diferencias : null;
+  const ver = <Link href={`/contabilidad/conciliacion?corte=${corte}`}>Ver en Conciliación</Link>;
+  if (n === 0) return <p className="lib-aviso ef-comprueba ef-aux"><Icono nombre="check" /><span><b>Auxiliares</b>: coinciden con el libro al {formatearFecha(corte)}.</span></p>;
+  return (
+    <p className="lib-aviso lib-nota ef-aux">
+      <Icono nombre="triangle-alert" />
+      <span><b>Auxiliares</b>: {n === null ? "no se pudieron comparar con el libro." : `${n === 1 ? "1 cuenta no coincide" : `${n} cuentas no coinciden`} con el libro al ${formatearFecha(corte)}.`} {ver}</span>
+    </p>
+  );
+}
+
 async function Estados({ searchParams }: { searchParams: PageProps<"/contabilidad/estados">["searchParams"] }) {
   const ctx = await exigirRol(...ESCRIBE);
   const hoy = hoyIso();
@@ -141,10 +155,12 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
   const p = validarPeriodo(pedido, pedido, hoy, 1);
 
   let d: Datos | null = null;
+  let aux: Awaited<ReturnType<typeof leerConciliacion>> | null = null;
   let error = p.ok ? null : p.mensaje;
   if (p.ok) {
     const supabase = await crearCliente();
-    const r = await supabase.rpc("estados_financieros", { p_corte: p.hasta });
+    const [r, c] = await Promise.all([supabase.rpc("estados_financieros", { p_corte: p.hasta }), leerConciliacion(p.hasta)]);
+    aux = c;
     if (r.error) {
       if (r.error.code === "42501") redirect("/sin-acceso");
       if (r.error.code?.startsWith("PGRST30")) redirect("/entrar");
@@ -190,6 +206,7 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
       </form>
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
       {d && <Avisos d={d} conEnlace={ctx.rol === "ADM"} />}
+      {d && aux && <Auxiliares r={aux} corte={d.corte} />}
       {d?.vacio && <p className="rep-vacio">No hay asientos contables hasta el {formatearFecha(d.corte)}: todavía no hay cifras que mostrar.</p>}
       {d && !d.vacio && (
         <div className="soc-cols">
