@@ -10,13 +10,13 @@ Actualizado el 23-dic-2026 de madrugada. Con este archivo, los planes que enlaza
 |---|---|
 | Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
-| Avance | **144 de 336 puntos (43 %)**: P1 141 de 168 (84 %), P2 3 de 83, P3 0 de 85. Con apertura, ya construida y sin unir, 44 %. No cuenta los pedidos del 21 y 22-dic, que no tienen puntos |
-| Producción | Supabase `kdumwbowlnxkranahdtq`: **43** migraciones, hasta `20270109100000_inventario`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
-| En curso | `feat/apertura` (`20270110100000`, CTB-03, `docs/plan-apertura.md` en su rama): construida, criticada y corregida; falta rebase sobre inventario y mergear. `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. `feat/cajas` (SIS-177, `20270111100000`): seis cajas, en construcción. PR #64 de Anett (SIS-67): con correcciones pedidas |
+| Avance | **149 de 336 puntos (44 %)**: P1 146 de 168 (87 %), P2 3 de 83, P3 0 de 85. No cuenta los pedidos del 21 y 22-dic, que no tienen puntos |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **44** migraciones, hasta `20270110100000_apertura`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
+| En curso | `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. `feat/cajas` (SIS-177, `20270111100000`): seis cajas, en construcción. PR #64 de Anett (SIS-67): con correcciones pedidas |
 
 ### Siguiente paso concreto
 
-1. **Integrar apertura.** Parcha por texto funciones que las reglas de hojas y el inventario redefinen; al hacer el rebase, unir a mano las filas de `124_roles_matriz`. Inventario y venta de materiales ([`plan-inventario.md`](plan-inventario.md)) ya están, con buscador de artículos en la venta: filtra por nombre y no oculta lo ya elegido.
+1. **Configurar y cobrar.** Los saldos de apertura ([`plan-apertura.md`](plan-apertura.md)) ya están: Contabilidad, «Saldos de apertura», con archivo CSV, hasta 200 filas por carga. El ahorro que ya está en el banco no se carga hasta las seis cajas. Inventario y venta de materiales ([`plan-inventario.md`](plan-inventario.md)) ya están, con buscador de artículos en la venta: filtra por nombre y no oculta lo ya elegido.
    - **Configurar producción con un programa el 26 o 27-dic**, en lugar de a mano el 28 (aprobado por el CTO, 22-dic). Lo ejecuta el CTO cuando la contadora apruebe SIS-185; ella revisa el resultado.
    - Las reglas de hojas del 22-dic ([`plan-reglas-hojas.md`](plan-reglas-hojas.md)) ya están: mínimo por modalidad, volqueta anual, precio de cada gestión, feriados, ajuste de caja en un paso y dos firmas. **Antes de cobrar el 28-dic** hay que cargar el tarifario cerrado del 22-dic ([`respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md), SIS-185) con fecha 1-ene-2026 y los feriados. Falta el pago adelantado del mes para camionetas (PR chico). Dos consultas abiertas en SIS-175: si las atrasadas compradas al final cuentan para la regla de 12 y qué debe un vehículo nuevo a mitad de año.
    - Siguen [`plan-cajas-por-responsable.md`](plan-cajas-por-responsable.md) (seis cajas y ahorro al banco a mano; después de inventario) y [`plan-deuda-hojas.md`](plan-deuda-hojas.md) (asiento de fin de año, deuda puntual por gestión y autorización para seguir comprando; antes del 31-dic).
@@ -48,12 +48,13 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 | Bloque | Historias (issue) | Notas que no están en el issue |
 |---|---|---|
 | Caja y moneda, segundo paso | COM-01 (SIS-23, Anett) | PR chico: egreso e ingreso en dólares, egreso desde banco, comprobante impreso del traspaso, recibo de ahorro en 8 cm y en dólares. Falta el modelo de la impresora. REP-04 agrega la línea de egresos por banco. Detalle en [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md), «Segundo paso» |
-| Contabilidad | CTB-03 (SIS-48) | Usa las tablas de deudas para la apertura. Cuando exista CTB-05, Sumas al 31-dic necesita poder excluir el asiento de cierre |
+| Contabilidad | CTB-05 | Sumas al 31-dic necesita poder excluir el asiento de cierre |
 | Operación | DEV-03, monitoreo de errores (SIS-43); CNT-01 (SIS-46) | |
 | Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140) y el pulido visual del arqueo |
 
 ### Sin verificar
 
+- Saldos de apertura: un archivo guardado desde Excel real, la descarga de la plantilla y una carga a la vez que una venta. Revisión: Opus con contexto limpio, `/code-review high`, seguridad y gate de UI; hallazgos aplicados.
 - `docs/entrega/demo/cargar-demo.sh` no carga: ya fallaba en `main` (faltan las hojas previas) y ahora además necesita el concepto de nivelación. No afecta a producción ni a `supabase/demo.sql`. Hay que arreglarlo antes de la demostración y la capacitación.
 
 - Cierre del día: la migración sobre una base que ya tenga conteos de arqueo (en producción no hay), impresión en papel y lector de pantalla.
@@ -229,3 +230,4 @@ Avisar a la contadora, si no se hizo: hay diferencias sin explicar en su Excel (
 | [`plan-nivelacion-frecuencias-2.md`](plan-nivelacion-frecuencias-2.md) | Mergeado: PR #52. Queda ajustar la regla de 48 y el Canastón según SIS-159 |
 | [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md) | Mergeado: PR #53. Quedan el depósito real con su boleta y quién autoriza el ajuste (SIS-172) |
 | [`plan-asiento-manual.md`](plan-asiento-manual.md) | Mergeado: PR #54 |
+| [`plan-apertura.md`](plan-apertura.md) | Mergeado: PR #68. Por confirmar con la contadora: el ahorro histórico en banco y el de quien ya no es socio |

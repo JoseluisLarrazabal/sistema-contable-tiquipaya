@@ -78,6 +78,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
           <div className="rep-acciones">
             <Link href="/contabilidad/asientos" className="btn">Asientos manuales</Link>
             <Link href="/contabilidad/cierre" className="btn">Cierre de mes</Link>
+            <Link href="/contabilidad/apertura" className="btn">Saldos de apertura</Link>
           </div>
         </div>
         <nav aria-label="Libro" className="rep-tabs">

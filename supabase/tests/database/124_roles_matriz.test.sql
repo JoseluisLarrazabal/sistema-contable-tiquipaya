@@ -41,6 +41,9 @@ insert into catalogo values
   ('cambio', 'ADM CON', 'registrar_asiento_manual anular_asiento_manual'),
   ('consulta', 'ADM CON', 'asiento_manual_por_clave asiento_manual_opciones'),
   ('consulta', 'ADM CON VEN FIS', 'asientos_manuales periodos_cierre'),
+  ('cambio', 'ADM CON', 'registrar_apertura anular_apertura'),
+  ('consulta', 'ADM CON', 'apertura_por_clave revisar_apertura'),
+  ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;

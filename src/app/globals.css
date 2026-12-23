@@ -241,7 +241,8 @@ select.input { appearance: auto; }
 .acc > summary::after { content: "+"; margin-left: auto; font-size: 20px; font-weight: 400; line-height: 1; }
 .acc[open] > summary::after { content: "\2212"; }
 .acc[open] > summary { border-bottom: 1px solid var(--color-rule); background: var(--color-accent-weak); }
-.acc > form, .acc > .hint { margin: 12px 14px; }
+.acc > form, .acc > .hint, .acc > .cfg-detalle { margin: 12px 14px; }
+.acc > .cfg-detalle { max-height: none; }
 @media (max-width: 920px) { .soc-cols { grid-template-columns: minmax(0, 1fr); } }
 
 /* configuración inicial */
@@ -643,6 +644,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .rep-tbl thead th { white-space: nowrap; }
 .rep-tbl td { padding: 3px 8px; border-bottom: 1px solid var(--color-rule); }
 .rep-tbl .num { text-align: right; white-space: nowrap; }
+.rep-tbl td.ape-estado { min-width: 240px; } /* el motivo de una carga anulada no estira la fila palabra por palabra */
 .rep-tbl td.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .rep-tbl .mono { white-space: nowrap; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .rep-tbl td.cut { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
