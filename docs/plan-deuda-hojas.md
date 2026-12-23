@@ -9,25 +9,31 @@
 
 ## Idea
 
-Una sola pieza para las dos cosas: **reconocer la deuda de hojas** de un vehículo y una gestión crea una deuda en `app.obligacion`, con su asiento. Las cuotas, los pagos, los recibos y la ficha ya existen en Cuentas.
+Una sola pieza para las tres cosas: **reconocer la deuda de hojas** de un vehículo y una gestión crea una deuda en `app.obligacion`, con su asiento. Las cuotas, los pagos, los recibos y la ficha ya existen en Cuentas.
 
-| | Fin de año | Plan de pagos |
-|---|---|---|
-| Quién lo decide | La contadora, sobre la lista completa | La contadora, para un vehículo |
-| Asiento | Debe nivelaciones por cobrar (`1120103`) · Haber ingreso por nivelación, por fondo | El mismo |
-| Desbloquea la venta | No: hay que pagarla entera | Sí, mientras las cuotas estén al día |
+| | Fin de año | Caso puntual | Seguir comprando (excepción) |
+|---|---|---|---|
+| Quién lo decide | La contadora, sobre la lista completa | La contadora, para un socio que debe un año o más | La contadora, para un vehículo |
+| Asiento | Debe nivelaciones por cobrar (`1120103`) · Haber ingreso por nivelación, por fondo | Uno por gestión, con una línea por concepto: nivelación, multas, cuota y lo demás | El mismo |
+| Desbloquea la venta | No: hay que pagarla entera | No | Sí, con motivo |
+
+**Alcance mínimo de la excepción (22-dic):** el acuerdo de pago se hace fuera del sistema; aquí la contadora solo autoriza a seguir comprando, con motivo.
 
 ## Decisiones
 
-1. **Durante el año no nace ninguna deuda.** El lineamiento de hojas lo prohíbe y el CEO pide un asiento al cierre.
+1. **Durante el año no nace ninguna deuda sola.** El lineamiento de hojas lo prohíbe y el CEO pide un asiento al cierre. La contadora puede registrar a mano un caso puntual (contadora, 22-dic).
 2. **Importe:** lo que falte según [`plan-reglas-hojas.md`](plan-reglas-hojas.md), al precio de esa gestión.
 3. **Un reconocimiento por vehículo y gestión.** Si ya se reconoció, la nivelación que se cobra en ventanilla baja la deuda y **no vuelve a ser ingreso**.
-4. La contadora ve la lista antes de registrar, con el total, y puede sacar vehículos. Los dados de baja no entran solos.
+4. La contadora ve la lista antes de registrar, con el total, y puede sacar vehículos. Los dados de baja también se proponen.
 5. Una deuda pagada marca la gestión como nivelada en el kardex. Si se anula el pago, vuelve a faltar.
-6. **Plan de pagos:** motivo obligatorio. Con una cuota vencida, la venta se vuelve a bloquear.
-7. Los dos quedan en la bitácora, a la vista de los fiscalizadores.
+6. **Seguir comprando:** motivo obligatorio. La contadora puede retirar la autorización.
+7. Todo queda en la bitácora, a la vista de los fiscalizadores.
+8. **Se hace desde Cuentas por cobrar, no con el asiento manual.** Sin el enlace con el socio y la gestión, el pago posterior entraría otra vez como ingreso.
+9. Una multa que ya está registrada como deuda no se vuelve a asentar: se muestra y se suma al total.
+10. No imprime comprobante.
 
-## Por confirmar con la contadora
+Mientras esto no esté, una multa se registra como «Deuda reconocida». La nivelación **no**: al cobrarla en ventanilla se contaría dos veces como ingreso.
 
-- Quien dejó de trabajar y no va a volver: ¿se le reconoce la deuda igual? Hoy: solo los vehículos sin baja.
-- Si nivela dentro del plazo del año siguiente, ¿el asiento de fin de año incluye a los que todavía están a tiempo? Hoy: sí, a la fecha del cierre.
+## Confirmado por la contadora (22-dic)
+
+El asiento de fin de año incluye también a quienes dejaron de trabajar y a quienes todavía están en plazo para nivelar.

@@ -9,12 +9,12 @@
 
 ## Qué cambia
 
-Hoy hay una caja de efectivo por tipo y moneda, compartida (`caja_tipo_moneda_efectivo`). El sindicato trabaja con cuatro: principal y de ahorro, de la contadora y de la auxiliar.
+Hoy hay una caja de efectivo por tipo y moneda, compartida (`caja_tipo_moneda_efectivo`). El sindicato trabaja con seis: principal y de ahorro de la contadora, principal y de ahorro de la auxiliar, la del delegado y la de la secretaria de ahorro (CEO y contadora, 22-dic). La cantidad se configura.
 
-1. **Varias cajas por tipo y moneda.** Cada una con su cuenta contable. El plan modelo necesita dos cuentas más: caja M/N y caja de ahorros de la auxiliar.
-2. **Cada usuario tiene su caja** por tipo y moneda, asignada en Configuración. Una caja puede tener varios usuarios (el delegado, que también vende hojas, y la secretaria de ahorro). Quien no tiene caja asignada no puede cobrar, y el mensaje lo dice.
+1. **Varias cajas por tipo y moneda.** Cada una con su cuenta contable. El plan modelo necesita cuatro cuentas más: caja M/N y caja de ahorros de la auxiliar, caja M/N del delegado y caja de ahorros de la secretaria.
+2. **Cada usuario tiene su caja** por tipo y moneda, asignada en Configuración. Una caja puede tener varios usuarios. Quien no tiene caja asignada no puede cobrar, y el mensaje lo dice.
 3. **Los cobros usan la caja de quien cobra**, sin elegirla. La función que la busca es una sola y la comparten todos los cobros.
-4. **Arqueo, precierre y cierre, por caja.** El día se cierra cuando todas las cajas principales con movimiento están arqueadas.
+4. **Arqueo, precierre y cierre, por caja.** El día se cierra cuando todas las cajas principales con movimiento están arqueadas. La caja del delegado la cuenta la contadora o la auxiliar y él firma como quien entrega (criterio técnico; falta confirmar quién firma como supervisor).
 5. **Entrega de efectivo** de la auxiliar a la contadora: un traspaso entre cajas, con constancia para firmar.
 6. **Pase automático solo de las cajas principales**, al banco general. En una caja de ahorro no se puede configurar.
 7. **Ahorro al banco, a mano:** traspaso entre una caja de ahorro y la cuenta bancaria de ahorros, en los dos sentidos. Con otra cuenta o caja, rechazado. La vuelta hace falta para las devoluciones (AHO-03).
