@@ -48,3 +48,37 @@ El asiento de fin de año incluye también a quienes dejaron de trabajar y a qui
 6. **Seguir comprando** (`autorizar_compra_hojas`, `retirar_autorizacion_hojas`, solo CON): por vehículo, con motivo. Mientras esté vigente, las gestiones anteriores sin pagar no bloquean la venta. No cambia lo que se debe ni habilita el Canastón.
 7. **Multas, cuota y Pro-Canastón no entran en esta deuda.** Las multas ya son deudas aparte; la cuota y el Pro-Canastón se cobran por su concepto (`plan-canaston.md`). La lista las muestra solo como información.
 8. Sin comprobante impreso.
+
+## Cómo quedó (23-dic)
+
+Asientos:
+
+| Caso | Debe | Haber |
+|---|---|---|
+| Reconocer (nivelación o semanas) | `1120103`, con persona y obligación | Cuentas de ingreso de la nivelación, repartidas por fondo |
+| Reconocer (volqueta) | `1120104` | Cuentas de ingreso de la frecuencia anual |
+| Cobro en ventanilla de la gestión reconocida | Caja | `1120103` o `1120104` |
+| Pago parcial, condonación o anulación desde Cuentas | Los de siempre de Cuentas por cobrar | |
+
+El asiento de la deuda es de tipo ajuste, con la fecha que se elige. El cobro es de tipo ingreso.
+
+Decisiones tomadas al construir:
+
+- `1120103` recibe hojas, radio móvil y camioneta; `1120104` solo la volqueta. Los dos códigos están fijos en `app.cuenta_deuda_hojas`.
+- La deuda queda a nombre del titular actual (o del último). El recibo de ventanilla sale a nombre del deudor, aunque el vehículo se haya transferido.
+- No se reconoce una gestión mientras su semana 52 se pueda vender.
+- Si cambia el precio o el faltante después de reconocer, la ventanilla no cobra: hay que anular el asiento de la deuda y reconocerla otra vez.
+- Una deuda que se termina de pagar después de la fecha límite del Canastón cuenta como tarde, igual que una nivelación de ventanilla.
+- Con autorización, la ventanilla de la volqueta ofrece la gestión en curso y deja volver a la más antigua.
+- La volqueta autorizada paga la gestión en curso sin las anteriores; las anteriores siguen en orden entre ellas.
+
+Límites:
+
+- **Antes de usarlo en producción** `1120103` y `1120104` tienen que estar activas y marcadas como cuentas de deudas por cobrar. La migración no las crea.
+- Los datos de demostración usan otro plan sin esas cuentas: allí la lista marca todo como «no se puede».
+- La fecha va del fin de la gestión al 31-dic de ese año y necesita un periodo abierto. Una gestión antigua cuyo año no tiene periodo abierto (por ejemplo 2025) **no se puede reconocer**: falta decidirlo con la contadora.
+- Para 2026 recién se puede registrar desde el 28-dic.
+- La ventanilla solo cobra el saldo completo; las partes se cobran en Cuentas.
+- Anular un pago hecho en Cuentas después de haber comprado la gestión siguiente no se controla (el bloqueo solo actúa antes de la primera semana).
+- En el reporte de ingresos, el cobro en ventanilla de una deuda reconocida figura como «deudas», no como servicio.
+- Multas, cuota y Pro-Canastón son solo informativos (punto 7, que reemplaza la decisión 9).

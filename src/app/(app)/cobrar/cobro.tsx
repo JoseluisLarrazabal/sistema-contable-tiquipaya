@@ -8,7 +8,7 @@ import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } fr
 import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, semanasDelMes, textoDelMes, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
-import { cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
+import { anualElegida, cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import { escribe, type Rol } from "@/lib/menu";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
@@ -65,7 +65,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const aviso = vista.aviso;
   const congelado = fase === "enviando" || fase === "pendiente"; // con un envío en curso o sin respuesta, manda lo enviado, no lo que se relea
   const modo = congelado && enviado ? enviado.modo : vista.modo;
-  const debeAnual = datos?.anual?.debidas[0] ?? null; // volqueta: la gestión más antigua que debe
+  const debeAnual = datos ? anualElegida(datos, nivelando) : null; // volqueta: la gestión que se cobra
   const precio = modo === "nivelacion" ? (aviso?.tipo === "falta" ? aviso.precio : null) : modo === "frecuencia_anual" ? (debeAnual?.precio ?? null) : (datos?.precio ?? null);
   const base = !!vehiculo && !baja && carga === "ok" && modo !== null && precio !== null;
   const puedeCobrar = base && fase === "edicion"; // las entradas solo se tocan en edición
@@ -451,6 +451,17 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
         {fase === "edicion" && carga === "ok" && !motivoNo && sinAtrasadas && (
           <div className="niv" role="alert"><Icono nombre="circle-alert" /><div><span>Las semanas ya transcurridas no se pueden cobrar: {sinAtrasadas}. Avisa a Contabilidad.</span></div></div>
         )}
+        {fase === "edicion" && carga === "ok" && !motivoNo && datos?.autorizacion && (
+          <div className="niv" role="status">
+            <Icono nombre="circle-alert" />
+            <div><b>Autorizado a seguir comprando sin pagar las gestiones anteriores.</b><span>{datos.autorizacion.motivo}</span></div>
+            {anual && datos.anual!.debidas[0] && datos.anual!.debidas[0].gestion < datos.autorizacion.gestion && (
+              <button type="button" className="btn" onClick={() => { cambioDeCobro(); setNivelando((n) => !n); }}>
+                {nivelando ? `Volver a ${datos.autorizacion.gestion}` : `Cobrar la gestión ${datos.anual!.debidas[0].gestion}`}
+              </button>
+            )}
+          </div>
+        )}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
             <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || carga === "permiso" || motivoNo ? "alert" : "status"}>
@@ -461,7 +472,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                 : motivoNo || "Las semanas aparecen al elegir un vehículo."}
             </div>
           ) : anual ? (
-            <Gestiones anual={datos!.anual!} />
+            <Gestiones anual={datos!.anual!} elegida={debeAnual} />
           ) : (
             <>
               <div className={`weeks-grid${vista.semanasActivas ? "" : " en-pausa"}`} id="semanas" ref={rejilla} role="group" aria-labelledby="weeks-h" onKeyDown={enRejilla}>
@@ -523,7 +534,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
 
       <aside className="s-panel panel" aria-label="Cobro" onKeyDown={alTeclearPanel}>
         {fase === "hecho" && hecho ? (
-          <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} modo={hecho.modo} siguienteAnual={debeAnual?.estado === "falta" && debeAnual.precio !== null ? debeAnual.gestion : null} nuevoRef={nuevoRef} alNuevo={alNuevo} alSeguir={seguirConSemanas} imprimiendo={imprimiendo} error={errImp}
+          <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} modo={hecho.modo} siguienteAnual={debeAnual?.estado === "falta" && debeAnual.precio !== null && !debeAnual.motivo ? debeAnual.gestion : null} nuevoRef={nuevoRef} alNuevo={alNuevo} alSeguir={seguirConSemanas} imprimiendo={imprimiendo} error={errImp}
             alImprimir={() => void imprimir({ operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) })} alAjustar={() => setAjusteAbierto(true)} />
         ) : (
           <>

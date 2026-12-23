@@ -50,7 +50,7 @@ export function AvisoNivelacion({ aviso, vehiculo, rol, nivelando, hayVendibles,
         {varias && (
           <>
             <ul className="niv-lista">
-              {aviso.pendientes.map((p) => <li key={p.gestion}><span>{p.gestion}: {cuantas(p.faltante, u)}{p.precio !== null && ` × ${formatearBs(p.precio)}`}{p.antes52 && " · antes va la semana 52"}</span><span className="num">{p.total !== null ? formatearBs(p.total) : "sin precio"}</span></li>)}
+              {aviso.pendientes.map((p) => <li key={p.gestion}><span>{p.gestion}: {cuantas(p.faltante, u)}{p.precio !== null && !p.motivo && ` × ${formatearBs(p.precio)}`}{p.antes52 && " · antes va la semana 52"}</span><span className="num">{p.total !== null ? formatearBs(p.total) : "sin precio"}</span></li>)}
               {aviso.totalPendiente !== null && <li className="niv-total"><span>Total por nivelar</span><span className="num">{formatearBs(aviso.totalPendiente)}</span></li>}
             </ul>
             <span>Se cobra de la más antigua a la más nueva, un recibo por gestión.</span>
@@ -65,6 +65,7 @@ export function AvisoNivelacion({ aviso, vehiculo, rol, nivelando, hayVendibles,
         ) : (
           <span>No impide cobrar las {u}.{varias ? "" : ` Nivelación: ${detalle}.`}</span>
         )}
+        {aviso.pendientes.filter((p) => p.motivo && p.gestion !== aviso.gestion).map((p) => <span key={p.gestion}><b>Ojo:</b> {p.motivo}.</span>)}
         {aviso.sinDatosDe !== null && <span>Además faltan los datos de {aviso.sinDatosDe}: los carga Contabilidad.</span>}
       </div>
       {!aviso.noPuede && (!nivelando || !hayVendibles) && <button type="button" className="btn btn-primary" onClick={alCobrar}>{varias ? `Cobrar nivelación de ${aviso.gestion}` : "Cobrar nivelación"}</button>}
