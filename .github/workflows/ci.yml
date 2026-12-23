@@ -46,5 +46,6 @@ jobs:
       - run: bash supabase/tests/concurrencia_asientos.sh
       - run: bash supabase/tests/concurrencia_inventario.sh
       - run: bash supabase/tests/concurrencia_apertura.sh
+      - run: bash supabase/tests/concurrencia_cajas.sh
       - run: supabase db lint --fail-on warning
       - run: supabase issues --type security --fail-on warning

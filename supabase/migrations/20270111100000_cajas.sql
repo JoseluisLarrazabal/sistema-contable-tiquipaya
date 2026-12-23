@@ -173,11 +173,13 @@ grant execute on function public.asignar_caja(uuid, text, text, text) to authent
 create function public.usuarios_de_caja() returns table (id uuid, email text, rol text)
 language plpgsql stable security definer set search_path = ''
 as $$
+declare
+  v_org uuid := app.org_actual();
 begin
   perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
   return query
   select r.user_id, u.email::text, r.rol::text from app.usuario_rol r join auth.users u on u.id = r.user_id
-  where r.org_id = app.org_actual() and r.activo and r.rol <> 'FIS'
+  where r.org_id = v_org and r.activo and r.rol <> 'FIS'
   order by u.email;
 end $$;
 revoke execute on function public.usuarios_de_caja() from public, anon;
@@ -400,6 +402,7 @@ begin
   return app.ingresos_json($d$);
     execute format('revoke execute on function %s(date, date, text) from public, anon', v_f);
     execute format('grant execute on function %s(date, date, text) to authenticated', v_f);
+    execute format('alter function %s(date, date, text) volatile', v_f); -- fija el filtro con set_config
   end loop;
 end $$;
 
