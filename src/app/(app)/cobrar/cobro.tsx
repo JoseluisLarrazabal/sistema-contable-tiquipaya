@@ -19,6 +19,7 @@ import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros,
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
 import { Gestiones } from "./gestiones";
+import { usePapel } from "../caja/contingencia/papel";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
@@ -30,6 +31,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: 
 
 export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | null; rol: Rol; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
   const puedeAnular = escribe(rol);
+  const papel = usePapel(); // recibo del talonario de contingencia
   const vehiculo = elegida?.vehiculo_id ?? null;
   const baja = !!elegida?.baja_fecha;
   const [carga, setCarga] = useState<Carga>(vehiculo ? "cargando" : "ok");
@@ -92,7 +94,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     const mia = ++seq.current;
     let r;
     try {
-      r = await cobroDeVehiculo(vehiculo);
+      r = await cobroDeVehiculo(vehiculo, papel);
     } catch {
       if (mia === seq.current && modoCarga !== "pendiente" && !congelada()) setCarga("servicio");
       return false;
@@ -329,7 +331,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     setEnviado(e);
     let r;
     try {
-      r = await enviarCobro(clave.current, vehiculo!, e);
+      r = await enviarCobro(clave.current, vehiculo!, e, papel);
     } catch {
       enVuelo.current = false;
       return pendiente("No hay respuesta del servidor.");

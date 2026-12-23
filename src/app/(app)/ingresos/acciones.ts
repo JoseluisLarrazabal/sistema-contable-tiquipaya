@@ -6,6 +6,7 @@ import { esSesion } from "@/lib/envio-servidor";
 import { validarIngreso, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { Hecho, Previo } from "@/lib/envio-estado";
 import { UUID } from "@/lib/socios-entrada";
+import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
 import { obtenerContexto } from "@/lib/sesion";
 import { leerTodo } from "./datos";
 import type { Concepto, Fila, Fondo } from "./ingresos";
@@ -18,12 +19,12 @@ export type RespuestaIngreso =
   | { ok: false; motivo: "duplicado"; previo: Previo }
   | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar"; mensaje?: string; campo?: string };
 
-export async function registrarIngreso(clave: string, entrada: EntradaIngreso, aceptarDuplicado: boolean): Promise<RespuestaIngreso> {
-  if (!UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
+export async function registrarIngreso(clave: string, entrada: EntradaIngreso, aceptarDuplicado: boolean, papel?: Papel | null): Promise<RespuestaIngreso> {
+  if (!UUID.test(clave) || !papelValido(papel)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   const v = validarIngreso(entrada);
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.error, campo: v.campo };
   const supabase = await crearCliente();
-  const { data, error } = await supabase.rpc("registrar_ingreso", { p_clave: clave, p_datos: v.datos, p_aceptar_duplicado: aceptarDuplicado === true });
+  const { data, error } = await supabase.rpc(...conPapel("registrar_ingreso", { p_clave: clave, p_datos: v.datos, p_aceptar_duplicado: aceptarDuplicado === true }, papel));
   if (error) {
     const c = error.code ?? "";
     if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };

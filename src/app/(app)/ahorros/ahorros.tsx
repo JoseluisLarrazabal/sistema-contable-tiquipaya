@@ -21,6 +21,7 @@ import { imprimirComo } from "@/lib/imprimir";
 import { soloElUltimo } from "@/lib/ultimo-pedido";
 import { ahorroDeSocio, consultarAhorro, leerAhorros, registrarAhorro, type Ahorrado, type Ahorro, type Movimiento } from "./acciones";
 import type { Fila, Tasa } from "./datos";
+import { usePapel } from "../caja/contingencia/papel";
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
 // registró el ahorro; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -33,6 +34,8 @@ type Datos = { lista: Fila[]; tasa: Tasa };
 type Persona = { nombre: string; codigo: string; placa: string | null };
 
 export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
+  const papel = usePapel(); // recibo del talonario de contingencia
+  const llave = papel ? `${LLAVE}-talonario` : LLAVE;
   const mira = soloMira(rol); // VEN y FIS: buscan y leen, sin registrar ni imprimir
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null } });
@@ -132,10 +135,10 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
-    guardarPendiente(almacenDeSesion(), LLAVE, { usuario, clave: clave.current, entrada: f, aceptado: false, persona: persona ? { nombre: persona.nombre, codigo: persona.codigo } : null });
+    guardarPendiente(almacenDeSesion(), llave, { usuario, clave: clave.current, entrada: f, aceptado: false, persona: persona ? { nombre: persona.nombre, codigo: persona.codigo } : null });
     let r;
     try {
-      r = await registrarAhorro(clave.current, f);
+      r = await registrarAhorro(clave.current, f, papel);
     } catch (e) {
       enVuelo.current = false;
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar, no es un corte de red
@@ -150,7 +153,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
       dispatch({ t: "consulta", consulta: "entrar" });
       return;
     }
-    borrarPendiente(almacenDeSesion(), LLAVE); // el servidor respondió: este envío no se registró
+    borrarPendiente(almacenDeSesion(), llave); // el servidor respondió: este envío no se registró
     if (r.motivo === "sesion") dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true } });
     else {
       const campo = r.motivo === "entrada" ? r.campo : r.motivo === "sin_tasa" ? "moneda" : undefined;
@@ -161,7 +164,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   }
 
   function registrado(a: Ahorro) {
-    borrarPendiente(almacenDeSesion(), LLAVE);
+    borrarPendiente(almacenDeSesion(), llave);
     dispatch({ t: "registrado", hecho: a });
     void refrescar(); // lista de hoy
     void leerAhorrado(f.persona || null); // lo ahorrado ya incluye este
@@ -191,14 +194,14 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   }
 
   function descartar() {
-    borrarPendiente(almacenDeSesion(), LLAVE);
+    borrarPendiente(almacenDeSesion(), llave);
     clave.current = null;
     dispatch({ t: "descarta" });
     foco.current = "ah-importe";
   }
 
   function nuevo() {
-    borrarPendiente(almacenDeSesion(), LLAVE);
+    borrarPendiente(almacenDeSesion(), llave);
     clave.current = null;
     dispatch({ t: "nuevo" });
     setErrImp("");
@@ -220,7 +223,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
       return;
     }
     if (clave.current) return; // un envío en curso o un ahorro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), LLAVE, usuario, AHORRO_VACIO);
+    const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO);
     if (!p) return;
     clave.current = p.clave;
     setF(p.entrada);

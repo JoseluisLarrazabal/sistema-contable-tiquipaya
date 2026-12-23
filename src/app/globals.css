@@ -413,6 +413,9 @@ body:has(> .aviso) { padding-top: 40px; }
 .caja-fin b { font: 600 20px/1.2 var(--font-num); color: var(--color-accent); overflow-wrap: anywhere; }
 .caja-det { margin-top: 4px; }
 @media (max-width: 760px) { .caja-head .fecha-form { width: 100%; } .fecha-form .input { flex: 1; min-width: 0; } }
+.talonario-datos, .talonario { margin-bottom: 14px; }
+.talonario { max-width: 460px; }
+@media (max-width: 760px) { .talonario-datos .input { flex: 1 1 65%; } .talonario-datos label { width: 110px; } }
 @media (max-width: 1180px) { .cajas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .cajas { grid-template-columns: minmax(0, 1fr); } }
 

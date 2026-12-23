@@ -13,6 +13,7 @@ import { PieEnvio, useEnvio } from "../cuentas/use-envio";
 import { useImprimir } from "../cuentas/use-imprimir";
 import { consultarVenta, registrarVenta, releerVenta } from "./acciones";
 import type { Lectura } from "./datos";
+import { usePapel } from "../caja/contingencia/papel";
 
 export function Vender({ usuario, anula, inicial }: { usuario: string; anula: boolean; inicial: Lectura | null }) {
   const [datos, setDatos] = useState<Lectura | null>(inicial);
@@ -22,6 +23,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const [filtro, setFiltro] = useState("");
   const buscador = useRef<ControlBusqueda>(null);
   const imp = useImprimir();
+  const papel = usePapel(); // recibo del talonario de contingencia
 
   async function releer() {
     try {
@@ -40,9 +42,9 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   }, []);
 
   const envio = useEnvio<typeof VENTA_VACIA, DocInventario>({
-    llave: "venta-material-pendiente", usuario, vacia: VENTA_VACIA, que: "la venta",
+    llave: papel ? "venta-material-pendiente-talonario" : "venta-material-pendiente", usuario, vacia: VENTA_VACIA, que: "la venta",
     validar: (e) => validarVenta(e),
-    registrar: registrarVenta,
+    registrar: (c, e) => registrarVenta(c, e, papel),
     consultar: consultarVenta,
     alRegistrar: () => void releer(),
     alRechazar: () => void releer(),

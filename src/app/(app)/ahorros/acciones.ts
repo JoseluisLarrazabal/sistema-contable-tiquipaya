@@ -4,17 +4,18 @@ import { crearCliente } from "@/lib/supabase/server";
 import { fallaDeRpc, esSesion, type MotivoFalla } from "@/lib/envio-servidor";
 import { validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
 import { UUID } from "@/lib/socios-entrada";
+import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
 import { obtenerContexto } from "@/lib/sesion";
 import { leerTodo, type Fila, type Tasa } from "./datos";
 
 export type Ahorro = { operacion_id: string; serie: string; numero: number; total: number; moneda: "BOB" | "USD"; anulado: boolean };
 export type RespuestaAhorro = { ok: true; ahorro: Ahorro } | { ok: false; motivo: MotivoFalla | "recargar"; mensaje?: string; campo?: string };
 
-export async function registrarAhorro(clave: string, entrada: EntradaAhorro): Promise<RespuestaAhorro> {
-  if (!UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
+export async function registrarAhorro(clave: string, entrada: EntradaAhorro, papel?: Papel | null): Promise<RespuestaAhorro> {
+  if (!UUID.test(clave) || !papelValido(papel)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   const v = validarAhorro(entrada);
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.error, campo: v.campo };
-  const { data, error } = await (await crearCliente()).rpc("registrar_ahorro", { p_clave: clave, p_datos: v.datos });
+  const { data, error } = await (await crearCliente()).rpc(...conPapel("registrar_ahorro", { p_clave: clave, p_datos: v.datos }, papel));
   if (error) return fallaDeRpc("registrar_ahorro", error);
   return { ok: true, ahorro: data as Ahorro };
 }
