@@ -156,7 +156,6 @@ declare
   v_caja app.caja;
   v_n int;
   v_f jsonb;
-  v_i int;
   v_r record;
   v_dup text;
   v_ok jsonb := '[]'::jsonb;
