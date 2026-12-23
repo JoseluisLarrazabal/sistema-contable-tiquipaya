@@ -31,6 +31,9 @@ async function Deudas({ searchParams }: { searchParams: PageProps<"/cuentas/hoja
     throw new Error(r.error.message);
   }
   const d = r.data as Propuestas | null;
+  // Volver a registrar una deuda anulada va con otras fechas: se envía aparte.
+  const primeras = d?.filas.filter((f) => !f.corrige) ?? [];
+  const correcciones = d?.filas.filter((f) => f.corrige) ?? [];
 
   return (
     <section className="view soc" aria-labelledby="hj-t">
@@ -52,11 +55,20 @@ async function Deudas({ searchParams }: { searchParams: PageProps<"/cuentas/hoja
             <button type="submit" className="btn">Ver</button>
           </form>
           <p className="hint">La gestión {d.gestion} terminó el {formatearFecha(d.fin!)}.</p>
-          {d.motivo && <div className="warns"><div className="warn" role="status"><Icono nombre="triangle-alert" /><span>No se puede registrar: {d.motivo}.</span></div></div>}
+          {d.motivo && primeras.length > 0 && <div className="warns"><div className="warn" role="status"><Icono nombre="triangle-alert" /><span>No se puede registrar: {d.motivo}.</span></div></div>}
           {d.filas.length === 0 ? (
             <div className="caja"><p>Ningún vehículo quedó debiendo de la gestión {d.gestion}.</p></div>
           ) : (
-            <Lista key={d.gestion} datos={d} registra={ctx.rol === "CON" && !d.motivo} />
+            <>
+              {primeras.length > 0 && <Lista key={d.gestion} datos={{ ...d, filas: primeras }} registra={ctx.rol === "CON" && !d.motivo} />}
+              {correcciones.length > 0 && (
+                <>
+                  <h2 className="sec">Correcciones de deudas anuladas</h2>
+                  <p className="hint">Ya se registraron y se anularon. La nueva se fecha desde el día de la anulación hasta hoy, para no contar dos veces el ingreso del año anterior.</p>
+                  <Lista key={`c${d.gestion}`} datos={{ ...d, filas: correcciones, fecha_sugerida: correcciones.find((f) => f.hasta)?.hasta ?? d.fecha_sugerida }} registra={ctx.rol === "CON"} />
+                </>
+              )}
+            </>
           )}
         </>
       )}

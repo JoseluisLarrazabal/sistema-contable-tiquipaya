@@ -1,7 +1,7 @@
 -- Deuda de hojas reconocida y autorización para seguir comprando (KAR-08, docs/plan-deuda-hojas.md).
 -- Gestión 2026: del 29-dic-2025 al 27-dic-2026. Hoy es el 1-jun-2027 (semana 23 de 2027).
 begin;
-select plan(75);
+select plan(111);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -102,6 +102,9 @@ create function pg_temp.asiento_op(p_op uuid) returns text language sql as $$
   select pg_temp.asiento(a.id) from app.asiento a where a.operacion_id = p_op $$;
 create function pg_temp.haber(p_cuenta text) returns numeric language sql as $$
   select coalesce(sum(l.haber - l.debe), 0) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where c.codigo = p_cuenta $$;
+create function pg_temp.haber_anio(p_anio int) returns numeric language sql as $$
+  select coalesce(sum(l.haber - l.debe), 0)::numeric(18,2) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id join app.asiento a on a.id = l.asiento_id
+  where c.codigo = '41' and extract(year from a.fecha) = p_anio $$;
 create function pg_temp.reconocer(p_clave text, p_k text, p_importe numeric, p_fecha date default '2026-12-31') returns jsonb language sql as $$
   select public.reconocer_deuda_hojas(p_clave, pg_temp.v(p_k), 2026, p_fecha, p_importe) $$;
 create function pg_temp.pagar(p_clave text, p_k text, p_importe numeric) returns jsonb language sql as $$
@@ -132,6 +135,18 @@ select matches(pg_temp.err($$select pg_temp.reconocer('x', 'v1', 1760)$$), '^425
 select matches(pg_temp.err($$select public.retirar_autorizacion_hojas(pg_temp.v('v4'), 'motivo largo')$$), '^42501', 'ADM no retira');
 select pg_temp.aux();
 select matches(pg_temp.err('select public.deudas_hojas_propuestas(2026)'), '^42501', 'AUX no consulta la lista');
+
+-- ============================================================ fechas alrededor del cierre de la gestión (termina el 27-dic)
+savepoint fechas;
+select pg_temp.con();
+select set_config('test.hoy', '2026-12-27', true);
+select matches(pg_temp.err($$select pg_temp.reconocer('f1', 'v1', 1760, '2026-12-27')$$), '^P0001: .*todavía no termina', 'el 27-dic la gestión no terminó');
+select set_config('test.hoy', '2026-12-28', true);
+select lives_ok($$select pg_temp.reconocer('f1', 'v1', 1760, '2026-12-28')$$, 'el 28-dic ya se reconoce');
+select set_config('test.hoy', '2027-01-02', true);
+select matches(pg_temp.err($$select pg_temp.reconocer('f2', 'v2', 4160, '2027-01-02')$$), '^P0001: la fecha del asiento', 'el 2-ene no se fecha en el año nuevo');
+select lives_ok($$select pg_temp.reconocer('f2', 'v2', 4160, '2026-12-31')$$, 'pero sí al 31-dic');
+rollback to savepoint fechas;
 
 -- ============================================================ reconocer
 select pg_temp.con();
@@ -223,12 +238,20 @@ select lives_ok($$select public.rendir_condonar_obligacion('c1', jsonb_build_obj
   'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 640, 'comprobante', 'Acta 1'))))$$, 'condonación');
 select pg_temp.flush();
 select is(pg_temp.falta('v3'), 'al_dia 0 8', 'condonada también cuenta como nivelada');
+create temp table anual as select pg_temp.haber_anio(2026) h26, pg_temp.haber_anio(2027) h27;
 select lives_ok($$select public.anular_asiento_obligacion((select m.asiento_id from app.obligacion_movimiento m where m.clave = 'rend:c1'), 'condonada por error')$$, 'anular la condonación');
 select lives_ok($$select public.anular_asiento_obligacion((select m.asiento_id from app.obligacion_movimiento m where m.clave = 'hojas:r-v3'), 'mal calculada')$$, 'y después el asiento de la deuda');
 select pg_temp.flush();
 select is(concat_ws(' ', pg_temp.falta('v3'), (select count(*) from app.deuda_hojas where vehiculo_id = pg_temp.v('v3') and anulado_at is not null)),
   'falta 8 0 1', 'la gestión queda libre');
-select lives_ok($$select pg_temp.reconocer('r-v3b', 'v3', 640)$$, 'y se puede reconocer otra vez');
+select matches(pg_temp.err($$select pg_temp.reconocer('r-v3x', 'v3', 640, '2026-12-31')$$), '^P0001: .*se anuló el 01/06/2027: la nueva se fecha desde ese día',
+  'con la fecha del año anterior el ingreso se contaría dos veces');
+select is((select concat_ws(' ', f ->> 'corrige', f ->> 'desde', f ->> 'hasta') from (select pg_temp.fila(public.deudas_hojas_propuestas(2026), 'v3') f) x),
+  '2027-06-01 2027-06-01 2027-06-01', 'la lista trae el rango de la corrección');
+select lives_ok($$select pg_temp.reconocer('r-v3b', 'v3', 640, '2027-06-01')$$, 'y se puede reconocer otra vez');
+select pg_temp.flush();
+select is((select concat_ws(' ', pg_temp.haber_anio(2026) - h26, pg_temp.haber_anio(2027) - h27) from anual), '0.00 0.00', 'el ingreso de cada año queda como estaba');
+select is((select pg_temp.fila(public.deudas_hojas_propuestas(2026), 'v3') ->> 'corrige'), '2027-06-01', 'registrada de nuevo, sigue marcada como corrección');
 
 -- ============================================================ recibo pendiente de asiento
 select pg_temp.flush();
@@ -241,6 +264,8 @@ select pg_temp.con();
 select matches(pg_temp.err($$select public.anular_asiento_obligacion((select m.asiento_id from app.obligacion_movimiento m where m.clave = 'hojas:r-rad'), 'no corresponde')$$),
   '^P0001: .*pagos o movimientos vigentes', 'un cobro pendiente también impide anular la deuda');
 update app.cuenta set activa = true where codigo = '1120103';
+select matches(pg_temp.err($$select pg_temp.pagar('pend', 'rad', 1)$$), '^P0001: la deuda CXC.* ya está pagada en parte o del todo: queda Bs 0',
+  'el recibo sin asiento todavía cuenta: en Cuentas no se cobra de nuevo');
 select public.contabilizar_pendientes(100);
 select pg_temp.flush();
 select is((select pg_temp.asiento_op(o.id) from app.operacion o where o.grupo_id = pg_temp.k(3)), '1110101 D 1680.00 | 1120103 H 1680.00',
@@ -279,6 +304,109 @@ select is((public.sumas_y_saldos('2026-01-01', '2026-12-31') ->> 'descuadre') ||
 select is((public.conciliacion() ->> 'diferencias')::int, 0, 'la conciliación de auxiliares no tiene diferencias');
 select is(pg_temp.haber('41') + pg_temp.haber('42'), (select h41 + h42 from ingreso) - 640 + 640 + 90 + 800.00,
   'el ingreso de las deudas se contó una sola vez (solo se suman las ventas nuevas)');
+
+-- ============================================================ cambio de titular: deuda y autorización
+select pg_temp.con();
+insert into ids select 'ana', public.guardar_persona(null, 'S-002', 'Ana Flores', '7654321', 'natural');
+select pg_temp.veh(x.k, 'hoja_ruta', x.placa, x.p) from (values ('t1', '4001TTT', 30), ('t2', '4002TTT', 30), ('t3', '4003TTT', 30),
+  ('t4', '4004TTT', 30), ('t6', '4006TTT', 30), ('t8', '4008TTT', 40), ('t9', '4009TTT', 40)) x (k, placa, p);
+select pg_temp.flush();
+select pg_temp.reconocer('r-t1', 't1', 1760, '2026-12-31');
+select public.autorizar_compra_hojas(pg_temp.v('t2'), 'acuerdo con el titular');
+select public.transferir_vehiculo(pg_temp.v(k), pg_temp.v('ana'), null, 'venta') from unnest(array['t1', 't2']) k;
+select pg_temp.aux();
+select lives_ok($$select public.nivelar_hojas(pg_temp.k(20), pg_temp.v('t1'), 2026, 1760)$$, 'se nivela la deuda del titular anterior');
+select is((select o.persona_id = pg_temp.v('juan') from app.operacion o where o.grupo_id = pg_temp.k(20)), true, 'el recibo va a nombre de quien la debe');
+select is((select concat_ws(' · ', r -> 'nivelacion' ->> 'bloquea', (r ? 'autorizacion')::text) from public.cobro_vehiculo(pg_temp.v('t2')) r),
+  'true · false', 'la autorización era del titular anterior: ya no cuenta');
+select matches(pg_temp.hoja(21, 't2'), '^P0001: al vehículo .* le faltan', 'el nuevo titular no compra con ella');
+select pg_temp.con();
+select lives_ok($$select public.autorizar_compra_hojas(pg_temp.v('t2'), 'acuerdo con la nueva titular')$$, 'y puede pedir la suya');
+select is((select string_agg(concat_ws(' ', persona_id = pg_temp.v('ana'), coalesce(anulado_motivo, 'vigente')), ' | ' order by anulado_at nulls last)
+  from app.autorizacion_hojas where vehiculo_id = pg_temp.v('t2')), 'f cambió el titular del vehículo | t vigente', 'la vieja queda cerrada');
+
+-- ============================================================ retirar después de comprar, y anular
+select public.autorizar_compra_hojas(pg_temp.v(k), 'acuerdo de pago') from unnest(array['t3', 't4']) k;
+select pg_temp.aux();
+select is(concat_ws(' ', pg_temp.hoja(22, 't3'), pg_temp.hoja(23, 't4')), 'ok ok', 'autorizados compran');
+select lives_ok($$select public.nivelar_hojas(pg_temp.k(24), pg_temp.v('t4'), 2026, 1760)$$, 'y uno además nivela 2026');
+-- t6 nivela y compra sin autorización; la que recibe después no vale para anular lo anterior.
+select public.nivelar_hojas(pg_temp.k(25), pg_temp.v('t6'), 2026, 1760);
+select is(pg_temp.hoja(26, 't6'), 'ok', 'al día, compra');
+select pg_temp.con();
+select public.autorizar_compra_hojas(pg_temp.v('t6'), 'dada después de comprar');
+select public.retirar_autorizacion_hojas(pg_temp.v(k), 'no cumplió') from unnest(array['t3', 't4', 't6']) k;
+alter table app.autorizacion_hojas disable trigger inmutable;
+update app.autorizacion_hojas set created_at = created_at + interval '1 day' where vehiculo_id = pg_temp.v('t6');
+alter table app.autorizacion_hojas enable always trigger inmutable;
+select pg_temp.aux();
+select matches(pg_temp.err($$select public.cobrar_hojas(pg_temp.k(27), pg_temp.v('t3'), array['2027-06-07']::date[], null, 90)$$),
+  '^P0001: al vehículo .* le faltan', 'retirada, bloquea aunque ya haya comprado en la gestión');
+select is(public.cobro_vehiculo(pg_temp.v('t3')) -> 'nivelacion' ->> 'bloquea', 'true', 'y la ventanilla lo avisa');
+select pg_temp.flush();
+select pg_temp.adm();
+select lives_ok($$select public.anular_recibos(array[(select o.id from app.operacion o where o.grupo_id = pg_temp.k(24))], 'cobrado por error')$$,
+  'se compró con autorización: la nivelación se anula igual');
+select matches(pg_temp.err($$select public.anular_recibos(array[(select o.id from app.operacion o where o.grupo_id = pg_temp.k(25))], 'cobrado por error')$$),
+  '^P0001: no se puede anular: a la gestión 2026', 'si compró antes de tener autorización, no');
+
+-- ============================================================ autorizar sin saber cuánto compró
+select pg_temp.con();
+select matches(pg_temp.err($$select public.autorizar_compra_hojas(pg_temp.v('v5'), 'acuerdo de pago')$$),
+  '^P0001: antes de autorizar, carga cuántas hojas compró el vehículo en 2026', 'gestión anterior sin datos');
+select public.guardar_hojas_previas(pg_temp.v('v5'), 2026, 30, false, null);
+select lives_ok($$select public.autorizar_compra_hojas(pg_temp.v('v5'), 'acuerdo de pago')$$, 'cargadas, se autoriza');
+
+-- ============================================================ pagada en Cuentas o condonada: semanas sin comprar, modalidad y Canastón
+select pg_temp.reconocer('r-t8', 't8', 640, '2026-12-31'), pg_temp.reconocer('r-t9', 't9', 640, '2026-12-31');
+select pg_temp.pagar('p-t8', 't8', 640);
+select public.rendir_condonar_obligacion('c-t9', jsonb_build_object('obligacion_id', (pg_temp.deuda('t9')).id, 'clase', 'condonacion',
+  'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 640, 'comprobante', 'Acta 2'))));
+select pg_temp.flush();
+select is((select f ->> 'niveladas' from jsonb_array_elements(public.semanas_sin_comprar(2026) -> 'vehiculos') f where f ->> 'vehiculo_id' = pg_temp.v('t8')::text),
+  '8', 'semanas sin comprar cuenta lo pagado en Cuentas como niveladas');
+-- Con la fecha límite después de los dos, solo la condonada sigue fuera de plazo.
+update app.parametro_gestion set fecha_limite_regularizacion = '2027-12-31'
+where gestion_id = (select id from app.gestion where org_id = pg_temp.org() and anio = 2026);
+create function pg_temp.canaston(p_k text) returns text language sql as $$
+  select concat_ws(' ', e ->> 'estado', e ->> 'niveladas', e ->> 'niveladas_tarde') from jsonb_array_elements(public.elegibilidad_canaston(2026) -> 'vehiculos') e
+  where e ->> 'vehiculo_id' = pg_temp.v(p_k)::text $$;
+select is(pg_temp.canaston('t8'), 'elegible 8 0', 'pagada a tiempo');
+select is(pg_temp.canaston('t9'), 'no_elegible 0 8', 'condonada: siempre regularizada tarde');
+-- Cambia a radiomóvil (mínimo 52): lo pagado como hojas (40 + 8 = 48) se juzga con el mínimo de las hojas.
+select pg_temp.adm();
+select public.guardar_vehiculo(pg_temp.v('t8'), 'T8', null, 'radio_movil');
+select pg_temp.con();
+select is(pg_temp.falta('t8') || ' / ' || (select f.faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('t8'), 2026) f), 'al_dia 0 8 / 0',
+  'la deuda pagada dice con qué modalidad se pagó');
+select is(pg_temp.canaston('t8'), 'revisar 8 0', 'y el Canastón la manda a revisar');
+
+-- ============================================================ volqueta autorizada: las anteriores siguen en orden
+insert into ids select 'tv', public.registrar_vehiculo('TV', 'volqueta', null, '4010VVV', pg_temp.v('juan'), date '2020-01-01');
+update app.vehiculo set created_at = '2024-01-15' where id = pg_temp.v('tv');
+select public.guardar_hojas_previas(pg_temp.v('tv'), 2024, 0, true, 'fixture');
+select public.guardar_hojas_previas(pg_temp.v('tv'), g, 0, false, null) from generate_series(2025, 2026) g;
+select public.autorizar_compra_hojas(pg_temp.v('tv'), 'acuerdo de pago');
+select pg_temp.aux();
+select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(30), pg_temp.v('tv'), 2026, 600)$$), '^P0001: .*2025', 'no salta 2025 para pagar 2026');
+select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(31), pg_temp.v('tv'), 2027, 800)$$, 'la de la gestión en curso sí');
+
+-- ============================================================ otra organización
+insert into auth.users (id, email) values ('b0000000-0000-0000-0000-00000000000a', 'adm-b@test.local'), ('b0000000-0000-0000-0000-00000000000c', 'con-b@test.local');
+insert into app.org (id, nombre, created_at) values ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B', '2020-01-01');
+insert into app.usuario_rol (org_id, user_id, rol) values ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000a', 'ADM'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000c', 'CON');
+select set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select public.abrir_gestion(y) from generate_series(2026, 2027) y;
+create temp table otra (antes int);
+insert into otra select count(*) from app.autorizacion_hojas where anulado_at is null;
+select set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
+select is(jsonb_array_length(public.deudas_hojas_propuestas(2026) -> 'filas'), 0, 'otra organización: la lista no trae vehículos ajenos');
+select matches(pg_temp.err($$select pg_temp.reconocer('b1', 'v6', 80)$$), '^P0002: vehículo no encontrado', 'no reconoce deudas ajenas');
+select matches(pg_temp.err($$select public.autorizar_compra_hojas(pg_temp.v('v6'), 'motivo largo')$$), '^P0002: vehículo no encontrado', 'no autoriza vehículos ajenos');
+select matches(pg_temp.err($$select public.retirar_autorizacion_hojas(pg_temp.v('v5'), 'motivo largo')$$), '^P000[12]: .*(no encontrado|no tiene una autorización)',
+  'no retira autorizaciones ajenas');
+select is((select count(*)::int from app.autorizacion_hojas where anulado_at is null), (select antes from otra), 'y no cambió ninguna');
 
 select * from finish();
 rollback;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Icono } from "@/components/icono";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
@@ -11,6 +11,7 @@ type Fila = {
   vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; baja: string | null;
   estado: "proponer" | "no_se_puede" | "reconocida"; motivo?: string | null; cantidad: number | null; precio?: number | null; importe: number | null;
   deuda?: { codigo: string; saldo: number }; cuota_pagada?: boolean; pro_pagado?: boolean; multas?: number;
+  corrige?: string | null; desde?: string; hasta?: string; // corrección de una deuda anulada: su propio rango de fecha
 };
 export type Propuestas = { gestion: number | null; gestiones: number[]; fin?: string; fecha_sugerida?: string; motivo?: string | null; filas: Fila[]; total: number };
 
@@ -34,10 +35,14 @@ export function Lista({ datos, registra }: { datos: Propuestas; registra: boolea
   const claves = useRef(new Map<string, string>()); // una clave por vehículo: repetir tras un corte no duplica
   const resumen = useRef<HTMLParagraphElement>(null);
   const enviando = enviados !== null;
+  const idFecha = useId();
 
   const porReconocer = datos.filas.filter((f) => f.estado === "proponer" && !resultados[f.vehiculo_id]?.ok);
   const elegidas = porReconocer.filter((f) => !sacados.has(f.vehiculo_id));
   const total = elegidas.reduce((s, f) => s + aCentavos(Number(f.importe)), 0);
+  // La fecha tiene que servir para todas las elegidas.
+  const desde = elegidas.reduce((m, f) => (f.desde && f.desde > m ? f.desde : m), datos.fin ?? "");
+  const fuera = !fecha || fecha < desde || fecha > (datos.fecha_sugerida ?? "");
   const hechas = Object.values(resultados).filter((r) => r.ok).length;
   const conError = Object.values(resultados).length - hechas;
 
@@ -109,7 +114,7 @@ export function Lista({ datos, registra }: { datos: Propuestas; registra: boolea
                   <td className="cta-que">
                     {r?.ok ? <span className="etq etq-ok">Registrada {r.codigo}</span>
                       : r ? <span className="err"><Icono nombre="circle-alert" />{r.mensaje}</span>
-                      : f.estado === "reconocida" ? <>{f.deuda!.codigo} · {Number(f.deuda!.saldo) > 0 ? `saldo ${bs(f.deuda!.saldo)}` : "pagada"}</>
+                      : f.estado === "reconocida" ? <>{f.deuda!.codigo} · {Number(f.deuda!.saldo) > 0 ? `saldo ${bs(f.deuda!.saldo)}` : "saldada"}</>
                       : f.estado === "no_se_puede" ? <>No se puede: {f.motivo}</>
                       : "Por registrar"}
                     {aparte(f) && <span className="hint">Aparte: {aparte(f)}</span>}
@@ -131,14 +136,16 @@ export function Lista({ datos, registra }: { datos: Propuestas; registra: boolea
       {registra && (
         <div className="caja">
           <div className="lib-form">
-            <div className="field"><label htmlFor="hj-fecha">Fecha del asiento</label>
-              <input id="hj-fecha" type="date" className="input" value={fecha} min={datos.fin} max={datos.fecha_sugerida} disabled={enviando}
+            <div className="field"><label htmlFor={idFecha}>Fecha del asiento</label>
+              <input id={idFecha} type="date" className="input" value={fecha} min={desde} max={datos.fecha_sugerida} disabled={enviando}
+                aria-describedby={elegidas.length > 0 && fuera ? `${idFecha}-r` : undefined}
                 onChange={(e) => { setFecha(e.target.value); setConfirmando(false); }} />
             </div>
-            <button type="button" className="btn btn-primary" disabled={enviando || confirmando || elegidas.length === 0 || !fecha} onClick={() => setConfirmando(true)}>
+            <button type="button" className="btn btn-primary" disabled={enviando || confirmando || elegidas.length === 0 || fuera} onClick={() => setConfirmando(true)}>
               {enviando ? <><Icono nombre="loader-circle" className="spin" />Registrando…</> : `Registrar ${elegidas.length === 1 ? "1 deuda" : `${elegidas.length} deudas`}`}
             </button>
           </div>
+          {elegidas.length > 0 && fuera && <p className="hint" id={`${idFecha}-r`}>La fecha va del {formatearFecha(desde)} al {formatearFecha(datos.fecha_sugerida!)}.</p>}
           {confirmando && (
             <div className="warn" role="alert">
               <Icono nombre="triangle-alert" />

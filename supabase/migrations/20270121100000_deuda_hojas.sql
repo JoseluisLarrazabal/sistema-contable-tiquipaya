@@ -24,11 +24,13 @@ create table app.deuda_hojas (
 );
 create unique index deuda_hojas_vigente on app.deuda_hojas (org_id, vehiculo_id, gestion) where anulado_at is null;
 
--- Quita solo el bloqueo de venta por gestiones anteriores. anulado_* es el retiro.
+-- Quita solo el bloqueo de venta por gestiones anteriores. anulado_* es el retiro. persona_id: el titular que la recibió; si el
+-- vehículo cambia de titular deja de contar.
 create table app.autorizacion_hojas (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
   vehiculo_id uuid not null,
+  persona_id uuid not null,
   motivo text not null check (btrim(motivo) <> '' and length(motivo) <= 300),
   creado_por uuid default auth.uid() references auth.users (id),
   created_at timestamptz not null default now(),
@@ -36,7 +38,8 @@ create table app.autorizacion_hojas (
   anulado_at timestamptz,
   anulado_motivo text check (btrim(anulado_motivo) <> '' and length(anulado_motivo) <= 300),
   check ((anulado_at is null) = (anulado_motivo is null)),
-  foreign key (org_id, vehiculo_id) references app.vehiculo (org_id, id)
+  foreign key (org_id, vehiculo_id) references app.vehiculo (org_id, id),
+  foreign key (org_id, persona_id) references app.persona (org_id, id)
 );
 create unique index autorizacion_hojas_vigente on app.autorizacion_hojas (org_id, vehiculo_id) where anulado_at is null;
 
@@ -68,9 +71,50 @@ create function app.cuenta_deuda_hojas(p_uso text) returns text
 language sql immutable set search_path = ''
 as $$ select case p_uso when 'frecuencia_anual' then '1120104' else '1120103' end $$;
 
+create function app.autorizacion_vigente(p_org uuid, p_vehiculo uuid) returns setof app.autorizacion_hojas
+language sql stable set search_path = ''
+as $$
+  select a.* from app.autorizacion_hojas a
+  join app.titularidad t on t.org_id = a.org_id and t.vehiculo_id = a.vehiculo_id and t.persona_id = a.persona_id and t.vigente_hasta is null
+  where a.org_id = p_org and a.vehiculo_id = p_vehiculo and a.anulado_at is null
+$$;
+
 create function app.hojas_autorizado(p_org uuid, p_vehiculo uuid) returns boolean
 language sql stable set search_path = ''
-as $$ select exists (select 1 from app.autorizacion_hojas a where a.org_id = p_org and a.vehiculo_id = p_vehiculo and a.anulado_at is null) $$;
+as $$ select exists (select 1 from app.autorizacion_vigente(p_org, p_vehiculo)) $$;
+
+-- ¿Hay que mirar las gestiones anteriores antes de vender en p_gestion? Sin semanas pagadas en ella, como siempre. Si el vehículo
+-- tuvo alguna autorización, aunque ya las tenga: con ella pudo comprar debiendo, y retirarla tiene que volver a bloquear.
+create function app.hojas_revisar_anteriores(p_org uuid, p_vehiculo uuid, p_gestion int) returns boolean
+language sql stable set search_path = ''
+as $$
+  select exists (select 1 from app.autorizacion_hojas a where a.org_id = p_org and a.vehiculo_id = p_vehiculo)
+      or not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion)
+$$;
+
+-- ¿La primera compra posterior a p_gestion se hizo habiendo ya una autorización (vigente o retirada)? Entonces anular lo anterior
+-- no abre nada que no estuviera abierto.
+create function app.hojas_compra_autorizada(p_org uuid, p_vehiculo uuid, p_gestion int) returns boolean
+language sql stable set search_path = ''
+as $$
+  select exists (select 1 from app.autorizacion_hojas a where a.org_id = p_org and a.vehiculo_id = p_vehiculo and a.created_at <= (
+    select min(o.created_at) from app.operacion o where o.org_id = p_org and o.id in (
+      select h.operacion_id from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion > p_gestion
+      union all
+      select c.operacion_id from app.kardex_cobro c where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion > p_gestion
+        and c.tipo = 'frecuencia_anual' and c.anulada_por is null)))
+$$;
+
+-- Fecha de la última reversa de un reconocimiento de ese vehículo y gestión (null: nunca se anuló). El nuevo se fecha desde ahí:
+-- con la fecha del 31-dic, el ingreso de aquel año quedaría contado dos veces.
+create function app.deuda_hojas_corrige(p_org uuid, p_vehiculo uuid, p_gestion int) returns date
+language sql stable set search_path = ''
+as $$
+  select max(r.fecha) from app.deuda_hojas h
+  join app.obligacion_movimiento m on m.org_id = h.org_id and m.obligacion_id = h.obligacion_id and m.clase = 'origen'
+  join app.asiento r on r.org_id = m.org_id and r.revierte_a = m.asiento_id
+  where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.anulado_at is not null
+$$;
 
 -- Saldo por movimientos y no por asientos: un recibo pendiente de asiento ya pagó (y no se cobra dos veces).
 create function app.deuda_hojas_saldo(p_org uuid, p_obligacion uuid) returns numeric
@@ -87,14 +131,18 @@ $$;
 -- La deuda de la gestión ya saldada (pagada o condonada) que cuenta como nivelación. La saldada en ventanilla no entra:
 -- su recibo ya está en el kardex. p_corte: solo lo pagado hasta esa fecha.
 create function app.deuda_hojas_pagada(p_org uuid, p_vehiculo uuid, p_gestion int, p_corte date default null)
-returns table (uso text, cantidad int, fecha date)
-language sql stable set search_path = ''
+returns table (uso text, cantidad int, fecha date, sin_pago boolean)
+language plpgsql stable set search_path = ''
 as $$
-  select h.uso, h.cantidad, x.fecha
+#variable_conflict use_column
+begin
+  -- plpgsql guarda el plan: se llama varias veces por vehículo en el Canastón.
+  return query
+  select h.uso, h.cantidad, x.fecha, x.sin_pago
   from app.deuda_hojas h
   join app.obligacion d on d.org_id = h.org_id and d.id = h.obligacion_id
   cross join lateral (
-    select sum(m.importe) as pagado, max(coalesce(o.fecha, a.fecha)) as fecha,
+    select sum(m.importe) as pagado, max(coalesce(o.fecha, a.fecha)) as fecha, bool_or(m.operacion_id is null) as sin_pago,
            bool_or(exists (select 1 from app.kardex_cobro c where c.org_id = m.org_id and c.operacion_id = m.operacion_id and c.anulada_por is null)) as en_kardex
     from app.obligacion_movimiento m
     left join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
@@ -104,8 +152,8 @@ as $$
       and not exists (select 1 from app.asiento r where r.org_id = m.org_id and r.revierte_a = m.asiento_id)
       and (p_corte is null or coalesce(o.fecha, a.fecha) <= p_corte)) x
   where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.anulado_at is null
-    and x.pagado >= d.importe and not x.en_kardex
-$$;
+    and x.pagado >= d.importe and not x.en_kardex;
+end $$;
 
 -- Por qué la ventanilla no puede cobrar la gestión con deuda reconocida (null: puede, o no hay deuda pendiente).
 create function app.deuda_hojas_motivo(p_org uuid, p_vehiculo uuid, p_gestion int, p_importe numeric) returns text
@@ -132,13 +180,15 @@ begin
   return null;
 end $$;
 
--- La ventanilla: bloquea la deuda pendiente de la gestión y la devuelve (null si no hay nada que abonar).
-create function app.deuda_hojas_cobrar(p_org uuid, p_vehiculo uuid, p_gestion int, p_importe numeric) returns app.obligacion
+-- La ventanilla: bloquea la deuda pendiente de la gestión y la devuelve (null si no hay nada que abonar). p_cantidad: lo que el cobro
+-- va a nivelar; si la deuda se saldó mientras tanto, el cobro se rechaza: nunca sigue como una nivelación común (segundo ingreso).
+create function app.deuda_hojas_cobrar(p_org uuid, p_vehiculo uuid, p_gestion int, p_importe numeric, p_cantidad int) returns app.obligacion
 language plpgsql set search_path = ''
 as $$
 declare
   v_d app.obligacion;
   v_motivo text;
+  v_f record;
 begin
   select d.* into v_d from app.deuda_hojas h join app.obligacion d on d.org_id = h.org_id and d.id = h.obligacion_id
   where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.anulado_at is null;
@@ -147,8 +197,14 @@ begin
   end if;
   perform 1 from app.obligacion d where d.org_id = p_org and d.id = v_d.id for update;
   -- Releído con la deuda bloqueada: pudo anularse o pagarse en Cuentas mientras se esperaba.
-  if not exists (select 1 from app.deuda_hojas h where h.org_id = p_org and h.obligacion_id = v_d.id and h.anulado_at is null)
-     or app.deuda_hojas_saldo(p_org, v_d.id) <= 0 then
+  if not exists (select 1 from app.deuda_hojas h where h.org_id = p_org and h.obligacion_id = v_d.id and h.anulado_at is null) then
+    return null;
+  end if;
+  if app.deuda_hojas_saldo(p_org, v_d.id) <= 0 then
+    select * into v_f from app.faltante_hojas_a(p_org, p_vehiculo, p_gestion);
+    if v_f.estado = 'al_dia' or (v_d.cuenta_codigo <> app.cuenta_deuda_hojas('frecuencia_anual') and v_f.faltante is distinct from p_cantidad) then
+      raise exception 'la deuda % de la gestión % ya está saldada: vuelve a cargar el vehículo', v_d.codigo, p_gestion using errcode = 'P0001';
+    end if;
     return null;
   end if;
   v_motivo := app.deuda_hojas_motivo(p_org, p_vehiculo, p_gestion, p_importe);
@@ -170,8 +226,7 @@ begin
   -- Las claves de deuda y autorización solo salen cuando aplican.
   v_res := v_res || coalesce((
     select jsonb_build_object('autorizacion', jsonb_build_object('motivo', a.motivo, 'desde', a.created_at,
-      'gestion', (select min(s.gestion) from app.semanas_cobrables(p_org, app.hoy(p_org)) s))) from app.autorizacion_hojas a
-    where a.org_id = p_org and a.vehiculo_id = p_vehiculo and a.anulado_at is null), '{}'::jsonb);
+      'gestion', (select min(s.gestion) from app.semanas_cobrables(p_org, app.hoy(p_org)) s))) from app.autorizacion_vigente(p_org, p_vehiculo) a), '{}'::jsonb);
   if v_res ? 'nivelacion' then
     v_motivo := app.deuda_hojas_motivo(p_org, p_vehiculo, (v_res -> 'nivelacion' ->> 'gestion')::int, (v_res -> 'nivelacion' ->> 'total')::numeric);
     if v_motivo is not null then
@@ -310,7 +365,6 @@ begin
     when v_con.id is null then 'falta configurar el concepto de ' || case v_uso when 'nivelacion' then 'nivelación' when 'frecuencia_anual' then 'la frecuencia anual' else 'la frecuencia semanal' end
     when not v_con.activo then 'el concepto ' || v_con.codigo || ' está inactivo'
     when v_precio is null then 'falta el precio que regía en la gestión ' || p_gestion || ' del concepto ' || v_con.codigo
-    when app.semana_52_por_vender(p_org, p_vehiculo, p_gestion, p_hoy) then 'todavía se puede cobrar la semana 52 de ' || p_gestion || ': la deuda se reconoce después'
     when v_pers is null then 'el vehículo no tiene titular'
     when not exists (select 1 from app.cuenta_deuda x where x.org_id = p_org and x.cuenta_codigo = v_cuenta and x.tipo = 'cobrar')
       then 'la cuenta ' || v_cuenta || ' no está marcada como cuenta por cobrar' end;
@@ -435,7 +489,9 @@ end $$;
 create trigger deuda_hojas_previas before insert or update on app.hoja_previa for each row execute function app.deuda_hojas_previas();
 
 revoke execute on function app.cuenta_deuda_hojas(text), app.hojas_autorizado(uuid, uuid), app.deuda_hojas_saldo(uuid, uuid),
-  app.deuda_hojas_pagada(uuid, uuid, int, date), app.deuda_hojas_motivo(uuid, uuid, int, numeric), app.deuda_hojas_cobrar(uuid, uuid, int, numeric),
+  app.autorizacion_vigente(uuid, uuid), app.hojas_revisar_anteriores(uuid, uuid, int), app.hojas_compra_autorizada(uuid, uuid, int),
+  app.deuda_hojas_corrige(uuid, uuid, int),
+  app.deuda_hojas_pagada(uuid, uuid, int, date), app.deuda_hojas_motivo(uuid, uuid, int, numeric), app.deuda_hojas_cobrar(uuid, uuid, int, numeric, int),
   app.cobro_vehiculo_deudas(uuid, uuid, jsonb), app.reparto_precio(uuid, text, text, uuid, app.regla_linea, numeric, numeric, date, date),
   app.deuda_hojas_calculo(uuid, uuid, int, date), app.deuda_hojas_haber(uuid, uuid, numeric, numeric, uuid, date, date, date),
   app.asiento_deuda_hojas(app.operacion, app.obligacion_movimiento), app.deuda_hojas_revertir(), app.deuda_hojas_previas()
@@ -457,6 +513,7 @@ declare
   v_h record;
   v_c jsonb;
   v_motivo text;
+  v_corrige date;
   v_filas jsonb[] := '{}'::jsonb[];
   v_total numeric := 0;
 begin
@@ -490,22 +547,29 @@ begin
     from app.deuda_hojas h join app.obligacion x on x.org_id = h.org_id and x.id = h.obligacion_id
     where h.org_id = v_org and h.vehiculo_id = v_v.id and h.gestion = v_g and h.anulado_at is null;
     if found then
+      -- 'corrige' también en la ya registrada: la pantalla la deja en el grupo de correcciones.
       v_c := jsonb_build_object('estado', 'reconocida', 'cantidad', v_h.cantidad, 'importe', v_h.importe,
-        'deuda', jsonb_build_object('codigo', v_h.codigo, 'saldo', v_h.saldo));
+        'deuda', jsonb_build_object('codigo', v_h.codigo, 'saldo', v_h.saldo), 'corrige', app.deuda_hojas_corrige(v_org, v_v.id, v_g));
     else
       v_c := app.deuda_hojas_calculo(v_org, v_v.id, v_g, v_hoy);
       continue when v_c ->> 'estado' = 'al_dia';
       v_motivo := v_c ->> 'motivo';
+      v_corrige := app.deuda_hojas_corrige(v_org, v_v.id, v_g);
+      if v_motivo is null and v_corrige is not null and not exists (select 1 from app.periodo p where p.org_id = v_org
+           and p.estado = 'abierto' and p.fecha_fin >= v_corrige and p.fecha_inicio <= v_hoy) then
+        v_motivo := format('no hay un periodo contable abierto desde el %s para fechar la corrección', to_char(v_corrige, 'DD/MM/YYYY'));
+      end if;
       if v_motivo is null then
         begin
           perform app.deuda_hojas_haber(v_org, (v_c ->> 'concepto_id')::uuid, (v_c ->> 'cantidad')::numeric, (v_c ->> 'importe')::numeric,
-            (v_c ->> 'persona_id')::uuid, v_hoy, v_hasta, v_fin);
+            (v_c ->> 'persona_id')::uuid, v_hoy, case when v_corrige is null then v_hasta else v_hoy end, v_fin);
         exception when sqlstate 'P0001' then
           v_motivo := sqlerrm;
         end;
       end if;
       v_c := jsonb_build_object('estado', case when v_motivo is null then 'proponer' else 'no_se_puede' end, 'motivo', v_motivo,
-        'cantidad', v_c -> 'cantidad', 'precio', v_c -> 'precio', 'importe', v_c -> 'importe');
+        'cantidad', v_c -> 'cantidad', 'precio', v_c -> 'precio', 'importe', v_c -> 'importe')
+        || case when v_corrige is null then '{}'::jsonb else jsonb_build_object('corrige', v_corrige, 'desde', v_corrige, 'hasta', v_hoy) end;
       if v_motivo is null then
         v_total := v_total + (v_c ->> 'importe')::numeric;
       end if;
@@ -533,6 +597,7 @@ declare
   v_res jsonb;
   v_hoy date;
   v_fin date;
+  v_corrige date;
   v_veh app.vehiculo;
   v_uso text;
   v_c jsonb;
@@ -570,10 +635,6 @@ begin
     raise exception 'la gestión % todavía no termina: solo se reconocen gestiones terminadas', p_gestion using errcode = 'P0001';
   end if;
   v_fin := app.inicio_gestion(v_org, p_gestion + 1) - 1;
-  if p_fecha < v_fin or p_fecha > make_date(extract(year from v_fin)::int, 12, 31) then
-    raise exception 'la fecha del asiento va del % al 31/12/%: dentro de la gestión contable en que termina la gestión %',
-      to_char(v_fin, 'DD/MM/YYYY'), extract(year from v_fin)::int, p_gestion using errcode = 'P0001';
-  end if;
   if p_fecha > v_hoy then
     raise exception 'la fecha % es futura', p_fecha using errcode = 'P0001';
   end if;
@@ -589,6 +650,14 @@ begin
   end if;
   select d.placa into v_placa from app.vehiculo_datos(v_org, p_vehiculo) d;
   v_placa := coalesce(v_placa, v_veh.codigo);
+  v_corrige := app.deuda_hojas_corrige(v_org, p_vehiculo, p_gestion);
+  if v_corrige is null and (p_fecha < v_fin or p_fecha > make_date(extract(year from v_fin)::int, 12, 31)) then
+    raise exception 'la fecha del asiento va del % al 31/12/%: dentro de la gestión contable en que termina la gestión %',
+      to_char(v_fin, 'DD/MM/YYYY'), extract(year from v_fin)::int, p_gestion using errcode = 'P0001';
+  elsif p_fecha < v_corrige then
+    raise exception 'la deuda de la gestión % del vehículo % se anuló el %: la nueva se fecha desde ese día hasta hoy',
+      p_gestion, v_placa, to_char(v_corrige, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
   if v_veh.baja_fecha <= app.inicio_gestion(v_org, p_gestion) then
     raise exception 'el vehículo % ya estaba dado de baja en la gestión %', v_placa, p_gestion using errcode = 'P0001';
   end if;
@@ -642,6 +711,8 @@ declare
   v_org uuid := app.org_actual();
   v_veh app.vehiculo;
   v_motivo text;
+  v_pers uuid;
+  v_g int;
 begin
   perform app.exigir_rol('CON');
   v_motivo := app.obl_texto(to_jsonb(p_motivo), 'el motivo', 300, true);
@@ -655,10 +726,25 @@ begin
   if v_veh.baja_fecha is not null or app.cobra_modalidad(v_veh.modalidad) is null then
     raise exception 'este vehículo no compra hojas ni paga frecuencias: está de baja o su modalidad no tiene cobro' using errcode = 'P0001';
   end if;
+  select t.persona_id into v_pers from app.titularidad t where t.org_id = v_org and t.vehiculo_id = p_vehiculo and t.vigente_hasta is null;
+  if not found then
+    raise exception 'el vehículo no tiene titular vigente' using errcode = 'P0001';
+  end if;
   if app.hojas_autorizado(v_org, p_vehiculo) then
     raise exception 'el vehículo ya tiene una autorización vigente' using errcode = 'P0001';
   end if;
-  insert into app.autorizacion_hojas (org_id, vehiculo_id, motivo) values (v_org, p_vehiculo, v_motivo);
+  -- Después de comprar, las previas de gestiones anteriores ya no se pueden cargar: van antes.
+  select d.gestion into v_g from app.hojas_debidas(v_org, p_vehiculo,
+    (select max(s.gestion) from app.semanas_cobrables(v_org, app.hoy(v_org)) s)) d
+  where d.estado = 'sin_datos' order by d.gestion limit 1;
+  if found then
+    raise exception 'antes de autorizar, carga cuántas % el vehículo en %: después de comprar ya no se pueden cargar',
+      case app.cobra_modalidad(v_veh.modalidad) when 'hoja' then 'hojas compró' else 'semanas pagó' end, v_g using errcode = 'P0001';
+  end if;
+  -- La de un titular anterior ya no cuenta: se cierra para dar la nueva.
+  update app.autorizacion_hojas set anulado_por = auth.uid(), anulado_at = now(), anulado_motivo = 'cambió el titular del vehículo'
+  where org_id = v_org and vehiculo_id = p_vehiculo and anulado_at is null;
+  insert into app.autorizacion_hojas (org_id, vehiculo_id, persona_id, motivo) values (v_org, p_vehiculo, v_pers, v_motivo);
 end $$;
 
 create function public.retirar_autorizacion_hojas(p_vehiculo uuid, p_motivo text) returns void
@@ -677,11 +763,11 @@ begin
   if not found then
     raise exception 'vehículo no encontrado' using errcode = 'P0002';
   end if;
-  update app.autorizacion_hojas set anulado_por = auth.uid(), anulado_at = now(), anulado_motivo = v_motivo
-  where org_id = v_org and vehiculo_id = p_vehiculo and anulado_at is null;
-  if not found then
+  if not app.hojas_autorizado(v_org, p_vehiculo) then
     raise exception 'el vehículo no tiene una autorización vigente' using errcode = 'P0001';
   end if;
+  update app.autorizacion_hojas set anulado_por = auth.uid(), anulado_at = now(), anulado_motivo = v_motivo
+  where org_id = v_org and vehiculo_id = p_vehiculo and anulado_at is null;
 end $$;
 
 revoke execute on function public.deudas_hojas_propuestas(int), public.reconocer_deuda_hojas(text, uuid, int, date, numeric),
@@ -754,19 +840,44 @@ select pg_temp.parchar('app.obligacion_movimiento_validar()',
                        where h.org_id = new.org_id and h.obligacion_id = new.obligacion_id and h.anulado_at is null and c.operacion_id = new.operacion_id) then$d$);
 
 select pg_temp.parchar('app.faltante_hojas_a(uuid, uuid, int, int, date, date)',
+  $a$  v_otra int;$a$,
+  $d$  v_otra int;
+  v_duso text;      -- la deuda reconocida ya saldada de la gestión, si la hay
+  v_dcant int;
+  v_dfecha date;
+  v_dsin boolean;$d$);
+select pg_temp.parchar('app.faltante_hojas_a(uuid, uuid, int, int, date, date)',
   $a$  select app.cobra_modalidad(v.modalidad) into v_mia from app.vehiculo v where v.org_id = p_org and v.id = p_vehiculo;$a$,
-  $d$  -- La deuda reconocida ya saldada cuenta como nivelación (la saldada en ventanilla ya está en el kardex).
-  select v_niv + coalesce(sum(x.cantidad) filter (where x.uso <> 'frecuencia_anual' and (p_limite is null or x.fecha <= p_limite)), 0),
-         v_tarde + coalesce(sum(case when x.uso = 'frecuencia_anual' then 52 else x.cantidad end) filter (where p_limite is not null and x.fecha > p_limite), 0),
-         v_anual + count(*) filter (where x.uso = 'frecuencia_anual' and (p_limite is null or x.fecha <= p_limite))
-    into v_niv, v_tarde, v_anual
-  from app.deuda_hojas_pagada(p_org, p_vehiculo, p_gestion, p_corte) x;
+  $d$  -- La deuda reconocida ya saldada cuenta como nivelación (la saldada en ventanilla ya está en el kardex). Condonada, en lo que mira
+  -- una fecha límite (el Canastón) cuenta siempre como tarde.
+  if exists (select 1 from app.deuda_hojas h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.anulado_at is null) then
+    select y.uso, y.cantidad, y.fecha, y.sin_pago into v_duso, v_dcant, v_dfecha, v_dsin
+    from app.deuda_hojas_pagada(p_org, p_vehiculo, p_gestion, p_corte) y;
+    if v_duso is not null then
+      if p_limite is not null and (v_dsin or v_dfecha > p_limite) then
+        v_tarde := v_tarde + case when v_duso = 'frecuencia_anual' then 52 else v_dcant end;
+      elsif v_duso = 'frecuencia_anual' then
+        v_anual := v_anual + 1;
+      else
+        v_niv := v_niv + v_dcant;
+      end if;
+    end if;
+  end if;
   select app.cobra_modalidad(v.modalidad) into v_mia from app.vehiculo v where v.org_id = p_org and v.id = p_vehiculo;$d$);
 select pg_temp.parchar('app.faltante_hojas_a(uuid, uuid, int, int, date, date)',
   $a$where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.anulada_por is null) x;$a$,
   $d$where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.anulada_por is null
         union all
-        select case y.uso when 'nivelacion' then 'hoja' else y.uso end from app.deuda_hojas_pagada(p_org, p_vehiculo, p_gestion, p_corte) y) x;$d$);
+        select case v_duso when 'nivelacion' then 'hoja' else v_duso end where v_duso is not null) x;$d$);
+
+-- Canastón: lo pagado en Cuentas con otra modalidad también manda a revisar.
+select pg_temp.parchar('app.otra_modalidad(uuid, uuid, int, text)',
+  $a$case c.tipo when 'nivelacion' then 'hoja' else c.tipo end <> p_cobra)$a$,
+  $d$case c.tipo when 'nivelacion' then 'hoja' else c.tipo end <> p_cobra)
+      -- Desde deuda_hojas: sin deuda reconocida no se suman los pagos (se llama varias veces por vehículo).
+      or exists (select 1 from app.deuda_hojas h cross join lateral app.deuda_hojas_pagada(h.org_id, h.vehiculo_id, h.gestion) y
+                 where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.anulado_at is null
+                   and case y.uso when 'nivelacion' then 'hoja' else y.uso end <> p_cobra)$d$);
 
 select pg_temp.parchar('public.semanas_sin_comprar(int, uuid, text)',
   $a$c.semana is null and c.anulada_por is null) as niveladas$a$,
@@ -781,8 +892,7 @@ select pg_temp.parchar('app.cobrar(text, uuid, uuid, date[], int, numeric, numer
   v_deuda app.obligacion;$d$);
 select pg_temp.parchar('app.cobrar(text, uuid, uuid, date[], int, numeric, numeric, int)',
   $a$      if not exists (select 1 from app.semana_pagada h where h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = v_g) then$a$,
-  $d$      if not app.hojas_autorizado(v_org, p_vehiculo)
-         and not exists (select 1 from app.semana_pagada h where h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = v_g) then$d$);
+  $d$      if not app.hojas_autorizado(v_org, p_vehiculo) and app.hojas_revisar_anteriores(v_org, p_vehiculo, v_g) then$d$);
 select pg_temp.parchar('app.cobrar(text, uuid, uuid, date[], int, numeric, numeric, int)',
   $a$    select d.gestion, d.estado into v_f from app.anual_debidas(v_org, p_vehiculo, v_hoy) d order by d.gestion limit 1;$a$,
   $d$    -- Autorizado: la gestión en curso se paga sin las anteriores; las anteriores siguen en orden entre ellas.
@@ -794,7 +904,7 @@ select pg_temp.parchar('app.cobrar(text, uuid, uuid, date[], int, numeric, numer
   $a$  v_total := v_precio * case when v_semanal$a$,
   $d$  -- Gestión con deuda reconocida: el recibo va a nombre de quien la debe.
   if v_gestional then
-    v_deuda := app.deuda_hojas_cobrar(v_org, p_vehiculo, p_gestion, v_precio * v_cant);
+    v_deuda := app.deuda_hojas_cobrar(v_org, p_vehiculo, p_gestion, v_precio * v_cant, v_cant);
     v_titular := coalesce(v_deuda.persona_id, v_titular);
   end if;
 
@@ -810,16 +920,36 @@ select pg_temp.parchar('app.cobrar(text, uuid, uuid, date[], int, numeric, numer
   foreach v_id in array v_ids loop
     perform app.contabilizar_operacion(v_id);$d$);
 
--- Autorizado, ya hay compras posteriores sin la gestión completa: anular no abre nada que no esté abierto.
+-- Si las compras posteriores se hicieron con autorización, anular no abre nada que no estuviera abierto (y retirada, bloquea).
 select pg_temp.parchar('app.kardex_hoja_registrar()',
   $a$        if v_sig is not null then$a$,
-  $d$        if v_sig is not null and not app.hojas_autorizado(new.org_id, v_o.vehiculo_id) then$d$);
+  $d$        if v_sig is not null and not app.hojas_compra_autorizada(new.org_id, v_o.vehiculo_id, v_g) then$d$);
 
+select pg_temp.parchar('public.cobro_vehiculo(uuid)',
+  $a$      if not exists (select 1 from app.semana_pagada h where h.org_id = v_org and h.vehiculo_id = v_veh.id and h.gestion = v_g)$a$,
+  $d$      if app.hojas_revisar_anteriores(v_org, v_veh.id, v_g)$d$);
 select pg_temp.parchar('public.cobro_vehiculo(uuid)',
   $a$    v_bloquea := v_ng is not null;$a$,
   $d$    v_bloquea := v_ng is not null and not app.hojas_autorizado(v_org, v_veh.id);$d$);
 select pg_temp.parchar('public.cobro_vehiculo(uuid)',
   $a$  return v_res;$a$,
   $d$  return app.cobro_vehiculo_deudas(v_org, v_veh.id, v_res);$d$);
+
+-- Orden de candados: las rutas de Cuentas toman el vehículo (compartido) antes que la deuda, como la ventanilla y la anulación de
+-- recibos. Así quien nivela espera y relee lo que falta, y no hay interbloqueo.
+select pg_temp.parchar('public.cobrar_pagar_obligacion(text, jsonb)',
+  $a$  perform 1 from app.obligacion d where d.org_id = v_org and d.id = v_idd for update;$a$,
+  $d$  perform 1 from app.vehiculo v where v.org_id = v_org and v.id = v_d.vehiculo_id for share;
+  perform 1 from app.obligacion d where d.org_id = v_org and d.id = v_idd for update;$d$);
+select pg_temp.parchar('public.rendir_condonar_obligacion(text, jsonb)',
+  $a$  select * into v_d from app.obligacion d where d.org_id = v_org and d.id = v_idd for update;$a$,
+  $d$  perform 1 from app.vehiculo v where v.org_id = v_org
+    and v.id = (select d.vehiculo_id from app.obligacion d where d.org_id = v_org and d.id = v_idd) for share;
+  select * into v_d from app.obligacion d where d.org_id = v_org and d.id = v_idd for update;$d$);
+select pg_temp.parchar('public.anular_asiento_obligacion(uuid, text)',
+  $a$  select * into v_d from app.obligacion d where d.org_id = v_org and d.id = v_m.obligacion_id for update;$a$,
+  $d$  perform 1 from app.vehiculo v where v.org_id = v_org
+    and v.id = (select d.vehiculo_id from app.obligacion d where d.org_id = v_org and d.id = v_m.obligacion_id) for share;
+  select * into v_d from app.obligacion d where d.org_id = v_org and d.id = v_m.obligacion_id for update;$d$);
 
 drop function pg_temp.parchar(regprocedure, text, text);

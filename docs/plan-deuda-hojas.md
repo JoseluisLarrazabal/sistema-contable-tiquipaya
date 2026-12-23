@@ -66,19 +66,28 @@ Decisiones tomadas al construir:
 
 - `1120103` recibe hojas, radio móvil y camioneta; `1120104` solo la volqueta. Los dos códigos están fijos en `app.cuenta_deuda_hojas`.
 - La deuda queda a nombre del titular actual (o del último). El recibo de ventanilla sale a nombre del deudor, aunque el vehículo se haya transferido.
-- No se reconoce una gestión mientras su semana 52 se pueda vender.
+- Solo se reconocen gestiones terminadas. Desde ese día su semana 52 ya no se vende, así que no hace falta otro control.
 - Si cambia el precio o el faltante después de reconocer, la ventanilla no cobra: hay que anular el asiento de la deuda y reconocerla otra vez.
 - Una deuda que se termina de pagar después de la fecha límite del Canastón cuenta como tarde, igual que una nivelación de ventanilla.
 - Con autorización, la ventanilla de la volqueta ofrece la gestión en curso y deja volver a la más antigua.
 - La volqueta autorizada paga la gestión en curso sin las anteriores; las anteriores siguen en orden entre ellas.
+- **Volver a registrar una deuda anulada** va con fecha desde el día de la anulación hasta hoy, en una lista aparte («Correcciones de deudas anuladas»). La anulación ya descontó el ingreso en su fecha; con la del 31-dic, el del año anterior quedaría contado dos veces.
+- **La autorización es del titular.** Si el vehículo cambia de titular deja de contar y el nuevo pide la suya.
+- **Retirar la autorización vuelve a bloquear**, aunque ya haya comprado semanas de la gestión en curso.
+- No se autoriza un vehículo con una gestión anterior sin datos: después de comprar ya no se pueden cargar.
+- Una nivelación se puede anular aunque haya compras posteriores si la primera de ellas se hizo con autorización; si no, no.
+- Canastón: una deuda condonada cuenta siempre como regularizada tarde. Si se pagó en Cuentas con otra modalidad, el vehículo sale «por revisar».
+- Las rutas de Cuentas (cobrar, condonar, anular) bloquean el vehículo antes que la deuda, igual que la ventanilla: dos personas no la cobran a la vez ni se traban entre sí.
 
 Límites:
 
 - **Antes de usarlo en producción** `1120103` y `1120104` tienen que estar activas y marcadas como cuentas de deudas por cobrar. La migración no las crea.
 - Los datos de demostración usan otro plan sin esas cuentas: allí la lista marca todo como «no se puede».
-- La fecha va del fin de la gestión al 31-dic de ese año y necesita un periodo abierto. Una gestión antigua cuyo año no tiene periodo abierto (por ejemplo 2025) **no se puede reconocer**: falta decidirlo con la contadora.
+- La fecha va del fin de la gestión al 31-dic de ese año y necesita un periodo abierto. Una gestión antigua cuyo año no tiene periodo abierto (por ejemplo 2025) no se puede reconocer. No es un pendiente: el sistema empieza en 2026, sin deudas de años anteriores.
 - Para 2026 recién se puede registrar desde el 28-dic.
 - La ventanilla solo cobra el saldo completo; las partes se cobran en Cuentas.
 - Anular un pago hecho en Cuentas después de haber comprado la gestión siguiente no se controla (el bloqueo solo actúa antes de la primera semana).
 - En el reporte de ingresos, el cobro en ventanilla de una deuda reconocida figura como «deudas», no como servicio.
 - Multas, cuota y Pro-Canastón son solo informativos (punto 7, que reemplaza la decisión 9).
+
+Verificado (23-dic): 6226 pruebas de base, 374 unitarias, concurrencia propia y de cobro, frecuencias, obligaciones y Canastón, lint, tipos y build. Doce mutaciones de las reglas nuevas, todas detectadas. Con 610 vehículos la lista tarda 1,3 s y el Canastón 1,2 s. En el navegador (1366 y 390 px): 36 deudas en dos tandas con una rechazada por cambio de importe y reintentada, una corrección, retiro de autorización y el rol que solo mira. No verificado: lector de pantalla.

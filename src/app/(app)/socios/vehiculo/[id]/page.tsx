@@ -199,7 +199,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               {conPrevias && (
                 <>
                   <h2 className="sec">Deudas de gestiones anteriores</h2>
-                  <p className="hint">{autorizacion ? "Al retirar la autorización vuelve a regir el bloqueo por gestiones anteriores. Las deudas no cambian." : "La autorización deja comprar la gestión en curso aunque deba anteriores. Las deudas siguen pendientes."}</p>
+                  <p className="hint">{autorizacion ? "Al retirar la autorización vuelve a regir el bloqueo por gestiones anteriores. Las deudas no cambian." : "La autorización deja comprar la gestión en curso aunque deba anteriores. Las deudas siguen pendientes."} La autorización es del titular: si el vehículo cambia de titular deja de contar y el nuevo pide la suya.</p>
                   <details className="acc" name="acciones">
                     <summary>{autorizacion ? "Retirar autorización" : "Autorizar a seguir comprando"}</summary>
                     <FormAccion accion={autorizacion ? retirarAutorizacion : autorizarCompra} boton={autorizacion ? "Retirar autorización" : "Autorizar"}>
