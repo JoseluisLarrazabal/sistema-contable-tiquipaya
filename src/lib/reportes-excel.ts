@@ -4,7 +4,7 @@
 import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
-import { REPORTES, mostrarUsd, type CajaReporte, type ClaveReporte, type Ingresos } from "./reportes.ts";
+import { notaGestion, REPORTES, mostrarUsd, type CajaReporte, type ClaveReporte, type Ingresos } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -35,7 +35,7 @@ export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d
         filas.push([texto(""), texto(""), texto(c.nombre, true), texto(c.codigo, true), cantidad(c.cantidad, true), num(c.bs, FORMATO_BS, true), num(c.usd, FORMATO_BS, true), texto("")]);
         for (const x of c.documentos ?? []) {
           filas.push([fecha(x.fecha), texto(x.recibo), texto(x.cliente), texto(c.codigo), cantidad(x.cantidad), num(x.bs), num(x.usd),
-            texto(x.anulado ? "Anulado" : x.anula ? `Anula ${x.anula}` : "")]);
+            texto([notaGestion(x), x.anulado ? "Anulado" : x.anula ? `Anula ${x.anula}` : ""].filter(Boolean).join(" · "))]);
         }
       }
       filas.push([texto(""), texto(""), texto(`Subtotal ${g.nombre}`, true), texto(""), cantidad(g.cantidad, true), num(g.bs, FORMATO_BS, true), num(g.usd, FORMATO_BS, true), texto("")]);

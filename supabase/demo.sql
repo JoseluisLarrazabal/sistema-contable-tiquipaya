@@ -174,8 +174,8 @@ where o.nombre = 'SMTT (desarrollo)'
   end if;
 
   -- KAR-03 y AUX-02: nivelación y frecuencias. Va antes de los cobros de abajo, que ya dependen de las hojas previas.
-  -- DEMO-V2 queda con faltante (40 hojas previas) y DEMO-V3 sin datos (nadie cargó las suyas); el radiomóvil DEMO-V9 al día y la volqueta DEMO-V10 con dos
-  -- gestiones por nivelar (26 y 40 semanas); los demás están al día. Radiomóvil y volqueta sin cobros.
+  -- DEMO-V2 queda con faltante en tres gestiones, cada una a su precio (40 hojas previas), y DEMO-V3 sin datos (nadie cargó las suyas); el radiomóvil
+  -- DEMO-V9 al día y la volqueta DEMO-V10 con dos gestiones sin pagar; los demás están al día. Radiomóvil y volqueta sin cobros.
   if exists (select 1 from app.concepto where org_id = v_org and uso = 'nivelacion') then
     raise notice 'el catálogo de nivelación y frecuencias ya existe';
   else
@@ -208,13 +208,15 @@ where o.nombre = 'SMTT (desarrollo)'
       ('DEMO-V7', 0, 0, true, 'Demo: cargado del sistema anterior'),
       ('DEMO-V8', -1, 52, false, 'Demo: hojas del sistema anterior'),
       ('DEMO-V8', 0, 0, true, 'Demo: cargado del sistema anterior'),
+      ('DEMO-V2', -3, 40, false, 'Demo: le faltan hojas por nivelar'),
+      ('DEMO-V2', -2, 40, false, 'Demo: le faltan hojas por nivelar'),
       ('DEMO-V2', -1, 40, false, 'Demo: le faltan hojas por nivelar'),
       ('DEMO-V2', 0, 40, false, 'Demo: le faltan hojas por nivelar'),
       ('DEMO-V9', -1, 52, false, 'Demo: semanas del sistema anterior'),
       ('DEMO-V9', 0, 0, true, 'Demo: cargado del sistema anterior'),
-      ('DEMO-V10', -2, 26, false, 'Demo: le faltan semanas por nivelar'),
-      ('DEMO-V10', -1, 40, false, 'Demo: le faltan semanas por nivelar'),
-      ('DEMO-V10', 0, 48, false, 'Demo: semanas del sistema anterior')) x (cod, d, hojas, exento, motivo)
+      ('DEMO-V10', -2, 0, false, 'Demo: gestión sin pagar'),
+      ('DEMO-V10', -1, 0, false, 'Demo: gestión sin pagar'),
+      ('DEMO-V10', 0, 52, false, 'Demo: pagada en el sistema anterior')) x (cod, d, hojas, exento, motivo)
     join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.cod
     on conflict do nothing;
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
@@ -223,19 +225,23 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.configurar_serie('FR', 'Frecuencias', 0);
     perform public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
     perform public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
-    perform public.guardar_concepto('FRVOL', 'Frecuencia de volquetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
+    perform public.guardar_concepto('FRANU', 'Frecuencia anual de volquetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
     -- Solo CON guarda tarifas.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-    perform public.guardar_tarifa('NIVEL', make_date(v_anio, 1, 1), 90);
+    perform public.guardar_tarifa('NIVEL', make_date(v_anio - 3, 1, 1), 60); -- importes ficticios: cada gestión se nivela a su precio
+    perform public.guardar_tarifa('NIVEL', make_date(v_anio - 2, 1, 1), 70, true);
+    perform public.guardar_tarifa('NIVEL', make_date(v_anio - 1, 1, 1), 80, true);
+    perform public.guardar_tarifa('NIVEL', make_date(v_anio, 1, 1), 90, true);
     perform public.guardar_tarifa('FRSEM', make_date(v_anio, 1, 1), 54);
-    perform public.guardar_tarifa('FRVOL', make_date(v_anio, 1, 1), 60); -- importe ficticio
+    perform public.guardar_tarifa('FRANU', make_date(v_anio - 2, 1, 1), 500); -- importes ficticios
+    perform public.guardar_tarifa('FRANU', make_date(v_anio - 1, 1, 1), 600, true);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     perform public.fijar_uso_concepto('nivelacion', 'NIVEL');
     perform public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
-    perform public.fijar_uso_concepto('frecuencia_volqueta', 'FRVOL');
+    perform public.fijar_uso_concepto('frecuencia_anual', 'FRANU');
     perform public.guardar_regla(c, 'entrada', null, make_date(v_anio, 1, 1),
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
-    from unnest(array['NIVEL', 'FRSEM', 'FRVOL']) c;
+    from unnest(array['NIVEL', 'FRSEM', 'FRANU']) c;
     reset role;
   end if;
 

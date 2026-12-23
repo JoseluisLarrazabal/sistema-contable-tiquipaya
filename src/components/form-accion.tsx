@@ -25,7 +25,7 @@ export const ACCION_TERMINADA = "accion-terminada";
 
 export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitado, alGuardar }: {
   accion: (f: FormData) => Promise<Estado>;
-  boton: string;
+  boton: React.ReactNode;
   children?: React.ReactNode;
   ancho?: boolean;
   alGuardar?: () => void; // se llama tras un guardado correcto (p. ej. para volver a armar un formulario con estado propio)
@@ -71,7 +71,7 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
           formEl.current?.dispatchEvent(new CustomEvent(ACCION_TERMINADA, { detail: r })); // los campos hijos pueden releer lo que dependía de la base
           if (r.ir) { setNavegando(true); ir.push(r.ir); return; }
           if (r.ok) setVersion((v) => v + 1);
-          if (aviso && r.ok) window.dispatchEvent(new CustomEvent(AVISO_PAGINA, { detail: { texto: r.ok, aviso: !!r.detalle?.length } }));
+          if (aviso && r.ok) window.dispatchEvent(new CustomEvent(AVISO_PAGINA, { detail: { texto: r.ok, aviso: !!(r.alerta || r.detalle?.length) } }));
         });
       }}
     >

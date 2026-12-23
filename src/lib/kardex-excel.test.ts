@@ -32,7 +32,7 @@ test("semanas sin comprar y Canastón: una fila por vehículo y su total", () =>
 
   const d = { gestion: 2027, corte: "2027-12-20", limite: null, minimo: 48, minimo_cero: 52, precio: 90,
     resumen: { total: 2, elegibles: 0, no_elegibles: 1, sin_datos: 1, exentos: 0, faltante: 3, monto: 270 },
-    vehiculos: [{ codigo: "V1", placa: null, titular: null, linea: null, modalidad: "volqueta", cobra: "frecuencia_volqueta", estado: "sin_datos", compradas: null, previas: null, niveladas: null, niveladas_tarde: null, minimo: null, faltante: null, monto: null, motivo: null }] } as unknown as Canaston;
+    vehiculos: [{ codigo: "V1", placa: null, titular: null, linea: null, modalidad: "volqueta", cobra: "frecuencia_camioneta", estado: "sin_datos", compradas: null, previas: null, niveladas: null, niveladas_tarde: null, minimo: null, faltante: null, monto: null, motivo: null }] } as unknown as Canaston;
   const c = valores(hojaCanaston(d, "SMTT", "Todas las líneas").filas as unknown[][]);
   assert.deepEqual(c.at(-2)?.slice(0, 12), ["Sin placa", "V1", "", "", "Volqueta", "Sin datos", "", "", "", "", "", ""]); // sin datos: celdas vacías, nunca ceros
   assert.deepEqual(c.at(-1)?.slice(10), [3, 270]);
@@ -49,6 +49,6 @@ test("salen las semanas y un pago anual anterior; la nivelación tardía se avis
   assert.ok(v.some((f) => f[0] === "3 hojas niveladas después de la fecha límite no cuentan para el Canastón."));
   assert.ok(v.some((f) => f[0] === 1 && f[3] === "HR 000001"));
   assert.deepEqual(v.at(-1)?.slice(0, 4), ["", "", "Pagada", "FR 000009"]);
-  const volqueta = valores(hojaKardex({ ...k, cobra: "frecuencia_volqueta" }, "SMTT").filas as unknown[][]);
-  assert.ok(volqueta.some((f) => f[0] === "3 semanas niveladas después de la fecha límite no cuentan para el Canastón."));
+  const camioneta = valores(hojaKardex({ ...k, cobra: "frecuencia_camioneta" }, "SMTT").filas as unknown[][]);
+  assert.ok(camioneta.some((f) => f[0] === "3 semanas niveladas después de la fecha límite no cuentan para el Canastón."));
 });

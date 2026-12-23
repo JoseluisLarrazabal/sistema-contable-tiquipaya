@@ -7,7 +7,7 @@ export type Concepto = {
   id: string; codigo: string; nombre: string; naturaleza: string; serie: string; fondo: string | null; exige_persona: boolean; activo: boolean;
   importe_libre: boolean; roles_habilitados: string[]; precio_vigente: number | null; tiene_regla: boolean | null; uso: string | null; precio_estable: boolean;
 };
-export type Tarifa = { id: string; concepto: string; vigente_desde: string; precio: number; vigente: boolean };
+export type Tarifa = { id: string; concepto: string; vigente_desde: string; precio: number; vigente: boolean; reparto: Reparto[] | null };
 export type Reparto = { fondo: string; importe: number };
 export type LineaRegla = {
   regla_id: string; concepto: string; sentido: "entrada" | "salida"; moneda: string | null; vigente_desde: string; vigente: boolean; n: number;
@@ -38,7 +38,8 @@ export const USOS: Record<string, Uso> = {
   hoja: { etiqueta: "Hoja de ruta", serie: "HR", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   nivelacion: { etiqueta: "Nivelación de hojas", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   frecuencia_semanal: { etiqueta: "Frecuencia semanal", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
-  frecuencia_volqueta: { etiqueta: "Frecuencia de volquetas", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
+  frecuencia_camioneta: { etiqueta: "Frecuencia de camionetas", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
+  frecuencia_anual: { etiqueta: "Frecuencia anual (volquetas)", aplica: ingresoConPrecio, requisito: "un ingreso con precio fijo" },
   ahorro: { etiqueta: "Ahorro", serie: "AH", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
   deuda_entrada: { etiqueta: "Deudas: dinero que entra (cobros y préstamos recibidos)", aplica: (c) => c.naturaleza === "cobro_cxc" && c.importe_libre, requisito: "un cobro a cuenta con importe libre" },
   deuda_salida: { etiqueta: "Deudas: dinero que sale (pagos y préstamos entregados)", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },

@@ -17,7 +17,9 @@ export const esClave = (v: string | undefined): v is ClaveReporte => v !== undef
 
 // ---- lo que devuelve la base (numeric llega como número; la base ya sumó)
 export type Cifras = { cantidad: number; bs: number; usd: number };
-export type Documento = Cifras & { fecha: string; recibo: string; cliente: string | null; anulado: boolean; anula?: string };
+// gestion y precio solo vienen cuando se cobró al precio de una gestión (nivelación, frecuencia anual).
+export type Documento = Cifras & { fecha: string; recibo: string; cliente: string | null; anulado: boolean; anula?: string; gestion?: number | null; precio?: number | null };
+export const notaGestion = (x: Documento) => (x.gestion && x.precio != null ? `Gestión ${x.gestion} a Bs ${dinero(x.precio)}` : "");
 export type Concepto = Cifras & { codigo: string; nombre: string; documentos?: Documento[] };
 export type Grupo = Cifras & { grupo: string; nombre: string; conceptos: Concepto[] };
 export type Ingresos = { desde: string; hasta: string; grupos: Grupo[]; total: Cifras };

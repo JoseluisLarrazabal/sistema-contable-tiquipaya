@@ -1,4 +1,4 @@
-import { cant, celda, dinero, mostrarUsd, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos } from "@/lib/reportes";
+import { notaGestion, cant, celda, dinero, mostrarUsd, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 
 type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string };
@@ -70,7 +70,7 @@ function ConceptoFilas({ k }: { k: Ingresos["grupos"][number]["conceptos"][numbe
         <tr key={`${x.recibo}-${i}`} className={x.anulado ? "void" : undefined}>
           <td className="mono">{formatearFecha(x.fecha)}</td>
           <td className="mono">{x.recibo}<Marca d={x} /></td>
-          <td className="cut">{x.cliente}</td>
+          <td className="cut">{x.cliente}{notaGestion(x) && ` · ${notaGestion(x)}`}</td>
           <td>{k.codigo}</td>
           <td className="num">{cant(x.cantidad)}</td>
           <td className="num">{x.bs === 0 ? "" : dinero(x.bs)}</td>

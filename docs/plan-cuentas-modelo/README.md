@@ -35,7 +35,8 @@ No verificado: asientos completos con este plan (QA-05) y la aprobación de la c
 
 ## Comparación con el catálogo y las operaciones de caja (SIS-139)
 
-- **Catálogo de ingresos** (`docs/PLAN DE CUENTAS INGRESOS.xls`): 47 filas numéricas. El mapa cubre los 46 conceptos únicos. La fila 10033 aparece dos veces en el archivo actualizado (`PRECIOS DE SERVICIOS Y AMTERIALES.xls`): alquiler de lavadero y multa por inasistencia a reunión de radiomóvil. Queda como observación para la contadora.
+- **Catálogo de ingresos** (`docs/PLAN DE CUENTAS INGRESOS.xls`): 47 filas numéricas. El mapa cubre los 46 conceptos únicos, más el 10051. La fila 10033 aparece dos veces en el archivo actualizado (`PRECIOS DE SERVICIOS Y AMTERIALES.xls`): alquiler de lavadero y multa por inasistencia a reunión de radiomóvil. Resuelto el 22-dic: 10033 queda solo para el lavadero y la multa va con el código propuesto 10051.
+- **Cambios del CEO (22-dic):** 10013 es «Venta de línea» con la cuenta `4110304` (`4120102` queda inactiva) y 20000 (derecho de trabajo) queda en `no crear` hasta confirmarlo.
 - **Artículos**: 48 códigos de letreros, panter, logos y libretas. No van en el mapa porque son inventario; se venden bajo 10017 (panters, letreros y logotipos) y 10018 (llantas).
 - **Repetidos resueltos**: 10008 se unifica en 10002; 10036 en 10015; 10030 y 10032 en 10020. Esas cuatro filas quedan con estado `no crear`. 10031 ya estaba `no crear` por inactivo.
 - **Fila 10000-01**: no está en el catálogo de ingresos y comparte concepto con 10010 (Nivelación de hojas). Se mantiene porque el plan V1.1 la acepta, pero conviene confirmar si reemplaza a 10010.

@@ -27,15 +27,16 @@ insert into catalogo values
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_conteo registrar_egreso registrar_traspaso
      registrar_vehiculo transferir_vehiculo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa rendir_condonar_obligacion'),
-  ('cambio', 'ADM CON', 'cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia'),
-  ('cambio', 'ADM CON AUX', 'cobrar_frecuencias nivelar_hojas registrar_ingreso'),
+  ('cambio', 'ADM CON', 'cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
+     guardar_feriados borrar_feriado'),
+  ('cambio', 'ADM CON AUX', 'cobrar_frecuencia_anual cobrar_frecuencias nivelar_hojas registrar_ingreso'),
   ('cambio', 'ADM CON AUX VEN', 'cobrar_hojas'),
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
   ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
   ('cambio', 'ADM CON', 'registrar_asiento_manual anular_asiento_manual'),
   ('consulta', 'ADM CON', 'asiento_manual_por_clave asiento_manual_opciones'),
   ('consulta', 'ADM CON VEN FIS', 'asientos_manuales periodos_cierre'),
-  ('cambio', 'ADM', 'asignar_rol autorizar_ajuste desactivar_usuario registrar_clave_usuario'), -- autorizar_ajuste: CON entra y app.puede_autorizar_ajuste la rechaza
+  ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
 create temp view expuestas as select p.oid, p.proname::text as fn, p.proargtypes, p.proisstrict, p.prosrc from pg_proc p

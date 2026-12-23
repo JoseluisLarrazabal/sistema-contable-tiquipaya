@@ -6,7 +6,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
 import { avisoPosterior, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
-import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, prepararAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
+import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
 const SIN_RED = "No se pudo confirmar si se guardó (se cortó la conexión). Vuelve a intentarlo: no se registra dos veces.";
@@ -218,20 +218,19 @@ function Diferencia({ d, soloLectura, autoriza, posterior, pendiente, enviar }: 
             <dt>Preparó</dt><dd>{a.preparado_por ?? "—"}</dd>
           </dl>
           {!d.ajustable ? <p className="hint">{d.razon}</p>
-            : !autoriza ? <p className="hint">Lo autoriza Administración. Hasta entonces no se registra nada.</p>
-            : a.es_mio ? <p className="hint">Lo preparaste tú: lo tiene que autorizar otra persona de Administración.</p>
+            : !autoriza ? <p className="hint">Preparado y sin registrar.</p>
             : <div className="frm-pie"><button type="button" className="btn btn-primary" disabled={pendiente}
-                onClick={() => enviar(`autorizar:${a.id}`, () => autorizarAjuste(a.id), `Ajuste de ${d.caja_nombre} autorizado y registrado.`)}>Autorizar el ajuste<span className="sr"> de {d.caja_nombre}</span></button></div>}
+                onClick={() => enviar(`autorizar:${a.id}`, () => autorizarAjuste(a.id), `Ajuste de ${d.caja_nombre} registrado.`)}>Registrar el ajuste<span className="sr"> de {d.caja_nombre}</span></button></div>}
         </>
-      ) : !d.ajustable ? <p className="hint">{d.razon}</p> : soloLectura ? <p className="hint">Sin ajuste preparado.</p> : (
+      ) : !d.ajustable ? <p className="hint">{d.razon}</p> : soloLectura || !autoriza ? <p className="hint">Sin ajuste registrado.</p> : (
         <details className="acc">
-          <summary>Preparar el ajuste</summary>
-          <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`ajuste:${d.conteo_id}`, (c) => prepararAjuste(c, d.conteo_id, motivo, respaldo), "Ajuste preparado. Falta que Administración lo autorice."); }}>
+          <summary>Registrar el ajuste</summary>
+          <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`ajuste:${d.conteo_id}`, (c) => registrarAjuste(c, d.conteo_id, motivo, respaldo), `Ajuste de ${d.caja_nombre} registrado.`); }}>
             <div className="field"><label htmlFor={`aj-m-${d.conteo_id}`}>Motivo</label>
               <input id={`aj-m-${d.conteo_id}`} className="input" required minLength={3} maxLength={300} value={motivo} onChange={(x) => setMotivo(x.target.value)} autoComplete="off" /></div>
             <div className="field"><label htmlFor={`aj-r-${d.conteo_id}`}>Respaldo (acta, informe o nota)</label>
               <input id={`aj-r-${d.conteo_id}`} className="input" required maxLength={200} value={respaldo} onChange={(x) => setRespaldo(x.target.value)} autoComplete="off" /></div>
-            <div className="frm-pie"><button type="submit" className="btn" disabled={pendiente}>Preparar ajuste</button></div>
+            <div className="frm-pie"><button type="submit" className="btn btn-primary" disabled={pendiente}>Registrar el ajuste<span className="sr"> de {d.caja_nombre}</span></button></div>
           </form>
         </details>
       )}

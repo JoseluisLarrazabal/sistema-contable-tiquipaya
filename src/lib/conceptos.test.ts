@@ -75,7 +75,7 @@ test("usos: la serie que numera cada uno", () => {
 });
 
 test("usos: nivelación y frecuencias aplican a un ingreso con precio; el mensaje de «ya tiene otro uso» se traduce", () => {
-  for (const u of ["nivelacion", "frecuencia_semanal", "frecuencia_volqueta"]) {
+  for (const u of ["nivelacion", "frecuencia_semanal", "frecuencia_camioneta", "frecuencia_anual"]) {
     assert.ok(USOS[u].aplica(k()), u);
     assert.ok(!USOS[u].aplica(k({ importe_libre: true })), u);
   }

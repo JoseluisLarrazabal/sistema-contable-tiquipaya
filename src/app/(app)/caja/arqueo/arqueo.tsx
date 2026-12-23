@@ -228,7 +228,7 @@ function Resultado({ c, mon, justificar, just, setJust, pendiente, imprimiendo, 
         {c.ajuste && (
           <p className="hint"><b>{notaAjuste(c.ajuste)[0]}</b>{notaAjuste(c.ajuste)[1]}</p>
         )}
-        {cerrado && dif !== 0 && !c.ajuste && <p className="hint">La diferencia se puede regularizar en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>, con autorización de Administración.</p>}
+        {cerrado && dif !== 0 && !c.ajuste && <p className="hint">La diferencia se puede regularizar en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>, con motivo y respaldo.</p>}
         {cerrado ? (
           <p className="hint"><b>Arqueo cerrado</b> por {c.cierre?.cerrado_por ?? "—"} el {fecha(c.cierre?.fecha ?? c.fecha)} {c.cierre?.hora}.{c.cierre?.justificacion ? ` Justificación: ${c.cierre.justificacion}` : ""}</p>
         ) : justificar && dif !== 0 ? (

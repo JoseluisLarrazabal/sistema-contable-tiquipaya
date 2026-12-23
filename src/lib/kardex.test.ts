@@ -19,7 +19,8 @@ test("la URL: vista por defecto, ids y gestión; lo que no sirve se avisa y no v
 test("cada vista solo toma sus filtros", () => {
   const s = leerEntrada({ t: "semanas", v: ID, linea: ID, modalidad: "camioneta", corte: "2026-01-01" }, HOY);
   assert.deepEqual([s.vehiculo, s.linea, s.modalidad, s.corte], [undefined, ID, "camioneta", undefined]);
-  assert.equal(leerEntrada({ t: "semanas", modalidad: "volqueta" }, HOY).errores.length, 0);
+  assert.equal(leerEntrada({ t: "semanas", modalidad: "camioneta" }, HOY).errores.length, 0);
+  assert.equal(leerEntrada({ t: "semanas", modalidad: "volqueta" }, HOY).errores.length, 1); // la volqueta paga por año: no tiene semanas
   assert.equal(leerEntrada({ t: "semanas", modalidad: "taxi" }, HOY).errores.length, 1);
   const c = leerEntrada({ t: "canaston", modalidad: "camioneta", corte: HOY }, HOY);
   assert.deepEqual([c.modalidad, c.corte, c.errores], [undefined, HOY, []]);
@@ -43,13 +44,13 @@ const conN = (n: Partial<NonNullable<Kardex["nivelacion"]>>) =>
 
 test("la conclusión de las hojas, en una frase", () => {
   const bs = (n: number) => n.toFixed(2);
-  assert.equal(fraseNivelacion(conN({ estado: "falta" }), bs), "Cuenta 45 de 48 hojas: faltan 3 (Bs 270.00 con el precio de hoy).");
+  assert.equal(fraseNivelacion(conN({ estado: "falta" }), bs), "Cuenta 45 de 48 hojas: faltan 3 (Bs 270.00 al precio de esa gestión).");
   assert.equal(fraseNivelacion(conN({ estado: "falta", base: 47, faltante: 1, total: null }), bs), "Cuenta 47 de 48 hojas: falta 1.");
   assert.equal(fraseNivelacion(conN({ base: 45, nivelado: 3, faltante: 0 }), bs), "Cuenta 48 de 48 hojas: está al día.");
   assert.match(fraseNivelacion(conN({ estado: "sin_datos" }), bs), /^Sin datos de la gestión 2027/);
   assert.equal(fraseNivelacion(conN({ exento: true, motivo: "Vehículo nuevo" }), bs), "Exento en la gestión 2027: Vehículo nuevo.");
   assert.equal(fraseNivelacion({ nivelacion: null } as Kardex, bs), "");
-  assert.equal(fraseNivelacion({ ...conN({ estado: "falta" }), cobra: "frecuencia_volqueta" }, bs), "Cuenta 45 de 48 semanas: faltan 3 (Bs 270.00 con el precio de hoy).");
+  assert.equal(fraseNivelacion({ ...conN({ estado: "falta" }), cobra: "frecuencia_camioneta" }, bs), "Cuenta 45 de 48 semanas: faltan 3 (Bs 270.00 al precio de esa gestión).");
 });
 
 test("la observación del Canastón junta lo que haya", () => {
@@ -73,4 +74,13 @@ test("lo nivelado tarde y la gestión en curso se avisan", () => {
   assert.equal(fraseEnCurso(29), "La gestión sigue en curso (quedan 29 semanas por empezar): «No cumple» todavía puede cambiar.");
   assert.match(fraseEnCurso(1), /queda 1 semana por empezar/);
   assert.match(fraseEnCurso(0), /en su última semana/);
+});
+
+test("fraseNivelacion: la volqueta habla del año y la gestión por revisar no promete importes", () => {
+  const n = { estado: "falta", exento: false, motivo: null, base: 0, previas: 0, nivelado: 0, niveladas_tarde: 0, minimo: 52, faltante: 52, precio: 600, total: 600 };
+  const k = (o: object) => ({ gestion: 2025, cobra: "frecuencia_anual", nivelacion: { ...n, ...o } }) as unknown as Kardex;
+  const bs = (x: number) => x.toFixed(2);
+  assert.equal(fraseNivelacion(k({}), bs), "Falta pagar la frecuencia anual 2025 (Bs 600.00).");
+  assert.equal(fraseNivelacion(k({ estado: "al_dia", faltante: 0 }), bs), "La frecuencia anual 2025 está pagada.");
+  assert.equal(fraseNivelacion(k({ estado: "revisar" }), bs), "Gestión 2025 por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta.");
 });
