@@ -232,7 +232,7 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | CXC-04 y CXP-03 (SIS-61, SIS-63) | Antigüedad de deudas y vencimientos, un PR | 27-dic | `20270114…` / 130 |
 | CXC-03 (SIS-60) | Enlaces entre deuda, socio, vehículo y asiento | 28-dic | ninguna |
 | QA-09 (SIS-188) | Prueba automática con los asientos guía | 28-dic | ninguna / 131 |
-| ACT-01 (SIS-91) | Registro de activos fijos, sin depreciación ni asiento | 26-dic | `20270115…` / 132 |
+| ACT-01 (SIS-91) | Registro de activos fijos, sin depreciación ni asiento | 26-dic | `20270124200000` / 132 |
 | BAN-02 (SIS-75) | Movimientos del extracto bancario, sin conciliar | 26-dic | `20270116…` / 133 |
 | SOC-01 y SOC-02 (SIS-65, SIS-66) | Ficha económica del socio, un PR. Después de AHO-02 y CXC-03 | 26-dic | `20270117…` / 134 |
 | PLA-01 (SIS-88) | Trabajadores, conceptos y parámetros de planilla, sin cálculo | 26-dic | `20270118…` / 135 |
@@ -259,7 +259,7 @@ Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que A
 | REP-07 (SIS-205) | Filtro de asientos automáticos y manuales en el Libro Diario | 26-dic | `20270125200000` / 153 |
 | OPE-05 (SIS-203) | Egresos desde el banco en bolivianos; diseño antes de programar | 27-dic | `20270125100000` / 152 |
 
-El recibo único usa `20270123100000` y la prueba 150; la contingencia, `20270124100000` y la 151. **Producción ya va por `20270123100000`:** al unir una migración con número menor hay que renumerarla para que quede última; si no, `db push` la rechaza. Siguiente libre: `20270126…` y la 154.
+El recibo único usa `20270123100000` y la prueba 150; la contingencia, `20270124100000` y la 151; los activos fijos, `20270124200000` y la 132. **Producción ya va por `20270123100000`:** al unir una migración con número menor hay que renumerarla para que quede última; si no, `db push` la rechaza. Siguiente libre: `20270126…` y la 154.
 
 EXT-01 (SIS-83) pasó al equipo técnico.
 
