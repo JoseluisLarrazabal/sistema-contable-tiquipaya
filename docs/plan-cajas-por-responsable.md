@@ -62,7 +62,7 @@ Además: la compra al crédito ya no pide caja; `usuarios_de_caja` da a VEN y FI
 
 1. ¿La secretaria de ahorro registra ella el depósito al banco, o lo registra Contabilidad?
 2. ¿El ahorro tiene que estar arqueado para cerrar el día?
-3. ¿Quién firma como supervisor en el arqueo (hoy dice «Delegado»)?
+3. Respondida (CEO, 22-dic): firman el responsable de la caja y el delegado como supervisor.
 
 ### Con la apertura (ya en `main`)
 
