@@ -1,5 +1,5 @@
 -- Datos ficticios para probar la interfaz en local: `pnpm db:demo`. Nombres inventados; no es parte del seed.
--- Contraseña de los cinco usuarios (aux@, con@, adm@, ven@ y sec@smtt.example): Demo-smtt-2026
+-- Contraseña de los seis usuarios (aux@, con@, adm@, ven@, sec@ y fis@smtt.example): Demo-smtt-2026
 -- Una sola sentencia: `supabase db query` no admite varias.
 do $$
 declare
@@ -36,7 +36,8 @@ from (values
   ('00000000-0000-4000-8000-0000000000c1'::uuid, 'con@smtt.example'),
   ('00000000-0000-4000-8000-0000000000d1'::uuid, 'adm@smtt.example'),
   ('00000000-0000-4000-8000-0000000000e1'::uuid, 'ven@smtt.example'),
-  ('00000000-0000-4000-8000-0000000000f1'::uuid, 'sec@smtt.example')) u (id, email)
+  ('00000000-0000-4000-8000-0000000000f1'::uuid, 'sec@smtt.example'),
+  ('00000000-0000-4000-8000-0000000000b1'::uuid, 'fis@smtt.example')) u (id, email)
 on conflict (id) do nothing;
 
   insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
@@ -51,7 +52,7 @@ select o.id, m.id, m.rol::app.rol
 from app.org o,
   (values ('00000000-0000-4000-8000-0000000000a1'::uuid, 'AUX'), ('00000000-0000-4000-8000-0000000000c1'::uuid, 'CON'),
           ('00000000-0000-4000-8000-0000000000d1'::uuid, 'ADM'), ('00000000-0000-4000-8000-0000000000e1'::uuid, 'VEN'),
-          ('00000000-0000-4000-8000-0000000000f1'::uuid, 'SEC')) m (id, rol)
+          ('00000000-0000-4000-8000-0000000000f1'::uuid, 'SEC'), ('00000000-0000-4000-8000-0000000000b1'::uuid, 'FIS')) m (id, rol)
 where o.nombre = 'SMTT (desarrollo)'
   and not exists (select 1 from app.usuario_rol ur where ur.user_id = m.id and ur.activo);
 
@@ -178,23 +179,24 @@ where o.nombre = 'SMTT (desarrollo)'
 
   -- KAR-03 y AUX-02: nivelación y frecuencias. Va antes de los cobros de abajo, que ya dependen de las hojas previas.
   -- DEMO-V2 queda con faltante en tres gestiones, cada una a su precio (40 hojas previas), y DEMO-V3 sin datos (nadie cargó las suyas); el radiomóvil
-  -- DEMO-V9 al día y la volqueta DEMO-V10 con dos gestiones sin pagar; los demás están al día. Radiomóvil y volqueta sin cobros.
+  -- DEMO-V9 al día, la volqueta DEMO-V10 con dos gestiones sin pagar y la camioneta DEMO-V11 con 40 semanas de la gestión actual; los demás están al
+  -- día. Radiomóvil, volqueta y camioneta sin cobros.
   if exists (select 1 from app.concepto where org_id = v_org and uso = 'nivelacion') then
     raise notice 'el catálogo de nivelación y frecuencias ya existe';
   else
     reset role;
     insert into app.vehiculo (org_id, codigo, linea_id, modalidad)
     select v_org, x.cod, l.id, x.modalidad
-    from (values ('DEMO-V9', 'L120', 'radio_movil'), ('DEMO-V10', 'L101', 'volqueta')) x (cod, lin, modalidad)
+    from (values ('DEMO-V9', 'L120', 'radio_movil'), ('DEMO-V10', 'L101', 'volqueta'), ('DEMO-V11', 'L103', 'camioneta')) x (cod, lin, modalidad)
     join app.linea l on l.org_id = v_org and l.codigo = x.lin
     where not exists (select 1 from app.vehiculo e where e.org_id = v_org and e.codigo = x.cod);
     insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde)
     select v_org, ve.id, x.placa, x.desde
-    from (values ('DEMO-V9', '8801RDM', date '2021-03-01'), ('DEMO-V10', '9902VQT', date '2020-06-01')) x (cod, placa, desde)
+    from (values ('DEMO-V9', '8801RDM', date '2021-03-01'), ('DEMO-V10', '9902VQT', date '2020-06-01'), ('DEMO-V11', '3105CMT', date '2021-07-01')) x (cod, placa, desde)
     join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.cod;
     insert into app.titularidad (org_id, persona_id, vehiculo_id, vigente_desde)
     select v_org, pe.id, ve.id, x.desde
-    from (values ('DEMO-06', 'DEMO-V9', date '2021-03-01'), ('DEMO-05', 'DEMO-V10', date '2020-06-01')) x (per, veh, desde)
+    from (values ('DEMO-06', 'DEMO-V9', date '2021-03-01'), ('DEMO-05', 'DEMO-V10', date '2020-06-01'), ('DEMO-08', 'DEMO-V11', date '2021-07-01')) x (per, veh, desde)
     join app.persona pe on pe.org_id = v_org and pe.codigo = x.per
     join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.veh;
     -- Hojas previas de la gestión anterior y de la actual: así se puede cobrar cualquier día del año, incluido el 28-dic (la primera hoja de la gestión siguiente).
@@ -219,7 +221,9 @@ where o.nombre = 'SMTT (desarrollo)'
       ('DEMO-V9', 0, 0, true, 'Demo: cargado del sistema anterior'),
       ('DEMO-V10', -2, 0, false, 'Demo: gestión sin pagar'),
       ('DEMO-V10', -1, 0, false, 'Demo: gestión sin pagar'),
-      ('DEMO-V10', 0, 52, false, 'Demo: pagada en el sistema anterior')) x (cod, d, hojas, exento, motivo)
+      ('DEMO-V10', 0, 52, false, 'Demo: pagada en el sistema anterior'),
+      ('DEMO-V11', -1, 52, false, 'Demo: semanas del sistema anterior'),
+      ('DEMO-V11', 0, 40, false, 'Demo: le faltan semanas de la gestión actual')) x (cod, d, hojas, exento, motivo)
     join app.vehiculo ve on ve.org_id = v_org and ve.codigo = x.cod
     on conflict do nothing;
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
@@ -228,6 +232,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.configurar_serie('FR', 'Frecuencias', 0);
     perform public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
     perform public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
+    perform public.guardar_concepto('FRCAM', 'Frecuencia de camionetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
     perform public.guardar_concepto('FRANU', 'Frecuencia anual de volquetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
     -- Solo CON guarda tarifas.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
@@ -236,15 +241,17 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_tarifa('NIVEL', make_date(v_anio - 1, 1, 1), 80, true);
     perform public.guardar_tarifa('NIVEL', make_date(v_anio, 1, 1), 90, true);
     perform public.guardar_tarifa('FRSEM', make_date(v_anio, 1, 1), 54);
+    perform public.guardar_tarifa('FRCAM', make_date(v_anio, 1, 1), 70);
     perform public.guardar_tarifa('FRANU', make_date(v_anio - 2, 1, 1), 500); -- importes ficticios
     perform public.guardar_tarifa('FRANU', make_date(v_anio - 1, 1, 1), 600, true);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     perform public.fijar_uso_concepto('nivelacion', 'NIVEL');
     perform public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
+    perform public.fijar_uso_concepto('frecuencia_camioneta', 'FRCAM');
     perform public.fijar_uso_concepto('frecuencia_anual', 'FRANU');
     perform public.guardar_regla(c, 'entrada', null, make_date(v_anio, 1, 1),
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
-    from unnest(array['NIVEL', 'FRSEM', 'FRANU']) c;
+    from unnest(array['NIVEL', 'FRSEM', 'FRCAM', 'FRANU']) c;
     reset role;
   end if;
 

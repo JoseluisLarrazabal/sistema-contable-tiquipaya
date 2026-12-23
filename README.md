@@ -13,7 +13,7 @@ pnpm install
 pnpm db:start        # Supabase local (puertos 545xx, ver supabase/config.jsonc)
 cp .env.example .env.local   # completar la clave con `pnpm supabase status`
 pnpm db:reset        # aplica migraciones y seed (espera ~20 s a que arranque todo)
-pnpm db:demo         # 5 usuarios y datos ficticios, solo en la base local
+pnpm db:demo         # 6 usuarios y datos ficticios, solo en la base local
 pnpm dev
 ```
 
