@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LECTURA, soloMira } from "@/lib/menu";
+import { escribe, LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
@@ -76,6 +76,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
         <div className="sec-head">
           <h1 id="titulo" className="h1-caja">Contabilidad</h1>
           <div className="rep-acciones">
+            {escribe(ctx.rol) && <Link href="/contabilidad/estados" className="btn">Estados financieros</Link>}
             <Link href="/contabilidad/asientos" className="btn">Asientos manuales</Link>
             <Link href="/contabilidad/cierre" className="btn">Cierre de mes</Link>
             <Link href="/contabilidad/apertura" className="btn">Saldos de apertura</Link>

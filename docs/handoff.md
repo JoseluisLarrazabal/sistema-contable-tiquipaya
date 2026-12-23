@@ -10,9 +10,9 @@ Actualizado el 23-dic-2026 de madrugada. Con este archivo, los planes que enlaza
 |---|---|
 | Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
-| Avance | **149 de 336 puntos (44 %)**: P1 146 de 168 (87 %), P2 3 de 83, P3 0 de 85. No cuenta los pedidos del 21 y 22-dic, que no tienen puntos |
-| Producción | Supabase `kdumwbowlnxkranahdtq`: **45** migraciones, hasta `20270110200000_camioneta_mes`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
-| En curso | `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. `feat/cajas` (SIS-177, `20270111100000`): seis cajas, en construcción. `feat/estados-financieros` (SIS-94, SIS-95, `20270111200000`): Balance General y Estado de Resultados preliminares, en revisión. PR #64 de Anett (SIS-67): con correcciones pedidas |
+| Avance | **152 de 336 puntos (45 %)**: P1 146 de 168 (87 %), P2 3 de 83, P3 3 de 85. EF-01 está hecho salvo «auxiliares conciliados» y no se cuenta. No cuenta los pedidos del 21 y 22-dic, que no tienen puntos |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **46** migraciones, hasta `20270111200000_estados_financieros`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
+| En curso | `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. `feat/cajas` (SIS-177, `20270111100000`): seis cajas, en construcción. `feat/canaston` (SIS-131, `20270119100000`, [`plan-canaston.md`](plan-canaston.md)): requisitos y entrega del Canastón, en construcción. PR #64 (SIS-67, bien) y #57 (SIS-164, pruebas en rojo) de Anett: los termina el equipo técnico después de las seis cajas |
 
 ### Siguiente paso concreto
 
@@ -54,6 +54,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 
 ### Sin verificar
 
+- Estados financieros preliminares ([`plan-estados-financieros.md`](plan-estados-financieros.md)): impresora real, lector de pantalla, tiempo en la base alojada y el estado «No cuadra». Falta exportar e imprimir en limpio (EF-10), los revisados y aprobados (EF-32) y el resto de estados (EF-03 a 06).
 - Adelanto de camionetas: el Excel del kardex con semanas futuras pagadas, el rechazo del cambio de modalidad visto en la pantalla (sí con pgTAP y concurrencia) y la impresión en papel. Límite aceptado: dar de baja una camioneta con semanas adelantadas no avisa; hay que anular antes ese recibo.
 - Saldos de apertura: un archivo guardado desde Excel real, la descarga de la plantilla y una carga a la vez que una venta. Revisión: Opus con contexto limpio, `/code-review high`, seguridad y gate de UI; hallazgos aplicados.
 - `docs/entrega/demo/cargar-demo.sh` no carga: ya fallaba en `main` (faltan las hojas previas) y ahora además necesita el concepto de nivelación. No afecta a producción ni a `supabase/demo.sql`. Hay que arreglarlo antes de la demostración y la capacitación.
@@ -72,7 +73,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 ### Reglas entre ramas
 
 - `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
-- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. `20270109…` es de inventario, `20270110…` de apertura y camionetas, `20270111…` de cajas y estados financieros, y `20270112…` a `20270118…` de Anett (ver [`linear.md`](linear.md)). La siguiente libre es `20270119…`. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. `20270109…` es de inventario, `20270110…` de apertura y camionetas, `20270111…` de cajas y estados financieros, y `20270112…` a `20270118…` de Anett (ver [`linear.md`](linear.md)). `20270119…` es del Canastón; la siguiente libre es `20270120…`. **Estados financieros (`20270111200000`) se une antes que cajas (`20270111100000`): al hacer el rebase, cajas pasa a `20270111300000`.** El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
 - Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
 
 ### Esperando a otras personas

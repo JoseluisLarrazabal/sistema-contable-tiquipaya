@@ -884,3 +884,23 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
   .cie-falta, .cie-acciones { grid-column: 1 / -1; min-width: 0; justify-content: flex-start; }
   .cie-falta:empty { display: none; }
 }
+
+/* Estados financieros preliminares (EF-01, EF-02): la hoja es la de los reportes; aquí solo la marca de preliminar y las filas. */
+.ef-marca { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0; padding: 8px 12px; border: 2px solid var(--color-ink); background: var(--color-accent-weak); font-size: var(--text-sm); }
+.ef-marca strong { font-size: var(--text-base); letter-spacing: .02em; }
+.ef-sello { margin: 0; padding: 4px 8px; border: 2px solid var(--color-ink); font-size: 12px; font-weight: 700; text-align: center; max-width: 16ch; }
+.ef-tbl tbody tr:not([class]) th { font-weight: 400; font-size: inherit; color: var(--color-ink); border-bottom: 1px solid var(--color-rule); padding: 3px 8px; }
+.ef-comprueba { margin: 10px 0 0; background: var(--color-ok-weak); border-color: var(--color-ok); }
+.ef-comprueba.lib-error { background: var(--color-danger-weak); border-color: var(--color-danger); }
+.ef-detalle { padding: 4px 10px 10px; overflow-x: auto; }
+.ef-nota { margin: 8px 0 0; font-size: 13px; }
+.ef-avisos ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
+.ef-avisos li + li { margin-top: 2px; }
+.ef-marca-papel { display: none; }
+@media (max-width: 760px) { .ef-sello { max-width: none; align-self: stretch; } }
+@media print {
+  .ef-marca-papel { display: block; position: fixed; top: 45%; left: 0; right: 0; z-index: 1000; margin: 0; transform: rotate(-30deg); text-align: center; pointer-events: none;
+    font: 700 30pt Helvetica, Arial, "Liberation Sans", sans-serif; color: rgb(0 0 0 / 0.22); }
+  .ef-marca, .ef-comprueba { background: none; }
+  .ef-nota { font-size: 8pt; }
+}
