@@ -75,6 +75,8 @@ Migración `20270110100000_apertura.sql`, pantalla `/contabilidad/apertura`, pru
 - La carga no se anula si el plan de cuentas cambió desde que se registró.
 - «Queda por cuadrar» es el saldo entero de la cuenta puente: incluye lo que esa cuenta ya tuviera por otros asientos.
 - En el reporte de ingresos, lo cargado a cajas de ingresos sale en «Saldos de apertura (no suma al total)», fuera del total (pantalla y Excel usan el total de la base); banco y ahorro no aparecen porque ese reporte solo cubre las cajas de ingresos.
+- Los recibos `AP` no se imprimen (`imprimir_recibos` los rechaza antes de anotar la impresión).
+- El código de caja admite minúsculas: en el archivo manda el exacto; sin él vale sin distinguirlas, y si así hay dos cajas la fila se rechaza.
 - Los recibos `AP` no se anulan sueltos: `recibos_anulables` lo dice («se anula la carga completa»).
 - Las operaciones de la carga se arman directo, sin regla contable para los conceptos `AP-*`.
 

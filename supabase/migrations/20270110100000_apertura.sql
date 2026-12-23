@@ -145,6 +145,12 @@ select pg_temp.parchar('public.recibos_anulables(uuid, uuid)', 'not x.anulado an
 select pg_temp.parchar('public.recibos_anulables(uuid, uuid)', 'case when x.anulado then ''Ya está anulado.''',
   'case when x.anulado then ''Ya está anulado.''
               when o.serie = ''AP'' then ''Es un saldo de apertura: se anula la carga completa.''');
+-- Ni se imprime como recibo de ingreso: antes de anotar nada en app.impresion.
+select pg_temp.parchar('public.imprimir_recibos(uuid[])', 'raise exception ''recibo no encontrado'' using errcode = ''P0002'';',
+  'raise exception ''recibo no encontrado'' using errcode = ''P0002'';
+  end if;
+  if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids) and o.serie = ''AP'') then
+    raise exception ''Es un saldo de apertura: no tiene recibo.'' using errcode = ''P0001'';');
 
 -- Un saldo de apertura que entra después de contar deja superado el conteo: ajustar su diferencia lo registraría dos veces.
 select pg_temp.parchar('app.conteo_superado(uuid, uuid)', 'and r.revierte_a is not null and', 'and (r.revierte_a is not null or r.origen = ''apertura'') and');
@@ -333,10 +339,17 @@ begin
       end if;
 
       if v_tipo = 'caja' then
-        select * into v_k from app.caja k where k.org_id = p_org and upper(k.codigo) = v_cod;
+        -- El código de caja admite minúsculas: manda el exacto; sin él, vale sin distinguirlas solo si hay una.
+        select * into v_k from app.caja k where k.org_id = p_org and upper(k.codigo) = v_cod
+        order by k.codigo = btrim(v_f ->> 'codigo') desc limit 1;
         if not found then
           raise exception 'no existe la caja o banco «%» (hay: %)', left(v_cod, 20),
             coalesce((select string_agg(k.codigo, ', ' order by k.codigo) from app.caja k where k.org_id = p_org and k.tipo <> 'ahorro'), 'ninguna')
+            using errcode = 'P0001';
+        end if;
+        if v_k.codigo <> btrim(v_f ->> 'codigo') and (select count(*) from app.caja k where k.org_id = p_org and upper(k.codigo) = v_cod) > 1 then
+          raise exception 'hay varias cajas «%» que solo se distinguen por las mayúsculas (%): escribe el código exacto', v_cod,
+            (select string_agg(k.codigo, ', ' order by k.codigo collate "C") from app.caja k where k.org_id = p_org and upper(k.codigo) = v_cod)
             using errcode = 'P0001';
         end if;
         if v_k.tipo = 'ahorro' then

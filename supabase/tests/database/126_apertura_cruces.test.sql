@@ -1,10 +1,12 @@
 begin;
-select plan(30);
+select plan(37);
 
 -- CTB-03 cruzado con inventario, deudas y cierres. Todo ficticio.
 insert into auth.users (id, email) values ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local');
 insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A');
 insert into app.usuario_rol (org_id, user_id, rol) values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'ADM');
+insert into auth.users (id, email) values ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local');
+insert into app.usuario_rol (org_id, user_id, rol) values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX');
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 
 create function pg_temp.org() returns uuid language sql as $$ select 'aaaaaaaa-0000-0000-0000-000000000001'::uuid $$;
@@ -49,7 +51,7 @@ insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, impu
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, length(v.codigo) > 1, v.codigo = '15', 'BOB'
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo'), ('11', 'Caja Bs', 'deudora', 'activo'), ('12', 'Inventario panters', 'deudora', 'activo'),
-  ('14', 'Banco Uno', 'deudora', 'activo'), ('15', 'Por cobrar', 'deudora', 'activo'),
+  ('14', 'Banco Uno', 'deudora', 'activo'), ('13', 'Banco Dos', 'deudora', 'activo'), ('15', 'Por cobrar', 'deudora', 'activo'),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio'), ('31', 'Patrimonio de apertura', 'acreedora', 'patrimonio'),
   ('4', 'Ingresos', 'acreedora', 'ingreso'), ('41', 'Venta de panters', 'acreedora', 'ingreso'),
   ('5', 'Gastos', 'deudora', 'gasto'), ('51', 'Costo panters', 'deudora', 'gasto')) v (codigo, nombre, nat, clase)
@@ -66,8 +68,18 @@ select public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'CB'
 select public.guardar_regla('TRASP', 'salida', null, '2025-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","caja":"destino","importe":"destino"}]');
 select public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 -- Crear artículos es solo de Contabilidad.
-update app.usuario_rol set rol = 'CON' where org_id = pg_temp.org();
+update app.usuario_rol set rol = 'CON' where org_id = pg_temp.org() and rol = 'ADM';
 select public.crear_articulo('{"codigo":"PANTER","nombre":"Panter","precio":30,"cuenta_inventario":"12","cuenta_venta":"41","cuenta_costo":"51"}');
+
+-- ============================================================ dos cajas que solo difieren en las mayúsculas
+select is(pg_temp.msg(pg_temp.f('caja', 'bn1', null, '1', null)), 'ok', 'con una sola, sin distinguir mayúsculas');
+select public.guardar_cuenta_bancaria('bn1', 'Banco Dos', 'Banco Dos', '300-400', 'BOB', '13');
+create function pg_temp.caja_de(p_cod text) returns text language sql as $$
+  select k.codigo from app.caja k
+  where k.id = (app.apertura_validar(pg_temp.org(), pg_temp.d(pg_temp.f('caja', p_cod, null, '1', null))) -> 'filas' -> 0 ->> 'caja_id')::uuid $$;
+select is(pg_temp.caja_de('BN1'), 'BN1', 'el código exacto va a su caja');
+select is(pg_temp.caja_de(' bn1 '), 'bn1', 'y el otro a la suya');
+select matches(pg_temp.msg(pg_temp.f('caja', 'Bn1', null, '1', null)), 'varias cajas.*BN1, bn1.*código exacto', 'ambiguo: se rechaza');
 
 -- ============================================================ (a) la apertura no toca inventario ni caja
 select matches(pg_temp.msg(pg_temp.f('cuenta', '12', null, '10', null)), 'es de inventario.*Existencia inicial', 'la cuenta de un artículo, aunque no tenga rubro');
@@ -78,6 +90,16 @@ select is(pg_temp.err($$select public.cargar_existencia_inicial('ini', '{"articu
 select lives_ok($$select pg_temp.reg('a1', pg_temp.d(pg_temp.f('caja', 'ING', null, '200', null), pg_temp.f('deuda', '15', 'S-001', '80', null)))$$, 'apertura de caja y deuda');
 select is(pg_temp.existencias(), '5 / 100.00 / libro 100.00', 'la apertura no movió el inventario');
 select is((public.apertura_estado() ->> 'queda')::numeric, 380.00, 'lo que queda en la puente incluye la existencia inicial');
+
+-- ============================================================ un saldo de apertura no tiene recibo
+create function pg_temp.imprimir() returns text language sql as $$
+  select pg_temp.err(format('select public.imprimir_recibos(array[%L]::uuid[])',
+    (select id from app.operacion where org_id = pg_temp.org() and serie = 'AP' and revierte_a is null))) $$;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000d","role":"authenticated"}', true);
+select matches(pg_temp.imprimir(), 'no tiene recibo', 'AUX no lo imprime');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+select matches(pg_temp.imprimir(), 'no tiene recibo', 'Contabilidad tampoco');
+select is((select count(*) from app.impresion where org_id = pg_temp.org()), 0::bigint, 'no queda ninguna impresión anotada');
 
 -- ============================================================ (b) venta y apertura el mismo día
 select lives_ok($$select pg_temp.vender('v1')$$, 'venta después de la apertura');
