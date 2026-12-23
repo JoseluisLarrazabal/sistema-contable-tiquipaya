@@ -29,6 +29,7 @@ Cómo se escriben las columnas de `conceptos.csv`:
 | fondo | El código del fondo (`FON-ADM`), `al registrar` (lo elige quien registra), `sin fondo`, o un reparto `FON-ADM=57 + FON-PCA=33` que sume el precio |
 | precio | El importe en Bs, o `libre` (se escribe al cobrar) |
 | uso | Vacío, salvo los conceptos que usan las pantallas de cobro (`hoja`, `ahorro`, `nivelacion`, `frecuencia_…`) |
+| requisito | Vacío, salvo el Canastón: `cuota_sindical` y `pro_canaston` se cobran indicando la gestión; `multa` impide la entrega mientras tenga saldo una deuda registrada contra su cuenta. Solo en ingresos sin `uso` |
 | pide_persona, precio_estable | `si` o `no`. En egresos, persona registrada solo en pagos a personas; en los demás basta el beneficiario escrito |
 | cuenta | En el traspaso, la de diferencia de cambio; en los dos conceptos de deudas, `ganancia + pérdida` |
 

@@ -479,6 +479,47 @@ where o.nombre = 'SMTT (desarrollo)'
     reset role;
   end if;
 
+  -- CAN-01: cuota sindical, Pro-Canastón y multa, con un socio al día, uno a medias, uno marcado de antes y uno con multa.
+  if exists (select 1 from app.concepto where org_id = v_org and requisito is not null) then
+    raise notice 'los requisitos del Canastón de demostración ya existen';
+  else
+    declare
+      v_g int;
+      v_fabiola uuid := (select id from app.persona where org_id = v_org and codigo = 'DEMO-08');
+      v_pedro uuid := (select id from app.persona where org_id = v_org and codigo = 'DEMO-06');
+    begin
+      v_hoy := app.hoy(v_org);
+      v_anio := extract(year from v_hoy)::int;
+      v_g := least(app.gestion_en_curso(v_org, v_hoy), v_anio); -- del 28 al 31 de diciembre, la que termina: la misma que abre el Kardex
+      select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
+      perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+      set local role authenticated;
+      perform public.guardar_cuenta(v_plan, '44', 'Cuotas sindicales', 'acreedora', 'ingreso', true, false, 'BOB', null); -- propia: no admite deudas
+      perform public.guardar_cuenta(v_plan, '43', 'Multas', 'acreedora', 'ingreso', true, false, 'BOB', null);
+      perform public.guardar_concepto('CUOTA', 'Cuota sindical', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
+      perform public.guardar_concepto('PROCAN', 'Pro-Canastón', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
+      perform public.guardar_concepto('MULTA', 'Multa por inasistencia', 'ingreso_libre', 'IN', null, true, true, false, '{ADM,CON,AUX}');
+      perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+      perform public.guardar_tarifa('CUOTA', make_date(v_anio, 1, 1), 60); -- importes ficticios
+      perform public.guardar_tarifa('PROCAN', make_date(v_anio, 1, 1), 140);
+      perform public.guardar_tarifa('MULTA', make_date(v_anio, 1, 1), 50);
+      perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+      perform public.guardar_regla(c.cod, 'entrada', null, make_date(v_anio, 1, 1),
+        jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
+      from (values ('CUOTA', '44'), ('PROCAN', '44'), ('MULTA', '43')) c (cod, cta);
+      perform public.fijar_requisito_concepto(c.cod, c.req) from (values ('CUOTA', 'cuota_sindical'), ('PROCAN', 'pro_canaston'), ('MULTA', 'multa')) c (cod, req);
+      -- Juan (V1) y Fabiola (V8) pagaron las dos; Lucio (V7) solo la cuota; Pedro (V9) pagó antes del sistema; Rosario (V3 y V4) nada.
+      perform public.registrar_ingreso('demo-canaston-' || c.n, jsonb_build_object('concepto', c.cod, 'importe', c.importe, 'fondo', null, 'gestion', v_g, 'persona_id', pe.id), true)
+      from (values (1, 'CUOTA', 60, 'DEMO-01'), (2, 'PROCAN', 140, 'DEMO-01'), (3, 'CUOTA', 60, 'DEMO-08'), (4, 'PROCAN', 140, 'DEMO-08'), (5, 'CUOTA', 60, 'DEMO-07')) c (n, cod, importe, per)
+      join public.v_personas pe on pe.codigo = c.per;
+      perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+      perform public.marcar_requisito_previo(array[v_pedro], v_g, r, 'Demo: recibo del sistema anterior') from unnest(array['cuota_sindical', 'pro_canaston']) r;
+      perform public.crear_obligacion_sin_efectivo('demo-canaston-multa', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 50,
+        'persona_id', v_fabiola, 'descripcion', 'Multa por inasistencia (ficticia)', 'contrapartida', jsonb_build_object('cuenta', '43', 'fondo', 'DEMO-ADM')));
+      reset role;
+    end;
+  end if;
+
   -- CAJ-01: una caja por responsable, el banco de ahorros y quién usa cada caja. ING y AHO quedan como las de la contadora.
   -- Va al final: lo de arriba se registra cuando todavía hay una sola caja por tipo.
   if exists (select 1 from app.caja where org_id = v_org and codigo = 'IAU') then

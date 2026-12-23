@@ -2,6 +2,8 @@
 // Las cifras y los veredictos vienen hechos de la base (una sola regla: la de la ventanilla); aquí solo se valida y se da formato.
 import { fechaReal } from "./fechas.ts";
 import { formatearFecha } from "./buscar.ts";
+import { dinero } from "./reportes.ts";
+import { esRequisitoPago, REQUISITOS, type RequisitoPago } from "./conceptos.ts";
 
 export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_anual";
 // La hoja de ruta se compra por hojas; radiomóviles y camionetas pagan semanas. La volqueta paga por año (no tiene semanas).
@@ -28,19 +30,27 @@ export type ListaSemanas = { gestion: number; hoy: string; gestiones: number[]; 
 export type Veredicto = "elegible" | "no_elegible" | "revisar" | "sin_datos" | "exento" | "no_corresponde"; // camioneta y volqueta no tienen Canastón
 export type FilaCanaston = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string; cobra: Cobra;
   baja_fecha: string | null; alta: string | null; alta_mitad: boolean; estado: Veredicto;
-  compradas: number | null; previas: number | null; niveladas: number | null; niveladas_tarde: number | null; minimo: number | null; faltante: number | null; monto: number | null; motivo: string | null };
-export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; margen: number; minimo_radio: number; precio: number | null; precio_semanal: number | null; gestiones: number[];
+  compradas: number | null; previas: number | null; niveladas: number | null; niveladas_tarde: number | null; minimo: number | null; faltante: number | null; monto: number | null; motivo: string | null;
+  // El titular de hoy y lo suyo (no vienen en camionetas ni volquetas); la entrega vigente de la gestión.
+  titular_id?: string | null; cuota_pagada?: boolean; pro_pagado?: boolean; multas?: number; entrega: EntregaCanaston | null };
+export type EntregaCanaston = { id: string; fecha: string; usuario: string | null; persona_id: string; titular: string; observacion: string | null };
+export type SinRequisito = { gestion: number; requisito: RequisitoPago; gestiones: number[]; se_marca: boolean; // hay algo anterior al sistema que marcar
+  socios: { persona_id: string; codigo: string; nombre: string; vehiculos: string | null }[];
+  marcados: { id: string; codigo: string; nombre: string; motivo: string; fecha: string; usuario: string | null }[] };
+export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; margen: number; minimo_radio: number; precio: number | null; precio_semanal: number | null; gestiones: number[]; multas_configuradas: boolean;
   resumen: { total: number; elegibles: number; no_elegibles: number; sin_datos: number; exentos: number; revisar: number; no_corresponde: number; faltante: number; monto: number | null }; vehiculos: FilaCanaston[] };
 
-export type Vista = "vehiculo" | "semanas" | "canaston";
+export type Vista = "vehiculo" | "semanas" | "canaston" | "cuota";
 export const VISTAS: Record<Vista, { corto: string; titulo: string }> = {
   vehiculo: { corto: "Kardex del vehículo", titulo: "Kardex del vehículo" },
   semanas: { corto: "Semanas sin comprar", titulo: "Vehículos con semanas sin comprar" },
   canaston: { corto: "Canastón", titulo: "Elegibilidad para el Canastón" },
+  cuota: { corto: "Falta pagar", titulo: "Socios que faltan pagar" },
 };
 export const CLAVES_VISTA = Object.keys(VISTAS) as Vista[];
 export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] as const;
 
+export const SIN_MULTAS = "Todavía no se puede entregar: falta configurar los conceptos de multa (Configuración, ficha del concepto).";
 export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: esas salen como sin comprar.";
 export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
 export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", revisar: "Por revisar", sin_datos: "Sin datos", exento: "Exento", no_corresponde: "No corresponde" };
@@ -71,7 +81,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Param = string | string[] | undefined;
 const uno = (v: Param) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
 
-export type Entrada = { vista: Vista; vehiculo?: string; gestion?: number; linea?: string; modalidad?: string; corte?: string; errores: string[] };
+export type Entrada = { vista: Vista; vehiculo?: string; gestion?: number; linea?: string; modalidad?: string; corte?: string; requisito?: RequisitoPago; errores: string[] };
 
 // Todo lo que llega por la URL: lo que no sirve se descarta con un mensaje y no viaja a la base (que igual lo vuelve a validar).
 export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
@@ -90,7 +100,7 @@ export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
     else errores.push("La gestión no es válida.");
   }
   const vehiculo = vista === "vehiculo" ? id(uno(sp.v), "El vehículo") : undefined;
-  const linea = vista === "vehiculo" ? undefined : id(uno(sp.linea), "La línea");
+  const linea = vista === "semanas" || vista === "canaston" ? id(uno(sp.linea), "La línea") : undefined;
   let modalidad: string | undefined;
   const m = vista === "semanas" ? uno(sp.modalidad) : undefined;
   if (m !== undefined) {
@@ -104,12 +114,18 @@ export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
     else if (c > hoy) errores.push(`La fecha de corte no puede ser futura: hoy es ${formatearFecha(hoy)}.`);
     else corte = c;
   }
-  return { vista, vehiculo, gestion, linea, modalidad, corte, errores };
+  let requisito: RequisitoPago | undefined;
+  if (vista === "cuota") {
+    const r = uno(sp.r) ?? "cuota_sindical";
+    if (esRequisitoPago(r)) requisito = r;
+    else errores.push("Elige la cuota sindical o el Pro-Canastón.");
+  }
+  return { vista, vehiculo, gestion, linea, modalidad, corte, ...(requisito && { requisito }), errores };
 }
 
 function consulta(e: Omit<Entrada, "errores">): string {
   const q = new URLSearchParams({ t: e.vista });
-  for (const [k, v] of [["v", e.vehiculo], ["g", e.gestion], ["linea", e.linea], ["modalidad", e.modalidad], ["corte", e.corte]] as const) if (v !== undefined) q.set(k, String(v));
+  for (const [k, v] of [["v", e.vehiculo], ["g", e.gestion], ["linea", e.linea], ["modalidad", e.modalidad], ["corte", e.corte], ["r", e.requisito]] as const) if (v !== undefined) q.set(k, String(v));
   return q.toString();
 }
 export const rutaKardex = (e: Omit<Entrada, "errores">) => `/kardex?${consulta(e)}`;
@@ -151,4 +167,32 @@ export function notaCanaston(f: FilaCanaston): string {
   if (f.baja_fecha) notas.push(`De baja desde el ${formatearFecha(f.baja_fecha)}`);
   if (f.niveladas_tarde && f.estado !== "no_corresponde") notas.push(fraseTarde(f.niveladas_tarde, unidadDe(f.cobra)));
   return notas.join(". ");
+}
+
+// Lo que le falta a un vehículo para recibir el Canastón, en palabras. Vacío si no le falta nada, si ya lo recibió o si no le corresponde.
+export function queFalta(f: FilaCanaston): string[] {
+  if (f.entrega || f.estado === "no_corresponde") return [];
+  const u = unidadDe(f.cobra);
+  const falta: string[] = [];
+  if (f.estado === "no_elegible") falta.push(`${f.faltante} ${f.faltante === 1 ? u.slice(0, -1) : u}`);
+  if (f.estado === "sin_datos") falta.push(`Cargar las ${u} del sistema anterior`);
+  if (f.estado === "revisar") falta.push("Revisar la gestión");
+  if (!f.titular_id) return [...falta, "Sin titular"];
+  if (!f.cuota_pagada) falta.push(REQUISITOS.cuota_sindical);
+  if (!f.pro_pagado) falta.push(REQUISITOS.pro_canaston);
+  if (f.multas) falta.push(`Multas Bs ${dinero(f.multas)}`);
+  return falta;
+}
+export const puedeRecibir = (f: FilaCanaston) => !f.entrega && f.estado !== "no_corresponde" && queFalta(f).length === 0;
+// El resultado que se muestra: el de las semanas, salvo que ya se entregó o que las cumple pero el titular debe algo.
+export function resultadoCanaston(f: FilaCanaston): { clase: string; texto: string } {
+  if (f.entrega) {
+    // Al entregar estaba todo pagado: si al mismo socio ahora le falta, le anularon el recibo o la marca.
+    return f.titular_id === f.entrega.persona_id && (f.cuota_pagada === false || f.pro_pagado === false)
+      ? { clase: "etq-aviso", texto: "Entregado, pago anulado" } : { clase: "etq-ok", texto: "Entregado" };
+  }
+  if ((f.estado === "elegible" || f.estado === "exento") && queFalta(f).length) {
+    return { clase: "etq-aviso", texto: !f.titular_id ? "Sin titular" : f.baja_fecha ? "De baja" : "Falta pagar" };
+  }
+  return { clase: `kdx-${f.estado}`, texto: VEREDICTO[f.estado] };
 }

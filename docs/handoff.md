@@ -12,7 +12,7 @@ Actualizado el 23-dic-2026 por la mañana. Con este archivo, los planes que enla
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
 | Avance | **158 de 336 puntos (47 %)**: P1 146 de 168 (87 %), P2 6 de 83, P3 6 de 85. No cuenta los pedidos del 21 y 22-dic, que no tienen puntos |
 | Producción | Supabase `kdumwbowlnxkranahdtq`: **48** migraciones, hasta `20270111300000_cajas`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
-| En curso | `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. `feat/cuentas-del-plan` (SIS-179, `20270120100000`): agregar y apagar cuentas del plan en uso. `feat/canaston` (SIS-131, `20270119100000`, [`plan-canaston.md`](plan-canaston.md)): requisitos y entrega del Canastón, revisado; se une después de cajas. PR #64 (SIS-67, bien) y #57 (SIS-164, pruebas en rojo) de Anett: los termina el equipo técnico después de las seis cajas |
+| En curso | `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. `feat/cuentas-del-plan` (SIS-179, `20270120100000`): agregar y apagar cuentas del plan en uso. PR #64 (SIS-67, bien) y #57 (SIS-164, pruebas en rojo) de Anett: los termina el equipo técnico después de las seis cajas |
 
 ### Siguiente paso concreto
 
@@ -236,4 +236,5 @@ Avisar a la contadora, si no se hizo: hay diferencias sin explicar en su Excel (
 | [`plan-nivelacion-frecuencias-2.md`](plan-nivelacion-frecuencias-2.md) | Mergeado: PR #52. Queda ajustar la regla de 48 y el Canastón según SIS-159 |
 | [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md) | Mergeado: PR #53. Quedan el depósito real con su boleta y quién autoriza el ajuste (SIS-172) |
 | [`plan-asiento-manual.md`](plan-asiento-manual.md) | Mergeado: PR #54 |
+| [`plan-canaston.md`](plan-canaston.md) | Hecho (SIS-131): requisitos y entrega en Kardex, vista Canastón. Las multas no cuentan hasta cargar 10014, 10035 y 10051. **La cuota o el Pro-Canastón cargados como saldo de apertura no cuentan como pagados:** no cargarlos ahí. Tras cargar los socios, correr `analyze`. Sin probar con el reloj entre el 28 y el 31-dic |
 | [`plan-apertura.md`](plan-apertura.md) | Mergeado: PR #68. Por confirmar con la contadora: el ahorro histórico en banco y el de quien ya no es socio |

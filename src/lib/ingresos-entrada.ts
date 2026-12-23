@@ -14,8 +14,9 @@ export type EntradaIngreso = {
   pagador: string; // nombre libre
   glosa: string;
   respaldo: string;
+  gestion: string; // solo en cuota sindical y Pro-Canastón; "" en lo demás
 };
-export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", importe: "", fondo: "", vehiculo: "", persona: "", pagador: "", glosa: "", respaldo: "" };
+export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", importe: "", fondo: "", vehiculo: "", persona: "", pagador: "", glosa: "", respaldo: "", gestion: "" };
 
 // Qué se envía: al editar, lo calculado con el catálogo de hoy; en cualquier otra fase (enviando, pendiente, hecho), lo guardado en el primer envío,
 // porque la misma clave con otros datos el servidor la rechaza aunque el cobro ya exista.
@@ -53,10 +54,13 @@ export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
   const fondo = s(e.fondo).trim();
   if (fondo.length > 20) return mal("fondo", "Elige el fondo de la lista.");
 
+  const gestion = s(e.gestion).trim();
+  if (gestion && !/^\d{4}$/.test(gestion)) return mal("gestion", "Elige la gestión de la lista.");
+
   // «fondo» va siempre (null = sin fondo): el servidor distingue «no elegí fondo» de «esta pantalla no conoce el fondo del concepto».
   const datos: Record<string, unknown> = {
     concepto, cantidad: Number(cant), importe: aBs(importe), fondo: fondo || null,
-    ...(glosa ? { glosa } : {}), ...(respaldo ? { respaldo } : {}),
+    ...(glosa ? { glosa } : {}), ...(respaldo ? { respaldo } : {}), ...(gestion ? { gestion: Number(gestion) } : {}),
     ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : { pagador: nombre }),
   };
   return { ok: true, datos, importe };

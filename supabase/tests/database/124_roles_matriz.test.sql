@@ -48,6 +48,9 @@ insert into catalogo values
   ('consulta', 'ADM CON', 'apertura_por_clave revisar_apertura'),
   ('consulta', 'ADM CON', 'estados_financieros conciliacion'),
   ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
+  ('cambio', 'ADM CON', 'fijar_requisito_concepto entregar_canaston anular_entrega_canaston marcar_requisito_previo anular_requisito_previo'),
+  ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
+  ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;

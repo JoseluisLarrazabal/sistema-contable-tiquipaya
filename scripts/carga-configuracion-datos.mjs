@@ -1,6 +1,6 @@
 // Lo puro de la carga de configuración: leer los CSV, validarlos y comparar con lo que ya hay en la base. No toca la red ni el disco.
 // Las reglas del negocio las decide la base; aquí solo se atrapa antes de escribir lo que dejaría la carga a medias.
-import { COBRADORES, NATURALEZAS, USOS } from "../src/lib/conceptos.ts";
+import { COBRADORES, llevaRequisito, NATURALEZAS, REQUISITOS, USOS } from "../src/lib/conceptos.ts";
 import { leerCsv } from "../src/lib/csv.ts";
 import { parsearMonto } from "../src/lib/dinero.ts";
 import { fechaReal, hoyIso } from "../src/lib/fechas.ts";
@@ -8,7 +8,7 @@ import { cuentasDeDiferencia, lineasDeDeuda } from "../src/lib/obligaciones-entr
 import { leerPlan } from "../src/lib/plan-csv.ts";
 
 const COLUMNAS = {
-  conceptos: ["codigo", "nombre", "tipo", "serie", "quien_cobra", "cuenta", "fondo", "precio", "desde", "uso", "pide_persona", "precio_estable", "estado", "falta", "nota"],
+  conceptos: ["codigo", "nombre", "tipo", "serie", "quien_cobra", "cuenta", "fondo", "precio", "desde", "uso", "requisito", "pide_persona", "precio_estable", "estado", "falta", "nota"],
   articulos: ["codigo", "nombre", "precio", "fondo", "cuenta_inventario", "cuenta_venta", "cuenta_costo", "estado", "falta"],
   catalogos: ["tipo", "codigo", "nombre", "valor", "cuenta", "moneda", "banco", "numero_cuenta", "pasa_a", "desde", "estado", "falta", "nota"],
 };
@@ -139,7 +139,7 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
   for (const f of filasDe("conceptos", textos.conceptos, mal)) {
     if (!clasificar("conceptos", f, `concepto:${f.codigo}`)) continue;
     const m = (t) => mal("conceptos", f.n, `${f.codigo}: ${t}`);
-    const x = { n: f.n, codigo: f.codigo, nombre: f.nombre, serie: f.serie, cuenta: f.cuenta, uso: f.uso || null, reparto: null };
+    const x = { n: f.n, codigo: f.codigo, nombre: f.nombre, serie: f.serie, cuenta: f.cuenta, uso: f.uso || null, requisito: f.requisito || null, reparto: null };
     if (!CODIGO.test(f.codigo)) m("código inválido (hasta 20 letras, números, guion).");
     if (!f.nombre || f.nombre.length > 80) m("el nombre falta o pasa de 80 letras.");
     x.naturaleza = porEtiqueta(NATURALEZAS, f.tipo);
@@ -207,6 +207,9 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
       if (u?.serie && u.serie !== f.serie) m(`el uso «${x.uso}» va con la serie ${u.serie}.`);
       if (usos.has(x.uso)) m(`otro concepto ya tiene el uso «${x.uso}».`);
       usos.add(x.uso);
+    }
+    if (x.requisito && (!Object.hasOwn(REQUISITOS, x.requisito) || !llevaRequisito(x))) {
+      m(`requisito «${x.requisito}»: ${Object.keys(REQUISITOS).join(", ")}, y solo en un ingreso sin uso.`);
     }
     listos.concepto.push(x);
   }
@@ -408,6 +411,8 @@ export function planificar({ listos, cuentas }, base) {
         [llama("guardar_tarifa", { p_concepto: c.codigo, p_vigente_desde: c.desde, p_precio: c.centavos / 100, p_fondos: c.reparto })]);
     }
     if (c.especial !== "deuda") fijarUso(c);
+    if (c.requisito) paso(`  requisito «${c.requisito}» a ${c.codigo}`, hay?.requisito ? hay : null, { requisito: c.requisito },
+      [llama("fijar_requisito_concepto", { p_concepto: c.codigo, p_requisito: c.requisito })]);
   }
 
   for (const a of listos.articulo) {

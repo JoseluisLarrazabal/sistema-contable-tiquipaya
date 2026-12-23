@@ -16,11 +16,12 @@ import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
-import { consultarIngreso, leerIngresos, registrarIngreso, type Ingreso } from "./acciones";
+import { consultarIngreso, consultarRequisitos, leerIngresos, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
+import { esRequisitoPago, REQUISITOS, type Requisito } from "@/lib/conceptos";
 import { imprimirComo } from "@/lib/imprimir";
 
 // precio en centavos (null si el concepto es de importe libre); libre: la persona escribe el importe.
-export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean };
+export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean; requisito: Requisito | null };
 export type Fondo = { codigo: string; nombre: string };
 export type Fila = { operacion_id: string; serie: string; numero: number; pagador: string; placa: string | null; concepto: string; total: number; anulado: boolean; created_at: string; moneda: "BOB" | "USD" };
 
@@ -70,7 +71,28 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const importeTxt = est.fase === "edicion" && concepto && !concepto.libre ? (derivado === null ? "" : (derivado / 100).toFixed(2)) : f.importe;
   const elige = libre && !aux; // AUX nunca elige fondo: el servidor le exige el del concepto
   const fondoSel = fondoAEnviar(elige, f.fondo, concepto?.fondo ?? null);
-  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, importe: importeTxt, cantidad: concepto?.libre ? "1" : f.cantidad, fondo: fondoSel });
+  // Cuota sindical y Pro-Canastón: se cobra una gestión por recibo y se avisa si el socio ya la pagó. Una multa avisa si hay deudas de multa.
+  const req = concepto?.requisito ?? null;
+  const pide = esRequisitoPago(req) ? req : null;
+  const dePagador = `${f.vehiculo}|${f.persona}`;
+  const [consultado, setConsultado] = useState<{ de: string; r: Requisitos | null } | null>(null);
+  const [intento, setIntento] = useState(0);
+  const socio = consultado?.de === dePagador ? consultado.r : undefined; // undefined: consultando; null: no se pudo
+  const actual = consultado?.r?.gestion ?? null;
+  const gestionSel = pide ? f.gestion || String(actual ?? "") : "";
+  const yaPago = pide && (f.vehiculo || f.persona) ? socio?.pagados.find((x) => x.requisito === pide && String(x.gestion) === gestionSel) : undefined;
+  const pagado = (g: number) => socio?.pagados.find((x) => x.requisito === pide && x.gestion === g);
+  // Del 28 al 31 de diciembre ya se propone la gestión siguiente: que no se olvide la que termina.
+  const debeAnterior = pide && socio && socio.anterior_en_sistema && (f.vehiculo || f.persona) && !pagado(socio.gestion - 1) && gestionSel !== String(socio.gestion - 1) ? socio.gestion - 1 : null;
+  useEffect(() => {
+    if (!req) return;
+    let vigente = true;
+    consultarRequisitos(f.vehiculo, f.persona)
+      .then((r) => { if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r }); })
+      .catch((e) => { unstable_rethrow(e); if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r: null }); });
+    return () => { vigente = false; };
+  }, [req, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
+  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
   // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
@@ -85,7 +107,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
 
   function elegirConcepto(codigo: string) {
     const c = conceptos.find((x) => x.codigo === codigo);
-    poner({ concepto: codigo, cantidad: "1", importe: "", fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
+    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
   }
 
   function pedirFoco(campo?: string) {
@@ -142,10 +164,20 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       pedirFoco(elige ? "fondo" : undefined);
       return;
     }
+    if (fase === "edicion" && pide) {
+      const falta = !fe.vehiculo && !fe.persona ? { texto: `${REQUISITOS[pide]}: se cobra a un socio, búscalo por placa o nombre.`, campo: "pagador" }
+        : !fe.gestion ? { texto: "No se pudo leer la gestión. Vuelve a consultar.", campo: "gestion" }
+        : yaPago ? { texto: `Este socio ya pagó la gestión ${fe.gestion}.`, campo: "gestion" } : null;
+      if (falta) {
+        dispatch({ t: "falla", falla: falta });
+        pedirFoco(falta.campo);
+        return;
+      }
+    }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     aceptado.current = aceptar;
-    if (!desdePendiente) setF((a) => ({ ...a, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo })); // lo que se envía queda fijo mientras no haya respuesta
+    if (!desdePendiente) setF((a) => ({ ...a, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo, gestion: fe.gestion })); // lo que se envía queda fijo mientras no haya respuesta
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
@@ -268,7 +300,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       return;
     }
     if (clave.current) return; // un envío en curso o un cobro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), LLAVE, usuario, VACIA_INGRESO);
+    const p = leerPendiente(almacenDeSesion(), LLAVE, usuario, VACIA_INGRESO, ["gestion"]);
     if (!p) return;
     clave.current = p.clave;
     aceptado.current = p.aceptado;
@@ -312,7 +344,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   // Ayuda del campo + su error cuando lo hay: el error se anuncia junto al control sin perder la ayuda.
   const desc = (campo: string, ayuda?: string, idErr = "in-err") => [ayuda, err(campo) && idErr].filter(Boolean).join(" ") || undefined;
   const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente.${elige ? " Elige otro fondo de la lista." : " Avisa a Contabilidad."}` : null;
-  const cantidad = concepto && !concepto.libre ? Number(f.cantidad) : 1;
+  const cantidad = concepto && !concepto.libre && !pide ? Number(f.cantidad) : 1;
   const hechoNombre = hecho ? lista.find((r) => r.operacion_id === hecho.operacion_id) : undefined;
 
   return (
@@ -356,7 +388,24 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                   {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}{c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}</option>)}
                 </select>
               </div>
-              {concepto && !libre && (
+              {pide && (
+                <div className="field">
+                  <label htmlFor="in-gestion">Gestión que paga</label>
+                  <select id="in-gestion" name="gestion" className="input" value={gestionSel} disabled={!editable} aria-invalid={err("gestion") ?? (fase === "edicion" && yaPago ? true : undefined)} aria-describedby={desc("gestion", "in-gestion-h")}
+                    onChange={(e) => poner({ gestion: e.target.value })}>
+                    {actual === null ? <option value={gestionSel}>{gestionSel || "…"}</option> : [actual - 1, actual, actual + 1].map((g) => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                  <span id="in-gestion-h" role="status" className={fase === "edicion" && (yaPago || socio === null) ? "hint hint-alerta" : "hint"}>
+                    {fase !== "edicion" ? null : socio === null ? <>No se pudo consultar. <button type="button" className="enlace" onClick={() => setIntento((n) => n + 1)}>Volver a consultar</button></>
+                      : !f.vehiculo && !f.persona ? "Elige al socio para ver si ya la pagó."
+                      : socio === undefined ? "Consultando…"
+                      : yaPago ? `Ya la pagó (${yaPago.recibo ? `recibo ${yaPago.recibo}` : "marcada como pagada antes del sistema"}). No se puede cobrar otra vez.`
+                      : "Todavía no la pagó."}
+                    {fase === "edicion" && debeAnterior && <b className="kdx-linea">{debeAnterior}: sin pagar.</b>}
+                  </span>
+                </div>
+              )}
+              {concepto && !libre && !pide && (
                 <div className="field">
                   <label htmlFor="in-cantidad">Cantidad</label>
                   <input id="in-cantidad" name="cantidad" className="input num" inputMode="numeric" autoComplete="off" maxLength={3} value={f.cantidad} readOnly={!editable} aria-invalid={err("cantidad")}
@@ -388,6 +437,15 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                 </div>
               )}
             </div>
+            {/* La región queda fija para que el lector de pantalla anuncie el aviso cuando aparece. */}
+            <div role="status" className="eg-vivo">
+              {fase === "edicion" && pide === "pro_canaston" && socio?.sin_canaston && <p className="warn-txt">Solo tiene camioneta o volqueta: no recibe Canastón. Se puede cobrar igual.</p>}
+              {fase === "edicion" && req === "multa" && !!socio?.multas && (
+                <p className="warn-txt">
+                  Tiene multas registradas por {formatearBs(aCentavos(socio.multas))}{aux ? ". Si la cobras aquí, la deuda seguirá abierta: su cobro lo registra Contabilidad." : ": cóbralas en Cuentas, o la deuda seguirá abierta."}
+                </p>
+              )}
+            </div>
             {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
 
             <div className="frm-campos">
@@ -404,7 +462,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                 <span id="in-respaldo-h" className="hint">Un número de documento, si hay. El recibo lo emite el sindicato.</span>
               </div>
             </div>
-            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "cantidad" || falla?.campo === "fondo") && <p id="in-err" className="err" role="alert">{falla.texto}</p>}
+            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "cantidad" || falla?.campo === "fondo" || falla?.campo === "gestion") && <p id="in-err" className="err" role="alert">{falla.texto}</p>}
           </form>
 
           <aside className="s-panel panel" aria-label="Cobro">
@@ -432,6 +490,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                   <dl className="lines" aria-label="Resumen del cobro">
                     <dt>Concepto</dt><dd>{concepto?.nombre ?? "—"}</dd>
                     {concepto && !libre && concepto.precio !== null && <><dt>Precio</dt><dd className="num">{formatearBs(concepto.precio)}{cantidad > 1 ? ` × ${cantidad}` : ""}</dd></>}
+                    {pide && <><dt>Gestión</dt><dd className="num">{gestionSel || "—"}</dd></>}
                   </dl>
                 </div>
                 <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : formatearBs(importe)}</span></div>
