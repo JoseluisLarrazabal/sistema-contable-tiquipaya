@@ -4,7 +4,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Actualizado el 23-dic-2026 de madrugada. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Actualizado el 23-dic-2026 por la mañana. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
@@ -23,6 +23,8 @@ Actualizado el 23-dic-2026 de madrugada. Con este archivo, los planes que enlaza
    - Todo lo que mandó el CEO ese día: [`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md), con la boleta de pago, el finiquito y la impresora térmica al final.
 2. Seis cajas (SIS-177): hechas. Siguen el **programa de carga con seis cajas**, la **deuda de hojas** (SIS-178, antes del 31-dic), los PR #64 y #57 de Anett, el **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147).
 3. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El profesional externo del lineamiento V1.1 es QUIVO, el mismo superadministrador (CTO, 22-dic).
+
+**Capacitación de la contadora (23-dic, pedida por el CTO).** Guía paso a paso en [`entrega/capacitacion/guia-contadora.html`](entrega/capacitacion/guia-contadora.html): 30 pasos con capturas de la base ficticia. Es un solo archivo, se abre en cualquier navegador. El sistema de práctica se maneja con [`practica.sh`](entrega/capacitacion/practica.sh): `encender`, `reiniciar` (vuelve a los datos del principio, unos 20 segundos), `estado` y `apagar`. Corre en el equipo del CTO, en el worktree `capacitacion` (proyecto `smtt-practica`, puertos 5482x en un `supabase/config.jsonc` que **no se versiona**). Desde otra computadora de la red se entra por `https://<ip>:3443` con certificado propio, porque la sesión no se guarda por http fuera del mismo equipo. Al terminar la capacitación: `practica.sh apagar`, borrar los volúmenes `smtt-practica` y quitar el worktree. Las capturas envejecen: rehacerlas si cambia una pantalla.
 
 Respuestas de la contadora del 22-dic por la tarde y revisión de los PR de Anett: [`fuentes/respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md).
 
