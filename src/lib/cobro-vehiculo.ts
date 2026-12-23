@@ -22,6 +22,7 @@ export type DatosCobro = {
   atrasadas: { precio: number | null; motivo: string | null } | null; // solo hoja de ruta: la tarifa de las semanas ya transcurridas
   anual: Anual | null; // solo volqueta
   autorizacion: Autorizacion | null;
+  baja: boolean; titular: string | null; // a la fecha del cobro: con el talonario, la del recibo
 };
 // Contabilidad lo deja seguir comprando aunque deba gestiones anteriores. gestion: la que se está cobrando ahora.
 export type Autorizacion = { motivo: string; desde: string; gestion: number };
@@ -37,7 +38,10 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   const n = j.nivelacion as NivelacionBs | undefined | null;
   const a = j.atrasadas as { precio: Bs; motivo: string | null } | undefined | null;
   const an = j.anual as { debidas: (Omit<AnualDebida, "precio"> & { precio: Bs })[]; pagadas: Anual["pagadas"] } | undefined | null;
+  const v = j.vehiculo as { baja?: boolean; titular?: string | null } | undefined;
   return {
+    baja: v?.baja ?? false,
+    titular: v?.titular ?? null,
     cobra: (j.cobra as Cobra | null) ?? null,
     concepto: (j.concepto as DatosCobro["concepto"]) ?? null,
     precio: cent(j.precio as Bs),

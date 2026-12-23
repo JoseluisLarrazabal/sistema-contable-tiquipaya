@@ -10,6 +10,12 @@ const niv = (o: Record<string, unknown>) => {
 // La semana de hoy (52 de 2026) y la siguiente (1 de 2027), como las devuelve el servidor.
 const s52 = { lunes: "2026-12-21", gestion: 2026, semana: 52, actual: true, recibo: null, pagada_el: null };
 const s1 = { lunes: "2026-12-28", gestion: 2027, semana: 1, actual: false, recibo: null, pagada_el: null };
+test("la baja y el titular son los que devuelve la base", () => {
+  const d = leerDatosCobro({ vehiculo: { baja: true, titular: "Juan Ficticio" } });
+  assert.deepEqual([d.baja, d.titular], [true, "Juan Ficticio"]);
+  assert.deepEqual([leerDatosCobro({}).baja, leerDatosCobro({}).titular], [false, null]);
+});
+
 const datos = (o: Record<string, unknown> = {}) => leerDatosCobro({ cobra: "hoja", concepto: { codigo: "HOJA", nombre: "Hoja" }, precio: "90.00", motivo: null, semanas: [s52, s1], nivelacion: niv({}), ...o });
 
 test("los importes del servidor quedan en centavos", () => {

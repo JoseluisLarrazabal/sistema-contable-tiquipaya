@@ -236,6 +236,10 @@ begin
     end if;
     return v_res;
   end if;
+  if exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ops)
+             and (not o.contingencia or (o.numero_externo, o.fecha, o.cobrado_por) is distinct from (v_num, p_fecha, p_usuario))) then
+    raise exception 'la clave ya se usó con otros datos' using errcode = 'P0001'; -- otro envío con la misma clave se confirmó mientras este esperaba
+  end if;
   -- Un ajuste de arqueo posterior se calculó sin este papel: su sobrante es este mismo dinero, y quedaría dos veces en la caja.
   select app.recibo_texto(j.serie, j.numero) into v_ref
   from app.operacion o join app.operacion j on j.org_id = o.org_id and j.caja_id = o.caja_id and j.origen = 'arqueo_ajuste' and j.revierte_a is null and j.fecha >= p_fecha

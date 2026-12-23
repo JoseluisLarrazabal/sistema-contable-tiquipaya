@@ -25,7 +25,7 @@ Si se cae internet o el sistema, la ventanilla cobra con un talonario impreso y 
 - **El día tiene que estar abierto.** Con el precierre o el cierre hecho, no entra. Si hubo corte, primero se registran los papeles y después se cierra.
 - Un recibo del talonario es un solo cobro: las hojas de un vehículo con su ahorro, o un ingreso, o una venta. Si en el papel se juntan dos cosas distintas, la segunda no entra con el mismo número. Al usar el talonario, un papel por cobro.
 - Los egresos no entran por aquí: se registran cuando vuelve el sistema, con la fecha de ese día.
-- **Primero los papeles, después el arqueo.** El dinero del papel ya está en el cajón: si la caja se contó antes de registrarlo, ese conteo deja de valer y hay que contar de nuevo. Si además ya se autorizó un ajuste con ese conteo, hay que anular el ajuste antes de registrar el papel.
+- **Primero los papeles, después el arqueo.** El dinero del papel ya está en el cajón: si la caja se contó antes de registrarlo, ese conteo deja de valer y hay que contar de nuevo. Si además ya se autorizó un ajuste con ese conteo, hay que anular el ajuste antes de registrar el papel. Pasa también con un ajuste hecho por la mañana y un papel de esa tarde.
 - La caja es la que quien cobró tiene asignada **hoy**. La pantalla la muestra antes de registrar. Si se la cambiaron después del corte, se le vuelve a asignar la anterior mientras se pasan los papeles.
 - El titular, la baja, los precios y la tasa del dólar son los de la fecha del recibo. La existencia de material es la de ahora.
 - Las listas «Últimos cobros» y «de hoy» de esas pantallas siguen siendo las de hoy; lo registrado se ve en Contingencia y en la caja de la fecha.
