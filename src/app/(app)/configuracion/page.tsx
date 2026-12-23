@@ -64,6 +64,9 @@ async function Lista() {
       <p><Link href="/configuracion/feriados" className="cfg-rev">Feriados: cuando el banco no atiende</Link></p>
       <h2 className="sec">Cuentas por cobrar y por pagar</h2>
       <p><Link href="/configuracion/deudas" className="cfg-rev">Cuentas de deudas y sus cobros y pagos</Link></p>
+      <h2 className="sec">Activos fijos</h2>
+      <p className="hint">La vida útil de cada categoría se define aquí: la confirma la contadora. Los terrenos no se deprecian.</p>
+      <p><Link href="/configuracion/activos" className="cfg-rev">Categorías y vida útil de los activos</Link></p>
       <h2 className="sec">Impresión</h2>
       <p className="hint">Al cobrar se imprime siempre el recibo. La hoja de ruta va aparte, sobre su formulario.</p>
       {edita ? (

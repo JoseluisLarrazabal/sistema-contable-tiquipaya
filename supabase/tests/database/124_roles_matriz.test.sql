@@ -21,14 +21,14 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
   ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave obligacion_por_clave recibos_anulables traspaso_por_clave'),
   ('consulta', 'ADM', 'listar_usuarios'),
-  ('consulta', 'ADM CON VEN FIS', 'inventario_movimientos materiales'),
+  ('consulta', 'ADM CON VEN FIS', 'activo_categorias activos_fijos inventario_movimientos materiales'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
   ('cambio', 'ADM CON AUX', 'vender'),
   ('cambio', 'ADM CON', 'anular_existencia_inicial cargar_existencia_inicial comprar_articulos'),
   ('cambio', 'CON', 'crear_articulo'),
   ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
      cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
-     dar_baja_afiliacion dar_baja_vehiculo desactivar_plan desmarcar_cuenta_deuda fijar_uso_concepto guardar_caja guardar_centro_costo guardar_concepto
+     dar_baja_activo dar_baja_afiliacion dar_baja_vehiculo desactivar_plan desmarcar_cuenta_deuda fijar_uso_concepto guardar_activo guardar_activo_categoria guardar_caja guardar_centro_costo guardar_concepto
      guardar_cuenta guardar_cuenta_bancaria guardar_linea guardar_persona guardar_regla guardar_regla_simple guardar_tipo_cambio guardar_vehiculo
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
      registrar_vehiculo transferir_vehiculo'),
