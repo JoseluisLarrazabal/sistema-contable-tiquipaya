@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agruparReglas, cobradoresDe, cuentaProgramada, problemaDeCuenta, rolesDeCobradores, diferencia, precioEn, reglaEn, reglaModelo, exigirReparto, faltas, leerReparto, reglaVigente, traducir, USOS, type Concepto, type LineaRegla } from "./conceptos.ts";
+import { agruparReglas, cobradoresDe, cuentaProgramada, problemaDeCuenta, rolesDeCobradores, diferencia, precioEn, reglaEn, exigirReparto, faltas, leerReparto, reglaVigente, traducir, USOS, type Concepto, type LineaRegla } from "./conceptos.ts";
 import { Invalida } from "./socios-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
@@ -67,9 +67,6 @@ test("precioEn y reglaEn: lo que rige en la fecha elegida, no el de hoy", () => 
   assert.equal(reglaEn(rs, "ingreso_libre", "2027-06-16")?.id, "a");
   assert.equal(reglaEn(rs, "ingreso_libre", "2028-02-01")?.id, "b");
   assert.equal(reglaEn(rs, "ingreso_libre", "2026-01-01"), undefined);
-  // para el precio de una gestión pasada la primera regla sirve de modelo (pide su reparto)
-  assert.equal(reglaModelo(rs, "ingreso_libre", "2026-01-01")?.id, "a");
-  assert.equal(reglaModelo(rs, "ingreso_libre", "2028-02-01")?.id, "b");
 });
 
 test("usos: la serie que numera cada uno", () => {

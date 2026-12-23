@@ -243,7 +243,7 @@ select lives_ok(format($$select pg_temp.cobro(%L, %L, array[%L]::date[], null, 9
 select is((select count(*)::int from app.operacion where grupo_id = pg_temp.k(1)), 1, 'una operación registrada');
 select is(pg_temp.nasientos(pg_temp.hoja(pg_temp.k(1))), 0, 'sin asiento: pendiente');
 select is(pg_temp.motivo(pg_temp.hoja(pg_temp.k(1))),
-  'el reparto por fondo suma Bs 84.00 por unidad y el precio cobrado es Bs 90.00: corrige el reparto del precio del 01/01/2025 (Conceptos y tarifas, con el mismo importe y la misma fecha)',
+  'el reparto por fondo suma Bs 84.00 por unidad y el precio cobrado es Bs 90.00: crea una versión de la regla con el reparto nuevo',
   'el motivo lo entiende una contadora');
 select is((select count(*)::int from app.kardex_hoja where vehiculo_id = (select v from ids where k = 'v1') and anulada_por is null), 1, 'y la semana queda cobrada');
 select is(pg_temp.saldo_fondo('ADM'), 0::numeric, 'ningún fondo recibió nada del asiento que no se generó');
@@ -310,7 +310,7 @@ select public.guardar_regla('CANT2', 'entrada', null, '2025-01-01', '[{"lado":"d
 select lives_ok($$select pg_temp.ro('cant2', '{"sentido":"entrada","caja":"ING","lineas":[{"concepto":"CANT2","cantidad":2}]}')$$, 'el cobro se registra (tarifa 95, 2 unidades: 190)');
 select is(pg_temp.nasientos(pg_temp.id('cant2')), 0, 'cantidad 2 con importe 190: no se reescala, queda pendiente');
 select is(pg_temp.motivo(pg_temp.id('cant2')),
-  'el reparto por fondo suma Bs 100.00 por unidad y el precio cobrado es Bs 95.00: corrige el reparto del precio del 01/01/2025 (Conceptos y tarifas, con el mismo importe y la misma fecha)', 'motivo por unidad');
+  'el reparto por fondo suma Bs 100.00 por unidad y el precio cobrado es Bs 95.00: crea una versión de la regla con el reparto nuevo', 'motivo por unidad');
 -- Se reemplaza la regla (misma fecha, sin uso) por el reparto de Bs 95 y se contabiliza: 190 = 2 × 95.
 select public.guardar_regla('CANT2', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":55},{"fondo":"FAS","importe":40}]}]');

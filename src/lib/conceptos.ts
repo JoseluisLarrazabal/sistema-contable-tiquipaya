@@ -7,7 +7,7 @@ export type Concepto = {
   id: string; codigo: string; nombre: string; naturaleza: string; serie: string; fondo: string | null; exige_persona: boolean; activo: boolean;
   importe_libre: boolean; roles_habilitados: string[]; precio_vigente: number | null; tiene_regla: boolean | null; uso: string | null; precio_estable: boolean;
 };
-export type Tarifa = { id: string; concepto: string; vigente_desde: string; precio: number; vigente: boolean };
+export type Tarifa = { id: string; concepto: string; vigente_desde: string; precio: number; vigente: boolean; reparto: Reparto[] | null };
 export type Reparto = { fondo: string; importe: number };
 export type LineaRegla = {
   regla_id: string; concepto: string; sentido: "entrada" | "salida"; moneda: string | null; vigente_desde: string; vigente: boolean; n: number;
@@ -94,13 +94,6 @@ export function reglaEn(reglas: Regla[], naturaleza: string, fecha: string): Reg
   const s = sentidoDe(naturaleza);
   const c = reglas.filter((r) => r.sentido === s && (r.moneda === null || r.moneda === "BOB") && r.desde <= fecha).sort((a, b) => b.desde.localeCompare(a.desde));
   return c.find((r) => r.moneda === "BOB") ?? c[0];
-}
-
-// Sin regla todavía a esa fecha, la base toma la primera como modelo y pide su reparto.
-export function reglaModelo(reglas: Regla[], naturaleza: string, fecha: string): Regla | undefined {
-  const s = sentidoDe(naturaleza);
-  return reglaEn(reglas, naturaleza, fecha) ?? reglas.filter((r) => r.sentido === s && (r.moneda === null || r.moneda === "BOB"))
-    .sort((a, b) => a.desde.localeCompare(b.desde) || Number(b.moneda === "BOB") - Number(a.moneda === "BOB"))[0];
 }
 
 // Una versión posterior de la regla con otra cuenta: en su fecha la cuenta que se guarde hoy se deshace. La primera por fecha (como la base).

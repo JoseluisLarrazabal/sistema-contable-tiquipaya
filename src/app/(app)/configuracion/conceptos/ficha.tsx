@@ -121,14 +121,15 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           {rol === "CON" ? (
             <FormPrecio
               accion={guardarPrecio} concepto={c.codigo} naturaleza={c.naturaleza} hoy={hoy} precioInicial={c.precio_vigente !== null ? String(c.precio_vigente).replace(".", ",") : ""}
-              fondos={fondosOp} reglas={versiones} pideConfirmar={c.precio_estable && precios.length > 0}
+              fondos={fondosOp} reglas={versiones} precios={precios} pideConfirmar={c.precio_estable && precios.length > 0}
             />
           ) : <p className="hint">Solo Contabilidad cambia los precios. Aquí puedes verlos.</p>}
           {precios.length > 0 && (
             <Tabla etiqueta="Historial de precios">
-              <thead><tr><th>Rige desde</th><th>Precio</th><th>Estado</th></tr></thead>
+              <thead><tr><th>Rige desde</th><th>Precio</th><th>Reparto guardado</th><th>Estado</th></tr></thead>
               <tbody>{precios.map((t) => (
                 <tr key={t.id}><td>{formatearFecha(t.vigente_desde)}</td><td>{bs(t.precio)}</td>
+                  <td>{t.reparto?.map((x) => `${x.fondo} ${bs(x.importe)}`).join(" · ") ?? "—"}</td>
                   <td>{t.vigente ? "Rige hoy" : t.vigente_desde > hoy ? "Programado" : "Anterior"}</td></tr>
               ))}</tbody>
             </Tabla>
