@@ -573,6 +573,9 @@ where o.nombre = 'SMTT (desarrollo)'
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","role":"authenticated"}', true);
     perform public.registrar_ahorro('demo-ahorro-0004', jsonb_build_object('moneda', 'BOB', 'importe', 15,
       'persona_id', v_j ->> 'DEMO-06'));
+    -- Campaña de devolución abierta, para practicarla con la secretaria.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    perform public.guardar_campana_ahorro(v_hoy, v_hoy + 14, 'Comunicado 1 (ficticio)');
     reset role;
   end if;
 end $$;

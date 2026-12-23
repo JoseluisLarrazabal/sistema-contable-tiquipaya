@@ -1,0 +1,46 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { Campo } from "@/components/campo";
+import { FormAccion } from "@/components/form-accion";
+import { escribe, LECTURA } from "@/lib/menu";
+import { exigirRol } from "@/lib/sesion";
+import { crearCliente } from "@/lib/supabase/server";
+import { guardarCampana } from "./acciones";
+import { Devoluciones, type Datos } from "./devoluciones";
+
+export const metadata = { title: "Devolución de ahorros" };
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <Pantalla />
+    </Suspense>
+  );
+}
+
+async function Pantalla() {
+  const ctx = await exigirRol("SEC", ...LECTURA);
+  const { data, error } = await (await crearCliente()).rpc("devolucion_ahorros");
+  if (error) console.error(`devolucion_ahorros: ${error.code} ${error.message}`);
+  // La pantalla se monta aunque la lectura falle: así no se pierde la clave de una devolución sin respuesta.
+  const datos = error ? null : (data as Datos);
+  const c = datos?.campana;
+  return (
+    <section className="view soc" aria-labelledby="titulo">
+      <p><Link href="/ahorros">Ahorros</Link></p>
+      <h1 id="titulo" className="h1-soc">Devolución de ahorros</h1>
+      <Devoluciones usuario={ctx.userId} rol={ctx.rol} datos={datos} />
+      {datos && escribe(ctx.rol) && (
+        <details className="acc">
+          <summary>Fechas de la campaña</summary>
+          <p className="hint">Las que fija la dirigencia en su comunicado. Es una campaña por año: si cambian, guárdalas de nuevo. Dura como mucho 60 días.</p>
+          <FormAccion key={`${c?.desde}|${c?.hasta}|${c?.comunicado}`} accion={guardarCampana} boton="Guardar las fechas">
+            <Campo id="ca-desde" name="desde" type="date" etiqueta="Primer día" required defaultValue={c?.desde} />
+            <Campo id="ca-hasta" name="hasta" type="date" etiqueta="Último día" required defaultValue={c?.hasta} />
+            <Campo id="ca-com" name="comunicado" etiqueta="Comunicado" required maxLength={200} defaultValue={c?.comunicado} ayuda="Número o fecha del comunicado. Sale en cada recibo." />
+          </FormAccion>
+        </details>
+      )}
+    </section>
+  );
+}

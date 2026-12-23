@@ -113,7 +113,7 @@ function Movimientos({ filas, movs }: { filas: FilaGeneral[]; movs: Awaited<Retu
               {movs.map((m) => (
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                   <td>{formatearFecha(m.fecha)}</td>
-                  <td>{m.serie} {String(m.numero).padStart(6, "0")}</td>
+                  <td>{m.serie} {String(m.numero).padStart(6, "0")}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}</td>
                   <td className="num">{dinero(m.importe, m.moneda)}</td>
                   <td>{m.anulado ? "Anulado" : "Vigente"}</td>
                 </tr>
