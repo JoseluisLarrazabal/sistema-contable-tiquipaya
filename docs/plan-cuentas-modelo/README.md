@@ -46,6 +46,6 @@ No verificado: asientos completos con este plan (QA-05) y la aprobación de la c
 ## Observaciones de los asientos guía (SIS-140)
 
 - Los ejemplos no traen código en varias cuentas de caja/banco: «Caja real» se resolvió como `1110101`, «banco real» como `1110301`, la caja de ahorro como `1110105` y el faltante de stock con `1130106` (el documento dice `1.1.3.01.xx`). Están anotados en `control`.
-- Tres cuentas usadas por los ejemplos están **inactivas** en la V1.1: `1120103` (nivelaciones CxC), `1110102` (caja chica Administración) y `6110105` (indemnizaciones). Existen en el plan; hay que activarlas o validar la alternativa antes de usarlas.
+- Dos cuentas usadas por los ejemplos están **inactivas** en la V1.1: `1110102` (caja chica Administración) y `6110105` (indemnizaciones). Existen en el plan; hay que activarlas o validar la alternativa antes de usarlas. `1120103` (nivelaciones reconocidas) y `1120104` (frecuencias anuales reconocidas) se activaron para la deuda de hojas (KAR-08, `docs/plan-deuda-hojas.md`).
 - Los ajustes por moneda extranjera de la pág. 24 muestran el importe en Bs pero usan cuentas en USD (`1110104`, `1120102`, `2120105`). Se puso `BOB` en `moneda` y se anotó la partida en USD en `control`.
 - Se aplicaron los seis cambios de código de la V1.1: `2120105` (préstamo M/E; V1.0 `2120102`) y `2120203` (intereses por pagar; V1.0 `2120201`).
