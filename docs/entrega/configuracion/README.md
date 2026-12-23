@@ -8,7 +8,7 @@ Lo que el sistema necesita para empezar a cobrar. El plan de cuentas está apart
 | [`catalogos.csv`](catalogos.csv) | Gestiones, fondos, series, bancos, cajas, líneas, feriados de 2027 y cuentas de deudas |
 | [`articulos.csv`](articulos.csv) | Los materiales que se venden (letreros, panters, logos, libreta, adhesivos): precio, fondo y cuentas. Se crean con existencia cero |
 
-Las series empiezan cada año en cero y los precios rigen desde el 1-ene-2026.
+Las series empiezan cada año en cero. Los precios de `conceptos.csv` rigen desde el 1-ene-2026; el precio de un artículo rige desde el día en que se carga.
 
 ## Cómo revisarlos (contadora)
 
@@ -18,7 +18,7 @@ Las series empiezan cada año en cero y los precios rigen desde el 1-ene-2026.
    - `no se carga`: a propósito (repetido, traspaso o deuda que tiene su propia pantalla). La columna **falta** dice por qué. No hay nada que responder.
 2. Para resolver una fila: completar lo que falta, poner `listo` y borrar la columna **falta**.
 3. La columna **si_no_responde** dice cómo se cargaría la fila si el precio no llega a tiempo. El programa **no la aplica**: se decide el 26-dic y se escribe a mano en la fila (para «importe libre»: `precio` = `libre`, `quien_cobra` = `Solo Contabilidad`, estado `listo`).
-4. Guardar como **CSV UTF-8**. El número de una cuenta bancaria se escribe como texto, para que Excel no lo convierta en `1,23E+12`.
+4. Guardar como **CSV UTF-8**. El número de una cuenta bancaria **no va en el repositorio** (ver abajo) y se escribe como texto, para que Excel no lo convierta en `1,23E+12`.
 
 Cómo se escriben las columnas de `conceptos.csv`:
 
@@ -32,7 +32,7 @@ Cómo se escriben las columnas de `conceptos.csv`:
 | pide_persona, precio_estable | `si` o `no`. En egresos, persona registrada solo en pagos a personas; en los demás basta el beneficiario escrito |
 | cuenta | En el traspaso, la de diferencia de cambio; en los dos conceptos de deudas, `ganancia + pérdida` |
 
-No están en la lista, a propósito: 10008, 10030, 10031, 10032 y 10036 (repiten a otro); 10040 y 10050 son los dos adhesivos y van en `articulos.csv`.
+No están en la lista, a propósito: 10008, 10030, 10031, 10032 y 10036 (repiten a otro); 10040 y 10050 (los dos adhesivos) y 10018 (llantas) van en `articulos.csv`.
 
 Las cantidades en existencia y su costo no van en estos archivos: se cargan en la pantalla de existencia inicial.
 
@@ -53,8 +53,17 @@ pnpm cargar:configuracion --aplicar    # escribe
 En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la línea `Proyecto:` sea el que se quiere.
 
 - Se puede repetir: lo que ya está igual se salta.
+- Los precios y repartos que se cambien después en pantalla no lo detienen: compara lo que rige desde la fecha `desde` (en un artículo, su primer precio).
 - Si algo ya existe **con otro valor**, no escribe nada y dice qué es. No pisa lo cargado ni lo cambiado en pantalla.
 - Si la base rechaza un paso, se detiene y dice qué quedó cargado.
 - Después de cargar, resolver filas `por validar` y volver a correr carga solo lo nuevo.
 - Lo que no hace: usuarios, socios, vehículos, saldos ni deudas. Las cuentas de faltante y sobrante del arqueo no se cargan: el sistema ya usa `6410101` y `4310103` del plan.
-- Sin nombre y número de cuenta del banco no hay pase al cierre: completar la fila «banco» y volver a correr, o hacerlo en Configuración.
+- Sin nombre y número de cuenta del banco no hay pase al cierre. Se cargan por pantalla (Configuración → Cajas), o con una copia de la carpeta **fuera del repositorio**:
+
+  ```bash
+  cp -r docs/entrega/configuracion ~/carga-smtt      # completar ahí las filas «banco» y ponerlas «listo»
+  CARGA_CARPETA=~/carga-smtt pnpm cargar:configuracion
+  ```
+
+  Antes de aplicar, cotejar con el extracto cada número que muestra la revisión. Borrar la copia al terminar.
+- **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Solo activa: una cuenta que el archivo tiene inactiva y la base activa se deja como está. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.

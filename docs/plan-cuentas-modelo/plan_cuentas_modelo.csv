@@ -14,7 +14,7 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 11103,Bancos y cooperativas,deudora,activo,false,false,BOB,,111,4,true
 1110301,Bancos y cooperativas M/N,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
 1110302,Bancos y cooperativas M/E,deudora,activo,true,false,USD,Disponibilidades,11103,5,false
-1110303,Fondos bancarios de ahorro separados,deudora,activo,true,false,BOB,Disponibilidades,11103,5,false
+1110303,Fondos bancarios de ahorro separados,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
 11105,Transferencias monetarias,deudora,activo,false,false,BOB,,111,4,true
 1110501,Efectivo y depósitos en tránsito,deudora,activo,true,false,BOB,Disponibilidades,11105,5,true
 1110502,Transferencias entre bancos en tránsito,deudora,activo,true,false,BOB,Disponibilidades,11105,5,false

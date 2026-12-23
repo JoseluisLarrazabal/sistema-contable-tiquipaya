@@ -39,7 +39,7 @@ Las dos quedan inactivas, como sus pasivos.
 
 `1110105` Caja de ahorros de socios M/N pasa de condicional a base. La condición era que existiera una caja física separada, y existe: el ahorro tiene su propia caja, su recibo y su arqueo.
 
-`6410101` Faltantes de caja reconocidos y `4310103` Sobrantes de arqueo/inventario reconocidos pasan a activas (21-dic): son las cuentas por defecto del ajuste de arqueo del cierre del día y así funcionan sin un paso manual. `1110303` sigue inactiva.
+`6410101` Faltantes de caja reconocidos y `4310103` Sobrantes de arqueo/inventario reconocidos pasan a activas (21-dic): son las cuentas por defecto del ajuste de arqueo del cierre del día y así funcionan sin un paso manual. `1110303` Fondos bancarios de ahorro separados pasa a activa (23-dic): el CEO pidió un banco de ahorros aparte.
 
 ### 4. Datos que la V1.0 no traía y el sistema necesita
 

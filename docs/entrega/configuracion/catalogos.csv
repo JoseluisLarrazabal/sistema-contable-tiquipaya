@@ -15,8 +15,8 @@ serie;EG;Egresos;0;;;;;;;listo;;
 serie;IN;Otros ingresos;0;;;;;;;listo;;
 serie;TR;Traspasos;0;;;;;;;listo;;
 serie;RC;Cobros de deudas y préstamos;0;;;;;;;listo;;
-banco;BANCO;Banco general;;1110301;BOB;;;;;por validar;Nombre del banco y número de cuenta;
-banco;BANCO-AH;Banco de ahorros;;1110303;BOB;;;;;por validar;Nombre del banco y número de cuenta. Además hay que activar la cuenta 1110303 en el plan;
+banco;BANCO;Banco general;;1110301;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
+banco;BANCO-AH;Banco de ahorros;;1110303;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
 caja;ING;Caja de ingresos Bs;ingresos;1110101;BOB;;;BANCO;;listo;;
 caja;AHO;Caja de ahorro Bs;ahorro;1110105;BOB;;;;;listo;;El ahorro se lleva al banco a mano (CEO 22-dic)
 caja;ING-AUX;Caja de ingresos de la auxiliar;ingresos;;BOB;;;;;por validar;El sistema aún admite una caja por tipo (llega en otra entrega) y falta su cuenta en el plan;
@@ -59,6 +59,7 @@ cuenta_deuda;1120203;;cobrar;;;;;;;listo;;
 cuenta_deuda;1120301;;cobrar;;;;;;;listo;;
 cuenta_deuda;1120302;;cobrar;;;;;;;listo;;
 cuenta_deuda;1120303;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120601;;cobrar;;;;;;;por validar;¿Hay préstamos a instituciones? La cuenta está inactiva en el plan;
 cuenta_deuda;1120602;;cobrar;;;;;;;listo;;
 cuenta_deuda;1120603;;cobrar;;;;;;;por validar;La cuenta está inactiva en el plan: ¿se activa?;
 cuenta_deuda;2110101;;pagar;;;;;;;listo;;
