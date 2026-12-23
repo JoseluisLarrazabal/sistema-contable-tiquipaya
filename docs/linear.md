@@ -213,6 +213,12 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | CXC-04 y CXP-03 (SIS-61, SIS-63) | Antigüedad de deudas y vencimientos, un PR | 27-dic | `20270114…` / 130 |
 | CXC-03 (SIS-60) | Enlaces entre deuda, socio, vehículo y asiento | 28-dic | ninguna |
 | QA-09 (SIS-188) | Prueba automática con los asientos guía | 28-dic | ninguna / 131 |
+| ACT-01 (SIS-91) | Registro de activos fijos, sin depreciación ni asiento | 26-dic | `20270115…` / 132 |
+| BAN-02 (SIS-75) | Movimientos del extracto bancario, sin conciliar | 26-dic | `20270116…` / 133 |
+| SOC-01 y SOC-02 (SIS-65, SIS-66) | Ficha económica del socio, un PR. Después de AHO-02 y CXC-03 | 26-dic | `20270117…` / 134 |
+| PLA-01 (SIS-88) | Trabajadores, conceptos y parámetros de planilla, sin cálculo | 26-dic | `20270118…` / 135 |
+
+Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Siguiente migración libre: `20270119…`; prueba: 136.
 
 La siguiente migración libre para el resto es `20270115…`. EXT-01 (SIS-83) pasó al equipo técnico.
 
