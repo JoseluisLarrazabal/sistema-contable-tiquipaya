@@ -70,7 +70,7 @@ select is_empty($$select k.tabla from app.bitacora_catalogo() k where not exists
 select is_empty($$select tabla from app.bitacora_catalogo() where modulo is null or nombre is null or cardinality(registro) = 0 or modulo = '' or nombre = ''$$, 'cada entrada con módulo, nombre y cómo identificar el registro');
 select is_empty($$select k.tabla, r from app.bitacora_catalogo() k cross join unnest(k.registro) r
   where not exists (select 1 from information_schema.columns c where c.table_schema = 'app' and c.table_name = k.tabla and c.column_name = r)$$, 'las columnas que identifican el registro existen');
-select is((select count(distinct modulo)::int from app.bitacora_catalogo()), 9, 'nueve módulos');
+select is((select count(distinct modulo)::int from app.bitacora_catalogo()), 10, 'diez módulos');
 select ok((select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.bitacora(text, uuid, date, date, bigint, int)', 'public.bitacora_opciones()']) f),
   'las dos consultas: solo authenticated');
 select is_empty($$select f from unnest(array['app.bitacora_catalogo()', 'app.bitacora_campo(text)', 'app.bitacora_texto(text)', 'app.bitacora_nombre(uuid, text, text)',
@@ -123,10 +123,10 @@ select is(pg_temp.ids_de(public.bitacora('Sindicato y usuarios', null, null, nul
   (select ids from directo_adm_mod), 'y el ADM con el mismo filtro ve los roles también');
 
 -- ============================================================ opciones de los filtros
-select is(public.bitacora_opciones() -> 'modulos', '["Cajas y recibos", "Conceptos y tarifas", "Contabilidad", "Cuentas por cobrar y por pagar", "Gestiones y calendario", "Inventario", "Plan de cuentas y fondos", "Sindicato y usuarios", "Socios y vehículos"]'::jsonb,
+select is(public.bitacora_opciones() -> 'modulos', '["Bancos", "Cajas y recibos", "Conceptos y tarifas", "Contabilidad", "Cuentas por cobrar y por pagar", "Gestiones y calendario", "Inventario", "Plan de cuentas y fondos", "Sindicato y usuarios", "Socios y vehículos"]'::jsonb,
   'ADM: los módulos, ordenados');
 select pg_temp.con();
-select is(jsonb_array_length(public.bitacora_opciones() -> 'modulos'), 9, 'CON: los mismos módulos (en todos queda algo que ver)');
+select is(jsonb_array_length(public.bitacora_opciones() -> 'modulos'), 10, 'CON: los mismos módulos (en todos queda algo que ver)');
 select ok(not exists (select 1 from jsonb_array_elements(public.bitacora_opciones() -> 'usuarios') u where u ->> 'nombre' = 'nuevo-a@test.local'), 'CON: usuarios con cambios que puede ver (el nuevo solo aparece en roles)');
 select pg_temp.adm();
 select ok(exists (select 1 from jsonb_array_elements(public.bitacora_opciones() -> 'usuarios') u where u ->> 'nombre' = 'adm-a@test.local'), 'ADM: aparece en los usuarios');
