@@ -36,9 +36,9 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
   const sinBanco = (cobertura ?? []).filter((c) => !c.banco_configurado).map((c) => nombreMoneda(c.moneda));
 
   return (
-    <section className="view" aria-labelledby="titulo">
+    <section className="view soc" aria-labelledby="titulo">
       <p><Link href="/ahorros">Ahorros</Link></p>
-      <h1 id="titulo" className="h1-caja">Consulta de ahorros</h1>
+      <h1 id="titulo" className="h1-soc">Consulta de ahorros</h1>
 
       {(!general || !cobertura) && (
         <p className="eg-aviso" role="alert">No se pudieron leer los ahorros. <Link href="/ahorros/consulta" className="enlace">Reintentar</Link></p>
@@ -87,7 +87,7 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
                 {general.length === 0 && <tr><td colSpan={3} className="vacio">Todavía no hay ahorros.</td></tr>}
               </tbody>
               <tfoot>
-                {[...totales].map(([m, t]) => <tr key={m}><th scope="row" colSpan={2}>Total en {nombreMoneda(m)}</th><td className="num">{monto(t, m)}</td></tr>)}
+                {[...totales].map(([m, t]) => <tr key={m} className="rep-total"><th scope="row" colSpan={2}>Total en {nombreMoneda(m)}</th><td className="num">{monto(t, m)}</td></tr>)}
               </tfoot>
             </table>
           </div>
