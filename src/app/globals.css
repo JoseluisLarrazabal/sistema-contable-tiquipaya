@@ -338,6 +338,27 @@ select.input { appearance: auto; }
 #eg-falla .enlace, #in-falla .enlace { white-space: nowrap; }
 .hint-alerta { color: var(--color-danger); font-weight: 600; }
 .eg-dup > span { flex-basis: 100%; }
+/* venta y compra de materiales: una tabla con un campo por fila */
+.ven-form { display: contents; } /* el formulario reparte sus dos mitades en la rejilla .eg */
+.ven-tbl td { height: 56px; }
+.ven-tbl td.ven-nom { white-space: normal; font-weight: 600; }
+.ven-tbl .input { width: 88px; text-align: right; }
+.ven-tbl .input:disabled { background: var(--color-sunken); border-color: var(--color-rule); }
+.inv-cab { flex-wrap: wrap; }
+.inv-cab .soc-alta { align-items: center; }
+.inv-cab .enlace { display: inline-flex; align-items: center; min-height: 44px; }
+.inv-respaldo { display: block; white-space: normal; overflow-wrap: anywhere; }
+.inv-tbl td:first-child { white-space: normal; }
+.inv-linea { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px 12px; align-items: end; }
+.inv-linea .btn { min-height: 44px; }
+@media (max-width: 760px) {
+  .ven-tbl th, .ven-tbl td { padding-inline: 6px; }
+  .ven-tbl .input { width: 68px; padding-inline: 8px; }
+  .inv-tbl th, .inv-tbl td { padding-inline: 6px; }
+  .inv-tbl th:last-child, .inv-tbl td:last-child { display: none; } /* la cuenta no cabe; está en el alta y en el plan */
+  .inv-linea { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--color-rule); }
+  .inv-linea > :first-child { grid-column: 1 / -1; }
+}
 @media (max-width: 1180px) { .eg { grid-template-areas: "form panel" "lista lista"; } } /* con poco ancho la lista de hoy ocupa todo el ancho, bajo el formulario y el panel */
 @media (max-width: 920px) { .eg { grid-template-columns: minmax(0, 1fr); grid-template-areas: "form" "panel" "lista"; } }
 
