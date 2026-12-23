@@ -10,7 +10,7 @@ Actualizado el 22-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 |---|---|
 | Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
-| Avance | **131 de 164 puntos de P1 (80 %)** con las pantallas de cuentas por cobrar y por pagar. P2 (83) y P3 (77), sin empezar |
+| Avance | **138 de 336 puntos (41 %)**: P1 135 de 168 (80 %), P2 3 de 83, P3 0 de 85. Con inventario y apertura, ya construidos y sin unir, 44 %. No cuenta los pedidos del 21 y 22-dic, que no tienen puntos |
 | Producción | Supabase `kdumwbowlnxkranahdtq`: **42** migraciones, hasta `20270108200000_reglas_hojas`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador |
 | En curso | `feat/inventario` (`20270109100000`, `docs/plan-inventario.md` en su rama) y `feat/apertura` (`20270110100000`, CTB-03, `docs/plan-apertura.md` en su rama): construidos, criticados y corregidos. Falta integrarlos **en ese orden** sobre las reglas de hojas y mergear |
 
