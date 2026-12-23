@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(19);
 
 -- SIS-67: consulta de saldo de ahorro, movimientos y cobertura.
 insert into auth.users (id, email) values
@@ -38,14 +38,17 @@ select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false, false, 'BOB'),
   ('12', 'Caja ahorro Bs', 'deudora', 'activo', true, false, 'BOB'),
+  ('13', 'Banco general', 'deudora', 'activo', true, false, 'BOB'),
+  ('14', 'Banco de ahorros', 'deudora', 'activo', true, false, 'BOB'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB'),
   ('21', 'Ahorro de afiliados Bs', 'acreedora', 'pasivo', true, true, 'BOB')) v (codigo, nombre, nat, clase, imp, aux, mon)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 
-select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH']) s;
+select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'CB']) s;
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_concepto('AHO', 'Ahorro', 'ahorro', 'AH', null, true, true);
 select public.fijar_uso_concepto('ahorro', 'AHO');
+select public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'CB', null, false, true);
 
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
@@ -57,8 +60,7 @@ select public.afiliar((select v from ids where k = 'juan'), (select v from ids w
 select pg_temp.con();
 select public.registrar_ahorro('clave-1', jsonb_build_object('persona_id', (select v from ids where k='juan'), 'importe', 100, 'moneda', 'BOB'));
 
--- anularlo con un segundo ahorro? No: anular vía revierte. Usamos operacion anulada: insertar revierte.
--- Para simplificar, registramos un segundo ahorro que no se anula.
+-- un segundo ahorro, que no se anula
 select public.registrar_ahorro('clave-2', jsonb_build_object('persona_id', (select v from ids where k='juan'), 'importe', 50, 'moneda', 'BOB'));
 
 reset role;
@@ -93,6 +95,18 @@ select ok((select count(*) from public.ahorro_cobertura()) >= 1, 'cobertura devu
 select is((select dinero_ahorro from public.ahorro_cobertura() limit 1), 50::numeric, 'dinero del ahorro = 50');
 select is((select deuda_socios from public.ahorro_cobertura() limit 1), 50::numeric, 'deuda a socios = 50');
 select is((select cobertura from public.ahorro_cobertura() limit 1), 1.0000::numeric, 'cobertura = 100 %');
+
+-- el banco de ahorros se reconoce por su uso, no por el código de su cuenta; el banco general no cuenta
+select ok((select not banco_configurado from public.ahorro_cobertura()), 'avisa que falta el banco de ahorros');
+select pg_temp.adm();
+select public.guardar_cuenta_bancaria('BG', 'Banco general', 'Banco Ficticio', '100-1', 'BOB', '13');
+select ok((select not banco_configurado from public.ahorro_cobertura()), 'el banco general no es el de ahorros');
+select public.guardar_cuenta_bancaria('BA', 'Banco de ahorros', 'Banco Ficticio', '200-2', 'BOB', '14', 'ahorro');
+select pg_temp.con();
+select public.registrar_traspaso('deposito-1', jsonb_build_object('origen', 'AHO', 'destino', 'BA', 'importe', 30, 'glosa', 'prueba', 'referencia', 'boleta ficticia'));
+select is((select row(dinero_ahorro, deuda_socios, cobertura, banco_configurado)::text from public.ahorro_cobertura()),
+  '(50.00,50.00,1.0000,t)', 'depositar el ahorro en su banco no cambia el dinero, la deuda ni la cobertura');
+select is((select sum(saldo) from public.ahorro_general()), 50::numeric, 'el depósito no cambia el saldo del socio');
 
 -- roles: AUX, SEC, VEN, FIS no pueden abrir la cobertura
 select pg_temp.aux();

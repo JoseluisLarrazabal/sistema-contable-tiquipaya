@@ -5,7 +5,6 @@ export type Movimiento = { operacion_id: string; fecha: string; serie: string; n
 export type FilaGeneral = { persona_id: string; persona: string; persona_codigo: string | null; moneda: string; saldo: number | string };
 export type FilaCobertura = { moneda: string; dinero_ahorro: number | string; deuda_socios: number | string; cobertura: number | string | null; banco_configurado: boolean };
 
-
 export type LecturaGeneral = { ok: true; filas: FilaGeneral[] } | { ok: false; codigo?: string; mensaje: string };
 export type LecturaCobertura = { ok: true; filas: FilaCobertura[] } | { ok: false; codigo?: string; mensaje: string };
 export type LecturaSaldo = { ok: true; saldos: SaldoPersona[] } | { ok: false; codigo?: string; mensaje: string };

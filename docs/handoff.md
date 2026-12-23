@@ -28,6 +28,8 @@ Actualizado el 23-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 
 **Informe contable para la contadora y el CEO (23-dic, pedido por el CTO).** Cómo nace cada asiento, los libros, los cierres y qué falta: [documento compartido](https://claude.ai/artifact/PGooi9nkRCMJPaYMLAiGMA), con copia en [`entrega/informe-logica-contable.md`](entrega/informe-logica-contable.md). Se actualiza cuando cambie una regla contable.
 
+**Consulta de ahorros (SIS-67, de Anett, PR #64).** En Ahorros, para contadora y administrador: saldo por socio, sus movimientos y cobertura (dinero del ahorro contra lo que se debe). El banco de ahorros se reconoce por su uso, y la cobertura se trunca para que 99,996 % no se lea 100 %. Migración `20270119200000`, sin aplicar en producción. No verificado: lector de pantalla y más de 200 movimientos.
+
 **Correcciones de la contadora en la capacitación (23-dic).** Son 12 tareas y una de preguntas, SIS-190 a SIS-202, todas de Anett: [`fuentes/respuestas-contadora-2026-12-23.md`](fuentes/respuestas-contadora-2026-12-23.md), calendario en [`linear.md`](linear.md). Cinco esperan las respuestas de SIS-190. **CAT-04 (SIS-191) entra antes de la carga de producción.** Hasta aclararlo, el ahorro sigue en el libro como pasivo.
 
 Respuestas de la contadora del 22-dic por la tarde y revisión de los PR de Anett: [`fuentes/respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md).

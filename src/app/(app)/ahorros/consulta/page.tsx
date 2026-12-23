@@ -59,7 +59,7 @@ async function Consulta({ searchParams }: { searchParams: PageProps<"/ahorros/co
     totales.set(f.moneda, (totales.get(f.moneda) ?? 0) + aCentavos(Number(f.saldo)));
   }
 
-  const bancoConfigurado = coberturaFilas.length > 0 ? coberturaFilas[0].banco_configurado : null;
+  const sinBanco = coberturaFilas.filter((c) => !c.banco_configurado).map((c) => (c.moneda === "USD" ? "dólares" : "bolivianos"));
 
   return (
     <section className="view" aria-labelledby="titulo">
@@ -68,36 +68,37 @@ async function Consulta({ searchParams }: { searchParams: PageProps<"/ahorros/co
 
       {hayErrorLectura && (
         <p className="eg-aviso" role="alert">
-          No se pudo leer los ahorros. <Link href="/ahorros/consulta" className="enlace">Reintentar</Link>
+          No se pudieron leer los ahorros. <Link href="/ahorros/consulta" className="enlace">Reintentar</Link>
         </p>
       )}
 
       {cobertura.ok && coberturaFilas.length > 0 && (
-        <div className="rep-ui">
-          <h2 className="h2-caja">Cobertura por moneda</h2>
-          {bancoConfigurado === false && (
-            <p className="eg-aviso" role="alert">No hay banco de ahorros configurado.</p>
-          )}
-          <table className="tabla">
-            <thead><tr><th>Moneda</th><th>Dinero del ahorro</th><th>Lo que se debe a los socios</th><th>Cobertura</th></tr></thead>
+        <div className="caja">
+          <h2>Cobertura por moneda</h2>
+          {sinBanco.length > 0 && <p className="hint">Sin banco de ahorros en {sinBanco.join(" ni en ")}: solo cuenta el efectivo.</p>}
+          <div className="recent" role="region" aria-label="Cobertura por moneda" tabIndex={0}>
+          <table className="tbl">
+            <thead><tr><th scope="col">Moneda</th><th scope="col" className="num">Dinero del ahorro</th><th scope="col" className="num">Lo que se debe a los socios</th><th scope="col" className="num">Cobertura</th></tr></thead>
             <tbody>
               {coberturaFilas.map((c) => (
                 <tr key={c.moneda}>
                   <td>{c.moneda}</td>
                   <td className="num">{dinero(c.dinero_ahorro, c.moneda)}</td>
                   <td className="num">{dinero(c.deuda_socios, c.moneda)}</td>
-                  <td className="num">{c.cobertura == null ? "—" : `${Math.round(Number(c.cobertura) * 100)} %`}</td>
+                  <td className="num">{c.cobertura == null ? "—" : `${Math.floor(Math.round(Number(c.cobertura) * 10000) / 100)} %`}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
-      <div className="rep-ui">
-        <h2 className="h2-caja">Reporte general</h2>
-        <table className="tabla">
-          <thead><tr><th>Socio</th><th>Código</th><th>Moneda</th><th>Saldo</th></tr></thead>
+      <div className="caja">
+        <h2>Reporte general</h2>
+        <div className="recent" role="region" aria-label="Ahorro por socio" tabIndex={0}>
+        <table className="tbl">
+          <thead><tr><th scope="col">Socio</th><th scope="col">Código</th><th scope="col">Moneda</th><th scope="col" className="num">Saldo</th></tr></thead>
           <tbody>
             {generalFilas.map((f, i) => (
               <tr key={`${f.persona_id}-${f.moneda}-${i}`}>
@@ -107,7 +108,7 @@ async function Consulta({ searchParams }: { searchParams: PageProps<"/ahorros/co
                 <td className="num">{dinero(f.saldo, f.moneda)}</td>
               </tr>
             ))}
-            {generalFilas.length === 0 && <tr><td colSpan={4}>{general.ok === false ? "No se pudo leer." : "Sin ahorros."}</td></tr>}
+            {generalFilas.length === 0 && <tr><td colSpan={4} className="vacio">{general.ok === false ? "No se pudo leer." : "Sin ahorros."}</td></tr>}
           </tbody>
           <tfoot>
             {Array.from(totales.entries()).map(([mon, tot]) => (
@@ -115,25 +116,27 @@ async function Consulta({ searchParams }: { searchParams: PageProps<"/ahorros/co
             ))}
           </tfoot>
         </table>
+        </div>
       </div>
 
       {persona && (
-        <div className="rep-ui">
-          <h2 className="h2-caja">Movimientos del socio</h2>
+        <div className="caja">
+          <h2>Movimientos del socio</h2>
           {errorSaldo ? (
             <p className="eg-aviso" role="alert">No se pudo leer el saldo. <Link href={`/ahorros/consulta?persona=${persona}`} className="enlace">Reintentar</Link></p>
           ) : (
             saldos.length > 0 && <p>Saldo: {saldos.map((s) => `${s.moneda} ${formatearMonto(aCentavos(Number(s.saldo)))}`).join(" · ")}</p>
           )}
           {errorMovs ? (
-            <p className="eg-aviso" role="alert">No se pudo leer los movimientos. <Link href={`/ahorros/consulta?persona=${persona}`} className="enlace">Reintentar</Link></p>
+            <p className="eg-aviso" role="alert">No se pudieron leer los movimientos. <Link href={`/ahorros/consulta?persona=${persona}`} className="enlace">Reintentar</Link></p>
           ) : (
             <>
-              <table className="tabla">
-                <thead><tr><th>Fecha</th><th>Recibo</th><th>Moneda</th><th>Importe</th><th>Anulado</th></tr></thead>
+              <div className="recent" role="region" aria-label="Movimientos del socio" tabIndex={0}>
+              <table className="tbl">
+                <thead><tr><th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col">Moneda</th><th scope="col" className="num">Importe</th><th scope="col">Anulado</th></tr></thead>
                 <tbody>
                   {movs.map((m) => (
-                    <tr key={m.operacion_id}>
+                    <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                       <td>{formatearFecha(m.fecha)}</td>
                       <td>{m.serie}-{m.numero}</td>
                       <td>{m.moneda}</td>
@@ -141,9 +144,10 @@ async function Consulta({ searchParams }: { searchParams: PageProps<"/ahorros/co
                       <td>{m.anulado ? "Sí" : "No"}</td>
                     </tr>
                   ))}
-                  {movs.length === 0 && <tr><td colSpan={5}>Sin movimientos.</td></tr>}
+                  {movs.length === 0 && <tr><td colSpan={5} className="vacio">Sin movimientos.</td></tr>}
                 </tbody>
               </table>
+              </div>
               {movs.length === 200 && <p className="hint">Se muestran los últimos 200 movimientos.</p>}
             </>
           )}
@@ -151,7 +155,7 @@ async function Consulta({ searchParams }: { searchParams: PageProps<"/ahorros/co
         </div>
       )}
 
-      {!persona && <p className="hint">Haz clic en un socio del reporte general para ver sus movimientos.</p>}
+      {!persona && <p className="hint">Elige un socio del reporte general para ver sus movimientos.</p>}
     </section>
   );
 }

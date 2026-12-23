@@ -225,7 +225,7 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | Issue | Qué programa Anett | Hasta | Migración / prueba |
 |---|---|---|---|
 | AHO-05 (SIS-164) | Ahorros fuera de plazo. Ya la tenía hecha en su equipo; sí toca el registro de ahorro | 23-dic | `20270112…` / 128 |
-| AHO-02 (SIS-67) | Consulta de ahorros y cobertura | 24-dic | `20270113…` / 129 |
+| AHO-02 (SIS-67) | Consulta de ahorros y cobertura | 24-dic | `20270119200000` / 129 |
 | CXC-04 y CXP-03 (SIS-61, SIS-63) | Antigüedad de deudas y vencimientos, un PR | 27-dic | `20270114…` / 130 |
 | CXC-03 (SIS-60) | Enlaces entre deuda, socio, vehículo y asiento | 28-dic | ninguna |
 | QA-09 (SIS-188) | Prueba automática con los asientos guía | 28-dic | ninguna / 131 |
