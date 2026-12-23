@@ -42,7 +42,7 @@ test("47 hojas en la semana 52 (nivelación de 2026 que bloquea): se vende la 52
   assert.equal(seleccionable(s52 as never, true, v.limite), true);
   assert.equal(seleccionable(s1 as never, true, v.limite), false);
   assert.deepEqual([...seleccionInicial(d.semanas, true, v.limite)], ["2026-12-21"]);
-  assert.deepEqual([...marcarPendientes(d.semanas, true, v.limite)], ["2026-12-21"]);
+  assert.deepEqual([...marcarPendientes(new Set(), d.semanas, true, v.limite)], ["2026-12-21"]);
   assert.equal(motivoBloqueo(v.aviso), "bloqueada hasta cobrar la nivelación de 2026");
   // la persona puede pedir la nivelación con su botón
   assert.equal(vistaCobro(d, true).modo, "nivelacion");

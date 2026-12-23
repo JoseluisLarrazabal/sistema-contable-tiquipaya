@@ -56,7 +56,9 @@ limpiar() {
     delete from app.gestion where org_id = '$ORG'; delete from app.usuario_rol where org_id = '$ORG';
     delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX1','$AUX2','$CON'); commit;" >/dev/null 2>&1 || true
 }
-cleanup() { limpiar; rm -rf "$OUT"; }
+# (l) cambia app.hoy: se restaura pase lo que pase.
+HOY_DEF=
+cleanup() { [ -z "$HOY_DEF" ] || q -c "$HOY_DEF" >/dev/null 2>&1; limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
 limpiar
 
@@ -283,6 +285,26 @@ wait
 comprobar "(k) una cobra y la otra falla" "ok fail" "$(cat "$OUT/k1.res") $(cat "$OUT/k2.res")"
 grep -qE 'la frecuencia anual de la gestión [0-9]{4} ya está pagada \(FR [0-9]+\)' "$OUT/k2.err" && ok "(k) con el motivo claro" || fallo "(k) mensaje inesperado: $(cat "$OUT/k2.err")"
 comprobar "(k) un solo pago vivo" "1/1/0" "$(ops 21)/$(q -c "select count(*) from app.kardex_cobro where org_id='$ORG' and vehiculo_id='$(vid 12)' and tipo='frecuencia_anual' and anulada_por is null")/$(ops 22)"
+
+# ---------------------------------------------------------------- (l) cambiar la modalidad mientras se vende el adelanto de una camioneta
+# El adelanto depende del día (a fin de diciembre no hay): se fija el 1-jun del año siguiente.
+HOY_DEF=$(q -c "select pg_get_functiondef('app.hoy(uuid)'::regprocedure)")
+FUTURO="$((${HOY%%-*} + 1))-06-01"
+q -c "create or replace function app.hoy(p_org uuid) returns date language sql stable set search_path = '' as \$\$ select date '$FUTURO' \$\$;
+      insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid 13)', '$ORG', 'V13', 'camioneta');
+      insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde) values ('$ORG', '$(vid 13)', '8013FFF', current_date - 400);
+      insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 13)', '$T1', current_date - 400);
+      insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+        select '$ORG', '$(vid 13)', g, 0, true, 'fixture' from generate_series($GA, ${HOY%%-*}) g;" >/dev/null
+LEJOS=$(q -c "select max(lunes) from app.semanas_vendibles('$ORG', 'frecuencia_camioneta', '$FUTURO')")
+sesion l1 "$(rpc $AUX1 "public.cobrar_frecuencias('$(clave 23)', '$(vid 13)', array['$LEJOS']::date[], 60)" 3)"
+esperar_sleep "$(clave 23)"
+sesion l2 "$(rpc $ADM "public.guardar_vehiculo('$(vid 13)', null, null, 'radio_movil')" 0)"
+esperar_bloqueo "guardar_vehiculo" && ok "(l) el cambio de modalidad espera al cobro" || fallo "(l) el cambio no esperó"
+wait
+comprobar "(l) se cobra y el cambio se rechaza" "ok fail" "$(cat "$OUT/l1.res") $(cat "$OUT/l2.res")"
+grep -q 'pagó por adelantado hasta la semana' "$OUT/l2.err" && ok "(l) con el motivo claro" || fallo "(l) mensaje inesperado: $(cat "$OUT/l2.err")"
+comprobar "(l) sigue siendo camioneta" camioneta "$(q -c "select modalidad from app.vehiculo where id = '$(vid 13)'")"
 
 comprobar "(final) todo contabilizado" 0 "$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG'")"
 comprobar "(final) caja = mayor" "$(q -c "select coalesce(sum(total), 0) from app.operacion where org_id='$ORG' and revierte_a is null")" \
