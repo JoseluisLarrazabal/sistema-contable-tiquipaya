@@ -104,8 +104,8 @@ function Avisos({ d, conEnlace }: { d: Datos; conEnlace: boolean }) {
     a.cambio_plan && <>El cambio de plan movió importes entre resultados y balance.</>,
     a.reversiones_anteriores > 0 && (
       <>{a.reversiones_anteriores === 1
-        ? "1 anulación de este año corresponde a un asiento de un año anterior y afecta este resultado."
-        : `${a.reversiones_anteriores} anulaciones de este año corresponden a asientos de años anteriores y afectan este resultado.`}</>
+        ? "1 anulación de este año corresponde a un asiento de un año anterior y puede cambiar este resultado."
+        : `${a.reversiones_anteriores} anulaciones de este año corresponden a asientos de años anteriores y pueden cambiar este resultado.`}</>
     ),
     a.contrarios > 0 && (
       <>
