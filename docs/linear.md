@@ -108,6 +108,7 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | PLA-01 | SIS-88 |
 | PLA-02 | SIS-89 |
 | PLA-03 | SIS-90 |
+| PLA-04 | SIS-189 |
 | ACT-01 | SIS-91 |
 | ACT-02 | SIS-92 |
 | ACT-03 | SIS-93 |
@@ -218,7 +219,7 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | SOC-01 y SOC-02 (SIS-65, SIS-66) | Ficha económica del socio, un PR. Después de AHO-02 y CXC-03 | 26-dic | `20270117…` / 134 |
 | PLA-01 (SIS-88) | Trabajadores, conceptos y parámetros de planilla, sin cálculo | 26-dic | `20270118…` / 135 |
 
-Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Siguiente migración libre: `20270119…`; prueba: 136.
+Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Las seis cajas (SIS-177) usan `20270111100000` y la prueba 136. Siguiente migración libre: `20270119…`; prueba: 137.
 
 La siguiente migración libre para el resto es `20270115…`. EXT-01 (SIS-83) pasó al equipo técnico.
 

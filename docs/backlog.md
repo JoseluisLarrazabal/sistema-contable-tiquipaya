@@ -240,6 +240,7 @@ _Total: 7 historias, 20 puntos._
 | PLA-01 | Trabajadores, conceptos y parámetros normativos por vigencia | A/P | Planillas | CON | 2 | 5 | DEC-09 | SMN, tasas, topes, RC-IVA y UFV con vigencia; la contadora edita vigencias; el SMN no reemplaza el haber básico contractual; historial de cambios |
 | PLA-02 | Cálculo mensual, aprobación, boletas e historial | A | Planillas | CON | 2 | 5 | PLA-01 | Sin duplicar trabajador/periodo; errores por fila; exporta planilla salarial, patronal y tributaria en Excel y PDF |
 | PLA-03 | Contabilización y pago de planillas | A | Planillas | CON | 2 | 3 | PLA-02 | Reconocer: gasto vs líquido + obligaciones; pagar no genera nuevo gasto; concilia con CxP |
+| PLA-04 | Aguinaldo y finiquito a partir de las planillas (CEO, 22-dic) | A | Planillas | CON | 2 | — | PLA-02 | Aguinaldo en la misma boleta de pago; finiquito en el formato del Ministerio de Trabajo, en hoja; cifras con los meses de origen; la contadora aprueba antes de imprimir |
 
 _Total: 3 historias, 13 puntos._
 

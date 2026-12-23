@@ -1,0 +1,74 @@
+﻿tipo;codigo;nombre;valor;cuenta;moneda;banco;numero_cuenta;pasa_a;desde;estado;falta;nota
+gestion;2026;;;;;;;;2026-01-01;listo;;Ejercicio contable: aquí caen las hojas de 2027 cobradas del 28 al 31-dic
+gestion;2027;;;;;;;;2027-01-01;listo;;
+plan;V1-1;Plan de cuentas modelo V1.1;;;;;;;2026-01-01;listo;;Las cuentas están en docs/plan-cuentas-modelo/plan_cuentas_modelo.csv. Rige desde el 1-ene-2026, como los precios
+fondo;FON-ADM;Administración;;;;;;;2026-01-01;listo;;
+fondo;FON-PCA;Pro-Canastón;;;;;;;2026-01-01;listo;;
+fondo;FON-PDE;Pro-Deporte;;;;;;;2026-01-01;listo;;
+fondo;FON-PFE;Pro-Festividad;;;;;;;2026-01-01;listo;;
+fondo;FON-FAS;FAS;;;;;;;2026-01-01;listo;;
+fondo;FON-BC;Bolsa Común;;;;;;;2026-01-01;listo;;Sexto fondo, separado de Administración: recibe los ingresos propios sin destino específico (contadora 22-dic, SIS-154)
+serie;HR;Hojas de ruta;0;;;;;;;listo;;0 = el primer recibo es el N.º 1. Si sigue la numeración del talonario impreso, poner aquí el último número usado
+serie;AH;Ahorro;0;;;;;;;listo;;
+serie;MV;Materiales y otros cobros;0;;;;;;;listo;;
+serie;EG;Egresos;0;;;;;;;listo;;
+serie;IN;Otros ingresos;0;;;;;;;listo;;
+serie;TR;Traspasos;0;;;;;;;listo;;
+serie;RC;Cobros de deudas y préstamos;0;;;;;;;listo;;
+banco;BANCO;Banco general;;1110301;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
+banco;BANCO-AH;Banco de ahorros;;1110303;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
+caja;ING;Caja de ingresos Bs;ingresos;1110101;BOB;;;BANCO;;listo;;
+caja;AHO;Caja de ahorro Bs;ahorro;1110105;BOB;;;;;listo;;El ahorro se lleva al banco a mano (CEO 22-dic)
+caja;ING-AUX;Caja de ingresos de la auxiliar;ingresos;;BOB;;;;;por validar;El sistema aún admite una caja por tipo (llega en otra entrega) y falta su cuenta en el plan;
+caja;AHO-AUX;Caja de ahorro de la auxiliar;ahorro;;BOB;;;;;por validar;El sistema aún admite una caja por tipo (llega en otra entrega) y falta su cuenta en el plan;
+caja;ING-DEL;Caja del delegado;ingresos;;BOB;;;;;por validar;El sistema aún admite una caja por tipo (llega en otra entrega) y falta su cuenta en el plan;
+caja;AHO-SEC;Caja de la secretaria de ahorro;ahorro;;BOB;;;;;por validar;El sistema aún admite una caja por tipo (llega en otra entrega) y falta su cuenta en el plan;
+caja;ING-USD;Caja de ingresos en dólares;ingresos;1110104;USD;;;;;por validar;El CEO (22-dic) dice que hoy no existe: ¿se abre? Si es «listo», el ingreso en dólares usa esta caja;
+linea;L16;Línea 16;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L17;Línea 17;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L17-NORTE;Línea 17 Norte;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L120;Línea 120;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L120-CHILIMARCA;Línea 120 Chilimarca;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L127;Línea 127;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L250-CHALANCALLE;Línea 250 Chalancalle;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L250-REDUCTO;Línea 250 Reducto;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L250-SIRPITA;Línea 250 Sirpita;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L250-TIQ-KM8;Línea 250 Tiquipaya Km 8;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;Z12;Línea Z12;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;KANARRANCHO;Kanarrancho;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;BARRIO-FLORES;Barrio Flores;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;VILLA-ESPERANZA;Villa Esperanza;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+feriado;;Año Nuevo;;;;;;;2027-01-01;listo;;
+feriado;;Día del Estado Plurinacional;;;;;;;2027-01-22;listo;;
+feriado;;Lunes de Carnaval;;;;;;;2027-02-08;listo;;
+feriado;;Martes de Carnaval;;;;;;;2027-02-09;listo;;
+feriado;;Viernes Santo;;;;;;;2027-03-26;listo;;
+feriado;;Día del Trabajo;;;;;;;2027-05-01;listo;;
+feriado;;Corpus Christi;;;;;;;2027-05-27;listo;;
+feriado;;Año Nuevo Andino Amazónico;;;;;;;2027-06-21;listo;;
+feriado;;Día de la Independencia;;;;;;;2027-08-06;listo;;
+feriado;;Aniversario de Cochabamba;;;;;;;2027-09-14;listo;;
+feriado;;Día de los Difuntos;;;;;;;2027-11-02;listo;;
+feriado;;Navidad;;;;;;;2027-12-25;listo;;
+cuenta_deuda;1120101;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120102;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120103;;cobrar;;;;;;;por validar;La cuenta está inactiva en el plan: ¿se activa?;
+cuenta_deuda;1120201;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120202;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120203;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120301;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120302;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120303;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120601;;cobrar;;;;;;;por validar;¿Hay préstamos a instituciones? La cuenta está inactiva en el plan;
+cuenta_deuda;1120602;;cobrar;;;;;;;listo;;
+cuenta_deuda;1120603;;cobrar;;;;;;;por validar;La cuenta está inactiva en el plan: ¿se activa?;
+cuenta_deuda;2110101;;pagar;;;;;;;listo;;
+cuenta_deuda;2110102;;pagar;;;;;;;listo;;
+cuenta_deuda;2110103;;pagar;;;;;;;listo;;
+cuenta_deuda;2110104;;pagar;;;;;;;por validar;La cuenta está inactiva en el plan: ¿se activa?;
+cuenta_deuda;2110201;;pagar;;;;;;;listo;;
+cuenta_deuda;2110202;;pagar;;;;;;;listo;;
+cuenta_deuda;2120101;;pagar;;;;;;;listo;;
+cuenta_deuda;2120105;;pagar;;;;;;;listo;;
+cuenta_deuda;2130101;;pagar;;;;;;;listo;;
+cuenta_deuda;2130102;;pagar;;;;;;;listo;;
