@@ -29,7 +29,7 @@ Hoy hay una caja de efectivo por tipo y moneda, compartida (`caja_tipo_moneda_ef
 
 ## Lo construido (23-dic, CAJ-01)
 
-Migración `20270111100000_cajas.sql`, pgTAP 136 y `concurrencia_cajas.sh` (en CI). Las funciones existentes se parchan por texto, sin redefinirlas enteras.
+Migración `20270111300000_cajas.sql`, pgTAP 136 y `concurrencia_cajas.sh` (en CI). Las funciones existentes se parchan por texto, sin redefinirlas enteras.
 
 - **Caja de cada quien:** `app.caja_de` (la asignada; si no hay y es la única de su tipo y moneda, esa; si hay varias, error que dice dónde pedirla). Asignaciones en `app.caja_usuario`, escritas solo con `asignar_caja` (CON y ADM), auditadas.
 - **Banco:** `uso` general o ahorro. El ahorro y los ingresos no se cruzan; la base lo rechaza en traspasos y en el motor contable.
@@ -46,6 +46,17 @@ Migración `20270111100000_cajas.sql`, pgTAP 136 y `concurrencia_cajas.sh` (en C
 - **Dólares en custodia:** es otra caja de ingresos en dólares sin banco de destino. La base no impide ponerle destino a mano.
 - **Sin asignación y con una sola caja** de un tipo y moneda (hoy, las de dólares), cuenta como caja de la auxiliar y de la secretaria (ahorro) para el arqueo.
 - **Traspasos** siguen siendo de CON y ADM: la secretaria no registra su depósito.
+
+### Correcciones tras la revisión (23-dic)
+
+Con la caja compartida, el candado de la caja ordenaba cobros, ventas y anulaciones. Con una por persona aparecieron cruces; cada uno tiene su caso en `concurrencia_cajas.sh`, que falla sin el arreglo:
+
+- **(i) Series.** El cobro bloquea de una vez todas sus series, por código, como `anular_recibos`.
+- **(j, m) Asignación.** `cerrar_arqueo` y `registrar_apertura` toman el candado de la asignación antes que las cajas.
+- **(k) Venta contra cobro.** `app.inventario_abrir` bloquea la caja antes de que la venta tome el vehículo.
+- **(n, o) Anular contra cobrar.** `anular_recibos` bloquea los vehículos de los recibos. La regla ya prohibía anular una nivelación después de vender la gestión siguiente; a la vez, las dos pasaban y quedaba ese estado.
+
+Además: la compra al crédito ya no pide caja; `usuarios_de_caja` da a VEN y FIS solo el correo de quien lleva una caja; y el cierre del día avisa «Sin contar: Bs X. No frena el cierre» cuando una caja de ahorro tiene dinero sin contar.
 
 ### Para preguntar a la contadora
 

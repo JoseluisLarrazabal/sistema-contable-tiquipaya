@@ -177,9 +177,12 @@ declare
   v_org uuid := app.org_actual();
 begin
   perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
+  -- VEN y FIS no ven usuarios ni roles (docs/plan-roles.md): solo el correo de quien lleva una caja.
   return query
-  select r.user_id, u.email::text, r.rol::text from app.usuario_rol r join auth.users u on u.id = r.user_id
+  select r.user_id, u.email::text, case when app.rol_actual() in ('ADM', 'CON') then r.rol::text end
+  from app.usuario_rol r join auth.users u on u.id = r.user_id
   where r.org_id = v_org and r.activo and r.rol <> 'FIS'
+    and (app.rol_actual() in ('ADM', 'CON') or exists (select 1 from app.caja_usuario a where a.org_id = v_org and a.user_id = r.user_id))
   order by u.email;
 end $$;
 revoke execute on function public.usuarios_de_caja() from public, anon;
@@ -317,8 +320,7 @@ select pg_temp.parchar('public.cerrar_arqueo(uuid, text)',
   $a$app.exigir_rol('ADM', 'CON');$a$, $d$app.exigir_rol('ADM', 'CON', 'AUX', 'SEC');$d$);
 select pg_temp.parchar('public.cerrar_arqueo(uuid, text)',
   'insert into app.arqueo (org_id',
-  $d$perform pg_advisory_xact_lock_shared(hashtextextended('caja_usuario:' || v_org::text, 0));
-  perform app.exigir_contar(v_org, v_c.caja_id);
+  $d$perform app.exigir_contar(v_org, v_c.caja_id);
   insert into app.arqueo (org_id$d$);
 select pg_temp.parchar('public.arqueo_datos(uuid)',
   $a$app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');$a$, $d$app.exigir_rol('ADM', 'CON', 'VEN', 'FIS', 'AUX', 'SEC');
@@ -400,5 +402,46 @@ begin
     execute format('alter function %s(date, date, text) volatile', v_f); -- fija el filtro con set_config
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------- orden de los candados con varias cajas
+-- Antes la caja compartida ordenaba todo esto; ahora cada quien tiene la suya y los cruces se interbloqueaban.
+
+-- Las series de todos los recibos del cobro, de una vez y por código, como las toma anular_recibos.
+select pg_temp.parchar('app.cobrar(text, uuid, uuid, date[], integer, numeric, numeric, integer)',
+  'v_junto := case when p_uso',
+  $d$perform 1 from app.serie s where s.org_id = v_org and s.codigo in (v_con.serie, v_atr.serie, v_aho.serie) order by s.codigo for no key update;
+  v_junto := case when p_uso$d$);
+
+-- La asignación antes que la caja: asignar_caja toma la asignación y después la caja (su clave foránea).
+select pg_temp.parchar('public.cerrar_arqueo(uuid, text)',
+  'perform 1 from app.caja k where k.org_id = v_org and k.id = v_c.caja_id for update;',
+  $d$perform pg_advisory_xact_lock_shared(hashtextextended('caja_usuario:' || v_org::text, 0));
+  perform 1 from app.caja k where k.org_id = v_org and k.id = v_c.caja_id for update;$d$);
+select pg_temp.parchar('public.registrar_apertura(text, jsonb, text)',
+  'perform 1 from app.caja k where k.org_id = v_org and exists (',
+  $d$perform pg_advisory_xact_lock_shared(hashtextextended('caja_usuario:' || v_org::text, 0));
+  perform 1 from app.caja k where k.org_id = v_org and exists ($d$);
+
+-- La caja antes que el vehículo, como en el cobro: vender tomaba el vehículo y después la caja.
+select pg_temp.parchar('app.inventario_abrir(uuid, date)',
+  $a$app.caja_de(p_org, 'ingresos', 'BOB'));$a$, $d$app.caja_de(p_org, 'ingresos', 'BOB')) for update;$d$);
+
+-- Al crédito no se mueve efectivo: no hace falta caja.
+select pg_temp.parchar('public.comprar_articulos(text, jsonb)',
+  'v_caja := app.inventario_abrir(v_org, v_hoy);',
+  $d$if v_forma = 'contado' then
+    v_caja := app.inventario_abrir(v_org, v_hoy);
+  else
+    perform app.bloquear_plan_compartido(v_org);
+    perform app.exigir_periodo_abierto(v_org, v_hoy);
+    perform app.plan_vigente(v_org, v_hoy);
+  end if;$d$);
+
+-- Anular una nivelación mientras otra caja cobra la gestión siguiente: el cobro lee lo debido con el vehículo tomado.
+select pg_temp.parchar('public.anular_recibos(uuid[], text)',
+  '-- Las deudas que esas operaciones mueven',
+  $d$perform 1 from app.vehiculo v where v.org_id = v_org and v.id in (
+    select o.vehiculo_id from app.operacion o where o.org_id = v_org and o.id = any (v_ids)) order by v.id for no key update;
+  -- Las deudas que esas operaciones mueven$d$);
 
 drop function pg_temp.parchar(regprocedure, text, text);

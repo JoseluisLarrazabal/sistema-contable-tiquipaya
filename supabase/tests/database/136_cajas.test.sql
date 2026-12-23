@@ -68,6 +68,7 @@ from app.plan_cuentas p cross join (values
   ('10', 'Cuentas por cobrar', 'deudora', 'activo', true, false, 'BOB'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB'),
   ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true, 'BOB'),
+  ('22', 'Cuentas por pagar', 'acreedora', 'pasivo', true, true, 'BOB'),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, false, 'BOB'),
   ('31', 'Aportes', 'acreedora', 'patrimonio', true, false, 'BOB'),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, false, 'BOB'),
@@ -78,6 +79,7 @@ where p.org_id = pg_temp.org();
 
 select public.guardar_centro_costo('ADM', 'Administración', make_date(extract(year from pg_temp.hoy())::int - 1, 1, 1));
 select public.marcar_cuenta_deuda('10', 'cobrar');
+select public.marcar_cuenta_deuda('22', 'pagar');
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'EG', 'CB', 'RC', 'MV', 'IN']) s;
 -- Una sola caja por tipo al empezar: así trabaja hoy cualquier organización.
 select public.guardar_caja('IC', 'Caja de la contadora', 'ingresos', 'BOB', '11');
@@ -175,7 +177,7 @@ end $$;
 create function pg_temp.arquear(p_caja text) returns text language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.registrar_conteo('arq-' || p_caja, pg_temp.caja(p_caja), pg_temp.cortes(pg_temp.saldo(p_caja)));
+  v := public.registrar_conteo('arq-' || p_caja, pg_temp.caja(p_caja), pg_temp.cortes(pg_temp.saldo(p_caja)), 'recuento de prueba');
   perform public.cerrar_arqueo((v ->> 'conteo_id')::uuid, null);
   perform pg_temp.guarda('arq-' || p_caja, v);
   return (v ->> 'diferencia')::numeric::text || ' ' || (v ->> 'del_delegado');
@@ -245,6 +247,10 @@ select is((select count(*)::int from app.audit_log where tabla = 'caja_usuario' 
 set local role authenticated;
 select pg_temp.sec();
 select is((select count(*)::int from app.caja_usuario), 1, 'quien no administra solo ve su asignación');
+select pg_temp.con();
+select is((select count(*) filter (where rol is not null)::text || ' de ' || count(*) from public.usuarios_de_caja()), '5 de 5', 'Contabilidad ve a todos, con su rol');
+select pg_temp.ven();
+select is((select count(*) filter (where rol is not null)::text || ' de ' || count(*) from public.usuarios_de_caja()), '0 de 4', 'el delegado solo ve a quien lleva una caja, sin roles');
 
 -- ============================================================ banco general y banco de ahorros
 select pg_temp.con();
@@ -282,6 +288,11 @@ select pg_temp.con();
 select lives_ok($$select public.crear_articulo('{"codigo":"PANTER","nombre":"Panter","precio":30,"cuenta_inventario":"19","cuenta_venta":"41","cuenta_costo":"51"}')$$, 'artículo');
 select lives_ok($$select pg_temp.guarda('compra', public.comprar_articulos('compra', '{"forma":"contado","respaldo":"F-1","lineas":[{"articulo":"PANTER","cantidad":5,"importe":100}]}'))$$, 'la contadora compra');
 select is(pg_temp.saldo('IC'), 580.00, 'sale de su caja: 90 del primer cobro + 90 + 500 - 100');
+select pg_temp.adm();
+select matches(pg_temp.err($$select public.comprar_articulos('sin-caja', '{"forma":"contado","respaldo":"F-2","lineas":[{"articulo":"PANTER","cantidad":1,"importe":20}]}')$$),
+  '^P0001: No tienes una caja de ingresos', 'al contado hace falta una caja');
+select lives_ok($$select public.comprar_articulos('credito', jsonb_build_object('forma', 'credito', 'cuenta', '22', 'persona_id', pg_temp.id('juan'),
+  'respaldo', 'F-3', 'lineas', '[{"articulo":"PANTER","cantidad":1,"importe":20}]'::jsonb)), pg_temp.flush()$$, 'al crédito no: no mueve efectivo');
 select pg_temp.aux();
 select lives_ok($$select pg_temp.guarda('venta', public.vender('venta', jsonb_build_object('lineas', '[{"articulo":"PANTER","cantidad":2}]'::jsonb, 'total', 60)))$$, 'la auxiliar vende material');
 select is(pg_temp.caja_de_op(pg_temp.op('venta')), 'IA', 'entra en su caja');
@@ -382,6 +393,11 @@ select is(pg_temp.arquear('AS'), '0.00 false', 'la secretaria arquea la suya');
 select matches(pg_temp.err($$select public.arqueo_detalle((pg_temp.r('arq-IA') ->> 'conteo_id')::uuid)$$), '^42501', 'no ve constancias ajenas');
 select pg_temp.con();
 select matches(pg_temp.err($$select public.cerrar_dia('c-1', pg_temp.pre(), pg_temp.pases())$$), '^P0001: Falta contar Caja de la contadora', 'falta la de la contadora');
+select lives_ok($$select pg_temp.guarda('ic-abierto', public.registrar_conteo('ic-abierto', pg_temp.caja('IC'), '{}'))$$, 'la contadora cuenta la suya sin cerrar');
+select pg_temp.aux();
+select matches(pg_temp.err($$select public.cerrar_arqueo((pg_temp.r('ic-abierto') ->> 'conteo_id')::uuid, 'no es mía')$$), '^42501: Esa caja no está a tu cargo',
+  'la auxiliar no cierra el arqueo de la caja de la contadora');
+select pg_temp.con();
 select is(pg_temp.arquear('IC'), '0.00 false', 'la contadora arquea la suya');
 select lives_ok($$select public.cerrar_dia('c-2', pg_temp.pre(), pg_temp.pases()), pg_temp.flush()$$, 'cierra sin contar las cajas de ahorro AC y AA');
 reset role;
@@ -398,7 +414,7 @@ left join app.arqueo_conteo c on c.org_id = k.org_id and c.clave = 'arq-' || k.c
 left join app.operacion p on p.org_id = k.org_id and p.caja_id = k.id and p.origen = 'cierre_pase'
 where k.org_id = pg_temp.org() order by k.tipo desc, k.codigo;
 select is((select count(*)::int from app.arqueo_conteo c join app.operacion p on p.org_id = c.org_id and p.caja_id = c.caja_id and p.origen = 'cierre_pase'
-  where c.org_id = pg_temp.org() and c.contado <> p.total), 0, 'lo que pasó al banco es lo contado');
+  where c.org_id = pg_temp.org() and c.clave like 'arq-%' and c.contado <> p.total), 0, 'lo que pasó al banco es lo contado');
 
 select pg_temp.adm();
 select lives_ok($$select public.guardar_caja('IUS', 'Caja $us', 'ingresos', 'USD', '61'); select public.guardar_caja('CUS', 'Custodia $us', 'ingresos', 'USD', '62')$$,

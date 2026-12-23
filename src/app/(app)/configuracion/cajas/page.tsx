@@ -106,7 +106,7 @@ async function Cajas(rol: Rol) {
           <tbody>{asignadas.map((a) => ({ ...a, email: email.get(a.user_id) ?? "Usuario inactivo" })).sort((a, b) => a.email.localeCompare(b.email) || a.codigo.localeCompare(b.codigo)).map((a) => (
             <tr key={`${a.user_id}-${a.tipo}-${a.moneda}`}>
               <td>{a.email}</td><td>{a.nombre}</td><td>{de(a.tipo, a.moneda)}</td>
-              {edita && <td><FormAccion accion={quitarCaja} boton="Quitar" aviso>
+              {edita && <td><FormAccion accion={quitarCaja} boton="Quitar" aviso secundario>
                 <input type="hidden" name="usuario" value={a.user_id} />
                 <input type="hidden" name="tipo" value={a.tipo} />
                 <input type="hidden" name="moneda" value={a.moneda} />
