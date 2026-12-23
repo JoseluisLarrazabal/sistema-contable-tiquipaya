@@ -362,6 +362,15 @@ select matches(pg_temp.err($$select public.registrar_conteo('no-3', pg_temp.caja
 select pg_temp.con();
 select is((select count(*)::int from public.cajas_arqueo()), 6, 'la contadora, cualquiera');
 
+-- El ahorro cargado como saldo de apertura entra a la caja de quien carga y se deposita ese día, antes del arqueo.
+create temp table ape as select jsonb_build_object('fecha', pg_temp.hoy(), 'puente', '31',
+  'filas', '[{"fila":2,"tipo":"ahorro","persona":"S-001","haber":"40"}]'::jsonb) d;
+select lives_ok($$select public.registrar_apertura('ape', (select d from ape), public.revisar_apertura((select d from ape)) ->> 'revision'), pg_temp.flush()$$,
+  'la contadora carga el ahorro de apertura con varias cajas de ahorro');
+select is((select string_agg(k.codigo || ' ' || o.total, ',') from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
+  where o.org_id = pg_temp.org() and o.origen = 'apertura'), 'AC 40.00', 'entra en su caja de ahorro');
+select lives_ok($$select pg_temp.traspaso('ape-dep', 'AC', 'BA', 40), pg_temp.flush()$$, 'y va al banco de ahorros antes de arquear');
+
 select lives_ok($$select public.precierre_dia('p-hoy', pg_temp.hoy())$$, 'precierre');
 select matches(pg_temp.err($$select public.cerrar_dia('c-0', pg_temp.pre(), pg_temp.pases())$$), '^P0001: Falta contar', 'sin arquear las cajas de ingresos no se cierra');
 select pg_temp.aux();

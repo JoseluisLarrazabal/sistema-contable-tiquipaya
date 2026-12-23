@@ -248,15 +248,10 @@ select pg_temp.parchar('app.inventario_abrir(uuid, date)',
   $a$where k.org_id = p_org and k.tipo = 'ingresos' and k.moneda = 'BOB';$a$,
   $d$where k.id = (select app.caja_de(p_org, 'ingresos', 'BOB'));$d$);
 
--- La carga de apertura (otra rama) busca «la» caja de ahorro: si ya está, pasa por la misma función.
-do $$
-begin
-  if to_regprocedure('app.apertura_validar(uuid, jsonb)') is not null then
-    perform pg_temp.parchar(to_regprocedure('app.apertura_validar(uuid, jsonb)'),
-      $a$where k.org_id = p_org and k.tipo = 'ahorro' and k.moneda = v_moneda;$a$,
-      $d$where k.id = (select app.caja_de(p_org, 'ahorro', v_moneda));$d$);
-  end if;
-end $$;
+-- La carga de apertura busca «la» caja de ahorro: pasa por la misma función que los cobros.
+select pg_temp.parchar('app.apertura_validar(uuid, jsonb)',
+  $a$where k.org_id = p_org and k.tipo = 'ahorro' and k.moneda = v_moneda;$a$,
+  $d$where k.id = (select app.caja_de(p_org, 'ahorro', v_moneda));$d$);
 
 -- ---------------------------------------------------------------- ahorro e ingresos no se cruzan
 -- El ahorro ya no sale solo al cerrar: se mueve a mano entre cajas de ahorro y el banco de ahorros.

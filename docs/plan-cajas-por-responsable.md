@@ -53,6 +53,11 @@ Migración `20270111100000_cajas.sql`, pgTAP 136 y `concurrencia_cajas.sh` (en C
 2. ¿El ahorro tiene que estar arqueado para cerrar el día?
 3. ¿Quién firma como supervisor en el arqueo (hoy dice «Delegado»)?
 
-### Al unir con la apertura (`feat/apertura`)
+### Con la apertura (ya en `main`)
 
-La apertura busca «la» caja de ahorro. Esta migración la parcha si la función ya existe, o sea, si la apertura (`20270110100000`) se aplica antes. Si la apertura entra a producción después, tiene que usar `app.caja_de` en su propia migración: con tres cajas de ahorro elegiría una cualquiera. Además, `124_roles_matriz` tiene que clasificar sus funciones.
+El ahorro de apertura entra a la caja de ahorro de quien lo carga (`app.caja_de`); si hay varias y no tiene una, la revisión lo rechaza. pgTAP 136 carga ahorro y lo deposita el mismo día, antes del arqueo.
+
+### Pendiente fuera de esta rama (carga de configuración, SIS-184)
+
+- `scripts/carga-configuracion-datos.mjs` todavía rechaza dos cajas del mismo tipo y moneda (`shortcut:`), no asigna usuarios ni marca el banco de ahorros (queda `general`; se cambia en Configuración, Cajas, antes de usarlo).
+- `docs/entrega/configuracion/catalogos.csv`: las cajas de la auxiliar, el delegado y la secretaria siguen «por validar» y sin cuenta (ya existen `1110109` a `1110112`).
