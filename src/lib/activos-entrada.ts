@@ -1,0 +1,64 @@
+import { Invalida, texto } from "./socios-entrada.ts";
+import { codigo } from "./configuracion-entrada.ts";
+import { parsearMonto } from "./dinero.ts";
+import { fechaReal, hoyIso } from "./fechas.ts";
+
+// Entrada de los formularios de activos fijos, validada en el servidor. La base sigue siendo quien decide las reglas de negocio.
+export { Invalida, texto };
+
+export const ESTADOS: Record<string, string> = { en_uso: "En uso", en_reparacion: "En reparación", baja: "Dado de baja" };
+
+const crudo = (f: FormData, k: string) => {
+  const v = f.get(k);
+  return typeof v === "string" ? v.trim() : "";
+};
+
+export const marcado = (f: FormData, k: string) => f.get(k) === "si";
+
+// Categoría del activo: el código que se eligió en Configuración.
+export function categoria(f: FormData, k: string): string {
+  return codigo(f, k, "Categoría");
+}
+
+// Costo de compra en Bs, hasta dos decimales.
+export function costo(f: FormData, k: string): number {
+  const cent = parsearMonto(crudo(f, k));
+  if (cent === null || cent <= 0) throw new Invalida("Costo: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 12000 o 12000,50).", k);
+  return cent / 100;
+}
+
+// La fecha de compra es obligatoria y no puede ser futura: un activo que aún no se compró no es un activo.
+export function fechaCompra(f: FormData, k: string, hoy = hoyIso()): string {
+  const v = crudo(f, k);
+  if (!v) throw new Invalida("Fecha de compra: es obligatoria.", k);
+  if (!fechaReal(v)) throw new Invalida("Fecha de compra: escribe una fecha válida.", k);
+  if (v > hoy) throw new Invalida("Fecha de compra: no puede ser futura.", k);
+  return v;
+}
+
+// El número del asiento de la compra es opcional. Se comprueba contra los asientos que existen: aquí solo se valida la forma.
+export function asientoNumero(f: FormData, k: string): string | null {
+  const v = crudo(f, k);
+  if (!v) return null;
+  if (!/^\d{1,12}$/.test(v)) throw new Invalida("Número de asiento: solo cifras, sin puntos ni guiones.", k);
+  return v;
+}
+
+// La vida útil en años se escribe en Configuración: la confirma la contadora, no el código.
+export function vidaUtil(f: FormData, k: string): number | null {
+  const v = crudo(f, k);
+  if (!v) return null;
+  if (!/^\d{1,3}$/.test(v)) throw new Invalida("Vida útil: solo cifras, de 1 a 100.", k);
+  const n = Number(v);
+  if (n < 1 || n > 100) throw new Invalida("Vida útil: debe estar entre 1 y 100 años.", k);
+  return n;
+}
+
+// Una categoría que se deprecia exige la vida útil, y una que no se deprecia va sin ella. Se avisa antes de llamar a la base.
+export function depreciaYVida(f: FormData): { deprecia: boolean; vida: number | null } {
+  const deprecia = marcado(f, "deprecia");
+  const vida = vidaUtil(f, "vida_util_anios");
+  if (deprecia && vida === null) throw new Invalida("Vida útil: una categoría que se deprecia necesita la vida útil en años.", "vida_util_anios");
+  if (!deprecia && vida !== null) throw new Invalida("Vida útil: una categoría que no se deprecia va sin vida útil.", "vida_util_anios");
+  return { deprecia, vida };
+}
