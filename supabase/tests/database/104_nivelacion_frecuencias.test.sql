@@ -362,7 +362,7 @@ select is((select (s ->> 'actual')::boolean from jsonb_array_elements(public.cob
 select is((select (s ->> 'recibo') from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr2')) -> 'semanas') s where (s ->> 'semana')::int = 1) is not null, true, 'vr2 pagó la 1');
 select is((public.cobro_vehiculo(pg_temp.v('vv')) ->> 'cobra') || ' ' || (public.cobro_vehiculo(pg_temp.v('vv')) ->> 'precio'), 'frecuencia_camioneta 60.00', 'volqueta: por semana, a Bs 60');
 select is((select string_agg((s ->> 'semana') || '=' || coalesce(s ->> 'recibo', '-'), ',' order by (s ->> 'semana')::int) from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vv')) -> 'semanas') s),
-  '1=FR 000006,2=-,3=-,4=-,5=-', 'sus semanas, con el recibo que las pagó'); -- camioneta: además, el mes por adelantado (137)
+  '1=FR 000006,2=-', 'sus semanas, con el recibo que las pagó');
 select is((public.cobro_vehiculo(pg_temp.v('v2')) -> 'nivelacion' ->> 'estado') || ' ' || (public.cobro_vehiculo(pg_temp.v('v2')) -> 'nivelacion' ->> 'bloquea'), 'al_dia false', 'hoja al día: no bloquea');
 select is((public.cobro_vehiculo(pg_temp.v('v11')) -> 'nivelacion' ->> 'gestion'), '2026', 'la nivelación mira la gestión anterior a la que se cobra');
 select is((public.cobro_vehiculo(pg_temp.v('v12')) -> 'nivelacion' ->> 'estado') || ' ' || (public.cobro_vehiculo(pg_temp.v('v12')) -> 'nivelacion' ->> 'faltante') || ' '

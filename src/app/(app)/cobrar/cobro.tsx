@@ -256,11 +256,15 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   }
 
   // Camioneta: el mes se suma a lo ya marcado.
-  const mes = datos?.cobra === "frecuencia_camioneta" ? semanasDelMes(semanas, rejillaActiva, limite) : [];
+  const delMes = (ya: Set<string>) => (datos?.cobra === "frecuencia_camioneta" ? semanasDelMes(ya, semanas, rejillaActiva, limite) : []);
+  const mes = delMes(marcadas);
   function marcarMes() {
     if (!mes.length) return;
     cambioDeCobro();
-    setSel((a) => new Set([...a, ...mes.map((s) => s.lunes)]));
+    const nuevas = new Set([...sel, ...mes.map((s) => s.lunes)]);
+    setSel(nuevas);
+    // Sin otro mes que ofrecer el botón se va: si tenía el foco, pasa a la rejilla.
+    if (!rejilla.current?.contains(document.activeElement) && !delMes(new Set([...marcadas, ...nuevas])).length) rejilla.current?.querySelector<HTMLElement>("button[tabindex='0']")?.focus();
   }
 
   function enRejilla(e: React.KeyboardEvent) {
@@ -270,7 +274,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
       e.preventDefault();
       if (!rejillaActiva) return;
       cambioDeCobro();
-      setSel(marcarPendientes(semanas, rejillaActiva, limite));
+      setSel((a) => marcarPendientes(a, semanas, rejillaActiva, limite));
       return;
     }
     if ((e.key === "m" || e.key === "M") && mes.length) {
@@ -411,7 +415,6 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     : "";
   // El motivo se muestra solo donde están las semanas (una región de alerta), no también en el panel.
 
-  const bloqueoAdelanto = aviso?.bloquea ? undefined : semanas.find((s) => s.bloqueo)?.bloqueo; // con la nivelación ya avisada, sobra
   const gestion = semanas[0]?.gestion;
   const celdas: (Semana | number)[] = [...semanas];
   const ult = semanas[semanas.length - 1];
@@ -448,9 +451,6 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
         {fase === "edicion" && carga === "ok" && !motivoNo && sinAtrasadas && (
           <div className="niv" role="alert"><Icono nombre="circle-alert" /><div><span>Las semanas ya transcurridas no se pueden cobrar: {sinAtrasadas}. Avisa a Contabilidad.</span></div></div>
         )}
-        {fase === "edicion" && carga === "ok" && !motivoNo && bloqueoAdelanto && (
-          <div className="niv" role="status"><Icono nombre="circle-alert" /><div><span>{bloqueoAdelanto}.</span></div></div>
-        )}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
             <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || carga === "permiso" || motivoNo ? "alert" : "status"}>
@@ -470,14 +470,13 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                   const pagada = estaPagada(c);
                   const marcada = marcadas.has(c.lunes);
                   const fija = marcada && !!c.exigida;
-                  const bloqueada = !pagada && (!!c.bloqueo || (limite !== null && c.gestion > limite));
-                  const porQue = c.bloqueo ?? motivoBloqueo(aviso);
+                  const bloqueada = !pagada && limite !== null && c.gestion > limite;
                   const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
                   return (
                     <button key={c.lunes} type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
                       aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
-                      aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${porQue}` : ""}`}
-                      title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? porQue : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
+                      aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
+                      title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
                       {pagada && <Icono nombre="check" />}{c.semana}
                     </button>
                   );
