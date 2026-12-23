@@ -4,14 +4,14 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Actualizado el 23-dic-2026 por la mañana. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Actualizado el 23-dic-2026 por la tarde. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
 | Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
 | Avance | **158 de 336 puntos (47 %)**: P1 146 de 168 (87 %), P2 6 de 83, P3 6 de 85. No cuenta los pedidos del 21 y 22-dic, que no tienen puntos |
-| Producción | Supabase `kdumwbowlnxkranahdtq`: **48** migraciones, hasta `20270111300000_cajas`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **48** migraciones, hasta `20270111300000_cajas`, aplicadas después de cada merge. **Falta aplicar `20270119100000_canaston` (PR #75, unido el 23-dic):** hasta entonces la vista Canastón no funciona en producción, y el PR #76 no se une. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
 | En curso | `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. `feat/cuentas-del-plan` (SIS-179, `20270120100000`): agregar y apagar cuentas del plan en uso. PR #64 (SIS-67, bien) y #57 (SIS-164, pruebas en rojo) de Anett: los termina el equipo técnico después de las seis cajas |
 
 ### Siguiente paso concreto
@@ -25,6 +25,10 @@ Actualizado el 23-dic-2026 por la mañana. Con este archivo, los planes que enla
 3. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El profesional externo del lineamiento V1.1 es QUIVO, el mismo superadministrador (CTO, 22-dic).
 
 **Capacitación de la contadora (23-dic, pedida por el CTO).** Guía paso a paso en [`entrega/capacitacion/guia-contadora.html](entrega/capacitacion/guia-contadora.html): 31 pasos con capturas de la base ficticia. Es un solo archivo, se abre en cualquier navegador. El sistema de práctica se maneja con [`practica.sh`](entrega/capacitacion/practica.sh): `encender`, `reiniciar` (vuelve a los datos del principio, unos 20 segundos), `estado` y `apagar`. Corre en el equipo del CTO, en el worktree `capacitacion` (proyecto `smtt-practica`, puertos 5482x en un `supabase/config.jsonc` que **no se versiona**). Desde otra computadora de la red se entra por `https://<ip>:3443` con certificado propio, porque la sesión no se guarda por http fuera del mismo equipo. Al terminar la capacitación: `practica.sh apagar`, borrar los volúmenes `smtt-practica` y quitar el worktree. Las capturas envejecen: rehacerlas si cambia una pantalla. **Observación del CEO sobre el asiento manual (23-dic, 9:35, mirando producción):** «puede haber más de 2 cuentas en un asiento, hasta 10». Ya se admiten de 2 a 100 con «Agregar línea», pero la pantalla abre con dos bloques altos y no se nota; en producción además la lista sale vacía porque no hay plan de cuentas. Propuesta pendiente del visto bueno del CTO: mostrarlo en filas (cuenta, Debe, Haber).
+
+**Informe contable para la contadora y el CEO (23-dic, pedido por el CTO).** Cómo nace cada asiento, los libros, los cierres y qué falta: [documento compartido](https://claude.ai/artifact/PGooi9nkRCMJPaYMLAiGMA), con copia en [`entrega/informe-logica-contable.md`](entrega/informe-logica-contable.md). Se actualiza cuando cambie una regla contable.
+
+**Correcciones de la contadora en la capacitación (23-dic).** Son 12 tareas y una de preguntas, SIS-190 a SIS-202, todas de Anett: [`fuentes/respuestas-contadora-2026-12-23.md`](fuentes/respuestas-contadora-2026-12-23.md), calendario en [`linear.md`](linear.md). Cinco esperan las respuestas de SIS-190. **CAT-04 (SIS-191) entra antes de la carga de producción.** Hasta aclararlo, el ahorro sigue en el libro como pasivo.
 
 Respuestas de la contadora del 22-dic por la tarde y revisión de los PR de Anett: [`fuentes/respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md).
 
@@ -77,7 +81,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 ### Reglas entre ramas
 
 - `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
-- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. `20270109…` es de inventario, `20270110…` de apertura y camionetas, `20270111…` de cajas y estados financieros, y `20270112…` a `20270118…` de Anett (ver [`linear.md`](linear.md)). `20270119…` es del Canastón; la siguiente libre es `20270120…`. Cajas pasa a `20270111300000`. El Canastón va después de cajas. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. `20270109…` es de inventario, `20270110…` de apertura y camionetas, `20270111…` de cajas y estados financieros, y `20270112…` a `20270118…` de Anett (ver [`linear.md`](linear.md)). `20270119…` es del Canastón; `20270120…` de cuentas del plan, `20270121…` de la deuda de hojas y `20270122…` de las correcciones del 23-dic (pruebas 143 a 149); la siguiente libre es `20270123…`, prueba 150. Cajas pasa a `20270111300000`. El Canastón va después de cajas. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
 - Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
 
 ### Esperando a otras personas
@@ -86,6 +90,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 |---|---|---|---|
 | Ajustes de cierre que usa el sindicato (SIS-167) | Contadora, por Anett | 23-dic | El ajuste por inflación y el de UFV, apagados |
 | **Dudas que quedan del 22-dic** (SIS-175): camioneta por semana o por mes, precios de años pasados, plazo de la volqueta, caja del delegado y de la secretaria, feriados, plan de pagos | Contadora, por Anett | 23-dic | Camioneta sin precio: no se le cobra. Una gestión sin precio cargado no se puede nivelar |
+| **Dudas de sus correcciones del 23-dic** (SIS-190): ahorro en el Balance, plan de pagos, fondo de los egresos, «fondo auxiliar», ingreso a medio año | Contadora, por Anett | 24-dic | El ahorro sigue como pasivo y las cinco tareas marcadas en `linear.md` no empiezan |
 | DEC-25, 28, 04 y 17 | Contadora, por Anett | 23-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
 | Impresora de rollo de 8 cm (la de hojas es una Epson L3310) | Contadora, por Anett (SIS-175) | 23-dic | Los recibos salen en hoja |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
