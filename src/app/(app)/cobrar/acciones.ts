@@ -7,14 +7,15 @@ import { leerDatosCobro, type DatosCobro } from "@/lib/cobro-vehiculo";
 import { leerTodas } from "@/lib/cobro-envio";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { motivoDeRpc } from "@/lib/envio-servidor";
+import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
 
 export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro } | { ok: false; motivo: "sesion" | "permiso" | "servicio" };
 
 // Todo lo que la ventanilla necesita del vehículo en una llamada: qué se cobra, el precio, las semanas, la nivelación y el motivo si no se puede cobrar.
-export async function cobroDeVehiculo(vehiculo: string): Promise<RespuestaCobroVehiculo> {
-  if (!UUID.test(vehiculo)) return { ok: false, motivo: "servicio" };
+export async function cobroDeVehiculo(vehiculo: string, papel?: Papel | null): Promise<RespuestaCobroVehiculo> {
+  if (!UUID.test(vehiculo) || !papelValido(papel)) return { ok: false, motivo: "servicio" };
   const supabase = await crearCliente();
-  const { data, error } = await supabase.rpc("cobro_vehiculo", { p_vehiculo: vehiculo });
+  const { data, error } = await (papel ? supabase.rpc("contingencia_vehiculo", { p_fecha: papel.fecha, p_vehiculo: vehiculo }) : supabase.rpc("cobro_vehiculo", { p_vehiculo: vehiculo }));
   if (error) return { ok: false, motivo: motivoDeRpc(error) };
   return { ok: true, datos: leerDatosCobro(data as Record<string, unknown>) };
 }
@@ -28,10 +29,10 @@ export type Cobro = { grupo: string; total: number; recibos: Recibo[] };
 export type RespuestaCobro = { ok: true; cobro: Cobro } | { ok: false; motivo: "sesion" | "permiso" | "negocio" | "entrada" | "servicio"; mensaje?: string };
 
 // total esperado: el servidor rechaza el cobro si el precio cambió desde que el cajero lo vio. La misma clave con los mismos datos devuelve los mismos recibos.
-export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro): Promise<RespuestaCobro> {
-  if (!UUID.test(clave) || !UUID.test(vehiculo) || !envioCobroValido(envio)) return { ok: false, motivo: "entrada" }; // rechazada antes de llamar a la BD: nunca se registró
+export async function cobrar(clave: string, vehiculo: string, envio: EnvioCobro, papel?: Papel | null): Promise<RespuestaCobro> {
+  if (!UUID.test(clave) || !UUID.test(vehiculo) || !envioCobroValido(envio) || !papelValido(papel)) return { ok: false, motivo: "entrada" }; // rechazada antes de llamar a la BD: nunca se registró
   const supabase = await crearCliente();
-  const [rpc, args] = llamadaDeCobro(clave, vehiculo, envio);
+  const [rpc, args] = conPapel(...llamadaDeCobro(clave, vehiculo, envio), papel);
   const { data, error } = await supabase.rpc(rpc, args);
   if (error) {
     if (error.code === "P0001" || error.code === "P0002") return { ok: false, motivo: "negocio", mensaje: error.message.charAt(0).toUpperCase() + error.message.slice(1) };

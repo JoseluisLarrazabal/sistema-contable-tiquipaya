@@ -207,12 +207,15 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | CXC-07 | SIS-200 |
 | CXC-08 | SIS-201 |
 | KAR-09 | SIS-202 |
+| OPE-05 | SIS-203 |
+| CAT-05 | SIS-204 |
+| REP-07 | SIS-205 |
 
 Los de SIS-143 a SIS-157 salen de lo que pidió Anett el 21-dic: [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). Todos están asignados a Anett.
 
 Los de SIS-175 a SIS-187 salen de lo que mandaron el CEO y Anett el 22-dic. De Anett: SIS-175, 185, 186 y 187; el resto es construcción. SIS-188 (QA-09) se agregó el mismo día. Su calendario hasta el 28-dic está en un comentario de SIS-159 (el 25, libre). Si no alcanza, el orden de lo que se suelta está en el mismo comentario.
 
-Los de SIS-190 a SIS-202 salen de las correcciones de la contadora del 23-dic: [`fuentes/respuestas-contadora-2026-12-23.md`](fuentes/respuestas-contadora-2026-12-23.md). Todos de Anett (CTO, 23-dic).
+Los de SIS-190 a SIS-202 salen de las correcciones de la contadora del 23-dic, y los de SIS-203 a SIS-205, de los apuntes de Anett del mismo día: [`fuentes/respuestas-contadora-2026-12-23.md`](fuentes/respuestas-contadora-2026-12-23.md). Todos de Anett (CTO, 23-dic).
 
 Notas: `save_home_pin` solo admite documentos, por eso los proyectos no están fijados en el Home (se acceden desde el menú del equipo). SIS-1 es el issue de bienvenida de Linear.
 
@@ -234,7 +237,7 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | SOC-01 y SOC-02 (SIS-65, SIS-66) | Ficha económica del socio, un PR. Después de AHO-02 y CXC-03 | 26-dic | `20270117…` / 134 |
 | PLA-01 (SIS-88) | Trabajadores, conceptos y parámetros de planilla, sin cálculo | 26-dic | `20270118…` / 135 |
 
-Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Las seis cajas (SIS-177) usan `20270111300000` y la prueba 136; las camionetas, `20270110200000` y la 137; los estados financieros, `20270111200000` y la 138. La conciliación (SIS-79) usa `20270111250000` y la 140. El Canastón (SIS-131), `20270119100000` y la 139. Agregar cuentas al plan (SIS-179), `20270120100000` y la 141. Siguiente migración libre: `20270121…`; prueba: 142.
+Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Las seis cajas (SIS-177) usan `20270111300000` y la prueba 136; las camionetas, `20270110200000` y la 137; los estados financieros, `20270111200000` y la 138. La conciliación (SIS-79) usa `20270111250000` y la 140. El Canastón (SIS-131), `20270119100000` y la 139. Agregar cuentas al plan (SIS-179), `20270120100000` y la 141.
 
 **Correcciones de la contadora, 23-dic** (también para Anett, por pedido del CTO). Las marcadas con * esperan una respuesta de DEC-42 (SIS-190, 24-dic).
 
@@ -252,6 +255,11 @@ Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que A
 | CXC-06 (SIS-199) * | Plan de pagos | 27-dic | `20270122400000` / 146 |
 | CXC-08 (SIS-201) | Cobro parcial con nueva fecha | 27-dic | `20270122600000` / 148 |
 | KAR-09 (SIS-202) * | Ingreso a medio año: tres ejemplos confirmados | 27-dic | `20270122700000` / 149 |
+| CAT-05 (SIS-204) | Las 14 líneas de su Excel, listas en `catalogos.csv` antes de la carga | 24-dic | ninguna |
+| REP-07 (SIS-205) | Filtro de asientos automáticos y manuales en el Libro Diario | 26-dic | `20270125200000` / 153 |
+| OPE-05 (SIS-203) | Egresos desde el banco en bolivianos; diseño antes de programar | 27-dic | `20270125100000` / 152 |
+
+El recibo único usa `20270123100000` y la prueba 150; la contingencia, `20270124100000` y la 151. **Producción ya va por `20270123100000`:** al unir una migración con número menor hay que renumerarla para que quede última; si no, `db push` la rechaza. Siguiente libre: `20270126…` y la 154.
 
 EXT-01 (SIS-83) pasó al equipo técnico.
 
