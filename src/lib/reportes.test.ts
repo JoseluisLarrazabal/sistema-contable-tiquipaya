@@ -49,9 +49,9 @@ test("cantidades: miles con punto y decimales con coma", () => {
 
 test("columna de dólares", () => {
   const base: CajaReporte = { tipo: "ahorro", desde: HOY, hasta: HOY, movimientos: [], cajas: [
-    { codigo: "AHO", nombre: "Ahorro Bs", moneda: "BOB", saldo_inicial: 5, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 5 },
-    { codigo: "AUS", nombre: "Ahorro USD", moneda: "USD", saldo_inicial: 0, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 0 }] };
+    { codigo: "AHO", nombre: "Ahorro Bs", moneda: "BOB", saldo_inicial: 5, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 5, entregas_recibidas: 0, entregas_hechas: 0 },
+    { codigo: "AUS", nombre: "Ahorro USD", moneda: "USD", saldo_inicial: 0, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 0, entregas_recibidas: 0, entregas_hechas: 0 }] };
   assert.equal(mostrarUsd(base), false);
-  assert.equal(mostrarUsd({ ...base, cajas: [base.cajas[0], { ...base.cajas[1], saldo_final: 1 }] }), true);
+  assert.equal(mostrarUsd({ ...base, cajas: [base.cajas[0], { ...base.cajas[1], saldo_final: 1, entregas_recibidas: 0, entregas_hechas: 0 }] }), true);
   assert.equal(mostrarUsd({ ...base, tipo: "ingresos" }), true);
 });

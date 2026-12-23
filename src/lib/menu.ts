@@ -9,6 +9,8 @@ export const ESCRIBE: Rol[] = ["CON", "ADM"];
 export const LECTURA: Rol[] = ["CON", "ADM", "VEN", "FIS"];
 export const escribe = (rol: Rol) => ESCRIBE.includes(rol);
 export const soloMira = (rol: Rol) => rol === "VEN" || rol === "FIS";
+// El responsable de una caja la cuenta aunque no entre a Cajas.
+export const ARQUEO: Rol[] = [...LECTURA, "AUX", "SEC"];
 
 type Entrada = { etiqueta: string; icono: NombreIcono; roles: Rol[]; grupo: number; ruta?: string };
 const VENTANILLA: Rol[] = ["AUX", "CON", "ADM"];
@@ -22,6 +24,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Egresos", icono: "trending-down", roles: LECTURA, grupo: 1, ruta: "/egresos" },
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: LECTURA, grupo: 1, ruta: "/caja" },
   { etiqueta: "Ahorros", icono: "piggy-bank", roles: [...LECTURA, "AUX", "SEC"], grupo: 1, ruta: "/ahorros" },
+  { etiqueta: "Arqueo de mi caja", icono: "wallet", roles: ["AUX", "SEC"], grupo: 1, ruta: "/caja/arqueo" },
   { etiqueta: "Cuentas", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/cuentas" },
   { etiqueta: "Materiales", icono: "package", roles: LECTURA, grupo: 1, ruta: "/materiales" },
   { etiqueta: "Socios y vehículos", icono: "users", roles: LECTURA, grupo: 1, ruta: "/socios" },

@@ -6,7 +6,7 @@ import { hoyIso } from "@/lib/fechas";
 import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
 import { cuentasDeDiferencia, esTipo, lineasDeDeuda } from "@/lib/obligaciones-entrada";
 import { anioConfirmado, anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
-import { cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
+import { cajas, cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
 
@@ -30,6 +30,19 @@ export const guardarCaja = accion(async (f, rpc) => {
     p_moneda: moneda(f, "moneda"), p_cuenta_codigo: cuenta(f, "cuenta"),
   });
   return { ok: "Caja guardada." };
+});
+
+// El tipo y la moneda de la asignación son los de la caja elegida.
+export const asignarCaja = accion(async (f, rpc) => {
+  const k = (await cajas()).find((c) => c.codigo === f.get("caja") && c.tipo !== "banco");
+  if (!k) throw new Invalida("Elige la caja.");
+  await rpc("asignar_caja", { p_usuario: uuid(f, "usuario"), p_tipo: k.tipo, p_moneda: k.moneda, p_caja: k.codigo });
+  return { ok: "Caja asignada." };
+});
+
+export const quitarCaja = accion(async (f, rpc) => {
+  await rpc("asignar_caja", { p_usuario: uuid(f, "usuario"), p_tipo: tipoCaja(f, "tipo"), p_moneda: moneda(f, "moneda"), p_caja: null });
+  return { ok: "Asignación quitada." };
 });
 
 // El código va en mayúsculas, como el de las líneas. Si ya existe, solo cambia el nombre y el inicio de vigencia no se toca (la base lo rechaza).
@@ -64,6 +77,7 @@ export const guardarCuentaBancaria = accion(async (f, rpc) => {
   await rpc("guardar_cuenta_bancaria", {
     p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true), p_banco: texto(f, "banco", "Banco", 80, true),
     p_numero: texto(f, "numero", "Número de cuenta", 40, true), p_moneda: moneda(f, "moneda"), p_cuenta_codigo: cuenta(f, "cuenta"),
+    p_uso: String(f.get("uso") ?? "") || null,
   });
   return { ok: "Cuenta bancaria guardada." };
 });

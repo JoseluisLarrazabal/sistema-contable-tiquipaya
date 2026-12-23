@@ -5,7 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { avisoPosterior, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
 import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
@@ -131,6 +131,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
           {e.cajas.map((c) => {
             const paso = pasoCaja(c);
             const ajustada = tarjetaAjustada(c, e.diferencias);
+            const sinContar = p && avisoSinContar(c);
             return (
               <li key={c.caja_id} className="caja-card">
                 <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small></span>
@@ -143,7 +144,8 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
                   <dt>Pasa a</dt><dd className="cie-banco">{c.destino_nombre ?? "Se queda en la caja"}</dd>
                 </dl>
                 {p && paso !== "listo" && avisoPosterior(c.posterior, c.moneda, p.fecha) && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(c.posterior, c.moneda, p.fecha)}</span></p>}
-                {p && <p className={`cie-paso${paso === "listo" ? " okmsg" : ""}`}><Icono nombre={paso === "listo" ? "check" : "circle-alert"} />{PASO[paso]}</p>}
+                {sinContar ? <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{sinContar}</span></p>
+                  : p && <p className={`cie-paso${paso === "listo" ? " okmsg" : ""}`}><Icono nombre={paso === "listo" ? "check" : "circle-alert"} />{PASO[paso]}</p>}
                 {!soloLectura && p && paso !== "listo" && <Link href={`/caja/arqueo?caja=${c.caja_id}`} className="btn">{paso === "sin_cerrar" ? "Cerrar arqueo" : "Contar"}<span className="sr"> de {c.nombre}</span></Link>}
               </li>
             );
@@ -166,6 +168,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
           {pases.length === 0 && faltan.length === 0 && <p className="hint">No hay efectivo que pasar a banco.</p>}
           {faltan.length > 0 && <p className="hint">Cuánto pasa a cada banco se ve con las cajas contadas y sus arqueos cerrados.</p>}
           {faltan.length > 0 && <ul className="cie-faltan">{faltan.map((t) => <li key={t}><Icono nombre="circle-alert" />{t}</li>)}</ul>}
+          {e.cajas.map((c) => avisoSinContar(c) && <p key={c.caja_id} className="warn" role="note"><Icono nombre="triangle-alert" /><span>{c.nombre}. {avisoSinContar(c)}.</span></p>)}
           {soloLectura ? null : confirmando && faltan.length === 0 ? (
             <div className="warn eg-dup cie-confirma" role="alert">
               <Icono nombre="triangle-alert" />

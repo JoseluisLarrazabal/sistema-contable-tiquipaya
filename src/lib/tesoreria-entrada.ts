@@ -28,18 +28,20 @@ export function validarAhorro(e: EntradaAhorro): AhorroValido {
 }
 
 // ---------------------------------------------------------------- traspasos
-export type CajaTraspaso = { codigo: string; nombre: string; tipo: string; moneda: Moneda };
+// lado: el dinero de ahorro (cajas de ahorro y banco de ahorros) no se cruza con el resto.
+export type CajaTraspaso = { codigo: string; nombre: string; tipo: string; moneda: Moneda; lado: "general" | "ahorro" };
 export type EntradaTraspaso = { origen: string; destino: string; importe: string; recibido: string; referencia: string; glosa: string };
 export const TRASPASO_VACIO: EntradaTraspaso = { origen: "", destino: "", importe: "", recibido: "", referencia: "", glosa: "" };
 export type TraspasoValido = { ok: true; datos: Record<string, unknown>; importe: number; recibido: number | null } | ReturnType<typeof mal>;
 
-// La caja de ahorro no se traspasa: es dinero de terceros en custodia. `cajas` trae solo las que se ofrecen en la pantalla.
+// `cajas` trae las que se ofrecen en la pantalla; la base repite la regla de los lados.
 export function validarTraspaso(e: EntradaTraspaso, cajas: CajaTraspaso[]): TraspasoValido {
   const o = cajas.find((c) => c.codigo === s(e.origen).trim());
   const d = cajas.find((c) => c.codigo === s(e.destino).trim());
   if (!o) return mal("origen", "Elige la caja de donde sale el dinero.");
   if (!d) return mal("destino", "Elige la caja a donde llega el dinero.");
   if (o.codigo === d.codigo) return mal("destino", "El origen y el destino son la misma caja.");
+  if (o.lado !== d.lado) return mal("destino", "El ahorro es dinero de los socios en custodia: solo se mueve entre cajas de ahorro y el banco de ahorros.");
   const importe = parsearMonto(s(e.importe));
   if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 500 o 500,50.");
   if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10.");

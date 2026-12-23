@@ -1,5 +1,5 @@
 -- Datos ficticios para probar la interfaz en local: `pnpm db:demo`. Nombres inventados; no es parte del seed.
--- Contraseña de los tres usuarios: Demo-smtt-2026
+-- Contraseña de los cinco usuarios (aux@, con@, adm@, ven@ y sec@smtt.example): Demo-smtt-2026
 -- Una sola sentencia: `supabase db query` no admite varias.
 do $$
 declare
@@ -34,7 +34,9 @@ select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authentic
 from (values
   ('00000000-0000-4000-8000-0000000000a1'::uuid, 'aux@smtt.example'),
   ('00000000-0000-4000-8000-0000000000c1'::uuid, 'con@smtt.example'),
-  ('00000000-0000-4000-8000-0000000000d1'::uuid, 'adm@smtt.example')) u (id, email)
+  ('00000000-0000-4000-8000-0000000000d1'::uuid, 'adm@smtt.example'),
+  ('00000000-0000-4000-8000-0000000000e1'::uuid, 'ven@smtt.example'),
+  ('00000000-0000-4000-8000-0000000000f1'::uuid, 'sec@smtt.example')) u (id, email)
 on conflict (id) do nothing;
 
   insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
@@ -48,7 +50,8 @@ on conflict do nothing;
 select o.id, m.id, m.rol::app.rol
 from app.org o,
   (values ('00000000-0000-4000-8000-0000000000a1'::uuid, 'AUX'), ('00000000-0000-4000-8000-0000000000c1'::uuid, 'CON'),
-          ('00000000-0000-4000-8000-0000000000d1'::uuid, 'ADM')) m (id, rol)
+          ('00000000-0000-4000-8000-0000000000d1'::uuid, 'ADM'), ('00000000-0000-4000-8000-0000000000e1'::uuid, 'VEN'),
+          ('00000000-0000-4000-8000-0000000000f1'::uuid, 'SEC')) m (id, rol)
 where o.nombre = 'SMTT (desarrollo)'
   and not exists (select 1 from app.usuario_rol ur where ur.user_id = m.id and ur.activo);
 
@@ -408,7 +411,6 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_cuenta_bancaria('BNUD', 'Banco Unión USD', 'Banco Unión (ficticio)', '10000-0002-DEMO', 'USD', '162');
     -- Cierre del día: a dónde pasa cada caja y las cuentas del ajuste de arqueo.
     perform public.fijar_destino_cierre('ING', 'BNU');
-    perform public.fijar_destino_cierre('AHO', 'BNU'); -- una sola cuenta de banco en bolivianos
     perform public.fijar_destino_cierre('CJU', 'BNUD');
     perform public.guardar_cuentas_arqueo('57', '47');
     perform public.configurar_serie('TR', 'Traspasos', 0);
@@ -474,6 +476,51 @@ where o.nombre = 'SMTT (desarrollo)'
       perform public.comprar_articulos('demo-compra-0001', jsonb_build_object('forma', 'contado', 'respaldo', 'Factura 0002-2026 (ficticia)',
         'lineas', jsonb_build_array(jsonb_build_object('articulo', 'PANTER', 'cantidad', 10, 'importe', 200), jsonb_build_object('articulo', 'LETRERO', 'cantidad', 9, 'importe', 360))));
     end if;
+    reset role;
+  end if;
+
+  -- CAJ-01: una caja por responsable, el banco de ahorros y quién usa cada caja. ING y AHO quedan como las de la contadora.
+  -- Va al final: lo de arriba se registra cuando todavía hay una sola caja por tipo.
+  if exists (select 1 from app.caja where org_id = v_org and codigo = 'IAU') then
+    raise notice 'las cajas por responsable ya existen';
+  else
+    v_hoy := app.hoy(v_org);
+    select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
+    select s.lunes into v_lunes from app.semanas_cobrables(v_org, v_hoy) s order by s.lunes desc offset 1 limit 1;
+    -- Los identificadores se leen antes de tomar el rol: a AUX, VEN y SEC las tablas no les dan todas las filas.
+    select id into v_veh from app.vehiculo where org_id = v_org and codigo = 'DEMO-V4';
+    select id into v_veh2 from app.vehiculo where org_id = v_org and codigo = 'DEMO-V5';
+    select jsonb_object_agg(codigo, id) into v_j from app.persona where org_id = v_org and codigo in ('DEMO-03', 'DEMO-06');
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.guardar_cuenta(v_plan, c.cod, c.nom, 'deudora', 'activo', c.imp, false, 'BOB', null)
+    from (values ('10', 'Cajas por responsable', false), ('101', 'Caja de ingresos Bs, auxiliar', true), ('102', 'Caja de ingresos Bs, delegado', true),
+      ('103', 'Caja de ahorro Bs, auxiliar', true), ('104', 'Caja de ahorro Bs, secretaria', true), ('163', 'Banco de ahorros Bs', true)) c (cod, nom, imp);
+    perform public.guardar_caja('IAU', 'Caja de ingresos de la auxiliar', 'ingresos', 'BOB', '101');
+    perform public.guardar_caja('IDE', 'Caja de ingresos del delegado', 'ingresos', 'BOB', '102');
+    perform public.guardar_caja('AAU', 'Caja de ahorro de la auxiliar', 'ahorro', 'BOB', '103');
+    perform public.guardar_caja('ASE', 'Caja de ahorro de la secretaria', 'ahorro', 'BOB', '104');
+    perform public.guardar_cuenta_bancaria('BNA', 'Banco de ahorros Bs', 'Banco Unión (ficticio)', '10000-0003-DEMO', 'BOB', '163', 'ahorro');
+    perform public.fijar_destino_cierre('IAU', 'BNU');
+    perform public.fijar_destino_cierre('IDE', 'BNU');
+    perform public.asignar_caja(a.u::uuid, a.tipo, 'BOB', a.caja)
+    from (values
+      ('00000000-0000-4000-8000-0000000000c1', 'ingresos', 'ING'), ('00000000-0000-4000-8000-0000000000c1', 'ahorro', 'AHO'),
+      ('00000000-0000-4000-8000-0000000000d1', 'ingresos', 'ING'), ('00000000-0000-4000-8000-0000000000d1', 'ahorro', 'AHO'),
+      ('00000000-0000-4000-8000-0000000000a1', 'ingresos', 'IAU'), ('00000000-0000-4000-8000-0000000000a1', 'ahorro', 'AAU'),
+      ('00000000-0000-4000-8000-0000000000e1', 'ingresos', 'IDE'), ('00000000-0000-4000-8000-0000000000f1', 'ahorro', 'ASE')) a (u, tipo, caja);
+    -- Un movimiento en cada caja nueva.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000004', v_veh,
+      array[v_lunes], null, 90);
+    perform public.registrar_ahorro('demo-ahorro-0003', jsonb_build_object('moneda', 'BOB', 'importe', 25,
+      'persona_id', v_j ->> 'DEMO-03'));
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000005', v_veh2,
+      array[v_lunes], null, 90);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","role":"authenticated"}', true);
+    perform public.registrar_ahorro('demo-ahorro-0004', jsonb_build_object('moneda', 'BOB', 'importe', 15,
+      'persona_id', v_j ->> 'DEMO-06'));
     reset role;
   end if;
 end $$;
