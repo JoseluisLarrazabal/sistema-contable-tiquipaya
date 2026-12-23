@@ -255,7 +255,7 @@ Decisión del CTO: el sistema se entrega en 0 km, vacío; todo se prueba con dat
 |---|---|---|
 | REP-05 (SIS-59) | Canceled | Sin corrida en paralelo, no hace falta |
 | QA-03 (SIS-56) | Backlog | Renombrado: día completo con datos ficticios |
-| CTB-03 (SIS-48) | Backlog | Función de apertura; el sindicato carga sus saldos |
+| CTB-03 (SIS-48) | Done | Función de apertura; el sindicato carga sus saldos |
 | ARQ-03 (SIS-30) | Backlog | Saldo inicial lo escribe el sindicato en CFG-01 |
 | NUM-01 (SIS-10) | Done | Solo título y descripción: número inicial configurable |
 | CTB-01 (SIS-7), CTB-07 (SIS-132) | sin cambio de estado | Importación probada con archivo ficticio; cambio de versión del plan sin plan v0 |
