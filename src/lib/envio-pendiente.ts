@@ -34,7 +34,8 @@ export function borrarPendiente(a: Almacen | null, llave: string): void {
 }
 
 // Devuelve el envío pendiente del usuario, o null. Lo ajeno (otro usuario) o dañado se borra: no es recuperable y no debe quedar a la vista.
-export function leerPendiente<E extends Record<string, string>>(a: Almacen | null, llave: string, usuario: string, vacia: E): Pendiente<E> | null {
+// nuevos: campos que un envío guardado por una versión anterior no trae; se leen vacíos en vez de descartarlo.
+export function leerPendiente<E extends Record<string, string>>(a: Almacen | null, llave: string, usuario: string, vacia: E, nuevos: (keyof E)[] = []): Pendiente<E> | null {
   let crudo: string | null;
   try {
     crudo = a?.getItem(llave) ?? null;
@@ -42,7 +43,7 @@ export function leerPendiente<E extends Record<string, string>>(a: Almacen | nul
     return null;
   }
   if (crudo === null) return null;
-  const p = validar(crudo, vacia);
+  const p = validar(crudo, vacia, nuevos);
   if (!p || p.usuario !== usuario) {
     borrarPendiente(a, llave);
     return null;
@@ -50,7 +51,7 @@ export function leerPendiente<E extends Record<string, string>>(a: Almacen | nul
   return p;
 }
 
-function validar<E extends Record<string, string>>(crudo: string, vacia: E): Pendiente<E> | null {
+function validar<E extends Record<string, string>>(crudo: string, vacia: E, nuevos: (keyof E)[]): Pendiente<E> | null {
   let x: unknown;
   try {
     x = JSON.parse(crudo);
@@ -64,6 +65,7 @@ function validar<E extends Record<string, string>>(crudo: string, vacia: E): Pen
   const e = o.entrada as Record<string, unknown>;
   const entrada = { ...vacia };
   for (const k of Object.keys(vacia) as (keyof E)[]) {
+    if (e[k as string] === undefined && nuevos.includes(k)) continue;
     if (typeof e[k as string] !== "string") return null;
     entrada[k] = e[k as string] as E[keyof E];
   }

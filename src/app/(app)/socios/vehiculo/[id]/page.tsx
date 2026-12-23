@@ -7,10 +7,10 @@ import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
-import { cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, reactivarVehiculo, transferirVehiculo } from "../../acciones";
+import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
 import { Fecha, Motivo, SelectLinea, SelectModalidad } from "../../campos";
 import { Campo } from "@/components/campo";
-import { fichaVehiculo, hojasPrevias, idValido, type Historia } from "../../datos";
+import { autorizacionHojas, fichaVehiculo, hojasPrevias, idValido, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
@@ -55,7 +55,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   // Semanas previas: solo CON las carga (la base lo exige) y solo tienen sentido en modalidades que pagan por semana.
   const porHojas = v.modalidad === "hoja_ruta";
   const anual = v.modalidad === "volqueta"; // paga por año: previas 52 (pagada) o 0
-  const conPrevias = ctx.rol === "CON" && (porHojas || v.modalidad === "camioneta" || v.modalidad === "radio_movil" || anual);
+  const paga = porHojas || v.modalidad === "camioneta" || v.modalidad === "radio_movil" || anual;
+  const conPrevias = ctx.rol === "CON" && paga;
+  const autorizacion = paga && v.baja_fecha === null ? await autorizacionHojas(id) : null;
   const unidad = porHojas ? "hojas" : "semanas";
   const previas = conPrevias ? await hojasPrevias(id) : [];
   const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
@@ -86,6 +88,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         </div>
         {baja && (
           <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
+        )}
+        {autorizacion && (
+          <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span><b>Autorizado a seguir comprando sin pagar las gestiones anteriores.</b> {autorizacion.motivo}</span></div></div>
         )}
       </div>
 
@@ -186,6 +191,20 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                     <FormAccion key={gestionPrevia} accion={guardarHojasPrevias} boton="Guardar">
                       <input type="hidden" name="vehiculo" value={v.id} />
                       <CamposHojasPrevias gestion={gestionPrevia} unidad={unidad} anual={anual} previa={previas.find((p) => p.gestion === gestionPrevia)} />
+                    </FormAccion>
+                  </details>
+                </>
+              )}
+
+              {conPrevias && (
+                <>
+                  <h2 className="sec">Deudas de gestiones anteriores</h2>
+                  <p className="hint">{autorizacion ? "Al retirar la autorización vuelve a regir el bloqueo por gestiones anteriores. Las deudas no cambian." : "La autorización deja comprar la gestión en curso aunque deba anteriores. Las deudas siguen pendientes."} La autorización es del titular: si el vehículo cambia de titular deja de contar y el nuevo pide la suya.</p>
+                  <details className="acc" name="acciones">
+                    <summary>{autorizacion ? "Retirar autorización" : "Autorizar a seguir comprando"}</summary>
+                    <FormAccion accion={autorizacion ? retirarAutorizacion : autorizarCompra} boton={autorizacion ? "Retirar autorización" : "Autorizar"}>
+                      <input type="hidden" name="vehiculo" value={v.id} />
+                      <Motivo id="au-motivo" obligatorio />
                     </FormAccion>
                   </details>
                 </>

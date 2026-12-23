@@ -6,7 +6,7 @@ import { Invalida } from "./socios-entrada.ts";
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 const k = (o: Partial<Concepto> = {}): Concepto => ({
   id: "1", codigo: "HOJA", nombre: "Hoja", naturaleza: "ingreso_restringido", serie: "HR", fondo: null, exige_persona: false, activo: true, importe_libre: false,
-  roles_habilitados: ["ADM", "CON"], precio_vigente: 90, tiene_regla: true, uso: null, precio_estable: false, ...o,
+  roles_habilitados: ["ADM", "CON"], precio_vigente: 90, tiene_regla: true, uso: null, precio_estable: false, requisito: null, ...o,
 });
 const l = (o: Partial<LineaRegla>): LineaRegla => ({
   regla_id: "r1", concepto: "HOJA", sentido: "entrada", moneda: null, vigente_desde: "2026-01-01", vigente: true, n: 1, lado: "debe", cuenta_codigo: null, caja_ref: "origen",

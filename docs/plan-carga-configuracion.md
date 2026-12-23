@@ -21,7 +21,7 @@ Un script que deja una base vacía lista para cobrar: plan de cuentas, gestiones
 3. **Los datos viven en CSV** en `docs/entrega/configuracion/`, para que la contadora los revise sin leer código. El plan de cuentas sigue en `docs/plan-cuentas-modelo/plan_cuentas_modelo.csv`. Los artículos van en `articulos.csv` y se crean con `crear_articulo`; el conteo y el costo van por la pantalla de existencia inicial.
 4. **Una fila «por validar» no se carga.** El script la lista. Nunca completa un dato que falta con una suposición.
 5. **Sin `--aplicar` no escribe nada:** valida los archivos y muestra lo que haría.
-6. **Se puede repetir.** Lo que ya está igual se salta. Si algo existe con otro valor, se detiene y lo dice; no lo pisa. No cuentan como diferencia los precios y repartos puestos después en pantalla, ni una cuenta activada en la base. Una cuenta que el archivo activa se activa (corregido el 23-dic, tras dos revisiones).
+6. **Se puede repetir.** Lo que ya está igual se salta. Si algo existe con otro valor, se detiene y lo dice; no lo pisa. No cuentan como diferencia los precios y repartos puestos después en pantalla, ni las cuentas agregadas, renombradas o apagadas en un plan activo (salen como aviso). Una cuenta que el archivo activa se enciende solo si la carga la usa (corregido el 23-dic, con CTB-10).
 7. **Orden en los conceptos que reparten:** la regla con fecha 1-ene-2026 y el reparto que suma el precio, y después el precio. Al revés, el precio de 2026 puede perder su reparto cuando entre uno de 2027 (`plan-reglas-hojas.md`).
 
 ## Cómo se corre en producción

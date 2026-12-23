@@ -5,7 +5,8 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
 import { formatearFecha } from "@/lib/buscar";
-import { codigo, Invalida, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
+import { codigo, cuenta, Invalida, moneda, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
+import { codigoMadre, largoHijo } from "@/lib/cuentas-plan";
 import { contabilizarTodo, textoResumen, type Lote } from "@/lib/contabilizar";
 import { ArchivoInvalido, leerPlan, MAX_BYTES } from "@/lib/plan-csv";
 
@@ -105,3 +106,27 @@ export const desactivarPlan = accion(async (f, rpc) => {
 });
 
 export const contabilizarPendientes = accion(async (_f, rpc) => textoResumen(await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>), (n) => `${n} ${n === 1 ? "cobro" : "cobros"}`));
+
+// CTB-10. La base rechaza el código repetido, la madre que recibe movimientos y apagar una cuenta en uso o con saldo, y dice por qué.
+export const agregarCuenta = accion(async (f, rpc) => {
+  const madre = cuenta(f, "madre"), cod = cuenta(f, "codigo");
+  if (codigoMadre(cod) !== madre) throw new Invalida(`El código de una cuenta dentro de ${madre} empieza con ${madre} y tiene ${largoHijo(madre)} cifras.`, "codigo");
+  const nombre = texto(f, "nombre", "Nombre", 120, true);
+  await rpc("agregar_cuenta", {
+    p_plan_id: uuid(f, "plan"), p_codigo: cod, p_nombre: nombre, p_naturaleza: String(f.get("naturaleza")), p_clase: String(f.get("clase")),
+    p_imputable: f.get("grupo") !== "si", p_requiere_auxiliar: f.get("auxiliar") === "si", p_moneda: moneda(f, "moneda"),
+    p_rubro_eeff: texto(f, "rubro", "Rubro", 120),
+  });
+  return { ok: `Cuenta ${cod}, ${nombre}, agregada.` };
+});
+
+export const renombrarCuenta = accion(async (f, rpc) => {
+  await rpc("renombrar_cuenta", { p_cuenta_id: uuid(f, "cuenta"), p_nombre: texto(f, "nombre", "Nombre", 120, true), p_rubro_eeff: texto(f, "rubro", "Rubro", 120) });
+  return { ok: "Cambios guardados." };
+});
+
+export const cambiarEstadoCuenta = accion(async (f, rpc) => {
+  const activa = f.get("activa") === "si";
+  await rpc("cambiar_estado_cuenta", { p_cuenta_id: uuid(f, "cuenta"), p_activa: activa, p_motivo: texto(f, "motivo", "Motivo", 200, true) });
+  return { ok: `Cuenta ${String(f.get("codigo"))} ${activa ? "encendida" : "apagada"}.` };
+});

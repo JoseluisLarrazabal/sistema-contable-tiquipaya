@@ -1,5 +1,5 @@
 begin;
-select plan(55);
+select plan(62);
 
 -- ACT-01: registro de activos fijos. Prueba: alta, corrección, baja, terreno sin depreciación, asiento inexistente rechazado y
 -- roles sin permiso rechazados. El registro no mueve dinero ni crea asientos: el asiento de la compra se hace aparte.
@@ -92,6 +92,20 @@ select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"M
   '^P0002: el asiento 999 no existe', 'un asiento inexistente se rechaza');
 select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"MAQ","nombre":"Otra","fecha_compra":"2027-01-10","costo":100,"asiento_numero":"abc"}'::jsonb)$$),
   '^P0001: el número de asiento debe ser un número entero', 'y un número que no es número también');
+-- La numeración empieza de nuevo cada año: con el mismo número en 2026 hay que decir el año.
+insert into ids select 'asiento26', (public.registrar_asiento_manual('m2', '{"fecha":"2026-12-30","glosa":"Compra ficticia","respaldo":"Factura ficticia",
+  "lineas":[{"cuenta":"31","debe":700},{"cuenta":"31","haber":700}]}'::jsonb) ->> 'asiento_id')::uuid;
+select is((select count(distinct numero)::int from app.asiento where id in (pg_temp.v('asiento'), pg_temp.v('asiento26'))), 1, 'el número se repite en 2026 y 2027');
+select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"MAQ","nombre":"Otra","fecha_compra":"2027-01-10","costo":100,"asiento_numero":"1"}'::jsonb)$$),
+  'más de un año: indica el año', 'sin el año no se guarda');
+select lives_ok($$select public.guardar_activo(pg_temp.v('a1'), '{"categoria":"MAQ","nombre":"Torno","fecha_compra":"2027-01-10","costo":12000.50,"asiento_numero":"1","asiento_anio":"2026"}'::jsonb)$$,
+  'con el año, se guarda');
+select is((select asiento_fecha from public.activos_fijos() where id = pg_temp.v('a1')), date '2026-12-30', 'y queda el de ese año');
+select lives_ok($$select public.anular_asiento_manual(pg_temp.v('asiento26'), 'mal hecho')$$, 'se anula el de 2026');
+select matches(pg_temp.err($$select public.guardar_activo(pg_temp.v('a1'), '{"categoria":"MAQ","nombre":"Torno","fecha_compra":"2027-01-10","costo":12000.50,"asiento_numero":"1","asiento_anio":"2026"}'::jsonb)$$),
+  'está anulado', 'un asiento anulado no vale');
+select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"terreno","nombre":"Terreno","deprecia":true,"vida_util_anios":50}'::jsonb)$$),
+  'un terreno no se deprecia', 'tampoco escrito en minúsculas');
 select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"INVENTADA","nombre":"Otra","fecha_compra":"2027-01-10","costo":100}'::jsonb)$$),
   '^P0002: la categoría INVENTADA no existe', 'una categoría inventada se rechaza');
 select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"MAQ","nombre":"Otra","fecha_compra":"2028-01-01","costo":100}'::jsonb)$$),

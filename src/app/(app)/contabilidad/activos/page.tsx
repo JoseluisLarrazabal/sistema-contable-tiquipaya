@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
+import { ESTADOS } from "@/lib/activos-entrada";
 import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
@@ -9,7 +10,6 @@ import { exigirLectura, type Activo } from "./datos";
 
 export const metadata = { title: "Activos fijos" };
 
-const ESTADOS: Record<Activo["estado"], string> = { en_uso: "En uso", en_reparacion: "En reparación", baja: "Dado de baja" };
 const bs = (n: number | string) => formatearMonto(aCentavos(Number(n)));
 
 export default function Page() {
@@ -76,7 +76,7 @@ async function Activos() {
                 <td>{f.ubicacion ?? "—"}</td>
                 <td>{f.responsable ?? "—"}</td>
                 <td>{ESTADOS[f.estado]}</td>
-                <td className="num">{f.asiento_numero === null ? "—" : f.asiento_numero}</td>
+                <td className="num">{f.asiento_numero === null ? "—" : `${f.asiento_numero}/${f.asiento_fecha!.slice(0, 4)}`}</td>
               </tr>
             ))}
           </tbody>

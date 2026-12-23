@@ -105,6 +105,7 @@ const pasos = planificar(datos, {
 const de = (a) => pasos.filter((p) => p.accion === a);
 console.log(`\nPasos: ${de("crear").length} por crear, ${de("igual").length} ya iguales, ${de("distinto").length} distintos.`);
 for (const p of de("crear")) console.log(`  crear  ${p.que}`);
+for (const p of de("aviso")) console.log(`  aviso  ${p.que}`);
 if (de("distinto").length) salir(`hay cosas que ya existen con otro valor. No se pisan:\n  ${de("distinto").map((p) => `${p.que.trim()}: ${p.motivo}`).join("\n  ")}`);
 if (!aplicar) {
   console.log(de("crear").length ? "\nNo se escribió nada. Para cargarlo, repite con --aplicar." : "\nNo hay nada nuevo que cargar.");

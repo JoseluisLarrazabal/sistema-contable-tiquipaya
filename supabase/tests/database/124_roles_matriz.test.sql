@@ -19,7 +19,7 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy buscar_socios mi_contexto tipo_cambio_del_dia'),
   ('consulta', 'ADM CON AUX SEC', 'ahorro_por_clave'),
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
-  ('consulta', 'ADM CON', 'egreso_por_clave obligacion_por_clave recibos_anulables traspaso_por_clave'),
+  ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave obligacion_por_clave recibos_anulables traspaso_por_clave'),
   ('consulta', 'ADM', 'listar_usuarios'),
   ('consulta', 'ADM CON VEN FIS', 'activo_categorias activos_fijos inventario_movimientos materiales'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
@@ -40,14 +40,22 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX', 'cobrar_frecuencia_anual cobrar_frecuencias nivelar_hojas registrar_ingreso'),
   ('cambio', 'ADM CON AUX VEN', 'cobrar_hojas'),
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
+  ('cambio', 'ADM CON AUX VEN', 'imprimir_hojas'), -- ídem, solo la hoja de ruta
+  ('cambio', 'ADM CON', 'guardar_impresion_hoja'),
   ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
   ('cambio', 'ADM CON', 'registrar_asiento_manual anular_asiento_manual'),
+  ('cambio', 'ADM CON', 'agregar_cuenta renombrar_cuenta'),
   ('consulta', 'ADM CON', 'asiento_manual_por_clave asiento_manual_opciones'),
   ('consulta', 'ADM CON VEN FIS', 'asientos_manuales periodos_cierre'),
   ('cambio', 'ADM CON', 'registrar_apertura anular_apertura'),
   ('consulta', 'ADM CON', 'apertura_por_clave revisar_apertura'),
   ('consulta', 'ADM CON', 'estados_financieros conciliacion'),
+  ('consulta', 'ADM CON VEN FIS', 'deudas_hojas_propuestas'),
+  ('cambio', 'CON', 'reconocer_deuda_hojas autorizar_compra_hojas retirar_autorizacion_hojas'),
   ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
+  ('cambio', 'ADM CON', 'fijar_requisito_concepto entregar_canaston anular_entrega_canaston marcar_requisito_previo anular_requisito_previo'),
+  ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
+  ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;

@@ -1,6 +1,6 @@
 // Lo puro de la carga de configuración: leer los CSV, validarlos y comparar con lo que ya hay en la base. No toca la red ni el disco.
 // Las reglas del negocio las decide la base; aquí solo se atrapa antes de escribir lo que dejaría la carga a medias.
-import { COBRADORES, NATURALEZAS, USOS } from "../src/lib/conceptos.ts";
+import { COBRADORES, llevaRequisito, NATURALEZAS, REQUISITOS, USOS } from "../src/lib/conceptos.ts";
 import { leerCsv } from "../src/lib/csv.ts";
 import { parsearMonto } from "../src/lib/dinero.ts";
 import { fechaReal, hoyIso } from "../src/lib/fechas.ts";
@@ -8,7 +8,7 @@ import { cuentasDeDiferencia, lineasDeDeuda } from "../src/lib/obligaciones-entr
 import { leerPlan } from "../src/lib/plan-csv.ts";
 
 const COLUMNAS = {
-  conceptos: ["codigo", "nombre", "tipo", "serie", "quien_cobra", "cuenta", "fondo", "precio", "desde", "uso", "pide_persona", "precio_estable", "estado", "falta", "nota"],
+  conceptos: ["codigo", "nombre", "tipo", "serie", "quien_cobra", "cuenta", "fondo", "precio", "desde", "uso", "requisito", "pide_persona", "precio_estable", "estado", "falta", "nota"],
   articulos: ["codigo", "nombre", "precio", "fondo", "cuenta_inventario", "cuenta_venta", "cuenta_costo", "estado", "falta"],
   catalogos: ["tipo", "codigo", "nombre", "valor", "cuenta", "moneda", "banco", "numero_cuenta", "pasa_a", "desde", "estado", "falta", "nota"],
 };
@@ -80,7 +80,6 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
   const catalogos = filasDe("catalogos", textos.catalogos, mal);
   const bancosListos = new Set(catalogos.filter((f) => f.tipo === "banco" && f.estado.toLowerCase() === "listo").map((f) => f.codigo));
   const cuentasDeCaja = new Set();
-  const cajaPorTipo = new Set();
   for (const f of catalogos) {
     const t = f.tipo;
     if (!TIPOS.includes(t)) { mal("catalogos", f.n, `tipo desconocido «${t}»: ${TIPOS.join(", ")}.`); continue; }
@@ -100,6 +99,7 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
       if (!f.nombre) mal("catalogos", f.n, "falta el nombre.");
     }
     if (t === "caja" && !["ingresos", "ahorro"].includes(f.valor)) mal("catalogos", f.n, "en una caja, valor es «ingresos» o «ahorro».");
+    if (t === "banco" && !["general", "ahorro"].includes(f.valor)) mal("catalogos", f.n, "en un banco, valor es «general» o «ahorro».");
     if (t === "caja" || t === "banco") {
       if (!["BOB", "USD"].includes(f.moneda)) mal("catalogos", f.n, "moneda: BOB o USD.");
       if (t === "banco" && (!f.banco || !f.numero_cuenta)) mal("catalogos", f.n, "faltan el banco o el número de cuenta.");
@@ -110,11 +110,9 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
       cuentasDeCaja.add(f.cuenta);
     }
     if (t === "caja") {
-      // shortcut: la base admite una caja por tipo y moneda; se quita cuando entren las seis cajas (plan-cajas-por-responsable.md).
-      if (cajaPorTipo.has(`${f.valor} ${f.moneda}`)) mal("catalogos", f.n, `ya hay otra caja de ${f.valor} en ${f.moneda}: el sistema admite una.`);
-      cajaPorTipo.add(`${f.valor} ${f.moneda}`);
       const banco = f.pasa_a && catalogos.find((b) => b.tipo === "banco" && b.codigo === f.pasa_a);
       if (banco && banco.moneda !== f.moneda) mal("catalogos", f.n, `«pasa_a»: el banco ${f.pasa_a} es en ${banco.moneda} y la caja en ${f.moneda}.`);
+      if (banco?.valor === "ahorro") mal("catalogos", f.n, `«pasa_a»: el banco ${f.pasa_a} es el del ahorro; una caja de ingresos pasa al general.`);
     }
     if (t === "caja" && f.pasa_a) {
       if (f.valor === "ahorro") mal("catalogos", f.n, "el ahorro no pasa solo al banco: deja «pasa_a» vacío.");
@@ -139,7 +137,7 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
   for (const f of filasDe("conceptos", textos.conceptos, mal)) {
     if (!clasificar("conceptos", f, `concepto:${f.codigo}`)) continue;
     const m = (t) => mal("conceptos", f.n, `${f.codigo}: ${t}`);
-    const x = { n: f.n, codigo: f.codigo, nombre: f.nombre, serie: f.serie, cuenta: f.cuenta, uso: f.uso || null, reparto: null };
+    const x = { n: f.n, codigo: f.codigo, nombre: f.nombre, serie: f.serie, cuenta: f.cuenta, uso: f.uso || null, requisito: f.requisito || null, reparto: null };
     if (!CODIGO.test(f.codigo)) m("código inválido (hasta 20 letras, números, guion).");
     if (!f.nombre || f.nombre.length > 80) m("el nombre falta o pasa de 80 letras.");
     x.naturaleza = porEtiqueta(NATURALEZAS, f.tipo);
@@ -208,6 +206,9 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
       if (usos.has(x.uso)) m(`otro concepto ya tiene el uso «${x.uso}».`);
       usos.add(x.uso);
     }
+    if (x.requisito && (!Object.hasOwn(REQUISITOS, x.requisito) || !llevaRequisito(x))) {
+      m(`requisito «${x.requisito}»: ${Object.keys(REQUISITOS).join(", ")}, y solo en un ingreso sin uso.`);
+    }
     listos.concepto.push(x);
   }
 
@@ -266,8 +267,11 @@ const cuentaNormal = (c) => ({
 
 // base: lo que hay hoy (vistas v_*). Devuelve los pasos en el orden de carga, cada uno «crear», «igual» o «distinto».
 // Un paso a crear trae sus llamadas [{rpc, args}]; args puede ser una función del contexto (el id del plan recién creado).
+// «aviso» no detiene ni escribe: es algo que se cambió en pantalla sobre un plan ya activo.
 export function planificar({ listos, cuentas }, base) {
   const pasos = [];
+  const usadas = [...listos.caja.map((x) => x.cuenta), ...listos.banco.map((x) => x.cuenta), ...listos.cuenta_deuda.map((x) => x.codigo),
+    ...listos.concepto.flatMap((x) => x.cuentas ?? [x.cuenta]), ...listos.articulo.flatMap((x) => [x.cuenta_inventario, x.cuenta_venta, x.cuenta_costo])];
   const paso = (que, hay, quiere, llamadas) => {
     if (!hay) return pasos.push({ que, accion: "crear", llamadas });
     const d = difiere(hay, quiere);
@@ -290,24 +294,29 @@ export function planificar({ listos, cuentas }, base) {
     if (otro) { pasos.push({ que, accion: "distinto", motivo: `ya hay otro plan activo: ${otro.codigo}` }); continue; }
     if (!hay) { pasos.push({ que, accion: "crear", llamadas: [crear, importar, activar] }); continue; }
     const enBase = new Map(base.cuentas.filter((c) => c.plan_id === hay.id).map((c) => [c.codigo, c]));
-    // En un plan activo el estado no detiene la carga: se activa lo que el archivo activa, y lo activado en la base se deja.
-    const porActivar = [];
+    // En un plan activo, lo que se cambia en pantalla (nombre, rubro, estado, cuentas de más) no detiene ni se pisa. Solo se activa lo que
+    // esta carga necesita: una cuenta que ella usa, o un grupo que la contiene.
+    const porActivar = [], cambiadas = [];
     const distintas = cuentas.filter((c) => {
       const b = enBase.get(c.codigo);
       if (!b) return true;
       const quiere = cuentaNormal(c), tiene = cuentaNormal(b);
       if (hay.vigente_desde) {
-        if (quiere.activa && !tiene.activa) porActivar.push(b);
-        tiene.activa = quiere.activa;
+        const activar = quiere.activa && !tiene.activa && usadas.some((u) => u.startsWith(c.codigo));
+        if (activar) porActivar.push(b);
+        if (tiene.nombre !== quiere.nombre || tiene.rubro_eeff !== quiere.rubro_eeff || (quiere.activa && !tiene.activa && !activar)) cambiadas.push(c.codigo);
+        for (const k of ["activa", "nombre", "rubro_eeff"]) tiene[k] = quiere[k];
       }
       return orden(tiene) !== orden(quiere);
     }).map((c) => c.codigo);
     const sobran = enBase.size - (cuentas.length - distintas.length);
     if (!hay.vigente_desde && enBase.size === 0) pasos.push({ que, accion: "crear", llamadas: [importar, activar], planId: hay.id });
-    else if (distintas.length || sobran) pasos.push({ que, accion: "distinto", motivo: `las cuentas no son las del archivo (${distintas.slice(0, 5).join(", ") || `${sobran} de más`})` });
+    else if (distintas.length || (sobran && !hay.vigente_desde)) pasos.push({ que, accion: "distinto", motivo: `las cuentas no son las del archivo (${distintas.slice(0, 5).join(", ") || `${sobran} de más`})` });
     else if (!hay.vigente_desde) pasos.push({ que, accion: "crear", llamadas: [activar], planId: hay.id });
     else {
       paso(que, hay, { vigente_desde: p.desde }, []);
+      const cambios = [cambiadas.length && `con otro nombre, rubro o apagadas: ${cambiadas.join(", ")}`, sobran && `agregadas: ${sobran}`].filter(Boolean);
+      if (cambios.length) pasos.push({ que: `cuentas cambiadas en pantalla, se dejan como están (${cambios.join("; ")})`, accion: "aviso" });
       // Los grupos primero (código más corto): la base no deja una cuenta activa bajo un grupo inactivo.
       for (const c of porActivar.sort((a, b) => a.codigo.length - b.codigo.length)) {
         pasos.push({ que: `activar la cuenta ${c.codigo} ${c.nombre}`, accion: "crear",
@@ -328,8 +337,8 @@ export function planificar({ listos, cuentas }, base) {
   }
   for (const b of listos.banco) {
     paso(`banco ${b.codigo} ${b.nombre}`, base.cajas.find((x) => x.codigo === b.codigo),
-      { nombre: b.nombre, tipo: "banco", moneda: b.moneda, cuenta_codigo: b.cuenta, banco: b.banco, numero_cuenta: b.numero_cuenta },
-      [llama("guardar_cuenta_bancaria", { p_codigo: b.codigo, p_nombre: b.nombre, p_banco: b.banco, p_numero: b.numero_cuenta, p_moneda: b.moneda, p_cuenta_codigo: b.cuenta })]);
+      { nombre: b.nombre, tipo: "banco", moneda: b.moneda, cuenta_codigo: b.cuenta, banco: b.banco, numero_cuenta: b.numero_cuenta, uso: b.valor },
+      [llama("guardar_cuenta_bancaria", { p_codigo: b.codigo, p_nombre: b.nombre, p_banco: b.banco, p_numero: b.numero_cuenta, p_moneda: b.moneda, p_cuenta_codigo: b.cuenta, p_uso: b.valor })]);
   }
   for (const k of listos.caja) {
     paso(`caja ${k.codigo} ${k.nombre}`, base.cajas.find((x) => x.codigo === k.codigo), { nombre: k.nombre, tipo: k.valor, moneda: k.moneda, cuenta_codigo: k.cuenta },
@@ -408,6 +417,8 @@ export function planificar({ listos, cuentas }, base) {
         [llama("guardar_tarifa", { p_concepto: c.codigo, p_vigente_desde: c.desde, p_precio: c.centavos / 100, p_fondos: c.reparto })]);
     }
     if (c.especial !== "deuda") fijarUso(c);
+    if (c.requisito) paso(`  requisito «${c.requisito}» a ${c.codigo}`, hay?.requisito ? hay : null, { requisito: c.requisito },
+      [llama("fijar_requisito_concepto", { p_concepto: c.codigo, p_requisito: c.requisito })]);
   }
 
   for (const a of listos.articulo) {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcarPendientes, seleccionable, seleccionInicial } from "./semanas.ts";
-import { avisoNivelacion, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
+import { anualElegida, avisoNivelacion, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
 
 const niv = (o: Record<string, unknown>) => {
   const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
@@ -154,4 +154,14 @@ test("una gestión por revisar bloquea como la que no tiene datos y no ofrece co
   const v = vistaCobro(d, true);
   assert.deepEqual([v.aviso?.tipo, v.modo, v.limite], ["revisar", "hoja", 2025]);
   assert.equal(motivoBloqueo(v.aviso), "bloqueada: Contabilidad tiene que revisar 2025");
+});
+
+test("volqueta autorizada: se cobra la gestión en curso y se puede volver a la más antigua; con motivo no se cobra", () => {
+  const d = datos({ cobra: "frecuencia_anual", semanas: [], nivelacion: undefined, autorizacion: { motivo: "convenio", desde: "2027-01-05", gestion: 2027 },
+    anual: { debidas: [{ gestion: 2026, estado: "falta", precio: "600.00", motivo: "pagos parciales" }, { gestion: 2027, estado: "falta", precio: "700.00" }], pagadas: [] } });
+  assert.equal(anualElegida(d, false)?.gestion, 2027);
+  assert.equal(vistaCobro(d, false).modo, "frecuencia_anual");
+  assert.equal(anualElegida(d, true)?.gestion, 2026);
+  assert.equal(vistaCobro(d, true).modo, null);
+  assert.equal(anualElegida({ ...d, autorizacion: null }, false)?.gestion, 2026);
 });

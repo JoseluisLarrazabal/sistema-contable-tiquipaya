@@ -26,7 +26,7 @@ const catalogos = [CAT,
   "serie;HR;Hojas;0;;;;;;;listo;;",
   "serie;EG;Egresos;0;;;;;;;listo;;",
 ].join("\n");
-const CAB = "codigo;nombre;tipo;serie;quien_cobra;cuenta;fondo;precio;desde;uso;pide_persona;precio_estable;estado;falta;nota";
+const CAB = "codigo;nombre;tipo;serie;quien_cobra;cuenta;fondo;precio;desde;uso;pide_persona;precio_estable;estado;falta;nota;requisito";
 const hoja = "A1;Hoja;Ingreso con fondo propio;HR;También ventanilla;41;F1=57 + F2=33;90;2026-01-01;hoja;no;si;listo;;";
 const con = (...filas) => leerConfiguracion({ plan, catalogos, conceptos: [CAB, ...filas].join("\n") });
 const falla = (filas, texto) => assert.match(con(...filas).errores.join("\n"), texto);
@@ -139,17 +139,24 @@ test("un artículo se crea una vez, se salta si está igual y detiene la carga s
   assert.match(paso({ conceptos: cargado.conceptos }).motivo, /no es un artículo/);
 });
 
-test("una cuenta que el archivo activa se activa, grupos primero; otra diferencia del plan detiene", () => {
-  const datos = leerConfiguracion({ plan, catalogos, conceptos: CAB });
+test("en un plan activo se enciende lo que la carga usa, grupos primero; lo cambiado en pantalla solo se avisa; otra diferencia detiene", () => {
+  const datos = con(hoja);
   const enBase = (cambios = {}) => datos.cuentas.map((c) => ({ ...c, id: `id-${c.codigo}`, plan_id: "p", ...cambios[c.codigo] }));
   const pasos = (cambios) => planificar(datos, { ...vacia, planes: [{ id: "p", codigo: "P1", vigente_desde: "2026-01-01" }], cuentas: enBase(cambios) })
-    .filter((p) => /plan de cuentas|activar la cuenta/.test(p.que));
+    .filter((p) => /plan de cuentas|activar la cuenta|cambiadas/.test(p.que));
   const activar = pasos({ 41: { activa: false }, 4: { activa: false } });
   assert.deepEqual(activar.map((p) => p.accion), ["igual", "crear", "crear"]);
   assert.deepEqual(activar.slice(1).map((p) => [p.llamadas[0].rpc, p.llamadas[0].args.p_cuenta_id, p.llamadas[0].args.p_activa]),
     [["cambiar_estado_cuenta", "id-4", true], ["cambiar_estado_cuenta", "id-41", true]]);
   assert.deepEqual(pasos({ 42: { activa: true } }).map((p) => p.accion), ["igual"]); // activada en la base: se deja
-  assert.deepEqual(pasos({ 41: { activa: false, nombre: "Otro" } }).map((p) => p.accion), ["distinto"]);
+  const [igual, aviso, ...resto] = pasos({ 41: { nombre: "Otro" }, 51: { activa: false } }); // 51 está apagada y nada la usa: no se enciende
+  assert.deepEqual([igual.accion, aviso.accion, resto.length], ["igual", "aviso", 0]);
+  assert.match(aviso.que, /apagadas: 41, 51/);
+  assert.deepEqual(pasos({ 41: { clase: "gasto" } }).map((p) => p.accion), ["distinto"]);
+  const deMas = (vigente_desde) => planificar(datos, { ...vacia, planes: [{ id: "p", codigo: "P1", vigente_desde }],
+    cuentas: [...enBase(), { ...datos.cuentas[1], codigo: "12", id: "id-12", plan_id: "p" }] }).filter((p) => /plan de cuentas|cambiadas/.test(p.que));
+  assert.deepEqual(deMas("2026-01-01").map((p) => p.accion), ["igual", "aviso"]);
+  assert.deepEqual(deMas(null).map((p) => p.accion), ["distinto"]); // en borrador no se activa un plan que no es el del archivo
 });
 
 test("un precio o un reparto cambiado en pantalla no detiene; una regla sin la fecha del archivo, sí", () => {
@@ -169,13 +176,18 @@ test("gestiones, fondos, cajas, bancos y cuentas de deudas que la base rechazar�
   assert.match(errores((c) => c.replace("gestion;2027", "gestion;2028")), /falta la gestión 2027/);
   assert.match(errores((c) => c.replace("2027-01-01;listo", "2027-02-01;listo")), /la gestión 2027 empieza el 1 de enero/);
   assert.match(errores((c) => c.replace("fondo;F2;Dos;;;;;;;2026-01-01", "fondo;F2;Dos;;;;;;;2026-02-01")), /el fondo F2 empieza después/);
-  assert.match(errores(mas(caja("C1"), caja("C2"))), /ya hay otra caja de ingresos en BOB/);
+  const otraCaja = "caja;C2;Caja dos;ingresos;12;BOB;;;;;listo;;";
+  const conDos = plan.replace("4,INGRESOS", "12,Caja dos,deudora,activo,true,false,BOB,,1,2,true\n4,INGRESOS");
+  assert.deepEqual(leerConfiguracion({ plan: conDos, catalogos: mas(caja("C1"), otraCaja)(catalogos), conceptos: CAB }).errores, []); // dos cajas del mismo tipo
+  assert.match(errores(mas(caja("C1"), caja("C2"))), /la cuenta 11 ya es de otra caja/);
+  assert.match(errores(mas("banco;B1;Banco;;11;BOB;B;1;;;listo;;")), /valor es «general» o «ahorro»/);
+  assert.match(errores(mas(caja("C1", "B1"), "banco;B1;Banco;ahorro;11;BOB;B;1;;;por validar;falta;")), /el banco B1 es el del ahorro/);
   assert.match(errores(mas(caja("C1", "B1"), "banco;B1;Banco;;11;USD;B;1;;;por validar;falta;")), /el banco B1 es en USD/);
   assert.match(errores(mas(caja("C1"), "cuenta_deuda;11;;cobrar;;;;;;;listo;;")), /la cuenta 11 es de una caja o banco/);
 });
 
 test("avisa los usos sin concepto, lo que rige después de hoy y los números de cuenta para cotejar", () => {
-  const banco = "banco;B1;Banco;;11;BOB;Banco de prueba;1234567890123456;;;listo;;";
+  const banco = "banco;B1;Banco;general;11;BOB;Banco de prueba;1234567890123456;;;listo;;";
   const avisos = leerConfiguracion({ plan, catalogos: `${catalogos}\n${banco}`, conceptos: [CAB, hoja].join("\n") }, "2025-12-31").avisos.join("\n");
   assert.match(avisos, /el uso «ahorro»/);
   assert.doesNotMatch(avisos, /el uso «hoja»/);
@@ -193,4 +205,28 @@ test("los feriados nuevos van en un solo paso que dice cuáles son", () => {
 
 test("las claves no salen por pantalla", () => {
   assert.equal(tapar("fallo en http://x.test con abc123", ["http://x.test", "abc123", undefined]), "fallo en *** con ***");
+});
+
+test("el requisito del Canastón se fija una vez y solo en un ingreso sin uso", () => {
+  const cuota = "C1;Cuota;Ingreso;HR;Solo Contabilidad;41;sin fondo;libre;2026-01-01;;no;no;listo;;;cuota_sindical";
+  const d = con(cuota);
+  assert.deepEqual(d.errores, []);
+  const paso = (base) => planificar(d, base).find((p) => p.que.includes("requisito"));
+  assert.deepEqual(paso(vacia).llamadas, [{ rpc: "fijar_requisito_concepto", args: { p_concepto: "C1", p_requisito: "cuota_sindical" } }]);
+  assert.equal(paso({ ...vacia, conceptos: [{ codigo: "C1", requisito: "cuota_sindical" }] }).accion, "igual");
+  assert.equal(paso({ ...vacia, conceptos: [{ codigo: "C1", requisito: "multa" }] }).accion, "distinto");
+  falla([cuota.replace("cuota_sindical", "cuota")], /requisito «cuota»/);
+  falla([`${hoja};multa`], /requisito «multa»/);
+});
+
+test("las seis cajas entregadas van listas, cada una con su cuenta, y el banco lleva su uso", () => {
+  const { listos } = leerConfiguracion(real);
+  assert.deepEqual(listos.caja.map((c) => [c.codigo, c.valor, c.cuenta]), [["ING", "ingresos", "1110101"], ["AHO", "ahorro", "1110105"],
+    ["ING-AUX", "ingresos", "1110109"], ["AHO-AUX", "ahorro", "1110111"], ["ING-DEL", "ingresos", "1110110"], ["AHO-SEC", "ahorro", "1110112"]]);
+  const banco = "banco;B1;Banco;ahorro;11;BOB;Banco de prueba;123;;;listo;;";
+  const paso = (cajas) => planificar(leerConfiguracion({ plan, catalogos: `${catalogos}\n${banco}`, conceptos: CAB }), { ...vacia, cajas }).find((p) => p.que.startsWith("banco"));
+  assert.equal(paso([]).llamadas[0].args.p_uso, "ahorro");
+  const hay = { codigo: "B1", nombre: "Banco", tipo: "banco", moneda: "BOB", cuenta_codigo: "11", banco: "Banco de prueba", numero_cuenta: "123" };
+  assert.equal(paso([{ ...hay, uso: "ahorro" }]).accion, "igual");
+  assert.equal(paso([{ ...hay, uso: "general" }]).accion, "distinto");
 });

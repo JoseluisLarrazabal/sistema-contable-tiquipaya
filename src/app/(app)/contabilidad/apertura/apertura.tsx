@@ -111,7 +111,7 @@ export function Apertura({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       )}
 
       {!estado.plan ? (
-        <p className="cfg-alerta">No hay un plan de cuentas activo: sin él no se pueden cargar saldos. <Link href="/configuracion/plan">{soloMira(rol) ? "Ver el plan de cuentas" : "Activar el plan de cuentas"}</Link></p>
+        <p className="cfg-alerta">No hay un plan de cuentas activo: sin él no se pueden cargar saldos. {soloMira(rol) ? "Lo activa contabilidad." : <Link href="/configuracion/plan">Activar el plan de cuentas</Link>}</p>
       ) : soloMira(rol) ? null : estado.puente && !estado.puentes.length ? (
         <p className="cfg-alerta">La cuenta puente {estado.puente}, fijada por la primera carga, ya no sirve en el plan vigente: no se pueden cargar más saldos. Lo que falte se registra con asientos manuales.</p>
       ) : doc ? (

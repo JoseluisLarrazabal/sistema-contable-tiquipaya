@@ -56,7 +56,7 @@ async function Categorias({ edita }: { edita: boolean }) {
       </Tabla>
       {edita && (
         <FormAccion accion={guardarActivoCategoria} boton="Guardar categoría">
-          <Campo id="codigo" name="codigo" etiqueta="Código" required maxLength={20} spellCheck={false} ayuda="Corto y sin espacios, como MAQ. Se usa en mayúsculas y no cambia." />
+          <Campo id="codigo" name="codigo" etiqueta="Código" required maxLength={20} spellCheck={false} ayuda="Corto y sin espacios, como MAQ. Se usa en mayúsculas y no cambia. Con uno que ya existe, se corrige esa categoría." />
           <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} />
           <label className="lib-check">
             <input type="checkbox" name="deprecia" value="si" defaultChecked />Se deprecia

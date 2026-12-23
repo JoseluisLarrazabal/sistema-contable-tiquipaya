@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asientoNumero, categoria, costo, depreciaYVida, fechaCompra, Invalida, marcado, vidaUtil } from "./activos-entrada.ts";
+import { asientoAnio, estado, asientoNumero, categoria, costo, depreciaYVida, fechaCompra, Invalida, marcado, vidaUtil } from "./activos-entrada.ts";
 
 function fd(o: Record<string, string>): FormData {
   const f = new FormData();
@@ -58,4 +58,16 @@ test("depreciaYVida: van juntas, o no se deprecia y va sin vida útil", () => {
   assert.deepEqual(depreciaYVida(fd({})), { deprecia: false, vida: null });
   assert.throws(() => depreciaYVida(fd({ deprecia: "si" })), /necesita la vida útil/);
   assert.throws(() => depreciaYVida(fd({ vida_util_anios: "10" })), /va sin vida útil/);
+});
+
+test("año del asiento: vacío o cuatro cifras", () => {
+  assert.equal(asientoAnio(fd({ a: "" }), "a"), null);
+  assert.equal(asientoAnio(fd({ a: "2027" }), "a"), "2027");
+  assert.throws(() => asientoAnio(fd({ a: "27" }), "a"), Invalida);
+});
+
+test("estado: la baja no se da desde el formulario", () => {
+  assert.equal(estado(fd({}), "e"), null);
+  assert.equal(estado(fd({ e: "en_reparacion" }), "e"), "en_reparacion");
+  assert.throws(() => estado(fd({ e: "baja" }), "e"), Invalida);
 });

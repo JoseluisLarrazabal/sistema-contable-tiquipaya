@@ -8,7 +8,7 @@
 -- Categoría del activo: si se deprecia y en cuántos años. Ambos van juntos: no puede haber vida útil sin depreciación ni al revés.
 create table app.activo_categoria (
   org_id uuid not null references app.org (id),
-  codigo text not null check (codigo ~ '^[A-Za-z0-9_-]{1,20}$'),
+  codigo text not null check (codigo ~ '^[A-Z0-9_-]{1,20}$'),
   nombre text not null check (btrim(nombre) <> '' and char_length(btrim(nombre)) <= 100),
   deprecia boolean not null default true,
   vida_util_anios int check (vida_util_anios between 1 and 100),
@@ -78,12 +78,12 @@ declare
   v_codigo text;
   v_nombre text;
   v_deprecia boolean;
-  v_vida int;
+  v_vida numeric;
 begin
   perform app.exigir_rol('ADM', 'CON');
   perform app.obl_claves(p_datos, array['codigo', 'nombre', 'deprecia', 'vida_util_anios'], 'la categoría de activo');
-  v_codigo := app.obl_texto(p_datos -> 'codigo', 'el código', 20, true);
-  if v_codigo !~ '^[A-Za-z0-9_-]{1,20}$' then
+  v_codigo := upper(app.obl_texto(p_datos -> 'codigo', 'el código', 20, true)); -- «terreno» y «TERRENO» son la misma
+  if v_codigo !~ '^[A-Z0-9_-]{1,20}$' then
     raise exception 'el código de la categoría admite letras, números, guion y guion bajo' using errcode = 'P0001';
   end if;
   v_nombre := app.obl_texto(p_datos -> 'nombre', 'el nombre', 100, true);
@@ -95,7 +95,7 @@ begin
     v_deprecia := (p_datos ->> 'deprecia')::boolean;
   end if;
   if p_datos -> 'vida_util_anios' is not null and jsonb_typeof(p_datos -> 'vida_util_anios') <> 'null' then
-    v_vida := app.num_json(p_datos -> 'vida_util_anios', 'la vida útil', 0)::int;
+    v_vida := app.num_json(p_datos -> 'vida_util_anios', 'la vida útil', 0);
     if v_vida < 1 or v_vida > 100 then
       raise exception 'la vida útil debe estar entre 1 y 100 años' using errcode = 'P0001';
     end if;
@@ -128,6 +128,7 @@ declare
   v_estado text;
   v_asiento uuid;
   v_numero bigint;
+  v_anio int;
   v_txt text;
   v_cuantos int;
   v_id uuid := p_id;
@@ -136,7 +137,7 @@ declare
   v_viejo app.activo_fijo;
 begin
   perform app.exigir_rol('ADM', 'CON');
-  perform app.obl_claves(p_datos, array['categoria', 'nombre', 'fecha_compra', 'costo', 'ubicacion', 'responsable', 'asiento_numero', 'estado'], 'el activo');
+  perform app.obl_claves(p_datos, array['categoria', 'nombre', 'fecha_compra', 'costo', 'ubicacion', 'responsable', 'asiento_numero', 'asiento_anio', 'estado'], 'el activo');
   v_categoria := app.obl_texto(p_datos -> 'categoria', 'la categoría', 20, true);
   v_nombre := app.obl_texto(p_datos -> 'nombre', 'el nombre', 100, true);
   v_fecha := app.obl_fecha(p_datos -> 'fecha_compra', 'la fecha de compra');
@@ -159,21 +160,29 @@ begin
   end if;
 
   -- El número del asiento se comprueba contra los que existen. La numeración se reinicia cada año, así que un número puede
-  -- aparecer en más de un año: si es el caso se pide el año y no se guarda nada.
+  -- aparecer en más de un año: si es el caso se pide el año y no se guarda nada. Un asiento anulado, o el que lo anula, no es una compra.
   v_txt := app.obl_texto(p_datos -> 'asiento_numero', 'el número de asiento', 12, false);
   if v_txt is not null then
     if v_txt !~ '^[0-9]{1,12}$' then
       raise exception 'el número de asiento debe ser un número entero' using errcode = 'P0001';
     end if;
     v_numero := v_txt::bigint;
-    select count(*) into v_cuantos from app.asiento s where s.org_id = v_org and s.numero = v_numero;
+    v_txt := app.obl_texto(p_datos -> 'asiento_anio', 'el año del asiento', 4, false);
+    if v_txt is not null and v_txt !~ '^[0-9]{4}$' then
+      raise exception 'el año del asiento debe tener cuatro cifras' using errcode = 'P0001';
+    end if;
+    v_anio := v_txt::int;
+    select count(*), (array_agg(s.id))[1] into v_cuantos, v_asiento from app.asiento s
+    where s.org_id = v_org and s.numero = v_numero and (v_anio is null or extract(year from s.fecha) = v_anio);
     if v_cuantos = 0 then
-      raise exception 'el asiento % no existe', v_numero using errcode = 'P0002';
+      raise exception 'el asiento % no existe%', v_numero, coalesce(' en ' || v_anio, '') using errcode = 'P0002';
     end if;
     if v_cuantos > 1 then
       raise exception 'el número de asiento % aparece en más de un año: indica el año del asiento', v_numero using errcode = 'P0001';
     end if;
-    select s.id into v_asiento from app.asiento s where s.org_id = v_org and s.numero = v_numero;
+    if exists (select 1 from app.asiento s where s.org_id = v_org and (s.revierte_a = v_asiento or s.id = v_asiento and s.revierte_a is not null)) then
+      raise exception 'el asiento % está anulado o es una anulación: escribe el de la compra', v_numero using errcode = 'P0001';
+    end if;
   end if;
 
   if not exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_categoria) then
@@ -195,7 +204,7 @@ begin
     -- Un solo número por organización a la vez: dos altas seguidas no pueden tomar el mismo código.
     perform pg_advisory_xact_lock(hashtext('activo_fijo' || v_org::text));
     select coalesce(max((substring(a.codigo from 4))::int), 0) + 1 into v_n from app.activo_fijo a where a.org_id = v_org;
-    v_codigo := 'AF-' || lpad(v_n::text, 4, '0');
+    v_codigo := 'AF-' || lpad(v_n::text, greatest(4, length(v_n::text)), '0');
     insert into app.activo_fijo (org_id, codigo, categoria, nombre, fecha_compra, costo, ubicacion, responsable, estado, asiento_id)
     values (v_org, v_codigo, v_categoria, v_nombre, v_fecha, v_costo, v_ubicacion, v_responsable, coalesce(v_estado, 'en_uso'), v_asiento)
     returning id into v_id;

@@ -2,6 +2,7 @@ import type { Feriado } from "@/lib/feriados";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Usuario } from "@/lib/usuarios-nucleo";
 import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
+import type { CuentaPlan } from "@/lib/cuentas-plan";
 
 // Lecturas por vistas v_* (security_invoker) y la RPC estado_configuracion. Un error de lectura llega a error.tsx.
 export type Item = { clave: string; titulo: string; ok: boolean; aviso: boolean; detalle: string; ruta: string };
@@ -23,6 +24,9 @@ function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
 export async function estado(): Promise<Item[]> {
   const sb = await crearCliente();
   return ok(await sb.rpc("estado_configuracion")) as Item[];
+}
+export async function imprimeHoja(): Promise<boolean> {
+  return (ok(await (await crearCliente()).from("v_ajustes").select("imprimir_hoja_ruta")) as { imprimir_hoja_ruta: boolean }[])[0]?.imprimir_hoja_ruta ?? true;
 }
 export async function gestiones(): Promise<Gestion[]> {
   return ok(await (await crearCliente()).from("v_gestiones").select("*").order("anio", { ascending: false }));
@@ -69,6 +73,12 @@ export async function planes(): Promise<Plan[]> {
   const hu = new Map(ok(h as { data: { plan_id: string; huella: string }[] | null; error: { message: string } | null }).map((x) => [x.plan_id, x.huella]));
   const n = new Map(ok(c as { data: { plan_id: string; cuentas: number; imputables: number }[] | null; error: { message: string } | null }).map((x) => [x.plan_id, x]));
   return ok(p as { data: Plan[] | null; error: { message: string } | null }).map((x) => ({ ...x, cuentas: n.get(x.id)?.cuentas ?? 0, imputables: n.get(x.id)?.imputables ?? 0, huella: hu.get(x.id) ?? "" }));
+}
+
+// Todas las cuentas de un plan, encendidas o no. shortcut: PostgREST devuelve hasta 1000 filas (el plan V1.1 tiene 262); paginar si pasa de ahí.
+export async function cuentasDelPlan(plan: string): Promise<CuentaPlan[]> {
+  return ok(await (await crearCliente()).from("v_cuentas")
+    .select("id,codigo,nombre,nivel,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,activa").eq("plan_id", plan).order("codigo")) as CuentaPlan[];
 }
 
 // Cobros sin asiento agrupados por motivo (la vista devuelve como máximo 1000 filas: con más, el total mostrado es el de esas filas).

@@ -3,7 +3,7 @@ import { FormAccion } from "@/components/form-accion";
 import { darBajaActivo, guardarActivo } from "./acciones";
 import type { Activo, Categoria } from "./datos";
 
-// Ficha del activo: sirve para dar de alta y para corregir. El código no se escribe: lo numera el sistema.
+// Ficha del activo: sirve para dar de alta y para corregir. Las listas llevan key: al guardar, muestran lo guardado y no lo que había al abrir. El código no se escribe: lo numera el sistema.
 export function FormActivo({ activo, categorias }: { activo: Activo | null; categorias: Categoria[] }) {
   return (
     <FormAccion accion={guardarActivo} boton={activo ? "Guardar cambios" : "Registrar activo"}>
@@ -11,7 +11,7 @@ export function FormActivo({ activo, categorias }: { activo: Activo | null; cate
       <Campo id="codigo" name="codigo" etiqueta="Código" readOnly value={activo?.codigo ?? "Se numera solo"} ayuda="Lo asigna el sistema al registrar el activo y no cambia." />
       <div className="field">
         <label htmlFor="categoria">Categoría</label>
-        <select id="categoria" name="categoria" className="input" defaultValue={activo?.categoria ?? ""} required>
+        <select key={activo?.categoria} id="categoria" name="categoria" className="input" defaultValue={activo?.categoria ?? ""} required>
           <option value="">Elige una categoría</option>
           {categorias.map((c) => (
             <option key={c.codigo} value={c.codigo}>{c.nombre} · {c.deprecia ? `se deprecia en ${c.vida_util_anios} años` : "no se deprecia"}</option>
@@ -24,19 +24,15 @@ export function FormActivo({ activo, categorias }: { activo: Activo | null; cate
       <Campo id="ubicacion" name="ubicacion" etiqueta="Ubicación" maxLength={100} defaultValue={activo?.ubicacion ?? ""} />
       <Campo id="responsable" name="responsable" etiqueta="Responsable" maxLength={100} defaultValue={activo?.responsable ?? ""} />
       <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" defaultValue={activo?.asiento_numero ? String(activo.asiento_numero) : ""} ayuda="Opcional. El asiento se hace aparte: aquí solo se anota su número y se comprueba contra los que existen." />
+      <Campo id="asiento_anio" name="asiento_anio" etiqueta="Año del asiento" inputMode="numeric" maxLength={4} defaultValue={activo?.asiento_fecha?.slice(0, 4) ?? ""} ayuda="Solo si el número se repite: cada año la numeración empieza de nuevo." />
       {activo && (
         <div className="field">
           <label htmlFor="estado">Estado</label>
-          <select id="estado" name="estado" className="input" defaultValue={activo.estado === "baja" ? "baja" : activo.estado} disabled={activo.estado === "baja"}>
+          <select key={activo.estado} id="estado" name="estado" className="input" defaultValue={activo.estado}>
             <option value="en_uso">En uso</option>
             <option value="en_reparacion">En reparación</option>
-            {activo.estado === "baja" && <option value="baja">Dado de baja</option>}
           </select>
-          {activo.estado === "baja" ? (
-            <span className="hint">Dado de baja: {activo.baja_motivo}. Un activo dado de baja ya no se corrige.</span>
-          ) : (
-            <span className="hint">Para dejar de tenerlo se da de baja, con su motivo: no se borra.</span>
-          )}
+          <span className="hint">Para dejar de tenerlo se da de baja, con su motivo: no se borra.</span>
         </div>
       )}
     </FormAccion>

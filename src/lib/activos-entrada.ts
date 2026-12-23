@@ -6,7 +6,7 @@ import { fechaReal, hoyIso } from "./fechas.ts";
 // Entrada de los formularios de activos fijos, validada en el servidor. La base sigue siendo quien decide las reglas de negocio.
 export { Invalida, texto };
 
-export const ESTADOS: Record<string, string> = { en_uso: "En uso", en_reparacion: "En reparación", baja: "Dado de baja" };
+export const ESTADOS: Record<"en_uso" | "en_reparacion" | "baja", string> = { en_uso: "En uso", en_reparacion: "En reparación", baja: "Dado de baja" };
 
 const crudo = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -41,6 +41,22 @@ export function asientoNumero(f: FormData, k: string): string | null {
   const v = crudo(f, k);
   if (!v) return null;
   if (!/^\d{1,12}$/.test(v)) throw new Invalida("Número de asiento: solo cifras, sin puntos ni guiones.", k);
+  return v;
+}
+
+// Solo hace falta si el número se repite entre años (la numeración empieza de nuevo cada gestión): lo pide la base.
+export function asientoAnio(f: FormData, k: string): string | null {
+  const v = crudo(f, k);
+  if (!v) return null;
+  if (!/^\d{4}$/.test(v)) throw new Invalida("Año del asiento: cuatro cifras, como 2027.", k);
+  return v;
+}
+
+// Llegar a «dado de baja» se hace aparte, con su motivo.
+export function estado(f: FormData, k: string): string | null {
+  const v = crudo(f, k);
+  if (!v) return null; // alta: queda en uso
+  if (v !== "en_uso" && v !== "en_reparacion") throw new Invalida("Estado: elige en uso o en reparación.", k);
   return v;
 }
 
