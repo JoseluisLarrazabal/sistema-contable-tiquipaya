@@ -44,3 +44,17 @@ Tarea técnica: AUX-08 (SIS-163). Corrige el diseño de arriba donde se contradi
 7. **Queda fuera:** cobrar multas y cuotas en el mismo cobro de ventanilla. Hoy se cobran en «Otros ingresos», con su recibo. El recibo admite cualquier línea, así que no hará falta rehacerlo.
 
 Migración `20270123100000`, prueba 150.
+
+## Cómo quedó (23-dic)
+
+- Después de cobrar hay dos botones: «Imprimir recibo» e «Imprimir hoja de ruta» (o «Imprimir N hojas de ruta»). El segundo no sale si el cobro no tiene hoja o si el interruptor está apagado.
+- El recibo lleva todos los números del cobro («HR 000005 · NV 000002») y cada línea cita el suyo. Con un solo recibo se ve como siempre, sin prefijo.
+- El ahorro sale con el recibo, en su propia página y con su serie.
+- «Últimos cobros» ofrece «Recibo» y «Hoja», siempre como COPIA y siempre del cobro completo.
+- `app.impresion.hoja` dice si se imprimió la hoja o el recibo: imprimir uno no marca el otro como ya impreso. En lo anterior a la migración, de un HR se imprimía la hoja.
+- La hoja la da `imprimir_hojas` (ADM, CON, AUX, VEN). Con el interruptor apagado la base la rechaza, no solo se esconde el botón.
+- La nivelación de una gestión se imprimía como recibo de ingreso; ahora es una línea del recibo del cobro.
+
+Límite: si se anuló la única hoja de un cobro anulado en parte, «Hoja» sigue en «Últimos cobros» y al pulsarlo avisa que no hay hoja para imprimir.
+
+Verificado (23-dic): 6108 pruebas de base, 369 unitarias, lint, tipos y build; diez mutaciones de las reglas nuevas, todas detectadas; en el navegador, un cobro con semanas atrasadas, hoja y ahorro, sus copias, uno anulado en parte, uno de 48 semanas, el interruptor y 390 px. No verificado: la impresora y el formulario reales, ni el lector de pantalla.

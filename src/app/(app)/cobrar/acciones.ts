@@ -58,18 +58,20 @@ export async function frecuenciasPendientes(): Promise<RespuestaPendientes> {
 }
 
 export type Reciente = { grupo: string; hora: string; placa: string | null; titular: string | null; recibos: string[]; total: number; anulado: boolean; parcial: boolean };
-export type RespuestaRecientes = { ok: true; filas: Reciente[] } | { ok: false };
+export type RespuestaRecientes = { ok: true; filas: Reciente[]; conHoja: boolean } | { ok: false }; // conHoja: el interruptor «Imprimir la hoja de ruta»
 
 export async function ultimosCobros(): Promise<RespuestaRecientes> {
   const supabase = await crearCliente();
-  const { data, error } = await supabase.rpc("ultimos_cobros", { p_limite: 10 });
-  return error ? { ok: false } : { ok: true, filas: data as Reciente[] };
+  const [{ data, error }, ajuste] = await Promise.all([supabase.rpc("ultimos_cobros", { p_limite: 10 }), supabase.from("v_ajustes").select("imprimir_hoja_ruta").maybeSingle()]);
+  // Sin leer el ajuste se ofrece la hoja: la base la rechaza si está apagada.
+  return error ? { ok: false } : { ok: true, filas: data as Reciente[], conHoja: (ajuste.data?.imprimir_hoja_ruta as boolean | undefined) ?? true };
 }
 
 export type RespuestaImpresion = { ok: true; recibos: ReciboImpreso[] } | { ok: false; motivo: "sesion" | "negocio" | "servicio"; mensaje?: string };
 
-// Imprime recibos por id de operación, o todos los de un cobro (grupo). Cada llamada queda registrada: la repetida sale como COPIA.
-export async function imprimirRecibos(destino: { operaciones: string[] } | { grupo: string }): Promise<RespuestaImpresion> {
+// Imprime recibos por id de operación, o todos los de un cobro (grupo); con `hoja`, sus hojas de ruta. Cada llamada queda registrada
+// (recibo y hoja por separado): la repetida sale como COPIA.
+export async function imprimirRecibos(destino: { operaciones: string[] } | { grupo: string }, hoja = false): Promise<RespuestaImpresion> {
   const supabase = await crearCliente();
   let ids: string[];
   if ("grupo" in destino) {
@@ -81,7 +83,7 @@ export async function imprimirRecibos(destino: { operaciones: string[] } | { gru
     ids = destino.operaciones;
     if (!Array.isArray(ids) || ids.length < 1 || ids.length > 60 || ids.some((i) => !UUID.test(i))) return { ok: false, motivo: "servicio" };
   }
-  const { data, error } = await supabase.rpc("imprimir_recibos", { p_operaciones: ids });
+  const { data, error } = await supabase.rpc(hoja ? "imprimir_hojas" : "imprimir_recibos", { p_operaciones: ids });
   return error ? fallaImpresion(error) : { ok: true, recibos: data as ReciboImpreso[] };
 }
 

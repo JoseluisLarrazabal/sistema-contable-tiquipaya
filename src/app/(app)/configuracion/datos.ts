@@ -25,6 +25,9 @@ export async function estado(): Promise<Item[]> {
   const sb = await crearCliente();
   return ok(await sb.rpc("estado_configuracion")) as Item[];
 }
+export async function imprimeHoja(): Promise<boolean> {
+  return (ok(await (await crearCliente()).from("v_ajustes").select("imprimir_hoja_ruta")) as { imprimir_hoja_ruta: boolean }[])[0]?.imprimir_hoja_ruta ?? true;
+}
 export async function gestiones(): Promise<Gestion[]> {
   return ok(await (await crearCliente()).from("v_gestiones").select("*").order("anio", { ascending: false }));
 }
