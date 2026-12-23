@@ -48,6 +48,8 @@ insert into catalogo values
   ('cambio', 'ADM CON', 'registrar_apertura anular_apertura'),
   ('consulta', 'ADM CON', 'apertura_por_clave revisar_apertura'),
   ('consulta', 'ADM CON', 'estados_financieros conciliacion'),
+  ('consulta', 'ADM CON VEN FIS', 'deudas_hojas_propuestas'),
+  ('cambio', 'CON', 'reconocer_deuda_hojas autorizar_compra_hojas retirar_autorizacion_hojas'),
   ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
   ('cambio', 'ADM CON', 'fijar_requisito_concepto entregar_canaston anular_entrega_canaston marcar_requisito_previo anular_requisito_previo'),
   ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
