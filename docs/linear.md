@@ -219,7 +219,7 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | SOC-01 y SOC-02 (SIS-65, SIS-66) | Ficha económica del socio, un PR. Después de AHO-02 y CXC-03 | 26-dic | `20270117…` / 134 |
 | PLA-01 (SIS-88) | Trabajadores, conceptos y parámetros de planilla, sin cálculo | 26-dic | `20270118…` / 135 |
 
-Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Las seis cajas (SIS-177) usan `20270111100000` y la prueba 136; las camionetas, `20270110200000` y la 137; los estados financieros, `20270111200000` y la 138. El Canastón (SIS-131) usa `20270119100000` y la 139. Siguiente migración libre: `20270120…`; prueba: 140.
+Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Las seis cajas (SIS-177) usan `20270111300000` y la prueba 136; las camionetas, `20270110200000` y la 137; los estados financieros, `20270111200000` y la 138. La conciliación (SIS-79) usa `20270111250000` y la 140. El Canastón (SIS-131), `20270119100000` y la 139. Siguiente migración libre: `20270120…`; prueba: 141.
 
 EXT-01 (SIS-83) pasó al equipo técnico.
 
