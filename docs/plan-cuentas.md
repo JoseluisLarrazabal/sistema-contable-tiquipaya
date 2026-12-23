@@ -81,7 +81,8 @@ Pedido del CEO: el plan crece sin programar (cajas chicas, dólares, custodia). 
 
 - `agregar_cuenta`: rechaza un código repetido («ya existe la cuenta X, Nombre»). `guardar_cuenta` no cambió (crea o edita).
 - `renombrar_cuenta`: solo nombre y rubro. El tipo de una cuenta de un plan en uso no cambia.
-- `cambiar_estado_cuenta`: en un plan vigente o futuro no apaga una cuenta que usa una caja o banco, una regla vigente o programada de un concepto activo (incluye ahorro), una cuenta marcada de deudas, un inventario (concepto activo o con existencias) o el arqueo; tampoco con saldo distinto de cero (se suma por código entre versiones). El motivo queda en la bitácora.
+- El rubro «Disponibilidades» no se admite en un grupo (ni al agregar ni al renombrar): la base reserva por prefijo y el asiento manual dejaría de ofrecer todo lo de dentro.
+- `cambiar_estado_cuenta`: en un plan vigente o futuro no apaga una cuenta que usa una caja o banco, una regla vigente o programada de un concepto activo (incluye ahorro), una cuenta marcada de deudas, un inventario (concepto activo o con existencias) el arqueo, una operación que espera asiento (con la regla de su fecha, o en una retención) o la cuenta puente de una carga de apertura no anulada; tampoco con saldo distinto de cero (se suma por código entre versiones). El motivo queda en la bitácora.
 
 **Pantalla:** cuentas del plan vigente plegadas por grupo, buscador, agregar (se elige la cuenta madre; código, tipo, naturaleza, moneda y rubro vienen propuestos), cambiar nombre y rubro, apagar y encender. Los pasos de crear, importar y activar quedan debajo. En Cajas, el campo «Cuenta contable» ahora sugiere las cuentas.
 
@@ -90,7 +91,7 @@ Pedido del CEO: el plan crece sin programar (cajas chicas, dólares, custodia). 
 - Una cuenta agregada al plan vigente no pasa sola a un plan futuro (la pantalla lo avisa).
 - Una cuenta de ingreso o gasto con movimientos no se apaga hasta que el cierre de gestión la deje en cero.
 - Una cuenta marcada de deudas que ya tiene líneas no se puede desmarcar, así que no se apaga.
-- La regla de un concepto inactivo no impide apagar; si se reactiva el concepto, Configuración avisa que la cuenta no sirve.
-- Las retenciones ya registradas y sin asiento no se revisan antes de apagar.
+- La regla de un concepto inactivo no impide apagar. Reactivar el concepto tampoco se rechaza: la fila de conceptos de Configuración lo marca con su cuenta, y sus operaciones quedan sin asiento hasta corregir la regla o encender la cuenta.
+- La cuenta puente de la apertura no se puede apagar mientras haya una carga sin anular: no existe un «apertura terminada».
 - Guardar una regla en el mismo instante en que se apaga su cuenta no está serializado; Configuración lo avisa después.
 - Una cuenta con rubro «Disponibilidades» (la que se agrega junto a las cajas lo hereda) se trata como caja o banco: no aparece en el asiento manual.

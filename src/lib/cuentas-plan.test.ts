@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buscarCuentas, codigoMadre, codigoSugerido, esMadre, heredado, type CuentaPlan } from "./cuentas-plan.ts";
+import { buscarCuentas, codigoMadre, codigoSugerido, esMadre, heredado, naturalezaDe, rubroPara, type CuentaPlan } from "./cuentas-plan.ts";
 
 const c = (codigo: string, o: Partial<CuentaPlan> = {}): CuentaPlan => ({
   id: codigo, codigo, nombre: `Cuenta ${codigo}`, nivel: 1, naturaleza: "deudora", clase: "activo", imputable: true,
@@ -34,9 +34,9 @@ test("se hereda de la madre; moneda, rubro y subcuenta, de las hermanas cuando c
   const madre = c("111", { imputable: false });
   const usd = { moneda: "USD", rubro_eeff: "Disponible", requiere_auxiliar: true };
   assert.deepEqual(heredado(madre, [madre, c("11101", usd), c("11102", usd)]),
-    { clase: "activo", naturaleza: "deudora", moneda: "USD", rubro: "Disponible", auxiliar: true });
+    { grupo: false, clase: "activo", naturaleza: "deudora", moneda: "USD", rubro: "Disponible", auxiliar: true });
   assert.deepEqual(heredado(madre, [madre, c("11101", usd), c("11102")]),
-    { clase: "activo", naturaleza: "deudora", moneda: "BOB", rubro: "", auxiliar: false });
+    { grupo: false, clase: "activo", naturaleza: "deudora", moneda: "BOB", rubro: "", auxiliar: false });
 });
 
 test("busca por código o por nombre, sin acentos", () => {
@@ -44,4 +44,20 @@ test("busca por código o por nombre, sin acentos", () => {
   assert.deepEqual(buscarCuentas(plan, "cajon").map((x) => x.codigo), ["11"]);
   assert.deepEqual(buscarCuentas(plan, "2").map((x) => x.codigo), ["21"]);
   assert.equal(buscarCuentas(plan, " ").length, 2);
+});
+
+test("«es un grupo»: según las hermanas encendidas; sin ellas, si debajo cabe otro nivel", () => {
+  const g = (codigo: string) => c(codigo, { imputable: false });
+  assert.equal(heredado(g("1"), [g("11"), g("12")]).grupo, true);
+  assert.equal(heredado(g("11"), [g("111"), c("112")]).grupo, false);
+  assert.equal(heredado(g("11"), [g("111"), c("112", { activa: false })]).grupo, true);
+  assert.equal(heredado(g("111"), []).grupo, true); // madre de nivel 3
+  assert.equal(heredado(g("11101"), []).grupo, false); // madre de nivel 4: el hijo es del último
+});
+
+test("al cambiar el tipo, la naturaleza que corresponde; un grupo no hereda «Disponibilidades»", () => {
+  assert.deepEqual(["activo", "gasto", "pasivo", "patrimonio", "ingreso"].map(naturalezaDe), ["deudora", "deudora", "acreedora", "acreedora", "acreedora"]);
+  assert.equal(rubroPara(" Disponibilidades ", true), "");
+  assert.equal(rubroPara("Disponibilidades", false), "Disponibilidades");
+  assert.equal(rubroPara("Exigible", true), "Exigible");
 });

@@ -16,6 +16,11 @@ export const esMadre = (c: CuentaPlan) => !c.imputable && c.activa && !!largoHij
 
 const hijasDe = (madre: string, cuentas: CuentaPlan[]) => cuentas.filter((c) => c.codigo.length === largoHijo(madre) && c.codigo.startsWith(madre));
 
+export const naturalezaDe = (clase: string) => (clase === "activo" || clase === "gasto" ? "deudora" : "acreedora");
+
+// «Disponibilidades» marca cajas y bancos; la base no lo admite en un grupo.
+export const rubroPara = (rubro: string, grupo: boolean) => (grupo && rubro.trim().toLowerCase() === "disponibilidades" ? "" : rubro);
+
 // El que sigue al mayor de ese nivel; si ya no entra, el primer hueco. "" si está lleno.
 export function codigoSugerido(madre: string, cuentas: CuentaPlan[]): string {
   const largo = largoHijo(madre);
@@ -31,7 +36,10 @@ export function codigoSugerido(madre: string, cuentas: CuentaPlan[]): string {
 export function heredado(madre: CuentaPlan, cuentas: CuentaPlan[]) {
   const hijas = hijasDe(madre.codigo, cuentas).filter((c) => c.activa);
   const comun = <T>(v: T[], si: T) => (v.length && v.every((x) => x === v[0]) ? v[0] : si);
+  // Grupo si todas las hermanas lo son; sin hermanas, si debajo todavía cabe otro nivel. El último nivel nunca es grupo.
+  const cabe = (largoHijo(madre.codigo) ?? 7) < 7;
   return {
+    grupo: cabe && (hijas.length ? hijas.every((c) => !c.imputable) : madre.codigo.length < 5),
     clase: madre.clase,
     naturaleza: madre.naturaleza,
     moneda: comun(hijas.map((c) => c.moneda), madre.moneda),

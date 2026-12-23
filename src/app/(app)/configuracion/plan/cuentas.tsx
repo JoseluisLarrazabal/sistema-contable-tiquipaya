@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { MONEDAS } from "@/lib/configuracion-entrada";
-import { buscarCuentas, CLASES, codigoSugerido, esMadre, heredado, largoHijo, type CuentaPlan } from "@/lib/cuentas-plan";
+import { buscarCuentas, CLASES, codigoSugerido, esMadre, heredado, largoHijo, naturalezaDe, rubroPara, type CuentaPlan } from "@/lib/cuentas-plan";
 import { agregarCuenta, cambiarEstadoCuenta, renombrarCuenta } from "./acciones";
 
 const TOPE = 50;
@@ -105,15 +105,20 @@ function CamposAgregar({ cuentas, inicial }: { cuentas: CuentaPlan[]; inicial?: 
   const id = useId();
   const [madre, setMadre] = useState(inicial ?? "");
   const [escrito, setEscrito] = useState<string | null>(null); // null: se muestra el sugerido, que sigue a la lista
+  const [esGrupo, setEsGrupo] = useState<boolean | null>(null); // null: lo que se deduce de las hermanas
+  const [tipo, setTipo] = useState<{ clase: string; naturaleza: string } | null>(null); // null: el de la madre
   const m = cuentas.find((c) => c.codigo === madre);
   const h = m && heredado(m, cuentas);
   const sugerido = codigoSugerido(madre, cuentas);
+  const grupo = esGrupo ?? h?.grupo ?? false;
+  const { clase, naturaleza } = tipo ?? h ?? { clase: "", naturaleza: "" };
+  const rubro = rubroPara(h?.rubro ?? "", grupo);
   return (
     <>
       {inicial ? <input type="hidden" name="madre" value={inicial} /> : (
         <div className="field">
           <label htmlFor={`${id}p`}>Va dentro de</label>
-          <select id={`${id}p`} name="madre" className="input" required value={madre} onChange={(e) => { setMadre(e.target.value); setEscrito(null); }}>
+          <select id={`${id}p`} name="madre" className="input" required value={madre} onChange={(e) => { setMadre(e.target.value); setEscrito(null); setEsGrupo(null); setTipo(null); }}>
             <option value="">Elige la cuenta</option>
             {cuentas.filter(esMadre).map((c) => <option key={c.id} value={c.codigo}>{"\u00a0\u00a0".repeat(c.nivel - 1)}{c.codigo} · {c.nombre}</option>)}
           </select>
@@ -134,31 +139,32 @@ function CamposAgregar({ cuentas, inicial }: { cuentas: CuentaPlan[]; inicial?: 
           <div className="field cfg-confirma" key={`aux${madre}`}>
             <label><input type="checkbox" name="auxiliar" value="si" defaultChecked={h.auxiliar} /><span>Lleva subcuenta contable por persona</span></label>
           </div>
+          {(largoHijo(madre) ?? 7) < 7 && (
+            <div className="field cfg-confirma">
+              <label><input type="checkbox" name="grupo" value="si" checked={grupo} onChange={(e) => setEsGrupo(e.target.checked)} aria-describedby={`${id}gr`} /><span>Es un grupo: tendrá cuentas dentro y no recibe movimientos</span></label>
+              <span id={`${id}gr`} className="hint">Revísalo ahora: después no se puede cambiar.</span>
+            </div>
+          )}
           <details className="acc" key={`mas${madre}`}>
-            <summary>{CLASES[h.clase]} · {h.naturaleza}{h.rubro ? ` · ${h.rubro}` : ""}: cambiar</summary>
+            <summary>{CLASES[clase]} · {naturaleza}{rubro ? ` · ${rubro}` : ""}: cambiar</summary>
             <div className="frm-campos">
               {m.nivel === 1 ? (
                 <div className="field">
                   <label htmlFor={`${id}cl`}>Tipo</label>
-                  <select id={`${id}cl`} name="clase" className="input" defaultValue={h.clase}>
+                  <select id={`${id}cl`} name="clase" className="input" value={clase} onChange={(e) => setTipo({ clase: e.target.value, naturaleza: naturalezaDe(e.target.value) })}>
                     {Object.entries(CLASES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </div>
-              ) : <input type="hidden" name="clase" value={h.clase} />}
+              ) : <input type="hidden" name="clase" value={clase} />}
               <div className="field">
                 <label htmlFor={`${id}na`}>Naturaleza</label>
-                <select id={`${id}na`} name="naturaleza" className="input" defaultValue={h.naturaleza}>
+                <select id={`${id}na`} name="naturaleza" className="input" value={naturaleza} onChange={(e) => setTipo({ clase, naturaleza: e.target.value })}>
                   <option value="deudora">Deudora</option>
                   <option value="acreedora">Acreedora</option>
                 </select>
                 <span className="hint">Cámbiala solo en cuentas que restan, como una depreciación acumulada.</span>
               </div>
-              <Campo id={`${id}ru`} name="rubro" etiqueta="Rubro en los estados financieros" defaultValue={h.rubro} maxLength={120} />
-              {(largoHijo(madre) ?? 7) < 7 && (
-                <div className="field cfg-confirma">
-                  <label><input type="checkbox" name="grupo" value="si" /><span>Es un grupo: tendrá cuentas dentro y no recibe movimientos</span></label>
-                </div>
-              )}
+              <Campo key={String(grupo)} id={`${id}ru`} name="rubro" etiqueta="Rubro en los estados financieros" defaultValue={rubro} maxLength={120} />
             </div>
           </details>
         </>

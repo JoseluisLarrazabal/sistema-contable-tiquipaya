@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(37);
 
 -- CTB-10: agregar, renombrar y apagar cuentas de un plan en uso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -25,7 +25,9 @@ from (values
   ('12', 'Con saldo', 'deudora', 'activo', true, null), ('13', 'Por cobrar', 'deudora', 'activo', true, null),
   ('14', 'Faltantes', 'deudora', 'activo', true, null), ('4', 'Ingresos', 'acreedora', 'ingreso', false, null),
   ('41', 'Ingreso hojas', 'acreedora', 'ingreso', true, null), ('5', 'Gastos', 'deudora', 'gasto', false, null),
-  ('51', 'Sobrantes', 'deudora', 'gasto', true, null), ('2', 'Pasivo', 'acreedora', 'pasivo', false, null), ('21', 'Por pagar', 'acreedora', 'pasivo', true, null)) v (cod, nom, nat, clase, imp, rubro);
+  ('51', 'Sobrantes', 'deudora', 'gasto', true, null), ('2', 'Pasivo', 'acreedora', 'pasivo', false, null), ('21', 'Por pagar', 'acreedora', 'pasivo', true, null),
+  ('22', 'Retenciones', 'acreedora', 'pasivo', true, null), ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, null),
+  ('31', 'Puente', 'acreedora', 'patrimonio', true, null), ('16', 'Grupo', 'deudora', 'activo', false, null), ('162', 'Hija', 'deudora', 'activo', true, null)) v (cod, nom, nat, clase, imp, rubro);
 select public.activar_plan((select id from p), '2026-01-01');
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'EG']) s;
 select public.guardar_caja('ING', 'Caja de la sede', 'ingresos', 'BOB', '11');
@@ -88,6 +90,41 @@ select lives_ok($$select public.guardar_cuenta((select id from p), '42', 'Hojas 
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', null, '2027-06-16', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total"}]')$$, 'la regla pasa a la 42');
 select is(pg_temp.apagar('41'), 'ok', 'la cuenta de la versión anterior de la regla se apaga');
 select is(pg_temp.apagar('42'), 'no se puede apagar la cuenta 42: la usa la regla contable del concepto «Hoja de ruta»', 'la nueva no');
+
+-- operaciones sin asiento: se contabilizan con la regla de su fecha, aunque después haya otra versión
+select public.cambiar_estado_cuenta(pg_temp.id('41'), true, 'vuelve');
+select public.guardar_concepto('EGR', 'Gasto menor', 'egreso', 'EG', null, false, true);
+reset role;
+select app.registrar_operacion('{"idempotency_key":"p1","sentido":"entrada","caja":"ING","fecha":"2027-06-15","lineas":[{"concepto":"HOJA","importe":90}]}', false);
+select app.registrar_operacion('{"idempotency_key":"p2","sentido":"salida","caja":"ING","fecha":"2027-06-16","lineas":[{"concepto":"EGR","importe":20}],"retenciones":[{"cuenta":"22","importe":2,"respaldo":"r"}]}', false);
+set local role authenticated;
+select is(pg_temp.apagar('41'), 'no se puede apagar la cuenta 41: la usa una operación que espera asiento (concepto «Hoja de ruta»)',
+  'la de una versión reemplazada, con una operación de su fecha sin asiento');
+select is(pg_temp.apagar('22'), 'no se puede apagar la cuenta 22: la usa una operación que espera asiento (retención)', 'una retención sin asiento');
+
+-- cuenta puente de la apertura
+create temp table carga as select '{"fecha":"2027-06-16","puente":"31","filas":[{"fila":1,"tipo":"cuenta","codigo":"12","debe":"10"},{"fila":2,"tipo":"cuenta","codigo":"21","haber":"10"}]}'::jsonb d;
+select lives_ok($$select public.registrar_apertura('ap1', (select d from carga), public.revisar_apertura((select d from carga)) ->> 'revision')$$, 'carga de apertura que deja la puente en 0');
+select is(pg_temp.apagar('31'), 'no se puede apagar la cuenta 31: la usa la carga de saldos de apertura (es su cuenta puente)', 'la puente no se apaga');
+select public.anular_apertura((select id from app.apertura), 'prueba');
+select is(pg_temp.apagar('31'), 'ok', 'anulada la carga, sí');
+
+-- «Disponibilidades» no va en un grupo
+select matches(pg_temp.err($$select public.agregar_cuenta((select id from p), '161', 'x', 'deudora', 'activo', false, false, 'BOB', ' DISPONIBILIDADES ')$$),
+  'un grupo no lleva el rubro «Disponibilidades»', 'un grupo nuevo no lleva ese rubro');
+select matches(pg_temp.err($$select public.renombrar_cuenta(pg_temp.id('16'), 'Grupo', 'disponibilidades')$$),
+  'un grupo no lleva el rubro «Disponibilidades»', 'ni se le pone después');
+select lives_ok($$select public.renombrar_cuenta(pg_temp.id('16'), 'Grupo', 'Otro rubro')$$, 'otro rubro sí');
+
+-- reactivar un concepto cuya cuenta se apagó
+select public.guardar_concepto('LIM', 'Limpieza', 'egreso', 'EG', null, false, true);
+select public.agregar_cuenta((select id from p), '161', 'Limpieza', 'deudora', 'activo', true, false, 'BOB', null);
+select public.guardar_regla('LIM', 'salida', null, '2027-06-16', '[{"lado":"debe","cuenta":"161","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
+select public.guardar_concepto('LIM', 'Limpieza', 'egreso', 'EG', null, false, false);
+select is(pg_temp.apagar('161'), 'ok', 'con el concepto inactivo, su cuenta se apaga');
+select unalike((select detalle from public.estado_configuracion() where clave = 'conceptos'), '%LIM%', 'inactivo no se avisa');
+select public.guardar_concepto('LIM', 'Limpieza', 'egreso', 'EG', null, false, true);
+select alike((select detalle from public.estado_configuracion() where clave = 'conceptos'), '%sin asiento: %LIM (cuenta 161)%', 'al reactivarlo, la fila de conceptos lo nombra');
 
 select * from finish();
 rollback;
