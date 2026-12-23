@@ -56,6 +56,9 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
 - Se puede repetir: lo que ya está igual se salta.
 - Los precios y repartos que se cambien después en pantalla no lo detienen: compara lo que rige desde la fecha `desde` (en un artículo, su primer precio).
 - Si algo ya existe **con otro valor**, no escribe nada y dice qué es. No pisa lo cargado ni lo cambiado en pantalla.
+- Las cuentas agregadas, renombradas o apagadas en pantalla con el plan ya activo no la detienen: salen como «aviso» y se dejan como están.
+- **Quién usa cada caja no se carga** (son datos de personas): después de crear los usuarios, asignarlos en Configuración → Cajas. Hasta entonces, con más de una caja del mismo tipo, nadie sin asignar puede cobrar.
+- En una fila «banco», `valor` es `general` o `ahorro`. No se puede cambiar cuando la cuenta ya tiene movimientos.
 - Si la base rechaza un paso, se detiene y dice qué quedó cargado.
 - Después de cargar, resolver filas `por validar` y volver a correr carga solo lo nuevo.
 - Lo que no hace: usuarios, socios, vehículos, saldos ni deudas. Las cuentas de faltante y sobrante del arqueo no se cargan: el sistema ya usa `6410101` y `4310103` del plan.
@@ -67,4 +70,4 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
   ```
 
   Antes de aplicar, cotejar con el extracto cada número que muestra la revisión. Borrar la copia al terminar.
-- **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Solo activa: una cuenta que el archivo tiene inactiva y la base activa se deja como está. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.
+- **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Con el plan ya activo solo se enciende si alguna fila de la carga la usa; si no, se enciende en Configuración → Plan de cuentas. Nunca apaga una cuenta. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.
