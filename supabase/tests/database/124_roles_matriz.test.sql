@@ -42,6 +42,7 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
   ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
   ('cambio', 'ADM CON', 'registrar_asiento_manual anular_asiento_manual'),
+  ('cambio', 'ADM CON', 'agregar_cuenta renombrar_cuenta'),
   ('consulta', 'ADM CON', 'asiento_manual_por_clave asiento_manual_opciones'),
   ('consulta', 'ADM CON VEN FIS', 'asientos_manuales periodos_cierre'),
   ('cambio', 'ADM CON', 'registrar_apertura anular_apertura'),

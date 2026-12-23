@@ -48,6 +48,7 @@ async function Lista() {
             </div>
             {!CON_PANTALLA.has(i.ruta) ? <span className="hint">Próxima entrega</span>
               : i.ruta === "/configuracion/usuarios" && rol !== "ADM" ? <span className="hint">Lo configura administración</span>
+              : i.ruta === "/configuracion/plan" && !edita ? <span className="hint">Lo configura contabilidad</span>
               : i.ok || !edita ? <Link href={i.ruta} className="cfg-rev">{edita ? "Revisar" : "Ver"}</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
           </li>
         ))}

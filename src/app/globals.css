@@ -245,7 +245,10 @@ select.input { appearance: auto; }
 .acc > summary::after { content: "+"; margin-left: auto; font-size: 20px; font-weight: 400; line-height: 1; }
 .acc[open] > summary::after { content: "\2212"; }
 .acc[open] > summary { border-bottom: 1px solid var(--color-rule); background: var(--color-accent-weak); }
-.acc > form, .acc > .hint, .acc > .cfg-detalle { margin: 12px 14px; }
+.acc > form, .acc > .hint, .acc > .cfg-detalle, .acc > .acc { margin: 12px 14px; }
+.acc > .cfg-filas { border: 0; }
+.frm-campos > .acc { grid-column: 1 / -1; }
+.acc > .frm-campos { margin: 12px 14px; }
 .acc > .cfg-detalle { max-height: none; }
 @media (max-width: 920px) { .soc-cols { grid-template-columns: minmax(0, 1fr); } }
 
