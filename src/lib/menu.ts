@@ -22,6 +22,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Egresos", icono: "trending-down", roles: LECTURA, grupo: 1, ruta: "/egresos" },
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: LECTURA, grupo: 1, ruta: "/caja" },
   { etiqueta: "Ahorros", icono: "piggy-bank", roles: [...LECTURA, "AUX", "SEC"], grupo: 1, ruta: "/ahorros" },
+  { etiqueta: "Consulta ahorros", icono: "piggy-bank", roles: ["CON", "ADM"], grupo: 1, ruta: "/ahorros/consulta" },
   { etiqueta: "Cuentas", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/cuentas" },
   { etiqueta: "Socios y vehículos", icono: "users", roles: LECTURA, grupo: 1, ruta: "/socios" },
   { etiqueta: "Kardex", icono: "clipboard-list", roles: LECTURA, grupo: 1, ruta: "/kardex" },

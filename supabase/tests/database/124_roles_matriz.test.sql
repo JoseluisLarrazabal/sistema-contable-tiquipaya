@@ -18,7 +18,7 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy buscar_socios mi_contexto tipo_cambio_del_dia'),
   ('consulta', 'ADM CON AUX SEC', 'ahorro_por_clave'),
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
-  ('consulta', 'ADM CON', 'egreso_por_clave obligacion_por_clave recibos_anulables traspaso_por_clave'),
+  ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave obligacion_por_clave recibos_anulables traspaso_por_clave'),
   ('consulta', 'ADM', 'listar_usuarios'),
   ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
      cerrar_arqueo cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan

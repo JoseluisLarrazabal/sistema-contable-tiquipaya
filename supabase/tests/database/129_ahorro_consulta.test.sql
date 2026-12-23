@@ -1,0 +1,95 @@
+begin;
+select plan(8);
+
+-- SIS-67: consulta de saldo de ahorro, movimientos y cobertura.
+insert into auth.users (id, email) values
+  ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000e', 'sec-a@test.local'),
+  ('a0000000-0000-0000-0000-0000000000e2', 'ven-a@test.local'),
+  ('a0000000-0000-0000-0000-0000000000e3', 'fis-a@test.local');
+insert into app.org (id, nombre) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A');
+insert into app.usuario_rol (org_id, user_id, rol) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'ADM'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'SEC'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000000e2', 'VEN'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000000e3', 'FIS');
+
+create function pg_temp.como(p text) returns void language sql as $$
+  select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
+create function pg_temp.adm() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000a') $$;
+create function pg_temp.con() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000c') $$;
+create function pg_temp.aux() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000d') $$;
+create function pg_temp.sec() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000e') $$;
+create function pg_temp.ven() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-0000000000e2') $$;
+create function pg_temp.fis() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-0000000000e3') $$;
+grant execute on function pg_temp.como(text), pg_temp.adm(), pg_temp.con(), pg_temp.aux(), pg_temp.sec(), pg_temp.ven(), pg_temp.fis() to authenticated;
+
+select pg_temp.adm();
+select public.abrir_gestion(y) from generate_series(2025, 2027) y;
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por)
+values ('aaaaaaaa-0000-0000-0000-000000000001', 'v0', 'Plan 0', '2025-01-01', 'a0000000-0000-0000-0000-00000000000a');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, v.aux, v.mon
+from app.plan_cuentas p cross join (values
+  ('1', 'Activo', 'deudora', 'activo', false, false, 'BOB'),
+  ('12', 'Caja ahorro Bs', 'deudora', 'activo', true, false, 'BOB'),
+  ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB'),
+  ('21', 'Ahorro de afiliados Bs', 'acreedora', 'pasivo', true, true, 'BOB')) v (codigo, nombre, nat, clase, imp, aux, mon)
+where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+
+select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH']) s;
+select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
+select public.guardar_concepto('AHO', 'Ahorro', 'ahorro', 'AH', null, true, true);
+select public.fijar_uso_concepto('ahorro', 'AHO');
+
+create temp table ids (k text primary key, v uuid);
+grant all on ids to authenticated;
+insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
+insert into ids select 'lin', public.guardar_linea('L1', 'Línea uno');
+select public.afiliar((select v from ids where k = 'juan'), (select v from ids where k = 'lin'), date '2025-01-01');
+
+-- registrar un ahorro de 100 Bs
+select pg_temp.con();
+select public.registrar_ahorro('clave-1', jsonb_build_object('persona_id', (select v from ids where k='juan'), 'importe', 100, 'moneda', 'BOB'));
+
+-- anularlo con un segundo ahorro? No: anular vía revierte. Usamos operacion anulada: insertar revierte.
+-- Para simplificar, registramos un segundo ahorro que no se anula.
+select public.registrar_ahorro('clave-2', jsonb_build_object('persona_id', (select v from ids where k='juan'), 'importe', 50, 'moneda', 'BOB'));
+
+reset role;
+
+-- 1. CON puede abrir el reporte general
+set local role authenticated;
+select pg_temp.con();
+select ok((select count(*) from public.ahorro_general()) >= 1, 'CON ve el reporte general');
+
+-- 2. El total del reporte es la suma de los saldos
+select is((select coalesce(sum(saldo),0) from public.ahorro_general()), 150::numeric, 'total del reporte = 150');
+
+-- 3. Anulado no suma: anular el primer ahorro y verificar total 50
+set local role authenticated;
+select pg_temp.con();
+select public.anular_recibos(array[(public.ahorro_por_clave('clave-1') ->> 'operacion_id')::uuid], 'anulación de prueba');
+select is((select coalesce(sum(saldo),0) from public.ahorro_general()), 50::numeric, 'un ahorro anulado no suma');
+
+-- roles: AUX, SEC, VEN, FIS no pueden abrir
+select pg_temp.aux();
+select throws_ok($$select * from public.ahorro_general()$$, '42501', null, 'AUX no abre el reporte general');
+select pg_temp.sec();
+select throws_ok($$select * from public.ahorro_general()$$, '42501', null, 'SEC no abre el reporte general');
+select pg_temp.ven();
+select throws_ok($$select * from public.ahorro_general()$$, '42501', null, 'VEN no abre el reporte general');
+select pg_temp.fis();
+select throws_ok($$select * from public.ahorro_general()$$, '42501', null, 'FIS no abre el reporte general');
+
+-- cobertura devuelve filas
+select pg_temp.con();
+select ok((select count(*) from public.ahorro_cobertura()) >= 1, 'cobertura devuelve filas');
+
+select * from finish();
+rollback;
