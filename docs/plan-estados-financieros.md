@@ -32,3 +32,19 @@ Ver en pantalla, a cualquier fecha, cuánto tiene y cuánto debe el sindicato y 
 - Con un asiento de cierre: el Estado de Resultados no cambia y el balance sigue cuadrando.
 - Cambio de plan de cuentas a mitad de año: nada se duplica ni se pierde.
 - Matriz de roles: la contadora no recibe detalle por ningún camino, tampoco llamando a la función directamente.
+
+## Cómo quedó (23-dic)
+
+Migración `20270111200000_estados_financieros.sql` (`public.estados_financieros(p_corte)`), pantalla `/contabilidad/estados` (enlace en Contabilidad para ADM y CON) y prueba `138_estados_financieros`.
+
+Precisiones al construirlo:
+
+- **Grupo:** la cuenta de nivel 2 **no imputable** que está sobre la cuenta, en su mismo plan. Una cuenta imputable de nivel 1 o 2 no tiene grupo y sale en «Sin grupo»: así su nombre nunca llega a la contadora como si fuera un grupo. El plan de demostración es así; el plan modelo no.
+- **Contadora:** recibe grupos solo en activo y pasivo (corriente y no corriente). En patrimonio recibe el total, el patrimonio registrado y los dos renglones de resultado; en ingresos, costos y gastos, los totales.
+- **Dos versiones del plan:** los grupos se juntan por su nombre (sin distinguir mayúsculas) y los rubros por su texto exacto.
+- **Costos y gastos:** costos son las cuentas de gasto de código `5`; cualquier otra cuenta de gasto va en gastos. El plan de demostración usa el `5` para gastos y en la demo salen como costos.
+- **Rubro en dos grupos:** se avisa tal como está en la decisión 8. En el plan modelo, «Diferencias de cambio» está en `42` y en `63`: cuando las dos tengan saldo, el aviso saldrá.
+- **Operaciones sin asiento:** la respuesta trae solo cuántas; los motivos pueden nombrar cuentas.
+- **Impresión:** no hay botón. Con Ctrl+P sale la pantalla tal cual (con el menú, y puede cortarse en la primera hoja), con la marca cruzada en cada hoja.
+
+Medido en local con 100.000 líneas en el libro (50.000 asientos en dos años, plan modelo): 63 a 73 ms por llamada, ADM y CON; Sumas y Saldos de un año sobre los mismos datos, 142 ms.

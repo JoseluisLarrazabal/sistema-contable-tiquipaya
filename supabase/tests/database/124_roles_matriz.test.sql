@@ -43,6 +43,7 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'asientos_manuales periodos_cierre'),
   ('cambio', 'ADM CON', 'registrar_apertura anular_apertura'),
   ('consulta', 'ADM CON', 'apertura_por_clave revisar_apertura'),
+  ('consulta', 'ADM CON', 'estados_financieros'),
   ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
