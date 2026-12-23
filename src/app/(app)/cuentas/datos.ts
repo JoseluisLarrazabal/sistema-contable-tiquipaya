@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { soloMira, type Rol } from "@/lib/menu";
 import type { Tipo } from "@/lib/obligaciones-entrada";
+import { propiaPrimero } from "@/lib/caja-propia";
+import { crearCliente } from "@/lib/supabase/server";
 import { hoyContable, type Tasa } from "../ahorros/datos";
 import { cajas, cuentasDeuda, cuentasImputables, fondos, tasaDeHoy, type Caja, type CuentaDeuda, type CuentaImputable, type Fondo } from "../configuracion/datos";
 
@@ -32,7 +34,7 @@ export async function leerCatalogos(): Promise<Catalogos> {
   const [listaCajas, deuda, cuentas, listaFondos, tasa] = await Promise.all([cajas(), cuentasDeuda(), cuentasImputables(), fondos(), tasaDeHoy()]);
   return {
     hoy,
-    cajas: listaCajas.filter((c) => c.tipo === "ingresos"),
+    cajas: await propiaPrimero(await crearCliente(), listaCajas.filter((c) => c.tipo === "ingresos")),
     deuda,
     // Lo mismo que admite app.obl_contrapartida (la base lo vuelve a comprobar): en Bs, sin persona y que no sea cuenta de deudas ni de caja.
     contrapartidas: cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && !deuda.some((d) => d.cuenta_codigo === c.codigo)),

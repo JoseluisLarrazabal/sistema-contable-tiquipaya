@@ -7,7 +7,9 @@ import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
 export type Item = { clave: string; titulo: string; ok: boolean; aviso: boolean; detalle: string; ruta: string };
 export type Gestion = { id: string; anio: number; fecha_inicio: string; fecha_fin: string; estado: string };
 export type Serie = { codigo: string; nombre: string; ultimo: number; usada: boolean; anio: number | null }; // anio: null en CXC y CXP, que no se reinician
-export type Caja = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; cuenta_codigo: string; banco: string | null; numero_cuenta: string | null };
+export type Caja = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; cuenta_codigo: string; banco: string | null; numero_cuenta: string | null; uso: "general" | "ahorro" | null };
+export type UsuarioCaja = { id: string; email: string; rol: string };
+export type Asignacion = { user_id: string; codigo: string; nombre: string; tipo: string; moneda: string };
 export type TasaHoy = { fecha: string; valor: number | null; fuente: string | null; evidencia: string | null; ultima: { fecha: string; valor: number; fuente: string } | null };
 export type Tasa = { fecha: string; valor: number; fuente: string; evidencia: string; registrado_por: string | null; registrado_en: string; usada: boolean };
 export type Fondo = { id: string; codigo: string; nombre: string; vigente_desde: string; vigente_hasta: string | null };
@@ -30,6 +32,12 @@ export async function series(): Promise<Serie[]> {
 }
 export async function cajas(): Promise<Caja[]> {
   return ok(await (await crearCliente()).from("v_cajas_catalogo").select("*").order("codigo"));
+}
+export async function usuariosDeCaja(): Promise<UsuarioCaja[]> {
+  return ok(await (await crearCliente()).rpc("usuarios_de_caja")) as UsuarioCaja[];
+}
+export async function asignaciones(): Promise<Asignacion[]> {
+  return ok(await (await crearCliente()).from("v_caja_usuarios").select("user_id,codigo,nombre,tipo,moneda")) as Asignacion[];
 }
 export async function tasaDeHoy(): Promise<TasaHoy> {
   return ok(await (await crearCliente()).rpc("tipo_cambio_del_dia")) as unknown as TasaHoy;
@@ -104,8 +112,8 @@ export async function cuentasDeuda(): Promise<CuentaDeuda[]> {
 }
 
 export type CierreConfig = {
-  cajas: { codigo: string; nombre: string; moneda: string; destino: string | null }[];
-  bancos: { codigo: string; nombre: string; moneda: string }[]; faltante: string; sobrante: string; salta_domingo: boolean;
+  cajas: { codigo: string; nombre: string; moneda: string; tipo: string; destino: string | null }[];
+  bancos: { codigo: string; nombre: string; moneda: string; uso: string }[]; faltante: string; sobrante: string; salta_domingo: boolean;
 };
 export async function cierreConfiguracion(): Promise<CierreConfig> {
   return ok(await (await crearCliente()).rpc("cierre_configuracion")) as CierreConfig;

@@ -24,7 +24,8 @@ export type Concepto = Cifras & { codigo: string; nombre: string; documentos?: D
 export type Grupo = Cifras & { grupo: string; nombre: string; conceptos: Concepto[] };
 export type Ingresos = { desde: string; hasta: string; grupos: Grupo[]; total: Cifras };
 
-export type CajaPeriodo = { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo_inicial: number; ingresos: number; egresos: number; anulaciones_previas: number; neto: number; saldo_final: number };
+export type CajaPeriodo = { codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo_inicial: number; ingresos: number; egresos: number; anulaciones_previas: number; neto: number; saldo_final: number;
+  entregas_recibidas: number; entregas_hechas: number };
 export type Movimiento = { fecha: string; hora: string; caja: string; moneda: "BOB" | "USD"; operacion: string; cliente: string | null; detalle: string | null;
   recibo: string; ingreso: number | null; egreso: number | null; anulado: boolean; anula?: string };
 export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: string; cajas: CajaPeriodo[]; movimientos: Movimiento[] };
@@ -42,6 +43,21 @@ export const cant = (n: number) => {
 export function mostrarUsd(r: CajaReporte): boolean {
   return r.tipo === "ingresos" || r.cajas.some((c) => c.moneda === "USD" && (c.saldo_inicial !== 0 || c.saldo_final !== 0)) || r.movimientos.some((m) => m.moneda === "USD");
 }
+
+// Las cajas de una moneda, sumadas. Lo entregado de una a otra entra en una y sale de la otra: se descuenta para no contarlo dos veces.
+export function sumarCajas(cajas: CajaPeriodo[]): CajaPeriodo | undefined {
+  if (cajas.length < 2) return cajas[0];
+  const s = (f: (c: CajaPeriodo) => number) => cajas.reduce((a, c) => a + aCentavos(Number(f(c))), 0) / 100;
+  const menos = (a: number, b: number) => (aCentavos(a) - aCentavos(b)) / 100;
+  const recibidas = s((c) => c.entregas_recibidas);
+  const hechas = s((c) => c.entregas_hechas);
+  return { ...cajas[0], saldo_inicial: s((c) => c.saldo_inicial), ingresos: menos(s((c) => c.ingresos), recibidas), egresos: menos(s((c) => c.egresos), hechas),
+    anulaciones_previas: s((c) => c.anulaciones_previas), neto: s((c) => c.neto), saldo_final: s((c) => c.saldo_final), entregas_recibidas: recibidas, entregas_hechas: hechas };
+}
+
+export const variasCajas = (r: CajaReporte) => (["BOB", "USD"] as const).some((m) => r.cajas.filter((c) => c.moneda === m).length > 1);
+
+export const soloCaja = (r: CajaReporte, codigo: string): CajaReporte => ({ ...r, cajas: r.cajas.filter((c) => c.codigo === codigo), movimientos: r.movimientos.filter((m) => m.caja === codigo) });
 
 // ---- periodo
 const MS_DIA = 86_400_000;
