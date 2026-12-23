@@ -57,7 +57,7 @@ export async function frecuenciasPendientes(): Promise<RespuestaPendientes> {
   return { ok: true, filas };
 }
 
-export type Reciente = { grupo: string; hora: string; placa: string | null; titular: string | null; recibos: string[]; total: number; anulado: boolean; parcial: boolean };
+export type Reciente = { grupo: string; hora: string; placa: string | null; titular: string | null; recibos: string[]; total: number; anulado: boolean; parcial: boolean; con_hoja: boolean };
 export type RespuestaRecientes = { ok: true; filas: Reciente[]; conHoja: boolean } | { ok: false }; // conHoja: el interruptor «Imprimir la hoja de ruta»
 
 export async function ultimosCobros(): Promise<RespuestaRecientes> {

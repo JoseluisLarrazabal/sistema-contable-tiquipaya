@@ -42,9 +42,11 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
       )}
       {(hoja ? hojas : aparte).map((r, i) => {
         const formato = formatoDe(r.serie);
+        // Los comprobantes ocupan la carta entera en papel blanco: con el ajuste vertical gastaban otra hoja, en blanco.
+        const comprobante = formato === "eg" || formato === "ing";
         return (
-          <section className={formato === "eg" || formato === "ing" ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
-            <div className="cal" style={cal}>
+          <section className={comprobante ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
+            <div className="cal" style={comprobante ? undefined : cal}>
               {formato === "hr" ? <HojaRuta r={r} /> : formato === "eg" ? <Egreso r={r} /> : formato === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
               {(r.anulado || r.copia) && <div className={`sello sello-${formato === "ing" ? "eg" : formato}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
             </div>
@@ -248,7 +250,7 @@ export function DialogoAjuste({ abierto, alCerrar, ajuste, alGuardar }: { abiert
     <dialog ref={ref} className="dlg-ajuste" onClose={alCerrar} aria-labelledby="ajuste-t">
       <form method="dialog" onSubmit={(e) => { e.preventDefault(); if (valido) { alGuardar({ x: nx, y: ny }); alCerrar(); } }}>
         <h2 id="ajuste-t" className="sec">Ajustar impresión</h2>
-        <p className="hint">Desplaza todo lo impreso en este puesto, en milímetros. Positivo: a la derecha y hacia abajo. Se guarda en este navegador.</p>
+        <p className="hint">Desplaza la hoja de ruta y los recibos del cobro y del ahorro en este puesto, en milímetros. Los comprobantes de ingreso y egreso no se mueven. Positivo: a la derecha y hacia abajo. Se guarda en este navegador.</p>
         <div className="field"><label htmlFor="aj-x">Horizontal (mm)</label>
           <input id="aj-x" className="input num" inputMode="decimal" autoComplete="off" value={x} onChange={(e) => setX(e.target.value)} aria-invalid={nx === null || undefined} /></div>
         <div className="field"><label htmlFor="aj-y">Vertical (mm)</label>

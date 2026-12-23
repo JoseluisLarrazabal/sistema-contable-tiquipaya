@@ -509,7 +509,7 @@ body:has(> .aviso) { padding-top: 40px; }
   .sello-ah { top: 112pt; font-size: 44pt; }
   /* RECIBO-COBRO de un cobro: la tabla crece con las líneas y la lista de semanas; si no entra, sigue en otra hoja en vez de cortarse. */
   .pag-rc { height: auto; min-height: 790pt; overflow: visible; }
-  .pag-rc .cal { position: relative; inset: auto; min-height: 790pt; }
+  .pag-rc .cal { position: relative; inset: auto; } /* sin alto mínimo: con el ajuste vertical del puesto pasaría a otra hoja, en blanco */
   .rc-num { position: absolute; left: 390pt; top: 38pt; width: 192pt; min-height: 20pt; box-sizing: border-box; border: 0.5pt solid #000;
     display: flex; align-items: center; gap: 4pt; padding: 2pt 5pt; font-size: 8pt; line-height: 1.2; }
   .rc-num span { flex: none; width: 51pt; font-weight: 700; }

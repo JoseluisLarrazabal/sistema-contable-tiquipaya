@@ -25,7 +25,8 @@ grant execute on function public.guardar_impresion_hoja(boolean) to authenticate
 
 -- ---------------------------------------------------------------- qué se imprimió: el recibo o la hoja
 -- Con un registro por cada cosa, imprimir el recibo no deja la hoja como ya impresa (ni al revés). Las filas anteriores quedan en null
--- (la tabla es inmutable): hasta hoy lo que se imprimía de un HR era la hoja, y de lo demás el recibo.
+-- (la tabla es inmutable): hasta hoy lo que se imprimía de una hoja era la hoja, y de lo demás el recibo.
+-- Es hoja de ruta la que está en el kardex de hojas: la serie sola no alcanza, porque la nivelación también puede llevar la serie HR.
 alter table app.impresion add column hoja boolean;
 
 -- imprimir_recibos sigue igual en permisos y firma; cambia solo el registro y la marca de copia (según app.impresion_hoja, que pone
@@ -45,7 +46,8 @@ select pg_temp.parchar('public.imprimir_recibos(uuid[])', 'v_org uuid := app.org
   'v_org uuid := app.org_actual();
   v_hoja boolean := coalesce(current_setting(''app.impresion_hoja'', true), '''') = ''on'';');
 select pg_temp.parchar('public.imprimir_recibos(uuid[])', 'where i.org_id = o.org_id and i.operacion_id = o.id)',
-  'where i.org_id = o.org_id and i.operacion_id = o.id and coalesce(i.hoja, o.serie = ''HR'') = v_hoja)');
+  'where i.org_id = o.org_id and i.operacion_id = o.id and coalesce(i.hoja, o.serie = ''HR''
+    and exists (select 1 from app.kardex_hoja h where h.org_id = o.org_id and h.operacion_id = o.id)) = v_hoja)');
 select pg_temp.parchar('public.imprimir_recibos(uuid[])', '|| case when fr.tipo is not null then',
   '|| jsonb_build_object(''semana_cobro'', so.semana, ''gestion_cobro'', so.gestion)
       || case when fr.tipo is not null then');
@@ -55,8 +57,32 @@ select pg_temp.parchar('public.imprimir_recibos(uuid[])',
 select pg_temp.parchar('public.imprimir_recibos(uuid[])', ' and (c.tipo <> ''nivelacion'' or c.semana is not null)) fr on true', ') fr on true');
 drop function pg_temp.parchar(regprocedure, text, text);
 
--- La hoja de ruta se pide aparte (formulario preimpreso). De los recibos pedidos solo tienen hoja los HR vigentes: app.cobrar crea un HR
--- únicamente para la semana del cobro o la siguiente (las pasadas van sin hoja). Roles, organización y copia los valida imprimir_recibos.
+-- ultimos_cobros dice además si queda alguna hoja vigente que imprimir (columna nueva: hay que recrearla, y con ella sus permisos).
+do $do$
+declare
+  v_def text := pg_get_functiondef('public.ultimos_cobros(int)'::regprocedure);
+  v_par text[];
+begin
+  foreach v_par slice 1 in array array[
+    ['anulado boolean, parcial boolean)', 'anulado boolean, parcial boolean, con_hoja boolean)'],
+    ['g.n_anuladas > 0 and g.n_anuladas < g.n', 'g.n_anuladas > 0 and g.n_anuladas < g.n, g.con_hoja'],
+    ['count(*) as n
+', 'count(*) as n,
+           bool_or(o.serie = ''HR'' and x.es_hoja and not x.anulada) as con_hoja
+']] loop
+    if (length(v_def) - length(replace(v_def, v_par[1], ''))) / length(v_par[1]) <> 1 then
+      raise exception 'ultimos_cobros cambió: revisar la migración del recibo único («%»)', v_par[1];
+    end if;
+    v_def := replace(v_def, v_par[1], v_par[2]);
+  end loop;
+  drop function public.ultimos_cobros(int);
+  execute v_def;
+end $do$;
+revoke execute on function public.ultimos_cobros(int) from public, anon;
+grant execute on function public.ultimos_cobros(int) to authenticated;
+
+-- La hoja de ruta se pide aparte (formulario preimpreso). De los recibos pedidos solo tienen hoja los vigentes que están en el kardex de
+-- hojas: el cobro la da únicamente para la semana en curso o la siguiente (las pasadas van sin hoja). Roles, organización y copia los valida imprimir_recibos.
 create function public.imprimir_hojas(p_operaciones uuid[]) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -73,6 +99,7 @@ begin
   from unnest(p_operaciones) with ordinality x (id, ord)
   join app.operacion o on o.org_id = v_org and o.id = x.id
   where o.serie = 'HR' and o.revierte_a is null
+    and exists (select 1 from app.kardex_hoja h where h.org_id = o.org_id and h.operacion_id = o.id)
     and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id);
   if v_ids is null then
     raise exception 'Este cobro no tiene hoja de ruta para imprimir.' using errcode = 'P0001';

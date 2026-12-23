@@ -120,8 +120,8 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   }
 
   // Pide los datos al servidor (queda registrado: lo repetido sale como COPIA), pinta el DOM de impresión y abre el diálogo del navegador.
-  // El recibo y la hoja de ruta van en papeles distintos: dos impresiones. reimpresion: desde «Últimos cobros», siempre como COPIA.
-  async function imprimir(destino: Parameters<typeof imprimirRecibos>[0], papel: Papel, reimpresion = false) {
+  // El recibo y la hoja de ruta van en papeles distintos: dos impresiones.
+  async function imprimir(destino: Parameters<typeof imprimirRecibos>[0], papel: Papel) {
     if (imprimiendo) return;
     setImprimiendo(papel);
     setErrImp("");
@@ -134,7 +134,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
       }
       // Decisión: se registra en el servidor antes de abrir el diálogo; si la cajera cancela, la siguiente impresión sale como COPIA.
       try {
-        flushSync(() => setParaImprimir({ hoja, recibos: reimpresion ? r.recibos.map((x) => ({ ...x, copia: true })) : r.recibos }));
+        flushSync(() => setParaImprimir({ hoja, recibos: r.recibos }));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
         imprimirComo("documento");
       } catch {
@@ -527,8 +527,8 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                       {r.anulado && <span className="tag-void">Anulado</span>}{r.parcial && <span className="tag-void">Anulado en parte</span>}</td>
                     <td className="col-rec num">{r.recibos.join(", ")}</td>
                     <td className="num">{formatearMonto(Math.round(r.total * 100))}</td>
-                    <td><button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir recibo ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "recibo", true)}>Recibo</button>
-                      {conHoja && !r.anulado && r.recibos.some((x) => x.startsWith("HR ")) && <> <button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir hoja de ruta ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "hoja", true)}>Hoja</button></>}
+                    <td><button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir recibo ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "recibo")}>Recibo</button>
+                      {conHoja && r.con_hoja && <> <button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir hoja de ruta ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "hoja")}>Hoja</button></>}
                       {puedeAnular && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.recibos.join(", ")}`} onClick={() => setAnular(r.grupo)}>Anular</button></>}</td>
                   </tr>
                 ))}
