@@ -16,6 +16,12 @@ export const abrirGestion = accion(async (f, rpc) => {
   return { ok: `Gestión ${anio} abierta.` };
 });
 
+export const guardarImpresionHoja = accion(async (f, rpc) => {
+  const activa = f.get("hoja") === "si";
+  await rpc("guardar_impresion_hoja", { p_activa: activa });
+  return { ok: activa ? "Guardado: la hoja de ruta se imprime." : "Guardado: la hoja de ruta ya no se imprime." };
+});
+
 export const configurarSerie = accion(async (f, rpc) => {
   const cod = codigoSerie(f, "serie");
   const ultimo = numeroInicial(f, "ultimo");
