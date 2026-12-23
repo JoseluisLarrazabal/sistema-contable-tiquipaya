@@ -1,7 +1,7 @@
 -- Reglas del 22-dic-2026 (docs/plan-reglas-hojas.md): mínimo por modalidad, pago anual de la volqueta, precio de cada gestión y feriados.
 -- Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(164);
+select plan(167);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -362,6 +362,7 @@ select public.guardar_regla('PAS', 'entrada', null, '2027-12-25',
 select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('PAS', '2025-01-01', 8)$$), '^P0001: la regla de PAS reparte por fondo', 'no se pierde el reparto por volver a guardar');
 select is(pg_temp.tar('2025-01-01', 8, 4, 4, 'NUE', 'PAS'), 'ok', 'y se corrige');
+select matches(pg_temp.err($$select public.guardar_tarifa('PAS', '2025-01-01', 8, false, '[]')$$), '^P0001: la regla de PAS reparte por fondo', 'una lista vacía no borra el reparto');
 select is(pg_temp.tar('2026-01-01', 10, 7, 3, 'NUE', 'PAS'), 'ok', 'uno que todavía no lo lleva, con cobros, también lo recibe');
 select matches(pg_temp.tar('2023-01-01', 30, 20, 10, 'NUE', 'FRSEM'), '^P0001: el concepto FRSEM no reparte', 'a un concepto que nunca repartió no se le pone');
 select set_config('test.hoy', '2027-12-23', true);
@@ -455,6 +456,21 @@ select is(pg_temp.anu(), 'ok', 'anulado, el precio se corrige');
 select pg_temp.adm();
 select is(pg_temp.pas('anu-2', '2027-12-25', 'ANU'), 'ADM 8.00 | FAS 4.00', 'con la versión de hoy');
 select set_config('test.hoy', '2027-06-01', true);
+
+-- Con otro precio ya programado a futuro, el vigente sigue siendo vigente: no guarda reparto y cambia la regla de hoy.
+select public.guardar_concepto('FUT', 'FUT', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
+select public.guardar_regla('FUT', 'entrada', null, '2022-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":6},{"fondo":"FAS","importe":4}]}]');
+select pg_temp.con();
+select public.guardar_tarifa('FUT', '2027-01-01', 10, false, '[{"fondo":"ADM","importe":6},{"fondo":"FAS","importe":4}]');
+select public.guardar_tarifa('FUT', '2028-01-01', 12, false, '[{"fondo":"ADM","importe":8},{"fondo":"FAS","importe":4}]');
+select is(pg_temp.tar('2027-01-01', 10, 7, 3, 'FAS', 'FUT'), 'ok', 'el vigente con uno futuro cargado se corrige');
+select is((select concat_ws(' ', coalesce(t.reparto::text, 'sin reparto'), (select string_agg(f.importe::int::text, '/' order by c.codigo)
+    from app.regla_contable r join app.regla_linea l on l.regla_id = r.id join app.regla_linea_fondo f on f.regla_linea_id = l.id
+    join app.centro_costo c on c.id = f.centro_costo_id
+    where r.concepto_id = t.concepto_id and r.reemplazada_en is null and r.vigente_desde = current_setting('test.hoy')::date))
+  from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'FUT' and t.vigente_desde = '2027-01-01'),
+  'sin reparto 7/3', 'sin reparto guardado, con la versión de la regla de hoy');
 
 -- ============================================================ volqueta: un pago por gestión
 select pg_temp.veh('vol', 'volqueta', '8001VOL');

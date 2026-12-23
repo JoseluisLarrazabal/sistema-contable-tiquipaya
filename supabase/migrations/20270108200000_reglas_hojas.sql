@@ -1050,7 +1050,7 @@ begin
           from app.regla_linea l where l.org_id = v_org and l.regla_id = v_r.id) r where r.rep is not null) > 1 then
       raise exception 'la regla de % reparte distinto en cada línea: un cambio de precio no puede igualarlos; revisa antes la regla', p_concepto using errcode = 'P0001';
     end if;
-    if p_fondos is null or jsonb_typeof(p_fondos) <> 'array'
+    if p_fondos is null or jsonb_typeof(p_fondos) <> 'array' or p_fondos = '[]'::jsonb
        or exists (select 1 from jsonb_array_elements(p_fondos) x
                   where jsonb_typeof(x) <> 'object' or jsonb_typeof(x -> 'importe') is distinct from 'number') then
       raise exception 'la regla de % reparte por fondo: indica el reparto de cada fondo, que debe sumar el precio', p_concepto using errcode = 'P0001';

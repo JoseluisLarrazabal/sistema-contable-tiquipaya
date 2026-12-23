@@ -148,6 +148,9 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           <>
             <p>{regla ? <>Hoy {c.naturaleza === "egreso" ? "paga" : "cobra"} con la cuenta <b className="num">{cuentaDe(regla)}</b>
               {" "}({cuentas.find((x) => x.codigo === cuentaDe(regla))?.nombre ?? "cuenta que ya no está disponible"}).</> : <b className="cfg-alerta">Todavía no tiene cuenta.</b>}</p>
+            {edita && precios.some((t) => t.vigente && t.vigente_desde < hoy) && (
+              <p className="hint">Corregir aquí el reparto no cambia el de las gestiones pasadas que se cobran con el precio vigente: para eso, guarda ese mismo precio con fecha de hoy (o de mañana, si hoy ya se cobró) y luego corrige el reparto del precio anterior.</p>
+            )}
             {edita && <FormCuenta
               accion={guardarCuenta} concepto={c.codigo} naturaleza={c.naturaleza} cuentas={opcionesCuenta} cuentaInicial={regla ? cuentaDe(regla) : null}
               personaInicial={!!regla?.lineas.some((l) => l.con_persona)} exigePersona={c.exige_persona} importeLibre={c.importe_libre} ocultas={ocultas} versiones={versiones} fondos={fondosOp} hoy={hoy} puedeRepartir={c.naturaleza !== "egreso" && !c.importe_libre}
