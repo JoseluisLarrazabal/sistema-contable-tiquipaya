@@ -199,7 +199,7 @@ export function leerConfiguracion(textos) {
     listos.concepto.push(x);
   }
 
-  // Artículos: solo se revisan. Cargarlos (crear_articulo) espera a que el módulo de inventario esté en la base.
+  // Artículos: cada fila es un concepto de material con su precio, sus cuentas y su existencia en cero (crear_articulo).
   for (const f of textos.articulos ? filasDe("articulos", textos.articulos, mal) : []) {
     if (!clasificar("articulos", f, `concepto:${f.codigo}`)) continue; // un artículo es un concepto: el código no se puede repetir
     const m = (t) => mal("articulos", f.n, `${f.codigo}: ${t}`);
@@ -351,6 +351,24 @@ export function planificar({ listos, cuentas }, base) {
         [llama("guardar_tarifa", { p_concepto: c.codigo, p_vigente_desde: c.desde, p_precio: c.centavos / 100, p_fondos: c.reparto })]);
     }
     if (c.especial !== "deuda") fijarUso(c);
+  }
+
+  for (const a of listos.articulo) {
+    const que = `artículo ${a.codigo} ${a.nombre} (Bs ${a.centavos / 100})`;
+    const quiere = { nombre: a.nombre, centavos: a.centavos, fondo: a.fondo, cuenta_inventario: a.cuenta_inventario, cuenta_venta: a.cuenta_venta, cuenta_costo: a.cuenta_costo };
+    const igualCodigo = (x) => x.codigo.toLowerCase() === a.codigo.toLowerCase();
+    const hay = base.articulos.find(igualCodigo);
+    const concepto = base.conceptos.find(igualCodigo);
+    if (!hay && concepto) { pasos.push({ que, accion: "distinto", motivo: "ya hay un concepto con ese código que no es un artículo" }); continue; }
+    const regla = base.reglas.filter((r) => r.concepto === hay?.codigo && r.sentido === "entrada" && r.vigente);
+    paso(que, hay && {
+      nombre: hay.nombre, centavos: Math.round(Number(hay.precio) * 100), fondo: concepto?.fondo, cuenta_inventario: hay.cuenta,
+      cuenta_venta: regla.find((r) => r.lado === "haber" && r.importe === "total")?.cuenta_codigo,
+      cuenta_costo: regla.find((r) => r.lado === "debe" && r.importe === "costo")?.cuenta_codigo,
+    }, quiere, [llama("crear_articulo", { p_datos: {
+      codigo: a.codigo, nombre: a.nombre, fondo: a.fondo, precio: a.centavos / 100,
+      cuenta_inventario: a.cuenta_inventario, cuenta_venta: a.cuenta_venta, cuenta_costo: a.cuenta_costo,
+    } })]);
   }
   return pasos;
 }

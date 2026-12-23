@@ -51,7 +51,6 @@ if (datos.porValidar.length) {
   for (const p of datos.porValidar) console.log(`  ${p.tipo && p.archivo === "catalogos" ? `${p.tipo} ` : ""}${p.codigo || "-"} ${p.nombre}: ${p.falta}`);
 }
 if (datos.noSeCarga.length) console.log(`\nNo se cargan, a propósito: ${datos.noSeCarga.length} (el motivo está en la columna «falta»).`);
-if (datos.listos.articulo.length) console.log(`\nArtículos listos: ${datos.listos.articulo.length}. Este programa todavía no los carga: esperan el módulo de inventario.`);
 for (const a of datos.avisos) console.log(`Aviso: ${a}`);
 if (datos.errores.length) salir(`los archivos tienen ${datos.errores.length} errores:\n  ${datos.errores.join("\n  ")}`);
 
@@ -101,6 +100,7 @@ const pasos = planificar(datos, {
   conceptos: await leer(sb, "v_conceptos", ["id"]),
   reglas: await leer(sb, "v_reglas", ["regla_id", "n"]),
   tarifas: await leer(sb, "v_tarifas", ["id"]),
+  articulos: await llamar(sb, "materiales", {}),
 });
 const de = (a) => pasos.filter((p) => p.accion === a);
 console.log(`\nPasos: ${de("crear").length} por crear, ${de("igual").length} ya iguales, ${de("distinto").length} distintos.`);

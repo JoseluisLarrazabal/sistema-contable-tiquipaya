@@ -18,7 +18,7 @@ Un script que deja una base vacía lista para cobrar: plan de cuentas, gestiones
 
 1. **Mismas funciones que la pantalla.** El script entra con un usuario y su contraseña y llama a las funciones públicas. No usa la clave de servicio ni escribe en las tablas: la base valida todo y la bitácora dice quién lo hizo.
 2. **Un solo usuario, de Contabilidad** (corregido el 22-dic). Puede llamar a todas las funciones que la carga necesita, y los precios solo los pone ese rol; no hay ninguna exclusiva de administrador. El administrador crea una cuenta temporal de contadora de QUIVO, que se desactiva al terminar.
-3. **Los datos viven en CSV** en `docs/entrega/configuracion/`, para que la contadora los revise sin leer código. El plan de cuentas sigue en `docs/plan-cuentas-modelo/plan_cuentas_modelo.csv`. Los artículos van en `articulos.csv`: se validan pero no se cargan hasta que `crear_articulo` (PR #65, inventario) esté en `main`; el conteo y el costo van por la pantalla de existencia inicial.
+3. **Los datos viven en CSV** en `docs/entrega/configuracion/`, para que la contadora los revise sin leer código. El plan de cuentas sigue en `docs/plan-cuentas-modelo/plan_cuentas_modelo.csv`. Los artículos van en `articulos.csv` y se crean con `crear_articulo`; el conteo y el costo van por la pantalla de existencia inicial.
 4. **Una fila «por validar» no se carga.** El script la lista. Nunca completa un dato que falta con una suposición.
 5. **Sin `--aplicar` no escribe nada:** valida los archivos y muestra lo que haría.
 6. **Se puede repetir.** Lo que ya está igual se salta. Si algo existe con otro valor, se detiene y lo dice; no lo pisa.

@@ -114,6 +114,24 @@ test("un artículo mal escrito o con una cuenta que no sirve se rechaza, y su c�
   assert.match(errores("LE-1;Letrero;15;F1;41;11;51;listo;"), /no sirve de cuenta de inventario/);
 });
 
+test("un artículo se crea una vez, se salta si está igual y detiene la carga si cambió o el código es de otra cosa", () => {
+  const cab = "codigo;nombre;precio;fondo;cuenta_inventario;cuenta_venta;cuenta_costo;estado;falta";
+  const datos = leerConfiguracion({ plan, catalogos, conceptos: [CAB, hoja].join("\n"), articulos: `${cab}\nLE-1;Letrero;15;F1;11;41;51;listo;` });
+  const vacia = { gestiones: [], planes: [], cuentas: [], fondos: [], series: [], cajas: [], destinos: [], lineas: [], feriados: [], cuentasDeuda: [], conceptos: [], reglas: [], tarifas: [], articulos: [] };
+  const paso = (base) => planificar(datos, { ...vacia, ...base }).find((p) => p.que.startsWith("artículo"));
+  const nuevo = paso({});
+  assert.equal(nuevo.accion, "crear");
+  assert.deepEqual(nuevo.llamadas[0].args.p_datos, { codigo: "LE-1", nombre: "Letrero", fondo: "F1", precio: 15, cuenta_inventario: "11", cuenta_venta: "41", cuenta_costo: "51" });
+  const linea = (lado, importe, cuenta_codigo) => ({ concepto: "LE-1", sentido: "entrada", vigente: true, lado, importe, cuenta_codigo });
+  const cargado = {
+    articulos: [{ codigo: "LE-1", nombre: "Letrero", precio: 15, cuenta: "11" }], conceptos: [{ codigo: "LE-1", fondo: "F1" }],
+    reglas: [linea("haber", "total", "41"), linea("debe", "costo", "51")],
+  };
+  assert.equal(paso(cargado).accion, "igual");
+  assert.match(paso({ ...cargado, articulos: [{ ...cargado.articulos[0], precio: 16 }] }).motivo, /centavos/);
+  assert.match(paso({ conceptos: cargado.conceptos }).motivo, /no es un artículo/);
+});
+
 test("las claves no salen por pantalla", () => {
   assert.equal(tapar("fallo en http://x.test con abc123", ["http://x.test", "abc123", undefined]), "fallo en *** con ***");
 });

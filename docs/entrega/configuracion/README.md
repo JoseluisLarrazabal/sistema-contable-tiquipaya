@@ -6,7 +6,7 @@ Lo que el sistema necesita para empezar a cobrar. El plan de cuentas está apart
 |---|---|
 | [`conceptos.csv`](conceptos.csv) | Todo lo que se cobra y se paga: cuenta, fondo o reparto, precio, quién lo cobra |
 | [`catalogos.csv`](catalogos.csv) | Gestiones, fondos, series, bancos, cajas, líneas, feriados de 2027 y cuentas de deudas |
-| [`articulos.csv`](articulos.csv) | Los materiales que se venden (letreros, panters, logos, libreta, adhesivos): precio, fondo y cuentas. **Todavía no se cargan**: esperan el módulo de inventario |
+| [`articulos.csv`](articulos.csv) | Los materiales que se venden (letreros, panters, logos, libreta, adhesivos): precio, fondo y cuentas. Se crean con existencia cero |
 
 Las series empiezan cada año en cero y los precios rigen desde el 1-ene-2026.
 
