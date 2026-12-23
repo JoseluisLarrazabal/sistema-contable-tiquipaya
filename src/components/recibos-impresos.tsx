@@ -189,7 +189,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
 }
 
 // Recibo de ingreso: hermano del comprobante de egreso (mismo papel, mismas clases). «Recibí de» es el pagador guardado al registrar; con vehículo salen placa y línea.
-// Sirve para otros ingresos, reposiciones y la nivelación de hojas (sin glosa propia: se imprime el nombre del concepto).
+// Sirve para otros ingresos y reposiciones (sin glosa propia: se imprime el nombre del concepto).
 function Ingreso({ r }: { r: ReciboImpreso }) {
   const f = partesFecha(r.fecha);
   const periodo = periodoDe(r);

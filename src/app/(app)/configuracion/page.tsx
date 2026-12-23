@@ -23,9 +23,9 @@ export default function Page() {
 async function Lista() {
   const { rol } = await exigirRol(...LECTURA);
   const edita = escribe(rol);
+  const [hoja, lista] = await Promise.all([imprimeHoja(), estado()]);
   // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas.
-  const hoja = await imprimeHoja();
-  const items = (await estado()).map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
+  const items = lista.map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
   const hechos = items.filter((i) => i.ok && !i.aviso).length;
   const completo = items.every((i) => i.ok);
   const avisos = items.filter((i) => i.ok && i.aviso);

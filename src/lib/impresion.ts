@@ -143,7 +143,7 @@ function numerosDe(rs: ReciboImpreso[]): string {
       partes.push(...(j - i >= 2 ? [`${l[i].numero_texto} a ${l[j].numero_texto}`] : l.slice(i, j + 1).map((r) => r.numero_texto)));
       i = j + 1;
     }
-    return `${serie} ${partes.join(", ")}`;
+    return `${serie}\u00a0${partes.join(", ")}`; // espacio duro: la serie no se separa de su número al cortar la línea
   }).join(" · ");
 }
 

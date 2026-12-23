@@ -73,10 +73,10 @@ const cobro = [
 test("armarImpresion: un recibo por el cobro, el ahorro aparte y una hoja por semana", async () => {
   const { armarImpresion } = await import("./impresion.ts");
   const p = armarImpresion(cobro);
-  assert.equal(p.cobro!.numero, "HR 000001, 000002 · NV 000007");
+  assert.equal(p.cobro!.numero, "HR\u00a0000001, 000002 · NV\u00a0000007");
   assert.deepEqual(p.cobro!.lineas.map((l) => [l.codigo, l.detalle, l.recibos, l.cantidad, l.precio, l.importe]), [
-    ["NIVA", "SEMANA 43 Y 44", "NV 000007", 2, 8010, 16020],
-    ["HOJA", "SEMANA 45 Y 46", "HR 000001, 000002", 2, 9000, 18000],
+    ["NIVA", "SEMANA 43 Y 44", "NV\u00a0000007", 2, 8010, 16020],
+    ["HOJA", "SEMANA 45 Y 46", "HR\u00a0000001, 000002", 2, 9000, 18000],
   ]);
   assert.equal(p.cobro!.total, 34020); // centavos: 160,20 + 90 + 90, sin el ahorro
   assert.equal(p.cobro!.anulado, "no");
@@ -103,7 +103,7 @@ test("armarImpresion: un solo recibo conserva su número; rangos, gestiones y mu
   const uno = armarImpresion([niv(1)]).cobro!;
   assert.deepEqual([uno.numero, uno.lineas[0].recibos, uno.lineas[0].detalle], ["000001", null, "NIVELACIÓN 2020"]);
   const seis = armarImpresion([6, 5, 4, 3, 2, 1].map(niv)).cobro!;
-  assert.deepEqual([seis.numero, seis.lineas.length, seis.total], ["NV 000001 a 000006", 6, 6 * 9000]);
+  assert.deepEqual([seis.numero, seis.lineas.length, seis.total], ["NV\u00a0000001 a 000006", 6, 6 * 9000]);
   // Fin de año: la semana 52 de 2026 y la 1 de 2027 en la misma línea.
   const fin = armarImpresion([op({ numero: 8, numero_texto: "000008", semana: 1, gestion: 2027 }), op({ numero: 9, numero_texto: "000009", semana: 52, gestion_cobro: 2026 })].map((x) => ({ ...x, gestion_cobro: 2026 }))).cobro!;
   assert.equal(fin.lineas[0].detalle, "SEMANA 52 DE 2026 · 1 DE 2027");
