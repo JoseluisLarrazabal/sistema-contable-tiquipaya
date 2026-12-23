@@ -17,8 +17,8 @@ Un script que deja una base vacía lista para cobrar: plan de cuentas, gestiones
 ## Decisiones
 
 1. **Mismas funciones que la pantalla.** El script entra con un usuario y su contraseña y llama a las funciones públicas. No usa la clave de servicio ni escribe en las tablas: la base valida todo y la bitácora dice quién lo hizo.
-2. **Dos usuarios.** Hay funciones solo de administrador y otras solo de contadora. Para la segunda se crea una cuenta temporal de contadora de QUIVO y se desactiva al terminar.
-3. **Los datos viven en CSV** en `docs/entrega/configuracion/`, para que la contadora los revise sin leer código. El plan de cuentas sigue en `docs/plan-cuentas-modelo/plan_cuentas_modelo.csv`.
+2. **Un solo usuario, de Contabilidad** (corregido el 22-dic). Puede llamar a todas las funciones que la carga necesita, y los precios solo los pone ese rol; no hay ninguna exclusiva de administrador. El administrador crea una cuenta temporal de contadora de QUIVO, que se desactiva al terminar.
+3. **Los datos viven en CSV** en `docs/entrega/configuracion/`, para que la contadora los revise sin leer código. El plan de cuentas sigue en `docs/plan-cuentas-modelo/plan_cuentas_modelo.csv`. Los artículos van en `articulos.csv`: se validan pero no se cargan hasta que `crear_articulo` (PR #65, inventario) esté en `main`; el conteo y el costo van por la pantalla de existencia inicial.
 4. **Una fila «por validar» no se carga.** El script la lista. Nunca completa un dato que falta con una suposición.
 5. **Sin `--aplicar` no escribe nada:** valida los archivos y muestra lo que haría.
 6. **Se puede repetir.** Lo que ya está igual se salta. Si algo existe con otro valor, se detiene y lo dice; no lo pisa.
@@ -29,7 +29,7 @@ Un script que deja una base vacía lista para cobrar: plan de cuentas, gestiones
 1. Respaldo (`scripts/respaldar.sh`), aunque la base esté vacía.
 2. Sin `--aplicar`: leer la lista de lo que hará y de lo que falta.
 3. Con `--aplicar`.
-4. `Configuración` no muestra pendientes, salvo los usuarios.
+4. `Configuración` muestra como pendientes los usuarios y lo que aún no tiene datos: las líneas, mientras su fila siga «por validar». El banco y el pase al cierre no figuran como pendientes aunque falten: se completan cuando haya nombre y número de cuenta.
 5. La contadora revisa cuentas, repartos y precios en pantalla.
 6. Desactivar la cuenta temporal.
 

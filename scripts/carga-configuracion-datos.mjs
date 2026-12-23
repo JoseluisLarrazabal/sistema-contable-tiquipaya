@@ -4,10 +4,12 @@ import { COBRADORES, NATURALEZAS, USOS } from "../src/lib/conceptos.ts";
 import { leerCsv } from "../src/lib/csv.ts";
 import { parsearMonto } from "../src/lib/dinero.ts";
 import { fechaReal } from "../src/lib/fechas.ts";
+import { cuentasDeDiferencia, lineasDeDeuda } from "../src/lib/obligaciones-entrada.ts";
 import { leerPlan } from "../src/lib/plan-csv.ts";
 
 const COLUMNAS = {
   conceptos: ["codigo", "nombre", "tipo", "serie", "quien_cobra", "cuenta", "fondo", "precio", "desde", "uso", "pide_persona", "precio_estable", "estado", "falta", "nota"],
+  articulos: ["codigo", "nombre", "precio", "fondo", "cuenta_inventario", "cuenta_venta", "cuenta_costo", "estado", "falta"],
   catalogos: ["tipo", "codigo", "nombre", "valor", "cuenta", "moneda", "banco", "numero_cuenta", "pasa_a", "desde", "estado", "falta", "nota"],
 };
 const TIPOS = ["gestion", "plan", "fondo", "serie", "banco", "caja", "linea", "feriado", "cuenta_deuda"];
@@ -37,9 +39,9 @@ function filasDe(archivo, texto, mal) {
   return filas;
 }
 
-// textos: { conceptos, catalogos, plan }. Devuelve lo que está «listo», lo «por validar», los errores y los avisos.
+// textos: { conceptos, catalogos, plan, articulos? }. Devuelve lo que está «listo», lo «por validar», lo que «no se carga», los errores y los avisos.
 export function leerConfiguracion(textos) {
-  const errores = [], avisos = [], porValidar = [];
+  const errores = [], avisos = [], porValidar = [], noSeCarga = [];
   const mal = (archivo, n, m) => errores.push(`${archivo}.csv, fila ${n}: ${m}`);
 
   let lectura = { filas: [], errores: [], total: 0 };
@@ -47,7 +49,7 @@ export function leerConfiguracion(textos) {
   errores.push(...lectura.errores.map((e) => `plan de cuentas, ${e}`));
   const plan = new Map(lectura.filas.map((c) => [c.codigo, c]));
 
-  const listos = Object.fromEntries([...TIPOS, "concepto"].map((t) => [t, []]));
+  const listos = Object.fromEntries([...TIPOS, "concepto", "articulo"].map((t) => [t, []]));
   const vistos = new Set();
   const clasificar = (archivo, f, clave) => {
     const estado = f.estado.toLowerCase();
@@ -56,12 +58,12 @@ export function leerConfiguracion(textos) {
       if (vistos.has(k)) mal(archivo, f.n, `código repetido: ${f.codigo || f.desde}.`);
       vistos.add(k);
     }
-    if (estado === "por validar") {
-      if (!f.falta) mal(archivo, f.n, "está «por validar» y no dice qué falta.");
-      porValidar.push({ archivo, tipo: f.tipo, codigo: f.codigo, nombre: f.nombre, falta: f.falta });
+    if (estado === "por validar" || estado === "no se carga") {
+      if (!f.falta) mal(archivo, f.n, `está «${estado}» y la columna «falta» no dice ${estado === "por validar" ? "qué falta" : "por qué"}.`);
+      (estado === "por validar" ? porValidar : noSeCarga).push({ archivo, tipo: f.tipo, codigo: f.codigo, nombre: f.nombre, falta: f.falta });
       return false;
     }
-    if (estado !== "listo") { mal(archivo, f.n, `estado desconocido «${f.estado}»: usa «listo» o «por validar».`); return false; }
+    if (estado !== "listo") { mal(archivo, f.n, `estado desconocido «${f.estado}»: usa «listo», «por validar» o «no se carga».`); return false; }
     return true;
   };
 
@@ -129,7 +131,7 @@ export function leerConfiguracion(textos) {
     if (!CODIGO.test(f.codigo)) m("código inválido (hasta 20 letras, números, guion).");
     if (!f.nombre || f.nombre.length > 80) m("el nombre falta o pasa de 80 letras.");
     x.naturaleza = porEtiqueta(NATURALEZAS, f.tipo);
-    if (!x.naturaleza || !NATURALEZAS[x.naturaleza].simple) m(`tipo «${f.tipo}» desconocido o que este programa no carga.`);
+    if (!x.naturaleza || (!NATURALEZAS[x.naturaleza].simple && x.naturaleza !== "traspaso")) m(`tipo «${f.tipo}» desconocido o que este programa no carga.`);
     if (!series.has(f.serie)) m(`la serie ${f.serie || "(vacía)"} no está entre las series listas.`);
     const quien = porEtiqueta(COBRADORES, f.quien_cobra);
     if (!quien) m(`quién cobra «${f.quien_cobra}»: ${Object.values(COBRADORES).map((c) => c.etiqueta).join(", ")}.`);
@@ -145,29 +147,46 @@ export function leerConfiguracion(textos) {
     if (x.naturaleza === "egreso" && (!x.libre || f.serie !== "EG")) m("un egreso es de importe libre y de la serie EG.");
     if (quien === "ventanilla" && (x.libre || !["ingreso_libre", "ingreso_restringido"].includes(x.naturaleza))) m("la ventanilla solo cobra ingresos con precio fijo.");
 
-    const cta = cuentaUsable("conceptos", f, f.cuenta);
-    x.ctaPersona = cta?.requiere_auxiliar === true;
-    if (x.ctaPersona && !x.persona) m(`la cuenta ${f.cuenta} exige persona: pide_persona tiene que ser «si».`);
-    if (cta && (cta.moneda ?? "BOB") !== "BOB" && !x.libre) m(`la cuenta ${f.cuenta} está en dólares y el precio es en Bs.`);
-    if (cuentasDeCaja.has(f.cuenta)) m(`la cuenta ${f.cuenta} es de una caja o banco.`);
-    if (deDeuda.has(f.cuenta)) m(`la cuenta ${f.cuenta} lleva deudas por persona: se registra en Cuentas por cobrar y por pagar, no como concepto.`);
+    x.especial = x.naturaleza === "traspaso" ? "traspaso" : x.uso?.startsWith("deuda_") ? "deuda" : null;
+    if (x.especial) {
+      // La columna «cuenta» trae la diferencia de cambio: una sola en el traspaso; «ganancia + pérdida» en las deudas.
+      x.cuentas = f.cuenta.split("+").map((c) => c.trim());
+      const clases = x.especial === "deuda" ? ["ingreso", "gasto"] : [null];
+      if (x.cuentas.length !== clases.length) m(x.especial === "deuda" ? "cuenta: la de ganancia y la de pérdida, «4210201 + 6310201»." : "cuenta: una sola, la de diferencia de cambio.");
+      x.cuentas.forEach((codigo, k) => {
+        const c = cuentaUsable("conceptos", f, codigo);
+        if (c && (c.requiere_auxiliar || (c.moneda ?? "BOB") !== "BOB" || (clases[k] ? c.clase !== clases[k] : !["ingreso", "gasto"].includes(c.clase)))) {
+          m(`la cuenta ${codigo} no sirve de diferencia de cambio (${clases[k] ?? "ingreso o gasto"}, en Bs y sin persona).`);
+        }
+      });
+      if (!x.libre || f.fondo.toLowerCase() !== "sin fondo") m("un traspaso o una deuda es de importe libre y va «sin fondo».");
+      x.fondo = null;
+    } else {
+      const cta = cuentaUsable("conceptos", f, f.cuenta);
+      x.ctaPersona = cta?.requiere_auxiliar === true;
+      if (x.ctaPersona && !x.persona) m(`la cuenta ${f.cuenta} exige persona: pide_persona tiene que ser «si».`);
+      if (cta && (cta.moneda ?? "BOB") !== "BOB" && !x.libre) m(`la cuenta ${f.cuenta} está en dólares y el precio es en Bs.`);
+      if (cuentasDeCaja.has(f.cuenta)) m(`la cuenta ${f.cuenta} es de una caja o banco.`);
+      if (deDeuda.has(f.cuenta)) m(`la cuenta ${f.cuenta} lleva deudas por persona: se registra en Cuentas por cobrar y por pagar, no como concepto.`);
 
-    // fondo: un código, «al registrar» (lo elige quien registra), «sin fondo» o un reparto «F1=57 + F2=33» que suma el precio.
-    x.fondo = null;
-    x.conFondo = f.fondo.toLowerCase() !== "sin fondo";
-    if (f.fondo.includes("=")) {
-      const partes = f.fondo.split("+").map((p) => p.split("=").map((s) => s.trim()));
-      x.reparto = partes.map(([fondo, importe]) => ({ fondo, importe: (parsearMonto(importe ?? "") ?? NaN) / 100 }));
-      for (const p of x.reparto) if (!fondos.has(p.fondo) || !(p.importe > 0)) m(`reparto: el fondo ${p.fondo} no está entre los listos o su importe está mal escrito.`);
-      if (x.reparto.length < 2 || new Set(x.reparto.map((p) => p.fondo)).size !== x.reparto.length) m("reparto: al menos dos fondos, sin repetir.");
-      if (x.naturaleza === "egreso" || x.libre) m("el reparto solo vale en un cobro con precio fijo.");
-      const suma = x.reparto.reduce((t, p) => t + Math.round(p.importe * 100), 0);
-      if (!x.libre && suma !== x.centavos) m(`el reparto suma Bs ${suma / 100} y el precio es Bs ${x.centavos / 100}.`);
-    } else if (!["al registrar", "sin fondo"].includes(f.fondo.toLowerCase())) {
-      if (!fondos.has(f.fondo)) m(`el fondo ${f.fondo || "(vacío)"} no está entre los listos.`);
-      x.fondo = f.fondo;
-    } else if (f.fondo.toLowerCase() === "al registrar" && !x.libre) {
-      m("«al registrar» solo vale con importe libre: un precio fijo lleva su fondo o su reparto.");
+      // fondo: un código, «al registrar» (lo elige quien registra), «sin fondo» o un reparto «F1=57 + F2=33» que suma el precio.
+      x.fondo = null;
+      x.conFondo = f.fondo.toLowerCase() !== "sin fondo";
+      if (f.fondo.includes("=")) {
+        const partes = f.fondo.split("+").map((p) => p.split("=").map((s) => s.trim()));
+        x.reparto = partes.map(([fondo, importe]) => ({ fondo, importe: (parsearMonto(importe ?? "") ?? NaN) / 100 }));
+        for (const p of x.reparto) if (!fondos.has(p.fondo) || !(p.importe > 0)) m(`reparto: el fondo ${p.fondo} no está entre los listos o su importe está mal escrito.`);
+        if (x.reparto.length < 2 || new Set(x.reparto.map((p) => p.fondo)).size !== x.reparto.length) m("reparto: al menos dos fondos, sin repetir.");
+        if (x.naturaleza === "egreso" || x.libre) m("el reparto solo vale en un cobro con precio fijo.");
+        const suma = x.reparto.reduce((t, p) => t + Math.round(p.importe * 100), 0);
+        if (!x.libre && suma !== x.centavos) m(`el reparto suma Bs ${suma / 100} y el precio es Bs ${x.centavos / 100}.`);
+      } else if (!["al registrar", "sin fondo"].includes(f.fondo.toLowerCase())) {
+        if (!fondos.has(f.fondo)) m(`el fondo ${f.fondo || "(vacío)"} no está entre los listos.`);
+        x.fondo = f.fondo;
+      } else if (f.fondo.toLowerCase() === "al registrar" && !x.libre) {
+        m("«al registrar» solo vale con importe libre: un precio fijo lleva su fondo o su reparto.");
+      }
+
     }
 
     if (x.uso) {
@@ -180,13 +199,30 @@ export function leerConfiguracion(textos) {
     listos.concepto.push(x);
   }
 
+  // Artículos: solo se revisan. Cargarlos (crear_articulo) espera a que el módulo de inventario esté en la base.
+  for (const f of textos.articulos ? filasDe("articulos", textos.articulos, mal) : []) {
+    if (!clasificar("articulos", f, `concepto:${f.codigo}`)) continue; // un artículo es un concepto: el código no se puede repetir
+    const m = (t) => mal("articulos", f.n, `${f.codigo}: ${t}`);
+    if (!CODIGO.test(f.codigo)) m("código inválido (hasta 20 letras, números, guion; sin espacios).");
+    if (!f.nombre || f.nombre.length > 80) m("el nombre falta o pasa de 80 letras.");
+    const centavos = parsearMonto(f.precio);
+    if (!(centavos >= 10)) m(`precio mal escrito «${f.precio}»: desde Bs 0,10.`);
+    if (!fondos.has(f.fondo)) m(`el fondo ${f.fondo || "(vacío)"} no está entre los listos.`);
+    for (const [columna, clase] of [["cuenta_inventario", "activo"], ["cuenta_venta", "ingreso"], ["cuenta_costo", "gasto"]]) {
+      const c = cuentaUsable("articulos", f, f[columna]);
+      if (c && (c.clase !== clase || c.requiere_auxiliar || (c.moneda ?? "BOB") !== "BOB")) m(`la cuenta ${f[columna]} no sirve de ${columna.replace("_", " de ")} (${clase}, en Bs y sin persona).`);
+    }
+    if (cuentasDeCaja.has(f.cuenta_inventario) || deDeuda.has(f.cuenta_inventario)) m(`la cuenta ${f.cuenta_inventario} es de una caja o de deudas: el inventario necesita la suya.`);
+    listos.articulo.push({ ...f, centavos });
+  }
+
   if (listos.plan.length !== 1) errores.push("catalogos.csv: tiene que haber exactamente una fila «plan» lista.");
   // Lo que la base rechazaría a mitad de carga: el plan y las gestiones empiezan un día 1, y ninguna regla antes que el plan.
   for (const f of [...listos.plan, ...listos.gestion]) if (f.desde && !f.desde.endsWith("-01")) errores.push(`catalogos.csv, fila ${f.n}: ${f.tipo} empieza el día 1 de un mes.`);
   const rige = listos.plan[0]?.desde;
   for (const c of listos.concepto) if (rige && c.desde && c.desde < rige) errores.push(`conceptos.csv, fila ${c.n}: ${c.codigo}: empieza antes que el plan de cuentas (${rige}).`);
   listos.gestion.sort((a, b) => a.codigo.localeCompare(b.codigo));
-  return { errores, avisos, porValidar, listos, cuentas: lectura.filas };
+  return { errores, avisos, porValidar, noSeCarga, listos, cuentas: lectura.filas };
 }
 
 const orden = (v) => JSON.stringify(Array.isArray(v) ? v.map(orden).sort() : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort()) : v ?? null);
@@ -198,7 +234,7 @@ const cuentaNormal = (c) => ({
 });
 
 // base: lo que hay hoy (vistas v_*). Devuelve los pasos en el orden de carga, cada uno «crear», «igual» o «distinto».
-// Un paso a crear trae sus llamadas [{quien, rpc, args}]; args puede ser una función del contexto (el id del plan recién creado).
+// Un paso a crear trae sus llamadas [{rpc, args}]; args puede ser una función del contexto (el id del plan recién creado).
 export function planificar({ listos, cuentas }, base) {
   const pasos = [];
   const paso = (que, hay, quiere, llamadas) => {
@@ -206,20 +242,20 @@ export function planificar({ listos, cuentas }, base) {
     const d = difiere(hay, quiere);
     pasos.push(d.length ? { que, accion: "distinto", motivo: `ya existe con otro valor en: ${d.join(", ")}` } : { que, accion: "igual" });
   };
-  const adm = (rpc, args) => ({ quien: "adm", rpc, args });
+  const llama = (rpc, args) => ({ rpc, args });
 
   for (const g of listos.gestion) {
     const hay = base.gestiones.find((x) => String(x.anio) === g.codigo);
-    paso(`gestión ${g.codigo}`, hay, { fecha_inicio: g.desde }, [adm("abrir_gestion", { p_anio: Number(g.codigo), p_fecha_inicio: g.desde })]);
+    paso(`gestión ${g.codigo}`, hay, { fecha_inicio: g.desde }, [llama("abrir_gestion", { p_anio: Number(g.codigo), p_fecha_inicio: g.desde })]);
   }
 
   for (const p of listos.plan) {
     const que = `plan de cuentas ${p.codigo} (${cuentas.length} cuentas, desde el ${p.desde})`;
     const hay = base.planes.find((x) => x.codigo === p.codigo);
     const otro = base.planes.find((x) => x.codigo !== p.codigo && x.vigente_desde);
-    const crear = adm("crear_plan", { p_codigo: p.codigo, p_nombre: p.nombre });
-    const importar = adm("importar_plan_cuentas", (c) => ({ p_plan_id: c.planId, p_filas: cuentas, p_aplicar: true }));
-    const activar = adm("activar_plan", (c) => ({ p_plan_id: c.planId, p_vigente_desde: p.desde }));
+    const crear = llama("crear_plan", { p_codigo: p.codigo, p_nombre: p.nombre });
+    const importar = llama("importar_plan_cuentas", (c) => ({ p_plan_id: c.planId, p_filas: cuentas, p_aplicar: true }));
+    const activar = llama("activar_plan", (c) => ({ p_plan_id: c.planId, p_vigente_desde: p.desde }));
     if (otro) { pasos.push({ que, accion: "distinto", motivo: `ya hay otro plan activo: ${otro.codigo}` }); continue; }
     if (!hay) { pasos.push({ que, accion: "crear", llamadas: [crear, importar, activar] }); continue; }
     const enBase = new Map(base.cuentas.filter((c) => c.plan_id === hay.id).map((c) => [c.codigo, orden(cuentaNormal(c))]));
@@ -233,31 +269,31 @@ export function planificar({ listos, cuentas }, base) {
 
   for (const f of listos.fondo) {
     paso(`fondo ${f.codigo} ${f.nombre}`, base.fondos.find((x) => x.codigo === f.codigo), { nombre: f.nombre, vigente_desde: f.desde },
-      [adm("guardar_centro_costo", { p_codigo: f.codigo, p_nombre: f.nombre, p_vigente_desde: f.desde })]);
+      [llama("guardar_centro_costo", { p_codigo: f.codigo, p_nombre: f.nombre, p_vigente_desde: f.desde })]);
   }
   for (const s of listos.serie) {
     const hay = base.series.find((x) => x.codigo === s.codigo);
     // Una serie con recibos emitidos ya no está en su número inicial: solo se compara el nombre.
     paso(`serie ${s.codigo}`, hay, { nombre: s.nombre, ...(hay?.usada ? {} : { ultimo: s.valor }) },
-      [adm("configurar_serie", { p_codigo: s.codigo, p_nombre: s.nombre, p_ultimo: s.valor })]);
+      [llama("configurar_serie", { p_codigo: s.codigo, p_nombre: s.nombre, p_ultimo: s.valor })]);
   }
   for (const b of listos.banco) {
     paso(`banco ${b.codigo} ${b.nombre}`, base.cajas.find((x) => x.codigo === b.codigo),
       { nombre: b.nombre, tipo: "banco", moneda: b.moneda, cuenta_codigo: b.cuenta, banco: b.banco, numero_cuenta: b.numero_cuenta },
-      [adm("guardar_cuenta_bancaria", { p_codigo: b.codigo, p_nombre: b.nombre, p_banco: b.banco, p_numero: b.numero_cuenta, p_moneda: b.moneda, p_cuenta_codigo: b.cuenta })]);
+      [llama("guardar_cuenta_bancaria", { p_codigo: b.codigo, p_nombre: b.nombre, p_banco: b.banco, p_numero: b.numero_cuenta, p_moneda: b.moneda, p_cuenta_codigo: b.cuenta })]);
   }
   for (const k of listos.caja) {
     paso(`caja ${k.codigo} ${k.nombre}`, base.cajas.find((x) => x.codigo === k.codigo), { nombre: k.nombre, tipo: k.valor, moneda: k.moneda, cuenta_codigo: k.cuenta },
-      [adm("guardar_caja", { p_codigo: k.codigo, p_nombre: k.nombre, p_tipo: k.valor, p_moneda: k.moneda, p_cuenta_codigo: k.cuenta })]);
+      [llama("guardar_caja", { p_codigo: k.codigo, p_nombre: k.nombre, p_tipo: k.valor, p_moneda: k.moneda, p_cuenta_codigo: k.cuenta })]);
     if (k.pasa_a) {
       const destino = base.destinos.find((x) => x.codigo === k.codigo)?.destino;
       paso(`caja ${k.codigo} pasa al banco ${k.pasa_a}`, destino ? { destino } : null, { destino: k.pasa_a },
-        [adm("fijar_destino_cierre", { p_caja: k.codigo, p_banco: k.pasa_a })]);
+        [llama("fijar_destino_cierre", { p_caja: k.codigo, p_banco: k.pasa_a })]);
     }
   }
   for (const l of listos.linea) {
     const cod = l.codigo.toUpperCase();
-    paso(`línea ${cod}`, base.lineas.find((x) => x.codigo === cod), { nombre: l.nombre }, [adm("guardar_linea", { p_codigo: cod, p_nombre: l.nombre })]);
+    paso(`línea ${cod}`, base.lineas.find((x) => x.codigo === cod), { nombre: l.nombre }, [llama("guardar_linea", { p_codigo: cod, p_nombre: l.nombre })]);
   }
   // Los feriados van juntos en una sola llamada; guardar_feriados reescribiría el nombre, así que los que ya existen no se mandan.
   const nuevos = [];
@@ -266,28 +302,45 @@ export function planificar({ listos, cuentas }, base) {
     paso(`feriado ${f.desde} ${f.nombre}`, hay, { nombre: f.nombre }, []);
     if (!hay) nuevos.push({ fecha: f.desde, nombre: f.nombre });
   }
-  if (nuevos.length) pasos.push({ que: `guardar ${nuevos.length} feriados`, accion: "crear", llamadas: [adm("guardar_feriados", { p_feriados: nuevos })] });
+  if (nuevos.length) pasos.push({ que: `guardar ${nuevos.length} feriados`, accion: "crear", llamadas: [llama("guardar_feriados", { p_feriados: nuevos })] });
   for (const d of listos.cuenta_deuda) {
     paso(`cuenta de deudas ${d.codigo} (${d.valor})`, base.cuentasDeuda.find((x) => x.cuenta_codigo === d.codigo), { tipo: d.valor },
-      [adm("marcar_cuenta_deuda", { p_cuenta: d.codigo, p_tipo: d.valor })]);
+      [llama("marcar_cuenta_deuda", { p_cuenta: d.codigo, p_tipo: d.valor })]);
   }
 
+  const fijarUso = (c) => {
+    if (c.uso) paso(`  uso «${c.uso}» a ${c.codigo}`, base.conceptos.find((x) => x.uso === c.uso), { codigo: c.codigo }, [llama("fijar_uso_concepto", { p_uso: c.uso, p_concepto: c.codigo })]);
+  };
   for (const c of listos.concepto) {
     const hay = base.conceptos.find((x) => x.codigo.toLowerCase() === c.codigo.toLowerCase());
     paso(`concepto ${c.codigo} ${c.nombre}`, hay, {
       codigo: c.codigo, nombre: c.nombre, naturaleza: c.naturaleza, serie: c.serie, fondo: c.fondo, exige_persona: c.persona, activo: true,
       importe_libre: c.libre, roles_habilitados: c.roles, precio_estable: c.estable,
-    }, [adm("guardar_concepto", {
+    }, [llama("guardar_concepto", {
       p_codigo: c.codigo, p_nombre: c.nombre, p_naturaleza: c.naturaleza, p_serie: c.serie, p_fondo: c.fondo, p_exige_persona: c.persona, p_activo: true,
       p_importe_libre: c.libre, p_roles: c.roles, p_precio_estable: c.estable, p_crear: true,
     })]);
 
-    // Orden: la regla con su reparto y después el precio (plan-reglas-hojas.md). Al revés, el precio puede quedar sin reparto.
-    const reglas = base.reglas.filter((r) => r.concepto === c.codigo && r.cuenta_codigo);
-    const regla = reglas.find((r) => r.vigente) ?? reglas[0];
-    paso(`  cuenta ${c.cuenta} de ${c.codigo}${c.reparto ? " con reparto" : ""}`, regla,
-      { cuenta_codigo: c.cuenta, con_persona: c.ctaPersona, con_fondo: c.conFondo, fondos: c.reparto },
-      [adm("guardar_regla_simple", { p_concepto: c.codigo, p_cuenta: c.cuenta, p_con_persona: c.ctaPersona, p_con_fondo: c.conFondo && !c.reparto, p_fondos: c.reparto, p_vigente_desde: c.desde })]);
+    if (c.especial === "deuda") fijarUso(c); // la base solo admite la regla de una deuda en el concepto que ya tiene el uso
+    if (c.especial) {
+      const sentido = c.uso === "deuda_entrada" ? "entrada" : "salida";
+      const vigente = base.reglas.filter((r) => r.concepto === c.codigo && r.sentido === sentido && r.moneda === null && r.vigente);
+      const [primera, segunda] = c.cuentas;
+      const dif = c.especial === "deuda" ? cuentasDeDiferencia(vigente) : { diferencia: vigente.find((l) => l.importe === "diferencia_cambio")?.cuenta_codigo };
+      paso(`  regla ${c.cuentas.join(" + ")} de ${c.codigo}`, vigente.length ? (dif ?? {}) : null,
+        c.especial === "deuda" ? { ganancia: primera, perdida: segunda } : { diferencia: primera },
+        [llama("guardar_regla", { p_concepto: c.codigo, p_sentido: sentido, p_moneda: null, p_vigente_desde: c.desde, p_lineas: c.especial === "deuda"
+          ? lineasDeDeuda(sentido, primera, segunda)
+          : [{ lado: "debe", caja: "destino", importe: "destino" }, { lado: "haber", caja: "origen", importe: "total" }, { lado: "debe", cuenta: primera, importe: "diferencia_cambio" }] })]);
+    }
+    if (!c.especial) {
+      // Orden: la regla con su reparto y después el precio (plan-reglas-hojas.md). Al revés, el precio puede quedar sin reparto.
+      const reglas = base.reglas.filter((r) => r.concepto === c.codigo && r.cuenta_codigo);
+      const regla = reglas.find((r) => r.vigente) ?? reglas[0];
+      paso(`  cuenta ${c.cuenta} de ${c.codigo}${c.reparto ? " con reparto" : ""}`, regla,
+        { cuenta_codigo: c.cuenta, con_persona: c.ctaPersona, con_fondo: c.conFondo, fondos: c.reparto },
+        [llama("guardar_regla_simple", { p_concepto: c.codigo, p_cuenta: c.cuenta, p_con_persona: c.ctaPersona, p_con_fondo: c.conFondo && !c.reparto, p_fondos: c.reparto, p_vigente_desde: c.desde })]);
+    }
 
     if (!c.libre) {
       const precios = base.tarifas.filter((t) => t.concepto === c.codigo);
@@ -295,12 +348,9 @@ export function planificar({ listos, cuentas }, base) {
       const que = `  precio Bs ${c.centavos / 100} de ${c.codigo} desde el ${c.desde}`;
       if (!t && precios.length) pasos.push({ que, accion: "distinto", motivo: "el concepto ya tiene precio con otra fecha" });
       else paso(que, t && { centavos: Math.round(Number(t.precio) * 100) }, { centavos: c.centavos },
-        [{ quien: "con", rpc: "guardar_tarifa", args: { p_concepto: c.codigo, p_vigente_desde: c.desde, p_precio: c.centavos / 100, p_fondos: c.reparto } }]);
+        [llama("guardar_tarifa", { p_concepto: c.codigo, p_vigente_desde: c.desde, p_precio: c.centavos / 100, p_fondos: c.reparto })]);
     }
-    if (c.uso) {
-      const conUso = base.conceptos.find((x) => x.uso === c.uso);
-      paso(`  uso «${c.uso}» a ${c.codigo}`, conUso, { codigo: c.codigo }, [adm("fijar_uso_concepto", { p_uso: c.uso, p_concepto: c.codigo })]);
-    }
+    if (c.especial !== "deuda") fijarUso(c);
   }
   return pasos;
 }

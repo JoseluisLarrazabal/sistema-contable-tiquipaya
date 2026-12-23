@@ -2,9 +2,8 @@
 // Sin --aplicar solo valida y muestra. Se puede repetir: lo igual se salta y, si algo existe con otro valor, no escribe nada.
 // Todo entra por variables de entorno, nunca por argumentos; no se imprime ninguna y no se usa la clave de servicio:
 //   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY   el proyecto
-//   ADM_CORREO, ADM_CLAVE      un administrador
-//   CON_CORREO, CON_CLAVE      un usuario de Contabilidad (solo Contabilidad pone precios)
-//   CARGA_CARPETA              opcional: otra carpeta con conceptos.csv y catalogos.csv
+//   CON_CORREO, CON_CLAVE      un usuario de Contabilidad: puede hacer todo lo que se carga, y solo Contabilidad pone precios
+//   CARGA_CARPETA              opcional: otra carpeta con conceptos.csv, catalogos.csv y articulos.csv
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -12,7 +11,7 @@ import { leerConfiguracion, planificar, tapar } from "./carga-configuracion-dato
 
 const e = process.env;
 const url = e.NEXT_PUBLIC_SUPABASE_URL, clave = e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const secretos = [url, clave, e.ADM_CLAVE, e.CON_CLAVE];
+const secretos = [url, clave, e.CON_CLAVE];
 const hecho = [];
 function salir(m) {
   console.error(`\nDetenido: ${tapar(m, secretos)}`);
@@ -26,7 +25,7 @@ const args = process.argv.slice(2);
 if (args.some((a) => a !== "--aplicar")) salir("el único argumento es --aplicar. Correos y claves van en variables de entorno.");
 const aplicar = args.includes("--aplicar");
 
-const faltan = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "ADM_CORREO", "ADM_CLAVE", "CON_CORREO", "CON_CLAVE"].filter((v) => !e[v]);
+const faltan = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "CON_CORREO", "CON_CLAVE"].filter((v) => !e[v]);
 if (faltan.length) salir(`faltan variables de entorno: ${faltan.join(", ")}.`);
 let destino;
 try { destino = new URL(url); } catch { salir("NEXT_PUBLIC_SUPABASE_URL no es una dirección válida."); }
@@ -42,6 +41,7 @@ try {
   datos = leerConfiguracion({
     conceptos: readFileSync(join(carpeta, "conceptos.csv"), "utf8"),
     catalogos: readFileSync(join(carpeta, "catalogos.csv"), "utf8"),
+    articulos: readFileSync(join(carpeta, "articulos.csv"), "utf8"),
     plan: readFileSync(join(raiz, "docs/plan-cuentas-modelo/plan_cuentas_modelo.csv"), "utf8"),
   });
 } catch (x) { salir(`no se pudieron leer los archivos (${x.message}).`); }
@@ -50,17 +50,11 @@ if (datos.porValidar.length) {
   console.log(`\nPor validar, NO se cargan (${datos.porValidar.length}):`);
   for (const p of datos.porValidar) console.log(`  ${p.tipo && p.archivo === "catalogos" ? `${p.tipo} ` : ""}${p.codigo || "-"} ${p.nombre}: ${p.falta}`);
 }
+if (datos.noSeCarga.length) console.log(`\nNo se cargan, a propósito: ${datos.noSeCarga.length} (el motivo está en la columna «falta»).`);
+if (datos.listos.articulo.length) console.log(`\nArtículos listos: ${datos.listos.articulo.length}. Este programa todavía no los carga: esperan el módulo de inventario.`);
 for (const a of datos.avisos) console.log(`Aviso: ${a}`);
 if (datos.errores.length) salir(`los archivos tienen ${datos.errores.length} errores:\n  ${datos.errores.join("\n  ")}`);
 
-async function sesion(quien, rol) {
-  const sb = createClient(url, clave, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error } = await sb.auth.signInWithPassword({ email: e[`${quien}_CORREO`], password: e[`${quien}_CLAVE`] });
-  if (error) salir(`no se pudo entrar con ${quien}_CORREO (${error.code ?? error.status ?? "sin código"}: ${error.message}).`);
-  const [ctx] = await llamar(sb, "mi_contexto", {});
-  if (ctx?.rol !== rol) salir(`${quien}_CORREO tiene que ser un usuario con rol ${rol} (tiene ${ctx?.rol ?? "ninguno"}).`);
-  return { sb, org: ctx.org_id, nombre: ctx.org_nombre };
-}
 async function llamar(sb, rpc, a) {
   const { data, error } = await sb.rpc(rpc, a);
   if (error) salir(`${rpc}: ${error.message}${error.code ? ` [${error.code}]` : ""}`);
@@ -78,35 +72,35 @@ async function leer(sb, vista, orden) {
   }
 }
 
-const adm = await sesion("ADM", "ADM");
-const con = await sesion("CON", "CON");
-if (adm.org !== con.org) salir("las dos cuentas son de organizaciones distintas.");
-console.log(`Organización: ${adm.nombre}`);
-const sesiones = { adm: adm.sb, con: con.sb };
+const sb = createClient(url, clave, { auth: { persistSession: false, autoRefreshToken: false } });
+const { error } = await sb.auth.signInWithPassword({ email: e.CON_CORREO, password: e.CON_CLAVE });
+if (error) salir(`no se pudo entrar con CON_CORREO (${error.code ?? error.status ?? "sin código"}: ${error.message}).`);
+const [ctx] = await llamar(sb, "mi_contexto", {});
+if (ctx?.rol !== "CON") salir(`CON_CORREO tiene que ser un usuario con rol CON (tiene ${ctx?.rol ?? "ninguno"}).`);
+console.log(`Organización: ${ctx.org_nombre}`);
 
 async function pendientes(titulo) {
-  const items = await llamar(adm.sb, "estado_configuracion", {});
+  const items = await llamar(sb, "estado_configuracion", {});
   const falta = items.filter((i) => !i.ok || i.aviso);
   console.log(`\nConfiguración ${titulo}: ${items.length - falta.length} de ${items.length} listos.`);
   for (const i of falta) console.log(`  ${i.ok ? "aviso" : "FALTA"} · ${i.titulo}: ${i.detalle}`);
 }
 await pendientes("antes");
 
-const s = adm.sb;
 const pasos = planificar(datos, {
-  gestiones: await leer(s, "v_gestiones", ["anio"]),
-  planes: await leer(s, "v_planes", ["id"]),
-  cuentas: await leer(s, "v_cuentas", ["id"]),
-  fondos: await leer(s, "v_centros_costo", ["id"]),
-  series: await leer(s, "v_series", ["codigo"]),
-  cajas: await leer(s, "v_cajas_catalogo", ["id"]),
-  destinos: (await llamar(s, "cierre_configuracion", {})).cajas,
-  lineas: await leer(s, "v_lineas", ["id"]),
-  feriados: await leer(s, "v_feriados", ["fecha"]),
-  cuentasDeuda: await leer(s, "v_cuentas_deuda", ["cuenta_codigo"]),
-  conceptos: await leer(s, "v_conceptos", ["id"]),
-  reglas: await leer(s, "v_reglas", ["regla_id", "n"]),
-  tarifas: await leer(s, "v_tarifas", ["id"]),
+  gestiones: await leer(sb, "v_gestiones", ["anio"]),
+  planes: await leer(sb, "v_planes", ["id"]),
+  cuentas: await leer(sb, "v_cuentas", ["id"]),
+  fondos: await leer(sb, "v_centros_costo", ["id"]),
+  series: await leer(sb, "v_series", ["codigo"]),
+  cajas: await leer(sb, "v_cajas_catalogo", ["id"]),
+  destinos: (await llamar(sb, "cierre_configuracion", {})).cajas,
+  lineas: await leer(sb, "v_lineas", ["id"]),
+  feriados: await leer(sb, "v_feriados", ["fecha"]),
+  cuentasDeuda: await leer(sb, "v_cuentas_deuda", ["cuenta_codigo"]),
+  conceptos: await leer(sb, "v_conceptos", ["id"]),
+  reglas: await leer(sb, "v_reglas", ["regla_id", "n"]),
+  tarifas: await leer(sb, "v_tarifas", ["id"]),
 });
 const de = (a) => pasos.filter((p) => p.accion === a);
 console.log(`\nPasos: ${de("crear").length} por crear, ${de("igual").length} ya iguales, ${de("distinto").length} distintos.`);
@@ -120,7 +114,7 @@ if (!aplicar) {
 for (const p of de("crear")) {
   const contexto = { planId: p.planId };
   for (const l of p.llamadas) {
-    const r = await llamar(sesiones[l.quien], l.rpc, typeof l.args === "function" ? l.args(contexto) : l.args);
+    const r = await llamar(sb, l.rpc, typeof l.args === "function" ? l.args(contexto) : l.args);
     if (l.rpc === "crear_plan") { contexto.planId = r; hecho.push("plan de cuentas en borrador"); }
     // importar_plan_cuentas no falla: devuelve las filas con error y no guarda nada.
     if (l.rpc === "importar_plan_cuentas" && r.length) salir(`el plan de cuentas tiene errores:\n  ${r.slice(0, 20).map((x) => `${x.codigo}: ${x.error}`).join("\n  ")}`);

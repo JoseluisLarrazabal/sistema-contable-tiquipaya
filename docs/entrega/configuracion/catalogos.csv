@@ -7,7 +7,7 @@ fondo;FON-PCA;Pro-Canastón;;;;;;;2026-01-01;listo;;
 fondo;FON-PDE;Pro-Deporte;;;;;;;2026-01-01;listo;;
 fondo;FON-PFE;Pro-Festividad;;;;;;;2026-01-01;listo;;
 fondo;FON-FAS;FAS;;;;;;;2026-01-01;listo;;
-fondo;FON-BC;Bolsa Común;;;;;;;2026-01-01;por validar;¿Es un fondo aparte de Administración? Si lo es, ¿qué cobros van ahí?;
+fondo;FON-BC;Bolsa Común;;;;;;;2026-01-01;listo;;Sexto fondo, separado de Administración: recibe los ingresos propios sin destino específico (contadora 22-dic, SIS-154)
 serie;HR;Hojas de ruta;0;;;;;;;listo;;0 = el primer recibo es el N.º 1. Si sigue la numeración del talonario impreso, poner aquí el último número usado
 serie;AH;Ahorro;0;;;;;;;listo;;
 serie;MV;Materiales y otros cobros;0;;;;;;;listo;;
@@ -24,7 +24,20 @@ caja;AHO-AUX;Caja de ahorro de la auxiliar;ahorro;;BOB;;;;;por validar;El sistem
 caja;ING-DEL;Caja del delegado;ingresos;;BOB;;;;;por validar;El sistema aún admite una caja por tipo (llega en otra entrega) y falta su cuenta en el plan;
 caja;AHO-SEC;Caja de la secretaria de ahorro;ahorro;;BOB;;;;;por validar;El sistema aún admite una caja por tipo (llega en otra entrega) y falta su cuenta en el plan;
 caja;ING-USD;Caja de ingresos en dólares;ingresos;1110104;USD;;;;;por validar;El CEO (22-dic) dice que hoy no existe: ¿se abre? Si es «listo», el ingreso en dólares usa esta caja;
-linea;;;;;;;;;;por validar;La lista de líneas del sindicato: una fila por línea, con código y nombre;
+linea;L16;Línea 16;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L17;Línea 17;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L17-NORTE;Línea 17 Norte;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L120;Línea 120;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L120-CHILIMARCA;Línea 120 Chilimarca;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L127;Línea 127;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L250-CHALANCALLE;Línea 250 Chalancalle;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L250-REDUCTO;Línea 250 Reducto;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L250-SIRPITA;Línea 250 Sirpita;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L250-TIQ-KM8;Línea 250 Tiquipaya Km 8;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;Z12;Línea Z12;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;KANARRANCHO;Kanarrancho;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;BARRIO-FLORES;Barrio Flores;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;VILLA-ESPERANZA;Villa Esperanza;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
 feriado;;Año Nuevo;;;;;;;2027-01-01;listo;;
 feriado;;Día del Estado Plurinacional;;;;;;;2027-01-22;listo;;
 feriado;;Lunes de Carnaval;;;;;;;2027-02-08;listo;;
