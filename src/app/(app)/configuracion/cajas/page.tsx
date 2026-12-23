@@ -4,7 +4,7 @@ import { Campo } from "@/components/campo";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { CAJA_TIPOS, MONEDAS } from "@/lib/configuracion-entrada";
 import { asignarCaja, guardarCaja, guardarCuentaBancaria, quitarCaja } from "../acciones";
-import { asignaciones, cajas, usuariosDeCaja } from "../datos";
+import { asignaciones, cajas, cuentasImputables, usuariosDeCaja } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 
 export const metadata = { title: "Cajas" };
@@ -15,11 +15,12 @@ export default function Page() {
 
 async function Cajas(rol: Rol) {
   const edita = escribe(rol);
-  const [lista, usuarios, asignadas] = await Promise.all([cajas(), usuariosDeCaja(), asignaciones()]);
+  const [lista, usuarios, asignadas, cuentas] = await Promise.all([cajas(), usuariosDeCaja(), asignaciones(), edita ? cuentasImputables() : []]);
   const email = new Map(usuarios.map((u) => [u.id, u.email]));
   const de = (tipo: string, moneda: string) => `${CAJA_TIPOS[tipo] ?? tipo} ${moneda === "USD" ? "$us" : "Bs"}`;
   return (
     <>
+      <datalist id="cuentas-caja">{cuentas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre} ({c.moneda})</option>)}</datalist>
       {edita && (
         <div className="caja">
           <FormAccion accion={guardarCaja} boton="Guardar caja">
@@ -37,7 +38,7 @@ async function Cajas(rol: Rol) {
                 {MONEDAS.map((m) => <option key={m} value={m}>{m === "BOB" ? "Bolivianos (Bs)" : "Dólares ($us)"}</option>)}
               </select>
             </div>
-            <Campo id="cuenta" name="cuenta" spellCheck={false} etiqueta="Cuenta contable" inputMode="numeric" required maxLength={7} ayuda="Código del plan de cuentas donde se registra esta caja." />
+            <Campo id="cuenta" name="cuenta" spellCheck={false} etiqueta="Cuenta contable" inputMode="numeric" list="cuentas-caja" required maxLength={7} ayuda="Código del plan de cuentas donde se registra esta caja." />
           </FormAccion>
         </div>
       )}
@@ -66,7 +67,7 @@ async function Cajas(rol: Rol) {
               </select>
               <p className="hint">La cuenta de ahorros solo recibe y entrega dinero de las cajas de ahorro.</p>
             </div>
-            <Campo id="bn-cuenta" name="cuenta" spellCheck={false} etiqueta="Cuenta contable" inputMode="numeric" required maxLength={7} ayuda="Código del plan de cuentas donde se registra esta cuenta de banco." />
+            <Campo id="bn-cuenta" name="cuenta" spellCheck={false} etiqueta="Cuenta contable" inputMode="numeric" list="cuentas-caja" required maxLength={7} ayuda="Código del plan de cuentas donde se registra esta cuenta de banco." />
           </FormAccion>
         </div>
       )}
