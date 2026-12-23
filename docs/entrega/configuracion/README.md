@@ -71,3 +71,7 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
 
   Antes de aplicar, cotejar con el extracto cada número que muestra la revisión. Borrar la copia al terminar.
 - **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Con el plan ya activo solo se enciende si alguna fila de la carga la usa; si no, se enciende en Configuración → Plan de cuentas. Nunca apaga una cuenta. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.
+
+## Motivos de reposición
+
+La auxiliar nunca escribe un importe. Cada motivo de reposición es un concepto con precio fijo, y la contadora agrega los que quiera sin programar: Configuración, Conceptos, «Nuevo concepto»; ingreso, serie MV, precio fijo, quién puede cobrarlo con la auxiliar incluida, cuenta `4130106`, fondo Administración. Aparece solo en «Otros ingresos» de la auxiliar. Los motivos ya conocidos entran como filas nuevas de `conceptos.csv`, con código `10016-1`, `10016-2`, etc.
