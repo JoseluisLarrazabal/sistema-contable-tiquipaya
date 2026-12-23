@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(65);
 
 -- CONC-01 (docs/plan-conciliacion.md): auxiliares contra el libro. Todo ficticio. El «hoy» lo mueve cada paso (test.hoy), así los movimientos
 -- quedan en días distintos usando las vías reales. Las diferencias salen de funciones internas del sistema (operar sin contabilizar, asiento
@@ -303,6 +303,15 @@ select public.contabilizar_pendientes();
 select pg_temp.flush();
 
 -- ============================================================ traspaso de plan: el ahorro cambia de cuenta
+-- Antes: un ahorro anulado sin contabilizar cuando la regla ya apunta a otra cuenta. La anulación va a la cuenta del original.
+select pg_temp.dia('2027-06-29');
+select pg_temp.pendiente('pc', 9);
+select pg_temp.dia('2027-06-30');
+select public.guardar_regla('AHORRO', 'entrada', null, '2027-06-30',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"25","importe":"total","persona":true}]');
+select app.anular_operacion(pg_temp.id('pc'), '2027-06-30', 'error de registro', false);
+select pg_temp.con();
+select is(pg_temp.mal(), '', 'anulado sin contabilizar con cambio de regla entre medio: no es una diferencia');
 select pg_temp.dia('2027-07-01');
 select public.guardar_tipo_cambio('2027-07-01', 7, 'BCB', 'comunicado de prueba');
 select public.guardar_regla('AHORRO', 'entrada', null, '2027-07-01',
@@ -326,6 +335,31 @@ select pg_temp.con();
 select is(pg_temp.s('25') || ' · ' || pg_temp.m('25'), '625.00 / 675.00 / -50.00 · sin_socio:-50.00', 'traspaso que saca saldo de ahorro');
 select app.revertir_asiento(pg_temp.id('tp'), '2027-07-01', 'reversión');
 select pg_temp.flush();
+
+-- Un traspaso que no saca saldo del grupo pero pierde el socio, lo cambia o pierde los dólares tampoco coincide.
+create function pg_temp.traspaso(p_lineas jsonb) returns void language plpgsql as $$
+begin
+  insert into ids values ('tx', app.crear_asiento('2027-07-01', 'traspaso_plan', 'mal traspaso', p_lineas))
+  on conflict (k) do update set v = excluded.v;
+  perform pg_temp.flush();
+  perform pg_temp.con();
+end $$;
+create unique index on ids (k);
+create function pg_temp.lin(p_cuenta text, p_lado text, p_quien text, p_mas jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_strip_nulls(jsonb_build_object('plan', 'v1', 'cuenta', p_cuenta, p_lado, 14, 'persona_id', pg_temp.id(p_quien))) || p_mas $$;
+create function pg_temp.deshacer() returns void language plpgsql as $$
+begin perform app.revertir_asiento(pg_temp.id('tx'), '2027-07-01', 'reversión'); perform pg_temp.flush(); end $$;
+select pg_temp.traspaso(jsonb_build_array(pg_temp.lin('25', 'debe', 'juan'), pg_temp.lin('25', 'haber', null)));
+select is(pg_temp.mal() || ' · ' || pg_temp.m('25'), '25 · sin_socio:14.00, solo_libro:-14.00:Juan', 'traspaso que pierde el socio');
+select pg_temp.deshacer();
+select pg_temp.traspaso(jsonb_build_array(pg_temp.lin('25', 'debe', 'juan'), pg_temp.lin('25', 'haber', 'ana')));
+select is(pg_temp.mal() || ' · ' || pg_temp.m('25'), '25 · solo_libro:-14.00:Juan, solo_libro:14.00:Ana', 'traspaso que cambia de socio');
+select pg_temp.deshacer();
+select pg_temp.traspaso(jsonb_build_array(pg_temp.lin('23', 'debe', 'ana', '{"importe_me":2,"tc":7}'), pg_temp.lin('25', 'haber', 'ana')));
+select is(pg_temp.mal() || ' · ' || pg_temp.m('23') || ' · ' || pg_temp.m('25'), '23 25 · solo_libro:-14.00:Ana · solo_libro:14.00:Ana', 'traspaso que pierde los dólares');
+select pg_temp.deshacer();
+select pg_temp.con();
+select is(pg_temp.mal(), '', 'revertidos, vuelve a coincidir');
 
 -- ============================================================ lo que ninguna vía permite (ALTERADO como dueño, solo en esta prueba)
 alter table app.asiento_linea disable trigger inmutable;
@@ -365,8 +399,21 @@ select is((select concat_ws(' ', c ->> 'diferencia', pg_temp.m('17'), c ->> 'sin
   '0.00 importe:-3.00 3.00', 'ALTERADO: el movimiento se nombra y lo que el saldo guardado no refleja queda sin explicar');
 select ok(pg_temp.suma_bien(), 'y sigue sumando');
 
+-- La regla del ahorro apunta a una cuenta que no está en el plan: lo pendiente va ahí y tiene que verse.
+select pg_temp.dia('2027-07-02');
+select public.guardar_regla('AHORRO', 'entrada', null, '2027-07-02',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"25","importe":"total","persona":true}]');
+alter table app.regla_linea disable trigger user;
+update app.regla_linea l set cuenta_codigo = '29' from app.regla_contable r
+  where r.id = l.regla_id and r.vigente_desde = '2027-07-02' and l.lado = 'haber';
+create temp table antes as select (public.conciliacion() ->> 'diferencias')::int as n;
+select pg_temp.pendiente('px', 6);
+select pg_temp.con();
+select is(concat_ws(' · ', pg_temp.s('29'), pg_temp.m('29'), (select (j ->> 'diferencias')::int - a.n from r, antes a)),
+  '0 / 6.00 / -6.00 · sin_asiento:-6.00:Juan · 2', 'ALTERADO: cuenta fuera del plan, se ve y se cuenta (con la de la caja)');
+
 -- ============================================================ fecha y permisos
-select throws_ok($$select public.conciliacion('2027-07-02')$$, 'P0001', 'la fecha de corte no puede ser posterior a hoy', 'corte futuro');
+select throws_ok($$select public.conciliacion('2027-07-03')$$, 'P0001', 'la fecha de corte no puede ser posterior a hoy', 'corte futuro');
 select throws_ok($$select public.conciliacion('infinity')$$, 'P0001', 'la fecha de corte no es válida', 'corte infinito');
 select ok(not has_function_privilege('anon', 'public.conciliacion(date)', 'execute') and has_function_privilege('authenticated', 'public.conciliacion(date)', 'execute'),
   'anon no la ejecuta');

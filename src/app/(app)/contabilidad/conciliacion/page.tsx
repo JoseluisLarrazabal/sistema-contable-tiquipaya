@@ -44,7 +44,7 @@ function Enlaces({ m, detalle }: { m: Movimiento; detalle: string }) {
     m.articulo && { href: `/materiales?articulo=${encodeURIComponent(m.articulo)}`, texto: "Ver el artículo" },
     m.caja_id && { href: `/caja?fecha=${m.fecha}&caja=${m.caja_id}`, texto: "Ver la caja" },
     m.asiento_id && m.cuenta_id && { href: rutaLibro("mayor", { desde: m.fecha, hasta: m.fecha, cuenta: m.cuenta_id }), texto: "Ver en el Libro Mayor" },
-    !m.asiento_id && { href: "/contabilidad", texto: "Contabilizar" },
+    !m.asiento_id && { href: "/contabilidad", texto: "Contabilizar en Contabilidad" },
   ].filter((e) => !!e);
   return <p className="con-enlaces">{enlaces.map((e) => <Link key={e.texto} href={e.href} aria-label={`${e.texto}: ${detalle}`}>{e.texto}</Link>)}</p>;
 }
@@ -55,8 +55,8 @@ function Movimientos({ c, g }: { c: Cuenta; g: Grupo }) {
     <ul className="con-movs" aria-label={`Movimientos que explican la diferencia de ${c.nombre}`}>
       {c.movimientos.map((m, i) => {
         const que = [
-          m.recibo && `recibo ${m.recibo}`,
-          m.asiento !== undefined && `asiento ${m.asiento}`,
+          m.recibo && `Recibo ${m.recibo}`,
+          m.asiento !== undefined && `Asiento ${m.asiento}`,
           m.persona,
           m.deuda, m.articulos, m.caja,
         ].filter(Boolean).join(" · ");
@@ -96,12 +96,12 @@ function FilaCuenta({ c, g, corte }: { c: Cuenta; g: Grupo; corte: string }) {
   const mayor = c.cuenta_id && rutaLibro("mayor", { desde: `${corte.slice(0, 4)}-01-01`, hasta: corte, cuenta: c.cuenta_id });
   const enUsd = c.moneda === "USD";
   const nombre = <><span className="mono">{c.codigo}</span> {c.nombre}</>;
-  const cabeza = <h3 className="con-nombre">{mayor ? <Link href={mayor}>{nombre}</Link> : nombre}</h3>;
+  const cabeza = <h3 className="con-nombre">{mayor ? <Link href={mayor} aria-label={`Libro Mayor de ${c.codigo} ${c.nombre}`}>{nombre}</Link> : nombre}</h3>;
   if (c.coincide) {
     return (
       <li className="con-cta">
         {cabeza}
-        <p className="con-saldo">{dinero(c.libro)}{enUsd && <small>{usd(c.libro_me ?? 0)}</small>}</p>
+        <p className="con-saldo"><span className="sr">Saldo: </span>{dinero(c.libro)}{enUsd && <small>{usd(c.libro_me ?? 0)}</small>}</p>
         <p className="etq etq-ok"><Icono nombre="check" />Coincide</p>
       </li>
     );
@@ -126,7 +126,7 @@ function Veredicto({ d }: { d: Conciliacion }) {
     return <p className="lib-aviso ef-comprueba"><Icono nombre="check" /><span><b>Todo coincide</b> al {formatearFecha(d.corte)}.</span></p>;
   }
   return (
-    <p className="lib-aviso ef-comprueba lib-error" role="alert">
+    <p className="lib-aviso ef-comprueba lib-error">
       <Icono nombre="circle-alert" />
       <span><b>{d.diferencias === 1 ? "1 cuenta no coincide" : `${d.diferencias} cuentas no coinciden`}</b> al {formatearFecha(d.corte)}. Abajo están los movimientos que lo explican. Diferencia = libro menos detalle.</span>
     </p>

@@ -46,7 +46,7 @@ Donde se pueda, el detalle sale de una fuente distinta del asiento. Comparar el 
 
 ## Cómo quedó
 
-`public.conciliacion(p_corte)` (ADM y CON, solo lectura), pantalla Contabilidad > Conciliación y un renglón «Auxiliares» en Estados financieros. Prueba `140_conciliacion` (59 casos).
+`public.conciliacion(p_corte)` (ADM y CON, solo lectura), pantalla Contabilidad > Conciliación y un renglón «Auxiliares» en Estados financieros. Prueba `140_conciliacion` (65 casos).
 
 ### De dónde sale cada lado
 
@@ -54,7 +54,7 @@ Se cruzan por cuenta, movimiento (la operación o, sin operación, el asiento) y
 
 | Grupo | Detalle | Cuentas que entran |
 |---|---|---|
-| Ahorros | `app.caja_movimiento` en las cajas de ahorro, con socio (la regla de `ahorro_de_persona`). La cuenta es la del asiento o, sin asiento, la de la regla del concepto | las que `app.cuenta_reservada` marca como de ahorro |
+| Ahorros | `app.caja_movimiento` en las cajas de ahorro, con socio (la regla de `ahorro_de_persona`). La cuenta es la del asiento o, sin asiento, la de la regla del concepto. Una anulación sin asiento va a la cuenta de su original | las que `app.cuenta_reservada` marca como de ahorro |
 | Deudas | `obligacion_movimiento`, restando las operaciones o asientos anulados | las de `app.cuenta_deuda` |
 | Materiales | saldo: `existencia.valor` guardado; movimientos: `inventario_movimiento` | las que tienen existencias |
 | Cajas y bancos | `app.caja_movimiento` | las de `app.caja` |
@@ -64,7 +64,8 @@ El lado del libro son las líneas de asiento hasta el corte.
 ### Reglas que no estaban en el plan
 
 - Un movimiento y su anulación que juntos no dejan diferencia no se listan (anulado en los dos lados, o que en un lado no llegó ni uno ni otro).
-- Un traspaso de plan que solo mueve saldo entre cuentas del mismo grupo vale en los dos lados. Si saca saldo del grupo, es una diferencia.
+- Un traspaso de plan vale en los dos lados solo si, para cada socio o deuda, no saca saldo del grupo ni en bolivianos ni en moneda extranjera. Si saca saldo, pierde o cambia el socio o pierde los dólares, es una diferencia.
+- Lo que cae en una cuenta que no está en el plan o no es imputable (la regla del ahorro apunta mal) se muestra como «Sin cuenta configurada» y cuenta como diferencia.
 - Una cuenta puede salir «No coincide» con diferencia total cero (por ejemplo, anotado a otro socio): el total cuadra y el detalle no.
 - «Sin explicar» solo puede salir en materiales, cuando el valor guardado de un artículo no es la suma de sus movimientos.
 - Se listan 20 movimientos por cuenta; se dice cuántos faltan y cuánto suman.
@@ -82,6 +83,6 @@ Una revaluación por tipo de cambio hecha con asiento manual saldría como «Est
 
 ### Verificación
 
-- Diferencias provocadas con funciones internas (operar o anular sin contabilizar, asiento directo). Importe distinto, otro socio, línea sin deuda y valor de existencia no se pueden provocar por ninguna vía: la prueba altera los datos como dueño (desactiva los disparadores `inmutable` de `asiento_linea` e `inventario_movimiento`) dentro de su transacción, que se revierte.
-- Tiempo con 100.161 líneas de asiento, en la máquina de desarrollo: mediana 0,66 s si todo coincide y 0,82 s con 2.275 movimientos pendientes (máximo 0,87 s). La función lleva `enable_nestloop = off`: el plan subestima las filas de `app.caja_movimiento`.
-
+- Diferencias provocadas con funciones internas (operar o anular sin contabilizar, asiento directo). Importe distinto, otro socio, línea sin deuda, regla a una cuenta fuera del plan y valor de existencia no se pueden provocar por ninguna vía: la prueba altera los datos como dueño (desactiva los disparadores `inmutable` de `asiento_linea` e `inventario_movimiento` y los de `regla_linea`) dentro de su transacción, que se revierte.
+- Tiempo con 100.161 líneas de asiento, en la máquina de desarrollo: mediana 0,75 s si todo coincide, 0,91 s con 5 % de los movimientos pendientes y 0,94 s con 10 % (máximo 0,97 s). El margen bajo el segundo es chico. La función lleva `enable_nestloop = off`: el plan subestima las filas de `app.caja_movimiento`.
+- Gate de UI (`web-design-guidelines` e `impeccable audit`) aplicado: sin desborde a 1366, 390 y 320 px y blancos táctiles de 44 px en Conciliación y en el enlace de Estados financieros.

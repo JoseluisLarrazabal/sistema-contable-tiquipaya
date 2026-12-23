@@ -58,7 +58,7 @@ begin
   -- Efecto de cada operación en cada caja, en la moneda de la caja y en Bs (como lo convierte el asiento: línea por línea, salvo con retención).
   caj as materialized (
     select k.cuenta_codigo as codigo, k.tipo, o.id, o.fecha, o.persona_id, m.delta,
-           k.moneda = 'USD' as usd,
+           k.moneda = 'USD' as usd, o.revierte_a,
            case when k.moneda = 'BOB' then m.delta
                 else sign(m.delta) * case
                   when o.caja_destino_id is null and not exists (select 1 from app.operacion_retencion z where z.org_id = v_org and z.operacion_id = o.id)
@@ -70,17 +70,20 @@ begin
     join app.operacion o on o.org_id = v_org and o.id = m.operacion_id
     where m.org_id = v_org and m.fecha <= v_corte),
   -- Cuenta del ahorro de cada operación: la que usó su asiento y, si no usó ninguna, la de la regla del concepto de ahorro (como la apertura).
+  -- Una anulación sin asiento va donde fue su original (su asiento o la regla a su fecha): si no, con la regla cambiada no se emparejan.
+  ahc as (select lib.clave, min(lib.codigo) as codigo from lib where lib.grupo = 'ahorro' group by lib.clave),
   aho as (
-    select coalesce(la.codigo, (
+    select coalesce(la.codigo, lo.codigo, (
              select z.cuenta_codigo from app.concepto k
              join app.regla_contable r on r.org_id = k.org_id and r.concepto_id = k.id and r.sentido = 'entrada' and r.reemplazada_en is null
                and (r.moneda is null or r.moneda = case when j.usd then 'USD' else 'BOB' end)
              join app.regla_linea z on z.org_id = r.org_id and z.regla_id = r.id and z.lado = 'haber' and z.importe = 'total' and z.cuenta_codigo is not null
              where k.org_id = v_org and k.uso = 'ahorro'
-             order by r.vigente_desde <= j.fecha desc, (r.moneda is not null) desc, r.vigente_desde desc, z.n limit 1), v_ahorro[1], '') as codigo,
+             order by r.vigente_desde <= coalesce((select x.fecha from app.operacion x where x.org_id = v_org and x.id = j.revierte_a), j.fecha) desc, (r.moneda is not null) desc, r.vigente_desde desc, z.n limit 1), v_ahorro[1], '') as codigo,
            j.id as clave, j.persona_id as aux, j.delta, j.bs, j.usd
     from caj j
-    left join (select lib.clave, min(lib.codigo) as codigo from lib where lib.grupo = 'ahorro' group by lib.clave) la on la.clave = j.id
+    left join ahc la on la.clave = j.id
+    left join ahc lo on lo.clave = j.revierte_a
     where j.tipo = 'ahorro' and j.persona_id is not null),
   -- Movimientos de cada deuda y, aparte, el contrario de cada uno que se anuló (con la operación o el asiento que lo anula).
   deu_mov as (
@@ -131,10 +134,11 @@ begin
     union all
     select d.grupo, d.codigo, d.clave, d.aux, 'D', d.bs, d.me from det d
     union all
-    -- Un traspaso de plan que solo mueve saldo entre cuentas del mismo grupo vale en los dos lados; si saca saldo del grupo, es una diferencia.
-    select l.grupo, l.codigo, l.clave, l.aux, 'D', l.bs, l.me from lib l
-    where l.traspaso and (l.grupo, l.asiento_id) in (
-      select x.grupo, x.asiento_id from lib x where x.traspaso group by x.grupo, x.asiento_id having sum(x.signo * x.bs) = 0)),
+    -- Un traspaso de plan vale en los dos lados si, para cada socio o deuda, no saca saldo del grupo ni en Bs ni en moneda extranjera.
+    select x.grupo, x.codigo, x.clave, x.aux, 'D', x.bs, x.me from (
+      select l.*, sum(l.signo * l.bs) over w as neto, sum(l.signo * l.me) over w as neto_me
+      from lib l where l.traspaso window w as (partition by l.grupo, l.asiento_id, l.aux)) x
+    where x.neto = 0 and x.neto_me = 0),
   par as materialized (
     select t.grupo, t.codigo, t.clave, t.aux,
            coalesce(sum(t.bs) filter (where t.lado = 'L'), 0) as lbs, coalesce(sum(t.bs) filter (where t.lado = 'D'), 0) as dbs,
@@ -189,7 +193,9 @@ begin
            coalesce(s.libro_me, 0) as libro_me, coalesce(s.detalle_me, 0) as detalle_me,
            coalesce(o.causas, 0) as causas, coalesce(o.explicado, 0) as explicado, coalesce(o.explicado_me, 0) as explicado_me
     from (select cta.grupo, cta.codigo, cta.signo from cta
-          union all select 'ahorro', '', -1 where exists (select 1 from sal where sal.codigo = '')) t
+          union all
+          -- Lo que cae en una cuenta que no está en el plan o no es imputable (la regla del ahorro apunta mal) también se muestra.
+          select sal.grupo, sal.codigo, -1 from sal where not exists (select 1 from cta where cta.grupo = sal.grupo and cta.codigo = sal.codigo)) t
     left join sal s on s.grupo = t.grupo and s.codigo = t.codigo
     left join exi x on t.grupo = 'materiales' and x.codigo = t.codigo
     left join (select d.grupo, d.codigo, count(*) as causas, sum(d.lbs - d.dbs) as explicado, sum(d.lme - d.dme) as explicado_me
