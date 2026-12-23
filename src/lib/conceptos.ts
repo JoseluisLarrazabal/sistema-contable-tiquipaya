@@ -5,7 +5,7 @@ import { Invalida } from "./socios-entrada.ts";
 
 export type Concepto = {
   id: string; codigo: string; nombre: string; naturaleza: string; serie: string; fondo: string | null; exige_persona: boolean; activo: boolean;
-  importe_libre: boolean; roles_habilitados: string[]; precio_vigente: number | null; tiene_regla: boolean | null; uso: string | null; precio_estable: boolean;
+  importe_libre: boolean; roles_habilitados: string[]; precio_vigente: number | null; tiene_regla: boolean | null; uso: string | null; precio_estable: boolean; requisito: string | null;
 };
 export type Tarifa = { id: string; concepto: string; vigente_desde: string; precio: number; vigente: boolean; reparto: Reparto[] | null };
 export type Reparto = { fondo: string; importe: number };
@@ -44,6 +44,13 @@ export const USOS: Record<string, Uso> = {
   deuda_entrada: { etiqueta: "Deudas: dinero que entra (cobros y préstamos recibidos)", aplica: (c) => c.naturaleza === "cobro_cxc" && c.importe_libre, requisito: "un cobro a cuenta con importe libre" },
   deuda_salida: { etiqueta: "Deudas: dinero que sale (pagos y préstamos entregados)", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
 };
+
+// Qué requisito del Canastón paga (o registra) un concepto. La cuota y el Pro-Canastón se cobran por gestión; la multa cuenta mientras se deba.
+export const REQUISITOS = { cuota_sindical: "Cuota sindical", pro_canaston: "Pro-Canastón", multa: "Multa" } as const;
+export type Requisito = keyof typeof REQUISITOS;
+export type RequisitoPago = Exclude<Requisito, "multa">;
+export const esRequisitoPago = (r: unknown): r is RequisitoPago => r === "cuota_sindical" || r === "pro_canaston";
+export const llevaRequisito = (c: Pick<Concepto, "naturaleza" | "uso">) => !c.uso && (c.naturaleza === "ingreso_libre" || c.naturaleza === "ingreso_restringido");
 
 // Quién puede cobrar un concepto (roles_habilitados). La ficha ofrece tres combinaciones; otro conjunto que ya exista se conserva tal cual.
 export const COBRADORES = {

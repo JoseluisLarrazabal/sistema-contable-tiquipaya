@@ -56,6 +56,20 @@ export async function consultarIngreso(clave: string): Promise<RespuestaConsulta
   return { ok: true, ingreso: data ? (data as Ingreso) : null };
 }
 
+// La gestión en curso y lo que el socio (o el titular del vehículo) ya pagó de la anterior, esta y la siguiente. null = no se pudo consultar.
+export type Requisitos = { gestion: number; pagados: { requisito: string; gestion: number; recibo: string | null }[] };
+
+export async function consultarRequisitos(vehiculo: string, persona: string): Promise<Requisitos | null> {
+  if ((vehiculo && !UUID.test(vehiculo)) || (persona && !UUID.test(persona))) return null;
+  const supabase = await crearCliente();
+  const { data, error } = await supabase.rpc("requisitos_del_socio", { p_vehiculo: vehiculo || null, p_persona: persona || null });
+  if (error) {
+    console.error(`requisitos_del_socio: ${error.code ?? ""} ${error.message}`);
+    return null;
+  }
+  return data as Requisitos;
+}
+
 export type RespuestaLectura = { ok: true; lista: Fila[]; conceptos: Concepto[]; fondos: Fondo[] } | { ok: false; motivo: "sesion" | "servicio" };
 
 // Relee la lista, el catálogo y los fondos sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.

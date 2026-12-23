@@ -37,3 +37,18 @@
 
 - pgTAP: cada requisito por separado y juntos; socio con dos vehículos; cambio de titular antes y después de entregar; doble pago de la cuota, también en dos cajas a la vez; pago anulado; pago marcado como previo; multa con saldo, pagada y anulada; entrega duplicada, anulada y repetida; los seis roles.
 - Pantalla a 1366 y 390 px.
+
+## Cómo quedó (23-dic)
+
+Las reglas y las decisiones de arriba se cumplen tal cual. Lo que no estaba dicho y se resolvió al construir:
+
+- **Requisito del concepto:** lo fijan ADM y CON, en la ficha del concepto o con el cargador (columna `requisito` de `conceptos.csv`). Solo en conceptos de ingreso sin `uso`. Una cuota o un Pro-Canastón con cobros vigentes ya no cambia de requisito.
+- **Cobro:** `registrar_ingreso` acepta la gestión anterior, la actual o la siguiente. El candado es por socio, requisito y gestión, después de la caja y antes de la serie. La clave repetida compara también la gestión.
+- **Kardex:** la vista Canastón suma «Qué falta» y «Entrega». La lista de quién no pagó es la vista «Falta pagar», con el marcado de «Pagado antes del sistema». Esa vista no tiene Excel.
+- **Cuota, Pro-Canastón y multas se miran a hoy**, aunque la fecha de corte sea anterior. «Entregar» solo aparece con el corte en hoy.
+- **Demostración:** `demo.sql` carga los tres conceptos, pagos, una marca previa y una multa, todo ficticio.
+
+Límites conocidos:
+
+- **Multas:** 10014, 10035 y 10051 están «por validar» en `conceptos.csv` (sin importe), así que el cargador no las crea. Mientras no se carguen, ninguna deuda cuenta como multa.
+- **Multas cargadas como saldo de apertura** no cuentan: su asiento abona la cuenta puente y no la del concepto.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, leerEntrada, notaCanaston, rangos, rutaExcel, rutaKardex, type FilaCanaston, type Kardex } from "./kardex.ts";
+import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, leerEntrada, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaExcel, rutaKardex, type FilaCanaston, type Kardex } from "./kardex.ts";
 
 const HOY = "2026-12-21";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -83,4 +83,26 @@ test("fraseNivelacion: la volqueta habla del año y la gestión por revisar no p
   assert.equal(fraseNivelacion(k({}), bs), "Falta pagar la frecuencia anual 2025 (Bs 600.00).");
   assert.equal(fraseNivelacion(k({ estado: "al_dia", faltante: 0 }), bs), "La frecuencia anual 2025 está pagada.");
   assert.equal(fraseNivelacion(k({ estado: "revisar" }), bs), "Gestión 2025 por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta.");
+});
+
+test("la vista de quién falta pagar: requisito por defecto y solo los dos que se cobran", () => {
+  const e = leerEntrada({ t: "cuota", linea: ID, corte: HOY }, HOY);
+  assert.deepEqual([e.requisito, e.linea, e.corte, e.errores], ["cuota_sindical", undefined, undefined, []]);
+  assert.equal(rutaKardex({ vista: "cuota", gestion: 2027, requisito: "pro_canaston" }), "/kardex?t=cuota&g=2027&r=pro_canaston");
+  assert.equal(leerEntrada({ t: "cuota", r: "multa" }, HOY).errores.length, 1);
+});
+
+test("Canastón: qué falta, quién puede recibir y el resultado que se muestra", () => {
+  const f = { cobra: "hoja", estado: "elegible", entrega: null, titular_id: ID, cuota_pagada: true, pro_pagado: true, multas: 0 } as FilaCanaston;
+  assert.deepEqual([queFalta(f), puedeRecibir(f), resultadoCanaston(f).texto], [[], true, "Cumple"]);
+  const debe = { ...f, cuota_pagada: false, pro_pagado: false, multas: 50 };
+  assert.deepEqual(queFalta(debe), ["Cuota sindical", "Pro-Canastón", "Multas Bs 50,00"]);
+  assert.deepEqual([puedeRecibir(debe), resultadoCanaston(debe).texto], [false, "Falta pagar"]);
+  assert.deepEqual(queFalta({ ...f, estado: "no_elegible", faltante: 1 }), ["1 hoja"]);
+  assert.deepEqual(queFalta({ ...f, cobra: "frecuencia_semanal", estado: "no_elegible", faltante: 3 }), ["3 semanas"]);
+  assert.deepEqual(queFalta({ ...f, estado: "sin_datos", titular_id: null }), ["Cargar las hojas del sistema anterior", "Sin titular"]);
+  const camioneta = { cobra: "frecuencia_camioneta", estado: "no_corresponde", entrega: null } as FilaCanaston;
+  assert.deepEqual([queFalta(camioneta), puedeRecibir(camioneta)], [[], false]);
+  const entregado = { ...debe, entrega: { id: ID, fecha: HOY, usuario: null, titular: "Juan", observacion: null } };
+  assert.deepEqual([queFalta(entregado), puedeRecibir(entregado), resultadoCanaston(entregado).texto], [[], false, "Entregado"]);
 });

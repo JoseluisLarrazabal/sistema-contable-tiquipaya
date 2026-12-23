@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
   const e = leerEntrada(Object.fromEntries(request.nextUrl.searchParams), hoyIso());
   if (e.errores.length) return texto(e.errores[0], 400);
   if (e.vista === "vehiculo" && !e.vehiculo) return texto("Elige el vehículo.", 400);
+  if (e.vista === "cuota") return texto("Esta lista no tiene descarga en Excel.", 400);
 
   const lectura = await leerKardex(await crearCliente(), e);
   if (!lectura.ok) {
@@ -33,6 +34,7 @@ export async function GET(request: NextRequest) {
   }
   let hoja;
   if (lectura.vista === "vehiculo") hoja = hojaKardex(lectura.datos, ctx.orgNombre);
+  else if (lectura.vista === "cuota") return texto("Esta lista no tiene descarga en Excel.", 400);
   else {
     const linea = e.linea ? (await lineas()).find((l) => l.id === e.linea)?.nombre : undefined;
     const filtros = linea ? `Línea ${linea}` : "Todas las líneas";

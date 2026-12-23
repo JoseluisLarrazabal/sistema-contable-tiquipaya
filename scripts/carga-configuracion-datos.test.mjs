@@ -26,7 +26,7 @@ const catalogos = [CAT,
   "serie;HR;Hojas;0;;;;;;;listo;;",
   "serie;EG;Egresos;0;;;;;;;listo;;",
 ].join("\n");
-const CAB = "codigo;nombre;tipo;serie;quien_cobra;cuenta;fondo;precio;desde;uso;pide_persona;precio_estable;estado;falta;nota";
+const CAB = "codigo;nombre;tipo;serie;quien_cobra;cuenta;fondo;precio;desde;uso;pide_persona;precio_estable;estado;falta;nota;requisito";
 const hoja = "A1;Hoja;Ingreso con fondo propio;HR;También ventanilla;41;F1=57 + F2=33;90;2026-01-01;hoja;no;si;listo;;";
 const con = (...filas) => leerConfiguracion({ plan, catalogos, conceptos: [CAB, ...filas].join("\n") });
 const falla = (filas, texto) => assert.match(con(...filas).errores.join("\n"), texto);
@@ -193,4 +193,16 @@ test("los feriados nuevos van en un solo paso que dice cuáles son", () => {
 
 test("las claves no salen por pantalla", () => {
   assert.equal(tapar("fallo en http://x.test con abc123", ["http://x.test", "abc123", undefined]), "fallo en *** con ***");
+});
+
+test("el requisito del Canastón se fija una vez y solo en un ingreso sin uso", () => {
+  const cuota = "C1;Cuota;Ingreso;HR;Solo Contabilidad;41;sin fondo;libre;2026-01-01;;no;no;listo;;;cuota_sindical";
+  const d = con(cuota);
+  assert.deepEqual(d.errores, []);
+  const paso = (base) => planificar(d, base).find((p) => p.que.includes("requisito"));
+  assert.deepEqual(paso(vacia).llamadas, [{ rpc: "fijar_requisito_concepto", args: { p_concepto: "C1", p_requisito: "cuota_sindical" } }]);
+  assert.equal(paso({ ...vacia, conceptos: [{ codigo: "C1", requisito: "cuota_sindical" }] }).accion, "igual");
+  assert.equal(paso({ ...vacia, conceptos: [{ codigo: "C1", requisito: "multa" }] }).accion, "distinto");
+  falla([cuota.replace("cuota_sindical", "cuota")], /requisito «cuota»/);
+  falla([`${hoja};multa`], /requisito «multa»/);
 });

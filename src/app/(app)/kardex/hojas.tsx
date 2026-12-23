@@ -3,7 +3,10 @@ import { Fragment } from "react";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { estadoSemana, fraseEnCurso, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, rangos, rutaVehiculo, unidadDe, VEREDICTO, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "@/lib/kardex";
+import { estadoSemana, fraseEnCurso, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type SinRequisito } from "@/lib/kardex";
+import { FormAccion } from "@/components/form-accion";
+import { anularEntrega, anularMarca, entregarCanaston, marcarPagado } from "./acciones";
+import { BotonDialogo, MarcarTodos } from "./canaston";
 
 export type Cab = { org: string; usuario: string; emitido: string };
 
@@ -163,42 +166,157 @@ const preciosCanaston = (d: Canaston) => {
   const p = ([["Hoja", d.precio], ["Frecuencia", d.precio_semanal]] as const).filter(([, v]) => v != null).map(([n, v]) => `${n} a Bs ${dinero(v!)}`);
   return p.length ? ` · ${p.join(" · ")}, al precio de la gestión ${d.gestion}` : "";
 };
-export function HojaCanaston({ d, c, filtros }: { d: Canaston; c: Cab; filtros: string }) {
+const Texto = ({ id, name, etiqueta, requerido }: { id: string; name: string; etiqueta: string; requerido?: boolean }) => (
+  <div className="field frm-todo">
+    <label htmlFor={id}>{etiqueta}</label>
+    <textarea id={id} name={name} className="input anu-motivo" rows={2} required={requerido} maxLength={300} autoComplete="off" />
+  </div>
+);
+
+// La entrega de un vehículo: a quién y cuándo se entregó, o el botón si ya se puede.
+function Entrega({ v, d, edita }: { v: FilaCanaston; d: Canaston; edita: boolean }) {
+  const e = v.entrega;
+  const coche = placa(v.placa);
+  if (e) {
+    return (
+      <>
+        {formatearFecha(e.fecha)} a {e.titular}
+        {e.usuario && <span className="hint kdx-linea">Registró {e.usuario}</span>}
+        {e.observacion && <span className="hint kdx-linea">{e.observacion}</span>}
+        {edita && (
+          <div className="rep-ui">
+            <BotonDialogo key={e.id} etiqueta="Anular" rotulo={`Anular la entrega de ${coche}`} titulo="Anular la entrega" confirmar="Anular entrega" accion={anularEntrega}>
+              <input type="hidden" name="id" value={e.id} /><input type="hidden" name="placa" value={coche} />
+              <p className="hint frm-todo">Canastón {d.gestion} del vehículo {coche}, entregado a {e.titular}. La entrega queda guardada como anulada.</p>
+              <Texto id={`ane-${e.id}`} name="motivo" etiqueta="Motivo" requerido />
+            </BotonDialogo>
+          </div>
+        )}
+      </>
+    );
+  }
+  if (!edita || d.corte !== d.hoy || !puedeRecibir(v)) return null;
+  return (
+    <div className="rep-ui">
+      <BotonDialogo key={v.vehiculo_id} etiqueta="Entregar" rotulo={`Entregar el Canastón de ${coche}`} titulo={`Entregar el Canastón ${d.gestion}`} confirmar="Confirmar entrega" accion={entregarCanaston}>
+        <input type="hidden" name="vehiculo" value={v.vehiculo_id} /><input type="hidden" name="gestion" value={d.gestion} /><input type="hidden" name="placa" value={coche} />
+        <p className="frm-todo">Recibe <b>{v.titular}</b>, vehículo <b>{coche}</b>.</p>
+        <Texto id={`ent-${v.vehiculo_id}`} name="observacion" etiqueta="Observación (opcional)" />
+      </BotonDialogo>
+    </div>
+  );
+}
+
+export function HojaCanaston({ d, c, filtros, edita }: { d: Canaston; c: Cab; filtros: string; edita: boolean }) {
   const r = d.resumen;
+  const entregados = d.vehiculos.filter((v) => v.entrega).length;
+  const listos = d.vehiculos.filter(puedeRecibir).length;
   return (
     <article className="rep-hoja rep-h" role="region" tabIndex={0} aria-label={VISTAS.canaston.titulo}>
       <Cabecera c={c} titulo={`${VISTAS.canaston.titulo} · gestión ${d.gestion}`} lineas={[
         `Al ${formatearFecha(d.corte)}${d.limite ? ` · Fecha límite para regularizar: ${formatearFecha(d.limite)}` : ""} · ${filtros}`,
         `${fraseMinimos(d)}${preciosCanaston(d)}`,
-        `${r.total} vehículos: ${r.elegibles} ${r.elegibles === 1 ? "cumple" : "cumplen"} · ${r.no_elegibles} no ${r.no_elegibles === 1 ? "cumple" : "cumplen"} (${r.faltante} semanas${r.monto == null ? "" : `, Bs ${dinero(r.monto)}`}) · ${r.sin_datos} sin datos · ${r.exentos} exentos${r.revisar ? ` · ${r.revisar} por revisar` : ""}${r.no_corresponde ? ` · ${r.no_corresponde} sin Canastón` : ""}`,
+        `${r.total} vehículos. Por semanas: ${r.elegibles} ${r.elegibles === 1 ? "cumple" : "cumplen"} · ${r.no_elegibles} no ${r.no_elegibles === 1 ? "cumple" : "cumplen"} (${r.faltante} semanas${r.monto == null ? "" : `, Bs ${dinero(r.monto)}`}) · ${r.sin_datos} sin datos · ${r.exentos} exentos${r.revisar ? ` · ${r.revisar} por revisar` : ""}${r.no_corresponde ? ` · ${r.no_corresponde} sin Canastón` : ""}`,
+        `${entregados} ${entregados === 1 ? "entregado" : "entregados"} · ${listos} por entregar. Cuota, Pro-Canastón y multas: como están hoy.`,
+        ...(d.corte === d.hoy || !edita ? [] : ["Para entregar, pon la fecha de corte en hoy."]),
         ...(d.semanas_restantes == null ? [] : [fraseEnCurso(d.semanas_restantes)]),
       ]} />
       {d.vehiculos.length === 0 ? <p className="rep-vacio">No hay vehículos de hoja de ruta, camionetas, radiomóviles ni volquetas con estos filtros.</p> : (
         <table className="rep-tbl">
-          <thead><tr><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Línea</th><th scope="col">Modalidad</th><th scope="col">Resultado</th>
+          <thead><tr><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Resultado</th><th scope="col">Qué falta</th><th scope="col">Entrega</th>
+            <th scope="col">Línea</th><th scope="col">Modalidad</th>
             <th scope="col" className="num">Compradas</th><th scope="col" className="num">Sistema anterior</th><th scope="col" className="num">Niveladas</th><th scope="col" className="num">Mínimo</th>
             <th scope="col" className="num">Faltan</th><th scope="col" className="num">Bs</th><th scope="col">Observación</th></tr></thead>
           <tbody>
-            {d.vehiculos.map((v) => (
-              <tr key={v.vehiculo_id}>
-                <th scope="row" className="mono"><Link href={rutaVehiculo(v.vehiculo_id, d.gestion)}>{placa(v.placa)}</Link></th>
-                <td>{v.titular ?? "—"}</td>
-                <td>{v.linea ?? "—"}</td>
-                <td>{modalidad(v.modalidad)}</td>
-                <td><span className={`etq kdx-${v.estado}`}>{VEREDICTO[v.estado]}</span></td>
-                <td className="num">{v.compradas ?? ""}</td>
-                <td className="num">{v.previas || ""}</td>
-                <td className="num">{v.niveladas || ""}</td>
-                <td className="num">{v.minimo ?? ""}</td>
-                <td className="num">{v.faltante == null ? "" : <b>{v.faltante}</b>}</td>
-                <td className="num">{v.monto == null ? "" : dinero(v.monto)}</td>
-                <td className="kdx-nota">{notaCanaston(v)}</td>
+            {d.vehiculos.map((v) => {
+              const res = resultadoCanaston(v);
+              return (
+                <tr key={v.vehiculo_id}>
+                  <th scope="row" className="mono"><Link href={rutaVehiculo(v.vehiculo_id, d.gestion)}>{placa(v.placa)}</Link></th>
+                  <td>{v.titular ?? "—"}</td>
+                  <td><span className={`etq ${res.clase}`}>{res.texto}</span></td>
+                  <td className="kdx-nota">{queFalta(v).join(", ")}</td>
+                  <td className="kdx-nota"><Entrega v={v} d={d} edita={edita} /></td>
+                  <td>{v.linea ?? "—"}</td>
+                  <td>{modalidad(v.modalidad)}</td>
+                  <td className="num">{v.compradas ?? ""}</td>
+                  <td className="num">{v.previas || ""}</td>
+                  <td className="num">{v.niveladas || ""}</td>
+                  <td className="num">{v.minimo ?? ""}</td>
+                  <td className="num">{v.faltante == null ? "" : <b>{v.faltante}</b>}</td>
+                  <td className="num">{v.monto == null ? "" : dinero(v.monto)}</td>
+                  <td className="kdx-nota">{notaCanaston(v)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <Pie c={c} nota="Esta lista no crea deudas. Lo anulado no cuenta." />
+    </article>
+  );
+}
+
+// ---- CAN-01: quién no pagó la cuota o el Pro-Canastón, y lo cobrado antes del sistema
+export function HojaCuota({ d, c, edita }: { d: SinRequisito; c: Cab; edita: boolean }) {
+  const que = d.requisito === "cuota_sindical" ? "la cuota sindical" : "el Pro-Canastón";
+  const titulo = `Socios que no pagaron ${que} · gestión ${d.gestion}`;
+  const tabla = (
+    <table className={edita ? "rep-tbl kdx-marcar" : "rep-tbl"}>
+      <thead><tr>{edita && <th scope="col" className="rep-ui"><MarcarTodos /></th>}<th scope="col">Código</th><th scope="col">Socio</th><th scope="col">Vehículos</th></tr></thead>
+      <tbody>
+        {d.socios.map((s) => (
+          <tr key={s.persona_id}>
+            {edita && <td className="rep-ui"><label className="kdx-marca"><input type="checkbox" name="persona" value={s.persona_id} /><span className="sr">{s.nombre}</span></label></td>}
+            <td className="mono">{s.codigo}</td>
+            <th scope="row">{s.nombre}</th>
+            <td className="mono">{s.vehiculos ?? "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={titulo}>
+      <Cabecera c={c} titulo={titulo} lineas={[`${d.socios.length} ${d.socios.length === 1 ? "socio" : "socios"} · ${d.marcados.length} marcados como pagados antes del sistema`]} />
+      {d.socios.length === 0 ? <p className="rep-vacio">Nadie falta: todos pagaron {que}.</p> : !edita ? tabla : (
+        <FormAccion key={`${d.requisito} ${d.gestion}`} accion={marcarPagado} boton="Marcar como pagado antes del sistema" aviso>
+          <input type="hidden" name="gestion" value={d.gestion} /><input type="hidden" name="requisito" value={d.requisito} />
+          <p className="hint frm-todo rep-ui">Para quien ya pagó antes de usar este sistema: márcalo, escribe de dónde sale el dato y guarda. No entra dinero a la caja.</p>
+          <div className="field frm-todo rep-ui">
+            <label htmlFor="kdx-motivo">Motivo</label>
+            <input id="kdx-motivo" name="motivo" className="input" required maxLength={300} autoComplete="off" placeholder="Ej.: recibo del sistema anterior" />
+          </div>
+          <div className="frm-todo kdx-desliza">{tabla}</div>
+        </FormAccion>
+      )}
+      {d.marcados.length > 0 && (
+        <table className="rep-tbl kdx-marcados">
+          <caption>Pagado antes del sistema</caption>
+          <thead><tr><th scope="col">Código</th><th scope="col">Socio</th><th scope="col">Motivo</th><th scope="col">Marcado el</th><th scope="col">Usuario</th>{edita && <th scope="col" className="rep-ui"><span className="sr">Acciones</span></th>}</tr></thead>
+          <tbody>
+            {d.marcados.map((m) => (
+              <tr key={m.id}>
+                <td className="mono">{m.codigo}</td>
+                <th scope="row">{m.nombre}</th>
+                <td className="kdx-nota">{m.motivo}</td>
+                <td className="mono">{formatearFecha(m.fecha)}</td>
+                <td className="kdx-usuario">{m.usuario ?? ""}</td>
+                {edita && (
+                  <td className="rep-ui">
+                    <BotonDialogo etiqueta="Anular" rotulo={`Anular la marca de ${m.nombre}`} titulo="Anular la marca" confirmar="Anular marca" accion={anularMarca}>
+                      <input type="hidden" name="id" value={m.id} />
+                      <p className="hint frm-todo">{m.nombre} vuelve a figurar como que no pagó {que} de {d.gestion}.</p>
+                      <Texto id={`anm-${m.id}`} name="motivo" etiqueta="Motivo" requerido />
+                    </BotonDialogo>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <Pie c={c} nota="Esta lista no crea deudas. Lo anulado no cuenta." />
+      <Pie c={c} nota="Lo anulado no cuenta." />
     </article>
   );
 }

@@ -795,6 +795,15 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .kdx-usuario { overflow-wrap: anywhere; }
 .kdx-semanas, .kdx-nota { min-width: 16ch; }
 .kdx .etq { white-space: nowrap; }
+.kdx .rep-hoja { position: relative; } /* que los textos solo-lector no ensanchen la página */
+.kdx-linea { display: block; }
+.kdx-marca { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.kdx-marca input { width: 20px; height: 20px; }
+.kdx .kdx-marcar td, .kdx .kdx-marcar tbody th { vertical-align: middle; }
+.kdx-marcar tr > :has(.kdx-marca) { width: 44px; }
+.kdx-desliza { overflow-x: auto; min-width: 0; }
+.kdx-marcados { margin-top: 14px; }
+.kdx-marcados caption { text-align: left; font-weight: 700; font-size: 14px; padding-bottom: 4px; }
 .etq.kdx-elegible { background: var(--color-ok-weak); color: var(--color-ok); }
 .etq.kdx-no_elegible { background: var(--color-danger-weak); color: var(--color-danger); }
 .etq.kdx-sin_datos { background: var(--color-accent-weak); }

@@ -54,3 +54,10 @@ test("fuera de edición se envía lo guardado, no lo recalculado con el catálog
   assert.deepEqual(entradaAEnviar(false, guardada, calculada), guardada);
   assert.deepEqual(entradaAEnviar(true, guardada, calculada), calculada);
 });
+
+test("la gestión viaja como número solo si la hay", () => {
+  const r = validarIngreso({ ...base, gestion: "2027" });
+  assert.equal(r.ok && r.datos.gestion, 2027);
+  assert.ok(!("gestion" in (validarIngreso(base) as { datos: Record<string, unknown> }).datos));
+  assert.equal(campo({ gestion: "27" }), "gestion");
+});
