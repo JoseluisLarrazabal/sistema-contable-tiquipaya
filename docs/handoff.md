@@ -4,7 +4,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Actualizado el 22-dic-2026 por la tarde. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Actualizado el 23-dic-2026 de madrugada. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
@@ -12,7 +12,7 @@ Actualizado el 22-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 | Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
 | Avance | **144 de 336 puntos (43 %)**: P1 141 de 168 (84 %), P2 3 de 83, P3 0 de 85. Con apertura, ya construida y sin unir, 44 %. No cuenta los pedidos del 21 y 22-dic, que no tienen puntos |
 | Producción | Supabase `kdumwbowlnxkranahdtq`: **43** migraciones, hasta `20270109100000_inventario`, aplicadas después de cada merge. Comprobar con `db push --dry-run` que esté al día. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
-| En curso | `feat/apertura` (`20270110100000`, CTB-03, `docs/plan-apertura.md` en su rama): construida, criticada y corregida; falta rebase sobre inventario y mergear. `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción está construido y probado en local; falta el PR. PR #64 de Anett (SIS-67): con correcciones pedidas |
+| En curso | `feat/apertura` (`20270110100000`, CTB-03, `docs/plan-apertura.md` en su rama): construida, criticada y corregida; falta rebase sobre inventario y mergear. `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. `feat/cajas` (SIS-177, `20270111100000`): seis cajas, en construcción. PR #64 de Anett (SIS-67): con correcciones pedidas |
 
 ### Siguiente paso concreto
 
@@ -20,7 +20,7 @@ Actualizado el 22-dic-2026 por la tarde. Con este archivo, los planes que enlaza
    - **Configurar producción con un programa el 26 o 27-dic**, en lugar de a mano el 28 (aprobado por el CTO, 22-dic). Lo ejecuta el CTO cuando la contadora apruebe SIS-185; ella revisa el resultado.
    - Las reglas de hojas del 22-dic ([`plan-reglas-hojas.md`](plan-reglas-hojas.md)) ya están: mínimo por modalidad, volqueta anual, precio de cada gestión, feriados, ajuste de caja en un paso y dos firmas. **Antes de cobrar el 28-dic** hay que cargar el tarifario cerrado del 22-dic ([`respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md), SIS-185) con fecha 1-ene-2026 y los feriados. Falta el pago adelantado del mes para camionetas (PR chico). Dos consultas abiertas en SIS-175: si las atrasadas compradas al final cuentan para la regla de 12 y qué debe un vehículo nuevo a mitad de año.
    - Siguen [`plan-cajas-por-responsable.md`](plan-cajas-por-responsable.md) (seis cajas y ahorro al banco a mano; después de inventario) y [`plan-deuda-hojas.md`](plan-deuda-hojas.md) (asiento de fin de año, deuda puntual por gestión y autorización para seguir comprando; antes del 31-dic).
-   - Todo lo que mandó el CEO ese día: [`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md).
+   - Todo lo que mandó el CEO ese día: [`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md), con la boleta de pago, el finiquito y la impresora térmica al final.
 2. **Seis cajas** (SIS-177), con el depósito a mano del ahorro; después **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147).
 3. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El profesional externo del lineamiento V1.1 es QUIVO, el mismo superadministrador (CTO, 22-dic).
 
@@ -40,7 +40,8 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 
 - **Hecho:** `pnpm cargar:configuracion [--aplicar]` con los datos en [`entrega/configuracion/`](entrega/configuracion/README.md): plan de cuentas, gestiones, fondos, series, cajas, feriados, conceptos con reglas y precios, traspaso, deudas y artículos. Se puede repetir. Se activó `1110303` en el plan modelo.
 - **Falta, de terceros:** las filas «por validar» (la columna `falta` dice qué responder): precios sin definir, líneas, nombre y número de los dos bancos, cajas por responsable y los adhesivos y llantas. El 26 se decide qué precios entran como importe libre (columna `si_no_responde`; el programa no la aplica).
-- **Falta, nuestro:** PR y revisión (toca dinero: `/code-review high`, `ponytail-review`, `security-review` y un Opus). Correrlo en producción el 26 o 27, con respaldo antes. Al entrar las seis cajas, quitar el `shortcut:` de una caja por tipo. Los gastos de neumáticos o materiales para uso propio no tienen concepto.
+- **Falta, nuestro:** correrlo en producción el 26 o 27, con respaldo antes y **después de unir las seis cajas**: esa rama agrega cuentas al plan modelo, y con el plan ya activo el programa no las crea, se detiene. Al entrar las seis cajas, quitar el `shortcut:` de una caja por tipo. La reposición (10016) entra solo para Contabilidad: el CEO quiere que la cobre la auxiliar con importe variable y la base aún no lo admite (`concepto_aux_solo_venta`).
+- **Revisado:** `/code-review high` y un Opus con contexto limpio el 23-dic; hallazgos aplicados. No verificado: corrida en producción, pantallas y archivos guardados desde Excel real. Los gastos de neumáticos o materiales para uso propio no tienen concepto.
 
 ### Después, en el orden del plan
 
