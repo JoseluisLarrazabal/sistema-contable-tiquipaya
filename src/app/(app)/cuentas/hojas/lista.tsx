@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icono } from "@/components/icono";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
@@ -13,7 +13,7 @@ type Fila = {
   deuda?: { codigo: string; saldo: number }; cuota_pagada?: boolean; pro_pagado?: boolean; multas?: number;
   corrige?: string | null; desde?: string; hasta?: string; // corrección de una deuda anulada: su propio rango de fecha
 };
-export type Propuestas = { gestion: number | null; gestiones: number[]; fin?: string; fecha_sugerida?: string; motivo?: string | null; filas: Fila[]; total: number };
+export type Propuestas = { gestion: number | null; gestiones: number[]; fin?: string; fecha_sugerida?: string; hasta?: string; motivo?: string | null; filas: Fila[]; total: number };
 
 const bs = (v: number) => formatearBs(aCentavos(Number(v)));
 const TANDA = 20; // cada tanda es un viaje al servidor: el avance se ve sin esperar a la lista entera
@@ -42,7 +42,8 @@ export function Lista({ datos, registra }: { datos: Propuestas; registra: boolea
   const total = elegidas.reduce((s, f) => s + aCentavos(Number(f.importe)), 0);
   // La fecha tiene que servir para todas las elegidas.
   const desde = elegidas.reduce((m, f) => (f.desde && f.desde > m ? f.desde : m), datos.fin ?? "");
-  const fuera = !fecha || fecha < desde || fecha > (datos.fecha_sugerida ?? "");
+  const hasta = datos.hasta ?? datos.fecha_sugerida ?? "";
+  const fuera = !fecha || fecha < desde || fecha > hasta;
   const hechas = Object.values(resultados).filter((r) => r.ok).length;
   const conError = Object.values(resultados).length - hechas;
 
@@ -52,6 +53,12 @@ export function Lista({ datos, registra }: { datos: Propuestas; registra: boolea
     window.addEventListener("beforeunload", f);
     return () => window.removeEventListener("beforeunload", f);
   }, [enviando]);
+
+  // Next conserva el estado al salir de la página: sin esto, una deuda anulada después seguiría saliendo «Registrada» al volver.
+  useLayoutEffect(() => {
+    const c = claves.current;
+    return () => { setResultados({}); setSacados(new Set()); setConfirmando(false); c.clear(); };
+  }, []);
 
   function marcar(id: string, si: boolean) {
     setConfirmando(false);
@@ -137,7 +144,7 @@ export function Lista({ datos, registra }: { datos: Propuestas; registra: boolea
         <div className="caja">
           <div className="lib-form">
             <div className="field"><label htmlFor={idFecha}>Fecha del asiento</label>
-              <input id={idFecha} type="date" className="input" value={fecha} min={desde} max={datos.fecha_sugerida} disabled={enviando}
+              <input id={idFecha} type="date" className="input" value={fecha} min={desde} max={hasta} disabled={enviando}
                 aria-describedby={elegidas.length > 0 && fuera ? `${idFecha}-r` : undefined}
                 onChange={(e) => { setFecha(e.target.value); setConfirmando(false); }} />
             </div>
@@ -145,7 +152,7 @@ export function Lista({ datos, registra }: { datos: Propuestas; registra: boolea
               {enviando ? <><Icono nombre="loader-circle" className="spin" />Registrando…</> : `Registrar ${elegidas.length === 1 ? "1 deuda" : `${elegidas.length} deudas`}`}
             </button>
           </div>
-          {elegidas.length > 0 && fuera && <p className="hint" id={`${idFecha}-r`}>La fecha va del {formatearFecha(desde)} al {formatearFecha(datos.fecha_sugerida!)}.</p>}
+          {elegidas.length > 0 && fuera && <p className="hint" id={`${idFecha}-r`}>La fecha va del {formatearFecha(desde)} al {formatearFecha(hasta)}.</p>}
           {confirmando && (
             <div className="warn" role="alert">
               <Icono nombre="triangle-alert" />

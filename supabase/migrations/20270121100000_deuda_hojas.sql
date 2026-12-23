@@ -24,8 +24,8 @@ create table app.deuda_hojas (
 );
 create unique index deuda_hojas_vigente on app.deuda_hojas (org_id, vehiculo_id, gestion) where anulado_at is null;
 
--- Quita solo el bloqueo de venta por gestiones anteriores. anulado_* es el retiro. persona_id: el titular que la recibió; si el
--- vehículo cambia de titular deja de contar.
+-- Quita solo el bloqueo de venta por gestiones anteriores. anulado_* es el retiro o el fin de la titularidad de persona_id, el titular
+-- que la recibió (app.autorizacion_cerrar).
 create table app.autorizacion_hojas (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
@@ -71,17 +71,24 @@ create function app.cuenta_deuda_hojas(p_uso text) returns text
 language sql immutable set search_path = ''
 as $$ select case p_uso when 'frecuencia_anual' then '1120104' else '1120103' end $$;
 
-create function app.autorizacion_vigente(p_org uuid, p_vehiculo uuid) returns setof app.autorizacion_hojas
-language sql stable set search_path = ''
+-- La autorización es del titular: se cierra al terminar su titularidad (transferencia o baja) o al corregir la persona, y no revive si
+-- el vehículo vuelve a la misma. Las funciones que la cambian ya bloquearon el vehículo.
+create function app.autorizacion_cerrar() returns trigger
+language plpgsql security definer set search_path = ''
 as $$
-  select a.* from app.autorizacion_hojas a
-  join app.titularidad t on t.org_id = a.org_id and t.vehiculo_id = a.vehiculo_id and t.persona_id = a.persona_id and t.vigente_hasta is null
-  where a.org_id = p_org and a.vehiculo_id = p_vehiculo and a.anulado_at is null
-$$;
+begin
+  update app.autorizacion_hojas set anulado_por = auth.uid(), anulado_at = now(), anulado_motivo = 'terminó la titularidad: cambio de titular o baja'
+  where org_id = new.org_id and vehiculo_id = new.vehiculo_id and anulado_at is null;
+  return null;
+end $$;
+create trigger autorizacion_cerrar after update on app.titularidad for each row
+  when (old.vigente_hasta is null and (new.vigente_hasta is not null or new.persona_id <> old.persona_id))
+  execute function app.autorizacion_cerrar();
+alter table app.titularidad enable always trigger autorizacion_cerrar;
 
 create function app.hojas_autorizado(p_org uuid, p_vehiculo uuid) returns boolean
 language sql stable set search_path = ''
-as $$ select exists (select 1 from app.autorizacion_vigente(p_org, p_vehiculo)) $$;
+as $$ select exists (select 1 from app.autorizacion_hojas a where a.org_id = p_org and a.vehiculo_id = p_vehiculo and a.anulado_at is null) $$;
 
 -- ¿Hay que mirar las gestiones anteriores antes de vender en p_gestion? Sin semanas pagadas en ella, como siempre. Si el vehículo
 -- tuvo alguna autorización, aunque ya las tenga: con ella pudo comprar debiendo, y retirarla tiene que volver a bloquear.
@@ -92,17 +99,20 @@ as $$
       or not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion)
 $$;
 
--- ¿La primera compra posterior a p_gestion se hizo habiendo ya una autorización (vigente o retirada)? Entonces anular lo anterior
--- no abre nada que no estuviera abierto.
+-- ¿La primera compra posterior a p_gestion se hizo con una autorización vigente en ese momento? Entonces anular lo anterior no abre
+-- nada que no estuviera abierto.
 create function app.hojas_compra_autorizada(p_org uuid, p_vehiculo uuid, p_gestion int) returns boolean
 language sql stable set search_path = ''
 as $$
-  select exists (select 1 from app.autorizacion_hojas a where a.org_id = p_org and a.vehiculo_id = p_vehiculo and a.created_at <= (
-    select min(o.created_at) from app.operacion o where o.org_id = p_org and o.id in (
-      select h.operacion_id from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion > p_gestion
-      union all
-      select c.operacion_id from app.kardex_cobro c where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion > p_gestion
-        and c.tipo = 'frecuencia_anual' and c.anulada_por is null)))
+  select exists (
+    select 1 from (
+      select min(o.created_at) as en from app.operacion o where o.org_id = p_org and o.id in (
+        select h.operacion_id from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion > p_gestion
+        union all
+        select c.operacion_id from app.kardex_cobro c where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion > p_gestion
+          and c.tipo = 'frecuencia_anual' and c.anulada_por is null)) compra
+    join app.autorizacion_hojas a on a.org_id = p_org and a.vehiculo_id = p_vehiculo
+      and a.created_at <= compra.en and (a.anulado_at is null or a.anulado_at >= compra.en))
 $$;
 
 -- Fecha de la última reversa de un reconocimiento de ese vehículo y gestión (null: nunca se anuló). El nuevo se fecha desde ahí:
@@ -226,7 +236,8 @@ begin
   -- Las claves de deuda y autorización solo salen cuando aplican.
   v_res := v_res || coalesce((
     select jsonb_build_object('autorizacion', jsonb_build_object('motivo', a.motivo, 'desde', a.created_at,
-      'gestion', (select min(s.gestion) from app.semanas_cobrables(p_org, app.hoy(p_org)) s))) from app.autorizacion_vigente(p_org, p_vehiculo) a), '{}'::jsonb);
+      'gestion', (select min(s.gestion) from app.semanas_cobrables(p_org, app.hoy(p_org)) s))) from app.autorizacion_hojas a
+    where a.org_id = p_org and a.vehiculo_id = p_vehiculo and a.anulado_at is null), '{}'::jsonb);
   if v_res ? 'nivelacion' then
     v_motivo := app.deuda_hojas_motivo(p_org, p_vehiculo, (v_res -> 'nivelacion' ->> 'gestion')::int, (v_res -> 'nivelacion' ->> 'total')::numeric);
     if v_motivo is not null then
@@ -489,7 +500,7 @@ end $$;
 create trigger deuda_hojas_previas before insert or update on app.hoja_previa for each row execute function app.deuda_hojas_previas();
 
 revoke execute on function app.cuenta_deuda_hojas(text), app.hojas_autorizado(uuid, uuid), app.deuda_hojas_saldo(uuid, uuid),
-  app.autorizacion_vigente(uuid, uuid), app.hojas_revisar_anteriores(uuid, uuid, int), app.hojas_compra_autorizada(uuid, uuid, int),
+  app.autorizacion_cerrar(), app.hojas_revisar_anteriores(uuid, uuid, int), app.hojas_compra_autorizada(uuid, uuid, int),
   app.deuda_hojas_corrige(uuid, uuid, int),
   app.deuda_hojas_pagada(uuid, uuid, int, date), app.deuda_hojas_motivo(uuid, uuid, int, numeric), app.deuda_hojas_cobrar(uuid, uuid, int, numeric, int),
   app.cobro_vehiculo_deudas(uuid, uuid, jsonb), app.reparto_precio(uuid, text, text, uuid, app.regla_linea, numeric, numeric, date, date),
@@ -741,9 +752,6 @@ begin
     raise exception 'antes de autorizar, carga cuántas % el vehículo en %: después de comprar ya no se pueden cargar',
       case app.cobra_modalidad(v_veh.modalidad) when 'hoja' then 'hojas compró' else 'semanas pagó' end, v_g using errcode = 'P0001';
   end if;
-  -- La de un titular anterior ya no cuenta: se cierra para dar la nueva.
-  update app.autorizacion_hojas set anulado_por = auth.uid(), anulado_at = now(), anulado_motivo = 'cambió el titular del vehículo'
-  where org_id = v_org and vehiculo_id = p_vehiculo and anulado_at is null;
   insert into app.autorizacion_hojas (org_id, vehiculo_id, persona_id, motivo) values (v_org, p_vehiculo, v_pers, v_motivo);
 end $$;
 

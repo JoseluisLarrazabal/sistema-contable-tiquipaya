@@ -1,7 +1,7 @@
 -- Deuda de hojas reconocida y autorización para seguir comprando (KAR-08, docs/plan-deuda-hojas.md).
 -- Gestión 2026: del 29-dic-2025 al 27-dic-2026. Hoy es el 1-jun-2027 (semana 23 de 2027).
 begin;
-select plan(111);
+select plan(115);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -309,7 +309,7 @@ select is(pg_temp.haber('41') + pg_temp.haber('42'), (select h41 + h42 from ingr
 select pg_temp.con();
 insert into ids select 'ana', public.guardar_persona(null, 'S-002', 'Ana Flores', '7654321', 'natural');
 select pg_temp.veh(x.k, 'hoja_ruta', x.placa, x.p) from (values ('t1', '4001TTT', 30), ('t2', '4002TTT', 30), ('t3', '4003TTT', 30),
-  ('t4', '4004TTT', 30), ('t6', '4006TTT', 30), ('t8', '4008TTT', 40), ('t9', '4009TTT', 40)) x (k, placa, p);
+  ('t4', '4004TTT', 30), ('t6', '4006TTT', 30), ('t5', '4005TTT', 30), ('t7', '4007TTT', 30), ('t10', '4010TTT', 30), ('t11', '4011TTT', 30), ('t8', '4008TTT', 40), ('t9', '4009TTT', 40)) x (k, placa, p);
 select pg_temp.flush();
 select pg_temp.reconocer('r-t1', 't1', 1760, '2026-12-31');
 select public.autorizar_compra_hojas(pg_temp.v('t2'), 'acuerdo con el titular');
@@ -323,7 +323,17 @@ select matches(pg_temp.hoja(21, 't2'), '^P0001: al vehículo .* le faltan', 'el 
 select pg_temp.con();
 select lives_ok($$select public.autorizar_compra_hojas(pg_temp.v('t2'), 'acuerdo con la nueva titular')$$, 'y puede pedir la suya');
 select is((select string_agg(concat_ws(' ', persona_id = pg_temp.v('ana'), coalesce(anulado_motivo, 'vigente')), ' | ' order by anulado_at nulls last)
-  from app.autorizacion_hojas where vehiculo_id = pg_temp.v('t2')), 'f cambió el titular del vehículo | t vigente', 'la vieja queda cerrada');
+  from app.autorizacion_hojas where vehiculo_id = pg_temp.v('t2')), 'f terminó la titularidad: cambio de titular o baja | t vigente', 'la vieja quedó cerrada con el cambio');
+-- No revive si el vehículo vuelve al mismo titular, ni tras una baja, ni al corregir el titular.
+select public.autorizar_compra_hojas(pg_temp.v(k), 'acuerdo de pago') from unnest(array['t5', 't7', 't10']) k;
+select public.transferir_vehiculo(pg_temp.v('t5'), pg_temp.v('ana'), '2027-05-01', 'venta'), public.transferir_vehiculo(pg_temp.v('t5'), pg_temp.v('juan'), '2027-05-20', 'se deshizo la venta');
+select public.dar_baja_vehiculo(pg_temp.v('t7'), '2027-05-01', 'baja');
+select public.reactivar_vehiculo(pg_temp.v('t7'), '4007TTT', pg_temp.v('juan'), '2027-05-20', 'vuelve');
+select public.corregir_titular(pg_temp.v('t10'), pg_temp.v('ana'), null, 'estaba mal'), public.corregir_titular(pg_temp.v('t10'), pg_temp.v('juan'), null, 'estaba bien');
+select is((select count(*)::int from app.autorizacion_hojas where vehiculo_id in (pg_temp.v('t5'), pg_temp.v('t7'), pg_temp.v('t10')) and anulado_at is null), 0,
+  'terminada la titularidad, la autorización no revive');
+select matches(pg_temp.err($$select public.cobrar_hojas(pg_temp.k(28), pg_temp.v('t5'), array['2027-05-31']::date[], null, 90)$$), '^P0001: al vehículo .* le faltan',
+  'aunque vuelva al mismo titular, no compra debiendo');
 
 -- ============================================================ retirar después de comprar, y anular
 select public.autorizar_compra_hojas(pg_temp.v(k), 'acuerdo de pago') from unnest(array['t3', 't4']) k;
@@ -335,9 +345,15 @@ select public.nivelar_hojas(pg_temp.k(25), pg_temp.v('t6'), 2026, 1760);
 select is(pg_temp.hoja(26, 't6'), 'ok', 'al día, compra');
 select pg_temp.con();
 select public.autorizar_compra_hojas(pg_temp.v('t6'), 'dada después de comprar');
+-- t11 la tuvo, se la retiraron, y recién entonces niveló y compró.
+select public.autorizar_compra_hojas(pg_temp.v('t11'), 'acuerdo de pago');
+select public.retirar_autorizacion_hojas(pg_temp.v('t11'), 'no cumplió');
+select public.nivelar_hojas(pg_temp.k(32), pg_temp.v('t11'), 2026, 1760);
+select is(pg_temp.hoja(33, 't11'), 'ok', 'retirada y al día, compra');
 select public.retirar_autorizacion_hojas(pg_temp.v(k), 'no cumplió') from unnest(array['t3', 't4', 't6']) k;
 alter table app.autorizacion_hojas disable trigger inmutable;
 update app.autorizacion_hojas set created_at = created_at + interval '1 day' where vehiculo_id = pg_temp.v('t6');
+update app.autorizacion_hojas set created_at = created_at - interval '2 days', anulado_at = anulado_at - interval '1 day' where vehiculo_id = pg_temp.v('t11');
 alter table app.autorizacion_hojas enable always trigger inmutable;
 select pg_temp.aux();
 select matches(pg_temp.err($$select public.cobrar_hojas(pg_temp.k(27), pg_temp.v('t3'), array['2027-06-07']::date[], null, 90)$$),
@@ -349,6 +365,8 @@ select lives_ok($$select public.anular_recibos(array[(select o.id from app.opera
   'se compró con autorización: la nivelación se anula igual');
 select matches(pg_temp.err($$select public.anular_recibos(array[(select o.id from app.operacion o where o.grupo_id = pg_temp.k(25))], 'cobrado por error')$$),
   '^P0001: no se puede anular: a la gestión 2026', 'si compró antes de tener autorización, no');
+select matches(pg_temp.err($$select public.anular_recibos(array[(select o.id from app.operacion o where o.grupo_id = pg_temp.k(32))], 'cobrado por error')$$),
+  '^P0001: no se puede anular: a la gestión 2026', 'ni si compró después de que se la retiraran');
 
 -- ============================================================ autorizar sin saber cuánto compró
 select pg_temp.con();

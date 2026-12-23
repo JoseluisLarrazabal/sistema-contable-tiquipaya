@@ -71,12 +71,12 @@ Decisiones tomadas al construir:
 - Una deuda que se termina de pagar después de la fecha límite del Canastón cuenta como tarde, igual que una nivelación de ventanilla.
 - Con autorización, la ventanilla de la volqueta ofrece la gestión en curso y deja volver a la más antigua.
 - La volqueta autorizada paga la gestión en curso sin las anteriores; las anteriores siguen en orden entre ellas.
-- **Volver a registrar una deuda anulada** va con fecha desde el día de la anulación hasta hoy, en una lista aparte («Correcciones de deudas anuladas»). La anulación ya descontó el ingreso en su fecha; con la del 31-dic, el del año anterior quedaría contado dos veces.
-- **La autorización es del titular.** Si el vehículo cambia de titular deja de contar y el nuevo pide la suya.
+- **Volver a registrar una deuda anulada** va con fecha desde el día de la anulación hasta hoy, en una lista aparte («Correcciones de deudas anuladas»). La anulación ya descontó el ingreso en su fecha; con una fecha anterior, ese ingreso quedaría contado dos veces. Si se anuló el año pasado, la pantalla propone el 31-dic de ese año, para que el ingreso no caiga en el nuevo.
+- **La autorización es del titular.** Se cierra sola cuando termina la titularidad (transferencia, corrección del titular o baja) y no revive si el vehículo vuelve a la misma persona.
 - **Retirar la autorización vuelve a bloquear**, aunque ya haya comprado semanas de la gestión en curso.
 - No se autoriza un vehículo con una gestión anterior sin datos: después de comprar ya no se pueden cargar.
-- Una nivelación se puede anular aunque haya compras posteriores si la primera de ellas se hizo con autorización; si no, no.
-- Canastón: una deuda condonada cuenta siempre como regularizada tarde. Si se pagó en Cuentas con otra modalidad, el vehículo sale «por revisar».
+- Una nivelación se puede anular aunque haya compras posteriores si la primera de ellas se hizo con una autorización vigente ese día; si no, no.
+- Canastón: una deuda condonada cuenta siempre como regularizada tarde, aunque se haya condonado solo una parte. Si se pagó en Cuentas con otra modalidad, el vehículo sale «por revisar».
 - Las rutas de Cuentas (cobrar, condonar, anular) bloquean el vehículo antes que la deuda, igual que la ventanilla: dos personas no la cobran a la vez ni se traban entre sí.
 
 Límites:
@@ -90,4 +90,4 @@ Límites:
 - En el reporte de ingresos, el cobro en ventanilla de una deuda reconocida figura como «deudas», no como servicio.
 - Multas, cuota y Pro-Canastón son solo informativos (punto 7, que reemplaza la decisión 9).
 
-Verificado (23-dic): 6226 pruebas de base, 374 unitarias, concurrencia propia y de cobro, frecuencias, obligaciones y Canastón, lint, tipos y build. Doce mutaciones de las reglas nuevas, todas detectadas. Con 610 vehículos la lista tarda 1,3 s y el Canastón 1,2 s. En el navegador (1366 y 390 px): 36 deudas en dos tandas con una rechazada por cambio de importe y reintentada, una corrección, retiro de autorización y el rol que solo mira. No verificado: lector de pantalla.
+Verificado (23-dic): 6230 pruebas de base, 374 unitarias, concurrencia propia y de cobro, frecuencias, obligaciones y Canastón, lint, tipos y build. Doce mutaciones de las reglas nuevas, todas detectadas. Con 610 vehículos la lista tarda 1,3 s y el Canastón 1,2 s. En el navegador (1366 y 390 px): 36 deudas en dos tandas con una rechazada por cambio de importe y reintentada, una corrección, retiro de autorización y el rol que solo mira. No verificado: lector de pantalla.

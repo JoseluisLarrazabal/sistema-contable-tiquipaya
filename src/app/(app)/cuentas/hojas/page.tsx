@@ -34,6 +34,10 @@ async function Deudas({ searchParams }: { searchParams: PageProps<"/cuentas/hoja
   // Volver a registrar una deuda anulada va con otras fechas: se envía aparte.
   const primeras = d?.filas.filter((f) => !f.corrige) ?? [];
   const correcciones = d?.filas.filter((f) => f.corrige) ?? [];
+  // Si la anulación fue el año pasado, se propone el 31-dic de ese año: con la fecha de hoy el ingreso caería en el año nuevo.
+  const hasta = correcciones.find((f) => f.hasta)?.hasta ?? d?.fecha_sugerida;
+  const ultima = correcciones.reduce((m, f) => (f.desde && f.desde > m ? f.desde : m), "");
+  const finAnio = `${ultima.slice(0, 4)}-12-31`;
 
   return (
     <section className="view soc" aria-labelledby="hj-t">
@@ -65,7 +69,7 @@ async function Deudas({ searchParams }: { searchParams: PageProps<"/cuentas/hoja
                 <>
                   <h2 className="sec">Correcciones de deudas anuladas</h2>
                   <p className="hint">Ya se registraron y se anularon. La nueva se fecha desde el día de la anulación hasta hoy, para no contar dos veces el ingreso del año anterior.</p>
-                  <Lista key={`c${d.gestion}`} datos={{ ...d, filas: correcciones, fecha_sugerida: correcciones.find((f) => f.hasta)?.hasta ?? d.fecha_sugerida }} registra={ctx.rol === "CON"} />
+                  <Lista key={`c${d.gestion}`} datos={{ ...d, filas: correcciones, hasta, fecha_sugerida: ultima && hasta && finAnio < hasta ? finAnio : hasta }} registra={ctx.rol === "CON"} />
                 </>
               )}
             </>
