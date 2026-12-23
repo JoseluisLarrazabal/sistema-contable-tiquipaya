@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 22-dic-2026 |
 | Origen | CEO, 22-dic, puntos 3b y 8 ([`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md)) |
-| Rama | Por abrir, después de `feat/reglas-hojas` |
+| Rama | `feat/deuda-hojas`, migración `20270121100000_deuda_hojas.sql`, prueba `142_deuda_hojas` |
 | Límite | El asiento de 2026 se registra el 31-dic |
 
 ## Idea
@@ -37,3 +37,14 @@ Mientras esto no esté, una multa se registra como «Deuda reconocida». La nive
 ## Confirmado por la contadora (22-dic)
 
 El asiento de fin de año incluye también a quienes dejaron de trabajar y a quienes todavía están en plazo para nivelar.
+
+## Cómo se construye (23-dic, dirección técnica)
+
+1. **Una función reconoce una gestión de un vehículo** (`reconocer_deuda_hojas`, solo CON): crea la deuda por cobrar en la cuenta de nivelaciones por cobrar (`1120103`), a nombre del titular, por lo que falta según `app.faltante_hojas` y al precio de esa gestión. El Haber son las cuentas y el reparto por fondo que usaría hoy la nivelación. Vale para nivelación de semanas y para la frecuencia anual de la volqueta.
+2. **Enlace propio** `app.deuda_hojas` (vehículo, gestión, obligación, cantidad): una vigente por vehículo y gestión. Anular el asiento de la deuda libera la gestión.
+3. **Fin de año:** `deudas_hojas_propuestas(gestión)` lista lo que falta con su importe, y marca lo que no se puede reconocer y por qué. La pantalla registra en tandas, con una clave por vehículo; repetir no duplica. Solo gestiones **terminadas**. Fecha del asiento: la elige la contadora, dentro de la gestión contable en que termina (31-dic por defecto) y en un periodo abierto.
+4. **Cobro en ventanilla** de una gestión reconocida: sigue siendo la nivelación (o la anual) de siempre, con su recibo y su kardex, pero su asiento abona la cuenta por cobrar y la deuda queda saldada. No toca el ingreso. Anular el recibo devuelve la deuda.
+5. **Pagos parciales:** solo Contabilidad, en Cuentas. Con un pago parcial, la ventanilla ya no nivela esa gestión y lo dice. Al llegar el saldo a cero, la gestión cuenta como nivelada (kardex, Canastón y bloqueo de venta). Una condonación también la deja al día; una anulación la vuelve a dejar pendiente.
+6. **Seguir comprando** (`autorizar_compra_hojas`, `retirar_autorizacion_hojas`, solo CON): por vehículo, con motivo. Mientras esté vigente, las gestiones anteriores sin pagar no bloquean la venta. No cambia lo que se debe ni habilita el Canastón.
+7. **Multas, cuota y Pro-Canastón no entran en esta deuda.** Las multas ya son deudas aparte; la cuota y el Pro-Canastón se cobran por su concepto (`plan-canaston.md`). La lista las muestra solo como información.
+8. Sin comprobante impreso.
