@@ -5,7 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { avisoComprometido, avisoPosterior, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { avisoPosterior, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
 import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
@@ -102,7 +102,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
             </details>}
           </>
         ) : e.fechas.length === 0 ? (
-          <p className="hint">No hay ningún día por precerrar: hoy ya está cerrado.</p>
+          <p className="hint">{sinDiaPorPrecerrar(e)}</p>
         ) : soloLectura ? <p className="hint">No hay ningún día en precierre.</p> : (
           <form className="frm" onSubmit={(x) => { x.preventDefault(); setConfirmaPre(dia); }}>
             <p className="hint">Desde el precierre no entran operaciones con esa fecha ni anteriores. Después se cuentan las cajas y se cierra.</p>
@@ -142,7 +142,6 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
                       : <dd className={centavos(c.diferencia ?? 0) === 0 ? undefined : "dif-mal"}>{textoDiferencia(centavos(c.diferencia ?? 0), c.moneda)}</dd>}</>}
                   <dt>Pasa a</dt><dd className="cie-banco">{c.destino_nombre ?? "Se queda en la caja"}</dd>
                 </dl>
-                {p && paso !== "listo" && avisoComprometido(c.comprometido, c.moneda) && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoComprometido(c.comprometido, c.moneda)}</span></p>}
                 {p && paso !== "listo" && avisoPosterior(c.posterior, c.moneda, p.fecha) && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(c.posterior, c.moneda, p.fecha)}</span></p>}
                 {p && <p className={`cie-paso${paso === "listo" ? " okmsg" : ""}`}><Icono nombre={paso === "listo" ? "check" : "circle-alert"} />{PASO[paso]}</p>}
                 {!soloLectura && p && paso !== "listo" && <Link href={`/caja/arqueo?caja=${c.caja_id}`} className="btn">{paso === "sin_cerrar" ? "Cerrar arqueo" : "Contar"}<span className="sr"> de {c.nombre}</span></Link>}

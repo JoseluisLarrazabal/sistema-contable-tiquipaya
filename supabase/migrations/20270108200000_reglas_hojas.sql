@@ -2835,19 +2835,6 @@ as $$
   order by n limit 1
 $$;
 
--- Última versión de estas tres: 20270106100000_cierre_dia.sql (cierre_configuracion, en 20270108100100_roles.sql).
-create or replace function public.guardar_fecha_pase(p_salta_domingo boolean) returns void
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_org uuid := app.org_actual();
-begin
-  perform app.exigir_rol('ADM', 'CON');
-  perform app.bloquear_cierre(v_org); -- no cambia la fecha a mitad de un cierre
-  insert into app.cierre_config (org_id, pase_salta_domingo) values (v_org, coalesce(p_salta_domingo, true))
-  on conflict (org_id) do update set pase_salta_domingo = excluded.pase_salta_domingo;
-end $$;
-
 -- Se parcha el texto vigente: la migración de roles le cambió quién puede leerla.
 do $$
 declare
@@ -2859,63 +2846,6 @@ begin
   end if;
   execute replace(v_def, v_viejo, 'where x.org_id = v_org), true));');
 end $$;
-
-drop function app.cierre_cajas(uuid, date, uuid);
-create function app.cierre_cajas(p_org uuid, p_fecha date, p_precierre uuid)
-returns table (caja_id uuid, codigo text, nombre text, moneda text, saldo numeric, requerida boolean, conteo_id uuid, contado numeric,
-               diferencia numeric, sirve boolean, cerrado boolean, destino_id uuid, destino_codigo text, destino_nombre text, importe numeric, posterior numeric,
-               comprometido numeric)
-language sql stable security definer set search_path = ''
-as $$
-  with previo as (
-    select max(p.fecha) as fecha from app.precierre p
-    join app.precierre_fin f on f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'cierre'
-    where p.org_id = p_org and p.fecha < p_fecha
-  )
-  select k.id, k.codigo, k.nombre, k.moneda, s.saldo,
-         s.saldo <> 0 or exists (select 1 from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
-             where m.org_id = p_org and m.caja_id = k.id and m.fecha <= p_fecha and m.fecha > coalesce(previo.fecha, '-infinity')
-               and o.origen is distinct from 'cierre_pase'),
-         c.id, c.contado, c.diferencia,
-         c.precierre_id is not distinct from p_precierre and c.id is not null and p_precierre is not null,
-         a.id is not null,
-         b.id, b.codigo, b.nombre,
-         -- Lo contado, sin pasar del saldo según libros HASTA D (puntos 17 y 26).
-         case when b.id is not null and c.precierre_id = p_precierre and a.id is not null then greatest(least(c.contado, s.saldo) - t.comprometido, 0) else 0 end,
-         -- Lo que entró o salió con fecha posterior a D: está en la caja física y no en el saldo de D.
-         (select coalesce(sum(m.delta), 0) from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
-          left join app.operacion r on r.org_id = o.org_id and r.id = o.revierte_a
-          where m.org_id = p_org and m.caja_id = k.id and m.fecha > p_fecha and coalesce(r.origen, o.origen) is distinct from 'cierre_pase'),
-         t.comprometido
-  from app.caja k
-  cross join previo
-  cross join lateral (select coalesce(sum(m.delta), 0) as saldo from app.caja_movimiento m
-                      where m.org_id = p_org and m.caja_id = k.id and m.fecha <= p_fecha) s
-  -- Pases de cierres anteriores con fecha posterior a D: ese dinero sigue en la caja y en su saldo, pero ya no se vuelve a pasar.
-  cross join lateral (select greatest(-coalesce(sum(m.delta), 0), 0) as comprometido from app.caja_movimiento m
-                      join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
-                      left join app.operacion r on r.org_id = o.org_id and r.id = o.revierte_a
-                      where m.org_id = p_org and m.caja_id = k.id and m.fecha > p_fecha and coalesce(r.origen, o.origen) = 'cierre_pase') t
-  left join lateral (select x.* from app.arqueo_conteo x where x.org_id = p_org and x.caja_id = k.id order by x.n desc limit 1) c on true
-  left join app.arqueo a on a.org_id = p_org and a.conteo_id = c.id
-  left join app.caja b on b.org_id = p_org and b.id = k.destino_id
-  where k.org_id = p_org and k.tipo <> 'banco'
-$$;
-revoke execute on function app.cierre_cajas(uuid, date, uuid) from public, anon, authenticated;
-
-create or replace function app.fechas_precierre(p_org uuid) returns date[]
-language sql stable security definer set search_path = ''
-as $$
-  with x as (
-    select app.hoy(p_org) as hoy,
-      (select max(o.fecha) from app.operacion o where o.org_id = p_org and o.origen is distinct from 'cierre_pase') as ultima,
-      (select b.fecha from app.barrera_cierre(p_org) b) as cerrada
-  )
-  select coalesce(array_agg(f order by f desc), '{}') from x,
-    lateral (select x.hoy as f union select x.ultima where x.ultima < x.hoy) d
-  -- Un pase ya fechado para después (el lunes, por un cierre de viernes) no impide cerrar el sábado: cierre_cajas lo descuenta.
-  where (x.cerrada is null or f > x.cerrada)
-$$;
 
 -- p_feriados: [{fecha, nombre}]. Si la fecha ya está, cambia el nombre.
 -- Un pase ya hecho no se recalcula solo: si el calendario nuevo le daría otra fecha, se avisa.

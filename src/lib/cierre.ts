@@ -5,11 +5,11 @@ import { montoMoneda } from "./arqueo.ts";
 export type CajaCierre = {
   caja_id: string; codigo: string; nombre: string; moneda: "BOB" | "USD"; saldo: number | string; requerida: boolean;
   conteo_id: string | null; contado: number | string | null; diferencia: number | string | null; sirve: boolean; cerrado: boolean;
-  destino_id: string | null; destino_nombre: string | null; importe: number | string; posterior: number | string; comprometido: number | string;
+  destino_id: string | null; destino_nombre: string | null; importe: number | string; posterior: number | string;
 };
 export type DiferenciaCierre = {
   conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null;
-  ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null } | null;
+  ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null; es_mio: boolean } | null;
 };
 export type EstadoCierre = {
   hoy: string; dia: string; manana: string;
@@ -33,6 +33,13 @@ export const tarjetaAjustada = (c: CajaCierre, diferencias: Pick<DiferenciaCierr
   centavos(c.diferencia ?? 0) === 0 || centavos(c.contado ?? 0) !== centavos(c.saldo) ? null
     : diferencias.some((d) => d.caja_id === c.caja_id) ? "Sin regularizar" : "Regularizado";
 
+// Sin días por precerrar. Lo del lunes solo vale si el cierre fue antes de hoy (un sábado, visto el domingo): el pase de
+// un cierre hecho hoy también lleva fecha posterior.
+export const sinDiaPorPrecerrar = (e: Pick<EstadoCierre, "hoy" | "ultimo_cierre">) =>
+  e.ultimo_cierre && e.ultimo_cierre.fecha < e.hoy && e.ultimo_cierre.pases.some((x) => x.fecha > e.hoy)
+    ? "No hay ningún día por precerrar: el pase del último cierre lleva fecha del lunes, y lo de hoy entra en el cierre del lunes."
+    : "No hay ningún día por precerrar: hoy ya está cerrado.";
+
 // Lo que impide cerrar, en palabras.
 export const pendientesDeCierre = (cajas: CajaCierre[]) =>
   cajas.filter((c) => c.requerida && pasoCaja(c) !== "listo")
@@ -49,12 +56,6 @@ export function avisoPosterior(posterior: number | string | null | undefined, mo
   if (c > 0) return `${montoMoneda(c, moneda)} son de operaciones posteriores al ${dma(dia)}: apártalos antes de contar.`;
   if (c < 0) return `Después del ${dma(dia)} salieron ${montoMoneda(-c, moneda)} de esta caja: el conteo va a salir corto en ese importe.`;
   return null;
-}
-
-// Dinero de un cierre anterior cuyo pase tiene fecha posterior (el viernes pasa el lunes): sigue en la caja.
-export function avisoComprometido(comprometido: number | string, moneda: "BOB" | "USD"): string | null {
-  const c = centavos(comprometido);
-  return c > 0 ? `${montoMoneda(c, moneda)} de un cierre anterior todavía no pasaron a banco y siguen en la caja: cuéntalos también. No se vuelven a pasar.` : null;
 }
 
 export function avisosDePase(cajas: CajaCierre[], manana: string): string[] {
