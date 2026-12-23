@@ -1,0 +1,113 @@
+﻿codigo;nombre;tipo;serie;quien_cobra;cuenta;fondo;precio;desde;uso;pide_persona;precio_estable;estado;falta;nota
+10000;Hoja de ruta;Ingreso con fondo propio;HR;También ventanilla;4110101;FON-ADM=57 + FON-PCA=18 + FON-PDE=3 + FON-PFE=6 + FON-FAS=6;90;2026-01-01;hoja;no;si;listo;;Bs 90 por semana (contadora 22-dic). Reparto 57/18/3/6/6 (lineamiento 22-dic). Ingreso el día de la venta (CEO 21-dic)
+10000-01;Nivelación de hojas;Ingreso;HR;También ventanilla;4110102;;;2026-01-01;;no;si;por validar;Repite a 10010 (Nivelación de hojas): confirmar que no se usa;
+10001;Frecuencia radiomóvil;Ingreso;MV;También ventanilla;4110201;FON-ADM;54;2026-01-01;frecuencia_semanal;no;si;listo;;Fondo por defecto del CEO (21-dic): la frecuencia no se reparte y va completa a Administración. Falta que la contadora lo confirme (¿Administración o Bolsa Común?)
+10002;Frecuencia camionetas;Ingreso;MV;También ventanilla;4110202;FON-ADM;70;2026-01-01;frecuencia_camioneta;no;si;listo;;Bs 70 por semana, 52 al año (contadora y CTO 22-dic). Fondo por defecto del CEO (21-dic): la frecuencia no se reparte y va completa a Administración. Falta que la contadora lo confirme (¿Administración o Bolsa Común?)
+10003;Frecuencia anual de volquetas;Ingreso;MV;También ventanilla;4110203;FON-ADM;2000;2026-01-01;frecuencia_anual;no;si;listo;;Un solo pago al año (contadora 22-dic). Fondo por defecto del CEO (21-dic): la frecuencia no se reparte y va completa a Administración. Falta que la contadora lo confirme (¿Administración o Bolsa Común?)
+10004;Cambio de nombre;Ingreso;MV;También ventanilla;4110401;;;2026-01-01;;si;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10005;Cambio de herramienta;Ingreso;MV;También ventanilla;4110402;;;2026-01-01;;no;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10006;Afiliación radiomóvil;Ingreso;MV;También ventanilla;4110301;;;2026-01-01;;si;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10007;Habilitación FAS;Ingreso;MV;También ventanilla;4110406;;;2026-01-01;;si;no;por validar;¿Es ingreso del sindicato o aporte que se devuelve? La cuenta 4110406 está inactiva en el plan. Falta precio y fondo;
+10009;Tiquete de lavadero;Ingreso;MV;También ventanilla;4130104;;;2026-01-01;;no;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10010;Nivelación de hojas;Ingreso con fondo propio;HR;También ventanilla;4110102;FON-ADM=57 + FON-PCA=18 + FON-PDE=3 + FON-PFE=6 + FON-FAS=6;90;2026-01-01;nivelacion;no;si;listo;;"Precio de la hoja de cada gestión; reparte igual que la hoja (CEO 22-dic)"
+10011;Alquiler de departamento;Ingreso;IN;Contabilidad y Administración;4130101;al registrar;libre;2026-01-01;;si;no;listo;;
+10012;Amortización de plan de pagos;Ingreso;IN;Contabilidad y Administración;1120101;;libre;2026-01-01;;si;no;por validar;No va como concepto: el plan de pagos se cobra en Cuentas por cobrar (cuenta 1120101);
+10013;Venta de línea;Ingreso;IN;Contabilidad y Administración;4110304;;;2026-01-01;;si;no;por validar;¿Precio fijo (cuánto) o importe que se escribe al cobrar? ¿Va a algún fondo? ¿Se cobra en dólares?;
+10014;Multa por inasistencia;Ingreso;IN;Contabilidad y Administración;4120201;;;2026-01-01;;si;no;por validar;Falta el importe (fijo, o se escribe al cobrar), el fondo y si la multa se anota como deuda del socio;
+10015;Garantía de departamento;Garantía;IN;Contabilidad y Administración;2140103;sin fondo;libre;2026-01-01;;si;no;listo;;Se devuelve: no es ingreso
+10016;Reposición de material;Ingreso;MV;También ventanilla;4130106;;;2026-01-01;;no;no;por validar;El CEO dice que cobra la auxiliar y que el importe es variable: el sistema no deja a la auxiliar escribir importes. ¿La cobra solo la contadora, o hay un precio por cada motivo? ¿Qué motivos? ¿Qué fondo?;
+10017;Panters, letreros y logotipos;Ingreso;MV;También ventanilla;4140101;;;2026-01-01;;no;si;por validar;Inventario: llega en otra entrega (precios por artículo, stock y costo);
+10018;Llantas;Ingreso;MV;También ventanilla;4140105;;;2026-01-01;;no;no;por validar;Inventario: llega en otra entrega (precios por artículo, stock y costo);
+10019;Cuota sindical;Ingreso;IN;Contabilidad y Administración;4120101;;60;2026-01-01;;si;si;por validar;Bs 60 al año (cerrado): ¿a qué fondo va?;
+10020;Ingreso de línea nueva;Ingreso;IN;Contabilidad y Administración;4110304;;;2026-01-01;;si;no;por validar;¿Es distinto de la venta de línea (10013)? Falta precio (o importe libre) y fondo;
+10021;Devolución de préstamo a institución;Ingreso;IN;Contabilidad y Administración;1120601;;libre;2026-01-01;;si;no;por validar;No va como concepto: es la devolución de un préstamo del sindicato y se cobra en Cuentas por cobrar;
+10023;Habilitación doble herramienta;Ingreso;MV;También ventanilla;4110403;;;2026-01-01;;no;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10024;Certificación GNV;Ingreso;MV;También ventanilla;4110405;;;2026-01-01;;no;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10025;Servicio de transporte;Ingreso;IN;Contabilidad y Administración;4130105;;;2026-01-01;;no;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10026;Caja chica;Ingreso;TR;Contabilidad y Administración;1110102;;libre;2026-01-01;;no;no;por validar;No va como concepto: es un traspaso entre cajas. La caja chica hoy no existe (CEO 22-dic);
+10027;Otros ingresos;Ingreso;IN;Contabilidad y Administración;4310101;al registrar;libre;2026-01-01;;no;no;listo;;Escribir siempre el detalle
+10033;Alquiler de lavadero;Ingreso;IN;Contabilidad y Administración;4130102;al registrar;libre;2026-01-01;;si;no;listo;;10033 queda solo para el lavadero (CEO 22-dic)
+10034;Alquiler de auditorio;Ingreso;IN;Contabilidad y Administración;4130103;al registrar;libre;2026-01-01;;si;no;listo;;
+10035;Multa por retraso;Ingreso;IN;Contabilidad y Administración;4120202;;;2026-01-01;;si;no;por validar;Falta el importe (fijo, o se escribe al cobrar), el fondo y si la multa se anota como deuda del socio;
+10037;Venta prematura;Dinero de terceros;IN;Contabilidad y Administración;2150103;;;2026-01-01;;no;no;por validar;¿Qué se vende y cuándo cuenta como ingreso? La cuenta 2150103 está inactiva;
+10038;Cambio de modalidad;Ingreso;MV;También ventanilla;4110404;;;2026-01-01;;no;no;por validar;¿Precio fijo (cuánto) o importe que se escribe al cobrar? ¿Qué fondo?;
+10039;Certificaciones;Ingreso;MV;También ventanilla;4110405;;;2026-01-01;;no;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10040;Adhesivo de libreta;Ingreso;MV;También ventanilla;4140103;;;2026-01-01;;no;no;por validar;Inventario: llega en otra entrega (precios por artículo, stock y costo);
+10041;Afiliación camionetas;Ingreso;MV;También ventanilla;4110302;;;2026-01-01;;si;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10042;Pro-Canastón adicional;Ingreso;IN;También ventanilla;4120103;;140;2026-01-01;;no;si;por validar;Bs 140 al año (cerrado): ¿se cobra con este código o con el 10043? ¿Es ingreso del sindicato (4120103) o dinero por devolver (2140203)? ¿A qué fondo va?;
+10043;Pro-Canastón radiomóvil;Ingreso;IN;También ventanilla;4120104;;140;2026-01-01;;no;si;por validar;Bs 140 al año (cerrado): ¿radiomóvil se cobra aparte de 10042? ¿Ingreso (4120104) o dinero por devolver (2140203)? ¿A qué fondo va?;
+10045;Afiliación volquetas;Ingreso;MV;También ventanilla;4110303;;;2026-01-01;;si;no;por validar;Falta el precio en Bs y a qué fondo va (o si el importe se escribe al cobrar);
+10050;Adhesivo de libreta;Ingreso;MV;También ventanilla;4140103;;;2026-01-01;;no;no;por validar;Inventario: llega en otra entrega (precios por artículo, stock y costo). Repite a 10040: ¿se usa uno solo?;
+10051;Multa por inasistencia a reunión de radiomóvil;Ingreso;IN;Contabilidad y Administración;4120201;;;2026-01-01;;si;no;por validar;Falta el importe (fijo, o se escribe al cobrar), el fondo y si la multa se anota como deuda del socio. Confirmar el código 10051;
+30000;Seguro social;Dinero de terceros;IN;Contabilidad y Administración;2140201;;;2026-01-01;;si;no;por validar;¿Es dinero de un tercero (2140201) o aporte propio (4120105)? ¿Cuesta Bs 10? ¿Qué fondo?;
+40000;Ahorro de afiliado;Ahorro de afiliados;AH;Contabilidad y Administración;2140101;sin fondo;libre;2026-01-01;ahorro;si;no;listo;;Es dinero del socio, no un ingreso. La auxiliar lo cobra junto con la hoja o en Ahorros
+60001;Devolución a caja o bancos;Ingreso;TR;Contabilidad y Administración;1110101;;libre;2026-01-01;;no;no;por validar;No va como concepto: es un traspaso entre cajas y bancos;
+1030;Intereses bancarios;Ingreso;IN;Contabilidad y Administración;4210101;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-1230801;Activo fijo;Egreso (gasto);EG;Contabilidad y Administración;1230801;al registrar;libre;2026-01-01;;si;no;por validar;La cuenta cambia según el bien (1230801 a 1230806): ¿un concepto por tipo de bien?;
+EG-3110105;Ajuste contable;Egreso (gasto);EG;Contabilidad y Administración;3210103;al registrar;libre;2026-01-01;;no;no;por validar;No se usa como comodín. La cuenta 3210103 está inactiva: ¿hace falta este concepto?;
+EG-6115001;Aporte a central de transporte;Egreso (gasto);EG;Contabilidad y Administración;6111106;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-6115008;Aportes sindicales y otros;Egreso (gasto);EG;Contabilidad y Administración;6111106;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-6110102;Beneficios sociales;Egreso (gasto);EG;Contabilidad y Administración;6110102;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-1130901;Bienes de uso;Egreso (gasto);EG;Contabilidad y Administración;1230801;al registrar;libre;2026-01-01;;si;no;por validar;¿Es activo (1230801) o gasto (6110802)? ¿Un concepto para cada caso?;
+EG-6115005;Bono de cumpleaños;Egreso (gasto);EG;Contabilidad y Administración;6120103;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-1110102;Caja chica / desembolso;Egreso (gasto);TR;Contabilidad y Administración;1110102;al registrar;libre;2026-01-01;;no;no;por validar;No va como concepto: es un traspaso entre cajas y bancos (Configuración → Traspasos);
+EG-6111102;Colaboración a instituciones y OTB;Egreso (gasto);EG;Contabilidad y Administración;6111102;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-6110117;Comité consultivo;Egreso (gasto);EG;Contabilidad y Administración;6110117;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-6110117-2;Cuota mortuoria;Egreso (gasto);EG;Contabilidad y Administración;6120104;al registrar;libre;2026-01-01;;si;no;por validar;¿Es gasto del sindicato o dinero recaudado para terceros?;
+EG-6115006;Deporte, habilitaciones y arbitrajes;Egreso (gasto);EG;Contabilidad y Administración;6120201;FON-PDE;libre;2026-01-01;;si;no;listo;;
+EG-1110301;Depósito bancario;Egreso (gasto);TR;Contabilidad y Administración;1110301;al registrar;libre;2026-01-01;;no;no;por validar;No va como concepto: es un traspaso entre cajas y bancos (Configuración → Traspasos);
+EG-61150;Derecho de uso de frecuencia;Egreso (gasto);EG;Contabilidad y Administración;6111003;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-7010101;Devolución de cobro excedente HR;Egreso (gasto);EG;Contabilidad y Administración;4320101;al registrar;libre;2026-01-01;;si;no;por validar;¿Cuenta 4320101 (inactiva) o anticipo 2150101? Primero se intenta anular el cobro;
+EG-6110601;Devolución de garantía de alquiler;Egreso (gasto);EG;Contabilidad y Administración;2140103;sin fondo;libre;2026-01-01;;si;no;listo;;
+EG-6115007;Devolución FAS;Egreso (gasto);EG;Contabilidad y Administración;2140202;al registrar;libre;2026-01-01;;si;no;por validar;¿De quién es el dinero del FAS? La cuenta 2140202 está inactiva;
+EG-2120201;Devolución de préstamos;Egreso (gasto);EG;Contabilidad y Administración;2120101;al registrar;libre;2026-01-01;;si;no;por validar;No va como concepto: se registra en Cuentas por cobrar y por pagar;
+EG-6115001-2;Devoluciones de préstamos;Egreso (gasto);EG;Contabilidad y Administración;2120101;al registrar;libre;2026-01-01;;si;no;por validar;No va como concepto: se registra en Cuentas por cobrar y por pagar;
+EG-6110108;Dietas de directorio;Egreso (gasto);EG;Contabilidad y Administración;6110108;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110109;Dietas Tribunal de Honor;Egreso (gasto);EG;Contabilidad y Administración;6110109;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110801;Elaboración de panters, letreros y logos;Egreso (gasto);EG;Contabilidad y Administración;1130106;al registrar;libre;2026-01-01;;si;no;por validar;Inventario: llega en otra entrega (precios por artículo, stock y costo);
+EG-6110205;Fotocopias e impresiones;Egreso (gasto);EG;Contabilidad y Administración;6110205;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-2120102;Garantía de departamentos;Egreso (gasto);EG;Contabilidad y Administración;2140103;sin fondo;libre;2026-01-01;;si;no;por validar;La devolución ya está en «Devolución de garantía de alquiler»: ¿este es para una garantía que entrega el sindicato (1140201)?;
+EG-6115001-3;Gastos radiomóvil;Egreso (gasto);EG;Contabilidad y Administración;6110704;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6115008-2;Gastos y tasas ATT;Egreso (gasto);EG;Contabilidad y Administración;6111002;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-6111101;Órgano fiscalizador y comisiones;Egreso (gasto);EG;Contabilidad y Administración;6111101;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6111004;Comité electoral;Egreso (gasto);EG;Contabilidad y Administración;6111104;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-6115002;Aniversario y fiestas costumbristas;Egreso (gasto);EG;Contabilidad y Administración;6120202;FON-PFE;libre;2026-01-01;;si;no;listo;;
+EG-6115001-4;Gastos de compra de terreno;Egreso (gasto);EG;Contabilidad y Administración;1230103;al registrar;libre;2026-01-01;;si;no;por validar;¿Se suma al valor del terreno (1230103) o es gasto (6130104)?;
+EG-6115010;Multas y sanciones ATT;Egreso (gasto);EG;Contabilidad y Administración;6111006;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-6115011;Derechos de telecomunicaciones;Egreso (gasto);EG;Contabilidad y Administración;6111003;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-6110502;Gastos notariales;Egreso (gasto);EG;Contabilidad y Administración;6110502;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6115008-3;Telecomunicaciones y transporte;Egreso (gasto);EG;Contabilidad y Administración;6110301;al registrar;libre;2026-01-01;;si;no;por validar;Ya hay «Telefonía y comunicación» (6110301) y «Servicio de transporte» (6110703): ¿se quita este o a cuál de las dos cuentas va?;
+EG-6115001-5;Gastos varios;Egreso (gasto);EG;Contabilidad y Administración;6130103;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-122;Honorarios profesionales;Egreso (gasto);EG;Contabilidad y Administración;6110401;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-21304;Impuesto municipal a inmuebles;Egreso (gasto);EG;Contabilidad y Administración;6111001;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-1110301-2;Ingreso por transferencia;Egreso (gasto);TR;Contabilidad y Administración;1110301;al registrar;libre;2026-01-01;;no;no;por validar;No va como concepto: es un traspaso entre cajas y bancos (Configuración → Traspasos);
+EG-6115004;Insumos y abarrotes del Canastón;Egreso (gasto);EG;Contabilidad y Administración;1130201;al registrar;libre;2026-01-01;;si;no;por validar;¿Entra a inventario (1130201) o es gasto directo (6120101)?;
+EG-6130101;Intereses de préstamos;Egreso (gasto);EG;Contabilidad y Administración;6310101;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110902;Mantenimientos y reparaciones;Egreso (gasto);EG;Contabilidad y Administración;6110902;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110201;Material de escritorio;Egreso (gasto);EG;Contabilidad y Administración;6110201;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110203;Limpieza y bioseguridad;Egreso (gasto);EG;Contabilidad y Administración;6110203;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-11309;Neumáticos;Egreso (gasto);EG;Contabilidad y Administración;1130105;al registrar;libre;2026-01-01;;si;no;por validar;Inventario: llega en otra entrega (precios por artículo, stock y costo);
+EG-6110601-2;Pago de alquiler;Egreso (gasto);EG;Contabilidad y Administración;6110601;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6115001-6;Seguro integrado de transporte;Egreso (gasto);EG;Contabilidad y Administración;6120106;al registrar;libre;2026-01-01;;si;no;por validar;¿Es gasto propio o traslado de lo recaudado?;
+EG-6110403;Servicio de auditoría;Egreso (gasto);EG;Contabilidad y Administración;6110403;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6115001-7;Servicio de transporte;Egreso (gasto);EG;Contabilidad y Administración;6110703;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-1120602;Préstamo al afiliado;Egreso (gasto);EG;Contabilidad y Administración;1120602;al registrar;libre;2026-01-01;;si;no;por validar;No va como concepto: se registra en Cuentas por cobrar y por pagar;
+EG-6130102;Préstamo por nivelación de hojas;Egreso (gasto);EG;Contabilidad y Administración;1120602;al registrar;libre;2026-01-01;;si;no;por validar;¿Es un préstamo real o una deuda ya reconocida? Se registra en Cuentas por cobrar;
+EG-1110103;Caja chica Tribunal de Honor;Egreso (gasto);TR;Contabilidad y Administración;1110103;al registrar;libre;2026-01-01;;no;no;por validar;No va como concepto: es un traspaso entre cajas y bancos (Configuración → Traspasos);
+EG-6110208;Refrigerios y refrescos;Egreso (gasto);EG;Contabilidad y Administración;6110208;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6111103;Resguardo de paradas y aportes a Tránsito;Egreso (gasto);EG;Contabilidad y Administración;6111103;al registrar;libre;2026-01-01;;no;no;listo;;
+EG-1110301-3;Retiro bancario;Egreso (gasto);TR;Contabilidad y Administración;1110101;al registrar;libre;2026-01-01;;no;no;por validar;No va como concepto: es un traspaso entre cajas y bancos (Configuración → Traspasos);
+EG-61150-2;Retiro de excedente de cooperativa;Egreso (gasto);TR;Contabilidad y Administración;1110101;al registrar;libre;2026-01-01;;no;no;por validar;No va como concepto: es un traspaso entre cajas y bancos (Configuración → Traspasos);
+EG-2120201-2;Reversión de venta de línea;Egreso (gasto);EG;Contabilidad y Administración;4320101;al registrar;libre;2026-01-01;;si;no;por validar;¿Cuenta 4320101 (inactiva) o anticipo 2150103?;
+EG-6110303;Agua potable;Egreso (gasto);EG;Contabilidad y Administración;6110303;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110402;Asesoría legal;Egreso (gasto);EG;Contabilidad y Administración;6110402;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110302;Energía eléctrica;Egreso (gasto);EG;Contabilidad y Administración;6110302;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6115001-8;Controles y tiqueos;Egreso (gasto);EG;Contabilidad y Administración;6110701;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6115001-9;Operador radiomóvil;Egreso (gasto);EG;Contabilidad y Administración;6110702;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110301;Telefonía y comunicación;Egreso (gasto);EG;Contabilidad y Administración;6110301;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110108-2;Servicios dominicales;Egreso (gasto);EG;Contabilidad y Administración;6110110;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-1250101;Sistema contable;Egreso (gasto);EG;Contabilidad y Administración;6110404;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-6110101;Sueldos del personal administrativo;Egreso (gasto);EG;Contabilidad y Administración;6110101;al registrar;libre;2026-01-01;;si;no;listo;;
+EG-1130901-2;Venta de llantas (en egresos);Egreso (gasto);EG;Contabilidad y Administración;1130105;al registrar;libre;2026-01-01;;si;no;por validar;Inventario: llega en otra entrega (precios por artículo, stock y costo);
+EG-6110108-3;Viáticos de directorio;Egreso (gasto);EG;Contabilidad y Administración;1120303;al registrar;libre;2026-01-01;;si;no;por validar;No va como concepto: se registra en Cuentas por cobrar y por pagar;
+EG-6115001-10;Gastos de representación;Egreso (gasto);EG;Contabilidad y Administración;6111105;al registrar;libre;2026-01-01;;si;no;listo;;
