@@ -19,6 +19,7 @@ import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros,
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
 import { Gestiones } from "./gestiones";
+import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
@@ -30,10 +31,11 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: 
 
 export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | null; rol: Rol; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
   const puedeAnular = escribe(rol);
+  const papel = usePapel(); // recibo del talonario de contingencia
   const vehiculo = elegida?.vehiculo_id ?? null;
-  const baja = !!elegida?.baja_fecha;
   const [carga, setCarga] = useState<Carga>(vehiculo ? "cargando" : "ok");
   const [datos, setDatos] = useState<DatosCobro | null>(null);
+  const baja = datos ? datos.baja : !papel && !!elegida?.baja_fecha; // con el talonario, si ya estaba de baja ese día
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [nivelando, setNivelando] = useState(false); // se cobra la nivelación aunque no bloquee
   const [enviado, setEnviado] = useState<EnvioCobro | null>(null); // lo que se mandó la primera vez: fuera de edición, el panel y los reintentos lo usan tal cual
@@ -72,6 +74,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const base = !!vehiculo && !baja && carga === "ok" && modo !== null && precio !== null;
   const puedeCobrar = base && fase === "edicion"; // las entradas solo se tocan en edición
   const bloqueado = fase === "enviando" || fase === "pendiente";
+  useFijarPapel(bloqueado);
   const semanas = datos?.semanas ?? [];
   const rejillaActiva = puedeCobrar && vista.semanasActivas;
   const limite = vista.limite; // las semanas de una gestión posterior están bloqueadas
@@ -79,7 +82,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   // Selección que corresponde a lo que acaba de leerse: la semana actual si se puede cobrar.
   function seleccionDe(d: DatosCobro) {
     const v = vistaCobro(d, false);
-    setSel(seleccionInicial(d.semanas, v.semanasActivas && !baja, v.limite));
+    setSel(seleccionInicial(d.semanas, v.semanasActivas && !d.baja, v.limite));
   }
 
   // "pendiente": solo refresca los datos; no toca la selección (ni la clave) ni muestra errores. Devuelve si se pudo leer.
@@ -92,7 +95,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     const mia = ++seq.current;
     let r;
     try {
-      r = await cobroDeVehiculo(vehiculo);
+      r = await cobroDeVehiculo(vehiculo, papel);
     } catch {
       if (mia === seq.current && modoCarga !== "pendiente" && !congelada()) setCarga("servicio");
       return false;
@@ -329,7 +332,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     setEnviado(e);
     let r;
     try {
-      r = await enviarCobro(clave.current, vehiculo!, e);
+      r = await enviarCobro(clave.current, vehiculo!, e, papel);
     } catch {
       enVuelo.current = false;
       return pendiente("No hay respuesta del servidor.");
@@ -465,6 +468,9 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
               </button>
             )}
           </div>
+        )}
+        {papel && datos?.titular && datos.titular !== elegida?.nombre && (
+          <div className="niv" role="status"><Icono nombre="circle-alert" /><div><span>En la fecha del recibo el titular era <b>{datos.titular}</b>: el recibo sale a su nombre.</span></div></div>
         )}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
@@ -607,7 +613,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
               </div>
               {fase === "pendiente" ? (
                 <div className="pend">
-                  <p>Revisa Últimos cobros: si el cobro aparece ahí, ya está registrado.</p>
+                  <p>{papel ? "Pulsa Reintentar: si ya estaba registrado, muestra sus recibos y no lo repite." : "Revisa Últimos cobros: si el cobro aparece ahí, ya está registrado."}</p>
                   <button type="button" className="btn btn-primary btn-big" aria-describedby="cobro-falla" onClick={() => void cobrar()}>Reintentar</button>
                   <button type="button" className="btn btn-secundario" disabled={!verificado} onClick={descartar}>
                     {verificado ? "Descartar" : "Descartar (revisando…)"}
