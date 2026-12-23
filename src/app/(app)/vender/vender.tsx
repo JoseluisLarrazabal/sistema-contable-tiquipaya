@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
+import { coincide } from "@/lib/buscar";
 import { formatearBs, formatearMonto } from "@/lib/dinero";
 import { cantidadEntera, leerCantidades, validarVenta, VENTA_VACIA } from "@/lib/inventario-entrada";
 import type { DocInventario } from "@/lib/inventario-rpc";
@@ -18,6 +19,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const [falloLectura, setFalloLectura] = useState(false);
   const [comprador, setComprador] = useState("");
   const [anular, setAnular] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState("");
   const buscador = useRef<ControlBusqueda>(null);
   const imp = useImprimir();
 
@@ -56,6 +58,9 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
     const n = cantidadEntera(cantidades[a.codigo] ?? "");
     return n === null ? [] : [{ ...a, n }];
   });
+  // Un artículo en el que ya se escribió no se oculta: se sigue viendo lo que se va a cobrar.
+  const visibles = articulos.filter((a) => a.codigo in cantidades || coincide(a.nombre, filtro));
+  const coinciden = articulos.filter((a) => coincide(a.nombre, filtro)).length;
   const total = lineas.reduce((s, l) => s + l.n * l.precio, 0);
   const falta = lineas.find((l) => l.n > l.cantidad);
 
@@ -68,6 +73,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   function otra() {
     envio.nuevo();
     setComprador("");
+    setFiltro("");
     imp.limpiar();
     buscador.current?.limpiar();
     setTimeout(() => document.querySelector<HTMLInputElement>(".ven-tbl input:not(:disabled)")?.focus(), 0);
@@ -81,12 +87,22 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
           {(!datos || falloLectura) && (
             <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>No se pudieron leer los artículos. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>
           )}
+          {articulos.length > 0 && (
+            <div className="field">
+              <label htmlFor={id("filtro")}>Buscar artículo</label>
+              {/* Enter aquí no cobra: el campo está dentro del formulario de la venta. */}
+              <input id={id("filtro")} type="search" className="input" autoComplete="off" spellCheck={false} aria-describedby={id("filtro-n")} value={filtro}
+                onChange={(e) => setFiltro(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+              <span id={id("filtro-n")} className="hint" role="status">{filtro.trim() ? `${coinciden === 1 ? "Coincide 1" : `Coinciden ${coinciden}`} de ${articulos.length}. Lo que ya elegiste no se oculta.` : ""}</span>
+            </div>
+          )}
           <div className="recent" role="region" aria-label="Artículos en venta" tabIndex={0}>
             <table className="tbl ven-tbl">
               <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Quedan</th><th scope="col" className="num">Cantidad</th></tr></thead>
               <tbody>
                 {datos && articulos.length === 0 && <tr><td colSpan={4} className="vacio">Todavía no hay artículos con precio. Los crea Contabilidad en Materiales.</td></tr>}
-                {articulos.map((a) => {
+                {articulos.length > 0 && coinciden === 0 && <tr><td colSpan={4} className="vacio">Ningún artículo coincide con «{filtro.trim()}».</td></tr>}
+                {visibles.map((a) => {
                   // Tras cobrar, las existencias ya bajaron: lo escrito no se vuelve a comparar.
                   const pasa = fase !== "hecho" && (cantidadEntera(cantidades[a.codigo] ?? "") ?? 0) > a.cantidad;
                   return (
