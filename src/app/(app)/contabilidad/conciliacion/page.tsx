@@ -44,7 +44,7 @@ function Enlaces({ m, detalle }: { m: Movimiento; detalle: string }) {
     m.articulo && { href: `/materiales?articulo=${encodeURIComponent(m.articulo)}`, texto: "Ver el artículo" },
     m.caja_id && { href: `/caja?fecha=${m.fecha}&caja=${m.caja_id}`, texto: "Ver la caja" },
     m.asiento_id && m.cuenta_id && { href: rutaLibro("mayor", { desde: m.fecha, hasta: m.fecha, cuenta: m.cuenta_id }), texto: "Ver en el Libro Mayor" },
-    !m.asiento_id && { href: "/contabilidad", texto: "Contabilizar en Contabilidad" },
+    !m.asiento_id && { href: "/contabilidad", texto: "Ir a Contabilidad" },
   ].filter((e) => !!e);
   return <p className="con-enlaces">{enlaces.map((e) => <Link key={e.texto} href={e.href} aria-label={`${e.texto}: ${detalle}`}>{e.texto}</Link>)}</p>;
 }

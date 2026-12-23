@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 23-dic-2026 |
 | Origen | Backlog, CONC-01 (SIS-79). Cierra «Auxiliares conciliados» de EF-01 (SIS-94) |
-| Rama | `feat/conciliacion`, migración `20270120100000_conciliacion.sql`, prueba `140_conciliacion` |
+| Rama | `feat/conciliacion`, migración `20270111250000_conciliacion.sql`, prueba `140_conciliacion` |
 | Límite | 28-dic |
 
 ## Qué resuelve
