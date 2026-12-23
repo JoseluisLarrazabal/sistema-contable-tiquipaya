@@ -10,7 +10,8 @@ create or replace function app.hoy(p_org uuid) returns date language sql stable 
 -- Los roles son los de su app.exigir_rol.
 create temp table catalogo (tipo text not null, roles text not null, fns text not null);
 insert into catalogo values
-  ('consulta', 'ADM CON VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
+  ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo'),
+  ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
      elegibilidad_canaston estado_configuracion
      ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
@@ -26,11 +27,13 @@ insert into catalogo values
   ('cambio', 'ADM CON', 'anular_existencia_inicial cargar_existencia_inicial comprar_articulos'),
   ('cambio', 'CON', 'crear_articulo'),
   ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
-     cerrar_arqueo cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
+     cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
      dar_baja_afiliacion dar_baja_vehiculo desactivar_plan desmarcar_cuenta_deuda fijar_uso_concepto guardar_caja guardar_centro_costo guardar_concepto
      guardar_cuenta guardar_cuenta_bancaria guardar_linea guardar_persona guardar_regla guardar_regla_simple guardar_tipo_cambio guardar_vehiculo
-     importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_conteo registrar_egreso registrar_traspaso
+     importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
      registrar_vehiculo transferir_vehiculo'),
+  ('cambio', 'ADM CON', 'asignar_caja'),
+  ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa rendir_condonar_obligacion'),
   ('cambio', 'ADM CON', 'cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
      guardar_feriados borrar_feriado'),
