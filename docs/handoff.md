@@ -16,16 +16,18 @@ Actualizado el 22-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 
 ### Siguiente paso concreto
 
-1. **Integrar inventario y después apertura.** Las dos parchan por texto funciones que las reglas de hojas redefinen: con las tres juntas pasaron 43 archivos y 5.592 pruebas. Al hacer el rebase hay que unir a mano las filas de `124_roles_matriz` y tomar la `118` de inventario.
+1. **Integrar inventario y después apertura.** Las dos parchan por texto funciones que las reglas de hojas redefinen: con las tres juntas pasaron 43 archivos y 5.631 pruebas. Al hacer el rebase hay que unir a mano las filas de `124_roles_matriz` y tomar la `118` de inventario.
    - Las reglas de hojas del 22-dic ([`plan-reglas-hojas.md`](plan-reglas-hojas.md)) ya están: mínimo por modalidad, volqueta anual, precio de cada gestión, feriados, ajuste de caja en un paso y dos firmas. **Antes de cobrar el 28-dic** hay que cargar el precio de cada año que se deba, la tarifa anual de volqueta y los feriados (SIS-185). Dos consultas abiertas en SIS-175: si las atrasadas compradas al final cuentan para la regla de 12 y qué debe un vehículo nuevo a mitad de año.
    - Siguen [`plan-cajas-por-responsable.md`](plan-cajas-por-responsable.md) (cuatro cajas y ahorro al banco a mano; después de inventario) y [`plan-deuda-hojas.md`](plan-deuda-hojas.md) (asiento de fin de año y plan de pagos; antes del 31-dic).
    - Todo lo que mandó el CEO ese día: [`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md).
 2. **Cuatro cajas** (SIS-177), con el depósito a mano del ahorro; después **recibo único** ([`plan-recibo-unico.md`](plan-recibo-unico.md), SIS-143) y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147).
 3. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El profesional externo del lineamiento V1.1 es QUIVO, el mismo superadministrador (CTO, 22-dic).
 
+Respuestas de la contadora del 22-dic por la tarde y revisión de los PR de Anett: [`fuentes/respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md).
+
 Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclaraciones-ceo-2026-12-21.md). Las semanas ya transcurridas se cobran con el concepto y la tarifa de nivelación: si no están configurados, no se cobran.
 
-**Antes de usar el cierre del día en producción** ([`plan-cierre-a-banco.md`](plan-cierre-a-banco.md), «Cómo quedó»): fijar el banco de destino de cada caja, tener el concepto de traspaso y activar `6410101`, `4310103` y la cuenta de banco del ahorro (`1110303`) si aplica. La contadora registra sola el ajuste de un faltante o sobrante, con motivo (CEO, 22-dic). Si la caja de ahorro pasa a banco, no hay cómo traer dinero para devoluciones hasta AHO-03.
+**Antes de usar el cierre del día en producción** ([`plan-cierre-a-banco.md`](plan-cierre-a-banco.md), «Cómo quedó»): fijar el banco de destino de cada caja, tener el concepto de traspaso y activar `6410101`, `4310103` y la cuenta de banco del ahorro (`1110303`) si aplica. La contadora registra sola el ajuste de un faltante o sobrante, con motivo (CEO, 22-dic). El pase a banco salta sábado, domingo y feriados (contadora, 22-dic): el de un viernes lleva fecha del lunes. Lo cobrado un sábado o domingo entra en el cierre del lunes. Si la caja de ahorro pasa a banco, no hay cómo traer dinero para devoluciones hasta AHO-03.
 
 **Roles** ([`plan-roles.md`](plan-roles.md), en `main` y producción): seis roles, con los usuarios reales por crear. La prueba 124 clasifica toda función pública: una nueva sin clasificar la hace fallar. La contadora anula cualquier fecha y reabre meses; delegado y fiscalizadores ven, y el delegado además vende hojas.
 
