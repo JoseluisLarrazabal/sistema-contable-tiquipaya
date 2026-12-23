@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { conPapel, papelValido, type Papel } from "./contingencia.ts";
+import { conPapel, papelValido, type Papel, llaveDe } from "./contingencia.ts";
 
 const papel: Papel = { fecha: "2026-12-28", usuario: "a0000000-0000-4000-8000-00000000000d", numero: "0012" };
+
+test("el envío pendiente se guarda por fecha y por quien cobró", () => {
+  const p = { fecha: "2026-12-20", usuario: "a", numero: "1" };
+  assert.equal(llaveDe("ahorro", null), "ahorro");
+  assert.notEqual(llaveDe("ahorro", p), llaveDe("ahorro", { ...p, fecha: "2026-12-21" }));
+  assert.notEqual(llaveDe("ahorro", p), llaveDe("ahorro", { ...p, usuario: "b" }));
+  assert.equal(llaveDe("ahorro", p), llaveDe("ahorro", { ...p, numero: "2" }));
+});
 
 test("sin talonario la llamada no cambia", () => {
   assert.deepEqual(conPapel("vender", { p_clave: "x" }, null), ["vender", { p_clave: "x" }]);

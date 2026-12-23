@@ -13,7 +13,8 @@ import { PieEnvio, useEnvio } from "../cuentas/use-envio";
 import { useImprimir } from "../cuentas/use-imprimir";
 import { consultarVenta, registrarVenta, releerVenta } from "./acciones";
 import type { Lectura } from "./datos";
-import { usePapel } from "../caja/contingencia/papel";
+import { llaveDe } from "@/lib/contingencia";
+import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 
 export function Vender({ usuario, anula, inicial }: { usuario: string; anula: boolean; inicial: Lectura | null }) {
   const [datos, setDatos] = useState<Lectura | null>(inicial);
@@ -27,7 +28,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
 
   async function releer() {
     try {
-      const r = await releerVenta();
+      const r = await releerVenta(papel?.fecha);
       if (r) setDatos(r);
       setFalloLectura(!r);
     } catch (e) {
@@ -39,10 +40,10 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   // Al montar y cuando Next vuelve a mostrar la pantalla oculta: precios y existencias frescos.
   useEffect(() => {
     void releer(); // eslint-disable-line react-hooks/set-state-in-effect -- el estado cambia al llegar la respuesta del servidor
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- la fecha del talonario no cambia: con otra, <Talonario> monta la pantalla de nuevo
 
   const envio = useEnvio<typeof VENTA_VACIA, DocInventario>({
-    llave: papel ? "venta-material-pendiente-talonario" : "venta-material-pendiente", usuario, vacia: VENTA_VACIA, que: "la venta",
+    llave: llaveDe("venta-material-pendiente", papel), usuario, vacia: VENTA_VACIA, que: "la venta",
     validar: (e) => validarVenta(e),
     registrar: (c, e) => registrarVenta(c, e, papel),
     consultar: consultarVenta,
@@ -53,6 +54,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
     enfocar: { lineas: () => document.querySelector<HTMLInputElement>(".ven-tbl input:not(:disabled)")?.focus(), persona: () => buscador.current?.enfocar() },
   });
   const { f, poner, editable, fase, doc, id, invalido, desc } = envio;
+  useFijarPapel(fase === "enviando" || fase === "pendiente");
 
   const articulos = datos?.articulos ?? [];
   const cantidades = leerCantidades(f.lineas);

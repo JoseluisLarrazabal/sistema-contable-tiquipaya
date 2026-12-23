@@ -1,5 +1,5 @@
 begin;
-select plan(34);
+select plan(60);
 
 -- CNT-01: recibos del talonario de contingencia. Se fija el reloj (miércoles 16-jun-2027), no app.hoy: su fecha de contingencia es lo que se prueba.
 do $$ declare v_def text := pg_get_functiondef('app.hoy(uuid)'::regprocedure);
@@ -58,6 +58,7 @@ select public.guardar_regla(c, 'entrada', null, '2026-01-01', '[{"lado":"debe","
 from unnest(array['HOJA', 'NIVA', 'LIBRE']) c;
 select public.guardar_regla('AHORRO', 'entrada', null, '2026-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Ficticio', '1234567', 'natural');
+insert into ids select 'ana', public.guardar_persona(null, 'S-002', 'Ana Ficticia', '7654321', 'natural');
 insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta', null, '100' || n || 'ABC', pg_temp.v('juan'), '2027-01-01')
 from generate_series(1, 5) n;
 insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
@@ -75,7 +76,9 @@ create function pg_temp.libre(p_clave uuid, p_numero text, p_acepta boolean defa
 create function pg_temp.ops(p_num text) returns table (fecha date, serie text, total numeric, caja text, contingencia boolean, autor uuid) language sql security definer as $$
   select o.fecha, o.serie, o.total, k.codigo, o.contingencia, o.creado_por from app.operacion o join app.caja k on k.id = o.caja_id
   where o.numero_externo = p_num and o.revierte_a is null order by o.seq $$;
-grant execute on function pg_temp.hojas(uuid, text, text, numeric, date, date, numeric, text), pg_temp.libre(uuid, text, boolean), pg_temp.ops(text) to authenticated;
+create function pg_temp.de(p_num text) returns table (persona text) language sql security definer as $$
+  select p.nombre from app.operacion o join app.persona p on p.id = o.persona_id where o.numero_externo = p_num and o.revierte_a is null $$;
+grant execute on function pg_temp.de(text), pg_temp.hojas(uuid, text, text, numeric, date, date, numeric, text), pg_temp.libre(uuid, text, boolean), pg_temp.ops(text) to authenticated;
 set local role authenticated;
 
 -- ============================================================ permisos y entrada
@@ -112,14 +115,15 @@ set local role authenticated;
 -- ============================================================ repeticiones
 select lives_ok($$select pg_temp.hojas('c0000000-0000-0000-0000-000000000001', 'v1', '12', 100, p_ahorro => 10)$$, 'el mismo envío repetido devuelve lo ya registrado');
 select is((select count(*)::int from pg_temp.ops('12')), 2, 'sin duplicarlo');
-select matches(pg_temp.err($$select pg_temp.hojas('c0000000-0000-0000-0000-000000000001', 'v1', '13', 100, p_ahorro => 10)$$), 'ya se usó con otros datos', 'la misma clave con otro número: rechazada');
+select matches(pg_temp.err($$select pg_temp.hojas('c0000000-0000-0000-0000-000000000001', 'v1', '13', 100, p_ahorro => 10)$$), 'ya está registrado con el recibo 12 del talonario', 'la misma clave con otro número: dice con cuál quedó');
 select matches(pg_temp.err($$select pg_temp.hojas('c0000000-0000-0000-0000-000000000002', 'v2', '012', 90)$$), 'El recibo 12 del talonario ya está registrado', 'el mismo número en otro cobro: rechazado');
 select matches(pg_temp.err($$select pg_temp.libre('c0000000-0000-0000-0000-000000000003', '12')$$), 'El recibo 12 del talonario ya está registrado', 'tampoco en otro tipo de cobro');
 select lives_ok($$select public.anular_recibos(array(select o.id from app.operacion o where o.numero_externo = '12' and o.revierte_a is null), 'era de otro vehículo')$$, 'se anula');
 select lives_ok($$select pg_temp.hojas('c0000000-0000-0000-0000-000000000002', 'v2', '12', 90)$$, 'y el número anulado se puede volver a registrar bien');
 
 -- ============================================================ otros ingresos
-select lives_ok($$select pg_temp.libre('c0000000-0000-0000-0000-000000000004', '14')$$, 'registra un ingreso');
+create temp table reintento as select pg_temp.libre('c0000000-0000-0000-0000-000000000004', '14') as o;
+select is((select count(*)::int from pg_temp.ops('14')), 1, 'registra un ingreso');
 select is(pg_temp.libre('c0000000-0000-0000-0000-000000000005', '15') ->> 'duplicado', 'true', 'uno igual ese día: pregunta antes');
 select is((select count(*)::int from pg_temp.ops('15')), 0, 'y no registra nada');
 select lives_ok($$select pg_temp.libre('c0000000-0000-0000-0000-000000000005', '15', true)$$, 'confirmado: lo registra');
@@ -129,12 +133,68 @@ select is((select count(*)::int from public.contingencias() where anulado), 1, '
 select lives_ok($$select public.registrar_ingreso('normal-1', jsonb_build_object('concepto', 'LIBRE', 'importe', 5, 'fondo', null, 'pagador', 'Otro Ficticio'))$$, 'un ingreso normal');
 select results_eq($$select fecha, contingencia, numero_externo from app.operacion where idempotency_key = 'ingreso:normal-1'$$, $$values (date '2027-06-16', false, null::text)$$, 'es de hoy y sin marca');
 
+-- ============================================================ el titular, la baja y los precios son los de ese día
+select is(public.contingencia_precios('2027-06-13') #>> '{conceptos,HOJA}', '90.00', 'el precio de ese día');
+select is(public.contingencia_precios('2027-06-16') #>> '{conceptos,HOJA}', '100.00', 'y el de hoy');
+select matches(pg_temp.err($$select public.contingencia_precios('2027-06-17')$$), 'no puede ser futura', 'no de una fecha futura');
+select lives_ok($$select public.transferir_vehiculo(pg_temp.v('v4'), pg_temp.v('ana'), '2027-06-15', 'venta')$$, 'V4 pasa a Ana el 15');
+select is(public.contingencia_vehiculo('2027-06-13', pg_temp.v('v4')) #>> '{vehiculo,titular}', 'Juan Ficticio', 'el 13 era de Juan');
+select is(public.cobro_vehiculo(pg_temp.v('v4')) #>> '{vehiculo,titular}', 'Ana Ficticia', 'hoy es de Ana');
+select lives_ok($$select pg_temp.hojas('c0000000-0000-0000-0000-000000000011', 'v4', '21', 100, p_ahorro => 10)$$, 'el recibo del 13');
+select results_eq($$select distinct persona from pg_temp.de('21')$$, $$values ('Juan Ficticio')$$, 'la hoja y el ahorro son de quien pagó');
+select lives_ok($$select public.dar_baja_vehiculo(pg_temp.v('v5'), '2027-06-15', 'chatarra')$$, 'V5 se da de baja el 15');
+select lives_ok($$select pg_temp.hojas('c0000000-0000-0000-0000-000000000012', 'v5', '22', 90)$$, 'su recibo del 13 se registra');
+select matches(pg_temp.err($$select public.cobrar_hojas('c0000000-0000-0000-0000-000000000013', pg_temp.v('v5'), array[date '2027-06-14'], null, 100, 0)$$), 'dado de baja', 'un cobro normal, no');
+
+-- ============================================================ el dinero del papel ya estaba en la caja cuando se contó
+reset role;
+insert into app.arqueo_conteo (org_id, caja_id, moneda, clave, huella, detalle, contado, esperado, diferencia, saldo_inicial, desde_seq, hasta_seq, corte, fecha, creado_por)
+select k.org_id, k.id, 'BOB', 'conteo-1', 'h', '[]', 0, 0, 0, 0, 0, m.seq, m.seq, '2027-06-16', (select id from quien where rol = 'AUX')
+from app.caja k cross join (select max(seq) as seq from app.operacion) m where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.codigo = 'IA';
+insert into ids select 'conteo', id from app.arqueo_conteo where clave = 'conteo-1';
+select is(app.conteo_superado('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('conteo')), null, 'recién contado: vale');
+set local role authenticated;
+select lives_ok($$select pg_temp.libre('c0000000-0000-0000-0000-000000000014', '23', true)$$, 'se registra un papel después de contar');
+reset role;
+select matches(app.conteo_superado('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('conteo')), 'recibo 23 del talonario.*cuenta de nuevo', 'ese conteo ya no vale');
+select is((select jsonb_path_query_first(app.arqueo_usuarios('aaaaaaaa-0000-0000-0000-000000000001', c.id), '$[*] ? (@.usuario == "aux@test.local")') ->> 'usuario' from app.arqueo_conteo c where c.clave = 'conteo-1'),
+  'aux@test.local', 'en el arqueo sale a nombre de quien cobró');
+-- Un ajuste vivo de esa caja, con fecha igual o posterior a la del papel.
+insert into app.serie (org_id, codigo, nombre, anio) values ('aaaaaaaa-0000-0000-0000-000000000001', 'AJ', 'Ajustes de arqueo', 2027);
+set local session_replication_role = replica;
+insert into app.operacion (org_id, fecha, sentido, caja_id, moneda, total, serie, numero, idempotency_key, origen, txid)
+select org_id, '2027-06-14', 'entrada', id, 'BOB', 40, 'AJ', 1, 'ajuste:prueba', 'arqueo_ajuste', pg_current_xact_id() from app.caja where codigo = 'IA' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+set local session_replication_role = origin;
+set local role authenticated;
+select matches(pg_temp.err($$select pg_temp.libre('c0000000-0000-0000-0000-000000000015', '24', true)$$), 'ajuste de arqueo .AJ.*Anula el ajuste', 'con un ajuste hecho sin el papel: hay que anularlo antes');
+select is((select count(*)::int from pg_temp.ops('24')), 0, 'y no registra nada');
+select is(pg_temp.libre('c0000000-0000-0000-0000-000000000014', '23', true) ->> 'numero' is not null, true, 'lo registrado antes se puede reintentar');
+reset role;
+set local session_replication_role = replica;
+insert into app.operacion (org_id, fecha, sentido, caja_id, moneda, total, serie, numero, idempotency_key, origen, txid, revierte_a, motivo)
+select org_id, '2027-06-16', 'salida', caja_id, 'BOB', 40, 'AJ', 2, 'anulacion:prueba', origen, pg_current_xact_id(), id, 'se anula' from app.operacion where idempotency_key = 'ajuste:prueba';
+set local session_replication_role = origin;
+set local role authenticated;
+select lives_ok($$select pg_temp.libre('c0000000-0000-0000-0000-000000000015', '24', true)$$, 'anulado el ajuste, se registra');
+
+-- ============================================================ la misma clave no sirve para dos cobros
+select matches(pg_temp.err($$select public.registrar_contingencia('2027-06-13', (select id from quien where rol = 'AUX'), '23', 'registrar_ahorro', jsonb_build_object('p_clave', 'c0000000-0000-0000-0000-000000000014',
+  'p_datos', jsonb_build_object('persona_id', pg_temp.v('juan'), 'moneda', 'BOB', 'importe', 50)))$$), 'la clave ya se usó con otros datos', 'la clave de un ingreso en un ahorro: rechazada');
+select lives_ok($$select public.registrar_contingencia('2027-06-13', (select id from quien where rol = 'AUX'), '25', 'registrar_ahorro', jsonb_build_object('p_clave', 'c0000000-0000-0000-0000-000000000016',
+  'p_datos', jsonb_build_object('persona_id', pg_temp.v('juan'), 'moneda', 'BOB', 'importe', 50)))$$, 'un ahorro del talonario');
+select results_eq($$select fecha, serie, total, caja from pg_temp.ops('25')$$, $$values (date '2027-06-13', 'AH', 50.00, 'AHO')$$, 'en la caja de ahorro y con su fecha');
+select lives_ok('set constraints all immediate', 'todo lo registrado cuadra al confirmar');
+set constraints all deferred;
+
 -- ============================================================ un día cerrado no se toca
 reset role;
 create or replace function app.rechazo_cierre(p_org uuid, p_fecha date) returns text language sql stable as $$ select case when p_fecha <= '2027-06-13' then 'El día ya está cerrado' end $$;
 set local role authenticated;
 select matches(pg_temp.err($$select pg_temp.hojas('c0000000-0000-0000-0000-000000000006', 'v3', '16', 90)$$), 'ya está cerrado', 'no registra en un día cerrado');
-select matches(pg_temp.err($$select public.contingencia_vehiculo('2027-06-13', pg_temp.v('v3'))$$), 'ya está cerrado', 'y lo dice al cargar el vehículo');
+select matches(pg_temp.err($$select public.contingencia_vehiculo('2027-06-13', null)$$), 'ya está cerrado', 'y lo dice al elegir la fecha');
+select is(public.contingencia_vehiculo('2027-06-13', pg_temp.v('v3')) ->> 'precio', '90.00', 'pero se puede releer el vehículo de un cobro sin respuesta');
+select is(pg_temp.libre('c0000000-0000-0000-0000-000000000004', '14') ->> 'numero', (select o ->> 'numero' from reintento), 'el reintento de lo ya registrado devuelve su recibo aunque el día se haya cerrado');
+select is((select count(*)::int from pg_temp.ops('14')), 1, 'sin duplicarlo');
 
 select * from finish();
 rollback;

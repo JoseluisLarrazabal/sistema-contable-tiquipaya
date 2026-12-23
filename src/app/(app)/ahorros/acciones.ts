@@ -4,6 +4,7 @@ import { crearCliente } from "@/lib/supabase/server";
 import { fallaDeRpc, esSesion, type MotivoFalla } from "@/lib/envio-servidor";
 import { validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
 import { UUID } from "@/lib/socios-entrada";
+import { esFechaReal } from "@/lib/cobro-entrada";
 import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
 import { obtenerContexto } from "@/lib/sesion";
 import { leerTodo, type Fila, type Tasa } from "./datos";
@@ -38,10 +39,10 @@ export async function consultarAhorro(clave: string): Promise<RespuestaConsulta>
 export type RespuestaLectura = { ok: true; lista: Fila[]; tasa: Tasa } | { ok: false; motivo: "sesion" | "servicio" };
 
 // Relee la lista y la tasa sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
-export async function leerAhorros(): Promise<RespuestaLectura> {
+export async function leerAhorros(fecha?: string): Promise<RespuestaLectura> {
   const ctx = await obtenerContexto();
   if (ctx.tipo !== "ok") return { ok: false, motivo: "sesion" };
-  const r = await leerTodo(await crearCliente());
+  const r = await leerTodo(await crearCliente(), esFechaReal(fecha ?? "") ? fecha : undefined);
   if (r.ok) return r;
   console.error(`leerAhorros: ${r.codigo ?? ""} ${r.mensaje}`);
   return { ok: false, motivo: esSesion(r.codigo ?? "") ? "sesion" : "servicio" };

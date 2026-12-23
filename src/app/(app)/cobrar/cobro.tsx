@@ -19,7 +19,7 @@ import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros,
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
 import { Gestiones } from "./gestiones";
-import { usePapel } from "../caja/contingencia/papel";
+import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
@@ -74,6 +74,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const base = !!vehiculo && !baja && carga === "ok" && modo !== null && precio !== null;
   const puedeCobrar = base && fase === "edicion"; // las entradas solo se tocan en edición
   const bloqueado = fase === "enviando" || fase === "pendiente";
+  useFijarPapel(bloqueado);
   const semanas = datos?.semanas ?? [];
   const rejillaActiva = puedeCobrar && vista.semanasActivas;
   const limite = vista.limite; // las semanas de una gestión posterior están bloqueadas
@@ -609,7 +610,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
               </div>
               {fase === "pendiente" ? (
                 <div className="pend">
-                  <p>Revisa Últimos cobros: si el cobro aparece ahí, ya está registrado.</p>
+                  <p>{papel ? "Pulsa Reintentar: si ya estaba registrado, muestra sus recibos y no lo repite." : "Revisa Últimos cobros: si el cobro aparece ahí, ya está registrado."}</p>
                   <button type="button" className="btn btn-primary btn-big" aria-describedby="cobro-falla" onClick={() => void cobrar()}>Reintentar</button>
                   <button type="button" className="btn btn-secundario" disabled={!verificado} onClick={descartar}>
                     {verificado ? "Descartar" : "Descartar (revisando…)"}

@@ -21,7 +21,8 @@ import { imprimirComo } from "@/lib/imprimir";
 import { soloElUltimo } from "@/lib/ultimo-pedido";
 import { ahorroDeSocio, consultarAhorro, leerAhorros, registrarAhorro, type Ahorrado, type Ahorro, type Movimiento } from "./acciones";
 import type { Fila, Tasa } from "./datos";
-import { usePapel } from "../caja/contingencia/papel";
+import { llaveDe } from "@/lib/contingencia";
+import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
 // registró el ahorro; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -35,7 +36,7 @@ type Persona = { nombre: string; codigo: string; placa: string | null };
 
 export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
   const papel = usePapel(); // recibo del talonario de contingencia
-  const llave = papel ? `${LLAVE}-talonario` : LLAVE;
+  const llave = llaveDe(LLAVE, papel);
   const mira = soloMira(rol); // VEN y FIS: buscan y leen, sin registrar ni imprimir
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null } });
@@ -47,6 +48,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   const [ultimoAhorrado] = useState(soloElUltimo); // la respuesta de un socio anterior no se muestra bajo el nuevo
   const [est, dispatch] = useReducer(siguiente, INICIAL);
   const fase = est.fase;
+  useFijarPapel(fase === "enviando" || fase === "pendiente");
   const falla = est.fase === "edicion" || est.fase === "pendiente" ? est.falla : null;
   const consulta = est.fase === "pendiente" ? est.consulta : null;
   const hecho = est.fase === "hecho" ? est.hecho : null;
@@ -92,7 +94,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   // Devuelve lo leído, o null si no se pudo. No toca el formulario ni la clave ni muestra errores: solo marca la lectura como desfasada.
   async function refrescar(): Promise<Datos | null> {
     try {
-      const r = await leerAhorros();
+      const r = await leerAhorros(papel?.fecha);
       if (!r.ok) {
         setLeido(false);
         return null;
@@ -303,8 +305,8 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
           </div>
         </div>}
         {faltaTasa && (
-          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio de hoy: sin ella no se puede ahorrar en dólares.{" "}
-            {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">Registrar la tasa de hoy</Link> : "La registra Contabilidad"}{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${tasa.ultima.fecha.split("-").reverse().join("/")})` : ""}.</span></p>
+          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se puede ahorrar en dólares.{" "}
+            {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">{papel ? "Registrar la tasa" : "Registrar la tasa de hoy"}</Link> : "La registra Contabilidad"}{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${tasa.ultima.fecha.split("-").reverse().join("/")})` : ""}.</span></p>
         )}
         {falla?.campo && <p id="ah-err" className="err" role="alert">{falla.texto}</p>}
       </form>
@@ -335,7 +337,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
               <dl className="lines" aria-label="Lo ya ahorrado por el socio">
                 <dt>Ya ahorrado por el socio</dt>
                 <dd>{saldo}</dd>
-                {enDolares && <><dt>Tasa de hoy</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
               </dl>
             </div>
             <div className="total"><span className="tl">Entra a la caja de ahorro</span><span className="tv" aria-live="polite">{importe === null ? "—" : monto(importe / 100, f.moneda)}</span></div>

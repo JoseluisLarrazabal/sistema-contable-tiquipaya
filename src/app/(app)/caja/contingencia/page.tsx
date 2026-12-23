@@ -12,7 +12,7 @@ import { crearCliente } from "@/lib/supabase/server";
 import { Ahorros } from "../../ahorros/ahorros";
 import { leerTodo as leerAhorros } from "../../ahorros/datos";
 import { Buscador } from "../../cobrar/buscador";
-import { usuariosDeCaja } from "../../configuracion/datos";
+import { asignaciones, usuariosDeCaja } from "../../configuracion/datos";
 import { Ingresos } from "../../ingresos/ingresos";
 import { leerTodo as leerIngresos } from "../../ingresos/datos";
 import { leerVenta } from "../../vender/datos";
@@ -23,7 +23,7 @@ export const metadata = { title: "Contingencia" };
 
 const COBROS = { cobrar: "Hojas y frecuencias", ingresos: "Otros ingresos", material: "Material", ahorros: "Ahorros" };
 type Tipo = keyof typeof COBROS;
-type Fila = { fecha: string; talonario: string; recibos: string[]; total: number | string; moneda: "BOB" | "USD"; caja: string; paga: string | null; registrado: string; registro: string | null; anulado: boolean };
+type Fila = { fecha: string; talonario: string; recibos: string[]; total: number | string; moneda: "BOB" | "USD"; caja: string; cobro: string | null; paga: string | null; registrado: string; registro: string | null; anulado: boolean };
 
 // Suspense propio: leer la sesión es E/S sin caché (igual que /caja).
 export default function Page({ searchParams }: PageProps<"/caja/contingencia">) {
@@ -57,6 +57,8 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
     }
   }
   const listo = edita && quien && !falla;
+  // La caja es la que tiene asignada hoy: si se la cambiaron después del corte, hay que verlo antes de registrar.
+  const cajas = listo ? (await asignaciones()).filter((a) => a.user_id === quien.id).map((a) => a.nombre) : [];
 
   return (
     <section className="view" aria-labelledby="titulo">
@@ -85,8 +87,9 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
               <Link key={k} href={`/caja/contingencia?${new URLSearchParams({ fecha, cobro: usuario, tipo: k })}`} aria-current={k === tipo ? "page" : undefined}>{v}</Link>
             ))}
           </nav>
-          <Talonario key={`${fecha}|${usuario}|${tipo}`} fecha={fecha} usuario={usuario}>
-            <Cobros tipo={tipo} usuario={ctx.userId} rol={ctx.rol} />
+          <p className="hint">{cajas.length ? `El dinero entra en la caja que ${quien.email} tiene asignada hoy: ${cajas.join(", ")}.` : `${quien.email} no tiene caja asignada: solo se puede registrar si hay una única caja de ese tipo.`}</p>
+          <Talonario key={`${fecha}|${usuario}|${tipo}`} fecha={fecha} usuario={usuario} llave={`talonario-${fecha}-${usuario}-${tipo}`}>
+            <Cobros fecha={fecha} tipo={tipo} usuario={ctx.userId} rol={ctx.rol} />
           </Talonario>
         </>
       ) : <Registrados />}
@@ -95,15 +98,15 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
 }
 
 // Las mismas pantallas de cobro; dentro de <Talonario> registran con la fecha y el número del papel.
-async function Cobros({ tipo, usuario, rol }: { tipo: Tipo; usuario: string; rol: Rol }) {
+async function Cobros({ fecha, tipo, usuario, rol }: { fecha: string; tipo: Tipo; usuario: string; rol: Rol }) {
   if (tipo === "cobrar") return <div className="vent"><Buscador rol={rol} /></div>;
   const supabase = await crearCliente();
-  if (tipo === "material") return <Vender usuario={usuario} anula inicial={await leerVenta(supabase).catch((e) => { console.error("vender:", e); return null; })} />;
+  if (tipo === "material") return <Vender usuario={usuario} anula inicial={await leerVenta(supabase, fecha).catch((e) => { console.error("vender:", e); return null; })} />;
   if (tipo === "ingresos") {
-    const r = await leerIngresos(supabase, rol);
+    const r = await leerIngresos(supabase, rol, fecha);
     return <Ingresos usuario={usuario} rol={rol} inicial={r.ok ? r : null} />;
   }
-  const r = await leerAhorros(supabase);
+  const r = await leerAhorros(supabase, fecha);
   return <Ahorros usuario={usuario} rol={rol} inicial={r.ok ? r : null} />;
 }
 
@@ -120,9 +123,9 @@ async function Registrados() {
       <h2 className="sec">Recibos del talonario ya registrados</h2>
       <div className="recent" role="region" aria-label="Recibos del talonario ya registrados" tabIndex={0}>
         <table className="tbl">
-          <thead><tr><th scope="col">Talonario</th><th scope="col">Fecha</th><th scope="col">Recibo del sistema</th><th scope="col">Paga</th><th scope="col" className="num">Importe</th><th scope="col">Caja</th><th scope="col">Registró</th></tr></thead>
+          <thead><tr><th scope="col">Talonario</th><th scope="col">Fecha</th><th scope="col">Recibo del sistema</th><th scope="col">Paga</th><th scope="col" className="num">Importe</th><th scope="col">Caja</th><th scope="col">Cobró</th><th scope="col">Registró</th></tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td className="vacio" colSpan={7}>No hay ninguno.</td></tr>}
+            {filas.length === 0 && <tr><td className="vacio" colSpan={8}>No hay ninguno.</td></tr>}
             {filas.map((f) => (
               <tr key={f.recibos.join()} className={f.anulado ? "void" : undefined}>
                 <td className="num">{f.talonario}{f.anulado && <span className="tag-void">Anulado</span>}</td>
@@ -131,6 +134,7 @@ async function Registrados() {
                 <td className="cut">{f.paga}</td>
                 <td className="num">{f.moneda === "USD" ? "USD" : "Bs"} {formatearMonto(aCentavos(Number(f.total)))}</td>
                 <td className="cut">{f.caja}</td>
+                <td className="cut">{f.cobro}</td>
                 <td className="cut">{f.registro}</td>
               </tr>
             ))}

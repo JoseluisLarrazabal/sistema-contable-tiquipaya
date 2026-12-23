@@ -8,6 +8,7 @@ import { avisos, formatearFecha, formatearPlaca, placaDe, prepararFilas, type Fi
 import { buscarSocios } from "@/lib/acciones-busqueda";
 import type { Rol } from "@/lib/menu";
 import { UUID } from "@/lib/socios-entrada";
+import { usePapel } from "../caja/contingencia/papel";
 import { Cobro } from "./cobro";
 
 // inicial: viene de la lista de frecuencias pendientes (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear.
@@ -15,6 +16,7 @@ export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: str
   const [filas, setFilas] = useState<Fila[]>([]);
   const [elegida, setElegida] = useState<Fila | null>(null);
   const caja = useRef<ControlBusqueda>(null);
+  const papel = usePapel(); // recibo del talonario de contingencia
   const [ocupado, setOcupado] = useState(false); // cobro en vuelo o por confirmar: no se puede cambiar de vehículo
   // Lo escribe Cobro al cambiar de fase y NO se limpia al ocultarse la pantalla (Activity): con un cobro por confirmar, la llegada desde otra pantalla no lo pisa.
   const ocupadoRef = useRef(false);
@@ -95,7 +97,7 @@ export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: str
         <div className="sec-head">
           <h2 className="sec">Vehículo</h2>
           <div className="sec-lado">
-            {ocupado
+            {papel ? null : ocupado // de la lista se sale a un cobro normal, con fecha de hoy
               ? <span className="enlace" aria-disabled="true" title="Termina o descarta el cobro pendiente antes de salir a la lista.">Frecuencias pendientes</span>
               : <Link href="/cobrar/frecuencias" className="enlace">Frecuencias pendientes</Link>}
             <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>

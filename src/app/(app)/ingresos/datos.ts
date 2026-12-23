@@ -20,20 +20,23 @@ const SERIES_AJENAS = ["HR", "AH", "EG", "AS"];
 
 export type Lectura = { ok: true; lista: Fila[]; conceptos: Concepto[]; fondos: Fondo[] } | { ok: false; codigo?: string; mensaje: string };
 
+// fecha: la de un recibo del talonario de contingencia, con los precios y fondos de ese día.
 // Todo lo que muestra la pantalla y puede cambiar: lo cobrado hoy, el catálogo (con su precio de hoy) y los fondos. La lee la página y la acción que relee sin recargar.
-export async function leerTodo(supabase: SupabaseClient, rol: Rol): Promise<Lectura> {
-  const hoy = hoyContable();
-  const [lista, conceptos, fondos] = await Promise.all([
+export async function leerTodo(supabase: SupabaseClient, rol: Rol, fecha?: string): Promise<Lectura> {
+  const hoy = fecha ?? hoyContable();
+  const [lista, conceptos, fondos, deEseDia] = await Promise.all([
     supabase.rpc("ingresos_de_hoy"),
     supabase.from("v_conceptos").select("codigo, nombre, naturaleza, serie, fondo, exige_persona, importe_libre, roles_habilitados, precio_vigente, uso, requisito").eq("activo", true).order("nombre"),
     supabase.from("v_centros_costo").select("codigo, nombre, vigente_desde, vigente_hasta").order("codigo"),
+    fecha ? supabase.rpc("contingencia_precios", { p_fecha: fecha }) : null,
   ]);
-  const falla = lista.error ?? conceptos.error ?? fondos.error;
+  const falla = lista.error ?? conceptos.error ?? fondos.error ?? deEseDia?.error;
   if (falla) return { ok: false, codigo: falla.code, mensaje: falla.message };
   return {
     ok: true,
     lista: ((lista.data ?? []) as FilaV[]).map((r) => ({ ...r, total: Number(r.total) })),
     conceptos: (conceptos.data as ConceptoV[])
+      .map((c) => (deEseDia ? { ...c, precio_vigente: (deEseDia.data.conceptos as Record<string, number>)[c.codigo] ?? null } : c))
       .filter((c) => NATURALEZAS.includes(c.naturaleza) && c.uso === null && !SERIES_AJENAS.includes(c.serie) && c.roles_habilitados.includes(rol) && (c.importe_libre || c.precio_vigente !== null))
       .map((c) => ({ codigo: c.codigo, nombre: c.nombre, fondo: c.fondo, libre: c.importe_libre, precio: c.importe_libre ? null : aCentavos(Number(c.precio_vigente)), exigePersona: c.exige_persona,
         requisito: c.requisito as Requisito | null })),

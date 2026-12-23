@@ -19,7 +19,8 @@ import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type
 import { consultarIngreso, consultarRequisitos, leerIngresos, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
 import { esRequisitoPago, REQUISITOS, type Requisito } from "@/lib/conceptos";
 import { imprimirComo } from "@/lib/imprimir";
-import { usePapel } from "../caja/contingencia/papel";
+import { llaveDe } from "@/lib/contingencia";
+import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 
 // precio en centavos (null si el concepto es de importe libre); libre: la persona escribe el importe.
 export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean; requisito: Requisito | null };
@@ -38,7 +39,7 @@ type Datos = { conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[] };
 
 export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
   const papel = usePapel(); // recibo del talonario de contingencia
-  const llave = papel ? `${LLAVE}-talonario` : LLAVE;
+  const llave = llaveDe(LLAVE, papel);
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { conceptos: [], fondos: [], lista: [] });
   const { conceptos, fondos, lista } = datos;
@@ -48,6 +49,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const [persona, setPersona] = useState<Referencia | null>(null);
   const [est, dispatch] = useReducer(siguiente, INICIAL);
   const fase = est.fase;
+  useFijarPapel(fase === "enviando" || fase === "pendiente");
   const falla = est.fase === "edicion" || est.fase === "pendiente" ? est.falla : null;
   const dup = est.fase === "edicion" ? est.dup : null;
   const consulta = est.fase === "pendiente" ? est.consulta : null;
@@ -132,7 +134,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   // Devuelve lo leído, o null si no se pudo. No toca el formulario ni la clave ni muestra errores: solo marca la lectura como desfasada.
   async function refrescar(): Promise<Datos | null> {
     try {
-      const r = await leerIngresos();
+      const r = await leerIngresos(papel?.fecha);
       if (!r.ok) {
         setLeido(false);
         return null;
