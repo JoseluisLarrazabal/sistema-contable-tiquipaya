@@ -159,8 +159,19 @@ begin
     raise exception 'el estado solo puede ser en uso o en reparación: la baja se da aparte, con su motivo' using errcode = 'P0001';
   end if;
 
+  if v_id is not null then
+    select * into v_viejo from app.activo_fijo a where a.org_id = v_org and a.id = v_id for update;
+    if not found then
+      raise exception 'el activo no existe' using errcode = 'P0002';
+    end if;
+    if v_viejo.estado = 'baja' then
+      raise exception 'un activo dado de baja ya no se corrige' using errcode = 'P0001';
+    end if;
+  end if;
+
   -- El número del asiento se comprueba contra los que existen. La numeración se reinicia cada año, así que un número puede
-  -- aparecer en más de un año: si es el caso se pide el año y no se guarda nada. Un asiento anulado, o el que lo anula, no es una compra.
+  -- aparecer en más de un año: si es el caso se pide el año y no se guarda nada. Un asiento anulado, o el que lo anula, no es una compra;
+  -- si se anuló después de enlazarlo, el activo se puede seguir corrigiendo y la consulta avisa.
   v_txt := app.obl_texto(p_datos -> 'asiento_numero', 'el número de asiento', 12, false);
   if v_txt is not null then
     if v_txt !~ '^[0-9]{1,12}$' then
@@ -180,7 +191,8 @@ begin
     if v_cuantos > 1 then
       raise exception 'el número de asiento % aparece en más de un año: indica el año del asiento', v_numero using errcode = 'P0001';
     end if;
-    if exists (select 1 from app.asiento s where s.org_id = v_org and (s.revierte_a = v_asiento or s.id = v_asiento and s.revierte_a is not null)) then
+    if v_asiento is distinct from v_viejo.asiento_id
+       and exists (select 1 from app.asiento s where s.org_id = v_org and (s.revierte_a = v_asiento or s.id = v_asiento and s.revierte_a is not null)) then
       raise exception 'el asiento % está anulado o es una anulación: escribe el de la compra', v_numero using errcode = 'P0001';
     end if;
   end if;
@@ -190,13 +202,6 @@ begin
   end if;
 
   if v_id is not null then
-    select * into v_viejo from app.activo_fijo a where a.org_id = v_org and a.id = v_id for update;
-    if not found then
-      raise exception 'el activo no existe' using errcode = 'P0002';
-    end if;
-    if v_viejo.estado = 'baja' then
-      raise exception 'un activo dado de baja ya no se corrige' using errcode = 'P0001';
-    end if;
     update app.activo_fijo a set categoria = v_categoria, nombre = v_nombre, fecha_compra = v_fecha, costo = v_costo,
       ubicacion = v_ubicacion, responsable = v_responsable, asiento_id = v_asiento, estado = coalesce(v_estado, a.estado)
     where a.org_id = v_org and a.id = v_id;
@@ -239,7 +244,7 @@ end $$;
 -- Listado de activos con su categoría y el asiento de la compra. Sirve también para la ficha: se abre el renglón por su id.
 create function public.activos_fijos() returns table (
   id uuid, codigo text, categoria text, categoria_nombre text, deprecia boolean, vida_util_anios int, nombre text,
-  fecha_compra date, costo numeric, ubicacion text, responsable text, estado text, asiento_numero bigint, asiento_fecha date, baja_motivo text
+  fecha_compra date, costo numeric, ubicacion text, responsable text, estado text, asiento_numero bigint, asiento_fecha date, asiento_anulado boolean, baja_motivo text
 )
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -249,12 +254,13 @@ begin
   perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
   return query
     select a.id, a.codigo, a.categoria, c.nombre, c.deprecia, c.vida_util_anios, a.nombre, a.fecha_compra,
-           a.costo, a.ubicacion, a.responsable, a.estado, s.numero, s.fecha, a.baja_motivo
+           a.costo, a.ubicacion, a.responsable, a.estado, s.numero, s.fecha,
+           exists (select 1 from app.asiento x where x.org_id = a.org_id and x.revierte_a = s.id), a.baja_motivo
     from app.activo_fijo a
     join app.activo_categoria c on c.org_id = a.org_id and c.codigo = a.categoria
     left join app.asiento s on s.org_id = a.org_id and s.id = a.asiento_id
     where a.org_id = v_org
-    order by a.codigo;
+    order by length(a.codigo), a.codigo; -- AF-10000 va después de AF-9999
 end $$;
 
 -- Categorías para el formulario y para la pantalla de Configuración.

@@ -23,7 +23,7 @@ export function FormActivo({ activo, categorias }: { activo: Activo | null; cate
       <Campo id="costo" name="costo" etiqueta="Costo (Bs)" required inputMode="decimal" defaultValue={activo ? String(activo.costo) : ""} ayuda="Lo que costó al comprarlo, con hasta 2 decimales." />
       <Campo id="ubicacion" name="ubicacion" etiqueta="Ubicación" maxLength={100} defaultValue={activo?.ubicacion ?? ""} />
       <Campo id="responsable" name="responsable" etiqueta="Responsable" maxLength={100} defaultValue={activo?.responsable ?? ""} />
-      <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" defaultValue={activo?.asiento_numero ? String(activo.asiento_numero) : ""} ayuda="Opcional. El asiento se hace aparte: aquí solo se anota su número y se comprueba contra los que existen." />
+      <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" defaultValue={activo?.asiento_numero ? String(activo.asiento_numero) : ""} ayuda={activo?.asiento_anulado ? "Este asiento se anuló después de anotarlo. Escribe el que lo reemplaza, o déjalo vacío." : "Opcional. El asiento se hace aparte: aquí solo se anota su número y se comprueba contra los que existen."} />
       <Campo id="asiento_anio" name="asiento_anio" etiqueta="Año del asiento" inputMode="numeric" maxLength={4} defaultValue={activo?.asiento_fecha?.slice(0, 4) ?? ""} ayuda="Solo si el número se repite: cada año la numeración empieza de nuevo." />
       {activo && (
         <div className="field">

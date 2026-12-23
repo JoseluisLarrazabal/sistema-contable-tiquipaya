@@ -1,5 +1,5 @@
 begin;
-select plan(62);
+select plan(64);
 
 -- ACT-01: registro de activos fijos. Prueba: alta, corrección, baja, terreno sin depreciación, asiento inexistente rechazado y
 -- roles sin permiso rechazados. El registro no mueve dinero ni crea asientos: el asiento de la compra se hace aparte.
@@ -102,8 +102,11 @@ select lives_ok($$select public.guardar_activo(pg_temp.v('a1'), '{"categoria":"M
   'con el año, se guarda');
 select is((select asiento_fecha from public.activos_fijos() where id = pg_temp.v('a1')), date '2026-12-30', 'y queda el de ese año');
 select lives_ok($$select public.anular_asiento_manual(pg_temp.v('asiento26'), 'mal hecho')$$, 'se anula el de 2026');
-select matches(pg_temp.err($$select public.guardar_activo(pg_temp.v('a1'), '{"categoria":"MAQ","nombre":"Torno","fecha_compra":"2027-01-10","costo":12000.50,"asiento_numero":"1","asiento_anio":"2026"}'::jsonb)$$),
-  'está anulado', 'un asiento anulado no vale');
+select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"MAQ","nombre":"Otra","fecha_compra":"2027-01-10","costo":100,"asiento_numero":"1","asiento_anio":"2026"}'::jsonb)$$),
+  'está anulado', 'un asiento anulado no vale para otro activo');
+select is((select asiento_anulado from public.activos_fijos() where id = pg_temp.v('a1')), true, 'la consulta avisa que el enlazado se anuló');
+select lives_ok($$select public.guardar_activo(pg_temp.v('a1'), '{"categoria":"MAQ","nombre":"Torno","fecha_compra":"2027-01-10","costo":12000.50,"ubicacion":"Taller","asiento_numero":"1","asiento_anio":"2026"}'::jsonb)$$,
+  'y ese activo se puede seguir corrigiendo sin tocar el número');
 select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"terreno","nombre":"Terreno","deprecia":true,"vida_util_anios":50}'::jsonb)$$),
   'un terreno no se deprecia', 'tampoco escrito en minúsculas');
 select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"INVENTADA","nombre":"Otra","fecha_compra":"2027-01-10","costo":100}'::jsonb)$$),

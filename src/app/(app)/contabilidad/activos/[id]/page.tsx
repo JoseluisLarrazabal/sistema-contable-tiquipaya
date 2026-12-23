@@ -4,9 +4,10 @@ import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { ESTADOS } from "@/lib/activos-entrada";
 import { escribe } from "@/lib/menu";
+import { UUID } from "@/lib/socios-entrada";
 import { crearCliente } from "@/lib/supabase/server";
 import { Pagina } from "../../../configuracion/pagina";
-import { exigirLectura, type Activo, type Categoria } from "../datos";
+import { asientoDe, exigirLectura, type Activo, type Categoria } from "../datos";
 import { FormActivo, FormBaja } from "../form-activo";
 
 export const metadata = { title: "Activo" };
@@ -21,10 +22,11 @@ export default function Page({ params }: PageProps<"/contabilidad/activos/[id]">
 
 async function Ficha({ params }: { params: PageProps<"/contabilidad/activos/[id]">["params"] }) {
   const id = (await params).id;
+  if (!UUID.test(id)) notFound();
   const supabase = await crearCliente();
-  const [r, c] = await Promise.all([supabase.rpc("activos_fijos"), supabase.rpc("activo_categorias")]);
+  const [r, c] = await Promise.all([supabase.rpc("activos_fijos").eq("id", id), supabase.rpc("activo_categorias")]);
   exigirLectura(r.error ?? c.error);
-  const activo = ((r.data ?? []) as Activo[]).find((a) => a.id === id);
+  const activo = ((r.data ?? []) as Activo[])[0];
   if (!activo) notFound();
   const categorias = (c.data ?? []) as Categoria[];
   return (
@@ -55,7 +57,7 @@ function Datos({ a }: { a: Activo }) {
       <dt>Costo</dt><dd>Bs {formatearMonto(aCentavos(Number(a.costo)))}</dd>
       <dt>Ubicación</dt><dd>{a.ubicacion ?? "—"}</dd>
       <dt>Responsable</dt><dd>{a.responsable ?? "—"}</dd>
-      <dt>Asiento de la compra</dt><dd>{a.asiento_numero === null ? "—" : `${a.asiento_numero}/${a.asiento_fecha!.slice(0, 4)}`}</dd>
+      <dt>Asiento de la compra</dt><dd>{asientoDe(a)}</dd>
     </dl>
   );
 }

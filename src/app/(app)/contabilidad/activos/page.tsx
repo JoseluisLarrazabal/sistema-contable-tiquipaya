@@ -6,7 +6,7 @@ import { ESTADOS } from "@/lib/activos-entrada";
 import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
-import { exigirLectura, type Activo } from "./datos";
+import { asientoDe, exigirLectura, leerActivos } from "./datos";
 
 export const metadata = { title: "Activos fijos" };
 
@@ -25,9 +25,8 @@ async function Activos() {
   const ctx = await exigirRol(...LECTURA);
   const actua = escribe(ctx.rol);
   const supabase = await crearCliente();
-  const [r, c] = await Promise.all([supabase.rpc("activos_fijos"), supabase.rpc("activo_categorias")]);
-  exigirLectura(r.error ?? c.error);
-  const filas = (r.data ?? []) as Activo[];
+  const [filas, c] = await Promise.all([leerActivos(supabase), supabase.rpc("activo_categorias")]);
+  exigirLectura(c.error);
   const cats = (c.data ?? []) as { codigo: string; nombre: string; en_uso: number }[];
   const enUso = filas.filter((f) => f.estado !== "baja");
   const total = enUso.reduce((s, f) => s + aCentavos(Number(f.costo)), 0);
@@ -48,7 +47,7 @@ async function Activos() {
         Los terrenos no se deprecian. {cats.length === 0 && "Antes de registrar un activo, define las categorías en «Categorías y vida útil»."}
       </p>
       <div className="recent" role="region" aria-label="Activos" tabIndex={0}>
-        <table className="tbl cta-tabla inv-tbl">
+        <table className="tbl cta-tabla">
           <thead>
             <tr>
               <th scope="col">Código</th>
@@ -76,7 +75,7 @@ async function Activos() {
                 <td>{f.ubicacion ?? "—"}</td>
                 <td>{f.responsable ?? "—"}</td>
                 <td>{ESTADOS[f.estado]}</td>
-                <td className="num">{f.asiento_numero === null ? "—" : `${f.asiento_numero}/${f.asiento_fecha!.slice(0, 4)}`}</td>
+                <td className="num">{asientoDe(f)}</td>
               </tr>
             ))}
           </tbody>
