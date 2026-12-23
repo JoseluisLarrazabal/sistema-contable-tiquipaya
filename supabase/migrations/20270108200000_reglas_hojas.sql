@@ -1044,7 +1044,7 @@ begin
   end if;
   if v_reparte then
     -- El reparto nuevo se pone igual en todas las líneas que repartían: si hoy difieren, igualarlos cambiaría la regla sin avisar.
-    if (select count(distinct r.rep) from (
+    if not v_sucedido and (select count(distinct r.rep) from (
           select (select string_agg(c.codigo || '=' || f.importe, ',' order by c.codigo) from app.regla_linea_fondo f
                   join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id where f.org_id = l.org_id and f.regla_linea_id = l.id) as rep
           from app.regla_linea l where l.org_id = v_org and l.regla_id = v_r.id) r where r.rep is not null) > 1 then
@@ -1074,6 +1074,26 @@ begin
     end if;
   elsif p_fondos is not null then
     raise exception 'el concepto % no reparte por fondo en la regla de esa fecha: quita el reparto, o crea antes la regla que reparte', p_concepto using errcode = 'P0001';
+  end if;
+
+  -- El precio que gana sucesor deja de tener la regla de hoy como respaldo: si la de su fecha no suma su importe, se queda con la de hoy.
+  if v_reparte and not v_sucedido and p_vigente_desde <= v_hoy
+     and not exists (select 1 from app.tarifa t where t.org_id = v_org and t.concepto_id = v_k.id and t.vigente_desde = p_vigente_desde) then
+    update app.tarifa t set reparto = x.reparto
+    from (select jsonb_agg(jsonb_build_object('fondo', c.codigo, 'importe', f.importe) order by c.codigo) as reparto, sum(f.importe) as suma
+          from app.regla_linea_fondo f join app.centro_costo c on c.org_id = f.org_id and c.id = f.centro_costo_id
+          where f.org_id = v_org and f.regla_linea_id = (select l.id from app.regla_linea l where l.org_id = v_org and l.regla_id = v_r.id
+                  and exists (select 1 from app.regla_linea_fondo z where z.org_id = v_org and z.regla_linea_id = l.id) order by l.n limit 1)) x
+    where t.org_id = v_org and t.concepto_id = v_k.id and t.reparto is null and t.precio = x.suma
+      and t.vigente_desde = (select max(a.vigente_desde) from app.tarifa a
+                             where a.org_id = v_org and a.concepto_id = v_k.id and a.vigente_desde < p_vigente_desde)
+      and not exists (select 1 from app.regla_linea l join app.regla_linea_fondo f on f.org_id = l.org_id and f.regla_linea_id = l.id
+            where l.org_id = v_org and l.regla_id = (
+              select r.id from app.regla_contable r
+              where r.org_id = v_org and r.concepto_id = v_k.id and r.sentido = 'entrada' and r.reemplazada_en is null
+                and (r.moneda is null or r.moneda = 'BOB') and r.vigente_desde <= t.vigente_desde
+              order by (r.moneda is not null) desc, r.vigente_desde desc limit 1)
+            group by l.id having sum(f.importe) = t.precio);
   end if;
 
   insert into app.tarifa (org_id, concepto_id, vigente_desde, precio, reparto)

@@ -1,7 +1,7 @@
 -- Reglas del 22-dic-2026 (docs/plan-reglas-hojas.md): mínimo por modalidad, pago anual de la volqueta, precio de cada gestión y feriados.
 -- Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(167);
+select plan(178);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -471,6 +471,84 @@ select is((select concat_ws(' ', coalesce(t.reparto::text, 'sin reparto'), (sele
     where r.concepto_id = t.concepto_id and r.reemplazada_en is null and r.vigente_desde = current_setting('test.hoy')::date))
   from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = 'FUT' and t.vigente_desde = '2027-01-01'),
   'sin reparto 7/3', 'sin reparto guardado, con la versión de la regla de hoy');
+
+-- Al ganar sucesor, el precio que regía no pierde su reparto. Todo el mismo día, con una regla vieja que no suma esos importes.
+create function pg_temp.concepto(p_c text) returns void language plpgsql as $$
+begin
+  perform pg_temp.adm();
+  perform public.guardar_concepto(p_c, p_c, 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
+  perform public.guardar_regla(p_c, 'entrada', null, '2022-01-01',
+    '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":30},{"fondo":"FAS","importe":20}]}]');
+  perform pg_temp.con();
+end $$;
+create function pg_temp.carga(p_f date, p numeric, p_a numeric, p_b numeric, p_fondo text, p_c text) returns void language plpgsql as $$
+declare v text := pg_temp.tar(p_f, p, p_a, p_b, p_fondo, p_c);
+begin if v <> 'ok' then raise exception '% %: %', p_c, p_f, v; end if; end $$;
+create function pg_temp.guardados(p_c text) returns text language sql security definer as $$
+  select string_agg(extract(year from t.vigente_desde) || ' ' || coalesce((select string_agg(trim_scale((x ->> 'importe')::numeric)::text, '/' order by x ->> 'fondo')
+    from jsonb_array_elements(t.reparto) x), '-'), ' | ' order by t.vigente_desde)
+  from app.tarifa t join app.concepto k on k.id = t.concepto_id where k.codigo = p_c $$;
+create function pg_temp.usa(p_c text) returns void language plpgsql as $$
+begin perform pg_temp.adm(); perform public.fijar_uso_concepto('nivelacion', p_c); end $$;
+
+select pg_temp.concepto('SUBE');
+select pg_temp.carga('2024-01-01', 70, 45, 25, 'FAS', 'SUBE');
+select pg_temp.carga('2025-01-01', 80, 50, 30, 'FAS', 'SUBE');
+select is(pg_temp.guardados('SUBE'), '2024 45/25 | 2025 -', 'del más viejo al más nuevo: el anterior se queda con su reparto');
+select pg_temp.usa('SUBE');
+select is(pg_temp.nivelar(85, 'suc85', '7301SUC', 2024), 'ADM 360.00 | FAS 200.00', 'y 2024 sale asentado');
+
+select pg_temp.concepto('IGUAL');
+select pg_temp.carga('2024-01-01', 70, 45, 25, 'FAS', 'IGUAL');
+select pg_temp.carga('2025-01-01', 70, 50, 20, 'FAS', 'IGUAL');
+select pg_temp.usa('IGUAL');
+select is(pg_temp.nivelar(86, 'suc86', '7302SUC', 2024), 'ADM 360.00 | FAS 200.00', 'mismo importe, otro reparto: no toma los fondos del nuevo');
+
+select pg_temp.concepto('TRIO');
+select pg_temp.carga('2023-01-01', 60, 40, 20, 'FAS', 'TRIO');
+select pg_temp.carga('2024-01-01', 70, 45, 25, 'FAS', 'TRIO');
+select pg_temp.carga('2025-01-01', 80, 50, 30, 'FAS', 'TRIO');
+select is(pg_temp.guardados('TRIO'), '2023 40/20 | 2024 45/25 | 2025 -', 'tres precios seguidos: cada uno con el suyo');
+select pg_temp.carga('2025-01-01', 80, 55, 25, 'FAS', 'TRIO');
+select is(pg_temp.guardados('TRIO'), '2023 40/20 | 2024 45/25 | 2025 -', 'corregir el vigente no toca el anterior');
+
+select pg_temp.concepto('BAJA');
+select pg_temp.carga('2025-01-01', 80, 50, 30, 'FAS', 'BAJA');
+select pg_temp.carga('2024-01-01', 70, 45, 25, 'FAS', 'BAJA');
+select is(pg_temp.guardados('BAJA'), '2024 45/25 | 2025 -', 'del más nuevo al más viejo: igual');
+
+-- Un precio futuro todavía no es sucesor, y corregir un precio que ya existe no le pasa su reparto al anterior.
+select pg_temp.concepto('FUTU');
+select pg_temp.carga('2024-01-01', 70, 45, 25, 'FAS', 'FUTU');
+select pg_temp.carga('2028-01-01', 70, 50, 20, 'FAS', 'FUTU');
+select is(pg_temp.guardados('FUTU'), '2024 - | 2028 -', 'con el sucesor a futuro, el vigente sigue sin reparto guardado');
+select set_config('test.hoy', '2028-01-02', true);
+select pg_temp.carga('2028-01-01', 70, 55, 15, 'FAS', 'FUTU');
+select is(pg_temp.guardados('FUTU'), '2024 - | 2028 -', 'corregir no es dar sucesor');
+select set_config('test.hoy', '2027-06-01', true);
+-- Si la regla de la fecha del precio ya suma su importe, esa sigue mandando: tener sucesor no cambia los fondos.
+select pg_temp.concepto('HIST');
+select pg_temp.adm();
+select public.guardar_regla('HIST', 'entrada', null, '2024-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":45},{"fondo":"FAS","importe":25}]}]');
+select pg_temp.con();
+select pg_temp.carga('2024-01-01', 70, 60, 10, 'FAS', 'HIST');
+select pg_temp.carga('2025-01-01', 80, 50, 30, 'FAS', 'HIST');
+select pg_temp.usa('HIST');
+select is(pg_temp.nivelar(87, 'suc87', '7303SUC', 2024), 'ADM 360.00 | FAS 200.00', 'la regla de su fecha');
+
+-- Una regla que reparte distinto en cada línea no impide corregir un precio viejo: ahí no se toca ninguna regla.
+select pg_temp.concepto('DOS');
+select pg_temp.carga('2024-01-01', 70, 45, 25, 'FAS', 'DOS');
+select pg_temp.carga('2025-01-01', 80, 50, 30, 'FAS', 'DOS');
+select pg_temp.adm();
+select public.guardar_regla('DOS', 'entrada', null, '2027-06-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":50},{"fondo":"FAS","importe":30}]},
+    {"lado":"debe","cuenta":"42","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":40},{"fondo":"FAS","importe":40}]}]');
+select pg_temp.con();
+select is(pg_temp.tar('2024-01-01', 70, 40, 30, 'FAS', 'DOS'), 'ok', 'el precio viejo se corrige');
+select matches(pg_temp.tar('2025-01-01', 80, 55, 25, 'FAS', 'DOS'), '^P0001: la regla de DOS reparte distinto', 'el vigente sigue protegido');
+select pg_temp.usa('NIVEL');
 
 -- ============================================================ volqueta: un pago por gestión
 select pg_temp.veh('vol', 'volqueta', '8001VOL');
