@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(24);
 
 -- SIS-67: consulta de saldo de ahorro, movimientos y cobertura.
 insert into auth.users (id, email) values
@@ -8,16 +8,18 @@ insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000e', 'sec-a@test.local'),
   ('a0000000-0000-0000-0000-0000000000e2', 'ven-a@test.local'),
-  ('a0000000-0000-0000-0000-0000000000e3', 'fis-a@test.local');
+  ('a0000000-0000-0000-0000-0000000000e3', 'fis-a@test.local'),
+  ('b0000000-0000-0000-0000-00000000000a', 'adm-b@test.local');
 insert into app.org (id, nombre) values
-  ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A');
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
 insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'ADM'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'SEC'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000000e2', 'VEN'),
-  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000000e3', 'FIS');
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-0000000000e3', 'FIS'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000a', 'ADM');
 
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
@@ -40,6 +42,18 @@ from app.plan_cuentas p cross join (values
   ('12', 'Caja ahorro Bs', 'deudora', 'activo', true, false, 'BOB'),
   ('13', 'Banco general', 'deudora', 'activo', true, false, 'BOB'),
   ('14', 'Banco de ahorros', 'deudora', 'activo', true, false, 'BOB'),
+  ('15', 'Cajas USD', 'deudora', 'activo', false, false, 'BOB'),
+  ('151', 'Caja ahorro USD', 'deudora', 'activo', true, false, 'USD'),
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false, false, 'BOB'),
+  ('43', 'Grupo 43', 'acreedora', 'ingreso', false, false, 'BOB'),
+  ('431', 'Grupo 431', 'acreedora', 'ingreso', false, false, 'BOB'),
+  ('43101', 'Grupo 43101', 'acreedora', 'ingreso', false, false, 'BOB'),
+  ('4310103', 'Sobrantes de arqueo', 'acreedora', 'ingreso', true, false, 'BOB'),
+  ('6', 'Otros gastos', 'deudora', 'gasto', false, false, 'BOB'),
+  ('64', 'Grupo 64', 'deudora', 'gasto', false, false, 'BOB'),
+  ('641', 'Grupo 641', 'deudora', 'gasto', false, false, 'BOB'),
+  ('64101', 'Grupo 64101', 'deudora', 'gasto', false, false, 'BOB'),
+  ('6410101', 'Faltantes de caja', 'deudora', 'gasto', true, false, 'BOB'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB'),
   ('21', 'Ahorro de afiliados Bs', 'acreedora', 'pasivo', true, true, 'BOB')) v (codigo, nombre, nat, clase, imp, aux, mon)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -102,11 +116,38 @@ select pg_temp.adm();
 select public.guardar_cuenta_bancaria('BG', 'Banco general', 'Banco Ficticio', '100-1', 'BOB', '13');
 select ok((select not banco_configurado from public.ahorro_cobertura()), 'el banco general no es el de ahorros');
 select public.guardar_cuenta_bancaria('BA', 'Banco de ahorros', 'Banco Ficticio', '200-2', 'BOB', '14', 'ahorro');
+reset role;
+create temp table cajas as select id, codigo from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+grant select on cajas to authenticated;
+set local role authenticated;
 select pg_temp.con();
 select public.registrar_traspaso('deposito-1', jsonb_build_object('origen', 'AHO', 'destino', 'BA', 'importe', 30, 'glosa', 'prueba', 'referencia', 'boleta ficticia'));
 select is((select row(dinero_ahorro, deuda_socios, cobertura, banco_configurado)::text from public.ahorro_cobertura()),
   '(50.00,50.00,1.0000,t)', 'depositar el ahorro en su banco no cambia el dinero, la deuda ni la cobertura');
 select is((select sum(saldo) from public.ahorro_general()), 50::numeric, 'el depósito no cambia el saldo del socio');
+
+-- un faltante baja el dinero y no la deuda; 40/60 se trunca a 0.6666
+select public.registrar_ahorro('clave-3', jsonb_build_object('persona_id', (select v from ids where k='juan'), 'importe', 10, 'moneda', 'BOB'));
+select public.registrar_ajuste('aj-1', (public.registrar_conteo('cuenta-1', (select id from cajas where codigo = 'AHO'), '{"10": 1}') ->> 'conteo_id')::uuid, 'Billete faltante', 'Acta ficticia');
+select is((select row(dinero_ahorro, deuda_socios, cobertura)::text from public.ahorro_cobertura()), '(40.00,60.00,0.6666)', 'un faltante baja la cobertura, sin redondear hacia arriba');
+
+-- los dólares van aparte
+select pg_temp.adm();
+select public.guardar_caja('AHU', 'Caja ahorro USD', 'ahorro', 'USD', '151');
+select public.guardar_tipo_cambio((now() at time zone 'America/La_Paz')::date, 6.96, 'BCB', 'boletín ficticio');
+select pg_temp.con();
+select public.registrar_ahorro('clave-usd', jsonb_build_object('persona_id', (select v from ids where k='juan'), 'importe', 5, 'moneda', 'USD'));
+select is((select string_agg(row(moneda, dinero_ahorro, deuda_socios, cobertura, banco_configurado)::text, ' ' order by moneda) from public.ahorro_cobertura()),
+  '(BOB,40.00,60.00,0.6666,t) (USD,5.00,5.00,1.0000,f)', 'Bs y USD no se mezclan');
+
+-- quien queda en cero sigue en el reporte: es la entrada a sus movimientos
+select public.anular_recibos(array[(public.ahorro_por_clave('clave-usd') ->> 'operacion_id')::uuid], 'anulación de prueba');
+select is((select string_agg(moneda || ' ' || saldo, ', ' order by moneda) from public.ahorro_general()), 'BOB 60.00, USD 0.00', 'un socio con saldo cero no desaparece');
+
+-- otra organización no ve nada
+select pg_temp.como('b0000000-0000-0000-0000-00000000000a');
+select is((select count(*)::int from public.ahorro_general()), 0, 'otra organización no ve los socios');
+select is((select count(*)::int from public.ahorro_cobertura()), 0, 'ni el dinero');
 
 -- roles: AUX, SEC, VEN, FIS no pueden abrir la cobertura
 select pg_temp.aux();

@@ -1,7 +1,7 @@
 -- SIS-67 (AHO-02): consulta de saldo de ahorro, movimientos y cobertura. Solo base de datos.
 -- Pantalla de solo consulta para contadora (CON) y administrador (ADM). No registra ni cambia dinero.
 
--- ---------------------------------------------------------------- ahorro_general: todos los socios con ahorro, saldo por moneda
+-- ---------------------------------------------------------------- ahorro_general: todo socio con movimientos de ahorro, también con saldo cero; por moneda
 create function public.ahorro_general()
 returns table (persona_id uuid, persona text, persona_codigo text, moneda text, saldo numeric)
 language plpgsql stable security definer set search_path = ''
@@ -18,8 +18,7 @@ begin
   join app.caja_movimiento m on m.org_id = k.org_id and m.caja_id = k.id and m.operacion_id = o.id
   where p.org_id = v_org
   group by p.id, p.nombre, p.codigo, k.moneda
-  having coalesce(sum(m.delta), 0) <> 0
-  order by p.nombre, k.moneda;
+  order by p.nombre, p.id, k.moneda; -- con p.id las páginas de la API no repiten ni saltan filas
 end $$;
 
 -- ---------------------------------------------------------------- ahorro_cobertura: dinero del ahorro (cajas de ahorro + banco de ahorros) por moneda

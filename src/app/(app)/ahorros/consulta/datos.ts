@@ -1,35 +1,28 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { leerTodas } from "@/lib/cobro-envio";
 
-export type SaldoPersona = { moneda: string; saldo: number | string };
 export type Movimiento = { operacion_id: string; fecha: string; serie: string; numero: number; moneda: string; importe: number | string; anulado: boolean };
 export type FilaGeneral = { persona_id: string; persona: string; persona_codigo: string | null; moneda: string; saldo: number | string };
 export type FilaCobertura = { moneda: string; dinero_ahorro: number | string; deuda_socios: number | string; cobertura: number | string | null; banco_configurado: boolean };
 
-export type LecturaGeneral = { ok: true; filas: FilaGeneral[] } | { ok: false; codigo?: string; mensaje: string };
-export type LecturaCobertura = { ok: true; filas: FilaCobertura[] } | { ok: false; codigo?: string; mensaje: string };
-export type LecturaSaldo = { ok: true; saldos: SaldoPersona[] } | { ok: false; codigo?: string; mensaje: string };
-export type LecturaMovs = { ok: true; movs: Movimiento[] } | { ok: false; codigo?: string; mensaje: string };
+const falla = (que: string, error: { code?: string; message: string }) => {
+  console.error(`ahorros/consulta ${que}: ${error.code ?? ""} ${error.message}`);
+  return null;
+};
 
-export async function leerGeneral(supabase: SupabaseClient): Promise<LecturaGeneral> {
-  const { data, error } = await supabase.rpc("ahorro_general");
-  if (error) return { ok: false, codigo: error.code, mensaje: error.message };
-  return { ok: true, filas: (data ?? []) as FilaGeneral[] };
-}
+// Por páginas: la API corta en 1000 filas y el total saldría de menos sin avisar.
+export const leerGeneral = (supabase: SupabaseClient) =>
+  leerTodas<FilaGeneral>(async (desde, hasta) => {
+    const { data, error } = await supabase.rpc("ahorro_general").range(desde, hasta);
+    return error ? falla("general", error) : ((data ?? []) as FilaGeneral[]);
+  });
 
-export async function leerCobertura(supabase: SupabaseClient): Promise<LecturaCobertura> {
+export async function leerCobertura(supabase: SupabaseClient): Promise<FilaCobertura[] | null> {
   const { data, error } = await supabase.rpc("ahorro_cobertura");
-  if (error) return { ok: false, codigo: error.code, mensaje: error.message };
-  return { ok: true, filas: (data ?? []) as FilaCobertura[] };
+  return error ? falla("cobertura", error) : ((data ?? []) as FilaCobertura[]);
 }
 
-export async function leerSaldoPersona(supabase: SupabaseClient, persona: string): Promise<LecturaSaldo> {
-  const { data, error } = await supabase.rpc("ahorro_de_persona", { p_persona: persona });
-  if (error) return { ok: false, codigo: error.code, mensaje: error.message };
-  return { ok: true, saldos: (data ?? []) as SaldoPersona[] };
-}
-
-export async function leerMovsPersona(supabase: SupabaseClient, persona: string): Promise<LecturaMovs> {
+export async function leerMovimientos(supabase: SupabaseClient, persona: string): Promise<Movimiento[] | null> {
   const { data, error } = await supabase.rpc("ahorro_movimientos", { p_persona: persona });
-  if (error) return { ok: false, codigo: error.code, mensaje: error.message };
-  return { ok: true, movs: (data ?? []) as Movimiento[] };
+  return error ? falla("movimientos", error) : ((data ?? []) as Movimiento[]);
 }
