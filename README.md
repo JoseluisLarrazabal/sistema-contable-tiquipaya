@@ -17,7 +17,7 @@ pnpm db:demo         # 6 usuarios y datos ficticios, solo en la base local
 pnpm dev
 ```
 
-Usuarios de prueba (contraseña `Demo-smtt-2026`): `aux@smtt.example` (Auxiliar), `con@smtt.example` (Contabilidad), `adm@smtt.example` (Administración), `ven@smtt.example` (Delegado) y `sec@smtt.example` (Secretaría de ahorro).
+Usuarios de prueba (contraseña `Demo-smtt-2026`): `aux@smtt.example` (Auxiliar), `con@smtt.example` (Contabilidad), `adm@smtt.example` (Administración), `ven@smtt.example` (Delegado), `sec@smtt.example` (Secretaría de ahorro) y `fis@smtt.example` (Fiscalización).
 No hay registro público (`enable_signup = false`): las cuentas las crea el administrador. `db:demo` se niega a correr si la base tiene usuarios que no sean `@smtt.example`.
 
 ## Arranque de una base vacía y producción
