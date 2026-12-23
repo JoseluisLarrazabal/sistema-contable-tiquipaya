@@ -271,6 +271,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
 
   return (
     <div className={mira ? "eg eg-consulta" : "eg"}>
+      {escribe(rol) && <p className="hint"><Link href="/ahorros/consulta" className="enlace">Consulta de ahorros</Link></p>}
       <form id="ah-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
         {!mira && <p className="hint">Ahorro que el socio deja en la caja sin pagar una hoja. Queda guardado a su nombre, no es un ingreso del sindicato y no genera interés.</p>}
         <fieldset className="eg-ben" disabled={!editable}>

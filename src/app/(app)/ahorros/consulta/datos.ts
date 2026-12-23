@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export type SaldoPersona = { moneda: string; saldo: number | string };
 export type Movimiento = { operacion_id: string; fecha: string; serie: string; numero: number; moneda: string; importe: number | string; anulado: boolean };
 export type FilaGeneral = { persona_id: string; persona: string; persona_codigo: string | null; moneda: string; saldo: number | string };
-export type FilaCobertura = { moneda: string; dinero_ahorro: number | string; deuda_socios: number | string; cobertura: number | string | null };
+export type FilaCobertura = { moneda: string; dinero_ahorro: number | string; deuda_socios: number | string; cobertura: number | string | null; banco_configurado: boolean };
+
 
 export type LecturaGeneral = { ok: true; filas: FilaGeneral[] } | { ok: false; codigo?: string; mensaje: string };
 export type LecturaCobertura = { ok: true; filas: FilaCobertura[] } | { ok: false; codigo?: string; mensaje: string };

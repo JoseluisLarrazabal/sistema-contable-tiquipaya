@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(15);
 
 -- SIS-67: consulta de saldo de ahorro, movimientos y cobertura.
 insert into auth.users (id, email) values
@@ -87,9 +87,22 @@ select throws_ok($$select * from public.ahorro_general()$$, '42501', null, 'VEN 
 select pg_temp.fis();
 select throws_ok($$select * from public.ahorro_general()$$, '42501', null, 'FIS no abre el reporte general');
 
--- cobertura devuelve filas
+-- cobertura devuelve filas y montos exactos
 select pg_temp.con();
 select ok((select count(*) from public.ahorro_cobertura()) >= 1, 'cobertura devuelve filas');
+select is((select dinero_ahorro from public.ahorro_cobertura() limit 1), 50::numeric, 'dinero del ahorro = 50');
+select is((select deuda_socios from public.ahorro_cobertura() limit 1), 50::numeric, 'deuda a socios = 50');
+select is((select cobertura from public.ahorro_cobertura() limit 1), 1.0000::numeric, 'cobertura = 100 %');
+
+-- roles: AUX, SEC, VEN, FIS no pueden abrir la cobertura
+select pg_temp.aux();
+select throws_ok($$select * from public.ahorro_cobertura()$$, '42501', null, 'AUX no abre la cobertura');
+select pg_temp.sec();
+select throws_ok($$select * from public.ahorro_cobertura()$$, '42501', null, 'SEC no abre la cobertura');
+select pg_temp.ven();
+select throws_ok($$select * from public.ahorro_cobertura()$$, '42501', null, 'VEN no abre la cobertura');
+select pg_temp.fis();
+select throws_ok($$select * from public.ahorro_cobertura()$$, '42501', null, 'FIS no abre la cobertura');
 
 select * from finish();
 rollback;
