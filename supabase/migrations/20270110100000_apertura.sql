@@ -423,6 +423,7 @@ begin
           when 'caja' then raise exception 'la cuenta % es de caja o banco: usa una fila «caja» con el código de la caja', v_cod using errcode = 'P0001';
           when 'deuda' then raise exception 'la cuenta % lleva deudas: usa una fila «deuda»', v_cod using errcode = 'P0001';
           when 'ahorro' then raise exception 'la cuenta % es del ahorro: usa una fila «ahorro» por socio', v_cod using errcode = 'P0001';
+          when 'inventario' then raise exception 'la cuenta % es de inventario: las existencias se cargan en Materiales, «Existencia inicial»', v_cod using errcode = 'P0001';
           when '' then null;
           else raise exception 'la cuenta % está reservada: su saldo se carga desde su propia pantalla', v_cod using errcode = 'P0001';
         end case;
@@ -433,7 +434,7 @@ begin
           raise exception 'la cuenta % es de %: los ingresos y gastos no tienen saldo de apertura', v_cod, v_c.clase using errcode = 'P0001';
         end if;
         if lower(btrim(v_c.rubro_eeff)) = 'inventarios' then
-          raise exception 'la cuenta % es de inventario: las existencias se cargan en la pantalla de Inventario', v_cod using errcode = 'P0001';
+          raise exception 'la cuenta % es de inventario: las existencias se cargan en Materiales, «Existencia inicial»', v_cod using errcode = 'P0001';
         end if;
         if v_c.requiere_auxiliar and v_pers is null then
           raise exception 'la cuenta % lleva el saldo por persona: falta su código en «persona»', v_cod using errcode = 'P0001';

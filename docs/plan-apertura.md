@@ -71,7 +71,7 @@ Migración `20270110100000_apertura.sql`, pantalla `/contabilidad/apertura`, pru
 - Un saldo que ya está en una carga vigente (cuenta, caja, ahorro de la persona o deuda idéntica) se rechaza. Dos deudas distintas de la misma persona se distinguen en `detalle`.
 - Una fila en dólares sin `debe` ni `haber` toma el lado natural de la cuenta. Un importe en cero cuenta como vacío.
 - La persona de una fila `ahorro` no necesita ser socia.
-- Inventario se reconoce por el rubro `Inventarios` de la cuenta.
+- Inventario se reconoce por tener un artículo en la cuenta (`app.cuenta_reservada`) o por el rubro `Inventarios`. La existencia inicial propone la cuenta puente en cuanto hay una carga vigente.
 - La carga no se anula si el plan de cuentas cambió desde que se registró.
 - «Queda por cuadrar» es el saldo entero de la cuenta puente: incluye lo que esa cuenta ya tuviera por otros asientos.
 - En el reporte de ingresos, lo cargado a cajas de ingresos sale en «Saldos de apertura (no suma al total)», fuera del total (pantalla y Excel usan el total de la base); banco y ahorro no aparecen porque ese reporte solo cubre las cajas de ingresos.

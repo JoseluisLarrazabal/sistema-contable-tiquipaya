@@ -9,10 +9,10 @@ import { consultarInicial, registrarInicial } from "../acciones";
 import type { Formulario } from "../formularios";
 import { Hecho } from "../hecho";
 
-export function Inicial({ usuario, datos }: { usuario: string; datos: Formulario | null }) {
+export function Inicial({ usuario, datos, puente }: { usuario: string; datos: Formulario | null; puente: string }) {
   const ir = useRouter();
   const envio = useEnvio<typeof INICIAL_VACIA, DocInventario>({
-    llave: "existencia-inicial-pendiente", usuario, vacia: INICIAL_VACIA, que: "la existencia inicial",
+    llave: "existencia-inicial-pendiente", usuario, vacia: { ...INICIAL_VACIA, cuenta: puente }, que: "la existencia inicial",
     validar: (e) => validarInicial(e),
     registrar: registrarInicial,
     consultar: consultarInicial,
@@ -54,7 +54,7 @@ export function Inicial({ usuario, datos }: { usuario: string; datos: Formulario
             {/* Las de inventario no sirven de contrapartida: la base las rechaza. */}
             {datos?.contrapartidas.filter((c) => !datos.materiales.some((m) => m.cuenta === c.codigo)).map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}
           </select>
-          <span id={id("cuenta-h")} className="hint">De dónde viene ese valor; normalmente una cuenta de patrimonio.</span>
+          <span id={id("cuenta-h")} className="hint">{puente && f.cuenta === puente ? "Es la cuenta puente de los saldos de apertura." : "De dónde viene ese valor; normalmente una cuenta de patrimonio."}</span>
         </div>
         {conFondo && (
           <div className="field">
