@@ -11,6 +11,10 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 1110106,Efectivo de terceros en custodia M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
 1110107,Caja de ahorros de socios M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
 1110108,Efectivo de terceros en custodia M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
+1110109,Caja moneda nacional (M/N) - Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110110,Caja moneda nacional (M/N) - Delegado,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110111,Caja de ahorros de socios M/N - Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110112,Caja de ahorros de socios M/N - Secretaría,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
 11103,Bancos y cooperativas,deudora,activo,false,false,BOB,,111,4,true
 1110301,Bancos y cooperativas M/N,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
 1110302,Bancos y cooperativas M/E,deudora,activo,true,false,USD,Disponibilidades,11103,5,false
