@@ -53,6 +53,9 @@ insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, impu
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, v.aux, v.mon
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false, false, 'BOB'),
+  ('6', 'Cajas en dólares', 'deudora', 'activo', false, false, 'BOB'),
+  ('61', 'Caja USD', 'deudora', 'activo', true, false, 'USD'),
+  ('62', 'Custodia USD', 'deudora', 'activo', true, false, 'USD'),
   ('11', 'Caja ingresos contadora', 'deudora', 'activo', true, false, 'BOB'),
   ('12', 'Caja ahorro contadora', 'deudora', 'activo', true, false, 'BOB'),
   ('13', 'Caja ingresos auxiliar', 'deudora', 'activo', true, false, 'BOB'),
@@ -387,6 +390,10 @@ left join app.operacion p on p.org_id = k.org_id and p.caja_id = k.id and p.orig
 where k.org_id = pg_temp.org() order by k.tipo desc, k.codigo;
 select is((select count(*)::int from app.arqueo_conteo c join app.operacion p on p.org_id = c.org_id and p.caja_id = c.caja_id and p.origen = 'cierre_pase'
   where c.org_id = pg_temp.org() and c.contado <> p.total), 0, 'lo que pasó al banco es lo contado');
+
+select pg_temp.adm();
+select lives_ok($$select public.guardar_caja('IUS', 'Caja $us', 'ingresos', 'USD', '61'); select public.guardar_caja('CUS', 'Custodia $us', 'ingresos', 'USD', '62')$$,
+  'una segunda caja en dólares para la custodia');
 
 select * from finish();
 rollback;
