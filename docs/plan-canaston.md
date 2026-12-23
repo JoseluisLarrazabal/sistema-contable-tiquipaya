@@ -52,3 +52,14 @@ Límites conocidos:
 
 - **Multas:** 10014, 10035 y 10051 están «por validar» en `conceptos.csv` (sin importe), así que el cargador no las crea. Mientras no se carguen, ninguna deuda cuenta como multa.
 - **Multas cargadas como saldo de apertura** no cuentan: su asiento abona la cuenta puente y no la del concepto.
+
+## Correcciones de la revisión (23-dic)
+
+- La cuota y el Pro-Canastón no se registran como deuda: se rechaza una deuda por cobrar cuya contrapartida sea su cuenta. **Una deuda cargada como saldo de apertura sí puede representarlos** (abona la cuenta puente): al cobrarla en Cuentas no cuenta como pagada.
+- «Pagado antes del sistema» solo en una gestión que ya había empezado cuando la organización se creó en el sistema.
+- Sin conceptos de multa con regla vigente no se entrega.
+- **Las cuentas de las multas tienen que ser exclusivas de multas:** toda deuda contra esa cuenta cuenta como multa. Si se corrige la cuenta de una regla ya usada, las deudas anotadas contra la anterior dejan de contar.
+- **Cambio de modalidad dentro de la gestión:** si hay semanas pagadas con otra modalidad, queda «por revisar» y no se entrega. Contabilidad la marca exenta (antes hay que anular las nivelaciones). Las semanas del sistema anterior no guardan modalidad: ahí no se detecta.
+- Un vehículo exento recibe el Canastón si el titular está al día.
+- La cuota de una gestión pasada se cobra al precio de hoy.
+- Del 28 al 31 de diciembre el Kardex abre en la gestión que termina; la ventanilla propone la siguiente y avisa si la anterior está sin pagar. Ese aviso no sale por una gestión que terminó antes de usar el sistema.

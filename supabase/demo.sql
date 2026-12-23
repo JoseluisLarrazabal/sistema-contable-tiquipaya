@@ -490,21 +490,23 @@ where o.nombre = 'SMTT (desarrollo)'
     begin
       v_hoy := app.hoy(v_org);
       v_anio := extract(year from v_hoy)::int;
-      v_g := app.gestion_en_curso(v_org, v_hoy);
+      v_g := least(app.gestion_en_curso(v_org, v_hoy), v_anio); -- del 28 al 31 de diciembre, la que termina: la misma que abre el Kardex
       select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
       set local role authenticated;
+      perform public.guardar_cuenta(v_plan, '44', 'Cuotas sindicales', 'acreedora', 'ingreso', true, false, 'BOB', null); -- propia: no admite deudas
       perform public.guardar_cuenta(v_plan, '43', 'Multas', 'acreedora', 'ingreso', true, false, 'BOB', null);
       perform public.guardar_concepto('CUOTA', 'Cuota sindical', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
       perform public.guardar_concepto('PROCAN', 'Pro-Canastón', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
-      perform public.guardar_concepto('MULTA', 'Multa por inasistencia', 'ingreso_libre', 'IN', null, true, true);
+      perform public.guardar_concepto('MULTA', 'Multa por inasistencia', 'ingreso_libre', 'IN', null, true, true, false, '{ADM,CON,AUX}');
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
       perform public.guardar_tarifa('CUOTA', make_date(v_anio, 1, 1), 60); -- importes ficticios
       perform public.guardar_tarifa('PROCAN', make_date(v_anio, 1, 1), 140);
+      perform public.guardar_tarifa('MULTA', make_date(v_anio, 1, 1), 50);
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
       perform public.guardar_regla(c.cod, 'entrada', null, make_date(v_anio, 1, 1),
         jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
-      from (values ('CUOTA', '41'), ('PROCAN', '41'), ('MULTA', '43')) c (cod, cta);
+      from (values ('CUOTA', '44'), ('PROCAN', '44'), ('MULTA', '43')) c (cod, cta);
       perform public.fijar_requisito_concepto(c.cod, c.req) from (values ('CUOTA', 'cuota_sindical'), ('PROCAN', 'pro_canaston'), ('MULTA', 'multa')) c (cod, req);
       -- Juan (V1) y Fabiola (V8) pagaron las dos; Lucio (V7) solo la cuota; Pedro (V9) pagó antes del sistema; Rosario (V3 y V4) nada.
       perform public.registrar_ingreso('demo-canaston-' || c.n, jsonb_build_object('concepto', c.cod, 'importe', c.importe, 'fondo', null, 'gestion', v_g, 'persona_id', pe.id), true)

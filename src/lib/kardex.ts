@@ -33,11 +33,11 @@ export type FilaCanaston = { vehiculo_id: string; codigo: string; placa: string 
   compradas: number | null; previas: number | null; niveladas: number | null; niveladas_tarde: number | null; minimo: number | null; faltante: number | null; monto: number | null; motivo: string | null;
   // El titular de hoy y lo suyo (no vienen en camionetas ni volquetas); la entrega vigente de la gestión.
   titular_id?: string | null; cuota_pagada?: boolean; pro_pagado?: boolean; multas?: number; entrega: EntregaCanaston | null };
-export type EntregaCanaston = { id: string; fecha: string; usuario: string | null; titular: string; observacion: string | null };
-export type SinRequisito = { gestion: number; requisito: RequisitoPago; gestiones: number[];
+export type EntregaCanaston = { id: string; fecha: string; usuario: string | null; persona_id: string; titular: string; observacion: string | null };
+export type SinRequisito = { gestion: number; requisito: RequisitoPago; gestiones: number[]; se_marca: boolean; // hay algo anterior al sistema que marcar
   socios: { persona_id: string; codigo: string; nombre: string; vehiculos: string | null }[];
   marcados: { id: string; codigo: string; nombre: string; motivo: string; fecha: string; usuario: string | null }[] };
-export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; margen: number; minimo_radio: number; precio: number | null; precio_semanal: number | null; gestiones: number[];
+export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; margen: number; minimo_radio: number; precio: number | null; precio_semanal: number | null; gestiones: number[]; multas_configuradas: boolean;
   resumen: { total: number; elegibles: number; no_elegibles: number; sin_datos: number; exentos: number; revisar: number; no_corresponde: number; faltante: number; monto: number | null }; vehiculos: FilaCanaston[] };
 
 export type Vista = "vehiculo" | "semanas" | "canaston" | "cuota";
@@ -50,6 +50,7 @@ export const VISTAS: Record<Vista, { corto: string; titulo: string }> = {
 export const CLAVES_VISTA = Object.keys(VISTAS) as Vista[];
 export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] as const;
 
+export const SIN_MULTAS = "Todavía no se puede entregar: falta configurar los conceptos de multa (Configuración, ficha del concepto).";
 export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: esas salen como sin comprar.";
 export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
 export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", revisar: "Por revisar", sin_datos: "Sin datos", exento: "Exento", no_corresponde: "No corresponde" };
@@ -185,7 +186,13 @@ export function queFalta(f: FilaCanaston): string[] {
 export const puedeRecibir = (f: FilaCanaston) => !f.entrega && f.estado !== "no_corresponde" && queFalta(f).length === 0;
 // El resultado que se muestra: el de las semanas, salvo que ya se entregó o que las cumple pero el titular debe algo.
 export function resultadoCanaston(f: FilaCanaston): { clase: string; texto: string } {
-  if (f.entrega) return { clase: "etq-ok", texto: "Entregado" };
-  if ((f.estado === "elegible" || f.estado === "exento") && queFalta(f).length) return { clase: "etq-aviso", texto: "Falta pagar" };
+  if (f.entrega) {
+    // Al entregar estaba todo pagado: si al mismo socio ahora le falta, le anularon el recibo o la marca.
+    return f.titular_id === f.entrega.persona_id && (f.cuota_pagada === false || f.pro_pagado === false)
+      ? { clase: "etq-aviso", texto: "Entregado, pago anulado" } : { clase: "etq-ok", texto: "Entregado" };
+  }
+  if ((f.estado === "elegible" || f.estado === "exento") && queFalta(f).length) {
+    return { clase: "etq-aviso", texto: !f.titular_id ? "Sin titular" : f.baja_fecha ? "De baja" : "Falta pagar" };
+  }
   return { clase: `kdx-${f.estado}`, texto: VEREDICTO[f.estado] };
 }

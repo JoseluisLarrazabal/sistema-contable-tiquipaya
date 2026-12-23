@@ -124,6 +124,35 @@ create view app.requisito_pagado with (security_invoker = true) as
   select p.org_id, p.persona_id, p.requisito, p.gestion, null
   from app.requisito_previo p where p.anulado_at is null;
 
+create index operacion_persona on app.operacion (org_id, persona_id) where persona_id is not null;
+
+-- Las cuentas que hoy abonan los conceptos de esos requisitos (la regla de entrada vigente de cada uno, por moneda).
+create function app.cuentas_de_requisito(p_org uuid, p_requisitos text[]) returns setof text
+language sql stable set search_path = ''
+as $$
+  select l.cuenta_codigo
+  from app.concepto k
+  cross join lateral (
+    select distinct on (r.moneda) r.id from app.regla_contable r
+    where r.org_id = k.org_id and r.concepto_id = k.id and r.sentido = 'entrada' and r.reemplazada_en is null and r.vigente_desde <= app.hoy(k.org_id)
+    order by r.moneda, r.vigente_desde desc) r
+  join app.regla_linea l on l.org_id = k.org_id and l.regla_id = r.id and l.lado = 'haber' and l.cuenta_codigo is not null
+  where k.org_id = p_org and k.requisito = any (p_requisitos)
+$$;
+revoke execute on function app.cuentas_de_requisito(uuid, text[]) from public, anon, authenticated;
+
+-- Las previas no guardan modalidad: solo se ve lo pagado en este sistema.
+create function app.otra_modalidad(p_org uuid, p_vehiculo uuid, p_gestion int, p_cobra text) returns boolean
+language sql stable set search_path = ''
+as $$
+  select exists (select 1 from app.kardex_hoja h
+                 where p_cobra <> 'hoja' and h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.anulada_por is null)
+      or exists (select 1 from app.kardex_cobro c
+                 where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.anulada_por is null
+                   and case c.tipo when 'nivelacion' then 'hoja' else c.tipo end <> p_cobra)
+$$;
+revoke execute on function app.otra_modalidad(uuid, uuid, int, text) from public, anon, authenticated;
+
 -- Multa pendiente, en Bs: deuda por cobrar del socio, con saldo, cuyo asiento de origen abona la cuenta de un concepto de multa.
 create function app.multas_pendientes(p_org uuid, p_persona uuid) returns numeric
 language sql stable set search_path = ''
@@ -136,7 +165,7 @@ as $$
       join app.asiento_linea al on al.org_id = m.org_id and al.asiento_id = m.asiento_id and al.haber > 0
       join app.cuenta c on c.org_id = al.org_id and c.id = al.cuenta_id
       join app.regla_linea rl on rl.org_id = c.org_id and rl.cuenta_codigo = c.codigo and rl.lado = 'haber'
-      join app.regla_contable r on r.org_id = rl.org_id and r.id = rl.regla_id
+      join app.regla_contable r on r.org_id = rl.org_id and r.id = rl.regla_id and r.reemplazada_en is null
       join app.concepto k on k.org_id = r.org_id and k.id = r.concepto_id and k.requisito = 'multa'
       where m.org_id = d.org_id and m.obligacion_id = d.id and m.clase = 'origen')
 $$;
@@ -154,7 +183,7 @@ as $$
            from (select (select ti.persona_id from app.titularidad ti where ti.org_id = p_org and ti.vehiculo_id = p_vehiculo and ti.vigente_hasta is null) as id) t)
          else '{}'::jsonb end
       || jsonb_build_object('entrega', (
-           select jsonb_build_object('id', e.id, 'fecha', e.fecha, 'usuario', u.email::text, 'titular', pe.nombre, 'observacion', e.observacion)
+           select jsonb_build_object('id', e.id, 'fecha', e.fecha, 'usuario', u.email::text, 'persona_id', e.persona_id, 'titular', pe.nombre, 'observacion', e.observacion)
            from app.canaston_entrega e
            join app.persona pe on pe.org_id = e.org_id and pe.id = e.persona_id
            left join auth.users u on u.id = e.creado_por
@@ -245,6 +274,7 @@ as $$
 declare
   v_org uuid := app.org_actual();
   v_k app.concepto;
+  v_n int;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_requisito is not null and p_requisito not in ('cuota_sindical', 'pro_canaston', 'multa') then
@@ -260,6 +290,15 @@ begin
        where l.org_id = v_org and l.concepto_id = v_k.id and l.gestion is not null and o.revierte_a is null
          and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id)) then
     raise exception 'el concepto % ya tiene cobros vigentes como requisito: no se puede cambiar', p_concepto using errcode = 'P0001';
+  end if;
+  -- Lo ya cobrado sin gestión no contaría como pagado: esos socios pagarían dos veces.
+  if p_requisito in ('cuota_sindical', 'pro_canaston') and v_k.requisito is distinct from p_requisito then
+    select count(*) into v_n from app.operacion_linea l join app.operacion o on o.org_id = l.org_id and o.id = l.operacion_id
+    where l.org_id = v_org and l.concepto_id = v_k.id and l.gestion is null and o.sentido = 'entrada' and o.revierte_a is null
+      and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id);
+    if v_n > 0 then
+      raise exception 'el concepto % ya tiene % cobro(s) vigente(s) sin gestión: usa un concepto nuevo o anula esos cobros', p_concepto, v_n using errcode = 'P0001';
+    end if;
   end if;
   perform app.fijar_contexto_auditoria(null);
   update app.concepto set requisito = p_requisito where id = v_k.id;
@@ -315,13 +354,17 @@ begin
     raise exception 'el vehículo no estaba en el sindicato en la gestión %', p_gestion using errcode = 'P0001';
   end if;
 
+  if not exists (select 1 from app.cuentas_de_requisito(v_org, array['multa'])) then
+    raise exception 'configura los conceptos de multa antes de entregar' using errcode = 'P0001';
+  end if;
+
   -- La misma regla de la lista (public.elegibilidad_canaston), a hoy.
   select coalesce((select pg.fecha_limite_regularizacion from app.gestion g join app.parametro_gestion pg on pg.org_id = g.org_id and pg.gestion_id = g.id
                    where g.org_id = v_org and g.anio = p_gestion), app.lunes_de(v_org, p_gestion, 52) + 5) into v_limite;
   select * into v_f from app.faltante_hojas_a(v_org, p_vehiculo, p_gestion, 0, v_hoy, v_limite);
   if v_f.estado = 'sin_datos' then
     v_falta := v_falta || ('cargar las ' || case v_cobra when 'hoja' then 'hojas' else 'semanas' end || ' del sistema anterior');
-  elsif v_f.estado = 'revisar' then
+  elsif v_f.estado = 'revisar' or (not v_f.exento and app.otra_modalidad(v_org, p_vehiculo, p_gestion, v_cobra)) then
     v_falta := v_falta || 'revisar la gestión'::text;
   elsif not v_f.exento and v_f.faltante > 0 then
     v_falta := v_falta || (v_f.faltante || ' ' || case v_cobra when 'hoja' then 'hoja(s)' else 'semana(s)' end);
@@ -382,6 +425,10 @@ begin
   end if;
   v_motivo := app.texto_canaston(p_motivo, 'el motivo', true);
   perform app.exigir_gestion_requisito(v_org, p_gestion);
+  -- Como en faltante_hojas_a: si el sistema ya se usaba cuando empezó la gestión, no hay nada «anterior al sistema».
+  if (select (o.created_at at time zone o.zona_horaria)::date from app.org o where o.id = v_org) <= app.inicio_gestion(v_org, p_gestion) then
+    raise exception 'el sistema ya se usaba cuando empezó la gestión %: se cobra en Otros ingresos', p_gestion using errcode = 'P0001';
+  end if;
   select array_agg(distinct x order by x) into v_ids from unnest(p_personas) x;
   if (select count(*) from app.persona p where p.org_id = v_org and p.id = any (v_ids)) <> cardinality(v_ids) then
     raise exception 'socio no encontrado' using errcode = 'P0002';
@@ -414,7 +461,8 @@ begin
   end if;
 end $$;
 
--- Para la ventanilla: la gestión en curso y lo que el socio (o el titular del vehículo) ya pagó de la anterior, esta y la siguiente.
+-- Para la ventanilla, del socio (o del titular del vehículo): lo que ya pagó de la gestión anterior, la en curso y la siguiente; si la anterior
+-- transcurrió con el sistema en uso; las multas que debe como deuda; y si solo tiene vehículos sin Canastón.
 create function public.requisitos_del_socio(p_vehiculo uuid default null, p_persona uuid default null) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -426,18 +474,27 @@ begin
   perform app.exigir_rol('ADM', 'CON', 'AUX');
   v_g := app.gestion_en_curso(v_org, app.hoy(v_org));
   v_pers := coalesce((select t.persona_id from app.titularidad t where t.org_id = v_org and t.vehiculo_id = p_vehiculo and t.vigente_hasta is null), p_persona);
-  return jsonb_build_object('gestion', v_g, 'pagados', coalesce((
-    select jsonb_agg(jsonb_build_object('requisito', x.requisito, 'gestion', x.gestion, 'recibo', x.recibo))
-    from app.requisito_pagado x where x.org_id = v_org and x.persona_id = v_pers and x.gestion between v_g - 1 and v_g + 1), '[]'::jsonb));
+  return jsonb_build_object('gestion', v_g,
+    'anterior_en_sistema', (select (o.created_at at time zone o.zona_horaria)::date < app.inicio_gestion(v_org, v_g) from app.org o where o.id = v_org),
+    'multas', app.multas_pendientes(v_org, v_pers),
+    'sin_canaston', (select coalesce(not bool_or(app.cobra_modalidad(ve.modalidad) in ('hoja', 'frecuencia_semanal')), false)
+                     from app.titularidad t join app.vehiculo ve on ve.org_id = t.org_id and ve.id = t.vehiculo_id and ve.baja_fecha is null
+                     where t.org_id = v_org and t.persona_id = v_pers and t.vigente_hasta is null),
+    'pagados', coalesce((
+      select jsonb_agg(jsonb_build_object('requisito', x.requisito, 'gestion', x.gestion, 'recibo', x.recibo))
+      from app.requisito_pagado x where x.org_id = v_org and x.persona_id = v_pers and x.gestion between v_g - 1 and v_g + 1), '[]'::jsonb));
 end $$;
 
--- Quién falta. La cuota la deben todos los socios (afiliación abierta o vehículo); el Pro-Canastón, los titulares de hoja de ruta y radiomóvil.
+-- Quién falta. La cuota la deben todos los socios (afiliación o vehículo en algún momento de la gestión); el Pro-Canastón, los titulares de
+-- hoja de ruta y radiomóvil. Sin gestión pedida, del 28 al 31 de diciembre abre la que termina.
 create function public.socios_sin_requisito(p_requisito text, p_gestion int default null) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
   v_g int;
+  v_ini date;
+  v_fin date;
   v_res jsonb;
 begin
   perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
@@ -447,24 +504,32 @@ begin
   if p_gestion is not null and p_gestion not between 2000 and 2200 then
     raise exception 'la gestión va de 2000 a 2200' using errcode = 'P0001';
   end if;
-  v_g := coalesce(p_gestion, app.gestion_en_curso(v_org, app.hoy(v_org)));
+  v_g := coalesce(p_gestion, least(app.gestion_en_curso(v_org, app.hoy(v_org)), extract(year from app.hoy(v_org))::int));
+  v_ini := app.inicio_gestion(v_org, v_g);
+  v_fin := app.inicio_gestion(v_org, v_g + 1) - 1;
 
-  with veh as (
+  with veh as materialized (
     select t.persona_id, ve.modalidad,
            coalesce((select vp.placa from app.vehiculo_placa vp where vp.org_id = v_org and vp.vehiculo_id = ve.id and vp.vigente_hasta is null), ve.codigo) as placa
-    from app.titularidad t join app.vehiculo ve on ve.org_id = t.org_id and ve.id = t.vehiculo_id and ve.baja_fecha is null
-    where t.org_id = v_org and t.vigente_hasta is null),
+    from app.titularidad t join app.vehiculo ve on ve.org_id = t.org_id and ve.id = t.vehiculo_id and (ve.baja_fecha is null or ve.baja_fecha >= v_ini)
+    where t.org_id = v_org and t.vigente_desde <= v_fin and (t.vigente_hasta is null or t.vigente_hasta >= v_ini)),
+  -- Una sola vez: sin estadísticas, mirar la vista por cada socio tardaba decenas de segundos.
+  pagados as materialized (
+    select distinct x.persona_id from app.requisito_pagado x where x.org_id = v_org and x.requisito = p_requisito and x.gestion = v_g),
   faltan as (
-    select pe.id, pe.codigo, pe.nombre, (select string_agg(v.placa, ' · ' order by v.placa) from veh v where v.persona_id = pe.id) as vehiculos
+    select pe.id, pe.codigo, pe.nombre, (select string_agg(distinct v.placa, ' · ' order by v.placa) from veh v where v.persona_id = pe.id) as vehiculos
     from app.persona pe
     where pe.org_id = v_org
       and case p_requisito
-            when 'cuota_sindical' then exists (select 1 from app.afiliacion a where a.org_id = v_org and a.persona_id = pe.id and a.vigente_hasta is null)
+            when 'cuota_sindical' then exists (select 1 from app.afiliacion a where a.org_id = v_org and a.persona_id = pe.id
+                                                 and a.vigente_desde <= v_fin and (a.vigente_hasta is null or a.vigente_hasta >= v_ini))
                                        or exists (select 1 from veh v where v.persona_id = pe.id)
             else exists (select 1 from veh v where v.persona_id = pe.id and v.modalidad in ('hoja_ruta', 'radio_movil')) end
-      and not exists (select 1 from app.requisito_pagado x where x.org_id = v_org and x.persona_id = pe.id and x.requisito = p_requisito and x.gestion = v_g))
+      and not exists (select 1 from pagados x where x.persona_id = pe.id))
   select jsonb_build_object(
     'gestion', v_g, 'requisito', p_requisito, 'gestiones', app.gestiones_para_elegir(v_org, v_g),
+    'se_marca', (select (o.created_at at time zone o.zona_horaria)::date > v_ini from app.org o where o.id = v_org)
+                and v_g between app.gestion_en_curso(v_org, app.hoy(v_org)) - 1 and app.gestion_en_curso(v_org, app.hoy(v_org)) + 1,
     'socios', coalesce((select jsonb_agg(jsonb_build_object('persona_id', f.id, 'codigo', f.codigo, 'nombre', f.nombre, 'vehiculos', f.vehiculos) order by f.nombre, f.codigo)
                         from faltan f), '[]'::jsonb),
     'marcados', coalesce((
@@ -503,7 +568,30 @@ end $$;
 
 -- La lista del Canastón suma a cada vehículo lo que falta del titular y la entrega.
 select pg_temp.parchar('public.elegibilidad_canaston(integer, date, uuid)',
-  '''motivo'', f.motivo)', '''motivo'', f.motivo) || app.canaston_fila(v_org, f.id, v_g, f.cobra)');
+  '''motivo'', f.motivo)', '''motivo'', coalesce(f.motivo, case when f.veredicto = ''revisar'' then ''La gestión tiene semanas pagadas con otra modalidad'' end)) || app.canaston_fila(v_org, f.id, v_g, f.cobra)');
+-- Semanas pagadas con otra modalidad: se revisa, con la misma función que la entrega.
+select pg_temp.parchar('public.elegibilidad_canaston(integer, date, uuid)',
+  'then ''exento'' when f.faltante > 0', 'then ''exento'' when app.otra_modalidad(v_org, v.id, v_g, v.cobra) then ''revisar'' when f.faltante > 0');
+-- Sin gestión pedida, del 28 al 31 de diciembre abre la que termina.
+select pg_temp.parchar('public.elegibilidad_canaston(integer, date, uuid)',
+  'v_g := coalesce(p_gestion, app.gestion_en_curso(v_org, v_hoy));', 'v_g := coalesce(p_gestion, least(app.gestion_en_curso(v_org, v_hoy), extract(year from v_hoy)::int));');
+select pg_temp.parchar('public.elegibilidad_canaston(integer, date, uuid)',
+  '''gestiones'', app.gestiones_para_elegir(v_org, v_g),',
+  '''gestiones'', app.gestiones_para_elegir(v_org, v_g), ''multas_configuradas'', exists (select 1 from app.cuentas_de_requisito(v_org, array[''multa''])),');
+
+-- Una cuota registrada como deuda se cobraría en Cuentas sin contar como pagada, y otra vez en la ventanilla.
+select pg_temp.parchar('public.crear_obligacion_sin_efectivo(text, jsonb)',
+  'v_serie := app.obl_serie(v_org, v_tipo);',
+  'if v_tipo = ''cobrar'' and v_contra ->> ''cuenta'' in (select app.cuentas_de_requisito(v_org, array[''cuota_sindical'', ''pro_canaston''])) then
+    raise exception ''la cuenta % es de la cuota sindical o del Pro-Canastón: se cobra en Otros ingresos'', v_contra ->> ''cuenta'' using errcode = ''P0001'';
+  end if;
+  v_serie := app.obl_serie(v_org, v_tipo);');
+
+-- El aviso de posible duplicado no confunde dos gestiones. El texto de antes es el mismo con o sin la migración de cajas.
+select pg_temp.parchar('public.registrar_ingreso(text, jsonb, boolean)',
+  'and (case when v_veh is not null or v_pers is not null then',
+  'and l.gestion is not distinct from v_gestion
+      and (case when v_veh is not null or v_pers is not null then');
 
 -- Otros ingresos: la gestión que se paga.
 select pg_temp.parchar('public.registrar_ingreso(text, jsonb, boolean)',

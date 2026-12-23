@@ -306,6 +306,7 @@ select.input { appearance: auto; }
 .h1-eg { font-size: var(--text-xl); margin-bottom: 12px; }
 .eg { --panel-w: 344px; display: grid; gap: 12px 16px; grid-template-columns: minmax(0, 1fr) var(--panel-w); grid-template-areas: "form panel" "lista panel"; align-content: start; max-width: 1280px; }
 .eg-form { grid-area: form; min-width: 0; }
+.eg-vivo:empty { margin-top: -12px; } /* vacía no debe sumar separación, pero sigue en el árbol de accesibilidad */
 .eg .s-panel { grid-area: panel; }
 .eg-lista { grid-area: lista; min-width: 0; }
 .eg-lista .recent + .sec-head { margin-top: 16px; } /* dos tablas seguidas (ahorros del socio y del día) */
@@ -802,6 +803,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .kdx .kdx-marcar td, .kdx .kdx-marcar tbody th { vertical-align: middle; }
 .kdx-marcar tr > :has(.kdx-marca) { width: 44px; }
 .kdx-desliza { overflow-x: auto; min-width: 0; }
+@media print { .kdx .rep-hoja .frm-pie { display: none; } }
 .kdx-marcados { margin-top: 14px; }
 .kdx-marcados caption { text-align: left; font-weight: 700; font-size: 14px; padding-bottom: 4px; }
 .etq.kdx-elegible { background: var(--color-ok-weak); color: var(--color-ok); }

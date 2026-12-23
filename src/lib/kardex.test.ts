@@ -103,6 +103,17 @@ test("Canastón: qué falta, quién puede recibir y el resultado que se muestra"
   assert.deepEqual(queFalta({ ...f, estado: "sin_datos", titular_id: null }), ["Cargar las hojas del sistema anterior", "Sin titular"]);
   const camioneta = { cobra: "frecuencia_camioneta", estado: "no_corresponde", entrega: null } as FilaCanaston;
   assert.deepEqual([queFalta(camioneta), puedeRecibir(camioneta)], [[], false]);
-  const entregado = { ...debe, entrega: { id: ID, fecha: HOY, usuario: null, titular: "Juan", observacion: null } };
+  const entregado = { ...debe, entrega: { id: ID, fecha: HOY, usuario: null, persona_id: "el dueño anterior", titular: "Juan", observacion: null } };
   assert.deepEqual([queFalta(entregado), puedeRecibir(entregado), resultadoCanaston(entregado).texto], [[], false, "Entregado"]);
+});
+
+test("la etiqueta del Canastón: pago anulado después de entregar, baja y sin titular", () => {
+  const f = { cobra: "hoja", estado: "elegible", entrega: null, titular_id: ID, baja_fecha: null, cuota_pagada: false, pro_pagado: true, multas: 0 } as FilaCanaston;
+  assert.equal(resultadoCanaston(f).texto, "Falta pagar");
+  assert.equal(resultadoCanaston({ ...f, baja_fecha: "2027-12-01" }).texto, "De baja");
+  assert.equal(resultadoCanaston({ ...f, titular_id: null }).texto, "Sin titular");
+  const entregado = { ...f, entrega: { persona_id: ID } } as FilaCanaston;
+  assert.equal(resultadoCanaston(entregado).texto, "Entregado, pago anulado");
+  assert.equal(resultadoCanaston({ ...entregado, cuota_pagada: true }).texto, "Entregado");
+  assert.equal(resultadoCanaston({ ...entregado, titular_id: "otro" }).texto, "Entregado");
 });

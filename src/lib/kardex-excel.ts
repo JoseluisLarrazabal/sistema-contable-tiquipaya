@@ -5,7 +5,7 @@ import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 import { formatearFecha, formatearPlaca } from "./buscar.ts";
 import { dinero } from "./reportes.ts";
 import { ETIQUETA_MODALIDAD } from "./socios-entrada.ts";
-import { estadoSemana, fraseEnCurso, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, unidadDe, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "./kardex.ts";
+import { estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, unidadDe, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "./kardex.ts";
 
 const ent = (n: number | null | undefined, negrita = false) => num(n, "0", negrita);
 const encabezado = (h: string[]): Row => h.map((x) => ({ ...texto(x, true), wrap: true }));
@@ -63,7 +63,8 @@ export function hojaCanaston(d: Canaston, org: string, filtros: string): HojaExc
     `${fraseMinimos(d)}${([["Hoja", d.precio], ["Frecuencia", d.precio_semanal]] as const)
       .map(([n, v]) => (v == null ? "" : ` · ${n} a Bs ${dinero(v)}`)).join("")}`,
     `${r.total} vehículos: ${r.elegibles} cumplen, ${r.no_elegibles} no cumplen, ${r.sin_datos} sin datos, ${r.exentos} exentos, ${r.revisar} por revisar, ${r.no_corresponde} sin Canastón`,
-    `${d.vehiculos.filter((v) => v.entrega).length} con entrega, ${d.vehiculos.filter(puedeRecibir).length} por entregar. Cuotas y multas, como están hoy`,
+    `${d.vehiculos.filter((v) => v.entrega).length} con entrega, ${d.multas_configuradas ? d.vehiculos.filter(puedeRecibir).length : 0} por entregar. Cuotas y multas, como están hoy`,
+    ...(d.multas_configuradas ? [] : [SIN_MULTAS]),
     ...(d.semanas_restantes == null ? [] : [fraseEnCurso(d.semanas_restantes)]));
   filas.push(encabezado(["Placa", "Código", "Titular", "Línea", "Modalidad", "Resultado", "Compradas", "Sistema anterior", "Niveladas", "Mínimo", "Faltan", "Bs", "Observación",
     "Qué falta", "Entregado el", "Recibió", "Registró", "Observación de la entrega"]));

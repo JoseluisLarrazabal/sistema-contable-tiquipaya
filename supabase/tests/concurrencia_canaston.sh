@@ -83,7 +83,8 @@ cobros() { q -c "select count(*) from app.operacion o join app.operacion_linea l
 
 # ---------------------------------------------------------------- fixture
 q -c "insert into auth.users (id, email) values ('$ADM','can-adm@test.local'), ('$AUX','can-aux@test.local'), ('$CON','can-con@test.local');
-      insert into app.org (id, nombre) values ('$ORG','Concurrencia Canaston');
+      -- «created_at» de mañana: se puede marcar lo anterior al sistema también el día en que empieza la gestión.
+      insert into app.org (id, nombre, created_at) values ('$ORG','Concurrencia Canaston', now() + interval '1 day');
       insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$AUX','AUX'), ('$ORG','$CON','CON');
       insert into app.plan_cuentas (id, org_id, codigo, nombre, vigente_desde, activado_por) values ('$P0','$ORG','p0','P0','2020-01-01','$ADM');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar)
@@ -98,6 +99,9 @@ q -c "insert into auth.users (id, email) values ('$ADM','can-adm@test.local'), (
       select public.guardar_regla(c,'entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]') from unnest(array['CUOTA','PRO']) c;
       select public.fijar_requisito_concepto('CUOTA','cuota_sindical');
       select public.fijar_requisito_concepto('PRO','pro_canaston');
+      $(jwt $ADM) select public.guardar_concepto('MULTA','Multa','ingreso_libre','IN',null,true,true);
+      select public.guardar_regla('MULTA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
+      select public.fijar_requisito_concepto('MULTA','multa');
       select public.guardar_persona(null,'CI-1','Titular Uno','1111111','natural');" >/dev/null
 T1=$(q -c "select id from app.persona where org_id='$ORG' and codigo='CI-1'")
 V1=$(q -c "$(jwt $ADM) select public.registrar_vehiculo('CV1','hoja_ruta',null,'7101CCC','$T1','2020-06-01')" | tail -1)
@@ -123,10 +127,10 @@ wait
 comprobar "(b) ambas terminan bien" "ok ok" "$(cat "$OUT/b1.res") $(cat "$OUT/b2.res")"
 comprobar "(b) no queda una marca sobre lo ya cobrado" 0 "$(q -c "select count(*) from app.requisito_previo where org_id='$ORG'")"
 
-# ---------------------------------------------------------------- (c) cobrar mientras se marca (gestión siguiente)
-sesion c1 "$(como_con "public.marcar_requisito_previo(array['$T1']::uuid[], $((G + 1)), 'cuota_sindical', 'marca c')" 3)"
+# ---------------------------------------------------------------- (c) cobrar mientras se marca (gestión anterior)
+sesion c1 "$(como_con "public.marcar_requisito_previo(array['$T1']::uuid[], $((G - 1)), 'cuota_sindical', 'marca c')" 3)"
 esperar_sleep "marca c"
-sesion c2 "$(cobro c-2 $V1 CUOTA $((G + 1)) 0)"
+sesion c2 "$(cobro c-2 $V1 CUOTA $((G - 1)) 0)"
 esperar_bloqueo "c-2" && ok "(c) el cobro espera al marcado" || fallo "(c) el cobro no esperó"
 wait
 comprobar "(c) el marcado pasa y el cobro no" "ok fail" "$(cat "$OUT/c1.res") $(cat "$OUT/c2.res")"

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Rol } from "@/lib/menu";
 import { aCentavos } from "@/lib/dinero";
-import { esRequisitoPago } from "@/lib/conceptos";
+import type { Requisito } from "@/lib/conceptos";
 import type { Concepto, Fila, Fondo } from "./ingresos";
 
 type ConceptoV = {
@@ -36,7 +36,7 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol): Promise<Lect
     conceptos: (conceptos.data as ConceptoV[])
       .filter((c) => NATURALEZAS.includes(c.naturaleza) && c.uso === null && !SERIES_AJENAS.includes(c.serie) && c.roles_habilitados.includes(rol) && (c.importe_libre || c.precio_vigente !== null))
       .map((c) => ({ codigo: c.codigo, nombre: c.nombre, fondo: c.fondo, libre: c.importe_libre, precio: c.importe_libre ? null : aCentavos(Number(c.precio_vigente)), exigePersona: c.exige_persona,
-        requisito: esRequisitoPago(c.requisito) ? c.requisito : null })),
+        requisito: c.requisito as Requisito | null })),
     fondos: (fondos.data as FondoV[]).filter((f) => f.vigente_desde <= hoy && (f.vigente_hasta === null || f.vigente_hasta >= hoy)).map((f) => ({ codigo: f.codigo, nombre: f.nombre })),
   };
 }

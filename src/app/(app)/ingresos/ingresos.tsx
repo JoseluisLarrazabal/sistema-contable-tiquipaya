@@ -17,11 +17,11 @@ import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
 import { consultarIngreso, consultarRequisitos, leerIngresos, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
-import { REQUISITOS, type RequisitoPago } from "@/lib/conceptos";
+import { esRequisitoPago, REQUISITOS, type Requisito } from "@/lib/conceptos";
 import { imprimirComo } from "@/lib/imprimir";
 
 // precio en centavos (null si el concepto es de importe libre); libre: la persona escribe el importe.
-export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean; requisito: RequisitoPago | null };
+export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean; requisito: Requisito | null };
 export type Fondo = { codigo: string; nombre: string };
 export type Fila = { operacion_id: string; serie: string; numero: number; pagador: string; placa: string | null; concepto: string; total: number; anulado: boolean; created_at: string; moneda: "BOB" | "USD" };
 
@@ -71,8 +71,9 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const importeTxt = est.fase === "edicion" && concepto && !concepto.libre ? (derivado === null ? "" : (derivado / 100).toFixed(2)) : f.importe;
   const elige = libre && !aux; // AUX nunca elige fondo: el servidor le exige el del concepto
   const fondoSel = fondoAEnviar(elige, f.fondo, concepto?.fondo ?? null);
-  // Cuota sindical y Pro-Canastón: se cobra una gestión por recibo y se avisa si el socio ya la pagó.
-  const pide = concepto?.requisito ?? null;
+  // Cuota sindical y Pro-Canastón: se cobra una gestión por recibo y se avisa si el socio ya la pagó. Una multa avisa si hay deudas de multa.
+  const req = concepto?.requisito ?? null;
+  const pide = esRequisitoPago(req) ? req : null;
   const dePagador = `${f.vehiculo}|${f.persona}`;
   const [consultado, setConsultado] = useState<{ de: string; r: Requisitos | null } | null>(null);
   const [intento, setIntento] = useState(0);
@@ -80,14 +81,17 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const actual = consultado?.r?.gestion ?? null;
   const gestionSel = pide ? f.gestion || String(actual ?? "") : "";
   const yaPago = pide && (f.vehiculo || f.persona) ? socio?.pagados.find((x) => x.requisito === pide && String(x.gestion) === gestionSel) : undefined;
+  const pagado = (g: number) => socio?.pagados.find((x) => x.requisito === pide && x.gestion === g);
+  // Del 28 al 31 de diciembre ya se propone la gestión siguiente: que no se olvide la que termina.
+  const debeAnterior = pide && socio && socio.anterior_en_sistema && (f.vehiculo || f.persona) && !pagado(socio.gestion - 1) && gestionSel !== String(socio.gestion - 1) ? socio.gestion - 1 : null;
   useEffect(() => {
-    if (!pide) return;
+    if (!req) return;
     let vigente = true;
     consultarRequisitos(f.vehiculo, f.persona)
       .then((r) => { if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r }); })
       .catch((e) => { unstable_rethrow(e); if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r: null }); });
     return () => { vigente = false; };
-  }, [pide, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
+  }, [req, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
   const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
@@ -296,7 +300,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       return;
     }
     if (clave.current) return; // un envío en curso o un cobro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), LLAVE, usuario, VACIA_INGRESO);
+    const p = leerPendiente(almacenDeSesion(), LLAVE, usuario, VACIA_INGRESO, ["gestion"]);
     if (!p) return;
     clave.current = p.clave;
     aceptado.current = p.aceptado;
@@ -387,16 +391,17 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
               {pide && (
                 <div className="field">
                   <label htmlFor="in-gestion">Gestión que paga</label>
-                  <select id="in-gestion" name="gestion" className="input" value={gestionSel} disabled={!editable} aria-invalid={err("gestion") ?? (yaPago ? true : undefined)} aria-describedby={desc("gestion", "in-gestion-h")}
+                  <select id="in-gestion" name="gestion" className="input" value={gestionSel} disabled={!editable} aria-invalid={err("gestion") ?? (fase === "edicion" && yaPago ? true : undefined)} aria-describedby={desc("gestion", "in-gestion-h")}
                     onChange={(e) => poner({ gestion: e.target.value })}>
                     {actual === null ? <option value={gestionSel}>{gestionSel || "…"}</option> : [actual - 1, actual, actual + 1].map((g) => <option key={g} value={g}>{g}</option>)}
                   </select>
-                  <span id="in-gestion-h" role="status" className={yaPago || socio === null ? "hint hint-alerta" : "hint"}>
-                    {socio === null ? <>No se pudo consultar. <button type="button" className="enlace" onClick={() => setIntento((n) => n + 1)}>Volver a consultar</button></>
+                  <span id="in-gestion-h" role="status" className={fase === "edicion" && (yaPago || socio === null) ? "hint hint-alerta" : "hint"}>
+                    {fase !== "edicion" ? null : socio === null ? <>No se pudo consultar. <button type="button" className="enlace" onClick={() => setIntento((n) => n + 1)}>Volver a consultar</button></>
                       : !f.vehiculo && !f.persona ? "Elige al socio para ver si ya la pagó."
                       : socio === undefined ? "Consultando…"
                       : yaPago ? `Ya la pagó (${yaPago.recibo ? `recibo ${yaPago.recibo}` : "marcada como pagada antes del sistema"}). No se puede cobrar otra vez.`
                       : "Todavía no la pagó."}
+                    {fase === "edicion" && debeAnterior && <b className="kdx-linea">{debeAnterior}: sin pagar.</b>}
                   </span>
                 </div>
               )}
@@ -430,6 +435,15 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                   </select>
                   <span id="in-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (!f.concepto ? "El fondo depende del concepto." : fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
                 </div>
+              )}
+            </div>
+            {/* La región queda fija para que el lector de pantalla anuncie el aviso cuando aparece. */}
+            <div role="status" className="eg-vivo">
+              {fase === "edicion" && pide === "pro_canaston" && socio?.sin_canaston && <p className="warn-txt">Solo tiene camioneta o volqueta: no recibe Canastón. Se puede cobrar igual.</p>}
+              {fase === "edicion" && req === "multa" && !!socio?.multas && (
+                <p className="warn-txt">
+                  Tiene multas registradas por {formatearBs(aCentavos(socio.multas))}{aux ? ". Si la cobras aquí, la deuda seguirá abierta: su cobro lo registra Contabilidad." : ": cóbralas en Cuentas, o la deuda seguirá abierta."}
+                </p>
               )}
             </div>
             {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}

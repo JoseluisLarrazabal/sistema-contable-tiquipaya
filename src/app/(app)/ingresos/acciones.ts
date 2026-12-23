@@ -56,8 +56,9 @@ export async function consultarIngreso(clave: string): Promise<RespuestaConsulta
   return { ok: true, ingreso: data ? (data as Ingreso) : null };
 }
 
-// La gestión en curso y lo que el socio (o el titular del vehículo) ya pagó de la anterior, esta y la siguiente. null = no se pudo consultar.
-export type Requisitos = { gestion: number; pagados: { requisito: string; gestion: number; recibo: string | null }[] };
+// Del socio (o del titular del vehículo): lo que ya pagó de la gestión anterior, la en curso y la siguiente; las multas que debe y si solo tiene
+// vehículos sin Canastón. null = no se pudo consultar.
+export type Requisitos = { gestion: number; anterior_en_sistema: boolean; multas: number; sin_canaston: boolean; pagados: { requisito: string; gestion: number; recibo: string | null }[] };
 
 export async function consultarRequisitos(vehiculo: string, persona: string): Promise<Requisitos | null> {
   if ((vehiculo && !UUID.test(vehiculo)) || (persona && !UUID.test(persona))) return null;

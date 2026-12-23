@@ -1,6 +1,6 @@
 -- CAN-01: requisitos y entrega del Canastón. El reloj se simula con app.hoy(uuid): 1-dic-2027, gestión 2027.
 begin;
-select plan(77);
+select plan(99);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-12-01', true);
@@ -11,7 +11,8 @@ insert into quien values ('ADM', 'a0000000-0000-0000-0000-00000000000a'), ('CON'
   ('AUX', 'a0000000-0000-0000-0000-00000000000d'), ('SEC', 'a0000000-0000-0000-0000-0000000000e1'), ('VEN', 'a0000000-0000-0000-0000-0000000000e2'),
   ('FIS', 'a0000000-0000-0000-0000-0000000000e3'), ('ADM-B', 'b0000000-0000-0000-0000-00000000000b');
 insert into auth.users (id, email) select id, lower(rol) || '@test.local' from quien;
-insert into app.org (id, nombre, created_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A', '2020-01-01'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B', '2020-01-01');
+-- Org A empezó a usar el sistema a mitad de la gestión 2027: se puede marcar lo de antes hasta 2027, no 2028.
+insert into app.org (id, nombre, created_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A', '2027-06-01'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B', '2020-01-01');
 insert into app.usuario_rol (org_id, user_id, rol)
 select case rol when 'ADM-B' then 'bbbbbbbb-0000-0000-0000-000000000001'::uuid else 'aaaaaaaa-0000-0000-0000-000000000001' end, id, split_part(rol, '-', 1)::app.rol from quien;
 create function pg_temp.como(p_rol text) returns void language sql security definer as $$
@@ -32,7 +33,8 @@ select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja ingresos Bs', 'deudora', 'activo', true), ('13', 'Cuentas por cobrar', 'deudora', 'activo', true),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false), ('31', 'Capital', 'acreedora', 'patrimonio', true),
-  ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ingresos varios', 'acreedora', 'ingreso', true), ('42', 'Ganancia cambio', 'acreedora', 'ingreso', true),
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ingresos varios', 'acreedora', 'ingreso', true), ('44', 'Cuotas', 'acreedora', 'ingreso', true),
+  ('45', 'Multas nuevas', 'acreedora', 'ingreso', true), ('42', 'Ganancia cambio', 'acreedora', 'ingreso', true),
   ('43', 'Multas', 'acreedora', 'ingreso', true), ('6', 'Gastos', 'deudora', 'gasto', false), ('62', 'Perdida cambio', 'deudora', 'gasto', true)) v (codigo, nombre, nat, clase, imp)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'IN', 'EG', 'RC']) s;
@@ -51,7 +53,9 @@ select public.guardar_tarifa('CUOTA', '2025-01-01', 100), public.guardar_tarifa(
   public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select pg_temp.como('ADM');
 select public.guardar_regla(c, 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
-from unnest(array['CUOTA', 'CUOTA2', 'PRO', 'OTRO', 'HOJA']) c;
+from unnest(array['OTRO', 'HOJA']) c;
+select public.guardar_regla(c, 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total"}]')
+from unnest(array['CUOTA', 'CUOTA2', 'PRO']) c;
 select public.guardar_regla('MULTA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"43","importe":"total"}]');
 select public.guardar_regla('DEUDAE', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
@@ -136,9 +140,13 @@ select matches(pg_temp.pagar('c2', 'CUOTA', pg_temp.deveh('v2'), 2027, 100), '^P
 select pg_temp.como('CON');
 select matches(pg_temp.pagar('c2', 'CUOTA2', pg_temp.desocio('juan'), 2027, 80), '^P0001: este socio ya pagó la cuota sindical', 'ni con otro concepto del mismo requisito');
 select pg_temp.como('AUX');
-select is(pg_temp.pagar('c3', 'CUOTA', pg_temp.deveh('v1'), 2028, 100), 'ok', 'la siguiente gestión sí');
+select is(public.registrar_ingreso('c3', jsonb_build_object('concepto', 'CUOTA', 'importe', 100, 'gestion', 2028) || pg_temp.deveh('v1'), false) ->> 'duplicado', 'false',
+  'la siguiente gestión sí, y el mismo día no parece un cobro duplicado');
+reset role;
+select pg_temp.flush();
+set local role authenticated;
 select is((select jsonb_array_length(public.requisitos_del_socio(pg_temp.v('v1')) -> 'pagados')), 2, 'la ventanilla ve lo que ya pagó el titular');
-select is(public.requisitos_del_socio(null, pg_temp.v('maria')), '{"gestion": 2027, "pagados": []}'::jsonb, 'y lo de un socio por persona');
+select is(public.requisitos_del_socio(null, pg_temp.v('maria')) - 'anterior_en_sistema', '{"gestion": 2027, "pagados": [], "multas": 0, "sin_canaston": false}'::jsonb, 'y lo de un socio por persona');
 select matches(pg_temp.entregar('v1'), '^42501', 'AUX no entrega');
 
 select pg_temp.como('CON');
@@ -154,11 +162,19 @@ select is(pg_temp.req('v1'), 'true true 0', 'todo en orden');
 -- ============================================================ con cobros vigentes no se cambia el requisito
 select matches(pg_temp.err($$select public.fijar_requisito_concepto('CUOTA', null)$$), '^P0001: el concepto CUOTA ya tiene cobros vigentes', 'no se quita');
 select matches(pg_temp.err($$select public.fijar_requisito_concepto('PRO', 'multa')$$), '^P0001: el concepto PRO ya tiene cobros vigentes', 'ni se cambia');
+select matches(pg_temp.err($$select public.fijar_requisito_concepto('OTRO', 'cuota_sindical')$$), '^P0001: el concepto OTRO ya tiene 1 cobro\(s\) vigente\(s\) sin gestión',
+  'lo cobrado sin gestión no contaría como pagado');
 
 -- ============================================================ multas
+select matches(pg_temp.err($$select pg_temp.deuda('q1', 'juan', 100, '44')$$), '^P0001: la cuenta 44 es de la cuota sindical o del Pro-Canastón: se cobra en Otros ingresos',
+  'la cuota no se registra como deuda');
 create temp table d as select pg_temp.deuda('m1', 'juan', 50, '43') as j;
 select pg_temp.deuda('o1', 'juan', 70, '41'), pg_temp.deuda('o2', 'juan', 30, '31');
 select is(pg_temp.req('v1'), 'true true 50', 'solo cuenta la deuda contra la cuenta de multas');
+select pg_temp.como('AUX');
+select is(concat_ws(' ', public.requisitos_del_socio(pg_temp.v('v1')) ->> 'multas', public.requisitos_del_socio(pg_temp.v('v1')) ->> 'sin_canaston',
+    public.requisitos_del_socio(null, pg_temp.v('pedro')) ->> 'sin_canaston'), '50.00 false true', 'la ventanilla ve las multas y quién solo tiene camioneta o volqueta');
+select pg_temp.como('CON');
 select matches(pg_temp.entregar('v1'), 'falta multas por Bs 50.00$', 'con multa no se entrega');
 select lives_ok($$select public.cobrar_pagar_obligacion('pg1', jsonb_build_object('obligacion_id', (select j ->> 'obligacion_id' from d), 'caja', 'ING', 'importe', 20))$$, 'pago parcial');
 select is(pg_temp.req('v1'), 'true true 30', 'cuenta el saldo');
@@ -178,6 +194,10 @@ reset role;
 create temp table antes as select count(*) as n from app.operacion;
 grant select on antes to authenticated;
 set local role authenticated;
+select matches(pg_temp.err(format($$select public.marcar_requisito_previo(array[%L]::uuid[], 2028, 'cuota_sindical', 'x')$$, pg_temp.v('maria'))),
+  '^P0001: el sistema ya se usaba cuando empezó la gestión 2028', 'de una gestión que ya transcurre en el sistema no hay nada anterior');
+select is(concat_ws(' ', public.socios_sin_requisito('cuota_sindical', 2027) ->> 'se_marca', public.socios_sin_requisito('cuota_sindical', 2028) ->> 'se_marca'),
+  'true false', 'y la lista no lo ofrece');
 select is(public.marcar_requisito_previo(array[pg_temp.v('maria'), pg_temp.v('juan'), pg_temp.v('maria')], 2027, 'cuota_sindical', 'Cobrado en Contabilidad Visual'), 1,
   'de a varios: marca a quien falta, salta al que ya pagó');
 select is(public.marcar_requisito_previo(array[pg_temp.v('maria')], 2027, 'cuota_sindical', 'otra vez'), 0, 'marcar dos veces no duplica');
@@ -198,7 +218,13 @@ select is(pg_temp.req('rad'), 'false true 0', 'y vuelve a faltar');
 select matches(pg_temp.err($$select public.anular_requisito_previo(id, 'otra vez') from marcas$$), '^P0002', 'una sola vez');
 
 -- ============================================================ la entrega
+select public.fijar_requisito_concepto('MULTA', null);
+select matches(pg_temp.entregar('v1'), '^P0001: configura los conceptos de multa antes de entregar', 'sin conceptos de multa no se entrega');
+select is(public.elegibilidad_canaston(2027) ->> 'multas_configuradas', 'false', 'y la lista lo avisa');
+select public.fijar_requisito_concepto('MULTA', 'multa');
+select is(public.elegibilidad_canaston(2027) ->> 'multas_configuradas', 'true', 'configurado');
 select is(pg_temp.entregar('v1', 2027, '  Entregado a   su hijo '), 'ok', 'CON entrega');
+select is(pg_temp.fila('v1') -> 'entrega' ->> 'persona_id', pg_temp.v('juan')::text, 'la entrega dice a qué socio, para saber si después se le anuló un pago');
 select matches(pg_temp.entregar('v1'), '^P0001: el Canastón 2027 de este vehículo ya se entregó el 01/12/2027', 'no dos veces');
 select is(concat_ws('|', pg_temp.fila('v1') -> 'entrega' ->> 'titular', pg_temp.fila('v1') -> 'entrega' ->> 'observacion', pg_temp.fila('v1') -> 'entrega' ->> 'usuario'),
   'Juan|Entregado a su hijo|con@test.local', 'la lista dice a quién, quién y la observación');
@@ -215,6 +241,52 @@ select is(pg_temp.entregar('v1'), 'ok', 'y se vuelve a entregar');
 reset role;
 select matches(pg_temp.err($$update app.canaston_entrega set observacion = 'x'$$), '^P0001: esto no se edita ni se borra', 'la entrega no se edita');
 select matches(pg_temp.err($$delete from app.requisito_previo$$), '^P0001: esto no se edita ni se borra', 'la marca no se borra');
+
+-- ============================================================ modalidad cambiada dentro de la gestión
+reset role;
+alter table app.kardex_hoja disable trigger user;
+insert into app.kardex_hoja (org_id, operacion_id, vehiculo_id, gestion, semana)
+values ('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.op('otro'), pg_temp.v('rad'), 2027, 5);
+alter table app.kardex_hoja enable trigger user;
+set local role authenticated;
+select pg_temp.como('CON');
+select is(pg_temp.fila('rad') ->> 'estado', 'revisar', 'radiomóvil con una hoja comprada en la gestión: por revisar');
+select matches(pg_temp.fila('rad') ->> 'motivo', 'otra modalidad', 'con el motivo');
+select matches(pg_temp.entregar('rad'), 'falta revisar la gestión', 'y no se entrega');
+select is((public.elegibilidad_canaston(2027) -> 'resumen' ->> 'revisar')::int, 1, 'el resumen la cuenta por revisar');
+select public.guardar_hojas_previas(pg_temp.v('rad'), 2027, 0, true, 'Revisado por Contabilidad');
+select is(pg_temp.fila('rad') ->> 'estado', 'exento', 'revisado y exento, vuelve a poder recibirlo');
+
+-- ============================================================ reglas de multa reemplazadas
+select is(pg_temp.pagar('mu1', 'MULTA', pg_temp.deveh('v1'), null, 5), 'ok', 'la regla de multa queda usada');
+create temp table d3 as select pg_temp.deuda('m3', 'luis', 40, '43') as j;
+select is(pg_temp.req('v1'), 'true true 40', 'multa del titular de hoy');
+select pg_temp.como('ADM');
+select public.guardar_regla('MULTA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"45","importe":"total"}]');
+select pg_temp.como('CON');
+select is(pg_temp.req('v1'), 'true true 0', 'la cuenta de una regla reemplazada ya no es de multas');
+
+-- ============================================================ la lista de una gestión pasada
+reset role;
+insert into ids select 'rosa', public.guardar_persona(null, 'S-6', 'Rosa', '6666', 'natural');
+insert into app.afiliacion (org_id, persona_id, linea_id, vigente_desde, vigente_hasta)
+values ('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('rosa'), pg_temp.v('L1'), '2026-02-01', '2026-06-01');
+set local role authenticated;
+create function pg_temp.sin(p_g int) returns text language sql as $$
+  select string_agg(e ->> 'nombre', ',' order by e ->> 'nombre') from jsonb_array_elements(public.socios_sin_requisito('cuota_sindical', p_g) -> 'socios') e $$;
+select is(pg_temp.sin(2026), 'Juan,María,Pedro,Rosa', '2026: quien tuvo afiliación o vehículo entonces (ni Ana ni Luis, que llegaron en 2027)');
+select ok(pg_temp.sin(2027) !~ 'Rosa', '2027: quien se fue en 2026 ya no está');
+
+-- ============================================================ del 28 al 31 de diciembre
+select set_config('test.hoy', '2027-12-29', true);
+select is(concat_ws(' ', public.elegibilidad_canaston() ->> 'gestion', public.socios_sin_requisito('cuota_sindical') ->> 'gestion',
+  public.requisitos_del_socio(null, pg_temp.v('ana')) ->> 'gestion', public.requisitos_del_socio(null, pg_temp.v('ana')) ->> 'anterior_en_sistema'),
+  '2027 2027 2028 true', 'el Kardex abre en la gestión que termina; la ventanilla ya cobra la siguiente');
+select set_config('test.hoy', '2027-12-01', true);
+reset role;
+select has_index('app', 'operacion', 'operacion_persona', 'los pagos de un socio se buscan por índice');
+select matches(pg_get_functiondef('public.socios_sin_requisito(text,int)'::regprocedure), 'pagados as materialized', 'y la lista calcula los pagados una sola vez');
+set local role authenticated;
 
 -- ============================================================ otra organización
 set local role authenticated;
