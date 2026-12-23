@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { entradaAEnviar, fondoAEnviar, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "./ingresos-entrada.ts";
+import { leerPendiente } from "./envio-pendiente.ts";
 
 const V = "11111111-1111-4111-8111-111111111111";
 const base: EntradaIngreso = { ...VACIA_INGRESO, concepto: "REPO", importe: "25,00", pagador: "Taller Uno" };
@@ -53,4 +54,18 @@ test("fuera de edición se envía lo guardado, no lo recalculado con el catálog
   const calculada = { ...base, fondo: "F2", importe: "30.00" }; // el catálogo cambió el fondo y la tarifa
   assert.deepEqual(entradaAEnviar(false, guardada, calculada), guardada);
   assert.deepEqual(entradaAEnviar(true, guardada, calculada), calculada);
+});
+
+test("la gestión viaja como número solo si la hay", () => {
+  const r = validarIngreso({ ...base, gestion: "2027" });
+  assert.equal(r.ok && r.datos.gestion, 2027);
+  assert.ok(!("gestion" in (validarIngreso(base) as { datos: Record<string, unknown> }).datos));
+  assert.equal(campo({ gestion: "27" }), "gestion");
+});
+
+test("un cobro pendiente guardado antes de que existiera la gestión se conserva", () => {
+  const { gestion, ...vieja } = VACIA_INGRESO;
+  const crudo = JSON.stringify({ usuario: "u1", clave: "56780a4f-947d-46c3-8d8a-2c05262b1b99", aceptado: false, persona: null, entrada: { ...vieja, concepto: "OTRO" } });
+  const a = { getItem: () => crudo, setItem() {}, removeItem() { assert.fail("no se borra"); } };
+  assert.deepEqual(leerPendiente(a, "ingreso-pendiente", "u1", VACIA_INGRESO, ["gestion"])?.entrada, { ...vieja, concepto: "OTRO", gestion });
 });

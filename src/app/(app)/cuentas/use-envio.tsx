@@ -9,11 +9,11 @@ import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
 import type { Doc, RespuestaConsulta, RespuestaDoc } from "./acciones";
 
-// El envío con clave que comparten la deuda nueva, el cobro o pago y la rendición o condonación. Las fases son las de src/lib/envio-estado.ts.
+// El envío con clave que comparten la deuda nueva, el cobro o pago, la rendición o condonación y el inventario (venta, compra, existencia inicial). Las fases son las de src/lib/envio-estado.ts.
 // La clave se conserva en los reintentos (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
 
 // Lo que la pantalla necesita saber de lo que se guardó, sea un recibo o un asiento.
-type DocBase = Pick<Doc, "operacion_id" | "movimiento_id" | "serie" | "numero" | "asiento_numero" | "importe" | "anulado">;
+type DocBase = Pick<Doc, "operacion_id" | "importe" | "anulado"> & Partial<Pick<Doc, "movimiento_id" | "serie" | "numero" | "asiento_numero">>;
 
 type Opciones<E extends Record<string, string>, D extends DocBase> = {
   llave: string; // de sessionStorage: una por documento (la de una ficha lleva el id de la deuda)
@@ -77,7 +77,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
   function registrado(d: D) {
     borrarPendiente(almacenDeSesion(), o.llave);
     setDoc(d);
-    dispatch({ t: "registrado", hecho: { operacion_id: d.operacion_id ?? d.movimiento_id, serie: d.serie ?? "", numero: d.numero ?? d.asiento_numero ?? 0, total: Number(d.importe), anulado: d.anulado } });
+    dispatch({ t: "registrado", hecho: { operacion_id: d.operacion_id ?? d.movimiento_id ?? "", serie: d.serie ?? "", numero: d.numero ?? d.asiento_numero ?? 0, total: Number(d.importe), anulado: d.anulado } });
     o.alRegistrar?.(d);
   }
 

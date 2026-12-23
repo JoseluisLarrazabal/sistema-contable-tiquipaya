@@ -23,13 +23,14 @@ export function ErrorCampo({ name }: { name: string }) {
 export const AVISO_PAGINA = "aviso-pagina";
 export const ACCION_TERMINADA = "accion-terminada";
 
-export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitado, alGuardar }: {
+export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitado, alGuardar, secundario }: {
   accion: (f: FormData) => Promise<Estado>;
-  boton: string;
+  boton: React.ReactNode;
   children?: React.ReactNode;
   ancho?: boolean;
   alGuardar?: () => void; // se llama tras un guardado correcto (p. ej. para volver a armar un formulario con estado propio)
   deshabilitado?: boolean; // el botón queda bloqueado mientras el formulario no esté completo (p. ej. un reparto que no cuadra)
+  secundario?: boolean; // una acción de fila (quitar) no compite con el botón principal de la página
   aviso?: boolean; // el éxito se anuncia en <AvisoPagina/> (fuera de la fila): la fila puede cambiar o desaparecer al guardar
 }) {
   const [estado, setEstado] = useState<Estado>({});
@@ -71,7 +72,7 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
           formEl.current?.dispatchEvent(new CustomEvent(ACCION_TERMINADA, { detail: r })); // los campos hijos pueden releer lo que dependía de la base
           if (r.ir) { setNavegando(true); ir.push(r.ir); return; }
           if (r.ok) setVersion((v) => v + 1);
-          if (aviso && r.ok) window.dispatchEvent(new CustomEvent(AVISO_PAGINA, { detail: { texto: r.ok, aviso: !!r.detalle?.length } }));
+          if (aviso && r.ok) window.dispatchEvent(new CustomEvent(AVISO_PAGINA, { detail: { texto: r.ok, aviso: !!(r.alerta || r.detalle?.length) } }));
         });
       }}
     >
@@ -84,7 +85,7 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
         </div>
       )}
       <div className="frm-pie">
-        <button type="submit" className="btn btn-primary" disabled={pendiente || navegando || deshabilitado}>
+        <button type="submit" className={secundario ? "btn" : "btn btn-primary"} disabled={pendiente || navegando || deshabilitado}>
           {pendiente || navegando ? (<><Icono nombre="loader-circle" className="spin" />Guardando…</>) : boton}
         </button>
         {/* Dos regiones fijas: cambiar el role de un mismo nodo no se anuncia de forma fiable. */}

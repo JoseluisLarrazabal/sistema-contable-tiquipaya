@@ -1,19 +1,21 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LECTURA } from "@/lib/menu";
+import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { CLAVES_VISTA, leerEntrada, MODALIDADES_SEMANALES, rutaExcel, rutaKardex, VISTAS } from "@/lib/kardex";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
+import { REQUISITOS } from "@/lib/conceptos";
+import { AvisoPagina } from "@/components/aviso-pagina";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { lineas as leerLineas } from "../socios/datos";
 import { gestiones as leerGestiones } from "../configuracion/datos";
 import { Buscador } from "./buscador";
 import { leerKardex } from "./datos";
-import { HojaCanaston, HojaKardex, HojaSemanas } from "./hojas";
+import { HojaCanaston, HojaCuota, HojaKardex, HojaSemanas } from "./hojas";
 
 export const metadata = { title: "Kardex" };
 
@@ -67,7 +69,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
         </nav>
         {e.vista === "vehiculo" && <Buscador autoFocus={!e.vehiculo} />}
         {(e.vista !== "vehiculo" || (e.vehiculo && lectura?.ok)) && (
-          <form method="get" className="lib-form" aria-label="Filtros" key={[e.vista, e.vehiculo, gestion, e.linea, e.modalidad, e.corte].join("|")}>
+          <form method="get" className="lib-form" aria-label="Filtros" key={[e.vista, e.vehiculo, gestion, e.linea, e.modalidad, e.corte, e.requisito].join("|")}>
             <input type="hidden" name="t" value={e.vista} />
             {e.vehiculo && <input type="hidden" name="v" value={e.vehiculo} />}
             <div className="field"><label htmlFor="kdx-g">Gestión</label>
@@ -80,7 +82,15 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
                 <input id="kdx-corte" name="corte" type="date" autoComplete="off" className="input" defaultValue={e.corte ?? hoy} max={hoy} required />
               </div>
             )}
-            {e.vista !== "vehiculo" && (
+            {e.vista === "cuota" && (
+              <div className="field"><label htmlFor="kdx-req">Qué no pagaron</label>
+                <select id="kdx-req" name="r" className="input" defaultValue={e.requisito}>
+                  <option value="cuota_sindical">{REQUISITOS.cuota_sindical}</option>
+                  <option value="pro_canaston">{REQUISITOS.pro_canaston}</option>
+                </select>
+              </div>
+            )}
+            {(e.vista === "semanas" || e.vista === "canaston") && (
               <div className="field"><label htmlFor="kdx-linea">Línea</label>
                 <select id="kdx-linea" name="linea" className="input" defaultValue={e.linea ?? ""}>
                   <option value="">Todas las líneas</option>
@@ -105,14 +115,16 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
           <div className="rep-acciones">
             <BotonImprimir />
             {/* El Excel repite los filtros de lo que se ve, con la gestión ya resuelta. */}
-            <a className="btn" href={rutaExcel({ ...e, gestion: lectura.datos.gestion })} download><Icono nombre="download" />Descargar Excel</a>
+            {lectura.vista !== "cuota" && <a className="btn" href={rutaExcel({ ...e, gestion: lectura.datos.gestion })} download><Icono nombre="download" />Descargar Excel</a>}
             {lectura.vista === "vehiculo" && <Link className="enlace" href={`/socios/vehiculo/${lectura.datos.vehiculo.id}`}>Ficha del vehículo</Link>}
           </div>
         )}
+        <AvisoPagina />
       </div>
       {lectura?.ok && (lectura.vista === "vehiculo" ? <HojaKardex k={lectura.datos} c={c} />
         : lectura.vista === "semanas" ? <HojaSemanas d={lectura.datos} c={c} filtros={filtros} />
-        : <HojaCanaston d={lectura.datos} c={c} filtros={filtros} />)}
+        : lectura.vista === "cuota" ? <HojaCuota d={lectura.datos} c={c} edita={escribe(ctx.rol)} />
+        : <HojaCanaston d={lectura.datos} c={c} filtros={filtros} edita={escribe(ctx.rol)} />)}
     </section>
   );
 }

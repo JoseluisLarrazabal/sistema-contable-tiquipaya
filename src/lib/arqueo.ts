@@ -38,9 +38,9 @@ export function textoDiferencia(difCentavos: number, m: string): string {
 
 // Qué decir del ajuste de un conteo: [en negrita, el resto]. Uno anulado no regulariza nada.
 export function notaAjuste(a: { motivo: string; preparado_por: string | null; autorizado_por: string | null; recibo: string | null; anulado: boolean | null }): [string, string] {
-  if (!a.recibo) return ["Ajuste preparado", ` por ${a.preparado_por ?? "—"}, sin autorizar: ${a.motivo}.`];
+  if (!a.recibo) return ["Ajuste preparado", ` por ${a.preparado_por ?? "—"}, sin registrar: ${a.motivo}.`];
   if (a.anulado) return ["Ajuste anulado", ` (${a.recibo}): la diferencia sigue sin regularizar. Cuenta la caja de nuevo.`];
-  return ["Regularizado", ` con ${a.recibo}: ${a.motivo}. Autorizó ${a.autorizado_por ?? "—"}.`];
+  return ["Regularizado", ` con ${a.recibo}: ${a.motivo}. Registró ${a.autorizado_por ?? "—"}.`];
 }
 
 export const ETIQUETA_ESTADO: Record<string, string> = { cerrado: "Cerrado", pendiente: "Sin cerrar", recontado: "Recontado" };

@@ -21,6 +21,8 @@ export type ReciboImpreso = {
   precio: number;
   importe: number;
   total: number;
+  // Solo en ventas de material: un recibo con uno o más artículos (concepto_*, cantidad y precio de arriba son los de la primera línea).
+  lineas?: { concepto_codigo: string; concepto_nombre: string; cantidad: number; precio: number; importe: number }[];
   // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
   pagador?: string;
   caja_nombre?: string;
@@ -30,8 +32,9 @@ export type ReciboImpreso = {
   fondo_codigo?: string | null;
   fondo_nombre?: string | null;
   // Solo en recibos de frecuencia y de semanas atrasadas de hoja de ruta ("nivelacion"): se imprimen como RECIBO-COBRO.
-  // semanas vacía: nivelación (o la anual anterior) de `gestion`.
-  frecuencia?: "frecuencia_semanal" | "frecuencia_volqueta" | "frecuencia_anual" | "nivelacion";
+  // semanas vacía: nivelación o frecuencia anual de `gestion`.
+  // "frecuencia_volqueta": recibos de cuando las volquetas pagaban por semana; se siguen reimprimiendo.
+  frecuencia?: "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_volqueta" | "frecuencia_anual" | "nivelacion";
   semanas?: SemanaRef[];
   semana_cobro?: number | null; // la semana y gestión operativas del día del cobro
   gestion_cobro?: number | null;

@@ -10,7 +10,8 @@ create or replace function app.hoy(p_org uuid) returns date language sql stable 
 -- Los roles son los de su app.exigir_rol.
 create temp table catalogo (tipo text not null, roles text not null, fns text not null);
 insert into catalogo values
-  ('consulta', 'ADM CON VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
+  ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo'),
+  ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
      elegibilidad_canaston estado_configuracion
      ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
@@ -20,22 +21,37 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
   ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave obligacion_por_clave recibos_anulables traspaso_por_clave'),
   ('consulta', 'ADM', 'listar_usuarios'),
+  ('consulta', 'ADM CON VEN FIS', 'inventario_movimientos materiales'),
+  ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
+  ('cambio', 'ADM CON AUX', 'vender'),
+  ('cambio', 'ADM CON', 'anular_existencia_inicial cargar_existencia_inicial comprar_articulos'),
+  ('cambio', 'CON', 'crear_articulo'),
   ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
-     cerrar_arqueo cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
+     cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
      dar_baja_afiliacion dar_baja_vehiculo desactivar_plan desmarcar_cuenta_deuda fijar_uso_concepto guardar_caja guardar_centro_costo guardar_concepto
      guardar_cuenta guardar_cuenta_bancaria guardar_linea guardar_persona guardar_regla guardar_regla_simple guardar_tipo_cambio guardar_vehiculo
-     importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_conteo registrar_egreso registrar_traspaso
+     importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
      registrar_vehiculo transferir_vehiculo'),
+  ('cambio', 'ADM CON', 'asignar_caja'),
+  ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa rendir_condonar_obligacion'),
-  ('cambio', 'ADM CON', 'cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia'),
-  ('cambio', 'ADM CON AUX', 'cobrar_frecuencias nivelar_hojas registrar_ingreso'),
+  ('cambio', 'ADM CON', 'cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
+     guardar_feriados borrar_feriado'),
+  ('cambio', 'ADM CON AUX', 'cobrar_frecuencia_anual cobrar_frecuencias nivelar_hojas registrar_ingreso'),
   ('cambio', 'ADM CON AUX VEN', 'cobrar_hojas'),
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
   ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
   ('cambio', 'ADM CON', 'registrar_asiento_manual anular_asiento_manual'),
   ('consulta', 'ADM CON', 'asiento_manual_por_clave asiento_manual_opciones'),
   ('consulta', 'ADM CON VEN FIS', 'asientos_manuales periodos_cierre'),
-  ('cambio', 'ADM', 'asignar_rol autorizar_ajuste desactivar_usuario registrar_clave_usuario'), -- autorizar_ajuste: CON entra y app.puede_autorizar_ajuste la rechaza
+  ('cambio', 'ADM CON', 'registrar_apertura anular_apertura'),
+  ('consulta', 'ADM CON', 'apertura_por_clave revisar_apertura'),
+  ('consulta', 'ADM CON', 'estados_financieros conciliacion'),
+  ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
+  ('cambio', 'ADM CON', 'fijar_requisito_concepto entregar_canaston anular_entrega_canaston marcar_requisito_previo anular_requisito_previo'),
+  ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
+  ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
+  ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
 create temp view expuestas as select p.oid, p.proname::text as fn, p.proargtypes, p.proisstrict, p.prosrc from pg_proc p

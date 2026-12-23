@@ -1,5 +1,5 @@
 begin;
-select plan(66);
+select plan(67);
 
 -- ============================================================ fixture: A vacía (solo un ADM); B con un AUX y la configuración completa
 insert into auth.users (id, email) values
@@ -68,7 +68,7 @@ select public.fijar_uso_concepto('ahorro', 'AHORRO');
 -- ============================================================ A vacía: todo pendiente
 set local role authenticated;
 select pg_temp.adm();
-select is((select count(*)::int from public.estado_configuracion()), 16, 'dieciséis requisitos');
+select is((select count(*)::int from public.estado_configuracion()), 17, 'diecisiete requisitos');
 select is((select count(*)::int from public.estado_configuracion() where ok and clave not like 'uso_frecuencia%'), 0, 'org vacía: ninguno está hecho (las frecuencias no hacen falta sin vehículos de su modalidad)');
 select is((select count(*)::int from public.estado_configuracion() where ruta is null or detalle is null or titulo is null), 0, 'todos traen título, detalle y ruta');
 select is(pg_temp.det('serie_hr'), 'Falta fijar el número inicial.', 'detalle de serie pendiente');
@@ -155,7 +155,8 @@ set local role authenticated;
 select pg_temp.adm();
 select is(pg_temp.aviso('uso_frecuencia_semanal'), true, 'con un radiomóvil y sin concepto: aviso');
 select is(pg_temp.ok('uso_frecuencia_semanal'), true, 'que no bloquea');
-select is(pg_temp.aviso('uso_frecuencia_volqueta'), false, 'sin volquetas: sin aviso');
+select is(pg_temp.aviso('uso_frecuencia_anual'), false, 'sin volquetas: sin aviso');
+select is(pg_temp.aviso('uso_frecuencia_camioneta'), false, 'sin camionetas: sin aviso');
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
 select is(pg_temp.det('uso_frecuencia_semanal'), 'Aviso: hay vehículos de esta modalidad y el concepto FRSEM no tiene una tarifa vigente: créala en el concepto; y no tiene una regla contable de entrada vigente en Bs: créala en el concepto.', 'el concepto sin tarifa ni regla avisa');
@@ -175,7 +176,7 @@ set local role authenticated;
 select pg_temp.admb();
 select public.abrir_gestion(extract(year from pg_temp.hoy())::int + 1); -- B tiene dos gestiones; A, una
 select pg_temp.con();
-select is((select count(*)::int from public.estado_configuracion()), 16, 'CON con membresía lee el estado');
+select is((select count(*)::int from public.estado_configuracion()), 17, 'CON con membresía lee el estado');
 select is((select count(*)::int from public.v_gestiones), 1, 'CON de A ve solo la gestión de A');
 select is((select count(*)::int from public.v_cajas_catalogo), 2, 'CON de A ve solo las 2 cajas de A');
 select pg_temp.admb();

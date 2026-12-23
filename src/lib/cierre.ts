@@ -27,18 +27,24 @@ export type PasoCaja = "sin_contar" | "sin_cerrar" | "listo" | "no_requiere";
 export const pasoCaja = (c: Pick<CajaCierre, "requerida" | "sirve" | "cerrado">): PasoCaja =>
   c.sirve ? (c.cerrado ? "listo" : "sin_cerrar") : c.requerida ? "sin_contar" : "no_requiere";
 
+// Una caja que no frena el cierre (la de ahorro) puede quedar sin contar con dinero dentro: se dice con su importe.
+export const avisoSinContar = (c: CajaCierre) =>
+  pasoCaja(c) === "no_requiere" && centavos(c.saldo) !== 0 ? `Sin contar: ${montoMoneda(centavos(c.saldo), c.moneda)}. No frena el cierre` : null;
+
 // El libro ya iguala lo contado pero el conteo no cuadró: un ajuste autorizado. Si la caja sigue en la lista de diferencias
 // (se anuló), no está regularizada. null: la tarjeta dice el resultado del conteo.
 export const tarjetaAjustada = (c: CajaCierre, diferencias: Pick<DiferenciaCierre, "caja_id">[]) =>
   centavos(c.diferencia ?? 0) === 0 || centavos(c.contado ?? 0) !== centavos(c.saldo) ? null
     : diferencias.some((d) => d.caja_id === c.caja_id) ? "Sin regularizar" : "Regularizado";
 
-// Sin días por precerrar. Lo del lunes solo vale si el cierre fue antes de hoy (un sábado, visto el domingo): el pase de
-// un cierre hecho hoy también lleva fecha posterior.
-export const sinDiaPorPrecerrar = (e: Pick<EstadoCierre, "hoy" | "ultimo_cierre">) =>
-  e.ultimo_cierre && e.ultimo_cierre.fecha < e.hoy && e.ultimo_cierre.pases.some((x) => x.fecha > e.hoy)
-    ? "No hay ningún día por precerrar: el pase del último cierre lleva fecha del lunes, y lo de hoy entra en el cierre del lunes."
+// Sin días por precerrar. La fecha del pase solo se anuncia si el cierre fue antes de hoy (un viernes, visto el sábado):
+// el pase de un cierre hecho hoy también lleva fecha posterior.
+export const sinDiaPorPrecerrar = (e: Pick<EstadoCierre, "hoy" | "ultimo_cierre">) => {
+  const pase = e.ultimo_cierre && e.ultimo_cierre.fecha < e.hoy ? e.ultimo_cierre.pases.find((x) => x.fecha > e.hoy)?.fecha : undefined;
+  return pase
+    ? `No hay ningún día por precerrar: el pase del último cierre lleva fecha ${dma(pase)}, y lo de hoy entra en el cierre de ese día.`
     : "No hay ningún día por precerrar: hoy ya está cerrado.";
+};
 
 // Lo que impide cerrar, en palabras.
 export const pendientesDeCierre = (cajas: CajaCierre[]) =>

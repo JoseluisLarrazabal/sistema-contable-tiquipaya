@@ -45,11 +45,12 @@ export async function reabrirDia(clave: string, precierre: string, motivo: strin
   if (!UUID.test(clave) || !UUID.test(precierre) || typeof motivo !== "string") return mala();
   return ejecutar(["CON", "ADM"], "reabrir_dia", { p_clave: clave, p_precierre: precierre, p_motivo: motivo });
 }
-export async function prepararAjuste(clave: string, conteo: string, motivo: string, respaldo: string) {
+// Preparar y autorizar en un solo paso: la contadora hace ambas cosas.
+export async function registrarAjuste(clave: string, conteo: string, motivo: string, respaldo: string) {
   if (!UUID.test(clave) || !UUID.test(conteo) || typeof motivo !== "string" || typeof respaldo !== "string") return mala();
-  return ejecutar(["CON", "ADM"], "preparar_ajuste", { p_clave: clave, p_conteo: conteo, p_motivo: motivo, p_respaldo: respaldo });
+  return ejecutar(["CON", "ADM"], "registrar_ajuste", { p_clave: clave, p_conteo: conteo, p_motivo: motivo, p_respaldo: respaldo });
 }
-// Quién autoriza lo decide solo la base (app.puede_autorizar_ajuste).
+// Los ajustes que quedaron preparados antes. Quién los registra lo decide solo la base (app.puede_autorizar_ajuste).
 export async function autorizarAjuste(ajuste: string) {
   if (!UUID.test(ajuste)) return mala();
   return ejecutar(["CON", "ADM"], "autorizar_ajuste", { p_ajuste: ajuste });

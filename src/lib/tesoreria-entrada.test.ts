@@ -33,12 +33,24 @@ test("ahorro: rechaza persona, importe y moneda mal puestos, con el campo que co
 });
 
 const cajas: CajaTraspaso[] = [
-  { codigo: "ING", nombre: "Caja de ingresos Bs", tipo: "ingresos", moneda: "BOB" },
-  { codigo: "ING-USD", nombre: "Caja de ingresos USD", tipo: "ingresos", moneda: "USD" },
-  { codigo: "BN1", nombre: "Banco Uno Bs", tipo: "banco", moneda: "BOB" },
-  { codigo: "BN2", nombre: "Banco Dos Bs", tipo: "banco", moneda: "BOB" },
+  { codigo: "ING", nombre: "Caja de ingresos Bs", tipo: "ingresos", moneda: "BOB", lado: "general" },
+  { codigo: "ING-USD", nombre: "Caja de ingresos USD", tipo: "ingresos", moneda: "USD", lado: "general" },
+  { codigo: "BN1", nombre: "Banco Uno Bs", tipo: "banco", moneda: "BOB", lado: "general" },
+  { codigo: "BN2", nombre: "Banco Dos Bs", tipo: "banco", moneda: "BOB", lado: "general" },
+  { codigo: "AHO", nombre: "Caja de ahorro", tipo: "ahorro", moneda: "BOB", lado: "ahorro" },
+  { codigo: "BNA", nombre: "Banco de ahorros", tipo: "banco", moneda: "BOB", lado: "ahorro" },
 ];
 const base = { ...TRASPASO_VACIO, origen: "ING", destino: "BN1", importe: "500", referencia: "Boleta 123", glosa: "Depósito del día" };
+
+test("traspaso: el ahorro solo se mueve con el ahorro", () => {
+  assert.ok(validarTraspaso({ ...base, origen: "AHO", destino: "BNA" }, cajas).ok);
+  assert.ok(validarTraspaso({ ...base, origen: "BNA", destino: "AHO" }, cajas).ok);
+  for (const [origen, destino] of [["AHO", "BN1"], ["AHO", "ING"], ["ING", "BNA"], ["BN1", "BNA"]]) {
+    const v = validarTraspaso({ ...base, origen, destino }, cajas);
+    assert.ok(!v.ok);
+    assert.equal(v.campo, "destino");
+  }
+});
 
 test("traspaso: depósito en Bs sin importe recibido", () => {
   const v = validarTraspaso(base, cajas);
