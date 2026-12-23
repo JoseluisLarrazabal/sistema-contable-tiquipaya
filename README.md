@@ -13,11 +13,11 @@ pnpm install
 pnpm db:start        # Supabase local (puertos 545xx, ver supabase/config.jsonc)
 cp .env.example .env.local   # completar la clave con `pnpm supabase status`
 pnpm db:reset        # aplica migraciones y seed (espera ~20 s a que arranque todo)
-pnpm db:demo         # 3 usuarios y datos ficticios, solo en la base local
+pnpm db:demo         # 5 usuarios y datos ficticios, solo en la base local
 pnpm dev
 ```
 
-Usuarios de prueba (contraseña `Demo-smtt-2026`): `aux@smtt.example` (Auxiliar), `con@smtt.example` (Contabilidad), `adm@smtt.example` (Administración).
+Usuarios de prueba (contraseña `Demo-smtt-2026`): `aux@smtt.example` (Auxiliar), `con@smtt.example` (Contabilidad), `adm@smtt.example` (Administración), `ven@smtt.example` (Delegado) y `sec@smtt.example` (Secretaría de ahorro).
 No hay registro público (`enable_signup = false`): las cuentas las crea el administrador. `db:demo` se niega a correr si la base tiene usuarios que no sean `@smtt.example`.
 
 ## Arranque de una base vacía y producción
