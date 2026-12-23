@@ -43,3 +43,45 @@ Donde se pueda, el detalle sale de una fuente distinta del asiento. Comparar el 
 - La suma de las diferencias explicadas y sin explicar es igual a la diferencia total, siempre.
 - Tiempo con 100.000 líneas de asiento.
 - Pantalla a 1366 y 390 px.
+
+## Cómo quedó
+
+`public.conciliacion(p_corte)` (ADM y CON, solo lectura), pantalla Contabilidad > Conciliación y un renglón «Auxiliares» en Estados financieros. Prueba `140_conciliacion` (59 casos).
+
+### De dónde sale cada lado
+
+Se cruzan por cuenta, movimiento (la operación o, sin operación, el asiento) y auxiliar (socio en ahorro, deuda en deudas). Diferencia = libro menos detalle.
+
+| Grupo | Detalle | Cuentas que entran |
+|---|---|---|
+| Ahorros | `app.caja_movimiento` en las cajas de ahorro, con socio (la regla de `ahorro_de_persona`). La cuenta es la del asiento o, sin asiento, la de la regla del concepto | las que `app.cuenta_reservada` marca como de ahorro |
+| Deudas | `obligacion_movimiento`, restando las operaciones o asientos anulados | las de `app.cuenta_deuda` |
+| Materiales | saldo: `existencia.valor` guardado; movimientos: `inventario_movimiento` | las que tienen existencias |
+| Cajas y bancos | `app.caja_movimiento` | las de `app.caja` |
+
+El lado del libro son las líneas de asiento hasta el corte.
+
+### Reglas que no estaban en el plan
+
+- Un movimiento y su anulación que juntos no dejan diferencia no se listan (anulado en los dos lados, o que en un lado no llegó ni uno ni otro).
+- Un traspaso de plan que solo mueve saldo entre cuentas del mismo grupo vale en los dos lados. Si saca saldo del grupo, es una diferencia.
+- Una cuenta puede salir «No coincide» con diferencia total cero (por ejemplo, anotado a otro socio): el total cuadra y el detalle no.
+- «Sin explicar» solo puede salir en materiales, cuando el valor guardado de un artículo no es la suma de sus movimientos.
+- Se listan 20 movimientos por cuenta; se dice cuántos faltan y cuánto suman.
+- El ahorro no tiene pantalla por socio a la que enlazar: enlaza al Libro Mayor o a Contabilidad.
+
+### Qué no detecta
+
+- El mismo error en la operación y en su asiento (importe mal tecleado, socio equivocado, tipo de cambio errado).
+- Los bolivianos de una deuda en dólares (cobros, pagos y origen sin efectivo): salen del libro, porque van a la tasa histórica. Los dólares sí se comparan.
+- Un ahorro contabilizado en otra cuenta de ahorro de la misma moneda: la cuenta del detalle sale del asiento.
+- Cuentas fuera de los cuatro grupos y la contrapartida de cada asiento.
+- Lo que solo se ve afuera: extracto del banco, conteo de efectivo o de material.
+
+Una revaluación por tipo de cambio hecha con asiento manual saldría como «Está en el libro y no en el detalle»; hoy no hay ninguna vía que la genere.
+
+### Verificación
+
+- Diferencias provocadas con funciones internas (operar o anular sin contabilizar, asiento directo). Importe distinto, otro socio, línea sin deuda y valor de existencia no se pueden provocar por ninguna vía: la prueba altera los datos como dueño (desactiva los disparadores `inmutable` de `asiento_linea` e `inventario_movimiento`) dentro de su transacción, que se revierte.
+- Tiempo con 100.161 líneas de asiento, en la máquina de desarrollo: mediana 0,66 s si todo coincide y 0,82 s con 2.275 movimientos pendientes (máximo 0,87 s). La función lleva `enable_nestloop = off`: el plan subestima las filas de `app.caja_movimiento`.
+
