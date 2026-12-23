@@ -18,11 +18,14 @@ type Cuenta = { codigo: string; nombre: string; plan: string; total: number; con
 type Grupo = { nombre?: string; total: number; rubros?: { nombre: string; total: number; cuentas: Cuenta[] }[] };
 type Seccion = { total: number; grupos?: Grupo[] };
 type Datos = {
-  corte: string; desde: string; vacio: boolean;
+  corte: string; desde: string; vacio: boolean; inicio_libro: string | null; cerrada: boolean;
   activo: Seccion; pasivo: Seccion; patrimonio: Seccion & { registrado: number; resultado_gestion: number; resultado_anterior: number };
   ingresos: Seccion; costos: Seccion; gastos: Seccion;
   excedente: number; pasivo_patrimonio: number; cuadra: boolean;
-  avisos: { sin_rubro: number; contrarios: number; rubros_en_dos_grupos: number; rubros_repetidos?: string[]; pendientes: { cantidad: number; atascadas: number } };
+  avisos: {
+    sin_rubro: number; contrarios: number; rubros_en_dos_grupos: number; rubros_repetidos?: string[];
+    mezclan: number; cambio_plan: boolean; reversiones_anteriores: number; pendientes: { cantidad: number; atascadas: number };
+  };
 };
 
 const RUTA = "/contabilidad/estados";
@@ -83,21 +86,31 @@ function Detalle({ titulo, s }: { titulo: string; s: Seccion }) {
   );
 }
 
-function Avisos({ d }: { d: Datos }) {
+function Avisos({ d, conEnlace }: { d: Datos; conEnlace: boolean }) {
   const a = d.avisos;
   const p = a.pendientes;
   const n = (c: number, uno: string, varios: string) => `${c} ${c === 1 ? uno : varios}`;
   const lista = [
+    !d.vacio && d.inicio_libro !== null && d.inicio_libro > d.desde && (
+      <>El sistema tiene asientos desde el {formatearFecha(d.inicio_libro)}: lo anterior no está en este Estado de Resultados.</>
+    ),
     p.cantidad > 0 && (
       <>
         <b>{n(p.cantidad, "operación todavía no tiene", "operaciones todavía no tienen")} asiento contable</b> (con fecha hasta el {formatearFecha(d.corte)}): sus importes no están en estos estados.
         {p.atascadas > 0 && ` ${n(p.atascadas, "no se pudo contabilizar", "no se pudieron contabilizar")}.`} <Link href="/contabilidad">Revisar en Contabilidad</Link>
       </>
     ),
+    a.mezclan > 0 && <>{n(a.mezclan, "asiento pasa", "asientos pasan")} importes entre resultados y patrimonio: el Estado de Resultados puede estar incompleto.</>,
+    a.cambio_plan && <>El cambio de plan movió importes entre resultados y balance.</>,
+    a.reversiones_anteriores > 0 && (
+      <>{a.reversiones_anteriores === 1
+        ? "1 anulación de este año corresponde a un asiento de un año anterior y afecta este resultado."
+        : `${a.reversiones_anteriores} anulaciones de este año corresponden a asientos de años anteriores y afectan este resultado.`}</>
+    ),
     a.contrarios > 0 && (
       <>
         {n(a.contrarios, "cuenta tiene", "cuentas tienen")} el saldo al revés de lo normal (por ejemplo, una caja en negativo).{" "}
-        <Link href={rutaLibro("sumas", { desde: d.desde, hasta: d.corte })}>Ver en Sumas y Saldos</Link>
+        {conEnlace ? <Link href={rutaLibro("sumas", { desde: d.desde, hasta: d.corte })}>Ver en Sumas y Saldos</Link> : "Revísalo en Sumas y Saldos."}
       </>
     ),
     a.sin_rubro > 0 && <>{n(a.sin_rubro, "cuenta con saldo no tiene", "cuentas con saldo no tienen")} rubro en el plan de cuentas. Sus importes sí están en los totales.</>,
@@ -107,7 +120,17 @@ function Avisos({ d }: { d: Datos }) {
       </>
     ),
   ].filter(Boolean);
-  return lista.map((texto, i) => <p key={i} className="lib-aviso lib-nota"><Icono nombre="triangle-alert" /><span>{texto}</span></p>);
+  // Hasta dos, sueltos; más, en una sola lista para no empujar las cifras fuera de la vista.
+  if (lista.length <= 2) return lista.map((texto, i) => <p key={i} className="lib-aviso lib-nota"><Icono nombre="triangle-alert" /><span>{texto}</span></p>);
+  return (
+    <div className="lib-aviso lib-nota ef-avisos">
+      <Icono nombre="triangle-alert" />
+      <div>
+        <b>{lista.length} avisos sobre estas cifras</b>
+        <ul>{lista.map((texto, i) => <li key={i}>{texto}</li>)}</ul>
+      </div>
+    </div>
+  );
 }
 
 async function Estados({ searchParams }: { searchParams: PageProps<"/contabilidad/estados">["searchParams"] }) {
@@ -166,7 +189,7 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
         <div className="rep-atajos">{atajos.map((a) => <Link key={a.etiqueta} className="btn" href={a.href}>{a.etiqueta}</Link>)}</div>
       </form>
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
-      {d && <Avisos d={d} />}
+      {d && <Avisos d={d} conEnlace={ctx.rol === "ADM"} />}
       {d?.vacio && <p className="rep-vacio">No hay asientos contables hasta el {formatearFecha(d.corte)}: todavía no hay cifras que mostrar.</p>}
       {d && !d.vacio && (
         <div className="soc-cols">
@@ -182,8 +205,10 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
                     <tr className="rep-grupo"><th scope="colgroup" colSpan={2}>Patrimonio</th></tr>
                     {d.patrimonio.grupos ? <FilasGrupos grupos={d.patrimonio.grupos} />
                       : <tr><th scope="row">Patrimonio registrado</th><td className="num">{dinero(d.patrimonio.registrado)}</td></tr>}
-                    <tr><th scope="row">Resultado de la gestión {gestion}</th><td className="num">{dinero(d.patrimonio.resultado_gestion)}</td></tr>
-                    {d.patrimonio.resultado_anterior !== 0 && <tr><th scope="row">Resultados de gestiones anteriores sin cerrar</th><td className="num">{dinero(d.patrimonio.resultado_anterior)}</td></tr>}
+                    {d.cerrada && d.patrimonio.resultado_gestion === 0
+                      ? <tr><th scope="row" colSpan={2}>Resultado de {gestion}: ya está en el patrimonio</th></tr>
+                      : <tr><th scope="row">Resultado de {gestion} todavía sin cerrar</th><td className="num">{dinero(d.patrimonio.resultado_gestion)}</td></tr>}
+                    {d.patrimonio.resultado_anterior !== 0 && <tr><th scope="row">Resultados de gestiones anteriores todavía sin cerrar</th><td className="num">{dinero(d.patrimonio.resultado_anterior)}</td></tr>}
                     <tr className="rep-sub"><th scope="row">Total patrimonio</th><td className="num">{dinero(d.patrimonio.total)}</td></tr>
                   </tbody>
                   <tfoot><tr className="rep-total"><th scope="row">Total pasivo y patrimonio</th><td className="num">{dinero(d.pasivo_patrimonio)}</td></tr></tfoot>
@@ -191,8 +216,9 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
                 <p className={`lib-aviso ef-comprueba${d.cuadra ? "" : " lib-error"}`} role={d.cuadra ? undefined : "alert"}>
                   <Icono nombre={d.cuadra ? "check" : "circle-alert"} />
                   <span><b>Activo = Pasivo + Patrimonio</b>: {dinero(d.activo.total)} {d.cuadra ? "=" : "≠"} {dinero(d.pasivo.total)} + {dinero(d.patrimonio.total)}.{" "}
-                    {d.cuadra ? "Cuadra." : "No cuadra: avisa a soporte y no uses estas cifras."}</span>
+                    {d.cuadra ? "Cuadra. Esto no garantiza que los asientos estén completos ni bien clasificados." : "No cuadra: avisa a soporte y no uses estas cifras."}</span>
                 </p>
+                <p className="ef-nota">Solo incluye la depreciación y la diferencia de cambio que ya tengan asiento.</p>
               </>
             ))}
             <Detalle titulo="Activo" s={d.activo} />

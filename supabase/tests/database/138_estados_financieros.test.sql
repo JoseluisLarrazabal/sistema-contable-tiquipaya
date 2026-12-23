@@ -1,5 +1,5 @@
 begin;
-select plan(45);
+select plan(62);
 
 -- EF-01, EF-02, EF-10 (docs/plan-estados-financieros.md). Todo ficticio. El «hoy» se fija: miércoles 16-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -95,6 +95,7 @@ begin insert into ase values (p_k, app.revertir_asiento((select id from ase wher
 select pg_temp.asi('ape', '2026-01-01', 'apertura', '11101', '31101', 1000);
 select pg_temp.asi('ape2', '2026-01-01', 'apertura', '12301', '22101', 2000);
 select pg_temp.asi('ape3', '2026-01-01', 'apertura', '12301', '31101', 3000);
+select is(public.estados_financieros() ->> 'inicio_libro', '2026-01-01', 'con solo apertura, el libro empieza en ella');
 select pg_temp.asi('i26', '2026-06-15', 'ingreso', '11101', '41101', 800);
 select pg_temp.asi('g26', '2026-07-01', 'egreso', '61101', '11101', 300);
 -- 2027 con el plan viejo.
@@ -178,6 +179,20 @@ select pg_temp.rev('c26a-rev', 'c26a', '2026-12-31');
 select pg_temp.rev('c26b-rev', 'c26b', '2026-12-31');
 select is(pg_temp.t(pg_temp.ef('2027-03-31')), '7500.00 2500.00 4000.00 500.00 500.00 5000.00 1270.00 200.00 570.00 500.00', 'la reversión del cierre tampoco es resultado');
 
+select is(pg_temp.ef('2027-03-31') ->> 'inicio_libro', '2026-06-15', 'y con movimientos, en el primero que no es de apertura');
+
+-- ============================================================ cierre revertido en otro año: cuenta en la gestión del original
+select pg_temp.asi('c26c', '2026-12-31', 'cierre', '41101', '32101', 800);
+select pg_temp.asi('c26d', '2026-12-31', 'cierre', '32101', '61101', 300);
+select pg_temp.rev('c26c-rev', 'c26c', '2027-02-10');
+select pg_temp.rev('c26d-rev', 'c26d', '2027-02-10');
+select is(pg_temp.t(pg_temp.ef('2027-03-31')), '7500.00 2500.00 4000.00 500.00 500.00 5000.00 1270.00 200.00 570.00 500.00',
+  'cierre de 2026 revertido en 2027: los 500 vuelven a gestiones anteriores, no se suman a la gestión 2027');
+select is((select (r ->> 'cerrada') || ' ' || (r #>> '{patrimonio,resultado_gestion}') from pg_temp.ef('2026-12-31') r), 'true 0.00',
+  'al 31-dic-2026 la reversión aún no existía: la gestión figura cerrada');
+select is((select (r ->> 'cerrada') || ' ' || (r #>> '{avisos,reversiones_anteriores}') from pg_temp.ef('2027-03-31') r), 'false 0',
+  '2027 no tiene cierre, y revertir un cierre no es una anulación que avisar');
+
 -- ============================================================ cambio de plan a mitad de año
 select pg_temp.como('CON');
 create temp table antes as select pg_temp.ef('2027-03-31') - 'corte' r;
@@ -212,6 +227,7 @@ select pg_temp.asi('c4', '2027-06-16', 'cierre', '32101', '61101', 560);
 select pg_temp.asi('c5', '2027-06-16', 'cierre', '32101', '61102', 50);
 select is(pg_temp.t(pg_temp.ef()), '7660.00 2500.00 4660.00 0.00 500.00 5160.00 1470.00 200.00 610.00 660.00',
   'con cierre: los resultados no cambian, el resultado pasa a patrimonio y el balance cuadra');
+select is(pg_temp.ef() ->> 'cerrada', 'true', 'la gestión en curso figura cerrada');
 
 -- ============================================================ avisos: saldo contrario, rubro en dos grupos y operaciones sin asiento
 select pg_temp.asi('neg', '2027-06-16', 'egreso', '61101', '11102', 10);
@@ -242,6 +258,57 @@ select is((select string_agg(key, ' ' order by key) from k, jsonb_each(r) where 
 select is((select r - 'activo' - 'pasivo' - 'patrimonio' - 'ingresos' - 'costos' - 'gastos' - 'avisos' from k),
           (select r - 'activo' - 'pasivo' - 'patrimonio' - 'ingresos' - 'costos' - 'gastos' - 'avisos' from a3), 'CON y ADM reciben las mismas cifras');
 
+-- ============================================================ avisos de lo que la función no puede corregir
+-- Antes de provocarlos: ni el cierre, ni el traspaso de plan completo, ni las anulaciones del mismo año avisan.
+create temp table v0 as select pg_temp.ef() r;
+select is((select concat_ws(' ', r #>> '{avisos,mezclan}', r #>> '{avisos,cambio_plan}', r #>> '{avisos,reversiones_anteriores}') from v0), '0 false 0',
+  'cierre, traspaso completo y anulaciones del año: sin aviso');
+select pg_temp.como('ADM');
+-- Un cierre hecho a mano (vigente) y otro ya anulado.
+select pg_temp.asi('mano', '2027-06-16', 'ajuste', '41101', '32101', 25);
+select pg_temp.asi('mano2', '2027-06-16', 'ajuste', '41101', '32101', 15);
+select pg_temp.rev('mano2-rev', 'mano2', '2027-06-16');
+-- Un traspaso que lleva un resultado al balance.
+select app.crear_asiento('2027-04-01', 'traspaso_plan', 'Cambio de clase', jsonb_build_array(
+  jsonb_build_object('cuenta', '41101', 'plan', 'v0', 'debe', 10), jsonb_build_object('cuenta', '31101', 'plan', 'v1', 'haber', 10)));
+select pg_temp.flush();
+-- Anulación hoy de un gasto de 2026.
+select pg_temp.rev('g26-rev', 'g26', '2027-06-16');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable)
+select p.org_id, p.id, v.codigo, v.codigo, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, false
+from app.plan_cuentas p cross join (values ('42', 'acreedora', 'ingreso'), ('421', 'acreedora', 'ingreso'), ('63', 'deudora', 'gasto'), ('631', 'deudora', 'gasto')) v (codigo, nat, clase)
+where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and p.codigo = 'v1' order by length(v.codigo);
+-- Un rubro con el mismo nombre en un ingreso y un gasto, una cuenta de patrimonio al revés, y un ingreso con devolución este año pero saldo acumulado normal.
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, rubro_eeff)
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, true, v.rubro
+from app.plan_cuentas p join (values ('v1', '42101', 'Cambio ganado', 'acreedora', 'ingreso', 'Diferencias de cambio'),
+  ('v1', '63101', 'Cambio perdido', 'deudora', 'gasto', 'Diferencias de cambio'), ('v1', '31102', 'Aportes ficticios', 'acreedora', 'patrimonio', 'Capital'),
+  ('v0', '41103', 'Alquileres', 'acreedora', 'ingreso', 'Transporte')) v (plan, codigo, nombre, nat, clase, rubro) on v.plan = p.codigo
+where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.asi('dg', '2027-06-16', 'ingreso', '11101', '42101', 8);
+select pg_temp.asi('dp', '2027-06-16', 'egreso', '63101', '11101', 3);
+select pg_temp.asi('ap', '2027-06-16', 'ajuste', '31102', '11101', 5);
+select pg_temp.asi('al26', '2026-08-01', 'ingreso', '11101', '41103', 100);
+select pg_temp.asi('al27', '2027-03-02', 'egreso', '41103', '11101', 30);
+create temp table v1 as select pg_temp.ef() r;
+select is((select r #>> '{avisos,mezclan}' from v1), '1', 'asientos vigentes que pasan importes entre resultados y patrimonio: el anulado y su reversión no cuentan');
+select is((select r #>> '{avisos,cambio_plan}' from v1), 'true', 'el traspaso movió importes entre resultados y balance');
+select is((select r #>> '{avisos,reversiones_anteriores}' from v1), '1', 'una anulación de este año sobre un asiento del año anterior');
+select is((select r #>> '{avisos,rubros_repetidos}' from v1), '["Disponibilidades"]', 'el mismo rubro en ingresos y en gastos no es un rubro repetido');
+-- Al revés: 11102 en negativo, más las dos del plan viejo que dejan el cambio de clase (41101) y la anulación de 2026 (61101). Las mismas que marca
+-- Sumas y Saldos, menos la de patrimonio (31102); la devolución del año sobre un ingreso con saldo normal (41103) no cuenta.
+create temp table sy as select c ->> 'codigo' as codigo from jsonb_array_elements(public.sumas_y_saldos('2027-01-01', '2027-06-16', null, 5) -> 'cuentas') c
+  where (c ->> 'imputable')::boolean and (c ->> 'contrario')::boolean;
+select is((select string_agg(codigo, ' ' order by codigo) from sy), '11102 31102 41101 61101', 'Sumas y Saldos marca estas cuentas al revés');
+select is((select r #>> '{avisos,contrarios}' from v1), '3', 'y el aviso cuenta las mismas, sin la de patrimonio');
+select is((select r ->> 'cuadra' from v1), 'true', 'y sigue cuadrando');
+select pg_temp.como('CON');
+create temp table k1 as select pg_temp.ef() r;
+select is((select r -> 'avisos' from k1), (select (r -> 'avisos') - 'rubros_repetidos' from v1), 'CON recibe los mismos avisos, sin nombres');
+select ok((select r::text !~ '"(rubros|cuentas|codigo|rubros_repetidos|motivos)"'
+             and r::text !~ '(Disponibilidades|Diferencias de cambio|Cambio ganado|Aportes ficticios|Alquileres|Hojas de ruta|41101|32101|31102|41103)' from k1),
+  'CON: con todos los avisos, sigue sin rubros, cuentas ni códigos');
+
 -- ============================================================ quién puede
 select is((select string_agg(pg_temp.err('select public.estados_financieros()'), ' ') from (select pg_temp.como(x) from unnest(array['AUX']) x) s), '42501', 'AUX no entra');
 select pg_temp.como('SEC');
@@ -257,14 +324,21 @@ select pg_temp.como('CON');
 select is(pg_temp.err('select public.estados_financieros(''2027-06-17'')'), 'P0001', 'corte futuro rechazado');
 select is(pg_temp.err('select public.estados_financieros(''-infinity'')'), 'P0001', 'corte infinito rechazado');
 
--- ============================================================ otra organización y base vacía
+-- ============================================================ otra organización, déficit y base vacía
 select pg_temp.como('ADM-B');
 select is(pg_temp.t(pg_temp.ef()), '777.00 0 777.00 0 0 777.00 0 0 0 0', 'otra organización: solo lo suyo');
 select pg_temp.como('CON-B');
 select ok(pg_temp.ef()::text !~ '(Caja de la otra|Activo corriente|Capital de la otra)' and jsonb_array_length(pg_temp.ef() -> 'activo' -> 'grupos') = 1,
   'una cuenta imputable sin grupo encima no le da su nombre a CON, y nada de A');
+select pg_temp.como('ADM-B');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable)
+select p.org_id, p.id, v.codigo, v.codigo, 'deudora', 'gasto', v.imp from app.plan_cuentas p cross join (values ('5', false), ('51', true)) v (codigo, imp) where p.codigo = 'vb';
+select pg_temp.asi('bg', '2027-03-02', 'egreso', '51', '11', 100);
+select is((select concat_ws(' ', r ->> 'excedente', r #>> '{patrimonio,resultado_gestion}', r #>> '{patrimonio,total}', r ->> 'cuadra') from pg_temp.ef() r),
+  '-100.00 -100.00 677.00 true', 'déficit: en negativo, resta del patrimonio y cuadra');
 select pg_temp.como('ADM-C');
-select is((select (r ->> 'vacio') || ' ' || (r ->> 'cuadra') || ' ' || (r ->> 'excedente') || ' ' || (r #>> '{activo,grupos}') from pg_temp.ef() r), 'true true 0 []',
+select is((select concat_ws(' ', r ->> 'vacio', r ->> 'cuadra', r ->> 'excedente', r #>> '{activo,grupos}', coalesce(r ->> 'inicio_libro', 'sin inicio'), r ->> 'cerrada') from pg_temp.ef() r),
+  'true true 0 [] sin inicio false',
   'sin plan de cuentas ni asientos no falla');
 
 select * from finish();
