@@ -41,7 +41,7 @@ limpiar() {
     alter table app.vehiculo_placa enable always trigger historia; alter table app.titularidad enable always trigger historia;
     alter table app.persona enable always trigger no_borrar; alter table app.vehiculo enable always trigger no_borrar;
     delete from app.regla_linea where org_id = '$ORG'; delete from app.regla_contable where org_id = '$ORG';
-    delete from app.gestion_hojas where org_id = '$ORG'; delete from app.tarifa where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG';
+    delete from app.cierre_config where org_id = '$ORG'; delete from app.gestion_hojas where org_id = '$ORG'; delete from app.tarifa where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG';
     update app.caja set destino_id = null where org_id = '$ORG'; delete from app.caja where org_id = '$ORG';
     update app.plan_cuentas set vigente_desde = null, activado_por = null where org_id = '$ORG';
     delete from app.cuenta where org_id = '$ORG'; delete from app.plan_cuentas where org_id = '$ORG';
@@ -104,6 +104,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','cie-adm@test.local'), (
       select public.guardar_caja('ING','Caja ingresos','ingresos','BOB','11');
       select public.guardar_cuenta_bancaria('BN1','Banco ficticio','Banco','1-2','BOB','15');
       select public.fijar_destino_cierre('ING','BN1');
+      select public.guardar_fecha_pase(false);
       select public.guardar_concepto('LIBRE','Libre','ingreso_libre','HR',null,false,true);
       select public.guardar_regla('LIBRE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_concepto('TRASP','Traspaso','traspaso','CB',null,false,true);

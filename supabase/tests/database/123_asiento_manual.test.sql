@@ -534,6 +534,8 @@ select public.guardar_centro_costo('ADM', 'Administración', '2025-01-01');
 select public.guardar_caja('ING', 'Caja B', 'ingresos', 'BOB', '1110101');
 select public.guardar_cuenta_bancaria('BN1', 'Banco B', 'Banco', '9-9', 'BOB', '1110301');
 select public.fijar_destino_cierre('ING', 'BN1');
+-- Estos cierres usan el día real: sin saltar el fin de semana, el pase es siempre del día siguiente.
+select public.guardar_fecha_pase(false);
 select public.guardar_concepto('LIBRE', 'Otro ingreso', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"4110101","importe":"total"}]');
 select public.guardar_concepto('TRASP', 'Traspaso', 'traspaso', 'CB', null, false, true);
