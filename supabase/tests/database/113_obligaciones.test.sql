@@ -470,7 +470,7 @@ begin
 end $$;
 grant execute on function pg_temp.apertura() to authenticated;
 select lives_ok($$select pg_temp.apertura()$$, 'un asiento de apertura mueve dos deudas');
-select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'apertura o de varias deudas no se anula', 'anular una de las dos se rechaza');
+select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'apertura no se anula por deuda', 'anular una de las dos se rechaza');
 select pg_temp.con();
 
 -- ============================================================ guardas del libro

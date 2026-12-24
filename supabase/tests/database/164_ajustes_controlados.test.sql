@@ -56,19 +56,22 @@ from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false, 'BOB'), ('11', 'Caja', 'deudora', 'activo', false, 'BOB'), ('12', 'Caja ahorro', 'deudora', 'activo', false, 'BOB'),
   ('13', 'Inventario', 'deudora', 'activo', false, 'BOB'), ('14', 'Préstamos por cobrar', 'deudora', 'activo', true, 'BOB'), ('15', 'Anticipos por cobrar', 'deudora', 'activo', true, 'BOB'),
   ('16', 'Préstamos en dólares', 'deudora', 'activo', true, 'USD'), ('17', 'Otros en dólares', 'deudora', 'activo', true, 'USD'),
+  ('18', 'Ahorro en dólares', 'deudora', 'activo', false, 'USD'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, 'BOB'), ('21', 'Ahorro', 'acreedora', 'pasivo', true, 'BOB'), ('22', 'Proveedores', 'acreedora', 'pasivo', true, 'BOB'),
-  ('23', 'Garantías', 'acreedora', 'pasivo', true, 'BOB'), ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, 'BOB'), ('31', 'Saldos', 'acreedora', 'patrimonio', false, 'BOB'),
+  ('23', 'Garantías', 'acreedora', 'pasivo', true, 'BOB'), ('24', 'Ahorro de socios en dólares', 'acreedora', 'pasivo', true, 'USD'), ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, 'BOB'), ('31', 'Saldos', 'acreedora', 'patrimonio', false, 'BOB'),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, 'BOB'), ('41', 'Ventas', 'acreedora', 'ingreso', false, 'BOB'), ('43', 'Sobrantes', 'acreedora', 'ingreso', false, 'BOB'),
   ('6', 'Gastos', 'deudora', 'gasto', false, 'BOB'), ('61', 'Costo', 'deudora', 'gasto', false, 'BOB'), ('64', 'Mermas', 'deudora', 'gasto', false, 'BOB')) v (codigo, nombre, nat, clase, aux, mon)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.guardar_centro_costo('BC', 'Bolsa Común', '2026-01-01');
 select public.configurar_serie(s, s, 0) from unnest(array['EG', 'RC', 'MV', 'AH']) s;
-select public.guardar_caja('ING', 'Caja principal', 'ingresos', 'BOB', '11'), public.guardar_caja('AHO', 'Caja ahorro', 'ahorro', 'BOB', '12');
+select public.guardar_caja('ING', 'Caja principal', 'ingresos', 'BOB', '11'), public.guardar_caja('AHO', 'Caja ahorro', 'ahorro', 'BOB', '12'), public.guardar_caja('AHU', 'Ahorro en dólares', 'ahorro', 'USD', '18');
 select public.guardar_concepto('DEUDAE', 'Cobro de deuda', 'cobro_cxc', 'RC', null, true, true, true, '{CON}'), public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
 select public.fijar_uso_concepto('deuda_entrada', 'DEUDAE'), public.fijar_uso_concepto('ahorro', 'AHORRO');
 select public.guardar_regla('DEUDAE', 'entrada', null, '2026-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"},
   {"lado":"haber","cuenta":"43","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"64","importe":"diferencia_cambio"}]');
-select public.guardar_regla_simple('AHORRO', '21', true, false, null, '2026-01-01');
+select public.guardar_regla('AHORRO', 'entrada', 'BOB', '2026-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]'),
+  public.guardar_regla('AHORRO', 'entrada', 'USD', '2026-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"24","importe":"total","persona":true}]'),
+  public.guardar_regla('AHORRO', 'salida', 'BOB', '2026-01-01', '[{"lado":"debe","cuenta":"21","importe":"total","persona":true},{"lado":"haber","caja":"origen","importe":"total"}]');
 select public.marcar_cuenta_deuda(c, 'cobrar') from unnest(array['14', '15', '16', '17']) c;
 select public.marcar_cuenta_deuda('22', 'pagar'), public.marcar_cuenta_deuda('23', 'pagar');
 insert into ids select 'ana', public.guardar_persona(null, 'P-1', 'Ana Ficticia', '111', 'natural');
@@ -146,9 +149,13 @@ select is(pg_temp.mayor('15', 'P-2'), 150.00, 'y en el mayor de la persona corre
 select is(pg_temp.reclas('rc', 'd1', jsonb_build_object('cuenta', '15', 'persona_id', pg_temp.v('beto'))), 'ok', 'repetir el envío no la mueve otra vez');
 select is(pg_temp.mayor('15'), 150.00, 'sigue en 150');
 select is(pg_temp.reclas('x', 'd1', '{"cuenta":"15"}'), 'P0001: la deuda CXC-001 no tiene saldo que pasar', 'sin saldo no hay qué pasar');
-select is(pg_temp.err(format('select public.anular_asiento_obligacion(%L, %L)', pg_temp.id('rc', 'asiento_id'), 'estuvo mal')) like 'P0001: %Pasar a otra cuenta o persona%', true, 'no se anula: dice cómo deshacerlo');
-select is(pg_temp.reclas('rv', 'rc', jsonb_build_object('cuenta', '14', 'persona_id', pg_temp.v('ana'))), 'ok', 'se pasa de vuelta');
+select is(pg_temp.err(format('select public.anular_asiento_obligacion(%L, %L)', pg_temp.id('rc', 'asiento_id'), 'estuvo mal')), 'ok', 'sin movimientos en la nueva, el traslado se anula');
+select is(array[pg_temp.mayor('14', 'P-1'), pg_temp.mayor('15')], array[150.00, 0.00], 'la vieja recupera su saldo');
+select is(public.ficha_obligacion(pg_temp.id('rc', 'obligacion_id')) ->> 'estado', 'anulada', 'y la nueva queda anulada');
+select is(pg_temp.reclas('rc3', 'd1', jsonb_build_object('cuenta', '15', 'persona_id', pg_temp.v('beto'))), 'ok', 'se puede pasar otra vez');
+select is(pg_temp.reclas('rv', 'rc3', jsonb_build_object('cuenta', '14', 'persona_id', pg_temp.v('ana'))), 'ok', 'se pasa de vuelta');
 select is(pg_temp.mayor('14', 'P-1'), 150.00, 'y vuelve a su sitio');
+select is(pg_temp.err(format('select public.anular_asiento_obligacion(%L, %L)', pg_temp.id('rc3', 'asiento_id'), 'estuvo mal')) like 'P0001: %tiene pagos o movimientos vigentes%', true, 'con la nueva ya movida, ese traslado no se anula');
 select is(pg_temp.rpc('p2', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.id('rv', 'obligacion_id'), 'caja', 'ING', 'importe', 150)), 'ok', 'la deuda nueva se cobra como cualquiera');
 
 select is(pg_temp.rpc('g1', 'crear_obligacion_sin_efectivo', jsonb_build_object('tipo', 'pagar', 'persona_id', pg_temp.v('ana'), 'cuenta', '22', 'contrapartida', '{"cuenta":"31"}'::jsonb,
@@ -160,6 +167,10 @@ select is(pg_temp.rpc('u1', 'crear_obligacion_sin_efectivo', jsonb_build_object(
   'moneda', 'USD', 'importe', 100, 'tc', 6.96, 'descripcion', 'Préstamo en dólares')), 'ok', 'en dólares');
 select is(pg_temp.reclas('ru', 'u1', '{"cuenta":"17"}'), 'ok', 'pasa con sus dólares y su valor en libros');
 select is((select (f ->> 'saldo') || ' ' || (f ->> 'saldo_bs') from (select public.ficha_obligacion(pg_temp.id('ru', 'obligacion_id')) f) x), '100.00 696.00', 'sin ganar ni perder cambio');
+
+select is(pg_temp.err(format('select public.anular_asiento_obligacion(%L, %L)', pg_temp.id('u1', 'asiento_id'), 'estuvo mal')) like 'P0001: %tiene pagos o movimientos vigentes%', true, 'el origen no se anula con el saldo trasladado');
+select is(pg_temp.err(format('select public.anular_asiento_obligacion(%L, %L)', pg_temp.id('ru', 'asiento_id'), 'estuvo mal')), 'ok', 'anulado el traslado en dólares');
+select is(pg_temp.err(format('select public.anular_asiento_obligacion(%L, %L)', pg_temp.id('u1', 'asiento_id'), 'estuvo mal')), 'ok', 'el origen también se puede anular');
 
 -- ============================================================ ahorro
 insert into r select 'a1', public.registrar_ahorro('a1', jsonb_build_object('persona_id', pg_temp.v('ana'), 'importe', 20, 'moneda', 'BOB'));
@@ -195,6 +206,17 @@ select public.registrar_devolucion_ahorro('dv', jsonb_build_object('persona_id',
 insert into r select 'a2', public.registrar_ahorro('a2', jsonb_build_object('persona_id', pg_temp.v('beto'), 'importe', 5, 'moneda', 'BOB'));
 select is(pg_temp.pasar('x', pg_temp.id('av', 'operacion_id'), 'beto'), 'P0001: Ese ahorro ya se devolvió al socio: anula primero la devolución.', 'lo ya devuelto no se mueve');
 select is(array[pg_temp.saldo('ana'), pg_temp.saldo('beto'), pg_temp.caja('AHO')], array[0.00, 5.00, 5.00], 'y el intento no deja nada a medias');
+
+-- En dólares y al día siguiente: vale la tasa del depósito, y la corrección no fija la de hoy.
+insert into r select 'au', public.registrar_ahorro('au', jsonb_build_object('persona_id', pg_temp.v('ana'), 'importe', 10, 'moneda', 'USD'));
+reset role;
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-17'::date $$;
+set local role authenticated;
+select is(pg_temp.pasar('au1', pg_temp.id('au', 'operacion_id'), 'beto'), 'ok', 'sin la tasa de hoy registrada, se corrige');
+select is(pg_temp.err($$select public.guardar_tipo_cambio('2027-06-17', 7.10, 'BCB', 'Ficticio', 'Subió', true)$$), 'ok', 'y la tasa de hoy se puede registrar después');
+select is(pg_temp.pasar('au2', pg_temp.id('au1', 'operacion_id'), 'ana'), 'ok', 'con otra tasa registrada, también');
+select is(array[pg_temp.mayor('24', 'P-1'), pg_temp.mayor('24', 'P-2'), pg_temp.mayor('18')], array[-69.60, 0.00, 69.60], 'sin diferencia en bolivianos');
+select is(pg_temp.pasar('x', pg_temp.id('au', 'operacion_id'), 'beto') like 'P0001: Esa corrección ya se anuló%', true, 'un reintento viejo no dice que quedó bien');
 
 -- ============================================================ roles
 select pg_temp.como('AUX');

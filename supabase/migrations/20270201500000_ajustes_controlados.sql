@@ -142,7 +142,7 @@ grant execute on function public.materiales() to authenticated;
 
 -- ---------------------------------------------------------------- deudas: pasar el saldo a otra cuenta o a otra persona
 -- {obligacion_id, cuenta?, persona_id?, motivo, respaldo}. Lo ya pagado se queda en la deuda vieja; el saldo nace como deuda nueva, en el mismo asiento.
--- No se anula: si estuvo mal, se pasa de vuelta. Así ningún pago hecho después queda sin deuda.
+-- Se anula mientras la deuda nueva no tenga movimientos, y la vieja recupera su saldo: así su origen (una compra, la apertura) también se puede anular.
 create function public.reclasificar_obligacion(p_clave text, p_datos jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -235,8 +235,32 @@ end $$;
 revoke all on function public.reclasificar_obligacion(text, jsonb) from public, anon;
 grant execute on function public.reclasificar_obligacion(text, jsonb) to authenticated;
 select pg_temp.parchar('public.obligacion_por_clave(text,text)', '(''deuda'', ''deuda-sin'', ''pago'', ''rend'')', '(''deuda'', ''deuda-sin'', ''pago'', ''rend'', ''reclas'')');
+-- El traslado es un solo asiento con dos deudas: la nueva (origen) manda y la vieja se bloquea con ella.
+select pg_temp.parchar('public.anular_asiento_obligacion(uuid,text)', 'v_a.tipo <> ''ajuste'' or v_n <> 1', 'v_a.tipo <> ''ajuste''');
 select pg_temp.parchar('public.anular_asiento_obligacion(uuid,text)', 'el asiento de apertura o de varias deudas no se anula: corrígelo con un movimiento en la deuda',
-  'el asiento de apertura o de varias deudas no se anula: corrígelo con «Pasar a otra cuenta o persona» o con otro movimiento en la deuda');
+  'el asiento de apertura no se anula por deuda: corrígela con «Pasar a otra cuenta o persona» o con otro movimiento');
+select pg_temp.parchar('public.anular_asiento_obligacion(uuid,text)', 'from app.obligacion_movimiento m where m.org_id = v_org and m.asiento_id = p_asiento_id;
+  perform 1 from app.vehiculo v where v.org_id = v_org
+    and v.id = (select d.vehiculo_id from app.obligacion d where d.org_id = v_org and d.id = v_m.obligacion_id) for share;
+  select * into v_d from app.obligacion d where d.org_id = v_org and d.id = v_m.obligacion_id for update;',
+  'from app.obligacion_movimiento m where m.org_id = v_org and m.asiento_id = p_asiento_id order by m.clase desc limit 1;
+  perform 1 from app.vehiculo v where v.org_id = v_org and v.id in (select d.vehiculo_id from app.obligacion d join app.obligacion_movimiento m
+    on m.org_id = d.org_id and m.obligacion_id = d.id where d.org_id = v_org and m.asiento_id = p_asiento_id) order by v.id for share;
+  perform 1 from app.obligacion d where d.org_id = v_org and d.id in (select m.obligacion_id from app.obligacion_movimiento m
+    where m.org_id = v_org and m.asiento_id = p_asiento_id) order by d.id for update;
+  select * into v_d from app.obligacion d where d.org_id = v_org and d.id = v_m.obligacion_id;');
+select pg_temp.parchar('public.anular_apertura(uuid,text)', 'ya hay pagos de %. Anula primero esos pagos.', 'ya hay pagos de %, o se pasó a otra cuenta o persona. Anula primero esos movimientos.');
+
+-- Una multa sigue siendo multa aunque su deuda cambie de cuenta o de persona: el Canastón mira el origen de la primera deuda de la cadena.
+select pg_temp.parchar('app.multas_pendientes(uuid,uuid)', 'exists (
+      select 1 from', 'exists (
+      with recursive cadena (id) as (
+        select d.id
+        union
+        select v.obligacion_id from cadena c0 join app.obligacion_movimiento n on n.org_id = d.org_id and n.obligacion_id = c0.id and n.clase = ''origen''
+        join app.obligacion_movimiento v on v.org_id = n.org_id and v.asiento_id = n.asiento_id and v.clase = ''aplicacion'')
+      select 1 from');
+select pg_temp.parchar('app.multas_pendientes(uuid,uuid)', 'm.obligacion_id = d.id and', 'm.obligacion_id in (select c1.id from cadena c1) and');
 
 -- ---------------------------------------------------------------- ahorro: pasar a otro socio un depósito mal cargado
 -- El saldo de cada socio sale de sus recibos. Por eso se hace el recibo del socio correcto y se anula el otro, en la misma caja y a la vez: el efectivo no cambia.
@@ -273,6 +297,9 @@ begin
   if found then
     if v_n.persona_id <> p_persona then
       raise exception 'Ese depósito ya se pasó a otro socio con el recibo %. Recarga la página.', app.recibo_texto(v_n.serie, v_n.numero) using errcode = 'P0001';
+    end if;
+    if exists (select 1 from app.operacion x where x.org_id = v_org and x.revierte_a = v_n.id) then
+      raise exception 'Esa corrección ya se anuló con el recibo %. Recarga la página.', app.recibo_texto(v_n.serie, v_n.numero) using errcode = 'P0001';
     end if;
     return jsonb_build_object('operacion_id', v_n.id, 'recibo', app.recibo_texto(v_n.serie, v_n.numero));
   end if;
@@ -311,6 +338,9 @@ begin
 end $$;
 revoke all on function public.corregir_ahorro(uuid, uuid, text) from public, anon;
 grant execute on function public.corregir_ahorro(uuid, uuid, text) to authenticated;
+-- El recibo nuevo lleva la tasa del depósito que corrige, no la de hoy: si no, la corrección dejaría una diferencia en bolivianos.
+select pg_temp.parchar('app.operacion_tesoreria()', 'if new.tc is not null and new.revierte_a is null then', 'if new.tc is not null and new.revierte_a is null and coalesce(new.idempotency_key, '''') not like ''ahorro-corrige:%'' then');
+select pg_temp.parchar('app.tasas_vivas(uuid,date)', 'and o.origen is distinct from ''cierre_pase''', 'and o.origen is distinct from ''cierre_pase'' and coalesce(o.idempotency_key, '''') not like ''ahorro-corrige:%''');
 
 -- ---------------------------------------------------------------- el asiento manual dice por dónde se ajusta cada cuenta
 select pg_temp.parchar('public.registrar_asiento_manual(text,jsonb)', 'lleva el saldo por deuda: se mueve desde Cuentas por cobrar o por pagar',

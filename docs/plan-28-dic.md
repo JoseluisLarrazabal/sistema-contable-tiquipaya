@@ -163,7 +163,7 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 
 | Cuenta | Ajuste | Dónde |
 |---|---|---|
-| Por cobrar, por pagar, garantías | El saldo pasa a otra cuenta o a otra persona, en un solo asiento. Lo pagado queda en la deuda vieja; la nueva hereda las cuotas que faltan. Se deshace pasándola de vuelta | Ficha de la deuda |
+| Por cobrar, por pagar, garantías | El saldo pasa a otra cuenta o a otra persona, en un solo asiento. Lo pagado queda en la deuda vieja; la nueva hereda las cuotas que faltan. Se anula mientras la nueva no tenga movimientos; después, se pasa de vuelta. Una multa trasladada sigue bloqueando el Canastón | Ficha de la deuda |
 | Ahorro | Un depósito cargado a otro socio: recibo nuevo al correcto y anulación del otro, en la misma caja y a la vez. Quedan enlazados | Consulta de ahorros |
 | Inventario | Se escribe lo contado; el sistema calcula la diferencia al costo promedio. Cubre faltante, sobrante y daño: cambia la cuenta que se elige | Materiales, «Contar y ajustar» |
 | Caja y banco | Ya estaban: arqueo, traspasos y movimientos del banco | Caja |

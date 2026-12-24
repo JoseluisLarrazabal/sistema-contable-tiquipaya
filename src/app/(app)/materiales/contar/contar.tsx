@@ -11,9 +11,11 @@ import { Hecho } from "../hecho";
 
 export function Contar({ usuario, datos }: { usuario: string; datos: Formulario | null }) {
   const ir = useRouter();
+  const contrapartidas = (dif: number) => datos?.contrapartidas.filter((c) => c.clase === (dif < 0 ? "gasto" : "ingreso")) ?? [];
   const envio = useEnvio<typeof CONTEO_VACIO, DocInventario>({
     llave: "conteo-pendiente", usuario, vacia: CONTEO_VACIO, que: "el ajuste",
-    validar: (e) => validarConteo(e),
+    // Si la existencia cambió, la cuenta elegida pudo quedar fuera de la lista: no se envía lo que ya no se ve.
+    validar: (e) => validarConteo({ ...e, cuenta: !datos || contrapartidas(Number(e.contadas) - Number(e.quedan)).some((c) => c.codigo === e.cuenta) ? e.cuenta : "" }),
     registrar: registrarConteo,
     consultar: consultarConteo,
     alRechazar: () => ir.refresh(),
@@ -29,8 +31,7 @@ export function Contar({ usuario, datos }: { usuario: string; datos: Formulario 
   const quedan = editable ? articulo?.cantidad : Number(f.quedan);
   const contadas = /^\s*\d+\s*$/.test(f.contadas) ? Number(f.contadas) : null;
   const dif = contadas === null || quedan === undefined ? 0 : contadas - quedan;
-  const clase = dif < 0 ? "gasto" : "ingreso";
-  const cuentas = datos?.contrapartidas.filter((c) => c.clase === clase) ?? [];
+  const cuentas = contrapartidas(dif);
   const campo = (k: "motivo" | "respaldo", etiqueta: string, ayuda: string) => (
     <div className="field">
       <label htmlFor={id(k)}>{etiqueta}</label>
@@ -63,7 +64,7 @@ export function Contar({ usuario, datos }: { usuario: string; datos: Formulario 
             <span id={id("valor-h")} className="hint">Lo que costaron. No quedaba ninguna con valor para calcularlo.</span>
           </div>
         )}
-        {campo("motivo", "Motivo", "Rotura, pérdida, error de conteo…")}
+        {campo("motivo", "Motivo", "Rotura, pérdida, error de conteo… Sin nombres: sale en el Libro Diario.")}
         {campo("respaldo", "Respaldo", "Acta, nota o informe.")}
         {dif !== 0 && (
           <>

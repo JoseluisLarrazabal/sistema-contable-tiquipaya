@@ -25,7 +25,7 @@ export function CorregirSocio({ operacion }: { operacion: string }) {
     <FormAccion accion={corregirSocio} boton="Pasar el ahorro" aviso>
       <input type="hidden" name="operacion" value={operacion} />
       <Socio />
-      <Campo id="ah-motivo" name="motivo" etiqueta="Motivo" required maxLength={300} />
+      <Campo id="ah-motivo" name="motivo" etiqueta="Motivo" ayuda="Sin nombres: sale en el Libro Diario." required maxLength={300} />
     </FormAccion>
   );
 }

@@ -37,7 +37,7 @@ export function Reclasificar({ ficha, catalogos, usuario, puede, alCambiar }: { 
         </div>
       ) : (
         <form className="frm cta-cuerpo" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
-          <p className="hint">Para una deuda que se cargó en otra cuenta o a nombre de otra persona. El saldo, {monto(ficha.saldo, ficha.moneda)}, pasa a una deuda nueva con las cuotas que faltan; lo ya {ficha.tipo === "cobrar" ? "cobrado" : "pagado"} se queda en esta. No se mueve dinero. Si te equivocas, pásala de vuelta.</p>
+          <p className="hint">Para una deuda que se cargó en otra cuenta o a nombre de otra persona. El saldo, {monto(ficha.saldo, ficha.moneda)}, pasa a una deuda nueva con las cuotas que faltan; lo ya {ficha.tipo === "cobrar" ? "cobrado" : "pagado"} se queda en esta. No se mueve dinero. Si te equivocas, anula el origen de la deuda nueva mientras no tenga movimientos.</p>
           <div className="field">
             <label htmlFor={id("cuenta")}>Cuenta</label>
             <select id={id("cuenta")} className="input" value={f.cuenta} disabled={!editable} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta")} onChange={(e) => poner({ cuenta: e.target.value })}>
