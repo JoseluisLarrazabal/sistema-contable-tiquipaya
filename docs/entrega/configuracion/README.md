@@ -90,7 +90,11 @@ pnpm cargar:socios --aplicar        # escribe
 ```
 
 - **No se puede deshacer:** un socio o un vehículo no se borra. Primero el respaldo (`scripts/respaldar.sh`).
-- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: código con «(0)», placa en dos filas, mismo documento en dos personas, mismo nombre con dos documentos, línea vacía. La contadora corrige la lista (por ejemplo, borra el «(0)» de quien sigue activo) y se vuelve a correr: carga solo lo nuevo.
+- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: código con «(0)», nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
+  - sigue activo: borrar el «(0)» o la nota de la baja; ya no está: borrar la fila;
+  - es la misma persona: escribir el nombre y el documento iguales en sus filas; son dos: poner a cada una su documento;
+  - dos personas con el mismo nombre y documentos distintos: borrar las filas y registrarlas por pantalla.
+- **Lo que se corrija por pantalla se corrige también en la lista** antes de repetir.
 - Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
 - Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.
 - `GESTION_EXENTA` marca 2026 como exento, con el motivo «Cargado de la lista de socios del sistema anterior». Contabilidad puede poner después las semanas reales en la ficha del vehículo, mientras no haya comprado su primera hoja de 2027.
