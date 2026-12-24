@@ -40,6 +40,8 @@ select pg_temp.parchar('app.asiento_validar()', 'perform app.exigir_periodo_abie
 select pg_temp.parchar('app.insertar_asiento(date,app.tipo_asiento,text,uuid,jsonb,uuid)', 'perform app.exigir_periodo_abierto(v_org, p_fecha);',
   'perform app.exigir_periodo_asiento(v_org, p_fecha, p_tipo, p_revierte_a);');
 
+-- Solo el tipo del valor inicial: el revisor de la base lo marcaba y dejaba en rojo las pruebas de GitHub.
+select pg_temp.parchar('public.guardar_cuentas_traspaso_fondo(text,text)', 'v_clases text[] := ''{}'';', 'v_clases text[] := array[]::text[];');
 -- El cierre salda cada cuenta donde quedó, también si el plan de cuentas cambió durante el año: solo el que hace cerrar_gestion.
 select pg_temp.parchar('app.asiento_linea_validar()', 'if not (v_rev or v_a.tipo = ''traspaso_plan'') and v_c.plan_id',
   'if not (v_rev or v_a.tipo = ''traspaso_plan'' or (v_a.tipo = ''cierre'' and exists (
