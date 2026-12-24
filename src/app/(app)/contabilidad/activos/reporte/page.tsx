@@ -1,0 +1,102 @@
+import { Fragment, Suspense } from "react";
+import Link from "next/link";
+import { BotonImprimir } from "@/components/boton-imprimir";
+import { Icono } from "@/components/icono";
+import { porCategoria, totales } from "@/lib/activos";
+import { formatearFecha } from "@/lib/buscar";
+import { aCentavos, formatearMonto } from "@/lib/dinero";
+import { fechaReal, hoyIso } from "@/lib/fechas";
+import { rutaMayorCodigo } from "@/lib/libros";
+import { LECTURA } from "@/lib/menu";
+import { dinero } from "@/lib/reportes";
+import { exigirRol } from "@/lib/sesion";
+import { leerReporte } from "../datos";
+
+export const metadata = { title: "Reporte de activos fijos" };
+
+export default function Page({ searchParams }: PageProps<"/contabilidad/activos/reporte">) {
+  return <Suspense fallback={<p className="hint" role="status">Armando el reporte…</p>}><Pantalla searchParams={searchParams} /></Suspense>;
+}
+
+async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilidad/activos/reporte">["searchParams"] }) {
+  const ctx = await exigirRol(...LECTURA);
+  const hoy = hoyIso(), q = await searchParams;
+  const fecha = typeof q.fecha === "string" && fechaReal(q.fecha) && q.fecha <= hoy ? q.fecha : hoy;
+  const r = await leerReporte(fecha);
+  const d = "datos" in r ? r.datos : null, t = d && totales(d.activos);
+  const distintas = d?.cuadre.filter((c) => aCentavos(c.registro) !== aCentavos(c.libros)).length ?? 0;
+  return (
+    <section className="view soc" aria-labelledby="titulo">
+      <div className="rep-ui">
+        <p className="migas"><Link href="/contabilidad/activos">← Activos fijos</Link></p>
+        <div className="sec-head">
+          <h1 id="titulo" className="h1-soc">Reporte de activos fijos</h1>
+          {d && <div className="rep-acciones"><BotonImprimir /><a className="btn" href={`/contabilidad/activos/reporte/excel?fecha=${fecha}`}><Icono nombre="file-text" />Descargar Excel</a></div>}
+        </div>
+        <form method="get" className="lib-form" aria-label="Fecha del reporte" key={fecha}>
+          <div className="field"><label htmlFor="af-fecha">Al día</label><input id="af-fecha" name="fecha" type="date" className="input" defaultValue={fecha} max={hoy} required /></div>
+          <button type="submit" className="btn">Ver</button>
+        </form>
+        {"error" in r && <p className="err" role="alert"><Icono nombre="circle-alert" />{r.error}</p>}
+      </div>
+      {d && t && (
+        <article className="rep-hoja" aria-label="Activos fijos y depreciación">
+          <header className="rep-cab">
+            <div>
+              <p className="rep-org">{ctx.orgNombre}</p>
+              <h2 className="rep-titulo">Activos fijos y depreciación</h2>
+              <p className="rep-periodo">Al {formatearFecha(fecha)} · En bolivianos</p>
+            </div>
+          </header>
+          {d.activos.length === 0 ? <p className="rep-vacio">No había activos registrados a esa fecha.</p> : (
+            <table className="rep-tbl">
+              <thead>
+                <tr>
+                  <th scope="col">Código</th><th scope="col">Activo</th><th scope="col">Compra</th><th scope="col">Vida útil</th><th scope="col">Ubicación y responsable</th>
+                  <th scope="col" className="num">Costo</th><th scope="col" className="num">Dep. acumulada</th><th scope="col" className="num">Valor neto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {porCategoria(d).map((g) => (
+                  <Fragment key={g.nombre}>
+                    <tr className="rep-grupo"><th scope="rowgroup" colSpan={8}>{g.nombre}</th></tr>
+                    {g.filas.map((a) => (
+                      <tr key={a.codigo}>
+                        <td>{a.codigo}</td><td>{a.nombre}</td><td>{formatearFecha(a.fecha_compra)}</td><td>{a.vida === null ? "No se deprecia" : `${a.vida} años`}</td>
+                        <td>{[a.ubicacion, a.responsable].filter(Boolean).join(" · ") || "—"}</td>
+                        <td className="num">{dinero(a.costo)}</td><td className="num">{dinero(a.acumulada)}</td><td className="num">{formatearMonto(aCentavos(a.costo) - aCentavos(a.acumulada))}</td>
+                      </tr>
+                    ))}
+                    <Total clase="rep-sub" texto={`Total ${g.nombre}`} t={totales(g.filas)} />
+                  </Fragment>
+                ))}
+                <Total clase="rep-total" texto="Total general" t={t} />
+              </tbody>
+            </table>
+          )}
+          <h3 className="sec">Comparación con los libros</h3>
+          {d.cuadre.length === 0 ? <p className="rep-vacio">Las categorías todavía no tienen cuentas. Se eligen en Configuración, Activos fijos.</p> : (
+            <>
+              <p>{distintas === 0 ? "El registro y los libros coinciden." : `${distintas === 1 ? "Una cuenta no coincide" : `${distintas} cuentas no coinciden`}: hay una compra, una venta o un saldo inicial que está en un lado y falta en el otro.`}</p>
+              <table className="rep-tbl">
+                <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col" className="num">Este registro</th><th scope="col" className="num">Libros</th><th scope="col" className="num">Diferencia</th></tr></thead>
+                <tbody>
+                  {d.cuadre.map((c) => (
+                    <tr key={c.cuenta}>
+                      <td><Link href={rutaMayorCodigo(c.cuenta)}>{c.cuenta}</Link></td><td>{c.nombre}</td><td className="num">{dinero(c.registro)}</td><td className="num">{dinero(c.libros)}</td>
+                      <td className="num">{formatearMonto(aCentavos(c.registro) - aCentavos(c.libros))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </article>
+      )}
+    </section>
+  );
+}
+
+function Total({ clase, texto, t }: { clase: string; texto: string; t: ReturnType<typeof totales> }) {
+  return <tr className={clase}><th scope="row" colSpan={5}>{texto}</th><td className="num">{formatearMonto(t.costo)}</td><td className="num">{formatearMonto(t.acumulada)}</td><td className="num">{formatearMonto(t.neto)}</td></tr>;
+}

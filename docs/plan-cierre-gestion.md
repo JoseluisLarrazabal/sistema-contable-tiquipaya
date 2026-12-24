@@ -31,7 +31,8 @@ Contabilidad, «Cierre de gestión»: una pantalla con seis pasos. Migración `2
 - **Límite, inventario:** el ajuste por conteo físico lleva siempre la fecha del día. El conteo del cierre tiene que registrarse a más tardar el 31-dic; después ninguna pantalla lo mete en ese año.
 - **Revisado:** `/code-review high`, ponytail y seguridad con un Opus de contexto limpio, y gate de interfaz. Los hallazgos están corregidos y con prueba.
 - **No verificado:** impresora real, Excel de Windows, lector de pantalla y tiempo en la base alojada.
-- **Falta:** que el sistema proponga la depreciación (ACT-02) y la diferencia de cambio (FX-02). Hoy se registran a mano.
+- **Depreciación:** la calcula el sistema ([`plan-activos.md`](plan-activos.md)); la del 31-dic queda marcada como ajuste de cierre.
+- **Falta:** que el sistema proponga la diferencia de cambio (FX-02). Hoy se registra a mano.
 - **Límite:** una cuenta de ingreso o gasto en dólares se saldaría solo en bolivianos. El plan modelo no tiene ninguna.
 
 ## Apartado «Ajustes y cierre de gestión» (CTB-09)

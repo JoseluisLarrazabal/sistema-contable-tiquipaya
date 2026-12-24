@@ -315,7 +315,7 @@ No se limita a la contadora: se limita la inconsistencia. Un asiento libre que b
 | Garantías | Recepción y devolución | Retención por daños, paso a otra cuenta o persona | Ficha de la garantía |
 | Ahorro de socios | Depósito y devolución | Paso de un depósito al socio correcto, saldo inicial | Consulta de ahorros |
 | Inventario | Compra y venta | Conteo físico con faltante, sobrante o daño; existencia inicial | Materiales, Contar y ajustar |
-| Activos fijos | Compra | Depreciación, deterioro y correcciones | Asiento manual, sin restricción |
+| Activos fijos | Compra | Depreciación, venta, baja y correcciones | Automático en «Activos fijos», cuando Contabilidad lo registra; lo demás, asiento manual |
 
 Todo ajuste guarda motivo, usuario, fecha y su asiento. Los de deudas e inventario piden además el respaldo. En la pantalla del asiento manual, «¿No encuentras una cuenta?» dice dónde se ajusta cada una.
 
@@ -484,18 +484,17 @@ El registro diario, los libros y el cierre del día y del mes están publicados.
 | Plan de cuentas, precios y cajas reales | Se cargan el 26 o 27 de diciembre, con el visto bueno de la contadora |
 | Deuda contable de hojas no pagadas al cierre del año (`1120103`) | Funciona; antes hay que cargar el plan de cuentas |
 | Cobros con talonario durante un corte | Funciona |
-| Registro de activos fijos, sin asientos | Funciona |
+| Registro de activos fijos, con venta y baja | Funciona; antes hay que elegir las cuentas de cada categoría |
 | Devolución del ahorro | Funciona |
-| Asiento de cierre y apertura de gestión | Falta |
-| Estados financieros definitivos, revisados y emitidos por QUIVO | Falta |
+| Asiento de cierre y traslado del resultado | Funciona; antes hay que elegir las cuentas del cierre |
+| Estados financieros definitivos, revisados y emitidos por QUIVO | Funciona |
 | Código propio para la subcuenta de cada socio y vehículo | Funciona |
 | Ajuste de fin de año por tipo de cambio | Falta |
-| Depreciación calculada por el sistema | Falta; se registra con asiento manual |
+| Depreciación calculada por el sistema | Funciona; Contabilidad la revisa y la registra |
 | Planillas y sus asientos | Falta; el pago se registra como egreso |
 | Distribución por fondo y traspasos entre fondos | Funciona; antes hay que elegir las cuentas del traspaso |
 | Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo | Funciona |
-| Carga del extracto del banco, sin conciliar ni hacer asientos | Funciona |
-| Conciliación con el extracto del banco | Falta |
+| Carga del extracto del banco y conciliación con los libros | Funciona; no hace asientos |
 
 ### Cambios que pidió la contadora el 23 de diciembre
 
