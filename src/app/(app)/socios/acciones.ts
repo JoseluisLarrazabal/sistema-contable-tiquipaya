@@ -13,9 +13,10 @@ export const guardarPersona = accion(async (f, rpc) => {
   const tipo = tipoPersona(f, "tipo");
   const documento = texto(f, "documento", "Documento", 30);
   const telefono = texto(f, "telefono", "Teléfono", 30);
+  const direccion = texto(f, "direccion", "Dirección", 200);
   const codigo = id ? null : texto(f, "codigo", "Código", 20);
-  // En edición '' borra el documento o el teléfono; en alta, null y '' dan lo mismo.
-  const nuevo = await rpc("guardar_persona", { p_id: id, p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "" });
+  // En edición '' borra el documento, el teléfono o la dirección; en alta, null y '' dan lo mismo.
+  const nuevo = await rpc("guardar_persona", { p_id: id, p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "", p_direccion: direccion ?? "" });
   return id ? { ok: "Datos guardados." } : { ok: "Persona registrada.", ir: `/socios/persona/${nuevo as string}` };
 });
 
@@ -56,7 +57,7 @@ export const darBajaVehiculo = accion(async (f, rpc) => {
 });
 
 export const guardarVehiculo = accion(async (f, rpc) => {
-  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: uuidOpcional(f, "linea"), p_modalidad: modalidad(f, "modalidad") });
+  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: uuidOpcional(f, "linea"), p_modalidad: modalidad(f, "modalidad"), p_anio: f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : 0, p_nota: texto(f, "nota", "Notas", 500) ?? "" });
   return { ok: "Datos guardados." };
 });
 
