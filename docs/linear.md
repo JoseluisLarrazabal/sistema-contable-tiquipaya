@@ -210,6 +210,17 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | OPE-05 | SIS-203 |
 | CAT-05 | SIS-204 |
 | REP-07 | SIS-205 |
+| CTB-12 | SIS-206 |
+| REP-08 | SIS-207 |
+| REP-09 | SIS-208 |
+| BAN-06 | SIS-209 |
+| ROL-06 | SIS-210 |
+| CAJ-02 | SIS-211 |
+| OPE-06 | SIS-212 |
+| CTB-13 | SIS-213 |
+| DOC-01 | SIS-214 |
+| DEC-43 | SIS-215 |
+| QA-10 | SIS-216 |
 
 Los de SIS-143 a SIS-157 salen de lo que pidió Anett el 21-dic: [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). Todos están asignados a Anett.
 
