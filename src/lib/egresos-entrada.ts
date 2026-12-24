@@ -7,13 +7,12 @@ export type EntradaEgreso = {
   caja: string;
   concepto: string;
   importe: string;
-  fondo: string;
   persona: string; // id de la persona registrada, o ""
   beneficiario: string; // nombre libre; se ignora si hay persona
   glosa: string;
   respaldo: string;
 };
-export const VACIA: EntradaEgreso = { caja: "", concepto: "", importe: "", fondo: "", persona: "", beneficiario: "", glosa: "", respaldo: "" };
+export const VACIA: EntradaEgreso = { caja: "", concepto: "", importe: "", persona: "", beneficiario: "", glosa: "", respaldo: "" };
 
 // Control, dirección de texto (bidi) e invisibles (ancho cero, guion blando U+00AD, rellenos hangul U+115F/U+1160/U+3164/U+FFA0, U+061C, U+2060, U+FEFF): se imprimen en un comprobante firmado y esquivarían el aviso
 // de duplicado. Igual que los checks de la tabla; aquí también se rechaza NUL, que la base ni siquiera recibe.
@@ -58,10 +57,7 @@ export function validarEgreso(e: EntradaEgreso): Validada {
   if (!respaldo) return mal("respaldo", "El respaldo es obligatorio: número de factura o recibo, o escribe «sin respaldo».");
   if (respaldo.length > 200) return mal("respaldo", "El respaldo admite hasta 200 caracteres.");
   if (MALOS.test(s(e.respaldo)) || !bienFormado(s(e.respaldo))) return mal("respaldo", "El respaldo contiene caracteres no permitidos.");
-  const fondo = s(e.fondo).trim();
-  if (fondo.length > 20) return mal("fondo", "Elige el fondo de la lista.");
-
-  // «fondo» va siempre (null = sin fondo): el servidor distingue «no elegí fondo» de «esta pantalla no conoce el fondo del concepto».
-  const datos: Record<string, unknown> = { caja, concepto, importe: aBs(importe), fondo: fondo || null, glosa, respaldo, ...(persona ? { persona_id: persona } : { beneficiario: ben }) };
+  // OPE-04: el fondo del egreso sale del concepto; la pantalla no lo envía.
+  const datos: Record<string, unknown> = { caja, concepto, importe: aBs(importe), glosa, respaldo, ...(persona ? { persona_id: persona } : { beneficiario: ben }) };
   return { ok: true, datos, importe };
 }

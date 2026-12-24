@@ -98,8 +98,7 @@ begin
 end $$;
 grant execute on function pg_temp.eg(text, jsonb, boolean) to authenticated;
 create function pg_temp.d(p_caja text, p_conc text, p_imp numeric, p_ben text default 'Tiqueo Ortiz', p_extra jsonb default '{}') returns jsonb language sql as $$
-  select jsonb_build_object('caja', p_caja, 'concepto', p_conc, 'importe', p_imp, 'beneficiario', p_ben, 'glosa', 'Pago de prueba', 'respaldo', 'Factura 123',
-    'fondo', case when p_conc = 'LIMP' then 'F1' end) || p_extra $$; -- la pantalla siempre envía «fondo» (null = sin fondo)
+  select jsonb_build_object('caja', p_caja, 'concepto', p_conc, 'importe', p_imp, 'beneficiario', p_ben, 'glosa', 'Pago de prueba', 'respaldo', 'Factura 123') || p_extra $$; -- OPE-04: la pantalla ya no envía fondo
 grant execute on function pg_temp.d(text, text, numeric, text, jsonb) to authenticated;
 create function pg_temp.saldo(p_caja text) returns numeric language sql security definer as $$
   select app.caja_saldo(org_id, id) from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = p_caja $$;
@@ -299,21 +298,20 @@ select matches(pg_temp.err($$select pg_temp.eg('m2', pg_temp.d('CAJ', 'MATER', 0
 select is((select (r ->> 'duplicado')::boolean from (select pg_temp.eg('m3', pg_temp.d('CAJ', 'MATER', 0.10, 'Mínimo tres')) r) x), false, '0,10 sí se registra');
 select lives_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_temp.r('m3') ->> 'operacion_id'), '... y se imprime');
 
--- ============================================================ fondo
+-- ============================================================ fondo: sale del concepto
 select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo del concepto'));
-select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo elegido', '{"fondo":"F2"}'));
+select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo igual al del concepto', '{"fondo":"F1"}'));
 select pg_temp.eg('f3', pg_temp.d('CAJ', 'MATER', 3, 'Sin fondo'));
-select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f1') ->> 'operacion_id')::uuid), 'F1', 'el fondo del concepto, enviado por la pantalla');
-select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f2') ->> 'operacion_id')::uuid), 'F2', 'con fondo: el elegido');
-select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f3') ->> 'operacion_id')::uuid), null, 'concepto sin fondo y sin elegir: sin fondo');
-select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'MATER', 3, 'Fondo malo', '{"fondo":"NOEXISTE"}'))$$), '^P0002: fondo no encontrado', 'fondo inexistente');
--- Concepto con fondo: la pantalla que no lo conocía envía null o no envía la clave; se rechaza para recargar, no se registra con un fondo que nadie vio.
-select matches(pg_temp.err($$select pg_temp.eg('f5', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo nulo', '{"fondo":null}'))$$), '^P0001: el concepto LIMP ahora tiene fondo: recarga los datos', 'fondo null con un concepto que tiene fondo: se rechaza');
-select matches(pg_temp.err($$select pg_temp.eg('f6', pg_temp.d('CAJ', 'LIMP', 3, 'Sin clave fondo') - 'fondo')$$), '^P0001: el concepto LIMP ahora tiene fondo', 'sin la clave fondo: también');
-select is((select count(*)::int from res where k in ('f5', 'f6')), 0, '... y no registra nada');
-select lives_ok($$select pg_temp.eg('f7', pg_temp.d('CAJ', 'MATER', 3, 'Sin clave fondo') - 'fondo')$$, 'un concepto sin fondo acepta que falte la clave (clientes anteriores)');
-select throws_ok($$select public.registrar_egreso('f8', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":null}')$$, 'P0001', null, 'el rechazo es P0001');
-select is((select (e.detail) from (select pg_temp.hint($$select public.registrar_egreso('f9', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":null}')$$) as detail) e), 'recargar', '... con la pista «recargar» para que la pantalla relea los catálogos');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f1') ->> 'operacion_id')::uuid), 'F1', 'el fondo sale del concepto aunque la pantalla no lo envíe');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f2') ->> 'operacion_id')::uuid), 'F1', 'un cliente anterior con el mismo fondo del concepto se acepta');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f3') ->> 'operacion_id')::uuid), null, 'concepto sin fondo: sin fondo');
+select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo distinto', '{"fondo":"F2"}'))$$), 'toma el fondo del concepto', 'un fondo elegido distinto del concepto se rechaza');
+select matches(pg_temp.err($$select pg_temp.eg('f5', pg_temp.d('CAJ', 'MATER', 3, 'Fondo inexistente', '{"fondo":"NOEXISTE"}'))$$), 'toma el fondo del concepto', 'un fondo elegido en un concepto sin fondo también');
+select is((select count(*)::int from res where k in ('f4', 'f5')), 0, '... y no registra nada');
+select lives_ok($$select pg_temp.eg('f6', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo nulo', '{"fondo":null}'))$$, 'concepto con fondo y fondo nulo: se registra');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f6') ->> 'operacion_id')::uuid), 'F1', '... con el fondo del concepto');
+select is((select (e.detail) from (select pg_temp.hint($$select public.registrar_egreso('f7', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":"F2"}')$$) as detail) e), 'recargar', '... con la pista «recargar» para que la pantalla relea los catálogos');
+select lives_ok($$select pg_temp.eg('f8', pg_temp.d('CAJ', 'MATER', 3, 'Sin clave fondo') - 'fondo')$$, 'un concepto sin fondo acepta que no venga la clave fondo');
 
 -- ============================================================ duplicado: sin tildes, NFC, mayúsculas
 select pg_temp.eg('zn1', pg_temp.d('CAJ', 'MATER', 4, 'José Muñoz'));

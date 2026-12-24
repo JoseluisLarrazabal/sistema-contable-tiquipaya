@@ -34,7 +34,7 @@ type Datos = { cajas: Caja[]; conceptos: Concepto[]; fondos: Fondo[]; lista: Fil
 export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; soloLectura: boolean; inicial: Datos | null }) {
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { cajas: [], conceptos: [], fondos: [], lista: [] });
-  const { cajas, conceptos, fondos, lista } = datos;
+  const { cajas, conceptos, lista } = datos;
   const [leido, setLeido] = useState(inicial !== null); // false = la última lectura falló: lo que se ve puede estar desfasado
   const [f, setF] = useState<EntradaEgreso>({ ...VACIA, caja: cajas[0]?.codigo ?? "" });
   const [modo, setModo] = useState<"libre" | "persona">("libre");
@@ -64,9 +64,6 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   const v = validarEgreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(f.importe);
   const falta = importe !== null && importe > saldo;
-  // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
-  const fondoConcepto = conceptos.find((c) => c.codigo === f.concepto)?.fondo ?? null;
-  const fondoVigente = fondoConcepto !== null && fondos.some((x) => x.codigo === fondoConcepto);
   const editable = est.fase === "edicion" && !est.recargando;
 
   function poner(cambio: Partial<EntradaEgreso>) {
@@ -76,8 +73,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   }
 
   function elegirConcepto(codigo: string) {
-    const fondo = conceptos.find((c) => c.codigo === codigo)?.fondo ?? "";
-    poner({ concepto: codigo, fondo: fondos.some((x) => x.codigo === fondo) ? fondo : "" });
+    poner({ concepto: codigo });
   }
 
   function pedirFoco(campo?: string) {
@@ -122,11 +118,6 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
       pedirFoco(val.campo);
       return;
     }
-    if (fondoConcepto && !fe.fondo) {
-      dispatch({ t: "falla", falla: { texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo.`, campo: "fondo" } });
-      pedirFoco("fondo");
-      return;
-    }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     aceptado.current = aceptar;
@@ -167,15 +158,10 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
     const campo = r.motivo === "entrada" ? r.campo : undefined;
     if (r.motivo === "recargar") {
       // El formulario queda bloqueado hasta terminar de releer: así lo que llega no pisa lo que la persona esté cambiando.
-      dispatch({ t: "rechazado", recargando: true, falla: { texto: "El fondo de este concepto cambió. Ya se cargaron los datos nuevos: revisa el fondo y vuelve a registrar.", campo: "fondo" } });
-      const n = await refrescar();
-      const fc = n?.conceptos.find((c) => c.codigo === f.concepto)?.fondo;
-      if (fc && !f.fondo && n?.fondos.some((x) => x.codigo === fc)) {
-        clave.current = null;
-        setF((a) => ({ ...a, fondo: fc }));
-      }
+      dispatch({ t: "rechazado", recargando: true, falla: { texto: "Los datos del concepto cambiaron. Ya se cargaron los datos nuevos: revisa y vuelve a registrar.", campo: "concepto" } });
+      await refrescar();
       enVuelo.current = false;
-      pedirFoco("fondo");
+      pedirFoco("concepto");
       dispatch({ t: "recargada" });
       return;
     }
@@ -290,7 +276,6 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   const err = (campo: string) => falla?.campo === campo || undefined;
   // Ayuda del campo + su error cuando lo hay: el error se anuncia junto al control sin perder la ayuda.
   const desc = (campo: string, ayuda?: string, idErr = "eg-err") => [ayuda, err(campo) && idErr].filter(Boolean).join(" ") || undefined;
-  const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo de la lista.` : null;
   const sinCajas = cajas.length === 0;
 
   return (
@@ -318,14 +303,6 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
                 <input id="eg-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
                   aria-describedby={desc("importe", "eg-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
                 <span id="eg-importe-h" className="hint">Lo que sale de la caja. Mínimo 0,10.</span>
-              </div>
-              <div className="field">
-                <label htmlFor="eg-fondo">Fondo</label>
-                <select id="eg-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby={desc("fondo", "eg-fondo-h")} onChange={(e) => poner({ fondo: e.target.value })}>
-                  {fondoConcepto ? (f.fondo ? null : <option value="">Elige un fondo</option>) : <option value="">Sin fondo</option>}
-                  {fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
-                </select>
-                <span id="eg-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (!f.concepto ? "El fondo depende del concepto." : fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
               </div>
             </div>
 
@@ -365,7 +342,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
                 <span id="eg-respaldo-h" className="hint">Número de factura o recibo. Si no hay, escribe «sin respaldo».</span>
               </div>
             </div>
-            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "caja" || falla?.campo === "fondo") && <p id="eg-err" className="err" role="alert">{falla.texto}</p>}
+            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "caja") && <p id="eg-err" className="err" role="alert">{falla.texto}</p>}
           </form>
 
           <aside className="s-panel panel" aria-label="Egreso">

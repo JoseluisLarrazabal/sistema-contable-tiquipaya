@@ -8,7 +8,7 @@ const mal = (e: Partial<EntradaEgreso>) => validarEgreso({ ...base, ...e });
 test("egreso válido: nombre libre con espacios colapsados, importe en Bs", () => {
   const r = validarEgreso(base);
   assert.ok(r.ok);
-  assert.deepEqual(r.datos, { caja: "ING", concepto: "MATERIAL", importe: 120.5, fondo: null, glosa: "Resmas de papel", respaldo: "Factura 123", beneficiario: "Tiqueo Ortiz" });
+  assert.deepEqual(r.datos, { caja: "ING", concepto: "MATERIAL", importe: 120.5, glosa: "Resmas de papel", respaldo: "Factura 123", beneficiario: "Tiqueo Ortiz" });
   assert.equal(r.importe, 12050);
 });
 
@@ -61,11 +61,11 @@ test("la entrada que no es texto no rompe la validación", () => {
   assert.ok(!validarEgreso({ ...base, caja: 5 as unknown as string }).ok);
 });
 
-test("fondo: siempre viaja; null si no se eligió", () => {
+test("fondo: no viaja; lo pone el servidor según el concepto", () => {
   const sin = validarEgreso(base);
-  assert.ok(sin.ok && sin.datos.fondo === null && "fondo" in sin.datos);
-  const r = mal({ fondo: " F1 " });
-  assert.ok(r.ok && r.datos.fondo === "F1");
+  assert.ok(sin.ok && !("fondo" in sin.datos));
+  const viejo = validarEgreso({ ...base, fondo: " F1 " } as unknown as EntradaEgreso);
+  assert.ok(viejo.ok && !("fondo" in viejo.datos));
 });
 
 test("el beneficiario viaja en NFC", () => {
