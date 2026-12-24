@@ -14,6 +14,8 @@
 #  (j, m) reasignar una caja mientras se cierra su arqueo o se carga la apertura
 #  (k) cobrar la hoja y vender material al mismo vehículo desde la misma caja
 #  (n, o) anular la nivelación de la gestión anterior mientras otra caja cobra la primera semana de la actual, en los dos órdenes
+#  (q, r) devolver dos veces el mismo ahorro desde dos cajas, y anular un ahorro mientras se devuelve: nunca se devuelve de más
+#  (s) anular una carga de saldos de dos socios mientras se devuelve a uno de ellos desde otra caja
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ca1a0000-0000-0000-0000-0000000000a1
@@ -22,13 +24,14 @@ CON=ca1a0000-0000-0000-0000-0000000000a3
 AUX=ca1a0000-0000-0000-0000-0000000000a4
 P0=ca1a0000-0000-0000-0000-0000000000a5
 T1=ca1a0000-0000-0000-0000-0000000000a6
+T2=ca1a0000-0000-0000-0000-0000000000a7
 vid() { printf 'ca1a0000-0000-0000-0000-%012d' $((100 + $1)); }
 clave() { printf 'ca1a0000-1111-0000-0000-%012d' "$1"; }
 OUT=$(mktemp -d)
 FALLOS=0
 q() { psql "$DB" -v ON_ERROR_STOP=1 -qAt "$@"; }
 jwt() { echo "select set_config('request.jwt.claims','{\"sub\":\"$1\",\"role\":\"authenticated\"}',true);"; }
-INMUTABLES="apertura inventario_movimiento inventario_envio arqueo arqueo_conteo asiento_linea asiento operacion_retencion operacion_linea operacion_detalle operacion cierre_caja precierre_fin precierre_saldo precierre"
+INMUTABLES="apertura_anulacion apertura inventario_movimiento inventario_envio arqueo arqueo_conteo asiento_linea asiento operacion_retencion operacion_linea operacion_detalle operacion cierre_caja precierre_fin precierre_saldo precierre"
 limpiar() {
   # Los candados de inmutabilidad se desactivan uno a uno, como en los demás scripts.
   q -c "begin;
@@ -38,7 +41,7 @@ limpiar() {
     delete from app.cierre_caja where org_id = '$ORG'; delete from app.precierre_fin where org_id = '$ORG';
     delete from app.precierre_saldo where org_id = '$ORG';
     delete from app.arqueo where org_id = '$ORG'; delete from app.arqueo_conteo where org_id = '$ORG'; delete from app.precierre where org_id = '$ORG';
-    delete from app.apertura where org_id = '$ORG'; delete from app.inventario_envio where org_id = '$ORG';
+    delete from app.apertura_anulacion where org_id = '$ORG'; delete from app.apertura where org_id = '$ORG'; delete from app.inventario_envio where org_id = '$ORG';
     delete from app.inventario_movimiento where org_id = '$ORG'; delete from app.existencia where org_id = '$ORG';
     delete from app.asiento_linea where org_id = '$ORG'; delete from app.asiento where org_id = '$ORG';
     delete from app.operacion_motivo where org_id = '$ORG'; delete from app.operacion_detalle where org_id = '$ORG';
@@ -51,7 +54,7 @@ limpiar() {
     alter table app.titularidad enable always trigger historia; alter table app.persona enable always trigger no_borrar; alter table app.vehiculo enable always trigger no_borrar;
     delete from app.regla_linea where org_id = '$ORG'; delete from app.regla_contable where org_id = '$ORG';
     delete from app.gestion_hojas where org_id = '$ORG'; delete from app.tarifa where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG';
-    delete from app.caja_usuario where org_id = '$ORG'; update app.caja set destino_id = null where org_id = '$ORG'; delete from app.caja where org_id = '$ORG';
+    delete from app.campana_ahorro where org_id = '$ORG'; delete from app.caja_usuario where org_id = '$ORG'; update app.caja set destino_id = null where org_id = '$ORG'; delete from app.caja where org_id = '$ORG';
     update app.plan_cuentas set vigente_desde = null, activado_por = null where org_id = '$ORG';
     delete from app.cuenta where org_id = '$ORG'; delete from app.plan_cuentas where org_id = '$ORG';
     delete from app.serie_anio where org_id = '$ORG'; delete from app.serie where org_id = '$ORG';
@@ -137,6 +140,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','caj-adm@test.local'), (
       $(jwt $CON) select public.guardar_tarifa('NIVEL','2020-01-01',90); $(jwt $ADM)
       select public.guardar_regla('NIVEL','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
       select public.guardar_regla('AHORRO','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"21\",\"importe\":\"total\",\"persona\":true}]');
+      select public.guardar_regla('AHORRO','salida',null,'2020-01-01','[{\"lado\":\"debe\",\"cuenta\":\"21\",\"importe\":\"total\",\"persona\":true},{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"}]');
       select public.fijar_uso_concepto('nivelacion','NIVEL'); select public.fijar_uso_concepto('ahorro','AHORRO');
       $(jwt $CON) select public.guardar_tarifa('HOJA','2020-01-01',90); $(jwt $ADM)
       select public.guardar_regla(c,'entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]') from unnest(array['HOJA','LIBRE']) c;
@@ -262,6 +266,39 @@ carrera o $AUX "select public.cobrar_hojas('$(clave 26)', '$(vid 15)', array['$A
   $ADM "select public.anular_recibos(array['$NIV']::uuid[], 'nivelacion equivocada')" anula-o
 comprobar "(o) con el cobro en curso, la anulación espera y se rechaza" "ok fail" "$(resultados o)"
 grep -q "anula primero esas hojas" "$OUT/o2.err" && ok "(o) y pide anular antes las hojas" || fallo "(o) otro motivo: $(cat "$OUT/o2.err")"
+
+# (q) devolver dos veces el mismo ahorro, desde dos cajas; (r) anular un ahorro mientras se devuelve
+ahorrar() { hacer "$1" "select public.registrar_ahorro('$2', jsonb_build_object('persona_id', '$3', 'importe', $4, 'moneda', 'BOB'))"; }
+devolver() { echo "select public.registrar_devolucion_ahorro('$1', jsonb_build_object('persona_id', '$T2', 'importe', 30, 'moneda', 'BOB', 'tipo', 'ordinaria'))"; }
+q -c "insert into app.persona (id, org_id, codigo, nombre, tipo) values ('$T2','$ORG','T2','Titular dos','natural');
+      insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid 16)', '$ORG', 'V16', 'hoja_ruta');
+      insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 16)', '$T2', current_date - 400);" >/dev/null
+hacer $ADM "select public.asignar_caja('$ADM', 'ahorro', 'BOB', 'AA')"
+hacer $CON "select public.guardar_campana_ahorro('$HOY', '$HOY', 'Comunicado de prueba')"
+ahorrar $CON q-1 $T2 30; ahorrar $ADM q-2 $T1 100
+carrera q $CON "$(devolver q-3)" q-3 $ADM "$(devolver q-4)" q-4
+comprobar "(q) se devuelve una sola vez" "ok fail" "$(resultados q)"
+grep -q "El socio tiene ahorrado Bs 0.00" "$OUT/q2.err" && ok "(q) y la segunda dice que ya no tiene ahorro" || fallo "(q) otro motivo: $(cat "$OUT/q2.err")"
+ahorrar $CON r-1 $T2 30
+DEP=$(q -c "select id from app.operacion where org_id = '$ORG' and idempotency_key = 'ahorro:r-1'")
+carrera r $CON "$(devolver r-2)" r-2 $ADM "select public.anular_recibos(array['$DEP']::uuid[], 'ahorro mal cargado')" anula-r
+comprobar "(r) devuelto, el ahorro ya no se anula" "ok fail" "$(resultados r)"
+grep -q "ya se devolvió al socio" "$OUT/r2.err" && ok "(r) y dice que primero se anula la devolución" || fallo "(r) otro motivo: $(cat "$OUT/r2.err")"
+
+# (s) anular una carga con dos socios, detenida en su primer asiento, mientras se devuelve al que le falta anular
+CARGA=$(q -c "select id from app.apertura where org_id = '$ORG'") # la de (m)
+hacer $CON "select public.anular_apertura('$CARGA', 'sigue otra carga')"
+APE="jsonb_build_object('fecha','$HOY','puente','31','filas','[{\"fila\":2,\"tipo\":\"ahorro\",\"persona\":\"T1\",\"haber\":\"30\"},{\"fila\":3,\"tipo\":\"ahorro\",\"persona\":\"T2\",\"haber\":\"30\"}]'::jsonb)"
+REV=$(q -c "$(tx $CON "select public.revisar_apertura($APE) ->> 'revision'")" | sed -n 2p)
+hacer $CON "select public.registrar_apertura('ape-s', $APE, '$REV')"
+CARGA=$(q -c "select id from app.apertura where org_id = '$ORG' and clave = 'ape-s'")
+comprobar "(s) la carga tiene dos socios" 2 "$(q -c "select count(distinct persona_id) from app.operacion where org_id = '$ORG' and grupo_id = '$CARGA'")"
+SEGUNDO=$(q -c "select persona_id from app.operacion where org_id = '$ORG' and grupo_id = '$CARGA' order by id desc limit 1")
+ahorrar $ADM s-1 "$SEGUNDO" 30
+cruce s "select 1 from app.serie where org_id = '$ORG' and codigo = 'AS' for no key update" \
+  $CON "select public.anular_apertura('$CARGA', 'carga equivocada')" \
+  $ADM "select public.registrar_devolucion_ahorro('s-2', jsonb_build_object('persona_id', '$SEGUNDO', 'importe', 30, 'moneda', 'BOB', 'tipo', 'ordinaria'))"
+ambas s "anular la carga y devolver a uno de sus socios a la vez terminan bien"
 
 # (h) arqueos y cierre a la vez
 hacer $CON "select public.precierre_dia('pre-h', '$HOY')"

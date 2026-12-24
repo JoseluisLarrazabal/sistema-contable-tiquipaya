@@ -41,7 +41,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
         </section>
       )}
       {(hoja ? hojas : aparte).map((r, i) => {
-        const formato = formatoDe(r.serie);
+        const formato = formatoDe(r);
         // Los comprobantes ocupan la carta entera en papel blanco: con el ajuste vertical gastaban otra hoja, en blanco.
         const comprobante = formato === "eg" || formato === "ing";
         return (
@@ -153,23 +153,24 @@ function Cobro({ c }: { c: ReciboCobro }) {
 }
 
 // Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes en Bs con coma
-// decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato).
+// decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato). La devolución de ahorro sale aquí con su número AH.
 function Egreso({ r }: { r: ReciboImpreso }) {
   const f = partesFecha(r.fecha);
+  const ahorro = r.serie === "AH";
   return (
     <article className="eg-doc">
       <header className="eg-doc-cab">
         <div>
-          <h1>Comprobante de egreso</h1>
+          <h1>{ahorro ? "Devolución de ahorro" : "Comprobante de egreso"}</h1>
           <p>{LUGAR}, {f.larga} · {r.hora}</p>
         </div>
-        <p className="eg-doc-num"><span>N.º</span> EG {r.numero_texto}</p>
+        <p className="eg-doc-num"><span>N.º</span> {r.serie} {r.numero_texto}</p>
       </header>
       <dl className="eg-doc-datos">
-        <dt>Se paga a</dt><dd className="fuerte">{r.beneficiario}</dd>
-        <dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
+        <dt>{ahorro ? "Se devuelve a" : "Se paga a"}</dt><dd className="fuerte">{r.beneficiario}</dd>
+        {!ahorro && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd></>}
         <dt>Caja</dt><dd>{r.caja_nombre}</dd>
-        <dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd>
+        {!ahorro && <><dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd></>}
         <dt>Glosa</dt><dd className="glosa">{r.glosa}</dd>
         <dt>Respaldo</dt><dd>{r.respaldo}</dd>
       </dl>

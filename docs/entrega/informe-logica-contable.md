@@ -46,7 +46,7 @@ La cuenta dice qué es el movimiento; el fondo, a qué se destina. Una hoja de r
 
 El principio es el devengado. En la práctica hay que distinguir dos casos:
 
-- **Hojas, frecuencias y otros cobros de ventanilla:** el ingreso se registra el día en que se cobra y se emite el recibo. Una semana sin pagar aparece en el kardex como faltante, pero **todavía no genera una cuenta por cobrar en el libro**.
+- **Hojas, frecuencias y otros cobros de ventanilla:** el ingreso se registra el día en que se cobra y se emite el recibo. Una semana sin pagar aparece en el kardex como faltante, pero **durante el año no genera una cuenta por cobrar en el libro**. Al terminar la gestión, la contadora registra lo que quedó debiendo cada vehículo.
 - **Deudas, compras a crédito, multas y alquileres registrados en Cuentas:** se reconocen al nacer la obligación, aunque no haya movimiento de dinero.
 
 Una hoja de 2027 cobrada entre el 28 y el 31 de diciembre de 2026 es ingreso de 2026 y semana de 2027 en el kardex.
@@ -110,7 +110,7 @@ Estos son los apartados que generan asiento sin que nadie escriba cuentas. «Caj
 | Afiliaciones, trámites, alquileres y multas cobrados al contado | Caja | La cuenta de ingreso del concepto | El del concepto, casi siempre Bolsa Común |
 | Garantía de alquiler recibida | Caja | `2140103` Garantías recibidas (pasivo) | No lleva |
 
-Un recibo produce un asiento. La hoja de ruta con ahorro produce dos recibos y dos asientos: uno de ingreso y otro de pasivo.
+El socio recibe un solo recibo por cobro, con una línea por cada cosa que pagó. En el libro, cada línea conserva su número y su asiento, y se puede anular por separado. El ahorro sale en su propio recibo, con un asiento de pasivo.
 
 ### Ahorro de socios
 
@@ -121,8 +121,11 @@ El ahorro es dinero del socio, no ingreso del sindicato. Va a una caja separada 
 | Ahorro recibido, Bs 10 | Caja de ahorro 10 | `2140101` Ahorros por devolver 10 |
 | Depósito del ahorro en el banco | `1110303` Banco de ahorros | Caja de ahorro |
 | Retiro del banco para la caja de ahorro | Caja de ahorro | `1110303` Banco de ahorros |
+| Devolución al socio | `2140101` Ahorros por devolver | Caja de ahorro |
 
 El depósito del ahorro se registra a mano como traspaso; no pasa solo al banco.
+
+La devolución baja lo que se debe al socio: no es un gasto. No genera interés ni descuenta deudas, y el sistema no deja devolver más de lo ahorrado. La ordinaria se hace en las fechas de la campaña; la anticipada, solo por venta de la línea o emergencia de salud, la registra la contadora con la carta del socio.
 
 ### Egresos
 
@@ -164,6 +167,24 @@ Cada deuda tiene su código, su persona, sus cuotas y su saldo. Ese saldo es el 
 | Pago de una deuda | La cuenta por pagar | Caja |
 
 Cobrar una deuda no es un ingreso nuevo y pagarla no es un gasto nuevo. En los casos sin efectivo, la contadora elige la contrapartida y el sistema arma el asiento. Los intereses se registran aparte: no bajan el capital. Las deudas se cobran y se pagan desde una caja, no directo desde el banco: para usar dinero del banco se registra antes el retiro.
+
+### Deuda de hojas al terminar la gestión
+
+La contadora la registra desde Cuentas, con la lista de lo que quedó debiendo cada vehículo. No se hace con el asiento manual: sin el enlace con el socio y la gestión, el pago posterior entraría otra vez como ingreso. Ejemplo: 3 semanas a Bs 90.
+
+| Operación | Debe | Haber |
+| --- | --- | --- |
+| Reconocer la deuda | `1120103` Nivelaciones por cobrar 270 | `4110102` Nivelación de hojas 270, con el mismo reparto por fondo |
+| Reconocer la frecuencia anual de una volqueta | `1120104` 2.000 | `4110203` Frecuencia volquetas 2.000 |
+| Cobrarla después, en ventanilla o en Cuentas | Caja 270 | `1120103` 270 |
+
+- **Fecha:** dentro de la gestión que termina; el 31 de diciembre si no se cambia. Para 2026 se puede registrar desde el 28 de diciembre.
+- **Pagos en partes:** solo en Cuentas. La ventanilla cobra el saldo completo.
+- **Multas, cuota sindical y Pro-Canastón** no entran en esta deuda: tienen su propio concepto.
+
+### Cobros con talonario durante un corte
+
+Si se cae internet, la ventanilla cobra con un talonario numerado. Después la contadora registra cada papel con su fecha y con la caja de quien cobró. El asiento es el mismo de un cobro normal, fechado el día del papel. Ese día tiene que seguir abierto. Está construido; se activa en el sistema definitivo con la próxima actualización.
 
 ### Materiales: panters, letreros y logotipos
 
@@ -382,8 +403,10 @@ El registro diario, los libros y el cierre del día y del mes están construidos
 | Saldos de apertura | Funciona |
 | Balance y Estado de Resultados preliminares | Funciona |
 | Plan de cuentas, precios y cajas reales | Se cargan el 26 o 27 de diciembre, con el visto bueno de la contadora |
-| Deuda contable de hojas no pagadas al cierre del año (`1120103`) | En construcción |
-| Devolución anual del ahorro | Falta |
+| Deuda contable de hojas no pagadas al cierre del año (`1120103`) | Funciona; antes hay que cargar el plan de cuentas |
+| Cobros con talonario durante un corte | Construido; se activa con la próxima actualización |
+| Registro de activos fijos, sin asientos | Construido; se activa con la próxima actualización |
+| Devolución del ahorro | Construido; se activa con la próxima actualización |
 | Asiento de cierre y apertura de gestión | Falta |
 | Estados financieros definitivos, flujo de efectivo, cambios en el patrimonio y notas | Falta |
 | Ajuste de fin de año por tipo de cambio | Falta |

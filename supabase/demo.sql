@@ -170,6 +170,8 @@ where o.nombre = 'SMTT (desarrollo)'
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"DEMO-ADM","importe":57},{"fondo":"DEMO-PCA","importe":18},{"fondo":"DEMO-PDE","importe":3},{"fondo":"DEMO-PFE","importe":6},{"fondo":"DEMO-FAS","importe":6}]}]');
   perform public.guardar_regla('AHORRO', 'entrada', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
+  perform public.guardar_regla('AHORRO', 'salida', null, make_date(v_anio, 1, 1),
+    '[{"lado":"debe","cuenta":"21","importe":"total","persona":true},{"lado":"haber","caja":"origen","importe":"total"}]');
   perform public.guardar_regla('MATERIAL', 'salida', null, make_date(v_anio, 1, 1),
     '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
   perform public.guardar_regla('LIMPIEZA', 'salida', null, make_date(v_anio, 1, 1),
@@ -426,6 +428,8 @@ where o.nombre = 'SMTT (desarrollo)'
       '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","cuenta":"53","importe":"diferencia_cambio"}]');
     perform public.guardar_regla('AHORRO', 'entrada', 'USD', make_date(v_anio, 1, 1),
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"24","importe":"total","persona":true}]');
+    perform public.guardar_regla('AHORRO', 'salida', 'USD', make_date(v_anio, 1, 1),
+      '[{"lado":"debe","cuenta":"24","importe":"total","persona":true},{"lado":"haber","caja":"origen","importe":"total"}]');
 
     -- Tasas contables ficticias: la de ayer y la de hoy.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
@@ -569,6 +573,9 @@ where o.nombre = 'SMTT (desarrollo)'
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","role":"authenticated"}', true);
     perform public.registrar_ahorro('demo-ahorro-0004', jsonb_build_object('moneda', 'BOB', 'importe', 15,
       'persona_id', v_j ->> 'DEMO-06'));
+    -- Campaña de devolución abierta, para practicarla con la secretaria.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+    perform public.guardar_campana_ahorro(v_hoy, v_hoy + 14, 'Comunicado 1 (ficticio)');
     reset role;
   end if;
 end $$;

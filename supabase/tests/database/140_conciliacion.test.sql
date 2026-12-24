@@ -307,6 +307,8 @@ select pg_temp.flush();
 select pg_temp.dia('2027-06-29');
 select pg_temp.pendiente('pc', 9);
 select pg_temp.dia('2027-06-30');
+-- Hoy la cuenta no se cambia con ahorro por devolver (AHO-03); la conciliación tiene que leer igual una regla que ya cambió.
+create or replace function app.ahorro_cuenta_fija(p_concepto uuid, p_moneda text, p_desde date, p_lineas jsonb) returns void language sql as $$ select $$;
 select public.guardar_regla('AHORRO', 'entrada', null, '2027-06-30',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"25","importe":"total","persona":true}]');
 select app.anular_operacion(pg_temp.id('pc'), '2027-06-30', 'error de registro', false);
