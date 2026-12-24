@@ -33,4 +33,13 @@ select pg_temp.parchar('public.cobrar_pagar_obligacion(text,jsonb)', '  -- La ta
 
   -- La tasa del día, solo si la caja es en dólares');
 
+-- ---------------------------------------------------------------- pasar una deuda: el saldo que se vio («saldo»), como «quedan» al ajustar existencias
+select pg_temp.parchar('public.reclasificar_obligacion(text,jsonb)', '''motivo'', ''respaldo''], ''la reclasificación'')', '''motivo'', ''respaldo'', ''saldo''], ''la reclasificación'')');
+select pg_temp.parchar('public.reclasificar_obligacion(text,jsonb)', '
+  v_serie := app.obl_serie(v_org, v_d.tipo);', '  if app.num_json(p_datos -> ''saldo'', ''saldo'', 2) <> v_saldo then
+    raise exception ''el saldo de la deuda % cambió: ahora es %. Revísalo y vuelve a registrar'', v_d.codigo, v_saldo using errcode = ''P0001'', hint = ''recargar'';
+  end if;
+
+  v_serie := app.obl_serie(v_org, v_d.tipo);');
+
 drop function pg_temp.parchar(regprocedure, text, text, int);

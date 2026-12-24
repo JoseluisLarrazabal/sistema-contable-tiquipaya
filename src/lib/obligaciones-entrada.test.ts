@@ -210,6 +210,8 @@ test("pasar una deuda a otra cuenta o persona", () => {
   const v = validarReclas(e);
   assert.ok(v.ok);
   assert.deepEqual(v.datos, { obligacion_id: D, cuenta: "1120104", motivo: "Mal cargada", respaldo: "Nota 7" });
+  const conSaldo = validarReclas({ ...e, saldo: "300.5" });
+  assert.ok(conSaldo.ok && conSaldo.datos.saldo === 300.5);
   const campoDe = (x: Partial<typeof e>) => { const r = validarReclas({ ...e, ...x }); return r.ok ? null : r.campo; };
   assert.equal(campoDe({ cuenta: "" }), "cuenta"); // sin cambio
   assert.equal(campoDe({ cuenta: "", persona: D }), null);

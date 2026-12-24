@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(32);
 
 -- Respuestas de la contadora del 24-dic. CXC-08: al cobrar o pagar una parte de una deuda de una sola fecha se puede pactar otra para el saldo; queda en la
 -- bitácora y no cambia si el cobro se anula. CXC-06: plan de pagos en cuotas. El fondo de los egresos (OPE-04) está en 100_egresos.
@@ -271,6 +271,17 @@ select is((select r.vence from app.obligacion_resumen('aaaaaaaa-0000-0000-0000-0
 select is(pg_temp.sb('plan'), 200.00, 'quedan Bs 200');
 select isnt(pg_temp.j('plan1', 'operacion_id'), null, 'cada cuota se cobra con recibo');
 select is(pg_temp.cuadre() || pg_temp.cuadre_deudas(), '', 'las cajas y las deudas cuadran con el Mayor');
+
+-- ============================================================ pasar una deuda: con el saldo que se vio
+select pg_temp.o('mv', 'crear_obligacion_sin_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('juan'), 'cuenta', '14',
+  'contrapartida', jsonb_build_object('cuenta', '31'), 'moneda', 'BOB', 'importe', 300, 'descripcion', 'Cargada a otro'));
+select pg_temp.o('mvp', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('mv'), 'caja', 'ING', 'importe', 100));
+create function pg_temp.mover(p_saldo numeric) returns text language sql as $$
+  select pg_temp.err(format($f$select pg_temp.o('mv2', 'reclasificar_obligacion', jsonb_build_object('obligacion_id', %L, 'persona_id', %L, 'motivo', 'Era de otro', 'respaldo', 'Nota 1', 'saldo', %s))$f$,
+    pg_temp.oid('mv'), pg_temp.p('ana'), p_saldo)) $$;
+select matches(pg_temp.mover(300), '^P0001: el saldo de la deuda .* cambió: ahora es 200.00', 'cobraron Bs 100 entre medio: no pasa un importe distinto del que se vio');
+select is(pg_temp.mover(200), 'ok', 'con el saldo al día, pasa');
+select is(pg_temp.sb('mv') || ' ' || pg_temp.sb('mv2'), '0.00 200.00', 'la vieja queda en cero y la nueva con el saldo');
 
 select * from finish();
 rollback;

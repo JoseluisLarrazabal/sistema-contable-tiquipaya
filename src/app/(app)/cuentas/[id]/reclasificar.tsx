@@ -36,7 +36,7 @@ export function Reclasificar({ ficha, catalogos, usuario, puede, alCambiar }: { 
           <p><button type="button" className="btn btn-primary" autoFocus onClick={envio.nuevo}>Listo</button></p>
         </div>
       ) : (
-        <form className="frm cta-cuerpo" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
+        <form className="frm cta-cuerpo" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(fase === "pendiente" ? undefined : { saldo: String(ficha.saldo) }); }}>
           <p className="hint">Para una deuda que se cargó en otra cuenta o a nombre de otra persona. El saldo, {monto(ficha.saldo, ficha.moneda)}, pasa a una deuda nueva con las cuotas que faltan; lo ya {ficha.tipo === "cobrar" ? "cobrado" : "pagado"} se queda en esta. No se mueve dinero. Si te equivocas, anula el origen de la deuda nueva mientras no tenga movimientos.</p>
           <div className="field">
             <label htmlFor={id("cuenta")}>Cuenta</label>

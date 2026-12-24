@@ -301,8 +301,8 @@ export function validarMotivo(m: unknown): { ok: true; v: string } | Invalido {
 }
 
 // ---------------------------------------------------------------- pasar el saldo a otra cuenta o a otra persona
-export type EntradaReclas = { obligacion: string; cuenta: string; persona: string; motivo: string; respaldo: string }; // cuenta o persona vacías: quedan como están
-export const RECLAS_VACIA: EntradaReclas = { obligacion: "", cuenta: "", persona: "", motivo: "", respaldo: "" };
+export type EntradaReclas = { obligacion: string; cuenta: string; persona: string; motivo: string; respaldo: string; saldo: string }; // cuenta o persona vacías: quedan como están; saldo: el que se vio al enviar
+export const RECLAS_VACIA: EntradaReclas = { obligacion: "", cuenta: "", persona: "", motivo: "", respaldo: "", saldo: "" };
 
 export function validarReclas(e: EntradaReclas): { ok: true; datos: Record<string, unknown> } | Invalido {
   if (!e || !UUID.test(s(e.obligacion))) return mal("falla", "Recarga la página e intenta de nuevo.");
@@ -313,7 +313,7 @@ export function validarReclas(e: EntradaReclas): { ok: true; datos: Record<strin
   if (!motivo.ok) return motivo;
   const respaldo = texto(e.respaldo, "respaldo", "Respaldo", 200, true);
   if (!respaldo.ok) return respaldo;
-  return { ok: true, datos: { obligacion_id: e.obligacion, ...(s(e.cuenta) ? { cuenta: e.cuenta } : {}), ...(s(e.persona) ? { persona_id: e.persona } : {}), motivo: motivo.v, respaldo: respaldo.v } };
+  return { ok: true, datos: { obligacion_id: e.obligacion, ...(s(e.cuenta) ? { cuenta: e.cuenta } : {}), ...(s(e.persona) ? { persona_id: e.persona } : {}), motivo: motivo.v, respaldo: respaldo.v, ...(Number(e.saldo) > 0 ? { saldo: Number(e.saldo) } : {}) } };
 }
 
 // ---------------------------------------------------------------- filtros de /cuentas (en la URL)

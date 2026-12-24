@@ -67,6 +67,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   // El fondo no se elige: es el del concepto (contadora, 24-dic). Viaja el que se ve, para que la base rechace si cambió mientras tanto.
   const fondoDe = (codigo: string) => conceptos.find((c) => c.codigo === codigo)?.fondo ?? null;
   const fondo = fondoDe(f.concepto);
+  const fondoCerrado = leido && fondo !== null && !fondos.some((x) => x.codigo === fondo);
   const editable = est.fase === "edicion" && !est.recargando;
 
   function poner(cambio: Partial<EntradaEgreso>) {
@@ -298,7 +299,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
                   <option value="">Elige el concepto</option>
                   {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
                 </select>
-                {f.concepto && <span id="eg-concepto-h" className="hint">{fondo ? `Fondo: ${fondos.find((x) => x.codigo === fondo)?.nombre ?? fondo}.` : "No lleva fondo."}</span>}
+                {f.concepto && <span id="eg-concepto-h" className={fondoCerrado ? "hint hint-alerta" : "hint"}>{fondoCerrado ? `El fondo ${fondo} de este concepto está cerrado: hay que cambiarlo en Configuración, Conceptos.` : fondo ? `Fondo: ${fondos.find((x) => x.codigo === fondo)?.nombre ?? fondo}.` : "No lleva fondo."}</span>}
               </div>
               <div className="field">
                 <label htmlFor="eg-importe">Importe (Bs)</label>
