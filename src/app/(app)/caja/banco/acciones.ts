@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { crearAccion } from "@/lib/accion";
 import { parsearMonto } from "@/lib/dinero";
-import { fecha, Invalida, texto } from "@/lib/socios-entrada";
+import { fecha, Invalida, texto, uuid } from "@/lib/socios-entrada";
 
 // La clave es nueva en cada envío: lo que evita registrar dos veces el mismo cargo del extracto es la base (misma cuenta, concepto, fecha, importe y referencia).
 export const registrar = crearAccion("banco", "/caja", "CON")(async (f, rpc) => {
@@ -25,4 +25,9 @@ export const registrar = crearAccion("banco", "/caja", "CON")(async (f, rpc) => 
     throw e;
   })) as { comprobante: string };
   return { ok: `Registrado con el comprobante ${r.comprobante}.` };
+});
+
+export const anotarBoleta = crearAccion("banco", "/caja", "CON", "ADM")(async (f, rpc) => {
+  await rpc("anotar_boleta", { p_operacion: uuid(f, "operacion", "Recarga la página y vuelve a intentar."), p_boleta: texto(f, "boleta", "Número de boleta", 60, true) });
+  return { ok: "Boleta anotada." };
 });
