@@ -61,9 +61,11 @@ select public.guardar_regla('HOJA', 'entrada', null, '2024-01-01', '[{"lado":"de
 select public.guardar_regla(c, 'entrada', null, '2024-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total"}]')
 from unnest(array['FRSEM', 'FRANU']) c;
 -- La nivelación reparte por fondo: la deuda de 2026 (Bs 80) usa el reparto que regía en 2026, no el de hoy (Bs 100).
+select pg_temp.con(); -- el reparto lo cambia Contabilidad
 select public.guardar_regla('NIVEL', 'entrada', null, f::date, format(
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":%s},{"fondo":"FAS","importe":%s}]}]', a, b)::jsonb)
 from (values ('2025-01-01', 50, 30), ('2026-12-28', 70, 30)) r (f, a, b);
+select pg_temp.adm();
 select public.guardar_regla('COBRO', 'entrada', null, '2024-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"}]');
 
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Nora Vargas', '1234567', 'natural');

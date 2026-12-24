@@ -71,7 +71,7 @@ select public.guardar_concepto('SOLOADM', 'Solo administrador', 'egreso', 'EG', 
 select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_regla(c, 'salida', null, '2025-01-01',
-  '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]')
+  '[{"lado":"debe","cuenta":"51","importe":"total","fondo":true},{"lado":"haber","caja":"origen","importe":"total"}]')
 from unnest(array['MATER', 'LIMP', 'SOLOADM']) c;
 
 create temp table ids (k text primary key, v uuid);
@@ -307,14 +307,10 @@ select matches(pg_temp.err($$select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3,
 select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f3') ->> 'operacion_id')::uuid), null, 'concepto sin fondo y sin elegir: sin fondo');
 select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'MATER', 3, 'Con fondo', '{"fondo":"F2"}'))$$), '^P0001: el fondo del concepto MATER cambió', 'un concepto sin fondo no admite que se le ponga uno');
 -- El concepto cambia de fondo entre el envío y su reintento: se devuelve el egreso ya registrado.
-select pg_temp.adm();
-select public.guardar_concepto('LIMP', 'Servicio de limpieza', 'egreso', 'EG', 'F2', false, true);
-select pg_temp.con();
+select public.guardar_distribucion('{LIMP}', 'F2', null, pg_temp.hoy());
 select is(pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo del concepto')) ->> 'numero', pg_temp.r('f1') ->> 'numero', 'reintento tras cambiar el fondo del concepto: el mismo egreso');
 select matches(pg_temp.err($$select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo del concepto', '{"fondo":"F2"}'))$$), 'ya se usó con otros datos', '... con otro fondo ya no es el mismo envío');
-select pg_temp.adm();
-select public.guardar_concepto('LIMP', 'Servicio de limpieza', 'egreso', 'EG', 'F1', false, true);
-select pg_temp.con();
+select public.guardar_distribucion('{LIMP}', 'F1', null, pg_temp.hoy());
 -- Concepto con fondo: la pantalla que no lo conocía envía null; se rechaza para recargar, no se registra con un fondo que nadie vio.
 select matches(pg_temp.err($$select pg_temp.eg('f5', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo nulo', '{"fondo":null}'))$$), '^P0001: el fondo del concepto LIMP cambió: recarga los datos', 'fondo null con un concepto que tiene fondo: se rechaza');
 select pg_temp.eg('f6', pg_temp.d('CAJ', 'LIMP', 3, 'Sin clave fondo') - 'fondo');

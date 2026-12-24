@@ -1,5 +1,7 @@
 import type { Feriado } from "@/lib/feriados";
 import { NO_COBRA, type Cobra } from "@/lib/menu";
+import { leerTodas } from "@/lib/cobro-envio";
+import type { CambioFondo } from "@/lib/distribucion";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Usuario } from "@/lib/usuarios-nucleo";
 import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
@@ -110,6 +112,19 @@ export async function tarifas(codigo: string): Promise<Tarifa[]> {
 export async function reglas(codigo?: string): Promise<LineaRegla[]> {
   const q = (await crearCliente()).from("v_reglas").select("*");
   return ok(await (codigo ? q.eq("concepto", codigo) : q.eq("vigente", true)).order("n"));
+}
+// Lo que rige hoy y lo programado de todos los conceptos: reglas, fondos y precios. Por páginas: con muchos artículos pasa de 1000 filas.
+export async function distribucion(hoy: string): Promise<{ reglas: LineaRegla[]; cambios: CambioFondo[]; precios: Pick<Tarifa, "concepto" | "vigente_desde" | "precio">[] }> {
+  const sb = await crearCliente();
+  const rige = `vigente.eq.true,vigente_desde.gt.${hoy}`;
+  const todo = <T,>(lee: (d: number, h: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>) =>
+    leerTodas<T>(async (d, h) => ok(await lee(d, h) as { data: T[]; error: null })).then((x) => { if (!x) throw new Error("distribución: demasiadas filas"); return x; });
+  const [reglas, cambios, precios] = await Promise.all([
+    todo<LineaRegla>((d, h) => sb.from("v_reglas").select("*").or(rige).order("regla_id").order("n").range(d, h)),
+    todo<CambioFondo>((d, h) => sb.from("v_concepto_fondos").select("*").gt("vigente_desde", hoy).order("concepto").order("vigente_desde").range(d, h)),
+    todo<Pick<Tarifa, "concepto" | "vigente_desde" | "precio">>((d, h) => sb.from("v_tarifas").select("concepto,vigente_desde,precio").or(rige).order("concepto").order("vigente_desde").range(d, h)),
+  ]);
+  return { reglas, cambios, precios };
 }
 // Cuentas donde se puede registrar: imputables y activas del plan que rige hoy.
 export async function cuentasImputables(): Promise<CuentaImputable[]> {

@@ -283,6 +283,17 @@ select.input { appearance: auto; }
 .cfg-scroll { position: relative; max-width: 720px; overflow-x: auto; } /* relative: el texto oculto de una columna no ensancha la página */
 .cfg-scroll .cfg-tabla { min-width: 480px; }
 .cfg-alerta:empty { margin: 0; }
+.cfg-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.dis-tabla, .dis-tabla .cfg-tabla { max-width: 1100px; }
+.dis-tabla { max-height: 62vh; overflow-y: auto; scroll-padding-top: 44px; } /* el encabezado fijo no tapa la casilla con foco */
+.dis-tabla .cfg-tabla { min-width: 760px; }
+.dis-tabla thead th { position: sticky; top: 0; z-index: 1; }
+.dis-tabla td.imp { white-space: nowrap; }
+.dis-tabla td label { cursor: pointer; }
+.dis-tabla .dis-marca { padding: 0; width: 44px; }
+.dis-marca label { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+.dis-marca input { width: 20px; height: 20px; accent-color: var(--color-ink); }
+.dis-si td { background: var(--color-accent-weak); }
 .caja > .hint + .frm { margin-top: 12px; }
 .cfg-detalle { margin: 0; padding: 8px 12px 8px 28px; max-height: 320px; overflow-y: auto; border: 1px solid var(--color-rule); background: var(--color-sunken); font-size: var(--text-sm); }
 .cfg-detalle li + li { margin-top: 2px; }

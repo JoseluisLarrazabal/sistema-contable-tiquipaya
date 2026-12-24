@@ -124,6 +124,8 @@ export function problemaDeCuenta(c: { requiere_auxiliar: boolean; moneda: string
 
 export const cuentaDe = (r: Regla) => r.lineas.find((l) => l.cuenta_codigo)?.cuenta_codigo ?? null;
 export const repartoDe = (r: Regla): Reparto[] | null => r.lineas.find((l) => l.fondos?.length)?.fondos ?? null;
+export type ModoFondo = "ninguno" | "operacion" | "reparto";
+export const modoDeRegla = (r: Regla | undefined): ModoFondo => (!r ? "ninguno" : repartoDe(r) ? "reparto" : r.lineas.some((l) => l.con_fondo) ? "operacion" : "ninguno");
 export const centavos = (bs: number) => Math.round(bs * 100);
 export const sumaCentavos = (f: Reparto[]) => f.reduce((t, x) => t + centavos(x.importe), 0);
 

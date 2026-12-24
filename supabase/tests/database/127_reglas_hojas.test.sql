@@ -57,9 +57,11 @@ select pg_temp.adm();
 select public.guardar_regla(c, 'entrada', null, '2023-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]') from unnest(array['HOJA', 'FRSEM', 'FRCAM', 'FRANU']) c;
 -- La nivelación reparte por fondo, con un reparto distinto cuando cambió el precio (menos en 2025: ahí quedó el de Bs 70).
+select pg_temp.con(); -- el reparto lo cambia Contabilidad
 select public.guardar_regla('NIVEL', 'entrada', null, f::date, format(
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":%s},{"fondo":"FAS","importe":%s}]}]', a, b)::jsonb)
 from (values ('2023-01-01', 50, 20), ('2026-06-01', 60, 30), ('2026-12-28', 70, 30)) r (f, a, b);
+select pg_temp.adm();
 select public.fijar_uso_concepto(u, c) from (values ('hoja', 'HOJA'), ('nivelacion', 'NIVEL'), ('frecuencia_semanal', 'FRSEM'),
   ('frecuencia_camioneta', 'FRCAM'), ('frecuencia_anual', 'FRANU')) x (u, c);
 
@@ -191,8 +193,10 @@ select matches(pg_temp.err($$select public.guardar_tarifa('NIVEL', '2024-01-01',
 
 -- La contadora arregla el reparto de 2025 y lo pendiente se contabiliza.
 select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_regla('NIVEL', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":60},{"fondo":"FAS","importe":20}]}]'), public.contabilizar_pendientes(), pg_temp.flush()$$, 'reparto de 2025 corregido');
+select pg_temp.adm();
 select is(pg_temp.rep(pg_temp.op(2)), 'ADM 780.00 | FAS 260.00', '2025: 13 × (60 + 20)');
 
 -- Sin precio de esa gestión no se cobra; la contadora lo carga con fecha pasada.
@@ -209,8 +213,10 @@ select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(10), pg_temp.
 select pg_temp.adm();
 select public.guardar_centro_costo('NUE', 'NUE', '2026-12-01');
 select set_config('test.hoy', '2027-12-23', true); -- después del último cobro de la nivelación
+select pg_temp.con();
 select public.guardar_regla('NIVEL', 'entrada', null, '2027-12-23',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total","fondos":[{"fondo":"ADM","importe":70},{"fondo":"NUE","importe":30}]}]');
+select pg_temp.adm();
 select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('NIVEL', '2022-01-01', 60, false, '[{"fondo":"ADM","importe":40},{"fondo":"NOPE","importe":20}]')$$),
   '^P0001: reparto inválido', 'un fondo que no existe no entra en el reparto');
@@ -261,15 +267,19 @@ select matches(pg_temp.tar('2026-06-01', 95, 65, 30), '^P0001: hay operaciones d
 select matches(pg_temp.err($$select public.guardar_tarifa('NIVEL', '2026-06-01', 90)$$), '^P0001: hay operaciones', 'ni sin decir el reparto');
 select pg_temp.adm();
 select is(pg_temp.rep(pg_temp.op(3)), 'ADM 3120.00 | FAS 1560.00', 'lo ya asentado no cambia');
+select pg_temp.con();
 select public.guardar_regla('NIVEL', 'entrada', null, '2026-06-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":50},{"fondo":"FAS","importe":40}]}]');
+select pg_temp.adm();
 select is(pg_temp.nivelar(60, 'man1', '7101MAN', 2026), 'ADM 480.00 | FAS 240.00', 'con reparto en el precio manda el precio, aunque la regla se corrija después');
 select pg_temp.con();
 select is(pg_temp.tar('2026-06-01', 90, 55, 35), 'ok', 'la contadora vuelve a corregir');
 select is(pg_temp.nivelar(61, 'man2', '7102MAN', 2026), 'ADM 440.00 | FAS 280.00', 'y lo siguiente sale así');
 select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('NIVEL', 'entrada', null, '2024-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select pg_temp.adm();
 select is(pg_temp.nivelar(62, 'man3', '7103MAN', 2024), 'pendiente', 'la regla de 2024 no reparte: no se usa la de 2023');
 select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.op(62)),
   'precio cobrado es Bs 70.00: carga el reparto del precio del 01/01/2023 \(Conceptos y tarifas', 'con sucesor, manda a cargar el reparto de ese precio');
@@ -346,9 +356,11 @@ select pg_temp.adm();
 select is(pg_temp.pas('con-1', '2027-02-01', 'CON'), null, 'contingencia anterior a la regla de hoy: pendiente');
 select matches((select m.motivo from app.operacion_motivo m join app.operacion o on o.id = m.operacion_id where o.idempotency_key = 'con-1'),
   'precio cobrado es Bs 12.00: crea una versión de la regla', 'y el mensaje de siempre');
+select pg_temp.con();
 select public.guardar_regla('CON', 'entrada', null, '2027-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":8},{"fondo":"NUE","importe":4}]}]'),
   public.contabilizar_pendientes(), pg_temp.flush();
+select pg_temp.adm();
 select is((select pg_temp.rep(id) from app.operacion where idempotency_key = 'con-1'), 'ADM 8.00 | NUE 4.00', 'con la versión fechada sale');
 select is(pg_temp.pas('con-2', '2027-12-23', 'CON'), 'ADM 8.00 | NUE 4.00', 'y hoy manda la regla de hoy');
 select pg_temp.con();
@@ -357,8 +369,10 @@ select matches(pg_temp.tar('2027-01-01', 12, 9, 3, 'NUE', 'CON'), '^P0001: hay o
 -- Un precio con sucesor que ya lleva reparto lo sigue pidiendo aunque la regla de hoy ya no reparta.
 select pg_temp.adm();
 select set_config('test.hoy', '2027-12-25', true);
+select pg_temp.con();
 select public.guardar_regla('PAS', 'entrada', null, '2027-12-25',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select pg_temp.adm();
 select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_tarifa('PAS', '2025-01-01', 8)$$), '^P0001: la regla de PAS reparte por fondo', 'no se pierde el reparto por volver a guardar');
 select is(pg_temp.tar('2025-01-01', 8, 4, 4, 'NUE', 'PAS'), 'ok', 'y se corrige');
@@ -391,7 +405,7 @@ select public.guardar_centro_costo(c, c, '2022-01-01') from unnest(array['NA', '
 select public.guardar_concepto('NIV2', 'NIV2', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
 select pg_temp.con();
 select public.guardar_tarifa('NIV2', '2023-01-01', 90);
-select pg_temp.adm();
+select pg_temp.con();
 create function pg_temp.regla_niv2(p_f date, p jsonb) returns uuid language sql as $$
   select public.guardar_regla('NIV2', 'entrada', null, p_f, jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'),
     jsonb_strip_nulls(jsonb_build_object('lado', 'haber', 'cuenta', '41', 'importe', 'total', 'fondos', p)))) $$;
@@ -401,22 +415,22 @@ select pg_temp.regla_niv2('2027-02-01', '[{"fondo":"NA","importe":45},{"fondo":"
 select public.fijar_uso_concepto('nivelacion', 'NIV2');
 select is(pg_temp.nivelar(80, 'uni1', '7201UNI', 2024), 'NA 360.00 | NB 360.00', 'la regla de 2024 no reparte: la de hoy, que suma');
 select is(pg_temp.nivelar(81, 'uni2', '7202UNI', 2026), 'NA 480.00 | NB 240.00', 'precio vigente de 2026 con la regla corregida después: la que regía en su fecha');
-select pg_temp.adm();
+select pg_temp.con();
 select pg_temp.regla_niv2('2028-01-01', '[{"fondo":"NA","importe":10},{"fondo":"NC","importe":80}]');
 select is(pg_temp.nivelar(82, 'uni3', '7203UNI', 2024), 'NA 360.00 | NB 360.00', 'una regla programada a futuro no cambia nada');
 -- Se cierra un fondo de la regla de 2026 y la de hoy reparte entre otros.
-select pg_temp.adm();
+select pg_temp.con();
 select set_config('test.hoy', '2027-12-24', true);
 select pg_temp.regla_niv2('2027-12-24', '[{"fondo":"NA","importe":70},{"fondo":"NC","importe":20}]');
 select public.cerrar_centro_costo((select id from app.centro_costo where codigo = 'NB' and org_id = pg_temp.org()), '2027-12-23', 'fin');
 select is(pg_temp.nivelar(83, 'uni4', '7204UNI', 2026), 'NA 560.00 | NC 160.00', 'la regla de su fecha usa un fondo cerrado: la de hoy, que suma');
-select pg_temp.adm();
+select pg_temp.con();
 select set_config('test.hoy', '2027-12-25', true);
 select pg_temp.regla_niv2('2027-12-25', '[{"fondo":"NA","importe":50},{"fondo":"NC","importe":20}]');
 select is(pg_temp.nivelar(84, 'uni5', '7205UNI', 2026), 'pendiente', 'y si la de hoy tampoco suma, pendiente');
 select matches((select motivo from app.operacion_motivo where operacion_id = pg_temp.op(84)),
   'suma Bs 70.00 por unidad y el precio cobrado es Bs 90.00: crea una versión de la regla', 'con qué corregir');
-select pg_temp.adm();
+select pg_temp.con();
 select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 
 -- Importe libre: el reparto guardado de cuando tenía precio no ata el fondo.
@@ -427,7 +441,7 @@ select public.guardar_regla('LIB', 'entrada', null, '2022-01-01',
 select pg_temp.con();
 select public.guardar_tarifa('LIB', '2026-01-01', 10, false, '[{"fondo":"ADM","importe":6},{"fondo":"FAS","importe":4}]');
 select public.guardar_tarifa('LIB', '2025-01-01', 8, false, '[{"fondo":"ADM","importe":5},{"fondo":"LB","importe":3}]');
-select pg_temp.adm();
+select pg_temp.con();
 create function pg_temp.cerrar_lb() returns text language sql as $$
   select pg_temp.err(format('select public.cerrar_centro_costo(%L, ''2027-12-24'', ''fin'')', (select id from app.centro_costo where codigo = 'LB' and org_id = pg_temp.org()))) $$;
 select matches(pg_temp.cerrar_lb(), '^P0001: el fondo reparte un precio guardado \(LIB', 'con precio, ata el fondo');
@@ -444,16 +458,16 @@ select public.guardar_regla('ANU', 'entrada', null, '2022-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":6},{"fondo":"FAS","importe":4}]}]');
 select pg_temp.con();
 select public.guardar_tarifa('ANU', '2027-12-01', 10, false, '[{"fondo":"ADM","importe":6},{"fondo":"FAS","importe":4}]');
-select pg_temp.adm();
+select pg_temp.con();
 select pg_temp.pas('anu-1', '2027-12-25', 'ANU');
 create function pg_temp.anu() returns text language sql as $$ select pg_temp.tar('2027-12-01', 12, 8, 4, 'FAS', 'ANU') $$;
 select pg_temp.con();
 select matches(pg_temp.anu(), '^P0001: hay operaciones', 'con el cobro vivo, no');
-select pg_temp.adm();
+select pg_temp.con();
 select app.anular_operacion((select id from app.operacion where idempotency_key = 'anu-1'), '2027-12-25', 'prueba'), pg_temp.flush();
 select pg_temp.con();
 select is(pg_temp.anu(), 'ok', 'anulado, el precio se corrige');
-select pg_temp.adm();
+select pg_temp.con();
 select is(pg_temp.pas('anu-2', '2027-12-25', 'ANU'), 'ADM 8.00 | FAS 4.00', 'con la versión de hoy');
 select set_config('test.hoy', '2027-06-01', true);
 
@@ -528,7 +542,7 @@ select is(pg_temp.guardados('FUTU'), '2024 - | 2028 -', 'corregir no es dar suce
 select set_config('test.hoy', '2027-06-01', true);
 -- Si la regla de la fecha del precio ya suma su importe, esa sigue mandando: tener sucesor no cambia los fondos.
 select pg_temp.concepto('HIST');
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('HIST', 'entrada', null, '2024-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":45},{"fondo":"FAS","importe":25}]}]');
 select pg_temp.con();
@@ -541,7 +555,7 @@ select is(pg_temp.nivelar(87, 'suc87', '7303SUC', 2024), 'ADM 360.00 | FAS 200.0
 select pg_temp.concepto('DOS');
 select pg_temp.carga('2024-01-01', 70, 45, 25, 'FAS', 'DOS');
 select pg_temp.carga('2025-01-01', 80, 50, 30, 'FAS', 'DOS');
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('DOS', 'entrada', null, '2027-06-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":50},{"fondo":"FAS","importe":30}]},
     {"lado":"debe","cuenta":"42","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":40},{"fondo":"FAS","importe":40}]}]');
@@ -582,7 +596,7 @@ select matches(pg_temp.err($$select public.cobrar_frecuencias(pg_temp.k(25), pg_
   '^P0001: el vehículo 8001VOL es volqueta', 'ni por semana');
 select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(25), pg_temp.v('pc1'), 2026, 700)$$), '^P0001: .*camioneta', 'ni una camioneta por año');
 select is((select count(*)::int from app.kardex_cobro where vehiculo_id = pg_temp.v('vol') and tipo = 'frecuencia_anual' and semana is null and anulada_por is null and cantidad = 1), 4, 'cuatro gestiones, un pago cada una');
-select pg_temp.adm();
+select pg_temp.con();
 select is(pg_temp.canaston(2026, 'vol'), 'no_corresponde', 'la volqueta no tiene Canastón');
 select is((select f.estado || ':' || f.faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('vol'), 2026) f), 'al_dia:0', 'al día');
 select matches(pg_temp.err($$select app.anular_operacion(pg_temp.op(23), '2027-06-01', 'prueba'), pg_temp.flush()$$), '^P0001: no se puede anular', 'no se anula 2026 con 2027 pagada');
@@ -595,7 +609,7 @@ select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(27)
 select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(27), pg_temp.v('vol1'), 2026, 700), pg_temp.flush()$$, 'la paga');
 select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(28), pg_temp.v('volm'), 2026, 700)$$), '^P0001: .*revisar', 'con 30 previas no se sabe cuánto falta: se revisa, no se cobra');
 -- Una gestión que quedó completa con la regla de antes no se revisa ni se vuelve a cobrar.
-select pg_temp.adm();
+select pg_temp.con();
 select pg_temp.veh('volm2', 'hoja_ruta', '8004VOL');
 select pg_temp.con();
 select pg_temp.antes('volm2');
@@ -604,7 +618,7 @@ select pg_temp.aux();
 select lives_ok($$select public.nivelar_hojas(pg_temp.k(29), pg_temp.v('volm2'), 2026, 720), pg_temp.flush()$$, 'como hoja de ruta completa 2026 con la nivelación');
 select pg_temp.con();
 select public.guardar_vehiculo(pg_temp.v('volm2'), null, null, 'volqueta');
-select pg_temp.adm();
+select pg_temp.con();
 select is((select f.estado || ':' || f.faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('volm2'), 2026) f), 'al_dia:0', 'al pasar a volqueta, esa gestión sigue al día');
 
 -- ============================================================ feriados: fecha en que pasa el dinero a banco
@@ -637,12 +651,12 @@ select matches(pg_temp.err($$select public.borrar_feriado('2027-06-05')$$), '^42
 -- El feriado no bloquea el cobro.
 select set_config('test.hoy', '2027-06-05', true);
 select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(31), pg_temp.v('vol1'), 2027, 800), pg_temp.flush()$$, 'en feriado se cobra igual');
-select pg_temp.adm();
+select pg_temp.con();
 select is((select count(*)::int from app.audit_log where org_id = pg_temp.org() and tabla = 'feriado' and accion = 'DELETE'), 1, 'borrar un feriado queda en la bitácora');
 
 -- ============================================================ semana 52: no se nivela la gestión en curso con su 52 por vender
 select set_config('test.hoy', '2027-12-22', true);
-select pg_temp.adm();
+select pg_temp.con();
 select pg_temp.veh('s52', 'hoja_ruta', '9001SEM');
 select pg_temp.veh('r52', 'radio_movil', '9002SEM');
 select pg_temp.con();
@@ -657,7 +671,7 @@ select is((select concat_ws(' ', n ->> 'faltante', n ->> 'antes52') from (select
 select lives_ok($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('s52'), 2027, 800), pg_temp.flush()$$, 'y ahí se nivela');
 
 -- ============================================================ cambio de modalidad con la gestión cubierta para la de hoy
-select pg_temp.adm();
+select pg_temp.con();
 select pg_temp.veh('cam48', 'radio_movil', '9003CAM');
 select pg_temp.con();
 select pg_temp.antes('cam48', 2026);
@@ -665,7 +679,7 @@ select pg_temp.aux();
 select pg_temp.comprar(52, 'cam48', 48);
 select pg_temp.con();
 select public.guardar_vehiculo(pg_temp.v('cam48'), null, null, 'hoja_ruta');
-select pg_temp.adm();
+select pg_temp.con();
 select is((select f.estado || ':' || f.faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('cam48'), 2027) f), 'revisar:4',
   'radiomóvil con 48 de 52 que pasa a hoja de ruta: no está al día');
 -- Cobrar lo que falta sin anular recibos válidos: se vuelve a la modalidad anterior, se nivela y se cambia de nuevo.
@@ -677,7 +691,7 @@ select lives_ok($$select public.nivelar_hojas(pg_temp.k(71), pg_temp.v('cam48'),
   (public.cobro_vehiculo(pg_temp.v('cam48')) -> 'nivelacion' ->> 'total')::numeric), pg_temp.flush()$$, 'con la modalidad anterior se nivela');
 select pg_temp.con();
 select public.guardar_vehiculo(pg_temp.v('cam48'), null, null, 'hoja_ruta');
-select pg_temp.adm();
+select pg_temp.con();
 select is((select f.estado || ':' || f.faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('cam48'), 2027) f), 'al_dia:0',
   'y de vuelta en hoja de ruta, 2027 está al día');
 -- Perdonar: con solo pagos semanales de esa gestión se marca exenta sin anular nada.
@@ -699,7 +713,7 @@ select pg_temp.veh('vhue', 'volqueta', '9005HUE');
 select pg_temp.con();
 select pg_temp.prev('hue', 2023, 52), pg_temp.prev('hue', 2025, 40), pg_temp.prev('hue', 2026, 52);
 select pg_temp.prev('vhue', 2023, 52), pg_temp.prev('vhue', 2025, 0), pg_temp.prev('vhue', 2026, 52);
-select pg_temp.adm();
+select pg_temp.con();
 select is((select string_agg(d.gestion || ':' || d.estado, ' ' order by d.gestion) from app.hojas_debidas(pg_temp.org(), pg_temp.v('hue'), 2027) d),
   '2024:sin_datos 2025:falta', 'el hueco de 2024 se informa; antes de la primera con datos, nada');
 select pg_temp.aux();
@@ -708,7 +722,7 @@ select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(53), pg_temp.
 select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(54), pg_temp.v('vhue'), 2025, 600)$$), '^P0001: falta cargar .* la gestión 2024', 'la volqueta tampoco');
 
 -- ============================================================ anular atrás con una frecuencia anual posterior
-select pg_temp.adm();
+select pg_temp.con();
 update app.org set created_at = '2020-01-01' where id = pg_temp.org();
 select pg_temp.veh('atr', 'radio_movil', '9006ATR');
 select pg_temp.con();
@@ -719,7 +733,7 @@ select pg_temp.con();
 select public.guardar_vehiculo(pg_temp.v('atr'), null, null, 'volqueta');
 select pg_temp.aux();
 select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(56), pg_temp.v('atr'), 2028, 800), pg_temp.flush()$$, 'paga 2028 por año');
-select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$select app.anular_operacion(pg_temp.op(55), '2027-12-22', 'prueba'), pg_temp.flush()$$),
   '^P0001: no se puede anular: la gestión 2027 quedaría sin completar y ya pagó la frecuencia anual de la 2028', 'no se anulan las semanas de 2027');
 
@@ -736,7 +750,7 @@ select matches(pg_temp.err($$select public.cobrar_hojas(pg_temp.k(58), pg_temp.v
   '^P0001: el vehículo 9007VOL ya pagó toda la gestión 2027 con la frecuencia anual \(recibo FR .*primero hay que anular ese recibo', 'dice qué hay que anular');
 
 -- ============================================================ la fecha del precio solo la pone la base
-select pg_temp.adm();
+select pg_temp.con();
 create function pg_temp.fp() returns text language plpgsql as $$
 declare v_r text; v_op uuid := (select o.id from app.operacion o where o.idempotency_key = 'con-1');
 begin

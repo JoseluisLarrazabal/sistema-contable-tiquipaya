@@ -430,8 +430,10 @@ select results_eq($$select l.importe_me, l.tc from app.asiento_linea l join app.
 select is(pg_temp.saldo('IUS'), 150.00 - 8.99, 'la caja en USD baja el neto en USD');
 select is(pg_temp.cuadre(), '', 'control general tras el egreso con retenciones: cada caja = su cuenta en el mayor');
 -- Regla específica por moneda: gana a la general.
+select pg_temp.con(); -- deja de llevar el fondo: solo Contabilidad
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', 'USD', '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"43","importe":"total"}]')$$,
   'regla de HOJA solo en USD, aunque ya haya asientos en Bs');
+select pg_temp.adm();
 insert into op values ('u1', pg_temp.ro('{"idempotency_key":"k-u1","sentido":"entrada","caja":"IUS","tc":6.96,"fecha":"2025-02-14","lineas":[{"concepto":"HOJA","importe":33.33}]}'));
 select is(pg_temp.lineas(pg_temp.id('u1')), '13 D 231.98 | 43 H 231.98', 'una operación en USD usa la regla de moneda USD (43)');
 select is(pg_temp.lineas(pg_temp.id('h1')), '11 D 90.00 | 41 H 90.00', 'y la de Bs sigue con la general (41)');
@@ -710,10 +712,14 @@ select matches(pg_temp.err($$select public.guardar_regla('HOJA', 'entrada', null
 select matches(pg_temp.err($$insert into app.regla_contable (org_id, concepto_id, sentido, vigente_desde) select org_id, id, 'entrada', '2025-02-14' from app.concepto where codigo = 'HOJA'$$),
   '^P0001: la versión debe regir después del último asiento del concepto', 'ni el mismo día del último asiento (SQL directo)');
 -- Una regla usada se revisa: la versión queda intacta (reemplazada) y los cobros nuevos usan la nueva, con la misma fecha.
+select pg_temp.con();
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total"}]')$$,
   'una regla usada se revisa');
+select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', null, '2025-03-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"44","importe":"total","fondo":true}]')$$, 'versión nueva desde el 1-mar');
+select pg_temp.adm();
 select is((select count(*)::int from public.v_reglas where concepto = 'HOJA' and sentido = 'entrada' and moneda is null and vigente), 2,
   'v_reglas marca la vigente de hoy (la del 1-mar, con sus 2 líneas)');
 select is((select string_agg(distinct vigente_desde::text, ',') from public.v_reglas where concepto = 'HOJA' and sentido = 'entrada' and moneda is null and vigente), '2025-03-01', 'y es la nueva');

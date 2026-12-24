@@ -40,7 +40,7 @@ Las cuentas que restan llevan la naturaleza contraria a su clase. Ejemplo: `1240
 - **Persona:** obligatoria en las cuentas con auxiliar, como ahorros, préstamos, garantías y sueldos. En este sistema, **subcuenta y cuenta auxiliar son lo mismo**: la parte de una cuenta que pertenece a un socio, a su vehículo o a un proveedor.
 - **Dólares y tipo de cambio**, si la cuenta es en moneda extranjera.
 
-La cuenta dice qué es el movimiento; el fondo, a qué se destina. Una hoja de ruta es un solo ingreso (`4110101`) repartido en cinco fondos.
+La cuenta dice qué es el movimiento; el fondo, a qué se destina. Contabilidad decide en una sola pantalla a qué fondo va cada concepto y desde qué fecha; lo ya registrado conserva el suyo. Una hoja de ruta es un solo ingreso (`4110101`) repartido en cinco fondos.
 
 ### Cuándo se reconoce
 
