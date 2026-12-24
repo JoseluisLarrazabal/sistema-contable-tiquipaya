@@ -177,6 +177,10 @@ function Egreso({ r }: { r: ReciboImpreso }) {
       <table className="eg-doc-monto">
         <caption className="sr">Importes del comprobante</caption>
         <tbody>
+          {!!r.retenido && <>
+            <tr><th scope="row">Importe que se salda, Bs</th><td>{formatearMonto(aCentavos(r.importe))}</td></tr>
+            <tr><th scope="row">Retenido: {r.retenido_por}</th><td>−{formatearMonto(aCentavos(r.retenido))}</td></tr>
+          </>}
           <tr className="neto"><th scope="row">Importe entregado, Bs</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
         </tbody>
       </table>

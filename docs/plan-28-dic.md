@@ -35,7 +35,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | Historia | Qué | Quién |
 |---|---|---|
 | CAJ-02 · **CEO** | Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
-| OPE-06 · **CEO** | Garantías: recibir, devolver y retener una parte | Equipo técnico |
+| OPE-06 · **CEO** | **Hecha, sin unir.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
 | CTB-13 e INV-03 · **CEO** | Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
 | AHO-07, CXC-06, CXC-08, KAR-09 | Mueven dinero: diseño con visto bueno antes de programar | Anett |
 | CXC-03, CXC-04, CXP-03, SOC-01, SOC-02 | Cartera, vencimientos y ficha del socio | Anett |
@@ -143,6 +143,19 @@ Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber 
 - **Mientras tanto** el dinero figura en la caja, que es donde está. Los días entre el cierre y la nueva fecha no se cierran por separado: entran en el cierre de ese día, igual que un fin de semana.
 - **Se rechaza:** un día en que el banco no atiende, antes del cierre o a más de 30 días, un mes cerrado, un pase cuyo día ya se cerró, y si el banco ya usó ese dinero.
 - **Feriado cargado tarde:** al guardarlo avisa qué pase cae en ese día y dónde moverlo; no lo mueve solo.
+
+### Garantías de alquiler (OPE-06): cómo quedó
+
+Migración `20270201400000_garantias`, prueba 163. No hay módulo nuevo: una garantía es una deuda por pagar de Cuentas, en `2140103` (o `2140104` en dólares), que ya impide devolver más de lo recibido o dos veces.
+
+- **Recibir:** Cuentas, Nueva deuda, «Garantía o préstamo recibido». Debe caja, Haber garantías. El departamento va en la descripción y el fin del contrato en el vencimiento.
+- **Ver las abiertas:** Cuentas, Por pagar, filtro por cuenta. Dice quién, cuánto y desde cuándo. Su saldo es el del Mayor de la cuenta (lo exige la prueba).
+- **Devolver:** desde la ficha, todo o una parte.
+- **Retener:** «Retener una parte», con importe, motivo, cuenta de ingreso y fondo. Sale un solo asiento: Debe garantías 1.000, Haber caja 800, Haber ingreso 200. El comprobante muestra los tres importes y la glosa dice por qué se retuvo.
+- **Retener todo** no mueve dinero: se hace con «Condonar».
+- Los conceptos `10015` y `EG-6110601` dejan de cargarse: con la cuenta marcada, una garantía no puede entrar ni salir por otro lado.
+- **Decisión:** la cuenta del ingreso por daños se elige al retener, entre las de ingreso, y no se fija en Configuración: son pocos casos y pueden ser cuentas distintas. Anett indica cuál usar en DEC-43; se propone `4310101`.
+- **Límites:** solo se retiene en bolivianos. Lo retenido no aparece en los reportes de cobros, porque ese día no entró dinero; sí en el Diario, el Mayor y el Estado de Resultados.
 
 ## Lo que no depende del desarrollo
 

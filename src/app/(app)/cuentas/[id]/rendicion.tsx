@@ -47,7 +47,7 @@ export function Rendicion({ ficha, catalogos, usuario, puede, alCambiar }: { fic
         <form className="frm cta-cuerpo" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
           <p className="hint">{cobrar
             ? "Rendir: la persona entrega los comprobantes de lo que gastó con el dinero; el vuelto se cobra aparte, con un cobro. Condonar: se le perdona lo que se indique. No se mueve dinero."
-            : "Condonar: nos perdonan lo que se indique. No se mueve dinero."}</p>
+            : "Condonar: nos perdonan lo que se indique, o una garantía se retiene entera. No se mueve dinero."}</p>
           {cobrar && (
             <div className="field">
               <label htmlFor={id("clase")}>Qué es</label>

@@ -16,6 +16,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   const palabras = TIPOS[ficha.tipo];
   const saldo = aCentavos(Number(ficha.saldo));
   const [sinTasaUsada, setSinTasaUsada] = useState("");
+  const [abierta, setAbierta] = useState(false);
   const imp = useImprimir();
   const cajas = catalogos.cajas.filter((c) => cajaSirve(ficha.tipo, ficha.moneda, c.moneda as Moneda));
   const monedaDe = (codigo: string) => (catalogos.cajas.find((c) => c.codigo === codigo)?.moneda as Moneda | undefined) ?? null;
@@ -47,7 +48,9 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   const conTasa = ficha.moneda === "USD" && monedaCaja === "BOB";
   const importe = parsearMonto(f.importe);
   const tasa = tasaMillonesimas(f.tc_real);
-  const aplicado = conTasa && importe !== null && importe > 0 && tasa !== null ? aplicadoUsd(importe, tasa, saldo) : null;
+  const retiene = ficha.tipo === "pagar" && ficha.moneda === "BOB"; // la base lo vuelve a exigir
+  const retenido = retiene ? (parsearMonto(f.ret_importe) ?? 0) : 0;
+  const aplicado = retenido > 0 && importe !== null ? importe + retenido : conTasa && importe !== null && importe > 0 && tasa !== null ? aplicadoUsd(importe, tasa, saldo) : null;
   const faltaTasa = faltaTasaDe(monedaCaja);
   const desvio = envio.falla?.campo === "confirmar" ? desvioDe(f) : null;
   // Lo recién registrado pudo anularse desde la lista de movimientos.
@@ -56,7 +59,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   function saldarTodo() {
     if (conTasa && tasa === null) return setSinTasaUsada("Escribe primero la tasa usada.");
     setSinTasaUsada("");
-    poner({ importe: textoMonto(conTasa ? bsParaSaldar(saldo, tasa!) : saldo) });
+    poner({ importe: textoMonto(conTasa ? bsParaSaldar(saldo, tasa!) : Math.max(0, saldo - retenido)) });
   }
 
   // Sin permiso o sin saldo no se ofrece, pero un envío sin respuesta o recién registrado se sigue mostrando.
@@ -99,7 +102,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
               </div>
             )}
             <div className="field">
-              <label htmlFor={id("importe")}>Importe{monedaCaja ? ` (${simbolo(monedaCaja)})` : ""}</label>
+              <label htmlFor={id("importe")}>{retenido > 0 ? "Importe que se entrega" : "Importe"}{monedaCaja ? ` (${simbolo(monedaCaja)})` : ""}</label>
               <input id={id("importe")} className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={invalido("importe")}
                 aria-describedby={desc("importe", id("importe-h"))} onChange={(e) => poner({ importe: e.target.value })} />
               <span id={id("importe-h")} className="hint" role="status">
@@ -111,6 +114,38 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
           </div>
           {editable && monedaCaja && <p><button type="button" className="btn" onClick={saldarTodo}>Saldar todo</button></p>}
           <p className="err" role="alert">{sinTasaUsada}</p>
+          {retiene && (
+            <details className="acc cta-acc" open={abierta || !!(f.ret_importe || f.ret_cuenta || f.ret_fondo || f.ret_motivo)} onToggle={(e) => setAbierta(e.currentTarget.open)}>
+              <summary>Retener una parte</summary>
+              <div className="cta-cuerpo">
+                <p className="hint">Lo que no se devuelve, por ejemplo por daños en un departamento. Baja la deuda junto con lo entregado y queda como ingreso, en el mismo asiento.</p>
+                <div className="frm-campos">
+                  <div className="field">
+                    <label htmlFor={id("ret_importe")}>Importe retenido (Bs)</label>
+                    <input id={id("ret_importe")} className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.ret_importe} readOnly={!editable} aria-invalid={invalido("ret_importe")} aria-describedby={desc("ret_importe")} onChange={(e) => poner({ ret_importe: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={id("ret_motivo")}>Motivo</label>
+                    <input id={id("ret_motivo")} className="input" maxLength={200} autoComplete="off" value={f.ret_motivo} readOnly={!editable} aria-invalid={invalido("ret_motivo")} aria-describedby={desc("ret_motivo")} onChange={(e) => poner({ ret_motivo: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={id("ret_cuenta")}>Cuenta del ingreso</label>
+                    <select id={id("ret_cuenta")} className="input" value={f.ret_cuenta} disabled={!editable} aria-invalid={invalido("ret_cuenta")} aria-describedby={desc("ret_cuenta")} onChange={(e) => poner({ ret_cuenta: e.target.value })}>
+                      <option value="">Elige la cuenta</option>
+                      {catalogos.contrapartidas.filter((c) => c.clase === "ingreso").map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor={id("ret_fondo")}>Fondo</label>
+                    <select id={id("ret_fondo")} className="input" value={f.ret_fondo} disabled={!editable} aria-invalid={invalido("ret_fondo")} aria-describedby={desc("ret_fondo")} onChange={(e) => poner({ ret_fondo: e.target.value })}>
+                      <option value="">Elige el fondo</option>
+                      {catalogos.fondos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </details>
+          )}
           <div className="frm-campos">
             <div className="field">
               <label htmlFor={id("a_nombre_de")}>{ficha.tipo === "cobrar" ? "Recibimos de (opcional)" : "Entregado a (opcional)"}</label>

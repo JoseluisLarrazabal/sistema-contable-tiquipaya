@@ -120,6 +120,20 @@ test("pago: caja, importe y combinación de monedas", () => {
   assert.ok(validarPago(pago).ok); // el servidor no conoce la deuda: lo demás lo decide la base
 });
 
+test("devolver una garantía reteniendo una parte", () => {
+  const g: ContextoPago = { tipo: "pagar", moneda: "BOB", saldo: 100000, monedaCaja: "BOB" };
+  const e = { ...pago, importe: "800", ret_importe: "200", ret_cuenta: "4310101", ret_fondo: "FON-BC", ret_motivo: " Vidrio  roto " };
+  const v = validarPago(e, g);
+  assert.ok(v.ok);
+  assert.equal(v.aplicado, 100000);
+  assert.deepEqual(v.datos.retencion, { importe: 200, cuenta: "4310101", fondo: "FON-BC", motivo: "Vidrio roto" });
+  assert.equal(campo(validarPago({ ...e, ret_importe: "200,01" }, g)), "importe"); // más de lo recibido
+  assert.equal(campo(validarPago({ ...e, ret_importe: "" }, g)), "ret_importe"); // a medio escribir no se pierde en silencio
+  assert.equal(campo(validarPago({ ...e, ret_cuenta: "" }, g)), "ret_cuenta");
+  assert.equal(campo(validarPago({ ...e, ret_fondo: "" }, g)), "ret_fondo");
+  assert.equal(campo(validarPago({ ...e, ret_motivo: " " }, g)), "ret_motivo");
+});
+
 test("rendición: líneas con comprobante, tope en el saldo y fondo opcional", () => {
   const linea = { cuenta: "52", fondo: "ADM", importe: "80", comprobante: "Factura 1" };
   const e = { ...RENDICION_VACIA, obligacion: D, lineas: JSON.stringify([linea, { ...linea, fondo: "", importe: "20,50" }]) };
@@ -145,8 +159,11 @@ test("motivo de anulación: de 5 a 300 caracteres visibles", () => {
 });
 
 test("filtros de la URL: lo que no sirve se avisa y no se aplica", () => {
-  assert.deepEqual(leerFiltros({}), { tipo: "cobrar", persona: undefined, estado: undefined, errores: [] });
-  assert.deepEqual(leerFiltros({ tipo: "pagar", persona: P, estado: "vencida" }), { tipo: "pagar", persona: P, estado: "vencida", errores: [] });
+  assert.deepEqual(leerFiltros({}), { tipo: "cobrar", persona: undefined, estado: undefined, cuenta: undefined, errores: [] });
+  assert.equal(leerFiltros({ cuenta: "2140103" }).cuenta, "2140103");
+  assert.equal(leerFiltros({ cuenta: "x" }).errores.length, 1);
+  assert.equal(rutaCuentas({ tipo: "pagar", cuenta: "2140103" }), "/cuentas?tipo=pagar&cuenta=2140103");
+  assert.deepEqual(leerFiltros({ tipo: "pagar", persona: P, estado: "vencida" }), { tipo: "pagar", persona: P, estado: "vencida", cuenta: undefined, errores: [] });
   const mala = leerFiltros({ tipo: "x", persona: "1", estado: "toString" });
   assert.equal(mala.errores.length, 3);
   assert.equal(mala.persona, undefined);

@@ -20,7 +20,7 @@ export type Caso = "entregado" | "recibido" | "reconocida" | "compra" | "anterio
 // `clases`: qué cuentas sirven de contrapartida en los casos sin efectivo (plan, «Cómo nace una deuda»).
 export const CASOS: Record<Caso, { titulo: string; ayuda: string; tipo: Tipo | null; efectivo: boolean; clases: string[] }> = {
   entregado: { titulo: "Préstamo o anticipo entregado", ayuda: "Sale dinero de la caja. También el dinero que alguien lleva y debe rendir.", tipo: "cobrar", efectivo: true, clases: [] },
-  recibido: { titulo: "Préstamo recibido", ayuda: "Entra dinero a la caja y queda por devolver.", tipo: "pagar", efectivo: true, clases: [] },
+  recibido: { titulo: "Garantía o préstamo recibido", ayuda: "Entra dinero a la caja y queda por devolver: no es un ingreso.", tipo: "pagar", efectivo: true, clases: [] },
   reconocida: { titulo: "Deuda reconocida", ayuda: "Cuota, multa o alquiler que nos deben. No se mueve dinero.", tipo: "cobrar", efectivo: false, clases: ["ingreso"] },
   compra: { titulo: "Compra o servicio a crédito", ayuda: "Lo recibimos y todavía no se pagó. No se mueve dinero.", tipo: "pagar", efectivo: false, clases: ["gasto", "activo"] },
   anterior: { titulo: "Deuda anterior al sistema", ayuda: "Ya existía antes: se carga solo lo que falta. No se mueve dinero.", tipo: null, efectivo: false, clases: ["patrimonio"] },
@@ -200,8 +200,9 @@ export function desvioDeTasa(importe: number, usada: number, contable: number | 
 // Punto 14 del plan: misma moneda, o cobrar en Bs una deuda en dólares. Las cajas que llegan son las de ingresos.
 export const cajaSirve = (tipo: Tipo, deuda: Moneda, caja: Moneda) => caja === deuda || (tipo === "cobrar" && deuda === "USD" && caja === "BOB");
 
-export type EntradaPago = { obligacion: string; caja: string; importe: string; tc_real: string; a_nombre_de: string; glosa: string; confirmada: string };
-export const PAGO_VACIO: EntradaPago = { obligacion: "", caja: "", importe: "", tc_real: "", a_nombre_de: "", glosa: "", confirmada: "" };
+export type EntradaPago = { obligacion: string; caja: string; importe: string; tc_real: string; a_nombre_de: string; glosa: string; confirmada: string;
+  ret_importe: string; ret_cuenta: string; ret_fondo: string; ret_motivo: string }; // lo que se retiene al devolver (garantías)
+export const PAGO_VACIO: EntradaPago = { obligacion: "", caja: "", importe: "", tc_real: "", a_nombre_de: "", glosa: "", confirmada: "", ret_importe: "", ret_cuenta: "", ret_fondo: "", ret_motivo: "" };
 // Lo confirmado es esto y no otra cosa: cambiar la caja, el importe o la tasa vuelve a preguntar.
 export const firmaPago = (e: EntradaPago) => `${e.caja}|${e.importe}|${e.tc_real}`;
 // Lo que la pantalla sabe y sirve para avisar antes; el servidor no lo recibe (lo comprueba la base).
@@ -217,11 +218,23 @@ export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
   const conTasa = ctx?.moneda === "USD" && ctx.monedaCaja === "BOB";
   const tasa = e.tc_real ? tasaMillonesimas(e.tc_real) : null;
   if (e.tc_real ? tasa === null : conTasa) return mal("tc_real", "Escribe la tasa usada: Bs por dólar, como 6,96 (hasta 6 decimales).");
+  // Los otros campos sin importe también cuentan: que no se pierda una retención a medio escribir.
+  let retencion: { importe: number; cuenta: string; fondo: string; motivo: string } | null = null, retenido = 0;
+  if (s(e.ret_importe) || s(e.ret_cuenta) || s(e.ret_fondo) || s(e.ret_motivo)) {
+    const r = monto(e.ret_importe, "ret_importe", 1, MAX_IMPORTE);
+    if (!r.ok) return r;
+    if (!CUENTA.test(s(e.ret_cuenta))) return mal("ret_cuenta", "Elige la cuenta del ingreso.");
+    if (!s(e.ret_fondo) || s(e.ret_fondo).length > 50) return mal("ret_fondo", "Elige el fondo.");
+    const motivo = texto(e.ret_motivo, "ret_motivo", "Motivo", 200, true);
+    if (!motivo.ok) return motivo;
+    retenido = r.c;
+    retencion = { importe: aBs(r.c), cuenta: s(e.ret_cuenta), fondo: s(e.ret_fondo), motivo: motivo.v };
+  }
   let aplicado: number | null = null;
   if (ctx) {
-    aplicado = conTasa ? aplicadoUsd(imp.c, tasa!, ctx.saldo) : imp.c;
+    aplicado = conTasa ? aplicadoUsd(imp.c, tasa!, ctx.saldo) : imp.c + retenido;
     if (aplicado <= 0) return mal("importe", "El importe es demasiado pequeño para bajar la deuda.");
-    if (aplicado > ctx.saldo) return mal("importe", "El importe supera el saldo de la deuda.");
+    if (aplicado > ctx.saldo) return mal("importe", retenido ? "Lo que se entrega más lo retenido supera el saldo." : "El importe supera el saldo de la deuda.");
   }
   const nombre = texto(e.a_nombre_de, "a_nombre_de", "Nombre", 200);
   if (!nombre.ok) return nombre;
@@ -229,7 +242,7 @@ export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
   if (!glosa.ok) return glosa;
   return {
     ok: true, importe: imp.c, aplicado,
-    datos: { obligacion_id: e.obligacion, caja, importe: aBs(imp.c), ...(tasa !== null ? { tc_real: tasa / 1_000_000 } : {}), ...(nombre.v ? { a_nombre_de: nombre.v } : {}), ...(glosa.v ? { glosa: glosa.v } : {}) },
+    datos: { obligacion_id: e.obligacion, caja, importe: aBs(imp.c), ...(tasa !== null ? { tc_real: tasa / 1_000_000 } : {}), ...(nombre.v ? { a_nombre_de: nombre.v } : {}), ...(glosa.v ? { glosa: glosa.v } : {}), ...(retencion ? { retencion } : {}) },
   };
 }
 
@@ -282,22 +295,24 @@ export function validarMotivo(m: unknown): { ok: true; v: string } | Invalido {
 }
 
 // ---------------------------------------------------------------- filtros de /cuentas (en la URL)
-export type Filtros = { tipo: Tipo; persona?: string; estado?: string; errores: string[] };
+export type Filtros = { tipo: Tipo; persona?: string; estado?: string; cuenta?: string; errores: string[] };
 
 export function leerFiltros(q: Record<string, string | string[] | undefined>): Filtros {
   const uno = (k: string) => (typeof q[k] === "string" && q[k] !== "" ? (q[k] as string) : undefined);
-  const tipo = uno("tipo"), persona = uno("persona"), estado = uno("estado");
+  const tipo = uno("tipo"), persona = uno("persona"), estado = uno("estado"), cuenta = uno("cuenta");
   const errores: string[] = [];
   if (tipo && !esTipo(tipo)) errores.push("La pestaña pedida no existe: se muestra «Por cobrar».");
   if (persona && !UUID.test(persona)) errores.push("El filtro por persona no es válido y no se aplicó.");
   if (estado && !Object.hasOwn(ESTADOS, estado)) errores.push("El filtro por estado no es válido y no se aplicó.");
-  return { tipo: esTipo(tipo) ? tipo : "cobrar", persona: persona && UUID.test(persona) ? persona : undefined, estado: estado && Object.hasOwn(ESTADOS, estado) ? estado : undefined, errores };
+  if (cuenta && !CUENTA.test(cuenta)) errores.push("El filtro por cuenta no es válido y no se aplicó.");
+  return { tipo: esTipo(tipo) ? tipo : "cobrar", persona: persona && UUID.test(persona) ? persona : undefined, estado: estado && Object.hasOwn(ESTADOS, estado) ? estado : undefined, cuenta: cuenta && CUENTA.test(cuenta) ? cuenta : undefined, errores };
 }
 
-export function rutaCuentas(f: { tipo: Tipo; persona?: string; estado?: string }): string {
+export function rutaCuentas(f: { tipo: Tipo; persona?: string; estado?: string; cuenta?: string }): string {
   const q = new URLSearchParams({ tipo: f.tipo });
   if (f.persona) q.set("persona", f.persona);
   if (f.estado) q.set("estado", f.estado);
+  if (f.cuenta) q.set("cuenta", f.cuenta);
   return `/cuentas?${q}`;
 }
 
