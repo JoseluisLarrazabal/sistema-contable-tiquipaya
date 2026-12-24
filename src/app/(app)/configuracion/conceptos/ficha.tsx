@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
 import { escribe, ROLES, type Rol } from "@/lib/menu";
-import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, centavos, llevaRequisito, REQUISITOS, type Concepto, type Requisito } from "@/lib/conceptos";
+import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, centavos, llevaRequisito, modoDeRegla, REQUISITOS, type Concepto, type Requisito } from "@/lib/conceptos";
 import { formatearFecha } from "@/lib/buscar";
 import { formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
@@ -66,14 +66,18 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
               </select>
               <ErrorCampo name="cobro" />
             </div>
-            <div className="field">
-              <label htmlFor="fondo">Fondo habitual (opcional)</label>
-              <select id="fondo" name="fondo" className="input" defaultValue={c?.fondo ?? ""}>
-                <option value="">Ninguno</option>
-                {c?.fondo && !vigentes.some((f) => f.codigo === c.fondo) && <option value={c.fondo}>{c.fondo} (cerrado)</option>}
-                {vigentes.map((f) => <option key={f.id} value={f.codigo}>{f.codigo} · {f.nombre}</option>)}
-              </select>
-            </div>
+            {c ? (
+              <div className="field"><span className="etq-campo">Fondo habitual</span><input type="hidden" name="fondo" value={c.fondo ?? ""} />
+                <p className="cfg-codigo"><b>{c.fondo ?? "Ninguno"}</b></p><span className="hint">Se cambia en <Link href="/configuracion/fondos/distribucion">Distribución por fondo</Link>.</span></div>
+            ) : (
+              <div className="field">
+                <label htmlFor="fondo">Fondo habitual (opcional)</label>
+                <select id="fondo" name="fondo" className="input" defaultValue="">
+                  <option value="">Ninguno</option>
+                  {vigentes.map((f) => <option key={f.id} value={f.codigo}>{f.codigo} · {f.nombre}</option>)}
+                </select>
+              </div>
+            )}
             <div className="field cfg-confirma"><label><input type="checkbox" name="activo" value="si" defaultChecked={c?.activo ?? true} /> Activo (se puede cobrar)</label></div>
             <div className="field cfg-confirma"><label><input type="checkbox" name="exige_persona" value="si" defaultChecked={c?.exige_persona} /> Pedir el socio o persona en cada operación</label><ErrorCampo name="exige_persona" /></div>
             <div className="field">
@@ -153,8 +157,8 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
             )}
             {edita && <FormCuenta
               accion={guardarCuenta} concepto={c.codigo} naturaleza={c.naturaleza} cuentas={opcionesCuenta} cuentaInicial={regla ? cuentaDe(regla) : null}
-              personaInicial={!!regla?.lineas.some((l) => l.con_persona)} exigePersona={c.exige_persona} importeLibre={c.importe_libre} ocultas={ocultas} versiones={versiones} fondos={fondosOp} hoy={hoy} puedeRepartir={c.naturaleza !== "egreso" && !c.importe_libre}
-              modoInicial={rep ? "reparto" : regla?.lineas.some((l) => l.con_fondo) ? "operacion" : "ninguno"} repartoInicial={valores(rep)}
+              personaInicial={!!regla?.lineas.some((l) => l.con_persona)} exigePersona={c.exige_persona} importeLibre={c.importe_libre} ocultas={ocultas} versiones={versiones} cambiaFondo={rol === "CON" || !regla} fondos={fondosOp} hoy={hoy} puedeRepartir={c.naturaleza !== "egreso" && !c.importe_libre}
+              modoInicial={modoDeRegla(regla)} repartoInicial={valores(rep)}
               precios={precios.map((t) => ({ desde: t.vigente_desde, centavos: centavos(t.precio) }))}
             />}
           </>

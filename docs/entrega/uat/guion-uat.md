@@ -29,7 +29,7 @@ Cada persona usa su propio usuario; nunca una cuenta compartida.
 | Contadora | Precios, egresos, pagos, correcciones, arqueo y reportes |
 | Auxiliar | Venta de hojas, frecuencias y materiales; recibos |
 | Secretaria especial | Ahorros y devolución ordinaria |
-| Delegado | Venta de hojas; no edita |
+| Delegado | Solo mira; cobrar está apagado |
 | Comisión fiscalizadora | Solo lectura |
 | Superadministrador | Administración del sistema |
 

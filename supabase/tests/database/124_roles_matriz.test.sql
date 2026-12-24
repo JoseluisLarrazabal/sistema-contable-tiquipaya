@@ -13,19 +13,19 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo'),
   ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
      elegibilidad_canaston estado_configuracion
-     ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
+     asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
   ('consulta', 'ADM CON AUX VEN FIS', 'cobro_vehiculo frecuencias_pendientes ingresos_de_hoy recibos_de_grupo semanas_vehiculo ultimos_cobros'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy buscar_socios mi_contexto tipo_cambio_del_dia'),
-  ('consulta', 'ADM CON AUX SEC', 'ahorro_por_clave'),
+  ('consulta', 'ADM CON AUX SEC VEN', 'ahorro_por_clave'),
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
   ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave extracto_movs obligacion_por_clave recibos_anulables traspaso_por_clave'),
   ('consulta', 'ADM', 'errores_sistema listar_usuarios'),
   ('consulta', 'ADM CON VEN FIS', 'activo_categorias activos_fijos inventario_movimientos materiales'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
   ('cambio', 'ADM CON AUX', 'vender'),
-  ('cambio', 'ADM CON', 'anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto comprar_articulos'),
-  ('cambio', 'CON', 'crear_articulo'),
+  ('cambio', 'ADM CON', 'ajustar_existencia anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto comprar_articulos'),
+  ('cambio', 'CON', 'crear_articulo guardar_distribucion registrar_movimiento_banco'),
   ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
      cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
      dar_baja_activo dar_baja_afiliacion dar_baja_vehiculo desactivar_plan desmarcar_cuenta_deuda fijar_uso_concepto guardar_activo guardar_activo_categoria guardar_caja guardar_centro_costo guardar_concepto
@@ -33,19 +33,20 @@ insert into catalogo values
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
      registrar_vehiculo transferir_vehiculo'),
   ('cambio', 'ADM CON', 'asignar_caja'),
+  ('cambio', 'ADM', 'guardar_delegado_cobro'),
   ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
-  ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa rendir_condonar_obligacion'),
-  ('cambio', 'ADM CON', 'cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
+  ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa reclasificar_obligacion rendir_condonar_obligacion'),
+  ('cambio', 'ADM CON', 'cambiar_fecha_pase cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
      guardar_feriados borrar_feriado'),
   ('cambio', 'ADM CON AUX', 'cobrar_frecuencia_anual cobrar_frecuencias nivelar_hojas registrar_ingreso'),
   ('cambio', 'ADM CON AUX VEN', 'cobrar_hojas'),
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
   ('cambio', 'ADM CON AUX VEN', 'imprimir_hojas'), -- ídem, solo la hoja de ruta
   ('cambio', 'ADM CON', 'guardar_impresion_hoja'),
-  ('cambio', 'ADM CON', 'registrar_contingencia vincular_correccion'),
+  ('cambio', 'ADM CON', 'corregir_ahorro guardar_cuentas_traspaso_fondo guardar_minimo registrar_contingencia registrar_traspaso_fondo vincular_correccion'),
   ('consulta', 'ADM CON', 'contingencia_vehiculo contingencia_precios'),
-  ('consulta', 'ADM CON VEN FIS', 'contingencias correcciones'),
-  ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
+  ('consulta', 'ADM CON VEN FIS', 'contingencias correcciones informe_bases'),
+  ('cambio', 'ADM CON AUX SEC VEN', 'registrar_ahorro'),
   ('cambio', 'ADM CON SEC', 'registrar_devolucion_ahorro'),
   ('cambio', 'ADM CON', 'guardar_campana_ahorro'),
   ('consulta', 'ADM CON SEC VEN FIS', 'devolucion_ahorros'),
@@ -55,7 +56,8 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'asientos_manuales periodos_cierre'),
   ('cambio', 'ADM CON', 'registrar_apertura anular_apertura'),
   ('consulta', 'ADM CON', 'apertura_por_clave revisar_apertura'),
-  ('consulta', 'ADM CON', 'estados_financieros conciliacion'),
+  ('consulta', 'ADM CON', 'estados_financieros flujo_efectivo cambios_patrimonio notas_eeff conciliacion'),
+  ('cambio', 'ADM CON', 'guardar_nota_eeff quitar_nota_eeff'),
   ('consulta', 'ADM CON VEN FIS', 'deudas_hojas_propuestas'),
   ('cambio', 'CON', 'reconocer_deuda_hojas autorizar_compra_hojas retirar_autorizacion_hojas'),
   ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
@@ -216,10 +218,12 @@ select is((select count(*)::int from public.ahorros_de_hoy()), 1, 'AUX ve en «h
 select is((select count(*)::int from public.ahorro_movimientos(pg_temp.v('juan'))), 2, 'pero consulta todos los movimientos del socio');
 select lives_ok($$select public.imprimir_recibos(array[(select operacion_id from public.ahorros_de_hoy())])$$, 'AUX imprime su recibo AH');
 
--- ============================================================ VEN: vende hojas (con sus atrasadas), sin ahorro ni anulación
+-- ============================================================ VEN con la venta de hojas habilitada: con sus atrasadas, sin ahorro ni anulación
+select pg_temp.como('ADM');
+select public.guardar_delegado_cobro(true, false);
 select pg_temp.como('VEN');
 select matches(pg_temp.err($$select public.cobrar_hojas('c0000000-0000-0000-0000-000000000001', pg_temp.v('v1'), array['2027-06-14']::date[], 10, 100)$$),
-  '^42501: tu rol no está habilitado para registrar ahorro', 'VEN no mete ahorro en el cobro de hojas');
+  '^P0001: El delegado solo mira: no registra ahorro', 'VEN no mete ahorro en el cobro de hojas');
 select lives_ok($$select public.cobrar_hojas('c0000000-0000-0000-0000-000000000002', pg_temp.v('v1'), array['2027-06-07', '2027-06-14']::date[], null, 170, 1)$$,
   'VEN vende la hoja de la semana y cobra la atrasada que va en la misma venta');
 select pg_temp.flush();

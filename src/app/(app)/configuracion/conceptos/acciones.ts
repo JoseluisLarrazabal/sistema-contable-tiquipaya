@@ -3,6 +3,7 @@
 import { crearAccion } from "@/lib/accion";
 import { fechaReal, hoyIso } from "@/lib/fechas";
 import { codigo, cuenta, Invalida, texto } from "@/lib/configuracion-entrada";
+import { formatearFecha } from "@/lib/buscar";
 import { parsearMonto } from "@/lib/dinero";
 import { exigirReparto, leerReparto, NATURALEZAS, precioEn, REQUISITOS, rolesDeCobradores, SOLO_LIBRES, traducir, USOS, VENDIBLES, type Requisito } from "@/lib/conceptos";
 import { concepto, tarifas } from "../datos";
@@ -89,6 +90,25 @@ export const guardarCuenta = accion(async (f, rpc) => {
     p_fondos: modo === "reparto" ? reparto : null, p_vigente_desde: rige, p_confirmar: marca(f, "confirmo"),
   }));
   return { ok: "Cuenta guardada." };
+});
+
+export const guardarDistribucion = accionCon(async (f, rpc) => {
+  const cods = f.getAll("conceptos").filter((x): x is string => typeof x === "string");
+  if (cods.length === 0) throw new Invalida("Marca al menos un concepto.", "conceptos");
+  const modo = crudo(f, "modo");
+  const fondo = modo === "fondo" ? crudo(f, "fondo") : null;
+  if (fondo === "") throw new Invalida("Elige el fondo.", "fondo");
+  const reparto = modo === "reparto" ? leerReparto(f) : null;
+  if (reparto) exigirReparto(reparto, null);
+  if (!fondo && !reparto && modo !== "ninguno") throw new Invalida("Elige a dónde van.", "conceptos");
+  const rige = desde(f, "desde");
+  try {
+    await rpc("guardar_distribucion", { p_conceptos: cods, p_fondo: fondo, p_fondos: reparto, p_vigente_desde: rige, p_confirmar: marca(f, "confirmo") });
+  } catch (e) {
+    if (e instanceof Invalida && /ya tiene un cambio programado/.test(e.message)) throw new Invalida(e.message, "confirmo");
+    throw e;
+  }
+  return { ok: `${cods.length === 1 ? "1 concepto cambiado" : `${cods.length} conceptos cambiados`}${rige > hoyIso() ? `: rige desde el ${formatearFecha(rige)}` : ""}.` };
 });
 
 export const guardarUso = accion(async (f, rpc) => {

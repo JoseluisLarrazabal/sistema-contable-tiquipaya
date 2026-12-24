@@ -91,7 +91,7 @@ Migración `20270108200000_reglas_hojas.sql`, prueba `127_reglas_hojas`.
 - **Anular hacia atrás:** no se anulan cobros de una gestión que quedaría incompleta si ya se pagaron semanas o la frecuencia anual de una posterior.
 - **Ajuste de arqueo:** `registrar_ajuste` (ADM o CON) prepara y aprueba en un paso. Los preparados antes se registran con un botón.
 - **Fin de semana (SIS-175, contadora, 22-dic):** el banco atiende de lunes a viernes. El pase de un cierre de viernes, sábado o domingo se fecha el lunes, o el siguiente día que no sea feriado. Hasta que llega esa fecha no se ofrece otro día para cerrar (se puede cobrar), y todo entra en el cierre de la fecha del pase. El cierre de mes no pide cerrar el sábado 31: ese efectivo pasa con el cierre del lunes, ya en el mes siguiente. La columna `pase_salta_domingo` conserva el nombre y significa «fin de semana»; viene activada y se puede desactivar.
-- **Pases ya hechos:** guardar o quitar un feriado no recalcula un pase a banco ya registrado; si le cambiaría la fecha, se avisa al guardar.
+- **Pases ya hechos:** guardar o quitar un feriado no recalcula un pase a banco ya registrado; si le cambiaría la fecha, se avisa al guardar y se mueve en «Cierre del día» (CAJ-02).
 - **Feriados:** la pantalla propone los nacionales (DS 2750, traslado de domingo a lunes según DS 5483 de 2025) y el 14 de septiembre; la contadora los revisa y guarda. La migración no carga ninguno. El de un año concreto puede cambiar por decreto.
 - **Tarifario modelo:** la multa de radiomóvil quedó con el código propuesto 10051.
 

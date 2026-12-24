@@ -7,7 +7,7 @@ export type EntradaEgreso = {
   caja: string;
   concepto: string;
   importe: string;
-  fondo: string;
+  fondo: string; // el del concepto, para que la base note si cambió; no se elige
   persona: string; // id de la persona registrada, o ""
   beneficiario: string; // nombre libre; se ignora si hay persona
   glosa: string;
@@ -59,9 +59,8 @@ export function validarEgreso(e: EntradaEgreso): Validada {
   if (respaldo.length > 200) return mal("respaldo", "El respaldo admite hasta 200 caracteres.");
   if (MALOS.test(s(e.respaldo)) || !bienFormado(s(e.respaldo))) return mal("respaldo", "El respaldo contiene caracteres no permitidos.");
   const fondo = s(e.fondo).trim();
-  if (fondo.length > 20) return mal("fondo", "Elige el fondo de la lista.");
+  if (fondo.length > 20) return mal("concepto", "Vuelve a elegir el concepto.");
 
-  // «fondo» va siempre (null = sin fondo): el servidor distingue «no elegí fondo» de «esta pantalla no conoce el fondo del concepto».
   const datos: Record<string, unknown> = { caja, concepto, importe: aBs(importe), fondo: fondo || null, glosa, respaldo, ...(persona ? { persona_id: persona } : { beneficiario: ben }) };
   return { ok: true, datos, importe };
 }

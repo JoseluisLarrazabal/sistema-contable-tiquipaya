@@ -6,7 +6,7 @@
 | Historias | EF-01 (SIS-94), EF-02 (SIS-95) y la parte de EF-10 (SIS-133) que avisa de cuentas sin rubro |
 | Rama | `feat/estados-financieros`, migración `20270111200000_estados_financieros.sql`, prueba `138_estados_financieros` |
 | Decide | Dirección técnica, con potestad delegada por el CTO. Las reglas de acceso son del CEO y del lineamiento V1.1 ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
-| Fuera | Emisión y exportación (EF-32), revisión y aprobación (EF-33), flujo de efectivo, cambios en el patrimonio y notas (EF-03 a EF-05), columna comparativa, cierre anual (CTB-05) |
+| Fuera | Emisión y exportación (EF-32), revisión y aprobación (EF-33), columna comparativa, cierre anual (CTB-05) |
 
 ## Objetivo
 
@@ -73,3 +73,44 @@ Límites conocidos de los avisos:
 - En la primera gestión, si el primer asiento es posterior al 1 de enero (p. ej. el 2 de enero), el aviso de inicio del libro sale aunque no falte nada.
 - La cantidad de anulaciones de años anteriores incluye las que solo tocan cuentas del balance, aunque el texto diga que afectan el resultado.
 - Anular después de un traspaso de plan un asiento del plan viejo deja saldo en la cuenta vieja: sale como saldo al revés, igual que en Sumas y Saldos.
+
+## Flujo de efectivo, cambios en el patrimonio y notas (24-dic, EF-03, EF-04, EF-05)
+
+El CEO pide los cinco estados. Migración `20270201600000_estados_complementarios`, prueba 165. Están en la misma pantalla, con la misma marca y las mismas reglas de acceso: la contadora ve totales; QUIVO, además, cuentas.
+
+**Flujo de efectivo** (`public.flujo_efectivo`), por el método directo:
+
+- Efectivo son las cuentas de las cajas y los bancos. De cada asiento cuenta su efecto neto en ellas, así un traspaso entre cajas o a banco no aparece.
+- Lo que no movió dinero no entra: lo devengado, lo retenido de una garantía y el costo de lo vendido. Un pago con descuentos se reparte a prorrata entre las cuentas que explican el pago.
+- Los saldos de apertura son saldo inicial, no una entrada del año. Anular un cobro del mismo año resta de lo cobrado; anular uno de un año anterior es una salida de este.
+- La diferencia al cambiar bolivianos por dólares va en un renglón aparte. La de un cobro o un pago va con ese cobro o pago. No es la revaluación de los dólares guardados (FX-03).
+- Comprueba que inicio más movimientos sea igual al libro.
+
+**Clasificación por actividad: decisión técnica que debe confirmar quien firme por QUIVO.** Sale del código del plan modelo:
+
+| Actividad | Contrapartida |
+|---|---|
+| Inversión | Activo no corriente (`12`), menos los derechos por cobrar (`122`) |
+| Financiamiento | Patrimonio, capital de los préstamos recibidos (`21201`, `221`) y el ahorro de los socios |
+| Operación | Todo lo demás |
+
+El plan de la demostración no sigue esos códigos: ahí solo el ahorro y el patrimonio salen de operación.
+
+Lo que tiene que aceptar o cambiar quien firme:
+
+- **Préstamos otorgados** (`11206`, `1220103`): en operación, porque prestar a los afiliados es parte de la actividad del sindicato. Lo habitual es ponerlos en inversión.
+- **Ahorro de los socios:** en financiamiento.
+- **Intereses de préstamos, garantías e indemnizaciones:** en operación, a corto y a largo plazo.
+- **Bien comprado a crédito:** no aparece en inversión. Su pago sale en operación, porque el método mira la contrapartida del pago, que es la deuda. La pantalla lo dice.
+
+**Cambios en el patrimonio** (`public.cambios_patrimonio`): inicio, excedente o déficit, cierre, otros movimientos y final, que se compara con el patrimonio del Balance General. QUIVO lo ve también por cuenta.
+
+**Notas:** texto con título, por gestión, dirigido a un estado o a todos. Las escriben la contadora y QUIVO; se numeran solas y cada cambio queda en la bitácora. Se congelan con la emisión (EF-32), que falta.
+
+Medido en local con 50.000 asientos en el año: flujo 0,8 s; cambios en el patrimonio 0,07 s.
+
+Límite: si en 2027 se anula un saldo de apertura de 2026, corrige el saldo inicial de 2027: ya no es igual al final de 2026, y la pantalla no lo avisa.
+
+Límite: si dos personas cambian la misma nota a la vez, queda la última; el texto anterior está en la bitácora.
+
+Límite: si el plan cambia el código de la cuenta de una caja a mitad de año, el flujo no reconoce la cuenta vieja como efectivo y la pantalla dice «No cuadra».

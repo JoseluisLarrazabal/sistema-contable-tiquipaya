@@ -26,15 +26,18 @@ test("SEC ve Ahorros y el arqueo de su caja", () => {
   assert.deepEqual(nombres("SEC"), ["Ahorros", "Arqueo de mi caja"]);
 });
 
-test("VEN y FIS ven las pantallas de consulta, sin entradas vacías; FIS no tiene Cobrar", () => {
+test("VEN y FIS ven las pantallas de consulta, sin entradas vacías; VEN tiene Cobrar solo si le habilitaron las hojas", () => {
   const consulta = ["Otros ingresos", "Egresos", "Cajas y arqueo", "Ahorros", "Cuentas", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Configuración"];
-  assert.deepEqual(nombres("VEN"), ["Cobrar", ...consulta]);
+  assert.deepEqual(nombres("VEN"), consulta);
+  assert.deepEqual(menuPara("VEN", { hojas: true, ahorro: false }).map((i) => i.etiqueta), ["Cobrar", ...consulta]);
+  assert.deepEqual(menuPara("VEN", { hojas: false, ahorro: true }).map((i) => i.etiqueta), consulta);
+  assert.equal(inicio("VEN", { hojas: true, ahorro: false }), "/cobrar");
   assert.deepEqual(nombres("FIS"), consulta);
 });
 
 test("quien pide una pantalla ajena va a la primera de su menú", () => {
   assert.deepEqual((Object.keys(ROLES) as Rol[]).map((r) => [r, inicio(r)]),
-    [["AUX", "/cobrar"], ["SEC", "/ahorros"], ["VEN", "/cobrar"], ["FIS", "/ingresos"], ["CON", "/cobrar"], ["ADM", "/cobrar"]]);
+    [["AUX", "/cobrar"], ["SEC", "/ahorros"], ["VEN", "/ingresos"], ["FIS", "/ingresos"], ["CON", "/cobrar"], ["ADM", "/cobrar"]]);
 });
 
 test("solo CON y ADM cambian datos", () => {

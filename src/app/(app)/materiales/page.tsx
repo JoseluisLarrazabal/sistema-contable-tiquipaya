@@ -1,17 +1,20 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { Campo } from "@/components/campo";
+import { FormAccion } from "@/components/form-accion";
 import { AnularMovimiento } from "@/components/anular-movimiento";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
+import { guardarMinimo } from "./acciones";
 import { AnularInicial } from "./anular-inicial";
 import { exigirLectura, type Material, type Movimiento } from "./datos";
 
 export const metadata = { title: "Materiales" };
 
-const CLASES: Record<Movimiento["clase"], string> = { inicial: "Existencia inicial", compra: "Compra", venta: "Venta", anulacion: "Anulación" };
+const CLASES: Record<Movimiento["clase"], string> = { inicial: "Existencia inicial", compra: "Compra", venta: "Venta", ajuste: "Ajuste por conteo", anulacion: "Anulación" };
 const bs = (n: number | string) => formatearMonto(aCentavos(Number(n)));
 
 export default function Page({ searchParams }: PageProps<"/materiales">) {
@@ -43,6 +46,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           <div className="soc-alta">
             {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
             <Link href="/materiales/inicial" className="enlace">Existencia inicial</Link>
+            <Link href="/materiales/contar" className="enlace">Contar y ajustar</Link>
             <Link href="/materiales/comprar" className="btn btn-primary">Comprar</Link>
           </div>
         )}
@@ -56,7 +60,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
               <tr key={f.codigo}>
                 <td><Link href={`/materiales?articulo=${encodeURIComponent(f.codigo)}`} aria-current={f.codigo === codigo ? "true" : undefined}>{f.nombre}</Link>{!f.activo && <span className="tag-void">Inactivo</span>}</td>
                 <td className="num">{f.precio === null ? "Sin precio" : bs(f.precio)}</td>
-                <td className="num">{f.cantidad}</td>
+                <td className="num">{f.cantidad}{f.activo && f.minimo !== null && f.cantidad < f.minimo && <span className="tag-void">Mínimo {f.minimo}</span>}</td>
                 <td className="num">{bs(f.valor)}</td>
                 <td className="num">{f.cuenta}</td>
               </tr>
@@ -89,13 +93,22 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
                     <td className="num">
                       {actua && v.anulable_como === "recibo" && v.operacion_id && <AnularMovimiento operacion={v.operacion_id} recibo={v.referencia} />}
                       {v.anulable_como === "deuda" && v.obligacion_id && <Link href={`/cuentas/${v.obligacion_id}`}>Ver deuda</Link>}
-                      {actua && v.anulable_como === "inicial" && v.asiento_id && <AnularInicial asiento={{ id: v.asiento_id, numero: v.asiento_numero, fecha: v.fecha }} />}
+                      {actua && v.anulable_como === "inicial" && v.asiento_id && <AnularInicial ajuste={v.clase === "ajuste"} asiento={{ id: v.asiento_id, numero: v.asiento_numero, fecha: v.fecha }} />}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {actua && (
+            <details className="acc">
+              <summary>Aviso de mínimo{elegido.minimo !== null && `: ${elegido.minimo}`}</summary>
+              <FormAccion key={`${elegido.codigo}|${elegido.minimo}`} accion={guardarMinimo} boton="Guardar el mínimo">
+                <input type="hidden" name="articulo" value={elegido.codigo} />
+                <Campo id="mat-min" name="minimo" inputMode="numeric" maxLength={6} etiqueta="Avisar cuando queden menos de" defaultValue={elegido.minimo ?? ""} ayuda="Vacío: no avisa." />
+              </FormAccion>
+            </details>
+          )}
         </>
       )}
     </section>

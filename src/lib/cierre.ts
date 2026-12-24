@@ -16,10 +16,12 @@ export type EstadoCierre = {
   precierre: { id: string; fecha: string; hora: string; usuario: string | null } | null;
   fechas: string[]; sin_cerrar_desde: string | null;
   ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
-    pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean }[] } | null;
+    pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
+      id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] } | null;
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
 };
 
+// `cierre`: la fecha que llevaba el pase al cerrar el día, si después se cambió. `sugerida`: el siguiente día hábil; null si ya no se puede mover.
 export const dma = (f: string) => f.split("-").reverse().join("/");
 export const centavos = (v: number | string) => aCentavos(Number(v));
 

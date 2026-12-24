@@ -43,6 +43,8 @@ export const USOS: Record<string, Uso> = {
   ahorro: { etiqueta: "Ahorro", serie: "AH", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
   deuda_entrada: { etiqueta: "Deudas: dinero que entra (cobros y préstamos recibidos)", aplica: (c) => c.naturaleza === "cobro_cxc" && c.importe_libre, requisito: "un cobro a cuenta con importe libre" },
   deuda_salida: { etiqueta: "Deudas: dinero que sale (pagos y préstamos entregados)", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
+  banco_comision: { etiqueta: "Banco: comisión que cobra", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
+  banco_interes: { etiqueta: "Banco: interés que abona", aplica: (c) => c.naturaleza === "ingreso_libre" && c.importe_libre, requisito: "un ingreso con importe libre" },
 };
 
 // Qué requisito del Canastón paga (o registra) un concepto. La cuota y el Pro-Canastón se cobran por gestión; la multa cuenta mientras se deba.
@@ -122,6 +124,8 @@ export function problemaDeCuenta(c: { requiere_auxiliar: boolean; moneda: string
 
 export const cuentaDe = (r: Regla) => r.lineas.find((l) => l.cuenta_codigo)?.cuenta_codigo ?? null;
 export const repartoDe = (r: Regla): Reparto[] | null => r.lineas.find((l) => l.fondos?.length)?.fondos ?? null;
+export type ModoFondo = "ninguno" | "operacion" | "reparto";
+export const modoDeRegla = (r: Regla | undefined): ModoFondo => (!r ? "ninguno" : repartoDe(r) ? "reparto" : r.lineas.some((l) => l.con_fondo) ? "operacion" : "ninguno");
 export const centavos = (bs: number) => Math.round(bs * 100);
 export const sumaCentavos = (f: Reparto[]) => f.reduce((t, x) => t + centavos(x.importe), 0);
 

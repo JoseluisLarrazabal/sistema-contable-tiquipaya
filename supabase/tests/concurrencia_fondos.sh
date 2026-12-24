@@ -6,13 +6,14 @@
 #      corrección de la regla (sin uso: se reemplaza) los contabiliza con una llamada
 #  (c) revisión de una regla ya usada contra un cobro en curso, en los dos órdenes: el cobro usa una versión u otra, nunca ninguna ni las
 #      dos, y nada queda pendiente
+#  (d) CFG-02: el cambio de fondo contra el cierre de ese fondo, contra un cobro en curso, y dos cambios de los mismos conceptos en orden inverso
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ffffffff-0000-0000-0000-0000000000e1
 ADM=ffffffff-0000-0000-0000-0000000000e2
 AUX1=ffffffff-0000-0000-0000-0000000000e3
 AUX2=ffffffff-0000-0000-0000-0000000000e4
-CON=ffffffff-0000-0000-0000-0000000000e8 # solo CON guarda tarifas
+CON=ffffffff-0000-0000-0000-0000000000e8 # solo CON guarda tarifas y repartos
 P0=ffffffff-0000-0000-0000-0000000000e5
 T1=ffffffff-0000-0000-0000-0000000000e6
 vid() { printf 'ffffffff-0000-0000-0000-%012d' $((100 + $1)); }
@@ -29,6 +30,7 @@ limpiar() {
     alter table app.vehiculo_placa disable trigger historia; alter table app.titularidad disable trigger historia;
     alter table app.persona disable trigger no_borrar; alter table app.vehiculo disable trigger no_borrar;
     delete from app.asiento_linea where org_id = '$ORG'; delete from app.asiento where org_id = '$ORG';
+    alter table app.operacion_detalle disable trigger inmutable; delete from app.operacion_detalle where org_id = '$ORG'; alter table app.operacion_detalle enable always trigger inmutable;
     delete from app.operacion_motivo where org_id = '$ORG'; delete from app.operacion_retencion where org_id = '$ORG';
     delete from app.hoja_previa where org_id = '$ORG'; delete from app.kardex_hoja where org_id = '$ORG'; delete from app.operacion_linea where org_id = '$ORG'; delete from app.operacion where org_id = '$ORG';
     delete from app.titularidad where org_id = '$ORG'; delete from app.vehiculo_placa where org_id = '$ORG';
@@ -39,7 +41,7 @@ limpiar() {
     alter table app.vehiculo_placa enable always trigger historia; alter table app.titularidad enable always trigger historia;
     alter table app.persona enable always trigger no_borrar; alter table app.vehiculo enable always trigger no_borrar;
     delete from app.regla_linea where org_id = '$ORG'; delete from app.regla_contable where org_id = '$ORG';
-    delete from app.tarifa where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG'; delete from app.caja where org_id = '$ORG';
+    delete from app.tarifa where org_id = '$ORG'; delete from app.concepto_fondo where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG'; delete from app.caja where org_id = '$ORG';
     update app.plan_cuentas set vigente_desde = null, activado_por = null where org_id = '$ORG';
     delete from app.cuenta where org_id = '$ORG'; delete from app.plan_cuentas where org_id = '$ORG';
     delete from app.serie_anio where org_id = '$ORG'; delete from app.serie where org_id = '$ORG'; delete from app.centro_costo where org_id = '$ORG';
@@ -108,7 +110,7 @@ HOY=$(q -c "select app.hoy('$ORG')")
 CUR=$(q -c "select max(lunes) from app.semanas_cobrables('$ORG', '$HOY')") # la última semana ofrecida: existe aunque hoy caiga entre dos gestiones
 
 # ---------------------------------------------------------------- (a1) guardar_regla llega primero, después el cierre del mismo fondo
-sesion a1 "$(en a1 $ADM "$(REGLA FA FB)" 3)"
+sesion a1 "$(en a1 $CON "$(REGLA FA FB)" 3)"
 esperar_sleep "/* a1 */"
 sesion a2 "$(en a2 $ADM "$(cerrar FA)" 0)"
 esperar_bloqueo "/* a2 */" && ok "(a1) el cierre espera a la regla (FOR SHARE contra FOR UPDATE)" || fallo "(a1) el cierre no esperó"
@@ -120,7 +122,7 @@ comprobar "(a1) el fondo sigue abierto y la regla lo reparte" "abierto/1" "$(has
 # ---------------------------------------------------------------- (a2) el cierre llega primero, después la regla con ese fondo
 sesion a3 "$(en a3 $ADM "$(cerrar FC)" 3)"
 esperar_sleep "/* a3 */"
-sesion a4 "$(en a4 $ADM "$(REGLA FC FD)" 0)"
+sesion a4 "$(en a4 $CON "$(REGLA FC FD)" 0)"
 esperar_bloqueo "/* a4 */" && ok "(a2) la regla espera al cierre" || fallo "(a2) la regla no esperó"
 wait
 comprobar "(a2) el cierre pasa y la regla con el fondo cerrado se rechaza" "ok fail" "$(cat "$OUT/a3.res") $(cat "$OUT/a4.res")"
@@ -129,7 +131,7 @@ comprobar "(a2) el fondo quedó cerrado y ninguna regla lo reparte (la anterior 
 
 # ---------------------------------------------------------------- (b) dos cobros a la vez con la regla equivocada
 # Regla de HOJA con reparto de 100 y tarifa de 90: los dos cobros se registran y quedan pendientes.
-q -c "begin; $(jwt $ADM) select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\",\"fondos\":[{\"fondo\":\"FE\",\"importe\":60},{\"fondo\":\"FF\",\"importe\":40}]}]'); commit;" >/dev/null
+q -c "begin; $(jwt $CON) select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\",\"fondos\":[{\"fondo\":\"FE\",\"importe\":60},{\"fondo\":\"FF\",\"importe\":40}]}]'); commit;" >/dev/null
 cobro() { echo "/* $1 */ begin; set local role authenticated; $(jwt "$2") select public.cobrar_hojas('$(clave "$3")', '$(vid "$4")', array['$CUR']::date[], null, 90)::text; select pg_sleep(${5:-0}); commit;"; }
 sesion b1 "$(cobro b1 $AUX1 1 1 3)"
 esperar_sleep "/* b1 */"
@@ -141,7 +143,7 @@ cat "$OUT"/b?.err | grep -qi 'deadlock' && fallo "(b) hubo deadlock" || ok "(b) 
 comprobar "(b) tres recibos y tres pendientes, sin asientos" "3/3/0" "$(q -c "select count(*) from app.operacion where org_id='$ORG' and serie='HR'")/$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG'")/$(q -c "select count(*) from app.asiento where org_id='$ORG'")"
 comprobar "(b) todos con el motivo de la suma" "3" "$(q -c "select count(*) from app.operacion_motivo where org_id='$ORG' and motivo like 'el reparto por fondo suma Bs 100.00 por unidad y el precio cobrado es Bs 90.00%'")"
 # Una sola corrección (la regla no se usó) y una sola llamada los contabiliza.
-q -c "begin; $(jwt $ADM) select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\",\"fondos\":[{\"fondo\":\"FE\",\"importe\":50},{\"fondo\":\"FF\",\"importe\":40}]}]'); commit;" >/dev/null
+q -c "begin; $(jwt $CON) select public.guardar_regla('HOJA','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\",\"fondos\":[{\"fondo\":\"FE\",\"importe\":50},{\"fondo\":\"FF\",\"importe\":40}]}]'); commit;" >/dev/null
 comprobar "(b) una llamada a contabilizar_pendientes los resuelve" "3" "$(q -c "begin; $(jwt $ADM) select public.contabilizar_pendientes(200) ->> 'contabilizadas'; commit;" | tail -1)"
 comprobar "(b) cada fondo recibió 3 × su parte" "FE 150.00,FF 120.00" "$(q -c "select string_agg(c.codigo || ' ' || s.t, ',' order by c.codigo) from app.centro_costo c cross join lateral (select sum(l.haber) t from app.asiento_linea l where l.centro_costo_id = c.id) s where c.org_id='$ORG' and s.t is not null and c.codigo in ('FE','FF')")"
 
@@ -156,13 +158,13 @@ repfondos() { q -c "select string_agg(c.codigo || ' ' || l.haber, ',' order by c
 # (c1) el cobro llega primero (con la pausa dentro de su transacción), la revisión espera y el cobro usa la versión que había
 sesion c1 "$(cobro2 c1 $AUX1 4 4 "$CUR" 3)"
 esperar_sleep "/* c1 */"
-sesion c2 "$(en c2 $ADM "$(revisar 70 20)" 0)"
+sesion c2 "$(en c2 $CON "$(revisar 70 20)" 0)"
 esperar_bloqueo "/* c2 */" && ok "(c1) la revisión espera al cobro en curso" || fallo "(c1) la revisión no esperó"
 wait
 comprobar "(c1) cobro y revisión terminan bien" "ok ok" "$(cat "$OUT/c1.res") $(cat "$OUT/c2.res")"
 comprobar "(c1) el cobro usó la versión anterior (50/40)" "FE 50.00,FF 40.00" "$(repfondos 4)"
 # (c2) la revisión llega primero (con pausa), el cobro espera y usa la versión nueva
-sesion c3 "$(en c3 $ADM "$(revisar 55 35)" 3)"
+sesion c3 "$(en c3 $CON "$(revisar 55 35)" 3)"
 esperar_sleep "/* c3 */"
 sesion c4 "$(cobro2 c4 $AUX2 5 1 "$CUR2" 0)"
 esperar_bloqueo "/* c4 */" && ok "(c2) el cobro espera a la revisión" || fallo "(c2) el cobro no esperó"
@@ -173,6 +175,42 @@ comprobar "(c) cada asiento de hoja usa una sola versión de la regla y no queda
   select o.id o, count(distinct r.id) n from app.asiento a join app.operacion o on o.id = a.operacion_id join app.asiento_linea l on l.asiento_id = a.id
   join app.regla_linea rl on rl.id = l.regla_linea_id join app.regla_contable r on r.id = rl.regla_id where o.org_id = '$ORG' and o.serie = 'HR' group by o.id) x")"
 comprobar "(c) una versión reemplazada (la usada por los tres de (b) y c1) y una vigente; la revisión sin uso se reemplazó borrándola" "1/1" "$(q -c "select count(*) filter (where reemplazada_en is not null) || '/' || count(*) filter (where reemplazada_en is null) from app.regla_contable r join app.concepto k on k.id = r.concepto_id where r.org_id = '$ORG' and k.codigo = 'HOJA'")"
+
+# ---------------------------------------------------------------- (d) distribución por fondo (guardar_distribucion)
+q -c "begin; $(jwt $ADM) select public.configurar_serie('IN','Ingresos',0); select public.guardar_concepto(c, c, 'ingreso_libre', 'IN', 'FB', false, true, false, '{ADM,CON,AUX}') from unnest(array['UNO','DOS']) c;
+  $(jwt $CON) select public.guardar_tarifa(c, '2020-01-01', 10), public.guardar_regla_simple(c, '41', false, true, null, '2020-01-01') from unnest(array['UNO','DOS']) c; commit;" >/dev/null
+dist() { echo "select public.guardar_distribucion('{$1}', '$2', null, '$HOY');"; }
+uno() { echo "/* $1 */ begin; set local role authenticated; $(jwt $CON) select public.registrar_ingreso('$1', '{\"concepto\":\"UNO\",\"importe\":10,\"fondo\":\"$2\",\"pagador\":\"Prueba\"}', true)::text; select pg_sleep(${3:-0}); commit;"; }
+fondos_uno() { q -c "select coalesce(string_agg(f.codigo, ' ' order by o.numero), '') from app.operacion o join app.operacion_linea l on l.operacion_id = o.id join app.concepto k on k.id = l.concepto_id join app.centro_costo f on f.id = l.centro_costo_id where o.org_id = '$ORG' and k.codigo = 'UNO'"; }
+# (d1) el cambio llega primero, el cierre del fondo nuevo espera y se rechaza
+sesion d1 "$(en d1 $CON "$(dist UNO,DOS FD)" 3)"
+esperar_sleep "/* d1 */"
+sesion d2 "$(en d2 $ADM "$(cerrar FD)" 0)"
+esperar_bloqueo "/* d2 */" && ok "(d1) el cierre espera al cambio" || fallo "(d1) el cierre no esperó"
+wait
+comprobar "(d1) el cambio pasa y el cierre se rechaza" "ok fail" "$(cat "$OUT/d1.res") $(cat "$OUT/d2.res")"
+grep -q 'va a este fondo después' "$OUT/d2.err" && ok "(d1) con el motivo claro" || fallo "(d1) mensaje inesperado: $(cat "$OUT/d2.err")"
+# (d2) dos cambios de los mismos conceptos escritos en orden inverso: el segundo espera, sin deadlock, y manda el último
+sesion d3 "$(en d3 $CON "$(dist UNO,DOS FE)" 3)"
+esperar_sleep "/* d3 */"
+sesion d4 "$(en d4 $CON "$(dist DOS,UNO FF)" 0)"
+esperar_bloqueo "/* d4 */" && ok "(d2) el segundo cambio espera" || fallo "(d2) el segundo cambio no esperó"
+wait
+comprobar "(d2) los dos terminan bien y queda el último en los dos conceptos" "ok ok FF FF" "$(cat "$OUT/d3.res") $(cat "$OUT/d4.res") $(q -c "select string_agg(f.codigo, ' ') from app.concepto k join app.centro_costo f on f.id = app.fondo_de('$ORG', k.id, '$HOY') where k.org_id = '$ORG' and k.codigo in ('UNO','DOS')")"
+# (d3) un cobro en curso termina con el fondo que mostró; el cambio espera. Al revés, el cobro ve el fondo nuevo y pide recargar
+sesion d5 "$(uno d5 FF 3)"
+esperar_sleep "/* d5 */"
+sesion d6 "$(en d6 $CON "$(dist UNO FE)" 0)"
+esperar_bloqueo "/* d6 */" && ok "(d3) el cambio espera al cobro en curso" || fallo "(d3) el cambio no esperó: $(cat "$OUT/d5.err")"
+wait
+comprobar "(d3) los dos terminan bien; el cobro fue al fondo anterior" "ok ok FF" "$(cat "$OUT/d5.res") $(cat "$OUT/d6.res") $(fondos_uno)"
+sesion d7 "$(en d7 $CON "$(dist UNO FF)" 3)"
+esperar_sleep "/* d7 */"
+sesion d8 "$(uno d8 FE 0)"
+esperar_bloqueo "/* d8 */" && ok "(d3) el cobro espera al cambio" || fallo "(d3) el cobro no esperó"
+wait
+comprobar "(d3) el cobro con el fondo viejo se rechaza y no registra nada" "ok fail FF" "$(cat "$OUT/d7.res") $(cat "$OUT/d8.res") $(fondos_uno)"
+grep -q 'el fondo del concepto UNO cambió' "$OUT/d8.err" && ok "(d3) y pide recargar" || fallo "(d3) mensaje inesperado: $(cat "$OUT/d8.err")"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
 echo "OK: reparto por fondo bajo concurrencia"

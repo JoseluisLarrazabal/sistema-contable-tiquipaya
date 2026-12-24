@@ -1,7 +1,7 @@
 -- Deuda de hojas reconocida y autorización para seguir comprando (KAR-08, docs/plan-deuda-hojas.md).
 -- Gestión 2026: del 29-dic-2025 al 27-dic-2026. Hoy es el 1-jun-2027 (semana 23 de 2027).
 begin;
-select plan(115);
+select plan(118);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -61,9 +61,11 @@ select public.guardar_regla('HOJA', 'entrada', null, '2024-01-01', '[{"lado":"de
 select public.guardar_regla(c, 'entrada', null, '2024-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total"}]')
 from unnest(array['FRSEM', 'FRANU']) c;
 -- La nivelación reparte por fondo: la deuda de 2026 (Bs 80) usa el reparto que regía en 2026, no el de hoy (Bs 100).
+select pg_temp.con(); -- el reparto lo cambia Contabilidad
 select public.guardar_regla('NIVEL', 'entrada', null, f::date, format(
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":%s},{"fondo":"FAS","importe":%s}]}]', a, b)::jsonb)
 from (values ('2025-01-01', 50, 30), ('2026-12-28', 70, 30)) r (f, a, b);
+select pg_temp.adm();
 select public.guardar_regla('COBRO', 'entrada', null, '2024-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"}]');
 
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Nora Vargas', '1234567', 'natural');
@@ -126,6 +128,10 @@ select ok((select pg_temp.fila(r, 'v6') is null and pg_temp.fila(r, 'v7') is nul
   'al día y dado de baja antes de la gestión no salen; el dado de baja a mitad de gestión sí');
 select is((select (r ->> 'total')::numeric from lista), 1760 + 4160 + 640 + 2560 + 4160 + 1680 + 600.00, 'total de lo proponible');
 select matches(pg_temp.err('select public.deudas_hojas_propuestas(2027)'), '^P0001: .*todavía no termina', 'gestión no terminada');
+-- VAL-09: las semanas sin comprar no crean una deuda. Nace solo cuando Contabilidad la reconoce; si una función nueva crea deudas, tiene que entrar aquí a propósito.
+select is((select count(*)::int from app.obligacion), 0, 'VAL-09: con hojas faltantes y la lista consultada, no hay ninguna deuda');
+select is((select string_agg(p.proname, ' ' order by p.proname) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'public'::regnamespace) and p.prosrc ~* 'insert\s+into\s+app\.obligacion\s*\('),
+  'comprar_articulos crear_obligacion_efectivo crear_obligacion_sin_efectivo reclasificar_obligacion reconocer_deuda_hojas registrar_apertura', 'VAL-09: solo estas funciones crean deudas, y todas las inicia una persona');
 select pg_temp.como('e');
 select lives_ok('select public.deudas_hojas_propuestas(2026)', 'VEN consulta la lista');
 select matches(pg_temp.err($$select pg_temp.reconocer('x', 'v1', 1760)$$), '^42501', 'VEN no reconoce');
@@ -425,6 +431,10 @@ select matches(pg_temp.err($$select public.autorizar_compra_hojas(pg_temp.v('v6'
 select matches(pg_temp.err($$select public.retirar_autorizacion_hojas(pg_temp.v('v5'), 'motivo largo')$$), '^P000[12]: .*(no encontrado|no tiene una autorización)',
   'no retira autorizaciones ajenas');
 select is((select count(*)::int from app.autorizacion_hojas where anulado_at is null), (select antes from otra), 'y no cambió ninguna');
+
+reset role;
+select is((select count(*) filter (where a.glosa ~ 'semana') || ' de ' || (count(*) > 0) from app.asiento a join app.kardex_cobro c on c.operacion_id = a.operacion_id
+           where c.tipo = 'frecuencia_anual'), '0 de true', 'el pago anual no se escribe como una semana');
 
 select * from finish();
 rollback;

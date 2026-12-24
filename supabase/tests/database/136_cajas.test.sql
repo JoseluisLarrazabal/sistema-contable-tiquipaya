@@ -77,6 +77,7 @@ from app.plan_cuentas p cross join (values
   ('51', 'Gasto', 'deudora', 'gasto', true, false, 'BOB')) v (codigo, nombre, nat, clase, imp, aux, mon)
 where p.org_id = pg_temp.org();
 
+select public.guardar_delegado_cobro(true, false); -- ROL-06: de fábrica no cobra (prueba 161)
 select public.guardar_centro_costo('ADM', 'Administración', make_date(extract(year from pg_temp.hoy())::int - 1, 1, 1));
 select public.marcar_cuenta_deuda('10', 'cobrar');
 select public.marcar_cuenta_deuda('22', 'pagar');

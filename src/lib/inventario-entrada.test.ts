@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { COMPRA_VACIA, INICIAL_VACIA, leerCantidades, validarCompra, validarInicial, validarVenta, VENTA_VACIA } from "./inventario-entrada.ts";
+import { CONTEO_VACIO, validarConteo, COMPRA_VACIA, INICIAL_VACIA, leerCantidades, validarCompra, validarInicial, validarVenta, VENTA_VACIA } from "./inventario-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const V = "22222222-2222-4222-8222-222222222222";
@@ -53,4 +53,19 @@ test("existencia inicial", () => {
   assert.equal(falla(validarInicial({ ...e, cantidad: "x" })), "cantidad");
   assert.equal(falla(validarInicial({ ...e, valor: "" })), "valor");
   assert.equal(falla(validarInicial({ ...e, cuenta: "" })), "cuenta");
+});
+
+test("conteo y ajuste", () => {
+  const e = { ...CONTEO_VACIO, articulo: "PANT", contadas: "2", quedan: "3", cuenta: "64", fondo: "BC", motivo: "Rotura", respaldo: "Acta 4" };
+  assert.deepEqual(validarConteo(e), { ok: true, datos: { articulo: "PANT", contadas: 2, quedan: 3, cuenta: "64", fondo: "BC", motivo: "Rotura", respaldo: "Acta 4" } });
+  assert.equal(validarConteo({ ...e, contadas: "0" }).ok, true); // no queda ninguno
+  assert.equal(falla(validarConteo({ ...e, contadas: "3" })), "contadas");
+  assert.equal(falla(validarConteo({ ...e, contadas: "-1" })), "contadas");
+  assert.equal(falla(validarConteo({ ...e, contadas: "" })), "contadas");
+  assert.equal(falla(validarConteo({ ...e, quedan: "0" })), "valor"); // aparecieron y no hay costo de dónde sacarlo
+  assert.equal(validarConteo({ ...e, quedan: "0", valor: "30" }).ok, true);
+  assert.equal(falla(validarConteo({ ...e, cuenta: "" })), "cuenta");
+  assert.equal(falla(validarConteo({ ...e, fondo: "" })), "fondo");
+  assert.equal(falla(validarConteo({ ...e, motivo: " " })), "motivo");
+  assert.equal(falla(validarConteo({ ...e, respaldo: "" })), "respaldo");
 });

@@ -1,5 +1,5 @@
 begin;
-select plan(250);
+select plan(252);
 
 -- CXC-01/02 y CXP-01/02: cuentas por cobrar y por pagar. Base de datos (PR 1 de docs/plan-obligaciones.md).
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre.
@@ -470,7 +470,7 @@ begin
 end $$;
 grant execute on function pg_temp.apertura() to authenticated;
 select lives_ok($$select pg_temp.apertura()$$, 'un asiento de apertura mueve dos deudas');
-select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'apertura o de varias deudas no se anula', 'anular una de las dos se rechaza');
+select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'apertura no se anula por deuda', 'anular una de las dos se rechaza');
 select pg_temp.con();
 
 -- ============================================================ guardas del libro
@@ -742,6 +742,10 @@ select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'en_revision', 'anula
 select public.cambiar_estado_periodo((select id from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin), 'abierto');
 select is(pg_temp.cuadre(), '', 'caja = mayor tras la revisión');
 select is(pg_temp.cuadre_deudas(), '', 'y cada cuenta de deuda = sus deudas');
+
+-- ============================================================ CTB-12: la glosa del asiento
+select matches((select glosa from app.asiento where operacion_id = pg_temp.opid('prest')), '^Por concepto de préstamo a socia \(CX[A-Z]-[0-9]+\), según comprobante [A-Z]+-[0-9]{4}-[0-9]{6}\.$', 'el préstamo entregado dice qué es y su código');
+select matches((select glosa from app.asiento where operacion_id = pg_temp.opid('recib')), '^Por concepto de préstamo recibido \(CX[A-Z]-[0-9]+\), según recibo [A-Z]+-[0-9]{4}-[0-9]{6}\.$', 'el recibido, igual, con su recibo');
 
 select * from finish();
 rollback;

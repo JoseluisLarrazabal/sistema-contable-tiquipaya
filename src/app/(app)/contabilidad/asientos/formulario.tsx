@@ -96,7 +96,18 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
   return (
     <form className="frm cta-form" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
       <h2 className="sec">Nuevo asiento</h2>
-      <p className="hint">Para devengos, depreciación y ajustes. El dinero de cajas y bancos se mueve con recibo, egreso o traspaso; las deudas, desde Cuentas; el ahorro, desde Ahorros.</p>
+      <p className="hint">Para devengos, depreciación y ajustes. Las cuentas que llevan el detalle por caja, persona o artículo no están en la lista: se ajustan donde está ese detalle.</p>
+      <details className="acc">
+        <summary>¿No encuentras una cuenta?</summary>
+        <ul className="asi-donde">
+          <li><b>Caja:</b> recibo, egreso, <Link href="/caja/traspasos">traspaso</Link> o el <Link href="/caja/arqueo">arqueo</Link>, que asienta el faltante o el sobrante.</li>
+          <li><b>Banco:</b> comisiones, intereses y otros movimientos en <Link href="/caja/banco">Movimientos del banco</Link>.</li>
+          <li><b>Por cobrar, por pagar y garantías:</b> en <Link href="/cuentas">Cuentas</Link>, desde la ficha de la deuda: rendir, condonar, retener o pasar a otra cuenta o persona.</li>
+          <li><b>Ahorro de los socios:</b> en <Link href="/ahorros/consulta">Consulta de ahorros</Link>, desde el depósito: pasar a otro socio.</li>
+          <li><b>Inventario:</b> en Materiales, <Link href="/materiales/contar">Contar y ajustar</Link>.</li>
+          <li><b>Saldos iniciales</b> de cualquiera de ellas: <Link href="/contabilidad/apertura">Saldos de apertura</Link>.</li>
+        </ul>
+      </details>
       {!cat && <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>No se pudieron leer las cuentas. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>}
       <div className="frm-campos">
         <div className="field">

@@ -26,9 +26,9 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
   const q = leerFiltros(await searchParams);
   const supabase = await crearCliente();
   const [r, persona, marcadas] = await Promise.all([
-    supabase.rpc("lista_obligaciones", { p_filtros: { tipo: q.tipo, ...(q.persona ? { persona_id: q.persona } : {}), ...(q.estado ? { estado: q.estado } : {}) } }),
+    supabase.rpc("lista_obligaciones", { p_filtros: { tipo: q.tipo, ...(q.persona ? { persona_id: q.persona } : {}), ...(q.estado ? { estado: q.estado } : {}), ...(q.cuenta ? { cuenta: q.cuenta } : {}) } }),
     q.persona ? supabase.from("v_personas").select("nombre").eq("id", q.persona).maybeSingle() : null,
-    supabase.from("v_cuentas_deuda").select("cuenta_codigo").eq("tipo", q.tipo).limit(1),
+    supabase.from("v_cuentas_deuda").select("cuenta_codigo,nombre").eq("tipo", q.tipo).order("cuenta_codigo"),
   ]);
   const falla = r.error ?? persona?.error ?? marcadas.error;
   if (falla) {
@@ -37,7 +37,8 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
     throw new Error(falla.message);
   }
   const { filas, totales } = r.data as Lista;
-  const filtrando = !!q.persona || !!q.estado;
+  const filtrando = !!q.persona || !!q.estado || !!q.cuenta;
+  const cuentas = (marcadas.data ?? []) as { cuenta_codigo: string; nombre: string }[];
   const registra = ctx.rol === "CON";
 
   return (
@@ -45,6 +46,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
       <div className="sec-head">
         <h1 id="cta-t" className="h1-soc">Cuentas</h1>
         <span className="frm-pie">
+          {filas.some((f) => !q.persona || f.estado !== "anulada") && <a className="btn" href={rutaCuentas({ tipo: q.tipo, persona: q.persona, estado: q.estado }).replace("/cuentas", "/cuentas/excel")}>{q.persona ? "Estado de cuenta en Excel" : "Descargar en Excel"}</a>}
           <Link href="/cuentas/hojas" className="btn">Deudas de hojas</Link>
           {registra && <Link href="/cuentas/nueva" className="btn btn-primary">Nueva deuda</Link>}
         </span>
@@ -58,14 +60,22 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
       </nav>
       {q.errores.map((e) => <p key={e} className="err" role="alert"><Icono nombre="circle-alert" />{e}</p>)}
 
-      <FiltroPersona key={`${q.tipo}|${q.persona ?? ""}`} tipo={q.tipo} estado={q.estado} />
+      <FiltroPersona key={`${q.tipo}|${q.persona ?? ""}`} tipo={q.tipo} estado={q.estado} cuenta={q.cuenta} />
       {q.persona && (
         <p>Persona: <b>{(persona?.data as { nombre: string } | null)?.nombre ?? "no encontrada"}</b>{" "}
-          <Link href={rutaCuentas({ tipo: q.tipo, estado: q.estado })}>Quitar el filtro de persona</Link></p>
+          <Link href={rutaCuentas({ tipo: q.tipo, estado: q.estado, cuenta: q.cuenta })}>Quitar el filtro de persona</Link></p>
       )}
-      <form method="get" className="lib-form" aria-label="Filtro por estado" key={`${q.tipo}|${q.estado ?? ""}|${q.persona ?? ""}`}>
+      <form method="get" className="lib-form" aria-label="Filtro por cuenta y estado" key={`${q.tipo}|${q.estado ?? ""}|${q.cuenta ?? ""}|${q.persona ?? ""}`}>
         <input type="hidden" name="tipo" value={q.tipo} />
         {q.persona && <input type="hidden" name="persona" value={q.persona} />}
+        {cuentas.length > 1 && (
+          <div className="field"><label htmlFor="cta-cuenta">Cuenta</label>
+            <select id="cta-cuenta" name="cuenta" className="input" defaultValue={q.cuenta ?? ""}>
+              <option value="">Todas</option>
+              {cuentas.map((c) => <option key={c.cuenta_codigo} value={c.cuenta_codigo}>{c.nombre}</option>)}
+            </select>
+          </div>
+        )}
         <div className="field"><label htmlFor="cta-estado">Estado</label>
           <select id="cta-estado" name="estado" className="input" defaultValue={q.estado ?? ""}>
             <option value="">Todos</option>
@@ -94,7 +104,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
           ) : (
             <>
               <p>Todavía no hay deudas {TIPOS[q.tipo].titulo.toLowerCase()}.</p>
-              {(marcadas.data ?? []).length === 0 ? (
+              {cuentas.length === 0 ? (
                 <p className="hint">Antes hay que elegir en qué cuentas del plan quedan: <Link href="/configuracion/deudas">Configurar las cuentas de deudas</Link>.</p>
               ) : registra ? (
                 <p><Link href="/cuentas/nueva">Registrar la primera deuda</Link></p>
@@ -108,7 +118,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         <div className="recent" role="region" aria-label={`Deudas ${TIPOS[q.tipo].titulo.toLowerCase()}`} tabIndex={0}>
           <table className="tbl cta-tabla">
             <thead>
-              <tr><th scope="col">Código</th><th scope="col">Persona</th><th scope="col" className="col-rec">Descripción</th><th scope="col" className="col-rec">Vence</th><th scope="col" className="num col-rec">Importe</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr>
+              <tr><th scope="col">Código</th><th scope="col">Persona</th><th scope="col" className="col-rec">Descripción</th><th scope="col" className="col-rec">Desde</th><th scope="col" className="col-rec">Vence</th><th scope="col" className="num col-rec">Importe</th><th scope="col" className="num">Saldo</th><th scope="col">Estado</th></tr>
             </thead>
             <tbody>
               {filas.map((f) => (
@@ -116,6 +126,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
                   <td className="cta-mono"><Link href={`/cuentas/${f.id}`}>{f.codigo}</Link></td>
                   <td className="cut"><Link href={`/cuentas/${f.id}`} title={f.persona}>{f.persona}</Link></td>
                   <td className="cut col-rec" title={f.descripcion}>{f.descripcion}</td>
+                  <td className="cta-mono col-rec">{formatearFecha(f.fecha)}</td>
                   <td className="cta-mono col-rec">{f.vence ? formatearFecha(f.vence) : "—"}</td>
                   <td className="num col-rec">{monto(f.importe, f.moneda)}</td>
                   <td className="num">{monto(f.saldo, f.moneda)}</td>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { atajosLibro, avisosDescuadre, lineasFiltro, mensajeLibro, MENSAJE_PERIODO_GRANDE, notaNiveles, textoAnuladas, type Mayor, contrarioMayor, igual, leerEntrada, rutaDiarioDia, rutaExcel, rutaLibro, rutaMayor, textoPendientes, tipoAsiento, type Diario, type Sumas } from "./libros.ts";
+import { atajosLibro, avisosDescuadre, clavePeriodo, contrarioMayor, igual, ladoSaldo, leerEntrada, lineasFiltro, MENSAJE_PERIODO_GRANDE, mensajeLibro, notaNiveles, numeroAsiento, periodosGestion, rutaExcel, rutaLibro, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Diario, type Mayor, type Sumas } from "./libros.ts";
 
 const HOY = "2026-12-20";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -13,9 +13,9 @@ test("sin fechas el libro abre en el mes en curso; el libro por defecto es el Di
   assert.equal(leerEntrada({ l: "otro" }, HOY).libro, "diario");
 });
 
-test("con fechas se validan con el tope de cada libro: 31 días el Diario, 366 el Mayor y Sumas", () => {
-  assert.equal(leerEntrada({ l: "diario", desde: "2026-11-19", hasta: HOY }, HOY).periodo.ok, false);
-  assert.equal(leerEntrada({ l: "diario", desde: "2026-11-20", hasta: HOY }, HOY).periodo.ok, true);
+test("con fechas se validan con el mismo tope en los tres libros: 366 días, una gestión completa", () => {
+  assert.equal(leerEntrada({ l: "diario", desde: "2025-12-19", hasta: HOY }, HOY).periodo.ok, false);
+  assert.equal(leerEntrada({ l: "diario", desde: "2026-01-01", hasta: HOY }, HOY).periodo.ok, true);
   assert.equal(leerEntrada({ l: "mayor", desde: "2025-12-20", hasta: HOY }, HOY).periodo.ok, true);
   assert.equal(leerEntrada({ l: "sumas", desde: "2025-12-19", hasta: HOY }, HOY).periodo.ok, false);
   assert.equal(leerEntrada({ desde: "2026-12-21" }, HOY).periodo.ok, false); // futuro
@@ -43,10 +43,9 @@ test("el nivel va de 1 a 5; sin él, 5", () => {
   }
 });
 
-test("enlaces entre libros: Sumas abre el Mayor con el mismo periodo y fondo; el Mayor abre el Diario de ese día", () => {
+test("enlaces entre libros: Sumas abre el Mayor con el mismo periodo y fondo", () => {
   assert.equal(rutaMayor(ID, "2026-12-01", HOY, ID), `/contabilidad?l=mayor&desde=2026-12-01&hasta=${HOY}&cuenta=${ID}&fondo=${ID}`);
   assert.equal(rutaMayor(ID, "2026-12-01", HOY), `/contabilidad?l=mayor&desde=2026-12-01&hasta=${HOY}&cuenta=${ID}`);
-  assert.equal(rutaDiarioDia("2026-12-05"), "/contabilidad?l=diario&desde=2026-12-05&hasta=2026-12-05");
   assert.equal(rutaLibro("diario"), "/contabilidad?l=diario");
   assert.equal(rutaLibro("sumas", { nivel: 3 }), "/contabilidad?l=sumas&nivel=3");
   assert.equal(rutaLibro("sumas", { nivel: 5 }), "/contabilidad?l=sumas");
@@ -54,12 +53,40 @@ test("enlaces entre libros: Sumas abre el Mayor con el mismo periodo y fondo; el
   assert.equal(rutaExcel("diario", { desde: "2026-12-01", hasta: HOY }), `/contabilidad/excel?l=diario&desde=2026-12-01&hasta=${HOY}`);
 });
 
-test("atajos: el Diario no ofrece «Este año» (31 días); Mayor y Sumas sí", () => {
-  assert.deepEqual(atajosLibro("diario", HOY).map((a) => a.etiqueta), ["Hoy", "Ayer", "Este mes"]);
-  const a = atajosLibro("sumas", "2027-01-01");
-  assert.deepEqual(a.map((x) => x.etiqueta), ["Hoy", "Ayer", "Este mes", "Este año"]);
+test("atajos: los mismos en los tres libros, hasta la gestión en curso", () => {
+  const a = atajosLibro("2027-01-01");
+  assert.deepEqual(a.map((x) => x.etiqueta), ["Hoy", "Ayer", "Este mes", "Toda la gestión"]);
   assert.equal(a[1].desde, "2026-12-31");
   assert.deepEqual([a[3].desde, a[3].hasta], ["2027-01-01", "2027-01-01"]);
+});
+
+test("gestión y periodo: gestión completa, trimestres y meses; lo que no llegó no se ofrece y lo que corre termina hoy", () => {
+  const p = periodosGestion(2026, HOY);
+  assert.equal(p.length, 17);
+  assert.deepEqual(p[0], { clave: "todo", etiqueta: "Toda la gestión", desde: "2026-01-01", hasta: HOY });
+  assert.deepEqual([p[1].desde, p[1].hasta, p[4].desde, p[4].hasta], ["2026-01-01", "2026-03-31", "2026-10-01", HOY]);
+  assert.deepEqual([p[6].etiqueta, p[6].hasta], ["Febrero", "2026-02-28"]);
+  assert.equal(periodosGestion(2028, "2028-12-31")[6].hasta, "2028-02-29", "año bisiesto");
+  assert.deepEqual(periodosGestion(2027, "2027-04-05").map((x) => x.clave), ["todo", "t1", "t2", "m1", "m2", "m3", "m4"]);
+  assert.deepEqual(periodosGestion(2027, HOY), []);
+  assert.equal(clavePeriodo("2026-01-01", HOY, HOY), "todo");
+  assert.equal(clavePeriodo("2026-04-01", "2026-06-30", HOY), "t2");
+  assert.equal(clavePeriodo("2026-12-01", HOY, HOY), "m12");
+  assert.equal(clavePeriodo("2026-12-02", HOY, HOY), "fechas");
+  assert.equal(clavePeriodo("2025-07-01", "2026-06-30", HOY), "fechas");
+  for (const mala of ["hola", "", "0002-01-01"]) assert.equal(clavePeriodo(mala, HOY, HOY), "fechas", mala); // no lanza y sigue ofreciendo la gestión de hoy
+  assert.equal(textoGestion("2026-01-01", HOY), "Gestión contable 2026");
+  assert.equal(textoGestion("2026-07-01", "2027-06-30"), "Gestiones contables 2026 y 2027");
+});
+
+test("número de asiento con seis cifras, también el de otro año", () => {
+  assert.equal(numeroAsiento(7), "000007");
+  assert.equal(numeroAsiento("12 de 2026"), "000012 de 2026");
+  assert.equal(numeroAsiento(1234567), "1234567");
+});
+
+test("saldo deudor o acreedor según la naturaleza de la cuenta", () => {
+  assert.deepEqual([ladoSaldo(5, "deudora"), ladoSaldo(-5, "deudora"), ladoSaldo(5, "acreedora"), ladoSaldo(-5, "acreedora"), ladoSaldo(0, "deudora")], ["D", "A", "A", "D", ""]);
 });
 
 test("importes: comparan centavos enteros y un saldo negativo es contrario a la naturaleza", () => {
@@ -103,9 +130,20 @@ test("cada libro valida solo los parámetros que usa", () => {
   assert.deepEqual(leerEntrada({ l: "diario", nivel: "x" }, HOY).errores, []);
   assert.equal(leerEntrada({ l: "sumas", nivel: "9" }, HOY).errores.length, 1);
   assert.equal(leerEntrada({ l: "sumas", cuenta: "zzz" }, HOY).errores.length, 0);
-  assert.equal(leerEntrada({ l: "mayor", detalle: "1" }, HOY).detalle, false);
-  assert.equal(leerEntrada({ l: "diario", detalle: "1" }, HOY).detalle, true);
-  assert.equal(leerEntrada({ l: "diario" }, HOY).detalle, false);
+  const m = leerEntrada({ l: "mayor", agrupar: "1", ocultar: "1", tipo: "ingreso", buscar: "x", pagina: "3", todo: "1", persona: ID, vehiculo: ID }, HOY);
+  assert.deepEqual([m.agrupar, m.ocultar, m.tipo, m.buscar, m.pagina, m.todo, m.persona, m.vehiculo], [false, false, undefined, undefined, 1, false, ID, ID]);
+});
+
+test("Diario: tipo, origen, sin fondo, búsqueda, vista y página salen de la dirección y vuelven a ella", () => {
+  const q = { l: "diario", fondo: "sin", tipo: "ingreso", origen: "manual", buscar: " cuota ", agrupar: "1", ocultar: "1", pagina: "3", todo: "1", persona: ID };
+  const e = leerEntrada(q, HOY);
+  assert.deepEqual([e.sinFondo, e.fondo, e.tipo, e.origen, e.buscar, e.agrupar, e.ocultar, e.pagina, e.todo, e.persona], [true, undefined, "ingreso", "manual", "cuota", true, true, 3, true, undefined]);
+  assert.deepEqual(e.errores, []);
+  assert.equal(rutaLibro("diario", e), "/contabilidad?l=diario&fondo=sin&tipo=ingreso&origen=manual&buscar=cuota&agrupar=1&ocultar=1&pagina=3&todo=1");
+  assert.equal(rutaLibro("mayor", { ...e, persona: ID }), `/contabilidad?l=mayor&persona=${ID}`);
+  assert.equal(leerEntrada({ tipo: "toString", origen: "otro" }, HOY).errores.length, 2);
+  for (const p of ["0", "-1", "1.5", "x", "1e9"]) assert.equal(leerEntrada({ pagina: p }, HOY).pagina, 1, p);
+  assert.equal(leerEntrada({ buscar: "a".repeat(200) }, HOY).buscar!.length, 80);
 });
 
 test("con una fecha inválida se conserva lo escrito para el formulario", () => {
@@ -114,13 +152,11 @@ test("con una fecha inválida se conserva lo escrito para el formulario", () => 
   assert.deepEqual(e.crudo, { desde: "31/02/2026", hasta: "2026-12-01" });
 });
 
-test("al pasar a un libro con tope menor no se arrastra un periodo que no cabe", () => {
+test("al pasar de un libro a otro se conserva el periodo y solo los filtros que el otro usa", () => {
   const año = { desde: "2026-01-01", hasta: "2026-12-01", cuenta: ID, fondo: ID, nivel: 3 };
-  assert.equal(rutaLibro("diario", año), `/contabilidad?l=diario&cuenta=${ID}&fondo=${ID}`);
+  assert.equal(rutaLibro("diario", año), `/contabilidad?l=diario&desde=2026-01-01&hasta=2026-12-01&cuenta=${ID}&fondo=${ID}`);
   assert.equal(rutaLibro("mayor", año), `/contabilidad?l=mayor&desde=2026-01-01&hasta=2026-12-01&cuenta=${ID}&fondo=${ID}`);
   assert.equal(rutaLibro("sumas", año), `/contabilidad?l=sumas&desde=2026-01-01&hasta=2026-12-01&fondo=${ID}&nivel=3`);
-  assert.equal(rutaLibro("diario", { desde: "2026-11-01", hasta: "2026-11-30", detalle: true }), "/contabilidad?l=diario&desde=2026-11-01&hasta=2026-11-30&detalle=1");
-  assert.equal(rutaLibro("mayor", { detalle: true }), "/contabilidad?l=mayor");
 });
 
 test("recibos anulados antes de contabilizarse: una nota, en singular y plural", () => {
@@ -142,10 +178,13 @@ test("un corte por tiempo de la base (57014) es un periodo demasiado grande; lo 
 test("las líneas bajo el título dicen lo mismo en pantalla, papel y Excel: cuenta, fondo y cómo se juntan las líneas", () => {
   const ref = { id: ID, codigo: "F1", nombre: "Fondo uno" };
   const dia = { ...diario(1, 1), fondo: ref, detalle: true, coincidentes: { debe: 0, haber: 0 } };
-  assert.deepEqual(lineasFiltro("diario", dia), ["Fondo: F1 · Fondo uno", "Los asientos salen enteros; las líneas que cumplen el filtro van marcadas.", "Cada línea del asiento va por separado."]);
-  assert.match(lineasFiltro("diario", diario(1, 1))[0], /^Las líneas iguales de un asiento van juntas/);
-  const may = { cuenta: { codigo: "41", nombre: "Ingresos", naturaleza: "acreedora", plan: "v0" }, fondo: ref } as Mayor;
-  assert.equal(lineasFiltro("mayor", may)[0], "Cuenta: 41 · Ingresos (acreedora, plan v0)");
-  assert.equal(lineasFiltro("mayor", may)[1], "Fondo: F1 · Fondo uno. Solo cuentan las líneas de ese fondo.");
+  const parcial = "No es el libro completo: solo los asientos que cumplen el filtro, cada uno entero.";
+  assert.deepEqual(lineasFiltro("diario", dia), ["Fondo: F1 · Fondo uno", parcial]);
+  assert.deepEqual(lineasFiltro("diario", { ...diario(1, 1), detalle: true }), [], "sin filtros no hay nada que aclarar");
+  assert.deepEqual(lineasFiltro("diario", { ...diario(1, 1), detalle: true }, { tipo: "ingreso", origen: "manual", sinFondo: true, buscar: "cuota" }),
+    ["Solo asientos sin fondo", "Tipo: Ingreso", "Solo asientos manuales", "Búsqueda: «cuota»", parcial]);
+  assert.match(lineasFiltro("diario", diario(1, 1))[0], /^Fondos agrupados/);
+  const may = { cuenta: { codigo: "41", nombre: "Ingresos", naturaleza: "acreedora", plan: "v0" }, fondo: ref, persona: { id: ID, nombre: "Ana" }, vehiculo: { id: ID, placa: "1234ABC" } } as Mayor;
+  assert.deepEqual(lineasFiltro("mayor", may), ["Persona: Ana. Solo cuentan sus movimientos.", "Vehículo: placa 1234ABC. Solo cuentan sus movimientos.", "Fondo: F1 · Fondo uno. Solo cuentan las líneas de ese fondo."]);
   assert.deepEqual(lineasFiltro("sumas", { ...sumas(false), fondo: ref }), ["Fondo: F1 · Fondo uno. Solo cuentan las líneas de ese fondo.", "Hasta el nivel 5: un nivel superior suma sus cuentas hijas."]);
 });

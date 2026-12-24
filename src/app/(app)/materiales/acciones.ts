@@ -2,7 +2,7 @@
 
 import { crearAccion } from "@/lib/accion";
 import { parsearMonto } from "@/lib/dinero";
-import { validarCompra, validarInicial, type EntradaCompra, type EntradaInicial } from "@/lib/inventario-entrada";
+import { validarCompra, validarConteo, validarInicial, type EntradaCompra, type EntradaConteo, type EntradaInicial } from "@/lib/inventario-entrada";
 import { consultarInventario, enviarInventario, type ConsultaInventario, type RespuestaInventario } from "@/lib/inventario-rpc";
 import { fallaDeRpc } from "@/lib/envio-servidor";
 import { validarMotivo } from "@/lib/obligaciones-entrada";
@@ -23,7 +23,24 @@ export async function consultarInicial(clave: string): Promise<ConsultaInventari
   return consultarInventario("inicial", clave);
 }
 
-// Solo sin movimientos posteriores: lo decide la base.
+export async function registrarConteo(clave: string, entrada: EntradaConteo): Promise<RespuestaInventario> {
+  return enviarInventario("ajustar_existencia", clave, validarConteo(entrada));
+}
+export async function consultarConteo(clave: string): Promise<ConsultaInventario> {
+  return consultarInventario("ajuste", clave);
+}
+
+const minimo = crearAccion("materiales", "/materiales", "CON", "ADM")(async (f, rpc) => {
+  const t = String(f.get("minimo") ?? "").trim();
+  if (t && !/^[1-9]\d{0,5}$/.test(t)) throw new Invalida("Escribe un número entero desde 1, o déjalo vacío para no avisar.", "minimo");
+  await rpc("guardar_minimo", { p_articulo: String(f.get("articulo") ?? ""), p_minimo: t ? Number(t) : null });
+  return { ok: t ? "Mínimo guardado." : "Sin aviso de mínimo." };
+});
+export async function guardarMinimo(f: FormData) {
+  return minimo(f);
+}
+
+// Existencia inicial o ajuste. Solo sin movimientos posteriores: lo decide la base.
 export async function anularInicial(asiento: string, motivo: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await obtenerContexto();
   if (ctx.tipo !== "ok" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return { ok: false, error: "Tu sesión terminó o tu cuenta ya no tiene acceso." };

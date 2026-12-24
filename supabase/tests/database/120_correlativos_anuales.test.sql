@@ -90,7 +90,7 @@ insert into k select 'x1', app.anular_operacion(pg_temp.id('d1'), pg_temp.hoy(),
 select is(pg_temp.num('x1'), 2::bigint, 'la anulación lleva número de Y, el año de SU fecha');
 select is(pg_temp.num('d1'), 1::bigint, 'el original conserva el suyo');
 select is((select glosa from app.asiento where operacion_id = pg_temp.id('x1')),
-  'Anulación de HR-1 (' || (pg_temp.y() - 1) || '): error', 'la glosa dice de qué año es el recibo anulado');
+  'Anulación de HR-' || (pg_temp.y() - 1) || '-000001: error', 'la glosa dice de qué año es el recibo anulado');
 select is((select anula from public.movimientos_caja((select id from app.caja where codigo = 'ING' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001')) where operacion_id = pg_temp.id('x1')),
   'HR 000001 (' || (pg_temp.y() - 1) || ')', 'movimientos de caja: «anula» con año');
 select is(jsonb_path_query_first(public.libro_diario(pg_temp.hoy(), pg_temp.hoy()), '$.asientos[*].revierte ? (@ != null)') #>> '{}',
@@ -229,6 +229,7 @@ select throws_ok($$select public.anular_recibos(array[pg_temp.id('d4')], 'error'
 select is_empty($$select f::regprocedure::text from unnest(array['public.cobro_vehiculo', 'app.kardex_hoja_registrar',
     'public.reporte_caja', 'public.movimientos_caja', 'app.filas_ingresos', 'public.anular_recibos']::regproc[]) f
   where pg_get_functiondef(f) !~ 'app\.recibo_ref\('$$, 'quien cita un recibo de otro año sigue usando recibo_ref');
+
 
 select * from finish();
 rollback;

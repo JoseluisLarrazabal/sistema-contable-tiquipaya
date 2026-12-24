@@ -1,5 +1,5 @@
 begin;
-select plan(67);
+select plan(68);
 
 -- ============================================================ fixture: A vacía (solo un ADM); B con un AUX y la configuración completa
 insert into auth.users (id, email) values
@@ -210,10 +210,19 @@ set local role authenticated;
 
 -- (b) fondo: el fondo por defecto de los conceptos de uso debe estar vigente hoy
 select pg_temp.admb();
-select public.guardar_concepto('HOJA', 'Hoja', 'ingreso_restringido', 'HR', 'F1', false, true, false, '{ADM,CON,AUX}');
-select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', 'F1', true, true, true, '{ADM,CON}');
+reset role;
+update app.concepto set centro_costo_id = (select id from app.centro_costo f where f.org_id = concepto.org_id and f.codigo = 'F1')
+where org_id = 'bbbbbbbb-0000-0000-0000-000000000001' and codigo in ('HOJA', 'AHORRO');
+set local role authenticated;
 select is((pg_temp.ok('uso_hoja'), pg_temp.ok('uso_ahorro')), (true, true), 'con el fondo vigente, los dos usos están listos');
-select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F1'), pg_temp.hoy() - 1, 'prueba');
+select throws_like($$select public.cerrar_centro_costo((select id from public.v_centros_costo where codigo = 'F1'), pg_temp.hoy() - 1, 'prueba')$$,
+  'el concepto AHORRO va a este fondo después del %', 'un fondo que usa un concepto activo no se cierra');
+-- Un cierre anterior a esa regla: se simula sin el control.
+reset role;
+alter table app.centro_costo disable trigger user;
+update app.centro_costo set vigente_hasta = pg_temp.hoy() - 1 where org_id = 'bbbbbbbb-0000-0000-0000-000000000001' and codigo = 'F1';
+alter table app.centro_costo enable trigger user;
+set local role authenticated;
 select is((pg_temp.ok('uso_hoja'), pg_temp.ok('uso_ahorro')), (false, false), 'fondo por defecto cerrado ayer: ningún uso está listo');
 select matches(pg_temp.det('uso_hoja'), 'fondo por defecto F1 no está vigente hoy', 'el detalle nombra el fondo');
 

@@ -36,7 +36,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
         <h1 id="titulo">{p.nombre}</h1>
         <span className={`etq${p.es_socio ? " etq-ok" : ""}`}>{p.es_socio ? "Socio" : "No es socio"}</span>
       </header>
-      <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}</p>
+      <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
 
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
 

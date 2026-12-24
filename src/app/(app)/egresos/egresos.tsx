@@ -17,7 +17,7 @@ import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } fro
 import { consultarEgreso, leerEgresos, registrarEgreso, type Egreso } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
-export type Caja = { codigo: string; nombre: string; saldo: number };
+export type Caja = { codigo: string; nombre: string; saldo: number; banco: boolean };
 export type Concepto = { codigo: string; nombre: string; fondo: string | null };
 export type Fondo = { codigo: string; nombre: string };
 export type Fila = { operacion_id: string; serie: string; numero: number; beneficiario: string | null; concepto: string; total: number | string; anulado: boolean; created_at: string; moneda: "BOB" | "USD" };
@@ -64,20 +64,16 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   const v = validarEgreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(f.importe);
   const falta = importe !== null && importe > saldo;
-  // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
-  const fondoConcepto = conceptos.find((c) => c.codigo === f.concepto)?.fondo ?? null;
-  const fondoVigente = fondoConcepto !== null && fondos.some((x) => x.codigo === fondoConcepto);
+  // El fondo no se elige: es el del concepto (contadora, 24-dic). Viaja el que se ve, para que la base rechace si cambió mientras tanto.
+  const fondoDe = (codigo: string) => conceptos.find((c) => c.codigo === codigo)?.fondo ?? null;
+  const fondo = fondoDe(f.concepto);
+  const fondoCerrado = leido && fondo !== null && !fondos.some((x) => x.codigo === fondo);
   const editable = est.fase === "edicion" && !est.recargando;
 
   function poner(cambio: Partial<EntradaEgreso>) {
     clave.current = null; // otros datos = otro egreso
     dispatch({ t: "edita" });
     setF((a) => ({ ...a, ...cambio }));
-  }
-
-  function elegirConcepto(codigo: string) {
-    const fondo = conceptos.find((c) => c.codigo === codigo)?.fondo ?? "";
-    poner({ concepto: codigo, fondo: fondos.some((x) => x.codigo === fondo) ? fondo : "" });
   }
 
   function pedirFoco(campo?: string) {
@@ -122,11 +118,6 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
       pedirFoco(val.campo);
       return;
     }
-    if (fondoConcepto && !fe.fondo) {
-      dispatch({ t: "falla", falla: { texto: fondoVigente ? "Elige el fondo." : `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo.`, campo: "fondo" } });
-      pedirFoco("fondo");
-      return;
-    }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     aceptado.current = aceptar;
@@ -167,15 +158,12 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
     const campo = r.motivo === "entrada" ? r.campo : undefined;
     if (r.motivo === "recargar") {
       // El formulario queda bloqueado hasta terminar de releer: así lo que llega no pisa lo que la persona esté cambiando.
-      dispatch({ t: "rechazado", recargando: true, falla: { texto: "El fondo de este concepto cambió. Ya se cargaron los datos nuevos: revisa el fondo y vuelve a registrar.", campo: "fondo" } });
+      dispatch({ t: "rechazado", recargando: true, falla: { texto: "El concepto cambió en Configuración. Revísalo y vuelve a registrar.", campo: "concepto" } });
       const n = await refrescar();
-      const fc = n?.conceptos.find((c) => c.codigo === f.concepto)?.fondo;
-      if (fc && !f.fondo && n?.fondos.some((x) => x.codigo === fc)) {
-        clave.current = null;
-        setF((a) => ({ ...a, fondo: fc }));
-      }
+      clave.current = null;
+      if (n) setF((a) => ({ ...a, fondo: n.conceptos.find((c) => c.codigo === a.concepto)?.fondo ?? "" })); // sin datos nuevos sigue el fondo que se ve
       enVuelo.current = false;
-      pedirFoco("fondo");
+      pedirFoco("concepto");
       dispatch({ t: "recargada" });
       return;
     }
@@ -229,7 +217,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
     clave.current = null;
     dispatch({ t: "nuevo" });
     setErrImp("");
-    setF({ ...VACIA, caja: cajaSel });
+    setF({ ...VACIA, caja: caja?.banco ? (cajas[0]?.codigo ?? "") : cajaSel }); // el siguiente pago en efectivo no sale del banco por descuido
     setModo("libre");
     setPersona(null);
     buscador.current?.limpiar();
@@ -290,7 +278,6 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   const err = (campo: string) => falla?.campo === campo || undefined;
   // Ayuda del campo + su error cuando lo hay: el error se anuncia junto al control sin perder la ayuda.
   const desc = (campo: string, ayuda?: string, idErr = "eg-err") => [ayuda, err(campo) && idErr].filter(Boolean).join(" ") || undefined;
-  const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente. Elige otro fondo de la lista.` : null;
   const sinCajas = cajas.length === 0;
 
   return (
@@ -301,31 +288,24 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
             {sinCajas && leido && <p className="err" role="alert"><Icono nombre="circle-alert" />No hay una caja de ingresos en bolivianos configurada.</p>}
             <div className="frm-campos eg-fila4">
               <div className="field">
-                <label htmlFor="eg-caja">Caja</label>
+                <label htmlFor="eg-caja">Sale de</label>
                 <select id="eg-caja" name="caja" className="input" value={cajaSel} disabled={!editable} aria-invalid={err("caja")} aria-describedby={desc("caja")} onChange={(e) => poner({ caja: e.target.value })}>
                   {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
                 </select>
               </div>
               <div className="field">
                 <label htmlFor="eg-concepto">Concepto</label>
-                <select id="eg-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} onChange={(e) => elegirConcepto(e.target.value)}>
+                <select id="eg-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto", "eg-concepto-h")} onChange={(e) => poner({ concepto: e.target.value, fondo: fondoDe(e.target.value) ?? "" })}>
                   <option value="">Elige el concepto</option>
                   {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
                 </select>
+                {f.concepto && <span id="eg-concepto-h" className={fondoCerrado ? "hint hint-alerta" : "hint"}>{fondoCerrado ? `El fondo ${fondo} de este concepto está cerrado: hay que cambiarlo en Configuración, Conceptos.` : fondo ? `Fondo: ${fondos.find((x) => x.codigo === fondo)?.nombre ?? fondo}.` : "No lleva fondo."}</span>}
               </div>
               <div className="field">
                 <label htmlFor="eg-importe">Importe (Bs)</label>
                 <input id="eg-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
                   aria-describedby={desc("importe", "eg-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
-                <span id="eg-importe-h" className="hint">Lo que sale de la caja. Mínimo 0,10.</span>
-              </div>
-              <div className="field">
-                <label htmlFor="eg-fondo">Fondo</label>
-                <select id="eg-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby={desc("fondo", "eg-fondo-h")} onChange={(e) => poner({ fondo: e.target.value })}>
-                  {fondoConcepto ? (f.fondo ? null : <option value="">Elige un fondo</option>) : <option value="">Sin fondo</option>}
-                  {fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
-                </select>
-                <span id="eg-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (!f.concepto ? "El fondo depende del concepto." : fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
+                <span id="eg-importe-h" className="hint">Mínimo 0,10.</span>
               </div>
             </div>
 
@@ -362,10 +342,10 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
                 <label htmlFor="eg-respaldo">Respaldo</label>
                 <input id="eg-respaldo" name="respaldo" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.respaldo} readOnly={!editable} aria-invalid={err("respaldo")}
                   aria-describedby={desc("respaldo", "eg-respaldo-h")} onChange={(e) => poner({ respaldo: e.target.value })} />
-                <span id="eg-respaldo-h" className="hint">Número de factura o recibo. Si no hay, escribe «sin respaldo».</span>
+                <span id="eg-respaldo-h" className="hint">{caja?.banco ? "Número del cheque o de la transferencia, y el de la factura si hay." : "Número de factura o recibo. Si no hay, escribe «sin respaldo»."}</span>
               </div>
             </div>
-            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "caja" || falla?.campo === "fondo") && <p id="eg-err" className="err" role="alert">{falla.texto}</p>}
+            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "concepto" || falla?.campo === "caja") && <p id="eg-err" className="err" role="alert">{falla.texto}</p>}
           </form>
 
           <aside className="s-panel panel" aria-label="Egreso">
@@ -375,7 +355,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
                   <Icono nombre={hecho.anulado ? "triangle-alert" : "check"} /><h2>{hecho.anulado ? "Este egreso está anulado" : "Egreso registrado"}</h2>
                 </div>
                 <div className="panel-body">
-                  {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: ya no sale dinero de la caja. Si el pago sigue en pie, regístralo de nuevo con «Nuevo egreso».</p>}
+                  {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: ya no sale dinero. Si el pago sigue en pie, regístralo de nuevo con «Nuevo egreso».</p>}
                   <dl className="rcpt" aria-label="Comprobante emitido">
                     <dt>{hecho.serie} {numero(hecho.numero)}</dt>
                     <dd className="d">{caja?.nombre}</dd>
@@ -391,16 +371,16 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
               <>
                 <div className="panel-body">
                   <dl className="lines" aria-label="Resumen del egreso">
-                    <dt>{caja ? `Saldo de ${caja.nombre}` : "Saldo de la caja"}</dt><dd>{caja ? formatearBs(saldo) : "—"}</dd>
+                    <dt>{caja ? `Saldo de ${caja.nombre}` : "Saldo"}</dt><dd>{caja ? formatearBs(saldo) : "—"}</dd>
                   </dl>
                 </div>
-                <div className="total"><span className="tl">Sale de la caja</span><span className="tv" aria-live="polite">{importe === null ? "—" : formatearBs(importe)}</span></div>
+                <div className="total"><span className="tl">{caja?.banco ? "Sale del banco" : "Sale de la caja"}</span><span className="tv" aria-live="polite">{importe === null ? "—" : formatearBs(importe)}</span></div>
                 <div className="panel-body">
-                  {importe !== null && caja && <p className={`eg-quedaria ${falta ? "bad" : ""}`}>{falta ? `Supera el saldo por ${formatearBs(importe - saldo)}.` : `Quedaría ${formatearBs(saldo - importe)} en la caja.`}</p>}
+                  {importe !== null && caja && <p className={`eg-quedaria ${falta ? "bad" : ""}`}>{falta ? `Supera el saldo por ${formatearBs(importe - saldo)}.` : `Quedaría ${formatearBs(saldo - importe)}.`}</p>}
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="eg-dup" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />
-                      <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{formatearBs(aCentavos(dup.total))}</b> a este beneficiario, con este concepto y en esta caja{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro pago?</span>
+                      <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{formatearBs(aCentavos(dup.total))}</b> a este beneficiario, con este concepto{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro pago?</span>
                       <button type="button" className="btn" onClick={() => void enviar(true)}>Registrar de todos modos</button>
                       <button type="button" className="enlace" onClick={() => { dispatch({ t: "descarta_aviso" }); foco.current = "eg-importe"; }}>Revisar los datos</button>
                     </div>

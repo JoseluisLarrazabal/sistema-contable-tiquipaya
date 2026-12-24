@@ -194,7 +194,7 @@ select is((select string_agg(column_name, ',' order by ordinal_position) from in
   'v_reglas: las columnas de siempre y fondos al final');
 
 -- ============================================================ guardar_regla: cada validación
-select pg_temp.adm();
+select pg_temp.con();
 create function pg_temp.gr(p_lineas text, p_moneda text default null) returns text language sql as $$
   select pg_temp.err(format($f$select public.guardar_regla('VAL', 'entrada', %L, '2025-01-01', %L::jsonb)$f$, p_moneda, p_lineas)) $$;
 grant execute on function pg_temp.gr(text, text) to authenticated;
@@ -254,9 +254,9 @@ select is(pg_temp.saldo_fondo('ADM'), 0::numeric, 'ningún fondo recibió nada d
 select pg_temp.con();
 select is((select ok::text || '/' || aviso::text from public.estado_configuracion() where clave = 'uso_hoja'), 'true/true', 'uso_hoja: aviso (ok, pero con aviso)');
 select matches((select detalle from public.estado_configuracion() where clave = 'uso_hoja'), 'el reparto por fondo suma Bs 84.00 y la tarifa vigente es Bs 90.00', 'con la suma y la tarifa');
-select pg_temp.adm();
+select pg_temp.con();
 -- Se corrige la regla (misma fecha, no usada: se reemplaza con su reparto) y la operación se contabiliza.
-select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":57},{"fondo":"PCA","importe":18},{"fondo":"PDE","importe":3},{"fondo":"PFE","importe":6},{"fondo":"FAS","importe":6}]}]')$$,
   'reemplazar una regla con reparto que no se usó');
@@ -267,7 +267,7 @@ select is((select aviso::text from public.estado_configuracion() where clave = '
 select is(pg_temp.rep(pg_temp.hoja(pg_temp.k(1))), 'ADM H 57.00 | FAS H 6.00 | PCA H 18.00 | PDE H 3.00 | PFE H 6.00', 'cinco líneas al Haber, una por fondo');
 
 -- ============================================================ cobrar_hojas de punta a punta con reparto (hoja + ahorro)
-select pg_temp.adm();
+select pg_temp.con();
 select lives_ok(format($$select pg_temp.cobro(%L, %L, array[%L]::date[], 10, 100)$$, pg_temp.k(2), (select v from ids where k = 'v2'), pg_temp.sig()),
   'cobrar una hoja con ahorro: el reparto no se mete con el ahorro');
 select is((select count(*)::int from app.operacion where grupo_id = pg_temp.k(2) and revierte_a is null), 2, 'dos operaciones: hoja y ahorro');
@@ -300,7 +300,7 @@ select is((select count(*)::int from public.v_reglas where concepto = 'HOJA'), 2
 reset role;
 
 -- ============================================================ cantidad mayor que 1
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('CANT', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":60},{"fondo":"FAS","importe":40}]}]');
 select lives_ok($$select pg_temp.ro('cant', '{"sentido":"entrada","caja":"ING","lineas":[{"concepto":"CANT","cantidad":3}]}')$$, 'venta de 3 unidades a Bs 100 (la tarifa)');
@@ -361,7 +361,7 @@ select lives_ok($$select public.guardar_regla('QQ', 'entrada', null, '2025-01-01
   'un fondo cerrado se acepta si otra versión de la regla empieza a más tardar el día siguiente al cierre');
 
 -- ============================================================ anulación: la reversión reparte igual y cada fondo vuelve a cero
-select pg_temp.adm();
+select pg_temp.con();
 select is(pg_temp.saldo_fondo('PCA'), 36.00, 'antes de anular: PCA tiene 18 × 2');
 select lives_ok(format($$select pg_temp.an(pg_temp.hoja(%L))$$, pg_temp.k(2)), 'anula la hoja cobrada con ahorro');
 select is((select count(*)::int from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.asiento o on o.id = a.revierte_a
@@ -396,7 +396,7 @@ select pg_temp.con();
 set local role authenticated;
 select is((select count(*)::int from public.v_reglas where concepto = 'HOJA'), 2, 'v_reglas muestra solo la versión vigente (dos líneas)');
 reset role;
-select pg_temp.adm();
+select pg_temp.con();
 select matches(pg_temp.err($$delete from app.regla_linea_fondo where regla_linea_id in (select id from app.regla_linea where con_fondo and importe = 'total'
   and regla_id in (select r.id from app.regla_contable r join app.concepto k on k.id = r.concepto_id where k.codigo = 'HOJA' and r.reemplazada_en is not null))$$),
   '^23503: la regla ya se usó en un asiento: su reparto es inmutable', 'borrar el reparto de una versión usada (SQL directo) se rechaza');
@@ -407,19 +407,19 @@ select is((select count(*)::int from app.audit_log where tabla = 'regla_contable
 
 -- ============================================================ un asiento anulado no bloquea la regla del día
 -- Las hojas de hoy (90) se contabilizaron y se anularon: tarifa y regla nuevas de 100 el mismo día, y un cobro de 100 se contabiliza.
-select pg_temp.adm();
+select pg_temp.con();
 select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('HOJA', pg_temp.hoy(), 100, false,
   '[{"fondo":"ADM","importe":67},{"fondo":"PCA","importe":18},{"fondo":"PDE","importe":3},{"fondo":"PFE","importe":6},{"fondo":"FAS","importe":6}]')$$,
   'tarifa de 100 desde hoy, con su reparto (las hojas de hoy están anuladas)');
-select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_regla('HOJA', 'entrada', null, pg_temp.hoy(), '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":67},{"fondo":"PCA","importe":18},{"fondo":"PDE","importe":3},{"fondo":"PFE","importe":6},{"fondo":"FAS","importe":6}]}]')$$,
   'regla nueva de 100 desde hoy: el asiento anulado no la bloquea');
 select pg_temp.aux();
 select lives_ok(format($$select pg_temp.cobro(%L, %L, array[%L]::date[], null, 100)$$, pg_temp.k(3), (select v from ids where k = 'v3'), pg_temp.cur()), 'cobro a 100');
 select is(pg_temp.rep(pg_temp.hoja(pg_temp.k(3))), 'ADM H 67.00 | FAS H 6.00 | PCA H 18.00 | PDE H 3.00 | PFE H 6.00', 'contabilizado con el reparto nuevo');
-select pg_temp.adm();
+select pg_temp.con();
 
 -- ============================================================ inmutabilidad, aislamiento y permisos
 select matches(pg_temp.err($$insert into app.regla_linea_fondo (org_id, regla_linea_id, centro_costo_id, importe)
@@ -459,7 +459,7 @@ reset role;
 -- BLQ: tarifa 90, regla con reparto de 100. Dos cobros de 90 quedan pendientes. Hoy la tarifa pasa a 100 y ese cobro coincide con el
 -- reparto: se contabiliza con la regla del día 1, que queda usada. Los pendientes se arreglan revisando la regla (versión usada: se marca
 -- reemplazada y se crea otra con la misma fecha), sin esperar a nada.
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('BLQ', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"FX","importe":60},{"fondo":"FZ","importe":40}]}]');
 select pg_temp.rl('b1', 'BLQ', 90, 3);
@@ -470,7 +470,7 @@ select is(pg_temp.nasientos(pg_temp.id('b1')) + pg_temp.nasientos(pg_temp.id('b2
 reset role;
 select lives_ok($$insert into app.tarifa (org_id, concepto_id, vigente_desde, precio)
   select org_id, id, pg_temp.hoy(), 100 from app.concepto where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'BLQ'$$, 'la tarifa pasa a 100 desde hoy');
-select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select pg_temp.rl('b3', 'BLQ', 100, 0)$$, 'el cobro de hoy (100)');
 select is(pg_temp.nasientos(pg_temp.id('b3')), 1, 'se contabiliza de inmediato: no espera a los cobros anteriores');
 select is(pg_temp.rep(pg_temp.id('b3')), 'FX H 60.00 | FZ H 40.00', 'con el reparto de la regla del día 1');
@@ -510,7 +510,7 @@ select is(pg_temp.cuadre(), '', 'caja = mayor');
 -- Cobro equivocado y anulado el mismo día de una tarifa y regla nuevas (SD empieza hoy).
 select pg_temp.con();
 select public.guardar_tarifa('SD', pg_temp.hoy(), 90);
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('SD', 'entrada', null, pg_temp.hoy(), '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"FX","importe":50},{"fondo":"FZ","importe":40}]}]');
 select pg_temp.rl('s1', 'SD', 90, 0);
@@ -519,7 +519,7 @@ select lives_ok($$select pg_temp.an(pg_temp.id('s1'), 'cobro equivocado')$$, 'se
 select pg_temp.con();
 select lives_ok($$select public.guardar_tarifa('SD', pg_temp.hoy(), 100, false, '[{"fondo":"FX","importe":60},{"fondo":"FZ","importe":40}]')$$,
   'tarifa nueva el mismo día, con su reparto (el asiento anulado no cuenta)');
-select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select public.guardar_regla('SD', 'entrada', null, pg_temp.hoy(), '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"FX","importe":60},{"fondo":"FZ","importe":40}]}]')$$, 'y reparto nuevo el mismo día (revisión de la versión usada)');
 select lives_ok($$select pg_temp.rl('s2', 'SD', 100, 0)$$, 'el cobro de 100');
@@ -548,7 +548,7 @@ select is((public.contabilizar_pendientes(200) ->> 'contabilizadas')::int + (pub
 select is((select count(*)::int from app.operacion_pendiente p join app.operacion_linea l on l.operacion_id = p.id join app.concepto k on k.id = l.concepto_id where k.codigo = 'P250'), 0, 'ninguno queda pendiente');
 
 -- ============================================================ varias líneas, reparto al Debe, retención y traspaso en Bs
-select pg_temp.adm();
+select pg_temp.con();
 select lives_ok($$select pg_temp.ro('multi', '{"sentido":"entrada","caja":"ING","lineas":[{"concepto":"CANT","cantidad":2},
   {"concepto":"LIBRE","importe":50},{"concepto":"CANT2"}]}')$$, 'una operación con dos líneas con reparto y una sin él');
 select is(pg_temp.rep(pg_temp.id('multi')), 'ADM H 120.00 | ADM H 55.00 | FAS H 80.00 | FAS H 40.00', 'cada línea reparte con su propia regla y cantidad');
@@ -589,24 +589,24 @@ select is(pg_temp.motivo(pg_temp.id('frac')), 'el reparto por fondo exige cantid
 select public.guardar_concepto('TAR', 'Con tarifa', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON}');
 select pg_temp.con();
 select public.guardar_tarifa('TAR', '2025-01-01', 50);
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('TAR', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":30},{"fondo":"FAS","importe":15}]}]');
 select pg_temp.con();
 select is((select ok::text || '/' || aviso::text from public.estado_configuracion() where clave = 'conceptos'), 'true/true', 'conceptos: con un reparto que no suma, aviso');
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('TAR', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":30},{"fondo":"FAS","importe":20}]}]');
 select pg_temp.con();
 select is((select ok::text || '/' || aviso::text from public.estado_configuracion() where clave = 'conceptos'), 'true/false', 'y sin aviso cuando suma');
-select pg_temp.adm();
+select pg_temp.con();
 
 -- ============================================================ importe libre y reparto
 select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_concepto('BLQ', 'BLQ', 'ingreso_libre', 'HR', null, false, true, true)$$),
   '^P0001: el concepto BLQ tiene reglas que reparten por fondo', 'un concepto con reparto no pasa a importe libre');
 select lives_ok($$select public.guardar_concepto('BLQ', 'BLQ', 'ingreso_libre', 'HR', null, false, true, false)$$, 'y sí se puede editar sin cambiar a libre');
-select pg_temp.adm();
+select pg_temp.con();
 
 -- ============================================================ las versiones reemplazadas no cuentan para cerrar un fondo
 -- FW lo reparte la versión 1, usada y reemplazada por otra sin FW: el cierre mira solo la versión vigente.
@@ -614,7 +614,7 @@ select public.guardar_centro_costo('FW', 'Fondo W', '2025-01-01');
 select public.guardar_concepto('PW', 'PW', 'ingreso_libre', 'HR', null, false, true, false);
 select pg_temp.con();
 select public.guardar_tarifa('PW', '2025-01-01', 10);
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('PW', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},
   {"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"FW","importe":5},{"fondo":"ADM","importe":5}]}]');
 select pg_temp.rl('w1', 'PW', 10, 0);
@@ -629,7 +629,7 @@ select lives_ok(format($$select public.cerrar_centro_costo(%L, pg_temp.hoy(), 'c
 select public.guardar_concepto('SR', 'SR', 'ingreso_libre', 'HR', null, false, true, false);
 select pg_temp.con();
 select public.guardar_tarifa('SR', '2025-01-01', 10);
-select pg_temp.adm();
+select pg_temp.con();
 select public.guardar_regla('SR', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"51","importe":"total"}]');
 select pg_temp.rl('sr1', 'SR', 10, 0);
 select public.guardar_regla('SR', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');

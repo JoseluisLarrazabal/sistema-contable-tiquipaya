@@ -1,12 +1,13 @@
+import { Readable } from "node:stream";
 import type { NextRequest } from "next/server";
 import writeExcelFile from "write-excel-file/node";
 import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
-import { leerEntrada, mensajeLibro } from "@/lib/libros";
-import { hojaDiario, hojaMayor, hojaSumas } from "@/lib/libros-excel";
+import { leerEntrada, MAX_ASIENTOS_EXCEL, mensajeLibro } from "@/lib/libros";
+import { hojaDatosDiario, hojaDiario, hojaMayor, hojaSubcuentas, hojaSumas } from "@/lib/libros-excel";
 import { hoyIso } from "@/lib/fechas";
-import { leerLibro } from "../datos";
+import { leerDiarioEntero, leerLibro } from "../datos";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const sinCache = { "Cache-Control": "no-store" };
@@ -21,10 +22,15 @@ export async function GET(request: NextRequest) {
   const e = leerEntrada(Object.fromEntries(request.nextUrl.searchParams), hoyIso());
   if (!e.periodo.ok) return texto(e.periodo.mensaje, 400);
   if (e.errores.length) return texto(e.errores[0], 400);
-  if (e.libro === "mayor" && !e.cuenta) return texto("Elige la cuenta del libro mayor.", 400);
+  if ((e.libro === "mayor" || e.libro === "subcuentas") && !e.cuenta) return texto("Elige la cuenta.", 400);
 
   const { desde, hasta } = e.periodo;
-  const lectura = await leerLibro(await crearCliente(), { libro: e.libro, desde, hasta, cuenta: e.cuenta, fondo: e.fondo, nivel: e.nivel, detalle: e.detalle });
+  const supabase = await crearCliente();
+  // Los fondos van siempre detallados en el Excel: agruparlos es solo una forma de ver la pantalla.
+  const pedido = { ...e, desde, hasta, pagina: undefined, agrupar: false };
+  const lectura = e.libro === "diario" ? await leerDiarioEntero(supabase, pedido, MAX_ASIENTOS_EXCEL) : await leerLibro(supabase, pedido);
+  if (lectura === "grande") return texto(`Este periodo pasa de ${MAX_ASIENTOS_EXCEL.toLocaleString("es-BO")} asientos. Descárgalo por trimestre o por mes.`, 413);
+  if (lectura === null) return texto("Se registraron asientos mientras se preparaba el archivo. Descárgalo de nuevo.", 409);
   if (!lectura.ok) {
     if (lectura.codigo === "42501") return texto("Tu rol no tiene acceso a los libros.", 403);
     if (lectura.codigo === "57014") return texto(mensajeLibro(lectura).mensaje, 413);
@@ -32,9 +38,11 @@ export async function GET(request: NextRequest) {
     console.error(`libro ${e.libro}: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
     return texto("No se pudo generar el libro. Intenta de nuevo.", 500);
   }
-  const hoja = lectura.libro === "diario" ? hojaDiario(lectura.datos, ctx.orgNombre) : lectura.libro === "mayor" ? hojaMayor(lectura.datos, ctx.orgNombre) : hojaSumas(lectura.datos, ctx.orgNombre);
-  const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), orientation: "landscape" as const }).toBuffer();
-  const cuenta = lectura.libro === "mayor" ? `_${lectura.datos.cuenta.codigo}` : "";
+  const org = ctx.orgNombre;
+  const hojas = lectura.libro === "diario" ? [hojaDiario(lectura.datos, org, e), hojaDatosDiario(lectura.datos)] : [lectura.libro === "mayor" ? hojaMayor(lectura.datos, org) : lectura.libro === "subcuentas" ? hojaSubcuentas(lectura.datos, org) : hojaSumas(lectura.datos, org)];
+  // Por partes: Vercel no entrega más de 4,5 MB de una vez y un trimestre lleno pasa de eso.
+  const archivo = await writeExcelFile(hojas.map((h) => ({ sheet: h.nombre, data: h.filas, columns: h.anchos.map((width) => ({ width })), orientation: "landscape" as const, stickyRowsCount: h.fijas }))).toStream();
+  const cuenta = lectura.libro === "mayor" || lectura.libro === "subcuentas" ? `_${lectura.datos.cuenta.codigo}` : "";
   const nombre = `${e.libro}${cuenta}_${desde}${desde === hasta ? "" : `_${hasta}`}.xlsx`;
-  return new Response(new Uint8Array(buffer), { headers: { "Content-Type": XLSX, "Content-Disposition": `attachment; filename="${nombre}"`, ...sinCache } });
+  return new Response(Readable.toWeb(archivo as Readable) as ReadableStream, { headers: { "Content-Type": XLSX, "Content-Disposition": `attachment; filename="${nombre}"`, ...sinCache } });
 }

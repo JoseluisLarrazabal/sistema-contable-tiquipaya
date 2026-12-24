@@ -36,7 +36,7 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol, fecha?: strin
     ok: true,
     lista: ((lista.data ?? []) as FilaV[]).map((r) => ({ ...r, total: Number(r.total) })),
     conceptos: (conceptos.data as ConceptoV[])
-      .map((c) => (deEseDia ? { ...c, precio_vigente: (deEseDia.data.conceptos as Record<string, number>)[c.codigo] ?? null } : c))
+      .map((c) => (deEseDia ? { ...c, precio_vigente: (deEseDia.data.conceptos as Record<string, number>)[c.codigo] ?? null, fondo: (deEseDia.data.fondos as Record<string, string>)[c.codigo] ?? null } : c))
       .filter((c) => NATURALEZAS.includes(c.naturaleza) && c.uso === null && !SERIES_AJENAS.includes(c.serie) && c.roles_habilitados.includes(rol) && (c.importe_libre || c.precio_vigente !== null))
       .map((c) => ({ codigo: c.codigo, nombre: c.nombre, fondo: c.fondo, libre: c.importe_libre, precio: c.importe_libre ? null : aCentavos(Number(c.precio_vigente)), exigePersona: c.exige_persona,
         requisito: c.requisito as Requisito | null })),

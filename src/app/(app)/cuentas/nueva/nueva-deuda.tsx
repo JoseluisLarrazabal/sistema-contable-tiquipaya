@@ -17,6 +17,8 @@ import { useImprimir } from "../use-imprimir";
 
 type Persona = { nombre: string; codigo: string; vehiculo: string; placa: string | null };
 
+const UNA_CUOTA = JSON.stringify([{ vencimiento: "", importe: "" }]);
+
 export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Catalogos | null }) {
   const [cat, setCat] = useState<Catalogos | null>(inicial);
   const [persona, setPersona] = useState<Persona | null>(null);
@@ -108,7 +110,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
         {(Object.keys(CASOS) as Caso[]).map((k, i) => (
           <label key={k}>
             <input type="radio" name="caso" id={i === 0 ? id("caso") : undefined} value={k} checked={f.caso === k}
-              onChange={() => poner({ caso: k, cuenta: "", caja: "", contrapartida: "", fondo: "", tasa_pactada: "", fecha: CASOS[k].efectivo ? "" : hoy })} />
+              onChange={() => poner({ caso: k, cuenta: "", caja: "", contrapartida: "", fondo: "", tasa_pactada: "", fecha: CASOS[k].efectivo ? "" : hoy, ...(k === "plan" ? { cuotas: UNA_CUOTA, vencimiento: "" } : f.caso === "plan" ? { cuotas: "" } : {}) })} />
             <span><b>{CASOS[k].titulo}</b><small>{CASOS[k].ayuda}</small></span>
           </label>
         ))}
@@ -197,7 +199,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             </div>
             {!def.efectivo && (
               <div className="field">
-                <label htmlFor={id("contrapartida")}>{caso === "reconocida" ? "Cuenta del ingreso" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
+                <label htmlFor={id("contrapartida")}>{caso === "reconocida" || caso === "plan" ? "Cuenta del ingreso" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
                 <select id={id("contrapartida")} className="input" value={f.contrapartida} disabled={!editable} aria-invalid={invalido("contrapartida")} aria-describedby={desc("contrapartida")} onChange={(e) => poner({ contrapartida: e.target.value, fondo: "" })}>
                   <option value="">Elige la cuenta</option>
                   {contrapartidas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}
@@ -231,7 +233,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             <legend>Cuándo se paga</legend>
             <div className="eg-modo">
               <label><input type="radio" name={id("plazo")} checked={!cuotas} onChange={() => poner({ cuotas: "" })} />Una sola fecha (o ninguna)</label>
-              <label><input type="radio" name={id("plazo")} checked={!!cuotas} onChange={() => poner({ cuotas: JSON.stringify([{ vencimiento: "", importe: "" }]), vencimiento: "" })} />En cuotas</label>
+              <label><input type="radio" name={id("plazo")} checked={!!cuotas} onChange={() => poner({ cuotas: UNA_CUOTA, vencimiento: "" })} />En cuotas</label>
             </div>
             {!cuotas ? (
               <div className="field">

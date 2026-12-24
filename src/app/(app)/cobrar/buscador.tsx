@@ -12,7 +12,7 @@ import { usePapel } from "../caja/contingencia/papel";
 import { Cobro } from "./cobro";
 
 // inicial: viene de la lista de frecuencias pendientes (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear.
-export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: string; texto: string } }) {
+export function Buscador({ rol, conAhorro, inicial }: { rol: Rol; conAhorro: boolean; inicial?: { vehiculo: string; texto: string } }) {
   const [filas, setFilas] = useState<Fila[]>([]);
   const [elegida, setElegida] = useState<Fila | null>(null);
   const caja = useRef<ControlBusqueda>(null);
@@ -108,7 +108,7 @@ export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: str
           {elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} deTalonario={!!papel} /> : <Vacia />}
         </div>
       </div>
-      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} rol={rol} elegida={elegida} alNuevo={nuevoDeLaCajera} alOcupado={alOcupado} />
+      <Cobro key={elegida?.vehiculo_id ?? "ninguno"} rol={rol} conAhorro={conAhorro} elegida={elegida} alNuevo={nuevoDeLaCajera} alOcupado={alOcupado} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 begin;
-select plan(182);
+select plan(187);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -71,7 +71,7 @@ select public.guardar_concepto('SOLOADM', 'Solo administrador', 'egreso', 'EG', 
 select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select public.guardar_regla(c, 'salida', null, '2025-01-01',
-  '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]')
+  '[{"lado":"debe","cuenta":"51","importe":"total","fondo":true},{"lado":"haber","caja":"origen","importe":"total"}]')
 from unnest(array['MATER', 'LIMP', 'SOLOADM']) c;
 
 create temp table ids (k text primary key, v uuid);
@@ -238,7 +238,7 @@ select is((pg_temp.r('p3') ->> 'duplicado')::boolean, false, 'con aceptar_duplic
 select is((pg_temp.r('p3') ->> 'numero')::int, 8, '... con el número siguiente');
 select is((pg_temp.eg('p4', pg_temp.d('CAJ', 'LIMP', 31, 'Servicio Tiqueo'), true) ->> 'duplicado')::boolean, false, 'el importe no entra en la comparación: se acepta otro más');
 select is((pg_temp.eg('p5', pg_temp.d('CAJ', 'MATER', 30, 'Servicio Tiqueo')) ->> 'duplicado')::boolean, false, 'otro concepto: no es duplicado');
-select matches(pg_temp.err($$select pg_temp.eg('p6', pg_temp.d('AHO', 'LIMP', 30, 'Servicio Tiqueo'))$$), '^P0001: los egresos salen de una caja de ingresos; la devolución de ahorros tiene su propio registro', 'la caja de ahorro no admite egresos');
+select matches(pg_temp.err($$select pg_temp.eg('p6', pg_temp.d('AHO', 'LIMP', 30, 'Servicio Tiqueo'))$$), '^P0001: los egresos salen de una caja de ingresos o del banco general; la devolución de ahorros tiene su propio registro', 'la caja de ahorro no admite egresos');
 select is((pg_temp.eg('p7', pg_temp.d('CAJ', 'LIMP', 30, 'Servicio Tiqueo 2')) ->> 'duplicado')::boolean, false, 'otro beneficiario: no es duplicado');
 -- Con persona registrada: se compara por persona.
 select pg_temp.eg('q1', pg_temp.d('CAJ', 'LIMP', 5, null, jsonb_build_object('persona_id', pg_temp.v('maria'))));
@@ -301,16 +301,21 @@ select lives_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_t
 
 -- ============================================================ fondo
 select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo del concepto'));
-select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo elegido', '{"fondo":"F2"}'));
 select pg_temp.eg('f3', pg_temp.d('CAJ', 'MATER', 3, 'Sin fondo'));
 select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f1') ->> 'operacion_id')::uuid), 'F1', 'el fondo del concepto, enviado por la pantalla');
-select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f2') ->> 'operacion_id')::uuid), 'F2', 'con fondo: el elegido');
+select matches(pg_temp.err($$select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3, 'Otro fondo', '{"fondo":"F2"}'))$$), '^P0001: el fondo del concepto LIMP cambió', 'otro fondo que el del concepto: se rechaza');
 select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f3') ->> 'operacion_id')::uuid), null, 'concepto sin fondo y sin elegir: sin fondo');
-select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'MATER', 3, 'Fondo malo', '{"fondo":"NOEXISTE"}'))$$), '^P0002: fondo no encontrado', 'fondo inexistente');
--- Concepto con fondo: la pantalla que no lo conocía envía null o no envía la clave; se rechaza para recargar, no se registra con un fondo que nadie vio.
-select matches(pg_temp.err($$select pg_temp.eg('f5', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo nulo', '{"fondo":null}'))$$), '^P0001: el concepto LIMP ahora tiene fondo: recarga los datos', 'fondo null con un concepto que tiene fondo: se rechaza');
-select matches(pg_temp.err($$select pg_temp.eg('f6', pg_temp.d('CAJ', 'LIMP', 3, 'Sin clave fondo') - 'fondo')$$), '^P0001: el concepto LIMP ahora tiene fondo', 'sin la clave fondo: también');
-select is((select count(*)::int from res where k in ('f5', 'f6')), 0, '... y no registra nada');
+select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'MATER', 3, 'Con fondo', '{"fondo":"F2"}'))$$), '^P0001: el fondo del concepto MATER cambió', 'un concepto sin fondo no admite que se le ponga uno');
+-- El concepto cambia de fondo entre el envío y su reintento: se devuelve el egreso ya registrado.
+select public.guardar_distribucion('{LIMP}', 'F2', null, pg_temp.hoy());
+select is(pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo del concepto')) ->> 'numero', pg_temp.r('f1') ->> 'numero', 'reintento tras cambiar el fondo del concepto: el mismo egreso');
+select matches(pg_temp.err($$select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo del concepto', '{"fondo":"F2"}'))$$), 'ya se usó con otros datos', '... con otro fondo ya no es el mismo envío');
+select public.guardar_distribucion('{LIMP}', 'F1', null, pg_temp.hoy());
+-- Concepto con fondo: la pantalla que no lo conocía envía null; se rechaza para recargar, no se registra con un fondo que nadie vio.
+select matches(pg_temp.err($$select pg_temp.eg('f5', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo nulo', '{"fondo":null}'))$$), '^P0001: el fondo del concepto LIMP cambió: recarga los datos', 'fondo null con un concepto que tiene fondo: se rechaza');
+select pg_temp.eg('f6', pg_temp.d('CAJ', 'LIMP', 3, 'Sin clave fondo') - 'fondo');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f6') ->> 'operacion_id')::uuid), 'F1', 'sin la clave fondo: el del concepto');
+select is((select count(*)::int from res where k in ('f2', 'f4', 'f5')), 0, '... y no registra nada');
 select lives_ok($$select pg_temp.eg('f7', pg_temp.d('CAJ', 'MATER', 3, 'Sin clave fondo') - 'fondo')$$, 'un concepto sin fondo acepta que falte la clave (clientes anteriores)');
 select throws_ok($$select public.registrar_egreso('f8', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":null}')$$, 'P0001', null, 'el rechazo es P0001');
 select is((select (e.detail) from (select pg_temp.hint($$select public.registrar_egreso('f9', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":null}')$$) as detail) e), 'recargar', '... con la pista «recargar» para que la pantalla relea los catálogos');
@@ -446,6 +451,15 @@ select throws_ok(format($$insert into app.operacion_detalle (org_id, operacion_i
 select ok((select count(*) = 3 from pg_trigger where tgrelid = 'app.operacion_detalle'::regclass and tgname in ('auditar_ins_del', 'auditar_upd', 'auditar_no_truncar') and tgenabled = 'A'), 'auditada con triggers ENABLE ALWAYS');
 select ok((select count(*) = 3 from pg_trigger where tgrelid = 'app.operacion_detalle'::regclass and tgname in ('operacion_detalle_validar', 'inmutable', 'inmutable_truncar')), 'validación de transacción e inmutabilidad');
 select lives_ok($$select pg_temp.flush()$$, 'las verificaciones diferidas de todas las operaciones pasan');
+
+-- ============================================================ CTB-12: la glosa del asiento
+select is((select count(*)::int from app.asiento a join app.operacion o on o.id = a.operacion_id join app.operacion_detalle d on d.operacion_id = o.id
+  where o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and o.serie = 'EG' and o.revierte_a is null
+    and not (a.glosa like 'Por concepto de %' || regexp_replace(d.glosa, '\s+', ' ', 'g') || ', %' and a.glosa like '%, según comprobante ' || app.comprobante(o.serie, o.numero, o.fecha) || ', respaldo ' || btrim(d.respaldo, ' .') || '.')), 0,
+  'todo egreso lleva en su asiento lo que escribió la contadora, su comprobante y su respaldo');
+select ok((select count(*) from app.asiento where glosa like '%: Pago de prueba, según comprobante EG-%, respaldo Factura 123.') > 0, '... y hay egresos que lo prueban');
+select pg_temp.con();
+select is((select public.asiento_ficha(a.id) ->> 'respaldo' from app.asiento a where a.glosa like '%: Pago de prueba, según comprobante EG-%, respaldo Factura 123.' limit 1), 'Factura 123', 'la ficha del asiento dice el respaldo');
 
 select * from finish();
 rollback;

@@ -21,7 +21,7 @@ export default function Page() {
 }
 
 async function Lista() {
-  const { rol } = await exigirRol(...LECTURA);
+  const { rol, cobra } = await exigirRol(...LECTURA);
   const edita = escribe(rol);
   const [hoja, lista] = await Promise.all([imprimeHoja(), estado()]);
   // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas.
@@ -38,7 +38,7 @@ async function Lista() {
           : avisos.length ? `Ya se puede cobrar, pero hay ${avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`} por revisar: ${avisos.map((a) => a.titulo).join("; ")}.`
           : "El sistema está listo para cobrar."}
       </p>
-      {completo && rol !== "FIS" && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
+      {completo && rol !== "FIS" && (rol !== "VEN" || cobra.hojas) && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
       <ol className="cfg-lista">
         {items.map((i) => (
           <li key={i.clave} className="cfg-item">

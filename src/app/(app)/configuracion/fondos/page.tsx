@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { escribe, type Rol } from "@/lib/menu";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
@@ -20,6 +21,7 @@ async function Fondos(rol: Rol) {
   const hoy = hoyIso();
   return (
     <>
+      <p><Link href="/configuracion/fondos/distribucion" className="btn">Distribución por fondo</Link> <span className="hint">A qué fondo va cada concepto.</span></p>
       {edita && (
         <div className="caja">
           <FormAccion accion={guardarFondo} boton="Guardar fondo">

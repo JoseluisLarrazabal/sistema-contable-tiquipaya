@@ -9,7 +9,7 @@ Cada persona tiene su propio usuario; nunca se usa una cuenta compartida.
 | Contadora | Precios, egresos, pagos, correcciones, arqueo y reportes |
 | Auxiliar | Venta de hojas, frecuencias y materiales; emisión de recibos |
 | Secretaria especial | Ahorros y devolución ordinaria |
-| Delegado | Vende hojas; no edita |
+| Delegado | Solo mira. Vender hojas y registrar ahorro se habilitan en Configuración, Cajas |
 | Comisión fiscalizadora | Solo lectura |
 | Superadministrador | Administración del sistema |
 

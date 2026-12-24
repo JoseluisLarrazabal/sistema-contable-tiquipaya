@@ -182,7 +182,7 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
       return;
     }
     if (clave.current) return; // un envío en curso o algo ya registrado en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), o.llave, o.usuario, o.vacia);
+    const p = leerPendiente(almacenDeSesion(), o.llave, o.usuario, o.vacia, Object.keys(o.vacia)); // un campo agregado después no descarta el envío
     if (!p) return;
     clave.current = p.clave;
     enviado.current = p.entrada;

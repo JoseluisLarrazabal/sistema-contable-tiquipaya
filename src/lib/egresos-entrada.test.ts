@@ -61,7 +61,7 @@ test("la entrada que no es texto no rompe la validación", () => {
   assert.ok(!validarEgreso({ ...base, caja: 5 as unknown as string }).ok);
 });
 
-test("fondo: siempre viaja; null si no se eligió", () => {
+test("fondo: siempre viaja el del concepto; null si no tiene", () => {
   const sin = validarEgreso(base);
   assert.ok(sin.ok && sin.datos.fondo === null && "fondo" in sin.datos);
   const r = mal({ fondo: " F1 " });
