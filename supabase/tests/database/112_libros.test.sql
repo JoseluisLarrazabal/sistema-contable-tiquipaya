@@ -1,5 +1,5 @@
 begin;
-select plan(243);
+select plan(244);
 
 -- ============================================================ fixture
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -112,7 +112,7 @@ create function pg_temp.cta(p text) returns uuid language sql as $$
   select c.id from app.cuenta c join app.plan_cuentas pl on pl.id = c.plan_id where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pl.codigo = 'v0' and c.codigo = p $$;
 create function pg_temp.fon(p text) returns uuid language sql as $$ select id from app.centro_costo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = p $$;
 create function pg_temp.rec(p_k text) returns text language sql as $$
-  select app.recibo_texto(serie, numero) from app.operacion where id = (select id from op where k = p_k) $$;
+  select app.comprobante(serie, numero, fecha) from app.operacion where id = (select id from op where k = p_k) $$;
 create function pg_temp.f(p text) returns date language sql as $$ select p::date $$;
 -- Cuerpo de un asiento en el Diario, por la clave del asiento.
 create function pg_temp.dia(r jsonb, p_k text) returns jsonb language sql as $$
@@ -174,20 +174,21 @@ select pg_temp.flush();
 select pg_temp.con();
 
 -- ============================================================ las funciones existen y solo las ve quien debe
-select ok(has_function_privilege('authenticated', 'public.libro_diario(date, date, uuid, uuid, boolean, int)', 'execute') and not has_function_privilege('anon', 'public.libro_diario(date, date, uuid, uuid, boolean, int)', 'execute')
-  and has_function_privilege('authenticated', 'public.libro_mayor(uuid, date, date, uuid, int)', 'execute') and not has_function_privilege('anon', 'public.libro_mayor(uuid, date, date, uuid, int)', 'execute')
+select ok(has_function_privilege('authenticated', 'public.libro_diario(date, date, uuid, uuid, boolean, text, text, text, boolean, int, int)', 'execute') and not has_function_privilege('anon', 'public.libro_diario(date, date, uuid, uuid, boolean, text, text, text, boolean, int, int)', 'execute')
+  and has_function_privilege('authenticated', 'public.libro_mayor(uuid, date, date, uuid, int, uuid, uuid)', 'execute') and not has_function_privilege('anon', 'public.libro_mayor(uuid, date, date, uuid, int, uuid, uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.sumas_y_saldos(date, date, uuid, int)', 'execute') and not has_function_privilege('anon', 'public.sumas_y_saldos(date, date, uuid, int)', 'execute')
   and has_function_privilege('authenticated', 'public.libro_opciones()', 'execute') and not has_function_privilege('anon', 'public.libro_opciones()', 'execute'),
   'permisos: solo authenticated');
 select ok(not has_function_privilege('authenticated', 'app.libro_pendientes(uuid, date, date)', 'execute') and not has_function_privilege('authenticated', 'app.libro_cuenta(uuid, uuid)', 'execute')
   and not has_function_privilege('authenticated', 'app.libro_fondo(uuid, uuid)', 'execute'), 'los ayudantes de app no se pueden llamar desde fuera');
-select is((select proconfig::text from pg_proc where oid = 'public.libro_diario(date, date, uuid, uuid, boolean, int)'::regprocedure), '{"search_path=\"\""}', 'search_path vacío');
+select is((select proconfig::text from pg_proc where oid = 'public.libro_diario(date, date, uuid, uuid, boolean, text, text, text, boolean, int, int)'::regprocedure), '{"search_path=\"\""}', 'search_path vacío');
 
 -- ============================================================ Diario (06-10 a 06-15)
 select pg_temp.con();
 create temp table d1 as select public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15')) r;
 select is((select r -> 'total' ->> 'asientos' from d1), '12', 'Diario: 8 asientos manuales y 4 de operaciones (3 cobros y una anulación)');
-select is((select r -> 'total' ->> 'lineas' from d1), '24', 'Diario: 24 renglones (16 de los manuales y 8 de las operaciones: la caja y los dos fondos de la misma cuenta, juntos)');
+select is((select r -> 'total' ->> 'lineas' from d1), '28', 'el total cuenta las 28 líneas contabilizadas aunque salgan agrupadas');
+select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l), 24, 'Diario: 24 renglones (16 de los manuales y 8 de las operaciones: la caja y los dos fondos de la misma cuenta, juntos)');
 select is((select public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, null, true) -> 'total' ->> 'lineas'), '28', 'Diario detallado: 28 líneas, cada fondo en la suya');
 select is((select (r -> 'total' ->> 'debe')::numeric from d1), 4016.00, 'Diario: total del Debe, sumado por la base');
 select is((select (r -> 'total' ->> 'haber')::numeric from d1), 4016.00, 'Diario: Debe = Haber');
@@ -214,9 +215,9 @@ select is(pg_temp.dia((select r from d1), 'a10') ->> 'revierte', pg_temp.num('a9
 select is(pg_temp.dia((select r from d1), 'a4') ->> 'revertido_por', pg_temp.num('a11')::text, 'reversión fuera del periodo: el original igual dice por cuál fue revertido');
 select is(pg_temp.dia((select r from d1), 'a11'), null, 'y la reversión de fuera no sale');
 select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a where a ? 'revierte'), 3, 'tres reversiones visibles: a7, a10 y la anulación de la operación; ninguna se oculta ni compensa');
-select is((select a ->> 'recibo' from d1, jsonb_array_elements(r -> 'asientos') a where a ->> 'recibo' = pg_temp.rec('o1')), pg_temp.rec('o1'), 'el asiento de una operación dice su recibo');
-select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a where a ? 'recibo'), 4, 'solo los asientos de operaciones llevan recibo');
-select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a where a ->> 'recibo' = (select app.recibo_texto(serie, numero) from app.operacion where revierte_a = (select id from op where k = 'o2'))), 1, 'la anulación lleva el recibo de la anulación');
+select is((select a ->> 'comprobante' from d1, jsonb_array_elements(r -> 'asientos') a where a ->> 'comprobante' = pg_temp.rec('o1')), pg_temp.rec('o1'), 'el asiento de una operación dice su recibo');
+select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a where a ? 'comprobante'), 4, 'solo los asientos de operaciones llevan recibo');
+select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a where a ->> 'comprobante' = (select app.comprobante(serie, numero, fecha) from app.operacion where revierte_a = (select id from op where k = 'o2'))), 1, 'la anulación lleva el recibo de la anulación');
 select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where l ? 'coincide'), 0, 'sin filtro las líneas no llevan marca');
 select is((select r ? 'coincidentes' from d1), false, 'sin filtro no hay totales de coincidentes');
 -- Filtros
@@ -261,7 +262,7 @@ select is((select (r ->> 'saldo_anterior')::numeric from pg_temp.mayor('511', '2
 select is((select r -> 'movimientos' -> 0 ->> 'importe_me' || '|' || (r -> 'movimientos' -> 0 ->> 'tc') from pg_temp.mayor('11104', '2027-06-10', '2027-06-15') r), '100.00|6.960000', 'Mayor en dólares: importe y tasa de la línea');
 select is((select (r -> 'movimientos' -> 0 ->> 'saldo')::numeric from pg_temp.mayor('11104', '2027-06-10', '2027-06-15') r), 696.00, 'y el saldo corrido sigue en bolivianos');
 select is((select r -> 'movimientos' -> 0 ->> 'persona' from pg_temp.mayor('211', '2027-06-10', '2027-06-15') r), 'Persona 1', 'persona del movimiento');
-select is((select r -> 'movimientos' -> 0 ->> 'glosa' from pg_temp.mayor('211', '2027-06-10', '2027-06-15') r), 'Ahorro de afiliado', 'la glosa del asiento cuando la línea no tiene');
+select is((select r -> 'movimientos' -> 0 ->> 'glosa' from pg_temp.mayor('211', '2027-06-10', '2027-06-15') r), 'Ahorro de afiliado', 'la glosa es la del asiento');
 select is((select (r ->> 'saldo_final')::numeric from pg_temp.mayor('511', '2027-06-10', '2027-06-15', 'F1') r), 500.00, 'filtro de fondo: solo las líneas de F1 (300 + 200 + reversión...)');
 select is((select r -> 'total' ->> 'movimientos' from pg_temp.mayor('511', '2027-06-10', '2027-06-15', 'F1') r), '1', 'filtro de fondo: un movimiento');
 select is((select r -> 'fondo' ->> 'codigo' from pg_temp.mayor('511', '2027-06-10', '2027-06-15', 'F1') r), 'F1', 'la respuesta dice el fondo');
@@ -334,28 +335,31 @@ select is((select (r -> 'total' ->> 'debe') || '|' || (r -> 'total' ->> 'haber')
           (select (r -> 'total' ->> 'debe') || '|' || (r -> 'total' ->> 'haber') || '|' || (r -> 'total' ->> 'asientos') from dd), 'agrupado y detallado: mismo Debe, mismo Haber, mismos asientos');
 select is((select count(*)::int from d1 a, dd b, jsonb_array_elements(a.r -> 'asientos') x, jsonb_array_elements(b.r -> 'asientos') y
            where x ->> 'id' = y ->> 'id' and ((x ->> 'debe')::numeric <> (y ->> 'debe')::numeric or (x ->> 'haber')::numeric <> (y ->> 'haber')::numeric)), 0, 'y cada asiento suma lo mismo en los dos modos');
-select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where l ->> 'codigo' = '41101' and a ->> 'recibo' is not null), 4,
+select is((select count(*)::int from d1, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where l ->> 'codigo' = '41101' and a ->> 'comprobante' is not null), 4,
           'agrupado: la cuenta de ingreso sale en una sola línea por cobro (3 cobros y la anulación)');
 select is((select count(*)::int from dd, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where l ->> 'codigo' = '41101'), 8, 'detallado: una línea por fondo');
 select is((select l ->> 'fondo' || '|' || (l ->> 'haber') from d1, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l
-           where a ->> 'recibo' = pg_temp.rec('o1') and l ->> 'codigo' = '41101'), '2 fondos|90.00', 'agrupado: los importes se suman y el fondo dice «2 fondos»');
+           where a ->> 'comprobante' = pg_temp.rec('o1') and l ->> 'codigo' = '41101'), '2 fondos|90.00', 'agrupado: los importes se suman y el fondo dice «2 fondos»');
 select is((select string_agg(l ->> 'fondo' || ':' || (l ->> 'haber'), ',' order by l ->> 'fondo') from dd, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l
-           where a ->> 'recibo' = pg_temp.rec('o1') and l ->> 'codigo' = '41101'), 'F1:60.00,F2:30.00', 'detallado: cada fondo con su importe');
+           where a ->> 'comprobante' = pg_temp.rec('o1') and l ->> 'codigo' = '41101'), 'F1:60.00,F2:30.00', 'detallado: cada fondo con su importe');
 -- Con filtro de fondo se detalla siempre: hay que marcar la línea que cumple
 create temp table dg as select public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, pg_temp.fon('F1'), false) r;
 select is((select r ->> 'detalle' from dg), 'true', 'con filtro de fondo se detalla aunque no se pida');
-select is((select count(*)::int from dg, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where l ->> 'codigo' = '41101' and a ->> 'recibo' is not null), 8, 'y las dos líneas del ingreso salen separadas');
-select is((select count(*)::int from dg, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where (l ->> 'coincide')::boolean and a ->> 'recibo' is not null), 4, 'una sola línea marcada en cada asiento de operación (la del fondo F1)');
--- Tope: sobre lo que se mostraría, sin armar las filas
-select is((select r ->> 'excede' from public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, null, false, 35) r), 'true', 'Diario: 36 renglones (12 asientos y 24 líneas) pasan de un tope de 35');
-select is((select r ->> 'filas' from public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, null, false, 35) r), '36', 'y la respuesta dice cuántas son');
-select is((select r -> 'asientos' from public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, null, false, 35) r), '[]'::jsonb, 'sin filas');
-select is((select r -> 'total' from public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, null, false, 35) r), (select r -> 'total' from d1), 'pero con los mismos totales');
-select is((select (r -> 'pendientes') from public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, null, false, 35) r), (select r -> 'pendientes' from d1), 'y los mismos avisos');
-select is((select r ? 'excede' from public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, null, false, 36) r), false, 'con el tope justo se arma el libro');
-select is((select r ? 'excede' from d1), false, 'sin tope se arma siempre');
-select is(pg_temp.err('select public.libro_diario(pg_temp.f(''2027-06-10''), pg_temp.f(''2027-06-15''), null, null, false, 0)'), 'P0001', 'un tope de 0 es un error');
-select is((select (r -> 'coincidentes' ->> 'haber') from public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), null, pg_temp.fon('F2'), false, 1) r), '90.00', 'con tope y filtro, los coincidentes también vienen');
+select is((select count(*)::int from dg, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where l ->> 'codigo' = '41101' and a ->> 'comprobante' is not null), 8, 'y las dos líneas del ingreso salen separadas');
+select is((select count(*)::int from dg, jsonb_array_elements(r -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where (l ->> 'coincide')::boolean and a ->> 'comprobante' is not null), 4, 'una sola línea marcada en cada asiento de operación (la del fondo F1)');
+-- Páginas de asientos enteros: los totales son de todo el periodo
+create function pg_temp.pag(p int, t int, f uuid default null) returns jsonb language sql as $$
+  select public.libro_diario(pg_temp.f('2027-06-10'), pg_temp.f('2027-06-15'), p_fondo => f, p_pagina => p, p_tam => t) $$;
+select is((select string_agg(jsonb_array_length(pg_temp.pag(p, 5) -> 'asientos')::text, ',' order by p) from generate_series(1, 3) p), '5,5,2', '12 asientos de a 5: tres páginas');
+select is((select string_agg(a ->> 'numero', ',' order by p, o) from generate_series(1, 3) p, jsonb_array_elements(pg_temp.pag(p, 5) -> 'asientos') with ordinality t (a, o)),
+          (select string_agg(a ->> 'numero', ',' order by o) from d1, jsonb_array_elements(r -> 'asientos') with ordinality t (a, o)), 'juntas son el libro, en el mismo orden y sin repetir');
+select is((select count(*)::int from generate_series(1, 3) p, jsonb_array_elements(pg_temp.pag(p, 5) -> 'asientos') a where (a ->> 'debe')::numeric <> (a ->> 'haber')::numeric), 0, 'ningún asiento se parte entre dos páginas');
+select is(pg_temp.pag(2, 5) -> 'total', (select r -> 'total' from d1), 'los totales son de todo el periodo, no de la página');
+select is(pg_temp.pag(2, 5) -> 'pendientes', (select r -> 'pendientes' from d1), 'y los mismos avisos');
+select is((select concat_ws('|', r ->> 'pagina', r ->> 'paginas') from pg_temp.pag(99, 5) r), '3|3', 'una página de más abre la última');
+select is((select r ? 'paginas' from d1), false, 'sin página viene todo');
+select is(pg_temp.err('select pg_temp.pag(0, 5)'), 'P0001', 'la página 0 es un error');
+select is(pg_temp.pag(1, 1, pg_temp.fon('F2')) -> 'coincidentes' ->> 'haber', '90.00', 'con página y filtro, los coincidentes son de todo');
 select is(pg_temp.err(format('select public.libro_diario(pg_temp.f(''2027-06-10''), pg_temp.f(''2027-06-15''), %L)', pg_temp.cta('111'))), 'P0001', 'el Diario rechaza una cuenta no imputable igual que el Mayor');
 
 -- ============================================================ Mayor agrupado
@@ -509,9 +513,9 @@ select is((select pg_temp.lin(r, 'g1') from gx),
   'Diario detallado: las nueve líneas tal cual');
 select is((select (r -> 'total' ->> 'debe') || '|' || (r -> 'total' ->> 'haber') from gd), (select (r -> 'total' ->> 'debe') || '|' || (r -> 'total' ->> 'haber') from gx), 'mismos totales en los dos modos');
 create temp table gm as select pg_temp.mayor1('312', '2027-07-12', '2027-07-12') r;
-select is((select string_agg((m ->> 'debe') || '/' || (m ->> 'haber') || ':' || (m ->> 'saldo') || ':' || coalesce(m ->> 'fondo', '-') || ':' || (m ->> 'glosa'), ' ; ' order by o)
+select is((select string_agg((m ->> 'debe') || '/' || (m ->> 'haber') || ':' || (m ->> 'saldo') || ':' || coalesce(m ->> 'fondo', '-') || ':' || (m ->> 'glosa') || coalesce(' + ' || (m ->> 'glosa_linea'), ''), ' ; ' order by o)
            from gm, jsonb_array_elements(r -> 'movimientos') with ordinality t (m, o)),
-  '35.00/0.00:-35.00:2 fondos y sin fondo:Prueba de agrupación ; 3.00/0.00:-38.00:-:Descuento ; 0.00/150.00:112.00:F1:Prueba de agrupación',
+  '35.00/0.00:-35.00:2 fondos y sin fondo:Prueba de agrupación ; 3.00/0.00:-38.00:-:Prueba de agrupación + Descuento ; 0.00/150.00:112.00:F1:Prueba de agrupación',
   'Mayor: tres movimientos (el Debe sin glosa, el del descuento y el Haber) con su saldo corrido exacto en el orden de la hoja');
 select is((select (r -> 'total' ->> 'debe') || '|' || (r -> 'total' ->> 'haber') || '|' || (r ->> 'saldo_final') || '|' || (r ->> 'saldo_anterior') from gm), '38.00|150.00|112.00|0', 'Mayor: totales y saldos');
 create temp table gf as select pg_temp.mayor1('312', '2027-07-12', '2027-07-12', 'F1') r;
@@ -529,8 +533,8 @@ select is((select count(*)::int from public.libro_diario(pg_temp.f('2027-07-13')
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-16' $$;
 
 -- ============================================================ periodos, argumentos y errores
-select is(pg_temp.err('select public.libro_diario(pg_temp.f(''2027-05-15''), pg_temp.f(''2027-06-15''))'), 'P0001', 'Diario: más de 31 días');
-select is(pg_temp.err('select public.libro_diario(pg_temp.f(''2027-05-16''), pg_temp.f(''2027-06-15''))'), 'ok', 'Diario: 31 días justos');
+select is(pg_temp.err('select public.libro_diario(pg_temp.f(''2026-06-15''), pg_temp.f(''2027-06-16''))'), 'P0001', 'Diario: 367 días');
+select is(pg_temp.err('select public.libro_diario(pg_temp.f(''2026-06-16''), pg_temp.f(''2027-06-16''))'), 'ok', 'Diario: 366 días justos, una gestión completa');
 select is(pg_temp.err('select public.libro_diario(pg_temp.f(''2027-06-10''), pg_temp.f(''2027-06-17''))'), 'P0001', 'Diario: fecha futura');
 select is(pg_temp.err('select public.libro_diario(pg_temp.f(''2027-06-15''), pg_temp.f(''2027-06-10''))'), 'P0001', 'Diario: periodo invertido');
 select is(pg_temp.err('select public.libro_diario(''-infinity'', pg_temp.f(''2027-06-10''))'), 'P0001', 'Diario: fecha infinita');

@@ -6,12 +6,13 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
-import { atajosLibro, avisosDescuadre, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, rutaExcel, rutaLibro, type ClaveLibro, type Opciones } from "@/lib/libros";
+import { atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { leerLibro, leerOpciones } from "./datos";
 import { Avisos, HojaDiario, HojaMayor, HojaSumas } from "./hojas";
+import { PeriodoLibro } from "./periodo";
 
 export const metadata = { title: "Contabilidad" };
 
@@ -35,18 +36,32 @@ function SelectorCuenta({ id, opciones, valor, obligatoria }: { id: string; opci
   );
 }
 
+const Pagina = ({ a, si, children }: { a: string; si: boolean; children: string }) =>
+  si ? <Link className="btn" href={a} prefetch={false}>{children}</Link> : <span className="btn" aria-disabled="true">{children}</span>;
+
 async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contabilidad">["searchParams"] }) {
   const ctx = await exigirRol(...LECTURA);
   const hoy = hoyIso();
-  const e = leerEntrada(await searchParams, hoy);
+  const sp = await searchParams;
+  const e = leerEntrada(sp, hoy);
   const { libro, periodo: p } = e;
   const supabase = await crearCliente();
 
+  if (libro === "mayor" && typeof sp.codigo === "string" && !e.cuenta) {
+    const cuenta = (await leerOpciones(supabase))?.planes.toSorted((x, y) => y.vigente_desde.localeCompare(x.vigente_desde)).flatMap((x) => x.cuentas).find((x) => x.codigo === sp.codigo);
+    if (cuenta) redirect(rutaLibro("mayor", { cuenta: cuenta.id, persona: e.persona, desde: `${hoy.slice(0, 4)}-01-01`, hasta: hoy }));
+  }
+
   const listo = p.ok && e.errores.length === 0 && (libro !== "mayor" || e.cuenta !== undefined);
-  const [opciones, lectura] = await Promise.all([
-    leerOpciones(supabase),
-    listo ? leerLibro(supabase, { libro, desde: p.ok ? p.desde : "", hasta: p.ok ? p.hasta : "", cuenta: e.cuenta, fondo: e.fondo, nivel: e.nivel, detalle: e.detalle, tope: MAX_FILAS_PANTALLA }) : null,
-  ]);
+  const lee = async () => {
+    if (!listo || !p.ok) return null;
+    const pedido = { ...e, desde: p.desde, hasta: p.hasta, tope: MAX_FILAS_PANTALLA };
+    const r = await leerLibro(supabase, pedido);
+    // Entero para imprimir, solo si cabe: la primera página ya dice cuántas líneas son.
+    if (!e.todo || !r.ok || r.libro !== "diario" || (r.datos.paginas ?? 1) === 1 || r.datos.total.lineas > MAX_FILAS_PANTALLA) return r;
+    return leerLibro(supabase, { ...pedido, pagina: undefined });
+  };
+  const [opciones, lectura] = await Promise.all([leerOpciones(supabase), lee()]);
   let error: string | null = null;
   if (lectura && !lectura.ok) {
     if (lectura.codigo === "42501") redirect("/sin-acceso");
@@ -59,16 +74,27 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   // Con una fecha inválida el formulario conserva lo escrito en vez de borrarlo.
   const desde = p.ok ? p.desde : e.crudo.desde ?? "";
   const hasta = p.ok ? p.hasta : e.crudo.hasta ?? "";
-  const filtros = { desde: p.ok && p.explicito ? p.desde : undefined, hasta: p.ok && p.explicito ? p.hasta : undefined, fondo: e.fondo, cuenta: e.cuenta, nivel: e.nivel, detalle: e.detalle };
+  const { cuenta, fondo, sinFondo, nivel, tipo, origen, buscar, agrupar, ocultar, persona, vehiculo } = e;
+  const vista = { cuenta, fondo, sinFondo, nivel, tipo, origen, buscar, agrupar, ocultar, persona, vehiculo };
+  const filtros = { desde: p.ok && p.explicito ? p.desde : undefined, hasta: p.ok && p.explicito ? p.hasta : undefined, ...vista };
   const cab = p.ok
     ? { org: ctx.orgNombre, usuario: ctx.nombre, desde: p.desde, hasta: p.hasta, contabiliza: !soloMira(ctx.rol),
         emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) }
     : null;
-  const excel = p.ok ? rutaExcel(libro, { desde: p.desde, hasta: p.hasta, cuenta: e.cuenta, fondo: e.fondo, nivel: e.nivel, detalle: e.detalle }) : null;
-  const def = LIBROS[libro];
-  const grande = lectura?.ok && lectura.libro !== "sumas" && lectura.datos.excede === true;
-  const filas = lectura?.ok && lectura.libro !== "sumas" ? lectura.datos.filas ?? 0 : 0;
-  const errores = [...(!p.ok ? [p.mensaje] : []), ...e.errores, ...(error ? [error] : []), ...(opciones === null ? ["No se pudo cargar la lista de cuentas y fondos. Recarga la página."] : [])];
+  const excel = p.ok ? rutaExcel(libro, { ...vista, desde: p.desde, hasta: p.hasta }) : null;
+  const mayor = lectura?.ok && lectura.libro === "mayor" ? lectura.datos : null;
+  const grande = mayor?.excede === true;
+  const diario = lectura?.ok && lectura.libro === "diario" ? lectura.datos : null;
+  const paginas = diario?.paginas ?? 1;
+  const cabeEntero = (diario?.total.lineas ?? 0) <= MAX_FILAS_PANTALLA;
+  const irA = (pagina: number) => rutaLibro("diario", { ...filtros, pagina });
+  const avanzados = [cuenta, fondo ?? sinFondo, tipo, origen, agrupar, ocultar].filter(Boolean).length;
+  const desdePlan = opciones?.planes.map((x) => Number(x.vigente_desde.slice(0, 4))) ?? [];
+  const anioHoy = Number(hoy.slice(0, 4));
+  const primero = Math.max(2000, Math.min(anioHoy, ...desdePlan));
+  const anios = Array.from({ length: anioHoy - primero + 1 }, (_, i) => anioHoy - i);
+  const errores = [...(!p.ok ? [p.mensaje] : []), ...e.errores, ...(error ? [error] : []), ...(opciones === null ? ["No se pudo cargar la lista de cuentas y fondos. Recarga la página."] : []),
+    ...(e.todo && !cabeEntero ? ["Este periodo es muy largo para imprimirlo de una vez. Elige uno más corto o descarga el Excel."] : [])];
 
   return (
     <section className="view rep" aria-labelledby="titulo">
@@ -92,55 +118,113 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
             </Link>
           ))}
         </nav>
-        <form method="get" className="lib-form" aria-label="Filtros del libro" key={[libro, desde, hasta, e.cuenta, e.fondo, e.nivel, e.detalle].join("|")}>
+        <form method="get" className="lib-form" aria-label="Filtros del libro" key={[libro, desde, hasta, ...Object.values(vista)].join("|")}>
           <input type="hidden" name="l" value={libro} />
-          <div className="field"><label htmlFor="lib-desde">Desde</label><input id="lib-desde" name="desde" type="date" autoComplete="off" className="input" defaultValue={desde} max={hoy} required /></div>
-          <div className="field"><label htmlFor="lib-hasta">Hasta</label><input id="lib-hasta" name="hasta" type="date" autoComplete="off" className="input" defaultValue={hasta} max={hoy} required /></div>
-          {libro !== "sumas" && opciones && (
-            <div className="field lib-cuenta"><label htmlFor="lib-cuenta">{libro === "mayor" ? "Cuenta" : "Cuenta (opcional)"}</label><SelectorCuenta id="lib-cuenta" opciones={opciones} valor={e.cuenta} obligatoria={libro === "mayor"} /></div>
+          <PeriodoLibro desde={desde} hasta={hasta} hoy={hoy} anios={anios} />
+          {libro === "mayor" && opciones && (
+            <div className="field lib-cuenta"><label htmlFor="lib-cuenta">Cuenta</label><SelectorCuenta id="lib-cuenta" opciones={opciones} valor={cuenta} obligatoria /></div>
           )}
-          {opciones && (
+          {libro !== "diario" && opciones && (
             <div className="field"><label htmlFor="lib-fondo">Fondo</label>
-              <select id="lib-fondo" name="fondo" className="input" defaultValue={e.fondo ?? ""}>
+              <select id="lib-fondo" name="fondo" className="input" defaultValue={fondo ?? ""}>
                 <option value="">Todos los fondos</option>
-                {opciones.fondos.map((f) => <option key={f.id} value={f.id}>{f.codigo} · {f.nombre}</option>)}
+                {opciones.fondos.map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+              </select>
+            </div>
+          )}
+          {mayor && (mayor.persona || (mayor.personas?.length ?? 0) > 0) && (
+            <div className="field lib-cuenta"><label htmlFor="lib-persona">Persona</label>
+              <select id="lib-persona" name="persona" className="input" defaultValue={persona ?? ""}>
+                <option value="">Todas las personas</option>
+                {mayor.personas?.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                {mayor.persona && !mayor.personas?.some((x) => x.id === mayor.persona!.id) && <option value={mayor.persona.id}>{mayor.persona.nombre}</option>}
+              </select>
+            </div>
+          )}
+          {mayor && (mayor.vehiculo || (mayor.vehiculos?.length ?? 0) > 0) && (
+            <div className="field"><label htmlFor="lib-vehiculo">Vehículo</label>
+              <select id="lib-vehiculo" name="vehiculo" className="input" defaultValue={vehiculo ?? ""}>
+                <option value="">Todos los vehículos</option>
+                {mayor.vehiculos?.map((x) => <option key={x.id} value={x.id}>{x.placa}</option>)}
+                {mayor.vehiculo && !mayor.vehiculos?.some((x) => x.id === mayor.vehiculo!.id) && <option value={mayor.vehiculo.id}>{mayor.vehiculo.placa}</option>}
               </select>
             </div>
           )}
           {libro === "sumas" && (
             <div className="field"><label htmlFor="lib-nivel">Hasta el nivel</label>
-              <select id="lib-nivel" name="nivel" className="input" defaultValue={String(e.nivel)}>
+              <select id="lib-nivel" name="nivel" className="input" defaultValue={String(nivel)}>
                 {NIVELES.map((n, i) => <option key={n} value={i + 1}>{i + 1} · {n}</option>)}
               </select>
             </div>
           )}
-          {libro === "diario" && <label className="lib-check"><input type="checkbox" name="detalle" value="1" defaultChecked={e.detalle} />Detallar fondos</label>}
+          {libro === "diario" && (
+            <div className="field lib-cuenta"><label htmlFor="lib-buscar">Buscar</label>
+              <input id="lib-buscar" name="buscar" type="search" autoComplete="off" spellCheck={false} maxLength={MAX_BUSCAR} className="input" defaultValue={buscar ?? ""} placeholder="Glosa, placa, socio, cuenta o comprobante…" /></div>
+          )}
           <button type="submit" className="btn btn-primary">Ver</button>
+          {libro === "diario" && opciones && (
+            <details className="lib-mas" open={avanzados > 0}>
+              <summary>Más filtros{avanzados > 0 && ` (${avanzados})`}</summary>
+              <div className="lib-form">
+                <div className="field"><label htmlFor="lib-tipo">Tipo</label>
+                  <select id="lib-tipo" name="tipo" className="input" defaultValue={tipo ?? ""}>
+                    <option value="">Todos los tipos</option>
+                    {Object.entries(TIPOS_ASIENTO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                  </select>
+                </div>
+                <div className="field"><label htmlFor="lib-origen">Origen</label>
+                  <select id="lib-origen" name="origen" className="input" defaultValue={origen ?? ""}>
+                    <option value="">Automáticos y manuales</option>
+                    {Object.entries(ORIGENES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                  </select>
+                </div>
+                <div className="field lib-cuenta"><label htmlFor="lib-cuenta">Cuenta</label><SelectorCuenta id="lib-cuenta" opciones={opciones} valor={cuenta} obligatoria={false} /></div>
+                <div className="field"><label htmlFor="lib-fondo">Fondo</label>
+                  <select id="lib-fondo" name="fondo" className="input" defaultValue={sinFondo ? "sin" : fondo ?? ""}>
+                    <option value="">Todos los fondos</option>
+                    <option value="sin">Sin fondo</option>
+                    {opciones.fondos.map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+                  </select>
+                </div>
+                <label className="lib-check"><input type="checkbox" name="agrupar" value="1" defaultChecked={agrupar} />Agrupar los fondos</label>
+                <label className="lib-check"><input type="checkbox" name="ocultar" value="1" defaultChecked={ocultar} />Ocultar la columna Fondo</label>
+              </div>
+            </details>
+          )}
         </form>
-        <div className="rep-atajos lib-atajos">
-          {atajosLibro(libro, hoy).map((a) => <Link key={a.etiqueta} className="btn" href={rutaLibro(libro, { ...filtros, desde: a.desde, hasta: a.hasta })}>{a.etiqueta}</Link>)}
-        </div>
-        <p className="hint rep-limite">Hasta {def.maxDias} días por libro. Los tres libros salen de los mismos asientos.{libro === "diario" ? " Con un fondo elegido se detalla cada línea." : ""}</p>
         {errores.map((m) => <p key={m} className="err" role="alert"><Icono nombre="circle-alert" />{m}</p>)}
         {libro === "mayor" && e.cuenta === undefined && p.ok && (
           <p className="hint">Elige la cuenta y pulsa Ver, o abre su Mayor desde un renglón de Sumas y Saldos.</p>
         )}
-        {grande && <p className="err" role="alert"><Icono nombre="circle-alert" />Este periodo tiene {filas.toLocaleString("es-BO")} {libro === "mayor" ? "movimientos" : "renglones"}: son demasiados para la pantalla y el PDF. Acorta el periodo o descarga el Excel, que trae todo.</p>}
-        {grande && cab && lectura?.ok && (
-          <Avisos p={lectura.datos.pendientes} c={cab} avisos={lectura.libro === "diario" ? avisosDescuadre("diario", lectura.datos, !!lectura.datos.fondo) : []} />
-        )}
+        {grande && <p className="err" role="alert"><Icono nombre="circle-alert" />Este periodo tiene {(mayor.filas ?? 0).toLocaleString("es-BO")} movimientos: son demasiados para la pantalla y el PDF. Acorta el periodo o descarga el Excel, que trae todo.</p>}
+        {grande && cab && <Avisos p={mayor.pendientes} c={cab} avisos={[]} />}
+        <div className="lib-barra">
+          <div className="rep-atajos lib-atajos">
+            {atajosLibro(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={rutaLibro(libro, { ...filtros, desde: a.desde, hasta: a.hasta })}>{a.etiqueta}</Link>)}
+          </div>
         {cab && lectura?.ok && (
           <div className="rep-acciones">
-            {!grande && <BotonImprimir />}
+            {!grande && (paginas === 1 ? <BotonImprimir /> : cabeEntero && <Link className="btn" href={rutaLibro("diario", { ...filtros, todo: true })} prefetch={false}><Icono nombre="printer" />Preparar para imprimir</Link>)}
             <a className="btn" href={excel!} download><Icono nombre="download" />Descargar Excel</a>
-            <span className="hint">Del {formatearFecha(cab.desde)} al {formatearFecha(cab.hasta)}</span>
+            {e.todo && paginas === 1 && <Link className="btn" href={rutaLibro("diario", filtros)}>Volver a ver por páginas</Link>}
+            {paginas > 1 && !cabeEntero && <span className="hint">Para imprimir, elige un periodo más corto: este no cabe en un solo PDF.</span>}
           </div>
         )}
+        </div>
         <AvisoPagina />
       </div>
-      {cab && lectura?.ok && !grande && (lectura.libro === "diario" ? <HojaDiario d={lectura.datos} c={cab} />
+      {cab && lectura?.ok && !grande && (lectura.libro === "diario" ? <HojaDiario d={lectura.datos} c={cab} vista={vista} />
         : lectura.libro === "mayor" ? <HojaMayor d={lectura.datos} c={cab} />
         : <HojaSumas d={lectura.datos} c={cab} />)}
+      {diario && paginas > 1 && (
+        <nav aria-label="Páginas del Diario" className="rep-ui lib-paginas">
+          <Pagina a={irA(1)} si={(diario.pagina ?? 1) > 1}>Primera</Pagina>
+          <Pagina a={irA((diario.pagina ?? 1) - 1)} si={(diario.pagina ?? 1) > 1}>Anterior</Pagina>
+          <span className="num" aria-current="page">Página {diario.pagina} de {paginas}</span>
+          <Pagina a={irA((diario.pagina ?? 1) + 1)} si={(diario.pagina ?? 1) < paginas}>Siguiente</Pagina>
+          <Pagina a={irA(paginas)} si={(diario.pagina ?? 1) < paginas}>Última</Pagina>
+        </nav>
+      )}
     </section>
   );
 }

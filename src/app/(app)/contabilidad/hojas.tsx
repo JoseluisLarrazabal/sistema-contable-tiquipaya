@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Icono } from "@/components/icono";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
-import { avisosDescuadre, contrarioMayor, lineasFiltro, LIBROS, notaNiveles, rutaDiarioDia, rutaMayor, textoAnuladas, textoPendientes, tipoAsiento, type Aviso, type ClaveLibro, type Diario, type Mayor,
-  type Pendientes, type Sumas } from "@/lib/libros";
+import { avisosDescuadre, contrarioMayor, ladoSaldo, lineasFiltro, LIBROS, notaNiveles, numeroAsiento, rutaAsiento, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Aviso, type ClaveLibro,
+  type Diario, type LineaDiario, type Mayor, type NumeroAsiento, type Pendientes, type Sumas, type Vista } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { contabilizarDesdeLibro } from "./acciones";
 
@@ -17,9 +17,9 @@ function Cabecera({ clave, c, lineas, children }: { clave: ClaveLibro; c: Cab; l
   return (
     <header className="rep-cab">
       <div>
-        <p className="rep-org">{c.org}</p>
-        <h2 className="rep-titulo">{LIBROS[clave].titulo}</h2>
-        <p className="rep-periodo">Periodo: desde {formatearFecha(c.desde)} al {formatearFecha(c.hasta)} · Importes en bolivianos (Bs)</p>
+        <p className="rep-org lib-may">{c.org}</p>
+        <h2 className="rep-titulo lib-may">{LIBROS[clave].titulo}</h2>
+        <p className="rep-periodo"><b>{textoGestion(c.desde, c.hasta)}</b> · Periodo: {formatearFecha(c.desde)} al {formatearFecha(c.hasta)} · Expresado en bolivianos (Bs)</p>
         {lineas?.map((l) => <p key={l} className="rep-periodo">{l}</p>)}
       </div>
       {children}
@@ -62,105 +62,142 @@ export function Avisos({ p, avisos, c }: { p: Pendientes; avisos: Aviso[]; c: Ca
   );
 }
 
-const Marcas = ({ x }: { x: { revierte?: number | string | null; revertido_por?: number | string | null } }) => (
+const Marcas = ({ x }: { x: { revierte?: NumeroAsiento | null; revertido_por?: NumeroAsiento | null } }) => (
   <>
-    {x.revierte != null && <span className="tag-void">Anula el asiento {x.revierte}</span>}
-    {x.revertido_por != null && <span className="tag-void">Anulado por el asiento {x.revertido_por}</span>}
+    {x.revierte != null && <span className="tag-void">Anula el asiento {numeroAsiento(x.revierte)}</span>}
+    {x.revertido_por != null && <span className="tag-void">Anulado por el asiento {numeroAsiento(x.revertido_por)}</span>}
   </>
 );
 
-// ---- Libro Diario. Con filtro, el asiento sale entero y sus líneas que cumplen van marcadas.
-export function HojaDiario({ d, c }: { d: Diario; c: Cab }) {
-  const filtrado = d.coincidentes !== undefined;
+// Lo que la línea tiene además de su cuenta: persona, dólares y glosa propia.
+const Detalle = ({ l, comprobante }: { l: { persona?: string | null; importe_me?: number | null; tc?: number | null; glosa?: string | null }; comprobante?: string | null }) => {
+  const partes = [l.persona, l.importe_me != null && `$us ${dinero(l.importe_me)} a ${tasa(l.tc ?? 0)}`, l.glosa !== comprobante && l.glosa].filter(Boolean);
+  return partes.length > 0 && <small className="lib-glosa lib-bajo">{partes.join(" · ")}</small>;
+};
+const Importe = ({ n }: { n: number }) => <td className="num">{n === 0 ? <span className="lib-nada">—</span> : dinero(n)}</td>;
+
+// Las líneas de un asiento con las columnas que son suyas: código, cuenta, Debe, Haber y fondo.
+export function LineasAsiento({ lineas }: { lineas: LineaDiario[] }) {
+  return lineas.map((l) => (
+    <tr key={l.n}>
+      <td className="mono">{l.codigo}</td><td>{l.cuenta}<Detalle l={l} /></td><Importe n={l.debe} /><Importe n={l.haber} /><td className="lib-fondo">{l.fondo_nombre ?? l.fondo ?? "—"}</td>
+    </tr>
+  ));
+}
+
+const FilaTotal = ({ etiqueta, debe, haber, clase, conFondo }: { etiqueta: string; debe: number; haber: number; clase: string; conFondo: boolean }) => (
+  <tr className={clase}><th scope="row" colSpan={7}><span>{etiqueta}</span></th><td className="num">{dinero(debe)}</td><td className="num">{dinero(haber)}</td>{conFondo && <td />}</tr>
+);
+
+// ---- Libro Diario: tabla continua de diez columnas, un bloque por asiento. Con filtro el asiento sale entero y las líneas que cumplen van marcadas.
+export function HojaDiario({ d, c, vista }: { d: Diario; c: Cab; vista: Vista }) {
+  const conFondo = !vista.ocultar;
   return (
-    <article className="rep-hoja rep-h lib-hoja" role="region" tabIndex={0} aria-label={LIBROS.diario.titulo}>
-      <Cabecera clave="diario" c={c} lineas={lineasFiltro("diario", d)} />
+    <article className="rep-hoja rep-h lib-hoja" aria-label={LIBROS.diario.titulo}>
+      <Cabecera clave="diario" c={c} lineas={lineasFiltro("diario", d, vista)}>
+        <dl className="lib-cifras">
+          <div><dt>Asientos</dt><dd className="num">{d.total.asientos.toLocaleString("es-BO")}</dd></div>
+          <div><dt>Total Debe</dt><dd className="num">{dinero(d.total.debe)}</dd></div>
+          <div><dt>Total Haber</dt><dd className="num">{dinero(d.total.haber)}</dd></div>
+          <div><dt>Diferencia</dt><dd className="num">{dinero(d.total.debe - d.total.haber)}</dd></div>
+        </dl>
+      </Cabecera>
       <Avisos p={d.pendientes} c={c} avisos={avisosDescuadre("diario", d, !!d.fondo)} />
-      {d.asientos.length === 0 ? <Vacio c={c} que="asientos" /> : (
-        <table className="rep-tbl lib-diario">
-          <caption className="sr">Asientos del periodo, cada uno con sus líneas</caption>
-          <thead>
-            <tr><th scope="col">Fecha</th><th scope="col" className="num">N.º</th><th scope="col">Código</th><th scope="col">Cuenta</th><th scope="col">Fondo</th><th scope="col">Persona</th>
-              <th scope="col" className="num">Debe</th><th scope="col" className="num">Haber</th><th scope="col" className="num">Dólares</th></tr>
-          </thead>
-          {d.asientos.map((a) => (
-            <tbody key={a.id}>
-              <tr className="rep-conc lib-asiento">
-                <td className="mono">{formatearFecha(a.fecha)}</td>
-                <td className="mono num">{a.numero}</td>
-                <th scope="rowgroup" colSpan={4}>
-                  <span className="lib-tipo">{tipoAsiento(a.tipo)}</span> {a.glosa}
-                  {a.recibo && <span className="mono lib-recibo">Recibo {a.recibo}</span>}
-                  <Marcas x={a} />
-                </th>
-                <td className="num">{dinero(a.debe)}</td><td className="num">{dinero(a.haber)}</td><td />
-              </tr>
-              {a.lineas.map((l) => (
-                <tr key={l.n} className={l.coincide ? "lib-coincide" : filtrado ? "lib-otra" : undefined}>
-                  <td /><td />
-                  <td className="mono">{l.coincide && <span className="sr">Coincide con el filtro. </span>}{l.codigo}</td>
-                  <td className="cut">{l.cuenta}{l.glosa && <small className="lib-glosa"> — {l.glosa}</small>}</td>
-                  <td className="nowrap">{l.fondo}</td>
-                  <td className="cut">{l.persona}</td>
-                  <td className="num">{monto(l.debe)}</td><td className="num">{monto(l.haber)}</td>
-                  <td className="num">{l.importe_me != null && <>$us {dinero(l.importe_me)}<small className="lib-glosa"> a {tasa(l.tc ?? 0)}</small></>}</td>
-                </tr>
-              ))}
-            </tbody>
-          ))}
-          <tfoot>
-            <tr className="rep-total"><th scope="row" colSpan={6}>Total general · {d.total.asientos} asientos, {d.total.lineas} líneas</th><td className="num"><b>{dinero(d.total.debe)}</b></td><td className="num"><b>{dinero(d.total.haber)}</b></td><td /></tr>
-            {d.coincidentes && <tr className="rep-sub"><th scope="row" colSpan={6}>Solo las líneas que cumplen el filtro</th><td className="num"><b>{dinero(d.coincidentes.debe)}</b></td><td className="num"><b>{dinero(d.coincidentes.haber)}</b></td><td /></tr>}
-          </tfoot>
-        </table>
+      {d.asientos.length === 0 ? <Vacio c={c} que={lineasFiltro("diario", { ...d, detalle: true }, vista).length > 0 ? "asientos que cumplan el filtro" : "asientos"} /> : (
+        <div className="lib-marco" role="region" tabIndex={0} aria-label="Asientos del Libro Diario">
+          <table className="rep-tbl lib-diario">
+            <caption className="sr">Asientos del periodo, cada uno con sus líneas y su subtotal</caption>
+            <thead>
+              <tr><th scope="col">Fecha contable</th><th scope="col">N.º asiento</th><th scope="col">Tipo</th><th scope="col">N.º comprobante</th><th scope="col">Código</th><th scope="col">Cuenta contable</th>
+                <th scope="col">Glosa</th><th scope="col" className="num">Debe (Bs)</th><th scope="col" className="num">Haber (Bs)</th>{conFondo && <th scope="col">Fondo</th>}</tr>
+            </thead>
+            {d.asientos.map((a) => (
+              <tbody key={a.id}>
+                {a.lineas.map((l, i) => (
+                  <tr key={l.n} className={l.coincide ? "lib-coincide" : undefined}>
+                    {i === 0 && (
+                      <>
+                        <td className="mono lib-v" rowSpan={a.lineas.length}>{formatearFecha(a.fecha)}</td>
+                        <th scope="rowgroup" className="mono lib-v" rowSpan={a.lineas.length}>{numeroAsiento(a.numero)}</th>
+                        <td className="lib-v" rowSpan={a.lineas.length}>{tipoAsiento(a.tipo)}{a.manual && <small className="lib-glosa lib-bajo">Manual</small>}</td>
+                        <td className="mono lib-v" rowSpan={a.lineas.length}><Link prefetch={false} href={rutaAsiento(a.id)} aria-label={`${a.comprobante ?? "Sin comprobante"}: ver el asiento ${numeroAsiento(a.numero)}`}>{a.comprobante ?? "Ver"}</Link></td>
+                      </>
+                    )}
+                    <td className="mono">{l.coincide && <span className="sr">Coincide con el filtro. </span>}<Link prefetch={false} href={rutaMayor(l.cuenta_id, c.desde, c.hasta)} aria-label={`${l.codigo}: ver el Mayor de ${l.cuenta}`}>{l.codigo}</Link></td>
+                    <td className="lib-cta">{l.cuenta}<Detalle l={l} comprobante={a.comprobante} /></td>
+                    {i === 0 && <td className="lib-v lib-gl" rowSpan={a.lineas.length}>{a.glosa}<Marcas x={a} /></td>}
+                    <Importe n={l.debe} /><Importe n={l.haber} />
+                    {conFondo && <td className="lib-fondo">{l.fondo_nombre ?? l.fondo ?? "—"}</td>}
+                  </tr>
+                ))}
+                <FilaTotal conFondo={conFondo} etiqueta={`Subtotal asiento ${numeroAsiento(a.numero)}`} debe={a.debe} haber={a.haber} clase="lib-sub" />
+              </tbody>
+            ))}
+            <tfoot>
+              {(d.paginas ?? 1) > 1 && <tr className="lib-sigue"><td colSpan={conFondo ? 10 : 9}>Página {d.pagina} de {d.paginas}. El total es de todo el periodo.</td></tr>}
+              <FilaTotal conFondo={conFondo} etiqueta="TOTAL GENERAL" debe={d.total.debe} haber={d.total.haber} clase="lib-total" />
+              {d.coincidentes && <FilaTotal conFondo={conFondo} etiqueta="Solo las líneas que cumplen el filtro" debe={d.coincidentes.debe} haber={d.coincidentes.haber} clase="lib-sub" />}
+            </tfoot>
+          </table>
+        </div>
       )}
-      <Pie c={c} nota="Los dólares y la tasa son datos de la línea: los libros suman solo bolivianos." />
+      <p className="lib-cierre"><b>Total de asientos:</b> {d.total.asientos.toLocaleString("es-BO")}. <b>Diferencia:</b> Bs {dinero(d.total.debe - d.total.haber)}.</p>
+      <Pie c={c} />
     </article>
   );
 }
 
-// ---- Libro Mayor. Saldo según la naturaleza de la cuenta; uno contrario sale marcado.
-const Saldo = ({ n }: { n: number }) => <>{dinero(n)}{contrarioMayor(n) && <span className="lib-contrario" title="Saldo contrario a la naturaleza de la cuenta"> contrario</span>}</>;
+const Saldo = ({ n, de }: { n: number; de: Mayor["cuenta"]["naturaleza"] }) => (
+  <>{dinero(Math.abs(n))} <span className="lib-lado">{ladoSaldo(n, de)}</span>{contrarioMayor(n) && <span className="lib-contrario"> contrario</span>}</>
+);
 
+// ---- Libro Mayor de una cuenta (o de una persona o un vehículo dentro de ella). El saldo lleva su lado, D o A; uno contrario a la naturaleza sale marcado.
 export function HojaMayor({ d, c }: { d: Mayor; c: Cab }) {
   const k = d.cuenta;
+  const conFondo = d.movimientos.some((m) => m.fondo);
+  const antes = `Saldo anterior al ${formatearFecha(c.desde)}`;
   return (
-    <article className="rep-hoja rep-h lib-hoja" role="region" tabIndex={0} aria-label={`${LIBROS.mayor.titulo} de ${k.codigo} ${k.nombre}`}>
-      <Cabecera clave="mayor" c={c} lineas={lineasFiltro("mayor", d)}>
-        <dl className="rep-inicial">
-          <dt>Saldo antes del {formatearFecha(c.desde)}</dt>
-          <dd className="num">Bs <Saldo n={d.saldo_anterior} /></dd>
+    <article className="rep-hoja rep-h lib-hoja" aria-label={`${LIBROS.mayor.titulo} de ${k.codigo} ${k.nombre}`}>
+      <Cabecera clave="mayor" c={c} lineas={lineasFiltro("mayor", d)} />
+      <div className="lib-cuenta-mayor">
+        <p><span className="mono">{k.codigo}</span> <b>{k.nombre}</b><small className="lib-glosa lib-bajo">Cuenta {k.naturaleza} · plan {k.plan}</small></p>
+        <dl className="lib-cifras">
+          <div><dt>Saldo anterior</dt><dd className="num"><Saldo de={k.naturaleza} n={d.saldo_anterior} /></dd></div>
+          <div><dt>Total Debe</dt><dd className="num">{dinero(d.total.debe)}</dd></div>
+          <div><dt>Total Haber</dt><dd className="num">{dinero(d.total.haber)}</dd></div>
+          <div><dt>Saldo final</dt><dd className="num"><Saldo de={k.naturaleza} n={d.saldo_final} /></dd></div>
         </dl>
-      </Cabecera>
+      </div>
       <Avisos p={d.pendientes} c={c} avisos={[]} />
-      <table className="rep-tbl lib-mayor">
-        <caption className="sr">Movimientos de la cuenta {k.codigo} {k.nombre} con saldo corrido</caption>
-        <thead>
-          <tr><th scope="col">Fecha</th><th scope="col" className="num">N.º</th><th scope="col">Detalle</th><th scope="col">Recibo</th><th scope="col">Fondo</th>
-            <th scope="col" className="num">Debe</th><th scope="col" className="num">Haber</th><th scope="col" className="num">Saldo</th></tr>
-        </thead>
-        <tbody>
-          <tr className="rep-conc"><th scope="row" colSpan={7}>Saldo antes del {formatearFecha(c.desde)}</th><td className="num"><Saldo n={d.saldo_anterior} /></td></tr>
-          {d.movimientos.length === 0 && <tr><td className="vacio" colSpan={8}>No hay movimientos de esta cuenta{d.fondo ? " en este fondo" : ""} entre el {formatearFecha(c.desde)} y el {formatearFecha(c.hasta)}.</td></tr>}
-          {d.movimientos.map((m, i) => (
-            <tr key={`${m.asiento_id}-${i}`}>
-              <td className="mono">{formatearFecha(m.fecha)}</td>
-              <td className="mono num"><Link href={rutaDiarioDia(m.fecha)} aria-label={`Asiento ${m.numero}: ver el Diario del ${formatearFecha(m.fecha)}`}>{m.numero}</Link></td>
-              <td><span className="lib-tipo">{tipoAsiento(m.tipo)}</span> {m.glosa}{m.persona && <small className="lib-glosa"> · {m.persona}</small>}
-                {m.importe_me != null && <small className="lib-glosa"> · $us {dinero(m.importe_me)} a {tasa(m.tc ?? 0)}</small>}<Marcas x={m} /></td>
-              <td className="mono">{m.recibo}</td>
-              <td className="nowrap">{m.fondo}</td>
-              <td className="num">{monto(m.debe)}</td><td className="num">{monto(m.haber)}</td>
-              <td className="num"><Saldo n={m.saldo} /></td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr className="rep-sub"><th scope="row" colSpan={5}>Total del periodo · {d.total.movimientos} movimientos</th><td className="num"><b>{dinero(d.total.debe)}</b></td><td className="num"><b>{dinero(d.total.haber)}</b></td><td /></tr>
-          <tr className="rep-total"><th scope="row" colSpan={7}>Saldo final al {formatearFecha(c.hasta)}</th><td className="num"><b><Saldo n={d.saldo_final} /></b></td></tr>
-        </tfoot>
-      </table>
-      <Pie c={c} nota="Saldo según la naturaleza de la cuenta: deudora, Debe menos Haber; acreedora, Haber menos Debe. Uno negativo es contrario a su naturaleza." />
+      <div className="lib-marco" role="region" tabIndex={0} aria-label={`Movimientos de ${k.codigo} ${k.nombre}`}>
+        <table className="rep-tbl lib-mayor">
+          <caption className="sr">Movimientos de la cuenta {k.codigo} {k.nombre} con saldo corrido</caption>
+          <thead>
+            <tr><th scope="col">Fecha</th><th scope="col">N.º asiento</th><th scope="col">N.º comprobante</th><th scope="col">Glosa</th><th scope="col" className="num">Debe (Bs)</th><th scope="col" className="num">Haber (Bs)</th>
+              <th scope="col" className="num">Saldo (Bs)</th>{conFondo && <th scope="col">Fondo</th>}</tr>
+          </thead>
+          <tbody>
+            <tr className="lib-sub"><th scope="row" colSpan={6}>{antes}</th><td className="num"><Saldo de={k.naturaleza} n={d.saldo_anterior} /></td>{conFondo && <td />}</tr>
+            {d.movimientos.length === 0 && <tr><td className="vacio" colSpan={conFondo ? 8 : 7}>No hay movimientos entre el {formatearFecha(c.desde)} y el {formatearFecha(c.hasta)}.</td></tr>}
+            {d.movimientos.map((m, i) => (
+              <tr key={`${m.asiento_id}-${i}`} className="lib-mov">
+                <td className="mono">{formatearFecha(m.fecha)}</td>
+                <td className="mono">{numeroAsiento(m.numero)}</td>
+                <td className="mono"><Link prefetch={false} href={rutaAsiento(m.asiento_id)} aria-label={`${m.comprobante ?? "Sin comprobante"}: ver el asiento ${numeroAsiento(m.numero)}`}>{m.comprobante ?? "Ver"}</Link></td>
+                <td className="lib-gl">{m.glosa}<Detalle l={{ ...m, glosa: m.glosa_linea }} comprobante={m.comprobante} /><Marcas x={m} /></td>
+                <Importe n={m.debe} /><Importe n={m.haber} />
+                <td className="num"><Saldo de={k.naturaleza} n={m.saldo} /></td>
+                {conFondo && <td className="lib-fondo">{m.fondo_nombre ?? m.fondo ?? "—"}</td>}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="lib-sub"><th scope="row" colSpan={4}>Total del periodo · {d.total.movimientos} movimientos</th><td className="num">{dinero(d.total.debe)}</td><td className="num">{dinero(d.total.haber)}</td><td />{conFondo && <td />}</tr>
+            <tr className="lib-total"><th scope="row" colSpan={6}>Saldo final al {formatearFecha(c.hasta)}</th><td className="num"><Saldo de={k.naturaleza} n={d.saldo_final} /></td>{conFondo && <td />}</tr>
+          </tfoot>
+        </table>
+      </div>
+      <Pie c={c} nota="D: saldo deudor. A: saldo acreedor. «Contrario» avisa que el saldo está del lado opuesto a la naturaleza de la cuenta." />
     </article>
   );
 }
@@ -173,7 +210,7 @@ export function HojaSumas({ d, c }: { d: Sumas; c: Cab }) {
   const planes = new Set(d.cuentas.map((x) => x.plan));
   const varios = planes.size > 1;
   return (
-    <article className="rep-hoja rep-h lib-hoja" role="region" tabIndex={0} aria-label={LIBROS.sumas.titulo}>
+    <article className="rep-hoja rep-h lib-hoja lib-ancha" role="region" tabIndex={0} aria-label={LIBROS.sumas.titulo}>
       <Cabecera clave="sumas" c={c} lineas={lineasFiltro("sumas", d)} />
       <Avisos p={d.pendientes} c={c} avisos={avisosDescuadre("sumas", d, !!d.fondo)} />
       {d.cuentas.length === 0 ? <Vacio c={c} que="saldos ni movimientos" /> : (
