@@ -6,7 +6,7 @@
 | Orden del CTO | 24-dic: implementar las mejoras y correcciones del CEO «y adaptarlas al plan de implementación, que quede un solo nuevo plan» |
 | Alcance | Todo P1, P2 y P3 al 28-dic: nada queda para enero (CTO, 21-dic) |
 | Ajustes del CEO | Contraste punto por punto: [`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md). Formato de los libros: [`fuentes/especificacion-libro-diario-ceo-v2.md`](fuentes/especificacion-libro-diario-ceo-v2.md) |
-| Estado al 24-dic | 185 de 332 puntos contando las dos ramas terminadas sin unir (CXC-05 y CC-02). 85 tareas abiertas en Linear antes de sumar las del CEO |
+| Estado al 24-dic | 185 de 332 puntos, sin sumar lo del PR #98. 85 tareas abiertas en Linear antes de sumar las del CEO |
 
 Este es el único documento que dice qué sigue y en qué orden. Los demás `plan-*.md` describen cómo se construye cada módulo.
 
@@ -51,10 +51,10 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 
 | Historia | Qué |
 |---|---|
-| EF-10 | Plantillas y rubros, base de los demás |
+| EF-10 | **Hecha.** Los rubros salen del plan de cuentas. Cambiarlos no altera lo ya emitido, que es una copia fija |
 | EF-03, EF-04, EF-05 · **CEO** | Flujo de efectivo, cambios en el patrimonio y notas. Hecho en `feat/estados-complementarios` ([`plan-estados-financieros.md`](plan-estados-financieros.md)) |
-| CTB-09, CTB-05 | Ajustes y cierre de gestión ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
-| EF-32, EF-33 | Revisión y emisión por QUIVO |
+| CTB-09, CTB-05 | **Construidas** en `feat/cierre-gestion`: ajustes, cierre de gestión y traslado del resultado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
+| EF-32, EF-33 | **Construidas** en `feat/cierre-gestion`: revisión, aprobación y emisión por QUIVO |
 | EF-07, EF-08 | Reportes detallados y exportación |
 
 ### 4. Conciliación, dólares y subcuentas
@@ -80,7 +80,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 
 ## Riesgo
 
-No entra todo. Entre el 18 y el 21-dic se construyeron unos 16 puntos por día; para llegar al total el 28 harían falta más de 30, y ahora se suman once pedidos del CEO. Lo realista para el 28 son los bloques 1 y 2. El 3 se termina antes del cierre de la gestión. Los controles y las pruebas no se recortan para ganar tiempo.
+**Decisión del CTO, 24-dic:** entra todo para el 28. Anett termina 62 puntos y el equipo técnico 43, más el cierre de gestión; el reparto con fechas está en [`linear.md`](linear.md). Referencia del ritmo: entre el 18 y el 21-dic se construyeron unos 16 puntos por día. Los controles y las pruebas no se recortan para ganar tiempo.
 
 Las pruebas automáticas de GitHub están detenidas desde el 23-dic a las 21:37 por la facturación de la cuenta. Hasta que se resuelva, cada rama se prueba completa en este equipo y espera permiso para unirse.
 

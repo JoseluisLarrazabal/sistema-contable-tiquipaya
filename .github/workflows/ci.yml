@@ -32,6 +32,7 @@ jobs:
       - run: supabase test db
       - run: bash supabase/tests/concurrencia_correlativos.sh
       - run: bash supabase/tests/concurrencia_plan.sh
+      - run: bash supabase/tests/concurrencia_cierre_gestion.sh
       - run: bash supabase/tests/concurrencia_personas.sh
       - run: bash supabase/tests/concurrencia_libro.sh
       - run: bash supabase/tests/concurrencia_operaciones.sh

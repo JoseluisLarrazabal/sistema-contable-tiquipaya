@@ -7,16 +7,32 @@
 | Historias | CTB-09 (apartado de ajustes y cierre), EF-32 (emisión), CTB-05, CTB-03, ACT-01/02, FX-02, EXT-03, EF-01 a EF-08 y EF-10. Consulta a la contadora: DEC-35 |
 | Orden | Bloques 5, 7 y 8 de [`plan-28-dic.md`](plan-28-dic.md), después del cierre del día y del asiento manual |
 
-## El ciclo que pide, contra lo que hay
+## Cómo quedó (24-dic, `feat/cierre-gestion`)
 
-| Paso | Estado |
-|---|---|
-| 1. Balance de comprobación preliminar | Existe: Sumas y Saldos. Falta poder verlo **sin** los ajustes de cierre |
-| 2. Asientos de ajuste | A mano: construido en `feat/asiento-manual`. Depreciación (ACT-02) y diferencia de cambio (FX-02): por construir |
-| 3. Balance ajustado | Falta: el mismo Sumas y Saldos, con los ajustes |
-| 4. Estados financieros | Faltan (EF-01 a EF-05) |
-| 5. Asientos de cierre | Falta (CTB-05). El libro ya admite el tipo `cierre` |
-| 6. Asiento de apertura | Falta (CTB-03 y CTB-05). El libro ya admite el tipo `apertura` |
+Contabilidad, «Cierre de gestión»: una pantalla con seis pasos. Migración `20270204100000`, prueba 170 y `concurrencia_cierre_gestion.sh`.
+
+| Paso | Quién | Qué hace |
+|---|---|---|
+| 1. Balance preliminar | Contabilidad | Enlaces a Sumas y Saldos, Conciliación y Cierre de mes. Desde el último día del año, «Empezar los ajustes» |
+| 2. Asientos de ajuste | Contabilidad | Los asientos manuales con fecha del cierre; a cada uno se le dice de qué tipo es |
+| 3. Balance ajustado | Contabilidad | Preliminar, ajustes y ajustado, por cuenta |
+| 4. Revisión y aprobación | Contabilidad envía y responde; Administración observa y aprueba | Al enviar tienen que estar cerrados los doce meses y desde ahí no se tocan los meses ni las notas. Aprobar guarda la copia fija |
+| 5. Cierre y apertura | Contabilidad cierra; Administración reabre | Un asiento al 31-dic deja en cero ingresos y gastos, por cuenta, fondo y persona. Otro, en el año nuevo, pasa el resultado a los acumulados |
+| 6. Emisión | Administración | Emite la copia aprobada, con número, firmante y matrícula. Se imprime o se baja en Excel |
+
+- **No hay asiento de apertura de todas las cuentas.** El libro es continuo: los saldos del balance pasan solos al año nuevo. Un asiento que los repitiera los duplicaría. Solo se traslada el resultado.
+- **El asiento de cierre entra con el año cerrado** y solo en ese momento: la base lo admite con la gestión aprobada y su reversión con la gestión cerrada.
+- **Reabrir** revierte los dos asientos y devuelve la gestión a ajustes. Lo emitido no cambia: se aprueba y se emite otra versión, y la anterior queda como reemplazada.
+- **Configuración, «Cierre de gestión»:** las tres cuentas del cierre (se proponen `3310101`, `3210101` y `3210102`, y rigen al guardarlas) y los tipos de ajuste, con motivo. UFV e inflación empiezan apagados.
+- **El traslado no sale del año siguiente:** si sus doce meses ya están cerrados, hay que reabrir uno. Con fecha posterior, el cierre siguiente lo repetiría.
+- **Plan de cuentas cambiado a mitad de año:** se cierra igual. Las tres cuentas del cierre tienen que existir en el plan del 31-dic y en el del traslado.
+- **Mientras está en revisión** tampoco cambian los nombres ni los rubros de las cuentas. Solo se aprueba si el balance, el flujo y el patrimonio cuadran entre sí.
+- **Corregir un ajuste ya pasado el 31-dic:** con el asiento contrario de esa misma fecha. Anularlo lleva la fecha del día y no lo saca del año.
+- **Límite, inventario:** el ajuste por conteo físico lleva siempre la fecha del día. El conteo del cierre tiene que registrarse a más tardar el 31-dic; después ninguna pantalla lo mete en ese año.
+- **Revisado:** `/code-review high`, ponytail y seguridad con un Opus de contexto limpio, y gate de interfaz. Los hallazgos están corregidos y con prueba.
+- **No verificado:** impresora real, Excel de Windows, lector de pantalla y tiempo en la base alojada.
+- **Falta:** que el sistema proponga la depreciación (ACT-02) y la diferencia de cambio (FX-02). Hoy se registran a mano.
+- **Límite:** una cuenta de ingreso o gasto en dólares se saldaría solo en bolivianos. El plan modelo no tiene ninguna.
 
 ## Apartado «Ajustes y cierre de gestión» (CTB-09)
 
