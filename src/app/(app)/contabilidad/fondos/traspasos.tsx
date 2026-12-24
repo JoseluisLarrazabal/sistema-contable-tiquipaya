@@ -10,7 +10,7 @@ import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
 import { imprimirComo } from "@/lib/imprimir";
 import { rutaAsiento } from "@/lib/libros";
 import { SelectorCuenta } from "../../configuracion/conceptos/selector-cuenta";
-import { guardarCuentasTraspaso, registrarTraspasoFondo } from "./acciones";
+import { guardarCuentaTraspaso, registrarTraspasoFondo } from "./acciones";
 
 export type TraspasoFondo = { asiento_id: string; numero: number; fecha: string; desde: string; desde_nombre: string; hacia: string; hacia_nombre: string; importe: number; motivo: string; anulado: boolean };
 type Opcion = { codigo: string; nombre: string };
@@ -40,13 +40,12 @@ export function NuevoTraspaso({ fondos, hoy }: { fondos: Opcion[]; hoy: string }
   );
 }
 
-export function CuentasTraspaso({ cuentas, debe, haber }: { cuentas: Opcion[]; debe: string | null; haber: string | null }) {
+export function CuentaTraspaso({ cuentas, actual }: { cuentas: Opcion[]; actual: string | null }) {
   return (
     <>
-      <p className="hint">Con la misma cuenta en los dos lados, los ingresos y gastos del sindicato no cambian. Con un gasto en el Debe y un ingreso en el Haber, los dos suben por el importe del traspaso.</p>
-      <FormAccion accion={guardarCuentasTraspaso} boton="Guardar cuentas" secundario>
-        <SelectorCuenta key={`d${debe}`} name="debe" etiqueta="Debe (fondo del que sale)" cuentas={cuentas} inicial={debe} />
-        <SelectorCuenta key={`h${haber}`} name="haber" etiqueta="Haber (fondo al que va)" cuentas={cuentas} inicial={haber} />
+      <p className="hint">La misma cuenta va en el Debe, con el fondo del que sale, y en el Haber, con el fondo al que va. Así los ingresos y gastos del sindicato no cambian.</p>
+      <FormAccion accion={guardarCuentaTraspaso} boton="Guardar cuenta" secundario>
+        <SelectorCuenta key={actual} name="cuenta" etiqueta="Cuenta" cuentas={cuentas} inicial={actual} />
       </FormAccion>
     </>
   );

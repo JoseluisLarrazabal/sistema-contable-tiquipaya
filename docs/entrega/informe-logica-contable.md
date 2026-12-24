@@ -180,7 +180,7 @@ El dinero sigue en la misma caja o banco: solo cambia el fondo al que pertenece.
 | --- | --- | --- |
 | De Administración a Bolsa Común, Bs 100 | Cuenta elegida, fondo Administración 100 | Cuenta elegida, fondo Bolsa Común 100 |
 
-Antes del primero, la contadora elige las cuentas. Con la misma en los dos lados, los ingresos y gastos del sindicato no cambian. También puede usar una de gasto en el Debe y una de ingreso en el Haber.
+Antes del primero, la contadora elige la cuenta. Va la misma en los dos lados, así que los ingresos y gastos del sindicato no cambian.
 
 ### Cuentas por cobrar y por pagar
 

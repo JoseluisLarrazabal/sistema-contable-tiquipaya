@@ -55,7 +55,7 @@ Pedido del CTO: comprobar si la duda de cada PR ya tenía respuesta en lo que ma
 |---|---|---|
 | #57 ahorro fuera de plazo | Completa: cierra el 30-nov, reabre en la semana 1; después, solo la contadora con motivo (CEO, 21-dic; SIS-152) | Terminarlo. Rige desde noviembre de 2027 |
 | #58 ticket térmico | Rollo de 80 mm para hojas, frecuencias, materiales y otros ingresos (Anett, 23-dic), no solo ahorro. Sin firmas (22-dic) | Construirlo con alto variable. Falta la marca y el modelo de la impresora, solo para probar |
-| #60 traspasos entre fondos | «Los movimientos entre fondos no generan ingresos adicionales» (contadora, 22-dic, SIS-154): el asiento lleva la **misma cuenta** en los dos lados | En `main`, pero la pantalla todavía acepta un gasto contra un ingreso: quitarlo. Falta que la contadora diga qué cuenta |
+| #60 traspasos entre fondos | «Los movimientos entre fondos no generan ingresos adicionales» (contadora, 22-dic, SIS-154): el asiento lleva la **misma cuenta** en los dos lados | En `main`; la opción de un gasto contra un ingreso se quita en la migración `20270204300000`. Falta que la contadora diga qué cuenta |
 | #88 arqueo por responsable | Completa (CEO, 21-dic; SIS-142) | En `main` |
 | #90 ajustes de caja | Completa (SIS-145). Incluye que la contadora anote el **número de boleta** del depósito | En `main`, salvo la boleta del pase automático a banco, que no se guarda |
 | #93 plan de pagos | Máximo 10 cuotas (contadora por Anett, 24-dic; SIS-175) | Tope en la migración `20270204200000` |
