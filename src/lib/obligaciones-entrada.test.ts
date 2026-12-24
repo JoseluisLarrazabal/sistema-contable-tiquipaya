@@ -51,7 +51,8 @@ test("cuotas: reparto mensual con el resto en la última y fin de mes", () => {
     { vencimiento: "2027-02-28", importe: "33,33" },
     { vencimiento: "2027-03-31", importe: "33,34" },
   ]);
-  assert.equal(repartirCuotas(10000, 13, "2027-12-05")![12].vencimiento, "2028-12-05");
+  assert.equal(repartirCuotas(10000, 10, "2027-12-05")![9].vencimiento, "2028-09-05");
+  assert.equal(repartirCuotas(10000, 11, "2027-12-05"), null);
   assert.equal(repartirCuotas(2, 3, "2027-01-01"), null);
   assert.equal(repartirCuotas(100, 0, "2027-01-01"), null);
   assert.equal(repartirCuotas(100, 121, "2027-01-01"), null);
@@ -72,6 +73,11 @@ test("cuotas: deben sumar el importe, no retroceder y llevar fecha si son varias
   assert.deepEqual(una.datos.cuotas, [{ importe: 0.3 }]);
   assert.equal(campo(con([])), "cuotas");
   assert.equal(campo(con("x")), "cuotas");
+  const once = Array.from({ length: 11 }, (_, i) => ({ vencimiento: `2028-${String(i + 1).padStart(2, "0")}-01`, importe: "0,10" }));
+  const r11 = validarDeuda({ ...efectivo, importe: "1,10", vencimiento: "2028-05-05", cuotas: JSON.stringify(once) }, HOY);
+  assert.ok(!r11.ok);
+  assert.equal(r11.ok ? "" : r11.campo, "cuotas");
+  assert.equal(r11.ok ? "" : r11.error, "El plan debe tener de 1 a 10 cuotas.");
 });
 
 test("tasa usada: hasta 6 decimales, coma o punto", () => {

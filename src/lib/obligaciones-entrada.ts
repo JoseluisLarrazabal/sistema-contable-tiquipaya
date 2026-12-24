@@ -16,12 +16,13 @@ export const TIPOS: Record<Tipo, { titulo: string; verbo: string; movimiento: st
 };
 export const ESTADOS: Record<string, string> = { pendiente: "Pendiente", parcial: "Parcial", vencida: "Vencida", pagada: "Pagada", anulada: "Anulada" };
 
-export type Caso = "entregado" | "recibido" | "reconocida" | "compra" | "anterior";
+export type Caso = "entregado" | "recibido" | "reconocida" | "plan_pagos" | "compra" | "anterior";
 // `clases`: qué cuentas sirven de contrapartida en los casos sin efectivo (plan, «Cómo nace una deuda»).
 export const CASOS: Record<Caso, { titulo: string; ayuda: string; tipo: Tipo | null; efectivo: boolean; clases: string[] }> = {
   entregado: { titulo: "Préstamo o anticipo entregado", ayuda: "Sale dinero de la caja. También el dinero que alguien lleva y debe rendir.", tipo: "cobrar", efectivo: true, clases: [] },
   recibido: { titulo: "Préstamo recibido", ayuda: "Entra dinero a la caja y queda por devolver.", tipo: "pagar", efectivo: true, clases: [] },
   reconocida: { titulo: "Deuda reconocida", ayuda: "Cuota, multa o alquiler que nos deben. No se mueve dinero.", tipo: "cobrar", efectivo: false, clases: ["ingreso"] },
+  plan_pagos: { titulo: "Plan de pagos (amortización)", ayuda: "Deuda por nivelación de venta de hojas, multas o frecuencias. Hasta 10 cuotas.", tipo: "cobrar", efectivo: false, clases: ["ingreso"] },
   compra: { titulo: "Compra o servicio a crédito", ayuda: "Lo recibimos y todavía no se pagó. No se mueve dinero.", tipo: "pagar", efectivo: false, clases: ["gasto", "activo"] },
   anterior: { titulo: "Deuda anterior al sistema", ayuda: "Ya existía antes: se carga solo lo que falta. No se mueve dinero.", tipo: null, efectivo: false, clases: ["patrimonio"] },
 };
@@ -75,9 +76,9 @@ function sumarMeses(iso: string, n: number): string {
   return new Date(Date.UTC(a, m - 1 + n, Math.min(d, fin.getUTCDate()))).toISOString().slice(0, 10);
 }
 
-// N cuotas mensuales iguales con el resto en la última. null si no se puede (fecha inválida, N fuera de 1..120 o menos de un centavo por cuota).
+// N cuotas mensuales iguales con el resto en la última. null si no se puede (fecha inválida, N fuera de 1..10 o menos de un centavo por cuota).
 export function repartirCuotas(importe: number, n: number, primera: string): Cuota[] | null {
-  if (!Number.isInteger(n) || n < 1 || n > 120 || !fechaReal(primera)) return null;
+  if (!Number.isInteger(n) || n < 1 || n > 10 || !fechaReal(primera)) return null;
   const base = Math.floor(importe / n);
   if (base < 1) return null;
   return Array.from({ length: n }, (_, i) => ({ vencimiento: sumarMeses(primera, i), importe: textoMonto(i === n - 1 ? importe - base * (n - 1) : base) }));
@@ -138,7 +139,7 @@ export function validarDeuda(e: EntradaDeuda, hoy: string): DeudaValida {
   let plazo: Record<string, unknown> = {};
   if (e.cuotas) {
     const lista = leerCuotas(e.cuotas);
-    if (!lista || lista.length < 1 || lista.length > 120) return mal("cuotas", "El plan debe tener de 1 a 120 cuotas.");
+    if (!lista || lista.length < 1 || lista.length > 10) return mal("cuotas", "El plan debe tener de 1 a 10 cuotas.");
     let suma = 0, anterior = "";
     const cuotas: Record<string, unknown>[] = [];
     for (const [i, c] of lista.entries()) {

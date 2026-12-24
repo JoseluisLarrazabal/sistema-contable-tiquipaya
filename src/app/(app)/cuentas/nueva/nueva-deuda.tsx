@@ -71,7 +71,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
   const ponerCuotas = (lista: Cuota[]) => poner({ cuotas: JSON.stringify(lista) });
   function repartir() {
     const lista = importe === null ? null : repartirCuotas(importe, Number(n), primera);
-    if (!lista) return setErrReparto("Escribe primero el importe, de 1 a 120 cuotas y la fecha del primer vencimiento.");
+    if (!lista) return setErrReparto("Escribe primero el importe, de 1 a 10 cuotas y la fecha del primer vencimiento.");
     setErrReparto("");
     ponerCuotas(lista);
   }
@@ -258,7 +258,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
                     {cuotas.length > 1 && <button type="button" className="enlace enlace-peligro" aria-label={`Quitar la cuota ${i + 1}`} onClick={() => ponerCuotas(cuotas.filter((_, j) => j !== i))}>Quitar</button>}
                   </fieldset>
                 ))}
-                {cuotas.length < 120 && <p><button type="button" className="btn" onClick={() => ponerCuotas([...cuotas, { vencimiento: "", importe: "" }])}>Agregar cuota</button></p>}
+                {cuotas.length < 10 && <p><button type="button" className="btn" onClick={() => ponerCuotas([...cuotas, { vencimiento: "", importe: "" }])}>Agregar cuota</button></p>}
                 <p className={importe !== null && suma === importe ? "hint" : "eg-quedaria bad"} role="status">Las cuotas suman {formatearMonto(suma)} de {importe === null ? "—" : formatearMonto(importe)}.</p>
               </>
             )}
