@@ -37,6 +37,11 @@ from app.plan_cuentas p cross join (values
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, false), ('41', 'Hojas', 'acreedora', 'ingreso', true, false), ('42', 'Aportes', 'acreedora', 'ingreso', true, true),
   ('6', 'Gastos', 'deudora', 'gasto', false, false), ('61', 'Sueldos', 'deudora', 'gasto', true, false), ('62', 'Depreciación', 'deudora', 'gasto', true, false)) v (codigo, nombre, nat, clase, imp, aux)
 where p.org_id = pg_temp.org();
+-- El plan cambia a mitad de año, con los mismos códigos: los ingresos de mayo a julio quedan en el anterior.
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por) values (pg_temp.org(), 'v1', 'Plan 1', '2026-08-01', 'a0000000-0000-0000-0000-00000000000a');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff)
+select c.org_id, n.id, c.codigo, c.nombre, c.naturaleza, c.clase, c.imputable, c.requiere_auxiliar, c.moneda, c.rubro_eeff
+from app.cuenta c join app.plan_cuentas o on o.id = c.plan_id and o.codigo = 'v0' join app.plan_cuentas n on n.org_id = c.org_id and n.codigo = 'v1' where c.org_id = pg_temp.org();
 select public.guardar_centro_costo(c, n, '2026-01-01') from (values ('ADM', 'Administración'), ('BC', 'Bolsa Común')) x (c, n);
 insert into app.persona (id, org_id, codigo, nombre, tipo) values ('00000000-0000-0000-0000-0000000000f1', pg_temp.org(), 'F1', 'Persona Ficticia', 'natural');
 
@@ -96,6 +101,7 @@ select is(pg_temp.err('select public.enviar_a_revision(2026)'), 'ok', 'con los d
 select matches(pg_temp.mes(2026, 12, 'abierto'), 'está en revisión: sus meses no se reabren', 'desde ahí no se reabre un mes');
 select matches(pg_temp.err($$select public.guardar_nota_eeff(2026, null, 'general', 'Otra', 'Texto')$$), 'sus notas no se cambian', 'ni cambian las notas');
 select matches(pg_temp.err($$select public.marcar_ajuste_cierre((select id from dep), null)$$), 'ya no corresponde', 'ni las marcas de ajuste');
+select matches(pg_temp.err($$select public.renombrar_cuenta((select id from app.cuenta where org_id = pg_temp.org() and codigo = '11' order by id limit 1), 'Banco', 'Muebles')$$), 'Hay una gestión en revisión', 'ni el rubro de una cuenta');
 select is(left(pg_temp.err($$select public.observar_eeff(2026, 'x')$$), 5), '42501', 'la contadora no observa');
 select is(left(pg_temp.err($$select public.aprobar_eeff(2026, 'A', 'B')$$), 5), '42501', 'ni aprueba');
 select is(left(pg_temp.err($$select public.devolver_a_ajustes(2026, 'x')$$), 5), '42501', 'ni devuelve');
@@ -126,8 +132,12 @@ select matches(pg_temp.err('select public.cerrar_gestion(2026)'), 'se cierra des
 update reloj set hoy = '2027-02-10';
 select matches(pg_temp.err('select public.cerrar_gestion(2026)'), 'elige las cuentas del cierre', 'sin cuentas no');
 select is(pg_temp.err($$select public.guardar_cuentas_cierre('31', '32', '33')$$), 'ok', 'se eligen');
-select matches(pg_temp.err($$select public.cambiar_estado_cuenta((select id from app.cuenta where org_id = pg_temp.org() and codigo = '32'), false, 'No se usa')$$), 'el cierre de gestión', 'y no se apagan');
-select matches(pg_temp.err('select public.cerrar_gestion(2026)'), 'abre la gestión 2027', 'sin la gestión siguiente no hay dónde trasladar');
+savepoint sin_cuenta;
+update app.org set cierre_resultado = '39' where id = pg_temp.org();
+select matches(pg_temp.err('select public.cerrar_gestion(2026)'), 'La cuenta 39 del cierre no está en el plan de cuentas vigente al 31/12/2026', 'una cuenta que no está en el plan se nombra');
+rollback to sin_cuenta;
+select matches(pg_temp.err($$select public.cambiar_estado_cuenta((select id from app.cuenta where org_id = pg_temp.org() and codigo = '32' and plan_id = app.plan_vigente(pg_temp.org(), '2026-12-31')), false, 'No se usa')$$), 'el cierre de gestión', 'y no se apagan');
+select matches(pg_temp.err('select public.cerrar_gestion(2026)'), 'No hay un mes abierto de la gestión 2027', 'sin la gestión siguiente no hay dónde trasladar');
 select is(pg_temp.saldo('41', '2026-12-31'), -1000.00, 'y el intento no deja nada a medias');
 select public.abrir_gestion(2027);
 do $$ begin perform pg_temp.mes(2027, 1, 'en_revision'), pg_temp.mes(2027, 1, 'cerrado'); end $$;
@@ -191,6 +201,21 @@ select is(pg_temp.saldo('41', '2026-12-31'), 0.00, 'el ingreso vuelve a cero');
 select is(pg_temp.emi(2) ->> 'reemplazada_por', null, 'la anterior sigue vigente hasta emitir la nueva');
 select is(pg_temp.err('select public.emitir_eeff(2026)'), 'ok', 'otra emisión');
 select is(pg_temp.emi(2) ->> 'reemplazada_por', '3', 'y la anterior queda como reemplazada');
+
+-- Un año después, con los doce meses de 2027 cerrados: el traslado no puede saltar a 2028, o el cierre de 2027 lo repetiría.
+select pg_temp.como('ADM');
+update reloj set hoy = '2028-01-15';
+select public.abrir_gestion(2028);
+do $$ begin perform pg_temp.mes(2027, m, 'en_revision'), pg_temp.mes(2027, m, 'cerrado') from generate_series(1, 12) m; end $$;
+select matches(pg_temp.err($$select public.reabrir_gestion(2026, 'Tarde')$$), 'No hay un mes abierto de la gestión 2027', 'reabrir exige un mes abierto del año siguiente');
+do $$ begin perform pg_temp.mes(2027, 12, 'abierto'); end $$;
+select is(pg_temp.err($$select public.reabrir_gestion(2026, 'Tarde')$$), 'ok', 'con diciembre de 2027 abierto, reabre');
+select is(pg_temp.saldo('31', '2027-12-31'), 0.00, 'y el resultado de 2026 no queda pendiente en 2027');
+-- Anular en 2028 un ajuste de 2026 no lo saca de 2026.
+select is(pg_temp.err($$select public.marcar_ajuste_cierre((select a.id from app.asiento a join app.asiento_linea l on l.asiento_id = a.id where a.org_id = pg_temp.org() and a.fecha = '2026-12-31' and a.tipo = 'ajuste' and l.debe = 800), 'otro')$$), 'ok', 'se marca otro ajuste');
+do $$ begin perform app.revertir_asiento(c.asiento_id, '2028-01-15', 'Anulado tarde') from app.ajuste_cierre c where c.tipo = 'otro'; end $$;
+select is((select x ->> 'anulado' from jsonb_array_elements(public.cierre_gestion(2026) -> 'ajustes') x where x ->> 'tipo' = 'otro'), 'false', 'anulado en otro año, sigue contando en el suyo');
+select is((select concat_ws(' ', x ->> 'preliminar', x ->> 'haber') from jsonb_array_elements(public.balance_ajustado(2028)) x where x ->> 'codigo' = '61'), '450.00 0', 'y no aparece como ajuste del año en que se anuló');
 
 -- ============================================================ quién
 select pg_temp.como('FIS');

@@ -40,6 +40,15 @@ select pg_temp.parchar('app.asiento_validar()', 'perform app.exigir_periodo_abie
 select pg_temp.parchar('app.insertar_asiento(date,app.tipo_asiento,text,uuid,jsonb,uuid)', 'perform app.exigir_periodo_abierto(v_org, p_fecha);',
   'perform app.exigir_periodo_asiento(v_org, p_fecha, p_tipo, p_revierte_a);');
 
+-- El cierre salda cada cuenta donde quedó, también si el plan de cuentas cambió durante el año.
+select pg_temp.parchar('app.asiento_linea_validar()', 'if not (v_rev or v_a.tipo = ''traspaso_plan'') and v_c.plan_id', 'if not (v_rev or v_a.tipo in (''cierre'', ''traspaso_plan'')) and v_c.plan_id');
+
+-- Lo que se aprueba es lo que se revisó: el nombre y el rubro de las cuentas salen en los estados.
+select pg_temp.parchar('public.renombrar_cuenta(uuid,text,text)', '  perform app.bloquear_plan(v_plan_id);', '  perform app.bloquear_plan(v_plan_id);
+  if exists (select 1 from app.gestion g where g.org_id = v_org and g.etapa = ''en_revision'') then
+    raise exception ''Hay una gestión en revisión: los nombres y los rubros de las cuentas no cambian hasta que se apruebe o se devuelva a ajustes.'' using errcode = ''P0001'';
+  end if;');
+
 -- Orden de candados: el periodo y después su gestión, como en las funciones de abajo.
 create function app.periodo_gestion_cerrada() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -409,6 +418,8 @@ declare
   v_firmante text;
   v_matricula text;
   v_e jsonb;
+  v_flujo jsonb;
+  v_pat jsonb;
   v_id uuid;
 begin
   perform app.exigir_rol('ADM');
@@ -419,18 +430,33 @@ begin
     raise exception 'Hay observaciones sin resolver: márcalas como resueltas o devuelve la gestión a ajustes.' using errcode = 'P0001';
   end if;
   v_e := public.estados_financieros(v_g.fecha_fin);
-  if not (v_e ->> 'cuadra')::boolean then
-    raise exception 'El balance no cuadra: no se puede aprobar. Avisa a soporte.' using errcode = 'P0001';
+  v_flujo := public.flujo_efectivo(v_g.fecha_fin);
+  v_pat := public.cambios_patrimonio(v_g.fecha_fin);
+  if not ((v_e ->> 'cuadra')::boolean and (v_flujo ->> 'cuadra')::boolean and (v_pat ->> 'final')::numeric = (v_e #>> '{patrimonio,total}')::numeric) then
+    raise exception 'Los estados financieros no cuadran entre sí: no se pueden aprobar. Avisa a soporte.' using errcode = 'P0001';
   end if;
   insert into app.eeff_version (org_id, gestion, numero, firmante, matricula)
   values (v_org, p_anio, coalesce((select max(v.numero) from app.eeff_version v where v.org_id = v_org and v.gestion = p_anio), 0) + 1, v_firmante, v_matricula)
   returning id into v_id;
-  insert into app.eeff_contenido (org_id, version_id, contenido) values (v_org, v_id, jsonb_build_object('estados', v_e, 'flujo', public.flujo_efectivo(v_g.fecha_fin),
-    'patrimonio', public.cambios_patrimonio(v_g.fecha_fin), 'notas', public.notas_eeff(p_anio), 'org', (select o.nombre from app.org o where o.id = v_org)));
+  insert into app.eeff_contenido (org_id, version_id, contenido) values (v_org, v_id, jsonb_build_object('estados', v_e, 'flujo', v_flujo,
+    'patrimonio', v_pat, 'notas', public.notas_eeff(p_anio), 'org', (select o.nombre from app.org o where o.id = v_org)));
   update app.gestion set etapa = 'validada' where id = v_g.id;
 end $$;
 
 -- ---------------------------------------------------------------- cierre y apertura
+create function app.cuenta_cierre(p_org uuid, p_codigo text, p_fecha date) returns uuid
+language plpgsql set search_path = '' as $$
+declare
+  v_id uuid;
+begin
+  select c.id into v_id from app.cuenta c where c.org_id = p_org and c.plan_id = app.plan_vigente(p_org, p_fecha) and c.codigo = p_codigo;
+  if v_id is null then
+    raise exception 'La cuenta % del cierre no está en el plan de cuentas vigente al %. Créala en ese plan o elige otra en Configuración, Cierre de gestión.', p_codigo, to_char(p_fecha, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
+  return v_id;
+end $$;
+revoke execute on function app.cuenta_cierre(uuid, text, date) from public, anon, authenticated;
+
 create function public.cerrar_gestion(p_anio int) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -438,7 +464,6 @@ declare
   v_g app.gestion;
   v_o app.org;
   v_version uuid;
-  v_plan uuid;
   v_aprobado numeric;
   v_lineas jsonb;
   v_res numeric;
@@ -475,25 +500,27 @@ begin
   if v_res <> v_aprobado then
     raise exception 'El resultado del libro (%) no es el aprobado (%): no se cerró. Avisa a soporte.', v_res, v_aprobado using errcode = 'P0001';
   end if;
-  v_plan := app.plan_vigente(v_org, v_g.fecha_fin);
   if v_lineas is not null then
     if v_res <> 0 then
       v_lineas := v_lineas || jsonb_build_object('n', jsonb_array_length(v_lineas) + 1, 'debe', greatest(-v_res, 0), 'haber', greatest(v_res, 0), 'cuenta_id',
-        (select c.id from app.cuenta c where c.org_id = v_org and c.plan_id = v_plan and c.codigo = v_o.cierre_resultado));
+        app.cuenta_cierre(v_org, v_o.cierre_resultado, v_g.fecha_fin));
     end if;
     v_asiento := app.insertar_asiento(v_g.fecha_fin, 'cierre', 'Cierre de ingresos y gastos de la gestión ' || p_anio, null, v_lineas);
   end if;
 
   -- Traslado al año siguiente: el 1 de enero o, si enero ya se cerró, el primer día del primer mes abierto. Un mes cerrado no cambia.
+  -- Nunca más allá de ese año: el cierre siguiente volvería a trasladar este resultado.
   select coalesce(sum(l.haber - l.debe), 0) into v_saldo
   from app.asiento_linea l join app.asiento a on a.org_id = l.org_id and a.id = l.asiento_id join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
   where l.org_id = v_org and a.fecha <= v_g.fecha_fin and c.codigo = v_o.cierre_resultado and c.clase = 'patrimonio';
   if v_saldo <> 0 then
     select min(p.fecha_inicio) into v_dia from app.periodo p
-    where p.org_id = v_org and p.fecha_inicio > v_g.fecha_fin and p.fecha_inicio <= app.hoy(v_org) and p.estado = 'abierto';
+    where p.org_id = v_org and p.fecha_inicio > v_g.fecha_fin and p.fecha_fin <= (v_g.fecha_fin + interval '1 year')::date and p.fecha_inicio <= app.hoy(v_org) and p.estado = 'abierto';
     if v_dia is null then
-      raise exception 'No hay un mes abierto de la gestión siguiente para trasladar el resultado: abre la gestión % o reabre su mes actual.', p_anio + 1 using errcode = 'P0001';
+      raise exception 'No hay un mes abierto de la gestión % para trasladar el resultado: abre esa gestión o reabre uno de sus meses.', p_anio + 1 using errcode = 'P0001';
     end if;
+    perform app.cuenta_cierre(v_org, x.codigo, v_dia)
+    from (values (v_o.cierre_resultado), (case when v_saldo > 0 then v_o.cierre_excedente else v_o.cierre_deficit end)) x (codigo);
     v_traslado := app.crear_asiento(v_dia, 'apertura', 'Traslado del resultado de la gestión ' || p_anio || ' a resultados acumulados', jsonb_build_array(
       jsonb_strip_nulls(jsonb_build_object('cuenta', v_o.cierre_resultado, 'debe', case when v_saldo > 0 then v_saldo end, 'haber', case when v_saldo < 0 then -v_saldo end)),
       jsonb_strip_nulls(jsonb_build_object('cuenta', case when v_saldo > 0 then v_o.cierre_excedente else v_o.cierre_deficit end,
@@ -527,9 +554,9 @@ begin
   end if;
   if v_c.traslado_id is not null then
     select min(greatest(p.fecha_inicio, a.fecha)) into v_dia from app.periodo p join app.asiento a on a.org_id = p.org_id and a.id = v_c.traslado_id
-    where p.org_id = v_org and p.fecha_fin >= a.fecha and p.fecha_inicio <= app.hoy(v_org) and p.estado = 'abierto';
+    where p.org_id = v_org and p.fecha_fin >= a.fecha and p.fecha_fin <= (v_g.fecha_fin + interval '1 year')::date and p.fecha_inicio <= app.hoy(v_org) and p.estado = 'abierto';
     if v_dia is null then
-      raise exception 'No hay un mes abierto para revertir el traslado del resultado: reabre el mes actual.' using errcode = 'P0001';
+      raise exception 'No hay un mes abierto de la gestión % para revertir el traslado del resultado: reabre uno de sus meses.', p_anio + 1 using errcode = 'P0001';
     end if;
     perform app.revertir_asiento(v_c.traslado_id, v_dia, 'Reapertura de la gestión ' || p_anio || ': ' || v_motivo);
   end if;
@@ -602,7 +629,7 @@ begin
     -- Los del último día y los ya marcados. Un ajuste de otra fecha se marca desde ese mes si hace falta.
     'ajustes', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'numero', a.numero, 'fecha', a.fecha, 'glosa', a.glosa, 'tipo', c.tipo,
                          'importe', (select sum(l.debe) from app.asiento_linea l where l.org_id = v_org and l.asiento_id = a.id),
-                         'anulado', exists (select 1 from app.asiento r where r.org_id = v_org and r.revierte_a = a.id)) order by a.numero), '[]'::jsonb)
+                         'anulado', exists (select 1 from app.asiento r where r.org_id = v_org and r.revierte_a = a.id and r.fecha <= v_g.fecha_fin)) order by a.numero), '[]'::jsonb)
                 from app.asiento a left join app.ajuste_cierre c on c.org_id = a.org_id and c.asiento_id = a.id
                 where a.org_id = v_org and a.tipo = 'ajuste' and a.operacion_id is null and a.revierte_a is null
                   and a.fecha between v_g.fecha_inicio and v_g.fecha_fin and (a.fecha = v_g.fecha_fin or c.tipo is not null)),
@@ -637,7 +664,7 @@ begin
           from app.asiento_linea l
           join app.asiento a on a.org_id = l.org_id and a.id = l.asiento_id
           join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
-          left join app.ajuste_cierre j on j.org_id = a.org_id and j.asiento_id = coalesce(a.revierte_a, a.id) and a.fecha >= v_g.fecha_inicio
+          left join (app.ajuste_cierre j join app.asiento o on o.org_id = j.org_id and o.id = j.asiento_id and o.fecha >= v_g.fecha_inicio) on j.org_id = a.org_id and j.asiento_id = coalesce(a.revierte_a, a.id)
           where l.org_id = v_org and a.fecha <= v_g.fecha_fin and not (a.tipo = 'cierre' and a.fecha >= v_g.fecha_inicio)
           group by c.codigo) x);
 end $$;

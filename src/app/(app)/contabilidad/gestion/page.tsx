@@ -94,6 +94,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
         {paso(2, "Asientos de ajuste", "en_ajustes", yaPaso(etapa, "en_ajustes"), (
           <>
             <p>Se registran con fecha {formatearFecha(c.fin)} en <Link href="/contabilidad/asientos">Asientos manuales</Link>. Aquí se dice de qué tipo es cada uno.</p>
+            {c.hoy > c.fin && editable && <p className="hint">Para corregir uno, registra el asiento contrario con esa misma fecha. Si lo anulas, la reversión lleva la fecha de hoy y el ajuste sigue contando en {c.anio}.</p>}
             {c.ajustes.length === 0 ? <p className="hint">Todavía no hay asientos con esa fecha.</p> : (
               <ul className="cg-filas">
                 {c.ajustes.map((a) => (

@@ -5,6 +5,11 @@ import { Invalida, texto, uuid } from "@/lib/socios-entrada";
 
 const accion = crearAccion("cierre-gestion", "/contabilidad", "CON", "ADM");
 const soloAdm = crearAccion("cierre-gestion", "/contabilidad", "ADM");
+// Se escriben en varios renglones y se guardan en uno, como los demás textos.
+const parrafo = (f: FormData, k: string, etiqueta: string) => {
+  f.set(k, String(f.get(k) ?? "").replace(/\s+/g, " "));
+  return texto(f, k, etiqueta, 1000, true);
+};
 const anio = (f: FormData) => {
   const v = String(f.get("anio") ?? "");
   if (!/^\d{4}$/.test(v)) throw new Invalida("Recarga la página e intenta de nuevo.");
@@ -28,12 +33,12 @@ export const enviarARevision = accion(async (f, rpc) => {
 });
 
 export const observar = soloAdm(async (f, rpc) => {
-  await rpc("observar_eeff", { p_anio: anio(f), p_texto: texto(f, "texto", "Observación", 1000, true) });
+  await rpc("observar_eeff", { p_anio: anio(f), p_texto: parrafo(f, "texto", "Observación") });
   return { ok: "Observación registrada." };
 });
 
 export const responder = accion(async (f, rpc) => {
-  await rpc("responder_observacion", { p_id: uuid(f, "id"), p_respuesta: texto(f, "respuesta", "Respuesta", 1000, true) });
+  await rpc("responder_observacion", { p_id: uuid(f, "id"), p_respuesta: parrafo(f, "respuesta", "Respuesta") });
   return { ok: "Respuesta guardada." };
 });
 

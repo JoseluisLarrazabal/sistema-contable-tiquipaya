@@ -1035,7 +1035,7 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .ef-texto { margin: 8px 0 12px; max-width: 75ch; white-space: pre-line; overflow-wrap: anywhere; }
 .ef-tbl .ef-rubro th, .ef-tbl .ef-rubro td { font-weight: 400; font-size: 14px; color: var(--color-ink-soft); border-bottom: 1px solid var(--color-rule); padding: 2px 8px; }
 .ef-tbl .ef-rubro th { padding-left: 28px; }
-.ef-emitido :is(.ef-comprueba, .ef-nota) { display: none; } /* explicaciones del preliminar: no van en el documento definitivo */
+.ef-emitido :is(.ef-comprueba:not(.lib-error), .ef-nota) { display: none; } /* explicaciones del preliminar: no van en el documento definitivo */
 .ef-firma { margin-top: 48px; }
 .cg-pasos { list-style: none; margin: 0; padding: 0; }
 .cg-pasos > li { max-width: 900px; }
