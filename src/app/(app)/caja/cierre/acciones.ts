@@ -55,6 +55,10 @@ export async function autorizarAjuste(ajuste: string) {
   if (!UUID.test(ajuste)) return mala();
   return ejecutar(["CON", "ADM"], "autorizar_ajuste", { p_ajuste: ajuste });
 }
+export async function cambiarFechaPase(operacion: string, fecha: string, motivo: string) {
+  if (!UUID.test(operacion) || !fechaReal(fecha) || typeof motivo !== "string") return mala();
+  return ejecutar(["CON", "ADM"], "cambiar_fecha_pase", { p_operacion: operacion, p_fecha: fecha, p_motivo: motivo });
+}
 export async function cerrarDia(clave: string, precierre: string, pases: Pases) {
   const buenos = typeof pases === "object" && pases !== null && Object.entries(pases).every(([k, v]) =>
     UUID.test(k) && typeof v === "object" && v !== null && Number.isFinite(v.importe) && v.importe > 0 && UUID.test(v.destino) && fechaReal(v.fecha));

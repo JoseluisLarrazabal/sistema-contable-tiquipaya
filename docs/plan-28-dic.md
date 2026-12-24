@@ -136,6 +136,14 @@ Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber 
 - **Omitido:** pagar o cobrar deudas por banco (el camino es traspasar a la caja y pagar) y las cuentas en dólares. El interés del banco de ahorros queda en esa cuenta: no se puede cruzar al banco general por traspaso.
 - Migración `20270201100000_banco_movimientos`, prueba 160.
 
+### Cambiar la fecha del pase a banco (CAJ-02): cómo quedó
+
+- **Dónde:** Cajas y arqueo, Cierre del día, último cierre, «Cambiar la fecha». Contabilidad y Administración, con motivo. Propone el siguiente día hábil.
+- **Qué hace:** en un solo paso anula el pase con su asiento inverso **en su misma fecha** y registra otro igual con la nueva, con número propio. Quedan enlazados, y la glosa del nuevo dice de qué cierre es, qué fecha tenía y por qué cambió. Ningún asiento se edita.
+- **Mientras tanto** el dinero figura en la caja, que es donde está. Los días entre el cierre y la nueva fecha no se cierran por separado: entran en el cierre de ese día, igual que un fin de semana.
+- **Se rechaza:** un día en que el banco no atiende, antes del cierre o a más de 30 días, un mes cerrado, un pase cuyo día ya se cerró, y si el banco ya usó ese dinero.
+- **Feriado cargado tarde:** al guardarlo avisa qué pase cae en ese día y dónde moverlo; no lo mueve solo.
+
 ## Lo que no depende del desarrollo
 
 | Qué | Quién | Hasta |

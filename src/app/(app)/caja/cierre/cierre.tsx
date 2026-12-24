@@ -6,7 +6,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
 import { avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
-import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
+import { autorizarAjuste, cambiarFechaPase, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
 const SIN_RED = "No se pudo confirmar si se guardó (se cortó la conexión). Vuelve a intentarlo: no se registra dos veces.";
@@ -191,13 +191,36 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
             <ul className="cie-pases">
               {e.ultimo_cierre.pases.map((x) => (
                 <li key={x.recibo}><b className="num">{x.recibo}</b> · {montoMoneda(centavos(x.importe), x.moneda)} de {x.caja} a {x.banco}, con fecha {dma(x.fecha)}
-                  {x.anulado && <span className="tag-void">Anulado</span>}</li>
+                  {x.anulado && <span className="tag-void">Anulado</span>}
+                  {x.cierre && <span className="hint"> Antes con fecha {dma(x.cierre)}. Motivo del cambio: {x.motivo}</span>}
+                  {!soloLectura && !x.anulado && x.sugerida && <MoverPase key={x.id} pase={{ ...x, sugerida: x.sugerida }} desde={e.ultimo_cierre!.fecha} pendiente={pendiente} enviar={enviar} />}</li>
               ))}
             </ul>
           )}
         </div>
       )}
     </>
+  );
+}
+
+function MoverPase({ pase, desde, pendiente, enviar }: {
+  pase: { id: string; recibo: string; sugerida: string }; desde: string; pendiente: boolean;
+  enviar: (que: string, f: (clave: string) => Promise<RespuestaCierre>, exito: string) => void;
+}) {
+  const [fecha, setFecha] = useState(pase.sugerida);
+  const [motivo, setMotivo] = useState("");
+  return (
+    <details className="acc">
+      <summary>Cambiar la fecha<span className="sr"> del pase {pase.recibo}</span></summary>
+      <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`pase:${pase.id}`, () => cambiarFechaPase(pase.id, fecha, motivo), `El pase queda con fecha ${dma(fecha)}.`); }}>
+        <p className="hint">Para cuando ese día no se pudo depositar. El pase {pase.recibo} se anula y se registra otro igual con la nueva fecha; mientras tanto el dinero figura en la caja.</p>
+        <div className="field"><label htmlFor={`mv-f-${pase.id}`}>Nueva fecha</label>
+          <input id={`mv-f-${pase.id}`} type="date" className="input" required min={desde} value={fecha} onChange={(x) => setFecha(x.target.value)} /></div>
+        <div className="field"><label htmlFor={`mv-m-${pase.id}`}>Motivo</label>
+          <input id={`mv-m-${pase.id}`} className="input" required minLength={3} maxLength={300} value={motivo} onChange={(x) => setMotivo(x.target.value)} autoComplete="off" /></div>
+        <div className="frm-pie"><button type="submit" className="btn btn-primary" disabled={pendiente}>Cambiar la fecha</button></div>
+      </form>
+    </details>
   );
 }
 
