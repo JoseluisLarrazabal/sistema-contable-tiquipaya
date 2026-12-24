@@ -36,7 +36,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 |---|---|---|
 | CAJ-02 · **CEO** | Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
 | OPE-06 · **CEO** | **Hecha, sin unir.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
-| CTB-13 e INV-03 · **CEO** | Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
+| CTB-13 e INV-03 · **CEO** | **Hechas, sin unir.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
 | AHO-07, CXC-06, CXC-08, KAR-09 | Mueven dinero: diseño con visto bueno antes de programar | Anett |
 | CXC-03, CXC-04, CXP-03, SOC-01, SOC-02 | Cartera, vencimientos y ficha del socio | Anett |
 | COM-01 | Tickets de 80 mm: falta el modelo de impresora | Anett |
@@ -156,6 +156,24 @@ Migración `20270201400000_garantias`, prueba 163. No hay módulo nuevo: una gar
 - Los conceptos `10015` y `EG-6110601` dejan de cargarse: con la cuenta marcada, una garantía no puede entrar ni salir por otro lado.
 - **Decisión:** la cuenta del ingreso por daños se elige al retener, entre las de ingreso, y no se fija en Configuración: son pocos casos y pueden ser cuentas distintas. Anett indica cuál usar en DEC-43; se propone `4310101`.
 - **Límites:** solo se retiene en bolivianos. Lo retenido no aparece en los reportes de cobros, porque ese día no entró dinero; sí en el Diario, el Mayor y el Estado de Resultados.
+
+### Ajustes contables controlados (CTB-13, INV-03): cómo quedó
+
+Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con detalle siguen sin asiento manual libre; cada una tiene su ajuste, que mueve a la vez el libro y el detalle. La prueba exige, después de cada ajuste, que el detalle sume el saldo de la cuenta.
+
+| Cuenta | Ajuste | Dónde |
+|---|---|---|
+| Por cobrar, por pagar, garantías | El saldo pasa a otra cuenta o a otra persona, en un solo asiento. Lo pagado queda en la deuda vieja; la nueva hereda las cuotas que faltan. Se deshace pasándola de vuelta | Ficha de la deuda |
+| Ahorro | Un depósito cargado a otro socio: recibo nuevo al correcto y anulación del otro, en la misma caja y a la vez. Quedan enlazados | Consulta de ahorros |
+| Inventario | Se escribe lo contado; el sistema calcula la diferencia al costo promedio. Cubre faltante, sobrante y daño: cambia la cuenta que se elige | Materiales, «Contar y ajustar» |
+| Caja y banco | Ya estaban: arqueo, traspasos y movimientos del banco | Caja |
+
+- **Motivo:** obligatorio en todos. **Respaldo:** obligatorio en deudas e inventario; salen en la glosa. En el ahorro el respaldo son los dos recibos.
+- **Marcados como «Ajuste»** en el Diario: deudas e inventario. El del ahorro sale como recibo y anulación, porque el saldo de cada socio se lleva por recibos.
+- **Corregir el importe de una deuda con pagos:** de menos, con «Condonar» contra la cuenta donde nació; de más, con una deuda nueva por la diferencia. No se construyó otra pantalla.
+- **Mínimo de inventario:** se fija por artículo y la lista de Materiales marca los que están por debajo.
+- **Asiento manual:** la pantalla no cambió; se agregó «¿No encuentras una cuenta?», que dice dónde se ajusta cada una, y los rechazos nombran esa pantalla.
+- **Fuera:** una deuda de hojas no se pasa (se anula y se reconoce de nuevo); al cambiar de persona, la deuda nueva queda sin vehículo; un ahorro ya devuelto no se mueve.
 
 ## Lo que no depende del desarrollo
 

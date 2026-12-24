@@ -16,6 +16,7 @@ import { EtiquetaEstado, monto } from "../comun";
 import type { LecturaFicha, Movimiento } from "../datos";
 import { useImprimir } from "../use-imprimir";
 import { Cobro } from "./cobro";
+import { Reclasificar } from "./reclasificar";
 import { Rendicion } from "./rendicion";
 
 export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario: string; rol: Rol; inicial: LecturaFicha | null }) {
@@ -51,7 +52,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
   const usd = ficha.moneda === "USD";
   const puede = rol === "CON" && Number(ficha.saldo) > 0 && ficha.estado !== "anulada";
   const conMovimientos = ficha.movimientos.some((m) => m.clase === "aplicacion" && !m.anulado);
-  const nombreDe = (m: Movimiento) => (m.clase === "origen" ? "Origen de la deuda" : m.operacion_id ? palabras.movimiento : "Rendición o condonación");
+  const nombreDe = (m: Movimiento) => (m.clase === "origen" ? "Origen de la deuda" : m.operacion_id ? palabras.movimiento : "Rendición, condonación o traslado");
   const comprobante = (m: Movimiento) => (m.serie ? `${m.serie} ${String(m.numero).padStart(6, "0")}` : `Asiento N.º ${m.asiento_numero ?? "—"}`);
   const seAnula = (m: Movimiento) => !m.anulado && (m.clase !== "origen" || !conMovimientos);
   const conCuotas = ficha.cuotas.length > 1 || ficha.cuotas.some((c) => c.vencimiento);
@@ -108,6 +109,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
       {!soloMira(rol) && <>
         <Cobro ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
         <Rendicion ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
+        <Reclasificar ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
       </>}
 
       <h2 className="sec" id="cta-mov">Movimientos</h2>

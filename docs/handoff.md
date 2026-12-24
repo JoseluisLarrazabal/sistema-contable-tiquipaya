@@ -23,7 +23,8 @@ Actualizado el 24-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 - **Hecho en `feat/delegado-mira`**, encima de la del banco: ROL-06, el delegado solo mira; vender hojas y registrar ahorro se le habilitan en Configuración, Cajas. Cómo quedó: `docs/plan-roles.md`. Migración `20270201200000`, prueba 161.
 - **Hecho en `feat/fecha-pase`**, encima de la del delegado: CAJ-02, cambiar la fecha del pase a banco desde «Cierre del día». Cómo quedó: en el plan. Migración `20270201300000`, prueba 162.
 - **Hecho en `feat/garantias`**, encima de la de la fecha del pase: OPE-06, garantías de alquiler con retención en un solo asiento. Cómo quedó: en el plan. Migración `20270201400000`, prueba 163.
-- **Después:** CTB-13. Migración libre: `20270201500000`, prueba 164.
+- **Hecho en `feat/ajustes`**, encima de la de garantías: CTB-13 e INV-03, ajustes controlados de deudas, ahorro e inventario. Cómo quedó: en el plan. Migración `20270201500000`, prueba 164.
+- **Después:** EF-03, EF-04, EF-05. Migración libre: `20270201600000`, prueba 165.
 - Al juntar `feat/informe-bases` (#91) con esta rama hay que correr todas las pruebas de base: el informe a las bases busca glosas por su comienzo.
 
 Esperan permiso del CTO: unir #89 y #91 sin las pruebas de GitHub (detenidas por facturación), y aplicar las migraciones pendientes en producción.

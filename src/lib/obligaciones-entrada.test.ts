@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aplicadoUsd, bsParaSaldar, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaMillonesimas, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
+import { aplicadoUsd, bsParaSaldar, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaMillonesimas, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const D = "22222222-2222-4222-8222-222222222222";
@@ -203,4 +203,17 @@ test("deuda sin efectivo: la fecha viaja siempre; la tasa pactada es opcional", 
   assert.equal(nada.ok && "tasa_pactada" in nada.datos, false);
   const mala = validarDeuda({ ...sin, tasa_pactada: "siete" }, HOY);
   assert.equal(!mala.ok && mala.campo, "tasa_pactada");
+});
+
+test("pasar una deuda a otra cuenta o persona", () => {
+  const e = { ...RECLAS_VACIA, obligacion: D, cuenta: "1120104", motivo: " Mal  cargada ", respaldo: "Nota 7" };
+  const v = validarReclas(e);
+  assert.ok(v.ok);
+  assert.deepEqual(v.datos, { obligacion_id: D, cuenta: "1120104", motivo: "Mal cargada", respaldo: "Nota 7" });
+  const campoDe = (x: Partial<typeof e>) => { const r = validarReclas({ ...e, ...x }); return r.ok ? null : r.campo; };
+  assert.equal(campoDe({ cuenta: "" }), "cuenta"); // sin cambio
+  assert.equal(campoDe({ cuenta: "", persona: D }), null);
+  assert.equal(campoDe({ persona: "x" }), "persona");
+  assert.equal(campoDe({ motivo: "" }), "motivo");
+  assert.equal(campoDe({ respaldo: " " }), "respaldo");
 });

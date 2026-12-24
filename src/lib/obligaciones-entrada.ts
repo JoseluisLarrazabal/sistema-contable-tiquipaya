@@ -294,6 +294,22 @@ export function validarMotivo(m: unknown): { ok: true; v: string } | Invalido {
   return [...t.v].length < 5 ? mal("motivo", "Escribe el motivo de la anulación (de 5 a 300 letras).") : t;
 }
 
+// ---------------------------------------------------------------- pasar el saldo a otra cuenta o a otra persona
+export type EntradaReclas = { obligacion: string; cuenta: string; persona: string; motivo: string; respaldo: string }; // cuenta o persona vacías: quedan como están
+export const RECLAS_VACIA: EntradaReclas = { obligacion: "", cuenta: "", persona: "", motivo: "", respaldo: "" };
+
+export function validarReclas(e: EntradaReclas): { ok: true; datos: Record<string, unknown> } | Invalido {
+  if (!e || !UUID.test(s(e.obligacion))) return mal("falla", "Recarga la página e intenta de nuevo.");
+  if (!s(e.cuenta) && !s(e.persona)) return mal("cuenta", "Elige otra cuenta u otra persona.");
+  if (s(e.cuenta) && !CUENTA.test(s(e.cuenta))) return mal("cuenta", "Elige la cuenta de la lista.");
+  if (s(e.persona) && !UUID.test(s(e.persona))) return mal("persona", "Elige de nuevo a la persona.");
+  const motivo = texto(e.motivo, "motivo", "Motivo", 200, true);
+  if (!motivo.ok) return motivo;
+  const respaldo = texto(e.respaldo, "respaldo", "Respaldo", 200, true);
+  if (!respaldo.ok) return respaldo;
+  return { ok: true, datos: { obligacion_id: e.obligacion, ...(s(e.cuenta) ? { cuenta: e.cuenta } : {}), ...(s(e.persona) ? { persona_id: e.persona } : {}), motivo: motivo.v, respaldo: respaldo.v } };
+}
+
 // ---------------------------------------------------------------- filtros de /cuentas (en la URL)
 export type Filtros = { tipo: Tipo; persona?: string; estado?: string; cuenta?: string; errores: string[] };
 

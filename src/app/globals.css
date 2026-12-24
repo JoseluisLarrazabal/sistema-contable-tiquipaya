@@ -247,6 +247,7 @@ select.input { appearance: auto; }
 .acc[open] > summary::after { content: "\2212"; }
 .acc[open] > summary { border-bottom: 1px solid var(--color-rule); background: var(--color-accent-weak); }
 .acc > form, .acc > .hint, .acc > .cfg-detalle, .acc > .acc { margin: 12px 14px; }
+.acc > .asi-donde { margin: 12px 14px; padding-left: 18px; display: grid; gap: 6px; }
 .acc > .cfg-filas { border: 0; }
 .frm-campos > .acc { grid-column: 1 / -1; }
 .acc > .frm-campos { margin: 12px 14px; }

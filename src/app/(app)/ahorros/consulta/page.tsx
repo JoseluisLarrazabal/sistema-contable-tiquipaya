@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { AvisoPagina } from "@/components/aviso-pagina";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/buscar";
+import { CorregirSocio } from "./corregir-socio";
 import { leerCobertura, leerGeneral, leerMovimientos, type FilaGeneral } from "./datos";
 
 export const metadata = { title: "Consulta de ahorros" };
@@ -23,7 +25,7 @@ const dinero = (v: number | string, moneda: string) => monto(aCentavos(Number(v)
 
 async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "searchParams">) {
   await exigirRol("CON", "ADM");
-  const { persona } = await searchParams;
+  const { persona, corregir } = await searchParams;
   const supabase = await crearCliente();
   const [general, cobertura] = await Promise.all([leerGeneral(supabase), leerCobertura(supabase)]);
 
@@ -39,12 +41,13 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
     <section className="view soc" aria-labelledby="titulo">
       <p><Link href="/ahorros">Ahorros</Link></p>
       <h1 id="titulo" className="h1-soc">Consulta de ahorros</h1>
+      <AvisoPagina />
 
       {(!general || !cobertura) && (
         <p className="eg-aviso" role="alert">No se pudieron leer los ahorros. <Link href="/ahorros/consulta" className="enlace">Reintentar</Link></p>
       )}
 
-      {elegido && elegido.length > 0 && <Movimientos filas={elegido} movs={await leerMovimientos(supabase, elegido[0].persona_id)} />}
+      {elegido && elegido.length > 0 && <Movimientos filas={elegido} movs={await leerMovimientos(supabase, elegido[0].persona_id)} corregir={typeof corregir === "string" ? corregir : undefined} />}
 
       {cobertura && cobertura.length > 0 && !elegido && (
         <>
@@ -97,7 +100,10 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
   );
 }
 
-function Movimientos({ filas, movs }: { filas: FilaGeneral[]; movs: Awaited<ReturnType<typeof leerMovimientos>> }) {
+function Movimientos({ filas, movs, corregir }: { filas: FilaGeneral[]; movs: Awaited<ReturnType<typeof leerMovimientos>>; corregir?: string }) {
+  // Lo que se puede pasar a otro socio: un depósito vigente que no sea de la carga de apertura.
+  const pasable = (m: { anulado: boolean; importe: number | string; serie: string }) => !m.anulado && Number(m.importe) > 0 && m.serie !== "AP";
+  const elegido = movs?.find((m) => m.operacion_id === corregir && pasable(m));
   const { persona, persona_codigo, persona_id } = filas[0];
   return (
     <>
@@ -108,7 +114,7 @@ function Movimientos({ filas, movs }: { filas: FilaGeneral[]; movs: Awaited<Retu
       ) : (
         <div className="recent" role="region" aria-label={`Movimientos de ${persona}`} tabIndex={0}>
           <table className="tbl">
-            <thead><tr><th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col" className="num">Importe</th><th scope="col">Estado</th></tr></thead>
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col" className="num">Importe</th><th scope="col">Estado</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
             <tbody>
               {movs.map((m) => (
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
@@ -116,11 +122,19 @@ function Movimientos({ filas, movs }: { filas: FilaGeneral[]; movs: Awaited<Retu
                   <td>{m.serie} {String(m.numero).padStart(6, "0")}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}</td>
                   <td className="num">{dinero(m.importe, m.moneda)}</td>
                   <td>{m.anulado ? "Anulado" : "Vigente"}</td>
+                  <td>{pasable(m) && <Link href={`/ahorros/consulta?persona=${persona_id}&corregir=${m.operacion_id}#corregir`} aria-label={`Pasar a otro socio el ${m.serie} ${m.numero}`}>Pasar a otro socio</Link>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {elegido && (
+        <section id="corregir" aria-labelledby="corregir-t">
+          <h3 id="corregir-t">Pasar a otro socio el {elegido.serie} {String(elegido.numero).padStart(6, "0")}, de {dinero(elegido.importe, elegido.moneda)}</h3>
+          <p className="hint">Se hace un recibo nuevo a nombre del socio correcto y se anula este, los dos con fecha de hoy y en la misma caja: el dinero no se mueve. Quedan enlazados en Correcciones.</p>
+          <CorregirSocio key={elegido.operacion_id} operacion={elegido.operacion_id} />
+        </section>
       )}
       {movs?.length === 200 && <p className="hint">Se muestran los últimos 200 movimientos.</p>}
       <p><Link href="/ahorros/consulta">Volver a todos los socios</Link></p>

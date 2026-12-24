@@ -24,7 +24,7 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'activo_categorias activos_fijos inventario_movimientos materiales'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
   ('cambio', 'ADM CON AUX', 'vender'),
-  ('cambio', 'ADM CON', 'anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto comprar_articulos'),
+  ('cambio', 'ADM CON', 'ajustar_existencia anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto comprar_articulos'),
   ('cambio', 'CON', 'crear_articulo registrar_movimiento_banco'),
   ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
      cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
@@ -35,7 +35,7 @@ insert into catalogo values
   ('cambio', 'ADM CON', 'asignar_caja'),
   ('cambio', 'ADM', 'guardar_delegado_cobro'),
   ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
-  ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa rendir_condonar_obligacion'),
+  ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa reclasificar_obligacion rendir_condonar_obligacion'),
   ('cambio', 'ADM CON', 'cambiar_fecha_pase cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
      guardar_feriados borrar_feriado'),
   ('cambio', 'ADM CON AUX', 'cobrar_frecuencia_anual cobrar_frecuencias nivelar_hojas registrar_ingreso'),
@@ -43,7 +43,7 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
   ('cambio', 'ADM CON AUX VEN', 'imprimir_hojas'), -- ídem, solo la hoja de ruta
   ('cambio', 'ADM CON', 'guardar_impresion_hoja'),
-  ('cambio', 'ADM CON', 'registrar_contingencia vincular_correccion'),
+  ('cambio', 'ADM CON', 'corregir_ahorro guardar_minimo registrar_contingencia vincular_correccion'),
   ('consulta', 'ADM CON', 'contingencia_vehiculo contingencia_precios'),
   ('consulta', 'ADM CON VEN FIS', 'contingencias correcciones'),
   ('cambio', 'ADM CON AUX SEC VEN', 'registrar_ahorro'),
