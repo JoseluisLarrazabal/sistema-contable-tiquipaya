@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aCsv, ArchivoInvalido, COLUMNAS, huellaDe, leerExtracto, MAX_FILAS, PLANTILLA } from "./extracto-csv.ts";
+import { aCsv, aCsvCrudo, ArchivoInvalido, COLUMNAS, huellaDe, leerExtracto, MAX_FILAS, PLANTILLA } from "./extracto-csv.ts";
 
 const CAB = COLUMNAS.join(",");
 
@@ -130,4 +130,26 @@ test("la huella es de 32 hex, estable y distinta según el contenido", () => {
   assert.notEqual(a, huellaDe("01/06/2027;X;;2;"), "una letra de distinta da otra huella");
   assert.notEqual(a, huellaDe("01/06/2027;X;;1"), "cortar un byte también cambia la huella");
   assert.equal(new Set([a, huellaDe("x"), huellaDe("y"), huellaDe("z")]).size, 4);
+});
+
+test("hallazgos de la revisión: importes partidos, mal agrupados y números que Excel estropeó", () => {
+  const cab = "fecha,descripcion,numero_operacion,importe,saldo\n";
+  assert.match(leerExtracto(cab + "01/06/2027,Deposito,OP-1,1500,25,").errores[0], /tiene 6 columnas/); // no es 1500 con saldo 25
+  const imp = (v: string) => leerExtracto(`fecha;descripcion;importe\n01/06/2027;X;${v}`);
+  for (const v of ["1.2,3", "12.34,5", "1,2,3.4"]) assert.match(imp(v).errores[0], /importe: debe ser un número/);
+  assert.equal(imp("0,500").filas[0].importe, 0.5);
+  assert.match(leerExtracto(cab + "01/06/2027,Deposito,\"2,02706E+11\",1500,").errores[0], /Excel lo cambió/);
+});
+
+test("avisa si los saldos no encadenan, en los dos órdenes en que listan los bancos", () => {
+  const lee = (...f: string[]) => leerExtracto("fecha;descripcion;importe;saldo\n" + f.map((x) => `01/06/2027;X;${x}`).join("\n")).avisos;
+  assert.deepEqual(lee("100;100", "-30;70", "5;75"), []);
+  assert.deepEqual(lee("5;75", "-30;70", "100;100"), []);
+  assert.deepEqual(lee("100;100", "-30;", "5;75"), []); // sin saldo no se puede saber
+  assert.match(lee("100;100", "-30;70", "50;75")[0], /^Fila 4: el saldo no sale/);
+});
+
+test("lo escrito a mano se numera por renglón, sin contar el encabezado", () => {
+  const r = leerExtracto(aCsvCrudo([["", "", "", "", ""], ["2027-06-16", "X", "", "mal", ""]]), true);
+  assert.match(r.errores[0], /^Renglón 2: importe/);
 });

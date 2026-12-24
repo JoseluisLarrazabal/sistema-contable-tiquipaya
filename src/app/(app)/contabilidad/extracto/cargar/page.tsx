@@ -46,7 +46,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
         Guarda lo que dice el banco para compararlo después con el sistema. No mueve dinero y no hace asientos.
         Primero se revisa y se confirma: si hay un error en un renglón, no se guarda nada.
       </p>
-      <CargarExtracto bancos={bancos} caja={elegida} />
+      <CargarExtracto key={elegida} bancos={bancos} caja={elegida} />
     </section>
   );
 }

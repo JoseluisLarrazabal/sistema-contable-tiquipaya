@@ -108,7 +108,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               </dl>
 
               <div className="recent" tabIndex={0} role="region" aria-labelledby="ext-movs">
-                <table className="tbl" aria-labelledby="ext-movs">
+                <table className="tbl ext-lista" aria-labelledby="ext-movs">
                   <thead>
                     <tr>
                       <th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col">Nº de operación</th>
@@ -134,7 +134,7 @@ function Fila({ m }: { m: Movimiento }) {
   return (
     <tr className={m.anulada ? "void" : undefined}>
       <td className="num">{formatearFecha(m.fecha)}</td>
-      <td className="cut">
+      <td className="tr-ruta">
         {m.descripcion}
         {m.anulada && <span className="tag-void">Anulada</span>}
         {m.anulada && m.anulada_motivo && <small className="hint">Motivo: {m.anulada_motivo}</small>}

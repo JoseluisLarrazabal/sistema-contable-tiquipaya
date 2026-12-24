@@ -25,9 +25,11 @@ async function cargar(f: FormData, rpc: Rpc, aplicar: boolean): Promise<{ resume
   if (contenido.includes("\uFFFD")) throw new Invalida("El archivo no está en UTF-8. En Excel usa «Guardar como» y elige «CSV UTF-8».");
   if (contenido.length > MAX_BYTES) throw new Invalida(`Pesa ${Math.ceil(contenido.length / 1024)} KB y el máximo es ${MAX_BYTES / 1024} KB.`);
 
+  // Solo lo escrito a mano trae tanda: cambia tras cada guardado, para que repetir un movimiento igual sea otro y no un reintento.
+  const tanda = String(f.get("tanda") ?? "");
   let lectura: Lectura;
   try {
-    lectura = leerExtracto(contenido);
+    lectura = leerExtracto(contenido, !!tanda);
   } catch (e) {
     if (e instanceof ArchivoInvalido) throw new Invalida(e.message);
     throw e;
@@ -41,16 +43,16 @@ async function cargar(f: FormData, rpc: Rpc, aplicar: boolean): Promise<{ resume
   }
 
   const r = (await rpc("cargar_extracto", {
-    p_caja_id: caja, p_origen: origen, p_filas: lectura.filas, p_aplicar: aplicar, p_huella: huellaDe(contenido),
+    p_caja_id: caja, p_origen: origen, p_filas: lectura.filas, p_aplicar: aplicar, p_huella: huellaDe(tanda + contenido), p_a_mano: !!tanda,
   })) as Res;
   // La base numera las filas sobre lo que recibió; la persona ve la hoja, que puede tener líneas en blanco.
-  const linea = (a: Aviso) => `Movimiento ${lectura.origen[a.fila - 1] ?? a.fila}: ${a.mensaje}`;
+  const linea = (a: Aviso) => `${tanda ? "Renglón" : "Fila"} ${lectura.origen[a.fila - 1] ?? a.fila}: ${a.mensaje}`;
   if (r.errores.length) throw new ConDetalle(`La base encontró ${r.errores.length} errores. No se guardó nada.`, mostrar(r.errores.map(linea), r.errores.length));
   return {
     resumen: aplicar
       ? `Movimientos guardados en ${r.caja}: ${r.guardadas}.${r.ya_estaban ? ` Ya estaban y no se repitieron: ${r.ya_estaban}.` : ""}`
       : `Movimientos leídos para ${r.caja}: ${lectura.filas.length}.${r.ya_estaban ? ` Ya estaban y no se repetirán: ${r.ya_estaban}.` : ""} Todavía no se guardó nada.`,
-    lineas: r.avisos.map(linea),
+    lineas: [...lectura.avisos, ...r.avisos.map(linea)],
   };
 }
 

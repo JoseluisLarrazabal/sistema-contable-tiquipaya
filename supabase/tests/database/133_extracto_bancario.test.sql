@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(72);
 
 -- BAN-02: movimientos del extracto bancario. Prueba: carga, archivo repetido, fila con error, anulación y roles rechazados.
 -- Guarda lo que dice el extracto: no mueve dinero, no crea asientos y no cambia ningún saldo.
@@ -171,6 +171,41 @@ select is((select count(*)::int from app.extracto_mov where descripcion = 'Comis
 select matches(public.cargar_extracto(pg_temp.v('banco'), 'x', jsonb_build_array(pg_temp.fila('2027-06-14', 'Saldo enorme', null, 1, 1e17)), true,
   '22222222222222222222222222222222') -> 'errores' -> 0 ->> 'mensaje', 'saldo está fuera de rango', 'un saldo imposible es un error de la fila');
 
+-- Un movimiento vivo justifica una sola fila: el segundo extracto trae dos con el mismo número y solo uno estaba.
+insert into res values ('uno', public.cargar_extracto(pg_temp.v('banco'), 'uno', jsonb_build_array(
+  pg_temp.fila('2027-06-15', 'Abono', 'OP-88', 70, null)), true, '33333333333333333333333333333333'));
+insert into res values ('par', public.cargar_extracto(pg_temp.v('banco'), 'par', jsonb_build_array(
+  pg_temp.fila('2027-06-15', 'Abono', 'OP-88', 70, null), pg_temp.fila('2027-06-15', 'Abono', 'OP-88', 70, null)), true, '44444444444444444444444444444444'));
+select is(pg_temp.g('par') ->> 'ya_estaban', '1', 'de dos filas iguales, una ya estaba');
+select is(pg_temp.g('par') ->> 'guardadas', '1', 'y la otra se guarda');
+-- Dos extractos que se pisan: la comisión sin número no se repite; con otro saldo es otra y se avisa.
+insert into res values ('pisa1', public.cargar_extracto(pg_temp.v('banco'), 'del 1 al 15', jsonb_build_array(
+  pg_temp.fila('2027-06-15', 'ITF', null, -2, 500)), true, '55555555555555555555555555555555'));
+insert into res values ('pisa2', public.cargar_extracto(pg_temp.v('banco'), 'del 1 al 30', jsonb_build_array(
+  pg_temp.fila('2027-06-15', 'ITF', null, -2, 500), pg_temp.fila('2027-06-15', 'ITF', null, -2, 498)), true, '66666666666666666666666666666666'));
+select is(pg_temp.g('pisa2') ->> 'ya_estaban', '1', 'un extracto que se pisa con otro no repite la comisión sin número');
+select is(pg_temp.g('pisa2') ->> 'guardadas', '1', 'y con otro saldo es otra comisión');
+-- A mano, un segundo movimiento igual se guarda con aviso; el reintento de la misma tanda no.
+insert into res select n, public.cargar_extracto(pg_temp.v('banco'), 'escrito a mano', jsonb_build_array(
+  pg_temp.fila('2027-06-13', 'Mantenimiento', null, -9, null)), true, h, true)
+from (values ('mano1', '77777777777777777777777777777777'), ('mano2', '88888888888888888888888888888888'), ('mano3', '88888888888888888888888888888888')) x (n, h) order by n;
+select is(pg_temp.g('mano2') ->> 'guardadas', '1', 'a mano, otro movimiento igual se guarda');
+select is(jsonb_array_length(pg_temp.g('mano2') -> 'avisos'), 1, 'con aviso');
+select is(pg_temp.g('mano3') ->> 'guardadas', '0', 'y el reintento de la misma tanda no lo repite');
+-- El segundo de dos iguales, anulado por error, vuelve al cargar otra vez el archivo.
+select public.anular_extracto_mov((select m.id from app.extracto_mov m join app.extracto_envio e on e.id = m.envio_id
+  where e.huella = '11111111111111111111111111111111' and m.fila = 3 and m.anulada_por is null), 'por error');
+insert into res values ('vuelve', public.cargar_extracto(pg_temp.v('banco'), 'dos iguales', jsonb_build_array(
+  pg_temp.fila('2027-06-01', 'Depósito de socio', 'OP-77', 1500, 3000),
+  pg_temp.fila('2027-06-14', 'Comisión', null, -5, 2995),
+  pg_temp.fila('2027-06-14', 'Comisión', null, -5, 2990)), true, '11111111111111111111111111111111'));
+select is(pg_temp.g('vuelve') ->> 'guardadas', '1', 'recargar recupera la comisión anulada');
+select is(jsonb_array_length(pg_temp.g('vuelve') -> 'avisos'), 0, 'sin confundirla con la otra');
+select matches(public.cargar_extracto(pg_temp.v('banco'), 'x', jsonb_build_array(pg_temp.fila('1027-06-14', 'Año mal', null, 1, null)), true,
+  '22222222222222222222222222222222') -> 'errores' -> 0 ->> 'mensaje', '^revisa el año de la fecha', 'un año imposible se rechaza');
+select matches(public.cargar_extracto(pg_temp.v('banco'), 'x', jsonb_build_array(pg_temp.fila('2027-06-14', 'Con' || U&'\00AD' || 'trol', null, 1, null)), true,
+  '22222222222222222222222222222222') -> 'errores' -> 0 ->> 'mensaje', 'caracteres no permitidos', 'el error de la descripción dice lo que pasa');
+
 -- ============================================================ solo una cuenta de banco
 select matches(pg_temp.err($$select public.cargar_extracto((select id from app.caja where codigo = 'ING'), 'x',
   jsonb_build_array(pg_temp.fila('2027-07-02', 'Depósito', 'OP-9', 100, 2200)), true, 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee')$$),
@@ -205,6 +240,12 @@ select matches(pg_temp.err($$select public.extracto_movs(pg_temp.v('banco'), '20
 select pg_temp.conb();
 select matches(pg_temp.err($$select public.extracto_movs(pg_temp.v('banco'), '2027-06-01', '2027-06-30')$$),
   '^P0002: la cuenta de banco no existe', 'otra organización no ve el extracto de A: ni siquiera ve su cuenta');
+
+select matches(pg_temp.err($$select public.cargar_extracto(pg_temp.v('banco'), 'x',
+  jsonb_build_array(pg_temp.fila('2027-06-02', 'Depósito', 'OP-9', 100, 2200)), true, 'ffffffffffffffffffffffffffffffff')$$),
+  '^P0002: la cuenta de banco no existe', 'ni carga en ella');
+select matches(pg_temp.err($$select public.anular_extracto_mov((select id from app.extracto_mov where numero_operacion = 'OP-3'), 'x')$$),
+  '^P0002: el movimiento del extracto no existe', 'ni anula sus movimientos');
 
 -- ============================================================ bitácora
 select ok((select count(*) from app.audit_log where tabla = 'extracto_mov' and accion = 'INSERT') > 0, 'la carga queda en la bitácora');

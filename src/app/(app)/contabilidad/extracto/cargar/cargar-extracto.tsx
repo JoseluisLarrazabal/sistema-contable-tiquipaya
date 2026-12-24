@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
@@ -29,6 +29,9 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
   const [revisado, setRevisado] = useState<string | null>(null);
   const [estado, setEstado] = useState<Estado>({});
   const [pendiente, empezar] = useTransition();
+  const [tanda, setTanda] = useState(""); // distingue dos cargas a mano iguales; la misma mientras no se guarde, para que un reintento no repita
+  // Next oculta la pantalla en vez de desmontarla: al volver, la cuenta es otra vez la del enlace y hay que revisar de nuevo.
+  useLayoutEffect(() => () => { setElegida(caja); setRevisado(null); setEstado({}); }, [caja]);
   const entrada = useRef<HTMLInputElement>(null);
   const err = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (estado.error) err.current?.focus(); }, [estado]);
@@ -36,9 +39,9 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
   const contenido = modo === "archivo" ? textoArchivo : filas.some((f) => celdas(f).some((v) => v.trim())) ? aCsvCrudo(filas.map(celdas)) : "";
   const vista = useMemo(() => {
     if (!contenido.trim()) return { leido: null, motivo: "" };
-    try { return { leido: leerExtracto(contenido), motivo: "" }; }
+    try { return { leido: leerExtracto(contenido, modo === "mano"), motivo: "" }; }
     catch (e) { return { leido: null, motivo: e instanceof Error ? e.message : "No se pudo leer lo escrito." }; }
-  }, [contenido]);
+  }, [contenido, modo]);
   const leido = vista.leido;
   const forma = leido?.errores ?? [];
   const listo = !!leido && forma.length === 0 && !!elegida;
@@ -58,6 +61,7 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
       setTextoArchivo(t);
     } catch {
       setEstado({ error: "No se pudo leer el archivo. Elige otro." });
+      return;
     }
     cambio();
   };
@@ -70,6 +74,7 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
     datos.set("caja", elegida);
     datos.set("origen", modo === "archivo" ? (archivo?.name ?? "") : "");
     datos.set("contenido", contenido);
+    if (modo === "mano") datos.set("tanda", tanda);
     let r: Estado;
     try {
       r = await (aplicar ? aplicarExtracto : revisarExtracto)(datos);
@@ -80,7 +85,7 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
     setEstado(r);
     if (r.error) return;
     if (aplicar) {
-      setRevisado(null); setArchivo(null); setTextoArchivo(""); setFilas([{ ...VACIA }]);
+      setRevisado(null); setArchivo(null); setTextoArchivo(""); setFilas([{ ...VACIA }]); setTanda(crypto.randomUUID());
       if (entrada.current) entrada.current.value = "";
     } else setRevisado(contenido);
   });
@@ -99,14 +104,14 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
           <legend>Cómo lo traes</legend>
           <div className="eg-modo">
           <label><input type="radio" name={`${id}m`} checked={modo === "archivo"} disabled={pendiente} onChange={() => { setModo("archivo"); cambio(); }} /><span>Archivo CSV del banco</span></label>
-          <label><input type="radio" name={`${id}m`} checked={modo === "mano"} disabled={pendiente} onChange={() => { setModo("mano"); cambio(); }} /><span>Escribirlo a mano</span></label>
+          <label><input type="radio" name={`${id}m`} checked={modo === "mano"} disabled={pendiente} onChange={() => { setModo("mano"); setTanda((t) => t || crypto.randomUUID()); cambio(); }} /><span>Escribirlo a mano</span></label>
           </div>
         </fieldset>
 
         {modo === "archivo" && (
           <div className="field">
             <label htmlFor={`${id}f`}>Archivo CSV</label>
-            <input ref={entrada} id={`${id}f`} type="file" accept=".csv,text/csv" className="input" aria-describedby={`${id}a`} disabled={pendiente} onChange={(e) => void leerArchivo(e.target.files?.[0] ?? null)} />
+            <input ref={entrada} id={`${id}f`} type="file" accept=".csv,text/csv" className="input" aria-describedby={`${id}a`} disabled={pendiente} onClick={(e) => { e.currentTarget.value = ""; }} onChange={(e) => void leerArchivo(e.target.files?.[0] ?? null)} />
             <span id={`${id}a`} className="hint">
               En Excel: Guardar como → CSV UTF-8. Hasta {MAX_BYTES / 1024} KB y {MAX_FILAS} movimientos.
               Columnas: <span className="mono">fecha;descripcion;numero_operacion;importe;saldo</span>.{" "}

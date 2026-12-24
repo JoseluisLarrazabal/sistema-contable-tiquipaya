@@ -275,6 +275,8 @@ select.input { appearance: auto; }
 .cfg-confirma input { width: 20px; height: 20px; accent-color: var(--color-ink); }
 .cfg-alerta { color: var(--color-danger); font-weight: 600; margin-bottom: 8px; }
 .cajas-tot { max-width: 480px; margin-top: 12px; }
+.ext-lista td.tr-ruta { white-space: normal; min-width: 220px; overflow-wrap: anywhere; }
+.ext-lista td.tr-ruta small { display: block; }
 .ext-mano .btn { align-self: flex-start; }
 .ext-mano .input { min-width: 130px; }
 .cfg-scroll { position: relative; max-width: 720px; overflow-x: auto; } /* relative: el texto oculto de una columna no ensancha la página */

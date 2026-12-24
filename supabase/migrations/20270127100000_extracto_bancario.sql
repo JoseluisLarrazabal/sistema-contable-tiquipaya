@@ -82,6 +82,8 @@ begin
       v_err := 'la fecha es obligatoria';
     elsif v_fecha > p_hoy then
       v_err := 'la fecha ' || to_char(v_fecha, 'DD/MM/YYYY') || ' es futura';
+    elsif v_fecha < date '2000-01-01' then
+      v_err := 'revisa el año de la fecha ' || to_char(v_fecha, 'DD/MM/YYYY');
     end if;
   exception when others then
     v_err := 'la fecha no es válida';
@@ -89,13 +91,13 @@ begin
   begin
     v_desc := app.obl_texto(p_fila -> 'descripcion', 'la descripción', 200, true);
   exception when others then
-    v_err := coalesce(v_err, 'la descripción es obligatoria');
+    v_err := coalesce(v_err, sqlerrm);
     v_desc := null;
   end;
   begin
     v_num := app.obl_texto(p_fila -> 'numero_operacion', 'el número de operación', 60, false);
   exception when others then
-    v_err := coalesce(v_err, 'el número de operación no es válido');
+    v_err := coalesce(v_err, sqlerrm);
     v_num := null;
   end;
   -- El importe va con signo: entra positivo y sale negativo. No sirve app.num_json, que rechaza los negativos.
@@ -129,24 +131,29 @@ begin
 end $$;
 revoke execute on function app.extracto_fila(jsonb, int, date) from public, anon, authenticated;
 
--- Un movimiento ya cargado: la misma fila del mismo archivo, o uno igual con el mismo número de operación. Con números distintos son dos
--- movimientos. Si a uno le falta el número no se puede saber (dos iguales del mismo día sí existen): se avisa y se guarda.
--- Lo que trae la propia carga (p_envio) no se compara entre sí: si el banco lista dos veces lo mismo, son dos.
-create function app.extracto_duplicado(p_org uuid, p_caja uuid, p_huella text, p_fila int, p_fecha date, p_desc text, p_num text, p_importe numeric, p_envio uuid)
-returns text language sql stable set search_path = ''
+-- El movimiento vivo que corresponde a una fila, si ya estaba: la misma fila del mismo archivo, uno con el mismo número de operación o,
+-- entre archivos, uno sin número y con el mismo saldo (así dos extractos que se pisan no repiten comisiones). Con números distintos son dos.
+-- «seguro» en falso: puede ser el mismo o no (a uno le falta el número, o se escribió a mano); se avisa y se guarda.
+-- Un movimiento vivo justifica una sola fila (p_usados): si el banco lista dos veces lo mismo, son dos.
+create function app.extracto_previo(p_org uuid, p_caja uuid, p_huella text, p_a_mano boolean, p_fila int, p_fecha date, p_desc text, p_num text, p_importe numeric, p_saldo numeric, p_usados uuid[])
+returns table (id uuid, seguro boolean) language sql stable set search_path = ''
 as $$
-  select case when bool_or((e.huella = p_huella and m.fila = p_fila) or m.numero_operacion = p_num) then 'duplicado'
-              when bool_or(m.numero_operacion is null or p_num is null) then 'sin numero' end
+  select m.id, r.propia or r.seguro
   from app.extracto_mov m join app.extracto_envio e on e.org_id = m.org_id and e.id = m.envio_id
-  where m.org_id = p_org and m.caja_id = p_caja and m.anulada_por is null and m.envio_id is distinct from p_envio
+  cross join lateral (select e.huella = p_huella and m.fila = p_fila as propia,
+    coalesce(m.numero_operacion = p_num, not p_a_mano and m.numero_operacion is null and p_num is null and coalesce(m.saldo = p_saldo, true)) as seguro) r
+  where m.org_id = p_org and m.caja_id = p_caja and m.anulada_por is null and m.id <> all (p_usados)
     and m.fecha = p_fecha and btrim(m.descripcion) = btrim(p_desc) and m.importe = p_importe
+    and (r.propia or (e.huella <> p_huella and (r.seguro or m.numero_operacion is null or p_num is null)))
+  order by r.propia desc, r.seguro desc, (m.saldo is not distinct from p_saldo) desc, m.id
+  limit 1
 $$;
-revoke execute on function app.extracto_duplicado(uuid, uuid, text, int, date, text, text, numeric, uuid) from public, anon, authenticated;
+revoke execute on function app.extracto_previo(uuid, uuid, text, boolean, int, date, text, text, numeric, numeric, uuid[]) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- carga
 -- A mano o desde un archivo CSV: las filas llegan igual, ya leídas. Con p_aplicar en falso solo se revisa y nada se guarda: la
 -- pantalla muestra los errores por fila y cuántas ya estaban antes de confirmar. Devuelve el resultado; no corta por filas malas.
-create function public.cargar_extracto(p_caja_id uuid, p_origen text, p_filas jsonb, p_aplicar boolean, p_huella text) returns jsonb
+create function public.cargar_extracto(p_caja_id uuid, p_origen text, p_filas jsonb, p_aplicar boolean, p_huella text, p_a_mano boolean default false) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -156,7 +163,8 @@ declare
   v_n int;
   v_f jsonb;
   v_r record;
-  v_dup text;
+  v_dup record;
+  v_usados uuid[] := array[]::uuid[];
   v_ok jsonb := '[]'::jsonb;
   v_errores jsonb := '[]'::jsonb;
   v_avisos jsonb := '[]'::jsonb;
@@ -207,14 +215,16 @@ begin
 
   for v_i in 0 .. jsonb_array_length(v_ok) - 1 loop
     v_f := v_ok -> v_i;
-    v_dup := app.extracto_duplicado(v_org, p_caja_id, p_huella, (v_f ->> 'fila')::int, (v_f ->> 'fecha')::date, v_f ->> 'descripcion', v_f ->> 'numero_operacion', (v_f ->> 'importe')::numeric, v_envio);
-    if v_dup = 'duplicado' then
+    select * into v_dup from app.extracto_previo(v_org, p_caja_id, p_huella, coalesce(p_a_mano, false), (v_f ->> 'fila')::int, (v_f ->> 'fecha')::date,
+      v_f ->> 'descripcion', v_f ->> 'numero_operacion', (v_f ->> 'importe')::numeric, (v_f ->> 'saldo')::numeric, v_usados);
+    if v_dup.seguro then
       v_ya := v_ya + 1;
+      v_usados := v_usados || v_dup.id;
       continue;
     end if;
-    if v_dup = 'sin numero' then
+    if v_dup.id is not null then
       v_avisos := v_avisos || jsonb_build_array(jsonb_build_object('fila', (v_f ->> 'fila')::int,
-        'mensaje', 'ya hay un movimiento igual de ese día sin número de operación: se guarda igual, pero revísalo'));
+        'mensaje', 'ya hay un movimiento igual de ese día y falta el número de operación para distinguirlos: se guarda igual, pero revísalo'));
     end if;
     if coalesce(p_aplicar, false) then
       if v_envio is null then
@@ -300,8 +310,8 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- permisos
-revoke execute on function public.cargar_extracto(uuid, text, jsonb, boolean, text) from public, anon;
-grant execute on function public.cargar_extracto(uuid, text, jsonb, boolean, text) to authenticated;
+revoke execute on function public.cargar_extracto(uuid, text, jsonb, boolean, text, boolean) from public, anon;
+grant execute on function public.cargar_extracto(uuid, text, jsonb, boolean, text, boolean) to authenticated;
 revoke execute on function public.anular_extracto_mov(uuid, text) from public, anon;
 grant execute on function public.anular_extracto_mov(uuid, text) to authenticated;
 revoke execute on function public.extracto_movs(uuid, date, date) from public, anon;

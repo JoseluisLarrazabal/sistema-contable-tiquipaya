@@ -21,7 +21,7 @@ export async function leerBancos(): Promise<Catalogo[] | { error: string; code?:
   if (!error) return (data ?? []) as Catalogo[];
   const m = mensajeDeError(error);
   if (!m.esperado) console.error(`leerBancos: ${error.code ?? ""} ${error.message}`);
-  return { error: m.esperado ? m.mensaje : "No se pudieron leer las cuentas de banco. Intenta de nuevo." };
+  return { code: error.code, error: m.esperado ? m.mensaje : "No se pudieron leer las cuentas de banco. Intenta de nuevo." };
 }
 
 export async function leerExtracto(caja: string, desde: string, hasta: string): Promise<{ datos: Extracto } | { error: string; code?: string }> {
@@ -29,5 +29,5 @@ export async function leerExtracto(caja: string, desde: string, hasta: string): 
   if (!r.error) return { datos: r.data as Extracto };
   const m = mensajeDeError(r.error);
   if (!m.esperado) console.error(`extracto_movs: ${r.error.code ?? ""} ${r.error.message}`);
-  return { error: m.esperado ? m.mensaje : "No se pudo leer el extracto. Intenta de nuevo; si sigue, avisa a la contadora." };
+  return { code: r.error.code, error: m.esperado ? m.mensaje : "No se pudo leer el extracto. Intenta de nuevo; si sigue, avisa a la contadora." };
 }
