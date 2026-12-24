@@ -97,7 +97,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `cuenta_bancaria` | banco, número, moneda, cuenta contable |
 | `arqueo` + `arqueo_conteo` | caja, moneda, apertura, corte, esperado (calculado), contado, diferencia, responsable, supervisor (opcional, DEC-10), estado, versión |
 | `extracto_envio` + `extracto_mov` | lo que dice el banco: carga (origen, huella) y movimientos con signo, número de operación y saldo; se anulan con motivo, no se borran |
-| `conciliacion_bancaria` | cuenta, periodo, saldo extracto, partidas (por construir) |
+| `banco_grupo` + `banco_grupo_item`, `banco_partida`, `banco_cierre` | conciliación bancaria: relaciones entre extracto y libros con la misma suma en los dos lados (se deshacen con motivo), qué es lo que no tiene pareja, y la conciliación cerrada con su contenido y versión. No crean asientos |
 | `activo_fijo` + `depreciacion` | (fase 3) |
 | `trabajador`, `parametro_normativo`, `planilla`… | (fase 3) |
 | `periodo` / `gestion` | estado `abierto`, `en_revision`, `cerrado` |

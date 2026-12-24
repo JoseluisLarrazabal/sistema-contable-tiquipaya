@@ -981,6 +981,22 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .cta-totales dt { font-size: var(--text-sm); color: var(--color-ink-soft); }
 .cta-totales dd { margin: 0; }
 .cta-totales dd.num { font-size: 22px; font-weight: 600; }
+/* Conciliación bancaria: banco y libros lado a lado, con la suma de lo marcado siempre a la vista. */
+.bco-lados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.bco-lados .tbl td { white-space: normal; vertical-align: top; }
+.bco-lados .tbl td.num { white-space: nowrap; }
+.bco-lados .tbl td.bco-que { overflow-wrap: anywhere; }
+.bco-que small { display: block; color: var(--color-ink-soft); font-size: var(--text-sm); }
+.bco-que details { margin-top: 2px; }
+.bco-que summary { min-height: 32px; display: inline-flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: var(--text-sm); }
+.bco-suma { position: sticky; bottom: 0; z-index: 1; border: 1px solid var(--color-ink); background: var(--color-surface); padding: 10px 14px; margin-top: 12px; }
+.bco-suma .frm { max-width: 640px; }
+.bco-cuadro { max-width: 640px; }
+.bco-cuadro th { border-bottom-color: var(--color-rule); }
+.bco-lista { margin-top: 16px; }
+.bco-cuadro tr.tot :is(th, td) { font-weight: 700; color: var(--color-ink); border-bottom: 1px solid var(--color-ink); }
+@media (max-width: 1100px) { .bco-lados { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) { .bco-que summary { min-height: 44px; } }
 .cta-tabla td { height: 44px; }
 .cta-tabla td a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; }
 .cta-tabla td.cut a { display: block; line-height: 44px; overflow: hidden; text-overflow: ellipsis; }

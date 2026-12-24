@@ -19,12 +19,12 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy avisos_plazo buscar_socios mi_contexto tipo_cambio_del_dia'),
   ('consulta', 'ADM CON AUX SEC VEN', 'ahorro_por_clave'),
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
-  ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave extracto_movs obligacion_por_clave recibos_anulables traspaso_por_clave'),
+  ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave conciliacion_banco conciliacion_banco_cerrada extracto_movs obligacion_por_clave recibos_anulables traspaso_por_clave'),
   ('consulta', 'ADM', 'errores_sistema listar_usuarios'),
   ('consulta', 'ADM CON VEN FIS', 'activo_categorias activos_fijos inventario_movimientos materiales'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
   ('cambio', 'ADM CON AUX', 'vender'),
-  ('cambio', 'ADM CON', 'ajustar_existencia anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto comprar_articulos'),
+  ('cambio', 'ADM CON', 'ajustar_existencia anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto cerrar_conciliacion_banco clasificar_partida_banco comprar_articulos deshacer_relacion_banco relacionar_banco relacionar_banco_auto'),
   ('cambio', 'CON', 'crear_articulo guardar_distribucion registrar_movimiento_banco'),
   ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
      cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
@@ -33,7 +33,7 @@ insert into catalogo values
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
      registrar_vehiculo transferir_vehiculo'),
   ('cambio', 'ADM CON', 'asignar_caja'),
-  ('cambio', 'ADM', 'guardar_delegado_cobro'),
+  ('cambio', 'ADM', 'guardar_delegado_cobro reabrir_conciliacion_banco'),
   ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa reclasificar_obligacion rendir_condonar_obligacion'),
   ('cambio', 'ADM CON', 'cambiar_fecha_pase cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste

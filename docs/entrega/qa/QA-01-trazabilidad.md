@@ -33,9 +33,9 @@ Al 24-dic-2026. Las pruebas de base están en `supabase/tests/database/` (se cit
 | T08 | Deuda de 270 menos 90 cobrados: quedan 180 | 113 |
 | T09 | Compra de 3.000, pagos de 1.000 y 500: quedan 1.500 | 113 |
 | T10 | Faltante de Bs 20 en el arqueo, visible y sin ajuste solo | 108 |
-| T11 | Diferencia entre banco y libros justificada por partidas | **Sin construir** (BAN-04) |
+| T11 | Diferencia entre banco y libros justificada por partidas | 184 |
 | T12 | Cambiar placa o titular conserva la historia | 80 |
 | T13 | Si falla el servicio del BCB, avisa y se carga a mano | **Sin construir** (EXT-04). La carga a mano ya existe |
 | T14 | El respaldo se restaura completo | `restauracion.sh` |
 
-Quedan dos casos sin prueba porque su función no existe todavía: T11 y T13.
+Queda un caso sin prueba porque su función no existe todavía: T13.
