@@ -12,7 +12,9 @@ const saldo = (n: number) => (n === 0 ? "sin saldo por pasar" : `Bs ${dinero(Mat
 // CTB-07. Aparece mientras queden saldos en un plan anterior. Las equivalencias se pueden preparar antes de que rija el plan nuevo.
 export function PasarSaldos({ c, cuentas }: { c: CambioPlan; cuentas: CuentaPlan[] }) {
   const elegibles = cuentas.filter((x) => x.imputable && x.activa);
-  const editables = c.cambian.filter((x) => !x.pasada && !x.fijo), quietas = c.cambian.filter((x) => x.pasada || x.fijo);
+  // Una que ya pasó se vuelve a elegir solo si su destino dejó de servir.
+  const quieta = (x: CambioPlan["cambian"][number]) => Boolean(x.fijo || (x.pasada && x.destino));
+  const editables = c.cambian.filter((x) => !quieta(x)), quietas = c.cambian.filter(quieta);
   return (
     <section aria-labelledby="pasar-saldos">
       <h2 id="pasar-saldos" className="sec">Pasar los saldos al plan {c.codigo}</h2>
@@ -22,14 +24,14 @@ export function PasarSaldos({ c, cuentas }: { c: CambioPlan; cuentas: CuentaPlan
           <thead><tr><th>Cuenta anterior</th><th>Nombre</th><th className="num">Saldo</th><th>Qué pasa</th></tr></thead>
           <tbody>{quietas.map((x) => (
             <tr key={x.codigo}><td>{x.codigo}</td><td>{x.nombre}</td><td className="num">{saldo(x.saldo)}</td>
-              <td>{x.pasada ? `Ya pasó a la ${x.destino}.` : `Es de ${x.fijo}: agrégala con el mismo código en el plan nuevo.`}</td></tr>
+              <td>{x.fijo ? `Es de ${x.fijo}: agrégala con el mismo código en el plan nuevo.` : `Ya pasó a la ${x.destino}.`}</td></tr>
           ))}</tbody>
         </Tabla>
       )}
       {editables.length > 0 && (
         <div className="caja">
           <h3>Cuentas que cambian de código</h3>
-          <p className="hint">Elige a qué cuenta del plan nuevo pasa cada una. Tiene que ser de la misma clase y moneda.</p>
+          <p className="hint">Elige a qué cuenta del plan nuevo pasa cada una. Tiene que ser de la misma clase y moneda. Si una cuenta conserva su código y aparece aquí, es porque en el plan nuevo exige socio y su saldo no lo tiene, o está apagada.</p>
           <FormAccion key={JSON.stringify(editables)} accion={guardarEquivalencias} boton="Guardar equivalencias" secundario>
             <input type="hidden" name="plan" value={c.plan} />
             {editables.map((x) => (

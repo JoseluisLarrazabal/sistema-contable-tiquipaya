@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(51);
 
 -- CTB-07 (docs/plan-cambio-plan.md): los saldos pasan de un plan ficticio a otro y todo coincide antes y después. El «hoy» lo mueve cada paso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
@@ -48,11 +48,12 @@ insert into modelo values
   ('42', 'Ganancia de cambio', 'acreedora', 'ingreso', false, 'BOB'),
   ('5', 'Gastos', 'deudora', 'gasto', false, 'BOB'), ('51', 'Gastos varios', 'deudora', 'gasto', false, 'BOB'),
   ('43', 'Ingresos varios (código nuevo)', 'acreedora', 'ingreso', false, 'BOB'), ('54', 'Gastos varios (código nuevo)', 'deudora', 'gasto', false, 'BOB'),
-  ('52', 'Costo de materiales', 'deudora', 'gasto', false, 'BOB'), ('53', 'Pérdida de cambio', 'deudora', 'gasto', false, 'BOB');
+  ('52', 'Costo de materiales', 'deudora', 'gasto', false, 'BOB'), ('53', 'Pérdida de cambio', 'deudora', 'gasto', false, 'BOB'),
+  ('55', 'Pérdida de cambio (código nuevo)', 'deudora', 'gasto', false, 'BOB');
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
 select p.org_id, p.id, m.codigo, m.nombre, m.nat::app.naturaleza_cuenta, m.clase::app.clase_cuenta, length(m.codigo) > 1, m.aux, m.moneda
 from app.plan_cuentas p cross join modelo m
-where m.codigo <> all (case p.codigo when 'v0' then array['43', '54'] else array['41', '51'] end) order by length(m.codigo), m.codigo;
+where m.codigo <> all (case p.codigo when 'v0' then array['43', '54', '55'] else array['41', '51', '53'] end) order by length(m.codigo), m.codigo;
 
 select public.guardar_tipo_cambio(d, 7, 'BCB', 'comunicado de prueba') from unnest(array['2027-06-01']::date[]) d;
 select public.configurar_serie(s, s, 0) from unnest(array['AH', 'EG', 'MV', 'RC', 'TR']) s;
@@ -167,7 +168,7 @@ create function pg_temp.plan(p text) returns uuid language sql as $$ select id f
 -- Saldo por cuenta, socio, fondo y deuda, en bolivianos y en dólares: lo que ve un auxiliar. Los códigos que cambian se leen con el nuevo.
 create function pg_temp.auxiliares(p_plan text default null) returns jsonb language sql as $$
   select jsonb_object_agg(x.k, x.v) from (
-    select concat_ws('|', case c.codigo when '41' then '43' when '51' then '54' else c.codigo end, l.persona_id, l.centro_costo_id, l.obligacion_id) as k,
+    select concat_ws('|', case c.codigo when '41' then '43' when '51' then '54' when '53' then '55' else c.codigo end, l.persona_id, l.centro_costo_id, l.obligacion_id) as k,
            sum(l.debe - l.haber) || '/' || sum(case when l.debe > 0 then coalesce(l.importe_me, 0) else -coalesce(l.importe_me, 0) end) as v
     from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id join app.plan_cuentas p on p.id = c.plan_id
     where l.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and (p_plan is null or p.codigo = p_plan)
@@ -177,23 +178,27 @@ create function pg_temp.auxiliares(p_plan text default null) returns jsonb langu
 select public.registrar_egreso('eg1', '{"concepto":"EGR","importe":40,"beneficiario":"X","glosa":"útiles","caja":"ING","respaldo":"F-9"}');
 select pg_temp.flush();
 select is(public.cambio_plan(), null, 'con un solo plan activo no hay nada que pasar');
+savepoint reuso;
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, moneda) select org_id, id, '41', 'Comisiones pagadas', 'deudora', 'gasto', true, 'BOB' from app.plan_cuentas where codigo = 'v1';
+select matches(pg_temp.err($$select public.activar_plan(pg_temp.plan('v1'), '2027-07-01')$$), '^P0001: Estos códigos ya se usaron para otra cosa en un plan anterior: 41', 'un código usado no cambia de clase en el plan nuevo');
+rollback to reuso;
 select public.activar_plan(pg_temp.plan('v1'), '2027-07-01');
 select is((select concat_ws(' ', j ->> 'codigo', j ->> 'rige', j ->> 'faltan', (select string_agg(x ->> 'codigo', ',') from jsonb_array_elements(j -> 'cambian') x)) from public.cambio_plan() j),
-  'v1 false 2 41,51', 'avisa antes: dos cuentas no están en el plan nuevo');
+  'v1 false 3 41,51,53', 'avisa antes: tres cuentas no están en el plan nuevo');
 select matches(pg_temp.err($$select public.traspasar_saldos_plan(pg_temp.plan('v1'))$$), '^P0001: El plan v1 rige desde el 01/07/2027', 'los saldos no pasan antes de tiempo');
 select matches(pg_temp.err($$select public.guardar_equivalencias_plan(pg_temp.plan('v0'), '{"41":"43"}')$$), '^P0001: Las equivalencias son del último plan', 'solo del plan nuevo');
 select matches(pg_temp.err($$select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"41":"54"}')$$), '^P0001: La cuenta 41 no puede pasar a la 54', 'un ingreso no pasa a un gasto');
 select matches(pg_temp.err($$select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"41":"4"}')$$), '^P0001: La cuenta 41 no puede pasar a la 4', 'ni a un grupo');
 select matches(pg_temp.err($$select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"11":"12"}')$$), '^P0001: La cuenta 11 no necesita', 'la que conserva su código no lleva equivalencia');
 select is(pg_temp.err($$select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"41":"43"}')$$), 'ok', 'equivalencia guardada');
-select is(public.cambio_plan() ->> 'faltan', '1', 'queda una');
+select is(public.cambio_plan() ->> 'faltan', '2', 'quedan dos');
 
 -- La cuenta de una caja conserva su código
 savepoint fijas;
 update app.cuenta set activa = false where codigo = '11' and plan_id = pg_temp.plan('v1');
 select matches(pg_temp.err($$select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"11":"17"}')$$), '^P0001: La cuenta 11 es de cajas y bancos', 'una caja no cambia de código');
 rollback to fijas;
-select matches(pg_temp.err($$select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"51":"52"}')$$), 'ok', 'otra cuenta de gasto sí se acepta como destino');
+select is(pg_temp.err($$select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"51":"52","53":"55"}')$$), 'ok', 'otra cuenta de gasto sí se acepta como destino');
 
 -- ============================================================ el día del cambio
 select pg_temp.dia('2027-07-01');
@@ -201,11 +206,62 @@ select public.guardar_tipo_cambio('2027-07-01', 7, 'BCB', 'comunicado de prueba'
 select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"51":null}');
 select matches(pg_temp.err($$select public.traspasar_saldos_plan(pg_temp.plan('v1'))$$), '^P0001: Faltan equivalencias en el plan nuevo: 51', 'no pasa a medias');
 select public.guardar_equivalencias_plan(pg_temp.plan('v1'), '{"51":"54"}');
+-- Antes de pasar los saldos ya se trabajó: un depósito sin diferencia de cambio no usa la cuenta que cambia de código.
+select public.registrar_traspaso('t3', '{"origen":"ING","destino":"BN1","importe":20,"referencia":"boleta 2","glosa":"depósito"}', false);
+select pg_temp.flush();
+select is((select count(*)::int from app.operacion_pendiente), 0, 'el depósito del día del cambio tiene su asiento');
+
+-- Una equivalencia que dejó de servir no se usa
+create function pg_temp.pasar() returns text language sql as $$ select pg_temp.err($q$select public.traspasar_saldos_plan(pg_temp.plan('v1')); select pg_temp.flush()$q$) $$;
+create function pg_temp.dolares(p_gasta numeric, p_tc numeric) returns void language plpgsql as $$
+begin
+  perform app.crear_asiento('2027-07-01', 'traspaso_plan', 'x', jsonb_build_array(
+    jsonb_build_object('plan', 'v0', 'cuenta', '13', 'haber', round(p_gasta * p_tc, 2), 'importe_me', p_gasta, 'tc', p_tc), jsonb_build_object('plan', 'v0', 'cuenta', '14', 'debe', round(p_gasta * p_tc, 2))));
+  perform pg_temp.flush();
+end $$;
+create function pg_temp.usd13(p_plan text) returns text language sql as $$
+  select sum(l.debe - l.haber) || ' / ' || sum(case when l.debe > 0 then l.importe_me else -l.importe_me end) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id
+  where c.codigo = '13' and c.plan_id = pg_temp.plan(p_plan) $$;
+savepoint casos;
+update app.cuenta set activa = false where codigo = '43' and plan_id = pg_temp.plan('v1');
+select matches(pg_temp.pasar(), '^P0001: Faltan equivalencias en el plan nuevo: 41', 'el destino se apagó: falta elegir otro');
+rollback to casos;
+insert into app.cierre_config (org_id, cuenta_faltante) values ('aaaaaaaa-0000-0000-0000-000000000001', '51') on conflict (org_id) do update set cuenta_faltante = '51';
+select is((select x ->> 'fijo' from public.cambio_plan() j, jsonb_array_elements(j -> 'cambian') x where x ->> 'codigo' = '51'), 'arqueo de caja', 'la cuenta pasó a ser la del arqueo');
+select matches(pg_temp.pasar(), '^P0001: Faltan equivalencias en el plan nuevo: 51', 'y ya no cambia de código');
+rollback to casos;
+-- La 51 se agrega al plan nuevo después de elegirle equivalencia: saldo y movimientos van a la misma cuenta.
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, moneda) select org_id, id, '51', 'Gastos varios', 'deudora', 'gasto', true, 'BOB' from app.plan_cuentas where codigo = 'v1';
+select is(pg_temp.pasar(), 'ok', 'pasa con la 51 agregada');
+select public.registrar_egreso('eg9', '{"concepto":"EGR","importe":15,"beneficiario":"Y","glosa":"útiles","caja":"ING","respaldo":"F-19"}');
+select pg_temp.flush();
+select is((select string_agg(c.codigo || ' ' || t.s, ',') from (select cuenta_id, sum(debe - haber) as s from app.asiento_linea group by 1) t join app.cuenta c on c.id = t.cuenta_id
+           where c.plan_id = pg_temp.plan('v1') and c.codigo in ('51', '54')), '51 55.00', 'el saldo y el gasto nuevo quedan en la 51');
+select is((select count(*)::int from app.plan_equivalencia where origen = '51'), 0, 'la equivalencia que sobra se quita');
+rollback to casos;
+-- El plan nuevo exige socio y el saldo no lo tiene
+alter table app.cuenta disable trigger user;
+update app.cuenta set requiere_auxiliar = true where codigo = '31' and plan_id = pg_temp.plan('v1');
+alter table app.cuenta enable trigger user;
+select matches(pg_temp.pasar(), '^P0001: Faltan equivalencias en el plan nuevo: 31', 'una cuenta que exige socio no recibe un saldo sin socio');
+rollback to casos;
+-- Dólares que quedan con bolivianos de signo contrario, o casi sin dólares
+select pg_temp.dolares(100, 9);
+select is(pg_temp.usd13('v0'), '-130.00 / 10.00', 'caja en dólares con bolivianos al revés');
+select is(pg_temp.pasar(), 'ok', 'pasa igual');
+select is(pg_temp.usd13('v0') || ' y ' || pg_temp.usd13('v1'), '0.00 / 0.00 y -130.00 / 10.00', 'con los mismos dólares y bolivianos');
+rollback to casos;
+select pg_temp.dolares(109.99, 6);
+select is(pg_temp.usd13('v0'), '110.06 / 0.01', 'un centavo de dólar con 110 bolivianos');
+select is(pg_temp.pasar(), 'ok', 'también pasa');
+select is(pg_temp.usd13('v0') || ' y ' || pg_temp.usd13('v1'), '0.00 / 0.00 y 110.06 / 0.01', 'sin perder nada');
+rollback to casos;
+
 select pg_temp.con();
 select is(pg_temp.mal(), '', 'antes: cajas, deudas, ahorro y materiales coinciden');
 create temp table antes as select pg_temp.auxiliares() as aux, (select j from r) as con, public.estados_financieros() as ef;
 create temp table viejos as select a.id, to_jsonb(a) as cabeza, (select jsonb_agg(to_jsonb(l) order by l.n) from app.asiento_linea l where l.asiento_id = a.id) as detalle from app.asiento a;
-select is((select concat_ws(' ', j ->> 'fecha', j ->> 'asientos', j ->> 'reglas') from public.traspasar_saldos_plan(pg_temp.plan('v1')) j), '2027-07-01 1 3', 'un asiento con fecha 1 de julio y tres reglas al día');
+select is((select concat_ws(' ', j ->> 'fecha', j ->> 'asientos', j ->> 'reglas') from public.traspasar_saldos_plan(pg_temp.plan('v1')) j), '2027-07-01 1 6', 'un asiento con fecha 1 de julio y seis reglas al día');
 select is(pg_temp.err('select pg_temp.flush()'), 'ok', 'el asiento balancea y el inventario y las deudas cuadran');
 select is(pg_temp.auxiliares('v0'), null, 'el plan viejo queda sin saldos');
 select is(pg_temp.auxiliares('v1'), (select aux from antes), 'cada cuenta, socio y deuda tiene el mismo saldo en el plan nuevo, en Bs y en dólares');
@@ -215,8 +271,8 @@ select pg_temp.con();
 select is(pg_temp.mal(), '', 'después: todo sigue coincidiendo');
 select is((select jsonb_agg(c - 'cuenta_id' order by c ->> 'codigo') from r, jsonb_array_elements(r.j -> 'grupos') g, jsonb_array_elements(g -> 'cuentas') c),
   (select jsonb_agg(c - 'cuenta_id' order by c ->> 'codigo') from antes, jsonb_array_elements(antes.con -> 'grupos') g, jsonb_array_elements(g -> 'cuentas') c), 'con los mismos saldos');
-select is(public.estados_financieros() - array['corte', 'activo', 'pasivo', 'patrimonio', 'ingresos', 'costos', 'gastos'],
-  (select ef - array['corte', 'activo', 'pasivo', 'patrimonio', 'ingresos', 'costos', 'gastos'] from antes), 'el excedente no cambia');
+select is(public.estados_financieros() - array['corte', 'avisos', 'activo', 'pasivo', 'patrimonio', 'ingresos', 'costos', 'gastos'],
+  (select ef - array['corte', 'avisos', 'activo', 'pasivo', 'patrimonio', 'ingresos', 'costos', 'gastos'] from antes), 'el excedente no cambia');
 select is((select concat_ws(' ', e #>> '{activo,total}', e #>> '{pasivo,total}', e #>> '{patrimonio,total}', e #>> '{ingresos,total}', e #>> '{gastos,total}') from public.estados_financieros() e),
   (select concat_ws(' ', ef #>> '{activo,total}', ef #>> '{pasivo,total}', ef #>> '{patrimonio,total}', ef #>> '{ingresos,total}', ef #>> '{gastos,total}') from antes), 'ni los totales del balance');
 select is((select j ->> 'con_saldo' || (j ->> 'cambian') from public.cambio_plan() j), '0[]', 'y no queda nada pendiente');

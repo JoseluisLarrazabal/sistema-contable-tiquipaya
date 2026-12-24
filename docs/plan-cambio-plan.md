@@ -17,6 +17,10 @@ Si se pasa más tarde, un cobro de un concepto cuya cuenta cambió de código qu
 - **Qué pasa:** cada saldo del plan anterior, separado por cuenta, socio, fondo y deuda, en bolivianos y en dólares. Van dos líneas por saldo: una lo saca de la cuenta vieja y otra lo pone en la nueva. Hasta 200 saldos por asiento.
 - **Los asientos anteriores no cambian** y siguen con las cuentas del plan con que se hicieron.
 - **La misma cuenta** es la que tiene el mismo código, clase y moneda en los dos planes: pasa sola. Las demás necesitan equivalencia, a una cuenta de detalle encendida, de la misma clase y moneda.
+- **Un código no cambia de significado.** El plan no se activa si reutiliza, con otra clase o moneda, un código que ya se usó, o uno que en un cambio anterior pasó a otro.
+- **Si el plan nuevo exige socio** en una cuenta cuyo saldo no lo tiene, ese saldo necesita otra cuenta de destino.
+- **Una equivalencia que dejó de servir** (el destino se apagó, o la cuenta pasó a llevar el arqueo o una caja) vuelve a contar como faltante.
+- **Dólares con bolivianos que no corresponden** (compras y pagos a tasas distintas): pasan los dólares a la última tasa usada y, aparte, la diferencia en bolivianos.
 - **Conservan su código** las cuentas de cajas y bancos, deudas, ahorro, inventario, activos fijos, arqueo, cierre de gestión y traspasos entre fondos. El sistema las busca por su código, también en fechas pasadas. Si el plan nuevo no las tiene, la pantalla lo dice y se agregan con el mismo código.
 - **Fecha:** el día en que rige el plan. Si después hubo movimientos en el plan viejo, la del último; si ese mes ya se cerró, hoy.
 - **Ingresos y gastos:** pasan los del año en curso. Los de un año anterior sin cerrar se quedan en su plan, porque los salda el cierre de esa gestión.
@@ -30,6 +34,7 @@ Los códigos de cajas, deudas, ahorro, inventario y activos no cambian entre ver
 ## Verificado
 
 - Con cajas en Bs y dólares, banco, ahorro, deudas, inventario, ingresos y gastos: cada auxiliar, la conciliación y los totales de los estados dan lo mismo antes y después, y los asientos anteriores quedan idénticos.
+- Pasar los saldos después de haber trabajado ese día, y saldos en dólares con bolivianos de signo contrario.
 - Dos envíos a la vez: uno pasa los saldos y el otro se rechaza.
 - 1.700 saldos en 1,1 segundos en una base local.
 - En navegador, en computadora y móvil.
