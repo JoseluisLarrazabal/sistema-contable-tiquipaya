@@ -53,7 +53,7 @@ Pedido del CTO: comprobar si la duda de cada PR ya tenía respuesta en lo que ma
 
 | PR | Respuesta que ya teníamos | Qué sigue |
 |---|---|---|
-| #57 ahorro fuera de plazo | Completa: cierra el 30-nov, reabre en la semana 1; después, solo la contadora con motivo (CEO, 21-dic; SIS-152) | Terminarlo. Rige desde noviembre de 2027 |
+| #57 ahorro fuera de plazo | Completa: cierra el 30-nov, reabre en la semana 1; después, solo la contadora con motivo (CEO, 21-dic; SIS-152) | **Terminado** por el equipo técnico (migración `20270204500000`). Rige desde noviembre de 2027 |
 | #58 ticket térmico | Rollo de 80 mm para hojas, frecuencias, materiales y otros ingresos (Anett, 23-dic), no solo ahorro. Sin firmas (22-dic) | Construirlo con alto variable. Falta la marca y el modelo de la impresora, solo para probar |
 | #60 traspasos entre fondos | «Los movimientos entre fondos no generan ingresos adicionales» (contadora, 22-dic, SIS-154): el asiento lleva la **misma cuenta** en los dos lados | En `main`; la opción de un gasto contra un ingreso se quita en la migración `20270204300000`. Falta que la contadora diga qué cuenta |
 | #88 arqueo por responsable | Completa (CEO, 21-dic; SIS-142) | En `main` |
@@ -61,4 +61,4 @@ Pedido del CTO: comprobar si la duda de cada PR ya tenía respuesta en lo que ma
 | #93 plan de pagos | Máximo 10 cuotas (contadora por Anett, 24-dic; SIS-175) | Tope en la migración `20270204200000` |
 | #94 Mayor por persona, #95 nueva fecha del saldo, #96 egresos sin fondo, #97 fecha del pase | Completas | En `main` |
 
-**Confirmado y sin construir.** Avisos de plazo para la contadora y la auxiliar (SIS-152, 22-dic): ahorro, 15, 7 y 1 día antes del 30-nov; Canastón, 30, 15 y 7 días antes del último sábado de la semana 52, con las hojas pagadas, las que faltan y el mínimo. Ningún PR los incluye.
+**Construido con el #57 (AHO-04).** Avisos de plazo para la contadora y la auxiliar (SIS-152, 22-dic): ahorro, 15, 7 y 1 día antes del 30-nov; Canastón, 30, 15 y 7 días antes del último sábado de la semana 52, con las hojas pagadas, las que faltan y el mínimo. Ningún PR los incluye.

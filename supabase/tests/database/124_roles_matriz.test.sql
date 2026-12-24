@@ -16,7 +16,7 @@ insert into catalogo values
      asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
   ('consulta', 'ADM CON AUX VEN FIS', 'cobro_vehiculo frecuencias_pendientes ingresos_de_hoy recibos_de_grupo semanas_vehiculo ultimos_cobros'),
-  ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy buscar_socios mi_contexto tipo_cambio_del_dia'),
+  ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy avisos_plazo buscar_socios mi_contexto tipo_cambio_del_dia'),
   ('consulta', 'ADM CON AUX SEC VEN', 'ahorro_por_clave'),
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
   ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave extracto_movs obligacion_por_clave recibos_anulables traspaso_por_clave'),

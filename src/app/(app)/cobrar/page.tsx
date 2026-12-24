@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { inicio } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { UUID } from "@/lib/socios-entrada";
+import { AvisosPlazo } from "./avisos-plazo";
 import { Buscador } from "./buscador";
 
 export const metadata = { title: "Cobrar" };
@@ -24,6 +25,7 @@ async function Cobrar({ searchParams }: { searchParams: PageProps<"/cobrar">["se
   return (
     <section className="view" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-vent">Cobrar</h1>
+      {(ctx.rol === "CON" || ctx.rol === "AUX") && <Suspense fallback={null}><AvisosPlazo rol={ctx.rol} /></Suspense>}
       <div className="vent">
         <Buscador rol={ctx.rol} conAhorro={ctx.cobra.ahorro} inicial={inicial} />
       </div>

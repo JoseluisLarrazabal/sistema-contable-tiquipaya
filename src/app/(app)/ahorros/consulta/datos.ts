@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { leerTodas } from "@/lib/cobro-envio";
 
-export type Movimiento = { operacion_id: string; fecha: string; serie: string; numero: number; moneda: string; importe: number | string; anulado: boolean };
+export type Movimiento = { operacion_id: string; fecha: string; serie: string; numero: number; moneda: string; importe: number | string; anulado: boolean; fuera_plazo: string | null };
 export type FilaGeneral = { persona_id: string; persona: string; persona_codigo: string | null; moneda: string; saldo: number | string };
 export type FilaCobertura = { moneda: string; dinero_ahorro: number | string; deuda_socios: number | string; cobertura: number | string | null; banco_configurado: boolean };
 

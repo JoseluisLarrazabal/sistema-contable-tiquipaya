@@ -8,11 +8,14 @@ const V = "22222222-2222-4222-8222-222222222222";
 const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
 
 test("ahorro: lo mínimo y el envío al servidor", () => {
+  const f = validarAhorro({ ...AHORRO_VACIO, persona: P, importe: "5", motivo: "  Estuvo de viaje " });
+  assert.equal(f.ok && f.datos.motivo, "Estuvo de viaje");
+  assert.equal(validarAhorro({ ...AHORRO_VACIO, persona: P, importe: "5", motivo: "x" }).ok, false);
   const v = validarAhorro({ ...AHORRO_VACIO, persona: P, importe: "20,50" });
   assert.ok(v.ok);
   assert.deepEqual(v.datos, { persona_id: P, importe: 20.5, moneda: "BOB" });
   assert.equal(v.importe, 2050);
-  const w = validarAhorro({ persona: P, vehiculo: V, importe: "10", moneda: "USD" });
+  const w = validarAhorro({ persona: P, vehiculo: V, importe: "10", moneda: "USD", motivo: "" });
   assert.ok(w.ok);
   assert.deepEqual(w.datos, { persona_id: P, vehiculo_id: V, importe: 10, moneda: "USD" });
 });

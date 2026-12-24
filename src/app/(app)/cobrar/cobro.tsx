@@ -5,6 +5,8 @@ import { flushSync } from "react-dom";
 import { Icono } from "@/components/icono";
 import { formatearPlaca, type Fila } from "@/lib/buscar";
 import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
+import { formatearFecha } from "@/lib/buscar";
+import { faltanDias } from "@/lib/plazos";
 import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, semanasDelMes, textoDelMes, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
@@ -220,7 +222,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     return () => document.removeEventListener("keydown", f);
   }, []);
 
-  const ahorroVacio = ahorroTxt.trim() === "";
+  const ahorroCerrado = datos?.ahorroCerrado ?? false; // fuera de plazo no se ofrece: lo escrito antes de saberlo tampoco cuenta
+  const ahorroVacio = ahorroCerrado || ahorroTxt.trim() === "";
   const ahorroMonto = ahorroVacio ? 0 : parsearMonto(ahorroTxt);
   const ahorroValido = ahorroMonto !== null || modo !== "hoja"; // el ahorro solo existe con hojas
   const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
@@ -452,6 +455,12 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
           <p className="hint" aria-live="polite">{vehiculo && carga === "ok" && !motivoNo ? unidad : ""}</p>
         </div>
         {fase === "edicion" && aviso && <AvisoNivelacion aviso={aviso} vehiculo={vehiculo!} rol={rol} nivelando={nivelando} hayVendibles={vista.hayVendibles} alCobrar={cobrarNivelacion} alVolver={() => setNivelando(false)} />}
+        {fase === "edicion" && carga === "ok" && datos?.canaston && (
+          <div className="niv" role="status"><Icono nombre="triangle-alert" /><div>
+            <b>Canastón {datos.canaston.gestion}: {datos.canaston.faltan === 1 ? "le falta" : "le faltan"} {cuantas(datos.canaston.faltan, datos.cobra === "hoja" ? "hojas" : "semanas")}.</b>
+            <span>Pagó {datos.canaston.pagadas} de {datos.canaston.minimo}. El plazo termina el {formatearFecha(datos.canaston.limite)}: {faltanDias(datos.canaston.dias)}.</span>
+          </div></div>
+        )}
         {fase === "edicion" && carga === "ok" && !motivoNo && retorno && (
           <div className="niv" role="status"><Icono nombre="triangle-alert" /><div><span>{retorno}</span></div></div>
         )}
@@ -575,7 +584,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                 )}
                 {ahorroPanel > 0 && <Linea t="Ahorro" v={formatearBs(ahorroPanel)} />}
               </dl>
-              {modo === "hoja" && conAhorro && (
+              {modo === "hoja" && conAhorro && ahorroCerrado && <p className="hint">La recepción de ahorros está cerrada: la hoja se cobra sin ahorro.</p>}
+              {modo === "hoja" && conAhorro && !ahorroCerrado && (
                 <div className="field">
                   <label htmlFor="ahorro">Ahorro (opcional, Bs)</label>
                   <input className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroTxt} readOnly={bloqueado}

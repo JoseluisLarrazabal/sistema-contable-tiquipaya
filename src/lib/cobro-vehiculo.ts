@@ -22,9 +22,13 @@ export type DatosCobro = {
   atrasadas: { precio: number | null; motivo: string | null } | null; // solo hoja de ruta: la tarifa de las semanas ya transcurridas
   anual: Anual | null; // solo volqueta
   autorizacion: Autorizacion | null;
+  ahorroCerrado: boolean; // fuera de plazo el ahorro no va con la hoja
+  canaston: CanastonPorVencer | null;
   baja: boolean; titular: string | null; // a la fecha del cobro: con el talonario, la del recibo
 };
 // Contabilidad lo deja seguir comprando aunque deba gestiones anteriores. gestion: la que se está cobrando ahora.
+// Le faltan hojas o semanas para el Canastón de esa gestión y el plazo vence en 30 días o menos.
+export type CanastonPorVencer = { gestion: number; limite: string; dias: number; pagadas: number; faltan: number; minimo: number };
 export type Autorizacion = { motivo: string; desde: string; gestion: number };
 // motivo: por qué no se cobra en la ventanilla (deuda con pagos parciales o con otro importe).
 export type AnualDebida = { gestion: number; estado: "falta" | "sin_datos" | "revisar"; precio: number | null; motivo?: string };
@@ -50,6 +54,8 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
     atrasadas: a ? { precio: cent(a.precio), motivo: a.motivo } : null,
     anual: an ? { debidas: an.debidas.map((d) => ({ ...d, precio: cent(d.precio) })), pagadas: an.pagadas } : null,
     autorizacion: (j.autorizacion as Autorizacion | undefined) ?? null,
+    ahorroCerrado: j.ahorro_cerrado === true,
+    canaston: (j.canaston as CanastonPorVencer | undefined) ?? null,
     nivelacion: n ? { ...n, precio: cent(n.precio), total: cent(n.total), total_pendiente: cent(n.total_pendiente), pendientes: (n.pendientes ?? []).map((p) => ({ ...p, precio: cent(p.precio), total: cent(p.total) })) } : null,
   };
 }

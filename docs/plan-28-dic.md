@@ -36,6 +36,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | Historia | Qué | Quién |
 |---|---|---|
 | CTB-08 | **Hecha.** Número de la boleta de cada depósito del cierre del día: lo anota la contadora en «Movimientos del banco», al volver del banco | Equipo técnico |
+| AHO-05, AHO-04 · **CEO** | **Hechas.** Ahorro hasta el 30-nov y desde la semana 1; en medio solo Contabilidad, con motivo. Avisos de plazo del ahorro (15 días antes) y del Canastón (30 días antes) en Cobrar, para la contadora y la auxiliar | Equipo técnico |
 | CAJ-02 · **CEO** | **Hecha.** Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
 | OPE-06 · **CEO** | **Hecha.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
 | CTB-13 e INV-03 · **CEO** | **Hechas.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |

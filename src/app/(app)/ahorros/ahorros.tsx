@@ -16,6 +16,7 @@ import { escribe, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
+import { ahorroCerrado, type Plazos } from "@/lib/plazos";
 import { AHORRO_VACIO, tasaTexto, validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
 import { imprimirComo } from "@/lib/imprimir";
 import { soloElUltimo } from "@/lib/ultimo-pedido";
@@ -31,7 +32,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: 
 const numero = (n: number) => String(n).padStart(6, "0");
 const monto = (v: number | string, moneda: string) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(aCentavos(Number(v)))}`;
 
-type Datos = { lista: Fila[]; tasa: Tasa };
+type Datos = { lista: Fila[]; tasa: Tasa; plazos: Plazos };
 type Persona = { nombre: string; codigo: string; placa: string | null };
 
 export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol: Rol; mira: boolean; inicial: Datos | null }) {
@@ -39,8 +40,9 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   const llave = llaveDe(LLAVE, papel);
   // mira: fiscalización, y el delegado mientras no le habiliten el ahorro. Buscan y leen, sin registrar ni imprimir.
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
-  const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null } });
-  const { lista, tasa } = datos;
+  const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null }, plazos: { ahorro: null, canaston: null } });
+  const { lista, tasa, plazos } = datos;
+  const cierre = plazos.ahorro?.cerrado ? plazos.ahorro : null; // fuera de plazo solo registra Contabilidad, con un motivo
   const [leido, setLeido] = useState(inicial !== null); // false = la última lectura falló: lo que se ve puede estar desfasado
   const [f, setF] = useState<EntradaAhorro>(AHORRO_VACIO);
   const [persona, setPersona] = useState<Persona | null>(null);
@@ -67,6 +69,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   const importe = v.ok ? v.importe : parsearMonto(f.importe);
   const enDolares = f.moneda === "USD";
   // Sin tasa de hoy no se ahorra en dólares. Si la lectura falló no se bloquea: la base lo rechaza con su propio mensaje.
+  const sinPlazo = cierre !== null && !escribe(rol);
   const faltaTasa = enDolares && leido && tasa.valor === null;
 
   function poner(cambio: Partial<EntradaAhorro>) {
@@ -99,7 +102,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
         setLeido(false);
         return null;
       }
-      setDatos({ lista: r.lista, tasa: r.tasa });
+      setDatos({ lista: r.lista, tasa: r.tasa, plazos: r.plazos });
       setLeido(true);
       return r;
     } catch (e) {
@@ -132,6 +135,15 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
       return;
     }
     if (faltaTasa) return;
+    // En un reintento decide el servidor: si ya se había registrado, lo devuelve aunque el plazo haya cerrado.
+    if (cierre && fase === "edicion") {
+      if (sinPlazo) return;
+      if (!f.motivo.trim()) {
+        dispatch({ t: "falla", falla: { texto: "Escribe el motivo de recibirlo fuera de plazo.", campo: "motivo" } });
+        pedirFoco("motivo");
+        return;
+      }
+    }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     dispatch({ t: "envia" });
@@ -225,7 +237,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
       return;
     }
     if (clave.current) return; // un envío en curso o un ahorro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO);
+    const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO, ["motivo"]);
     if (!p) return;
     clave.current = p.clave;
     setF(p.entrada);
@@ -303,7 +315,16 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
               aria-describedby={desc("importe", "ah-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
             <span id="ah-importe-h" className="hint">Lo que el socio deja ahora. Mínimo 0,10.</span>
           </div>
+          {cierre && !sinPlazo && (
+            <div className="field">
+              <label htmlFor="ah-motivo">Motivo de recibirlo fuera de plazo</label>
+              <input id="ah-motivo" name="motivo" className="input" autoComplete="off" maxLength={200} value={f.motivo} readOnly={!editable} aria-required="true" aria-invalid={err("motivo")}
+                aria-describedby={desc("motivo", "ah-motivo-h")} onChange={(e) => poner({ motivo: e.target.value })} />
+              <span id="ah-motivo-h" className="hint">Queda en los movimientos del socio con tu usuario. No sale en el recibo ni en el asiento.</span>
+            </div>
+          )}
         </div>}
+        {cierre && !mira && <p className="eg-aviso" role="status"><Icono nombre="triangle-alert" /><span>{ahorroCerrado(cierre)}{sinPlazo && " Hasta entonces solo la registra Contabilidad."}</span></p>}
         {faltaTasa && (
           <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se puede ahorrar en dólares.{" "}
             {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">{papel ? "Registrar la tasa" : "Registrar la tasa de hoy"}</Link> : "La registra Contabilidad"}{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${tasa.ultima.fecha.split("-").reverse().join("/")})` : ""}.</span></p>
@@ -366,7 +387,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
                   )}
                 </div>
               ) : (
-                <button type="submit" id="ah-registrar" form="ah-form" className="btn btn-primary btn-big" disabled={fase === "enviando" || faltaTasa} aria-describedby="ah-falla">
+                <button type="submit" id="ah-registrar" form="ah-form" className="btn btn-primary btn-big" disabled={fase === "enviando" || faltaTasa || sinPlazo} aria-describedby="ah-falla">
                   {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && v.ok ? `Registrar ahorro de ${monto(importe / 100, f.moneda)}` : "Registrar ahorro"}
                 </button>
               )}
@@ -390,10 +411,10 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
                       : delSocio.movimientos.map((m) => (
                         <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                           <td className="num">{formatearFecha(m.fecha)}</td>
-                          <td className="num">{m.serie} {numero(m.numero)}{m.anulado && <span className="tag-void">Anulado</span>}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}</td>
+                          <td className="num">{m.serie} {numero(m.numero)}{m.anulado && <span className="tag-void">Anulado</span>}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.fuera_plazo !== null && <span className="hint"> Fuera de plazo{m.fuera_plazo && `: ${m.fuera_plazo}`}</span>}</td>
                           <td className="num">{monto(m.importe, m.moneda)}</td>
-                          {/* Solo el recibo AH: el ahorro pagado junto con hojas sale en el recibo de la hoja. La devolución no la imprime AUX. */}
-                          <td>{m.serie === "AH" && sePuedeImprimir(m.moneda) && !((rol === "AUX" || rol === "VEN") && Number(m.importe) < 0) && reimprimir(m)}</td>
+                          {/* Solo el recibo AH: el ahorro pagado junto con hojas sale en el recibo de la hoja. La devolución y lo recibido fuera de plazo no los imprime AUX. */}
+                          <td>{m.serie === "AH" && sePuedeImprimir(m.moneda) && !((rol === "AUX" || rol === "VEN") && Number(m.importe) < 0) && !(rol === "AUX" && m.fuera_plazo !== null) && reimprimir(m)}</td>
                         </tr>
                       ))}
                   </tbody>
