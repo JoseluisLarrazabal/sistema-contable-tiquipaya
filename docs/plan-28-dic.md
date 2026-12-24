@@ -35,7 +35,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 
 | Historia | Qué | Quién |
 |---|---|---|
-| CAJ-02 · **CEO** | Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
+| CAJ-02 · **CEO** | **Hecha, sin unir.** Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
 | OPE-06 · **CEO** | **Hecha, sin unir.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
 | CTB-13 e INV-03 · **CEO** | **Hechas, sin unir.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
 | AHO-07, KAR-09 | Mueven dinero: diseño con visto bueno antes de programar | Anett |
