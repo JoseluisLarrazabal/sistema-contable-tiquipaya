@@ -30,7 +30,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato | Anett |
 | COM-04, ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
 | OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
-| QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Faltan T11 y T13, que dependen de BAN-04 y EXT-04 | Equipo técnico |
+| QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Falta T13, que depende de EXT-04 | Equipo técnico |
 
 ### 2. Primera semana de uso (26 al 28)
 
@@ -65,7 +65,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | Historia | Qué |
 |---|---|
 | CTB-11 · **CEO** | **Hecha.** Código propio para la subcuenta de cada socio y vehículo. Cada persona y cada vehículo recibe un número fijo que pone la base; con el código de la cuenta forma el de su subcuenta: `1120103-0007` es la persona 7 y `1120103-0007-0012`, su vehículo 12. El vehículo separa solo en las cuentas de deudas por cobrar: ahí `-0000` es lo que no corresponde a ningún vehículo y el código corto es el total de la persona. «Contabilidad», «Subcuentas» da el saldo de cada una, con total por propietario, y abre su Mayor. El plan no crece con una cuenta por socio |
-| BAN-03, BAN-04, BAN-05 | Conciliación sobre el extracto ya cargado |
+| BAN-03, BAN-04, BAN-05 | **Hechas** (24-dic). «Contabilidad», «Conciliación bancaria»: relacionar el extracto con los libros, explicar lo que falta en cada lado y cerrar con diferencia cero. La cerrada se imprime o baja en Excel con su extracto; Administración la reabre y la versión anterior se conserva. No crea asientos. Migración `20270206200000`, prueba 184 |
 | FX-02, FX-03, DEC-17 | Diferencia de cambio, dólares en custodia y préstamos |
 | KAR-04, APO-01, CTB-07 | Kardex, aportes y cambio de plan |
 
