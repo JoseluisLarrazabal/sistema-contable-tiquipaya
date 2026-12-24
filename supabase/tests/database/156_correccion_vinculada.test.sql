@@ -1,0 +1,119 @@
+begin;
+select plan(27);
+
+-- ROL-03: el recibo correcto queda vinculado al anulado. 900 mal cobrados, anulados y vueltos a cobrar por 200.
+
+-- ============================================================ fixture
+insert into auth.users (id, email) values
+  ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000e', 'sec-a@test.local'),
+  ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local');
+insert into app.org (id, nombre) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
+insert into app.usuario_rol (org_id, user_id, rol) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'ADM'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'SEC'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
+
+create function pg_temp.como(p text) returns void language sql as $$
+  select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
+create function pg_temp.adm() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000a') $$;
+create function pg_temp.con() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000c') $$;
+create function pg_temp.aux() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000d') $$;
+create function pg_temp.admb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000b') $$;
+create function pg_temp.hoy() returns date language sql as $$ select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') $$;
+
+select pg_temp.admb();
+select public.abrir_gestion(y) from generate_series(2025, extract(year from pg_temp.hoy())::int + 1) y;
+select pg_temp.adm();
+select public.abrir_gestion(y) from generate_series(2025, extract(year from pg_temp.hoy())::int + 1) y;
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por)
+values ('aaaaaaaa-0000-0000-0000-000000000001', 'v0', 'Plan 0', '2025-01-01', 'a0000000-0000-0000-0000-00000000000a');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
+from app.plan_cuentas p cross join (values
+  ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja ingresos Bs', 'deudora', 'activo', true),
+  ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Gasto', 'deudora', 'gasto', true),
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Otros ingresos', 'acreedora', 'ingreso', true)) v (codigo, nombre, nat, clase, imp)
+where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select public.guardar_centro_costo('ADM', 'Administración', '2025-01-01');
+select public.configurar_serie(s, s, 0) from unnest(array['CB', 'EG']) s;
+select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
+select public.guardar_concepto('LIBRE', 'Otro ingreso', 'ingreso_libre', 'CB', null, false, true);
+select public.guardar_concepto('EGR', 'Gasto menor', 'egreso', 'EG', null, false, true);
+select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.guardar_regla('EGR', 'salida', null, '2025-01-01', '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
+
+create temp table op (k text primary key, id uuid);
+create function pg_temp.id(p text) returns uuid language sql as $$ select id from op where k = p $$;
+create function pg_temp.reg(p_k text, p_sentido text, p_concepto text, p_imp numeric, p_dias int default 0) returns void language plpgsql as $$
+begin
+  insert into op values (p_k, app.registrar_operacion(jsonb_build_object('idempotency_key', 'k-' || p_k, 'sentido', p_sentido, 'caja', 'ING', 'fecha', (pg_temp.hoy() - p_dias)::text,
+    'lineas', jsonb_build_array(jsonb_build_object('concepto', p_concepto, 'importe', p_imp))), true));
+  set constraints all immediate; set constraints all deferred;
+end $$;
+create function pg_temp.fila(p text) returns jsonb language sql as $$
+  select f from jsonb_array_elements(public.correcciones()) f where f -> 'anulado' ->> 'id' = pg_temp.id(p)::text $$;
+create function pg_temp.saldo(p_cuenta text) returns numeric language sql as $$
+  select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
+  where l.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo = p_cuenta $$;
+
+-- ============================================================ 900 − 900 + 200
+select pg_temp.reg('previo', 'entrada', 'LIBRE', 10, 41);
+select pg_temp.reg('mal', 'entrada', 'LIBRE', 900, 40);
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.id('previo'))$$, 'P0001', 'El recibo CB 000002 no es un recibo anulado: primero hay que anularlo.', 'sin anular no hay corrección');
+select pg_temp.con();
+select lives_ok($$select public.anular_recibos(array[pg_temp.id('mal')], 'eran 200')$$, 'se anula un recibo de otro mes');
+select is((select fecha from app.operacion where revierte_a = pg_temp.id('mal')), pg_temp.hoy(), 'el inverso va con fecha de hoy: el mes del original no cambia');
+select throws_ok($$select public.anular_recibos(array[pg_temp.id('mal')], 'otra vez')$$, 'P0001', null, 'no se revierte dos veces');
+select pg_temp.adm();
+select pg_temp.reg('bien', 'entrada', 'LIBRE', 200);
+select pg_temp.reg('gasto', 'salida', 'EGR', 5);
+select pg_temp.con();
+select is(pg_temp.fila('mal') -> 'correcto', 'null'::jsonb, 'sin vincular: todavía no tiene correcto');
+select is(jsonb_path_query_array(pg_temp.fila('mal'), '$.candidatos[*].id'), jsonb_build_array(pg_temp.id('bien')), 'se ofrece el de después y del mismo sentido, no el anterior ni el gasto');
+select lives_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.id('bien'))$$, 'la contadora vincula el correcto');
+select is((pg_temp.fila('mal') #>> '{anulado,total}')::numeric - 900 + (pg_temp.fila('mal') #>> '{correcto,total}')::numeric, 200::numeric, '900 − 900 + 200');
+select is(pg_temp.saldo('41'), -210::numeric, 'en el libro: 10 de antes y 200 del correcto');
+select is((select count(*)::int from app.asiento a where a.operacion_id in (pg_temp.id('mal'), pg_temp.id('bien')) or a.operacion_id = (select id from app.operacion where revierte_a = pg_temp.id('mal'))), 3,
+  'tres asientos: original, inverso y correcto');
+select is(pg_temp.fila('mal') -> 'candidatos', '[]'::jsonb, 'con correcto vigente no se ofrecen más');
+select is((select f ->> 'registro' from jsonb_array_elements(public.bitacora('Cajas y recibos', null, null, null, null, 50) -> 'filas') f where f ->> 'objeto' = 'Recibo correcto de uno anulado' limit 1),
+  'CB 000002 (' || extract(year from pg_temp.hoy() - 40) || ')', 'queda en la bitácora con el número del recibo');
+
+-- ============================================================ rechazos
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.id('previo'))$$, 'P0001', 'El recibo CB 000001 se registró antes que el anulado: no puede ser su corrección.', 'uno anterior no corrige');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.id('gasto'))$$, 'P0001', 'Uno es una entrada de dinero y el otro una salida: no se corrigen entre sí.', 'un gasto no corrige un cobro');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), (select id from app.operacion where revierte_a = pg_temp.id('mal')))$$, 'P0001', null, 'la anulación no es el correcto');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), gen_random_uuid())$$, 'P0002', 'Recibo no encontrado.', 'el correcto existe');
+select throws_ok($$select public.vincular_correccion(null, pg_temp.id('bien'))$$, 'P0002', 'Recibo no encontrado.', 'el anulado existe');
+
+-- ============================================================ el correcto también se anula, y se quita el vínculo
+select public.anular_recibos(array[pg_temp.id('bien')], 'eran 250');
+select is(pg_temp.fila('mal') #>> '{correcto,anulado}', 'true', 'si el correcto se anula, se ve');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.id('bien'))$$, 'P0001', null, 'uno anulado no sirve como correcto');
+select pg_temp.adm();
+select pg_temp.reg('final', 'entrada', 'LIBRE', 250);
+select ok(pg_temp.fila('mal') -> 'candidatos' @> jsonb_build_array(jsonb_build_object('id', pg_temp.id('final'))), 'y se vuelve a ofrecer otro');
+select lives_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.id('final')), public.vincular_correccion(pg_temp.id('bien'), pg_temp.id('final'))$$, 'un correcto reemplaza a varios anulados');
+select public.vincular_correccion(pg_temp.id('bien'), null);
+select is(pg_temp.fila('bien') -> 'correcto', 'null'::jsonb, 'el vínculo se puede quitar');
+
+-- ============================================================ periodo cerrado y permisos
+alter table app.periodo disable trigger periodo_sin_adelantar;
+update app.periodo set estado = 'cerrado' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin;
+select throws_ok($$select public.anular_recibos(array[pg_temp.id('final')], 'mes cerrado')$$, 'P0001', null, 'con el mes cerrado hay que reabrirlo para anular');
+select pg_temp.aux();
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.id('final'))$$, '42501', null, 'la auxiliar no vincula');
+select throws_ok($$select public.correcciones()$$, '42501', null, 'ni las ve');
+select pg_temp.admb();
+select is(public.correcciones(), '[]'::jsonb, 'otro sindicato no ve nada');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.id('final'))$$, 'P0002', 'Recibo no encontrado.', 'ni toca recibos ajenos');
+
+select * from finish();
+rollback;

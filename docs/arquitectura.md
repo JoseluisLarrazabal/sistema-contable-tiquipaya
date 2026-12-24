@@ -74,6 +74,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 
 | Tabla | Contenido clave |
 |---|---|
+| `correccion` | recibo anulado y su recibo correcto (ROL-03). Uno por anulado; se cambia o se quita, auditada |
 | `operacion` | Inmutable. Sentido, fecha contable (= jornada abierta para cajas), persona, vehículo, **una** caja, **una** moneda, **una** serie y número, TC contable y real, total, `idempotency_key` único, `grupo_id` (operaciones creadas juntas en ventanilla), `revierte_a`, `corrige_a`, contingencia, autor y fecha. Anulada = otra operación la revierte. Excepción a «una caja»: el cambio o traspaso entre cajas. Detalle en [`plan-motor-contable.md`](plan-motor-contable.md) |
 | `operacion_linea` | concepto, cantidad, precio, importe, semana/gestión (hojas), producto |
 | `serie` + `contador` | HR, AH, MV, EG, IN, TR, CB…; último número por org (bloqueo de fila) |
