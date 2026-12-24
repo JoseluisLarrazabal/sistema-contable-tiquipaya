@@ -31,7 +31,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
     validar: (e, reintento) => {
       const m = monedaDe(e.caja);
       if (!reintento && faltaTasaDe(m)) return { ok: false, campo: "caja", error: "Falta la tasa de cambio de hoy." };
-      const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m });
+      const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m, hoy: catalogos.hoy });
       if (v.ok && !reintento && desvioDe(e) && e.confirmada !== firmaPago(e)) return { ok: false, campo: "confirmar", error: "Confirma la tasa usada antes de registrar." };
       return v;
     },
@@ -48,6 +48,8 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   const importe = parsearMonto(f.importe);
   const tasa = tasaMillonesimas(f.tc_real);
   const aplicado = conTasa && importe !== null && importe > 0 && tasa !== null ? aplicadoUsd(importe, tasa, saldo) : null;
+  const baja = aplicado !== null ? aplicado : (!conTasa && importe !== null && importe > 0 ? importe : null);
+  const parcial = baja !== null && baja > 0 && baja < saldo;
   const faltaTasa = faltaTasaDe(monedaCaja);
   const desvio = envio.falla?.campo === "confirmar" ? desvioDe(f) : null;
   // Lo recién registrado pudo anularse desde la lista de movimientos.
@@ -56,7 +58,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   function saldarTodo() {
     if (conTasa && tasa === null) return setSinTasaUsada("Escribe primero la tasa usada.");
     setSinTasaUsada("");
-    poner({ importe: textoMonto(conTasa ? bsParaSaldar(saldo, tasa!) : saldo) });
+    poner({ importe: textoMonto(conTasa ? bsParaSaldar(saldo, tasa!) : saldo), nueva_fecha: "" });
   }
 
   // Sin permiso o sin saldo no se ofrece, pero un envío sin respuesta o recién registrado se sigue mostrando.
@@ -108,6 +110,13 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
                   : `Baja la deuda ${monto(aplicado / 100, ficha.moneda)}${aplicado === saldo ? ": queda saldada." : `; quedan ${monto((saldo - aplicado) / 100, ficha.moneda)}.`}`}
               </span>
             </div>
+            {ficha.cuotas.length === 1 && parcial && (
+              <div className="field">
+                <label htmlFor={id("nueva_fecha")}>Quedan {monto((saldo - baja!) / 100, ficha.moneda)}. Nueva fecha de pago</label>
+                <input id={id("nueva_fecha")} type="date" className="input" min={catalogos.hoy} value={f.nueva_fecha} readOnly={!editable} aria-invalid={invalido("nueva_fecha")} aria-describedby={desc("nueva_fecha")} onChange={(e) => poner({ nueva_fecha: e.target.value })} />
+                <span id={id("nueva_fecha-h")} className="hint">Opcional: nueva fecha para el saldo.</span>
+              </div>
+            )}
           </div>
           {editable && monedaCaja && <p><button type="button" className="btn" onClick={saldarTodo}>Saldar todo</button></p>}
           <p className="err" role="alert">{sinTasaUsada}</p>

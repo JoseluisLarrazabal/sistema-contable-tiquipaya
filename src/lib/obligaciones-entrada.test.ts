@@ -177,6 +177,23 @@ test("la confirmación vale para esa caja, importe y tasa", () => {
   assert.notEqual(firmaPago(e), firmaPago({ ...e, tc_real: "6,96" }));
 });
 
+test("pago: la nueva fecha del saldo solo va en un pago parcial y desde hoy", () => {
+  const ctx: ContextoPago = { tipo: "cobrar", moneda: "BOB", saldo: 10000, monedaCaja: "BOB", hoy: HOY };
+  const e = { ...PAGO_VACIO, obligacion: D, caja: "ING", importe: "40", nueva_fecha: "2026-12-31" };
+  const v = validarPago(e, ctx);
+  assert.ok(v.ok);
+  assert.equal(v.ok && v.datos.nueva_fecha, "2026-12-31");
+  const sin = validarPago({ ...e, nueva_fecha: "" }, ctx);
+  assert.ok(sin.ok);
+  assert.equal(sin.ok && "nueva_fecha" in sin.datos, false);
+  const atras = validarPago({ ...e, nueva_fecha: "2026-12-20" }, ctx);
+  assert.equal(!atras.ok && atras.campo, "nueva_fecha");
+  const salda = validarPago({ ...e, importe: "100", nueva_fecha: "2026-12-31" }, ctx);
+  assert.equal(!salda.ok && salda.campo, "nueva_fecha");
+  const mala = validarPago({ ...e, nueva_fecha: "2026-02-30" }, ctx);
+  assert.equal(!mala.ok && mala.campo, "nueva_fecha");
+});
+
 test("deuda sin efectivo: la fecha viaja siempre; la tasa pactada es opcional", () => {
   const sinFecha = validarDeuda({ ...sin, fecha: "" }, HOY);
   assert.equal(!sinFecha.ok && sinFecha.campo, "fecha");
