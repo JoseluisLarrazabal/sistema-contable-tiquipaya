@@ -53,7 +53,13 @@ export async function nombrePersona(id: string): Promise<{ id: string; texto: st
   return p ? { id: p.id, texto: `${p.nombre} (${p.codigo})` } : undefined;
 }
 
-// Hojas previas de un vehículo (v_hojas_previas: solo ADM y CON las ven; AUX recibe vacío).
+// La autorización vigente para seguir comprando viaja con lo que lee la ventanilla (el esquema app no se expone).
+export async function autorizacionHojas(id: string): Promise<{ motivo: string } | null> {
+  const sb = await crearCliente();
+  return (ok(await sb.rpc("cobro_vehiculo", { p_vehiculo: id })) as { autorizacion?: { motivo: string } }).autorizacion ?? null;
+}
+
+// Hojas previas de un vehículo (v_hojas_previas: las ven ADM, CON, VEN y FIS; AUX recibe vacío).
 export async function hojasPrevias(id: string): Promise<HojaPrevia[]> {
   const sb = await crearCliente();
   return (ok(await sb.from("v_hojas_previas").select("*").eq("vehiculo_id", id).order("gestion", { ascending: false })) ?? []) as HojaPrevia[];

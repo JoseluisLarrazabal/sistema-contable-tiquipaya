@@ -1,3 +1,4 @@
+import { escribe, type Rol } from "@/lib/menu";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
@@ -14,7 +15,8 @@ export default function Page() {
 
 const ESTADO: Record<string, string> = { abierto: "Abierta", en_revision: "En revisión", cerrado: "Cerrada" };
 
-async function Gestion() {
+async function Gestion(rol: Rol) {
+  const edita = escribe(rol);
   const lista = await gestiones();
   const actual = Number(hoyIso().slice(0, 4));
   // Con la base vacía se propone el año en curso; después el campo queda vacío: abrir la siguiente exige escribirla y confirmarla.
@@ -23,11 +25,13 @@ async function Gestion() {
     : `La primera puede ser ${actual - 1} o ${actual}. Del 1 de enero al 31 de diciembre, con sus 12 periodos. Cada gestión sigue a la anterior.`;
   return (
     <>
-      <div className="caja">
-        <FormAccion accion={abrirGestion} boton="Abrir gestión">
-          <CamposGestion key={lista.length} inicial={lista.length ? "" : String(actual)} ayuda={ayuda} />
-        </FormAccion>
-      </div>
+      {edita && (
+        <div className="caja">
+          <FormAccion accion={abrirGestion} boton="Abrir gestión">
+            <CamposGestion key={lista.length} inicial={lista.length ? "" : String(actual)} ayuda={ayuda} />
+          </FormAccion>
+        </div>
+      )}
       <h2 className="sec">Gestiones del sistema</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay ninguna.</p> : (
         <Tabla etiqueta="Gestiones del sistema">

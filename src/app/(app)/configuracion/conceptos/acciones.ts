@@ -4,7 +4,7 @@ import { crearAccion } from "@/lib/accion";
 import { fechaReal, hoyIso } from "@/lib/fechas";
 import { codigo, cuenta, Invalida, texto } from "@/lib/configuracion-entrada";
 import { parsearMonto } from "@/lib/dinero";
-import { exigirReparto, leerReparto, NATURALEZAS, precioEn, rolesDeCobradores, SOLO_LIBRES, traducir, USOS, VENDIBLES } from "@/lib/conceptos";
+import { exigirReparto, leerReparto, NATURALEZAS, precioEn, REQUISITOS, rolesDeCobradores, SOLO_LIBRES, traducir, USOS, VENDIBLES, type Requisito } from "@/lib/conceptos";
 import { concepto, tarifas } from "../datos";
 
 const accion = crearAccion("conceptos", "/configuracion", "CON", "ADM");
@@ -104,4 +104,12 @@ export const guardarUso = accion(async (f, rpc) => {
   }
   await rpc("fijar_uso_concepto", { p_uso: actual, p_concepto: null });
   return { ok: "Uso quitado." };
+});
+
+export const guardarRequisito = accion(async (f, rpc) => {
+  const cod = codigo(f, "concepto");
+  const r = crudo(f, "requisito");
+  if (r && !Object.hasOwn(REQUISITOS, r)) throw new Invalida("Elige un requisito de la lista.", "requisito");
+  await rpc("fijar_requisito_concepto", { p_concepto: cod, p_requisito: r || null });
+  return { ok: r ? `Ahora cuenta como «${REQUISITOS[r as Requisito]}» para el Canastón.` : "Ya no cuenta para el Canastón." };
 });

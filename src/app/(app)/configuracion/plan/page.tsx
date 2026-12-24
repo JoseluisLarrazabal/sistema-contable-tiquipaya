@@ -1,3 +1,4 @@
+import { ESCRIBE } from "@/lib/menu";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
@@ -5,15 +6,16 @@ import { Campo } from "@/components/campo";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { activarPlan, contabilizarPendientes, crearPlan, desactivarPlan } from "./acciones";
-import { cobrosSinAsiento, planes, type Plan } from "../datos";
+import { cobrosSinAsiento, cuentasDelPlan, planes, type Plan } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 import { CamposActivar } from "./campos-activar";
 import { ImportarPlan } from "./importar-plan";
+import { CuentasDelPlan } from "./cuentas";
 
 export const metadata = { title: "Plan de cuentas" };
 
 export default function Page() {
-  return <Pagina titulo="Plan de cuentas" hijo={PlanDeCuentas} />;
+  return <Pagina titulo="Plan de cuentas" hijo={PlanDeCuentas} roles={ESCRIBE} />;
 }
 
 const ESTADO = (p: Plan) =>
@@ -29,6 +31,8 @@ async function PlanDeCuentas() {
   // Solo el último plan activo (el de mayor vigencia) puede volver a borrador; la base lo exige y rechaza si algún asiento lo usa.
   const ultimo = lista.filter((p) => p.vigente_desde).sort((a, b) => b.vigente_desde!.localeCompare(a.vigente_desde!))[0];
   const mes = `${hoyIso().slice(0, 7)}-01`;
+  const cuentas = vigente ? await cuentasDelPlan(vigente.id) : [];
+  const futuro = lista.find((p) => p.estado === "futuro");
   return (
     <>
       <AvisoPagina />
@@ -46,6 +50,15 @@ async function PlanDeCuentas() {
             <ul className="cfg-detalle">{sinAsiento.motivos.map((m) => <li key={m.motivo ?? "-"}>{m.n} · {m.motivo ?? "Todavía no se intentó contabilizar."}</li>)}</ul>
             <FormAccion accion={contabilizarPendientes} boton="Contabilizar pendientes" aviso />
           </div>
+        </>
+      )}
+      {vigente && (
+        <>
+          <h2 className="sec">Cuentas del plan vigente</h2>
+          {futuro && <p className="hint">Otro plan rige desde el {formatearFecha(futuro.vigente_desde!)}: las cuentas que agregues aquí no pasan solas a ese plan.</p>}
+          <CuentasDelPlan plan={vigente.id} cuentas={cuentas} />
+          <h2 className="sec">Planes: crear, importar y activar</h2>
+          <p className="hint">Solo para cambiar de plan. Para agregar o apagar cuentas usa la lista de arriba.</p>
         </>
       )}
       <h2 className="sec">1. Crear un plan en borrador</h2>

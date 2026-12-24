@@ -70,7 +70,7 @@ select is_empty($$select k.tabla from app.bitacora_catalogo() k where not exists
 select is_empty($$select tabla from app.bitacora_catalogo() where modulo is null or nombre is null or cardinality(registro) = 0 or modulo = '' or nombre = ''$$, 'cada entrada con módulo, nombre y cómo identificar el registro');
 select is_empty($$select k.tabla, r from app.bitacora_catalogo() k cross join unnest(k.registro) r
   where not exists (select 1 from information_schema.columns c where c.table_schema = 'app' and c.table_name = k.tabla and c.column_name = r)$$, 'las columnas que identifican el registro existen');
-select is((select count(distinct modulo)::int from app.bitacora_catalogo()), 7, 'siete módulos');
+select is((select count(distinct modulo)::int from app.bitacora_catalogo()), 11, 'once módulos');
 select ok((select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.bitacora(text, uuid, date, date, bigint, int)', 'public.bitacora_opciones()']) f),
   'las dos consultas: solo authenticated');
 select is_empty($$select f from unnest(array['app.bitacora_catalogo()', 'app.bitacora_campo(text)', 'app.bitacora_texto(text)', 'app.bitacora_nombre(uuid, text, text)',
@@ -108,7 +108,7 @@ select ok((select cardinality(ids) from directo_con) < (select cardinality(ids) 
 select is(pg_temp.ids_de(public.bitacora(null, null, null, null, null, 200)), (select ids from directo_adm), 'ADM: la consulta ve exactamente lo mismo que la política (v_bitacora)');
 select pg_temp.con();
 select is(pg_temp.ids_de(public.bitacora(null, null, null, null, null, 200)), (select ids from directo_con), 'CON: la consulta ve exactamente lo mismo que la política (v_bitacora)');
-select is_empty($$select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'objeto' in ('Rol de usuario', 'Persona')$$, 'CON no ve cambios de roles ni de personas');
+select is_empty($$select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'objeto' = 'Rol de usuario'$$, 'CON no ve cambios de roles (los de personas sí: ROL-04)');
 select is_empty($$select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'accion' like '%contraseña%'$$, 'ni los restablecimientos de contraseña (son de usuario_rol)');
 select pg_temp.adm();
 select ok(exists (select 1 from jsonb_array_elements(public.bitacora(null, null, null, null, null, 200) -> 'filas') f where f ->> 'objeto' = 'Rol de usuario'), 'el ADM sí ve los roles');
@@ -123,10 +123,10 @@ select is(pg_temp.ids_de(public.bitacora('Sindicato y usuarios', null, null, nul
   (select ids from directo_adm_mod), 'y el ADM con el mismo filtro ve los roles también');
 
 -- ============================================================ opciones de los filtros
-select is(public.bitacora_opciones() -> 'modulos', '["Cajas y recibos", "Conceptos y tarifas", "Cuentas por cobrar y por pagar", "Gestiones y calendario", "Plan de cuentas y fondos", "Sindicato y usuarios", "Socios y vehículos"]'::jsonb,
+select is(public.bitacora_opciones() -> 'modulos', '["Activos", "Bancos", "Cajas y recibos", "Conceptos y tarifas", "Contabilidad", "Cuentas por cobrar y por pagar", "Gestiones y calendario", "Inventario", "Plan de cuentas y fondos", "Sindicato y usuarios", "Socios y vehículos"]'::jsonb,
   'ADM: los módulos, ordenados');
 select pg_temp.con();
-select is(jsonb_array_length(public.bitacora_opciones() -> 'modulos'), 7, 'CON: los mismos módulos (en todos queda algo que ver)');
+select is(jsonb_array_length(public.bitacora_opciones() -> 'modulos'), 11, 'CON: los mismos módulos (en todos queda algo que ver)');
 select ok(not exists (select 1 from jsonb_array_elements(public.bitacora_opciones() -> 'usuarios') u where u ->> 'nombre' = 'nuevo-a@test.local'), 'CON: usuarios con cambios que puede ver (el nuevo solo aparece en roles)');
 select pg_temp.adm();
 select ok(exists (select 1 from jsonb_array_elements(public.bitacora_opciones() -> 'usuarios') u where u ->> 'nombre' = 'adm-a@test.local'), 'ADM: aparece en los usuarios');
@@ -234,7 +234,7 @@ select is((select count(*)::int from jsonb_array_elements(public.bitacora() -> '
 -- Lo esperado se arma como dueño con la lista escrita a mano: la de la política anterior.
 create temp table esperado as select
   (select array_agg(id order by id desc) from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001') adm,
-  (select array_agg(id order by id desc) from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla not in ('usuario_rol', 'persona')) con;
+  (select array_agg(id order by id desc) from app.audit_log where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and tabla <> 'usuario_rol') con;
 set local role authenticated;
 select pg_temp.adm();
 create temp table pol_adm as select array_agg(id order by id desc) ids from public.v_bitacora;
@@ -244,7 +244,7 @@ select pg_temp.aux();
 create temp table pol_aux as select count(*)::int n from public.v_bitacora;
 reset role;
 select is((select ids from pol_adm), (select adm from esperado), 'ADM: todo lo de su organización, como antes');
-select is((select ids from pol_con), (select con from esperado), 'CON: sin roles ni personas, como antes');
+select is((select ids from pol_con), (select con from esperado), 'CON: sin roles (ROL-04: las personas ya las ve)');
 select is((select n from pol_aux), 0, 'AUX: nada, como antes');
 create or replace function app.bitacora_ocultas(p_rol app.rol) returns text[] language sql immutable set search_path = ''
 as $$ select case when p_rol = 'CON' then array['usuario_rol', 'persona', 'linea'] else array[]::text[] end $$;

@@ -108,6 +108,7 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | PLA-01 | SIS-88 |
 | PLA-02 | SIS-89 |
 | PLA-03 | SIS-90 |
+| PLA-04 | SIS-189 |
 | ACT-01 | SIS-91 |
 | ACT-02 | SIS-92 |
 | ACT-03 | SIS-93 |
@@ -179,14 +180,88 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | DEC-35 | SIS-167 |
 | CTB-09 | SIS-168 |
 | EF-32 | SIS-169 |
+| DEC-41 | SIS-175 |
+| KAR-07 | SIS-176 |
+| CAJ-01 | SIS-177 |
+| KAR-08 | SIS-178 |
+| CTB-10 | SIS-179 |
+| CTB-11 | SIS-180 |
+| CAT-03 | SIS-181 |
+| FX-03 | SIS-182 |
+| EF-33 | SIS-183 |
+| QA-09 | SIS-188 |
+| DEMO-02 | SIS-184 |
+| CFG-03 | SIS-185 |
+| CFG-04 | SIS-186 |
+| QA-08 | SIS-187 |
+| DEC-42 | SIS-190 |
+| CAT-04 | SIS-191 |
+| COM-04 | SIS-192 |
+| ARQ-08 | SIS-193 |
+| ID-05 | SIS-194 |
+| OPE-03 | SIS-195 |
+| OPE-04 | SIS-196 |
+| AHO-06 | SIS-197 |
+| AHO-07 | SIS-198 |
+| CXC-06 | SIS-199 |
+| CXC-07 | SIS-200 |
+| CXC-08 | SIS-201 |
+| KAR-09 | SIS-202 |
+| OPE-05 | SIS-203 |
+| CAT-05 | SIS-204 |
+| REP-07 | SIS-205 |
 
 Los de SIS-143 a SIS-157 salen de lo que pidió Anett el 21-dic: [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). Todos están asignados a Anett.
+
+Los de SIS-175 a SIS-187 salen de lo que mandaron el CEO y Anett el 22-dic. De Anett: SIS-175, 185, 186 y 187; el resto es construcción. SIS-188 (QA-09) se agregó el mismo día. Su calendario hasta el 28-dic está en un comentario de SIS-159 (el 25, libre). Si no alcanza, el orden de lo que se suelta está en el mismo comentario.
+
+Los de SIS-190 a SIS-202 salen de las correcciones de la contadora del 23-dic, y los de SIS-203 a SIS-205, de los apuntes de Anett del mismo día: [`fuentes/respuestas-contadora-2026-12-23.md`](fuentes/respuestas-contadora-2026-12-23.md). Todos de Anett (CTO, 23-dic).
 
 Notas: `save_home_pin` solo admite documentos, por eso los proyectos no están fijados en el Home (se acceden desde el menú del equipo). SIS-1 es el issue de bienvenida de Linear.
 
 ## Asignación a Anett (pasante)
 
-Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Criterio: trabajo de datos, formatos, validación y coordinación con la contadora; el código lo hacen los subagentes con revisión del chairman.
+Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Criterio inicial: datos, formatos, validación y coordinación con la contadora.
+
+**Desde el 22-dic también programa** (CTO). Se le dan tareas de consulta, que no registran dinero ni tocan cobro, caja o cierre; abre PR y no une a `main`; el PR pasa por la misma revisión que el resto. Calendario y reglas: comentario de SIS-159.
+
+| Issue | Qué programa Anett | Hasta | Migración / prueba |
+|---|---|---|---|
+| AHO-05 (SIS-164) | Ahorros fuera de plazo. Ya la tenía hecha en su equipo; sí toca el registro de ahorro | 23-dic | `20270112…` / 128 |
+| AHO-02 (SIS-67) | Consulta de ahorros y cobertura | 24-dic | `20270119200000` / 129 |
+| CXC-04 y CXP-03 (SIS-61, SIS-63) | Antigüedad de deudas y vencimientos, un PR | 27-dic | `20270114…` / 130 |
+| CXC-03 (SIS-60) | Enlaces entre deuda, socio, vehículo y asiento | 28-dic | ninguna |
+| QA-09 (SIS-188) | Prueba automática con los asientos guía | 28-dic | ninguna / 131 |
+| ACT-01 (SIS-91) | Registro de activos fijos, sin depreciación ni asiento | 26-dic | `20270124200000` / 132 |
+| BAN-02 (SIS-75) | Movimientos del extracto bancario, sin conciliar | 26-dic, unida el 23 | `20270127100000` / 133 |
+| SOC-01 y SOC-02 (SIS-65, SIS-66) | Ficha económica del socio, un PR. Después de AHO-02 y CXC-03 | 26-dic | `20270117…` / 134 |
+| PLA-01 (SIS-88) | Trabajadores, conceptos y parámetros de planilla, sin cálculo | 26-dic | `20270118…` / 135 |
+
+Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Las seis cajas (SIS-177) usan `20270111300000` y la prueba 136; las camionetas, `20270110200000` y la 137; los estados financieros, `20270111200000` y la 138. La conciliación (SIS-79) usa `20270111250000` y la 140. El Canastón (SIS-131), `20270119100000` y la 139. Agregar cuentas al plan (SIS-179), `20270120100000` y la 141.
+
+**Correcciones de la contadora, 23-dic** (también para Anett, por pedido del CTO). Las marcadas con * esperan una respuesta de DEC-42 (SIS-190, 24-dic).
+
+| Issue | Qué | Hasta | Migración / prueba |
+|---|---|---|---|
+| CAT-04 (SIS-191) | Afiliación con importe libre. Primero: la lista se carga el 26 o 27 | 24-dic | ninguna |
+| COM-04 (SIS-192) | Tres firmas en egreso y otros ingresos | 24-dic | ninguna |
+| ARQ-08 (SIS-193) | Saldo que baja a 0 en el arqueo | 25-dic | ninguna |
+| ID-05 (SIS-194) | Número de radiomóvil | 25-dic | `20270122100000` / 143 |
+| OPE-03 (SIS-195) * | «Fondo auxiliar» en Otros ingresos | 25-dic | ninguna |
+| OPE-04 (SIS-196) * | Egresos: el fondo sale del concepto | 26-dic | ninguna |
+| AHO-06 (SIS-197) | Ahorro habitual por socio | 26-dic | `20270122200000` / 144 |
+| CXC-07 (SIS-200) | Mayor por persona | 26-dic | `20270122500000` / 147 |
+| AHO-07 (SIS-198) * | Ahorro al banco automático; diseño antes de programar | 27-dic | `20270122300000` / 145 |
+| CXC-06 (SIS-199) * | Plan de pagos | 27-dic | `20270122400000` / 146 |
+| CXC-08 (SIS-201) | Cobro parcial con nueva fecha | 27-dic | `20270122600000` / 148 |
+| KAR-09 (SIS-202) * | Ingreso a medio año: tres ejemplos confirmados | 27-dic | `20270122700000` / 149 |
+| CAT-05 (SIS-204) | Las 14 líneas de su Excel, listas en `catalogos.csv` antes de la carga | 24-dic | ninguna |
+| REP-07 (SIS-205) | Filtro de asientos automáticos y manuales en el Libro Diario | 26-dic | `20270125200000` / 153 |
+| OPE-05 (SIS-203) | Egresos desde el banco en bolivianos; diseño antes de programar | 27-dic | `20270125100000` / 152 |
+
+El recibo único usa `20270123100000` y la prueba 150; la contingencia, `20270124100000` y la 151; los activos fijos, `20270124200000` y la 132. **Producción ya va por `20270123100000`:** al unir una migración con número menor hay que renumerarla para que quede última; si no, `db push` la rechaza. Siguiente libre: `20270126…` y la 154.
+
+EXT-01 (SIS-83) pasó al equipo técnico.
 
 | Issue | Qué hace Anett |
 |---|---|
@@ -220,12 +295,13 @@ Decisión del CTO: el sistema se entrega en 0 km, vacío; todo se prueba con dat
 |---|---|---|
 | REP-05 (SIS-59) | Canceled | Sin corrida en paralelo, no hace falta |
 | QA-03 (SIS-56) | Backlog | Renombrado: día completo con datos ficticios |
-| CTB-03 (SIS-48) | Backlog | Función de apertura; el sindicato carga sus saldos |
+| CTB-03 (SIS-48) | Done | Función de apertura; el sindicato carga sus saldos |
 | ARQ-03 (SIS-30) | Backlog | Saldo inicial lo escribe el sindicato en CFG-01 |
 | NUM-01 (SIS-10) | Done | Solo título y descripción: número inicial configurable |
 | CTB-01 (SIS-7), CTB-07 (SIS-132) | sin cambio de estado | Importación probada con archivo ficticio; cambio de versión del plan sin plan v0 |
 | DEC-01 (SIS-125), DEC-02 (SIS-126), DEC-03 (SIS-117), DEC-17 (SIS-127) | sin cambio de estado | Piden solo reglas y formatos |
 | KAR-02 (SIS-54), KAR-03 (SIS-58) | Backlog | Sin dependencia de MIG-03; prueba con datos ficticios |
-| AHO-03 (SIS-68), BAN-02 (SIS-75) | Backlog | Prueba con datos ficticios |
+| AHO-03 (SIS-68) | Done | Construida el 23-dic; migración `20270126100000` / prueba 154 |
+| BAN-02 (SIS-75) | Done | PR #84 |
 | IMP-01 (SIS-57), IMP-02 (SIS-111), CAP-01 (SIS-47), COM-01 (SIS-23), DEMO-01 (SIS-134), CFG-01 (SIS-135) | sin cambio de estado | Datos ficticios; DEMO-01 es el lugar central |
 

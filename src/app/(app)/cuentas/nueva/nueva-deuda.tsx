@@ -24,7 +24,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
   const [primera, setPrimera] = useState("");
   const [errReparto, setErrReparto] = useState("");
   const buscador = useRef<ControlBusqueda>(null);
-  const hoy = cat?.hoy ?? hoyContable();
+  const hoy = [cat?.hoy ?? "", hoyContable()].sort()[1]; // la mayor: cat.hoy puede ser de ayer si la pantalla pasó la medianoche abierta
   const imp = useImprimir();
 
   async function releer() {

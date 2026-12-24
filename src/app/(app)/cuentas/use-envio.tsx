@@ -9,30 +9,36 @@ import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
 import type { Doc, RespuestaConsulta, RespuestaDoc } from "./acciones";
 
-// El envío con clave que comparten la deuda nueva, el cobro o pago y la rendición o condonación. Las fases son las de src/lib/envio-estado.ts.
+// El envío con clave que comparten la deuda nueva, el cobro o pago, la rendición o condonación y el inventario (venta, compra, existencia inicial). Las fases son las de src/lib/envio-estado.ts.
 // La clave se conserva en los reintentos (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
 
-type Opciones<E extends Record<string, string>> = {
+// Lo que la pantalla necesita saber de lo que se guardó, sea un recibo o un asiento.
+type DocBase = Pick<Doc, "operacion_id" | "importe" | "anulado"> & Partial<Pick<Doc, "movimiento_id" | "serie" | "numero" | "asiento_numero">>;
+
+type Opciones<E extends Record<string, string>, D extends DocBase> = {
   llave: string; // de sessionStorage: una por documento (la de una ficha lleva el id de la deuda)
   usuario: string;
   vacia: E;
   que: string; // «la deuda», «el cobro»…
   // reintento: el envío ya salió una vez y no se compara con datos que quizá ya lo incluyen (el saldo); decide la base.
   validar: (f: E, reintento: boolean) => { ok: true } | { ok: false; campo: string; error: string };
-  registrar: (clave: string, f: E) => Promise<RespuestaDoc>;
-  consultar: (clave: string, f: E) => Promise<RespuestaConsulta>;
-  alRegistrar?: (doc: Doc) => void;
+  registrar: (clave: string, f: E) => Promise<RespuestaDoc<D>>;
+  consultar: (clave: string, f: E) => Promise<RespuestaConsulta<D>>;
+  alRegistrar?: (doc: D) => void;
   alRechazar?: () => void; // los datos pudieron cambiar en otro puesto: releerlos
   alRestaurar?: (persona: Referencia | null, entrada: E) => void;
   trasDescartar: string; // campo que recibe el foco al descartar
   enfocar?: Record<string, () => void>; // campos que no se enfocan por id
 };
 
-export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
+export function useEnvio<E extends Record<string, string>, D extends DocBase = Doc>(o: Opciones<E, D>) {
   const base = useId();
   const [f, setF] = useState<E>(o.vacia);
   const [est, dispatch] = useReducer(siguiente, INICIAL);
-  const [doc, setDoc] = useState<Doc | null>(null);
+  const [doc, setDoc] = useState<D | null>(null);
+  // Lo que no se registró por sesión vencida y se sigue editando: se guarda cada cambio. «vencida» además ofrece volver a entrar.
+  const [borrador, setBorrador] = useState<"vencida" | "recuperado" | null>(null);
+  const sinSesion = borrador === "vencida";
   const clave = useRef<string | null>(null); // una por documento pretendido: se renueva si cambia algo
   const enviado = useRef<E>(o.vacia); // lo que viajó con la clave: la consulta lo necesita aunque el estado aún no se haya repintado
   const enVuelo = useRef(false);
@@ -58,16 +64,20 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
     foco.current = null;
   });
 
+  useEffect(() => {
+    if (borrador) guardarPendiente(almacenDeSesion(), o.llave, { usuario: o.usuario, clave: clave.current ?? crypto.randomUUID(), entrada: f, aceptado: false, persona: referencia.current, editable: true });
+  }, [borrador, f, o.llave, o.usuario]);
+
   function poner(cambio: Partial<E>) {
     clave.current = null; // otros datos = otro documento
     dispatch({ t: "edita" });
     setF((a) => ({ ...a, ...cambio }));
   }
 
-  function registrado(d: Doc) {
+  function registrado(d: D) {
     borrarPendiente(almacenDeSesion(), o.llave);
     setDoc(d);
-    dispatch({ t: "registrado", hecho: { operacion_id: d.operacion_id ?? d.movimiento_id, serie: d.serie ?? "", numero: d.numero ?? d.asiento_numero ?? 0, total: Number(d.importe), anulado: d.anulado } });
+    dispatch({ t: "registrado", hecho: { operacion_id: d.operacion_id ?? d.movimiento_id ?? "", serie: d.serie ?? "", numero: d.numero ?? d.asiento_numero ?? 0, total: Number(d.importe), anulado: d.anulado } });
     o.alRegistrar?.(d);
   }
 
@@ -108,12 +118,13 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
     }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
+    setBorrador(null);
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     enviado.current = entrada;
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
     guardarPendiente(almacenDeSesion(), o.llave, { usuario: o.usuario, clave: clave.current, entrada, aceptado: false, persona: referencia.current });
-    let r: RespuestaDoc;
+    let r: RespuestaDoc<D>;
     try {
       r = await o.registrar(clave.current, entrada);
     } catch (e) {
@@ -130,9 +141,12 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
       dispatch({ t: "consulta", consulta: "entrar" });
       return;
     }
-    borrarPendiente(almacenDeSesion(), o.llave); // el servidor respondió: este envío no se registró
-    if (r.motivo === "sesion") dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true } });
-    else {
+    if (r.motivo === "sesion") {
+      // No se registró, pero lo guardado no se borra: al volver a entrar con la misma cuenta, la pantalla recupera el formulario.
+      setBorrador("vencida");
+      dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso. Lo que escribiste se conserva: vuelve a entrar con la misma cuenta.", sesion: true } });
+    } else {
+      borrarPendiente(almacenDeSesion(), o.llave); // el servidor respondió: este envío no se registró
       // «sin_tasa» no es un campo del formulario: marca que junto al mensaje va el enlace al tipo de cambio.
       const campo = r.motivo === "entrada" ? r.campo : r.motivo === "sin_tasa" ? "sin_tasa" : undefined;
       dispatch({ t: "rechazado", falla: { texto: r.mensaje ?? "No se pudo registrar.", campo } });
@@ -142,6 +156,7 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
   }
 
   function limpiar() {
+    setBorrador(null);
     borrarPendiente(almacenDeSesion(), o.llave);
     clave.current = null;
   }
@@ -174,6 +189,12 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
     referencia.current = p.persona;
     setF(p.entrada);
     o.alRestaurar?.(p.persona, p.entrada);
+    if (p.editable) {
+      setBorrador("recuperado");
+      dispatch({ t: "falla", falla: { texto: `No se guardó ${o.que}: tu sesión había terminado. Revisa los datos y vuelve a registrar.` } });
+      foco.current = "falla";
+      return;
+    }
     dispatch({ t: "restaura", falla: { texto: `Esta pantalla se cerró o se recargó mientras se guardaba ${o.que}. Se comprueba si quedó guardado.` } });
     foco.current = "reintentar";
     void consultar();
@@ -183,7 +204,7 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
 
   const invalido = (campo: string) => falla?.campo === campo || undefined;
   return {
-    f, setF, poner, fase, falla, consulta, doc, editable, id, enviar, consultar, descartar, nuevo,
+    f, setF, poner, fase, falla, consulta, doc, editable, id, enviar, consultar, descartar, nuevo, sinSesion,
     recordar: (p: Referencia | null) => { referencia.current = p; },
     invalido,
     desc: (campo: string, ayuda?: string) => [ayuda, invalido(campo) && id("falla")].filter(Boolean).join(" ") || undefined,
@@ -193,7 +214,7 @@ export function useEnvio<E extends Record<string, string>>(o: Opciones<E>) {
 export type Envio = ReturnType<typeof useEnvio<Record<string, string>>>;
 
 // Pie de los tres formularios: el error, el envío sin respuesta (reintentar, volver a revisar, descartar) o el botón de registrar.
-export function PieEnvio({ envio, boton, bloqueado }: { envio: Pick<Envio, "fase" | "falla" | "consulta" | "id" | "enviar" | "consultar" | "descartar">; boton: string; bloqueado?: boolean }) {
+export function PieEnvio({ envio, boton, bloqueado }: { envio: Pick<Envio, "fase" | "falla" | "consulta" | "id" | "enviar" | "consultar" | "descartar" | "sinSesion">; boton: string; bloqueado?: boolean }) {
   const { fase, falla, consulta, id } = envio;
   return (
     <div className="frm-todo cta-pie">
@@ -206,7 +227,7 @@ export function PieEnvio({ envio, boton, bloqueado }: { envio: Pick<Envio, "fase
         )}
       </div>
       {/* Sin <form>: este pie va dentro del formulario de la pantalla, y un envío anidado volvería a registrar. */}
-      {falla?.sesion && <button type="button" className="enlace" onClick={() => void salir()}>Salir y entrar de nuevo</button>}
+      {(falla?.sesion || envio.sinSesion) && <button type="button" className="enlace" onClick={() => void salir()}>Salir y entrar de nuevo</button>}
       {fase === "pendiente" ? (
         <div className="pend">
           <p role="status">{consulta === "revisando" ? "Comprobando con el servidor si quedó guardado…"

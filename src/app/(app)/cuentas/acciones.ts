@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { crearCliente } from "@/lib/supabase/server";
+import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { esSesion, fallaDeRpc, type MotivoFalla } from "@/lib/envio-servidor";
 import { hoyIso } from "@/lib/fechas";
+import { esFechaReal } from "@/lib/cobro-entrada";
 import { UUID } from "@/lib/socios-entrada";
 import { CASOS, esCaso, validarDeuda, validarMotivo, validarPago, validarRendicion, type EntradaDeuda, type EntradaPago, type EntradaRendicion } from "@/lib/obligaciones-entrada";
 import { leerCatalogos, leerFicha, type Catalogos, type LecturaFicha, type Moneda } from "./datos";
@@ -16,8 +18,8 @@ export type Doc = {
   obligacion_id: string; codigo: string; movimiento_id: string; clase: "origen" | "aplicacion"; importe: number; moneda: Moneda;
   operacion_id: string | null; serie: string | null; numero: number | null; asiento_id: string | null; asiento_numero: number | null; anulado: boolean;
 };
-export type RespuestaDoc = { ok: true; doc: Doc } | { ok: false; motivo: MotivoFalla; mensaje?: string; campo?: string };
-export type RespuestaConsulta = { ok: true; doc: Doc | null } | { ok: false; motivo: "sesion" | "servicio" };
+export type RespuestaDoc<D = Doc> = { ok: true; doc: D } | { ok: false; motivo: MotivoFalla; mensaje?: string; campo?: string };
+export type RespuestaConsulta<D = Doc> = { ok: true; doc: D | null } | { ok: false; motivo: "sesion" | "servicio" };
 
 async function rol() {
   const ctx = await obtenerContexto();
@@ -59,7 +61,7 @@ async function consultar(clase: "deuda" | "deuda-sin" | "pago" | "rend", clave: 
   const { data, error } = await (await crearCliente()).rpc("obligacion_por_clave", { p_clase: clase, p_clave: clave });
   if (error) {
     const c = error.code ?? "";
-    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    if (esSesion(c)) return { ok: false, motivo: "sesion" };
     console.error(`obligacion_por_clave: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }
@@ -91,10 +93,10 @@ export async function catalogos(): Promise<{ ok: true; catalogos: Catalogos } | 
 // cambio: se anuló un recibo con la ventana compartida, que no refresca /cuentas; sin esto «Atrás» muestra la lista con el saldo anterior.
 export async function releerFicha(id: string, cambio = false): Promise<{ ok: true; lectura: LecturaFicha } | { ok: false }> {
   const r = await rol();
-  if ((r !== "CON" && r !== "ADM") || typeof id !== "string" || !UUID.test(id)) return { ok: false };
+  if (!r || !LECTURA.includes(r) || typeof id !== "string" || !UUID.test(id)) return { ok: false };
   if (cambio === true) revalidatePath("/cuentas", "layout");
   try {
-    const lectura = await leerFicha(await crearCliente(), id);
+    const lectura = await leerFicha(await crearCliente(), id, r);
     return lectura ? { ok: true, lectura } : { ok: false };
   } catch (e) {
     console.error("ficha de deuda:", e);
@@ -102,7 +104,7 @@ export async function releerFicha(id: string, cambio = false): Promise<{ ok: tru
   }
 }
 
-// Anula el asiento sin caja de una deuda (origen sin efectivo, rendición o condonación). CON solo lo de hoy y ADM cualquiera: lo decide la base.
+// Anula el asiento sin caja de una deuda (origen sin efectivo, rendición o condonación).
 export async function anularAsiento(asiento: string, motivo: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await rol();
   if (r !== "CON" && r !== "ADM") return { ok: false, error: "Tu sesión terminó o tu cuenta ya no tiene acceso." };
@@ -111,10 +113,40 @@ export async function anularAsiento(asiento: string, motivo: string): Promise<{ 
   if (typeof asiento !== "string" || !UUID.test(asiento)) return { ok: false, error: "Recarga la página e intenta de nuevo." };
   const { error } = await (await crearCliente()).rpc("anular_asiento_obligacion", { p_asiento_id: asiento, p_motivo: m.v });
   if (error) {
-    if (error.code === "42501" && /^solo el administrador/.test(error.message)) return { ok: false, error: "Solo el administrador anula un asiento de otro día." }; // no es la sesión
     const f = fallaDeRpc("anular_asiento_obligacion", error);
     return { ok: false, error: f.mensaje ?? (f.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : "No se pudo anular. Recarga la página y revisa antes de repetirlo.") };
   }
   revalidatePath("/cuentas", "layout");
   return { ok: true };
+}
+
+// ---------------------------------------------------------------- deudas de hojas
+export type PedidoHojas = { clave: string; vehiculo: string; importe: number };
+export type ResultadoHojas = { vehiculo: string } & ({ ok: true; codigo: string } | { ok: false; mensaje: string });
+
+// Una tanda: una deuda por vehículo, cada una en su propia transacción. Lo que falla en uno no detiene a los demás.
+export async function reconocerDeudasHojas(gestion: number, fecha: string, pedidos: PedidoHojas[]): Promise<{ ok: true; resultados: ResultadoHojas[] } | { ok: false; motivo: MotivoFalla; mensaje?: string }> {
+  const r = await rol();
+  if (r !== "CON") return { ok: false, motivo: r ? "permiso" : "sesion", mensaje: r ? "Solo Contabilidad registra las deudas de hojas." : undefined };
+  const valido = Number.isInteger(gestion) && esFechaReal(fecha) && Array.isArray(pedidos) && pedidos.length > 0 && pedidos.length <= 20
+    && pedidos.every((p) => UUID.test(p?.clave) && UUID.test(p?.vehiculo) && Number.isFinite(p?.importe) && p.importe > 0);
+  if (!valido) return { ok: false, motivo: "entrada", mensaje: "Revisa la fecha y recarga la página." };
+  const supabase = await crearCliente();
+  const resultados: ResultadoHojas[] = [];
+  for (const p of pedidos) {
+    const { data, error } = await supabase.rpc("reconocer_deuda_hojas", { p_clave: p.clave, p_vehiculo: p.vehiculo, p_gestion: gestion, p_fecha: fecha, p_importe_esperado: p.importe });
+    if (!error) {
+      resultados.push({ vehiculo: p.vehiculo, ok: true, codigo: (data as Doc).codigo });
+      continue;
+    }
+    const f = fallaDeRpc("reconocer_deuda_hojas", error);
+    if (f.motivo === "sesion" || f.motivo === "permiso") return { ok: false, motivo: f.motivo, mensaje: f.mensaje };
+    resultados.push({ vehiculo: p.vehiculo, ok: false, mensaje: f.mensaje ?? "No se pudo confirmar si se registró: recarga la página." });
+  }
+  return { ok: true, resultados };
+}
+
+// Se revalida una sola vez al final de la lista: recalcular las propuestas después de cada tanda costaría de más.
+export async function actualizarDeudasHojas() {
+  if (await rol()) revalidatePath("/cuentas", "layout");
 }

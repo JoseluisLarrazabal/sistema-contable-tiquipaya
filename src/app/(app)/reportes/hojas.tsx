@@ -1,7 +1,7 @@
-import { cant, celda, dinero, mostrarUsd, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos } from "@/lib/reportes";
+import { notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 
-type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string };
+type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string; caja?: string };
 
 function Cabecera({ clave, c, children }: { clave: keyof typeof REPORTES; c: Cab; children?: React.ReactNode }) {
   return (
@@ -9,7 +9,7 @@ function Cabecera({ clave, c, children }: { clave: keyof typeof REPORTES; c: Cab
       <div>
         <p className="rep-org">{c.org}</p>
         <h2 className="rep-titulo">{REPORTES[clave].titulo}</h2>
-        <p className="rep-periodo">Periodo: desde {formatearFecha(c.desde)} al {formatearFecha(c.hasta)}</p>
+        <p className="rep-periodo">Periodo: desde {formatearFecha(c.desde)} al {formatearFecha(c.hasta)}{c.caja && ` · Caja: ${c.caja}`}</p>
       </div>
       {children}
     </header>
@@ -70,7 +70,7 @@ function ConceptoFilas({ k }: { k: Ingresos["grupos"][number]["conceptos"][numbe
         <tr key={`${x.recibo}-${i}`} className={x.anulado ? "void" : undefined}>
           <td className="mono">{formatearFecha(x.fecha)}</td>
           <td className="mono">{x.recibo}<Marca d={x} /></td>
-          <td className="cut">{x.cliente}</td>
+          <td className="cut">{x.cliente}{notaGestion(x) && ` · ${notaGestion(x)}`}</td>
           <td>{k.codigo}</td>
           <td className="num">{cant(x.cantidad)}</td>
           <td className="num">{x.bs === 0 ? "" : dinero(x.bs)}</td>
@@ -114,10 +114,12 @@ export function HojaResumenIngresos({ d, c }: { d: Ingresos; c: Cab }) {
 // REP-03 y REP-04: Bs y $us siempre en columnas aparte; los saldos y totales salen de la base, por caja.
 export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingresos"; d: CajaReporte; c: Cab }) {
   const usd = mostrarUsd(d);
-  const bob = d.cajas.find((k) => k.moneda === "BOB");
-  const dol = usd ? d.cajas.find((k) => k.moneda === "USD") : undefined;
+  const bob = sumarCajas(d.cajas.filter((k) => k.moneda === "BOB"));
+  const dol = usd ? sumarCajas(d.cajas.filter((k) => k.moneda === "USD")) : undefined;
+  const varias = variasCajas(d);
+  const entregas = [bob, dol].some((k) => k && (Number(k.entregas_recibidas) !== 0 || Number(k.entregas_hechas) !== 0));
   const mon = (m: Pick<CajaReporte["movimientos"][number], "moneda">, v: number | null, en: "BOB" | "USD") => (m.moneda === en ? celda(v) : "");
-  const cols = 5 + (usd ? 4 : 2);
+  const cols = 5 + (usd ? 4 : 2) + (varias ? 1 : 0);
   const fila = (etq: string, f: (k: CajaPeriodo) => number, fuerte = false) => (
     <tr className={fuerte ? "rep-total" : undefined}>
       <th scope="row">{etq}</th>
@@ -138,7 +140,7 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
         <caption className="sr">Movimientos de caja del periodo</caption>
         <thead>
           <tr>
-            <th scope="col">Fecha y hora</th><th scope="col">Operación</th><th scope="col">Cliente</th><th scope="col">Detalle</th><th scope="col">N.º recibo</th>
+            <th scope="col">Fecha y hora</th><th scope="col">Operación</th><th scope="col">Cliente</th><th scope="col">Detalle</th><th scope="col">N.º recibo</th>{varias && <th scope="col">Caja</th>}
             <th scope="col" className="num">Ingreso Bs</th>{usd && <th scope="col" className="num">Ingreso $us</th>}
             <th scope="col" className="num">Egreso Bs</th>{usd && <th scope="col" className="num">Egreso $us</th>}
           </tr>
@@ -151,7 +153,7 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
               <td className="cut">{m.operacion}</td>
               <td className="cut">{m.cliente}</td>
               <td className="cut">{m.detalle}</td>
-              <td className="mono">{m.recibo}<Marca d={m} /></td>
+              <td className="mono">{m.recibo}<Marca d={m} /></td>{varias && <td>{m.caja}</td>}
               <td className="num">{mon(m, m.ingreso, "BOB")}</td>{usd && <td className="num">{mon(m, m.ingreso, "USD")}</td>}
               <td className="num">{mon(m, m.egreso, "BOB")}</td>{usd && <td className="num">{mon(m, m.egreso, "USD")}</td>}
             </tr>
@@ -167,6 +169,9 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
           {fila("Total egresos", (k) => k.egresos)}
           {d.cajas.some((k) => Number(k.anulaciones_previas) !== 0) && fila("Anulaciones de días anteriores", (k) => k.anulaciones_previas)}
           {clave === "caja-ahorro" && fila("Total neto", (k) => k.neto)}
+          {entregas && (varias
+            ? fila("Entregas entre cajas (fuera de los totales)", (k) => k.entregas_recibidas)
+            : <>{fila("De los ingresos, recibido de otra caja", (k) => k.entregas_recibidas)}{fila("De los egresos, entregado a otra caja", (k) => k.entregas_hechas)}</>)}
           {fila(clave === "caja-ahorro" ? "Saldo final" : "Saldo en efectivo y total en dólares", (k) => k.saldo_final, true)}
         </tbody>
       </table>

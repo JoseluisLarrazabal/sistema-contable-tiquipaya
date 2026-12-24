@@ -1,14 +1,6 @@
 # DEMO-01 — Escenarios y resultados esperados
 
-Todos los datos son ficticios. El cargador oficial es `pnpm db:demo` (`supabase/demo.sql`). La carga de escenarios de QA-03 se hace con `bash docs/entrega/demo/cargar-demo.sh` (usa RPC públicas y la función interna de registro del sistema; solo base local). Para dejar la base local vacía otra vez: `bash docs/entrega/demo/limpiar-demo.sh`.
-
-Usuarios demo (contraseña `Demo-demo-2026`):
-
-| Rol | Correo |
-|---|---|
-| ADM | admin.demo@example.test |
-| CON | contadora.demo@example.test |
-| AUX | auxiliar.demo@example.test |
+Todos los datos son ficticios. **Los datos de las secciones 1 a 5 son los del cargador anterior, retirado el 23-dic-2026**: sirven como cálculo de ejemplo del día 16-dic, pero ya no se cargan. Para practicar se usan los datos y usuarios del [`README.md`](README.md).
 
 ## 1. Datos base cargados
 

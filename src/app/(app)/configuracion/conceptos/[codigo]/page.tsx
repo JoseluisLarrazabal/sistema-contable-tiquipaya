@@ -1,3 +1,4 @@
+import { LECTURA } from "@/lib/menu";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
@@ -16,7 +17,7 @@ export default function Page({ params }: PageProps<"/configuracion/conceptos/[co
 }
 
 async function Cuerpo({ params }: { params: PageProps<"/configuracion/conceptos/[codigo]">["params"] }) {
-  await exigirRol("CON", "ADM");
+  await exigirRol(...LECTURA);
   const cod = decodeURIComponent((await params).codigo);
   const c = await concepto(cod);
   if (!c) notFound();

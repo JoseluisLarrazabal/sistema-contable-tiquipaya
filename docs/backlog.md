@@ -174,6 +174,22 @@ _Total: 13 historias, 42 puntos._
 
 ---
 
+### Correcciones de la contadora, 23-dic
+
+Pedidas en la capacitación; sin puntos. Todas de Anett (CTO, 23-dic). Origen y avisos: [`respuestas-contadora-2026-12-23.md`](fuentes/respuestas-contadora-2026-12-23.md).
+
+| ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
+|---|---|---|---|---|---|---|---|---|
+| ID-05 | Número de radiomóvil en el vehículo (contadora, 23-dic) | M | Socios | CON | 2 | — | ID-02 | Solo en radiomóvil; no se repite entre activos; se busca por ese número |
+| OPE-03 | Otros ingresos: «Fondo auxiliar» en lugar de «Sin fondo» (contadora, 23-dic) | M | Tesorería | CON | 2 | — | DEC-42 | La opción se lee igual en pantalla, recibo e informes |
+| OPE-04 | Egresos: el fondo sale del concepto, sin elegirlo (contadora, 23-dic) | M | Tesorería | CON | 2 | — | DEC-42 | Un egreso sin elegir fondo aparece en el informe por fondo correcto |
+| CAT-04 | Afiliación con importe libre (contadora, 23-dic) | M | Catálogos | CON | 2 | — | CAT-02 | La contadora escribe el monto; recibo y asiento salen por ese importe |
+| AHO-06 | Ahorro habitual por socio, propuesto en el siguiente pago (contadora, 23-dic) | M | Ahorros | CON | 2 | — | AHO-01 | El monto se ve antes de cobrar y se puede cambiar en ese cobro |
+| AHO-07 | Depósito del ahorro al banco automático, con glosa y fecha modificables (contadora, 23-dic) | M | Ahorros | CON | 2 | — | CAJ-01, DEC-42 | Se edita antes de registrar; solo al banco de ahorros; no frena el cierre del día |
+| COM-04 | Tres firmas en los comprobantes: Interesado, Autorizado y Responsable (contadora, 23-dic) | M | Comprobantes | CON | 2 | — | COM-01 | Egreso y otros ingresos, en el tamaño actual; el arqueo no cambia |
+| ARQ-08 | Arqueo: el saldo baja a 0 al escribir los cortes (contadora, 23-dic) | M | Arqueos | CON | 2 | — | ARQ-01 | Dice cuánto falta, si cuadra o cuánto sobra; la base sigue calculando la diferencia |
+| KAR-09 | Vehículo que ingresa a medio año: 4 hojas condonadas con permiso, o nivelar a fin de año (contadora, 23-dic) | M | Kardex | CON | 2 | — | DEC-42 | Tres ejemplos confirmados por la contadora dan lo mismo en el sistema |
+
 ## P2 · Obligaciones, Tesorería e Inventario
 
 ### F2-A Cartera y ahorros
@@ -199,6 +215,14 @@ _Total: 13 historias, 42 puntos._
 | CAN-01 | Entrega del Canastón por vehículo y gestión | A | Kardex | CON | 2 | 2 | KAR-02 | Solo vehículos elegibles; una entrega por vehículo y gestión (intento duplicado rechazado); se otorga al vehículo aunque cambie de dueño |
 
 _Total: 16 historias, 44 puntos._
+
+**Correcciones de la contadora, 23-dic** (sin puntos, de Anett):
+
+| ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
+|---|---|---|---|---|---|---|---|---|
+| CXC-06 | Plan de pagos (amortización) en Por cobrar (contadora, 23-dic) | M | CxC | CON | 2 | — | DEC-42 | Con cuotas; cobrar una baja la deuda y no crea un ingreso nuevo |
+| CXC-07 | Mayor contable de cada deudor (contadora, 23-dic) | M | CxC | CON | 2 | — | CTB-04 | Los Mayores por persona suman el Mayor de la cuenta |
+| CXC-08 | Pago único: cobrar una parte y poner nueva fecha al saldo (contadora, 23-dic) | M | CxC | CON | 2 | — | CXC-01 | Cobro y nueva fecha en una sola operación; la fecha anterior queda en la bitácora |
 
 ### F2-B Tesorería y conciliaciones
 
@@ -240,6 +264,7 @@ _Total: 7 historias, 20 puntos._
 | PLA-01 | Trabajadores, conceptos y parámetros normativos por vigencia | A/P | Planillas | CON | 2 | 5 | DEC-09 | SMN, tasas, topes, RC-IVA y UFV con vigencia; la contadora edita vigencias; el SMN no reemplaza el haber básico contractual; historial de cambios |
 | PLA-02 | Cálculo mensual, aprobación, boletas e historial | A | Planillas | CON | 2 | 5 | PLA-01 | Sin duplicar trabajador/periodo; errores por fila; exporta planilla salarial, patronal y tributaria en Excel y PDF |
 | PLA-03 | Contabilización y pago de planillas | A | Planillas | CON | 2 | 3 | PLA-02 | Reconocer: gasto vs líquido + obligaciones; pagar no genera nuevo gasto; concilia con CxP |
+| PLA-04 | Aguinaldo y finiquito a partir de las planillas (CEO, 22-dic) | A | Planillas | CON | 2 | — | PLA-02 | Aguinaldo en la misma boleta de pago; finiquito en el formato del Ministerio de Trabajo, en hoja; cifras con los meses de origen; la contadora aprueba antes de imprimir |
 
 _Total: 3 historias, 13 puntos._
 
@@ -270,7 +295,7 @@ _Total: 14 historias, 40 puntos._
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
 | CTB-09 | Apartado «Ajustes y cierre de gestión» | A | Contabilidad | CON | 1 | 5 | CTB-04, CTB-06 | Seis pasos en orden, del balance preliminar a la apertura; el sistema propone y la contadora contabiliza; cada tipo de ajuste se habilita o se apaga; balance preliminar + ajustes = balance ajustado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
-| EF-32 | Emisión de los estados financieros revisados, solo del superadministrador | A | EEFF | ADM | 1 | 3 | EF-01, CTB-05 | La contadora ve los preliminares marcados y no los exporta por ningún camino; emitir exige gestión cerrada y datos del auditor externo; la versión emitida no cambia |
+| EF-32 | Emisión de los estados financieros revisados, solo del superadministrador | A | EEFF | ADM | 1 | 3 | EF-01, CTB-05 | La contadora ve los preliminares marcados y no los exporta por ningún camino; emitir exige gestión cerrada, revisión aprobada y nombre y matrícula de quien firma por QUIVO; la versión emitida no cambia |
 | CTB-05 | Cierre de gestión y apertura de la siguiente | A | Contabilidad | ADM/CON | 1 | 5 | EF-02, KAR-02 | Traslada saldos patrimoniales; resultados y kardex nuevo en cero; reapertura solo ADM con bitácora |
 | COM-02 | Respaldos adjuntos, comprobantes anulados y versiones | A | Comprobantes | CON | 3 | 3 | COM-01 | Desde el recibo se llega al asiento y a la operación; anulados visibles |
 | BEN-01 | Beneficios a socios (bonos de cumpleaños y otros) | M/P | Socios | CON | 4 | 3 | DEC-04 | Evita pago duplicado; reglas e importes aprobados |

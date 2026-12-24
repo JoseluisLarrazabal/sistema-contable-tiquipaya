@@ -1,3 +1,4 @@
+import { escribe, type Rol } from "@/lib/menu";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { guardarLinea } from "../acciones";
@@ -10,16 +11,19 @@ export default function Page() {
   return <Pagina titulo="Líneas" hijo={Lineas} />;
 }
 
-async function Lineas() {
+async function Lineas(rol: Rol) {
+  const edita = escribe(rol);
   const lista = await lineas();
   return (
     <>
-      <div className="caja">
-        <FormAccion accion={guardarLinea} boton="Guardar línea">
-          <Campo id="codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} ayuda="Si ya existe, se cambia su nombre." />
-          <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={80} />
-        </FormAccion>
-      </div>
+      {edita && (
+        <div className="caja">
+          <FormAccion accion={guardarLinea} boton="Guardar línea">
+            <Campo id="codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} ayuda="Si ya existe, se cambia su nombre." />
+            <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={80} />
+          </FormAccion>
+        </div>
+      )}
       <h2 className="sec">Líneas</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay líneas.</p> : (
         <Tabla etiqueta="Líneas">

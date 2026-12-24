@@ -13,7 +13,7 @@ ingreso,10009,Tiquete de lavadero,4130104,2150103,base,,MV,ambos,por validar,no,
 ingreso,10010,Nivelación de hojas,4110102,1120103,por validar,"Si hay una CxC reconocida, el cobro baja la CxC y no es ingreso",HR,ambos,por validar,si,no,no
 ingreso,10011,Alquiler de departamento,4130101,2150102,base,,IN,CON,por validar,no,si,si
 ingreso,10012,Amortización de plan de pagos,1120101,1120102,base,No es ingreso: baja la CxC. El interés va aparte,IN,CON,por validar,no,si,si
-ingreso,10013,Aporte de línea,4120102,3110102,por validar,Aporte propio o patrimonial (DEC-16),IN,CON,por validar,no,por validar,si
+ingreso,10013,Venta de línea,4110304,,por validar,Venta de línea (CEO 22-dic),IN,CON,por validar,no,por validar,si
 ingreso,10014,Multa por inasistencia,4120201,,base,,IN,CON,por validar,no,no,si
 ingreso,10015,Garantía de departamento,2140103,2140104,base,No es ingreso. Canónico: unificar 10036 aquí,IN,CON,por validar,no,si,si
 ingreso,10016,Reposición de material,4130106,4140106,base,"Servicio, o venta si sale stock. La contadora dijo el 17-dic que el monto es manual y lo fija ella; confirmar si lo cobra la auxiliar",MV,por validar,por validar,no,por validar,no
@@ -43,7 +43,8 @@ ingreso,10042,Pro-Canastón adicional,4120103,2140203,por validar,No repetir la 
 ingreso,10043,Pro-Canastón radiomóvil,4120104,2140203,por validar,DEC-16,IN,ambos,por validar,si,no,no
 ingreso,10045,Afiliación volquetas,4110303,,base,,MV,ambos,por validar,no,no,si
 ingreso,10050,Adhesivo de libreta,4140103,4130106,base,Igual que 10040,MV,ambos,por validar,no,no,no
-ingreso,20000,Derecho de trabajo,4110103,,por validar,Confirmar si se cobra aparte o es parte de la hoja,HR,ambos,por validar,si,no,no
+ingreso,10051,Multa por inasistencia a reunión de radiomóvil,4120201,,por validar,Código propuesto: en el catálogo venía repetido en 10033 (CEO 22-dic),IN,CON,por validar,no,no,si
+ingreso,20000,Derecho de trabajo,4110103,,no crear,No crear hasta que se confirme si se cobra aparte o es parte de la hoja (CEO 22-dic),HR,ambos,por validar,si,no,no
 ingreso,30000,Seguro social,2140201,4120105,por validar,Dinero de un tercero o aporte propio (DEC-16),IN,CON,por validar,no,por validar,si
 ingreso,40000,Ahorro de afiliado,2140101,2140102,base,"Pasivo, nunca ingreso. Recibo y caja separados",AH,CON,por validar,no,si,si
 ingreso,60001,Devolución a caja o bancos,1110101,1110301,base,Traspaso. No es ingreso,TR,CON,por validar,no,si,no
