@@ -122,6 +122,7 @@ declare
   v_tc numeric;
   v_prev app.operacion;
   v_id uuid;
+  v_cta text;
   v_r app.operacion;
 begin
   perform app.exigir_rol('CON', 'ADM', 'SEC');
@@ -227,6 +228,21 @@ begin
   v_id := app.registrar_operacion(jsonb_strip_nulls(jsonb_build_object(
     'idempotency_key', v_key, 'sentido', 'salida', 'caja', v_caja.codigo, 'persona_id', v_pers, 'tc', v_tc,
     'lineas', jsonb_build_array(jsonb_build_object('concepto', v_conc.codigo, 'cantidad', 1, 'importe', v_importe)))));
+  -- El dinero no sale si la cuenta que baja no es la que tiene el ahorro de ese socio: por cualquier camino que haya cambiado la cuenta (otra fecha,
+  -- otra moneda, otro concepto), una quedaría debiendo lo ya pagado y la otra al revés.
+  if not exists (select 1 from app.asiento a where a.org_id = v_org and a.operacion_id = v_id) then
+    raise exception 'La devolución no se puede contabilizar (%). Contabilidad tiene que volver a guardar la cuenta del ahorro en Configuración.',
+      (select m.motivo from app.operacion_motivo m where m.org_id = v_org and m.operacion_id = v_id) using errcode = 'P0001';
+  end if;
+  select c.codigo into v_cta from app.asiento a
+  join app.asiento_linea l on l.org_id = a.org_id and l.asiento_id = a.id and l.debe > 0
+  join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
+  where a.org_id = v_org and a.operacion_id = v_id
+    and (select sum(sign(x.haber - x.debe) * case v_moneda when 'USD' then coalesce(x.importe_me, 0) else x.haber + x.debe end) from app.asiento_linea x
+         where x.org_id = v_org and x.cuenta_id = l.cuenta_id and x.persona_id is not distinct from l.persona_id) < 0 limit 1;
+  if found then
+    raise exception 'El ahorro de este socio no está completo en la cuenta %, que es la que bajaría. Contabilidad tiene que revisar la cuenta del ahorro en Configuración y lo que esté sin contabilizar.', v_cta using errcode = 'P0001';
+  end if;
   insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo)
   values (v_org, v_id, v_nombre,
           case v_tipo when 'ordinaria' then 'Devolución de ahorros, campaña ' || v_camp.gestion else 'Devolución anticipada de ahorros por ' || v_motivo end,
@@ -285,7 +301,8 @@ select pg_temp.parchar('public.guardar_regla_simple(text,text,boolean,boolean,js
       jsonb_build_array(v_cuenta || ''{"lado":"debe"}'', jsonb_build_object(''lado'', ''haber'', ''caja'', ''origen'', ''importe'', ''total'')));
   end if;');
 
--- Con ahorro por devolver, su cuenta no cambia: lo ahorrado quedaría en una y la devolución bajaría la otra. Si la cuenta ya no existe en el plan
+-- Con ahorro por devolver, su cuenta no cambia: lo ahorrado quedaría en una y la devolución bajaría la otra. Es el aviso temprano en el camino normal;
+-- registrar_devolucion_ahorro lo comprueba siempre. Si la cuenta ya no existe en el plan
 -- que rige desde esa fecha, el cambio de plan trasladó el saldo y sí hay que poner la nueva.
 create function app.ahorro_cuenta_fija(p_concepto uuid, p_moneda text, p_desde date, p_lineas jsonb) returns void
 language plpgsql stable security definer set search_path = '' as $$

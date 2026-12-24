@@ -37,11 +37,12 @@ Fuentes: [`respuestas-contadora-2026-12-17-entrega01.md`](fuentes/respuestas-con
 - **La serie es la misma del ahorro (AH).** Los movimientos del socio se leen seguidos, y no hace falta configurar otra.
 - **Un candado de ahorro por sindicato**, después de la caja y de la serie, justo antes del asiento. Con uno por socio, anular una carga de saldos (varios socios) se interbloqueaba con una devolución. No cuesta velocidad: la serie de asientos ya pone en fila todo.
 - **La cuenta del ahorro no se cambia mientras haya ahorro por devolver:** lo ahorrado quedaría en una cuenta y la devolución bajaría otra. Un cambio de plan de cuentas sí la puede cambiar.
+- **La devolución no sale si la cuenta que baja no tiene ese ahorro**, o si no se puede contabilizar. Cubre los demás caminos por los que puede cambiar la cuenta: otra fecha, otra moneda u otro concepto con el uso «ahorro».
 - **No se deja un resto menor de 0,10:** ese es el importe mínimo de un recibo.
 
 ## Trampas
 
-- Si una regla de ahorro se guardó antes de esta migración, le falta la de salida y la devolución no encuentra cuenta. Se arregla volviendo a guardar la cuenta del ahorro. En producción no hay ninguna.
+- Si una regla de ahorro se guardó antes de esta migración, le falta la de salida y la devolución se rechaza con el motivo. Se arregla volviendo a guardar la cuenta del ahorro. En producción no hay ninguna.
 - Sin formato impreso en dólares, igual que el ahorro.
 - La campaña lleva el año de su primer día.
 - Repetir una clave con otro tipo, motivo o carta devuelve la primera devolución. La pantalla renueva la clave al editar.

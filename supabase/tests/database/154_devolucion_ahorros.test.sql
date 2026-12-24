@@ -1,5 +1,5 @@
 begin;
-select plan(73);
+select plan(77);
 
 -- AHO-03: devolución de ahorros. El «hoy» se fija: miércoles 16-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -220,6 +220,20 @@ select matches(pg_temp.err($$select public.anular_apertura(pg_temp.v('carga'), '
 select public.anular_recibos(array[pg_temp.v('c1')], 'Se corrige el importe');
 select is(pg_temp.dev('c2', 'beto', 40, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 10"}'), 'ok', 'devuelto 40 de los 50 que ahorró aparte');
 select is(pg_temp.err($$select public.anular_apertura(pg_temp.v('carga'), 'Carga equivocada')$$), 'ok', 'la carga sí se anula, aunque los 50 están en otra caja');
+
+-- La devolución baja la cuenta que tiene el ahorro, o no sale: aquí la cuenta cambió pasando el uso «ahorro» a otro concepto.
+select public.guardar_concepto('AHORRO2', 'Ahorro nuevo', 'ahorro', 'AH', null, true, true);
+select public.guardar_regla_simple('AHORRO2', '23', true, false, null, '2026-01-01');
+select public.fijar_uso_concepto('ahorro', 'AHORRO2');
+select matches(pg_temp.dev('x4', 'ana', 50, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 11"}'), 'no está completo en la cuenta 23', 'con el ahorro en otra cuenta no se devuelve');
+select is(pg_temp.saldo('ana'), 100.00, 'y no queda nada registrado');
+select public.fijar_uso_concepto('ahorro', 'AHORRO');
+select is(pg_temp.dev('x4', 'ana', 50, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 11"}'), 'ok', 'con la cuenta de siempre, sí');
+reset role;
+update app.regla_contable set reemplazada_en = now() where sentido = 'salida' and moneda is null and concepto_id = (select id from app.concepto where codigo = 'AHORRO');
+set local role authenticated;
+select pg_temp.como('CON');
+select matches(pg_temp.dev('x5', 'beto', 10, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 12"}'), 'La devolución no se puede contabilizar', 'sin la regla de la devolución tampoco sale el dinero');
 
 select * from finish();
 rollback;
