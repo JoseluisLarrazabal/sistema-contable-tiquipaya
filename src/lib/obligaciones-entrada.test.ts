@@ -51,10 +51,10 @@ test("cuotas: reparto mensual con el resto en la última y fin de mes", () => {
     { vencimiento: "2027-02-28", importe: "33,33" },
     { vencimiento: "2027-03-31", importe: "33,34" },
   ]);
-  assert.equal(repartirCuotas(10000, 13, "2027-12-05")![12].vencimiento, "2028-12-05");
+  assert.equal(repartirCuotas(10000, 10, "2027-12-05")![9].vencimiento, "2028-09-05");
+  assert.equal(repartirCuotas(10000, 11, "2027-12-05"), null);
   assert.equal(repartirCuotas(2, 3, "2027-01-01"), null);
   assert.equal(repartirCuotas(100, 0, "2027-01-01"), null);
-  assert.equal(repartirCuotas(100, 121, "2027-01-01"), null);
   assert.equal(repartirCuotas(100, 2, ""), null);
 });
 
@@ -71,6 +71,9 @@ test("cuotas: deben sumar el importe, no retroceder y llevar fecha si son varias
   assert.ok(una.ok);
   assert.deepEqual(una.datos.cuotas, [{ importe: 0.3 }]);
   assert.equal(campo(con([])), "cuotas");
+  const iguales = (k: number) => Array.from({ length: k }, () => ({ vencimiento: "2027-01-01", importe: "0,03" }));
+  assert.equal(validarDeuda({ ...efectivo, importe: "0,30", vencimiento: "", cuotas: JSON.stringify(iguales(10)) }, HOY).ok, true);
+  assert.equal(campo(validarDeuda({ ...efectivo, importe: "0,33", vencimiento: "", cuotas: JSON.stringify(iguales(11)) }, HOY)), "cuotas");
   assert.equal(campo(con("x")), "cuotas");
 });
 

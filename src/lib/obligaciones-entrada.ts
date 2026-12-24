@@ -76,9 +76,12 @@ function sumarMeses(iso: string, n: number): string {
   return new Date(Date.UTC(a, m - 1 + n, Math.min(d, fin.getUTCDate()))).toISOString().slice(0, 10);
 }
 
-// N cuotas mensuales iguales con el resto en la última. null si no se puede (fecha inválida, N fuera de 1..120 o menos de un centavo por cuota).
+// El mismo tope está en app.obl_cuotas.
+export const MAX_CUOTAS = 10;
+
+// N cuotas mensuales iguales con el resto en la última. null si no se puede (fecha inválida, N fuera de 1..MAX_CUOTAS o menos de un centavo por cuota).
 export function repartirCuotas(importe: number, n: number, primera: string): Cuota[] | null {
-  if (!Number.isInteger(n) || n < 1 || n > 120 || !fechaReal(primera)) return null;
+  if (!Number.isInteger(n) || n < 1 || n > MAX_CUOTAS || !fechaReal(primera)) return null;
   const base = Math.floor(importe / n);
   if (base < 1) return null;
   return Array.from({ length: n }, (_, i) => ({ vencimiento: sumarMeses(primera, i), importe: textoMonto(i === n - 1 ? importe - base * (n - 1) : base) }));
@@ -139,7 +142,7 @@ export function validarDeuda(e: EntradaDeuda, hoy: string): DeudaValida {
   let plazo: Record<string, unknown> = {};
   if (e.cuotas) {
     const lista = leerCuotas(e.cuotas);
-    if (!lista || lista.length < 1 || lista.length > 120) return mal("cuotas", "El plan debe tener de 1 a 120 cuotas.");
+    if (!lista || lista.length < 1 || lista.length > MAX_CUOTAS) return mal("cuotas", `El plan debe tener de 1 a ${MAX_CUOTAS} cuotas.`);
     let suma = 0, anterior = "";
     const cuotas: Record<string, unknown>[] = [];
     for (const [i, c] of lista.entries()) {

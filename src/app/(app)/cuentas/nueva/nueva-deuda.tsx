@@ -7,7 +7,7 @@ import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
-import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, repartirCuotas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota } from "@/lib/obligaciones-entrada";
+import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, MAX_CUOTAS, repartirCuotas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota } from "@/lib/obligaciones-entrada";
 import { hoyContable } from "../../ahorros/datos";
 import { catalogos, consultarDeuda, registrarDeuda } from "../acciones";
 import { monto, simbolo } from "../comun";
@@ -73,7 +73,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
   const ponerCuotas = (lista: Cuota[]) => poner({ cuotas: JSON.stringify(lista) });
   function repartir() {
     const lista = importe === null ? null : repartirCuotas(importe, Number(n), primera);
-    if (!lista) return setErrReparto("Escribe primero el importe, de 1 a 120 cuotas y la fecha del primer vencimiento.");
+    if (!lista) return setErrReparto(`Escribe primero el importe, de 1 a ${MAX_CUOTAS} cuotas y la fecha del primer vencimiento.`);
     setErrReparto("");
     ponerCuotas(lista);
   }
@@ -260,7 +260,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
                     {cuotas.length > 1 && <button type="button" className="enlace enlace-peligro" aria-label={`Quitar la cuota ${i + 1}`} onClick={() => ponerCuotas(cuotas.filter((_, j) => j !== i))}>Quitar</button>}
                   </fieldset>
                 ))}
-                {cuotas.length < 120 && <p><button type="button" className="btn" onClick={() => ponerCuotas([...cuotas, { vencimiento: "", importe: "" }])}>Agregar cuota</button></p>}
+                {cuotas.length < MAX_CUOTAS && <p><button type="button" className="btn" onClick={() => ponerCuotas([...cuotas, { vencimiento: "", importe: "" }])}>Agregar cuota</button></p>}
                 <p className={importe !== null && suma === importe ? "hint" : "eg-quedaria bad"} role="status">Las cuotas suman {formatearMonto(suma)} de {importe === null ? "—" : formatearMonto(importe)}.</p>
               </>
             )}
