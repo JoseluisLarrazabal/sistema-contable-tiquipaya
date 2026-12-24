@@ -34,14 +34,14 @@ function aFecha(v: string): string | null {
 }
 
 // Número como lo escribe el banco: admite «1500.25», «1.500,25» y «1,500.25». Con los dos símbolos, el último es el decimal;
-// con solo coma, coma decimal (es español); con solo punto, punto decimal salvo que lleve exactamente tres cifras, que se lee como miles.
+// con uno solo es el decimal, salvo que separe grupos de tres cifras («1,500», «1.500.000»): son miles, porque nadie escribe tres decimales.
 function aNumero(v: string): number | null {
   let s = v.replace(/[\s\u00A0]/g, "");
   if (s === "") return null;
   const coma = s.lastIndexOf(","), punto = s.lastIndexOf(".");
-  if (coma >= 0 && punto >= 0) s = coma > punto ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  if (/^-?[1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+)$/.test(s)) s = s.replace(/[.,]/g, "");
+  else if (coma >= 0 && punto >= 0) s = coma > punto ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   else if (coma >= 0) s = s.replace(",", ".");
-  else if (punto >= 0 && /^\-?\d+\.\d{3}$/.test(s)) s = s.replace(".", "");
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;

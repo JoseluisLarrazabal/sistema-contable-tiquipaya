@@ -40,6 +40,9 @@ test("números como los escribe un banco: punto, coma y miles", () => {
   assert.equal(fila("1,500.25"), 1500.25);
   assert.equal(fila("-1.500,25"), -1500.25);
   assert.equal(fila("1.500"), 1500); // tres cifras tras el punto: miles
+  assert.equal(fila("1,500"), 1500); // y tras la coma también: nadie escribe tres decimales
+  assert.equal(fila("-1.234.567"), -1234567);
+  assert.equal(fila("1,5"), 1.5);
   assert.equal(fila("1,5"), 1.5);
 });
 

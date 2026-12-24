@@ -39,3 +39,22 @@ Llegaron sin decir a qué pregunta corresponde cada una, salvo la 4. El empareja
 - **Ahorro al banco.** Cambia la decisión del 22-dic (a mano, CAJ-01). Un asiento registrado no se edita: glosa y fecha se modifican antes de confirmar.
 
 Todo lo que falta confirmar está en DEC-42 (SIS-190), hasta el 24-dic.
+
+## Apuntes de Anett (23-dic por la tarde, por medio del CTO)
+
+Siete puntos. El CTO pidió crear lo que faltara y asignarlo a Anett.
+
+| Apunte | Qué se hizo |
+|---|---|
+| 1. Plan de pagos en cuotas | Las deudas en cuotas ya existen; lo que falta va en CXC-06 (SIS-199) |
+| 2. Rollo térmico para hojas, frecuencias, materiales y otros ingresos | Ampliado COM-01 (SIS-23): un solo formato de 80 mm para todo cobro. Falta el modelo de la impresora |
+| 3. Fondos: el selector se queda en ingresos y se quita en egresos | OPE-03 (SIS-195) y OPE-04 (SIS-196) |
+| 3. La hoja se reparte sola entre los fondos | Ya existe, con su asiento. Los apuntes nombran cuatro fondos y el tarifario cerrado, cinco: falta saber si sigue el de asistencia social (SIS-190) |
+| 3. Materiales al Fondo Común | Choca con lo decidido (Administración). Preguntado en SIS-190; mientras tanto, Administración |
+| 3. Egresos con origen en caja o en banco en bolivianos | Tarea nueva: OPE-05 (SIS-203) |
+| 4. Números de línea de su Excel | Tarea nueva: CAT-05 (SIS-204) |
+| 5. Al cerrar, asiento de caja a banco con glosa editable | El asiento ya existe; la glosa editable va en AHO-07 (SIS-198) |
+| 5. Asiento automático por egreso | Ya existe |
+| 5. Ver aparte los asientos automáticos y los manuales | El Libro Diario muestra todos; el filtro es tarea nueva: REP-07 (SIS-205) |
+| 6. Ahorro habitual por socio; responsable con sus dos cajas | AHO-06 (SIS-197). Asignar cajas por persona ya existe |
+| 7. Quitar el rol del delegado | No se hace: el CEO lo dejó para ver, vender hojas y firmar el arqueo. Se pregunta el motivo en SIS-190 |

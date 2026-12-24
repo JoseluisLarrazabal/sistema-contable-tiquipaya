@@ -26,8 +26,8 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 11201,Cuentas por cobrar a socios,deudora,activo,false,false,BOB,,112,4,true
 1120101,Cuentas por cobrar socios M/N,deudora,activo,true,true,BOB,Derechos de cobro,11201,5,true
 1120102,Cuentas por cobrar socios M/E,deudora,activo,true,true,USD,Derechos de cobro,11201,5,true
-1120103,Nivelaciones de hojas reconocidas M/N,deudora,activo,true,true,BOB,Derechos de cobro,11201,5,false
-1120104,Frecuencias por cobrar reconocidas,deudora,activo,true,true,BOB,Derechos de cobro,11201,5,false
+1120103,Nivelaciones de hojas reconocidas M/N,deudora,activo,true,true,BOB,Derechos de cobro,11201,5,true
+1120104,Frecuencias por cobrar reconocidas,deudora,activo,true,true,BOB,Derechos de cobro,11201,5,true
 11202,Cuentas por cobrar a terceros,deudora,activo,false,false,BOB,,112,4,true
 1120201,Alquileres por cobrar,deudora,activo,true,true,BOB,Derechos de cobro,11202,5,true
 1120202,Servicios y ventas por cobrar,deudora,activo,true,true,BOB,Derechos de cobro,11202,5,true

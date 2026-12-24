@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ESCRIBE } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
-import { hoyIso } from "@/lib/fechas";
+import { fechaReal, hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
 import { dinero } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
@@ -14,7 +14,7 @@ import { AnularFila } from "./anular";
 export const metadata = { title: "Extracto bancario" };
 
 const RUTA = "/contabilidad/extracto";
-const esFecha = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const esFecha = (s: unknown) => typeof s === "string" && fechaReal(s);
 const inicioMes = (d: string) => `${d.slice(0, 8)}01`;
 // Último día del mes de `d`: con Date.UTC(y, m, 0) el día 0 es el último del mes anterior a m, o sea el último de m.
 const finMes = (d: string) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)).toISOString().slice(0, 10);
@@ -100,7 +100,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
                 <span className="hint">{formatearFecha(e.desde)} al {formatearFecha(e.hasta)} · {e.caja.moneda === "USD" ? "USD" : "Bs"}</span>
               </div>
 
-              <dl className="lines cajas-tot" aria-label="Totales del extracto en el rango elegido">
+              <dl className="cta-totales" aria-label="Totales del extracto en el rango elegido">
                 <div><dt>Entradas</dt><dd className="num">{monto(Number(e.entradas))}</dd></div>
                 <div><dt>Salidas</dt><dd className="num">{monto(Number(e.salidas))}</dd></div>
                 <div><dt>Movimientos</dt><dd className="num">{e.cantidad}</dd></div>

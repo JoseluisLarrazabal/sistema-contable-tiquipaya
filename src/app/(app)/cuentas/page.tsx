@@ -44,7 +44,10 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
     <section className="view soc" aria-labelledby="cta-t">
       <div className="sec-head">
         <h1 id="cta-t" className="h1-soc">Cuentas</h1>
-        {registra && <Link href="/cuentas/nueva" className="btn btn-primary">Nueva deuda</Link>}
+        <span className="frm-pie">
+          <Link href="/cuentas/hojas" className="btn">Deudas de hojas</Link>
+          {registra && <Link href="/cuentas/nueva" className="btn btn-primary">Nueva deuda</Link>}
+        </span>
       </div>
       <nav aria-label="Tipo de cuenta" className="rep-tabs">
         {(Object.keys(TIPOS) as Tipo[]).map((t) => (

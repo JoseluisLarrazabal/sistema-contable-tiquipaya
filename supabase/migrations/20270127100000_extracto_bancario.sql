@@ -5,7 +5,7 @@
 
 -- ---------------------------------------------------------------- tablas
 -- Cada carga (un archivo o una tanda escrita a mano) deja una fila con la huella de lo que trajo. Cargar dos veces el mismo archivo
--- no repite nada: se dice cuántas filas ya estaban.
+-- no repite nada: se dice cuántas filas ya estaban. La huella no es única: volver a cargarlo recupera lo que se anuló por error.
 create table app.extracto_envio (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
@@ -15,7 +15,6 @@ create table app.extracto_envio (
   filas int not null check (filas >= 0),
   creado_por uuid default auth.uid() references auth.users (id),
   created_at timestamptz not null default now(),
-  constraint extracto_envio_huella unique (org_id, caja_id, huella),
   unique (org_id, id),
   foreign key (org_id, caja_id) references app.caja (org_id, id)
 );
@@ -44,6 +43,7 @@ create table app.extracto_mov (
   foreign key (org_id, caja_id) references app.caja (org_id, id),
   foreign key (org_id, envio_id) references app.extracto_envio (org_id, id)
 );
+create index extracto_envio_huella on app.extracto_envio (org_id, caja_id, huella);
 create index extracto_mov_caja_fecha on app.extracto_mov (org_id, caja_id, fecha);
 create index extracto_mov_envio on app.extracto_mov (org_id, envio_id);
 
@@ -120,6 +120,8 @@ begin
       v_saldo := (p_fila ->> 'saldo')::numeric;
       if v_saldo <> round(v_saldo, 2) then
         v_err := coalesce(v_err, 'el saldo admite como máximo 2 decimales');
+      elsif abs(v_saldo) >= 10000000000000000 then
+        v_err := coalesce(v_err, 'el saldo está fuera de rango');
       end if;
     end if;
   end if;
@@ -127,22 +129,19 @@ begin
 end $$;
 revoke execute on function app.extracto_fila(jsonb, int, date) from public, anon, authenticated;
 
--- Un movimiento igual ya cargado. Dos iguales del mismo día sí pueden existir de verdad: solo se toma por duplicado cuando los dos
--- traen número de operación y coinciden. Sin número de operación se avisa y se guarda.
-create function app.extracto_duplicado(p_org uuid, p_caja uuid, p_fecha date, p_desc text, p_num text, p_importe numeric)
+-- Un movimiento ya cargado: la misma fila del mismo archivo, o uno igual con el mismo número de operación. Con números distintos son dos
+-- movimientos. Si a uno le falta el número no se puede saber (dos iguales del mismo día sí existen): se avisa y se guarda.
+-- Lo que trae la propia carga (p_envio) no se compara entre sí: si el banco lista dos veces lo mismo, son dos.
+create function app.extracto_duplicado(p_org uuid, p_caja uuid, p_huella text, p_fila int, p_fecha date, p_desc text, p_num text, p_importe numeric, p_envio uuid)
 returns text language sql stable set search_path = ''
 as $$
-  select case
-    when m.numero_operacion is not null and p_num is not null then 'duplicado'
-    when m.id is not null then 'sin numero'
-    else null
-  end
-  from app.extracto_mov m
-  where m.org_id = p_org and m.caja_id = p_caja and m.anulada_por is null
+  select case when bool_or((e.huella = p_huella and m.fila = p_fila) or m.numero_operacion = p_num) then 'duplicado'
+              when bool_or(m.numero_operacion is null or p_num is null) then 'sin numero' end
+  from app.extracto_mov m join app.extracto_envio e on e.org_id = m.org_id and e.id = m.envio_id
+  where m.org_id = p_org and m.caja_id = p_caja and m.anulada_por is null and m.envio_id is distinct from p_envio
     and m.fecha = p_fecha and btrim(m.descripcion) = btrim(p_desc) and m.importe = p_importe
-  limit 1
 $$;
-revoke execute on function app.extracto_duplicado(uuid, uuid, date, text, text, numeric) from public, anon, authenticated;
+revoke execute on function app.extracto_duplicado(uuid, uuid, text, int, date, text, text, numeric, uuid) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- carga
 -- A mano o desde un archivo CSV: las filas llegan igual, ya leídas. Con p_aplicar en falso solo se revisa y nada se guarda: la
@@ -187,14 +186,8 @@ begin
     raise exception 'se cargan entre 1 y 500 movimientos por vez' using errcode = 'P0001';
   end if;
 
-  -- Cargar dos veces el mismo archivo no repite nada: se dice cuántas filas ya estaban.
-  select count(*) into v_ya from app.extracto_mov m
-    join app.extracto_envio e on e.org_id = m.org_id and e.id = m.envio_id
-    where m.org_id = v_org and e.caja_id = p_caja_id and e.huella = p_huella;
-  if v_ya > 0 then
-    return jsonb_build_object('aplicado', false, 'caja', v_caja.codigo, 'origen', v_origen,
-      'guardadas', 0, 'ya_estaban', v_ya, 'errores', '[]'::jsonb, 'avisos', '[]'::jsonb);
-  end if;
+  -- Dos cargas a la vez en la misma cuenta: la segunda espera y ve lo que guardó la primera.
+  perform pg_advisory_xact_lock(hashtextextended('extracto:' || p_caja_id::text, 0));
 
   -- Primero se revisa todo: con un solo error de forma no se guarda nada, igual que la importación del plan.
   for v_i in 1 .. v_n loop
@@ -214,14 +207,12 @@ begin
 
   for v_i in 0 .. jsonb_array_length(v_ok) - 1 loop
     v_f := v_ok -> v_i;
-    v_dup := app.extracto_duplicado(v_org, p_caja_id, (v_f ->> 'fecha')::date, v_f ->> 'descripcion', v_f ->> 'numero_operacion', (v_f ->> 'importe')::numeric);
+    v_dup := app.extracto_duplicado(v_org, p_caja_id, p_huella, (v_f ->> 'fila')::int, (v_f ->> 'fecha')::date, v_f ->> 'descripcion', v_f ->> 'numero_operacion', (v_f ->> 'importe')::numeric, v_envio);
     if v_dup = 'duplicado' then
-      -- Trae número de operación y coincide con uno ya cargado: es el mismo movimiento.
       v_ya := v_ya + 1;
       continue;
     end if;
     if v_dup = 'sin numero' then
-      -- Dos movimientos iguales del mismo día sí pueden existir de verdad: se avisa y se guarda igual.
       v_avisos := v_avisos || jsonb_build_array(jsonb_build_object('fila', (v_f ->> 'fila')::int,
         'mensaje', 'ya hay un movimiento igual de ese día sin número de operación: se guarda igual, pero revísalo'));
     end if;

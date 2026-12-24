@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
 import { Icono } from "@/components/icono";
-import { estado } from "./datos";
+import { FormAccion } from "@/components/form-accion";
+import { guardarImpresionHoja } from "./acciones";
+import { estado, imprimeHoja } from "./datos";
 
 export const metadata = { title: "Configuración" };
 
@@ -21,8 +23,9 @@ export default function Page() {
 async function Lista() {
   const { rol } = await exigirRol(...LECTURA);
   const edita = escribe(rol);
+  const [hoja, lista] = await Promise.all([imprimeHoja(), estado()]);
   // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas.
-  const items = (await estado()).map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
+  const items = lista.map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
   const hechos = items.filter((i) => i.ok && !i.aviso).length;
   const completo = items.every((i) => i.ok);
   const avisos = items.filter((i) => i.ok && i.aviso);
@@ -61,6 +64,16 @@ async function Lista() {
       <p><Link href="/configuracion/feriados" className="cfg-rev">Feriados: cuando el banco no atiende</Link></p>
       <h2 className="sec">Cuentas por cobrar y por pagar</h2>
       <p><Link href="/configuracion/deudas" className="cfg-rev">Cuentas de deudas y sus cobros y pagos</Link></p>
+      <h2 className="sec">Activos fijos</h2>
+      <p className="hint">La vida útil de cada categoría se define aquí: la confirma la contadora. Los terrenos no se deprecian.</p>
+      <p><Link href="/configuracion/activos" className="cfg-rev">Categorías y vida útil de los activos</Link></p>
+      <h2 className="sec">Impresión</h2>
+      <p className="hint">Al cobrar se imprime siempre el recibo. La hoja de ruta va aparte, sobre su formulario.</p>
+      {edita ? (
+        <FormAccion accion={guardarImpresionHoja} boton="Guardar impresión" secundario>
+          <div className="field cfg-confirma"><label><input key={String(hoja)} type="checkbox" name="hoja" value="si" defaultChecked={hoja} /> Imprimir la hoja de ruta</label></div>
+        </FormAccion>
+      ) : <p>La hoja de ruta {hoja ? "se imprime" : "no se imprime"}.</p>}
       <h2 className="sec">Consulta</h2>
       <p><Link href="/configuracion/bitacora">Bitácora: quién cambió qué, cuándo y por qué</Link></p>
     </section>

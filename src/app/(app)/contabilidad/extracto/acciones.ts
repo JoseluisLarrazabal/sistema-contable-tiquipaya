@@ -48,8 +48,8 @@ async function cargar(f: FormData, rpc: Rpc, aplicar: boolean): Promise<{ resume
   if (r.errores.length) throw new ConDetalle(`La base encontró ${r.errores.length} errores. No se guardó nada.`, mostrar(r.errores.map(linea), r.errores.length));
   return {
     resumen: aplicar
-      ? `Guardados ${r.guardadas} movimientos en ${r.caja}${r.ya_estaban ? `, y ${r.ya_estaban} ya estaban: no se repitieron` : ""}.`
-      : `${lectura.filas.length} movimientos leídos en ${r.caja}.${r.ya_estaban ? ` ${r.ya_estaban} ya estaban y no se repetirán.` : ""} Todavía no se guardó nada.`,
+      ? `Movimientos guardados en ${r.caja}: ${r.guardadas}.${r.ya_estaban ? ` Ya estaban y no se repitieron: ${r.ya_estaban}.` : ""}`
+      : `Movimientos leídos para ${r.caja}: ${lectura.filas.length}.${r.ya_estaban ? ` Ya estaban y no se repetirán: ${r.ya_estaban}.` : ""} Todavía no se guardó nada.`,
     lineas: r.avisos.map(linea),
   };
 }

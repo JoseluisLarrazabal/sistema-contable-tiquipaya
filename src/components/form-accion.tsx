@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import type { Estado } from "@/lib/accion";
@@ -38,6 +38,16 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
   const [navegando, setNavegando] = useState(false); // tras guardar con destino el botón sigue bloqueado hasta que la página cambie
   const ir = useRouter();
   const [version, setVersion] = useState(0); // remontar los campos los vacía tras guardar
+  // Next oculta la página en vez de desmontarla: al volver, el formulario ya enviado debe estar vacío y con el botón libre.
+  // Solo tras un guardado que navega; un borrador sin enviar se conserva.
+  const enviado = useRef(false);
+  useLayoutEffect(() => () => {
+    if (!enviado.current) return;
+    enviado.current = false;
+    setNavegando(false);
+    setEstado({});
+    setVersion((v) => v + 1);
+  }, []);
   const idErr = useId();
   const formEl = useRef<HTMLFormElement>(null);
   const err = useRef<HTMLParagraphElement>(null);
@@ -70,7 +80,7 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
           setEstado(r);
           if (r.ok) alGuardar?.();
           formEl.current?.dispatchEvent(new CustomEvent(ACCION_TERMINADA, { detail: r })); // los campos hijos pueden releer lo que dependía de la base
-          if (r.ir) { setNavegando(true); ir.push(r.ir); return; }
+          if (r.ir) { enviado.current = true; setNavegando(true); ir.push(r.ir); return; }
           if (r.ok) setVersion((v) => v + 1);
           if (aviso && r.ok) window.dispatchEvent(new CustomEvent(AVISO_PAGINA, { detail: { texto: r.ok, aviso: !!(r.alerta || r.detalle?.length) } }));
         });

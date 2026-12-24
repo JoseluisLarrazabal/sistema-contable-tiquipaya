@@ -39,6 +39,12 @@ Talón (texto girado 90° en sentido antihorario; se lee de abajo hacia arriba; 
 | Día | 03 | 341 | 228–238 | 8 |
 | Hora | 14:14 | 352 | 88–109 | 7 |
 
+Desde AUX-08 la hoja se imprime aparte del recibo, con su propio botón, y se puede apagar en Configuración.
+
+## 1.b Recibo del cobro: recibo completo
+
+Un solo RECIBO-COBRO por cobro de ventanilla (hojas, semanas atrasadas, nivelación y frecuencias), con la cabecera del recibo de ahorro y una tabla que crece con las líneas. Detalle en [`plan-recibo-unico.md`](plan-recibo-unico.md).
+
 ## 2. Recibo de ahorro (serie AH): recibo completo
 
 Se imprime todo: logo del Sindicato arriba a la izquierda, título «RECIBO-COBRO» al centro, recuadro «RECIBO N°» a la derecha. Carta, mitad superior (≈ 0–220 pt).

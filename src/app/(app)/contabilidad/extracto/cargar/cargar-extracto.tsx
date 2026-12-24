@@ -33,7 +33,7 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
   const err = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (estado.error) err.current?.focus(); }, [estado]);
 
-  const contenido = modo === "archivo" ? textoArchivo : aCsvCrudo(filas.map(celdas));
+  const contenido = modo === "archivo" ? textoArchivo : filas.some((f) => celdas(f).some((v) => v.trim())) ? aCsvCrudo(filas.map(celdas)) : "";
   const vista = useMemo(() => {
     if (!contenido.trim()) return { leido: null, motivo: "" };
     try { return { leido: leerExtracto(contenido), motivo: "" }; }
@@ -95,53 +95,57 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
           </select>
         </div>
 
-        <fieldset className="field">
+        <fieldset className="eg-ben">
           <legend>Cómo lo traes</legend>
+          <div className="eg-modo">
           <label><input type="radio" name={`${id}m`} checked={modo === "archivo"} disabled={pendiente} onChange={() => { setModo("archivo"); cambio(); }} /><span>Archivo CSV del banco</span></label>
           <label><input type="radio" name={`${id}m`} checked={modo === "mano"} disabled={pendiente} onChange={() => { setModo("mano"); cambio(); }} /><span>Escribirlo a mano</span></label>
+          </div>
         </fieldset>
 
-        {modo === "archivo" ? (
+        {modo === "archivo" && (
           <div className="field">
             <label htmlFor={`${id}f`}>Archivo CSV</label>
-            <input ref={entrada} id={`${id}f`} type="file" accept=".csv,text/csv" className="input" disabled={pendiente} onChange={(e) => void leerArchivo(e.target.files?.[0] ?? null)} />
+            <input ref={entrada} id={`${id}f`} type="file" accept=".csv,text/csv" className="input" aria-describedby={`${id}a`} disabled={pendiente} onChange={(e) => void leerArchivo(e.target.files?.[0] ?? null)} />
             <span id={`${id}a`} className="hint">
               En Excel: Guardar como → CSV UTF-8. Hasta {MAX_BYTES / 1024} KB y {MAX_FILAS} movimientos.
               Columnas: <span className="mono">fecha;descripcion;numero_operacion;importe;saldo</span>.{" "}
               <Link href="/contabilidad/extracto/cargar/plantilla">Bajar la plantilla</Link> con movimientos de ejemplo.
             </span>
           </div>
-        ) : (
-          <div className="field">
-            <span className="hint">Renglón por movimiento. El importe va con signo: lo que entra en positivo, lo que sale en negativo. El saldo es el que dice el banco.</span>
-            <div className="recent" tabIndex={0} role="region" aria-label="Movimientos escritos a mano">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col">Nº operación</th>
-                    <th scope="col" className="num">Importe</th><th scope="col" className="num">Saldo</th><th scope="col"><span className="sr">Quitar</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filas.map((f, i) => (
-                    <tr key={i}>
-                      <td><input type="date" className="input" aria-label={`Fecha del renglón ${i + 1}`} value={f.fecha} disabled={pendiente} onChange={(e) => cambiarFila(i, "fecha", e.target.value)} /></td>
-                      <td><input type="text" className="input" aria-label={`Descripción del renglón ${i + 1}`} value={f.descripcion} maxLength={200} disabled={pendiente} onChange={(e) => cambiarFila(i, "descripcion", e.target.value)} /></td>
-                      <td><input type="text" className="input" aria-label={`Número de operación del renglón ${i + 1}`} value={f.numero} maxLength={60} disabled={pendiente} onChange={(e) => cambiarFila(i, "numero", e.target.value)} /></td>
-                      <td><input type="text" inputMode="decimal" className="input num" aria-label={`Importe del renglón ${i + 1}`} value={f.importe} disabled={pendiente} onChange={(e) => cambiarFila(i, "importe", e.target.value)} /></td>
-                      <td><input type="text" inputMode="decimal" className="input num" aria-label={`Saldo del renglón ${i + 1}`} value={f.saldo} disabled={pendiente} onChange={(e) => cambiarFila(i, "saldo", e.target.value)} /></td>
-                      <td>{filas.length > 1 && <button type="button" className="enlace enlace-peligro" aria-label={`Quitar el renglón ${i + 1}`} disabled={pendiente} onClick={() => { setFilas(filas.filter((_, j) => j !== i)); cambio(); }}>Quitar</button>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <button type="button" className="btn" disabled={pendiente || filas.length >= MAX_FILAS} onClick={() => { setFilas([...filas, { ...VACIA }]); cambio(); }}>
-              Agregar renglón
-            </button>
-          </div>
         )}
       </div>
+
+      {modo === "mano" && (
+        <div className="field ext-mano">
+          <span className="hint">Un renglón por movimiento. El importe va con signo: lo que entra en positivo, lo que sale en negativo. El saldo es el que dice el banco.</span>
+          <div className="recent" tabIndex={0} role="region" aria-label="Movimientos escritos a mano">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col">Nº operación</th>
+                  <th scope="col" className="num">Importe</th><th scope="col" className="num">Saldo</th><th scope="col"><span className="sr">Quitar</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map((f, i) => (
+                  <tr key={i}>
+                    <td><input type="date" className="input" aria-label={`Fecha del renglón ${i + 1}`} value={f.fecha} disabled={pendiente} onChange={(e) => cambiarFila(i, "fecha", e.target.value)} /></td>
+                    <td><input type="text" className="input" aria-label={`Descripción del renglón ${i + 1}`} value={f.descripcion} maxLength={200} disabled={pendiente} onChange={(e) => cambiarFila(i, "descripcion", e.target.value)} /></td>
+                    <td><input type="text" className="input" aria-label={`Número de operación del renglón ${i + 1}`} value={f.numero} maxLength={60} disabled={pendiente} onChange={(e) => cambiarFila(i, "numero", e.target.value)} /></td>
+                    <td><input type="text" inputMode="decimal" className="input num" aria-label={`Importe del renglón ${i + 1}`} value={f.importe} disabled={pendiente} onChange={(e) => cambiarFila(i, "importe", e.target.value)} /></td>
+                    <td><input type="text" inputMode="decimal" className="input num" aria-label={`Saldo del renglón ${i + 1}`} value={f.saldo} disabled={pendiente} onChange={(e) => cambiarFila(i, "saldo", e.target.value)} /></td>
+                    <td>{filas.length > 1 && <button type="button" className="enlace enlace-peligro" aria-label={`Quitar el renglón ${i + 1}`} disabled={pendiente} onClick={() => { setFilas(filas.filter((_, j) => j !== i)); cambio(); }}>Quitar</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" className="btn" disabled={pendiente || filas.length >= MAX_FILAS} onClick={() => { setFilas([...filas, { ...VACIA }]); cambio(); }}>
+            Agregar renglón
+          </button>
+        </div>
+      )}
 
       {vista.motivo && <p className="err" role="alert"><Icono nombre="circle-alert" />{vista.motivo}</p>}
       {!!forma.length && (
