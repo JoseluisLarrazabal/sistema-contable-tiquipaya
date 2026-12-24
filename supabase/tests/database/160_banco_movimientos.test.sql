@@ -110,7 +110,7 @@ select is(pg_temp.eg('e8', 'ING', 20, 'sin respaldo'), 'ok', 'desde la caja sigu
 reset role;
 select pg_temp.como('ADM');
 set local role authenticated;
-select matches(pg_temp.eg('e9', 'BCO', 10), '^42501: Los egresos por banco los registra Contabilidad', 'ADM no paga por banco');
+select matches(pg_temp.eg('e9', 'BCO', 10), '^P0001: Los egresos por banco los registra Contabilidad', 'ADM no paga por banco');
 select is(pg_temp.eg('e10', 'ING', 10), 'ok', 'y sí por caja');
 
 -- ============================================================ comisión e interés
@@ -176,6 +176,11 @@ reset role;
 select is((select fecha from app.operacion where revierte_a = pg_temp.v('f1')), '2027-06-10'::date, 'con la fecha del movimiento');
 set local role authenticated;
 select is(pg_temp.mov('f4', 'INTER', 2, '{"fecha":"2027-06-10"}'), 'ok', 'y se registra de nuevo, ya corregido');
+-- Un movimiento posterior depende de este: se corrige en otro orden, y el mensaje lo dice.
+select is(pg_temp.mov('n1', 'INTER', 7, '{"fecha":"2027-06-05"}', 'BAH') || pg_temp.mov('n2', 'COMIS', 7, '{"fecha":"2027-06-06"}', 'BAH'), 'okok', 'un interés y una comisión que lo gasta');
+select is(pg_temp.err(format('select public.anular_recibos(array[%L]::uuid[], %L)', pg_temp.v('n1'), 'Importe equivocado')),
+  'P0001: Sin este movimiento, la cuenta queda en negativo el 06/06/2027. Registra primero el movimiento correcto o el que falta, y después anula este.', 'anular el interés solo deja en negativo el día de la comisión');
+select is(pg_temp.err(format('select public.anular_recibos(array[%L, %L]::uuid[], %L)', pg_temp.v('n1'), pg_temp.v('n2'), 'Importe equivocado')), 'ok', 'los dos juntos sí');
 reset role;
 alter table app.precierre disable trigger user;
 delete from app.precierre where clave = 'pre-1';
@@ -230,7 +235,7 @@ select is((select public.imprimir_recibos(array[pg_temp.v('a5')]) -> 0 ->> 'paga
 reset role;
 select pg_temp.como('FIS');
 set local role authenticated;
-select is((select count(*)::int from public.v_banco_movimientos), 11, 'fiscalización lee: e1, m1, m3, m4, a2, a5, a6, f1, f4, p1 y s2');
+select is((select count(*)::int from public.v_banco_movimientos), 13, 'fiscalización lee: e1, m1, m3, m4, a2, a5, a6, f1, f4, n1, n2, p1 y s2');
 reset role;
 select pg_temp.como('AUX');
 set local role authenticated;
@@ -239,6 +244,16 @@ reset role;
 select pg_temp.como('CON-B');
 set local role authenticated;
 select is((select count(*)::int from public.v_banco_movimientos), 0, 'otra organización tampoco');
+
+-- Con el día de hoy cerrado, lo del banco se sigue corrigiendo y lo de la caja no: la ventana «Anular» y la base coinciden.
+reset role;
+insert into app.precierre (org_id, fecha, clave) values ('aaaaaaaa-0000-0000-0000-000000000001', '2027-06-16', 'pre-2');
+select pg_temp.como('CON');
+set local role authenticated;
+select is((select anulable from public.recibos_anulables(pg_temp.v('f4'))), true, 'la ventana deja anular el movimiento del banco');
+select matches((select motivo_no from public.recibos_anulables(pg_temp.v('e8'))), 'precierre|cerrado', 'y no un egreso de la caja');
+select is(pg_temp.err(format('select public.anular_recibos(array[%L]::uuid[], %L)', pg_temp.v('f4'), 'Importe equivocado')), 'ok', 'y la base lo anula');
+reset role;
 
 select * from finish();
 rollback;

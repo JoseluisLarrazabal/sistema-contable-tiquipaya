@@ -61,6 +61,21 @@ select pg_temp.parchar('public.anular_recibos(uuid[],text)', 'v_new := app.anula
   'v_new := app.anular_operacion(v_id, coalesce((select o.fecha from app.operacion o join app.periodo p on p.org_id = o.org_id and o.fecha between p.fecha_inicio and p.fecha_fin
       where o.org_id = v_org and o.id = v_id and o.idempotency_key like ''banco:%'' and p.estado = ''abierto''), v_hoy), v_motivo, false);');
 
+-- La ventana «Anular» dice lo mismo que la base: el día cerrado no frena un movimiento del banco.
+select pg_temp.parchar('public.recibos_anulables(uuid,uuid)', 'and v_rechazo is null and', 'and (v_rechazo is null or x.del_banco) and');
+select pg_temp.parchar('public.recibos_anulables(uuid,uuid)', 'when v_rechazo is not null then v_rechazo', 'when v_rechazo is not null and not x.del_banco then v_rechazo');
+select pg_temp.parchar('public.recibos_anulables(uuid,uuid)', 'and s.operacion_id = o.id)) as sin_asiento) x',
+  'and s.operacion_id = o.id)) as sin_asiento,
+                             coalesce(o.idempotency_key like ''banco:%'', false) as del_banco) x');
+
+-- Anular un movimiento del banco en su fecha puede dejar en negativo un día intermedio: el mensaje dice cómo seguir.
+select pg_temp.parchar('app.operacion_saldo()', '      raise exception ''saldo insuficiente',
+  '      if new.revierte_a is not null and new.fecha < app.hoy(new.org_id) and exists (select 1 from app.caja k where k.org_id = new.org_id and k.id = v_caja and k.tipo = ''banco'') then
+        raise exception ''Sin este movimiento, la cuenta queda en negativo el %. Registra primero el movimiento correcto o el que falta, y después anula este.'',
+          to_char(v_dia, ''DD/MM/YYYY'') using errcode = ''P0001'';
+      end if;
+      raise exception ''saldo insuficiente');
+
 -- El día que se cierra es el de las cajas: lo que movió un banco sin una caja enfrente no abre un día por cerrar.
 select pg_temp.parchar('app.fechas_precierre(uuid)', 'where o.org_id = p_org and o.origen is distinct from ''cierre_pase'') as ultima',
   'join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
@@ -81,7 +96,7 @@ select pg_temp.parchar('public.registrar_egreso(text,jsonb,boolean)', '  if v_ti
       raise exception ''El banco de ahorros guarda dinero de los socios: no paga egresos. Su comisión se registra en Movimientos del banco.'' using errcode = ''P0001'';
     end if;
     if v_rol <> ''CON'' then
-      raise exception ''Los egresos por banco los registra Contabilidad.'' using errcode = ''42501'';
+      raise exception ''Los egresos por banco los registra Contabilidad.'' using errcode = ''P0001'';
     end if;
     if v_resp !~ ''[0-9]'' then
       raise exception ''Escribe en el respaldo el número del cheque o de la transferencia.'' using errcode = ''P0001'';
