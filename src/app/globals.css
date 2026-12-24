@@ -692,6 +692,14 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .rep-resumen .rep-total th, .rep-resumen .rep-total td { border-top: 2px solid var(--color-ink); border-bottom: 2px solid var(--color-ink); background: var(--color-accent-weak); }
 .rep-pie { margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--color-rule); font-size: 12px; color: var(--color-ink-mute); }
 @media (max-width: 760px) { .rep-atajos { margin-left: 0; width: 100%; } .rep-hoja { padding: 12px; } .rep-cab { flex-direction: column; } .rep-tabs a { padding: 4px 10px; } }
+/* Informe a las bases: rubro con su subtotal y sus cuentas debajo, con sangría. */
+.inf-rubro th, .inf-rubro td { font-weight: 700; color: var(--color-ink); font-size: 14px; border-bottom: 1px solid var(--color-rule); }
+.inf-cuenta > :first-child { padding-left: 24px; }
+.inf-cuenta th, .inf-cuenta td { font-size: 14px; color: var(--color-ink); border-bottom: 1px solid var(--color-rule); }
+.inf-par { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 24px; align-items: start; }
+.inf-otra { margin-top: 16px; }
+.inf-otra .rep-grupo th { padding-top: 4px; }
+.inf-otra caption { text-align: left; font-weight: 700; padding: 4px 8px; }
 @page rep-v { size: letter portrait; margin: 14mm 12mm 16mm; }
 @page rep-h { size: letter landscape; margin: 12mm 10mm 14mm; }
 .rep-v { page: rep-v; }
@@ -711,7 +719,15 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .rep-tbl tfoot { display: table-row-group; } /* el total va una sola vez, al final, no en cada hoja */
   .rep-mov td.cut { min-width: 22ch; }
   .rep-tbl tr, .rep-resumen { break-inside: avoid; }
-  .rep-grupo, .rep-conc { break-after: avoid; }
+  .rep-grupo, .rep-conc, .inf-rubro { break-after: avoid; }
+  .inf-otra { margin-top: 8pt; }
+  .inf-par { grid-template-columns: 1fr 1fr; gap: 0 14pt; }
+  /* El resumen se presenta en una sola hoja. */
+  .inf-resumen .rep-tbl, .inf-resumen .rep-tbl :is(th, td) { font-size: 8pt; }
+  .inf-resumen .rep-tbl :is(th, td) { padding-block: 1pt; }
+  .inf-resumen .rep-tbl :is(.rep-total, .rep-sub, .rep-grupo) > * { font-size: 9pt; }
+  .inf-resumen .inf-par .rep-tbl :is(th, td) { padding-inline: 2pt; font-size: 7.5pt; }
+  .inf-rubro th, .inf-rubro td, .inf-cuenta th, .inf-cuenta td { font-size: inherit; }
   .rep-conc th, .rep-conc td, .rep-sub th, .rep-sub td, .rep-resumen .rep-total th, .rep-resumen .rep-total td { background: none; }
   .rep-sub th, .rep-sub td { border-color: #000; border-top-width: 1pt; border-bottom-width: 1pt; }
   .rep-sub > :first-child { border-left-width: 1pt; }

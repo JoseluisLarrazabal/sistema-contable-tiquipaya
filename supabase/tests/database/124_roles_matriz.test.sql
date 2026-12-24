@@ -44,7 +44,7 @@ insert into catalogo values
   ('cambio', 'ADM CON', 'guardar_impresion_hoja'),
   ('cambio', 'ADM CON', 'registrar_contingencia vincular_correccion'),
   ('consulta', 'ADM CON', 'contingencia_vehiculo contingencia_precios'),
-  ('consulta', 'ADM CON VEN FIS', 'contingencias correcciones'),
+  ('consulta', 'ADM CON VEN FIS', 'contingencias correcciones informe_bases'),
   ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
   ('cambio', 'ADM CON SEC', 'registrar_devolucion_ahorro'),
   ('cambio', 'ADM CON', 'guardar_campana_ahorro'),
