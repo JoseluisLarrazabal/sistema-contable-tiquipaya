@@ -27,7 +27,8 @@ Actualizado el 24-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 - **Hecho en `feat/estados-complementarios`**, encima de la de ajustes: EF-03, EF-04 y EF-05, flujo de efectivo, cambios en el patrimonio y notas. Cómo quedó y qué debe revisar QUIVO: [`plan-estados-financieros.md`](plan-estados-financieros.md). Migración `20270201600000`, prueba 165.
 - **Número con año en los impresos** (`feat/numero-impreso`, sobre estados): hecho; falta su revisión de código.
 - **Informe contable (DOC-01):** corregida la copia, [`entrega/informe-logica-contable.md`](entrega/informe-logica-contable.md). **Falta el documento compartido y la guía publicada:** la cuenta de Claude conectada el 24-dic no los puede abrir. Se actualizan entrando con la cuenta que los creó. La guía se cambia junto con el sistema de práctica, para que muestre lo mismo.
-- Migración libre: `20270201800000`, prueba 166.
+- **Respuestas de la contadora del 24-dic** (`feat/respuestas-contadora`, sobre número impreso): egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Reemplaza los PR #93, #95 y #96; el #94 repite REP-09.
+- Migración libre: `20270201900000`, prueba 167.
 - Al juntar `feat/informe-bases` (#91) con esta rama hay que correr todas las pruebas de base: el informe a las bases busca glosas por su comienzo.
 
 Esperan permiso del CTO: unir #89 y #91 sin las pruebas de GitHub (detenidas por facturación), y aplicar las migraciones pendientes en producción.
@@ -117,7 +118,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 |---|---|---|---|
 | Ajustes de cierre que usa el sindicato (SIS-167) | Contadora, por Anett | 23-dic | El ajuste por inflación y el de UFV, apagados |
 | **Dudas que quedan del 22-dic** (SIS-175): camioneta por semana o por mes, precios de años pasados, plazo de la volqueta, caja del delegado y de la secretaria, feriados, plan de pagos | Contadora, por Anett | 23-dic | Camioneta sin precio: no se le cobra. Una gestión sin precio cargado no se puede nivelar |
-| **Dudas de sus correcciones del 23-dic** (SIS-190): ahorro en el Balance, plan de pagos, fondo de los egresos, «fondo auxiliar», ingreso a medio año | Contadora, por Anett | 24-dic | El ahorro sigue como pasivo y las cinco tareas marcadas en `linear.md` no empiezan |
+| Tres dudas de sus correcciones (SIS-190) y el documento V3 del Libro Diario (SIS-215). Lo demás se respondió el 24-dic: [`fuentes/respuestas-contadora-2026-12-24.md`](fuentes/respuestas-contadora-2026-12-24.md) | Contadora, por Anett | 26-dic | Materiales a Administración, reparto 57/18/3/6/6 y formato V2 del CEO |
 | DEC-25, 28, 04 y 17 | Contadora, por Anett | 23-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
 | Impresora de rollo de 8 cm (la de hojas es una Epson L3310) | Contadora, por Anett (SIS-175) | 23-dic | Los recibos salen en hoja |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |

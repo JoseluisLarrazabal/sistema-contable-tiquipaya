@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Icono } from "@/components/icono";
+import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { aplicadoUsd, bsParaSaldar, cajaSirve, desvioDeTasa, firmaPago, PAGO_VACIO, tasaMillonesimas, textoMonto, TIPOS, validarPago } from "@/lib/obligaciones-entrada";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
+import { hoyContable } from "../../ahorros/datos";
 import { consultarPago, registrarPago } from "../acciones";
 import { monto, simbolo } from "../comun";
 import type { Catalogos, Ficha, Moneda } from "../datos";
@@ -32,7 +34,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
     validar: (e, reintento) => {
       const m = monedaDe(e.caja);
       if (!reintento && faltaTasaDe(m)) return { ok: false, campo: "caja", error: "Falta la tasa de cambio de hoy." };
-      const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m });
+      const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m, hoy: [catalogos.hoy, hoyContable()].sort()[1] });
       if (v.ok && !reintento && desvioDe(e) && e.confirmada !== firmaPago(e)) return { ok: false, campo: "confirmar", error: "Confirma la tasa usada antes de registrar." };
       return v;
     },
@@ -51,6 +53,8 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   const retiene = ficha.tipo === "pagar" && ficha.moneda === "BOB"; // la base lo vuelve a exigir
   const retenido = retiene ? (parsearMonto(f.ret_importe) ?? 0) : 0;
   const aplicado = retenido > 0 && importe !== null ? importe + retenido : conTasa && importe !== null && importe > 0 && tasa !== null ? aplicadoUsd(importe, tasa, saldo) : null;
+  const baja = aplicado ?? (conTasa ? null : importe); // lo que baja la deuda, en su moneda
+  const unaFecha = ficha.cuotas.length === 1; // la base lo vuelve a exigir
   const faltaTasa = faltaTasaDe(monedaCaja);
   const desvio = envio.falla?.campo === "confirmar" ? desvioDe(f) : null;
   // Lo recién registrado pudo anularse desde la lista de movimientos.
@@ -59,7 +63,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   function saldarTodo() {
     if (conTasa && tasa === null) return setSinTasaUsada("Escribe primero la tasa usada.");
     setSinTasaUsada("");
-    poner({ importe: textoMonto(conTasa ? bsParaSaldar(saldo, tasa!) : Math.max(0, saldo - retenido)) });
+    poner({ nueva_fecha: "", importe: textoMonto(conTasa ? bsParaSaldar(saldo, tasa!) : Math.max(0, saldo - retenido)) });
   }
 
   // Sin permiso o sin saldo no se ofrece, pero un envío sin respuesta o recién registrado se sigue mostrando.
@@ -111,6 +115,14 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
                   : `Baja la deuda ${monto(aplicado / 100, ficha.moneda)}${aplicado === saldo ? ": queda saldada." : `; quedan ${monto((saldo - aplicado) / 100, ficha.moneda)}.`}`}
               </span>
             </div>
+            {(f.nueva_fecha || (unaFecha && baja !== null && baja > 0 && baja < saldo)) && (
+              <div className="field">
+                <label htmlFor={id("nueva_fecha")}>Nueva fecha del saldo (opcional)</label>
+                <input id={id("nueva_fecha")} type="date" className="input" value={f.nueva_fecha} readOnly={!editable} aria-invalid={invalido("nueva_fecha")}
+                  aria-describedby={desc("nueva_fecha", id("nueva-h"))} onChange={(e) => poner({ nueva_fecha: e.target.value })} />
+                <span id={id("nueva-h")} className="hint">{ficha.vence ? `Si la dejas vacía, sigue la del ${formatearFecha(ficha.vence)}.` : "Hoy la deuda no tiene fecha."}</span>
+              </div>
+            )}
           </div>
           {editable && monedaCaja && <p><button type="button" className="btn" onClick={saldarTodo}>Saldar todo</button></p>}
           <p className="err" role="alert">{sinTasaUsada}</p>

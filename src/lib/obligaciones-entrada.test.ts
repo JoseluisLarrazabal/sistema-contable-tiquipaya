@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aplicadoUsd, bsParaSaldar, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaMillonesimas, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
+import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const D = "22222222-2222-4222-8222-222222222222";
@@ -95,7 +95,7 @@ test("cobro en Bs de una deuda en dólares: reproduce la regla de saldar", () =>
 });
 
 const pago = { ...PAGO_VACIO, obligacion: D, caja: "ING", importe: "350" };
-const ctx: ContextoPago = { tipo: "cobrar", moneda: "USD", saldo: 10000, monedaCaja: "BOB" };
+const ctx: ContextoPago = { tipo: "cobrar", moneda: "USD", saldo: 10000, monedaCaja: "BOB", hoy: "2026-12-24" };
 
 test("pago: la tasa usada solo al cobrar en Bs una deuda en dólares, y nunca tc", () => {
   const v = validarPago({ ...pago, tc_real: "7" }, ctx);
@@ -121,7 +121,7 @@ test("pago: caja, importe y combinación de monedas", () => {
 });
 
 test("devolver una garantía reteniendo una parte", () => {
-  const g: ContextoPago = { tipo: "pagar", moneda: "BOB", saldo: 100000, monedaCaja: "BOB" };
+  const g: ContextoPago = { tipo: "pagar", moneda: "BOB", saldo: 100000, monedaCaja: "BOB", hoy: "2026-12-24" };
   const e = { ...pago, importe: "800", ret_importe: "200", ret_cuenta: "4310101", ret_fondo: "FON-BC", ret_motivo: " Vidrio  roto " };
   const v = validarPago(e, g);
   assert.ok(v.ok);
@@ -216,4 +216,23 @@ test("pasar una deuda a otra cuenta o persona", () => {
   assert.equal(campoDe({ persona: "x" }), "persona");
   assert.equal(campoDe({ motivo: "" }), "motivo");
   assert.equal(campoDe({ respaldo: " " }), "respaldo");
+});
+
+test("nueva fecha del saldo: válida y desde hoy", () => {
+  const c: ContextoPago = { ...ctx, moneda: "BOB", saldo: 100000 };
+  const r = validarPago({ ...pago, nueva_fecha: "2027-01-15" }, c);
+  assert.ok(r.ok && r.datos.nueva_fecha === "2027-01-15");
+  const sin = validarPago(pago, c);
+  assert.ok(sin.ok && !("nueva_fecha" in sin.datos));
+  for (const nueva_fecha of ["2026-12-23", "2027-02-30", "mañana"]) {
+    const m = validarPago({ ...pago, nueva_fecha }, c);
+    assert.ok(!m.ok && m.campo === "nueva_fecha");
+  }
+  const salda = validarPago({ ...pago, nueva_fecha: "2027-01-15" }, { ...c, saldo: 35000 });
+  assert.ok(!salda.ok && salda.campo === "nueva_fecha", "si la deuda queda saldada no hay fecha que poner");
+});
+
+test("plan de pagos: deuda por cobrar contra un ingreso, sin efectivo", () => {
+  assert.equal(tipoDe("plan", ""), "cobrar");
+  assert.deepEqual([CASOS.plan.efectivo, CASOS.plan.clases], [false, ["ingreso"]]);
 });

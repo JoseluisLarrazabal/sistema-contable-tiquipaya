@@ -43,7 +43,7 @@ Por eso el ajuste no se prohíbe, se completa: la contadora elige la cuenta y el
 
 ## Lo que choca y hay que resolver
 
-1. **Firma del arqueo.** El 22-dic: «supervisor de arqueo, solo el delegado». El 23-dic: el delegado no hace nada. Si no hace nada, falta decir quién firma como supervisor. Va en DEC-43. Mientras tanto queda la línea de firma, sin nombre de cargo fijo.
+1. **Firma del arqueo.** El 22-dic: «supervisor de arqueo, solo el delegado». El 23-dic: el delegado no hace nada. Si no hace nada, falta decir quién firma como supervisor. Va en DEC-43. Mientras tanto queda la línea de firma, sin nombre de cargo fijo. **Resuelto el 24-dic:** firma el delegado, en el papel ([respuestas](respuestas-contadora-2026-12-24.md)).
 2. **Traspasos entre fondos** (SIS-147): también se le avisan al delegado y los firma. Mismo asunto.
 3. **Diez columnas.** La tabla que pide no incluye Persona ni Dólares, que hoy están. Se conservan dentro de la fila: la persona bajo la cuenta, y los dólares con su tasa.
 4. **Ejemplos del Mayor y del Diario.** Muestran a la auxiliar recibiendo una garantía y pagando gastos. Son ilustrativos (lo dice la especificación): se mantiene que los alquileres y los egresos son de la contadora.

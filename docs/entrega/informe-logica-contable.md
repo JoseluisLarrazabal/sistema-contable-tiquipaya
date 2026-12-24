@@ -376,7 +376,7 @@ Límite: no detecta un importe mal escrito en el propio recibo, porque el error 
 ### Cierre del día
 
 1. **Precierre.** Se congela el saldo de las cajas. Desde ahí no entran cobros, egresos ni anulaciones con esa fecha.
-2. **Arqueo.** Se cuenta cada caja y se compara con el saldo congelado. Firman el responsable de la caja y el supervisor. Falta definir quién firma como supervisor, porque el delegado queda solo para ver.
+2. **Arqueo.** Se cuenta cada caja y se compara con el saldo congelado. Firman en papel el responsable de la caja (contadora o auxiliar) y el delegado como supervisor. Para firmar no usa el sistema.
 3. **Regularización.** Si hay faltante o sobrante, la contadora registra el ajuste con su motivo.
 4. **Cierre definitivo.** El efectivo de las cajas de ingresos pasa al banco con fecha del siguiente día hábil. La caja empieza en 0,00.
 

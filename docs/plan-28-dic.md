@@ -27,7 +27,8 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | BAN-06 y OPE-05 · **CEO** | **Hechas, sin unir.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
 | CXC-05, CC-02 | Terminados; falta unirlos | CTO: permiso o CI |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato | Anett |
-| COM-04, ARQ-08, ID-05, OPE-03, OPE-04, AHO-06 | Correcciones de la contadora | Anett |
+| COM-04, ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
+| OPE-04, CXC-06, CXC-08 | **Hechas, sin unir.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
 | QA-01 | Prueba de VAL-09 y tabla de trazabilidad | Equipo técnico |
 
 ### 2. Primera semana de uso (26 al 28)
@@ -37,7 +38,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | CAJ-02 · **CEO** | Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
 | OPE-06 · **CEO** | **Hecha, sin unir.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
 | CTB-13 e INV-03 · **CEO** | **Hechas, sin unir.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
-| AHO-07, CXC-06, CXC-08, KAR-09 | Mueven dinero: diseño con visto bueno antes de programar | Anett |
+| AHO-07, KAR-09 | Mueven dinero: diseño con visto bueno antes de programar | Anett |
 | CXC-03, CXC-04, CXP-03, SOC-01, SOC-02 | Cartera, vencimientos y ficha del socio | Anett |
 | COM-01 | Tickets de 80 mm: falta el modelo de impresora | Anett |
 | QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
@@ -181,9 +182,8 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 |---|---|---|
 | Facturación de GitHub | CTO | 24-dic |
 | Permiso para unir y para actualizar la base de producción | CTO | Cada vez |
-| Quién firma como supervisor del arqueo si el delegado solo mira (DEC-43) | CEO | 26-dic |
 | Precios, feriados de 2027, conceptos y sus cuentas (CFG-03, DEC-42) | Contadora, por Anett | 26-dic al mediodía |
-| Formato y numeración de los libros (DEC-43) | Contadora, por Anett | 26-dic |
+| Documento V3 del Libro Diario, citado por la contadora y que no llegó (DEC-43) | Anett | 26-dic |
 | Modelo de la impresora térmica y formulario preimpreso | Contadora, por Anett | 26-dic |
 | Talonario de contingencia impreso | Sindicato | 27-dic |
 

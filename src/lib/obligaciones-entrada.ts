@@ -16,12 +16,13 @@ export const TIPOS: Record<Tipo, { titulo: string; verbo: string; movimiento: st
 };
 export const ESTADOS: Record<string, string> = { pendiente: "Pendiente", parcial: "Parcial", vencida: "Vencida", pagada: "Pagada", anulada: "Anulada" };
 
-export type Caso = "entregado" | "recibido" | "reconocida" | "compra" | "anterior";
+export type Caso = "entregado" | "recibido" | "reconocida" | "plan" | "compra" | "anterior";
 // `clases`: qué cuentas sirven de contrapartida en los casos sin efectivo (plan, «Cómo nace una deuda»).
 export const CASOS: Record<Caso, { titulo: string; ayuda: string; tipo: Tipo | null; efectivo: boolean; clases: string[] }> = {
   entregado: { titulo: "Préstamo o anticipo entregado", ayuda: "Sale dinero de la caja. También el dinero que alguien lleva y debe rendir.", tipo: "cobrar", efectivo: true, clases: [] },
   recibido: { titulo: "Garantía o préstamo recibido", ayuda: "Entra dinero a la caja y queda por devolver: no es un ingreso.", tipo: "pagar", efectivo: true, clases: [] },
   reconocida: { titulo: "Deuda reconocida", ayuda: "Cuota, multa o alquiler que nos deben. No se mueve dinero.", tipo: "cobrar", efectivo: false, clases: ["ingreso"] },
+  plan: { titulo: "Plan de pagos (amortización)", ayuda: "Una multa u otro cobro que nos pagarán en cuotas. Las hojas y frecuencias atrasadas van en «Deudas de hojas», para no cobrarlas dos veces.", tipo: "cobrar", efectivo: false, clases: ["ingreso"] },
   compra: { titulo: "Compra o servicio a crédito", ayuda: "Lo recibimos y todavía no se pagó. No se mueve dinero.", tipo: "pagar", efectivo: false, clases: ["gasto", "activo"] },
   anterior: { titulo: "Deuda anterior al sistema", ayuda: "Ya existía antes: se carga solo lo que falta. No se mueve dinero.", tipo: null, efectivo: false, clases: ["patrimonio"] },
 };
@@ -201,12 +202,13 @@ export function desvioDeTasa(importe: number, usada: number, contable: number | 
 export const cajaSirve = (tipo: Tipo, deuda: Moneda, caja: Moneda) => caja === deuda || (tipo === "cobrar" && deuda === "USD" && caja === "BOB");
 
 export type EntradaPago = { obligacion: string; caja: string; importe: string; tc_real: string; a_nombre_de: string; glosa: string; confirmada: string;
-  ret_importe: string; ret_cuenta: string; ret_fondo: string; ret_motivo: string }; // lo que se retiene al devolver (garantías)
-export const PAGO_VACIO: EntradaPago = { obligacion: "", caja: "", importe: "", tc_real: "", a_nombre_de: "", glosa: "", confirmada: "", ret_importe: "", ret_cuenta: "", ret_fondo: "", ret_motivo: "" };
+  ret_importe: string; ret_cuenta: string; ret_fondo: string; ret_motivo: string; // lo que se retiene al devolver (garantías)
+  nueva_fecha: string }; // para el saldo de una deuda de una sola fecha
+export const PAGO_VACIO: EntradaPago = { obligacion: "", caja: "", importe: "", tc_real: "", a_nombre_de: "", glosa: "", confirmada: "", ret_importe: "", ret_cuenta: "", ret_fondo: "", ret_motivo: "", nueva_fecha: "" };
 // Lo confirmado es esto y no otra cosa: cambiar la caja, el importe o la tasa vuelve a preguntar.
 export const firmaPago = (e: EntradaPago) => `${e.caja}|${e.importe}|${e.tc_real}`;
 // Lo que la pantalla sabe y sirve para avisar antes; el servidor no lo recibe (lo comprueba la base).
-export type ContextoPago = { tipo: Tipo; moneda: Moneda; saldo: number; monedaCaja: Moneda | null };
+export type ContextoPago = { tipo: Tipo; moneda: Moneda; saldo: number; monedaCaja: Moneda | null; hoy: string };
 export type PagoValido = { ok: true; datos: Record<string, unknown>; importe: number; aplicado: number | null } | Invalido;
 
 export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
@@ -236,13 +238,17 @@ export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
     if (aplicado <= 0) return mal("importe", "El importe es demasiado pequeño para bajar la deuda.");
     if (aplicado > ctx.saldo) return mal("importe", retenido ? "Lo que se entrega más lo retenido supera el saldo." : "El importe supera el saldo de la deuda.");
   }
+  const nueva = s(e.nueva_fecha);
+  if (nueva && !fechaReal(nueva)) return mal("nueva_fecha", "Escribe una fecha válida.");
+  if (nueva && ctx && nueva < ctx.hoy) return mal("nueva_fecha", "La nueva fecha no puede ser anterior a hoy.");
+  if (nueva && ctx && aplicado === ctx.saldo) return mal("nueva_fecha", "Con este importe la deuda queda saldada: deja la nueva fecha vacía.");
   const nombre = texto(e.a_nombre_de, "a_nombre_de", "Nombre", 200);
   if (!nombre.ok) return nombre;
   const glosa = texto(e.glosa, "glosa", "Glosa", 500);
   if (!glosa.ok) return glosa;
   return {
     ok: true, importe: imp.c, aplicado,
-    datos: { obligacion_id: e.obligacion, caja, importe: aBs(imp.c), ...(tasa !== null ? { tc_real: tasa / 1_000_000 } : {}), ...(nombre.v ? { a_nombre_de: nombre.v } : {}), ...(glosa.v ? { glosa: glosa.v } : {}), ...(retencion ? { retencion } : {}) },
+    datos: { obligacion_id: e.obligacion, caja, importe: aBs(imp.c), ...(tasa !== null ? { tc_real: tasa / 1_000_000 } : {}), ...(nombre.v ? { a_nombre_de: nombre.v } : {}), ...(glosa.v ? { glosa: glosa.v } : {}), ...(retencion ? { retencion } : {}), ...(nueva ? { nueva_fecha: nueva } : {}) },
   };
 }
 

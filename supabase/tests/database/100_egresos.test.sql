@@ -301,16 +301,16 @@ select lives_ok(format($$select public.imprimir_recibos(array[%L::uuid])$$, pg_t
 
 -- ============================================================ fondo
 select pg_temp.eg('f1', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo del concepto'));
-select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo elegido', '{"fondo":"F2"}'));
 select pg_temp.eg('f3', pg_temp.d('CAJ', 'MATER', 3, 'Sin fondo'));
 select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f1') ->> 'operacion_id')::uuid), 'F1', 'el fondo del concepto, enviado por la pantalla');
-select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f2') ->> 'operacion_id')::uuid), 'F2', 'con fondo: el elegido');
+select matches(pg_temp.err($$select pg_temp.eg('f2', pg_temp.d('CAJ', 'LIMP', 3, 'Otro fondo', '{"fondo":"F2"}'))$$), '^P0001: el fondo del concepto LIMP cambió', 'otro fondo que el del concepto: se rechaza');
 select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f3') ->> 'operacion_id')::uuid), null, 'concepto sin fondo y sin elegir: sin fondo');
-select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'MATER', 3, 'Fondo malo', '{"fondo":"NOEXISTE"}'))$$), '^P0002: fondo no encontrado', 'fondo inexistente');
--- Concepto con fondo: la pantalla que no lo conocía envía null o no envía la clave; se rechaza para recargar, no se registra con un fondo que nadie vio.
-select matches(pg_temp.err($$select pg_temp.eg('f5', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo nulo', '{"fondo":null}'))$$), '^P0001: el concepto LIMP ahora tiene fondo: recarga los datos', 'fondo null con un concepto que tiene fondo: se rechaza');
-select matches(pg_temp.err($$select pg_temp.eg('f6', pg_temp.d('CAJ', 'LIMP', 3, 'Sin clave fondo') - 'fondo')$$), '^P0001: el concepto LIMP ahora tiene fondo', 'sin la clave fondo: también');
-select is((select count(*)::int from res where k in ('f5', 'f6')), 0, '... y no registra nada');
+select matches(pg_temp.err($$select pg_temp.eg('f4', pg_temp.d('CAJ', 'MATER', 3, 'Con fondo', '{"fondo":"F2"}'))$$), '^P0001: el fondo del concepto MATER cambió', 'un concepto sin fondo no admite que se le ponga uno');
+-- Concepto con fondo: la pantalla que no lo conocía envía null; se rechaza para recargar, no se registra con un fondo que nadie vio.
+select matches(pg_temp.err($$select pg_temp.eg('f5', pg_temp.d('CAJ', 'LIMP', 3, 'Fondo nulo', '{"fondo":null}'))$$), '^P0001: el fondo del concepto LIMP cambió: recarga los datos', 'fondo null con un concepto que tiene fondo: se rechaza');
+select pg_temp.eg('f6', pg_temp.d('CAJ', 'LIMP', 3, 'Sin clave fondo') - 'fondo');
+select is((select v.fondo from public.v_egresos v where v.operacion_id = (pg_temp.r('f6') ->> 'operacion_id')::uuid), 'F1', 'sin la clave fondo: el del concepto');
+select is((select count(*)::int from res where k in ('f2', 'f4', 'f5')), 0, '... y no registra nada');
 select lives_ok($$select pg_temp.eg('f7', pg_temp.d('CAJ', 'MATER', 3, 'Sin clave fondo') - 'fondo')$$, 'un concepto sin fondo acepta que falte la clave (clientes anteriores)');
 select throws_ok($$select public.registrar_egreso('f8', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":null}')$$, 'P0001', null, 'el rechazo es P0001');
 select is((select (e.detail) from (select pg_temp.hint($$select public.registrar_egreso('f9', '{"caja":"CAJ","concepto":"LIMP","importe":3,"beneficiario":"X","glosa":"g","respaldo":"r","fondo":null}')$$) as detail) e), 'recargar', '... con la pista «recargar» para que la pantalla relea los catálogos');

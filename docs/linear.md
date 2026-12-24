@@ -259,12 +259,12 @@ Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que A
 | ARQ-08 (SIS-193) | Saldo que baja a 0 en el arqueo | 25-dic | ninguna |
 | ID-05 (SIS-194) | Número de radiomóvil | 25-dic | `20270122100000` / 143 |
 | OPE-03 (SIS-195) * | «Fondo auxiliar» en Otros ingresos | 25-dic | ninguna |
-| OPE-04 (SIS-196) * | Egresos: el fondo sale del concepto | 26-dic | ninguna |
+| OPE-04 (SIS-196) | Egresos: el fondo sale del concepto. Integrada por el equipo técnico | 26-dic | `20270201800000` / 100 |
 | AHO-06 (SIS-197) | Ahorro habitual por socio | 26-dic | `20270122200000` / 144 |
 | CXC-07 (SIS-200) | Mayor por persona | 26-dic | `20270122500000` / 147 |
 | AHO-07 (SIS-198) * | Ahorro al banco automático; diseño antes de programar | 27-dic | `20270122300000` / 145 |
-| CXC-06 (SIS-199) * | Plan de pagos | 27-dic | `20270122400000` / 146 |
-| CXC-08 (SIS-201) | Cobro parcial con nueva fecha | 27-dic | `20270122600000` / 148 |
+| CXC-06 (SIS-199) | Plan de pagos. Integrada por el equipo técnico | 27-dic | prueba 166 |
+| CXC-08 (SIS-201) | Cobro parcial con nueva fecha. Integrada por el equipo técnico | 27-dic | `20270201800000` / 166 |
 | KAR-09 (SIS-202) * | Ingreso a medio año: tres ejemplos confirmados | 27-dic | `20270122700000` / 149 |
 | CAT-05 (SIS-204) | Las 14 líneas de su Excel, listas en `catalogos.csv` antes de la carga | 24-dic | ninguna |
 | REP-07 (SIS-205) | Filtro de asientos automáticos y manuales en el Libro Diario | 26-dic | `20270125200000` / 153 |
