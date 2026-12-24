@@ -95,7 +95,8 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `caja` | `ingresos` / `ahorro` × moneda, cuenta contable, responsable |
 | `cuenta_bancaria` | banco, número, moneda, cuenta contable |
 | `arqueo` + `arqueo_conteo` | caja, moneda, apertura, corte, esperado (calculado), contado, diferencia, responsable, supervisor (opcional, DEC-10), estado, versión |
-| `conciliacion_bancaria` + `extracto_mov` | cuenta, periodo, saldo extracto, partidas |
+| `extracto_envio` + `extracto_mov` | lo que dice el banco: carga (origen, huella) y movimientos con signo, número de operación y saldo; se anulan con motivo, no se borran |
+| `conciliacion_bancaria` | cuenta, periodo, saldo extracto, partidas (por construir) |
 | `activo_fijo` + `depreciacion` | (fase 3) |
 | `trabajador`, `parametro_normativo`, `planilla`… | (fase 3) |
 | `periodo` / `gestion` | estado `abierto`, `en_revision`, `cerrado` |

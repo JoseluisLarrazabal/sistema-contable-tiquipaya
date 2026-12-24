@@ -413,6 +413,7 @@ El registro diario, los libros y el cierre del día y del mes están construidos
 | Depreciación calculada por el sistema | Falta; se registra con asiento manual |
 | Planillas y sus asientos | Falta; el pago se registra como egreso |
 | Traspaso entre fondos | Falta definir su asiento |
+| Carga del extracto del banco, sin conciliar ni hacer asientos | Construido; se activa con la próxima actualización |
 | Conciliación con el extracto del banco | Falta |
 
 ### Cambios que pidió la contadora el 23 de diciembre

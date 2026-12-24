@@ -233,7 +233,7 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | CXC-03 (SIS-60) | Enlaces entre deuda, socio, vehículo y asiento | 28-dic | ninguna |
 | QA-09 (SIS-188) | Prueba automática con los asientos guía | 28-dic | ninguna / 131 |
 | ACT-01 (SIS-91) | Registro de activos fijos, sin depreciación ni asiento | 26-dic | `20270124200000` / 132 |
-| BAN-02 (SIS-75) | Movimientos del extracto bancario, sin conciliar | 26-dic | `20270116…` / 133 |
+| BAN-02 (SIS-75) | Movimientos del extracto bancario, sin conciliar | 26-dic, unida el 23 | `20270127100000` / 133 |
 | SOC-01 y SOC-02 (SIS-65, SIS-66) | Ficha económica del socio, un PR. Después de AHO-02 y CXC-03 | 26-dic | `20270117…` / 134 |
 | PLA-01 (SIS-88) | Trabajadores, conceptos y parámetros de planilla, sin cálculo | 26-dic | `20270118…` / 135 |
 
@@ -302,6 +302,6 @@ Decisión del CTO: el sistema se entrega en 0 km, vacío; todo se prueba con dat
 | DEC-01 (SIS-125), DEC-02 (SIS-126), DEC-03 (SIS-117), DEC-17 (SIS-127) | sin cambio de estado | Piden solo reglas y formatos |
 | KAR-02 (SIS-54), KAR-03 (SIS-58) | Backlog | Sin dependencia de MIG-03; prueba con datos ficticios |
 | AHO-03 (SIS-68) | Done | Construida el 23-dic; migración `20270126100000` / prueba 154 |
-| BAN-02 (SIS-75) | Backlog | Prueba con datos ficticios |
+| BAN-02 (SIS-75) | Done | PR #84 |
 | IMP-01 (SIS-57), IMP-02 (SIS-111), CAP-01 (SIS-47), COM-01 (SIS-23), DEMO-01 (SIS-134), CFG-01 (SIS-135) | sin cambio de estado | Datos ficticios; DEMO-01 es el lugar central |
 

@@ -19,12 +19,12 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy buscar_socios mi_contexto tipo_cambio_del_dia'),
   ('consulta', 'ADM CON AUX SEC', 'ahorro_por_clave'),
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
-  ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave obligacion_por_clave recibos_anulables traspaso_por_clave'),
+  ('consulta', 'ADM CON', 'ahorro_cobertura ahorro_general egreso_por_clave extracto_movs obligacion_por_clave recibos_anulables traspaso_por_clave'),
   ('consulta', 'ADM', 'errores_sistema listar_usuarios'),
   ('consulta', 'ADM CON VEN FIS', 'activo_categorias activos_fijos inventario_movimientos materiales'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
   ('cambio', 'ADM CON AUX', 'vender'),
-  ('cambio', 'ADM CON', 'anular_existencia_inicial cargar_existencia_inicial comprar_articulos'),
+  ('cambio', 'ADM CON', 'anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto comprar_articulos'),
   ('cambio', 'CON', 'crear_articulo'),
   ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
      cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
