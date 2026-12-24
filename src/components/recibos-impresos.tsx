@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AJUSTE_CERO, LIMITE_AJUSTE_MM, armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, type Ajuste, type ReciboCobro, type ReciboImpreso } from "@/lib/impresion";
+import { AJUSTE_CERO, LIMITE_AJUSTE_MM, armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, ticketDe, ticketDeCobro, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
-// Calibración por puesto: desplazamiento x/y en mm, en localStorage.
+// Papel de los recibos y desplazamiento x/y en mm, por puesto, en localStorage.
 const CLAVE = "impresion:ajuste";
 const EVENTO = "impresion:ajuste";
 const suscribir = (cb: () => void) => {
@@ -29,10 +29,13 @@ export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
 // Los recibos de un cobro salen juntos en un RECIBO-COBRO; con `hoja`, solo las hojas de ruta (formulario preimpreso, otro papel).
 export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpreso[]; ajuste: Ajuste; hoja?: boolean }) {
   const { cobro, aparte, hojas } = armarImpresion(recibos);
+  const enRollo = (r: ReciboImpreso) => ajuste.papel === "rollo" && !hoja && formatoDe(r) !== "eg";
+  const tickets = ajuste.papel === "rollo" && !hoja ? [...(cobro ? [ticketDeCobro(cobro)] : []), ...aparte.filter(enRollo).map(ticketDe)] : [];
   const cal = { transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` };
   return createPortal(
     <div className="print-root" aria-hidden="true">
-      {!hoja && cobro && (
+      {tickets.length > 0 && <Rollo tickets={tickets} />}
+      {!hoja && cobro && ajuste.papel === "carta" && (
         <section className="pag pag-rc">
           <div className="cal" style={cal}>
             <Cobro c={cobro} />
@@ -40,7 +43,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
           </div>
         </section>
       )}
-      {(hoja ? hojas : aparte).map((r, i) => {
+      {(hoja ? hojas : aparte.filter((r) => !enRollo(r))).map((r, i) => {
         const formato = formatoDe(r);
         // Los comprobantes ocupan la carta entera en papel blanco: con el ajuste vertical gastaban otra hoja, en blanco.
         const comprobante = formato === "eg" || formato === "ing";
@@ -55,6 +58,54 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
       })}
     </div>,
     document.body,
+  );
+}
+
+// El papel es continuo: el alto de cada recibo se mide antes de imprimir y se declara como tamaño de su página, para que el corte salga donde termina.
+function Rollo({ tickets }: { tickets: Ticket[] }) {
+  const estilo = useRef<HTMLStyleElement>(null);
+  const cuerpo = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const raiz = cuerpo.current?.parentElement;
+    if (!raiz || !estilo.current) return;
+    raiz.classList.add("midiendo");
+    estilo.current.textContent = [...cuerpo.current!.children]
+      .map((t, i) => `@page rollo${i} { size: 80mm ${Math.ceil((t.getBoundingClientRect().height * 25.4) / 96) + 1}mm; margin: 0; }`).join("\n");
+    raiz.classList.remove("midiendo");
+  }, [tickets]);
+  return (
+    <>
+      <style ref={estilo} />
+      <div ref={cuerpo}>
+        {tickets.map((t, i) => <article className="tk" style={{ page: `rollo${i}` }} key={t.numero}><TicketRollo t={t} /></article>)}
+      </div>
+    </>
+  );
+}
+
+function TicketRollo({ t }: { t: Ticket }) {
+  const f = partesFecha(t.fecha);
+  return (
+    <>
+      <h1>{t.titulo}</h1>
+      <p className="tk-num">N.º {t.numero}</p>
+      <p className="tk-centro">{LUGAR}, {f.dia}/{f.mes}/{f.anio} · {t.hora}</p>
+      {t.sello && <p className="tk-sello">{t.sello}</p>}
+      <dl>{t.datos.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <ul>
+        {t.lineas.map((l, i) => (
+          <li key={i} className={l.anulada ? "tk-anulada" : undefined}>
+            <b>{l.nombre}</b>
+            {l.detalle && <span>{l.detalle}</span>}
+            {l.recibos && <span>N.º {l.recibos}</span>}
+            {l.anulada && <b>ANULADO, no suma</b>}
+            <span className="tk-monto"><span>{cantidadCorta(l.cantidad)} × {formatearMonto(l.precio)}</span><span className="tk-imp">{formatearMonto(l.importe)}</span></span>
+          </li>
+        ))}
+      </ul>
+      <p className="tk-total"><span>TOTAL Bs</span><span>{formatearMonto(t.total)}</span></p>
+      {t.total > 0 && <p>Son: {letras(t.total / 100)}</p>}
+    </>
   );
 }
 
@@ -241,6 +292,7 @@ export function DialogoAjuste({ abierto, alCerrar, ajuste, alGuardar }: { abiert
   const ref = useRef<HTMLDialogElement>(null);
   const [x, setX] = useState(String(ajuste.x));
   const [y, setY] = useState(String(ajuste.y));
+  const [papel, setPapel] = useState(ajuste.papel);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -253,9 +305,15 @@ export function DialogoAjuste({ abierto, alCerrar, ajuste, alGuardar }: { abiert
   const valido = nx !== null && ny !== null;
   return (
     <dialog ref={ref} className="dlg-ajuste" onClose={alCerrar} aria-labelledby="ajuste-t">
-      <form method="dialog" onSubmit={(e) => { e.preventDefault(); if (valido) { alGuardar({ x: nx, y: ny }); alCerrar(); } }}>
+      <form method="dialog" onSubmit={(e) => { e.preventDefault(); if (valido) { alGuardar({ x: nx, y: ny, papel }); alCerrar(); } }}>
         <h2 id="ajuste-t" className="sec">Ajustar impresión</h2>
-        <p className="hint">Desplaza la hoja de ruta y los recibos del cobro y del ahorro en este puesto, en milímetros. Los comprobantes de ingreso y egreso no se mueven. Positivo: a la derecha y hacia abajo. Se guarda en este navegador.</p>
+        <p className="hint">Se guarda en este navegador: cada puesto tiene el suyo.</p>
+        <div className="field"><label htmlFor="aj-papel">Papel de los recibos</label>
+          <select id="aj-papel" className="input" value={papel} onChange={(e) => setPapel(e.target.value as Ajuste["papel"])} aria-describedby="aj-papel-h">
+            <option value="carta">Hoja carta</option><option value="rollo">Rollo de 80 mm</option>
+          </select>
+          <span id="aj-papel-h" className="hint">En rollo salen los recibos de cobro, ahorro, materiales y otros ingresos. La hoja de ruta, los egresos y los arqueos siguen en hoja.</span></div>
+        <p className="hint">Desplaza la hoja de ruta{papel === "carta" && " y los recibos del cobro y del ahorro"}, en milímetros. Positivo: a la derecha y hacia abajo.</p>
         <div className="field"><label htmlFor="aj-x">Horizontal (mm)</label>
           <input id="aj-x" className="input num" inputMode="decimal" autoComplete="off" value={x} onChange={(e) => setX(e.target.value)} aria-invalid={nx === null || undefined} /></div>
         <div className="field"><label htmlFor="aj-y">Vertical (mm)</label>

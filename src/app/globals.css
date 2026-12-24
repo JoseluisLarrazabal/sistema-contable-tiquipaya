@@ -478,6 +478,23 @@ body:has(> .aviso) { padding-top: 40px; }
 
 /* Impresión de recibos (AUX-06): el DOM de impresión vive en el body y solo se ve al imprimir. Posiciones en pt sobre carta. */
 .print-root { display: none; }
+.print-root.midiendo { display: block; position: absolute; left: 0; top: 0; visibility: hidden; }
+/* Recibo en rollo de 80 mm (72 imprimibles). Fuera de @media print porque su alto se mide en pantalla. Todo en negro: el papel térmico no da grises. */
+.tk { box-sizing: border-box; width: 80mm; padding: 3mm 4mm 6mm; color: #000; background: #fff; font: 9.5pt/1.3 Helvetica, Arial, "Liberation Sans", sans-serif; overflow-wrap: anywhere; break-after: page; }
+.tk:last-child { break-after: auto; }
+.tk p, .tk h1, .tk dl, .tk ul { margin: 0; padding: 0; max-width: none; }
+.tk h1 { font: 700 13pt/1.2 Helvetica, Arial, "Liberation Sans", sans-serif; text-align: center; text-transform: uppercase; }
+.tk .tk-num { font-size: 11pt; font-weight: 700; text-align: center; }
+.tk-centro { text-align: center; }
+.tk .tk-sello { margin-top: 2mm; border: 1.5pt solid #000; font-size: 14pt; font-weight: 700; text-align: center; letter-spacing: 2pt; }
+.tk dl { margin-top: 2mm; padding: 1.5mm 0; border-top: 1pt solid #000; }
+.tk dl div { display: grid; grid-template-columns: 18mm minmax(0, 1fr); gap: 1mm; }
+.tk dd { margin: 0; font-weight: 700; }
+.tk ul { list-style: none; border-top: 1pt solid #000; }
+.tk li { display: flex; flex-direction: column; padding: 1.5mm 0; border-bottom: 0.5pt dashed #000; }
+.tk-monto, .tk .tk-total { display: flex; justify-content: space-between; gap: 2mm; font-variant-numeric: tabular-nums; }
+.tk-anulada .tk-imp { text-decoration: line-through; }
+.tk .tk-total { margin: 1.5mm 0; font-size: 14pt; font-weight: 700; }
 .dlg-ajuste { margin: auto; padding: 20px; border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); max-width: 360px; }
 .dlg-ajuste::backdrop { background: rgb(23 23 20 / 0.4); }
 .dlg-botones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }

@@ -100,16 +100,16 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
   ];
 }
 
-// Desplazamiento de calibración por puesto (mm), guardado en localStorage. Valores raros -> 0.
-export type Ajuste = { x: number; y: number };
-export const AJUSTE_CERO: Ajuste = { x: 0, y: 0 };
+// Impresión de cada puesto, guardada en localStorage: papel de los recibos y desplazamiento de lo que va en hoja (mm). Valores raros -> hoja carta y 0.
+export type Ajuste = { x: number; y: number; papel: "carta" | "rollo" };
+export const AJUSTE_CERO: Ajuste = { x: 0, y: 0, papel: "carta" };
 export const LIMITE_AJUSTE_MM = 30;
 
 export function parsearAjuste(raw: string | null | undefined): Ajuste {
   try {
     const o = JSON.parse(raw ?? "");
     const ok = (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= LIMITE_AJUSTE_MM;
-    return ok(o?.x) && ok(o?.y) ? { x: o.x, y: o.y } : AJUSTE_CERO;
+    return ok(o?.x) && ok(o?.y) ? { x: o.x, y: o.y, papel: o.papel === "rollo" ? "rollo" : "carta" } : AJUSTE_CERO;
   } catch {
     return AJUSTE_CERO;
   }
@@ -189,5 +189,40 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
       copia: delCobro.some((r) => r.copia),
     },
     aparte, hojas,
+  };
+}
+
+// ---------------------------------------------------------------- rollo de 80 mm (COM-01)
+// Un solo formato para lo que se cobra: hojas, frecuencias, ahorro, materiales y otros ingresos. Sin firmas. Importes en centavos.
+export type Ticket = {
+  titulo: string; numero: string; fecha: string; hora: string; datos: [string, string][];
+  lineas: LineaRecibo[]; total: number; sello: "ANULADO" | "COPIA" | null;
+};
+
+const placaTexto = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
+const sinVacios = (d: [string, string | null | undefined][]) => d.filter((x): x is [string, string] => !!x[1]);
+
+export function ticketDeCobro(c: ReciboCobro): Ticket {
+  const r = c.cabecera;
+  return {
+    titulo: "Recibo de cobro", numero: c.numero, fecha: r.fecha, hora: r.hora, lineas: c.lineas, total: c.total,
+    sello: c.anulado === "total" ? "ANULADO" : c.copia ? "COPIA" : null,
+    datos: sinVacios([["Señor(es)", r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea],
+      ["Semana", r.semana_cobro ? `${r.semana_cobro} · Gestión ${r.gestion_cobro}` : null]]),
+  };
+}
+
+// Ahorro (AH) y recibos de ingreso. Los egresos no van en rollo: los firma quien recibe.
+export function ticketDe(r: ReciboImpreso): Ticket {
+  const ahorro = formatoDe(r) === "ah";
+  const varias = r.lineas ?? [r];
+  return {
+    titulo: ahorro ? "Recibo de ahorro" : "Recibo de ingreso", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.total),
+    sello: r.anulado ? "ANULADO" : r.copia ? "COPIA" : null,
+    lineas: varias.map((l) => ({ codigo: l.concepto_codigo, nombre: l.concepto_nombre, detalle: "", recibos: null, anulada: false,
+      cantidad: l.cantidad, precio: aCentavos(l.precio), importe: aCentavos(l.importe) })),
+    datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea], ["Periodo", periodoDe(r)],
+      ["Caja", r.caja_nombre], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],
+      ["Glosa", !r.lineas && r.glosa !== r.concepto_nombre ? r.glosa : null], ["Respaldo", r.respaldo]]),
   };
 }
