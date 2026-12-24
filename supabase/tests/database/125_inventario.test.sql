@@ -427,7 +427,7 @@ select is(pg_temp.anular('t2'), 'ok', 'se anula la venta');
 -- Con una compra posterior la reversión cabría en la existencia: la rechaza la orden, no la falta de unidades.
 insert into res values ('t4', public.comprar_articulos('t4', '{"forma":"contado","lineas":[{"articulo":"TALON","cantidad":20,"importe":40}]}'));
 select throws_like(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 't1')),
-  '%anúlalas antes que la existencia inicial%', 'con una compra viva tampoco');
+  '%movimientos posteriores del artículo: anúlalos antes%', 'con una compra viva tampoco');
 select is(pg_temp.anular('t4'), 'ok', 'se anula la compra');
 select is((select anulable_como from public.inventario_movimientos('TALON') where clase = 'inicial'), 'inicial', 'ahora sí se ofrece');
 select throws_like(format($$select public.anular_existencia_inicial(%L, 'x')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%5 caracteres%', 'con motivo');
@@ -436,7 +436,7 @@ select throws_ok(format($$select public.anular_existencia_inicial(%L, 'cantidad 
 select is(pg_temp.err(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 't1'))), 'ok', 'se anula la inicial');
 select pg_temp.con();
 select is(pg_temp.st('TALON'), '0 / 0.00', 'sale lo cargado');
-select throws_like(format($$select public.anular_existencia_inicial(%L, 'otra vez')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%ya está anulada%', 'no dos veces');
+select throws_like(format($$select public.anular_existencia_inicial(%L, 'otra vez')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%ya está anulad%', 'no dos veces');
 select is(pg_temp.err($$select public.cargar_existencia_inicial('t3', '{"articulo":"TALON","cantidad":4,"valor":8,"cuenta":"31"}')$$), 'ok', 'y se vuelve a cargar bien');
 select is(pg_temp.st('TALON'), '4 / 8.00', 'con la cantidad correcta');
 select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 tras anular la inicial');
