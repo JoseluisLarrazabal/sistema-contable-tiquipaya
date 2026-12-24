@@ -23,6 +23,8 @@ Las pasó Anett en Linear: SIS-190 (DEC-42) a las 04:24 y SIS-215 (DEC-43) a las
 
 Falta que la contadora confirme estos números (SIS-202).
 
+**Cuántas cuotas admite un plan de pagos.** Hasta 120, sin tope de 10. El PR #93 proponía 10, pero ninguna respuesta lo pide, y el kardex de cuentas por cobrar que envió el CEO el 20-dic muestra un plan de 19 cuotas mensuales de USD 100: tras la cuota 4 quedaban USD 1.500.
+
 ## Correcciones del CEO al informe (SIS-215)
 
 | Tema | Respuesta |
