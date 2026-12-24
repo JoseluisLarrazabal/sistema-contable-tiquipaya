@@ -31,6 +31,7 @@ create function pg_temp.err(p text) returns text language plpgsql as $$
 begin execute p; set constraints all immediate; set constraints all deferred; return 'ok';
 exception when others then return sqlstate || ': ' || sqlerrm; end $$;
 create function pg_temp.id(p_k text, p_c text) returns uuid language sql as $$ select (j ->> p_c)::uuid from r where k = p_k $$;
+create function pg_temp.tasas(p date) returns numeric[] language sql security definer as $$ select array_agg(trim_scale(t)) from app.tasas_vivas('aaaaaaaa-0000-0000-0000-000000000001', p) t $$;
 create function pg_temp.asiento(p_a uuid) returns text language sql security definer as $$
   select a.tipo || ': ' || string_agg(c.codigo || ' ' || l.debe || '/' || l.haber || coalesce(' ' || p.codigo, '') || coalesce(' ' || f.codigo, ''), ', ' order by l.n)
   from app.asiento a join app.asiento_linea l on l.asiento_id = a.id join app.cuenta c on c.id = l.cuenta_id
@@ -216,6 +217,10 @@ select is(pg_temp.pasar('au1', pg_temp.id('au', 'operacion_id'), 'beto'), 'ok', 
 select is(pg_temp.err($$select public.guardar_tipo_cambio('2027-06-17', 7.10, 'BCB', 'Ficticio', 'Subió', true)$$), 'ok', 'y la tasa de hoy se puede registrar después');
 select is(pg_temp.pasar('au2', pg_temp.id('au1', 'operacion_id'), 'ana'), 'ok', 'con otra tasa registrada, también');
 select is(array[pg_temp.mayor('24', 'P-1'), pg_temp.mayor('24', 'P-2'), pg_temp.mayor('18')], array[-69.60, 0.00, 69.60], 'sin diferencia en bolivianos');
+insert into r select 'av1', public.registrar_ahorro('av1', jsonb_build_object('persona_id', pg_temp.v('ana'), 'importe', 1, 'moneda', 'USD'));
+select is(pg_temp.pasar('av2', pg_temp.id('av1', 'operacion_id'), 'beto'), 'ok', 'el mismo día también se corrige');
+select is(pg_temp.tasas('2027-06-17'), array[7.10], 'corregido el mismo día, el depósito sigue usando la tasa de ese día; los de otro día no la usan');
+select is(pg_temp.err($$select public.guardar_tipo_cambio('2027-06-17', 7.20, 'BCB', 'Ficticio', 'Subió', true)$$) like 'P0001: %', true, 'así que ya no se cambia');
 select is(pg_temp.pasar('x', pg_temp.id('au', 'operacion_id'), 'beto') like 'P0001: Esa corrección ya se anuló%', true, 'un reintento viejo no dice que quedó bien');
 
 -- ============================================================ roles

@@ -340,7 +340,18 @@ revoke all on function public.corregir_ahorro(uuid, uuid, text) from public, ano
 grant execute on function public.corregir_ahorro(uuid, uuid, text) to authenticated;
 -- El recibo nuevo lleva la tasa del depósito que corrige, no la de hoy: si no, la corrección dejaría una diferencia en bolivianos.
 select pg_temp.parchar('app.operacion_tesoreria()', 'if new.tc is not null and new.revierte_a is null then', 'if new.tc is not null and new.revierte_a is null and coalesce(new.idempotency_key, '''') not like ''ahorro-corrige:%'' then');
-select pg_temp.parchar('app.tasas_vivas(uuid,date)', 'and o.origen is distinct from ''cierre_pase''', 'and o.origen is distinct from ''cierre_pase'' and coalesce(o.idempotency_key, '''') not like ''ahorro-corrige:%''');
+-- Por eso tampoco usa la tasa de hoy, salvo que el depósito del que viene (el primero, si se corrigió varias veces) también sea de hoy.
+create function app.tasa_heredada(p_org uuid, p_operacion uuid) returns boolean
+language sql stable set search_path = '' as $$
+  with recursive r as (
+    select o.idempotency_key as clave, o.fecha from app.operacion o where o.org_id = p_org and o.id = p_operacion
+    union all
+    select x.idempotency_key, x.fecha from r join app.operacion x on x.org_id = p_org
+      and x.id = case when r.clave like 'ahorro-corrige:%' then substr(r.clave, 16)::uuid end)
+  select min(r.fecha) <> max(r.fecha) from r
+$$;
+revoke all on function app.tasa_heredada(uuid, uuid) from public, anon, authenticated;
+select pg_temp.parchar('app.tasas_vivas(uuid,date)', 'and o.origen is distinct from ''cierre_pase''', 'and o.origen is distinct from ''cierre_pase'' and not app.tasa_heredada(o.org_id, o.id)');
 
 -- ---------------------------------------------------------------- el asiento manual dice por dónde se ajusta cada cuenta
 select pg_temp.parchar('public.registrar_asiento_manual(text,jsonb)', 'lleva el saldo por deuda: se mueve desde Cuentas por cobrar o por pagar',
