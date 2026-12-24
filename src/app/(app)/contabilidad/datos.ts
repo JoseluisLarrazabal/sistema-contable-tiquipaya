@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ASIENTOS_POR_PAGINA, type ClaveLibro, type Diario, type FichaAsiento, type Mayor, type Opciones, type Sumas, type Vista } from "@/lib/libros";
+import { ASIENTOS_POR_PAGINA, type ClaveLibro, type Diario, type FichaAsiento, type Mayor, type Opciones, type Subcuentas, type Sumas, type Vista } from "@/lib/libros";
 
 export type Datos =
   | { libro: "diario"; datos: Diario }
   | { libro: "mayor"; datos: Mayor }
+  | { libro: "subcuentas"; datos: Subcuentas }
   | { libro: "sumas"; datos: Sumas };
 export type Lectura = ({ ok: true } & Datos) | { ok: false; codigo?: string; mensaje: string };
 // tope: la página lo pasa para que la base no arme más filas de las que la pantalla pinta. pagina: sin ella, el Diario viene entero.
@@ -16,6 +17,7 @@ export async function leerLibro(supabase: SupabaseClient, p: Pedido): Promise<Le
     p.libro === "diario" ? await supabase.rpc("libro_diario", { p_desde: p.desde, p_hasta: p.hasta, p_cuenta: p.cuenta ?? null, p_fondo: p.fondo ?? null, p_detalle: !p.agrupar,
         p_tipo: p.tipo ?? null, p_origen: p.origen ?? null, p_buscar: p.buscar ?? null, p_sin_fondo: p.sinFondo ?? false, p_pagina: p.pagina ?? null, p_tam: p.porPagina ?? ASIENTOS_POR_PAGINA })
     : p.libro === "mayor" ? await supabase.rpc("libro_mayor", { p_cuenta: p.cuenta, p_desde: p.desde, p_hasta: p.hasta, p_fondo: p.fondo ?? null, p_tope: p.tope ?? null, p_persona: p.persona ?? null, p_vehiculo: p.vehiculo ?? null })
+    : p.libro === "subcuentas" ? await supabase.rpc("libro_subcuentas", { p_cuenta: p.cuenta, p_desde: p.desde, p_hasta: p.hasta, p_fondo: p.fondo ?? null })
     : await supabase.rpc("sumas_y_saldos", { p_desde: p.desde, p_hasta: p.hasta, p_fondo: p.fondo ?? null, p_nivel: p.nivel });
   if (r.error) return { ok: false, codigo: r.error.code, mensaje: r.error.message };
   return { ok: true, libro: p.libro, datos: r.data } as Lectura;

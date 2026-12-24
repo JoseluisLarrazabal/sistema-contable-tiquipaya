@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Icono } from "@/components/icono";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
-import { avisosDescuadre, contrarioMayor, ladoSaldo, lineasFiltro, LIBROS, notaNiveles, numeroAsiento, rutaAsiento, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Aviso, type ClaveLibro,
-  type Diario, type LineaDiario, type Mayor, type NumeroAsiento, type Pendientes, type Sumas, type Vista } from "@/lib/libros";
+import { avisosDescuadre, contrarioMayor, ladoSaldo, lineasFiltro, LIBROS, notaNiveles, numeroAsiento, rutaAsiento, rutaMayor, rutaSubcuenta, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Aviso, type ClaveLibro,
+  type Diario, type LineaDiario, type Mayor, type NumeroAsiento, type Pendientes, type Subcuentas, type Sumas, type Vista } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { contabilizarDesdeLibro } from "./acciones";
 
@@ -69,9 +69,9 @@ const Marcas = ({ x }: { x: { revierte?: NumeroAsiento | null; revertido_por?: N
   </>
 );
 
-// Lo que la línea tiene además de su cuenta: persona, dólares y glosa propia.
-const Detalle = ({ l, comprobante }: { l: { persona?: string | null; importe_me?: number | null; tc?: number | null; glosa?: string | null }; comprobante?: string | null }) => {
-  const partes = [l.persona, l.importe_me != null && `$us ${dinero(l.importe_me)} a ${tasa(l.tc ?? 0)}`, l.glosa !== comprobante && l.glosa].filter(Boolean);
+// Lo que la línea tiene además de su cuenta: subcuenta, persona, dólares y glosa propia.
+const Detalle = ({ l, comprobante }: { l: { subcuenta?: string | null; persona?: string | null; importe_me?: number | null; tc?: number | null; glosa?: string | null }; comprobante?: string | null }) => {
+  const partes = [l.subcuenta, l.persona, l.importe_me != null && `$us ${dinero(l.importe_me)} a ${tasa(l.tc ?? 0)}`, l.glosa !== comprobante && l.glosa].filter(Boolean);
   return partes.length > 0 && <small className="lib-glosa lib-bajo">{partes.join(" · ")}</small>;
 };
 const Importe = ({ n }: { n: number }) => <td className="num">{n === 0 ? <span className="lib-nada">—</span> : dinero(n)}</td>;
@@ -198,6 +198,51 @@ export function HojaMayor({ d, c }: { d: Mayor; c: Cab }) {
         </table>
       </div>
       <Pie c={c} nota="D: saldo deudor. A: saldo acreedor. «Contrario» avisa que el saldo está del lado opuesto a la naturaleza de la cuenta." />
+    </article>
+  );
+}
+
+// ---- Saldos por subcuenta de una cuenta. En las deudas, bajo cada propietario van sus vehículos: su fila es el total de ellos.
+export function HojaSubcuentas({ d, c }: { d: Subcuentas; c: Cab }) {
+  const k = d.cuenta;
+  const cifras = (x: { saldo_anterior: number; debe: number; haber: number; saldo_final: number }) => (
+    <><td className="num"><Saldo de={k.naturaleza} n={x.saldo_anterior} /></td><Importe n={x.debe} /><Importe n={x.haber} /><td className="num"><Saldo de={k.naturaleza} n={x.saldo_final} /></td></>
+  );
+  const codigo = (x: { id?: string; subcuenta?: string }, nombre: string, persona?: string, vehiculo?: string) =>
+    x.id && x.subcuenta ? <Link prefetch={false} href={rutaSubcuenta(k.id, c.desde, c.hasta, d.fondo?.id, persona, vehiculo)} aria-label={`Libro Mayor de la subcuenta ${x.subcuenta}, ${nombre}`}>{x.subcuenta}</Link> : null;
+  return (
+    <article className="rep-hoja rep-h lib-hoja" aria-label={`${LIBROS.subcuentas.titulo} de ${k.codigo} ${k.nombre}`}>
+      <Cabecera clave="subcuentas" c={c} lineas={lineasFiltro("subcuentas", d)} />
+      <div className="lib-cuenta-mayor">
+        <p><span className="mono">{k.codigo}</span> <b>{k.nombre}</b><small className="lib-glosa lib-bajo">Cuenta {k.naturaleza} · plan {k.plan}</small></p>
+      </div>
+      <Avisos p={d.pendientes} c={c} avisos={[]} />
+      {d.personas.length === 0 ? <Vacio c={c} que="subcuentas con saldo ni movimientos" /> : (
+        <div className="lib-marco" role="region" tabIndex={0} aria-label={`Subcuentas de ${k.codigo} ${k.nombre}`}>
+          <table className="rep-tbl lib-subcuentas">
+            <caption className="sr">Saldo anterior, movimientos del periodo y saldo final de cada subcuenta</caption>
+            <thead>
+              <tr><th scope="col">Subcuenta</th><th scope="col">Nombre</th><th scope="col" className="num">Saldo anterior (Bs)</th><th scope="col" className="num">Debe (Bs)</th><th scope="col" className="num">Haber (Bs)</th>
+                <th scope="col" className="num">Saldo final (Bs)</th></tr>
+            </thead>
+            {d.personas.map((p) => {
+              const nombre = p.nombre ?? "Sin persona";
+              return (
+                <tbody key={p.id ?? "sin"}>
+                  <tr className={p.vehiculos ? "rep-conc" : undefined}><td className="mono">{codigo(p, nombre, p.id)}</td><td>{nombre}</td>{cifras(p)}</tr>
+                  {p.vehiculos?.map((v) => (
+                    <tr key={v.id ?? "sin"}><td className="mono">{codigo(v, `${nombre}, placa ${v.placa ?? "sin placa"}`, p.id, v.id)}</td><td className="lib-veh">{v.id ? `Placa ${v.placa ?? "sin placa"}` : "Sin vehículo"}</td>{cifras(v)}</tr>
+                  ))}
+                </tbody>
+              );
+            })}
+            <tfoot>
+              <tr className="lib-total"><th scope="row" colSpan={2}>Total de la cuenta · {d.total.subcuentas} {d.total.subcuentas === 1 ? "persona" : "personas"}</th>{cifras(d.total)}</tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      <Pie c={c} nota="El código de la subcuenta es el de la cuenta, el número de la persona y, en las deudas, el de su vehículo. El total es el del Libro Mayor de la cuenta. D: saldo deudor. A: saldo acreedor." />
     </article>
   );
 }

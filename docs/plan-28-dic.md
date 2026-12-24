@@ -60,7 +60,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 
 | Historia | Qué |
 |---|---|
-| CTB-11 · **CEO** | Código propio para la subcuenta de cada socio y vehículo |
+| CTB-11 · **CEO** | **Hecha, sin unir.** Código propio para la subcuenta de cada socio y vehículo. Cada persona y cada vehículo recibe un número fijo que pone la base; con el código de la cuenta forma el de su subcuenta: `1120103-0007` es la persona 7 y `1120103-0007-0012`, su vehículo 12. El vehículo separa solo en las cuentas de deudas. «Contabilidad», «Subcuentas» da el saldo de cada una, con total por propietario, y abre su Mayor. El plan no crece con una cuenta por socio |
 | BAN-03, BAN-04, BAN-05 | Conciliación sobre el extracto ya cargado |
 | FX-02, FX-03, DEC-17 | Diferencia de cambio, dólares en custodia y préstamos |
 | KAR-04, APO-01, CTB-07 | Kardex, aportes y cambio de plan |

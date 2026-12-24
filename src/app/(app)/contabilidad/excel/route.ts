@@ -5,7 +5,7 @@ import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { leerEntrada, MAX_ASIENTOS_EXCEL, mensajeLibro } from "@/lib/libros";
-import { hojaDatosDiario, hojaDiario, hojaMayor, hojaSumas } from "@/lib/libros-excel";
+import { hojaDatosDiario, hojaDiario, hojaMayor, hojaSubcuentas, hojaSumas } from "@/lib/libros-excel";
 import { hoyIso } from "@/lib/fechas";
 import { leerDiarioEntero, leerLibro } from "../datos";
 
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   const e = leerEntrada(Object.fromEntries(request.nextUrl.searchParams), hoyIso());
   if (!e.periodo.ok) return texto(e.periodo.mensaje, 400);
   if (e.errores.length) return texto(e.errores[0], 400);
-  if (e.libro === "mayor" && !e.cuenta) return texto("Elige la cuenta del libro mayor.", 400);
+  if ((e.libro === "mayor" || e.libro === "subcuentas") && !e.cuenta) return texto("Elige la cuenta.", 400);
 
   const { desde, hasta } = e.periodo;
   const supabase = await crearCliente();
@@ -39,10 +39,10 @@ export async function GET(request: NextRequest) {
     return texto("No se pudo generar el libro. Intenta de nuevo.", 500);
   }
   const org = ctx.orgNombre;
-  const hojas = lectura.libro === "diario" ? [hojaDiario(lectura.datos, org, e), hojaDatosDiario(lectura.datos)] : [lectura.libro === "mayor" ? hojaMayor(lectura.datos, org) : hojaSumas(lectura.datos, org)];
+  const hojas = lectura.libro === "diario" ? [hojaDiario(lectura.datos, org, e), hojaDatosDiario(lectura.datos)] : [lectura.libro === "mayor" ? hojaMayor(lectura.datos, org) : lectura.libro === "subcuentas" ? hojaSubcuentas(lectura.datos, org) : hojaSumas(lectura.datos, org)];
   // Por partes: Vercel no entrega más de 4,5 MB de una vez y un trimestre lleno pasa de eso.
   const archivo = await writeExcelFile(hojas.map((h) => ({ sheet: h.nombre, data: h.filas, columns: h.anchos.map((width) => ({ width })), orientation: "landscape" as const, stickyRowsCount: h.fijas }))).toStream();
-  const cuenta = lectura.libro === "mayor" ? `_${lectura.datos.cuenta.codigo}` : "";
+  const cuenta = lectura.libro === "mayor" || lectura.libro === "subcuentas" ? `_${lectura.datos.cuenta.codigo}` : "";
   const nombre = `${e.libro}${cuenta}_${desde}${desde === hasta ? "" : `_${hasta}`}.xlsx`;
   return new Response(Readable.toWeb(archivo as Readable) as ReadableStream, { headers: { "Content-Type": XLSX, "Content-Disposition": `attachment; filename="${nombre}"`, ...sinCache } });
 }

@@ -3,7 +3,7 @@
 import type { Row } from "write-excel-file/node";
 import { formatearFecha } from "./buscar.ts";
 import { avisosDescuadre, ladoSaldo, lineasFiltro, LIBROS, notaNiveles, numeroAsiento, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type ClaveLibro, type Diario, type Mayor, type NumeroAsiento,
-  type Pendientes, type Sumas, type Vista } from "./libros.ts";
+  type Pendientes, type Subcuentas, type Sumas, type Vista } from "./libros.ts";
 import { dinero } from "./reportes.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 
@@ -47,7 +47,7 @@ export function hojaDiario(d: Diario, org: string, v: Vista = {}): HojaExcel {
     // Las celdas unidas no ajustan solas el alto de la fila: se reparte entre las líneas lo que ocupa la glosa.
     const renglones = Math.ceil(glosa.length / (ANCHO_GLOSA - 4)) / a.lineas.length;
     a.lineas.forEach((l, j) => {
-      const cuenta = [l.cuenta, l.persona, l.importe_me != null ? `$us ${l.importe_me} a ${l.tc}` : "", l.glosa !== a.comprobante && l.glosa, l.coincide ? "(coincide con el filtro)" : ""].filter(Boolean).join(" · ");
+      const cuenta = [l.cuenta, l.subcuenta, l.persona, l.importe_me != null ? `$us ${l.importe_me} a ${l.tc}` : "", l.glosa !== a.comprobante && l.glosa, l.coincide ? "(coincide con el filtro)" : ""].filter(Boolean).join(" · ");
       const e = { ...fondo, ...(j === 0 && { topBorderStyle: "medium" as const, topBorderColor: "#C8C8BF" }), alignVertical: "top" as const };
       const height = 15 * Math.ceil(Math.max(1, renglones, cuenta.length / (ANCHO_CUENTA - 3)));
       filas.push([...(j === 0 ? [{ ...fecha(a.fecha), ...alto }, { ...texto(numeroAsiento(a.numero), true), ...alto }, { ...texto(tipoAsiento(a.tipo)), ...alto }, { ...texto(a.comprobante ?? "—"), ...alto }] : [null, null, null, null]),
@@ -65,16 +65,16 @@ export function hojaDiario(d: Diario, org: string, v: Vista = {}): HojaExcel {
 
 // La hoja para filtrar y sumar: una fila por línea con todos los datos del asiento repetidos, sin subtotales que se sumen dos veces.
 export function hojaDatosDiario(d: Diario): HojaExcel {
-  const filas: Row[] = [["Fecha contable", "Gestión", "N.º asiento", "Tipo", "Origen", "N.º comprobante", "Glosa", "Código", "Cuenta contable", "Debe (Bs)", "Haber (Bs)", "Fondo", "Persona", "Dólares", "T.C.",
+  const filas: Row[] = [["Fecha contable", "Gestión", "N.º asiento", "Tipo", "Origen", "N.º comprobante", "Glosa", "Código", "Cuenta contable", "Subcuenta", "Debe (Bs)", "Haber (Bs)", "Fondo", "Persona", "Dólares", "T.C.",
     "Glosa de la línea", "Observación"].map((h) => texto(h, true))];
   for (const a of d.asientos) {
     for (const l of a.lineas) {
-      filas.push([fecha(a.fecha), texto(a.fecha.slice(0, 4)), texto(numeroAsiento(a.numero)), texto(tipoAsiento(a.tipo)), texto(a.manual ? "Manual" : "Automático"), texto(a.comprobante), texto(a.glosa), texto(l.codigo), texto(l.cuenta),
+      filas.push([fecha(a.fecha), texto(a.fecha.slice(0, 4)), texto(numeroAsiento(a.numero)), texto(tipoAsiento(a.tipo)), texto(a.manual ? "Manual" : "Automático"), texto(a.comprobante), texto(a.glosa), texto(l.codigo), texto(l.cuenta), texto(l.subcuenta),
         num(cero(l.debe)), num(cero(l.haber)), texto(l.fondo_nombre ?? l.fondo), texto(l.persona), num(l.importe_me), tc(l.tc), texto(l.glosa),
         texto([marca(a), l.coincide ? "Coincide con el filtro" : ""].filter(Boolean).join("; "))]);
     }
   }
-  return { nombre: "Datos", filas, anchos: [12, 9, 11, 11, 12, 18, 60, 11, 34, 14, 14, 18, 26, 12, 9, 30, 34], horizontal: true, fijas: 1 };
+  return { nombre: "Datos", filas, anchos: [12, 9, 11, 11, 12, 18, 60, 11, 34, 20, 14, 14, 18, 26, 12, 9, 30, 34], horizontal: true, fijas: 1 };
 }
 
 export function hojaMayor(d: Mayor, org: string): HojaExcel {
@@ -83,16 +83,32 @@ export function hojaMayor(d: Mayor, org: string): HojaExcel {
   const saldo = (n: number, negrita = false) => [num(Math.abs(n), undefined, negrita), texto(ladoSaldo(n, naturaleza), negrita)];
   const vacias = (n: number) => Array.from({ length: n }, () => texto(""));
   const filas = cabecera("mayor", d, [`Cuenta: ${d.cuenta.codigo} · ${d.cuenta.nombre}`, `Naturaleza: ${naturaleza} (plan ${d.cuenta.plan})`, ...lineasFiltro("mayor", d)], [], org);
-  filas.push(["Fecha", "N.º asiento", "N.º comprobante", "Glosa", "Debe (Bs)", "Haber (Bs)", "Saldo (Bs)", "D/A", "Fondo", "Persona", "Dólares", "T.C.", "Observación"].map((h) => texto(h, true)));
+  filas.push(["Fecha", "N.º asiento", "N.º comprobante", "Glosa", "Debe (Bs)", "Haber (Bs)", "Saldo (Bs)", "D/A", "Fondo", "Subcuenta", "Persona", "Dólares", "T.C.", "Observación"].map((h) => texto(h, true)));
   const fijas = filas.length;
-  filas.push([...vacias(3), texto(`Saldo anterior al ${formatearFecha(d.desde)}`, true), ...vacias(2), ...saldo(d.saldo_anterior, true), ...vacias(4), texto(contrario(d.saldo_anterior))]);
+  filas.push([...vacias(3), texto(`Saldo anterior al ${formatearFecha(d.desde)}`, true), ...vacias(2), ...saldo(d.saldo_anterior, true), ...vacias(5), texto(contrario(d.saldo_anterior))]);
   for (const m of d.movimientos) {
     filas.push([fecha(m.fecha), texto(numeroAsiento(m.numero)), texto(m.comprobante ?? "—"), { ...texto(m.glosa_linea && m.glosa_linea !== m.comprobante ? `${m.glosa} · ${m.glosa_linea}` : m.glosa), wrap: true }, num(cero(m.debe)), num(cero(m.haber)), ...saldo(m.saldo),
-      texto(m.fondo_nombre ?? m.fondo), texto(m.persona), num(m.importe_me), tc(m.tc), texto([marca(m), contrario(m.saldo)].filter(Boolean).join("; "))]);
+      texto(m.fondo_nombre ?? m.fondo), texto(m.subcuenta), texto(m.persona), num(m.importe_me), tc(m.tc), texto([marca(m), contrario(m.saldo)].filter(Boolean).join("; "))]);
   }
-  filas.push([...vacias(3), texto("Total del periodo", true), num(d.total.debe, undefined, true), num(d.total.haber, undefined, true), ...vacias(7)]);
-  filas.push([...vacias(3), texto(`Saldo final al ${formatearFecha(d.hasta)}`, true), ...vacias(2), ...saldo(d.saldo_final, true), ...vacias(4), texto(contrario(d.saldo_final))]);
-  return { nombre: `Mayor ${d.cuenta.codigo}`.slice(0, 31), filas, anchos: [12, 11, 18, 60, 15, 15, 15, 6, 18, 26, 12, 9, 34], horizontal: true, fijas };
+  filas.push([...vacias(3), texto("Total del periodo", true), num(d.total.debe, undefined, true), num(d.total.haber, undefined, true), ...vacias(8)]);
+  filas.push([...vacias(3), texto(`Saldo final al ${formatearFecha(d.hasta)}`, true), ...vacias(2), ...saldo(d.saldo_final, true), ...vacias(5), texto(contrario(d.saldo_final))]);
+  return { nombre: `Mayor ${d.cuenta.codigo}`.slice(0, 31), filas, anchos: [12, 11, 18, 60, 15, 15, 15, 6, 18, 20, 26, 12, 9, 34], horizontal: true, fijas };
+}
+
+export function hojaSubcuentas(d: Subcuentas, org: string): HojaExcel {
+  const { naturaleza } = d.cuenta;
+  const saldo = (n: number, negrita: boolean) => [num(n === 0 ? null : Math.abs(n), undefined, negrita), texto(ladoSaldo(n, naturaleza), negrita)];
+  const fila = (x: Omit<Subcuentas["total"], "subcuentas">, codigo: string | undefined, nombre: string, negrita: boolean): Row =>
+    [texto(codigo ?? "", negrita), texto(nombre, negrita), ...saldo(x.saldo_anterior, negrita), num(cero(x.debe), undefined, negrita), num(cero(x.haber), undefined, negrita), ...saldo(x.saldo_final, negrita)];
+  const filas = cabecera("subcuentas", d, [`Cuenta: ${d.cuenta.codigo} · ${d.cuenta.nombre}`, `Naturaleza: ${naturaleza} (plan ${d.cuenta.plan})`, ...lineasFiltro("subcuentas", d)], [], org);
+  filas.push(["Subcuenta", "Nombre", "Saldo anterior (Bs)", "D/A", "Debe (Bs)", "Haber (Bs)", "Saldo final (Bs)", "D/A"].map((h) => texto(h, true)));
+  const fijas = filas.length;
+  for (const p of d.personas) {
+    filas.push(fila(p, p.subcuenta, p.nombre ?? "Sin persona", !!p.vehiculos));
+    for (const v of p.vehiculos ?? []) filas.push(fila(v, v.id && v.subcuenta, v.id ? `   Placa ${v.placa ?? "sin placa"}` : "   Sin vehículo", false));
+  }
+  filas.push(fila(d.total, undefined, "Total de la cuenta", true));
+  return { nombre: `Subcuentas ${d.cuenta.codigo}`.slice(0, 31), filas, anchos: [22, 40, 18, 6, 16, 16, 18, 6], horizontal: true, fijas };
 }
 
 export function hojaSumas(d: Sumas, org: string): HojaExcel {

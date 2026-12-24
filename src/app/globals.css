@@ -1058,3 +1058,5 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .cfg-tabla :is(th, td).imp { text-align: right; }
 .cfg-tabla tr.void td { color: var(--color-ink-mute); }
 .cfg-tabla tr.void td.imp { text-decoration: line-through; }
+.lib-subcuentas .lib-veh { padding-left: 24px; }
+.lib-subcuentas tbody { break-inside: avoid; }

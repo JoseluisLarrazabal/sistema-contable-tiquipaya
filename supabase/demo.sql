@@ -320,7 +320,7 @@ where o.nombre = 'SMTT (desarrollo)'
     select p.id into v_plan from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde is not null order by p.vigente_desde desc limit 1;
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     set local role authenticated;
-    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, false, c.mon, null)
+    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, c.cod in ('13', '14', '22', '23', '25'), c.mon, null)
     from (values
       ('13', 'Cuentas por cobrar Bs', 'deudora', 'activo', true, 'BOB'),
       ('14', 'Cuentas por cobrar USD', 'deudora', 'activo', true, 'USD'),

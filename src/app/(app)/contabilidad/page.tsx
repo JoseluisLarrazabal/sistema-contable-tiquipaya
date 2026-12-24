@@ -11,7 +11,7 @@ import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { leerLibro, leerOpciones } from "./datos";
-import { Avisos, HojaDiario, HojaMayor, HojaSumas } from "./hojas";
+import { Avisos, HojaDiario, HojaMayor, HojaSubcuentas, HojaSumas } from "./hojas";
 import { PeriodoLibro } from "./periodo";
 
 export const metadata = { title: "Contabilidad" };
@@ -25,8 +25,9 @@ export default function Page({ searchParams }: PageProps<"/contabilidad">) {
   );
 }
 
-function SelectorCuenta({ id, opciones, valor, obligatoria }: { id: string; opciones: Opciones; valor?: string; obligatoria: boolean }) {
-  const planes = opciones.planes.filter((p) => p.cuentas.length > 0);
+// conSub: solo las cuentas que llevan subcuenta.
+function SelectorCuenta({ id, opciones, valor, obligatoria, conSub = false }: { id: string; opciones: Opciones; valor?: string; obligatoria: boolean; conSub?: boolean }) {
+  const planes = opciones.planes.map((p) => (conSub ? { ...p, cuentas: p.cuentas.filter((c) => c.auxiliar) } : p)).filter((p) => p.cuentas.length > 0);
   const lista = (p: Opciones["planes"][number]) => p.cuentas.map((c) => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}{c.activa ? "" : " (inactiva)"}</option>);
   return (
     <select id={id} name="cuenta" className="input" defaultValue={valor ?? ""} required={obligatoria}>
@@ -52,7 +53,8 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
     if (cuenta) redirect(rutaLibro("mayor", { cuenta: cuenta.id, persona: e.persona, desde: `${hoy.slice(0, 4)}-01-01`, hasta: hoy }));
   }
 
-  const listo = p.ok && e.errores.length === 0 && (libro !== "mayor" || e.cuenta !== undefined);
+  const pideCuenta = libro === "mayor" || libro === "subcuentas";
+  const listo = p.ok && e.errores.length === 0 && (!pideCuenta || e.cuenta !== undefined);
   const lee = async () => {
     if (!listo || !p.ok) return null;
     const pedido = { ...e, desde: p.desde, hasta: p.hasta, tope: MAX_FILAS_PANTALLA };
@@ -123,8 +125,8 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
         <form method="get" className="lib-form" aria-label="Filtros del libro" key={[libro, desde, hasta, ...Object.values(vista)].join("|")}>
           <input type="hidden" name="l" value={libro} />
           <PeriodoLibro desde={desde} hasta={hasta} hoy={hoy} anios={anios} />
-          {libro === "mayor" && opciones && (
-            <div className="field lib-cuenta"><label htmlFor="lib-cuenta">Cuenta</label><SelectorCuenta id="lib-cuenta" opciones={opciones} valor={cuenta} obligatoria /></div>
+          {pideCuenta && opciones && (
+            <div className="field lib-cuenta"><label htmlFor="lib-cuenta">Cuenta</label><SelectorCuenta id="lib-cuenta" opciones={opciones} valor={cuenta} obligatoria conSub={libro === "subcuentas"} /></div>
           )}
           {libro !== "diario" && opciones && (
             <div className="field"><label htmlFor="lib-fondo">Fondo</label>
@@ -138,7 +140,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
             <div className="field lib-cuenta"><label htmlFor="lib-persona">Persona</label>
               <select id="lib-persona" name="persona" className="input" defaultValue={persona ?? ""}>
                 <option value="">Todas las personas</option>
-                {mayor.personas?.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                {mayor.personas?.map((x) => <option key={x.id} value={x.id}>{x.subcuenta ? `${x.nombre} · ${x.subcuenta}` : x.nombre}</option>)}
                 {mayor.persona && !mayor.personas?.some((x) => x.id === mayor.persona!.id) && <option value={mayor.persona.id}>{mayor.persona.nombre}</option>}
               </select>
             </div>
@@ -198,8 +200,8 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
           )}
         </form>
         {errores.map((m) => <p key={m} className="err" role="alert"><Icono nombre="circle-alert" />{m}</p>)}
-        {libro === "mayor" && e.cuenta === undefined && p.ok && (
-          <p className="hint">Elige la cuenta y pulsa Ver, o abre su Mayor desde un renglón de Sumas y Saldos.</p>
+        {pideCuenta && e.cuenta === undefined && p.ok && (
+          <p className="hint">{libro === "mayor" ? "Elige la cuenta y pulsa Ver, o abre su Mayor desde un renglón de Sumas y Saldos." : "Elige una cuenta que lleve subcuentas, como las de deudas, ahorros o garantías, y pulsa Ver."}</p>
         )}
         {grande && <p className="err" role="alert"><Icono nombre="circle-alert" />Este periodo tiene {(mayor.filas ?? 0).toLocaleString("es-BO")} movimientos: son demasiados para la pantalla y el PDF. Acorta el periodo o descarga el Excel, que trae todo.</p>}
         {grande && cab && <Avisos p={mayor.pendientes} c={cab} avisos={[]} />}
@@ -220,6 +222,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
       </div>
       {cab && lectura?.ok && !grande && (lectura.libro === "diario" ? <HojaDiario d={lectura.datos} c={cab} vista={vista} />
         : lectura.libro === "mayor" ? <HojaMayor d={lectura.datos} c={cab} />
+        : lectura.libro === "subcuentas" ? <HojaSubcuentas d={lectura.datos} c={cab} />
         : <HojaSumas d={lectura.datos} c={cab} />)}
       {diario && paginas > 1 && (
         <nav aria-label="Páginas del Diario" className="rep-ui lib-paginas">
