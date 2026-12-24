@@ -184,7 +184,6 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 
 | Qué | Quién | Hasta |
 |---|---|---|
-| Facturación de GitHub | CTO | 24-dic |
 | Permiso para unir y para actualizar la base de producción | CTO | Cada vez |
 | Precios, feriados de 2027, conceptos y sus cuentas (CFG-03, DEC-42) | Contadora, por Anett | 26-dic al mediodía |
 | Documento V3 del Libro Diario, citado por la contadora y que no llegó (DEC-43) | Anett | 26-dic |

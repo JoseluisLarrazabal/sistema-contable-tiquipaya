@@ -62,6 +62,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
 }
 
 // El papel es continuo: el alto de cada recibo se mide antes de imprimir y se declara como tamaño de su página, para que el corte salga donde termina.
+// Nunca más bajo que ancho: el navegador lo mandaría apaisado y saldría girado.
 function Rollo({ tickets }: { tickets: Ticket[] }) {
   const estilo = useRef<HTMLStyleElement>(null);
   const cuerpo = useRef<HTMLDivElement>(null);
@@ -70,7 +71,7 @@ function Rollo({ tickets }: { tickets: Ticket[] }) {
     if (!raiz || !estilo.current) return;
     raiz.classList.add("midiendo");
     estilo.current.textContent = [...cuerpo.current!.children]
-      .map((t, i) => `@page rollo${i} { size: 80mm ${Math.ceil((t.getBoundingClientRect().height * 25.4) / 96) + 1}mm; margin: 0; }`).join("\n");
+      .map((t, i) => `@page rollo${i} { size: 80mm ${Math.max(81, Math.ceil((t.getBoundingClientRect().height * 25.4) / 96) + 1)}mm; margin: 0; }`).join("\n");
     raiz.classList.remove("midiendo");
   }, [tickets]);
   return (
@@ -288,7 +289,19 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
   );
 }
 
-export function DialogoAjuste({ abierto, alCerrar, ajuste, alGuardar }: { abierto: boolean; alCerrar: () => void; ajuste: Ajuste; alGuardar: (a: Ajuste) => void }) {
+// Botón y diálogo juntos: va en cada pantalla que imprime recibos, porque no todos los roles entran a Cobrar.
+export function AjustarImpresion() {
+  const [ajuste, guardar] = useAjuste();
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <>
+      <button type="button" className="enlace" onClick={() => setAbierto(true)}>Ajustar impresión</button>
+      <DialogoAjuste key={`${ajuste.x}/${ajuste.y}/${ajuste.papel}/${abierto}`} abierto={abierto} alCerrar={() => setAbierto(false)} ajuste={ajuste} alGuardar={guardar} />
+    </>
+  );
+}
+
+function DialogoAjuste({ abierto, alCerrar, ajuste, alGuardar }: { abierto: boolean; alCerrar: () => void; ajuste: Ajuste; alGuardar: (a: Ajuste) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [x, setX] = useState(String(ajuste.x));
   const [y, setY] = useState(String(ajuste.y));
