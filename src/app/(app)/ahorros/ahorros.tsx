@@ -7,7 +7,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
@@ -423,7 +423,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
             )}
           </>
         )}
-        <div className="sec-head"><h2 id="ah-hoy" className="sec">Ahorros de hoy</h2></div>
+        <div className="sec-head"><h2 id="ah-hoy" className="sec">Ahorros de hoy</h2>{!mira && <AjustarImpresion />}</div>
         {!leido && (
           <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: los ahorros de hoy pueden estar desfasados.{" "}
             <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></span></p>

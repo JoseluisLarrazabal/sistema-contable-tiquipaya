@@ -16,7 +16,7 @@ import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { estadoCobro, marcarAnulados } from "@/lib/anulacion";
-import { DialogoAjuste, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros, type Cobro, type Reciente } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
@@ -53,9 +53,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const [imprimiendo, setImprimiendo] = useState<Papel | null>(null);
   const [conHoja, setConHoja] = useState(true); // el interruptor de Configuración: se relee con los últimos cobros
   const [errImp, setErrImp] = useState("");
-  const [ajusteAbierto, setAjusteAbierto] = useState(false);
   const [anular, setAnular] = useState<string | null>(null); // grupo del cobro que se anula
-  const [ajuste, guardarAjuste] = useAjuste();
+  const [ajuste] = useAjuste();
   const clave = useRef<string | null>(null); // una por cobro pretendido: se conserva en los reintentos y se renueva si cambia lo cobrado
   const envio = useRef<EnvioCobro | null>(null); // el mismo valor que `enviado`, para leerlo sin esperar al render
   const sinRespuesta = useRef(false); // esta clave ya tuvo un envío sin respuesta: un rechazo posterior no prueba que no se registró
@@ -527,7 +526,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
 
       <div className="s-recent">
         <div className="sec-head"><h2 id="ult-cobros" className="sec">Últimos cobros del turno</h2>
-          <button type="button" className="enlace" onClick={() => setAjusteAbierto(true)}>Ajustar impresión</button></div>
+          <AjustarImpresion /></div>
         {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Últimos cobros del turno">
           <table className="tbl" aria-labelledby="ult-cobros">
@@ -555,7 +554,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       <aside className="s-panel panel" aria-label="Cobro" onKeyDown={alTeclearPanel}>
         {fase === "hecho" && hecho ? (
           <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} modo={hecho.modo} siguienteAnual={debeAnual?.estado === "falta" && debeAnual.precio !== null && !debeAnual.motivo ? debeAnual.gestion : null} nuevoRef={nuevoRef} alNuevo={alNuevo} alSeguir={seguirConSemanas} imprimiendo={imprimiendo} error={errImp} conHoja={conHoja}
-            alImprimir={(papel) => void imprimir({ operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) }, papel)} alAjustar={() => setAjusteAbierto(true)} />
+            alImprimir={(papel) => void imprimir({ operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) }, papel)} />
         ) : (
           <>
             <div className="panel-body">
@@ -646,7 +645,6 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       </aside>
       {puedeAnular && <AnularRecibos destino={anular ? { grupo: anular } : null} alCerrar={() => setAnular(null)} alAnular={alAnular} />}
       {paraImprimir && <RecibosImpresos recibos={paraImprimir.recibos} hoja={paraImprimir.hoja} ajuste={ajuste} />}
-      <DialogoAjuste key={`${ajuste.x}/${ajuste.y}/${ajusteAbierto}`} abierto={ajusteAbierto} alCerrar={() => setAjusteAbierto(false)} ajuste={ajuste} alGuardar={guardarAjuste} />
     </>
   );
 }
@@ -660,7 +658,7 @@ function Linea({ t, v }: { t: string; v: string }) {
   );
 }
 
-function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo, alSeguir, imprimiendo, error, conHoja, alImprimir, alAjustar }: { cobro: Cobro; efectivo: number; modo: Modo; siguienteAnual: number | null; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void; alSeguir: () => void; imprimiendo: Papel | null; error: string; conHoja: boolean; alImprimir: (papel: Papel) => void; alAjustar: () => void }) {
+function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo, alSeguir, imprimiendo, error, conHoja, alImprimir }: { cobro: Cobro; efectivo: number; modo: Modo; siguienteAnual: number | null; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void; alSeguir: () => void; imprimiendo: Papel | null; error: string; conHoja: boolean; alImprimir: (papel: Papel) => void }) {
   const total = Math.round(cobro.total * 100);
   const hojas = conHoja ? cobro.recibos.filter((r) => r.uso === "hoja" && !r.anulado).length : 0;
   const estado = estadoCobro(cobro.recibos);
@@ -695,7 +693,7 @@ function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo
           {imprimiendo === "recibo" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
         {hojas > 0 && <button type="button" className="btn btn-secundario" disabled={!!imprimiendo} onClick={() => alImprimir("hoja")}>
           {imprimiendo === "hoja" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : hojas > 1 ? `Imprimir ${hojas} hojas de ruta` : "Imprimir hoja de ruta"}</button>}
-        <button type="button" className="enlace" onClick={alAjustar}>Ajustar impresión</button>
+        <AjustarImpresion />
         <p className="err" role="alert">{error}</p>
         {/* Tras la nivelación, o si la volqueta debe otra gestión, lo siguiente es el mismo vehículo: el foco va ahí, y «Nuevo cobro» queda aparte. */}
         {seguir && <button key="seguir" ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alSeguir}>{modo === "nivelacion" ? `Seguir con las ${cobro.recibos[0]?.unidad ?? "semanas"}` : `Cobrar la gestión ${siguienteAnual}`}</button>}

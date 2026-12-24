@@ -6,7 +6,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
@@ -545,7 +545,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       )}
 
       <div className="eg-lista">
-        <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2></div>
+        <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2><AjustarImpresion /></div>
         {!leido && (
           <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: lo de hoy y los precios pueden estar desfasados.{" "}
             <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></span></p>

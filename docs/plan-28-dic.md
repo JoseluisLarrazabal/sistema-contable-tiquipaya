@@ -43,7 +43,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | CTB-13 e INV-03 · **CEO** | **Hechas.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
 | AHO-07, KAR-09 | Mueven dinero: diseño con visto bueno antes de programar | Anett |
 | CXC-03, CXC-04, CXP-03, SOC-01, SOC-02 | Cartera, vencimientos y ficha del socio | Anett |
-| COM-01 | Tickets de 80 mm: falta el modelo de impresora | Anett |
+| COM-01 | **Hecho en el sistema.** Recibos de cobro, ahorro, materiales y otros ingresos en rollo de 80 mm, elegible por puesto. Falta probar con la impresora real | Equipo técnico; modelo de impresora, Anett |
 | QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
 | CFG-02 | **Hecha.** A qué fondo va cada concepto, en una pantalla y con fecha ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md)) | Equipo técnico |
 | FON-01 | **Hecha.** Traspasos entre fondos: un asiento manual con el fondo del que sale en el Debe y el fondo al que va en el Haber, y una constancia en carta que firman el responsable de caja y el delegado. No mueve caja ni banco. Antes del primero, la contadora elige la cuenta, la misma en los dos lados (SIS-166). Límite: el informe a las bases muestra lo cobrado y lo pagado, así que un traspaso no aparece ahí | Equipo técnico |
@@ -184,7 +184,6 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 
 | Qué | Quién | Hasta |
 |---|---|---|
-| Facturación de GitHub | CTO | 24-dic |
 | Permiso para unir y para actualizar la base de producción | CTO | Cada vez |
 | Precios, feriados de 2027, conceptos y sus cuentas (CFG-03, DEC-42) | Contadora, por Anett | 26-dic al mediodía |
 | Documento V3 del Libro Diario, citado por la contadora y que no llegó (DEC-43) | Anett | 26-dic |

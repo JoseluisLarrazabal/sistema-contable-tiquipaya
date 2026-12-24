@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bsCorto, camposHR, parsearAjuste, partesFecha, type ReciboImpreso } from "./impresion.ts";
+import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, ticketDe, ticketDeCobro, type ReciboImpreso } from "./impresion.ts";
 
 const r: ReciboImpreso = {
   operacion_id: "x", serie: "HR", numero: 18705, copia: false, anulado: false, fecha: "2026-11-03", hora: "14:14",
@@ -31,8 +31,9 @@ test("camposHR: textos del ejemplo del documento", () => {
 });
 
 test("parsearAjuste", () => {
-  assert.deepEqual(parsearAjuste('{"x":1.5,"y":-2}'), { x: 1.5, y: -2 });
-  for (const raw of [null, "", "no", '{"x":"1","y":0}', '{"x":99,"y":0}', "null"]) assert.deepEqual(parsearAjuste(raw), { x: 0, y: 0 });
+  assert.deepEqual(parsearAjuste('{"x":1.5,"y":-2}'), { x: 1.5, y: -2, papel: "carta" }); // guardado antes de que hubiera rollo
+  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"rollo"}').papel, "rollo");
+  for (const raw of [null, "", "no", '{"x":"1","y":0}', '{"x":99,"y":0}', "null"]) assert.deepEqual(parsearAjuste(raw), { x: 0, y: 0, papel: "carta" });
 });
 
 test("camposHR: la semana lleva la gestión solo si no es el año de la fecha (28-dic-2026 = semana 1 de 2027)", () => {
@@ -114,4 +115,23 @@ test("armarImpresion: egreso, otros ingresos, ahorro suelto y material no cambia
   const { armarImpresion } = await import("./impresion.ts");
   const sueltos = ["EG", "IN", "AH", "MV"].map((serie) => op({ operacion_id: serie, serie }));
   assert.deepEqual(armarImpresion(sueltos), { cobro: null, aparte: sueltos, hojas: [] });
+});
+
+test("rollo: el recibo de un cobro lleva todas sus líneas y la semana del cobro", () => {
+  const c = armarImpresion([{ ...r, semana_cobro: 45, gestion_cobro: 2026 }, { ...r, operacion_id: "y", numero: 18706, semana: 46, semana_cobro: 45, gestion_cobro: 2026 }]).cobro!;
+  const t = ticketDeCobro(c);
+  assert.deepEqual(t.datos, [["Señor(es)", "Perez Quispe Juan"], ["Placa", "1234 ABC"], ["Línea", "120"], ["Semana", "45 · Gestión 2026"]]);
+  assert.equal(t.total, 18000);
+  assert.equal(t.lineas.length, 1);
+  assert.equal(t.sello, null);
+});
+
+test("rollo: materiales con varias líneas, ahorro y el sello de anulado antes que el de copia", () => {
+  const m = ticketDe({ ...r, serie: "RC", semana: null, gestion: null, placa: null, linea: null, pagador: "Ana Rojas", glosa: "Venta de material", caja_nombre: "Caja Bs", total: 25.5, copia: true,
+    lineas: [{ concepto_codigo: "M1", concepto_nombre: "Panter", cantidad: 2, precio: 10, importe: 20 }, { concepto_codigo: "M2", concepto_nombre: "Sticker", cantidad: 1, precio: 5.5, importe: 5.5 }] });
+  assert.deepEqual(m.lineas.map((l) => [l.nombre, l.cantidad, l.precio, l.importe]), [["Panter", 2, 1000, 2000], ["Sticker", 1, 550, 550]]);
+  assert.deepEqual([m.titulo, m.numero, m.total, m.sello], ["Recibo de ingreso", "RC-2026-018705", 2550, "COPIA"]);
+  assert.deepEqual(m.datos, [["Señor(es)", "Ana Rojas"], ["Caja", "Caja Bs"]]);
+  const a = ticketDe({ ...r, serie: "AH", anulado: true, copia: true });
+  assert.deepEqual([a.titulo, a.sello], ["Recibo de ahorro", "ANULADO"]);
 });

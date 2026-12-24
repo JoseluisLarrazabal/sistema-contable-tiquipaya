@@ -11,6 +11,7 @@ import { cantidadEntera, leerCantidades, validarVenta, VENTA_VACIA } from "@/lib
 import type { DocInventario } from "@/lib/inventario-rpc";
 import { PieEnvio, useEnvio } from "../cuentas/use-envio";
 import { useImprimir } from "../cuentas/use-imprimir";
+import { AjustarImpresion } from "@/components/recibos-impresos";
 import { consultarVenta, registrarVenta, releerVenta } from "./acciones";
 import type { Lectura } from "./datos";
 import { llaveDe } from "@/lib/contingencia";
@@ -180,7 +181,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
       </form>
 
       <div className="eg-lista">
-        <div className="sec-head"><h2 className="sec">Ventas de hoy</h2></div>
+        <div className="sec-head"><h2 className="sec">Ventas de hoy</h2><AjustarImpresion /></div>
         <p className="err" role="alert">{fase !== "hecho" && imp.error}</p>
         <div className="recent" role="region" aria-label="Ventas de hoy" tabIndex={0}>
           <table className="tbl tbl-fija">
