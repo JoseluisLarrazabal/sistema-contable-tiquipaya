@@ -6,7 +6,6 @@ export type ReciboImpreso = {
   operacion_id: string;
   serie: string; // HR y AH: formularios del sindicato; EG: comprobante de egreso; cualquier otra: recibo de ingreso
   numero: number;
-  numero_texto: string; // con ceros, como en pantalla: 004881
   copia: boolean;
   anulado: boolean;
   fecha: string; // 2026-11-03
@@ -57,6 +56,8 @@ export function partesFecha(iso: string) {
   return { dia, mes, anio, larga: `${dia} de ${MESES[Number(mes) - 1]} de ${anio}` };
 }
 
+// El número tal como sale en el Libro Diario: HR-2027-000001. La hoja preimpresa lleva solo el número (camposHR).
+export const comprobante = (r: { serie: string; numero: number; fecha: string }) => `${r.serie}-${r.fecha.slice(0, 4)}-${String(r.numero).padStart(6, "0")}`;
 export const dosDecimales = (n: number) => n.toFixed(2);
 // 90 -> "90"; 92.5 -> "92.50"
 export const bsCorto = (n: number) => (Number.isInteger(n) ? String(n) : dosDecimales(n));
@@ -135,19 +136,23 @@ export type ReciboCobro = {
 const esHoja = (r: ReciboImpreso) => !r.frecuencia && r.serie === "HR";
 const porNumero = (a: ReciboImpreso, b: ReciboImpreso) => a.serie.localeCompare(b.serie) || a.numero - b.numero;
 
-// "HR 000001 a 000004 · NV 000007": tres o más seguidos van en rango.
+// "HR-2027-000001 a 000004 · NV-2027-000007": tres o más seguidos van en rango; la serie y el año se escriben una vez.
 function numerosDe(rs: ReciboImpreso[]): string {
   const porSerie = new Map<string, ReciboImpreso[]>();
-  for (const r of [...rs].sort(porNumero)) porSerie.set(r.serie, [...(porSerie.get(r.serie) ?? []), r]);
-  return [...porSerie].map(([serie, l]) => {
+  for (const r of [...rs].sort(porNumero)) {
+    const clave = `${r.serie}-${r.fecha.slice(0, 4)}-`;
+    porSerie.set(clave, [...(porSerie.get(clave) ?? []), r]);
+  }
+  const corto = (r: ReciboImpreso) => String(r.numero).padStart(6, "0");
+  return [...porSerie].map(([clave, l]) => {
     const partes: string[] = [];
     for (let i = 0; i < l.length; ) {
       let j = i;
       while (l[j + 1]?.numero === l[j].numero + 1) j++;
-      partes.push(...(j - i >= 2 ? [`${l[i].numero_texto} a ${l[j].numero_texto}`] : l.slice(i, j + 1).map((r) => r.numero_texto)));
+      partes.push(...(j - i >= 2 ? [`${corto(l[i])} a ${corto(l[j])}`] : l.slice(i, j + 1).map(corto)));
       i = j + 1;
     }
-    return `${serie}\u00a0${partes.join(", ")}`; // espacio duro: la serie no se separa de su número al cortar la línea
+    return `${clave}${partes.join(", ")}`;
   }).join(" · ");
 }
 
@@ -178,7 +183,7 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
   return {
     cobro: {
       cabecera: delCobro[0], lineas,
-      numero: delCobro.length > 1 ? numerosDe(delCobro) : delCobro[0].numero_texto,
+      numero: delCobro.length > 1 ? numerosDe(delCobro) : comprobante(delCobro[0]),
       total: lineas.reduce((n, l) => n + (l.anulada ? 0 : l.importe), 0),
       anulado: anuladas === 0 ? "no" : anuladas === lineas.length ? "total" : "parcial",
       copia: delCobro.some((r) => r.copia),

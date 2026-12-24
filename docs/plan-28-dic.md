@@ -121,7 +121,7 @@ Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber 
 - Tres límites medidos con 60.000 recibos: el Diario se ve de a 100 asientos (0,4 s); el Excel del Diario llega a **20.000 asientos** porque armarlo entero pide 1,9 GB de memoria, y pasado eso se baja por trimestre o mes; se imprime de una vez hasta 15.000 líneas. El Mayor del año de la cuenta más movida tarda 4,2 s, y la base corta a los 8.
 - La búsqueda mira la glosa desde el comienzo de una palabra («ana» no trae «semana») y encuentra por socio, placa, cuenta, número de asiento, código de deuda y comprobante con año o como en el papel.
 - Un asiento de apertura con las deudas de muchas personas no cita el código de ninguna; en el Mayor cada línea dice el de su deuda.
-- Los recibos impresos dicen «HR 000001» y el Diario «HR-2027-000001». Falta poner el año también en el papel.
+- Los recibos y comprobantes se imprimen con el mismo número que el Diario, «HR-2027-000001» (rama `feat/numero-impreso`). La hoja de ruta preimpresa no cambia. En Correcciones se puede escribir con el año o sin él (migración `20270201700000`, prueba 156). En pantalla los recibos siguen sin año: son los del año en curso.
 
 ### Movimientos del banco y egresos por banco (BAN-06, OPE-05): cómo quedó
 

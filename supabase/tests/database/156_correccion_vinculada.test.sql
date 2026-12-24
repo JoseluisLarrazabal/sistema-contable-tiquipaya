@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(30);
 
 -- ROL-03: el recibo correcto queda vinculado al anulado. 900 mal cobrados, anulados y vueltos a cobrar por 200.
 
@@ -77,7 +77,7 @@ select pg_temp.reg('bien', 'entrada', 'LIBRE', 200);
 select pg_temp.reg('gasto', 'salida', 'EGR', 5);
 select pg_temp.con();
 select is(pg_temp.fila('mal') -> 'correcto', 'null'::jsonb, 'sin vincular: todavía no tiene correcto');
-select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), '123')$$, 'P0001', 'Escribe el recibo con sus letras y su número, como sale impreso: HR 000123.', 'el número va con sus letras');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), '123')$$, 'P0001', 'Escribe el recibo con sus letras y su número, como sale impreso: HR-2027-000123.', 'el número va con sus letras');
 select lives_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.n('bien'))$$, 'la contadora vincula el correcto');
 select is((pg_temp.fila('mal') #>> '{original,total}')::numeric - 900 + (pg_temp.fila('mal') #>> '{correcto,total}')::numeric, 200::numeric, '900 − 900 + 200');
 select is(pg_temp.saldo('41'), -210::numeric, 'en el libro: 10 de antes y 200 del correcto');
@@ -91,7 +91,10 @@ select is((select f ->> 'registro' from jsonb_array_elements(public.bitacora('Ca
 select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.n('previo'))$$, 'P0001', 'El recibo CB 000001 se registró antes que el anulado: no puede ser su corrección.', 'uno anterior no corrige');
 select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.n('gasto'))$$, 'P0001', 'Uno es una entrada de dinero y el otro una salida: no se corrigen entre sí.', 'un gasto no corrige un cobro');
 select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), (select app.recibo_texto(serie, numero) from app.operacion where revierte_a = pg_temp.id('mal')))$$, 'P0001', null, 'la anulación no es el correcto');
-select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), 'CB 999')$$, 'P0001', 'No hay un recibo CB 000999.', 'el correcto existe');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), 'CB 999')$$, 'P0001', 'No hay un recibo CB-000999.', 'el correcto existe');
+select lives_ok($$select public.vincular_correccion(pg_temp.id('mal'), (select app.comprobante(serie, numero, fecha) from app.operacion where id = pg_temp.id('bien')))$$, 'vale con el año, como sale impreso');
+select is(pg_temp.fila('mal') -> 'correcto' ->> 'id', pg_temp.id('bien')::text, 'y encuentra el mismo recibo');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), 'CB-2001-000003')$$, 'P0001', 'No hay un recibo CB-2001-000003.', 'el mismo número de otro año no vale');
 select throws_ok($$select public.vincular_correccion(null, pg_temp.n('bien'))$$, 'P0002', 'Recibo no encontrado.', 'el anulado existe');
 
 -- ============================================================ el correcto también se anula, y se quita el vínculo

@@ -25,7 +25,9 @@ Actualizado el 24-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 - **Hecho en `feat/garantias`**, encima de la de la fecha del pase: OPE-06, garantías de alquiler con retención en un solo asiento. Cómo quedó: en el plan. Migración `20270201400000`, prueba 163.
 - **Hecho en `feat/ajustes`**, encima de la de garantías: CTB-13 e INV-03, ajustes controlados de deudas, ahorro e inventario. Cómo quedó: en el plan. Migración `20270201500000`, prueba 164.
 - **Hecho en `feat/estados-complementarios`**, encima de la de ajustes: EF-03, EF-04 y EF-05, flujo de efectivo, cambios en el patrimonio y notas. Cómo quedó y qué debe revisar QUIVO: [`plan-estados-financieros.md`](plan-estados-financieros.md). Migración `20270201600000`, prueba 165.
-- **Después:** corregir el informe contable y la guía (DOC-01). Migración libre: `20270201700000`, prueba 166.
+- **Número con año en los impresos** (`feat/numero-impreso`, sobre estados): hecho; falta su revisión de código.
+- **Informe contable (DOC-01):** corregida la copia, [`entrega/informe-logica-contable.md`](entrega/informe-logica-contable.md). **Falta el documento compartido y la guía publicada:** la cuenta de Claude conectada el 24-dic no los puede abrir. Se actualizan entrando con la cuenta que los creó. La guía se cambia junto con el sistema de práctica, para que muestre lo mismo.
+- Migración libre: `20270201800000`, prueba 166.
 - Al juntar `feat/informe-bases` (#91) con esta rama hay que correr todas las pruebas de base: el informe a las bases busca glosas por su comienzo.
 
 Esperan permiso del CTO: unir #89 y #91 sin las pruebas de GitHub (detenidas por facturación), y aplicar las migraciones pendientes en producción.

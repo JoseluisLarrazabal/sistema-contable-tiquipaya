@@ -54,7 +54,7 @@ async function Correcciones(rol: Rol) {
                   {edita && (!correcto || correcto.anulado) && (
                     <FormAccion accion={vincular} aviso secundario boton={<>Guardar<span className="sr"> el correcto de {original.recibo}</span></>}>
                       <input type="hidden" name="anulada" value={original.id} />
-                      <Campo id={`cor-${original.id}`} name="correcta" etiqueta="N.º del recibo correcto" placeholder="HR 000123" required maxLength={20} autoComplete="off" spellCheck={false} />
+                      <Campo id={`cor-${original.id}`} name="correcta" etiqueta="N.º del recibo correcto" placeholder="HR-2027-000123" required maxLength={20} autoComplete="off" spellCheck={false} />
                     </FormAccion>
                   )}
                 </td>

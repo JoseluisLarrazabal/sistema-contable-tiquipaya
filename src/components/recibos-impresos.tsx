@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AJUSTE_CERO, LIMITE_AJUSTE_MM, armarImpresion, camposHR, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, type Ajuste, type ReciboCobro, type ReciboImpreso } from "@/lib/impresion";
+import { AJUSTE_CERO, LIMITE_AJUSTE_MM, armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, type Ajuste, type ReciboCobro, type ReciboImpreso } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
@@ -103,7 +103,7 @@ function CabeceraCobro({ r, numero, semana, gestion }: { r: ReciboImpreso; numer
 function Ahorro({ r }: { r: ReciboImpreso }) {
   return (
     <>
-      <CabeceraCobro r={r} numero={r.numero_texto} semana={r.semana} gestion={r.gestion} />
+      <CabeceraCobro r={r} numero={comprobante(r)} semana={r.semana} gestion={r.gestion} />
       <R x={26} y={132} w={556} h={54} />
       <i className="linea-h" style={{ left: "26pt", top: "148pt", width: "556pt" }} />
       {[104, 398, 456, 512].map((x) => <i key={x} className="linea-v" style={{ left: `${x}pt`, top: "132pt", height: "54pt" }} />)}
@@ -164,7 +164,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
           <h1>{ahorro ? "Devolución de ahorro" : "Comprobante de egreso"}</h1>
           <p>{LUGAR}, {f.larga} · {r.hora}</p>
         </div>
-        <p className="eg-doc-num"><span>N.º</span> {r.serie} {r.numero_texto}</p>
+        <p className="eg-doc-num"><span>N.º</span> {comprobante(r)}</p>
       </header>
       <dl className="eg-doc-datos">
         <dt>{ahorro ? "Se devuelve a" : "Se paga a"}</dt><dd className="fuerte">{r.beneficiario}</dd>
@@ -206,7 +206,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
           <h1>Recibo de ingreso</h1>
           <p>{LUGAR}, {f.larga} · {r.hora}</p>
         </div>
-        <p className="eg-doc-num"><span>N.º</span> {r.serie} {r.numero_texto}</p>
+        <p className="eg-doc-num"><span>N.º</span> {comprobante(r)}</p>
       </header>
       <dl className="eg-doc-datos">
         <dt>Recibí de</dt><dd className="fuerte">{pagador || "—"}</dd>

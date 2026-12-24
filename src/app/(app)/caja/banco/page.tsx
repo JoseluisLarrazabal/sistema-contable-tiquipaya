@@ -6,6 +6,7 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
+import { comprobante } from "@/lib/impresion";
 import { escribe, type Rol } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
 import { Pagina, Tabla } from "../../configuracion/pagina";
@@ -80,7 +81,7 @@ async function Banco(rol: Rol) {
           <thead><tr><th scope="col">Fecha</th><th scope="col">Comprobante</th><th scope="col">Cuenta</th><th scope="col">Movimiento</th><th scope="col">Referencia</th><th scope="col" className="num imp">Entra</th><th scope="col" className="num imp">Sale</th>{escribe(rol) && <th scope="col"><span className="sr">Acciones</span></th>}</tr></thead>
           <tbody>
             {lista.map((m) => {
-              const recibo = `${m.serie}-${m.fecha.slice(0, 4)}-${String(m.numero).padStart(6, "0")}`;
+              const recibo = comprobante(m);
               const monto = `${m.moneda === "USD" ? "USD " : ""}${formatearMonto(aCentavos(Number(m.total)))}`;
               return (
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
