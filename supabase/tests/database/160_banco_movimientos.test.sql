@@ -1,5 +1,5 @@
 begin;
-select plan(66);
+select no_plan();
 
 -- BAN-06 y OPE-05: egresos por cheque o transferencia, comisiones e intereses del banco. El «hoy» se fija: miércoles 16-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -26,7 +26,7 @@ create function pg_temp.v(p text) returns uuid language sql as $$ select v from 
 create function pg_temp.mov(p_k text, p_concepto text, p_importe numeric, p_mas jsonb default '{}', p_banco text default 'BCO') returns text language plpgsql as $$
 declare v jsonb;
 begin
-  v := public.registrar_movimiento_banco(p_k, jsonb_build_object('banco', p_banco, 'concepto', p_concepto, 'importe', p_importe, 'referencia', 'Extracto junio') || p_mas);
+  v := public.registrar_movimiento_banco(p_k, jsonb_build_object('banco', p_banco, 'concepto', p_concepto, 'importe', p_importe, 'referencia', 'Extracto junio', 'fondo', 'F1') || p_mas);
   insert into ids values (p_k, (v ->> 'operacion_id')::uuid) on conflict (k) do nothing;
   return 'ok';
 exception when others then return sqlstate || ': ' || sqlerrm;
@@ -61,7 +61,8 @@ from app.plan_cuentas p cross join (values
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, 'BOB'), ('41', 'Aportes', 'acreedora', 'ingreso', true, 'BOB'), ('42', 'Intereses bancarios', 'acreedora', 'ingreso', true, 'BOB'),
   ('5', 'Gastos', 'deudora', 'gasto', false, 'BOB'), ('51', 'Limpieza', 'deudora', 'gasto', true, 'BOB'), ('52', 'Comisiones bancarias', 'deudora', 'gasto', true, 'BOB')) v (codigo, nombre, nat, clase, imp, mon)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
-select public.configurar_serie(s, s, 0) from unnest(array['EG', 'RC', 'TR']) s;
+select public.guardar_centro_costo('F1', 'Fondo Uno', '2026-01-01');
+select public.configurar_serie(s, s, 0) from unnest(array['EG', 'RC', 'TR', 'AP']) s;
 select public.guardar_caja('ING', 'Caja principal', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja de ahorro', 'ahorro', 'BOB', '15');
 select public.guardar_cuenta_bancaria('BCO', 'Banco Uno', 'Banco Ficticio', '100-1', 'BOB', '12');
@@ -168,6 +169,57 @@ reset role;
 select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"ing:1","sentido":"entrada","caja":"ING","fecha":"2027-06-10","lineas":[{"concepto":"APORTE","importe":5}]}')$$), 'precierre|cerrado', 'el efectivo sigue protegido');
 select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"ingreso:1","sentido":"entrada","caja":"BCO","lineas":[{"concepto":"APORTE","importe":5}]}')$$), '^P0001: Una cuenta de banco se mueve con', 'otra vía no mueve el banco');
 
+-- La corrección va en la fecha del movimiento: el día cerrado no la frena y el saldo de esa fecha queda bien.
+set local role authenticated;
+select is(pg_temp.err(format('select public.anular_recibos(array[%L]::uuid[], %L)', pg_temp.v('f1'), 'Importe equivocado')), 'ok', 'un movimiento de un día cerrado se anula');
+reset role;
+select is((select fecha from app.operacion where revierte_a = pg_temp.v('f1')), '2027-06-10'::date, 'con la fecha del movimiento');
+set local role authenticated;
+select is(pg_temp.mov('f4', 'INTER', 2, '{"fecha":"2027-06-10"}'), 'ok', 'y se registra de nuevo, ya corregido');
+reset role;
+alter table app.precierre disable trigger user;
+delete from app.precierre where clave = 'pre-1';
+alter table app.precierre enable trigger user;
+
+-- Lo que mueve solo el banco no abre un día por cerrar.
+select is(app.fechas_precierre('aaaaaaaa-0000-0000-0000-000000000001'), array['2027-06-16']::date[], 'el 10 de junio solo se movió el banco: no hay que cerrarlo');
+
+-- Con el periodo de la fecha cerrado, la anulación va con fecha de hoy.
+set local role authenticated;
+select is(pg_temp.mov('p1', 'INTER', 4, '{"fecha":"2027-05-20"}'), 'ok', 'interés de mayo, con mayo abierto');
+reset role;
+alter table app.periodo disable trigger user;
+update app.periodo set estado = 'cerrado' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and '2027-05-20' between fecha_inicio and fecha_fin;
+alter table app.periodo enable trigger user;
+set local role authenticated;
+select matches(pg_temp.mov('p2', 'INTER', 4, '{"fecha":"2027-05-21"}'), 'cerrado', 'en un mes cerrado no entra nada');
+select is(pg_temp.err(format('select public.anular_recibos(array[%L]::uuid[], %L)', pg_temp.v('p1'), 'No era de aquí')), 'ok', 'anular lo de un mes cerrado');
+reset role;
+select is((select fecha from app.operacion where revierte_a = pg_temp.v('p1')), '2027-06-16'::date, 'va con fecha de hoy');
+
+-- ============================================================ fondo, reportes y saldo de apertura
+set local role authenticated;
+select matches(pg_temp.mov('g1', 'INTER', 1, '{"fondo":null,"referencia":"g"}'), 'Elige el fondo', 'sin fondo en el concepto, hay que elegirlo');
+select matches(pg_temp.mov('g2', 'INTER', 1, '{"fondo":"NADA","referencia":"g"}'), 'fondo no encontrado', 'un fondo que no existe se rechaza');
+reset role;
+select is((select f.codigo from app.operacion_linea l join app.centro_costo f on f.id = l.centro_costo_id where l.operacion_id = pg_temp.v('a2')), 'F1', 'el depósito queda en el fondo elegido');
+set local role authenticated;
+select is((public.reporte_ingresos('2027-06-01', '2027-06-16', 'BCO') -> 'total' ->> 'bs')::numeric, 98.05, 'los reportes de ingresos suman lo del banco: 100 + 2 + 0,05, menos los 4 de mayo anulados hoy');
+select is((public.reporte_ingresos('2027-06-01', '2027-06-16') -> 'total' ->> 'bs')::numeric, 5106.05, 'junto con la caja (5.000) y el banco de ahorros (8)');
+reset role;
+insert into app.operacion (org_id, fecha, sentido, caja_id, moneda, total, serie, numero, origen, idempotency_key)
+select k.org_id, '2027-06-14', 'entrada', k.id, 'BOB', 50, 'AP', 1, 'apertura', 'apertura:fixture' from app.caja k where k.codigo = 'BAH' and k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+set local role authenticated;
+select matches(pg_temp.mov('s1', 'INTER', 3, '{"fecha":"2027-06-13"}', 'BAH'), 'anterior al saldo de apertura', 'lo anterior a la apertura ya está en su saldo');
+select is(pg_temp.mov('s2', 'INTER', 3, '{"fecha":"2027-06-14","referencia":"s2"}', 'BAH'), 'ok', 'desde su fecha, sí');
+reset role;
+select pg_temp.como('ADM');
+select public.guardar_concepto('SINCTA', 'Gasto sin cuenta', 'egreso', 'EG', null, false, true, true, '{ADM,CON}');
+select pg_temp.como('CON');
+set local role authenticated;
+select matches(pg_temp.eg('z1', 'BCO', 10, 'Cheque 9', 'SINCTA'), 'No se pudo contabilizar', 'un egreso por banco no queda sin asiento');
+reset role;
+
 -- ============================================================ anulación, impresión y lectura
 set local role authenticated;
 select is(pg_temp.err(format('select public.anular_recibos(array[%L]::uuid[], %L)', pg_temp.v('e1'), 'Cheque devuelto')), 'ok', 'anular un egreso por banco');
@@ -178,7 +230,7 @@ select is((select public.imprimir_recibos(array[pg_temp.v('a5')]) -> 0 ->> 'paga
 reset role;
 select pg_temp.como('FIS');
 set local role authenticated;
-select is((select count(*)::int from public.v_banco_movimientos), 8, 'fiscalización lee: e1, m1, m3, m4, a2, a5, a6 y f1');
+select is((select count(*)::int from public.v_banco_movimientos), 11, 'fiscalización lee: e1, m1, m3, m4, a2, a5, a6, f1, f4, p1 y s2');
 reset role;
 select pg_temp.como('AUX');
 set local role authenticated;

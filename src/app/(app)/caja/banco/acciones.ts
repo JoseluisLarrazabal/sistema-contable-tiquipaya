@@ -16,10 +16,12 @@ export const registrar = crearAccion("banco", "/caja", "CON")(async (f, rpc) => 
     p_clave: randomUUID(),
     p_datos: {
       banco, concepto, importe: importe / 100, fecha: fecha(f, "fecha"),
-      referencia: texto(f, "referencia", "Referencia", 200, true), detalle: texto(f, "detalle", "Detalle", 500), depositante: texto(f, "depositante", "Quién depositó", 200),
+      referencia: texto(f, "referencia", "Referencia", 200, true), detalle: texto(f, "detalle", "Detalle", 500), depositante: texto(f, "depositante", "Quién depositó", 200), fondo: texto(f, "fondo", "Fondo", 20),
     },
   }).catch((e) => {
     if (e instanceof Invalida && e.message.startsWith("saldo insuficiente")) throw new Invalida("La cuenta no tenía ese saldo en esa fecha. Registra antes el depósito o el traspaso que falta.", "importe");
+    const campo = e instanceof Invalida && Object.entries({ "Escribe quién hizo": "depositante", "Elige el fondo": "fondo", "Ese movimiento es anterior": "fecha" }).find(([t]) => e.message.startsWith(t))?.[1];
+    if (campo) throw new Invalida((e as Invalida).message, campo);
     throw e;
   })) as { comprobante: string };
   return { ok: `Registrado con el comprobante ${r.comprobante}.` };

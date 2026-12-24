@@ -40,7 +40,8 @@
 30000;Seguro social;Dinero de terceros;IN;Contabilidad y Administración;2140201;;;2026-01-01;;;si;no;por validar;¿Es dinero de un tercero (2140201, inactiva) o aporte propio (4120105)? ¿Precio (los Bs 10 de la lista son de relleno) y fondo?;Importe libre, solo Contabilidad, mismo fondo. Antes hay que decidir la cuenta y el fondo;
 40000;Ahorro de afiliado;Ahorro de afiliados;AH;Contabilidad y Administración;2140101;sin fondo;libre;2026-01-01;ahorro;;si;no;listo;;;Es dinero del socio, no un ingreso. La auxiliar lo cobra junto con la hoja o en Ahorros
 60001;Devolución a caja o bancos;Ingreso;TR;Contabilidad y Administración;1110101;;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
-1030;Intereses bancarios;Ingreso;IN;Contabilidad y Administración;4210101;FON-BC;libre;2026-01-01;;;no;no;listo;;;Bolsa Común: ingreso propio sin reparto específico (contadora 22-dic, SIS-154)
+1030;Intereses bancarios;Ingreso;IN;Contabilidad y Administración;4210101;FON-BC;libre;2026-01-01;banco_interes;;no;no;listo;;;Bolsa Común: ingreso propio sin reparto específico (contadora 22-dic, SIS-154)
+EG-6310102;Comisión del banco;Egreso (gasto);EG;Contabilidad y Administración;6310102;al registrar;libre;2026-01-01;banco_comision;;no;no;listo;;;Se registra en Cajas y arqueo, Banco (BAN-06). La cuenta está preguntada en DEC-43
 EG-1230801;Activo fijo;Egreso (gasto);EG;Contabilidad y Administración;1230801;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta cambia según el bien (1230801 a 1230806): ¿un concepto por tipo de bien?;;
 EG-3110105;Ajuste contable;Egreso (gasto);EG;Contabilidad y Administración;3210103;al registrar;libre;2026-01-01;;;no;no;no se carga;"El ajuste contable no se usa como comodín; su cuenta está inactiva";;
 EG-6115001;Aporte a central de transporte;Egreso (gasto);EG;Contabilidad y Administración;6111106;al registrar;libre;2026-01-01;;;no;no;listo;;;

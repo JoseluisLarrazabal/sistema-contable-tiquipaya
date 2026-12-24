@@ -126,9 +126,12 @@ Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber 
 ### Movimientos del banco y egresos por banco (BAN-06, OPE-05): cómo quedó
 
 - **Egresos** ofrece a Contabilidad el banco general en bolivianos en «Sale de». El respaldo tiene que llevar el número del cheque o de la transferencia. El banco de ahorros no paga egresos.
-- **Cajas y arqueo, «Banco»**: comisión, interés y depósitos directos en el banco general (se dice quién depositó). El banco de ahorros solo admite su comisión, su interés y traspasos. Registra Contabilidad; Administración y los que miran ven la lista.
+- **Cajas y arqueo, «Banco»**: comisión, interés y depósitos directos en el banco general (se dice quién depositó). El banco de ahorros solo admite su comisión, su interés y traspasos. Registra Contabilidad; Administración puede además imprimir y anular; los que miran ven la lista. Si el concepto no tiene fondo propio, se elige.
 - Son dos usos nuevos de concepto, «comisión que cobra» e «interés que abona», uno por organización, con importe libre. Los crea la contadora en Conceptos: sin ellos la pantalla avisa.
-- Entra con la **fecha del extracto**, aunque ese día ya esté cerrado, mientras el mes siga abierto: el banco no se arquea y el cierre del día es de las cajas.
+- Entra con la **fecha del extracto**, aunque ese día ya esté cerrado, mientras el mes siga abierto: el banco no se arquea y el cierre del día es de las cajas. No abre un día por cerrar. Anterior al saldo de apertura de esa cuenta se rechaza: el saldo ya lo incluye. Del mismo día de la apertura se admite: hay que mirar si el saldo ya lo contaba.
+- Anularlo lleva la **misma fecha** mientras ese mes siga abierto; con el mes cerrado, la de hoy.
+- Los reportes «Ingresos por documento» y «Resumen de ingresos» suman lo que entró por el banco y permiten separarlo.
+- Un egreso por banco sin cuenta contable se rechaza; desde la caja sigue quedando pendiente.
 - La misma cuenta, concepto, fecha, importe y referencia dos veces se rechaza y dice con qué comprobante se registró.
 - **Omitido:** pagar o cobrar deudas por banco (el camino es traspasar a la caja y pagar) y las cuentas en dólares. El interés del banco de ahorros queda en esa cuenta: no se puede cruzar al banco general por traspaso.
 - Migración `20270201100000_banco_movimientos`, prueba 160.

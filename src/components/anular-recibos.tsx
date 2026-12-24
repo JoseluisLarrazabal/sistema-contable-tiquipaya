@@ -113,7 +113,7 @@ function Contenido({ destino, alCerrar, alHecho, ocupadoRef }: { destino: Destin
   return (
     <form className="dlg-cuerpo" onSubmit={(e) => { e.preventDefault(); confirmar(); }} aria-busy={pendiente}>
       <h2 id="anu-t" className="sec">Anular recibos</h2>
-      <p className="hint">El recibo original no se borra: queda guardado, marcado ANULADO, con quién lo anuló y el motivo. Se crea una anulación con la fecha de hoy y la caja vuelve a su saldo anterior. Para corregir, anula y registra de nuevo.</p>
+      <p className="hint">El recibo original no se borra: queda guardado, marcado ANULADO, con quién lo anuló y el motivo. Se crea una anulación con la fecha de hoy (la de un movimiento del banco lleva su misma fecha) y la caja vuelve a su saldo anterior. Para corregir, anula y registra de nuevo.</p>
       {recibos === null ? <p className="hint" role="status">Cargando…</p> : (
         <fieldset className="anu-recibos" disabled={pendiente}>
           <legend className="sr">Recibos que se anulan</legend>

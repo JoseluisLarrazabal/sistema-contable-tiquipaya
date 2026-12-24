@@ -41,13 +41,36 @@ select pg_temp.parchar('app.operacion_tesoreria()', 'if new.caja_destino_id is n
       raise exception ''Una cuenta de banco se mueve con traspasos, con egresos por cheque o transferencia y con sus propias comisiones e intereses.''');
 
 -- El cierre del día protege el efectivo contado. Lo que el banco cargó o abonó se conoce después, con el extracto: entra con su fecha
--- mientras el periodo siga abierto, igual que un asiento manual. No toca ninguna caja.
+-- mientras el periodo siga abierto, igual que un asiento manual. No toca ninguna caja. Su anulación, igual.
 select pg_temp.parchar('app.operacion_cierre()', '  v_msg := app.rechazo_cierre(new.org_id, new.fecha);',
-  '  if new.revierte_a is null and new.caja_destino_id is null and new.idempotency_key like ''banco:%''
+  '  if new.caja_destino_id is null and (new.idempotency_key like ''banco:%''
+       or exists (select 1 from app.operacion o where o.org_id = new.org_id and o.id = new.revierte_a and o.idempotency_key like ''banco:%''))
      and exists (select 1 from app.caja k where k.org_id = new.org_id and k.id = new.caja_id and k.tipo = ''banco'') then
     return new;
   end if;
   v_msg := app.rechazo_cierre(new.org_id, new.fecha);');
+
+-- El error se corrige en la fecha del movimiento mientras su periodo siga abierto; con el periodo cerrado, con fecha de hoy.
+-- El periodo se bloquea aquí, antes que las operaciones y las cajas, como en el resto de la función.
+select pg_temp.parchar('public.anular_recibos(uuid[],text)', '  perform app.exigir_periodo_abierto(v_org, v_hoy);
+', '  perform app.exigir_periodo_abierto(v_org, v_hoy);
+  perform 1 from app.periodo p where p.org_id = v_org and exists (select 1 from app.operacion o where o.org_id = v_org and o.id = any (v_ids)
+    and o.idempotency_key like ''banco:%'' and o.fecha between p.fecha_inicio and p.fecha_fin) order by p.fecha_inicio for share;
+');
+select pg_temp.parchar('public.anular_recibos(uuid[],text)', 'v_new := app.anular_operacion(v_id, v_hoy, v_motivo, false);',
+  'v_new := app.anular_operacion(v_id, coalesce((select o.fecha from app.operacion o join app.periodo p on p.org_id = o.org_id and o.fecha between p.fecha_inicio and p.fecha_fin
+      where o.org_id = v_org and o.id = v_id and o.idempotency_key like ''banco:%'' and p.estado = ''abierto''), v_hoy), v_motivo, false);');
+
+-- El día que se cierra es el de las cajas: lo que movió un banco sin una caja enfrente no abre un día por cerrar.
+select pg_temp.parchar('app.fechas_precierre(uuid)', 'where o.org_id = p_org and o.origen is distinct from ''cierre_pase'') as ultima',
+  'join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
+        where o.org_id = p_org and o.origen is distinct from ''cierre_pase'' and (k.tipo <> ''banco'' or o.caja_destino_id is not null)) as ultima');
+select pg_temp.parchar('public.cierre_estado()', 'select min(o.fecha) into v_desde from app.operacion o
+  where o.org_id = v_org and', 'select min(o.fecha) into v_desde from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
+  where o.org_id = v_org and (k.tipo <> ''banco'' or o.caja_destino_id is not null) and');
+
+-- Los reportes de ingresos suman también lo que entró directo al banco (el saldo de apertura de un banco no es un ingreso).
+select pg_temp.parchar('app.filas_ingresos(uuid,date,date)', 'and ca.tipo = ''ingresos'' and', 'and (ca.tipo = ''ingresos'' or ca.tipo = ''banco'' and o.serie <> ''AP'') and');
 
 -- ---------------------------------------------------------------- egresos: también desde el banco general
 select pg_temp.parchar('public.registrar_egreso(text,jsonb,boolean)', '  if v_tipo <> ''ingresos'' then
@@ -71,11 +94,16 @@ select pg_temp.parchar('public.registrar_egreso(text,jsonb,boolean)', '  -- Tamb
     raise exception ''el concepto % es la comisión del banco: se registra en Movimientos del banco'', v_conc.codigo using errcode = ''P0001'', hint = ''recargar'';
   end if;
   -- También sin el uso: su regla pide una deuda y el egreso quedaría pendiente para siempre.');
+-- El Mayor del banco tiene que decir lo mismo que el extracto: sin asiento no se registra.
+select pg_temp.parchar('public.registrar_egreso(text,jsonb,boolean)', '  perform app.contabilizar_operacion(v_id);', '  if app.contabilizar_operacion(v_id) is null and v_tipo = ''banco'' then
+    raise exception ''No se pudo contabilizar: %'', coalesce((select m.motivo from app.operacion_motivo m where m.org_id = v_org and m.operacion_id = v_id), ''el concepto no tiene cuenta'')
+      using errcode = ''P0001'';
+  end if;');
 select pg_temp.parchar('public.imprimir_recibos(uuid[])', '(k.uso in (''nivelacion'', ''frecuencia_semanal'', ''frecuencia_anual'', ''frecuencia_camioneta'')',
   '(k.uso in (''nivelacion'', ''frecuencia_semanal'', ''frecuencia_anual'', ''frecuencia_camioneta'', ''banco_interes'')');
 
 -- ---------------------------------------------------------------- lo que el banco cobra o abona por su cuenta
--- p_datos: banco, concepto, importe, fecha (la del extracto; hoy si falta), referencia, detalle y depositante.
+-- p_datos: banco, concepto, importe, fecha (la del extracto; hoy si falta), referencia, detalle, depositante y fondo (si falta, el del concepto).
 -- La comisión y el interés valen en las dos cuentas; un abono de otro concepto, solo en el banco general y con quién lo depositó.
 create function public.registrar_movimiento_banco(p_clave text, p_datos jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -87,6 +115,8 @@ declare
   v_ref text;
   v_det text;
   v_dep text;
+  v_fondo text;
+  v_apertura date;
   v_caja app.caja;
   v_c app.concepto;
   v_propio boolean;
@@ -100,7 +130,7 @@ begin
   if p_clave is null or btrim(p_clave) = '' or length(p_clave) > 80 then
     raise exception 'La clave es obligatoria (texto de hasta 80 caracteres).' using errcode = 'P0001';
   end if;
-  perform app.obl_claves(p_datos, array['banco', 'concepto', 'importe', 'fecha', 'referencia', 'detalle', 'depositante'], 'el movimiento del banco');
+  perform app.obl_claves(p_datos, array['banco', 'concepto', 'importe', 'fecha', 'referencia', 'detalle', 'depositante', 'fondo'], 'el movimiento del banco');
   if jsonb_typeof(p_datos -> 'banco') is distinct from 'string' then
     raise exception 'Elige la cuenta del banco.' using errcode = 'P0001';
   end if;
@@ -115,6 +145,7 @@ begin
   v_ref := app.obl_texto(p_datos -> 'referencia', 'la referencia', 200, true);
   v_det := app.obl_texto(p_datos -> 'detalle', 'el detalle', 500, false);
   v_dep := app.obl_texto(p_datos -> 'depositante', 'quién depositó', 200, false);
+  v_fondo := app.obl_texto(p_datos -> 'fondo', 'el fondo', 20, false);
 
   perform pg_advisory_xact_lock(hashtextextended('operacion_clave:' || v_org::text || ':' || v_key, 0));
   select * into v_o from app.operacion o where o.org_id = v_org and o.idempotency_key = v_key;
@@ -162,6 +193,17 @@ begin
     raise exception 'Escribe quién hizo el depósito.' using errcode = 'P0001';
   end if;
 
+  if v_fondo is null and v_c.centro_costo_id is null then
+    raise exception 'Elige el fondo: el concepto % no tiene uno propio.', v_c.nombre using errcode = 'P0001';
+  end if;
+  -- El saldo de apertura se copió del extracto: ya incluye lo anterior a su fecha.
+  select max(o.fecha) into v_apertura from app.operacion o
+  where o.org_id = v_org and o.caja_id = v_caja.id and o.origen = 'apertura' and o.revierte_a is null
+    and not exists (select 1 from app.operacion a where a.org_id = v_org and a.revierte_a = o.id);
+  if v_fecha < v_apertura then
+    raise exception 'Ese movimiento es anterior al saldo de apertura de % (%), que ya lo incluye: no se registra.', v_caja.nombre, to_char(v_apertura, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
+
   -- El mismo cargo del extracto, registrado dos veces (dos pestañas, dos personas). Con la cuenta bloqueada, ve lo confirmado.
   select app.comprobante(o.serie, o.numero, o.fecha) into v_otro
   from app.operacion o
@@ -176,7 +218,7 @@ begin
 
   v_sentido := case v_c.naturaleza when 'egreso' then 'salida' else 'entrada' end;
   v_op := jsonb_build_object('idempotency_key', v_key, 'sentido', v_sentido, 'caja', v_caja.codigo, 'fecha', v_fecha,
-    'lineas', jsonb_build_array(jsonb_build_object('concepto', v_c.codigo, 'cantidad', 1, 'importe', v_importe)));
+    'lineas', jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('concepto', v_c.codigo, 'cantidad', 1, 'importe', v_importe, 'fondo', v_fondo))));
   v_id := app.registrar_operacion(v_op, false);
   insert into app.operacion_detalle (org_id, operacion_id, beneficiario, glosa, respaldo)
   values (v_org, v_id, coalesce(v_dep, v_caja.banco), coalesce(v_det, v_c.nombre), v_ref);

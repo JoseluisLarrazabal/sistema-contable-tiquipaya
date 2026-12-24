@@ -229,7 +229,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
     clave.current = null;
     dispatch({ t: "nuevo" });
     setErrImp("");
-    setF({ ...VACIA, caja: cajaSel });
+    setF({ ...VACIA, caja: caja?.banco ? (cajas[0]?.codigo ?? "") : cajaSel }); // el siguiente pago en efectivo no sale del banco por descuido
     setModo("libre");
     setPersona(null);
     buscador.current?.limpiar();
@@ -400,7 +400,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="eg-dup" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />
-                      <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{formatearBs(aCentavos(dup.total))}</b> a este beneficiario, con este concepto y desde la misma cuenta{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro pago?</span>
+                      <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{formatearBs(aCentavos(dup.total))}</b> a este beneficiario, con este concepto{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro pago?</span>
                       <button type="button" className="btn" onClick={() => void enviar(true)}>Registrar de todos modos</button>
                       <button type="button" className="enlace" onClick={() => { dispatch({ t: "descarta_aviso" }); foco.current = "eg-importe"; }}>Revisar los datos</button>
                     </div>
