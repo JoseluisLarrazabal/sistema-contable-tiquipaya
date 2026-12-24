@@ -119,7 +119,7 @@ function Movimientos({ filas, movs, corregir }: { filas: FilaGeneral[]; movs: Aw
               {movs.map((m) => (
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                   <td>{formatearFecha(m.fecha)}</td>
-                  <td>{m.serie} {String(m.numero).padStart(6, "0")}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}</td>
+                  <td>{m.serie} {String(m.numero).padStart(6, "0")}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.fuera_plazo !== null && <span className="hint"> Fuera de plazo: {m.fuera_plazo}</span>}</td>
                   <td className="num">{dinero(m.importe, m.moneda)}</td>
                   <td>{m.anulado ? "Anulado" : "Vigente"}</td>
                   <td>{pasable(m) && <Link href={`/ahorros/consulta?persona=${persona_id}&corregir=${m.operacion_id}#corregir`} aria-label={`Pasar a otro socio el ${m.serie} ${m.numero}`}>Pasar a otro socio</Link>}</td>

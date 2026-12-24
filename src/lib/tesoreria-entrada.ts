@@ -10,8 +10,9 @@ export const esMoneda = (m: unknown): m is Moneda => m === "BOB" || m === "USD";
 const mal = (campo: string, error: string) => ({ ok: false as const, campo, error });
 
 // ---------------------------------------------------------------- ahorro sin hoja
-export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string };
-export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB" };
+// motivo: solo cuando la recepción de ahorros está cerrada; lo exige la base.
+export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string; motivo: string };
+export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB", motivo: "" };
 export type AhorroValido = { ok: true; datos: Record<string, unknown>; importe: number } | ReturnType<typeof mal>;
 
 export function validarAhorro(e: EntradaAhorro): AhorroValido {
@@ -22,7 +23,10 @@ export function validarAhorro(e: EntradaAhorro): AhorroValido {
   if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda.");
   const importe = importeAhorro(e.importe);
   if (typeof importe === "string") return mal("importe", importe);
-  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda } };
+  const motivo = s(e.motivo).trim();
+  if (motivo && (motivo.length < 3 || motivo.length > 200)) return mal("motivo", "Escribe el motivo (de 3 a 200 caracteres).");
+  if (MALOS.test(motivo) || !bienFormado(motivo)) return mal("motivo", "El motivo contiene caracteres no permitidos.");
+  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}) } };
 }
 // En centavos, o el motivo por el que no vale.
 function importeAhorro(t: string): number | string {
