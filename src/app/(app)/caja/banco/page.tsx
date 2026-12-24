@@ -10,7 +10,7 @@ import { comprobante } from "@/lib/impresion";
 import { escribe, type Rol } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
 import { Pagina, Tabla } from "../../configuracion/pagina";
-import { registrar } from "./acciones";
+import { anotarBoleta, registrar } from "./acciones";
 import { Imprimir } from "./imprimir";
 import { Selector } from "./selector";
 
@@ -23,20 +23,25 @@ type Mov = {
   sentido: "entrada" | "salida"; total: number; moneda: "BOB" | "USD"; anulado: boolean;
 };
 
+type Deposito = { operacion_id: string; fecha: string; serie: string; numero: number; caja: string; banco: string; total: number; moneda: "BOB" | "USD"; boleta: string | null };
+
 export default function Page() {
   return <Pagina titulo="Movimientos del banco" hijo={Banco} volver={{ href: "/caja", texto: "Cajas y arqueo" }} />;
 }
 
 async function Banco(rol: Rol) {
   const supabase = await crearCliente();
-  const [cuentas, conceptos, fondos, movs] = await Promise.all([
+  const [cuentas, conceptos, fondos, movs, depositos] = await Promise.all([
     supabase.from("v_cajas_catalogo").select("codigo, nombre, uso").eq("tipo", "banco").eq("moneda", "BOB").order("uso", { ascending: false }).order("codigo"),
     supabase.from("v_conceptos").select("codigo, nombre, uso, naturaleza, serie, fondo, requisito, exige_persona, roles_habilitados").eq("activo", true).eq("importe_libre", true).order("nombre"),
     supabase.from("v_centros_costo").select("codigo, nombre, vigente_hasta").order("codigo"),
     supabase.from("v_banco_movimientos").select("operacion_id, fecha, serie, numero, banco, concepto, beneficiario, detalle, referencia, sentido, total, moneda, anulado")
       .order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(50),
+    // Primero los que no tienen boleta; los de mañana todavía no se depositan.
+    supabase.from("v_depositos").select("operacion_id, fecha, serie, numero, caja, banco, total, moneda, boleta").lte("fecha", hoyIso())
+      .order("pendiente", { ascending: false }).order("fecha", { ascending: false }).order("numero", { ascending: false }).limit(20),
   ]);
-  const falla = cuentas.error ?? conceptos.error ?? fondos.error ?? movs.error;
+  const falla = cuentas.error ?? conceptos.error ?? fondos.error ?? movs.error ?? depositos.error;
   if (falla) {
     console.error(`banco: ${falla.code ?? ""} ${falla.message}`);
     return <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudieron cargar los movimientos del banco. Vuelve a intentarlo.</p>;
@@ -75,6 +80,7 @@ async function Banco(rol: Rol) {
           </FormAccion>
         </>
       ))}
+      <Depositos lista={depositos.data as Deposito[]} actua={escribe(rol)} />
       <h2 className="sec">Últimos movimientos</h2>
       {lista.length === 0 ? <p>Todavía no hay movimientos propios del banco.</p> : (
         <Tabla etiqueta="Últimos movimientos del banco">
@@ -98,6 +104,39 @@ async function Banco(rol: Rol) {
             })}
           </tbody>
         </Tabla>
+      )}
+    </>
+  );
+}
+
+// Los pases que hace el cierre del día. El número de la boleta se conoce después, al volver del banco.
+function Depositos({ lista, actua }: { lista: Deposito[]; actua: boolean }) {
+  return (
+    <>
+      <h2 className="sec">Depósitos del cierre del día</h2>
+      {lista.length === 0 ? <p>Todavía no hay depósitos del cierre.</p> : (
+        <>
+          <p className="hint">{actua ? "Anota el número de la boleta que da el banco. " : ""}Primero salen los que no la tienen.</p>
+          <ul className="cie-pases">
+            {lista.map((d) => {
+              const recibo = comprobante(d);
+              return (
+                <li key={d.operacion_id}>
+                  <b className="num">{recibo}</b> · {formatearFecha(d.fecha)} · {d.moneda === "USD" ? "USD" : "Bs"} {formatearMonto(aCentavos(Number(d.total)))} de {d.caja} a {d.banco}. {d.boleta ? <>Boleta <b className="num">{d.boleta}</b></> : <b>Sin boleta</b>}
+                  {actua && (
+                    <details className="acc">
+                      <summary>{d.boleta ? "Corregir la boleta" : "Anotar la boleta"}<span className="sr"> del depósito {recibo}</span></summary>
+                      <FormAccion accion={anotarBoleta} boton="Guardar boleta" secundario>
+                        <input type="hidden" name="operacion" value={d.operacion_id} />
+                        <Campo id={`bol-${d.operacion_id}`} name="boleta" etiqueta="Número de boleta" defaultValue={d.boleta ?? ""} maxLength={60} spellCheck={false} required />
+                      </FormAccion>
+                    </details>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </>
   );

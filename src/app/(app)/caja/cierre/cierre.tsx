@@ -197,6 +197,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
               ))}
             </ul>
           )}
+          {!soloLectura && e.ultimo_cierre.pases.length > 0 && <p className="hint">Cuando lo deposites, anota el número de la boleta en <Link href="/caja/banco">Movimientos del banco</Link>.</p>}
         </div>
       )}
     </>
