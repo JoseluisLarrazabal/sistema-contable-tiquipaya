@@ -12,25 +12,12 @@ import { dinero, sumarDias, validarPeriodo } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { leerConciliacion } from "../conciliacion/datos";
-import { DetalleFlujo, DetallePatrimonio, HojaFlujo, HojaPatrimonio, type Flujo, type Patrimonio } from "./complementarios";
-import { Notas, type Nota } from "./notas";
+import type { Estados, Flujo, Nota, Patrimonio } from "@/lib/eeff";
+import { DetalleFlujo, DetallePatrimonio, HojaFlujo, HojaPatrimonio } from "./complementarios";
+import { Detalle, HojaBalance, HojaResultados } from "./hojas";
+import { Notas } from "./notas";
 
 export const metadata = { title: "Estados financieros" };
-
-// Lo que devuelve public.estados_financieros. La base decide el contenido: a CON no le llegan rubros ni cuentas (ni grupos fuera de activo y pasivo).
-type Cuenta = { codigo: string; nombre: string; plan: string; total: number; contrario: boolean };
-type Grupo = { nombre?: string; total: number; rubros?: { nombre: string; total: number; cuentas: Cuenta[] }[] };
-type Seccion = { total: number; grupos?: Grupo[] };
-type Datos = {
-  corte: string; desde: string; vacio: boolean; inicio_libro: string | null; cerrada: boolean;
-  activo: Seccion; pasivo: Seccion; patrimonio: Seccion & { registrado: number; resultado_gestion: number; resultado_anterior: number };
-  ingresos: Seccion; costos: Seccion; gastos: Seccion;
-  excedente: number; pasivo_patrimonio: number; cuadra: boolean;
-  avisos: {
-    sin_rubro: number; contrarios: number; rubros_en_dos_grupos: number; rubros_repetidos?: string[];
-    mezclan: number; cambio_plan: boolean; reversiones_anteriores: number; pendientes: { cantidad: number; atascadas: number };
-  };
-};
 
 const RUTA = "/contabilidad/estados";
 const MARCA = "PRELIMINAR, CONSULTA INTERNA";
@@ -38,59 +25,12 @@ const MARCA = "PRELIMINAR, CONSULTA INTERNA";
 export default function Page({ searchParams }: PageProps<"/contabilidad/estados">) {
   return (
     <Suspense fallback={null}>
-      <Estados searchParams={searchParams} />
+      <Pantalla searchParams={searchParams} />
     </Suspense>
   );
 }
 
-function FilasGrupos({ grupos }: { grupos: Grupo[] }) {
-  return grupos.map((g) => <tr key={g.nombre ?? ""}><th scope="row">{g.nombre ?? "Sin grupo"}</th><td className="num">{dinero(g.total)}</td></tr>);
-}
-
-function Bloque({ titulo, s }: { titulo: string; s: Seccion }) {
-  return (
-    <tbody>
-      {s.grupos && <tr className="rep-grupo"><th scope="colgroup" colSpan={2}>{titulo}</th></tr>}
-      {s.grupos && <FilasGrupos grupos={s.grupos} />}
-      <tr className="rep-sub"><th scope="row">Total {titulo.toLowerCase()}</th><td className="num">{dinero(s.total)}</td></tr>
-    </tbody>
-  );
-}
-
-// Solo llega con rubros para Administración.
-function Detalle({ titulo, s }: { titulo: string; s: Seccion }) {
-  const grupos = s.grupos?.filter((g) => g.rubros) ?? [];
-  if (grupos.length === 0) return null;
-  // El mismo código puede ser otra cuenta en otra versión del plan: se dice el plan solo cuando hay dos.
-  const varios = new Set(grupos.flatMap((g) => g.rubros!.flatMap((r) => r.cuentas.map((c) => c.plan)))).size > 1;
-  return (
-    <details className="acc">
-      <summary>{titulo}: rubros y cuentas</summary>
-      <div className="ef-detalle">
-        <table className="rep-tbl">
-          <caption className="sr">{titulo} por grupo, rubro y cuenta</caption>
-          {grupos.map((g) => (
-            <tbody key={g.nombre ?? ""}>
-              <tr className="rep-grupo"><th scope="colgroup" colSpan={3}>{g.nombre ?? "Sin grupo"}</th></tr>
-              {g.rubros!.flatMap((r) => [
-                <tr key={r.nombre} className="rep-conc"><th scope="rowgroup" colSpan={2}>{r.nombre}</th><td className="num">{dinero(r.total)}</td></tr>,
-                ...r.cuentas.map((c) => (
-                  <tr key={`${c.plan}-${c.codigo}`}>
-                    <td className="mono">{c.codigo}</td>
-                    <td>{c.nombre}{varios && <small className="lib-glosa"> · plan {c.plan}</small>}{c.contrario && <span className="lib-contrario"> saldo al revés</span>}</td>
-                    <td className="num">{dinero(c.total)}</td>
-                  </tr>
-                )),
-              ])}
-            </tbody>
-          ))}
-        </table>
-      </div>
-    </details>
-  );
-}
-
-function Avisos({ d, conEnlace }: { d: Datos; conEnlace: boolean }) {
+function Avisos({ d, conEnlace }: { d: Estados; conEnlace: boolean }) {
   const a = d.avisos;
   const p = a.pendientes;
   const n = (c: number, uno: string, varios: string) => `${c} ${c === 1 ? uno : varios}`;
@@ -150,14 +90,14 @@ function Auxiliares({ r, corte }: { r: Awaited<ReturnType<typeof leerConciliacio
   );
 }
 
-async function Estados({ searchParams }: { searchParams: PageProps<"/contabilidad/estados">["searchParams"] }) {
+async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilidad/estados">["searchParams"] }) {
   const ctx = await exigirRol(...ESCRIBE);
   const hoy = hoyIso();
   const { corte: q } = await searchParams;
   const pedido = typeof q === "string" && q !== "" ? q : undefined;
   const p = validarPeriodo(pedido, pedido, hoy, 1);
 
-  let d: Datos | null = null;
+  let d: Estados | null = null;
   let flujo: Flujo | null = null;
   let patrimonio: Patrimonio | null = null;
   let notas: Nota[] = [];
@@ -179,7 +119,7 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
       const m = mensajeDeError(falla);
       if (!m.esperado) console.error(`estados_financieros: ${falla.code ?? ""} ${falla.message}`);
       error = m.esperado ? m.mensaje : "No se pudieron calcular los estados. Intenta de nuevo; si sigue igual, avisa a soporte.";
-    } else [d, flujo, patrimonio, notas] = rs.map((r) => r.data) as [Datos, Flujo, Patrimonio, Nota[]];
+    } else [d, flujo, patrimonio, notas] = rs.map((r) => r.data) as [Estados, Flujo, Patrimonio, Nota[]];
   }
 
   const corte = p.ok ? p.hasta : pedido ?? "";
@@ -226,23 +166,7 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
           <div className="soc-col">
             {hoja("Balance General", `Al ${formatearFecha(d.corte)}`, (
               <>
-                <table className="rep-tbl ef-tbl">
-                  <caption className="sr">Balance General al {formatearFecha(d.corte)}: activo, pasivo y patrimonio</caption>
-                  <thead><tr><th scope="col">Concepto</th><th scope="col" className="num">Bs</th></tr></thead>
-                  <Bloque titulo="Activo" s={d.activo} />
-                  <Bloque titulo="Pasivo" s={d.pasivo} />
-                  <tbody>
-                    <tr className="rep-grupo"><th scope="colgroup" colSpan={2}>Patrimonio</th></tr>
-                    {d.patrimonio.grupos ? <FilasGrupos grupos={d.patrimonio.grupos} />
-                      : <tr><th scope="row">Patrimonio registrado</th><td className="num">{dinero(d.patrimonio.registrado)}</td></tr>}
-                    {d.cerrada && d.patrimonio.resultado_gestion === 0
-                      ? <tr><th scope="row" colSpan={2}>Resultado de {gestion}: ya está en el patrimonio</th></tr>
-                      : <tr><th scope="row">Resultado de {gestion} todavía sin cerrar</th><td className="num">{dinero(d.patrimonio.resultado_gestion)}</td></tr>}
-                    {d.patrimonio.resultado_anterior !== 0 && <tr><th scope="row">Resultados de gestiones anteriores todavía sin cerrar</th><td className="num">{dinero(d.patrimonio.resultado_anterior)}</td></tr>}
-                    <tr className="rep-sub"><th scope="row">Total patrimonio</th><td className="num">{dinero(d.patrimonio.total)}</td></tr>
-                  </tbody>
-                  <tfoot><tr className="rep-total"><th scope="row">Total pasivo y patrimonio</th><td className="num">{dinero(d.pasivo_patrimonio)}</td></tr></tfoot>
-                </table>
+                <HojaBalance d={d} />
                 <p className={`lib-aviso ef-comprueba${d.cuadra ? "" : " lib-error"}`} role={d.cuadra ? undefined : "alert"}>
                   <Icono nombre={d.cuadra ? "check" : "circle-alert"} />
                   <span><b>Activo = Pasivo + Patrimonio</b>: {dinero(d.activo.total)} {d.cuadra ? "=" : "≠"} {dinero(d.pasivo.total)} + {dinero(d.patrimonio.total)}.{" "}
@@ -256,16 +180,7 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
             <Detalle titulo="Patrimonio" s={d.patrimonio} />
           </div>
           <div className="soc-col">
-            {hoja("Estado de Resultados", `Del ${formatearFecha(d.desde)} al ${formatearFecha(d.corte)}`, (
-              <table className="rep-tbl ef-tbl">
-                <caption className="sr">Estado de Resultados: ingresos, costos, gastos y excedente o déficit</caption>
-                <thead><tr><th scope="col">Concepto</th><th scope="col" className="num">Bs</th></tr></thead>
-                <Bloque titulo="Ingresos" s={d.ingresos} />
-                <Bloque titulo="Costos" s={d.costos} />
-                <Bloque titulo="Gastos" s={d.gastos} />
-                <tfoot><tr className="rep-total"><th scope="row">{d.excedente < 0 ? "Déficit" : "Excedente"} (ingresos menos costos y gastos)</th><td className="num">{dinero(d.excedente)}</td></tr></tfoot>
-              </table>
-            ))}
+            {hoja("Estado de Resultados", `Del ${formatearFecha(d.desde)} al ${formatearFecha(d.corte)}`, <HojaResultados d={d} />)}
             <Detalle titulo="Ingresos" s={d.ingresos} />
             <Detalle titulo="Costos" s={d.costos} />
             <Detalle titulo="Gastos" s={d.gastos} />

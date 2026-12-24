@@ -1,18 +1,7 @@
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
+import { ACTIVIDADES, type Flujo, type Patrimonio } from "@/lib/eeff";
 import { dinero } from "@/lib/reportes";
-
-// Lo que devuelven public.flujo_efectivo y public.cambios_patrimonio. Las cuentas solo le llegan a Administración.
-type Movida = { rubro: string; codigo: string; nombre: string; entradas: number; salidas: number };
-type Actividad = { entradas: number; salidas: number; neto: number; cuentas?: Movida[] };
-export type Flujo = {
-  corte: string; desde: string; inicial: number; variacion: number; final: number; cuadra: boolean;
-  operacion: Actividad; inversion: Actividad; financiamiento: Actividad; cambio: Actividad;
-};
-type Cambio = { inicial: number; resultado: number; cierre: number; otros: number; final: number };
-export type Patrimonio = Cambio & { corte: string; desde: string; cuentas?: (Cambio & { codigo: string | null; nombre: string | null })[] };
-
-const ACTIVIDADES = [["operacion", "Actividades de operación"], ["inversion", "Actividades de inversión"], ["financiamiento", "Actividades de financiamiento"]] as const;
 
 function Comprueba({ bien, children }: { bien: boolean; children: React.ReactNode }) {
   return (

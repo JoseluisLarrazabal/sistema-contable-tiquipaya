@@ -2,10 +2,8 @@
 
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
+import { ESTADOS_NOTA as ESTADOS, type Nota } from "@/lib/eeff";
 import { guardarNota, quitarNota } from "./acciones";
-
-export type Nota = { id: string; numero: number; estado: keyof typeof ESTADOS; titulo: string; texto: string };
-const ESTADOS = { general: "Todos los estados", balance: "Balance General", resultados: "Estado de Resultados", flujo: "Flujo de Efectivo", patrimonio: "Cambios en el Patrimonio" };
 
 function Formulario({ gestion, nota }: { gestion: string; nota?: Nota }) {
   const id = (k: string) => `nota-${nota?.id ?? "nueva"}-${k}`;
