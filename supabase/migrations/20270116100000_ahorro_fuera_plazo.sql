@@ -138,7 +138,7 @@ declare
   v_r app.operacion;
   v_linea jsonb;
 begin
-  perform app.exigir_rol('CON', 'ADM');
+  perform app.exigir_rol('CON', 'ADM', 'AUX', 'SEC');
   v_rol := app.rol_actual();
   if p_clave is null or btrim(p_clave) = '' or length(p_clave) > 80 then
     raise exception 'La clave es obligatoria (texto de hasta 80 caracteres).' using errcode = 'P0001';
@@ -225,7 +225,7 @@ begin
   if not v_conc.activo then
     raise exception 'El concepto de ahorro % está inactivo.', v_conc.codigo using errcode = 'P0001';
   end if;
-  if not (v_rol = any (v_conc.roles_habilitados)) then
+  if v_rol not in ('AUX', 'SEC') and not (v_rol = any (v_conc.roles_habilitados)) then
     raise exception 'Tu rol no está habilitado para el concepto %.', v_conc.codigo using errcode = '42501';
   end if;
   -- El socio: afiliado vigente o titular vigente de un vehículo (el ahorro de la hoja ya va a su titular).
