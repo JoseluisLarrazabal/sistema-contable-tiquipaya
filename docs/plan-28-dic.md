@@ -73,7 +73,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 
 | Historia | Qué |
 |---|---|
-| ACT-02, ACT-03 | Depreciación automática y venta de activos (mientras tanto, por asiento manual) |
+| ACT-02, ACT-03 | **Hechas** (24-dic). Depreciación por línea recta que el sistema calcula y Contabilidad registra, venta y baja con su asiento, historial y reporte comparado con los libros: [`plan-activos.md`](plan-activos.md). Migración `20270206300000`, prueba 185 |
 | PLA-01 a PLA-04 | Planillas, aguinaldo y finiquito |
 | EXT-01 a EXT-04 | Tipo de cambio y UFV del BCB |
 | EF-06, DASH-01, BEN-01, COM-02, SEG-01, SEG-02, SEG-04 | Indicadores, tablero, beneficios, adjuntos y archivo |

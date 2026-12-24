@@ -556,7 +556,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     set local role authenticated;
     perform public.guardar_cuenta(v_plan, c.cod, c.nom, 'deudora', 'activo', c.imp, false, 'BOB', null)
-    from (values ('10', 'Cajas por responsable', false), ('101', 'Caja de ingresos Bs, auxiliar', true), ('102', 'Caja de ingresos Bs, delegado', true),
+    from (values ('10', 'Cajas por responsable y equipos', false), ('101', 'Caja de ingresos Bs, auxiliar', true), ('102', 'Caja de ingresos Bs, delegado', true),
       ('103', 'Caja de ahorro Bs, auxiliar', true), ('104', 'Caja de ahorro Bs, secretaria', true), ('163', 'Banco de ahorros Bs', true)) c (cod, nom, imp);
     perform public.guardar_caja('IAU', 'Caja de ingresos de la auxiliar', 'ingresos', 'BOB', '101');
     perform public.guardar_caja('IDE', 'Caja de ingresos del delegado', 'ingresos', 'BOB', '102');
@@ -587,6 +587,33 @@ where o.nombre = 'SMTT (desarrollo)'
     -- Campaña de devolución abierta, para practicarla con la secretaria.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     perform public.guardar_campana_ahorro(v_hoy, v_hoy + 14, 'Comunicado 1 (ficticio)');
+    reset role;
+  end if;
+
+  -- ACT-02: una categoría con sus cuentas, un equipo comprado antes del sistema y el concepto para cobrar una venta. La depreciación se practica en pantalla.
+  if exists (select 1 from app.activo_categoria where org_id = v_org) then
+    raise notice 'los activos de demostración ya existen';
+  else
+    v_hoy := app.hoy(v_org);
+    v_anio := extract(year from v_hoy)::int;
+    select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, true, false, 'BOB', null)
+    from (values
+      ('108', 'Equipos de computación', 'deudora', 'activo'),
+      ('109', 'Depreciación acumulada de equipos', 'acreedora', 'activo'),
+      ('46', 'Ganancia por venta de activos', 'acreedora', 'ingreso'),
+      ('55', 'Depreciación de activos', 'deudora', 'gasto'),
+      ('58', 'Pérdida por baja de activos', 'deudora', 'gasto')) c (cod, nom, nat, clase);
+    perform public.guardar_cuentas_activos('46', '58');
+    perform public.guardar_activo_categoria('{"codigo":"EQUIPOS","nombre":"Equipos de computación","deprecia":true,"vida_util_anios":4,"cuenta_activo":"108","cuenta_gasto":"55","cuenta_acumulada":"109","fondo":"DEMO-ADM"}');
+    perform public.guardar_concepto('VACTIVO', 'Venta de un activo', 'ingreso_libre', 'IN', null, false, true, true, '{CON}');
+    perform public.guardar_regla_simple('VACTIVO', '46', false, true, null, make_date(v_anio, 1, 1));
+    perform public.guardar_activo(null, jsonb_build_object('categoria', 'EQUIPOS', 'nombre', 'Computadora de secretaría (ficticia)', 'fecha_compra', make_date(v_anio - 1, 1, 10), 'costo', 4800,
+      'dep_inicial', 1200, 'dep_inicial_hasta', make_date(v_anio - 1, 12, 31), 'ubicacion', 'Oficina'));
+    perform public.registrar_asiento_manual('demo-activo-0001', jsonb_build_object('fecha', make_date(v_anio, 1, 1), 'glosa', 'Equipos al empezar a usar el sistema', 'respaldo', 'Inventario ficticio',
+      'lineas', '[{"cuenta":"108","debe":4800},{"cuenta":"109","haber":1200},{"cuenta":"31","haber":3600}]'::jsonb));
     reset role;
   end if;
 end $$;

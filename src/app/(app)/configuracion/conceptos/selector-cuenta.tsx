@@ -29,7 +29,7 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name 
     <div className="field cfg-combo">
       <label htmlFor={`${id}i`}>{etiqueta}</label>
       <input
-        id={`${id}i`} className="input" autoComplete="off" spellCheck={false} role="combobox" aria-expanded={abierto && coincide.length > 0} aria-controls={`${id}l`}
+        id={`${id}i`} name={`${name}-texto`} className="input" autoComplete="off" spellCheck={false} role="combobox" aria-expanded={abierto && coincide.length > 0} aria-controls={`${id}l`}
         aria-autocomplete="list" data-campo={name} aria-activedescendant={abierto && coincide[activa] ? `${id}o${activa}` : undefined} value={texto}
         aria-invalid={invalido || undefined} aria-describedby={`${id}a${invalido ? ` ${idError}` : ""}`} placeholder="Escribe el código o el nombre"
         onChange={(e) => { setTexto(e.target.value); setElegida(""); setAbierto(true); setActiva(0); }}

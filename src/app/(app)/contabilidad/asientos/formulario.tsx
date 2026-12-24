@@ -96,7 +96,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
   return (
     <form className="frm cta-form" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
       <h2 className="sec">Nuevo asiento</h2>
-      <p className="hint">Para devengos, depreciación y ajustes. Las cuentas que llevan el detalle por caja, persona o artículo no están en la lista: se ajustan donde está ese detalle.</p>
+      <p className="hint">Para devengos y ajustes. La depreciación se registra en «Activos fijos»: aquí quedaría dos veces. Las cuentas que llevan el detalle por caja, persona o artículo no están en la lista: se ajustan donde está ese detalle.</p>
       <details className="acc">
         <summary>¿No encuentras una cuenta?</summary>
         <ul className="asi-donde">

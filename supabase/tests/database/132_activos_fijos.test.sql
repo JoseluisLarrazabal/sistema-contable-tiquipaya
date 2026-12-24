@@ -131,12 +131,12 @@ select matches(pg_temp.err($$select public.guardar_activo(pg_temp.v('a2'), '{"ca
   '^P0001: el estado solo puede ser en uso o en reparación', 'dar de baja no es una corrección: se hace aparte, con su motivo');
 
 -- ============================================================ baja: no se borra, se da de baja con motivo
-select lives_ok($$select public.dar_baja_activo(pg_temp.v('a1'), 'se rompió')$$, 'CON da de baja el activo');
+select lives_ok($$select public.dar_baja_activo(pg_temp.v('a1'), '{"fecha":"2027-06-16","motivo":"se rompió","sin_asiento":true}')$$, 'CON da de baja el activo');
 select is((select estado from public.activos_fijos() where id = pg_temp.v('a1')), 'baja', 'queda dado de baja');
 select is((select baja_motivo from public.activos_fijos() where id = pg_temp.v('a1')), 'se rompió', 'con el motivo que se le dio');
 select matches(pg_temp.err($$select public.guardar_activo(pg_temp.v('a1'), '{"categoria":"MAQ","nombre":"Torno otra vez","fecha_compra":"2027-01-10","costo":13000}'::jsonb)$$),
   '^P0001: un activo dado de baja ya no se corrige', 'un activo dado de baja ya no se corrige');
-select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a1'), 'otra vez')$$), '^P0001: este activo ya está dado de baja',
+select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a1'), '{"fecha":"2027-06-16","motivo":"otra vez"}')$$), '^P0001: este activo ya está dado de baja',
   'ni se da de baja dos veces');
 select matches(pg_temp.err($$delete from app.activo_fijo where id = pg_temp.v('a1')$$), '^P0001: no se borran registros',
   'y no se borra: la baja deja el registro y el motivo');
@@ -160,9 +160,9 @@ select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"M
 select pg_temp.fis();
 select matches(pg_temp.err($$select public.guardar_activo(null, '{"categoria":"MAQ","nombre":"X","fecha_compra":"2027-01-10","costo":1}'::jsonb)$$),
   '^42501', 'FIS tampoco');
-select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a2'), 'sin permiso')$$), '^42501', 'FIS no da de baja');
+select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a2'), '{"fecha":"2027-06-16","motivo":"sin permiso"}')$$), '^42501', 'FIS no da de baja');
 select pg_temp.aux();
-select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a2'), 'sin permiso')$$), '^42501', 'AUX no da de baja');
+select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a2'), '{"fecha":"2027-06-16","motivo":"sin permiso"}')$$), '^42501', 'AUX no da de baja');
 select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"X","nombre":"X","deprecia":false}'::jsonb)$$),
   '^42501', 'AUX no toca la vida útil de las categorías');
 select pg_temp.ven();

@@ -98,7 +98,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `arqueo` + `arqueo_conteo` | caja, moneda, apertura, corte, esperado (calculado), contado, diferencia, responsable, supervisor (opcional, DEC-10), estado, versión |
 | `extracto_envio` + `extracto_mov` | lo que dice el banco: carga (origen, huella) y movimientos con signo, número de operación y saldo; se anulan con motivo, no se borran |
 | `banco_grupo` + `banco_grupo_item`, `banco_partida`, `banco_cierre` | conciliación bancaria: relaciones entre extracto y libros con la misma suma en los dos lados (se deshacen con motivo), qué es lo que no tiene pareja, y la conciliación cerrada con su contenido y versión. No crean asientos |
-| `activo_fijo` + `depreciacion` | (fase 3) |
+| `activo_categoria`, `activo_fijo`, `depreciacion` + `depreciacion_linea` | categorías con vida útil, cuentas y fondo; cada activo con su costo, lo depreciado antes del sistema y su baja; cada depreciación registrada con su asiento y el importe por activo. Un activo no se deprecia dos veces hasta el mismo mes |
 | `trabajador`, `parametro_normativo`, `planilla`… | (fase 3) |
 | `periodo` / `gestion` | estado `abierto`, `en_revision`, `cerrado` |
 | `tipo_cambio` | fecha, serie BCB (la que fije DEC-08), valor, fuente (`BCB`, `manual`), evidencia, momento de consulta, usuario. La operación guarda **tasa contable** y, aparte, la **tasa real** de la transacción si difiere |
