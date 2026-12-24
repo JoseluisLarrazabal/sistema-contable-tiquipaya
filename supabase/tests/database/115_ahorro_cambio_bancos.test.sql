@@ -1,5 +1,5 @@
 begin;
-select plan(210);
+select plan(211);
 
 -- AHO-01, FX-01 y BAN-01: ahorro sin hoja, tipo de cambio y cuentas de banco con traspasos.
 -- ============================================================ fixture
@@ -563,6 +563,11 @@ select lives_ok($$select pg_temp.o('rn', 'rendir_condonar_obligacion', pg_temp.c
 select pg_temp.dia(0);
 select is(pg_temp.tasa(5, 6.99) ->> 'corregida', 'false', 'la rendición no impide registrar la tasa de su día');
 select is(pg_temp.usada(5), false, 'ni la marca como usada');
+
+-- ============================================================ CTB-12: la glosa del asiento
+reset role;
+select ok(exists (select 1 from app.asiento where glosa ~ '^Por concepto de traspaso de Caja Bs a Banco Uno.*: Traspaso de prueba, según comprobante TR-[0-9]{4}-[0-9]{6}, respaldo Boleta 5551\.$'),
+  'un traspaso dice de dónde a dónde, por qué y con qué boleta');
 
 select * from finish();
 rollback;

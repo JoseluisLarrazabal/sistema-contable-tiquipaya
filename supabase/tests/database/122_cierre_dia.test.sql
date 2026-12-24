@@ -1,5 +1,5 @@
 begin;
-select plan(308);
+select plan(310);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -1231,6 +1231,11 @@ select is(pg_temp.dia('2027-08-02'), '2027-08-03 0.00 0.00', 'y el cierre del lu
 select is(pg_temp.finde('2027-12-31', '2028-01-03'), '2028-01-03 [][]', 'fin de año: el pase del viernes 31 es del lunes 3');
 select lives_ok($$select pg_temp.cerrar_mes('2027-12-01')$$, 'diciembre se cierra');
 select is(pg_temp.dia('2028-01-03'), '2028-01-04 0.00 0.00', 'y el lunes 3 sale todo');
+
+-- ============================================================ CTB-12: la glosa del asiento
+select ok(exists (select 1 from app.asiento a join app.operacion o on o.id = a.operacion_id where o.origen = 'arqueo_ajuste'
+  and a.glosa like 'Por concepto de faltante de arqueo en %: Billete faltante, según comprobante AJ-____-______.'), 'el ajuste de arqueo dice qué, dónde y por qué');
+select ok(exists (select 1 from app.asiento a join app.operacion o on o.id = a.operacion_id where o.origen = 'cierre_pase' and a.glosa like 'Por concepto de traspaso de % a %, según comprobante %'), 'el pase a banco dice de qué caja a qué banco');
 
 select * from finish();
 rollback;

@@ -1,5 +1,5 @@
 begin;
-select plan(77);
+select plan(80);
 
 -- AHO-03: devolución de ahorros. El «hoy» se fija: miércoles 16-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -234,6 +234,14 @@ update app.regla_contable set reemplazada_en = now() where sentido = 'salida' an
 set local role authenticated;
 select pg_temp.como('CON');
 select matches(pg_temp.dev('x5', 'beto', 10, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 12"}'), 'La devolución no se puede contabilizar', 'sin la regla de la devolución tampoco sale el dinero');
+
+-- ============================================================ CTB-12: la glosa del asiento
+reset role;
+select matches((select glosa from app.asiento where operacion_id = pg_temp.v('d-beto')), '^Por concepto de devolución de ahorros, campaña 2027, según comprobante AH-2027-[0-9]{6}, respaldo Comunicado 2\.$',
+  'la devolución dice la campaña y el comunicado, sin el nombre del socio');
+
+select is((select count(*)::int from app.asiento where glosa ~* 'salud'), 0, 'el motivo de salud no queda en el libro');
+select ok((select count(*) from app.asiento where glosa ~ 'devolución anticipada de ahorros, según comprobante AH-2027-[0-9]{6}, respaldo Carta') > 0, 'la anticipada cita la carta');
 
 select * from finish();
 rollback;

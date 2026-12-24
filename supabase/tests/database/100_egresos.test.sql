@@ -1,5 +1,5 @@
 begin;
-select plan(182);
+select plan(184);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -446,6 +446,13 @@ select throws_ok(format($$insert into app.operacion_detalle (org_id, operacion_i
 select ok((select count(*) = 3 from pg_trigger where tgrelid = 'app.operacion_detalle'::regclass and tgname in ('auditar_ins_del', 'auditar_upd', 'auditar_no_truncar') and tgenabled = 'A'), 'auditada con triggers ENABLE ALWAYS');
 select ok((select count(*) = 3 from pg_trigger where tgrelid = 'app.operacion_detalle'::regclass and tgname in ('operacion_detalle_validar', 'inmutable', 'inmutable_truncar')), 'validación de transacción e inmutabilidad');
 select lives_ok($$select pg_temp.flush()$$, 'las verificaciones diferidas de todas las operaciones pasan');
+
+-- ============================================================ CTB-12: la glosa del asiento
+select is((select count(*)::int from app.asiento a join app.operacion o on o.id = a.operacion_id join app.operacion_detalle d on d.operacion_id = o.id
+  where o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and o.serie = 'EG' and o.revierte_a is null
+    and not (a.glosa like 'Por concepto de %' || regexp_replace(d.glosa, '\s+', ' ', 'g') || ', %' and a.glosa like '%, según comprobante ' || app.comprobante(o.serie, o.numero, o.fecha) || ', respaldo ' || btrim(d.respaldo, ' .') || '.')), 0,
+  'todo egreso lleva en su asiento lo que escribió la contadora, su comprobante y su respaldo');
+select ok((select count(*) from app.asiento where glosa like '%: Pago de prueba, según comprobante EG-%, respaldo Factura 123.') > 0, '... y hay egresos que lo prueban');
 
 select * from finish();
 rollback;

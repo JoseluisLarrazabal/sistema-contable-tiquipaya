@@ -1,5 +1,5 @@
 begin;
-select plan(138);
+select plan(140);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -389,6 +389,13 @@ select lives_ok($$select pg_temp.flush()$$, 'las verificaciones diferidas de tod
 select is((select count(*)::int from app.operacion o where o.serie in ('IN', 'MV') and o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001'
   and o.id not in (select mini from sinfmt union select mat from sinfmt) and o.revierte_a is null and not exists (select 1 from app.operacion_detalle d where d.operacion_id = o.id)), 0, 'cada ingreso tiene su detalle (las anulaciones no)');
 select is((select count(*)::int from app.operacion_pendiente where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and id not in (select unnest(array[nv, eg, mini, mat]) from sinfmt)), 0, 'sin operaciones pendientes de asiento (salvo las cuatro creadas a mano sin contabilizar)');
+
+-- ============================================================ CTB-12: la glosa del asiento
+select is((select count(*)::int from app.asiento a join app.operacion o on o.id = a.operacion_id
+  where o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and o.serie = 'IN' and o.revierte_a is null and a.glosa not like 'Por concepto de %, según recibo ' || app.comprobante(o.serie, o.numero, o.fecha) || '%.'), 0,
+  'todo ingreso dice su concepto y su recibo');
+select is((select count(*)::int from app.asiento a join app.operacion_detalle d on d.operacion_id = a.operacion_id
+  where a.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and strpos(a.glosa, d.beneficiario) > 0), 0, 'el nombre de quien paga no queda en la glosa');
 
 select * from finish();
 rollback;

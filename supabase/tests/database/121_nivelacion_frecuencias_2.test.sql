@@ -1,7 +1,7 @@
 -- KAR-03, AUX-02 (docs/plan-nivelacion-frecuencias-2.md): todas las gestiones, un recibo por varias semanas y la misma regla para todas las
 -- modalidades. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(235);
+select plan(237);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -631,6 +631,12 @@ select matches(pg_temp.err($$select public.cobrar_frecuencias(pg_temp.k(760), pg
   '^P0001: falta configurar el concepto de la frecuencia de camionetas', 'y el cobro también, con mensaje claro');
 select pg_temp.adm();
 select is((select concat_ws(' ', e.ok, e.aviso) from public.estado_configuracion() e where e.clave = 'uso_frecuencia_camioneta'), 't t', 'configuración lo muestra pendiente');
+
+-- ============================================================ CTB-12: la glosa del asiento
+select ok(exists (select 1 from app.asiento where glosa like 'Por concepto de nivelación de hojas, semanas 1 a 22, gestión 2027, placa 5001DDD, según recibo NV-2027-______.'),
+  'las semanas atrasadas salen como rango, con gestión, placa y recibo');
+select ok(exists (select 1 from app.asiento where glosa ~ '^Por concepto de nivelación de hojas, 26 semanas, gestión 2024, placa 5001DDD, según recibo NV-2027-[0-9]{6}\.$'),
+  'una nivelación por cantidad dice cuántas y de qué gestión');
 
 select * from finish();
 rollback;
