@@ -16,6 +16,14 @@ Actualizado el 23-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 
 ### Siguiente paso concreto
 
+**Retomar aquí (24-dic, corte por límite de uso).** Rama `feat/libros-ceo`, worktree `.claude/worktrees/libros-ceo`. Hecho: contraste con lo que pidió el CEO ([`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md)), un solo plan ([`plan-28-dic.md`](plan-28-dic.md)) y tareas SIS-206 a SIS-216. **Sin código todavía.** Sigue CTB-12 (SIS-206), migración `20270131100000` y prueba 158:
+
+- `app.comprobante(serie, numero, fecha)` da `HR-2027-000001`; `app.glosa_operacion(operación)` arma la glosa con `operacion_linea`, `kardex_cobro` (semanas de nivelación y frecuencias), `vehiculo_placa` a la fecha y `operacion_detalle`. Se usa al final de `app.generar_asiento` y en `app.asiento_deuda_hojas`; la anulación cita el comprobante con año (cambia la prueba 120, línea 93).
+- **Causa de la glosa pobre:** el detalle se guarda después del asiento. Hay que llamar `registrar_operacion(…, false)`, insertar `operacion_detalle` y recién entonces contabilizar, en `registrar_egreso`, `registrar_ingreso`, `registrar_traspaso` y `registrar_devolucion_ahorro`; en `crear_obligacion_efectivo` y `cobrar_pagar_obligacion`, mover el `insert` antes de `contabilizar_operacion`.
+- Después, REP-08 y REP-09 sobre `public.libro_diario`, `public.libro_mayor`, `src/lib/libros.ts` y `src/app/(app)/contabilidad/`.
+
+Esperan permiso del CTO: unir #89 y #91 sin las pruebas de GitHub (detenidas por facturación), y aplicar las migraciones pendientes en producción.
+
 1. **Configurar y cobrar.** Los saldos de apertura ([`plan-apertura.md`](plan-apertura.md)) ya están: Contabilidad, «Saldos de apertura», con archivo CSV, hasta 200 filas por carga. El ahorro que ya está en el banco no se carga hasta las seis cajas. Inventario y venta de materiales ([`plan-inventario.md`](plan-inventario.md)) ya están, con buscador de artículos en la venta: filtra por nombre y no oculta lo ya elegido.
    - **Configurar producción con un programa el 26 o 27-dic**, en lugar de a mano el 28 (aprobado por el CTO, 22-dic). Lo ejecuta el CTO cuando la contadora apruebe SIS-185; ella revisa el resultado.
    - Las reglas de hojas del 22-dic ([`plan-reglas-hojas.md`](plan-reglas-hojas.md)) ya están: mínimo por modalidad, volqueta anual, precio de cada gestión, feriados, ajuste de caja en un paso y dos firmas. **Antes de cobrar el 28-dic** hay que cargar el tarifario cerrado del 22-dic ([`respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md), SIS-185) con fecha 1-ene-2026 y los feriados. Las camionetas ya pagan el mes por adelantado, hasta el fin del mes siguiente y **sin pasar de año**: enero cobrado en diciembre espera a la contadora (SIS-175). Dos consultas abiertas en SIS-175: si las atrasadas compradas al final cuentan para la regla de 12 y qué debe un vehículo nuevo a mitad de año.
