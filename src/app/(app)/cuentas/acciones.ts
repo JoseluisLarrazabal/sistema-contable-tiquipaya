@@ -6,6 +6,7 @@ import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { esSesion, fallaDeRpc, type MotivoFalla } from "@/lib/envio-servidor";
 import { hoyIso } from "@/lib/fechas";
+import { esFechaReal } from "@/lib/cobro-entrada";
 import { UUID } from "@/lib/socios-entrada";
 import { CASOS, esCaso, validarDeuda, validarMotivo, validarPago, validarRendicion, type EntradaDeuda, type EntradaPago, type EntradaRendicion } from "@/lib/obligaciones-entrada";
 import { leerCatalogos, leerFicha, type Catalogos, type LecturaFicha, type Moneda } from "./datos";
@@ -117,4 +118,35 @@ export async function anularAsiento(asiento: string, motivo: string): Promise<{ 
   }
   revalidatePath("/cuentas", "layout");
   return { ok: true };
+}
+
+// ---------------------------------------------------------------- deudas de hojas
+export type PedidoHojas = { clave: string; vehiculo: string; importe: number };
+export type ResultadoHojas = { vehiculo: string } & ({ ok: true; codigo: string } | { ok: false; mensaje: string });
+
+// Una tanda: una deuda por vehículo, cada una en su propia transacción. Lo que falla en uno no detiene a los demás.
+export async function reconocerDeudasHojas(gestion: number, fecha: string, pedidos: PedidoHojas[]): Promise<{ ok: true; resultados: ResultadoHojas[] } | { ok: false; motivo: MotivoFalla; mensaje?: string }> {
+  const r = await rol();
+  if (r !== "CON") return { ok: false, motivo: r ? "permiso" : "sesion", mensaje: r ? "Solo Contabilidad registra las deudas de hojas." : undefined };
+  const valido = Number.isInteger(gestion) && esFechaReal(fecha) && Array.isArray(pedidos) && pedidos.length > 0 && pedidos.length <= 20
+    && pedidos.every((p) => UUID.test(p?.clave) && UUID.test(p?.vehiculo) && Number.isFinite(p?.importe) && p.importe > 0);
+  if (!valido) return { ok: false, motivo: "entrada", mensaje: "Revisa la fecha y recarga la página." };
+  const supabase = await crearCliente();
+  const resultados: ResultadoHojas[] = [];
+  for (const p of pedidos) {
+    const { data, error } = await supabase.rpc("reconocer_deuda_hojas", { p_clave: p.clave, p_vehiculo: p.vehiculo, p_gestion: gestion, p_fecha: fecha, p_importe_esperado: p.importe });
+    if (!error) {
+      resultados.push({ vehiculo: p.vehiculo, ok: true, codigo: (data as Doc).codigo });
+      continue;
+    }
+    const f = fallaDeRpc("reconocer_deuda_hojas", error);
+    if (f.motivo === "sesion" || f.motivo === "permiso") return { ok: false, motivo: f.motivo, mensaje: f.mensaje };
+    resultados.push({ vehiculo: p.vehiculo, ok: false, mensaje: f.mensaje ?? "No se pudo confirmar si se registró: recarga la página." });
+  }
+  return { ok: true, resultados };
+}
+
+// Se revalida una sola vez al final de la lista: recalcular las propuestas después de cada tanda costaría de más.
+export async function actualizarDeudasHojas() {
+  if (await rol()) revalidatePath("/cuentas", "layout");
 }

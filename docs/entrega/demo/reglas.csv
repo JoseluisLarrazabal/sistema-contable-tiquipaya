@@ -1,9 +1,0 @@
-concepto,sentido,regla_json
-HOJA,entrada,"[{""lado"":""debe"",""caja"":""origen"",""importe"":""total""},{""lado"":""haber"",""cuenta"":""41"",""importe"":""total""}]"
-AHORRO,entrada,"[{""lado"":""debe"",""caja"":""origen"",""importe"":""total""},{""lado"":""haber"",""cuenta"":""21"",""importe"":""total"",""persona"":true}]"
-FRECUENCIA,entrada,"[{""lado"":""debe"",""caja"":""origen"",""importe"":""total""},{""lado"":""haber"",""cuenta"":""42"",""importe"":""total""}]"
-REPOSICION,entrada,"[{""lado"":""debe"",""caja"":""origen"",""importe"":""total""},{""lado"":""haber"",""cuenta"":""42"",""importe"":""total""}]"
-PANTER,entrada,"[{""lado"":""debe"",""caja"":""origen"",""importe"":""total""},{""lado"":""haber"",""cuenta"":""42"",""importe"":""total""}]"
-LETRERO,entrada,"[{""lado"":""debe"",""caja"":""origen"",""importe"":""total""},{""lado"":""haber"",""cuenta"":""42"",""importe"":""total""}]"
-ALQUILER,entrada,"[{""lado"":""debe"",""caja"":""origen"",""importe"":""total""},{""lado"":""haber"",""cuenta"":""42"",""importe"":""total""}]"
-EGRESO,salida,"[{""lado"":""debe"",""cuenta"":""51"",""importe"":""total""},{""lado"":""haber"",""caja"":""origen"",""importe"":""total""}]"

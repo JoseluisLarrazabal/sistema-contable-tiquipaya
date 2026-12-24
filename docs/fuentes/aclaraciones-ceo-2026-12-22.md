@@ -55,3 +55,13 @@ El ahorro (`2140101`) y las garantías (`2140103`, `2140104`) llevan subcuenta p
 ## Impresoras
 
 La foto que subió Anett es de una **Epson EcoTank L3310**, que es de tinta y de hojas. `DEC-06` la anotó como térmica de 80 mm: es un error. De la impresora de rollo no hay marca ni modelo.
+
+## Boleta de pago, finiquito e impresora térmica (22-dic, 15:03)
+
+| Tema | Lo que dijo | Qué se hace |
+|---|---|---|
+| Boleta de pago | Mandó el formato; se imprime en la impresora térmica con los datos de la planilla del mes | PLA-02 (SIS-89). Sale en rollo de 80 mm, a una columna, y también en hoja |
+| Finiquito | Toma datos de la planilla del mes y de las del año | PLA-04 (SIS-189), junto con el aguinaldo. En hoja: es el formulario del Ministerio de Trabajo |
+| Compra de la impresora | Preguntó si basta con que se conecte a Windows | No basta: papel de 80 mm, driver de Windows, USB (y red si la usan varias computadoras) y corte automático. Falta el modelo |
+
+El formato llegó como imagen con datos personales: no se guarda aquí. Trae encabezado del sindicato, nombre, CI, cargo, fecha de ingreso, sueldo, días trabajados, mes, gestión, ingresos, descuentos, líquido pagable en número y letras, y dos firmas. Las dudas para la contadora (aguinaldo de quien no trabajó todo el año, sueldos menores al salario mínimo y copia en hoja) están en SIS-175.

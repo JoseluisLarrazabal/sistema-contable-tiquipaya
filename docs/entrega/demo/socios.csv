@@ -1,7 +1,0 @@
-codigo,nombre,documento,tipo,telefono,es_cliente,es_proveedor,linea
-DEMO-SOC-0001,Socio Demo Uno,DEMO-DOC-0001,natural,,TRUE,FALSE,LINEA-DEMO-01
-DEMO-SOC-0002,Socio Demo Dos,DEMO-DOC-0002,natural,,TRUE,FALSE,LINEA-DEMO-01
-DEMO-SOC-0003,Socio Demo Tres,DEMO-DOC-0003,natural,,TRUE,FALSE,LINEA-DEMO-01
-DEMO-SOC-0004,Socio Demo Uno,DEMO-DOC-0004,natural,,TRUE,FALSE,LINEA-DEMO-02
-DEMO-SOC-0005,Proveedor Demo Insumos,DEMO-DOC-0005,juridica,,FALSE,TRUE,
-DEMO-SOC-0006,Socio Demo Cuatro,DEMO-DOC-0006,natural,,TRUE,FALSE,LINEA-DEMO-02

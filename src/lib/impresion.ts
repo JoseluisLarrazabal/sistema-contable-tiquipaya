@@ -1,4 +1,5 @@
 // Datos y posiciones de los recibos impresos (docs/formatos-impresion.md). Unidades: pt sobre carta (612 x 792), origen arriba a la izquierda.
+import { aCentavos } from "./dinero.ts";
 import { listaSemanas, type SemanaRef } from "./semanas.ts";
 
 export type ReciboImpreso = {
@@ -23,7 +24,7 @@ export type ReciboImpreso = {
   total: number;
   // Solo en ventas de material: un recibo con uno o más artículos (concepto_*, cantidad y precio de arriba son los de la primera línea).
   lineas?: { concepto_codigo: string; concepto_nombre: string; cantidad: number; precio: number; importe: number }[];
-  // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
+  // Solo en el comprobante de egreso (EG y la devolución de ahorro, AH con beneficiario): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
   pagador?: string;
   caja_nombre?: string;
   beneficiario?: string;
@@ -31,12 +32,12 @@ export type ReciboImpreso = {
   respaldo?: string | null;
   fondo_codigo?: string | null;
   fondo_nombre?: string | null;
-  // Solo en recibos de frecuencia y de semanas atrasadas de hoja de ruta ("nivelacion"): se imprimen como RECIBO-COBRO.
+  // Solo en recibos de frecuencia y de semanas atrasadas o nivelación de hoja de ruta ("nivelacion"): van en el RECIBO-COBRO.
   // semanas vacía: nivelación o frecuencia anual de `gestion`.
   // "frecuencia_volqueta": recibos de cuando las volquetas pagaban por semana; se siguen reimprimiendo.
   frecuencia?: "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_volqueta" | "frecuencia_anual" | "nivelacion";
   semanas?: SemanaRef[];
-  semana_cobro?: number | null; // la semana y gestión operativas del día del cobro
+  semana_cobro?: number | null; // la semana y gestión operativas del día de la operación
   gestion_cobro?: number | null;
 };
 
@@ -111,10 +112,75 @@ export function parsearAjuste(raw: string | null | undefined): Ajuste {
   }
 }
 
-// Qué formato lleva cada recibo: la serie decide. HR y AH copian formularios preimpresos; EG es el comprobante de egreso; todo lo demás es recibo de ingreso.
+// Qué formato lleva cada recibo. HR y AH copian formularios preimpresos; EG es el comprobante de egreso, y lo usa también la devolución de ahorro
+// (serie AH con beneficiario); todo lo demás es recibo de ingreso.
 export type Formato = "hr" | "ah" | "eg" | "ing";
-export const formatoDe = (serie: string): Formato => (serie === "HR" ? "hr" : serie === "AH" ? "ah" : serie === "EG" ? "eg" : "ing");
+export const formatoDe = (r: Pick<ReciboImpreso, "serie" | "beneficiario">): Formato =>
+  r.serie === "HR" ? "hr" : r.serie === "EG" || r.beneficiario ? "eg" : r.serie === "AH" ? "ah" : "ing";
 
 // Línea del periodo que cubre el recibo de ingreso (gestión o semana), o null si no tiene.
 export const periodoDe = (r: Pick<ReciboImpreso, "semana" | "gestion">) =>
   r.gestion === null ? null : r.semana === null ? `Gestión ${r.gestion}` : `Semana ${r.semana} · Gestión ${r.gestion}`;
+
+// ---------------------------------------------------------------- un recibo por cobro (AUX-08)
+// Precio e importe en centavos. recibos: los números que cubre la línea; null si el cobro tiene un solo recibo (ya está en la cabecera).
+export type LineaRecibo = { codigo: string; nombre: string; detalle: string; recibos: string | null; cantidad: number; precio: number; importe: number; anulada: boolean };
+export type ReciboCobro = {
+  cabecera: ReciboImpreso; // titular, placa, línea, fecha, hora y semana del cobro: iguales en todos los recibos del grupo
+  numero: string; lineas: LineaRecibo[]; total: number; anulado: "no" | "parcial" | "total"; copia: boolean;
+};
+
+const esHoja = (r: ReciboImpreso) => !r.frecuencia && r.serie === "HR";
+const porNumero = (a: ReciboImpreso, b: ReciboImpreso) => a.serie.localeCompare(b.serie) || a.numero - b.numero;
+
+// "HR 000001 a 000004 · NV 000007": tres o más seguidos van en rango.
+function numerosDe(rs: ReciboImpreso[]): string {
+  const porSerie = new Map<string, ReciboImpreso[]>();
+  for (const r of [...rs].sort(porNumero)) porSerie.set(r.serie, [...(porSerie.get(r.serie) ?? []), r]);
+  return [...porSerie].map(([serie, l]) => {
+    const partes: string[] = [];
+    for (let i = 0; i < l.length; ) {
+      let j = i;
+      while (l[j + 1]?.numero === l[j].numero + 1) j++;
+      partes.push(...(j - i >= 2 ? [`${l[i].numero_texto} a ${l[j].numero_texto}`] : l.slice(i, j + 1).map((r) => r.numero_texto)));
+      i = j + 1;
+    }
+    return `${serie}\u00a0${partes.join(", ")}`; // espacio duro: la serie no se separa de su número al cortar la línea
+  }).join(" · ");
+}
+
+// Lo que se imprime de los recibos de un cobro: el RECIBO-COBRO (hojas, atrasadas, nivelación y frecuencias), lo que lleva recibo propio
+// (ahorro y lo que no es cobro de ventanilla) y las hojas de ruta vigentes. Qué semana lleva hoja ya lo decidió el servidor al cobrar.
+export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro | null; aparte: ReciboImpreso[]; hojas: ReciboImpreso[] } {
+  const delCobro = recibos.filter((r) => r.frecuencia || esHoja(r));
+  const aparte = recibos.filter((r) => !delCobro.includes(r));
+  const hojas = delCobro.filter((r) => esHoja(r) && !r.anulado);
+  if (!delCobro.length) return { cobro: null, aparte, hojas };
+
+  const cita = (rs: ReciboImpreso[]) => (delCobro.length > 1 ? numerosDe(rs) : null);
+  const linea = (rs: ReciboImpreso[], detalle: string): LineaRecibo => ({
+    codigo: rs[0].concepto_codigo, nombre: rs[0].concepto_nombre, detalle, recibos: cita(rs), anulada: rs[0].anulado,
+    cantidad: rs.reduce((n, r) => n + r.cantidad, 0), precio: aCentavos(rs[0].precio), importe: rs.reduce((n, r) => n + aCentavos(r.importe), 0),
+  });
+  // Las hojas del mismo precio van juntas en una línea; las anuladas, en la suya.
+  const grupos = new Map<string, ReciboImpreso[]>();
+  for (const r of delCobro.filter(esHoja).sort((a, b) => (a.gestion ?? 0) - (b.gestion ?? 0) || (a.semana ?? 0) - (b.semana ?? 0))) {
+    const clave = `${r.concepto_codigo}|${r.precio}|${r.anulado}`;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), r]);
+  }
+  const lineas = [
+    ...delCobro.filter((r) => !esHoja(r)).sort(porNumero).map((r) => linea([r], detalleFrecuencia(r))),
+    ...[...grupos.values()].map((rs) => linea(rs, `SEMANA ${listaSemanas(rs.map((r) => ({ gestion: r.gestion!, semana: r.semana! })), rs[0].gestion_cobro ?? undefined)}`.toUpperCase())),
+  ];
+  const anuladas = lineas.filter((l) => l.anulada).length;
+  return {
+    cobro: {
+      cabecera: delCobro[0], lineas,
+      numero: delCobro.length > 1 ? numerosDe(delCobro) : delCobro[0].numero_texto,
+      total: lineas.reduce((n, l) => n + (l.anulada ? 0 : l.importe), 0),
+      anulado: anuladas === 0 ? "no" : anuladas === lineas.length ? "total" : "parcial",
+      copia: delCobro.some((r) => r.copia),
+    },
+    aparte, hojas,
+  };
+}

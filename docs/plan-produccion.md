@@ -63,6 +63,7 @@ Lo que el stack local no puede probar:
 - `anon` no lee ninguna vista ni ejecuta ninguna RPC;
 - la clave de servicio no está en los archivos que descarga el navegador;
 - `get_advisors` de seguridad sin avisos nuevos;
+- un fallo provocado aparece en Configuración, «Errores del sistema» (DEV-03);
 - tiempo de respuesta desde Cochabamba.
 
 ### Volver atrás

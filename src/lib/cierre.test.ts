@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+import { avisoPosterior, avisoSinContar, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -56,4 +56,12 @@ test("la fecha del pase se anuncia solo si el cierre fue antes de hoy", () => {
   for (const hoy of ["2027-02-06", "2027-02-09"])
     assert.match(sinDiaPorPrecerrar({ hoy, ultimo_cierre: cierre("2027-02-05", "2027-02-10") }), /lleva fecha 10\/02\/2027, y lo de hoy entra en el cierre de ese día/);
   assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: null }), /hoy ya está cerrado/);
+});
+
+test("una caja que no frena el cierre y quedó sin contar con dinero lo dice; contada o en cero, no", () => {
+  const ahorro = { requerida: false, sirve: false, cerrado: false, saldo: "25.00" };
+  assert.equal(avisoSinContar(caja(ahorro)), "Sin contar: Bs 25,00. No frena el cierre");
+  assert.equal(avisoSinContar(caja({ ...ahorro, sirve: true })), null); // hay un conteo válido
+  assert.equal(avisoSinContar(caja({ ...ahorro, saldo: "0.00" })), null);
+  assert.equal(avisoSinContar(caja({ ...ahorro, requerida: true })), null); // esa sí frena: «Falta contar»
 });

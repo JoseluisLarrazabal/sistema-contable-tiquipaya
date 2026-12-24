@@ -85,7 +85,7 @@ async function Deudas(rol: Rol) {
           </>
         ) : formConceptos || <p className="hint">Sin configurar todavía.</p>}
       </div>
-      <p className="hint">Las cuentas nuevas se agregan en el <Link href="/configuracion/plan" className="enlace">Plan de cuentas</Link>.</p>
+      {edita && <p className="hint">Las cuentas nuevas se agregan en el <Link href="/configuracion/plan" className="enlace">Plan de cuentas</Link>.</p>}
     </>
   );
 }

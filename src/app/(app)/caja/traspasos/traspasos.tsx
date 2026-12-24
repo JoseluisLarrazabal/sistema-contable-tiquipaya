@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { TraspasoImpreso } from "@/components/traspaso-impreso";
+import { imprimirComo } from "@/lib/imprimir";
 import { salir } from "@/lib/acciones-sesion";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
@@ -24,7 +27,7 @@ const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
 type Datos = { cajas: CajaSaldo[]; lista: Fila[]; tasa: Tasa };
 type Confirmar = { tc: number; tc_real: number; desvio: number };
 
-export function Traspasos({ usuario, soloLectura, inicial }: { usuario: string; soloLectura: boolean; inicial: Datos | null }) {
+export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string; usuario: string; soloLectura: boolean; inicial: Datos | null }) {
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { cajas: [], lista: [], tasa: { fecha: "", valor: null, ultima: null } });
   const { cajas, lista, tasa } = datos;
@@ -42,6 +45,14 @@ export function Traspasos({ usuario, soloLectura, inicial }: { usuario: string; 
   const aceptado = useRef(false);
   const foco = useRef<string | null>(null); // id a enfocar después del próximo render
   const editable = est.fase === "edicion";
+  const [paraImprimir, setParaImprimir] = useState<Fila | null>(null);
+  // Solo una entrega de efectivo lleva constancia firmada: con un banco, el respaldo es su boleta.
+  const conConstancia = (r: Fila) => !r.anulado && [r.origen, r.destino].every((c) => cajas.some((k) => k.codigo === c && k.tipo !== "banco"));
+  function imprimir(r: Fila) {
+    flushSync(() => setParaImprimir(r));
+    window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
+    imprimirComo("documento");
+  }
 
   const origen = cajas.find((c) => c.codigo === f.origen);
   const destino = cajas.find((c) => c.codigo === f.destino);
@@ -220,25 +231,29 @@ export function Traspasos({ usuario, soloLectura, inicial }: { usuario: string; 
   const err = (campo: string) => falla?.campo === campo || undefined;
   const desc = (campo: string, ayuda?: string) => [ayuda, err(campo) && "tr-err"].filter(Boolean).join(" ") || undefined;
   const opcion = (c: CajaSaldo) => <option key={c.codigo} value={c.codigo}>{c.nombre} · {monto(c.saldo, c.moneda)}</option>;
-  const efectivo = cajas.filter((c) => c.tipo !== "banco");
-  const bancos = cajas.filter((c) => c.tipo === "banco");
-  const selector = (id: "origen" | "destino", etiqueta: string) => (
+  // El destino solo ofrece cajas del mismo lado que el origen.
+  const delLado = (id: "origen" | "destino", tipoBanco: boolean) => cajas.filter((c) => (c.tipo === "banco") === tipoBanco && (id === "origen" || !origen || c.lado === origen.lado));
+  const selector = (id: "origen" | "destino", etiqueta: string) => {
+    const efectivo = delLado(id, false), bancos = delLado(id, true);
+    return (
     <div className="field">
       <label htmlFor={`tr-${id}`}>{etiqueta}</label>
-      <select id={`tr-${id}`} name={id} className="input" value={f[id]} disabled={!editable} aria-invalid={err(id)} aria-describedby={desc(id)} onChange={(e) => poner({ [id]: e.target.value })}>
+      <select id={`tr-${id}`} name={id} className="input" value={f[id]} disabled={!editable} aria-invalid={err(id)} aria-describedby={desc(id)}
+        onChange={(e) => poner(id === "origen" && destino && cajas.find((c) => c.codigo === e.target.value)?.lado !== destino.lado ? { origen: e.target.value, destino: "" } : { [id]: e.target.value })}>
         <option value="">Elige la caja</option>
         {efectivo.length > 0 && <optgroup label="Efectivo">{efectivo.map(opcion)}</optgroup>}
         {bancos.length > 0 && <optgroup label="Bancos">{bancos.map(opcion)}</optgroup>}
       </select>
     </div>
-  );
+    );
+  };
 
   return (
     <div className={soloLectura ? "eg eg-lectura" : "eg"}>
       {!soloLectura && (
         <>
           <form id="tr-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
-            <p className="hint">Mueve dinero entre las cajas de efectivo y las cuentas de banco, o cambia bolivianos por dólares. La caja de ahorro no se traspasa: es dinero de los socios.</p>
+            <p className="hint">Mueve dinero entre las cajas de efectivo y las cuentas de banco, o cambia bolivianos por dólares. El ahorro es dinero de los socios: solo va entre cajas de ahorro y el banco de ahorros.</p>
             <div className="frm-campos eg-fila4">
               {selector("origen", "Sale de")}
               {selector("destino", "Llega a")}
@@ -291,7 +306,7 @@ export function Traspasos({ usuario, soloLectura, inicial }: { usuario: string; 
                     <dd className="a">{origen ? monto(hecho.total, origen.moneda) : formatearMonto(aCentavos(hecho.total))}</dd>
                   </dl>
                   <p>{origen?.nombre ?? "Origen"} → {destino?.nombre ?? "Destino"}{cambio && destino && recibido !== null ? ` (llegan ${monto(recibido / 100, destino.moneda)})` : ""}</p>
-                  <p className="hint">Todavía no hay comprobante impreso de traspasos: la referencia y la glosa quedan guardadas.</p>
+                  {lista.filter((r) => r.operacion_id === hecho.operacion_id && !hecho.anulado && conConstancia(r)).map((r) => <button key={r.operacion_id} type="button" className="btn btn-big" onClick={() => imprimir(r)}>Imprimir constancia de entrega</button>)}
                   <button type="button" className="btn btn-primary btn-big" autoFocus onClick={nuevo}>Nuevo traspaso</button>
                 </div>
               </div>
@@ -359,7 +374,7 @@ export function Traspasos({ usuario, soloLectura, inicial }: { usuario: string; 
         )}
         <div className="recent" tabIndex={0} role="region" aria-label="Traspasos de hoy">
           <table className="tbl tbl-fija" aria-labelledby="tr-hoy">
-            <thead><tr><th scope="col">Hora</th><th scope="col">N.º</th><th scope="col">De → a</th><th scope="col" className="col-rec">Referencia</th><th scope="col" className="num">Sale</th><th scope="col" className="num">Llega</th><th scope="col"><span className="sr">Anular</span></th></tr></thead>
+            <thead><tr><th scope="col">Hora</th><th scope="col">N.º</th><th scope="col">De → a</th><th scope="col" className="col-rec">Referencia</th><th scope="col" className="num">Sale</th><th scope="col" className="num">Llega</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
             <tbody>
               {lista.length === 0 ? <tr><td colSpan={7} className="vacio">Todavía no se registró ningún traspaso hoy.</td></tr>
                 : lista.map((r) => (
@@ -372,13 +387,17 @@ export function Traspasos({ usuario, soloLectura, inicial }: { usuario: string; 
                     <td className="cut col-rec" title={r.referencia ?? undefined}>{r.referencia ?? ""}</td>
                     <td className="num">{monto(r.total, r.moneda_origen)}</td>
                     <td className="num">{monto(r.importe_destino, r.moneda_destino)}</td>
-                    <td>{!soloLectura && !r.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button>}</td>
+                    <td>
+                      {conConstancia(r) && <button type="button" className="enlace" aria-label={`Imprimir la constancia de ${r.serie} ${numero(r.numero)}`} onClick={() => imprimir(r)}>Constancia</button>}{" "}
+                      {!soloLectura && !r.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button>}
+                    </td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
       </div>
+      {paraImprimir && <TraspasoImpreso org={org} t={paraImprimir} />}
       <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />
     </div>
   );

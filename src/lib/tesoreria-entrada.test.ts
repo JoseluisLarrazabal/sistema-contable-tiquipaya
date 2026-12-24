@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AHORRO_VACIO, fuenteTasa, tasa, tasaReal, tasaTexto, TRASPASO_VACIO, validarAhorro, validarTraspaso, type CajaTraspaso } from "./tesoreria-entrada.ts";
+import { AHORRO_VACIO, DEVOLUCION_VACIA, filtrarSocios, fuenteTasa, tasa, tasaReal, tasaTexto, TRASPASO_VACIO, validarAhorro, validarDevolucion, validarTraspaso, type CajaTraspaso } from "./tesoreria-entrada.ts";
 import { Invalida } from "./socios-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
@@ -49,12 +49,24 @@ test("ahorro: rechaza persona, importe y moneda mal puestos, con el campo que co
 });
 
 const cajas: CajaTraspaso[] = [
-  { codigo: "ING", nombre: "Caja de ingresos Bs", tipo: "ingresos", moneda: "BOB" },
-  { codigo: "ING-USD", nombre: "Caja de ingresos USD", tipo: "ingresos", moneda: "USD" },
-  { codigo: "BN1", nombre: "Banco Uno Bs", tipo: "banco", moneda: "BOB" },
-  { codigo: "BN2", nombre: "Banco Dos Bs", tipo: "banco", moneda: "BOB" },
+  { codigo: "ING", nombre: "Caja de ingresos Bs", tipo: "ingresos", moneda: "BOB", lado: "general" },
+  { codigo: "ING-USD", nombre: "Caja de ingresos USD", tipo: "ingresos", moneda: "USD", lado: "general" },
+  { codigo: "BN1", nombre: "Banco Uno Bs", tipo: "banco", moneda: "BOB", lado: "general" },
+  { codigo: "BN2", nombre: "Banco Dos Bs", tipo: "banco", moneda: "BOB", lado: "general" },
+  { codigo: "AHO", nombre: "Caja de ahorro", tipo: "ahorro", moneda: "BOB", lado: "ahorro" },
+  { codigo: "BNA", nombre: "Banco de ahorros", tipo: "banco", moneda: "BOB", lado: "ahorro" },
 ];
 const base = { ...TRASPASO_VACIO, origen: "ING", destino: "BN1", importe: "500", referencia: "Boleta 123", glosa: "Depósito del día" };
+
+test("traspaso: el ahorro solo se mueve con el ahorro", () => {
+  assert.ok(validarTraspaso({ ...base, origen: "AHO", destino: "BNA" }, cajas).ok);
+  assert.ok(validarTraspaso({ ...base, origen: "BNA", destino: "AHO" }, cajas).ok);
+  for (const [origen, destino] of [["AHO", "BN1"], ["AHO", "ING"], ["ING", "BNA"], ["BN1", "BNA"]]) {
+    const v = validarTraspaso({ ...base, origen, destino }, cajas);
+    assert.ok(!v.ok);
+    assert.equal(v.campo, "destino");
+  }
+});
 
 test("traspaso: depósito en Bs sin importe recibido", () => {
   const v = validarTraspaso(base, cajas);
@@ -127,4 +139,31 @@ test("tasaTexto: hasta 6 decimales, sin ceros de relleno y con coma", () => {
   assert.equal(tasaTexto("6.965517"), "6,965517");
   assert.equal(tasaTexto(7000 / 1005), "6,965174");
   assert.equal(tasaTexto(7), "7");
+});
+
+test("devolución: la ordinaria no lleva motivo ni carta; la anticipada exige los dos", () => {
+  const base = { ...DEVOLUCION_VACIA, persona: P, importe: "480,50" };
+  const o = validarDevolucion({ ...base, motivo: "salud", carta: "Carta 3" });
+  assert.ok(o.ok);
+  assert.deepEqual(o.datos, { persona_id: P, moneda: "BOB", importe: 480.5, tipo: "ordinaria" });
+  const campo = (e: Partial<typeof base>) => { const v = validarDevolucion({ ...base, ...e }); return v.ok ? null : v.campo; };
+  assert.equal(campo({ persona: "" }), "persona");
+  assert.equal(campo({ importe: "0" }), "importe");
+  assert.equal(campo({ tipo: "otra" }), "tipo");
+  assert.equal(campo({ tipo: "anticipada" }), "motivo");
+  assert.equal(campo({ tipo: "anticipada", motivo: "toString", carta: "Carta 3" }), "motivo");
+  assert.equal(campo({ tipo: "anticipada", motivo: "salud", carta: " a " }), "carta");
+  assert.equal(campo({ tipo: "anticipada", motivo: "salud", carta: "Car\u202eta" }), "carta");
+  const a = validarDevolucion({ ...base, tipo: "anticipada", motivo: "venta_linea", carta: " Carta del 3/12 " });
+  assert.ok(a.ok);
+  assert.deepEqual(a.datos, { persona_id: P, moneda: "BOB", importe: 480.5, tipo: "anticipada", motivo: "venta_linea", carta: "Carta del 3/12" });
+});
+
+test("filtrar socios: sin acentos, por palabras sueltas o por código", () => {
+  const l = [{ persona: "José Núñez Rojas", codigo: "S-001" }, { persona: "Rosa Quiroga", codigo: "S-014" }];
+  const n = (b: string) => filtrarSocios(l, b).map((x) => x.codigo);
+  assert.deepEqual(n(""), ["S-001", "S-014"]);
+  assert.deepEqual(n("rojas jose"), ["S-001"]);
+  assert.deepEqual(n("014"), ["S-014"]);
+  assert.deepEqual(n("nadie"), []);
 });

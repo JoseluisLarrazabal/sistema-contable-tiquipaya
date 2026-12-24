@@ -5,7 +5,7 @@
 | Fecha | 22-dic-2026 |
 | Origen | CEO, 22-dic, puntos 2 y 7, y el lineamiento de caja en dólares ([`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md)) |
 | Historias | ARQ-07 (SIS-161), CTB-08 (SIS-162) |
-| Rama | Por abrir, después de integrar inventario: los dos tocan los cobros |
+| Rama | `feat/cajas`, construido el 23-dic (CAJ-01); ver «Lo construido» |
 
 ## Qué cambia
 
@@ -26,3 +26,49 @@ Hoy hay una caja de efectivo por tipo y moneda, compartida (`caja_tipo_moneda_ef
 - Unas 40 consultas buscan «la caja de ingresos en Bs» por tipo y moneda. Hay que revisarlas todas, no solo las de cobro: arqueo, reportes, configuración, egresos, deudas, inventario y apertura.
 - Los reportes por tipo suman las cajas de un mismo tipo y moneda, y permiten ver una sola.
 - En producción no hay cajas cargadas: no hay datos que migrar.
+
+## Lo construido (23-dic, CAJ-01)
+
+Migración `20270111300000_cajas.sql`, pgTAP 136 y `concurrencia_cajas.sh` (en CI). Las funciones existentes se parchan por texto, sin redefinirlas enteras.
+
+- **Caja de cada quien:** `app.caja_de` (la asignada; si no hay y es la única de su tipo y moneda, esa; si hay varias, error que dice dónde pedirla). Asignaciones en `app.caja_usuario`, escritas solo con `asignar_caja` (CON y ADM), auditadas.
+- **Banco:** `uso` general o ahorro. El ahorro y los ingresos no se cruzan; la base lo rechaza en traspasos y en el motor contable.
+- **Pase del cierre:** solo cajas de ingresos, solo a banco general. La migración quita el destino a las cajas de ahorro.
+- **Arqueo:** ADM y CON cuentan cualquiera; AUX la suya y la del delegado; SEC la suya de ahorro; VEN no cuenta. En la caja del delegado, él firma «Entregué conforme».
+- **Pantallas:** Configuración → Cajas (uso del banco y asignaciones), arqueo para AUX y SEC, constancia de entrega impresa, totales por tipo y moneda en Cajas, filtro por caja en los reportes.
+
+### Decisiones y diferencias con lo anterior
+
+- **El ahorro ya no frena el cierre del día.** Antes una caja de ahorro con saldo había que arquearla para cerrar, porque pasaba al banco.
+- **Candados nuevos.** La caja única ordenaba dos cobros del mismo vehículo y el aviso de duplicado. Con varias cajas lo hacen el candado del vehículo (`for no key update`) y uno por concepto en ingresos y egresos.
+- `reporte_ingresos` y `resumen_ingresos` reciben `p_caja` y pasan a `volatile`; `guardar_cuenta_bancaria` recibe `p_uso`.
+- **Egresos y deudas** siguen con la caja que elige quien registra; la suya sale marcada primero.
+- **Dólares en custodia:** es otra caja de ingresos en dólares sin banco de destino. La base no impide ponerle destino a mano.
+- **Sin asignación y con una sola caja** de un tipo y moneda (hoy, las de dólares), cuenta como caja de la auxiliar y de la secretaria (ahorro) para el arqueo.
+- **Traspasos** siguen siendo de CON y ADM: la secretaria no registra su depósito.
+
+### Correcciones tras la revisión (23-dic)
+
+Con la caja compartida, el candado de la caja ordenaba cobros, ventas y anulaciones. Con una por persona aparecieron cruces; cada uno tiene su caso en `concurrencia_cajas.sh`, que falla sin el arreglo:
+
+- **(i) Series.** El cobro bloquea de una vez todas sus series, por código, como `anular_recibos`.
+- **(j, m) Asignación.** `cerrar_arqueo` y `registrar_apertura` toman el candado de la asignación antes que las cajas.
+- **(k) Venta contra cobro.** `app.inventario_abrir` bloquea la caja antes de que la venta tome el vehículo.
+- **(n, o) Anular contra cobrar.** `anular_recibos` bloquea los vehículos de los recibos. La regla ya prohibía anular una nivelación después de vender la gestión siguiente; a la vez, las dos pasaban y quedaba ese estado.
+
+Además: la compra al crédito ya no pide caja; `usuarios_de_caja` da a VEN y FIS solo el correo de quien lleva una caja; y el cierre del día avisa «Sin contar: Bs X. No frena el cierre» cuando una caja de ahorro tiene dinero sin contar.
+
+### Para preguntar a la contadora
+
+1. ¿La secretaria de ahorro registra ella el depósito al banco, o lo registra Contabilidad?
+2. ¿El ahorro tiene que estar arqueado para cerrar el día?
+3. Respondida (CEO, 22-dic): firman el responsable de la caja y el delegado como supervisor.
+
+### Con la apertura (ya en `main`)
+
+El ahorro de apertura entra a la caja de ahorro de quien lo carga (`app.caja_de`); si hay varias y no tiene una, la revisión lo rechaza. pgTAP 136 carga ahorro y lo deposita el mismo día, antes del arqueo.
+
+### Pendiente fuera de esta rama (carga de configuración, SIS-184)
+
+- `scripts/carga-configuracion-datos.mjs` todavía rechaza dos cajas del mismo tipo y moneda (`shortcut:`), no asigna usuarios ni marca el banco de ahorros (queda `general`; se cambia en Configuración, Cajas, antes de usarlo).
+- `docs/entrega/configuracion/catalogos.csv`: las cajas de la auxiliar, el delegado y la secretaria siguen «por validar» y sin cuenta (ya existen `1110109` a `1110112`).

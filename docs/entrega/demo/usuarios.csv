@@ -1,4 +1,0 @@
-rol,email,nombre,activo
-ADM,admin.demo@example.test,Administrador Demo,TRUE
-CON,contadora.demo@example.test,Contadora Demo,TRUE
-AUX,auxiliar.demo@example.test,Auxiliar Demo,TRUE

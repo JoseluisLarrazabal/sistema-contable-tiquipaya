@@ -21,30 +21,61 @@ export function validarAhorro(e: EntradaAhorro, requiereMotivo = false): AhorroV
   const vehiculo = s(e.vehiculo).trim();
   if (vehiculo && !UUID.test(vehiculo)) return mal("persona", "Elige de nuevo al socio de la lista.");
   if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda.");
-  const importe = parsearMonto(s(e.importe));
-  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 20 o 20,50.");
-  if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10.");
-  if (importe > MAX_IMPORTE) return mal("importe", "El importe no puede pasar de 999.999,99.");
-  const motivo = s(e.motivo).trim();
-  if (requiereMotivo && motivo.length < 3) return mal("motivo", "Escribe el motivo de la autorización (al menos 3 letras).");
-  if (s(e.motivo).length > 300) return mal("motivo", "El motivo admite hasta 300 caracteres.");
-  if (s(e.motivo) && (MALOS.test(s(e.motivo)) || !bienFormado(s(e.motivo)))) return mal("motivo", "El motivo contiene caracteres no permitidos.");
-  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}) } };
+  const importe = importeAhorro(e.importe);
+  if (typeof importe === "string") return mal("importe", importe);
+  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda } };
+}
+// En centavos, o el motivo por el que no vale.
+function importeAhorro(t: string): number | string {
+  const importe = parsearMonto(s(t));
+  if (importe === null || importe <= 0) return "El importe debe ser un monto como 20 o 20,50.";
+  if (importe < MIN_IMPORTE) return "El importe mínimo es 0,10.";
+  if (importe > MAX_IMPORTE) return "El importe no puede pasar de 999.999,99.";
+  return importe;
+}
+
+// ---------------------------------------------------------------- devolución de ahorros
+export const MOTIVOS_DEVOLUCION = { venta_linea: "Venta de la línea", salud: "Emergencia de salud" } as const;
+export type EntradaDevolucion = { persona: string; moneda: string; importe: string; tipo: string; motivo: string; carta: string };
+export const DEVOLUCION_VACIA: EntradaDevolucion = { persona: "", moneda: "BOB", importe: "", tipo: "ordinaria", motivo: "", carta: "" };
+
+export function validarDevolucion(e: EntradaDevolucion): { ok: true; datos: Record<string, unknown> } | ReturnType<typeof mal> {
+  const persona = s(e.persona).trim();
+  if (!UUID.test(persona) || !esMoneda(e.moneda)) return mal("persona", "Elige al socio de la lista.");
+  if (e.tipo !== "ordinaria" && e.tipo !== "anticipada") return mal("tipo", "Elige el tipo de devolución.");
+  const importe = importeAhorro(e.importe);
+  if (typeof importe === "string") return mal("importe", importe);
+  const datos = { persona_id: persona, moneda: e.moneda, importe: aBs(importe), tipo: e.tipo };
+  if (e.tipo === "ordinaria") return { ok: true, datos };
+  if (!Object.hasOwn(MOTIVOS_DEVOLUCION, s(e.motivo))) return mal("motivo", "Elige el motivo.");
+  const carta = s(e.carta).trim();
+  if (carta.length < 3 || carta.length > 200) return mal("carta", "Escribe la fecha o el número de la carta (de 3 a 200 caracteres).");
+  if (MALOS.test(s(e.carta)) || !bienFormado(s(e.carta))) return mal("carta", "La carta contiene caracteres no permitidos.");
+  return { ok: true, datos: { ...datos, motivo: e.motivo, carta } };
+}
+
+// Por nombre o código, sin acentos ni mayúsculas; cada palabra tiene que estar.
+const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export function filtrarSocios<T extends { persona: string; codigo: string }>(socios: T[], busca: string): T[] {
+  const palabras = plano(busca).split(/\s+/).filter(Boolean);
+  return palabras.length === 0 ? socios : socios.filter((x) => { const t = plano(`${x.persona} ${x.codigo}`); return palabras.every((w) => t.includes(w)); });
 }
 
 // ---------------------------------------------------------------- traspasos
-export type CajaTraspaso = { codigo: string; nombre: string; tipo: string; moneda: Moneda };
+// lado: el dinero de ahorro (cajas de ahorro y banco de ahorros) no se cruza con el resto.
+export type CajaTraspaso = { codigo: string; nombre: string; tipo: string; moneda: Moneda; lado: "general" | "ahorro" };
 export type EntradaTraspaso = { origen: string; destino: string; importe: string; recibido: string; referencia: string; glosa: string };
 export const TRASPASO_VACIO: EntradaTraspaso = { origen: "", destino: "", importe: "", recibido: "", referencia: "", glosa: "" };
 export type TraspasoValido = { ok: true; datos: Record<string, unknown>; importe: number; recibido: number | null } | ReturnType<typeof mal>;
 
-// La caja de ahorro no se traspasa: es dinero de terceros en custodia. `cajas` trae solo las que se ofrecen en la pantalla.
+// `cajas` trae las que se ofrecen en la pantalla; la base repite la regla de los lados.
 export function validarTraspaso(e: EntradaTraspaso, cajas: CajaTraspaso[]): TraspasoValido {
   const o = cajas.find((c) => c.codigo === s(e.origen).trim());
   const d = cajas.find((c) => c.codigo === s(e.destino).trim());
   if (!o) return mal("origen", "Elige la caja de donde sale el dinero.");
   if (!d) return mal("destino", "Elige la caja a donde llega el dinero.");
   if (o.codigo === d.codigo) return mal("destino", "El origen y el destino son la misma caja.");
+  if (o.lado !== d.lado) return mal("destino", "El ahorro es dinero de los socios en custodia: solo se mueve entre cajas de ahorro y el banco de ahorros.");
   const importe = parsearMonto(s(e.importe));
   if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 500 o 500,50.");
   if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10.");

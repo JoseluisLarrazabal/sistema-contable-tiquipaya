@@ -26,7 +26,7 @@ async function Pantalla() {
     <section className="view" aria-labelledby="titulo">
       <p className="migas"><Link href="/caja">← Cajas y arqueo</Link></p>
       <h1 id="titulo" className="h1-eg">Traspasos</h1>
-      <Traspasos usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} inicial={lectura.ok ? lectura : null} />
+      <Traspasos org={ctx.orgNombre} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} inicial={lectura.ok ? lectura : null} />
     </section>
   );
 }

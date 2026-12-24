@@ -27,6 +27,10 @@ export type PasoCaja = "sin_contar" | "sin_cerrar" | "listo" | "no_requiere";
 export const pasoCaja = (c: Pick<CajaCierre, "requerida" | "sirve" | "cerrado">): PasoCaja =>
   c.sirve ? (c.cerrado ? "listo" : "sin_cerrar") : c.requerida ? "sin_contar" : "no_requiere";
 
+// Una caja que no frena el cierre (la de ahorro) puede quedar sin contar con dinero dentro: se dice con su importe.
+export const avisoSinContar = (c: CajaCierre) =>
+  pasoCaja(c) === "no_requiere" && centavos(c.saldo) !== 0 ? `Sin contar: ${montoMoneda(centavos(c.saldo), c.moneda)}. No frena el cierre` : null;
+
 // El libro ya iguala lo contado pero el conteo no cuadró: un ajuste autorizado. Si la caja sigue en la lista de diferencias
 // (se anuló), no está regularizada. null: la tarjeta dice el resultado del conteo.
 export const tarjetaAjustada = (c: CajaCierre, diferencias: Pick<DiferenciaCierre, "caja_id">[]) =>

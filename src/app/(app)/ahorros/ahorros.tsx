@@ -18,9 +18,10 @@ import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } fro
 import { AHORRO_VACIO, tasaTexto, validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
 import { imprimirComo } from "@/lib/imprimir";
 import { soloElUltimo } from "@/lib/ultimo-pedido";
-import { ahorroDeSocio, consultarAhorro, leerAhorros, registrarAhorro, type Ahorrado, type Ahorro } from "./acciones";
-import type { Fila, Recepcion, Tasa } from "./datos";
-import type { Rol } from "@/lib/menu";
+import { ahorroDeSocio, consultarAhorro, leerAhorros, registrarAhorro, type Ahorrado, type Ahorro, type Movimiento } from "./acciones";
+import type { Fila, Tasa } from "./datos";
+import { llaveDe } from "@/lib/contingencia";
+import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
 // registró el ahorro; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -35,6 +36,9 @@ type Persona = { nombre: string; codigo: string; placa: string | null };
 const RECEPCION_ABIERTA: Recepcion = { abierta: true, fecha: "", gestion: null, reanuda: null };
 
 export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
+  const papel = usePapel(); // recibo del talonario de contingencia
+  const llave = llaveDe(LLAVE, papel);
+  const mira = soloMira(rol); // VEN y FIS: buscan y leen, sin registrar ni imprimir
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null }, recepcion: RECEPCION_ABIERTA });
   const { lista, tasa, recepcion } = datos;
@@ -45,6 +49,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   const [ultimoAhorrado] = useState(soloElUltimo); // la respuesta de un socio anterior no se muestra bajo el nuevo
   const [est, dispatch] = useReducer(siguiente, INICIAL);
   const fase = est.fase;
+  useFijarPapel(fase === "enviando" || fase === "pendiente");
   const falla = est.fase === "edicion" || est.fase === "pendiente" ? est.falla : null;
   const consulta = est.fase === "pendiente" ? est.consulta : null;
   const hecho = est.fase === "hecho" ? est.hecho : null;
@@ -93,7 +98,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   // Devuelve lo leído, o null si no se pudo. No toca el formulario ni la clave ni muestra errores: solo marca la lectura como desfasada.
   async function refrescar(): Promise<Datos | null> {
     try {
-      const r = await leerAhorros();
+      const r = await leerAhorros(papel?.fecha);
       if (!r.ok) {
         setLeido(false);
         return null;
@@ -140,10 +145,10 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
-    guardarPendiente(almacenDeSesion(), LLAVE, { usuario, clave: clave.current, entrada: f, aceptado: false, persona: persona ? { nombre: persona.nombre, codigo: persona.codigo } : null });
+    guardarPendiente(almacenDeSesion(), llave, { usuario, clave: clave.current, entrada: f, aceptado: false, persona: persona ? { nombre: persona.nombre, codigo: persona.codigo } : null });
     let r;
     try {
-      r = await registrarAhorro(clave.current, f);
+      r = await registrarAhorro(clave.current, f, papel);
     } catch (e) {
       enVuelo.current = false;
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar, no es un corte de red
@@ -158,7 +163,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
       dispatch({ t: "consulta", consulta: "entrar" });
       return;
     }
-    borrarPendiente(almacenDeSesion(), LLAVE); // el servidor respondió: este envío no se registró
+    borrarPendiente(almacenDeSesion(), llave); // el servidor respondió: este envío no se registró
     if (r.motivo === "sesion") dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso.", sesion: true } });
     else {
       const campo = r.motivo === "entrada" ? r.campo : r.motivo === "sin_tasa" ? "moneda" : undefined;
@@ -169,7 +174,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   }
 
   function registrado(a: Ahorro) {
-    borrarPendiente(almacenDeSesion(), LLAVE);
+    borrarPendiente(almacenDeSesion(), llave);
     dispatch({ t: "registrado", hecho: a });
     void refrescar(); // lista de hoy
     void leerAhorrado(f.persona || null); // lo ahorrado ya incluye este
@@ -199,14 +204,14 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   }
 
   function descartar() {
-    borrarPendiente(almacenDeSesion(), LLAVE);
+    borrarPendiente(almacenDeSesion(), llave);
     clave.current = null;
     dispatch({ t: "descarta" });
     foco.current = "ah-importe";
   }
 
   function nuevo() {
-    borrarPendiente(almacenDeSesion(), LLAVE);
+    borrarPendiente(almacenDeSesion(), llave);
     clave.current = null;
     dispatch({ t: "nuevo" });
     setErrImp("");
@@ -227,7 +232,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
       return;
     }
     if (clave.current) return; // un envío en curso o un ahorro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), LLAVE, usuario, AHORRO_VACIO);
+    const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO);
     if (!p) return;
     clave.current = p.clave;
     setF({ ...AHORRO_VACIO, ...p.entrada });
@@ -315,8 +320,8 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
           </div>
         )}
         {faltaTasa && (
-          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio de hoy: sin ella no se puede ahorrar en dólares.{" "}
-            <Link href="/configuracion/cambio" className="enlace">Registrar la tasa de hoy</Link>{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${tasa.ultima.fecha.split("-").reverse().join("/")})` : ""}.</span></p>
+          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se puede ahorrar en dólares.{" "}
+            {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">{papel ? "Registrar la tasa" : "Registrar la tasa de hoy"}</Link> : "La registra Contabilidad"}{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${tasa.ultima.fecha.split("-").reverse().join("/")})` : ""}.</span></p>
         )}
         {falla?.campo && <p id="ah-err" className="err" role="alert">{falla.texto}</p>}
       </form>
@@ -346,8 +351,8 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
             <div className="panel-body">
               <dl className="lines" aria-label="Lo ya ahorrado por el socio">
                 <dt>Ya ahorrado por el socio</dt>
-                <dd>{ahorrado === null ? "—" : ahorrado === "error" ? "No se pudo leer" : ahorrado.length === 0 ? "Nada todavía" : ahorrado.map((a) => monto(a.saldo, a.moneda)).join(" · ")}</dd>
-                {enDolares && <><dt>Tasa de hoy</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                <dd>{saldo}</dd>
+                {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
               </dl>
             </div>
             <div className="total"><span className="tl">Entra a la caja de ahorro</span><span className="tv" aria-live="polite">{importe === null ? "—" : monto(importe / 100, f.moneda)}</span></div>
@@ -387,6 +392,31 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
       </aside>
 
       <div className="eg-lista">
+        {persona && (
+          <>
+            <div className="sec-head"><h2 id="ah-mov" className="sec">Movimientos de {persona.nombre}</h2></div>
+            <p role="status">Ahorrado: <b className="num">{saldo}</b></p>
+            {delSocio !== null && delSocio !== "error" && (
+              <div className="recent" tabIndex={0} role="region" aria-labelledby="ah-mov">
+                <table className="tbl" aria-labelledby="ah-mov">
+                  <thead><tr><th scope="col">Fecha</th><th scope="col">N.º</th><th scope="col" className="num">Importe</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
+                  <tbody>
+                    {delSocio.movimientos.length === 0 ? <tr><td colSpan={4} className="vacio">Todavía no tiene ahorros.</td></tr>
+                      : delSocio.movimientos.map((m) => (
+                        <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
+                          <td className="num">{formatearFecha(m.fecha)}</td>
+                          <td className="num">{m.serie} {numero(m.numero)}{m.anulado && <span className="tag-void">Anulado</span>}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}</td>
+                          <td className="num">{monto(m.importe, m.moneda)}</td>
+                          {/* Solo el recibo AH: el ahorro pagado junto con hojas sale en el recibo de la hoja. La devolución no la imprime AUX. */}
+                          <td>{m.serie === "AH" && sePuedeImprimir(m.moneda) && !(rol === "AUX" && Number(m.importe) < 0) && reimprimir(m)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
         <div className="sec-head"><h2 id="ah-hoy" className="sec">Ahorros de hoy</h2></div>
         {!leido && (
           <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: los ahorros de hoy pueden estar desfasados.{" "}

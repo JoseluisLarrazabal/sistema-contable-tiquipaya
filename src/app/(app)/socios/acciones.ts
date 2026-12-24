@@ -88,3 +88,13 @@ export const guardarHojasPrevias = accionCon(async (f, rpc) => {
   await rpc("guardar_hojas_previas", { p_vehiculo: vehiculo, p_gestion: gestion, p_hojas: hojas, p_exento: exento, p_motivo: motivo });
   return { ok: exento ? `Gestión ${gestion}: exento, guardado.` : `Gestión ${gestion}: ${hojas} ${hojas === 1 ? "semana guardada" : "semanas guardadas"}.` };
 });
+
+export const autorizarCompra = accionCon(async (f, rpc) => {
+  await rpc("autorizar_compra_hojas", { p_vehiculo: uuid(f, "vehiculo"), p_motivo: motivo(f, true) });
+  return { ok: "Autorizado a seguir comprando." };
+});
+
+export const retirarAutorizacion = accionCon(async (f, rpc) => {
+  await rpc("retirar_autorizacion_hojas", { p_vehiculo: uuid(f, "vehiculo"), p_motivo: motivo(f, true) });
+  return { ok: "Autorización retirada." };
+});

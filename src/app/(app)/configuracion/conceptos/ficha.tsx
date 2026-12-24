@@ -2,13 +2,13 @@ import Link from "next/link";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
 import { escribe, ROLES, type Rol } from "@/lib/menu";
-import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, centavos, type Concepto } from "@/lib/conceptos";
+import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, centavos, llevaRequisito, REQUISITOS, type Concepto, type Requisito } from "@/lib/conceptos";
 import { formatearFecha } from "@/lib/buscar";
 import { formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
 import { cuentasImputables, fondos, reglas, series, tarifas } from "../datos";
 import { Tabla } from "../pagina";
-import { guardarConcepto, guardarCuenta, guardarPrecio, guardarUso } from "./acciones";
+import { guardarConcepto, guardarCuenta, guardarPrecio, guardarRequisito, guardarUso } from "./acciones";
 import { FormCuenta } from "./form-cuenta";
 import { FormPrecio } from "./form-precio";
 
@@ -100,7 +100,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
 async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: string; vigentes: { codigo: string; nombre: string }[] }) {
   const edita = escribe(rol);
   const [precios, lineas, cuentas] = await Promise.all([tarifas(c.codigo), reglas(c.codigo), cuentasImputables()]);
-  const versiones = agruparReglas(lineas);
+  const versiones = agruparReglas(lineas).filter((r) => c.naturaleza !== "ahorro" || r.sentido === "entrada"); // la de devolver el ahorro es la misma cuenta, invertida
   const regla = reglaVigente(versiones, c.naturaleza);
   const rep = regla ? repartoDe(regla) : null;
   const fondosOp = vigentes.map((f) => ({ codigo: f.codigo, nombre: f.nombre }));
@@ -192,6 +192,25 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           </FormAccion>
         )}
       </div>
+      {(llevaRequisito(c) || c.requisito) && (
+        <div className="caja">
+          <h2 className="sec">Requisito del Canastón</h2>
+          <p className="hint">La cuota sindical y el Pro-Canastón se cobran indicando la gestión. Una multa impide recibir el Canastón mientras se deba.</p>
+          {!edita ? <p>{c.requisito ? `Cuenta como «${REQUISITOS[c.requisito as Requisito]}».` : "No es un requisito."}</p> : (
+            <FormAccion accion={guardarRequisito} boton="Guardar requisito">
+              <input type="hidden" name="concepto" value={c.codigo} />
+              <div className="field">
+                <label htmlFor="requisito">Este concepto es</label>
+                <select id="requisito" name="requisito" className="input" defaultValue={c.requisito ?? ""}>
+                  <option value="">Ningún requisito</option>
+                  {Object.entries(REQUISITOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                <ErrorCampo name="requisito" />
+              </div>
+            </FormAccion>
+          )}
+        </div>
+      )}
     </>
   );
 }

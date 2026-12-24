@@ -5,7 +5,7 @@ import { escribe, inicio, menuPara, ROLES, type Rol } from "./menu.ts";
 const nombres = (r: Parameters<typeof menuPara>[0]) => menuPara(r).map((i) => i.etiqueta);
 
 test("AUX ve su ventanilla y Ahorros", () => {
-  assert.deepEqual(nombres("AUX"), ["Cobrar", "Otros ingresos", "Vender material", "Recibos", "Ahorros"]);
+  assert.deepEqual(nombres("AUX"), ["Cobrar", "Otros ingresos", "Vender material", "Recibos", "Ahorros", "Arqueo de mi caja"]);
 });
 
 test("CON ve lo mismo que ADM, Autorizaciones incluida", () => {
@@ -22,8 +22,8 @@ test("solo Cobrar, Otros ingresos, Vender material, Materiales, Egresos, Cajas y
   assert.deepEqual(menuPara("ADM").filter((i) => i.ruta).map((i) => i.etiqueta), ["Cobrar", "Otros ingresos", "Vender material", "Egresos", "Cajas y arqueo", "Ahorros", "Cuentas", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Configuración"]);
 });
 
-test("SEC solo ve Ahorros", () => {
-  assert.deepEqual(nombres("SEC"), ["Ahorros"]);
+test("SEC ve Ahorros y el arqueo de su caja", () => {
+  assert.deepEqual(nombres("SEC"), ["Ahorros", "Arqueo de mi caja"]);
 });
 
 test("VEN y FIS ven las pantallas de consulta, sin entradas vacías; FIS no tiene Cobrar", () => {

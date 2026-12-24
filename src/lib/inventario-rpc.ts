@@ -1,16 +1,17 @@
 import { crearCliente } from "@/lib/supabase/server";
 import { esSesion, fallaDeRpc, type MotivoFalla } from "./envio-servidor";
 import { UUID } from "./socios-entrada";
+import { conPapel, papelValido, type Papel } from "./contingencia";
 
 // Los tres envíos con clave del inventario (venta, compra, existencia inicial). Se llama solo desde las acciones de servidor: el permiso lo decide la RPC.
 export type DocInventario = { operacion_id: string | null; asiento_id: string | null; importe: number; referencia: string; anulado: boolean };
 export type RespuestaInventario = { ok: true; doc: DocInventario } | { ok: false; motivo: MotivoFalla; mensaje?: string; campo?: string };
 export type ConsultaInventario = { ok: true; doc: DocInventario | null } | { ok: false; motivo: "sesion" | "servicio" };
 
-export async function enviarInventario(rpc: string, clave: string, v: { ok: true; datos: Record<string, unknown> } | { ok: false; campo: string; error: string }): Promise<RespuestaInventario> {
-  if (typeof clave !== "string" || !UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
+export async function enviarInventario(rpc: string, clave: string, v: { ok: true; datos: Record<string, unknown> } | { ok: false; campo: string; error: string }, papel?: Papel | null): Promise<RespuestaInventario> {
+  if (typeof clave !== "string" || !UUID.test(clave) || !papelValido(papel)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.error, campo: v.campo };
-  const { data, error } = await (await crearCliente()).rpc(rpc, { p_clave: clave, p_datos: v.datos });
+  const { data, error } = await (await crearCliente()).rpc(...conPapel(rpc, { p_clave: clave, p_datos: v.datos }, papel));
   if (error) return fallaDeRpc(rpc, error);
   return { ok: true, doc: data as DocInventario };
 }
