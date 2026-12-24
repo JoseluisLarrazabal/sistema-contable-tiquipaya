@@ -66,7 +66,8 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 |---|---|
 | CTB-11 · **CEO** | **Hecha.** Código propio para la subcuenta de cada socio y vehículo. Cada persona y cada vehículo recibe un número fijo que pone la base; con el código de la cuenta forma el de su subcuenta: `1120103-0007` es la persona 7 y `1120103-0007-0012`, su vehículo 12. El vehículo separa solo en las cuentas de deudas por cobrar: ahí `-0000` es lo que no corresponde a ningún vehículo y el código corto es el total de la persona. «Contabilidad», «Subcuentas» da el saldo de cada una, con total por propietario, y abre su Mayor. El plan no crece con una cuenta por socio |
 | BAN-03, BAN-04, BAN-05 | **Hechas** (24-dic). «Contabilidad», «Conciliación bancaria»: relacionar el extracto con los libros, explicar lo que falta en cada lado y cerrar con diferencia cero. La cerrada se imprime o baja en Excel con su extracto; Administración la reabre y la versión anterior se conserva. No crea asientos. Migración `20270206200000`, prueba 184 |
-| FX-02, FX-03, DEC-17 | Diferencia de cambio, dólares en custodia y préstamos |
+| FX-02, FX-03 | **Hechas** (24-dic). Ajuste por tipo de cambio de los saldos en dólares y custodia ([`plan-ajuste-cambio.md`](plan-ajuste-cambio.md)). Migración `20270206500000`, prueba 187. Falta cobrar en dólares en «Otros ingresos» |
+| DEC-17 | Préstamos en dólares |
 | CTB-07 | **Hecha** (24-dic). Cambio de versión del plan de cuentas: los saldos pasan con asientos, por socio, fondo y deuda ([`plan-cambio-plan.md`](plan-cambio-plan.md)). Migración `20270206400000`, prueba 186 |
 | KAR-04, APO-01 | Kardex y aportes |
 

@@ -32,7 +32,7 @@ Contabilidad, «Cierre de gestión»: una pantalla con seis pasos. Migración `2
 - **Revisado:** `/code-review high`, ponytail y seguridad con un Opus de contexto limpio, y gate de interfaz. Los hallazgos están corregidos y con prueba.
 - **No verificado:** impresora real, Excel de Windows, lector de pantalla y tiempo en la base alojada.
 - **Depreciación:** la calcula el sistema ([`plan-activos.md`](plan-activos.md)); la del 31-dic queda marcada como ajuste de cierre.
-- **Falta:** que el sistema proponga la diferencia de cambio (FX-02). Hoy se registra a mano.
+- La diferencia de cambio la propone el sistema: «Contabilidad», «Ajuste por tipo de cambio» ([`plan-ajuste-cambio.md`](plan-ajuste-cambio.md)).
 - **Límite:** una cuenta de ingreso o gasto en dólares se saldaría solo en bolivianos. El plan modelo no tiene ninguna.
 
 ## Apartado «Ajustes y cierre de gestión» (CTB-09)
