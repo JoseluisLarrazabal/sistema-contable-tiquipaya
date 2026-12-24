@@ -102,7 +102,11 @@ select is((select array_agg(coalesce(fuera_plazo, '-') order by fecha, importe) 
   'el kardex de ahorros dice cuál fue fuera de plazo y por qué');
 select pg_temp.como('AUX');
 select is((select max(fuera_plazo) from public.ahorro_movimientos(pg_temp.v('ana'))), '', 'la auxiliar ve cuál, no el motivo');
+select matches(pg_temp.err(format('select public.imprimir_recibos(array[%L]::uuid[])', pg_temp.v('a4'))), '^42501', 'ni lo imprime');
+select pg_temp.como('SEC');
+select is((select max(fuera_plazo) from public.ahorro_movimientos(pg_temp.v('ana'))), '', 'la secretaria igual');
 reset role;
+select ok((select app.glosa_operacion(o) not ilike '%viaje%' from app.operacion o where o.id = pg_temp.v('a4')), 'si el asiento quedara pendiente y se contabilizara después, tampoco lleva el motivo');
 select is((select count(*)::int from app.asiento where operacion_id = pg_temp.v('a4')), 1, 'tiene su asiento');
 select ok((select glosa not ilike '%viaje%' from app.asiento where operacion_id = pg_temp.v('a4')), 'y la glosa no lleva el motivo');
 select ok((select count(*) >= 1 from app.audit_log where tabla = 'operacion_detalle' and actor = 'a0000000-0000-0000-0000-00000000000c' and audit_log::text like '%Estuvo de viaje%'), 'la bitácora dice quién lo autorizó y el motivo');
@@ -136,6 +140,12 @@ select is(public.avisos_plazo() -> 'canaston', '{"gestion": 2027, "limite": "202
 select pg_temp.dia('2027-12-10');
 select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'canaston', '{"gestion": 2027, "limite": "2027-12-25", "dias": 15, "pagadas": 46, "faltan": 2, "minimo": 48}'::jsonb, 'y el vehículo dice lo pagado, lo que falta y el mínimo');
 select ok(not public.cobro_vehiculo(pg_temp.v('cam')) ? 'canaston', 'la camioneta no tiene Canastón');
+reset role;
+select ok(not app.cobro_vehiculo_plazos('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('v1'), '{"cobra": "frecuencia_semanal"}') ? 'canaston', 'con pagos de otra modalidad lo revisa Contabilidad');
+update app.vehiculo set baja_fecha = '2026-06-30' where id = pg_temp.v('v1');
+select ok(not app.cobro_vehiculo_plazos('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.v('v1'), '{"cobra": "hoja"}') ? 'canaston', 'ni el dado de baja antes de la gestión');
+update app.vehiculo set baja_fecha = null where id = pg_temp.v('v1');
+set local role authenticated;
 select pg_temp.dia('2027-12-25');
 select is((public.avisos_plazo() -> 'canaston' ->> 'dias')::int, 0, 'el último día');
 select pg_temp.dia('2027-12-26');

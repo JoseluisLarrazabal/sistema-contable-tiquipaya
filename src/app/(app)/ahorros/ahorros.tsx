@@ -134,11 +134,15 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
       pedirFoco(campo);
       return;
     }
-    if (faltaTasa || sinPlazo) return;
-    if (cierre && !f.motivo.trim()) {
-      dispatch({ t: "falla", falla: { texto: "Escribe el motivo de recibirlo fuera de plazo.", campo: fase === "pendiente" ? undefined : "motivo" } });
-      pedirFoco(fase === "pendiente" ? undefined : "motivo");
-      return;
+    if (faltaTasa) return;
+    // En un reintento decide el servidor: si ya se había registrado, lo devuelve aunque el plazo haya cerrado.
+    if (cierre && fase === "edicion") {
+      if (sinPlazo) return;
+      if (!f.motivo.trim()) {
+        dispatch({ t: "falla", falla: { texto: "Escribe el motivo de recibirlo fuera de plazo.", campo: "motivo" } });
+        pedirFoco("motivo");
+        return;
+      }
     }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;

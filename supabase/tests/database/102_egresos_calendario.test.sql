@@ -92,6 +92,8 @@ select is((select jsonb_array_length(r) from imp), 3, 'tres recibos en una sola 
 -- Mitad calendario, parte 2: el 27-dic-2028 no es de ninguna gestión (la 2028 termina el 24-dic y la 2029 empieza el 1-ene-2029): el AH guarda semana y
 -- gestión nulas. Si después se configura la gestión 2029 desde el 25-dic-2028, ese día pasa a ser la semana 1, pero la reimpresión sigue en blanco.
 reset role;
+-- Diciembre está fuera de plazo para el ahorro (prueba 182); aquí se prueba solo la semana guardada, así que se quita ese límite.
+create or replace function app.ahorro_cierre(p_org uuid, p_fecha date) returns date language sql stable set search_path = '' as $$ select null::date $$;
 select pg_temp.adm();
 select public.abrir_gestion(2028);
 select set_config('test.hoy', '2028-12-27', true);

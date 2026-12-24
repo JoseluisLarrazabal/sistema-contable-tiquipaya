@@ -48,7 +48,10 @@ create function app.cobro_vehiculo_plazos(p_org uuid, p_vehiculo uuid, p_res jso
                           'pagadas', f.base + f.nivelado, 'faltan', f.faltante, 'minimo', f.minimo))
                  from app.canaston_por_vencer(p_org, h.hoy) c cross join lateral app.faltante_hojas_a(p_org, p_vehiculo, c.gestion, 0, h.hoy, c.limite) f
                  -- camioneta y volqueta no tienen Canastón; con el talonario la fecha es la del papel y el aviso no viene al caso
-                 where p_res ->> 'cobra' in ('hoja', 'frecuencia_semanal') and app.contingencia() is null and f.estado = 'falta' and not f.exento), '{}'::jsonb)
+                 where p_res ->> 'cobra' in ('hoja', 'frecuencia_semanal') and app.contingencia() is null and f.estado = 'falta' and not f.exento
+                   -- igual que elegibilidad_canaston: ni dado de baja antes de la gestión, ni con pagos de otra modalidad (lo revisa Contabilidad)
+                   and not app.otra_modalidad(p_org, p_vehiculo, c.gestion, p_res ->> 'cobra')
+                   and not exists (select 1 from app.vehiculo v where v.org_id = p_org and v.id = p_vehiculo and v.baja_fecha < app.inicio_gestion(p_org, c.gestion))), '{}'::jsonb)
   from (select app.hoy(p_org) as hoy) h
 $$;
 revoke all on function app.cobro_vehiculo_plazos(uuid, uuid, jsonb) from public, anon, authenticated;
@@ -92,12 +95,15 @@ select pg_temp.parchar('public.registrar_ahorro(text,jsonb)', '  perform app.exi
   end if;
 ');
 select pg_temp.parchar('public.registrar_ahorro(text,jsonb)', '  select * into v_r from app.operacion o where o.org_id = v_org and o.id = v_id;
-', '  -- Después de contabilizar: el motivo lo escribe una persona y queda en el movimiento y la bitácora, no en la glosa de un asiento que no se borra.
+', '  -- El motivo lo escribe una persona: queda en el movimiento y la bitácora, no en la glosa de un asiento que no se borra.
   if v_motivo is not null then
     insert into app.operacion_detalle (org_id, operacion_id, glosa) values (v_org, v_id, ''Fuera de plazo: '' || v_motivo);
   end if;
   select * into v_r from app.operacion o where o.org_id = v_org and o.id = v_id;
 ');
+-- El asiento puede quedar pendiente y contabilizarse después, cuando el motivo ya está guardado: la glosa de un ahorro que entra nunca lo lee.
+select pg_temp.parchar('app.glosa_operacion(app.operacion)', 'from app.operacion_detalle d where d.org_id = v_org and d.operacion_id = p_o.id;',
+  'from app.operacion_detalle d where d.org_id = v_org and d.operacion_id = p_o.id and not (p_o.serie = ''AH'' and p_o.sentido = ''entrada'' and d.glosa like ''Fuera de plazo: %'');');
 drop function pg_temp.parchar(regprocedure, text, text);
 
 -- El kardex de ahorros del socio dice cuál se recibió fuera de plazo y por qué. El motivo no lo ven la auxiliar ni la secretaria.

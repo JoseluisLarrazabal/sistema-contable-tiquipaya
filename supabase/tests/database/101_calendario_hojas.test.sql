@@ -262,6 +262,8 @@ reset role;
 select pg_temp.adm();
 select lives_ok($$select public.configurar_gestion_hojas(2029, '2029-01-01')$$, 'se vuelve al inicio por defecto de 2029');
 
+-- Diciembre está fuera de plazo para el ahorro (prueba 182); aquí se prueba solo la semana guardada, así que se quita ese límite.
+create or replace function app.ahorro_cierre(p_org uuid, p_fecha date) returns date language sql stable set search_path = '' as $$ select null::date $$;
 -- Día sin semana: el 27-dic-2028 no es de ninguna gestión, el recibo de ahorro queda en blanco (semana y gestión nulas) antes y después de configurar 2029.
 select set_config('test.hoy', '2028-12-27', true);
 select pg_temp.aux();
