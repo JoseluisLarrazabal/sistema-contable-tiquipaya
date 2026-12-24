@@ -495,9 +495,10 @@ body:has(> .aviso) { padding-top: 40px; }
 .tk-monto, .tk .tk-total { display: flex; justify-content: space-between; gap: 2mm; font-variant-numeric: tabular-nums; }
 .tk-anulada .tk-imp { text-decoration: line-through; }
 .tk .tk-total { margin: 1.5mm 0; font-size: 14pt; font-weight: 700; }
-.dlg-ajuste { margin: auto; padding: 20px; border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); max-width: 360px; }
+.dlg-ajuste { margin: auto; padding: 20px; border: 2px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.dlg-ajuste form { display: grid; gap: 12px; }
 .dlg-ajuste::backdrop { background: rgb(23 23 20 / 0.4); }
-.dlg-botones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.dlg-botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media print {
   @page { size: letter; margin: 0; }
   html, body { background: #fff !important; margin: 0; padding: 0; height: auto !important; overflow: visible !important; }
