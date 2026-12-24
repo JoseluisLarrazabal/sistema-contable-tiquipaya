@@ -50,6 +50,7 @@ select matches(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('11')$$
 select matches(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('4')$$), '^P0001: la cuenta 4 no sirve', 'ni una de grupo');
 select matches(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo(null)$$), '^P0001: elige la cuenta', 'ni ninguna');
 select is(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('48')$$), 'ok', 'una de ingreso, sí');
+select is((select count(*)::int from app.org where traspaso_fondo_debe is not null), 1, 'y no toca a otro sindicato');
 
 -- ============================================================ el traspaso
 select is(pg_temp.tras('t1', '{}'), 'ok', 'se registra');
