@@ -238,7 +238,7 @@ select is((pg_temp.r('p3') ->> 'duplicado')::boolean, false, 'con aceptar_duplic
 select is((pg_temp.r('p3') ->> 'numero')::int, 8, '... con el número siguiente');
 select is((pg_temp.eg('p4', pg_temp.d('CAJ', 'LIMP', 31, 'Servicio Tiqueo'), true) ->> 'duplicado')::boolean, false, 'el importe no entra en la comparación: se acepta otro más');
 select is((pg_temp.eg('p5', pg_temp.d('CAJ', 'MATER', 30, 'Servicio Tiqueo')) ->> 'duplicado')::boolean, false, 'otro concepto: no es duplicado');
-select matches(pg_temp.err($$select pg_temp.eg('p6', pg_temp.d('AHO', 'LIMP', 30, 'Servicio Tiqueo'))$$), '^P0001: los egresos salen de una caja de ingresos; la devolución de ahorros tiene su propio registro', 'la caja de ahorro no admite egresos');
+select matches(pg_temp.err($$select pg_temp.eg('p6', pg_temp.d('AHO', 'LIMP', 30, 'Servicio Tiqueo'))$$), '^P0001: los egresos salen de una caja de ingresos o del banco general; la devolución de ahorros tiene su propio registro', 'la caja de ahorro no admite egresos');
 select is((pg_temp.eg('p7', pg_temp.d('CAJ', 'LIMP', 30, 'Servicio Tiqueo 2')) ->> 'duplicado')::boolean, false, 'otro beneficiario: no es duplicado');
 -- Con persona registrada: se compara por persona.
 select pg_temp.eg('q1', pg_temp.d('CAJ', 'LIMP', 5, null, jsonb_build_object('persona_id', pg_temp.v('maria'))));

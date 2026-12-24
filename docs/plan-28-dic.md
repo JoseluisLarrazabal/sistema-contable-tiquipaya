@@ -24,7 +24,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | REP-08 · **CEO** | **Hecha, sin unir.** Libro Diario con su formato y hasta la gestión completa. Incluye REP-07 | Equipo técnico |
 | REP-09 · **CEO** | **Hecha, sin unir.** Libro Mayor con su formato, por persona y vehículo. Incluye CXC-07 | Equipo técnico |
 | ROL-06 · **CEO** | El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
-| BAN-06 y OPE-05 · **CEO** | Comisiones, intereses y egresos desde el banco | Equipo técnico |
+| BAN-06 y OPE-05 · **CEO** | **Hechas, sin unir.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
 | CXC-05, CC-02 | Terminados; falta unirlos | CTO: permiso o CI |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato | Anett |
 | COM-04, ARQ-08, ID-05, OPE-03, OPE-04, AHO-06 | Correcciones de la contadora | Anett |
@@ -122,6 +122,16 @@ Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber 
 - La búsqueda mira la glosa desde el comienzo de una palabra («ana» no trae «semana») y encuentra por socio, placa, cuenta, número de asiento, código de deuda y comprobante con año o como en el papel.
 - Un asiento de apertura con las deudas de muchas personas no cita el código de ninguna; en el Mayor cada línea dice el de su deuda.
 - Los recibos impresos dicen «HR 000001» y el Diario «HR-2027-000001». Falta poner el año también en el papel.
+
+### Movimientos del banco y egresos por banco (BAN-06, OPE-05): cómo quedó
+
+- **Egresos** ofrece a Contabilidad el banco general en bolivianos en «Sale de». El respaldo tiene que llevar el número del cheque o de la transferencia. El banco de ahorros no paga egresos.
+- **Cajas y arqueo, «Banco»**: comisión, interés y depósitos directos en el banco general (se dice quién depositó). El banco de ahorros solo admite su comisión, su interés y traspasos. Registra Contabilidad; Administración y los que miran ven la lista.
+- Son dos usos nuevos de concepto, «comisión que cobra» e «interés que abona», uno por organización, con importe libre. Los crea la contadora en Conceptos: sin ellos la pantalla avisa.
+- Entra con la **fecha del extracto**, aunque ese día ya esté cerrado, mientras el mes siga abierto: el banco no se arquea y el cierre del día es de las cajas.
+- La misma cuenta, concepto, fecha, importe y referencia dos veces se rechaza y dice con qué comprobante se registró.
+- **Omitido:** pagar o cobrar deudas por banco (el camino es traspasar a la caja y pagar) y las cuentas en dólares. El interés del banco de ahorros queda en esa cuenta: no se puede cruzar al banco general por traspaso.
+- Migración `20270201100000_banco_movimientos`, prueba 160.
 
 ## Lo que no depende del desarrollo
 

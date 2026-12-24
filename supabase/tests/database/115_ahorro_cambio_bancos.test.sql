@@ -266,9 +266,9 @@ select is(public.traspaso_por_clave('no-existe'), null, 'y devuelve null si no h
 -- ============================================================ banco fuera de cobros, arqueo y reportes
 reset role;
 select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"cobro-banco","sentido":"entrada","caja":"BN1","lineas":[{"concepto":"LIBRE","importe":5}]}')$$),
-  '^P0001: Una cuenta de banco solo se mueve con traspasos', 'un cobro directo a un banco se rechaza en el motor');
+  '^P0001: Una cuenta de banco se mueve con traspasos, con egresos', 'un cobro directo a un banco se rechaza en el motor');
 select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"pago-banco","sentido":"salida","caja":"BN1","lineas":[{"concepto":"LIBRE","importe":5}]}')$$),
-  '^P0001: Una cuenta de banco solo se mueve con traspasos', 'ni un pago directo desde el banco');
+  '^P0001: Una cuenta de banco se mueve con traspasos, con egresos', 'ni un pago directo desde el banco');
 select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"banco-aho","sentido":"salida","caja":"BN1","caja_destino":"AHO","importe_destino":5,"lineas":[{"concepto":"LIBRE","importe":5}]}')$$),
   '^P0001: El ahorro es dinero de los socios', 'ni un traspaso banco-ahorro por el motor');
 set local role authenticated;
@@ -280,7 +280,7 @@ select is((select count(*)::int from jsonb_array_elements(public.reporte_caja('i
 select is((select count(*)::int from jsonb_array_elements(public.reporte_caja('ahorro') -> 'cajas') c where c ->> 'codigo' like 'BN%'), 0, 'ni del de ahorro');
 select is((public.resumen_ingresos(pg_temp.hoy(), pg_temp.hoy()) -> 'total' ->> 'bs')::numeric, 1010::numeric, 'los traspasos no son ingreso: el total de ingresos es el fondeo (10 + 1000)');
 select matches(pg_temp.err($$select public.registrar_egreso('eg-banco', '{"caja":"BN1","concepto":"LIBRE","importe":5,"beneficiario":"x","glosa":"x","respaldo":"x","fondo":null}')$$),
-  '^P0001: los egresos salen de una caja de ingresos', 'registrar_egreso no admite un banco');
+  '^P0001: Escribe en el respaldo el número del cheque', 'un egreso por banco pide el número del cheque o de la transferencia');
 
 -- ============================================================ cambio de moneda
 reset role;

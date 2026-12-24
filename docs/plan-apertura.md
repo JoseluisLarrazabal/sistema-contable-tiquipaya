@@ -18,7 +18,7 @@ La contadora sube un archivo con sus saldos conciliados, corrige las filas con e
 2. **Se puede cargar por partes.** El 28-dic, efectivo y ahorros; en enero, el resto. Lo que falta es el saldo de la puente, siempre a la vista: «Queda por cuadrar Bs X». Eso es la apertura provisional; la autoriza la contadora al registrarla, en la casilla de confirmación que sale siempre.
 3. **Reutiliza el motor.** El saldo de una caja sale de sus operaciones, así que caja, banco y ahorro entran como **operaciones**; las cuentas comunes y las deudas, en **un asiento de tipo `apertura`** por carga. Nada escribe un saldo suelto.
 4. **Conceptos propios**, que crea el sistema: «Saldo de apertura» (`aporte_patrimonial`) y «Ahorro de apertura» (`ahorro`, con el mismo pasivo que el concepto de ahorro), ambos con la serie interna `AP`. No gastan números de recibo de ventanilla, no salen en las listas de cobro y no se usan fuera de esta función.
-5. **Un banco** solo se mueve con traspasos: su saldo de apertura es la única excepción.
+5. **Un banco** no recibe cobros: se mueve con traspasos, egresos por cheque o transferencia y sus propias comisiones e intereses (BAN-06). Su saldo de apertura entra aparte.
 6. **Filas del archivo** (CSV de Excel, plantilla descargable):
 
    | `tipo` | `codigo` | `persona` | Importe |

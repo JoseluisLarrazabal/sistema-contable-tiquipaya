@@ -169,7 +169,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
       <dl className="eg-doc-datos">
         <dt>{ahorro ? "Se devuelve a" : "Se paga a"}</dt><dd className="fuerte">{r.beneficiario}</dd>
         {!ahorro && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd></>}
-        <dt>Caja</dt><dd>{r.caja_nombre}</dd>
+        <dt>Sale de</dt><dd>{r.caja_nombre}</dd>
         {!ahorro && <><dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd></>}
         <dt>Glosa</dt><dd className="glosa">{r.glosa}</dd>
         <dt>Respaldo</dt><dd>{r.respaldo}</dd>

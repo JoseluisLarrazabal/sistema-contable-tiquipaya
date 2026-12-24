@@ -43,6 +43,8 @@ export const USOS: Record<string, Uso> = {
   ahorro: { etiqueta: "Ahorro", serie: "AH", aplica: (c) => c.naturaleza === "ahorro" && c.importe_libre, requisito: "un ahorro con importe libre" },
   deuda_entrada: { etiqueta: "Deudas: dinero que entra (cobros y préstamos recibidos)", aplica: (c) => c.naturaleza === "cobro_cxc" && c.importe_libre, requisito: "un cobro a cuenta con importe libre" },
   deuda_salida: { etiqueta: "Deudas: dinero que sale (pagos y préstamos entregados)", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
+  banco_comision: { etiqueta: "Banco: comisión que cobra", serie: "EG", aplica: (c) => c.naturaleza === "egreso" && c.importe_libre, requisito: "un egreso con importe libre" },
+  banco_interes: { etiqueta: "Banco: interés que abona", aplica: (c) => c.naturaleza === "ingreso_libre" && c.importe_libre, requisito: "un ingreso con importe libre" },
 };
 
 // Qué requisito del Canastón paga (o registra) un concepto. La cuota y el Pro-Canastón se cobran por gestión; la multa cuenta mientras se deba.

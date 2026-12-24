@@ -1051,3 +1051,4 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .cfg-scroll:has(.cor-dato), .cfg-scroll .cfg-tabla:has(.cor-dato) { max-width: 1100px; }
 .cfg-scroll .cfg-tabla:has(.cor-dato) { min-width: 820px; }
 .cfg-tabla:has(.cor-dato) td { vertical-align: top; }
+.cfg-tabla :is(th, td).imp { text-align: right; }

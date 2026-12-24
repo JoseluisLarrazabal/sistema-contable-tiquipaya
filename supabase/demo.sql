@@ -413,11 +413,20 @@ where o.nombre = 'SMTT (desarrollo)'
       ('24', 'Ahorro de afiliados USD', 'acreedora', 'pasivo', true, true, 'USD'),
       ('53', 'Diferencia de cambio', 'deudora', 'gasto', true, false, 'BOB'),
       ('57', 'Faltantes de caja', 'deudora', 'gasto', true, false, 'BOB'),
+      ('63', 'Comisiones bancarias', 'deudora', 'gasto', true, false, 'BOB'),
+      ('48', 'Intereses ganados en bancos', 'acreedora', 'ingreso', true, false, 'BOB'),
       ('47', 'Sobrantes de caja', 'acreedora', 'ingreso', true, false, 'BOB')) c (cod, nom, nat, clase, imp, aux, mon);
     perform public.guardar_caja('CJU', 'Caja de ingresos USD', 'ingresos', 'USD', '17');
     perform public.guardar_caja('AHU', 'Caja de ahorro USD', 'ahorro', 'USD', '18');
     perform public.guardar_cuenta_bancaria('BNU', 'Banco Unión Bs', 'Banco Unión (ficticio)', '10000-0001-DEMO', 'BOB', '161');
     perform public.guardar_cuenta_bancaria('BNUD', 'Banco Unión USD', 'Banco Unión (ficticio)', '10000-0002-DEMO', 'USD', '162');
+    -- Lo que el banco cobra y abona por su cuenta.
+    perform public.guardar_concepto('BCOMIS', 'Comisión del banco', 'egreso', 'EG', 'DEMO-ADM', false, true, true, '{CON}');
+    perform public.guardar_concepto('BINTER', 'Interés del banco', 'ingreso_libre', 'IN', 'DEMO-ADM', false, true, true, '{CON}');
+    perform public.guardar_regla('BCOMIS', 'salida', null, make_date(v_anio, 1, 1), '[{"lado":"debe","cuenta":"63","importe":"total","fondo":true},{"lado":"haber","caja":"origen","importe":"total"}]');
+    perform public.guardar_regla('BINTER', 'entrada', null, make_date(v_anio, 1, 1), '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"48","importe":"total","fondo":true}]');
+    perform public.fijar_uso_concepto('banco_comision', 'BCOMIS');
+    perform public.fijar_uso_concepto('banco_interes', 'BINTER');
     -- Cierre del día: a dónde pasa cada caja y las cuentas del ajuste de arqueo.
     perform public.fijar_destino_cierre('ING', 'BNU');
     perform public.fijar_destino_cierre('CJU', 'BNUD');

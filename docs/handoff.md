@@ -19,7 +19,7 @@ Actualizado el 24-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 **Retomar aquí (24-dic).** Ajustes del CEO, en el orden de [`plan-28-dic.md`](plan-28-dic.md), el único plan. Contraste con lo que pidió: [`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md). Tareas SIS-206 a SIS-216.
 
 - **Hecho en `feat/libros-ceo`:** CTB-12, REP-08 y REP-09. Glosa completa, Libro Diario y Libro Mayor con el formato del CEO, y la ficha de cada asiento. Cómo quedó y sus límites: en el plan. Migraciones `20270131100000` y `20270131200000`; al unir, los libros dan error en producción hasta aplicarlas.
-- **En curso en `feat/ceo-tesoreria`:** BAN-06 y OPE-05, movimientos propios del banco y egresos por cheque o transferencia. Migración `20270201100000`, prueba 160.
+- **Hecho en `feat/ceo-tesoreria`**, encima de la rama de libros: BAN-06 y OPE-05, movimientos propios del banco y egresos por cheque o transferencia. Cómo quedó: en el plan. Migración `20270201100000`, prueba 160.
 - **Después:** ROL-06, CAJ-02, OPE-06, CTB-13. Migración libre: `20270201200000`, prueba 161.
 - Al juntar `feat/informe-bases` (#91) con esta rama hay que correr todas las pruebas de base: el informe a las bases busca glosas por su comienzo.
 
