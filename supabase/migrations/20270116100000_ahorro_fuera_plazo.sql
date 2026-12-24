@@ -213,7 +213,7 @@ begin
   else
     perform set_config('app.ahorro_motivo', '', true);
   end if;
-  select * into v_caja from app.caja k where k.org_id = v_org and k.tipo = 'ahorro' and k.moneda = v_moneda;
+  select * into v_caja from app.caja k where k.id = (select app.caja_de(v_org, 'ahorro', v_moneda));
   if not found then
     raise exception 'Falta configurar la caja de ahorro en %.', case v_moneda when 'BOB' then 'bolivianos' else 'dólares' end using errcode = 'P0001';
   end if;

@@ -18,7 +18,7 @@ export default function Page() {
 }
 
 async function Pantalla() {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol("AUX", "SEC", ...LECTURA);
   const lectura = await leerTodo(await crearCliente());
   if (!lectura.ok) console.error(`ahorros: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
   // Siempre se monta la pantalla, aunque la lectura falle: Next vuelve a renderizar esta página en la respuesta de cada envío, y si aquí se mostrara

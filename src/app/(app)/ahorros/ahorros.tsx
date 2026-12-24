@@ -9,9 +9,10 @@ import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
-import { formatearPlaca } from "@/lib/buscar";
+import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import type { ReciboImpreso } from "@/lib/impresion";
+import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
@@ -30,22 +31,20 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: 
 const numero = (n: number) => String(n).padStart(6, "0");
 const monto = (v: number | string, moneda: string) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(aCentavos(Number(v)))}`;
 
-type Datos = { lista: Fila[]; tasa: Tasa; recepcion: Recepcion };
+type Datos = { lista: Fila[]; tasa: Tasa };
 type Persona = { nombre: string; codigo: string; placa: string | null };
-
-const RECEPCION_ABIERTA: Recepcion = { abierta: true, fecha: "", gestion: null, reanuda: null };
 
 export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
   const papel = usePapel(); // recibo del talonario de contingencia
   const llave = llaveDe(LLAVE, papel);
   const mira = soloMira(rol); // VEN y FIS: buscan y leen, sin registrar ni imprimir
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
-  const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null }, recepcion: RECEPCION_ABIERTA });
-  const { lista, tasa, recepcion } = datos;
+  const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null } });
+  const { lista, tasa } = datos;
   const [leido, setLeido] = useState(inicial !== null); // false = la última lectura falló: lo que se ve puede estar desfasado
   const [f, setF] = useState<EntradaAhorro>(AHORRO_VACIO);
   const [persona, setPersona] = useState<Persona | null>(null);
-  const [ahorrado, setAhorrado] = useState<Ahorrado | "error" | null>(null); // lo que el socio elegido ya tiene ahorrado, por moneda
+  const [delSocio, setDelSocio] = useState<{ ahorrado: Ahorrado; movimientos: Movimiento[] } | "error" | null>(null); // del socio elegido
   const [ultimoAhorrado] = useState(soloElUltimo); // la respuesta de un socio anterior no se muestra bajo el nuevo
   const [est, dispatch] = useReducer(siguiente, INICIAL);
   const fase = est.fase;
@@ -62,12 +61,9 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   const enVuelo = useRef(false);
   const buscador = useRef<ControlBusqueda>(null);
   const foco = useRef<string | null>(null); // id a enfocar después del próximo render (antes el campo puede seguir deshabilitado o no existir)
-  const editable = est.fase === "edicion";
-  const cerrado = leido && !recepcion.abierta;
-  const puedeRegistrar = !cerrado || rol === "CON";
-  const bloqueaFormulario = !editable || !puedeRegistrar;
+  const editable = mira || est.fase === "edicion"; // quien solo mira siempre puede buscar
 
-  const v = validarAhorro(f, cerrado);
+  const v = validarAhorro(f);
   const importe = v.ok ? v.importe : parsearMonto(f.importe);
   const enDolares = f.moneda === "USD";
   // Sin tasa de hoy no se ahorra en dólares. Si la lectura falló no se bloquea: la base lo rechaza con su propio mensaje.
@@ -103,7 +99,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
         setLeido(false);
         return null;
       }
-      setDatos({ lista: r.lista, tasa: r.tasa, recepcion: r.recepcion });
+      setDatos({ lista: r.lista, tasa: r.tasa });
       setLeido(true);
       return r;
     } catch (e) {
@@ -115,23 +111,19 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
 
   // Con id null solo limpia (y deja sin efecto lo que aún esté en camino).
   async function leerAhorrado(id: string | null) {
-    setAhorrado(null);
+    setDelSocio(null);
     try {
       const r = await ultimoAhorrado(async () => (id ? ahorroDeSocio(id) : null));
-      if (r?.v) setAhorrado(r.v.ok ? r.v.ahorrado : "error");
+      if (r?.v) setDelSocio(r.v.ok ? r.v : "error");
     } catch (e) {
       unstable_rethrow(e);
-      setAhorrado("error");
+      setDelSocio("error");
     }
   }
 
   async function enviar() {
     if (enVuelo.current || (fase !== "edicion" && fase !== "pendiente")) return;
-    if (!puedeRegistrar) {
-      dispatch({ t: "falla", falla: { texto: "La recepción ordinaria de ahorros cerró el 30 de noviembre. Solo la contadora puede registrar un ahorro fuera de plazo." } });
-      return;
-    }
-    const val = validarAhorro(f, cerrado);
+    const val = validarAhorro(f);
     if (!val.ok) {
       // Pendiente: los campos están bloqueados, el error se dice junto al botón.
       const campo = fase === "pendiente" ? undefined : val.campo;
@@ -227,6 +219,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador: no se puede leer al renderizar sin romper la hidratación */
   useEffect(() => {
     void refrescar();
+    if (mira) return; // no tiene formulario: un envío guardado de cuando registraba no se restaura ni se consulta (dejaría el buscador bloqueado)
     if (est.fase === "pendiente") {
       void consultar();
       return;
@@ -235,7 +228,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
     const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO);
     if (!p) return;
     clave.current = p.clave;
-    setF({ ...AHORRO_VACIO, ...p.entrada });
+    setF(p.entrada);
     setPersona(p.persona ? { ...p.persona, placa: null } : null);
     dispatch({ t: "restaura", falla: { texto: "Esta pantalla se cerró o se recargó mientras se guardaba un ahorro. Se comprueba si quedó registrado." } });
     foco.current = "ah-reintentar";
@@ -275,19 +268,19 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
   const desc = (campo: string, ayuda?: string) => [ayuda, err(campo) && "ah-err"].filter(Boolean).join(" ") || undefined;
   const hechoMoneda = f.moneda;
   // El formato impreso del recibo AH es el formulario del sindicato, en bolivianos: no hay formato en dólares.
-  const sePuedeImprimir = (moneda: string) => moneda === "BOB";
+  const sePuedeImprimir = (moneda: string) => !mira && moneda === "BOB";
+  const saldo = delSocio === null ? "—" : delSocio === "error" ? "No se pudo leer" : delSocio.ahorrado.length === 0 ? "Nada todavía" : delSocio.ahorrado.map((a) => monto(a.saldo, a.moneda)).join(" · ");
+  const reimprimir = (r: { operacion_id: string; serie: string; numero: number }) => (
+    <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>
+  );
 
   return (
-    <div className="eg">
+    <div className={mira ? "eg eg-consulta" : "eg"}>
       <form id="ah-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
-        <p className="hint">Ahorro que el socio deja en la caja sin pagar una hoja. Queda guardado a su nombre, no es un ingreso del sindicato y no genera interés.</p>
-        {cerrado && (
-          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>La recepción ordinaria de ahorros cerró el 30 de noviembre.{recepcion.reanuda ? ` Se reanuda el ${recepcion.reanuda.split("-").reverse().join("/")}.` : ""}{" "}
-            {puedeRegistrar ? "Como contadora puedes registrar este ahorro fuera de plazo; escribe el motivo de la autorización." : "Solo la contadora puede registrar ahorros fuera de plazo."}</span></p>
-        )}
-        <fieldset className="eg-ben" disabled={bloqueaFormulario}>
+        {!mira && <p className="hint">Ahorro que el socio deja en la caja sin pagar una hoja. Queda guardado a su nombre, no es un ingreso del sindicato y no genera interés.</p>}
+        <fieldset className="eg-ben" disabled={!editable}>
           <legend>Socio</legend>
-          <CajaBusqueda ref={buscador} etiqueta="Buscar socio" placeholder="Placa, nombre, documento o código" ocupado={bloqueaFormulario} errorId={falla?.campo === "persona" ? "ah-err" : undefined}
+          <CajaBusqueda ref={buscador} etiqueta="Buscar socio" placeholder="Placa, nombre, documento o código" ocupado={!editable} errorId={falla?.campo === "persona" ? "ah-err" : undefined}
             alElegir={(x) => {
               poner({ persona: x.persona_id, vehiculo: x.vehiculo_id ?? "" });
               setPersona({ nombre: x.nombre, codigo: x.persona_codigo, placa: x.placa_actual });
@@ -296,29 +289,21 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
             alEditar={() => { poner({ persona: "", vehiculo: "" }); setPersona(null); void leerAhorrado(null); }} />
           <p className="hint" role="status">{persona ? `Ahorro de ${persona.nombre} · Cód. ${persona.codigo}${persona.placa ? ` · ${formatearPlaca(persona.placa)}` : ""}.` : "Elige al socio de la lista."}</p>
         </fieldset>
-        <div className="frm-campos">
+        {!mira && <div className="frm-campos">
           <div className="field">
             <label htmlFor="ah-moneda">Moneda</label>
-            <select id="ah-moneda" name="moneda" className="input" value={f.moneda} disabled={bloqueaFormulario} aria-invalid={err("moneda")} aria-describedby={desc("moneda")} onChange={(e) => poner({ moneda: e.target.value })}>
+            <select id="ah-moneda" name="moneda" className="input" value={f.moneda} disabled={!editable} aria-invalid={err("moneda")} aria-describedby={desc("moneda")} onChange={(e) => poner({ moneda: e.target.value })}>
               <option value="BOB">Bolivianos (Bs)</option>
               <option value="USD">Dólares (USD)</option>
             </select>
           </div>
           <div className="field">
             <label htmlFor="ah-importe">Importe ({enDolares ? "USD" : "Bs"})</label>
-            <input id="ah-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={bloqueaFormulario} aria-invalid={err("importe")}
+            <input id="ah-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
               aria-describedby={desc("importe", "ah-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
             <span id="ah-importe-h" className="hint">Lo que el socio deja ahora. Mínimo 0,10.</span>
           </div>
-        </div>
-        {cerrado && (
-          <div className="field">
-            <label htmlFor="ah-motivo">Motivo de la autorización</label>
-            <input id="ah-motivo" name="motivo" className="input" autoComplete="off" maxLength={300} value={f.motivo} readOnly={bloqueaFormulario}
-              aria-invalid={err("motivo")} aria-describedby={desc("motivo", "ah-motivo-h")} onChange={(e) => poner({ motivo: e.target.value })} />
-            <span id="ah-motivo-h" className="hint">La contadora autoriza y registra el ahorro fuera de plazo. Escribe por qué lo autoriza (mínimo 3 letras).</span>
-          </div>
-        )}
+        </div>}
         {faltaTasa && (
           <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se puede ahorrar en dólares.{" "}
             {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">{papel ? "Registrar la tasa" : "Registrar la tasa de hoy"}</Link> : "La registra Contabilidad"}{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${tasa.ultima.fecha.split("-").reverse().join("/")})` : ""}.</span></p>
@@ -326,7 +311,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
         {falla?.campo && <p id="ah-err" className="err" role="alert">{falla.texto}</p>}
       </form>
 
-      <aside className="s-panel panel" aria-label="Ahorro">
+      {!mira && <aside className="s-panel panel" aria-label="Ahorro">
         {fase === "hecho" && hecho ? (
           <div role="status">
             <div className={hecho.anulado ? "ok-band eg-anulado" : "ok-band"}>
@@ -381,7 +366,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
                   )}
                 </div>
               ) : (
-                <button type="submit" id="ah-registrar" form="ah-form" className="btn btn-primary btn-big" disabled={fase === "enviando" || faltaTasa || !puedeRegistrar} aria-describedby="ah-falla">
+                <button type="submit" id="ah-registrar" form="ah-form" className="btn btn-primary btn-big" disabled={fase === "enviando" || faltaTasa} aria-describedby="ah-falla">
                   {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && v.ok ? `Registrar ahorro de ${monto(importe / 100, f.moneda)}` : "Registrar ahorro"}
                 </button>
               )}
@@ -389,7 +374,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
             </div>
           </>
         )}
-      </aside>
+      </aside>}
 
       <div className="eg-lista">
         {persona && (
@@ -437,8 +422,8 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
                     </td>
                     <td className="cut col-rec num">{r.placa ? formatearPlaca(r.placa) : ""}</td>
                     <td className="num">{monto(r.total, r.moneda)}</td>
-                    <td>{sePuedeImprimir(r.moneda) && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
-                      {!r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
+                    <td>{sePuedeImprimir(r.moneda) && reimprimir(r)}
+                      {escribe(rol) && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}
             </tbody>

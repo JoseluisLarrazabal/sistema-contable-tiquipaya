@@ -23,7 +23,11 @@ export function validarAhorro(e: EntradaAhorro, requiereMotivo = false): AhorroV
   if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda.");
   const importe = importeAhorro(e.importe);
   if (typeof importe === "string") return mal("importe", importe);
-  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda } };
+  const motivo = s(e.motivo).trim();
+  if (requiereMotivo && motivo.length < 3) return mal("motivo", "Escribe el motivo de la autorización (al menos 3 letras).");
+  if (s(e.motivo).length > 300) return mal("motivo", "El motivo admite hasta 300 caracteres.");
+  if (s(e.motivo) && (MALOS.test(s(e.motivo)) || !bienFormado(s(e.motivo)))) return mal("motivo", "El motivo contiene caracteres no permitidos.");
+  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}) } };
 }
 // En centavos, o el motivo por el que no vale.
 function importeAhorro(t: string): number | string {

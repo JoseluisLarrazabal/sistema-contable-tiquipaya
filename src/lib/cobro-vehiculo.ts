@@ -23,6 +23,8 @@ export type DatosCobro = {
   anual: Anual | null; // solo volqueta
   autorizacion: Autorizacion | null;
   baja: boolean; titular: string | null; // a la fecha del cobro: con el talonario, la del recibo
+  ahorroAbierto: boolean; // recepción ordinaria de ahorros (después del 30-nov se registra aparte, con autorización)
+  ahorroReanuda: string | null;
 };
 // Contabilidad lo deja seguir comprando aunque deba gestiones anteriores. gestion: la que se está cobrando ahora.
 export type Autorizacion = { motivo: string; desde: string; gestion: number };
@@ -39,9 +41,12 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   const a = j.atrasadas as { precio: Bs; motivo: string | null } | undefined | null;
   const an = j.anual as { debidas: (Omit<AnualDebida, "precio"> & { precio: Bs })[]; pagadas: Anual["pagadas"] } | undefined | null;
   const v = j.vehiculo as { baja?: boolean; titular?: string | null } | undefined;
+  const r = j.ahorro_recepcion as { abierta?: boolean; reanuda?: string | null } | undefined | null;
   return {
     baja: v?.baja ?? false,
     titular: v?.titular ?? null,
+    ahorroAbierto: r?.abierta ?? true,
+    ahorroReanuda: r?.reanuda ?? null,
     cobra: (j.cobra as Cobra | null) ?? null,
     concepto: (j.concepto as DatosCobro["concepto"]) ?? null,
     precio: cent(j.precio as Bs),
