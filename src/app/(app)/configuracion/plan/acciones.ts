@@ -5,8 +5,9 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
 import { formatearFecha } from "@/lib/buscar";
-import { codigo, Invalida, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
-import { contabilizarTodo, type Lote } from "@/lib/contabilizar";
+import { codigo, cuenta, Invalida, moneda, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
+import { codigoMadre, largoHijo } from "@/lib/cuentas-plan";
+import { contabilizarTodo, textoResumen, type Lote } from "@/lib/contabilizar";
 import { ArchivoInvalido, leerPlan, MAX_BYTES } from "@/lib/plan-csv";
 
 const accion = crearAccion("plan", "/configuracion", "CON", "ADM");
@@ -58,10 +59,11 @@ async function importar(f: FormData, rpc: (n: string, a: Record<string, unknown>
 export const revisarPlan = accion(async (f, rpc) => ({ ok: `Revisión sin errores: ${await importar(f, rpc, false)} Todavía no se guardó nada.` }));
 export const aplicarPlan = accion(async (f, rpc) => ({ ok: `Importado: ${await importar(f, rpc, true)} Ya puedes activar el plan.` }));
 
-type SinResolver = { reglas: { concepto: string; sentido: string; moneda: string | null; cuenta: string }[]; cajas: { caja: string; cuenta: string }[] };
+type SinResolver = { reglas: { concepto: string; sentido: string; moneda: string | null; cuenta: string }[]; cajas: { caja: string; cuenta: string }[]; deudas: { cuenta: string; tipo: "cobrar" | "pagar" }[] };
 const lineasSinResolver = (r: SinResolver) => [
   ...r.reglas.map((x) => `Concepto ${x.concepto} (${x.sentido}${x.moneda ? `, ${x.moneda}` : ""}): la cuenta ${x.cuenta} no sirve en este plan.`),
   ...r.cajas.map((x) => `Caja ${x.caja}: la cuenta ${x.cuenta} no sirve en este plan.`),
+  ...r.deudas.map((x) => `Deudas por ${x.tipo}: la cuenta ${x.cuenta} no sirve en este plan; esas deudas no se podrán ${x.tipo} hasta corregirlo.`),
 ];
 
 // Lo que quedaría sin resolver al activar este plan, para mostrarlo ANTES de confirmar. Solo lectura (la base lo calcula con las reglas y cajas de hoy).
@@ -83,7 +85,10 @@ export const activarPlan = accion(async (f, rpc) => {
   const r = (await rpc("activar_plan", { p_plan_id: plan, p_vigente_desde: desde })) as SinResolver;
   // Los cobros que quedaron sin asiento por no haber plan vigente se contabilizan ahora. Si falla, la activación ya está hecha y no se deshace.
   const resumen = await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>).catch(() => null);
-  const base = `Plan activado: rige desde el ${formatearFecha(desde)}.${resumen?.contabilizadas ? ` Se contabilizaron ${resumen.contabilizadas} cobros que esperaban asiento.` : ""}${resumen === null ? " No se pudieron contabilizar los cobros pendientes: usa «Contabilizar pendientes»." : ""}`;
+  const base = `Plan activado: rige desde el ${formatearFecha(desde)}.${resumen?.contabilizadas ? ` Se contabilizaron ${resumen.contabilizadas} cobros que esperaban asiento.` : ""}${
+    resumen === null ? " No se pudieron contabilizar los cobros pendientes: usa «Contabilizar pendientes»."
+    : resumen.fallo ? ` Quedaban ${resumen.pendientes} sin asiento antes del fallo («${resumen.fallo}»): usa «Contabilizar pendientes» para seguir.`
+    : resumen.pendientes > 0 ? ` Quedan ${resumen.pendientes} cobros sin asiento: usa «Contabilizar pendientes» y mira sus motivos.` : ""}`;
   const lineas = lineasSinResolver(r);
   if (!lineas.length) return { ok: `${base} Todas las reglas contables y las cajas encuentran su cuenta.` };
   return {
@@ -100,11 +105,28 @@ export const desactivarPlan = accion(async (f, rpc) => {
   return { ok: "El plan volvió a borrador. Puedes corregirlo, importar cuentas de nuevo y activarlo." };
 });
 
-const motivoFinal = (n: number) => (n === 0 ? "" : ` Quedan ${n} sin asiento; sus motivos están en la lista.`);
+export const contabilizarPendientes = accion(async (_f, rpc) => textoResumen(await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>), (n) => `${n} ${n === 1 ? "cobro" : "cobros"}`));
 
-export const contabilizarPendientes = accion(async (_f, rpc) => {
-  const r = await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>);
-  if (r.pendientes === 0) return { ok: `Listo: se contabilizaron ${r.contabilizadas} cobros. No queda ninguno sin asiento.` };
-  if (!r.completo) return { ok: `Se contabilizaron ${r.contabilizadas} cobros en esta tanda.${motivoFinal(r.pendientes)} Vuelve a pulsar el botón para seguir.`, detalle: [`Siguen sin asiento: ${r.pendientes}.`] };
-  return { ok: `Se contabilizaron ${r.contabilizadas} cobros.${motivoFinal(r.pendientes)} Esos no se pueden contabilizar todavía: corrige la causa que dice el motivo y vuelve a intentarlo.`, detalle: [`Siguen sin asiento: ${r.pendientes}.`] };
+// CTB-10. La base rechaza el código repetido, la madre que recibe movimientos y apagar una cuenta en uso o con saldo, y dice por qué.
+export const agregarCuenta = accion(async (f, rpc) => {
+  const madre = cuenta(f, "madre"), cod = cuenta(f, "codigo");
+  if (codigoMadre(cod) !== madre) throw new Invalida(`El código de una cuenta dentro de ${madre} empieza con ${madre} y tiene ${largoHijo(madre)} cifras.`, "codigo");
+  const nombre = texto(f, "nombre", "Nombre", 120, true);
+  await rpc("agregar_cuenta", {
+    p_plan_id: uuid(f, "plan"), p_codigo: cod, p_nombre: nombre, p_naturaleza: String(f.get("naturaleza")), p_clase: String(f.get("clase")),
+    p_imputable: f.get("grupo") !== "si", p_requiere_auxiliar: f.get("auxiliar") === "si", p_moneda: moneda(f, "moneda"),
+    p_rubro_eeff: texto(f, "rubro", "Rubro", 120),
+  });
+  return { ok: `Cuenta ${cod}, ${nombre}, agregada.` };
+});
+
+export const renombrarCuenta = accion(async (f, rpc) => {
+  await rpc("renombrar_cuenta", { p_cuenta_id: uuid(f, "cuenta"), p_nombre: texto(f, "nombre", "Nombre", 120, true), p_rubro_eeff: texto(f, "rubro", "Rubro", 120) });
+  return { ok: "Cambios guardados." };
+});
+
+export const cambiarEstadoCuenta = accion(async (f, rpc) => {
+  const activa = f.get("activa") === "si";
+  await rpc("cambiar_estado_cuenta", { p_cuenta_id: uuid(f, "cuenta"), p_activa: activa, p_motivo: texto(f, "motivo", "Motivo", 200, true) });
+  return { ok: `Cuenta ${String(f.get("codigo"))} ${activa ? "encendida" : "apagada"}.` };
 });

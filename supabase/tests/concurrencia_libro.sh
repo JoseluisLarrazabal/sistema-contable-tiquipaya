@@ -27,7 +27,7 @@ limpiar() {
     update app.plan_cuentas set vigente_desde = null, activado_por = null where id = '$P1';
     update app.plan_cuentas set vigente_desde = null, activado_por = null where id = '$P0';
     delete from app.cuenta where org_id='$ORG'; delete from app.plan_cuentas where org_id='$ORG';
-    delete from app.centro_costo where org_id='$ORG'; delete from app.serie where org_id='$ORG';
+    delete from app.centro_costo where org_id='$ORG'; delete from app.serie_anio where org_id='$ORG'; delete from app.serie where org_id='$ORG';
     delete from app.parametro_gestion where org_id='$ORG'; delete from app.periodo where org_id='$ORG';
     delete from app.gestion where org_id='$ORG'; delete from app.usuario_rol where org_id='$ORG';
     delete from app.org where id='$ORG'; delete from auth.users where id in ('$ADM','$AUX'); commit;" >/dev/null 2>&1 || true

@@ -22,7 +22,17 @@ La integración cargó también la contraseña y las cadenas de conexión de Pos
 
 - No hay tablas ni migraciones.
 - **El registro público está abierto** (`disable_signup: false`). Hay que cerrarlo antes de aplicar las migraciones.
-- Supabase creó `public.rls_auto_enable()`, que `anon` y `authenticated` pueden ejecutar (avisos 0028 y 0029). El stack local no la tiene. Una migración le quita el permiso, si existe, y se comprueba que nuestras migraciones funcionan con ella.
+- Supabase creó `public.rls_auto_enable()`, que `anon` y `authenticated` pueden ejecutar (avisos 0028 y 0029). El stack local no la tiene. Es la función del event trigger `ensure_rls`, que activa RLS en las tablas nuevas de `public`; nuestras tablas van en `app`, así que no las toca. La migración `20261226200000_revocar_rls_auto_enable.sql` le quita el permiso de ejecución a `public`, `anon` y `authenticated`, si existe. El event trigger sigue corriendo igual.
+- 20-dic: `.env.produccion` creado por el CTO (session pooler, sa-east-1). `db push --dry-run` conecta y aplicaría las 24 migraciones de main, sin seeds.
+
+### Despliegue de la base, 20-dic
+
+- El CTO cerró el registro público (`disable_signup: true`, comprobado en `/auth/v1/settings`) y activó «Require current password».
+- `supabase db push` aplicó las 26 migraciones de main hasta `20261227100000_anulacion_arqueo.sql`, sin seeds ni datos de demo.
+- Comprobado por SQL de solo lectura: 34 tablas en `app`, ninguna en `public`; `anon` no ejecuta ninguna función ni lee ninguna vista de `public`; `rls_auto_enable` solo la ejecuta `postgres`; 0 organizaciones.
+- `get_advisors` de seguridad: sin el aviso 0028 (`anon`). Quedan 58 avisos 0029 por diseño (las RPC de `public` son SECURITY DEFINER para `authenticated` y cada una exige rol con `app.exigir_rol`) y 2 informativos 0008 (`app.gestion_hojas` y `app.impresion` tienen RLS sin políticas: solo se llega a ellas por funciones).
+- Falta: el primer administrador con `scripts/crear-adm-inicial.mjs` (lo corre el CTO en su terminal, con la clave de servicio y la contraseña fuera del chat) y la lista posterior al despliegue con usuarios reales.
+- Volver atrás: la base no retrocede; se corrige con otra migración.
 
 ## Qué hace el CTO
 
@@ -53,6 +63,7 @@ Lo que el stack local no puede probar:
 - `anon` no lee ninguna vista ni ejecuta ninguna RPC;
 - la clave de servicio no está en los archivos que descarga el navegador;
 - `get_advisors` de seguridad sin avisos nuevos;
+- un fallo provocado aparece en Configuración, «Errores del sistema» (DEV-03);
 - tiempo de respuesta desde Cochabamba.
 
 ### Volver atrás
@@ -67,10 +78,9 @@ El plan gratuito de Supabase no hace copias. Esta es la única.
 2. **Cómo.** Un trabajo diario de GitHub Actions a las 02:00 de La Paz:
    - `pg_dump` por el pooler de sesión, porque la conexión directa del plan gratuito es solo IPv6;
    - incluye `app`, `public`, `auth` y el historial de migraciones;
-   - restaura la copia en un Postgres 17 vacío y compara conteos, Debe = Haber y saldos por caja;
-   - solo si cuadra, la cifra con `age` y la clave pública, y la sube.
-3. **Retención.** Copias diarias por 90 días y la primera de cada mes por 5 años o más (DEC-11).
-4. **Aviso.** Si falla, GitHub manda un correo al dueño del repositorio. Además, la pantalla de Configuración puede mostrar la fecha de la última copia buena. Eso queda para después del 28.
+   - valida el volcado, la cifra con `age` y la clave pública, y la sube. Restaurar y comparar antes de cada subida **no se hace** (exigiría la llave privada en GitHub): ver [`respaldo.md`](respaldo.md).
+3. **Retención.** Los 90 respaldos más recientes y la primera copia de cada mes por 5 años o más (DEC-11).
+4. **Aviso.** Si falla, GitHub manda un correo al dueño del repositorio. Además, la pantalla de Configuración puede mostrar la fecha de la última copia buena. Eso también entra al 28 (CTO, 21-dic).
 5. **A mano.** Un comando para copiar antes de cada migración.
 6. **Secretos.** La cadena de conexión vive solo en los secretos de ese repositorio. La clave privada de `age` no está en ningún servidor.
 

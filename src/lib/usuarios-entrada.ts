@@ -3,7 +3,15 @@ import { Invalida, uuid } from "./socios-entrada.ts";
 // Entrada de los formularios de /configuracion/usuarios, validada en el servidor. Quién puede qué lo decide la base (ROL-01).
 export { Invalida, uuid };
 
-export const ROLES_USUARIO: Record<string, string> = { ADM: "Administración", CON: "Contabilidad", AUX: "Auxiliar de ventanilla" };
+export const ROLES_USUARIO: Record<string, string> = { ADM: "Administración", CON: "Contabilidad", AUX: "Auxiliar de ventanilla", SEC: "Secretaría de ahorro", VEN: "Delegado", FIS: "Fiscalización" };
+export const PUEDE_ROL: Record<string, string> = {
+  ADM: "Todo, incluidos usuarios, roles y contraseñas.",
+  CON: "Todo menos usuarios, roles y contraseñas. Es el único que cambia precios.",
+  AUX: "Cobra en ventanilla, registra ingresos y ahorro. No anula.",
+  SEC: "Solo ahorro: registra, consulta e imprime recibos. No anula ni ve lo demás.",
+  VEN: "Vende hojas de ruta y ve todo lo demás sin cambiarlo. No cobra ahorro ni anula.",
+  FIS: "Ve todo y no cambia nada. Sin usuarios ni roles.",
+};
 export const CLAVE_MIN = 10;
 const CLAVE_MAX = 72; // bcrypt (Auth) ignora lo que pase de 72 bytes: mejor rechazarlo que aceptar una clave más corta de lo que parece
 

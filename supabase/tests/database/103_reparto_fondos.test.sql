@@ -42,6 +42,7 @@ from app.plan_cuentas p cross join (values
   ('11', 'Caja ingresos Bs', 'deudora', 'activo', true, false, 'BOB'),
   ('12', 'Caja ahorro Bs', 'deudora', 'activo', true, false, 'BOB'),
   ('13', 'Caja ingresos USD', 'deudora', 'activo', true, false, 'USD'),
+  ('14', 'Banco Bs', 'deudora', 'activo', true, false, 'BOB'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB'),
   ('22', 'Retenciones', 'acreedora', 'pasivo', true, false, 'BOB'),
   ('5', 'Gastos', 'deudora', 'gasto', false, false, 'BOB'),
@@ -61,6 +62,7 @@ select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'EG', 'CB'
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_caja('IUS', 'Caja ingresos USD', 'ingresos', 'USD', '13');
+select public.guardar_cuenta_bancaria('BCO', 'Banco Bs', 'Banco de prueba', '100-1', 'BOB', '14');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 -- El reparto por fondo solo vale en conceptos con tarifa (importe_libre = false): su suma tiene que igualar el precio.
 select public.guardar_concepto(c, c, 'ingreso_libre', 'HR', null, false, true, false)
@@ -571,7 +573,7 @@ select is((select string_agg(c.codigo || ' ' || l.haber, ' | ' order by c.codigo
 select public.guardar_regla('TRAS', 'salida', null, '2025-01-01', '[{"lado":"haber","caja":"origen","importe":"total","fondos":[{"fondo":"ADM","importe":40},{"fondo":"FAS","importe":60}]},
   {"lado":"debe","caja":"destino","importe":"destino"}]');
 update app.concepto set importe_libre = true where codigo = 'TRAS' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
-select lives_ok($$select pg_temp.ro('tras', '{"sentido":"salida","caja":"ING","caja_destino":"AHO","importe_destino":100,"lineas":[{"concepto":"TRAS","importe":100}]}')$$,
+select lives_ok($$select pg_temp.ro('tras', '{"sentido":"salida","caja":"ING","caja_destino":"BCO","importe_destino":100,"lineas":[{"concepto":"TRAS","importe":100}]}')$$,
   'traspaso en Bs con reparto en la caja de origen');
 select is((select tipo::text from app.asiento where operacion_id = pg_temp.id('tras')), 'traspaso', 'es un asiento de traspaso');
 select is(pg_temp.rep(pg_temp.id('tras')), 'ADM H 40.00 | FAS H 60.00', 'repartido por fondo');

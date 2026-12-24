@@ -1,0 +1,77 @@
+# Configuración inicial del sistema
+
+Lo que el sistema necesita para empezar a cobrar. El plan de cuentas está aparte, en [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv).
+
+| Archivo | Qué trae |
+|---|---|
+| [`conceptos.csv`](conceptos.csv) | Todo lo que se cobra y se paga: cuenta, fondo o reparto, precio, quién lo cobra |
+| [`catalogos.csv`](catalogos.csv) | Gestiones, fondos, series, bancos, cajas, líneas, feriados de 2027 y cuentas de deudas |
+| [`articulos.csv`](articulos.csv) | Los materiales que se venden (letreros, panters, logos, libreta, adhesivos): precio, fondo y cuentas. Se crean con existencia cero |
+
+Las series empiezan cada año en cero. Los precios de `conceptos.csv` rigen desde el 1-ene-2026; el precio de un artículo rige desde el día en que se carga.
+
+## Cómo revisarlos (contadora)
+
+1. Abrir en Excel. Cada fila tiene un **estado**:
+   - `listo`: se va a cargar tal como está. Revisar que sea correcto.
+   - `por validar`: **no se carga**. La columna **falta** dice qué hay que responder.
+   - `no se carga`: a propósito (repetido, traspaso o deuda que tiene su propia pantalla). La columna **falta** dice por qué. No hay nada que responder.
+2. Para resolver una fila: completar lo que falta, poner `listo` y borrar la columna **falta**.
+3. La columna **si_no_responde** dice cómo se cargaría la fila si el precio no llega a tiempo. El programa **no la aplica**: se decide el 26-dic y se escribe a mano en la fila (para «importe libre»: `precio` = `libre`, `quien_cobra` = `Solo Contabilidad`, estado `listo`).
+4. Guardar como **CSV UTF-8**. El número de una cuenta bancaria **no va en el repositorio** (ver abajo) y se escribe como texto, para que Excel no lo convierta en `1,23E+12`.
+
+Cómo se escriben las columnas de `conceptos.csv`:
+
+| Columna | Valores |
+|---|---|
+| tipo | `Ingreso`, `Ingreso con fondo propio`, `Ahorro de afiliados`, `Egreso (gasto)`, `Dinero de terceros`, `Garantía`, `Aporte patrimonial`, `Cobro de una cuenta por cobrar`, `Traspaso entre cajas` |
+| quien_cobra | `Solo Contabilidad`, `Contabilidad y Administración`, `También ventanilla` (la auxiliar; solo con precio fijo) |
+| fondo | El código del fondo (`FON-ADM`), `al registrar` (lo elige quien registra), `sin fondo`, o un reparto `FON-ADM=57 + FON-PCA=33` que sume el precio |
+| precio | El importe en Bs, o `libre` (se escribe al cobrar) |
+| uso | Vacío, salvo los conceptos que usan las pantallas de cobro (`hoja`, `ahorro`, `nivelacion`, `frecuencia_…`) |
+| requisito | Vacío, salvo el Canastón: `cuota_sindical` y `pro_canaston` se cobran indicando la gestión; `multa` impide la entrega mientras tenga saldo una deuda registrada contra su cuenta. Solo en ingresos sin `uso` |
+| pide_persona, precio_estable | `si` o `no`. En egresos, persona registrada solo en pagos a personas; en los demás basta el beneficiario escrito |
+| cuenta | En el traspaso, la de diferencia de cambio; en los dos conceptos de deudas, `ganancia + pérdida` |
+
+No están en la lista, a propósito: 10008, 10030, 10031, 10032 y 10036 (repiten a otro); 10040 y 10050 (los dos adhesivos) y 10018 (llantas) van en `articulos.csv`.
+
+Las cantidades en existencia y su costo no van en estos archivos: se cargan en la pantalla de existencia inicial.
+
+## Cómo correrlo (CTO)
+
+Parte de una base **vacía**: solo con la organización y el primer administrador. Antes, el administrador crea en Configuración → Usuarios una cuenta temporal con rol Contabilidad; se desactiva al terminar. Es la única que usa el programa.
+
+```bash
+export NEXT_PUBLIC_SUPABASE_URL=https://…            # la dirección del proyecto
+export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=…        # la clave publicable, nunca la de servicio
+export CON_CORREO=…
+read -rsp "Clave: " CON_CLAVE; echo; export CON_CLAVE
+
+pnpm cargar:configuracion              # solo revisa y muestra lo que haría
+pnpm cargar:configuracion --aplicar    # escribe
+```
+
+En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la línea `Proyecto:` sea el que se quiere.
+
+- Se puede repetir: lo que ya está igual se salta.
+- Los precios y repartos que se cambien después en pantalla no lo detienen: compara lo que rige desde la fecha `desde` (en un artículo, su primer precio).
+- Si algo ya existe **con otro valor**, no escribe nada y dice qué es. No pisa lo cargado ni lo cambiado en pantalla.
+- Las cuentas agregadas, renombradas o apagadas en pantalla con el plan ya activo no la detienen: salen como «aviso» y se dejan como están.
+- **Quién usa cada caja no se carga** (son datos de personas): después de crear los usuarios, asignarlos en Configuración → Cajas. Hasta entonces, con más de una caja del mismo tipo, nadie sin asignar puede cobrar.
+- En una fila «banco», `valor` es `general` o `ahorro`. No se puede cambiar cuando la cuenta ya tiene movimientos.
+- Si la base rechaza un paso, se detiene y dice qué quedó cargado.
+- Después de cargar, resolver filas `por validar` y volver a correr carga solo lo nuevo.
+- Lo que no hace: usuarios, socios, vehículos, saldos ni deudas. Las cuentas de faltante y sobrante del arqueo no se cargan: el sistema ya usa `6410101` y `4310103` del plan.
+- Sin nombre y número de cuenta del banco no hay pase al cierre. Se cargan por pantalla (Configuración → Cajas), o con una copia de la carpeta **fuera del repositorio**:
+
+  ```bash
+  cp -r docs/entrega/configuracion ~/carga-smtt      # completar ahí las filas «banco» y ponerlas «listo»
+  CARGA_CARPETA=~/carga-smtt pnpm cargar:configuracion
+  ```
+
+  Antes de aplicar, cotejar con el extracto cada número que muestra la revisión. Borrar la copia al terminar.
+- **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Con el plan ya activo solo se enciende si alguna fila de la carga la usa; si no, se enciende en Configuración → Plan de cuentas. Nunca apaga una cuenta. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.
+
+## Motivos de reposición
+
+La auxiliar nunca escribe un importe. Cada motivo de reposición es un concepto con precio fijo, y la contadora agrega los que quiera sin programar: Configuración, Conceptos, «Nuevo concepto»; ingreso, serie MV, precio fijo, quién puede cobrarlo «También ventanilla», cuenta `4130106`, fondo Administración. Aparece solo en «Otros ingresos» de la auxiliar. Los motivos ya conocidos entran como filas nuevas de `conceptos.csv`, con código `10016-1`, `10016-2`, etc.

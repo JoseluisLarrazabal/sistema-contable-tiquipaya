@@ -17,18 +17,18 @@ export const VACIA: EntradaEgreso = { caja: "", concepto: "", importe: "", fondo
 
 // Control, dirección de texto (bidi) e invisibles (ancho cero, guion blando U+00AD, rellenos hangul U+115F/U+1160/U+3164/U+FFA0, U+061C, U+2060, U+FEFF): se imprimen en un comprobante firmado y esquivarían el aviso
 // de duplicado. Igual que los checks de la tabla; aquí también se rechaza NUL, que la base ni siquiera recibe.
-const MALOS = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad\u115f\u1160\u3164\uffa0]/;
-const MALOS_GLOSA = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad\u115f\u1160\u3164\uffa0]/;
+export const MALOS = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad\u115f\u1160\u3164\uffa0]/;
+export const MALOS_GLOSA = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad\u115f\u1160\u3164\uffa0]/;
 // Centavos: el monto en letras del comprobante expresa de 0,10 a 999.999,99.
 export const MIN_IMPORTE = 10;
 export const MAX_IMPORTE = 99999999;
 
-const s = (v: unknown) => (typeof v === "string" ? v : "");
+export const s = (v: unknown) => (typeof v === "string" ? v : "");
 // MALOS se prueba sobre el texto crudo: trim() y \s de JS también se comen U+FEFF, y no deben dejarlo pasar en silencio. En el beneficiario solo se
 // colapsan los espacios ASCII que la base también colapsa.
-const colapsar = (t: string) => t.normalize("NFC").replace(/\s+/g, " ").trim();
+export const colapsar = (t: string) => t.normalize("NFC").replace(/\s+/g, " ").trim();
 // Un sustituto suelto (mitad de un emoji cortado) no se puede guardar ni imprimir; la base lo rechazaría con un error genérico.
-const bienFormado = (t: string) => (t as string & { isWellFormed?: () => boolean }).isWellFormed?.() !== false;
+export const bienFormado = (t: string) => (t as string & { isWellFormed?: () => boolean }).isWellFormed?.() !== false;
 
 export type Validada = { ok: true; datos: Record<string, unknown>; importe: number } | { ok: false; error: string; campo: string };
 const mal = (campo: string, error: string): Validada => ({ ok: false, campo, error });

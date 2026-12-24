@@ -4,21 +4,142 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
+Actualizado el 23-dic-2026 por la tarde. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+
 | | |
 |---|---|
-| Hito activo | Entrega completa de P1 el 28-dic |
-| Plan | [`plan-28-dic.md`](plan-28-dic.md) (activo) · [`plan-produccion.md`](plan-produccion.md) (cuentas creadas, falta la conexión para migrar) · [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md) (bloque 19–20 dic) · [`plan-implementacion.md`](plan-implementacion.md) (general) |
-| Estado | M0 base mergeada: DEV-01, DEV-02, ROL-01, PER-01 + NUM-01, AUD-01 (PR #4–#8), CTB-01 + CC-01 (PR #11), ID-01 + ID-02 (PR #13), CTB-02a (PR #14), CTB-02b (PR #15), UI-01 (PR #16), CAT-01 (PR #17), AUX-01 base de datos (PR #18). AUX-01 pantalla de cobro (PR #19). AUX-06 impresión (PR #20). Pantalla de socios y vehículos (PR #23). Caja diaria con saldo por caja (PR #24). Calendario operativo (PR #27). Configuración inicial, parte A (PR #28). En curso: egresos OPE-02 ([`plan-egresos.md`](plan-egresos.md)), nivelación y frecuencias ([`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md)). Avance: 54 de 166 puntos del MVP (33 %) |
-| Rama | Una por bloque; ver el siguiente paso |
-| Siguiente paso concreto | Seguir [`plan-28-dic.md`](plan-28-dic.md). En main: calendario operativo (PR #27), configuración parte A (PR #28), reparto por fondo (PR #29), egresos (PR #30) y la base de datos de nivelación y frecuencias (PR #32); faltan sus pantallas (parte C de [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md)). Usuarios, plan de cuentas y arranque de la base vacía (CFG-01c, PR #31). Conceptos, precios y cuenta contable desde la pantalla (CFG-01b, PR #35, [`plan-conceptos-tarifas.md`](plan-conceptos-tarifas.md)). En curso, cada una con su plan en la rama: `feat/arq-anulacion-arqueo` y `feat/ope-01-ingresos`. El primer despliegue de Vercel funciona (20-dic) sobre una base todavía vacía. **Producción:** un solo proyecto de Supabase y uno de Vercel; el staging es el stack local ([`arquitectura.md`](arquitectura.md) §8). Activar «Require current password» en Supabase Auth y cargar `SUPABASE_SERVICE_ROLE_KEY` solo en el servidor |
+| Hito activo | Entrega de **todo el alcance (P1, P2 y P3) el 28-dic**: nada queda para enero (CTO, 21-dic). El CTO dio potestad técnica: consultarle solo lo que exija su intervención (cuentas, accesos) |
+| Plan | [`plan-28-dic.md`](plan-28-dic.md): orden de trabajo, riesgo de ritmo y fechas de terceros |
+| Avance | **179 de 332 puntos (54 %)**, contando los puntos de `backlog.md` de lo cerrado en Linear al 23-dic: prioridad 1, 125 de 177 (71 %); prioridad 2, 49 de 126; prioridad 3, 5 de 29. No cuenta los pedidos posteriores al 21-dic, que no tienen puntos |
+| Producción | Supabase `kdumwbowlnxkranahdtq`: **53** migraciones, hasta `20270123100000_recibo_unico`. El 23-dic el CTO autorizó («adelante») y se aplicaron cinco: Canastón, consulta de ahorros, cuentas del plan, deuda de hojas y recibo único. **Falta por aplicar, con permiso nuevo del CTO:** `20270124100000_contingencia`, `20270124200000_activos_fijos`, `20270126100000_devolucion_ahorros`, `20270127100000_extracto_bancario`, `20270128100000_registro_errores` y `20270129100000_correccion_vinculada`; hasta entonces, las pantallas Contingencia, Activos fijos, Devolución de ahorros, Extracto bancario, Errores del sistema y Correcciones dan error y el resto funciona igual. Comprobar con `db push --dry-run`. Vercel despliega `main`. Base en 0 km: un sindicato y un administrador, **sin configurar**: ni plan de cuentas, fondos, cajas, series, conceptos o precios (comprobado el 22-dic) |
+| En curso | `feat/carga-configuracion` (SIS-184, [`plan-carga-configuracion.md`](plan-carga-configuracion.md)): el programa que configura producción, en `main`; falta correrlo. Unidos el 23-dic: cuentas del plan (#76), seis cajas del cargador (#78), datos de práctica (#81), deuda de hojas (#79), recibo único (#80), contingencia (#83), activos fijos (#82), devolución de ahorros (#85) y extracto bancario (#84, de Anett). PR #57 (SIS-164, pruebas en rojo) de Anett: lo termina el equipo técnico |
+
+### Siguiente paso concreto
+
+1. **Configurar y cobrar.** Los saldos de apertura ([`plan-apertura.md`](plan-apertura.md)) ya están: Contabilidad, «Saldos de apertura», con archivo CSV, hasta 200 filas por carga. El ahorro que ya está en el banco no se carga hasta las seis cajas. Inventario y venta de materiales ([`plan-inventario.md`](plan-inventario.md)) ya están, con buscador de artículos en la venta: filtra por nombre y no oculta lo ya elegido.
+   - **Configurar producción con un programa el 26 o 27-dic**, en lugar de a mano el 28 (aprobado por el CTO, 22-dic). Lo ejecuta el CTO cuando la contadora apruebe SIS-185; ella revisa el resultado.
+   - Las reglas de hojas del 22-dic ([`plan-reglas-hojas.md`](plan-reglas-hojas.md)) ya están: mínimo por modalidad, volqueta anual, precio de cada gestión, feriados, ajuste de caja en un paso y dos firmas. **Antes de cobrar el 28-dic** hay que cargar el tarifario cerrado del 22-dic ([`respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md), SIS-185) con fecha 1-ene-2026 y los feriados. Las camionetas ya pagan el mes por adelantado, hasta el fin del mes siguiente y **sin pasar de año**: enero cobrado en diciembre espera a la contadora (SIS-175). Dos consultas abiertas en SIS-175: si las atrasadas compradas al final cuentan para la regla de 12 y qué debe un vehículo nuevo a mitad de año.
+   - **Deuda de hojas** (SIS-178, [`plan-deuda-hojas.md`](plan-deuda-hojas.md)): hecha. Contabilidad registra en «Cuentas», «Deudas de hojas» lo que cada vehículo quedó debiendo de una gestión terminada (2026: desde el 28-dic y con fecha hasta el 31-dic), y en la ficha del vehículo autoriza a seguir comprando debiendo. **Antes de usarla en producción** `1120103` y `1120104` tienen que estar activas y marcadas como cuentas de deudas por cobrar.
+   - **Recibo único** (SIS-163, [`plan-recibo-unico.md`](plan-recibo-unico.md)): hecho. Cada cobro imprime un solo recibo con todas sus líneas; la hoja de ruta va aparte, con otro botón, sobre su formulario. En Configuración, «Impresión», se apaga la hoja cuando QUIVO CONTROL la reemplace. Falta probarlo en la impresora real y sobre el formulario preimpreso.
+   - **Contingencia** (CNT-01, SIS-46, [`plan-contingencia.md`](plan-contingencia.md)): hecha. En «Cajas y arqueo», «Contingencia», Contabilidad registra los recibos escritos en el talonario durante un corte: fecha original, número del papel y caja de quien cobró. El día no puede estar cerrado. Migración `20270124100000`, sin aplicar en producción. Falta que el sindicato imprima el talonario. Primero se registran los papeles y después se cuenta la caja. No verificado: lector de pantalla.
+   - **Activos fijos** (ACT-01, SIS-91, de Anett): hecho. «Contabilidad», «Activos fijos»: alta, corrección, baja con motivo y número del asiento de compra; las categorías con su vida útil van en Configuración. Solo registro: la depreciación (ACT-02) y la venta o baja con asiento (ACT-03) van encima. Migración `20270124200000`, sin aplicar en producción. Falta que la contadora confirme la vida útil de cada categoría.
+   - **Devolución de ahorros** (AHO-03, SIS-68, [`plan-devolucion-ahorros.md`](plan-devolucion-ahorros.md)): hecha. «Ahorros», «Devolución de ahorros»: la contadora pone las fechas del comunicado y la secretaria devuelve el saldo completo dentro de ellas; la anticipada, con carta, solo la contadora. Migración `20270126100000`, sin aplicar en producción. Una cuenta de ahorro configurada antes de esa migración hay que volver a guardarla (en producción no hay ninguna).
+   - **Extracto bancario** (BAN-02, SIS-75, de Anett, PR #84): hecho. «Contabilidad», «Extracto bancario»: la contadora carga lo que dice el banco desde un CSV o a mano, lo revisa antes de guardar y anula con motivo lo mal cargado. No mueve dinero ni hace asientos: es la base de la conciliación (BAN-03 a 05). Mismo número de operación, día, descripción e importe: ya estaba. Dos extractos que se pisan no repiten las comisiones sin número; a mano, uno igual se guarda con aviso. Avisa si un saldo no sale del anterior. Migración `20270127100000`, sin aplicar en producción. La evidencia es el nombre y la huella del archivo: el archivo no se guarda. No verificado: un CSV real de un banco boliviano (cada banco trae sus columnas y hoy hay que pasarlas a la plantilla), las plantillas CSV abiertas en Excel de Windows y miles de filas.
+   - **Registro de errores** (DEV-03, SIS-43): hecho. «Configuración», «Errores del sistema», solo para el administrador: los 100 fallos técnicos más recientes del servidor y del navegador, uno repetido suma en su fila, con tope de 1.000 distintos. Se guarda el mensaje y la plantilla de la ruta, sin parámetros, usuario ni detalle de Postgres. `src/instrumentation.ts` escucha los `console.error` que ya existen: uno nuevo tiene que empezar con un nombre («caja: …») y una prueba lo comprueba. Si la base no responde solo queda en el registro de Vercel. No avisa por correo: hay que entrar a mirar. Migración `20270128100000`, sin aplicar en producción. No verificado: en Vercel (que la función no se congele antes de guardar).
+   - **Corregir recibos de otros días** (ROL-03, SIS-73): hecho. Se anula (asiento inverso con fecha de hoy), se registra el correcto como siempre y en «Cajas y arqueo», «Correcciones», se escribe el número del correcto. El vínculo está en `app.correccion`, aparte de la operación, que es inmutable; se puede cambiar o quitar y queda en la bitácora. Lo hacen Contabilidad y Administración; VEN y FIS lo ven. El correcto se escribe por su número («HR 000123»); si se repite de un año a otro, vale el más reciente. `operacion.corrige_a` queda sin uso. Migración `20270129100000`, prueba 156, sin aplicar en producción.
+   - **Formularios que navegan al guardar** (PR #82): al registrar una segunda persona, vehículo, artículo, concepto o activo sin recargar, el formulario salía con los datos anteriores y el botón en «Guardando…». Corregido en `form-accion.tsx`.
+   - Todo lo que mandó el CEO ese día: [`fuentes/aclaraciones-ceo-2026-12-22.md`](fuentes/aclaraciones-ceo-2026-12-22.md), con la boleta de pago, el finiquito y la impresora térmica al final.
+2. Seis cajas (SIS-177): hechas. Deuda de hojas (SIS-178) y recibo único (SIS-163): unidos y en producción. Sigue el PR #57 de Anett y **distribución por fondo** ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md), SIS-147).
+3. **Cierre anual y estados financieros** (bloques 5, 7 y 8 del plan): [`plan-cierre-gestion.md`](plan-cierre-gestion.md), SIS-168 y SIS-169. La contadora cierra y ve los preliminares; solo el superadministrador emite los revisados (CEO, 21-dic). El profesional externo del lineamiento V1.1 es QUIVO, el mismo superadministrador (CTO, 22-dic).
+
+**Capacitación de la contadora (23-dic, pedida por el CTO).** Guía paso a paso en [`entrega/capacitacion/guia-contadora.html](entrega/capacitacion/guia-contadora.html): 31 pasos con capturas de la base ficticia. Es un solo archivo, se abre en cualquier navegador. El sistema de práctica se maneja con [`practica.sh`](entrega/capacitacion/practica.sh): `encender`, `reiniciar` (vuelve a los datos del principio, unos 20 segundos), `estado` y `apagar`. Corre en el equipo del CTO, en el worktree `capacitacion` (proyecto `smtt-practica`, puertos 5482x en un `supabase/config.jsonc` que **no se versiona**). Desde otra computadora de la red se entra por `https://<ip>:3443` con certificado propio, porque la sesión no se guarda por http fuera del mismo equipo. Al terminar la capacitación: `practica.sh apagar`, borrar los volúmenes `smtt-practica` y quitar el worktree. Las capturas envejecen: rehacerlas si cambia una pantalla. **Observación del CEO sobre el asiento manual (23-dic, 9:35, mirando producción):** «puede haber más de 2 cuentas en un asiento, hasta 10». Ya se admiten de 2 a 100 con «Agregar línea», pero la pantalla abre con dos bloques altos y no se nota; en producción además la lista sale vacía porque no hay plan de cuentas. Propuesta pendiente del visto bueno del CTO: mostrarlo en filas (cuenta, Debe, Haber).
+
+**Informe contable para la contadora y el CEO (23-dic, pedido por el CTO).** Cómo nace cada asiento, los libros, los cierres y qué falta: [documento compartido](https://claude.ai/artifact/PGooi9nkRCMJPaYMLAiGMA), con copia en [`entrega/informe-logica-contable.md`](entrega/informe-logica-contable.md). Se actualiza cuando cambie una regla contable.
+
+**Consulta de ahorros (SIS-67, de Anett, PR #64).** En Ahorros, para contadora y administrador: saldo por socio, sus movimientos y cobertura (dinero del ahorro contra lo que se debe). El banco de ahorros se reconoce por su uso, y la cobertura se trunca para que 99,996 % no se lea 100 %. En producción. No verificado: lector de pantalla y más de 200 movimientos.
+
+**Correcciones de la contadora en la capacitación (23-dic).** Son 12 tareas y una de preguntas, SIS-190 a SIS-202, todas de Anett, más tres de sus apuntes de ese día (SIS-203 a SIS-205): [`fuentes/respuestas-contadora-2026-12-23.md`](fuentes/respuestas-contadora-2026-12-23.md), calendario en [`linear.md`](linear.md). Cinco esperan las respuestas de SIS-190. **CAT-04 (SIS-191) entra antes de la carga de producción.** Hasta aclararlo, el ahorro sigue en el libro como pasivo.
+
+Respuestas de la contadora del 22-dic por la tarde y revisión de los PR de Anett: [`fuentes/respuestas-contadora-2026-12-22-tarde.md`](fuentes/respuestas-contadora-2026-12-22-tarde.md).
+
+Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclaraciones-ceo-2026-12-21.md). Las semanas ya transcurridas se cobran con el concepto y la tarifa de nivelación: si no están configurados, no se cobran.
+
+**Antes de usar el cierre del día en producción** ([`plan-cierre-a-banco.md`](plan-cierre-a-banco.md), «Cómo quedó»): fijar el banco de destino de cada caja, tener el concepto de traspaso y tener activas `6410101`, `4310103` y la cuenta de banco del ahorro (`1110303`): el plan modelo ya las trae activas. La contadora registra sola el ajuste de un faltante o sobrante, con motivo (CEO, 22-dic). El pase a banco salta sábado, domingo y feriados (contadora, 22-dic): el de un viernes lleva fecha del lunes. Lo cobrado un sábado o domingo entra en el cierre del lunes. Si la caja de ahorro pasa a banco, no hay cómo traer dinero para devoluciones hasta AHO-03.
+
+**Roles** ([`plan-roles.md`](plan-roles.md), en `main` y producción): seis roles, con los usuarios reales por crear. La prueba 124 clasifica toda función pública: una nueva sin clasificar la hace fallar. La contadora anula cualquier fecha y reabre meses; delegado y fiscalizadores ven, y el delegado además vende hojas.
+
+**Antes de registrar asientos a mano:** marcar las cuentas de deudas y configurar el ahorro. Una cuenta con un asiento manual ya no se puede marcar como de deuda, ni anulándolo.
+
+**Antes de la primera operación real:** activar el plan de cuentas y marcar las cuentas de deudas (en el modelo, `1120602`, préstamos a afiliados, entre otras). Una cuenta que ya tiene líneas en el libro no se puede marcar nunca.
+
+### Carga de la configuración (SIS-184)
+
+- **Hecho:** `pnpm cargar:configuracion [--aplicar]` con los datos en [`entrega/configuracion/`](entrega/configuracion/README.md): plan de cuentas, gestiones, fondos, series, cajas, feriados, conceptos con reglas y precios, traspaso, deudas y artículos. Se puede repetir. Se activó `1110303` en el plan modelo.
+- **Falta, de terceros:** las filas «por validar» (la columna `falta` dice qué responder): precios sin definir, líneas, nombre y número de los dos bancos y los adhesivos y llantas. El 26 se decide qué precios entran como importe libre (columna `si_no_responde`; el programa no la aplica).
+- **Falta, nuestro:** correrlo en producción el 26 o 27, con respaldo antes y con el Canastón y las cuentas del plan ya migrados. Después, crear los usuarios y **asignar a cada uno su caja** en Configuración, Cajas: sin eso nadie cobra. Las seis cajas ya van «listo», cada una con su cuenta. Probado el 23-dic en una base vacía con bancos ficticios: 239 pasos, y repetirlo no escribe nada. La reposición (10016) entra solo para Contabilidad: el CEO quiere que la cobre la auxiliar con importe variable y la base aún no lo admite (`concepto_aux_solo_venta`).
+- **Revisado:** `/code-review high` y un Opus con contexto limpio el 23-dic; hallazgos aplicados. No verificado: corrida en producción, pantallas y archivos guardados desde Excel real. Los gastos de neumáticos o materiales para uso propio no tienen concepto.
+
+### Después, en el orden del plan
+
+| Bloque | Historias (issue) | Notas que no están en el issue |
+|---|---|---|
+| Caja y moneda, segundo paso | COM-01 (SIS-23, Anett) | PR chico: egreso e ingreso en dólares, egreso desde banco, comprobante impreso del traspaso, recibo de ahorro en 8 cm y en dólares. Falta el modelo de la impresora. REP-04 agrega la línea de egresos por banco. Detalle en [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md), «Segundo paso» |
+| Contabilidad | CTB-05 | Sumas al 31-dic necesita poder excluir el asiento de cierre |
+| Operación | DEV-03 (SIS-43) y CNT-01 (SIS-46): hechos | |
+| Pruebas y entrega | QA-01 (SIS-11), QA-03 (SIS-56), IMP-01 (SIS-57), CAP-01 (SIS-47) | Falta la prueba pgTAP que lea `asientos_guia.csv` (casos de Anett en SIS-140) y el pulido visual del arqueo |
+
+### Sin verificar
+
+- Seis cajas ([`plan-cajas-por-responsable.md`](plan-cajas-por-responsable.md)): impresión de la constancia en papel. **Antes de cargar producción:** el programa de carga todavía admite una sola caja por tipo y moneda.
+- Conciliación ([`plan-conciliacion.md`](plan-conciliacion.md)): tiempo en la base alojada (0,75 a 0,94 s con 100.000 líneas en local). La revaluación por tipo de cambio (FX-02) saldrá como diferencia hasta que se la enseñe a esta función.
+- Estados financieros preliminares ([`plan-estados-financieros.md`](plan-estados-financieros.md)): impresora real, lector de pantalla, tiempo en la base alojada y el estado «No cuadra». Falta exportar e imprimir en limpio (EF-10), los revisados y aprobados (EF-32) y el resto de estados (EF-03 a 06).
+- Adelanto de camionetas: el Excel del kardex con semanas futuras pagadas, el rechazo del cambio de modalidad visto en la pantalla (sí con pgTAP y concurrencia) y la impresión en papel. Límite aceptado: dar de baja una camioneta con semanas adelantadas no avisa; hay que anular antes ese recibo.
+- Saldos de apertura: un archivo guardado desde Excel real, la descarga de la plantilla y una carga a la vez que una venta. Revisión: Opus con contexto limpio, `/code-review high`, seguridad y gate de UI; hallazgos aplicados.
+- **Datos de práctica (DEMO-02, SIS-184):** una sola fuente, `supabase/demo.sql` con `pnpm db:demo`: seis roles, las cuatro modalidades y un vehículo que debe cuatro gestiones. Guía en [`entrega/demo/README.md`](entrega/demo/README.md). El cargador roto `cargar-demo.sh` y sus CSV se retiraron. **No habrá demostración el 25** (CTO, 23-dic): la capacitación se hace en el sistema de práctica. El sistema de práctica de la contadora toma la fiscalización y la camioneta cuando se actualice su worktree.
+
+- Devolución de ahorros: impresión en papel, lector de pantalla y una campaña con cientos de socios.
+- Cierre del día: la migración sobre una base que ya tenga conteos de arqueo (en producción no hay), impresión en papel y lector de pantalla.
+- Nivelación de varias gestiones: impresión en papel, lector de pantalla y el cruce de la medianoche del domingo (una semana pasa de actual a atrasada: la pantalla manda cuántas atrasadas vio y el servidor rechaza si ya no coincide, aunque las dos tarifas sean iguales; probado con pgTAP y con la fecha simulada, no en la noche real).
+- Numeración anual: los scripts de concurrencia no se corrieron con el reloj adelantado (la suite pgTAP sí, del 31-dic al 3-ene). El relleno de años de la migración no tiene prueba propia; en producción no hay documentos.
+- Cuentas por cobrar y por pagar: `imprimir_recibos` acepta una operación en dólares y no devuelve la moneda. Las pantallas no ofrecen imprimirla; el formato en dólares es de COM-01. Sin probar: lector de pantalla, impresión en papel y el cruce de medianoche.
+- En el navegador: las filas nuevas de `/configuracion` (deudas, traspasos, ahorro en dólares), el aviso de cuentas de deuda al activar un plan y el guardado correcto de la cuenta del ahorro en dólares.
+- Impresión real en papel, y Excel de los libros en Vercel (el anual pesa 2,6 MB; el límite es 4,5).
+- `/code-review high` y `/security-review` como comandos en los PR #47, #48 y #49. Cada uno pasó la revisión adversarial de un Opus con contexto limpio y se corrigió lo hallado; las correcciones posteriores las revisó el chairman, no otro Opus.
+- Error menor conocido: en `supabase/demo.sql`, `DEMO-V6` está de baja con la placa sin cerrar y `reactivar_vehiculo` falla con él. Solo afecta a la demo.
+
+- Asiento manual: lector de pantalla. Si se pasa a revisión el mes del pase justo mientras se hace el precierre del último día del mes anterior, pasan los dos y `cerrar_dia` pide reabrir el mes (por lectura, sin reproducir).
+
+### Reglas entre ramas
+
+- `supabase/config.jsonc` se modifica en cada worktree por la pila local: **nunca se commitea**.
+- Si una rama se mergea antes que otra con migración de fecha anterior, `db push` rechaza la atrasada: al hacer el rebase se le cambia la fecha. `20270109…` es de inventario, `20270110…` de apertura y camionetas, `20270111…` de cajas y estados financieros, y `20270112…` a `20270118…` de Anett (ver [`linear.md`](linear.md)). `20270119…` es del Canastón; `20270120…` de cuentas del plan, `20270121…` de la deuda de hojas y `20270122…` de las correcciones del 23-dic (pruebas 143 a 149); la siguiente libre es `20270123…`, prueba 150. Cajas pasa a `20270111300000`. El Canastón va después de cajas. El cierre redefine `asiento_validar`, `operacion_validar`, `operacion_hija_validar` y `bloquear_plan_compartido`: partir de su versión al tocarlas.
+- Una tabla auditada nueva necesita su `comment on table app.x is 'bitacora:{...}'`; sin él falla a propósito la prueba 118 (ejemplos en la migración de kardex).
+
+### Esperando a otras personas
+
+| Qué | Quién | Hasta | Si no llega |
+|---|---|---|---|
+| Ajustes de cierre que usa el sindicato (SIS-167) | Contadora, por Anett | 23-dic | El ajuste por inflación y el de UFV, apagados |
+| **Dudas que quedan del 22-dic** (SIS-175): camioneta por semana o por mes, precios de años pasados, plazo de la volqueta, caja del delegado y de la secretaria, feriados, plan de pagos | Contadora, por Anett | 23-dic | Camioneta sin precio: no se le cobra. Una gestión sin precio cargado no se puede nivelar |
+| **Dudas de sus correcciones del 23-dic** (SIS-190): ahorro en el Balance, plan de pagos, fondo de los egresos, «fondo auxiliar», ingreso a medio año | Contadora, por Anett | 24-dic | El ahorro sigue como pasivo y las cinco tareas marcadas en `linear.md` no empiezan |
+| DEC-25, 28, 04 y 17 | Contadora, por Anett | 23-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
+| Impresora de rollo de 8 cm (la de hojas es una Epson L3310) | Contadora, por Anett (SIS-175) | 23-dic | Los recibos salen en hoja |
+| Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
+| Hoja de ruta preimpresa en blanco (el plan V1.1 lo aprobó el CEO el 22-dic) | Contadora o CEO | 23-dic | Se usa el plan V1.1 |
+
+Avisar a la contadora, si no se hizo: hay diferencias sin explicar en su Excel (Bs 10,52) y en la presentación (Bs 437.011,11).
+
+### Respaldos (SEG-03, hecho)
+
+- Procedimiento completo: [`respaldo.md`](respaldo.md). Corre a diario a las 03:17 desde el repo **privado** `sistema-contable-tiquipaya-respaldos`: guarda en GitHub y en Cloudflare R2, cifrado.
+- **Probado el 20-dic:** respaldo real restaurado con la clave verdadera; «Enforce SSL» activo; corrida manual correcta de punta a punta, con copia en R2 (`respaldo-2026-12-20-2312`).
+- **Corrida automática comprobada:** la del 21-dic empezó a las **12:53**, no a las 03:17 (GitHub atrasa las tareas programadas), y terminó bien, con copia en GitHub y en R2. Hay una copia por día, pero la hora no es fija.
+- PR #1 de ese repo mergeado el 21-dic con aprobación del CTO. El CTO informó que ya configuró en R2 el borrado de `diario/` a los 90 días y el bloqueo de `mensual/`; no se comprobó desde aquí.
+- `scripts/respaldar.sh` tiene una copia idéntica en ese repo: si se cambia una, se cambia la otra.
+- **No borrar** `~/smtt-respaldos-clave-privada-age.txt` ni `docs/keys/`: el CTO los conserva a propósito. Nunca se versionan ni se imprimen.
+
+### Comandos y trampas
+
+- **Migrar producción**, desde la raíz de `main` y solo con el PR mergeado. Primero con `--dry-run`:
+  ```bash
+  set -a && . ./.env.produccion && set +a
+  node_modules/.bin/supabase db push --db-url "$SUPABASE_DB_URL" --yes 2>&1 | sed -E 's#postgres(ql)?://[^ ]+#<url>#g'
+  ```
+  Nunca `seed.sql` ni `demo.sql` ahí. Nunca imprimir los valores de `.env.produccion`.
+- **MCP de Supabase:** `supabase-smtt` es este proyecto y se usa solo para leer. El MCP `supabase` a secas es **otro proyecto real (taxi)**: nunca escribir ahí.
+- **Cada worktree, su pila:** cambiar `project_id` y puertos en `supabase/config.jsonc` sin commitearlo, y arrancar con `-x studio,logflare,vector,imgproxy,storage-api,realtime,edge-runtime,mailpit,postgres-meta`. Al terminar, `supabase stop --project-id <nombre> --no-backup`. No tocar contenedores de otros proyectos.
+- **Next 16.5** tiene cambios incompatibles: leer `node_modules/next/dist/docs/` antes de escribir. Con `cacheComponents`, las páginas visitadas siguen ocultas en el DOM.
+- **Base de datos:** tablas en `app`; en `public`, solo vistas `security_invoker` y funciones con `search_path=''` y `app.exigir_rol`. Dos ramas no reescriben la misma función a la vez. Máximo tres ramas.
+- **Reglas de ventanilla del CTO:** el saldo se muestra por caja y nunca suma ingresos con ahorro; Enter con el efectivo vacío no cobra; el ahorro arranca vacío.
+- **Datos:** solo ficticios. `docs/ultimo enviado por el ceo/` y la carpeta de fuentes tienen nombres reales: no copiar nada de ahí al repo ni a Linear.
+- **Si un cambio toca un PR o una tarea de Anett**, se comenta ahí para que le llegue el aviso.
 
 ## Estado actual
 
-- Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523) para no chocar con otros proyectos de la máquina.
-- `next.config.ts` trae `cacheComponents` y `partialPrefetching` del scaffold de Next 16.5; se mantienen mientras no molesten.
-
-- Código de producto: base de datos (`supabase/`) y la primera pantalla (login, menú por rol, búsqueda de vehículo). Datos de demostración locales: `pnpm db:demo` (usuarios en `README.md`; se niega a correr fuera de la base local). Stack: Next.js + Supabase + Vercel, planes gratis ([`arquitectura.md`](arquitectura.md)).
-- Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/` — **ignoradas por git** (327 MB, ejecutables del legado, chat con credenciales y datos personales). No moverlas al repo.
+- **Qué funciona en `main`:** acceso y roles, configuración inicial, socios y vehículos, cobro de hojas con ahorro, nivelación y frecuencias, otros ingresos, egresos, anulación, caja diaria, arqueo, los cuatro reportes diarios, los libros contables (Diario, Mayor, Sumas y Saldos), ahorro sin hoja, tipo de cambio, bancos y traspasos, cuentas por cobrar y por pagar, kardex con semanas sin comprar y Canastón, consulta de la bitácora, cierre del día con pase a banco, asientos manuales, cierre de mes y la impresión de recibos.
+- Desarrollo local: ver [`README.md`](../README.md). Supabase local usa puertos desplazados +200 (API 54521, DB 54522, Studio 54523). Datos de demostración: `pnpm db:demo` (se niega a correr fuera de la base local).
+- El repo sigue **privado**. Hacerlo público es decisión del CTO.
+- Fuentes del cliente en `Documentos sobre los cuales determinar el plan de implementacion del proyct/`: ignoradas por git (credenciales del sistema viejo y datos personales). No moverlas al repo.
 
 ## Documentos
 
@@ -34,7 +155,9 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | [`plan-motor-contable.md`](plan-motor-contable.md) | Diseño del libro y del motor de reglas (CTB-02) |
 | [`linear.md`](linear.md) | Proyectos, documentos y mapa ID → issue de Linear |
 | [`fuentes/respuestas-ceo-2026-12-10.md`](fuentes/respuestas-ceo-2026-12-10.md) | Respuestas definitivas del CEO (v2.0, 10-dic). Los PDF (respuestas, guía de consultas a la contadora, DEC-23 módulo EEFF) están en la carpeta de fuentes ignorada, subcarpeta `ceo-2026-12-10/` |
+| [`fuentes/archivos-ceo-2026-12-20.md`](fuentes/archivos-ceo-2026-12-20.md) | Excel, presentación y fotos que envió el CEO el 20-dic: cruce con el backlog, lo que se agregó (CC-02, CXC-01, CXC-02, KAR-01), la decisión nueva DEC-28 y los valores por defecto. Los originales no se versionan |
 | [`artifacts/decisiones-contadora.html`](artifacts/decisiones-contadora.html) | Formulario de 18 decisiones (todas las de §P4 salvo DEC-15, costos, que es del CEO). Publicado en https://claude.ai/artifact/2b4Khv6L7fLDdEgJzUe4KR (privado; el CTO lo comparte como Contributor). Respuestas en la db del artifact, colección `respuestas`, un documento por ID |
+| [`respaldo.md`](respaldo.md) | Respaldo externo cifrado (SEG-03): qué se guarda, retención, restauración tras un desastre y simulacro mensual |
 
 ## Decisiones registradas
 
@@ -78,42 +201,57 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 | 18-dic-2026 | El 28-dic se entrega el alcance completo de P1, sin recorte. Dirección técnica advirtió que el plazo también depende de terceros (producción, respuestas de la contadora, prueba y capacitación) | CTO |
 | 18-dic-2026 | Egresos sin retenciones: la contadora confirmó que no las hacen. Salen de la pantalla y de `registrar_egreso`; el motor conserva la capacidad | Dirección técnica |
 | 18-dic-2026 | Anett consulta a la contadora en el grupo de WhatsApp y también por medio del CEO | CTO |
+| 20-dic-2026 | Respaldo diario en un repo privado aparte, con la conexión de producción como secreto, y segunda copia en Cloudflare R2. Las dos claves de R2 se cargaron con autorización expresa | CTO |
+| 20-dic-2026 | «Enforce SSL» activo en producción: la base rechaza conexiones sin cifrar. Se revierte en Supabase, Database, Settings, SSL Configuration | CTO |
+| 20-dic-2026 | No se restaura el respaldo antes de cada subida: exigiría la clave privada en GitHub. Lo reemplazan las validaciones del volcado y el simulacro mensual | Dirección técnica, tras review Opus |
+| 20-dic-2026 | La clave privada de respaldos queda también en la máquina del CTO, además de sus otras copias | CTO |
+| 20-dic-2026 | Reportes: una sola fuente para pantalla, papel y Excel; ingresos y ahorro nunca se suman, ni Bs con dólares. Detalle en `plan-reportes.md` | Dirección técnica |
 | 10-dic-2026 | Migración de 3–5 años y módulo DEC-23 quedan en §P5 fuera del calendario hasta aprobar alcance y costo | Propuesta dirección técnica, **pendiente CEO/CTO** |
+| 21-dic-2026 | Nada queda planificado para enero: P2 y P3 pasan al 28-dic, incluida la devolución de ahorros (AHO-03). Se le avisó que son 205 puntos y que al ritmo medido entran unos 96; el orden está en [`plan-28-dic.md`](plan-28-dic.md) | CTO |
+| 21-dic-2026 | Se elimina Codex del flujo: la revisión queda en `/code-review`, ponytail, seguridad y un Opus con contexto limpio. No queda nada pendiente de pasar por Codex | CTO |
+| 21-dic-2026 | Todas las modalidades pagan por semana, con el mismo mínimo de 48 (52 si no compró ninguna), la misma nivelación y el mismo bloqueo. Quien no trabaja paga todas las semanas del tiempo parado | CTO y CEO |
+| 21-dic-2026 | Al nivelar no se entrega hoja de ruta: las semanas pasadas salen en un solo recibo; la hoja es solo para la semana actual o la siguiente. La hoja y el recibo son dos papeles distintos | CEO |
+| 21-dic-2026 | En el sindicato la única con papel de administración es la contadora. Modifican la contadora, la auxiliar y la secretaría de ahorro (solo ahorro); el delegado ve y vende hojas; los fiscalizadores solo ven; QUIVO también modifica | CEO |
 
 ## No verificado
+- Reportes (PR #43): impresora real y diálogo de impresión, y el alto de la fila de encabezado en Excel de escritorio. Con Ctrl+P sale la pantalla tal cual; la hoja limpia sale con el botón. REP-01/02 suman el importe bruto: si algún día se registran retenciones, hay que mostrarlas para que cuadre con `/caja`.
+- Respaldo (PR #42): restaurar en un proyecto alojado de Supabase, donde `--forzar` podría no tener permiso para vaciar alguna tabla de `auth` (el procedimiento de desastre usa un proyecto nuevo, sin `--forzar`).
+- Anulación y arqueo (20-dic): la prueba en rojo en navegador se hizo solo para «anular con cobro pendiente»; los demás arreglos de la revisión se comprobaron con el arreglo puesto. Solo Chrome headless, rol CON y datos de demo. Si se anula mientras el panel «hecho» está abierto y la respuesta se pierde, el panel no cambia hasta reintentar. La pantalla de arqueo no se refresca sola: se entera de que otra persona cerró el conteo en la siguiente acción.
 
-- Codex (segunda opinión): sin cuota hasta el 3-ene-2027. Pendiente de correr sobre CTB-02a (PR #14), CTB-02b (PR #15), UI-01 (PR #16), CAT-01 y lo que se mergee hasta entonces.
 - CTB-02a: tiempo de `crear_asiento` con miles de líneas tras quitar la concatenación cuadrática (antes, 4000 líneas = 4,1 s); (cómo informa PostgREST un error en el COMMIT quedó verificado en AUX-01: HTTP 400 con el código y mensaje originales, y la transacción se revierte entera).
 - CTB-02b: tiempos medidos solo en local con 100 mil operaciones cargadas sin triggers (pendientes 0,22 s; lote de 200, 0,34 s). `guardar_caja` contra asientos en curso: sin prueba de concurrencia propia.
-- CAT-01: la regla «tarifa pasada rechazada si hay ventas vivas» frente a una anulación en curso se reprodujo a mano en la re-revisión Opus (espera el bloqueo y decide bien en ambos casos); falta como caso j4 del script de concurrencia. Revisión: Opus (NO APTO, corregido; re-revisión APTO), seguridad, `/code-review`, ponytail. Codex: no verificado (sin cuota).
-- AUX-01: revisión Opus NO APTO (anular no liberaba la semana si el uso del concepto había cambiado) → corregido, con prueba y mutación; seguridad cubierta por la revisión Opus. El chequeo final de total contra `p_total_esperado` solo está cubierto por mutación. Pruebas de `97_cobro_hoja` pasadas con la fecha simulada en 13 fechas (semana 53, semana 1, fin e inicio de año); el resto de archivos asume la fecha real. `/code-review`, ponytail y seguridad (sin hallazgos ≥8) aplicados. Registrado sin hacer: guarda del kardex con `pg_trigger_depth() > 1` (nit), refactor opcional sugerido por ponytail, gestión o semana fuera de rango en `operacion_linea` responde con el 23514 del CHECK (sin mensaje propio), la corrección del bloqueo de `fijar_uso_concepto` no tiene caso propio en el script de concurrencia. Codex: no verificado (sin cuota).
-- AUX-01 pantalla de cobro: probada en Chrome sin cabeza (1366, 1024, 390; cobro con semanas y ahorro, respuesta perdida con Reintentar sin duplicar, Enter sostenido, cambio de vehículo bloqueado en vuelo). Sin probar en navegador: el motivo «entrada» (datos inválidos), el cobro de 54 semanas de punta a punta y el caso en que la recarga tras una respuesta perdida también falla (Descartar queda deshabilitado). Revisión: Opus (APTO con registrables), `/code-review`, ponytail, seguridad y gate de UI aplicados. Codex: no verificado (sin cuota).
-- AUX-06 impresión: probada con PDF de la vista de impresión en Chrome sin cabeza (original sin sello, segunda impresión con COPIA, el DOM de impresión queda vacío tras `afterprint`). Sin probar: diálogo real de impresión, cancelarlo (la impresión ya quedó registrada: la siguiente sale COPIA, decisión aceptada), alineación contra el formulario físico y reimpresión desde «Últimos cobros» en el navegador. Pendientes registrados: la línea del vehículo es la actual (no hay historial de línea), el número HR sale sin ceros y el AH con seis dígitos, «TITULAR (SIN SEGURO)» no se imprime. Revisión: `/code-review` (6 hallazgos), ponytail y seguridad (sin hallazgos ≥8), todos aplicados. Codex: no verificado (sin cuota).
-- Caja diaria: tests de BD 53 (oráculo independiente `pg_temp.ind`, traspaso USD→Bs anulado otro día, camino definer bajo AUX); pantalla probada en Chrome sin cabeza a 1366, 1024 y 390 (fecha de hoy, inválida y futura). Sin renderizar: saldo negativo y anulaciones previas ≠ 0 (solo tests de BD). Revisión: Opus (NO APTO → corregido → APTO), ponytail + gate de UI. Registrado sin hacer: la zona `America/La_Paz` fija en la página (la base usa `org.zona_horaria`); tarjetas y tabla en dos lecturas separadas (un cobro entre ambas las desalinea hasta recargar); una operación anulada en un día posterior no se marca al mirar el día original; `caja_diaria` suma toda la historia de la caja (28 ms con 30 mil filas; se acota con la apertura de ARQ-03). Codex: no verificado (sin cuota).
-- Socios y vehículos (pantalla): probada en Chrome sin cabeza a 1366, 1024 y 760 (alta de persona y vehículo, cambio de placa, transferencia, cobro del vehículo nuevo, error de formulario, baja con aviso, corrección con «vigente desde», corte de red que conserva lo escrito). Sin probar: lector de pantalla real, redirección tras crear persona. Revisión: Opus (APTO; 2 «debe» corregidos), ponytail + gate de UI (3 Must corregidos). Registrado sin hacer: un vehículo de baja no aparece en la ficha de su último titular; `Suspense` sin fallback; la zona horaria fija `America/La_Paz` (`shortcut:` en `src/lib/fechas.ts`). Codex: no verificado (sin cuota).
-- UI-01: probado en Chrome sin cabeza (escritorio 1366 y móvil 390); sin lector de pantalla real ni dispositivo táctil. Revisión: Opus (NO APTO, corregido), `/code-review`, ponytail, seguridad y gate de UI. Codex: no verificado (sin cuota).
+- CAT-01: la regla «tarifa pasada rechazada si hay ventas vivas» frente a una anulación en curso se reprodujo a mano en la re-revisión Opus (espera el bloqueo y decide bien en ambos casos); falta como caso j4 del script de concurrencia. Revisión: Opus (NO APTO, corregido; re-revisión APTO), seguridad, `/code-review`, ponytail.
+- AUX-01: revisión Opus NO APTO (anular no liberaba la semana si el uso del concepto había cambiado) → corregido, con prueba y mutación; seguridad cubierta por la revisión Opus. El chequeo final de total contra `p_total_esperado` solo está cubierto por mutación. Pruebas de `97_cobro_hoja` pasadas con la fecha simulada en 13 fechas (semana 53, semana 1, fin e inicio de año); el resto de archivos asume la fecha real. `/code-review`, ponytail y seguridad (sin hallazgos ≥8) aplicados. Registrado sin hacer: guarda del kardex con `pg_trigger_depth() > 1` (nit), refactor opcional sugerido por ponytail, gestión o semana fuera de rango en `operacion_linea` responde con el 23514 del CHECK (sin mensaje propio), la corrección del bloqueo de `fijar_uso_concepto` no tiene caso propio en el script de concurrencia.
+- AUX-01 pantalla de cobro: probada en Chrome sin cabeza (1366, 1024, 390; cobro con semanas y ahorro, respuesta perdida con Reintentar sin duplicar, Enter sostenido, cambio de vehículo bloqueado en vuelo). Sin probar en navegador: el motivo «entrada» (datos inválidos), el cobro de 54 semanas de punta a punta y el caso en que la recarga tras una respuesta perdida también falla (Descartar queda deshabilitado). Revisión: Opus (APTO con registrables), `/code-review`, ponytail, seguridad y gate de UI aplicados.
+- AUX-06 impresión: probada con PDF de la vista de impresión en Chrome sin cabeza (original sin sello, segunda impresión con COPIA, el DOM de impresión queda vacío tras `afterprint`). Sin probar: diálogo real de impresión, cancelarlo (la impresión ya quedó registrada: la siguiente sale COPIA, decisión aceptada), alineación contra el formulario físico y reimpresión desde «Últimos cobros» en el navegador. Pendientes registrados: la línea del vehículo es la actual (no hay historial de línea), el número HR sale sin ceros y el AH con seis dígitos, «TITULAR (SIN SEGURO)» no se imprime. Revisión: `/code-review` (6 hallazgos), ponytail y seguridad (sin hallazgos ≥8), todos aplicados.
+- Caja diaria: tests de BD 53 (oráculo independiente `pg_temp.ind`, traspaso USD→Bs anulado otro día, camino definer bajo AUX); pantalla probada en Chrome sin cabeza a 1366, 1024 y 390 (fecha de hoy, inválida y futura). Sin renderizar: saldo negativo y anulaciones previas ≠ 0 (solo tests de BD). Revisión: Opus (NO APTO → corregido → APTO), ponytail + gate de UI. Registrado sin hacer: la zona `America/La_Paz` fija en la página (la base usa `org.zona_horaria`); tarjetas y tabla en dos lecturas separadas (un cobro entre ambas las desalinea hasta recargar); una operación anulada en un día posterior no se marca al mirar el día original; `caja_diaria` suma toda la historia de la caja (28 ms con 30 mil filas; se acota con la apertura de ARQ-03).
+- Socios y vehículos (pantalla): probada en Chrome sin cabeza a 1366, 1024 y 760 (alta de persona y vehículo, cambio de placa, transferencia, cobro del vehículo nuevo, error de formulario, baja con aviso, corrección con «vigente desde», corte de red que conserva lo escrito). Sin probar: lector de pantalla real, redirección tras crear persona. Revisión: Opus (APTO; 2 «debe» corregidos), ponytail + gate de UI (3 Must corregidos). Registrado sin hacer: un vehículo de baja no aparece en la ficha de su último titular; `Suspense` sin fallback; la zona horaria fija `America/La_Paz` (`shortcut:` en `src/lib/fechas.ts`).
+- UI-01: probado en Chrome sin cabeza (escritorio 1366 y móvil 390); sin lector de pantalla real ni dispositivo táctil. Revisión: Opus (NO APTO, corregido), `/code-review`, ponytail, seguridad y gate de UI.
 - Normativa tributaria y laboral boliviana 2026.
 - Acceso al servicio web del BCB.
 - Si Vercel considera comercial este uso de Hobby (DEC-15).
 
 ## Registro de planes cerrados
 
-(vacío)
-
-## Sesión 24-dic-2026
-
-### Completado
-- PRs 57, 58, 60, 88, 89, 90, 91, 92 verificados localmente (typecheck, lint, build, db tests) y pusheados.
-- Tecnicas (PR #57) rebaseada sobre main; fallos de 136_cajas y 154_devolucion corregidos (caja_de).
-- SIS-206 (CTB-12) glosa completa en asientos: commit en anett/entrega-uat.
-- SIS-214 (DOC-01) documentado en docs/cambios-ceo-23dic.md.
-- Linear actualizado: SIS-125, SIS-206, SIS-214 a Done; SIS-159, SIS-126, SIS-116 ya Done.
-- Página /pendientes creada y ruta pública en proxy.
-
-### Pendiente (próxima sesión)
-- REP-07 (SIS-205): filtros en Libro Diario (Todos/Automáticos/Manuales).
-- CXC-06/07/08 (SIS-199/200/201): módulo de cuentas por cobrar.
-- OPE-05 (SIS-203): egresos desde banco.
-- BAN-06 (SIS-209): movimientos propios del banco.
-- CAJ-02 (SIS-211): cambiar fecha del pase a banco.
-- ROL-06 (SIS-210): delegado solo mira.
+| Plan | Resultado |
+|---|---|
+| [`plan-motor-contable.md`](plan-motor-contable.md) | Mergeado: PR #14 y #15 |
+| [`plan-socios-vehiculos.md`](plan-socios-vehiculos.md) | Mergeado: PR #23 |
+| [`plan-caja-diaria.md`](plan-caja-diaria.md) | Mergeado: PR #24 |
+| [`plan-calendario-operativo.md`](plan-calendario-operativo.md) | Mergeado: PR #27 |
+| [`plan-configuracion-inicial.md`](plan-configuracion-inicial.md) | Mergeado: PR #28 y #31 |
+| [`plan-egresos.md`](plan-egresos.md) | Mergeado: PR #30 |
+| [`plan-conceptos-tarifas.md`](plan-conceptos-tarifas.md) | Mergeado: PR #35 |
+| [`plan-anulacion-arqueo.md`](plan-anulacion-arqueo.md) | Mergeado: PR #36 |
+| [`plan-ingresos.md`](plan-ingresos.md) | Mergeado: PR #39 |
+| [`plan-reportes.md`](plan-reportes.md) | Mergeado: PR #43 |
+| [`plan-fondos-nivelacion-frecuencias.md`](plan-fondos-nivelacion-frecuencias.md) | Mergeado; las pantallas, en el PR #45 |
+| [`plan-libros.md`](plan-libros.md) | Mergeado: PR #46. Sin medir en Vercel: el Excel anual de una cuenta (2,6 MB) contra su límite de 4,5 MB |
+| [`plan-ahorro-cambio-bancos.md`](plan-ahorro-cambio-bancos.md) | Mergeado: PR #48. Queda el «Segundo paso» |
+| [`plan-kardex-bitacora.md`](plan-kardex-bitacora.md) | Mergeado: PR #49 |
+| [`plan-nivelacion-frecuencias-2.md`](plan-nivelacion-frecuencias-2.md) | Mergeado: PR #52. Queda ajustar la regla de 48 y el Canastón según SIS-159 |
+| [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md) | Mergeado: PR #53. Quedan el depósito real con su boleta y quién autoriza el ajuste (SIS-172) |
+| [`plan-asiento-manual.md`](plan-asiento-manual.md) | Mergeado: PR #54 |
+| [`plan-cuentas.md`](plan-cuentas.md), «CTB-10: cómo quedó» | Hecho (SIS-179): Configuración, Plan de cuentas permite agregar, renombrar y apagar cuentas de un plan activo. No apaga una cuenta en uso. |
+| [`plan-canaston.md`](plan-canaston.md) | Hecho (SIS-131): requisitos y entrega en Kardex, vista Canastón. Las multas no cuentan hasta cargar 10014, 10035 y 10051. **La cuota o el Pro-Canastón cargados como saldo de apertura no cuentan como pagados:** no cargarlos ahí. Tras cargar los socios, correr `analyze`. Sin probar con el reloj entre el 28 y el 31-dic |
+| [`plan-apertura.md`](plan-apertura.md) | Mergeado: PR #68. Por confirmar con la contadora: el ahorro histórico en banco y el de quien ya no es socio |

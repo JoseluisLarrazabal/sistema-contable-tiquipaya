@@ -462,15 +462,11 @@ select throws_ok($$select public.dar_baja_vehiculo((select v from ids where k = 
 select throws_ok($$select public.dar_baja_vehiculo((select v from ids where k = 'vbj2'), '2020-06-01')$$, 'P0001', 'fecha de baja inválida', 'baja anterior al inicio de la titularidad (la placa ya había empezado)');
 select lives_ok($$select public.dar_baja_vehiculo((select v from ids where k = 'vbj1'), '2021-01-01')$$, 'baja el mismo día en que empieza la última vigencia');
 
--- CON corrige el mismo día de creación (zona de la org); ADM siempre.
-select throws_ok($$select public.corregir_placa((select v from ids where k = 'vayer'), 'AYR999', null, 'tipeo')$$, 'P0001',
-  'solo un administrador corrige un dato de otro día', 'CON no corrige una placa creada hace dos días');
-select throws_ok($$select public.corregir_titular((select v from ids where k = 'vayer'), (select v from ids where k = 'nuno'), null, 'tipeo')$$, 'P0001',
-  'solo un administrador corrige un dato de otro día', 'CON no corrige un titular creado hace dos días');
-select throws_ok($$select public.corregir_placa((select v from ids where k = 'vtz2'), 'TZB999', null, 'tipeo')$$, 'P0001',
-  'solo un administrador corrige un dato de otro día', 'CON no corrige lo creado ayer 23:30 La Paz (hoy en UTC)');
-select throws_ok($$select public.corregir_titular((select v from ids where k = 'vtz2'), (select v from ids where k = 'nuno'), null, 'tipeo')$$, 'P0001',
-  'solo un administrador corrige un dato de otro día', 'CON no corrige el titular creado ayer 23:30 La Paz');
+-- CON corrige cualquier día, como ADM (ROL-04).
+select lives_ok($$select public.corregir_placa((select v from ids where k = 'vayer'), 'AYR999', null, 'tipeo')$$, 'CON corrige una placa creada hace dos días');
+select lives_ok($$select public.corregir_titular((select v from ids where k = 'vayer'), (select v from ids where k = 'nuno'), null, 'tipeo')$$, 'CON corrige un titular creado hace dos días');
+select lives_ok($$select public.corregir_placa((select v from ids where k = 'vtz2'), 'TZB999', null, 'tipeo')$$, 'CON corrige lo creado ayer 23:30 La Paz (hoy en UTC)');
+select lives_ok($$select public.corregir_titular((select v from ids where k = 'vtz2'), (select v from ids where k = 'nuno'), null, 'tipeo')$$, 'CON corrige el titular creado ayer 23:30 La Paz');
 select lives_ok($$select public.corregir_placa((select v from ids where k = 'vtz1'), 'tza-999', null, 'tipeo')$$, 'CON corrige lo creado hoy 23:30 La Paz (mañana en UTC)');
 select lives_ok($$select public.corregir_titular((select v from ids where k = 'vtz1'), (select v from ids where k = 'nuno'), null, 'tipeo')$$, 'CON corrige el titular creado hoy 23:30 La Paz');
 select results_eq($$select placa_actual, titular_nombre from public.v_vehiculos where id = (select v from ids where k = 'vtz1')$$,
@@ -730,7 +726,7 @@ select ok(exists (select 1 from app.audit_log where tabla = 'vehiculo' and accio
 select ok(exists (select 1 from app.audit_log where tabla = 'linea' and accion = 'INSERT'), 'línea auditada');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000c","role":"authenticated"}'; -- CON A
-select is_empty($$select 1 from public.v_bitacora where tabla = 'persona'$$, 'CON no ve la bitácora de persona (datos personales)');
+select ok((select count(*) from public.v_bitacora where tabla = 'persona') > 0, 'CON ve la bitácora de persona (ROL-04: era solo de ADM)');
 select ok((select count(*) from public.v_bitacora where tabla = 'vehiculo_placa') > 0, 'CON sí ve la bitácora de vehiculo_placa');
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}'; -- ADM A
 select ok((select count(*) from public.v_bitacora where tabla = 'persona') > 0, 'ADM ve la bitácora de persona');

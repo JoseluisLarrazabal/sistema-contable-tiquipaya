@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
+import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
-import { cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarVehiculo, reactivarVehiculo, transferirVehiculo } from "../../acciones";
+import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
 import { Fecha, Motivo, SelectLinea, SelectModalidad } from "../../campos";
 import { Campo } from "@/components/campo";
-import { fichaVehiculo, idValido, type Historia } from "../../datos";
+import { autorizacionHojas, fichaVehiculo, hojasPrevias, idValido, type Historia } from "../../datos";
+import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
 
@@ -43,11 +46,22 @@ function Tabla({ filas, titulo, ver }: { filas: Historia[]; titulo: string; ver:
 }
 
 async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehiculo/[id]">["params"]; searchParams: PageProps<"/socios/vehiculo/[id]">["searchParams"] }) {
-  await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const id = idValido((await params).id);
-  const bajaHecha = (await searchParams).aviso === "baja";
+  const sp = await searchParams;
+  const bajaHecha = sp.aviso === "baja";
   const { vehiculo: v, historia, lineas } = await fichaVehiculo(id);
   const hoy = hoyIso();
+  // Semanas previas: solo CON las carga (la base lo exige) y solo tienen sentido en modalidades que pagan por semana.
+  const porHojas = v.modalidad === "hoja_ruta";
+  const anual = v.modalidad === "volqueta"; // paga por año: previas 52 (pagada) o 0
+  const paga = porHojas || v.modalidad === "camioneta" || v.modalidad === "radio_movil" || anual;
+  const conPrevias = ctx.rol === "CON" && paga;
+  const autorizacion = paga && v.baja_fecha === null ? await autorizacionHojas(id) : null;
+  const unidad = porHojas ? "hojas" : "semanas";
+  const previas = conPrevias ? await hojasPrevias(id) : [];
+  const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
+  const gestionPrevia = pedida !== null && pedida >= 2000 && pedida <= 2200 ? pedida : Number(hoy.slice(0, 4)) - 1;
   const placas = historia.filter((h) => h.tipo === "placa");
   const titulares = historia.filter((h) => h.tipo === "titular");
   const baja = v.baja_fecha !== null;
@@ -59,6 +73,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
       <h1 id="titulo" className="h1-soc">Vehículo {v.codigo}</h1>
+      <p><Link href={rutaVehiculo(v.id)}>Ver el kardex: semanas compradas y recibos</Link></p>
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
       <div className="veh">
         <div className="veh-main">
@@ -74,6 +89,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         {baja && (
           <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
         )}
+        {autorizacion && (
+          <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span><b>Autorizado a seguir comprando sin pagar las gestiones anteriores.</b> {autorizacion.motivo}</span></div></div>
+        )}
       </div>
 
       <div className="soc-cols">
@@ -82,7 +100,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
           <Tabla filas={titulares} titulo="Titulares (historial)" ver={(h) => (h.persona_id ? <Link href={`/socios/persona/${h.persona_id}`}>{h.valor}</Link> : h.valor)} />
         </div>
 
-        <div className="soc-col">
+        {!soloMira(ctx.rol) && <div className="soc-col">
           {baja ? (
             <details className="acc" name="acciones" open>
               <summary>Reactivar el vehículo</summary>
@@ -127,7 +145,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               </details>
 
               <h2 className="sec">Correcciones</h2>
-              <p className="hint">Para arreglar un error de carga, no un cambio real. No crean historial; el motivo es obligatorio. Contabilidad solo corrige datos cargados hoy.</p>
+              <p className="hint">Para arreglar un error de carga, no un cambio real. No crean historial; el motivo es obligatorio.</p>
               <details className="acc" name="acciones">
                 <summary>Corregir la placa vigente</summary>
                 <FormAccion accion={corregirPlaca} boton="Corregir placa">
@@ -147,6 +165,51 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 </FormAccion>
               </details>
 
+              {conPrevias && (
+                <>
+                  <h2 className="sec" id="hojas-previas">{porHojas ? "Hojas" : "Semanas"} del sistema anterior</h2>
+                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. Sin las de la gestión anterior, la ventanilla no puede {porHojas ? "vender" : "cobrar"} la primera semana de la siguiente. Se pueden cargar también gestiones más antiguas: escribe la gestión.</>}</p>
+                  {previas.length > 0 && (
+                    <div className="recent">
+                      <table className="tbl">
+                        <thead><tr><th scope="col" className="num">Gestión</th><th scope="col" className="num">{porHojas ? "Hojas" : "Semanas"}</th><th scope="col">Motivo</th><th scope="col"><span className="sr-only">Corregir</span></th></tr></thead>
+                        <tbody>
+                          {previas.map((p) => (
+                            <tr key={p.gestion}>
+                              <td className="num">{p.gestion}</td>
+                              <td className="num">{p.exento ? "Exento" : p.hojas}</td>
+                              <td className="cut" title={p.motivo ?? undefined}>{p.motivo ?? "—"}</td>
+                              <td><Link href={`?hojas=${p.gestion}`} aria-label={`Corregir la gestión ${p.gestion}`}>Corregir</Link></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <details className="acc" name="acciones" open={pedida !== null || undefined}>
+                    <summary>{previas.some((p) => p.gestion === gestionPrevia) ? `Corregir las ${unidad} de ${gestionPrevia}` : `Cargar ${unidad} previas`}</summary>
+                    <FormAccion key={gestionPrevia} accion={guardarHojasPrevias} boton="Guardar">
+                      <input type="hidden" name="vehiculo" value={v.id} />
+                      <CamposHojasPrevias gestion={gestionPrevia} unidad={unidad} anual={anual} previa={previas.find((p) => p.gestion === gestionPrevia)} />
+                    </FormAccion>
+                  </details>
+                </>
+              )}
+
+              {conPrevias && (
+                <>
+                  <h2 className="sec">Deudas de gestiones anteriores</h2>
+                  <p className="hint">{autorizacion ? "Al retirar la autorización vuelve a regir el bloqueo por gestiones anteriores. Las deudas no cambian." : "La autorización deja comprar la gestión en curso aunque deba anteriores. Las deudas siguen pendientes."} La autorización es del titular: si el vehículo cambia de titular deja de contar y el nuevo pide la suya.</p>
+                  <details className="acc" name="acciones">
+                    <summary>{autorizacion ? "Retirar autorización" : "Autorizar a seguir comprando"}</summary>
+                    <FormAccion accion={autorizacion ? retirarAutorizacion : autorizarCompra} boton={autorizacion ? "Retirar autorización" : "Autorizar"}>
+                      <input type="hidden" name="vehiculo" value={v.id} />
+                      <Motivo id="au-motivo" obligatorio />
+                    </FormAccion>
+                  </details>
+                </>
+              )}
+
               <h2 className="sec">Datos del vehículo</h2>
               <details className="acc" name="acciones">
                 <summary>Editar código, línea y modalidad</summary>
@@ -159,7 +222,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               </details>
             </>
           )}
-        </div>
+        </div>}
       </div>
     </section>
   );

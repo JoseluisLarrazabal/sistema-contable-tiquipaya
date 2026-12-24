@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { Icono } from "@/components/icono";
 import { enmascarar, formatearFecha, formatearPlaca } from "@/lib/buscar";
@@ -22,7 +23,7 @@ export default function Page({ params, searchParams }: PageProps<"/socios/person
 }
 
 async function Ficha({ params, searchParams }: { params: PageProps<"/socios/persona/[id]">["params"]; searchParams: PageProps<"/socios/persona/[id]">["searchParams"] }) {
-  await exigirRol("CON", "ADM");
+  const mira = soloMira((await exigirRol(...LECTURA)).rol);
   const id = idValido((await params).id);
   const bajaHecha = (await searchParams).aviso === "baja";
   const { persona: p, afiliaciones, vehiculos, lineas } = await fichaPersona(id);
@@ -56,7 +57,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
               </tbody>
             </table>
           </div>
-          <p><Link href={`/socios/vehiculo/nuevo?titular=${p.id}`} className="btn">Registrar vehículo a su nombre</Link></p>
+          {!mira && <p><Link href={`/socios/vehiculo/nuevo?titular=${p.id}`} className="btn">Registrar vehículo a su nombre</Link></p>}
 
           <h2 className="sec">Afiliaciones</h2>
           <p className="hint">Es socio mientras tenga una afiliación abierta.</p>
@@ -71,15 +72,15 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
               </tbody>
             </table>
           </div>
-          <details className="acc" name="acciones">
+          {!mira && <details className="acc" name="acciones">
             <summary>Afiliar a una línea</summary>
             <FormAccion accion={afiliar} boton="Afiliar">
               <input type="hidden" name="persona" value={p.id} />
               <SelectLinea id="af-linea" lineas={lineas} vacio="Elige la línea" etiqueta="Línea" />
               <Fecha id="af-desde" hoy={hoy} etiqueta="Afiliado desde" />
             </FormAccion>
-          </details>
-          {abiertas.map((a) => (
+          </details>}
+          {!mira && abiertas.map((a) => (
             <details className="acc" name="acciones" key={a.id}>
               <summary>Dar de baja la afiliación a {a.linea_nombre}</summary>
               <FormAccion accion={darBajaAfiliacion} boton="Dar de baja">
@@ -92,13 +93,13 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           ))}
         </div>
 
-        <div className="soc-col">
+        {!mira && <div className="soc-col">
           <h2 className="sec">Datos personales</h2>
           <details className="acc" name="acciones">
             <summary>Editar datos personales</summary>
             <FormPersona persona={p} />
           </details>
-        </div>
+        </div>}
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import { escribe, type Rol } from "@/lib/menu";
 import Link from "next/link";
 import { agruparReglas, cuentaDe, faltas, NATURALEZAS, reglaVigente, USOS } from "@/lib/conceptos";
 import { formatearBs } from "@/lib/dinero";
@@ -10,7 +11,8 @@ export default function Page() {
   return <Pagina titulo="Conceptos" hijo={Conceptos} />;
 }
 
-async function Conceptos() {
+async function Conceptos(rol: Rol) {
+  const edita = escribe(rol);
   const [lista, lineas] = await Promise.all([conceptos(), reglas()]);
   const porConcepto = Map.groupBy(lineas, (l) => l.concepto);
   const filas = lista.map((c) => {
@@ -24,7 +26,7 @@ async function Conceptos() {
       <p role="status" className="cfg-resumen">
         {activos.length === 0 ? "Todavía no hay conceptos." : <><b>{listos} de {activos.length}</b> conceptos activos están listos para cobrar.</>}
       </p>
-      <p><Link href="/configuracion/conceptos/nuevo" className="btn btn-primary">Nuevo concepto</Link></p>
+      {edita && <p><Link href="/configuracion/conceptos/nuevo" className="btn btn-primary">Nuevo concepto</Link></p>}
       {filas.length > 0 && (
         <ul className="cfg-filas">
           {filas.map(({ c, regla, falta }) => (
@@ -40,7 +42,7 @@ async function Conceptos() {
                 </span>
                 {falta.length > 0 && <span className="cfg-alerta">Falta: {falta.join("; ")}.</span>}
               </div>
-              <Link href={`/configuracion/conceptos/${encodeURIComponent(c.codigo)}`} className="cfg-rev">{falta.length ? "Completar" : "Abrir"}</Link>
+              <Link href={`/configuracion/conceptos/${encodeURIComponent(c.codigo)}`} className="cfg-rev">{edita && falta.length ? "Completar" : "Abrir"}</Link>
             </li>
           ))}
         </ul>

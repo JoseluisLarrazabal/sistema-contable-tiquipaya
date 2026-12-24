@@ -64,7 +64,7 @@ La contadora (CON) o el administrador (ADM) registra un pago en efectivo de una 
 
 - `pnpm typecheck && pnpm lint && pnpm test && pnpm build` pasan.
 - `supabase test db` pasa, más los scripts de concurrencia, `supabase db lint --fail-on warning` y `supabase issues --type security --fail-on warning`.
-- Los gates de la regla 2 son los de un cambio sensible (dinero e input del usuario): `/code-review` + ponytail + security + Opus + gate de UI. Codex: no verificado (sin cuota).
+- Los gates de la regla 2 son los de un cambio sensible (dinero e input del usuario): `/code-review` + ponytail + security + Opus + gate de UI.
 - La captura del comprobante en PDF muestra el monto en letras correcto y las firmas.
 
 ## Trampas

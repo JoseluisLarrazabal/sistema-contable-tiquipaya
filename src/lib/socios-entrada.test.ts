@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "./socios-entrada.ts";
+import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "./socios-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 
@@ -50,4 +50,13 @@ test("texto rechaza caracteres de control", () => {
   assert.throws(() => texto(fd({ t: "ho\u0000la" }), "t", "T", 10), /no válidos/);
   assert.throws(() => texto(fd({ t: "ho\u007fla" }), "t", "T", 10), /no válidos/);
   assert.throws(() => texto(fd({ t: "a\nb" }), "t", "T", 10), /no válidos/);
+});
+
+test("entero: solo dígitos y dentro del rango", () => {
+  assert.equal(entero(fd({ n: "40" }), "n", "Hojas", 0, 52), 40);
+  assert.equal(entero(fd({ n: "0" }), "n", "Hojas", 0, 52), 0);
+  assert.throws(() => entero(fd({ n: "53" }), "n", "Hojas", 0, 52), /de 0 a 52/);
+  assert.throws(() => entero(fd({ n: "4,5" }), "n", "Hojas", 0, 52), Invalida);
+  assert.throws(() => entero(fd({ n: "-1" }), "n", "Hojas", 0, 52), Invalida);
+  assert.throws(() => entero(fd({}), "n", "Hojas", 0, 52), Invalida);
 });

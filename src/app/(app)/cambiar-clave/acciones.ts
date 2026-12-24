@@ -7,7 +7,7 @@ import { clasificar, opcionesSupabase } from "@/lib/supabase/comun";
 import { cambiarClavePropia, type Propia, type Resp } from "@/lib/usuarios-nucleo";
 import { claveNueva, Invalida } from "@/lib/usuarios-entrada";
 
-const accion = crearAccion("clave", "/cambiar-clave", "AUX", "CON", "ADM");
+const accion = crearAccion("clave", "/cambiar-clave", "AUX", "SEC", "VEN", "FIS", "CON", "ADM");
 
 // Cambia la contraseña de quien está conectado, con su propia sesión (nunca la clave de servicio). La actual se comprueba aquí en el servidor
 // con un cliente aparte que no guarda sesión: iniciar sesión con ella prueba que es la correcta sin tocar las cookies de esta persona.

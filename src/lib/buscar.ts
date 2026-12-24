@@ -26,6 +26,9 @@ export const formatearFecha = (iso: string) => iso.split("-").reverse().join("/"
 
 const clave = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
+// Todas las palabras del filtro están en el texto, sin importar tildes, mayúsculas ni orden.
+export const coincide = (texto: string, filtro: string) => clave(filtro).split(" ").every((p) => clave(texto).includes(p));
+
 // Avisos solo con las filas que la búsqueda devolvió: no se consulta nada más.
 export function avisos(elegida: Fila, filas: Fila[]) {
   const homonimos = new Map<string, Fila>();

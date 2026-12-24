@@ -1,51 +1,48 @@
-# DEMO-01 — Datos ficticios
+# Datos de práctica (DEMO-02)
 
-Estos archivos son el insumo para cargar una base local de demostración. No contienen datos reales.
+Una sola fuente: [`supabase/demo.sql`](../../../supabase/demo.sql). Todo es inventado y solo carga en la base local; se niega a correr en una base remota.
 
-**El cargador oficial es `pnpm db:demo` (`supabase/demo.sql`).** Este script (`cargar-demo.sh`) es la versión de escenarios de QA-03 y no reemplaza al cargador oficial. Los escenarios nuevos que se necesiten en la demo se piden en un issue para mantener una sola fuente.
+## Usarlo
 
-## Comandos
+Hace falta Docker. La primera vez: `corepack pnpm install` y crear `.env.local` como dice el [`README.md`](../../../README.md) del proyecto.
 
 ```bash
-# Deja la base local con datos ficticios (usuarios, plan, catálogo, socios, vehículos, operaciones)
-bash docs/entrega/demo/cargar-demo.sh
-
-# Deja la base local vacía otra vez
-bash docs/entrega/demo/limpiar-demo.sh
+corepack pnpm exec supabase start      # enciende la base local
+corepack pnpm exec supabase db reset   # la deja vacía
+corepack pnpm db:demo                  # carga los datos de práctica (repetirlo no duplica)
+corepack pnpm dev                      # abre el sistema en http://localhost:3000
 ```
 
-Ambos comandos se niegan a correr si `DB_URL` no apunta a localhost/127.0.0.1. Si la org demo ya existe, el cargador reinicia la base local antes de cargar.
+Para volver al principio: `supabase db reset` y `pnpm db:demo` otra vez. La contadora practica en el equipo del CTO con [`practica.sh`](../capacitacion/practica.sh), que usa estos mismos datos.
 
-Usuarios demo (contraseña `Demo-demo-2026`):
+## Usuarios
+
+Contraseña de todos: `Demo-smtt-2026`.
 
 | Rol | Correo |
 |---|---|
-| ADM | admin.demo@example.test |
-| CON | contadora.demo@example.test |
-| AUX | auxiliar.demo@example.test |
+| Superadministrador | adm@smtt.example |
+| Contadora | con@smtt.example |
+| Auxiliar | aux@smtt.example |
+| Secretaria de ahorro | sec@smtt.example |
+| Delegado (ve y vende hojas) | ven@smtt.example |
+| Fiscalización (solo ve) | fis@smtt.example |
 
-## Reglas
+## Vehículos para probar
 
-- No ejecutar contra producción.
-- Los precios son ficticios y solo sirven para probar; no reemplazan el tarifario de DEC-03.
-- Los datos de negocio se crean con las RPC del sistema (`guardar_persona`, `registrar_vehiculo`, `guardar_concepto`, `guardar_tarifa`, `cobrar_hojas`, `app.registrar_operacion`, etc.). Solo el alta inicial de usuarios de Auth, la org y el primer rol ADM usan SQL directo porque no tienen RPC pública.
-- El cargador verifica que la org demo quede con asientos contabilizados y muestra los saldos por caja.
-- El cargador debe crecer con cada módulo; los escenarios nuevos se piden en un issue.
+| Código | Placa | Modalidad | Situación |
+|---|---|---|---|
+| DEMO-V1 | 4821 KTR | Hoja de ruta | Al día, con dos semanas ya cobradas |
+| DEMO-V2 | 2290 BPD | Hoja de ruta | **Debe cuatro gestiones** (40 hojas en cada una); cada una se nivela a su precio |
+| DEMO-V3 | 3377 HNM | Hoja de ruta | Sin hojas previas cargadas: no se le puede vender |
+| DEMO-V4 | 1904 XCV | Hoja de ruta | Mismo titular que DEMO-V3 |
+| DEMO-V5 | 5562 LKD | Hoja de ruta | Cambió de placa (antes 1180 ABC) |
+| DEMO-V6 | 4096 TSR | Hoja de ruta | Dado de baja |
+| DEMO-V7, DEMO-V8 | 6650 MNP, 7718 RTS | Hoja de ruta | Al día, con la semana actual cobrada; DEMO-V8 con ahorro |
+| DEMO-V9 | 8801 RDM | Radiomóvil | Al día |
+| DEMO-V10 | 9902 VQT | Volqueta | Debe dos gestiones anuales |
+| DEMO-V11 | 3105 CMT | Camioneta | Le faltan 12 semanas de la gestión actual |
 
-## Estado
+También hay otros ingresos, egresos, deudas, préstamo en dólares, inventario, Canastón y traspasos.
 
-- [x] Usuarios de los tres roles.
-- [x] Plan de cuentas ficticio.
-- [x] Fondos, cajas y reglas contables.
-- [x] Conceptos con roles, importe libre y uso (`hoja`, `ahorro`).
-- [x] Tarifas ficticias, incluida una tarifa con cambio de vigencia.
-- [x] Socios (homónimos, socio con varios vehículos, proveedor).
-- [x] Vehículos con cambio de placa, cambio de titular y baja.
-- [x] Operaciones de un día (11 recibos: 5 HR, 1 AH, 4 MV, 1 EG) y sus asientos.
-- [x] Un escenario documentado por funcionalidad: ver [`escenarios.md`](escenarios.md).
-- [x] Segundo comando para dejar la base vacía (`limpiar-demo.sh`).
-- [x] Verificado localmente: el 16-dic-2026 la carga deja ING Bs 613.95 y AHO Bs 15.00, con 11 asientos y 0 pendientes.
-
-## Pendiente
-
-Los módulos que aún no existen en `main` (arqueo, kardex/Canastón, inventario y compras, CxC/CxP, préstamo USD, banco/conciliación, planilla, activos, cierre) tienen su escenario y resultado esperado documentados en [`escenarios.md`](escenarios.md), pero sus datos se agregarán al cargador cuando existan las RPC del módulo.
+Los precios son de prueba: no reemplazan el tarifario. El cargador anterior (`cargar-demo.sh` y sus CSV) se retiró el 23-dic porque ya no cargaba y repetía estos datos con otras reglas.

@@ -66,3 +66,10 @@ export function tipoPersona(f: FormData, k: string): "natural" | "juridica" {
   if (v !== "natural" && v !== "juridica") throw new Invalida("Elige el tipo de persona.");
   return v;
 }
+
+// Entero entre min y max; `campo` marca dónde pintar el error.
+export function entero(f: FormData, k: string, etiqueta: string, min: number, max: number): number {
+  const v = crudo(f, k);
+  if (!/^\d{1,6}$/.test(v) || Number(v) < min || Number(v) > max) throw new Invalida(`${etiqueta}: un número entero de ${min} a ${max}.`, k);
+  return Number(v);
+}

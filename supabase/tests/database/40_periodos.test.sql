@@ -50,7 +50,7 @@ set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000c","r
 select lives_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2026 and mes = 1), 'en_revision')$$, 'CON: abierto -> en_revision');
 select lives_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2026 and mes = 1), 'cerrado')$$, 'CON: en_revision -> cerrado');
 select throws_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2026 and mes = 1), 'abierto')$$,
-  '42501', null, 'CON no reabre un periodo cerrado');
+  'P0001', null, 'CON reabre (ROL-04), pero solo con motivo');
 select throws_ok($$select public.cambiar_estado_periodo((select id from public.v_periodos where anio = 2026 and mes = 2), 'cerrado')$$,
   'P0001', null, 'abierto -> cerrado directo no permitido');
 

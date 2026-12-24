@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
-import type { Rol } from "@/lib/menu";
+import { LECTURA, type Rol } from "@/lib/menu";
 
-// Marco común de las pantallas de configuración: CON y ADM (o los `roles` que se pidan), migas de regreso (a la lista, o a `volver`) y título. `hijo` recibe el rol para ocultar lo que solo ADM escribe.
+// Marco común de las pantallas de configuración: los roles de lectura (o los `roles` que se pidan), migas de regreso (a la lista, o a `volver`) y título.
+// `hijo` recibe el rol: a quien solo mira (VEN, FIS) no se le muestran formularios.
 type Volver = { href: string; texto: string };
-export function Pagina({ titulo, hijo, roles = ["CON", "ADM"], volver }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles?: Rol[]; volver?: Volver }) {
+export function Pagina({ titulo, hijo, roles = LECTURA, volver }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles?: Rol[]; volver?: Volver }) {
   return (
     <Suspense fallback={null}>
       <Cuerpo titulo={titulo} hijo={hijo} roles={roles} volver={volver} />

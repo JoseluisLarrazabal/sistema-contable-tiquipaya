@@ -12,6 +12,7 @@ const crudo = (f: FormData, k: string) => {
 // Series que el sindicato configura: las cuatro de la lista guiada y las dos que el backlog prevé (NUM-01).
 export const SERIES: Record<string, string> = {
   HR: "Hojas de ruta", AH: "Ahorro", MV: "Materiales y otros cobros", EG: "Egresos", IN: "Ingresos", TR: "Traspasos",
+  RC: "Cobros de deudas y préstamos",
 };
 export const CAJA_TIPOS: Record<string, string> = { ingresos: "Ingresos", ahorro: "Ahorro" };
 export const MONEDAS = ["BOB", "USD"] as const;
@@ -23,6 +24,13 @@ export function codigo(f: FormData, k: string, etiqueta = "Código"): string {
   const v = texto(f, k, etiqueta, 20, true)!;
   if (!CODIGO.test(v)) throw new Invalida(`${etiqueta}: solo letras, números, guion y guion bajo, sin espacios.`);
   return v;
+}
+
+// El año que el formulario mostró al confirmar; la base lo rechaza si ya cambió.
+export function anioConfirmado(f: FormData, k: string): number {
+  const v = crudo(f, k);
+  if (!/^\d{4}$/.test(v)) throw new Invalida("Recarga la página y vuelve a confirmar la serie.");
+  return Number(v);
 }
 
 // Una gestión no se puede deshacer y abrir_gestion exige continuidad: un año mal escrito (2062) bloquearía la contabilidad.
@@ -44,7 +52,7 @@ export function codigoSerie(f: FormData, k: string): string {
   return v;
 }
 
-// El último número ya emitido se escribe dos veces y se confirma con la casilla: un error aquí corre la numeración para siempre.
+// El último número ya emitido se escribe dos veces y se confirma con la casilla: un error aquí corre la numeración de todo el año.
 export function numeroInicial(f: FormData, k: string): number {
   const a = crudo(f, k), b = crudo(f, `${k}2`);
   if (!/^\d{1,8}$/.test(a)) throw new Invalida(`Número: solo cifras, de 0 a ${MAX_NUMERO}.`);

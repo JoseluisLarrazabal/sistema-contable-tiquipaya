@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { avisos, enmascarar, formatearFecha, formatearPlaca, prepararFilas, type Fila } from "./buscar.ts";
+import { avisos, coincide, enmascarar, formatearFecha, formatearPlaca, prepararFilas, type Fila } from "./buscar.ts";
 
 const fila = (o: Partial<Fila>): Fila => ({
   persona_id: "p1", persona_codigo: "PER-1", nombre: "Juan Mamani Quispe", documento_enmascarado: null, es_socio: true,
@@ -56,4 +56,10 @@ test("hayMas sale de las filas crudas aunque al quitar repetidas queden menos de
   assert.equal(r.hayMas, true);
   assert.equal(prepararFilas(crudas.slice(0, 30), false).hayMas, false);
   assert.equal(prepararFilas(crudas, false).filas.length, 30);
+});
+
+test("coincide busca cada palabra sin tildes ni orden", () => {
+  assert.equal(coincide("Panter grande línea 5", "LINEA  panter"), true);
+  assert.equal(coincide("Panter grande línea 5", "panter chico"), false);
+  assert.equal(coincide("Panter grande línea 5", "  "), true);
 });

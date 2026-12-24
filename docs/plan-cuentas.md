@@ -72,3 +72,26 @@ Estructura mínima esperada (sujeta a lo que muestre el catálogo real):
 - Clasificar dinero de terceros sin la contadora (DEC-16): se deja como pregunta, no como decisión.
 - No hay certeza de que exista un plan obligatorio para sindicatos en Bolivia. Las exigencias de presentación del SIN las confirma la contadora (pregunta 25). No se inventan.
 - Si los insumos no llegan el 12-dic, la meta del 20-dic no se cumple; rige el plan B de [`backlog.md`](backlog.md) (2027 arranca en v0 y CTB-07).
+
+## CTB-10: cómo quedó (agregar cuentas a un plan en uso)
+
+Pedido del CEO: el plan crece sin programar (cajas chicas, dólares, custodia). Lo hacen Contabilidad (CON) y Administración (ADM) en Configuración → Plan de cuentas; VEN, FIS, AUX y SEC no ven esa pantalla.
+
+**Base** (`supabase/migrations/20270120100000_cuentas_del_plan.sql`, prueba `141_cuentas_del_plan.test.sql`):
+
+- `agregar_cuenta`: rechaza un código repetido («ya existe la cuenta X, Nombre»). `guardar_cuenta` no cambió (crea o edita).
+- `renombrar_cuenta`: solo nombre y rubro. El tipo de una cuenta de un plan en uso no cambia.
+- El rubro «Disponibilidades» no se admite en un grupo (ni al agregar ni al renombrar): la base reserva por prefijo y el asiento manual dejaría de ofrecer todo lo de dentro.
+- `cambiar_estado_cuenta`: en un plan vigente o futuro no apaga una cuenta que usa una caja o banco, una regla vigente o programada de un concepto activo (incluye ahorro), una cuenta marcada de deudas, un inventario (concepto activo o con existencias), el arqueo, una operación que espera asiento (con la regla de su fecha, o en una retención) o la cuenta puente de una carga de apertura no anulada; tampoco con saldo distinto de cero (se suma por código entre versiones). El motivo queda en la bitácora.
+
+**Pantalla:** cuentas del plan vigente plegadas por grupo, buscador, agregar (se elige la cuenta madre; código, tipo, naturaleza, moneda y rubro vienen propuestos), cambiar nombre y rubro, apagar y encender. Los pasos de crear, importar y activar quedan debajo. En Cajas, el campo «Cuenta contable» ahora sugiere las cuentas.
+
+**Límites:**
+
+- Una cuenta agregada al plan vigente no pasa sola a un plan futuro (la pantalla lo avisa).
+- Una cuenta de ingreso o gasto con movimientos no se apaga hasta que el cierre de gestión la deje en cero.
+- Una cuenta marcada de deudas que ya tiene líneas no se puede desmarcar, así que no se apaga.
+- La regla de un concepto inactivo no impide apagar. Reactivar el concepto tampoco se rechaza: la fila de conceptos de Configuración lo marca con su cuenta, y sus operaciones quedan sin asiento hasta corregir la regla o encender la cuenta.
+- La cuenta puente de la apertura no se puede apagar mientras haya una carga sin anular: no existe un «apertura terminada».
+- Guardar una regla en el mismo instante en que se apaga su cuenta no está serializado; Configuración lo avisa después.
+- Una cuenta con rubro «Disponibilidades» (la que se agrega junto a las cajas lo hereda) se trata como caja o banco: no aparece en el asiento manual.

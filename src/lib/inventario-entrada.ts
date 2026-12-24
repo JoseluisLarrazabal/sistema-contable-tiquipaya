@@ -1,0 +1,97 @@
+// Forma de la entrada de venta, compra y existencia inicial. Aquí solo se valida que los datos estén completos: precios, existencias y cuentas los decide la base.
+import { parsearMonto } from "./dinero.ts";
+import { UUID } from "./socios-entrada.ts";
+
+export type EntradaVenta = { lineas: string; total: string; persona: string; vehiculo: string };
+export type EntradaCompra = { forma: string; lineas: string; persona: string; respaldo: string; cuenta: string; vencimiento: string };
+export type EntradaInicial = { articulo: string; cantidad: string; valor: string; cuenta: string; fondo: string };
+export type LineaCompra = { articulo: string; cantidad: string; importe: string };
+
+export const VENTA_VACIA: EntradaVenta = { lineas: "{}", total: "", persona: "", vehiculo: "" };
+export const COMPRA_VACIA: EntradaCompra = { forma: "contado", lineas: "[]", persona: "", respaldo: "", cuenta: "", vencimiento: "" };
+export const INICIAL_VACIA: EntradaInicial = { articulo: "", cantidad: "", valor: "", cuenta: "", fondo: "" };
+
+type Valida = { ok: true; datos: Record<string, unknown> } | { ok: false; campo: string; error: string };
+const mal = (campo: string, error: string) => ({ ok: false as const, campo, error });
+
+export const cantidadEntera = (t: string): number | null => (/^\s*\d{1,6}\s*$/.test(t) && Number(t) > 0 ? Number(t) : null);
+const centavos = (t: string): number | null => {
+  const c = parsearMonto(t);
+  return c !== null && c > 0 ? c : null;
+};
+function json(t: string): unknown {
+  try {
+    return JSON.parse(t);
+  } catch {
+    return null;
+  }
+}
+const texto = (v: unknown) => (typeof v === "string" ? v : "");
+
+// {codigo: "2"} -> lo escrito en la pantalla de venta. Lo vacío o en cero no cuenta.
+export function leerCantidades(t: string): Record<string, string> {
+  const o = json(t);
+  if (typeof o !== "object" || o === null || Array.isArray(o)) return {};
+  return Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => typeof e[1] === "string"));
+}
+
+export function leerLineas(t: string): LineaCompra[] {
+  const a = json(t);
+  if (!Array.isArray(a)) return [];
+  return a.map((x) => ({ articulo: texto(x?.articulo), cantidad: texto(x?.cantidad), importe: texto(x?.importe) }));
+}
+
+export function validarVenta(e: EntradaVenta): Valida {
+  const lineas: { articulo: string; cantidad: number }[] = [];
+  for (const [articulo, t] of Object.entries(leerCantidades(texto(e?.lineas)))) {
+    if (!t.trim() || t.trim() === "0") continue;
+    const cantidad = cantidadEntera(t);
+    if (cantidad === null) return mal("lineas", "La cantidad es un número entero, como 2.");
+    lineas.push({ articulo, cantidad });
+  }
+  if (lineas.length < 1 || lineas.length > 20) return mal("lineas", "Escribe cuántas unidades se venden (de 1 a 20 artículos).");
+  const total = Number(e.total);
+  if (!/^\d{1,11}$/.test(texto(e.total)) || total <= 0) return mal("lineas", "Recarga la página e intenta de nuevo.");
+  const persona = texto(e.persona), vehiculo = texto(e.vehiculo);
+  if ((persona && !UUID.test(persona)) || (vehiculo && !UUID.test(vehiculo))) return mal("persona", "Elige de nuevo al comprador.");
+  return { ok: true, datos: { lineas, total: total / 100, ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : {}) } };
+}
+
+export function validarCompra(e: EntradaCompra): Valida {
+  if (e?.forma !== "contado" && e?.forma !== "credito") return mal("forma", "Elige si se pagó al contado o queda al crédito.");
+  const escritas = leerLineas(texto(e.lineas)).filter((l) => l.articulo || l.cantidad.trim() || l.importe.trim());
+  if (escritas.length < 1 || escritas.length > 20) return mal("lineas", "Agrega de 1 a 20 artículos.");
+  const lineas: { articulo: string; cantidad: number; importe: number }[] = [];
+  for (const [i, l] of escritas.entries()) {
+    const cantidad = cantidadEntera(l.cantidad), importe = centavos(l.importe);
+    if (!l.articulo) return mal("lineas", `Línea ${i + 1}: elige el artículo.`);
+    if (cantidad === null) return mal("lineas", `Línea ${i + 1}: la cantidad es un número entero mayor que cero.`);
+    if (importe === null) return mal("lineas", `Línea ${i + 1}: escribe cuánto costó, como 1500 o 1500,50.`);
+    if (lineas.some((x) => x.articulo === l.articulo)) return mal("lineas", `Línea ${i + 1}: el artículo está repetido; junta las cantidades.`);
+    lineas.push({ articulo: l.articulo, cantidad, importe: importe / 100 });
+  }
+  const persona = texto(e.persona);
+  if (persona && !UUID.test(persona)) return mal("persona", "Elige de nuevo al proveedor.");
+  const credito = e.forma === "credito";
+  if (credito && !persona) return mal("persona", "Al crédito hay que elegir al proveedor de la lista.");
+  const respaldo = texto(e.respaldo).trim();
+  if (respaldo.length > 200) return mal("respaldo", "El respaldo admite hasta 200 caracteres.");
+  if (credito && !e.cuenta) return mal("cuenta", "Elige la cuenta donde queda la deuda.");
+  if (credito && e.vencimiento && !/^\d{4}-\d{2}-\d{2}$/.test(e.vencimiento)) return mal("vencimiento", "La fecha de vencimiento no es válida.");
+  return {
+    ok: true,
+    datos: {
+      forma: e.forma, lineas, ...(persona ? { persona_id: persona } : {}), ...(respaldo ? { respaldo } : {}),
+      ...(credito ? { cuenta: e.cuenta, ...(e.vencimiento ? { vencimiento: e.vencimiento } : {}) } : {}),
+    },
+  };
+}
+
+export function validarInicial(e: EntradaInicial): Valida {
+  if (!texto(e?.articulo)) return mal("articulo", "Elige el artículo.");
+  const cantidad = cantidadEntera(texto(e.cantidad)), valor = centavos(texto(e.valor));
+  if (cantidad === null) return mal("cantidad", "Escribe cuántas unidades hay: un número entero mayor que cero.");
+  if (valor === null) return mal("valor", "Escribe cuánto valen en total, como 1500 o 1500,50.");
+  if (!texto(e.cuenta)) return mal("cuenta", "Elige la cuenta de contrapartida.");
+  return { ok: true, datos: { articulo: e.articulo, cantidad, valor: valor / 100, cuenta: e.cuenta, ...(e.fondo ? { fondo: e.fondo } : {}) } };
+}

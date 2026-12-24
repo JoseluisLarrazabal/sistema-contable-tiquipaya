@@ -2,7 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { crearCliente } from "@/lib/supabase/server";
 import { conPlazo, esSesionInvalida } from "@/lib/supabase/comun";
-import type { Rol } from "@/lib/menu";
+import { inicio, type Rol } from "@/lib/menu";
 
 export type Contexto =
   | { tipo: "anonimo" }
@@ -34,6 +34,6 @@ export async function exigirRol(...roles: Rol[]) {
   const ctx = await obtenerContexto();
   if (ctx.tipo === "anonimo") redirect("/entrar");
   if (ctx.tipo === "sin_acceso") redirect("/sin-acceso");
-  if (!roles.includes(ctx.rol)) redirect("/cobrar");
+  if (!roles.includes(ctx.rol)) redirect(inicio(ctx.rol));
   return ctx;
 }

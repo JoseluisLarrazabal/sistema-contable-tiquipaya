@@ -42,3 +42,7 @@ next-env.d.ts
 # Archivos temporales de Python
 __pycache__/
 *.pyc
+
+# Contienen credenciales y datos personales: nunca al repo
+/docs/keys/
+/docs/ultimo enviado por el ceo/

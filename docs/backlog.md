@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versión | 1.4 — 18-dic-2026 (plan de cuentas V1.1) |
+| Versión | 1.5 — 21-dic-2026 (requerimientos de Anett) |
 | Base | Revisión del CEO v2.0 (8-dic) + correcciones de [`evaluacion-backlog.md`](evaluacion-backlog.md) + «Respuestas definitivas para la base de datos» v2.0 del CEO (10-dic) |
 | Fuente única para Linear | Equipo `SIS` — cada fila = un issue. El ID va al inicio del título: `[AUX-01] …` |
 | Convenciones | **Tipo** (del CEO): C corrección · A alcance · M mejora · P pendiente de decisión. **Prioridad** Linear: 1 urgente · 2 alta · 3 media · 4 baja. **Est.**: puntos (1, 2, 3, 5, 8). **Rol**: ADM, CON, AUX, DEV. |
@@ -19,11 +19,15 @@
 
 **Registro de cambios**
 
+- **1.6 (22-dic-2026)**: CTB-09 (ajustes y cierre de gestión), EF-32 (emisión de los estados financieros) y la consulta DEC-35, pedidas por el CEO el 21-dic ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)). Suman 8 puntos.
+- **1.5 (21-dic-2026)**: quince historias y decisiones nuevas (de DEC-27 a QA-06), casi todas de los requerimientos de Anett, con su estado contra lo construido en [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). No suman puntos a P1 hasta que se aprueben. Cambia DEC-03: la auxiliar puede registrar ahorro sin hoja (CEO, 21-dic).
 - **1.4 (18-dic-2026)**: el CEO entregó su plan de cuentas V1.0; se adopta con correcciones ([`plan-cuentas-modelo/cambios.md`](plan-cuentas-modelo/cambios.md)). Issues nuevos, asignados a Anett: DEC-24, DEC-25, DEC-26, CAT-02 y QA-05. CC-01 suma el reparto de un cobro entre varios fondos y FX-02, las cuentas separadas de ganancia y pérdida.
 - **1.3 (15-dic-2026)**: decisión firme del CTO: el sistema se entrega en 0 km, vacío. No se migra ni se carga ningún dato real del sindicato ni del sistema actual. Todo lo que decía cargar, migrar, importar o reproducir datos reales se reorienta a datos ficticios (DEMO-01) para probar cada funcionalidad. Los datos reales los carga el sindicato al final, con las pantallas de CFG-01. Se cancela REP-05 (sin corrida en paralelo). Cambian: QA-03, CTB-03, ARQ-03, CTB-01, CTB-07, NUM-01, CAT-01, KAR-02, KAR-03, AHO-03, BAN-02, IMP-01, IMP-02, CAP-01, DEMO-01, CFG-01, DEC-01, DEC-02, DEC-03, DEC-17. Los totales por milestone no se recalcularon.
 - **1.2 (10-dic-2026)**: respuestas del CEO a las decisiones P4.
 
 ## 1. Proyectos y milestones
+
+> **21-dic-2026 (CTO):** nada queda para enero ni febrero; P2 y P3 pasan al 28-dic. Orden y riesgo en [`plan-28-dic.md`](plan-28-dic.md).
 
 | Proyecto | Milestone | Fechas | Objetivo |
 |---|---|---|---|
@@ -31,12 +35,12 @@
 | | M1 Recaudación | 12–18 dic | Ventanilla completa con recibos; **demo al CEO 18-dic** (inicio de UAT incremental) |
 | | M2 Caja, cierre diario y operativo mínimo | 18–27 dic | Egresos, 4 arqueos, corrección mismo día, 4 reportes diarios, configuración inicial (CFG-01), contingencia, capacitación. **Go-live operativo 28-dic** |
 | | M3 Contabilidad núcleo y UAT | 21 dic–3 ene | Asiento de apertura (función), libros, CxC/CxP núcleo, regularización |
-| **P2 · Obligaciones, Tesorería e Inventario** | F2-A Cartera y ahorros | 4–10 ene | CxC/CxP completas, ficha 360, devolución de ahorros, aportes, reversión histórica |
-| | F2-B Tesorería y conciliaciones | 11–17 ene | Conciliación bancaria y de auxiliares, ajustes |
-| | F2-C Inventario y moneda extranjera | 18–24 ene | Kardex valorizado, BCB, diferencia de cambio |
-| **P3 · Planillas, EEFF y Cierre** | F3-A Planillas | 25 ene–4 feb | Motor salarial por vigencia |
-| | F3-B Activos y estados financieros | 1–12 feb | Activos, 5 EEFF, informe por fondo, indicadores |
-| | F3-C Cierre de gestión y entrega | 10–20 feb | Cierre/apertura, seguridad, capacitación, acta |
+| **P2 · Obligaciones, Tesorería e Inventario** | F2-A Cartera y ahorros | hasta 28 dic | CxC/CxP completas, ficha 360, devolución de ahorros, aportes, reversión histórica |
+| | F2-B Tesorería y conciliaciones | hasta 28 dic | Conciliación bancaria y de auxiliares, ajustes |
+| | F2-C Inventario y moneda extranjera | hasta 28 dic | Kardex valorizado, BCB, diferencia de cambio |
+| **P3 · Planillas, EEFF y Cierre** | F3-A Planillas | hasta 28 dic | Motor salarial por vigencia |
+| | F3-B Activos y estados financieros | hasta 28 dic | Activos, 5 EEFF, informe por fondo, indicadores |
+| | F3-C Cierre de gestión y entrega | hasta 28 dic | Cierre/apertura, seguridad, capacitación, acta |
 | **P4 · Decisiones de negocio** | D1 Antes de M1 | hasta 13–16 dic | Insumos para ventanilla y esquema |
 | | D2 Antes de M3 | hasta 20 dic | Reglas para contabilidad |
 | | D3 Antes de fases 2–3 | hasta 15 ene | Planillas, archivo |
@@ -112,7 +116,7 @@ _Total: 10 historias, 36 puntos._
 | AUX-06 | Emitir y reimprimir recibos | A | Comprobantes | AUX | 1 | 2 | NUM-01 | Reimpresión marcada como copia; no crea cobro ni asiento |
 | COM-01 | Formatos imprimibles de recibos y comprobantes (ingreso, egreso, traspaso) | A | Comprobantes | CON | 1 | 3 | AUX-06 | **Hoja de ruta, recibo de ahorro y venta de materiales siguen los formatos de la contadora** (CTO, 10-dic): mismos campos, orden y textos (línea, placa, semana, código, descripción, cantidad, precio, importe, monto en letras, firmas, hora). Egreso, ingreso y traspaso con el mismo estilo. Muestra usuario y origen; reimpresión marcada como copia |
 | NUM-02 | Monto en letras en recibos | A | Comprobantes | DEV | 2 | 1 | COM-01 | "DOSCIENTOS NOVENTA Y NUEVE 00/100 Bs" correcto para 0,10 a 999.999,99 (prueba unitaria) |
-| KAR-01 | Consultar kardex de hojas por vehículo (placa), socio y gestión | A | Kardex | CON | 2 | 3 | AUX-01 | Kardex independiente por vehículo; dos vehículos del mismo socio no se suman; lista de semanas, recibo, estado, usuario y precio histórico |
+| KAR-01 | Consultar kardex de hojas por vehículo (placa), socio y gestión | A | Kardex | CON | 2 | 3 | AUX-01 | Kardex independiente por vehículo; dos vehículos del mismo socio no se suman; lista de semanas, recibo, estado, usuario y precio histórico; lista informativa de semanas sin comprar de todos los vehículos, con filtro por línea y modalidad |
 | DEMO-01 | Datos ficticios para probar el sistema completo | A | Calidad | DEV | 1 | 2 | CTB-02, CAT-01, ID-02 | Un comando deja la base local con usuarios de los 3 roles, plan, conceptos, tarifas, socios, vehículos y operaciones, creados con las mismas RPC del sistema; un escenario documentado por funcionalidad, con resultado esperado calculado a mano; nombres y placas inventados, ningún dato real; nunca en producción y un comando para dejar la base vacía; crece con cada módulo. Es el lugar central de los datos de prueba de QA, UAT y capacitación |
 
 _Total: 15 historias, 43 puntos._
@@ -154,8 +158,8 @@ _Total: 24 historias, 61 puntos._
 |---|---|---|---|---|---|---|---|---|
 | CTB-03 | Asiento de apertura contable de la gestión con carga de saldos y revisión por fila | A | Contabilidad | CON | 1 | 5 | CTB-01, DEC-01, DEC-02 | Carga desde Excel con revisión por fila, probada con un archivo ficticio; fecha de apertura configurable; el sindicato carga sus saldos conciliados con esta función (DEC-02 define solo formato y reglas; provisional solo con su autorización, seguida de ajuste de cuentas y auxiliares); caja y bancos por moneda, ahorro por socio, CxC/CxP por obligación, inventario valorizado; auxiliares = mayor |
 | CTB-06 | Libro Diario, Libro Mayor y Balance de Sumas y Saldos | A | Contabilidad | CON | 1 | 5 | CTB-02 | Salen de los mismos asientos; filtros por fecha, cuenta y fondo; exportan PDF y Excel; sumas Debe = Haber |
-| CXC-01 | Crear o reconocer cuentas por cobrar con identidad y origen | A | CxC | CON | 1 | 3 | ID-02, CTB-02 | ID único (CXC-001); deudor socio o tercero; vehículo si aplica; no duplica por el mismo hecho |
-| CXC-02 | Aplicar cobros parciales o totales a una obligación | A | CxC | CON | 1 | 3 | CXC-01 | 270 − 90 = 180 (T08); cobro de deuda reconocida no aumenta ingreso; bloquea cobro mayor al saldo (VAL-04) |
+| CXC-01 | Crear o reconocer cuentas por cobrar con identidad y origen | A | CxC | CON | 1 | 3 | ID-02, CTB-02 | ID único (CXC-001); deudor socio o tercero; vehículo si aplica; no duplica por el mismo hecho; deuda en Bs o USD, con una o varias cuotas y su vencimiento; sirve también para dinero entregado con cargo a rendir |
+| CXC-02 | Aplicar cobros parciales o totales a una obligación | A | CxC | CON | 1 | 3 | CXC-01 | 270 − 90 = 180 (T08); cobro de deuda reconocida no aumenta ingreso; bloquea cobro mayor al saldo (VAL-04); deuda en USD cobrable en Bs a la tasa acordada, con la diferencia registrada aparte (DEC-08); el cobro va a la cuota más antigua |
 | CXP-01 | Registrar acreedor y cuenta por pagar (manual o desde compra) | A | CxP | CON | 1 | 3 | ID-01, CTB-02 | Compra a crédito de Bs 3.000 aumenta inventario o gasto y CxP una sola vez; admite USD |
 | CXP-02 | Registrar pagos parciales o totales a proveedores | A | CxP | CON | 2 | 3 | CXP-01 | Pagos de 1.000 y 500 sobre 3.000 dejan 1.500 (T09); no vuelve a reconocer gasto |
 | KAR-02 | Cierre de kardex y elegibilidad del Canastón por vehículo | A | Kardex | CON | 1 | 3 | KAR-03, DEMO-01 | Mínimo, precio y fecha límite salen de `parametro_gestion` (DEC-05, DEC-22); 45 de 48 = no elegible con faltante 3 (Bs 270); ejecutar dos veces no duplica (T07); no crea CxC salvo que la contadora lo apruebe (pregunta 03); alta a mitad de gestión con mínimo individual autorizado; se prueba con vehículos y hojas ficticios, sin cargar kardex del sistema actual |
@@ -170,9 +174,25 @@ _Total: 13 historias, 42 puntos._
 
 ---
 
-## P2 · Obligaciones, Tesorería e Inventario (enero)
+### Correcciones de la contadora, 23-dic
 
-### F2-A Cartera y ahorros (4–10 ene)
+Pedidas en la capacitación; sin puntos. Todas de Anett (CTO, 23-dic). Origen y avisos: [`respuestas-contadora-2026-12-23.md`](fuentes/respuestas-contadora-2026-12-23.md).
+
+| ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
+|---|---|---|---|---|---|---|---|---|
+| ID-05 | Número de radiomóvil en el vehículo (contadora, 23-dic) | M | Socios | CON | 2 | — | ID-02 | Solo en radiomóvil; no se repite entre activos; se busca por ese número |
+| OPE-03 | Otros ingresos: «Fondo auxiliar» en lugar de «Sin fondo» (contadora, 23-dic) | M | Tesorería | CON | 2 | — | DEC-42 | La opción se lee igual en pantalla, recibo e informes |
+| OPE-04 | Egresos: el fondo sale del concepto, sin elegirlo (contadora, 23-dic) | M | Tesorería | CON | 2 | — | DEC-42 | Un egreso sin elegir fondo aparece en el informe por fondo correcto |
+| CAT-04 | Afiliación con importe libre (contadora, 23-dic) | M | Catálogos | CON | 2 | — | CAT-02 | La contadora escribe el monto; recibo y asiento salen por ese importe |
+| AHO-06 | Ahorro habitual por socio, propuesto en el siguiente pago (contadora, 23-dic) | M | Ahorros | CON | 2 | — | AHO-01 | El monto se ve antes de cobrar y se puede cambiar en ese cobro |
+| AHO-07 | Depósito del ahorro al banco automático, con glosa y fecha modificables (contadora, 23-dic) | M | Ahorros | CON | 2 | — | CAJ-01, DEC-42 | Se edita antes de registrar; solo al banco de ahorros; no frena el cierre del día |
+| COM-04 | Tres firmas en los comprobantes: Interesado, Autorizado y Responsable (contadora, 23-dic) | M | Comprobantes | CON | 2 | — | COM-01 | Egreso y otros ingresos, en el tamaño actual; el arqueo no cambia |
+| ARQ-08 | Arqueo: el saldo baja a 0 al escribir los cortes (contadora, 23-dic) | M | Arqueos | CON | 2 | — | ARQ-01 | Dice cuánto falta, si cuadra o cuánto sobra; la base sigue calculando la diferencia |
+| KAR-09 | Vehículo que ingresa a medio año: 4 hojas condonadas con permiso, o nivelar a fin de año (contadora, 23-dic) | M | Kardex | CON | 2 | — | DEC-42 | Tres ejemplos confirmados por la contadora dan lo mismo en el sistema |
+
+## P2 · Obligaciones, Tesorería e Inventario
+
+### F2-A Cartera y ahorros
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -196,7 +216,15 @@ _Total: 13 historias, 42 puntos._
 
 _Total: 16 historias, 44 puntos._
 
-### F2-B Tesorería y conciliaciones (11–17 ene)
+**Correcciones de la contadora, 23-dic** (sin puntos, de Anett):
+
+| ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
+|---|---|---|---|---|---|---|---|---|
+| CXC-06 | Plan de pagos (amortización) en Por cobrar (contadora, 23-dic) | M | CxC | CON | 2 | — | DEC-42 | Con cuotas; cobrar una baja la deuda y no crea un ingreso nuevo |
+| CXC-07 | Mayor contable de cada deudor (contadora, 23-dic) | M | CxC | CON | 2 | — | CTB-04 | Los Mayores por persona suman el Mayor de la cuenta |
+| CXC-08 | Pago único: cobrar una parte y poner nueva fecha al saldo (contadora, 23-dic) | M | CxC | CON | 2 | — | CXC-01 | Cobro y nueva fecha en una sola operación; la fecha anterior queda en la bitácora |
+
+### F2-B Tesorería y conciliaciones
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -211,7 +239,7 @@ _Total: 16 historias, 44 puntos._
 
 _Total: 7 historias, 19 puntos._
 
-### F2-C Inventario y moneda extranjera (18–24 ene)
+### F2-C Inventario y moneda extranjera
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -227,19 +255,20 @@ _Total: 7 historias, 20 puntos._
 
 ---
 
-## P3 · Planillas, EEFF y Cierre (febrero)
+## P3 · Planillas, EEFF y Cierre
 
-### F3-A Planillas (25 ene–4 feb)
+### F3-A Planillas
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
 | PLA-01 | Trabajadores, conceptos y parámetros normativos por vigencia | A/P | Planillas | CON | 2 | 5 | DEC-09 | SMN, tasas, topes, RC-IVA y UFV con vigencia; la contadora edita vigencias; el SMN no reemplaza el haber básico contractual; historial de cambios |
 | PLA-02 | Cálculo mensual, aprobación, boletas e historial | A | Planillas | CON | 2 | 5 | PLA-01 | Sin duplicar trabajador/periodo; errores por fila; exporta planilla salarial, patronal y tributaria en Excel y PDF |
 | PLA-03 | Contabilización y pago de planillas | A | Planillas | CON | 2 | 3 | PLA-02 | Reconocer: gasto vs líquido + obligaciones; pagar no genera nuevo gasto; concilia con CxP |
+| PLA-04 | Aguinaldo y finiquito a partir de las planillas (CEO, 22-dic) | A | Planillas | CON | 2 | — | PLA-02 | Aguinaldo en la misma boleta de pago; finiquito en el formato del Ministerio de Trabajo, en hoja; cifras con los meses de origen; la contadora aprueba antes de imprimir |
 
 _Total: 3 historias, 13 puntos._
 
-### F3-B Activos y estados financieros (1–12 feb)
+### F3-B Activos y estados financieros
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
@@ -254,17 +283,19 @@ _Total: 3 historias, 13 puntos._
 | EF-06 | Indicadores financieros y sindicales | A | EEFF | CON | 3 | 3 | EF-01 | Liquidez, endeudamiento, margen, cobertura de ahorros, cumplimiento de hojas, con denominador y corte definidos |
 | EF-07 | Reportes detallados y resumidos | A | EEFF | CON | 3 | 2 | CTB-06 | Filtros por tipo, periodo, concepto y fondo |
 | EF-08 | Exportación de libros y reportes en PDF y Excel | A | EEFF | CON | 2 | 2 | EF-01 | Totales exportados = pantalla |
-| CC-02 | Informe económico a las bases por fondo / centro de costo | A | Reportes | CON | 1 | 3 | CC-01, EF-07 | Ingresos y egresos por fondo y mes; reproduce la estructura del informe SMTT; totales = libros |
+| CC-02 | Informe económico a las bases por fondo / centro de costo | A | Reportes | CON | 1 | 3 | CC-01, EF-07 | Dos versiones con los mismos totales: **resumen** de una página con subtotales para presentar a las bases y **detalle** por documento para los fiscalizadores. Periodo libre (mes, bimestre, trimestre); saldo anterior, ingresos, egresos, saldo final y resultado por fondo; lo que sale de caja sin ser gasto va en su propia sección; agrupa por cuenta contable; totales = libros; PDF y Excel ([`archivos-ceo-2026-12-20.md`](fuentes/archivos-ceo-2026-12-20.md)) |
 | QA-04 | Simulación completa del cap. 9 (planilla, activos, cierre, EEFF) | A | Calidad | DEV | 1 | 3 | EF-03, PLA-03, ACT-02 | Sumas 52.970; saldos 39.270; excedente 2.070; activo 33.520; pasivo 1.650; patrimonio 31.870 |
 
 | EF-10 | Plantillas de EEFF y mapeo cuenta → rubro | A | EEFF | CON | 1 | 3 | CTB-01 | Un solo plan con equivalencias de presentación (DEC-12); alerta de cuentas con saldo sin rubro o duplicadas; cambiar el mapeo no altera emisiones anteriores (DEC-23) |
 
 _Total: 14 historias, 40 puntos._
 
-### F3-C Cierre de gestión y entrega (10–20 feb)
+### F3-C Cierre de gestión y entrega
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
+| CTB-09 | Apartado «Ajustes y cierre de gestión» | A | Contabilidad | CON | 1 | 5 | CTB-04, CTB-06 | Seis pasos en orden, del balance preliminar a la apertura; el sistema propone y la contadora contabiliza; cada tipo de ajuste se habilita o se apaga; balance preliminar + ajustes = balance ajustado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
+| EF-32 | Emisión de los estados financieros revisados, solo del superadministrador | A | EEFF | ADM | 1 | 3 | EF-01, CTB-05 | La contadora ve los preliminares marcados y no los exporta por ningún camino; emitir exige gestión cerrada, revisión aprobada y nombre y matrícula de quien firma por QUIVO; la versión emitida no cambia |
 | CTB-05 | Cierre de gestión y apertura de la siguiente | A | Contabilidad | ADM/CON | 1 | 5 | EF-02, KAR-02 | Traslada saldos patrimoniales; resultados y kardex nuevo en cero; reapertura solo ADM con bitácora |
 | COM-02 | Respaldos adjuntos, comprobantes anulados y versiones | A | Comprobantes | CON | 3 | 3 | COM-01 | Desde el recibo se llega al asiento y a la operación; anulados visibles |
 | BEN-01 | Beneficios a socios (bonos de cumpleaños y otros) | M/P | Socios | CON | 4 | 3 | DEC-04 | Evita pago duplicado; reglas e importes aprobados |
@@ -274,7 +305,7 @@ _Total: 14 historias, 40 puntos._
 | SEG-04 | Archivo de gestiones anteriores | A | Seguridad | ADM | 4 | 2 | CTB-05, DEC-11 | No se retira de la base activa sin copia verificada |
 | IMP-02 | Manual, capacitación presencial y acta de aceptación | A | Entrega | DEV | 1 | 3 | todo | Acta firmada por responsables; módulos cotizados probados con datos ficticios; manual con capítulo de puesta en marcha del sistema vacío (CFG-01) |
 
-_Total: 8 historias, 24 puntos._
+_Total: 10 historias, 32 puntos._
 
 ---
 
@@ -299,7 +330,8 @@ Respondidas por el CEO el 10-dic-2026 («Respuestas definitivas para la base de 
 | DEC-08 | Parcial | Fuente BCB; una tasa contable por fecha; tasa real aparte; integración BCB requerida con alternativa manual | Serie exacta y tratamiento de diferencias de cambio (23–24) | FX-01, EXT-02, FX-02 |
 | DEC-01 | **Cambió** | No se exporta el plan actual tal cual: QUIVO propone un plan completo que aprueba la contadora. **Responsable: CTO** (reasignado desde Anett el 10-dic). Enfoque: evolución del plan actual (misma codificación de 7 dígitos, corrección de imputaciones), ver [`plan-cuentas.md`](plan-cuentas.md). Meta: aprobado el 20-dic. El catálogo del sistema actual es solo referencia de diseño; el plan se entrega como plan modelo importable, no precargado | Correcciones a la propuesta, catálogo completo o manual (25–26) | CTB-01, CTB-03, CTB-07 |
 | DEC-24 | Pendiente | Propuesta V1.0: las hojas y frecuencias de 2027 cobradas antes del 1-ene son anticipo (`2150101`). Sin respuesta al 22-dic se usa esa propuesta, con pase a ingreso el 1-ene | ¿Ingreso o anticipo? ¿Pase único o por semana? | Reglas contables de HR y frecuencias |
-| DEC-25 | Pendiente | Reparto histórico de la hoja: 57/18/3/6/6. El reparto no crea más ingreso | Vigencia para 2027, nivelación, frecuencia y fondo de los demás conceptos | CC-01, CC-02 |
+| DEC-25 | Pendiente | Reparto histórico de la hoja: 57/18/3/6/6. El reparto no crea más ingreso | Vigencia para 2027 y fondo de los demás conceptos. CEO (20-dic): la nivelación se reparte y la frecuencia no; falta que la contadora lo confirme | CC-01, CC-02 |
+| DEC-28 | Pendiente | Sin respuesta al 22-dic: una caja compartida por moneda, con lo cobrado por usuario en el arqueo | ¿Una caja compartida o una por persona? ¿Cómo entrega el dinero la auxiliar? ¿Qué es la «Caja Chica»? | ARQ-01/02, REP-04, BAN-01 |
 | DEC-26 | Pendiente | Revisión del plan V1.1: seis códigos cambiados, dos cuentas nuevas y cuentas inactivas | Qué activar desde el 28-dic; de quién es el dinero del FAS, seguro social, Pro-Canastón adicional, cuota mortuoria y aportes de línea | DEC-01, CFG-01 |
 | DEC-02 | Parcial + ampliación | Cierre 31-dic; saldos conciliados los primeros días de enero; apertura provisional solo autorizada. **Pide migrar 3–5 años de historia** (fuera de la cotización, ver §P5) | Solo reglas y formato: formato de entrega de saldos, qué es «conciliado», cuándo se admite apertura provisional, plazo tras el cierre (27–32). No se piden saldos reales | CTB-03, MIG-*, P5 |
 | DEC-17 | Sin respuesta | Estructura de préstamos en dólares en CxP aprobada. Ya no se pide el estado ni el saldo real: si existen, los registra el sindicato | Solo reglas: capital e intereses por separado, datos del préstamo, tratamiento de mora y de diferencia de cambio (33–34) | CXP-01, FX-02 |

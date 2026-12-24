@@ -1,0 +1,129 @@
+import { aBs, parsearMonto } from "./dinero.ts";
+import { bienFormado, MALOS, MALOS_GLOSA, MAX_IMPORTE, MIN_IMPORTE, s } from "./egresos-entrada.ts";
+import { Invalida, UUID } from "./socios-entrada.ts";
+
+// Validación de las pantallas de ahorro, traspasos y tipo de cambio. La misma función corre en el navegador (aviso temprano) y en el Server Action
+// (frontera de confianza); la base decide las reglas de negocio (saldo, tasa, caja, rol).
+export type Moneda = "BOB" | "USD";
+export const MONEDA_TEXTO: Record<Moneda, string> = { BOB: "Bs", USD: "USD" };
+export const esMoneda = (m: unknown): m is Moneda => m === "BOB" || m === "USD";
+const mal = (campo: string, error: string) => ({ ok: false as const, campo, error });
+
+// ---------------------------------------------------------------- ahorro sin hoja
+export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string };
+export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB" };
+export type AhorroValido = { ok: true; datos: Record<string, unknown>; importe: number } | ReturnType<typeof mal>;
+
+export function validarAhorro(e: EntradaAhorro): AhorroValido {
+  const persona = s(e.persona).trim();
+  if (!UUID.test(persona)) return mal("persona", "Elige al socio de la lista.");
+  const vehiculo = s(e.vehiculo).trim();
+  if (vehiculo && !UUID.test(vehiculo)) return mal("persona", "Elige de nuevo al socio de la lista.");
+  if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda.");
+  const importe = importeAhorro(e.importe);
+  if (typeof importe === "string") return mal("importe", importe);
+  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda } };
+}
+// En centavos, o el motivo por el que no vale.
+function importeAhorro(t: string): number | string {
+  const importe = parsearMonto(s(t));
+  if (importe === null || importe <= 0) return "El importe debe ser un monto como 20 o 20,50.";
+  if (importe < MIN_IMPORTE) return "El importe mínimo es 0,10.";
+  if (importe > MAX_IMPORTE) return "El importe no puede pasar de 999.999,99.";
+  return importe;
+}
+
+// ---------------------------------------------------------------- devolución de ahorros
+export const MOTIVOS_DEVOLUCION = { venta_linea: "Venta de la línea", salud: "Emergencia de salud" } as const;
+export type EntradaDevolucion = { persona: string; moneda: string; importe: string; tipo: string; motivo: string; carta: string };
+export const DEVOLUCION_VACIA: EntradaDevolucion = { persona: "", moneda: "BOB", importe: "", tipo: "ordinaria", motivo: "", carta: "" };
+
+export function validarDevolucion(e: EntradaDevolucion): { ok: true; datos: Record<string, unknown> } | ReturnType<typeof mal> {
+  const persona = s(e.persona).trim();
+  if (!UUID.test(persona) || !esMoneda(e.moneda)) return mal("persona", "Elige al socio de la lista.");
+  if (e.tipo !== "ordinaria" && e.tipo !== "anticipada") return mal("tipo", "Elige el tipo de devolución.");
+  const importe = importeAhorro(e.importe);
+  if (typeof importe === "string") return mal("importe", importe);
+  const datos = { persona_id: persona, moneda: e.moneda, importe: aBs(importe), tipo: e.tipo };
+  if (e.tipo === "ordinaria") return { ok: true, datos };
+  if (!Object.hasOwn(MOTIVOS_DEVOLUCION, s(e.motivo))) return mal("motivo", "Elige el motivo.");
+  const carta = s(e.carta).trim();
+  if (carta.length < 3 || carta.length > 200) return mal("carta", "Escribe la fecha o el número de la carta (de 3 a 200 caracteres).");
+  if (MALOS.test(s(e.carta)) || !bienFormado(s(e.carta))) return mal("carta", "La carta contiene caracteres no permitidos.");
+  return { ok: true, datos: { ...datos, motivo: e.motivo, carta } };
+}
+
+// Por nombre o código, sin acentos ni mayúsculas; cada palabra tiene que estar.
+const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export function filtrarSocios<T extends { persona: string; codigo: string }>(socios: T[], busca: string): T[] {
+  const palabras = plano(busca).split(/\s+/).filter(Boolean);
+  return palabras.length === 0 ? socios : socios.filter((x) => { const t = plano(`${x.persona} ${x.codigo}`); return palabras.every((w) => t.includes(w)); });
+}
+
+// ---------------------------------------------------------------- traspasos
+// lado: el dinero de ahorro (cajas de ahorro y banco de ahorros) no se cruza con el resto.
+export type CajaTraspaso = { codigo: string; nombre: string; tipo: string; moneda: Moneda; lado: "general" | "ahorro" };
+export type EntradaTraspaso = { origen: string; destino: string; importe: string; recibido: string; referencia: string; glosa: string };
+export const TRASPASO_VACIO: EntradaTraspaso = { origen: "", destino: "", importe: "", recibido: "", referencia: "", glosa: "" };
+export type TraspasoValido = { ok: true; datos: Record<string, unknown>; importe: number; recibido: number | null } | ReturnType<typeof mal>;
+
+// `cajas` trae las que se ofrecen en la pantalla; la base repite la regla de los lados.
+export function validarTraspaso(e: EntradaTraspaso, cajas: CajaTraspaso[]): TraspasoValido {
+  const o = cajas.find((c) => c.codigo === s(e.origen).trim());
+  const d = cajas.find((c) => c.codigo === s(e.destino).trim());
+  if (!o) return mal("origen", "Elige la caja de donde sale el dinero.");
+  if (!d) return mal("destino", "Elige la caja a donde llega el dinero.");
+  if (o.codigo === d.codigo) return mal("destino", "El origen y el destino son la misma caja.");
+  if (o.lado !== d.lado) return mal("destino", "El ahorro es dinero de los socios en custodia: solo se mueve entre cajas de ahorro y el banco de ahorros.");
+  const importe = parsearMonto(s(e.importe));
+  if (importe === null || importe <= 0) return mal("importe", "El importe debe ser un monto como 500 o 500,50.");
+  if (importe < MIN_IMPORTE) return mal("importe", "El importe mínimo es 0,10.");
+  if (importe > MAX_IMPORTE) return mal("importe", "El importe no puede pasar de 999.999,99.");
+  let recibido: number | null = null;
+  if (o.moneda !== d.moneda) {
+    recibido = parsearMonto(s(e.recibido));
+    if (recibido === null || recibido <= 0) return mal("recibido", `Escribe cuánto se recibe en ${MONEDA_TEXTO[d.moneda]}: las cajas son de distinta moneda.`);
+    if (recibido > MAX_IMPORTE) return mal("recibido", "El importe recibido no puede pasar de 999.999,99.");
+    if (Math.round(tasaReal(o.moneda, d.moneda, importe, recibido)! * 1e6) === 0) return mal("recibido", "Con esos importes la tasa real sería cero Bs por dólar: revisa los importes.");
+  }
+  const referencia = s(e.referencia).trim();
+  const conBanco = o.tipo === "banco" || d.tipo === "banco";
+  if (conBanco && !referencia) return mal("referencia", "Escribe la referencia: el número de la boleta o de la transferencia del banco.");
+  if (referencia.length > 200) return mal("referencia", "La referencia admite hasta 200 caracteres.");
+  if (MALOS.test(s(e.referencia)) || !bienFormado(s(e.referencia))) return mal("referencia", "La referencia contiene caracteres no permitidos.");
+  const glosa = s(e.glosa).trim();
+  if (!glosa) return mal("glosa", "Escribe la glosa: para qué es este traspaso.");
+  if (glosa.length > 500) return mal("glosa", "La glosa admite hasta 500 caracteres.");
+  if (MALOS_GLOSA.test(s(e.glosa)) || !bienFormado(s(e.glosa))) return mal("glosa", "La glosa contiene caracteres no permitidos.");
+  return {
+    ok: true, importe, recibido,
+    datos: { origen: o.codigo, destino: d.codigo, importe: aBs(importe), ...(recibido !== null ? { recibido: aBs(recibido) } : {}), ...(referencia ? { referencia } : {}), glosa },
+  };
+}
+
+// Una tasa completa, hasta 6 decimales y sin ceros de relleno: 6,96 · 6,965517 · 7.
+export const tasaTexto = (v: number | string) => String(Number(Number(v).toFixed(6))).replace(".", ",");
+
+// Tasa real de un cambio en Bs por dólar (solo para mostrarla; la que vale la calcula la base). null si no es un cambio.
+export function tasaReal(o: Moneda, d: Moneda, importe: number | null, recibido: number | null): number | null {
+  if (o === d || !importe || !recibido) return null;
+  const bs = o === "BOB" ? importe : recibido;
+  const usd = o === "BOB" ? recibido : importe;
+  return bs / usd;
+}
+
+// ---------------------------------------------------------------- tipo de cambio (formulario con FormData)
+export const FUENTES = { BCB: "Banco Central (BCB)", manual: "Otra fuente" } as const;
+
+// Un decimal con punto o coma, hasta 6 decimales: 6,96 o 6.96. Sin separador de miles (la tasa nunca pasa de 1000).
+export function tasa(f: FormData, k: string): number {
+  const t = s(f.get(k)).trim().replace(",", ".");
+  if (!/^\d{1,4}(\.\d{1,6})?$/.test(t) || Number(t) <= 0 || Number(t) > 1000) throw new Invalida("La tasa debe ser un número como 6,96, mayor que cero y hasta 6 decimales.", k);
+  return Number(t);
+}
+
+export function fuenteTasa(f: FormData, k: string): keyof typeof FUENTES {
+  const v = s(f.get(k));
+  if (!Object.hasOwn(FUENTES, v)) throw new Invalida("Elige la fuente de la tasa.", k);
+  return v as keyof typeof FUENTES;
+}

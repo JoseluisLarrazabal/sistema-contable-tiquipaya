@@ -527,7 +527,7 @@ select is((select count(*)::int from app.audit_log where tabla = 'serie' and acc
 select lives_ok($$select public.configurar_serie('XX', 'Prueba 2', 9)$$, 'renombra');
 select is((select count(*)::int from app.audit_log where tabla = 'serie' and accion = 'UPDATE' and despues ->> 'nombre' = 'Prueba 2'), 1, 'el cambio de nombre se audita');
 select is((select count(*)::int from app.audit_log where tabla = 'serie' and accion = 'UPDATE'), 2, 'hasta aquí 2 auditorías de UPDATE');
-select is(app.siguiente_numero('XX'), 10::bigint, 'siguiente_numero avanza');
+select is(app.siguiente_numero('XX', app.hoy()), 10::bigint, 'siguiente_numero avanza');
 select is((select count(*)::int from app.audit_log where tabla = 'serie' and accion = 'UPDATE'), 2, 'el primer uso (usada false -> true) y el avance no se auditan');
 update app.serie set codigo = 'YY' where codigo = 'XX' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select is((select count(*)::int from app.audit_log where tabla = 'serie' and accion = 'UPDATE' and despues ->> 'codigo' = 'YY'), 1, 'el cambio de código se audita');
