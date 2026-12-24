@@ -41,7 +41,8 @@ where p.org_id = pg_temp.org();
 insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por) values (pg_temp.org(), 'v1', 'Plan 1', '2026-08-01', 'a0000000-0000-0000-0000-00000000000a');
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff)
 select c.org_id, n.id, c.codigo, c.nombre, c.naturaleza, c.clase, c.imputable, c.requiere_auxiliar, c.moneda, c.rubro_eeff
-from app.cuenta c join app.plan_cuentas o on o.id = c.plan_id and o.codigo = 'v0' join app.plan_cuentas n on n.org_id = c.org_id and n.codigo = 'v1' where c.org_id = pg_temp.org();
+from app.cuenta c join app.plan_cuentas o on o.id = c.plan_id and o.codigo = 'v0' join app.plan_cuentas n on n.org_id = c.org_id and n.codigo = 'v1' where c.org_id = pg_temp.org()
+order by c.codigo; -- la cuenta padre entra antes que sus hijas
 select public.guardar_centro_costo(c, n, '2026-01-01') from (values ('ADM', 'Administración'), ('BC', 'Bolsa Común')) x (c, n);
 insert into app.persona (id, org_id, codigo, nombre, tipo) values ('00000000-0000-0000-0000-0000000000f1', pg_temp.org(), 'F1', 'Persona Ficticia', 'natural');
 

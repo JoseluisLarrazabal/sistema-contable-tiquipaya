@@ -40,8 +40,10 @@ select pg_temp.parchar('app.asiento_validar()', 'perform app.exigir_periodo_abie
 select pg_temp.parchar('app.insertar_asiento(date,app.tipo_asiento,text,uuid,jsonb,uuid)', 'perform app.exigir_periodo_abierto(v_org, p_fecha);',
   'perform app.exigir_periodo_asiento(v_org, p_fecha, p_tipo, p_revierte_a);');
 
--- El cierre salda cada cuenta donde quedó, también si el plan de cuentas cambió durante el año.
-select pg_temp.parchar('app.asiento_linea_validar()', 'if not (v_rev or v_a.tipo = ''traspaso_plan'') and v_c.plan_id', 'if not (v_rev or v_a.tipo in (''cierre'', ''traspaso_plan'')) and v_c.plan_id');
+-- El cierre salda cada cuenta donde quedó, también si el plan de cuentas cambió durante el año: solo el que hace cerrar_gestion.
+select pg_temp.parchar('app.asiento_linea_validar()', 'if not (v_rev or v_a.tipo = ''traspaso_plan'') and v_c.plan_id',
+  'if not (v_rev or v_a.tipo = ''traspaso_plan'' or (v_a.tipo = ''cierre'' and exists (
+         select 1 from app.gestion g where g.org_id = new.org_id and g.fecha_fin = v_a.fecha and g.etapa = ''validada''))) and v_c.plan_id');
 
 -- Lo que se aprueba es lo que se revisó: el nombre y el rubro de las cuentas salen en los estados.
 select pg_temp.parchar('public.renombrar_cuenta(uuid,text,text)', '  perform app.bloquear_plan(v_plan_id);', '  perform app.bloquear_plan(v_plan_id);
