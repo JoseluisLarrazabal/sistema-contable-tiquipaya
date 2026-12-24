@@ -2,7 +2,7 @@
 // Los textos van siempre como String (nunca fórmulas), igual que en los reportes: una celda que empieza con «=» queda como texto.
 import type { Row } from "write-excel-file/node";
 import { formatearFecha } from "./buscar.ts";
-import { avisosDescuadre, ladoSaldo, lineasFiltro, LIBROS, notaNiveles, numeroAsiento, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type ClaveLibro, type Diario, type Mayor, type NumeroAsiento,
+import { avisosDescuadre, ladoSaldo, lineasFiltro, LIBROS, nombreVehiculo, notaNiveles, numeroAsiento, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type ClaveLibro, type Diario, type Mayor, type NumeroAsiento,
   type Pendientes, type Subcuentas, type Sumas, type Vista } from "./libros.ts";
 import { dinero } from "./reportes.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
@@ -105,7 +105,7 @@ export function hojaSubcuentas(d: Subcuentas, org: string): HojaExcel {
   const fijas = filas.length;
   for (const p of d.personas) {
     filas.push(fila(p, p.subcuenta, p.nombre ?? "Sin persona", !!p.vehiculos));
-    for (const v of p.vehiculos ?? []) filas.push(fila(v, v.id && v.subcuenta, v.id ? `   Placa ${v.placa ?? "sin placa"}` : "   Sin vehículo", false));
+    for (const v of p.vehiculos ?? []) filas.push(fila(v, v.subcuenta, `   ${nombreVehiculo(v)}`, false));
   }
   filas.push(fila(d.total, undefined, "Total de la cuenta", true));
   return { nombre: `Subcuentas ${d.cuenta.codigo}`.slice(0, 31), filas, anchos: [22, 40, 18, 6, 16, 16, 18, 6], horizontal: true, fijas };

@@ -48,11 +48,13 @@ export type MovimientoMayor = { fecha: string; numero: number; asiento_id: strin
 // excede: la base no armó las filas (pasan del tope) y dice cuántas eran en filas; los totales, saldos y avisos vienen igual.
 // personas y vehiculos: los que la cuenta tiene, para acotar el Mayor a uno.
 export type Mayor = { desde: string; hasta: string; cuenta: { id: string; codigo: string; nombre: string; naturaleza: "deudora" | "acreedora"; moneda: "BOB" | "USD"; plan: string };
-  fondo?: Referencia; subcuenta?: string; persona?: { id: string; nombre: string }; vehiculo?: { id: string; placa: string }; personas?: { id: string; nombre: string; subcuenta?: string }[]; vehiculos?: { id: string; placa: string }[];
+  fondo?: Referencia; subcuenta?: string; sin_placa?: boolean; sin_vehiculo?: boolean; persona?: { id: string; nombre: string }; vehiculo?: { id: string; placa: string }; personas?: { id: string; nombre: string; subcuenta?: string }[]; vehiculos?: { id: string; placa: string }[];
   excede?: boolean; filas?: number; saldo_anterior: number; movimientos: MovimientoMayor[]; total: { movimientos: number; debe: number; haber: number }; saldo_final: number; pendientes: Pendientes };
 
 // Cada persona de una cuenta y, en las de deudas, cada vehículo suyo. subcuenta es el código de la cuenta con el número de la persona y el del vehículo;
-// sin id van las líneas sin persona, o las que no son de ningún vehículo.
+// el id SIN_VEHICULO es lo que no corresponde a ninguno: la base lo entiende así también al pedir el Mayor.
+export const SIN_VEHICULO = "00000000-0000-0000-0000-000000000000";
+export const nombreVehiculo = (v: { id?: string; placa?: string }) => (v.id === SIN_VEHICULO ? "Sin vehículo" : `Placa ${v.placa ?? "sin placa"}`);
 type SaldoSub = { id?: string; subcuenta?: string; saldo_anterior: number; debe: number; haber: number; saldo_final: number };
 export type Subcuentas = { desde: string; hasta: string; cuenta: Omit<Mayor["cuenta"], "moneda">; fondo?: Referencia; personas: (SaldoSub & { nombre?: string; vehiculos?: (SaldoSub & { placa?: string })[] })[];
   total: { subcuentas: number; saldo_anterior: number; debe: number; haber: number; saldo_final: number }; pendientes: Pendientes };
@@ -215,6 +217,7 @@ export function lineasFiltro(libro: ClaveLibro, d: Diario | Mayor | Subcuentas |
   if (libro === "mayor") {
     const x = d as Mayor;
     return [...(x.subcuenta ? [`Subcuenta contable: ${x.subcuenta}`] : []), ...(x.persona ? [`Persona: ${x.persona.nombre}. Solo cuentan sus movimientos.`] : []), ...(x.vehiculo ? [`Vehículo: placa ${x.vehiculo.placa}. Solo cuentan sus movimientos.`] : []),
+      ...(x.sin_placa ? ["Sin vehículo. Solo cuentan los movimientos que no son de ninguno."] : []),
       ...(x.fondo ? [`Fondo: ${ref(x.fondo)}. Solo cuentan las líneas de ese fondo.`] : [])];
   }
   if (libro === "subcuentas") {

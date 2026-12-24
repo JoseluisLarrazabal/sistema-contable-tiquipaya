@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { hojaDatosDiario, hojaDiario, hojaMayor, hojaSubcuentas, hojaSumas } from "./libros-excel.ts";
-import type { Diario, Mayor, Subcuentas, Sumas } from "./libros.ts";
+import { SIN_VEHICULO, type Diario, type Mayor, type Subcuentas, type Sumas } from "./libros.ts";
 
 type Celda = { value: unknown; type?: unknown; format?: string } | undefined;
 const celdas = (filas: unknown[][]) => filas.flat().filter((c): c is NonNullable<Celda> => !!c && typeof c === "object");
@@ -127,14 +127,14 @@ test("Mayor: saldo anterior, saldo corrido con D o A y saldo final; el contrario
 const subcuentas: Subcuentas = { desde: "2026-12-01", hasta: "2026-12-02", pendientes: SIN, cuenta: { id: "c", codigo: "1120103", nombre: "Nivelaciones", naturaleza: "deudora", plan: "v0" },
   total: { subcuentas: 2, saldo_anterior: 145, debe: 0, haber: 30, saldo_final: 115 }, personas: [
     { id: "p", subcuenta: "1120103-0001", nombre: "Ana", saldo_anterior: 145, debe: 0, haber: 30, saldo_final: 115, vehiculos: [
-      { subcuenta: "1120103-0001", saldo_anterior: 5, debe: 0, haber: 0, saldo_final: 5 }, { id: "v", subcuenta: "1120103-0001-0002", placa: "1234ABC", saldo_anterior: 140, debe: 0, haber: 30, saldo_final: 110 }] },
+      { id: SIN_VEHICULO, subcuenta: "1120103-0001-0000", saldo_anterior: 5, debe: 0, haber: 0, saldo_final: 5 }, { id: "v", subcuenta: "1120103-0001-0002", placa: "1234ABC", saldo_anterior: 140, debe: 0, haber: 30, saldo_final: 110 }] },
     { saldo_anterior: 0, debe: 0, haber: 0, saldo_final: -0.5 }] };
 
 test("Subcuentas: propietario, sus vehículos debajo y el total de la cuenta", () => {
   const h = hojaSubcuentas(subcuentas, ORG);
   const f = h.filas.slice(h.fijas).map(vals);
   assert.deepEqual(f[0], ["1120103-0001", "Ana", 145, "D", "", 30, 115, "D"]);
-  assert.deepEqual(f[1].slice(0, 3), ["", "   Sin vehículo", 5]);
+  assert.deepEqual(f[1].slice(0, 3), ["1120103-0001-0000", "   Sin vehículo", 5]);
   assert.deepEqual(f[2], ["1120103-0001-0002", "   Placa 1234ABC", 140, "D", "", 30, 110, "D"]);
   assert.deepEqual(f[3], ["", "Sin persona", "", "", "", "", 0.5, "A"]);
   assert.deepEqual(f[4], ["", "Total de la cuenta", 145, "D", "", 30, 115, "D"]);

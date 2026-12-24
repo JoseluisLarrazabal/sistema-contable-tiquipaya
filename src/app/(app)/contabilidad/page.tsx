@@ -6,7 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
-import { atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
+import { atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, SIN_VEHICULO, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
@@ -93,6 +93,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const cabeExcel = (diario?.total.asientos ?? 0) <= MAX_ASIENTOS_EXCEL;
   const irA = (pagina: number) => rutaLibro("diario", { ...filtros, pagina });
   const avanzados = [cuenta, fondo ?? sinFondo, tipo, origen, agrupar, ocultar].filter(Boolean).length;
+  const conSub = opciones?.planes.some((x) => x.cuentas.some((y) => y.id === cuenta && y.auxiliar));
   const desdePlan = opciones?.planes.map((x) => Number(x.vigente_desde.slice(0, 4))) ?? [];
   const anioHoy = Number(hoy.slice(0, 4));
   const primero = Math.max(2000, Math.min(anioHoy, ...desdePlan));
@@ -117,7 +118,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
         </div>
         <nav aria-label="Libro" className="rep-tabs">
           {CLAVES_LIBRO.map((k: ClaveLibro) => (
-            <Link key={k} href={rutaLibro(k, { ...filtros, cuenta: k === "sumas" ? undefined : filtros.cuenta })} aria-current={k === libro ? "page" : undefined}>
+            <Link key={k} href={rutaLibro(k, { ...filtros, cuenta: k === "sumas" || (k === "subcuentas" && !conSub) ? undefined : filtros.cuenta })} aria-current={k === libro ? "page" : undefined}>
               <small>{LIBROS[k].detalle}</small>{LIBROS[k].corto}
             </Link>
           ))}
@@ -145,11 +146,12 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
               </select>
             </div>
           )}
-          {mayor && (mayor.vehiculo || (mayor.vehiculos?.length ?? 0) > 0) && (
+          {mayor && (mayor.vehiculo || mayor.sin_placa || (mayor.vehiculos?.length ?? 0) > 0) && (
             <div className="field"><label htmlFor="lib-vehiculo">Vehículo</label>
               <select id="lib-vehiculo" name="vehiculo" className="input" defaultValue={vehiculo ?? ""}>
                 <option value="">Todos los vehículos</option>
                 {mayor.vehiculos?.map((x) => <option key={x.id} value={x.id}>{x.placa}</option>)}
+                {(mayor.sin_vehiculo || mayor.sin_placa) && <option value={SIN_VEHICULO}>Sin vehículo</option>}
                 {mayor.vehiculo && !mayor.vehiculos?.some((x) => x.id === mayor.vehiculo!.id) && <option value={mayor.vehiculo.id}>{mayor.vehiculo.placa}</option>}
               </select>
             </div>

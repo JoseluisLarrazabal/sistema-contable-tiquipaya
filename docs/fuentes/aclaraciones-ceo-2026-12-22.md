@@ -31,7 +31,7 @@ Lineamientos adjuntos: [`lineamiento-devengado-hojas-v1.md`](lineamiento-devenga
 | 10033 | Queda para el alquiler del lavadero; la multa de radiomóvil lleva otro código | Se corrige en el tarifario |
 | Precios de Bs 10 | Se mantienen hasta que la contadora los cambie | — |
 | Reposición (10016) | Importe variable, motivos ampliables; la auxiliar cobra | Importe libre, ya existe; faltan los motivos |
-| «Cuenta auxiliar» | Se llama **subcuenta contable**, con código numérico, saldo y mayor propios | Hecho (CTB-11): `cuenta-persona` y, en las deudas, `cuenta-persona-vehículo` |
+| «Cuenta auxiliar» | Se llama **subcuenta contable**, con código numérico, saldo y mayor propios | Hecho (CTB-11): `cuenta-persona` y, en las deudas por cobrar, `cuenta-persona-vehículo` |
 | Cuentas por cobrar a socios | Detalle por propietario **y vehículo**, con consolidado por propietario | La deuda ya guarda los dos; falta el consolidado |
 | Manual de cuentas | No frena nada | — |
 

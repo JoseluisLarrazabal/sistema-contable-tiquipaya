@@ -346,7 +346,7 @@ Los asientos se distinguen por el color alterno, una línea y su subtotal, tambi
 
 El saldo sigue la naturaleza de la cuenta: en una deudora suma el Debe, en una acreedora suma el Haber. Arriba, una tarjeta dice la cuenta, su naturaleza y cuatro totales: saldo anterior, Debe, Haber y saldo final. Un saldo contrario a su naturaleza sale marcado.
 
-También hay Mayor por socio y por vehículo: la suma de los Mayores de todas las personas da el Mayor de la cuenta. El código propio para cada subcuenta todavía falta.
+También hay Mayor por socio y por vehículo: la suma de los Mayores de todas las personas da el Mayor de la cuenta. Cada subcuenta tiene su código: el de la cuenta, el número de la persona y, en las cuentas de deudas por cobrar, el de su vehículo. Por ejemplo, `1120103-0007` es el total de la persona 7, `1120103-0007-0012` es su vehículo 12 y `1120103-0007-0000`, lo que no corresponde a ningún vehículo. «Subcuentas» muestra el saldo de todas las de una cuenta, con el total por propietario.
 
 ### Sumas y Saldos
 
@@ -479,7 +479,7 @@ El registro diario, los libros y el cierre del día y del mes están construidos
 | Devolución del ahorro | Construido; se activa con la próxima actualización |
 | Asiento de cierre y apertura de gestión | Falta |
 | Estados financieros definitivos, revisados y emitidos por QUIVO | Falta |
-| Código propio para la subcuenta de cada socio y vehículo | Falta |
+| Código propio para la subcuenta de cada socio y vehículo | Construido; se activa con la próxima actualización |
 | Ajuste de fin de año por tipo de cambio | Falta |
 | Depreciación calculada por el sistema | Falta; se registra con asiento manual |
 | Planillas y sus asientos | Falta; el pago se registra como egreso |

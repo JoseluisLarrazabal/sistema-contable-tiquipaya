@@ -1,6 +1,6 @@
 -- Subcuentas contables (CTB-11): número fijo por persona y por vehículo, código en los libros y saldos por subcuenta.
 begin;
-select plan(37);
+select plan(51);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-02-10', true);
@@ -32,14 +32,15 @@ insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, impu
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, v.aux, 'BOB'
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false, false), ('11', 'Caja ingresos Bs', 'deudora', 'activo', true, false), ('12', 'Cuentas por cobrar socios', 'deudora', 'activo', true, true),
-  ('2', 'Pasivo', 'acreedora', 'pasivo', false, false), ('21', 'Garantías recibidas', 'acreedora', 'pasivo', true, true),
+  ('13', 'Otras por cobrar, sin la casilla', 'deudora', 'activo', true, false),
+  ('2', 'Pasivo', 'acreedora', 'pasivo', false, false), ('22', 'Proveedores', 'acreedora', 'pasivo', true, true), ('5', 'Gastos', 'deudora', 'gasto', false, false), ('51', 'Gasto', 'deudora', 'gasto', true, false), ('21', 'Garantías recibidas', 'acreedora', 'pasivo', true, true),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, false), ('41', 'Ingresos varios', 'acreedora', 'ingreso', true, false)) v (codigo, nombre, nat, clase, imp, aux)
 where p.org_id = pg_temp.org();
 create function pg_temp.cta(p text) returns uuid language sql as $$ select id from app.cuenta where org_id = pg_temp.org() and codigo = p $$;
 select public.guardar_centro_costo('ADM', 'Administración', '2026-01-01');
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'IN', 'RC']) s;
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
-select public.marcar_cuenta_deuda('12', 'cobrar');
+select public.marcar_cuenta_deuda('12', 'cobrar'), public.marcar_cuenta_deuda('13', 'cobrar'), public.marcar_cuenta_deuda('22', 'pagar');
 select public.guardar_concepto('GARANTIA', 'Garantía', 'ingreso_libre', 'IN', null, true, true);
 select public.guardar_concepto('COBRO', 'Cobro de deudas', 'cobro_cxc', 'RC', null, true, true);
 select public.fijar_uso_concepto('deuda_entrada', 'COBRO');
@@ -70,10 +71,10 @@ select is(app.subcuenta('12', 12345, 12345), '12-12345-12345', 'más de cuatro c
 select is((select subcuenta from public.v_personas where id = pg_temp.v('luis')), 2, 'la ficha de la persona lo muestra');
 
 -- ============================================================ movimientos: enero y febrero
-create function pg_temp.deuda(p_k text, p_persona text, p_veh text, p_importe numeric) returns void language plpgsql as $$
+create function pg_temp.deuda(p_k text, p_persona text, p_veh text, p_importe numeric, p_cuenta text default '12', p_tipo text default 'cobrar') returns void language plpgsql as $$
 begin
-  insert into ids select p_k, (public.crear_obligacion_sin_efectivo(p_k, jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.v(p_persona), 'vehiculo_id', pg_temp.v(p_veh),
-    'cuenta', '12', 'moneda', 'BOB', 'contrapartida', '{"cuenta":"41","fondo":"ADM"}'::jsonb, 'importe', p_importe, 'descripcion', 'Deuda ' || p_k, 'respaldo', 'Acta 1')) ->> 'obligacion_id')::uuid;
+  insert into ids select p_k, (public.crear_obligacion_sin_efectivo(p_k, jsonb_build_object('tipo', p_tipo, 'persona_id', pg_temp.v(p_persona), 'vehiculo_id', pg_temp.v(p_veh),
+    'cuenta', p_cuenta, 'moneda', 'BOB', 'contrapartida', jsonb_build_object('cuenta', case p_tipo when 'cobrar' then '41' else '51' end, 'fondo', 'ADM'), 'importe', p_importe, 'descripcion', 'Deuda ' || p_k, 'respaldo', 'Acta 1')) ->> 'obligacion_id')::uuid;
 end $$;
 select pg_temp.como('c');
 select set_config('test.hoy', '2027-01-20', true);
@@ -94,15 +95,14 @@ create temp table f as select pg_temp.s('2027-02-01', '2027-02-10') r;
 
 -- ============================================================ saldos por subcuenta
 select is((select pg_temp.txt(r -> 'personas') from f), '12-0001 145 0 30 115 | 12-0002 70 0 70 0', 'por propietario: anterior, Debe, Haber y saldo');
-select is((select pg_temp.txt(r #> '{personas,0,vehiculos}') from f), '12-0001 5 0 0 5 | 12-0001-0001 100 0 30 70 | 12-0001-0002 40 0 0 40', 'y por cada vehículo suyo, con lo que no es de ninguno');
+select is((select pg_temp.txt(r #> '{personas,0,vehiculos}') from f), '12-0001-0000 5 0 0 5 | 12-0001-0001 100 0 30 70 | 12-0001-0002 40 0 0 40', 'y por cada vehículo suyo, con lo que no es de ninguno');
 select is((select r #>> '{personas,0,vehiculos,1,placa}' from f), '1234ABC', 'con su placa');
 select is((select concat_ws(' ', r #>> '{total,subcuentas}', r #>> '{total,saldo_anterior}', r #>> '{total,debe}', r #>> '{total,haber}', r #>> '{total,saldo_final}') from f), '2 215.00 0.00 100.00 115.00', 'el total');
 select is((select concat_ws(' ', r #>> '{total,saldo_anterior}', r #>> '{total,haber}', r #>> '{total,saldo_final}') from f),
   (select concat_ws(' ', m ->> 'saldo_anterior', m #>> '{total,haber}', m ->> 'saldo_final') from public.libro_mayor(pg_temp.cta('12'), '2027-02-01', '2027-02-10') m), 'es el del Mayor de la cuenta');
 select is((select count(*)::int from f, jsonb_array_elements(r -> 'personas') p
            where (p ->> 'saldo_final')::numeric <> (public.libro_mayor(pg_temp.cta('12'), '2027-02-01', '2027-02-10', p_persona => (p ->> 'id')::uuid) ->> 'saldo_final')::numeric), 0, 'cada persona tiene en su Mayor el mismo saldo');
-select is((select count(*)::int from f, jsonb_array_elements(r #> '{personas,0,vehiculos}') v where v ? 'id'
-             and (v ->> 'saldo_final')::numeric <> (public.libro_mayor(pg_temp.cta('12'), '2027-02-01', '2027-02-10', p_persona => pg_temp.v('ana'), p_vehiculo => (v ->> 'id')::uuid) ->> 'saldo_final')::numeric), 0, 'y cada vehículo');
+select is((select count(*)::int from f, jsonb_array_elements(r #> '{personas,0,vehiculos}') v where (v ->> 'saldo_final')::numeric <> (public.libro_mayor(pg_temp.cta('12'), '2027-02-01', '2027-02-10', p_persona => pg_temp.v('ana'), p_vehiculo => (v ->> 'id')::uuid) ->> 'saldo_final')::numeric), 0, 'y cada vehículo, también lo que no es de ninguno');
 select is(pg_temp.txt(pg_temp.s('2027-01-01', '2027-01-19') -> 'personas'), null, 'antes del primer movimiento, ninguna');
 select set_config('test.hoy', '2027-03-05', true);
 select is(pg_temp.txt(pg_temp.s('2027-03-01', '2027-03-05') -> 'personas'), '12-0001 115 0 0 115', 'la que quedó en cero deja de salir; la que debe sigue aunque no se mueva');
@@ -123,6 +123,38 @@ select is(public.libro_mayor(pg_temp.cta('41'), '2027-01-01', '2027-03-05') #> '
 select is((select string_agg(coalesce(l ->> 'subcuenta', '-'), ' ' order by (l ->> 'n')::int) from jsonb_array_elements(public.libro_diario('2027-03-05', '2027-03-05') #> '{asientos,0,lineas}') l), '- 21-0002', 'el Diario, solo en la línea que la lleva');
 select is((select string_agg(coalesce(l ->> 'subcuenta', '-'), ' ' order by (l ->> 'n')::int) from app.asiento a join app.operacion o on o.id = a.operacion_id and o.serie = 'IN',
            jsonb_array_elements(public.asiento_ficha(a.id) -> 'lineas') l where a.org_id = pg_temp.org()), '- 21-0002', 'la ficha del asiento, igual');
+
+-- ============================================================ el mismo código en todas las pantallas
+create temp table dia as select l from jsonb_array_elements(public.libro_diario('2027-01-20', '2027-02-10') -> 'asientos') a, jsonb_array_elements(a -> 'lineas') l where l ->> 'codigo' = '12';
+select is((select string_agg((l ->> 'subcuenta') || ' ' || ((l ->> 'debe')::numeric - (l ->> 'haber')::numeric)::int, ' | ' order by l ->> 'subcuenta', (l ->> 'debe')::numeric desc) from dia),
+  '12-0001-0000 5 | 12-0001-0001 100 | 12-0001-0001 -30 | 12-0001-0002 40 | 12-0002-0003 70 | 12-0002-0003 -70', 'en el Diario, la deuda lleva el código del vehículo');
+select is((select string_agg((m ->> 'subcuenta') || ' ' || ((m ->> 'debe')::numeric - (m ->> 'haber')::numeric)::int, ' | ' order by m ->> 'subcuenta', (m ->> 'debe')::numeric desc)
+           from jsonb_array_elements(public.libro_mayor(pg_temp.cta('12'), '2027-01-20', '2027-02-10') -> 'movimientos') m),
+  (select string_agg((l ->> 'subcuenta') || ' ' || ((l ->> 'debe')::numeric - (l ->> 'haber')::numeric)::int, ' | ' order by l ->> 'subcuenta', (l ->> 'debe')::numeric desc) from dia), 'en el Mayor, los mismos');
+select is((select string_agg(l ->> 'subcuenta', ' ' order by l ->> 'subcuenta') from app.asiento a, jsonb_array_elements(public.asiento_ficha(a.id) -> 'lineas') l
+           where a.org_id = pg_temp.org() and l ->> 'codigo' = '12'), '12-0001-0000 12-0001-0001 12-0001-0001 12-0001-0002 12-0002-0003 12-0002-0003', 'y en la ficha del asiento');
+create function pg_temp.my(p_cuenta text, p_persona text, p_veh uuid) returns jsonb language sql as $$
+  select public.libro_mayor(pg_temp.cta(p_cuenta), '2027-02-01', '2027-03-05', p_persona => pg_temp.v(p_persona), p_vehiculo => p_veh) $$;
+select is((select concat_ws(' ', r ->> 'subcuenta', r ->> 'saldo_final', r ->> 'sin_placa') from pg_temp.my('12', 'ana', '00000000-0000-0000-0000-000000000000') r), '12-0001-0000 5.00 true', 'lo que no es de ningún vehículo tiene su Mayor');
+select is(pg_temp.my('12', 'ana', null) -> 'sin_vehiculo', 'true'::jsonb, 'y se ofrece para elegir');
+select is(pg_temp.my('12', 'luis', pg_temp.v('a1')) ->> 'subcuenta', null, 'una persona con el vehículo de otra no es una subcuenta: sin código');
+select is(pg_temp.my('21', 'luis', pg_temp.v('l1')) ->> 'subcuenta', null, 'garantías por placa: es parte de la subcuenta, no lleva su código');
+
+-- ============================================================ deuda trasladada, por pagar y cuenta sin la casilla
+select public.reclasificar_obligacion('t1', jsonb_build_object('obligacion_id', pg_temp.v('d2'), 'persona_id', pg_temp.v('luis'), 'cuenta', '12', 'motivo', 'Era de Luis', 'respaldo', 'Acta 2'));
+select pg_temp.deuda('d5', 'ana', 'a1', 15, '13');
+select pg_temp.deuda('d6', 'luis', null, 60, '22', 'pagar');
+select pg_temp.flush();
+select is(pg_temp.txt(pg_temp.s('2027-03-05', '2027-03-05') -> 'personas'), '12-0001 115 0 40 75 | 12-0002 0 40 0 40', 'el traslado sale de una persona y entra en la otra');
+select is(pg_temp.txt(pg_temp.s('2027-03-05', '2027-03-05', '13') -> 'personas'), '13-0001 0 15 0 15', 'una cuenta de deudas lleva subcuentas aunque no tenga la casilla');
+select is(public.libro_mayor(pg_temp.cta('13'), '2027-03-05', '2027-03-05') #>> '{movimientos,0,subcuenta}', '13-0001-0001', 'también en su Mayor');
+select is((select string_agg(c ->> 'codigo', ' ' order by c ->> 'codigo') from jsonb_array_elements(public.libro_opciones() #> '{planes,0,cuentas}') c where (c ->> 'auxiliar')::boolean), '12 13 21 22', 'y se ofrece en la lista');
+select is((select concat(pg_temp.txt(r -> 'personas'), r #> '{personas,0,vehiculos}') from pg_temp.s('2027-03-05', '2027-03-05', '22') r), '22-0002 0 0 60 60', 'por pagar: la subcuenta es la persona');
+select pg_temp.como('e');
+select lives_ok($$select pg_temp.s('2027-03-01', '2027-03-05')$$, 'el delegado los ve');
+select pg_temp.como('f');
+select is(left(pg_temp.err($$select pg_temp.s('2027-03-01', '2027-03-05')$$), 5), '42501', 'la secretaria de ahorro, no');
+select pg_temp.como('c');
 
 -- ============================================================ rechazos
 select matches(pg_temp.err($$select pg_temp.s('2027-03-01', '2027-03-05', '41')$$), '^P0001: la cuenta 41 no lleva subcuentas', 'una cuenta sin subcuentas se rechaza y dice dónde mirar');

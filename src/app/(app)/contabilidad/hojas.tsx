@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icono } from "@/components/icono";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
-import { avisosDescuadre, contrarioMayor, ladoSaldo, lineasFiltro, LIBROS, notaNiveles, numeroAsiento, rutaAsiento, rutaMayor, rutaSubcuenta, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Aviso, type ClaveLibro,
+import { avisosDescuadre, contrarioMayor, ladoSaldo, lineasFiltro, LIBROS, nombreVehiculo, notaNiveles, numeroAsiento, rutaAsiento, rutaMayor, rutaSubcuenta, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Aviso, type ClaveLibro,
   type Diario, type LineaDiario, type Mayor, type NumeroAsiento, type Pendientes, type Subcuentas, type Sumas, type Vista } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { contabilizarDesdeLibro } from "./acciones";
@@ -231,7 +231,7 @@ export function HojaSubcuentas({ d, c }: { d: Subcuentas; c: Cab }) {
                 <tbody key={p.id ?? "sin"}>
                   <tr className={p.vehiculos ? "rep-conc" : undefined}><td className="mono">{codigo(p, nombre, p.id)}</td><td>{nombre}</td>{cifras(p)}</tr>
                   {p.vehiculos?.map((v) => (
-                    <tr key={v.id ?? "sin"}><td className="mono">{codigo(v, `${nombre}, placa ${v.placa ?? "sin placa"}`, p.id, v.id)}</td><td className="lib-veh">{v.id ? `Placa ${v.placa ?? "sin placa"}` : "Sin vehículo"}</td>{cifras(v)}</tr>
+                    <tr key={v.id ?? "sin"}><td className="mono">{codigo(v, `${nombre}, ${nombreVehiculo(v).toLowerCase()}`, p.id, v.id)}</td><td className="lib-veh">{nombreVehiculo(v)}</td>{cifras(v)}</tr>
                   ))}
                 </tbody>
               );
@@ -242,7 +242,7 @@ export function HojaSubcuentas({ d, c }: { d: Subcuentas; c: Cab }) {
           </table>
         </div>
       )}
-      <Pie c={c} nota="El código de la subcuenta es el de la cuenta, el número de la persona y, en las deudas, el de su vehículo. El total es el del Libro Mayor de la cuenta. D: saldo deudor. A: saldo acreedor." />
+      <Pie c={c} nota="El código de la subcuenta es el de la cuenta y el número de la persona. En las deudas por cobrar sigue el de su vehículo; 0000 es lo que no corresponde a ninguno. El total es el del Libro Mayor de la cuenta. D: saldo deudor. A: saldo acreedor." />
     </article>
   );
 }
