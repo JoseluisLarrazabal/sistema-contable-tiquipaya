@@ -124,7 +124,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 | **Dudas que quedan del 22-dic** (SIS-175): camioneta por semana o por mes, precios de años pasados, plazo de la volqueta, caja del delegado y de la secretaria, feriados, plan de pagos | Contadora, por Anett | 23-dic | Camioneta sin precio: no se le cobra. Una gestión sin precio cargado no se puede nivelar |
 | El documento V3 del Libro Diario (SIS-215). Lo demás se respondió el 24-dic: [`fuentes/respuestas-contadora-2026-12-24.md`](fuentes/respuestas-contadora-2026-12-24.md) | Contadora, por Anett | 26-dic | Formato V2 del CEO |
 | DEC-25, 28, 04 y 17 | Contadora, por Anett | 23-dic | Valores por defecto: la nivelación se reparte como la hoja; la frecuencia va completa a Administración; una caja compartida por moneda |
-| Impresora de rollo de 8 cm (la de hojas es una Epson L3310) | Contadora, por Anett (SIS-175) | 23-dic | Los recibos salen en hoja |
+| Impresora de rollo de 8 cm (la de hojas es una Epson L3310) | Contadora, por Anett (SIS-175) | 23-dic | El rollo está hecho; falta probarlo con la impresora real |
 | Hora y participantes de la prueba (26) y la capacitación (27) | CEO | 22-dic | |
 | Hoja de ruta preimpresa en blanco (el plan V1.1 lo aprobó el CEO el 22-dic) | Contadora o CEO | 23-dic | Se usa el plan V1.1 |
 
