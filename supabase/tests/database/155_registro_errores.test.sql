@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 -- DEV-03: el servidor anota los fallos técnicos y solo ADM los lee.
 insert into auth.users (id, email) values ('a0000000-0000-0000-0000-00000000000a', 'adm@test.local'), ('a0000000-0000-0000-0000-00000000000c', 'con@test.local');
 insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A');
@@ -13,21 +13,30 @@ select ok(not has_table_privilege('authenticated', 'app.error_sistema', 'select'
 select ok(not has_function_privilege('anon', 'public.errores_sistema()', 'execute'), 'anon no los consulta');
 
 set local role service_role;
-select lives_ok($$select public.registrar_error('/cobrar', 'cobro: 57014 demora 1500 ms')$$, 'el servidor anota un error');
-select lives_ok($$select public.registrar_error('/cobrar', 'cobro: 57014 demora 1730 ms')$$, 'y otra vez el mismo');
-select public.registrar_error('/socios/0b7e0c0e-1111-4222-8333-444455556666', 'ficha: falló');
-select public.registrar_error('/socios/0b7e0c0e-1111-4222-8333-999955556666', 'ficha: falló');
-select public.registrar_error('/caja', 'cobro: 57014 demora 1500 ms');
+select lives_ok($$select public.registrar_error('/cobrar', 'cobro: 57014 pid 1500123')$$, 'el servidor anota un error');
+select lives_ok($$select public.registrar_error('/cobrar', 'cobro: 57014 pid 1730456')$$, 'y otra vez el mismo');
+select public.registrar_error('/socios/[id]', 'navegador: error #310'), public.registrar_error('/socios/[id]', 'navegador: error #441');
+select public.registrar_error('/caja', 'cobro: 57014 pid 1500123');
 select public.registrar_error(null, repeat('x', 5000)), public.registrar_error('/caja', '  '), public.registrar_error('/caja', null);
 reset role;
-select is((select count(*)::int from app.error_sistema), 4, 'una fila por error distinto; lo vacío no se anota');
+select is((select count(*)::int from app.error_sistema), 5, 'una fila por error distinto; lo vacío no se anota');
 select is((select max(length(mensaje)) from app.error_sistema), 1000, 'el texto largo se corta');
+
+set local role service_role;
+select count(public.registrar_error('/x', 'inventado ' || translate(n::text, '0123456789', 'abcdefghij'))) from generate_series(1, 1010) n;
+reset role;
+select is((select count(*)::int from app.error_sistema), 1000, 'con tope: salen los más viejos');
+delete from app.error_sistema where ruta = '/x';
+set local role service_role;
+select public.registrar_error('/cobrar', 'cobro: 57014 pid 1500123'), public.registrar_error('/cobrar', 'cobro: 57014 pid 1730456');
+select public.registrar_error('/socios/[id]', 'navegador: error #310'), public.registrar_error('/socios/[id]', 'navegador: error #441'), public.registrar_error('/caja', 'cobro: 57014');
+reset role;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}';
 select is((select veces from public.errores_sistema() where ruta = '/cobrar'), 2, 'ADM ve cuántas veces pasó');
-select is((select mensaje from public.errores_sistema() where ruta = '/cobrar'), 'cobro: 57014 demora 1730 ms', 'con el último texto');
-select is((select veces from public.errores_sistema() where ruta = '/socios/#'), 2, 'la ficha de dos socios es la misma pantalla y no guarda de quién era');
+select is((select mensaje from public.errores_sistema() where ruta = '/cobrar'), 'cobro: 57014 pid 1730456', 'con el último texto');
+select is((select count(*)::int from public.errores_sistema() where ruta = '/socios/[id]'), 2, 'un código corto distinto es otro error');
 select is((select veces from public.errores_sistema() where ruta = '/caja'), 1, 'en otra pantalla es otro error');
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000c","role":"authenticated"}';
 select throws_ok('select * from public.errores_sistema()', '42501', null, 'la contadora no los ve');

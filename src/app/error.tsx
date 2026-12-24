@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { reportarError } from "@/lib/acciones-error";
+import { reportarError } from "@/lib/reportar-error";
 import { salir } from "@/lib/acciones-sesion";
 
 export default function Error({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   // Con digest el fallo fue del servidor y ya quedó anotado allí.
   useEffect(() => {
-    if (!error?.digest) reportarError(location.pathname, error?.message ?? String(error)).catch(() => {});
+    if (!error?.digest) reportarError(error?.message ?? String(error));
   }, [error]);
   return (
     <main className="aviso" role="alert">
