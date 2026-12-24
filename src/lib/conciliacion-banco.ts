@@ -3,8 +3,8 @@ import { aCentavos, parsearMonto } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 
-// despues: la otra parte tiene fecha posterior al corte; ya está explicado y no se clasifica.
-export type Partida = { id: string; fecha: string; descripcion: string | null; importe: number; tipo: string | null; nota: string | null; numero?: string | null; comprobante?: string; boleta?: string | null };
+// despues: su pareja (de cualquiera de los dos lados) tiene fecha posterior al corte; ya está explicado y no se clasifica.
+export type Partida = { id: string; fecha: string; descripcion: string | null; importe: number; tipo: string | null; nota: string | null; numero?: string | null; comprobante?: string; boleta?: string | null; anula?: string | null };
 type Lado = { fecha: string; importe: number };
 export type Relacion = {
   id: string; automatico: boolean; nota: string | null; importe: number; cerrado: boolean;
@@ -14,7 +14,7 @@ export type Cierre = { id: string; corte: string; version: number; saldo_libros:
 type Saldos = { saldo_libros: number; total_banco: number; total_libros: number };
 export type Estado = Saldos & {
   caja: { id: string; codigo: string; nombre: string; banco: string | null; moneda: "BOB" | "USD" }; corte: string; cerrado_hasta: string | null; libros_cambiaron: boolean;
-  suma_extracto: number; saldo_banco: number | null; relacionados: number; banco: Partida[]; libros: Partida[]; grupos: Relacion[]; cierres: Cierre[];
+  ultimo_extracto: string | null; saldo_banco: number | null; relacionados: number; banco: Partida[]; libros: Partida[]; grupos: Relacion[]; cierres: Cierre[];
 };
 export type Cerrada = Saldos & Omit<Cierre, "saldo_libros"> & {
   caja: { codigo: string; nombre: string; banco: string | null; moneda: "BOB" | "USD" }; desde: string | null; relacionados: number; banco: Partida[]; libros: Partida[];
@@ -26,7 +26,7 @@ export const TIPOS_BANCO: Record<string, string> = {
 };
 export const TIPOS_LIBROS: Record<string, string> = { transito: "En tránsito: el banco todavía no lo registra", error_libro: "Error en los libros", otro: "Otro" };
 export const nombreTipo = (lado: "banco" | "libros", tipo: string | null) =>
-  tipo === "despues" ? (lado === "banco" ? "En los libros con fecha posterior" : "El banco lo registró después") : tipo ? (lado === "banco" ? TIPOS_BANCO : TIPOS_LIBROS)[tipo] ?? tipo : "Falta explicar";
+  tipo === "despues" ? "Se relacionó con un movimiento de fecha posterior" : tipo ? (lado === "banco" ? TIPOS_BANCO : TIPOS_LIBROS)[tipo] ?? tipo : "Falta explicar";
 export const moneda = (m: "BOB" | "USD") => (m === "USD" ? "USD" : "Bs");
 
 // Una cuenta sobregirada tiene saldo negativo. En centavos; null si no es un importe.

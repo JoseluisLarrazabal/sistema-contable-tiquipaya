@@ -27,7 +27,7 @@ export default function Page({ searchParams }: PageProps<"/contabilidad/concilia
 async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilidad/conciliacion-banco">["searchParams"] }) {
   const ctx = await exigirRol(...ESCRIBE);
   const hoy = hoyIso(), q = await searchParams;
-  const corte = typeof q.corte === "string" && fechaReal(q.corte) && q.corte <= hoy ? q.corte : hoy;
+  const corte = typeof q.corte === "string" && fechaReal(q.corte) && q.corte <= hoy ? q.corte : null;
   const bancos = await leerBancos();
   const lista = "error" in bancos ? [] : bancos;
   const elegida = lista.find((b) => b.id === q.caja)?.id ?? lista[0]?.id;
@@ -50,14 +50,14 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
       {!error && !elegida && <p className="rep-vacio">Todavía no hay cuentas de banco. Créalas en <Link href="/configuracion/cajas">Cajas y bancos</Link>.</p>}
       {elegida && (
-        <form method="get" className="lib-form" aria-label="Cuenta y fecha" key={`${elegida}|${corte}`}>
+        <form method="get" className="lib-form" aria-label="Cuenta y fecha" key={`${elegida}|${corte ?? e?.corte}`}>
           <div className="field">
             <label htmlFor="bco-caja">Cuenta de banco</label>
             <select id="bco-caja" name="caja" className="input" defaultValue={elegida}>
               {lista.map((b) => <option key={b.id} value={b.id}>{b.codigo} · {b.nombre}{b.banco ? ` (${b.banco})` : ""}</option>)}
             </select>
           </div>
-          <div className="field"><label htmlFor="bco-corte">Hasta el día</label><input id="bco-corte" name="corte" type="date" className="input" defaultValue={corte} max={hoy} required /></div>
+          <div className="field"><label htmlFor="bco-corte">Hasta el día</label><input id="bco-corte" name="corte" type="date" className="input" defaultValue={corte ?? e?.corte ?? hoy} max={hoy} required /></div>
           <button type="submit" className="btn btn-primary">Ver</button>
         </form>
       )}
@@ -80,7 +80,7 @@ function Contenido({ e, adm }: { e: Estado; adm: boolean }) {
           {!e.cerrado_hasta && <p className="hint">Primera conciliación de esta cuenta: si los libros empiezan con un saldo de apertura, <Link href={`/contabilidad/extracto/cargar?caja=${e.caja.id}`}>carga a mano</Link> el saldo inicial del extracto como un movimiento de esa fecha y relaciónalo con la apertura.</p>}
           <Mesa e={e} />
           <h2 className="sec">Comparación de saldos</h2>
-          <Cerrar e={e} />
+          <Cerrar e={e} key={e.saldo_banco ?? ""} />
         </>
       )}
       <Relaciones lista={e.grupos} total={e.relacionados} mon={moneda(e.caja.moneda)} />
@@ -96,7 +96,7 @@ function Relaciones({ lista, total, mon }: { lista: Relacion[]; total: number; m
       {lista.length === 0 ? <p>Todavía no hay nada relacionado.</p> : (
         <details className="acc">
           <summary>{total === 1 ? "1 relación" : `${total} relaciones`} hasta esa fecha</summary>
-          {lista.length === 50 && <p className="hint">Se muestran las 50 últimas.</p>}
+          {lista.length === 50 && <p className="hint">Se muestran las 50 últimas. Para ver las anteriores, elige una fecha más vieja en «Hasta el día».</p>}
           <ul className="cie-pases">
             {lista.map((g) => (
               <li key={g.id}>

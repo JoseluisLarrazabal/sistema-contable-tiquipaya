@@ -22,8 +22,7 @@ test("el saldo del extracto puede ser negativo", () => {
 
 test("cada partida dice qué es", () => {
   assert.equal(nombreTipo("banco", null), "Falta explicar");
-  assert.equal(nombreTipo("banco", "despues"), "En los libros con fecha posterior");
-  assert.equal(nombreTipo("libros", "despues"), "El banco lo registró después");
+  assert.equal(nombreTipo("libros", "despues"), "Se relacionó con un movimiento de fecha posterior");
   assert.match(nombreTipo("libros", "transito"), /^En tránsito/);
 });
 

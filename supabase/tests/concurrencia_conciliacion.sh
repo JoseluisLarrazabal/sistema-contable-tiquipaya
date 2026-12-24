@@ -83,9 +83,9 @@ q -c "insert into auth.users (id, email) values ('$ADM','cb-adm@test.local'), ('
       select public.guardar_regla('TRASP','salida',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"destino\",\"importe\":\"destino\"},{\"lado\":\"haber\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"debe\",\"cuenta\":\"51\",\"importe\":\"diferencia_cambio\"}]');
       $(jwt $CON) select public.registrar_ingreso('cb-i','{\"concepto\":\"APORTE\",\"importe\":5000,\"fondo\":null,\"pagador\":\"Aporte\"}');" >/dev/null
 BCO=$(q -c "select id from app.caja where org_id='$ORG' and codigo='BCO'")
-HOY=$(q -c "select app.hoy('$ORG')")
+AYER=$(q -c "select app.hoy('$ORG') - 1") # el extracto y los cierres van con un día ya terminado
 dep() { q -c "$(jwt $CON) select public.registrar_traspaso('$1', '{\"origen\":\"CAJ\",\"destino\":\"BCO\",\"importe\":$2,\"referencia\":\"$1\",\"glosa\":\"Depósito\"}', true) ->> 'operacion_id'" | tail -1; }
-fila() { echo "public.cargar_extracto('$BCO', '$1', '[{\"fecha\":\"$HOY\",\"descripcion\":\"$1\",\"numero_operacion\":\"$1\",\"importe\":$2,\"saldo\":null}]', true, md5('$1'))::text"; }
+fila() { echo "public.cargar_extracto('$BCO', '$1', '[{\"fecha\":\"$AYER\",\"descripcion\":\"$1\",\"numero_operacion\":\"$1\",\"importe\":$2,\"saldo\":null}]', true, md5('$1'))::text"; }
 cargar() { q -c "$(jwt $CON) select $(fila $1 $2)" >/dev/null; q -c "select id from app.extracto_mov where org_id='$ORG' and numero_operacion='$1'"; }
 grupos() { q -c "select count(*) from app.banco_grupo where org_id='$ORG' and deshecho_at is null"; }
 
@@ -111,7 +111,7 @@ comprobar "(b) pasa la relación y no la anulación" "ok fail" "$(res b)"
 grep -q 'ya está relacionado' "$OUT/b2.err" && ok "(b) con su motivo" || fallo "(b) otro error: $(cat "$OUT/b2.err")"
 
 # ---------------------------------------------------------------- (c) cargar extracto mientras se cierra
-sesion c1 "$(como $CON "public.cerrar_conciliacion_banco('$BCO', '$HOY', 1000)" 3)"
+sesion c1 "$(como $CON "public.cerrar_conciliacion_banco('$BCO', '$AYER', 1000)" 3)"
 esperar_sleep "cerrar_conciliacion_banco"
 sesion c2 "$(como $ADM "$(fila cb-e3 10)")"
 esperar_bloqueo "cb-e3" && ok "(c) la carga espera" || fallo "(c) la carga no esperó"
@@ -122,9 +122,9 @@ cat "$OUT/c2.out" "$OUT/c2.err" | grep -q 'está cerrada hasta' && ok "(c) con s
 
 # ---------------------------------------------------------------- (d) dos cierres a la vez
 q -c "$(jwt $ADM) select public.reabrir_conciliacion_banco((select id from app.banco_cierre where org_id='$ORG'), 'Otra vez')" >/dev/null
-sesion d1 "$(como $CON "public.cerrar_conciliacion_banco('$BCO', '$HOY', 1000), 'd-uno'" 3)"
+sesion d1 "$(como $CON "public.cerrar_conciliacion_banco('$BCO', '$AYER', 1000), 'd-uno'" 3)"
 esperar_sleep "d-uno"
-sesion d2 "$(como $ADM "public.cerrar_conciliacion_banco('$BCO', '$HOY', 1000), 'd-dos'")"
+sesion d2 "$(como $ADM "public.cerrar_conciliacion_banco('$BCO', '$AYER', 1000), 'd-dos'")"
 esperar_bloqueo "d-dos" && ok "(d) el segundo espera" || fallo "(d) el segundo no esperó"
 wait
 comprobar "(d) pasa uno solo" "ok fail" "$(res d)"

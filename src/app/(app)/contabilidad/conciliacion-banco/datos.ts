@@ -10,5 +10,5 @@ async function leer<T>(rpc: string, args: Record<string, unknown>): Promise<{ da
   return { code: r.error.code, error: m.esperado ? m.mensaje : "No se pudo leer la conciliación. Vuelve a intentarlo." };
 }
 
-export const leerConciliacionBanco = (caja: string, corte: string) => leer<Estado>("conciliacion_banco", { p_caja_id: caja, p_corte: corte });
+export const leerConciliacionBanco = (caja: string, corte: string | null) => leer<Estado>("conciliacion_banco", { p_caja_id: caja, p_corte: corte });
 export const leerCerrada = (id: string) => leer<Cerrada>("conciliacion_banco_cerrada", { p_cierre: id });

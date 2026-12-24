@@ -31,6 +31,7 @@ insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, impu
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja', 'deudora', 'activo', true), ('12', 'Banco general', 'deudora', 'activo', true), ('13', 'Banco dos', 'deudora', 'activo', true),
+  ('14', 'Banco tres', 'deudora', 'activo', true), ('15', 'Banco cuatro', 'deudora', 'activo', true),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Aportes', 'acreedora', 'ingreso', true),
   ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Limpieza', 'deudora', 'gasto', true)) v (codigo, nombre, nat, clase, imp)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -39,6 +40,8 @@ select public.configurar_serie(s, s, 0) from unnest(array['EG', 'RC', 'TR']) s;
 select public.guardar_caja('ING', 'Caja principal', 'ingresos', 'BOB', '11');
 insert into ids select 'ing', id from app.caja where codigo = 'ING';
 insert into ids select 'bco', public.guardar_cuenta_bancaria('BCO', 'Banco Uno', 'Banco Ficticio', '100-1', 'BOB', '12');
+insert into ids select 'bc3', public.guardar_cuenta_bancaria('BC3', 'Banco Tres', 'Banco Ficticio', '100-3', 'BOB', '14');
+insert into ids select 'bc4', public.guardar_cuenta_bancaria('BC4', 'Banco Cuatro', 'Banco Ficticio', '100-4', 'BOB', '15');
 insert into ids select 'bc2', public.guardar_cuenta_bancaria('BC2', 'Banco Dos', 'Banco Ficticio', '100-2', 'BOB', '13');
 select public.guardar_concepto('APORTE', 'Aporte', 'ingreso_libre', 'RC', null, false, true, true, '{CON}');
 select public.guardar_concepto('LIMP', 'Limpieza', 'egreso', 'EG', null, false, true, true, '{ADM,CON}');
@@ -47,19 +50,19 @@ select public.guardar_regla('APORTE', 'entrada', null, '2027-01-01', '[{"lado":"
 select public.guardar_regla('LIMP', 'salida', null, '2027-01-01', '[{"lado":"debe","cuenta":"51","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
 select public.guardar_regla('TRASP', 'salida', null, '2027-01-01', '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","cuenta":"51","importe":"diferencia_cambio"}]');
 
--- Los libros: depósitos al banco y un pago por transferencia. Guardan su id con su clave y devuelven el reloj al 20-jul.
+-- Los libros: depósitos al banco y un pago por transferencia. Guardan su id con su clave y devuelven el reloj al 21-jul.
 create function pg_temp.dep(p_k text, p_dia date, p_importe numeric, p_de text default 'ING', p_a text default 'BCO') returns void language plpgsql as $$
 begin
   update dia set d = p_dia;
   insert into ids values (p_k, (public.registrar_traspaso(p_k, jsonb_build_object('origen', p_de, 'destino', p_a, 'importe', p_importe, 'referencia', 'Boleta ' || p_k, 'glosa', 'Depósito'), true) ->> 'operacion_id')::uuid);
-  update dia set d = '2027-07-20';
+  update dia set d = '2027-07-21';
 end $$;
 create function pg_temp.pago(p_k text, p_dia date, p_importe numeric) returns void language plpgsql as $$
 begin
   update dia set d = p_dia;
   insert into ids values (p_k, (public.registrar_egreso(p_k, jsonb_build_object('caja', 'BCO', 'concepto', 'LIMP', 'importe', p_importe, 'fondo', null, 'beneficiario', 'Empresa ' || p_k,
     'glosa', 'Limpieza', 'respaldo', 'Cheque ' || p_k), true) ->> 'operacion_id')::uuid);
-  update dia set d = '2027-07-20';
+  update dia set d = '2027-07-21';
 end $$;
 -- El banco: una fila del extracto, con el nombre de su número de operación.
 create function pg_temp.ext(p_k text, p_dia date, p_importe numeric, p_saldo numeric default null, p_caja text default 'bco') returns text language plpgsql as $$
@@ -89,7 +92,7 @@ select is(pg_temp.ext('1', '2027-06-01', 10000, 10000), 'ok', 'el banco abona el
 select is(pg_temp.ext('2', '2027-06-07', 4500, 14500), 'ok', 'y el segundo, dos días después');
 select is((pg_temp.e('2027-06-30') ->> 'saldo_libros')::numeric, 15000.00, 'los libros dicen 15.000');
 select is((pg_temp.e('2027-06-30') ->> 'saldo_banco')::numeric, 14500.00, 'el banco dice 14.500');
-select matches(pg_temp.err($$select public.cerrar_conciliacion_banco(pg_temp.v('bco'), '2027-06-30', 14500)$$), '^P0001: Faltan explicar 2 movimientos del banco', 'sin relacionar no se cierra');
+select matches(pg_temp.err($$select public.cerrar_conciliacion_banco(pg_temp.v('bco'), '2027-06-30', 14500)$$), '^P0001: Faltan explicar 4 movimientos', 'sin relacionar no se cierra: dos del banco y dos depósitos de hace más de una semana');
 select is(public.relacionar_banco_auto(pg_temp.v('bco'), '2027-06-30'), 2, 'relaciona solo los dos que coinciden');
 select is(public.relacionar_banco_auto(pg_temp.v('bco'), '2027-06-30'), 0, 'y repetirlo no hace nada');
 select results_eq($$select l ->> 'comprobante', (l ->> 'importe')::numeric, l ->> 'tipo' from jsonb_array_elements(pg_temp.e('2027-06-30') -> 'libros') l$$,
@@ -101,7 +104,7 @@ select is((public.conciliacion_banco_cerrada(pg_temp.v('c1')) ->> 'total_libros'
 select is((select sum(debe) from app.asiento_linea where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 65000.00, 'conciliar no crea ningún asiento');
 
 -- ============================================================ con la conciliación cerrada
-update dia set d = '2027-07-20';
+update dia set d = '2027-07-21';
 select matches(pg_temp.ext('3', '2027-06-30', 77), 'está cerrada hasta el 30/06/2027', 'no se carga el extracto de esas fechas');
 select matches(pg_temp.err($$select public.anular_extracto_mov(pg_temp.v('e-2'), 'error')$$), '^P0001: La conciliación de esta cuenta está cerrada', 'ni se anula');
 select matches(pg_temp.err($$select public.deshacer_relacion_banco((select id from app.banco_grupo order by created_at limit 1), 'error')$$), '^P0001: La conciliación de esta cuenta está cerrada', 'ni se deshace una relación');
@@ -135,10 +138,10 @@ select matches(pg_temp.err($$select public.relacionar_banco(pg_temp.v('bc2'), ar
 select pg_temp.dep('d7', '2027-07-08', 60);
 select public.anular_recibos(array[pg_temp.v('d7')], 'Depósito que no se hizo') is not null;
 select is(public.relacionar_banco_auto(pg_temp.v('bco'), '2027-07-20'), 1, 'el depósito anulado se cancela con su anulación');
-select pg_temp.dep('d8', '2027-07-09', 90), pg_temp.dep('d9', '2027-07-09', 90);
+select pg_temp.dep('da', '2027-07-09', 90), pg_temp.dep('db', '2027-07-09', 90);
 select is(pg_temp.ext('8', '2027-07-09', 90), 'ok', 'el banco abona uno de dos iguales');
 select is(public.relacionar_banco_auto(pg_temp.v('bco'), '2027-07-20'), 0, 'con dos candidatos no elige');
-select is(pg_temp.rel(array['e-8'], array['d8']), 'ok', 'lo elige la persona');
+select is(pg_temp.rel(array['e-8'], array['da']), 'ok', 'lo elige la persona');
 -- Un traspaso entre dos bancos se concilia una vez en cada cuenta.
 select pg_temp.dep('dd', '2027-07-10', 1000, 'BCO', 'BC2');
 select is(pg_temp.ext('9', '2027-07-10', -1000), 'ok', 'sale de un banco');
@@ -154,12 +157,12 @@ select is(pg_temp.err($$select public.clasificar_partida_banco(pg_temp.v('bco'),
 select is(pg_temp.err($$select public.clasificar_partida_banco(pg_temp.v('bco'), pg_temp.v('e-11'), null, 'comision')$$), 'ok', 'y se corrige');
 select is((select count(*)::int from app.banco_partida), 1, 'sobre la misma fila');
 select results_eq($$select b ->> 'tipo', b ->> 'nota' from jsonb_array_elements(pg_temp.e('2027-07-20') -> 'banco') b$$, $$values ('comision', null)$$, 'queda como comisión');
-select is(pg_temp.err($$select public.clasificar_partida_banco(pg_temp.v('bco'), null, pg_temp.v('d9'), 'error_libro', 'Se registró dos veces')$$), 'ok', 'y el depósito repetido, como error de los libros');
+select is(pg_temp.err($$select public.clasificar_partida_banco(pg_temp.v('bco'), null, pg_temp.v('db'), 'error_libro', 'Se registró dos veces')$$), 'ok', 'y el depósito repetido, como error de los libros');
 
 -- ============================================================ BAN-05: segundo cierre, reapertura y aviso
--- libros 15.000 + 500 - 80 + 180 - 1.000 = 14.600; banco 15.000 + 500 - 80 + 90 - 1.000 - 12 = 14.498
-select is((pg_temp.e('2027-07-20') ->> 'saldo_libros')::numeric, 14600.00, 'libros de julio');
-select is(pg_temp.err($$insert into ids select 'c2', public.cerrar_conciliacion_banco(pg_temp.v('bco'), '2027-07-20', 14498)$$), 'ok', 'julio se cierra: 14.498 + 90 = 14.600 - 12');
+-- libros 15.000 + 500 - 80 + 60 (anulado el 21) + 180 - 1.000 = 14.660; banco 15.000 + 500 - 80 + 90 - 1.000 - 12 = 14.498
+select is((pg_temp.e('2027-07-20') ->> 'saldo_libros')::numeric, 14660.00, 'libros de julio');
+select is(pg_temp.err($$insert into ids select 'c2', public.cerrar_conciliacion_banco(pg_temp.v('bco'), '2027-07-20', 14498)$$), 'ok', 'julio se cierra: 14.498 + 90 + 60 = 14.660 - 12');
 select matches(pg_temp.err($$select public.reabrir_conciliacion_banco(pg_temp.v('c2'), 'Error')$$), '^42501', 'Contabilidad no reabre');
 select pg_temp.como('ADM');
 select matches(pg_temp.err($$select public.reabrir_conciliacion_banco(pg_temp.v('c1'), 'Error')$$), '^P0001: Reabre primero la conciliación más reciente', 'solo se reabre la última');
@@ -174,13 +177,63 @@ insert into app.operacion (org_id, caja_id, sentido, serie, numero, total, moned
   select org_id, caja_destino_id, 'entrada', 'RC', 999, 5, moneda, '2027-07-19', creado_por, txid from app.operacion where id = pg_temp.v('d1');
 set local session_replication_role = origin;
 select is((pg_temp.e('2027-07-20') ->> 'libros_cambiaron')::boolean, true, 'una operación con fecha anterior al cierre se avisa');
-select is((public.conciliacion_banco_cerrada(pg_temp.v('c3')) ->> 'saldo_libros')::numeric, 14600.00, 'y la conciliación cerrada no cambia');
+select is((public.conciliacion_banco_cerrada(pg_temp.v('c3')) ->> 'saldo_libros')::numeric, 14660.00, 'y la conciliación cerrada no cambia');
 select is(jsonb_array_length(public.conciliacion_banco_cerrada(pg_temp.v('c3')) -> 'extracto'), 7, 'trae el extracto de su periodo');
+select matches(pg_temp.err($$select public.cerrar_conciliacion_banco(pg_temp.v('bc2'), '2027-07-21', 0)$$), '^P0001: Se concilia hasta un día ya terminado', 'el día en curso no se cierra');
 select matches(pg_temp.err($$select public.conciliacion_banco(pg_temp.v('bco'), '2027-08-01')$$), '^P0001: la fecha de corte no puede ser posterior a hoy', 'no hay conciliación a futuro');
 select matches(pg_temp.err($$select public.cerrar_conciliacion_banco(pg_temp.v('bc2'), '2027-07-20', 'NaN')$$), '^P0001: escribe el saldo', 'el saldo es un número');
 
 -- La reabierta conserva también el extracto que tenía.
 select is(jsonb_array_length(public.conciliacion_banco_cerrada(pg_temp.v('c2')) -> 'extracto'), 7, 'la versión reabierta guarda su extracto');
+
+-- ============================================================ lo que el automático no junta (cuenta tres)
+create function pg_temp.auto(p_corte date) returns int language sql as $$ select public.relacionar_banco_auto(pg_temp.v('bc3'), p_corte) $$;
+select pg_temp.dep('t111', '2027-06-10', 500, 'ING', 'BC3');
+select is(pg_temp.ext('222', '2027-06-12', 500, null, 'bc3'), 'ok', 'el banco abona lo mismo con otro número');
+select is(pg_temp.auto('2027-06-30'), 0, 'con boletas que se contradicen no los junta');
+select is(pg_temp.ext('00111', '2027-06-20', 500, null, 'bc3'), 'ok', 'llega el abono de esa boleta, diez días después');
+select is(pg_temp.auto('2027-06-30'), 1, 'y se juntan por el número, aunque venga con ceros');
+select pg_temp.dep('tx', '2027-06-27', 70, 'ING', 'BC3'), pg_temp.dep('ty', '2027-07-01', 70, 'ING', 'BC3');
+select is(pg_temp.ext('333', '2027-06-29', 70, null, 'bc3'), 'ok', 'un abono de 70 entre dos depósitos de 70');
+select is(pg_temp.auto('2027-06-30'), 0, 'el corte no esconde al otro candidato');
+select pg_temp.dep('tz', '2027-06-29', 45, 'ING', 'BC3');
+select public.anular_recibos(array[pg_temp.v('tz')], 'No se hizo') is not null;
+select is(pg_temp.ext('444', '2027-06-30', 45, null, 'bc3'), 'ok', 'un abono ajeno de 45');
+select is(pg_temp.auto('2027-06-30'), 1, 'el depósito anulado después se junta con su anulación');
+select is((select b ->> 'tipo' from jsonb_array_elements(pg_temp.e('2027-06-30', 'bc3') -> 'banco') b where b ->> 'numero' = '444'), null, 'y no con el abono, que queda por explicar');
+
+-- La referencia de una comisión registrada en «Movimientos del banco» es el número del banco: vale aunque hayan pasado diez días.
+update app.concepto set uso = 'banco_comision' where codigo = 'LIMP';
+select is(pg_temp.ext('8080', '2027-06-14', -7, null, 'bc3'), 'ok', 'el banco cobra una comisión');
+select isnt(public.registrar_movimiento_banco('com', '{"banco":"BC3","concepto":"LIMP","importe":7,"fecha":"2027-06-24","referencia":"Op. 8080","fondo":"F1"}') ->> 'operacion_id', null, 'se registra después');
+select is(pg_temp.auto('2027-06-30'), 1, 'y se juntan por el número');
+
+-- Anular en los libros algo ya relacionado: la anulación no es un depósito en tránsito.
+select public.anular_recibos(array[pg_temp.v('t111')], 'Duplicado') is not null;
+select results_eq($$select l ->> 'tipo', l ->> 'anula' is not null from jsonb_array_elements(pg_temp.e('2027-07-21', 'bc3') -> 'libros') l where (l ->> 'importe')::numeric = -500$$,
+  $$values (null::text, true)$$, 'queda por explicar y dice a quién anula');
+select is(jsonb_array_length(pg_temp.e('2027-06-15', 'bc3') -> 'grupos'), 0, 'las relaciones se listan hasta la fecha elegida');
+select is(jsonb_array_length(pg_temp.e('2027-06-20', 'bc3') -> 'grupos'), 1, 'y aparecen al llegar a la suya');
+select is(public.conciliacion_banco(pg_temp.v('bc3'), null) ->> 'corte', '2027-06-30', 'sin fecha, la del último movimiento del extracto');
+
+-- ============================================================ cuenta cuatro: saldo sugerido, mes sin movimientos y cambios que suman cero
+select pg_temp.dep('u1', '2027-06-28', 1000, 'ING', 'BC4'), pg_temp.dep('u2', '2027-06-28', 300, 'ING', 'BC4');
+select is((public.cargar_extracto(pg_temp.v('bc4'), 'al revés', '[{"fecha":"2027-06-28","descripcion":"Segundo","numero_operacion":"2","importe":300,"saldo":1300},
+  {"fecha":"2027-06-28","descripcion":"Primero","numero_operacion":"1","importe":1000,"saldo":1000}]', true, md5('bc4')) ->> 'aplicado')::boolean, true, 'un extracto con lo último primero');
+select is((pg_temp.e('2027-06-30', 'bc4') ->> 'saldo_banco')::numeric, 1300.00, 'sugiere el saldo final del día');
+select is(public.relacionar_banco_auto(pg_temp.v('bc4'), '2027-06-30'), 2, 'todo coincide');
+select is(pg_temp.err($$insert into ids select 'k1', public.cerrar_conciliacion_banco(pg_temp.v('bc4'), '2027-06-30', 1300)$$), 'ok', 'se cierra junio');
+select is(public.cargar_extracto(pg_temp.v('bc4'), 'tarde', '[{"fecha":"2027-06-29","descripcion":"Tarde","numero_operacion":"9","importe":5,"saldo":null}]', false, md5('bc4b')) -> 'errores' -> 0 ->> 'mensaje',
+  'la conciliación de esta cuenta está cerrada hasta el 30/06/2027: Administración puede reabrirla', 'revisar avisa lo mismo que guardar');
+select is(public.cargar_extracto(pg_temp.v('bc4'), 'otra vez', '[{"fecha":"2027-06-28","descripcion":"Primero","numero_operacion":"1","importe":1000,"saldo":1000}]', false, md5('bc4c')) ->> 'ya_estaban', '1', 'lo que ya estaba no molesta');
+select is(pg_temp.err($$insert into ids select 'k2', public.cerrar_conciliacion_banco(pg_temp.v('bc4'), '2027-07-10', 1300)$$), 'ok', 'un periodo sin movimientos del banco se cierra con el mismo saldo');
+select is(public.conciliacion_banco_cerrada(pg_temp.v('k2')) -> 'extracto', '[]'::jsonb, 'con el extracto vacío');
+select is((pg_temp.e('2027-07-21', 'bc4') ->> 'libros_cambiaron')::boolean, false, 'nada cambió');
+set local session_replication_role = replica;
+insert into app.operacion (org_id, caja_id, sentido, serie, numero, total, moneda, fecha, creado_por, txid, created_at)
+  select org_id, caja_destino_id, x.s, 'RC', x.n, 300, moneda, '2027-06-29', creado_por, txid, now() + interval '1 hour' from app.operacion, (values ('entrada', 997), ('salida', 998)) x (s, n) where id = pg_temp.v('u1');
+set local session_replication_role = origin;
+select is((pg_temp.e('2027-07-21', 'bc4') ->> 'libros_cambiaron')::boolean, true, 'dos movimientos que suman cero también se avisan');
 
 -- ============================================================ quién y qué
 select pg_temp.como('CON-B');

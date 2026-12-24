@@ -156,11 +156,30 @@ begin
   end if;
   execute replace(v_def, v_antes, '  perform pg_advisory_xact_lock(hashtextextended(''extracto:'' || m.caja_id::text, 0)) from app.extracto_mov m where m.org_id = v_org and m.id = p_id;
 ' || v_antes);
+  -- «Revisar» avisa lo mismo que rechazaría «Guardar»: una fila nueva dentro de lo ya conciliado. Lo que ya estaba cargado no molesta.
+  v_def := pg_get_functiondef('public.cargar_extracto(uuid, text, jsonb, boolean, text, boolean)'::regprocedure);
+  v_antes := '    if v_dup.id is not null then';
+  if (length(v_def) - length(replace(v_def, v_antes, ''))) / length(v_antes) <> 1 then
+    raise exception 'cargar_extracto cambió: revisar la migración de la conciliación bancaria';
+  end if;
+  execute replace(v_def, v_antes, '    if not coalesce(p_aplicar, false) and (v_f ->> ''fecha'')::date <= app.banco_cerrado_hasta(v_org, p_caja_id) then
+      v_errores := v_errores || jsonb_build_array(jsonb_build_object(''fila'', (v_f ->> ''fila'')::int,
+        ''mensaje'', format(''la conciliación de esta cuenta está cerrada hasta el %s: Administración puede reabrirla'', to_char(app.banco_cerrado_hasta(v_org, p_caja_id), ''DD/MM/YYYY''))));
+      continue;
+    end if;
+' || v_antes);
 end $$;
+
+-- El número de una boleta escrito de cualquier forma: «Boleta 00501» y «501» son la misma.
+create function app.banco_numero(p text) returns text language sql immutable set search_path = '' as $$
+  select nullif(ltrim(regexp_replace(p, '\D', '', 'g'), '0'), '')
+$$;
+revoke all on function app.banco_numero(text) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- estado a una fecha
 -- Lo que no tiene pareja hasta el corte. Una relación con una parte posterior al corte todavía no existía ese día: lo anterior sale como pendiente
--- y ya explicado («despues»). Con las partidas de los dos lados, saldo del extracto + libros sin banco = saldo de libros + banco sin libros.
+-- y ya explicado («despues»). De los libros, solo un movimiento de los últimos siete días se propone en tránsito: uno más viejo, o una anulación suelta,
+-- se explica igual que lo del banco. Con las partidas de los dos lados, saldo del extracto + libros sin banco = saldo de libros + banco sin libros.
 create function app.banco_estado(p_org uuid, p_caja uuid, p_corte date) returns jsonb language sql stable set search_path = '' as $$
   with it as materialized (
     select i.grupo_id, i.mov_id, i.operacion_id, coalesce(m.fecha, o.fecha) as fecha
@@ -174,31 +193,34 @@ create function app.banco_estado(p_org uuid, p_caja uuid, p_corte date) returns 
     from app.extracto_mov m left join it on it.mov_id = m.id left join g on g.grupo_id = it.grupo_id
     where m.org_id = p_org and m.caja_id = p_caja and m.anulada_por is null and m.fecha <= p_corte),
   lib as (
-    select x.operacion_id as id, x.fecha, x.delta, g.hasta
+    select x.operacion_id as id, x.fecha, x.delta, x.revierte_a, g.hasta
     from app.caja_movimiento x left join it on it.operacion_id = x.operacion_id left join g on g.grupo_id = it.grupo_id
     where x.org_id = p_org and x.caja_id = p_caja and x.fecha <= p_corte),
   pb as (
     select b.*, p.tipo, p.nota from ban b left join app.banco_partida p on p.org_id = p_org and p.mov_id = b.id
     where b.hasta is null or b.hasta > p_corte),
   pl as (
-    select l.*, o.serie, o.numero, o.created_at, p.tipo, p.nota, bo.boleta,
+    select l.*, o.serie, o.numero, o.created_at, p.tipo, p.nota, coalesce(bo.boleta, case when o.caja_destino_id is not null or o.idempotency_key like 'banco:%' then d.respaldo end) as boleta,
+           (select app.comprobante(r.serie, r.numero, r.fecha) from app.operacion r where r.org_id = p_org and r.id = l.revierte_a) as anula,
            coalesce((select a.glosa from app.asiento a where a.org_id = p_org and a.operacion_id = o.id order by a.numero limit 1),
                     (select k.nombre from app.operacion_linea z join app.concepto k on k.org_id = z.org_id and k.id = z.concepto_id where z.org_id = p_org and z.operacion_id = o.id and z.n = 1)) as glosa
     from lib l join app.operacion o on o.org_id = p_org and o.id = l.id
     left join app.banco_partida p on p.org_id = p_org and p.caja_id = p_caja and p.operacion_id = l.id
     left join app.deposito_boleta bo on bo.org_id = p_org and bo.operacion_id = l.id
+    left join app.operacion_detalle d on d.org_id = p_org and d.operacion_id = l.id
     where l.hasta is null or l.hasta > p_corte)
   select jsonb_build_object(
     'saldo_libros', (select coalesce(sum(l.delta), 0) from lib l),
-    'suma_extracto', (select coalesce(sum(b.importe), 0) from ban b),
-    -- El que imprime el banco en su último movimiento, si vino en el archivo.
-    'saldo_banco', (select b.saldo from ban b where b.saldo is not null order by b.fecha desc, b.created_at desc, b.fila desc limit 1),
+    'ultimo_extracto', (select max(b.fecha) from ban b),
+    -- El que imprime el banco al terminar el último día. Hay bancos que listan primero lo último: vale el saldo del que ningún otro movimiento parte.
+    'saldo_banco', (with u as (select b.id, b.importe, b.saldo from ban b where b.fecha = (select max(z.fecha) from ban z))
+      select min(u.saldo) from u where not exists (select 1 from u x where x.id <> u.id and x.saldo - x.importe = u.saldo) having count(*) = 1),
     'relacionados', (select count(*) from g where g.hasta <= p_corte),
     'total_banco', (select coalesce(sum(b.importe), 0) from pb b), 'total_libros', (select coalesce(sum(l.delta), 0) from pl l),
     'banco', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'fecha', b.fecha, 'descripcion', b.descripcion, 'numero', b.numero_operacion, 'importe', b.importe,
                 'tipo', case when b.hasta is not null then 'despues' else b.tipo end, 'nota', b.nota) order by b.fecha, b.created_at, b.fila), '[]') from pb b),
-    'libros', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'fecha', l.fecha, 'comprobante', app.comprobante(l.serie, l.numero, l.fecha), 'descripcion', l.glosa, 'boleta', l.boleta,
-                'importe', l.delta, 'tipo', case when l.hasta is not null then 'despues' else coalesce(l.tipo, 'transito') end, 'nota', l.nota) order by l.fecha, l.created_at), '[]') from pl l))
+    'libros', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'fecha', l.fecha, 'comprobante', app.comprobante(l.serie, l.numero, l.fecha), 'descripcion', l.glosa, 'boleta', l.boleta, 'anula', l.anula,
+                'importe', l.delta, 'tipo', case when l.hasta is not null then 'despues' else coalesce(l.tipo, case when l.revierte_a is null and l.fecha > p_corte - 7 then 'transito' end) end, 'nota', l.nota) order by l.fecha, l.created_at), '[]') from pl l))
 $$;
 revoke all on function app.banco_estado(uuid, uuid, date) from public, anon, authenticated;
 
@@ -262,7 +284,8 @@ begin
 end $$;
 
 -- Relaciona solo lo que no admite duda, en este orden: cada anulación con su original; la boleta anotada con el número del banco; y el mismo importe a
--- siete días o menos, si hay un único candidato de cada lado. Lo demás queda para la persona.
+-- siete días o menos, si las boletas no se contradicen; las dos últimas, si hay un único candidato de cada lado. Los candidatos se cuentan hasta siete días
+-- después del corte, para que el resultado no dependa de la fecha elegida; una anulación se junta con su original sea del día que sea. Lo demás queda para la persona, también todo lo anulado.
 create function public.relacionar_banco_auto(p_caja_id uuid, p_corte date) returns int
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -280,22 +303,25 @@ begin
   for v_paso in 1 .. 3 loop
     for r in
       with ban as materialized (
-        select m.id, m.fecha, m.importe, lower(btrim(m.numero_operacion)) as numero from app.extracto_mov m
-        where m.org_id = v_org and m.caja_id = p_caja_id and m.anulada_por is null and m.fecha <= p_corte
+        select m.id, m.fecha, m.importe, app.banco_numero(m.numero_operacion) as numero from app.extracto_mov m
+        where m.org_id = v_org and m.caja_id = p_caja_id and m.anulada_por is null and m.fecha <= p_corte + 7
           and not exists (select 1 from app.banco_grupo_item i where i.org_id = v_org and i.mov_id = m.id and i.vivo)),
       lib as materialized (
-        select x.operacion_id as id, x.fecha, x.delta, x.revierte_a, lower(btrim(b.boleta)) as boleta from app.caja_movimiento x
+        select x.operacion_id as id, x.fecha, x.delta, x.revierte_a, app.banco_numero(coalesce(b.boleta, case when o.caja_destino_id is not null or o.idempotency_key like 'banco:%' then d.respaldo end)) as boleta,
+               x.revierte_a is not null or exists (select 1 from app.operacion z where z.org_id = v_org and z.revierte_a = x.operacion_id) as anulada
+        from app.caja_movimiento x join app.operacion o on o.org_id = v_org and o.id = x.operacion_id
         left join app.deposito_boleta b on b.org_id = v_org and b.operacion_id = x.operacion_id
-        where x.org_id = v_org and x.caja_id = p_caja_id and x.fecha <= p_corte
+        left join app.operacion_detalle d on d.org_id = v_org and d.operacion_id = x.operacion_id
+        where x.org_id = v_org and x.caja_id = p_caja_id and (x.fecha <= p_corte + 7 or x.revierte_a is not null)
           and not exists (select 1 from app.banco_grupo_item i where i.org_id = v_org and i.caja_id = p_caja_id and i.operacion_id = x.operacion_id and i.vivo)),
       par as (
         select null::uuid as mov, a.id as op, o.id as op2, greatest(a.fecha, o.fecha) as fecha from lib a join lib o on o.id = a.revierte_a where v_paso = 1
         union all
-        select b.id, l.id, null, greatest(b.fecha, l.fecha) from ban b join lib l on l.delta = b.importe
-          and case v_paso when 2 then l.boleta = b.numero when 3 then abs(l.fecha - b.fecha) <= 7 else false end)
+        select b.id, l.id, null, greatest(b.fecha, l.fecha) from ban b join lib l on l.delta = b.importe and not l.anulada
+          and case v_paso when 2 then l.boleta = b.numero when 3 then abs(l.fecha - b.fecha) <= 7 and (l.boleta is null or b.numero is null or l.boleta = b.numero) else false end)
       select p.mov, p.op, p.op2 from (
         select par.*, count(*) over (partition by par.mov) as nm, count(*) over (partition by par.op) as no from par) p
-      where (p.mov is null or (p.nm = 1 and p.no = 1)) and p.fecha > v_cierre
+      where (p.mov is null or (p.nm = 1 and p.no = 1)) and p.fecha > v_cierre and (p.mov is null or p.fecha <= p_corte)
     loop
       perform app.banco_agrupar(v_org, p_caja_id, array_remove(array[r.mov], null), array_remove(array[r.op, r.op2], null), true, null);
       v_n := v_n + 1;
@@ -379,8 +405,8 @@ declare
 begin
   perform app.exigir_rol('ADM', 'CON');
   v_caja := app.banco_de(v_org, p_caja_id, true);
-  if p_corte is null or not isfinite(p_corte) or p_corte > app.hoy(v_org) then
-    raise exception 'la fecha de corte no puede ser posterior a hoy' using errcode = 'P0001';
+  if p_corte is null or not isfinite(p_corte) or p_corte >= app.hoy(v_org) then
+    raise exception 'Se concilia hasta un día ya terminado: elige una fecha anterior a hoy.' using errcode = 'P0001';
   end if;
   if p_saldo_banco is null or p_saldo_banco in ('NaN', 'Infinity', '-Infinity') or p_saldo_banco <> round(p_saldo_banco, 2) or abs(p_saldo_banco) >= 10000000000000000 then
     raise exception 'escribe el saldo que dice el extracto, con dos decimales como máximo' using errcode = 'P0001';
@@ -389,13 +415,14 @@ begin
   if p_corte <= v_ultimo then
     raise exception 'Esta cuenta ya está conciliada hasta el %.', to_char(v_ultimo, 'DD/MM/YYYY') using errcode = 'P0001', hint = 'recargar';
   end if;
-  if not exists (select 1 from app.extracto_mov m where m.org_id = v_org and m.caja_id = p_caja_id and m.anulada_por is null and m.fecha <= p_corte and m.fecha > coalesce(v_ultimo, date '0001-01-01')) then
+  -- Después del primer cierre, un mes sin movimientos del banco también se concilia: con el mismo saldo.
+  if v_ultimo is null and not exists (select 1 from app.extracto_mov m where m.org_id = v_org and m.caja_id = p_caja_id and m.anulada_por is null and m.fecha <= p_corte) then
     raise exception 'No hay movimientos del extracto hasta esa fecha: cárgalo primero.' using errcode = 'P0001';
   end if;
   v_e := app.banco_estado(v_org, p_caja_id, p_corte);
-  select count(*) into v_faltan from jsonb_array_elements(v_e -> 'banco') b where b ->> 'tipo' is null;
+  select count(*) into v_faltan from jsonb_array_elements((v_e -> 'banco') || (v_e -> 'libros')) b where b ->> 'tipo' is null;
   if v_faltan > 0 then
-    raise exception '% del banco: relaciona con los libros o di qué es.', case v_faltan when 1 then 'Falta explicar 1 movimiento' else 'Faltan explicar ' || v_faltan || ' movimientos' end using errcode = 'P0001';
+    raise exception '%: relaciona lo que coincide o di qué es.', case v_faltan when 1 then 'Falta explicar 1 movimiento' else 'Faltan explicar ' || v_faltan || ' movimientos' end using errcode = 'P0001';
   end if;
   v_dif := (p_saldo_banco + (v_e ->> 'total_libros')::numeric) - ((v_e ->> 'saldo_libros')::numeric + (v_e ->> 'total_banco')::numeric);
   if v_dif <> 0 then
@@ -406,7 +433,7 @@ begin
   values (v_org, p_caja_id, p_corte, coalesce((select max(c.version) from app.banco_cierre c where c.org_id = v_org and c.caja_id = p_caja_id and c.corte = p_corte), 0) + 1,
           (v_e ->> 'saldo_libros')::numeric, p_saldo_banco,
           v_e || jsonb_build_object('caja', jsonb_build_object('codigo', v_caja.codigo, 'nombre', v_caja.nombre, 'banco', v_caja.banco, 'moneda', v_caja.moneda), 'desde', v_ultimo + 1,
-            'extracto', (select jsonb_agg(jsonb_build_object('fecha', m.fecha, 'descripcion', m.descripcion, 'numero', m.numero_operacion, 'importe', m.importe, 'saldo', m.saldo) order by m.fecha, m.created_at, m.fila)
+            'extracto', (select coalesce(jsonb_agg(jsonb_build_object('fecha', m.fecha, 'descripcion', m.descripcion, 'numero', m.numero_operacion, 'importe', m.importe, 'saldo', m.saldo) order by m.fecha, m.created_at, m.fila), '[]')
                          from app.extracto_mov m where m.org_id = v_org and m.caja_id = p_caja_id and m.anulada_por is null and m.fecha <= p_corte and m.fecha > coalesce(v_ultimo, date '0001-01-01'))))
   returning id into v_id;
   return v_id;
@@ -438,7 +465,8 @@ begin
   update app.banco_cierre c set reabierto_por = auth.uid(), reabierto_motivo = v_motivo, reabierto_at = now() where c.org_id = v_org and c.id = p_cierre;
 end $$;
 
--- La pantalla: el estado al corte, lo ya relacionado y las conciliaciones cerradas. libros_cambiaron: desde el último cierre entró algo con fecha anterior.
+-- La pantalla: el estado al corte (sin fecha, el último día del extracto), lo ya relacionado y las conciliaciones cerradas.
+-- libros_cambiaron: desde el último cierre entró algo con fecha anterior, aunque sume cero. Se mira también la suma, por lo que estaba a medio guardar al cerrar.
 create function public.conciliacion_banco(p_caja_id uuid, p_corte date) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -448,14 +476,20 @@ declare
 begin
   perform app.exigir_rol('ADM', 'CON');
   v_caja := app.banco_de(v_org, p_caja_id, false);
-  if p_corte is null or not isfinite(p_corte) or p_corte > app.hoy(v_org) then
+  if p_corte is null then
+    select coalesce(max(m.fecha), app.hoy(v_org)) into p_corte from app.extracto_mov m where m.org_id = v_org and m.caja_id = p_caja_id and m.anulada_por is null;
+  end if;
+  if not isfinite(p_corte) or p_corte > app.hoy(v_org) then
     raise exception 'la fecha de corte no puede ser posterior a hoy' using errcode = 'P0001';
   end if;
   select * into v_ultimo from app.banco_cierre c where c.org_id = v_org and c.caja_id = p_caja_id and c.reabierto_at is null order by c.corte desc limit 1;
   return app.banco_estado(v_org, p_caja_id, p_corte) || jsonb_build_object(
     'caja', jsonb_build_object('id', v_caja.id, 'codigo', v_caja.codigo, 'nombre', v_caja.nombre, 'banco', v_caja.banco, 'moneda', v_caja.moneda),
     'corte', p_corte, 'cerrado_hasta', v_ultimo.corte,
-    'libros_cambiaron', v_ultimo.id is not null and v_ultimo.saldo_libros <> coalesce((select sum(x.delta) from app.caja_movimiento x where x.org_id = v_org and x.caja_id = p_caja_id and x.fecha <= v_ultimo.corte), 0),
+    'libros_cambiaron', v_ultimo.id is not null and exists (
+      select 1 from app.caja_movimiento x join app.operacion o on o.org_id = v_org and o.id = x.operacion_id
+      where x.org_id = v_org and x.caja_id = p_caja_id and x.fecha <= v_ultimo.corte
+      having coalesce(sum(x.delta), 0) <> v_ultimo.saldo_libros or coalesce(bool_or(o.created_at > v_ultimo.created_at), false)),
     'grupos', (select coalesce(jsonb_agg(z.j order by z.hasta desc, z.created_at desc), '[]') from (
         select x.hasta, g.created_at, jsonb_build_object('id', g.id, 'automatico', g.automatico, 'nota', g.nota, 'importe', x.importe, 'cerrado', coalesce(x.hasta <= v_ultimo.corte, false),
                  'banco', x.banco, 'libros', x.libros) as j
@@ -469,8 +503,8 @@ begin
           from app.banco_grupo_item i left join app.extracto_mov m on m.org_id = v_org and m.id = i.mov_id
           left join app.operacion o on o.org_id = v_org and o.id = i.operacion_id
           where i.org_id = v_org and i.grupo_id = g.id) x
-        where g.org_id = v_org and g.caja_id = p_caja_id and g.deshecho_at is null
-        order by x.hasta desc, g.created_at desc limit 50) z), -- shortcut: las 50 últimas; paginar si hace falta deshacer una más vieja
+        where g.org_id = v_org and g.caja_id = p_caja_id and g.deshecho_at is null and x.hasta <= p_corte
+        order by x.hasta desc, g.created_at desc limit 50) z), -- shortcut: 50; a las más viejas se llega con un corte anterior, paginar si un solo día pasa de 50
     'cierres', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'corte', c.corte, 'version', c.version, 'saldo_libros', c.saldo_libros, 'saldo_extracto', c.saldo_extracto,
                   'creado', c.created_at, 'por', (select u.email from auth.users u where u.id = c.creado_por), 'reabierto', c.reabierto_at, 'motivo', c.reabierto_motivo) order by c.corte desc, c.version desc), '[]')
                 from app.banco_cierre c where c.org_id = v_org and c.caja_id = p_caja_id));
