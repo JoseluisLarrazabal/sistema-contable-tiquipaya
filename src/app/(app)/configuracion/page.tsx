@@ -1,16 +1,16 @@
+import { escribe, LECTURA } from "@/lib/menu";
 import Link from "next/link";
 import { Suspense } from "react";
 import { exigirRol } from "@/lib/sesion";
 import { Icono } from "@/components/icono";
-import { estado } from "./datos";
+import { FormAccion } from "@/components/form-accion";
+import { guardarImpresionHoja } from "./acciones";
+import { estado, imprimeHoja } from "./datos";
 
 export const metadata = { title: "Configuración" };
 
 // Pantallas ya construidas; el resto de la lista se completa en las entregas siguientes.
 const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas", "/configuracion/plan", "/configuracion/usuarios", "/configuracion/conceptos", "/configuracion/traspasos", "/configuracion/deudas"]);
-
-// Solo ADM fija el número inicial de las series (lo exige la base) y administra usuarios: CON no entra a esas pantallas.
-const SOLO_ADM = new Set(["/configuracion/series", "/configuracion/usuarios"]);
 
 export default function Page() {
   return (
@@ -21,9 +21,11 @@ export default function Page() {
 }
 
 async function Lista() {
-  const { rol } = await exigirRol("CON", "ADM");
+  const { rol } = await exigirRol(...LECTURA);
+  const edita = escribe(rol);
+  const [hoja, lista] = await Promise.all([imprimeHoja(), estado()]);
   // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas.
-  const items = (await estado()).map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
+  const items = lista.map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
   const hechos = items.filter((i) => i.ok && !i.aviso).length;
   const completo = items.every((i) => i.ok);
   const avisos = items.filter((i) => i.ok && i.aviso);
@@ -36,7 +38,7 @@ async function Lista() {
           : avisos.length ? `Ya se puede cobrar, pero hay ${avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`} por revisar: ${avisos.map((a) => a.titulo).join("; ")}.`
           : "El sistema está listo para cobrar."}
       </p>
-      {completo && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
+      {completo && rol !== "FIS" && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
       <ol className="cfg-lista">
         {items.map((i) => (
           <li key={i.clave} className="cfg-item">
@@ -48,8 +50,9 @@ async function Lista() {
               <span className="hint">{i.detalle}</span>
             </div>
             {!CON_PANTALLA.has(i.ruta) ? <span className="hint">Próxima entrega</span>
-              : SOLO_ADM.has(i.ruta) && rol !== "ADM" && (!i.ok || i.ruta === "/configuracion/usuarios") ? <span className="hint">Lo configura administración</span>
-              : i.ok ? <Link href={i.ruta} className="cfg-rev">Revisar</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
+              : i.ruta === "/configuracion/usuarios" && rol !== "ADM" ? <span className="hint">Lo configura administración</span>
+              : i.ruta === "/configuracion/plan" && !edita ? <span className="hint">Lo configura contabilidad</span>
+              : i.ok || !edita ? <Link href={i.ruta} className="cfg-rev">{edita ? "Revisar" : "Ver"}</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
           </li>
         ))}
       </ol>
@@ -58,8 +61,19 @@ async function Lista() {
       <p><Link href="/configuracion/cambio" className="cfg-rev">Tipo de cambio: la tasa del día</Link></p>
       <p><Link href="/configuracion/cajas" className="cfg-rev">Cuentas de banco (en Cajas)</Link></p>
       <p><Link href="/configuracion/traspasos" className="cfg-rev">Traspasos y ahorro en dólares</Link></p>
+      <p><Link href="/configuracion/feriados" className="cfg-rev">Feriados: cuando el banco no atiende</Link></p>
       <h2 className="sec">Cuentas por cobrar y por pagar</h2>
       <p><Link href="/configuracion/deudas" className="cfg-rev">Cuentas de deudas y sus cobros y pagos</Link></p>
+      <h2 className="sec">Activos fijos</h2>
+      <p className="hint">La vida útil de cada categoría se define aquí: la confirma la contadora. Los terrenos no se deprecian.</p>
+      <p><Link href="/configuracion/activos" className="cfg-rev">Categorías y vida útil de los activos</Link></p>
+      <h2 className="sec">Impresión</h2>
+      <p className="hint">Al cobrar se imprime siempre el recibo. La hoja de ruta va aparte, sobre su formulario.</p>
+      {edita ? (
+        <FormAccion accion={guardarImpresionHoja} boton="Guardar impresión" secundario>
+          <div className="field cfg-confirma"><label><input key={String(hoja)} type="checkbox" name="hoja" value="si" defaultChecked={hoja} /> Imprimir la hoja de ruta</label></div>
+        </FormAccion>
+      ) : <p>La hoja de ruta {hoja ? "se imprime" : "no se imprime"}.</p>}
       <h2 className="sec">Consulta</h2>
       <p><Link href="/configuracion/bitacora">Bitácora: quién cambió qué, cuándo y por qué</Link></p>
     </section>

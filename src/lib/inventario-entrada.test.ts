@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { COMPRA_VACIA, INICIAL_VACIA, leerCantidades, validarCompra, validarInicial, validarVenta, VENTA_VACIA } from "./inventario-entrada.ts";
+
+const P = "11111111-1111-4111-8111-111111111111";
+const V = "22222222-2222-4222-8222-222222222222";
+const venta = (x: Partial<typeof VENTA_VACIA>) => validarVenta({ ...VENTA_VACIA, lineas: '{"PANT":"2"}', total: "5000", ...x });
+const falla = (r: ReturnType<typeof validarVenta>) => (r.ok ? "" : r.campo);
+
+test("venta: cantidades, total en Bs y comprador opcional", () => {
+  assert.deepEqual(venta({}), { ok: true, datos: { lineas: [{ articulo: "PANT", cantidad: 2 }], total: 50 } });
+  assert.deepEqual(venta({ lineas: '{"PANT":"2","LETR":"","GORRA":"0"}', total: "1005" }), { ok: true, datos: { lineas: [{ articulo: "PANT", cantidad: 2 }], total: 10.05 } });
+  assert.deepEqual(venta({ persona: P }), { ok: true, datos: { lineas: [{ articulo: "PANT", cantidad: 2 }], total: 50, persona_id: P } });
+  assert.deepEqual(venta({ persona: P, vehiculo: V }), { ok: true, datos: { lineas: [{ articulo: "PANT", cantidad: 2 }], total: 50, vehiculo_id: V } });
+});
+
+test("venta: rechaza lo incompleto", () => {
+  for (const lineas of ["{}", '{"PANT":"0"}', '{"PANT":"1,5"}', '{"PANT":"-1"}', "no es json"]) assert.equal(falla(venta({ lineas })), "lineas", lineas);
+  assert.equal(falla(venta({ total: "" })), "lineas");
+  assert.equal(falla(venta({ persona: "x" })), "persona");
+  assert.deepEqual(leerCantidades("[1]"), {});
+});
+
+const lineas = JSON.stringify([{ articulo: "PANT", cantidad: "10", importe: "200,50" }, { articulo: "", cantidad: "", importe: "" }]);
+const compra = (x: Partial<typeof COMPRA_VACIA>) => validarCompra({ ...COMPRA_VACIA, lineas, ...x });
+
+test("compra al contado: ignora la línea en blanco y no manda datos del crédito", () => {
+  assert.deepEqual(compra({ cuenta: "21", vencimiento: "2027-02-01", respaldo: " F-1 " }),
+    { ok: true, datos: { forma: "contado", lineas: [{ articulo: "PANT", cantidad: 10, importe: 200.5 }], respaldo: "F-1" } });
+});
+
+test("compra al crédito: pide proveedor y cuenta", () => {
+  assert.equal(falla(compra({ forma: "credito" })), "persona");
+  assert.equal(falla(compra({ forma: "credito", persona: P })), "cuenta");
+  assert.deepEqual(compra({ forma: "credito", persona: P, cuenta: "21", vencimiento: "2027-02-01" }),
+    { ok: true, datos: { forma: "credito", lineas: [{ articulo: "PANT", cantidad: 10, importe: 200.5 }], persona_id: P, cuenta: "21", vencimiento: "2027-02-01" } });
+});
+
+test("compra: líneas incompletas o repetidas", () => {
+  const l = (x: object[]) => falla(compra({ lineas: JSON.stringify(x) }));
+  assert.equal(l([]), "lineas");
+  assert.equal(l([{ articulo: "", cantidad: "1", importe: "1" }]), "lineas");
+  assert.equal(l([{ articulo: "A", cantidad: "0", importe: "1" }]), "lineas");
+  assert.equal(l([{ articulo: "A", cantidad: "1", importe: "0" }]), "lineas");
+  assert.equal(l([{ articulo: "A", cantidad: "1", importe: "1" }, { articulo: "A", cantidad: "1", importe: "1" }]), "lineas");
+  assert.equal(falla(compra({ forma: "" })), "forma");
+});
+
+test("existencia inicial", () => {
+  const e = { articulo: "PANT", cantidad: "3", valor: "10", cuenta: "31", fondo: "" };
+  assert.deepEqual(validarInicial(e), { ok: true, datos: { articulo: "PANT", cantidad: 3, valor: 10, cuenta: "31" } });
+  assert.equal(falla(validarInicial(INICIAL_VACIA)), "articulo");
+  assert.equal(falla(validarInicial({ ...e, cantidad: "x" })), "cantidad");
+  assert.equal(falla(validarInicial({ ...e, valor: "" })), "valor");
+  assert.equal(falla(validarInicial({ ...e, cuenta: "" })), "cuenta");
+});

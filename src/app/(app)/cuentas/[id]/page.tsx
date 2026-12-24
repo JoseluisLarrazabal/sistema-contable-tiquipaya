@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { UUID } from "@/lib/socios-entrada";
 import { crearCliente } from "@/lib/supabase/server";
@@ -18,13 +19,13 @@ export default function Page({ params }: PageProps<"/cuentas/[id]">) {
 }
 
 async function Pantalla({ params }: { params: PageProps<"/cuentas/[id]">["params"] }) {
-  const ctx = await exigirRol("CON", "ADM");
+  const ctx = await exigirRol(...LECTURA);
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   // Si la lectura falla la pantalla se monta igual y relee sola: así no se pierde la clave de un cobro pendiente.
   let lectura: LecturaFicha | null | "fallo" = "fallo";
   try {
-    lectura = await leerFicha(await crearCliente(), id);
+    lectura = await leerFicha(await crearCliente(), id, ctx.rol);
   } catch (e) {
     console.error("cuentas/ficha:", e);
   }

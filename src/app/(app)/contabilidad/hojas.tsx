@@ -7,7 +7,7 @@ import { avisosDescuadre, contrarioMayor, lineasFiltro, LIBROS, notaNiveles, rut
 import { dinero } from "@/lib/reportes";
 import { contabilizarDesdeLibro } from "./acciones";
 
-export type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string };
+export type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string; contabiliza: boolean };
 
 const tasa = (n: number) => String(Number(n.toFixed(6))).replace(".", ",");
 // Cero real solo en los totales; en las filas, vacío (como en los reportes).
@@ -33,8 +33,8 @@ const Vacio = ({ c, que }: { c: Cab; que: string }) => <p className="rep-vacio">
 
 // Avisos que van en la hoja y salen impresos: el libro incompleto (operaciones sin asiento) y un Debe distinto del Haber.
 // El botón para contabilizarlas es de pantalla (.rep-ui no se imprime).
-export function Avisos({ p, hasta, avisos }: { p: Pendientes; hasta: string; avisos: Aviso[] }) {
-  const t = textoPendientes(p, hasta, formatearFecha);
+export function Avisos({ p, avisos, c }: { p: Pendientes; avisos: Aviso[]; c: Cab }) {
+  const t = textoPendientes(p, c.hasta, formatearFecha);
   const an = textoAnuladas(p.anuladas);
   return (
     <>
@@ -54,7 +54,7 @@ export function Avisos({ p, hasta, avisos }: { p: Pendientes; hasta: string; avi
                 {p.motivos.map((m) => <li key={m.motivo}>{m.cantidad} {m.cantidad === 1 ? "operación" : "operaciones"}: {m.motivo}</li>)}
               </ul>
             )}
-            <div className="rep-ui"><FormAccion accion={contabilizarDesdeLibro} boton="Contabilizar todas las pendientes" aviso /></div>
+            {c.contabiliza && <div className="rep-ui"><FormAccion accion={contabilizarDesdeLibro} boton="Contabilizar todas las pendientes" aviso /></div>}
           </div>
         </div>
       )}
@@ -75,7 +75,7 @@ export function HojaDiario({ d, c }: { d: Diario; c: Cab }) {
   return (
     <article className="rep-hoja rep-h lib-hoja" role="region" tabIndex={0} aria-label={LIBROS.diario.titulo}>
       <Cabecera clave="diario" c={c} lineas={lineasFiltro("diario", d)} />
-      <Avisos p={d.pendientes} hasta={c.hasta} avisos={avisosDescuadre("diario", d, !!d.fondo)} />
+      <Avisos p={d.pendientes} c={c} avisos={avisosDescuadre("diario", d, !!d.fondo)} />
       {d.asientos.length === 0 ? <Vacio c={c} que="asientos" /> : (
         <table className="rep-tbl lib-diario">
           <caption className="sr">Asientos del periodo, cada uno con sus líneas</caption>
@@ -132,7 +132,7 @@ export function HojaMayor({ d, c }: { d: Mayor; c: Cab }) {
           <dd className="num">Bs <Saldo n={d.saldo_anterior} /></dd>
         </dl>
       </Cabecera>
-      <Avisos p={d.pendientes} hasta={c.hasta} avisos={[]} />
+      <Avisos p={d.pendientes} c={c} avisos={[]} />
       <table className="rep-tbl lib-mayor">
         <caption className="sr">Movimientos de la cuenta {k.codigo} {k.nombre} con saldo corrido</caption>
         <thead>
@@ -175,7 +175,7 @@ export function HojaSumas({ d, c }: { d: Sumas; c: Cab }) {
   return (
     <article className="rep-hoja rep-h lib-hoja" role="region" tabIndex={0} aria-label={LIBROS.sumas.titulo}>
       <Cabecera clave="sumas" c={c} lineas={lineasFiltro("sumas", d)} />
-      <Avisos p={d.pendientes} hasta={c.hasta} avisos={avisosDescuadre("sumas", d, !!d.fondo)} />
+      <Avisos p={d.pendientes} c={c} avisos={avisosDescuadre("sumas", d, !!d.fondo)} />
       {d.cuentas.length === 0 ? <Vacio c={c} que="saldos ni movimientos" /> : (
         <table className="rep-tbl lib-sumas">
           <caption className="sr">Saldo anterior, sumas del periodo y saldo final de cada cuenta</caption>

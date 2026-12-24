@@ -49,10 +49,8 @@ Revisión del 20-dic-2026. Las fechas y prioridades son las de Linear.
 
 ## Entregables DEMO-01
 
-- [`demo/README.md`](demo/README.md): comandos y estado; el cargador oficial es `pnpm db:demo`.
-- [`demo/escenarios.md`](demo/escenarios.md): escenario documentado por funcionalidad con resultado esperado.
-- [`demo/cargar-demo.sh`](demo/cargar-demo.sh): versión de escenarios de QA-03; deja la base local con datos ficticios.
-- [`demo/limpiar-demo.sh`](demo/limpiar-demo.sh): segundo comando deja la base local vacía otra vez.
+- [`demo/README.md`](demo/README.md): datos de práctica, usuarios y vehículos; se cargan con `pnpm db:demo`.
+- [`demo/escenarios.md`](demo/escenarios.md): escenario y resultado esperado por funcionalidad (los datos de las secciones 1 a 5 son del cargador retirado).
 - [`qa/QA-03-dia-esperado.csv`](qa/QA-03-dia-esperado.csv): cálculo a mano del día ficticio y casos de las entregas 01 y 02.
 - [`qa/QA-03-conciliacion.csv`](qa/QA-03-conciliacion.csv): totales esperados por caja y estado de conciliación.
 - [`decisiones/DEC-03-tarifario.csv`](decisiones/DEC-03-tarifario.csv): estructura de conceptos y precios ficticios (sin datos reales).

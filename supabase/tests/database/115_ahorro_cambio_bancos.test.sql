@@ -143,7 +143,7 @@ set local role authenticated;
 select pg_temp.con();
 
 -- ============================================================ configuración que falta
-select matches(pg_temp.err($$select pg_temp.tr('t0', pg_temp.d('CAJ', 'AHO', 10))$$), '^P0001: La caja de ahorro no se traspasa', 'sin concepto de traspaso: primero lo de la caja de ahorro');
+select matches(pg_temp.err($$select pg_temp.tr('t0', pg_temp.d('CAJ', 'AHO', 10))$$), '^P0001: El ahorro es dinero de los socios', 'sin concepto de traspaso: primero lo de la caja de ahorro');
 select matches(pg_temp.err($$select pg_temp.ah('a0', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 10, 'moneda', 'BOB'))$$),
   '^P0001: Falta configurar el concepto de ahorro', 'sin concepto de ahorro: rechaza con un mensaje que dice qué falta');
 
@@ -168,7 +168,7 @@ select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BN1', 'x', '
 select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BN9', 'x', 'Banco', '', 'BOB', '131')$$), '^P0001: Cuenta de banco inválida', 'sin número de cuenta: rechaza');
 select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BN9', 'x', 'Banco', '9', 'BOB', '132')$$), '^P0001: Ya existe una caja', 'dos cuentas de banco sobre la misma cuenta contable: rechaza');
 select matches(pg_temp.err($$select public.guardar_caja('BN8', 'x', 'banco', 'BOB', '131')$$), '^P0001: caja inválida', 'guardar_caja no crea bancos');
-select matches(pg_temp.err($$select public.guardar_caja('CAJ2', 'Otra caja Bs', 'ingresos', 'BOB', '16')$$), '^P0001: ya existe una caja', 'las cajas de efectivo siguen únicas por tipo y moneda');
+select matches(pg_temp.err($$select public.guardar_caja('CAJ2', 'Otra caja Bs', 'ingresos', 'BOB', '12')$$), '^P0001: ya existe una caja', 'dos cajas no comparten cuenta contable');
 select pg_temp.aux();
 select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BN9', 'x', 'x', 'x', 'BOB', '131')$$), '^42501: ', 'AUX no da de alta bancos');
 select pg_temp.con();
@@ -251,9 +251,9 @@ select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('CAJ', 'BN1', 10,
 select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('CAJ', 'NOEXISTE', 10))$$), '^P0002: Caja NOEXISTE no encontrada', 'caja inexistente');
 select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('CAJ', 'BN1', 10, p_extra => '{"x":1}'))$$), '^P0001: El formulario envió un dato que no se reconoce \(x\)', 'clave desconocida en los datos, en castellano llano');
 -- La caja de ahorro no se traspasa, en ningún sentido ni con un banco.
-select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('CAJ', 'AHO', 10))$$), '^P0001: La caja de ahorro no se traspasa', 'efectivo hacia la caja de ahorro: rechaza');
-select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('AHO', 'CAJ', 10))$$), '^P0001: La caja de ahorro no se traspasa', 'caja de ahorro hacia efectivo: rechaza');
-select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('AHU', 'BU1', 10, 10))$$), '^P0001: La caja de ahorro no se traspasa', 'los dólares en custodia no van al banco');
+select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('CAJ', 'AHO', 10))$$), '^P0001: El ahorro es dinero de los socios', 'efectivo hacia la caja de ahorro: rechaza');
+select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('AHO', 'CAJ', 10))$$), '^P0001: El ahorro es dinero de los socios', 'caja de ahorro hacia efectivo: rechaza');
+select matches(pg_temp.err($$select pg_temp.tr('t4', pg_temp.d('AHU', 'BU1', 10, 10))$$), '^P0001: El ahorro es dinero de los socios', 'los dólares en custodia no van al banco');
 select is(pg_temp.n_ops(), 7, 'los rechazos no registraron nada (fondeos 4 + 3 traspasos)');
 -- Idempotencia.
 select is((pg_temp.tr('t1', pg_temp.d('CAJ', 'BN1', 500, p_ref => 'Boleta 5551')) ->> 'numero')::int, 1, 'la misma clave con los mismos datos devuelve el mismo traspaso');
@@ -270,7 +270,7 @@ select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":
 select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"pago-banco","sentido":"salida","caja":"BN1","lineas":[{"concepto":"LIBRE","importe":5}]}')$$),
   '^P0001: Una cuenta de banco solo se mueve con traspasos', 'ni un pago directo desde el banco');
 select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"banco-aho","sentido":"salida","caja":"BN1","caja_destino":"AHO","importe_destino":5,"lineas":[{"concepto":"LIBRE","importe":5}]}')$$),
-  '^P0001: La caja de ahorro no se traspasa', 'ni un traspaso banco-ahorro por el motor');
+  '^P0001: El ahorro es dinero de los socios', 'ni un traspaso banco-ahorro por el motor');
 set local role authenticated;
 select pg_temp.con();
 select matches(pg_temp.err(format($$select public.registrar_conteo('arq-banco', %L, '{"100": 1}')$$, pg_temp.caja('BN1'))), '^P0001: Una cuenta de banco no se arquea', 'un banco no se arquea');
@@ -389,9 +389,9 @@ select is((select saldo from public.ahorro_de_persona(pg_temp.v('juan')) where m
 
 -- ============================================================ permisos y aislamiento del ahorro
 select pg_temp.aux();
-select matches(pg_temp.err($$select public.registrar_ahorro('x1', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 5, 'moneda', 'BOB'))$$), '^42501: ', 'AUX no registra ahorros (DEC-03)');
-select matches(pg_temp.err($$select public.ahorro_de_persona(pg_temp.v('juan'))$$), '^42501: ', 'ni consulta lo ahorrado');
-select matches(pg_temp.err($$select public.ahorro_por_clave('h1')$$), '^42501: ', 'ni por clave');
+select matches(pg_temp.err($$select public.registrar_ahorro('x1', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 0, 'moneda', 'BOB'))$$), '^P0001: ', 'AUX registra ahorros (ROL-05): pasa el permiso y solo lo frena el importe');
+select lives_ok($$select * from public.ahorro_de_persona(pg_temp.v('juan'))$$, 'y consulta lo ahorrado');
+select is(public.ahorro_por_clave('h1'), null, 'pero por clave no ve lo que registró otro');
 select is((select count(*)::int from public.v_ahorros), 0, 'v_ahorros: AUX no ve nada');
 select pg_temp.admb();
 select is((select count(*)::int from public.v_ahorros), 0, 'otra organización no ve los ahorros');

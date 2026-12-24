@@ -34,8 +34,10 @@ test("envío: cada modo valida lo suyo", () => {
   const l = ["2026-12-14"];
   assert.ok(envioCobroValido({ modo: "hoja", lunes: l, ahorro: null, total: 90 }));
   assert.ok(envioCobroValido({ modo: "frecuencia_semanal", lunes: l, total: 54 }));
-  assert.ok(!envioCobroValido({ modo: "frecuencia_anual", gestion: 2026, total: 1200 })); // ya no existe
+  assert.ok(!envioCobroValido({ modo: "frecuencia_volqueta", gestion: 2026, total: 1200 } as never)); // ya no existe
   assert.ok(envioCobroValido({ modo: "nivelacion", gestion: 2025, total: 720 }));
+  assert.ok(envioCobroValido({ modo: "frecuencia_anual", gestion: 2025, total: 600 }));
+  assert.ok(!envioCobroValido({ modo: "frecuencia_anual", gestion: 2025.5, total: 600 }));
   assert.ok(!envioCobroValido({ modo: "frecuencia_semanal", lunes: [], total: 54 }));
   assert.ok(!envioCobroValido({ modo: "nivelacion", gestion: 1999, total: 720 }));
   assert.ok(!envioCobroValido({ modo: "nivelacion", gestion: 2025.5, total: 720 }));
@@ -53,4 +55,5 @@ test("llamada: la función de la base y los argumentos de cada modo", () => {
   assert.equal(llamadaDeCobro(k, v, { modo: "frecuencia_semanal", lunes: ["2026-12-14"], total: 54 })[0], "cobrar_frecuencias");
   assert.deepEqual(llamadaDeCobro(k, v, { modo: "nivelacion", gestion: 2025, total: 720, cantidad: 8, unidad: "semanas" })[1], { p_clave: k, p_vehiculo: v, p_total_esperado: 720, p_gestion: 2025 });
   assert.equal(llamadaDeCobro(k, v, { modo: "nivelacion", gestion: 2025, total: 720 })[0], "nivelar_hojas");
+  assert.deepEqual(llamadaDeCobro(k, v, { modo: "frecuencia_anual", gestion: 2025, total: 600 }), ["cobrar_frecuencia_anual", { p_clave: k, p_vehiculo: v, p_total_esperado: 600, p_gestion: 2025 }]);
 });

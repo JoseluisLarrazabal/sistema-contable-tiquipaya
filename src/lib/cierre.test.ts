@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoPosterior, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+import { avisoPosterior, avisoSinContar, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -45,12 +45,23 @@ test("«Regularizado» no se dice mientras la caja siga en la lista de diferenci
   assert.equal(tarjetaAjustada(caja({}), []), null);
 });
 
-test("«el pase lleva fecha del lunes» solo si el cierre fue antes de hoy", () => {
+test("la fecha del pase se anuncia solo si el cierre fue antes de hoy", () => {
   const cierre = (fecha: string, pase: string) => ({ fecha, hora: "", usuario: null,
     pases: [{ caja: "Caja", banco: "Banco", moneda: "BOB" as const, importe: "1.00", recibo: "TR 000001", fecha: pase, anulado: false }] });
-  // Cerrado hoy: el pase es de mañana, y no es «del lunes».
+  // Cerrado hoy: el pase es de mañana y no se anuncia.
   assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: cierre("2026-12-22", "2026-12-23") }), /hoy ya está cerrado/);
   // Cerrado el sábado, visto el domingo.
-  assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-20", ultimo_cierre: cierre("2026-12-19", "2026-12-21") }), /fecha del lunes/);
+  assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-20", ultimo_cierre: cierre("2026-12-19", "2026-12-21") }), /lleva fecha 21\/12\/2026/);
+  // Carnaval 2027: cerrado el viernes 5 de febrero, el pase es del miércoles 10, no del lunes.
+  for (const hoy of ["2027-02-06", "2027-02-09"])
+    assert.match(sinDiaPorPrecerrar({ hoy, ultimo_cierre: cierre("2027-02-05", "2027-02-10") }), /lleva fecha 10\/02\/2027, y lo de hoy entra en el cierre de ese día/);
   assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: null }), /hoy ya está cerrado/);
+});
+
+test("una caja que no frena el cierre y quedó sin contar con dinero lo dice; contada o en cero, no", () => {
+  const ahorro = { requerida: false, sirve: false, cerrado: false, saldo: "25.00" };
+  assert.equal(avisoSinContar(caja(ahorro)), "Sin contar: Bs 25,00. No frena el cierre");
+  assert.equal(avisoSinContar(caja({ ...ahorro, sirve: true })), null); // hay un conteo válido
+  assert.equal(avisoSinContar(caja({ ...ahorro, saldo: "0.00" })), null);
+  assert.equal(avisoSinContar(caja({ ...ahorro, requerida: true })), null); // esa sí frena: «Falta contar»
 });

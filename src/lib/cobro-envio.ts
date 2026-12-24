@@ -50,6 +50,7 @@ export function lineasDeEnvio(e: EnvioCobro, semanas: Semana[]): { t: string; v:
       const s = semanas.find((x) => x.lunes === e.lunes[0]);
       return [{ t: s ? `Frecuencia semana ${s.semana}${s.gestion !== base ? ` de ${s.gestion}` : ""}` : `Frecuencia del ${e.lunes[0]}`, v: aCentavos(e.total) }];
     }
+    case "frecuencia_anual": return [{ t: `Frecuencia anual ${e.gestion}`, v: aCentavos(e.total) }];
     case "nivelacion": return [{ t: `Nivelación ${e.gestion}${e.cantidad ? ` · ${cuantas(e.cantidad, e.unidad ?? "hojas")}` : ""}`, v: aCentavos(e.total) }];
   }
 }
