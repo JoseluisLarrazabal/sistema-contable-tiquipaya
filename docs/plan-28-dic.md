@@ -43,7 +43,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | COM-01 | Tickets de 80 mm: falta el modelo de impresora | Anett |
 | QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
 | CFG-02 | **Hecha, sin unir.** A qué fondo va cada concepto, en una pantalla y con fecha ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md)) | Equipo técnico |
-| FON-01 | Traspasos entre fondos. Falta que la contadora diga qué cuentas lleva el asiento | Equipo técnico |
+| FON-01 | **Hecha, sin unir.** Traspasos entre fondos: un asiento manual con el fondo del que sale en el Debe y el fondo al que va en el Haber, y una constancia en carta que firman el responsable de caja y el delegado. No mueve caja ni banco. Antes del primero, la contadora elige las dos cuentas (SIS-166). Límite: el informe a las bases muestra lo cobrado y lo pagado, así que un traspaso no aparece ahí | Equipo técnico |
 
 ### 3. Los cinco estados financieros y el cierre
 
