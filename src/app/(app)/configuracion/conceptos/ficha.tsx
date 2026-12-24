@@ -100,7 +100,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
 async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: string; vigentes: { codigo: string; nombre: string }[] }) {
   const edita = escribe(rol);
   const [precios, lineas, cuentas] = await Promise.all([tarifas(c.codigo), reglas(c.codigo), cuentasImputables()]);
-  const versiones = agruparReglas(lineas);
+  const versiones = agruparReglas(lineas).filter((r) => c.naturaleza !== "ahorro" || r.sentido === "entrada"); // la de devolver el ahorro es la misma cuenta, invertida
   const regla = reglaVigente(versiones, c.naturaleza);
   const rep = regla ? repartoDe(regla) : null;
   const fondosOp = vigentes.map((f) => ({ codigo: f.codigo, nombre: f.nombre }));

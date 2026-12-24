@@ -301,6 +301,7 @@ Decisión del CTO: el sistema se entrega en 0 km, vacío; todo se prueba con dat
 | CTB-01 (SIS-7), CTB-07 (SIS-132) | sin cambio de estado | Importación probada con archivo ficticio; cambio de versión del plan sin plan v0 |
 | DEC-01 (SIS-125), DEC-02 (SIS-126), DEC-03 (SIS-117), DEC-17 (SIS-127) | sin cambio de estado | Piden solo reglas y formatos |
 | KAR-02 (SIS-54), KAR-03 (SIS-58) | Backlog | Sin dependencia de MIG-03; prueba con datos ficticios |
-| AHO-03 (SIS-68), BAN-02 (SIS-75) | Backlog | Prueba con datos ficticios |
+| AHO-03 (SIS-68) | Done | Construida el 23-dic; migración `20270126100000` / prueba 154 |
+| BAN-02 (SIS-75) | Backlog | Prueba con datos ficticios |
 | IMP-01 (SIS-57), IMP-02 (SIS-111), CAP-01 (SIS-47), COM-01 (SIS-23), DEMO-01 (SIS-134), CFG-01 (SIS-135) | sin cambio de estado | Datos ficticios; DEMO-01 es el lugar central |
 

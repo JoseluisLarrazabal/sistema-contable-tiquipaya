@@ -24,7 +24,7 @@ export type ReciboImpreso = {
   total: number;
   // Solo en ventas de material: un recibo con uno o más artículos (concepto_*, cantidad y precio de arriba son los de la primera línea).
   lineas?: { concepto_codigo: string; concepto_nombre: string; cantidad: number; precio: number; importe: number }[];
-  // Solo en EG (comprobante de egreso): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
+  // Solo en el comprobante de egreso (EG y la devolución de ahorro, AH con beneficiario): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
   pagador?: string;
   caja_nombre?: string;
   beneficiario?: string;
@@ -112,9 +112,11 @@ export function parsearAjuste(raw: string | null | undefined): Ajuste {
   }
 }
 
-// Qué formato lleva cada recibo: la serie decide. HR y AH copian formularios preimpresos; EG es el comprobante de egreso; todo lo demás es recibo de ingreso.
+// Qué formato lleva cada recibo. HR y AH copian formularios preimpresos; EG es el comprobante de egreso, y lo usa también la devolución de ahorro
+// (serie AH con beneficiario); todo lo demás es recibo de ingreso.
 export type Formato = "hr" | "ah" | "eg" | "ing";
-export const formatoDe = (serie: string): Formato => (serie === "HR" ? "hr" : serie === "AH" ? "ah" : serie === "EG" ? "eg" : "ing");
+export const formatoDe = (r: Pick<ReciboImpreso, "serie" | "beneficiario">): Formato =>
+  r.serie === "HR" ? "hr" : r.serie === "EG" || r.beneficiario ? "eg" : r.serie === "AH" ? "ah" : "ing";
 
 // Línea del periodo que cubre el recibo de ingreso (gestión o semana), o null si no tiene.
 export const periodoDe = (r: Pick<ReciboImpreso, "semana" | "gestion">) =>

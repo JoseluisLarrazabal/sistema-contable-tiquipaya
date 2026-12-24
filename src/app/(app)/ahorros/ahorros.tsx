@@ -390,10 +390,10 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
                       : delSocio.movimientos.map((m) => (
                         <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                           <td className="num">{formatearFecha(m.fecha)}</td>
-                          <td className="num">{m.serie} {numero(m.numero)}{m.anulado && <span className="tag-void">Anulado</span>}</td>
+                          <td className="num">{m.serie} {numero(m.numero)}{m.anulado && <span className="tag-void">Anulado</span>}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}</td>
                           <td className="num">{monto(m.importe, m.moneda)}</td>
-                          {/* Solo el recibo AH: el ahorro pagado junto con hojas sale en el recibo de la hoja. */}
-                          <td>{m.serie === "AH" && sePuedeImprimir(m.moneda) && reimprimir(m)}</td>
+                          {/* Solo el recibo AH: el ahorro pagado junto con hojas sale en el recibo de la hoja. La devolución no la imprime AUX. */}
+                          <td>{m.serie === "AH" && sePuedeImprimir(m.moneda) && !(rol === "AUX" && Number(m.importe) < 0) && reimprimir(m)}</td>
                         </tr>
                       ))}
                   </tbody>

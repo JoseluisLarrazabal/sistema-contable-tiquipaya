@@ -137,6 +137,10 @@ export const guardarAhorroDolares = accion(async (f, rpc) => {
     { lado: "debe", caja: "origen", importe: "total" },
     { lado: "haber", cuenta: cta, importe: "total", persona: true },
   ]);
+  await guardarRegla(rpc, c.codigo, "salida", "USD", [ // la devolución
+    { lado: "debe", cuenta: cta, importe: "total", persona: true },
+    { lado: "haber", caja: "origen", importe: "total" },
+  ]);
   return { ok: "Cuenta del ahorro en dólares guardada." };
 });
 

@@ -215,8 +215,9 @@ select is(pg_temp.lineas('S1'), 'debe origen total p=false f=false | haber 41 to
 select public.guardar_concepto('S2', 'S2', 'ahorro', 'AH', null, true, true, true); -- la cuenta 21 exige persona
 select public.guardar_regla_simple('S2', '21', true, false, null, '2025-01-01');
 select public.guardar_regla('M2', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
+select public.guardar_regla('M2', 'salida', null, '2025-01-01', '[{"lado":"debe","cuenta":"21","importe":"total","persona":true},{"lado":"haber","caja":"origen","importe":"total"}]');
 select is(pg_temp.lineas('S2'), pg_temp.lineas('M2'), 'ahorro con persona: igual que a mano');
-select is((select r.sentido from app.regla_contable r join app.concepto k on k.id = r.concepto_id where k.codigo = 'S2'), 'entrada', 'el ahorro es una entrada');
+select is((select string_agg(r.sentido, ' ' order by r.sentido) from app.regla_contable r join app.concepto k on k.id = r.concepto_id where k.codigo = 'S2'), 'entrada salida', 'el ahorro entra y se devuelve con la misma cuenta');
 select public.guardar_regla_simple('S3', '51', false, true, null, '2025-01-01');
 select public.guardar_regla('M3', 'salida', null, '2025-01-01', '[{"lado":"debe","cuenta":"51","importe":"total","fondo":true},{"lado":"haber","caja":"origen","importe":"total"}]');
 select is(pg_temp.lineas('S3'), pg_temp.lineas('M3'), 'egreso con el fondo de cada operación: igual que a mano');
