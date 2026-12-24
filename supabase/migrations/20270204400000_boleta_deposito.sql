@@ -63,5 +63,6 @@ begin
     raise exception 'cambiar_fecha_pase cambió: revisar la migración de la boleta';
   end if;
   execute replace(v_def, v_ancla, v_ancla || '
-  insert into app.deposito_boleta (org_id, operacion_id, boleta) select b.org_id, v_id, b.boleta from app.deposito_boleta b where b.org_id = v_org and b.operacion_id = v_o.id;');
+  insert into app.deposito_boleta (org_id, operacion_id, boleta, anotada_por, anotada_el)
+  select b.org_id, v_id, b.boleta, b.anotada_por, b.anotada_el from app.deposito_boleta b where b.org_id = v_org and b.operacion_id = v_o.id;');
 end $$;

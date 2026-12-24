@@ -111,11 +111,14 @@ select is((select count(*)::int from public.v_depositos), 0, 'que no ve nada');
 reset role;
 
 -- ============================================================ el pase cambia de fecha
-select pg_temp.como('CON');
+select pg_temp.como('ADM');
 set local role authenticated;
 select is(pg_temp.mover('2027-06-21', 'Se depositó el lunes', (select id from orig)), 'ok', 'el pase se mueve');
 select is((select fecha || '/' || boleta from public.v_depositos), '2027-06-21/B-124', 'sale solo el nuevo, con la misma boleta');
 select matches(pg_temp.anotar('B-9', (select id from orig)), '^P0001: Ese pase se anuló', 'en el anulado ya no se anota');
+reset role;
+select is((select split_part(u.email, '@', 1) from app.deposito_boleta b join auth.users u on u.id = b.anotada_por where b.operacion_id = (pg_temp.pase() ->> 'id')::uuid),
+  (select split_part(u.email, '@', 1) from app.deposito_boleta b join auth.users u on u.id = b.anotada_por where b.operacion_id = (select id from orig)), 'y conserva quién la anotó, aunque lo mueva otra persona');
 
 select * from finish();
 rollback;
