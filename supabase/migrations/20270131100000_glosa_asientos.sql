@@ -176,3 +176,5 @@ select pg_temp.parchar('public.cobrar_pagar_obligacion(text,jsonb)', '  v_asi :=
   values (v_org, v_opid, coalesce(v_nom, (select p.nombre from app.persona p where p.org_id = v_org and p.id = v_d.persona_id)), coalesce(v_glosa, (case v_d.tipo when ''cobrar'' then ''Cobro de '' else ''Pago de '' end) || v_d.codigo), null);
   v_asi := app.contabilizar_operacion(v_opid);
 ');
+
+drop function pg_temp.parchar(regprocedure, text, text, int);
