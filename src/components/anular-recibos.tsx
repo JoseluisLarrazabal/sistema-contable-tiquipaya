@@ -105,7 +105,7 @@ function Contenido({ destino, alCerrar, alHecho, ocupadoRef }: { destino: Destin
         <ul className="anu-lista">
           {hecho.map((a) => <li key={a.operacion_id}><b className="num">{a.recibo}</b> anulado con <span className="num">{a.anulacion_recibo}</span></li>)}
         </ul>
-        <p className="hint">Los recibos originales siguen guardados. Si hay que cobrar de nuevo, regístralo como un cobro nuevo.</p>
+        <p className="hint">Los recibos originales siguen guardados. Si hay que registrarlo de nuevo, hazlo como siempre y después indica cuál es el correcto en «Cajas y arqueo», «Correcciones».</p>
         <div className="dlg-botones"><button type="button" className="btn btn-primary" autoFocus onClick={alCerrar}>Cerrar</button></div>
       </div>
     );
