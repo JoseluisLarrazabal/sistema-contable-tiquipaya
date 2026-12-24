@@ -2,12 +2,12 @@
 -- sobre el libro, con el mismo corte y las mismas reglas de acceso que estados_financieros: CON recibe totales y ADM, además, cuentas.
 
 -- Actividad de lo que movió efectivo, por su contrapartida. Inversión: bienes de uso, intangibles y otros no corrientes, sin los derechos por cobrar.
--- Financiamiento: patrimonio, préstamos (212) y pasivo no corriente (22). El ahorro de los socios se agrega en la función: es dinero suyo que se devuelve.
+-- Financiamiento: patrimonio y capital de los préstamos recibidos, a corto (21201) y largo plazo (221). El ahorro de los socios se agrega en la función: es dinero suyo que se devuelve.
 -- shortcut: reconoce las cuentas por el código del plan modelo; si el plan cambia de estructura, la actividad pasa a ser un dato de la cuenta.
 create function app.flujo_actividad(p_clase app.clase_cuenta, p_codigo text) returns text
 language sql immutable set search_path = '' as $$
   select case when p_clase = 'activo' and p_codigo like '12%' and p_codigo not like '122%' then 'inversion'
-              when p_clase = 'patrimonio' or (p_clase = 'pasivo' and (p_codigo like '22%' or p_codigo like '212%')) then 'financiamiento'
+              when p_clase = 'patrimonio' or (p_clase = 'pasivo' and (p_codigo like '221%' or p_codigo like '21201%')) then 'financiamiento'
               else 'operacion' end
 $$;
 revoke all on function app.flujo_actividad(app.clase_cuenta, text) from public, anon, authenticated;
@@ -64,24 +64,26 @@ begin
             from app.regla_linea l join app.regla_contable r on r.org_id = l.org_id and r.id = l.regla_id join app.concepto k on k.org_id = r.org_id and k.id = r.concepto_id
             where l.org_id = v_org and l.cuenta_codigo is not null group by l.cuenta_codigo),
   neto as (
-    select a.id, case when a.revierte_a is null then 1 else -1 end as sentido, sum(l.debe - l.haber) as v
+    select a.id, case when o.fecha >= v_ini then -1 else 1 end as sentido, sum(l.debe - l.haber) as v
     from app.asiento a join app.asiento_linea l on l.org_id = a.org_id and l.asiento_id = a.id
+    left join app.asiento o on o.org_id = a.org_id and o.id = a.revierte_a
     where a.org_id = v_org and a.fecha between v_ini and v_corte and a.tipo <> 'traspaso_plan' and a.id not in (select app.asientos_apertura(v_org)) and l.cuenta_id in (select e.id from efe e)
-    group by a.id, a.revierte_a having sum(l.debe - l.haber) <> 0),
+    group by a.id, o.fecha having sum(l.debe - l.haber) <> 0),
   linea as (
     select n.id, n.sentido, n.v as neto, l.n, c.id as cuenta_id, l.haber - l.debe as v,
-           coalesce(g.costo, false) as de_costo, coalesce(g.cambio, false) as de_cambio, coalesce(g.ahorro, false) as de_ahorro
+           coalesce(g.costo, false) as de_costo, coalesce(g.cambio, false) as de_cambio, coalesce(g.ahorro, false) and c.clase = 'pasivo' as de_ahorro
     from neto n join app.asiento_linea l on l.org_id = v_org and l.asiento_id = n.id join app.cuenta c on c.org_id = v_org and c.id = l.cuenta_id
     left join regla g on g.cuenta_codigo = c.codigo where l.cuenta_id not in (select e.id from efe e)),
   -- El costo de lo vendido y su salida del inventario se compensan entre sí: no son efectivo. Una compra de material no se compensa y sí entra.
   sin_costo as (
     select x.* from (select t.*, sum(t.v) filter (where t.de_costo) over (partition by t.id) as costo from linea t) x
     where not (x.de_costo and x.costo = 0)),
-  -- Solo explican el movimiento las líneas de su mismo signo; las contrarias (retención, pérdida de cambio) las reducen a prorrata, sin perder centavos.
+  -- Solo explican el movimiento las líneas de su mismo signo; las contrarias (retención, descuento) las reducen a prorrata, sin perder centavos. La diferencia
+  -- de cambio de un cobro o de un pago es parte de lo cobrado o pagado: solo va aparte cuando es lo único que explica el movimiento.
   propia as (
-    select s.*, sum(s.v) over w as acum, sum(s.v) over (partition by s.id) as total,
-           bool_and(s.de_cambio) over (partition by s.id) as solo_cambio
-    from sin_costo s where sign(s.v) = sign(s.neto) window w as (partition by s.id order by s.n)),
+    select s.*, sum(s.v) over w as acum, sum(s.v) over (partition by s.id) as total
+    from (select t.*, bool_and(t.de_cambio) over (partition by t.id) as solo_cambio from sin_costo t where sign(t.v) = sign(t.neto)) s
+    where s.solo_cambio or not s.de_cambio window w as (partition by s.id order by s.n)),
   parte as (
     select p.cuenta_id, p.sentido, p.de_ahorro, p.solo_cambio,
            round(p.acum * p.neto / p.total, 2) - round((p.acum - p.v) * p.neto / p.total, 2) as v
@@ -89,7 +91,7 @@ begin
   cta as (
     select case when p.solo_cambio then 'cambio' when p.de_ahorro then 'financiamiento' else app.flujo_actividad(c.clase, c.codigo) end as actividad,
            coalesce(btrim(c.rubro_eeff), 'Sin rubro') as rubro, c.codigo, c.nombre,
-           -- Anular un cobro resta de lo cobrado; no es un pago.
+           -- Anular un cobro del año resta de lo cobrado; anular uno de un año anterior sí es dinero que sale en este.
            coalesce(sum(p.v) filter (where p.v * p.sentido > 0), 0) as entradas, coalesce(-sum(p.v) filter (where p.v * p.sentido < 0), 0) as salidas
     from parte p join app.cuenta c on c.org_id = v_org and c.id = p.cuenta_id
     group by 1, 2, 3, 4),
@@ -204,6 +206,7 @@ begin
   if length(v_texto) > 6000 then
     raise exception 'El texto admite hasta 6.000 letras.' using errcode = 'P0001';
   end if;
+  perform app.obl_texto(to_jsonb(v_texto), 'el texto', 6000, true); -- sin caracteres de control ni invisibles, como el resto de los textos
   if p_estado is null or p_estado not in ('general', 'balance', 'resultados', 'flujo', 'patrimonio') then
     raise exception 'Elige a qué estado corresponde la nota.' using errcode = 'P0001';
   end if;

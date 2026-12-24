@@ -38,9 +38,13 @@ export function Notas({ gestion, notas }: { gestion: string; notas: Nota[] }) {
           <p className="hint">{ESTADOS[n.estado]}</p>
           <p className="ef-texto">{n.texto}</p>
           <details className="acc">
-            <summary>Cambiar o quitar la nota {n.numero}</summary>
+            <summary>Cambiar la nota {n.numero}</summary>
             <Formulario gestion={gestion} nota={n} />
-            <FormAccion accion={quitarNota} boton="Quitar la nota" aviso secundario><input type="hidden" name="id" value={n.id} /></FormAccion>
+          </details>
+          <details className="acc">
+            <summary>Quitar la nota {n.numero}</summary>
+            <p>Se borra el texto y las demás notas se numeran de nuevo.</p>
+            <FormAccion accion={quitarNota} boton="Sí, quitar la nota" aviso secundario><input type="hidden" name="id" value={n.id} /></FormAccion>
           </details>
         </section>
       ))}

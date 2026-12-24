@@ -30,7 +30,7 @@ from app.plan_cuentas p cross join (values
   ('12', 'No corriente', 'deudora', 'activo', false, null), ('122', 'Largo plazo', 'deudora', 'activo', false, null), ('12201', 'Por cobrar largo plazo', 'deudora', 'activo', true, null),
   ('123', 'Bienes', 'deudora', 'activo', false, null), ('12301', 'Muebles', 'deudora', 'activo', true, 'Bienes de uso'),
   ('2', 'PASIVO', 'acreedora', 'pasivo', false, null), ('21', 'Corriente', 'acreedora', 'pasivo', false, null), ('212', 'Préstamos', 'acreedora', 'pasivo', false, null),
-  ('21201', 'Préstamo', 'acreedora', 'pasivo', true, 'Préstamos'), ('213', 'Laborales', 'acreedora', 'pasivo', false, null), ('21301', 'Aportes por pagar', 'acreedora', 'pasivo', true, 'Laborales'),
+  ('21201', 'Préstamo', 'acreedora', 'pasivo', true, 'Préstamos'), ('21202', 'Intereses por pagar', 'acreedora', 'pasivo', true, 'Préstamos'), ('213', 'Laborales', 'acreedora', 'pasivo', false, null), ('21301', 'Aportes por pagar', 'acreedora', 'pasivo', true, 'Laborales'),
   ('214', 'Socios', 'acreedora', 'pasivo', false, null), ('21401', 'Ahorro de socios', 'acreedora', 'pasivo', true, 'Ahorros'), ('21402', 'Garantías', 'acreedora', 'pasivo', true, 'Ahorros'),
   ('3', 'PATRIMONIO', 'acreedora', 'patrimonio', false, null), ('31', 'Patrimonio', 'acreedora', 'patrimonio', false, null), ('311', 'Capital', 'acreedora', 'patrimonio', false, null),
   ('31101', 'Capital', 'acreedora', 'patrimonio', true, 'Capital'), ('31102', 'Excedentes acumulados', 'acreedora', 'patrimonio', true, 'Acumulados'),
@@ -43,7 +43,7 @@ where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' order by length(v.codigo
 insert into app.caja (org_id, codigo, nombre, tipo, moneda, cuenta_codigo, banco, numero_cuenta, uso) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'ING', 'Caja', 'ingresos', 'BOB', '11101', null, null, null),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'BCO', 'Banco', 'banco', 'BOB', '11102', 'Banco ficticio', '0001', 'general');
--- De las reglas se usa qué cuentas son de costo, de diferencia de cambio y del ahorro.
+-- Una regla vieja del ahorro apuntó por error a un ingreso: no lo convierte en ahorro. De las reglas se usa qué cuentas son de costo, de diferencia de cambio y del ahorro.
 set local session_replication_role = replica;
 insert into app.concepto (id, org_id, codigo, nombre, naturaleza, serie, uso) values
   ('00000000-0000-0000-0000-00000000c001', 'aaaaaaaa-0000-0000-0000-000000000001', 'AHORRO', 'Ahorro', 'ahorro', 'AH', 'ahorro'),
@@ -53,6 +53,7 @@ insert into app.regla_contable (id, org_id, concepto_id, sentido, vigente_desde)
   ('00000000-0000-0000-0000-00000000d002', 'aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000c002', 'entrada', '2026-01-01');
 insert into app.regla_linea (org_id, regla_id, n, lado, cuenta_codigo, importe) values
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000d001', 2, 'haber', '21401', 'total'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000d001', 3, 'haber', '41101', 'total'),
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000d002', 2, 'haber', '41102', 'total'),
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000d002', 3, 'debe', '51101', 'costo'),
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000d002', 4, 'haber', '11301', 'costo'),
@@ -121,6 +122,22 @@ select pg_temp.asi('fx', '2027-03-02', 'ajuste', '11102 7, 41103 -7');
 select is(pg_temp.f('cambio'), '7.00 / 0', 'la diferencia de cambio del efectivo va aparte');
 select is(pg_temp.r(), '1700.00 -298.00 1402.00 true', 'y sigue cuadrando');
 
+
+-- Pagar capital en dólares con pérdida de cambio: todo es préstamo. El interés es de operación.
+select pg_temp.asi('capital', '2027-03-04', 'egreso', '21201 350, 41103 5, 11102 -355');
+select is(pg_temp.cta('financiamiento', '21201') || ' · ' || pg_temp.f('operacion'), '1000.00 / 355.00 · 35.00 / 1015.00', 'la pérdida de cambio va con el préstamo que se paga');
+select pg_temp.asi('interes', '2027-03-04', 'egreso', '21202 10, 11102 -10');
+select is(pg_temp.cta('operacion', '21202'), '0 / 10.00', 'el interés devengado se paga en operación');
+-- Anular un cobro del año anterior: ese dinero sale este año.
+select pg_temp.cajas(false);
+select app.revertir_asiento((select id from ase where k = 'i26'), '2027-03-05', 'Anulación');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.cajas(true);
+select is(pg_temp.cta('operacion', '41101'), '0.00 / 500.00', 'anular un cobro de otro año es una salida, no una entrada negativa');
+select is((pg_temp.r() like '%true'), true, 'todo sigue cuadrando');
+select pg_temp.asi('i26b', '2027-03-06', 'ingreso', '11101 500, 41101 -500');
+select pg_temp.asi('devuelve', '2027-03-06', 'ingreso', '11102 365, 21201 -355, 21202 -10');
+
 -- ============================================================ cambios en el patrimonio
 create function pg_temp.p(p_corte date default null) returns text language sql as $$
   select concat_ws(' ', t ->> 'inicial', t ->> 'resultado', t ->> 'cierre', t ->> 'otros', t ->> 'final') from (select public.cambios_patrimonio(p_corte) as t) x $$;
@@ -128,7 +145,7 @@ create function pg_temp.igual(p_corte date) returns boolean language sql as $$
   select public.cambios_patrimonio(p_corte) ->> 'final' = public.estados_financieros(p_corte) #>> '{patrimonio,total}'
      and (public.cambios_patrimonio(p_corte) ->> 'resultado')::numeric = (public.estados_financieros(p_corte) ->> 'excedente')::numeric $$;
 select pg_temp.asi('aporte', '2027-03-03', 'ajuste', '11201 60, 31101 -60');
-select is(pg_temp.p(), '1700.00 202.00 0 60.00 1962.00', 'inicial + resultado + cierre + otros = final');
+select is(pg_temp.p(), '1700.00 197.00 0 60.00 1957.00', 'inicial + resultado + cierre + otros = final');
 select ok(pg_temp.igual('2027-06-16') and pg_temp.igual('2027-01-31') and pg_temp.igual('2026-12-31'), 'el final es el patrimonio del balance y el resultado, el del Estado de Resultados');
 select pg_temp.asi('c26', '2026-12-31', 'cierre', '41101 500, 31102 -500');
 select is(pg_temp.p('2026-12-31'), '1000.00 500.00 0.00 0 1500.00', 'el cierre traslada el resultado sin cambiar el total');
@@ -141,7 +158,7 @@ select pg_temp.como('CON');
 grant execute on all functions in schema pg_temp to authenticated;
 set local role authenticated;
 select ok(not (public.flujo_efectivo() -> 'operacion' ? 'cuentas'), 'la contadora ve los totales del flujo, sin cuentas');
-select is(public.cambios_patrimonio() - array['corte', 'desde'], '{"inicial": 1700.00, "resultado": 202.00, "cierre": 0, "otros": 60.00, "final": 1962.00}'::jsonb, 'y los del patrimonio, igual');
+select is(public.cambios_patrimonio() - array['corte', 'desde'], '{"inicial": 1700.00, "resultado": 197.00, "cierre": 0, "otros": 60.00, "final": 1957.00}'::jsonb, 'y los del patrimonio, igual');
 select matches(pg_temp.err($$select public.flujo_efectivo('2027-06-17')$$), 'posterior a hoy', 'no a futuro');
 select matches(pg_temp.err($$select public.cambios_patrimonio('infinity')$$), '^P0001', 'ni con una fecha inválida');
 
@@ -155,6 +172,7 @@ select is(pg_temp.err(format('select public.guardar_nota_eeff(2027, %L, ''flujo'
 select is(public.notas_eeff(2027) -> 1 ->> 'titulo', 'Efectivo', 'queda cambiada');
 select matches(pg_temp.err($$select public.guardar_nota_eeff(2027, null, 'balance', ' ', 'x')$$), 'el título', 'sin título no');
 select matches(pg_temp.err($$select public.guardar_nota_eeff(2027, null, 'balance', 'x', ' ')$$), 'Escribe el texto', 'sin texto no');
+select matches(pg_temp.err(format('select public.guardar_nota_eeff(2027, null, ''balance'', ''x'', %L)', 'a' || chr(8238) || 'b')), 'no permitidos', 'ni con caracteres invisibles');
 select matches(pg_temp.err($$select public.guardar_nota_eeff(2027, null, 'otro', 'x', 'x')$$), 'a qué estado', 'ni de otro estado');
 select matches(pg_temp.err($$select public.guardar_nota_eeff(2030, null, 'balance', 'x', 'x')$$), '2030', 'ni de una gestión que no existe');
 select is(pg_temp.err(format('select public.quitar_nota_eeff(%L)', public.notas_eeff(2027) -> 0 ->> 'id')), 'ok', 'quitar la primera');

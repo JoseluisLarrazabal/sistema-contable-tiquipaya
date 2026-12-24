@@ -40,18 +40,18 @@ export function HojaFlujo({ f }: { f: Flujo }) {
           <tr className="rep-grupo"><th scope="colgroup" colSpan={2}>Efectivo en cajas y bancos</th></tr>
           <tr><th scope="row">Al comenzar la gestión</th><td className="num">{dinero(f.inicial)}</td></tr>
           <tr><th scope="row">Neto de las tres actividades</th><td className="num">{dinero(f.variacion - f.cambio.neto)}</td></tr>
-          {f.cambio.neto !== 0 && <tr><th scope="row">Efecto del tipo de cambio en los dólares</th><td className="num">{dinero(f.cambio.neto)}</td></tr>}
+          {f.cambio.neto !== 0 && <tr><th scope="row">Diferencia al cambiar moneda</th><td className="num">{dinero(f.cambio.neto)}</td></tr>}
         </tbody>
         <tfoot><tr className="rep-total"><th scope="row">Efectivo al {formatearFecha(f.corte)}</th><td className="num">{dinero(f.final)}</td></tr></tfoot>
       </table>
       <Comprueba bien={f.cuadra}><b>Inicio + movimientos = cajas y bancos en el libro</b>: {dinero(f.inicial + f.variacion)} {f.cuadra ? "=" : "≠"} {dinero(f.final)}.</Comprueba>
-      <p className="ef-nota">Los traspasos entre cajas y a banco no aparecen. El ahorro de los socios y los préstamos van en financiamiento.</p>
+      <p className="ef-nota">Los traspasos entre cajas y a banco no aparecen. El ahorro de los socios y los préstamos recibidos van en financiamiento. Un bien comprado a crédito sale en operación cuando se paga.</p>
     </>
   );
 }
 
 export function DetalleFlujo({ f }: { f: Flujo }) {
-  const grupos = ([...ACTIVIDADES, ["cambio", "Efecto del tipo de cambio"]] as const).filter(([k]) => f[k].cuentas?.length);
+  const grupos = ([...ACTIVIDADES, ["cambio", "Diferencia al cambiar moneda"]] as const).filter(([k]) => f[k].cuentas?.length);
   if (grupos.length === 0) return null;
   return (
     <details className="acc">
