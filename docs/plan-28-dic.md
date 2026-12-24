@@ -29,7 +29,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato | Anett |
 | COM-04, ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
 | OPE-04, CXC-06, CXC-08 | **Hechas, sin unir.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
-| QA-01 | Prueba de VAL-09 y tabla de trazabilidad | Equipo técnico |
+| QA-01 | **Hecha, sin unir.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Faltan T11 y T13, que dependen de BAN-04 y EXT-04 | Equipo técnico |
 
 ### 2. Primera semana de uso (26 al 28)
 
