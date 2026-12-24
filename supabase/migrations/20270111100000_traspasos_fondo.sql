@@ -38,14 +38,10 @@ create function public.registrar_traspaso_fondo(
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_rol app.rol;
   v_org uuid;
   v_id uuid;
 begin
-  v_rol := app.rol_actual();
-  if v_rol not in ('ADM', 'CON') then
-    raise exception 'Solo la contadora puede registrar traspasos entre fondos.' using errcode = 'P0001';
-  end if;
+  perform app.exigir_rol('ADM', 'CON');
   v_org := app.org_actual();
   if p_fondo_origen = p_fondo_destino then
     raise exception 'El fondo de origen y el de destino deben ser distintos.' using errcode = 'P0001';
