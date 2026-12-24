@@ -4,7 +4,7 @@ import { COBRADORES, llevaRequisito, NATURALEZAS, REQUISITOS, USOS } from "../sr
 import { leerCsv } from "../src/lib/csv.ts";
 import { parsearMonto } from "../src/lib/dinero.ts";
 import { fechaReal, hoyIso } from "../src/lib/fechas.ts";
-import { cuentasDeDiferencia, lineasDeDeuda } from "../src/lib/obligaciones-entrada.ts";
+import { cuentasDeDiferencia, lineasDeDeuda, lineasDeTraspaso } from "../src/lib/obligaciones-entrada.ts";
 import { leerPlan } from "../src/lib/plan-csv.ts";
 
 const COLUMNAS = {
@@ -159,14 +159,14 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
 
     x.especial = x.naturaleza === "traspaso" ? "traspaso" : x.uso?.startsWith("deuda_") ? "deuda" : null;
     if (x.especial) {
-      // La columna «cuenta» trae la diferencia de cambio: una sola en el traspaso; «ganancia + pérdida» en las deudas.
+      // La columna «cuenta» trae la diferencia de cambio: «ganancia + pérdida».
       x.cuentas = f.cuenta.split("+").map((c) => c.trim());
-      const clases = x.especial === "deuda" ? ["ingreso", "gasto"] : [null];
-      if (x.cuentas.length !== clases.length) m(x.especial === "deuda" ? "cuenta: la de ganancia y la de pérdida, «4210201 + 6310201»." : "cuenta: una sola, la de diferencia de cambio.");
+      const clases = ["ingreso", "gasto"];
+      if (x.cuentas.length !== 2) m("cuenta: la de ganancia y la de pérdida, «4210201 + 6310201».");
       x.cuentas.forEach((codigo, k) => {
         const c = cuentaUsable("conceptos", f, codigo);
-        if (c && (c.requiere_auxiliar || (c.moneda ?? "BOB") !== "BOB" || (clases[k] ? c.clase !== clases[k] : !["ingreso", "gasto"].includes(c.clase)))) {
-          m(`la cuenta ${codigo} no sirve de diferencia de cambio (${clases[k] ?? "ingreso o gasto"}, en Bs y sin persona).`);
+        if (c && (c.requiere_auxiliar || (c.moneda ?? "BOB") !== "BOB" || c.clase !== clases[k])) {
+          m(`la cuenta ${codigo} no sirve de diferencia de cambio (${clases[k] ?? "sobra"}, en Bs y sin persona).`);
         }
       });
       if (!x.libre || f.fondo.toLowerCase() !== "sin fondo") m("un traspaso o una deuda es de importe libre y va «sin fondo».");
@@ -393,12 +393,12 @@ export function planificar({ listos, cuentas }, base) {
     if (c.especial) {
       const sentido = c.uso === "deuda_entrada" ? "entrada" : "salida";
       const [primera, segunda] = c.cuentas;
-      const leer = (ls) => (c.especial === "deuda" ? cuentasDeDiferencia(ls) ?? {} : { diferencia: ls.find((l) => l.importe === "diferencia_cambio")?.cuenta_codigo });
+      const leer = (ls) => cuentasDeDiferencia(ls, c.especial === "deuda" ? "obligacion" : "destino") ?? {};
       pasoDesde(`  regla ${c.cuentas.join(" + ")} de ${c.codigo}`, base.reglas.filter((r) => r.concepto === c.codigo && r.sentido === sentido && r.moneda === null), c, leer,
-        c.especial === "deuda" ? { ganancia: primera, perdida: segunda } : { diferencia: primera },
+        { ganancia: primera, perdida: segunda },
         [llama("guardar_regla", { p_concepto: c.codigo, p_sentido: sentido, p_moneda: null, p_vigente_desde: c.desde, p_lineas: c.especial === "deuda"
           ? lineasDeDeuda(sentido, primera, segunda)
-          : [{ lado: "debe", caja: "destino", importe: "destino" }, { lado: "haber", caja: "origen", importe: "total" }, { lado: "debe", cuenta: primera, importe: "diferencia_cambio" }] })]);
+          : lineasDeTraspaso(primera, segunda) })]);
     }
     if (!c.especial) {
       // Orden: la regla con su reparto y después el precio (plan-reglas-hojas.md). Al revés, el precio puede quedar sin reparto.

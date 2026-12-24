@@ -4,7 +4,7 @@ import { crearAccion } from "@/lib/accion";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
-import { cuentasDeDiferencia, esTipo, lineasDeDeuda } from "@/lib/obligaciones-entrada";
+import { cuentasDeDiferencia, esTipo, lineasDeDeuda, lineasDeTraspaso } from "@/lib/obligaciones-entrada";
 import { anioConfirmado, anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
 import { cajas, cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
 
@@ -120,21 +120,30 @@ async function guardarRegla(rpc: (n: string, a: Record<string, unknown>) => Prom
   }
 }
 
-// BAN-01: el concepto de traspasos (se crea si falta) y su regla. La cuenta de diferencia de cambio recibe la ganancia y la pérdida.
+function elegida(f: FormData, campo: string, de: string) {
+  if (!f.get(campo)) throw new Invalida(`Elige de la lista la cuenta de ${de}.`, campo);
+  return cuenta(f, campo);
+}
+
+// BAN-01: el concepto de traspasos (se crea si falta) y su regla, con la cuenta de la ganancia y la de la pérdida al cambiar dólares.
 export const guardarTraspasos = accion(async (f, rpc) => {
-  const cta = cuenta(f, "cuenta");
+  const ganancia = elegida(f, "ganancia", "ganancia"), perdida = elegida(f, "perdida", "pérdida");
   const activos = (await conceptos()).filter((c) => c.naturaleza === "traspaso" && c.activo);
   if (activos.length > 1) throw new Invalida("Hay más de un concepto de traspaso activo: deja solo uno en Conceptos.");
   const cod = activos[0]?.codigo ?? "TRASP";
   if (!activos[0]) {
     await rpc("guardar_concepto", { p_codigo: cod, p_nombre: "Traspaso entre cajas", p_naturaleza: "traspaso", p_serie: "TR", p_fondo: null, p_exige_persona: false, p_activo: true, p_crear: true });
   }
-  await guardarRegla(rpc, cod, "salida", null, [
-    { lado: "debe", caja: "destino", importe: "destino" },
-    { lado: "haber", caja: "origen", importe: "total" },
-    { lado: "debe", cuenta: cta, importe: "diferencia_cambio" },
-  ]);
+  await guardarRegla(rpc, cod, "salida", null, lineasDeTraspaso(ganancia, perdida));
   return { ok: "Traspasos configurados." };
+});
+
+// FX-02: a dónde va la ganancia y la pérdida del ajuste de fin de mes o de año, y su fondo.
+export const guardarCuentasCambio = accion(async (f, rpc) => {
+  const fondo = String(f.get("fondo") ?? "");
+  if (!fondo) throw new Invalida("Elige el fondo.", "fondo");
+  await rpc("guardar_cuentas_cambio", { p_ganancia: elegida(f, "ganancia", "ganancia"), p_perdida: elegida(f, "perdida", "pérdida"), p_fondo: fondo });
+  return { ok: "Cuentas del ajuste guardadas." };
 });
 
 export const guardarAhorroDolares = accion(async (f, rpc) => {
@@ -178,12 +187,7 @@ const CONCEPTOS_DEUDA = [
 ] as const;
 
 export const guardarDeudas = accion(async (f, rpc) => {
-  const elegida = (campo: string, de: string) => {
-    if (!f.get(campo)) throw new Invalida(`Elige de la lista la cuenta de ${de}.`, campo);
-    return cuenta(f, campo);
-  };
-  const ganancia = elegida("ganancia", "ganancia");
-  const perdida = elegida("perdida", "pérdida");
+  const ganancia = elegida(f, "ganancia", "ganancia"), perdida = elegida(f, "perdida", "pérdida");
   const todos = await conceptos();
   let cambiada = ""; // regla que ya quedó con las cuentas nuevas
   for (const d of CONCEPTOS_DEUDA) {

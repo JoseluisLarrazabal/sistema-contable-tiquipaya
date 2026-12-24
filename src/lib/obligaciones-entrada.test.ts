@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
+import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, lineasDeTraspaso, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const D = "22222222-2222-4222-8222-222222222222";
@@ -179,6 +179,8 @@ test("regla de deuda: cuatro líneas y se reconoce para no repetirla", () => {
   assert.deepEqual(lineasDeDeuda("salida", "42", "62")[1], { lado: "debe", importe: "obligacion" });
   assert.deepEqual(cuentasDeDiferencia(como(lineasDeDeuda("salida", "42", "62"))), { ganancia: "42", perdida: "62" });
   assert.equal(cuentasDeDiferencia([]), null);
+  assert.deepEqual(cuentasDeDiferencia(como(lineasDeTraspaso("42", "62")), "destino"), { ganancia: "42", perdida: "62" });
+  assert.equal(cuentasDeDiferencia(como(lineasDeTraspaso("42", "62"))), null); // no es de deuda
 });
 
 test("tasa lejos de la contable: más de 5 % pregunta, con el valor en Bs a la contable", () => {

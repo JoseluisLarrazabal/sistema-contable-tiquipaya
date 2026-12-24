@@ -352,9 +352,19 @@ export function lineasDeDeuda(sentido: "entrada" | "salida", ganancia: string, p
   ];
 }
 
-// Las cuentas de diferencia de cambio de una regla de deuda, o null si la regla no lo es.
-export function cuentasDeDiferencia(lineas: Pick<LineaRegla, "lado" | "importe" | "cuenta_codigo">[]): { ganancia: string; perdida: string } | null {
+// Regla de los traspasos entre cajas y bancos (/configuracion/traspasos).
+export function lineasDeTraspaso(ganancia: string, perdida: string) {
+  return [
+    { lado: "debe", caja: "destino", importe: "destino" },
+    { lado: "haber", caja: "origen", importe: "total" },
+    { lado: "haber", cuenta: ganancia, importe: "diferencia_cambio" },
+    { lado: "debe", cuenta: perdida, importe: "diferencia_cambio" },
+  ];
+}
+
+// Las cuentas de diferencia de cambio de una regla de deuda (o de traspasos, con «destino»), o null si la regla no lo es.
+export function cuentasDeDiferencia(lineas: Pick<LineaRegla, "lado" | "importe" | "cuenta_codigo">[], propia: "obligacion" | "destino" = "obligacion"): { ganancia: string; perdida: string } | null {
   const de = (lado: string) => lineas.find((l) => l.importe === "diferencia_cambio" && l.lado === lado)?.cuenta_codigo;
   const ganancia = de("haber"), perdida = de("debe");
-  return ganancia && perdida && lineas.some((l) => l.importe === "obligacion") ? { ganancia, perdida } : null;
+  return ganancia && perdida && lineas.some((l) => l.importe === propia) ? { ganancia, perdida } : null;
 }
