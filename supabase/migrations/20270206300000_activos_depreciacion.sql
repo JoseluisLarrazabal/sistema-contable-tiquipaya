@@ -380,7 +380,7 @@ $$;
 revoke all on function app.activo_recibos(uuid) from public, anon, authenticated;
 
 create function public.activos_configuracion() returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
   v_org uuid := app.org_actual();
 begin
