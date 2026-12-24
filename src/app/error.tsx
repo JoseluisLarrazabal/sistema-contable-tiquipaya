@@ -1,8 +1,14 @@
 "use client";
 
+import { useEffect } from "react";
+import { reportarError } from "@/lib/acciones-error";
 import { salir } from "@/lib/acciones-sesion";
 
-export default function Error({ retry }: { error: unknown; retry: () => void }) {
+export default function Error({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  // Con digest el fallo fue del servidor y ya quedó anotado allí.
+  useEffect(() => {
+    if (!error?.digest) reportarError(location.pathname, error?.message ?? String(error)).catch(() => {});
+  }, [error]);
   return (
     <main className="aviso" role="alert">
       <h1>No pudimos conectar con el servicio</h1>
