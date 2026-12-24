@@ -70,7 +70,7 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 - Pantalla: cada rol ve su menú; quien no puede entrar a una ruta va a la primera de su menú. VEN y FIS ven sin formularios ni botones de escritura (VEN cobra hojas).
 - `/ahorros` (AUX, SEC, CON, ADM; VEN y FIS en lectura): registrar, recibo AH, saldo y movimientos por socio.
 - Qué recibo imprimen SEC y VEN sale de lo registrado (kardex para hojas y nivelación; serie AH y caja de ahorro para el ahorro), no del uso que hoy tenga el concepto: moverlo no quita reimpresiones.
-- Frecuencias pendientes: FIS la abre desde el kardex, VEN desde Cobrar; ninguno de los dos cobra desde ahí.
+- Frecuencias pendientes: FIS la abre desde el kardex; VEN también, o desde Cobrar si tiene habilitada la venta de hojas. Ninguno de los dos cobra desde ahí.
 - Quien solo mira no restaura ni consulta un envío que quedó guardado de cuando podía escribir.
 
 ## El delegado solo mira (ROL-06, CEO 23-dic)
@@ -78,7 +78,9 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 - Reemplaza la decisión del 22-dic de que vende hojas. Dos interruptores de la organización, `delegado_hojas` y `delegado_ahorro`, **apagados de fábrica**. Los cambia solo Administración, en Configuración, Cajas.
 - El control está en `app.caja_de`, por donde pasa todo cobro, después del candado de las cajas: un cobro en curso termina antes de que se apague.
 - Encendido, cada cobro entra en la caja que tiene asignada; si hay varias y no tiene una, no cobra y Configuración avisa.
-- Apagarlo se rechaza mientras quede dinero en su caja. Una caja compartida con otra persona no lo frena.
+- Apagarlo, quitarle o cambiarle la caja, darlo de baja y cambiarle el rol se rechazan mientras quede dinero en su caja (`app.exigir_delegado_sin_dinero`, con disparadores en `caja_usuario` y `usuario_rol`). Una caja compartida con quien maneja dinero no lo frena.
+- Un papel del talonario a su nombre sigue la misma regla: solo hojas y ahorro, y solo si están habilitados. Los que tenga se registran antes de apagarlo.
+- **Omitido:** anular su entrega después de apagarlo devuelve el dinero a su caja; se ve en Cajas y arqueo, sin aviso propio.
 - **Omitido:** la devolución de ahorros, los otros ingresos, las frecuencias y la nivelación suelta siguen sin admitir al delegado, aunque se habilite.
 - Migración `20270201200000_delegado_mira`, prueba 161.
 

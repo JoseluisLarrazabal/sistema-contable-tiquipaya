@@ -27,13 +27,23 @@ create or replace function app.rol_habilitado(p_roles app.rol[], p_rol app.rol) 
 $f$ select p_rol = any (p_roles) or (p_rol = 'VEN' and 'AUX' = any (p_roles) and app.delegado_cobra('ingresos')) $f$;
 revoke execute on function app.delegado_cobra(text) from public, anon, authenticated;
 
--- Después del candado compartido: apagarlo toma el exclusivo, así que un cobro en curso termina antes y el siguiente ya lo ve apagado.
+-- Se mira a quien cobró: con un papel del talonario no es quien lo registra. Después del candado compartido: apagarlo toma el exclusivo, así que un cobro en curso termina antes y el siguiente ya lo ve apagado.
 select pg_temp.parchar('app.caja_de(uuid,text,text)', '  v_id := app.caja_propia(p_org, p_tipo, p_moneda);
-', '  if app.rol_actual() = ''VEN'' and not app.delegado_cobra(p_tipo) then
+', '  if not app.delegado_cobra(p_tipo) and exists (select 1 from app.usuario_rol r where r.org_id = p_org and r.activo and r.rol = ''VEN''
+       and r.user_id = coalesce((app.contingencia() ->> ''usuario'')::uuid, auth.uid())) then
     raise exception ''El delegado solo mira: %. Administración puede habilitarlo en Configuración, Cajas.'',
-      case p_tipo when ''ahorro'' then ''no registra ahorro'' else ''no vende hojas de ruta'' end using errcode = ''42501'';
+      case p_tipo when ''ahorro'' then ''no registra ahorro'' else ''no vende hojas de ruta'' end using errcode = ''P0001'';
   end if;
   v_id := app.caja_propia(p_org, p_tipo, p_moneda);
+');
+
+-- Un papel del talonario a nombre del delegado: solo lo que él puede cobrar en pantalla.
+select pg_temp.parchar('public.registrar_contingencia(date,uuid,text,text,jsonb)', '    perform app.exigir_contingencia(v_org, p_fecha);
+', '    if p_funcion not in (''cobrar_hojas'', ''registrar_ahorro'')
+       and exists (select 1 from app.usuario_rol r where r.org_id = v_org and r.user_id = p_usuario and r.activo and r.rol = ''VEN'') then
+      raise exception ''El delegado solo cobra hojas de ruta y ahorro. Elige a quien recibió el dinero.'' using errcode = ''P0001'';
+    end if;
+    perform app.exigir_contingencia(v_org, p_fecha);
 ');
 
 -- Ahorro junto a la hoja y ahorro solo: si caja_de lo dejó pasar, está habilitado.
@@ -57,30 +67,55 @@ select pg_temp.parchar('app.sin_caja(uuid)', 'where r.org_id = p_org and r.activ
     and (r.rol <> ''VEN'' or exists (select 1 from app.org g where g.id = p_org and case t.tipo when ''ahorro'' then g.delegado_ahorro else g.delegado_hojas end))
 ');
 
+-- El delegado no suelta una caja con dinero: ni al apagar sus cobros, ni al quitarle la caja, ni al darlo de baja o cambiarle el rol.
+-- Una caja compartida con quien maneja dinero no frena: la entrega quien se queda con ella.
+create function app.exigir_delegado_sin_dinero(p_org uuid, p_cajas uuid[]) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_cajas text;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('caja_usuario:' || p_org::text, 0));
+  select string_agg(format('%s (%s %s)', k.nombre, case k.moneda when 'BOB' then 'Bs' else '$us' end, replace(app.caja_saldo(p_org, k.id)::text, '.', ',')), ', ' order by k.codigo)
+  into v_cajas
+  from app.caja k
+  where k.org_id = p_org and k.id = any (p_cajas) and app.caja_saldo(p_org, k.id) <> 0
+    and exists (select 1 from app.caja_usuario a join app.usuario_rol r on r.org_id = a.org_id and r.user_id = a.user_id
+                where a.org_id = p_org and a.caja_id = k.id and r.activo and r.rol = 'VEN')
+    and not exists (select 1 from app.caja_usuario a join app.usuario_rol r on r.org_id = a.org_id and r.user_id = a.user_id
+                    where a.org_id = p_org and a.caja_id = k.id and r.activo and r.rol not in ('VEN', 'FIS'));
+  if v_cajas is not null then
+    raise exception 'El delegado todavía tiene dinero: %. Recíbelo con un traspaso a otra caja o al banco y vuelve a intentarlo.', v_cajas using errcode = 'P0001';
+  end if;
+end $$;
+create function app.delegado_suelta_caja() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_table_name = 'usuario_rol' then
+    perform app.exigir_delegado_sin_dinero(old.org_id, (select array_agg(a.caja_id) from app.caja_usuario a where a.org_id = old.org_id and a.user_id = old.user_id));
+  elsif exists (select 1 from app.usuario_rol r where r.org_id = old.org_id and r.user_id = old.user_id and r.activo and r.rol = 'VEN') then
+    perform app.exigir_delegado_sin_dinero(old.org_id, array[old.caja_id]);
+  end if;
+  return case tg_op when 'DELETE' then old else new end;
+end $$;
+revoke execute on function app.exigir_delegado_sin_dinero(uuid, uuid[]), app.delegado_suelta_caja() from public, anon, authenticated;
+create trigger delegado_suelta_caja before delete on app.caja_usuario for each row execute function app.delegado_suelta_caja();
+create trigger delegado_cambia_caja before update on app.caja_usuario for each row when (old.caja_id <> new.caja_id) execute function app.delegado_suelta_caja();
+create trigger delegado_de_baja before update on app.usuario_rol for each row when (old.activo and not new.activo and old.rol = 'VEN') execute function app.delegado_suelta_caja();
+
 create function public.guardar_delegado_cobro(p_hojas boolean, p_ahorro boolean) returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
-  v_cajas text;
 begin
   perform app.exigir_rol('ADM');
   if p_hojas is null or p_ahorro is null then
     raise exception 'Indica si el delegado vende hojas y si registra ahorro.' using errcode = 'P0001';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended('caja_usuario:' || v_org::text, 0));
-  -- Su caja: la que tiene asignada y no comparte con otra persona activa (una compartida la entrega quien se queda con ella).
-  select string_agg(format('%s (%s %s)', k.nombre, case k.moneda when 'BOB' then 'Bs' else '$us' end, replace(app.caja_saldo(v_org, k.id)::text, '.', ',')), ', ' order by k.codigo)
-  into v_cajas
-  from app.org g join app.caja k on k.org_id = g.id and (k.tipo = 'ingresos' and g.delegado_hojas and not p_hojas or k.tipo = 'ahorro' and g.delegado_ahorro and not p_ahorro)
-  where g.id = v_org and app.caja_saldo(v_org, k.id) <> 0
-    and exists (select 1 from app.caja_usuario a join app.usuario_rol r on r.org_id = a.org_id and r.user_id = a.user_id
-                where a.org_id = v_org and a.caja_id = k.id and r.activo and r.rol = 'VEN')
-    and not exists (select 1 from app.caja_usuario a join app.usuario_rol r on r.org_id = a.org_id and r.user_id = a.user_id
-                    where a.org_id = v_org and a.caja_id = k.id and r.activo and r.rol <> 'VEN');
-  if v_cajas is not null then
-    raise exception 'El delegado todavía tiene dinero: %. Recíbelo con un traspaso a otra caja o al banco y vuelve a intentarlo.', v_cajas using errcode = 'P0001';
-  end if;
+  perform app.exigir_delegado_sin_dinero(v_org, (select array_agg(k.id) from app.org g join app.caja k on k.org_id = g.id
+    and (k.tipo = 'ingresos' and g.delegado_hojas and not p_hojas or k.tipo = 'ahorro' and g.delegado_ahorro and not p_ahorro) where g.id = v_org));
   update app.org set delegado_hojas = p_hojas, delegado_ahorro = p_ahorro where id = v_org;
 end $$;
 revoke execute on function public.guardar_delegado_cobro(boolean, boolean) from public, anon;

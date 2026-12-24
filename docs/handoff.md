@@ -56,7 +56,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 
 **Antes de usar el cierre del día en producción** ([`plan-cierre-a-banco.md`](plan-cierre-a-banco.md), «Cómo quedó»): fijar el banco de destino de cada caja, tener el concepto de traspaso y tener activas `6410101`, `4310103` y la cuenta de banco del ahorro (`1110303`): el plan modelo ya las trae activas. La contadora registra sola el ajuste de un faltante o sobrante, con motivo (CEO, 22-dic). El pase a banco salta sábado, domingo y feriados (contadora, 22-dic): el de un viernes lleva fecha del lunes. Lo cobrado un sábado o domingo entra en el cierre del lunes. Si la caja de ahorro pasa a banco, no hay cómo traer dinero para devoluciones hasta AHO-03.
 
-**Roles** ([`plan-roles.md`](plan-roles.md), en `main` y producción): seis roles, con los usuarios reales por crear. La prueba 124 clasifica toda función pública: una nueva sin clasificar la hace fallar. La contadora anula cualquier fecha y reabre meses; delegado y fiscalizadores ven, y el delegado además vende hojas.
+**Roles** ([`plan-roles.md`](plan-roles.md), en `main` y producción): seis roles, con los usuarios reales por crear. La prueba 124 clasifica toda función pública: una nueva sin clasificar la hace fallar. La contadora anula cualquier fecha y reabre meses; delegado y fiscalizadores ven; al delegado Administración puede habilitarle vender hojas o registrar ahorro (apagado de fábrica).
 
 **Antes de registrar asientos a mano:** marcar las cuentas de deudas y configurar el ahorro. Una cuenta con un asiento manual ya no se puede marcar como de deuda, ni anulándolo.
 

@@ -63,14 +63,22 @@ create function pg_temp.hoja(p_n int, p_v text, p_ahorro numeric default null) r
   select public.cobrar_hojas(('c0000000-0000-0000-0000-' || lpad(p_n::text, 12, '0'))::uuid, pg_temp.v(p_v), array['2027-06-14']::date[], p_ahorro, 90 + coalesce(p_ahorro, 0)) $$;
 create function pg_temp.ahorro(p_clave text) returns jsonb language sql as $$
   select public.registrar_ahorro(p_clave, jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 20, 'moneda', 'BOB')) $$;
+-- Un papel del talonario a nombre del delegado: 'ok' o el error.
+create function pg_temp.papel(p_numero text, p_funcion text, p_clave text) returns text language plpgsql as $$
+begin
+  perform public.registrar_contingencia('2027-06-16', (select id from quien where rol = 'VEN'), p_numero, p_funcion,
+    jsonb_build_object('p_clave', md5(p_clave)::uuid, 'p_datos', jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 20, 'moneda', 'BOB')));
+  return 'ok';
+exception when others then return sqlstate || ': ' || sqlerrm;
+end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 set local role authenticated;
 
 -- ============================================================ de fábrica: solo mira
 select pg_temp.como('VEN');
 select results_eq('select delegado_hojas, delegado_ahorro from public.v_ajustes', 'values (false, false)', 'apagado de fábrica');
-select matches(pg_temp.err($$select pg_temp.hoja(1, 'v1')$$), '^42501: El delegado solo mira: no vende hojas de ruta', 'no vende hojas');
-select matches(pg_temp.err($$select pg_temp.ahorro('a1')$$), '^42501: El delegado solo mira: no registra ahorro', 'no registra ahorro');
+select matches(pg_temp.err($$select pg_temp.hoja(1, 'v1')$$), '^P0001: El delegado solo mira: no vende hojas de ruta', 'no vende hojas');
+select matches(pg_temp.err($$select pg_temp.ahorro('a1')$$), '^P0001: El delegado solo mira: no registra ahorro', 'no registra ahorro');
 select is(public.cobro_vehiculo(pg_temp.v('v1')) ->> 'motivo', 'tu rol no está habilitado para este cobro', 'consulta el vehículo y ve que no puede cobrarle');
 select lives_ok($$select * from public.libro_diario()$$, 'y sigue viendo la contabilidad');
 select matches(pg_temp.err('select public.guardar_delegado_cobro(true, true)'), '^42501', 'no se habilita solo');
@@ -89,8 +97,8 @@ select pg_temp.como('VEN');
 select lives_ok($$select pg_temp.hoja(3, 'v1')$$, 'vende una hoja');
 select is(pg_temp.saldo('IDE'), 90.00, 'entra en su caja');
 select lives_ok($$select public.imprimir_recibos(public.recibos_de_grupo('c0000000-0000-0000-0000-000000000003'))$$, 'y la imprime');
-select matches(pg_temp.err($$select pg_temp.hoja(4, 'v3', 10)$$), '^42501: El delegado solo mira: no registra ahorro', 'el ahorro junto a la hoja sigue apagado');
-select matches(pg_temp.err($$select pg_temp.ahorro('a2')$$), '^42501: El delegado solo mira', 'y el ahorro solo también');
+select matches(pg_temp.err($$select pg_temp.hoja(4, 'v3', 10)$$), '^P0001: El delegado solo mira: no registra ahorro', 'el ahorro junto a la hoja sigue apagado');
+select matches(pg_temp.err($$select pg_temp.ahorro('a2')$$), '^P0001: El delegado solo mira', 'y el ahorro solo también');
 
 -- ============================================================ ahorro habilitado, con su propia caja
 select pg_temp.como('ADM');
@@ -119,13 +127,18 @@ select is(pg_temp.err('select public.guardar_delegado_cobro(false, false)'),
   'P0001: El delegado todavía tiene dinero: Ahorro del delegado (Bs 30,00), Caja del delegado (Bs 180,00). Recíbelo con un traspaso a otra caja o al banco y vuelve a intentarlo.',
   'no se apaga hasta que entregue');
 select matches(pg_temp.err('select public.guardar_delegado_cobro(true, false)'), 'tiene dinero: Ahorro del delegado \(Bs 30,00\)\. ', 'apagar solo el ahorro mira solo esa caja');
+select matches(pg_temp.err($$select public.desactivar_usuario((select id from quien where rol = 'VEN'))$$), 'tiene dinero: Ahorro del delegado', 'ni se da de baja a quien lo tiene');
+select matches(pg_temp.err($$select public.asignar_rol((select id from quien where rol = 'VEN'), 'FIS')$$), 'tiene dinero: Ahorro del delegado', 'ni se le cambia el rol');
+select matches(pg_temp.err($$select public.asignar_caja((select id from quien where rol = 'VEN'), 'ingresos', 'BOB', null)$$), 'tiene dinero: Caja del delegado', 'ni se le quita la caja');
+select matches(pg_temp.err($$select public.asignar_caja((select id from quien where rol = 'VEN'), 'ingresos', 'BOB', 'ING')$$), 'tiene dinero: Caja del delegado', 'ni se le cambia por otra');
+select is(pg_temp.err($$select public.asignar_caja((select id from quien where rol = 'VEN'), 'ingresos', 'BOB', 'IDE')$$), 'ok', 'dejarle la misma sí');
 select pg_temp.como('CON');
 select lives_ok($$select public.registrar_traspaso('t1', '{"origen":"IDE","destino":"ING","importe":180,"glosa":"Entrega del delegado"}')$$, 'entrega lo de las hojas');
 select pg_temp.flush();
 select pg_temp.como('ADM');
 select lives_ok('select public.guardar_delegado_cobro(false, true)', 'ya se puede apagar la venta de hojas');
 select pg_temp.como('VEN');
-select matches(pg_temp.err($$select pg_temp.hoja(6, 'v4')$$), '^42501: El delegado solo mira: no vende', 'y deja de vender');
+select matches(pg_temp.err($$select pg_temp.hoja(6, 'v4')$$), '^P0001: El delegado solo mira: no vende', 'y deja de vender');
 select is(public.cobrar_hojas('c0000000-0000-0000-0000-000000000003', pg_temp.v('v1'), array['2027-06-14']::date[], null, 90) is not null, true, 'reenviar una venta ya hecha devuelve su recibo, no cobra otra vez');
 select is(pg_temp.saldo('IDE'), 0.00, 'la caja sigue en cero');
 -- Una caja compartida no frena: la entrega quien se queda con ella.
@@ -133,6 +146,14 @@ select pg_temp.como('CON');
 select public.asignar_caja((select id from quien where rol = 'AUX'), 'ahorro', 'BOB', 'ADE');
 select pg_temp.como('ADM');
 select lives_ok('select public.guardar_delegado_cobro(false, false)', 'con la caja compartida con la auxiliar sí se apaga');
+-- Los papeles del talonario siguen la misma regla: cuenta quien cobró, no quien los registra.
+select pg_temp.como('CON');
+select is(pg_temp.papel('T-1', 'registrar_ahorro', 'p1'), 'P0001: El delegado solo mira: no registra ahorro. Administración puede habilitarlo en Configuración, Cajas.', 'un papel suyo no entra con el ahorro apagado');
+select is(pg_temp.papel('T-1', 'registrar_ingreso', 'p1'), 'P0001: El delegado solo cobra hojas de ruta y ahorro. Elige a quien recibió el dinero.', 'ni un cobro que nunca pudo hacer');
+select pg_temp.como('ADM');
+select public.guardar_delegado_cobro(false, true);
+select pg_temp.como('CON');
+select is(pg_temp.papel('T-1', 'registrar_ahorro', 'p1'), 'ok', 'con el ahorro habilitado, sí');
 reset role;
 select ok(exists (select 1 from app.audit_log where tabla = 'org' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'cada cambio queda en la bitácora');
 

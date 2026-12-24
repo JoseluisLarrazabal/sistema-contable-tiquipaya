@@ -18,8 +18,8 @@ async function Pantalla() {
   const ctx = await exigirRol("AUX", "VEN", "FIS", "CON", "ADM");
   return (
     <section className="view fr" aria-labelledby="titulo">
-      {/* FIS no tiene ventanilla: llega desde el kardex y vuelve a él. */}
-      <p className="migas">{ctx.rol === "FIS" ? <Link href="/kardex">Kardex</Link> : <Link href="/cobrar">Cobrar</Link>}</p>
+      {/* Quien no tiene ventanilla llega desde el kardex y vuelve a él. */}
+      <p className="migas">{ctx.rol === "FIS" || (ctx.rol === "VEN" && !ctx.cobra.hojas) ? <Link href="/kardex">Kardex</Link> : <Link href="/cobrar">Cobrar</Link>}</p>
       <h1 id="titulo" className="h1-soc">Frecuencias pendientes de la semana</h1>
       <Lista puedeCobrar={ctx.rol !== "VEN" && ctx.rol !== "FIS"} />
     </section>

@@ -222,7 +222,7 @@ select pg_temp.como('ADM');
 select public.guardar_delegado_cobro(true, false);
 select pg_temp.como('VEN');
 select matches(pg_temp.err($$select public.cobrar_hojas('c0000000-0000-0000-0000-000000000001', pg_temp.v('v1'), array['2027-06-14']::date[], 10, 100)$$),
-  '^42501: El delegado solo mira: no registra ahorro', 'VEN no mete ahorro en el cobro de hojas');
+  '^P0001: El delegado solo mira: no registra ahorro', 'VEN no mete ahorro en el cobro de hojas');
 select lives_ok($$select public.cobrar_hojas('c0000000-0000-0000-0000-000000000002', pg_temp.v('v1'), array['2027-06-07', '2027-06-14']::date[], null, 170, 1)$$,
   'VEN vende la hoja de la semana y cobra la atrasada que va en la misma venta');
 select pg_temp.flush();
