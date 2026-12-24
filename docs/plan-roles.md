@@ -14,7 +14,7 @@
 | Superadministrador (QUIVO) | ADM | Todo, y usuarios y claves |
 | Contadora | CON | Todo lo de la operación y la contabilidad, incluido lo que hoy es solo de ADM. Es la única que cambia precios |
 | Auxiliar | AUX | Lo de hoy, más ahorro sin hoja: registrarlo, emitir su recibo y ver saldo y movimientos |
-| Secretaria extraordinaria de ahorro | SEC (nuevo) | Solo ahorro: registrar, consultar y la devolución ordinaria cuando exista (AHO-03) |
+| Secretaria extraordinaria de ahorro | SEC (nuevo) | Solo ahorro: registrar, consultar y la devolución ordinaria (AHO-03) |
 | Delegado | VEN (nuevo) | Vender hojas y ver todo. No anula ni corrige |
 | Fiscalizadores | FIS (nuevo) | Ver todo. No modifican nada |
 
@@ -57,6 +57,10 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 | Asientos manuales y cierre de mes (lectura) | sí | sí | — | — | sí | sí |
 | `imprimir_recibos` | sí | sí | sí, solo entradas | solo AH | solo hojas y nivelación | — |
 | `registrar_ahorro`, `ahorro_por_clave` | sí | sí | sí | sí | — | — |
+| Devolución ordinaria del ahorro, en campaña | sí | sí | — | sí, completa | — | — |
+| Devolución anticipada, con carta | — | sí | — | — | — | — |
+| Fechas de la campaña (`guardar_campana_ahorro`) | sí | sí | — | — | — | — |
+| Lista de la campaña (`devolucion_ahorros`) | sí | sí | — | sí | sí | sí |
 | Saldo y movimientos de ahorro | sí | sí | sí | sí | sí | sí |
 | Reportes, libros, caja, arqueos, cierre del día, kardex, bitácora, configuración (lectura) | sí | sí | — | — | sí | sí |
 
@@ -70,7 +74,6 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 
 ## Límites
 
-- La devolución de ahorro (AHO-03) no existe: nadie la hace.
 - AUX ve en «Ahorros de hoy» solo lo que registró; los movimientos de un socio muestran los últimos 200.
 - El interruptor de datos personales cubre las tablas y la búsqueda (documento y personas que no son socias); los reportes, el kardex y los libros muestran nombres a quien puede abrirlos.
 - VEN y FIS ven la bitácora, con el correo **y el rol** de quien hizo cada cambio, sin las filas de usuarios. CON también ve los cambios de `persona`.

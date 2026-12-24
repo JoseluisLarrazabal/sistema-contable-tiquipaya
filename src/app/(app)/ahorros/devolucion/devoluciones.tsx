@@ -114,9 +114,9 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
                 )}
                 <div className="field">
                   <label htmlFor={id("importe")}>Importe ({MONEDA_TEXTO[moneda]})</label>
-                  <input id={id("importe")} className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable || rol === "SEC"} aria-invalid={invalido("importe")}
+                  <input id={id("importe")} className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={invalido("importe")}
                     aria-describedby={desc("importe", id("importe-h"))} onChange={(e) => poner({ importe: e.target.value })} />
-                  <span id={id("importe-h")} className="hint">{socio ? `Ahorrado: ${dinero(socio.saldo, socio.moneda)}. ` : ""}{rol === "SEC" ? "Se devuelve completo; una parte la registra Contabilidad." : "Sale de tu caja de ahorro."}</span>
+                  <span id={id("importe-h")} className="hint">{socio ? `Ahorrado: ${dinero(socio.saldo, socio.moneda)}. ` : ""}{rol === "SEC" ? "Se devuelve todo; una parte la registra Contabilidad." : "Sale de tu caja de ahorro."}</span>
                 </div>
                 {f.tipo === "anticipada" && (
                   <>
@@ -173,7 +173,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
           )}
 
           <h2 className="sec" id="dev-hechas">Devoluciones hechas</h2>
-          {datos.devuelto.length > 0 && <p>En la campaña: <b className="num">{datos.devuelto.map((d) => `${dinero(d.total, d.moneda)} en ${d.cantidad} ${Number(d.cantidad) === 1 ? "recibo" : "recibos"}`).join(" · ")}</b></p>}
+          {datos.devuelto.length > 0 && <p>Durante la campaña: <b className="num">{datos.devuelto.map((d) => `${dinero(d.total, d.moneda)} en ${d.cantidad} ${Number(d.cantidad) === 1 ? "recibo" : "recibos"}`).join(" · ")}</b></p>}
           {imp.error && fase !== "hecho" && <p className="err" role="alert">{imp.error}</p>}
           <div className="recent" role="region" aria-labelledby="dev-hechas" tabIndex={0}>
             <table className="tbl cta-tabla cta-mov" aria-labelledby="dev-hechas">

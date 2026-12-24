@@ -20,9 +20,9 @@ create table app.campana_ahorro (
   hasta date not null check (hasta between desde and desde + 60),
   comunicado text not null check (comunicado = btrim(comunicado) and length(comunicado) between 3 and 200),
   creado_por uuid default auth.uid() references auth.users (id),
-  created_at timestamptz not null default now(),
-  unique (org_id, gestion)
+  created_at timestamptz not null default now()
 );
+create index campana_ahorro_org on app.campana_ahorro (org_id, desde);
 alter table app.campana_ahorro enable row level security;
 revoke all on app.campana_ahorro from public, anon, authenticated;
 grant select on app.campana_ahorro to authenticated;
@@ -30,12 +30,14 @@ create policy campana_ahorro_select on app.campana_ahorro for select to authenti
 comment on table app.campana_ahorro is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Campaña de devolución de ahorros","registro":["gestion"]}';
 select app.auditar_tabla('app.campana_ahorro');
 
--- Una por gestión: volver a guardarla mueve sus fechas (queda en la bitácora).
+-- Mientras una no terminó, guardar mueve sus fechas, aunque pasen al año siguiente: nunca quedan dos abiertas. También si se corrige una terminada
+-- con fechas que la pisan. Todo queda en la bitácora.
 create function public.guardar_campana_ahorro(p_desde date, p_hasta date, p_comunicado text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   v_org uuid := app.org_actual();
   v_com text := btrim(p_comunicado);
+  v_id uuid;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_desde is null or p_hasta is null or p_desde not between date '2000-01-01' and date '2200-12-31' or p_hasta < p_desde then
@@ -47,9 +49,15 @@ begin
   if v_com is null or length(v_com) not between 3 and 200 or v_com ~ '[\u0001-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u00AD\u115F\u1160\u3164\uFFA0]' then
     raise exception 'Escribe el comunicado de la dirigencia que fija las fechas (de 3 a 200 caracteres).' using errcode = 'P0001';
   end if;
-  insert into app.campana_ahorro (org_id, desde, hasta, comunicado) values (v_org, p_desde, p_hasta, v_com)
-  on conflict (org_id, gestion) do update set desde = excluded.desde, hasta = excluded.hasta, comunicado = excluded.comunicado
-    where (app.campana_ahorro.desde, app.campana_ahorro.hasta, app.campana_ahorro.comunicado) is distinct from (excluded.desde, excluded.hasta, excluded.comunicado);
+  perform pg_advisory_xact_lock(hashtextextended('campana_ahorro:' || v_org::text, 0));
+  select c.id into v_id from app.campana_ahorro c
+  where c.org_id = v_org and (c.hasta >= app.hoy(v_org) or (c.desde <= p_hasta and c.hasta >= p_desde)) order by c.desde desc limit 1;
+  if found then
+    update app.campana_ahorro c set desde = p_desde, hasta = p_hasta, comunicado = v_com
+    where c.id = v_id and (c.desde, c.hasta, c.comunicado) is distinct from (p_desde, p_hasta, v_com);
+  else
+    insert into app.campana_ahorro (org_id, desde, hasta, comunicado) values (v_org, p_desde, p_hasta, v_com);
+  end if;
 end $$;
 
 -- ---------------------------------------------------------------- a nadie se le devuelve más de lo que ahorró (VAL-02)
@@ -63,8 +71,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function app.ahorro_saldo(uuid, uuid, text) from public, anon, authenticated;
 
--- Vale para la devolución y para anular un ahorro que ya se devolvió. El candado es por socio y es el último que se toma antes de contabilizar:
--- la segunda de dos devoluciones simultáneas espera y ve la primera. Por su nombre corre antes que operacion_saldo: primero el socio, después la caja.
+-- Vale para la devolución y para anular un ahorro que ya se devolvió. El candado se toma después de las series y antes del asiento: quien resta
+-- ahorro espera al que ya empezó y ve lo suyo. Es uno por sindicato y no por socio: anular una carga resta el de muchos socios, y con uno por cada
+-- uno se cruzaría con una devolución. Por su nombre corre antes que operacion_saldo: primero el socio, después la caja.
 create function app.operacion_ahorro_saldo() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -73,7 +82,7 @@ begin
   if not exists (select 1 from app.caja k where k.org_id = new.org_id and k.id = new.caja_id and k.tipo = 'ahorro') then
     return null;
   end if;
-  perform pg_advisory_xact_lock(hashtextextended('ahorro_persona:' || new.org_id::text || ':' || new.persona_id::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended('ahorro:' || new.org_id::text, 0));
   v_saldo := app.ahorro_saldo(new.org_id, new.persona_id, new.moneda);
   if v_saldo < 0 then
     if new.revierte_a is not null then
@@ -206,6 +215,9 @@ begin
   if v_rol = 'SEC' and v_importe < v_saldo then
     raise exception 'El socio tiene ahorrado % %: se devuelve completo. Una parte la autoriza y la registra Contabilidad.', v_sim, to_char(v_saldo, 'FM999999999999990.00') using errcode = 'P0001';
   end if;
+  if v_saldo - v_importe between 0.01 and 0.09 then
+    raise exception 'Quedarían % % sin poder devolverse: devuelve % o deja al menos 0,10.', v_sim, to_char(v_saldo - v_importe, 'FM990.00'), to_char(v_saldo, 'FM999999999999990.00') using errcode = 'P0001';
+  end if;
   if v_importe <= v_saldo and (select coalesce(sum(m.delta), 0) from app.caja_movimiento m where m.org_id = v_org and m.caja_id = v_caja.id) < v_importe then
     raise exception 'En la caja % no alcanza el dinero para esta devolución. Trae el ahorro del banco o de otra caja con un traspaso y vuelve a intentar.', v_caja.nombre using errcode = 'P0001';
   end if;
@@ -272,6 +284,49 @@ select pg_temp.parchar('public.guardar_regla_simple(text,text,boolean,boolean,js
     perform public.guardar_regla(p_concepto, ''salida'', v_moneda, p_vigente_desde,
       jsonb_build_array(v_cuenta || ''{"lado":"debe"}'', jsonb_build_object(''lado'', ''haber'', ''caja'', ''origen'', ''importe'', ''total'')));
   end if;');
+
+-- Con ahorro por devolver, su cuenta no cambia: lo ahorrado quedaría en una y la devolución bajaría la otra. Si la cuenta ya no existe en el plan
+-- que rige desde esa fecha, el cambio de plan trasladó el saldo y sí hay que poner la nueva.
+create function app.ahorro_cuenta_fija(p_concepto uuid, p_moneda text, p_desde date, p_lineas jsonb) returns void
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_org uuid := app.org_actual();
+  v_ant text;
+begin
+  if not exists (select 1 from app.concepto k where k.org_id = v_org and k.id = p_concepto and k.uso = 'ahorro') then
+    return;
+  end if;
+  select l.cuenta_codigo into v_ant from app.regla_contable r join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id and l.cuenta_codigo is not null
+  where r.org_id = v_org and r.concepto_id = p_concepto and r.sentido = 'entrada' and r.moneda is not distinct from p_moneda
+    and r.reemplazada_en is null and r.vigente_desde <= p_desde order by r.vigente_desde desc limit 1;
+  if v_ant is null or exists (select 1 from jsonb_array_elements(p_lineas) x where x ->> 'cuenta' = v_ant)
+     or not exists (select 1 from app.cuenta c where c.org_id = v_org and c.plan_id = app.plan_vigente(p_desde) and c.codigo = v_ant and c.imputable and c.activa) then
+    return;
+  end if;
+  if exists (select 1 from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro' and k.moneda = coalesce(p_moneda, 'BOB')
+             join app.caja_movimiento m on m.org_id = o.org_id and m.caja_id = k.id and m.operacion_id = o.id
+             where o.org_id = v_org and o.persona_id is not null group by o.persona_id having sum(m.delta) > 0) then
+    raise exception 'Hay ahorro por devolver en la cuenta %: si la cambias, ese saldo queda partido entre dos cuentas.', v_ant using errcode = 'P0001';
+  end if;
+end $$;
+revoke execute on function app.ahorro_cuenta_fija(uuid, text, date, jsonb) from public, anon, authenticated;
+select pg_temp.parchar('public.guardar_regla(text,text,text,date,jsonb)', '  select r.id into v_regla from app.regla_contable r
+  where', '  perform app.ahorro_cuenta_fija(v_k, p_moneda, p_vigente_desde, p_lineas);
+
+  select r.id into v_regla from app.regla_contable r
+  where');
+
+-- Anular una carga de saldos: resta el ahorro de varios socios y hace un asiento por fila. Las series y el candado del ahorro van antes, en el
+-- orden de todos; si no, tendría la serie de asientos mientras espera a una devolución que la necesita.
+select pg_temp.parchar('public.anular_apertura(uuid,text)', '  -- Lo cargado no se puede sacar si ya se usó.', '  perform 1 from app.serie s where s.org_id = v_org and s.codigo in (select o.serie from app.operacion o where o.org_id = v_org and o.grupo_id = p_id)
+  order by s.codigo for update;
+  perform pg_advisory_xact_lock(hashtextextended(''ahorro:'' || v_org::text, 0));
+
+  -- Lo cargado no se puede sacar si ya se usó.');
+-- El ahorro de un socio se cuenta en todas las cajas de esa moneda: se le puede devolver desde una distinta de la que lo recibió.
+select pg_temp.parchar('public.anular_apertura(uuid,text)', 'select distinct o.caja_id, o.persona_id from', 'select distinct k.moneda, o.persona_id from');
+select pg_temp.parchar('public.anular_apertura(uuid,text)', 'm.caja_id = c.caja_id and o.persona_id = c.persona_id',
+  'm.caja_id in (select k.id from app.caja k where k.org_id = v_org and k.tipo = ''ahorro'' and k.moneda = c.moneda) and o.persona_id = c.persona_id');
 
 -- El recibo de la devolución usa el comprobante de egreso (beneficiario, glosa, respaldo y firmas), con su número AH. SEC imprime las suyas.
 select pg_temp.parchar('public.imprimir_recibos(uuid[])', '(o.sentido <> ''entrada'' or not case app.rol_actual()', '((o.sentido <> ''entrada'' and app.rol_actual() <> ''SEC'') or not case app.rol_actual()');

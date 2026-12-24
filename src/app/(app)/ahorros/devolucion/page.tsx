@@ -33,7 +33,7 @@ async function Pantalla() {
       {datos && escribe(ctx.rol) && (
         <details className="acc">
           <summary>Fechas de la campaña</summary>
-          <p className="hint">Las que fija la dirigencia en su comunicado. Es una campaña por año: si cambian, guárdalas de nuevo. Dura como mucho 60 días.</p>
+          <p className="hint">Las que fija la dirigencia en su comunicado. Si cambian, guárdalas de nuevo: se mueve la campaña que está en curso o por empezar. Dura como mucho 60 días.</p>
           <FormAccion key={`${c?.desde}|${c?.hasta}|${c?.comunicado}`} accion={guardarCampana} boton="Guardar las fechas">
             <Campo id="ca-desde" name="desde" type="date" etiqueta="Primer día" required defaultValue={c?.desde} />
             <Campo id="ca-hasta" name="hasta" type="date" etiqueta="Último día" required defaultValue={c?.hasta} />

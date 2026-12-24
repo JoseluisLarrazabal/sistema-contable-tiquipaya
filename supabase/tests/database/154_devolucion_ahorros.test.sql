@@ -1,5 +1,5 @@
 begin;
-select plan(62);
+select plan(73);
 
 -- AHO-03: devolución de ahorros. El «hoy» se fija: miércoles 16-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -45,7 +45,7 @@ from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false, false, 'BOB'), ('11', 'Caja ahorro contadora', 'deudora', 'activo', true, false, 'BOB'),
   ('12', 'Caja ahorro secretaria', 'deudora', 'activo', true, false, 'BOB'), ('13', 'Caja ahorro USD', 'deudora', 'activo', true, false, 'USD'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB'), ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true, 'BOB'),
-  ('22', 'Ahorro de afiliados USD', 'acreedora', 'pasivo', true, true, 'USD'), ('5', 'Gastos', 'deudora', 'gasto', true, false, 'BOB')) v (codigo, nombre, nat, clase, imp, aux, mon)
+  ('22', 'Ahorro de afiliados USD', 'acreedora', 'pasivo', true, true, 'USD'), ('23', 'Otra de ahorro', 'acreedora', 'pasivo', true, true, 'BOB'), ('3', 'Patrimonio', 'acreedora', 'patrimonio', true, false, 'BOB'), ('5', 'Gastos', 'deudora', 'gasto', true, false, 'BOB')) v (codigo, nombre, nat, clase, imp, aux, mon)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.configurar_serie(s, s, 0) from unnest(array['AH', 'TR']) s;
 select public.guardar_caja('AHO', 'Ahorro contadora', 'ahorro', 'BOB', '11');
@@ -93,7 +93,7 @@ select is(pg_temp.dev('x', 'beto', 50) like 'P0001: Hoy no hay campaña%', true,
 select is((public.devolucion_ahorros() -> 'campana') - 'comunicado', '{"desde": "2027-06-01", "hasta": "2027-06-10", "abierta": false}'::jsonb, 'la pantalla sabe que está cerrada');
 select pg_temp.como('CON');
 select public.guardar_campana_ahorro('2027-06-10', '2027-06-16', 'Comunicado 2');
-select is((select array_agg(gestion || ' ' || desde || ' ' || hasta || ' ' || comunicado) from app.campana_ahorro), array['2027 2027-06-10 2027-06-16 Comunicado 2'], 'una sola campaña por gestión: se mueven las fechas');
+select is((select array_agg(gestion || ' ' || desde || ' ' || hasta || ' ' || comunicado) from app.campana_ahorro), array['2027 2027-06-10 2027-06-16 Comunicado 2'], 'corregir las fechas mueve la misma campaña');
 reset role;
 select is((select count(*)::int from app.audit_log where tabla = 'campana_ahorro' and accion = 'UPDATE'), 1, 'y el cambio queda en la bitácora');
 set local role authenticated;
@@ -187,6 +187,39 @@ select pg_temp.como('CON-B');
 select public.abrir_gestion(2027);
 select is(pg_temp.dev('z', 'ana', 1, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 1"}'), 'P0002: Socio no encontrado.', 'otra organización no ve al socio');
 select is((public.devolucion_ahorros() -> 'socios', public.devolucion_ahorros() -> 'campana'), ('[]'::jsonb, 'null'::jsonb), 'ni la lista ni la campaña');
+
+-- ============================================================ hallazgos de la revisión
+select pg_temp.como('CON');
+select public.guardar_campana_ahorro('2027-06-16', '2027-07-10', 'Comunicado 4');
+select public.guardar_campana_ahorro('2028-01-04', '2028-01-20', 'Comunicado 5');
+select is((select string_agg(gestion || ' ' || comunicado, ', ' order by desde) from app.campana_ahorro), '2028 Comunicado 5', 'postergarla al año siguiente no deja abierta la anterior');
+select is((public.devolucion_ahorros() -> 'campana') - 'comunicado', '{"desde": "2028-01-04", "hasta": "2028-01-20", "abierta": false}'::jsonb, 'y hoy ya no se devuelve');
+
+select public.guardar_campana_ahorro('2027-01-04', '2027-01-20', 'Comunicado 6');
+select public.guardar_campana_ahorro('2027-06-20', '2027-07-01', 'Comunicado 7');
+select is((select string_agg(comunicado, ', ' order by desde) from app.campana_ahorro), 'Comunicado 6, Comunicado 7', 'terminada una, la siguiente es otra campaña');
+
+select public.registrar_ahorro('dep4', jsonb_build_object('persona_id', pg_temp.v('ana'), 'importe', 100, 'moneda', 'BOB'));
+select is(pg_temp.dev('x3', 'ana', 99.95, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 9"}'), 'P0001: Quedarían Bs 0.05 sin poder devolverse: devuelve 100.00 o deja al menos 0,10.', 'no se deja un resto que ningún recibo puede devolver');
+select is(pg_temp.err($$select public.guardar_regla_simple('AHORRO', '23', true, false, null, '2027-06-17')$$), 'P0001: Hay ahorro por devolver en la cuenta 21: si la cambias, ese saldo queda partido entre dos cuentas.', 'con ahorro por devolver la cuenta no cambia');
+select is(pg_temp.err($$select public.guardar_regla_simple('AHORRO', '21', true, false, null, '2027-06-17')$$), 'ok', 'guardar la misma cuenta sí se puede');
+
+-- Una carga de saldos: el ahorro del socio se cuenta en todas las cajas.
+reset role;
+update app.afiliacion set vigente_hasta = null where persona_id = pg_temp.v('beto');
+set local role authenticated;
+select pg_temp.como('CON');
+create temp table carga as select jsonb_build_object('fecha', '2027-06-16', 'puente', '3', 'filas', '[{"fila":2,"tipo":"ahorro","persona":"S-002","haber":"300"}]'::jsonb) as d;
+insert into ids select 'carga', (public.registrar_apertura('carga', d, public.revisar_apertura(d) ->> 'revision') ->> 'id')::uuid from carga;
+select is(pg_temp.saldo('beto'), 300.00, 'la carga suma al ahorro del socio');
+select pg_temp.como('SEC');
+select public.registrar_ahorro('dep5', jsonb_build_object('persona_id', pg_temp.v('beto'), 'importe', 50, 'moneda', 'BOB'));
+select pg_temp.como('CON');
+select is(pg_temp.dev('c1', 'beto', 60, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 10"}'), 'ok', 'se devuelve una parte desde otra caja');
+select matches(pg_temp.err($$select public.anular_apertura(pg_temp.v('carga'), 'Carga equivocada')$$), 'quedaría con ahorro negativo', 'sin la carga faltarían 10: no se anula');
+select public.anular_recibos(array[pg_temp.v('c1')], 'Se corrige el importe');
+select is(pg_temp.dev('c2', 'beto', 40, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 10"}'), 'ok', 'devuelto 40 de los 50 que ahorró aparte');
+select is(pg_temp.err($$select public.anular_apertura(pg_temp.v('carga'), 'Carga equivocada')$$), 'ok', 'la carga sí se anula, aunque los 50 están en otra caja');
 
 select * from finish();
 rollback;

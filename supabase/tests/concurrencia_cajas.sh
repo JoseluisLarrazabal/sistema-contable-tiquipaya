@@ -15,6 +15,7 @@
 #  (k) cobrar la hoja y vender material al mismo vehículo desde la misma caja
 #  (n, o) anular la nivelación de la gestión anterior mientras otra caja cobra la primera semana de la actual, en los dos órdenes
 #  (q, r) devolver dos veces el mismo ahorro desde dos cajas, y anular un ahorro mientras se devuelve: nunca se devuelve de más
+#  (s) anular una carga de saldos de dos socios mientras se devuelve a uno de ellos desde otra caja
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ca1a0000-0000-0000-0000-0000000000a1
@@ -30,7 +31,7 @@ OUT=$(mktemp -d)
 FALLOS=0
 q() { psql "$DB" -v ON_ERROR_STOP=1 -qAt "$@"; }
 jwt() { echo "select set_config('request.jwt.claims','{\"sub\":\"$1\",\"role\":\"authenticated\"}',true);"; }
-INMUTABLES="apertura inventario_movimiento inventario_envio arqueo arqueo_conteo asiento_linea asiento operacion_retencion operacion_linea operacion_detalle operacion cierre_caja precierre_fin precierre_saldo precierre"
+INMUTABLES="apertura_anulacion apertura inventario_movimiento inventario_envio arqueo arqueo_conteo asiento_linea asiento operacion_retencion operacion_linea operacion_detalle operacion cierre_caja precierre_fin precierre_saldo precierre"
 limpiar() {
   # Los candados de inmutabilidad se desactivan uno a uno, como en los demás scripts.
   q -c "begin;
@@ -40,7 +41,7 @@ limpiar() {
     delete from app.cierre_caja where org_id = '$ORG'; delete from app.precierre_fin where org_id = '$ORG';
     delete from app.precierre_saldo where org_id = '$ORG';
     delete from app.arqueo where org_id = '$ORG'; delete from app.arqueo_conteo where org_id = '$ORG'; delete from app.precierre where org_id = '$ORG';
-    delete from app.apertura where org_id = '$ORG'; delete from app.inventario_envio where org_id = '$ORG';
+    delete from app.apertura_anulacion where org_id = '$ORG'; delete from app.apertura where org_id = '$ORG'; delete from app.inventario_envio where org_id = '$ORG';
     delete from app.inventario_movimiento where org_id = '$ORG'; delete from app.existencia where org_id = '$ORG';
     delete from app.asiento_linea where org_id = '$ORG'; delete from app.asiento where org_id = '$ORG';
     delete from app.operacion_motivo where org_id = '$ORG'; delete from app.operacion_detalle where org_id = '$ORG';
@@ -283,6 +284,21 @@ DEP=$(q -c "select id from app.operacion where org_id = '$ORG' and idempotency_k
 carrera r $CON "$(devolver r-2)" r-2 $ADM "select public.anular_recibos(array['$DEP']::uuid[], 'ahorro mal cargado')" anula-r
 comprobar "(r) devuelto, el ahorro ya no se anula" "ok fail" "$(resultados r)"
 grep -q "ya se devolvió al socio" "$OUT/r2.err" && ok "(r) y dice que primero se anula la devolución" || fallo "(r) otro motivo: $(cat "$OUT/r2.err")"
+
+# (s) anular una carga con dos socios, detenida en su primer asiento, mientras se devuelve al que le falta anular
+CARGA=$(q -c "select id from app.apertura where org_id = '$ORG'") # la de (m)
+hacer $CON "select public.anular_apertura('$CARGA', 'sigue otra carga')"
+APE="jsonb_build_object('fecha','$HOY','puente','31','filas','[{\"fila\":2,\"tipo\":\"ahorro\",\"persona\":\"T1\",\"haber\":\"30\"},{\"fila\":3,\"tipo\":\"ahorro\",\"persona\":\"T2\",\"haber\":\"30\"}]'::jsonb)"
+REV=$(q -c "$(tx $CON "select public.revisar_apertura($APE) ->> 'revision'")" | sed -n 2p)
+hacer $CON "select public.registrar_apertura('ape-s', $APE, '$REV')"
+CARGA=$(q -c "select id from app.apertura where org_id = '$ORG' and clave = 'ape-s'")
+comprobar "(s) la carga tiene dos socios" 2 "$(q -c "select count(distinct persona_id) from app.operacion where org_id = '$ORG' and grupo_id = '$CARGA'")"
+SEGUNDO=$(q -c "select persona_id from app.operacion where org_id = '$ORG' and grupo_id = '$CARGA' order by id desc limit 1")
+ahorrar $ADM s-1 "$SEGUNDO" 30
+cruce s "select 1 from app.serie where org_id = '$ORG' and codigo = 'AS' for no key update" \
+  $CON "select public.anular_apertura('$CARGA', 'carga equivocada')" \
+  $ADM "select public.registrar_devolucion_ahorro('s-2', jsonb_build_object('persona_id', '$SEGUNDO', 'importe', 30, 'moneda', 'BOB', 'tipo', 'ordinaria'))"
+ambas s "anular la carga y devolver a uno de sus socios a la vez terminan bien"
 
 # (h) arqueos y cierre a la vez
 hacer $CON "select public.precierre_dia('pre-h', '$HOY')"
