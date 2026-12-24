@@ -52,8 +52,8 @@ select pg_temp.parchar('app.fechas_precierre(uuid)', 'o.origen = ''cierre_pase''
 
 select pg_temp.parchar('public.cierre_estado()', '''recibo'', app.recibo_texto(o.serie, o.numero), ''fecha'', o.fecha,',
   '''recibo'', app.recibo_texto(o.serie, o.numero), ''fecha'', o.fecha, ''id'', o.id,
-              ''cierre'', (select c.fecha from app.operacion c where c.org_id = cc.org_id and c.id = cc.operacion_id and c.id <> o.id),
-              ''motivo'', (select x.motivo from app.operacion x where x.org_id = o.org_id and ''pase:'' || x.revierte_a = o.idempotency_key),
+              ''antes'', (select c.fecha from app.operacion c where c.org_id = o.org_id and c.id = case when o.idempotency_key like ''pase:%'' then substr(o.idempotency_key, 6)::uuid end),
+              ''motivo'', (select x.motivo from app.operacion x where x.org_id = o.org_id and x.revierte_a = case when o.idempotency_key like ''pase:%'' then substr(o.idempotency_key, 6)::uuid end),
               ''sugerida'', case when app.rechazo_cierre(v_org, o.fecha) is null then app.fecha_pase(v_org, o.fecha) end,');
 select pg_temp.parchar('public.cierre_estado()', 'o.id = cc.operacion_id
             join', 'o.id = app.pase_actual(cc.org_id, cc.operacion_id)
@@ -63,6 +63,10 @@ select pg_temp.parchar('public.cierre_estado()', 'o.id = cc.operacion_id
 select pg_temp.parchar('app.aviso_pase(uuid,date[])', 'o.id = cc.operacion_id', 'o.id = app.pase_actual(cc.org_id, cc.operacion_id)');
 select pg_temp.parchar('app.aviso_pase(uuid,date[])', 'app.fecha_pase(p_org, p.fecha) as dia', 'app.fecha_pase(p_org, case when o.id = cc.operacion_id then p.fecha else o.fecha - 1 end) as dia');
 select pg_temp.parchar('app.aviso_pase(uuid,date[])', 'Ese pase no se cambia solo: avisa a Contabilidad.', 'Ese pase no se cambia solo: hazlo en Cajas y arqueo, Cierre del día, «Cambiar la fecha».');
+
+-- Al cambiar la fecha de un pase, entre la anulación y el pase nuevo el banco queda sin ese dinero: cambiar_fecha_pase lo comprueba con los dos puestos.
+select pg_temp.parchar('app.operacion_saldo()', 'if v_dia is not null then',
+  'if v_dia is not null and not coalesce(v_caja = new.caja_destino_id and new.revierte_a::text = current_setting(''app.pase_movido'', true), false) then');
 
 create function public.cambiar_fecha_pase(p_operacion uuid, p_fecha date, p_motivo text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -74,6 +78,7 @@ declare
   v_motivo text;
   v_msg text;
   v_anula uuid;
+  v_dia date;
   v_id uuid;
 begin
   perform app.exigir_rol('ADM', 'CON');
@@ -121,7 +126,9 @@ begin
   begin
     perform app.exigir_periodo_abierto(v_org, least(p_fecha, v_o.fecha));
     perform app.exigir_periodo_abierto(v_org, greatest(p_fecha, v_o.fecha));
+    perform set_config('app.pase_movido', v_o.id::text, true);
     v_anula := app.anular_operacion(v_o.id, v_o.fecha, v_motivo, false);
+    perform set_config('app.pase_movido', '', true);
     insert into app.operacion (org_id, fecha, sentido, caja_id, caja_destino_id, moneda, total, importe_destino, tc, serie, numero, idempotency_key, origen)
     values (v_org, p_fecha, v_o.sentido, v_o.caja_id, v_o.caja_destino_id, v_o.moneda, v_o.total, v_o.importe_destino,
             case when v_o.moneda = 'USD' then coalesce((select t.valor from app.tipo_cambio t where t.org_id = v_org and t.fecha = p_fecha), v_o.tc) else v_o.tc end,
@@ -130,10 +137,14 @@ begin
   exception when sqlstate 'P0001' then
     get stacked diagnostics v_msg = message_text;
     if v_msg like 'saldo insuficiente%' then
-      raise exception 'No se puede mover el pase: el banco ya usó ese dinero, o la caja no lo tiene en la nueva fecha.' using errcode = 'P0001';
+      raise exception 'No se puede mover el pase: la caja no lo tiene hasta la nueva fecha.' using errcode = 'P0001';
     end if;
     raise exception 'No se puede cambiar la fecha del pase: %', v_msg using errcode = 'P0001';
   end;
+  v_dia := app.caja_dia_negativo(v_org, v_o.caja_destino_id, least(v_o.fecha, p_fecha));
+  if v_dia is not null then
+    raise exception 'No se puede mover el pase al %: el banco ya usó ese dinero el %.', to_char(p_fecha, 'DD/MM/YYYY'), to_char(v_dia, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
   insert into app.operacion_linea (org_id, operacion_id, n, concepto_id, cantidad, importe)
   select l.org_id, v_id, l.n, l.concepto_id, l.cantidad, l.importe from app.operacion_linea l where l.org_id = v_org and l.operacion_id = v_o.id;
   insert into app.operacion_detalle (org_id, operacion_id, glosa)

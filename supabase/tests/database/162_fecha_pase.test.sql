@@ -127,6 +127,7 @@ select set_config('x.hoy', '2027-06-21', true);
 set local role authenticated;
 select matches(public.guardar_feriados('[{"fecha":"2027-06-21","nombre":"Año nuevo andino"}]'), 'con fecha 21/06/2027', 'un feriado sobre el pase ya movido también avisa');
 select is(pg_temp.mover('2027-06-22', 'Feriado nacional'), 'ok', 'se mueve otra vez');
+select is(pg_temp.pase() ->> 'antes', '2027-06-21', 'dice la fecha que tenía justo antes, no la primera');
 select is(public.guardar_feriados('[{"fecha":"2027-06-24","nombre":"San Juan"}]'), null, 'un feriado de otro día no avisa');
 select set_config('x.hoy', '2027-06-22', true);
 select public.registrar_ingreso('i2', '{"concepto":"APORTE","importe":50,"fondo":"F1","pagador":"Ficticio"}');
@@ -140,9 +141,10 @@ select matches(pg_temp.mover('2027-06-25', 'Tarde', (select id from ult)), 'ya e
 select is(pg_temp.pase() ->> 'fecha', '2027-06-23', 'el pase del martes va el miércoles');
 
 -- ============================================================ el banco ya usó el dinero; mes cerrado
-select set_config('x.hoy', '2027-06-23', true);
+select set_config('x.hoy', '2027-06-28', true);
 select public.registrar_egreso('e1', '{"caja":"BCO","concepto":"LIMP","importe":1040,"fondo":"F1","beneficiario":"Limpieza","glosa":"Limpieza de la sede","respaldo":"Cheque 1"}');
-select matches(pg_temp.mover('2027-06-25'), 'el banco ya usó ese dinero', 'no se deja el banco en negativo');
+select is(pg_temp.mover('2027-06-25'), 'ok', 'el banco usó el dinero después de la nueva fecha: se mueve');
+select matches(pg_temp.mover('2027-06-29'), 'el banco ya usó ese dinero el 28/06/2027', 'no se deja el banco en negativo');
 reset role;
 alter table app.periodo disable trigger user;
 update app.periodo set estado = 'cerrado' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and '2027-07-01' between fecha_inicio and fecha_fin;

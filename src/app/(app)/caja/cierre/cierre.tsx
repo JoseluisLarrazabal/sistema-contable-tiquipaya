@@ -192,7 +192,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
               {e.ultimo_cierre.pases.map((x) => (
                 <li key={x.recibo}><b className="num">{x.recibo}</b> · {montoMoneda(centavos(x.importe), x.moneda)} de {x.caja} a {x.banco}, con fecha {dma(x.fecha)}
                   {x.anulado && <span className="tag-void">Anulado</span>}
-                  {x.cierre && <span className="hint"> Antes con fecha {dma(x.cierre)}. Motivo del cambio: {x.motivo}</span>}
+                  {x.antes && <span className="hint"> Antes con fecha {dma(x.antes)}. Motivo del cambio: {x.motivo}</span>}
                   {!soloLectura && !x.anulado && x.sugerida && <MoverPase key={x.id} pase={{ ...x, sugerida: x.sugerida }} desde={e.ultimo_cierre!.fecha} pendiente={pendiente} enviar={enviar} />}</li>
               ))}
             </ul>

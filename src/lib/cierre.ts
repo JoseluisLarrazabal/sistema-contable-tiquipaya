@@ -17,7 +17,7 @@ export type EstadoCierre = {
   fechas: string[]; sin_cerrar_desde: string | null;
   ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
     pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
-      id: string; cierre: string | null; motivo: string | null; sugerida: string | null }[] } | null;
+      id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] } | null;
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
 };
 
