@@ -10,7 +10,10 @@ import { mensajeDeError } from "@/lib/errores";
 import { rutaLibro } from "@/lib/libros";
 import { dinero, sumarDias, validarPeriodo } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
+import { AvisoPagina } from "@/components/aviso-pagina";
 import { leerConciliacion } from "../conciliacion/datos";
+import { DetalleFlujo, DetallePatrimonio, HojaFlujo, HojaPatrimonio, type Flujo, type Patrimonio } from "./complementarios";
+import { Notas, type Nota } from "./notas";
 
 export const metadata = { title: "Estados financieros" };
 
@@ -155,19 +158,28 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
   const p = validarPeriodo(pedido, pedido, hoy, 1);
 
   let d: Datos | null = null;
+  let flujo: Flujo | null = null;
+  let patrimonio: Patrimonio | null = null;
+  let notas: Nota[] = [];
   let aux: Awaited<ReturnType<typeof leerConciliacion>> | null = null;
   let error = p.ok ? null : p.mensaje;
   if (p.ok) {
     const supabase = await crearCliente();
-    const [r, c] = await Promise.all([supabase.rpc("estados_financieros", { p_corte: p.hasta }), leerConciliacion(p.hasta)]);
+    const [c, ...rs] = await Promise.all([
+      leerConciliacion(p.hasta),
+      supabase.rpc("estados_financieros", { p_corte: p.hasta }), supabase.rpc("flujo_efectivo", { p_corte: p.hasta }),
+      supabase.rpc("cambios_patrimonio", { p_corte: p.hasta }), supabase.rpc("notas_eeff", { p_gestion: Number(p.hasta.slice(0, 4)) }),
+    ]);
     aux = c;
-    if (r.error) {
-      if (r.error.code === "42501") redirect("/sin-acceso");
-      if (r.error.code?.startsWith("PGRST30")) redirect("/entrar");
-      const m = mensajeDeError(r.error);
-      if (!m.esperado) console.error(`estados_financieros: ${r.error.code ?? ""} ${r.error.message}`);
+    // Los cinco juntos o ninguno: un estado suelto se leería como si los demás no tuvieran cifras.
+    const falla = rs.find((r) => r.error)?.error;
+    if (falla) {
+      if (falla.code === "42501") redirect("/sin-acceso");
+      if (falla.code?.startsWith("PGRST30")) redirect("/entrar");
+      const m = mensajeDeError(falla);
+      if (!m.esperado) console.error(`estados_financieros: ${falla.code ?? ""} ${falla.message}`);
       error = m.esperado ? m.mensaje : "No se pudieron calcular los estados. Intenta de nuevo; si sigue igual, avisa a soporte.";
-    } else d = r.data as Datos;
+    } else [d, flujo, patrimonio, notas] = rs.map((r) => r.data) as [Datos, Flujo, Patrimonio, Nota[]];
   }
 
   const corte = p.ok ? p.hasta : pedido ?? "";
@@ -204,6 +216,7 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
         <button type="submit" className="btn btn-primary">Ver</button>
         <div className="rep-atajos">{atajos.map((a) => <Link key={a.etiqueta} className="btn" href={a.href}>{a.etiqueta}</Link>)}</div>
       </form>
+      <AvisoPagina />
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
       {d && <Avisos d={d} conEnlace={ctx.rol === "ADM"} />}
       {d && aux && <Auxiliares r={aux} corte={d.corte} />}
@@ -259,6 +272,19 @@ async function Estados({ searchParams }: { searchParams: PageProps<"/contabilida
           </div>
         </div>
       )}
+      {d && !d.vacio && flujo && patrimonio && (
+        <div className="soc-cols">
+          <div className="soc-col">
+            {hoja("Flujo de Efectivo", `Del ${formatearFecha(d.desde)} al ${formatearFecha(d.corte)}`, <HojaFlujo f={flujo} />)}
+            <DetalleFlujo f={flujo} />
+          </div>
+          <div className="soc-col">
+            {hoja("Cambios en el Patrimonio", `Del ${formatearFecha(d.desde)} al ${formatearFecha(d.corte)}`, <HojaPatrimonio p={patrimonio} balance={d.patrimonio.total} />)}
+            <DetallePatrimonio p={patrimonio} />
+          </div>
+        </div>
+      )}
+      {d && hoja("Notas a los Estados Financieros", `Al ${formatearFecha(d.corte)}`, <Notas gestion={d.corte.slice(0, 4)} notas={notas} />)}
     </section>
   );
 }

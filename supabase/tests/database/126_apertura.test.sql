@@ -1,5 +1,5 @@
 begin;
-select plan(215);
+select plan(218);
 
 -- CTB-03: saldos de apertura (docs/plan-apertura.md). Todo ficticio. Las fechas salen de app.hoy().
 
@@ -273,6 +273,8 @@ select is(pg_temp.cuantos(), (select c from antes), 'revisar no escribe');
 select is((public.revisar_apertura(pg_temp.d('[{"tipo":"cuenta","codigo":"17","debe":"90"}]')) ->> 'queda')::numeric, 90::numeric,
   'revisar dice lo que quedaría por cuadrar, con su signo');
 select lives_ok($$select pg_temp.reg('uno', pg_temp.completo())$$, 'se registra la carga completa');
+select is((select concat_ws(' ', f ->> 'variacion', f ->> 'cuadra', (f ->> 'inicial')::numeric > 0) from public.flujo_efectivo() f), '0 true t', 'el dinero de la apertura es saldo inicial del flujo de efectivo, no una entrada del año');
+select is((select concat_ws(' ', f ->> 'otros', f ->> 'inicial' = f ->> 'final') from public.cambios_patrimonio() f), '0 t', 'ni un cambio del patrimonio');
 select is(pg_temp.cuadre(), '', 'auxiliares = mayor');
 select is(array[pg_temp.caja('ING'), pg_temp.caja('BN1'), pg_temp.caja('IUS'), pg_temp.caja('AHO')], array[1000, 5000, 100, 300]::numeric[], 'saldos de caja, banco y ahorro');
 select is(array[pg_temp.mayor('31'), pg_temp.mayor('22'), pg_temp.mayor('13')], array[0, -300, 700]::numeric[], 'la puente en cero; ahorro por pagar; dólares en Bs');
@@ -380,6 +382,7 @@ select public.cambiar_estado_periodo(id, 'cerrado') from app.periodo where org_i
 select matches(pg_temp.general(pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"1"}]', '31', '2025-03-10')), 'está cerrado', 'mes cerrado');
 
 select is(pg_temp.anular('uno'), 'ok', 'devuelto el dinero y el pago, se anula la carga');
+select is((select concat_ws(' ', (f ->> 'inicial')::numeric, f ->> 'cuadra') from public.flujo_efectivo() f), '0.00 true', 'anulada, el saldo inicial vuelve a cero');
 select is(array[pg_temp.caja('ING'), pg_temp.caja('BN1'), pg_temp.caja('IUS'), pg_temp.caja('AHO'), pg_temp.mayor('31'), pg_temp.mayor('15'),
                 pg_temp.mayor('16'), pg_temp.mayor('21'), pg_temp.mayor('22')], array[0, 0, 0, 0, 0, 0, 0, 0, 0]::numeric[], 'todo en cero');
 select is(pg_temp.cuadre(), '', 'auxiliares = mayor al final');

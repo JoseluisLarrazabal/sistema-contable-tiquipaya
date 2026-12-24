@@ -50,7 +50,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | Historia | Qué |
 |---|---|
 | EF-10 | Plantillas y rubros, base de los demás |
-| EF-03, EF-04, EF-05 · **CEO** | Flujo de efectivo, cambios en el patrimonio y notas |
+| EF-03, EF-04, EF-05 · **CEO** | Flujo de efectivo, cambios en el patrimonio y notas. Hecho en `feat/estados-complementarios` ([`plan-estados-financieros.md`](plan-estados-financieros.md)) |
 | CTB-09, CTB-05 | Ajustes y cierre de gestión ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
 | EF-32, EF-33 | Revisión y emisión por QUIVO |
 | EF-07, EF-08 | Reportes detallados y exportación |

@@ -6,7 +6,7 @@
 | Historias | EF-01 (SIS-94), EF-02 (SIS-95) y la parte de EF-10 (SIS-133) que avisa de cuentas sin rubro |
 | Rama | `feat/estados-financieros`, migración `20270111200000_estados_financieros.sql`, prueba `138_estados_financieros` |
 | Decide | Dirección técnica, con potestad delegada por el CTO. Las reglas de acceso son del CEO y del lineamiento V1.1 ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
-| Fuera | Emisión y exportación (EF-32), revisión y aprobación (EF-33), flujo de efectivo, cambios en el patrimonio y notas (EF-03 a EF-05), columna comparativa, cierre anual (CTB-05) |
+| Fuera | Emisión y exportación (EF-32), revisión y aprobación (EF-33), columna comparativa, cierre anual (CTB-05) |
 
 ## Objetivo
 
@@ -73,3 +73,33 @@ Límites conocidos de los avisos:
 - En la primera gestión, si el primer asiento es posterior al 1 de enero (p. ej. el 2 de enero), el aviso de inicio del libro sale aunque no falte nada.
 - La cantidad de anulaciones de años anteriores incluye las que solo tocan cuentas del balance, aunque el texto diga que afectan el resultado.
 - Anular después de un traspaso de plan un asiento del plan viejo deja saldo en la cuenta vieja: sale como saldo al revés, igual que en Sumas y Saldos.
+
+## Flujo de efectivo, cambios en el patrimonio y notas (24-dic, EF-03, EF-04, EF-05)
+
+El CEO pide los cinco estados. Migración `20270201600000_estados_complementarios`, prueba 165. Están en la misma pantalla, con la misma marca y las mismas reglas de acceso: la contadora ve totales; QUIVO, además, cuentas.
+
+**Flujo de efectivo** (`public.flujo_efectivo`), por el método directo:
+
+- Efectivo son las cuentas de las cajas y los bancos. De cada asiento cuenta su efecto neto en ellas, así un traspaso entre cajas o a banco no aparece.
+- Lo que no movió dinero no entra: lo devengado, lo retenido de una garantía y el costo de lo vendido. Un pago con descuentos se reparte a prorrata entre las cuentas que explican el pago.
+- Los saldos de apertura son saldo inicial, no una entrada del año. Anular un cobro resta de lo cobrado.
+- La diferencia de cambio de los dólares en caja va en un renglón aparte.
+- Comprueba que inicio más movimientos sea igual al libro.
+
+**Clasificación por actividad: decisión técnica que debe confirmar quien firme por QUIVO.** Sale del código del plan modelo:
+
+| Actividad | Contrapartida |
+|---|---|
+| Inversión | Activo no corriente (`12`), menos los derechos por cobrar (`122`) |
+| Financiamiento | Patrimonio, préstamos (`212`), pasivo no corriente (`22`) y el ahorro de los socios |
+| Operación | Todo lo demás |
+
+El plan de la demostración no sigue esos códigos: ahí solo el ahorro y el patrimonio salen de operación.
+
+**Cambios en el patrimonio** (`public.cambios_patrimonio`): inicio, excedente o déficit, cierre, otros movimientos y final, que se compara con el patrimonio del Balance General. QUIVO lo ve también por cuenta.
+
+**Notas:** texto con título, por gestión, dirigido a un estado o a todos. Las escriben la contadora y QUIVO; se numeran solas y cada cambio queda en la bitácora. Se congelan con la emisión (EF-32), que falta.
+
+Medido en local con 50.000 asientos en el año: flujo 0,8 s; cambios en el patrimonio 0,07 s.
+
+Límite: si el plan cambia el código de la cuenta de una caja a mitad de año, el flujo no reconoce la cuenta vieja como efectivo y la pantalla dice «No cuadra».

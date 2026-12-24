@@ -24,7 +24,8 @@ Actualizado el 24-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 - **Hecho en `feat/fecha-pase`**, encima de la del delegado: CAJ-02, cambiar la fecha del pase a banco desde «Cierre del día». Cómo quedó: en el plan. Migración `20270201300000`, prueba 162.
 - **Hecho en `feat/garantias`**, encima de la de la fecha del pase: OPE-06, garantías de alquiler con retención en un solo asiento. Cómo quedó: en el plan. Migración `20270201400000`, prueba 163.
 - **Hecho en `feat/ajustes`**, encima de la de garantías: CTB-13 e INV-03, ajustes controlados de deudas, ahorro e inventario. Cómo quedó: en el plan. Migración `20270201500000`, prueba 164.
-- **Después:** EF-03, EF-04, EF-05. Migración libre: `20270201600000`, prueba 165.
+- **Hecho en `feat/estados-complementarios`**, encima de la de ajustes: EF-03, EF-04 y EF-05, flujo de efectivo, cambios en el patrimonio y notas. Cómo quedó y qué debe revisar QUIVO: [`plan-estados-financieros.md`](plan-estados-financieros.md). Migración `20270201600000`, prueba 165.
+- **Después:** corregir el informe contable y la guía (DOC-01). Migración libre: `20270201700000`, prueba 166.
 - Al juntar `feat/informe-bases` (#91) con esta rama hay que correr todas las pruebas de base: el informe a las bases busca glosas por su comienzo.
 
 Esperan permiso del CTO: unir #89 y #91 sin las pruebas de GitHub (detenidas por facturación), y aplicar las migraciones pendientes en producción.
@@ -85,7 +86,7 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 
 - Seis cajas ([`plan-cajas-por-responsable.md`](plan-cajas-por-responsable.md)): impresión de la constancia en papel. **Antes de cargar producción:** el programa de carga todavía admite una sola caja por tipo y moneda.
 - Conciliación ([`plan-conciliacion.md`](plan-conciliacion.md)): tiempo en la base alojada (0,75 a 0,94 s con 100.000 líneas en local). La revaluación por tipo de cambio (FX-02) saldrá como diferencia hasta que se la enseñe a esta función.
-- Estados financieros preliminares ([`plan-estados-financieros.md`](plan-estados-financieros.md)): impresora real, lector de pantalla, tiempo en la base alojada y el estado «No cuadra». Falta exportar e imprimir en limpio (EF-10), los revisados y aprobados (EF-32) y el resto de estados (EF-03 a 06).
+- Estados financieros preliminares ([`plan-estados-financieros.md`](plan-estados-financieros.md)): impresora real, lector de pantalla, tiempo en la base alojada y el estado «No cuadra». Falta exportar e imprimir en limpio (EF-10), los revisados y aprobados (EF-32).
 - Adelanto de camionetas: el Excel del kardex con semanas futuras pagadas, el rechazo del cambio de modalidad visto en la pantalla (sí con pgTAP y concurrencia) y la impresión en papel. Límite aceptado: dar de baja una camioneta con semanas adelantadas no avisa; hay que anular antes ese recibo.
 - Saldos de apertura: un archivo guardado desde Excel real, la descarga de la plantilla y una carga a la vez que una venta. Revisión: Opus con contexto limpio, `/code-review high`, seguridad y gate de UI; hallazgos aplicados.
 - **Datos de práctica (DEMO-02, SIS-184):** una sola fuente, `supabase/demo.sql` con `pnpm db:demo`: seis roles, las cuatro modalidades y un vehículo que debe cuatro gestiones. Guía en [`entrega/demo/README.md`](entrega/demo/README.md). El cargador roto `cargar-demo.sh` y sus CSV se retiraron. **No habrá demostración el 25** (CTO, 23-dic): la capacitación se hace en el sistema de práctica. El sistema de práctica de la contadora toma la fiscalización y la camioneta cuando se actualice su worktree.

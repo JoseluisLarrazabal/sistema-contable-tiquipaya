@@ -1003,6 +1003,9 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .ef-detalle { padding: 4px 10px 10px; overflow-x: auto; }
 .ef-nota { margin: 8px 0 0; font-size: 13px; }
 .ef-aux { margin: 0; }
+.ef-una-nota { padding: 12px 0; border-bottom: 1px solid var(--color-rule); }
+.ef-una-nota h3 { margin: 0; font-size: var(--text-base); overflow-wrap: anywhere; }
+.ef-texto { margin: 8px 0 12px; max-width: 75ch; white-space: pre-line; overflow-wrap: anywhere; }
 .ef-aux a { display: inline-block; padding-block: 12px; margin-block: -12px; } /* blanco táctil de 44 px */
 .con .ef-comprueba { margin: 0; }
 .con-titulo { margin: 6px 0; font-size: var(--text-base); font-weight: 700; }
