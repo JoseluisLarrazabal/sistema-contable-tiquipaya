@@ -312,14 +312,6 @@ export function Egresos({ usuario, inicial }: { usuario: string; inicial: Datos 
               aria-describedby={desc("importe", "eg-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
             <span id="eg-importe-h" className="hint">Lo que sale de la caja. Mínimo 0,10.</span>
           </div>
-          <div className="field">
-            <label htmlFor="eg-fondo">Fondo</label>
-            <select id="eg-fondo" name="fondo" className="input" value={f.fondo} disabled={!editable} aria-invalid={err("fondo") ?? (avisoFondo && !f.fondo ? true : undefined)} aria-describedby={desc("fondo", "eg-fondo-h")} onChange={(e) => poner({ fondo: e.target.value })}>
-              {fondoConcepto ? (f.fondo ? null : <option value="">Elige un fondo</option>) : <option value="">Sin fondo</option>}
-              {fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
-            </select>
-            <span id="eg-fondo-h" className={avisoFondo ? "hint hint-alerta" : "hint"}>{avisoFondo ?? (!f.concepto ? "El fondo depende del concepto." : fondoConcepto ? "Fondo del concepto. Puedes cambiarlo." : "Este concepto no tiene fondo propio.")}</span>
-          </div>
         </div>
 
         <fieldset className="eg-ben" disabled={!editable}>

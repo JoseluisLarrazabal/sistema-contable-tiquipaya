@@ -58,10 +58,7 @@ export function validarEgreso(e: EntradaEgreso): Validada {
   if (!respaldo) return mal("respaldo", "El respaldo es obligatorio: número de factura o recibo, o escribe «sin respaldo».");
   if (respaldo.length > 200) return mal("respaldo", "El respaldo admite hasta 200 caracteres.");
   if (MALOS.test(s(e.respaldo)) || !bienFormado(s(e.respaldo))) return mal("respaldo", "El respaldo contiene caracteres no permitidos.");
-  const fondo = s(e.fondo).trim();
-  if (fondo.length > 20) return mal("fondo", "Elige el fondo de la lista.");
-
-  // «fondo» va siempre (null = sin fondo): el servidor distingue «no elegí fondo» de «esta pantalla no conoce el fondo del concepto».
-  const datos: Record<string, unknown> = { caja, concepto, importe: aBs(importe), fondo: fondo || null, glosa, respaldo, ...(persona ? { persona_id: persona } : { beneficiario: ben }) };
+  // Egresos sin fondo: el servidor toma el fondo del concepto (o ninguno).
+  const datos: Record<string, unknown> = { caja, concepto, importe: aBs(importe), fondo: null, glosa, respaldo, ...(persona ? { persona_id: persona } : { beneficiario: ben }) };
   return { ok: true, datos, importe };
 }
