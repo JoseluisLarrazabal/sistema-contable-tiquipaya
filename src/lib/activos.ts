@@ -4,13 +4,13 @@ import { formatearFecha } from "./buscar.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 import { sumarDias } from "./reportes.ts";
 
-export type Previa = { activo_id: string; codigo: string; nombre: string; categoria: string; costo: number; acumulada: number; meses: number; importe: number; falta: "cuentas" | "fondo" | null };
+export type Previa = { activo_id: string; codigo: string; nombre: string; categoria: string; costo: number; acumulada: number; meses: number; importe: number; falta: "cuentas" | "fondo" | null; sin_compra: boolean };
 export type Depreciacion = { id: string; hasta: string; activos: number; total: number; asiento_id: string; asiento_numero: number; creado: string; por: string | null; anulada_motivo: string | null };
 export type ActivoReporte = { codigo: string; nombre: string; categoria: string; vida: number | null; fecha_compra: string; ubicacion: string | null; responsable: string | null; costo: number; acumulada: number };
 export type Reporte = { fecha: string; activos: ActivoReporte[]; cuadre: { cuenta: string; nombre: string | null; registro: number; libros: number }[] };
 export type Configuracion = {
   ganancia: string | null; perdida: string | null; cuentas: { codigo: string; nombre: string; para: "activo" | "acumulada" | "ingreso" | "gasto" }[];
-  fondos: { codigo: string; nombre: string }[]; recibos: { id: string; recibo: string; fecha: string; importe: number }[];
+  fondos: { codigo: string; nombre: string; cerrado: boolean }[]; recibos: { id: string; recibo: string; fecha: string; importe: number }[];
 };
 type Historial = { cuando: string; quien: string | null; motivo: string | null; campos: { campo: string; antes: string | null; despues: string | null }[] }[];
 export type Ficha = { cambios: Historial; depreciaciones: { hasta: string; meses: number; importe: number; asiento_id: string; asiento: number }[] };

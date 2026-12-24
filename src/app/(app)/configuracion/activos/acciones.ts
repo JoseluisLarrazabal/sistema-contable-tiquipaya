@@ -12,7 +12,12 @@ export const guardarActivoCategoria = accion(async (f, rpc) => {
   const cod = codigo(f, "codigo").toUpperCase();
   const nombre = texto(f, "nombre", "Nombre", 100, true)!;
   const { deprecia, vida } = depreciaYVida(f);
-  const opcional = (k: string) => (String(f.get(k) ?? "").trim() ? cuenta(f, k) : null);
+  // Vacía es válida; escrita y sin elegir de la lista, no: se guardaría sin cuenta y sin aviso.
+  const opcional = (k: string) => {
+    if (String(f.get(k) ?? "").trim()) return cuenta(f, k);
+    if (String(f.get(`${k}-texto`) ?? "").trim()) throw new Invalida("Elige la cuenta de la lista, o deja el campo vacío.", k);
+    return null;
+  };
   // Crear con el código de una que ya existe la corregiría: antes se pregunta.
   const previa = ((await rpc("activo_categorias", {})) as Categoria[]).find((c) => c.codigo === cod);
   if (previa && f.get("editar") !== "si" && f.get("confirmar") !== "si") {

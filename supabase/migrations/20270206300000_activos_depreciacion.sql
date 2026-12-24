@@ -18,9 +18,11 @@ alter table app.activo_fijo
   add column baja_fecha date,
   add column baja_asiento_id uuid,
   add column baja_operacion_id uuid,
+  add column baja_importe numeric(18, 2), -- lo cobrado, en Bs según el libro
   add constraint activo_fijo_dep_inicial check (dep_inicial between 0 and costo and (dep_inicial = 0 or dep_inicial_hasta is not null)),
   add constraint activo_fijo_dep_hasta check (dep_inicial_hasta = (date_trunc('month', dep_inicial_hasta) + interval '1 month - 1 day')::date),
-  add constraint activo_fijo_baja_datos check (estado = 'baja' or num_nonnulls(baja_fecha, baja_asiento_id, baja_operacion_id) = 0),
+  add constraint activo_fijo_baja_datos check (estado = 'baja' or num_nonnulls(baja_fecha, baja_asiento_id, baja_operacion_id, baja_importe) = 0),
+  add constraint activo_fijo_baja_recibo check ((baja_operacion_id is null) = (baja_importe is null) and (baja_operacion_id is null or baja_asiento_id is not null)),
   add foreign key (org_id, baja_asiento_id) references app.asiento (org_id, id),
   add foreign key (org_id, baja_operacion_id) references app.operacion (org_id, id);
 create unique index activo_fijo_venta on app.activo_fijo (org_id, baja_operacion_id) where baja_operacion_id is not null; -- un recibo vende un solo activo
@@ -154,10 +156,13 @@ begin
   end if;
   -- El costo y lo acumulado ya están en esas cuentas del libro: cambiarlas aquí los dejaría en la vieja.
   if exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo
-               and (c.cuenta_activo is distinct from v_activo or c.cuenta_acumulada is distinct from v_acumulada)
-               and exists (select 1 from app.activo_fijo a join app.depreciacion_linea l on l.org_id = a.org_id and l.activo_id = a.id and l.vivo
-                           where a.org_id = v_org and a.categoria = v_codigo)) then
-    raise exception ''La categoría % ya tiene depreciación registrada: sus cuentas del activo y de la depreciación acumulada no se cambian.'', v_codigo using errcode = ''P0001'';
+               and (c.cuenta_activo <> coalesce(v_activo, '''') or c.cuenta_acumulada <> coalesce(v_acumulada, ''''))
+               and exists (select 1 from app.activo_fijo a where a.org_id = v_org and a.categoria = v_codigo
+                             and (a.baja_asiento_id is not null or exists (select 1 from app.depreciacion_linea l where l.org_id = v_org and l.activo_id = a.id and l.vivo)))) then
+    raise exception ''La categoría % ya tiene depreciación o bajas registradas: sus cuentas del activo y de la depreciación acumulada no se cambian.'', v_codigo using errcode = ''P0001'';
+  end if;
+  if not v_deprecia and exists (select 1 from app.activo_fijo a join app.activo_depreciado(v_org) d on d.activo_id = a.id where a.org_id = v_org and a.categoria = v_codigo and d.acumulada > 0) then
+    raise exception ''La categoría % tiene activos con depreciación: no puede pasar a no depreciarse.'', v_codigo using errcode = ''P0001'';
   end if;
   insert into app.activo_categoria (org_id, codigo, nombre, deprecia, vida_util_anios, cuenta_activo, cuenta_gasto, cuenta_acumulada, fondo)
   values (v_org, v_codigo, v_nombre, v_deprecia, v_vida, v_activo, v_gasto, v_acumulada, v_fondo)
@@ -206,6 +211,20 @@ begin
   v_def := pg_temp.parchar(v_def, 'x.org_id = v_org and x.asiento_id = a.id) then ''Activos fijos''', 'x.org_id = v_org and a.id in (x.asiento_id, x.baja_asiento_id))
         or exists (select 1 from app.depreciacion x where x.org_id = v_org and x.asiento_id = a.id) then ''Activos fijos''');
   execute v_def;
+
+  -- Una cuenta que usan los activos no se apaga por descuido.
+  v_def := pg_get_functiondef('app.cuenta_usos(uuid, text)'::regprocedure);
+  v_def := pg_temp.parchar(v_def, '    select ''el cierre de gestión'' from', '    select ''los activos fijos de «'' || c.nombre || ''»'' from app.activo_categoria c where c.org_id = p_org and p_codigo in (c.cuenta_activo, c.cuenta_gasto, c.cuenta_acumulada)
+    union
+    select ''la venta y baja de activos fijos'' from app.org o where o.id = p_org and p_codigo in (o.activo_ganancia, o.activo_perdida)
+    union
+    select ''el cierre de gestión'' from');
+  execute v_def;
+
+  -- Lo cobrado al vender un activo es de inversión, igual que lo pagado al comprarlo.
+  v_def := pg_get_functiondef('public.flujo_efectivo(date)'::regprocedure);
+  v_def := pg_temp.parchar(v_def, 'else app.flujo_actividad(c.clase, c.codigo) end as actividad', 'when c.codigo = (select g.activo_ganancia from app.org g where g.id = v_org) then ''inversion'' else app.flujo_actividad(c.clase, c.codigo) end as actividad');
+  execute v_def;
   drop function pg_temp.parchar(text, text, text);
 end $$;
 
@@ -226,7 +245,7 @@ end $$;
 
 -- ---------------------------------------------------------------- ACT-02: depreciación
 -- p_hasta: último día de un mes ya terminado (o que termina hoy). Trae lo que se registraría y lo que falta configurar.
-create function public.depreciacion_previa(p_hasta date) returns table (activo_id uuid, codigo text, nombre text, categoria text, costo numeric, acumulada numeric, meses int, importe numeric, falta text)
+create function public.depreciacion_previa(p_hasta date) returns table (activo_id uuid, codigo text, nombre text, categoria text, costo numeric, acumulada numeric, meses int, importe numeric, falta text, sin_compra boolean)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   v_org uuid := app.org_actual();
@@ -234,7 +253,8 @@ begin
   perform app.exigir_rol('ADM', 'CON');
   return query
     select a.id, a.codigo, a.nombre, c.nombre, a.costo, k.acumulada, k.meses, k.importe,
-           case when c.cuenta_gasto is null then 'cuentas' when c.fondo is null then 'fondo' end
+           case when c.cuenta_gasto is null or c.cuenta_activo is null then 'cuentas' when c.fondo is null then 'fondo' end,
+           a.asiento_id is null and a.dep_inicial_hasta is null -- puede ser un activo que solo se controla y no está en los libros
     from app.depreciacion_calculo(v_org, p_hasta) k
     join app.activo_fijo a on a.org_id = v_org and a.id = k.activo_id
     join app.activo_categoria c on c.org_id = v_org and c.codigo = k.categoria
@@ -248,6 +268,7 @@ declare
   v_org uuid := app.org_actual();
   v_total numeric;
   v_falta text;
+  v_anterior date;
   v_lineas jsonb;
   v_asiento uuid;
   v_id uuid;
@@ -257,7 +278,13 @@ begin
   if p_hasta is null or not isfinite(p_hasta) or p_hasta <> (date_trunc('month', p_hasta) + interval '1 month - 1 day')::date or p_hasta > app.hoy(v_org) then
     raise exception 'La depreciación se registra al último día de un mes ya terminado.' using errcode = 'P0001';
   end if;
-  select sum(k.importe), string_agg(distinct c.nombre, ', ') filter (where c.cuenta_gasto is null or c.fondo is null) into v_total, v_falta
+  -- Lo de un año se registra en ese año mientras siga abierto: junto con el siguiente, su gasto caería en el año equivocado.
+  v_anterior := (date_trunc('year', p_hasta) - interval '1 day')::date;
+  if exists (select 1 from app.periodo p where p.org_id = v_org and p.fecha_fin = v_anterior and p.estado = 'abierto')
+     and exists (select 1 from app.depreciacion_calculo(v_org, v_anterior)) then
+    raise exception 'Registra primero la depreciación al %: hay meses de ese año sin depreciar.', to_char(v_anterior, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
+  select sum(k.importe), string_agg(distinct c.nombre, ', ') filter (where num_nulls(c.cuenta_gasto, c.cuenta_activo, c.fondo) > 0) into v_total, v_falta
   from app.depreciacion_calculo(v_org, p_hasta) k join app.activo_categoria c on c.org_id = v_org and c.codigo = k.categoria;
   if v_total is null then
     raise exception 'No queda nada por depreciar al %.', to_char(p_hasta, 'DD/MM/YYYY') using errcode = 'P0001', hint = 'recargar';
@@ -364,7 +391,7 @@ begin
     'cuentas', (select coalesce(jsonb_agg(jsonb_build_object('codigo', c.codigo, 'nombre', c.nombre, 'para', case when c.clase = 'activo' and c.naturaleza = 'acreedora' then 'acumulada' else c.clase::text end) order by c.codigo collate "C"), '[]')
                 from app.cuenta c where c.org_id = v_org and c.plan_id = app.plan_vigente(v_org, app.hoy(v_org)) and c.imputable and c.activa and c.moneda = 'BOB' and not c.requiere_auxiliar
                   and (c.clase, c.naturaleza) in (('activo', 'deudora'), ('activo', 'acreedora'), ('ingreso', 'acreedora'), ('gasto', 'deudora')) and app.cuenta_reservada(v_org, c.codigo) is null),
-    'fondos', (select coalesce(jsonb_agg(jsonb_build_object('codigo', f.codigo, 'nombre', f.nombre) order by f.codigo), '[]') from app.centro_costo f where f.org_id = v_org and coalesce(f.vigente_hasta, 'infinity') >= app.hoy(v_org)),
+    'fondos', (select coalesce(jsonb_agg(jsonb_build_object('codigo', f.codigo, 'nombre', f.nombre, 'cerrado', coalesce(f.vigente_hasta < app.hoy(v_org), false)) order by f.codigo), '[]') from app.centro_costo f where f.org_id = v_org),
     'recibos', (select coalesce(jsonb_agg(jsonb_build_object('id', r.operacion_id, 'recibo', app.comprobante(o.serie, o.numero, o.fecha), 'fecha', r.fecha, 'importe', r.importe) order by r.fecha desc), '[]')
                 from app.activo_recibos(v_org) r join app.operacion o on o.org_id = v_org and o.id = r.operacion_id));
 end $$;
@@ -438,6 +465,9 @@ begin
       if v_r.fondos <> 1 then
         raise exception 'El recibo de la venta reparte su importe en varios fondos: la venta de un activo va a uno solo.' using errcode = 'P0001';
       end if;
+      if extract(year from v_r.fecha) <> extract(year from v_fecha) then
+        raise exception 'El recibo de la venta es del % y la baja del %: tienen que ser del mismo año, o la ganancia queda repartida en dos.', to_char(v_r.fecha, 'DD/MM/YYYY'), to_char(v_fecha, 'DD/MM/YYYY') using errcode = 'P0001';
+      end if;
       v_cobrado := v_r.importe;
       v_fondo := v_r.fondo;
     end if;
@@ -450,9 +480,12 @@ begin
         (2, least(v_neto, v_cobrado), jsonb_build_object('cuenta', v_o.activo_ganancia, 'debe', least(v_neto, v_cobrado), 'centro_costo', v_fondo)),
         (3, v_neto - v_cobrado, jsonb_build_object('cuenta', v_o.activo_perdida, 'debe', v_neto - v_cobrado, 'centro_costo', v_c.fondo)),
         (4, v_a.costo, jsonb_build_object('cuenta', v_c.cuenta_activo, 'haber', v_a.costo))) x (n, importe, l) where x.importe > 0));
+  elsif v_recibo is not null then
+    raise exception 'Un activo sin costo no lleva recibo de venta en su baja.' using errcode = 'P0001';
   end if;
   perform app.fijar_contexto_auditoria(v_motivo);
-  update app.activo_fijo a set estado = 'baja', baja_motivo = v_motivo, baja_fecha = v_fecha, baja_asiento_id = v_asiento, baja_operacion_id = v_recibo::uuid
+  update app.activo_fijo a set estado = 'baja', baja_motivo = v_motivo, baja_fecha = v_fecha, baja_asiento_id = v_asiento, baja_operacion_id = v_recibo::uuid,
+    baja_importe = case when v_recibo is not null then v_cobrado end
   where a.org_id = v_org and a.id = p_id;
 end $$;
 
@@ -478,7 +511,7 @@ begin
   if v_a.baja_asiento_id is not null then
     perform app.revertir_asiento(v_a.baja_asiento_id, v_a.baja_fecha, 'Anulación: ' || v_motivo);
   end if;
-  update app.activo_fijo a set estado = 'en_uso', baja_motivo = null, baja_fecha = null, baja_asiento_id = null, baja_operacion_id = null where a.org_id = v_org and a.id = p_id;
+  update app.activo_fijo a set estado = 'en_uso', baja_motivo = null, baja_fecha = null, baja_asiento_id = null, baja_operacion_id = null, baja_importe = null where a.org_id = v_org and a.id = p_id;
 end $$;
 
 -- El recibo de una venta ya enlazada no se anula suelto: el asiento de la baja cuenta con ese dinero.
@@ -514,7 +547,7 @@ begin
            a.costo, a.ubicacion, a.responsable, a.estado, s.id, s.numero, s.fecha,
            exists (select 1 from app.asiento x where x.org_id = a.org_id and x.revierte_a = s.id), a.baja_motivo,
            a.dep_inicial, a.dep_inicial_hasta, d.acumulada, d.hasta, exists (select 1 from app.depreciacion_linea l where l.org_id = v_org and l.activo_id = a.id and l.vivo),
-           a.baja_fecha, b.id, b.numero, app.comprobante(o.serie, o.numero, o.fecha), o.total
+           a.baja_fecha, b.id, b.numero, app.comprobante(o.serie, o.numero, o.fecha), a.baja_importe
     from app.activo_fijo a
     join app.activo_categoria c on c.org_id = a.org_id and c.codigo = a.categoria
     join app.activo_depreciado(v_org) d on d.activo_id = a.id

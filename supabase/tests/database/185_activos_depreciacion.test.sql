@@ -102,12 +102,15 @@ select is(pg_temp.err($$select public.guardar_activo(pg_temp.v('a'), '{"categori
 select is(public.activo_historial(pg_temp.v('a')) -> 'cambios' -> 0 -> 'campos' -> 0 ->> 'despues', 'Oficina', 'y el traslado queda en su historial');
 select is(jsonb_array_length(public.activo_historial(pg_temp.v('a')) -> 'depreciaciones'), 2, 'junto con sus depreciaciones');
 select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"EQ","nombre":"Equipos","deprecia":true,"vida_util_anios":4,"cuenta_activo":"12","cuenta_gasto":"51","cuenta_acumulada":"15","fondo":"F1"}')$$),
-  '^P0001: La categoría EQ ya tiene depreciación registrada', 'la cuenta acumulada tampoco se cambia');
+  '^P0001: La categoría EQ ya tiene depreciación o bajas', 'la cuenta acumulada tampoco se cambia');
 -- La vida útil sí, y vale hacia adelante: quedan 6.000 y pasa de 4 a 6 años (60 meses por delante).
 savepoint vida;
 select public.guardar_activo_categoria('{"codigo":"EQ","nombre":"Equipos","deprecia":true,"vida_util_anios":6,"cuenta_activo":"12","cuenta_gasto":"51","cuenta_acumulada":"13","fondo":"F1"}') is not null;
 select is(pg_temp.previa('2028-01-31'), 100.00, 'con la vida útil cambiada, 6.000 en 60 meses');
 rollback to vida;
+
+select ok(app.cuenta_usos('aaaaaaaa-0000-0000-0000-000000000001', '51') like '%activos fijos%' and app.cuenta_usos('aaaaaaaa-0000-0000-0000-000000000001', '13') like '%activos fijos%', 'esas cuentas no se apagan por descuido');
+select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"EQ","nombre":"Equipos","deprecia":false}')$$), '^P0001: La categoría EQ', 'ni deja de depreciarse');
 
 -- ============================================================ lo depreciado antes de usar el sistema
 select matches(pg_temp.activo('x', 'EQ', '2025-01-10', 4800, '{"dep_inicial":2400}'), '^P0001: indica hasta qué mes', 'dice hasta qué mes');
@@ -116,6 +119,14 @@ select matches(pg_temp.activo('x', 'TERRENO', '2025-01-10', 4800, '{"dep_inicial
 select is(pg_temp.activo('b', 'EQ', '2025-01-10', 4800, '{"dep_inicial":2400,"dep_inicial_hasta":"2026-12-01"}'), 'ok', 'comprado en 2025, a mitad de su vida');
 select is((select importe from public.depreciacion_previa('2027-12-31') where activo_id = pg_temp.v('b')), 1200.00, 'sigue desde enero de 2027: 100 al mes');
 select is(pg_temp.dep('2027-12-31'), '1200.00', 'el mismo fin de mes se puede completar con lo que faltaba');
+
+-- Lo del año que termina no se junta con el siguiente mientras siga abierto
+savepoint corte;
+select is(pg_temp.activo('z', 'EQ', '2027-11-05', 480), 'ok', 'otro comprado en noviembre');
+select matches(pg_temp.dep('2028-01-31'), '^P0001: Registra primero la depreciación al 31/12/2027', 'noviembre y diciembre van en 2027');
+select is(pg_temp.dep('2027-12-31'), '20.00', 'se registran ahí');
+select is(pg_temp.dep('2028-01-31'), '276.67', 'y después enero');
+rollback to corte;
 
 -- ============================================================ anular una depreciación
 select matches(pg_temp.err($$select public.anular_depreciacion((select id from app.depreciacion where hasta = '2027-01-31'), 'Error')$$), '^P0001: Anula primero la depreciación al 31/12/2027', 'primero la posterior');
@@ -143,6 +154,9 @@ set constraints all immediate; set constraints all deferred;
 select is(jsonb_array_length(public.activos_configuracion() -> 'recibos'), 1, 'el recibo de la venta aparece para elegir');
 -- a: costo 8.000, depreciado 2.166,67, vale 5.833,33; se cobraron 7.000
 select matches(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a'), '{"fecha":"2027-11-05","motivo":"Venta"}')$$), '^P0001: AF-0001 ya está depreciado hasta el 31/01/2028', 'no se vende en un mes ya pasado de su depreciación');
+savepoint anio; -- el recibo de un año y la baja de otro repartirían la ganancia
+select matches(pg_temp.err(format($$select public.dar_baja_activo(pg_temp.v('t'), '{"fecha":"2027-12-20","motivo":"Se vendió","recibo":"%s"}')$$, pg_temp.v('venta'))), '^P0001: El recibo de la venta es del 10/02/2028 y la baja del 20/12/2027', 'la venta y la baja son del mismo año');
+rollback to anio;
 select is(pg_temp.err(format($$select public.dar_baja_activo(pg_temp.v('a'), '{"fecha":"2028-02-10","motivo":"Se vendió","recibo":"%s"}')$$, pg_temp.v('venta'))), 'ok', 'se vende');
 select results_eq($$select x.* from app.activo_fijo f, pg_temp.asiento_de(f.baja_asiento_id) x where f.id = pg_temp.v('a')$$,
   $$values ('13', 2166.67, 0.00, null), ('41', 5833.33, 0.00, 'F1'), ('12', 0.00, 8000.00, null)$$, 'salen el costo y lo acumulado; lo que valía se descuenta de lo cobrado');
@@ -153,6 +167,9 @@ select is((select count(*)::int from pg_temp.cuadre() where registro <> libros),
 select matches(pg_temp.err($$select public.anular_recibos(array[pg_temp.v('venta')], 'Devolución')$$), '^P0001: Este recibo es la venta del activo AF-0001', 'el recibo no se anula suelto');
 select matches(pg_temp.err($$select public.anular_depreciacion(pg_temp.v('dep2028-01-31'), 'Error')$$), '^P0001: AF-0001 se dio de baja con esta depreciación', 'ni la depreciación que usó');
 select is(public.asiento_ficha((select baja_asiento_id from app.activo_fijo where id = pg_temp.v('a'))) ->> 'origen', 'Activos fijos', 'el libro dice de dónde sale');
+
+select is(public.flujo_efectivo() #>> '{inversion,entradas}', '7000.00', 'en el flujo, lo cobrado es de inversión');
+select is((select baja_importe from public.activos_fijos() where id = pg_temp.v('a')), 7000.00, 'la ficha muestra lo cobrado según el libro');
 
 -- Anular la baja
 select is(pg_temp.err($$select public.anular_baja_activo(pg_temp.v('a'), 'No se concretó')$$), 'ok', 'la baja se anula');
@@ -165,6 +182,8 @@ select is(pg_temp.err(format($$select public.dar_baja_activo(pg_temp.v('t'), '{"
 select results_eq($$select x.* from app.activo_fijo f, pg_temp.asiento_de(f.baja_asiento_id) x where f.id = pg_temp.v('t')$$,
   $$values ('41', 7000.00, 0.00, 'F1'), ('52', 43000.00, 0.00, 'F1'), ('14', 0.00, 50000.00, null)$$, 'no hay ganancia: la diferencia es pérdida');
 select matches(pg_temp.err(format($$select public.dar_baja_activo(pg_temp.v('b'), '{"fecha":"2028-02-10","motivo":"Se vendió","recibo":"%s"}')$$, pg_temp.v('venta'))), '^P0002: Ese recibo no es de la venta', 'un recibo vende un solo activo');
+
+select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"TERRENO","nombre":"Terrenos","deprecia":false,"cuenta_activo":"12","fondo":"F1"}')$$), '^P0001: La categoría TERRENO ya tiene depreciación o bajas', 'con una baja en los libros, la cuenta del activo no se cambia');
 
 -- Baja sin venta, con meses por depreciar y con la fecha al día
 update dia set d = '2028-03-20';

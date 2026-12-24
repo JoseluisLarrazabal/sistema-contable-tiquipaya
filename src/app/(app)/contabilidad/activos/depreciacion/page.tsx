@@ -6,6 +6,7 @@ import { FormAccion } from "@/components/form-accion";
 import { mesesTerminados, type Depreciacion, type Previa } from "@/lib/activos";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
+import { leerTodas } from "@/lib/cobro-envio";
 import { hoyIso } from "@/lib/fechas";
 import { rutaAsiento } from "@/lib/libros";
 import { escribe, LECTURA } from "@/lib/menu";
@@ -27,10 +28,15 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   const q = await searchParams, meses = mesesTerminados(hoyIso()), actua = escribe(ctx.rol);
   const hasta = typeof q.hasta === "string" && meses.includes(q.hasta) ? q.hasta : meses[0];
   const supabase = await crearCliente();
-  const [d, p] = await Promise.all([supabase.rpc("depreciaciones"), actua ? supabase.rpc("depreciacion_previa", { p_hasta: hasta }) : null]);
-  exigirLectura(d.error ?? p?.error);
-  const hechas = (d.data ?? []) as Depreciacion[], previa = (p?.data ?? []) as Previa[];
-  const total = previa.reduce((s, x) => s + aCentavos(x.importe), 0), falta = [...new Set(previa.filter((x) => x.falta).map((x) => x.categoria))];
+  const [d, p] = await Promise.all([supabase.rpc("depreciaciones"), actua ? leerTodas<Previa>(async (a, b) => { // por páginas: la API corta en 1000 y el total saldría de menos
+    const { data, error } = await supabase.rpc("depreciacion_previa", { p_hasta: hasta }).range(a, b);
+    exigirLectura(error);
+    return (data ?? []) as Previa[];
+  }) : []]);
+  exigirLectura(d.error);
+  if (!p) throw new Error("activos: la depreciación tiene demasiadas filas");
+  const hechas = (d.data ?? []) as Depreciacion[], previa = p;
+  const total = previa.reduce((s, x) => s + aCentavos(x.importe), 0), falta = [...new Set(previa.filter((x) => x.falta).map((x) => x.categoria))], sueltos = previa.filter((x) => x.sin_compra).map((x) => x.codigo);
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/contabilidad/activos">← Activos fijos</Link></p>
@@ -70,6 +76,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
                   <tfoot><tr><th scope="row" colSpan={6}>Total</th><td className="num"><b>{formatearMonto(total)}</b></td></tr></tfoot>
                 </table>
               </div>
+              {sueltos.length > 0 && <p className="hint">Sin asiento de compra anotado: {sueltos.slice(0, 10).join(", ")}{sueltos.length > 10 && ` y ${sueltos.length - 10} más`}. Comprueba que estén en los libros. Lo que solo se controla va en una categoría que no se deprecia.</p>}
               {falta.length > 0 ? (
                 <p className="lib-aviso">Faltan las cuentas o el fondo de {falta.join(", ")}. Elígelos en <Link href="/configuracion/activos">Categorías de activos</Link> y vuelve aquí.</p>
               ) : (

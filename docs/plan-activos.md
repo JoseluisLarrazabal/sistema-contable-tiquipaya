@@ -17,6 +17,9 @@
 - **Cambiar la vida útil** vale hacia adelante. Lo ya registrado no se toca.
 - **Asiento de la depreciación:** Debe gasto (con su fondo), Haber depreciación acumulada, con fecha del último día del mes. El del 31-dic queda marcado como ajuste de cierre.
 - **Asiento de la venta o la baja:** Debe depreciación acumulada, Haber costo. Lo que el activo todavía valía se descuenta de lo cobrado, y lo que no alcanza es pérdida. Ejemplo: vale 5.833,33 y se cobran 7.000, la ganancia es 1.166,67.
+- **La venta y su recibo son del mismo año.** Si no, la ganancia quedaría repartida en dos.
+- **Lo de un año se registra en ese año:** mientras diciembre siga abierto, no se registra el año siguiente con meses pendientes del anterior.
+- **En el flujo de efectivo**, lo cobrado por la venta es inversión.
 - **Antes de dar de baja** se registra la depreciación hasta el mes anterior.
 - **Con depreciación registrada** no se cambian la categoría, la compra, el costo ni lo ya depreciado. Para corregirlos se anula antes la depreciación.
 - **Anular** hace el asiento contrario con la misma fecha, si el mes sigue abierto. Primero la depreciación más reciente. El recibo de una venta no se anula mientras la baja esté vigente.
@@ -30,6 +33,8 @@
 
 ## Falta o no está verificado
 
+- Baja a mitad de un mes que ya se depreció entero: se acepta, y el reporte a un día intermedio de ese mes muestra una diferencia. A fin de mes cuadra.
+- No registrar a mano la depreciación de un activo que está en el registro: el sistema no la ve y la volvería a proponer.
 - Que la contadora confirme la vida útil de cada categoría y si alguna lleva valor residual (hoy no se admite).
 - Amortización de intangibles: es el mismo cálculo; basta una categoría con sus cuentas.
 - Cambio de plan de cuentas (CTB-07): las cuentas de la categoría van por código; al cambiar de plan hay que revisarlas.

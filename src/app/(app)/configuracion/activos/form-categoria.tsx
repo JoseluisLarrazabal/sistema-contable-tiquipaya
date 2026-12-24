@@ -22,7 +22,7 @@ export function FormCategoria({ c, conf }: { c: Categoria | null; conf: Configur
         <label htmlFor={`fondo-${id}`}>Fondo que paga la depreciación</label>
         <select id={`fondo-${id}`} name="fondo" className="input" defaultValue={c?.fondo ?? ""}>
           <option value="">Sin elegir</option>
-          {conf.fondos.map((f) => <option key={f.codigo} value={f.codigo}>{f.codigo} · {f.nombre}</option>)}
+          {conf.fondos.filter((f) => !f.cerrado || f.codigo === c?.fondo).map((f) => <option key={f.codigo} value={f.codigo}>{f.codigo} · {f.nombre}{f.cerrado && " (cerrado)"}</option>)}
         </select>
         <ErrorCampo name="fondo" />
       </div>

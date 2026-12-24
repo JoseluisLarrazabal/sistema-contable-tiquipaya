@@ -40,7 +40,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
         {"error" in r && <p className="err" role="alert"><Icono nombre="circle-alert" />{r.error}</p>}
       </div>
       {d && t && (
-        <article className="rep-hoja" aria-label="Activos fijos y depreciación">
+        <article className="rep-hoja rep-h" aria-label="Activos fijos y depreciación">
           <header className="rep-cab">
             <div>
               <p className="rep-org">{ctx.orgNombre}</p>
