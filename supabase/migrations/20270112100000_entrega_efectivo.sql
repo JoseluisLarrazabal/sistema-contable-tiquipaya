@@ -34,14 +34,10 @@ create function public.registrar_entrega_efectivo(
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_rol app.rol;
   v_org uuid;
   v_id uuid;
 begin
-  v_rol := app.rol_actual();
-  if v_rol not in ('ADM', 'CON') then
-    raise exception 'Solo la contadora puede registrar la entrega de efectivo.' using errcode = 'P0001';
-  end if;
+  perform app.exigir_rol('ADM', 'CON');
   v_org := app.org_actual();
   if p_importe is null or p_importe <= 0 then
     raise exception 'El importe de la entrega debe ser mayor que cero.' using errcode = 'P0001';
