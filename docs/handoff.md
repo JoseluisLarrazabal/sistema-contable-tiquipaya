@@ -32,7 +32,9 @@ Actualizado el 24-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 - **Subcuentas contables** (CTB-11, `feat/subcuentas`, sobre QA-01): código, saldo y Mayor por persona y por vehículo. Cómo quedó: en el plan. Migración `20270201900000`, prueba 167. Revisado. El sistema de práctica necesita reiniciarse para verlas: sus cuentas de deudas se crearon sin la casilla de subcuenta.
 - **Distribución por fondo** (CFG-02, SIS-147, `feat/distribucion-fondos`, sobre subcuentas): una pantalla para decidir a qué fondo va cada concepto, con fecha; solo Contabilidad la cambia. Cómo quedó: [`plan-distribucion-fondos.md`](plan-distribucion-fondos.md). Migración `20270202100000`, prueba 168. Revisado; 7.241 pruebas de base en verde. Contiene todas las ramas del CEO.
 - Migración libre: `20270203100000`, prueba 169.
-- **Unión ensayada el 24-dic** con #89 y #91 incluidos: 7.162 pruebas de base, 432 unitarias, tipos y compilación en verde; uso simultáneo, 20 de 20 en `feat/subcuentas`, sin esas dos. La unión se ensayó antes de las subcuentas; `feat/subcuentas` tiene 7.160 pruebas de base en verde y contiene todas las ramas del CEO. Chocan solo dos archivos: en `124_roles_matriz` van las dos listas (`informe_bases` en consulta y `VEN` en `registrar_ahorro`), y en este documento, los dos párrafos.
+- **Unión ensayada el 24-dic** con todas las ramas del CEO, #89 y #91 juntas: 7.294 pruebas de base, 437 unitarias, tipos y compilación en verde. Uso simultáneo, en verde en `feat/distribucion-fondos`, sin esas dos. `feat/distribucion-fondos` contiene todas las ramas del CEO. Chocan solo dos archivos: en `124_roles_matriz` van las dos listas (`informe_bases` en consulta y `VEN` en `registrar_ahorro`), y en este documento, los dos párrafos.
+- PR #97 de Anett (cambiar la fecha del pase): repite CAJ-02, ya hecho en `feat/fecha-pase`. No se une.
+- **FON-01** (traspasos entre fondos, SIS-166): lo único del CEO sin construir. Falta que la contadora diga qué cuentas lleva el asiento.
 
 Esperan permiso del CTO: unir #89 y #91 sin las pruebas de GitHub (detenidas por facturación), y aplicar las migraciones pendientes en producción.
 
