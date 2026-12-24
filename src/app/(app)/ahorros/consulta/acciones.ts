@@ -9,7 +9,7 @@ const accion = crearAccion("ahorros", "/ahorros/consulta", "CON", "ADM")(async (
   if (!UUID.test(operacion)) throw new Invalida("Recarga la página e intenta de nuevo.");
   if (!UUID.test(persona)) throw new Invalida("Elige al socio correcto de la lista.", "persona");
   const r = (await rpc("corregir_ahorro", { p_operacion: operacion, p_persona: persona, p_motivo: texto(f, "motivo", "Motivo", 300, true) })) as { recibo: string };
-  return { ok: `El ahorro quedó a nombre del socio correcto, con el recibo ${r.recibo}.`, ir: `/ahorros/consulta?persona=${persona}` };
+  return { ok: `El ahorro quedó a nombre del socio correcto, con el recibo ${r.recibo}.` };
 });
 export async function corregirSocio(f: FormData) {
   return accion(f);

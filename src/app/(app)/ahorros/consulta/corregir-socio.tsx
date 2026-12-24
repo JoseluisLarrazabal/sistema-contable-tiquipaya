@@ -11,11 +11,11 @@ function Socio() {
   const { error, idError } = useCampo("persona");
   return (
     <div className="field">
-      <CajaBusqueda etiqueta="Socio correcto" placeholder="Nombre, documento, código o placa" unaPorPersona errorId={error ? idError : undefined}
+      <CajaBusqueda etiqueta="Socio correcto" placeholder="Nombre, documento, código o placa" unaPorPersona errorId={error && !persona ? idError : undefined}
         alElegir={(x) => setPersona({ id: x.persona_id, nombre: `${x.nombre} · Cód. ${x.persona_codigo}` })} alEditar={() => setPersona(null)} />
       <input type="hidden" name="persona" value={persona?.id ?? ""} />
       <p className="hint" role="status">{persona?.nombre ?? "Elige al socio de la lista."}</p>
-      <ErrorCampo name="persona" />
+      {!persona && <ErrorCampo name="persona" />}
     </div>
   );
 }

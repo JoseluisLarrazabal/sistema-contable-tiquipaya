@@ -325,6 +325,7 @@ where o.nombre = 'SMTT (desarrollo)'
       ('13', 'Cuentas por cobrar Bs', 'deudora', 'activo', true, 'BOB'),
       ('14', 'Cuentas por cobrar USD', 'deudora', 'activo', true, 'USD'),
       ('22', 'Cuentas por pagar Bs', 'acreedora', 'pasivo', true, 'BOB'),
+      ('25', 'Garantías de alquiler recibidas', 'acreedora', 'pasivo', true, 'BOB'),
       ('23', 'Cuentas por pagar USD', 'acreedora', 'pasivo', true, 'USD'),
       ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, 'BOB'),
       ('31', 'Capital y deudas anteriores al sistema', 'acreedora', 'patrimonio', true, 'BOB'),
@@ -344,7 +345,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_regla('DEUDAS', 'salida', null, make_date(v_anio, 1, 1),
       '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
     perform public.marcar_cuenta_deuda(c.cod, c.tipo)
-    from (values ('13', 'cobrar'), ('14', 'cobrar'), ('22', 'pagar'), ('23', 'pagar')) c (cod, tipo);
+    from (values ('13', 'cobrar'), ('14', 'cobrar'), ('22', 'pagar'), ('23', 'pagar'), ('25', 'pagar')) c (cod, tipo);
 
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     -- La caja necesita fondos para prestar y pagar.
