@@ -99,3 +99,21 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 ## Registro de planes cerrados
 
 (vacío)
+
+## Sesión 24-dic-2026
+
+### Completado
+- PRs 57, 58, 60, 88, 89, 90, 91, 92 verificados localmente (typecheck, lint, build, db tests) y pusheados.
+- Tecnicas (PR #57) rebaseada sobre main; fallos de 136_cajas y 154_devolucion corregidos (caja_de).
+- SIS-206 (CTB-12) glosa completa en asientos: commit en anett/entrega-uat.
+- SIS-214 (DOC-01) documentado en docs/cambios-ceo-23dic.md.
+- Linear actualizado: SIS-125, SIS-206, SIS-214 a Done; SIS-159, SIS-126, SIS-116 ya Done.
+- Página /pendientes creada y ruta pública en proxy.
+
+### Pendiente (próxima sesión)
+- REP-07 (SIS-205): filtros en Libro Diario (Todos/Automáticos/Manuales).
+- CXC-06/07/08 (SIS-199/200/201): módulo de cuentas por cobrar.
+- OPE-05 (SIS-203): egresos desde banco.
+- BAN-06 (SIS-209): movimientos propios del banco.
+- CAJ-02 (SIS-211): cambiar fecha del pase a banco.
+- ROL-06 (SIS-210): delegado solo mira.
