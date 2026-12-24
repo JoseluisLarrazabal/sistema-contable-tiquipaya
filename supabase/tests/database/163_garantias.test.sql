@@ -109,6 +109,8 @@ select matches(pg_temp.pagar('e2', 'g3', 10, '{"importe":10,"cuenta":"41","fondo
 select matches(pg_temp.pagar('e3', 'g3', 10, '{"importe":0,"cuenta":"41","fondo":"BC","motivo":"Daños"}'), 'mayor que cero', 'el importe también');
 select matches(pg_temp.pagar('e4', 'g3', 10, '{"importe":10,"cuenta":"11","motivo":"Daños"}'), 'es de una caja', 'no se retiene contra una caja');
 select matches(pg_temp.pagar('e5', 'g3', 10, '{"importe":10,"cuenta":"22","motivo":"Daños"}'), 'lleva el saldo por deuda', 'ni contra otra cuenta de deudas');
+select matches(pg_temp.pagar('e8', 'g3', 10, '{"importe":10,"cuenta":"62","fondo":"BC","motivo":"Daños"}'), 'cuenta de ingreso', 'ni contra un gasto');
+select matches(pg_temp.pagar('e9', 'g3', 10, '{"importe":10,"cuenta":"41","fondo":"BC","motivo":"..."}'), 'Escribe el motivo', 'un motivo sin palabras no sirve');
 select matches(pg_temp.pagar('e6', 'g3', 10, '{"importe":10,"cuenta":"41","fondo":"BC","motivo":"Daños","otra":1}'), '^P0001', 'ni con datos de más');
 select is(pg_temp.rpc('c1', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.v('beto'), 'cuenta', '13', 'caja', 'ING', 'importe', 20, 'descripcion', 'Préstamo')), 'ok', 'una deuda por cobrar');
 select matches(pg_temp.pagar('e7', 'c1', 10, '{"importe":10,"cuenta":"41","fondo":"BC","motivo":"Daños"}'), 'solo se retiene al pagar', 'al cobrar no se retiene');

@@ -62,7 +62,13 @@ select pg_temp.parchar('public.cobrar_pagar_obligacion(text,jsonb)', '  if v_apl
     if v_d.tipo <> ''pagar'' or v_d.moneda <> ''BOB'' then
       raise exception ''solo se retiene al pagar o devolver una deuda en bolivianos'' using errcode = ''P0001'';
     end if;
+    if v_r ->> ''respaldo'' !~ ''[[:alnum:]]'' then
+      raise exception ''Escribe el motivo de la retención.'' using errcode = ''P0001'';
+    end if;
     perform app.obl_contrapartida(v_org, v_r ->> ''cuenta'', v_r ->> ''fondo'', v_hoy);
+    if not exists (select 1 from app.cuenta c where c.org_id = v_org and c.plan_id = app.plan_vigente(v_org, v_hoy) and c.codigo = v_r ->> ''cuenta'' and c.clase = ''ingreso'') then
+      raise exception ''lo retenido va a una cuenta de ingreso: la % no lo es'', v_r ->> ''cuenta'' using errcode = ''P0001'';
+    end if;
     v_aplic := v_aplic + v_ret;
   end if;
   if v_aplic <= 0 then');
