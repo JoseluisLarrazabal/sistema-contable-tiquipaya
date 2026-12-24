@@ -61,7 +61,7 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
 - En una fila «banco», `valor` es `general` o `ahorro`. No se puede cambiar cuando la cuenta ya tiene movimientos.
 - Si la base rechaza un paso, se detiene y dice qué quedó cargado.
 - Después de cargar, resolver filas `por validar` y volver a correr carga solo lo nuevo.
-- Lo que no hace: usuarios, socios, vehículos, saldos ni deudas. Las cuentas de faltante y sobrante del arqueo no se cargan: el sistema ya usa `6410101` y `4310103` del plan.
+- Lo que no hace: usuarios, saldos ni deudas; los socios y vehículos tienen su propio programa (abajo). Las cuentas de faltante y sobrante del arqueo no se cargan: el sistema ya usa `6410101` y `4310103` del plan.
 - Sin nombre y número de cuenta del banco no hay pase al cierre. Se cargan por pantalla (Configuración → Cajas), o con una copia de la carpeta **fuera del repositorio**:
 
   ```bash
@@ -71,6 +71,30 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
 
   Antes de aplicar, cotejar con el extracto cada número que muestra la revisión. Borrar la copia al terminar.
 - **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Con el plan ya activo solo se enciende si alguna fila de la carga la usa; si no, se enciende en Configuración → Plan de cuentas. Nunca apaga una cuenta. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.
+
+## Socios y vehículos (CTO)
+
+`pnpm cargar:socios` carga la «Lista de socios» que imprime el sistema anterior del sindicato: personas, afiliación a su línea, vehículos con placa, año y notas, e inquilinos (como clientes). **La lista tiene datos personales: nunca entra al repositorio, a Linear ni a un documento.** El programa se niega a leerla desde aquí y solo imprime cantidades.
+
+Usa las mismas variables que el programa de arriba, y además:
+
+```bash
+mkdir -m 700 ~/carga-socios && cp "…/LISTA DE SOCIOS.xls" ~/carga-socios/socios.xls
+cd ~/carga-socios && soffice --headless --convert-to 'csv:Text - txt - csv (StarCalc):59,34,76,1' socios.xls && cd -
+export SOCIOS_CSV=~/carga-socios/socios.csv
+export SOCIOS_DESDE=2026-12-23      # la fecha en que se imprimió la lista
+export GESTION_EXENTA=2026          # sin las semanas de 2026, un vehículo no puede comprar 2027
+
+pnpm cargar:socios                  # solo revisa
+pnpm cargar:socios --aplicar        # escribe
+```
+
+- **No se puede deshacer:** un socio o un vehículo no se borra. Primero el respaldo (`scripts/respaldar.sh`).
+- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: código con «(0)», placa en dos filas, mismo documento en dos personas, mismo nombre con dos documentos, línea vacía. La contadora corrige la lista (por ejemplo, borra el «(0)» de quien sigue activo) y se vuelve a correr: carga solo lo nuevo.
+- Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
+- Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.
+- `GESTION_EXENTA` marca 2026 como exento, con el motivo «Cargado de la lista de socios del sistema anterior». Contabilidad puede poner después las semanas reales en la ficha del vehículo, mientras no haya comprado su primera hoja de 2027.
+- Al terminar, borrar `~/carga-socios`.
 
 ## Motivos de reposición
 

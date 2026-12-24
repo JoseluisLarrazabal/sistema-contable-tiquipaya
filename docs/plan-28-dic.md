@@ -26,6 +26,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | ROL-06 · **CEO** | **Hecha.** El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
 | BAN-06 y OPE-05 · **CEO** | **Hechas.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
 | CXC-05, CC-02 | **Hechas.** Estado de cuenta en Excel e informe a las bases | Equipo técnico |
+| Socios y vehículos | **Programa hecho.** Carga la lista oficial del sindicato (24-dic); falta correrlo en producción y que la contadora aclare las filas dudosas | Equipo técnico y CTO |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato | Anett |
 | COM-04, ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
 | OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |

@@ -84,7 +84,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               <span className="v">{titularId ? <Link href={`/socios/persona/${titularId}`}>{titular}</Link> : (titular ?? "—")}</span></div>
             <div className="kv"><span className="k">Código</span><span className="v num">{v.codigo}</span></div>
             <div className="kv"><span className="k">Modalidad</span><span className="v">{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</span></div>
+            {v.anio && <div className="kv"><span className="k">Año</span><span className="v num">{v.anio}</span></div>}
           </div>
+          {v.nota && <p className="hint">{v.nota}</p>}
         </div>
         {baja && (
           <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
@@ -212,12 +214,14 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
 
               <h2 className="sec">Datos del vehículo</h2>
               <details className="acc" name="acciones">
-                <summary>Editar código, línea y modalidad</summary>
+                <summary>Editar los datos del vehículo</summary>
                 <FormAccion accion={guardarVehiculo} boton="Guardar datos">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="dv-codigo" name="codigo" etiqueta="Código" maxLength={20} defaultValue={v.codigo} />
                   <SelectLinea id="dv-linea" lineas={lineas} valor={v.linea_id} vacio="Sin cambio" />
                   <SelectModalidad id="dv-modalidad" valor={v.modalidad} />
+                  <Campo id="dv-anio" name="anio" etiqueta="Año (opcional)" inputMode="numeric" maxLength={4} defaultValue={v.anio ?? ""} />
+                  <Campo id="dv-nota" name="nota" etiqueta="Notas (opcional)" maxLength={500} defaultValue={v.nota ?? ""} ayuda="Por ejemplo, el número de móvil. Las ve quien puede ver la ficha." />
                 </FormAccion>
               </details>
             </>

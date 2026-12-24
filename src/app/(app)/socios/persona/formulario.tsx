@@ -19,6 +19,7 @@ export function FormPersona({ persona }: { persona?: Persona }) {
       </div>
       <Campo id="documento" name="documento" etiqueta="Documento (CI o NIT)" maxLength={30} defaultValue={p?.documento ?? ""} ayuda="No se puede repetir en la organización." />
       <Campo id="telefono" name="telefono" etiqueta="Teléfono" type="tel" maxLength={30} defaultValue={p?.telefono ?? ""} />
+      <Campo id="direccion" name="direccion" etiqueta="Dirección" maxLength={200} defaultValue={p?.direccion ?? ""} />
       {!p && <Campo id="codigo" name="codigo" etiqueta="Código (opcional)" maxLength={20} ayuda="Vacío: el sistema asigna PER-0001, PER-0002…" />}
     </FormAccion>
   );
