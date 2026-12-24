@@ -20,30 +20,30 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 
 | Historia | Qué | Quién |
 |---|---|---|
-| CTB-12 · **CEO** | **Hecha, sin unir.** Glosa completa en los asientos automáticos. Se graba con el asiento y no se cambia | Equipo técnico |
-| REP-08 · **CEO** | **Hecha, sin unir.** Libro Diario con su formato y hasta la gestión completa. Incluye REP-07 | Equipo técnico |
-| REP-09 · **CEO** | **Hecha, sin unir.** Libro Mayor con su formato, por persona y vehículo. Incluye CXC-07 | Equipo técnico |
-| ROL-06 · **CEO** | **Hecha, sin unir.** El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
-| BAN-06 y OPE-05 · **CEO** | **Hechas, sin unir.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
-| CXC-05, CC-02 | Terminados; falta unirlos | CTO: permiso o CI |
+| CTB-12 · **CEO** | **Hecha.** Glosa completa en los asientos automáticos. Se graba con el asiento y no se cambia | Equipo técnico |
+| REP-08 · **CEO** | **Hecha.** Libro Diario con su formato y hasta la gestión completa. Incluye REP-07 | Equipo técnico |
+| REP-09 · **CEO** | **Hecha.** Libro Mayor con su formato, por persona y vehículo. Incluye CXC-07 | Equipo técnico |
+| ROL-06 · **CEO** | **Hecha.** El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
+| BAN-06 y OPE-05 · **CEO** | **Hechas.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
+| CXC-05, CC-02 | **Hechas.** Estado de cuenta en Excel e informe a las bases | Equipo técnico |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato | Anett |
 | COM-04, ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
-| OPE-04, CXC-06, CXC-08 | **Hechas, sin unir.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
-| QA-01 | **Hecha, sin unir.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Faltan T11 y T13, que dependen de BAN-04 y EXT-04 | Equipo técnico |
+| OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
+| QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Faltan T11 y T13, que dependen de BAN-04 y EXT-04 | Equipo técnico |
 
 ### 2. Primera semana de uso (26 al 28)
 
 | Historia | Qué | Quién |
 |---|---|---|
-| CAJ-02 · **CEO** | **Hecha, sin unir.** Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
-| OPE-06 · **CEO** | **Hecha, sin unir.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
-| CTB-13 e INV-03 · **CEO** | **Hechas, sin unir.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
+| CAJ-02 · **CEO** | **Hecha.** Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
+| OPE-06 · **CEO** | **Hecha.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
+| CTB-13 e INV-03 · **CEO** | **Hechas.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
 | AHO-07, KAR-09 | Mueven dinero: diseño con visto bueno antes de programar | Anett |
 | CXC-03, CXC-04, CXP-03, SOC-01, SOC-02 | Cartera, vencimientos y ficha del socio | Anett |
 | COM-01 | Tickets de 80 mm: falta el modelo de impresora | Anett |
 | QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
-| CFG-02 | **Hecha, sin unir.** A qué fondo va cada concepto, en una pantalla y con fecha ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md)) | Equipo técnico |
-| FON-01 | **Hecha, sin unir.** Traspasos entre fondos: un asiento manual con el fondo del que sale en el Debe y el fondo al que va en el Haber, y una constancia en carta que firman el responsable de caja y el delegado. No mueve caja ni banco. Antes del primero, la contadora elige las dos cuentas (SIS-166). Límite: el informe a las bases muestra lo cobrado y lo pagado, así que un traspaso no aparece ahí | Equipo técnico |
+| CFG-02 | **Hecha.** A qué fondo va cada concepto, en una pantalla y con fecha ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md)) | Equipo técnico |
+| FON-01 | **Hecha.** Traspasos entre fondos: un asiento manual con el fondo del que sale en el Debe y el fondo al que va en el Haber, y una constancia en carta que firman el responsable de caja y el delegado. No mueve caja ni banco. Antes del primero, la contadora elige las dos cuentas (SIS-166). Límite: el informe a las bases muestra lo cobrado y lo pagado, así que un traspaso no aparece ahí | Equipo técnico |
 
 ### 3. Los cinco estados financieros y el cierre
 
@@ -61,7 +61,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 
 | Historia | Qué |
 |---|---|
-| CTB-11 · **CEO** | **Hecha, sin unir.** Código propio para la subcuenta de cada socio y vehículo. Cada persona y cada vehículo recibe un número fijo que pone la base; con el código de la cuenta forma el de su subcuenta: `1120103-0007` es la persona 7 y `1120103-0007-0012`, su vehículo 12. El vehículo separa solo en las cuentas de deudas por cobrar: ahí `-0000` es lo que no corresponde a ningún vehículo y el código corto es el total de la persona. «Contabilidad», «Subcuentas» da el saldo de cada una, con total por propietario, y abre su Mayor. El plan no crece con una cuenta por socio |
+| CTB-11 · **CEO** | **Hecha.** Código propio para la subcuenta de cada socio y vehículo. Cada persona y cada vehículo recibe un número fijo que pone la base; con el código de la cuenta forma el de su subcuenta: `1120103-0007` es la persona 7 y `1120103-0007-0012`, su vehículo 12. El vehículo separa solo en las cuentas de deudas por cobrar: ahí `-0000` es lo que no corresponde a ningún vehículo y el código corto es el total de la persona. «Contabilidad», «Subcuentas» da el saldo de cada una, con total por propietario, y abre su Mayor. El plan no crece con una cuenta por socio |
 | BAN-03, BAN-04, BAN-05 | Conciliación sobre el extracto ya cargado |
 | FX-02, FX-03, DEC-17 | Diferencia de cambio, dólares en custodia y préstamos |
 | KAR-04, APO-01, CTB-07 | Kardex, aportes y cambio de plan |
