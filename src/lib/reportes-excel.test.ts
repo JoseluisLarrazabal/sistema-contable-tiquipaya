@@ -37,8 +37,8 @@ test("REP-02: sin documentos, cinco columnas", () => {
 });
 
 const caja: CajaReporte = { tipo: "ingresos", desde: "2026-12-01", hasta: "2026-12-01", cajas: [
-  { codigo: "ING", nombre: "Caja Bs", moneda: "BOB", saldo_inicial: 10, ingresos: 5, egresos: 2, anulaciones_previas: -1, neto: 2, saldo_final: 12 },
-  { codigo: "IUS", nombre: "Caja USD", moneda: "USD", saldo_inicial: 1, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 1 }],
+  { codigo: "ING", nombre: "Caja Bs", moneda: "BOB", saldo_inicial: 10, ingresos: 5, egresos: 2, anulaciones_previas: -1, neto: 2, saldo_final: 12, entregas_recibidas: 0, entregas_hechas: 0 },
+  { codigo: "IUS", nombre: "Caja USD", moneda: "USD", saldo_inicial: 1, ingresos: 0, egresos: 0, anulaciones_previas: 0, neto: 0, saldo_final: 1, entregas_recibidas: 0, entregas_hechas: 0 }],
   movimientos: [{ fecha: "2026-12-01", hora: "09:30", caja: "ING", moneda: "BOB", operacion: "Hoja", cliente: null, detalle: null, recibo: "HR 000001", ingreso: 5, egreso: null, anulado: false },
     { fecha: "2026-12-01", hora: "10:00", caja: "IUS", moneda: "USD", operacion: "Hoja", cliente: null, detalle: null, recibo: "HR 000002", ingreso: null, egreso: 1, anulado: false }] };
 
@@ -57,8 +57,15 @@ test("REP-03/04: el resumen de cajas trae las anulaciones de días anteriores", 
   assert.equal((h.filas[i + 1][5] as { value: unknown }).value, -1);
 });
 
+test("varias cajas de una moneda: el total no cuenta dos veces lo entregado entre ellas", () => {
+  const bs = { ...caja.cajas[0], saldo_inicial: 0, ingresos: 100.1, egresos: 30, anulaciones_previas: 0, neto: 70.1, saldo_final: 70.1, entregas_recibidas: 0, entregas_hechas: 30 };
+  const h = hojaCaja("caja-ingresos", { ...caja, cajas: [bs, { ...bs, codigo: "IA", ingresos: 30.2, egresos: 0, neto: 30.2, saldo_final: 30.2, entregas_recibidas: 30, entregas_hechas: 0 }] });
+  const total = h.filas.find((f) => (f[0] as { value: unknown })?.value === "Total (sin las entregas entre cajas)")!.map((c) => (c as { value: unknown }).value);
+  assert.deepEqual(total.slice(2), [0, 100.3, 0, 0, 100.3, 100.3]);
+});
+
 test("REP-03 sin dólares: sin columnas ni saldos en $us", () => {
-  const h = hojaCaja("caja-ahorro", { ...caja, tipo: "ahorro", cajas: [{ ...caja.cajas[0], codigo: "AHO" }, { ...caja.cajas[1], codigo: "AUS", saldo_inicial: 0, saldo_final: 0 }], movimientos: [caja.movimientos[0]] });
+  const h = hojaCaja("caja-ahorro", { ...caja, tipo: "ahorro", cajas: [{ ...caja.cajas[0], codigo: "AHO" }, { ...caja.cajas[1], codigo: "AUS", saldo_inicial: 0, saldo_final: 0, entregas_recibidas: 0, entregas_hechas: 0 }], movimientos: [caja.movimientos[0]] });
   assert.equal(h.anchos.length, 9);
   assert.ok(!h.filas.flat().some((c) => typeof (c as { value?: unknown })?.value === "string" && /\$us\)/.test((c as { value: string }).value)));
 });

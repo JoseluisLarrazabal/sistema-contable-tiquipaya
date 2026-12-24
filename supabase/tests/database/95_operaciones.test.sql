@@ -45,6 +45,7 @@ from app.plan_cuentas p cross join (values
   ('15', 'Caja ahorro USD', 'deudora', 'activo', true, false, 'USD'),
   ('16', 'Caja USD inactiva', 'deudora', 'activo', true, false, 'USD'),
   ('17', 'Cuenta en Bs', 'deudora', 'activo', true, false, 'BOB'),
+  ('19', 'Caja ahorro Bs 2', 'deudora', 'activo', true, false, 'BOB'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false, 'BOB'),
   ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true, 'BOB'),
   ('22', 'Retención IT', 'acreedora', 'pasivo', true, false, 'BOB'),
@@ -76,6 +77,7 @@ select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'MV', 'EG'
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_caja('IUS', 'Caja ingresos USD', 'ingresos', 'USD', '13');
+select public.guardar_caja('AH2', 'Caja ahorro Bs 2', 'ahorro', 'BOB', '19');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_libre', 'HR', 'F1', false, true);
 select public.guardar_concepto('AHORRO', 'Ahorro del afiliado', 'ahorro', 'AH', null, true, true);
 select public.guardar_concepto('MATERIAL', 'Venta de material', 'material', 'MV', null, false, true);
@@ -210,7 +212,7 @@ select ok(not has_function_privilege('anon', 'public.contabilizar_pendientes(int
 select ok(not has_function_privilege('anon', 'public.guardar_regla(text, text, text, date, jsonb)', 'execute'), 'anon no ejecuta guardar_regla');
 
 -- ============================================================ catálogos: guardar_caja / guardar_concepto / guardar_regla
-select is((select count(*)::int from public.v_cajas), 3, 'ADM ve las 3 cajas');
+select is((select count(*)::int from public.v_cajas), 4, 'ADM ve las 4 cajas');
 select is(public.guardar_caja('ING', 'Caja principal', 'ingresos', 'BOB', '11'), (select id from app.caja where codigo = 'ING' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
   'guardar_caja con código existente devuelve la misma caja');
 select is((select nombre from public.v_cajas where codigo = 'ING'), 'Caja principal', 'y le cambia el nombre');
@@ -218,13 +220,13 @@ select matches(pg_temp.err($$select public.guardar_caja('ING', 'x', 'ahorro', 'B
 select matches(pg_temp.err($$select public.guardar_caja('ING', 'x', 'ingresos', 'USD', '11')$$), '^P0001: el tipo y la moneda', 'la moneda de una caja no cambia (RPC)');
 select matches(pg_temp.err($$update app.caja set tipo = 'ahorro' where codigo = 'ING'$$), '^P0001: el código, el tipo y la moneda', 'el tipo no cambia (SQL directo)');
 select matches(pg_temp.err($$update app.caja set codigo = 'XX' where codigo = 'ING'$$), '^P0001: el código, el tipo y la moneda', 'el código no cambia (SQL directo)');
-select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ingresos', 'BOB', '17')$$), '^P0001: ya existe una caja', 'una segunda caja de ingresos en Bs se rechaza');
+select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ingresos', 'BOB', '11')$$), '^P0001: ya existe una caja', 'una segunda caja sobre la cuenta de otra se rechaza');
 select matches(pg_temp.err($$select public.guardar_caja('OTRA', 'x', 'ahorro', 'USD', '13')$$), '^P0001: ya existe una caja', 'dos cajas sobre la misma cuenta se rechazan');
 -- A6: la cuenta de la caja debe servir en el plan vigente de hoy (imputable, activa, de su moneda).
 select matches(pg_temp.err($$select public.guardar_caja('AUS', 'x', 'ahorro', 'USD', '1')$$), '^P0001: la cuenta 1 del plan vigente debe ser imputable, activa y en USD', 'cuenta no imputable');
 select matches(pg_temp.err($$select public.guardar_caja('AUS', 'x', 'ahorro', 'USD', '16')$$), '^P0001: la cuenta 16 del plan vigente debe ser imputable, activa y en USD', 'cuenta inactiva');
 select matches(pg_temp.err($$select public.guardar_caja('AUS', 'x', 'ahorro', 'USD', '17')$$), '^P0001: la cuenta 17 del plan vigente debe ser imputable, activa y en USD', 'cuenta de otra moneda');
-select is((select count(*)::int from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 3, 'y ninguna de las rechazadas dejó una caja');
+select is((select count(*)::int from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 4, 'y ninguna de las rechazadas dejó una caja');
 -- B1: la serie AS es la de los asientos.
 select matches(pg_temp.err($$select public.guardar_concepto('X1', 'x', 'ingreso_libre', 'AS', null, false, true)$$), '^P0001: la serie AS es de los asientos', 'un concepto no usa la serie AS (RPC)');
 select matches(pg_temp.err($$insert into app.concepto (org_id, codigo, nombre, naturaleza, serie) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Y', 'y', 'ingreso_libre', 'AS')$$),
@@ -401,8 +403,9 @@ insert into op values
 select is(pg_temp.lineas(pg_temp.id('c3')), '11 H 350.00 | 13 D 348.00 | 53 D 2.00', 'cambio caro: la diferencia de Bs 2 va al Debe');
 select is(pg_temp.lineas(pg_temp.id('c4')), '11 H 340.00 | 13 D 348.00 | 53 H 8.00', 'cambio barato: la diferencia de Bs 8 va al Haber');
 select is(pg_temp.saldo('IUS'), 150.00, 'USD 150 en la caja de USD');
--- Un traspaso entre cajas en Bs (misma moneda).
-select lives_ok($$select pg_temp.ro('{"idempotency_key":"k-t1","sentido":"salida","caja":"ING","caja_destino":"AHO","importe_destino":100,"fecha":"2025-02-12","lineas":[{"concepto":"CAMBIO","importe":100}]}')$$,
+-- Un traspaso entre cajas en Bs (misma moneda), entre dos de ahorro: el ahorro no se cruza con ingresos (CAJ-01).
+select pg_temp.ro(format('{"idempotency_key":"k-ah2","sentido":"entrada","caja":"AH2","fecha":"2025-02-12","persona_id":"%s","lineas":[{"concepto":"AHORRO","importe":100}]}', (select id from app.persona where codigo = 'P1'))::jsonb);
+select lives_ok($$select pg_temp.ro('{"idempotency_key":"k-t1","sentido":"salida","caja":"AH2","caja_destino":"AHO","importe_destino":100,"fecha":"2025-02-12","lineas":[{"concepto":"CAMBIO","importe":100}]}')$$,
   'traspaso entre cajas en Bs (la regla no usa la cuenta de diferencia: sin diferencia)');
 select is(pg_temp.saldo('AHO'), 110.00, 'la caja de ahorro recibe 100');
 select is(pg_temp.cuadre(), '', 'control general tras los cambios y traspasos: cada caja = su cuenta en el mayor');
@@ -417,7 +420,7 @@ select is((select total from app.operacion where id = pg_temp.id('e1')), 920.00,
 select is((select count(*)::int from app.operacion_retencion where operacion_id = pg_temp.id('e1')), 2, 'dos retenciones guardadas');
 select results_eq($$select n, cuenta_codigo, base, importe, respaldo from app.operacion_retencion where operacion_id = pg_temp.id('e1') order by n$$,
   $$values (1, '22', 1000.00, 30.00, 'RET-001'), (2, '23', 1000.00, 50.00, 'RET-002')$$, 'con cuenta, base, importe y respaldo');
-select is(pg_temp.saldo('ING'), 5090.00 + 50 + 20 + 90 - 348 - 350 - 340 - 100 - 920, 'la caja baja 920');
+select is(pg_temp.saldo('ING'), 5090.00 + 50 + 20 + 90 - 348 - 350 - 340 - 920, 'la caja baja 920');
 -- Un egreso en USD con redondeo: el residuo de Bs 0,01 va a la línea mayor.
 insert into op values ('e2', pg_temp.ro('{"idempotency_key":"k-e2","sentido":"salida","caja":"IUS","tc":7.5,"fecha":"2025-02-13",
   "lineas":[{"concepto":"EGRESO","importe":10}],"retenciones":[{"cuenta":"22","importe":1.01,"respaldo":"RET-003"}]}'));
@@ -505,7 +508,7 @@ select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-neg2","sen
 select matches(pg_temp.err($$select pg_temp.an((select id from app.operacion where idempotency_key = 'k-t1'), '2025-02-16')$$), '^P0001: saldo insuficiente en la caja AHO',
   'anular el traspaso que recibió la caja de ahorro, cuando ya se gastó, la deja negativa');
 -- Dos cajas: el traspaso baja la de origen.
-select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-neg3","sentido":"salida","caja":"AHO","caja_destino":"ING","importe_destino":1,"fecha":"2025-02-16","lineas":[{"concepto":"CAMBIO","importe":1}]}')$$),
+select matches(pg_temp.err($$select pg_temp.ro('{"idempotency_key":"k-neg3","sentido":"salida","caja":"AHO","caja_destino":"AH2","importe_destino":1,"fecha":"2025-02-16","lineas":[{"concepto":"CAMBIO","importe":1}]}')$$),
   '^P0001: saldo insuficiente en la caja AHO', 'un traspaso no saca de una caja sin saldo');
 select is(pg_temp.cuadre(), '', 'control general tras VAL-01: cada caja = su cuenta en el mayor');
 -- A3: el saldo no es negativo ningún día desde la fecha de la operación, no solo al final.
@@ -887,7 +890,7 @@ select matches(pg_temp.err($$select public.guardar_caja('AUS', 'Ahorro USD', 'ah
   '^P0001: la cuenta 41 ya tiene líneas en el libro: no se asigna a una caja', 'A6: ni se asigna una cuenta con líneas');
 select is(pg_temp.err($$select public.guardar_caja('AUS', 'Ahorro USD 2', 'ahorro', 'USD', '15')$$), 'ok', 'A6: una cuenta sin líneas, imputable, activa y en USD sí');
 rollback to savepoint c1m;
-select is((select count(*)::int from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 3, 'las cajas de A siguen siendo 3');
+select is((select count(*)::int from app.caja where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 4, 'las cajas de A siguen siendo 4');
 -- A1: residuo de redondeo.
 savepoint a1;
 insert into op values
@@ -1001,12 +1004,12 @@ reset role;
 select pg_temp.con();
 set local role authenticated;
 select is((select count(*)::int from app.operacion), (select count(*)::int from app.operacion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'CON ve todas las operaciones de su org (y solo de ella)');
-select ok((select count(*) from app.asiento) > 0 and (select count(*) from app.caja) = 3 and (select count(*) from app.regla_linea) > 0, 'CON ve asientos, cajas y reglas');
+select ok((select count(*) from app.asiento) > 0 and (select count(*) from app.caja) = 4 and (select count(*) from app.regla_linea) > 0, 'CON ve asientos, cajas y reglas');
 select is((select count(*)::int from app.operacion_retencion), 3, 'CON ve las retenciones');
 select ok((select saldo from public.v_cajas where codigo = 'AHO') = 0, 'v_cajas: saldo de la caja de ahorro (0 tras el egreso)');
 select ok((select count(*) from public.v_operaciones_pendientes) = 0, 'sin pendientes');
 select lives_ok($$select public.guardar_caja('IUS', 'Caja USD', 'ingresos', 'USD', '13')$$, 'CON guarda cajas');
-select ok((select count(*) from public.v_cajas) = 3, 'v_cajas');
+select ok((select count(*) from public.v_cajas) = 4, 'v_cajas');
 reset role;
 select pg_temp.adm();
 set local role authenticated;

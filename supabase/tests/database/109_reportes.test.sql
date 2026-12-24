@@ -1,5 +1,5 @@
 begin;
-select plan(95);
+select plan(96);
 
 -- ============================================================ fixture
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -45,7 +45,8 @@ from app.plan_cuentas p cross join (values
   ('11', 'Caja ingresos Bs', 'deudora', 'activo', true, 'BOB'),
   ('12', 'Caja ahorro Bs', 'deudora', 'activo', true, 'BOB'),
   ('13', 'Caja ingresos USD', 'deudora', 'activo', true, 'USD'),
-  ('14', 'Caja ahorro USD', 'deudora', 'activo', true, 'USD')) v (codigo, nombre, nat, clase, imp, mon)
+  ('14', 'Caja ahorro USD', 'deudora', 'activo', true, 'USD'),
+  ('15', 'Caja ingresos Bs 2', 'deudora', 'activo', true, 'BOB')) v (codigo, nombre, nat, clase, imp, mon)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH', 'EG', 'CB']) s;
@@ -53,6 +54,8 @@ select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_caja('IUS', 'Caja ingresos USD', 'ingresos', 'USD', '13');
 select public.guardar_caja('AUS', 'Caja ahorro USD', 'ahorro', 'USD', '14');
+select public.guardar_caja('IN2', 'Caja ingresos Bs 2', 'ingresos', 'BOB', '15');
+select public.asignar_caja('a0000000-0000-0000-0000-00000000000c', 'ingresos', 'BOB', 'ING');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_concepto('EXTRA', 'Otro ingreso', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_concepto('AHORRO', 'Ahorro del afiliado', 'ahorro', 'AH', null, true, true);
@@ -135,7 +138,7 @@ select pg_temp.ins('h', 0, 'entrada', 'ING', 90, 'HOJA', 'HR');
 select pg_temp.ins('m', 0, 'entrada', 'ING', 20, 'MATER', 'HR');
 select pg_temp.ins('u', 0, 'entrada', 'IUS', 25, 'HOJA', 'HR', p_tc => 6.96);
 select pg_temp.ins('x', 0, 'entrada', 'AHO', 10, 'AHORRO', 'AH', p_persona => 'P1');
-select pg_temp.ins('tp', 0, 'salida', 'ING', 15, 'CAMBIO', 'CB', 'AHO', 15);
+select pg_temp.ins('tp', 0, 'salida', 'ING', 15, 'CAMBIO', 'CB', 'IN2', 15);
 select pg_temp.ins('t2', 0, 'salida', 'IUS', 10, 'CAMBIO', 'CB', 'ING', 69.60, 6.96);
 select pg_temp.an('c', 0); -- anulada otro día, dentro del periodo
 select pg_temp.an('d', 0); -- anulada hoy: fuera de un periodo que termina ayer
@@ -191,12 +194,14 @@ create temp table c4 as select public.reporte_caja('ingresos', pg_temp.hoy() - 2
 create temp table c3 as select public.reporte_caja('ahorro', pg_temp.hoy() - 2, pg_temp.hoy()) r;
 select is(pg_temp.cj((select r from c4), 'ING'), '300.00|251.60|35.00|116.60|416.60', 'ING: inicial 300; ingresos 12+60+20+90+69,60; egresos 20+15; la anulación de a (-100) va aparte');
 select is(pg_temp.cj((select r from c4), 'IUS'), '100.00|25.00|10.00|15.00|115.00', 'IUS en dólares, aparte');
-select is((select string_agg(c ->> 'codigo', ',' order by ord) from c4, jsonb_array_elements(r -> 'cajas') with ordinality c (c, ord)), 'ING,IUS', 'REP-04 solo trae las cajas de ingresos');
+select is((select string_agg(c ->> 'codigo', ',' order by ord) from c4, jsonb_array_elements(r -> 'cajas') with ordinality c (c, ord)), 'IN2,ING,IUS', 'REP-04 solo trae las cajas de ingresos');
 select is((select string_agg(c ->> 'codigo', ',' order by ord) from c3, jsonb_array_elements(r -> 'cajas') with ordinality c (c, ord)), 'AHO,AUS', 'REP-03 solo trae las cajas de ahorro');
-select is(pg_temp.cj((select r from c3), 'AHO'), '50.00|25.00|0|25.00|75.00', 'AHO: inicial 50; ingresos 10 + traspaso 15; la salida anulada no suma');
+select is(pg_temp.cj((select r from c3), 'AHO'), '50.00|10.00|0|10.00|60.00', 'AHO: inicial 50; ingresos 10; la salida anulada no suma');
+select is((select string_agg(concat_ws(':', c ->> 'codigo', c ->> 'entregas_recibidas', c ->> 'entregas_hechas'), ' ' order by c ->> 'codigo') from c4, jsonb_array_elements(r -> 'cajas') c),
+  'IN2:15.00:0 ING:0:15.00 IUS:0:0', 'lo entregado de una caja de ingresos a otra se informa aparte, para no contarlo dos veces al sumar');
 select is(pg_temp.cj((select r from c3), 'AUS'), '0|0|0|0|0', 'caja sin movimientos: todo en cero');
-select is((select jsonb_array_length(r -> 'movimientos') from c4), 13, 'REP-04: 11 filas de ING y 2 de IUS (la anulación de b, c y d no salen aparte)');
-select is((select jsonb_array_length(r -> 'movimientos') from c3), 3, 'REP-03: x, el traspaso recibido y la salida anulada');
+select is((select jsonb_array_length(r -> 'movimientos') from c4), 14, 'REP-04: 1 de IN2, 11 filas de ING y 2 de IUS (la anulación de b, c y d no salen aparte)');
+select is((select jsonb_array_length(r -> 'movimientos') from c3), 2, 'REP-03: x y la salida anulada');
 -- Mismo resultado que caja_diaria, caja por caja
 select is((select c ->> 'saldo_inicial' from c4, jsonb_array_elements(r -> 'cajas') c where c ->> 'codigo' = 'ING')::numeric,
           (select saldo_inicial from public.caja_diaria(pg_temp.hoy() - 2) where codigo = 'ING'), 'el saldo inicial del periodo es el de caja_diaria del primer día');
@@ -204,7 +209,7 @@ select is((select c ->> 'saldo_final' from c4, jsonb_array_elements(r -> 'cajas'
           (select saldo_final from public.caja_diaria(pg_temp.hoy()) where codigo = 'ING'), 'el saldo final del periodo es el de caja_diaria del último día (ING)');
 select is((select string_agg(x.f::text, ',' order by x.cod) from (select cd.codigo cod, cd.saldo_final f from public.caja_diaria(pg_temp.hoy()) cd) x),
           (select string_agg((c ->> 'saldo_final')::numeric(18, 2)::text, ',' order by c ->> 'codigo') from (select * from c4 union all select * from c3) q, jsonb_array_elements(q.r -> 'cajas') c),
-          'las cuatro cajas: saldo final del reporte = caja_diaria de hoy');
+          'las cinco cajas: saldo final del reporte = caja_diaria de hoy');
 select is((select (c ->> 'neto')::numeric from c3, jsonb_array_elements(r -> 'cajas') c where c ->> 'codigo' = 'AHO'),
           (select sum(entradas - salidas + anulaciones_previas) from generate_series(0, 2) d (n), public.caja_diaria(pg_temp.hoy() - d.n) where codigo = 'AHO'),
           'el neto del periodo es la suma de los días de caja_diaria');
@@ -218,8 +223,8 @@ select is(pg_temp.mv((select r from c4), 'ING', 'e1') ->> 'egreso', '20.00', 'eg
 select is(pg_temp.mv((select r from c4), 'ING', 'e1') ->> 'operacion', 'Egreso', 'operación = concepto');
 select is(pg_temp.mv((select r from c4), 'ING', 'e') ->> 'operacion', 'Hoja de ruta (+1)', 'varias líneas: la primera y cuántas más');
 select is(pg_temp.mv((select r from c4), 'ING', 'e') ->> 'cliente', 'Persona 1', 'cliente');
-select is(pg_temp.mv((select r from c4), 'ING', 'tp') ->> 'detalle', 'Traspaso a AHO', 'traspaso: a qué caja');
-select is(pg_temp.mv((select r from c3), 'AHO', 'tp') ->> 'detalle', 'Traspaso desde ING', 'y desde cuál');
+select is(pg_temp.mv((select r from c4), 'ING', 'tp') ->> 'detalle', 'Traspaso a IN2', 'traspaso: a qué caja');
+select is(pg_temp.mv((select r from c4), 'IN2', 'tp') ->> 'detalle', 'Traspaso desde ING', 'y desde cuál');
 select is(pg_temp.mv((select r from c4), 'ING', 't2') ->> 'ingreso', '69.60', 'traspaso de USD recibido en Bs: el importe destino');
 select is(pg_temp.mv((select r from c4), 'IUS', 't2') ->> 'egreso', '10.00', 'y sale de la caja en dólares con su total');
 select is(pg_temp.mv((select r from c4), 'IUS', 'u') ->> 'moneda', 'USD', 'cada movimiento lleva la moneda de su caja');
@@ -311,8 +316,8 @@ select is(public.reporte_ingresos(pg_temp.hoy() - 5, pg_temp.hoy()) -> 'grupos',
 select is(public.resumen_ingresos(pg_temp.hoy() - 5, pg_temp.hoy()) -> 'total' ->> 'bs', '0', 'otra org: REP-02 en cero');
 select is(public.reporte_caja('ingresos', pg_temp.hoy() - 5, pg_temp.hoy()), jsonb_build_object('tipo', 'ingresos', 'desde', pg_temp.hoy() - 5, 'hasta', pg_temp.hoy(),
   'cajas', '[]'::jsonb, 'movimientos', '[]'::jsonb), 'otra org: REP-04 sin cajas ni movimientos');
-select ok(has_function_privilege('authenticated', 'public.reporte_ingresos(date, date)', 'execute') and not has_function_privilege('anon', 'public.reporte_ingresos(date, date)', 'execute')
-  and has_function_privilege('authenticated', 'public.resumen_ingresos(date, date)', 'execute') and not has_function_privilege('anon', 'public.resumen_ingresos(date, date)', 'execute')
+select ok(has_function_privilege('authenticated', 'public.reporte_ingresos(date, date, text)', 'execute') and not has_function_privilege('anon', 'public.reporte_ingresos(date, date, text)', 'execute')
+  and has_function_privilege('authenticated', 'public.resumen_ingresos(date, date, text)', 'execute') and not has_function_privilege('anon', 'public.resumen_ingresos(date, date, text)', 'execute')
   and has_function_privilege('authenticated', 'public.reporte_caja(text, date, date)', 'execute') and not has_function_privilege('anon', 'public.reporte_caja(text, date, date)', 'execute'),
   'permisos: solo authenticated');
 select ok(not has_function_privilege('authenticated', 'app.filas_ingresos(uuid, date, date)', 'execute') and not has_function_privilege('authenticated', 'app.ingresos_json(uuid, date, date, boolean)', 'execute')

@@ -8,7 +8,7 @@ import type { Conteo } from "@/app/(app)/caja/arqueo/acciones";
 const fecha = (f: string) => f.split("-").reverse().join("/");
 const m = (v: number | string) => formatearMonto(aCentavos(Number(v)));
 
-// Arqueo compacto en media hoja carta, con las tres firmas. Se pinta en el body y solo se ve al imprimir (ver globals.css).
+// Arqueo compacto en media hoja carta, con las dos firmas (responsable de caja y delegado como supervisor; en la caja del delegado, él entrega). Se pinta en el body y solo se ve al imprimir (ver globals.css).
 export function ArqueoImpreso({ c }: { c: Conteo }) {
   const dif = aCentavos(Number(c.diferencia));
   return createPortal(
@@ -54,12 +54,11 @@ export function ArqueoImpreso({ c }: { c: Conteo }) {
           </div>
         )}
         {c.motivo && <p className="arq-just">Motivo del nuevo conteo: {c.motivo}</p>}
-        {c.ajuste && <p className="arq-just">{c.ajuste.recibo ? `${c.ajuste.anulado ? "Ajuste anulado" : "Regularizado con"} ${c.ajuste.recibo}: ${c.ajuste.motivo}. Respaldo: ${c.ajuste.respaldo}. Preparó ${c.ajuste.preparado_por ?? "—"}, autorizó ${c.ajuste.autorizado_por ?? "—"}.` : `Ajuste preparado, sin autorizar: ${c.ajuste.motivo}.`}</p>}
+        {c.ajuste && <p className="arq-just">{c.ajuste.recibo ? `${c.ajuste.anulado ? "Ajuste anulado" : "Regularizado con"} ${c.ajuste.recibo}: ${c.ajuste.motivo}. Respaldo: ${c.ajuste.respaldo}. ${c.ajuste.preparado_por === c.ajuste.autorizado_por ? `Registró ${c.ajuste.autorizado_por ?? "—"}` : `Preparó ${c.ajuste.preparado_por ?? "—"}, registró ${c.ajuste.autorizado_por ?? "—"}`}.` : `Ajuste preparado, sin registrar: ${c.ajuste.motivo}.`}</p>}
         <p className="arq-just"><b>{ETIQUETA_ESTADO[c.estado]}.</b>{c.cierre?.justificacion ? ` Justificación: ${c.cierre.justificacion}` : ""}{c.cierre ? ` (cerrado por ${c.cierre.cerrado_por ?? "—"}, ${fecha(c.cierre.fecha)} ${c.cierre.hora})` : ""}</p>
         <div className="arq-firmas">
-          <div><span>Contadora</span><small>Nombre y firma</small></div>
-          <div><span>Delegado</span><small>Nombre y firma</small></div>
-          <div><span>Fiscalizador</span><small>Nombre y firma</small></div>
+          <div><span>{c.del_delegado ? "Recibí y conté" : "Responsable de caja"}</span><small>Nombre y firma</small></div>
+          <div><span>{c.del_delegado ? "Entregué conforme" : "Supervisor de arqueo"}</span><small>Delegado · nombre y firma</small></div>
         </div>
       </article>
     </div>,

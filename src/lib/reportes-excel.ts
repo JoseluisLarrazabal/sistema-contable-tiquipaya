@@ -4,7 +4,7 @@
 import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
-import { REPORTES, mostrarUsd, type CajaReporte, type ClaveReporte, type Ingresos } from "./reportes.ts";
+import { notaGestion, REPORTES, mostrarUsd, sumarCajas, variasCajas, type CajaReporte, type ClaveReporte, type Ingresos } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -18,15 +18,15 @@ export const fecha = (iso: string) => ({ value: new Date(Date.UTC(Number(iso.sli
 
 export type HojaExcel = { nombre: string; filas: Row[]; anchos: number[]; horizontal: boolean };
 
-function cabecera(clave: ClaveReporte, desde: string, hasta: string, vacias: number): Row[] {
+function cabecera(clave: ClaveReporte, desde: string, hasta: string, vacias: number, caja?: string): Row[] {
   const r = REPORTES[clave];
   const rell = Array.from({ length: vacias }, () => texto(""));
-  return [[texto(r.titulo, true), ...rell], [texto(`Periodo: desde ${formatearFecha(desde)} al ${formatearFecha(hasta)}`), ...rell], []];
+  return [[texto(r.titulo, true), ...rell], [texto(`Periodo: desde ${formatearFecha(desde)} al ${formatearFecha(hasta)}${caja ? ` · Caja: ${caja}` : ""}`), ...rell], []];
 }
 
-export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d: Ingresos): HojaExcel {
+export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d: Ingresos, caja?: string): HojaExcel {
   const detalle = clave === "ingresos-documento";
-  const filas: Row[] = cabecera(clave, d.desde, d.hasta, 0);
+  const filas: Row[] = cabecera(clave, d.desde, d.hasta, 0, caja);
   if (detalle) {
     filas.push(["Fecha", "Documento", "Cliente / concepto", "Código", "Cant.", "Total Bs", "Total $us", "Observación"].map((h) => texto(h, true)));
     for (const g of d.grupos) {
@@ -35,7 +35,7 @@ export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d
         filas.push([texto(""), texto(""), texto(c.nombre, true), texto(c.codigo, true), cantidad(c.cantidad, true), num(c.bs, FORMATO_BS, true), num(c.usd, FORMATO_BS, true), texto("")]);
         for (const x of c.documentos ?? []) {
           filas.push([fecha(x.fecha), texto(x.recibo), texto(x.cliente), texto(c.codigo), cantidad(x.cantidad), num(x.bs), num(x.usd),
-            texto(x.anulado ? "Anulado" : x.anula ? `Anula ${x.anula}` : "")]);
+            texto([notaGestion(x), x.anulado ? "Anulado" : x.anula ? `Anula ${x.anula}` : ""].filter(Boolean).join(" · "))]);
         }
       }
       filas.push([texto(""), texto(""), texto(`Subtotal ${g.nombre}`, true), texto(""), cantidad(g.cantidad, true), num(g.bs, FORMATO_BS, true), num(g.usd, FORMATO_BS, true), texto("")]);
@@ -55,24 +55,31 @@ export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d
 
 export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte): HojaExcel {
   const usd = mostrarUsd(d);
+  const varias = variasCajas(d);
   const filas: Row[] = cabecera(clave, d.desde, d.hasta, 0);
   const monedas = d.cajas.filter((c) => usd || c.moneda === "BOB");
   for (const c of monedas) filas.push([texto(`Saldo inicial ${c.nombre}`, true), num(c.saldo_inicial, FORMATO_BS, true)]);
   filas.push([]);
   const col = (m: "BOB" | "USD", v: number | null) => (v == null ? null : m === "BOB" ? [num(v), texto("")] : [texto(""), num(v)]);
-  const enc = ["Fecha", "Hora", "Operación", "Cliente", "Detalle", "N.º recibo", "Ingreso Bs", ...(usd ? ["Ingreso $us"] : []), "Egreso Bs", ...(usd ? ["Egreso $us"] : []), "Observación"];
+  const enc = ["Fecha", "Hora", "Operación", "Cliente", "Detalle", "N.º recibo", "Ingreso Bs", ...(usd ? ["Ingreso $us"] : []), "Egreso Bs", ...(usd ? ["Egreso $us"] : []), "Observación", ...(varias ? ["Caja"] : [])];
   filas.push(enc.map((h) => texto(h, true)));
   for (const m of d.movimientos) {
     const ing = col(m.moneda, m.ingreso) ?? [texto(""), texto("")];
     const egr = col(m.moneda, m.egreso) ?? [texto(""), texto("")];
     filas.push([fecha(m.fecha), texto(m.hora), texto(m.operacion), texto(m.cliente), texto(m.detalle), texto(m.recibo),
-      ing[0], ...(usd ? [ing[1]] : []), egr[0], ...(usd ? [egr[1]] : []), texto(m.anulado ? "Anulado" : m.anula ? `Anula ${m.anula}` : "")]);
+      ing[0], ...(usd ? [ing[1]] : []), egr[0], ...(usd ? [egr[1]] : []), texto(m.anulado ? "Anulado" : m.anula ? `Anula ${m.anula}` : ""), ...(varias ? [texto(m.caja)] : [])]);
   }
   filas.push([]);
   filas.push(["Caja", "Moneda", "Saldo inicial", "Ingresos", "Egresos", "Anulaciones de días anteriores", "Neto", "Saldo final"].map((h) => ({ ...texto(h, true), wrap: true })));
   for (const c of monedas) {
     filas.push([texto(c.nombre), texto(c.moneda === "USD" ? "$us" : "Bs"), num(c.saldo_inicial), num(c.ingresos), num(c.egresos), num(c.anulaciones_previas), num(c.neto), num(c.saldo_final, FORMATO_BS, true)]);
   }
+  for (const m of ["BOB", "USD"] as const) {
+    const de = monedas.filter((c) => c.moneda === m);
+    if (de.length < 2) continue;
+    const t = sumarCajas(de)!;
+    filas.push([texto("Total (sin las entregas entre cajas)", true), texto(m === "USD" ? "$us" : "Bs"), ...[t.saldo_inicial, t.ingresos, t.egresos, t.anulaciones_previas, t.neto, t.saldo_final].map((v) => num(v, FORMATO_BS, true))]);
+  }
   return { nombre: clave === "caja-ahorro" ? "Caja de ahorro" : "Ingresos y egresos", filas,
-    anchos: [12, 8, 26, 26, 30, 14, 15, ...(usd ? [15] : []), 15, ...(usd ? [15] : []), 24], horizontal: true };
+    anchos: [12, 8, 26, 26, 30, 14, 15, ...(usd ? [15] : []), 15, ...(usd ? [15] : []), 24, ...(varias ? [10] : [])], horizontal: true };
 }

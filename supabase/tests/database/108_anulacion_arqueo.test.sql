@@ -9,6 +9,7 @@ insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local'),
+  ('a0000000-0000-0000-0000-00000000000e', 'sec-a@test.local'),
   ('b0000000-0000-0000-0000-00000000000b', 'adm-b@test.local');
 insert into app.org (id, nombre) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'),
@@ -17,6 +18,7 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'ADM'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'SEC'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
 
 create function pg_temp.como(p text) returns void language sql as $$
@@ -24,6 +26,7 @@ create function pg_temp.como(p text) returns void language sql as $$
 create function pg_temp.adm() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000a') $$;
 create function pg_temp.con() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000c') $$;
 create function pg_temp.aux() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000d') $$;
+create function pg_temp.sec() returns void language sql as $$ select pg_temp.como('a0000000-0000-0000-0000-00000000000e') $$;
 create function pg_temp.admb() returns void language sql as $$ select pg_temp.como('b0000000-0000-0000-0000-00000000000b') $$;
 create function pg_temp.hoy() returns date language sql as $$ select app.hoy('aaaaaaaa-0000-0000-0000-000000000001') $$;
 create function pg_temp.k(n int) returns uuid language sql as $$ select ('c0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -102,7 +105,7 @@ create temp table sem as select s.lunes, s.gestion, s.semana, s.actual from app.
 grant select on sem to authenticated;
 -- Entre dos gestiones no hay semana actual: se usan las últimas ofrecidas (siempre hay al menos cuatro).
 create function pg_temp.sem(n int) returns date language sql as $$ select lunes from sem order by lunes desc offset n limit 1 $$;
-grant execute on function pg_temp.sem(int), pg_temp.k(int), pg_temp.hoy(), pg_temp.como(text), pg_temp.adm(), pg_temp.con(), pg_temp.aux(), pg_temp.admb() to authenticated;
+grant execute on function pg_temp.sem(int), pg_temp.k(int), pg_temp.hoy(), pg_temp.como(text), pg_temp.adm(), pg_temp.con(), pg_temp.aux(), pg_temp.sec(), pg_temp.admb() to authenticated;
 
 create function pg_temp.err(p text) returns text language plpgsql as $$
 begin execute p; return 'ok'; exception when others then return sqlstate || ': ' || sqlerrm; end $$;
@@ -211,8 +214,10 @@ select matches(pg_temp.err($$select public.anular_recibos('{}', 'error de cobro'
 select matches(pg_temp.err(format($$select public.anular_recibos(array[%L, %L]::uuid[], 'error de cobro')$$, pg_temp.id('viejo'), pg_temp.id('viejo'))),
   '^P0001: Hay recibos repetidos', 'recibos repetidos');
 select matches(pg_temp.err($$select public.anular_recibos(array[gen_random_uuid()], 'error de cobro')$$), '^P0002: Recibo no encontrado', 'recibo inexistente');
+select pg_temp.aux();
 select matches(pg_temp.err(format($$select public.anular_recibos(%L::uuid[], 'error de cobro')$$, array[pg_temp.id('viejo')])),
-  '^42501: El recibo HR \d{6}( \(\d{4}\))? es del \d\d/\d\d/\d{4}: solo el administrador anula recibos de otros días', 'CON no anula un recibo de otro día');
+  '^42501: Tu rol no puede anular recibos', 'AUX tampoco anula un recibo de otro día');
+select pg_temp.con();
 select is((select count(*)::int from app.operacion where revierte_a is not null), 0, 'ninguna anulación quedó registrada');
 
 -- ============================================================ anular_recibos: un recibo de un cobro
@@ -275,8 +280,8 @@ update app.org set zona_horaria = 'Pacific/Pago_Pago' where id = 'aaaaaaaa-0000-
 select pg_temp.rl('rezago', 10, 0);
 update app.org set zona_horaria = 'Pacific/Kiritimati' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select pg_temp.con();
-select matches(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('rezago'))), '^42501: El recibo HR \d{6}( \(\d{4}\))? es del',
-  'el «hoy» de CON sale de la zona de la organización, no del reloj del servidor');
+-- Sin anularlo: la anulación quedaría con la fecha de Kiritimati, que en La Paz puede ser mañana, y el arqueo de abajo dependería de la hora.
+select is((select anulable from public.recibos_anulables(pg_temp.id('rezago'), null)), true, 'CON puede anular un recibo de otro día (ROL-04)');
 select pg_temp.rl('adelante', 10, 0);
 select lives_ok(format($$select pg_temp.anular(array[%L]::uuid[], 'error de cobro')$$, pg_temp.id('adelante')), 'y lo de hoy en esa zona sí se anula');
 update app.org set zona_horaria = 'America/La_Paz' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -289,8 +294,8 @@ select is((select count(*)::int from public.recibos_anulables(null, pg_temp.k(1)
 select is((select string_agg(serie || ':' || anulado::text, ',' order by serie <> 'HR', recibo) from public.recibos_anulables(null, pg_temp.k(1))), 'HR:true,HR:true,AH:false',
   'dos hojas anuladas y el ahorro no: orden hojas y ahorro');
 select is((select count(*)::int from public.recibos_anulables(pg_temp.id('viejo2'), null)), 1, 'por recibo suelto (sin grupo): uno');
-select is((select anulable from public.recibos_anulables(pg_temp.id('viejo2'), null)), false, 'un recibo de otro día no es anulable por CON');
-select matches((select motivo_no from public.recibos_anulables(pg_temp.id('viejo2'), null)), '^Es del \d\d/\d\d/\d{4}: solo el administrador', 'y dice por qué');
+select is((select anulable from public.recibos_anulables(pg_temp.id('viejo2'), null)), true, 'un recibo de otro día también es anulable por CON (ROL-04)');
+select is((select motivo_no from public.recibos_anulables(pg_temp.id('viejo2'), null)), null, 'sin motivo de rechazo');
 select pg_temp.adm();
 select is((select anulable from public.recibos_anulables(pg_temp.id('viejo2'), null)), true, 'ADM sí');
 select matches(pg_temp.err($$select * from public.recibos_anulables(null, null)$$), '^P0001: Indica el recibo o el cobro', 'sin recibo ni cobro');
@@ -325,11 +330,12 @@ select matches(pg_temp.err(format($$select public.anular_recibos(array[%L]::uuid
 select matches(pg_temp.err(format($$select * from public.recibos_anulables(%L, null)$$, pg_temp.id('aho'))), '^P0002: Recibo no encontrado', 'ni los ve');
 
 -- ============================================================ arqueo: permisos y datos
-select pg_temp.aux();
-select matches(pg_temp.err(format($$select public.arqueo_datos(%L)$$, pg_temp.caja('ING'))), '^42501: rol insuficiente', 'AUX no cuenta: arqueo_datos');
-select matches(pg_temp.err(format($$select public.registrar_conteo('x', %L, '{"10": 1}')$$, pg_temp.caja('ING'))), '^42501: rol insuficiente', 'AUX no cuenta: registrar_conteo');
-select matches(pg_temp.err($$select public.cerrar_arqueo(gen_random_uuid(), 'x')$$), '^42501: rol insuficiente', 'AUX no cierra');
-select matches(pg_temp.err(format($$select * from public.arqueos_anteriores(%L)$$, pg_temp.caja('ING'))), '^42501: rol insuficiente', 'AUX no ve el historial');
+-- SEC solo cuenta cajas de ahorro (CAJ-01); AUX cuenta la suya.
+select pg_temp.sec();
+select matches(pg_temp.err(format($$select public.arqueo_datos(%L)$$, pg_temp.caja('ING'))), '^42501: Esa caja no está a tu cargo', 'SEC no cuenta ingresos: arqueo_datos');
+select matches(pg_temp.err(format($$select public.registrar_conteo('x', %L, '{"10": 1}')$$, pg_temp.caja('ING'))), '^42501: Esa caja no está a tu cargo', 'SEC no cuenta ingresos: registrar_conteo');
+select matches(pg_temp.err($$select public.cerrar_arqueo(gen_random_uuid(), 'x')$$), '^P0002: Conteo no encontrado', 'SEC: un conteo que no existe');
+select matches(pg_temp.err(format($$select * from public.arqueos_anteriores(%L)$$, pg_temp.caja('ING'))), '^42501: Esa caja no está a tu cargo', 'SEC no ve el historial de ingresos');
 select pg_temp.con();
 select is((select jsonb_array_length(public.arqueo_datos(pg_temp.caja('ING')) -> 'cortes')), 11, 'Bs: once cortes');
 select is(public.arqueo_datos(pg_temp.caja('ING')) -> 'cortes', '[200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1]'::jsonb, 'de 200 a 0,10');
@@ -530,8 +536,8 @@ select pg_temp.adm();
 select matches(pg_temp.err(format($$select public.cerrar_arqueo(%L, 'faltan Bs 10 de cambio')$$, (select j ->> 'conteo_id' from e where k = 'a3'))),
   '^P0001: Este arqueo ya está cerrado', 'otro usuario no repite el cierre de CON ni con la misma justificación');
 -- AUX en arqueo_detalle
-select pg_temp.aux();
-select matches(pg_temp.err(format($$select public.arqueo_detalle(%L)$$, (select j ->> 'conteo_id' from e where k = 'a3'))), '^42501: rol insuficiente', 'AUX no ve el detalle de un conteo');
+select pg_temp.sec();
+select matches(pg_temp.err(format($$select public.arqueo_detalle(%L)$$, (select j ->> 'conteo_id' from e where k = 'c3'))), '^42501: Esa caja no está a tu cargo', 'SEC no ve el detalle de un conteo de ingresos');
 
 -- Conteo de la caja destino justo después de un traspaso: el corte incluye lo recibido.
 select pg_temp.adm();

@@ -1,0 +1,473 @@
+# Lógica contable del sistema SMTT
+
+Para la contadora y la dirección del sindicato · 23 de diciembre de 2026
+
+Copia del documento compartido: <https://claude.ai/artifact/PGooi9nkRCMJPaYMLAiGMA>. Si difieren, vale el documento compartido.
+
+## Lo esencial
+
+Casi todos los asientos se hacen solos. Quien cobra o paga registra el recibo; el sistema arma el asiento con su Debe y su Haber, lo numera y lo lleva al Libro Diario y al Libro Mayor en el mismo momento.
+
+- **Partida doble siempre.** Si el Debe y el Haber no son iguales, el asiento no se guarda.
+- **Nada se borra ni se modifica.** Un error se corrige con un asiento inverso, con motivo, fecha y usuario.
+- **Un solo libro.** Diario, Mayor, Sumas y Saldos y Estados financieros leen las mismas líneas.
+- **El asiento manual queda para lo que no tiene recibo:** depreciación, provisiones, devengamientos y reclasificaciones. Admite de 2 a 100 líneas.
+- **Un mes con operaciones sin asiento no se puede cerrar.**
+
+Los códigos de cuenta de este informe son los del plan modelo V1.1. Ese plan todavía no está cargado en el sistema definitivo: se carga el 26 o 27 de diciembre. Los importes son ejemplos.
+
+## Bases contables
+
+### Plan de cuentas
+
+Tiene cinco niveles y solo reciben movimientos las cuentas del último nivel.
+
+| Clase | Contenido | Naturaleza |
+| --- | --- | --- |
+| 1 Activo | Disponibilidades, derechos de cobro, inventarios, bienes de uso | Deudora |
+| 2 Pasivo | Proveedores, préstamos, obligaciones laborales y fiscales, ahorros y garantías, ingresos anticipados | Acreedora |
+| 3 Patrimonio | Patrimonio institucional, reservas, resultados acumulados, resultado de la gestión | Acreedora |
+| 4 Ingresos | Operativos, aportes y multas, alquileres, materiales, financieros, otros | Acreedora |
+| 5 Costos | Costo de materiales vendidos, costos directos | Deudora |
+| 6 Gastos | Operativos, depreciaciones, financieros, ajustes y pérdidas | Deudora |
+
+Las cuentas que restan llevan la naturaleza contraria a su clase. Ejemplo: `1240106` Depreciación acumulada de equipos de computación es de activo y acreedora.
+
+### Qué guarda cada línea del asiento
+
+- **Cuenta** y **Debe o Haber**, nunca los dos en la misma línea.
+- **Fondo:** para qué es el dinero. Son seis: Administración, Pro-Canastón, Pro-Deporte, Pro-Festividad, FAS y Bolsa Común. Acompaña a las cuentas de ingreso y de gasto.
+- **Persona:** obligatoria en las cuentas con auxiliar, como ahorros, préstamos, garantías y sueldos.
+- **Dólares y tipo de cambio**, si la cuenta es en moneda extranjera.
+
+La cuenta dice qué es el movimiento; el fondo, a qué se destina. Una hoja de ruta es un solo ingreso (`4110101`) repartido en cinco fondos.
+
+### Cuándo se reconoce
+
+El principio es el devengado. En la práctica hay que distinguir dos casos:
+
+- **Hojas, frecuencias y otros cobros de ventanilla:** el ingreso se registra el día en que se cobra y se emite el recibo. Una semana sin pagar aparece en el kardex como faltante, pero **durante el año no genera una cuenta por cobrar en el libro**. Al terminar la gestión, la contadora registra lo que quedó debiendo cada vehículo.
+- **Deudas, compras a crédito, multas y alquileres registrados en Cuentas:** se reconocen al nacer la obligación, aunque no haya movimiento de dinero.
+
+Una hoja de 2027 cobrada entre el 28 y el 31 de diciembre de 2026 es ingreso de 2026 y semana de 2027 en el kardex.
+
+### Moneda
+
+Los libros se llevan en bolivianos. Una cuenta en dólares guarda además los dólares y el tipo de cambio registrado para esa fecha. Hay una sola tasa contable por día; sin ella, la operación en dólares se rechaza.
+
+### Numeración
+
+Los asientos llevan la serie `AS`, y cada comprobante la suya. Todas empiezan en 1 cada 1 de enero, según la fecha del documento. El número del asiento sigue el orden de registro; el Libro Diario los ordena por fecha y después por número.
+
+| Serie | Documento |
+| --- | --- |
+| `HR` | Hojas de ruta y nivelaciones |
+| `AH` | Ahorro de socios |
+| `MV` | Frecuencias, trámites, compra y venta de materiales |
+| `IN` | Otros ingresos |
+| `EG` | Egresos |
+| `TR` | Traspasos y pase a banco |
+| `RC` | Cobros de deudas y préstamos recibidos |
+| `AS` | Asientos contables |
+
+Los códigos de deuda (`CXC` y `CXP`) no se reinician: identifican una deuda que puede durar varios años.
+
+## Cómo nace un asiento
+
+Hay dos caminos: el automático, que sale de un recibo, y el manual, que escribe la contadora. Los dos terminan en el mismo libro.
+
+1. **Recibo o movimiento:** cobro, egreso, ahorro, traspaso, deuda, material o cierre del día.
+2. **Regla del concepto:** pone las cuentas del Debe y del Haber, y reparte por fondo.
+3. **Control automático:** Debe igual a Haber, mes abierto, cuenta activa, caja igual al Mayor.
+4. **Asiento numerado** (serie `AS`), que va al Diario, al Mayor y a Sumas y Saldos.
+
+Cada concepto tiene una regla contable con sus cuentas, definida por la contadora en Configuración. Al cobrar o pagar se aplica la regla vigente en esa fecha; cambiarla después no altera lo ya registrado.
+
+Si a la regla le falta algo, el recibo se emite igual para no frenar la ventanilla. La operación queda **pendiente de asiento** con su motivo, y se contabiliza desde la misma pantalla de libros. Las deudas son la excepción: si no se pueden contabilizar, no se guardan.
+
+## Asientos automáticos por apartado
+
+Estos son los apartados que generan asiento sin que nadie escriba cuentas. «Caja» es siempre la caja de quien cobra; cada una tiene su propia cuenta.
+
+| Caja | Ingresos | Ahorro de socios |
+| --- | --- | --- |
+| Contadora | `1110101` | `1110105` |
+| Auxiliar | `1110109` | `1110111` |
+| Delegado | `1110110` | No tiene |
+| Secretaria de ahorro | No tiene | `1110112` |
+
+### Cobros en ventanilla
+
+| Operación | Debe | Haber | Fondo |
+| --- | --- | --- | --- |
+| Hoja de ruta, Bs 90 | Caja 90 | `4110101` Venta de hojas 90 | Administración 57, Pro-Canastón 18, Pro-Deporte 3, Pro-Festividad 6, FAS 6 |
+| Nivelación, Bs 90 por semana | Caja 90 | `4110102` Nivelación de hojas 90 | El mismo reparto |
+| Frecuencia de radiomóvil, Bs 54 | Caja 54 | `4110201` Frecuencia radiomóvil 54 | Bolsa Común |
+| Frecuencia de camioneta, Bs 70 | Caja 70 | `4110202` Frecuencia camionetas 70 | Bolsa Común |
+| Frecuencia anual de volqueta, Bs 2.000 | Caja 2.000 | `4110203` Frecuencia volquetas 2.000 | Bolsa Común |
+| Cuota sindical, Bs 60 | Caja 60 | `4120101` Cuota sindical 60 | Administración |
+| Pro-Canastón, Bs 140 | Caja 140 | `4120103` o `4120104` 140 | Pro-Canastón |
+| Afiliaciones, trámites, alquileres y multas cobrados al contado | Caja | La cuenta de ingreso del concepto | El del concepto, casi siempre Bolsa Común |
+| Garantía de alquiler recibida | Caja | `2140103` Garantías recibidas (pasivo) | No lleva |
+
+El socio recibe un solo recibo por cobro, con una línea por cada cosa que pagó. En el libro, cada línea conserva su número y su asiento, y se puede anular por separado. El ahorro sale en su propio recibo, con un asiento de pasivo.
+
+### Ahorro de socios
+
+El ahorro es dinero del socio, no ingreso del sindicato. Va a una caja separada y cada línea lleva el nombre del socio.
+
+| Operación | Debe | Haber |
+| --- | --- | --- |
+| Ahorro recibido, Bs 10 | Caja de ahorro 10 | `2140101` Ahorros por devolver 10 |
+| Depósito del ahorro en el banco | `1110303` Banco de ahorros | Caja de ahorro |
+| Retiro del banco para la caja de ahorro | Caja de ahorro | `1110303` Banco de ahorros |
+| Devolución al socio | `2140101` Ahorros por devolver | Caja de ahorro |
+
+El depósito del ahorro se registra a mano como traspaso; no pasa solo al banco.
+
+La devolución baja lo que se debe al socio: no es un gasto. No genera interés ni descuenta deudas, y el sistema no deja devolver más de lo ahorrado. La ordinaria se hace en las fechas de la campaña; la anticipada, solo por venta de la línea o emergencia de salud, la registra la contadora con la carta del socio.
+
+### Egresos
+
+| Operación | Debe | Haber |
+| --- | --- | --- |
+| Gasto pagado (luz, refrigerio, honorarios) | La cuenta de gasto del concepto | Caja |
+| Compra de un bien de uso | `1230801` u otra de activo fijo | Caja |
+| Insumos y abarrotes del Canastón | `1130201` Insumos para Canastón | Caja |
+| Devolución de una garantía | `2140103` Garantías recibidas | Caja |
+
+El egreso pide beneficiario, glosa y respaldo. No se puede registrar si deja la caja en negativo.
+
+### Traspasos y bancos
+
+| Operación | Debe | Haber |
+| --- | --- | --- |
+| Depósito al banco | `1110301` Bancos | Caja |
+| Retiro del banco | Caja | `1110301` Bancos |
+| La auxiliar entrega efectivo a la contadora | `1110101` Caja de la contadora | `1110109` Caja de la auxiliar |
+| Compra de dólares con bolivianos | Caja en dólares | Caja en bolivianos |
+
+Ninguno es ingreso ni gasto. En el cambio de moneda, la diferencia contra la tasa contable del día va a diferencia de cambio.
+
+### Cuentas por cobrar y por pagar
+
+Cada deuda tiene su código, su persona, sus cuotas y su saldo. Ese saldo es el del Mayor.
+
+| Operación | Debe | Haber |
+| --- | --- | --- |
+| Préstamo entregado a un socio | `1120602` Préstamos a afiliados | Caja |
+| Fondo entregado con cargo a rendir | `1120303` Fondos a rendir | Caja |
+| Rendición de ese fondo | Gastos, con su fondo | `1120303` Fondos a rendir |
+| Devolución de lo que sobró | Caja | `1120303` Fondos a rendir |
+| Multa, cuota o alquiler reconocido sin cobrar | `1120101` Cuentas por cobrar socios | Ingreso |
+| Cobro de esa deuda | Caja | `1120101` Cuentas por cobrar socios |
+| Compra o servicio a crédito | Gasto o activo | `2110101` Proveedores |
+| Sueldo devengado | `6110101` Sueldos | `2130101` Sueldos por pagar |
+| Préstamo recibido | Caja | `2120101` Préstamos por pagar |
+| Pago de una deuda | La cuenta por pagar | Caja |
+
+Cobrar una deuda no es un ingreso nuevo y pagarla no es un gasto nuevo. En los casos sin efectivo, la contadora elige la contrapartida y el sistema arma el asiento. Los intereses se registran aparte: no bajan el capital. Las deudas se cobran y se pagan desde una caja, no directo desde el banco: para usar dinero del banco se registra antes el retiro.
+
+### Deuda de hojas al terminar la gestión
+
+La contadora la registra desde Cuentas, con la lista de lo que quedó debiendo cada vehículo. No se hace con el asiento manual: sin el enlace con el socio y la gestión, el pago posterior entraría otra vez como ingreso. Ejemplo: 3 semanas a Bs 90.
+
+| Operación | Debe | Haber |
+| --- | --- | --- |
+| Reconocer la deuda | `1120103` Nivelaciones por cobrar 270 | `4110102` Nivelación de hojas 270, con el mismo reparto por fondo |
+| Reconocer la frecuencia anual de una volqueta | `1120104` 2.000 | `4110203` Frecuencia volquetas 2.000 |
+| Cobrarla después, en ventanilla o en Cuentas | Caja 270 | `1120103` 270 |
+
+- **Fecha:** dentro de la gestión que termina; el 31 de diciembre si no se cambia. Para 2026 se puede registrar desde el 28 de diciembre.
+- **Pagos en partes:** solo en Cuentas. La ventanilla cobra el saldo completo.
+- **Multas, cuota sindical y Pro-Canastón** no entran en esta deuda: tienen su propio concepto.
+
+### Cobros con talonario durante un corte
+
+Si se cae internet, la ventanilla cobra con un talonario numerado. Después la contadora registra cada papel con su fecha y con la caja de quien cobró. El asiento es el mismo de un cobro normal, fechado el día del papel. Ese día tiene que seguir abierto. Está construido; se activa en el sistema definitivo con la próxima actualización.
+
+### Materiales: panters, letreros y logotipos
+
+| Operación | Debe | Haber |
+| --- | --- | --- |
+| Compra al contado, 10 a Bs 60 | `1130101` Inventario 600 | Caja 600 |
+| Compra a crédito, 10 a Bs 60 | `1130101` Inventario 600 | `2110101` Proveedores 600 |
+| Venta de 2 a Bs 80: ingreso | Caja 160 | `4140101` Venta de panters 160 |
+| La misma venta: costo | `5110101` Costo de venta 120 | `1130101` Inventario 120 |
+| Existencia inicial | `1130101` Inventario | La cuenta que elija la contadora |
+
+La venta genera un solo asiento de cuatro líneas. El costo sale por **promedio ponderado móvil** y nadie lo escribe. No se vende lo que no hay en existencia.
+
+### Arqueo y cierre del día
+
+| Operación | Debe | Haber | Fecha |
+| --- | --- | --- | --- |
+| Faltante de caja, Bs 20 | `6410101` Faltantes 20 | Caja 20 | El día que se cierra |
+| Sobrante de caja, Bs 20 | Caja 20 | `4310103` Sobrantes 20 | El día que se cierra |
+| Pase automático al banco | `1110301` Bancos | Cada caja de ingresos | El día siguiente, como primer asiento |
+
+El ajuste por faltante o sobrante sale del conteo: su importe no se escribe. El pase al banco es el único asiento que el sistema crea sin que nadie registre una operación; lo dispara el cierre del día.
+
+### Dólares
+
+Al cobrar en bolivianos una deuda en dólares, la deuda baja por su valor en libros y la diferencia va a resultado. Ejemplo: USD 100 reconocidos a 6,96 y cobrados a 7,50.
+
+| Cuenta | Debe | Haber |
+| --- | --: | --: |
+| Caja en bolivianos | 750 |  |
+| Cuentas por cobrar en dólares |  | 696 |
+| `4210201` Diferencia de cambio ganada |  | 54 |
+
+Si la diferencia es en contra, va al Debe de `6310201` Diferencia de cambio perdida.
+
+### Saldos de apertura
+
+La contadora sube una planilla con los saldos conciliados. El sistema la revisa entera y la registra contra una cuenta patrimonial puente, `3110101`.
+
+| Saldo | Debe | Haber |
+| --- | --- | --- |
+| Caja o banco | Caja o banco | `3110101` Patrimonio de apertura |
+| Ahorro de un socio | Caja de ahorro | `2140101` Ahorros por devolver |
+| Deuda por cobrar | Cuenta por cobrar | `3110101` |
+| Deuda por pagar | `3110101` | Cuenta por pagar |
+| Otra cuenta de balance | Según su saldo | Según su saldo |
+
+La pantalla muestra cuánto queda por cuadrar. No se admiten saldos en ingresos ni gastos.
+
+### Lo que no genera asiento
+
+Registrar socios y vehículos, cambiar precios, reimprimir un recibo, consultar el kardex, contar una caja que cuadra, verificar los requisitos del Canastón y registrar su entrega.
+
+## Asiento manual
+
+Lo registran la contadora y el superadministrador, en Contabilidad, Asientos manuales. Sirve para todo lo que no nace de un recibo. No imprime comprobante.
+
+**Lleva de 2 a 100 líneas.** Se pueden poner todas las cuentas que haga falta al Debe y al Haber, mientras los totales sean iguales. Ejemplo con seis cuentas, depreciación del año:
+
+| Cuenta | Debe | Haber |
+| --- | --: | --: |
+| `6210101` Depreciación edificaciones | 500 |  |
+| `6210103` Depreciación muebles y equipos de oficina | 120 |  |
+| `6210104` Depreciación equipos de computación | 80 |  |
+| `1240101` Dep. acumulada Edificación Lavadero |  | 500 |
+| `1240105` Dep. acumulada muebles y enseres |  | 120 |
+| `1240106` Dep. acumulada equipos de computación |  | 80 |
+| **Total** | **700** | **700** |
+
+Reglas al registrarlo:
+
+- Fecha de hoy o anterior, en un mes abierto. Puede caer en un día ya cerrado, porque no toca caja ni banco.
+- Glosa y respaldo.
+- Fondo en las cuentas de ingreso y de gasto; en las demás no se admite.
+- Persona en las cuentas con auxiliar.
+- En una cuenta en dólares, el tipo de cambio es el registrado para esa fecha.
+
+### Cuentas que no admiten asiento manual
+
+| Cuentas | Por qué | Cómo se mueven |
+| --- | --- | --- |
+| Cajas y bancos | El saldo de caja tiene que ser el del Mayor | Recibo, egreso o traspaso |
+| Deudas por cobrar y por pagar | Cada saldo pertenece a una deuda concreta | Pantalla Cuentas |
+| Ahorro de socios | Cada saldo pertenece a un socio | Pantalla Ahorros |
+| Inventario de artículos | El valor sigue a las unidades | Comprar, vender o anular |
+
+## Los libros
+
+Los tres libros están en Contabilidad, se imprimen y se bajan a Excel. No se «mayorizan» en un proceso aparte: cada asiento aparece en los tres apenas se registra.
+
+| Libro | Qué muestra | Filtros | Periodo máximo |
+| --- | --- | --- | --- |
+| **Diario** | Asientos completos por fecha y número: tipo, glosa, recibo de origen, cuentas, fondo, persona, Debe y Haber | Periodo, cuenta, fondo | 31 días |
+| **Mayor** | Una cuenta: saldo anterior, cada movimiento con saldo corrido y saldo final | Cuenta, periodo, fondo | 366 días |
+| **Sumas y Saldos** | Por cuenta: saldo anterior, sumas del Debe y del Haber, saldo deudor o acreedor, con subtotales por nivel | Periodo, fondo, nivel del 1 al 5 | 366 días |
+
+### Libro Diario
+
+Cada asiento es de uno de siete tipos: ingreso, egreso, traspaso, ajuste, apertura, cierre y traspaso de plan de cuentas. Así se ve una venta de hoja de ruta:
+
+| Cuenta | Fondo | Debe | Haber |
+| --- | --- | --: | --: |
+| `1110109` Caja de la auxiliar |  | 90 |  |
+| `4110101` Venta de hojas | Administración |  | 57 |
+| `4110101` Venta de hojas | Pro-Canastón |  | 18 |
+| `4110101` Venta de hojas | Pro-Deporte |  | 3 |
+| `4110101` Venta de hojas | Pro-Festividad |  | 6 |
+| `4110101` Venta de hojas | FAS |  | 6 |
+
+En la vista normal, las cinco líneas de ingreso salen juntas, «5 fondos» por Bs 90. La opción «Detallar fondos» las abre. Al filtrar por una cuenta se ve el asiento entero, no medio asiento.
+
+### Libro Mayor
+
+El saldo sigue la naturaleza de la cuenta: en una deudora suma el Debe, en una acreedora suma el Haber. Un saldo contrario a su naturaleza sale marcado. Desde un movimiento se abre el Diario de ese día.
+
+### Sumas y Saldos
+
+Es el balance de comprobación. Desde cada cuenta se abre su Mayor con el mismo periodo.
+
+### Avisos de los libros
+
+- Si hay operaciones sin asiento en el periodo, la hoja lo dice en pantalla, en papel y en Excel: el libro está incompleto.
+- Con filtro de fondo, el Debe y el Haber pueden no coincidir, porque la caja no lleva fondo. La hoja lo aclara.
+- Sin filtro, si no coincidieran, sale un aviso de error.
+
+## Auxiliares y conciliación
+
+El Mayor dice cuánto hay en cada cuenta; el auxiliar dice de quién es. La pantalla Conciliación compara los dos a una fecha y nombra el movimiento que causa cada diferencia. Solo muestra: no corrige ni crea asientos.
+
+| Auxiliar | Libro | Detalle contra el que se compara |
+| --- | --- | --- |
+| Ahorro de socios | Cuenta de ahorros por devolver | Suma por socio |
+| Deudas | Cada cuenta por cobrar o por pagar | Suma de los saldos de sus deudas |
+| Materiales | Cada cuenta de inventario | Valor de las existencias |
+| Cajas y bancos | La cuenta de cada caja | Suma de sus recibos, egresos y traspasos |
+
+Límite: no detecta un importe mal escrito en el propio recibo, porque el error queda igual en los dos lados. Eso lo muestran el arqueo y el extracto del banco.
+
+## Cierres
+
+### Cierre del día
+
+1. **Precierre.** Se congela el saldo de las cajas. Desde ahí no entran cobros, egresos ni anulaciones con esa fecha.
+2. **Arqueo.** Se cuenta cada caja y se compara con el saldo congelado. Firman el responsable de la caja y el delegado como supervisor.
+3. **Regularización.** Si hay faltante o sobrante, la contadora registra el ajuste con su motivo.
+4. **Cierre definitivo.** El efectivo de las cajas de ingresos pasa al banco con fecha del día siguiente. La caja empieza en 0,00.
+
+El día cerrado no se reabre. Antes del cierre definitivo se puede reabrir con motivo. El ahorro no pasa al banco solo ni frena el cierre.
+
+Ejemplo: saldo según sistema 10.000, contado 9.980, faltante 20.
+
+| Asiento | Fecha | Debe | Haber |
+| --- | --- | --- | --- |
+| Ajuste de arqueo | El día que se cierra | `6410101` Faltantes 20 | Caja 20 |
+| Pase a banco | El día siguiente | `1110301` Bancos 9.980 | Caja 9.980 |
+
+### Cierre del mes
+
+Cada mes pasa de **abierto** a **en revisión** y a **cerrado**. En revisión y cerrado no admite asientos. No se cierra un mes con operaciones sin asiento ni con un día en precierre. Reabrirlo exige un motivo y queda en la bitácora.
+
+### Cierre de la gestión
+
+El orden previsto es: balance de comprobación, asientos de ajuste, balance ajustado, estados financieros, asiento de cierre y asiento de apertura. Los tres primeros se pueden hacer hoy con asientos manuales y Sumas y Saldos. El asiento de cierre automático, que lleva ingresos y gastos a `3310101` Excedente o déficit de gestión, **todavía no está construido**.
+
+Mientras no exista ese cierre, el balance muestra el resultado del año en un renglón propio del patrimonio, para que la igualdad se cumpla.
+
+## Anulaciones y correcciones
+
+Anular crea un asiento inverso: las mismas cuentas e importes, con el Debe y el Haber cambiados. El original queda visible y cada uno dice cuál es su par.
+
+| Asiento | Debe | Haber |
+| --- | --- | --- |
+| Original: material de escritorio, Bs 45 | `6110201` Material de escritorio 45 | Caja 45 |
+| Anulación | Caja 45 | `6110201` Material de escritorio 45 |
+
+- La anulación lleva **la fecha del día en que se anula** y su motivo. Si en enero se anula algo de diciembre, diciembre queda igual y la corrección aparece en enero.
+- Lo que deba corregirse dentro de diciembre se registra antes de cerrar el mes, con un asiento fechado en diciembre.
+- Un asiento se anula una sola vez, y una anulación no se anula.
+- Un asiento que nació de un recibo se corrige anulando el recibo.
+- No se anula el origen de una deuda que ya tiene pagos, ni una compra cuyas unidades ya se vendieron.
+- Anulan la contadora y el superadministrador. La auxiliar, la secretaria y el delegado no.
+
+## Estados financieros y accesos
+
+El Balance General y el Estado de Resultados se ven a cualquier fecha, en versión **preliminar**, con las cifras del libro. No se exportan ni se imprimen en limpio.
+
+- **Balance General:** activo y pasivo, corriente y no corriente, y patrimonio. Comprueba que activo sea igual a pasivo más patrimonio.
+- **Estado de Resultados:** ingresos, costos y gastos desde el 1 de enero hasta la fecha elegida.
+- **Avisos:** cuentas sin rubro, saldos contrarios a su naturaleza, operaciones sin asiento y auxiliares que no coinciden.
+
+Los definitivos los revisa, aprueba y emite QUIVO como profesional externo.
+
+| Tarea | Contadora | Auxiliar | Secretaria de ahorro | Delegado | Fiscalizadores | QUIVO |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cobrar hojas | Sí | Sí | No | Sí | No | Sí |
+| Registrar ahorro | Sí | Sí | Sí | No | No | Sí |
+| Egresos y traspasos | Sí | No | No | No | No | Sí |
+| Registrar deudas y sus pagos | Sí | No | No | No | No | No |
+| Asiento manual | Sí | No | No | Solo ver | Solo ver | Sí |
+| Anular | Sí | No | No | No | No | Sí |
+| Cerrar el día y el mes | Sí | No | No | No | No | Sí |
+| Diario, Mayor, Sumas y Saldos | Sí | No | No | Solo ver | Solo ver | Sí |
+| Balance y resultados preliminares | Solo totales | No | No | No | No | Con detalle |
+
+Cada operación guarda quién la hizo y a qué hora. Los cambios de configuración quedan en la bitácora.
+
+## Qué funciona hoy y qué falta
+
+El registro diario, los libros y el cierre del día y del mes están construidos y se pueden probar en el sistema de práctica.
+
+| Tema | Estado |
+| --- | --- |
+| Cobros, ahorro, egresos, traspasos, deudas, materiales | Funciona |
+| Asiento manual, Diario, Mayor, Sumas y Saldos, conciliación | Funciona |
+| Arqueo, cierre del día, pase a banco, cierre de mes | Funciona |
+| Saldos de apertura | Funciona |
+| Balance y Estado de Resultados preliminares | Funciona |
+| Plan de cuentas, precios y cajas reales | Se cargan el 26 o 27 de diciembre, con el visto bueno de la contadora |
+| Deuda contable de hojas no pagadas al cierre del año (`1120103`) | Funciona; antes hay que cargar el plan de cuentas |
+| Cobros con talonario durante un corte | Construido; se activa con la próxima actualización |
+| Registro de activos fijos, sin asientos | Construido; se activa con la próxima actualización |
+| Devolución del ahorro | Construido; se activa con la próxima actualización |
+| Asiento de cierre y apertura de gestión | Falta |
+| Estados financieros definitivos, flujo de efectivo, cambios en el patrimonio y notas | Falta |
+| Ajuste de fin de año por tipo de cambio | Falta |
+| Depreciación calculada por el sistema | Falta; se registra con asiento manual |
+| Planillas y sus asientos | Falta; el pago se registra como egreso |
+| Traspaso entre fondos | Falta definir su asiento |
+| Carga del extracto del banco, sin conciliar ni hacer asientos | Construido; se activa con la próxima actualización |
+| Conciliación con el extracto del banco | Falta |
+
+### Cambios que pidió la contadora el 23 de diciembre
+
+Todavía no están hechos:
+
+- Llevar el ahorro al banco con un asiento automático, con glosa y fecha modificables.
+- Registrar una deuda como «plan de pagos (amortización)».
+- Cobrar una parte de una deuda de pago único y poner nueva fecha al saldo.
+- Ver el Mayor de cada deudor.
+- Quitar la elección de fondo en los egresos.
+
+## Puntos que confirma la contadora
+
+1. **Ahorro de socios.** Hoy está en el libro como pasivo (`2140101`), con su efectivo en una caja aparte, y nunca es ingreso. La contadora indicó que va «fuera de la contabilidad, solo como un asiento». Falta precisar si debe salir del Balance General. Recomendamos dejarlo: es dinero que el sindicato tiene y debe devolver.
+2. **Plan de pagos (amortización).** Al registrarlo, ¿qué cuenta va al Haber? Amortizar baja una cuenta por cobrar; no es un ingreso nuevo.
+3. **Egresos sin elegir fondo.** El fondo saldría del concepto. ¿A qué fondo va un gasto cuyo concepto no tiene uno fijo?
+4. **Traspaso entre fondos.** ¿Qué cuentas lleva el asiento?
+5. **Compra anulada después de vender.** Al anular una compra antigua, el costo promedio de lo que queda puede salir fuera de lo normal. ¿Se corrige con un ajuste?
+6. **Ajustes de cierre.** ¿Cuáles usa el sindicato? El ajuste por inflación y el de UFV están apagados.
+
+## Anexo: conceptos de cobro con su cuenta y su fondo
+
+Es la propuesta que se cargará con el plan V1.1. En todos, el Debe es la caja de quien cobra y el Haber es la cuenta indicada.
+
+| Código | Concepto | Cuenta al Haber | Fondo |
+| --- | --- | --- | --- |
+| 10000 | Hoja de ruta | `4110101` | Reparto en cinco fondos |
+| 10010 | Nivelación de hojas | `4110102` | Reparto en cinco fondos |
+| 10001 | Frecuencia radiomóvil | `4110201` | Bolsa Común |
+| 10002 | Frecuencia camionetas | `4110202` | Bolsa Común |
+| 10003 | Frecuencia anual de volquetas | `4110203` | Bolsa Común |
+| 10004 | Cambio de nombre | `4110401` | Bolsa Común |
+| 10005 | Cambio de herramienta | `4110402` | Bolsa Común |
+| 10006 | Afiliación radiomóvil | `4110301` | Bolsa Común |
+| 10041 | Afiliación camionetas | `4110302` | Bolsa Común |
+| 10045 | Afiliación volquetas | `4110303` | Bolsa Común |
+| 10007 | Habilitación FAS | `4110406` | Bolsa Común |
+| 10023 | Habilitación doble herramienta | `4110403` | Bolsa Común |
+| 10038 | Cambio de modalidad | `4110404` | Bolsa Común |
+| 10024 y 10039 | Certificaciones | `4110405` | Bolsa Común |
+| 10013 y 10020 | Venta de línea, línea nueva | `4110304` | Bolsa Común |
+| 10019 | Cuota sindical | `4120101` | Administración |
+| 10042 | Pro-Canastón adicional | `4120103` | Pro-Canastón |
+| 10043 | Pro-Canastón radiomóvil | `4120104` | Pro-Canastón |
+| 10014 y 10051 | Multas por inasistencia | `4120201` | Bolsa Común |
+| 10035 | Multa por retraso | `4120202` | Bolsa Común |
+| 10011 | Alquiler de departamento | `4130101` | Bolsa Común |
+| 10033 | Alquiler de lavadero | `4130102` | Bolsa Común |
+| 10034 | Alquiler de auditorio | `4130103` | Bolsa Común |
+| 10009 | Tiquete de lavadero | `4130104` | Bolsa Común |
+| 10025 | Servicio de transporte | `4130105` | Bolsa Común |
+| 10016 | Reposición de material | `4130106` | Administración |
+| 10015 | Garantía de departamento | `2140103` (pasivo) | No lleva |
+| 40000 | Ahorro de afiliado | `2140101` (pasivo) | No lleva |
+| 1030 | Intereses bancarios | `4210101` | Bolsa Común |
+| 10027 | Otros ingresos | `4310101` | Bolsa Común |

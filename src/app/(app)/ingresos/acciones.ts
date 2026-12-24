@@ -2,9 +2,12 @@
 
 import { crearCliente } from "@/lib/supabase/server";
 import { mensajeDeError } from "@/lib/errores";
+import { esSesion } from "@/lib/envio-servidor";
 import { validarIngreso, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { Hecho, Previo } from "@/lib/envio-estado";
 import { UUID } from "@/lib/socios-entrada";
+import { esFechaReal } from "@/lib/cobro-entrada";
+import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
 import { obtenerContexto } from "@/lib/sesion";
 import { leerTodo } from "./datos";
 import type { Concepto, Fila, Fondo } from "./ingresos";
@@ -17,15 +20,12 @@ export type RespuestaIngreso =
   | { ok: false; motivo: "duplicado"; previo: Previo }
   | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar"; mensaje?: string; campo?: string };
 
-// Como en /egresos: un 42501 es falta de permiso solo si el servidor lo dice («tu rol no está habilitado…»); el resto es una sesión vencida o sin acceso.
-const esSesion = (c: string, mensaje?: string) => c.startsWith("PGRST30") || (c === "42501" && !/tu rol no está habilitado/.test(mensaje ?? ""));
-
-export async function registrarIngreso(clave: string, entrada: EntradaIngreso, aceptarDuplicado: boolean): Promise<RespuestaIngreso> {
-  if (!UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
+export async function registrarIngreso(clave: string, entrada: EntradaIngreso, aceptarDuplicado: boolean, papel?: Papel | null): Promise<RespuestaIngreso> {
+  if (!UUID.test(clave) || !papelValido(papel)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   const v = validarIngreso(entrada);
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.error, campo: v.campo };
   const supabase = await crearCliente();
-  const { data, error } = await supabase.rpc("registrar_ingreso", { p_clave: clave, p_datos: v.datos, p_aceptar_duplicado: aceptarDuplicado === true });
+  const { data, error } = await supabase.rpc(...conPapel("registrar_ingreso", { p_clave: clave, p_datos: v.datos, p_aceptar_duplicado: aceptarDuplicado === true }, papel));
   if (error) {
     const c = error.code ?? "";
     if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
@@ -51,21 +51,36 @@ export async function consultarIngreso(clave: string): Promise<RespuestaConsulta
   const { data, error } = await supabase.rpc("ingreso_por_clave", { p_clave: clave });
   if (error) {
     const c = error.code ?? "";
-    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    if (esSesion(c)) return { ok: false, motivo: "sesion" };
     console.error(`ingreso_por_clave: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }
   return { ok: true, ingreso: data ? (data as Ingreso) : null };
 }
 
+// Del socio (o del titular del vehículo): lo que ya pagó de la gestión anterior, la en curso y la siguiente; las multas que debe y si solo tiene
+// vehículos sin Canastón. null = no se pudo consultar.
+export type Requisitos = { gestion: number; anterior_en_sistema: boolean; multas: number; sin_canaston: boolean; pagados: { requisito: string; gestion: number; recibo: string | null }[] };
+
+export async function consultarRequisitos(vehiculo: string, persona: string): Promise<Requisitos | null> {
+  if ((vehiculo && !UUID.test(vehiculo)) || (persona && !UUID.test(persona))) return null;
+  const supabase = await crearCliente();
+  const { data, error } = await supabase.rpc("requisitos_del_socio", { p_vehiculo: vehiculo || null, p_persona: persona || null });
+  if (error) {
+    console.error(`requisitos_del_socio: ${error.code ?? ""} ${error.message}`);
+    return null;
+  }
+  return data as Requisitos;
+}
+
 export type RespuestaLectura = { ok: true; lista: Fila[]; conceptos: Concepto[]; fondos: Fondo[] } | { ok: false; motivo: "sesion" | "servicio" };
 
 // Relee la lista, el catálogo y los fondos sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
-export async function leerIngresos(): Promise<RespuestaLectura> {
+export async function leerIngresos(fecha?: string): Promise<RespuestaLectura> {
   const ctx = await obtenerContexto();
   if (ctx.tipo !== "ok") return { ok: false, motivo: "sesion" };
   const supabase = await crearCliente();
-  const r = await leerTodo(supabase, ctx.rol);
+  const r = await leerTodo(supabase, ctx.rol, esFechaReal(fecha ?? "") ? fecha : undefined);
   if (r.ok) return r;
   console.error(`leerIngresos: ${r.codigo ?? ""} ${r.mensaje}`);
   return { ok: false, motivo: esSesion(r.codigo ?? "") ? "sesion" : "servicio" };

@@ -51,3 +51,13 @@ test("borrar deja el almacén vacío", () => {
   borrarPendiente(a, LLAVE);
   assert.equal(m.size, 0);
 });
+
+test("lo rechazado por sesión vuelve editable; sin la marca (o mal escrita), pendiente", () => {
+  const { a, m } = mem();
+  guardarPendiente(a, LLAVE, { ...p, editable: true });
+  assert.equal(leerPendiente(a, LLAVE, "u1", VACIA)?.editable, true);
+  for (const editable of [undefined, "true", 1]) {
+    m.set(LLAVE, JSON.stringify({ ...p, editable })); // undefined: lo guardado antes de la marca
+    assert.deepEqual(leerPendiente(a, LLAVE, "u1", VACIA), p, String(editable));
+  }
+});

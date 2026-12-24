@@ -8,10 +8,10 @@ import { formatearPlaca } from "@/lib/buscar";
 import { filtrarPendientes, totalDebe } from "@/lib/frecuencias";
 import { frecuenciasPendientes, type Pendiente } from "../acciones";
 
-type Carga = "cargando" | "ok" | "servicio" | "sesion";
+type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 
-// Radiomóviles y volquetas con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido.
-export function Lista() {
+// Radiomóviles y camionetas con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido (ni el delegado ni fiscalización cobran frecuencias).
+export function Lista({ puedeCobrar }: { puedeCobrar: boolean }) {
   const [filas, setFilas] = useState<Pendiente[]>([]);
   const [carga, setCarga] = useState<Carga>("cargando");
   const [texto, setTexto] = useState("");
@@ -54,10 +54,11 @@ export function Lista() {
       </div>
       <div className="recent" role="region" aria-label="Frecuencias pendientes" tabIndex={0} aria-busy={carga === "cargando"}>
         <table className="tbl">
-          <thead><tr><th scope="col">Placa</th><th scope="col" className="c-opc">Código</th><th scope="col">Titular</th><th scope="col" className="num c-opc">Semana</th><th scope="col" className="num">Debe</th><th scope="col"><span className="sr-only">Cobrar</span></th></tr></thead>
+          <thead><tr><th scope="col">Placa</th><th scope="col" className="c-opc">Código</th><th scope="col">Titular</th><th scope="col" className="num c-opc">Semana</th><th scope="col" className="num">Debe</th>{puedeCobrar && <th scope="col"><span className="sr-only">Cobrar</span></th>}</tr></thead>
           <tbody>
             {carga === "cargando" ? <tr><td colSpan={6} className="vacio"><Icono nombre="loader-circle" className="spin" /> Cargando…</td></tr>
               : carga === "servicio" ? <tr><td colSpan={6} className="vacio" role="alert">No se pudo leer la lista. <button type="button" className="enlace" onClick={() => void leer()}>Reintentar</button></td></tr>
+              : carga === "permiso" ? <tr><td colSpan={6} className="vacio" role="alert">No tienes permiso para ver esta lista.</td></tr>
               : carga === "sesion" ? <tr><td colSpan={6} className="vacio" role="alert">Tu sesión terminó o tu cuenta ya no tiene acceso.</td></tr>
               : vistas.length === 0 ? <tr><td colSpan={6} className="vacio">{filas.length === 0 ? "No hay frecuencias pendientes esta semana." : "Ningún vehículo coincide con la búsqueda."}</td></tr>
               : vistas.map((r) => {
@@ -65,13 +66,13 @@ export function Lista() {
                 // La búsqueda no conoce el código del vehículo: sin placa se busca por el nombre del titular.
                 const href = `/cobrar?${new URLSearchParams({ v: r.vehiculo_id, q: r.placa ?? r.titular ?? "" })}`;
                 return (
-                  <tr key={r.vehiculo_id} onClick={(e) => alClicFila(e, href)}>
+                  <tr key={r.vehiculo_id} onClick={puedeCobrar ? (e) => alClicFila(e, href) : undefined}>
                     <td className="l"><b>{placa}</b></td>
                     <td className="l c-opc">{r.codigo}</td>
                     <td className="cut" title={r.titular ?? undefined}>{r.titular ?? "—"}</td>
                     <td className="num c-opc">{r.semana}/{r.gestion}</td>
                     <td className="num">{r.debe}</td>
-                    <td><Link className="enlace" href={href} aria-label={`Cobrar a ${placa}`}>Cobrar</Link></td>
+                    {puedeCobrar && <td><Link className="enlace" href={href} aria-label={`Cobrar a ${placa}`}>Cobrar</Link></td>}
                   </tr>
                 );
               })}

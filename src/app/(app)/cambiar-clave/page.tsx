@@ -16,7 +16,7 @@ export default function Page() {
 }
 
 async function Cuerpo() {
-  await exigirRol("AUX", "CON", "ADM");
+  await exigirRol("AUX", "SEC", "VEN", "FIS", "CON", "ADM");
   return (
     <section className="view soc" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-soc">Cambiar mi contraseña</h1>

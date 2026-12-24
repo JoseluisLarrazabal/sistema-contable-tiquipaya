@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AJUSTE_CERO, LIMITE_AJUSTE_MM, camposHR, detalleFrecuencia, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, type Ajuste, type ReciboImpreso } from "@/lib/impresion";
+import { AJUSTE_CERO, LIMITE_AJUSTE_MM, armarImpresion, camposHR, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, type Ajuste, type ReciboCobro, type ReciboImpreso } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
@@ -25,16 +25,29 @@ export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
   return [parsearAjuste(raw), guardar];
 }
 
-// Un recibo por hoja carta. Se pinta en el body (portal) y solo se ve al imprimir: la pantalla del cajero queda oculta con @media print.
-export function RecibosImpresos({ recibos, ajuste }: { recibos: ReciboImpreso[]; ajuste: Ajuste }) {
+// Una hoja carta por recibo. Se pinta en el body (portal) y solo se ve al imprimir: la pantalla del cajero queda oculta con @media print.
+// Los recibos de un cobro salen juntos en un RECIBO-COBRO; con `hoja`, solo las hojas de ruta (formulario preimpreso, otro papel).
+export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpreso[]; ajuste: Ajuste; hoja?: boolean }) {
+  const { cobro, aparte, hojas } = armarImpresion(recibos);
+  const cal = { transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` };
   return createPortal(
     <div className="print-root" aria-hidden="true">
-      {recibos.map((r, i) => {
-        const formato = r.frecuencia ? "ah" : formatoDe(r.serie); // la frecuencia copia el recibo de ahorro, con su propia serie
+      {!hoja && cobro && (
+        <section className="pag pag-rc">
+          <div className="cal" style={cal}>
+            <Cobro c={cobro} />
+            {(cobro.anulado === "total" || cobro.copia) && <div className="sello sello-ah">{cobro.anulado === "total" ? "ANULADO" : "COPIA"}</div>}
+          </div>
+        </section>
+      )}
+      {(hoja ? hojas : aparte).map((r, i) => {
+        const formato = formatoDe(r);
+        // Los comprobantes ocupan la carta entera en papel blanco: con el ajuste vertical gastaban otra hoja, en blanco.
+        const comprobante = formato === "eg" || formato === "ing";
         return (
-          <section className={formato === "eg" || formato === "ing" ? "pag pag-eg" : r.frecuencia ? "pag pag-fr" : "pag"} key={`${r.operacion_id}-${i}`}>
-            <div className="cal" style={{ transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }}>
-              {r.frecuencia ? <Frecuencia r={r} /> : formato === "hr" ? <HojaRuta r={r} /> : formato === "eg" ? <Egreso r={r} /> : formato === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
+          <section className={comprobante ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
+            <div className="cal" style={comprobante ? undefined : cal}>
+              {formato === "hr" ? <HojaRuta r={r} /> : formato === "eg" ? <Egreso r={r} /> : formato === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
               {(r.anulado || r.copia) && <div className={`sello sello-${formato === "ing" ? "eg" : formato}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
             </div>
           </section>
@@ -68,14 +81,14 @@ const letras = (n: number) => { try { return montoEnLetras(n); } catch { return 
 
 const LUGAR = "Tiquipaya"; // pendiente: configurable por organización
 
-// Cabecera del RECIBO-COBRO (ahorro y frecuencia): número, semana y gestión, y el recuadro de lugar, señor, línea y placa.
-function CabeceraCobro({ r, semana, gestion }: { r: ReciboImpreso; semana: number | null | undefined; gestion: number | null | undefined }) {
+// Cabecera del RECIBO-COBRO (ahorro y cobro): número, semana y gestión, y el recuadro de lugar, señor, línea y placa.
+// El recuadro del número crece: un cobro puede citar varios recibos.
+function CabeceraCobro({ r, numero, semana, gestion }: { r: ReciboImpreso; numero: string; semana: number | null | undefined; gestion: number | null | undefined }) {
   const f = partesFecha(r.fecha);
   return (
     <>
       {/* El logo del Sindicato va en (66, 12), ≈ 200 x 120 pt: configurable más adelante, no está en el repositorio. */}
-      <R x={390} y={38} w={192} h={20} />
-      <T x={395} y={43} b>RECIBO N°</T><T x={450} y={43} s={9} b>{r.numero_texto}</T>
+      <div className="rc-num"><span>RECIBO N°</span><b>{numero}</b></div>
       <T x={229} y={59} s={11} b>RECIBO-COBRO</T>
       <T x={438} y={77}>Semana</T><T x={474} y={77} b>{semana}</T><T x={494} y={77}>Gestión</T><T x={530} y={77} b>{gestion}</T>
       <R x={26} y={90} w={556} h={40} />
@@ -90,7 +103,7 @@ function CabeceraCobro({ r, semana, gestion }: { r: ReciboImpreso; semana: numbe
 function Ahorro({ r }: { r: ReciboImpreso }) {
   return (
     <>
-      <CabeceraCobro r={r} semana={r.semana} gestion={r.gestion} />
+      <CabeceraCobro r={r} numero={r.numero_texto} semana={r.semana} gestion={r.gestion} />
       <R x={26} y={132} w={556} h={54} />
       <i className="linea-h" style={{ left: "26pt", top: "148pt", width: "556pt" }} />
       {[104, 398, 456, 512].map((x) => <i key={x} className="linea-v" style={{ left: `${x}pt`, top: "132pt", height: "54pt" }} />)}
@@ -106,23 +119,33 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
   );
 }
 
-// Recibo de frecuencia: el mismo RECIBO-COBRO, con la tabla en flujo porque la lista de semanas (hasta 53) ocupa varias líneas y empuja el total.
-function Frecuencia({ r }: { r: ReciboImpreso }) {
+// El recibo de un cobro: el mismo RECIBO-COBRO, con la tabla en flujo porque las líneas y la lista de semanas (hasta 53) empujan el total.
+// La línea anulada se marca y no suma; los importes llegan en centavos.
+function Cobro({ c }: { c: ReciboCobro }) {
+  const total = c.total / 100;
   return (
     <>
-      <CabeceraCobro r={r} semana={r.semana_cobro} gestion={r.gestion_cobro} />
+      <CabeceraCobro r={c.cabecera} numero={c.numero} semana={c.cabecera.semana_cobro} gestion={c.cabecera.gestion_cobro} />
       <div className="rc-cuerpo">
         <table className="rc-tabla">
           <thead><tr><th>Codigo</th><th>Descripciòn</th><th>Canti</th><th>P.Unit</th><th>Importe Bs.</th></tr></thead>
-          <tbody><tr>
-            <td>{r.concepto_codigo}</td>
-            <td>{r.concepto_nombre.toUpperCase()}<br />{detalleFrecuencia(r)}</td>
-            <td className="num">{dosDecimales(r.cantidad)}</td><td className="num">{dosDecimales(r.precio)}</td><td className="num">{dosDecimales(r.importe)}</td>
-          </tr></tbody>
+          <tbody>
+            {c.lineas.map((l, i) => (
+              <tr key={i} className={l.anulada ? "rc-anulada" : undefined}>
+                <td>{l.codigo}</td>
+                <td>
+                  {l.nombre.toUpperCase()}<br />{l.detalle}
+                  {l.recibos && <><br />N.º {l.recibos}</>}
+                  {l.anulada && <><br /><b>ANULADO</b></>}
+                </td>
+                <td className="num">{dosDecimales(l.cantidad)}</td><td className="num">{dosDecimales(l.precio / 100)}</td><td className="num">{dosDecimales(l.importe / 100)}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
         <div className="rc-pie">
-          <p><b>Son: {letras(r.total)}</b></p>
-          <dl><dt>T. PARCIAL</dt><dd>{dosDecimales(r.total)}</dd><dt className="rc-total">TOTAL</dt><dd className="rc-total">{dosDecimales(r.total)}</dd></dl>
+          <p>{c.total > 0 && <b>Son: {letras(total)}</b>}</p>
+          <dl><dt>T. PARCIAL</dt><dd>{dosDecimales(total)}</dd><dt className="rc-total">TOTAL</dt><dd className="rc-total">{dosDecimales(total)}</dd></dl>
         </div>
       </div>
     </>
@@ -130,23 +153,24 @@ function Frecuencia({ r }: { r: ReciboImpreso }) {
 }
 
 // Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes en Bs con coma
-// decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato).
+// decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato). La devolución de ahorro sale aquí con su número AH.
 function Egreso({ r }: { r: ReciboImpreso }) {
   const f = partesFecha(r.fecha);
+  const ahorro = r.serie === "AH";
   return (
     <article className="eg-doc">
       <header className="eg-doc-cab">
         <div>
-          <h1>Comprobante de egreso</h1>
+          <h1>{ahorro ? "Devolución de ahorro" : "Comprobante de egreso"}</h1>
           <p>{LUGAR}, {f.larga} · {r.hora}</p>
         </div>
-        <p className="eg-doc-num"><span>N.º</span> EG {r.numero_texto}</p>
+        <p className="eg-doc-num"><span>N.º</span> {r.serie} {r.numero_texto}</p>
       </header>
       <dl className="eg-doc-datos">
-        <dt>Se paga a</dt><dd className="fuerte">{r.beneficiario}</dd>
-        <dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
+        <dt>{ahorro ? "Se devuelve a" : "Se paga a"}</dt><dd className="fuerte">{r.beneficiario}</dd>
+        {!ahorro && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd></>}
         <dt>Caja</dt><dd>{r.caja_nombre}</dd>
-        <dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd>
+        {!ahorro && <><dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd></>}
         <dt>Glosa</dt><dd className="glosa">{r.glosa}</dd>
         <dt>Respaldo</dt><dd>{r.respaldo}</dd>
       </dl>
@@ -166,7 +190,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
 }
 
 // Recibo de ingreso: hermano del comprobante de egreso (mismo papel, mismas clases). «Recibí de» es el pagador guardado al registrar; con vehículo salen placa y línea.
-// Sirve para otros ingresos, reposiciones y la nivelación de hojas (sin glosa propia: se imprime el nombre del concepto).
+// Sirve para otros ingresos y reposiciones (sin glosa propia: se imprime el nombre del concepto).
 function Ingreso({ r }: { r: ReciboImpreso }) {
   const f = partesFecha(r.fecha);
   const periodo = periodoDe(r);
@@ -183,17 +207,20 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
       <dl className="eg-doc-datos">
         <dt>Recibí de</dt><dd className="fuerte">{pagador || "—"}</dd>
         {r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
-        <dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
-        <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × Bs {formatearMonto(aCentavos(r.precio))}</dd>
+        {!r.lineas && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
+        <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × Bs {formatearMonto(aCentavos(r.precio))}</dd></>}
         {periodo && <><dt>Periodo</dt><dd>{periodo}</dd></>}
         <dt>Caja</dt><dd>{r.caja_nombre}</dd>
         {r.fondo_codigo && <><dt>Fondo</dt><dd>{r.fondo_codigo} · {r.fondo_nombre}</dd></>}
-        <dt>Glosa</dt><dd className="glosa">{r.glosa || r.concepto_nombre}</dd>
+        {!r.lineas && <><dt>Glosa</dt><dd className="glosa">{r.glosa || r.concepto_nombre}</dd></>}
         {r.respaldo && <><dt>Respaldo</dt><dd>{r.respaldo}</dd></>}
       </dl>
       <table className="eg-doc-monto">
         <caption className="sr">Importes del recibo</caption>
         <tbody>
+          {r.lineas?.map((l) => (
+            <tr key={l.concepto_codigo}><th scope="row">{cantidadCorta(l.cantidad)} × {l.concepto_nombre}, a Bs {formatearMonto(aCentavos(l.precio))}</th><td>{formatearMonto(aCentavos(l.importe))}</td></tr>
+          ))}
           <tr className="neto"><th scope="row">Importe recibido, Bs</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
         </tbody>
       </table>
@@ -224,7 +251,7 @@ export function DialogoAjuste({ abierto, alCerrar, ajuste, alGuardar }: { abiert
     <dialog ref={ref} className="dlg-ajuste" onClose={alCerrar} aria-labelledby="ajuste-t">
       <form method="dialog" onSubmit={(e) => { e.preventDefault(); if (valido) { alGuardar({ x: nx, y: ny }); alCerrar(); } }}>
         <h2 id="ajuste-t" className="sec">Ajustar impresión</h2>
-        <p className="hint">Desplaza todo lo impreso en este puesto, en milímetros. Positivo: a la derecha y hacia abajo. Se guarda en este navegador.</p>
+        <p className="hint">Desplaza la hoja de ruta y los recibos del cobro y del ahorro en este puesto, en milímetros. Los comprobantes de ingreso y egreso no se mueven. Positivo: a la derecha y hacia abajo. Se guarda en este navegador.</p>
         <div className="field"><label htmlFor="aj-x">Horizontal (mm)</label>
           <input id="aj-x" className="input num" inputMode="decimal" autoComplete="off" value={x} onChange={(e) => setX(e.target.value)} aria-invalid={nx === null || undefined} /></div>
         <div className="field"><label htmlFor="aj-y">Vertical (mm)</label>

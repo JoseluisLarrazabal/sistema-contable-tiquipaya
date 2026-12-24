@@ -1,3 +1,4 @@
+import { LECTURA } from "@/lib/menu";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -19,7 +20,7 @@ export default function Page({ searchParams }: PageProps<"/configuracion/bitacor
 }
 
 async function Bitacora({ searchParams }: { searchParams: PageProps<"/configuracion/bitacora">["searchParams"] }) {
-  await exigirRol("CON", "ADM");
+  await exigirRol(...LECTURA);
   const { filtros: f, errores } = leerFiltros(await searchParams);
   const supabase = await crearCliente();
   const [op, r] = await Promise.all([

@@ -8,6 +8,7 @@ import { avisos, formatearFecha, formatearPlaca, placaDe, prepararFilas, type Fi
 import { buscarSocios } from "@/lib/acciones-busqueda";
 import type { Rol } from "@/lib/menu";
 import { UUID } from "@/lib/socios-entrada";
+import { usePapel } from "../caja/contingencia/papel";
 import { Cobro } from "./cobro";
 
 // inicial: viene de la lista de frecuencias pendientes (?v=vehículo&q=placa): se busca y se elige ese vehículo sin teclear.
@@ -15,6 +16,7 @@ export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: str
   const [filas, setFilas] = useState<Fila[]>([]);
   const [elegida, setElegida] = useState<Fila | null>(null);
   const caja = useRef<ControlBusqueda>(null);
+  const papel = usePapel(); // recibo del talonario de contingencia
   const [ocupado, setOcupado] = useState(false); // cobro en vuelo o por confirmar: no se puede cambiar de vehículo
   // Lo escribe Cobro al cambiar de fase y NO se limpia al ocultarse la pantalla (Activity): con un cobro por confirmar, la llegada desde otra pantalla no lo pisa.
   const ocupadoRef = useRef(false);
@@ -95,7 +97,7 @@ export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: str
         <div className="sec-head">
           <h2 className="sec">Vehículo</h2>
           <div className="sec-lado">
-            {ocupado
+            {papel ? null : ocupado // de la lista se sale a un cobro normal, con fecha de hoy
               ? <span className="enlace" aria-disabled="true" title="Termina o descarta el cobro pendiente antes de salir a la lista.">Frecuencias pendientes</span>
               : <Link href="/cobrar/frecuencias" className="enlace">Frecuencias pendientes</Link>}
             <p className="hint hint-f2"><kbd>F2</kbd> busca otro</p>
@@ -103,7 +105,7 @@ export function Buscador({ rol, inicial }: { rol: Rol; inicial?: { vehiculo: str
         </div>
         <div className="veh" aria-live="polite" aria-atomic="true">
           {llegada && <p className="err" role="alert"><Icono nombre="circle-alert" />{llegada}</p>}
-          {elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} /> : <Vacia />}
+          {elegida ? <Ficha f={elegida} filas={filas} alElegir={elegir} ocupado={ocupado} deTalonario={!!papel} /> : <Vacia />}
         </div>
       </div>
       <Cobro key={elegida?.vehiculo_id ?? "ninguno"} rol={rol} elegida={elegida} alNuevo={nuevoDeLaCajera} alOcupado={alOcupado} />
@@ -120,7 +122,7 @@ function Vacia() {
   );
 }
 
-function Ficha({ f, filas, alElegir, ocupado }: { f: Fila; filas: Fila[]; alElegir: (f: Fila) => void; ocupado: boolean }) {
+function Ficha({ f, filas, alElegir, ocupado, deTalonario }: { f: Fila; filas: Fila[]; alElegir: (f: Fila) => void; ocupado: boolean; deTalonario: boolean }) {
   const { homonimos, otrosVehiculos } = avisos(f, filas);
   const anterior = f.placa_historica && f.placa_coincidente ? formatearPlaca(f.placa_coincidente) : null;
   return (
@@ -139,7 +141,7 @@ function Ficha({ f, filas, alElegir, ocupado }: { f: Fila; filas: Fila[]; alEleg
       )}
       {(f.baja_fecha || anterior || homonimos.length > 0 || otrosVehiculos.length > 0) && (
         <div className="warns">
-          {f.baja_fecha && <Aviso><b>Vehículo de baja desde el {formatearFecha(f.baja_fecha)}.</b> No se le puede cobrar: vehículo dado de baja.</Aviso>}
+          {f.baja_fecha && <Aviso><b>Vehículo de baja desde el {formatearFecha(f.baja_fecha)}.</b> {deTalonario ? "Solo se registran recibos de esa fecha o anteriores." : "No se le puede cobrar: vehículo dado de baja."}</Aviso>}
           {anterior && <Aviso><b>Buscaste una placa anterior ({anterior}).</b> El vehículo ahora tiene la placa {placaDe(f)}.</Aviso>}
           {homonimos.length > 0 && (
             <Aviso>

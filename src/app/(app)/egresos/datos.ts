@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Rol } from "@/lib/menu";
+import { propiaPrimero } from "@/lib/caja-propia";
 import type { Caja, Concepto, Fila, Fondo } from "./egresos";
 
 type ConceptoV = { codigo: string; nombre: string; fondo: string | null; roles_habilitados: string[]; serie: string };
@@ -25,7 +26,7 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol): Promise<Lect
   if (falla) return { ok: false, codigo: falla.code, mensaje: falla.message };
   return {
     ok: true,
-    cajas: (cajas.data as CajaDiaria[]).filter((c) => c.tipo === "ingresos" && c.moneda === "BOB").map((c) => ({ codigo: c.codigo, nombre: c.nombre, saldo: Number(c.saldo_final) })),
+    cajas: await propiaPrimero(supabase, (cajas.data as CajaDiaria[]).filter((c) => c.tipo === "ingresos" && c.moneda === "BOB").map((c) => ({ codigo: c.codigo, nombre: c.nombre, saldo: Number(c.saldo_final) }))),
     lista: (lista.data ?? []) as Fila[],
     conceptos: (conceptos.data as ConceptoV[]).filter((c) => c.serie === "EG" && c.roles_habilitados.includes(rol)).map((c) => ({ codigo: c.codigo, nombre: c.nombre, fondo: c.fondo })),
     fondos: (fondos.data as FondoV[]).filter((f) => f.vigente_desde <= hoy && (f.vigente_hasta === null || f.vigente_hasta >= hoy)).map((f) => ({ codigo: f.codigo, nombre: f.nombre })),

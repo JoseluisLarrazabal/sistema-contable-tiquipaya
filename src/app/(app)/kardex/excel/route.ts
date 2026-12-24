@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import writeExcelFile from "write-excel-file/node";
+import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { leerEntrada } from "@/lib/kardex";
@@ -13,15 +14,16 @@ const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 const sinCache = { "Cache-Control": "no-store" };
 const texto = (mensaje: string, status: number) => new Response(mensaje, { status, headers: { "Content-Type": "text/plain; charset=utf-8", ...sinCache } });
 
-// Descarga en .xlsx de la vista que se está viendo. Mismo control que la página: sesión y rol CON o ADM; la base vuelve a exigir el rol.
+// Descarga en .xlsx de la vista que se está viendo. Mismo control que la página: sesión y rol de lectura; la base vuelve a exigir el rol.
 export async function GET(request: NextRequest) {
   const ctx = await obtenerContexto();
   if (ctx.tipo === "anonimo") return texto("Inicia sesión para descargar el kardex.", 401);
-  if (ctx.tipo === "sin_acceso" || (ctx.rol !== "CON" && ctx.rol !== "ADM")) return texto("Tu rol no tiene acceso al kardex.", 403);
+  if (ctx.tipo === "sin_acceso" || !LECTURA.includes(ctx.rol)) return texto("Tu rol no tiene acceso al kardex.", 403);
 
   const e = leerEntrada(Object.fromEntries(request.nextUrl.searchParams), hoyIso());
   if (e.errores.length) return texto(e.errores[0], 400);
   if (e.vista === "vehiculo" && !e.vehiculo) return texto("Elige el vehículo.", 400);
+  if (e.vista === "cuota") return texto("Esta lista no tiene descarga en Excel.", 400);
 
   const lectura = await leerKardex(await crearCliente(), e);
   if (!lectura.ok) {
@@ -32,6 +34,7 @@ export async function GET(request: NextRequest) {
   }
   let hoja;
   if (lectura.vista === "vehiculo") hoja = hojaKardex(lectura.datos, ctx.orgNombre);
+  else if (lectura.vista === "cuota") return texto("Esta lista no tiene descarga en Excel.", 400);
   else {
     const linea = e.linea ? (await lineas()).find((l) => l.id === e.linea)?.nombre : undefined;
     const filtros = linea ? `Línea ${linea}` : "Todas las líneas";
