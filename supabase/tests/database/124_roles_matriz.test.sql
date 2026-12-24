@@ -42,9 +42,9 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión
   ('cambio', 'ADM CON AUX VEN', 'imprimir_hojas'), -- ídem, solo la hoja de ruta
   ('cambio', 'ADM CON', 'guardar_impresion_hoja'),
-  ('cambio', 'ADM CON', 'registrar_contingencia'),
+  ('cambio', 'ADM CON', 'registrar_contingencia vincular_correccion'),
   ('consulta', 'ADM CON', 'contingencia_vehiculo contingencia_precios'),
-  ('consulta', 'ADM CON VEN FIS', 'contingencias'),
+  ('consulta', 'ADM CON VEN FIS', 'contingencias correcciones'),
   ('cambio', 'ADM CON AUX SEC', 'registrar_ahorro'),
   ('cambio', 'ADM CON SEC', 'registrar_devolucion_ahorro'),
   ('cambio', 'ADM CON', 'guardar_campana_ahorro'),
