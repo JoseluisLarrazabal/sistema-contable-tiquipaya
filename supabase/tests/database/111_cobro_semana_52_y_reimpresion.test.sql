@@ -38,8 +38,6 @@ create function pg_temp.niv(p_k int, p_veh text, p_g int, p_total numeric) retur
 declare v jsonb; begin v := public.nivelar_hojas(pg_temp.k(p_k), pg_temp.v(p_veh), p_g, p_total); perform pg_temp.flush(); return v; end $$;
 create function pg_temp.fr(p_k int, p_veh text, p_lunes date[], p_total numeric) returns jsonb language plpgsql as $$
 declare v jsonb; begin v := public.cobrar_frecuencias(pg_temp.k(p_k), pg_temp.v(p_veh), p_lunes, p_total); perform pg_temp.flush(); return v; end $$;
-create function pg_temp.fa(p_k int, p_veh text, p_g int, p_total numeric) returns jsonb language plpgsql as $$
-declare v jsonb; begin v := public.cobrar_frecuencia_anual(pg_temp.k(p_k), pg_temp.v(p_veh), p_g, p_total); perform pg_temp.flush(); return v; end $$;
 -- Series de los recibos de un cobro, en el orden que da recibos_de_grupo.
 create function pg_temp.series(p_k int) returns text language sql as $$
   select string_agg(o.serie, ',' order by ord) from unnest(public.recibos_de_grupo(pg_temp.k(p_k))) with ordinality u(id, ord) join app.operacion o on o.id = u.id $$;
@@ -64,28 +62,28 @@ select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'H
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
 select public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
-select public.guardar_concepto('FRANU', 'Frecuencia anual', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON}');
+select public.guardar_concepto('FRVOL', 'Frecuencia de camionetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
 select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
 select public.guardar_tarifa('FRSEM', '2025-01-01', 50);
-select public.guardar_tarifa('FRANU', '2025-01-01', 1200);
+select public.guardar_tarifa('FRVOL', '2025-01-01', 60);
 select pg_temp.adm();
 select public.guardar_regla(c, 'entrada', null, '2025-01-01',
-  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]') from unnest(array['HOJA', 'NIVEL', 'FRSEM', 'FRANU']) c;
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]') from unnest(array['HOJA', 'NIVEL', 'FRSEM', 'FRVOL']) c;
 select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select public.fijar_uso_concepto('ahorro', 'AHORRO');
 select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
-select public.fijar_uso_concepto('frecuencia_anual', 'FRANU');
+select public.fijar_uso_concepto('frecuencia_camioneta', 'FRVOL');
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
 insert into ids select 'v1', public.registrar_vehiculo('V1', 'hoja_ruta', null, '1001ABC', (select v from ids where k = 'juan'), date '2026-12-01');
 insert into ids select 'v2', public.registrar_vehiculo('V2', 'hoja_ruta', null, '1002ABC', (select v from ids where k = 'juan'), date '2026-12-01');
 insert into ids select 'vr', public.registrar_vehiculo('VR', 'radio_movil', null, '4001RAD', (select v from ids where k = 'juan'), date '2026-12-01');
-insert into ids select 'vv', public.registrar_vehiculo('VV', 'volqueta', null, '5001VOL', (select v from ids where k = 'juan'), date '2026-12-01');
-update app.vehiculo set created_at = '2025-06-01' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+insert into ids select 'vv', public.registrar_vehiculo('VV', 'camioneta', null, '5001VOL', (select v from ids where k = 'juan'), date '2026-12-01');
+update app.vehiculo set created_at = '2026-01-15' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'; -- de 2025 no deben nada
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('v1'), 2025, 0, true, 'fixture');
 select public.guardar_hojas_previas(pg_temp.v('v1'), 2026, 47, false, null);
@@ -110,19 +108,17 @@ select lives_ok($$select pg_temp.cob(2, 'v2', array['2026-12-21']::date[], null,
 select matches(pg_temp.err($$select pg_temp.cob(3, 'v2', array['2026-12-28']::date[], null, 90)$$), '^P0001: al vehículo 1002ABC le faltan 7 hojas de la gestión 2026', 'v2: la 1 de 2027 sigue bloqueada');
 
 -- ============================================================ reimprimir: recibos_de_grupo
--- Hoja con ahorro (grupo 10), nivelación (11), frecuencia semanal (12), anual (13).
-select lives_ok($$select pg_temp.cob(10, 'v1', array['2026-12-14']::date[], 10, 100)$$, 'una hoja de 2026 con ahorro de 10');
+-- Hoja con ahorro (grupo 10), nivelación (11), frecuencia de radiomóvil (12) y de volqueta (13).
+select lives_ok($$select pg_temp.cob(10, 'v1', array['2026-12-28']::date[], 10, 100)$$, 'una hoja con ahorro de 10');
 select lives_ok($$select pg_temp.niv(11, 'v2', 2026, 630)$$, 'v2 nivela 7 hojas');
 select lives_ok($$select pg_temp.fr(12, 'vr', array['2026-12-21']::date[], 50)$$, 'una frecuencia semanal');
-select pg_temp.con(); -- la frecuencia anual la cobran ADM y CON
-select lives_ok($$select pg_temp.fa(13, 'vv', 2026, 1200)$$, 'una frecuencia anual');
-select pg_temp.aux();
+select lives_ok($$select pg_temp.fr(13, 'vv', array['2026-12-21']::date[], 60)$$, 'una frecuencia de volqueta');
 select is(pg_temp.series(10), 'HR,AH', 'hoja con ahorro: la hoja primero y el ahorro después');
 select is(pg_temp.series(11), 'NV', 'nivelación: su recibo');
 select is(pg_temp.series(12), 'FR', 'frecuencia semanal: su recibo');
-select is(pg_temp.series(13), 'FR', 'frecuencia anual: su recibo');
+select is(pg_temp.series(13), 'FR', 'frecuencia de volqueta: su recibo');
 select is((select jsonb_array_length(public.imprimir_recibos(public.recibos_de_grupo(pg_temp.k(11))))), 1, 'la nivelación se imprime de punta a punta');
-select is((select jsonb_array_length(public.imprimir_recibos(public.recibos_de_grupo(pg_temp.k(13))))), 1, 'y la frecuencia anual');
+select is((select jsonb_array_length(public.imprimir_recibos(public.recibos_de_grupo(pg_temp.k(13))))), 1, 'y la frecuencia de volqueta');
 -- Anular no agrega la anulación a la reimpresión.
 select pg_temp.adm();
 select app.anular_operacion((select o.id from app.operacion o where o.grupo_id = pg_temp.k(12) and o.revierte_a is null), '2026-12-22', 'prueba');

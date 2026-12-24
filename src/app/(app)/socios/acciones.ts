@@ -77,14 +77,24 @@ export const corregirTitular = accion(async (f, rpc) => {
   return { ok: "Titular corregido." };
 });
 
-// Hojas que el vehículo compró en el sistema anterior, o su exención con motivo: solo Contabilidad (la base lo exige).
+// Hojas o semanas que el vehículo pagó en el sistema anterior, o su exención con motivo: solo Contabilidad (la base lo exige).
 const accionCon = crearAccion("socios", "/socios", "CON");
 export const guardarHojasPrevias = accionCon(async (f, rpc) => {
   const vehiculo = uuid(f, "vehiculo");
   const gestion = entero(f, "gestion", "Gestión", 2000, 2200);
   const exento = f.get("exento") === "on";
-  const hojas = exento ? 0 : entero(f, "hojas", "Hojas", 0, 52);
+  const hojas = exento ? 0 : entero(f, "hojas", "Cantidad", 0, 52);
   const motivo = texto(f, "motivo", "Motivo", 200, exento);
   await rpc("guardar_hojas_previas", { p_vehiculo: vehiculo, p_gestion: gestion, p_hojas: hojas, p_exento: exento, p_motivo: motivo });
-  return { ok: exento ? `Gestión ${gestion}: exento, guardado.` : `Gestión ${gestion}: ${hojas} ${hojas === 1 ? "hoja" : "hojas"} guardadas.` };
+  return { ok: exento ? `Gestión ${gestion}: exento, guardado.` : `Gestión ${gestion}: ${hojas} ${hojas === 1 ? "semana guardada" : "semanas guardadas"}.` };
+});
+
+export const autorizarCompra = accionCon(async (f, rpc) => {
+  await rpc("autorizar_compra_hojas", { p_vehiculo: uuid(f, "vehiculo"), p_motivo: motivo(f, true) });
+  return { ok: "Autorizado a seguir comprando." };
+});
+
+export const retirarAutorizacion = accionCon(async (f, rpc) => {
+  await rpc("retirar_autorizacion_hojas", { p_vehiculo: uuid(f, "vehiculo"), p_motivo: motivo(f, true) });
+  return { ok: "Autorización retirada." };
 });

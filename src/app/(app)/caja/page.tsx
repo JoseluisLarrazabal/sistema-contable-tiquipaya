@@ -1,6 +1,7 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
@@ -38,7 +39,7 @@ export default function Page({ searchParams }: PageProps<"/caja">) {
 }
 
 async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["searchParams"] }) {
-  await exigirRol("CON", "ADM");
+  const mira = soloMira((await exigirRol(...LECTURA)).rol);
   const sp = await searchParams;
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const supabase = await crearCliente();
@@ -55,6 +56,10 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
   // El banco va aparte y nunca se suma con el efectivo; tampoco se arquea.
   const efectivo = cajas.filter((c) => c.tipo !== "banco");
   const bancos = cajas.filter((c) => c.tipo === "banco");
+  // Con varias cajas de un tipo y moneda, además de cada una se muestra cuánto suman.
+  const grupos = new Map<string, Caja[]>();
+  for (const c of efectivo) grupos.set(`${c.tipo}|${c.moneda}`, [...(grupos.get(`${c.tipo}|${c.moneda}`) ?? []), c]);
+  const totales = [...grupos].filter(([, g]) => g.length > 1).map(([k, g]) => ({ k, g, saldo: g.reduce((s, c) => s + aCentavos(Number(c.saldo_final)), 0) / 100 }));
   const elegida = cajas.find((c) => c.caja_id === uno(sp.caja)) ?? efectivo[0] ?? cajas[0];
   const movs = elegida ? await supabase.rpc("movimientos_caja", { p_caja: elegida.caja_id, ...(valida ? { p_fecha: valida } : {}) }) : null;
   const errMovs = manejar("movimientos_caja", movs?.error ?? null);
@@ -71,8 +76,10 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
           {elegida && <input type="hidden" name="caja" value={elegida.caja_id} />}
           <button type="submit" className="btn">Ver</button>
         </form>
-        <Link href="/caja/traspasos" className="btn">Traspaso</Link>
-        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className="btn btn-primary">Hacer arqueo</Link>
+        <Link href="/caja/traspasos" className="btn">{mira ? "Traspasos" : "Traspaso"}</Link>
+        <Link href="/caja/contingencia" className="btn">Contingencia</Link>
+        <Link href="/caja/cierre" className="btn">Cierre del día</Link>
+        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={mira ? "btn" : "btn btn-primary"}>{mira ? "Arqueos" : "Hacer arqueo"}</Link>
       </div>
 
       {fechaMala && <p className="err" role="alert"><Icono nombre="circle-alert" />La fecha «{pedida}» no es válida o es futura; se muestra hoy.</p>}
@@ -98,6 +105,16 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
               </li>
             ))}
           </ul>
+          {totales.length > 0 && (
+            <dl className="lines cajas-tot" aria-label="Efectivo sumado por tipo de caja">
+              {totales.map(({ k, g, saldo }) => (
+                <Fragment key={k}>
+                  <dt>{g[0].tipo === "ahorro" ? "Ahorro" : "Ingresos"} en {g[0].moneda === "USD" ? "dólares" : "bolivianos"}, {g.length} cajas</dt>
+                  <dd>{monto(saldo, g[0].moneda)}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          )}
           {bancos.length > 0 && (
             <>
               <h2 className="sec">Bancos</h2>
@@ -131,10 +148,10 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
               {!errMovs && <div className="recent" tabIndex={0} role="region" aria-label="Movimientos de la caja">
                 <table className="tbl" aria-labelledby="movs">
                   <thead>
-                    <tr>{["Hora", "Recibo", "Concepto", "Placa", "Titular"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="num">Entrada</th><th scope="col" className="num">Salida</th><th scope="col">Usuario</th><th scope="col"><span className="sr">Anular</span></th></tr>
+                    <tr>{["Hora", "Recibo", "Concepto", "Placa", "Titular"].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="num">Entrada</th><th scope="col" className="num">Salida</th><th scope="col">Usuario</th>{!mira && <th scope="col"><span className="sr">Anular</span></th>}</tr>
                   </thead>
                   <tbody>
-                    {filas.length === 0 && <tr><td className="vacio" colSpan={9}>Sin movimientos en esta fecha.</td></tr>}
+                    {filas.length === 0 && <tr><td className="vacio" colSpan={mira ? 8 : 9}>Sin movimientos en esta fecha.</td></tr>}
                     {filas.map((m) => (
                       <tr key={m.operacion_id} className={m.anulada ? "void" : undefined}>
                         <td className="num">{m.hora}</td>
@@ -149,7 +166,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                         <td className="num">{m.entrada == null ? <><span aria-hidden="true">—</span><span className="sr">sin entrada</span></> : celda(m.entrada)}</td>
                         <td className="num">{m.salida == null ? <><span aria-hidden="true">—</span><span className="sr">sin salida</span></> : celda(m.salida)}</td>
                         <td className="cut">{m.usuario}</td>
-                        <td>{!m.anulada && !m.es_anulacion && <AnularMovimiento operacion={m.operacion_id} recibo={m.recibo} />}</td>
+                        {!mira && <td>{!m.anulada && !m.es_anulacion && <AnularMovimiento operacion={m.operacion_id} recibo={m.recibo} />}</td>}
                       </tr>
                     ))}
                   </tbody>

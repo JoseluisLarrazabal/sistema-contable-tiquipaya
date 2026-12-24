@@ -107,6 +107,8 @@ select pg_temp.con();
 insert into op select 'veh', public.registrar_vehiculo('V1', 'hoja_ruta', null, '1000ABC', (select id from app.persona where codigo = 'P1'), pg_temp.hoy() - 10);
 -- Día -2
 select pg_temp.ins('a', 2, 'entrada', 'ING', 100, 'HOJA', 'HR');
+-- El reporte se prueba con traspasos entre ingresos y ahorro, que desde CAJ-01 ya no se pueden registrar (115 y 136 prueban el rechazo).
+alter table app.operacion disable trigger operacion_validar_tesoreria;
 select pg_temp.ins('b', 2, 'entrada', 'IUS', 50, 'HOJA', 'HR', p_tc => 6.96);
 select pg_temp.ins('c', 2, 'entrada', 'AHO', 40, 'AHORRO', 'AH', p_persona => 'P1');
 select pg_temp.ins('veh1', 2, 'entrada', 'AUS', 8, 'HOJA', 'HR', p_tc => 6.96, p_veh => (select id from op where k = 'veh'));
@@ -133,6 +135,8 @@ select pg_temp.ins('t2', 0, 'salida', 'IUS', 10, 'CAMBIO', 'CB', 'ING', 69.60, 6
 select pg_temp.ins('tp2', 0, 'salida', 'ING', 3, 'CAMBIO', 'CB', 'AHO', 3);
 select pg_temp.an('tp2', 0);
 select pg_temp.an('d', 0);
+select pg_temp.flush();
+alter table app.operacion enable trigger operacion_validar_tesoreria;
 select pg_temp.an('k', 0);
 select pg_temp.an('tp', 0);
 -- Traspaso USD→Bs de hace 5 días, anulado 4 días atrás (día posterior): neto cero hoy, pero pesa en la fila de ese día.

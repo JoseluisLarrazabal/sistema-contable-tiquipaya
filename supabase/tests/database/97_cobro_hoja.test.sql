@@ -108,10 +108,10 @@ grant select on sem to authenticated;
 create function pg_temp.cur() returns date language sql as $$ select lunes from sem where actual $$;
 -- La semana siguiente a la actual: +7 días, o +14 si el 25-31-dic-2028 queda sin semana entre las dos gestiones.
 create function pg_temp.sig() returns date language sql as $$ select max(lunes) from sem $$;
--- Las últimas n semanas cobrables, la siguiente incluida (hasta n). Siempre son 2 o más y contienen la actual: con la semana 1 solo
--- hay la actual y la siguiente (las anteriores son de otra gestión), así que ningún caso debe depender de que haya más de 2.
+-- Las semanas que llevan hoja (la actual y la siguiente), hasta n. Las ya transcurridas van sin hoja, en el recibo de nivelación:
+-- las cubre 121_nivelacion_frecuencias_2.
 create function pg_temp.ult(n int) returns date[] language sql as $$
-  select array_agg(lunes order by lunes) from (select lunes from sem order by lunes desc limit n) x $$;
+  select array_agg(lunes order by lunes) from (select lunes from sem where lunes >= pg_temp.cur() order by lunes desc limit n) x $$;
 grant execute on function pg_temp.cur(), pg_temp.sig(), pg_temp.ult(int), pg_temp.k(int), pg_temp.hoy() to authenticated;
 
 create temp table res (k text primary key, r jsonb);
@@ -171,8 +171,8 @@ begin
 end $$;
 
 -- ============================================================ estructura
-select ok(has_function_privilege('authenticated', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric)', 'execute')
-  and not has_function_privilege('anon', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric)', 'execute'), 'cobrar_hojas: solo authenticated');
+select ok(has_function_privilege('authenticated', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, integer)', 'execute')
+  and not has_function_privilege('anon', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, integer)', 'execute'), 'cobrar_hojas: solo authenticated');
 select ok(has_function_privilege('authenticated', 'public.semanas_vehiculo(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.semanas_vehiculo(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.ultimos_cobros(int)', 'execute')

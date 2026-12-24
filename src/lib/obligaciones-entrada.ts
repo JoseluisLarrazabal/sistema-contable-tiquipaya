@@ -38,7 +38,7 @@ const CUENTA = /^\d{1,20}$/;
 export const textoMonto = (c: number) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, "0")}`;
 
 // Texto de una línea, como lo deja app.obl_texto. MALOS se prueba antes de colapsar: trim() de JS también se come U+FEFF.
-function texto(v: unknown, campo: string, nombre: string, max: number, obligatorio = false): { ok: true; v: string } | Invalido {
+export function texto(v: unknown, campo: string, nombre: string, max: number, obligatorio = false): { ok: true; v: string } | Invalido {
   const crudo = s(v);
   if (MALOS.test(crudo.replace(/[ \t\n\v\f\r]+/g, " ")) || !bienFormado(crudo)) return mal(campo, `${nombre}: contiene caracteres no permitidos.`);
   const t = colapsar(crudo);

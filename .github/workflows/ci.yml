@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -42,5 +43,12 @@ jobs:
       - run: bash supabase/tests/concurrencia_arqueo.sh
       - run: bash supabase/tests/concurrencia_obligaciones.sh
       - run: bash supabase/tests/concurrencia_traspasos.sh
+      - run: bash supabase/tests/concurrencia_cierre.sh
+      - run: bash supabase/tests/concurrencia_asientos.sh
+      - run: bash supabase/tests/concurrencia_inventario.sh
+      - run: bash supabase/tests/concurrencia_apertura.sh
+      - run: bash supabase/tests/concurrencia_cajas.sh
+      - run: bash supabase/tests/concurrencia_canaston.sh
+      - run: bash supabase/tests/concurrencia_deuda_hojas.sh
       - run: supabase db lint --fail-on warning
       - run: supabase issues --type security --fail-on warning

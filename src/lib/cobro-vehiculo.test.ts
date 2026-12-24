@@ -1,13 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcarPendientes, seleccionable, seleccionInicial } from "./semanas.ts";
-import { avisoNivelacion, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
+import { anualElegida, avisoNivelacion, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
 
-const niv = (o: Record<string, unknown>) => ({ gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o });
+const niv = (o: Record<string, unknown>) => {
+  const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
+  return { pendientes: n.estado === "falta" ? [{ gestion: n.gestion, faltante: n.faltante, precio: n.precio, total: n.total }] : [], total_pendiente: n.total, sin_datos_de: null, bloquea_desde: n.bloquea ? n.gestion + 1 : null, ...n };
+};
 // La semana de hoy (52 de 2026) y la siguiente (1 de 2027), como las devuelve el servidor.
 const s52 = { lunes: "2026-12-21", gestion: 2026, semana: 52, actual: true, recibo: null, pagada_el: null };
 const s1 = { lunes: "2026-12-28", gestion: 2027, semana: 1, actual: false, recibo: null, pagada_el: null };
-const datos = (o: Record<string, unknown> = {}) => leerDatosCobro({ cobra: "hoja", concepto: { codigo: "HOJA", nombre: "Hoja" }, precio: "90.00", motivo: null, semanas: [s52, s1], gestiones: [], nivelacion: niv({}), ...o });
+test("la baja y el titular son los que devuelve la base", () => {
+  const d = leerDatosCobro({ vehiculo: { baja: true, titular: "Juan Ficticio" } });
+  assert.deepEqual([d.baja, d.titular], [true, "Juan Ficticio"]);
+  assert.deepEqual([leerDatosCobro({}).baja, leerDatosCobro({}).titular], [false, null]);
+});
+
+const datos = (o: Record<string, unknown> = {}) => leerDatosCobro({ cobra: "hoja", concepto: { codigo: "HOJA", nombre: "Hoja" }, precio: "90.00", motivo: null, semanas: [s52, s1], nivelacion: niv({}), ...o });
 
 test("los importes del servidor quedan en centavos", () => {
   const d = datos();
@@ -28,7 +37,8 @@ test("falta que bloquea la gestión 2025: todas las semanas de 2026 en adelante 
   assert.equal(v.hayVendibles, false);
   assert.equal(v.modo, "nivelacion");
   assert.equal(v.semanasActivas, false);
-  assert.deepEqual(v.aviso, { tipo: "falta", bloquea: true, gestion: 2025, faltante: 8, precio: 9000, total: 72000, noPuede: null });
+  assert.deepEqual(v.aviso, { tipo: "falta", unidad: "hojas", desde: 2026, bloquea: true, gestion: 2025, faltante: 8, precio: 9000, total: 72000, noPuede: null, antes52: false,
+    pendientes: [{ gestion: 2025, faltante: 8, precio: 9000, total: 72000 }], totalPendiente: 72000, sinDatosDe: null });
 });
 
 test("47 hojas en la semana 52 (nivelación de 2026 que bloquea): se vende la 52 en modo hoja y la 1 de 2027 no", () => {
@@ -38,7 +48,7 @@ test("47 hojas en la semana 52 (nivelación de 2026 que bloquea): se vende la 52
   assert.equal(seleccionable(s52 as never, true, v.limite), true);
   assert.equal(seleccionable(s1 as never, true, v.limite), false);
   assert.deepEqual([...seleccionInicial(d.semanas, true, v.limite)], ["2026-12-21"]);
-  assert.deepEqual([...marcarPendientes(d.semanas, true, v.limite)], ["2026-12-21"]);
+  assert.deepEqual([...marcarPendientes(new Set(), d.semanas, true, v.limite)], ["2026-12-21"]);
   assert.equal(motivoBloqueo(v.aviso), "bloqueada hasta cobrar la nivelación de 2026");
   // la persona puede pedir la nivelación con su botón
   assert.equal(vistaCobro(d, true).modo, "nivelacion");
@@ -85,10 +95,17 @@ test("al día, frecuencias y sin cobro", () => {
   assert.equal(avisoNivelacion(datos({ nivelacion: niv({ estado: "al_dia", bloquea: false, faltante: 0 }) })), null);
   const f = datos({ cobra: "frecuencia_semanal", nivelacion: undefined });
   assert.deepEqual([vistaCobro(f, false).modo, vistaCobro(f, false).semanasActivas], ["frecuencia_semanal", true]);
-  assert.equal(vistaCobro(datos({ cobra: "frecuencia_anual" }), false).modo, "frecuencia_anual");
+  // la volqueta cobra semanas igual que la frecuencia semanal
+  assert.equal(vistaCobro(datos({ cobra: "frecuencia_volqueta", nivelacion: undefined }), false).modo, "frecuencia_semanal");
   assert.equal(vistaCobro(datos({ cobra: null, motivo: "esta modalidad aún no tiene cobro" }), false).modo, null);
   assert.equal(vistaCobro(datos({ motivo: "el vehículo está dado de baja" }), false).modo, null); // la baja manda sobre la nivelación
   assert.equal(vistaCobro(null, false).modo, null);
+});
+
+test("la tarifa de las semanas atrasadas llega aparte, en centavos, y solo en hoja de ruta", () => {
+  assert.deepEqual(datos({ atrasadas: { precio: "80.00", motivo: null } }).atrasadas, { precio: 8000, motivo: null });
+  assert.deepEqual(datos({ atrasadas: { precio: null, motivo: "falta configurar el concepto de nivelación" } }).atrasadas, { precio: null, motivo: "falta configurar el concepto de nivelación" });
+  assert.equal(datos().atrasadas, null);
 });
 
 test("cada recibo dice qué semana o gestión pagó", async () => {
@@ -98,5 +115,59 @@ test("cada recibo dice qué semana o gestión pagó", async () => {
   assert.equal(d({ uso: "frecuencia_anual", gestion: 2027, semana: null, cantidad: 1 }), "Frecuencia anual 2027");
   assert.equal(d({ uso: "nivelacion", gestion: 2025, semana: null, cantidad: 8 }), "Nivelación 2025: 8 hojas");
   assert.equal(d({ uso: "nivelacion", gestion: 2025, semana: null, cantidad: 1 }), "Nivelación 2025: 1 hoja");
+  assert.equal(d({ uso: "nivelacion", gestion: 2025, semana: null, cantidad: 8, unidad: "semanas" }), "Nivelación 2025: 8 semanas");
+  const semanas = [49, 50, 51, 52].map((semana) => ({ gestion: 2026, semana }));
+  assert.equal(d({ uso: "frecuencia_semanal", gestion: null, semana: null, cantidad: 4, semanas, unidad: "semanas" }), "Frecuencia semanas 49, 50, 51 y 52 de 2026");
+  assert.equal(d({ uso: "frecuencia_semanal", gestion: 2026, semana: 3, cantidad: 1, semanas: [{ gestion: 2026, semana: 3 }] }), "Frecuencia semana 3 de 2026");
   assert.equal(d({ uso: "ahorro", gestion: 2026, semana: 51, cantidad: 1 }), "Ahorro");
+  assert.equal(d({ uso: "atrasadas", gestion: null, semana: null, cantidad: 4, semanas }), "Sin hoja de ruta: semanas 49, 50, 51 y 52 de 2026");
+  assert.equal(d({ uso: "atrasadas", gestion: 2026, semana: 3, cantidad: 1 }), "Sin hoja de ruta: semana 3 de 2026");
+});
+
+test("varias gestiones por nivelar en un radiomóvil: se cobra la primera, en semanas, y se bloquea desde la gestión que dice el servidor", () => {
+  const pendientes = [{ gestion: 2024, faltante: 22, total: "1100.00" }, { gestion: 2025, faltante: 8, total: "400.00" }];
+  const d = datos({ cobra: "frecuencia_semanal", nivelacion: niv({ gestion: 2024, faltante: 22, total: "1100.00", pendientes, total_pendiente: "1500.00", sin_datos_de: 2026, bloquea_desde: 2026 }) });
+  const v = vistaCobro(d, false);
+  assert.deepEqual([v.limite, v.modo, v.hayVendibles], [2025, "nivelacion", false]);
+  assert.ok(v.aviso?.tipo === "falta" && v.aviso.unidad === "semanas" && v.aviso.gestion === 2024 && v.aviso.sinDatosDe === 2026);
+  assert.deepEqual(v.aviso.pendientes.map((p) => p.total), [110000, 40000]);
+  assert.equal(v.aviso.totalPendiente, 150000);
+  assert.equal(motivoBloqueo(v.aviso), "bloqueada hasta nivelar las gestiones pendientes");
+});
+
+test("quien vuelve: la frase dice qué semanas paga además y por qué", () => {
+  const sem = (n: number, exigida: boolean) => ({ lunes: `l${n}`, gestion: 2027, semana: n, actual: false, recibo: null, pagada_el: null, exigida });
+  const tres = [sem(1, true), sem(2, true), sem(3, true), sem(4, false)];
+  assert.equal(fraseRetorno(tres, "hojas", false), "No compró ninguna hoja en 2026: para volver paga también las semanas 1 a 3 de 2027, ya transcurridas.");
+  assert.equal(fraseRetorno([sem(3, true)], "semanas", true), "No pagó ninguna semana en 2026: después de nivelar, para volver paga también la semana 3 de 2027, ya transcurrida.");
+  assert.equal(fraseRetorno([sem(1, true), sem(3, true)], "hojas", false), "No compró ninguna hoja en 2026: para volver paga también las semanas 1 y 3 de 2027, ya transcurridas.");
+  assert.equal(fraseRetorno([sem(4, false)], "hojas", false), null);
+});
+
+test("volqueta: se cobra la gestión más antigua que debe, a su precio; sin precio, sin datos o por revisar no se cobra nada", () => {
+  const anual = (debidas: unknown[]) => datos({ cobra: "frecuencia_anual", semanas: [], nivelacion: undefined, anual: { debidas, pagadas: [] } });
+  const d = anual([{ gestion: 2025, estado: "falta", precio: "600.00" }, { gestion: 2026, estado: "falta", precio: "700.00" }]);
+  assert.equal(d.anual?.debidas[0].precio, 60000);
+  assert.deepEqual([vistaCobro(d, false).modo, vistaCobro(d, false).semanasActivas], ["frecuencia_anual", false]);
+  for (const g of [{ estado: "falta", precio: null }, { estado: "sin_datos", precio: "600.00" }, { estado: "revisar", precio: "600.00" }]) {
+    assert.equal(vistaCobro(anual([{ gestion: 2025, ...g }, { gestion: 2026, estado: "falta", precio: "700.00" }]), false).modo, null);
+  }
+  assert.equal(vistaCobro(anual([]), false).modo, null);
+});
+
+test("una gestión por revisar bloquea como la que no tiene datos y no ofrece cobrar la nivelación", () => {
+  const d = datos({ nivelacion: niv({ estado: "revisar", faltante: 0, total: "0.00" }) });
+  const v = vistaCobro(d, true);
+  assert.deepEqual([v.aviso?.tipo, v.modo, v.limite], ["revisar", "hoja", 2025]);
+  assert.equal(motivoBloqueo(v.aviso), "bloqueada: Contabilidad tiene que revisar 2025");
+});
+
+test("volqueta autorizada: se cobra la gestión en curso y se puede volver a la más antigua; con motivo no se cobra", () => {
+  const d = datos({ cobra: "frecuencia_anual", semanas: [], nivelacion: undefined, autorizacion: { motivo: "convenio", desde: "2027-01-05", gestion: 2027 },
+    anual: { debidas: [{ gestion: 2026, estado: "falta", precio: "600.00", motivo: "pagos parciales" }, { gestion: 2027, estado: "falta", precio: "700.00" }], pagadas: [] } });
+  assert.equal(anualElegida(d, false)?.gestion, 2027);
+  assert.equal(vistaCobro(d, false).modo, "frecuencia_anual");
+  assert.equal(anualElegida(d, true)?.gestion, 2026);
+  assert.equal(vistaCobro(d, true).modo, null);
+  assert.equal(anualElegida({ ...d, autorizacion: null }, false)?.gestion, 2026);
 });

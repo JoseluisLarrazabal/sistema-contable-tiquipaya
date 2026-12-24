@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarCortes, conteoObsoleto, motivoAnulacion, parsearCantidad, textoDiferencia, totalContado } from "./arqueo.ts";
+import { armarCortes, conteoObsoleto, motivoAnulacion, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "./arqueo.ts";
 
 const BOB = [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1];
 
@@ -42,4 +42,12 @@ test("conteoObsoleto: un conteo sin cerrar ya no es vigente en la base; uno cerr
   assert.equal(conteoObsoleto({ estado: "pendiente" }, "x"), false);
   assert.equal(conteoObsoleto({ estado: "cerrado" }, null), false);
   assert.equal(conteoObsoleto(null, null), false);
+});
+
+test("notaAjuste: un ajuste anulado no dice «Regularizado»", () => {
+  const a = { motivo: "Billete", preparado_por: "con@x", autorizado_por: "adm@x", recibo: "AJ 000001", anulado: false };
+  assert.equal(notaAjuste(a)[0], "Regularizado");
+  assert.deepEqual(notaAjuste({ ...a, anulado: true }),
+    ["Ajuste anulado", " (AJ 000001): la diferencia sigue sin regularizar. Cuenta la caja de nuevo."]);
+  assert.equal(notaAjuste({ ...a, recibo: null, anulado: null })[0], "Ajuste preparado");
 });

@@ -1,32 +1,56 @@
 import { aCentavos } from "./dinero.ts";
-import { seleccionable, type Semana } from "./semanas.ts";
+import { listaSemanas, seleccionable, type Semana, type SemanaRef } from "./semanas.ts";
 
 // Lo que la ventanilla sabe de un vehículo (cobro_vehiculo). Los importes llegan en Bs y aquí quedan en centavos. Nada se calcula aquí:
 // qué se cobra, cuánto falta y por qué no se puede cobrar lo decide el servidor.
-export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_anual";
-export type Gestion = { gestion: number; recibo: string | null; pagada_el: string | null };
+// Cada modalidad cobra lo suyo: hoja de ruta, frecuencia semanal (radiomóvil), de camionetas, o el pago anual (volqueta).
+export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_anual";
+export type Unidad = "hojas" | "semanas";
+// Cada gestión se cobra al precio que regía en ella.
+// antes52: la gestión en curso no se nivela hasta vender su semana 52.
+// motivo: la gestión tiene una deuda con pagos parciales (total = lo que queda) o con otro importe.
+export type Pendiente = { gestion: number; faltante: number; precio: number | null; total: number | null; antes52?: boolean; motivo?: string };
 export type Nivelacion = {
-  gestion: number; estado: "al_dia" | "falta" | "sin_datos"; exento: boolean; base: number; nivelado: number; minimo: number; faltante: number;
-  precio: number | null; total: number | null; bloquea: boolean; motivo: string | null;
+  // La gestión que toca nivelar ahora (la más antigua que se debe) y su detalle.
+  gestion: number; estado: "al_dia" | "falta" | "sin_datos" | "revisar"; exento: boolean; base: number; nivelado: number; minimo: number; faltante: number;
+  precio: number | null; total: number | null; bloquea: boolean; motivo: string | null; antes52?: boolean;
+  pendientes: Pendiente[]; total_pendiente: number | null; sin_datos_de: number | null; bloquea_desde: number | null;
 };
 export type DatosCobro = {
   cobra: Cobra | null; concepto: { codigo: string; nombre: string } | null; precio: number | null; motivo: string | null;
-  semanas: Semana[]; gestiones: Gestion[]; nivelacion: Nivelacion | null;
+  semanas: Semana[]; nivelacion: Nivelacion | null;
+  atrasadas: { precio: number | null; motivo: string | null } | null; // solo hoja de ruta: la tarifa de las semanas ya transcurridas
+  anual: Anual | null; // solo volqueta
+  autorizacion: Autorizacion | null;
+  baja: boolean; titular: string | null; // a la fecha del cobro: con el talonario, la del recibo
 };
+// Contabilidad lo deja seguir comprando aunque deba gestiones anteriores. gestion: la que se está cobrando ahora.
+export type Autorizacion = { motivo: string; desde: string; gestion: number };
+// motivo: por qué no se cobra en la ventanilla (deuda con pagos parciales o con otro importe).
+export type AnualDebida = { gestion: number; estado: "falta" | "sin_datos" | "revisar"; precio: number | null; motivo?: string };
+export type Anual = { debidas: AnualDebida[]; pagadas: { gestion: number; recibo: string; pagada_el: string }[] };
 
 type Bs = number | string | null;
 const cent = (x: Bs) => (x === null || x === undefined ? null : aCentavos(Number(x)));
+type NivelacionBs = Omit<Nivelacion, "precio" | "total" | "total_pendiente" | "pendientes"> & { precio: Bs; total: Bs; total_pendiente: Bs; pendientes: { gestion: number; faltante: number; precio: Bs; total: Bs; motivo?: string }[] };
 
 export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
-  const n = j.nivelacion as (Omit<Nivelacion, "precio" | "total"> & { precio: Bs; total: Bs }) | undefined | null;
+  const n = j.nivelacion as NivelacionBs | undefined | null;
+  const a = j.atrasadas as { precio: Bs; motivo: string | null } | undefined | null;
+  const an = j.anual as { debidas: (Omit<AnualDebida, "precio"> & { precio: Bs })[]; pagadas: Anual["pagadas"] } | undefined | null;
+  const v = j.vehiculo as { baja?: boolean; titular?: string | null } | undefined;
   return {
+    baja: v?.baja ?? false,
+    titular: v?.titular ?? null,
     cobra: (j.cobra as Cobra | null) ?? null,
     concepto: (j.concepto as DatosCobro["concepto"]) ?? null,
     precio: cent(j.precio as Bs),
     motivo: (j.motivo as string | null) ?? null,
     semanas: (j.semanas as Semana[]) ?? [],
-    gestiones: (j.gestiones as Gestion[]) ?? [],
-    nivelacion: n ? { ...n, precio: cent(n.precio), total: cent(n.total) } : null,
+    atrasadas: a ? { precio: cent(a.precio), motivo: a.motivo } : null,
+    anual: an ? { debidas: an.debidas.map((d) => ({ ...d, precio: cent(d.precio) })), pagadas: an.pagadas } : null,
+    autorizacion: (j.autorizacion as Autorizacion | undefined) ?? null,
+    nivelacion: n ? { ...n, precio: cent(n.precio), total: cent(n.total), total_pendiente: cent(n.total_pendiente), pendientes: (n.pendientes ?? []).map((p) => ({ ...p, precio: cent(p.precio), total: cent(p.total) })) } : null,
   };
 }
 
@@ -36,54 +60,93 @@ export function motivoSinCobro(d: DatosCobro): string | null {
   return `No se le puede cobrar: ${d.motivo}.${/^(falta|el concepto)/.test(d.motivo) ? " Avisa a Contabilidad." : ""}`;
 }
 
+// desde: la primera gestión cuyas semanas no se pueden vender; null si no bloquea nada.
 export type AvisoNivelacion =
-  | { tipo: "falta"; bloquea: boolean; gestion: number; faltante: number; precio: number | null; total: number | null; noPuede: string | null }
-  | { tipo: "sin_datos"; bloquea: boolean; gestion: number };
+  | { tipo: "falta"; unidad: Unidad; desde: number | null; bloquea: boolean; gestion: number; faltante: number; precio: number | null; total: number | null; noPuede: string | null; antes52: boolean; pendientes: Pendiente[]; totalPendiente: number | null; sinDatosDe: number | null }
+  | { tipo: "sin_datos"; unidad: Unidad; desde: number | null; bloquea: boolean; gestion: number }
+  // Se pagó en parte con otra modalidad y no está completa: nadie la cobra hasta que Contabilidad la revise.
+  | { tipo: "revisar"; unidad: Unidad; desde: number | null; bloquea: boolean; gestion: number };
 
 // noPuede: lo que impide cobrar la nivelación aunque falte (concepto o tarifa sin configurar, rol sin permiso): se muestra y no se ofrece el botón.
 export function avisoNivelacion(d: DatosCobro): AvisoNivelacion | null {
   const n = d.nivelacion;
-  if (d.cobra !== "hoja" || d.motivo !== null || !n) return null;
-  if (n.estado === "sin_datos") return { tipo: "sin_datos", bloquea: n.bloquea, gestion: n.gestion };
-  if (n.estado === "falta") return { tipo: "falta", bloquea: n.bloquea, gestion: n.gestion, faltante: n.faltante, precio: n.precio, total: n.total, noPuede: n.motivo };
+  if (d.cobra === null || d.motivo !== null || !n) return null;
+  const comun = { unidad: (d.cobra === "hoja" ? "hojas" : "semanas") as Unidad, desde: n.bloquea_desde, bloquea: n.bloquea, gestion: n.gestion };
+  if (n.estado === "sin_datos" || n.estado === "revisar") return { tipo: n.estado, ...comun };
+  if (n.estado === "falta") return { tipo: "falta", ...comun, faltante: n.faltante, precio: n.precio, total: n.total, noPuede: n.motivo, antes52: !!n.antes52, pendientes: n.pendientes, totalPendiente: n.total_pendiente, sinDatosDe: n.sin_datos_de };
   return null;
 }
 
-export type Modo = Cobra | "nivelacion";
+export type Modo = "hoja" | "frecuencia_semanal" | "frecuencia_anual" | "nivelacion";
 export type Vista = {
   modo: Modo | null; aviso: AvisoNivelacion | null;
   semanasActivas: boolean; // hay semanas que se pueden elegir
   limite: number | null; // última gestión vendible; las posteriores están bloqueadas (null: ninguna lo está)
   hayVendibles: boolean;
 };
-// modo: lo que el panel cobra ahora; null si no se puede cobrar nada. Una nivelación o unos datos por cargar bloquean solo las semanas de la
-// gestión SIGUIENTE a la del aviso: las anteriores se venden normalmente. El panel pasa a nivelación solo si pidieron cobrarla o si no queda
+// La gestión anual que se cobra: la más antigua que debe. Con autorización, la que está en curso; atrasada = true vuelve a la más antigua.
+export function anualElegida(d: DatosCobro, atrasada: boolean): AnualDebida | null {
+  const debidas = d.anual?.debidas ?? [];
+  const actual = d.autorizacion && !atrasada ? debidas.find((x) => x.gestion >= d.autorizacion!.gestion) : undefined;
+  return actual ?? debidas[0] ?? null;
+}
+
+// modo: lo que el panel cobra ahora; null si no se puede cobrar nada. Una nivelación o unos datos por cargar bloquean las semanas desde la
+// gestión que dice el servidor: las anteriores se venden normalmente. El panel pasa a nivelación solo si pidieron cobrarla o si no queda
 // ninguna semana vendible.
 export function vistaCobro(d: DatosCobro | null, nivelando: boolean): Vista {
-  if (!d || d.cobra === null || d.motivo !== null) return { modo: null, aviso: null, semanasActivas: false, limite: null, hayVendibles: false };
+  const nada: Vista = { modo: null, aviso: null, semanasActivas: false, limite: null, hayVendibles: false };
+  if (!d || d.cobra === null || d.motivo !== null) return nada;
+  // La volqueta no elige: se paga la gestión más antigua que debe.
+  if (d.cobra === "frecuencia_anual") {
+    const g = anualElegida(d, nivelando);
+    return g?.estado === "falta" && g.precio !== null && !g.motivo ? { ...nada, modo: "frecuencia_anual" } : nada;
+  }
   const aviso = avisoNivelacion(d);
-  const limite = aviso?.bloquea ? aviso.gestion : null;
-  const hayVendibles = d.cobra === "frecuencia_anual" ? d.gestiones.some((g) => g.recibo === null) : d.semanas.some((s) => seleccionable(s, true, limite));
+  const limite = aviso?.desde != null ? aviso.desde - 1 : null;
+  const hayVendibles = d.semanas.some((s) => seleccionable(s, true, limite));
   const pagaNivel = aviso?.tipo === "falta" && aviso.noPuede === null && (nivelando || (aviso.bloquea && !hayVendibles));
-  const modo: Modo = pagaNivel ? "nivelacion" : d.cobra;
-  return { modo, aviso, semanasActivas: modo === d.cobra && hayVendibles, limite, hayVendibles };
+  const propio: Modo = d.cobra === "hoja" ? "hoja" : "frecuencia_semanal"; // la camioneta cobra sus semanas como la frecuencia semanal
+  const modo: Modo = pagaNivel ? "nivelacion" : propio;
+  return { modo, aviso, semanasActivas: modo === propio && hayVendibles, limite, hayVendibles };
 }
 
 // Por qué una semana está bloqueada, para su nombre accesible.
 export function motivoBloqueo(aviso: AvisoNivelacion | null): string {
   if (!aviso?.bloquea) return "";
-  return aviso.tipo === "falta" ? `bloqueada hasta cobrar la nivelación de ${aviso.gestion}` : `bloqueada: faltan los datos de ${aviso.gestion}`;
+  if (aviso.tipo === "sin_datos") return `bloqueada: faltan los datos de ${aviso.gestion}`;
+  if (aviso.tipo === "revisar") return `bloqueada: Contabilidad tiene que revisar ${aviso.gestion}`;
+  return aviso.pendientes.length > 1 ? "bloqueada hasta nivelar las gestiones pendientes" : `bloqueada hasta cobrar la nivelación de ${aviso.gestion}`;
 }
 
-type ReciboCobro = { uso: string; gestion: number | null; semana: number | null; cantidad: number };
-// Qué pagó cada recibo, en una línea: la semana o la gestión que el socio reclama.
+export const cuantas = (n: number, unidad: Unidad) => `${n} ${n === 1 ? unidad.slice(0, -1) : unidad}`;
+
+// «1 a 26», «3» o la lista, para semanas de una misma gestión.
+export function rangoDeSemanas(semanas: Semana[]): string {
+  const n = semanas.map((s) => s.semana);
+  return n.length > 2 && n[n.length - 1] - n[0] === n.length - 1 ? `${n[0]} a ${n[n.length - 1]}` : listaSemanas(semanas, semanas[0]?.gestion);
+}
+
+// Por qué hay semanas que no se pueden quitar; null si no hay ninguna. despues: antes hay que cobrar la nivelación.
+export function fraseRetorno(semanas: Semana[], unidad: Unidad, despues: boolean): string | null {
+  const e = semanas.filter((s) => s.exigida);
+  if (!e.length) return null;
+  const g = e[0].gestion;
+  const causa = unidad === "hojas" ? `No compró ninguna hoja en ${g - 1}` : `No pagó ninguna semana en ${g - 1}`;
+  const cuales = `${e.length === 1 ? "la semana" : "las semanas"} ${rangoDeSemanas(e)} de ${g}`;
+  return `${causa}: ${despues ? "después de nivelar, " : ""}para volver paga también ${cuales}, ya ${e.length === 1 ? "transcurrida" : "transcurridas"}.`;
+}
+
+type ReciboCobro = { uso: string; gestion: number | null; semana: number | null; cantidad: number; semanas?: SemanaRef[] | null; unidad?: Unidad };
+// Qué pagó cada recibo, en una línea: las semanas o la gestión que el socio reclama.
 export function detalleDeRecibo(r: ReciboCobro): string {
   const de = (s: string) => `${s} semana ${r.semana} de ${r.gestion}`;
   switch (r.uso) {
     case "hoja": return de("Hoja");
-    case "frecuencia_semanal": return de("Frecuencia");
+    case "atrasadas": return `Sin hoja de ruta: ${r.cantidad === 1 ? "semana" : "semanas"} ${listaSemanas(r.semanas ?? [{ gestion: r.gestion!, semana: r.semana! }])}`;
+    case "frecuencia_semanal": return r.semanas && r.semanas.length > 1 ? `Frecuencia semanas ${listaSemanas(r.semanas)}` : de("Frecuencia");
     case "frecuencia_anual": return `Frecuencia anual ${r.gestion}`;
-    case "nivelacion": return `Nivelación ${r.gestion}: ${r.cantidad} ${r.cantidad === 1 ? "hoja" : "hojas"}`;
+    case "nivelacion": return `Nivelación ${r.gestion}: ${cuantas(r.cantidad, r.unidad ?? "hojas")}`;
     default: return "Ahorro";
   }
 }

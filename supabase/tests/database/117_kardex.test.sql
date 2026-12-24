@@ -1,7 +1,7 @@
 -- KAR-01 y KAR-02: kardex por vehículo, semanas sin comprar y elegibilidad del Canastón. Solo lectura sobre lo que ya registra la ventanilla.
 -- El reloj se simula con app.hoy(uuid). Gestión 2027: la semana 1 empieza el lunes 28-dic-2026 y la 52 el lunes 20-dic-2027; la 2028 empieza el 27-dic-2027.
 begin;
-select plan(211);
+select plan(214);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -36,12 +36,17 @@ grant all on ids to authenticated;
 create function pg_temp.v(p text) returns uuid language sql as $$ select v from ids where k = p $$;
 -- Lunes de la semana n de la gestión 2027, y compra de las semanas a..b a la tarifa de hoy (una operación por semana).
 create function pg_temp.lun(n int, g int default 2027) returns date language sql as $$ select app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', g, n) $$;
-create function pg_temp.comprar(p_k int, p_veh text, a int, b int, g int default 2027) returns void language plpgsql as $$
-declare v_l date[]; v_p numeric;
+-- Operaciones HR directas (no cobrar_hojas, que hoy cobra las semanas ya transcurridas sin hoja): el kardex se prueba con hojas por semana.
+create function pg_temp.comprar(p_k int, p_veh text, a int, b int, g int default 2027) returns void language plpgsql security definer as $$
+declare v_titular uuid; v_id uuid;
 begin
-  select array_agg(pg_temp.lun(n, g) order by n) into v_l from generate_series(a, b) n;
-  v_p := app.precio_uso('aaaaaaaa-0000-0000-0000-000000000001', 'hoja', current_setting('test.hoy')::date);
-  perform public.cobrar_hojas(pg_temp.k(p_k), pg_temp.v(p_veh), v_l, null, v_p * cardinality(v_l));
+  select t.persona_id into v_titular from app.titularidad t where t.vehiculo_id = pg_temp.v(p_veh) and t.vigente_hasta is null;
+  for n in a .. b loop
+    v_id := app.registrar_operacion(jsonb_build_object('idempotency_key', 'cobro:' || pg_temp.k(p_k) || ':' || (n - a + 1), 'sentido', 'entrada', 'caja', 'ING',
+      'persona_id', v_titular, 'vehiculo_id', pg_temp.v(p_veh), 'grupo_id', pg_temp.k(p_k),
+      'lineas', jsonb_build_array(jsonb_build_object('concepto', 'HOJA', 'cantidad', 1, 'semana', n, 'gestion', g))), false);
+    perform app.contabilizar_operacion(v_id);
+  end loop;
   perform pg_temp.flush();
 end $$;
 create function pg_temp.niv(p_k int, p_veh text, p_g int, p_total numeric) returns void language plpgsql as $$
@@ -50,7 +55,8 @@ create function pg_temp.frec(p_k int, p_veh text, a int, b int) returns void lan
 declare v_l date[];
 begin
   select array_agg(pg_temp.lun(n) order by n) into v_l from generate_series(a, b) n;
-  perform public.cobrar_frecuencias(pg_temp.k(p_k), pg_temp.v(p_veh), v_l, 50 * cardinality(v_l));
+  perform public.cobrar_frecuencias(pg_temp.k(p_k), pg_temp.v(p_veh), v_l, cardinality(v_l) * app.precio_uso('aaaaaaaa-0000-0000-0000-000000000001',
+    (select app.cobra_modalidad(x.modalidad) from app.vehiculo x where x.id = pg_temp.v(p_veh)), current_setting('test.hoy')::date));
   perform pg_temp.flush();
 end $$;
 create function pg_temp.kv(p_veh text, p_g int default 2027) returns jsonb language sql as $$ select public.kardex_vehiculo(pg_temp.v(p_veh), p_g) $$;
@@ -74,19 +80,19 @@ select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
-select public.guardar_concepto('FRANU', 'Frecuencia anual', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON}');
+select public.guardar_concepto('FRVOL', 'Frecuencia de camionetas', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
 select pg_temp.con();
 select public.guardar_tarifa('HOJA', '2025-01-01', 90);
 select public.guardar_tarifa('NIVEL', '2025-01-01', 90);
-select public.guardar_tarifa('FRANU', '2025-01-01', 1200);
+select public.guardar_tarifa('FRVOL', '2025-01-01', 60);
 select public.guardar_tarifa('FRSEM', '2025-01-01', 50);
 select pg_temp.adm();
 select public.guardar_regla(c, 'entrada', null, '2025-01-01',
-  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]') from unnest(array['HOJA', 'NIVEL', 'FRSEM', 'FRANU']) c;
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]') from unnest(array['HOJA', 'NIVEL', 'FRSEM', 'FRVOL']) c;
 select public.fijar_uso_concepto('hoja', 'HOJA');
 select public.fijar_uso_concepto('nivelacion', 'NIVEL');
 select public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
-select public.fijar_uso_concepto('frecuencia_anual', 'FRANU');
+select public.fijar_uso_concepto('frecuencia_camioneta', 'FRVOL');
 insert into ids select 'L1', public.guardar_linea('L1', 'Línea uno');
 insert into ids select 'L2', public.guardar_linea('L2', 'Línea dos');
 insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pérez', '1234567', 'natural');
@@ -97,11 +103,12 @@ from (values ('v45', '1001AAA', 'juan'), ('v48', '1002AAA', 'juan'), ('v52', '10
              ('vprev', '1006AAA', 'maria'), ('vexe', '1007AAA', 'maria'), ('vsin', '1008AAA', 'maria'), ('vcorte', '1010AAA', 'maria'), ('vanul', '1011AAA', 'maria'),
              ('vprecio', '1012AAA', 'maria'), ('vbaja', '1013AAA', 'maria')) x (k, placa, p);
 insert into ids select 'vnue', public.registrar_vehiculo('VNUE', 'hoja_ruta', (select v from ids where k = 'L1'), '1009AAA', (select v from ids where k = 'maria'), date '2027-03-01');
-insert into ids select 'vcam', public.registrar_vehiculo('VCAM', 'camioneta', (select v from ids where k = 'L2'), '1014AAA', (select v from ids where k = 'maria'), date '2020-01-01');
+insert into ids select 'vcam', public.registrar_vehiculo('VCAM', 'hoja_ruta', (select v from ids where k = 'L2'), '1014AAA', (select v from ids where k = 'maria'), date '2020-01-01');
 insert into ids select 'vrad', public.registrar_vehiculo('VRAD', 'radio_movil', (select v from ids where k = 'L2'), '2001RAD', (select v from ids where k = 'maria'), date '2020-01-01');
-insert into ids select 'vvol', public.registrar_vehiculo('VVOL', 'volqueta', null, '3001VOL', (select v from ids where k = 'maria'), date '2020-01-01');
+insert into ids select 'vvol', public.registrar_vehiculo('VVOL', 'camioneta', null, '3001VOL', (select v from ids where k = 'maria'), date '2020-01-01');
 -- Todos existían en 2026 salvo vnue (se cargó en marzo de 2027); vsin se cargó después de terminar 2027 con una placa que ya circulaba: sin datos.
-update app.vehiculo set created_at = '2020-06-01' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo not in ('VNUE', 'VSIN');
+-- Registrados en 2026 con placa desde 2020: de 2021 a 2025 «sin datos» (no se inventa deuda), así que solo manda 2026.
+update app.vehiculo set created_at = '2026-01-15' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo not in ('VNUE', 'VSIN');
 update app.vehiculo set created_at = '2027-03-01' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'VNUE';
 update app.vehiculo set created_at = '2028-02-01' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'VSIN';
 select pg_temp.admb();
@@ -109,8 +116,8 @@ select public.configurar_serie('HR', 'HR', 0);
 insert into ids select 'pb', public.guardar_persona(null, 'B-001', 'Pedro de B', '9999999', 'natural');
 insert into ids select 'vb', public.registrar_vehiculo('VB1', 'hoja_ruta', null, '9000BBB', (select v from ids where k = 'pb'), date '2020-01-01');
 select pg_temp.con();
--- Las hojas de 2026 de todos los de hoja, para que puedan vender 2027 (52: al día); vexe y vprev traen lo suyo de 2027.
-select public.guardar_hojas_previas(pg_temp.v(x), 2026, 52, false, null) from unnest(array['v45', 'v48', 'v52', 'vniv', 'vtarde', 'vprev', 'vexe', 'vcorte', 'vanul', 'vprecio', 'vbaja', 'vcam']) x;
+-- Las semanas de 2026 de todos (radiomóvil y volqueta incluidos), para que puedan vender 2027 (52: al día); vexe y vprev traen lo suyo de 2027.
+select public.guardar_hojas_previas(pg_temp.v(x), 2026, 52, false, null) from unnest(array['v45', 'v48', 'v52', 'vniv', 'vtarde', 'vprev', 'vexe', 'vcorte', 'vanul', 'vprecio', 'vbaja', 'vcam', 'vrad', 'vvol']) x;
 select public.guardar_hojas_previas(pg_temp.v('vexe'), 2027, 0, true, 'Vehículo nuevo');
 select public.guardar_hojas_previas(pg_temp.v('vprev'), 2027, 40, false, 'Contabilidad Visual');
 select pg_temp.adm();
@@ -127,8 +134,11 @@ select set_config('test.hoy', '2027-12-20', true);
 select pg_temp.comprar(111, 'v45', 1, 45);
 select pg_temp.comprar(112, 'v48', 1, 48);
 select pg_temp.comprar(113, 'v52', 1, 52);
-select pg_temp.comprar(114, 'vniv', 1, 45);
-select pg_temp.comprar(115, 'vtarde', 1, 45);
+-- La 52 ya comprada: con ella por vender no se nivela la gestión en curso.
+select pg_temp.comprar(114, 'vniv', 1, 44);
+select pg_temp.comprar(1141, 'vniv', 52, 52);
+select pg_temp.comprar(115, 'vtarde', 1, 44);
+select pg_temp.comprar(1151, 'vtarde', 52, 52);
 select pg_temp.comprar(116, 'vprev', 1, 8);
 select pg_temp.comprar(117, 'vcorte', 21, 48);
 select pg_temp.comprar(118, 'vanul', 1, 48);
@@ -136,8 +146,7 @@ select pg_temp.comprar(119, 'vprecio', 11, 48);
 select pg_temp.comprar(120, 'vnue', 10, 52);
 select pg_temp.comprar(121, 'vcam', 1, 48);
 select pg_temp.frec(122, 'vrad', 1, 30);
-select public.cobrar_frecuencia_anual(pg_temp.k(123), pg_temp.v('vvol'), 2027, 1200);
-select pg_temp.flush();
+select pg_temp.frec(123, 'vvol', 1, 47);
 select public.dar_baja_vehiculo(pg_temp.v('vbaja'), '2027-07-01', 'Venta del vehículo');
 -- Fecha límite de regularización de 2027: el 21-dic-2027. vniv nivela a tiempo (20-dic); vtarde después (22-dic).
 update app.parametro_gestion set fecha_limite_regularizacion = '2027-12-21'
@@ -170,7 +179,7 @@ select is((public.elegibilidad_canaston(2027) -> 'resumen' ->> 'total')::int, 1,
 select pg_temp.con();
 select matches(pg_temp.err(format($$select public.kardex_vehiculo(%L, 1999)$$, pg_temp.v('v45'))), '^P0001: la gestión va de 2000 a 2200', 'gestión inválida');
 select matches(pg_temp.err(format($$select public.kardex_vehiculo(%L)$$, null::uuid)), '^P0002: vehículo no encontrado', 'sin vehículo');
-select matches(pg_temp.err($$select public.semanas_sin_comprar(2027, null, 'volqueta')$$), '^P0001: la modalidad debe ser', 'la volqueta no tiene semanas');
+select matches(pg_temp.err($$select public.semanas_sin_comprar(2027, null, 'taxi')$$), '^P0001: la modalidad debe ser', 'una modalidad sin cobro no tiene semanas');
 select matches(pg_temp.err($$select public.semanas_sin_comprar(2027, gen_random_uuid())$$), '^P0002: línea no encontrada', 'línea inexistente');
 select matches(pg_temp.err($$select public.elegibilidad_canaston(2027, '2027-12-23')$$), '^P0001: la fecha de corte no puede ser futura: hoy es 22/12/2027', 'corte futuro');
 select pg_temp.adm();
@@ -233,17 +242,18 @@ select is((pg_temp.kv('vniv') -> 'nivelaciones' -> 0 ->> 'importe')::numeric, 27
 select is(pg_temp.kv('vniv') -> 'nivelaciones' -> 0 ->> 'fecha', '2027-12-20', 'con su fecha');
 select is(pg_temp.kv('vniv') -> 'nivelaciones' -> 0 ->> 'anulada', 'false', 'vigente');
 select is(pg_temp.kv('v45') -> 'nivelaciones', '[]'::jsonb, 'v45 no nivela: lista vacía');
--- La frecuencia semanal y la anual usan el mismo kardex.
+-- Las frecuencias usan el mismo kardex.
 select is(pg_temp.kv('vrad') ->> 'cobra', 'frecuencia_semanal', 'radiomóvil: frecuencia semanal');
 select is(pg_temp.kv('vrad') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 30, "por_venir": 0, "sin_comprar": 22}'::jsonb, 'vrad: 30 semanas pagadas y 22 sin pagar');
 select is(pg_temp.sem(pg_temp.kv('vrad'), 3) -> 'compra' ->> 'recibo', (select app.recibo_texto(o.serie, o.numero) from app.kardex_cobro c join app.operacion o on o.id = c.operacion_id
   where c.vehiculo_id = pg_temp.v('vrad') and c.tipo = 'frecuencia_semanal' and c.gestion = 2027 and c.semana = 3), 'con el recibo de la frecuencia');
-select is(pg_temp.kv('vrad') -> 'nivelacion', 'null'::jsonb, 'el radiomóvil no tiene nivelación');
-select is(pg_temp.kv('vvol') ->> 'cobra', 'frecuencia_anual', 'volqueta: frecuencia anual');
-select matches(pg_temp.kv('vvol') -> 'anual' -> 'compra' ->> 'recibo', '^FR \d{6}$', 'la volqueta pagó 2027');
-select is((pg_temp.kv('vvol') -> 'anual' -> 'compra' ->> 'importe')::numeric, 1200.00, 'por Bs 1.200');
-select is(pg_temp.kv('vvol', 2028) -> 'anual' -> 'compra', 'null'::jsonb, 'y 2028 todavía no');
-select is(pg_temp.kv('vvol') -> 'semanas', '[]'::jsonb, 'sin semanas');
+select is((pg_temp.kv('vrad') -> 'nivelacion' ->> 'faltante') || ' ' || (pg_temp.kv('vrad') -> 'nivelacion' ->> 'total'), '22 1100.00', 'el radiomóvil no tiene el 48: 30 de 52, faltan 22 a su tarifa');
+select is(pg_temp.kv('vvol') ->> 'cobra', 'frecuencia_camioneta', 'volqueta: su frecuencia, por semana');
+select matches(pg_temp.sem(pg_temp.kv('vvol'), 47) -> 'compra' ->> 'recibo', '^FR \d{6}$', 'la semana 47 de la volqueta, con su recibo');
+select is((pg_temp.sem(pg_temp.kv('vvol'), 47) -> 'compra' ->> 'importe')::numeric, 60.00, 'cada semana de un recibo de varias, con su precio unitario');
+select is(pg_temp.kv('vvol') -> 'anual', 'null'::jsonb, 'sin pagos anuales');
+select is(pg_temp.kv('vvol') -> 'resumen' ->> 'compradas', '47', '47 semanas pagadas en un recibo');
+select is((select count(distinct operacion_id) || ' ' || count(*) from app.kardex_cobro where vehiculo_id = pg_temp.v('vvol')), '1 47', 'un recibo, 47 filas en el kardex');
 
 -- ============================================================ el faltante del kardex es el de la ventanilla
 select is((pg_temp.kv('v45') -> 'nivelacion' ->> 'faltante')::int, 3, 'v45: 45 de 48, faltan 3');
@@ -254,19 +264,19 @@ select is(pg_temp.kv('v48') -> 'nivelacion' ->> 'estado', 'al_dia', 'v48 al día
 select is(pg_temp.kv('vsin') -> 'nivelacion' ->> 'estado', 'sin_datos', 'vsin: sin datos');
 select is(pg_temp.kv('vexe') -> 'nivelacion' ->> 'estado', 'al_dia', 'vexe: al día');
 -- La ventanilla muestra la gestión que bloquea (la 2026 si no hay datos o falta, si no la 2027): el kardex de esa gestión dice lo mismo.
-select is_empty($$select k.codigo from app.vehiculo k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.modalidad in ('hoja_ruta', 'camioneta') and
+select is_empty($$select k.codigo from app.vehiculo k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.modalidad in ('hoja_ruta', 'hoja_ruta') and
   ((public.cobro_vehiculo(k.id) -> 'nivelacion' ->> 'faltante')::int is distinct from (public.kardex_vehiculo(k.id, (public.cobro_vehiculo(k.id) -> 'nivelacion' ->> 'gestion')::int) -> 'nivelacion' ->> 'faltante')::int
    or (public.cobro_vehiculo(k.id) -> 'nivelacion' ->> 'estado') is distinct from (public.kardex_vehiculo(k.id, (public.cobro_vehiculo(k.id) -> 'nivelacion' ->> 'gestion')::int) -> 'nivelacion' ->> 'estado'))$$,
   'para todos los vehículos de la demostración, el faltante y el estado del kardex son los que muestra la ventanilla (cobro_vehiculo)');
-select is((select count(*)::int from app.vehiculo k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.modalidad in ('hoja_ruta', 'camioneta')
+select is((select count(*)::int from app.vehiculo k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.modalidad in ('hoja_ruta', 'hoja_ruta')
            and (public.cobro_vehiculo(k.id) -> 'nivelacion' ->> 'gestion')::int = 2027), 13, 'y la ventanilla mira la gestión 2027 en 13 de los 14 (vsin, sin datos de 2026, mira esa)');
-select is_empty($$select k.codigo from app.vehiculo k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.modalidad in ('hoja_ruta', 'camioneta') and
+select is_empty($$select k.codigo from app.vehiculo k where k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and k.modalidad in ('hoja_ruta', 'hoja_ruta') and
   (public.kardex_vehiculo(k.id, 2027) -> 'nivelacion' ->> 'faltante')::int is distinct from (select f.faltante from app.faltante_hojas(k.org_id, k.id, 2027) f)$$,
   'y es el de app.faltante_hojas, la regla única');
 
 -- ============================================================ lista de semanas sin comprar
-select is((public.semanas_sin_comprar(2027) -> 'total' ->> 'vehiculos')::int, 13, 'lista: 13 vehículos con semanas sin comprar');
-select is((public.semanas_sin_comprar(2027) -> 'total' ->> 'semanas')::int, 219, 'y 219 semanas en total');
+select is((public.semanas_sin_comprar(2027) -> 'total' ->> 'vehiculos')::int, 14, 'lista: 14 vehículos con semanas sin comprar');
+select is((public.semanas_sin_comprar(2027) -> 'total' ->> 'semanas')::int, 224, 'y 224 semanas en total');
 select is((public.semanas_sin_comprar(2027) ->> 'transcurridas')::int, 52, 'transcurridas: las 52');
 select is((public.semanas_sin_comprar(2027) ->> 'gestion')::int, 2027, 'gestión');
 select is((public.semanas_sin_comprar() ->> 'gestion')::int, 2027, 'sin gestión pedida: la en curso');
@@ -281,14 +291,14 @@ select is(pg_temp.fila(public.semanas_sin_comprar(2027), 'VBAJA') -> 'semanas', 
 select is((pg_temp.fila(public.semanas_sin_comprar(2027), 'VPREV') ->> 'previas')::int, 40, 'vprev: sus 40 previas, aparte');
 select is((pg_temp.fila(public.semanas_sin_comprar(2027), 'VNIV') ->> 'niveladas')::int, 3, 'vniv: sus 3 niveladas, aparte');
 select is((pg_temp.fila(public.semanas_sin_comprar(2027), 'VRAD') ->> 'sin_comprar')::int, 22, 'el radiomóvil también');
-select is(pg_temp.fila(public.semanas_sin_comprar(2027), 'VVOL'), null, 'la volqueta no, paga por gestión');
+select is(pg_temp.fila(public.semanas_sin_comprar(2027), 'VVOL') -> 'semanas', '[48, 49, 50, 51, 52]'::jsonb, 'la volqueta también');
 select is(pg_temp.fila(public.semanas_sin_comprar(2027), 'VB1'), null, 'ni el vehículo de otra organización');
 select is(public.semanas_sin_comprar(2027) -> 'vehiculos' -> 0 ->> 'codigo', 'VEXE', 'primero los que más deben (52, por placa)');
 select is((public.semanas_sin_comprar(2027, null, 'radio_movil') -> 'total' ->> 'vehiculos')::int, 1, 'filtro por modalidad: radiomóvil');
-select is((public.semanas_sin_comprar(2027, null, 'camioneta') -> 'vehiculos' -> 0 ->> 'codigo'), 'VCAM', 'camioneta');
+select is((public.semanas_sin_comprar(2027, null, 'camioneta') -> 'vehiculos' -> 0 ->> 'codigo'), 'VVOL', 'camioneta');
 select is((public.semanas_sin_comprar(2027, pg_temp.v('L2')) -> 'total' ->> 'vehiculos')::int, 2, 'filtro por línea: la línea 2 tiene 2');
 select is((public.semanas_sin_comprar(2027, pg_temp.v('L2')) -> 'total' ->> 'semanas')::int, 26, 'con 26 semanas');
-select is((public.semanas_sin_comprar(2027, pg_temp.v('L2'), 'camioneta') -> 'total' ->> 'vehiculos')::int, 1, 'línea y modalidad juntas');
+select is((public.semanas_sin_comprar(2027, pg_temp.v('L2'), 'hoja_ruta') -> 'total' ->> 'vehiculos')::int, 1, 'línea y modalidad juntas');
 select is((public.semanas_sin_comprar(2028) -> 'total' ->> 'vehiculos')::int, 0, '2028 todavía no empezó: ninguna semana sin comprar');
 select is((public.semanas_sin_comprar(2027) -> 'gestiones'), '[2029, 2028, 2027, 2026, 2025]'::jsonb, 'las gestiones para elegir');
 select is_empty($$select (e ->> 'codigo') from jsonb_array_elements(public.semanas_sin_comprar(2027) -> 'vehiculos') e
@@ -298,7 +308,7 @@ select is_empty($$select (e ->> 'codigo') from jsonb_array_elements(public.seman
 
 -- ============================================================ elegibilidad del Canastón
 select is(public.elegibilidad_canaston(2027) -> 'resumen',
-  '{"total": 14, "exentos": 1, "faltante": 40, "monto": 3600.00, "elegibles": 7, "sin_datos": 1, "no_elegibles": 5}'::jsonb, 'resumen: 7 elegibles, 5 no elegibles (40 hojas, Bs 3.600), 1 exento, 1 sin datos');
+  '{"total": 16, "exentos": 1, "revisar": 0, "faltante": 66, "monto": 5060.00, "elegibles": 7, "sin_datos": 1, "no_elegibles": 6, "no_corresponde": 1}'::jsonb, 'resumen: 7 elegibles, 6 no elegibles (44 hojas a Bs 90 y 22 semanas de radiomóvil a Bs 50), 1 exento, 1 sin datos, la camioneta sin Canastón');
 select is((public.elegibilidad_canaston(2027) ->> 'precio')::numeric, 90.00, 'precio de la hoja de nivelación');
 select is(public.elegibilidad_canaston(2027) ->> 'limite', '2027-12-21', 'fecha límite de regularización');
 select is(public.elegibilidad_canaston(2027) ->> 'corte', '2027-12-22', 'corte por defecto: hoy');
@@ -343,14 +353,16 @@ select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'V45') ->> 'alta_mit
 select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'VANUL') ->> 'estado'), 'no_elegible', 'anular una hoja la saca del cumplimiento: 47 de 48');
 select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'VANUL') ->> 'faltante')::int, 1, 'falta 1');
 select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'VPRECIO') ->> 'estado'), 'elegible', 'el cambio de precio no cambia lo comprado: 48');
-select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'VCAM') ->> 'estado'), 'elegible', 'la camioneta cobra hojas y entra');
-select is(pg_temp.fila(public.elegibilidad_canaston(2027), 'VRAD'), null, 'el radiomóvil no');
-select is(pg_temp.fila(public.elegibilidad_canaston(2027), 'VVOL'), null, 'la volqueta tampoco');
+select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'VCAM') ->> 'estado'), 'elegible', 'VCAM cobra hojas y entra');
+select is((select concat_ws(' ', e ->> 'estado', e ->> 'compradas', e ->> 'faltante', e ->> 'monto', e ->> 'cobra') from (select pg_temp.fila(public.elegibilidad_canaston(2027), 'VRAD') e) x),
+  'no_elegible 30 22 1100.00 frecuencia_semanal', 'el radiomóvil entra con mínimo 52 y su tarifa');
+select is((select concat_ws(' ', e ->> 'estado', e ->> 'compradas', e ->> 'faltante', e ->> 'monto', e ->> 'cobra') from (select pg_temp.fila(public.elegibilidad_canaston(2027), 'VVOL') e) x),
+  'no_corresponde frecuencia_camioneta', 'la camioneta no tiene Canastón');
 select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'VBAJA') ->> 'estado'), 'no_elegible', 'el vehículo de baja a mitad de gestión: 20 compradas, no elegible');
 -- Fecha de corte: lo comprado y nivelado hasta ese día.
 select is((pg_temp.fila(public.elegibilidad_canaston(2027, '2027-06-15'), 'VCORTE') ->> 'compradas')::int, 20, 'al 15-jun, vcorte había comprado 20');
 select is((pg_temp.fila(public.elegibilidad_canaston(2027, '2027-06-15'), 'VCORTE') ->> 'estado'), 'no_elegible', 'y no era elegible');
-select is((pg_temp.fila(public.elegibilidad_canaston(2027, '2027-06-15'), 'VCORTE') ->> 'faltante')::int, 28, 'le faltaban 28');
+select is((pg_temp.fila(public.elegibilidad_canaston(2027, '2027-06-15'), 'VCORTE') ->> 'faltante')::int, 32, 'le faltaban 32: con 20 compradas tiene que llegar a 52');
 select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'VCORTE') ->> 'estado'), 'elegible', 'hoy tiene 48: elegible');
 select is((pg_temp.fila(public.elegibilidad_canaston(2027, '2027-12-20'), 'VNIV') ->> 'estado'), 'elegible', 'vniv ya había nivelado el 20-dic');
 select is((pg_temp.fila(public.elegibilidad_canaston(2027, '2027-12-19'), 'VNIV') ->> 'estado'), 'no_elegible', 'el 19-dic todavía no (lo nivelado después del corte no cuenta)');
@@ -362,7 +374,7 @@ select is((public.elegibilidad_canaston(2027, '2027-06-15') ->> 'corte'), '2027-
 update app.parametro_gestion set fecha_limite_regularizacion = null where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'
   and gestion_id = (select id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2027);
 select is((pg_temp.fila(public.elegibilidad_canaston(2027), 'VTARDE') ->> 'estado'), 'elegible', 'sin fecha límite, la nivelación de vtarde cuenta');
-select is(public.elegibilidad_canaston(2027) ->> 'limite', null, 'sin límite');
+select is(public.elegibilidad_canaston(2027) ->> 'limite', '2027-12-25', 'sin fecha configurada: el último sábado de la semana 52');
 update app.parametro_gestion set fecha_limite_regularizacion = '2027-12-21' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'
   and gestion_id = (select id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2027);
 -- Los mínimos salen de la gestión.
@@ -373,7 +385,7 @@ select is((public.elegibilidad_canaston(2027) ->> 'minimo')::int, 45, 'y la resp
 update app.parametro_gestion set minimo_hojas = 48 where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'
   and gestion_id = (select id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2027);
 -- Línea.
-select is((public.elegibilidad_canaston(2027, null, pg_temp.v('L2')) -> 'resumen' ->> 'total')::int, 1, 'filtro por línea: la camioneta de la línea 2');
+select is((public.elegibilidad_canaston(2027, null, pg_temp.v('L2')) -> 'resumen' ->> 'total')::int, 2, 'filtro por línea: la camioneta y el radiomóvil de la línea 2');
 -- La exención resuelve al de alta a mitad de gestión.
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('vnue'), 2027, 0, true, 'Entró en marzo: mínimo proporcional');
@@ -435,19 +447,21 @@ select public.guardar_vehiculo(pg_temp.v(x), null, null, 'radio_movil') from unn
 select is(pg_temp.kv('v45') -> 'resumen' ->> 'compradas', '45', 'v45 pasa a radiomóvil: sus 45 hojas compradas siguen');
 select matches(pg_temp.sem(pg_temp.kv('v45'), 1) -> 'compra' ->> 'recibo', '^HR \d{6}$', 'con su recibo');
 select is(jsonb_array_length(pg_temp.kv('vniv') -> 'nivelaciones'), 1, 'y las nivelaciones también se ven');
-select pg_temp.frec(150, 'v48', 1, 1);
-select is(pg_temp.kv('v48') -> 'resumen' ->> 'compradas', '48', 'una semana con hoja y frecuencia es una sola semana');
-select is(jsonb_array_length(pg_temp.kv('v48') -> 'semanas'), 52, 'y una sola fila');
-select matches(pg_temp.sem(pg_temp.kv('v48'), 1) -> 'compra' ->> 'recibo', '^FR \d{6}$', 'se muestra el recibo de la modalidad de hoy');
-select is(pg_temp.fila(public.semanas_sin_comprar(2027), 'V48') ->> 'compradas', '48', 'la lista tampoco la cuenta dos veces');
-select public.guardar_vehiculo(pg_temp.v('v45'), null, null, 'volqueta');
-select is(pg_temp.kv('v45') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 45, "por_venir": 0, "sin_comprar": 0}'::jsonb, 'como volqueta: sus recibos, y ninguna semana pendiente');
-select is(jsonb_array_length(pg_temp.kv('v45') -> 'semanas'), 45, 'solo las semanas con recibo');
-select public.guardar_vehiculo(pg_temp.v('vanul'), null, null, 'volqueta');
-select is(pg_temp.kv('vanul') -> 'resumen', '{"fuera": 1, "anuladas": 1, "compradas": 47, "por_venir": 0, "sin_comprar": 0}'::jsonb, 'una semana que solo tiene un recibo anulado no queda pendiente para quien ya no paga por semana');
+select matches(pg_temp.err($$select pg_temp.frec(150, 'v48', 1, 1)$$), '^P0001: la frecuencia de la semana 1 de 2027 ya está pagada \(HR ', 'una semana comprada como hoja no se vuelve a cobrar como frecuencia');
+select is(pg_temp.kv('v48') -> 'resumen' ->> 'compradas', '48', 'sus 48 cuentan igual con la modalidad nueva');
+select is(jsonb_array_length(pg_temp.kv('v48') -> 'semanas'), 52, 'y una sola fila por semana');
+select matches(pg_temp.sem(pg_temp.kv('v48'), 1) -> 'compra' ->> 'recibo', '^HR \d{6}$', 'con el recibo que la pagó');
+select is(pg_temp.fila(public.semanas_sin_comprar(2027), 'V48') ->> 'compradas', '48', 'la lista igual');
+select public.guardar_vehiculo(pg_temp.v('v45'), null, null, 'camioneta');
+select is(pg_temp.kv('v45') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 45, "por_venir": 0, "sin_comprar": 7}'::jsonb, 'como camioneta: sus 45 semanas compradas cuentan y le faltan las mismas');
+select is((pg_temp.kv('v45') -> 'nivelacion' ->> 'estado') || ' ' || (pg_temp.kv('v45') -> 'nivelacion' ->> 'faltante'), 'revisar 7', 'la camioneta pide 52 y esta gestión se pagó como hoja sin completarla: se revisa');
+select public.guardar_vehiculo(pg_temp.v('vanul'), null, null, 'camioneta');
+select is(pg_temp.kv('vanul') -> 'resumen', '{"fuera": 0, "anuladas": 1, "compradas": 47, "por_venir": 0, "sin_comprar": 5}'::jsonb, 'la anulada sigue pendiente para la volqueta, que paga por semana');
 select public.guardar_vehiculo(pg_temp.v('vvol'), null, null, 'hoja_ruta');
-select is((pg_temp.kv('vvol') -> 'anual' -> 'compra' ->> 'importe')::numeric, 1200.00, 'la volqueta que pasa a hoja de ruta conserva su pago anual');
-select is(jsonb_array_length(pg_temp.kv('vvol') -> 'semanas'), 52, 'con sus 52 semanas');
+select is(pg_temp.kv('vvol') -> 'resumen' ->> 'compradas', '47', 'la volqueta que pasa a hoja de ruta conserva sus semanas pagadas');
+select matches(pg_temp.sem(pg_temp.kv('vvol'), 1) -> 'compra' ->> 'recibo', '^FR \d{6}$', 'con su recibo de frecuencia');
+select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90, 1)$$, pg_temp.k(151), pg_temp.v('vvol'), pg_temp.lun(47))),
+  '^P0001: la semana 47 de 2027 ya está pagada \(FR ', 'y no la puede comprar otra vez como hoja');
 
 -- ============================================================ rendimiento: el calendario se calcula una vez, no por vehículo y semana
 alter function app.lunes_de(uuid, int, int) rename to lunes_de_real;

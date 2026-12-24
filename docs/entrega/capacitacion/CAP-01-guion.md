@@ -1,5 +1,7 @@
 # CAP-01 — Guion de capacitación: día simulado
 
+> Para la contadora, usar la [guía paso a paso](guia-contadora.html) (con capturas, 23-dic-2026) y el sistema de práctica: `practica.sh encender`, `reiniciar` o `apagar`, en esta carpeta.
+
 ## Objetivo
 
 Que la auxiliar y la contadora operen un día simulado completo sin asistencia. Primero se practican las ventas de hojas, frecuencias, egresos y pagos (prioridad P0 del 28-dic). Después se practican corrección, arqueo y reportes.
@@ -31,7 +33,7 @@ Cada persona usa su propio usuario; nunca una cuenta compartida.
 3. Venta de hoja de ruta.
 4. Venta de hoja de ruta con ahorro.
 5. Venta de frecuencia radiomóvil semanal.
-6. Venta de frecuencia anual de volqueta.
+6. Pago anual de una volqueta.
 7. Venta de reposición de material.
 8. Venta de panter o letrero.
 9. Emisión y reimpresión de un recibo.
@@ -39,7 +41,7 @@ Cada persona usa su propio usuario; nunca una cuenta compartida.
 11. Registro de pago a proveedor.
 12. Cambio de precio por la contadora (con confirmación adicional si el precio es estable).
 13. Corrección o anulación de una operación del mismo día.
-14. Arqueo de las cuatro cajas, incluyendo una diferencia controlada.
+14. Arqueo de las cajas de cada responsable, incluyendo una diferencia controlada.
 15. Cierre del arqueo.
 16. Consulta y exportación de reportes.
 17. Cierre de sesión.

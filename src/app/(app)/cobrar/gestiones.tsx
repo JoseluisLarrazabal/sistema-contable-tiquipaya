@@ -1,25 +1,35 @@
 import { Icono } from "@/components/icono";
-import type { Gestion } from "@/lib/cobro-vehiculo";
+import type { Anual, AnualDebida } from "@/lib/cobro-vehiculo";
+import { formatearBs } from "@/lib/dinero";
 
-// Frecuencia anual (volquetas): un pago por gestión, la en curso o la siguiente. La pagada no se vuelve a elegir.
-export function Gestiones({ gestiones, elegida, activa, bloqueado, alElegir }: { gestiones: Gestion[]; elegida: number | null; activa: boolean; bloqueado: boolean; alElegir: (g: number) => void }) {
-  const primera = gestiones.find((g) => g.recibo === null)?.gestion;
+// Frecuencia anual (volquetas): un pago por gestión, de la más antigua a la más nueva. No hay nada que elegir: se cobra la primera que debe.
+export function Gestiones({ anual, elegida }: { anual: Anual; elegida: AnualDebida | null }) {
+  const primera = elegida;
+  const resto = anual.debidas.filter((g) => g.gestion !== elegida?.gestion);
   return (
-    <div className="gest" role="group" aria-labelledby="weeks-h">
-      {gestiones.map((g) => {
-        const pagada = g.recibo !== null;
-        const marcada = elegida === g.gestion;
-        const off = !activa || pagada;
-        return (
-          <button key={g.gestion} type="button" disabled={bloqueado} tabIndex={g.gestion === (primera ?? gestiones[0]?.gestion) ? 0 : -1}
-            className={["gest-op", pagada ? "paid" : "pend", marcada && "sel", off && "off"].filter(Boolean).join(" ")}
-            aria-pressed={pagada ? undefined : marcada} aria-disabled={off || undefined}
-            aria-label={`Gestión ${g.gestion}${pagada ? `, pagada, recibo ${g.recibo}` : ""}`} onClick={() => !off && alElegir(g.gestion)}>
-            <span className="gest-anio num">{pagada && <Icono nombre="check" />}{g.gestion}</span>
-            <span className="gest-est">{pagada ? `Pagada · recibo ${g.recibo}` : marcada ? "Se cobra ahora" : "Sin pagar"}</span>
-          </button>
-        );
-      })}
-    </div>
+    <ul className="gest" aria-label="Gestiones">
+      {anual.pagadas.map((g) => (
+        <li key={g.gestion} className="gest-op paid"><span className="gest-anio num"><Icono nombre="check" />{g.gestion}</span><span className="gest-est">Pagada · recibo {g.recibo}</span></li>
+      ))}
+      {primera && (
+        <li className={`gest-op${primera.estado === "falta" && primera.precio !== null && !primera.motivo ? " sel" : ""}`}>
+          <span className="gest-anio num">{primera.gestion}</span>
+          <span className="gest-est">
+            {primera.motivo ? `No se cobra aquí: ${primera.motivo}`
+              : primera.estado === "sin_datos" ? "Faltan los datos: los carga la contadora"
+              : primera.estado === "revisar" ? "Pagó en parte con otra modalidad: Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta"
+              : primera.precio === null ? "Falta el precio de esa gestión: lo carga la contadora"
+              : `Se cobra ahora · ${formatearBs(primera.precio)}`}
+          </span>
+        </li>
+      )}
+      {resto.map((g) => (
+        <li key={g.gestion} className="gest-op">
+          <span className="gest-anio num">{g.gestion}</span>
+          <span className="gest-est">{g.gestion < primera!.gestion ? "Sigue pendiente" : "Se paga después"}{g.precio !== null && ` · ${formatearBs(g.precio)}`}</span>
+        </li>
+      ))}
+      {anual.debidas.length === 0 && anual.pagadas.length === 0 && <li className="gest-op paid"><span className="gest-est">No debe ninguna gestión.</span></li>}
+    </ul>
   );
 }

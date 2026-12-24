@@ -6,9 +6,12 @@
 #  (c) nivelar y vender a la vez: la primera hoja espera a la nivelación y, al terminar, pasa (las dos usan la misma caja: lo ordena el candado de la caja)
 #  (d) dos nivelaciones a la vez: una sola cobra; la otra ve que ya no falta nada (también las ordena la caja, no el candado del vehículo)
 #  (e) corregir las hojas previas mientras se vende, en los dos órdenes: la venta primero impide la corrección; la corrección primero bloquea la venta
-#  (f) dos cobros de la misma frecuencia anual
+#  (f) dos cajeros cobran varias semanas de volqueta que se solapan: un recibo gana entero y el otro no cobra ninguna
 #  (g) la contadora corrige las hojas previas y, a la vez, se nivela: la nivelación espera, lee el dato corregido y no cobra con el viejo (lo ordena el for update del vehículo en nivelar)
 #  (h) lo mismo en el otro orden: la nivelación llega primero y la corrección se rechaza (aquí también ayuda la clave foránea del kardex, así que no prueba el candado por sí sola)
+#  (i) nivelar y vender a la vez en frecuencias: la venta de la semana espera a la nivelación y, al terminar, pasa
+#  (j) dos cajas a la vez con un vehículo que vuelve de no comprar nada: una cobra lo transcurrido entero y la otra no cobra nada
+#  (k) dos cajas cobran a la vez el pago anual de la misma gestión de una volqueta: una sola cobra
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ffffffff-0000-0000-0000-0000000000f1
@@ -53,7 +56,9 @@ limpiar() {
     delete from app.gestion where org_id = '$ORG'; delete from app.usuario_rol where org_id = '$ORG';
     delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX1','$AUX2','$CON'); commit;" >/dev/null 2>&1 || true
 }
-cleanup() { limpiar; rm -rf "$OUT"; }
+# (l) cambia app.hoy: se restaura pase lo que pase.
+HOY_DEF=
+cleanup() { [ -z "$HOY_DEF" ] || q -c "$HOY_DEF" >/dev/null 2>&1; limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
 limpiar
 
@@ -92,10 +97,10 @@ q -c "insert into auth.users (id, email) values ('$ADM','frec-adm@test.local'), 
           ('1','Activo','deudora','activo',false,false), ('11','Caja ingresos','deudora','activo',true,false),
           ('4','Ingresos','acreedora','ingreso',false,false), ('41','Ingreso','acreedora','ingreso',true,false)) c (codigo, nombre, nat, clase, imp, aux);
       insert into app.persona (id, org_id, codigo, nombre, tipo) values ('$T1','$ORG','T1','Titular uno','natural');
-      -- 1 a 3 radiomóviles, 4 volqueta, 5 a 10 hojas de ruta
+      -- 1 a 3 radiomóviles, 4 camioneta, 5 a 10 hojas de ruta
       insert into app.vehiculo (id, org_id, codigo, modalidad)
         select ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '$ORG', 'V' || n,
-               case when n <= 3 then 'radio_movil' when n = 4 then 'volqueta' else 'hoja_ruta' end from generate_series(1, 10) n;
+               case when n <= 3 then 'radio_movil' when n = 4 then 'camioneta' else 'hoja_ruta' end from generate_series(1, 10) n;
       insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde)
         select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, '80' || n || 'FFF', current_date - 400 from generate_series(1, 10) n;
       insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde)
@@ -106,25 +111,30 @@ q -c "insert into auth.users (id, email) values ('$ADM','frec-adm@test.local'), 
       select public.guardar_concepto('HOJA','Hoja','ingreso_restringido','HR',null,false,true,false,'{ADM,CON,AUX}');
       select public.guardar_concepto('NIVEL','Nivelación','ingreso_restringido','NV',null,false,true,false,'{ADM,CON,AUX}');
       select public.guardar_concepto('FRSEM','Frecuencia semanal','ingreso_restringido','FR',null,false,true,false,'{ADM,CON,AUX}');
-      select public.guardar_concepto('FRANU','Frecuencia anual','ingreso_restringido','FR',null,false,true,false,'{ADM,CON,AUX}');
+      select public.guardar_concepto('FRVOL','Frecuencia de camionetas','ingreso_restringido','FR',null,false,true,false,'{ADM,CON,AUX}');
       $(jwt $CON) select public.guardar_tarifa('HOJA','2020-01-01',90); select public.guardar_tarifa('NIVEL','2020-01-01',90);
-      select public.guardar_tarifa('FRSEM','2020-01-01',54); select public.guardar_tarifa('FRANU','2020-01-01',1200); $(jwt $ADM)
+      select public.guardar_tarifa('FRSEM','2020-01-01',54); select public.guardar_tarifa('FRVOL','2020-01-01',60); $(jwt $ADM)
       select public.guardar_regla(c,'entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]')
-        from unnest(array['HOJA','NIVEL','FRSEM','FRANU']) c;
+        from unnest(array['HOJA','NIVEL','FRSEM','FRVOL']) c;
       select public.fijar_uso_concepto('hoja','HOJA'); select public.fijar_uso_concepto('nivelacion','NIVEL');
-      select public.fijar_uso_concepto('frecuencia_semanal','FRSEM'); select public.fijar_uso_concepto('frecuencia_anual','FRANU');" >/dev/null
+      select public.fijar_uso_concepto('frecuencia_semanal','FRSEM'); select public.fijar_uso_concepto('frecuencia_camioneta','FRVOL');" >/dev/null
 HOY=$(q -c "select app.hoy('$ORG')")
-# La última semana cobrable es la siguiente; su gestión es la que pide la nivelación de la anterior. La primera hoja de esa gestión es la que se bloquea.
-SIG=$(q -c "select lunes from app.semanas_cobrables('$ORG', '$HOY') order by lunes desc limit 1")
-GM=$(q -c "select gestion from app.semana_operativa('$ORG', '$SIG')")
+# Se venden semanas de la gestión en curso (GM) y se nivela la anterior (GA), ya cerrada: la que está en curso no se nivela
+# mientras su semana 52 siga por vender, así que en esa semana no sirve la «siguiente» (ya es de otra gestión).
+GM=$(q -c "select gestion from app.semanas_cobrables('$ORG', '$HOY') order by lunes desc offset 1 limit 1")
 GA=$((GM - 1))
-ANIO=$(q -c "select extract(year from app.hoy('$ORG'))::int")
+# SIG: la última semana cobrable de GM (la siguiente; en la semana 52, la de hoy). L2: la cobrable anterior a SIG (puede ser de GA).
+SIG=$(q -c "select max(lunes) from app.semanas_cobrables('$ORG', '$HOY') where gestion = $GM")
+L2=$(q -c "select max(lunes) from app.semanas_cobrables('$ORG', '$HOY') where lunes < '$SIG'")
 # Hojas previas de GA (como CON): V5 y V6 con 44 (faltan 4), V7 y V8 con 50 (al día).
 q -c "$(jwt $CON) select public.guardar_hojas_previas('$(vid 5)', $GA, 44, false, null), public.guardar_hojas_previas('$(vid 6)', $GA, 44, false, null),
         public.guardar_hojas_previas('$(vid 7)', $GA, 50, false, null), public.guardar_hojas_previas('$(vid 8)', $GA, 50, false, null), public.guardar_hojas_previas('$(vid 9)', $GA, 44, false, null), public.guardar_hojas_previas('$(vid 10)', $GA, 44, false, null);" >/dev/null
+# Radiomóviles y camioneta piden las 52: V1, V2 y V4 exentos (así queda libre la semana de hoy, que puede ser de la gestión GA), a V3 le faltan 4.
+q -c "$(jwt $CON) select public.guardar_hojas_previas('$(vid 1)', $GA, 0, true, 'fixture'), public.guardar_hojas_previas('$(vid 2)', $GA, 0, true, 'fixture'),
+        public.guardar_hojas_previas('$(vid 3)', $GA, 48, false, null), public.guardar_hojas_previas('$(vid 4)', $GA, 0, true, 'fixture');" >/dev/null
 # De GA-1 todos exentos: la primera hoja de GA no se prueba aquí.
 q -c "insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
-      select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, $GA - 1, 0, true, 'fixture' from generate_series(5, 10) n;" >/dev/null
+      select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, $GA - 1, 0, true, 'fixture' from generate_series(1, 10) n;" >/dev/null
 comprobar "fixture: V5 con 44 hojas previas: faltan 4" "falta:4" "$(q -c "select estado || ':' || faltante from app.faltante_hojas('$ORG', '$(vid 5)', $GA)")"
 
 # ---------------------------------------------------------------- (a) dos cobros de la misma frecuencia
@@ -188,14 +198,33 @@ comprobar "(e2) la corrección pasa y la venta se rechaza" "ok fail" "$(cat "$OU
 grep -q "le faltan 8 hojas de la gestión $GA: primero hay que nivelar" "$OUT/e4.err" && ok "(e2) la venta ve el dato corregido" || fallo "(e2) mensaje inesperado: $(cat "$OUT/e4.err")"
 comprobar "(e2) no se vendió nada" "0" "$(ops 9)"
 
-# ---------------------------------------------------------------- (f) dos cobros de la misma frecuencia anual
-sesion f1 "$(rpc $AUX1 "public.cobrar_frecuencia_anual('$(clave 10)', '$(vid 4)', $ANIO, 1200)" 3)"
+# ---------------------------------------------------------------- (f) dos cajeros con semanas que se solapan (un recibo por varias semanas)
+sesion f1 "$(rpc $AUX1 "public.cobrar_frecuencias('$(clave 10)', '$(vid 4)', array['$L2', '$SIG']::date[], 120)" 3)"
 esperar_sleep "$(clave 10)"
-sesion f2 "$(rpc $AUX2 "public.cobrar_frecuencia_anual('$(clave 11)', '$(vid 4)', $ANIO, 1200)" 0)"
-esperar_bloqueo "$(clave 11)" && ok "(f) el segundo cobro anual espera al primero" || fallo "(f) el segundo cobro anual no esperó"
+sesion f2 "$(rpc $AUX2 "public.cobrar_frecuencias('$(clave 11)', '$(vid 4)', array['$SIG']::date[], 60)" 0)"
+esperar_bloqueo "$(clave 11)" && ok "(f) el segundo cajero espera al primero" || fallo "(f) el segundo cajero no esperó"
 wait
 comprobar "(f) uno gana y el otro falla" "ok fail" "$(cat "$OUT/f1.res") $(cat "$OUT/f2.res")"
-grep -q "la frecuencia anual de $ANIO ya está pagada" "$OUT/f2.err" && ok "(f) con el motivo claro" || fallo "(f) mensaje inesperado: $(cat "$OUT/f2.err")"
+grep -qE 'la frecuencia de la semana [0-9]+ de [0-9]{4} ya está pagada \(FR [0-9]+\)' "$OUT/f2.err" && ok "(f) con el motivo claro" || fallo "(f) mensaje inesperado: $(cat "$OUT/f2.err")"
+comprobar "(f) un recibo con dos semanas en el kardex y nada del perdedor" "1/2/0" "$(ops 10)/$(q -c "select count(*) from app.kardex_cobro where org_id='$ORG' and vehiculo_id='$(vid 4)' and semana is not null and anulada_por is null")/$(ops 11)"
+# El solape en el otro sentido: el que pide las dos semanas llega tarde y no cobra ni la libre.
+sesion f3 "$(rpc $AUX1 "public.cobrar_frecuencias('$(clave 14)', '$(vid 2)', array['$L2']::date[], 54)" 3)"
+esperar_sleep "$(clave 14)"
+sesion f4 "$(rpc $AUX2 "public.cobrar_frecuencias('$(clave 15)', '$(vid 2)', array['$L2', '$SIG']::date[], 108)" 0)"
+esperar_bloqueo "$(clave 15)" && ok "(f2) el cobro de dos semanas espera" || fallo "(f2) no esperó"
+wait
+comprobar "(f2) se rechaza entero" "ok fail/0" "$(cat "$OUT/f3.res") $(cat "$OUT/f4.res")/$(ops 15)"
+
+# ---------------------------------------------------------------- (i) nivelar y vender frecuencias a la vez
+sesion i1 "$(rpc $AUX1 "public.nivelar_hojas('$(clave 16)', '$(vid 3)', $GA, 216)" 3)"
+esperar_sleep "$(clave 16)"
+sesion i2 "$(rpc $AUX2 "public.cobrar_frecuencias('$(clave 17)', '$(vid 3)', array['$SIG']::date[], 54)" 0)"
+esperar_bloqueo "$(clave 17)" && ok "(i) la venta de la frecuencia espera a la nivelación" || fallo "(i) la venta no esperó"
+wait
+comprobar "(i) ambas terminan bien" "ok ok" "$(cat "$OUT/i1.res") $(cat "$OUT/i2.res")"
+comprobar "(i) una nivelación de 4 semanas y una semana" "4/1" "$(q -c "select sum(cantidad) filter (where semana is null) || '/' || count(*) filter (where semana is not null)
+  from app.kardex_cobro where org_id='$ORG' and vehiculo_id='$(vid 3)' and anulada_por is null")"
+
 # ---------------------------------------------------------------- (g) corregir las hojas previas y nivelar a la vez (corrección primero)
 # g1 (CON) corrige a V9 de 44 a 30 y se pausa con el vehículo bloqueado; g2 nivela esperando 4 hojas (Bs 360): espera, lee las 30 y se rechaza por el total.
 sesion g1 "$(rpc $CON "public.guardar_hojas_previas('$(vid 9)', $GA, 30, false, null)" 3)"
@@ -217,6 +246,66 @@ wait
 comprobar "(h) la nivelación pasa y la corrección se rechaza" "ok fail" "$(cat "$OUT/h1.res") $(cat "$OUT/h2.res")"
 grep -q "tiene una nivelación vigente de la gestión $GA" "$OUT/h2.err" && ok "(h) con el motivo claro" || fallo "(h) mensaje inesperado: $(cat "$OUT/h2.err")"
 comprobar "(h) las hojas previas siguen en 44" "44" "$(q -c "select hojas from app.hoja_previa where org_id='$ORG' and vehiculo_id='$(vid 10)' and gestion = $GA")"
+# ---------------------------------------------------------------- (j) dos cajas con el mismo vehículo que vuelve
+GH=$(q -c "select gestion from app.semana_operativa('$ORG', '$HOY')")
+q -c "insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid 11)', '$ORG', 'V11', 'hoja_ruta');
+      insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde) values ('$ORG', '$(vid 11)', '8011FFF', current_date - 400);
+      insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 11)', '$T1', current_date - 400);
+      insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo) values ('$ORG', '$(vid 11)', $GH - 2, 0, true, 'fixture'), ('$ORG', '$(vid 11)', $GH - 1, 0, false, 'fixture');" >/dev/null
+q -c "begin; set local role authenticated; $(jwt $AUX1) select public.nivelar_hojas('$(clave 18)', '$(vid 11)', $GH - 1, 4680); commit;" >/dev/null
+# Lo exigido más la semana actual. En la semana 1 no hay nada exigido y la carrera es por una sola hoja.
+LISTA=$(q -c "select string_agg(quote_literal(lunes), ',' order by lunes) || ' ' || count(*) from (
+  select app.lunes_de('$ORG', $GH, r.semana) as lunes from app.semanas_retorno('$ORG', '$(vid 11)', $GH, '$HOY') r
+  union select lunes from app.semana_operativa('$ORG', '$HOY')) x")
+N=${LISTA##* }; LISTA=${LISTA% *}
+sesion j1 "$(rpc $AUX1 "public.cobrar_hojas('$(clave 19)', '$(vid 11)', array[$LISTA]::date[], null, $((90 * N)), $((N - 1)))" 3)"
+esperar_sleep "$(clave 19)"
+sesion j2 "$(rpc $AUX2 "public.cobrar_hojas('$(clave 20)', '$(vid 11)', array[$LISTA]::date[], null, $((90 * N)), $((N - 1)))" 0)"
+esperar_bloqueo "$(clave 20)" && ok "(j) la segunda caja espera a la primera" || fallo "(j) la segunda caja no esperó"
+wait
+comprobar "(j) una cobra y la otra falla" "ok fail" "$(cat "$OUT/j1.res") $(cat "$OUT/j2.res")"
+grep -qE 'la semana [0-9]+ de [0-9]{4} ya está pagada \((HR|NV) [0-9]+\)' "$OUT/j2.err" && ok "(j) con el motivo claro" || fallo "(j) mensaje inesperado: $(cat "$OUT/j2.err")"
+# Las transcurridas van en un solo recibo sin hoja y la actual con la suya: 2 operaciones (1 si no hay nada transcurrido).
+comprobar "(j) las semanas quedan pagadas una sola vez y nada del perdedor" "$((N > 1 ? 2 : 1))/$N/1/0" "$(ops 19)/$(q -c "select count(*) from app.semana_pagada where org_id='$ORG' and vehiculo_id='$(vid 11)'")/$(q -c "select count(*) from app.kardex_hoja where org_id='$ORG' and vehiculo_id='$(vid 11)' and anulada_por is null")/$(ops 20)"
+
+# ---------------------------------------------------------------- (k) dos pagos anuales de la misma gestión a la vez
+q -c "$(jwt $ADM) select public.guardar_concepto('FRANU','Frecuencia anual','ingreso_restringido','FR',null,false,true,false,'{ADM,CON,AUX}');
+      $(jwt $CON) select public.guardar_tarifa('FRANU','2020-01-01',600); $(jwt $ADM)
+      select public.guardar_regla('FRANU','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
+      select public.fijar_uso_concepto('frecuencia_anual','FRANU');
+      insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid 12)', '$ORG', 'V12', 'volqueta');
+      insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde) values ('$ORG', '$(vid 12)', '8012FFF', current_date - 400);
+      insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 12)', '$T1', current_date - 400);
+      insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo) values ('$ORG', '$(vid 12)', $GH - 2, 0, true, 'fixture'), ('$ORG', '$(vid 12)', $GH - 1, 0, false, 'fixture');" >/dev/null
+sesion k1 "$(rpc $AUX1 "public.cobrar_frecuencia_anual('$(clave 21)', '$(vid 12)', $((GH - 1)), 600)" 3)"
+esperar_sleep "$(clave 21)"
+sesion k2 "$(rpc $AUX2 "public.cobrar_frecuencia_anual('$(clave 22)', '$(vid 12)', $((GH - 1)), 600)" 0)"
+esperar_bloqueo "$(clave 22)" && ok "(k) la segunda caja espera a la primera" || fallo "(k) la segunda caja no esperó"
+wait
+comprobar "(k) una cobra y la otra falla" "ok fail" "$(cat "$OUT/k1.res") $(cat "$OUT/k2.res")"
+grep -qE 'la frecuencia anual de la gestión [0-9]{4} ya está pagada \(FR [0-9]+\)' "$OUT/k2.err" && ok "(k) con el motivo claro" || fallo "(k) mensaje inesperado: $(cat "$OUT/k2.err")"
+comprobar "(k) un solo pago vivo" "1/1/0" "$(ops 21)/$(q -c "select count(*) from app.kardex_cobro where org_id='$ORG' and vehiculo_id='$(vid 12)' and tipo='frecuencia_anual' and anulada_por is null")/$(ops 22)"
+
+# ---------------------------------------------------------------- (l) cambiar la modalidad mientras se vende el adelanto de una camioneta
+# El adelanto depende del día (a fin de diciembre no hay): se fija el 1-jun del año siguiente.
+HOY_DEF=$(q -c "select pg_get_functiondef('app.hoy(uuid)'::regprocedure)")
+FUTURO="$((${HOY%%-*} + 1))-06-01"
+q -c "create or replace function app.hoy(p_org uuid) returns date language sql stable set search_path = '' as \$\$ select date '$FUTURO' \$\$;
+      insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid 13)', '$ORG', 'V13', 'camioneta');
+      insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde) values ('$ORG', '$(vid 13)', '8013FFF', current_date - 400);
+      insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 13)', '$T1', current_date - 400);
+      insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
+        select '$ORG', '$(vid 13)', g, 0, true, 'fixture' from generate_series($GA, ${HOY%%-*}) g;" >/dev/null
+LEJOS=$(q -c "select max(lunes) from app.semanas_vendibles('$ORG', 'frecuencia_camioneta', '$FUTURO')")
+sesion l1 "$(rpc $AUX1 "public.cobrar_frecuencias('$(clave 23)', '$(vid 13)', array['$LEJOS']::date[], 60)" 3)"
+esperar_sleep "$(clave 23)"
+sesion l2 "$(rpc $ADM "public.guardar_vehiculo('$(vid 13)', null, null, 'radio_movil')" 0)"
+esperar_bloqueo "guardar_vehiculo" && ok "(l) el cambio de modalidad espera al cobro" || fallo "(l) el cambio no esperó"
+wait
+comprobar "(l) se cobra y el cambio se rechaza" "ok fail" "$(cat "$OUT/l1.res") $(cat "$OUT/l2.res")"
+grep -q 'pagó por adelantado hasta la semana' "$OUT/l2.err" && ok "(l) con el motivo claro" || fallo "(l) mensaje inesperado: $(cat "$OUT/l2.err")"
+comprobar "(l) sigue siendo camioneta" camioneta "$(q -c "select modalidad from app.vehiculo where id = '$(vid 13)'")"
+
 comprobar "(final) todo contabilizado" 0 "$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG'")"
 comprobar "(final) caja = mayor" "$(q -c "select coalesce(sum(total), 0) from app.operacion where org_id='$ORG' and revierte_a is null")" \
   "$(q -c "select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id where l.org_id='$ORG' and c.codigo = '11'")"

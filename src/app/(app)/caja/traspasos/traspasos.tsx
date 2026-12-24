@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { TraspasoImpreso } from "@/components/traspaso-impreso";
+import { imprimirComo } from "@/lib/imprimir";
 import { salir } from "@/lib/acciones-sesion";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
@@ -24,7 +27,7 @@ const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
 type Datos = { cajas: CajaSaldo[]; lista: Fila[]; tasa: Tasa };
 type Confirmar = { tc: number; tc_real: number; desvio: number };
 
-export function Traspasos({ usuario, inicial }: { usuario: string; inicial: Datos | null }) {
+export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string; usuario: string; soloLectura: boolean; inicial: Datos | null }) {
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { cajas: [], lista: [], tasa: { fecha: "", valor: null, ultima: null } });
   const { cajas, lista, tasa } = datos;
@@ -42,6 +45,14 @@ export function Traspasos({ usuario, inicial }: { usuario: string; inicial: Dato
   const aceptado = useRef(false);
   const foco = useRef<string | null>(null); // id a enfocar después del próximo render
   const editable = est.fase === "edicion";
+  const [paraImprimir, setParaImprimir] = useState<Fila | null>(null);
+  // Solo una entrega de efectivo lleva constancia firmada: con un banco, el respaldo es su boleta.
+  const conConstancia = (r: Fila) => !r.anulado && [r.origen, r.destino].every((c) => cajas.some((k) => k.codigo === c && k.tipo !== "banco"));
+  function imprimir(r: Fila) {
+    flushSync(() => setParaImprimir(r));
+    window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
+    imprimirComo("documento");
+  }
 
   const origen = cajas.find((c) => c.codigo === f.origen);
   const destino = cajas.find((c) => c.codigo === f.destino);
@@ -199,6 +210,7 @@ export function Traspasos({ usuario, inicial }: { usuario: string; inicial: Dato
   /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador: no se puede leer al renderizar sin romper la hidratación */
   useEffect(() => {
     void refrescar();
+    if (soloLectura) return; // quien solo mira no tiene formulario: un envío guardado de cuando escribía no se restaura ni se consulta
     if (est.fase === "pendiente") {
       void consultar();
       return;
@@ -219,132 +231,140 @@ export function Traspasos({ usuario, inicial }: { usuario: string; inicial: Dato
   const err = (campo: string) => falla?.campo === campo || undefined;
   const desc = (campo: string, ayuda?: string) => [ayuda, err(campo) && "tr-err"].filter(Boolean).join(" ") || undefined;
   const opcion = (c: CajaSaldo) => <option key={c.codigo} value={c.codigo}>{c.nombre} · {monto(c.saldo, c.moneda)}</option>;
-  const efectivo = cajas.filter((c) => c.tipo !== "banco");
-  const bancos = cajas.filter((c) => c.tipo === "banco");
-  const selector = (id: "origen" | "destino", etiqueta: string) => (
+  // El destino solo ofrece cajas del mismo lado que el origen.
+  const delLado = (id: "origen" | "destino", tipoBanco: boolean) => cajas.filter((c) => (c.tipo === "banco") === tipoBanco && (id === "origen" || !origen || c.lado === origen.lado));
+  const selector = (id: "origen" | "destino", etiqueta: string) => {
+    const efectivo = delLado(id, false), bancos = delLado(id, true);
+    return (
     <div className="field">
       <label htmlFor={`tr-${id}`}>{etiqueta}</label>
-      <select id={`tr-${id}`} name={id} className="input" value={f[id]} disabled={!editable} aria-invalid={err(id)} aria-describedby={desc(id)} onChange={(e) => poner({ [id]: e.target.value })}>
+      <select id={`tr-${id}`} name={id} className="input" value={f[id]} disabled={!editable} aria-invalid={err(id)} aria-describedby={desc(id)}
+        onChange={(e) => poner(id === "origen" && destino && cajas.find((c) => c.codigo === e.target.value)?.lado !== destino.lado ? { origen: e.target.value, destino: "" } : { [id]: e.target.value })}>
         <option value="">Elige la caja</option>
         {efectivo.length > 0 && <optgroup label="Efectivo">{efectivo.map(opcion)}</optgroup>}
         {bancos.length > 0 && <optgroup label="Bancos">{bancos.map(opcion)}</optgroup>}
       </select>
     </div>
-  );
+    );
+  };
 
   return (
-    <div className="eg">
-      <form id="tr-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
-        <p className="hint">Mueve dinero entre las cajas de efectivo y las cuentas de banco, o cambia bolivianos por dólares. La caja de ahorro no se traspasa: es dinero de los socios.</p>
-        <div className="frm-campos eg-fila4">
-          {selector("origen", "Sale de")}
-          {selector("destino", "Llega a")}
-          <div className="field">
-            <label htmlFor="tr-importe">Importe que sale{origen ? ` (${MONEDA_TEXTO[origen.moneda]})` : ""}</label>
-            <input id="tr-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
-              aria-describedby={desc("importe", "tr-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
-            <span id="tr-importe-h" className="hint">Lo que sale de la caja de origen. Mínimo 0,10.</span>
-          </div>
-          {cambio && destino && (
-            <div className="field">
-              <label htmlFor="tr-recibido">Importe que llega ({MONEDA_TEXTO[destino.moneda]})</label>
-              <input id="tr-recibido" name="recibido" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.recibido} readOnly={!editable} aria-invalid={err("recibido")}
-                aria-describedby={desc("recibido", "tr-recibido-h")} onChange={(e) => poner({ recibido: e.target.value })} />
-              <span id="tr-recibido-h" className="hint">{real !== null ? `Tasa real de este cambio: ${tasaTexto(real)} Bs por dólar.` : "Lo que realmente se recibe por el cambio."}</span>
-            </div>
-          )}
-        </div>
-        <div className="frm-campos">
-          <div className="field">
-            <label htmlFor="tr-referencia">Referencia{conBanco ? "" : " (opcional)"}</label>
-            <input id="tr-referencia" name="referencia" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.referencia} readOnly={!editable} aria-invalid={err("referencia")}
-              aria-describedby={desc("referencia", "tr-referencia-h")} onChange={(e) => poner({ referencia: e.target.value })} />
-            <span id="tr-referencia-h" className="hint">{conBanco ? "Número de la boleta de depósito o de la transferencia del banco." : "Si hay un papel de respaldo, su número."}</span>
-          </div>
-          <div className="field">
-            <label htmlFor="tr-glosa">Glosa</label>
-            <textarea id="tr-glosa" name="glosa" className="input eg-glosa" rows={3} maxLength={500} value={f.glosa} readOnly={!editable} aria-invalid={err("glosa")}
-              aria-describedby={desc("glosa", "tr-glosa-h")} onChange={(e) => poner({ glosa: e.target.value })} />
-            <span id="tr-glosa-h" className="hint">Para qué es el traspaso, por ejemplo «Depósito de lo cobrado el lunes».</span>
-          </div>
-        </div>
-        {faltaTasa && (
-          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio de hoy: sin ella no se puede traspasar con dólares.{" "}
-            <Link href="/configuracion/cambio" className="enlace">Registrar la tasa de hoy</Link>{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${fechaCorta(tasa.ultima.fecha)})` : ""}.</span></p>
-        )}
-        {falla?.campo && <p id="tr-err" className="err" role="alert">{falla.texto}</p>}
-      </form>
-
-      <aside className="s-panel panel" aria-label="Traspaso">
-        {fase === "hecho" && hecho ? (
-          <div role="status">
-            <div className={hecho.anulado ? "ok-band eg-anulado" : "ok-band"}>
-              <Icono nombre={hecho.anulado ? "triangle-alert" : "check"} /><h2>{hecho.anulado ? "Este traspaso está anulado" : "Traspaso registrado"}</h2>
-            </div>
-            <div className="panel-body">
-              {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: el dinero volvió a la caja de origen. Si el traspaso sigue en pie, regístralo de nuevo con «Nuevo traspaso».</p>}
-              <dl className="rcpt" aria-label="Traspaso registrado">
-                <dt>{hecho.serie} {numero(hecho.numero)}</dt>
-                <dd className="a">{origen ? monto(hecho.total, origen.moneda) : formatearMonto(aCentavos(hecho.total))}</dd>
-              </dl>
-              <p>{origen?.nombre ?? "Origen"} → {destino?.nombre ?? "Destino"}{cambio && destino && recibido !== null ? ` (llegan ${monto(recibido / 100, destino.moneda)})` : ""}</p>
-              <p className="hint">Todavía no hay comprobante impreso de traspasos: la referencia y la glosa quedan guardadas.</p>
-              <button type="button" className="btn btn-primary btn-big" autoFocus onClick={nuevo}>Nuevo traspaso</button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="panel-body">
-              <dl className="lines" aria-label="Resumen del traspaso">
-                <dt>{origen ? `Saldo de ${origen.nombre}` : "Saldo de la caja de origen"}</dt><dd>{origen ? monto(origen.saldo, origen.moneda) : "—"}</dd>
-                {destino && <><dt>{`Saldo de ${destino.nombre}`}</dt><dd>{monto(destino.saldo, destino.moneda)}</dd></>}
-                {conDolares && <><dt>Tasa contable de hoy</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
-              </dl>
-            </div>
-            <div className="total"><span className="tl">Sale de la caja</span><span className="tv" aria-live="polite">{importe === null || !origen ? "—" : monto(importe / 100, origen.moneda)}</span></div>
-            <div className="panel-body">
-              {importe !== null && origen && <p className={`eg-quedaria ${falta ? "bad" : ""}`}>{falta ? `Supera el saldo por ${monto((importe - saldo) / 100, origen.moneda)}.` : `Quedaría ${monto((saldo - importe) / 100, origen.moneda)} en ${origen.nombre}.`}</p>}
-              {conf && (
-                <div className="warn eg-dup" role="alert" id="tr-confirmar" tabIndex={-1}>
-                  <Icono nombre="triangle-alert" />
-                  <span>La tasa real de este cambio es <b className="num">{tasaTexto(conf.tc_real)}</b> Bs por dólar y la tasa contable de hoy es <b className="num">{tasaTexto(conf.tc)}</b>: se aleja un <b className="num">{(conf.desvio * 100).toFixed(1).replace(".", ",")} %</b>. ¿Los importes son correctos?</span>
-                  <button type="button" className="btn" onClick={() => void enviar(true)}>Sí, registrar el traspaso</button>
-                  <button type="button" className="enlace" onClick={() => { setConf(null); dispatch({ t: "edita" }); foco.current = origen?.moneda === "USD" ? "tr-recibido" : "tr-importe"; }}>Revisar los importes</button>
-                </div>
-              )}
-              <div className="err" role="alert" id="tr-falla" tabIndex={-1}>
-                {falla && !falla.campo && !conf && (
-                  <>
-                    <Icono nombre="circle-alert" />
-                    <span>{falla.texto}</span>
-                    {falla.sesion && <form action={salir}><button type="submit" className="enlace">Salir y entrar de nuevo</button></form>}
-                  </>
-                )}
+    <div className={soloLectura ? "eg eg-lectura" : "eg"}>
+      {!soloLectura && (
+        <>
+          <form id="tr-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
+            <p className="hint">Mueve dinero entre las cajas de efectivo y las cuentas de banco, o cambia bolivianos por dólares. El ahorro es dinero de los socios: solo va entre cajas de ahorro y el banco de ahorros.</p>
+            <div className="frm-campos eg-fila4">
+              {selector("origen", "Sale de")}
+              {selector("destino", "Llega a")}
+              <div className="field">
+                <label htmlFor="tr-importe">Importe que sale{origen ? ` (${MONEDA_TEXTO[origen.moneda]})` : ""}</label>
+                <input id="tr-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
+                  aria-describedby={desc("importe", "tr-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
+                <span id="tr-importe-h" className="hint">Lo que sale de la caja de origen. Mínimo 0,10.</span>
               </div>
-              {fase === "pendiente" ? (
-                <div className="pend">
-                  <p role="status">{consulta === "revisando" ? "Comprobando con el servidor si el traspaso quedó registrado…"
-                    : consulta === "no_registrado" ? "El servidor confirma que este traspaso no se registró. Puedes reintentar o descartarlo."
-                    : consulta === "entrar" ? "Entra de nuevo con la misma cuenta: el traspaso se comprobará solo."
-                    : "No se pudo comprobar si el traspaso quedó registrado. Vuelve a revisar antes de reintentar; con la misma clave no se duplica."}</p>
-                  {consulta !== "entrar" && (
-                    <>
-                      <button type="button" id="tr-reintentar" className="btn btn-primary btn-big" aria-describedby="tr-falla" disabled={consulta === "revisando"} onClick={() => void enviar(aceptado.current)}>Reintentar</button>
-                      {consulta === "no_registrado" && <button type="button" className="btn" onClick={descartar}>Descartar</button>}
-                      {consulta === "sin_respuesta" && <button type="button" className="btn" onClick={() => void consultar()}>Volver a revisar</button>}
-                    </>
-                  )}
+              {cambio && destino && (
+                <div className="field">
+                  <label htmlFor="tr-recibido">Importe que llega ({MONEDA_TEXTO[destino.moneda]})</label>
+                  <input id="tr-recibido" name="recibido" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.recibido} readOnly={!editable} aria-invalid={err("recibido")}
+                    aria-describedby={desc("recibido", "tr-recibido-h")} onChange={(e) => poner({ recibido: e.target.value })} />
+                  <span id="tr-recibido-h" className="hint">{real !== null ? `Tasa real de este cambio: ${tasaTexto(real)} Bs por dólar.` : "Lo que realmente se recibe por el cambio."}</span>
                 </div>
-              ) : (
-                <button type="submit" id="tr-registrar" form="tr-form" className="btn btn-primary btn-big" disabled={fase === "enviando" || faltaTasa || conf !== null} aria-describedby="tr-falla">
-                  {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && origen && v.ok ? `Registrar traspaso de ${monto(importe / 100, origen.moneda)}` : "Registrar traspaso"}
-                </button>
               )}
-              <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el traspaso, no cierres la página." : ""}</p>
             </div>
-          </>
-        )}
-      </aside>
+            <div className="frm-campos">
+              <div className="field">
+                <label htmlFor="tr-referencia">Referencia{conBanco ? "" : " (opcional)"}</label>
+                <input id="tr-referencia" name="referencia" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.referencia} readOnly={!editable} aria-invalid={err("referencia")}
+                  aria-describedby={desc("referencia", "tr-referencia-h")} onChange={(e) => poner({ referencia: e.target.value })} />
+                <span id="tr-referencia-h" className="hint">{conBanco ? "Número de la boleta de depósito o de la transferencia del banco." : "Si hay un papel de respaldo, su número."}</span>
+              </div>
+              <div className="field">
+                <label htmlFor="tr-glosa">Glosa</label>
+                <textarea id="tr-glosa" name="glosa" className="input eg-glosa" rows={3} maxLength={500} value={f.glosa} readOnly={!editable} aria-invalid={err("glosa")}
+                  aria-describedby={desc("glosa", "tr-glosa-h")} onChange={(e) => poner({ glosa: e.target.value })} />
+                <span id="tr-glosa-h" className="hint">Para qué es el traspaso, por ejemplo «Depósito de lo cobrado el lunes».</span>
+              </div>
+            </div>
+            {faltaTasa && (
+              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio de hoy: sin ella no se puede traspasar con dólares.{" "}
+                <Link href="/configuracion/cambio" className="enlace">Registrar la tasa de hoy</Link>{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${fechaCorta(tasa.ultima.fecha)})` : ""}.</span></p>
+            )}
+            {falla?.campo && <p id="tr-err" className="err" role="alert">{falla.texto}</p>}
+          </form>
+
+          <aside className="s-panel panel" aria-label="Traspaso">
+            {fase === "hecho" && hecho ? (
+              <div role="status">
+                <div className={hecho.anulado ? "ok-band eg-anulado" : "ok-band"}>
+                  <Icono nombre={hecho.anulado ? "triangle-alert" : "check"} /><h2>{hecho.anulado ? "Este traspaso está anulado" : "Traspaso registrado"}</h2>
+                </div>
+                <div className="panel-body">
+                  {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: el dinero volvió a la caja de origen. Si el traspaso sigue en pie, regístralo de nuevo con «Nuevo traspaso».</p>}
+                  <dl className="rcpt" aria-label="Traspaso registrado">
+                    <dt>{hecho.serie} {numero(hecho.numero)}</dt>
+                    <dd className="a">{origen ? monto(hecho.total, origen.moneda) : formatearMonto(aCentavos(hecho.total))}</dd>
+                  </dl>
+                  <p>{origen?.nombre ?? "Origen"} → {destino?.nombre ?? "Destino"}{cambio && destino && recibido !== null ? ` (llegan ${monto(recibido / 100, destino.moneda)})` : ""}</p>
+                  {lista.filter((r) => r.operacion_id === hecho.operacion_id && !hecho.anulado && conConstancia(r)).map((r) => <button key={r.operacion_id} type="button" className="btn btn-big" onClick={() => imprimir(r)}>Imprimir constancia de entrega</button>)}
+                  <button type="button" className="btn btn-primary btn-big" autoFocus onClick={nuevo}>Nuevo traspaso</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="panel-body">
+                  <dl className="lines" aria-label="Resumen del traspaso">
+                    <dt>{origen ? `Saldo de ${origen.nombre}` : "Saldo de la caja de origen"}</dt><dd>{origen ? monto(origen.saldo, origen.moneda) : "—"}</dd>
+                    {destino && <><dt>{`Saldo de ${destino.nombre}`}</dt><dd>{monto(destino.saldo, destino.moneda)}</dd></>}
+                    {conDolares && <><dt>Tasa contable de hoy</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                  </dl>
+                </div>
+                <div className="total"><span className="tl">Sale de la caja</span><span className="tv" aria-live="polite">{importe === null || !origen ? "—" : monto(importe / 100, origen.moneda)}</span></div>
+                <div className="panel-body">
+                  {importe !== null && origen && <p className={`eg-quedaria ${falta ? "bad" : ""}`}>{falta ? `Supera el saldo por ${monto((importe - saldo) / 100, origen.moneda)}.` : `Quedaría ${monto((saldo - importe) / 100, origen.moneda)} en ${origen.nombre}.`}</p>}
+                  {conf && (
+                    <div className="warn eg-dup" role="alert" id="tr-confirmar" tabIndex={-1}>
+                      <Icono nombre="triangle-alert" />
+                      <span>La tasa real de este cambio es <b className="num">{tasaTexto(conf.tc_real)}</b> Bs por dólar y la tasa contable de hoy es <b className="num">{tasaTexto(conf.tc)}</b>: se aleja un <b className="num">{(conf.desvio * 100).toFixed(1).replace(".", ",")} %</b>. ¿Los importes son correctos?</span>
+                      <button type="button" className="btn" onClick={() => void enviar(true)}>Sí, registrar el traspaso</button>
+                      <button type="button" className="enlace" onClick={() => { setConf(null); dispatch({ t: "edita" }); foco.current = origen?.moneda === "USD" ? "tr-recibido" : "tr-importe"; }}>Revisar los importes</button>
+                    </div>
+                  )}
+                  <div className="err" role="alert" id="tr-falla" tabIndex={-1}>
+                    {falla && !falla.campo && !conf && (
+                      <>
+                        <Icono nombre="circle-alert" />
+                        <span>{falla.texto}</span>
+                        {falla.sesion && <form action={salir}><button type="submit" className="enlace">Salir y entrar de nuevo</button></form>}
+                      </>
+                    )}
+                  </div>
+                  {fase === "pendiente" ? (
+                    <div className="pend">
+                      <p role="status">{consulta === "revisando" ? "Comprobando con el servidor si el traspaso quedó registrado…"
+                        : consulta === "no_registrado" ? "El servidor confirma que este traspaso no se registró. Puedes reintentar o descartarlo."
+                        : consulta === "entrar" ? "Entra de nuevo con la misma cuenta: el traspaso se comprobará solo."
+                        : "No se pudo comprobar si el traspaso quedó registrado. Vuelve a revisar antes de reintentar; con la misma clave no se duplica."}</p>
+                      {consulta !== "entrar" && (
+                        <>
+                          <button type="button" id="tr-reintentar" className="btn btn-primary btn-big" aria-describedby="tr-falla" disabled={consulta === "revisando"} onClick={() => void enviar(aceptado.current)}>Reintentar</button>
+                          {consulta === "no_registrado" && <button type="button" className="btn" onClick={descartar}>Descartar</button>}
+                          {consulta === "sin_respuesta" && <button type="button" className="btn" onClick={() => void consultar()}>Volver a revisar</button>}
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <button type="submit" id="tr-registrar" form="tr-form" className="btn btn-primary btn-big" disabled={fase === "enviando" || faltaTasa || conf !== null} aria-describedby="tr-falla">
+                      {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && origen && v.ok ? `Registrar traspaso de ${monto(importe / 100, origen.moneda)}` : "Registrar traspaso"}
+                    </button>
+                  )}
+                  <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el traspaso, no cierres la página." : ""}</p>
+                </div>
+              </>
+            )}
+          </aside>
+        </>
+      )}
 
       <div className="eg-lista">
         <div className="sec-head"><h2 id="tr-hoy" className="sec">Traspasos de hoy</h2></div>
@@ -354,7 +374,7 @@ export function Traspasos({ usuario, inicial }: { usuario: string; inicial: Dato
         )}
         <div className="recent" tabIndex={0} role="region" aria-label="Traspasos de hoy">
           <table className="tbl tbl-fija" aria-labelledby="tr-hoy">
-            <thead><tr><th scope="col">Hora</th><th scope="col">N.º</th><th scope="col">De → a</th><th scope="col" className="col-rec">Referencia</th><th scope="col" className="num">Sale</th><th scope="col" className="num">Llega</th><th scope="col"><span className="sr">Anular</span></th></tr></thead>
+            <thead><tr><th scope="col">Hora</th><th scope="col">N.º</th><th scope="col">De → a</th><th scope="col" className="col-rec">Referencia</th><th scope="col" className="num">Sale</th><th scope="col" className="num">Llega</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
             <tbody>
               {lista.length === 0 ? <tr><td colSpan={7} className="vacio">Todavía no se registró ningún traspaso hoy.</td></tr>
                 : lista.map((r) => (
@@ -367,13 +387,17 @@ export function Traspasos({ usuario, inicial }: { usuario: string; inicial: Dato
                     <td className="cut col-rec" title={r.referencia ?? undefined}>{r.referencia ?? ""}</td>
                     <td className="num">{monto(r.total, r.moneda_origen)}</td>
                     <td className="num">{monto(r.importe_destino, r.moneda_destino)}</td>
-                    <td>{!r.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button>}</td>
+                    <td>
+                      {conConstancia(r) && <button type="button" className="enlace" aria-label={`Imprimir la constancia de ${r.serie} ${numero(r.numero)}`} onClick={() => imprimir(r)}>Constancia</button>}{" "}
+                      {!soloLectura && !r.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button>}
+                    </td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
       </div>
+      {paraImprimir && <TraspasoImpreso org={org} t={paraImprimir} />}
       <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />
     </div>
   );

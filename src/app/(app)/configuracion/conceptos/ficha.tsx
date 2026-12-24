@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
-import type { Rol } from "@/lib/menu";
-import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, centavos, type Concepto } from "@/lib/conceptos";
+import { escribe, ROLES, type Rol } from "@/lib/menu";
+import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVigente, repartoDe, USOS, centavos, llevaRequisito, REQUISITOS, type Concepto, type Requisito } from "@/lib/conceptos";
 import { formatearFecha } from "@/lib/buscar";
 import { formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
 import { cuentasImputables, fondos, reglas, series, tarifas } from "../datos";
 import { Tabla } from "../pagina";
-import { guardarConcepto, guardarCuenta, guardarPrecio, guardarUso } from "./acciones";
+import { guardarConcepto, guardarCuenta, guardarPrecio, guardarRequisito, guardarUso } from "./acciones";
 import { FormCuenta } from "./form-cuenta";
 import { FormPrecio } from "./form-precio";
 
@@ -20,11 +20,23 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
   const [lista, fnd] = await Promise.all([series(), fondos()]);
   const vigentes = fnd.filter((f) => f.vigente_desde <= hoy && (!f.vigente_hasta || f.vigente_hasta >= hoy));
   const opcionesSerie = lista.filter((s) => s.codigo !== "AS");
+  const edita = escribe(rol);
   return (
     <>
       <div className="caja">
         <h2 className="sec">Datos del concepto</h2>
-        {opcionesSerie.length === 0 ? (
+        {c && !edita ? (
+          <dl className="cta-datos">
+            <dt>Código</dt><dd className="num">{c.codigo}</dd>
+            <dt>Nombre</dt><dd>{c.nombre}</dd>
+            <dt>Tipo</dt><dd>{NATURALEZAS[c.naturaleza]?.etiqueta ?? c.naturaleza}</dd>
+            <dt>Serie</dt><dd>{c.serie}</dd>
+            <dt>Cómo se cobra</dt><dd>{c.importe_libre ? "Importe libre" : "Precio fijo (tarifa)"}</dd>
+            <dt>Fondo habitual</dt><dd>{c.fondo ?? "Ninguno"}</dd>
+            <dt>Quién puede cobrarlo</dt><dd>{c.roles_habilitados.map((r) => ROLES[r as Rol] ?? r).join(", ")}</dd>
+            <dt>Estado</dt><dd>{c.activo ? "Activo" : "Inactivo"}</dd>
+          </dl>
+        ) : opcionesSerie.length === 0 ? (
           <p className="hint cfg-alerta">Primero configura las <Link href="/configuracion/series">series de recibos</Link>: cada concepto numera sus recibos con una serie.</p>
         ) : (
           <FormAccion accion={guardarConcepto} boton={c ? "Guardar concepto" : "Crear concepto"}>
@@ -86,8 +98,9 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
 }
 
 async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: string; vigentes: { codigo: string; nombre: string }[] }) {
+  const edita = escribe(rol);
   const [precios, lineas, cuentas] = await Promise.all([tarifas(c.codigo), reglas(c.codigo), cuentasImputables()]);
-  const versiones = agruparReglas(lineas);
+  const versiones = agruparReglas(lineas).filter((r) => c.naturaleza !== "ahorro" || r.sentido === "entrada"); // la de devolver el ahorro es la misma cuenta, invertida
   const regla = reglaVigente(versiones, c.naturaleza);
   const rep = regla ? repartoDe(regla) : null;
   const fondosOp = vigentes.map((f) => ({ codigo: f.codigo, nombre: f.nombre }));
@@ -108,15 +121,16 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           {rol === "CON" ? (
             <FormPrecio
               accion={guardarPrecio} concepto={c.codigo} naturaleza={c.naturaleza} hoy={hoy} precioInicial={c.precio_vigente !== null ? String(c.precio_vigente).replace(".", ",") : ""}
-              fondos={fondosOp} reglas={versiones} pideConfirmar={c.precio_estable && precios.length > 0}
+              fondos={fondosOp} reglas={versiones} precios={precios} pideConfirmar={c.precio_estable && precios.length > 0}
             />
           ) : <p className="hint">Solo Contabilidad cambia los precios. Aquí puedes verlos.</p>}
           {precios.length > 0 && (
             <Tabla etiqueta="Historial de precios">
-              <thead><tr><th>Rige desde</th><th>Precio</th><th>Estado</th></tr></thead>
+              <thead><tr><th>Rige desde</th><th>Precio</th><th>Estado</th><th>Reparto guardado</th></tr></thead>
               <tbody>{precios.map((t) => (
                 <tr key={t.id}><td>{formatearFecha(t.vigente_desde)}</td><td>{bs(t.precio)}</td>
-                  <td>{t.vigente ? "Rige hoy" : t.vigente_desde > hoy ? "Programado" : "Anterior"}</td></tr>
+                  <td>{t.vigente ? "Rige hoy" : t.vigente_desde > hoy ? "Programado" : "Anterior"}</td>
+                  <td>{t.reparto?.map((x) => `${x.fondo} ${bs(x.importe)}`).join(" · ") ?? "—"}</td></tr>
               ))}</tbody>
             </Tabla>
           )}
@@ -134,12 +148,15 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           <>
             <p>{regla ? <>Hoy {c.naturaleza === "egreso" ? "paga" : "cobra"} con la cuenta <b className="num">{cuentaDe(regla)}</b>
               {" "}({cuentas.find((x) => x.codigo === cuentaDe(regla))?.nombre ?? "cuenta que ya no está disponible"}).</> : <b className="cfg-alerta">Todavía no tiene cuenta.</b>}</p>
-            <FormCuenta
+            {edita && precios.some((t) => t.vigente && t.vigente_desde < hoy) && (
+              <p className="hint">Corregir aquí el reparto no cambia el de las gestiones pasadas que se cobran con el precio vigente: para eso, guarda ese mismo precio con fecha de hoy (o de mañana, si hoy ya se cobró) y luego corrige el reparto del precio anterior.</p>
+            )}
+            {edita && <FormCuenta
               accion={guardarCuenta} concepto={c.codigo} naturaleza={c.naturaleza} cuentas={opcionesCuenta} cuentaInicial={regla ? cuentaDe(regla) : null}
               personaInicial={!!regla?.lineas.some((l) => l.con_persona)} exigePersona={c.exige_persona} importeLibre={c.importe_libre} ocultas={ocultas} versiones={versiones} fondos={fondosOp} hoy={hoy} puedeRepartir={c.naturaleza !== "egreso" && !c.importe_libre}
               modoInicial={rep ? "reparto" : regla?.lineas.some((l) => l.con_fondo) ? "operacion" : "ninguno"} repartoInicial={valores(rep)}
               precios={precios.map((t) => ({ desde: t.vigente_desde, centavos: centavos(t.precio) }))}
-            />
+            />}
           </>
         )}
         {versiones.length > 0 && (
@@ -156,7 +173,7 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
       <div className="caja">
         <h2 className="sec">Uso</h2>
         <p className="hint">Algunos conceptos tienen un papel especial en la ventanilla. Solo un concepto puede tener cada uso.</p>
-        {usosPosibles.length === 0 && !c.uso ? <p className="hint">Este concepto no tiene usos disponibles: {Object.values(USOS).map((u) => `«${u.etiqueta}» pide ${u.requisito}`).join("; ")}.</p> : (
+        {!edita ? <p>{c.uso ? `Hoy es el concepto de «${USOS[c.uso]?.etiqueta ?? c.uso}».` : "Sin uso especial."}</p> : usosPosibles.length === 0 && !c.uso ? <p className="hint">Este concepto no tiene usos disponibles: {Object.values(USOS).map((u) => `«${u.etiqueta}» pide ${u.requisito}`).join("; ")}.</p> : (
           <FormAccion accion={guardarUso} boton="Guardar uso">
             <input type="hidden" name="concepto" value={c.codigo} />
             <input type="hidden" name="actual" value={c.uso ?? ""} />
@@ -175,6 +192,25 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
           </FormAccion>
         )}
       </div>
+      {(llevaRequisito(c) || c.requisito) && (
+        <div className="caja">
+          <h2 className="sec">Requisito del Canastón</h2>
+          <p className="hint">La cuota sindical y el Pro-Canastón se cobran indicando la gestión. Una multa impide recibir el Canastón mientras se deba.</p>
+          {!edita ? <p>{c.requisito ? `Cuenta como «${REQUISITOS[c.requisito as Requisito]}».` : "No es un requisito."}</p> : (
+            <FormAccion accion={guardarRequisito} boton="Guardar requisito">
+              <input type="hidden" name="concepto" value={c.codigo} />
+              <div className="field">
+                <label htmlFor="requisito">Este concepto es</label>
+                <select id="requisito" name="requisito" className="input" defaultValue={c.requisito ?? ""}>
+                  <option value="">Ningún requisito</option>
+                  {Object.entries(REQUISITOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                <ErrorCampo name="requisito" />
+              </div>
+            </FormAccion>
+          )}
+        </div>
+      )}
     </>
   );
 }

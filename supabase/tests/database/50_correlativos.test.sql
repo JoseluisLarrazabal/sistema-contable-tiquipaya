@@ -58,7 +58,7 @@ select throws_ok($$select public.configurar_serie('HR', 'Hoja de ruta', 30000)$$
 
 -- Otros roles y orgs.
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000c","role":"authenticated"}';
-select throws_ok($$select public.configurar_serie('HR', 'x', 40000)$$, '42501', null, 'CON no configura series');
+select throws_ok($$select public.configurar_serie('HR', 'x', 40000)$$, 'P0001', 'serie en uso: el correlativo no se modifica', 'CON configura series (ROL-04): pasa el permiso');
 set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000d","role":"authenticated"}';
 select throws_ok($$select public.configurar_serie('HR', 'x', 40000)$$, '42501', null, 'AUX no configura series');
 set local request.jwt.claims = '{"sub":"b0000000-0000-0000-0000-00000000000b","role":"authenticated"}';

@@ -5,11 +5,11 @@ import { flushSync } from "react-dom";
 import { Icono } from "@/components/icono";
 import { formatearPlaca, type Fila } from "@/lib/buscar";
 import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
-import { alternar, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, type Semana } from "@/lib/semanas";
-import { cobroAEnviar, lineasDeEnvio } from "@/lib/cobro-envio";
+import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, semanasDelMes, textoDelMes, type Semana } from "@/lib/semanas";
+import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
-import { detalleDeRecibo, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
-import type { Rol } from "@/lib/menu";
+import { anualElegida, cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
+import { escribe, type Rol } from "@/lib/menu";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { AnularRecibos } from "@/components/anular-recibos";
@@ -19,22 +19,24 @@ import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros,
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
 import { Gestiones } from "./gestiones";
+import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 
-type Carga = "cargando" | "ok" | "servicio" | "sesion";
+type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
 type Fase = "edicion" | "enviando" | "pendiente" | "hecho";
 type Falla = { texto: string; sesion?: boolean };
+type Papel = "recibo" | "hoja";
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 
 export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | null; rol: Rol; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
-  const puedeAnular = rol !== "AUX";
+  const puedeAnular = escribe(rol);
+  const papel = usePapel(); // recibo del talonario de contingencia
   const vehiculo = elegida?.vehiculo_id ?? null;
-  const baja = !!elegida?.baja_fecha;
   const [carga, setCarga] = useState<Carga>(vehiculo ? "cargando" : "ok");
   const [datos, setDatos] = useState<DatosCobro | null>(null);
+  const baja = datos ? datos.baja : !papel && !!elegida?.baja_fecha; // con el talonario, si ya estaba de baja ese día
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [gestionSel, setGestionSel] = useState<number | null>(null); // frecuencia anual
   const [nivelando, setNivelando] = useState(false); // se cobra la nivelación aunque no bloquee
   const [enviado, setEnviado] = useState<EnvioCobro | null>(null); // lo que se mandó la primera vez: fuera de edición, el panel y los reintentos lo usan tal cual
   const [ahorroTxt, setAhorroTxt] = useState("");
@@ -45,8 +47,9 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const [hecho, setHecho] = useState<{ cobro: Cobro; efectivo: number; modo: Modo } | null>(null);
   const [recientes, setRecientes] = useState<Reciente[] | null>(null);
   const [verificado, setVerificado] = useState(false); // en «pendiente»: ya se recargaron semanas y últimos cobros
-  const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
-  const [imprimiendo, setImprimiendo] = useState(false);
+  const [paraImprimir, setParaImprimir] = useState<{ recibos: ReciboImpreso[]; hoja: boolean } | null>(null);
+  const [imprimiendo, setImprimiendo] = useState<Papel | null>(null);
+  const [conHoja, setConHoja] = useState(true); // el interruptor de Configuración: se relee con los últimos cobros
   const [errImp, setErrImp] = useState("");
   const [ajusteAbierto, setAjusteAbierto] = useState(false);
   const [anular, setAnular] = useState<string | null>(null); // grupo del cobro que se anula
@@ -66,20 +69,20 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const aviso = vista.aviso;
   const congelado = fase === "enviando" || fase === "pendiente"; // con un envío en curso o sin respuesta, manda lo enviado, no lo que se relea
   const modo = congelado && enviado ? enviado.modo : vista.modo;
-  const precio = modo === "nivelacion" ? (aviso?.tipo === "falta" ? aviso.precio : null) : (datos?.precio ?? null);
+  const debeAnual = datos ? anualElegida(datos, nivelando) : null; // volqueta: la gestión que se cobra
+  const precio = modo === "nivelacion" ? (aviso?.tipo === "falta" ? aviso.precio : null) : modo === "frecuencia_anual" ? (debeAnual?.precio ?? null) : (datos?.precio ?? null);
   const base = !!vehiculo && !baja && carga === "ok" && modo !== null && precio !== null;
   const puedeCobrar = base && fase === "edicion"; // las entradas solo se tocan en edición
   const bloqueado = fase === "enviando" || fase === "pendiente";
+  useFijarPapel(bloqueado);
   const semanas = datos?.semanas ?? [];
   const rejillaActiva = puedeCobrar && vista.semanasActivas;
   const limite = vista.limite; // las semanas de una gestión posterior están bloqueadas
 
-  // Selección que corresponde a lo que acaba de leerse: la semana actual (o la gestión en curso) si se puede cobrar.
+  // Selección que corresponde a lo que acaba de leerse: la semana actual si se puede cobrar.
   function seleccionDe(d: DatosCobro) {
     const v = vistaCobro(d, false);
-    setSel(seleccionInicial(d.semanas, v.semanasActivas && !baja, v.limite));
-    const g = d.gestiones[0];
-    setGestionSel(v.modo === "frecuencia_anual" && g && g.recibo === null ? g.gestion : null);
+    setSel(seleccionInicial(d.semanas, v.semanasActivas && !d.baja, v.limite));
   }
 
   // "pendiente": solo refresca los datos; no toca la selección (ni la clave) ni muestra errores. Devuelve si se pudo leer.
@@ -92,7 +95,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     const mia = ++seq.current;
     let r;
     try {
-      r = await cobroDeVehiculo(vehiculo);
+      r = await cobroDeVehiculo(vehiculo, papel);
     } catch {
       if (mia === seq.current && modoCarga !== "pendiente" && !congelada()) setCarga("servicio");
       return false;
@@ -110,34 +113,31 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     else {
       // Tras un cobro o un rechazo: lo que ya quedó pagado sale de la selección.
       const libres = new Set(r.datos.semanas.filter((s) => seleccionable(s, true, vistaCobro(r.datos, false).limite)).map((s) => s.lunes));
-      const gLibres = new Set(r.datos.gestiones.filter((g) => g.recibo === null).map((g) => g.gestion));
       setSel((a) => {
         const n = new Set([...a].filter((l) => libres.has(l)));
         if (n.size !== a.size) clave.current = null;
         return n;
-      });
-      setGestionSel((g) => {
-        if (g !== null && !gLibres.has(g)) { clave.current = null; return null; }
-        return g;
       });
     }
     return true;
   }
 
   // Pide los datos al servidor (queda registrado: lo repetido sale como COPIA), pinta el DOM de impresión y abre el diálogo del navegador.
-  async function imprimir(destino: Parameters<typeof imprimirRecibos>[0]) {
+  // El recibo y la hoja de ruta van en papeles distintos: dos impresiones.
+  async function imprimir(destino: Parameters<typeof imprimirRecibos>[0], papel: Papel) {
     if (imprimiendo) return;
-    setImprimiendo(true);
+    setImprimiendo(papel);
     setErrImp("");
     try {
-      const r = await imprimirRecibos(destino);
+      const hoja = papel === "hoja";
+      const r = await imprimirRecibos(destino, hoja);
       if (!r.ok) {
         setErrImp(r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : r.motivo === "negocio" ? (r.mensaje ?? "No se pudo imprimir.") : "No se pudo preparar la impresión. Vuelve a intentarlo.");
         return;
       }
       // Decisión: se registra en el servidor antes de abrir el diálogo; si la cajera cancela, la siguiente impresión sale como COPIA.
       try {
-        flushSync(() => setParaImprimir(r.recibos));
+        flushSync(() => setParaImprimir({ hoja, recibos: r.recibos }));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
         imprimirComo("documento");
       } catch {
@@ -147,14 +147,14 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     } catch {
       setErrImp("No hay conexión con el servidor. Revisa la red y vuelve a intentarlo.");
     } finally {
-      setImprimiendo(false);
+      setImprimiendo(null);
     }
   }
 
   async function cargarRecientes(): Promise<boolean> {
     try {
       const r = await ultimosCobros();
-      if (r.ok) setRecientes(r.filas);
+      if (r.ok) { setRecientes(r.filas); setConHoja(r.conHoja); }
       return r.ok;
     } catch {
       return false; // la tabla es informativa: si falla, queda lo que había
@@ -224,20 +224,28 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   const ahorroMonto = ahorroVacio ? 0 : parsearMonto(ahorroTxt);
   const ahorroValido = ahorroMonto !== null || modo !== "hoja"; // el ahorro solo existe con hojas
   const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
-  const lunesSel = semanas.filter((s) => sel.has(s.lunes)).map((s) => s.lunes);
-  // Cuántas cosas se cobran: semanas elegidas, una gestión o la nivelación entera. El importe de la nivelación lo da el servidor.
-  const unidades = modo === "nivelacion" ? (aviso?.tipo === "falta" && aviso.total ? 1 : 0) : modo === "frecuencia_anual" ? (gestionSel === null ? 0 : 1) : lunesSel.length;
-  const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (aviso.total ?? 0) : 0) : modo === "frecuencia_anual" ? unidades * (precio ?? 0) : totalCobro(lunesSel.length, precio ?? 0, ahorro);
+  const marcadas = conExigidas(sel, semanas, rejillaActiva, limite);
+  const lunesSel = semanas.filter((s) => marcadas.has(s.lunes)).map((s) => s.lunes);
+  // Las exigidas a quien vuelve: en el detalle van en una sola línea (pueden ser 51).
+  const fijas = semanas.filter((s) => s.exigida && marcadas.has(s.lunes));
+  const retorno = datos ? fraseRetorno(semanas, datos.cobra === "hoja" ? "hojas" : "semanas", !rejillaActiva) : null;
+  // Cuántas cosas se cobran: semanas elegidas o la nivelación de la gestión entera. El importe de la nivelación lo da el servidor.
+  const unidades = modo === "nivelacion" ? (aviso?.tipo === "falta" && aviso.total ? 1 : 0) : modo === "frecuencia_anual" ? (precio ? 1 : 0) : lunesSel.length;
+  // Hoja de ruta: las semanas ya transcurridas no llevan hoja y valen la tarifa de nivelación.
+  const nAtr = modo === "hoja" ? semanas.filter((s) => s.atrasada && marcadas.has(s.lunes)).length : 0;
+  const atraso = nAtr > 0 ? { n: nAtr, precio: datos?.atrasadas?.precio ?? 0 } : undefined;
+  const sinAtrasadas = atraso ? (datos?.atrasadas?.motivo ?? null) : null;
+  const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (aviso.total ?? 0) : 0) : modo === "frecuencia_anual" ? (precio ?? 0) : totalCobro(lunesSel.length - nAtr, precio ?? 0, ahorro) + nAtr * (atraso?.precio ?? 0);
   const efectivo = parsearMonto(efectivoTxt);
   const hayEfectivo = efectivoTxt.trim() !== "";
 
   // Lo que se enviaría ahora, o null si no hay nada que cobrar.
   function calculado(): EnvioCobro | null {
-    if (!base || unidades === 0) return null;
-    if (modo === "hoja") return { modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total) };
+    if (!base || unidades === 0 || sinAtrasadas) return null;
+    if (modo === "hoja") return { modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total), atraso };
     if (modo === "frecuencia_semanal") return { modo, lunes: lunesSel, total: aBs(total) };
-    if (modo === "frecuencia_anual") return { modo, gestion: gestionSel!, total: aBs(total) };
-    if (modo === "nivelacion" && aviso?.tipo === "falta") return { modo, gestion: aviso.gestion, total: aBs(total), hojas: aviso.faltante };
+    if (modo === "frecuencia_anual" && debeAnual) return { modo, gestion: debeAnual.gestion, total: aBs(total) };
+    if (modo === "nivelacion" && aviso?.tipo === "falta") return { modo, gestion: aviso.gestion, total: aBs(total), cantidad: aviso.faltante, unidad: aviso.unidad };
     return null;
   }
 
@@ -254,10 +262,16 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     setSel((a) => alternar(a, s, rejillaActiva, limite));
   }
 
-  function elegirGestion(g: number) {
-    if (!rejillaActiva) return;
+  // Camioneta: el mes se suma a lo ya marcado.
+  const delMes = (ya: Set<string>) => (datos?.cobra === "frecuencia_camioneta" ? semanasDelMes(ya, semanas, rejillaActiva, limite) : []);
+  const mes = delMes(marcadas);
+  function marcarMes() {
+    if (!mes.length) return;
     cambioDeCobro();
-    setGestionSel((a) => (a === g ? null : g));
+    const nuevas = new Set([...sel, ...mes.map((s) => s.lunes)]);
+    setSel(nuevas);
+    // Sin otro mes que ofrecer el botón se va: si tenía el foco, pasa a la rejilla.
+    if (!rejilla.current?.contains(document.activeElement) && !delMes(new Set([...marcadas, ...nuevas])).length) rejilla.current?.querySelector<HTMLElement>("button[tabindex='0']")?.focus();
   }
 
   function enRejilla(e: React.KeyboardEvent) {
@@ -265,9 +279,14 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     const i = btns.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "p" || e.key === "P") {
       e.preventDefault();
-      if (!rejillaActiva || modo === "frecuencia_anual") return;
+      if (!rejillaActiva) return;
       cambioDeCobro();
-      setSel(marcarPendientes(semanas, rejillaActiva, limite));
+      setSel((a) => marcarPendientes(a, semanas, rejillaActiva, limite));
+      return;
+    }
+    if ((e.key === "m" || e.key === "M") && mes.length) {
+      e.preventDefault();
+      marcarMes();
       return;
     }
     if (i < 0 || !btns.length) return;
@@ -313,7 +332,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     setEnviado(e);
     let r;
     try {
-      r = await enviarCobro(clave.current, vehiculo!, e);
+      r = await enviarCobro(clave.current, vehiculo!, e, papel);
     } catch {
       enVuelo.current = false;
       return pendiente("No hay respuesta del servidor.");
@@ -374,8 +393,8 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
     void cargarDatos("despues"); // si sí se registró, lo cobrado sale de la selección
   }
 
-  // Tras cobrar la nivelación: se recarga el vehículo y el panel vuelve a las hojas.
-  function seguirConHojas() {
+  // Tras cobrar la nivelación: se recarga el vehículo y el panel vuelve a las semanas (o a la siguiente gestión por nivelar).
+  function seguirConSemanas() {
     cambioDeCobro();
     setEnviado(null);
     setHecho(null);
@@ -409,14 +428,16 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
   if (ult && ult.gestion === gestion) for (let n = ult.semana + 1; n <= 52; n++) celdas.push(n);
   const primerTab = semanas.findIndex((s) => s.actual) >= 0 ? semanas.findIndex((s) => s.actual) : 0;
 
+  const deHojas = datos?.cobra === "hoja";
   const anual = datos?.cobra === "frecuencia_anual";
-  const unidad = modo === "nivelacion" ? "Nivelación por cobrar" : !vista.semanasActivas ? "" : anual ? (gestionSel === null ? "Ninguna elegida" : "1 elegida") : lunesSel.length === 0 ? "Ninguna elegida" : `${lunesSel.length} ${lunesSel.length === 1 ? "elegida" : "elegidas"}`;
+  const unidad = modo === "nivelacion" ? "Nivelación por cobrar" : anual ? (debeAnual ? "" : "Al día") : !vista.semanasActivas ? "" : lunesSel.length === 0 ? "Ninguna elegida" : `${lunesSel.length} ${lunesSel.length === 1 ? "elegida" : "elegidas"}`;
   const mostrar = congelado && enviado ? enviado : null; // lo enviado manda en el panel mientras se espera la respuesta
   const totalPanel = mostrar ? Math.round(mostrar.total * 100) : total;
   const faltan = hayEfectivo && efectivo !== null ? totalPanel - efectivo : 0;
-  const conEfectivo = hayEfectivo && efectivo !== null && (mostrar !== null || unidades > 0);
+  const conEfectivo = hayEfectivo && efectivo !== null && (mostrar !== null || (unidades > 0 && !sinAtrasadas));
   const ahorroPanel = mostrar ? (mostrar.modo === "hoja" && mostrar.ahorro ? Math.round(mostrar.ahorro * 100) : 0) : ahorro;
-  const titulo = anual ? "Frecuencia anual" : datos?.cobra === "frecuencia_semanal" ? `Frecuencia semanal${gestion ? ` de ${gestion}` : ""}` : gestion ? `Semanas de ${gestion}` : "Semanas";
+  const nombre = datos?.cobra === "frecuencia_semanal" ? "Frecuencia semanal" : datos?.cobra === "frecuencia_camioneta" ? "Frecuencia de camionetas" : "Semanas";
+  const titulo = anual ? "Frecuencia anual" : gestion ? `${nombre} de ${gestion}` : nombre;
 
   function cobrarNivelacion() {
     setNivelando(true);
@@ -430,42 +451,65 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
           <h2 className="sec" id="weeks-h">{titulo}</h2>
           <p className="hint" aria-live="polite">{vehiculo && carga === "ok" && !motivoNo ? unidad : ""}</p>
         </div>
-        {fase === "edicion" && aviso && <AvisoNivelacion aviso={aviso} vehiculo={vehiculo!} rol={rol} nivelando={nivelando} hayHojas={vista.hayVendibles} alCobrar={cobrarNivelacion} alVolver={() => setNivelando(false)} />}
+        {fase === "edicion" && aviso && <AvisoNivelacion aviso={aviso} vehiculo={vehiculo!} rol={rol} nivelando={nivelando} hayVendibles={vista.hayVendibles} alCobrar={cobrarNivelacion} alVolver={() => setNivelando(false)} />}
+        {fase === "edicion" && carga === "ok" && !motivoNo && retorno && (
+          <div className="niv" role="status"><Icono nombre="triangle-alert" /><div><span>{retorno}</span></div></div>
+        )}
+        {fase === "edicion" && carga === "ok" && !motivoNo && sinAtrasadas && (
+          <div className="niv" role="alert"><Icono nombre="circle-alert" /><div><span>Las semanas ya transcurridas no se pueden cobrar: {sinAtrasadas}. Avisa a Contabilidad.</span></div></div>
+        )}
+        {fase === "edicion" && carga === "ok" && !motivoNo && datos?.autorizacion && (
+          <div className="niv" role="status">
+            <Icono nombre="circle-alert" />
+            <div><b>Autorizado a seguir comprando sin pagar las gestiones anteriores.</b><span>{datos.autorizacion.motivo}</span></div>
+            {anual && datos.anual!.debidas[0] && datos.anual!.debidas[0].gestion < datos.autorizacion.gestion && (
+              <button type="button" className="btn" onClick={() => { cambioDeCobro(); setNivelando((n) => !n); }}>
+                {nivelando ? `Volver a ${datos.autorizacion.gestion}` : `Cobrar la gestión ${datos.anual!.debidas[0].gestion}`}
+              </button>
+            )}
+          </div>
+        )}
+        {papel && datos?.titular && datos.titular !== elegida?.nombre && (
+          <div className="niv" role="status"><Icono nombre="circle-alert" /><div><span>En la fecha del recibo el titular era <b>{datos.titular}</b>: el recibo sale a su nombre.</span></div></div>
+        )}
         <div className="weeks-box" aria-busy={carga === "cargando"}>
           {!vehiculo || carga !== "ok" || motivoNo ? (
-            <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || motivoNo ? "alert" : "status"}>
+            <div className="weeks-empty" role={carga === "servicio" || carga === "sesion" || carga === "permiso" || motivoNo ? "alert" : "status"}>
               {carga === "cargando" ? <><Icono nombre="loader-circle" className="spin" />Cargando…</>
                 : carga === "servicio" ? <span>No se pudo cargar el vehículo. <button type="button" className="enlace" onClick={() => { setCarga("cargando"); void cargarDatos("inicial"); }}>Reintentar</button></span>
                 : carga === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso."
+                : carga === "permiso" ? "No tienes permiso para cobrar."
                 : motivoNo || "Las semanas aparecen al elegir un vehículo."}
             </div>
           ) : anual ? (
-            <div ref={rejilla} onKeyDown={enRejilla}>
-              <Gestiones gestiones={datos?.gestiones ?? []} elegida={gestionSel} activa={rejillaActiva} bloqueado={bloqueado} alElegir={elegirGestion} />
-            </div>
+            <Gestiones anual={datos!.anual!} elegida={debeAnual} />
           ) : (
             <>
               <div className={`weeks-grid${vista.semanasActivas ? "" : " en-pausa"}`} id="semanas" ref={rejilla} role="group" aria-labelledby="weeks-h" onKeyDown={enRejilla}>
                 {celdas.map((c, i) => {
                   if (typeof c === "number") return <button key={`f${c}`} type="button" className="wk future" aria-disabled="true" tabIndex={-1} aria-label={`Semana ${c}, todavía no se puede cobrar`}>{c}</button>;
                   const pagada = estaPagada(c);
-                  const marcada = sel.has(c.lunes);
+                  const marcada = marcadas.has(c.lunes);
+                  const fija = marcada && !!c.exigida;
                   const bloqueada = !pagada && limite !== null && c.gestion > limite;
-                  const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", !seleccionable(c, rejillaActiva, limite) && "off", bloqueada && "bloq"].filter(Boolean).join(" ");
+                  const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
                   return (
                     <button key={c.lunes} type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
-                      aria-pressed={pagada ? undefined : marcada} aria-disabled={!seleccionable(c, rejillaActiva, limite) || undefined}
-                      aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
-                      title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : undefined} onClick={() => tocar(c)}>
+                      aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
+                      aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
+                      title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
                       {pagada && <Icono nombre="check" />}{c.semana}
                     </button>
                   );
                 })}
               </div>
+              {mes.length > 0 && <button type="button" className="btn btn-secundario mes" aria-keyshortcuts="M" aria-controls="semanas" disabled={bloqueado} onClick={marcarMes}>{textoDelMes(mes)}</button>}
               <div className="legend" aria-hidden="true">
                 <span><i className="l-paid" />Pagada</span><span><i />Pendiente</span><span><i className="l-sel" />Se cobra ahora</span>
                 <span><i className="l-cur" />Semana actual</span>
-                <span className="hint">Flechas para moverse, <kbd>Espacio</kbd> marca, <kbd>P</kbd> marca las pendientes</span>
+                {fijas.length > 0 && <span><i className="l-fija" />Obligatoria</span>}
+                {semanas.some((s) => s.adelantada) && <span><i className="l-adel" />Por adelantado</span>}
+                <span className="hint">Flechas para moverse, <kbd>Espacio</kbd> marca, <kbd>P</kbd> marca las pendientes{mes.length > 0 && <>, <kbd>M</kbd> marca el mes</>}</span>
               </div>
             </>
           )}
@@ -478,7 +522,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
         {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Últimos cobros del turno">
           <table className="tbl" aria-labelledby="ult-cobros">
-            <thead><tr><th scope="col">Hora</th><th scope="col">Cliente</th><th scope="col" className="col-rec">Recibos</th><th scope="col" className="num">Total Bs</th><th scope="col"><span className="sr-only">Reimprimir{puedeAnular ? " o anular" : ""}</span></th></tr></thead>
+            <thead><tr><th scope="col">Hora</th><th scope="col">Cliente</th><th scope="col" className="col-rec">Recibos</th><th scope="col" className="num">Total Bs</th><th scope="col">Reimprimir{puedeAnular && <span className="sr-only"> o anular</span>}</th></tr></thead>
             <tbody>
               {recientes === null ? <tr><td colSpan={5} className="vacio">Cargando…</td></tr>
                 : recientes.length === 0 ? <tr><td colSpan={5} className="vacio">Todavía no cobraste nada hoy.</td></tr>
@@ -489,7 +533,8 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                       {r.anulado && <span className="tag-void">Anulado</span>}{r.parcial && <span className="tag-void">Anulado en parte</span>}</td>
                     <td className="col-rec num">{r.recibos.join(", ")}</td>
                     <td className="num">{formatearMonto(Math.round(r.total * 100))}</td>
-                    <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo })}>Reimprimir</button>
+                    <td><button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir recibo ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "recibo")}>Recibo</button>
+                      {conHoja && r.con_hoja && <> <button type="button" className="enlace" disabled={!!imprimiendo} aria-label={`Reimprimir hoja de ruta ${r.recibos.join(", ")}`} onClick={() => void imprimir({ grupo: r.grupo }, "hoja")}>Hoja</button></>}
                       {puedeAnular && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.recibos.join(", ")}`} onClick={() => setAnular(r.grupo)}>Anular</button></>}</td>
                   </tr>
                 ))}
@@ -500,8 +545,8 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
 
       <aside className="s-panel panel" aria-label="Cobro" onKeyDown={alTeclearPanel}>
         {fase === "hecho" && hecho ? (
-          <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} modo={hecho.modo} nuevoRef={nuevoRef} alNuevo={alNuevo} alSeguir={seguirConHojas} imprimiendo={imprimiendo} error={errImp}
-            alImprimir={() => void imprimir({ operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) })} alAjustar={() => setAjusteAbierto(true)} />
+          <Confirmacion cobro={hecho.cobro} efectivo={hecho.efectivo} modo={hecho.modo} siguienteAnual={debeAnual?.estado === "falta" && debeAnual.precio !== null && !debeAnual.motivo ? debeAnual.gestion : null} nuevoRef={nuevoRef} alNuevo={alNuevo} alSeguir={seguirConSemanas} imprimiendo={imprimiendo} error={errImp} conHoja={conHoja}
+            alImprimir={(papel) => void imprimir({ operaciones: hecho.cobro.recibos.map((x) => x.operacion_id) }, papel)} alAjustar={() => setAjusteAbierto(true)} />
         ) : (
           <>
             <div className="panel-body">
@@ -509,24 +554,28 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                 {mostrar ? lineasDeEnvio(mostrar, semanas).map((l) => <Linea key={l.t} t={l.t} v={formatearBs(l.v)} />) : (
                   <>
                     {modo === "nivelacion" && aviso?.tipo === "falta" && (
-                      <Linea t={`Nivelación ${aviso.gestion} · ${aviso.faltante} ${aviso.faltante === 1 ? "hoja" : "hojas"}`} v={formatearBs(total)} />
+                      <Linea t={`Nivelación ${aviso.gestion} · ${cuantas(aviso.faltante, aviso.unidad)}${aviso.precio !== null ? ` × ${formatearBs(aviso.precio)}` : ""}`} v={formatearBs(total)} />
                     )}
-                    {modo === "frecuencia_anual" && (gestionSel !== null
-                      ? <Linea t={`Frecuencia anual ${gestionSel}`} v={formatearBs(total)} />
-                      : <dd className="vacio">Elige la gestión que paga.</dd>)}
+                    {anual && (debeAnual && modo === "frecuencia_anual"
+                      ? <Linea t={`Frecuencia anual ${debeAnual.gestion}`} v={formatearBs(total)} />
+                      : <dd className="vacio">{debeAnual ? "Todavía no se puede cobrar." : "No debe ninguna gestión."}</dd>)}
                     {(modo === "hoja" || modo === "frecuencia_semanal") && (
                       <>
                         {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? "Elige las semanas que paga." : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
-                        {semanas.filter((s) => sel.has(s.lunes)).map((s) => (
-                          <Linea key={s.lunes} t={`${modo === "hoja" ? "Hoja" : "Frecuencia"} semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precio ?? 0)} />
-                        ))}
+                        {modo === "hoja"
+                          ? lineasDeHojas(lunesSel, semanas, precio ?? 0, atraso).map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)
+                          : lunesSel.length > 1
+                            ? <Linea t={lineaDeFrecuencias(lunesSel, semanas)} v={formatearBs(total)} />
+                            : semanas.filter((s) => marcadas.has(s.lunes)).map((s) => (
+                              <Linea key={s.lunes} t={`Frecuencia semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precio ?? 0)} />
+                            ))}
                       </>
                     )}
                   </>
                 )}
                 {ahorroPanel > 0 && <Linea t="Ahorro" v={formatearBs(ahorroPanel)} />}
               </dl>
-              {modo === "hoja" && (
+              {modo === "hoja" && rol !== "VEN" && (
                 <div className="field">
                   <label htmlFor="ahorro">Ahorro (opcional, Bs)</label>
                   <input className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroTxt} readOnly={bloqueado}
@@ -536,10 +585,10 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                 </div>
               )}
               {modo === "nivelacion" && fase === "edicion" && nivelando && aviso?.tipo === "falta" && vista.hayVendibles && (
-                <button type="button" className="btn btn-secundario" onClick={() => { cambioDeCobro(); setNivelando(false); }}>Volver a las hojas</button>
+                <button type="button" className="btn btn-secundario" onClick={() => { cambioDeCobro(); setNivelando(false); }}>Volver a las {deHojas ? "hojas" : "semanas"}</button>
               )}
             </div>
-            <div className="total"><span className="tl">Total a cobrar</span><span className="tv" aria-live="polite">{formatearBs(totalPanel)}</span></div>
+            <div className="total"><span className="tl">Total a cobrar</span><span className="tv" aria-live="polite">{sinAtrasadas && !mostrar ? "—" : formatearBs(totalPanel)}</span></div>
             <div className="panel-body">
               <div className="field">
                 <label htmlFor="efectivo">Efectivo recibido (Bs)</label>
@@ -564,29 +613,29 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
               </div>
               {fase === "pendiente" ? (
                 <div className="pend">
-                  <p>Revisa Últimos cobros: si el cobro aparece ahí, ya está registrado.</p>
+                  <p>{papel ? "Pulsa Reintentar: si ya estaba registrado, muestra sus recibos y no lo repite." : "Revisa Últimos cobros: si el cobro aparece ahí, ya está registrado."}</p>
                   <button type="button" className="btn btn-primary btn-big" aria-describedby="cobro-falla" onClick={() => void cobrar()}>Reintentar</button>
                   <button type="button" className="btn btn-secundario" disabled={!verificado} onClick={descartar}>
                     {verificado ? "Descartar" : "Descartar (revisando…)"}
                   </button>
                 </div>
               ) : (
-                <button type="button" className="btn btn-primary btn-big" disabled={!puedeCobrar && fase !== "enviando"} aria-disabled={fase === "enviando" || undefined}
+                <button type="button" className="btn btn-primary btn-big" disabled={(!puedeCobrar || !!sinAtrasadas) && fase !== "enviando"} aria-disabled={fase === "enviando" || undefined}
                   aria-describedby="cobro-falla" onClick={() => void cobrar()}>
-                  {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : unidades ? `Cobrar ${formatearBs(totalPanel)}` : "Cobrar"}
+                  {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : unidades && !sinAtrasadas ? `Cobrar ${formatearBs(totalPanel)}` : "Cobrar"}
                 </button>
               )}
               <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>
             </div>
             <div className="keys" aria-label="Atajos de teclado">
-              <span><kbd>F2</kbd>Placa</span><span><kbd>F3</kbd>Semanas</span>
+              <span><kbd>F2</kbd>Placa</span>{!anual && <span><kbd>F3</kbd>Semanas</span>}
               <span><kbd>F4</kbd>Efectivo</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd>Cobrar</span>
             </div>
           </>
         )}
       </aside>
       {puedeAnular && <AnularRecibos destino={anular ? { grupo: anular } : null} alCerrar={() => setAnular(null)} alAnular={alAnular} />}
-      {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
+      {paraImprimir && <RecibosImpresos recibos={paraImprimir.recibos} hoja={paraImprimir.hoja} ajuste={ajuste} />}
       <DialogoAjuste key={`${ajuste.x}/${ajuste.y}/${ajusteAbierto}`} abierto={ajusteAbierto} alCerrar={() => setAjusteAbierto(false)} ajuste={ajuste} alGuardar={guardarAjuste} />
     </>
   );
@@ -601,9 +650,17 @@ function Linea({ t, v }: { t: string; v: string }) {
   );
 }
 
-function Confirmacion({ cobro, efectivo, modo, nuevoRef, alNuevo, alSeguir, imprimiendo, error, alImprimir, alAjustar }: { cobro: Cobro; efectivo: number; modo: Modo; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void; alSeguir: () => void; imprimiendo: boolean; error: string; alImprimir: () => void; alAjustar: () => void }) {
+function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo, alSeguir, imprimiendo, error, conHoja, alImprimir, alAjustar }: { cobro: Cobro; efectivo: number; modo: Modo; siguienteAnual: number | null; nuevoRef: React.RefObject<HTMLButtonElement | null>; alNuevo: () => void; alSeguir: () => void; imprimiendo: Papel | null; error: string; conHoja: boolean; alImprimir: (papel: Papel) => void; alAjustar: () => void }) {
   const total = Math.round(cobro.total * 100);
+  const hojas = conHoja ? cobro.recibos.filter((r) => r.uso === "hoja" && !r.anulado).length : 0;
   const estado = estadoCobro(cobro.recibos);
+  // La siguiente anual solo se ofrece si es otra (antes de releer el vehículo, la primera que «debe» es la recién cobrada).
+  const seguir = estado === "vigente" && (modo === "nivelacion" || (modo === "frecuencia_anual" && siguienteAnual !== null && siguienteAnual !== cobro.recibos[0]?.gestion));
+  const otroRef = useRef<HTMLButtonElement>(null); // «Nuevo cobro» cuando no es lo principal
+  // El botón puede aparecer después, al releer: el foco pasa a él solo si nadie lo movió a otro lado.
+  useEffect(() => {
+    if (seguir && (document.activeElement === otroRef.current || document.activeElement === document.body)) nuevoRef.current?.focus();
+  }, [seguir, nuevoRef]);
   return (
     <div role="status">
       <div className={estado === "vigente" ? "ok-band" : "ok-band eg-anulado"}>
@@ -624,19 +681,15 @@ function Confirmacion({ cobro, efectivo, modo, nuevoRef, alNuevo, alSeguir, impr
           </dl>
           <div className="dlg-vuelto"><span>Vuelto</span><b>{formatearBs(efectivo - total)}</b></div>
         </>}
-        <button type="button" className="btn btn-secundario" disabled={imprimiendo} onClick={alImprimir}>
-          {imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibos"}</button>
+        <button type="button" className="btn btn-primary" disabled={!!imprimiendo} onClick={() => alImprimir("recibo")}>
+          {imprimiendo === "recibo" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
+        {hojas > 0 && <button type="button" className="btn btn-secundario" disabled={!!imprimiendo} onClick={() => alImprimir("hoja")}>
+          {imprimiendo === "hoja" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : hojas > 1 ? `Imprimir ${hojas} hojas de ruta` : "Imprimir hoja de ruta"}</button>}
         <button type="button" className="enlace" onClick={alAjustar}>Ajustar impresión</button>
         <p className="err" role="alert">{error}</p>
-        {/* Tras la nivelación lo siguiente son las hojas del mismo vehículo: el foco va ahí, y «Nuevo cobro» queda aparte. */}
-        {modo === "nivelacion" && estado === "vigente" ? (
-          <>
-            <button ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alSeguir}>Seguir con las hojas</button>
-            <button type="button" className="btn btn-secundario" onClick={alNuevo}>Nuevo cobro</button>
-          </>
-        ) : (
-          <button ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alNuevo}>Nuevo cobro</button>
-        )}
+        {/* Tras la nivelación, o si la volqueta debe otra gestión, lo siguiente es el mismo vehículo: el foco va ahí, y «Nuevo cobro» queda aparte. */}
+        {seguir && <button key="seguir" ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alSeguir}>{modo === "nivelacion" ? `Seguir con las ${cobro.recibos[0]?.unidad ?? "semanas"}` : `Cobrar la gestión ${siguienteAnual}`}</button>}
+        <button key="nuevo" ref={seguir ? otroRef : nuevoRef} type="button" className={seguir ? "btn btn-secundario" : "btn btn-primary btn-big"} onClick={alNuevo}>Nuevo cobro</button>
         <p className="hint"><kbd>Esc</kbd> o <kbd>F2</kbd> también empiezan un cobro nuevo.</p>
       </div>
     </div>

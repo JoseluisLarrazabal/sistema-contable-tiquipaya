@@ -1,33 +1,47 @@
 import type { NombreIcono } from "@/components/icono";
 
-export type Rol = "AUX" | "CON" | "ADM";
+export type Rol = "AUX" | "SEC" | "VEN" | "FIS" | "CON" | "ADM";
 
-export const ROLES: Record<Rol, string> = { AUX: "Auxiliar de ventanilla", CON: "Contabilidad", ADM: "Administración" };
+export const ROLES: Record<Rol, string> = { AUX: "Auxiliar de ventanilla", SEC: "Secretaría de ahorro", VEN: "Delegado", FIS: "Fiscalización", CON: "Contabilidad", ADM: "Administración" };
+
+// Quién cambia datos. VEN y FIS entran a las mismas pantallas que CON y ADM, pero sin formularios ni botones de acción.
+export const ESCRIBE: Rol[] = ["CON", "ADM"];
+export const LECTURA: Rol[] = ["CON", "ADM", "VEN", "FIS"];
+export const escribe = (rol: Rol) => ESCRIBE.includes(rol);
+export const soloMira = (rol: Rol) => rol === "VEN" || rol === "FIS";
+// El responsable de una caja la cuenta aunque no entre a Cajas.
+export const ARQUEO: Rol[] = [...LECTURA, "AUX", "SEC"];
 
 type Entrada = { etiqueta: string; icono: NombreIcono; roles: Rol[]; grupo: number; ruta?: string };
-const TODOS: Rol[] = ["AUX", "CON", "ADM"];
-const CONTABLES: Rol[] = ["CON", "ADM"];
+const VENTANILLA: Rol[] = ["AUX", "CON", "ADM"];
 
 // Única fuente del menú. Ocultar una entrada no es seguridad: cada página llama a exigirRol().
 const MENU: Entrada[] = [
-  { etiqueta: "Cobrar", icono: "banknote", roles: TODOS, grupo: 0, ruta: "/cobrar" },
-  { etiqueta: "Otros ingresos", icono: "trending-up", roles: TODOS, grupo: 0, ruta: "/ingresos" },
-  { etiqueta: "Vender material", icono: "package", roles: TODOS, grupo: 0 },
-  { etiqueta: "Recibos", icono: "receipt-text", roles: TODOS, grupo: 0 },
-  { etiqueta: "Egresos", icono: "trending-down", roles: CONTABLES, grupo: 1, ruta: "/egresos" },
-  { etiqueta: "Cajas y arqueo", icono: "wallet", roles: CONTABLES, grupo: 1, ruta: "/caja" },
-  { etiqueta: "Ahorros", icono: "piggy-bank", roles: CONTABLES, grupo: 1, ruta: "/ahorros" },
-  { etiqueta: "Cuentas", icono: "hand-coins", roles: CONTABLES, grupo: 1, ruta: "/cuentas" },
-  { etiqueta: "Socios y vehículos", icono: "users", roles: CONTABLES, grupo: 1, ruta: "/socios" },
-  { etiqueta: "Kardex", icono: "clipboard-list", roles: CONTABLES, grupo: 1, ruta: "/kardex" },
-  { etiqueta: "Reportes", icono: "file-text", roles: CONTABLES, grupo: 1, ruta: "/reportes" },
-  { etiqueta: "Contabilidad", icono: "book-open", roles: CONTABLES, grupo: 1, ruta: "/contabilidad" },
-  { etiqueta: "Configuración", icono: "settings", roles: CONTABLES, grupo: 1, ruta: "/configuracion" },
-  { etiqueta: "Autorizaciones", icono: "check", roles: ["ADM"], grupo: 2 },
+  { etiqueta: "Cobrar", icono: "banknote", roles: [...VENTANILLA, "VEN"], grupo: 0, ruta: "/cobrar" },
+  { etiqueta: "Otros ingresos", icono: "trending-up", roles: [...VENTANILLA, "VEN", "FIS"], grupo: 0, ruta: "/ingresos" },
+  { etiqueta: "Vender material", icono: "package", roles: VENTANILLA, grupo: 0, ruta: "/vender" },
+  { etiqueta: "Recibos", icono: "receipt-text", roles: VENTANILLA, grupo: 0 },
+  { etiqueta: "Egresos", icono: "trending-down", roles: LECTURA, grupo: 1, ruta: "/egresos" },
+  { etiqueta: "Cajas y arqueo", icono: "wallet", roles: LECTURA, grupo: 1, ruta: "/caja" },
+  { etiqueta: "Ahorros", icono: "piggy-bank", roles: [...LECTURA, "AUX", "SEC"], grupo: 1, ruta: "/ahorros" },
+  { etiqueta: "Arqueo de mi caja", icono: "wallet", roles: ["AUX", "SEC"], grupo: 1, ruta: "/caja/arqueo" },
+  { etiqueta: "Cuentas", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/cuentas" },
+  { etiqueta: "Materiales", icono: "package", roles: LECTURA, grupo: 1, ruta: "/materiales" },
+  { etiqueta: "Socios y vehículos", icono: "users", roles: LECTURA, grupo: 1, ruta: "/socios" },
+  { etiqueta: "Kardex", icono: "clipboard-list", roles: LECTURA, grupo: 1, ruta: "/kardex" },
+  { etiqueta: "Reportes", icono: "file-text", roles: LECTURA, grupo: 1, ruta: "/reportes" },
+  { etiqueta: "Contabilidad", icono: "book-open", roles: LECTURA, grupo: 1, ruta: "/contabilidad" },
+  { etiqueta: "Configuración", icono: "settings", roles: LECTURA, grupo: 1, ruta: "/configuracion" },
+  { etiqueta: "Autorizaciones", icono: "check", roles: ESCRIBE, grupo: 2 },
 ];
 
 export type ItemMenu = Omit<Entrada, "roles">;
 
 export function menuPara(rol: Rol): ItemMenu[] {
   return MENU.filter((e) => e.roles.includes(rol)).map((e) => ({ etiqueta: e.etiqueta, icono: e.icono, grupo: e.grupo, ruta: e.ruta }));
+}
+
+// A dónde va quien pide una pantalla que no es suya: la primera de su menú.
+export function inicio(rol: Rol): string {
+  return menuPara(rol).find((i) => i.ruta)!.ruta!;
 }

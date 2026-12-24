@@ -12,6 +12,10 @@ Recibidas por medio del CTO. Anett marca casi todo como propuesta: **una propues
 | 6 | Ahorro y arqueo | Se registra y arquea por separado. Los dólares en custodia no se depositan solos. Cuenta de banco propia, sin confirmar | Confirmado, salvo la cuenta | Igual. La caja sin destino configurado no hace pase | DEC-29 (nuevo) |
 | 7 | Hojas de 2027 cobradas en diciembre | Ingreso directo de la gestión operativa 2027 desde el 28-dic | Falta validar su efecto en el cierre contable de 2026 | Igual: ingreso con fecha de venta y kardex de 2027. En los estados financieros es ingreso de **2026** | DEC-24 |
 
+## Decisión del CTO sobre la 2 y la 3 (21-dic, noche)
+
+«La volqueta también paga semana a semana, lo del único pago es para cuando no pagan y quieren Canastón, es el mismo procedimiento para todos.» Prevalece sobre las respuestas 2 y 3: se mantiene lo construido (C1 y C4). Falta el precio semanal de la volqueta (SIS-141).
+
 ## Error del plan que salió al revisar la 3
 
 C4 dice que quien quiera pagar el año junto elige todas sus semanas en un recibo. **No es así para un pago adelantado:** `semanas_cobrables` llega hasta la semana siguiente a la actual. En la semana 52 se puede pagar junto el año que termina; el que empieza, no.

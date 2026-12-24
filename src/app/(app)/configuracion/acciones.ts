@@ -6,11 +6,9 @@ import { hoyIso } from "@/lib/fechas";
 import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
 import { cuentasDeDiferencia, esTipo, lineasDeDeuda } from "@/lib/obligaciones-entrada";
 import { anioConfirmado, anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
-import { conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
+import { cajas, cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
-// Las series las fija solo ADM: lo exige la base y aquí se corta antes.
-const accionAdm = crearAccion("configuracion", "/configuracion", "ADM");
 
 export const abrirGestion = accion(async (f, rpc) => {
   const anio = anioGestion(f, "anio", (await gestiones())[0]?.anio ?? null); // v_gestiones viene del año más nuevo al más viejo
@@ -18,7 +16,13 @@ export const abrirGestion = accion(async (f, rpc) => {
   return { ok: `Gestión ${anio} abierta.` };
 });
 
-export const configurarSerie = accionAdm(async (f, rpc) => {
+export const guardarImpresionHoja = accion(async (f, rpc) => {
+  const activa = f.get("hoja") === "si";
+  await rpc("guardar_impresion_hoja", { p_activa: activa });
+  return { ok: activa ? "Guardado: la hoja de ruta se imprime." : "Guardado: la hoja de ruta ya no se imprime." };
+});
+
+export const configurarSerie = accion(async (f, rpc) => {
   const cod = codigoSerie(f, "serie");
   const ultimo = numeroInicial(f, "ultimo");
   const anio = anioConfirmado(f, "anio");
@@ -32,6 +36,19 @@ export const guardarCaja = accion(async (f, rpc) => {
     p_moneda: moneda(f, "moneda"), p_cuenta_codigo: cuenta(f, "cuenta"),
   });
   return { ok: "Caja guardada." };
+});
+
+// El tipo y la moneda de la asignación son los de la caja elegida.
+export const asignarCaja = accion(async (f, rpc) => {
+  const k = (await cajas()).find((c) => c.codigo === f.get("caja") && c.tipo !== "banco");
+  if (!k) throw new Invalida("Elige la caja.");
+  await rpc("asignar_caja", { p_usuario: uuid(f, "usuario"), p_tipo: k.tipo, p_moneda: k.moneda, p_caja: k.codigo });
+  return { ok: "Caja asignada." };
+});
+
+export const quitarCaja = accion(async (f, rpc) => {
+  await rpc("asignar_caja", { p_usuario: uuid(f, "usuario"), p_tipo: tipoCaja(f, "tipo"), p_moneda: moneda(f, "moneda"), p_caja: null });
+  return { ok: "Asignación quitada." };
 });
 
 // El código va en mayúsculas, como el de las líneas. Si ya existe, solo cambia el nombre y el inicio de vigencia no se toca (la base lo rechaza).
@@ -66,6 +83,7 @@ export const guardarCuentaBancaria = accion(async (f, rpc) => {
   await rpc("guardar_cuenta_bancaria", {
     p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true), p_banco: texto(f, "banco", "Banco", 80, true),
     p_numero: texto(f, "numero", "Número de cuenta", 40, true), p_moneda: moneda(f, "moneda"), p_cuenta_codigo: cuenta(f, "cuenta"),
+    p_uso: String(f.get("uso") ?? "") || null,
   });
   return { ok: "Cuenta bancaria guardada." };
 });
@@ -118,6 +136,10 @@ export const guardarAhorroDolares = accion(async (f, rpc) => {
   await guardarRegla(rpc, c.codigo, "entrada", "USD", [
     { lado: "debe", caja: "origen", importe: "total" },
     { lado: "haber", cuenta: cta, importe: "total", persona: true },
+  ]);
+  await guardarRegla(rpc, c.codigo, "salida", "USD", [ // la devolución
+    { lado: "debe", cuenta: cta, importe: "total", persona: true },
+    { lado: "haber", caja: "origen", importe: "total" },
   ]);
   return { ok: "Cuenta del ahorro en dólares guardada." };
 });
@@ -179,4 +201,40 @@ export const guardarDeudas = accion(async (f, rpc) => {
     cambiada = d.de;
   }
   return { ok: "Cobros y pagos de deudas configurados." };
+});
+
+// Cierre del día (BAN-01): a qué banco pasa cada caja y las cuentas del ajuste de arqueo. CON y ADM.
+export const fijarDestinosCierre = accion(async (f, rpc) => {
+  const actual = await cierreConfiguracion();
+  const salta = f.get("sabado") === "lunes";
+  if (salta !== actual.salta_domingo) await rpc("guardar_fecha_pase", { p_salta_domingo: salta });
+  for (const c of actual.cajas) {
+    const campo = `destino-${c.codigo}`;
+    if (!f.has(campo)) continue; // la caja se creó después de abrir la pantalla
+    const banco = f.get(campo) === "" ? null : codigo(f, campo, "Banco");
+    if (banco !== c.destino) await rpc("fijar_destino_cierre", { p_caja: c.codigo, p_banco: banco });
+  }
+  return { ok: "Pase a banco guardado." };
+});
+
+export const guardarCuentasArqueo = accion(async (f, rpc) => {
+  await rpc("guardar_cuentas_arqueo", { p_faltante: cuenta(f, "faltante"), p_sobrante: cuenta(f, "sobrante") });
+  return { ok: "Cuentas del ajuste guardadas." };
+});
+
+// La base avisa si un pase a banco ya hecho quedaría con otra fecha: se muestra como aviso y no como éxito limpio.
+const conAviso = (ok: string, aviso: unknown) => (typeof aviso === "string" ? { ok: `${ok} ${aviso}`, alerta: true } : { ok });
+
+// Los propuestos llegan como «AAAA-MM-DD nombre» (casillas marcadas); el suelto, como fecha y nombre. La base valida cada uno.
+export const guardarFeriados = accion(async (f, rpc) => {
+  const lista = f.has("fecha")
+    ? [{ fecha: String(f.get("fecha")), nombre: texto(f, "nombre", "Nombre", 80, true) }] // fecha() rechaza las futuras; la base valida esta
+    : f.getAll("feriado").map((v) => ({ fecha: String(v).slice(0, 10), nombre: String(v).slice(11) }));
+  if (lista.length === 0) throw new Invalida("Marca al menos un feriado.");
+  const aviso = await rpc("guardar_feriados", { p_feriados: lista });
+  return conAviso(lista.length === 1 ? "Feriado guardado." : `${lista.length} feriados guardados.`, aviso);
+});
+
+export const borrarFeriado = accion(async (f, rpc) => {
+  return conAviso("Feriado quitado.", await rpc("borrar_feriado", { p_fecha: String(f.get("fecha")) }));
 });
