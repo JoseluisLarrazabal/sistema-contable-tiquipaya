@@ -1,13 +1,14 @@
 -- REP-08 y REP-09: Libro Diario y Libro Mayor con el formato del CEO (23-dic). El Diario llega a la gestión completa por páginas de asientos enteros,
 -- con filtros por tipo, origen, fondo y texto; el Mayor se puede ver de una sola persona o vehículo. Diseño: docs/plan-28-dic.md.
 
--- Lo que se cita como documento de un asiento: el recibo o comprobante de su operación o, si no movió caja, el código de la deuda.
+-- Lo que se cita como documento de un asiento: el recibo o comprobante de su operación o, si no movió caja, el código de su deuda. La apertura junta
+-- las deudas de muchas personas en un asiento: ese no cita ninguna.
 create function app.asiento_comprobante(p_org uuid, p_asiento uuid, p_operacion uuid) returns text
 language sql stable set search_path = '' as $$
   select coalesce(
     (select app.comprobante(o.serie, o.numero, o.fecha) from app.operacion o where o.org_id = p_org and o.id = p_operacion),
-    (select d.codigo from app.obligacion_movimiento m join app.obligacion d on d.org_id = m.org_id and d.id = m.obligacion_id
-     where m.org_id = p_org and m.asiento_id = p_asiento limit 1))
+    (select min(d.codigo) from app.obligacion_movimiento m join app.obligacion d on d.org_id = m.org_id and d.id = m.obligacion_id
+     where m.org_id = p_org and m.asiento_id = p_asiento having count(*) = 1))
 $$;
 
 drop function public.libro_diario(date, date, uuid, uuid, boolean, int);
@@ -17,23 +18,28 @@ drop function app.libro_mayor_movs(uuid, uuid, date, date, uuid);
 
 -- Los asientos que cumplen los filtros. «Sin fondo»: ninguna de sus líneas tiene fondo (la caja nunca lo lleva; por eso no se mira línea por línea).
 -- p_buscar llega sin tildes y en minúsculas. La glosa ya trae concepto, semana, placa y comprobante; aparte se busca por persona, cuenta, placa escrita
--- con guion, número de asiento y recibo escrito como en el papel («HR 000001»). Personas, cuentas y vehículos se resuelven antes: 60 mil asientos en 1 s.
+-- con guion, número de asiento, código de deuda y recibo escrito como en el papel («HR 000001») o con su año («HR-2027-000001»). En la glosa se busca desde el comienzo de una palabra: «ana» no es «semana». Personas, cuentas y vehículos se resuelven antes: 60 mil asientos en 1 s.
 create function app.diario_asientos(p_org uuid, p_desde date, p_hasta date, p_cuenta uuid, p_fondo uuid, p_sin_fondo boolean, p_tipo text, p_origen text, p_buscar text)
 returns table (id uuid, fecha date, numero bigint)
 language plpgsql stable set search_path = '' as $$
 #variable_conflict use_column
 declare
   v_pat text := '%' || replace(replace(replace(p_buscar, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+  v_palabra text := case when p_buscar ~ '^[[:alnum:]]' then '\m' else '' end || regexp_replace(p_buscar, '([^[:alnum:] ])', '\\\1', 'g');
   v_placa text := app.norm_id(p_buscar);
-  v_recibo text[] := regexp_match(p_buscar, '^([a-z]+)[ -]*0*([0-9]{1,12})$');
+  v_recibo text[] := coalesce(regexp_match(p_buscar, '^([a-z]+)[ -](2[0-9]{3})[ -]([0-9]{1,12})$'), regexp_match(p_buscar, '^([a-z]+)()[ -]*([0-9]{1,12})$'));
   v_numero bigint := case when p_buscar ~ '^[0-9]{1,12}$' then p_buscar::bigint end;
   v_cuentas uuid[];
   v_personas uuid[];
   v_vehiculos uuid[];
+  v_asientos uuid[];
+  v_operaciones uuid[];
 begin
   if p_buscar is not null then
     select array_agg(c.id) into v_cuentas from app.cuenta c where c.org_id = p_org and (c.codigo = p_buscar or lower(extensions.unaccent(c.nombre)) like v_pat);
     select array_agg(x.id) into v_personas from app.persona x where x.org_id = p_org and lower(extensions.unaccent(x.nombre)) like v_pat;
+    select array_agg(m.asiento_id), array_agg(m.operacion_id) into v_asientos, v_operaciones
+    from app.obligacion d join app.obligacion_movimiento m on m.org_id = d.org_id and m.obligacion_id = d.id where d.org_id = p_org and lower(d.codigo) = p_buscar;
     if length(v_placa) >= 3 then
       select array_agg(distinct v.vehiculo_id) into v_vehiculos from app.vehiculo_placa v where v.org_id = p_org and v.placa like '%' || v_placa || '%';
     end if;
@@ -49,12 +55,13 @@ begin
         and (p_cuenta is null or x.cuenta_id = p_cuenta) and (p_fondo is null or x.centro_costo_id = p_fondo)))
     and (not p_sin_fondo or not exists (select 1 from app.asiento_linea x where x.org_id = a.org_id and x.asiento_id = a.id and x.centro_costo_id is not null))
     and (p_buscar is null
-      or a.numero = v_numero
-      or lower(extensions.unaccent(a.glosa)) like v_pat
+      or a.numero = v_numero or a.id = any (v_asientos) or a.operacion_id = any (v_operaciones)
+      or lower(extensions.unaccent(a.glosa)) ~ v_palabra
       or exists (select 1 from app.asiento_linea x where x.org_id = a.org_id and x.asiento_id = a.id
-                   and (x.cuenta_id = any (v_cuentas) or x.persona_id = any (v_personas) or lower(extensions.unaccent(x.glosa)) like v_pat))
+                   and (x.cuenta_id = any (v_cuentas) or x.persona_id = any (v_personas) or lower(extensions.unaccent(x.glosa)) ~ v_palabra))
       or exists (select 1 from app.operacion o where o.org_id = a.org_id and o.id = a.operacion_id
-                   and (o.persona_id = any (v_personas) or o.vehiculo_id = any (v_vehiculos) or lower(o.serie) = v_recibo[1] and o.numero = v_recibo[2]::bigint)));
+                   and (o.persona_id = any (v_personas) or o.vehiculo_id = any (v_vehiculos) or lower(o.serie) = v_recibo[1] and o.numero = v_recibo[3]::bigint
+                     and (v_recibo[2] = '' or extract(year from o.fecha) = v_recibo[2]::int))));
 end $$;
 
 create function public.libro_diario(p_desde date default null, p_hasta date default null, p_cuenta uuid default null, p_fondo uuid default null, p_detalle boolean default false,
@@ -144,10 +151,10 @@ end $$;
 -- Cada línea tiene a lo sumo una persona y un vehículo: los Mayores por persona, más lo que no tiene persona, suman el Mayor de la cuenta.
 create function app.mayor_lineas(p_org uuid, p_cuenta uuid, p_fondo uuid, p_persona uuid, p_vehiculo uuid)
 returns table (asiento_id uuid, numero bigint, fecha date, tipo app.tipo_asiento, glosa_asiento text, operacion_id uuid, revierte_a uuid, n int, debe numeric, haber numeric,
-  importe_me numeric, tc numeric, glosa text, fondo_id uuid, persona_id uuid, vehiculo_id uuid)
+  importe_me numeric, tc numeric, glosa text, fondo_id uuid, persona_id uuid, vehiculo_id uuid, deuda text)
 language sql stable set search_path = '' as $$
   select a.id, a.numero, a.fecha, a.tipo, a.glosa, a.operacion_id, a.revierte_a, l.n, l.debe, l.haber, l.importe_me, l.tc, l.glosa, l.centro_costo_id,
-         coalesce(l.persona_id, o.persona_id), coalesce(d.vehiculo_id, o.vehiculo_id)
+         coalesce(l.persona_id, o.persona_id), coalesce(d.vehiculo_id, o.vehiculo_id), d.codigo
   from app.asiento_linea l
   join app.asiento a on a.org_id = l.org_id and a.id = l.asiento_id
   left join app.operacion o on o.org_id = a.org_id and o.id = a.operacion_id
@@ -170,6 +177,9 @@ declare
   v_debe numeric;
   v_haber numeric;
   v_cab jsonb;
+  v_movs jsonb;
+  v_personas uuid[];
+  v_vehiculos uuid[];
 begin
   perform app.exigir_rol('ADM', 'CON', 'VEN', 'FIS');
   if p_cuenta is null then
@@ -194,12 +204,19 @@ begin
   end if;
   select p.codigo into v_plan from app.plan_cuentas p where p.org_id = v_org and p.id = v_c.plan_id;
   v_sg := case v_c.naturaleza when 'deudora' then 1 else -1 end;
-  select coalesce(sum(m.debe - m.haber) filter (where m.fecha < v_p[1]), 0), coalesce(sum(m.debe) filter (where m.fecha >= v_p[1]), 0), coalesce(sum(m.haber) filter (where m.fecha >= v_p[1]), 0)
-    into v_ant, v_debe, v_haber
-  from app.mayor_lineas(v_org, p_cuenta, p_fondo, p_persona, p_vehiculo) m where m.fecha <= v_p[2];
-  select count(*) into v_n from (
-    select 1 from app.mayor_lineas(v_org, p_cuenta, p_fondo, p_persona, p_vehiculo) m where m.fecha between v_p[1] and v_p[2]
-    group by m.asiento_id, m.debe > 0, m.persona_id, m.vehiculo_id, m.tc, m.glosa) x;
+  -- Una sola lectura de la cuenta, agrupada por persona, vehículo y fondo, para los saldos y para saber a quién se puede acotar.
+  select coalesce(sum(m.ant) filter (where x.va), 0), coalesce(sum(m.debe) filter (where x.va), 0), coalesce(sum(m.haber) filter (where x.va), 0),
+         array_agg(distinct m.persona_id), array_agg(distinct m.vehiculo_id)
+    into v_ant, v_debe, v_haber, v_personas, v_vehiculos
+  from (select l.persona_id, l.vehiculo_id, l.fondo_id, sum(l.debe - l.haber) filter (where l.fecha < v_p[1]) as ant,
+               sum(l.debe) filter (where l.fecha >= v_p[1]) as debe, sum(l.haber) filter (where l.fecha >= v_p[1]) as haber
+        from app.mayor_lineas(v_org, p_cuenta, null, null, null) l where l.fecha <= v_p[2] group by 1, 2, 3) m
+  cross join lateral (select (p_fondo is null or m.fondo_id = p_fondo) and (p_persona is null or m.persona_id = p_persona) and (p_vehiculo is null or m.vehiculo_id = p_vehiculo) as va) x;
+  if p_tope is not null then
+    select count(*) into v_n from (
+      select 1 from app.mayor_lineas(v_org, p_cuenta, p_fondo, p_persona, p_vehiculo) m where m.fecha between v_p[1] and v_p[2]
+      group by m.asiento_id, m.debe > 0, m.persona_id, m.vehiculo_id, m.tc, m.glosa) x;
+  end if;
 
   v_cab := jsonb_strip_nulls(jsonb_build_object(
     'desde', v_p[1], 'hasta', v_p[2],
@@ -208,11 +225,10 @@ begin
     'persona', (select jsonb_build_object('id', p.id, 'nombre', p.nombre) from app.persona p where p.org_id = v_org and p.id = p_persona),
     'vehiculo', (select jsonb_build_object('id', v.vehiculo_id, 'placa', v.placa) from app.vehiculo_placa v where v.org_id = v_org and v.vehiculo_id = p_vehiculo order by v.vigente_desde desc limit 1),
     -- A quién se puede acotar: solo las personas y los vehículos que esta cuenta tiene hasta el fin del periodo.
-    'personas', (select jsonb_agg(jsonb_build_object('id', p.id, 'nombre', p.nombre) order by p.nombre, p.id) from app.persona p
-                 where p.org_id = v_org and p.id in (select m.persona_id from app.mayor_lineas(v_org, p_cuenta, null, null, null) m where m.fecha <= v_p[2])),
+    'personas', (select jsonb_agg(jsonb_build_object('id', p.id, 'nombre', p.nombre) order by p.nombre, p.id) from app.persona p where p.org_id = v_org and p.id = any (v_personas)),
     'vehiculos', (select jsonb_agg(jsonb_build_object('id', x.vehiculo_id, 'placa', x.placa) order by x.placa) from (
                     select distinct on (v.vehiculo_id) v.vehiculo_id, v.placa from app.vehiculo_placa v
-                    where v.org_id = v_org and v.vehiculo_id in (select m.vehiculo_id from app.mayor_lineas(v_org, p_cuenta, null, null, null) m where m.fecha <= v_p[2])
+                    where v.org_id = v_org and v.vehiculo_id = any (v_vehiculos)
                     order by v.vehiculo_id, v.vigente_desde desc) x),
     'saldo_anterior', v_ant * v_sg,
     'total', jsonb_build_object('movimientos', v_n, 'debe', v_debe, 'haber', v_haber),
@@ -221,17 +237,18 @@ begin
   if v_n > p_tope then
     return v_cab || jsonb_build_object('excede', true, 'filas', v_n, 'movimientos', '[]'::jsonb);
   end if;
-  return v_cab || jsonb_build_object('movimientos', (
+  v_movs := (
     with g as (
       select m.asiento_id, m.numero, m.fecha, m.tipo, m.glosa_asiento, m.operacion_id, m.revierte_a, m.persona_id, m.tc, m.glosa, min(m.n) as n, sum(m.debe) as debe, sum(m.haber) as haber,
-             sum(m.importe_me) as importe_me, min(m.fondo_id::text)::uuid as fid, count(distinct m.fondo_id) as nf, bool_or(m.fondo_id is null) as sin_f
+             sum(m.importe_me) as importe_me, min(m.fondo_id::text)::uuid as fid, count(distinct m.fondo_id) as nf, bool_or(m.fondo_id is null) as sin_f,
+             case when min(m.deuda) = max(m.deuda) then min(m.deuda) end as deuda
       from app.mayor_lineas(v_org, p_cuenta, p_fondo, p_persona, p_vehiculo) m
       where m.fecha between v_p[1] and v_p[2]
       group by m.asiento_id, m.numero, m.fecha, m.tipo, m.glosa_asiento, m.operacion_id, m.revierte_a, m.debe > 0, m.persona_id, m.vehiculo_id, m.tc, m.glosa),
     m as (select g.*, (v_ant + sum(g.debe - g.haber) over (order by g.fecha, g.numero, g.n rows unbounded preceding)) * v_sg as saldo from g)
     select coalesce(jsonb_agg(jsonb_build_object(
       'fecha', m.fecha, 'numero', m.numero, 'asiento_id', m.asiento_id, 'tipo', m.tipo, 'glosa', m.glosa_asiento, 'glosa_linea', m.glosa,
-      'comprobante', app.asiento_comprobante(v_org, m.asiento_id, m.operacion_id),
+      'comprobante', coalesce(app.comprobante(o.serie, o.numero, o.fecha), m.deuda, ob.codigo),
       'revierte', case when extract(year from r.fecha) <> extract(year from m.fecha) then to_jsonb(r.numero || ' de ' || extract(year from r.fecha)) else to_jsonb(r.numero) end,
       'revertido_por', case when extract(year from rv.fecha) <> extract(year from m.fecha) then to_jsonb(rv.numero || ' de ' || extract(year from rv.fecha)) else to_jsonb(rv.numero) end,
       'fondo', app.libro_fondo_texto(f.codigo, m.nf, m.sin_f), 'fondo_nombre', case when m.nf = 1 and not m.sin_f then f.nombre end, 'persona', pe.nombre,
@@ -240,7 +257,11 @@ begin
     left join app.centro_costo f on f.org_id = v_org and f.id = m.fid
     left join app.persona pe on pe.org_id = v_org and pe.id = m.persona_id
     left join app.asiento r on r.org_id = v_org and r.id = m.revierte_a
-    left join app.asiento rv on rv.org_id = v_org and rv.revierte_a = m.asiento_id));
+    left join app.asiento rv on rv.org_id = v_org and rv.revierte_a = m.asiento_id
+    left join app.operacion o on o.org_id = v_org and o.id = m.operacion_id
+    left join (select x.asiento_id, min(d.codigo) as codigo from app.obligacion_movimiento x join app.obligacion d on d.org_id = x.org_id and d.id = x.obligacion_id
+               where x.org_id = v_org and x.asiento_id is not null group by x.asiento_id having count(*) = 1) ob on ob.asiento_id = m.asiento_id);
+  return jsonb_set(v_cab, '{total,movimientos}', to_jsonb(coalesce(v_n, jsonb_array_length(v_movs)))) || jsonb_build_object('movimientos', v_movs);
 end $$;
 
 -- Ficha de un asiento: de dónde sale, quién y cuándo lo registró, y sus líneas. La fecha contable y la hora real de registro pueden ser de días distintos.
@@ -256,6 +277,7 @@ begin
     'registrado', to_char(a.created_at at time zone g.zona_horaria, 'DD/MM/YYYY HH24:MI'),
     'usuario', (select u.email::text from auth.users u where u.id = coalesce(o.creado_por, a.creado_por)),
     'origen', case
+      when a.revierte_a is not null then 'Anulación'
       when am.asiento_id is not null then 'Asiento manual de Contabilidad'
       when o.origen = 'arqueo_ajuste' then 'Ajuste de arqueo de caja'
       when o.origen = 'cierre_pase' then 'Pase de caja a banco'
@@ -266,7 +288,12 @@ begin
       when exists (select 1 from app.activo_fijo x where x.org_id = v_org and x.asiento_id = a.id) then 'Activos fijos'
       when exists (select 1 from app.inventario_movimiento x where x.org_id = v_org and x.asiento_id = a.id) then 'Inventario'
       else 'Contabilidad' end,
-    'caja', k.nombre, 'caja_destino', kd.nombre, 'respaldo', coalesce(am.respaldo, o.numero_externo), 'motivo', o.motivo, 'contingencia', nullif(o.contingencia, false),
+    'caja', k.nombre, 'caja_destino', kd.nombre, 
+    -- La carta de una devolución anticipada puede decir la enfermedad: se lee en su comprobante, no en el libro.
+    'respaldo', coalesce(am.respaldo, case when od.respaldo not like 'Carta: %' then od.respaldo end, o.numero_externo,
+      (select min(d.respaldo) from app.obligacion_movimiento x join app.obligacion d on d.org_id = x.org_id and d.id = x.obligacion_id
+       where x.org_id = v_org and x.asiento_id = a.id having count(*) = 1)),
+    'motivo', o.motivo, 'contingencia', nullif(o.contingencia, false),
     'persona', pe.nombre,
     'placa', (select vp.placa from app.vehiculo_placa vp where vp.org_id = v_org and vp.vehiculo_id = o.vehiculo_id and vp.vigente_desde <= o.fecha
               and (vp.vigente_hasta is null or vp.vigente_hasta >= o.fecha) order by vp.vigente_desde desc limit 1),
@@ -282,6 +309,7 @@ begin
   into v
   from app.asiento a join app.org g on g.id = a.org_id
   left join app.operacion o on o.org_id = a.org_id and o.id = a.operacion_id
+  left join app.operacion_detalle od on od.org_id = a.org_id and od.operacion_id = a.operacion_id
   left join app.asiento_manual am on am.org_id = a.org_id and am.asiento_id = a.id
   left join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
   left join app.caja kd on kd.org_id = o.org_id and kd.id = o.caja_destino_id

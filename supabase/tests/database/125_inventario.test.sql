@@ -1,5 +1,5 @@
 begin;
-select plan(155);
+select plan(156);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -493,6 +493,9 @@ select throws_like($$select public.comprar_articulos('p3', '{"forma":"contado","
 select throws_like($$select public.cargar_existencia_inicial('p4', '{"articulo":"NUEVO","cantidad":1,"valor":1,"cuenta":"31"}')$$, '%periodo%', 'ni se carga existencia');
 reset role;
 select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 al final');
+
+select matches((select glosa from app.asiento where operacion_id = (select operacion_id from app.inventario_movimiento where clase = 'compra' and operacion_id is not null order by created_at limit 1)),
+  'respaldo F-1\.$', 'la compra al contado cita su factura');
 
 select * from finish();
 rollback;

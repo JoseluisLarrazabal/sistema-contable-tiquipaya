@@ -1,5 +1,5 @@
 begin;
-select plan(184);
+select plan(185);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -453,6 +453,8 @@ select is((select count(*)::int from app.asiento a join app.operacion o on o.id 
     and not (a.glosa like 'Por concepto de %' || regexp_replace(d.glosa, '\s+', ' ', 'g') || ', %' and a.glosa like '%, según comprobante ' || app.comprobante(o.serie, o.numero, o.fecha) || ', respaldo ' || btrim(d.respaldo, ' .') || '.')), 0,
   'todo egreso lleva en su asiento lo que escribió la contadora, su comprobante y su respaldo');
 select ok((select count(*) from app.asiento where glosa like '%: Pago de prueba, según comprobante EG-%, respaldo Factura 123.') > 0, '... y hay egresos que lo prueban');
+select pg_temp.con();
+select is((select public.asiento_ficha(a.id) ->> 'respaldo' from app.asiento a where a.glosa like '%: Pago de prueba, según comprobante EG-%, respaldo Factura 123.' limit 1), 'Factura 123', 'la ficha del asiento dice el respaldo');
 
 select * from finish();
 rollback;

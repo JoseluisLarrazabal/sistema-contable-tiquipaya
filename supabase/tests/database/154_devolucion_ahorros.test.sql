@@ -1,5 +1,5 @@
 begin;
-select plan(80);
+select plan(82);
 
 -- AHO-03: devolución de ahorros. El «hoy» se fija: miércoles 16-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -241,7 +241,10 @@ select matches((select glosa from app.asiento where operacion_id = pg_temp.v('d-
   'la devolución dice la campaña y el comunicado, sin el nombre del socio');
 
 select is((select count(*)::int from app.asiento where glosa ~* 'salud'), 0, 'el motivo de salud no queda en el libro');
-select ok((select count(*) from app.asiento where glosa ~ 'devolución anticipada de ahorros, según comprobante AH-2027-[0-9]{6}, respaldo Carta') > 0, 'la anticipada cita la carta');
+select ok((select count(*) from app.asiento where glosa ~ 'devolución anticipada de ahorros, según comprobante AH-2027-[0-9]{6}\.$') > 0, 'la anticipada cita el comprobante');
+select is((select count(*)::int from app.asiento where glosa ~* 'carta'), 0, 'y no la carta, que puede decir la enfermedad');
+select pg_temp.como('CON');
+select is((select public.asiento_ficha(a.id) ->> 'respaldo' from app.asiento a where a.operacion_id = pg_temp.v('a1')), null, 'tampoco la ficha del asiento');
 
 select * from finish();
 rollback;

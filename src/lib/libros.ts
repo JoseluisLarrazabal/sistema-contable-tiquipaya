@@ -16,6 +16,8 @@ export const ASIENTOS_POR_PAGINA = 100;
 // Tope de renglones que la pantalla pinta de una vez: el Mayor (p_tope) y el Diario completo que se prepara para imprimir. Medido en local, de punta a punta
 // en el navegador: 4 mil filas 2,7 s, 12 mil 7,3 s, 50 mil 33 s. Pasado el tope se manda a acortar el periodo o al Excel, que baja todo sin tope.
 export const MAX_FILAS_PANTALLA = 15000;
+// Tope del Diario en Excel: 20 mil asientos ocupan 0,8 GB de memoria al armar el libro (60 mil, 1,9 GB): más que un trimestre lleno. Pasado eso se baja por partes.
+export const MAX_ASIENTOS_EXCEL = 20_000;
 export const CLAVES_LIBRO = Object.keys(LIBROS) as ClaveLibro[];
 export const esLibro = (v: string | undefined): v is ClaveLibro => v !== undefined && Object.hasOwn(LIBROS, v);
 
@@ -164,8 +166,10 @@ export function periodosGestion(anio: number, hoy: string): OpcionPeriodo[] {
     .filter((o) => o.desde <= hoy);
 }
 // Qué opción es el periodo que se ve. El mes gana si coinciden (en enero, el mes, el trimestre y la gestión son las mismas fechas).
+// Con una fecha a medio escribir, el año es el de hoy.
+export const anioDe = (fecha: string, hoy: string) => Number((/^[12]\d{3}-/.test(fecha) ? fecha : hoy).slice(0, 4));
 export const clavePeriodo = (desde: string, hasta: string, hoy: string) =>
-  periodosGestion(Number(desde.slice(0, 4)), hoy).findLast((o) => o.desde === desde && o.hasta === hasta)?.clave ?? "fechas";
+  periodosGestion(anioDe(desde, hoy), hoy).findLast((o) => o.desde === desde && o.hasta === hasta)?.clave ?? "fechas";
 export const textoGestion = (desde: string, hasta: string) => {
   const [a, b] = [desde.slice(0, 4), hasta.slice(0, 4)];
   return a === b ? `Gestión contable ${a}` : `Gestiones contables ${a} y ${b}`;

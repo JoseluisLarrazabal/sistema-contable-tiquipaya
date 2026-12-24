@@ -1,7 +1,7 @@
 -- Deuda de hojas reconocida y autorización para seguir comprando (KAR-08, docs/plan-deuda-hojas.md).
 -- Gestión 2026: del 29-dic-2025 al 27-dic-2026. Hoy es el 1-jun-2027 (semana 23 de 2027).
 begin;
-select plan(115);
+select plan(116);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -425,6 +425,10 @@ select matches(pg_temp.err($$select public.autorizar_compra_hojas(pg_temp.v('v6'
 select matches(pg_temp.err($$select public.retirar_autorizacion_hojas(pg_temp.v('v5'), 'motivo largo')$$), '^P000[12]: .*(no encontrado|no tiene una autorización)',
   'no retira autorizaciones ajenas');
 select is((select count(*)::int from app.autorizacion_hojas where anulado_at is null), (select antes from otra), 'y no cambió ninguna');
+
+reset role;
+select is((select count(*) filter (where a.glosa ~ 'semana') || ' de ' || (count(*) > 0) from app.asiento a join app.kardex_cobro c on c.operacion_id = a.operacion_id
+           where c.tipo = 'frecuencia_anual'), '0 de true', 'el pago anual no se escribe como una semana');
 
 select * from finish();
 rollback;

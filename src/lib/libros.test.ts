@@ -74,6 +74,7 @@ test("gestión y periodo: gestión completa, trimestres y meses; lo que no lleg�
   assert.equal(clavePeriodo("2026-12-01", HOY, HOY), "m12");
   assert.equal(clavePeriodo("2026-12-02", HOY, HOY), "fechas");
   assert.equal(clavePeriodo("2025-07-01", "2026-06-30", HOY), "fechas");
+  for (const mala of ["hola", "", "0002-01-01"]) assert.equal(clavePeriodo(mala, HOY, HOY), "fechas", mala); // no lanza y sigue ofreciendo la gestión de hoy
   assert.equal(textoGestion("2026-01-01", HOY), "Gestión contable 2026");
   assert.equal(textoGestion("2026-07-01", "2027-06-30"), "Gestiones contables 2026 y 2027");
 });

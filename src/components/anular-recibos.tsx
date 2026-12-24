@@ -133,7 +133,8 @@ function Contenido({ destino, alCerrar, alHecho, ocupadoRef }: { destino: Destin
       <div className="field">
         <label htmlFor={idMotivo}>Motivo de la anulación</label>
         <textarea id={idMotivo} ref={motivoRef} className="input anu-motivo" rows={2} maxLength={300} autoComplete="off" value={motivo} onChange={(e) => setMotivo(e.target.value)}
-          placeholder="Ej.: se cobró la semana equivocada" disabled={pendiente} />
+          placeholder="Ej.: se cobró la semana equivocada" disabled={pendiente} aria-describedby={`${idMotivo}-h`} />
+        <span id={`${idMotivo}-h`} className="hint">Queda escrito en el Libro Diario y no se borra: no pongas datos de salud ni familiares.</span>
       </div>
       <p role="alert" className="err" tabIndex={-1}>{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
       <div className="dlg-botones">

@@ -1,5 +1,5 @@
 begin;
-select plan(58);
+select plan(64);
 
 -- REP-08 y REP-09: el ejemplo de la especificación del CEO (04/01/2027: hoja 90, cuota sindical 60 y garantía 1.000), los filtros del Diario y el Mayor
 -- por persona y por vehículo.
@@ -115,7 +115,7 @@ select is((select pg_temp.nums(r) || ' ' || jsonb_array_length(r #> '{asientos,0
   'por Pro-Canastón sale el asiento completo de la hoja; el importe del fondo va aparte');
 select is(pg_temp.nums(pg_temp.d(jsonb_build_object('buscar', q))), r, 'buscar «' || q || '»') from (values
   ('1234-abc', '1'), ('1234ABC', '1'), ('5678', '2'), ('PEÑA', '1'), ('pena', '1'), ('luis rojas', '2,3'), ('HR-2027-000001', '1'), ('hr 000001', '1'), ('in-000002', '3'), ('garantías', '3'),
-  ('redondeo', '4'), ('4110101', '1'), ('000004', '4'), ('semana 2', '1'), ('%', ''), ('_', ''), ('nada de esto', '')) x (q, r);
+  ('redondeo', '4'), ('4110101', '1'), ('000004', '4'), ('semana 2', '1'), ('mana', ''), ('(', ''), ('sindical', '2,4'), ('%', ''), ('_', ''), ('nada de esto', '')) x (q, r);
 select is(pg_temp.nums(pg_temp.d('{"buscar": "   "}')), '1,2,3,4', 'solo espacios: sin filtro');
 select is(pg_temp.err($$select pg_temp.d('{"tipo": "raro"}')$$), 'P0001', 'un tipo desconocido se rechaza');
 select is(pg_temp.err($$select pg_temp.d('{"origen": "raro"}')$$), 'P0001', 'un origen desconocido también');
@@ -124,7 +124,7 @@ select is(pg_temp.err(format($$select pg_temp.d('{"buscar": "%s"}')$$, repeat('a
 
 -- ============================================================ Mayor por persona y por vehículo
 create function pg_temp.m(p_cuenta text, p_persona text default null, p_veh text default null) returns jsonb language sql as $$
-  select public.libro_mayor(pg_temp.cta(p_cuenta), '2027-01-04', '2027-01-04', p_persona => pg_temp.v(p_persona), p_vehiculo => pg_temp.v(p_veh)) $$;
+  select public.libro_mayor(pg_temp.cta(p_cuenta), '2027-01-04', '2027-01-04', p_tope => 1000, p_persona => pg_temp.v(p_persona), p_vehiculo => pg_temp.v(p_veh)) $$;
 select is((select concat_ws('|', r #>> '{total,movimientos}', r #>> '{total,debe}', r ->> 'saldo_final') from pg_temp.m('1110109') r), '3|1150.00|1150.00', 'el Mayor de la caja: tres movimientos');
 select is(pg_temp.m('1110109', 'ana') ->> 'saldo_final', '90.00', 'de Ana, la hoja');
 select is(pg_temp.m('1110109', 'luis') ->> 'saldo_final', '1060.00', 'de Luis, la cuota y la garantía');
@@ -144,6 +144,15 @@ select is((select r #>> '{conceptos,0,semana}' || '/' || (r #>> '{conceptos,0,ge
 select is((select concat_ws('|', r ->> 'origen', r ->> 'respaldo', r ->> 'usuario') from fi where n = 4), 'Asiento manual de Contabilidad|Acta 1|con-a@test.local', 'del manual, su respaldo y quién lo registró');
 select is((select count(*)::int from fi where jsonb_array_length(r -> 'lineas') <> (select count(*) from app.asiento_linea l where l.asiento_id = (r ->> 'id')::uuid)), 0, 'con todas sus líneas');
 select matches((select r ->> 'registrado' from fi where n = 1), '^[0-9]{2}/[0-9]{2}/[0-9]{4} [0-9]{2}:[0-9]{2}$', 'y la fecha y hora reales de registro');
+
+select pg_temp.como('a');
+select public.anular_recibos(array[(select o.id from app.operacion o where o.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and o.serie = 'IN' and o.numero = 2)], 'Se cobró dos veces');
+select pg_temp.flush();
+select pg_temp.como('c');
+select is((select public.asiento_ficha(a.id) ->> 'origen' from app.asiento a where a.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and a.revierte_a is not null), 'Anulación', 'la ficha de una anulación dice que lo es');
+
+select is(pg_temp.nums(pg_temp.d('{"buscar": "IN-2027-000003"}')), '5', 'la anulación se encuentra por su propio comprobante con año');
+select is(pg_temp.nums(pg_temp.d('{"buscar": "HR-2026-000001"}')), '', 'el de otro año, no');
 
 -- ============================================================ acceso
 select pg_temp.como('f');

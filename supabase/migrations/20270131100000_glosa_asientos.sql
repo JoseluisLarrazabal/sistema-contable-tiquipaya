@@ -57,6 +57,8 @@ begin
 
   select btrim(regexp_replace(d.glosa, '\s+', ' ', 'g'), ' .'), btrim(d.respaldo, ' .') into v_det, v_resp
   from app.operacion_detalle d where d.org_id = v_org and d.operacion_id = p_o.id;
+  -- La compra de artículos guarda su factura en el número externo; en contingencia ese número es el del talonario.
+  v_resp := coalesce(v_resp, case when not p_o.contingencia then p_o.numero_externo end);
 
   -- Un traspaso dice de dónde a dónde; una deuda, su código: el concepto genérico no agrega nada.
   if p_o.caja_destino_id is not null then
@@ -76,6 +78,7 @@ begin
   if p_o.sentido = 'salida' and exists (select 1 from app.operacion_linea l join app.concepto k on k.org_id = l.org_id and k.id = l.concepto_id
                                         where l.org_id = v_org and l.operacion_id = p_o.id and k.uso = 'ahorro') then
     v_que := coalesce(split_part(v_det, ' por ', 1), v_que);
+    v_resp := case when v_resp not like 'Carta: %' then v_resp end; -- la carta la escribe una persona y puede decir la enfermedad
   elsif starts_with(lower(v_det), lower(v_que)) then
     v_que := v_det;
   elsif v_det <> '' and strpos(lower(v_que), lower(v_det)) = 0 then
@@ -90,7 +93,7 @@ begin
     union all
     select c.gestion, c.semana, c.cantidad from app.kardex_cobro c where c.org_id = v_org and c.operacion_id = p_o.id),
   g as (select s.gestion, array_agg(s.semana) filter (where s.semana is not null) as semanas,
-               (select sum(c.cantidad) from app.kardex_cobro c where c.org_id = v_org and c.operacion_id = p_o.id and c.gestion = s.gestion and c.semana is null) as faltantes
+               (select sum(c.cantidad) from app.kardex_cobro c where c.org_id = v_org and c.operacion_id = p_o.id and c.gestion = s.gestion and c.semana is null and c.tipo <> 'frecuencia_anual') as faltantes
         from s group by s.gestion)
   select string_agg(coalesce(app.semanas_texto(g.semanas) || ', ', case when g.faltantes = 1 then '1 semana, ' else g.faltantes || ' semanas, ' end, '')
                     || 'gestión ' || g.gestion, '; ' order by g.gestion) into v_cuando

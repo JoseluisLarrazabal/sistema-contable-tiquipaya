@@ -1,5 +1,5 @@
 begin;
-select plan(213);
+select plan(215);
 
 -- CTB-03: saldos de apertura (docs/plan-apertura.md). Todo ficticio. Las fechas salen de app.hoy().
 
@@ -279,6 +279,11 @@ select is(array[pg_temp.mayor('31'), pg_temp.mayor('22'), pg_temp.mayor('13')], 
 select is((select saldo from public.ahorro_de_persona((select v from ids where k = 'juan'))), 300::numeric, 'el ahorro del socio');
 select is((select string_agg(codigo || ' ' || importe || ' ' || moneda, ', ' order by codigo) from app.obligacion),
   'CXC-001 200.00 BOB, CXC-002 50.00 USD, CXP-001 150.00 BOB', 'una deuda por fila');
+select is((select count(*) || ' ' || count(x ->> 'comprobante') from jsonb_array_elements(public.libro_diario(p_desde => pg_temp.hoy() - 300, p_hasta => pg_temp.hoy(), p_buscar => 'cxc-002') -> 'asientos') x), '1 0',
+  'el Diario encuentra la apertura por el código de una deuda y no le pone el código de ninguna');
+select is((select string_agg(m ->> 'comprobante', ',') from app.obligacion d join app.cuenta c on c.org_id = d.org_id and c.codigo = d.cuenta_codigo
+  cross join lateral jsonb_array_elements(public.libro_mayor(c.id, pg_temp.hoy() - 300, pg_temp.hoy(), p_persona => d.persona_id) -> 'movimientos') m where d.codigo = 'CXC-002'), 'CXC-002',
+  'en el Mayor de una persona sale el código de su deuda, no el de otra');
 select is((select count(*)::int from app.asiento where tipo = 'apertura'), 1, 'un solo asiento de apertura para cuentas y deudas');
 select is((select count(*)::int from app.operacion where serie = 'AP' and origen = 'apertura'), 4, 'una operación por caja y ahorro');
 select is((select coalesce(sum(ultimo), 0)::int from app.serie where codigo in ('HR', 'AH', 'EG', 'RC', 'CB')), 0, 'no gasta números de recibo');

@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { clavePeriodo, periodosGestion } from "@/lib/libros";
+import { anioDe, clavePeriodo, periodosGestion } from "@/lib/libros";
 
 // Gestión y periodo rellenan Desde y Hasta; escribir las fechas a mano también vale. Al servidor solo van las dos fechas.
 export function PeriodoLibro({ desde: d0, hasta: h0, hoy, anios }: { desde: string; hasta: string; hoy: string; anios: number[] }) {
   const [{ desde, hasta }, setPeriodo] = useState({ desde: d0, hasta: h0 });
   const clave = clavePeriodo(desde, hasta, hoy);
-  const anio = Number(desde.slice(0, 4));
+  const anio = anioDe(desde, hoy);
   const elegir = (a: number, k: string) => {
     const lista = periodosGestion(a, hoy);
     const o = lista.find((x) => x.clave === k) ?? lista[0];

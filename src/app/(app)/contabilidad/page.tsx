@@ -6,7 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
-import { atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
+import { atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
@@ -48,7 +48,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const supabase = await crearCliente();
 
   if (libro === "mayor" && typeof sp.codigo === "string" && !e.cuenta) {
-    const cuenta = (await leerOpciones(supabase))?.planes.toSorted((x, y) => y.vigente_desde.localeCompare(x.vigente_desde)).flatMap((x) => x.cuentas).find((x) => x.codigo === sp.codigo);
+    const cuenta = (await leerOpciones(supabase))?.planes.filter((x) => x.vigente_desde <= hoy).toSorted((x, y) => y.vigente_desde.localeCompare(x.vigente_desde)).flatMap((x) => x.cuentas).find((x) => x.codigo === sp.codigo);
     if (cuenta) redirect(rutaLibro("mayor", { cuenta: cuenta.id, persona: e.persona, desde: `${hoy.slice(0, 4)}-01-01`, hasta: hoy }));
   }
 
@@ -83,10 +83,12 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
     : null;
   const excel = p.ok ? rutaExcel(libro, { ...vista, desde: p.desde, hasta: p.hasta }) : null;
   const mayor = lectura?.ok && lectura.libro === "mayor" ? lectura.datos : null;
+  const noExiste = lectura?.ok === false && lectura.codigo === "P0002";
   const grande = mayor?.excede === true;
   const diario = lectura?.ok && lectura.libro === "diario" ? lectura.datos : null;
   const paginas = diario?.paginas ?? 1;
   const cabeEntero = (diario?.total.lineas ?? 0) <= MAX_FILAS_PANTALLA;
+  const cabeExcel = (diario?.total.asientos ?? 0) <= MAX_ASIENTOS_EXCEL;
   const irA = (pagina: number) => rutaLibro("diario", { ...filtros, pagina });
   const avanzados = [cuenta, fondo ?? sinFondo, tipo, origen, agrupar, ocultar].filter(Boolean).length;
   const desdePlan = opciones?.planes.map((x) => Number(x.vigente_desde.slice(0, 4))) ?? [];
@@ -94,7 +96,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const primero = Math.max(2000, Math.min(anioHoy, ...desdePlan));
   const anios = Array.from({ length: anioHoy - primero + 1 }, (_, i) => anioHoy - i);
   const errores = [...(!p.ok ? [p.mensaje] : []), ...e.errores, ...(error ? [error] : []), ...(opciones === null ? ["No se pudo cargar la lista de cuentas y fondos. Recarga la página."] : []),
-    ...(e.todo && !cabeEntero ? ["Este periodo es muy largo para imprimirlo de una vez. Elige uno más corto o descarga el Excel."] : [])];
+    ...(e.todo && !cabeEntero ? ["Este periodo es muy largo para imprimirlo de una vez: elige un trimestre o un mes."] : [])];
 
   return (
     <section className="view rep" aria-labelledby="titulo">
@@ -150,6 +152,9 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
               </select>
             </div>
           )}
+          {/* Si la lectura falló no hay listas: se conserva a quién se estaba mirando, o al corregir la fecha saldría la cuenta entera. */}
+          {libro === "mayor" && !mayor && !noExiste && persona && <input type="hidden" name="persona" value={persona} />}
+          {libro === "mayor" && !mayor && !noExiste && vehiculo && <input type="hidden" name="vehiculo" value={vehiculo} />}
           {libro === "sumas" && (
             <div className="field"><label htmlFor="lib-nivel">Hasta el nivel</label>
               <select id="lib-nivel" name="nivel" className="input" defaultValue={String(nivel)}>
@@ -205,9 +210,9 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
         {cab && lectura?.ok && (
           <div className="rep-acciones">
             {!grande && (paginas === 1 ? <BotonImprimir /> : cabeEntero && <Link className="btn" href={rutaLibro("diario", { ...filtros, todo: true })} prefetch={false}><Icono nombre="printer" />Preparar para imprimir</Link>)}
-            <a className="btn" href={excel!} download><Icono nombre="download" />Descargar Excel</a>
+            {cabeExcel && <a className="btn" href={excel!} download><Icono nombre="download" />Descargar Excel</a>}
             {e.todo && paginas === 1 && <Link className="btn" href={rutaLibro("diario", filtros)}>Volver a ver por páginas</Link>}
-            {paginas > 1 && !cabeEntero && <span className="hint">Para imprimir, elige un periodo más corto: este no cabe en un solo PDF.</span>}
+            {paginas > 1 && !cabeEntero && <span className="hint">{cabeExcel ? "Para imprimir, elige un periodo más corto: este no cabe en un solo PDF." : "Para imprimir o descargar el Excel, elige un trimestre o un mes: este periodo no cabe en un solo archivo."}</span>}
           </div>
         )}
         </div>

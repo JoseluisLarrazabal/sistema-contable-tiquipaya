@@ -4,14 +4,12 @@ import writeExcelFile from "write-excel-file/node";
 import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
-import { leerEntrada, mensajeLibro } from "@/lib/libros";
+import { leerEntrada, MAX_ASIENTOS_EXCEL, mensajeLibro } from "@/lib/libros";
 import { hojaDatosDiario, hojaDiario, hojaMayor, hojaSumas } from "@/lib/libros-excel";
 import { hoyIso } from "@/lib/fechas";
 import { leerDiarioEntero, leerLibro } from "../datos";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-// 20 mil asientos ocupan 0,8 GB de memoria al armar el libro (60 mil, 1,9 GB): más que un trimestre lleno. Pasado eso se baja por partes.
-const MAX_ASIENTOS = 20_000;
 const sinCache = { "Cache-Control": "no-store" };
 const texto = (mensaje: string, status: number) => new Response(mensaje, { status, headers: { "Content-Type": "text/plain; charset=utf-8", ...sinCache } });
 
@@ -30,8 +28,8 @@ export async function GET(request: NextRequest) {
   const supabase = await crearCliente();
   // Los fondos van siempre detallados en el Excel: agruparlos es solo una forma de ver la pantalla.
   const pedido = { ...e, desde, hasta, pagina: undefined, agrupar: false };
-  const lectura = e.libro === "diario" ? await leerDiarioEntero(supabase, pedido, MAX_ASIENTOS) : await leerLibro(supabase, pedido);
-  if (lectura === "grande") return texto(`Este periodo pasa de ${MAX_ASIENTOS.toLocaleString("es-BO")} asientos. Descárgalo por trimestre o por mes.`, 413);
+  const lectura = e.libro === "diario" ? await leerDiarioEntero(supabase, pedido, MAX_ASIENTOS_EXCEL) : await leerLibro(supabase, pedido);
+  if (lectura === "grande") return texto(`Este periodo pasa de ${MAX_ASIENTOS_EXCEL.toLocaleString("es-BO")} asientos. Descárgalo por trimestre o por mes.`, 413);
   if (lectura === null) return texto("Se registraron asientos mientras se preparaba el archivo. Descárgalo de nuevo.", 409);
   if (!lectura.ok) {
     if (lectura.codigo === "42501") return texto("Tu rol no tiene acceso a los libros.", 403);
