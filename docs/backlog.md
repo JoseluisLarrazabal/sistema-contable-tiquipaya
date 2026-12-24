@@ -229,7 +229,7 @@ _Total: 16 historias, 44 puntos._
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
 | CTB-12 | Glosa completa en los asientos automáticos | M | Contabilidad | DEV | 1 | — | CTB-02 | Concepto, semana, gestión, placa y comprobante con año; un egreso lleva lo que escribió la contadora |
-| REP-08 | Libro Diario con el formato del CEO, hasta la gestión completa (incluye REP-07) | M | Contabilidad | CON | 1 | — | CTB-06 | Los tres asientos del ejemplo suman 1.150,00; un año de 60.000 asientos se consulta y se descarga |
+| REP-08 | Libro Diario con el formato del CEO, hasta la gestión completa (incluye REP-07) | M | Contabilidad | CON | 1 | — | CTB-06 | Los tres asientos del ejemplo suman 1.150,00; un año de 60.000 asientos se consulta entero; el Excel llega a 20.000 asientos por archivo (más de eso, por trimestre o por mes) |
 | REP-09 | Libro Mayor con el formato del CEO, por persona y vehículo (incluye CXC-07) | M | Contabilidad | CON | 1 | — | CTB-06 | Los Mayores por persona suman el Mayor de la cuenta |
 | BAN-06 | Movimientos propios del banco: comisiones, intereses y egresos (incluye OPE-05) | M | Bancos | CON | 1 | — | BAN-01 | Comisión e interés se registran; el banco no queda en negativo |
 | ROL-06 | El delegado solo mira; cobrar se puede habilitar | M | Acceso | ADM | 1 | — | ROL-04 | Apagado de fábrica; el control está en la base |

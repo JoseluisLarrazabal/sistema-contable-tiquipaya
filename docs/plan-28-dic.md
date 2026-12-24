@@ -20,9 +20,9 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 
 | Historia | Qué | Quién |
 |---|---|---|
-| CTB-12 · **CEO** | Glosa completa en los asientos automáticos. Se graba con el asiento y no se cambia | Equipo técnico |
-| REP-08 · **CEO** | Libro Diario con su formato y hasta la gestión completa. Incluye REP-07 | Equipo técnico |
-| REP-09 · **CEO** | Libro Mayor con su formato, por persona y vehículo. Incluye CXC-07 | Equipo técnico |
+| CTB-12 · **CEO** | **Hecha, sin unir.** Glosa completa en los asientos automáticos. Se graba con el asiento y no se cambia | Equipo técnico |
+| REP-08 · **CEO** | **Hecha, sin unir.** Libro Diario con su formato y hasta la gestión completa. Incluye REP-07 | Equipo técnico |
+| REP-09 · **CEO** | **Hecha, sin unir.** Libro Mayor con su formato, por persona y vehículo. Incluye CXC-07 | Equipo técnico |
 | ROL-06 · **CEO** | El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
 | BAN-06 y OPE-05 · **CEO** | Comisiones, intereses y egresos desde el banco | Equipo técnico |
 | CXC-05, CC-02 | Terminados; falta unirlos | CTO: permiso o CI |
@@ -113,6 +113,15 @@ Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber 
 - Los nueve criterios de la sección 7 de la especificación y los seis de la 9, uno por uno: los tres asientos del ejemplo suman 1.150,00 en Debe y Haber.
 - pgTAP de cada función nueva, matriz de roles y la medición con 60.000 asientos.
 - Navegador a 1366 y 390 px, PDF y Excel leído por dentro.
+
+### Cómo quedó (glosa y libros)
+
+- Migraciones `20270131100000_glosa_asientos` y `20270131200000_libros_formato`, pruebas 158 y 159. Lectura en `contabilidad/datos.ts`; textos y periodos en `src/lib/libros.ts`.
+- La glosa no lleva el nombre del socio ni el motivo de salud o la carta de una devolución anticipada. Los asientos que no mueven caja (condonar, dar de alta una deuda) conservan su glosa corta.
+- Tres límites medidos con 60.000 recibos: el Diario se ve de a 100 asientos (0,4 s); el Excel del Diario llega a **20.000 asientos** porque armarlo entero pide 1,9 GB de memoria, y pasado eso se baja por trimestre o mes; se imprime de una vez hasta 15.000 líneas. El Mayor del año de la cuenta más movida tarda 4,2 s, y la base corta a los 8.
+- La búsqueda mira la glosa desde el comienzo de una palabra («ana» no trae «semana») y encuentra por socio, placa, cuenta, número de asiento, código de deuda y comprobante con año o como en el papel.
+- Un asiento de apertura con las deudas de muchas personas no cita el código de ninguna; en el Mayor cada línea dice el de su deuda.
+- Los recibos impresos dicen «HR 000001» y el Diario «HR-2027-000001». Falta poner el año también en el papel.
 
 ## Lo que no depende del desarrollo
 

@@ -4,7 +4,7 @@ Documento vivo. Se actualiza al cerrar cada iteración o PR.
 
 ## Reanudación (leer primero)
 
-Actualizado el 23-dic-2026 por la tarde. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
+Actualizado el 24-dic-2026. Con este archivo, los planes que enlaza, Linear y git alcanza para seguir sin el chat anterior.
 
 | | |
 |---|---|
@@ -16,11 +16,12 @@ Actualizado el 23-dic-2026 por la tarde. Con este archivo, los planes que enlaza
 
 ### Siguiente paso concreto
 
-**Retomar aquí (24-dic, corte por límite de uso).** Rama `feat/libros-ceo`, worktree `.claude/worktrees/libros-ceo`. Hecho: contraste con lo que pidió el CEO ([`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md)), un solo plan ([`plan-28-dic.md`](plan-28-dic.md)) y tareas SIS-206 a SIS-216. **Sin código todavía.** Sigue CTB-12 (SIS-206), migración `20270131100000` y prueba 158:
+**Retomar aquí (24-dic).** Ajustes del CEO, en el orden de [`plan-28-dic.md`](plan-28-dic.md), el único plan. Contraste con lo que pidió: [`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md). Tareas SIS-206 a SIS-216.
 
-- `app.comprobante(serie, numero, fecha)` da `HR-2027-000001`; `app.glosa_operacion(operación)` arma la glosa con `operacion_linea`, `kardex_cobro` (semanas de nivelación y frecuencias), `vehiculo_placa` a la fecha y `operacion_detalle`. Se usa al final de `app.generar_asiento` y en `app.asiento_deuda_hojas`; la anulación cita el comprobante con año (cambia la prueba 120, línea 93).
-- **Causa de la glosa pobre:** el detalle se guarda después del asiento. Hay que llamar `registrar_operacion(…, false)`, insertar `operacion_detalle` y recién entonces contabilizar, en `registrar_egreso`, `registrar_ingreso`, `registrar_traspaso` y `registrar_devolucion_ahorro`; en `crear_obligacion_efectivo` y `cobrar_pagar_obligacion`, mover el `insert` antes de `contabilizar_operacion`.
-- Después, REP-08 y REP-09 sobre `public.libro_diario`, `public.libro_mayor`, `src/lib/libros.ts` y `src/app/(app)/contabilidad/`.
+- **Hecho en `feat/libros-ceo`:** CTB-12, REP-08 y REP-09. Glosa completa, Libro Diario y Libro Mayor con el formato del CEO, y la ficha de cada asiento. Cómo quedó y sus límites: en el plan. Migraciones `20270131100000` y `20270131200000`; al unir, los libros dan error en producción hasta aplicarlas.
+- **En curso en `feat/ceo-tesoreria`:** BAN-06 y OPE-05, movimientos propios del banco y egresos por cheque o transferencia. Migración `20270201100000`, prueba 160.
+- **Después:** ROL-06, CAJ-02, OPE-06, CTB-13. Migración libre: `20270201200000`, prueba 161.
+- Al juntar `feat/informe-bases` (#91) con esta rama hay que correr todas las pruebas de base: el informe a las bases busca glosas por su comienzo.
 
 Esperan permiso del CTO: unir #89 y #91 sin las pruebas de GitHub (detenidas por facturación), y aplicar las migraciones pendientes en producción.
 
