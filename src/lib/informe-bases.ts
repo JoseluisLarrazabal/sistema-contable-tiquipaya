@@ -10,7 +10,7 @@ export type FondoInforme = { codigo: string | null; nombre: string; ingresos: nu
 export type CajaInforme = { nombre: string; moneda: "BOB" | "USD"; ahorro: boolean; antes: number; final: number; antes_me: number; final_me: number };
 export type Informe = { desde: string; hasta: string; total: { antes: number; ingresos: number; egresos: number; otros: number; final: number; diferencia: number };
   cuentas: CuentaInforme[]; fondos: FondoInforme[]; cajas: CajaInforme[]; traspasos: { de: string; a: string; cantidad: number; bs: number }[];
-  filas: number; excede: boolean; pendientes: Pendientes };
+  filas: number; excede: boolean; devengadas: string[]; apertura_corregida: boolean; pendientes: Pendientes };
 
 export const TITULO_INFORME = "Informe económico";
 export const MAX_DIAS_INFORME = 366;
@@ -38,10 +38,16 @@ export const entraSale = (s: Seccion, r: RubroInforme) => (s === "otros" && r.en
 
 export const NOTAS_INFORME = [
   "Cuenta el dinero cobrado y pagado en el periodo, no lo que se debe.",
-  "El cobro de una deuda va al ingreso que la originó. Lo rendido de un dinero entregado aparece como gasto y, por la misma cifra, como devuelto.",
+  "El cobro de una deuda va al ingreso que la originó. Lo rendido o perdonado de un dinero entregado aparece como gasto y, por la misma cifra, como devuelto.",
 ];
 export const avisoDiferencia = (d: Informe) => (aCentavos(d.total.diferencia) === 0 ? null
   : `No cuadra: el saldo de cajas y bancos en el libro difiere en Bs ${dinero(d.total.diferencia)} de lo que explica este informe. No lo presentes y avisa a soporte.`);
+
+export const avisosInforme = (d: Informe) => [
+  avisoDiferencia(d),
+  d.apertura_corregida && "Los saldos de apertura se corrigieron después de este periodo: el saldo todavía incluye los anteriores. Usa un periodo que llegue hasta la fecha de la corrección.",
+  d.devengadas.length > 0 && `En «no es ingreso ni gasto» hay pagos de ${d.devengadas.join(", ")}: su gasto se registró aparte, sin mover caja, y no está en los egresos ni en los fondos.`,
+].filter((x) => typeof x === "string");
 
 // Las bases se reúnen cada dos o tres meses: además del mes en curso, meses completos.
 export function atajosInforme(hoy: string): { etiqueta: string; desde: string; hasta: string }[] {

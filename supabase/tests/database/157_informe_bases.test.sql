@@ -1,6 +1,6 @@
 -- CC-02: informe económico a las bases (docs/plan-informe-bases.md). Todo ficticio; las cifras esperadas están hechas a mano.
 begin;
-select plan(42);
+select plan(53);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-02-10', true);
@@ -32,7 +32,7 @@ from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false, 'BOB', null), ('11', 'Caja Bs', 'deudora', 'activo', true, 'BOB', 'Disponibilidades'), ('12', 'Caja de ahorro', 'deudora', 'activo', true, 'BOB', 'Disponibilidades'),
   ('16', 'Banco', 'deudora', 'activo', true, 'BOB', 'Disponibilidades'), ('17', 'Caja dólares', 'deudora', 'activo', true, 'USD', 'Disponibilidades'),
   ('13', 'Deudores', 'deudora', 'activo', true, 'BOB', 'Derechos de cobro'), ('15', 'Materiales', 'deudora', 'activo', true, 'BOB', 'Inventarios'),
-  ('2', 'Pasivo', 'acreedora', 'pasivo', false, 'BOB', null), ('21', 'Ahorros de socios', 'acreedora', 'pasivo', true, 'BOB', 'Ahorros'), ('22', 'Acreedores', 'acreedora', 'pasivo', true, 'BOB', 'Proveedores'),
+  ('2', 'Pasivo', 'acreedora', 'pasivo', false, 'BOB', null), ('21', 'Ahorros de socios', 'acreedora', 'pasivo', true, 'BOB', 'Ahorros'), ('22', 'Acreedores', 'acreedora', 'pasivo', true, 'BOB', 'Proveedores'), ('23', 'Sueldos por pagar', 'acreedora', 'pasivo', true, 'BOB', 'Laborales'),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, 'BOB', null), ('31', 'Capital', 'acreedora', 'patrimonio', true, 'BOB', 'Capital'),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, 'BOB', null), ('41', 'Cuotas', 'acreedora', 'ingreso', true, 'BOB', 'Aportes'), ('42', 'Alquileres', 'acreedora', 'ingreso', true, 'BOB', 'Alquileres'),
   ('43', 'Multas', 'acreedora', 'ingreso', true, 'BOB', 'Aportes'), ('44', 'Venta de materiales', 'acreedora', 'ingreso', true, 'BOB', null), ('45', 'Cambio ganado', 'acreedora', 'ingreso', true, 'BOB', 'Cambio'),
@@ -49,6 +49,7 @@ select public.marcar_cuenta_deuda('13', 'cobrar'), public.marcar_cuenta_deuda('2
 select public.guardar_concepto('CUOTA', 'Cuota', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('ALQ', 'Alquiler', 'ingreso_libre', 'IN', 'ADM', false, true);
 select public.guardar_concepto('PAPEL', 'Papelería', 'egreso', 'EG', 'ADM', false, true);
+select public.guardar_concepto('SUELDO', 'Pago de sueldos', 'egreso', 'EG', null, false, true);
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
 select public.guardar_concepto('DEUDAE', 'Cobro de deuda', 'cobro_cxc', 'RC', null, true, true, true, '{CON}'), public.guardar_concepto('DEUDAS', 'Pago de deuda', 'egreso', 'EG', null, true, true, true, '{CON}');
 select public.guardar_concepto('TRASP', 'Traspaso', 'traspaso', 'TR', null, false, true);
@@ -59,6 +60,7 @@ select pg_temp.como('ADM');
 select public.guardar_regla('CUOTA', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total","fondos":[{"fondo":"ADM","importe":60},{"fondo":"FAS","importe":30}]}]');
 select public.guardar_regla('ALQ', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total","fondo":true}]');
 select public.guardar_regla('PAPEL', 'salida', null, '2027-01-01', '[{"lado":"debe","cuenta":"6110101","importe":"total","fondo":true},{"lado":"haber","caja":"origen","importe":"total"}]');
+select public.guardar_regla('SUELDO', 'salida', null, '2027-01-01', '[{"lado":"debe","cuenta":"23","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
 select public.guardar_regla('AHORRO', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
 select public.guardar_regla('DEUDAE', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"}]');
 select public.guardar_regla('DEUDAS', 'salida', null, '2027-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"}]');
@@ -139,6 +141,9 @@ select is((select x ->> 'persona' from m, jsonb_array_elements(r -> 'cuentas') c
   'Club ficticio', 'y la anulación, el pagador de lo que anula');
 select is((select pg_temp.c(r, '22') from m), null, 'y el proveedor no sale aparte');
 select is((select pg_temp.c(r, '52') from m), 'egresos Viajes 200.00', 'lo rendido es gasto');
+select is((select concat_ws(' | ', x ->> 'persona', regexp_replace(x ->> 'glosa', 'CXC-\d+', 'CXC')) from m, jsonb_array_elements(r -> 'cuentas') c, jsonb_array_elements(c -> 'docs') x where c ->> 'codigo' = '52'),
+  'Nora Vargas | Rendición de CXC · Factura 2', 'con quién rindió y su comprobante');
+select is((select r -> 'devengadas' from m), '[]'::jsonb, 'sin pasivos devengados aparte, sin aviso');
 select is((select pg_temp.c(r, '13') from m), 'otros Deudores -300.00', 'préstamo, por rendir y deuda anterior al sistema: ni ingreso ni gasto');
 select is((select (c ->> 'entra') || ' ' || (c ->> 'sale') from m, jsonb_array_elements(r -> 'cuentas') c where c ->> 'codigo' = '13'), '500.00 800.00', 'con lo que entró y lo que salió');
 select is((select pg_temp.c(r, '31') from m), null, 'la deuda anterior no se presenta como capital');
@@ -172,6 +177,53 @@ select pg_temp.como('ADM');
 select app.crear_asiento('2027-04-01', 'apertura', 'Apertura', '[{"cuenta":"16","debe":500},{"cuenta":"31","haber":500}]');
 select pg_temp.flush();
 select is(pg_temp.t(pg_temp.inf('2027-04-01', '2027-04-06')), '4571.00 -11.00 0 0 4560.00 0.00', 'una apertura dentro del periodo es saldo anterior');
+
+-- ============================================================ deudas que no nacieron en caja (mayo)
+select set_config('test.hoy', '2027-05-10', true);
+create function pg_temp.nace(p_k text, p_tipo text, p_importe numeric, p_contra jsonb) returns void language plpgsql as $$
+declare v_org uuid := 'aaaaaaaa-0000-0000-0000-000000000001'; v_p uuid := (select (j ->> 'id')::uuid from res where k = 'socio'); v_d uuid; v_a uuid;
+begin
+  insert into app.obligacion (org_id, tipo, serie, numero, persona_id, cuenta_codigo, moneda, importe, fecha, descripcion)
+  values (v_org, 'cobrar', 'CXC', app.siguiente_numero('CXC'), v_p, '13', 'BOB', p_importe, app.hoy(v_org), p_k) returning id into v_d;
+  insert into app.obligacion_cuota (org_id, obligacion_id, n, importe) values (v_org, v_d, 1, p_importe);
+  v_a := app.crear_asiento(app.hoy(v_org), p_tipo::app.tipo_asiento, p_k, jsonb_build_array(jsonb_build_object('cuenta', '13', 'debe', p_importe, 'persona_id', v_p, 'obligacion_id', v_d)) || p_contra);
+  insert into app.obligacion_movimiento (org_id, obligacion_id, clase, asiento_id, importe, clave, huella) values (v_org, v_d, 'origen', v_a, p_importe, 'n:' || p_k, 'x');
+  perform pg_temp.flush();
+  insert into res values (p_k, jsonb_build_object('obligacion_id', v_d));
+end $$;
+select pg_temp.nace('hojas', 'ajuste', 100, '[{"cuenta":"41","haber":33.33,"centro_costo":"ADM"},{"cuenta":"41","haber":66.67,"centro_costo":"FAS"}]');
+select pg_temp.nace('ap', 'apertura', 300, '[{"cuenta":"31","haber":300}]'), pg_temp.nace('apm', 'apertura', 40, '[{"cuenta":"31","haber":40}]');
+select app.crear_asiento('2027-05-10', 'ajuste', 'Sueldos de abril', '[{"cuenta":"51","debe":500,"centro_costo":"ADM"},{"cuenta":"23","haber":500}]');
+select pg_temp.como('CON');
+select pg_temp.paga('h1', 'hojas', 0.10), pg_temp.paga('h2', 'hojas', 33.35), pg_temp.paga('h3', 'hojas', 66.55);
+insert into res select 'rinde-ap', public.rendir_condonar_obligacion('rinde-ap', jsonb_build_object('obligacion_id', pg_temp.ob('ap'), 'clase', 'rendicion',
+  'lineas', '[{"cuenta":"52","fondo":"ADM","importe":300,"comprobante":"Factura 9"}]'::jsonb));
+insert into res select 'condona', public.rendir_condonar_obligacion('condona', jsonb_build_object('obligacion_id', pg_temp.ob('apm'), 'clase', 'condonacion',
+  'lineas', '[{"cuenta":"52","fondo":"ADM","importe":40,"comprobante":"Acta 1"}]'::jsonb));
+insert into res select 'sueldo', public.registrar_egreso('sueldo', '{"caja":"ING","concepto":"SUELDO","importe":500,"fondo":null,"beneficiario":"Personal ficticio","glosa":"Sueldos","respaldo":"Planilla 4"}');
+select pg_temp.flush();
+create temp table y as select pg_temp.inf('2027-05-01', '2027-05-10') r;
+select is((select pg_temp.t(r) from y), '4560.00 100.00 300.00 -200.00 4160.00 0.00', 'mayo: hojas cobradas en partes, rendición de un dinero anterior al sistema y sueldos');
+select is((select pg_temp.f(r, 'ADM') || ' / ' || pg_temp.f(r, 'FAS') from y), '33.33 300.00 -266.67 / 66.67 0 66.67', 'los cobros parciales reparten entre fondos sin perder centavos');
+select is((select pg_temp.c(r, '52') from y), 'egresos Viajes 300.00', 'rendir dinero de la apertura es gasto; perdonar una deuda de la apertura no aparece');
+select is((select pg_temp.c(r, '23') || ' ' || (r ->> 'devengadas') from y), 'otros Sueldos por pagar -500.00 ["Sueldos por pagar"]', 'un pasivo con el gasto registrado aparte se avisa');
+-- Junio: se anula la rendición y después la apertura de abril.
+select set_config('test.hoy', '2027-06-05', true);
+select public.anular_asiento_obligacion((select (j ->> 'asiento_id')::uuid from res where k = 'rinde-ap'), 'prueba');
+select pg_temp.flush();
+select is(pg_temp.t(pg_temp.inf('2027-06-01', '2027-06-05')), '4160.00 0 -300.00 -300.00 4160.00 0.00', 'una rendición anulada en otro periodo resta en el suyo');
+select is(pg_temp.inf('2027-04-01', '2027-04-06') ->> 'apertura_corregida', 'false', 'apertura vigente, sin aviso');
+select pg_temp.como('ADM');
+select app.revertir_asiento((select id from app.asiento where glosa = 'Apertura'), '2027-06-05', 'Corrección');
+select pg_temp.flush();
+select is(pg_temp.inf('2027-04-01', '2027-04-06') ->> 'apertura_corregida', 'true', 'apertura corregida después del periodo: se avisa');
+select is(pg_temp.inf('2027-04-01', '2027-06-05') ->> 'apertura_corregida', 'false', 'y no si el periodo llega a la corrección');
+
+-- ============================================================ un plan posterior no cambia lo ya presentado
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por) values ('aaaaaaaa-0000-0000-0000-000000000001', 'v1', 'Plan 2', '2027-08-01', 'a0000000-0000-0000-0000-000000000001');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.cod, v.nom, 'acreedora', 'pasivo', v.imp, false, 'BOB' from app.plan_cuentas p cross join (values ('4', 'Otra cosa', false), ('42', 'Otra cosa', true)) v (cod, nom, imp) where p.codigo = 'v1';
+select is(pg_temp.t(pg_temp.inf('2027-03-01', '2027-03-31')), '5070.00 116.00 645.00 -470.00 4071.00 0.00', 'marzo sigue igual');
 
 -- ============================================================ quién
 create function pg_temp.puede(p text) returns text language plpgsql as $$

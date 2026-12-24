@@ -44,14 +44,18 @@ begin
         and not exists (select 1 from app.asiento x where x.org_id = v_org and x.revierte_a = a.id and x.fecha <= v_p[2])
         and not exists (select 1 from caj where caj.asiento_id = a.id and caj.antes)
         and (exists (select 1 from caj where caj.asiento_id = a.id)
-             -- Rendir (o condonar) dinero que salió de caja: no la mueve, pero dice en qué se gastó.
+             -- Rendir dinero, o condonar el que salió de caja: no la mueve, pero dice en qué se gastó. Condonar una deuda que no salió de caja
+             -- no es dinero. La glosa la escribe rendir_condonar_obligacion y el libro no se edita.
              or exists (select 1 from app.asiento_linea l join ori on ori.obligacion_id = l.obligacion_id and ori.en_caja
-                        where l.org_id = v_org and l.asiento_id = a.id))),
+                        where l.org_id = v_org and l.asiento_id = a.id)
+             or coalesce(r.glosa, a.glosa) like 'Rendición de %'
+                and exists (select 1 from app.asiento_linea l where l.org_id = v_org and l.asiento_id = a.id and l.obligacion_id is not null))),
     lin as materialized (
       select asi.id as asiento_id, l.n, l.cuenta_id, l.centro_costo_id, l.persona_id, l.obligacion_id, l.haber - l.debe as bs
       from asi join app.asiento_linea l on l.org_id = v_org and l.asiento_id = asi.id
       left join app.regla_linea rl on rl.org_id = v_org and rl.id = l.regla_linea_id
-      where not exists (select 1 from cta where cta.id = l.cuenta_id)
+      -- En lista y no con not exists: con pocas cuentas, Postgres estimaba una sola línea y cruzaba todo contra todo (minutos con 60.000 asientos).
+      where l.cuenta_id <> all (array(select cta.id from cta))
         and rl.importe is distinct from 'costo'), -- el costo de lo vendido no es dinero
     -- Lo que originó cada deuda nacida por asiento, para llevar el cobro o el pago a su cuenta y su fondo.
     raiz as materialized (
@@ -72,14 +76,14 @@ begin
       select lin.asiento_id, raiz.cuenta_id, raiz.centro_costo_id, lin.persona_id,
              round(lin.bs * raiz.hasta / raiz.total, 2) - round(lin.bs * raiz.desde / raiz.total, 2)
       from lin join raiz on raiz.obligacion_id = lin.obligacion_id and raiz.total <> 0),
-    -- Nombre y rubro de cada código: los de la versión del plan más nueva. El rubro es el grupo de nivel 4 («Frecuencias»), que se entiende sin saber
+    -- Nombre y rubro de cada código: los de la última versión del plan vigente en el periodo. El rubro es el grupo de nivel 4 («Frecuencias»), que se entiende sin saber
     -- contabilidad; el de los estados financieros junta hojas, frecuencias y trámites. Sin ese grupo, la propia cuenta.
     cod as (
       select distinct on (c.codigo) c.codigo, c.nombre, coalesce(g.nombre, c.nombre) as rubro,
              case c.clase when 'ingreso' then 'ingresos' when 'gasto' then 'egresos' else 'otros' end as seccion
       from app.cuenta c join app.plan_cuentas p on p.org_id = v_org and p.id = c.plan_id
       left join app.cuenta g on g.org_id = v_org and g.plan_id = c.plan_id and length(c.codigo) = 7 and g.codigo = left(c.codigo, 5) and not g.imputable
-      where c.org_id = v_org and p.vigente_desde is not null
+      where c.org_id = v_org and p.vigente_desde <= v_p[2] -- un plan posterior no cambia un informe ya presentado
       order by c.codigo, p.vigente_desde desc),
     m as materialized (
       select cod.seccion, cod.rubro, cod.codigo, cod.nombre, mov.asiento_id, mov.centro_costo_id, mov.persona_id,
@@ -96,17 +100,34 @@ begin
              count(distinct m.centro_costo_id) > 1 as repartido, min(m.persona_id::text)::uuid as persona_id
       from m where p_detalle group by m.codigo, m.asiento_id having sum(m.bs) <> 0),
     filas as (select count(*) as n from doc),
+    -- Pasivos pagados o cobrados aquí cuyo gasto o ingreso se registró aparte con un asiento sin caja y sin deuda (sueldos por pagar): el informe
+    -- no puede llevarlos a su gasto, y lo avisa.
+    aju as materialized (
+      select l.asiento_id, c.codigo, c.clase
+      from app.asiento a
+      join app.asiento_linea l on l.org_id = v_org and l.asiento_id = a.id and l.obligacion_id is null
+      join app.cuenta c on c.org_id = v_org and c.id = l.cuenta_id and c.clase in ('pasivo', 'ingreso', 'gasto')
+      where a.org_id = v_org and a.tipo = 'ajuste' and a.operacion_id is null and a.fecha <= v_p[2]),
+    dev as (
+      select cue.codigo, cue.nombre from cue
+      where cue.seccion = 'otros' and cue.codigo in (
+        select p.codigo from aju p where p.clase = 'pasivo' and p.asiento_id in (select g.asiento_id from aju g where g.clase <> 'pasivo'))),
     det as (
       select doc.codigo, jsonb_agg(jsonb_build_object(
                'fecha', asi.fecha, 'asiento', asi.numero, 'recibo', app.recibo_ref(o.serie, o.numero, o.fecha, v_hoy),
-               'persona', coalesce(od.beneficiario, oo.beneficiario, p.nombre), 'glosa', coalesce(od.glosa, asi.glosa), 'fondo', case when doc.repartido then 'Varios' else f.codigo end, 'bs', doc.bs)
+               'persona', coalesce(od.beneficiario, oo.beneficiario, p.nombre), 'glosa', concat_ws(' · ', coalesce(od.glosa, asi.glosa), ren.comprobante), 'fondo', case when doc.repartido then 'Varios' else f.codigo end, 'bs', doc.bs)
                order by asi.fecha, asi.numero) as docs
       from doc
       join asi on asi.id = doc.asiento_id
       left join app.operacion o on o.org_id = v_org and o.id = asi.operacion_id
       left join app.operacion_detalle od on od.org_id = v_org and od.operacion_id = o.id
       left join app.operacion_detalle oo on oo.org_id = v_org and oo.operacion_id = o.revierte_a -- una anulación, el de lo que anula
-      left join app.persona p on p.org_id = v_org and p.id = coalesce(o.persona_id, doc.persona_id)
+      -- Una rendición no tiene operación: quién rindió está en la línea de la deuda, y el comprobante en la del gasto.
+      left join lateral (
+        select min(l.persona_id::text)::uuid as persona_id, string_agg(l.glosa, ', ' order by l.n) filter (where c.codigo = doc.codigo and l.obligacion_id is null) as comprobante
+        from app.asiento_linea l join app.cuenta c on c.org_id = v_org and c.id = l.cuenta_id
+        where asi.operacion_id is null and l.org_id = v_org and l.asiento_id = asi.id) ren on true
+      left join app.persona p on p.org_id = v_org and p.id = coalesce(o.persona_id, doc.persona_id, ren.persona_id)
       left join app.centro_costo f on f.org_id = v_org and f.id = doc.fondo_id
       where (select n from filas) <= coalesce(p_tope, 2147483647)
       group by doc.codigo),
@@ -148,6 +169,10 @@ begin
       'traspasos', coalesce((select jsonb_agg(jsonb_build_object('de', kd.nombre, 'a', ka.nombre, 'cantidad', x.cantidad, 'bs', x.bs) order by kd.codigo collate "C", ka.codigo collate "C")
                              from tra x join app.caja kd on kd.org_id = v_org and kd.codigo = x.de join app.caja ka on ka.org_id = v_org and ka.codigo = x.a), '[]'::jsonb),
       'filas', (select n from filas), 'excede', (select n from filas) > coalesce(p_tope, 2147483647),
+      'devengadas', coalesce((select jsonb_agg(dev.nombre order by dev.codigo collate "C") from dev), '[]'::jsonb),
+      -- El saldo a esta fecha todavía incluye la apertura equivocada, igual que el libro.
+      'apertura_corregida', exists (select 1 from app.asiento a join app.asiento x on x.org_id = v_org and x.revierte_a = a.id and x.fecha > v_p[2]
+                                    join caj on caj.asiento_id = a.id where a.org_id = v_org and a.tipo = 'apertura'),
       'pendientes', app.libro_pendientes(v_org, v_p[1], v_p[2]))
     from tot t);
 end $$;

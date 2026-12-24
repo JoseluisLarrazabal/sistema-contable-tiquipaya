@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { atajosInforme, avisoDiferencia, deAhorro, entraSale, rubros, totalFondos, type Informe } from "./informe-bases.ts";
+import { atajosInforme, avisosInforme, deAhorro, entraSale, rubros, totalFondos, type Informe } from "./informe-bases.ts";
 import { hojaDetalleBases, hojaResumenBases } from "./informe-bases-excel.ts";
 
 const doc = (bs: number, glosa = "Cobro") => ({ fecha: "2026-11-03", asiento: 7, recibo: "HR 000123", persona: "Nora Vargas", glosa, fondo: "ADM", bs });
@@ -17,7 +17,7 @@ const d: Informe = {
   fondos: [{ codigo: "ADM", nombre: "Administración", ingresos: 200.2, egresos: 50, resultado: 150.2 }, { codigo: null, nombre: "Sin fondo", ingresos: 100.1, egresos: 0, resultado: 100.1 }],
   cajas: [{ nombre: "Caja", moneda: "BOB", ahorro: false, antes: 900, final: 1150.3, antes_me: 0, final_me: 0 }, { nombre: "Ahorro", moneda: "BOB", ahorro: true, antes: 100, final: 80, antes_me: 0, final_me: 0 }],
   traspasos: [{ de: "Caja", a: "Banco", cantidad: 2, bs: 500 }],
-  filas: 6, excede: false, pendientes: { cantidad: 0, atascadas: 0, motivos: [], anuladas: 0 },
+  filas: 6, excede: false, devengadas: [], apertura_corregida: false, pendientes: { cantidad: 0, atascadas: 0, motivos: [], anuladas: 0 },
 };
 type Celda = { value: unknown; type?: unknown };
 const plano = (h: { filas: unknown[] }) => h.filas.map((f) => (f as Celda[]).map((c) => c.value));
@@ -30,9 +30,11 @@ test("rubros: junta cuentas separadas del mismo rubro y suma en centavos", () =>
   assert.equal(entraSale("ingresos", rubros(d, "ingresos")[0]), "");
 });
 
-test("aviso solo si no cuadra", () => {
-  assert.equal(avisoDiferencia(d), null);
-  assert.match(avisoDiferencia({ ...d, total: { ...d.total, diferencia: -0.01 } })!, /^No cuadra/);
+test("avisos: solo cuando hay algo que saber", () => {
+  assert.deepEqual(avisosInforme(d), []);
+  assert.match(avisosInforme({ ...d, total: { ...d.total, diferencia: -0.01 } })[0], /^No cuadra/);
+  assert.match(avisosInforme({ ...d, devengadas: ["Sueldos por pagar"] })[0], /pagos de Sueldos por pagar/);
+  assert.match(avisosInforme({ ...d, apertura_corregida: true })[0], /^Los saldos de apertura/);
 });
 
 test("atajos: meses completos, también al cruzar el año", () => {

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { formatearFecha } from "@/lib/buscar";
-import { avisoDiferencia, CLAVES_SECCION, deAhorro, conRubro, entraSale, NOTAS_INFORME, rubros, SECCIONES, TITULO_INFORME, totalFondos, type Informe, type Seccion } from "@/lib/informe-bases";
+import { avisoDiferencia, avisosInforme, CLAVES_SECCION, deAhorro, conRubro, entraSale, NOTAS_INFORME, rubros, SECCIONES, TITULO_INFORME, totalFondos, type Informe, type Seccion } from "@/lib/informe-bases";
 import { textoPendientes } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
@@ -8,7 +8,7 @@ import { Icono } from "@/components/icono";
 type Cab = { org: string; usuario: string; emitido: string };
 
 function Marco({ d, c, version, clase, children }: { d: Informe; c: Cab; version: string; clase: string; children: React.ReactNode }) {
-  const mal = avisoDiferencia(d), pendientes = textoPendientes(d.pendientes, d.hasta, formatearFecha);
+  const mal = avisoDiferencia(d), avisos = avisosInforme(d).filter((a) => a !== mal), pendientes = textoPendientes(d.pendientes, d.hasta, formatearFecha);
   return (
     <article className={`rep-hoja ${clase}`} role="region" tabIndex={0} aria-label={`${TITULO_INFORME}: ${version}`}>
       <header className="rep-cab">
@@ -19,6 +19,7 @@ function Marco({ d, c, version, clase, children }: { d: Informe; c: Cab; version
         </div>
       </header>
       {mal && <p className="lib-aviso lib-error" role="alert"><Icono nombre="circle-alert" /><span>{mal}</span></p>}
+      {avisos.map((a) => <p key={a} className="lib-aviso lib-pend"><Icono nombre="triangle-alert" /><span>{a}</span></p>)}
       {pendientes && <p className="lib-aviso lib-pend"><Icono nombre="triangle-alert" /><span>{pendientes}</span></p>}
       {children}
       <footer className="rep-pie">{NOTAS_INFORME.map((n) => <p key={n}>{n}</p>)}Emitido el {c.emitido} · {c.usuario}</footer>
@@ -33,7 +34,7 @@ function Saldo({ nombre, n, ahorro = 0 }: { nombre: string; n: number; ahorro?: 
     <table className="rep-tbl inf-otra">
       <tbody>
         <tr className="rep-sub"><th scope="row">{nombre}</th><Bs n={n} /></tr>
-        {ahorro !== 0 && <tr className="inf-cuenta"><td>De ese saldo, ahorros de los socios</td><Bs n={ahorro} /></tr>}
+        {ahorro !== 0 && <tr className="inf-cuenta"><td>De ese saldo, en cajas de ahorro</td><Bs n={ahorro} /></tr>}
       </tbody>
     </table>
   );

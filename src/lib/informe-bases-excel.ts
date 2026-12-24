@@ -1,12 +1,12 @@
 // Las dos hojas de Excel del informe a las bases: resumen y detalle, con las cifras de la pantalla. Textos siempre como String (nunca fórmulas).
 import type { Row } from "write-excel-file/node";
 import { formatearFecha } from "./buscar.ts";
-import { avisoDiferencia, CLAVES_SECCION, deAhorro, conRubro, entraSale, NOTAS_INFORME, rubros, SECCIONES, TITULO_INFORME, totalFondos, type Informe } from "./informe-bases.ts";
+import { avisosInforme, CLAVES_SECCION, deAhorro, conRubro, entraSale, NOTAS_INFORME, rubros, SECCIONES, TITULO_INFORME, totalFondos, type Informe } from "./informe-bases.ts";
 import { textoPendientes } from "./libros.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 
 function cabecera(d: Informe, org: string, version: string): Row[] {
-  const avisos = [avisoDiferencia(d), textoPendientes(d.pendientes, d.hasta, formatearFecha)].filter((x) => x !== null);
+  const avisos = [...avisosInforme(d), textoPendientes(d.pendientes, d.hasta, formatearFecha)].filter((x) => x !== null);
   return [[texto(org, true)], [texto(`${TITULO_INFORME}: ${version}`, true)], [texto(`Del ${formatearFecha(d.desde)} al ${formatearFecha(d.hasta)} · Importes en bolivianos (Bs)`)],
     ...avisos.map((a) => [texto(a, true)]), []];
 }
@@ -23,7 +23,7 @@ export function hojaResumenBases(d: Informe, org: string): HojaExcel {
     filas.push(total(SECCIONES[s].total, d.total[s]), []);
   }
   filas.push(total("Saldo al terminar", d.total.final));
-  if (deAhorro(d) !== 0) filas.push([texto("   De ese saldo, ahorros de los socios"), num(deAhorro(d))]);
+  if (deAhorro(d) !== 0) filas.push([texto("   De ese saldo, en cajas de ahorro"), num(deAhorro(d))]);
   const t = totalFondos(d);
   filas.push([], ["Fondo", "Ingresos", "Egresos", "Resultado"].map((h) => texto(h, true)));
   for (const f of d.fondos) filas.push([texto(f.nombre), num(f.ingresos), num(f.egresos), num(f.resultado)]);
