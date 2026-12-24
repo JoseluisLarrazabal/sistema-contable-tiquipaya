@@ -1,6 +1,6 @@
 // Cuentas por cobrar y por pagar en Excel (CXC-05): la lista que se está viendo o, con una persona elegida, su estado de cuenta.
 import type { Row } from "write-excel-file/node";
-import type { FilaDeuda, Ficha, Lista } from "../app/(app)/cuentas/datos.ts";
+import type { FilaDeuda, Ficha, Lista, Movimiento } from "../app/(app)/cuentas/datos.ts";
 import { formatearFecha } from "./buscar.ts";
 import { aCentavos } from "./dinero.ts";
 import { ESTADOS, TIPOS, type Tipo } from "./obligaciones-entrada.ts";
@@ -21,9 +21,15 @@ export function hojaCuentas(l: Lista, org: string, tipo: Tipo, hoy: string, esta
   return { nombre: TIPOS[tipo].titulo, filas, anchos: [24, 12, 30, 12, 40, 12, 12, 14, 14, 14, 9], horizontal: true };
 }
 
+const signo = (m: Movimiento) => (m.clase === "origen" ? 1 : -1) * aCentavos(Number(m.importe));
+// El saldo sale del libro y los movimientos de los recibos: un recibo sin asiento, o un cobro que entró mientras se leía, los separa. Con una
+// deuda así no se entrega un estado de cuenta: le diría que debe a quien ya pagó.
+export const descuadrada = (l: Lista, fichas: Ficha[]) => fichas.find((f) => f.estado !== "anulada"
+  && f.movimientos.filter((m) => !m.anulado).reduce((s, m) => s + signo(m), 0) !== aCentavos(Number(l.filas.find((x) => x.id === f.id)?.saldo)));
+
 // Cada deuda con sus movimientos vigentes y el saldo después de cada uno. Lo anulado no se entrega a la persona: sigue en la ficha.
 export function hojaEstadoCuenta(l: Lista, fichas: Ficha[], org: string, persona: string, tipo: Tipo, hoy: string, estado?: string): HojaExcel {
-  const filas: Row[] = [[texto("Estado de cuenta", true)], [texto(org)], [texto(`${tipo === "cobrar" ? "Nos debe" : "Le debemos a"}: ${persona}`, true)], [texto(`Al ${formatearFecha(hoy)}${filtro(estado)}`)], []];
+  const filas: Row[] = [[texto("Estado de cuenta", true)], [texto(org)], [texto(`${tipo === "cobrar" ? "Nos debe" : "Le debemos a"}: ${persona}`, true)], [texto(`Al ${formatearFecha(hoy)} · Solo cuentas ${TIPOS[tipo].titulo.toLowerCase()}${filtro(estado)}`)], []];
   for (const f of fichas.filter((x) => x.estado !== "anulada")) {
     filas.push([texto(`${f.codigo} · ${f.descripcion}`, true)],
       [texto([ESTADOS[f.estado], f.vence && `vence el ${formatearFecha(f.vence)}`, f.vehiculo && `vehículo ${f.vehiculo}`, `en ${f.moneda === "USD" ? "dólares" : "bolivianos"}`].filter(Boolean).join(" · "))],
@@ -31,7 +37,7 @@ export function hojaEstadoCuenta(l: Lista, fichas: Ficha[], org: string, persona
     let saldo = 0;
     for (const m of f.movimientos.filter((x) => !x.anulado)) {
       const origen = m.clase === "origen", c = aCentavos(Number(m.importe));
-      saldo += origen ? c : -c;
+      saldo += signo(m);
       filas.push([texto(origen ? "Origen de la deuda" : m.operacion_id ? TIPOS[tipo].movimiento : "Rendición o condonación"), fecha(m.fecha),
         texto(m.serie ? `${m.serie} ${String(m.numero).padStart(6, "0")}` : `Asiento N.º ${m.asiento_numero ?? "—"}`),
         origen ? num(c / 100) : texto(""), origen ? texto("") : num(c / 100), num(saldo / 100)]);

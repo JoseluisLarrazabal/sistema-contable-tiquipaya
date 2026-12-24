@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Ficha, FilaDeuda, Lista } from "../app/(app)/cuentas/datos.ts";
-import { hojaCuentas, hojaEstadoCuenta } from "./cuentas-excel.ts";
+import { descuadrada, hojaCuentas, hojaEstadoCuenta } from "./cuentas-excel.ts";
 
 const valores = (filas: unknown[][]) => filas.map((f) => f.map((c) => (c as { value: unknown }).value));
 const deuda = { id: "d", codigo: "CXC 000001", tipo: "cobrar", persona_id: "p", persona: "=HYPERLINK(1)", vehiculo: null, cuenta: "13", moneda: "BOB", importe: 500.1, fecha: "2026-12-01",
@@ -17,6 +17,13 @@ test("estado de cuenta: saldo después de cada movimiento, sin los anulados, y t
   assert.deepEqual(v.filter((f) => typeof f[5] === "number").map((f) => [f[0], f[2], f[5]]),
     [["Origen de la deuda", "EG 000003", 500.1], ["Cobro", "RC 000007", 300.1], ["Saldo en bolivianos", "", 300.1]]);
   assert.ok(!JSON.stringify(v).includes("CXC 000002"));
+});
+
+test("un cobro sin asiento separa el saldo del libro de los movimientos: se detecta", () => {
+  assert.equal(descuadrada(lista, [ficha]), undefined);
+  const sinAsiento = { ...lista, filas: [{ ...deuda, saldo: 500.1 }] };
+  assert.equal(descuadrada(sinAsiento, [ficha])?.codigo, "CXC 000001");
+  assert.equal(descuadrada({ ...lista, filas: [] }, [ficha])?.codigo, "CXC 000001");
 });
 
 test("lista: importes como números, el total en la columna del saldo y ningún texto como fórmula", () => {

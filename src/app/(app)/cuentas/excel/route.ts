@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import writeExcelFile from "write-excel-file/node";
-import { hojaCuentas, hojaEstadoCuenta } from "@/lib/cuentas-excel";
+import { descuadrada, hojaCuentas, hojaEstadoCuenta } from "@/lib/cuentas-excel";
 import { hoyIso } from "@/lib/fechas";
 import { LECTURA } from "@/lib/menu";
 import { leerFiltros } from "@/lib/obligaciones-entrada";
@@ -23,17 +23,25 @@ export async function GET(request: NextRequest) {
   const supabase = await crearCliente();
   const r = await supabase.rpc("lista_obligaciones", { p_filtros: { tipo: q.tipo, ...(q.persona ? { persona_id: q.persona } : {}), ...(q.estado ? { estado: q.estado } : {}) } });
   const lista = r.data as Lista;
-  // Una consulta por deuda: una persona tiene pocas.
-  const fichas = r.error || !q.persona ? [] : await Promise.all(lista.filas.filter((f) => f.estado !== "anulada").map((f) => supabase.rpc("ficha_obligacion", { p_id: f.id })));
-  const falla = r.error ?? fichas.find((f) => f.error)?.error;
+  const vigentes = r.error || !q.persona ? [] : lista.filas.filter((f) => f.estado !== "anulada");
+  const fichas: Ficha[] = [];
+  let falla = r.error;
+  // Una consulta por deuda, de a diez: un proveedor puede tener cientos.
+  for (let i = 0; i < vigentes.length && !falla; i += 10) {
+    const tanda = await Promise.all(vigentes.slice(i, i + 10).map((f) => supabase.rpc("ficha_obligacion", { p_id: f.id })));
+    falla = tanda.find((f) => f.error)?.error ?? null;
+    fichas.push(...tanda.map((f) => f.data as Ficha));
+  }
   if (falla) {
     console.error(`cuentas excel: ${falla.code ?? ""} ${falla.message}`);
     return texto("No se pudo generar el archivo. Intenta de nuevo.", 500);
   }
-  if (q.persona && !lista.filas.length) return texto("Esa persona no tiene deudas con esos filtros.", 404);
+  if (q.persona && !vigentes.length) return texto("Esa persona no tiene deudas vigentes con esos filtros.", 404);
+  const mal = descuadrada(lista, fichas);
+  if (mal) return texto(`La deuda ${mal.codigo} tiene un recibo sin contabilizar o cambió hace un momento: entra a «Contabilidad», contabiliza lo pendiente y vuelve a descargar.`, 409);
   const hoy = hoyIso();
   const hoja = q.persona
-    ? hojaEstadoCuenta(lista, fichas.map((f) => f.data as Ficha), ctx.orgNombre, lista.filas[0].persona, q.tipo, hoy, q.estado)
+    ? hojaEstadoCuenta(lista, fichas, ctx.orgNombre, lista.filas[0].persona, q.tipo, hoy, q.estado)
     : hojaCuentas(lista, ctx.orgNombre, q.tipo, hoy, q.estado);
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();
   return new Response(new Uint8Array(buffer), { headers: { "Content-Type": XLSX, "Content-Disposition": `attachment; filename="${q.persona ? "estado-de-cuenta" : "cuentas"}-${q.tipo}_${hoy}.xlsx"`, ...sinCache } });
