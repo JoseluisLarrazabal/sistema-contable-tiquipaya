@@ -6,11 +6,12 @@ import { Campo } from "@/components/campo";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { activarPlan, contabilizarPendientes, crearPlan, desactivarPlan } from "./acciones";
-import { cobrosSinAsiento, cuentasDelPlan, planes, type Plan } from "../datos";
+import { cambioPlan, cobrosSinAsiento, cuentasDelPlan, planes, type Plan } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 import { CamposActivar } from "./campos-activar";
 import { ImportarPlan } from "./importar-plan";
 import { CuentasDelPlan } from "./cuentas";
+import { PasarSaldos } from "./pasar-saldos";
 
 export const metadata = { title: "Plan de cuentas" };
 
@@ -25,13 +26,14 @@ const ESTADO = (p: Plan) =>
   : `Reemplazado (desde ${formatearFecha(p.vigente_desde!)})`;
 
 async function PlanDeCuentas() {
-  const [lista, sinAsiento] = await Promise.all([planes(), cobrosSinAsiento()]);
+  const [lista, sinAsiento, cambio] = await Promise.all([planes(), cobrosSinAsiento(), cambioPlan()]);
   const vigente = lista.find((p) => p.estado === "vigente");
   const borradores = lista.filter((p) => p.estado === "borrador");
   // Solo el último plan activo (el de mayor vigencia) puede volver a borrador; la base lo exige y rechaza si algún asiento lo usa.
   const ultimo = lista.filter((p) => p.vigente_desde).sort((a, b) => b.vigente_desde!.localeCompare(a.vigente_desde!))[0];
   const mes = `${hoyIso().slice(0, 7)}-01`;
   const cuentas = vigente ? await cuentasDelPlan(vigente.id) : [];
+  const pasar = !!cambio && (cambio.con_saldo > 0 || cambio.cambian.length > 0);
   const futuro = lista.find((p) => p.estado === "futuro");
   return (
     <>
@@ -52,6 +54,7 @@ async function PlanDeCuentas() {
           </div>
         </>
       )}
+      {pasar && <PasarSaldos c={cambio} cuentas={cambio.plan === vigente?.id ? cuentas : await cuentasDelPlan(cambio.plan)} />}
       {vigente && (
         <>
           <h2 className="sec">Cuentas del plan vigente</h2>

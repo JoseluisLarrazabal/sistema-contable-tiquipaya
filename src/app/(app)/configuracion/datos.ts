@@ -82,6 +82,16 @@ export async function planes(): Promise<Plan[]> {
   return ok(p as { data: Plan[] | null; error: { message: string } | null }).map((x) => ({ ...x, cuentas: n.get(x.id)?.cuentas ?? 0, imputables: n.get(x.id)?.imputables ?? 0, huella: hu.get(x.id) ?? "" }));
 }
 
+// CTB-07. El último plan activado, si reemplaza a otro: qué cuentas del anterior tienen saldo o uso y cuáles cambian de código.
+export type CambioPlan = {
+  plan: string; codigo: string; nombre: string; desde: string; rige: boolean; con_saldo: number; faltan: number;
+  cambian: { codigo: string; nombre: string; clase: string; moneda: string; saldo: number; destino: string | null; fijo: string | null; pasada: boolean }[];
+};
+export async function cambioPlan(): Promise<CambioPlan | null> {
+  const c = ok(await (await crearCliente()).rpc("cambio_plan")) as CambioPlan | []; // sin cambio de plan, la base devuelve nulo
+  return Array.isArray(c) ? null : c;
+}
+
 // Todas las cuentas de un plan, encendidas o no. shortcut: PostgREST devuelve hasta 1000 filas (el plan V1.1 tiene 262); paginar si pasa de ahí.
 export async function cuentasDelPlan(plan: string): Promise<CuentaPlan[]> {
   return ok(await (await crearCliente()).from("v_cuentas")

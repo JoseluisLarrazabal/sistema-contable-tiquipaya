@@ -6,6 +6,7 @@
 #  (b) contabilizar mientras se activa otro plan   (c) ... se cierra el periodo   (d) ... se cierra el fondo
 #  (f) doble reversión simultánea
 #  (g) fuera de READ COMMITTED se rechaza; el UPDATE directo de la vigencia de un plan espera a los asientos en curso
+#  (h) doble envío del paso de saldos a un plan nuevo
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=cccccccc-0000-0000-0000-0000000000e1
@@ -207,6 +208,17 @@ wait
 comprobar "(g3) el asiento se contabiliza" ok "$(cat "$OUT/g3a.res")"
 comprobar "(g3) el UPDATE directo es rechazado" fail "$(cat "$OUT/g3b.res")"
 grep -q 'ya hay asientos con fecha igual o posterior' "$OUT/g3b.err" && ok "(g3) con el motivo de la regla" || fallo "(g3) motivo inesperado: $(cat "$OUT/g3b.err")"
+
+# ---------------------------------------------------------------- (h) CTB-07: doble envío del paso de saldos al plan nuevo, con un asiento del plan viejo en curso
+viejos() { q -c "select count(*) from (select 1 from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where c.plan_id = '$P0' group by c.id, l.centro_costo_id having sum(l.debe - l.haber) <> 0) x"; }
+sesion h0 "begin; $(crear h0 3 2020-07-20) commit;"
+esperar_sleep "'h0','"
+for i in 1 2; do sesion "h$i" "begin; $(jwt $ADM) select public.traspasar_saldos_plan('$P1'); select pg_sleep(1); commit;"; done
+esperar_bloqueo "traspasar_saldos_plan" && ok "(h) el paso de saldos espera al asiento en curso" || fallo "(h) el paso de saldos no esperó"
+wait
+comprobar "(h) el asiento en curso se confirma y un solo envío pasa los saldos" "ok 1" "$(cat "$OUT/h0.res") $(cat "$OUT"/h[12].res | grep -c '^ok$' || true)"
+comprobar "(h) el otro recibe su motivo" 1 "$(cat "$OUT"/h[12].err | grep -c 'No queda ningún saldo' || true)"
+comprobar "(h) el plan viejo queda en cero, con el asiento en curso incluido" 0 "$(viejos)"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
 echo "OK: libro contable bajo concurrencia"

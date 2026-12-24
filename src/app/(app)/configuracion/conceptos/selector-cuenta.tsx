@@ -52,7 +52,7 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name 
       <span id={`${id}a`} className="hint" role="status">
         {exacta ? `Cuenta ${exacta}: ${cuentas.find((c) => c.codigo === exacta)?.nombre}.`
           : oculta ? `La cuenta ${oculta.codigo} (${oculta.nombre}) es en dólares y este concepto cobra un precio en Bs: elige una cuenta en bolivianos.`
-          : texto.trim() && coincide.length === 0 ? "No hay una cuenta de detalle (imputable) con ese código o nombre." : "Solo se ofrecen las cuentas de detalle del plan vigente."}
+          : texto.trim() && coincide.length === 0 ? "No hay una cuenta de detalle (imputable) con ese código o nombre." : "Solo se ofrecen cuentas de detalle encendidas."}
       </span>
       <ErrorCampo name={name} />
     </div>

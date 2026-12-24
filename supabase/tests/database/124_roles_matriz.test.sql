@@ -23,6 +23,8 @@ insert into catalogo values
   ('consulta', 'ADM', 'errores_sistema listar_usuarios'),
   ('consulta', 'ADM CON VEN FIS', 'activo_categorias activo_historial activos_fijos depreciaciones inventario_movimientos materiales reporte_activos'),
   ('consulta', 'ADM CON', 'activos_configuracion depreciacion_previa'),
+  ('consulta', 'ADM CON', 'cambio_plan'),
+  ('cambio', 'ADM CON', 'guardar_equivalencias_plan traspasar_saldos_plan'),
   ('cambio', 'ADM CON', 'anular_baja_activo anular_depreciacion guardar_cuentas_activos registrar_depreciacion'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),
   ('cambio', 'ADM CON AUX', 'vender'),

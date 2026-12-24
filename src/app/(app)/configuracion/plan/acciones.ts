@@ -107,6 +107,27 @@ export const desactivarPlan = accion(async (f, rpc) => {
 
 export const contabilizarPendientes = accion(async (_f, rpc) => textoResumen(await contabilizarTodo(() => rpc("contabilizar_pendientes", { p_limite: 200 }) as Promise<Lote>), (n) => `${n} ${n === 1 ? "cobro" : "cobros"}`));
 
+// CTB-07. Un campo vacío quita la equivalencia; escrito y sin elegir de la lista, se rechaza: se guardaría vacío y sin aviso.
+export const guardarEquivalencias = accion(async (f, rpc) => {
+  const pares = f.getAll("origen").map(String).map((o) => {
+    const campo = `eq-${o}`, destino = String(f.get(campo) ?? "").trim();
+    if (!destino && String(f.get(`${campo}-texto`) ?? "").trim()) throw new Invalida("Elige la cuenta de la lista, o deja el campo vacío.", campo);
+    return [o, destino ? cuenta(f, campo) : null];
+  });
+  await rpc("guardar_equivalencias_plan", { p_plan: uuid(f, "plan"), p_equivalencias: Object.fromEntries(pares) });
+  return { ok: "Equivalencias guardadas." };
+});
+
+export const pasarSaldos = accion(async (f, rpc) => {
+  const plan = uuid(f, "plan");
+  if (f.get("confirmo") !== plan) throw new Invalida("Confirma que quieres pasar los saldos al plan nuevo.");
+  const r = (await rpc("traspasar_saldos_plan", { p_plan: plan })) as { fecha: string; asientos: number; saldos: number; reglas: number };
+  return {
+    ok: `Saldos pasados con fecha ${formatearFecha(r.fecha)}: ${r.saldos} en ${r.asientos} ${r.asientos === 1 ? "asiento" : "asientos"}.${r.reglas ? ` Reglas contables puestas al día: ${r.reglas}.` : ""}`,
+    detalle: ["Si hay cobros sin asiento, usa «Contabilizar pendientes».", "Compara cajas, deudas y ahorro con los libros en Contabilidad, Conciliación."],
+  };
+});
+
 // CTB-10. La base rechaza el código repetido, la madre que recibe movimientos y apagar una cuenta en uso o con saldo, y dice por qué.
 export const agregarCuenta = accion(async (f, rpc) => {
   const madre = cuenta(f, "madre"), cod = cuenta(f, "codigo");

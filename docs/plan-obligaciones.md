@@ -120,7 +120,7 @@ Migraciones `20261231200000_obligaciones.sql` (tablas, libro y motor) y `2026123
 
 **Límites conocidos**
 
-- Un `traspaso_plan` con deudas funciona si la cuenta conserva su código en el plan nuevo (no probado). Si cambia de código, falta que CTB-07 versione `cuenta_codigo` en la deuda.
+- La cuenta de una deuda conserva su código al cambiar de plan de cuentas ([`plan-cambio-plan.md`](plan-cambio-plan.md)).
 - La tolerancia de conversión en USD solo falla con una reexpresión de más de unos USD 89.600 en una línea (la tasa lleva seis decimales).
 - **Centavos que la caja no puede cobrar:** si queda un saldo menor que lo que un recibo admite (0,10) o un resto en USD, se cierra con una condonación.
 - **Deuda anterior al sistema:** su fecha original no se guarda; la fecha de la deuda es la de su asiento. Va en la descripción si hace falta.

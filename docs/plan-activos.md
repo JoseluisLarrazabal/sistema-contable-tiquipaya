@@ -37,5 +37,5 @@
 - No registrar a mano la depreciación de un activo que está en el registro: el sistema no la ve y la volvería a proponer.
 - Que la contadora confirme la vida útil de cada categoría y si alguna lleva valor residual (hoy no se admite).
 - Amortización de intangibles: es el mismo cálculo; basta una categoría con sus cuentas.
-- Cambio de plan de cuentas (CTB-07): las cuentas de la categoría van por código; al cambiar de plan hay que revisarlas.
+- Las cuentas de la categoría conservan su código al cambiar de plan de cuentas ([`plan-cambio-plan.md`](plan-cambio-plan.md)).
 - Impresora real, Excel de Windows y lector de pantalla.
