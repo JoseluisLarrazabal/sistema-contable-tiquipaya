@@ -12,7 +12,7 @@ import { salir } from "@/lib/acciones-sesion";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import type { ReciboImpreso } from "@/lib/impresion";
-import { escribe, soloMira, type Rol } from "@/lib/menu";
+import { escribe, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
@@ -34,10 +34,10 @@ const monto = (v: number | string, moneda: string) => `${moneda === "USD" ? "USD
 type Datos = { lista: Fila[]; tasa: Tasa };
 type Persona = { nombre: string; codigo: string; placa: string | null };
 
-export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
+export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol: Rol; mira: boolean; inicial: Datos | null }) {
   const papel = usePapel(); // recibo del talonario de contingencia
   const llave = llaveDe(LLAVE, papel);
-  const mira = soloMira(rol); // VEN y FIS: buscan y leen, sin registrar ni imprimir
+  // mira: fiscalización, y el delegado mientras no le habiliten el ahorro. Buscan y leen, sin registrar ni imprimir.
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null } });
   const { lista, tasa } = datos;
@@ -393,7 +393,7 @@ export function Ahorros({ usuario, rol, inicial }: { usuario: string; rol: Rol; 
                           <td className="num">{m.serie} {numero(m.numero)}{m.anulado && <span className="tag-void">Anulado</span>}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}</td>
                           <td className="num">{monto(m.importe, m.moneda)}</td>
                           {/* Solo el recibo AH: el ahorro pagado junto con hojas sale en el recibo de la hoja. La devolución no la imprime AUX. */}
-                          <td>{m.serie === "AH" && sePuedeImprimir(m.moneda) && !(rol === "AUX" && Number(m.importe) < 0) && reimprimir(m)}</td>
+                          <td>{m.serie === "AH" && sePuedeImprimir(m.moneda) && !((rol === "AUX" || rol === "VEN") && Number(m.importe) < 0) && reimprimir(m)}</td>
                         </tr>
                       ))}
                   </tbody>

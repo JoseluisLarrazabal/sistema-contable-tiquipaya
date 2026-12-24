@@ -22,6 +22,14 @@ export const guardarImpresionHoja = accion(async (f, rpc) => {
   return { ok: activa ? "Guardado: la hoja de ruta se imprime." : "Guardado: la hoja de ruta ya no se imprime." };
 });
 
+// Solo ADM: quién puede cobrar es parte de los permisos.
+export const guardarDelegado = crearAccion("configuracion", "/configuracion", "ADM")(async (f, rpc) => {
+  const [hojas, ahorro] = [f.get("hojas") === "si", f.get("ahorro") === "si"];
+  await rpc("guardar_delegado_cobro", { p_hojas: hojas, p_ahorro: ahorro });
+  const puede = [hojas && "vende hojas de ruta", ahorro && "registra ahorro"].filter(Boolean).join(" y ");
+  return { ok: puede ? `Guardado: el delegado ${puede}.` : "Guardado: el delegado solo mira." };
+});
+
 export const configurarSerie = accion(async (f, rpc) => {
   const cod = codigoSerie(f, "serie");
   const ultimo = numeroInicial(f, "ultimo");

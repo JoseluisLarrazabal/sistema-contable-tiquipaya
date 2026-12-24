@@ -23,7 +23,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | CTB-12 · **CEO** | **Hecha, sin unir.** Glosa completa en los asientos automáticos. Se graba con el asiento y no se cambia | Equipo técnico |
 | REP-08 · **CEO** | **Hecha, sin unir.** Libro Diario con su formato y hasta la gestión completa. Incluye REP-07 | Equipo técnico |
 | REP-09 · **CEO** | **Hecha, sin unir.** Libro Mayor con su formato, por persona y vehículo. Incluye CXC-07 | Equipo técnico |
-| ROL-06 · **CEO** | El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
+| ROL-06 · **CEO** | **Hecha, sin unir.** El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
 | BAN-06 y OPE-05 · **CEO** | **Hechas, sin unir.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
 | CXC-05, CC-02 | Terminados; falta unirlos | CTO: permiso o CI |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato | Anett |

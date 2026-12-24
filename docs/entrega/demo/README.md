@@ -25,7 +25,7 @@ Contraseña de todos: `Demo-smtt-2026`.
 | Contadora | con@smtt.example |
 | Auxiliar | aux@smtt.example |
 | Secretaria de ahorro | sec@smtt.example |
-| Delegado (ve y vende hojas) | ven@smtt.example |
+| Delegado (solo mira) | ven@smtt.example |
 | Fiscalización (solo ve) | fis@smtt.example |
 
 ## Vehículos para probar

@@ -102,7 +102,7 @@ Estos casos se agregan a `docs/entrega/qa/QA-03-dia-esperado.csv` y a `docs/entr
 | Interés mensual de préstamo | Interés ficticio de Bs 50 | Interés separado; el capital no baja |
 | Recibo de ahorro en térmica | Ahorro Bs 15.00 ficticio | Ticket térmico 8 × 10 cm solo para AH; hoja y ahorro siguen separados |
 | Ahorro: recepción y devolución | Recepción cierra el 30-nov y se reanuda en la semana 1 (28-dic-2026) | Devolución ordinaria: campaña de ~2 semanas fijada por la dirigencia con comunicado; recibo de la secretaria especial. Devolución anticipada: solo venta de línea o emergencia de salud, con carta, por la contadora. No son retiros parciales del ADM |
-| Usuarios y permisos | Un usuario por persona | Perfiles: contadora, auxiliar, secretaria especial (ahorros), delegado que vende hojas pero no edita, comisión fiscalizadora de solo lectura y superadministrador. Nunca una cuenta compartida |
+| Usuarios y permisos | Un usuario por persona | Perfiles: contadora, auxiliar, secretaria especial (ahorros), delegado que solo mira, comisión fiscalizadora de solo lectura y superadministrador. Nunca una cuenta compartida |
 | Precios | Cambio de precio por rol | Solo la contadora cambia precios; un precio estable pide confirmación adicional; ADM y AUX no pueden |
 | Impresión por lotes | Varios recibos con filtros | La contadora puede emitir varios recibos juntos con filtros, sin duplicar cobros |
 

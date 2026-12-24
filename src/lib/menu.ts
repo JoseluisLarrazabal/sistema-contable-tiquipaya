@@ -9,6 +9,9 @@ export const ESCRIBE: Rol[] = ["CON", "ADM"];
 export const LECTURA: Rol[] = ["CON", "ADM", "VEN", "FIS"];
 export const escribe = (rol: Rol) => ESCRIBE.includes(rol);
 export const soloMira = (rol: Rol) => rol === "VEN" || rol === "FIS";
+// Qué puede cobrar el delegado: apagado de fábrica, lo habilita Administración en Configuración, Cajas (ROL-06). La base lo vuelve a exigir.
+export type Cobra = { hojas: boolean; ahorro: boolean };
+export const NO_COBRA: Cobra = { hojas: false, ahorro: false };
 // El responsable de una caja la cuenta aunque no entre a Cajas.
 export const ARQUEO: Rol[] = [...LECTURA, "AUX", "SEC"];
 
@@ -37,11 +40,11 @@ const MENU: Entrada[] = [
 
 export type ItemMenu = Omit<Entrada, "roles">;
 
-export function menuPara(rol: Rol): ItemMenu[] {
-  return MENU.filter((e) => e.roles.includes(rol)).map((e) => ({ etiqueta: e.etiqueta, icono: e.icono, grupo: e.grupo, ruta: e.ruta }));
+export function menuPara(rol: Rol, cobra: Cobra = NO_COBRA): ItemMenu[] {
+  return MENU.filter((e) => e.roles.includes(rol) && (rol !== "VEN" || e.ruta !== "/cobrar" || cobra.hojas)).map((e) => ({ etiqueta: e.etiqueta, icono: e.icono, grupo: e.grupo, ruta: e.ruta }));
 }
 
 // A dónde va quien pide una pantalla que no es suya: la primera de su menú.
-export function inicio(rol: Rol): string {
-  return menuPara(rol).find((i) => i.ruta)!.ruta!;
+export function inicio(rol: Rol, cobra?: Cobra): string {
+  return menuPara(rol, cobra).find((i) => i.ruta)!.ruta!;
 }

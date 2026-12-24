@@ -29,7 +29,7 @@ type Papel = "recibo" | "hoja";
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 
-export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | null; rol: Rol; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
+export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida: Fila | null; rol: Rol; conAhorro: boolean; alNuevo: () => void; alOcupado: (ocupado: boolean) => void }) {
   const puedeAnular = escribe(rol);
   const papel = usePapel(); // recibo del talonario de contingencia
   const vehiculo = elegida?.vehiculo_id ?? null;
@@ -575,7 +575,7 @@ export function Cobro({ elegida, rol, alNuevo, alOcupado }: { elegida: Fila | nu
                 )}
                 {ahorroPanel > 0 && <Linea t="Ahorro" v={formatearBs(ahorroPanel)} />}
               </dl>
-              {modo === "hoja" && rol !== "VEN" && (
+              {modo === "hoja" && conAhorro && (
                 <div className="field">
                   <label htmlFor="ahorro">Ahorro (opcional, Bs)</label>
                   <input className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroTxt} readOnly={bloqueado}

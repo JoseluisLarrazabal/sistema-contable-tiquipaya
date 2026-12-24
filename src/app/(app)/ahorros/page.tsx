@@ -29,7 +29,7 @@ async function Pantalla() {
         {ctx.rol !== "AUX" && <Link href="/ahorros/devolucion" className="btn">Devolución de ahorros</Link>}
         {escribe(ctx.rol) && <Link href="/ahorros/consulta" className="enlace">Saldos por socio y cobertura</Link>}
       </div>
-      <Ahorros usuario={ctx.userId} rol={ctx.rol} inicial={lectura.ok ? lectura : null} />
+      <Ahorros usuario={ctx.userId} rol={ctx.rol} mira={!ctx.cobra.ahorro} inicial={lectura.ok ? lectura : null} />
     </section>
   );
 }

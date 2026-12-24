@@ -15,7 +15,7 @@
 | Contadora | CON | Todo lo de la operación y la contabilidad, incluido lo que hoy es solo de ADM. Es la única que cambia precios |
 | Auxiliar | AUX | Lo de hoy, más ahorro sin hoja: registrarlo, emitir su recibo y ver saldo y movimientos |
 | Secretaria extraordinaria de ahorro | SEC (nuevo) | Solo ahorro: registrar, consultar y la devolución ordinaria (AHO-03) |
-| Delegado | VEN (nuevo) | Vender hojas y ver todo. No anula ni corrige |
+| Delegado | VEN (nuevo) | **Solo mira** (CEO, 23-dic). Vender hojas y registrar ahorro están apagados; se habilitan por separado (ROL-06) |
 | Fiscalizadores | FIS (nuevo) | Ver todo. No modifican nada |
 
 Cada persona con su propio usuario.
@@ -51,12 +51,13 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 | Autorizar o anular un ajuste de arqueo | sí | — | — | — | — | — |
 | Precios (`guardar_tarifa`), deudas y sus cobros, semanas previas | — (igual que antes) | sí | — | — | — | — |
 | Anular recibos | sí | sí | — | — | — | — |
-| `cobrar_hojas` | sí | sí | sí | — | sí, sin ahorro | — |
+| `cobrar_hojas` | sí | sí | sí | — | solo si se le habilita | — |
 | Frecuencias, otros ingresos, nivelación suelta | sí | sí | sí | — | — | — |
 | Asientos manuales: registrar, anular | sí | sí | — | — | — | — |
 | Asientos manuales y cierre de mes (lectura) | sí | sí | — | — | sí | sí |
-| `imprimir_recibos` | sí | sí | sí, solo entradas | solo AH | solo hojas y nivelación | — |
-| `registrar_ahorro`, `ahorro_por_clave` | sí | sí | sí | sí | — | — |
+| `imprimir_recibos` | sí | sí | sí, solo entradas | solo AH | solo lo que tenga habilitado | — |
+| `registrar_ahorro`, `ahorro_por_clave` | sí | sí | sí | sí | solo si se le habilita | — |
+| Habilitar cobros al delegado (`guardar_delegado_cobro`) | sí | — | — | — | — | — |
 | Devolución ordinaria del ahorro, en campaña | sí | sí | — | sí, completa | — | — |
 | Devolución anticipada, con carta | — | sí | — | — | — | — |
 | Fechas de la campaña (`guardar_campana_ahorro`) | sí | sí | — | — | — | — |
@@ -71,6 +72,15 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 - Qué recibo imprimen SEC y VEN sale de lo registrado (kardex para hojas y nivelación; serie AH y caja de ahorro para el ahorro), no del uso que hoy tenga el concepto: moverlo no quita reimpresiones.
 - Frecuencias pendientes: FIS la abre desde el kardex, VEN desde Cobrar; ninguno de los dos cobra desde ahí.
 - Quien solo mira no restaura ni consulta un envío que quedó guardado de cuando podía escribir.
+
+## El delegado solo mira (ROL-06, CEO 23-dic)
+
+- Reemplaza la decisión del 22-dic de que vende hojas. Dos interruptores de la organización, `delegado_hojas` y `delegado_ahorro`, **apagados de fábrica**. Los cambia solo Administración, en Configuración, Cajas.
+- El control está en `app.caja_de`, por donde pasa todo cobro, después del candado de las cajas: un cobro en curso termina antes de que se apague.
+- Encendido, cada cobro entra en la caja que tiene asignada; si hay varias y no tiene una, no cobra y Configuración avisa.
+- Apagarlo se rechaza mientras quede dinero en su caja. Una caja compartida con otra persona no lo frena.
+- **Omitido:** la devolución de ahorros, los otros ingresos, las frecuencias y la nivelación suelta siguen sin admitir al delegado, aunque se habilite.
+- Migración `20270201200000_delegado_mira`, prueba 161.
 
 ## Límites
 

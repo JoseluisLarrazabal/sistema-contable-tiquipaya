@@ -570,13 +570,14 @@ where o.nombre = 'SMTT (desarrollo)'
       ('00000000-0000-4000-8000-0000000000d1', 'ingresos', 'ING'), ('00000000-0000-4000-8000-0000000000d1', 'ahorro', 'AHO'),
       ('00000000-0000-4000-8000-0000000000a1', 'ingresos', 'IAU'), ('00000000-0000-4000-8000-0000000000a1', 'ahorro', 'AAU'),
       ('00000000-0000-4000-8000-0000000000e1', 'ingresos', 'IDE'), ('00000000-0000-4000-8000-0000000000f1', 'ahorro', 'ASE')) a (u, tipo, caja);
-    -- Un movimiento en cada caja nueva.
+    -- Un movimiento en cada caja nueva, menos la del delegado.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
     perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000004', v_veh,
       array[v_lunes], null, 90);
     perform public.registrar_ahorro('demo-ahorro-0003', jsonb_build_object('moneda', 'BOB', 'importe', 25,
       'persona_id', v_j ->> 'DEMO-03'));
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+    -- El delegado solo mira (ROL-06): la segunda hoja la vende Contabilidad y la caja del delegado queda en cero.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000005', v_veh2,
       array[v_lunes], null, 90);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","role":"authenticated"}', true);

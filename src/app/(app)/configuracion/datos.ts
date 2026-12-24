@@ -1,4 +1,5 @@
 import type { Feriado } from "@/lib/feriados";
+import { NO_COBRA, type Cobra } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Usuario } from "@/lib/usuarios-nucleo";
 import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
@@ -27,6 +28,10 @@ export async function estado(): Promise<Item[]> {
 }
 export async function imprimeHoja(): Promise<boolean> {
   return (ok(await (await crearCliente()).from("v_ajustes").select("imprimir_hoja_ruta")) as { imprimir_hoja_ruta: boolean }[])[0]?.imprimir_hoja_ruta ?? true;
+}
+export async function delegadoCobra(): Promise<Cobra> {
+  const a = (ok(await (await crearCliente()).from("v_ajustes").select("delegado_hojas, delegado_ahorro")) as { delegado_hojas: boolean; delegado_ahorro: boolean }[])[0];
+  return a ? { hojas: a.delegado_hojas, ahorro: a.delegado_ahorro } : NO_COBRA;
 }
 export async function gestiones(): Promise<Gestion[]> {
   return ok(await (await crearCliente()).from("v_gestiones").select("*").order("anio", { ascending: false }));

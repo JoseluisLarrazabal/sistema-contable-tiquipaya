@@ -3,8 +3,8 @@ import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { CAJA_TIPOS, MONEDAS } from "@/lib/configuracion-entrada";
-import { asignarCaja, guardarCaja, guardarCuentaBancaria, quitarCaja } from "../acciones";
-import { asignaciones, cajas, cuentasImputables, usuariosDeCaja } from "../datos";
+import { asignarCaja, guardarCaja, guardarCuentaBancaria, guardarDelegado, quitarCaja } from "../acciones";
+import { asignaciones, cajas, cuentasImputables, delegadoCobra, usuariosDeCaja } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 
 export const metadata = { title: "Cajas" };
@@ -15,7 +15,7 @@ export default function Page() {
 
 async function Cajas(rol: Rol) {
   const edita = escribe(rol);
-  const [lista, usuarios, asignadas, cuentas] = await Promise.all([cajas(), usuariosDeCaja(), asignaciones(), edita ? cuentasImputables() : []]);
+  const [lista, usuarios, asignadas, delegado, cuentas] = await Promise.all([cajas(), usuariosDeCaja(), asignaciones(), delegadoCobra(), edita ? cuentasImputables() : []]);
   const email = new Map(usuarios.map((u) => [u.id, u.email]));
   const de = (tipo: string, moneda: string) => `${CAJA_TIPOS[tipo] ?? tipo} ${moneda === "USD" ? "$us" : "Bs"}`;
   return (
@@ -116,6 +116,14 @@ async function Cajas(rol: Rol) {
           ))}</tbody>
         </Tabla>
       )}
+      <h2 className="sec">Delegado</h2>
+      <p className="hint">Ve todo el sistema y no cobra. Si la dirigencia lo decide, se le habilita aquí; cada cobro entra en su propia caja, que se le asigna arriba. Para apagarlo, primero tiene que entregar el dinero de su caja.</p>
+      {rol === "ADM" ? (
+        <FormAccion accion={guardarDelegado} boton="Guardar delegado" secundario>
+          <div className="field cfg-confirma"><label><input key={String(delegado.hojas)} type="checkbox" name="hojas" value="si" defaultChecked={delegado.hojas} /> Vende hojas de ruta</label></div>
+          <div className="field cfg-confirma"><label><input key={String(delegado.ahorro)} type="checkbox" name="ahorro" value="si" defaultChecked={delegado.ahorro} /> Registra ahorro</label></div>
+        </FormAccion>
+      ) : <p>{delegado.hojas ? "Vende hojas de ruta" : "No vende hojas de ruta"} y {delegado.ahorro ? "registra ahorro" : "no registra ahorro"}. Lo cambia Administración.</p>}
       <AvisoPagina />
     </>
   );
