@@ -7,11 +7,7 @@ begin
   execute replace(v, p_antes, p_despues);
 end $$;
 
--- ---------------------------------------------------------------- egresos: el fondo lo pone el concepto (lo hace registrar_operacion)
-select pg_temp.parchar('public.registrar_egreso(text,jsonb,boolean)', '  if p_datos ? ''fondo'' and jsonb_typeof(p_datos -> ''fondo'') = ''string'' then
-    v_linea := v_linea || jsonb_build_object(''fondo'', p_datos ->> ''fondo'');
-  end if;
-', '');
+-- ---------------------------------------------------------------- egresos: el fondo lo pone el concepto
 select pg_temp.parchar('public.registrar_egreso(text,jsonb,boolean)', '  -- El concepto ganó fondo después de que la pantalla cargó sus datos: sin esto se registraría con un fondo que la persona no vio.
   -- La pantalla siempre envía la clave «fondo» (null = sin fondo). El hint le dice que recargue.
   if v_conc.centro_costo_id is not null and jsonb_typeof(p_datos -> ''fondo'') is distinct from ''string'' then

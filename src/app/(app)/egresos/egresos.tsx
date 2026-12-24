@@ -157,10 +157,10 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
     const campo = r.motivo === "entrada" ? r.campo : undefined;
     if (r.motivo === "recargar") {
       // El formulario queda bloqueado hasta terminar de releer: así lo que llega no pisa lo que la persona esté cambiando.
-      dispatch({ t: "rechazado", recargando: true, falla: { texto: "El concepto cambió. Ya se cargaron los datos nuevos: revísalo y vuelve a registrar.", campo: "concepto" } });
+      dispatch({ t: "rechazado", recargando: true, falla: { texto: "El concepto cambió en Configuración. Revísalo y vuelve a registrar.", campo: "concepto" } });
       const n = await refrescar();
       clave.current = null;
-      setF((a) => ({ ...a, fondo: n?.conceptos.find((c) => c.codigo === a.concepto)?.fondo ?? "" }));
+      if (n) setF((a) => ({ ...a, fondo: n.conceptos.find((c) => c.codigo === a.concepto)?.fondo ?? "" })); // sin datos nuevos sigue el fondo que se ve
       enVuelo.current = false;
       pedirFoco("concepto");
       dispatch({ t: "recargada" });

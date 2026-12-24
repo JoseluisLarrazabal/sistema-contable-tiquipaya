@@ -199,7 +199,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             </div>
             {!def.efectivo && (
               <div className="field">
-                <label htmlFor={id("contrapartida")}>{caso === "reconocida" ? "Cuenta del ingreso" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
+                <label htmlFor={id("contrapartida")}>{caso === "reconocida" || caso === "plan" ? "Cuenta del ingreso" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
                 <select id={id("contrapartida")} className="input" value={f.contrapartida} disabled={!editable} aria-invalid={invalido("contrapartida")} aria-describedby={desc("contrapartida")} onChange={(e) => poner({ contrapartida: e.target.value, fondo: "" })}>
                   <option value="">Elige la cuenta</option>
                   {contrapartidas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}

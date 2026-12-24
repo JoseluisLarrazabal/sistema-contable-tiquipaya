@@ -38,7 +38,7 @@ Fuera: plantillas, vista previa, restablecer, volver a una versión anterior, po
 
 - Cierre de un fondo: la validación actual mira las reglas; tiene que mirar también `concepto_fondo`.
 - Una tarifa futura con reparto propio: `app.verificar_reparto_futuro` tiene que seguir valiendo.
-- Egresos y otros ingresos dejan elegir el fondo en cada operación: ese fondo sigue mandando sobre el habitual.
+- Otros ingresos dejan elegir el fondo en cada operación: ese fondo sigue mandando sobre el habitual. En los egresos no se elige: es el del concepto (contadora, 24-dic).
 - La hoja y la nivelación reparten 57/18/3/6/6 en bolivianos de Bs 90, no en porcentaje.
 
 ## Verificación
