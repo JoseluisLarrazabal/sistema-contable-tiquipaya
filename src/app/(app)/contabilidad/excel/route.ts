@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   if (e.libro === "mayor" && !e.cuenta) return texto("Elige la cuenta del libro mayor.", 400);
 
   const { desde, hasta } = e.periodo;
-  const lectura = await leerLibro(await crearCliente(), { libro: e.libro, desde, hasta, cuenta: e.cuenta, fondo: e.fondo, nivel: e.nivel, detalle: e.detalle });
+  const lectura = await leerLibro(await crearCliente(), { libro: e.libro, desde, hasta, cuenta: e.cuenta, fondo: e.fondo, persona: e.persona, nivel: e.nivel, detalle: e.detalle });
   if (!lectura.ok) {
     if (lectura.codigo === "42501") return texto("Tu rol no tiene acceso a los libros.", 403);
     if (lectura.codigo === "57014") return texto(mensajeLibro(lectura).mensaje, 413);

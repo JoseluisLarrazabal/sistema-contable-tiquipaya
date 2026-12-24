@@ -7,6 +7,7 @@ import { AnularAsiento, type Asiento } from "@/components/anular-asiento";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
+import { rutaMayor } from "@/lib/libros";
 import { TIPOS } from "@/lib/obligaciones-entrada";
 import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
@@ -72,7 +73,8 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
           <dt>{ficha.tipo === "cobrar" ? "Ya cobrado o rendido" : "Ya pagado o condonado"}</dt><dd className="num">{monto(ficha.aplicado, ficha.moneda)}</dd>
           <dt>Fecha</dt><dd className="num">{formatearFecha(ficha.fecha)}</dd>
           <dt>Próximo vencimiento</dt><dd className="num">{ficha.vence ? formatearFecha(ficha.vence) : Number(ficha.saldo) > 0 ? "Sin fecha" : "—"}</dd>
-          <dt>Cuenta</dt><dd className="num">{ficha.cuenta}{catalogos.deuda.find((c) => c.cuenta_codigo === ficha.cuenta)?.nombre ? ` · ${catalogos.deuda.find((c) => c.cuenta_codigo === ficha.cuenta)!.nombre}` : ""}</dd>
+          <dt>Cuenta</dt><dd className="num">{ficha.cuenta}{catalogos.deuda.find((c) => c.cuenta_codigo === ficha.cuenta)?.nombre ? ` · ${catalogos.deuda.find((c) => c.cuenta_codigo === ficha.cuenta)!.nombre}` : ""}
+            {(() => { const c = catalogos.deuda.find((x) => x.cuenta_codigo === ficha.cuenta && x.cuenta_id); return c?.cuenta_id ? <> · <Link href={rutaMayor(c.cuenta_id, `${catalogos.hoy.slice(0, 8)}01`, catalogos.hoy, undefined, ficha.persona_id)} className="enlace">Ver Mayor</Link></> : null; })()}</dd>
           {ficha.vehiculo && <><dt>Vehículo</dt><dd>{ficha.vehiculo}</dd></>}
           {ficha.tasa_pactada !== null && <><dt>Tasa pactada</dt><dd className="num">{tasaTexto(Number(ficha.tasa_pactada))}</dd></>}
           <dt>Descripción</dt><dd>{ficha.descripcion}</dd>

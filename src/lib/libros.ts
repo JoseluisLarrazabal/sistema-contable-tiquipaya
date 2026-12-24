@@ -39,7 +39,7 @@ export type Diario = { desde: string; hasta: string; cuenta?: Referencia; fondo?
 export type MovimientoMayor = { fecha: string; numero: number; asiento_id: string; tipo: string; glosa: string; recibo?: string | null; revierte?: NumeroAsiento | null; revertido_por?: NumeroAsiento | null;
   fondo?: string | null; persona?: string | null; importe_me?: number | null; tc?: number | null; debe: number; haber: number; saldo: number };
 export type Mayor = { desde: string; hasta: string; cuenta: { id: string; codigo: string; nombre: string; naturaleza: "deudora" | "acreedora"; moneda: "BOB" | "USD"; plan: string };
-  fondo?: Referencia; excede?: boolean; filas?: number; saldo_anterior: number; movimientos: MovimientoMayor[]; total: { movimientos: number; debe: number; haber: number }; saldo_final: number; pendientes: Pendientes };
+  fondo?: Referencia; persona?: { id: string; nombre: string }; excede?: boolean; filas?: number; saldo_anterior: number; movimientos: MovimientoMayor[]; total: { movimientos: number; debe: number; haber: number }; saldo_final: number; pendientes: Pendientes };
 
 export type CuentaSumas = { id: string; plan: string; codigo: string; nombre: string; nivel: number; naturaleza: "deudora" | "acreedora"; imputable: boolean;
   ant_deudor: number; ant_acreedor: number; debe: number; haber: number; fin_deudor: number; fin_acreedor: number; contrario_ant: boolean; contrario: boolean };
@@ -51,7 +51,7 @@ export type Opciones = { planes: { codigo: string; nombre: string; vigente_desde
 
 // ---- parámetros de la URL
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export type Entrada = { libro: ClaveLibro; periodo: Periodo; cuenta?: string; fondo?: string; nivel: number; detalle: boolean; errores: string[]; crudo: { desde?: string; hasta?: string } };
+export type Entrada = { libro: ClaveLibro; periodo: Periodo; cuenta?: string; fondo?: string; persona?: string; nivel: number; detalle: boolean; errores: string[]; crudo: { desde?: string; hasta?: string } };
 type Param = string | string[] | undefined;
 const uno = (v: Param) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
 
@@ -73,6 +73,7 @@ export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
   };
   const cuenta = libro === "sumas" ? undefined : id("cuenta", "cuenta");
   const fondo = id("fondo", "fondo");
+  const persona = libro === "mayor" ? id("persona", "persona") : undefined;
   let nivel = 5;
   if (libro === "sumas") {
     const n = uno(sp.nivel);
@@ -81,11 +82,11 @@ export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
     else errores.push("El nivel va de 1 a 5.");
   }
   const detalle = libro === "diario" && uno(sp.detalle) === "1";
-  return { libro, periodo, cuenta, fondo, nivel, detalle, errores, crudo: { desde, hasta } };
+  return { libro, periodo, cuenta, fondo, persona, nivel, detalle, errores, crudo: { desde, hasta } };
 }
 
 // ---- enlaces: lo que se conserva al pasar de un libro a otro
-type Filtros = { desde?: string; hasta?: string; cuenta?: string; fondo?: string; nivel?: number; detalle?: boolean };
+type Filtros = { desde?: string; hasta?: string; cuenta?: string; fondo?: string; persona?: string; nivel?: number; detalle?: boolean };
 // Al pasar a un libro con tope menor no se arrastra un periodo que no cabe (el Diario topa en 31 días): abre en su periodo por defecto.
 export function rutaLibro(libro: ClaveLibro, f: Filtros = {}): string {
   const q = new URLSearchParams({ l: libro });
@@ -96,13 +97,14 @@ export function rutaLibro(libro: ClaveLibro, f: Filtros = {}): string {
   }
   if (f.cuenta && libro !== "sumas") q.set("cuenta", f.cuenta);
   if (f.fondo) q.set("fondo", f.fondo);
+  if (libro === "mayor" && f.persona) q.set("persona", f.persona);
   if (libro === "sumas" && f.nivel && f.nivel !== 5) q.set("nivel", String(f.nivel));
   if (libro === "diario" && f.detalle) q.set("detalle", "1");
   return `/contabilidad?${q}`;
 }
 export const rutaExcel = (libro: ClaveLibro, f: Filtros) => rutaLibro(libro, f).replace("/contabilidad?", "/contabilidad/excel?");
 // Sumas y Saldos → el Mayor de una cuenta, con el mismo periodo y fondo. Mayor → el Diario del día del asiento.
-export const rutaMayor = (cuenta: string, desde: string, hasta: string, fondo?: string) => rutaLibro("mayor", { desde, hasta, cuenta, fondo });
+export const rutaMayor = (cuenta: string, desde: string, hasta: string, fondo?: string, persona?: string) => rutaLibro("mayor", { desde, hasta, cuenta, fondo, persona });
 export const rutaDiarioDia = (fecha: string) => rutaLibro("diario", { desde: fecha, hasta: fecha });
 
 export function atajosLibro(libro: ClaveLibro, hoy: string): { etiqueta: string; desde: string; hasta: string }[] {
@@ -138,6 +140,7 @@ export function lineasFiltro(libro: ClaveLibro, d: Diario | Mayor | Sumas): stri
   if (libro === "mayor") {
     const x = d as Mayor;
     return [`Cuenta: ${x.cuenta.codigo} · ${x.cuenta.nombre} (${x.cuenta.naturaleza}, plan ${x.cuenta.plan})`,
+      ...(x.persona ? [`Persona: ${x.persona.nombre}. Solo cuentan las líneas de esa persona.`] : []),
       ...(x.fondo ? [`Fondo: ${ref(x.fondo)}. Solo cuentan las líneas de ese fondo.`] : []),
       "Un movimiento por asiento: las líneas iguales van juntas, con sus importes sumados."];
   }

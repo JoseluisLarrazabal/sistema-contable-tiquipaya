@@ -43,10 +43,12 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const supabase = await crearCliente();
 
   const listo = p.ok && e.errores.length === 0 && (libro !== "mayor" || e.cuenta !== undefined);
-  const [opciones, lectura] = await Promise.all([
+  const [opciones, lectura, personas] = await Promise.all([
     leerOpciones(supabase),
-    listo ? leerLibro(supabase, { libro, desde: p.ok ? p.desde : "", hasta: p.ok ? p.hasta : "", cuenta: e.cuenta, fondo: e.fondo, nivel: e.nivel, detalle: e.detalle, tope: MAX_FILAS_PANTALLA }) : null,
+    listo ? leerLibro(supabase, { libro, desde: p.ok ? p.desde : "", hasta: p.ok ? p.hasta : "", cuenta: e.cuenta, fondo: e.fondo, persona: e.persona, nivel: e.nivel, detalle: e.detalle, tope: MAX_FILAS_PANTALLA }) : null,
+    supabase.from("v_personas").select("id,nombre").order("nombre"),
   ]);
+  const listaPersonas = (personas.data ?? []) as { id: string; nombre: string }[];
   let error: string | null = null;
   if (lectura && !lectura.ok) {
     if (lectura.codigo === "42501") redirect("/sin-acceso");
@@ -59,12 +61,12 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   // Con una fecha inválida el formulario conserva lo escrito en vez de borrarlo.
   const desde = p.ok ? p.desde : e.crudo.desde ?? "";
   const hasta = p.ok ? p.hasta : e.crudo.hasta ?? "";
-  const filtros = { desde: p.ok && p.explicito ? p.desde : undefined, hasta: p.ok && p.explicito ? p.hasta : undefined, fondo: e.fondo, cuenta: e.cuenta, nivel: e.nivel, detalle: e.detalle };
+  const filtros = { desde: p.ok && p.explicito ? p.desde : undefined, hasta: p.ok && p.explicito ? p.hasta : undefined, fondo: e.fondo, cuenta: e.cuenta, persona: e.persona, nivel: e.nivel, detalle: e.detalle };
   const cab = p.ok
     ? { org: ctx.orgNombre, usuario: ctx.nombre, desde: p.desde, hasta: p.hasta, contabiliza: !soloMira(ctx.rol),
         emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) }
     : null;
-  const excel = p.ok ? rutaExcel(libro, { desde: p.desde, hasta: p.hasta, cuenta: e.cuenta, fondo: e.fondo, nivel: e.nivel, detalle: e.detalle }) : null;
+  const excel = p.ok ? rutaExcel(libro, { desde: p.desde, hasta: p.hasta, cuenta: e.cuenta, fondo: e.fondo, persona: e.persona, nivel: e.nivel, detalle: e.detalle }) : null;
   const def = LIBROS[libro];
   const grande = lectura?.ok && lectura.libro !== "sumas" && lectura.datos.excede === true;
   const filas = lectura?.ok && lectura.libro !== "sumas" ? lectura.datos.filas ?? 0 : 0;
@@ -92,12 +94,20 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
             </Link>
           ))}
         </nav>
-        <form method="get" className="lib-form" aria-label="Filtros del libro" key={[libro, desde, hasta, e.cuenta, e.fondo, e.nivel, e.detalle].join("|")}>
+        <form method="get" className="lib-form" aria-label="Filtros del libro" key={[libro, desde, hasta, e.cuenta, e.fondo, e.persona, e.nivel, e.detalle].join("|")}>
           <input type="hidden" name="l" value={libro} />
           <div className="field"><label htmlFor="lib-desde">Desde</label><input id="lib-desde" name="desde" type="date" autoComplete="off" className="input" defaultValue={desde} max={hoy} required /></div>
           <div className="field"><label htmlFor="lib-hasta">Hasta</label><input id="lib-hasta" name="hasta" type="date" autoComplete="off" className="input" defaultValue={hasta} max={hoy} required /></div>
           {libro !== "sumas" && opciones && (
             <div className="field lib-cuenta"><label htmlFor="lib-cuenta">{libro === "mayor" ? "Cuenta" : "Cuenta (opcional)"}</label><SelectorCuenta id="lib-cuenta" opciones={opciones} valor={e.cuenta} obligatoria={libro === "mayor"} /></div>
+          )}
+          {libro === "mayor" && (
+            <div className="field"><label htmlFor="lib-persona">Persona (opcional)</label>
+              <select id="lib-persona" name="persona" className="input" defaultValue={e.persona ?? ""}>
+                <option value="">Todas las personas</option>
+                {listaPersonas.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+              </select>
+            </div>
           )}
           {opciones && (
             <div className="field"><label htmlFor="lib-fondo">Fondo</label>
