@@ -22,9 +22,8 @@ export const registrarTraspasoFondo = accion(async (f, rpc) => {
   return { ok: `Traspaso registrado con el asiento N.º ${d.numero}. Imprime la constancia para las firmas.` };
 });
 
-export const guardarCuentasTraspaso = accion(async (f, rpc) => {
-  if (!crudo(f, "debe")) throw new Invalida("Elige la cuenta de la lista.", "debe");
-  if (!crudo(f, "haber")) throw new Invalida("Elige la cuenta de la lista.", "haber");
-  await rpc("guardar_cuentas_traspaso_fondo", { p_debe: cuenta(f, "debe"), p_haber: cuenta(f, "haber") });
-  return { ok: "Cuentas guardadas. Rigen para los traspasos que registres desde ahora." };
+export const guardarCuentaTraspaso = accion(async (f, rpc) => {
+  if (!crudo(f, "cuenta")) throw new Invalida("Elige la cuenta de la lista.", "cuenta");
+  await rpc("guardar_cuenta_traspaso_fondo", { p_cuenta: cuenta(f, "cuenta") });
+  return { ok: "Cuenta guardada. Rige para los traspasos que registres desde ahora." };
 });

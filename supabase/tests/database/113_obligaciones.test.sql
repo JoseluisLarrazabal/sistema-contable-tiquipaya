@@ -1,5 +1,5 @@
 begin;
-select plan(252);
+select plan(254);
 
 -- CXC-01/02 y CXP-01/02: cuentas por cobrar y por pagar. Base de datos (PR 1 de docs/plan-obligaciones.md).
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre.
@@ -257,6 +257,10 @@ select matches(pg_temp.err($$select pg_temp.sin('{"cuotas":[{"vencimiento":"2999
   'las cuotas suman el importe');
 select matches(pg_temp.err($$select pg_temp.sin('{"cuotas":[{"vencimiento":"2999-02-01","importe":50},{"vencimiento":"2999-01-01","importe":50}]}')$$), 'no pueden retroceder',
   'los vencimientos no retroceden');
+create function pg_temp.iguales(n int) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('vencimiento', '2999-01-01', 'importe', 10)) from generate_series(1, n) $$;
+select is(jsonb_array_length(app.obl_cuotas(pg_temp.iguales(10), null, 100)), 10, 'un plan admite 10 cuotas');
+select matches(pg_temp.err($$select app.obl_cuotas(pg_temp.iguales(11), null, 110)$$), 'una lista de 1 a 10$', 'y no 11');
 select matches(pg_temp.err($$select pg_temp.sin('{"cuotas":[{"importe":50},{"vencimiento":"2999-01-01","importe":50}]}')$$), 'cada una lleva su vencimiento', 'con varias cuotas todas llevan vencimiento');
 select matches(pg_temp.err($$select pg_temp.sin('{"importe":0}')$$), 'mayor que cero', 'el importe es positivo');
 select matches(pg_temp.err($$select pg_temp.sin('{"descripcion":" "}')$$), 'obligatorio', 'la descripción es obligatoria');

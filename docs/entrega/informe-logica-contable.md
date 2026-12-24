@@ -180,7 +180,7 @@ El dinero sigue en la misma caja o banco: solo cambia el fondo al que pertenece.
 | --- | --- | --- |
 | De Administración a Bolsa Común, Bs 100 | Cuenta elegida, fondo Administración 100 | Cuenta elegida, fondo Bolsa Común 100 |
 
-Antes del primero, la contadora elige las cuentas. Con la misma en los dos lados, los ingresos y gastos del sindicato no cambian. También puede usar una de gasto en el Debe y una de ingreso en el Haber.
+Antes del primero, la contadora elige la cuenta. Va la misma en los dos lados, así que los ingresos y gastos del sindicato no cambian.
 
 ### Cuentas por cobrar y por pagar
 
@@ -543,7 +543,7 @@ Es la propuesta que se cargará con el plan V1.1. En todos, el Debe es la caja d
 | 10034 | Alquiler de auditorio | `4130103` | Bolsa Común |
 | 10009 | Tiquete de lavadero | `4130104` | Bolsa Común |
 | 10025 | Servicio de transporte | `4130105` | Bolsa Común |
-| 10016 | Reposición de material | `4130106` | Administración |
+| 10016 | Reposición de material | `4130106` | Bolsa Común |
 | 40000 | Ahorro de afiliado | `2140101` (pasivo) | No corresponde: no es un ingreso |
 | 1030 | Intereses bancarios | `4210101` | Bolsa Común |
 | 10027 | Otros ingresos | `4310101` | Bolsa Común |

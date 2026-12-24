@@ -74,4 +74,4 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
 
 ## Motivos de reposición
 
-La auxiliar nunca escribe un importe. Cada motivo de reposición es un concepto con precio fijo, y la contadora agrega los que quiera sin programar: Configuración, Conceptos, «Nuevo concepto»; ingreso, serie MV, precio fijo, quién puede cobrarlo «También ventanilla», cuenta `4130106`, fondo Administración. Aparece solo en «Otros ingresos» de la auxiliar. Los motivos ya conocidos entran como filas nuevas de `conceptos.csv`, con código `10016-1`, `10016-2`, etc.
+La auxiliar nunca escribe un importe. Cada motivo de reposición es un concepto con precio fijo, y la contadora agrega los que quiera sin programar: Configuración, Conceptos, «Nuevo concepto»; ingreso, serie MV, precio fijo, quién puede cobrarlo «También ventanilla», cuenta `4130106`, fondo Bolsa Común. Aparece solo en «Otros ingresos» de la auxiliar. Los motivos ya conocidos entran como filas nuevas de `conceptos.csv`, con código `10016-1`, `10016-2`, etc.
