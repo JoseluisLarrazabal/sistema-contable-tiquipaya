@@ -26,7 +26,8 @@ Actualizado el 24-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 - **Clasificación del flujo de efectivo:** la confirma quien firme por QUIVO ([`plan-estados-financieros.md`](plan-estados-financieros.md)).
 - **Informe contable (DOC-01):** corregidos el [documento compartido](https://claude.ai/artifact/PGooi9nkRCMJPaYMLAiGMA) y su copia, [`entrega/informe-logica-contable.md`](entrega/informe-logica-contable.md). Falta la guía de la contadora: se cambia junto con el sistema de práctica, para que muestre lo mismo.
 - **Sistema de práctica:** hay que actualizarlo y reiniciarlo para ver estos cambios. No hacerlo con la contadora a mitad.
-- **PR de Anett reemplazados:** #60, #88, #90 y #93 a #97.
+- **PR de Anett (código leído completo, 24-dic):** #60, #88, #90 y #93 a #97 no se unen: la función ya está en `main` de otra forma. #57 lo termina el equipo técnico (cinco puntos, en su comentario); #58 sirve el diseño, falta que el alto crezca y el modelo de impresora. El tope de 10 cuotas del #93 no se aplica ([motivo](fuentes/respuestas-contadora-2026-12-24.md)).
+- **Pruebas de GitHub:** funcionan de nuevo. El CTO hizo público el repositorio el 24-dic y asume esa decisión. `main` estaba en rojo por un aviso del revisor de la base en `guardar_cuentas_traspaso_fondo`; se corrige en `20270204100000`.
 
 1. **Configurar y cobrar.** Los saldos de apertura ([`plan-apertura.md`](plan-apertura.md)) ya están: Contabilidad, «Saldos de apertura», con archivo CSV, hasta 200 filas por carga. El ahorro que ya está en el banco no se carga hasta las seis cajas. Inventario y venta de materiales ([`plan-inventario.md`](plan-inventario.md)) ya están, con buscador de artículos en la venta: filtra por nombre y no oculta lo ya elegido.
    - **Configurar producción con un programa el 26 o 27-dic**, en lugar de a mano el 28 (aprobado por el CTO, 22-dic). Lo ejecuta el CTO cuando la contadora apruebe SIS-185; ella revisa el resultado.
