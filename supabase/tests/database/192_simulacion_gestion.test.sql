@@ -1,5 +1,5 @@
 begin;
-select no_plan();
+select plan(26);
 
 -- QA-04: la gestión simulada del capítulo 9, de la apertura al cierre, solo con las operaciones del sistema. Personas y placa inventadas.
 -- El capítulo es de 2026; aquí es la gestión 2027. El «hoy» lo mueve cada paso y nunca retrocede.
@@ -23,7 +23,7 @@ create temp table r (k text primary key, v jsonb);
 create function pg_temp.id(p text, p_campo text default 'id') returns uuid language sql as $$ select (v ->> p_campo)::uuid from r where k = p $$;
 
 select pg_temp.como('ADM');
-select public.abrir_gestion(y) from generate_series(2026, 2028) y;
+select public.abrir_gestion(y) from generate_series(2027, 2028) y;
 insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por) values (pg_temp.org(), 'v0', 'Plan', '2026-01-01', (select id from quien where rol = 'ADM'));
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff)
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, length(v.codigo) = 5, v.aux, 'BOB', v.rubro
@@ -40,7 +40,7 @@ from app.plan_cuentas p cross join (values
   ('214', 'Socios', 'acreedora', 'pasivo', false, null), ('21401', 'Ahorros por devolver', 'acreedora', 'pasivo', true, 'Ahorros'),
   ('3', 'PATRIMONIO', 'acreedora', 'patrimonio', false, null), ('31', 'Patrimonio', 'acreedora', 'patrimonio', false, null), ('311', 'Patrimonio', 'acreedora', 'patrimonio', false, null),
   ('31101', 'Patrimonio inicial', 'acreedora', 'patrimonio', false, 'Capital'), ('31102', 'Resultado de la gestión', 'acreedora', 'patrimonio', false, 'Resultados'),
-  ('31103', 'Excedentes acumulados', 'acreedora', 'patrimonio', false, 'Resultados'), ('31104', 'Déficit acumulado', 'acreedora', 'patrimonio', false, 'Resultados'),
+  ('31103', 'Excedentes acumulados', 'acreedora', 'patrimonio', false, 'Resultados'), ('31104', 'Déficit acumulado', 'acreedora', 'patrimonio', false, 'Resultados'), ('31105', 'Saldos iniciales por cuadrar', 'acreedora', 'patrimonio', false, 'Capital'),
   ('4', 'INGRESOS', 'acreedora', 'ingreso', false, null), ('41', 'Ingresos', 'acreedora', 'ingreso', false, null), ('411', 'Ingresos', 'acreedora', 'ingreso', false, null),
   ('41101', 'Ingresos por hojas', 'acreedora', 'ingreso', false, 'Transporte'), ('41102', 'Ingresos por ventas', 'acreedora', 'ingreso', false, 'Ventas'),
   ('5', 'COSTOS', 'deudora', 'gasto', false, null), ('51', 'Costos', 'deudora', 'gasto', false, null), ('511', 'Costos', 'deudora', 'gasto', false, null), ('51101', 'Costo de ventas', 'deudora', 'gasto', false, 'Costo'),
@@ -87,16 +87,18 @@ select public.crear_articulo('{"codigo":"LETRERO","nombre":"Letrero","precio":50
 
 -- ============================================================ apertura: activo 32.500, pasivo 2.700, patrimonio 29.800
 create function pg_temp.apertura() returns jsonb language sql as $$
-  select jsonb_build_object('fecha', '2027-01-02', 'puente', '31101', 'filas', jsonb_agg(jsonb_strip_nulls(jsonb_build_object('fila', n + 1, 'tipo', t, 'codigo', c, 'persona', p, 'debe', d, 'haber', h)) order by n))
+  select jsonb_build_object('fecha', '2027-01-02', 'puente', '31105', 'filas', jsonb_agg(jsonb_strip_nulls(jsonb_build_object('fila', n + 1, 'tipo', t, 'codigo', c, 'persona', p, 'debe', d, 'haber', h)) order by n))
   from (values (1, 'caja', 'ING', null, '8800', null), (2, 'caja', 'BCO', null, '15000', null), (3, 'ahorro', null, 'S-002', null, '1200'), (4, 'deuda', '11201', 'S-001', '900', null),
-    (5, 'cuenta', '12301', null, '8000', null), (6, 'cuenta', '12302', null, null, '2000'), (7, 'deuda', '21101', 'P-001', null, '1500')) x (n, t, c, p, d, h) $$;
+    (5, 'cuenta', '12301', null, '8000', null), (6, 'cuenta', '12302', null, null, '2000'), (7, 'deuda', '21101', 'P-001', null, '1500'), (8, 'cuenta', '31101', null, null, '29800')) x (n, t, c, p, d, h) $$;
 select is(public.revisar_apertura(pg_temp.apertura()) -> 'errores', '[]'::jsonb, 'la apertura no tiene errores');
 insert into r select 'apertura', public.registrar_apertura('apertura', pg_temp.apertura(), public.revisar_apertura(pg_temp.apertura()) ->> 'revision');
-insert into r select 'existencia', public.cargar_existencia_inicial('existencia', '{"articulo":"LETRERO","cantidad":20,"valor":600,"cuenta":"31101"}');
+insert into r select 'existencia', public.cargar_existencia_inicial('existencia', '{"articulo":"LETRERO","cantidad":20,"valor":600,"cuenta":"31105"}');
 select pg_temp.flush();
 create function pg_temp.balance(p_corte date default null) returns text language sql as $$
   select concat_ws(' ', e #>> '{activo,total}', e #>> '{pasivo,total}', e #>> '{patrimonio,total}', e ->> 'excedente', e ->> 'cuadra') from public.estados_financieros(p_corte) e $$;
 select is(pg_temp.balance(), '32500.00 2700.00 29800.00 0 true', 'situación inicial del capítulo');
+
+select is((public.apertura_estado() ->> 'queda')::numeric, 0.00, 'no queda nada por cuadrar');
 
 -- ============================================================ operaciones 1 a 9, repartidas en el año
 -- Una semana por vez, cada una en su lunes: hoja de Bs 90 y Bs 10 de ahorro. La semana 1 empezó el 28-dic: se vende el 2 de enero.
@@ -178,15 +180,16 @@ select is((select bool_and((x ->> 'registro')::numeric = (x ->> 'libros')::numer
 -- Cuenta por cuenta, como el balance de comprobación del capítulo. La caja son dos cuentas: la de ingresos y la de ahorro.
 create temp table sys as select x ->> 'codigo' as codigo, (x ->> 'debe')::numeric as debe, (x ->> 'haber')::numeric as haber, (x ->> 'fin_deudor')::numeric as deudor, (x ->> 'fin_acreedor')::numeric as acreedor
   from jsonb_array_elements(public.sumas_y_saldos('2027-01-01', '2027-12-31') -> 'cuentas') x where (x ->> 'imputable')::boolean;
-select results_eq($$select case codigo when '11102' then '11101' else codigo end, sum(debe), sum(haber), sum(deudor), sum(acreedor) from sys where codigo <> '21302' group by 1 order by 1$$,
+select results_eq($$select case codigo when '11102' then '11101' else codigo end, sum(debe), sum(haber), sum(deudor), sum(acreedor) from sys where codigo not in ('21302', '31105') group by 1 order by 1$$,
   $$values ('11101', 16170.00, 5850.00, 10320.00, 0.00), ('11103', 17000.00, 4000.00, 13000.00, 0.00), ('11201', 900.00, 900.00, 0.00, 0.00), ('11301', 1500.00, 300.00, 1200.00, 0.00),
     ('12301', 12000.00, 0.00, 12000.00, 0.00), ('12302', 0.00, 3000.00, 0.00, 3000.00), ('21101', 1000.00, 2400.00, 0.00, 1400.00), ('21301', 0.00, 250.00, 0.00, 250.00), ('21401', 1650.00, 1650.00, 0.00, 0.00),
     ('31101', 0.00, 29800.00, 0.00, 29800.00), ('41101', 0.00, 4320.00, 0.00, 4320.00), ('41102', 0.00, 500.00, 0.00, 500.00), ('51101', 300.00, 0.00, 300.00, 0.00),
     ('61101', 200.00, 0.00, 200.00, 0.00), ('61102', 100.00, 0.00, 100.00, 0.00), ('61103', 1150.00, 0.00, 1150.00, 0.00), ('61104', 1000.00, 0.00, 1000.00, 0.00)$$, 'las 17 cuentas del capítulo, con sus sumas y sus saldos');
--- El capítulo paga el sueldo sin pasar por «Sueldos por pagar». El sistema sí: entra y sale lo mismo, y las sumas suben en Bs 900.
-select is((select concat_ws(' ', debe, haber, deudor, acreedor) from sys where codigo = '21302'), '900.00 900.00 0.00 0.00', 'el sueldo pasa por lo que se debe y queda en cero');
-select is((select concat_ws(' ', sum(debe), sum(haber)) from sys where codigo <> '21302'), '52970.00 52970.00', 'sin ese paso, sumas de 52.970');
-select is((select concat_ws(' ', t ->> 'debe', t ->> 'haber', t ->> 'fin_deudor', t ->> 'fin_acreedor') from public.sumas_y_saldos('2027-01-01', '2027-12-31') s, jsonb_extract_path(s, 'total') t), '53870.00 53870.00 39270.00 39270.00', 'con él, 53.870; los saldos, 39.270');
+-- Dos cuentas de paso que el capítulo no usa: los saldos iniciales entran contra una cuenta que queda en cero, y el sueldo pasa por lo que se debe antes de pagarse.
+-- Lo que entra y sale por ellas sube las dos sumas; los saldos son los del capítulo.
+select results_eq($$select codigo, debe, haber, deudor, acreedor from sys where codigo in ('21302', '31105') order by 1$$, $$values ('21302', 900.00, 900.00, 0.00, 0.00), ('31105', 33300.00, 33300.00, 0.00, 0.00)$$, 'las dos cuentas de paso quedan en cero');
+select is((select concat_ws(' ', sum(debe), sum(haber)) from sys where codigo not in ('21302', '31105')), '52970.00 52970.00', 'sumas de 52.970');
+select is((select concat_ws(' ', t ->> 'fin_deudor', t ->> 'fin_acreedor') from public.sumas_y_saldos('2027-01-01', '2027-12-31') s, jsonb_extract_path(s, 'total') t), '39270.00 39270.00', 'saldos de 39.270');
 select is(pg_temp.balance(), '33520.00 1650.00 31870.00 2070.00 true', 'activo 33.520 = pasivo 1.650 + patrimonio 31.870; excedente 2.070');
 select is((select concat_ws(' ', e #>> '{ingresos,total}', e #>> '{costos,total}', e #>> '{gastos,total}') from public.estados_financieros() e), '4820.00 300.00 2450.00', 'ingresos 4.820, costo 300 y gastos 2.450');
 select is((select concat_ws(' ', f ->> 'inicial', f ->> 'variacion', f ->> 'final', f ->> 'cuadra') from public.flujo_efectivo() f), '25000.00 -1680.00 23320.00 true', 'el efectivo baja 1.680 aunque hay excedente');
@@ -208,7 +211,7 @@ select pg_temp.como('CON');
 select public.cerrar_gestion(2027);
 select pg_temp.flush();
 select is(pg_temp.balance('2027-12-31'), '33520.00 1650.00 31870.00 2070.00 true', 'el balance de la gestión no cambia al cerrarla');
-select is(pg_temp.balance(), '33520.00 1650.00 31870.00 0.00 true', 'la gestión nueva empieza con los mismos saldos y sin ingresos ni gastos');
+select is(pg_temp.balance(), '33520.00 1650.00 31870.00 0 true', 'la gestión nueva empieza con los mismos saldos y sin ingresos ni gastos');
 select is(pg_temp.saldo('41101 41102 51101 61101 61102 61103 61104'), 0.00, 'las cuentas de resultado quedan en cero');
 select is(pg_temp.saldo('31103'), -2070.00, 'el excedente queda en los acumulados');
 

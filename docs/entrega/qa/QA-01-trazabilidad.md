@@ -39,3 +39,23 @@ Al 24-dic-2026. Las pruebas de base están en `supabase/tests/database/` (se cit
 | T14 | El respaldo se restaura completo | `restauracion.sh` |
 
 Queda un caso sin prueba porque su función no existe todavía: T13.
+
+## Gestión simulada completa (QA-04)
+
+La prueba 192 recorre la gestión del capítulo 9 solo con operaciones del sistema: apertura, 45 semanas de hojas con ahorro, cobro de una deuda, compra y venta de materiales, pagos, un equipo pagado desde el banco, planilla, depósito, devolución del ahorro, nivelación de 3 semanas, depreciación, revisión y cierre. Usa la gestión 2027 y datos inventados.
+
+| Cifra | Capítulo | Sistema |
+|---|---|---|
+| Sumas del Debe y del Haber | 52.970 | 52.970 en las 17 cuentas del capítulo |
+| Saldos | 39.270 | 39.270 |
+| Caja y banco | 10.320 y 13.000 | iguales |
+| Excedente | 2.070 | 2.070 |
+| Activo, pasivo y patrimonio | 33.520, 1.650 y 31.870 | iguales |
+| Efectivo: operación, inversión, financiamiento | 3.520, −4.000, −1.200 | iguales |
+| Gestión siguiente | mismos saldos, ingresos y gastos en cero | igual |
+
+Tres diferencias de forma, sin efecto en los saldos:
+
+- El total impreso de las sumas es mayor, 87.170, porque el sistema usa dos cuentas de paso que el capítulo no tiene y que terminan en cero: los saldos iniciales (33.300) y los sueldos por pagar (900).
+- La caja del capítulo son dos cuentas: la de ingresos y la de ahorro.
+- El aporte patronal (150) no sale de la planilla: se registra con un asiento de la contadora. La planilla básica no lo incluye.

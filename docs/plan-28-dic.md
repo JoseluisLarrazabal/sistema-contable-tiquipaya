@@ -83,15 +83,14 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | DASH-01 | **Hecha** (25-dic): «Resumen», con los saldos y lo que hay que atender. Sin migración |
 | SEG-04 | **Cumplida sin código:** ninguna gestión se retira de la base ([`respaldo.md`](respaldo.md#gestiones-anteriores)) |
 | EF-06, SEG-01, BEN-01 | Indicadores y usuarios (Anett). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
-| QA-02, QA-04, IMP-02 | Simulaciones completas, manual y acta |
+| QA-04 | **Construida** (25-dic) en la rama `feat/finiquito`: la gestión completa del capítulo 9 da sus mismos saldos y estados ([detalle](entrega/qa/QA-01-trazabilidad.md#gestión-simulada-completa-qa-04)). Prueba 192. Se une con las planillas |
+| IMP-02 | Manual y acta. QA-02 queda cubierta por QA-04 |
 
 **Cierre de la gestión:** DOC-01 mantiene el informe contable y la guía al día con cada cambio unido.
 
 ## Riesgo
 
 **Decisión del CTO, 24-dic:** entra todo para el 28. Anett termina 62 puntos y el equipo técnico 43, más el cierre de gestión; el reparto con fechas está en [`linear.md`](linear.md). Referencia del ritmo: entre el 18 y el 21-dic se construyeron unos 16 puntos por día. Los controles y las pruebas no se recortan para ganar tiempo.
-
-Las pruebas automáticas de GitHub están detenidas desde el 23-dic a las 21:37 por la facturación de la cuenta. Hasta que se resuelva, cada rama se prueba completa en este equipo y espera permiso para unirse.
 
 ## Detalle de los ajustes del CEO
 
