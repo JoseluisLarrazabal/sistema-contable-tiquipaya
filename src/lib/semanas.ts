@@ -59,28 +59,32 @@ export function marcarPendientes(sel: Set<string>, semanas: Semana[], puedeCobra
 // El mes de una semana es el de su lunes, salvo la semana 1 que empieza en diciembre: es de enero de su gestión.
 const mesDe = (s: Semana) => (s.lunes < `${s.gestion}-01` ? `${s.gestion}-01` : s.lunes.slice(0, 7));
 
-// El mes de la camioneta: de la actual en adelante, las semanas sin pagar y sin marcar del mes de la primera de ellas; las
-// que faltan marcar de ese mes. Las atrasadas no (está P).
-export function semanasDelMes(sel: Set<string>, semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Semana[] {
-  const libres = semanas.filter((s) => (s.actual || s.adelantada) && !sel.has(s.lunes) && seleccionable(s, puedeCobrar, limite));
-  return libres.filter((s) => mesDe(s) === mesDe(libres[0]));
-}
-
 // La camioneta paga por mes: las semanas que devuelve el servidor, juntas por mes (mesDe). El precio sigue
 // siendo por semana y los límites son los de siempre: libres son las sin pagar que hoy se pueden cobrar, las que marca la casilla del mes.
-export type Mes = { clave: string; nombre: string; semanas: number; pagadas: number; libres: Semana[] };
+// total: las semanas que tiene el mes; semanas: las que dio el servidor (en el último mes pueden ser menos: solo da hasta fines del siguiente).
+export type Mes = { clave: string; nombre: string; total: number; semanas: number; pagadas: number; libres: Semana[] };
+
+const DIA = 86_400_000;
+function semanasDelMesEnGestion(s: Semana): number {
+  const primera = Date.parse(s.lunes) - 7 * DIA * (s.semana - 1);
+  const lunes = Array.from({ length: 52 }, (_, k) => new Date(primera + 7 * DIA * k).toISOString().slice(0, 10));
+  return lunes.filter((l) => mesDe({ ...s, lunes: l }) === mesDe(s)).length;
+}
 export function porMeses(semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Mes[] {
   const meses: Mes[] = [];
   for (const s of semanas) {
     const clave = mesDe(s);
     let m = meses.find((x) => x.clave === clave);
-    if (!m) meses.push((m = { clave, nombre: new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clave}-01`)), semanas: 0, pagadas: 0, libres: [] }));
+    if (!m) meses.push((m = { clave, nombre: new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clave}-01`)), total: semanasDelMesEnGestion(s), semanas: 0, pagadas: 0, libres: [] }));
     m.semanas++;
     if (estaPagada(s)) m.pagadas++;
     else if (seleccionable(s, puedeCobrar, limite)) m.libres.push(s);
   }
   return meses;
 }
+
+// La tecla M: el primer mes con algo libre sin marcar, incluidas sus atrasadas.
+export const siguienteMes = (meses: Mes[], marcadas: Set<string>) => meses.find((m) => m.libres.some((s) => !marcadas.has(s.lunes)));
 
 // La casilla del mes: con todas sus semanas libres marcadas, las quita; si no, las marca todas. Las exigidas vuelven solas (conExigidas).
 export function alternarMes(sel: Set<string>, mes: Mes, marcadas: Set<string>): Set<string> {

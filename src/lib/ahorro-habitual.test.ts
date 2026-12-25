@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { campoAhorro, porSemana, textoAhorro } from "./ahorro-habitual.ts";
+import { campoAhorro, porSemana, textoAhorro, ayudaAhorro, habitualPropuesto, semanasDeAhorro, type Habitual } from "./ahorro-habitual.ts";
 import { leerDatosCobro } from "./cobro-vehiculo.ts";
 import { parsearMonto } from "./dinero.ts";
 
@@ -37,8 +37,44 @@ test("guardar como habitual: solo si se reparte igual entre las semanas", () => 
 });
 
 test("el habitual de la base queda en centavos", () => {
-  assert.deepEqual(leerDatosCobro({ habitual: { persona: "p", importe: "10.50" } }).habitual, { persona: "p", importe: 1050, desde: null });
-  assert.deepEqual(leerDatosCobro({ habitual: { persona: "p", importe: null } }).habitual, { persona: "p", importe: null, desde: null });
+  const h = { persona: "p", inicio: "2027-01-04", desde: null, puede: true, otro: false };
+  assert.deepEqual(leerDatosCobro({ habitual: { ...h, importe: "10.50" } }).habitual, { ...h, importe: 1050 });
+  assert.deepEqual(leerDatosCobro({ habitual: { ...h, importe: null } }).habitual, { ...h, importe: null });
   assert.equal(leerDatosCobro({}).habitual, null);
-  assert.equal(leerDatosCobro({ habitual: { persona: "p", importe: 10, desde: "2027-01-04" } }).habitual?.desde, "2027-01-04");
+});
+
+const titular: Habitual = { persona: "p", importe: 1000, inicio: "2027-01-04", desde: null, puede: true, otro: false };
+// el 5-ene: la semana 1 (28-dic) atrasada, la 2 y la 3
+const enero = ["2026-12-28", "2027-01-04", "2027-01-11"];
+const campo = (h: Habitual, manual: string | null, lunes: string[]) => campoAhorro(true, manual, habitualPropuesto(h), semanasDeAhorro(lunes, h));
+
+test("solo cuentan las semanas desde el inicio del ahorro", () => {
+  assert.equal(campo(titular, null, enero), "20");
+  assert.equal(campo(titular, null, ["2026-11-30", "2026-12-07"]), "");
+  assert.equal(campo({ ...titular, desde: "2027-01-04" }, null, enero), ""); // antes de empezar, nada
+});
+
+test("antes de empezar, guardar como habitual reparte entre todas las marcadas", () => {
+  assert.equal(semanasDeAhorro(enero, { ...titular, desde: "2027-01-04" }), 3);
+  assert.equal(semanasDeAhorro(enero, titular), 2);
+});
+
+test("sin caja o permiso de ahorro no se propone nada, pero lo escrito vale", () => {
+  assert.equal(campo({ ...titular, puede: false }, null, enero), "");
+  assert.equal(campo({ ...titular, puede: false }, "15", enero), "15");
+  assert.match(ayudaAhorro({ ...titular, puede: false }, null, enero), /No se propone porque no puedes registrar ahorro/);
+});
+
+test("guardar desde Cobrar cambia el habitual, no el campo", () => {
+  assert.equal(campo(titular, "60", enero), "60");
+  assert.equal(campo({ ...titular, importe: 3000 }, "60", enero), "60");
+});
+
+test("la ayuda dice cuántas semanas contó y avisa del otro vehículo", () => {
+  assert.equal(ayudaAhorro(titular, null, enero), "Ahorro habitual: Bs 10,00 por semana. 2 de 3 semanas × Bs 10,00 (cuentan desde el 04/01/2027). Vacío o 0: sin recibo de ahorro.");
+  assert.match(ayudaAhorro(titular, null, ["2027-01-04"]), /\. 1 semana × Bs 10,00\./);
+  assert.match(ayudaAhorro(titular, null, ["2026-12-28"]), /lo marcado es anterior al 04\/01\/2027/);
+  assert.match(ayudaAhorro({ ...titular, desde: "2027-01-04" }, null, enero), /El ahorro empieza el 04\/01\/2027\./);
+  assert.match(ayudaAhorro({ ...titular, otro: true }, "5", enero), /Tiene otro vehículo: revisa si ya ahorró esta semana\./);
+  assert.equal(ayudaAhorro(null, null, enero), "Voluntario. Vacío o 0: sin recibo de ahorro.");
 });

@@ -9,12 +9,12 @@ import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } fr
 import { formatearFecha } from "@/lib/buscar";
 import { faltanDias } from "@/lib/plazos";
 import { MesesCamioneta } from "./meses";
-import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, semanasDelMes, porMeses, alternarMes, type Mes, type Semana } from "@/lib/semanas";
+import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
 import { anualElegida, cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import { escribe, type Rol } from "@/lib/menu";
-import { campoAhorro, porSemana, textoAhorro } from "@/lib/ahorro-habitual";
+import { ayudaAhorro, campoAhorro, habitualPropuesto, porSemana, semanasDeAhorro, textoAhorro } from "@/lib/ahorro-habitual";
 import { guardarHabitual } from "../ahorros/habitual/acciones";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
@@ -49,6 +49,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const [avisoHabitual, setAvisoHabitual] = useState<{ ok?: string; error?: string }>({});
   const [guardandoHabitual, setGuardandoHabitual] = useState(false);
   const ahorroRef = useRef<HTMLInputElement>(null);
+  const guardarHabitualRef = useRef<HTMLButtonElement>(null);
   const [efectivoTxt, setEfectivoTxt] = useState("");
   const [fase, setFase] = useState<Fase>("edicion");
   const [falla, setFalla] = useState<Falla | null>(null);
@@ -230,18 +231,19 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     return () => document.removeEventListener("keydown", f);
   }, []);
 
-  const marcadas = conExigidas(sel, semanas, rejillaActiva, limite);
+  // Lo marcado no depende de la fase: con un envío en curso o sin respuesta manda lo enviado, como en el panel.
+  const marcadas = congelado && enviado && "lunes" in enviado ? new Set(enviado.lunes) : conExigidas(sel, semanas, base && vista.semanasActivas, limite);
   const lunesSel = semanas.filter((s) => marcadas.has(s.lunes)).map((s) => s.lunes);
   const ahorroCerrado = datos?.ahorroCerrado ?? false; // fuera de plazo no se ofrece: lo escrito antes de saberlo tampoco cuenta
   const ofreceAhorro = modo === "hoja" && conAhorro && !ahorroCerrado; // solo con hojas y con el campo a la vista
-  const habitual = datos?.habitual?.importe ?? null;
-  const empieza = datos?.habitual?.desde ?? null; // antes de esa fecha se muestra el habitual, pero no se propone
-  const ahorroCampo = congelado && enviado?.modo === "hoja" ? (enviado.ahorro ? textoAhorro(Math.round(enviado.ahorro * 100)) : "") : campoAhorro(ofreceAhorro, ahorroManual, empieza ? null : habitual, lunesSel.length);
+  const titularAhorro = datos?.habitual ?? null;
+  const semanasAhorro = titularAhorro ? semanasDeAhorro(lunesSel, titularAhorro) : 0;
+  const ahorroCampo = congelado && enviado?.modo === "hoja" ? (enviado.ahorro ? textoAhorro(Math.round(enviado.ahorro * 100)) : "") : campoAhorro(ofreceAhorro, ahorroManual, habitualPropuesto(titularAhorro), semanasAhorro);
   const ahorroMonto = ahorroCampo.trim() === "" ? 0 : parsearMonto(ahorroCampo);
   const ahorroValido = ahorroMonto !== null || modo !== "hoja";
   const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
   // Lo que quedaría como habitual al guardar lo escrito; null si no hay nada distinto que guardar.
-  const nuevoHabitual = ofreceAhorro && datos?.habitual && ahorro > 0 ? porSemana(ahorro, lunesSel.length) : null;
+  const nuevoHabitual = ofreceAhorro && titularAhorro && ahorro > 0 ? porSemana(ahorro, semanasAhorro) : null;
   // Las exigidas a quien vuelve: en el detalle van en una sola línea (pueden ser 51).
   const fijas = semanas.filter((s) => s.exigida && marcadas.has(s.lunes));
   const retorno = datos ? fraseRetorno(semanas, datos.cobra === "hoja" ? "hojas" : "semanas", !rejillaActiva) : null;
@@ -278,14 +280,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     setSel((a) => alternar(a, s, rejillaActiva, limite));
   }
 
-  // Camioneta: paga por mes. M suma el mes siguiente por pagar; la casilla marca o quita el suyo.
+  // Camioneta: paga por mes. La casilla marca o quita el suyo y M, el siguiente con algo por pagar.
   const porMes = datos?.cobra === "frecuencia_camioneta";
-  const mes = porMes ? semanasDelMes(marcadas, semanas, rejillaActiva, limite) : [];
-  function marcarMes() {
-    if (!mes.length) return;
-    cambioDeCobro();
-    setSel(new Set([...sel, ...mes.map((s) => s.lunes)]));
-  }
+  const mesesVista = porMes ? porMeses(semanas, !!vehiculo && !baja, limite) : [];
+  const mesSiguiente = rejillaActiva ? siguienteMes(mesesVista, marcadas) : undefined;
   function tocarMes(m: Mes) {
     cambioDeCobro();
     setSel((a) => alternarMes(a, m, marcadas));
@@ -301,9 +299,9 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       setSel((a) => marcarPendientes(a, semanas, rejillaActiva, limite));
       return;
     }
-    if ((e.key === "m" || e.key === "M") && mes.length) {
+    if ((e.key === "m" || e.key === "M") && mesSiguiente) {
       e.preventDefault();
-      marcarMes();
+      tocarMes(mesSiguiente);
       return;
     }
     if (i < 0 || !btns.length) return;
@@ -324,7 +322,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     // o el vehículo releído pudieron cambiar) y el efectivo se valida solo contra ese total.
     const reintento = fase === "pendiente";
     const plan = cobroAEnviar(fase, envio.current, reintento ? null : calculado());
-    if (!plan) return;
+    if (!plan) {
+      if (fase === "edicion" && rejillaActiva && unidades === 0) setFalla({ texto: porMes ? "Elige los meses que paga." : "Elige las semanas que paga." });
+      return;
+    }
     const intento = intentoCobro({ efectivoTexto: efectivoTxt, efectivo, total: plan.totalCent, nSemanas: 1, ahorroValido: reintento || ahorroValido, puedeCobrar: reintento || base });
     setErrEfectivo("");
     if (intento === "nada") return;
@@ -439,9 +440,11 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       const r = await guardarHabitual(f);
       setAvisoHabitual(r);
       if (r.ok) {
+        // Solo cambia el habitual: lo escrito sigue siendo lo que se cobra ahora. El foco no se pierde con el botón que desaparece,
+        // ni se le quita a quien ya pasó a otro campo.
+        const foco = document.activeElement;
+        if (foco === document.body || foco === guardarHabitualRef.current) ahorroRef.current?.focus();
         setDatos((d) => d?.habitual ? { ...d, habitual: { ...d.habitual, importe: porSem } } : d);
-        setAhorroManual(null); // ya es lo propuesto: al cambiar de semanas se recalcula
-        ahorroRef.current?.focus(); // el botón desaparece
       }
     } catch (e) {
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar
@@ -535,7 +538,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
             <Gestiones anual={datos!.anual!} elegida={debeAnual} />
           ) : (
             <>
-              {porMes && <MesesCamioneta ref={meses} meses={porMeses(semanas, rejillaActiva, limite)} marcadas={marcadas} precio={precio ?? 0} bloqueado={bloqueado} alMarcar={tocarMes} onKeyDown={enRejilla} />}
+              {porMes && <MesesCamioneta ref={meses} meses={mesesVista} marcadas={marcadas} precio={precio ?? 0} activas={rejillaActiva} alMarcar={tocarMes} onKeyDown={enRejilla} />}
               <Sueltas plegada={porMes}>
                 <div className={`weeks-grid${vista.semanasActivas ? "" : " en-pausa"}`} id="semanas" ref={rejilla} role="group" aria-labelledby="weeks-h" onKeyDown={enRejilla}>
                   {celdas.map((c, i) => {
@@ -635,12 +638,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     aria-describedby="ahorro-h" aria-invalid={!ahorroValido || undefined}
                     onChange={(e) => { setAhorroManual(e.target.value); setAvisoHabitual({}); cambioDeCobro(); }} />
                   <p className={ahorroValido ? "hint" : "err"} id="ahorro-h">
-                    {!ahorroValido ? "Escribe un monto como 10 o 10,50."
-                      : `${habitual ? `Ahorro habitual: ${formatearBs(habitual)} por semana. ` : ""}${empieza ? `El ahorro empieza el ${formatearFecha(empieza)}. `
-                        : !habitual ? "Voluntario. " : ahorroManual === null && lunesSel.length > 1 ? `${lunesSel.length} semanas × ${formatearBs(habitual)}. ` : ""}Vacío o 0: sin recibo de ahorro.`}
+                    {!ahorroValido ? "Escribe un monto como 10 o 10,50." : ayudaAhorro(titularAhorro, ahorroManual, lunesSel)}
                   </p>
-                  {nuevoHabitual !== null && nuevoHabitual !== habitual && fase === "edicion" && (
-                    <button type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void guardarComoHabitual(nuevoHabitual)}>
+                  {nuevoHabitual !== null && nuevoHabitual !== titularAhorro?.importe && fase === "edicion" && (
+                    <button ref={guardarHabitualRef} type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void guardarComoHabitual(nuevoHabitual)}>
                       {guardandoHabitual ? "Guardando…" : `Guardar como ahorro habitual (${formatearBs(nuevoHabitual)} por semana)`}
                     </button>
                   )}

@@ -104,7 +104,7 @@ begin
         (select a.caja_id from app.caja_usuario a where a.org_id = v_org and a.user_id = r.user_id and a.tipo = k.tipo and a.moneda = 'BOB'),
         (select (array_agg(x.id))[1] from app.caja x where x.org_id = v_org and x.tipo = k.tipo and x.moneda = 'BOB' having count(*) = 1))) c
   where r.org_id = v_org and r.activo
-    and case when v_rol in ('ADM', 'CON') then r.rol in ('CON', 'AUX')
+    and case when v_rol in ('ADM', 'CON') then r.rol in ('CON', 'AUX', 'SEC')
              when v_rol in ('VEN', 'FIS') then r.rol in ('CON', 'AUX') and exists (select 1 from app.caja_usuario a where a.org_id = v_org and a.user_id = r.user_id)
              else r.user_id = auth.uid() end
   order by r.rol <> 'CON', u.email;
@@ -137,12 +137,25 @@ $$;
 revoke all on function app.inicio_ahorro(uuid, date) from public, anon, authenticated;
 
 -- La ventanilla recibe, con la hoja de ruta, el habitual del titular: la misma persona a cuyo nombre app.cobrar registra el ahorro.
--- «desde» solo viene si el ahorro todavía no empezó. Con el talonario no se propone nada: vale lo que dice el papel.
+--   inicio: desde qué lunes cuentan las semanas para proponer; desde: el mismo día, solo si todavía no llegó.
+--   puede: quien cobra puede registrar el ahorro (la caja y los permisos que mira app.cobrar); si no, no se le propone nada.
+--   otro: el titular tiene otro vehículo que paga hoja de ruta.
+-- Con el talonario no se propone nada: vale lo que dice el papel.
 create function app.cobro_vehiculo_habitual(p_org uuid, p_vehiculo uuid, p_res jsonb) returns jsonb language sql stable set search_path = '' as $$
   select p_res || coalesce((
-    select jsonb_build_object('habitual', jsonb_build_object('persona', t.persona_id, 'importe', h.importe,
-             'desde', case when app.hoy(p_org) < app.inicio_ahorro(p_org, app.hoy(p_org)) then app.inicio_ahorro(p_org, app.hoy(p_org)) end))
-    from app.titularidad t left join app.ahorro_habitual h on h.org_id = t.org_id and h.persona_id = t.persona_id
+    select jsonb_build_object('habitual', jsonb_build_object(
+             'persona', t.persona_id, 'importe', h.importe, 'inicio', i.dia, 'desde', case when x.hoy < i.dia then i.dia end,
+             'puede', app.caja_propia(p_org, 'ahorro', 'BOB') is not null and (app.rol_actual() <> 'VEN' or app.delegado_cobra('ahorro'))
+                      and exists (select 1 from app.concepto k where k.org_id = p_org and k.uso = 'ahorro' and k.activo
+                                    and (app.rol_actual() in ('AUX', 'VEN') or app.rol_actual() = any (k.roles_habilitados))),
+             'otro', exists (select 1 from app.titularidad o join app.vehiculo v on v.org_id = o.org_id and v.id = o.vehiculo_id
+                             where o.org_id = p_org and o.persona_id = t.persona_id and o.vehiculo_id <> p_vehiculo
+                               and app.vigente_al_cobrar(o.vigente_desde, o.vigente_hasta) and app.cobra_modalidad(v.modalidad) = 'hoja'
+                               and not app.baja_al_cobrar(v.baja_fecha))))
+    from app.titularidad t
+    cross join (select app.hoy(p_org) as hoy) x
+    cross join lateral (select app.inicio_ahorro(p_org, x.hoy) as dia) i
+    left join app.ahorro_habitual h on h.org_id = t.org_id and h.persona_id = t.persona_id
     where p_res ->> 'cobra' = 'hoja' and app.contingencia() is null
       and t.org_id = p_org and t.vehiculo_id = p_vehiculo and app.vigente_al_cobrar(t.vigente_desde, t.vigente_hasta)), '{}'::jsonb)
 $$;

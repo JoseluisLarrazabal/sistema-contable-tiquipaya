@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, semanasDelMes, porMeses, alternarMes, type Entrada, type Semana } from "./semanas.ts";
+import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, porMeses, alternarMes, siguienteMes, type Entrada, type Semana } from "./semanas.ts";
 
 const s = (n: number, lunes: string, extra: Partial<Semana> = {}): Semana => ({ lunes, gestion: 2026, semana: n, actual: false, recibo: null, pagada_el: null, ...extra });
 const semanas = [s(49, "2026-11-30", { recibo: "HR 000001" }), s(50, "2026-12-07"), s(51, "2026-12-14", { actual: true }), s(52, "2026-12-21")];
@@ -73,44 +73,32 @@ const adel = (n: number, lunes: string, extra: Partial<Semana> = {}) => s(n, lun
 const camioneta = [s(48, "2026-11-23"), s(49, "2026-11-30", { actual: true }), adel(50, "2026-12-07"), adel(51, "2026-12-14"), adel(52, "2026-12-21")];
 const nada = new Set<string>();
 const lunes = (x: Semana[]) => x.map((y) => y.lunes);
-const conMes = (sel: Set<string>) => new Set([...sel, ...lunes(semanasDelMes(sel, camioneta, true))]);
+// M: lo mismo que la casilla del primer mes con algo libre sin marcar.
+const conMes = (sel: Set<string>, semanas = camioneta) => {
+  const m = siguienteMes(porMeses(semanas, true), sel);
+  return m ? alternarMes(sel, m, sel) : sel;
+};
 
-test("el mes sale de la primera sin pagar y sin marcar desde la actual, sin las atrasadas", () => {
-  assert.deepEqual(lunes(semanasDelMes(nada, camioneta, true)), ["2026-11-30"]);
-  // con la actual ya marcada (así se abre la pantalla) ofrece el mes que sigue
-  const abierta = seleccionInicial(camioneta, true);
-  assert.deepEqual(semanasDelMes(abierta, camioneta, true).map((s) => s.lunes.slice(5, 7)), Array(3).fill("12"));
-  assert.equal(semanasDelMes(conMes(abierta), camioneta, true).length, 0); // no queda ninguna: no hay botón
-  // si se quita una, vuelve a ofrecerla
-  const quitada = conMes(abierta);
-  quitada.delete("2026-12-14");
-  assert.deepEqual(semanasDelMes(quitada, camioneta, true).map((s) => s.lunes.slice(5, 7)), Array(1).fill("12"));
+test("M marca el mes siguiente por pagar, con sus atrasadas", () => {
+  assert.deepEqual([...conMes(nada)].sort(), ["2026-11-23", "2026-11-30"]);
+  assert.deepEqual([...conMes(conMes(nada))].sort(), lunes(camioneta));
+  // con el mes marcado a medias lo completa; con todo marcado no hace nada
+  assert.deepEqual([...conMes(new Set(["2026-11-30"]))].sort(), ["2026-11-23", "2026-11-30"]);
+  assert.equal(siguienteMes(porMeses(camioneta, true), new Set(lunes(camioneta))), undefined);
 });
 
-test("una segunda pulsación ofrece el mes siguiente", () => {
-  const dosMeses = [s(1, "2027-05-31", { actual: true }), adel(2, "2027-06-07"), adel(3, "2027-07-05")];
-  const junio = semanasDelMes(new Set(["2027-05-31"]), dosMeses, true);
-  assert.deepEqual(junio.map((s) => s.lunes.slice(5, 7)), Array(1).fill("06"));
-  assert.deepEqual(semanasDelMes(new Set(["2027-05-31", ...lunes(junio)]), dosMeses, true).map((s) => s.lunes.slice(5, 7)), Array(1).fill("07"));
-});
-
-test("el 28-dic, con la del 28 marcada, el mes es enero: la semana siguiente", () => {
-  const v = [s(1, "2026-12-28", { gestion: 2027, actual: true }), adel(2, "2027-01-04", { gestion: 2027 })];
-  assert.deepEqual(semanasDelMes(seleccionInicial(v, true), v, true).map((s) => s.lunes.slice(5, 7)), Array(1).fill("01"));
-});
-
-test("sin nada que marcar no hay botón: sin permiso, limitado por la nivelación o todo pagado", () => {
-  assert.equal(semanasDelMes(nada, camioneta, false).length, 0);
-  assert.equal(semanasDelMes(nada, camioneta, true, 2025).length, 0);
-  assert.equal(semanasDelMes(nada, [camioneta[0]], true).length, 0);
+test("sin nada que marcar no hay mes siguiente: sin permiso, limitado por la nivelación o todo pagado", () => {
+  assert.equal(siguienteMes(porMeses(camioneta, false), nada), undefined);
+  assert.equal(siguienteMes(porMeses(camioneta, true, 2025), nada), undefined);
+  assert.equal(siguienteMes(porMeses([{ ...camioneta[0], recibo: "MV 1" }], true), nada), undefined);
 });
 
 test("P suma a lo marcado: el orden con el mes no cambia el resultado", () => {
-  const primeroMes = marcarPendientes(conMes(seleccionInicial(camioneta, true)), camioneta, true);
-  const primeroP = conMes(marcarPendientes(seleccionInicial(camioneta, true), camioneta, true));
-  const todo = ["2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"];
-  assert.deepEqual([...primeroMes].sort(), todo);
-  assert.deepEqual([...primeroP].sort(), todo);
+  const inicial = seleccionInicial(camioneta, true);
+  const primeroMes = marcarPendientes(conMes(conMes(inicial)), camioneta, true);
+  const primeroP = conMes(marcarPendientes(inicial, camioneta, true));
+  assert.deepEqual([...primeroMes].sort(), lunes(camioneta));
+  assert.deepEqual([...primeroP].sort(), lunes(camioneta));
 });
 
 const mensual: Semana[] = [
@@ -146,4 +134,12 @@ test("por mes: la casilla marca todo lo libre del mes y la segunda vez lo quita"
 test("por mes: la semana 1 que empieza en diciembre es de enero de su gestión", () => {
   const v = [s(52, "2026-12-21", { actual: true }), s(1, "2026-12-28", { gestion: 2027 }), s(2, "2027-01-04", { gestion: 2027 })];
   assert.deepEqual(porMeses(v, true).map((m) => [m.clave, m.semanas]), [["2026-12", 1], ["2027-01", 2]]);
+});
+
+test("por mes: en diciembre el servidor solo da parte de enero; el mes no está completo ni pagado", () => {
+  const pagada = { recibo: "MV 9", pagada_el: "2026-12-30" };
+  const v = [s(1, "2026-12-28", { gestion: 2027, ...pagada }), s(2, "2027-01-04", { gestion: 2027, ...pagada })];
+  const [enero] = porMeses(v, true);
+  assert.deepEqual([enero.clave, enero.total, enero.semanas, enero.pagadas], ["2027-01", 5, 2, 2]);
+  assert.deepEqual(porMeses(mensual, true).map((m) => m.total), [5, 3, 5]);
 });

@@ -9,6 +9,7 @@ import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { afiliar, darBajaAfiliacion } from "../../acciones";
 import { Fecha, Motivo, SelectLinea } from "../../campos";
 import { fichaPersona, idValido } from "../../datos";
+import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { FormPersona } from "../formulario";
 import { PonerHabitual, QuitarHabitual } from "../../../ahorros/habitual/poner";
@@ -44,6 +45,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
       </header>
       <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.direccion ? ` · ${p.direccion}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
 
+      <AvisoPagina />
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
 
       <div className="soc-cols">
@@ -65,13 +67,15 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           </div>
           {!mira && <p><Link href={`/socios/vehiculo/nuevo?titular=${p.id}`} className="btn">Registrar vehículo a su nombre</Link></p>}
 
-          <h2 className="sec">Ahorro habitual</h2>
-          <p className="hint">{habitual === null ? "Sin ahorro habitual." : <><b className="num">{formatearBs(habitual)}</b> por semana. Cobrar lo propone al vender hojas de ruta.</>}</p>
-          {cobra.ahorro && <details className="acc" name="acciones">
-            <summary>{habitual === null ? "Poner ahorro habitual" : "Cambiar o quitar el ahorro habitual"}</summary>
-            <PonerHabitual elegido={{ persona_id: p.id, nombre: p.nombre, importe: habitual === null ? "" : textoAhorro(habitual) }} />
-            {habitual !== null && <QuitarHabitual persona={p.id} nombre={p.nombre} />}
-          </details>}
+          {habitual !== undefined && <>
+            <h2 className="sec">Ahorro habitual</h2>
+            <p className="hint">{habitual === null ? "Sin ahorro habitual." : <><b className="num">{formatearBs(habitual)}</b> por semana. Cobrar lo propone al vender hojas de ruta.</>}</p>
+            {cobra.ahorro && <details className="acc" name="acciones">
+              <summary>{habitual === null ? "Poner ahorro habitual" : "Cambiar o quitar el ahorro habitual"}</summary>
+              <PonerHabitual elegido={{ persona_id: p.id, nombre: p.nombre, importe: habitual === null ? "" : textoAhorro(habitual) }} />
+              {habitual !== null && <QuitarHabitual persona={p.id} nombre={p.nombre} />}
+            </details>}
+          </>}
 
           <h2 className="sec">Afiliaciones</h2>
           <p className="hint">Es socio mientras tenga una afiliación abierta.</p>

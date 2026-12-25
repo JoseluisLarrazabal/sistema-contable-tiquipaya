@@ -27,14 +27,19 @@ select public.abrir_gestion(2027);
 insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por)
 values ('aaaaaaaa-0000-0000-0000-000000000001', 'v0', 'Plan 0', '2027-01-01', 'a0000000-0000-0000-0000-00000000000a');
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
-select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, v.codigo = '21', 'BOB'
 from app.plan_cuentas p cross join (values ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja ingresos', 'deudora', 'activo', true), ('12', 'Caja ahorro', 'deudora', 'activo', true),
-  ('13', 'Caja ahorro 2', 'deudora', 'activo', true)) v (codigo, nombre, nat, clase, imp)
+  ('13', 'Caja ahorro 2', 'deudora', 'activo', true), ('2', 'Pasivo', 'acreedora', 'pasivo', false), ('21', 'Ahorro', 'acreedora', 'pasivo', true),
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Hojas', 'acreedora', 'ingreso', true)) v (codigo, nombre, nat, clase, imp)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.configurar_serie(s, s, 0) from unnest(array['HR', 'AH']) s;
 select public.guardar_caja('ING', 'Ingresos', 'ingresos', 'BOB', '11'), public.guardar_caja('AHO', 'Ahorro', 'ahorro', 'BOB', '12');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
+select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true, true, '{ADM}');
 select public.fijar_uso_concepto('hoja', 'HOJA');
+select public.fijar_uso_concepto('ahorro', 'AHORRO');
+select public.guardar_regla('HOJA', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.guardar_regla_simple('AHORRO', '21', true, false, null, '2027-01-01');
 select pg_temp.como('CON');
 select public.guardar_tarifa('HOJA', '2027-01-01', 90);
 select pg_temp.como('ADM');
@@ -58,7 +63,8 @@ grant execute on function pg_temp.lista(text), pg_temp.guardar(text, text) to au
 
 -- ============================================================ guardar, cambiar, quitar
 select pg_temp.como('AUX');
-select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual', jsonb_build_object('persona', pg_temp.v('ana'), 'importe', null, 'desde', null), 'sin habitual: la ventanilla sabe quién es el titular y nada más');
+select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual', jsonb_build_object('persona', pg_temp.v('ana'), 'importe', null, 'inicio', '2027-01-04', 'desde', null, 'puede', true, 'otro', false),
+  'sin habitual: el titular, desde cuándo cuenta, que puede registrar ahorro y que no tiene otra hoja de ruta (la radiomóvil no cuenta)');
 select is(public.guardar_ahorro_habitual(pg_temp.v('ana'), 10), null, 'la auxiliar lo pone');
 select is((public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual' ->> 'importe')::numeric, 10.00, 'la ventanilla recibe el habitual del titular');
 select ok(not public.cobro_vehiculo(pg_temp.v('radio')) ? 'habitual', 'una radiomóvil no lleva ahorro con el cobro: no se propone');
@@ -153,7 +159,11 @@ select pg_temp.como('ADM');
 select public.guardar_caja('AH2', 'Ahorro 2', 'ahorro', 'BOB', '13');
 select public.asignar_caja((select id from quien where rol = 'CON'), 'ahorro', 'BOB', 'AH2');
 select is((select string_agg(concat_ws(' ', email, rol, caja_ingresos, coalesce(caja_ahorro, 'sin')), ' | ') from public.ahorro_responsables()),
-  'con@test.local CON Ingresos Ahorro 2 | aux@test.local AUX Ingresos sin', 'Administración ve a la contadora y a la auxiliar, con la caja asignada o sin ella');
+  'con@test.local CON Ingresos Ahorro 2 | aux@test.local AUX Ingresos sin | sec@test.local SEC Ingresos sin',
+  'Administración ve a la contadora, a la auxiliar y a la secretaría, con la caja asignada o sin ella');
+select pg_temp.como('VEN');
+select is((select string_agg(concat_ws(' ', email, coalesce(rol, 'sin rol')), ' | ') from public.ahorro_responsables()),
+  'con@test.local sin rol', 'el delegado: solo quien lleva una caja y sin su rol');
 select pg_temp.como('FIS');
 select is((select string_agg(concat_ws(' ', email, coalesce(rol, 'sin rol')), ' | ') from public.ahorro_responsables()),
   'con@test.local sin rol', 'fiscalización: solo quien lleva una caja y sin su rol, como en Configuración');
@@ -167,6 +177,40 @@ select ok((select count(*) from public.v_bitacora where tabla = 'ahorro_habitual
 select matches(public.bitacora(p_modulo => 'Cajas y recibos')::text, 'Ahorro habitual', 'sale con su nombre en la pantalla de bitácora');
 reset role;
 select matches(pg_temp.err($$delete from app.ahorro_habitual$$), '^P0001: no se borran registros', 'las filas no se borran');
+
+-- ============================================================ quién puede, otro vehículo, cambio de titular y el recibo
+select pg_temp.como('ADM');
+set local role authenticated;
+create function pg_temp.hab(p_dato text) returns text language sql as $$ select public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual' ->> p_dato $$;
+create function pg_temp.hoja(p_lunes date, p_ahorro numeric) returns text language plpgsql as $$
+begin
+  perform public.cobrar_hojas(gen_random_uuid(), pg_temp.v('v1'), array[p_lunes], p_ahorro, 90 + coalesce(p_ahorro, 0));
+  set constraints all immediate; set constraints all deferred;
+  return 'ok';
+exception when others then return sqlstate || ': ' || sqlerrm;
+end $$;
+grant execute on function pg_temp.hab(text), pg_temp.hoja(date, numeric) to authenticated;
+select pg_temp.como('CON');
+select is(pg_temp.hab('puede'), 'false', 'el concepto de ahorro no habilita a su rol: no se le propone');
+select pg_temp.como('AUX');
+select is(pg_temp.hab('puede'), 'false', 'dos cajas de ahorro y ninguna asignada: no se le propone');
+select is(pg_temp.hoja('2027-06-14', null), 'ok', 'y la hoja se cobra igual, sin ahorro');
+select matches(pg_temp.hoja('2027-06-21', 10), '^P0001: No tienes una caja de ahorro', 'si lo escribe a mano, el error de siempre');
+select pg_temp.como('ADM');
+select public.asignar_caja((select id from quien where rol = 'AUX'), 'ahorro', 'BOB', 'AHO');
+select pg_temp.como('AUX');
+select is(pg_temp.hab('puede'), 'true', 'con su caja asignada, sí');
+select pg_temp.como('ADM');
+select is(pg_temp.hab('otro'), 'false', 'todavía una sola hoja de ruta');
+insert into ids select 'v3', public.registrar_vehiculo('V3', 'hoja_ruta', null, '1003ABC', pg_temp.v('ana'), '2027-01-01');
+select is(pg_temp.hab('otro'), 'true', 'el titular tiene otro vehículo de hoja de ruta');
+select public.transferir_vehiculo(pg_temp.v('v1'), pg_temp.v('beto'), '2027-06-01', 'Venta ficticia');
+select is(pg_temp.hab('persona'), pg_temp.v('beto')::text, 'transferido: propone lo del titular nuevo');
+select is(pg_temp.hab('importe')::numeric, 25.00, 'con su monto');
+select pg_temp.como('AUX');
+select is(pg_temp.hoja('2027-06-21', 25), 'ok', 'cobra la hoja con el ahorro propuesto');
+reset role;
+select is((select array_agg(persona_id) from app.operacion where serie = 'AH'), array[pg_temp.v('beto')], 'el recibo de ahorro sale a nombre de quien devolvió la ventanilla');
 
 -- ============================================================ con el talonario no se propone
 select pg_temp.como('CON');
