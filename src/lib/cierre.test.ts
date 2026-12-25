@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+import { avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, puedeQuedar, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -19,6 +19,12 @@ test("lo posterior al día que se cierra se aparta antes de contar", () => {
   assert.match(avisoPosterior(-30, "BOB", "2026-12-20")!, /salieron Bs 30,00 .* corto/);
   assert.equal(avisoPosterior("0.00", "BOB", "2026-12-20"), null);
   assert.equal(avisoPosterior(null, "BOB", "2026-12-20"), null);
+});
+
+test("solo el ahorro se puede dejar en la caja", () => {
+  assert.equal(puedeQuedar(caja({})), false);
+  assert.equal(puedeQuedar(caja({ requerida: false })), true);
+  assert.equal(puedeQuedar(caja({ requerida: false, importe: 0 })), false);
 });
 
 test("sin destino se dice que la plata se queda; en cero no se dice nada", () => {

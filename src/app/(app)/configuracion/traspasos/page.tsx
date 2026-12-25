@@ -96,7 +96,7 @@ async function Traspasos(rol: Rol) {
       </div>
       <div className="caja">
         <h2 className="sec">Cierre del día: a qué banco pasa cada caja</h2>
-        <p className="hint">Al cerrar el día, el efectivo contado de cada caja pasa solo a este banco. Sin destino, se queda en la caja. Las cajas de ahorro solo pasan al banco de ahorros; si no se cuentan ese día, no pasan y no frenan el cierre.</p>
+        <p className="hint">Al cerrar el día, el efectivo contado de cada caja pasa solo a este banco. Sin destino, se queda en la caja. Las cajas de ahorro solo pasan al banco de ahorros; si no se cuentan ese día, no pasan y no frenan el cierre. En época de devoluciones, déjalas en «Se queda en la caja».</p>
         {edita ? <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
           {cierre.cajas.map((k) => (
             <div key={k.codigo} className="field"><label htmlFor={`destino-${k.codigo}`}>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</label>

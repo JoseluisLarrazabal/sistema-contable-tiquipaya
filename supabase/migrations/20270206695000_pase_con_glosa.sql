@@ -28,6 +28,20 @@ begin
   return new;
 end $$;
 
+-- ---------------------------------------------------------------- cuánto ahorro pasa
+-- Una devolución hecha después del día que se cierra ya sacó dinero de esa caja: pasa lo que queda. Así el ahorro no frena el cierre.
+select pg_temp.parche('app.cierre_cajas(uuid, date, uuid)',
+  'greatest(least(c.contado, s.saldo), 0)',
+  $d$greatest(least(c.contado, s.saldo, s.saldo + case when k.tipo = 'ahorro' then
+              (select min(t.suma) from (select sum(sum(m.delta)) over (order by m.fecha) as suma from app.caja_movimiento m
+                                        where m.org_id = p_org and m.caja_id = k.id and m.fecha > p_fecha group by m.fecha) t) end), 0)$d$);
+-- La contadora puede dejar el ahorro en su caja ese día (hay devoluciones el fin de semana): esa caja no viene en p_pases.
+select pg_temp.parche('public.cerrar_dia(text, uuid, jsonb)',
+  E'x where x.importe > 0) then\n    raise exception ''Lo que pasa a banco',
+  E'x where x.importe > 0\n         and (p_pases ? x.caja_id::text or not exists (select 1 from app.caja k where k.org_id = v_org and k.id = x.caja_id and k.tipo = ''ahorro''))) then\n    raise exception ''Lo que pasa a banco');
+select pg_temp.parche('public.cerrar_dia(text, uuid, jsonb)',
+  E'    v_id := null;\n', E'    v_id := null;\n    if not p_pases ? v_x.caja_id::text then\n      v_x.importe := 0;\n    end if;\n');
+
 -- ---------------------------------------------------------------- la glosa de cada pase
 -- Viaja dentro de su pase y no cuenta para saber si lo que se vio cambió.
 select pg_temp.parche('public.cerrar_dia(text, uuid, jsonb)',
@@ -38,6 +52,17 @@ select pg_temp.parche('public.cerrar_dia(text, uuid, jsonb)',
   $a$values (v_org, v_id, 'Pase del cierre del día ' || to_char(v_pre.fecha, 'DD/MM/YYYY'));$a$,
   $d$values (v_org, v_id, coalesce(app.obl_texto(p_pases -> v_x.caja_id::text -> 'glosa', 'La glosa del pase', 150, false),
                                'Pase del cierre del día ' || to_char(v_pre.fecha, 'DD/MM/YYYY')));$d$);
+-- Repetir el envío con otra glosa (se cortó la conexión y se corrigió) no la cambia: el asiento ya existe. Se dice.
+select pg_temp.parche('public.cerrar_dia(text, uuid, jsonb)',
+  $a$      raise exception 'La clave % ya se usó con otros datos.', p_clave using errcode = 'P0001';
+    end if;$a$,
+  $d$      raise exception 'La clave % ya se usó con otros datos.', p_clave using errcode = 'P0001';
+    end if;
+    if exists (select 1 from app.cierre_caja cc join app.operacion_detalle d on d.org_id = cc.org_id and d.operacion_id = cc.operacion_id
+               where cc.org_id = v_org and cc.fin_id = v_prev.id
+                 and app.obl_texto(p_pases -> cc.caja_id::text -> 'glosa', 'La glosa del pase', 150, false) <> d.glosa) then
+      raise exception 'El día ya se había cerrado con el envío anterior y quedó la glosa de ese envío. Mírala en el Libro Diario.' using errcode = 'P0001';
+    end if;$d$);
 
 -- Al cambiar la fecha se conserva la glosa con la que se cerró el día.
 select pg_temp.parche('public.cambiar_fecha_pase(uuid, date, text)',

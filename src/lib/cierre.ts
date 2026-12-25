@@ -57,6 +57,8 @@ export const pendientesDeCierre = (cajas: CajaCierre[]) =>
 export type Pases = Record<string, { importe: number; destino: string; fecha: string; glosa: string }>;
 // La glosa que se propone; la base pone la misma si llega vacía.
 export const glosaPase = (dia: string) => `Pase del cierre del día ${dma(dia)}`;
+// Solo una caja de ahorro puede tener algo que pasar sin ser obligatoria: la contadora puede dejarla para otro día.
+export const puedeQuedar = (c: CajaCierre) => !c.requerida && centavos(c.importe) > 0;
 export const pasan = (cajas: CajaCierre[]) => cajas.filter((c) => centavos(c.importe) > 0);
 export const pasesDe = (cajas: CajaCierre[], manana: string, glosaDe: (caja: string) => string): Pases =>
   Object.fromEntries(pasan(cajas).map((c) => [c.caja_id, { importe: Number(c.importe), destino: c.destino_id!, fecha: manana, glosa: glosaDe(c.caja_id) }]));

@@ -391,9 +391,9 @@ Límite: no detecta un importe mal escrito en el propio recibo, porque el error 
 1. **Precierre.** Se congela el saldo de las cajas. Desde ahí no entran cobros, egresos ni anulaciones con esa fecha.
 2. **Arqueo.** Se cuenta cada caja y se compara con el saldo congelado. Firman en papel el responsable de la caja (contadora o auxiliar) y el delegado como supervisor. Para firmar no usa el sistema.
 3. **Regularización.** Si hay faltante o sobrante, la contadora registra el ajuste con su motivo.
-4. **Cierre definitivo.** El efectivo de las cajas de ingresos pasa al banco con fecha del siguiente día hábil. La caja empieza en 0,00.
+4. **Cierre definitivo.** El efectivo de las cajas de ingresos pasa al banco general con fecha del siguiente día hábil y la caja empieza en 0,00. La caja de ahorro contada pasa al banco de ahorros, salvo que la contadora la deje en la caja. La glosa de cada pase se puede modificar antes de confirmar.
 
-El día cerrado no se reabre. Antes del cierre definitivo se puede reabrir con motivo. El ahorro no pasa al banco solo ni frena el cierre.
+El día cerrado no se reabre. Antes del cierre definitivo se puede reabrir con motivo. El ahorro no frena el cierre: si su caja no se contó, el dinero se queda en ella.
 
 Ejemplo: saldo según sistema 10.000, contado 9.980, faltante 20.
 
@@ -504,7 +504,7 @@ El registro diario, los libros y el cierre del día y del mes están publicados.
 ### Cambios que pidió la contadora el 23 de diciembre
 
 - **Hechos:** plan de pagos en cuotas; cobrar una parte de una deuda de pago único y poner nueva fecha al saldo; egresos sin elegir fondo; Mayor de cada deudor.
-- **Falta:** llevar el ahorro al banco con un asiento automático, con glosa y fecha modificables.
+- **Hecho:** el ahorro contado pasa al banco de ahorros con un asiento automático. La glosa se modifica antes de confirmar y la fecha, después del cierre.
 
 ## Puntos que confirma la contadora
 

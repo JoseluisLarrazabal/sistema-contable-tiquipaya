@@ -143,5 +143,53 @@ select is(pg_temp.cerrar('d3', pg_temp.pases()), 'ok', 'al día siguiente, conta
 select is(array[pg_temp.saldo('AHO'), pg_temp.saldo('BAH')], array[0, 230]::numeric[], 'todo el ahorro en su banco');
 select is(pg_temp.glosa('Caja de ahorro'), 'Pase del cierre del día 23/06/2027', 'sin glosa (una pantalla abierta antes del cambio) queda la propuesta');
 
+-- ============================================================ el mismo envío con otra glosa
+reset role;
+create temp table pre3 as select id from app.precierre where fecha = '2027-06-23';
+grant select on pre3 to authenticated;
+create temp table otra as select jsonb_build_object(pg_temp.caja('AHO'), '{"glosa":"Corregida"}'::jsonb) as j;
+grant select on otra to authenticated;
+set local role authenticated;
+select matches(pg_temp.err($$select public.cerrar_dia('d3', (select id from pre3), (select j from otra))$$), '^P0001: El día ya se había cerrado con el envío anterior', 'corregir la glosa y repetir avisa que quedó la primera');
+select is(pg_temp.glosa('Caja de ahorro'), 'Pase del cierre del día 23/06/2027', 'y no la cambia');
+select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BAH', 'Banco de ahorros', 'Banco Ficticio', '100-2', 'BOB', '14', 'general')$$), '^P0001: La cuenta BAH ya tiene movimientos o recibe el pase', 'el banco de ahorros no se vuelve general');
+
+-- ============================================================ devolución después del día que se cierra; faltante; dejar el ahorro en la caja
+select set_config('x.hoy', '2027-06-24', true);
+select public.registrar_ingreso('i4', '{"concepto":"APORTE","importe":70,"fondo":"F1","pagador":"Ficticio"}');
+select pg_temp.ahorrar('a4', 100);
+select public.precierre_dia('p4', '2027-06-24');
+select pg_temp.contar('c7', 'ING');
+select pg_temp.contar('c8', 'AHO');
+select set_config('x.hoy', '2027-06-25', true);
+reset role;
+-- Sale ahorro con fecha del 25 (una devolución o un traspaso a mano) y después entra más: cuenta lo menos que hubo.
+set local role authenticated;
+select public.registrar_traspaso('t1', '{"origen":"AHO","destino":"BAH","importe":30,"glosa":"prueba","referencia":"boleta ficticia"}');
+select pg_temp.ahorrar('a5', 500);
+reset role;
+select is((select importe from app.cierre_cajas('aaaaaaaa-0000-0000-0000-000000000001', '2027-06-24', (select id from app.precierre where fecha = '2027-06-24')) where codigo = 'AHO'), 100.00, 'con más ahorro el mismo día 25 alcanza para todo lo contado');
+set local role authenticated;
+select is(pg_temp.cerrar('d4x', '{}'), 'P0001: Lo que pasa a banco cambió desde que lo viste (importe, banco o fecha): revisa y vuelve a cerrar.', 'los ingresos no se pueden dejar en la caja');
+select is(pg_temp.cerrar('d4', pg_temp.pases() - pg_temp.caja('AHO')::text), 'ok', 'el ahorro sí');
+select is(pg_temp.pase('Caja de ahorro'), null, 'no hubo pase de ahorro');
+select is(pg_temp.saldo('AHO'), 570.00, 'y el dinero sigue en su caja');
+select is((pg_temp.pase('Caja principal') ->> 'importe')::numeric, 70.00, 'los ingresos pasaron');
+
+select set_config('x.hoy', '2027-06-25', true);
+select public.precierre_dia('p5', '2027-06-25');
+select (public.registrar_conteo('c9', pg_temp.caja('AHO'), '{"10":56}', null) ->> 'conteo_id') is not null as contado;
+reset role;
+create temp table cont as select id from app.arqueo_conteo where clave = 'c9';
+grant select on cont to authenticated;
+set local role authenticated;
+select public.cerrar_arqueo((select id from cont), 'Faltan 10');
+select is(pg_temp.pases() -> pg_temp.caja('AHO')::text ->> 'importe', '560.00', 'pasa lo contado, no lo que dice el libro');
+select set_config('x.hoy', '2027-06-28', true);
+select public.registrar_traspaso('t2', '{"origen":"AHO","destino":"BAH","importe":200,"glosa":"prueba","referencia":"boleta ficticia"}');
+select is(pg_temp.pases() -> pg_temp.caja('AHO')::text ->> 'importe', '370.00', 'lo que ya salió el lunes no vuelve a pasar');
+select is(pg_temp.cerrar('d5', pg_temp.pases()), 'ok', 'y no frena el cierre del viernes');
+select is(pg_temp.saldo('AHO'), 0.00, 'la caja queda en cero, nunca en negativo');
+
 select * from finish();
 rollback;
