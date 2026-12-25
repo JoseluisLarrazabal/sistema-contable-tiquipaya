@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(41);
 
 -- ROL-03: el recibo correcto queda vinculado al anulado. 900 mal cobrados, anulados y vueltos a cobrar por 200.
 
@@ -126,6 +126,30 @@ select throws_ok($$select public.correcciones()$$, '42501', null, 'ni las ve');
 select pg_temp.admb();
 select is(public.correcciones(), '[]'::jsonb, 'otro sindicato no ve nada');
 select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.n('final'))$$, 'P0002', 'Recibo no encontrado.', 'ni toca recibos ajenos');
+
+-- ============================================================ COM-02: del recibo a su asiento
+reset role;
+create function pg_temp.asi(p text) returns uuid language sql as $$ select a.id from app.asiento a where a.operacion_id = pg_temp.id(p) $$;
+create function pg_temp.comp(p text) returns text language sql as $$ select app.comprobante(o.serie, o.numero, o.fecha) from app.operacion o where o.id = pg_temp.id(p) $$;
+select pg_temp.con();
+select is(public.asiento_de_recibo(pg_temp.id('previo')::text), pg_temp.asi('previo'), 'desde una lista, con el id de la operación');
+select is(public.asiento_de_recibo(pg_temp.comp('previo')), pg_temp.asi('previo'), 'con el número impreso');
+select is(public.asiento_de_recibo('  ' || lower(pg_temp.n('previo')) || ' '), pg_temp.asi('previo'), 'sin el año, en minúsculas y con espacios');
+select is(public.asiento_de_recibo(pg_temp.comp('mal')), pg_temp.asi('mal'), 'un recibo anulado también se encuentra');
+select is(public.asiento_ficha(public.asiento_de_recibo(pg_temp.comp('mal'))) -> 'revertido_por' ->> 'id',
+  (select a.id::text from app.asiento a where a.revierte_a = pg_temp.asi('mal')), 'y su asiento lleva al de la anulación');
+select throws_ok($$select public.asiento_de_recibo('CB-2024-000002')$$, 'P0002', 'No hay un recibo CB-2024-000002.', 'el mismo número de otro año no vale');
+select throws_ok($$select public.asiento_de_recibo('hola')$$, 'P0001', null, 'lo que no es un recibo se explica');
+select throws_ok($$select public.asiento_de_recibo(null)$$, 'P0001', null, 'vacío también');
+select pg_temp.aux();
+select throws_ok($$select public.asiento_de_recibo('CB-2027-000001')$$, '42501', null, 'la auxiliar no entra a los asientos');
+select pg_temp.admb();
+select throws_ok($$select public.asiento_de_recibo(pg_temp.id('previo')::text)$$, 'P0002', 'Recibo no encontrado.', 'otra organización no lo encuentra');
+select pg_temp.adm();
+update app.periodo set estado = 'abierto' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin;
+select public.guardar_concepto('SINREG', 'Sin asiento todavía', 'ingreso_libre', 'CB', null, false, true);
+select pg_temp.reg('sinasi', 'entrada', 'SINREG', 5);
+select throws_like(format('select public.asiento_de_recibo(%L)', pg_temp.id('sinasi')), '%todavía no tiene asiento%', 'un recibo sin contabilizar lo dice');
 
 select * from finish();
 rollback;

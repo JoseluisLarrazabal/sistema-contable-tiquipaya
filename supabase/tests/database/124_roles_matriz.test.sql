@@ -13,7 +13,7 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo'),
   ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
      elegibilidad_canaston estado_configuracion
-     asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
+     asiento_de_recibo asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
   ('consulta', 'ADM CON AUX VEN FIS', 'cobro_vehiculo frecuencias_pendientes ingresos_de_hoy recibos_de_grupo semanas_vehiculo ultimos_cobros'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy avisos_plazo buscar_socios mi_contexto tipo_cambio_del_dia'),

@@ -15,7 +15,7 @@ export const NO_COBRA: Cobra = { hojas: false, ahorro: false };
 // El responsable de una caja la cuenta aunque no entre a Cajas.
 export const ARQUEO: Rol[] = [...LECTURA, "AUX", "SEC"];
 
-type Entrada = { etiqueta: string; icono: NombreIcono; roles: Rol[]; grupo: number; ruta?: string };
+type Entrada = { etiqueta: string; icono: NombreIcono; roles: Rol[]; grupo: number; ruta: string };
 const VENTANILLA: Rol[] = ["AUX", "CON", "ADM"];
 
 // Única fuente del menú. Ocultar una entrada no es seguridad: cada página llama a exigirRol().
@@ -23,9 +23,9 @@ const MENU: Entrada[] = [
   { etiqueta: "Cobrar", icono: "banknote", roles: [...VENTANILLA, "VEN"], grupo: 0, ruta: "/cobrar" },
   { etiqueta: "Otros ingresos", icono: "trending-up", roles: [...VENTANILLA, "VEN", "FIS"], grupo: 0, ruta: "/ingresos" },
   { etiqueta: "Vender material", icono: "package", roles: VENTANILLA, grupo: 0, ruta: "/vender" },
-  { etiqueta: "Recibos", icono: "receipt-text", roles: VENTANILLA, grupo: 0 },
   { etiqueta: "Egresos", icono: "trending-down", roles: LECTURA, grupo: 1, ruta: "/egresos" },
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: LECTURA, grupo: 1, ruta: "/caja" },
+  { etiqueta: "Recibos", icono: "receipt-text", roles: LECTURA, grupo: 1, ruta: "/recibos" },
   { etiqueta: "Ahorros", icono: "piggy-bank", roles: [...LECTURA, "AUX", "SEC"], grupo: 1, ruta: "/ahorros" },
   { etiqueta: "Arqueo de mi caja", icono: "wallet", roles: ["AUX", "SEC"], grupo: 1, ruta: "/caja/arqueo" },
   { etiqueta: "Cuentas", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/cuentas" },
@@ -35,7 +35,6 @@ const MENU: Entrada[] = [
   { etiqueta: "Reportes", icono: "file-text", roles: LECTURA, grupo: 1, ruta: "/reportes" },
   { etiqueta: "Contabilidad", icono: "book-open", roles: LECTURA, grupo: 1, ruta: "/contabilidad" },
   { etiqueta: "Configuración", icono: "settings", roles: LECTURA, grupo: 1, ruta: "/configuracion" },
-  { etiqueta: "Autorizaciones", icono: "check", roles: ESCRIBE, grupo: 2 },
 ];
 
 export type ItemMenu = Omit<Entrada, "roles">;
@@ -46,5 +45,5 @@ export function menuPara(rol: Rol, cobra: Cobra = NO_COBRA): ItemMenu[] {
 
 // A dónde va quien pide una pantalla que no es suya: la primera de su menú.
 export function inicio(rol: Rol, cobra?: Cobra): string {
-  return menuPara(rol, cobra).find((i) => i.ruta)!.ruta!;
+  return menuPara(rol, cobra)[0].ruta;
 }

@@ -6,6 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { formatearPlaca, formatearFecha } from "@/lib/buscar";
+import { rutaRecibo } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AnularMovimiento } from "@/components/anular-movimiento";
 
@@ -158,7 +159,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                       <tr key={m.operacion_id} className={m.anulada ? "void" : undefined}>
                         <td className="num">{m.hora}</td>
                         <td className="num">
-                          {m.recibo}
+                          <Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.recibo}</Link>
                           {m.anulada && <span className="tag-void">Anulada</span>}
                           {m.es_anulacion && <span className="tag-void">Anula {m.anula}</span>}
                         </td>

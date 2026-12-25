@@ -154,6 +154,10 @@ export const rutaExcel = (libro: ClaveLibro, f: Filtros) => rutaLibro(libro, f).
 export const rutaMayor = (cuenta: string, desde: string, hasta: string, fondo?: string) => rutaLibro("mayor", { desde, hasta, cuenta, fondo });
 export const rutaSubcuenta = (cuenta: string, desde: string, hasta: string, fondo?: string, persona?: string, vehiculo?: string) => rutaLibro("mayor", { desde, hasta, cuenta, fondo, persona, vehiculo });
 export const rutaAsiento = (id: string) => `/contabilidad/asientos/${id}`;
+// Al asiento de un recibo, con el id de su operación o su número con año.
+export const rutaRecibo = (recibo: string) => `/recibos?n=${encodeURIComponent(recibo)}`;
+// «HR 000123» o «HR 000123 (2026)», como sale en las listas, con el año de su fecha: HR-2026-000123.
+export const reciboConAnio = (recibo: string, fecha: string) => recibo.replace(/^(\S+) (\d+).*$/, `$1-${fecha.slice(0, 4)}-$2`);
 // Desde otra pantalla que solo sabe el código de la cuenta: la página busca la del plan vigente.
 export const rutaMayorCodigo = (codigo: string, persona?: string) => `/contabilidad?${new URLSearchParams({ l: "mayor", codigo, ...(persona && { persona }) })}`;
 
