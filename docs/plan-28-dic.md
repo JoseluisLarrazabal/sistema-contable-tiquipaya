@@ -229,8 +229,8 @@ Pedido de la contadora (23-dic, chat y apuntes de Anett, punto 5). Migración `2
 - **Ahorro:** una caja de ahorro contada y con el arqueo cerrado pasa sola a su banco de ahorros. Sin contar no pasa y no frena el cierre. El banco se elige en Configuración, «Traspasos y ahorro en dólares». La base rechaza cruzar ahorro e ingresos.
 - **Fecha:** se cambia después del cierre con «Cambiar la fecha», que ya existía, y conserva la glosa.
 - **Para devolver ahorro en efectivo** hay que traer dinero del banco de ahorros a la caja con un traspaso, porque la caja ya no lo acumula.
-- **Devoluciones que caen entre el cierre y el pase:** en el cierre, cada caja de ahorro contada tiene una marca «Pasar … al banco»; sin la marca, el dinero se queda en la caja ese día. En campaña se puede quitar el destino de la caja. Si después del día que se cierra ya salió ahorro, pasa solo lo que queda y el cierre no se traba.
-- **Reintento con otra glosa:** si se cortó la conexión y el día ya se había cerrado, el sistema avisa que quedó la glosa del primer envío; no la cambia.
+- **Devoluciones que caen entre el cierre y el pase:** en el cierre, cada caja de ahorro contada tiene una marca «Pasar … al banco»; sin la marca, el dinero se queda en la caja ese día. En campaña se puede quitar el destino de la caja. Si después del día que se cierra ya salió ahorro, pasa solo lo que queda y el cierre no se traba. Si además faltaba dinero, el faltante queda en el libro para regularizarlo.
+- **Reintento con otra glosa:** si se cortó la conexión y el día ya se había cerrado, el sistema avisa que quedaron la glosa y los pases del primer envío; no los cambia.
 - **Límite conocido:** mover la fecha de un pase impide otro precierre hasta esa fecha, también si el pase es de ahorro. La pantalla lo dice.
 - **Diferencia con el pedido:** la contadora pidió cambiar la fecha antes de confirmar; se cambia después, con motivo.
 - **En producción** no pasa nada solo hasta que se carguen los bancos: `catalogos.csv` ya dice a cuál va cada caja.

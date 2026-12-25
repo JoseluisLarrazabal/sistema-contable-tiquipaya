@@ -74,9 +74,10 @@ export function avisoPosterior(posterior: number | string | null | undefined, mo
 export function avisosDePase(cajas: CajaCierre[], manana: string): string[] {
   return cajas.flatMap((c) => {
     if (c.destino_id && c.requerida && pasoCaja(c) !== "listo") return []; // sin arqueo cerrado todavía no hay importe que prometer
-    const saldo = centavos(c.saldo), pasa = centavos(c.importe);
+    if (centavos(c.saldo) === 0) return [];
+    // En una caja de ahorro cuenta lo que entró o salió después: el pase ya lo descuenta.
+    const saldo = centavos(c.saldo) + (c.requerida ? 0 : centavos(c.posterior)), pasa = centavos(c.importe);
     if (pasa > 0) return [`Pasan ${montoMoneda(pasa, c.moneda)} de ${c.nombre} a ${c.destino_nombre} con fecha ${dma(manana)} y la caja queda en ${montoMoneda(saldo - pasa, c.moneda)}.`];
-    if (saldo === 0) return [];
     return [`${c.nombre} no pasa nada a banco${c.destino_id ? "" : " (no tiene banco de destino)"}: queda con ${montoMoneda(saldo, c.moneda)}.`];
   });
 }

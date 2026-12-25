@@ -111,7 +111,8 @@ select is((select count(*)::int from app.operacion where origen = 'cierre_pase')
 create temp table pre1 as select id from app.precierre where fecha = '2027-06-17';
 grant select on pre1 to authenticated;
 set local role authenticated;
-select is(pg_temp.err($$select public.cerrar_dia('d1', (select id from pre1), '{}')$$), 'ok', 'repetir el envío no falla');
+select is(pg_temp.err($$select public.cerrar_dia('d1', (select id from pre1), jsonb_build_object(pg_temp.caja('AHO'), '{"glosa":" Ahorro de los  socios"}'::jsonb))$$), 'ok', 'repetir el envío no falla');
+select matches(pg_temp.err($$select public.cerrar_dia('d1', (select id from pre1), '{}')$$), '^P0001: El día ya se había cerrado', 'repetirlo sin la marca del ahorro avisa que ya pasó');
 reset role;
 select is((select count(*)::int from app.operacion where origen = 'cierre_pase'), 2, 'ni duplica');
 
@@ -150,7 +151,7 @@ grant select on pre3 to authenticated;
 create temp table otra as select jsonb_build_object(pg_temp.caja('AHO'), '{"glosa":"Corregida"}'::jsonb) as j;
 grant select on otra to authenticated;
 set local role authenticated;
-select matches(pg_temp.err($$select public.cerrar_dia('d3', (select id from pre3), (select j from otra))$$), '^P0001: El día ya se había cerrado con el envío anterior', 'corregir la glosa y repetir avisa que quedó la primera');
+select matches(pg_temp.err($$select public.cerrar_dia('d3', (select id from pre3), (select j from otra))$$), '^P0001: El día ya se había cerrado con el envío anterior', 'quitar la marca del ahorro o corregir la glosa y repetir avisa que quedó la primera');
 select is(pg_temp.glosa('Caja de ahorro'), 'Pase del cierre del día 23/06/2027', 'y no la cambia');
 select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BAH', 'Banco de ahorros', 'Banco Ficticio', '100-2', 'BOB', '14', 'general')$$), '^P0001: La cuenta BAH ya tiene movimientos o recibe el pase', 'el banco de ahorros no se vuelve general');
 
@@ -187,9 +188,22 @@ select public.cerrar_arqueo((select id from cont), 'Faltan 10');
 select is(pg_temp.pases() -> pg_temp.caja('AHO')::text ->> 'importe', '560.00', 'pasa lo contado, no lo que dice el libro');
 select set_config('x.hoy', '2027-06-28', true);
 select public.registrar_traspaso('t2', '{"origen":"AHO","destino":"BAH","importe":200,"glosa":"prueba","referencia":"boleta ficticia"}');
-select is(pg_temp.pases() -> pg_temp.caja('AHO')::text ->> 'importe', '370.00', 'lo que ya salió el lunes no vuelve a pasar');
+select is(pg_temp.pases() -> pg_temp.caja('AHO')::text ->> 'importe', '360.00', 'pasa lo que queda de verdad: lo contado menos lo que ya salió el lunes');
 select is(pg_temp.cerrar('d5', pg_temp.pases()), 'ok', 'y no frena el cierre del viernes');
-select is(pg_temp.saldo('AHO'), 0.00, 'la caja queda en cero, nunca en negativo');
+select is(pg_temp.saldo('AHO'), 10.00, 'en el libro queda el faltante, para regularizarlo');
+
+-- Si el dinero salió antes de contar, el conteo ya salió corto: no se resta otra vez.
+select pg_temp.ahorrar('a6', 100);
+select public.precierre_dia('p6', '2027-06-28');
+select set_config('x.hoy', '2027-06-29', true);
+select public.registrar_traspaso('t3', '{"origen":"AHO","destino":"BAH","importe":40,"glosa":"prueba","referencia":"boleta ficticia"}');
+select (public.registrar_conteo('c10', pg_temp.caja('AHO'), '{"10":6}', null) ->> 'conteo_id') is not null as contado;
+reset role;
+create temp table cont6 as select id from app.arqueo_conteo where clave = 'c10';
+grant select on cont6 to authenticated;
+set local role authenticated;
+select public.cerrar_arqueo((select id from cont6), 'Faltan 50');
+select is(pg_temp.pases() -> pg_temp.caja('AHO')::text ->> 'importe', '60.00', 'lo que salió antes de contar no se resta dos veces');
 
 select * from finish();
 rollback;

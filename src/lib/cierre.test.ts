@@ -32,6 +32,12 @@ test("sin destino se dice que la plata se queda; en cero no se dice nada", () =>
   assert.deepEqual(avisosDePase([caja({ importe: 0, saldo: 0 })], "2027-01-01"), []);
 });
 
+test("si después ya salió ahorro, se dice lo que de verdad queda", () => {
+  const c = { requerida: false, saldo: 200, posterior: -50 };
+  assert.match(avisosDePase([caja({ ...c, importe: 150 })], "2027-01-01")[0], /^Pasan Bs 150,00 .* queda en Bs 0,00\.$/);
+  assert.match(avisosDePase([caja({ ...c, importe: 0 })], "2027-01-01")[0], /queda con Bs 150,00\.$/);
+});
+
 test("sin el arqueo cerrado no se anuncia lo que pasará", () => {
   assert.deepEqual(avisosDePase([caja({ sirve: false, importe: 0 })], "2027-01-01"), []);
   assert.deepEqual(avisosDePase([caja({ cerrado: false, importe: 0 })], "2027-01-01"), []);
