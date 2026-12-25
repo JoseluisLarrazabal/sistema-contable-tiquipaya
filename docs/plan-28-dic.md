@@ -191,7 +191,7 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 | Qué | Quién | Hasta |
 |---|---|---|
 | Permiso para unir y para actualizar la base de producción | CTO | Cada vez |
-| Precios menores que faltan, bancos y numeración de los recibos (CFG-03, DEC-42). Los precios principales y los feriados nacionales de 2027 ya están listos | Contadora, por Anett | 26-dic al mediodía |
+| Precios menores que faltan, bancos (CFG-03, DEC-42). Los precios principales y los feriados nacionales de 2027 ya están listos | Contadora, por Anett | 26-dic al mediodía |
 | Aclarar las 283 filas dudosas de la lista de socios | Contadora | Antes del 28-dic |
 | Documento V3 del Libro Diario, citado por la contadora y que no llegó (DEC-43) | Anett | 26-dic |
 | Modelo de la impresora térmica y formulario preimpreso | Contadora, por Anett | 26-dic |
