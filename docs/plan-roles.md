@@ -20,6 +20,8 @@
 
 Cada persona con su propio usuario.
 
+**Nombres para firmar** (25-dic): el de cada usuario lo escribe solo ADM («Usuarios»); el del delegado que supervisa los arqueos, CON o ADM. Los demás roles solo los ven impresos en los comprobantes y arqueos que ya podían imprimir.
+
 ## Diseño
 
 1. Migración aparte para los valores nuevos de `app.rol`: Postgres no deja usarlos en la misma transacción que los agrega.

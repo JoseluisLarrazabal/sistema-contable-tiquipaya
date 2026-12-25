@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
+import { ArqueoImpreso } from "@/components/arqueo-impreso";
+import { imprimirComo } from "@/lib/imprimir";
+import { detallesConteos, type Conteo } from "../arqueo/acciones";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, glosaPase, pasan, pasesDe, pasoCaja, pendientesDeCierre, puedeQuedar, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, glosaPase, pasan, pasesDe, pasoCaja, pendientesDeCierre, puedeQuedar, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
 import { autorizarAjuste, cambiarFechaPase, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
@@ -76,6 +80,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
   const faltan = p ? pendientesDeCierre(e.cajas) : [];
   const cajas = e.cajas.map((c) => (p && puedeQuedar(c) && quedan[`${p.id}:${c.caja_id}`] ? { ...c, importe: 0 } : c));
   const pases = avisosDePase(cajas, e.manana);
+  const delDia = arqueosDelDia(e.cajas);
   const glosaDe = (caja: string) => (p && (glosas[`${p.id}:${caja}`] ?? glosaPase(p.fecha))) || "";
   const girando = <><Icono nombre="loader-circle" className="spin" />Guardando…</>;
 
@@ -157,6 +162,8 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
         </ul>
       )}
 
+      {p && <ImprimirArqueos arqueos={delDia.arqueos} faltan={delDia.faltan} />}
+
       {e.diferencias.length > 0 && (
         <>
           <h2 className="sec">Diferencias sin regularizar</h2>
@@ -212,10 +219,44 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
               ))}
             </ul>
           )}
+          <ImprimirArqueos arqueos={e.ultimo_cierre.arqueos ?? []} faltan={(e.ultimo_cierre.sin_arqueo ?? []).map((n) => `${n} (sin arqueo cerrado)`)} dia={e.ultimo_cierre.fecha} />
           {!soloLectura && e.ultimo_cierre.pases.length > 0 && <p className="hint">Cuando lo deposites, anota el número de la boleta en <Link href="/caja/banco">Movimientos del banco</Link>.</p>}
         </div>
       )}
     </>
+  );
+}
+
+// Todos los arqueos cerrados del día en un solo trabajo (el navegador lo guarda como PDF). Con `dia`, los del último cierre.
+function ImprimirArqueos({ arqueos, faltan, dia }: { arqueos: string[]; faltan: string[]; dia?: string }) {
+  const [para, setPara] = useState<Conteo[] | null>(null);
+  const [preparando, setPreparando] = useState(false);
+  const [error, setError] = useState("");
+
+  async function imprimir() {
+    setPreparando(true); setError("");
+    try {
+      const r = await detallesConteos(arqueos);
+      if (!r.ok) { setError(r.error); return; }
+      flushSync(() => setPara(r.conteos));
+      window.addEventListener("afterprint", () => setPara(null), { once: true });
+      imprimirComo("documento");
+    } catch (x) {
+      unstable_rethrow(x);
+      setPara(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");
+    } finally { setPreparando(false); }
+  }
+
+  return (
+    <div className="cie-imprimir">
+      {arqueos.length > 0 && <button type="button" className="btn" disabled={preparando} onClick={() => void imprimir()}>
+        <Icono nombre={preparando ? "loader-circle" : "printer"} className={preparando ? "spin" : undefined} />
+        {preparando ? "Preparando…" : "Imprimir los arqueos del día"}{dia && <span className="sr"> {dma(dia)}</span>}
+      </button>}
+      {faltan.length > 0 && <p className="hint">{arqueos.length > 0 ? "No salen" : "Todavía no hay arqueos cerrados para imprimir"}: {faltan.join(", ")}.</p>}
+      {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
+      {para && <ArqueoImpreso arqueos={para} />}
+    </div>
   );
 }
 

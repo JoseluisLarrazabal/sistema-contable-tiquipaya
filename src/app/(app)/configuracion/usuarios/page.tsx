@@ -1,4 +1,5 @@
 import { AvisoPagina } from "@/components/aviso-pagina";
+import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
 import { ROLES, type Rol as CodigoRol } from "@/lib/menu";
@@ -8,7 +9,7 @@ import { exigirRol } from "@/lib/sesion";
 import { PUEDE_ROL, ROLES_USUARIO } from "@/lib/usuarios-entrada";
 import { usuarios } from "../datos";
 import { Pagina, Tabla } from "../pagina";
-import { cambiarRol, crearUsuario, desactivarUsuario, restablecerClave } from "./acciones";
+import { cambiarRol, crearUsuario, desactivarUsuario, guardarNombre, restablecerClave } from "./acciones";
 import { CampoClave } from "./campo-clave";
 import { CamposUsuario } from "./campos-usuario";
 
@@ -54,10 +55,11 @@ async function Usuarios() {
       <h2 className="sec">Usuarios de la organización</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay usuarios.</p> : (
         <Tabla etiqueta="Usuarios de la organización">
-          <thead><tr><th>Correo</th><th>Rol</th><th>Estado</th><th>Alta</th></tr></thead>
+          <thead><tr><th>Correo</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Alta</th></tr></thead>
           <tbody>{lista.map((u) => (
             <tr key={u.user_id}>
               <td>{u.correo}{u.user_id === userId && <span className="hint"> (tú)</span>}</td>
+              <td>{u.nombre ?? "—"}</td>
               <td>{rol(u.rol)}</td>
               <td>{u.activo ? "Activo" : `Desactivado el ${fecha(u.desactivado_at ?? u.alta)}`}</td>
               <td>{fecha(u.alta)}</td>
@@ -65,15 +67,20 @@ async function Usuarios() {
           ))}</tbody>
         </Tabla>
       )}
-      {lista.filter((u) => u.user_id !== userId).length > 0 && (
+      {lista.length > 0 && (
         <>
-          <h2 className="sec">Cambiar o dar de baja</h2>
-          <ul className="cfg-filas">{lista.filter((u) => u.user_id !== userId).map((u) => (
+          <h2 className="sec">Nombre, rol y acceso</h2>
+          <p className="hint">El nombre sale impreso en las firmas de los arqueos y de los pagos. Sin nombre, la línea queda en blanco. Cada persona usa su propia cuenta; cambiar el nombre cambia lo que sale al reimprimir.</p>
+          <ul className="cfg-filas">{lista.map((u) => (
             <li key={u.user_id} className="cfg-fila">
-              <div className="cfg-txt"><b>{u.correo}</b><span className="hint">{u.activo ? `Activo · ${rol(u.rol)}` : "Desactivado"}</span></div>
+              <div className="cfg-txt"><b>{u.correo}</b><span className="hint">{u.activo ? `Activo · ${rol(u.rol)}` : "Desactivado"}{u.nombre ? ` · ${u.nombre}` : ""}</span></div>
               <details className="acc">
                 <summary>{u.activo ? "Gestionar" : "Reactivar"}<span className="sr-only"> a {u.correo}</span></summary>
-                {u.activo ? (
+                <FormAccion key={u.nombre ?? ""} accion={guardarNombre} boton="Guardar nombre" aviso secundario>
+                  <input type="hidden" name="usuario" value={u.user_id} />
+                  <Campo id={`n${u.user_id}`} name="nombre" etiqueta="Nombre para firmar" maxLength={80} defaultValue={u.nombre ?? ""} />
+                </FormAccion>
+                {u.user_id === userId ? null : u.activo ? (
                   <>
                     <FormAccion accion={cambiarRol} boton="Cambiar rol" aviso>
                       <input type="hidden" name="usuario" value={u.user_id} />

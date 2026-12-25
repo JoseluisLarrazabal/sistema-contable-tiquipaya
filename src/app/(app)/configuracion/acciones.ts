@@ -229,6 +229,11 @@ export const fijarDestinosCierre = accion(async (f, rpc) => {
   return { ok: "Pase a banco guardado." };
 });
 
+export const guardarDelegadoSupervisor = accion(async (f, rpc) => {
+  await rpc("guardar_delegado_supervisor", { p_nombre: String(f.get("delegado") ?? "") });
+  return { ok: "Nombre del delegado guardado." };
+});
+
 export const guardarCuentasArqueo = accion(async (f, rpc) => {
   await rpc("guardar_cuentas_arqueo", { p_faltante: cuenta(f, "faltante"), p_sobrante: cuenta(f, "sobrante") });
   return { ok: "Cuentas del ajuste guardadas." };

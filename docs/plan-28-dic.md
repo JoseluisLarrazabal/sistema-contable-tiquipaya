@@ -28,7 +28,8 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | CXC-05, CC-02 | **Hechas.** Estado de cuenta en Excel e informe a las bases | Equipo técnico |
 | Socios y vehículos | **Cargados en producción el 25-dic:** 843 personas y 847 vehículos. Falta que la contadora aclare 283 filas y repetir el programa con ellas | Equipo técnico y CTO |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato. **Cargado en producción el 25-dic lo que estaba listo** (precios principales, feriados nacionales, 62 conceptos, 46 materiales, 6 cajas, 6 fondos); faltan 52 filas por validar | Anett |
-| COM-04, ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
+| ARQ-09 y COM-04 | **Hechas** (25-dic): arqueos juntos con nombres para firmar y tres firmas en los pagos | Equipo técnico |
+| ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
 | OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
 | QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Falta T13, que depende de EXT-04 | Equipo técnico |
 
@@ -235,3 +236,14 @@ Pedido de la contadora (23-dic, chat y apuntes de Anett, punto 5). Migración `2
 - **Diferencia con el pedido:** la contadora pidió cambiar la fecha antes de confirmar; se cambia después, con motivo.
 - **En producción** no pasa nada solo hasta que se carguen los bancos: `catalogos.csv` ya dice a cuál va cada caja.
 - **No incluido:** cambiar el concepto del pase. La contadora lo nombró en el chat, pero un pase solo puede ser caja contra banco.
+
+## Arqueos juntos y tres firmas (ARQ-09, COM-04): cómo quedó
+
+Pedido de la contadora (25-dic). Migración `20270206698000`, prueba 195.
+
+- **Arqueos juntos:** en «Cierre del día», «Imprimir los arqueos del día» saca en un solo trabajo (PDF del navegador) los arqueos cerrados de todas las cajas, durante el precierre y en el «Último cierre». Dice qué cajas no salen: las que tienen dinero sin arqueo cerrado y las contadas sin cerrar. Cada arqueo ocupa al menos media hoja carta y no se parte entre dos; con muchos cortes sale uno por hoja, y uno con decenas de anulaciones puede ocupar más de una.
+- **Nombre de quien firma:** ADM lo escribe en Configuración, «Usuarios»; el delegado que supervisa, en Configuración, «Traspasos y ahorro en dólares» (CON o ADM). Solo ficticios en pruebas y demo. Sin nombre, la línea queda como antes.
+- **Delegado al reimprimir:** cada arqueo guarda al cerrarse el nombre del delegado de ese momento; si cambia, los cerrados conservan el suyo. Un arqueo cerrado sin nombre cargado queda con la línea en blanco; sin cerrar, muestra el de hoy. El nombre del responsable es el vigente del usuario que contó: cada persona usa su propia cuenta.
+- **Caja del delegado:** «Entregué conforme» lleva el nombre del usuario VEN que tiene asignada la caja (vigente al imprimir); sin nombre cargado, en blanco. Nunca el supervisor configurado.
+- **Tres firmas:** egresos, préstamos entregados, pagos de deudas, devolución de ahorros, comisiones del banco y otros ingresos en carta llevan «Firma Interesado» (nombre y C.I.), «Autorizado» y «Responsable» (quien cobró; en lo pasado del talonario, no quien lo pasó). El C.I./NIT sale solo si quien imprime ve datos personales: en el recibo de la auxiliar queda en blanco.
+- **Sin comprobante hoy:** la compra de materiales al contado, el ajuste por faltante y los pases o traspasos (estos llevan su constancia, sin cambios). Rollo de 80 mm y hoja de ruta, sin firmas.

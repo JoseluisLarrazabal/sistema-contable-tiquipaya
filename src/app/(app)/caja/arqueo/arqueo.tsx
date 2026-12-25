@@ -182,7 +182,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
           </table>
         </div>
       </div>
-      {paraImprimir && <ArqueoImpreso c={paraImprimir} />}
+      {paraImprimir && <ArqueoImpreso arqueos={[paraImprimir]} />}
     </div>
   );
 }

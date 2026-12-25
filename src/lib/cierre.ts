@@ -16,6 +16,7 @@ export type EstadoCierre = {
   precierre: { id: string; fecha: string; hora: string; usuario: string | null } | null;
   fechas: string[]; sin_cerrar_desde: string | null;
   ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
+    arqueos?: string[]; sin_arqueo?: string[]; // para imprimirlos juntos, y las cajas sin arqueo; faltan si la base aún no tiene la migración
     pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
       id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] } | null;
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
@@ -32,6 +33,18 @@ export const pasoCaja = (c: Pick<CajaCierre, "requerida" | "sirve" | "cerrado">)
 // Una caja que no frena el cierre (la de ahorro) puede quedar sin contar con dinero dentro: se dice con su importe.
 export const avisoSinContar = (c: CajaCierre) =>
   pasoCaja(c) === "no_requiere" && centavos(c.saldo) !== 0 ? `Sin contar: ${montoMoneda(centavos(c.saldo), c.moneda)}. No frena el cierre` : null;
+
+// Los arqueos del día en precierre que ya se pueden imprimir, y por qué falta cada uno de los demás.
+export function arqueosDelDia(cajas: CajaCierre[]): { arqueos: string[]; faltan: string[] } {
+  const arqueos: string[] = [], faltan: string[] = [];
+  for (const c of cajas) {
+    const paso = pasoCaja(c);
+    if (paso === "listo") arqueos.push(c.conteo_id!);
+    else if (paso === "sin_cerrar") faltan.push(`${c.nombre} (falta cerrar el arqueo)`);
+    else if (paso === "sin_contar" || avisoSinContar(c)) faltan.push(`${c.nombre} (falta contar)`);
+  }
+  return { arqueos, faltan };
+}
 
 // El libro ya iguala lo contado pero el conteo no cuadró: un ajuste autorizado. Si la caja sigue en la lista de diferencias
 // (se anuló), no está regularizada. null: la tarjeta dice el resultado del conteo.

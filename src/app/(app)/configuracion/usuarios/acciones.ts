@@ -31,6 +31,11 @@ export const cambiarRol = accion(async (f, rpc) => {
   return { ok: "Rol asignado. Rige desde ya." };
 });
 
+export const guardarNombre = accion(async (f, rpc) => {
+  await rpc("guardar_nombre_usuario", { p_user_id: uuid(f, "usuario"), p_nombre: String(f.get("nombre") ?? "") });
+  return { ok: "Nombre guardado." };
+});
+
 export const desactivarUsuario = accion(async (f, rpc) => {
   await rpc("desactivar_usuario", { p_user_id: await ajeno(f, "usuario", "No puedes desactivarte a ti mismo: pídelo a otro administrador.") });
   return { ok: "Usuario desactivado: ya no puede entrar ni usar el sistema." };

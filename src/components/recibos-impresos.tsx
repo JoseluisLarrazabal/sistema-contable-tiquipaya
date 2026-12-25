@@ -206,6 +206,17 @@ function Cobro({ c }: { c: ReciboCobro }) {
   );
 }
 
+// Las tres firmas de lo que sale en hoja carta (COM-04). Lo que no se conoce queda en blanco, para llenarlo a mano.
+function Firmas({ r, interesado }: { r: ReciboImpreso; interesado: string | null | undefined }) {
+  return (
+    <div className="eg-doc-firmas">
+      <div><span>Firma Interesado</span><small>Nombre: {interesado}</small><small>C.I./NIT: {r.documento}</small></div>
+      <div><span>Autorizado</span></div>
+      <div><span>Responsable</span><small>{r.responsable}</small></div>
+    </div>
+  );
+}
+
 // Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes con coma
 // decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato). La devolución de ahorro sale aquí con su número AH.
 function Egreso({ r }: { r: ReciboImpreso }) {
@@ -240,10 +251,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
         </tbody>
       </table>
       <p className="eg-doc-letras"><b>Son:</b> {letras(r.total, r.moneda === "USD")}</p>
-      <div className="eg-doc-firmas">
-        <div><span>Entregué conforme</span><small>Nombre, firma y C.I.</small></div>
-        <div><span>Recibí conforme</span><small>{r.beneficiario} · firma y C.I.</small></div>
-      </div>
+      <Firmas r={r} interesado={r.beneficiario} />
     </article>
   );
 }
@@ -285,10 +293,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
         </tbody>
       </table>
       <p className="eg-doc-letras"><b>Son:</b> {letras(r.total, r.moneda === "USD")}</p>
-      <div className="eg-doc-firmas">
-        <div><span>Recibí conforme</span><small>Nombre y firma</small></div>
-        <div><span>Entregué conforme</span><small>{pagador} · firma y C.I.</small></div>
-      </div>
+      <Firmas r={r} interesado={pagador} />
     </article>
   );
 }

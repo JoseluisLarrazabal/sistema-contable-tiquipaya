@@ -38,6 +38,8 @@ insert into catalogo values
      registrar_vehiculo transferir_vehiculo'),
   ('cambio', 'ADM CON', 'asignar_caja'),
   ('cambio', 'ADM', 'guardar_delegado_cobro reabrir_conciliacion_banco'),
+  ('cambio', 'ADM', 'guardar_nombre_usuario'),
+  ('cambio', 'ADM CON', 'guardar_delegado_supervisor'),
   ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa reclasificar_obligacion rendir_condonar_obligacion'),
   ('cambio', 'ADM CON', 'cambiar_fecha_pase cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
