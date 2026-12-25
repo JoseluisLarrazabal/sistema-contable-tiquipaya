@@ -91,7 +91,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 
 **Decisión del CTO, 24-dic:** entra todo para el 28. Anett termina 62 puntos y el equipo técnico 43, más el cierre de gestión; el reparto con fechas está en [`linear.md`](linear.md). Referencia del ritmo: entre el 18 y el 21-dic se construyeron unos 16 puntos por día. Los controles y las pruebas no se recortan para ganar tiempo.
 
-Las pruebas automáticas de GitHub están detenidas desde el 23-dic a las 21:37 por la facturación de la cuenta. Hasta que se resuelva, cada rama se prueba completa en este equipo y espera permiso para unirse.
+Las pruebas automáticas de GitHub funcionan desde que el repositorio es público. Lo que sigue detenido por la facturación de la cuenta es el **respaldo diario**, que corre en un repositorio privado: el último automático bueno es del 23-dic. Hasta que se resuelva, se hace uno a mano antes de cada cambio en producción.
 
 ## Detalle de los ajustes del CEO
 

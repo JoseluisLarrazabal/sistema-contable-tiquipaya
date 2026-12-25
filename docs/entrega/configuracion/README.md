@@ -89,6 +89,8 @@ pnpm cargar:socios                  # solo revisa
 pnpm cargar:socios --aplicar        # escribe
 ```
 
+- **Orden:** puede ir antes o después de la configuración. Ensayado el 25-dic en una base vacía, primero los socios y después la configuración, con una lista ficticia: los dos entran completos, repetirlos no agrega nada y ningún vehículo queda bloqueado para 2027.
+- En la computadora del CTO, `bash ~/carga-socios/cargar.sh` hace todo: pide el correo y la clave, revisa y pregunta antes de escribir.
 - **No se puede deshacer:** un socio o un vehículo no se borra. Primero el respaldo (`scripts/respaldar.sh`).
 - **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: código con «(0)», nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
   - sigue activo: borrar el «(0)» o la nota de la baja; ya no está: borrar la fila;
