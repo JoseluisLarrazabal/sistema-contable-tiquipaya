@@ -69,3 +69,13 @@ test("conteo y ajuste", () => {
   assert.equal(falla(validarConteo({ ...e, motivo: " " })), "motivo");
   assert.equal(falla(validarConteo({ ...e, respaldo: "" })), "respaldo");
 });
+
+test("corregir el valor: las unidades quedan y viaja lo que se veía", () => {
+  const e = { ...CONTEO_VACIO, que: "valor", articulo: "PANT", quedan: "3", valen: "100", valor: "75,50", cuenta: "64", fondo: "BC", motivo: "Costo mal cargado", respaldo: "Informe 2" };
+  assert.deepEqual(validarConteo(e), { ok: true, datos: { articulo: "PANT", contadas: 3, quedan: 3, valen: 100, valor: 75.5, cuenta: "64", fondo: "BC", motivo: "Costo mal cargado", respaldo: "Informe 2" } });
+  assert.equal(validarConteo({ ...e, valen: "75.5", valor: "90" }).ok, true);
+  for (const valor of ["", "0", "-1", "1,005", "100", "100,00"]) assert.equal(falla(validarConteo({ ...e, valor })), "valor", valor);
+  assert.equal(falla(validarConteo({ ...e, quedan: "0" })), "articulo"); // sin unidades no hay qué valorar
+  assert.equal(falla(validarConteo({ ...e, valen: "" })), "articulo");
+  assert.equal(falla(validarConteo({ ...e, motivo: "" })), "motivo");
+});

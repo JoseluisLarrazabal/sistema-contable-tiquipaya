@@ -58,6 +58,14 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   const abiertas = c.observaciones.filter((o) => !o.resuelta_en).length;
   const vigente = c.versiones.find((v) => !v.anulada_en && !v.emitida_en);
   const emitidas = c.versiones.filter((v) => v.emitida_en);
+  // La base no deja aprobar sin emitir la anterior (van al lado): se avisa antes de llenar la firma.
+  let sinEmitir = false;
+  if (etapa === "en_revision" && adm && c.anios.includes(c.anio - 1)) {
+    const p = await supabase.rpc("cierre_gestion", { p_anio: c.anio - 1 });
+    if (p.error) throw new Error(`cierre-gestion: ${p.error.message}`);
+    const ultima = (p.data as Cierre).versiones.find((v) => !v.anulada_en);
+    sinEmitir = !!ultima && !ultima.emitida_en;
+  }
   const suma = (k: "debe" | "haber") => balance.reduce((s, f) => s + Math.round(f[k] * 100), 0) / 100;
 
   // `cuando`: la etapa en que toca el paso.
@@ -169,6 +177,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             {etapa === "en_revision" && !adm && <p className="hint">La observa y aprueba el profesional externo, con el usuario de Administración.</p>}
             {etapa === "en_revision" && adm && (
               <>
+                {sinEmitir && <p className="lib-aviso lib-nota"><Icono nombre="triangle-alert" /><span><Link href={`/contabilidad/gestion?anio=${c.anio - 1}`}>Emite antes los estados financieros de {c.anio - 1}</Link>: van al lado de los de {c.anio}.</span></p>}
                 {abiertas > 0 ? <p className="hint">Se aprueba cuando no queden observaciones sin resolver.</p> : (
                   <FormAccion accion={aprobar} boton="Aprobar los estados financieros" aviso>
                     {oculto}
