@@ -50,6 +50,9 @@ create table app.planilla_linea (
 );
 create unique index planilla_linea_deuda on app.planilla_linea (org_id, obligacion_id) where obligacion_id is not null;
 
+-- Lo que va bajo el nombre del sindicato en la boleta: fundación, resolución, dirección.
+alter table app.org add column boleta_encabezado text check (char_length(boleta_encabezado) between 1 and 300);
+
 alter table app.planilla_cuenta enable row level security;
 alter table app.planilla enable row level security;
 alter table app.planilla_linea enable row level security;
@@ -190,7 +193,7 @@ declare
   v_org uuid := app.org_actual();
 begin
   perform app.exigir_rol('ADM', 'CON');
-  return jsonb_build_object('rubros', (
+  return jsonb_build_object('encabezado', (select o.boleta_encabezado from app.org o where o.id = v_org), 'rubros', (
     select jsonb_agg(jsonb_build_object('rubro', r.rubro, 'nombre', r.nombre, 'clase', r.clase, 'cuenta', c.cuenta_codigo, 'fondo', c.fondo) order by r.n, r.nombre)
     from (select 1 as n, 'haber' as rubro, 'Sueldos' as nombre, 'haber' as clase
           union all select 2, 'liquido', 'Sueldos por pagar', 'liquido'
@@ -238,6 +241,14 @@ begin
   end if;
   insert into app.planilla_cuenta (org_id, rubro, cuenta_codigo, fondo) values (v_org, p_rubro, p_cuenta, p_fondo)
   on conflict (org_id, rubro) do update set cuenta_codigo = excluded.cuenta_codigo, fondo = excluded.fondo;
+end $$;
+
+create function public.guardar_boleta_encabezado(p_texto text) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_org uuid := app.org_actual();
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  update app.org o set boleta_encabezado = app.obl_texto(to_jsonb(p_texto), 'el encabezado', 300, false) where o.id = v_org;
 end $$;
 
 -- ---------------------------------------------------------------- borrador
@@ -368,6 +379,7 @@ begin
   end if;
   return jsonb_build_object('id', v_p.id, 'mes', v_p.mes, 'estado', v_p.estado, 'fecha', v_p.fecha, 'total', v_p.total, 'asiento_id', v_p.asiento_id,
     'asiento_numero', (select a.numero from app.asiento a where a.org_id = v_org and a.id = v_p.asiento_id), 'anulada_motivo', v_p.anulada_motivo,
+    'encabezado', (select o.boleta_encabezado from app.org o where o.id = v_org),
     'aprobada_por', (select u.email from auth.users u where u.id = v_p.aprobada_por), 'lineas', v_lineas,
     'sin_cuenta', case when v_p.estado = 'borrador' then app.planilla_sin_cuenta(v_org, v_lineas) end,
     'conceptos', (select coalesce(jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'clase', k.clase) order by k.clase desc, k.nombre), '[]')
@@ -509,9 +521,9 @@ begin
   update app.planilla p set estado = 'anulada', anulada_motivo = v_motivo, anulacion_id = v_rev where p.org_id = v_org and p.id = p_id;
 end $$;
 
-revoke all on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
+revoke all on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
   public.planillas(), public.planilla_ver(uuid), public.aprobar_planilla(uuid, numeric), public.anular_planilla(uuid, text) from public, anon;
-grant execute on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
+grant execute on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
   public.planillas(), public.planilla_ver(uuid), public.aprobar_planilla(uuid, numeric), public.anular_planilla(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------- lo que ya existía

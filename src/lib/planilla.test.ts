@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { columnas, hojaPlanilla, importeDe, mesesPlanilla, mesTexto, novedades, totalesPlanilla, type ResultadoLinea } from "./planilla.ts";
+
+const linea = (o: Partial<ResultadoLinea>): ResultadoLinea => ({ nombre: "Ana Prueba", documento: "1", cargo: "Auxiliar", ingreso: "2026-01-01", retiro: null, haber_basico: 3000, dias: 30, haber: 3000, conceptos: [], ganado: 3000, descuentos: 0, liquido: 3000, ...o });
+const r = [
+  linea({ conceptos: [{ clase: "ingreso", codigo: "HE", nombre: "Horas extra", importe: 100.1 }, { clase: "descuento", codigo: "ANT", nombre: "Anticipo", importe: 200.2, deuda: "CXC-1" }, { clase: "descuento", codigo: "ANT", nombre: "Anticipo", importe: 0.1 }], ganado: 3100.1, descuentos: 200.3, liquido: 2899.8 }),
+  linea({ nombre: "=Beto", dias: 15, haber: 1500, ganado: 1500, liquido: 1500.2 }),
+];
+
+test("mesesPlanilla: el mes en curso primero y cruza el año", () => {
+  assert.deepEqual(mesesPlanilla("2027-02-28", 4), ["2027-02-01", "2027-01-01", "2026-12-01", "2026-11-01"]);
+  assert.equal(mesTexto("2026-12-01"), "diciembre de 2026");
+});
+
+test("columnas y totales: un concepto repetido se suma y no hay restos binarios", () => {
+  assert.deepEqual(columnas(r, "descuento"), [{ codigo: "ANT", nombre: "Anticipo" }]);
+  assert.equal(importeDe(r[0], "ANT"), 200.3);
+  assert.deepEqual(totalesPlanilla(r), { haber: 4500, ganado: 4600.1, descuentos: 200.3, liquido: 4400 });
+});
+
+test("hojaPlanilla: todas las filas tienen las mismas columnas que el encabezado y el nombre queda como texto", () => {
+  const h = hojaPlanilla({ mes: "2026-12-01", estado: "aprobada" }, r, "Sindicato");
+  const cab = h.filas[4]!.length;
+  assert.equal(cab, 12);
+  assert.equal(h.anchos.length, cab);
+  for (const f of h.filas.slice(4)) assert.equal(f!.length, cab);
+  assert.deepEqual(h.filas[6]![1], { value: "=Beto", type: String });
+  assert.equal((h.filas.at(-1)!.at(-1) as { value: number }).value, 4400);
+});
+
+test("novedades: ignora la fila vacía y señala la incompleta", () => {
+  assert.deepEqual(novedades([{ concepto: "", importe: null, deuda: "", escrito: "" }, { concepto: "ANT", importe: 5050, deuda: "u", escrito: "50,5" }]), { ok: true, lista: [{ concepto: "ANT", importe: 50.5, obligacion_id: "u" }] });
+  assert.equal(novedades([{ concepto: "ANT", importe: null, deuda: "", escrito: "x" }]).ok, false);
+  assert.equal(novedades([{ concepto: "", importe: 100, deuda: "", escrito: "1" }]).ok, false);
+  assert.equal(novedades([{ concepto: "ANT", importe: 0, deuda: "", escrito: "0" }]).ok, false);
+});

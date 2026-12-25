@@ -1,0 +1,69 @@
+// Planilla de sueldos: tipos de lo que devuelve la base, textos y hoja de Excel. Los importes los calcula la base; aquí solo se suman para el pie.
+import type { Row } from "write-excel-file/node";
+import { aCentavos } from "./dinero.ts";
+import { num, texto, type HojaExcel } from "./reportes-excel.ts";
+
+export type Clase = "ingreso" | "descuento";
+export type Item = { clase: Clase; codigo: string; nombre: string; importe: number; porcentaje?: number; deuda?: string };
+export type ResultadoLinea = {
+  nombre: string; documento: string | null; cargo: string | null; ingreso: string; retiro: string | null;
+  haber_basico: number | null; dias: number; haber: number; conceptos: Item[]; ganado: number; descuentos: number; liquido: number;
+};
+export type Novedad = { concepto: string; importe: number; obligacion_id?: string };
+export type Deuda = { id: string; codigo: string; descripcion: string | null; saldo: number };
+// Las de un borrador traen error, aviso, novedades y deudas; las de una aprobada, la deuda por el líquido y cuánto falta pagar.
+export type Linea = {
+  trabajador_id: string; resultado: ResultadoLinea; error?: string | null; aviso?: string | null; dias?: number | null; novedades?: Novedad[]; deudas?: Deuda[];
+  obligacion_id?: string | null; deuda?: string | null; por_pagar?: number | null;
+};
+export type EstadoPlanilla = "borrador" | "aprobada" | "anulada";
+export type Planilla = {
+  id: string; mes: string; estado: EstadoPlanilla; fecha: string | null; total: number | null; asiento_id: string | null; asiento_numero: number | null;
+  anulada_motivo: string | null; aprobada_por: string | null; encabezado: string | null; sin_cuenta: string | null; lineas: Linea[];
+  conceptos: { codigo: string; nombre: string; clase: Clase }[];
+};
+export const ESTADO_PLANILLA: Record<EstadoPlanilla, string> = { borrador: "Sin aprobar", aprobada: "Aprobada", anulada: "Anulada" };
+
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+export const mesTexto = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+
+// El mes en curso y los anteriores, como primer día de cada mes.
+export function mesesPlanilla(hoy: string, cuantos = 13): string[] {
+  const n = Number(hoy.slice(0, 4)) * 12 + Number(hoy.slice(5, 7)) - 1;
+  return Array.from({ length: cuantos }, (_, i) => `${Math.floor((n - i) / 12)}-${String(((n - i) % 12) + 1).padStart(2, "0")}-01`);
+}
+
+const suma = (r: ResultadoLinea[], de: (x: ResultadoLinea) => number) => r.reduce((s, x) => s + aCentavos(de(x)), 0) / 100;
+export const totalesPlanilla = (r: ResultadoLinea[]) => ({ haber: suma(r, (x) => x.haber), ganado: suma(r, (x) => x.ganado), descuentos: suma(r, (x) => x.descuentos), liquido: suma(r, (x) => x.liquido) });
+
+// Una columna por concepto usado; el mismo concepto dos veces en una persona se suma en su celda.
+export const columnas = (r: ResultadoLinea[], clase: Clase) =>
+  [...new Map(r.flatMap((x) => x.conceptos).filter((c) => c.clase === clase).map((c) => [c.codigo, c.nombre])).entries()].map(([codigo, nombre]) => ({ codigo, nombre }));
+export const importeDe = (r: ResultadoLinea, codigo: string) => r.conceptos.filter((c) => c.codigo === codigo).reduce((s, c) => s + aCentavos(c.importe), 0) / 100;
+
+export function hojaPlanilla(p: Pick<Planilla, "mes" | "estado">, r: ResultadoLinea[], org: string): HojaExcel {
+  const mas = columnas(r, "ingreso"), menos = columnas(r, "descuento"), t = totalesPlanilla(r);
+  const total = (codigo: string) => num(suma(r, (x) => importeDe(x, codigo)), undefined, true);
+  const filas: Row[] = [
+    [texto(org)], [texto(`Planilla de sueldos de ${mesTexto(p.mes)}${p.estado === "aprobada" ? "" : ` (${ESTADO_PLANILLA[p.estado].toLowerCase()})`}`, true)], [texto("En bolivianos")], [],
+    ["N.º", "Nombre", "Documento", "Cargo", "Haber básico", "Días", "Sueldo", ...mas.map((c) => c.nombre), "Total ganado", ...menos.map((c) => c.nombre), "Total descuentos", "Líquido pagable"].map((h) => texto(h, true)),
+    ...r.map((x, i) => [num(i + 1, "0"), texto(x.nombre), texto(x.documento), texto(x.cargo), num(x.haber_basico), num(x.dias, "0"), num(x.haber), ...mas.map((c) => num(importeDe(x, c.codigo))), num(x.ganado),
+      ...menos.map((c) => num(importeDe(x, c.codigo))), num(x.descuentos), num(x.liquido)]),
+    [texto(""), texto("Total", true), texto(""), texto(""), texto(""), texto(""), num(t.haber, undefined, true), ...mas.map((c) => total(c.codigo)), num(t.ganado, undefined, true), ...menos.map((c) => total(c.codigo)),
+      num(t.descuentos, undefined, true), num(t.liquido, undefined, true)],
+  ];
+  return { nombre: "Planilla", horizontal: true, fijas: 5, anchos: [6, 34, 16, 22, 14, 8, 14, ...mas.map(() => 16), 14, ...menos.map(() => 16), 16, 16], filas };
+}
+
+// Los ingresos y descuentos de una persona, tal como llegan del formulario: una fila vacía se ignora.
+export type FilaNovedad = { concepto: string; importe: number | null; deuda: string; escrito: string };
+export function novedades(filas: FilaNovedad[]): { ok: true; lista: Novedad[] } | { ok: false; error: string } {
+  const lista: Novedad[] = [];
+  for (const [i, f] of filas.entries()) {
+    if (!f.concepto && !f.escrito) continue;
+    if (!f.concepto) return { ok: false, error: `Fila ${i + 1}: elige el concepto.` };
+    if (!f.importe) return { ok: false, error: `Fila ${i + 1}: escribe un importe mayor que cero, con hasta 2 decimales.` };
+    lista.push({ concepto: f.concepto, importe: f.importe / 100, ...(f.deuda && { obligacion_id: f.deuda }) });
+  }
+  return { ok: true, lista };
+}
