@@ -193,13 +193,23 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 
 - **Habitual:** un monto por semana y por persona. Se pone al registrar a la persona (opcional, en la misma transacción), en su ficha, en «Ahorros», «Ahorro habitual», o desde Cobrar con «Guardar como ahorro habitual». Lo cambian los mismos roles que registran ahorro. Quitarlo deja el importe vacío y queda en la bitácora.
 - **En Cobrar** (solo hoja de ruta): propone semanas × habitual, editable; lo escrito a mano no se pisa y vale solo para ese cobro. «Guardar como ahorro habitual» no cambia lo que se está cobrando. No se propone con el talonario ni con la recepción cerrada.
-- **Qué semanas cuentan:** se propone solo si hoy ya empezó el ahorro, y solo por las marcadas cuyo lunes es igual o posterior al inicio (el 5-ene, con la semana 1 atrasada más la 2 y la 3: 2 × habitual; las atrasadas de 2026 no suman). La ayuda del campo dice cuántas contó. «Guardar como habitual» divide entre esas mismas (antes del inicio, entre las marcadas).
-- **Desde cuándo:** el primer lunes de enero de la gestión, desde 2027 (`app.inicio_ahorro`): 04/01/2027. Antes se muestra el habitual y la fecha, sin bloquear nada. La gestión 2027 empieza el 28-dic-2026, así que la semana 1 nunca suma. La regla se repite cada año (2028: 03/01). **Por confirmar con la contadora.**
+- **Qué semanas cuentan:** las marcadas cuyo lunes es igual o posterior al inicio, aunque se paguen antes (CTO, 25-dic: «dejamos que paguen antes, pero cuenta desde la fecha de enero»). El 28-dic, con la semana 1 y la 2 marcadas: 1 × habitual; las atrasadas de 2026 no suman. La ayuda del campo dice cuántas contó. «Guardar como habitual» divide entre esas mismas (si ninguna cuenta, entre las marcadas).
+- **Desde cuándo:** el primer lunes de enero de la gestión, desde 2027 (`app.inicio_ahorro`): 04/01/2027. Antes de ese día se puede pagar igual; la ayuda dice desde cuándo cuenta. La gestión 2027 empieza el 28-dic-2026, así que la semana 1 nunca suma. La regla se repite cada año (2028: 03/01).
 - **Sin caja o permiso de ahorro** (varias cajas y ninguna asignada, o el concepto no habilita el rol): no se propone nada, para que la venta de la hoja no se frene. Si se escribe a mano, sale el error de siempre.
 - **Titular con otro vehículo de hoja de ruta:** la ayuda dice «Tiene otro vehículo: revisa si ya ahorró esta semana». No bloquea ni descuenta.
 - **Responsables:** la pantalla muestra a la contadora y a la auxiliar (Administración y Contabilidad ven también a la secretaría) con su caja principal y de ahorro en bolivianos; se asignan en Configuración, «Cajas».
 - **Camioneta:** paga por mes, con una casilla por mes; las semanas sueltas quedan plegadas. El precio sigue siendo por semana y la base no cambió. La semana 1 que empieza en diciembre cuenta en enero. Ya no se marca sola la semana en curso. `M` marca el siguiente mes con algo por pagar, con sus atrasadas. Si el servidor solo da parte de un mes, dice «2 de 5 semanas; el resto se cobra más adelante» y no lo muestra pagado. «Cobrar» sin nada marcado pide elegir.
 - **Al publicar:** aplicar la migración `20270206690000` junto con el código. Mientras falte, la ficha de la persona sale sin la sección; «Ahorro habitual» avisa que no pudo leer y el alta con monto falla sin guardar nada.
+
+### Precio editable en Cobrar (CTO, 25-dic): cómo quedó
+
+- **Qué hace:** Cobrar sigue proponiendo la tarifa, y quien cobra puede escribir otro precio en la misma pantalla, para hoja de ruta, radiomóvil, camioneta, volqueta y nivelación. Vale solo para ese cobro y para todas las semanas marcadas, también las atrasadas; el ahorro va aparte. La tarifa no cambia.
+- **Quién:** Administración, Contabilidad y la auxiliar. El delegado no.
+- **Rastro:** la línea guarda la tarifa que regía (`operacion_linea.precio_tarifa`) y la glosa del asiento dice los dos precios. No pide motivo. El recibo y los reportes muestran lo cobrado, sin marca.
+- **Reparto por fondo:** en proporción al de la tarifa, al centavo; la suma es siempre lo cobrado (a Bs 100: 63,33 / 20,00 / 3,33 / 6,67 / 6,67).
+- **Límites:** de Bs 0,10 a 999.999,99, con hasta dos decimales. Una gestión ya registrada como deuda se cobra completa.
+- **Talonario:** Contabilidad puede registrar un recibo de contingencia con otro precio, aunque lo haya cobrado el delegado: el dinero ya entró.
+- **Al publicar:** la migración `20270206900000` va antes que el código. Prueba 196.
 
 ## Lo que no depende del desarrollo
 
