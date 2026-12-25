@@ -21,7 +21,7 @@
 - **Fecha:** el último día de un mes ya terminado, con el mes abierto y su tasa registrada. El del último día del año entra como ajuste de cierre en el balance ajustado.
 - **Se puede repetir:** compara contra lo que dicen los libros, así que solo trae lo que falta.
 - **Orden:** no se registra una fecha anterior a un ajuste vigente. Primero se anula el más reciente.
-- **Una deuda pagada del todo después de la fecha** no se ajusta: el sistema dice cuál es y qué hacer.
+- **Una deuda cobrada, pagada o cambiada de cuenta después de la fecha** no se ajusta: el sistema dice cuál es y qué hacer. Una anulada después se deja fuera y no frena.
 - **Se anula con motivo** mientras el mes esté abierto. La tasa usada no se corrige sin anular antes.
 - **Flujo de efectivo:** el ajuste del efectivo va aparte, como diferencia de cambio. **Conciliación:** no cuenta como diferencia.
 
