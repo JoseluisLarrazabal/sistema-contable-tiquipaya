@@ -824,6 +824,8 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 @media (max-width: 560px) { .fr .c-opc { display: none; } .fr .tbl th, .fr .tbl td { padding-inline: 0.5rem; } }
 @media (pointer: coarse) { .sec-lado .enlace, .fr .tbl a.enlace { display: inline-flex; align-items: center; min-height: 44px; } }
 /* Libros contables (CTB-06): la hoja es la de los reportes (.rep-*); aquí solo lo propio de los libros. */
+/* Los colores de los tres libros, en un solo sitio (los del Excel: COLORES en lib/libros-excel.ts). */
+.lib-hoja, .lib-marco, .lib-aviso { --lib-oscuro: var(--color-ink); --lib-sobre-oscuro: #fff; --lib-acento: var(--color-accent); --lib-tenue: var(--color-accent-weak); }
 .lib-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin-bottom: 8px; }
 .lib-form .field { min-width: 150px; }
 .lib-form .field.lib-cuenta { flex: 1 1 280px; max-width: 460px; }
@@ -833,31 +835,33 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .lib-barra .rep-acciones { margin: 0; }
 .lib-aviso { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--color-ink); font-size: 14px; }
 .lib-aviso .ic { margin-top: 2px; }
-.lib-pend, .lib-nota { background: var(--color-accent-weak); }
+.lib-pend, .lib-nota { background: var(--lib-tenue); }
 .lib-error { background: var(--color-danger-weak); border-color: var(--color-danger); color: var(--color-danger); font-weight: 600; }
 .lib-motivos { margin: 4px 0 0; padding-left: 18px; }
 .lib-pend .frm { margin-top: 0; gap: 0; }
-.lib-tipo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--color-ink-soft); margin-right: 6px; }
-.lib-recibo { margin-left: 10px; font-weight: 500; }
 .lib-glosa { color: var(--color-ink-mute); font-size: 12px; font-weight: 400; }
 .lib-contrario { font-size: 11px; font-weight: 700; color: var(--color-danger); font-family: var(--font-ui); }
-.lib-sumas .lib-grupo { text-align: center; border-bottom: 1px solid var(--color-rule); }
-.lib-sumas thead th[rowspan] { vertical-align: bottom; }
 .lib-hoja a { color: inherit; text-underline-offset: 3px; }
-.lib-hoja td.cut { min-width: 16ch; max-width: 280px; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
-.lib-hoja:not(.lib-ancha) { padding-inline: 12px; overflow: visible; } /* se desplaza el marco de la tabla, para que el encabezado quede fijo */
+.lib-hoja { padding-inline: 12px; overflow: visible; } /* se desplaza el marco de la tabla, para que el encabezado quede fijo */
 .lib-may { text-transform: uppercase; }
+/* Encabezado de cada libro: centrado, un dato por línea y una línea fina debajo. */
+.lib-hoja .rep-cab { flex-direction: column; align-items: center; gap: 0; text-align: center; border-bottom-width: 1px; }
+.lib-hoja .rep-cab .rep-org { font-size: var(--text-lg); color: var(--color-ink); }
+.lib-subtitulo { font-weight: 700; }
+.lib-papel { display: none; }
 /* El marco: encabezado fijo arriba; fecha y número fijos a la izquierda. */
-.lib-marco { max-height: calc(100dvh - 140px); min-height: 260px; overflow: auto; border: 1px solid var(--color-ink); background: var(--color-surface); }
+.lib-marco { scroll-padding-top: 56px; max-height: calc(100dvh - 140px); min-height: 260px; overflow: auto; border: 1px solid var(--color-ink); background: var(--color-surface); }
 .lib-marco:focus-visible { outline-offset: -3px; }
+.lib-marco:has(.lib-sumas) { scroll-padding-top: 80px; } /* encabezado doble */
 .lib-marco .rep-tbl { border-collapse: separate; border-spacing: 0; }
-.lib-marco .rep-tbl thead th { position: sticky; top: 0; z-index: 2; padding: 8px 6px; vertical-align: bottom; white-space: normal; background: var(--color-ink); color: #fff; border-bottom: 3px solid var(--color-accent); }
+.lib-marco .rep-tbl thead th { position: sticky; top: 0; z-index: 2; padding: 8px 6px; vertical-align: bottom; white-space: normal; background: var(--lib-oscuro); color: var(--lib-sobre-oscuro); border-bottom: 3px solid var(--lib-acento); }
 .lib-marco .rep-tbl thead th.num { white-space: nowrap; }
 .lib-marco .rep-tbl td, .lib-marco .rep-tbl tbody th { padding: 5px 6px; vertical-align: top; color: var(--color-ink); font-size: 14px; }
 .lib-marco a { color: inherit; text-underline-offset: 3px; }
-.lib-marco .rep-tbl :is(.lib-sub, .lib-total) :is(th, td) { font-weight: 700; border-top: 1px solid var(--color-ink); color: var(--color-ink); font-size: 14px; }
+.lib-marco .rep-tbl :is(.lib-sub, .lib-total) :is(th, td) { font-weight: 700; border-top: 1px solid var(--lib-oscuro); color: var(--color-ink); font-size: 14px; }
 .lib-marco .rep-tbl :is(.lib-sub, .lib-total) th { text-align: right; }
-.lib-marco .rep-tbl .lib-total :is(th, td) { border-top: 2px solid var(--color-ink); border-bottom: 0; background: var(--color-accent-weak); padding-block: 8px; font-size: var(--text-base); }
+.lib-marco .rep-tbl .lib-total :is(th, td) { border-top: 2px solid var(--lib-oscuro); border-bottom: 0; background: var(--lib-oscuro); color: var(--lib-sobre-oscuro); padding-block: 8px; font-size: var(--text-base); }
+.lib-marco .rep-tbl .lib-total :is(.lib-contrario, .lib-nada) { color: var(--lib-sobre-oscuro); }
 .lib-bajo { display: block; }
 .lib-nada { color: var(--color-ink-mute); }
 .lib-lado { font-family: var(--font-ui); font-size: 12px; font-weight: 700; }
@@ -868,26 +872,57 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .lib-marco :is(.lib-gl, .lib-cta) .tag-void { margin: 4px 0 0; }
 /* Un color por asiento entero, uno sí y uno no: separa bloques, no significa nada. */
 .lib-diario tbody { --lib-fila: var(--color-surface); }
-.lib-diario tbody:nth-of-type(even) { --lib-fila: color-mix(in srgb, var(--color-accent-weak) 38%, var(--color-surface)); }
+.lib-diario tbody:nth-of-type(even) { --lib-fila: color-mix(in srgb, var(--lib-tenue) 38%, var(--color-surface)); }
 .lib-diario tbody :is(td, th) { background: var(--lib-fila); }
 .lib-diario tbody td { border-bottom: 0; }
 .lib-diario tbody th { border-bottom: 0; font-weight: 600; }
 .lib-marco .lib-diario tbody tr:first-child > :is(td, th) { border-top: 2px solid var(--color-rule); }
-.lib-diario tbody tr:first-child > td:first-child { box-shadow: inset 3px 0 0 var(--color-accent); }
-.lib-diario tbody:hover { --lib-fila: color-mix(in srgb, var(--color-accent-weak) 75%, var(--color-surface)); }
+.lib-diario tbody tr:first-child > td:first-child { box-shadow: inset 3px 0 0 var(--lib-acento); }
+.lib-diario tbody:hover { --lib-fila: color-mix(in srgb, var(--lib-tenue) 75%, var(--color-surface)); }
 .lib-diario :is(thead th, tbody td.lib-v, tbody th.lib-v):nth-child(1) { position: sticky; left: 0; min-width: 92px; }
 .lib-diario :is(thead th, tbody td.lib-v, tbody th.lib-v):nth-child(2) { position: sticky; left: 92px; min-width: 68px; border-right: 1px solid var(--color-rule); }
 .lib-diario tbody :is(td, th).lib-v:nth-child(-n+2) { z-index: 1; }
 .lib-marco .lib-diario thead th:nth-child(-n+2) { z-index: 3; }
-.lib-marco .lib-coincide td:not(.lib-v) { font-weight: 700; text-decoration: underline; text-decoration-color: var(--color-accent); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.lib-marco .lib-coincide td:not(.lib-v) { font-weight: 700; text-decoration: underline; text-decoration-color: var(--lib-acento); text-decoration-thickness: 3px; text-underline-offset: 4px; }
 .lib-sigue td { color: var(--color-ink-soft); }
-.lib-mayor .lib-mov:nth-child(odd) td { background: color-mix(in srgb, var(--color-accent-weak) 38%, var(--color-surface)); }
+/* Mayor: saldo anterior en gris, un color por asiento (sus líneas juntas) y saldo final suave. */
+.lib-mayor .lib-bloque:nth-of-type(odd) td { background: color-mix(in srgb, var(--lib-tenue) 38%, var(--color-surface)); }
+.lib-marco .rep-tbl .lib-anterior :is(th, td) { background: var(--color-sunken); font-weight: 700; color: var(--color-ink); border-bottom: 1px solid var(--color-rule); }
+.lib-marco .rep-tbl .lib-saldo-final :is(th, td) { border-bottom: 0; background: var(--lib-tenue); font-weight: 700; color: var(--color-ink); font-size: 14px; padding-block: 8px; }
+.lib-marco .rep-tbl:is(.lib-mayor, .lib-sumas) .lib-total th { text-align: left; }
+.lib-marco .rep-tbl td.lib-saldo { font-weight: 600; }
+/* Sumas y Saldos: encabezado doble fijo entero, un color por nivel y los agrupadores que se contraen. */
+.lib-marco .rep-tbl.lib-sumas thead { position: sticky; top: 0; z-index: 2; }
+.lib-marco .rep-tbl.lib-sumas thead th { position: static; }
+.lib-marco .rep-tbl.lib-sumas thead tr:first-child th { border-bottom: 1px solid var(--color-ink-soft); }
+.lib-sumas .lib-grupo { text-align: center; }
+.lib-marco .rep-tbl.lib-sumas tbody tr[class^="lib-n"] > :is(td, th) { vertical-align: middle; font-weight: 600; background: var(--lib-nivel, var(--color-surface)); border-bottom: 1px solid var(--color-rule); }
+.lib-sumas .lib-n1 { --lib-nivel: color-mix(in srgb, var(--lib-acento) 48%, var(--color-surface)); }
+.lib-sumas .lib-n2 { --lib-nivel: var(--lib-tenue); }
+.lib-sumas .lib-n3 { --lib-nivel: color-mix(in srgb, var(--lib-tenue) 45%, var(--color-surface)); }
+.lib-sumas .lib-n4 { --lib-nivel: color-mix(in srgb, var(--color-sunken) 55%, var(--color-surface)); }
+.lib-marco .rep-tbl.lib-sumas tbody tr[class^="lib-n5"] > :is(td, th) { font-weight: 400; }
+.lib-sumas .lib-n1 .lib-nombre { text-transform: uppercase; font-weight: 700; }
+.lib-marco .rep-tbl.lib-sumas tbody th.lib-nombre { min-width: 230px; padding-left: calc(6px + var(--sangria) * 14px); }
+.lib-rama { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none; font-weight: inherit; text-align: left; text-transform: inherit; }
+.lib-rama[aria-expanded="false"] .ic { transform: rotate(-90deg); }
+.lib-suelta { display: inline-block; padding-left: 22px; }
+.lib-sublink { display: inline-block; margin-left: 10px; font-size: var(--text-sm); font-weight: 400; text-transform: none; }
+.lib-plegar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+@media screen { .lib-sumas .lib-plegada { display: none; } }
+@media (pointer: coarse) { .lib-rama, .lib-sublink { min-height: 44px; } .lib-sublink { display: inline-flex; align-items: center; } }
+.lib-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.lib-indicadores div { padding: 8px 12px; background: var(--color-page); }
+.lib-indicadores .lib-indicador-saldo { background: color-mix(in srgb, var(--lib-tenue) 45%, var(--color-surface)); }
+.lib-indicadores dt { font-size: var(--text-sm); color: var(--color-ink-soft); }
+.lib-indicadores dd { margin: 0; font-size: var(--text-lg); font-weight: 700; }
+.lib-tarjeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 24px; margin: 0 0 12px; padding: 10px 14px; background: var(--color-page); }
+.lib-tarjeta dt { font-size: var(--text-sm); color: var(--color-ink-soft); }
+.lib-tarjeta dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .lib-cierre { margin-top: 10px; font-size: 14px; }
-.lib-cifras { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
+.lib-cifras { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 12px; }
 .lib-cifras dt { font-size: var(--text-sm); color: var(--color-ink-soft); }
 .lib-cifras dd { margin: 0; font-weight: 700; white-space: nowrap; }
-.lib-cuenta-mayor { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px 32px; margin-bottom: 12px; }
-.lib-cuenta-mayor p { font-size: var(--text-lg); }
 .lib-mas { flex: 1 1 100%; }
 .lib-mas summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .lib-form .field.lib-corto { min-width: 96px; }
@@ -900,7 +935,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .lib-conceptos { margin: 0 0 12px; padding-left: 18px; }
 .lib-marco:has(.lib-ficha) { max-width: 960px; min-height: 0; }
 .rep .caja ~ h2.sec { margin: 16px 0 6px; }
-@page lib-h { size: letter landscape; margin: 12mm 10mm 16mm; @bottom-right { content: "Hoja " counter(page) " de " counter(pages); font: 8pt Helvetica, Arial, sans-serif; } }
+@page lib-h { size: A4 landscape; margin: 12mm 10mm 16mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt Helvetica, Arial, sans-serif; } }
 .lib-hoja { page: lib-h; }
 @media (max-width: 760px) {
   .lib-form .field, .lib-form .field.lib-cuenta { flex: 1 1 100%; max-width: none; }
@@ -910,7 +945,19 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .lib-marco .lib-diario thead th:nth-child(1) { position: sticky; left: auto; z-index: 2; }
   .lib-diario :is(thead th, tbody th.lib-v):nth-child(2) { left: 0; }
   .lib-marco .rep-tbl :is(.lib-sub, .lib-total) th { text-align: left; }
-  .lib-marco .rep-tbl :is(.lib-sub, .lib-total) th > span { position: sticky; left: 8px; }
+  .lib-marco .rep-tbl :is(.lib-sub, .lib-total, .lib-anterior, .lib-saldo-final) th > span { position: sticky; left: 8px; }
+}
+/* Sumas en el teléfono: el nombre queda fijo al deslizar y las cifras pasan por debajo. El código mide 68px y sí se desliza. */
+@media screen and (max-width: 760px) {
+  .lib-marco .rep-tbl.lib-sumas :is(thead tr:last-child th:first-child, tbody tr[class^="lib-n"] > td:first-child) { width: 56px; min-width: 56px; }
+  .lib-marco .rep-tbl.lib-sumas tbody th.lib-nombre { position: sticky; left: 0; z-index: 1; width: 138px; min-width: 138px; padding-left: calc(6px + var(--sangria) * 6px); overflow-wrap: anywhere; }
+  .lib-marco .rep-tbl.lib-sumas thead tr:last-child th:nth-child(2) { position: sticky; top: auto; left: 0; z-index: 1; }
+  /* Las celdas de dos columnas se fijan 68px antes: lo que queda a la vista coincide con la columna del nombre. */
+  .lib-marco .rep-tbl.lib-sumas :is(thead tr:first-child th:first-child, tfoot th) { position: sticky; top: auto; left: -68px; z-index: 1; }
+  .lib-marco .rep-tbl.lib-sumas thead tr:first-child th:first-child > span { position: sticky; left: 8px; }
+  .lib-marco .rep-tbl.lib-sumas tfoot th > span { display: inline-block; max-width: 122px; } /* más ancho que la columna, se cortaba */
+  .lib-suelta { padding-left: 4px; }
+  .lib-sublink { margin-left: 4px; }
 }
 @media print {
   .lib-aviso { border: 1pt solid #000; background: none; color: #000; padding: 3pt 6pt; margin-bottom: 6pt; font-size: 8.5pt; }
@@ -918,7 +965,11 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .lib-aviso .tag-void, .lib-contrario { color: #000; }
   .lib-marco { max-height: none; min-height: 0; overflow: visible; border: 0; }
   .lib-marco .rep-tbl { border-collapse: collapse; }
-  .lib-marco .rep-tbl thead th { position: static; background: none; border-bottom: 1.5pt solid #000; padding: 2pt 3pt; font-size: 7.5pt; white-space: normal; }
+  .lib-marco .rep-tbl thead th { position: static; padding: 2pt 3pt; font-size: 7.5pt; white-space: normal; }
+  .lib-marco .rep-tbl.lib-sumas thead { position: static; }
+  /* Encabezado y totales oscuros también en papel: letra clara sobre fondo entero, se lee igual sin color. */
+  .lib-marco .rep-tbl thead th, .lib-marco .rep-tbl .lib-total :is(th, td), .lib-marco .rep-tbl :is(thead th, .lib-total) * { color: var(--lib-sobre-oscuro) !important; }
+  .lib-marco .rep-tbl :is(thead th, tbody td, tbody th, tfoot th, tfoot td) { print-color-adjust: exact; }
   .lib-marco .rep-tbl td, .lib-marco .rep-tbl td.mono, .lib-marco .rep-tbl tbody th, .lib-marco .rep-tbl :is(.lib-sub, .lib-total) :is(th, td) { padding: 1.5pt 3pt; font-size: 7.5pt; }
   .lib-marco .rep-tbl td.lib-fondo { font-size: 7.5pt; white-space: normal; }
   .lib-diario :is(thead th, tbody td.lib-v, tbody th.lib-v):nth-child(-n+2) { position: static; min-width: 0; }
@@ -926,17 +977,35 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .lib-marco .lib-cta { min-width: 90pt; }
   .lib-diario tbody tr:first-child > td:first-child { box-shadow: none; }
   .lib-marco .lib-diario tbody tr:first-child > :is(td, th) { border-top: 1pt solid #000; }
-  .lib-diario tbody :is(td, th), .lib-mayor .lib-mov td, .lib-marco .rep-tbl .lib-total :is(th, td) { print-color-adjust: exact; }
   .lib-glosa { font-size: 6.5pt; }
   .lib-cierre { font-size: 8.5pt; }
   .lib-lado { font-size: 7pt; }
   .lib-cifras { gap: 2pt 14pt; }
   .lib-cifras dt { font-size: 7.5pt; }
-  .lib-cuenta-mayor p { font-size: 11pt; }
+  .lib-papel { display: block; }
+  .lib-pantalla { display: none !important; }
+  .lib-hoja .rep-cab .rep-org { font-size: 11pt; }
+  .lib-subtitulo { font-size: 10pt; }
+  .lib-tarjeta { display: flex; flex-wrap: wrap; gap: 3pt 24pt; padding: 0; background: none; margin-bottom: 6pt; }
+  .lib-tarjeta dt { font-size: 7.5pt; }
+  .lib-tarjeta dd { font-size: 9pt; }
+  .lib-rama { min-height: 0; font-size: inherit; }
+  .lib-rama .ic { display: none; }
+  .lib-marco .rep-tbl.lib-sumas tbody th.lib-nombre { min-width: 0; }
+  .lib-marco tr.lib-papel { display: table-row; }
+  .lib-marco .rep-tbl .lib-de-cuenta th { text-align: left; font-size: 8pt; border-bottom: 0.5pt solid var(--lib-sobre-oscuro); }
+  .lib-suelta { padding-left: 0; }
+  /* Lo que cierra la hoja no se separa de las firmas. */
+  .lib-final { break-inside: avoid; break-before: avoid; }
+  .lib-resumen { width: 90mm; margin-top: 8pt; break-inside: avoid; }
+  .lib-resumen h3 { font-size: 9pt; }
+  .lib-resumen dl { margin: 2pt 0 0; font-size: 8.5pt; }
+  .lib-resumen dl div { display: flex; justify-content: space-between; gap: 12pt; border-bottom: 0.5pt solid #000; padding: 1pt 0; }
+  .lib-resumen dd { margin: 0; }
+  .lib-firmas { display: flex; gap: 40pt; margin-top: 34pt; }
+  .lib-firmas p { flex: 1; padding-top: 3pt; border-top: 1pt solid #000; text-align: center; font-size: 8.5pt; }
   .lib-hoja a { text-decoration: none; }
-  .lib-hoja td.cut { max-width: none; }
-  .lib-tipo { font-size: 7pt; }
-  .lib-diario tbody { break-inside: avoid; }
+  .lib-diario tbody, .lib-mayor .lib-bloque { break-inside: avoid; }
 }
 .lib-check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--text-sm); font-weight: 600; }
 .lib-check input { width: 20px; height: 20px; }

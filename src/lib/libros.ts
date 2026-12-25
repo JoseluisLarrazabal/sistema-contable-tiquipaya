@@ -1,5 +1,6 @@
 // Libros contables (CTB-06): tipos de lo que devuelve la base, parámetros de la URL y enlaces entre libros. Las cifras vienen hechas de la base
 // (una sola fuente para pantalla, impresión y Excel); aquí solo se validan parámetros y se dan formato. Fechas, periodo e importes: los de los reportes.
+import { coincide, formatearFecha } from "./buscar.ts";
 import { aCentavos } from "./dinero.ts";
 import { mensajeDeError } from "./errores.ts";
 import { dinero, sumarDias, validarPeriodo, type Periodo } from "./reportes.ts";
@@ -19,10 +20,12 @@ export const ASIENTOS_POR_PAGINA = 100;
 export const MAX_FILAS_PANTALLA = 15000;
 // Tope del Diario en Excel: 20 mil asientos ocupan 0,8 GB de memoria al armar el libro (60 mil, 1,9 GB): más que un trimestre lleno. Pasado eso se baja por partes.
 export const MAX_ASIENTOS_EXCEL = 20_000;
+// Pasado este tope el Excel del Mayor va sin la hoja «Datos», que casi duplica la memoria (ver libros-excel.ts).
+export const MAX_MOVIMIENTOS_DATOS = 20_000;
 export const CLAVES_LIBRO = Object.keys(LIBROS) as ClaveLibro[];
 export const esLibro = (v: string | undefined): v is ClaveLibro => v !== undefined && Object.hasOwn(LIBROS, v);
 
-export const NIVELES = ["Clase", "Grupo", "Subgrupo", "Cuenta", "Subcuenta"] as const;
+export const NIVELES = ["Clase", "Grupo", "Subgrupo", "Familia", "Cuenta"] as const;
 export const TIPOS_ASIENTO: Record<string, string> = {
   ingreso: "Ingreso", egreso: "Egreso", traspaso: "Traspaso", ajuste: "Ajuste", apertura: "Apertura", cierre: "Cierre", traspaso_plan: "Traspaso de plan",
 };
@@ -54,6 +57,8 @@ export type Mayor = { desde: string; hasta: string; cuenta: { id: string; codigo
 // Cada persona de una cuenta y, en las de deudas, cada vehículo suyo. subcuenta es el código de la cuenta con el número de la persona y el del vehículo;
 // el id SIN_VEHICULO es lo que no corresponde a ninguno: la base lo entiende así también al pedir el Mayor.
 export const SIN_VEHICULO = "00000000-0000-0000-0000-000000000000";
+// El mismo id cero pide a Mayor, Subcuentas y Sumas «solo las líneas sin fondo»; en la dirección se escribe fondo=sin.
+export const SIN_FONDO = SIN_VEHICULO;
 export const nombreVehiculo = (v: { id?: string; placa?: string }) => (v.id === SIN_VEHICULO ? "Sin vehículo" : `Placa ${v.placa ?? "sin placa"}`);
 type SaldoSub = { id?: string; subcuenta?: string; saldo_anterior: number; debe: number; haber: number; saldo_final: number };
 export type Subcuentas = { desde: string; hasta: string; cuenta: Omit<Mayor["cuenta"], "moneda">; fondo?: Referencia; personas: (SaldoSub & { nombre?: string; vehiculos?: (SaldoSub & { placa?: string })[] })[];
@@ -75,9 +80,9 @@ export type FichaAsiento = { id: string; numero: number; fecha: string; tipo: st
 // ---- parámetros de la URL
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // agrupar: junta las líneas de la misma cuenta que solo cambian de fondo. ocultar: sin la columna Fondo. Las dos son de vista: no cambian importes.
-// todo: el periodo entero en una sola hoja, para imprimirlo.
+// todas: Sumas con las cuentas sin movimientos ni saldo. todo: el periodo entero en una sola hoja, para imprimirlo.
 export type Vista = { cuenta?: string; fondo?: string; sinFondo?: boolean; nivel?: number; tipo?: string; origen?: string; buscar?: string; agrupar?: boolean; ocultar?: boolean;
-  persona?: string; vehiculo?: string };
+  persona?: string; vehiculo?: string; todas?: boolean };
 export type Entrada = Vista & { libro: ClaveLibro; periodo: Periodo; nivel: number; pagina: number; todo: boolean; errores: string[]; crudo: { desde?: string; hasta?: string } };
 type Param = string | string[] | undefined;
 const uno = (v: Param) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
@@ -107,11 +112,11 @@ export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
     return undefined;
   };
   const cuenta = libro === "sumas" ? undefined : id("cuenta", "cuenta");
-  const sinFondo = diario && uno(sp.fondo) === "sin";
+  const sinFondo = uno(sp.fondo) === "sin" || uno(sp.fondo) === SIN_FONDO;
   const fondo = sinFondo ? undefined : id("fondo", "fondo");
   const tipo = elegido("tipo", TIPOS_ASIENTO, "El tipo de asiento pedido no existe. Elígelo de la lista.");
   const origen = elegido("origen", ORIGENES, "El origen es automático o manual.");
-  const buscar = diario ? uno(sp.buscar)?.slice(0, MAX_BUSCAR) : undefined;
+  const buscar = diario || mayor ? uno(sp.buscar)?.slice(0, MAX_BUSCAR) : undefined;
   const persona = mayor ? id("persona", "persona") : undefined;
   const vehiculo = mayor ? id("vehiculo", "placa") : undefined;
   let nivel = 5;
@@ -123,7 +128,8 @@ export function leerEntrada(sp: Record<string, Param>, hoy: string): Entrada {
   }
   const p = Number(uno(sp.pagina) ?? 1);
   const pagina = diario && Number.isInteger(p) && p > 0 && p < 1_000_000 ? p : 1; // una página de más abre la última: lo resuelve la base
-  return { libro, periodo, cuenta, fondo, sinFondo, tipo, origen, buscar, persona, vehiculo, nivel, agrupar: diario && uno(sp.agrupar) === "1", ocultar: diario && uno(sp.ocultar) === "1",
+  return { libro, periodo, cuenta, fondo, sinFondo, tipo, origen, buscar, persona, vehiculo, nivel, agrupar: diario && uno(sp.agrupar) === "1", ocultar: (diario || mayor) && uno(sp.ocultar) === "1",
+    todas: libro === "sumas" && uno(sp.todas) === "1",
     pagina, todo: diario && uno(sp.todo) === "1", errores, crudo: { desde, hasta } };
 }
 
@@ -135,9 +141,10 @@ export function rutaLibro(libro: ClaveLibro, f: Filtros = {}): string {
   pon("desde", f.desde);
   pon("hasta", f.hasta);
   if (libro !== "sumas") pon("cuenta", f.cuenta);
-  pon("fondo", f.fondo ?? (libro === "diario" && f.sinFondo && "sin"));
-  if (libro === "sumas" && f.nivel !== 5) pon("nivel", f.nivel);
+  pon("fondo", f.sinFondo || f.fondo === SIN_FONDO ? "sin" : f.fondo);
+  if (libro === "sumas") { pon("nivel", f.nivel !== 5 && f.nivel); pon("todas", f.todas && 1); }
   if (libro === "mayor") { pon("persona", f.persona); pon("vehiculo", f.vehiculo); }
+  if (libro === "mayor") { pon("buscar", f.buscar); pon("ocultar", f.ocultar && 1); }
   if (libro === "diario") {
     pon("tipo", f.tipo);
     pon("origen", f.origen);
@@ -208,30 +215,72 @@ export function avisosDescuadre(libro: "diario" | "sumas", d: Diario | Sumas, ha
   return [{ tipo: "error", texto: "Error del sistema: el Debe y el Haber, o los saldos Deudor y Acreedor, no coinciden. Avisa a soporte y no uses este libro." }];
 }
 
-// Líneas bajo el título de la hoja (pantalla, papel y Excel dicen lo mismo): qué se filtró y cómo leer las cifras.
+// Encabezado de cada libro impreso, en el orden del CEO (V3): organización (la pone la hoja), título, gestión, periodo y moneda. Debajo, el alcance.
+export const tituloHoja = (libro: ClaveLibro) => (libro === "sumas" ? ["Balance de comprobación", "Sumas y saldos"] : [LIBROS[libro].titulo]).map((t) => t.toUpperCase());
+export const datosHoja = (desde: string, hasta: string) => [textoGestion(desde, hasta), `Periodo: ${formatearFecha(desde)} al ${formatearFecha(hasta)}`, "Expresado en bolivianos (Bs)"];
+export const CONSOLIDADO = "Consolidado: todos los fondos, incluidas las partidas sin fondo";
+export const PARCIAL = "Consulta parcial";
+
+// Líneas de alcance bajo el encabezado (pantalla, papel y Excel dicen lo mismo): qué se filtró y cómo leer las cifras.
 export function lineasFiltro(libro: ClaveLibro, d: Diario | Mayor | Subcuentas | Sumas, v: Vista = {}): string[] {
   const ref = (r: Referencia) => `${r.codigo} · ${r.nombre}`;
+  const delFondo = (f?: Referencia) => (!f ? [] : [f.id === SIN_FONDO ? "Sin fondo. Solo cuentan las líneas que no tienen fondo." : `Fondo: ${ref(f)}. Solo cuentan las líneas de ese fondo.`]);
+  const alcance = (filtros: string[], parcial = PARCIAL) => (filtros.length ? [...filtros, parcial] : [CONSOLIDADO]);
   if (libro === "diario") {
     const x = d as Diario;
-    return [...(x.cuenta ? [`Cuenta: ${ref(x.cuenta)}`] : []), ...(x.fondo ? [`Fondo: ${ref(x.fondo)}`] : []), ...(v.sinFondo ? ["Solo asientos sin fondo"] : []),
-      ...(v.tipo ? [`Tipo: ${tipoAsiento(v.tipo)}`] : []), ...(v.origen ? [`Solo asientos ${ORIGENES[v.origen].toLowerCase()}`] : []), ...(v.buscar ? [`Búsqueda: «${v.buscar}»`] : []),
-      ...(x.cuenta || x.fondo || v.sinFondo || v.tipo || v.origen || v.buscar ? ["No es el libro completo: solo los asientos que cumplen el filtro, cada uno entero."] : []),
+    const filtros = [...(x.cuenta ? [`Cuenta: ${ref(x.cuenta)}`] : []), ...(x.fondo ? [`Fondo: ${ref(x.fondo)}`] : []), ...(v.sinFondo ? ["Solo asientos sin fondo"] : []),
+      ...(v.tipo ? [`Tipo: ${tipoAsiento(v.tipo)}`] : []), ...(v.origen ? [`Solo asientos ${ORIGENES[v.origen].toLowerCase()}`] : []), ...(v.buscar ? [`Búsqueda: «${v.buscar}»`] : [])];
+    return [...alcance(filtros, `${PARCIAL}: solo los asientos que cumplen el filtro, cada uno entero.`),
       ...(x.detalle ? [] : ["Fondos agrupados: las líneas de una misma cuenta van juntas, con sus importes sumados."])];
   }
   if (libro === "mayor") {
     const x = d as Mayor;
-    return [...(x.subcuenta ? [`Subcuenta contable: ${x.subcuenta}`] : []), ...(x.persona ? [`Persona: ${x.persona.nombre}. Solo cuentan sus movimientos.`] : []), ...(x.vehiculo ? [`Vehículo: placa ${x.vehiculo.placa}. Solo cuentan sus movimientos.`] : []),
-      ...(x.sin_placa ? ["Sin vehículo. Solo cuentan los movimientos que no son de ninguno."] : []),
-      ...(x.fondo ? [`Fondo: ${ref(x.fondo)}. Solo cuentan las líneas de ese fondo.`] : [])];
+    return alcance([...(x.subcuenta ? [`Subcuenta contable: ${x.subcuenta}`] : []), ...(x.persona ? [`Persona: ${x.persona.nombre}. Solo cuentan sus movimientos.`] : []), ...(x.vehiculo ? [`Vehículo: placa ${x.vehiculo.placa}. Solo cuentan sus movimientos.`] : []),
+      ...(x.sin_placa ? ["Sin vehículo. Solo cuentan los movimientos que no son de ninguno."] : []), ...delFondo(x.fondo)]);
   }
-  if (libro === "subcuentas") {
-    const x = d as Subcuentas;
-    return x.fondo ? [`Fondo: ${ref(x.fondo)}. Solo cuentan las líneas de ese fondo.`] : [];
-  }
+  if (libro === "subcuentas") return alcance(delFondo((d as Subcuentas).fondo));
   const x = d as Sumas;
-  return [...(x.fondo ? [`Fondo: ${ref(x.fondo)}. Solo cuentan las líneas de ese fondo.`] : []), `Hasta el nivel ${x.nivel}: un nivel superior suma sus cuentas hijas.`];
+  const nivel = `hasta el nivel ${NIVELES[x.nivel - 1]}`;
+  return x.fondo ? [...delFondo(x.fondo), `${PARCIAL} · ${nivel}`] : [`${CONSOLIDADO} · ${nivel}`];
 }
-export const notaNiveles = (nivel: number) => (nivel < 5 ? "Los niveles van con saldo neto: sus saldos Deudor y Acreedor pueden no sumar el total." : null);
+
+// ---- lo propio del Mayor
+export const LEYENDA_MAYOR = "D: saldo deudor · A: saldo acreedor · —: no aplica o sin importe";
+export const AVISO_PARCIAL_MAYOR = "Consulta parcial: no es el saldo total de la cuenta.";
+export const fondoConsultado = (f?: Referencia) => f?.nombre ?? "Todos los fondos";
+// Buscar en el Mayor solo esconde filas: los saldos y totales siguen siendo los de la consulta. Sin tildes ni mayúsculas.
+export const filtraMayor = (movimientos: MovimientoMayor[], buscar?: string) =>
+  buscar ? movimientos.filter((m) => coincide([m.glosa, m.glosa_linea, numeroAsiento(m.numero), m.comprobante, m.persona, m.subcuenta].filter(Boolean).join(" "), buscar)) : movimientos;
+// La emisión que llevan la hoja y el Excel.
+export const ahoraEmision = () => new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+export const textoEmision = (emitido: string, usuario: string) => `Emitido el ${emitido} · ${usuario}`;
+export const textoVistos = (x: number, y: number) => `Se ven ${x} de ${y} movimientos; los saldos y totales son de toda la consulta.`;
+export function resumenMayor(d: Mayor): [string, number][] {
+  const saldo = (etiqueta: string, n: number): [string, number] => {
+    const lado = ladoSaldo(n, d.cuenta.naturaleza);
+    return [`${etiqueta}${lado && (lado === "D" ? " deudor" : " acreedor")}`, Math.abs(n)];
+  };
+  return [saldo("Saldo anterior", d.saldo_anterior), ["Total Debe del periodo", d.total.debe], ["Total Haber del periodo", d.total.haber], saldo("Saldo final", d.saldo_final)];
+}
+
+// ---- lo propio de Sumas y Saldos
+export function textoComprobacion(t: Sumas["total"]): string {
+  const dif = (a: number, b: number) => dinero((aCentavos(a) - aCentavos(b)) / 100);
+  return `Comprobación: diferencia de saldos anteriores Bs ${dif(t.ant_deudor, t.ant_acreedor)}, de movimientos Bs ${dif(t.debe, t.haber)} y de saldos finales Bs ${dif(t.fin_deudor, t.fin_acreedor)}.`;
+}
+export const NOTA_SUBTOTALES = "Los subtotales por nivel son informativos y no se suman otra vez en los totales generales.";
+// Los agrupadores que contienen cada fila (mismo plan y el código que empieza igual; la base ya las ordena): al contraer uno se esconde todo lo suyo.
+export function ramasSumas(cuentas: CuentaSumas[]): string[][] {
+  const grupos = new Map<string, string>();
+  return cuentas.map((c) => {
+    const padres = [1, 2, 3, 5].filter((n) => n < c.codigo.length).flatMap((n) => grupos.get(`${c.plan}|${c.codigo.slice(0, n)}`) ?? []);
+    if (!c.imputable) grupos.set(`${c.plan}|${c.codigo}`, c.id);
+    return padres;
+  });
+}
+
+// Firmas de la hoja impresa y del Excel: sin nombres.
+export const FIRMAS = ["Elaborado por — Contadora", "Revisado / autorizado por"] as const;
 
 // No es un error del libro ni hay nada que contabilizar: ni el recibo ni su anulación tienen asiento, y por eso la caja y el libro pueden diferir.
 export const textoAnuladas = (n: number) => (n === 0 ? null : n === 1 ? "1 recibo se anuló antes de contabilizarse y no tiene asiento." : `${n} recibos se anularon antes de contabilizarse y no tienen asiento.`);

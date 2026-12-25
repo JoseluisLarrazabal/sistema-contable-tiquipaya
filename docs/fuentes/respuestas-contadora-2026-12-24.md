@@ -32,7 +32,7 @@ Falta que la contadora confirme estos números (SIS-202).
 | Supervisor del arqueo | Firma el delegado, en el papel. El responsable de la caja es la contadora o la auxiliar |
 | Traspasos entre fondos | Los sigue firmando el delegado |
 | Garantía retenida por daños | Fondo Bolsa Común, en una cuenta de ingreso en bolivianos. No dijo cuál: se propone `4310101` |
-| Formato, numeración y fecha del Diario | Según un documento «V3». **No está en el repositorio ni en este equipo**; se pidió. Hasta entonces vale la especificación V2 del CEO |
+| Formato, numeración y fecha del Diario | Según un documento «V3». Llegó el 25-dic: [`especificacion-libros-ceo-v3.md`](especificacion-libros-ceo-v3.md). Qué se adoptó: [`respuestas-ceo-2026-12-23-grupo.md`](respuestas-ceo-2026-12-23-grupo.md) |
 | Comisiones e intereses del banco | No entendió la pregunta. Criterio técnico: la comisión es gasto y el interés es ingreso. Falta que indique las cuentas |
 
 ## Resuelto con la última información

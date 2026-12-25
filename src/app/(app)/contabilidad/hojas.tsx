@@ -2,32 +2,37 @@ import Link from "next/link";
 import { Icono } from "@/components/icono";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
-import { avisosDescuadre, contrarioMayor, ladoSaldo, lineasFiltro, LIBROS, nombreVehiculo, notaNiveles, numeroAsiento, rutaAsiento, rutaMayor, rutaSubcuenta, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Aviso, type ClaveLibro,
-  type Diario, type LineaDiario, type Mayor, type NumeroAsiento, type Pendientes, type Subcuentas, type Sumas, type Vista } from "@/lib/libros";
+import { AVISO_PARCIAL_MAYOR, avisosDescuadre, contrarioMayor, datosHoja, filtraMayor, FIRMAS, fondoConsultado, ladoSaldo, LEYENDA_MAYOR, lineasFiltro, LIBROS, nombreVehiculo, NOTA_SUBTOTALES, numeroAsiento, PARCIAL, ramasSumas, resumenMayor,
+  rutaAsiento, rutaLibro, rutaMayor, rutaSubcuenta, textoAnuladas, textoComprobacion, textoEmision, textoPendientes, textoVistos, tipoAsiento, tituloHoja, type Aviso, type ClaveLibro,
+  type Diario, type LineaDiario, type Mayor, type MovimientoMayor, type NumeroAsiento, type Pendientes, type Referencia, type Subcuentas, type Sumas, type Vista } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { contabilizarDesdeLibro } from "./acciones";
+import { ArbolSumas, type FilaSumas } from "./arbol";
 
 export type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string; contabiliza: boolean };
 
 const tasa = (n: number) => String(Number(n.toFixed(6))).replace(".", ",");
-// Cero real solo en los totales; en las filas, vacío (como en los reportes).
-const monto = (n: number) => (n === 0 ? "" : dinero(n));
 
-function Cabecera({ clave, c, lineas, children }: { clave: ClaveLibro; c: Cab; lineas?: string[]; children?: React.ReactNode }) {
+// Encabezado de los libros en el orden del CEO: un dato por línea, centrado; debajo, el alcance.
+function Cabecera({ clave, c, lineas }: { clave: ClaveLibro; c: Cab; lineas: string[] }) {
+  const [titulo, subtitulo] = tituloHoja(clave);
   return (
     <header className="rep-cab">
-      <div>
-        <p className="rep-org lib-may">{c.org}</p>
-        <h2 className="rep-titulo lib-may">{LIBROS[clave].titulo}</h2>
-        <p className="rep-periodo"><b>{textoGestion(c.desde, c.hasta)}</b> · Periodo: {formatearFecha(c.desde)} al {formatearFecha(c.hasta)} · Expresado en bolivianos (Bs)</p>
-        {lineas?.map((l) => <p key={l} className="rep-periodo">{l}</p>)}
-      </div>
-      {children}
+      <p className="rep-org lib-may">{c.org}</p>
+      <h2 className="rep-titulo">{titulo}</h2>
+      {subtitulo && <p className="lib-subtitulo">{subtitulo}</p>}
+      {[...datosHoja(c.desde, c.hasta), ...lineas].map((l) => <p key={l} className="rep-periodo">{l}</p>)}
     </header>
   );
 }
-const Pie = ({ c, nota }: { c: Cab; nota?: string }) => (
-  <footer className="rep-pie">{nota && <p>{nota}</p>}Emitido el {c.emitido} · {c.usuario}</footer>
+// El cierre de la hoja. Las firmas solo salen en papel, sin nombres, y no se separan de lo que firman.
+const Final = ({ c, nota, children }: { c: Cab; nota?: string; children?: React.ReactNode }) => (
+  <div className="lib-final">
+    {children}
+    {nota && <p className="lib-cierre">{nota}</p>}
+    <div className="lib-firmas lib-papel">{FIRMAS.map((f) => <p key={f}>{f}</p>)}</div>
+    <footer className="rep-pie">{textoEmision(c.emitido, c.usuario)}</footer>
+  </div>
 );
 const Vacio = ({ c, que }: { c: Cab; que: string }) => <p className="rep-vacio">No hay {que} entre el {formatearFecha(c.desde)} y el {formatearFecha(c.hasta)}.</p>;
 
@@ -74,7 +79,8 @@ const Detalle = ({ l, comprobante }: { l: { subcuenta?: string | null; persona?:
   const partes = [l.subcuenta, l.persona, l.importe_me != null && `$us ${dinero(l.importe_me)} a ${tasa(l.tc ?? 0)}`, l.glosa !== comprobante && l.glosa].filter(Boolean);
   return partes.length > 0 && <small className="lib-glosa lib-bajo">{partes.join(" · ")}</small>;
 };
-const Importe = ({ n }: { n: number }) => <td className="num">{n === 0 ? <span className="lib-nada">—</span> : dinero(n)}</td>;
+const Contr = () => <span className="lib-contrario" title="Saldo contrario a la naturaleza de la cuenta"> contr.</span>;
+const Importe = ({ n, contr }: { n: number; contr?: boolean }) => <td className="num">{n === 0 ? <span className="lib-nada">—</span> : <>{dinero(n)}{contr && <Contr />}</>}</td>;
 
 // Las líneas de un asiento con las columnas que son suyas: código, cuenta, Debe, Haber y fondo.
 export function LineasAsiento({ lineas }: { lineas: LineaDiario[] }) {
@@ -92,18 +98,18 @@ const FilaTotal = ({ etiqueta, debe, haber, clase, conFondo }: { etiqueta: strin
 // ---- Libro Diario: tabla continua de diez columnas, un bloque por asiento. Con filtro el asiento sale entero y las líneas que cumplen van marcadas.
 export function HojaDiario({ d, c, vista }: { d: Diario; c: Cab; vista: Vista }) {
   const conFondo = !vista.ocultar;
+  const lineas = lineasFiltro("diario", d, vista);
   return (
     <article className="rep-hoja rep-h lib-hoja" aria-label={LIBROS.diario.titulo}>
-      <Cabecera clave="diario" c={c} lineas={lineasFiltro("diario", d, vista)}>
-        <dl className="lib-cifras">
-          <div><dt>Asientos</dt><dd className="num">{d.total.asientos.toLocaleString("es-BO")}</dd></div>
-          <div><dt>Total Debe</dt><dd className="num">{dinero(d.total.debe)}</dd></div>
-          <div><dt>Total Haber</dt><dd className="num">{dinero(d.total.haber)}</dd></div>
-          <div><dt>Diferencia</dt><dd className="num">{dinero(d.total.debe - d.total.haber)}</dd></div>
-        </dl>
-      </Cabecera>
+      <Cabecera clave="diario" c={c} lineas={lineas} />
+      <dl className="lib-cifras">
+        <div><dt>Asientos</dt><dd className="num">{d.total.asientos.toLocaleString("es-BO")}</dd></div>
+        <div><dt>Total Debe</dt><dd className="num">{dinero(d.total.debe)}</dd></div>
+        <div><dt>Total Haber</dt><dd className="num">{dinero(d.total.haber)}</dd></div>
+        <div><dt>Diferencia</dt><dd className="num">{dinero(d.total.debe - d.total.haber)}</dd></div>
+      </dl>
       <Avisos p={d.pendientes} c={c} avisos={avisosDescuadre("diario", d, !!d.fondo)} />
-      {d.asientos.length === 0 ? <Vacio c={c} que={lineasFiltro("diario", { ...d, detalle: true }, vista).length > 0 ? "asientos que cumplan el filtro" : "asientos"} /> : (
+      {d.asientos.length === 0 ? <Vacio c={c} que={lineas.some((l) => l.startsWith(PARCIAL)) ? "asientos que cumplan el filtro" : "asientos"} /> : (
         <div className="lib-marco" role="region" tabIndex={0} aria-label="Asientos del Libro Diario">
           <table className="rep-tbl lib-diario">
             <caption className="sr">Asientos del periodo, cada uno con sus líneas y su subtotal</caption>
@@ -130,19 +136,20 @@ export function HojaDiario({ d, c, vista }: { d: Diario; c: Cab; vista: Vista })
                     {conFondo && <td className="lib-fondo">{l.fondo_nombre ?? l.fondo ?? "—"}</td>}
                   </tr>
                 ))}
-                <FilaTotal conFondo={conFondo} etiqueta={`Subtotal asiento ${numeroAsiento(a.numero)}`} debe={a.debe} haber={a.haber} clase="lib-sub" />
+                <FilaTotal conFondo={conFondo} etiqueta={`Subtotal asiento N.º ${numeroAsiento(a.numero)}`} debe={a.debe} haber={a.haber} clase="lib-sub" />
               </tbody>
             ))}
             <tfoot>
               {(d.paginas ?? 1) > 1 && <tr className="lib-sigue"><td colSpan={conFondo ? 10 : 9}>Página {d.pagina} de {d.paginas}. El total es de todo el periodo.</td></tr>}
-              <FilaTotal conFondo={conFondo} etiqueta="TOTAL GENERAL" debe={d.total.debe} haber={d.total.haber} clase="lib-total" />
+              <FilaTotal conFondo={conFondo} etiqueta="TOTAL GENERAL DEL PERIODO" debe={d.total.debe} haber={d.total.haber} clase="lib-total" />
               {d.coincidentes && <FilaTotal conFondo={conFondo} etiqueta="Solo las líneas que cumplen el filtro" debe={d.coincidentes.debe} haber={d.coincidentes.haber} clase="lib-sub" />}
             </tfoot>
           </table>
         </div>
       )}
-      <p className="lib-cierre"><b>Total de asientos:</b> {d.total.asientos.toLocaleString("es-BO")}. <b>Diferencia:</b> Bs {dinero(d.total.debe - d.total.haber)}.</p>
-      <Pie c={c} />
+      <Final c={c}>
+        <p className="lib-cierre"><b>Total de asientos:</b> {d.total.asientos.toLocaleString("es-BO")}. <b>Diferencia:</b> Bs {dinero(d.total.debe - d.total.haber)}.</p>
+      </Final>
     </article>
   );
 }
@@ -151,53 +158,84 @@ const Saldo = ({ n, de }: { n: number; de: Mayor["cuenta"]["naturaleza"] }) => (
   <>{dinero(Math.abs(n))} <span className="lib-lado">{ladoSaldo(n, de)}</span>{contrarioMayor(n) && <span className="lib-contrario"> contrario</span>}</>
 );
 
+const Tarjeta = ({ k, fondo }: { k: Subcuentas["cuenta"]; fondo?: Referencia }) => (
+  <dl className="lib-tarjeta">
+    <div><dt>Código contable</dt><dd className="num">{k.codigo}</dd></div>
+    <div><dt>Cuenta contable</dt><dd>{k.nombre}</dd></div>
+    <div><dt>Naturaleza de la cuenta</dt><dd>{k.naturaleza === "deudora" ? "Deudora" : "Acreedora"} <small className="lib-glosa">plan {k.plan}</small></dd></div>
+    <div><dt>Fondo consultado</dt><dd>{fondoConsultado(fondo)}</dd></div>
+  </dl>
+);
+// Las dos celdas de un saldo en el Mayor: el importe y su lado, D o A (cero: —).
+const CeldasSaldo = ({ n, de }: { n: number; de: Mayor["cuenta"]["naturaleza"] }) => (
+  <><td className="num lib-saldo">{dinero(Math.abs(n))}{contrarioMayor(n) && <span className="lib-contrario"> contrario</span>}</td><td className="lib-lado">{ladoSaldo(n, de) || "—"}</td></>
+);
+
 // ---- Libro Mayor de una cuenta (o de una persona o un vehículo dentro de ella). El saldo lleva su lado, D o A; uno contrario a la naturaleza sale marcado.
-export function HojaMayor({ d, c }: { d: Mayor; c: Cab }) {
+export function HojaMayor({ d, c, vista }: { d: Mayor; c: Cab; vista: Vista }) {
   const k = d.cuenta;
-  const conFondo = d.movimientos.some((m) => m.fondo);
-  const antes = `Saldo anterior al ${formatearFecha(c.desde)}`;
+  const conFondo = !vista.ocultar;
+  const vistos = filtraMayor(d.movimientos, vista.buscar);
+  // Un bloque por asiento: sus líneas van juntas, con el mismo color, y en papel no se cortan.
+  const bloques: MovimientoMayor[][] = [];
+  for (const m of vistos) {
+    const ultimo = bloques.at(-1);
+    if (ultimo?.[0].asiento_id === m.asiento_id) ultimo.push(m);
+    else bloques.push([m]);
+  }
+  const avisos: Aviso[] = [...(d.fondo ? [{ tipo: "nota" as const, texto: AVISO_PARCIAL_MAYOR }] : []), ...(vista.buscar ? [{ tipo: "nota" as const, texto: textoVistos(vistos.length, d.movimientos.length) }] : [])];
   return (
     <article className="rep-hoja rep-h lib-hoja" aria-label={`${LIBROS.mayor.titulo} de ${k.codigo} ${k.nombre}`}>
       <Cabecera clave="mayor" c={c} lineas={lineasFiltro("mayor", d)} />
-      <div className="lib-cuenta-mayor">
-        <p><span className="mono">{k.codigo}</span> <b>{k.nombre}</b><small className="lib-glosa lib-bajo">Cuenta {k.naturaleza} · plan {k.plan}</small></p>
-        <dl className="lib-cifras">
-          <div><dt>Saldo anterior</dt><dd className="num"><Saldo de={k.naturaleza} n={d.saldo_anterior} /></dd></div>
-          <div><dt>Total Debe</dt><dd className="num">{dinero(d.total.debe)}</dd></div>
-          <div><dt>Total Haber</dt><dd className="num">{dinero(d.total.haber)}</dd></div>
-          <div><dt>Saldo final</dt><dd className="num"><Saldo de={k.naturaleza} n={d.saldo_final} /></dd></div>
-        </dl>
-      </div>
-      <Avisos p={d.pendientes} c={c} avisos={[]} />
+      <Tarjeta k={k} fondo={d.fondo} />
+      <dl className="lib-cifras lib-pantalla">
+        <div><dt>Saldo anterior</dt><dd className="num"><Saldo de={k.naturaleza} n={d.saldo_anterior} /></dd></div>
+        <div><dt>Total Debe</dt><dd className="num">{dinero(d.total.debe)}</dd></div>
+        <div><dt>Total Haber</dt><dd className="num">{dinero(d.total.haber)}</dd></div>
+        <div><dt>Saldo final</dt><dd className="num"><Saldo de={k.naturaleza} n={d.saldo_final} /></dd></div>
+      </dl>
+      <Avisos p={d.pendientes} c={c} avisos={avisos} />
       <div className="lib-marco" role="region" tabIndex={0} aria-label={`Movimientos de ${k.codigo} ${k.nombre}`}>
         <table className="rep-tbl lib-mayor">
           <caption className="sr">Movimientos de la cuenta {k.codigo} {k.nombre} con saldo corrido</caption>
           <thead>
+            {/* Solo en papel: cada página dice de qué cuenta es. */}
+            <tr className="lib-papel lib-de-cuenta"><th colSpan={conFondo ? 9 : 8}>{k.codigo} · {k.nombre}</th></tr>
             <tr><th scope="col">Fecha</th><th scope="col">N.º asiento</th><th scope="col">N.º comprobante</th><th scope="col">Glosa</th><th scope="col" className="num">Debe (Bs)</th><th scope="col" className="num">Haber (Bs)</th>
-              <th scope="col" className="num">Saldo (Bs)</th>{conFondo && <th scope="col">Fondo</th>}</tr>
+              <th scope="col" className="num">Saldo (Bs)</th><th scope="col">D/A</th>{conFondo && <th scope="col">Fondo</th>}</tr>
           </thead>
           <tbody>
-            <tr className="lib-sub"><th scope="row" colSpan={6}>{antes}</th><td className="num"><Saldo de={k.naturaleza} n={d.saldo_anterior} /></td>{conFondo && <td />}</tr>
-            {d.movimientos.length === 0 && <tr><td className="vacio" colSpan={conFondo ? 8 : 7}>No hay movimientos entre el {formatearFecha(c.desde)} y el {formatearFecha(c.hasta)}.</td></tr>}
-            {d.movimientos.map((m, i) => (
-              <tr key={`${m.asiento_id}-${i}`} className="lib-mov">
-                <td className="mono">{formatearFecha(m.fecha)}</td>
-                <td className="mono">{numeroAsiento(m.numero)}</td>
-                <td className="mono"><Link prefetch={false} href={rutaAsiento(m.asiento_id)} aria-label={`${m.comprobante ?? "Sin comprobante"}: ver el asiento ${numeroAsiento(m.numero)}`}>{m.comprobante ?? "Ver"}</Link></td>
-                <td className="lib-gl">{m.glosa}<Detalle l={{ ...m, glosa: m.glosa_linea }} comprobante={m.comprobante} /><Marcas x={m} /></td>
-                <Importe n={m.debe} /><Importe n={m.haber} />
-                <td className="num"><Saldo de={k.naturaleza} n={m.saldo} /></td>
-                {conFondo && <td className="lib-fondo">{m.fondo_nombre ?? m.fondo ?? "—"}</td>}
-              </tr>
-            ))}
+            <tr className="lib-anterior"><th scope="row" colSpan={6}><span>SALDO ANTERIOR AL {formatearFecha(c.desde)}</span></th><CeldasSaldo de={k.naturaleza} n={d.saldo_anterior} />{conFondo && <td>—</td>}</tr>
+            {vistos.length === 0 && <tr><td className="vacio" colSpan={conFondo ? 9 : 8}>{vista.buscar ? "Ningún movimiento coincide con la búsqueda." : `No hay movimientos entre el ${formatearFecha(c.desde)} y el ${formatearFecha(c.hasta)}.`}</td></tr>}
           </tbody>
+          {bloques.map((b) => (
+            <tbody key={b[0].asiento_id} className="lib-bloque">
+              {b.map((m, i) => (
+                <tr key={i}>
+                  <td className="mono">{formatearFecha(m.fecha)}</td>
+                  <td className="mono">{numeroAsiento(m.numero)}</td>
+                  <td className="mono"><Link prefetch={false} href={rutaAsiento(m.asiento_id)} aria-label={`${m.comprobante ?? "Sin comprobante"}: ver el asiento ${numeroAsiento(m.numero)}`}>{m.comprobante ?? "Ver"}</Link></td>
+                  <td className="lib-gl">{m.glosa}<Detalle l={{ ...m, glosa: m.glosa_linea }} comprobante={m.comprobante} /><Marcas x={m} /></td>
+                  <Importe n={m.debe} /><Importe n={m.haber} />
+                  <CeldasSaldo de={k.naturaleza} n={m.saldo} />
+                  {conFondo && <td className="lib-fondo">{m.fondo_nombre ?? m.fondo ?? "—"}</td>}
+                </tr>
+              ))}
+            </tbody>
+          ))}
           <tfoot>
-            <tr className="lib-sub"><th scope="row" colSpan={4}>Total del periodo · {d.total.movimientos} movimientos</th><td className="num">{dinero(d.total.debe)}</td><td className="num">{dinero(d.total.haber)}</td><td />{conFondo && <td />}</tr>
-            <tr className="lib-total"><th scope="row" colSpan={6}>Saldo final al {formatearFecha(c.hasta)}</th><td className="num"><Saldo de={k.naturaleza} n={d.saldo_final} /></td>{conFondo && <td />}</tr>
+            <tr className="lib-total"><th scope="row" colSpan={4}><span>TOTAL MOVIMIENTOS DEL PERIODO</span></th><td className="num">{dinero(d.total.debe)}</td><td className="num">{dinero(d.total.haber)}</td><td /><td />{conFondo && <td />}</tr>
+            <tr className="lib-saldo-final"><th scope="row" colSpan={6}><span>SALDO FINAL AL {formatearFecha(c.hasta)}</span></th><CeldasSaldo de={k.naturaleza} n={d.saldo_final} />{conFondo && <td />}</tr>
           </tfoot>
         </table>
       </div>
-      <Pie c={c} nota="D: saldo deudor. A: saldo acreedor. «Contrario» avisa que el saldo está del lado opuesto a la naturaleza de la cuenta." />
+      <Final c={c}>
+        <p className="lib-cierre">{LEYENDA_MAYOR}. «Contrario» avisa que el saldo está del lado opuesto a la naturaleza de la cuenta.</p>
+        <section className="lib-resumen lib-papel" aria-label="Resumen de la cuenta">
+          <h3>Resumen de la cuenta</h3>
+          <dl>{resumenMayor(d).map(([etiqueta, n]) => <div key={etiqueta}><dt>{etiqueta}</dt><dd className="num">Bs {dinero(n)}</dd></div>)}</dl>
+        </section>
+      </Final>
     </article>
   );
 }
@@ -213,9 +251,7 @@ export function HojaSubcuentas({ d, c }: { d: Subcuentas; c: Cab }) {
   return (
     <article className="rep-hoja rep-h lib-hoja" aria-label={`${LIBROS.subcuentas.titulo} de ${k.codigo} ${k.nombre}`}>
       <Cabecera clave="subcuentas" c={c} lineas={lineasFiltro("subcuentas", d)} />
-      <div className="lib-cuenta-mayor">
-        <p><span className="mono">{k.codigo}</span> <b>{k.nombre}</b><small className="lib-glosa lib-bajo">Cuenta {k.naturaleza} · plan {k.plan}</small></p>
-      </div>
+      <Tarjeta k={k} fondo={d.fondo} />
       <Avisos p={d.pendientes} c={c} avisos={[]} />
       {d.personas.length === 0 ? <Vacio c={c} que="subcuentas con saldo ni movimientos" /> : (
         <div className="lib-marco" role="region" tabIndex={0} aria-label={`Subcuentas de ${k.codigo} ${k.nombre}`}>
@@ -242,69 +278,61 @@ export function HojaSubcuentas({ d, c }: { d: Subcuentas; c: Cab }) {
           </table>
         </div>
       )}
-      <Pie c={c} nota="El código de la subcuenta es el de la cuenta y el número de la persona. En las deudas por cobrar sigue el de su vehículo; 0000 es lo que no corresponde a ninguno. El total es el del Libro Mayor de la cuenta. D: saldo deudor. A: saldo acreedor." />
+      <Final c={c} nota="El código de la subcuenta es el de la cuenta y el número de la persona. En las deudas por cobrar sigue el de su vehículo; 0000 es lo que no corresponde a ninguno. El total es el del Libro Mayor de la cuenta. D: saldo deudor. A: saldo acreedor." />
     </article>
   );
 }
 
-// ---- Sumas y Saldos. Cada saldo cae en Deudor o Acreedor según su signo; el contrario a la naturaleza de la cuenta va marcado.
-const Contr = ({ si }: { si: boolean }) => (si ? <span className="lib-contrario" title="Saldo contrario a la naturaleza de la cuenta"> contr.</span> : null);
-
-export function HojaSumas({ d, c }: { d: Sumas; c: Cab }) {
+// ---- Sumas y Saldos. Un agrupador suma cada columna de sus cuentas por separado; el saldo contrario a la naturaleza va marcado en la cuenta de movimiento.
+export function HojaSumas({ d, c, auxiliares }: { d: Sumas; c: Cab; auxiliares: ReadonlySet<string> }) {
   const t = d.total;
-  const planes = new Set(d.cuentas.map((x) => x.plan));
-  const varios = planes.size > 1;
+  const varios = new Set(d.cuentas.map((x) => x.plan)).size > 1;
+  const ramas = ramasSumas(d.cuentas);
+  const conHijas = new Set(ramas.flat());
+  const filas: FilaSumas[] = d.cuentas.map((x, i) => ({
+    id: x.id, padres: ramas[i], rama: conHijas.has(x.id), nivel: x.nivel, clase: `lib-n${x.imputable ? 5 : x.nivel}`, nombre: x.nombre,
+    // Encabezado de plan solo cuando el periodo cruza dos versiones del plan: el mismo código puede ser otra cuenta.
+    plan: varios && d.cuentas[i - 1]?.plan !== x.plan ? x.plan : undefined,
+    codigo: x.imputable ? <Link prefetch={false} href={rutaMayor(x.id, c.desde, c.hasta, d.fondo?.id)} aria-label={`Libro Mayor de ${x.codigo} ${x.nombre}`}>{x.codigo}</Link> : x.codigo,
+    extra: auxiliares.has(x.id) && <Link prefetch={false} className="lib-sublink lib-pantalla" href={rutaLibro("subcuentas", { desde: c.desde, hasta: c.hasta, cuenta: x.id, fondo: d.fondo?.id })} aria-label={`Subcuentas de ${x.codigo} ${x.nombre}`}>Subcuentas</Link>,
+    cifras: (
+      <>
+        <Importe n={x.ant_deudor} contr={x.contrario_ant} /><Importe n={x.ant_acreedor} contr={x.contrario_ant} /><Importe n={x.debe} /><Importe n={x.haber} />
+        <Importe n={x.fin_deudor} contr={x.contrario} /><Importe n={x.fin_acreedor} contr={x.contrario} />
+      </>
+    ),
+  }));
+  const seis = [t.ant_deudor, t.ant_acreedor, t.debe, t.haber, t.fin_deudor, t.fin_acreedor];
   return (
-    <article className="rep-hoja rep-h lib-hoja lib-ancha" role="region" tabIndex={0} aria-label={LIBROS.sumas.titulo}>
+    <article className="rep-hoja rep-h lib-hoja" aria-label={LIBROS.sumas.titulo}>
       <Cabecera clave="sumas" c={c} lineas={lineasFiltro("sumas", d)} />
+      <dl className="lib-indicadores lib-pantalla">
+        <div><dt>Total Debe</dt><dd className="num">Bs {dinero(t.debe)}</dd></div>
+        <div><dt>Total Haber</dt><dd className="num">Bs {dinero(t.haber)}</dd></div>
+        <div className="lib-indicador-saldo"><dt>Saldo deudor final</dt><dd className="num">Bs {dinero(t.fin_deudor)}</dd></div>
+        <div className="lib-indicador-saldo"><dt>Saldo acreedor final</dt><dd className="num">Bs {dinero(t.fin_acreedor)}</dd></div>
+      </dl>
       <Avisos p={d.pendientes} c={c} avisos={avisosDescuadre("sumas", d, !!d.fondo)} />
       {d.cuentas.length === 0 ? <Vacio c={c} que="saldos ni movimientos" /> : (
-        <table className="rep-tbl lib-sumas">
-          <caption className="sr">Saldo anterior, sumas del periodo y saldo final de cada cuenta</caption>
-          <thead>
-            <tr><th scope="col" rowSpan={2}>Código</th><th scope="col" rowSpan={2}>Cuenta</th><th scope="colgroup" colSpan={2} className="num lib-grupo">Saldo anterior</th>
-              <th scope="colgroup" colSpan={2} className="num lib-grupo">Sumas del periodo</th><th scope="colgroup" colSpan={2} className="num lib-grupo">Saldo final</th></tr>
-            <tr><th scope="col" className="num">Deudor</th><th scope="col" className="num">Acreedor</th><th scope="col" className="num">Debe</th><th scope="col" className="num">Haber</th>
-              <th scope="col" className="num">Deudor</th><th scope="col" className="num">Acreedor</th></tr>
-          </thead>
-          <tbody>
-            {d.cuentas.map((x, i) => {
-              const nuevo = varios && (i === 0 || d.cuentas[i - 1].plan !== x.plan);
-              const cls = x.imputable ? undefined : "rep-conc";
-              return (
-                <Fila key={x.id} nuevo={nuevo ? x.plan : null}>
-                  <tr className={cls}>
-                    <td className="mono">{x.imputable ? <Link href={rutaMayor(x.id, c.desde, c.hasta, d.fondo?.id)} aria-label={`Libro Mayor de ${x.codigo} ${x.nombre}`}>{x.codigo}</Link> : x.codigo}</td>
-                    <td className="cut" style={{ paddingLeft: `${8 + (x.nivel - 1) * 12}px` }}>{x.nombre}</td>
-                    <td className="num">{monto(x.ant_deudor)}{x.ant_deudor !== 0 && <Contr si={x.contrario_ant} />}</td>
-                    <td className="num">{monto(x.ant_acreedor)}{x.ant_acreedor !== 0 && <Contr si={x.contrario_ant} />}</td>
-                    <td className="num">{monto(x.debe)}</td><td className="num">{monto(x.haber)}</td>
-                    <td className="num">{monto(x.fin_deudor)}{x.fin_deudor !== 0 && <Contr si={x.contrario} />}</td>
-                    <td className="num">{monto(x.fin_acreedor)}{x.fin_acreedor !== 0 && <Contr si={x.contrario} />}</td>
-                  </tr>
-                </Fila>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr className="rep-total"><th scope="row" colSpan={2}>Totales de las cuentas imputables</th>
-              <td className="num"><b>{dinero(t.ant_deudor)}</b></td><td className="num"><b>{dinero(t.ant_acreedor)}</b></td><td className="num"><b>{dinero(t.debe)}</b></td><td className="num"><b>{dinero(t.haber)}</b></td>
-              <td className="num"><b>{dinero(t.fin_deudor)}</b></td><td className="num"><b>{dinero(t.fin_acreedor)}</b></td></tr>
-          </tfoot>
-        </table>
+        <ArbolSumas filas={filas}
+          cabeza={(
+            <thead>
+              <tr><th scope="colgroup" colSpan={2}><span>Plan de cuentas</span></th><th scope="colgroup" colSpan={2} className="num lib-grupo">Saldos anteriores</th>
+                <th scope="colgroup" colSpan={2} className="num lib-grupo">Sumas del periodo</th><th scope="colgroup" colSpan={2} className="num lib-grupo">Saldos finales</th></tr>
+              <tr><th scope="col">Código</th><th scope="col">Cuenta contable</th><th scope="col" className="num">Deudor</th><th scope="col" className="num">Acreedor</th><th scope="col" className="num">Debe</th>
+                <th scope="col" className="num">Haber</th><th scope="col" className="num">Deudor</th><th scope="col" className="num">Acreedor</th></tr>
+            </thead>
+          )}
+          pie={(
+            <tfoot>
+              <tr className="lib-total"><th scope="row" colSpan={2}><span>TOTALES GENERALES</span></th>{seis.map((n, i) => <td key={i} className="num">{dinero(n)}</td>)}</tr>
+            </tfoot>
+          )} />
       )}
-      <Pie c={c} nota={`contr. = saldo contrario a la naturaleza de la cuenta. ${notaNiveles(d.nivel) ?? "Un nivel superior suma el saldo neto de sus cuentas hijas."}`} />
+      <Final c={c} nota={d.cuentas.some((x) => x.contrario || x.contrario_ant) ? "contr. = saldo contrario a la naturaleza de la cuenta." : undefined}>
+        <p className="lib-cierre">{textoComprobacion(t)}</p>
+        <p className="lib-cierre">{NOTA_SUBTOTALES}</p>
+      </Final>
     </article>
   );
 }
-
-// Encabezado de plan solo cuando el periodo cruza dos versiones del plan: el mismo código puede ser otra cuenta.
-function Fila({ nuevo, children }: { nuevo: string | null; children: React.ReactNode }) {
-  return (
-    <>
-      {nuevo && <tr className="rep-grupo"><th scope="colgroup" colSpan={8}>Plan de cuentas {nuevo}</th></tr>}
-      {children}
-    </>
-  );
-}
-

@@ -72,7 +72,7 @@ Comprobado en `main` y aplicado en producción. La columna «Cómo está hoy» d
 
 De la tabla «Ajustes por cuenta»: el deterioro de un activo fijo y sus correcciones van por asiento manual; la depreciación, la venta y la baja las calcula el sistema.
 
-**Falta para darlo por aceptado:** que la contadora compruebe el Diario y el Mayor con cuentas hechas a mano (QA-10, SIS-216) y que valide el formato (DEC-43, SIS-215). Si aparece el documento V3 del Diario, manda sobre este.
+**Falta para darlo por aceptado:** que la contadora compruebe el Diario y el Mayor con cuentas hechas a mano (QA-10, SIS-216). El documento V3 llegó el 25-dic y manda sobre este en lo que toca a los tres libros: [`especificacion-libros-ceo-v3.md`](especificacion-libros-ceo-v3.md), contrastado en [`respuestas-ceo-2026-12-23-grupo.md`](respuestas-ceo-2026-12-23-grupo.md).
 
 ## Pendiente de la contadora
 

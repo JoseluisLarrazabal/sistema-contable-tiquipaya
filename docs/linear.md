@@ -8,6 +8,7 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 - [P2](https://linear.app/sistema-contable-sindicato/project/p2-obligaciones-tesoreria-e-inventario-e8f218e0c674)
 - [P3](https://linear.app/sistema-contable-sindicato/project/p3-planillas-eeff-y-cierre-2b0e07ef6369)
 - [P4](https://linear.app/sistema-contable-sindicato/project/p4-decisiones-de-negocio-contadora-finanzas-c5ce38e70bc9)
+- P5 · Reskin QUIVO (`P-SIS-5`), creado el 25-dic a pedido del CTO: SIS-224 a SIS-231, a cargo de Anett
 
 ## Documentos (en P1, fijados en el Home del equipo)
 
@@ -221,6 +222,21 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | DOC-01 | SIS-214 |
 | DEC-43 | SIS-215 |
 | QA-10 | SIS-216 |
+| REP-10 | SIS-219 |
+| REP-11 | SIS-220 |
+| REP-12 | SIS-221 |
+| EF-34 | SIS-222 |
+| INV-04 | SIS-223 |
+| RSK-01 | SIS-224 |
+| RSK-02 | SIS-225 |
+| RSK-03 | SIS-226 |
+| RSK-04 | SIS-227 |
+| RSK-05 | SIS-228 |
+| RSK-06 | SIS-229 |
+| RSK-07 | SIS-230 |
+| RSK-08 | SIS-231 |
+
+Los de SIS-219 a SIS-223 salen de las correcciones que el CEO mandó al grupo el 23-dic y el CTO pasó el 25: [`fuentes/respuestas-ceo-2026-12-23-grupo.md`](fuentes/respuestas-ceo-2026-12-23-grupo.md). Los hace el equipo técnico.
 
 Los de SIS-143 a SIS-157 salen de lo que pidió Anett el 21-dic: [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). Todos están asignados a Anett.
 

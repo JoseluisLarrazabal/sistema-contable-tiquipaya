@@ -176,7 +176,7 @@ select pg_temp.con();
 -- ============================================================ las funciones existen y solo las ve quien debe
 select ok(has_function_privilege('authenticated', 'public.libro_diario(date, date, uuid, uuid, boolean, text, text, text, boolean, int, int)', 'execute') and not has_function_privilege('anon', 'public.libro_diario(date, date, uuid, uuid, boolean, text, text, text, boolean, int, int)', 'execute')
   and has_function_privilege('authenticated', 'public.libro_mayor(uuid, date, date, uuid, int, uuid, uuid)', 'execute') and not has_function_privilege('anon', 'public.libro_mayor(uuid, date, date, uuid, int, uuid, uuid)', 'execute')
-  and has_function_privilege('authenticated', 'public.sumas_y_saldos(date, date, uuid, int)', 'execute') and not has_function_privilege('anon', 'public.sumas_y_saldos(date, date, uuid, int)', 'execute')
+  and has_function_privilege('authenticated', 'public.sumas_y_saldos(date, date, uuid, int, boolean)', 'execute') and not has_function_privilege('anon', 'public.sumas_y_saldos(date, date, uuid, int, boolean)', 'execute')
   and has_function_privilege('authenticated', 'public.libro_opciones()', 'execute') and not has_function_privilege('anon', 'public.libro_opciones()', 'execute'),
   'permisos: solo authenticated');
 select ok(not has_function_privilege('authenticated', 'app.libro_pendientes(uuid, date, date)', 'execute') and not has_function_privilege('authenticated', 'app.libro_cuenta(uuid, uuid)', 'execute')

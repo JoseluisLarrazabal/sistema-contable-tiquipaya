@@ -6,7 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
-import { atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, SIN_VEHICULO, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
+import { ahoraEmision, atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, SIN_VEHICULO, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
@@ -76,12 +76,11 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   // Con una fecha inválida el formulario conserva lo escrito en vez de borrarlo.
   const desde = p.ok ? p.desde : e.crudo.desde ?? "";
   const hasta = p.ok ? p.hasta : e.crudo.hasta ?? "";
-  const { cuenta, fondo, sinFondo, nivel, tipo, origen, buscar, agrupar, ocultar, persona, vehiculo } = e;
-  const vista = { cuenta, fondo, sinFondo, nivel, tipo, origen, buscar, agrupar, ocultar, persona, vehiculo };
+  const { cuenta, fondo, sinFondo, nivel, tipo, origen, buscar, agrupar, ocultar, persona, vehiculo, todas } = e;
+  const vista = { cuenta, fondo, sinFondo, nivel, tipo, origen, buscar, agrupar, ocultar, persona, vehiculo, todas };
   const filtros = { desde: p.ok && p.explicito ? p.desde : undefined, hasta: p.ok && p.explicito ? p.hasta : undefined, ...vista };
   const cab = p.ok
-    ? { org: ctx.orgNombre, usuario: ctx.nombre, desde: p.desde, hasta: p.hasta, contabiliza: !soloMira(ctx.rol),
-        emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) }
+    ? { org: ctx.orgNombre, usuario: ctx.nombre, desde: p.desde, hasta: p.hasta, contabiliza: !soloMira(ctx.rol), emitido: ahoraEmision() }
     : null;
   const excel = p.ok ? rutaExcel(libro, { ...vista, desde: p.desde, hasta: p.hasta }) : null;
   const mayor = lectura?.ok && lectura.libro === "mayor" ? lectura.datos : null;
@@ -93,7 +92,8 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const cabeExcel = (diario?.total.asientos ?? 0) <= MAX_ASIENTOS_EXCEL;
   const irA = (pagina: number) => rutaLibro("diario", { ...filtros, pagina });
   const avanzados = [cuenta, fondo ?? sinFondo, tipo, origen, agrupar, ocultar].filter(Boolean).length;
-  const conSub = opciones?.planes.some((x) => x.cuentas.some((y) => y.id === cuenta && y.auxiliar));
+  const auxiliares = new Set(opciones?.planes.flatMap((x) => x.cuentas.filter((y) => y.auxiliar).map((y) => y.id)));
+  const conSub = cuenta !== undefined && auxiliares.has(cuenta);
   const desdePlan = opciones?.planes.map((x) => Number(x.vigente_desde.slice(0, 4))) ?? [];
   const anioHoy = Number(hoy.slice(0, 4));
   const primero = Math.max(2000, Math.min(anioHoy, ...desdePlan));
@@ -122,7 +122,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
         </div>
         <nav aria-label="Libro" className="rep-tabs">
           {CLAVES_LIBRO.map((k: ClaveLibro) => (
-            <Link key={k} href={rutaLibro(k, { ...filtros, cuenta: k === "sumas" || (k === "subcuentas" && !conSub) ? undefined : filtros.cuenta })} aria-current={k === libro ? "page" : undefined}>
+            <Link key={k} href={rutaLibro(k, { ...filtros, buscar: k === libro ? buscar : undefined, cuenta: k === "sumas" || (k === "subcuentas" && !conSub) ? undefined : filtros.cuenta })} aria-current={k === libro ? "page" : undefined}>
               <small>{LIBROS[k].detalle}</small>{LIBROS[k].corto}
             </Link>
           ))}
@@ -135,8 +135,9 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
           )}
           {libro !== "diario" && opciones && (
             <div className="field"><label htmlFor="lib-fondo">Fondo</label>
-              <select id="lib-fondo" name="fondo" className="input" defaultValue={fondo ?? ""}>
+              <select id="lib-fondo" name="fondo" className="input" defaultValue={sinFondo ? "sin" : fondo ?? ""}>
                 <option value="">Todos los fondos</option>
+                <option value="sin">Sin fondo</option>
                 {opciones.fondos.map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}
               </select>
             </div>
@@ -170,10 +171,13 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
               </select>
             </div>
           )}
-          {libro === "diario" && (
+          {(libro === "diario" || libro === "mayor") && (
             <div className="field lib-cuenta"><label htmlFor="lib-buscar">Buscar</label>
-              <input id="lib-buscar" name="buscar" type="search" autoComplete="off" spellCheck={false} maxLength={MAX_BUSCAR} className="input" defaultValue={buscar ?? ""} placeholder="Glosa, placa, socio, cuenta o comprobante…" /></div>
+              <input id="lib-buscar" name="buscar" type="search" autoComplete="off" spellCheck={false} maxLength={MAX_BUSCAR} className="input" defaultValue={buscar ?? ""}
+                placeholder={libro === "diario" ? "Glosa, placa, socio, cuenta o comprobante…" : "Glosa, asiento, comprobante, persona o subcuenta…"} /></div>
           )}
+          {libro === "mayor" && <label className="lib-check"><input type="checkbox" name="ocultar" value="1" defaultChecked={ocultar} />Ocultar la columna Fondo</label>}
+          {libro === "sumas" && <label className="lib-check"><input type="checkbox" name="todas" value="1" defaultChecked={todas} />Ver también las cuentas sin movimientos ni saldo</label>}
           <button type="submit" className="btn btn-primary">Ver</button>
           {libro === "diario" && opciones && (
             <details className="lib-mas" open={avanzados > 0}>
@@ -209,7 +213,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
         {pideCuenta && e.cuenta === undefined && p.ok && (
           <p className="hint">{libro === "mayor" ? "Elige la cuenta y pulsa Ver, o abre su Mayor desde un renglón de Sumas y Saldos." : "Elige una cuenta que lleve subcuentas, como las de deudas, ahorros o garantías, y pulsa Ver."}</p>
         )}
-        {grande && <p className="err" role="alert"><Icono nombre="circle-alert" />Este periodo tiene {(mayor.filas ?? 0).toLocaleString("es-BO")} movimientos: son demasiados para la pantalla y el PDF. Acorta el periodo o descarga el Excel, que trae todo.</p>}
+        {grande && <p className="err" role="alert"><Icono nombre="circle-alert" />Este periodo tiene {(mayor.filas ?? 0).toLocaleString("es-BO")} movimientos: son demasiados para la pantalla y el PDF. Acorta el periodo o descarga el Excel, que trae todo.{buscar && ` La búsqueda «${buscar}» no se aplicó.`}</p>}
         {grande && cab && <Avisos p={mayor.pendientes} c={cab} avisos={[]} />}
         <div className="lib-barra">
           <div className="rep-atajos lib-atajos">
@@ -227,9 +231,9 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
         <AvisoPagina />
       </div>
       {cab && lectura?.ok && !grande && (lectura.libro === "diario" ? <HojaDiario d={lectura.datos} c={cab} vista={vista} />
-        : lectura.libro === "mayor" ? <HojaMayor d={lectura.datos} c={cab} />
+        : lectura.libro === "mayor" ? <HojaMayor d={lectura.datos} c={cab} vista={vista} />
         : lectura.libro === "subcuentas" ? <HojaSubcuentas d={lectura.datos} c={cab} />
-        : <HojaSumas d={lectura.datos} c={cab} />)}
+        : <HojaSumas d={lectura.datos} c={cab} auxiliares={auxiliares} />)}
       {diario && paginas > 1 && (
         <nav aria-label="Páginas del Diario" className="rep-ui lib-paginas">
           <Pagina a={irA(1)} si={(diario.pagina ?? 1) > 1}>Primera</Pagina>
