@@ -245,6 +245,8 @@ Avisar a la contadora, si no se hizo: hay diferencias sin explicar en su Excel (
 | 21-dic-2026 | Todas las modalidades pagan por semana, con el mismo mínimo de 48 (52 si no compró ninguna), la misma nivelación y el mismo bloqueo. Quien no trabaja paga todas las semanas del tiempo parado | CTO y CEO |
 | 21-dic-2026 | Al nivelar no se entrega hoja de ruta: las semanas pasadas salen en un solo recibo; la hoja es solo para la semana actual o la siguiente. La hoja y el recibo son dos papeles distintos | CEO |
 | 21-dic-2026 | En el sindicato la única con papel de administración es la contadora. Modifican la contadora, la auxiliar y la secretaría de ahorro (solo ahorro); el delegado ve y vende hojas; los fiscalizadores solo ven; QUIVO también modifica | CEO |
+| 25-dic-2026 | Los asientos de planilla y finiquito no se ocultan al delegado ni a los fiscalizadores, aunque con una sola persona dejen ver cuánto cobró | CTO |
+| 25-dic-2026 | El registro de trabajadores (PLA-01, SIS-88) lo hace Anett; planillas, aguinaldo y finiquito esperan su entrega | CTO |
 
 ## No verificado
 - Reportes (PR #43): impresora real y diálogo de impresión, y el alto de la fila de encabezado en Excel de escritorio. Con Ctrl+P sale la pantalla tal cual; la hoja limpia sale con el botón. REP-01/02 suman el importe bruto: si algún día se registran retenciones, hay que mostrarlas para que cuadre con `/caja`.

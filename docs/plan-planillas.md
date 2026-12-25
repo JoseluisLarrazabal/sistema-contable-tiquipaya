@@ -50,7 +50,7 @@ Los mínimos y el número de meses del desahucio son parámetros con vigencia, n
 ## Decisiones
 
 - **Una sola deuda por trabajador y mes**, reutilizando Cuentas: sin módulo de pagos propio.
-- **El líquido por pagar sí se ve en el libro diario y en Cuentas**, que también leen el delegado y los fiscalizadores: así funciona ya cualquier deuda con nombre. El detalle (haber, descuentos, boleta) solo lo ven Contabilidad y Administración. **Límite conocido:** el asiento lleva una línea por cuenta, así que en una planilla de una sola persona, o en un finiquito con desahucio, quien lee el libro puede deducir el sueldo. Ocultar esos asientos al delegado y a los fiscalizadores es decisión del CTO.
+- **El líquido por pagar sí se ve en el libro diario y en Cuentas**, que también leen el delegado y los fiscalizadores: así funciona ya cualquier deuda con nombre. El detalle (haber, descuentos, boleta) solo lo ven Contabilidad y Administración. **Límite conocido:** el asiento lleva una línea por cuenta, así que en una planilla de una sola persona, o en un finiquito con desahucio, quien lee el libro puede deducir el sueldo. El CTO decidió el 25-dic-2026 no ocultar esos asientos: el delegado y los fiscalizadores los siguen viendo.
 - **Fuera:** aportes a la Gestora y a la Caja, RC-IVA, bono de antigüedad, provisión mensual de beneficios y archivos para la Oficina Virtual del Ministerio. Lo que manda es «sin impuestos» (22-dic, posterior al 10-dic).
 
 ## Preguntas para la contadora (no frenan)
