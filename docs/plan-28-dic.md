@@ -87,6 +87,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | SEG-04 | **Cumplida sin código:** ninguna gestión se retira de la base ([`respaldo.md`](respaldo.md#gestiones-anteriores)) |
 | EF-06, SEG-01, BEN-01 | Indicadores y usuarios (Anett). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
 | QA-02, QA-04, IMP-02 | Simulaciones completas, manual y acta |
+| RSK-01 a RSK-08 | Reskin con la línea gráfica de QUIVO (CTO, 25-dic): proyecto P5 en Linear, SIS-224 a SIS-231, lo implementa Anett después de PLA-01 y de los libros V3. Referencia: repositorio privado `Quivo-enterprise/Quivo-UI-UX`. Se traen los valores de sus tokens, no su código: este repositorio es público. Hasta entonces se quedan los colores actuales. No cambia lo impreso ni el orden de los libros |
 
 **Cierre de la gestión:** DOC-01 mantiene el informe contable y la guía al día con cada cambio unido.
 
@@ -121,6 +122,10 @@ REP-07, CXC-07 y OPE-05 estaban a nombre de Anett y sin empezar. Las toma el equ
 ### Libro Mayor (REP-09)
 
 Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber y saldo final; columnas fecha, asiento, comprobante, glosa, Debe, Haber, saldo (D o A) y fondo opcional; filas alternas; aviso de saldo consistente o contrario. Filtro por persona y por vehículo. La suma de los Mayores por persona da el Mayor de la cuenta.
+
+### V3 del CEO (REP-10, REP-11, REP-12)
+
+El CEO la mandó al grupo el 23-dic y llegó al equipo técnico el 25. Cambia el encabezado, los niveles, los subtotales de Sumas y Saldos y los exportables: [`plan-libros.md`](plan-libros.md#cómo-quedó-la-v3-rep-10-rep-11-y-rep-12-25-dic).
 
 ### Verificación
 
@@ -218,7 +223,6 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 | Permiso para unir y para actualizar la base de producción | CTO | Cada vez |
 | Precios menores que faltan, bancos (CFG-03, DEC-42). Los precios principales y los feriados nacionales de 2027 ya están listos | Contadora, por Anett | 26-dic al mediodía |
 | Aclarar las 283 filas dudosas de la lista de socios | Contadora | Antes del 28-dic |
-| Documento V3 del Libro Diario, citado por la contadora y que no llegó (DEC-43) | Anett | 26-dic |
 | Modelo de la impresora térmica y formulario preimpreso | Contadora, por Anett | 26-dic |
 | Talonario de contingencia impreso | Sindicato | 27-dic |
 

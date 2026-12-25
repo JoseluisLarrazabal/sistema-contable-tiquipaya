@@ -8,6 +8,8 @@
 | Base | `app.asiento` y `app.asiento_linea` ([`plan-motor-contable.md`](plan-motor-contable.md)). Presentación: la de los reportes diarios ([`plan-reportes.md`](plan-reportes.md)) |
 | Decisión | Dirección técnica, con potestad delegada por el CTO (18-dic) |
 
+> Los libros cambiaron el 24-dic (formato del CEO, REP-08 y REP-09) y el 25-dic (V3 del CEO). Donde este plan diga otra cosa, valen [«Cómo quedó la V3»](#cómo-quedó-la-v3-rep-10-rep-11-y-rep-12-25-dic) y [`plan-28-dic.md`](plan-28-dic.md).
+
 ## Objetivo
 
 La contadora revisa los tres libros por periodo, cuenta y fondo, los imprime y los baja a Excel. Los tres salen de las mismas líneas: si un total no coincide entre ellos, es un error del sistema.
@@ -93,3 +95,15 @@ No se agregó ningún índice: las consultas usan los existentes.
 - Un año con 100 mil líneas en local: tiempos medidos, sin perder filas.
 - Otra organización y rol AUX: sin acceso.
 - Navegador a 1366 y 390, PDF de varias hojas y Excel abierto con LibreOffice.
+
+## Cómo quedó la V3 (REP-10, REP-11 y REP-12, 25-dic)
+
+Pedido: [`fuentes/especificacion-libros-ceo-v3.md`](fuentes/especificacion-libros-ceo-v3.md). Qué ya estaba y qué se resolvió distinto: [`fuentes/respuestas-ceo-2026-12-23-grupo.md`](fuentes/respuestas-ceo-2026-12-23-grupo.md). Migración `20270206950000_libros_v3.sql`, prueba 197.
+
+1. **Niveles:** Clase, Grupo, Subgrupo, Familia y Cuenta (1, 2, 3, 5 y 7 dígitos). La subcuenta es la persona y su vehículo; se abre con «Subcuentas» y no es un sexto nivel del plan.
+2. **Subtotales sin compensar:** un agrupador suma por separado las seis columnas de sus cuentas de movimiento. Reemplaza el saldo neto de la decisión 14. En una cuenta de movimiento hay un solo saldo, el de su Mayor; no se abre por persona, porque Mayor y Sumas dejarían de coincidir.
+3. **`p_todas`** en `sumas_y_saldos` incluye las cuentas sin saldo ni movimientos. La función cambió de firma: la llamada vieja con cuatro parámetros con nombre sigue sirviendo, pero la web nueva necesita la migración. **Migrar antes de publicar.**
+4. **«Sin fondo»** en Mayor, Subcuentas y Sumas: la base lo recibe como el uuid cero (`app.libro_fondo`); en la dirección es `fondo=sin`.
+5. **Buscar en el Mayor** esconde filas y no recalcula. El Excel lleva siempre todos los movimientos y lo dice.
+6. **Excel:** Diario, Mayor y Sumas llevan la hoja formal y otra de datos, con títulos en la primera fila e importes numéricos; Subcuentas, solo la formal. El Mayor con más de 20.000 movimientos va sin la de datos y lo dice: con 50.000, las dos hojas pedían unos 700 MB de memoria. Al imprimir desde Excel, cada hoja entra a lo ancho de la página.
+7. **Colores:** pantalla y papel, bloque `--lib-*` de `globals.css`; Excel, `COLORES` de `libros-excel.ts`. Se cambian juntos (RSK-05).

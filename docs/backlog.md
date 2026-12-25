@@ -19,6 +19,8 @@
 
 **Registro de cambios**
 
+- **1.7 (25-dic-2026)**: REP-10, REP-11, REP-12, EF-34 e INV-04, por las correcciones del CEO del 23-dic ([`fuentes/respuestas-ceo-2026-12-23-grupo.md`](fuentes/respuestas-ceo-2026-12-23-grupo.md)). Sin puntos: son pedidos posteriores al 21-dic y no cambian el avance.
+- **1.8 (25-dic-2026)**: RSK-01 a RSK-08, reskin con la línea gráfica de QUIVO, pedido por el CTO. El detalle está en Linear (proyecto P5). Sin puntos: no cambian el avance.
 - **1.6 (22-dic-2026)**: CTB-09 (ajustes y cierre de gestión), EF-32 (emisión de los estados financieros) y la consulta DEC-35, pedidas por el CEO el 21-dic ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)). Suman 8 puntos.
 - **1.5 (21-dic-2026)**: quince historias y decisiones nuevas (de DEC-27 a QA-06), casi todas de los requerimientos de Anett, con su estado contra lo construido en [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). No suman puntos a P1 hasta que se aprueben. Cambia DEC-03: la auxiliar puede registrar ahorro sin hoja (CEO, 21-dic).
 - **1.4 (18-dic-2026)**: el CEO entregó su plan de cuentas V1.0; se adopta con correcciones ([`plan-cuentas-modelo/cambios.md`](plan-cuentas-modelo/cambios.md)). Issues nuevos, asignados a Anett: DEC-24, DEC-25, DEC-26, CAT-02 y QA-05. CC-01 suma el reparto de un cobro entre varios fondos y FX-02, las cuentas separadas de ganancia y pérdida.
@@ -231,6 +233,9 @@ _Total: 16 historias, 44 puntos._
 | CTB-12 | Glosa completa en los asientos automáticos | M | Contabilidad | DEV | 1 | — | CTB-02 | Concepto, semana, gestión, placa y comprobante con año; un egreso lleva lo que escribió la contadora |
 | REP-08 | Libro Diario con el formato del CEO, hasta la gestión completa (incluye REP-07) | M | Contabilidad | CON | 1 | — | CTB-06 | Los tres asientos del ejemplo suman 1.150,00; un año de 60.000 asientos se consulta entero; el Excel llega a 20.000 asientos por archivo (más de eso, por trimestre o por mes) |
 | REP-09 | Libro Mayor con el formato del CEO, por persona y vehículo (incluye CXC-07) | M | Contabilidad | CON | 1 | — | CTB-06 | Los Mayores por persona suman el Mayor de la cuenta |
+| REP-10 | Sumas y Saldos según la V3 del CEO: subtotales sin compensar saldos, cuatro indicadores, expandir y contraer, y comprobación al pie | M | Contabilidad | CON | — | — | CTB-06 | Una cuenta con saldo deudor y otra acreedora del mismo grupo suman por separado; los totales Deudor y Acreedor coinciden |
+| REP-11 | Libro Mayor según la V3 del CEO: columna D/A, resumen de la cuenta, «Sin fondo» y búsqueda | M | Contabilidad | CON | — | — | REP-09 | Buscar no cambia ningún saldo; el Excel lleva todos los movimientos del periodo |
+| REP-12 | Encabezado formal, firmas con cargos y exportables de los tres libros | M | Contabilidad | CON | — | — | REP-10, REP-11 | Título, entidad, gestión, periodo y «Expresado en bolivianos (Bs)» en el orden del CEO, iguales en pantalla, papel y Excel |
 | BAN-06 | Movimientos propios del banco: comisiones, intereses y egresos (incluye OPE-05) | M | Bancos | CON | 1 | — | BAN-01 | Comisión e interés se registran; el banco no queda en negativo |
 | ROL-06 | El delegado solo mira; cobrar se puede habilitar | M | Acceso | ADM | 1 | — | ROL-04 | Apagado de fábrica; el control está en la base |
 | CAJ-02 | Cambiar la fecha del pase a banco por fuerza mayor | M | Cajas | CON | 1 | — | ARQ-07 | Anula y registra otro enlazado, sin editar el asiento |
@@ -258,6 +263,7 @@ _Total: 7 historias, 19 puntos._
 |---|---|---|---|---|---|---|---|---|
 | INV-02 | Kardex valorizado por producto | A | Inventario | CON | 2 | 3 | INV-01, DEC-07 | Stock y valor reproducibles desde movimientos; método aprobado |
 | INV-03 | Conteo físico, stock mínimo y ajustes autorizados | A | Inventario | CON | 3 | 3 | INV-02 | Sin stock negativo ni ajustes silenciosos; alerta de mínimo |
+| INV-04 | Ajuste de valoración del inventario: corregir cuánto vale un artículo sin cambiar sus unidades | M | Inventario | CON | — | — | INV-03 | El kardex del artículo y el Mayor coinciden después del ajuste; exige motivo |
 | EXT-01 | Spike: acceso al servicio web de indicadores del BCB | A/P | Integraciones | DEV | 2 | 2 | — | Evidencia de consulta real o bloqueo documentado (WSDL, permisos, CIEX 6/2026) |
 | EXT-02 | Tipo de cambio USD/BOB automático por fecha | A | Integraciones | DEV | 2 | 3 | EXT-01, DEC-08 | Guarda valor y fuente; operación conserva su TC histórico |
 | EXT-03 | Valor diario de la UFV | M/P | Integraciones | DEV | 4 | 2 | EXT-01 | UFV de fin de semana usa el valor del día; no se confunde con USD |
@@ -309,6 +315,7 @@ _Total: 14 historias, 40 puntos._
 |---|---|---|---|---|---|---|---|---|
 | CTB-09 | Apartado «Ajustes y cierre de gestión» | A | Contabilidad | CON | 1 | 5 | CTB-04, CTB-06 | Seis pasos en orden, del balance preliminar a la apertura; el sistema propone y la contadora contabiliza; cada tipo de ajuste se habilita o se apaga; balance preliminar + ajustes = balance ajustado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
 | EF-32 | Emisión de los estados financieros revisados, solo del superadministrador | A | EEFF | ADM | 1 | 3 | EF-01, CTB-05 | La contadora ve los preliminares marcados y no los exporta por ningún camino; emitir exige gestión cerrada, revisión aprobada y nombre y matrícula de quien firma por QUIVO; la versión emitida no cambia |
+| EF-34 | Columna con las cifras del año anterior en los estados financieros definitivos | M | EEFF | ADM | — | — | EF-32 | Las cifras del año anterior son las emitidas; si no hay, salen del libro y la hoja lo dice; sin movimientos ese año, una sola columna |
 | CTB-05 | Cierre de gestión y apertura de la siguiente | A | Contabilidad | ADM/CON | 1 | 5 | EF-02, KAR-02 | Traslada saldos patrimoniales; resultados y kardex nuevo en cero; reapertura solo ADM con bitácora |
 | COM-02 | Respaldos adjuntos, comprobantes anulados y versiones | A | Comprobantes | CON | 3 | 3 | COM-01 | Desde el recibo se llega al asiento y a la operación; anulados visibles |
 | BEN-01 | Beneficios a socios (bonos de cumpleaños y otros) | M/P | Socios | CON | 4 | 3 | DEC-04 | Evita pago duplicado; reglas e importes aprobados |

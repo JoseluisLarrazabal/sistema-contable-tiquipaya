@@ -334,8 +334,10 @@ Los tres libros están en Contabilidad, se imprimen y se bajan a Excel. No se «
 | Libro | Qué muestra | Filtros | Periodo máximo |
 | --- | --- | --- | --- |
 | **Diario** | Asientos completos por fecha y número, con subtotal por asiento y total general | Periodo, tipo, origen automático o manual, cuenta, fondo, y búsqueda por glosa, placa, socio o comprobante | La gestión completa |
-| **Mayor** | Una cuenta: saldo anterior, cada movimiento con saldo corrido y saldo final | Cuenta, periodo, fondo, persona, vehículo | La gestión completa |
-| **Sumas y Saldos** | Por cuenta: saldo anterior, sumas del Debe y del Haber, saldo deudor o acreedor, con subtotales por nivel | Periodo, fondo, nivel del 1 al 5 | 366 días |
+| **Mayor** | Una cuenta: saldo anterior, cada movimiento con saldo corrido y saldo final | Cuenta, periodo, fondo o «sin fondo», persona, vehículo, y búsqueda por glosa, asiento o comprobante | La gestión completa |
+| **Sumas y Saldos** | Por cuenta: saldo anterior, sumas del Debe y del Haber, saldo deudor o acreedor, con subtotales por nivel | Periodo, fondo o «sin fondo», nivel (Clase, Grupo, Subgrupo, Familia o Cuenta) | 366 días |
+
+Los tres llevan el mismo encabezado, en este orden: organización, título, gestión, periodo y «Expresado en bolivianos (Bs)». Debajo dice si es el consolidado o una consulta parcial. Impresos y en Excel terminan con dos firmas por cargo, sin nombres: «Elaborado por — Contadora» y «Revisado / autorizado por».
 
 ### Libro Diario
 
@@ -361,13 +363,20 @@ Los asientos se distinguen por el color alterno, una línea y su subtotal, tambi
 
 ### Libro Mayor
 
-El saldo sigue la naturaleza de la cuenta: en una deudora suma el Debe, en una acreedora suma el Haber. Arriba, una tarjeta dice la cuenta, su naturaleza y cuatro totales: saldo anterior, Debe, Haber y saldo final. Un saldo contrario a su naturaleza sale marcado.
+El saldo sigue la naturaleza de la cuenta: en una deudora suma el Debe, en una acreedora suma el Haber. Arriba, una tarjeta dice la cuenta, su naturaleza y cuatro totales: saldo anterior, Debe, Haber y saldo final. Un saldo contrario a su naturaleza sale marcado. El lado del saldo va en su propia columna: D, deudor; A, acreedor. Las líneas de un mismo asiento van juntas, con el mismo fondo de color.
+
+Buscar en el Mayor solo esconde filas: los saldos y los totales siguen siendo los de toda la consulta, y la hoja lo dice. Con un fondo elegido, avisa que no es el saldo total de la cuenta.
 
 También hay Mayor por socio y por vehículo: la suma de los Mayores de todas las personas da el Mayor de la cuenta. Cada subcuenta tiene su código: el de la cuenta, el número de la persona y, en las cuentas de deudas por cobrar, el de su vehículo. Por ejemplo, `1120103-0007` es el total de la persona 7, `1120103-0007-0012` es su vehículo 12 y `1120103-0007-0000`, lo que no corresponde a ningún vehículo. «Subcuentas» muestra el saldo de todas las de una cuenta, con el total por propietario.
 
 ### Sumas y Saldos
 
-Es el balance de comprobación. Desde cada cuenta se abre su Mayor con el mismo periodo.
+Es el balance de comprobación. Tiene seis columnas: saldos anteriores, sumas del periodo y saldos finales, cada uno con sus dos lados. Desde cada cuenta se abre su Mayor con el mismo periodo, y desde las que tienen subcuentas, el detalle por persona y vehículo.
+
+- **Un subtotal no compensa.** Si dentro de un grupo una cuenta tiene 100 deudor y otra 40 acreedor, el grupo muestra 100 y 40, no 60. Los subtotales son informativos y no se suman otra vez en el total.
+- **Dentro de una cuenta sí hay un solo saldo**, el mismo de su Mayor, aunque unas personas deban y otras tengan a favor. Quién debe y quién tiene a favor se ve en «Subcuentas».
+- Los niveles se contraen y se expanden en pantalla; impreso sale todo. Las cuentas sin saldo ni movimientos se ocultan, y se pueden mostrar.
+- Al pie, la comprobación: la diferencia de saldos anteriores, de sumas y de saldos finales debe ser 0,00.
 
 ### Avisos de los libros
 
