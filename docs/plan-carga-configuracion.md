@@ -6,7 +6,9 @@
 | Aprobado por | CTO, 22-dic-2026: la configuración de producción se carga con un programa el 26 o 27-dic, en lugar de a mano el 28 |
 | Rama | `feat/carga-configuracion`. Sin migración |
 | Motivo | Producción tiene una organización y un administrador, nada más (comprobado el 22-dic). Son casi 400 cuentas y más de 100 conceptos: a mano, el mismo día en que se empieza a cobrar, no alcanza el tiempo |
-| Quién lo ejecuta | El CTO, en su terminal, después de que la contadora apruebe SIS-185. Ella revisa el resultado |
+| Quién lo ejecuta | El CTO, en su terminal, después de que la contadora apruebe SIS-185. Ella revisa el resultado. **Cambió el 25-dic:** el CTO autorizó que lo corra el equipo técnico, solo con lo que ya está listo |
+| Corrido en producción | 25-dic-2026, 11:50. 238 pasos: gestiones 2026 y 2027, plan de 397 cuentas, 6 fondos, 7 series, 6 cajas, 12 feriados, 22 cuentas de deudas, 62 conceptos y 46 artículos sin existencia. Repetido en modo revisión: 0 por crear, 0 distintos. Estado: 18 de 18 listos, después de crear el usuario auxiliar y asignar las cajas de los dos. No hay asientos ni operaciones |
+| Falta cargar | 52 filas `por validar` (precios menores, bancos, caja en dólares, conceptos con cuenta dudosa). Se completan en los CSV y se repite el programa. Las cajas no pasan dinero al banco hasta cargar los bancos. Las series empiezan en 1, decidido por el CTO el 25-dic |
 
 ## Alcance
 
