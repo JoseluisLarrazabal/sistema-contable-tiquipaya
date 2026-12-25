@@ -490,16 +490,16 @@ El registro diario, los libros y el cierre del día y del mes están publicados.
 | Cobros con talonario durante un corte | Funciona |
 | Registro de activos fijos | Funciona |
 | Devolución del ahorro | Funciona |
-| Asiento de cierre y traslado del resultado | Construido; se activa con la próxima actualización |
-| Estados financieros definitivos, revisados y emitidos por QUIVO | Construido; se activa con la próxima actualización |
+| Asiento de cierre y traslado del resultado | Funciona; antes hay que elegir las cuentas del cierre |
+| Estados financieros definitivos, revisados y emitidos por QUIVO | Funciona |
 | Código propio para la subcuenta de cada socio y vehículo | Funciona |
-| Ajuste por tipo de cambio e ingresos en dólares | Construido; se activa con la próxima actualización |
-| Depreciación calculada por el sistema, venta y baja de activos | Construido; se activa con la próxima actualización |
+| Ajuste por tipo de cambio e ingresos en dólares | Funciona; antes hay que elegir las cuentas del ajuste |
+| Depreciación calculada por el sistema, venta y baja de activos | Funciona; antes hay que elegir las cuentas y la vida útil de cada categoría |
 | Planillas, aguinaldo y finiquito, con sus asientos | En construcción: falta el registro de trabajadores. Hoy el pago se registra como egreso |
 | Distribución por fondo y traspasos entre fondos | Funciona; antes hay que elegir las cuentas del traspaso |
 | Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo | Funciona |
 | Carga del extracto del banco | Funciona |
-| Conciliación con el extracto del banco | Construido; se activa con la próxima actualización. No hace asientos |
+| Conciliación con el extracto del banco | Funciona. No hace asientos |
 
 ### Cambios que pidió la contadora el 23 de diciembre
 
