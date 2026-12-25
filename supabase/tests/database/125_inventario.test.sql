@@ -1,5 +1,5 @@
 begin;
-select plan(156);
+select plan(158);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -190,6 +190,11 @@ select throws_like($$select public.cargar_existencia_inicial('i1', '{"articulo":
 select throws_like($$select public.cargar_existencia_inicial('i1', '{"articulo":"LETRERO","cantidad":3,"valor":10,"cuenta":"12"}')$$, '%es de inventario%', 'la contrapartida no puede ser inventario');
 select lives_ok($$insert into res values ('i1', public.cargar_existencia_inicial('i1', '{"articulo":"LETRERO","cantidad":3,"valor":10,"cuenta":"31"}'))$$, 'existencia inicial');
 select is(pg_temp.asiento('i1'), '13:10.00:0.00 31:0.00:10.00', 'contra la cuenta elegida');
+create function pg_temp.tipo(p text) returns text language sql security definer as $$ select a.tipo::text from res r join app.asiento a on a.id = (r.j ->> 'asiento_id')::uuid where r.k = p $$;
+select is(pg_temp.tipo('i1'), 'apertura', 'es un saldo de apertura: cuenta como patrimonio inicial, no como movimiento del año');
+select pg_temp.art('TAZA', 7, '13', '42', '52');
+insert into res values ('taza', public.cargar_existencia_inicial('taza', '{"articulo":"TAZA","cantidad":1,"valor":5,"cuenta":"42","fondo":"F1"}'));
+select is(pg_temp.tipo('taza'), 'ajuste', 'contra un ingreso sí es del año');
 select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 tras la carga');
 select pg_temp.aux();
 select pg_temp.vender('l1', pg_temp.lin('LETRERO', 1), 7);
