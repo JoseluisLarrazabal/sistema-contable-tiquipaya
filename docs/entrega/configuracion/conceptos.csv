@@ -110,6 +110,6 @@ EG-6110101;Sueldos del personal administrativo;Egreso (gasto);EG;Contabilidad y 
 EG-1130901-2;Venta de llantas (en egresos);Egreso (gasto);EG;Contabilidad y Administración;1130105;al registrar;libre;2026-01-01;;;no;no;no se carga;"Se registra en Compra de materiales, sobre el artículo (llantas); su venta, en Vender";;
 EG-6110108-3;Viáticos de directorio;Egreso (gasto);EG;Contabilidad y Administración;1120303;al registrar;libre;2026-01-01;;;si;no;no se carga;Se registra en Cuentas por cobrar y por pagar;;
 EG-6115001-10;Gastos de representación;Egreso (gasto);EG;Contabilidad y Administración;6111105;al registrar;libre;2026-01-01;;;no;no;listo;;;
-TRASP;Traspaso entre cajas;Traspaso entre cajas;TR;Contabilidad y Administración;6310201;sin fondo;libre;2026-01-01;;;no;no;listo;;;Lo necesita el pase de caja a banco. La cuenta recibe la diferencia de cambio
+TRASP;Traspaso entre cajas;Traspaso entre cajas;TR;Contabilidad y Administración;4210201 + 6310201;sin fondo;libre;2026-01-01;;;no;no;listo;;;Lo necesita el pase de caja a banco. La cuenta es «ganancia + pérdida» por diferencia de cambio
 DEUDAE;Cobros de deudas y préstamos recibidos;Cobro de una cuenta por cobrar;RC;Solo Contabilidad;4210201 + 6310201;sin fondo;libre;2026-01-01;deuda_entrada;;si;no;listo;;;La cuenta es «ganancia + pérdida» por diferencia de cambio
 DEUDAS;Préstamos entregados y pagos de deudas;Egreso (gasto);EG;Solo Contabilidad;4210201 + 6310201;sin fondo;libre;2026-01-01;deuda_salida;;si;no;listo;;;La cuenta es «ganancia + pérdida» por diferencia de cambio

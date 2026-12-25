@@ -2,9 +2,11 @@ import { Fragment } from "react";
 import { escribe, type Rol } from "@/lib/menu";
 import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
-import { fijarDestinosCierre, guardarAhorroDolares, guardarCuentasArqueo, guardarTraspasos } from "../acciones";
+import { fijarDestinosCierre, guardarAhorroDolares, guardarCuentasArqueo, guardarCuentasCambio, guardarTraspasos } from "../acciones";
+import { cuentasDeDiferencia } from "@/lib/obligaciones-entrada";
+import { hoyIso } from "@/lib/fechas";
 import { SelectorCuenta } from "../conceptos/selector-cuenta";
-import { cierreConfiguracion, conceptos, cuentasImputables, reglas, series } from "../datos";
+import { cierreConfiguracion, conceptos, cuentasCambio, cuentasImputables, fondos, reglas, series } from "../datos";
 import { Pagina } from "../pagina";
 
 export const metadata = { title: "Traspasos y ahorro en dólares" };
@@ -15,22 +17,36 @@ export default function Page() {
 
 async function Traspasos(rol: Rol) {
   const edita = escribe(rol);
-  const [todos, listaSeries, cuentas, cierre] = await Promise.all([conceptos(), series(), cuentasImputables(), cierreConfiguracion()]);
+  const [todos, listaSeries, cuentas, cierre, cambio, listaFondos] = await Promise.all([conceptos(), series(), cuentasImputables(), cierreConfiguracion(), cuentasCambio(), fondos()]);
   const activos = todos.filter((c) => c.naturaleza === "traspaso" && c.activo);
   const traspaso = activos[0];
   const ahorro = todos.find((c) => c.uso === "ahorro" && c.activo);
   const [reglasT, reglasA] = await Promise.all([traspaso ? reglas(traspaso.codigo) : [], ahorro ? reglas(ahorro.codigo) : []]);
-  const diferencia = reglasT.find((l) => l.vigente && l.sentido === "salida" && l.moneda === null && l.importe === "diferencia_cambio")?.cuenta_codigo;
+  const diferencia = cuentasDeDiferencia(reglasT.filter((l) => l.vigente && l.sentido === "salida" && l.moneda === null), "destino");
   const dolares = reglasA.find((l) => l.vigente && l.sentido === "entrada" && l.moneda === "USD" && l.lado === "haber")?.cuenta_codigo;
   const nombre = (codigo: string) => cuentas.find((c) => c.codigo === codigo)?.nombre;
-  const deResultado = cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && (c.clase === "ingreso" || c.clase === "gasto"));
+  const de = (clase: string) => cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && c.clase === clase);
   const deAjuste = cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar);
   const deSocios = cuentas.filter((c) => c.moneda === "USD" && c.requiere_auxiliar && c.clase === "pasivo");
   const faltaSerie = !traspaso && !listaSeries.some((s) => s.codigo === "TR");
 
+  const abiertos = listaFondos.filter((x) => !x.vigente_hasta || x.vigente_hasta >= hoyIso());
+
   const formTraspaso = edita && (
-    <FormAccion accion={guardarTraspasos} boton="Guardar cuenta de diferencia">
-      <SelectorCuenta cuentas={deResultado} inicial={diferencia} />
+    <FormAccion accion={guardarTraspasos} boton="Guardar cuentas de diferencia">
+      <SelectorCuenta name="ganancia" etiqueta="Cuenta de ganancia al cambiar dólares" cuentas={de("ingreso")} inicial={diferencia?.ganancia} />
+      <SelectorCuenta name="perdida" etiqueta="Cuenta de pérdida al cambiar dólares" cuentas={de("gasto")} inicial={diferencia?.perdida} />
+    </FormAccion>
+  );
+  const formCambio = edita && (
+    <FormAccion accion={guardarCuentasCambio} boton="Guardar cuentas del ajuste">
+      <SelectorCuenta name="ganancia" etiqueta="Cuenta de ganancia del ajuste" cuentas={de("ingreso")} inicial={cambio.ganancia ?? undefined} />
+      <SelectorCuenta name="perdida" etiqueta="Cuenta de pérdida del ajuste" cuentas={de("gasto")} inicial={cambio.perdida ?? undefined} />
+      <div className="field"><label htmlFor="cambio-fondo">Fondo</label>
+        <select key={cambio.fondo ?? ""} id="cambio-fondo" name="fondo" className="input" defaultValue={cambio.fondo ?? ""} required>
+          <option value="">Elige el fondo</option>
+          {abiertos.map((x) => <option key={x.codigo} value={x.codigo}>{x.nombre}</option>)}
+        </select></div>
     </FormAccion>
   );
   const formAhorro = edita && (
@@ -43,7 +59,7 @@ async function Traspasos(rol: Rol) {
     <>
       <div className="caja">
         <h2 className="sec">Traspasos entre cajas y bancos</h2>
-        <p className="hint">Al cambiar bolivianos por dólares, lo que se gane o se pierda frente a la tasa contable del día va a una sola cuenta de diferencia de cambio.</p>
+        <p className="hint">Al cambiar bolivianos por dólares, lo que se gane o se pierda frente a la tasa contable del día va a estas cuentas. Pasar dólares a otra caja propia, como la de custodia, no da ganancia ni pérdida.</p>
         {activos.length > 1 ? (
           <p className="hint cfg-alerta">Hay más de un concepto de traspaso activo: deja solo uno en <Link href="/configuracion/conceptos" className="enlace">Conceptos</Link>.</p>
         ) : faltaSerie ? (
@@ -51,10 +67,20 @@ async function Traspasos(rol: Rol) {
             {edita ? <Link href="/configuracion/series" className="enlace">Fijarlo en Series de recibos</Link> : "Lo hacen Contabilidad o Administración, en Series de recibos."}</p>
         ) : diferencia ? (
           <>
-            <p>Configurado. Diferencia de cambio: <b className="num">{diferencia}</b> {nombre(diferencia)}.</p>
-            {edita && <details className="acc"><summary>Cambiar la cuenta</summary>{formTraspaso}</details>}
+            <p>Configurado. Ganancia: <b className="num">{diferencia.ganancia}</b> {nombre(diferencia.ganancia)}. Pérdida: <b className="num">{diferencia.perdida}</b> {nombre(diferencia.perdida)}.</p>
+            {edita && <details className="acc"><summary>Cambiar las cuentas</summary>{formTraspaso}</details>}
           </>
         ) : formTraspaso || <p className="hint">Sin configurar todavía.</p>}
+      </div>
+      <div className="caja">
+        <h2 className="sec">Ajuste por tipo de cambio</h2>
+        <p className="hint">Al cerrar un mes o el año, los saldos en dólares se ponen al tipo de cambio de ese día. Aquí se elige a dónde va lo que se gana o se pierde. Se registra en <Link href="/contabilidad/cambio" className="enlace">Contabilidad, Ajuste por tipo de cambio</Link>.</p>
+        {cambio.ganancia && cambio.perdida && cambio.fondo ? (
+          <>
+            <p>Configurado. Ganancia: <b className="num">{cambio.ganancia}</b> {nombre(cambio.ganancia)}. Pérdida: <b className="num">{cambio.perdida}</b> {nombre(cambio.perdida)}. Fondo: {listaFondos.find((x) => x.codigo === cambio.fondo)?.nombre ?? cambio.fondo}.</p>
+            {edita && <details className="acc"><summary>Cambiar las cuentas</summary>{formCambio}</details>}
+          </>
+        ) : formCambio || <p className="hint">Sin configurar todavía.</p>}
       </div>
       <div className="caja">
         <h2 className="sec">Ahorro en dólares</h2>

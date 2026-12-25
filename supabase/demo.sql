@@ -435,7 +435,8 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.configurar_serie('TR', 'Traspasos', 0);
     perform public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'TR', null, false, true);
     perform public.guardar_regla('TRASP', 'salida', null, make_date(v_anio, 1, 1),
-      '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","cuenta":"53","importe":"diferencia_cambio"}]');
+      '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"53","importe":"diferencia_cambio"}]');
+    perform public.guardar_cuentas_cambio('42', '53', 'DEMO-ADM');
     perform public.guardar_regla('AHORRO', 'entrada', 'USD', make_date(v_anio, 1, 1),
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"24","importe":"total","persona":true}]');
     perform public.guardar_regla('AHORRO', 'salida', 'USD', make_date(v_anio, 1, 1),

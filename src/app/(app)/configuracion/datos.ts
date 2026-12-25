@@ -159,6 +159,11 @@ export async function cierreConfiguracion(): Promise<CierreConfig> {
   return ok(await (await crearCliente()).rpc("cierre_configuracion")) as CierreConfig;
 }
 
+export type CuentasCambio = { ganancia: string | null; perdida: string | null; fondo: string | null };
+export async function cuentasCambio(): Promise<CuentasCambio> {
+  return ok(await (await crearCliente()).rpc("ajuste_cambio_configuracion")) as CuentasCambio;
+}
+
 export async function feriados(): Promise<Feriado[]> {
   return ok(await (await crearCliente()).from("v_feriados").select("*").order("fecha")) as Feriado[];
 }
