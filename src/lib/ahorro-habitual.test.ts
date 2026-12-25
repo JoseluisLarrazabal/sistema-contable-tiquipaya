@@ -51,12 +51,12 @@ const campo = (h: Habitual, manual: string | null, lunes: string[]) => campoAhor
 test("solo cuentan las semanas desde el inicio del ahorro", () => {
   assert.equal(campo(titular, null, enero), "20");
   assert.equal(campo(titular, null, ["2026-11-30", "2026-12-07"]), "");
-  assert.equal(campo({ ...titular, desde: "2027-01-04" }, null, enero), ""); // antes de empezar, nada
+  assert.equal(campo({ ...titular, desde: "2027-01-04" }, null, enero), "20"); // pagadas antes de ese día, cuentan igual
 });
 
-test("antes de empezar, guardar como habitual reparte entre todas las marcadas", () => {
-  assert.equal(semanasDeAhorro(enero, { ...titular, desde: "2027-01-04" }), 3);
-  assert.equal(semanasDeAhorro(enero, titular), 2);
+test("se paga antes, pero cuenta desde el inicio: la semana del 28-dic no suma y la del 4-ene sí", () => {
+  assert.equal(semanasDeAhorro(["2026-12-28"], { ...titular, desde: "2027-01-04" }), 0);
+  assert.equal(semanasDeAhorro(enero, { ...titular, desde: "2027-01-04" }), 2);
 });
 
 test("sin caja o permiso de ahorro no se propone nada, pero lo escrito vale", () => {
@@ -74,7 +74,7 @@ test("la ayuda dice cuántas semanas contó y avisa del otro vehículo", () => {
   assert.equal(ayudaAhorro(titular, null, enero), "Ahorro habitual: Bs 10,00 por semana. 2 de 3 semanas × Bs 10,00 (cuentan desde el 04/01/2027). Vacío o 0: sin recibo de ahorro.");
   assert.match(ayudaAhorro(titular, null, ["2027-01-04"]), /\. 1 semana × Bs 10,00\./);
   assert.match(ayudaAhorro(titular, null, ["2026-12-28"]), /lo marcado es anterior al 04\/01\/2027/);
-  assert.match(ayudaAhorro({ ...titular, desde: "2027-01-04" }, null, enero), /El ahorro empieza el 04\/01\/2027\./);
+  assert.match(ayudaAhorro({ ...titular, desde: "2027-01-04" }, null, enero), /El ahorro cuenta desde el 04\/01\/2027; se puede pagar antes\. 2 de 3 semanas/);
   assert.match(ayudaAhorro({ ...titular, otro: true }, "5", enero), /Tiene otro vehículo: revisa si ya ahorró esta semana\./);
   assert.equal(ayudaAhorro(null, null, enero), "Voluntario. Vacío o 0: sin recibo de ahorro.");
 });

@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { formatearPlaca, type Fila } from "@/lib/buscar";
-import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
+import { aBs, aCentavos, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/buscar";
 import { faltanDias } from "@/lib/plazos";
 import { MesesCamioneta } from "./meses";
@@ -46,8 +46,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const [nivelando, setNivelando] = useState(false); // se cobra la nivelación aunque no bloquee
   const [enviado, setEnviado] = useState<EnvioCobro | null>(null); // lo que se mandó la primera vez: fuera de edición, el panel y los reintentos lo usan tal cual
   const [ahorroManual, setAhorroManual] = useState<string | null>(null); // lo escrito a mano para este cobro; null: se propone lo habitual
+  const [precioEscrito, setPrecioEscrito] = useState<{ de: string; texto: string } | null>(null); // lo escrito en «Precio» y para qué cobro; vacío: la tarifa
   const [avisoHabitual, setAvisoHabitual] = useState<{ ok?: string; error?: string }>({});
   const [guardandoHabitual, setGuardandoHabitual] = useState(false);
+  const precioRef = useRef<HTMLInputElement>(null);
   const ahorroRef = useRef<HTMLInputElement>(null);
   const guardarHabitualRef = useRef<HTMLButtonElement>(null);
   const [efectivoTxt, setEfectivoTxt] = useState("");
@@ -243,7 +245,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const ahorroValido = ahorroMonto !== null || modo !== "hoja";
   const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
   // Lo que quedaría como habitual al guardar lo escrito; null si no hay nada distinto que guardar.
-  const nuevoHabitual = ofreceAhorro && titularAhorro && ahorro > 0 ? porSemana(ahorro, semanasAhorro) : null;
+  const nuevoHabitual = ofreceAhorro && titularAhorro && ahorro > 0 ? porSemana(ahorro, semanasAhorro || lunesSel.length) : null;
   // Las exigidas a quien vuelve: en el detalle van en una sola línea (pueden ser 51).
   const fijas = semanas.filter((s) => s.exigida && marcadas.has(s.lunes));
   const retorno = datos ? fraseRetorno(semanas, datos.cobra === "hoja" ? "hojas" : "semanas", !rejillaActiva) : null;
@@ -251,19 +253,30 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const unidades = modo === "nivelacion" ? (aviso?.tipo === "falta" && aviso.total ? 1 : 0) : modo === "frecuencia_anual" ? (precio ? 1 : 0) : lunesSel.length;
   // Hoja de ruta: las semanas ya transcurridas no llevan hoja y valen la tarifa de nivelación.
   const nAtr = modo === "hoja" ? semanas.filter((s) => s.atrasada && marcadas.has(s.lunes)).length : 0;
-  const atraso = nAtr > 0 ? { n: nAtr, precio: datos?.atrasadas?.precio ?? 0 } : undefined;
+  // Otro precio vale para todo lo que se cobra ahora y solo para eso: si al releer cambia el modo o la gestión, lo escrito ya no cuenta.
+  const precioDe = `${modo}:${modo === "nivelacion" ? aviso?.gestion : modo === "frecuencia_anual" ? debeAnual?.gestion : ""}`;
+  const precioTexto = precioEscrito?.de === precioDe ? precioEscrito.texto : null;
+  const precioAtr = nAtr > 0 ? (datos?.atrasadas?.precio ?? null) : null;
+  const precioNormal = nAtr > 0 && nAtr === lunesSel.length ? (precioAtr ?? precio) : precio;
+  const dosPrecios = precioAtr !== null && precioAtr !== precioNormal;
+  const precioCent = parsearMonto(precioTexto ?? "");
+  const precioValido = !precioTexto?.trim() || (precioCent !== null && precioCent >= 10 && precioCent < 100_000_000);
+  const otroPrecio = precioValido && precioCent !== null && (precioCent !== precioNormal || dosPrecios) ? precioCent : null;
+  const precioCobro = otroPrecio ?? precio;
+  const atraso = nAtr > 0 ? { n: nAtr, precio: otroPrecio ?? precioAtr ?? 0 } : undefined;
   const sinAtrasadas = atraso ? (datos?.atrasadas?.motivo ?? null) : null;
-  const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (aviso.total ?? 0) : 0) : modo === "frecuencia_anual" ? (precio ?? 0) : totalCobro(lunesSel.length - nAtr, precio ?? 0, ahorro) + nAtr * (atraso?.precio ?? 0);
+  const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (otroPrecio !== null ? otroPrecio * aviso.faltante : (aviso.total ?? 0)) : 0) : modo === "frecuencia_anual" ? (precioCobro ?? 0) : totalCobro(lunesSel.length - nAtr, precioCobro ?? 0, ahorro) + nAtr * (atraso?.precio ?? 0);
   const efectivo = parsearMonto(efectivoTxt);
   const hayEfectivo = efectivoTxt.trim() !== "";
 
   // Lo que se enviaría ahora, o null si no hay nada que cobrar.
   function calculado(): EnvioCobro | null {
     if (!base || unidades === 0 || sinAtrasadas) return null;
-    if (modo === "hoja") return { modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total), atraso };
-    if (modo === "frecuencia_semanal") return { modo, lunes: lunesSel, total: aBs(total) };
-    if (modo === "frecuencia_anual" && debeAnual) return { modo, gestion: debeAnual.gestion, total: aBs(total) };
-    if (modo === "nivelacion" && aviso?.tipo === "falta") return { modo, gestion: aviso.gestion, total: aBs(total), cantidad: aviso.faltante, unidad: aviso.unidad };
+    const otro = otroPrecio !== null ? { precio: aBs(otroPrecio) } : {};
+    if (modo === "hoja") return { ...otro, modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total), atraso };
+    if (modo === "frecuencia_semanal") return { ...otro, modo, lunes: lunesSel, total: aBs(total) };
+    if (modo === "frecuencia_anual" && debeAnual) return { ...otro, modo, gestion: debeAnual.gestion, total: aBs(total) };
+    if (modo === "nivelacion" && aviso?.tipo === "falta") return { ...otro, modo, gestion: aviso.gestion, total: aBs(total), cantidad: aviso.faltante, unidad: aviso.unidad };
     return null;
   }
 
@@ -321,6 +334,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     // En edición se envía lo calculado con lo que se ve; en un reintento, exactamente lo guardado en el primer envío (el precio, la selección
     // o el vehículo releído pudieron cambiar) y el efectivo se valida solo contra ese total.
     const reintento = fase === "pendiente";
+    if (!reintento && base && !precioValido) {
+      setFalla({ texto: "El precio debe ser un monto como 54 o 54,50." });
+      return precioRef.current?.focus();
+    }
     const plan = cobroAEnviar(fase, envio.current, reintento ? null : calculado());
     if (!plan) {
       if (fase === "edicion" && rejillaActiva && unidades === 0) setFalla({ texto: porMes ? "Elige los meses que paga." : "Elige las semanas que paga." });
@@ -418,6 +435,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     setHecho(null);
     setNivelando(false);
     setAhorroManual(null);
+    setPrecioEscrito(null);
     setAvisoHabitual({});
     setEfectivoTxt("");
     setErrEfectivo("");
@@ -498,7 +516,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
           <h2 className="sec" id="weeks-h">{titulo}</h2>
           <p className="hint" aria-live="polite">{vehiculo && carga === "ok" && !motivoNo ? unidad : ""}</p>
         </div>
-        {fase === "edicion" && aviso && <AvisoNivelacion aviso={aviso} vehiculo={vehiculo!} rol={rol} nivelando={nivelando} hayVendibles={vista.hayVendibles} alCobrar={cobrarNivelacion} alVolver={() => setNivelando(false)} />}
+        {fase === "edicion" && aviso && <AvisoNivelacion aviso={aviso} vehiculo={vehiculo!} rol={rol} nivelando={nivelando} hayVendibles={vista.hayVendibles} alCobrar={cobrarNivelacion} alVolver={() => { cambioDeCobro(); setNivelando(false); }} />}
         {fase === "edicion" && carga === "ok" && datos?.canaston && (
           <div className="niv" role="status"><Icono nombre="triangle-alert" /><div>
             <b>Canastón {datos.canaston.gestion}: {datos.canaston.faltan === 1 ? "le falta" : "le faltan"} {cuantas(datos.canaston.faltan, datos.cobra === "hoja" ? "hojas" : "semanas")}.</b>
@@ -535,10 +553,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                 : motivoNo || "Las semanas aparecen al elegir un vehículo."}
             </div>
           ) : anual ? (
-            <Gestiones anual={datos!.anual!} elegida={debeAnual} />
+            <Gestiones anual={datos!.anual!} elegida={debeAnual && { ...debeAnual, precio: precioCobro }} />
           ) : (
             <>
-              {porMes && <MesesCamioneta ref={meses} meses={mesesVista} marcadas={marcadas} precio={precio ?? 0} activas={rejillaActiva} alMarcar={tocarMes} onKeyDown={enRejilla} />}
+              {porMes && <MesesCamioneta ref={meses} meses={mesesVista} marcadas={marcadas} precio={precioCobro ?? 0} activas={rejillaActiva} alMarcar={tocarMes} onKeyDown={enRejilla} />}
               <Sueltas plegada={porMes}>
                 <div className={`weeks-grid${vista.semanasActivas ? "" : " en-pausa"}`} id="semanas" ref={rejilla} role="group" aria-labelledby="weeks-h" onKeyDown={enRejilla}>
                   {celdas.map((c, i) => {
@@ -609,7 +627,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                 {mostrar ? lineasDeEnvio(mostrar, semanas).map((l) => <Linea key={l.t} t={l.t} v={formatearBs(l.v)} />) : (
                   <>
                     {modo === "nivelacion" && aviso?.tipo === "falta" && (
-                      <Linea t={`Nivelación ${aviso.gestion} · ${cuantas(aviso.faltante, aviso.unidad)}${aviso.precio !== null ? ` × ${formatearBs(aviso.precio)}` : ""}`} v={formatearBs(total)} />
+                      <Linea t={`Nivelación ${aviso.gestion} · ${cuantas(aviso.faltante, aviso.unidad)}${precioCobro !== null ? ` × ${formatearBs(precioCobro)}` : ""}`} v={formatearBs(total)} />
                     )}
                     {anual && (debeAnual && modo === "frecuencia_anual"
                       ? <Linea t={`Frecuencia anual ${debeAnual.gestion}`} v={formatearBs(total)} />
@@ -618,11 +636,11 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                       <>
                         {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? (porMes ? "Elige los meses que paga." : "Elige las semanas que paga.") : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
                         {modo === "hoja"
-                          ? lineasDeHojas(lunesSel, semanas, precio ?? 0, atraso).map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)
+                          ? lineasDeHojas(lunesSel, semanas, precioCobro ?? 0, atraso).map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)
                           : lunesSel.length > 1
                             ? <Linea t={lineaDeFrecuencias(lunesSel, semanas)} v={formatearBs(total)} />
                             : semanas.filter((s) => marcadas.has(s.lunes)).map((s) => (
-                              <Linea key={s.lunes} t={`Frecuencia semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precio ?? 0)} />
+                              <Linea key={s.lunes} t={`Frecuencia semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precioCobro ?? 0)} />
                             ))}
                       </>
                     )}
@@ -630,6 +648,21 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                 )}
                 {ahorroPanel > 0 && <Linea t="Ahorro" v={formatearBs(ahorroPanel)} />}
               </dl>
+              {rol !== "VEN" && base && (
+                <div className="field">
+                  <label htmlFor="precio">{modo === "frecuencia_anual" ? "Precio de la gestión (Bs)" : modo === "hoja" || (modo === "nivelacion" && deHojas) ? "Precio por hoja (Bs)" : "Precio por semana (Bs)"}</label>
+                  <input ref={precioRef} className="input num" id="precio" name="precio" inputMode="decimal" autoComplete="off" readOnly={bloqueado}
+                    value={congelado && enviado?.precio !== undefined ? textoAhorro(aCentavos(enviado.precio)) : (precioTexto ?? textoAhorro(precioNormal!))}
+                    aria-describedby="precio-h" aria-invalid={!precioValido || undefined}
+                    onChange={(e) => { setPrecioEscrito({ de: precioDe, texto: e.target.value }); cambioDeCobro(); }} />
+                  <p className={precioValido ? "hint" : "err"} id="precio-h">
+                    {!precioValido ? "Escribe un monto como 54 o 54,50."
+                      : dosPrecios ? `Normal: ${formatearBs(precioNormal!)}, y ${formatearBs(precioAtr!)} las semanas atrasadas. ${otroPrecio !== null ? "El que escribiste vale para todas, solo en este cobro." : "Si escribes otro, vale para todas."}`
+                      : otroPrecio !== null ? `El precio normal es ${formatearBs(precioNormal!)}. El cambio vale solo para este cobro y queda en el asiento.`
+                      : `Es el precio normal${precioTexto === "" ? `, ${formatearBs(precioNormal!)}` : ""}. Se puede cambiar solo para este cobro.`}
+                  </p>
+                </div>
+              )}
               {modo === "hoja" && conAhorro && ahorroCerrado && <p className="hint">La recepción de ahorros está cerrada: la hoja se cobra sin ahorro.</p>}
               {ofreceAhorro && (
                 <div className="field">
