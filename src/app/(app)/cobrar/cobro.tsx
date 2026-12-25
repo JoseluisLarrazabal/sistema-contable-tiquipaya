@@ -422,6 +422,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     cambioDeCobro();
     setEnviado(null);
     setEfectivoTxt(""); // el efectivo puesto era del cobro descartado
+    setPrecioEscrito(null);
     setErrEfectivo("");
     setNivelando(false);
     setFase("edicion");
@@ -553,7 +554,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                 : motivoNo || "Las semanas aparecen al elegir un vehículo."}
             </div>
           ) : anual ? (
-            <Gestiones anual={datos!.anual!} elegida={debeAnual && { ...debeAnual, precio: precioCobro }} />
+            <Gestiones anual={datos!.anual!} elegida={debeAnual && otroPrecio !== null && modo === "frecuencia_anual" ? { ...debeAnual, precio: otroPrecio } : debeAnual} />
           ) : (
             <>
               {porMes && <MesesCamioneta ref={meses} meses={mesesVista} marcadas={marcadas} precio={precioCobro ?? 0} activas={rejillaActiva} alMarcar={tocarMes} onKeyDown={enRejilla} />}
@@ -654,6 +655,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                   <input ref={precioRef} className="input num" id="precio" name="precio" inputMode="decimal" autoComplete="off" readOnly={bloqueado}
                     value={congelado && enviado?.precio !== undefined ? textoAhorro(aCentavos(enviado.precio)) : (precioTexto ?? textoAhorro(precioNormal!))}
                     aria-describedby="precio-h" aria-invalid={!precioValido || undefined}
+                    onBlur={() => { if (otroPrecio === null && precioValido) setPrecioEscrito(null); }} // volvió al normal: que no pase a semanas de otra tarifa
                     onChange={(e) => { setPrecioEscrito({ de: precioDe, texto: e.target.value }); cambioDeCobro(); }} />
                   <p className={precioValido ? "hint" : "err"} id="precio-h">
                     {!precioValido ? "Escribe un monto como 54 o 54,50."
