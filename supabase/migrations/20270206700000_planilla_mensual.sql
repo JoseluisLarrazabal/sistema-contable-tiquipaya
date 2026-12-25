@@ -107,7 +107,7 @@ create function app.planilla_promedio(p_org uuid, p_trabajador uuid, p_antes dat
         order by p.mes desc limit 3) m
 $$;
 
--- El aguinaldo: promedio ÷ 360 × días del año. Entra quien sigue trabajando al terminar el año; el de quien se retira antes va en su finiquito.
+-- El aguinaldo: promedio ÷ 360 × días del año. Entra quien sigue trabajando después del 31 de diciembre; el de quien se retira hasta ese día va en su finiquito.
 create function app.aguinaldo_calculo(p_org uuid, p_planilla uuid) returns table (trabajador_id uuid, persona_id uuid, resultado jsonb, error text, aviso text)
 language plpgsql stable set search_path = '' as $$
 declare
@@ -126,7 +126,7 @@ begin
     select t.id, t.persona_id as persona, t.fecha_ingreso, p.nombre, p.documento, l.dias, l.promedio, l.promedio_motivo
     from app.trabajador t join app.persona p on p.org_id = t.org_id and p.id = t.persona_id
     left join app.planilla_linea l on l.org_id = t.org_id and l.planilla_id = p_planilla and l.trabajador_id = t.id
-    where t.org_id = p_org and t.fecha_ingreso <= v_fin and (t.fecha_retiro is null or t.fecha_retiro >= v_fin)
+    where t.org_id = p_org and t.fecha_ingreso <= v_fin and (t.fecha_retiro is null or t.fecha_retiro > v_fin)
     order by p.nombre, t.fecha_ingreso
   loop
     trabajador_id := v_t.id;
