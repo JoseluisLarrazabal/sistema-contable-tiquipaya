@@ -5,10 +5,10 @@ Mensaje de voz de Anett al CTO, transcrito. El CTO pidió tomarlo como palabra d
 | Pedido | Estado al llegar | Qué se hace |
 |---|---|---|
 | No pedir datos de 2025 para vender | Resuelto el 25-dic (#120) | Nada |
-| Radiomóvil: que se pueda vender; sale solo Bs 54 | Funciona así: es su tarifa semanal (contadora, 22-dic) | Nada. Confirmar con Anett que no pedía venderle además la hoja de Bs 90 |
+| Radiomóvil: que se pueda vender; sale solo Bs 54 | Funciona así: es su tarifa semanal (contadora, 22-dic) | Nada. Paga solo eso: la hoja de ruta es la rotación semanal de paradas y líneas de los trufis, y los radiomóviles no trabajan así (CTO, 25-dic) |
 | Camioneta que paga por mes: que no salgan las 52 semanas | Había un botón «Marcar el mes», con las 52 semanas a la vista | Se cobra por mes; las semanas sueltas quedan plegadas |
 | Cada modalidad con lo suyo | Hecho: hoja de ruta, radiomóvil, camioneta y volqueta | Nada |
-| Actualizar las líneas de la lista | Faltaban ocho en producción | Listas en `catalogos.csv` (CAT-05); entran en la próxima carga |
+| Actualizar las líneas de la lista | Faltaban ocho en producción | Cargadas el 25-dic (CAT-05): 18 líneas en producción |
 | Ahorro predeterminado al crear el socio, opcional, y visible al cobrar la hoja | Sin hacer en el repositorio (Anett dice tener una parte en su equipo) | AHO-06 (SIS-197) |
 | El ahorro empieza el 4 de enero; sin validarlo en el sistema | El sistema lo habría propuesto desde el 28-dic | Hasta el 4-ene no se propone; se puede escribir |
 | Cuota sindical de Bs 60 por socio, en otros ingresos | Hecho y cargado: concepto 10019, Bs 60, lo cobra también la auxiliar | Comprobar en el navegador que crea su asiento |
