@@ -14,7 +14,7 @@ Casi todos los asientos se hacen solos. Quien cobra o paga registra el recibo; e
 - **El asiento manual queda para lo que no tiene recibo:** depreciación, provisiones, devengamientos y reclasificaciones. Admite de 2 a 100 líneas.
 - **Un mes con operaciones sin asiento no se puede cerrar.**
 
-Los códigos de cuenta de este informe son los del plan modelo V1.1. Ese plan todavía no está cargado en el sistema definitivo: se carga el 26 o 27 de diciembre. Los importes son ejemplos.
+Los códigos de cuenta de este informe son los del plan modelo V1.1. Ese plan se cargó en el sistema el 25 de diciembre. Los importes son ejemplos.
 
 ## Bases contables
 
@@ -245,7 +245,7 @@ La venta genera un solo asiento de cuatro líneas. El costo sale por **promedio 
 
 El ajuste por faltante o sobrante sale del conteo: su importe no se escribe. El pase al banco es el único asiento que el sistema crea sin que nadie registre una operación; lo dispara el cierre del día.
 
-**Feriados.** El pase salta sábados, domingos y los feriados cargados en Configuración. Falta cargar los de 2027.
+**Feriados.** El pase salta sábados, domingos y los feriados cargados en Configuración. Los de 2027 ya están.
 
 **Fuerza mayor.** Si el banco no atiende por un paro u otro motivo, la contadora usa «Cambiar la fecha del pase»: elige la fecha real y escribe el motivo. El sistema anula el pase con un asiento inverso y registra otro igual con la fecha nueva, enlazados. Mientras tanto el dinero figura en la caja, que es donde está.
 
@@ -482,7 +482,7 @@ Cada operación guarda quién la hizo y a qué hora. Los cambios de configuraci�
 
 ## Qué funciona hoy y qué falta
 
-El registro diario, los libros y el cierre del día y del mes están publicados. Se empiezan a usar cuando se carguen el plan de cuentas, los precios y las cajas.
+El registro diario, los libros y el cierre del día y del mes están publicados. El 25 de diciembre se cargaron el plan de cuentas, las cajas, los precios principales, los socios y los vehículos. Todavía no hay ninguna operación registrada.
 
 | Tema | Estado |
 | --- | --- |
@@ -500,8 +500,10 @@ El registro diario, los libros y el cierre del día y del mes están publicados.
 | Delegado solo para ver, con cobros habilitables | Funciona |
 | Enlace entre un recibo anulado y el correcto | Funciona |
 | Informe económico a las bases | Funciona |
-| Plan de cuentas, precios y cajas reales | Se cargan el 26 o 27 de diciembre, con el visto bueno de la contadora |
-| Deuda contable de hojas no pagadas al cierre del año (`1120103`) | Funciona; antes hay que cargar el plan de cuentas |
+| Plan de cuentas, cajas, precios principales, socios y vehículos | Cargados el 25 de diciembre |
+| Bancos y precios menores | Faltan los datos de la contadora. Sin un banco cargado no hay pase automático |
+| Libros con el encabezado y los niveles de la dirección (versión 3), año anterior en los estados definitivos y ajuste de valor del inventario | Terminado y probado; falta publicarlo |
+| Deuda contable de hojas no pagadas al cierre del año (`1120103`) | Funciona |
 | Cobros con talonario durante un corte | Funciona |
 | Registro de activos fijos | Funciona |
 | Devolución del ahorro | Funciona |
@@ -528,12 +530,12 @@ Ya respondidos el 24 de diciembre: el ahorro queda como pasivo y no sale del Bal
 1. **Traspaso entre fondos.** ¿Qué cuenta va en el Debe y cuál en el Haber?
 2. **Comisiones e intereses del banco.** Van a gasto y a ingreso. ¿A qué cuenta de cada uno?
 3. **Garantía retenida por daños.** Va a Bolsa Común. ¿Sirve la cuenta `4310101`?
-4. **Compra anulada después de vender.** Al anular una compra antigua, el costo promedio de lo que queda puede salir fuera de lo normal. ¿Se corrige con un ajuste?
+4. **Ajuste de valor del inventario.** Si el costo promedio de un artículo queda fuera de lo normal, se corrige con un ajuste de valor. ¿A qué cuenta va la baja y a cuál la subida?
 5. **Ajustes de cierre.** ¿Cuáles usa el sindicato? El ajuste por inflación y el de UFV están apagados.
 
 ## Anexo: conceptos de cobro con su cuenta y su fondo
 
-Es la propuesta que se cargará con el plan V1.1. En todos, el Debe es la caja de quien cobra y el Haber es la cuenta indicada. La garantía de alquiler no está en la lista porque se registra en Cuentas.
+De esta lista ya están cargados los conceptos con precio confirmado. Los demás esperan su precio: 10004, 10005, 10006, 10007, 10009, 10013, 10014, 10020, 10023, 10024, 10025, 10035, 10038, 10045 y 10051. En todos, el Debe es la caja de quien cobra y el Haber es la cuenta indicada. La garantía de alquiler no está en la lista porque se registra en Cuentas.
 
 | Código | Concepto | Cuenta al Haber | Fondo |
 | --- | --- | --- | --- |
