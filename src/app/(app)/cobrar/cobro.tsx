@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { formatearPlaca, type Fila } from "@/lib/buscar";
 import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
@@ -12,6 +13,8 @@ import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "
 import type { EnvioCobro } from "@/lib/cobro-entrada";
 import { anualElegida, cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import { escribe, type Rol } from "@/lib/menu";
+import { campoAhorro, porSemana, textoAhorro } from "@/lib/ahorro-habitual";
+import { guardarHabitual } from "../ahorros/habitual/acciones";
 import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { AnularRecibos } from "@/components/anular-recibos";
@@ -41,7 +44,10 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [nivelando, setNivelando] = useState(false); // se cobra la nivelación aunque no bloquee
   const [enviado, setEnviado] = useState<EnvioCobro | null>(null); // lo que se mandó la primera vez: fuera de edición, el panel y los reintentos lo usan tal cual
-  const [ahorroTxt, setAhorroTxt] = useState("");
+  const [ahorroManual, setAhorroManual] = useState<string | null>(null); // lo escrito a mano para este cobro; null: se propone lo habitual
+  const [avisoHabitual, setAvisoHabitual] = useState<{ ok?: string; error?: string }>({});
+  const [guardandoHabitual, setGuardandoHabitual] = useState(false);
+  const ahorroRef = useRef<HTMLInputElement>(null);
   const [efectivoTxt, setEfectivoTxt] = useState("");
   const [fase, setFase] = useState<Fase>("edicion");
   const [falla, setFalla] = useState<Falla | null>(null);
@@ -221,13 +227,17 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     return () => document.removeEventListener("keydown", f);
   }, []);
 
-  const ahorroCerrado = datos?.ahorroCerrado ?? false; // fuera de plazo no se ofrece: lo escrito antes de saberlo tampoco cuenta
-  const ahorroVacio = ahorroCerrado || ahorroTxt.trim() === "";
-  const ahorroMonto = ahorroVacio ? 0 : parsearMonto(ahorroTxt);
-  const ahorroValido = ahorroMonto !== null || modo !== "hoja"; // el ahorro solo existe con hojas
-  const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
   const marcadas = conExigidas(sel, semanas, rejillaActiva, limite);
   const lunesSel = semanas.filter((s) => marcadas.has(s.lunes)).map((s) => s.lunes);
+  const ahorroCerrado = datos?.ahorroCerrado ?? false; // fuera de plazo no se ofrece: lo escrito antes de saberlo tampoco cuenta
+  const ofreceAhorro = modo === "hoja" && conAhorro && !ahorroCerrado; // solo con hojas y con el campo a la vista
+  const habitual = datos?.habitual?.importe ?? null;
+  const ahorroCampo = congelado && enviado?.modo === "hoja" ? (enviado.ahorro ? textoAhorro(Math.round(enviado.ahorro * 100)) : "") : campoAhorro(ofreceAhorro, ahorroManual, habitual, lunesSel.length);
+  const ahorroMonto = ahorroCampo.trim() === "" ? 0 : parsearMonto(ahorroCampo);
+  const ahorroValido = ahorroMonto !== null || modo !== "hoja";
+  const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
+  // Lo que quedaría como habitual al guardar lo escrito; null si no hay nada distinto que guardar.
+  const nuevoHabitual = ofreceAhorro && datos?.habitual && ahorro > 0 ? porSemana(ahorro, lunesSel.length) : null;
   // Las exigidas a quien vuelve: en el detalle van en una sola línea (pueden ser 51).
   const fijas = semanas.filter((s) => s.exigida && marcadas.has(s.lunes));
   const retorno = datos ? fraseRetorno(semanas, datos.cobra === "hoja" ? "hojas" : "semanas", !rejillaActiva) : null;
@@ -401,12 +411,39 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     setEnviado(null);
     setHecho(null);
     setNivelando(false);
+    setAhorroManual(null);
+    setAvisoHabitual({});
     setEfectivoTxt("");
     setErrEfectivo("");
     setErrImp("");
     setFase("edicion");
     setCarga("cargando");
     void cargarDatos("inicial");
+  }
+
+  // Acción aparte del cobro: no lo registra ni cambia lo que se va a cobrar.
+  async function guardarComoHabitual(porSem: number) {
+    const persona = datos?.habitual?.persona;
+    if (!persona || guardandoHabitual) return;
+    setGuardandoHabitual(true);
+    setAvisoHabitual({});
+    const f = new FormData();
+    f.set("persona", persona);
+    f.set("importe", textoAhorro(porSem));
+    try {
+      const r = await guardarHabitual(f);
+      setAvisoHabitual(r);
+      if (r.ok) {
+        setDatos((d) => d && { ...d, habitual: { persona, importe: porSem } });
+        setAhorroManual(null); // ya es lo propuesto: al cambiar de semanas se recalcula
+        ahorroRef.current?.focus(); // el botón desaparece
+      }
+    } catch (e) {
+      unstable_rethrow(e); // redirect() de la sesión: Next debe navegar
+      setAvisoHabitual({ error: "No hay conexión con el servidor. No se sabe si el ahorro habitual quedó guardado." });
+    } finally {
+      setGuardandoHabitual(false);
+    }
   }
 
   function alTeclearPanel(e: React.KeyboardEvent) {
@@ -584,13 +621,23 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                 {ahorroPanel > 0 && <Linea t="Ahorro" v={formatearBs(ahorroPanel)} />}
               </dl>
               {modo === "hoja" && conAhorro && ahorroCerrado && <p className="hint">La recepción de ahorros está cerrada: la hoja se cobra sin ahorro.</p>}
-              {modo === "hoja" && conAhorro && !ahorroCerrado && (
+              {ofreceAhorro && (
                 <div className="field">
                   <label htmlFor="ahorro">Ahorro (opcional, Bs)</label>
-                  <input className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroTxt} readOnly={bloqueado}
+                  <input ref={ahorroRef} className="input num" id="ahorro" name="ahorro" inputMode="decimal" autoComplete="off" value={ahorroCampo} readOnly={bloqueado}
                     aria-describedby="ahorro-h" aria-invalid={!ahorroValido || undefined}
-                    onChange={(e) => { setAhorroTxt(e.target.value); cambioDeCobro(); }} />
-                  <p className={ahorroValido ? "hint" : "err"} id="ahorro-h">{ahorroValido ? "Voluntario. Vacío o 0: sin recibo de ahorro." : "Escribe un monto como 10 o 10,50."}</p>
+                    onChange={(e) => { setAhorroManual(e.target.value); setAvisoHabitual({}); cambioDeCobro(); }} />
+                  <p className={ahorroValido ? "hint" : "err"} id="ahorro-h">
+                    {!ahorroValido ? "Escribe un monto como 10 o 10,50."
+                      : !habitual ? "Voluntario. Vacío o 0: sin recibo de ahorro."
+                      : `Ahorro habitual: ${formatearBs(habitual)} por semana.${ahorroManual === null && lunesSel.length > 1 ? ` ${lunesSel.length} semanas × ${formatearBs(habitual)}.` : ""} Vacío o 0: sin recibo de ahorro.`}
+                  </p>
+                  {nuevoHabitual !== null && nuevoHabitual !== habitual && fase === "edicion" && (
+                    <button type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void guardarComoHabitual(nuevoHabitual)}>
+                      {guardandoHabitual ? "Guardando…" : `Guardar como ahorro habitual (${formatearBs(nuevoHabitual)} por semana)`}
+                    </button>
+                  )}
+                  <p className={avisoHabitual.error ? "err" : "hint"} role="status">{avisoHabitual.error ?? avisoHabitual.ok}</p>
                 </div>
               )}
               {modo === "nivelacion" && fase === "edicion" && nivelando && aviso?.tipo === "falta" && vista.hayVendibles && (

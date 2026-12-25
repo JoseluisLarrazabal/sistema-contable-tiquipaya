@@ -354,7 +354,7 @@ select matches(pg_temp.err($$select pg_temp.fr(40, 'vv', array['2027-01-04']::da
 select is((select tipo from app.kardex_cobro where vehiculo_id = pg_temp.v('vv')), 'frecuencia_camioneta', 'el kardex guarda el tipo de la volqueta');
 
 -- ============================================================ lecturas
-select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('v1'))) k), 'atrasadas,cobra,concepto,motivo,nivelacion,precio,semanas,vehiculo', 'claves de una hoja de ruta');
+select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('v1'))) k), 'atrasadas,cobra,concepto,habitual,motivo,nivelacion,precio,semanas,vehiculo', 'claves de una hoja de ruta');
 select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('vr'))) k), 'cobra,concepto,motivo,nivelacion,precio,semanas,vehiculo', 'claves de un radiomóvil: las mismas');
 select is((public.cobro_vehiculo(pg_temp.v('vr')) ->> 'cobra') || ' ' || (public.cobro_vehiculo(pg_temp.v('vr')) ->> 'precio') || ' ' || (public.cobro_vehiculo(pg_temp.v('vr')) -> 'concepto' ->> 'codigo'), 'frecuencia_semanal 54.00 FRSEM', 'radiomóvil: frecuencia semanal a Bs 54');
 select is((select jsonb_array_length(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas')), 2, 'semanas: la 1 y la 2 de 2027');

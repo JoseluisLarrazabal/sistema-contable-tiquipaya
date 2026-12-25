@@ -27,6 +27,7 @@ async function Pantalla() {
     <section className="view" aria-labelledby="titulo">
       <div className="sec-head"><h1 id="titulo" className="h1-eg">Ahorros</h1>
         {ctx.rol !== "AUX" && <Link href="/ahorros/devolucion" className="btn">Devolución de ahorros</Link>}
+        <Link href="/ahorros/habitual" className="enlace">Ahorro habitual</Link>
         {escribe(ctx.rol) && <Link href="/ahorros/consulta" className="enlace">Saldos por socio y cobertura</Link>}
       </div>
       <Ahorros usuario={ctx.userId} rol={ctx.rol} mira={!ctx.cobra.ahorro} inicial={lectura.ok ? lectura : null} />

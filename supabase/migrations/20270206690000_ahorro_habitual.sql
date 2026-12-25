@@ -1,0 +1,146 @@
+-- AHO-06: el ahorro habitual de cada socio, en bolivianos por semana (contadora, 23-dic-2026). Solo propone el monto en Cobrar: no cobra ni
+-- cambia nada por sí solo, y lo que se escriba en la ventanilla vale solo para ese cobro.
+create table app.ahorro_habitual (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references app.org (id),
+  persona_id uuid not null,
+  importe numeric(18, 2) check (importe > 0), -- nulo: se quitó (las filas no se borran)
+  created_at timestamptz not null default now(),
+  unique (org_id, persona_id),
+  foreign key (org_id, persona_id) references app.persona (org_id, id)
+);
+alter table app.ahorro_habitual enable row level security;
+revoke all on app.ahorro_habitual from public, anon, authenticated; -- se lee y se escribe solo con las funciones de abajo
+create trigger no_borrar before delete on app.ahorro_habitual for each row execute function app.no_borrar();
+select app.auditar_tabla('app.ahorro_habitual');
+comment on table app.ahorro_habitual is 'bitacora:{"modulo":"Cajas y recibos","nombre":"Ahorro habitual","registro":["persona_id"]}';
+
+-- Pone, cambia o quita (importe nulo) el habitual de un socio. Lo hacen los mismos que registran ahorro. Devuelve el que tenía antes.
+create function public.guardar_ahorro_habitual(p_persona uuid, p_importe numeric) returns numeric
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_org uuid := app.org_actual();
+  v_hoy date;
+  v_antes numeric;
+begin
+  perform app.exigir_rol('ADM', 'CON', 'AUX', 'SEC', 'VEN');
+  if p_persona is null then
+    raise exception 'Elige al socio.' using errcode = 'P0001';
+  end if;
+  if app.rol_actual() = 'VEN' and not app.delegado_cobra('ahorro') then
+    raise exception 'El delegado solo mira: no registra ahorro. Administración puede habilitarlo en Configuración, Cajas.' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from app.persona p where p.org_id = v_org and p.id = p_persona) then
+    raise exception 'Socio no encontrado.' using errcode = 'P0002';
+  end if;
+  if p_importe is not null then
+    -- Los límites del recibo de ahorro. NaN e infinito quedan fuera del rango.
+    if not (p_importe between 0.10 and 999999.99) or p_importe <> round(p_importe, 2) then
+      raise exception 'El ahorro habitual va de 0,10 a 999.999,99, con dos decimales como máximo.' using errcode = 'P0001';
+    end if;
+    v_hoy := app.hoy(v_org);
+    if not exists (select 1 from app.afiliacion a where a.org_id = v_org and a.persona_id = p_persona and a.vigente_desde <= v_hoy
+                     and (a.vigente_hasta is null or a.vigente_hasta >= v_hoy))
+       and not exists (select 1 from app.titularidad t where t.org_id = v_org and t.persona_id = p_persona and t.vigente_desde <= v_hoy
+                         and (t.vigente_hasta is null or t.vigente_hasta >= v_hoy)) then
+      raise exception 'Esa persona no es socia: no tiene afiliación ni vehículo vigente.' using errcode = 'P0001';
+    end if;
+  end if;
+  select h.importe into v_antes from app.ahorro_habitual h where h.org_id = v_org and h.persona_id = p_persona for update;
+  if p_importe is null then
+    update app.ahorro_habitual set importe = null where org_id = v_org and persona_id = p_persona;
+  else
+    insert into app.ahorro_habitual (org_id, persona_id, importe) values (v_org, p_persona, p_importe)
+    on conflict (org_id, persona_id) do update set importe = excluded.importe;
+  end if;
+  return v_antes;
+end $$;
+revoke all on function public.guardar_ahorro_habitual(uuid, numeric) from public, anon;
+grant execute on function public.guardar_ahorro_habitual(uuid, numeric) to authenticated;
+
+-- Los socios que tienen habitual, de 50 en 50 (total: cuántos hay en toda la búsqueda). Busca por nombre, código o placa vigente.
+create function public.ahorro_habitual_lista(p_texto text default null, p_pagina int default 1, p_persona uuid default null)
+returns table (persona_id uuid, codigo text, nombre text, placas text, importe numeric, total bigint)
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_org uuid := app.org_actual();
+  v_placa text := app.norm_id(p_texto);
+  v_pats text[];
+begin
+  perform app.exigir_rol('ADM', 'CON', 'AUX', 'SEC', 'VEN', 'FIS');
+  -- una palabra por patrón, con \ % _ escapados para que se busquen como texto; sin texto no hay patrones y entran todos
+  select coalesce(array_agg('%' || replace(replace(replace(w, '\', '\\'), '%', '\%'), '_', '\_') || '%'), '{}') into v_pats
+  from unnest(regexp_split_to_array(lower(extensions.unaccent(left(coalesce(p_texto, ''), 60))), '\s+')) w where w <> '';
+  return query
+  select p.id, p.codigo, p.nombre, v.placas, h.importe, count(*) over ()
+  from app.ahorro_habitual h
+  join app.persona p on p.org_id = h.org_id and p.id = h.persona_id
+  left join lateral (
+    select string_agg(vp.placa, ' ' order by vp.placa) as placas
+    from app.titularidad t join app.vehiculo_placa vp on vp.org_id = t.org_id and vp.vehiculo_id = t.vehiculo_id and vp.vigente_hasta is null
+    where t.org_id = v_org and t.persona_id = p.id and t.vigente_hasta is null) v on true
+  where h.org_id = v_org and h.importe is not null and (p_persona is null or h.persona_id = p_persona)
+    and (lower(extensions.unaccent(p.nombre)) like all (v_pats) or lower(p.codigo) like all (v_pats)
+         or (length(v_placa) >= 3 and v.placas like '%' || v_placa || '%'))
+  order by p.nombre, p.id
+  limit 50 offset (greatest(coalesce(p_pagina, 1), 1) - 1)::bigint * 50;
+end $$;
+revoke all on function public.ahorro_habitual_lista(text, int, uuid) from public, anon;
+grant execute on function public.ahorro_habitual_lista(text, int, uuid) to authenticated;
+
+-- Quién recibe el ahorro y en qué cajas en bolivianos cobra: la asignada o, sin asignación, la única de ese tipo (como app.caja_propia).
+-- No abre correos que el rol no vea: AUX y SEC solo el suyo; VEN y FIS solo el de quien lleva una caja y sin rol (como usuarios_de_caja).
+create function public.ahorro_responsables()
+returns table (email text, rol text, propio boolean, caja_ingresos text, caja_ahorro text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_org uuid := app.org_actual();
+  v_rol app.rol;
+begin
+  perform app.exigir_rol('ADM', 'CON', 'AUX', 'SEC', 'VEN', 'FIS');
+  v_rol := app.rol_actual();
+  return query
+  select u.email::text, case when v_rol not in ('VEN', 'FIS') then r.rol::text end, r.user_id = auth.uid(), c.ingresos, c.ahorro
+  from app.usuario_rol r
+  join auth.users u on u.id = r.user_id
+  cross join lateral (
+    select max(k.nombre) filter (where k.tipo = 'ingresos') as ingresos, max(k.nombre) filter (where k.tipo = 'ahorro') as ahorro
+    from app.caja k
+    where k.org_id = v_org and k.moneda = 'BOB' and k.tipo in ('ingresos', 'ahorro')
+      and k.id = coalesce(
+        (select a.caja_id from app.caja_usuario a where a.org_id = v_org and a.user_id = r.user_id and a.tipo = k.tipo and a.moneda = 'BOB'),
+        (select (array_agg(x.id))[1] from app.caja x where x.org_id = v_org and x.tipo = k.tipo and x.moneda = 'BOB' having count(*) = 1))) c
+  where r.org_id = v_org and r.activo
+    and case when v_rol in ('ADM', 'CON') then r.rol in ('CON', 'AUX')
+             when v_rol in ('VEN', 'FIS') then r.rol in ('CON', 'AUX') and exists (select 1 from app.caja_usuario a where a.org_id = v_org and a.user_id = r.user_id)
+             else r.user_id = auth.uid() end
+  order by r.rol <> 'CON', u.email;
+end $$;
+revoke all on function public.ahorro_responsables() from public, anon;
+grant execute on function public.ahorro_responsables() to authenticated;
+
+-- La ventanilla recibe, con la hoja de ruta, el habitual del titular: la misma persona a cuyo nombre app.cobrar registra el ahorro.
+-- Con el talonario no se propone nada: vale lo que dice el papel.
+create function app.cobro_vehiculo_habitual(p_org uuid, p_vehiculo uuid, p_res jsonb) returns jsonb language sql stable set search_path = '' as $$
+  select p_res || coalesce((
+    select jsonb_build_object('habitual', jsonb_build_object('persona', t.persona_id, 'importe', h.importe))
+    from app.titularidad t left join app.ahorro_habitual h on h.org_id = t.org_id and h.persona_id = t.persona_id
+    where p_res ->> 'cobra' = 'hoja' and app.contingencia() is null
+      and t.org_id = p_org and t.vehiculo_id = p_vehiculo and app.vigente_al_cobrar(t.vigente_desde, t.vigente_hasta)), '{}'::jsonb)
+$$;
+revoke all on function app.cobro_vehiculo_habitual(uuid, uuid, jsonb) from public, anon, authenticated;
+
+create function pg_temp.parchar_habitual(p_fn regprocedure, p_antes text, p_despues text) returns void language plpgsql as $$
+declare
+  v_def text := pg_get_functiondef(p_fn);
+begin
+  if (length(v_def) - length(replace(v_def, p_antes, ''))) / length(p_antes) <> 1 then
+    raise exception '% cambió: revisar la migración del ahorro habitual', p_fn;
+  end if;
+  execute replace(v_def, p_antes, p_despues);
+end $$;
+select pg_temp.parchar_habitual('public.cobro_vehiculo(uuid)',
+  'return app.cobro_vehiculo_plazos(v_org, v_veh.id, app.cobro_vehiculo_deudas(v_org, v_veh.id, v_res));',
+  'return app.cobro_vehiculo_habitual(v_org, v_veh.id, app.cobro_vehiculo_plazos(v_org, v_veh.id, app.cobro_vehiculo_deudas(v_org, v_veh.id, v_res)));');
+drop function pg_temp.parchar_habitual(regprocedure, text, text);

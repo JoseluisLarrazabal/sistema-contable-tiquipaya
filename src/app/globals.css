@@ -297,6 +297,7 @@ select.input { appearance: auto; }
 .cfg-detalle li + li { margin-top: 2px; }
 @media (max-width: 760px) { .cfg-item { flex-wrap: wrap; } }
 .field > .err:empty { height: 0; margin-top: -6px; }
+.field > .enlace { align-self: flex-start; text-align: left; }
 .etq-campo { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); }
 .cfg-codigo { min-height: 44px; display: flex; align-items: center; margin: 0; }
 .cfg-combo { position: relative; }
