@@ -573,6 +573,8 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_cuenta_bancaria('BNA', 'Banco de ahorros Bs', 'Banco Unión (ficticio)', '10000-0003-DEMO', 'BOB', '163', 'ahorro');
     perform public.fijar_destino_cierre('IAU', 'BNU');
     perform public.fijar_destino_cierre('IDE', 'BNU');
+    -- El ahorro contado pasa solo al banco de ahorros (AHO-07).
+    perform public.fijar_destino_cierre(k, 'BNA') from unnest(array['AHO', 'AAU', 'ASE']) k;
     perform public.asignar_caja(a.u::uuid, a.tipo, 'BOB', a.caja)
     from (values
       ('00000000-0000-4000-8000-0000000000c1', 'ingresos', 'ING'), ('00000000-0000-4000-8000-0000000000c1', 'ahorro', 'AHO'),

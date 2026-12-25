@@ -620,6 +620,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .lines.cie-ajuste dd { font-family: var(--font-ui); text-align: left; overflow-wrap: anywhere; }
 .cie-pases { margin: 8px 0 12px; padding-left: 18px; overflow-wrap: anywhere; }
 .cie-pases li + li { margin-top: 6px; }
+.cie-glosa { max-width: 640px; margin-bottom: 10px; }
 .cie-faltan { list-style: none; margin: 0 0 12px; padding: 0; color: var(--color-danger); font-weight: 600; font-size: var(--text-sm); }
 .cie-faltan li { display: flex; gap: 6px; align-items: center; }
 .warn.cie-confirma .btn { min-height: 44px; } /* cierre irreversible: blanco táctil completo */

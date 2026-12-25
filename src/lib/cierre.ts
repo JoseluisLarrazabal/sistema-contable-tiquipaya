@@ -54,9 +54,12 @@ export const pendientesDeCierre = (cajas: CajaCierre[]) =>
     .map((c) => (pasoCaja(c) === "sin_contar" ? `Falta contar ${c.nombre} después del precierre.` : `Falta cerrar el arqueo de ${c.nombre}.`));
 
 // Lo que se le promete a la persona y se le manda a la base para que confirme que no cambió (punto 18).
-export type Pases = Record<string, { importe: number; destino: string; fecha: string }>;
-export const pasesDe = (cajas: CajaCierre[], manana: string): Pases =>
-  Object.fromEntries(cajas.filter((c) => centavos(c.importe) > 0).map((c) => [c.caja_id, { importe: Number(c.importe), destino: c.destino_id!, fecha: manana }]));
+export type Pases = Record<string, { importe: number; destino: string; fecha: string; glosa: string }>;
+// La glosa que se propone; la base pone la misma si llega vacía.
+export const glosaPase = (dia: string) => `Pase del cierre del día ${dma(dia)}`;
+export const pasan = (cajas: CajaCierre[]) => cajas.filter((c) => centavos(c.importe) > 0);
+export const pasesDe = (cajas: CajaCierre[], manana: string, glosaDe: (caja: string) => string): Pases =>
+  Object.fromEntries(pasan(cajas).map((c) => [c.caja_id, { importe: Number(c.importe), destino: c.destino_id!, fecha: manana, glosa: glosaDe(c.caja_id) }]));
 
 // Lo que entró o salió con fecha posterior al día que se cierra está en la caja física y no en el saldo de ese día.
 export function avisoPosterior(posterior: number | string | null | undefined, moneda: "BOB" | "USD", dia: string): string | null {

@@ -18,26 +18,26 @@ serie;RC;Cobros de deudas y préstamos;0;;;;;;;listo;;
 banco;BANCO;Banco general;general;1110301;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
 banco;BANCO-AH;Banco de ahorros;ahorro;1110303;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
 caja;ING;Caja de ingresos Bs;ingresos;1110101;BOB;;;BANCO;;listo;;
-caja;AHO;Caja de ahorro Bs;ahorro;1110105;BOB;;;;;listo;;El ahorro se lleva al banco a mano (CEO 22-dic)
+caja;AHO;Caja de ahorro Bs;ahorro;1110105;BOB;;;BANCO-AH;;listo;;El ahorro contado pasa solo al cerrar el día (contadora 23-dic)
 caja;ING-AUX;Caja de ingresos de la auxiliar;ingresos;1110109;BOB;;;BANCO;;listo;;
-caja;AHO-AUX;Caja de ahorro de la auxiliar;ahorro;1110111;BOB;;;;;listo;;
+caja;AHO-AUX;Caja de ahorro de la auxiliar;ahorro;1110111;BOB;;;BANCO-AH;;listo;;
 caja;ING-DEL;Caja del delegado;ingresos;1110110;BOB;;;BANCO;;listo;;
-caja;AHO-SEC;Caja de la secretaria de ahorro;ahorro;1110112;BOB;;;;;listo;;
+caja;AHO-SEC;Caja de la secretaria de ahorro;ahorro;1110112;BOB;;;BANCO-AH;;listo;;
 caja;ING-USD;Caja de ingresos en dólares;ingresos;1110104;USD;;;;;por validar;El CEO (22-dic) dice que hoy no existe: ¿se abre? Si es «listo», el ingreso en dólares usa esta caja;
-linea;L16;Línea 16;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L17;Línea 17;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L17-NORTE;Línea 17 Norte;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L120;Línea 120;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L120-CHILIMARCA;Línea 120 Chilimarca;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L127;Línea 127;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L250-CHALANCALLE;Línea 250 Chalancalle;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L250-REDUCTO;Línea 250 Reducto;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L250-SIRPITA;Línea 250 Sirpita;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;L250-TIQ-KM8;Línea 250 Tiquipaya Km 8;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;Z12;Línea Z12;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;KANARRANCHO;Kanarrancho;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;BARRIO-FLORES;Barrio Flores;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
-linea;VILLA-ESPERANZA;Villa Esperanza;;;;;;;;por validar;Propuesta sacada de la lista de materiales: confirmar que es una línea, su nombre y su código;
+linea;L16;Línea 16;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L17;Línea 17;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L17-NORTE;Línea 17 Norte;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L120;Línea 120;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L120-CHILIMARCA;Línea 120 Chilimarca;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L127;Línea 127;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L250-CHALANCALLE;Línea 250 Chalancalle;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L250-REDUCTO;Línea 250 Reducto;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L250-SIRPITA;Línea 250 Sirpita;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;L250-TIQ-KM8;Línea 250 Tiquipaya Km 8;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;Z12;Línea Z12;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;KANARRANCHO;Kanarrancho;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;BARRIO-FLORES;Barrio Flores;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
+linea;VILLA-ESPERANZA;Villa Esperanza;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
 feriado;;Año Nuevo;;;;;;;2027-01-01;listo;;
 feriado;;Día del Estado Plurinacional;;;;;;;2027-01-22;listo;;
 feriado;;Lunes de Carnaval;;;;;;;2027-02-08;listo;;

@@ -181,7 +181,7 @@ test("gestiones, fondos, cajas, bancos y cuentas de deudas que la base rechazar�
   assert.deepEqual(leerConfiguracion({ plan: conDos, catalogos: mas(caja("C1"), otraCaja)(catalogos), conceptos: CAB }).errores, []); // dos cajas del mismo tipo
   assert.match(errores(mas(caja("C1"), caja("C2"))), /la cuenta 11 ya es de otra caja/);
   assert.match(errores(mas("banco;B1;Banco;;11;BOB;B;1;;;listo;;")), /valor es «general» o «ahorro»/);
-  assert.match(errores(mas(caja("C1", "B1"), "banco;B1;Banco;ahorro;11;BOB;B;1;;;por validar;falta;")), /el banco B1 es el del ahorro/);
+  assert.match(errores(mas(caja("C1", "B1"), "banco;B1;Banco;ahorro;11;BOB;B;1;;;por validar;falta;")), /las cajas de ahorro pasan al banco de ahorros y las de ingresos al general; B1 no corresponde/);
   assert.match(errores(mas(caja("C1", "B1"), "banco;B1;Banco;;11;USD;B;1;;;por validar;falta;")), /el banco B1 es en USD/);
   assert.match(errores(mas(caja("C1"), "cuenta_deuda;11;;cobrar;;;;;;;listo;;")), /la cuenta 11 es de una caja o banco/);
 });

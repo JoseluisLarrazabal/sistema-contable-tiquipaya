@@ -125,7 +125,7 @@ El ahorro es dinero del socio, no ingreso del sindicato. Va a una caja separada 
 | Retiro del banco para la caja de ahorro | Caja de ahorro | `1110303` Banco de ahorros |
 | Devolución al socio | `2140101` Ahorros por devolver | Caja de ahorro |
 
-El depósito del ahorro se registra a mano como traspaso; no pasa solo al banco.
+Al cerrar el día, el ahorro contado y con su arqueo cerrado pasa solo al banco de ahorros, con la glosa que escriba la contadora. Si no se cuenta, se queda en la caja y no frena el cierre. También se puede depositar con un traspaso.
 
 La devolución baja lo que se debe al socio: no es un gasto. No genera interés ni descuenta deudas, y el sistema no deja devolver más de lo ahorrado. La ordinaria se hace en las fechas de la campaña; la anticipada, solo por venta de la línea o emergencia de salud, la registra la contadora con la carta del socio.
 

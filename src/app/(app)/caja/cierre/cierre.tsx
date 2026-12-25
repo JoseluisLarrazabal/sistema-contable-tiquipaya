@@ -5,7 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, glosaPase, pasan, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
 import { autorizarAjuste, cambiarFechaPase, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
@@ -18,6 +18,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
   const [fecha, setFecha] = useState("");
   const [motivo, setMotivo] = useState("");
   const [confirmando, setConfirmando] = useState(false);
+  const [glosas, setGlosas] = useState<Record<string, string>>({}); // por precierre y caja: otro día no hereda lo escrito
   const [confirmaPre, setConfirmaPre] = useState(""); // el día cuyo precierre se está confirmando
   const [pendiente, empezar] = useTransition();
   const aviso = useRef<HTMLDivElement>(null);
@@ -73,6 +74,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
   const dia = p ? p.fecha : (fecha && e.fechas.includes(fecha) ? fecha : e.fechas.at(-1) ?? e.hoy);
   const faltan = p ? pendientesDeCierre(e.cajas) : [];
   const pases = avisosDePase(e.cajas, e.manana);
+  const glosaDe = (caja: string) => (p && (glosas[`${p.id}:${caja}`] ?? glosaPase(p.fecha))) || "";
   const girando = <><Icono nombre="loader-circle" className="spin" />Guardando…</>;
 
   return (
@@ -169,12 +171,18 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
           {faltan.length > 0 && <p className="hint">Cuánto pasa a cada banco se ve con las cajas contadas y sus arqueos cerrados.</p>}
           {faltan.length > 0 && <ul className="cie-faltan">{faltan.map((t) => <li key={t}><Icono nombre="circle-alert" />{t}</li>)}</ul>}
           {e.cajas.map((c) => avisoSinContar(c) && <p key={c.caja_id} className="warn" role="note"><Icono nombre="triangle-alert" /><span>{c.nombre}. {avisoSinContar(c)}.</span></p>)}
+          {!soloLectura && faltan.length === 0 && pasan(e.cajas).map((c) => (
+            <div key={c.caja_id} className="field cie-glosa"><label htmlFor={`gl-${c.caja_id}`}>Glosa del asiento: {c.nombre} a {c.destino_nombre}</label>
+              <input id={`gl-${c.caja_id}`} className="input" maxLength={150} value={glosaDe(c.caja_id)} disabled={pendiente} autoComplete="off"
+                onChange={(x) => { setConfirmando(false); setGlosas({ ...glosas, [`${p.id}:${c.caja_id}`]: x.target.value }); }} /></div>
+          ))}
+          {!soloLectura && faltan.length === 0 && pasan(e.cajas).length > 0 && <p className="hint">Puedes cambiar cada glosa antes de cerrar. El asiento agrega las cajas y el número de comprobante. Si la dejas vacía, queda la propuesta.</p>}
           {soloLectura ? null : confirmando && faltan.length === 0 ? (
             <div className="warn eg-dup cie-confirma" role="alert">
               <Icono nombre="triangle-alert" />
               <span>Un día cerrado no se reabre. ¿Cerrar el {dma(p.fecha)} con los pases de arriba?</span>
               <button type="button" className="btn btn-primary" disabled={pendiente}
-                onClick={() => enviar(`cerrar:${p.id}`, (c) => cerrarDia(c, p.id, pasesDe(e.cajas, e.manana)), `Día ${dma(p.fecha)} cerrado.`, () => setConfirmando(false))}>{pendiente ? girando : "Sí, cerrar el día"}</button>
+                onClick={() => enviar(`cerrar:${p.id}`, (c) => cerrarDia(c, p.id, pasesDe(e.cajas, e.manana, glosaDe)), `Día ${dma(p.fecha)} cerrado.`, () => setConfirmando(false))}>{pendiente ? girando : "Sí, cerrar el día"}</button>
               <button type="button" className="btn" disabled={pendiente} autoFocus onClick={() => setConfirmando(false)}>Todavía no</button>
             </div>
           ) : (
