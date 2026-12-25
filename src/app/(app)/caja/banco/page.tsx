@@ -100,7 +100,7 @@ async function Banco(rol: Rol) {
                   <td>{m.referencia}</td>
                   <td className="num imp">{m.sentido === "entrada" && monto}</td>
                   <td className="num imp">{m.sentido === "salida" && monto}</td>
-                  {escribe(rol) && <td>{m.moneda === "BOB" && Number(m.total) >= 0.1 && <Imprimir operacion={m.operacion_id} comprobante={recibo} />}{!m.anulado && <> <AnularMovimiento operacion={m.operacion_id} recibo={recibo} /></>}</td>}
+                  {escribe(rol) && <td>{Number(m.total) >= 0.1 && <Imprimir operacion={m.operacion_id} comprobante={recibo} />}{!m.anulado && <> <AnularMovimiento operacion={m.operacion_id} recibo={recibo} /></>}</td>}
                 </tr>
               );
             })}

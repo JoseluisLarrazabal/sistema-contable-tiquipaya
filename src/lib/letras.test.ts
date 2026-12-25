@@ -11,6 +11,7 @@ test("ejemplos del recibo real", () => {
   assert.equal(l(21), "VEINTIUNO 00/100 Bs");
   assert.equal(l(100), "CIEN 00/100 Bs");
   assert.equal(l(101), "CIENTO UNO 00/100 Bs");
+  assert.equal(l(1000.5, true), "MIL 50/100 USD");
 });
 
 test("veinti-, decenas y centenas especiales", () => {

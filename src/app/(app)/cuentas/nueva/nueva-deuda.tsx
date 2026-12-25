@@ -91,9 +91,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
       <div className="caja cta-hecho" role="status">
         <p className={doc.anulado ? "ok-pagina avisomsg" : "ok-pagina okmsg"}><Icono nombre={doc.anulado ? "triangle-alert" : "check"} /><span>Deuda {doc.codigo} {doc.anulado ? "se registró y después se anuló" : "registrada"} por {monto(doc.importe, doc.moneda)}.</span></p>
         <p>{doc.serie ? <>Recibo <b className="num">{doc.serie} {String(doc.numero).padStart(6, "0")}</b>.</> : <>Asiento <b className="num">N.º {doc.asiento_numero}</b>{f.fecha && ` del ${formatearFecha(f.fecha)}`}, sin recibo: no se movió dinero.</>}</p>
-        {doc.operacion_id && (doc.moneda === "BOB"
-          ? <p><button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id!)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button></p>
-          : <p className="hint">El recibo impreso todavía no tiene formato en dólares.</p>)}
+        {doc.operacion_id && <p><button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id!)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button></p>}
         <p className="err" role="alert">{imp.error}</p>
         <p><Link href={`/cuentas/${doc.obligacion_id}`} className="btn btn-primary" autoFocus>Ver la ficha de la deuda</Link>{" "}
           <button type="button" className="btn" onClick={otra}>Registrar otra</button></p>

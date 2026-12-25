@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { soloMira, type Rol } from "@/lib/menu";
 import type { Tipo } from "@/lib/obligaciones-entrada";
 import { propiaPrimero } from "@/lib/caja-propia";
 import { crearCliente } from "@/lib/supabase/server";
@@ -27,7 +26,7 @@ export type Ficha = Omit<FilaDeuda, "vehiculo"> & {
 
 // Lo que hace falta para registrar: cajas de ingresos, cuentas marcadas, contrapartidas posibles, fondos vigentes y la tasa de hoy.
 export type Catalogos = { hoy: string; cajas: Caja[]; deuda: CuentaDeuda[]; contrapartidas: CuentaImputable[]; fondos: Fondo[]; tasa: Tasa };
-export type LecturaFicha = { ficha: Ficha; catalogos: Catalogos; monedaRecibo: Record<string, Moneda> };
+export type LecturaFicha = { ficha: Ficha; catalogos: Catalogos };
 
 export async function leerCatalogos(): Promise<Catalogos> {
   const hoy = hoyContable();
@@ -44,24 +43,12 @@ export async function leerCatalogos(): Promise<Catalogos> {
 }
 
 // null = la deuda no existe (o no es de esta organización).
-export async function leerFicha(supabase: SupabaseClient, id: string, rol: Rol): Promise<LecturaFicha | null> {
+export async function leerFicha(supabase: SupabaseClient, id: string): Promise<LecturaFicha | null> {
   const r = await supabase.rpc("ficha_obligacion", { p_id: id });
   if (r.error) {
     if (r.error.code === "P0002") return null;
     throw r.error;
   }
   const ficha = r.data as Ficha;
-  // La moneda de un recibo es la de su caja; solo puede diferir de la deuda al cobrar en Bs una deuda en dólares. El formato impreso es solo en Bs.
-  // Solo importa para el botón de imprimir: quien solo mira no lo tiene y la base no le deja llamar a recibos_anulables.
-  const dudosos = !soloMira(rol) && ficha.moneda === "USD" && ficha.tipo === "cobrar" ? ficha.movimientos.filter((m) => m.clase === "aplicacion" && m.operacion_id) : [];
-  const [catalogos, monedas] = await Promise.all([
-    leerCatalogos(),
-    Promise.all(dudosos.map(async (m) => {
-      const x = await supabase.rpc("recibos_anulables", { p_operacion: m.operacion_id });
-      if (x.error) throw x.error;
-      const fila = (x.data as { operacion_id: string; moneda: Moneda }[]).find((o) => o.operacion_id === m.operacion_id);
-      return [m.operacion_id!, fila?.moneda ?? "USD"] as const;
-    })),
-  ]);
-  return { ficha, catalogos, monedaRecibo: Object.fromEntries(monedas) };
+  return { ficha, catalogos: await leerCatalogos() };
 }

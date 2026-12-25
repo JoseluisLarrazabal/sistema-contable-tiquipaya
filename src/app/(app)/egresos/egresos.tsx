@@ -442,8 +442,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
                     </td>
                     <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
                     <td className="num">{r.moneda === "USD" ? "USD" : "Bs"} {formatearMonto(aCentavos(Number(r.total)))}</td>
-                    <td>{/* El formato impreso es solo en Bs. */}
-                      {r.moneda !== "USD" && !soloLectura && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
+                    <td>{!soloLectura && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
                       {!soloLectura && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}

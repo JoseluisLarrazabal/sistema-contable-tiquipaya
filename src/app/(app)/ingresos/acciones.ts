@@ -9,8 +9,7 @@ import { UUID } from "@/lib/socios-entrada";
 import { esFechaReal } from "@/lib/cobro-entrada";
 import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
 import { obtenerContexto } from "@/lib/sesion";
-import { leerTodo } from "./datos";
-import type { Concepto, Fila, Fondo } from "./ingresos";
+import { leerTodo, type Lectura } from "./datos";
 
 export type { Previo };
 export type Ingreso = Hecho;
@@ -18,7 +17,7 @@ export type Ingreso = Hecho;
 export type RespuestaIngreso =
   | { ok: true; ingreso: Ingreso }
   | { ok: false; motivo: "duplicado"; previo: Previo }
-  | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar"; mensaje?: string; campo?: string };
+  | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar" | "sin_tasa"; mensaje?: string; campo?: string };
 
 export async function registrarIngreso(clave: string, entrada: EntradaIngreso, aceptarDuplicado: boolean, papel?: Papel | null): Promise<RespuestaIngreso> {
   if (!UUID.test(clave) || !papelValido(papel)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
@@ -35,6 +34,7 @@ export async function registrarIngreso(clave: string, entrada: EntradaIngreso, a
       return { ok: false, motivo: "servicio" };
     }
     if (error.hint === "recargar") return { ok: false, motivo: "recargar", mensaje };
+    if (error.hint === "sin_tasa") return { ok: false, motivo: "sin_tasa", mensaje };
     return { ok: false, motivo: c === "42501" ? "permiso" : "negocio", mensaje };
   }
   const r = data as { duplicado: boolean; previo?: Previo } & Partial<Ingreso>;
@@ -73,7 +73,7 @@ export async function consultarRequisitos(vehiculo: string, persona: string): Pr
   return data as Requisitos;
 }
 
-export type RespuestaLectura = { ok: true; lista: Fila[]; conceptos: Concepto[]; fondos: Fondo[] } | { ok: false; motivo: "sesion" | "servicio" };
+export type RespuestaLectura = Extract<Lectura, { ok: true }> | { ok: false; motivo: "sesion" | "servicio" };
 
 // Relee la lista, el catálogo y los fondos sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
 export async function leerIngresos(fecha?: string): Promise<RespuestaLectura> {

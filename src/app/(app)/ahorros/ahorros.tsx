@@ -279,8 +279,6 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   const err = (campo: string) => falla?.campo === campo || undefined;
   const desc = (campo: string, ayuda?: string) => [ayuda, err(campo) && "ah-err"].filter(Boolean).join(" ") || undefined;
   const hechoMoneda = f.moneda;
-  // El formato impreso del recibo AH es el formulario del sindicato, en bolivianos: no hay formato en dólares.
-  const sePuedeImprimir = (moneda: string) => !mira && moneda === "BOB";
   const saldo = delSocio === null ? "—" : delSocio === "error" ? "No se pudo leer" : delSocio.ahorrado.length === 0 ? "Nada todavía" : delSocio.ahorrado.map((a) => monto(a.saldo, a.moneda)).join(" · ");
   const reimprimir = (r: { operacion_id: string; serie: string; numero: number }) => (
     <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>
@@ -345,9 +343,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
                 <dd className="d">{persona?.nombre ?? "Socio"}</dd>
                 <dd className="a">{monto(hecho.total, hechoMoneda)}</dd>
               </dl>
-              {sePuedeImprimir(hechoMoneda)
-                ? <button type="button" className="btn" disabled={imprimiendo} onClick={() => void imprimir(hecho.operacion_id)}>{imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
-                : <p className="hint">El recibo impreso de ahorro todavía no tiene formato en dólares.</p>}
+              <button type="button" className="btn" disabled={imprimiendo} onClick={() => void imprimir(hecho.operacion_id)}>{imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
               <p className="err" role="alert">{errImp}</p>
               <button type="button" className="btn btn-primary btn-big" autoFocus onClick={nuevo}>Nuevo ahorro</button>
             </div>
@@ -414,7 +410,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
                           <td className="num">{m.serie} {numero(m.numero)}{m.anulado && <span className="tag-void">Anulado</span>}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.fuera_plazo !== null && <span className="hint"> Fuera de plazo{m.fuera_plazo && `: ${m.fuera_plazo}`}</span>}</td>
                           <td className="num">{monto(m.importe, m.moneda)}</td>
                           {/* Solo el recibo AH: el ahorro pagado junto con hojas sale en el recibo de la hoja. La devolución y lo recibido fuera de plazo no los imprime AUX. */}
-                          <td>{m.serie === "AH" && sePuedeImprimir(m.moneda) && !((rol === "AUX" || rol === "VEN") && Number(m.importe) < 0) && !(rol === "AUX" && m.fuera_plazo !== null) && reimprimir(m)}</td>
+                          <td>{m.serie === "AH" && !mira && !((rol === "AUX" || rol === "VEN") && Number(m.importe) < 0) && !(rol === "AUX" && m.fuera_plazo !== null) && reimprimir(m)}</td>
                         </tr>
                       ))}
                   </tbody>
@@ -443,7 +439,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
                     </td>
                     <td className="cut col-rec num">{r.placa ? formatearPlaca(r.placa) : ""}</td>
                     <td className="num">{monto(r.total, r.moneda)}</td>
-                    <td>{sePuedeImprimir(r.moneda) && reimprimir(r)}
+                    <td>{!mira && reimprimir(r)}
                       {escribe(rol) && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}

@@ -1,5 +1,6 @@
 // Datos y posiciones de los recibos impresos (docs/formatos-impresion.md). Unidades: pt sobre carta (612 x 792), origen arriba a la izquierda.
 import { aCentavos } from "./dinero.ts";
+import { tasaTexto } from "./tesoreria-entrada.ts";
 import { listaSemanas, type SemanaRef } from "./semanas.ts";
 
 export type ReciboImpreso = {
@@ -21,6 +22,8 @@ export type ReciboImpreso = {
   precio: number;
   importe: number;
   total: number;
+  moneda: "BOB" | "USD";
+  tc?: number | null; // la tasa del día del recibo, solo en dólares
   // Solo en ventas de material: un recibo con uno o más artículos (concepto_*, cantidad y precio de arriba son los de la primera línea).
   lineas?: { concepto_codigo: string; concepto_nombre: string; cantidad: number; precio: number; importe: number }[];
   // Solo en el comprobante de egreso (EG y la devolución de ahorro, AH con beneficiario): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
@@ -196,16 +199,18 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
 // Un solo formato para lo que se cobra: hojas, frecuencias, ahorro, materiales y otros ingresos. Sin firmas. Importes en centavos.
 export type Ticket = {
   titulo: string; numero: string; fecha: string; hora: string; datos: [string, string][];
-  lineas: LineaRecibo[]; total: number; sello: "ANULADO" | "COPIA" | null;
+  lineas: LineaRecibo[]; total: number; enDolares: boolean; sello: "ANULADO" | "COPIA" | null;
 };
 
+// En un recibo en dólares, la tasa con la que entró a los libros.
+export const tasaRecibo = (r: Pick<ReciboImpreso, "tc">) => (r.tc ? `Bs ${tasaTexto(r.tc)} por dólar` : null);
 const placaTexto = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
 const sinVacios = (d: [string, string | null | undefined][]) => d.filter((x): x is [string, string] => !!x[1]);
 
 export function ticketDeCobro(c: ReciboCobro): Ticket {
   const r = c.cabecera;
   return {
-    titulo: "Recibo de cobro", numero: c.numero, fecha: r.fecha, hora: r.hora, lineas: c.lineas, total: c.total,
+    titulo: "Recibo de cobro", numero: c.numero, fecha: r.fecha, hora: r.hora, lineas: c.lineas, total: c.total, enDolares: false,
     sello: c.anulado === "total" ? "ANULADO" : c.copia ? "COPIA" : null,
     datos: sinVacios([["Señor(es)", r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea],
       ["Semana", r.semana_cobro ? `${r.semana_cobro} · Gestión ${r.gestion_cobro}` : null]]),
@@ -217,12 +222,12 @@ export function ticketDe(r: ReciboImpreso): Ticket {
   const ahorro = formatoDe(r) === "ah";
   const varias = r.lineas ?? [r];
   return {
-    titulo: ahorro ? "Recibo de ahorro" : "Recibo de ingreso", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.total),
+    titulo: ahorro ? "Recibo de ahorro" : "Recibo de ingreso", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.total), enDolares: r.moneda === "USD",
     sello: r.anulado ? "ANULADO" : r.copia ? "COPIA" : null,
     lineas: varias.map((l) => ({ codigo: l.concepto_codigo, nombre: l.concepto_nombre, detalle: "", recibos: null, anulada: false,
       cantidad: l.cantidad, precio: aCentavos(l.precio), importe: aCentavos(l.importe) })),
     datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea], ["Periodo", periodoDe(r)],
-      ["Caja", r.caja_nombre], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],
+      ["Caja", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],
       ["Glosa", !r.lineas && r.glosa !== r.concepto_nombre ? r.glosa : null], ["Respaldo", r.respaldo]]),
   };
 }

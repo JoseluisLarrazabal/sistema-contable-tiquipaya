@@ -77,9 +77,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
           <p className={anulado ? "ok-pagina avisomsg" : "ok-pagina okmsg"}><Icono nombre={anulado ? "triangle-alert" : "check"} /><span>{anulado
             ? `El ${palabras.movimiento.toLowerCase()} ${doc.serie} ${String(doc.numero).padStart(6, "0")} está anulado: la deuda no bajó.`
             : `${palabras.movimiento} registrado: ${doc.serie} ${String(doc.numero).padStart(6, "0")}. La deuda baja ${monto(doc.importe, doc.moneda)}.`}</span></p>
-          {doc.operacion_id && (monedaCaja === "BOB"
-            ? <p><button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id!)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button></p>
-            : <p className="hint">El recibo impreso todavía no tiene formato en dólares.</p>)}
+          {doc.operacion_id && <p><button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id!)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button></p>}
           <p className="err" role="alert">{imp.error}</p>
           <p><button type="button" className="btn btn-primary" autoFocus onClick={() => { envio.nuevo(); imp.limpiar(); }}>Listo</button></p>
           {imp.hoja}
