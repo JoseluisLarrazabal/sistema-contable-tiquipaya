@@ -1,5 +1,5 @@
 begin;
-select plan(51);
+select plan(54);
 
 -- PLA-02 y PLA-03 (docs/plan-planillas.md): personas, sueldos y porcentajes inventados. El «hoy» lo mueve cada paso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
@@ -160,6 +160,12 @@ end $$;
 select is(pg_temp.ve(q.rol), '42501: rol insuficiente', q.rol || ' no ve sueldos') from quien q where q.rol in ('AUX', 'SEC', 'VEN', 'FIS') order by q.rol;
 select is(pg_temp.en_bitacora(q.rol), 0, q.rol || ' tampoco los ve en la bitácora') from quien q where q.rol in ('VEN', 'FIS') order by q.rol;
 select cmp_ok(pg_temp.en_bitacora('CON'), '>', 0, 'Contabilidad sí ve los cambios');
+select pg_temp.como('CON');
+select public.guardar_boleta_encabezado(array[' Fundado en 2000 ', '', 'Resolución 1/2000']);
+select is(public.planilla_cuentas() ->> 'encabezado', E'Fundado en 2000\nResolución 1/2000', 'el encabezado de la boleta guarda sus líneas');
+select is(pg_temp.probar($q$select public.guardar_boleta_encabezado(array['a','b','c','d','e'])$q$), 'P0001: El encabezado admite hasta 4 líneas.', 'con un máximo de líneas');
+select public.guardar_boleta_encabezado(array['']);
+select is(public.planilla_cuentas() ->> 'encabezado', null, 'y se puede vaciar');
 select pg_temp.como('ADM-B');
 select is(public.planilla_ver((select (v ->> 'id')::uuid from r where k = 'ene')), null, 'otra organización no ve la planilla');
 

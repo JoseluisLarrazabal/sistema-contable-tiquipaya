@@ -243,12 +243,16 @@ begin
   on conflict (org_id, rubro) do update set cuenta_codigo = excluded.cuenta_codigo, fondo = excluded.fondo;
 end $$;
 
-create function public.guardar_boleta_encabezado(p_texto text) returns void language plpgsql security definer set search_path = '' as $$
+create function public.guardar_boleta_encabezado(p_lineas text[]) returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_org uuid := app.org_actual();
 begin
   perform app.exigir_rol('ADM', 'CON');
-  update app.org o set boleta_encabezado = app.obl_texto(to_jsonb(p_texto), 'el encabezado', 300, false) where o.id = v_org;
+  if cardinality(p_lineas) > 4 then
+    raise exception 'El encabezado admite hasta 4 líneas.' using errcode = 'P0001';
+  end if;
+  update app.org o set boleta_encabezado = (select nullif(string_agg(app.obl_texto(to_jsonb(x.t), 'cada línea del encabezado', 70, false), E'\n' order by x.n), '')
+                                            from unnest(p_lineas) with ordinality x (t, n)) where o.id = v_org;
 end $$;
 
 -- ---------------------------------------------------------------- borrador
@@ -521,9 +525,9 @@ begin
   update app.planilla p set estado = 'anulada', anulada_motivo = v_motivo, anulacion_id = v_rev where p.org_id = v_org and p.id = p_id;
 end $$;
 
-revoke all on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
+revoke all on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text[]), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
   public.planillas(), public.planilla_ver(uuid), public.aprobar_planilla(uuid, numeric), public.anular_planilla(uuid, text) from public, anon;
-grant execute on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
+grant execute on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text[]), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
   public.planillas(), public.planilla_ver(uuid), public.aprobar_planilla(uuid, numeric), public.anular_planilla(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------- lo que ya existía

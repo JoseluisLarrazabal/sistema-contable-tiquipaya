@@ -1,7 +1,7 @@
 "use server";
 
 import { crearAccion } from "@/lib/accion";
-import { cuenta, Invalida, texto } from "@/lib/configuracion-entrada";
+import { cuenta, Invalida } from "@/lib/configuracion-entrada";
 
 const accion = crearAccion("planillas", "/configuracion", "CON", "ADM");
 
@@ -12,6 +12,6 @@ export const guardarCuentaPlanilla = accion(async (f, rpc) => {
 });
 
 export const guardarEncabezado = accion(async (f, rpc) => {
-  await rpc("guardar_boleta_encabezado", { p_texto: texto(f, "encabezado", "Encabezado", 300) });
+  await rpc("guardar_boleta_encabezado", { p_lineas: String(f.get("encabezado") ?? "").split(/\r?\n/).filter((l) => l.trim()) });
   return { ok: "Encabezado guardado." };
 });

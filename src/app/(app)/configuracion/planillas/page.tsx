@@ -56,8 +56,8 @@ async function Planillas() {
       <FormAccion key={conf.encabezado ?? ""} accion={guardarEncabezado} boton="Guardar encabezado" secundario>
         <div className="field frm-todo">
           <label htmlFor="encabezado">Texto bajo el nombre del sindicato</label>
-          <textarea id="encabezado" name="encabezado" className="input" rows={3} maxLength={300} defaultValue={conf.encabezado ?? ""} aria-describedby="encabezado-h" />
-          <span id="encabezado-h" className="hint">Fundación, resolución y dirección, una por línea. Puede quedar vacío.</span>
+          <textarea id="encabezado" name="encabezado" className="input eg-glosa" rows={4} maxLength={300} defaultValue={conf.encabezado ?? ""} aria-describedby="encabezado-h" />
+          <span id="encabezado-h" className="hint">Fundación, resolución y dirección, una por línea: hasta 4 líneas de 70 letras. Puede quedar vacío.</span>
           <ErrorCampo name="encabezado" />
         </div>
       </FormAccion>
