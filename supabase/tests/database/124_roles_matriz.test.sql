@@ -6,7 +6,7 @@ select plan(63);
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
 
 -- ============================================================ catálogo
--- AL AGREGAR UNA FUNCIÓN PÚBLICA: anótala aquí. 'consulta' = no escribe nada; 'cambio' = escribe (nunca FIS); 'propia' = la clave de quien llama.
+-- AL AGREGAR UNA FUNCIÓN PÚBLICA: anótala aquí. 'consulta' = no escribe nada; 'cambio' = escribe (nunca FIS); 'propia' = la clave o las descargas de quien llama.
 -- Los roles son los de su app.exigir_rol.
 create temp table catalogo (tipo text not null, roles text not null, fns text not null);
 insert into catalogo values
@@ -73,6 +73,7 @@ insert into catalogo values
   ('consulta', 'ADM CON AUX', 'requisitos_del_socio'),
   ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
+  ('propia', 'ADM CON VEN FIS', 'registrar_descarga'), -- anota lo que uno mismo descargó
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
 create temp view expuestas as select p.oid, p.proname::text as fn, p.proargtypes, p.proisstrict, p.prosrc from pg_proc p
