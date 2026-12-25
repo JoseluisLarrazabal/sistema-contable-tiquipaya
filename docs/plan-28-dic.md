@@ -188,6 +188,14 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 - **Asiento manual:** la pantalla no cambió; se agregó «¿No encuentras una cuenta?», que dice dónde se ajusta cada una, y los rechazos nombran esa pantalla.
 - **Fuera:** una deuda de hojas no se pasa (se anula y se reconoce de nuevo); al cambiar de persona, la deuda nueva queda sin vehículo; un ahorro ya devuelto no se mueve.
 
+### Ahorro habitual (AHO-06) y camioneta por mes: cómo quedó
+
+- **Habitual:** un monto por semana y por persona. Se pone al registrar a la persona (opcional, en la misma transacción), en su ficha, en «Ahorros», «Ahorro habitual», o desde Cobrar con «Guardar como ahorro habitual». Lo cambian los mismos roles que registran ahorro. Quitarlo deja el importe vacío y queda en la bitácora.
+- **En Cobrar** (solo hoja de ruta): propone semanas × habitual, editable; lo escrito a mano no se pisa y vale solo para ese cobro. No se propone con el talonario ni con la recepción cerrada. Cuentan todas las semanas marcadas, también las atrasadas y las obligatorias.
+- **Desde cuándo se propone:** el primer lunes de enero de la gestión, desde 2027 (`app.inicio_ahorro`): 04/01/2027. Antes se muestra el habitual y la fecha, sin bloquear nada. La gestión 2027 empieza el 28-dic-2026, así que la semana 1 sale sin el monto puesto. La regla se repite cada año (2028: 03/01). **Por confirmar con la contadora.**
+- **Responsables:** la pantalla muestra a la contadora y a la auxiliar con su caja principal y de ahorro en bolivianos; se asignan en Configuración, «Cajas».
+- **Camioneta:** paga por mes, con una casilla por mes; las semanas sueltas quedan plegadas. El precio sigue siendo por semana y la base no cambió. La semana 1 que empieza en diciembre cuenta en enero. Ya no se marca sola la semana en curso.
+
 ## Lo que no depende del desarrollo
 
 | Qué | Quién | Hasta |

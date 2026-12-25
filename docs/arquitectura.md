@@ -90,6 +90,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | `kardex_cobro` | nivelaciones, frecuencias y semanas atrasadas de hoja de ruta (tipo `nivelacion` con semana, sin hoja) cobradas: operación, vehículo, tipo, gestión, semana y cantidad. La escribe el mismo trigger que `kardex_hoja`. Índice único parcial: una frecuencia viva por vehículo y semana. El tipo `frecuencia_anual` solo existe en pagos cargados antes de la regla por semanas |
 | `hoja_previa` | hojas compradas antes de usar el sistema, por vehículo y gestión, o exención con motivo. Solo CON, auditada |
 | `canaston_entrega` | vehículo × gestión × fecha × responsable; único por (vehículo, gestión) no anulado |
+| `ahorro_habitual` | persona × importe por semana en Bs (vacío = quitado). Solo propone el monto en Cobrar |
 | `obligacion` | CxC o CxP: código, persona, vehículo, concepto, origen, gestión, fecha, vencimiento, moneda, importe original, estado |
 | `aplicacion_pago` | obligación × operación de pago × importe aplicado × TC |
 | `movimiento_inventario` | producto, entrada/salida/ajuste, cantidad, costo unitario, operación |
