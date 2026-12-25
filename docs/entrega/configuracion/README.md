@@ -100,7 +100,7 @@ pnpm cargar:socios --aplicar        # escribe
 - Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
 - Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.
 - `GESTION_EXENTA` marca 2026 como exento, con el motivo «Cargado de la lista de socios del sistema anterior». Contabilidad puede poner después las semanas reales en la ficha del vehículo, mientras no haya comprado su primera hoja de 2027.
-- Al terminar, borrar `~/carga-socios`.
+- Al terminar, con las filas dudosas ya resueltas, borrar `~/carga-socios`.
 
 ## Motivos de reposición
 
