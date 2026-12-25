@@ -248,7 +248,7 @@ select.input { appearance: auto; }
 .acc > .asi-donde { margin: 12px 14px; padding-left: 18px; display: grid; gap: 6px; }
 .acc > .cfg-filas { border: 0; }
 .pla-nov { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(180px, 2fr) minmax(110px, 1fr) minmax(180px, 2fr) auto; gap: 8px 12px; align-items: end; }
-.pla-nov .btn { min-height: 44px; }
+.pla-nov .btn { min-height: 44px; justify-self: start; }
 @media (max-width: 760px) { .pla-nov { grid-template-columns: minmax(0, 1fr); padding-bottom: 12px; border-bottom: 1px solid var(--color-rule); } }
 .frm-campos > .acc { grid-column: 1 / -1; }
 .acc > .frm-campos { margin: 12px 14px; }
@@ -665,6 +665,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .arq-res dd { margin: 0; text-align: right; }
   .arq-res .fuerte { font-weight: 700; font-size: 12pt; border-top: 1pt solid #000; padding-top: 3pt; }
   .bol-doc + .bol-doc { border-top: 0.5pt dashed #000; }
+  .arq-doc.bol-doc { padding: 24pt 40pt; gap: 8pt; } /* dos por hoja carta, con el encabezado puesto */
   .bol-datos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2pt 18pt; margin: 0; }
   .bol-datos div { display: grid; grid-template-columns: 50pt minmax(0, 1fr); }
   .bol-datos dd { margin: 0; font-weight: 700; }

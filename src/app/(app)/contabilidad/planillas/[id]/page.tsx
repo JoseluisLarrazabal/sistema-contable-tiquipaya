@@ -76,7 +76,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
             <tbody>
               {p.lineas.map((l) => (
                 <tr key={l.trabajador_id}>
-                  <th scope="row">{l.resultado.nombre}{l.resultado.documento && <small> · {l.resultado.documento}</small>}</th>
+                  <td><b>{l.resultado.nombre}</b>{l.resultado.documento && <small> · {l.resultado.documento}</small>}</td>
                   <td>{l.resultado.cargo ?? "—"}</td>
                   <td className="num">{l.resultado.haber_basico === null ? "—" : dinero(l.resultado.haber_basico)}</td><td className="num">{l.resultado.dias}</td><td className="num">{dinero(l.resultado.haber)}</td>
                   {mas.map((c) => <td key={c.codigo} className="num">{dinero(importeDe(l.resultado, c.codigo))}</td>)}
