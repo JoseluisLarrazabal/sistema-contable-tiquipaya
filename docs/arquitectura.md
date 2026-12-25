@@ -48,7 +48,7 @@ Toda tabla de negocio lleva `org_id` (sindicato). Claves primarias `uuid`; **cla
 | Tabla | Contenido clave |
 |---|---|
 | `org` | Sindicato, NIT, moneda base, zona horaria |
-| `usuario_rol` | usuario (Supabase Auth) × org × rol (`ADM`, `CON`, `AUX`, `SEC`, `VEN`, `FIS`); activo |
+| `usuario_rol` | usuario (Supabase Auth) × org × rol (`ADM`, `CON`, `AUX`, `SEC`, `VEN`, `FIS`); activo; nombre para firmar (opcional, lo conserva al cambiar de rol). El delegado supervisor va en `cierre_config` y cada `arqueo` guarda el que había al cerrarse |
 | `persona` | Una sola identidad: nombre, CI/NIT, tipo (natural/jurídica), banderas `es_proveedor`, `es_trabajador`, `es_cliente` |
 | `afiliacion` | persona × línea × `vigente_desde/hasta` × estado (alta, baja, reingreso); código de afiliación. El kardex **no** cuelga de aquí: la unidad de cumplimiento es el vehículo (DEC-05) |
 | `vehiculo` | placa actual, línea, modalidad (camioneta, radio móvil, volqueta), estado |
