@@ -9,7 +9,7 @@ test("AUX ve su ventanilla y Ahorros", () => {
 });
 
 test("CON y ADM ven todas las pantallas", () => {
-  assert.deepEqual(nombres("ADM"), ["Cobrar", "Otros ingresos", "Vender material", "Egresos", "Cajas y arqueo", "Recibos", "Ahorros", "Cuentas", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Configuración"]);
+  assert.deepEqual(nombres("ADM"), ["Cobrar", "Otros ingresos", "Vender material", "Resumen", "Egresos", "Cajas y arqueo", "Recibos", "Ahorros", "Cuentas", "Materiales", "Socios y vehículos", "Kardex", "Reportes", "Contabilidad", "Configuración"]);
   assert.deepEqual(nombres("CON"), nombres("ADM"));
 });
 

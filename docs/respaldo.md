@@ -38,6 +38,9 @@ Todo se cifra con `age` en la máquina temporal de GitHub Actions, antes de subi
 - GitHub: se conservan siempre los 90 releases más recientes y, además, el primero existente de cada mes para siempre (`podar.sh` en el repo de respaldos, con su autoprueba).
 - R2: una regla de ciclo de vida del bucket borra `diario/` a los **90 días**. `mensual/` no se borra y se recomienda un bucket lock en `mensual/`. El workflow nunca borra en R2.
 
+## Gestiones anteriores
+Cerrar una gestión no la saca del sistema: sus asientos, recibos, kardex y estados emitidos se siguen consultando por fecha o por año, y la base rechaza borrarlos. No hay ninguna función que archive o retire años (SEG-04). Si algún día hiciera falta retirar uno, primero se restaura su respaldo en otra base y se comprueba; sin esa copia verificada no se retira nada.
+
 ## La llave
 - La llave pública (`AGE_RECIPIENT`) está en el repo de respaldos. Solo cifra.
 - La llave privada la tiene el CTO. No está en GitHub, ni en R2, ni en este repo.
