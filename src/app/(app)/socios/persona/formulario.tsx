@@ -4,7 +4,8 @@ import { FormAccion } from "@/components/form-accion";
 import type { Persona } from "../datos";
 
 // Sin "use client": es un Server Component que arma los campos y se los pasa a FormAccion.
-export function FormPersona({ persona }: { persona?: Persona }) {
+// conAhorro: solo en el alta y para quien registra ahorro; después se cambia en la ficha.
+export function FormPersona({ persona, conAhorro = false }: { persona?: Persona; conAhorro?: boolean }) {
   const p = persona;
   return (
     <FormAccion accion={guardarPersona} boton={p ? "Guardar datos" : "Registrar persona"}>
@@ -21,6 +22,7 @@ export function FormPersona({ persona }: { persona?: Persona }) {
       <Campo id="telefono" name="telefono" etiqueta="Teléfono" type="tel" maxLength={30} defaultValue={p?.telefono ?? ""} />
       <Campo id="direccion" name="direccion" etiqueta="Dirección" maxLength={200} defaultValue={p?.direccion ?? ""} />
       {!p && <Campo id="codigo" name="codigo" etiqueta="Código (opcional)" maxLength={20} ayuda="Vacío: el sistema asigna PER-0001, PER-0002…" />}
+      {!p && conAhorro && <Campo id="ahorro" name="ahorro" className="input num" inputMode="decimal" etiqueta="Ahorro habitual por semana (Bs), opcional" ayuda="Cobrar lo propone al vender hojas de ruta. Vacío: no se guarda nada." />}
     </FormAccion>
   );
 }

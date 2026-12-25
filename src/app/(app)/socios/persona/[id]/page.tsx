@@ -9,8 +9,13 @@ import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { afiliar, darBajaAfiliacion } from "../../acciones";
 import { Fecha, Motivo, SelectLinea } from "../../campos";
 import { fichaPersona, idValido } from "../../datos";
+import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { FormPersona } from "../formulario";
+import { PonerHabitual, QuitarHabitual } from "../../../ahorros/habitual/poner";
+import { ahorroHabitual } from "../../../ahorros/habitual/datos";
+import { textoAhorro } from "@/lib/ahorro-habitual";
+import { formatearBs } from "@/lib/dinero";
 
 export const metadata = { title: "Persona" };
 
@@ -23,12 +28,14 @@ export default function Page({ params, searchParams }: PageProps<"/socios/person
 }
 
 async function Ficha({ params, searchParams }: { params: PageProps<"/socios/persona/[id]">["params"]; searchParams: PageProps<"/socios/persona/[id]">["searchParams"] }) {
-  const mira = soloMira((await exigirRol(...LECTURA)).rol);
+  const { rol, cobra } = await exigirRol(...LECTURA);
+  const mira = soloMira(rol);
   const id = idValido((await params).id);
   const bajaHecha = (await searchParams).aviso === "baja";
   const { persona: p, afiliaciones, vehiculos, lineas } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
+  const habitual = await ahorroHabitual(id);
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
@@ -38,6 +45,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
       </header>
       <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.direccion ? ` · ${p.direccion}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
 
+      <AvisoPagina />
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
 
       <div className="soc-cols">
@@ -58,6 +66,16 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
             </table>
           </div>
           {!mira && <p><Link href={`/socios/vehiculo/nuevo?titular=${p.id}`} className="btn">Registrar vehículo a su nombre</Link></p>}
+
+          {habitual !== undefined && <>
+            <h2 className="sec">Ahorro habitual</h2>
+            <p className="hint">{habitual === null ? "Sin ahorro habitual." : <><b className="num">{formatearBs(habitual)}</b> por semana. Cobrar lo propone al vender hojas de ruta.</>}</p>
+            {cobra.ahorro && <details className="acc" name="acciones">
+              <summary>{habitual === null ? "Poner ahorro habitual" : "Cambiar o quitar el ahorro habitual"}</summary>
+              <PonerHabitual elegido={{ persona_id: p.id, nombre: p.nombre, importe: habitual === null ? "" : textoAhorro(habitual) }} />
+              {habitual !== null && <QuitarHabitual persona={p.id} nombre={p.nombre} />}
+            </details>}
+          </>}
 
           <h2 className="sec">Afiliaciones</h2>
           <p className="hint">Es socio mientras tenga una afiliación abierta.</p>

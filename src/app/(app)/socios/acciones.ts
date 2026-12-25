@@ -1,7 +1,8 @@
 "use server";
 
 import { crearAccion } from "@/lib/accion";
-import { entero, fecha, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
+import { aBs, parsearMonto } from "@/lib/dinero";
+import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
 const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
@@ -16,8 +17,17 @@ export const guardarPersona = accion(async (f, rpc) => {
   const direccion = texto(f, "direccion", "Dirección", 200);
   const codigo = id ? null : texto(f, "codigo", "Código", 20);
   // En edición '' borra el documento, el teléfono o la dirección; en alta, null y '' dan lo mismo.
-  const nuevo = await rpc("guardar_persona", { p_id: id, p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "", p_direccion: direccion ?? "" });
-  return id ? { ok: "Datos guardados." } : { ok: "Persona registrada.", ir: `/socios/persona/${nuevo as string}` };
+  const datos = { p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "", p_direccion: direccion ?? "" };
+  if (id) {
+    await rpc("guardar_persona", { p_id: id, ...datos });
+    return { ok: "Datos guardados." };
+  }
+  // El ahorro habitual va en la misma transacción que el alta: si no vale, no queda nada a medias.
+  const escrito = String(f.get("ahorro") ?? "").trim();
+  const ahorro = escrito ? parsearMonto(escrito) : null;
+  if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10 o 10,50, desde 0,10, o déjalo vacío. No se registró la persona.", "ahorro");
+  const nuevo = ahorro === null ? await rpc("guardar_persona", { p_id: null, ...datos }) : await rpc("registrar_persona_con_ahorro", { ...datos, p_ahorro: aBs(ahorro) });
+  return { ok: "Persona registrada.", ir: `/socios/persona/${nuevo as string}` };
 });
 
 export const afiliar = accion(async (f, rpc) => {

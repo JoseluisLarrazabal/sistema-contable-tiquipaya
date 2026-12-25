@@ -59,6 +59,8 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 | Asientos manuales y cierre de mes (lectura) | sí | sí | — | — | sí | sí |
 | `imprimir_recibos` | sí | sí | sí, solo entradas | solo AH | solo lo que tenga habilitado | — |
 | `registrar_ahorro`, `ahorro_por_clave` | sí | sí | sí | sí | solo si se le habilita | — |
+| Ahorro habitual: poner, cambiar, quitar (`guardar_ahorro_habitual`) | sí | sí | sí | sí | solo si se le habilita | — (lee) |
+| Registrar persona con ahorro habitual (`registrar_persona_con_ahorro`) | sí | sí | — | — | — | — |
 | Habilitar cobros al delegado (`guardar_delegado_cobro`) | sí | — | — | — | — | — |
 | Devolución ordinaria del ahorro, en campaña | sí | sí | — | sí, completa | — | — |
 | Devolución anticipada, con carta | — | sí | — | — | — | — |

@@ -29,7 +29,8 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | Socios y vehículos | **Cargados en producción el 25-dic:** 843 personas y 847 vehículos. Falta que la contadora aclare 283 filas y repetir el programa con ellas | Equipo técnico y CTO |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato. **Cargado en producción el 25-dic lo que estaba listo** (precios principales, feriados nacionales, 62 conceptos, 46 materiales, 6 cajas, 6 fondos); faltan 52 filas por validar | Anett |
 | ARQ-09 y COM-04 | **Hechas** (25-dic): arqueos juntos con nombres para firmar y tres firmas en los pagos | Equipo técnico |
-| ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
+| AHO-06 | **Hecha** (25-dic): ahorro habitual por socio, y camioneta por mes | Equipo técnico |
+| ARQ-08, ID-05, OPE-03 | Correcciones de la contadora | Anett |
 | OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
 | QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Falta T13, que depende de EXT-04 | Equipo técnico |
 
@@ -187,6 +188,18 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 - **Mínimo de inventario:** se fija por artículo y la lista de Materiales marca los que están por debajo.
 - **Asiento manual:** la pantalla no cambió; se agregó «¿No encuentras una cuenta?», que dice dónde se ajusta cada una, y los rechazos nombran esa pantalla.
 - **Fuera:** una deuda de hojas no se pasa (se anula y se reconoce de nuevo); al cambiar de persona, la deuda nueva queda sin vehículo; un ahorro ya devuelto no se mueve.
+
+### Ahorro habitual (AHO-06) y camioneta por mes: cómo quedó
+
+- **Habitual:** un monto por semana y por persona. Se pone al registrar a la persona (opcional, en la misma transacción), en su ficha, en «Ahorros», «Ahorro habitual», o desde Cobrar con «Guardar como ahorro habitual». Lo cambian los mismos roles que registran ahorro. Quitarlo deja el importe vacío y queda en la bitácora.
+- **En Cobrar** (solo hoja de ruta): propone semanas × habitual, editable; lo escrito a mano no se pisa y vale solo para ese cobro. «Guardar como ahorro habitual» no cambia lo que se está cobrando. No se propone con el talonario ni con la recepción cerrada.
+- **Qué semanas cuentan:** se propone solo si hoy ya empezó el ahorro, y solo por las marcadas cuyo lunes es igual o posterior al inicio (el 5-ene, con la semana 1 atrasada más la 2 y la 3: 2 × habitual; las atrasadas de 2026 no suman). La ayuda del campo dice cuántas contó. «Guardar como habitual» divide entre esas mismas (antes del inicio, entre las marcadas).
+- **Desde cuándo:** el primer lunes de enero de la gestión, desde 2027 (`app.inicio_ahorro`): 04/01/2027. Antes se muestra el habitual y la fecha, sin bloquear nada. La gestión 2027 empieza el 28-dic-2026, así que la semana 1 nunca suma. La regla se repite cada año (2028: 03/01). **Por confirmar con la contadora.**
+- **Sin caja o permiso de ahorro** (varias cajas y ninguna asignada, o el concepto no habilita el rol): no se propone nada, para que la venta de la hoja no se frene. Si se escribe a mano, sale el error de siempre.
+- **Titular con otro vehículo de hoja de ruta:** la ayuda dice «Tiene otro vehículo: revisa si ya ahorró esta semana». No bloquea ni descuenta.
+- **Responsables:** la pantalla muestra a la contadora y a la auxiliar (Administración y Contabilidad ven también a la secretaría) con su caja principal y de ahorro en bolivianos; se asignan en Configuración, «Cajas».
+- **Camioneta:** paga por mes, con una casilla por mes; las semanas sueltas quedan plegadas. El precio sigue siendo por semana y la base no cambió. La semana 1 que empieza en diciembre cuenta en enero. Ya no se marca sola la semana en curso. `M` marca el siguiente mes con algo por pagar, con sus atrasadas. Si el servidor solo da parte de un mes, dice «2 de 5 semanas; el resto se cobra más adelante» y no lo muestra pagado. «Cobrar» sin nada marcado pide elegir.
+- **Al publicar:** aplicar la migración `20270206690000` junto con el código. Mientras falte, la ficha de la persona sale sin la sección; «Ahorro habitual» avisa que no pudo leer y el alta con monto falla sin guardar nada.
 
 ## Lo que no depende del desarrollo
 
