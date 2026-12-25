@@ -20,7 +20,6 @@ create function public.guardar_ahorro_habitual(p_persona uuid, p_importe numeric
 language plpgsql security definer set search_path = '' as $$
 declare
   v_org uuid := app.org_actual();
-  v_hoy date;
   v_antes numeric;
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX', 'SEC', 'VEN');
@@ -37,13 +36,6 @@ begin
     -- Los límites del recibo de ahorro. NaN e infinito quedan fuera del rango.
     if not (p_importe between 0.10 and 999999.99) or p_importe <> round(p_importe, 2) then
       raise exception 'El ahorro habitual va de 0,10 a 999.999,99, con dos decimales como máximo.' using errcode = 'P0001';
-    end if;
-    v_hoy := app.hoy(v_org);
-    if not exists (select 1 from app.afiliacion a where a.org_id = v_org and a.persona_id = p_persona and a.vigente_desde <= v_hoy
-                     and (a.vigente_hasta is null or a.vigente_hasta >= v_hoy))
-       and not exists (select 1 from app.titularidad t where t.org_id = v_org and t.persona_id = p_persona and t.vigente_desde <= v_hoy
-                         and (t.vigente_hasta is null or t.vigente_hasta >= v_hoy)) then
-      raise exception 'Esa persona no es socia: no tiene afiliación ni vehículo vigente.' using errcode = 'P0001';
     end if;
   end if;
   select h.importe into v_antes from app.ahorro_habitual h where h.org_id = v_org and h.persona_id = p_persona for update;
@@ -120,11 +112,36 @@ end $$;
 revoke all on function public.ahorro_responsables() from public, anon;
 grant execute on function public.ahorro_responsables() to authenticated;
 
+-- Alta de una persona con su habitual, en una sola transacción: si el ahorro no vale, tampoco se crea la persona.
+create function public.registrar_persona_con_ahorro(p_codigo text, p_nombre text, p_documento text, p_tipo text, p_telefono text, p_direccion text, p_ahorro numeric)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_id uuid;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  v_id := public.guardar_persona(null, p_codigo, p_nombre, p_documento, p_tipo, p_telefono => p_telefono, p_direccion => p_direccion);
+  if p_ahorro is not null then
+    perform public.guardar_ahorro_habitual(v_id, p_ahorro);
+  end if;
+  return v_id;
+end $$;
+revoke all on function public.registrar_persona_con_ahorro(text, text, text, text, text, text, numeric) from public, anon;
+grant execute on function public.registrar_persona_con_ahorro(text, text, text, text, text, text, numeric) to authenticated;
+
+-- Desde qué día se propone el monto en Cobrar: el primer lunes de enero de la gestión (contadora, 25-dic: «a partir del 4 de enero»), nunca antes
+-- de que la gestión empiece. El plazo del ahorro rige desde 2027 (AHO-05). Antes de esa fecha no se bloquea nada: solo no se propone.
+create function app.inicio_ahorro(p_org uuid, p_fecha date) returns date language sql stable set search_path = '' as $$
+  select greatest(app.inicio_gestion(p_org, x.g), make_date(x.g, 1, 1) + (8 - extract(isodow from make_date(x.g, 1, 1))::int) % 7)
+  from (select greatest(coalesce((select so.gestion from app.semana_operativa(p_org, p_fecha) so), extract(year from p_fecha)::int), 2027) as g) x
+$$;
+revoke all on function app.inicio_ahorro(uuid, date) from public, anon, authenticated;
+
 -- La ventanilla recibe, con la hoja de ruta, el habitual del titular: la misma persona a cuyo nombre app.cobrar registra el ahorro.
--- Con el talonario no se propone nada: vale lo que dice el papel.
+-- «desde» solo viene si el ahorro todavía no empezó. Con el talonario no se propone nada: vale lo que dice el papel.
 create function app.cobro_vehiculo_habitual(p_org uuid, p_vehiculo uuid, p_res jsonb) returns jsonb language sql stable set search_path = '' as $$
   select p_res || coalesce((
-    select jsonb_build_object('habitual', jsonb_build_object('persona', t.persona_id, 'importe', h.importe))
+    select jsonb_build_object('habitual', jsonb_build_object('persona', t.persona_id, 'importe', h.importe,
+             'desde', case when app.hoy(p_org) < app.inicio_ahorro(p_org, app.hoy(p_org)) then app.inicio_ahorro(p_org, app.hoy(p_org)) end))
     from app.titularidad t left join app.ahorro_habitual h on h.org_id = t.org_id and h.persona_id = t.persona_id
     where p_res ->> 'cobra' = 'hoja' and app.contingencia() is null
       and t.org_id = p_org and t.vehiculo_id = p_vehiculo and app.vigente_al_cobrar(t.vigente_desde, t.vigente_hasta)), '{}'::jsonb)

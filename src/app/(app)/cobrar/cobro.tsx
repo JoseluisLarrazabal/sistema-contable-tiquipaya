@@ -232,7 +232,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const ahorroCerrado = datos?.ahorroCerrado ?? false; // fuera de plazo no se ofrece: lo escrito antes de saberlo tampoco cuenta
   const ofreceAhorro = modo === "hoja" && conAhorro && !ahorroCerrado; // solo con hojas y con el campo a la vista
   const habitual = datos?.habitual?.importe ?? null;
-  const ahorroCampo = congelado && enviado?.modo === "hoja" ? (enviado.ahorro ? textoAhorro(Math.round(enviado.ahorro * 100)) : "") : campoAhorro(ofreceAhorro, ahorroManual, habitual, lunesSel.length);
+  const empieza = datos?.habitual?.desde ?? null; // antes de esa fecha se muestra el habitual, pero no se propone
+  const ahorroCampo = congelado && enviado?.modo === "hoja" ? (enviado.ahorro ? textoAhorro(Math.round(enviado.ahorro * 100)) : "") : campoAhorro(ofreceAhorro, ahorroManual, empieza ? null : habitual, lunesSel.length);
   const ahorroMonto = ahorroCampo.trim() === "" ? 0 : parsearMonto(ahorroCampo);
   const ahorroValido = ahorroMonto !== null || modo !== "hoja";
   const ahorro = modo === "hoja" ? (ahorroMonto ?? 0) : 0;
@@ -434,7 +435,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       const r = await guardarHabitual(f);
       setAvisoHabitual(r);
       if (r.ok) {
-        setDatos((d) => d && { ...d, habitual: { persona, importe: porSem } });
+        setDatos((d) => d?.habitual ? { ...d, habitual: { ...d.habitual, importe: porSem } } : d);
         setAhorroManual(null); // ya es lo propuesto: al cambiar de semanas se recalcula
         ahorroRef.current?.focus(); // el botón desaparece
       }
@@ -629,8 +630,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     onChange={(e) => { setAhorroManual(e.target.value); setAvisoHabitual({}); cambioDeCobro(); }} />
                   <p className={ahorroValido ? "hint" : "err"} id="ahorro-h">
                     {!ahorroValido ? "Escribe un monto como 10 o 10,50."
-                      : !habitual ? "Voluntario. Vacío o 0: sin recibo de ahorro."
-                      : `Ahorro habitual: ${formatearBs(habitual)} por semana.${ahorroManual === null && lunesSel.length > 1 ? ` ${lunesSel.length} semanas × ${formatearBs(habitual)}.` : ""} Vacío o 0: sin recibo de ahorro.`}
+                      : `${habitual ? `Ahorro habitual: ${formatearBs(habitual)} por semana. ` : ""}${empieza ? `El ahorro empieza el ${formatearFecha(empieza)}. `
+                        : !habitual ? "Voluntario. " : ahorroManual === null && lunesSel.length > 1 ? `${lunesSel.length} semanas × ${formatearBs(habitual)}. ` : ""}Vacío o 0: sin recibo de ahorro.`}
                   </p>
                   {nuevoHabitual !== null && nuevoHabitual !== habitual && fase === "edicion" && (
                     <button type="button" className="enlace" disabled={guardandoHabitual} onClick={() => void guardarComoHabitual(nuevoHabitual)}>

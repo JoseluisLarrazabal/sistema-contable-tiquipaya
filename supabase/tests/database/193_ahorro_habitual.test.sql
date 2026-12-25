@@ -58,7 +58,7 @@ grant execute on function pg_temp.lista(text), pg_temp.guardar(text, text) to au
 
 -- ============================================================ guardar, cambiar, quitar
 select pg_temp.como('AUX');
-select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual', jsonb_build_object('persona', pg_temp.v('ana'), 'importe', null), 'sin habitual: la ventanilla sabe quién es el titular y nada más');
+select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual', jsonb_build_object('persona', pg_temp.v('ana'), 'importe', null, 'desde', null), 'sin habitual: la ventanilla sabe quién es el titular y nada más');
 select is(public.guardar_ahorro_habitual(pg_temp.v('ana'), 10), null, 'la auxiliar lo pone');
 select is((public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual' ->> 'importe')::numeric, 10.00, 'la ventanilla recibe el habitual del titular');
 select ok(not public.cobro_vehiculo(pg_temp.v('radio')) ? 'habitual', 'una radiomóvil no lleva ahorro con el cobro: no se propone');
@@ -79,9 +79,37 @@ select is(array(select pg_temp.guardar('ana', m) from unnest(array['0', '-5', '0
 select is(pg_temp.guardar('ana', '0.10'), 'ok', 'el mínimo del recibo vale');
 select is(pg_temp.guardar('ana', '12'), 'ok', 'y vuelve a 12');
 select matches(pg_temp.err($$select public.guardar_ahorro_habitual(null, 10)$$), '^P0001: Elige al socio', 'sin socio');
-select matches(pg_temp.guardar('prov', '10'), '^P0001: Esa persona no es socia', 'un proveedor no ahorra');
 select is(pg_temp.guardar('prov', null), 'ok', 'quitar a quien no tiene no hace nada');
 select is((select count(*)::int from public.ahorro_habitual_lista(p_persona => pg_temp.v('prov'))), 0, 'ni le crea una fila');
+
+-- ============================================================ al registrar a la persona
+insert into ids select 'nueva', public.registrar_persona_con_ahorro('S-003', 'Carla Ficticia', null, 'natural', null, null, 8);
+select is((select importe from public.ahorro_habitual_lista(p_persona => pg_temp.v('nueva'))), 8.00, 'al registrar, con su habitual');
+insert into ids select 'sin', public.registrar_persona_con_ahorro('S-004', 'Dino Ficticio', null, 'natural', null, null, null);
+select is((select count(*)::int from public.ahorro_habitual_lista(p_persona => pg_temp.v('sin'))), 0, 'vacío: no se guarda nada');
+select matches(pg_temp.err($$select public.registrar_persona_con_ahorro('S-005', 'Eva Ficticia', null, 'natural', null, null, 0.05)$$), '^P0001: El ahorro habitual va de', 'con un monto que no vale');
+select is((select count(*)::int from public.v_personas where codigo = 'S-005'), 0, 'tampoco se crea la persona');
+select pg_temp.como('AUX');
+select matches(pg_temp.err($$select public.registrar_persona_con_ahorro('S-006', 'Fito Ficticio', null, 'natural', null, null, 5)$$), '^42501: ', 'quien no registra personas no entra por aquí');
+select is(public.guardar_ahorro_habitual(pg_temp.v('nueva'), null), 8.00, 'quitado para seguir con las listas');
+
+-- ============================================================ desde cuándo se propone
+reset role;
+select is(array(select app.inicio_ahorro('aaaaaaaa-0000-0000-0000-000000000001', d) from unnest(array['2026-12-25', '2026-12-28', '2027-01-03', '2027-01-04', '2027-12-28']::date[]) d),
+  array['2027-01-04', '2027-01-04', '2027-01-04', '2027-01-04', '2028-01-03']::date[], 'el primer lunes de enero de la gestión, desde 2027');
+create or replace function app.hoy(p_org uuid) returns date language sql stable set search_path = '' as $$
+  select coalesce((app.contingencia() ->> 'fecha')::date, '2027-01-03'::date) $$;
+set local role authenticated;
+select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual' ->> 'desde', '2027-01-04', 'el día anterior todavía no empezó');
+reset role;
+create or replace function app.hoy(p_org uuid) returns date language sql stable set search_path = '' as $$
+  select coalesce((app.contingencia() ->> 'fecha')::date, '2027-01-04'::date) $$;
+set local role authenticated;
+select is(public.cobro_vehiculo(pg_temp.v('v1')) -> 'habitual' -> 'desde', 'null'::jsonb, 'el mismo día ya se propone');
+reset role;
+create or replace function app.hoy(p_org uuid) returns date language sql stable set search_path = '' as $$
+  select coalesce((app.contingencia() ->> 'fecha')::date, '2027-06-16'::date) $$;
+set local role authenticated;
 
 -- ============================================================ permisos
 select pg_temp.como('FIS');
@@ -135,7 +163,7 @@ select pg_temp.como('CON');
 select is((select count(*)::int from public.v_bitacora where tabla = 'ahorro_habitual' and accion = 'UPDATE'
              and antes ->> 'persona_id' = pg_temp.v('ana')::text and antes ->> 'importe' is not null and despues ->> 'importe' is null
              and actor = (select id from quien where rol = 'SEC')), 1, 'quitarlo queda en la bitácora, con quién y cuánto era');
-select ok((select count(*) from public.v_bitacora where tabla = 'ahorro_habitual' and accion = 'INSERT') = 2, 'y el alta de cada socio');
+select ok((select count(*) from public.v_bitacora where tabla = 'ahorro_habitual' and accion = 'INSERT') = 3, 'y el alta de cada socio');
 select matches(public.bitacora(p_modulo => 'Cajas y recibos')::text, 'Ahorro habitual', 'sale con su nombre en la pantalla de bitácora');
 reset role;
 select matches(pg_temp.err($$delete from app.ahorro_habitual$$), '^P0001: no se borran registros', 'las filas no se borran');

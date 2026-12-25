@@ -37,7 +37,8 @@ test("guardar como habitual: solo si se reparte igual entre las semanas", () => 
 });
 
 test("el habitual de la base queda en centavos", () => {
-  assert.deepEqual(leerDatosCobro({ habitual: { persona: "p", importe: "10.50" } }).habitual, { persona: "p", importe: 1050 });
-  assert.deepEqual(leerDatosCobro({ habitual: { persona: "p", importe: null } }).habitual, { persona: "p", importe: null });
+  assert.deepEqual(leerDatosCobro({ habitual: { persona: "p", importe: "10.50" } }).habitual, { persona: "p", importe: 1050, desde: null });
+  assert.deepEqual(leerDatosCobro({ habitual: { persona: "p", importe: null } }).habitual, { persona: "p", importe: null, desde: null });
   assert.equal(leerDatosCobro({}).habitual, null);
+  assert.equal(leerDatosCobro({ habitual: { persona: "p", importe: 10, desde: "2027-01-04" } }).habitual?.desde, "2027-01-04");
 });

@@ -24,7 +24,8 @@ export type DatosCobro = {
   autorizacion: Autorizacion | null;
   ahorroCerrado: boolean; // fuera de plazo el ahorro no va con la hoja
   canaston: CanastonPorVencer | null;
-  habitual: { persona: string; importe: number | null } | null; // del titular, solo con hoja de ruta y fuera del talonario; importe por semana
+  // Del titular, solo con hoja de ruta y fuera del talonario; importe por semana. desde: el ahorro aún no empezó y no se propone hasta esa fecha.
+  habitual: { persona: string; importe: number | null; desde: string | null } | null;
   baja: boolean; titular: string | null; // a la fecha del cobro: con el talonario, la del recibo
 };
 // Contabilidad lo deja seguir comprando aunque deba gestiones anteriores. gestion: la que se está cobrando ahora.
@@ -43,7 +44,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   const n = j.nivelacion as NivelacionBs | undefined | null;
   const a = j.atrasadas as { precio: Bs; motivo: string | null } | undefined | null;
   const an = j.anual as { debidas: (Omit<AnualDebida, "precio"> & { precio: Bs })[]; pagadas: Anual["pagadas"] } | undefined | null;
-  const h = j.habitual as { persona: string; importe: Bs } | undefined;
+  const h = j.habitual as { persona: string; importe: Bs; desde?: string | null } | undefined;
   const v = j.vehiculo as { baja?: boolean; titular?: string | null } | undefined;
   return {
     baja: v?.baja ?? false,
@@ -57,7 +58,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
     anual: an ? { debidas: an.debidas.map((d) => ({ ...d, precio: cent(d.precio) })), pagadas: an.pagadas } : null,
     autorizacion: (j.autorizacion as Autorizacion | undefined) ?? null,
     ahorroCerrado: j.ahorro_cerrado === true,
-    habitual: h ? { persona: h.persona, importe: cent(h.importe) } : null,
+    habitual: h ? { persona: h.persona, importe: cent(h.importe), desde: h.desde ?? null } : null,
     canaston: (j.canaston as CanastonPorVencer | undefined) ?? null,
     nivelacion: n ? { ...n, precio: cent(n.precio), total: cent(n.total), total_pendiente: cent(n.total_pendiente), pendientes: (n.pendientes ?? []).map((p) => ({ ...p, precio: cent(p.precio), total: cent(p.total) })) } : null,
   };
