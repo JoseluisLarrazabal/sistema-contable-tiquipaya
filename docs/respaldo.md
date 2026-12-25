@@ -11,6 +11,22 @@ Todos los días, a las 03:17 (hora de La Paz), un workflow del repo privado `sis
 
 No se respalda Storage ni las variables de Vercel. Hoy el sistema no usa Storage.
 
+## Quién puede tocar la base por fuera del sistema
+El libro y la bitácora no se cambian desde el sistema con ningún rol. Quien entra a la base como dueño (`postgres`) sí puede quitar esa protección. Revisado el 24-dic-2026 en producción:
+
+| Puerta | Quién la tiene | Qué permite |
+|---|---|---|
+| Panel de Supabase del proyecto | Los miembros de la organización en Supabase. **La lista la ve el CTO, no está revisada aquí** | Todo |
+| Contraseña de la base | Archivo `.env.produccion` del CTO y el secreto del repo de respaldos | Todo |
+| Llave de servicio | Variable del servidor en Vercel. La ve quien administre el proyecto en Vercel | Crear usuarios y cambiar claves, y con eso entrar como otra persona. No toca las tablas del sistema: `service_role` no tiene permisos sobre `app` |
+| Acceso de Claude | Servidor `supabase-smtt` | Solo leer |
+
+No hay otros usuarios de base creados por el equipo: los demás son los de Supabase.
+
+**Cómo se detecta un cambio hecho por fuera:** cada respaldo diario lleva la bitácora y el libro completos, cifrados y en dos lugares. Se restaura el de la fecha en duda y se compara. Por eso no se agregó una cadena de sellos dentro de la base: quien puede quitar la protección también puede volver a calcular los sellos, y la copia externa no la puede tocar desde ahí.
+
+**Regla:** dar acceso al panel de Supabase o a Vercel equivale a dar la llave del libro. Solo el CTO, con constancia en `docs/handoff.md`.
+
 ## Adónde va
 Todo se cifra con `age` en la máquina temporal de GitHub Actions, antes de subirse. Lo que se guarda nunca queda en claro.
 1. **GitHub.** Un release `respaldo-AAAA-MM-DD-HHMM` (hora de La Paz) del repo privado de respaldos. Nunca pisa uno anterior.
