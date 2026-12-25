@@ -29,7 +29,8 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | Socios y vehículos | **Cargados en producción el 25-dic:** 843 personas y 847 vehículos. Falta que la contadora aclare 283 filas y repetir el programa con ellas | Equipo técnico y CTO |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato. **Cargado en producción el 25-dic lo que estaba listo** (precios principales, feriados nacionales, 62 conceptos, 46 materiales, 6 cajas, 6 fondos); faltan 52 filas por validar | Anett |
 | ARQ-09 y COM-04 | **Hechas** (25-dic): arqueos juntos con nombres para firmar y tres firmas en los pagos | Equipo técnico |
-| ARQ-08, ID-05, OPE-03, AHO-06 | Correcciones de la contadora | Anett |
+| AHO-06 | **Hecha** (25-dic): ahorro habitual por socio, y camioneta por mes | Equipo técnico |
+| ARQ-08, ID-05, OPE-03 | Correcciones de la contadora | Anett |
 | OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
 | QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Falta T13, que depende de EXT-04 | Equipo técnico |
 
