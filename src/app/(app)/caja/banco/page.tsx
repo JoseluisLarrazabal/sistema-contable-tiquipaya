@@ -8,6 +8,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
 import { comprobante } from "@/lib/impresion";
+import { rutaRecibo } from "@/lib/libros";
 import { escribe, type Rol } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
 import { Pagina, Tabla } from "../../configuracion/pagina";
@@ -94,7 +95,7 @@ async function Banco(rol: Rol) {
               return (
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                   <td className="num">{formatearFecha(m.fecha)}</td>
-                  <td className="num">{recibo}{m.anulado &&  <span className="tag-void">Anulado</span>}</td>
+                  <td className="num"><Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{recibo}</Link>{m.anulado &&  <span className="tag-void">Anulado</span>}</td>
                   <td>{m.banco}</td>
                   <td>{m.concepto}<span className="cor-dato">{[m.beneficiario, m.detalle !== m.concepto && m.detalle].filter(Boolean).join(" · ")}</span></td>
                   <td>{m.referencia}</td>

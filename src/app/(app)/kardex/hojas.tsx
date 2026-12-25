@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
+import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type SinRequisito } from "@/lib/kardex";
@@ -28,7 +29,7 @@ const Pie = ({ c, nota }: { c: Cab; nota?: string }) => <footer className="rep-p
 
 const Cobrado = ({ x }: { x: Compra | null }) => (
   <>
-    <td className="mono">{x?.recibo ?? ""}</td>
+    <td className="mono">{x && <Link prefetch={false} href={rutaRecibo(reciboConAnio(x.recibo, x.fecha))}>{x.recibo}</Link>}</td>
     <td className="mono">{x ? `${formatearFecha(x.fecha)} ${x.hora}` : ""}</td>
     <td className="kdx-usuario">{x?.usuario ?? ""}</td>
     <td className="num">{x ? dinero(x.precio) : ""}</td>

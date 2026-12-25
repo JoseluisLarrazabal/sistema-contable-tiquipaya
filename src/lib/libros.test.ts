@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { atajosLibro, avisosDescuadre, clavePeriodo, contrarioMayor, igual, ladoSaldo, leerEntrada, lineasFiltro, MENSAJE_PERIODO_GRANDE, mensajeLibro, notaNiveles, numeroAsiento, periodosGestion, rutaExcel, rutaLibro, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Diario, type Mayor, type Sumas } from "./libros.ts";
+import { atajosLibro, avisosDescuadre, clavePeriodo, contrarioMayor, igual, ladoSaldo, leerEntrada, lineasFiltro, MENSAJE_PERIODO_GRANDE, mensajeLibro, notaNiveles, numeroAsiento, periodosGestion, reciboConAnio, rutaExcel, rutaLibro, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Diario, type Mayor, type Sumas } from "./libros.ts";
 
 const HOY = "2026-12-20";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -187,4 +187,9 @@ test("las líneas bajo el título dicen lo mismo en pantalla, papel y Excel: cue
   const may = { cuenta: { codigo: "41", nombre: "Ingresos", naturaleza: "acreedora", plan: "v0" }, fondo: ref, persona: { id: ID, nombre: "Ana" }, vehiculo: { id: ID, placa: "1234ABC" } } as Mayor;
   assert.deepEqual(lineasFiltro("mayor", may), ["Persona: Ana. Solo cuentan sus movimientos.", "Vehículo: placa 1234ABC. Solo cuentan sus movimientos.", "Fondo: F1 · Fondo uno. Solo cuentan las líneas de ese fondo."]);
   assert.deepEqual(lineasFiltro("sumas", { ...sumas(false), fondo: ref }), ["Fondo: F1 · Fondo uno. Solo cuentan las líneas de ese fondo.", "Hasta el nivel 5: un nivel superior suma sus cuentas hijas."]);
+});
+
+test("el recibo de una lista se busca con el año de su fecha", () => {
+  assert.equal(reciboConAnio("HR 000123", "2026-12-28"), "HR-2026-000123");
+  assert.equal(reciboConAnio("HR 000123 (2026)", "2026-12-28"), "HR-2026-000123");
 });

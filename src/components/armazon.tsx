@@ -56,15 +56,9 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
           {items.map((it, i) => (
             <li key={it.etiqueta}>
               {i > 0 && items[i - 1].grupo !== it.grupo && <div className="sep" role="separator" />}
-              {it.ruta ? (
-                <Link href={it.ruta} aria-current={ruta === it.ruta || ruta.startsWith(`${it.ruta}/`) ? "page" : undefined} onClick={() => setAbierto(false)}>
-                  <Icono nombre={it.icono} />{it.etiqueta}
-                </Link>
-              ) : (
-                <span aria-disabled="true">
-                  <Icono nombre={it.icono} />{it.etiqueta}<small>Pronto</small>
-                </span>
-              )}
+              <Link href={it.ruta} aria-current={ruta === it.ruta || ruta.startsWith(`${it.ruta}/`) ? "page" : undefined} onClick={() => setAbierto(false)}>
+                <Icono nombre={it.icono} />{it.etiqueta}
+              </Link>
             </li>
           ))}
         </ul>

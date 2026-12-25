@@ -8,7 +8,7 @@ import { AnularRecibos } from "@/components/anular-recibos";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { TIPOS } from "@/lib/obligaciones-entrada";
-import { rutaMayorCodigo } from "@/lib/libros";
+import { rutaAsiento, rutaMayorCodigo, rutaRecibo } from "@/lib/libros";
 import { escribe, LECTURA, soloMira, type Rol } from "@/lib/menu";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
 import { anularAsiento, releerFicha } from "../acciones";
@@ -54,6 +54,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
   const conMovimientos = ficha.movimientos.some((m) => m.clase === "aplicacion" && !m.anulado);
   const nombreDe = (m: Movimiento) => (m.clase === "origen" ? "Origen de la deuda" : m.operacion_id ? palabras.movimiento : "Rendición, condonación o traslado");
   const comprobante = (m: Movimiento) => (m.serie ? `${m.serie} ${String(m.numero).padStart(6, "0")}` : `Asiento N.º ${m.asiento_numero ?? "—"}`);
+  const destino = (m: Movimiento) => (!LECTURA.includes(rol) ? null : m.operacion_id ? rutaRecibo(m.operacion_id) : m.asiento_id && rutaAsiento(m.asiento_id));
   const seAnula = (m: Movimiento) => !m.anulado && (m.clase !== "origen" || !conMovimientos);
   const conCuotas = ficha.cuotas.length > 1 || ficha.cuotas.some((c) => c.vencimiento);
 
@@ -121,7 +122,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
             {ficha.movimientos.map((m) => (
               <tr key={m.id} className={m.anulado ? "void" : undefined}>
                 <td className="cta-que">{nombreDe(m)}{m.anulado && <span className="tag-void">Anulado</span>}
-                  <span className="hint cta-mono">{formatearFecha(m.fecha)} · {comprobante(m)}</span></td>
+                  <span className="hint cta-mono">{formatearFecha(m.fecha)} · {destino(m) ? <Link prefetch={false} href={destino(m)!}>{comprobante(m)}</Link> : comprobante(m)}</span></td>
                 <td className="num">{monto(m.importe, ficha.moneda)}</td>
                 <td className="cut col-rec" title={m.creado_por ?? undefined}>{m.creado_por ?? "—"}</td>
                 <td>
