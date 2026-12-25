@@ -624,4 +624,10 @@ where o.nombre = 'SMTT (desarrollo)'
       'lineas', '[{"cuenta":"108","debe":4800},{"cuenta":"109","haber":1200},{"cuenta":"31","haber":3600}]'::jsonb));
     reset role;
   end if;
+
+  -- Lo anterior a crear la organización no se debe. Una práctica sembrada con la gestión ya empezada la cuenta desde su primer día, como producción.
+  -- Va al final: las marcas «recibo del sistema anterior» de arriba exigen que la gestión sea anterior al sistema.
+  update app.org o set created_at = i.ini::timestamp at time zone o.zona_horaria
+  from (select app.inicio_gestion(v_org, max(s.gestion)) as ini from app.semanas_cobrables(v_org, app.hoy(v_org)) s) i
+  where o.id = v_org and i.ini <= app.hoy(v_org) and (o.created_at at time zone o.zona_horaria)::date > i.ini;
 end $$;

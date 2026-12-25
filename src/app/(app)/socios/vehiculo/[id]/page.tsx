@@ -170,7 +170,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               {conPrevias && (
                 <>
                   <h2 className="sec" id="hojas-previas">{porHojas ? "Hojas" : "Semanas"} del sistema anterior</h2>
-                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. El sistema empezó de cero: las gestiones anteriores no se piden ni impiden {porHojas ? "vender" : "cobrar"}. Carga una solo para cobrar lo que le falte o para marcarla exenta.</>}</p>
+                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. El sistema empezó de cero: las gestiones anteriores no se piden ni impiden {porHojas ? "vender" : "cobrar"}. Carga una solo si hay que cobrar lo que le falte, y antes de su primera compra de la gestión siguiente: mientras falte, no podrá comprarla.</>}</p>
                   {previas.length > 0 && (
                     <div className="recent">
                       <table className="tbl">
