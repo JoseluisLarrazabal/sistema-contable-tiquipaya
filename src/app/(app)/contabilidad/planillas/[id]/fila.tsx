@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
-import type { Linea, Planilla } from "@/lib/planilla";
+import { mesTexto, type Linea, type Planilla } from "@/lib/planilla";
 import { dinero } from "@/lib/reportes";
-import { guardarLinea } from "../acciones";
+import { guardarAguinaldo, guardarLinea } from "../acciones";
 
 type FilaN = { k: number; concepto: string; importe: string; deuda: string };
 
@@ -19,6 +19,22 @@ export function EditarLinea({ planilla, l, conceptos }: { planilla: string; l: L
       <input type="hidden" name="nombre" value={l.resultado.nombre} />
       <Campo id={`dias-${id}`} name="dias" etiqueta="Días trabajados" inputMode="numeric" required defaultValue={l.resultado.dias} ayuda="El mes completo son 30, aunque tenga 28 o 31." />
       <Novedades id={id} l={l} conceptos={conceptos} />
+    </FormAccion>
+  );
+}
+
+// El promedio sale de las planillas aprobadas; se escribe a mano solo si todavía no hay tres meses.
+export function EditarAguinaldo({ planilla, l }: { planilla: string; l: Linea }) {
+  const id = l.trabajador_id, meses = l.resultado.meses ?? [];
+  return (
+    <FormAccion accion={guardarAguinaldo} boton="Guardar" aviso secundario>
+      <input type="hidden" name="planilla" value={planilla} />
+      <input type="hidden" name="trabajador" value={id} />
+      <input type="hidden" name="nombre" value={l.resultado.nombre} />
+      {meses.length > 0 && <p className="hint frm-todo">Planillas encontradas: {meses.map((m) => `${mesTexto(m.mes)}, Bs ${dinero(m.ganado)}`).join("; ")}.</p>}
+      <Campo id={`dias-${id}`} name="dias" etiqueta="Días trabajados en el año" inputMode="numeric" defaultValue={l.dias ?? ""} ayuda={`Vacío: los calcula el sistema desde el ingreso (ahora, ${l.resultado.dias}). El año completo son 360.`} />
+      <Campo id={`prom-${id}`} name="promedio" etiqueta="Promedio Bs" inputMode="decimal" defaultValue={l.promedio ? String(l.promedio).replace(".", ",") : ""} ayuda="Vacío: el de los tres últimos meses completos aprobados." />
+      <Campo id={`mot-${id}`} name="motivo" etiqueta="De dónde sale el promedio" maxLength={200} defaultValue={l.promedio_motivo ?? ""} ayuda="Solo si lo escribiste." />
     </FormAccion>
   );
 }

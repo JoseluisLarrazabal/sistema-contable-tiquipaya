@@ -17,5 +17,5 @@ export async function GET(_: NextRequest, { params }: RouteContext<"/contabilida
   if (!p) return texto("La planilla no existe.", 404);
   const h = hojaPlanilla(p, p.lineas.map((l) => l.resultado), ctx.orgNombre);
   const buffer = await writeExcelFile([{ sheet: h.nombre, data: h.filas, columns: h.anchos.map((width) => ({ width })), orientation: "landscape" as const, stickyRowsCount: h.fijas }]).toBuffer();
-  return new Response(new Uint8Array(buffer), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="planilla_${p.mes.slice(0, 7)}.xlsx"`, ...sinCache } });
+  return new Response(new Uint8Array(buffer), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${p.clase === "mensual" ? `planilla_${p.mes.slice(0, 7)}` : `aguinaldos_${p.mes.slice(0, 4)}`}.xlsx"`, ...sinCache } });
 }

@@ -16,7 +16,7 @@ type Cuenta = { codigo: string; nombre: string; clase?: string };
 type Conf = { encabezado: string | null; rubros: Rubro[]; por_pagar: Cuenta[]; otras: Cuenta[] };
 
 const PARA: Record<Rubro["clase"], string> = {
-  haber: "El gasto del sindicato por el sueldo del mes.", liquido: "Lo que se debe a cada trabajador hasta pagarle.",
+  haber: "El gasto del sindicato.", liquido: "Lo que se debe a cada trabajador hasta pagarle.",
   ingreso: "Se suma al sueldo: es gasto del sindicato.", descuento: "Se resta del sueldo: a quién se le debe, o qué ingreso es.",
 };
 
@@ -30,9 +30,9 @@ async function Planillas() {
   const conf = r.data as Conf, abiertos = listaFondos.filter((x) => !x.vigente_hasta || x.vigente_hasta >= hoyIso());
   return (
     <>
-      <p className="hint">Con estas cuentas se arma el asiento al aprobar una planilla en <Link href="/contabilidad/planillas" className="enlace">Contabilidad, Planillas</Link>. Un descuento que baja una deuda del trabajador usa la cuenta de esa deuda.</p>
+      <p className="hint">Con estas cuentas se arma el asiento al aprobar una planilla o un finiquito en <Link href="/contabilidad/planillas" className="enlace">Contabilidad, Planillas</Link>. Un descuento que baja una deuda del trabajador usa la cuenta de esa deuda.</p>
       {conf.rubros.map((x) => (
-        <details key={x.rubro} className="acc" open={!x.cuenta}>
+        <details key={x.rubro} className="acc">
           <summary>{x.nombre}: {x.cuenta ? `${x.cuenta}${x.fondo ? `, fondo ${listaFondos.find((f) => f.codigo === x.fondo)?.nombre ?? x.fondo}` : ""}` : "falta elegir la cuenta"}</summary>
           <p className="hint">{PARA[x.clase]}</p>
           <FormAccion key={`${x.cuenta}|${x.fondo}`} accion={guardarCuentaPlanilla} boton="Guardar" secundario>

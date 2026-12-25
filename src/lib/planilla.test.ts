@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { columnas, hojaPlanilla, importeDe, mesesPlanilla, mesTexto, novedades, totalesPlanilla, type ResultadoLinea } from "./planilla.ts";
+import { columnas, hojaPlanilla, importeDe, mesesPlanilla, mesTexto, novedades, tituloPlanilla, totalesPlanilla, type ResultadoLinea } from "./planilla.ts";
 
 const linea = (o: Partial<ResultadoLinea>): ResultadoLinea => ({ nombre: "Ana Prueba", documento: "1", cargo: "Auxiliar", ingreso: "2026-01-01", retiro: null, haber_basico: 3000, dias: 30, haber: 3000, conceptos: [], ganado: 3000, descuentos: 0, liquido: 3000, ...o });
 const r = [
@@ -11,6 +11,8 @@ const r = [
 test("mesesPlanilla: el mes en curso primero y cruza el año", () => {
   assert.deepEqual(mesesPlanilla("2027-02-28", 4), ["2027-02-01", "2027-01-01", "2026-12-01", "2026-11-01"]);
   assert.equal(mesTexto("2026-12-01"), "diciembre de 2026");
+  assert.equal(tituloPlanilla({ clase: "mensual", mes: "2026-12-01" }), "Sueldos de diciembre de 2026");
+  assert.equal(tituloPlanilla({ clase: "aguinaldo", mes: "2026-12-01" }), "Aguinaldos de 2026");
 });
 
 test("columnas y totales: un concepto repetido se suma y no hay restos binarios", () => {
@@ -20,7 +22,7 @@ test("columnas y totales: un concepto repetido se suma y no hay restos binarios"
 });
 
 test("hojaPlanilla: todas las filas tienen las mismas columnas que el encabezado y el nombre queda como texto", () => {
-  const h = hojaPlanilla({ mes: "2026-12-01", estado: "aprobada" }, r, "Sindicato");
+  const h = hojaPlanilla({ clase: "mensual", mes: "2026-12-01", estado: "aprobada" }, r, "Sindicato");
   const cab = h.filas[4]!.length;
   assert.equal(cab, 12);
   assert.equal(h.anchos.length, cab);

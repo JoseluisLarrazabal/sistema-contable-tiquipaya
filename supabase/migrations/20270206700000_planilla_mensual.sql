@@ -1,13 +1,13 @@
--- PLA-02 y PLA-03: planilla mensual, aprobación, asiento y deuda por pagar de cada trabajador (docs/plan-planillas.md).
+-- PLA-02, PLA-03 y el aguinaldo de PLA-04: planilla mensual y de aguinaldo, aprobación, asiento y deuda por pagar de cada trabajador (docs/plan-planillas.md).
 -- El sistema calcula y muestra; el asiento sale solo al aprobar. Aprobar congela lo usado: cambiar un haber o un porcentaje no altera un mes aprobado.
 -- El pago no está aquí: cada líquido es una deuda por pagar de Cuentas, y pagarla no repite el gasto.
 -- Los sueldos los ven y registran solo Administración y Contabilidad.
 
 -- ---------------------------------------------------------------- tablas
--- «haber» y «liquido» son fijos; «c:CODIGO» es un concepto de la planilla. Las cuentas van por código: el asiento las busca en el plan de su fecha.
+-- «c:CODIGO» es un concepto de la planilla; los demás rubros son fijos, y los del finiquito se usan en su migración. Las cuentas van por código: el asiento las busca en el plan de su fecha.
 create table app.planilla_cuenta (
   org_id uuid not null references app.org (id),
-  rubro text not null check (rubro in ('haber', 'liquido') or rubro like 'c:%'),
+  rubro text not null check (rubro in ('haber', 'liquido', 'aguinaldo', 'indemnizacion', 'desahucio', 'vacacion', 'finiquito_otros', 'finiquito_descuentos', 'beneficios') or rubro like 'c:%'),
   cuenta_codigo text not null check (cuenta_codigo ~ '^[0-9]{1,7}$'),
   fondo text,
   primary key (org_id, rubro)
@@ -15,7 +15,8 @@ create table app.planilla_cuenta (
 create table app.planilla (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
-  mes date not null check (mes = date_trunc('month', mes)::date),
+  clase text not null default 'mensual' check (clase in ('mensual', 'aguinaldo')),
+  mes date not null check (mes = date_trunc('month', mes)::date and (clase = 'mensual' or extract(month from mes) = 12)), -- la del aguinaldo va en diciembre de su año
   estado text not null default 'borrador' check (estado in ('borrador', 'aprobada', 'anulada')),
   fecha date, -- la del asiento
   total numeric(18, 2), -- líquido pagable de todos
@@ -34,16 +35,19 @@ create table app.planilla (
   foreign key (org_id, asiento_id) references app.asiento (org_id, id),
   foreign key (org_id, anulacion_id) references app.asiento (org_id, id)
 );
-create unique index planilla_mes on app.planilla (org_id, mes) where estado <> 'anulada';
+create unique index planilla_mes on app.planilla (org_id, clase, mes) where estado <> 'anulada';
 create table app.planilla_linea (
   org_id uuid not null,
   planilla_id uuid not null,
   trabajador_id uuid not null,
-  dias int check (dias between 0 and 30), -- vacío: los que salen de la fecha de ingreso o retiro
+  dias int check (dias between 0 and 360), -- vacío: los que salen de la fecha de ingreso o retiro. En el aguinaldo, los del año
   novedades jsonb not null default '[]' check (jsonb_typeof(novedades) = 'array'), -- [{concepto, importe, obligacion_id?}]
+  promedio numeric(18, 2) check (promedio > 0), -- solo aguinaldo: el que escribe la contadora cuando no hay tres planillas
+  promedio_motivo text check (char_length(btrim(promedio_motivo)) between 1 and 200),
   resultado jsonb, -- lo aprobado, congelado
   obligacion_id uuid, -- la deuda por el líquido
   primary key (planilla_id, trabajador_id),
+  check ((promedio is null) = (promedio_motivo is null)),
   foreign key (org_id, planilla_id) references app.planilla (org_id, id),
   foreign key (org_id, trabajador_id) references app.trabajador (org_id, id),
   foreign key (org_id, obligacion_id) references app.obligacion (org_id, id)
@@ -86,6 +90,69 @@ create function app.planilla_dias(p_mes date, p_ingreso date, p_retiro date) ret
   from (select (p_mes + interval '1 month - 1 day')::date as fin) f
 $$;
 
+-- Días entre dos fechas con meses de 30 y años de 360, las dos incluidas: enero a diciembre son 360.
+create function app.dias_360(p_desde date, p_hasta date) returns int language sql immutable set search_path = '' as $$
+  select greatest(0, (extract(year from p_hasta)::int - extract(year from p_desde)::int) * 360 + (extract(month from p_hasta)::int - extract(month from p_desde)::int) * 30
+    + case when p_hasta = (date_trunc('month', p_hasta) + interval '1 month - 1 day')::date then 30 else extract(day from p_hasta)::int end - least(extract(day from p_desde)::int, 30) + 1)
+$$;
+
+-- El promedio de lo ganado en los tres últimos meses completos aprobados, de los seis anteriores a la fecha. Con menos de tres no hay promedio: lo escribe la contadora.
+create function app.planilla_promedio(p_org uuid, p_trabajador uuid, p_antes date) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('meses', coalesce(jsonb_agg(jsonb_build_object('mes', m.mes, 'haber', m.haber, 'otros', m.ganado - m.haber, 'ganado', m.ganado) order by m.mes), '[]'),
+                            'promedio', case when count(*) = 3 then round(sum(m.ganado) / 3, 2) end)
+  from (select p.mes, (l.resultado ->> 'haber')::numeric as haber, (l.resultado ->> 'ganado')::numeric as ganado
+        from app.planilla_linea l join app.planilla p on p.org_id = l.org_id and p.id = l.planilla_id
+        where l.org_id = p_org and l.trabajador_id = p_trabajador and p.clase = 'mensual' and p.estado = 'aprobada' and p.mes < p_antes and p.mes >= p_antes - interval '6 months'
+          and (l.resultado ->> 'dias')::int = 30
+        order by p.mes desc limit 3) m
+$$;
+
+-- El aguinaldo: promedio ÷ 360 × días del año. Entra quien sigue trabajando al terminar el año; el de quien se retira antes va en su finiquito.
+create function app.aguinaldo_calculo(p_org uuid, p_planilla uuid) returns table (trabajador_id uuid, persona_id uuid, resultado jsonb, error text, aviso text)
+language plpgsql stable set search_path = '' as $$
+declare
+  v_ini date;
+  v_fin date;
+  v_min numeric;
+  v_t record;
+  v_p jsonb;
+  v_prom numeric;
+  v_dias int;
+  v_imp numeric;
+begin
+  select date_trunc('year', p.mes)::date, (p.mes + interval '1 month - 1 day')::date into v_ini, v_fin from app.planilla p where p.org_id = p_org and p.id = p_planilla;
+  v_min := app.parametro_laboral_al(p_org, 'AGUINALDO_DIAS', v_fin);
+  for v_t in
+    select t.id, t.persona_id as persona, t.fecha_ingreso, p.nombre, p.documento, l.dias, l.promedio, l.promedio_motivo
+    from app.trabajador t join app.persona p on p.org_id = t.org_id and p.id = t.persona_id
+    left join app.planilla_linea l on l.org_id = t.org_id and l.planilla_id = p_planilla and l.trabajador_id = t.id
+    where t.org_id = p_org and t.fecha_ingreso <= v_fin and (t.fecha_retiro is null or t.fecha_retiro >= v_fin)
+    order by p.nombre, t.fecha_ingreso
+  loop
+    trabajador_id := v_t.id;
+    persona_id := v_t.persona;
+    error := null;
+    aviso := null;
+    v_p := app.planilla_promedio(p_org, v_t.id, date_trunc('month', v_fin)::date);
+    v_prom := coalesce(v_t.promedio, (v_p ->> 'promedio')::numeric);
+    v_dias := coalesce(v_t.dias, app.dias_360(greatest(v_ini, v_t.fecha_ingreso), v_fin));
+    v_imp := 0;
+    if v_min is null then
+      error := 'Falta el parámetro AGUINALDO_DIAS: cuántos días hay que haber trabajado para tener aguinaldo.';
+    elsif v_dias < v_min then
+      aviso := format('Trabajó %s días del año: el mínimo es %s y no le corresponde.', v_dias, trim_scale(v_min));
+    elsif v_prom is null then
+      error := 'No hay tres meses completos aprobados antes de diciembre: escribe el promedio y de dónde sale.';
+    else
+      v_imp := round(v_prom * v_dias / 360, 2);
+    end if;
+    resultado := jsonb_build_object('nombre', v_t.nombre, 'documento', v_t.documento, 'cargo', (app.trabajador_contrato_al(p_org, v_t.id, v_fin)).cargo, 'ingreso', v_t.fecha_ingreso, 'retiro', null,
+      'haber_basico', v_prom, 'dias', v_dias, 'haber', v_imp, 'conceptos', '[]'::jsonb, 'ganado', v_imp, 'descuentos', 0, 'liquido', v_imp,
+      'meses', case when v_t.promedio is null then v_p -> 'meses' end, 'promedio_motivo', v_t.promedio_motivo);
+    return next;
+  end loop;
+end $$;
+
 -- El cálculo de una planilla sin aprobar: una fila por quien trabajó algún día del mes.
 create function app.planilla_calculo(p_org uuid, p_planilla uuid) returns table (trabajador_id uuid, persona_id uuid, resultado jsonb, error text, aviso text)
 language plpgsql stable set search_path = '' as $$
@@ -106,7 +173,11 @@ declare
   v_items jsonb;
   v_clase text;
 begin
-  select p.mes into v_mes from app.planilla p where p.org_id = p_org and p.id = p_planilla;
+  select p.mes into v_mes from app.planilla p where p.org_id = p_org and p.id = p_planilla and p.clase = 'mensual';
+  if not found then
+    return query select * from app.aguinaldo_calculo(p_org, p_planilla);
+    return;
+  end if;
   v_fin := (v_mes + interval '1 month - 1 day')::date;
   v_smn := app.parametro_laboral_al(p_org, 'SMN', v_fin);
   for v_t in
@@ -177,15 +248,64 @@ begin
 end $$;
 
 -- Lo que falta configurar para aprobar: rubros usados sin cuenta. Un descuento que baja una deuda usa la cuenta de esa deuda.
-create function app.planilla_sin_cuenta(p_org uuid, p_lineas jsonb) returns text language sql stable set search_path = '' as $$
+create function app.planilla_sin_cuenta(p_org uuid, p_clase text, p_lineas jsonb) returns text language sql stable set search_path = '' as $$
   select string_agg(u.nombre, ', ' order by u.nombre) from (
-    select 'haber' as rubro, 'sueldos' as nombre
-    union select 'liquido', 'sueldos por pagar'
+    select case p_clase when 'mensual' then 'haber' else 'aguinaldo' end as rubro, case p_clase when 'mensual' then 'sueldos' else 'aguinaldos' end as nombre
+    union select case p_clase when 'mensual' then 'liquido' else 'beneficios' end, case p_clase when 'mensual' then 'sueldos por pagar' else 'beneficios por pagar' end
     union select 'c:' || (i ->> 'codigo'), i ->> 'nombre' from jsonb_array_elements(p_lineas) l, jsonb_array_elements(l -> 'resultado' -> 'conceptos') i where not i ? 'obligacion_id') u
   where not exists (select 1 from app.planilla_cuenta c where c.org_id = p_org and c.rubro = u.rubro)
 $$;
+
+-- Qué clase de cuenta lleva cada rubro fijo.
+create function app.planilla_rubro(p_rubro text) returns text language sql immutable set search_path = '' as $$
+  select case when p_rubro in ('liquido', 'beneficios') then 'liquido' when p_rubro = 'finiquito_descuentos' then 'descuento'
+              when p_rubro in ('haber', 'aguinaldo', 'indemnizacion', 'desahucio', 'vacacion', 'finiquito_otros') then 'haber' end
+$$;
+
+-- La línea del asiento que baja una deuda del trabajador. La deuda ya está bloqueada por quien llama.
+create function app.planilla_descuento(p_org uuid, p_persona uuid, p_obligacion uuid, p_importe numeric, p_fecha date, p_nombre text) returns jsonb language plpgsql set search_path = '' as $$
+declare
+  v_d app.obligacion;
+  v_r record;
+begin
+  select * into v_d from app.obligacion d where d.org_id = p_org and d.id = p_obligacion;
+  select * into v_r from app.obligacion_resumen(p_org, array[v_d.id]);
+  if v_d.persona_id <> p_persona or v_r.anulada or v_r.saldo < p_importe then
+    raise exception '%: la deuda % solo tiene Bs % por descontar.', p_nombre, v_d.codigo, case when v_r.anulada then 0 else v_r.saldo end using errcode = 'P0001';
+  end if;
+  if v_d.fecha > p_fecha then
+    raise exception '%: la deuda % es posterior al %, la fecha del asiento.', p_nombre, v_d.codigo, to_char(p_fecha, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
+  return jsonb_build_object('cuenta', v_d.cuenta_codigo, 'haber', p_importe, 'persona_id', p_persona, 'obligacion_id', v_d.id, 'glosa', v_d.codigo);
+end $$;
+
+-- Crea la deuda por pagar y devuelve su línea del asiento.
+create function app.planilla_deuda(p_org uuid, p_persona uuid, p_cuenta text, p_importe numeric, p_fecha date, p_que text) returns jsonb language plpgsql set search_path = '' as $$
+declare
+  v_id uuid;
+  v_cod text;
+begin
+  insert into app.obligacion (org_id, tipo, serie, numero, persona_id, cuenta_codigo, moneda, importe, fecha, descripcion)
+  values (p_org, 'pagar', app.obl_serie(p_org, 'pagar'), app.siguiente_numero('CXP'), p_persona, p_cuenta, 'BOB', p_importe, p_fecha, p_que)
+  returning id, codigo into v_id, v_cod;
+  insert into app.obligacion_cuota (org_id, obligacion_id, n, vencimiento, importe) values (p_org, v_id, 1, null, p_importe);
+  return jsonb_build_object('cuenta', p_cuenta, 'haber', p_importe, 'persona_id', p_persona, 'obligacion_id', v_id, 'glosa', v_cod);
+end $$;
+
+-- Antes de anular: ninguna de estas deudas por pagar tiene pagos.
+create function app.planilla_sin_pagos(p_org uuid, p_deudas uuid[]) returns void language plpgsql set search_path = '' as $$
+declare
+  v_txt text;
+begin
+  select string_agg(d.codigo, ', ' order by d.codigo) into v_txt
+  from app.obligacion d cross join lateral app.obligacion_saldo(p_org, d.id) s where d.org_id = p_org and d.id = any (p_deudas) and s.bs <> d.importe;
+  if v_txt is not null then
+    raise exception 'Ya hay pagos (%): anúlalos primero en Cuentas.', v_txt using errcode = 'P0001';
+  end if;
+end $$;
 revoke all on function app.planilla_candado(uuid), app.planilla_mes(date), app.planilla_dias(date, date, date), app.planilla_calculo(uuid, uuid),
-  app.planilla_sin_cuenta(uuid, jsonb) from public, anon, authenticated;
+  app.planilla_sin_cuenta(uuid, text, jsonb), app.dias_360(date, date), app.planilla_promedio(uuid, uuid, date), app.aguinaldo_calculo(uuid, uuid), app.planilla_rubro(text),
+  app.planilla_descuento(uuid, uuid, uuid, numeric, date, text), app.planilla_deuda(uuid, uuid, text, numeric, date, text), app.planilla_sin_pagos(uuid, uuid[]) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- configuración
 create function public.planilla_cuentas() returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -197,6 +317,9 @@ begin
     select jsonb_agg(jsonb_build_object('rubro', r.rubro, 'nombre', r.nombre, 'clase', r.clase, 'cuenta', c.cuenta_codigo, 'fondo', c.fondo) order by r.n, r.nombre)
     from (select 1 as n, 'haber' as rubro, 'Sueldos' as nombre, 'haber' as clase
           union all select 2, 'liquido', 'Sueldos por pagar', 'liquido'
+          union all select 4 + f.n, f.rubro, f.nombre, app.planilla_rubro(f.rubro)
+            from (values (1, 'aguinaldo', 'Aguinaldos'), (2, 'indemnizacion', 'Indemnizaciones'), (3, 'desahucio', 'Desahucios'), (4, 'vacacion', 'Vacaciones pagadas'),
+                         (5, 'finiquito_otros', 'Otros pagos del finiquito'), (6, 'finiquito_descuentos', 'Otros descuentos del finiquito'), (7, 'beneficios', 'Beneficios por pagar')) f (n, rubro, nombre)
           union all select 3, 'c:' || k.codigo, k.nombre, k.clase from app.planilla_concepto k where k.org_id = v_org and k.activo) r
     left join app.planilla_cuenta c on c.org_id = v_org and c.rubro = r.rubro),
     -- Los sueldos por pagar van en una cuenta de deudas por pagar; lo demás, en una de gasto, pasivo o ingreso que no lleve saldo por persona.
@@ -216,18 +339,17 @@ declare
 begin
   perform app.exigir_rol('ADM', 'CON');
   perform app.planilla_candado(v_org);
-  v_clase := case when p_rubro in ('haber', 'liquido') then p_rubro
-                  else (select k.clase from app.planilla_concepto k where k.org_id = v_org and 'c:' || k.codigo = p_rubro) end;
+  v_clase := coalesce(app.planilla_rubro(p_rubro), (select k.clase from app.planilla_concepto k where k.org_id = v_org and 'c:' || k.codigo = p_rubro));
   if v_clase is null then
     raise exception 'el concepto de la planilla no existe' using errcode = 'P0002';
   end if;
   if v_clase = 'liquido' then
     if p_fondo is not null then
-      raise exception 'los sueldos por pagar no llevan fondo' using errcode = 'P0001';
+      raise exception 'lo que queda por pagar no lleva fondo' using errcode = 'P0001';
     end if;
     if not exists (select 1 from app.cuenta_deuda d join app.cuenta k on k.org_id = v_org and k.plan_id = app.plan_vigente(v_org, app.hoy(v_org)) and k.codigo = d.cuenta_codigo
                    where d.org_id = v_org and d.tipo = 'pagar' and d.cuenta_codigo = p_cuenta and k.moneda = 'BOB' and k.activa and k.imputable) then
-      raise exception 'los sueldos por pagar van en una cuenta marcada como deuda por pagar, en bolivianos' using errcode = 'P0001';
+      raise exception 'lo que queda por pagar va en una cuenta marcada como deuda por pagar, en bolivianos' using errcode = 'P0001';
     end if;
   else
     perform app.obl_contrapartida(v_org, p_cuenta, p_fondo, app.hoy(v_org));
@@ -256,20 +378,23 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- borrador
-create function public.abrir_planilla(p_mes date) returns uuid language plpgsql security definer set search_path = '' as $$
+create function public.abrir_planilla(p_mes date, p_clase text default 'mensual') returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_org uuid := app.org_actual();
   v_id uuid;
 begin
   perform app.exigir_rol('ADM', 'CON');
   perform app.planilla_candado(v_org);
-  if p_mes is null or not isfinite(p_mes) or p_mes <> date_trunc('month', p_mes)::date or p_mes > app.hoy(v_org) then
+  if p_clase is null or p_clase not in ('mensual', 'aguinaldo') then
+    raise exception 'la planilla es mensual o de aguinaldo' using errcode = 'P0001';
+  end if;
+  if p_mes is null or not isfinite(p_mes) or p_clase = 'aguinaldo' and extract(month from p_mes) <> 12 or p_mes <> date_trunc('month', p_mes)::date or p_mes > app.hoy(v_org) then
     raise exception 'Elige un mes que ya empezó.' using errcode = 'P0001';
   end if;
   perform app.exigir_periodo_abierto(v_org, least((p_mes + interval '1 month - 1 day')::date, app.hoy(v_org)));
-  select p.id into v_id from app.planilla p where p.org_id = v_org and p.mes = p_mes and p.estado <> 'anulada';
+  select p.id into v_id from app.planilla p where p.org_id = v_org and p.clase = p_clase and p.mes = p_mes and p.estado <> 'anulada';
   if v_id is null then
-    insert into app.planilla (org_id, mes) values (v_org, p_mes) returning id into v_id;
+    insert into app.planilla (org_id, clase, mes) values (v_org, p_clase, p_mes) returning id into v_id;
   end if;
   return v_id;
 end $$;
@@ -294,6 +419,9 @@ begin
   end if;
   if v_p.estado <> 'borrador' then
     raise exception 'Esta planilla ya no se puede cambiar: está %.', v_p.estado using errcode = 'P0001', hint = 'recargar';
+  end if;
+  if v_p.clase <> 'mensual' then
+    raise exception 'el aguinaldo no lleva ingresos ni descuentos' using errcode = 'P0001';
   end if;
   select t.persona_id into v_persona from app.trabajador t
   where t.org_id = v_org and t.id = p_trabajador and t.fecha_ingreso <= (v_p.mes + interval '1 month - 1 day')::date and (t.fecha_retiro is null or t.fecha_retiro >= v_p.mes);
@@ -338,6 +466,33 @@ begin
   on conflict (planilla_id, trabajador_id) do update set dias = excluded.dias, novedades = excluded.novedades;
 end $$;
 
+-- En el aguinaldo se corrigen los días del año y el promedio; vacíos, los calcula el sistema.
+create function public.guardar_aguinaldo_linea(p_planilla uuid, p_trabajador uuid, p_dias int, p_promedio numeric, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_org uuid := app.org_actual();
+  v_motivo text;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  perform app.planilla_candado(v_org);
+  if not exists (select 1 from app.planilla p where p.org_id = v_org and p.id = p_planilla and p.clase = 'aguinaldo' and p.estado = 'borrador') then
+    raise exception 'Este aguinaldo ya no se puede cambiar.' using errcode = 'P0001', hint = 'recargar';
+  end if;
+  if not exists (select 1 from app.aguinaldo_calculo(v_org, p_planilla) k where k.trabajador_id = p_trabajador) then
+    raise exception 'el trabajador no está en este aguinaldo' using errcode = 'P0002';
+  end if;
+  if p_dias not between 0 and 360 then
+    raise exception 'los días del año van de 0 a 360' using errcode = 'P0001';
+  end if;
+  if p_promedio is not null and not (p_promedio > 0 and p_promedio <= 1000000 and p_promedio = round(p_promedio, 2)) then
+    raise exception 'el promedio debe ser mayor que cero, con hasta 2 decimales' using errcode = 'P0001';
+  end if;
+  v_motivo := app.obl_texto(to_jsonb(p_motivo), 'de dónde sale el promedio', 200, p_promedio is not null);
+  insert into app.planilla_linea (org_id, planilla_id, trabajador_id, dias, promedio, promedio_motivo)
+  values (v_org, p_planilla, p_trabajador, p_dias, p_promedio, case when p_promedio is not null then v_motivo end)
+  on conflict (planilla_id, trabajador_id) do update set dias = excluded.dias, promedio = excluded.promedio, promedio_motivo = excluded.promedio_motivo;
+end $$;
+
 -- ---------------------------------------------------------------- consulta
 create function public.planillas() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -345,7 +500,7 @@ declare
 begin
   perform app.exigir_rol('ADM', 'CON');
   return coalesce((
-    select jsonb_agg(jsonb_build_object('id', p.id, 'mes', p.mes, 'estado', p.estado, 'total', p.total, 'anulada_motivo', p.anulada_motivo,
+    select jsonb_agg(jsonb_build_object('id', p.id, 'clase', p.clase, 'mes', p.mes, 'estado', p.estado, 'total', p.total, 'anulada_motivo', p.anulada_motivo,
              'trabajadores', (select count(*) from app.planilla_linea l where l.org_id = v_org and l.planilla_id = p.id and l.resultado is not null),
              'por_pagar', case when p.estado = 'aprobada' then (select coalesce(sum(s.bs), 0) from app.planilla_linea l
                  cross join lateral app.obligacion_saldo(v_org, l.obligacion_id) s where l.org_id = v_org and l.planilla_id = p.id and l.obligacion_id is not null) end)
@@ -366,7 +521,7 @@ begin
   end if;
   if v_p.estado = 'borrador' then
     select coalesce(jsonb_agg(jsonb_build_object('trabajador_id', k.trabajador_id, 'resultado', k.resultado, 'error', k.error, 'aviso', k.aviso,
-             'dias', l.dias, 'novedades', coalesce(l.novedades, '[]'),
+             'dias', l.dias, 'promedio', l.promedio, 'promedio_motivo', l.promedio_motivo, 'novedades', coalesce(l.novedades, '[]'),
              'deudas', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'codigo', d.codigo, 'descripcion', d.descripcion, 'saldo', r.saldo) order by d.codigo), '[]')
                         from app.obligacion d cross join lateral app.obligacion_resumen(v_org, array[d.id]) r
                         where d.org_id = v_org and d.persona_id = k.persona_id and d.tipo = 'cobrar' and d.moneda = 'BOB' and r.saldo > 0 and not r.anulada
@@ -381,11 +536,11 @@ begin
     into v_lineas
     from app.planilla_linea l where l.org_id = v_org and l.planilla_id = p_id and l.resultado is not null;
   end if;
-  return jsonb_build_object('id', v_p.id, 'mes', v_p.mes, 'estado', v_p.estado, 'fecha', v_p.fecha, 'total', v_p.total, 'asiento_id', v_p.asiento_id,
+  return jsonb_build_object('id', v_p.id, 'clase', v_p.clase, 'mes', v_p.mes, 'estado', v_p.estado, 'fecha', v_p.fecha, 'total', v_p.total, 'asiento_id', v_p.asiento_id,
     'asiento_numero', (select a.numero from app.asiento a where a.org_id = v_org and a.id = v_p.asiento_id), 'anulada_motivo', v_p.anulada_motivo,
     'encabezado', (select o.boleta_encabezado from app.org o where o.id = v_org),
     'aprobada_por', (select u.email from auth.users u where u.id = v_p.aprobada_por), 'lineas', v_lineas,
-    'sin_cuenta', case when v_p.estado = 'borrador' then app.planilla_sin_cuenta(v_org, v_lineas) end,
+    'sin_cuenta', case when v_p.estado = 'borrador' then app.planilla_sin_cuenta(v_org, v_p.clase, v_lineas) end,
     'conceptos', (select coalesce(jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'clase', k.clase) order by k.clase desc, k.nombre), '[]')
                   from app.planilla_concepto k where k.org_id = v_org and k.activo and k.modo = 'fijo'));
 end $$;
@@ -404,10 +559,7 @@ declare
   v_liq text;
   v_l jsonb;
   v_i jsonb;
-  v_d app.obligacion;
-  v_r record;
-  v_id uuid;
-  v_cod text;
+  v_lin jsonb;
   v_debe jsonb;
   v_haber jsonb := '[]'::jsonb;
   v_movs jsonb := '[]'::jsonb;
@@ -432,50 +584,39 @@ begin
     raise exception '%', v_txt using errcode = 'P0001', hint = 'recargar';
   end if;
   if v_calc is null or not exists (select 1 from jsonb_array_elements(v_calc) x where (x -> 'resultado' ->> 'ganado')::numeric > 0) then
-    raise exception 'La planilla no tiene ningún sueldo.' using errcode = 'P0001';
+    raise exception 'La planilla no tiene nada que pagar.' using errcode = 'P0001';
   end if;
   if v_total is distinct from p_total then
     raise exception 'El cálculo cambió desde que abriste la página: recárgala y revisa los importes.' using errcode = 'P0001', hint = 'recargar';
   end if;
-  v_txt := app.planilla_sin_cuenta(v_org, v_calc);
+  v_txt := app.planilla_sin_cuenta(v_org, v_p.clase, v_calc);
   if v_txt is not null then
     raise exception 'Falta elegir la cuenta de: %. Se eligen en Configuración, Planillas.', v_txt using errcode = 'P0001';
   end if;
-  v_que := 'Sueldo de ' || app.planilla_mes(v_p.mes);
-  select c.cuenta_codigo into v_liq from app.planilla_cuenta c where c.org_id = v_org and c.rubro = 'liquido';
+  v_que := case v_p.clase when 'mensual' then 'Sueldo de ' || app.planilla_mes(v_p.mes) else 'Aguinaldo de ' || extract(year from v_p.mes) end;
+  select c.cuenta_codigo into v_liq from app.planilla_cuenta c where c.org_id = v_org and c.rubro = case v_p.clase when 'mensual' then 'liquido' else 'beneficios' end;
 
   -- Las deudas que se descuentan, en orden, antes de tomar números.
   perform 1 from app.obligacion d where d.org_id = v_org and d.id in (select (i ->> 'obligacion_id')::uuid from jsonb_array_elements(v_calc) x, jsonb_array_elements(x -> 'resultado' -> 'conceptos') i)
   order by d.id for update;
   for v_l in select value from jsonb_array_elements(v_calc) loop
     for v_i in select value from jsonb_array_elements(v_l -> 'resultado' -> 'conceptos') where value ? 'obligacion_id' loop
-      select * into v_d from app.obligacion d where d.org_id = v_org and d.id = (v_i ->> 'obligacion_id')::uuid;
-      select * into v_r from app.obligacion_resumen(v_org, array[v_d.id]);
-      if v_d.persona_id <> (v_l ->> 'persona_id')::uuid or v_r.anulada or v_r.saldo < (v_i ->> 'importe')::numeric then
-        raise exception '%: la deuda % solo tiene Bs % por descontar.', v_l -> 'resultado' ->> 'nombre', v_d.codigo, case when v_r.anulada then 0 else v_r.saldo end using errcode = 'P0001';
-      end if;
-      if v_d.fecha > v_fecha then
-        raise exception '%: la deuda % es posterior al %, la fecha de la planilla.', v_l -> 'resultado' ->> 'nombre', v_d.codigo, to_char(v_fecha, 'DD/MM/YYYY') using errcode = 'P0001';
-      end if;
-      v_haber := v_haber || jsonb_build_array(jsonb_build_object('cuenta', v_d.cuenta_codigo, 'haber', v_i -> 'importe', 'persona_id', v_d.persona_id, 'obligacion_id', v_d.id, 'glosa', v_d.codigo));
-      v_movs := v_movs || jsonb_build_array(jsonb_build_object('id', v_d.id, 'clase', 'aplicacion', 'importe', v_i -> 'importe'));
+      v_haber := v_haber || jsonb_build_array(app.planilla_descuento(v_org, (v_l ->> 'persona_id')::uuid, (v_i ->> 'obligacion_id')::uuid, (v_i ->> 'importe')::numeric, v_fecha, v_l -> 'resultado' ->> 'nombre'));
+      v_movs := v_movs || jsonb_build_array(jsonb_build_object('id', v_i -> 'obligacion_id', 'clase', 'aplicacion', 'importe', v_i -> 'importe'));
     end loop;
     insert into app.planilla_linea (org_id, planilla_id, trabajador_id, resultado) values (v_org, p_id, (v_l ->> 'trabajador_id')::uuid, v_l -> 'resultado')
     on conflict (planilla_id, trabajador_id) do update set resultado = excluded.resultado;
     if (v_l -> 'resultado' ->> 'liquido')::numeric > 0 then
-      insert into app.obligacion (org_id, tipo, serie, numero, persona_id, cuenta_codigo, moneda, importe, fecha, descripcion)
-      values (v_org, 'pagar', app.obl_serie(v_org, 'pagar'), app.siguiente_numero('CXP'), (v_l ->> 'persona_id')::uuid, v_liq, 'BOB', (v_l -> 'resultado' ->> 'liquido')::numeric, v_fecha, v_que)
-      returning id, codigo into v_id, v_cod;
-      insert into app.obligacion_cuota (org_id, obligacion_id, n, vencimiento, importe) values (v_org, v_id, 1, null, (v_l -> 'resultado' ->> 'liquido')::numeric);
-      update app.planilla_linea l set obligacion_id = v_id where l.org_id = v_org and l.planilla_id = p_id and l.trabajador_id = (v_l ->> 'trabajador_id')::uuid;
-      v_haber := v_haber || jsonb_build_array(jsonb_build_object('cuenta', v_liq, 'haber', v_l -> 'resultado' -> 'liquido', 'persona_id', v_l -> 'persona_id', 'obligacion_id', v_id, 'glosa', v_cod));
-      v_movs := v_movs || jsonb_build_array(jsonb_build_object('id', v_id, 'clase', 'origen', 'importe', v_l -> 'resultado' -> 'liquido'));
+      v_lin := app.planilla_deuda(v_org, (v_l ->> 'persona_id')::uuid, v_liq, (v_l -> 'resultado' ->> 'liquido')::numeric, v_fecha, v_que);
+      update app.planilla_linea l set obligacion_id = (v_lin ->> 'obligacion_id')::uuid where l.org_id = v_org and l.planilla_id = p_id and l.trabajador_id = (v_l ->> 'trabajador_id')::uuid;
+      v_haber := v_haber || jsonb_build_array(v_lin);
+      v_movs := v_movs || jsonb_build_array(jsonb_build_object('id', v_lin -> 'obligacion_id', 'clase', 'origen', 'importe', v_l -> 'resultado' -> 'liquido'));
     end if;
   end loop;
 
   -- Lo ganado al Debe y lo retenido al Haber, sumado por cuenta y fondo: el libro no detalla cuánto gana cada quien.
   with t as (
-    select 'debe' as lado, 'haber' as rubro, (x -> 'resultado' ->> 'haber')::numeric as importe from jsonb_array_elements(v_calc) x
+    select 'debe' as lado, case v_p.clase when 'mensual' then 'haber' else 'aguinaldo' end as rubro, (x -> 'resultado' ->> 'haber')::numeric as importe from jsonb_array_elements(v_calc) x
     union all
     select case i ->> 'clase' when 'ingreso' then 'debe' else 'haber' end, 'c:' || (i ->> 'codigo'), (i ->> 'importe')::numeric
     from jsonb_array_elements(v_calc) x, jsonb_array_elements(x -> 'resultado' -> 'conceptos') i where not i ? 'obligacion_id'),
@@ -483,7 +624,7 @@ begin
   select coalesce(jsonb_agg(app.obl_contrapartida(v_org, s.cuenta_codigo, s.fondo, v_fecha) || jsonb_build_object(s.lado, s.importe) order by s.cuenta_codigo) filter (where s.lado = 'debe'), '[]'),
          v_haber || coalesce(jsonb_agg(app.obl_contrapartida(v_org, s.cuenta_codigo, s.fondo, v_fecha) || jsonb_build_object(s.lado, s.importe) order by s.cuenta_codigo) filter (where s.lado = 'haber'), '[]')
   into v_debe, v_haber from s;
-  v_asi := app.crear_asiento(v_fecha, 'ajuste', 'Planilla de sueldos de ' || app.planilla_mes(v_p.mes), v_debe || v_haber);
+  v_asi := app.crear_asiento(v_fecha, 'ajuste', case v_p.clase when 'mensual' then 'Planilla de sueldos de ' || app.planilla_mes(v_p.mes) else 'Planilla de aguinaldos de ' || extract(year from v_p.mes) end, v_debe || v_haber);
   insert into app.obligacion_movimiento (org_id, obligacion_id, clase, asiento_id, importe, clave, huella)
   select v_org, (m ->> 'id')::uuid, m ->> 'clase', v_asi, (m ->> 'importe')::numeric, 'planilla:' || p_id || ':' || (m ->> 'id'), md5(m::text) from jsonb_array_elements(v_movs) m;
   update app.planilla p set estado = 'aprobada', fecha = v_fecha, total = v_total, asiento_id = v_asi, aprobada_por = auth.uid() where p.org_id = v_org and p.id = p_id;
@@ -496,7 +637,6 @@ declare
   v_org uuid := app.org_actual();
   v_motivo text;
   v_p app.planilla;
-  v_txt text;
   v_rev uuid;
 begin
   perform app.exigir_rol('ADM', 'CON');
@@ -513,21 +653,16 @@ begin
     perform app.exigir_periodo_abierto(v_org, v_p.fecha);
     perform 1 from app.obligacion d where d.org_id = v_org and d.id in (select m.obligacion_id from app.obligacion_movimiento m where m.org_id = v_org and m.asiento_id = v_p.asiento_id)
     order by d.id for update;
-    select string_agg(d.codigo, ', ' order by d.codigo) into v_txt
-    from app.planilla_linea l join app.obligacion d on d.org_id = v_org and d.id = l.obligacion_id cross join lateral app.obligacion_saldo(v_org, d.id) s
-    where l.org_id = v_org and l.planilla_id = p_id and s.bs <> d.importe;
-    if v_txt is not null then
-      raise exception 'Ya hay pagos de esta planilla (%): anúlalos primero en Cuentas.', v_txt using errcode = 'P0001';
-    end if;
+    perform app.planilla_sin_pagos(v_org, array(select l.obligacion_id from app.planilla_linea l where l.org_id = v_org and l.planilla_id = p_id and l.obligacion_id is not null));
     v_rev := app.revertir_asiento(v_p.asiento_id, v_p.fecha, 'Anulación: ' || v_motivo);
   end if;
   perform app.fijar_contexto_auditoria(v_motivo);
   update app.planilla p set estado = 'anulada', anulada_motivo = v_motivo, anulacion_id = v_rev where p.org_id = v_org and p.id = p_id;
 end $$;
 
-revoke all on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text[]), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
+revoke all on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text[]), public.abrir_planilla(date, text), public.guardar_planilla_linea(uuid, uuid, int, jsonb), public.guardar_aguinaldo_linea(uuid, uuid, int, numeric, text),
   public.planillas(), public.planilla_ver(uuid), public.aprobar_planilla(uuid, numeric), public.anular_planilla(uuid, text) from public, anon;
-grant execute on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text[]), public.abrir_planilla(date), public.guardar_planilla_linea(uuid, uuid, int, jsonb),
+grant execute on function public.planilla_cuentas(), public.guardar_planilla_cuenta(text, text, text), public.guardar_boleta_encabezado(text[]), public.abrir_planilla(date, text), public.guardar_planilla_linea(uuid, uuid, int, jsonb), public.guardar_aguinaldo_linea(uuid, uuid, int, numeric, text),
   public.planillas(), public.planilla_ver(uuid), public.aprobar_planilla(uuid, numeric), public.anular_planilla(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------- lo que ya existía

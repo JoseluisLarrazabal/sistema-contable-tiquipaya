@@ -7,11 +7,12 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { imprimirComo } from "@/lib/imprimir";
 import { montoEnLetras } from "@/lib/letras";
-import { mesTexto, type ResultadoLinea } from "@/lib/planilla";
+import { periodoPlanilla, TEXTOS, type ClasePlanilla, type ResultadoLinea } from "@/lib/planilla";
 import { dinero } from "@/lib/reportes";
 
 type Boleta = { id: string; r: ResultadoLinea };
-type Cabecera = { org: string; encabezado: string | null; mes: string };
+type Cabecera = { org: string; encabezado: string | null; clase: ClasePlanilla; mes: string };
+const TITULO: Record<ClasePlanilla, string> = { mensual: "Boleta de pago", aguinaldo: "Boleta de pago de aguinaldo" };
 
 // Imprime en el papel elegido para este puesto: rollo de 80 mm o media hoja carta por persona.
 export function ImprimirBoletas({ boletas, texto, de, ...c }: { boletas: Boleta[]; texto: string; de?: string } & Cabecera) {
@@ -35,22 +36,22 @@ export function ImprimirBoletas({ boletas, texto, de, ...c }: { boletas: Boleta[
   );
 }
 
-const datos = (r: ResultadoLinea): [string, string][] => [["Nombre", r.nombre], ["C.I.", r.documento ?? "—"], ["Cargo", r.cargo ?? "—"], ["Ingreso", formatearFecha(r.ingreso)], ["Días", String(r.dias)]];
+const datos = (r: ResultadoLinea, clase: ClasePlanilla): [string, string][] => [["Nombre", r.nombre], ["C.I.", r.documento ?? "—"], ["Cargo", r.cargo ?? "—"], ["Ingreso", formatearFecha(r.ingreso)], ["Días", String(r.dias)], ...(clase === "aguinaldo" ? [["Promedio", dinero(r.haber_basico ?? 0)] as [string, string]] : [])];
 const letras = (n: number) => { try { return montoEnLetras(n); } catch { return ""; } };
 const items = (r: ResultadoLinea, clase: "ingreso" | "descuento") => r.conceptos.filter((c) => c.clase === clase).map((c) => ({ nombre: `${c.nombre}${c.porcentaje ? ` (${String(c.porcentaje).replace(".", ",")} %)` : ""}`, importe: c.importe }));
 
-function EnRollo({ r, org, encabezado, mes }: { r: ResultadoLinea } & Cabecera) {
+function EnRollo({ r, org, encabezado, clase, mes }: { r: ResultadoLinea } & Cabecera) {
   const linea = (nombre: string, importe: number, clave: string) => <li key={clave}><span className="tk-monto"><span>{nombre}</span><span>{dinero(importe)}</span></span></li>;
   return (
     <>
       <p className="tk-centro"><b>{org}</b></p>
       {encabezado && <p className="tk-centro bol-enc">{encabezado}</p>}
-      <h1>Boleta de pago</h1>
-      <p className="tk-num">{mesTexto(mes)}</p>
+      <h1>{TITULO[clase]}</h1>
+      <p className="tk-num">{periodoPlanilla({ clase, mes })}</p>
       <p className="tk-centro">Expresado en bolivianos</p>
-      <dl>{datos(r).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <dl>{datos(r, clase).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <ul>
-        {linea("Sueldo", r.haber, "haber")}
+        {linea(TEXTOS[clase].rubro, r.haber, "haber")}
         {items(r, "ingreso").map((c, i) => linea(c.nombre, c.importe, `i${i}`))}
         <li><b className="tk-monto"><span>Total ganado</span><span>{dinero(r.ganado)}</span></b></li>
         {items(r, "descuento").map((c, i) => linea(c.nombre, c.importe, `d${i}`))}
@@ -64,7 +65,7 @@ function EnRollo({ r, org, encabezado, mes }: { r: ResultadoLinea } & Cabecera) 
   );
 }
 
-function EnCarta({ r, org, encabezado, mes }: { r: ResultadoLinea } & Cabecera) {
+function EnCarta({ r, org, encabezado, clase, mes }: { r: ResultadoLinea } & Cabecera) {
   const tabla = (titulo: string, filas: { nombre: string; importe: number }[], pie: string, total: number) => (
     <table>
       <caption>{titulo}</caption>
@@ -75,12 +76,12 @@ function EnCarta({ r, org, encabezado, mes }: { r: ResultadoLinea } & Cabecera) 
   return (
     <article className="arq-doc bol-doc">
       <header className="arq-cab">
-        <div><h1>Boleta de pago</h1><p><b>{org}</b></p>{encabezado && <p className="bol-enc">{encabezado}</p>}</div>
-        <div className="arq-meta"><b>{mesTexto(mes)}</b><br />Expresado en bolivianos</div>
+        <div><h1>{TITULO[clase]}</h1><p><b>{org}</b></p>{encabezado && <p className="bol-enc">{encabezado}</p>}</div>
+        <div className="arq-meta"><b>{periodoPlanilla({ clase, mes })}</b><br />Expresado en bolivianos</div>
       </header>
-      <dl className="bol-datos">{datos(r).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <dl className="bol-datos">{datos(r, clase).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <div className="arq-cuerpo bol-cuerpo">
-        {tabla("Ingresos", [{ nombre: "Sueldo", importe: r.haber }, ...items(r, "ingreso")], "Total ganado", r.ganado)}
+        {tabla("Ingresos", [{ nombre: TEXTOS[clase].rubro, importe: r.haber }, ...items(r, "ingreso")], "Total ganado", r.ganado)}
         {tabla("Descuentos", items(r, "descuento"), "Total descuentos", r.descuentos)}
       </div>
       <dl className="arq-res"><dt className="fuerte">Líquido pagable</dt><dd className="fuerte">Bs {dinero(r.liquido)}</dd></dl>
