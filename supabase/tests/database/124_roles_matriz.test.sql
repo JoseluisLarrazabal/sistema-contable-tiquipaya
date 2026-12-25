@@ -24,6 +24,8 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'activo_categorias activo_historial activos_fijos ajuste_cambio_configuracion ajustes_cambio depreciaciones inventario_movimientos materiales reporte_activos'),
   ('consulta', 'ADM CON', 'activos_configuracion ajuste_cambio_previo depreciacion_previa'),
   ('consulta', 'ADM CON', 'cambio_plan'),
+  ('consulta', 'ADM CON', 'planilla_cuentas planilla_ver planillas'),
+  ('cambio', 'ADM CON', 'abrir_planilla anular_planilla aprobar_planilla guardar_planilla_cuenta guardar_planilla_linea'),
   ('cambio', 'ADM CON', 'guardar_equivalencias_plan traspasar_saldos_plan'),
   ('cambio', 'ADM CON', 'anular_ajuste_cambio anular_baja_activo anular_depreciacion guardar_cuentas_activos guardar_cuentas_cambio registrar_ajuste_cambio registrar_depreciacion'),
   ('consulta', 'ADM CON AUX', 'articulos_en_venta inventario_consultar ventas_de_hoy'),

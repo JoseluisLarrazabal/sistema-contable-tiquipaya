@@ -131,7 +131,7 @@ select matches(pg_temp.err('select public.deudas_hojas_propuestas(2027)'), '^P00
 -- VAL-09: las semanas sin comprar no crean una deuda. Nace solo cuando Contabilidad la reconoce; si una función nueva crea deudas, tiene que entrar aquí a propósito.
 select is((select count(*)::int from app.obligacion), 0, 'VAL-09: con hojas faltantes y la lista consultada, no hay ninguna deuda');
 select is((select string_agg(p.proname, ' ' order by p.proname) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'public'::regnamespace) and p.prosrc ~* 'insert\s+into\s+app\.obligacion\s*\('),
-  'comprar_articulos crear_obligacion_efectivo crear_obligacion_sin_efectivo reclasificar_obligacion reconocer_deuda_hojas registrar_apertura', 'VAL-09: solo estas funciones crean deudas, y todas las inicia una persona');
+  'aprobar_planilla comprar_articulos crear_obligacion_efectivo crear_obligacion_sin_efectivo reclasificar_obligacion reconocer_deuda_hojas registrar_apertura', 'VAL-09: solo estas funciones crean deudas, y todas las inicia una persona');
 select pg_temp.como('e');
 select lives_ok('select public.deudas_hojas_propuestas(2026)', 'VEN consulta la lista');
 select matches(pg_temp.err($$select pg_temp.reconocer('x', 'v1', 1760)$$), '^42501', 'VEN no reconoce');
