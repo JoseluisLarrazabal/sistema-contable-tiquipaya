@@ -1,5 +1,5 @@
 begin;
-select plan(46);
+select plan(67);
 
 -- FX-02 y FX-03 (docs/plan-ajuste-cambio.md): ajuste por tipo de cambio y dólares entre cajas propias. El «hoy» lo mueve cada paso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
@@ -163,6 +163,70 @@ select is(pg_temp.flujo(), 'true 6960.00 0 -460.00', 'la anulación y el nuevo a
 select is((select string_agg(concat_ws(' ', tc, ganancia, perdida, anulada_motivo), ' | ' order by anulada_motivo nulls last) from public.ajustes_cambio()), '10.000000 3040.00 0 error de tasa | 6.500000 0 460.00', 'el historial conserva los dos');
 rollback to ejemplo;
 
+-- ============================================================ lo que pasa entre la fecha del ajuste y el día en que se registra
+savepoint entremedio;
+select pg_temp.como('CON');
+select pg_temp.dolares(1000);
+insert into ids values ('d1', (public.crear_obligacion_sin_efectivo('d1', jsonb_build_object('tipo', 'cobrar', 'cuenta', '16', 'moneda', 'USD', 'importe', 50,
+  'persona_id', pg_temp.id('ana'), 'descripcion', 'venta al crédito', 'contrapartida', jsonb_build_object('cuenta', '31'))) ->> 'obligacion_id')::uuid);
+select pg_temp.flush();
+select public.guardar_cuentas_cambio('42', '53', 'F1');
+select pg_temp.dia('2027-08-02');
+select public.guardar_tipo_cambio(d, 10, 'BCB', 'comunicado de prueba', null, true) from unnest(array['2027-06-30', '2027-07-31', '2027-08-02']::date[]) d;
+select public.registrar_traspaso('t1', '{"origen":"IUS","destino":"CUS","importe":1000,"glosa":"a custodia"}', false);
+select public.cobrar_pagar_obligacion('c1', jsonb_build_object('obligacion_id', pg_temp.id('d1'), 'caja', 'IUS', 'importe', 40));
+select pg_temp.flush();
+select matches(pg_temp.ajustar('2027-06-30'), '^P0001: Se cobró, pagó o cambió de cuenta después del 30/06/2027', 'un cobro parcial posterior también se avisa');
+select public.anular_recibos(array[(select m.operacion_id from app.obligacion_movimiento m where m.clase = 'aplicacion')], 'mal cobrado');
+savepoint viva;
+select is(pg_temp.err(format('select public.anular_asiento_obligacion(%L, %L)', (select m.asiento_id from app.obligacion_movimiento m where m.clase = 'origen'), 'no era deuda')), 'ok', 'la deuda se anula después de la fecha');
+select is(pg_temp.ajustar('2027-06-30'), 'ok', 'y ya no frena el ajuste');
+rollback to viva;
+select is(pg_temp.ajustar('2027-06-30'), 'ok', 'ajuste al 30/06 con el pase a custodia ya hecho');
+select matches(pg_temp.err(format('select public.anular_asiento_obligacion(%L, %L)', (select m.asiento_id from app.obligacion_movimiento m where m.clase = 'origen'), 'no era deuda')),
+  '^P0001: La deuda .* tiene un ajuste por tipo de cambio al 30/06/2027', 'para anular una deuda ya ajustada, primero el ajuste');
+select is(concat_ws(' y ', pg_temp.s('13'), pg_temp.s('18')), '3040.00 / 0.00 y 6960.00 / 1000.00', 'el ajuste quedó en la caja de donde salieron');
+select is((select concat_ws(' ', j ->> 'ganancia', j ->> 'perdida', jsonb_array_length(j -> 'lineas')) from public.ajuste_cambio_previo('2027-07-31') j), '0 0 0', 'antes del pase no hay nada más que ajustar');
+savepoint medio;
+select public.registrar_traspaso('t2', '{"origen":"CUS","destino":"IUS","importe":10,"glosa":"devuelve"}', false);
+select public.registrar_traspaso('t3', '{"origen":"IUS","destino":"CUS","importe":10,"glosa":"a custodia"}', false);
+select pg_temp.flush();
+select is((select sum(l.debe) from app.asiento a join app.asiento_linea l on l.asiento_id = a.id where a.glosa like '%a custodia%' and l.importe_me = 10), 100.00, 'una media absurda no se usa: vale la tasa del día');
+rollback to medio;
+select pg_temp.dia('2027-09-01');
+select public.guardar_tipo_cambio('2027-08-31', 10, 'BCB', 'comunicado de prueba', null, true);
+select is((select concat_ws(' ', j ->> 'ganancia', j ->> 'perdida', jsonb_array_length(j -> 'lineas')) from public.ajuste_cambio_previo('2027-08-31') j), '0.00 0.00 2', 'dos cajas propias que se compensan');
+select is(pg_temp.ajustar('2027-08-31'), 'ok', 'se registra sin ganancia ni pérdida');
+select is(concat_ws(' y ', pg_temp.s('13'), pg_temp.s('18'), pg_temp.s('42')), '0.00 / 0.00 y 10000.00 / 1000.00 y -3192.00 / 0', 'cada caja queda a la tasa; la ganancia, una sola vez');
+select is(pg_temp.anular(), 'ok', 'se anula el último');
+select public.guardar_tipo_cambio('2027-09-01', 10, 'BCB', 'comunicado de prueba', null, true);
+select public.cobrar_pagar_obligacion('c2', jsonb_build_object('obligacion_id', pg_temp.id('d1'), 'caja', 'IUS', 'importe', 50));
+select matches(pg_temp.anular(), '^P0001: Después de este ajuste se cobró o se pagó: .* Anula primero ese movimiento', 'con la deuda ya cobrada al valor ajustado, primero el cobro');
+rollback to entremedio;
+
+-- ============================================================ cambio de plan entre la fecha del ajuste y el día en que se registra
+savepoint plan_nuevo;
+select pg_temp.como('CON');
+select pg_temp.dolares(1000);
+select pg_temp.flush();
+select public.guardar_cuentas_cambio('42', '53', 'F1');
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'v1', 'Plan 1', '2027-07-01', 'a0000000-0000-0000-0000-00000000000a');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, m.codigo, m.nombre, m.nat::app.naturaleza_cuenta, m.clase::app.clase_cuenta, length(m.codigo) > 1, m.aux, m.moneda
+from app.plan_cuentas p cross join modelo m where p.codigo = 'v1' order by length(m.codigo), m.codigo;
+select pg_temp.dia('2027-08-02');
+select public.guardar_tipo_cambio(d, 10, 'BCB', 'comunicado de prueba', null, true) from unnest(array['2027-06-30', '2027-07-31', '2027-08-02']::date[]) d;
+create function pg_temp.pasar() returns text language sql as $$ select pg_temp.err(format('select public.traspasar_saldos_plan(%L)', (select id from app.plan_cuentas where codigo = 'v1'))) $$;
+select is(public.ajuste_cambio_previo('2027-07-31') ->> 'plan_viejo', 'true', 'con los saldos en el plan anterior, el cálculo lo dice');
+select matches(pg_temp.ajustar('2027-07-31'), '^P0001: Hay saldos en dólares en las cuentas del plan anterior', 'y no se registra');
+select is(pg_temp.pasar(), 'ok', 'pasan los saldos');
+select is(pg_temp.ajustar('2027-06-30'), 'ok', 'el ajuste anterior al cambio va a las cuentas de ese plan');
+select matches(pg_temp.ajustar('2027-07-31'), '^P0001: Hay saldos en dólares en las cuentas del plan anterior', 'y sus bolivianos también tienen que pasar');
+select is(pg_temp.pasar(), 'ok', 'pasan');
+select is((select concat_ws(' ', j ->> 'plan_viejo', j ->> 'ganancia', j ->> 'perdida', jsonb_array_length(j -> 'lineas')) from public.ajuste_cambio_previo('2027-07-31') j), 'false 0 0 0', 'la ganancia no se registra dos veces');
+rollback to plan_nuevo;
+
 -- ============================================================ caja, deudas y ahorro a la vez, por socio
 select pg_temp.como('CON');
 select pg_temp.dolares(100);
@@ -181,12 +245,14 @@ savepoint pagada;
 select public.cobrar_pagar_obligacion('c1', jsonb_build_object('obligacion_id', pg_temp.id('d1'), 'caja', 'IUS', 'importe', 50));
 select pg_temp.flush();
 select is(pg_temp.s('42'), '-50.00 / 0', 'cobrar a otra tasa ya registra la ganancia realizada');
-select matches(pg_temp.ajustar('2027-06-30'), '^P0001: Se terminó de pagar después del 30/06/2027', 'una deuda pagada después del corte no se ajusta: explica qué hacer');
+select matches(pg_temp.ajustar('2027-06-30'), '^P0001: Se cobró, pagó o cambió de cuenta después del 30/06/2027', 'una deuda pagada después del corte no se ajusta: explica qué hacer');
 rollback to pagada;
 select is(pg_temp.ajustar('2027-06-30'), 'ok', 'se registran juntos');
 select is(concat_ws(' y ', pg_temp.s('10'), pg_temp.s('23')), '199.00 / 25.00 y -199.00 / -25.00', 'el ahorro en caja y lo que se debe a los socios siguen iguales');
 select is(pg_temp.sin_coincidir(), 0, 'la conciliación coincide');
 select is(pg_temp.flujo(), 'true 696.00 174.00 125.00', 'en el flujo, solo lo que cambió el efectivo');
+select is((select concat_ws(' ', j #>> '{total,ingresos}', j #>> '{total,egresos}', j #>> '{total,otros}', j #>> '{total,diferencia}', j ->> 'devengadas', j ->> 'traspasos')
+           from public.informe_bases('2027-06-02', '2027-06-30') j), '125.00 0 0 0.00 [] []', 'en el informe a las bases, solo lo que cambió el efectivo');
 select is((select count(*)::int from app.ajuste_cierre), 0, 'a mitad de año no es ajuste de cierre');
 select is(pg_temp.err(format('select public.cobrar_pagar_obligacion(%L, %L)', 'c1', jsonb_build_object('obligacion_id', pg_temp.id('d1'), 'caja', 'IUS', 'importe', 50))), 'ok', 'la deuda se cobra después del ajuste');
 select is(pg_temp.s('16'), '0.00 / 0.00', 'y queda en cero en las dos monedas');

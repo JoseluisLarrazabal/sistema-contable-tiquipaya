@@ -43,10 +43,33 @@ language sql stable set search_path = '' as $$
     from app.cuenta c join app.asiento_linea l on l.org_id = c.org_id and l.cuenta_id = c.id
     join app.asiento a on a.org_id = l.org_id and a.id = l.asiento_id and a.fecha <= p_fecha
     where c.org_id = p_org and c.plan_id = app.plan_vigente(p_org, p_fecha) and c.moneda = 'USD' and c.clase in ('activo', 'pasivo')
+      -- Una deuda anulada después de esa fecha no se ajusta: su anulación ya la sacó por el importe original.
+      and (l.obligacion_id is null or l.obligacion_id not in (
+        select m.obligacion_id from app.obligacion_movimiento m where m.org_id = p_org and m.clase = 'origen'
+          and (exists (select 1 from app.operacion r where r.org_id = p_org and r.revierte_a = m.operacion_id) or exists (select 1 from app.asiento r where r.org_id = p_org and r.revierte_a = m.asiento_id))))
     group by c.codigo, c.nombre, l.persona_id, l.centro_costo_id, l.obligacion_id) x
   where round(x.me * p_tc, 2) <> x.bs
 $$;
-revoke all on function app.cambio_candado(uuid), app.cambio_calculo(uuid, date, numeric) from public, anon, authenticated;
+
+-- Ganancia y pérdida. Las cajas y bancos propios se compensan entre sí: los dólares que pasaron de uno a otro entre medio no son resultado.
+create function app.cambio_totales(p_org uuid, p_fecha date, p_tc numeric) returns table (ganancia numeric, perdida numeric)
+language sql stable set search_path = '' as $$
+  with k as materialized (
+    select c.diferencia, exists (select 1 from app.caja j where j.org_id = p_org and j.cuenta_codigo = c.codigo) as caja from app.cambio_calculo(p_org, p_fecha, p_tc) c)
+  select coalesce(sum(greatest(x.d, 0)), 0), coalesce(sum(greatest(-x.d, 0)), 0)
+  from (select sum(k.diferencia) as d from k where k.caja union all select k.diferencia from k where not k.caja) x
+$$;
+
+-- ¿Quedan dólares en las cuentas de un plan anterior al de esa fecha? Entonces el cálculo saldría corto: primero se pasan los saldos.
+create function app.cambio_plan_viejo(p_org uuid, p_fecha date) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from app.plan_saldos_viejos(p_org, app.plan_vigente(p_org, p_fecha), p_fecha) v where v.moneda = 'USD')
+    or exists (select 1 from app.plan_cuentas n join app.plan_cuentas p on p.org_id = p_org and p.vigente_desde < n.vigente_desde
+               join app.cuenta c on c.org_id = p_org and c.plan_id = p.id and c.moneda = 'USD'
+               join app.asiento_linea l on l.org_id = p_org and l.cuenta_id = c.id join app.asiento a on a.org_id = p_org and a.id = l.asiento_id and a.fecha <= p_fecha
+               where n.org_id = p_org and n.id = app.plan_vigente(p_org, p_fecha) group by c.id
+               having sum(l.debe - l.haber) <> 0 or sum(case when l.debe > 0 then l.importe_me else -l.importe_me end) <> 0)
+$$;
+revoke all on function app.cambio_candado(uuid), app.cambio_calculo(uuid, date, numeric), app.cambio_totales(uuid, date, numeric), app.cambio_plan_viejo(uuid, date) from public, anon, authenticated;
 
 create function public.guardar_cuentas_cambio(p_ganancia text, p_perdida text, p_fondo text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -85,9 +108,10 @@ begin
   perform app.exigir_rol('ADM', 'CON');
   select t.valor into v_tc from app.tipo_cambio t where t.org_id = v_org and t.fecha = p_fecha;
   if v_tc is null then
-    return jsonb_build_object('tc', null, 'ganancia', 0, 'perdida', 0, 'lineas', '[]'::jsonb);
+    return jsonb_build_object('tc', null, 'plan_viejo', false, 'ganancia', 0, 'perdida', 0, 'lineas', '[]'::jsonb);
   end if;
-  return (select jsonb_build_object('tc', v_tc, 'ganancia', coalesce(sum(k.diferencia) filter (where k.diferencia > 0), 0), 'perdida', coalesce(-sum(k.diferencia) filter (where k.diferencia < 0), 0),
+  return (select jsonb_build_object('tc', v_tc, 'plan_viejo', app.cambio_plan_viejo(v_org, p_fecha),
+      'ganancia', (select t.ganancia from app.cambio_totales(v_org, p_fecha, v_tc) t), 'perdida', (select t.perdida from app.cambio_totales(v_org, p_fecha, v_tc) t),
       'lineas', coalesce(jsonb_agg(jsonb_build_object('codigo', k.codigo, 'nombre', k.nombre, 'persona', p.nombre, 'deuda', d.codigo, 'me', k.me, 'bs', k.bs, 'diferencia', k.diferencia)
                                    order by k.codigo collate "C", p.nombre, d.codigo), '[]'))
     from app.cambio_calculo(v_org, p_fecha, v_tc) k
@@ -122,20 +146,23 @@ begin
     raise exception 'Ya hay un ajuste al %: anúlalo primero.', v_txt using errcode = 'P0001';
   end if;
   v_tc := app.tc_del_dia(v_org, p_fecha);
-  -- Una deuda pagada del todo después de esa fecha ya no admite el ajuste: quedaría en bolivianos sin dólares.
+  if app.cambio_plan_viejo(v_org, p_fecha) then
+    raise exception 'Hay saldos en dólares en las cuentas del plan anterior al %. Pásalos primero en Configuración, Plan de cuentas; si se pasaron después de esa fecha, ajusta el mes siguiente.', to_char(p_fecha, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
+  -- Una deuda que se movió después de esa fecha no admite el ajuste: la diferencia de los dólares ya cobrados caería sobre los que quedan.
   select string_agg(distinct d.codigo, ', ') into v_txt
   from app.cambio_calculo(v_org, p_fecha, v_tc) k join app.obligacion d on d.org_id = v_org and d.id = k.obligacion_id cross join lateral app.obligacion_saldo(v_org, d.id) s
-  where k.me <> 0 and s.me = 0;
+  where abs(k.me) <> s.me;
   if v_txt is not null then
-    raise exception 'Se terminó de pagar después del %: %. Anula ese pago, registra el ajuste y vuelve a registrar el pago.', to_char(p_fecha, 'DD/MM/YYYY'), v_txt using errcode = 'P0001';
+    raise exception 'Se cobró, pagó o cambió de cuenta después del %: %. Anula ese movimiento, registra el ajuste y vuelve a registrarlo.', to_char(p_fecha, 'DD/MM/YYYY'), v_txt using errcode = 'P0001';
   end if;
 
   select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('cuenta', k.codigo, 'debe', case when k.diferencia > 0 then k.diferencia end, 'haber', case when k.diferencia < 0 then -k.diferencia end,
            'importe_me', 0, 'tc', v_tc, 'persona_id', k.persona_id, 'obligacion_id', k.obligacion_id,
            'centro_costo', (select f.codigo from app.centro_costo f where f.org_id = v_org and f.id = k.centro_costo_id)))
-           order by k.codigo collate "C", k.persona_id, k.obligacion_id),
-         coalesce(sum(k.diferencia) filter (where k.diferencia > 0), 0), coalesce(-sum(k.diferencia) filter (where k.diferencia < 0), 0)
-    into v_lineas, v_ganancia, v_perdida from app.cambio_calculo(v_org, p_fecha, v_tc) k;
+           order by k.codigo collate "C", k.persona_id, k.obligacion_id)
+    into v_lineas from app.cambio_calculo(v_org, p_fecha, v_tc) k;
+  select t.ganancia, t.perdida into v_ganancia, v_perdida from app.cambio_totales(v_org, p_fecha, v_tc) t;
   if v_lineas is null then
     raise exception 'Los saldos en dólares ya están al tipo de cambio del %.', to_char(p_fecha, 'DD/MM/YYYY') using errcode = 'P0001', hint = 'recargar';
   end if;
@@ -196,6 +223,15 @@ begin
   if v_txt is not null then
     raise exception 'Anula primero el ajuste al % que se registró después.', v_txt using errcode = 'P0001';
   end if;
+  -- Una deuda que después se cobró al valor ajustado no puede volver al anterior.
+  select string_agg(distinct d.codigo, ', ') into v_txt
+  from (select l.obligacion_id, sum(l.debe - l.haber) as bs from app.asiento_linea l where l.org_id = v_org and l.asiento_id = v_j.asiento_id and l.obligacion_id is not null group by 1) x
+  join app.obligacion d on d.org_id = v_org and d.id = x.obligacion_id cross join lateral app.obligacion_saldo(v_org, d.id) s
+  cross join lateral (select s.bs - case d.tipo when 'cobrar' then x.bs else -x.bs end as queda) q
+  where q.queda < 0 or (q.queda = 0) <> (s.me = 0);
+  if v_txt is not null then
+    raise exception 'Después de este ajuste se cobró o se pagó: %. Anula primero ese movimiento.', v_txt using errcode = 'P0001';
+  end if;
   perform app.fijar_contexto_auditoria(v_motivo);
   v_rev := app.revertir_asiento(v_j.asiento_id, v_j.fecha, 'Anulación: ' || v_motivo);
   update app.ajuste_cambio j set anulacion_id = v_rev, anulada_motivo = v_motivo where j.org_id = v_org and j.id = p_id;
@@ -205,6 +241,13 @@ revoke all on function public.guardar_cuentas_cambio(text, text, text), public.a
   public.registrar_ajuste_cambio(date, numeric, numeric), public.ajustes_cambio(), public.anular_ajuste_cambio(uuid, text) from public, anon;
 grant execute on function public.guardar_cuentas_cambio(text, text, text), public.ajuste_cambio_configuracion(), public.ajuste_cambio_previo(date),
   public.registrar_ajuste_cambio(date, numeric, numeric), public.ajustes_cambio(), public.anular_ajuste_cambio(uuid, text) to authenticated;
+
+-- Fecha del último ajuste vigente que tocó una deuda, para los avisos; null si no hay.
+create function app.cambio_de_deuda(p_org uuid, p_id uuid) returns text language sql stable set search_path = '' as $$
+  select to_char(max(j.fecha), 'DD/MM/YYYY') from app.ajuste_cambio j join app.asiento_linea l on l.org_id = p_org and l.asiento_id = j.asiento_id
+  where j.org_id = p_org and j.anulacion_id is null and l.obligacion_id = p_id
+$$;
+revoke all on function app.cambio_de_deuda(uuid, uuid) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- lo que ya existía
 do $$
@@ -226,7 +269,8 @@ begin
     select coalesce(round(sum(l.debe - l.haber) / nullif(sum(case when l.debe > 0 then l.importe_me else -l.importe_me end), 0), 6), p_o.tc) into v_medio
     from app.cuenta c join app.asiento_linea l on l.org_id = c.org_id and l.cuenta_id = c.id
     where c.org_id = v_org and c.plan_id = v_plan and c.codigo = v_caja.cuenta_codigo;
-    if v_medio > 0 and v_medio <= 1000 then
+    -- Con restos en bolivianos de otros días la media puede salir absurda: lejos de la tasa del día se usa esa.
+    if v_medio between p_o.tc * 0.5 and p_o.tc * 1.5 then
       p_o.tc := v_medio; -- solo para el asiento: la operación conserva la tasa del día
     end if;
   end if;
@@ -265,6 +309,38 @@ begin
                    join app.cuenta c on c.org_id = v_org and c.id = l.cuenta_id and c.codigo = k.cuenta_codigo
                    where a.org_id = v_org and a.operacion_id = o.id), round(m.delta * o.tc, 2))
 ');
+  execute v_def;
+
+  -- En el informe a las bases, del ajuste solo cuenta lo que cambió el efectivo: ni las deudas ni el ahorro se cobraron o pagaron.
+  v_def := pg_get_functiondef('public.informe_bases(date, date, boolean, integer)'::regprocedure);
+  v_def := pg_temp.parchar(v_def, '    with cta as materialized (', '    with fx as materialized (
+      select j.asiento_id as id, 1 as signo from app.ajuste_cambio j where j.org_id = v_org
+      union all select j.anulacion_id, -1 from app.ajuste_cambio j where j.org_id = v_org and j.anulacion_id is not null),
+    cta as materialized (');
+  v_def := pg_temp.parchar(v_def, '        and rl.importe is distinct from ''costo''), -- el costo de lo vendido no es dinero', '        and rl.importe is distinct from ''costo'' -- el costo de lo vendido no es dinero
+        and asi.id <> all (array(select fx.id from fx))
+      union all
+      select x.id, 0, r.cuenta_id, r.centro_costo_id, null, null, x.bs
+      from (select fx.id, fx.signo, sum(caj.bs) as bs from asi join fx on fx.id = asi.id join caj on caj.asiento_id = asi.id group by 1, 2 having sum(caj.bs) <> 0) x
+      join lateral (select l.cuenta_id, l.centro_costo_id from app.asiento_linea l join app.cuenta c on c.org_id = v_org and c.id = l.cuenta_id
+                    where l.org_id = v_org and l.asiento_id = x.id and c.clase = case when x.bs * x.signo > 0 then ''ingreso''::app.clase_cuenta else ''gasto'' end limit 1) r on true),');
+  v_def := pg_temp.parchar(v_def, 'a.tipo = ''ajuste'' and a.operacion_id is null and a.fecha <= v_p[2]),', 'a.tipo = ''ajuste'' and a.operacion_id is null and a.fecha <= v_p[2] and a.id <> all (array(select fx.id from fx))),');
+  v_def := pg_temp.parchar(v_def, 'join caj h on h.asiento_id = asi.id and h.bs < 0', 'join caj h on h.asiento_id = asi.id and h.bs < 0 where asi.id <> all (array(select fx.id from fx))');
+  execute v_def;
+
+  -- Anular el origen de una deuda ya ajustada: que el aviso nombre el ajuste y no un pago que no existe.
+  v_def := pg_get_functiondef('app.obligacion_saldo_verificar()'::regprocedure);
+  v_def := pg_temp.parchar(v_def, '  if v_d.moneda = ''USD'' and (v_s.me = 0) <> (v_s.bs = 0) then', '  if v_d.moneda = ''USD'' and v_s.me = 0 and v_s.bs <> 0 and app.cambio_de_deuda(new.org_id, v_d.id) is not null then
+    raise exception ''La deuda % tiene un ajuste por tipo de cambio al %: anúlalo primero en Contabilidad, Ajuste por tipo de cambio.'', v_d.codigo, app.cambio_de_deuda(new.org_id, v_d.id) using errcode = ''P0001'';
+  end if;
+  if v_d.moneda = ''USD'' and (v_s.me = 0) <> (v_s.bs = 0) then');
+  execute v_def;
+  v_def := pg_get_functiondef('public.anular_asiento_obligacion(uuid, text)'::regprocedure);
+  v_def := pg_temp.parchar(v_def, '      raise exception ''la deuda % tiene pagos o movimientos vigentes: anúlalos antes que su origen'', v_d.codigo using errcode = ''P0001'';',
+'      if v_d.moneda = ''USD'' and v_s.me = v_d.importe and app.cambio_de_deuda(v_org, v_d.id) is not null then
+        raise exception ''La deuda % tiene un ajuste por tipo de cambio al %: anúlalo primero en Contabilidad, Ajuste por tipo de cambio.'', v_d.codigo, app.cambio_de_deuda(v_org, v_d.id) using errcode = ''P0001'';
+      end if;
+      raise exception ''la deuda % tiene pagos o movimientos vigentes: anúlalos antes que su origen'', v_d.codigo using errcode = ''P0001'';');
   execute v_def;
 
   v_def := pg_get_functiondef('app.cuenta_usos(uuid, text)'::regprocedure);

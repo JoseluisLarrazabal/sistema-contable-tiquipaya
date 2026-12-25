@@ -18,7 +18,7 @@ import { anularAjusteCambio, registrarAjusteCambio } from "./acciones";
 export const metadata = { title: "Ajuste por tipo de cambio" };
 
 type Linea = { codigo: string; nombre: string; persona: string | null; deuda: string | null; me: number; bs: number; diferencia: number };
-type Previo = { tc: number | null; ganancia: number; perdida: number; lineas: Linea[] };
+type Previo = { tc: number | null; plan_viejo: boolean; ganancia: number; perdida: number; lineas: Linea[] };
 type Hecho = { id: string; fecha: string; tc: number; ganancia: number; perdida: number; asiento_id: string; asiento_numero: number; por: string | null; anulada_motivo: string | null };
 
 export default function Page({ searchParams }: PageProps<"/contabilidad/cambio">) {
@@ -55,6 +55,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
           </form>
           {previo.tc === null ? (
             <p className="lib-aviso">Falta el tipo de cambio del {formatearFecha(fecha)}. Regístralo en <Link href="/configuracion/cambio">Tipo de cambio</Link> y vuelve aquí.</p>
+          ) : previo.plan_viejo ? (
+            <p className="lib-aviso">Al {formatearFecha(fecha)} quedaban saldos en dólares en las cuentas del plan anterior. Pásalos en <Link href="/configuracion/plan">Plan de cuentas</Link>. Si ya se pasaron después de esa fecha, ajusta el mes siguiente.</p>
           ) : previo.lineas.length === 0 ? (
             <p className="rep-vacio">Nada que ajustar: los saldos en dólares ya están a Bs {tasaTexto(previo.tc)} por dólar.</p>
           ) : (
@@ -82,7 +84,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
                   </tfoot>
                 </table>
               </div>
-              <p className="hint">Los saldos por pagar y el ahorro van en negativo: si el dólar sube, se debe más en bolivianos.</p>
+              <p className="hint">Los saldos por pagar y el ahorro van en negativo: si el dólar sube, se debe más en bolivianos. Las diferencias entre cajas y bancos propios se compensan.</p>
               {faltanCuentas ? (
                 <p className="lib-aviso">Falta elegir las cuentas del ajuste en <Link href="/configuracion/traspasos">Traspasos y ahorro en dólares</Link>.</p>
               ) : (

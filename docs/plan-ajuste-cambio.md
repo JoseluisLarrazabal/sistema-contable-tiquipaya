@@ -28,6 +28,12 @@
 ## Límites
 
 - Vender dólares o pagar con ellos usa la tasa del día. Si se compraron a otra, queda un resto en bolivianos que recoge el siguiente ajuste.
+- El pase entre cajas propias va al valor medio de los libros. Los restos en bolivianos viajan con el pase; si la media se aleja más de la mitad de la tasa del día, se usa la tasa del día. El siguiente ajuste lo deja exacto.
+- La ganancia y la pérdida de las cajas y bancos propios se compensan entre sí. Las de deudas y ahorro van brutas.
+- Una deuda en dólares que se cobró, pagó o cambió de cuenta entre la fecha del ajuste y el día en que se registra frena el ajuste: hay que anular ese movimiento y volver a registrarlo. **Conviene registrar el ajuste antes de cobrar deudas en dólares del mes nuevo.**
+- Una deuda ya ajustada no se anula sin anular antes el ajuste, y el ajuste no se anula si después se cobró la deuda. El aviso dice qué anular.
+- Si cambió el plan de cuentas, primero se pasan los saldos. Un ajuste anterior al cambio deja bolivianos en el plan viejo, que se pasan después.
+- El informe a las bases muestra del ajuste solo lo que cambió el efectivo.
 - Los dólares **de terceros** no van en la caja de custodia: son otra cuenta (`1110108`) con su deuda (`2140106`).
 - **«Otros ingresos» todavía cobra solo en bolivianos.** El lineamiento pide cobrar en dólares, por ejemplo el ingreso de una línea: es la tarea siguiente.
 
