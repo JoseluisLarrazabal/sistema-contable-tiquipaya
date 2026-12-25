@@ -63,9 +63,15 @@ test("la gestión viaja como número solo si la hay", () => {
   assert.equal(campo({ gestion: "27" }), "gestion");
 });
 
-test("un cobro pendiente guardado antes de que existiera la gestión se conserva", () => {
-  const { gestion, ...vieja } = VACIA_INGRESO;
+test("la moneda solo viaja si son dólares", () => {
+  assert.ok(!("moneda" in (validarIngreso(base) as { datos: Record<string, unknown> }).datos));
+  assert.equal((validarIngreso({ ...base, moneda: "USD" }) as { datos: Record<string, unknown> }).datos.moneda, "USD");
+  assert.equal(campo({ moneda: "EUR" }), "moneda");
+});
+
+test("un cobro pendiente guardado antes de que existieran la gestión y la moneda se conserva", () => {
+  const { gestion, moneda, ...vieja } = VACIA_INGRESO;
   const crudo = JSON.stringify({ usuario: "u1", clave: "56780a4f-947d-46c3-8d8a-2c05262b1b99", aceptado: false, persona: null, entrada: { ...vieja, concepto: "OTRO" } });
   const a = { getItem: () => crudo, setItem() {}, removeItem() { assert.fail("no se borra"); } };
-  assert.deepEqual(leerPendiente(a, "ingreso-pendiente", "u1", VACIA_INGRESO, ["gestion"])?.entrada, { ...vieja, concepto: "OTRO", gestion });
+  assert.deepEqual(leerPendiente(a, "ingreso-pendiente", "u1", VACIA_INGRESO, ["gestion", "moneda"])?.entrada, { ...vieja, concepto: "OTRO", gestion, moneda });
 });

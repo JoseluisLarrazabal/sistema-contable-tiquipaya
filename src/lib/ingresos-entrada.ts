@@ -1,6 +1,7 @@
 import { aBs, parsearMonto } from "./dinero.ts";
 import { bienFormado, colapsar, MALOS, MALOS_GLOSA, MAX_IMPORTE, MIN_IMPORTE, s } from "./egresos-entrada.ts";
 import { UUID } from "./socios-entrada.ts";
+import { esMoneda } from "./tesoreria-entrada.ts";
 
 // Entrada del formulario de ingresos. La misma función corre en el navegador (aviso temprano) y en el Server Action (frontera de confianza);
 // la base de datos decide el precio, el rol y el titular. Quien paga: vehículo, persona registrada o nombre; solo uno de los tres.
@@ -14,9 +15,10 @@ export type EntradaIngreso = {
   pagador: string; // nombre libre
   glosa: string;
   respaldo: string;
+  moneda: string; // BOB o USD; en dólares solo un concepto de importe libre
   gestion: string; // solo en cuota sindical y Pro-Canastón; "" en lo demás
 };
-export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", importe: "", fondo: "", vehiculo: "", persona: "", pagador: "", glosa: "", respaldo: "", gestion: "" };
+export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", importe: "", fondo: "", vehiculo: "", persona: "", pagador: "", glosa: "", respaldo: "", moneda: "BOB", gestion: "" };
 
 // Qué se envía: al editar, lo calculado con el catálogo de hoy; en cualquier otra fase (enviando, pendiente, hecho), lo guardado en el primer envío,
 // porque la misma clave con otros datos el servidor la rechaza aunque el cobro ya exista.
@@ -30,6 +32,7 @@ const mal = (campo: string, error: string): ValidadaIngreso => ({ ok: false, cam
 export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
   const concepto = s(e.concepto).trim();
   if (!concepto || concepto.length > 40) return mal("concepto", "Elige el concepto.");
+  if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda: bolivianos o dólares.");
   const cant = s(e.cantidad).trim();
   if (!/^\d{1,3}$/.test(cant) || Number(cant) < 1) return mal("cantidad", "La cantidad es un número entero de 1 a 999.");
   const importe = parsearMonto(s(e.importe));
@@ -59,7 +62,7 @@ export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
 
   // «fondo» va siempre (null = sin fondo): el servidor distingue «no elegí fondo» de «esta pantalla no conoce el fondo del concepto».
   const datos: Record<string, unknown> = {
-    concepto, cantidad: Number(cant), importe: aBs(importe), fondo: fondo || null,
+    concepto, cantidad: Number(cant), importe: aBs(importe), fondo: fondo || null, ...(e.moneda === "USD" ? { moneda: "USD" } : {}),
     ...(glosa ? { glosa } : {}), ...(respaldo ? { respaldo } : {}), ...(gestion ? { gestion: Number(gestion) } : {}),
     ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : { pagador: nombre }),
   };

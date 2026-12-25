@@ -47,7 +47,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
   );
   if (!lectura) return <><h1 id="titulo" className="h1-soc">Deuda</h1>{desfasada || <p role="status">Cargando…</p>}</>;
 
-  const { ficha, catalogos, monedaRecibo } = lectura;
+  const { ficha, catalogos } = lectura;
   const palabras = TIPOS[ficha.tipo];
   const usd = ficha.moneda === "USD";
   const puede = rol === "CON" && Number(ficha.saldo) > 0 && ficha.estado !== "anulada";
@@ -125,8 +125,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
                 <td className="num">{monto(m.importe, ficha.moneda)}</td>
                 <td className="cut col-rec" title={m.creado_por ?? undefined}>{m.creado_por ?? "—"}</td>
                 <td>
-                  {/* El formato impreso es solo en Bs. */}
-                  {!soloMira(rol) && m.operacion_id && (monedaRecibo[m.operacion_id] ?? ficha.moneda) === "BOB" && (
+                  {!soloMira(rol) && m.operacion_id && (
                     <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Imprimir ${comprobante(m)}`} onClick={() => void imp.imprimir(m.operacion_id!)}>Imprimir</button>
                   )}
                   {seAnula(m) && escribe(rol) && (

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AJUSTE_CERO, LIMITE_AJUSTE_MM, armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, ticketDe, ticketDeCobro, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
+import { AJUSTE_CERO, LIMITE_AJUSTE_MM, armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, tasaRecibo, ticketDe, ticketDeCobro, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
@@ -104,8 +104,8 @@ function TicketRollo({ t }: { t: Ticket }) {
           </li>
         ))}
       </ul>
-      <p className="tk-total"><span>TOTAL Bs</span><span>{formatearMonto(t.total)}</span></p>
-      {t.total > 0 && <p>Son: {letras(t.total / 100)}</p>}
+      <p className="tk-total"><span>TOTAL {t.enDolares ? "USD" : "Bs"}</span><span>{formatearMonto(t.total)}</span></p>
+      {t.total > 0 && <p>Son: {letras(t.total / 100, t.enDolares)}</p>}
     </>
   );
 }
@@ -127,9 +127,10 @@ const T = ({ x, y, s = 8, b, children }: { x: number; y: number; s?: number; b?:
 const R = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => <i className="caja" style={{ left: `${x}pt`, top: `${y}pt`, width: `${w}pt`, height: `${h}pt` }} />;
 
 // Entero si es entero; si no, sin ceros de más y sin perder decimales (la columna guarda hasta 4).
+const simbolo = (r: ReciboImpreso) => (r.moneda === "USD" ? "USD" : "Bs");
 const cantidadCorta = (n: number) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4))));
 // El render no puede lanzar: la BD ya rechaza los totales fuera de rango antes de registrar la impresión.
-const letras = (n: number) => { try { return montoEnLetras(n); } catch { return ""; } };
+const letras = (n: number, enDolares = false) => { try { return montoEnLetras(n, enDolares); } catch { return ""; } };
 
 const LUGAR = "Tiquipaya"; // pendiente: configurable por organización
 
@@ -159,10 +160,10 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
       <R x={26} y={132} w={556} h={54} />
       <i className="linea-h" style={{ left: "26pt", top: "148pt", width: "556pt" }} />
       {[104, 398, 456, 512].map((x) => <i key={x} className="linea-v" style={{ left: `${x}pt`, top: "132pt", height: "54pt" }} />)}
-      <T x={35} y={136}>Codigo</T><T x={126} y={136}>Descripciòn</T><T x={402} y={136}>Canti</T><T x={462} y={136}>P.Unit</T><T x={516} y={136}>Importe Bs.</T>
+      <T x={35} y={136}>Codigo</T><T x={126} y={136}>Descripciòn</T><T x={402} y={136}>Canti</T><T x={462} y={136}>P.Unit</T><T x={516} y={136}>Importe {r.moneda === "USD" ? "USD" : "Bs."}</T>
       <T x={30} y={152}>{r.concepto_codigo}</T><T x={108} y={152}>{r.concepto_nombre.toUpperCase()}</T>
       <T x={410} y={152}>{cantidadCorta(r.cantidad)}</T><T x={488} y={152}>{dosDecimales(r.precio)}</T><T x={554} y={152}>{dosDecimales(r.importe)}</T>
-      <T x={35} y={198} b>Son:</T><T x={60} y={198} b>{letras(r.total)}</T>
+      <T x={35} y={198} b>Son:</T><T x={60} y={198} b>{letras(r.total, r.moneda === "USD")}</T>
       <R x={424} y={192} w={158} h={40} />
       <i className="linea-h" style={{ left: "424pt", top: "211pt", width: "158pt" }} />
       <T x={428} y={198}>T. PARCIAL</T><T x={560} y={198}>{dosDecimales(r.total)}</T>
@@ -204,7 +205,7 @@ function Cobro({ c }: { c: ReciboCobro }) {
   );
 }
 
-// Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes en Bs con coma
+// Comprobante de egreso: hoja carta completa, diseño propio (no hay formulario preimpreso). Flujo normal dentro de la página; importes con coma
 // decimal, como la pantalla (HR y AH siguen con punto: copian formularios del sindicato). La devolución de ahorro sale aquí con su número AH.
 function Egreso({ r }: { r: ReciboImpreso }) {
   const f = partesFecha(r.fecha);
@@ -222,6 +223,7 @@ function Egreso({ r }: { r: ReciboImpreso }) {
         <dt>{ahorro ? "Se devuelve a" : "Se paga a"}</dt><dd className="fuerte">{r.beneficiario}</dd>
         {!ahorro && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd></>}
         <dt>Sale de</dt><dd>{r.caja_nombre}</dd>
+        {r.tc && <><dt>Tipo de cambio</dt><dd>{tasaRecibo(r)}</dd></>}
         {!ahorro && <><dt>Fondo</dt><dd>{r.fondo_codigo ? `${r.fondo_codigo} · ${r.fondo_nombre}` : "Sin fondo"}</dd></>}
         <dt>Glosa</dt><dd className="glosa">{r.glosa}</dd>
         <dt>Respaldo</dt><dd>{r.respaldo}</dd>
@@ -230,13 +232,13 @@ function Egreso({ r }: { r: ReciboImpreso }) {
         <caption className="sr">Importes del comprobante</caption>
         <tbody>
           {!!r.retenido && <>
-            <tr><th scope="row">Importe que se salda, Bs</th><td>{formatearMonto(aCentavos(r.importe))}</td></tr>
+            <tr><th scope="row">Importe que se salda, {simbolo(r)}</th><td>{formatearMonto(aCentavos(r.importe))}</td></tr>
             <tr><th scope="row">Retenido: {r.retenido_por}</th><td>−{formatearMonto(aCentavos(r.retenido))}</td></tr>
           </>}
-          <tr className="neto"><th scope="row">Importe entregado, Bs</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
+          <tr className="neto"><th scope="row">Importe entregado, {simbolo(r)}</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
         </tbody>
       </table>
-      <p className="eg-doc-letras"><b>Son:</b> {letras(r.total)}</p>
+      <p className="eg-doc-letras"><b>Son:</b> {letras(r.total, r.moneda === "USD")}</p>
       <div className="eg-doc-firmas">
         <div><span>Entregué conforme</span><small>Nombre, firma y C.I.</small></div>
         <div><span>Recibí conforme</span><small>{r.beneficiario} · firma y C.I.</small></div>
@@ -264,9 +266,10 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
         <dt>Recibí de</dt><dd className="fuerte">{pagador || "—"}</dd>
         {r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
         {!r.lineas && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd>
-        <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × Bs {formatearMonto(aCentavos(r.precio))}</dd></>}
+        <dt>Cantidad</dt><dd>{cantidadCorta(r.cantidad)} × {simbolo(r)} {formatearMonto(aCentavos(r.precio))}</dd></>}
         {periodo && <><dt>Periodo</dt><dd>{periodo}</dd></>}
         <dt>Caja</dt><dd>{r.caja_nombre}</dd>
+        {r.tc && <><dt>Tipo de cambio</dt><dd>{tasaRecibo(r)}</dd></>}
         {r.fondo_codigo && <><dt>Fondo</dt><dd>{r.fondo_codigo} · {r.fondo_nombre}</dd></>}
         {!r.lineas && <><dt>Glosa</dt><dd className="glosa">{r.glosa || r.concepto_nombre}</dd></>}
         {r.respaldo && <><dt>Respaldo</dt><dd>{r.respaldo}</dd></>}
@@ -275,12 +278,12 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
         <caption className="sr">Importes del recibo</caption>
         <tbody>
           {r.lineas?.map((l) => (
-            <tr key={l.concepto_codigo}><th scope="row">{cantidadCorta(l.cantidad)} × {l.concepto_nombre}, a Bs {formatearMonto(aCentavos(l.precio))}</th><td>{formatearMonto(aCentavos(l.importe))}</td></tr>
+            <tr key={l.concepto_codigo}><th scope="row">{cantidadCorta(l.cantidad)} × {l.concepto_nombre}, a {simbolo(r)} {formatearMonto(aCentavos(l.precio))}</th><td>{formatearMonto(aCentavos(l.importe))}</td></tr>
           ))}
-          <tr className="neto"><th scope="row">Importe recibido, Bs</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
+          <tr className="neto"><th scope="row">Importe recibido, {simbolo(r)}</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
         </tbody>
       </table>
-      <p className="eg-doc-letras"><b>Son:</b> {letras(r.total)}</p>
+      <p className="eg-doc-letras"><b>Son:</b> {letras(r.total, r.moneda === "USD")}</p>
       <div className="eg-doc-firmas">
         <div><span>Recibí conforme</span><small>Nombre y firma</small></div>
         <div><span>Entregué conforme</span><small>{pagador} · firma y C.I.</small></div>

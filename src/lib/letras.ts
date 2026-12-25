@@ -1,4 +1,4 @@
-// NUM-02: monto en letras de los recibos («DIEZ 00/100 Bs»). Rango 0,10 a 999.999,99.
+// NUM-02: monto en letras de los recibos («DIEZ 00/100 Bs», o «DÓLARES ESTADOUNIDENSES»). Rango 0,10 a 999.999,99.
 const UNIDADES = ["", "UNO", "DOS", "TRES", "CUATRO", "CINCO", "SEIS", "SIETE", "OCHO", "NUEVE", "DIEZ", "ONCE", "DOCE", "TRECE", "CATORCE", "QUINCE",
   "DIECISEIS", "DIECISIETE", "DIECIOCHO", "DIECINUEVE", "VEINTE", "VEINTIUNO", "VEINTIDOS", "VEINTITRES", "VEINTICUATRO", "VEINTICINCO",
   "VEINTISEIS", "VEINTISIETE", "VEINTIOCHO", "VEINTINUEVE"];
@@ -14,7 +14,7 @@ function centenas(n: number): string {
   return [CENTENAS[c], resto].filter(Boolean).join(" ");
 }
 
-export function montoEnLetras(monto: number): string {
+export function montoEnLetras(monto: number, enDolares = false): string {
   const cent = Math.round(monto * 100);
   if (!Number.isFinite(monto) || cent < 10 || cent > 99999999) throw new RangeError("monto fuera de rango (0,10 a 999.999,99)");
   const ent = Math.floor(cent / 100);
@@ -22,5 +22,5 @@ export function montoEnLetras(monto: number): string {
   const resto = ent % 1000;
   const partes = [miles === 0 ? "" : miles === 1 ? "MIL" : centenas(miles).replace(/UNO$/, "UN") + " MIL", resto ? centenas(resto) : ""];
   const letras = ent === 0 ? "CERO" : partes.filter(Boolean).join(" ");
-  return `${letras} ${String(cent % 100).padStart(2, "0")}/100 Bs`;
+  return `${letras} ${String(cent % 100).padStart(2, "0")}/100 ${enDolares ? "DÓLARES ESTADOUNIDENSES" : "Bs"}`;
 }

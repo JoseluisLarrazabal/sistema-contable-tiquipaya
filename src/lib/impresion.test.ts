@@ -5,7 +5,7 @@ import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, ticketDe
 const r: ReciboImpreso = {
   operacion_id: "x", serie: "HR", numero: 18705, copia: false, anulado: false, fecha: "2026-11-03", hora: "14:14",
   titular: "Perez Quispe Juan", placa: "1234ABC", linea: "120", semana: 45, gestion: 2026, concepto_codigo: "HOJA", concepto_nombre: "Hoja de ruta",
-  cantidad: 1, precio: 90, importe: 90, total: 90,
+  cantidad: 1, precio: 90, importe: 90, total: 90, moneda: "BOB",
 };
 
 test("partesFecha", () => {
@@ -133,5 +133,8 @@ test("rollo: materiales con varias líneas, ahorro y el sello de anulado antes q
   assert.deepEqual([m.titulo, m.numero, m.total, m.sello], ["Recibo de ingreso", "RC-2026-018705", 2550, "COPIA"]);
   assert.deepEqual(m.datos, [["Señor(es)", "Ana Rojas"], ["Caja", "Caja Bs"]]);
   const a = ticketDe({ ...r, serie: "AH", anulado: true, copia: true });
-  assert.deepEqual([a.titulo, a.sello], ["Recibo de ahorro", "ANULADO"]);
+  assert.deepEqual([a.titulo, a.sello, a.enDolares], ["Recibo de ahorro", "ANULADO", false]);
+  const d = ticketDe({ ...r, serie: "RC", semana: null, gestion: null, placa: null, linea: null, moneda: "USD", tc: 6.96, total: 1000 });
+  assert.equal(d.enDolares, true);
+  assert.deepEqual(d.datos.at(-1), ["Tipo de cambio", "Bs 6,96 por dólar"]);
 });

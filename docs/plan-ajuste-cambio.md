@@ -25,6 +25,14 @@
 - **Se anula con motivo** mientras el mes esté abierto. La tasa usada no se corrige sin anular antes.
 - **Flujo de efectivo:** el ajuste del efectivo va aparte, como diferencia de cambio. **Conciliación:** no cuenta como diferencia.
 
+## Cobrar en dólares en «Otros ingresos»
+
+Migración `20270206600000_ingresos_dolares`, prueba 188. Es el primer paso del ejemplo del lineamiento: el pago en dólares por el ingreso de una línea.
+
+- Solo en conceptos **sin precio fijo**: las tarifas están en bolivianos. Esos conceptos son de Contabilidad y administración, no de la auxiliar.
+- El dinero entra a la caja de ingresos en dólares. El ingreso va en bolivianos a la tasa del día; sin esa tasa no se cobra.
+- El recibo dice USD, el tipo de cambio y el monto en letras en dólares estadounidenses. Vale igual para ahorro, deudas, bancos y egresos en dólares, que antes no se podían imprimir.
+
 ## Límites
 
 - Vender dólares o pagar con ellos usa la tasa del día. Si se compraron a otra, queda un resto en bolivianos que recoge el siguiente ajuste.
@@ -35,7 +43,7 @@
 - Si cambió el plan de cuentas, primero se pasan los saldos. Un ajuste anterior al cambio deja bolivianos en el plan viejo, que se pasan después.
 - El informe a las bases muestra del ajuste solo lo que cambió el efectivo.
 - Los dólares **de terceros** no van en la caja de custodia: son otra cuenta (`1110108`) con su deuda (`2140106`).
-- **«Otros ingresos» todavía cobra solo en bolivianos.** El lineamiento pide cobrar en dólares, por ejemplo el ingreso de una línea: es la tarea siguiente.
+- Los egresos se siguen pagando solo en bolivianos. Para gastar dólares, primero se cambian con un traspaso.
 
 ## Falta
 

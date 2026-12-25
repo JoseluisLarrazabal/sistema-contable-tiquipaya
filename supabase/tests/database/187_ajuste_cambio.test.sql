@@ -96,7 +96,7 @@ insert into ids select 'juan', public.guardar_persona(null, 'S-001', 'Juan Pére
 insert into ids select 'ana', public.guardar_persona(null, 'S-002', 'Ana Quispe', '7654321', 'natural');
 insert into ids select 'lin', public.guardar_linea('L1', 'Línea uno');
 select public.afiliar(pg_temp.id(p), pg_temp.id('lin'), date '2027-01-01') from unnest(array['juan', 'ana']) p;
--- La pantalla de otros ingresos solo cobra en bolivianos: el ingreso en dólares entra por el motor
+-- El ingreso en dólares entra por el motor: la prueba no depende de la pantalla
 create function pg_temp.dolares(n numeric) returns void language sql as $$
   select app.contabilizar_operacion(app.registrar_operacion(jsonb_build_object('idempotency_key', 'usd' || n, 'sentido', 'entrada', 'caja', 'IUS', 'tc', 6.96,
     'lineas', jsonb_build_array(jsonb_build_object('concepto', 'LIBRE', 'importe', n))), false)) $$;
