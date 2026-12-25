@@ -371,7 +371,7 @@ select pg_temp.adm();
 select lives_ok($$select pg_temp.ing(10000, pg_temp.d(12, 31, 1))$$, 'ventas del 31 de diciembre');
 select lives_ok($$select pg_temp.op(jsonb_build_object('sentido', 'entrada', 'caja', 'AHO', 'fecha', pg_temp.d(12, 31, 1)::text, 'persona_id', pg_temp.id('juan'),
   'lineas', jsonb_build_array(jsonb_build_object('concepto', 'AHORRO', 'importe', 100))))$$, 'y ahorro');
-select matches(pg_temp.err($$select public.fijar_destino_cierre('AHO', 'BAH')$$), '^P0001: La caja de ahorro no pasa sola al banco', 'el ahorro no tiene pase (CAJ-01)');
+select matches(pg_temp.err($$select public.fijar_destino_cierre('AHO', 'BN1')$$), '^P0001: El ahorro es dinero de los socios', 'el ahorro no pasa al banco general (AHO-07)');
 select pg_temp.con();
 select pg_temp.conteo('control', 'ING', 9000, null);
 select matches(pg_temp.err($$select pg_temp.conteo('control2', 'ING', 10000, null)$$), '^P0001: Esta caja ya se contó: escribe el motivo', 'desde el segundo conteo pide motivo (punto 6)');
@@ -457,7 +457,7 @@ select is(pg_temp.n_ops(), (select n + 1 from antes), 'un solo pase: el de la ca
 select is(pg_temp.lin((pg_temp.pase(pg_temp.d(12, 31, 1), 'ING')).id), '11 H 9980.00 | 15 D 9980.00', 'Debe banco 9.980, Haber caja 9.980');
 select is((pg_temp.pase(pg_temp.d(12, 31, 1), 'ING')).fecha, pg_temp.d(1, 1), 'con fecha del día siguiente: 1 de enero');
 select is((pg_temp.pase(pg_temp.d(12, 31, 1), 'ING')).numero, 1::bigint, 'y la numeración del año nuevo empieza en 1');
-select is((pg_temp.pase(pg_temp.d(12, 31, 1), 'AHO')).id, null, 'el ahorro no pasa solo: se deposita a mano');
+select is((pg_temp.pase(pg_temp.d(12, 31, 1), 'AHO')).id, null, 'el ahorro sin banco de destino se queda en su caja');
 select is(pg_temp.saldo('ING'), 0.00, 'la caja queda en 0,00');
 select is(pg_temp.saldo('ING', pg_temp.d(12, 31, 1)), 9980.00, 'el 31 muestra en caja lo que se contó (punto 16)');
 select is(pg_temp.resultado(), (select r from antes), 'el pase no cambia el resultado del mes');

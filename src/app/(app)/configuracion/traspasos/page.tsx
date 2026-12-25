@@ -96,13 +96,13 @@ async function Traspasos(rol: Rol) {
       </div>
       <div className="caja">
         <h2 className="sec">Cierre del día: a qué banco pasa cada caja</h2>
-        <p className="hint">Al cerrar el día, el efectivo contado de cada caja de ingresos pasa solo a este banco. Sin destino, se queda en la caja. El ahorro nunca pasa solo: se deposita con un traspaso.</p>
+        <p className="hint">Al cerrar el día, el efectivo contado de cada caja pasa solo a este banco. Sin destino, se queda en la caja. Las cajas de ahorro solo pasan al banco de ahorros; si no se cuentan ese día, no pasan y no frenan el cierre. En época de devoluciones, déjalas en «Se queda en la caja».</p>
         {edita ? <FormAccion accion={fijarDestinosCierre} boton="Guardar pase a banco">
-          {cierre.cajas.filter((k) => k.tipo === "ingresos").map((k) => (
+          {cierre.cajas.map((k) => (
             <div key={k.codigo} className="field"><label htmlFor={`destino-${k.codigo}`}>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</label>
               <select key={k.destino ?? ""} id={`destino-${k.codigo}`} name={`destino-${k.codigo}`} className="input" defaultValue={k.destino ?? ""}>
                 <option value="">Se queda en la caja</option>
-                {cierre.bancos.filter((b) => b.moneda === k.moneda && b.uso === "general").map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
+                {cierre.bancos.filter((b) => b.moneda === k.moneda && b.uso === (k.tipo === "ahorro" ? "ahorro" : "general")).map((b) => <option key={b.codigo} value={b.codigo}>{b.nombre}</option>)}
               </select></div>
           ))}
           <div className="field"><label htmlFor="sabado">El pase al banco y el fin de semana</label>
@@ -111,7 +111,7 @@ async function Traspasos(rol: Rol) {
               <option value="domingo">El día siguiente, aunque sea fin de semana</option>
             </select></div>
         </FormAccion> : <dl className="lines">
-          {cierre.cajas.filter((k) => k.tipo === "ingresos").map((k) => (
+          {cierre.cajas.map((k) => (
             <Fragment key={k.codigo}><dt>{k.nombre} ({k.moneda === "USD" ? "dólares" : "bolivianos"})</dt>
               <dd>{cierre.bancos.find((b) => b.codigo === k.destino)?.nombre ?? "Se queda en la caja"}</dd></Fragment>
           ))}

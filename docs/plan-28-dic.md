@@ -41,7 +41,8 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | CAJ-02 · **CEO** | **Hecha.** Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
 | OPE-06 · **CEO** | **Hecha.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
 | CTB-13 e INV-03 · **CEO** | **Hechas.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
-| AHO-07, KAR-09 | Mueven dinero: diseño con visto bueno antes de programar | Anett |
+| AHO-07 | Pase a banco con glosa editable, también del ahorro. Construido el 25-dic por el equipo técnico | Equipo técnico |
+| KAR-09 | Mueve dinero: diseño con visto bueno antes de programar | Anett |
 | CXC-03, CXC-04, CXP-03, SOC-01, SOC-02 | Cartera, vencimientos y ficha del socio | Anett |
 | COM-01 | **Hecho en el sistema.** Recibos de cobro, ahorro, materiales y otros ingresos en rollo de 80 mm, elegible por puesto. Falta probar con la impresora real | Equipo técnico; modelo de impresora, Anett |
 | QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
@@ -218,3 +219,19 @@ Sin respuesta en la fecha se usa la propuesta escrita en cada tarea, y se ajusta
 ## Cómo quedó
 
 Se completa al cerrar cada historia.
+
+## Pase a banco con glosa y ahorro al banco (AHO-07): cómo quedó
+
+Pedido de la contadora (23-dic, chat y apuntes de Anett, punto 5). Migración `20270206695000`, prueba 194.
+
+- **Glosa:** en «Cajas y arqueo», «Cierre del día», cada pase de caja a banco muestra su glosa ya escrita («Pase del cierre del día …») y se puede cambiar antes de cerrar, hasta 150 caracteres. Vacía, queda la propuesta. El asiento agrega solo las cajas y el número de comprobante.
+- **Sin botón aparte:** el asiento nace al confirmar el cierre, en el mismo paso. Con un botón separado, el día podría quedar cerrado y el dinero todavía en la caja.
+- **Ahorro:** una caja de ahorro contada y con el arqueo cerrado pasa sola a su banco de ahorros. Sin contar no pasa y no frena el cierre. El banco se elige en Configuración, «Traspasos y ahorro en dólares». La base rechaza cruzar ahorro e ingresos.
+- **Fecha:** se cambia después del cierre con «Cambiar la fecha», que ya existía, y conserva la glosa.
+- **Para devolver ahorro en efectivo** hay que traer dinero del banco de ahorros a la caja con un traspaso, porque la caja ya no lo acumula.
+- **Devoluciones que caen entre el cierre y el pase:** en el cierre, cada caja de ahorro contada tiene una marca «Pasar … al banco»; sin la marca, el dinero se queda en la caja ese día. En campaña se puede quitar el destino de la caja. Si después del día que se cierra ya salió ahorro, pasa solo lo que queda y el cierre no se traba. Si además faltaba dinero, el faltante queda en el libro para regularizarlo.
+- **Reintento con otra glosa:** si se cortó la conexión y el día ya se había cerrado, el sistema avisa que quedaron la glosa y los pases del primer envío; no los cambia.
+- **Límite conocido:** mover la fecha de un pase impide otro precierre hasta esa fecha, también si el pase es de ahorro. La pantalla lo dice.
+- **Diferencia con el pedido:** la contadora pidió cambiar la fecha antes de confirmar; se cambia después, con motivo.
+- **En producción** no pasa nada solo hasta que se carguen los bancos: `catalogos.csv` ya dice a cuál va cada caja.
+- **No incluido:** cambiar el concepto del pase. La contadora lo nombró en el chat, pero un pase solo puede ser caja contra banco.

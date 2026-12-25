@@ -112,10 +112,9 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
     if (t === "caja") {
       const banco = f.pasa_a && catalogos.find((b) => b.tipo === "banco" && b.codigo === f.pasa_a);
       if (banco && banco.moneda !== f.moneda) mal("catalogos", f.n, `«pasa_a»: el banco ${f.pasa_a} es en ${banco.moneda} y la caja en ${f.moneda}.`);
-      if (banco?.valor === "ahorro") mal("catalogos", f.n, `«pasa_a»: el banco ${f.pasa_a} es el del ahorro; una caja de ingresos pasa al general.`);
+      if (banco && (banco.valor === "ahorro") !== (f.valor === "ahorro")) mal("catalogos", f.n, `«pasa_a»: las cajas de ahorro pasan al banco de ahorros y las de ingresos al general; ${f.pasa_a} no corresponde.`);
     }
     if (t === "caja" && f.pasa_a) {
-      if (f.valor === "ahorro") mal("catalogos", f.n, "el ahorro no pasa solo al banco: deja «pasa_a» vacío.");
       if (!catalogos.some((b) => b.tipo === "banco" && b.codigo === f.pasa_a)) mal("catalogos", f.n, `«pasa_a» nombra un banco que no está en la lista: ${f.pasa_a}.`);
       else if (!bancosListos.has(f.pasa_a)) { avisos.push(`La caja ${f.codigo} queda sin banco de destino: ${f.pasa_a} está por validar.`); x.pasa_a = ""; }
     }

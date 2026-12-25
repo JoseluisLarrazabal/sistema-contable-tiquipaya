@@ -61,7 +61,7 @@ export async function cambiarFechaPase(operacion: string, fecha: string, motivo:
 }
 export async function cerrarDia(clave: string, precierre: string, pases: Pases) {
   const buenos = typeof pases === "object" && pases !== null && Object.entries(pases).every(([k, v]) =>
-    UUID.test(k) && typeof v === "object" && v !== null && Number.isFinite(v.importe) && v.importe > 0 && UUID.test(v.destino) && fechaReal(v.fecha));
+    UUID.test(k) && typeof v === "object" && v !== null && Number.isFinite(v.importe) && v.importe > 0 && UUID.test(v.destino) && fechaReal(v.fecha) && typeof v.glosa === "string");
   if (!UUID.test(clave) || !UUID.test(precierre) || !buenos) return mala();
   return ejecutar(["CON", "ADM"], "cerrar_dia", { p_clave: clave, p_precierre: precierre, p_pases: pases });
 }

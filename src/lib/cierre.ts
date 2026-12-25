@@ -54,9 +54,14 @@ export const pendientesDeCierre = (cajas: CajaCierre[]) =>
     .map((c) => (pasoCaja(c) === "sin_contar" ? `Falta contar ${c.nombre} después del precierre.` : `Falta cerrar el arqueo de ${c.nombre}.`));
 
 // Lo que se le promete a la persona y se le manda a la base para que confirme que no cambió (punto 18).
-export type Pases = Record<string, { importe: number; destino: string; fecha: string }>;
-export const pasesDe = (cajas: CajaCierre[], manana: string): Pases =>
-  Object.fromEntries(cajas.filter((c) => centavos(c.importe) > 0).map((c) => [c.caja_id, { importe: Number(c.importe), destino: c.destino_id!, fecha: manana }]));
+export type Pases = Record<string, { importe: number; destino: string; fecha: string; glosa: string }>;
+// La glosa que se propone; la base pone la misma si llega vacía.
+export const glosaPase = (dia: string) => `Pase del cierre del día ${dma(dia)}`;
+// Solo una caja de ahorro puede tener algo que pasar sin ser obligatoria: la contadora puede dejarla para otro día.
+export const puedeQuedar = (c: CajaCierre) => !c.requerida && centavos(c.importe) > 0;
+export const pasan = (cajas: CajaCierre[]) => cajas.filter((c) => centavos(c.importe) > 0);
+export const pasesDe = (cajas: CajaCierre[], manana: string, glosaDe: (caja: string) => string): Pases =>
+  Object.fromEntries(pasan(cajas).map((c) => [c.caja_id, { importe: Number(c.importe), destino: c.destino_id!, fecha: manana, glosa: glosaDe(c.caja_id) }]));
 
 // Lo que entró o salió con fecha posterior al día que se cierra está en la caja física y no en el saldo de ese día.
 export function avisoPosterior(posterior: number | string | null | undefined, moneda: "BOB" | "USD", dia: string): string | null {
@@ -69,9 +74,10 @@ export function avisoPosterior(posterior: number | string | null | undefined, mo
 export function avisosDePase(cajas: CajaCierre[], manana: string): string[] {
   return cajas.flatMap((c) => {
     if (c.destino_id && c.requerida && pasoCaja(c) !== "listo") return []; // sin arqueo cerrado todavía no hay importe que prometer
-    const saldo = centavos(c.saldo), pasa = centavos(c.importe);
+    if (centavos(c.saldo) === 0) return [];
+    // En una caja de ahorro cuenta lo que entró o salió después: el pase ya lo descuenta.
+    const saldo = centavos(c.saldo) + (c.requerida ? 0 : centavos(c.posterior)), pasa = centavos(c.importe);
     if (pasa > 0) return [`Pasan ${montoMoneda(pasa, c.moneda)} de ${c.nombre} a ${c.destino_nombre} con fecha ${dma(manana)} y la caja queda en ${montoMoneda(saldo - pasa, c.moneda)}.`];
-    if (saldo === 0) return [];
     return [`${c.nombre} no pasa nada a banco${c.destino_id ? "" : " (no tiene banco de destino)"}: queda con ${montoMoneda(saldo, c.moneda)}.`];
   });
 }

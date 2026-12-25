@@ -52,8 +52,8 @@ Siete puntos. El CTO pidió crear lo que faltara y asignarlo a Anett.
 | 3. La hoja se reparte sola entre los fondos | Ya existe, con su asiento. Los apuntes nombran cuatro fondos y el tarifario cerrado, cinco: sigue el de asistencia social, según la especificación V2 del CEO |
 | 3. Materiales al Fondo Común | Aplicado el 24-dic: Bolsa Común. Es lo más reciente ([regla](respuestas-contadora-2026-12-24.md)) |
 | 3. Egresos con origen en caja o en banco en bolivianos | Tarea nueva: OPE-05 (SIS-203) |
-| 4. Números de línea de su Excel | Tarea nueva: CAT-05 (SIS-204) |
-| 5. Al cerrar, asiento de caja a banco con glosa editable | El asiento ya existe; la glosa editable va en AHO-07 (SIS-198) |
+| 4. Números de línea de su Excel | Tarea nueva: CAT-05 (SIS-204). El 25-dic el CTO pidió tomar los apuntes como palabra de la contadora: las 14 quedan listas para cargar |
+| 5. Al cerrar, asiento de caja a banco con glosa editable | El asiento ya existe; la glosa editable va en AHO-07 (SIS-198). Hecho el 25-dic, en el mismo paso del cierre |
 | 5. Asiento automático por egreso | Ya existe |
 | 5. Ver aparte los asientos automáticos y los manuales | El Libro Diario muestra todos; el filtro es tarea nueva: REP-07 (SIS-205) |
 | 6. Ahorro habitual por socio; responsable con sus dos cajas | AHO-06 (SIS-197). Asignar cajas por persona ya existe |
