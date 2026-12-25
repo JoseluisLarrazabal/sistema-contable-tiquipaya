@@ -1,5 +1,7 @@
 # Plan — Sistema Contable Sindicato Mixto de Transportistas Tiquipaya (QUIVO)
 
+> **Documento histórico, de antes del 21-dic.** Lo que rige es el plan único, [`plan-28-dic.md`](plan-28-dic.md): todo entra al 28-dic y nada queda para enero.
+
 ## Contexto
 QUIVO/Barnowl cotizó (QV-TIQ-CONT-2026-11, anticipo 30 % ya cobrado, recibo egreso Nº 1711) un sistema contable integral para el sindicato, que hoy usa "Contabilidad Visual" (VFP + SQL Server 2005, BD `kallpalla2025`). Material leído (todo en `Documentos sobre los cuales determinar.../`):
 - Chat equipo (CEO Angel, pasante Anett, CTO Jose Luis): aclaraciones de negocio 22-nov → 9-dic.

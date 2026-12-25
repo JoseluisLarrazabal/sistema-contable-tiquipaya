@@ -6,7 +6,7 @@
 | Orden del CTO | 24-dic: implementar las mejoras y correcciones del CEO «y adaptarlas al plan de implementación, que quede un solo nuevo plan» |
 | Alcance | Todo P1, P2 y P3 al 28-dic: nada queda para enero (CTO, 21-dic) |
 | Ajustes del CEO | Contraste punto por punto: [`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md). Formato de los libros: [`fuentes/especificacion-libro-diario-ceo-v2.md`](fuentes/especificacion-libro-diario-ceo-v2.md) |
-| Estado al 24-dic | 185 de 332 puntos, sin sumar lo del PR #98. 85 tareas abiertas en Linear antes de sumar las del CEO |
+| Estado al 25-dic | **253 de 326 puntos (78 %)**. Los 13 puntos del CEO están en `main` y en producción, cada uno con su prueba: [cómo quedó cada uno](fuentes/respuestas-ceo-2026-12-23-informe.md#cómo-quedó-cada-punto-25-dic). 49 tareas abiertas en Linear: 42 de Anett y 7 sin asignar, del equipo técnico |
 
 Este es el único documento que dice qué sigue y en qué orden. Los demás `plan-*.md` describen cómo se construye cada módulo.
 
@@ -55,10 +55,10 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | Historia | Qué |
 |---|---|
 | EF-10 | **Hecha.** Los rubros salen del plan de cuentas. Cambiarlos no altera lo ya emitido, que es una copia fija |
-| EF-03, EF-04, EF-05 · **CEO** | Flujo de efectivo, cambios en el patrimonio y notas. Hecho en `feat/estados-complementarios` ([`plan-estados-financieros.md`](plan-estados-financieros.md)) |
-| CTB-09, CTB-05 | **Construidas** en `feat/cierre-gestion`: ajustes, cierre de gestión y traslado del resultado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
-| EF-32, EF-33 | **Construidas** en `feat/cierre-gestion`: revisión, aprobación y emisión por QUIVO |
-| EF-07, EF-08 | Reportes detallados y exportación |
+| EF-03, EF-04, EF-05 · **CEO** | **Hechas.** Flujo de efectivo, cambios en el patrimonio y notas ([`plan-estados-financieros.md`](plan-estados-financieros.md)) |
+| CTB-09, CTB-05 | **Hechas:** ajustes, cierre de gestión y traslado del resultado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
+| EF-32, EF-33 | **Hechas:** revisión, aprobación y emisión por QUIVO |
+| EF-07, EF-08 | Reportes detallados y exportación (Anett, 27-dic) |
 
 ### 4. Conciliación, dólares y subcuentas
 
@@ -76,7 +76,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | Historia | Qué |
 |---|---|
 | ACT-02, ACT-03 | **Hechas** (24-dic). Depreciación por línea recta que el sistema calcula y Contabilidad registra, venta y baja con su asiento, historial y reporte comparado con los libros: [`plan-activos.md`](plan-activos.md). Migración `20270206300000`, prueba 185 |
-| PLA-01 a PLA-04 | Planillas, aguinaldo y finiquito |
+| PLA-01 a PLA-04 | Planillas, aguinaldo y finiquito. PLA-02 a PLA-04 **construidas** en `feat/finiquito`; se unen cuando llegue PLA-01, el registro de trabajadores (Anett, 26-dic) |
 | EXT-01 a EXT-04 | Tipo de cambio y UFV del BCB |
 | SEG-02 | **Hecha** (24-dic): descargas de Excel en la bitácora, historial que nadie borra desde el sistema y quién tiene acceso de dueño a la base ([`respaldo.md`](respaldo.md)). Migración `20270206650000`, prueba 191 |
 | COM-02 | **Hecha** (24-dic): del número de un recibo a su asiento y su operación, con los anulados visibles. Sin archivos adjuntos. Migración `20270206660000`, prueba 156 |
@@ -132,7 +132,7 @@ Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber 
 - Tres límites medidos con 60.000 recibos: el Diario se ve de a 100 asientos (0,4 s); el Excel del Diario llega a **20.000 asientos** porque armarlo entero pide 1,9 GB de memoria, y pasado eso se baja por trimestre o mes; se imprime de una vez hasta 15.000 líneas. El Mayor del año de la cuenta más movida tarda 4,2 s, y la base corta a los 8.
 - La búsqueda mira la glosa desde el comienzo de una palabra («ana» no trae «semana») y encuentra por socio, placa, cuenta, número de asiento, código de deuda y comprobante con año o como en el papel.
 - Un asiento de apertura con las deudas de muchas personas no cita el código de ninguna; en el Mayor cada línea dice el de su deuda.
-- Los recibos y comprobantes se imprimen con el mismo número que el Diario, «HR-2027-000001» (rama `feat/numero-impreso`). La hoja de ruta preimpresa no cambia. En Correcciones se puede escribir con el año o sin él (migración `20270201700000`, prueba 156). En pantalla los recibos siguen sin año: son los del año en curso.
+- Los recibos y comprobantes se imprimen con el mismo número que el Diario, «HR-2027-000001». La hoja de ruta preimpresa no cambia. En Correcciones se puede escribir con el año o sin él (migración `20270201700000`, prueba 156). En pantalla los recibos siguen sin año: son los del año en curso.
 
 ### Movimientos del banco y egresos por banco (BAN-06, OPE-05): cómo quedó
 

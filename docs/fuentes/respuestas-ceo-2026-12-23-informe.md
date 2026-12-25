@@ -50,6 +50,30 @@ Por eso el ajuste no se prohíbe, se completa: la contadora elige la cuenta y el
 5. **Número de comprobante.** El ejemplo usa `ING-2027-000001`. Se conservan las series aprobadas por la contadora (`HR`, `AH`, `EG`, `RC`…) con el año: `HR-2027-000001` (NUM-03). El número del Diario tiene que ser el que está en el recibo.
 6. **Colores.** Pide usar los del sistema, no los de la propuesta: se usan los que ya tiene.
 
+## Cómo quedó cada punto (25-dic)
+
+Comprobado en `main` y aplicado en producción. La columna «Cómo está hoy» de arriba describe el sistema **antes** de los cambios.
+
+| # | Qué hace ahora el sistema | Dónde se ve | Prueba |
+|---|---|---|---|
+| 1 | Un solo registro alimenta los cinco estados financieros y el informe económico | Contabilidad, «Estados financieros»; Reportes | 138, 157, 165 |
+| 2 | El delegado solo mira; cobrar se habilita en Configuración | Configuración | 161 |
+| 3 | La garantía recibida es pasivo, sin fondo; el informe ya lo explica | «Cuentas», garantías | 163 |
+| 4 | Devolver 800 y retener 200 en un solo asiento; no se devuelve más de lo recibido | Ficha de la garantía | 163 |
+| 5 | Mayor por persona y por vehículo; código propio de cada subcuenta | Mayor; «Subcuentas» | 159, 167 |
+| 6 | El pase a banco salta sábado, domingo y feriados cargados. Faltan los de 2027 (Anett, SIS-185) | Configuración, feriados | 122, 162 |
+| 7 | Cambiar la fecha del pase por fuerza mayor, en una acción y con motivo | «Movimientos del banco» | 162 |
+| 8 | Ajustes controlados de bancos, deudas, ahorro, inventario y garantías | En la ficha de cada uno | 160, 163, 164 |
+| 9 | En lugar de una alerta, el ajuste pide el socio, la deuda, el artículo o el banco | «¿No encuentras una cuenta?» del asiento manual | 164 |
+| 10 | El Diario va de un día a la gestión completa | Libro Diario | 159 |
+| 11 | Título, gestión, periodo, diez columnas, subtotal por asiento y total general | Libro Diario, Excel e impresión | 159 |
+| 12 | Glosa completa en los asientos automáticos, grabada con el asiento | Libro Diario | 158 |
+| 13 | Tarjeta de la cuenta, cuatro totales, fondo opcional y aviso de saldo | Libro Mayor | 159 |
+
+De la tabla «Ajustes por cuenta»: el deterioro de un activo fijo y sus correcciones van por asiento manual; la depreciación, la venta y la baja las calcula el sistema.
+
+**Falta para darlo por aceptado:** que la contadora compruebe el Diario y el Mayor con cuentas hechas a mano (QA-10, SIS-216) y que valide el formato (DEC-43, SIS-215). Si aparece el documento V3 del Diario, manda sobre este.
+
 ## Pendiente de la contadora
 
 La especificación pide validar con ella nomenclatura, numeración, requisitos formales y fechas antes de aprobar el formato. Va en DEC-43 y no frena la construcción.
