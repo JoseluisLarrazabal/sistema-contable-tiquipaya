@@ -230,6 +230,8 @@ Si se cae internet, la ventanilla cobra con un talonario numerado. Después la c
 | Existencia inicial | `1130101` Inventario | La cuenta que elija la contadora |
 | Conteo con faltante o daño | Cuenta de gasto por faltantes | `1130101` Inventario |
 | Conteo con sobrante | `1130101` Inventario | Cuenta de ingreso por sobrantes |
+| Ajuste de valor, si baja | Cuenta de gasto | `1130101` Inventario |
+| Ajuste de valor, si sube | `1130101` Inventario | Cuenta de ingreso |
 
 La venta genera un solo asiento de cuatro líneas. El costo sale por **promedio ponderado móvil** y nadie lo escribe. No se vende lo que no hay en existencia. En el conteo la contadora escribe cuántas unidades hay y el sistema calcula la diferencia.
 
@@ -320,7 +322,7 @@ No se limita a la contadora: se limita la inconsistencia. Un asiento libre que b
 | Por cobrar y por pagar | Alta, cobro o pago de cada deuda | Condonación o castigo, paso a otra cuenta o persona, saldo inicial, anulación | Ficha de la deuda |
 | Garantías | Recepción y devolución | Retención por daños, paso a otra cuenta o persona | Ficha de la garantía |
 | Ahorro de socios | Depósito y devolución | Paso de un depósito al socio correcto, saldo inicial | Consulta de ahorros |
-| Inventario | Compra y venta | Conteo físico con faltante, sobrante o daño; existencia inicial | Materiales, Contar y ajustar |
+| Inventario | Compra y venta | Conteo físico con faltante, sobrante o daño; ajuste de valor sin cambiar las unidades; existencia inicial | Materiales, Contar y ajustar |
 | Activos fijos | Compra | Depreciación, venta, baja y correcciones | Automático en «Activos fijos», cuando Contabilidad lo registra; lo demás, asiento manual |
 
 Todo ajuste guarda motivo, usuario, fecha y su asiento. Los de deudas e inventario piden además el respaldo. En la pantalla del asiento manual, «¿No encuentras una cuenta?» dice dónde se ajusta cada una.
@@ -411,6 +413,8 @@ Cada mes pasa de **abierto** a **en revisión** y a **cerrado**. En revisión y 
 ### Cierre de la gestión
 
 El orden es: balance de comprobación, asientos de ajuste, balance ajustado, revisión y aprobación de QUIVO, estados financieros emitidos y asiento de cierre. La contadora registra los ajustes y envía la gestión a revisión. Solo se aprueba si el balance, el flujo de efectivo y el patrimonio cuadran. El asiento de cierre lleva ingresos y gastos a `3310101` Excedente o déficit de gestión y de ahí al resultado acumulado. Los demás saldos siguen en la gestión nueva sin otro asiento.
+
+Los estados financieros definitivos llevan al lado las cifras de la gestión anterior, tomadas de la versión que se emitió. Por eso, para aprobar una gestión primero hay que emitir la anterior. En la primera gestión con asientos sale una sola columna.
 
 Hasta que se registra el cierre, el balance muestra el resultado del año en un renglón propio del patrimonio, para que la igualdad se cumpla.
 

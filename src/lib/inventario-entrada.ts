@@ -1,17 +1,18 @@
 // Forma de la entrada de venta, compra y existencia inicial. Aquí solo se valida que los datos estén completos: precios, existencias y cuentas los decide la base.
-import { parsearMonto } from "./dinero.ts";
+import { aCentavos, parsearMonto } from "./dinero.ts";
 import { UUID } from "./socios-entrada.ts";
 
 export type EntradaVenta = { lineas: string; total: string; persona: string; vehiculo: string };
 export type EntradaCompra = { forma: string; lineas: string; persona: string; respaldo: string; cuenta: string; vencimiento: string };
 export type EntradaInicial = { articulo: string; cantidad: string; valor: string; cuenta: string; fondo: string };
-export type EntradaConteo = { articulo: string; contadas: string; quedan: string; valor: string; cuenta: string; fondo: string; motivo: string; respaldo: string };
+// «que»: se corrigen las unidades (conteo) o el valor total de las que hay; «quedan» y «valen» son lo que mostraba la pantalla.
+export type EntradaConteo = { que: string; valen: string; articulo: string; contadas: string; quedan: string; valor: string; cuenta: string; fondo: string; motivo: string; respaldo: string };
 export type LineaCompra = { articulo: string; cantidad: string; importe: string };
 
 export const VENTA_VACIA: EntradaVenta = { lineas: "{}", total: "", persona: "", vehiculo: "" };
 export const COMPRA_VACIA: EntradaCompra = { forma: "contado", lineas: "[]", persona: "", respaldo: "", cuenta: "", vencimiento: "" };
 export const INICIAL_VACIA: EntradaInicial = { articulo: "", cantidad: "", valor: "", cuenta: "", fondo: "" };
-export const CONTEO_VACIO: EntradaConteo = { articulo: "", contadas: "", quedan: "", valor: "", cuenta: "", fondo: "", motivo: "", respaldo: "" };
+export const CONTEO_VACIO: EntradaConteo = { que: "unidades", valen: "", articulo: "", contadas: "", quedan: "", valor: "", cuenta: "", fondo: "", motivo: "", respaldo: "" };
 
 type Valida = { ok: true; datos: Record<string, unknown> } | { ok: false; campo: string; error: string };
 const mal = (campo: string, error: string) => ({ ok: false as const, campo, error });
@@ -98,19 +99,35 @@ export function validarInicial(e: EntradaInicial): Valida {
   return { ok: true, datos: { articulo: e.articulo, cantidad, valor: valor / 100, cuenta: e.cuenta, ...(e.fondo ? { fondo: e.fondo } : {}) } };
 }
 
-// Cero también es un conteo: no queda ninguno. «quedan» es lo que mostraba la pantalla; la base avisa si cambió mientras se contaba.
+// Cero también es un conteo: no queda ninguno. La base avisa si lo que mostraba la pantalla cambió mientras tanto.
 export function validarConteo(e: EntradaConteo): Valida {
   if (!texto(e?.articulo)) return mal("articulo", "Elige el artículo.");
+  const corrige = e.que === "valor" ? corregirValor(e) : contar(e);
+  if (!corrige.ok) return corrige;
+  if (!texto(e.cuenta)) return mal("cuenta", "Elige la cuenta del gasto o del ingreso.");
+  if (!texto(e.fondo)) return mal("fondo", "Elige el fondo.");
+  const motivo = texto(e.motivo).trim(), respaldo = texto(e.respaldo).trim();
+  if (!motivo || motivo.length > 200) return mal("motivo", "Escribe el motivo (hasta 200 letras).");
+  if (!respaldo || respaldo.length > 200) return mal("respaldo", "Escribe el respaldo: acta, nota o informe (hasta 200 letras).");
+  return { ok: true, datos: { articulo: e.articulo, ...corrige.datos, cuenta: e.cuenta, fondo: e.fondo, motivo, respaldo } };
+}
+
+function contar(e: EntradaConteo): Valida {
   if (!/^\s*\d{1,6}\s*$/.test(texto(e.contadas))) return mal("contadas", "Escribe cuántas unidades contaste: un número entero, o 0 si no queda ninguna.");
   if (!/^\d{1,7}$/.test(texto(e.quedan))) return mal("articulo", "Recarga la página e intenta de nuevo.");
   const contadas = Number(e.contadas), quedan = Number(e.quedan);
   if (contadas === quedan) return mal("contadas", "El conteo coincide con el sistema: no hay nada que ajustar.");
   const valor = texto(e.valor).trim() ? centavos(e.valor) : undefined;
   if (valor === null || (quedan === 0 && valor === undefined)) return mal("valor", "Escribe cuánto valen en total, como 1500 o 1500,50.");
-  if (!texto(e.cuenta)) return mal("cuenta", "Elige la cuenta del gasto o del ingreso.");
-  if (!texto(e.fondo)) return mal("fondo", "Elige el fondo.");
-  const motivo = texto(e.motivo).trim(), respaldo = texto(e.respaldo).trim();
-  if (!motivo || motivo.length > 200) return mal("motivo", "Escribe el motivo (hasta 200 letras).");
-  if (!respaldo || respaldo.length > 200) return mal("respaldo", "Escribe el respaldo: acta, nota o informe (hasta 200 letras).");
-  return { ok: true, datos: { articulo: e.articulo, contadas, quedan, ...(valor === undefined ? {} : { valor: valor / 100 }), cuenta: e.cuenta, fondo: e.fondo, motivo, respaldo } };
+  return { ok: true, datos: { contadas, quedan, ...(valor === undefined ? {} : { valor: valor / 100 }) } };
+}
+
+// Las unidades no cambian: viaja cuántas y cuánto valían, y el valor total correcto.
+function corregirValor(e: EntradaConteo): Valida {
+  if (!/^\d{1,7}$/.test(texto(e.quedan)) || !/^\d{1,11}(\.\d{1,2})?$/.test(texto(e.valen))) return mal("articulo", "Recarga la página e intenta de nuevo.");
+  const quedan = Number(e.quedan), valen = Number(e.valen), valor = centavos(texto(e.valor));
+  if (quedan === 0) return mal("articulo", "No queda ninguna unidad de ese artículo: no hay nada que valorar.");
+  if (valor === null) return mal("valor", "Escribe cuánto valen en total: un importe mayor que cero, como 1500 o 1500,50.");
+  if (valor === aCentavos(valen)) return mal("valor", "Ese es el valor que ya tienen: no hay nada que ajustar.");
+  return { ok: true, datos: { contadas: quedan, quedan, valen, valor: valor / 100 } };
 }

@@ -68,3 +68,16 @@ Lo que se apartó de las decisiones o las precisa:
 **Por confirmar con la contadora:** anular una compra vieja después de vender puede dejar un costo unitario fuera de rango. Ejemplo: se compran 10 unidades a Bs 1 cada una y después 10 a Bs 100 cada una, se venden 9 y se anula la primera compra: queda 1 unidad a Bs 545,50. El comportamiento no se cambió.
 
 Pendiente: el cierre de gestión (CTB-05) no puede saldar cuentas de inventario.
+
+## Ajuste de valor (INV-04, SIS-223, 25-dic)
+
+El CEO pide, entre los ajustes de inventario, «ajustes de valoración». Migración `20270206970000_inventario_valoracion.sql`, prueba 199. Se usa cuando la cantidad está bien y el valor no: costo mal cargado o pérdida de valor.
+
+- **Dónde:** Materiales, «Contar y ajustar», «El valor». Contabilidad y Administración.
+- **Qué se escribe:** el valor total correcto. La pantalla dice cuánto sube o baja y cuánto queda cada unidad. Motivo, respaldo, cuenta y fondo, como en el conteo.
+- **Asiento:** si baja, Debe la cuenta de gasto y Haber inventario; si sube, Debe inventario y Haber la cuenta de ingreso.
+- **Lo ya vendido no cambia:** el costo nuevo vale desde ese momento.
+- **No puede quedar en cero:** para dar de baja unidades se usa el conteo.
+- **Se anula** como un ajuste por conteo, si es el último movimiento del artículo.
+- **Una compra anterior al ajuste de valor no se puede anular** mientras ese ajuste siga en pie: el valor corregido se repartiría entre las unidades que quedan. Primero se anula el ajuste; si ya hubo movimientos después, se corrige con un conteo. Una venta sí se anula.
+- **Si el valor o las unidades cambiaron** mientras se escribía, se rechaza y pide revisar.

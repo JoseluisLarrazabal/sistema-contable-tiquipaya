@@ -1093,6 +1093,7 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .ef-tbl .ef-rubro th { padding-left: 28px; }
 .ef-emitido :is(.ef-comprueba:not(.lib-error), .ef-nota) { display: none; } /* explicaciones del preliminar: no van en el documento definitivo */
 .ef-firma { margin-top: 48px; }
+.ef-firma small { display: block; }
 .cg-pasos { list-style: none; margin: 0; padding: 0; }
 .cg-pasos > li { max-width: 900px; }
 .cg-pasos > li[aria-current] { box-shadow: inset 5px 0 0 var(--color-accent); }
