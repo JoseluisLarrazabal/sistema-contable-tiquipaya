@@ -5,7 +5,7 @@ import { Campo } from "@/components/campo";
 import type { HojaPrevia } from "../../datos";
 
 // Campos del formulario de hojas o semanas previas. Una exención lleva 0 y el motivo obligatorio; sin exención, la cantidad.
-export function CamposHojasPrevias({ gestion, unidad, anual, previa }: { gestion: number; unidad: "hojas" | "semanas"; anual: boolean; previa?: HojaPrevia }) {
+export function CamposHojasPrevias({ gestion, unidad, anual, previa }: { gestion?: number; unidad: "hojas" | "semanas"; anual: boolean; previa?: HojaPrevia }) {
   const [exento, setExento] = useState(previa?.exento ?? false);
   return (
     <>

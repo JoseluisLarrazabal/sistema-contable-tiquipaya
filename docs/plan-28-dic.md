@@ -1,70 +1,262 @@
-# Plan hasta el 28-dic: alcance completo
+# Plan de implementación único, hasta el 28-dic
 
 | | |
 |---|---|
-| Fecha | 18-dic-2026 |
-| Decisión | El alcance completo de P1 se entrega el 28-dic. No se recorta (CTO, 18-dic) |
-| Punto de partida | 54 de 164 puntos construidos: 24 cerrados y 30 en tareas abiertas |
-| Reemplaza | El orden de «Siguiente paso concreto» del handoff |
+| Versión | 2, del 24-dic-2026. Reemplaza la del 18 y 21-dic e incorpora los ajustes del CEO del 23-dic |
+| Orden del CTO | 24-dic: implementar las mejoras y correcciones del CEO «y adaptarlas al plan de implementación, que quede un solo nuevo plan» |
+| Alcance | Todo P1, P2 y P3 al 28-dic: nada queda para enero (CTO, 21-dic) |
+| Ajustes del CEO | Contraste punto por punto: [`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md). Formato de los libros: [`fuentes/especificacion-libro-diario-ceo-v2.md`](fuentes/especificacion-libro-diario-ceo-v2.md) |
+| Estado al 25-dic | **259 de 326 puntos (79 %)**. Los 13 puntos del CEO están en `main` y en producción, cada uno con su prueba: [cómo quedó cada uno](fuentes/respuestas-ceo-2026-12-23-informe.md#cómo-quedó-cada-punto-25-dic). 49 tareas abiertas en Linear: 42 de Anett y 7 sin asignar, del equipo técnico |
 
-## Ampliación del 21-dic: nada queda para enero
+Este es el único documento que dice qué sigue y en qué orden. Los demás `plan-*.md` describen cómo se construye cada módulo.
 
-Decisión del CTO, 21-dic por la noche: «nada queda planificado para enero, todo será para el 28». Deja sin efecto las fechas de P2 (enero) y P3 (febrero) del backlog y todo «se deja para enero» de los demás planes. Se interpreta que incluye P3, que tenía fechas entre el 25-ene y el 20-feb.
+## Orden
 
-**Lo que falta, en puntos:** P1 45, P2 83, P3 77. Son **205**, más lo pedido el 21-dic, que no está estimado (correlativos anuales, nivelación de varias gestiones, pase automático a banco).
+Los ajustes del CEO van marcados con **CEO**. Dentro de cada bloque, de arriba hacia abajo.
 
-**Riesgo, avisado al CTO:** entre el 18 y el 21-dic se construyeron 65 puntos, unos 16 por día. Entre el 22 y el 27 harían falta 34 por día, el doble. A ese ritmo entran unos 96: P1 completo y algo más de la mitad de P2. Por eso el orden de abajo importa: si algo no llega, es lo último de la lista. Los controles y las pruebas no se recortan para ganar tiempo.
+### 1. Antes del primer cobro real (24 al 26)
 
-| Orden | Bloque | Historias |
+Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
+
+| Historia | Qué | Quién |
 |---|---|---|
-| 1 | En curso: cuentas por cobrar y pagar, correlativos anuales, nivelación y frecuencias | CXC-01/02, CXP-01/02 |
-| 2 | Lo que se usa el primer día y para cerrar diciembre: cierre del día y pase automático a banco, asiento manual y cierre de mes, apertura, devolución de ahorros con su consulta | CTB-04, CTB-03, AHO-02, AHO-03 |
-| 3 | Resto de P1: inventario y venta de materiales, dólares y comprobantes, monitoreo, contingencia | INV-01, AUX-04/05, COM-01, DEV-03, CNT-01 |
-| 4 | Corregir errores de días anteriores y entregar el Canastón | ROL-03, KAR-05, ARQ-06, CXC-05, CAN-01 |
-| 5 | Estados financieros e informe a las bases | EF-10, EF-01, EF-02, EF-07, EF-08, CC-02 |
-| 6 | Cartera, ficha del socio, aportes, conciliaciones | CXC-03/04, CXP-03/04, SOC-01/02, APO-01, CONC-01, BAN-02 a 05, KAR-04 |
-| 7 | Inventario valorizado y moneda extranjera | INV-02/03, FX-02, EXT-01 a 04 |
-| 8 | Cierre de gestión, activos y resto de estados financieros | CTB-09, CTB-05, EF-32, ACT-01 a 03, EF-03 a 06 ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
-| 9 | Planillas y lo demás | PLA-01 a 03, CTB-07, COM-02, BEN-01, DASH-01, SEG-01, SEG-02, SEG-04 |
-| 10 | Pruebas y entrega | QA-01 a 04, IMP-01, IMP-02, CAP-01. QA-01, QA-03, IMP-01 y CAP-01 conservan su fecha (26 y 27) |
+| CTB-12 · **CEO** | **Hecha.** Glosa completa en los asientos automáticos. Se graba con el asiento y no se cambia | Equipo técnico |
+| REP-08 · **CEO** | **Hecha.** Libro Diario con su formato y hasta la gestión completa. Incluye REP-07 | Equipo técnico |
+| REP-09 · **CEO** | **Hecha.** Libro Mayor con su formato, por persona y vehículo. Incluye CXC-07 | Equipo técnico |
+| ROL-06 · **CEO** | **Hecha.** El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
+| BAN-06 y OPE-05 · **CEO** | **Hechas.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
+| CXC-05, CC-02 | **Hechas.** Estado de cuenta en Excel e informe a las bases | Equipo técnico |
+| Socios y vehículos | **Cargados en producción el 25-dic:** 843 personas y 847 vehículos. Falta que la contadora aclare 283 filas y repetir el programa con ellas | Equipo técnico y CTO |
+| CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato. **Cargado en producción el 25-dic lo que estaba listo** (precios principales, feriados nacionales, 62 conceptos, 46 materiales, 6 cajas, 6 fondos); faltan 52 filas por validar | Anett |
+| ARQ-09 y COM-04 | **Hechas** (25-dic): arqueos juntos con nombres para firmar y tres firmas en los pagos | Equipo técnico |
+| AHO-06 | **Hecha** (25-dic): ahorro habitual por socio, y camioneta por mes | Equipo técnico |
+| ARQ-08, ID-05, OPE-03 | Correcciones de la contadora | Anett |
+| OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
+| QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Falta T13, que depende de EXT-04 | Equipo técnico |
 
-**No depende solo del desarrollo:** planillas necesita la respuesta de DEC-09 (régimen, bono de antigüedad, formatos); el tipo de cambio automático, el acceso al servicio del BCB; el acta de IMP-02, la firma del sindicato. Se construye con parámetros y se deja listo para completar.
+### 2. Primera semana de uso (26 al 28)
 
-## Orden de trabajo de P1 (18-dic)
-
-Lo que la contadora marcó como indispensable va primero. Cada bloque termina mergeado, con CI verde y revisado.
-
-| Días | Bloque | Issues |
+| Historia | Qué | Quién |
 |---|---|---|
-| 18–19 | Cerrar lo que está en revisión: calendario, configuración inicial, egresos (en ese orden) | OPE-02, CFG-01a |
-| 19–20 | Reparto por fondo, nivelación, frecuencias; conceptos, reglas y tarifas | CC-01, KAR-03, AUX-02, CFG-01b |
-| 20–21 | Otros ingresos y reposición, anulación del mismo día, apertura y arqueo; usuarios y carga del plan de cuentas | OPE-01, AUX-03, ROL-02, ARQ-01 a 05, CFG-01c |
-| 22 | Producción y respaldo con restauración probada; ticket térmico de ahorro | DEV-03, SEG-03, AHO-01 |
-| 22–23 | Los cuatro reportes diarios; tipo de cambio; bancos y traspasos | REP-01 a 04, FX-01, BAN-01, COM-01, NUM-02 |
-| 23–24 | Inventario y venta de materiales; cuentas por cobrar y por pagar | INV-01, AUX-04/05, CXC-01/02, CXP-01/02 |
-| 25–26 | Libro diario, mayor, sumas y saldos; apertura; kardex y Canastón | CTB-06, CTB-03, KAR-01/02 |
-| 26 | Día completo con datos ficticios, prueba con la contadora y contingencia. **Desde la noche solo entran correcciones** | QA-01, QA-03, QA-05, IMP-01, CNT-01 |
-| 27 | Ensayo en producción con la base vacía, capacitación, series y primer número | CAP-01 |
-| 28 | Arranque | |
+| CTB-08 | **Hecha.** Número de la boleta de cada depósito del cierre del día: lo anota la contadora en «Movimientos del banco», al volver del banco | Equipo técnico |
+| AHO-05, AHO-04 · **CEO** | **Hechas.** Ahorro hasta el 30-nov y desde la semana 1; en medio solo Contabilidad, con motivo. Avisos de plazo del ahorro (15 días antes) y del Canastón (30 días antes) en Cobrar, para la contadora y la auxiliar | Equipo técnico |
+| CAJ-02 · **CEO** | **Hecha.** Cambiar la fecha del pase a banco por fuerza mayor | Equipo técnico |
+| OPE-06 · **CEO** | **Hecha.** Garantías: recibir, devolver y retener una parte | Equipo técnico |
+| CTB-13 e INV-03 · **CEO** | **Hechas.** Ajustes controlados: por cobrar, por pagar, ahorro e inventario | Equipo técnico |
+| AHO-07 | Pase a banco con glosa editable, también del ahorro. Construido el 25-dic por el equipo técnico | Equipo técnico |
+| KAR-09 | Mueve dinero: diseño con visto bueno antes de programar | Anett |
+| CXC-03, CXC-04, CXP-03, SOC-01, SOC-02 | Cartera, vencimientos y ficha del socio | Anett |
+| COM-01 | **Hecho en el sistema.** Recibos de cobro, ahorro, materiales y otros ingresos en rollo de 80 mm, elegible por puesto. Falta probar con la impresora real | Equipo técnico; modelo de impresora, Anett |
+| QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
+| CFG-02 | **Hecha.** A qué fondo va cada concepto, en una pantalla y con fecha ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md)) | Equipo técnico |
+| FON-01 | **Hecha.** Traspasos entre fondos: un asiento manual con el fondo del que sale en el Debe y el fondo al que va en el Haber, y una constancia en carta que firman el responsable de caja y el delegado. No mueve caja ni banco. Antes del primero, la contadora elige la cuenta, la misma en los dos lados (SIS-166). Límite: el informe a las bases muestra lo cobrado y lo pagado, así que un traspaso no aparece ahí | Equipo técnico |
 
-Los correlativos anuales tienen que estar antes del 1-ene.
+### 3. Los cinco estados financieros y el cierre
+
+El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: el primer uso es el cierre de la gestión 2026.
+
+| Historia | Qué |
+|---|---|
+| EF-10 | **Hecha.** Los rubros salen del plan de cuentas. Cambiarlos no altera lo ya emitido, que es una copia fija |
+| EF-03, EF-04, EF-05 · **CEO** | **Hechas.** Flujo de efectivo, cambios en el patrimonio y notas ([`plan-estados-financieros.md`](plan-estados-financieros.md)) |
+| CTB-09, CTB-05 | **Hechas:** ajustes, cierre de gestión y traslado del resultado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
+| EF-32, EF-33 | **Hechas:** revisión, aprobación y emisión por QUIVO |
+| EF-07, EF-08 | Reportes detallados y exportación (Anett, 27-dic) |
+
+### 4. Conciliación, dólares y subcuentas
+
+| Historia | Qué |
+|---|---|
+| CTB-11 · **CEO** | **Hecha.** Código propio para la subcuenta de cada socio y vehículo. Cada persona y cada vehículo recibe un número fijo que pone la base; con el código de la cuenta forma el de su subcuenta: `1120103-0007` es la persona 7 y `1120103-0007-0012`, su vehículo 12. El vehículo separa solo en las cuentas de deudas por cobrar: ahí `-0000` es lo que no corresponde a ningún vehículo y el código corto es el total de la persona. «Contabilidad», «Subcuentas» da el saldo de cada una, con total por propietario, y abre su Mayor. El plan no crece con una cuenta por socio |
+| BAN-03, BAN-04, BAN-05 | **Hechas** (24-dic). «Contabilidad», «Conciliación bancaria»: relacionar el extracto con los libros, explicar lo que falta en cada lado y cerrar con diferencia cero. La cerrada se imprime o baja en Excel con su extracto; Administración la reabre y la versión anterior se conserva. No crea asientos. Migración `20270206200000`, prueba 184 |
+| FX-02, FX-03 | **Hechas** (24-dic). Ajuste por tipo de cambio de los saldos en dólares y custodia ([`plan-ajuste-cambio.md`](plan-ajuste-cambio.md)). Migración `20270206500000`, prueba 187. «Otros ingresos» cobra en dólares y los recibos dicen la moneda: migración `20270206600000`, prueba 188 |
+| DEC-17 | Préstamos en dólares |
+| CTB-07 | **Hecha** (24-dic). Cambio de versión del plan de cuentas: los saldos pasan con asientos, por socio, fondo y deuda ([`plan-cambio-plan.md`](plan-cambio-plan.md)). Migración `20270206400000`, prueba 186 |
+| KAR-04, APO-01 | Kardex y aportes |
+
+### 5. Lo último en entrar, y lo primero en quedar fuera
+
+| Historia | Qué |
+|---|---|
+| ACT-02, ACT-03 | **Hechas** (24-dic). Depreciación por línea recta que el sistema calcula y Contabilidad registra, venta y baja con su asiento, historial y reporte comparado con los libros: [`plan-activos.md`](plan-activos.md). Migración `20270206300000`, prueba 185 |
+| PLA-01 a PLA-04 | Planillas, aguinaldo y finiquito. PLA-02 a PLA-04 **construidas** en `feat/finiquito`; se unen cuando llegue PLA-01, el registro de trabajadores (Anett, 26-dic) |
+| EXT-01 a EXT-04 | Tipo de cambio y UFV del BCB |
+| SEG-02 | **Hecha** (24-dic): descargas de Excel en la bitácora, historial que nadie borra desde el sistema y quién tiene acceso de dueño a la base ([`respaldo.md`](respaldo.md)). Migración `20270206650000`, prueba 191 |
+| COM-02 | **Hecha** (24-dic): del número de un recibo a su asiento y su operación, con los anulados visibles. Sin archivos adjuntos. Migración `20270206660000`, prueba 156 |
+| DASH-01 | **Hecha** (25-dic): «Resumen», con los saldos y lo que hay que atender. Sin migración |
+| SEG-04 | **Cumplida sin código:** ninguna gestión se retira de la base ([`respaldo.md`](respaldo.md#gestiones-anteriores)) |
+| EF-06, SEG-01, BEN-01 | Indicadores y usuarios (Anett). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
+| QA-02, QA-04, IMP-02 | Simulaciones completas, manual y acta |
+
+**Cierre de la gestión:** DOC-01 mantiene el informe contable y la guía al día con cada cambio unido.
+
+## Riesgo
+
+**Decisión del CTO, 24-dic:** entra todo para el 28. Anett termina 62 puntos y el equipo técnico 43, más el cierre de gestión; el reparto con fechas está en [`linear.md`](linear.md). Referencia del ritmo: entre el 18 y el 21-dic se construyeron unos 16 puntos por día. Los controles y las pruebas no se recortan para ganar tiempo.
+
+Las pruebas automáticas de GitHub funcionan desde que el repositorio es público. Lo que sigue detenido por la facturación de la cuenta es el **respaldo diario**, que corre en un repositorio privado: el último automático bueno es del 23-dic. Hasta que se resuelva, se hace uno a mano antes de cada cambio en producción.
+
+## Detalle de los ajustes del CEO
+
+REP-07, CXC-07 y OPE-05 estaban a nombre de Anett y sin empezar. Las toma el equipo técnico porque reescriben las mismas funciones que REP-08, REP-09 y BAN-06; dos personas sobre la misma función ya duplicaron trabajo en los PR #88 y #90. A Anett le quedan DEC-43 (preguntas a la contadora) y QA-10 (comprobar los libros con cuentas hechas a mano).
+
+### Glosa (CTB-12)
+
+1. La arma la base al contabilizar, con lo que ya está registrado: concepto, semanas y gestión, placa a la fecha del recibo, detalle escrito por quien registró y número de comprobante con año.
+   - Hoja: «Por concepto de venta de hoja de ruta, semana 2, gestión 2027, placa 1234ABC, según recibo HR-2027-000001.»
+   - Egreso: «Por concepto de material de escritorio: <glosa de la contadora>, según comprobante EG-2027-000001, respaldo Factura 123.»
+2. **El nombre del socio no va en la glosa.** El texto no se puede cambiar después; el nombre sale de la línea del asiento, donde ya está.
+3. No se reescribe ningún asiento existente. En producción no hay ninguno.
+
+### Libro Diario (REP-08)
+
+1. Diez columnas en este orden: fecha contable, N.º de asiento, tipo, N.º de comprobante, código, cuenta, glosa, Debe, Haber, fondo. Los datos del asiento van solo en su primera línea.
+2. Subtotal por asiento y total general. Un asiento sí y uno no llevan fondo de color; además los separan una línea y el subtotal, para que se distingan en blanco y negro.
+3. Los fondos salen detallados. «Agrupar fondos» y «Ocultar columna Fondo» son opciones de vista y no cambian los importes.
+4. Consulta por gestión: mes, trimestre, gestión completa o fechas. Filtros: tipo, origen (automático o manual), cuenta, fondo o «sin fondo», y búsqueda por glosa, placa, socio o comprobante. El asiento sale siempre entero.
+5. **Volumen.** Con 60.000 asientos ficticios en un año (200.000 líneas), traer todo de una vez tarda 6,9 s y pesa 43 MB; la base corta a los 8 s. Por eso la pantalla va por páginas de asientos enteros y el Excel se arma mes por mes. Un PDF de un año así son miles de hojas: se imprime por mes o trimestre.
+6. Excel con dos hojas: la presentación con subtotales y los datos planos, con fecha, número, tipo, comprobante y glosa repetidos en cada línea.
+7. La gestión es la del año de la fecha contable. Una hoja de 2027 cobrada el 29-dic-2026 está en el Diario de 2026, y su glosa dice «gestión 2027».
+
+### Libro Mayor (REP-09)
+
+Tarjeta de la cuenta con su naturaleza; saldo anterior, total Debe, total Haber y saldo final; columnas fecha, asiento, comprobante, glosa, Debe, Haber, saldo (D o A) y fondo opcional; filas alternas; aviso de saldo consistente o contrario. Filtro por persona y por vehículo. La suma de los Mayores por persona da el Mayor de la cuenta.
+
+### Verificación
+
+- Los nueve criterios de la sección 7 de la especificación y los seis de la 9, uno por uno: los tres asientos del ejemplo suman 1.150,00 en Debe y Haber.
+- pgTAP de cada función nueva, matriz de roles y la medición con 60.000 asientos.
+- Navegador a 1366 y 390 px, PDF y Excel leído por dentro.
+
+### Cómo quedó (glosa y libros)
+
+- Migraciones `20270131100000_glosa_asientos` y `20270131200000_libros_formato`, pruebas 158 y 159. Lectura en `contabilidad/datos.ts`; textos y periodos en `src/lib/libros.ts`.
+- La glosa no lleva el nombre del socio ni el motivo de salud o la carta de una devolución anticipada. Los asientos que no mueven caja (condonar, dar de alta una deuda) conservan su glosa corta.
+- Tres límites medidos con 60.000 recibos: el Diario se ve de a 100 asientos (0,4 s); el Excel del Diario llega a **20.000 asientos** porque armarlo entero pide 1,9 GB de memoria, y pasado eso se baja por trimestre o mes; se imprime de una vez hasta 15.000 líneas. El Mayor del año de la cuenta más movida tarda 4,2 s, y la base corta a los 8.
+- La búsqueda mira la glosa desde el comienzo de una palabra («ana» no trae «semana») y encuentra por socio, placa, cuenta, número de asiento, código de deuda y comprobante con año o como en el papel.
+- Un asiento de apertura con las deudas de muchas personas no cita el código de ninguna; en el Mayor cada línea dice el de su deuda.
+- Los recibos y comprobantes se imprimen con el mismo número que el Diario, «HR-2027-000001». La hoja de ruta preimpresa no cambia. En Correcciones se puede escribir con el año o sin él (migración `20270201700000`, prueba 156). En pantalla los recibos siguen sin año: son los del año en curso.
+
+### Movimientos del banco y egresos por banco (BAN-06, OPE-05): cómo quedó
+
+- **Egresos** ofrece a Contabilidad el banco general en bolivianos en «Sale de». El respaldo tiene que llevar el número del cheque o de la transferencia. El banco de ahorros no paga egresos.
+- **Cajas y arqueo, «Banco»**: comisión, interés y depósitos directos en el banco general (se dice quién depositó). El banco de ahorros solo admite su comisión, su interés y traspasos. Registra Contabilidad; Administración puede además imprimir y anular; los que miran ven la lista. Si el concepto no tiene fondo propio, se elige.
+- Son dos usos nuevos de concepto, «comisión que cobra» e «interés que abona», uno por organización, con importe libre. Los crea la contadora en Conceptos: sin ellos la pantalla avisa.
+- Entra con la **fecha del extracto**, aunque ese día ya esté cerrado, mientras el mes siga abierto: el banco no se arquea y el cierre del día es de las cajas. No abre un día por cerrar. Anterior al saldo de apertura de esa cuenta se rechaza: el saldo ya lo incluye. Del mismo día de la apertura se admite: hay que mirar si el saldo ya lo contaba.
+- Anularlo lleva la **misma fecha** mientras ese mes siga abierto; con el mes cerrado, la de hoy.
+- Los reportes «Ingresos por documento» y «Resumen de ingresos» suman lo que entró por el banco y permiten separarlo.
+- Un egreso por banco sin cuenta contable se rechaza; desde la caja sigue quedando pendiente.
+- La misma cuenta, concepto, fecha, importe y referencia dos veces se rechaza y dice con qué comprobante se registró.
+- **Omitido:** pagar o cobrar deudas por banco (el camino es traspasar a la caja y pagar) y las cuentas en dólares. El interés del banco de ahorros queda en esa cuenta: no se puede cruzar al banco general por traspaso.
+- Migración `20270201100000_banco_movimientos`, prueba 160.
+
+### Cambiar la fecha del pase a banco (CAJ-02): cómo quedó
+
+- **Dónde:** Cajas y arqueo, Cierre del día, último cierre, «Cambiar la fecha». Contabilidad y Administración, con motivo. Propone el siguiente día hábil.
+- **Qué hace:** en un solo paso anula el pase con su asiento inverso **en su misma fecha** y registra otro igual con la nueva, con número propio. Quedan enlazados, y la glosa del nuevo dice de qué cierre es, qué fecha tenía y por qué cambió. Ningún asiento se edita.
+- **Mientras tanto** el dinero figura en la caja, que es donde está. Los días entre el cierre y la nueva fecha no se cierran por separado: entran en el cierre de ese día, igual que un fin de semana.
+- **Se rechaza:** un día en que el banco no atiende, antes del cierre o a más de 30 días, un mes cerrado, un pase cuyo día ya se cerró, y si el banco ya usó ese dinero.
+- **Feriado cargado tarde:** al guardarlo avisa qué pase cae en ese día y dónde moverlo; no lo mueve solo.
+
+### Garantías de alquiler (OPE-06): cómo quedó
+
+Migración `20270201400000_garantias`, prueba 163. No hay módulo nuevo: una garantía es una deuda por pagar de Cuentas, en `2140103` (o `2140104` en dólares), que ya impide devolver más de lo recibido o dos veces.
+
+- **Recibir:** Cuentas, Nueva deuda, «Garantía o préstamo recibido». Debe caja, Haber garantías. El departamento va en la descripción y el fin del contrato en el vencimiento.
+- **Ver las abiertas:** Cuentas, Por pagar, filtro por cuenta. Dice quién, cuánto y desde cuándo. Su saldo es el del Mayor de la cuenta (lo exige la prueba).
+- **Devolver:** desde la ficha, todo o una parte.
+- **Retener:** «Retener una parte», con importe, motivo, cuenta de ingreso y fondo. Sale un solo asiento: Debe garantías 1.000, Haber caja 800, Haber ingreso 200. El comprobante muestra los tres importes y la glosa dice por qué se retuvo.
+- **Retener todo** no mueve dinero: se hace con «Condonar».
+- Los conceptos `10015` y `EG-6110601` dejan de cargarse: con la cuenta marcada, una garantía no puede entrar ni salir por otro lado.
+- **Decisión:** la cuenta del ingreso por daños se elige al retener, entre las de ingreso, y no se fija en Configuración: son pocos casos y pueden ser cuentas distintas. Anett indica cuál usar en DEC-43; se propone `4310101`.
+- **Límites:** solo se retiene en bolivianos. Lo retenido no aparece en los reportes de cobros, porque ese día no entró dinero; sí en el Diario, el Mayor y el Estado de Resultados.
+
+### Ajustes contables controlados (CTB-13, INV-03): cómo quedó
+
+Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con detalle siguen sin asiento manual libre; cada una tiene su ajuste, que mueve a la vez el libro y el detalle. La prueba exige, después de cada ajuste, que el detalle sume el saldo de la cuenta.
+
+| Cuenta | Ajuste | Dónde |
+|---|---|---|
+| Por cobrar, por pagar, garantías | El saldo pasa a otra cuenta o a otra persona, en un solo asiento. Lo pagado queda en la deuda vieja; la nueva hereda las cuotas que faltan. Se anula mientras la nueva no tenga movimientos; después, se pasa de vuelta. Una multa trasladada sigue bloqueando el Canastón | Ficha de la deuda |
+| Ahorro | Un depósito cargado a otro socio: recibo nuevo al correcto y anulación del otro, en la misma caja y a la vez. Quedan enlazados | Consulta de ahorros |
+| Inventario | Se escribe lo contado; el sistema calcula la diferencia al costo promedio. Cubre faltante, sobrante y daño: cambia la cuenta que se elige | Materiales, «Contar y ajustar» |
+| Caja y banco | Ya estaban: arqueo, traspasos y movimientos del banco | Caja |
+
+- **Motivo:** obligatorio en todos. **Respaldo:** obligatorio en deudas e inventario; salen en la glosa. En el ahorro el respaldo son los dos recibos.
+- **Marcados como «Ajuste»** en el Diario: deudas e inventario. El del ahorro sale como recibo y anulación, porque el saldo de cada socio se lleva por recibos.
+- **Corregir el importe de una deuda con pagos:** de menos, con «Condonar» contra la cuenta donde nació; de más, con una deuda nueva por la diferencia. No se construyó otra pantalla.
+- **Mínimo de inventario:** se fija por artículo y la lista de Materiales marca los que están por debajo.
+- **Asiento manual:** la pantalla no cambió; se agregó «¿No encuentras una cuenta?», que dice dónde se ajusta cada una, y los rechazos nombran esa pantalla.
+- **Fuera:** una deuda de hojas no se pasa (se anula y se reconoce de nuevo); al cambiar de persona, la deuda nueva queda sin vehículo; un ahorro ya devuelto no se mueve.
+
+### Ahorro habitual (AHO-06) y camioneta por mes: cómo quedó
+
+- **Habitual:** un monto por semana y por persona. Se pone al registrar a la persona (opcional, en la misma transacción), en su ficha, en «Ahorros», «Ahorro habitual», o desde Cobrar con «Guardar como ahorro habitual». Lo cambian los mismos roles que registran ahorro. Quitarlo deja el importe vacío y queda en la bitácora.
+- **En Cobrar** (solo hoja de ruta): propone semanas × habitual, editable; lo escrito a mano no se pisa y vale solo para ese cobro. «Guardar como ahorro habitual» no cambia lo que se está cobrando. No se propone con el talonario ni con la recepción cerrada.
+- **Qué semanas cuentan:** se propone solo si hoy ya empezó el ahorro, y solo por las marcadas cuyo lunes es igual o posterior al inicio (el 5-ene, con la semana 1 atrasada más la 2 y la 3: 2 × habitual; las atrasadas de 2026 no suman). La ayuda del campo dice cuántas contó. «Guardar como habitual» divide entre esas mismas (antes del inicio, entre las marcadas).
+- **Desde cuándo:** el primer lunes de enero de la gestión, desde 2027 (`app.inicio_ahorro`): 04/01/2027. Antes se muestra el habitual y la fecha, sin bloquear nada. La gestión 2027 empieza el 28-dic-2026, así que la semana 1 nunca suma. La regla se repite cada año (2028: 03/01). **Por confirmar con la contadora.**
+- **Sin caja o permiso de ahorro** (varias cajas y ninguna asignada, o el concepto no habilita el rol): no se propone nada, para que la venta de la hoja no se frene. Si se escribe a mano, sale el error de siempre.
+- **Titular con otro vehículo de hoja de ruta:** la ayuda dice «Tiene otro vehículo: revisa si ya ahorró esta semana». No bloquea ni descuenta.
+- **Responsables:** la pantalla muestra a la contadora y a la auxiliar (Administración y Contabilidad ven también a la secretaría) con su caja principal y de ahorro en bolivianos; se asignan en Configuración, «Cajas».
+- **Camioneta:** paga por mes, con una casilla por mes; las semanas sueltas quedan plegadas. El precio sigue siendo por semana y la base no cambió. La semana 1 que empieza en diciembre cuenta en enero. Ya no se marca sola la semana en curso. `M` marca el siguiente mes con algo por pagar, con sus atrasadas. Si el servidor solo da parte de un mes, dice «2 de 5 semanas; el resto se cobra más adelante» y no lo muestra pagado. «Cobrar» sin nada marcado pide elegir.
+- **Al publicar:** aplicar la migración `20270206690000` junto con el código. Mientras falte, la ficha de la persona sale sin la sección; «Ahorro habitual» avisa que no pudo leer y el alta con monto falla sin guardar nada.
 
 ## Lo que no depende del desarrollo
 
 | Qué | Quién | Hasta |
 |---|---|---|
-| Proyecto de Supabase y de Vercel para producción (uno de cada uno; el staging es local). Detalle: [`plan-produccion.md`](plan-produccion.md) | CTO | 21-dic |
-| Anticipo de hojas y reparto por fondo (DEC-24, DEC-25) | Contadora, por Anett | 22-dic |
-| Revisión del plan de cuentas (DEC-26) | Contadora, por Anett | 23-dic |
-| Hoja de ruta preimpresa en blanco | CEO o contadora | 23-dic |
-| Impresoras: modelo de la térmica de 8 cm y de la de hojas | Contadora, por Anett | 22-dic |
-| Prueba (26-dic) y capacitación (27-dic): hora y participantes | CEO | 22-dic |
+| Permiso para unir y para actualizar la base de producción | CTO | Cada vez |
+| Precios menores que faltan, bancos (CFG-03, DEC-42). Los precios principales y los feriados nacionales de 2027 ya están listos | Contadora, por Anett | 26-dic al mediodía |
+| Aclarar las 283 filas dudosas de la lista de socios | Contadora | Antes del 28-dic |
+| Documento V3 del Libro Diario, citado por la contadora y que no llegó (DEC-43) | Anett | 26-dic |
+| Modelo de la impresora térmica y formulario preimpreso | Contadora, por Anett | 26-dic |
+| Talonario de contingencia impreso | Sindicato | 27-dic |
 
-Sin respuesta en la fecha se usa la propuesta escrita en cada issue, y se ajusta por configuración.
+Sin respuesta en la fecha se usa la propuesta escrita en cada tarea, y se ajusta por configuración.
+
+## Días que faltan
+
+| Día | Qué |
+|---|---|
+| 24 y 25 | Bloque 1 |
+| 26 | Bloque 1 cerrado, datos ficticios de un día completo. **Desde la noche solo entran correcciones en lo que se usa el lunes** |
+| 27 | Carga de la configuración (la corre el CTO), usuarios, cajas, series y ensayo |
+| 28 | Arranque |
 
 ## Reglas para llegar
 
-- Como máximo tres ramas a la vez. Dos ramas no reescriben la misma función de base de datos: el 18-dic, calendario y egresos chocaron en `imprimir_recibos` sin que git avisara.
-- Los controles no se recortan. La revisión del 18-dic encontró fallos graves en egresos y en configuración que las pruebas no habían detectado.
-- Cada corte deja el handoff al día, con rama y siguiente paso, para retomar desde cualquier sesión.
+- Como máximo tres ramas a la vez. Dos ramas no reescriben la misma función de base de datos.
+- Los controles no se recortan.
+- Cada corte deja el handoff al día, con rama y siguiente paso.
 - Si un bloque se atrasa más de un día, se avisa al CTO ese mismo día.
+
+## Cómo quedó
+
+Se completa al cerrar cada historia.
+
+## Pase a banco con glosa y ahorro al banco (AHO-07): cómo quedó
+
+Pedido de la contadora (23-dic, chat y apuntes de Anett, punto 5). Migración `20270206695000`, prueba 194.
+
+- **Glosa:** en «Cajas y arqueo», «Cierre del día», cada pase de caja a banco muestra su glosa ya escrita («Pase del cierre del día …») y se puede cambiar antes de cerrar, hasta 150 caracteres. Vacía, queda la propuesta. El asiento agrega solo las cajas y el número de comprobante.
+- **Sin botón aparte:** el asiento nace al confirmar el cierre, en el mismo paso. Con un botón separado, el día podría quedar cerrado y el dinero todavía en la caja.
+- **Ahorro:** una caja de ahorro contada y con el arqueo cerrado pasa sola a su banco de ahorros. Sin contar no pasa y no frena el cierre. El banco se elige en Configuración, «Traspasos y ahorro en dólares». La base rechaza cruzar ahorro e ingresos.
+- **Fecha:** se cambia después del cierre con «Cambiar la fecha», que ya existía, y conserva la glosa.
+- **Para devolver ahorro en efectivo** hay que traer dinero del banco de ahorros a la caja con un traspaso, porque la caja ya no lo acumula.
+- **Devoluciones que caen entre el cierre y el pase:** en el cierre, cada caja de ahorro contada tiene una marca «Pasar … al banco»; sin la marca, el dinero se queda en la caja ese día. En campaña se puede quitar el destino de la caja. Si después del día que se cierra ya salió ahorro, pasa solo lo que queda y el cierre no se traba. Si además faltaba dinero, el faltante queda en el libro para regularizarlo.
+- **Reintento con otra glosa:** si se cortó la conexión y el día ya se había cerrado, el sistema avisa que quedaron la glosa y los pases del primer envío; no los cambia.
+- **Límite conocido:** mover la fecha de un pase impide otro precierre hasta esa fecha, también si el pase es de ahorro. La pantalla lo dice.
+- **Diferencia con el pedido:** la contadora pidió cambiar la fecha antes de confirmar; se cambia después, con motivo.
+- **En producción** no pasa nada solo hasta que se carguen los bancos: `catalogos.csv` ya dice a cuál va cada caja.
+- **No incluido:** cambiar el concepto del pase. La contadora lo nombró en el chat, pero un pase solo puede ser caja contra banco.
+
+## Arqueos juntos y tres firmas (ARQ-09, COM-04): cómo quedó
+
+Pedido de la contadora (25-dic). Migración `20270206698000`, prueba 195.
+
+- **Arqueos juntos:** en «Cierre del día», «Imprimir los arqueos del día» saca en un solo trabajo (PDF del navegador) los arqueos cerrados de todas las cajas, durante el precierre y en el «Último cierre». Dice qué cajas no salen: las que tienen dinero sin arqueo cerrado y las contadas sin cerrar. Cada arqueo ocupa al menos media hoja carta y no se parte entre dos; con muchos cortes sale uno por hoja, y uno con decenas de anulaciones puede ocupar más de una.
+- **Nombre de quien firma:** ADM lo escribe en Configuración, «Usuarios»; el delegado que supervisa, en Configuración, «Traspasos y ahorro en dólares» (CON o ADM). Solo ficticios en pruebas y demo. Sin nombre, la línea queda como antes.
+- **Delegado al reimprimir:** cada arqueo guarda al cerrarse el nombre del delegado de ese momento; si cambia, los cerrados conservan el suyo. Un arqueo cerrado sin nombre cargado queda con la línea en blanco; sin cerrar, muestra el de hoy. El nombre del responsable es el vigente del usuario que contó: cada persona usa su propia cuenta.
+- **Caja del delegado:** «Entregué conforme» lleva el nombre del usuario VEN que tiene asignada la caja (vigente al imprimir); sin nombre cargado, en blanco. Nunca el supervisor configurado.
+- **Tres firmas:** egresos, préstamos entregados, pagos de deudas, devolución de ahorros, comisiones del banco y otros ingresos en carta llevan «Firma Interesado» (nombre y C.I.), «Autorizado» y «Responsable» (quien cobró; en lo pasado del talonario, no quien lo pasó). El C.I./NIT sale solo si quien imprime ve datos personales: en el recibo de la auxiliar queda en blanco.
+- **Sin comprobante hoy:** la compra de materiales al contado, el ajuste por faltante y los pases o traspasos (estos llevan su constancia, sin cambios). Rollo de 80 mm y hoja de ruta, sin firmas.

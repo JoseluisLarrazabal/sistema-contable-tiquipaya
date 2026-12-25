@@ -1,5 +1,5 @@
 begin;
-select plan(250);
+select plan(254);
 
 -- CXC-01/02 y CXP-01/02: cuentas por cobrar y por pagar. Base de datos (PR 1 de docs/plan-obligaciones.md).
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre.
@@ -257,6 +257,10 @@ select matches(pg_temp.err($$select pg_temp.sin('{"cuotas":[{"vencimiento":"2999
   'las cuotas suman el importe');
 select matches(pg_temp.err($$select pg_temp.sin('{"cuotas":[{"vencimiento":"2999-02-01","importe":50},{"vencimiento":"2999-01-01","importe":50}]}')$$), 'no pueden retroceder',
   'los vencimientos no retroceden');
+create function pg_temp.iguales(n int) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('vencimiento', '2999-01-01', 'importe', 10)) from generate_series(1, n) $$;
+select is(jsonb_array_length(app.obl_cuotas(pg_temp.iguales(10), null, 100)), 10, 'un plan admite 10 cuotas');
+select matches(pg_temp.err($$select app.obl_cuotas(pg_temp.iguales(11), null, 110)$$), 'una lista de 1 a 10$', 'y no 11');
 select matches(pg_temp.err($$select pg_temp.sin('{"cuotas":[{"importe":50},{"vencimiento":"2999-01-01","importe":50}]}')$$), 'cada una lleva su vencimiento', 'con varias cuotas todas llevan vencimiento');
 select matches(pg_temp.err($$select pg_temp.sin('{"importe":0}')$$), 'mayor que cero', 'el importe es positivo');
 select matches(pg_temp.err($$select pg_temp.sin('{"descripcion":" "}')$$), 'obligatorio', 'la descripción es obligatoria');
@@ -470,7 +474,7 @@ begin
 end $$;
 grant execute on function pg_temp.apertura() to authenticated;
 select lives_ok($$select pg_temp.apertura()$$, 'un asiento de apertura mueve dos deudas');
-select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'apertura o de varias deudas no se anula', 'anular una de las dos se rechaza');
+select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'apertura no se anula por deuda', 'anular una de las dos se rechaza');
 select pg_temp.con();
 
 -- ============================================================ guardas del libro
@@ -742,6 +746,10 @@ select matches(pg_temp.err($$select pg_temp.anas('ap')$$), 'en_revision', 'anula
 select public.cambiar_estado_periodo((select id from app.periodo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin), 'abierto');
 select is(pg_temp.cuadre(), '', 'caja = mayor tras la revisión');
 select is(pg_temp.cuadre_deudas(), '', 'y cada cuenta de deuda = sus deudas');
+
+-- ============================================================ CTB-12: la glosa del asiento
+select matches((select glosa from app.asiento where operacion_id = pg_temp.opid('prest')), '^Por concepto de préstamo a socia \(CX[A-Z]-[0-9]+\), según comprobante [A-Z]+-[0-9]{4}-[0-9]{6}\.$', 'el préstamo entregado dice qué es y su código');
+select matches((select glosa from app.asiento where operacion_id = pg_temp.opid('recib')), '^Por concepto de préstamo recibido \(CX[A-Z]-[0-9]+\), según recibo [A-Z]+-[0-9]{4}-[0-9]{6}\.$', 'el recibido, igual, con su recibo');
 
 select * from finish();
 rollback;

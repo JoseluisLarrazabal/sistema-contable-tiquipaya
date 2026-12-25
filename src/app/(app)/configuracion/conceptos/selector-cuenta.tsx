@@ -29,7 +29,7 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name 
     <div className="field cfg-combo">
       <label htmlFor={`${id}i`}>{etiqueta}</label>
       <input
-        id={`${id}i`} className="input" autoComplete="off" spellCheck={false} role="combobox" aria-expanded={abierto && coincide.length > 0} aria-controls={`${id}l`}
+        id={`${id}i`} name={`${name}-texto`} className="input" autoComplete="off" spellCheck={false} role="combobox" aria-expanded={abierto && coincide.length > 0} aria-controls={`${id}l`}
         aria-autocomplete="list" data-campo={name} aria-activedescendant={abierto && coincide[activa] ? `${id}o${activa}` : undefined} value={texto}
         aria-invalid={invalido || undefined} aria-describedby={`${id}a${invalido ? ` ${idError}` : ""}`} placeholder="Escribe el código o el nombre"
         onChange={(e) => { setTexto(e.target.value); setElegida(""); setAbierto(true); setActiva(0); }}
@@ -52,7 +52,7 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name 
       <span id={`${id}a`} className="hint" role="status">
         {exacta ? `Cuenta ${exacta}: ${cuentas.find((c) => c.codigo === exacta)?.nombre}.`
           : oculta ? `La cuenta ${oculta.codigo} (${oculta.nombre}) es en dólares y este concepto cobra un precio en Bs: elige una cuenta en bolivianos.`
-          : texto.trim() && coincide.length === 0 ? "No hay una cuenta de detalle (imputable) con ese código o nombre." : "Solo se ofrecen las cuentas de detalle del plan vigente."}
+          : texto.trim() && coincide.length === 0 ? "No hay una cuenta de detalle (imputable) con ese código o nombre." : "Solo se ofrecen cuentas de detalle encendidas."}
       </span>
       <ErrorCampo name={name} />
     </div>

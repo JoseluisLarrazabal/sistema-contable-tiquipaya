@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asientoAnio, estado, asientoNumero, categoria, costo, depreciaYVida, fechaCompra, Invalida, marcado, vidaUtil } from "./activos-entrada.ts";
+import { asientoAnio, depInicial, estado, asientoNumero, categoria, costo, depreciaYVida, fechaCompra, Invalida, marcado, vidaUtil } from "./activos-entrada.ts";
 
 function fd(o: Record<string, string>): FormData {
   const f = new FormData();
@@ -21,6 +21,13 @@ test("costo: importe mayor que cero, hasta dos decimales", () => {
   assert.throws(() => costo(fd({ c: "12,345" }), "c"), /2 decimales/);
   assert.throws(() => costo(fd({ c: "" }), "c"), Invalida);
   assert.throws(() => costo(fd({ c: "mil" }), "c"), Invalida);
+});
+
+test("depInicial: vacío, o importe con su mes", () => {
+  assert.deepEqual(depInicial(fd({})), { dep_inicial: null, dep_inicial_hasta: null });
+  assert.deepEqual(depInicial(fd({ dep_inicial: "2400,50", dep_inicial_hasta: "2026-12-31" })), { dep_inicial: 2400.5, dep_inicial_hasta: "2026-12-31" });
+  assert.throws(() => depInicial(fd({ dep_inicial: "2400" })), /último mes/);
+  assert.throws(() => depInicial(fd({ dep_inicial: "-1", dep_inicial_hasta: "2026-12-31" })), Invalida);
 });
 
 test("fechaCompra: obligatoria, válida y nunca futura", () => {

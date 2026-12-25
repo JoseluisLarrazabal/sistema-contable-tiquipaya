@@ -79,7 +79,7 @@ Tipos: ingreso, egreso, traspaso (entre cajas), ajuste, apertura, cierre, `trasp
 | OPE-02, FX-01 | Aviso o confirmación si el tipo de cambio implícito de un cambio se aleja mucho de la tasa contable: hoy se acepta Bs 348 por USD 348 |
 | ROL-02 | Anular una entrada cuyo efectivo ya se gastó exige registrar antes la correcta; si no, la caja quedaría negativa |
 | ARQ-03 | Sumar el saldo de caja desde la última apertura: hoy suma todas las operaciones de la caja |
-| CTB-07 | Versionar la cuenta de la caja al cambiar de plan |
+| CTB-07 | Resuelto: la cuenta de la caja conserva su código entre planes ([`plan-cambio-plan.md`](plan-cambio-plan.md)) |
 | FX-02 | La reexpresión de una caja en USD es un `ajuste` con `importe_me = 0` |
 
 ## Decidido, se programa después

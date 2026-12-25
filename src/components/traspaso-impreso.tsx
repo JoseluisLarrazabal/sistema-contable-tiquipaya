@@ -2,6 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
+import { comprobante } from "@/lib/impresion";
 import { MONEDA_TEXTO } from "@/lib/tesoreria-entrada";
 import type { Fila } from "@/app/(app)/caja/traspasos/datos";
 
@@ -12,7 +13,7 @@ export function TraspasoImpreso({ org, t }: { org: string; t: Fila }) {
       <article className="arq-doc">
         <header className="arq-cab">
           <div><h1>Constancia de entrega de efectivo</h1><p>{org}</p></div>
-          <div className="arq-meta"><b>{t.serie} {String(t.numero).padStart(6, "0")}</b><br />{new Date(t.created_at).toLocaleString("es-BO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" })}</div>
+          <div className="arq-meta"><b>{comprobante({ ...t, fecha: t.dia })}</b><br />{new Date(t.created_at).toLocaleString("es-BO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" })}</div>
         </header>
         <dl className="arq-res">
           <dt>Sale de</dt><dd>{t.origen_nombre}</dd>

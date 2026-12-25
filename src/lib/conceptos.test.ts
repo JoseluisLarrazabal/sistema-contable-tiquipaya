@@ -141,4 +141,6 @@ test("los usos de deudas se ofrecen solo al concepto que la base admite", () => 
   assert.deepEqual(usos("cobro_cxc", true), ["deuda_entrada"]);
   assert.deepEqual(usos("egreso", true), ["deuda_salida"]);
   assert.deepEqual(usos("egreso", false), []);
+  const banco = (naturaleza: string, importe_libre: boolean) => Object.keys(USOS).filter((u) => u.startsWith("banco") && USOS[u].aplica({ naturaleza, importe_libre } as Concepto));
+  assert.deepEqual([banco("egreso", true), banco("ingreso_libre", true), banco("ingreso_libre", false)], [["banco_comision"], ["banco_interes"], []]);
 });

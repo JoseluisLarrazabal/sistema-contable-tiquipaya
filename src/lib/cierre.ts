@@ -16,10 +16,13 @@ export type EstadoCierre = {
   precierre: { id: string; fecha: string; hora: string; usuario: string | null } | null;
   fechas: string[]; sin_cerrar_desde: string | null;
   ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
-    pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean }[] } | null;
+    arqueos?: string[]; sin_arqueo?: string[]; // para imprimirlos juntos, y las cajas sin arqueo; faltan si la base aún no tiene la migración
+    pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
+      id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] } | null;
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
 };
 
+// `cierre`: la fecha que llevaba el pase al cerrar el día, si después se cambió. `sugerida`: el siguiente día hábil; null si ya no se puede mover.
 export const dma = (f: string) => f.split("-").reverse().join("/");
 export const centavos = (v: number | string) => aCentavos(Number(v));
 
@@ -30,6 +33,18 @@ export const pasoCaja = (c: Pick<CajaCierre, "requerida" | "sirve" | "cerrado">)
 // Una caja que no frena el cierre (la de ahorro) puede quedar sin contar con dinero dentro: se dice con su importe.
 export const avisoSinContar = (c: CajaCierre) =>
   pasoCaja(c) === "no_requiere" && centavos(c.saldo) !== 0 ? `Sin contar: ${montoMoneda(centavos(c.saldo), c.moneda)}. No frena el cierre` : null;
+
+// Los arqueos del día en precierre que ya se pueden imprimir, y por qué falta cada uno de los demás.
+export function arqueosDelDia(cajas: CajaCierre[]): { arqueos: string[]; faltan: string[] } {
+  const arqueos: string[] = [], faltan: string[] = [];
+  for (const c of cajas) {
+    const paso = pasoCaja(c);
+    if (paso === "listo") arqueos.push(c.conteo_id!);
+    else if (paso === "sin_cerrar") faltan.push(`${c.nombre} (falta cerrar el arqueo)`);
+    else if (paso === "sin_contar" || avisoSinContar(c)) faltan.push(`${c.nombre} (falta contar)`);
+  }
+  return { arqueos, faltan };
+}
 
 // El libro ya iguala lo contado pero el conteo no cuadró: un ajuste autorizado. Si la caja sigue en la lista de diferencias
 // (se anuló), no está regularizada. null: la tarjeta dice el resultado del conteo.
@@ -52,9 +67,14 @@ export const pendientesDeCierre = (cajas: CajaCierre[]) =>
     .map((c) => (pasoCaja(c) === "sin_contar" ? `Falta contar ${c.nombre} después del precierre.` : `Falta cerrar el arqueo de ${c.nombre}.`));
 
 // Lo que se le promete a la persona y se le manda a la base para que confirme que no cambió (punto 18).
-export type Pases = Record<string, { importe: number; destino: string; fecha: string }>;
-export const pasesDe = (cajas: CajaCierre[], manana: string): Pases =>
-  Object.fromEntries(cajas.filter((c) => centavos(c.importe) > 0).map((c) => [c.caja_id, { importe: Number(c.importe), destino: c.destino_id!, fecha: manana }]));
+export type Pases = Record<string, { importe: number; destino: string; fecha: string; glosa: string }>;
+// La glosa que se propone; la base pone la misma si llega vacía.
+export const glosaPase = (dia: string) => `Pase del cierre del día ${dma(dia)}`;
+// Solo una caja de ahorro puede tener algo que pasar sin ser obligatoria: la contadora puede dejarla para otro día.
+export const puedeQuedar = (c: CajaCierre) => !c.requerida && centavos(c.importe) > 0;
+export const pasan = (cajas: CajaCierre[]) => cajas.filter((c) => centavos(c.importe) > 0);
+export const pasesDe = (cajas: CajaCierre[], manana: string, glosaDe: (caja: string) => string): Pases =>
+  Object.fromEntries(pasan(cajas).map((c) => [c.caja_id, { importe: Number(c.importe), destino: c.destino_id!, fecha: manana, glosa: glosaDe(c.caja_id) }]));
 
 // Lo que entró o salió con fecha posterior al día que se cierra está en la caja física y no en el saldo de ese día.
 export function avisoPosterior(posterior: number | string | null | undefined, moneda: "BOB" | "USD", dia: string): string | null {
@@ -67,9 +87,10 @@ export function avisoPosterior(posterior: number | string | null | undefined, mo
 export function avisosDePase(cajas: CajaCierre[], manana: string): string[] {
   return cajas.flatMap((c) => {
     if (c.destino_id && c.requerida && pasoCaja(c) !== "listo") return []; // sin arqueo cerrado todavía no hay importe que prometer
-    const saldo = centavos(c.saldo), pasa = centavos(c.importe);
+    if (centavos(c.saldo) === 0) return [];
+    // En una caja de ahorro cuenta lo que entró o salió después: el pase ya lo descuenta.
+    const saldo = centavos(c.saldo) + (c.requerida ? 0 : centavos(c.posterior)), pasa = centavos(c.importe);
     if (pasa > 0) return [`Pasan ${montoMoneda(pasa, c.moneda)} de ${c.nombre} a ${c.destino_nombre} con fecha ${dma(manana)} y la caja queda en ${montoMoneda(saldo - pasa, c.moneda)}.`];
-    if (saldo === 0) return [];
     return [`${c.nombre} no pasa nada a banco${c.destino_id ? "" : " (no tiene banco de destino)"}: queda con ${montoMoneda(saldo, c.moneda)}.`];
   });
 }

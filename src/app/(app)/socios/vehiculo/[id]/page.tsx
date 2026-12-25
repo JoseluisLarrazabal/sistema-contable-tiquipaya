@@ -61,7 +61,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const unidad = porHojas ? "hojas" : "semanas";
   const previas = conPrevias ? await hojasPrevias(id) : [];
   const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
-  const gestionPrevia = pedida !== null && pedida >= 2000 && pedida <= 2200 ? pedida : Number(hoy.slice(0, 4)) - 1;
+  const gestionPrevia = pedida !== null && pedida >= 2000 && pedida <= 2200 ? pedida : undefined;
   const placas = historia.filter((h) => h.tipo === "placa");
   const titulares = historia.filter((h) => h.tipo === "titular");
   const baja = v.baja_fecha !== null;
@@ -84,7 +84,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               <span className="v">{titularId ? <Link href={`/socios/persona/${titularId}`}>{titular}</Link> : (titular ?? "—")}</span></div>
             <div className="kv"><span className="k">Código</span><span className="v num">{v.codigo}</span></div>
             <div className="kv"><span className="k">Modalidad</span><span className="v">{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</span></div>
+            {v.anio && <div className="kv"><span className="k">Año</span><span className="v num">{v.anio}</span></div>}
           </div>
+          {v.nota && <p className="hint">{v.nota}</p>}
         </div>
         {baja && (
           <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
@@ -168,7 +170,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               {conPrevias && (
                 <>
                   <h2 className="sec" id="hojas-previas">{porHojas ? "Hojas" : "Semanas"} del sistema anterior</h2>
-                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. Sin las de la gestión anterior, la ventanilla no puede {porHojas ? "vender" : "cobrar"} la primera semana de la siguiente. Se pueden cargar también gestiones más antiguas: escribe la gestión.</>}</p>
+                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. El sistema empezó de cero: las gestiones anteriores no se piden ni impiden {porHojas ? "vender" : "cobrar"}. Carga una solo si hay que cobrar lo que le falte, y antes de su primera compra de la gestión siguiente: mientras falte, no podrá comprarla.</>}</p>
                   {previas.length > 0 && (
                     <div className="recent">
                       <table className="tbl">
@@ -188,7 +190,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                   )}
                   <details className="acc" name="acciones" open={pedida !== null || undefined}>
                     <summary>{previas.some((p) => p.gestion === gestionPrevia) ? `Corregir las ${unidad} de ${gestionPrevia}` : `Cargar ${unidad} previas`}</summary>
-                    <FormAccion key={gestionPrevia} accion={guardarHojasPrevias} boton="Guardar">
+                    <FormAccion key={gestionPrevia ?? "nueva"} accion={guardarHojasPrevias} boton="Guardar">
                       <input type="hidden" name="vehiculo" value={v.id} />
                       <CamposHojasPrevias gestion={gestionPrevia} unidad={unidad} anual={anual} previa={previas.find((p) => p.gestion === gestionPrevia)} />
                     </FormAccion>
@@ -212,12 +214,14 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
 
               <h2 className="sec">Datos del vehículo</h2>
               <details className="acc" name="acciones">
-                <summary>Editar código, línea y modalidad</summary>
+                <summary>Editar los datos del vehículo</summary>
                 <FormAccion accion={guardarVehiculo} boton="Guardar datos">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="dv-codigo" name="codigo" etiqueta="Código" maxLength={20} defaultValue={v.codigo} />
                   <SelectLinea id="dv-linea" lineas={lineas} valor={v.linea_id} vacio="Sin cambio" />
                   <SelectModalidad id="dv-modalidad" valor={v.modalidad} />
+                  <Campo id="dv-anio" name="anio" etiqueta="Año (opcional)" inputMode="numeric" maxLength={4} defaultValue={v.anio ?? ""} />
+                  <Campo id="dv-nota" name="nota" etiqueta="Notas (opcional)" maxLength={500} defaultValue={v.nota ?? ""} ayuda="Por ejemplo, el número de móvil. Las ve quien puede ver la ficha." />
                 </FormAccion>
               </details>
             </>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoPosterior, avisoSinContar, avisosDePase, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, puedeQuedar, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -9,8 +9,9 @@ const caja = (x: Partial<CajaCierre>): CajaCierre => ({
 
 test("el ejemplo del CEO: pasan 9.980 y quedan 20", () => {
   assert.deepEqual(avisosDePase([caja({})], "2027-01-01"), ["Pasan Bs 9.980,00 de Caja ingresos a Banco con fecha 01/01/2027 y la caja queda en Bs 20,00."]);
-  assert.deepEqual(pasesDe([caja({})], "2027-01-01"), { c1: { importe: 9980, destino: "b", fecha: "2027-01-01" } });
-  assert.deepEqual(pasesDe([caja({ importe: 0 })], "2027-01-01"), {});
+  assert.deepEqual(pasesDe([caja({})], "2027-01-01", () => glosaPase("2026-12-31")),
+    { c1: { importe: 9980, destino: "b", fecha: "2027-01-01", glosa: "Pase del cierre del día 31/12/2026" } });
+  assert.deepEqual(pasesDe([caja({ importe: 0 })], "2027-01-01", () => "x"), {});
 });
 
 test("lo posterior al día que se cierra se aparta antes de contar", () => {
@@ -20,9 +21,21 @@ test("lo posterior al día que se cierra se aparta antes de contar", () => {
   assert.equal(avisoPosterior(null, "BOB", "2026-12-20"), null);
 });
 
+test("solo el ahorro se puede dejar en la caja", () => {
+  assert.equal(puedeQuedar(caja({})), false);
+  assert.equal(puedeQuedar(caja({ requerida: false })), true);
+  assert.equal(puedeQuedar(caja({ requerida: false, importe: 0 })), false);
+});
+
 test("sin destino se dice que la plata se queda; en cero no se dice nada", () => {
   assert.match(avisosDePase([caja({ importe: 0, destino_id: null })], "2027-01-01")[0], /no tiene banco de destino\): queda con Bs 10\.000,00/);
   assert.deepEqual(avisosDePase([caja({ importe: 0, saldo: 0 })], "2027-01-01"), []);
+});
+
+test("si después ya salió ahorro, se dice lo que de verdad queda", () => {
+  const c = { requerida: false, saldo: 200, posterior: -50 };
+  assert.match(avisosDePase([caja({ ...c, importe: 150 })], "2027-01-01")[0], /^Pasan Bs 150,00 .* queda en Bs 0,00\.$/);
+  assert.match(avisosDePase([caja({ ...c, importe: 0 })], "2027-01-01")[0], /queda con Bs 150,00\.$/);
 });
 
 test("sin el arqueo cerrado no se anuncia lo que pasará", () => {
@@ -47,7 +60,7 @@ test("«Regularizado» no se dice mientras la caja siga en la lista de diferenci
 
 test("la fecha del pase se anuncia solo si el cierre fue antes de hoy", () => {
   const cierre = (fecha: string, pase: string) => ({ fecha, hora: "", usuario: null,
-    pases: [{ caja: "Caja", banco: "Banco", moneda: "BOB" as const, importe: "1.00", recibo: "TR 000001", fecha: pase, anulado: false }] });
+    pases: [{ caja: "Caja", banco: "Banco", moneda: "BOB" as const, importe: "1.00", recibo: "TR 000001", fecha: pase, anulado: false, id: "p1", antes: null, motivo: null, sugerida: null }] });
   // Cerrado hoy: el pase es de mañana y no se anuncia.
   assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: cierre("2026-12-22", "2026-12-23") }), /hoy ya está cerrado/);
   // Cerrado el sábado, visto el domingo.
@@ -64,4 +77,18 @@ test("una caja que no frena el cierre y quedó sin contar con dinero lo dice; co
   assert.equal(avisoSinContar(caja({ ...ahorro, sirve: true })), null); // hay un conteo válido
   assert.equal(avisoSinContar(caja({ ...ahorro, saldo: "0.00" })), null);
   assert.equal(avisoSinContar(caja({ ...ahorro, requerida: true })), null); // esa sí frena: «Falta contar»
+});
+
+test("los arqueos del día: salen los cerrados y se dice cuál falta", () => {
+  const cajas = [
+    caja({ nombre: "Principal", conteo_id: "c1", requerida: true, sirve: true, cerrado: true }),
+    caja({ nombre: "Auxiliar", conteo_id: "c2", requerida: true, sirve: true, cerrado: false }),
+    caja({ nombre: "Delegado", conteo_id: null, requerida: true, sirve: false, cerrado: false }),
+    caja({ nombre: "Ahorro", conteo_id: null, requerida: false, sirve: false, cerrado: false, saldo: 30 }),
+    caja({ nombre: "Vacía", conteo_id: null, requerida: false, sirve: false, cerrado: false, saldo: 0 }),
+  ];
+  assert.deepEqual(arqueosDelDia(cajas), {
+    arqueos: ["c1"],
+    faltan: ["Auxiliar (falta cerrar el arqueo)", "Delegado (falta contar)", "Ahorro (falta contar)"],
+  });
 });

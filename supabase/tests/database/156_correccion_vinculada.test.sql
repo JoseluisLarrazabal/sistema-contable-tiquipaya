@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(43);
 
 -- ROL-03: el recibo correcto queda vinculado al anulado. 900 mal cobrados, anulados y vueltos a cobrar por 200.
 
@@ -77,7 +77,7 @@ select pg_temp.reg('bien', 'entrada', 'LIBRE', 200);
 select pg_temp.reg('gasto', 'salida', 'EGR', 5);
 select pg_temp.con();
 select is(pg_temp.fila('mal') -> 'correcto', 'null'::jsonb, 'sin vincular: todavía no tiene correcto');
-select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), '123')$$, 'P0001', 'Escribe el recibo con sus letras y su número, como sale impreso: HR 000123.', 'el número va con sus letras');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), '123')$$, 'P0001', 'Escribe el recibo con sus letras y su número, como sale impreso: HR-2027-000123.', 'el número va con sus letras');
 select lives_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.n('bien'))$$, 'la contadora vincula el correcto');
 select is((pg_temp.fila('mal') #>> '{original,total}')::numeric - 900 + (pg_temp.fila('mal') #>> '{correcto,total}')::numeric, 200::numeric, '900 − 900 + 200');
 select is(pg_temp.saldo('41'), -210::numeric, 'en el libro: 10 de antes y 200 del correcto');
@@ -91,7 +91,10 @@ select is((select f ->> 'registro' from jsonb_array_elements(public.bitacora('Ca
 select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.n('previo'))$$, 'P0001', 'El recibo CB 000001 se registró antes que el anulado: no puede ser su corrección.', 'uno anterior no corrige');
 select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.n('gasto'))$$, 'P0001', 'Uno es una entrada de dinero y el otro una salida: no se corrigen entre sí.', 'un gasto no corrige un cobro');
 select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), (select app.recibo_texto(serie, numero) from app.operacion where revierte_a = pg_temp.id('mal')))$$, 'P0001', null, 'la anulación no es el correcto');
-select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), 'CB 999')$$, 'P0001', 'No hay un recibo CB 000999.', 'el correcto existe');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), 'CB 999')$$, 'P0001', 'No hay un recibo CB-000999.', 'el correcto existe');
+select lives_ok($$select public.vincular_correccion(pg_temp.id('mal'), (select app.comprobante(serie, numero, fecha) from app.operacion where id = pg_temp.id('bien')))$$, 'vale con el año, como sale impreso');
+select is(pg_temp.fila('mal') -> 'correcto' ->> 'id', pg_temp.id('bien')::text, 'y encuentra el mismo recibo');
+select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), 'CB-2001-000003')$$, 'P0001', 'No hay un recibo CB-2001-000003.', 'el mismo número de otro año no vale');
 select throws_ok($$select public.vincular_correccion(null, pg_temp.n('bien'))$$, 'P0002', 'Recibo no encontrado.', 'el anulado existe');
 
 -- ============================================================ el correcto también se anula, y se quita el vínculo
@@ -123,6 +126,36 @@ select throws_ok($$select public.correcciones()$$, '42501', null, 'ni las ve');
 select pg_temp.admb();
 select is(public.correcciones(), '[]'::jsonb, 'otro sindicato no ve nada');
 select throws_ok($$select public.vincular_correccion(pg_temp.id('mal'), pg_temp.n('final'))$$, 'P0002', 'Recibo no encontrado.', 'ni toca recibos ajenos');
+
+-- ============================================================ COM-02: del recibo a su asiento
+reset role;
+create function pg_temp.asi(p text) returns uuid language sql as $$ select a.id from app.asiento a where a.operacion_id = pg_temp.id(p) $$;
+create function pg_temp.comp(p text) returns text language sql as $$ select app.comprobante(o.serie, o.numero, o.fecha) from app.operacion o where o.id = pg_temp.id(p) $$;
+select pg_temp.con();
+select is(public.asiento_de_recibo(pg_temp.id('previo')::text), pg_temp.asi('previo'), 'desde una lista, con el id de la operación');
+select is(public.asiento_de_recibo(pg_temp.comp('previo')), pg_temp.asi('previo'), 'con el número impreso');
+select is(public.asiento_de_recibo('  ' || lower(pg_temp.n('previo')) || ' '), pg_temp.asi('previo'), 'sin el año, en minúsculas y con espacios');
+select is(public.asiento_de_recibo(pg_temp.comp('mal')), pg_temp.asi('mal'), 'un recibo anulado también se encuentra');
+select is(public.asiento_ficha(public.asiento_de_recibo(pg_temp.comp('mal'))) -> 'revertido_por' ->> 'id',
+  (select a.id::text from app.asiento a where a.revierte_a = pg_temp.asi('mal')), 'y su asiento lleva al de la anulación');
+select throws_ok($$select public.asiento_de_recibo('CB-2024-000002')$$, 'P0002', 'No hay un recibo CB-2024-000002.', 'el mismo número de otro año no vale');
+select throws_ok($$select public.asiento_de_recibo('hola')$$, 'P0001', null, 'lo que no es un recibo se explica');
+select throws_ok($$select public.asiento_de_recibo(null)$$, 'P0001', null, 'vacío también');
+select pg_temp.aux();
+select throws_ok($$select public.asiento_de_recibo('CB-2027-000001')$$, '42501', null, 'la auxiliar no entra a los asientos');
+select pg_temp.admb();
+select throws_ok($$select public.asiento_de_recibo(pg_temp.id('previo')::text)$$, 'P0002', 'Recibo no encontrado.', 'otra organización no lo encuentra');
+select pg_temp.adm();
+update app.periodo set estado = 'abierto' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and pg_temp.hoy() between fecha_inicio and fecha_fin;
+select public.guardar_concepto('SINREG', 'Sin asiento todavía', 'ingreso_libre', 'CB', null, false, true);
+select pg_temp.reg('sinasi', 'entrada', 'SINREG', 5);
+select throws_like(format('select public.asiento_de_recibo(%L)', pg_temp.id('sinasi')), '%todavía no tiene asiento%', 'un recibo sin contabilizar lo dice');
+select public.anular_recibos(array[pg_temp.id('sinasi')], 'no iba');
+set constraints all immediate; set constraints all deferred;
+select throws_like(format('select public.asiento_de_recibo(%L)', pg_temp.id('sinasi')), '%se anuló antes de contabilizarse%', 'anulado sin contabilizar: no manda a contabilizar algo que ya no se contabiliza');
+select pg_temp.reg('viejo', 'entrada', 'LIBRE', 1, 400);
+select cmp_ok((select a.fecha from app.asiento a where a.id = public.asiento_de_recibo(pg_temp.n('viejo'))), '>', pg_temp.hoy() - 365,
+  'con el mismo número en dos años, sin el año vale el de fecha más reciente aunque el otro se registró después');
 
 select * from finish();
 rollback;

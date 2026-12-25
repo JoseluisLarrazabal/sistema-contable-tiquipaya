@@ -11,6 +11,7 @@ export type UsuarioMov = { usuario: string; entradas: number | string; salidas: 
 export type Conteo = {
   conteo_id: string; caja_id: string; caja_codigo: string; caja_nombre: string; moneda: "BOB" | "USD"; org_nombre: string; fecha: string; hora: string; usuario: string | null;
   cortes: { corte: number; cantidad: number }[]; contado: number | string; esperado: number | string; diferencia: number | string; saldo_inicial: number | string;
+  responsable_nombre: string | null; supervisor_nombre: string | null; // los que se imprimen en las firmas
   usuarios: UsuarioMov[]; del_delegado: boolean; estado: "cerrado" | "pendiente" | "recontado";
   cierre: { justificacion: string | null; cerrado_por: string | null; fecha: string; hora: string } | null;
   dia: string | null; motivo: string | null; // dia: el del precierre en que se contó; motivo: por qué se volvió a contar
@@ -47,4 +48,19 @@ export async function detalleConteo(conteo: string): Promise<Respuesta> {
   if (!UUID.test(conteo)) return { ok: false, error: MENSAJE_GENERICO };
   const { data, error } = await (await crearCliente()).rpc("arqueo_detalle", { p_conteo: conteo });
   return error ? falla(error) : { ok: true, conteo: data as Conteo };
+}
+
+// Varios a la vez: los arqueos del día, desde «Cierre del día». Cada uno pasa por arqueo_detalle, que decide si el rol lo ve.
+export async function detallesConteos(conteos: string[]): Promise<{ ok: true; conteos: Conteo[] } | { ok: false; error: string }> {
+  await exigirRol(...ARQUEO);
+  if (!Array.isArray(conteos) || conteos.length < 1 || conteos.length > 30 || !conteos.every((c) => UUID.test(c))) return { ok: false, error: MENSAJE_GENERICO };
+  const supabase = await crearCliente();
+  const r = await Promise.all(conteos.map((p_conteo) => supabase.rpc("arqueo_detalle", { p_conteo })));
+  const mal = r.find((x) => x.error)?.error;
+  if (mal) {
+    const m = mensajeDeError(mal);
+    if (!m.esperado) console.error(`arqueo: ${mal.code} ${mal.message}`);
+    return { ok: false, error: m.mensaje };
+  }
+  return { ok: true, conteos: r.map((x) => x.data as Conteo) };
 }

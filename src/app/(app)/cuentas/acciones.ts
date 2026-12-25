@@ -8,7 +8,7 @@ import { esSesion, fallaDeRpc, type MotivoFalla } from "@/lib/envio-servidor";
 import { hoyIso } from "@/lib/fechas";
 import { esFechaReal } from "@/lib/cobro-entrada";
 import { UUID } from "@/lib/socios-entrada";
-import { CASOS, esCaso, validarDeuda, validarMotivo, validarPago, validarRendicion, type EntradaDeuda, type EntradaPago, type EntradaRendicion } from "@/lib/obligaciones-entrada";
+import { CASOS, esCaso, validarDeuda, validarMotivo, validarPago, validarReclas, validarRendicion, type EntradaDeuda, type EntradaPago, type EntradaReclas, type EntradaRendicion } from "@/lib/obligaciones-entrada";
 import { leerCatalogos, leerFicha, type Catalogos, type LecturaFicha, type Moneda } from "./datos";
 
 // Cada acción se autoriza sola (el proxy no cubre las Server Actions) y valida la entrada; las reglas de negocio las decide la base.
@@ -53,8 +53,13 @@ export async function registrarRendicion(clave: string, entrada: EntradaRendicio
   return registrar(clave, v.ok ? { ok: true, rpc: "rendir_condonar_obligacion", datos: v.datos } : v);
 }
 
+export async function registrarReclas(clave: string, entrada: EntradaReclas): Promise<RespuestaDoc> {
+  const v = validarReclas(entrada);
+  return registrar(clave, v.ok ? { ok: true, rpc: "reclasificar_obligacion", datos: v.datos } : v);
+}
+
 // «¿Quedó registrado el envío con esta clave?»: el servidor espera si sigue en curso. doc null = no se registró.
-async function consultar(clase: "deuda" | "deuda-sin" | "pago" | "rend", clave: string): Promise<RespuestaConsulta> {
+async function consultar(clase: "deuda" | "deuda-sin" | "pago" | "rend" | "reclas", clave: string): Promise<RespuestaConsulta> {
   const r = await rol();
   if (r !== "CON" && r !== "ADM") return { ok: false, motivo: "sesion" };
   if (typeof clave !== "string" || !UUID.test(clave)) return { ok: false, motivo: "servicio" };
@@ -79,6 +84,10 @@ export async function consultarRendicion(clave: string): Promise<RespuestaConsul
   return consultar("rend", clave);
 }
 
+export async function consultarReclas(clave: string): Promise<RespuestaConsulta> {
+  return consultar("reclas", clave);
+}
+
 export async function catalogos(): Promise<{ ok: true; catalogos: Catalogos } | { ok: false }> {
   const r = await rol();
   if (r !== "CON" && r !== "ADM") return { ok: false };
@@ -96,7 +105,7 @@ export async function releerFicha(id: string, cambio = false): Promise<{ ok: tru
   if (!r || !LECTURA.includes(r) || typeof id !== "string" || !UUID.test(id)) return { ok: false };
   if (cambio === true) revalidatePath("/cuentas", "layout");
   try {
-    const lectura = await leerFicha(await crearCliente(), id, r);
+    const lectura = await leerFicha(await crearCliente(), id);
     return lectura ? { ok: true, lectura } : { ok: false };
   } catch (e) {
     console.error("ficha de deuda:", e);

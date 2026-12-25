@@ -94,9 +94,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
               <p className={anulado ? "ok-pagina avisomsg" : "ok-pagina okmsg"}><Icono nombre={anulado ? "triangle-alert" : "check"} /><span>{anulado
                 ? `La devolución ${recibo(doc.serie, doc.numero)} está anulada: el ahorro sigue a nombre del socio.`
                 : `Devolución registrada: ${recibo(doc.serie, doc.numero)}. Entrega ${dinero(doc.importe, doc.moneda)}.`}</span></p>
-              {doc.moneda === "BOB"
-                ? <p><button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button></p>
-                : <p className="hint">El recibo impreso todavía no tiene formato en dólares.</p>}
+              <p><button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button></p>
               <p className="err" role="alert">{imp.error}</p>
               <p><button type="button" className="btn btn-primary" autoFocus onClick={cerrar}>Listo</button></p>
             </div>
@@ -187,7 +185,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
                     <td className="cta-que">{h.glosa}</td>
                     <td className="num">{dinero(h.total, h.moneda)}</td>
                     <td>
-                      {!soloMira(rol) && h.moneda === "BOB" && <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${recibo(h.serie, h.numero)}`} onClick={() => void imp.imprimir(h.operacion_id)}>Reimprimir</button>}
+                      {!soloMira(rol) && <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${recibo(h.serie, h.numero)}`} onClick={() => void imp.imprimir(h.operacion_id)}>Reimprimir</button>}
                       {escribe(rol) && !h.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${recibo(h.serie, h.numero)}`} onClick={() => setAnular(h.operacion_id)}>Anular</button>}
                     </td>
                   </tr>

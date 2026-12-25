@@ -210,6 +210,17 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | OPE-05 | SIS-203 |
 | CAT-05 | SIS-204 |
 | REP-07 | SIS-205 |
+| CTB-12 | SIS-206 |
+| REP-08 | SIS-207 |
+| REP-09 | SIS-208 |
+| BAN-06 | SIS-209 |
+| ROL-06 | SIS-210 |
+| CAJ-02 | SIS-211 |
+| OPE-06 | SIS-212 |
+| CTB-13 | SIS-213 |
+| DOC-01 | SIS-214 |
+| DEC-43 | SIS-215 |
+| QA-10 | SIS-216 |
 
 Los de SIS-143 a SIS-157 salen de lo que pidió Anett el 21-dic: [`fuentes/requerimientos-anett-2026-12-21.md`](fuentes/requerimientos-anett-2026-12-21.md). Todos están asignados a Anett.
 
@@ -237,7 +248,22 @@ Asignados el 14-dic; cada issue empieza con una sección «Tarea de Anett». Cri
 | SOC-01 y SOC-02 (SIS-65, SIS-66) | Ficha económica del socio, un PR. Después de AHO-02 y CXC-03 | 26-dic | `20270117…` / 134 |
 | PLA-01 (SIS-88) | Trabajadores, conceptos y parámetros de planilla, sin cálculo | 26-dic | `20270118…` / 135 |
 
-Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que Anett no haya empezado la noche del 26 lo toma el equipo técnico. Las seis cajas (SIS-177) usan `20270111300000` y la prueba 136; las camionetas, `20270110200000` y la 137; los estados financieros, `20270111200000` y la 138. La conciliación (SIS-79) usa `20270111250000` y la 140. El Canastón (SIS-131), `20270119100000` y la 139. Agregar cuentas al plan (SIS-179), `20270120100000` y la 141.
+Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Decisión del CTO del 24-dic: Anett termina todas sus tareas y el equipo técnico las suyas, todo para el 28. Sustituye al criterio anterior, que pasaba al equipo técnico lo no empezado la noche del 26. Las seis cajas (SIS-177) usan `20270111300000` y la prueba 136; las camionetas, `20270110200000` y la 137; los estados financieros, `20270111200000` y la 138. La conciliación (SIS-79) usa `20270111250000` y la 140. El Canastón (SIS-131), `20270119100000` y la 139. Agregar cuentas al plan (SIS-179), `20270120100000` y la 141.
+
+**Reparto del 24-dic para llegar al 28 con todo** (pedido por el CTO). Anett suma 25 puntos a los 37 que ya tenía; al equipo técnico le quedan 43, más terminar el cierre de gestión.
+
+| Tarea nueva de Anett | Puntos | Hasta | Migración / prueba |
+|---|---|---|---|
+| SEG-01 (SIS-108) Usuarios y permisos, comprobados | 2 | 25-dic | `20270205500000` / 175 |
+| EXT-01 (SIS-83) Averiguar la consulta del BCB | 2 | 25-dic | ninguna |
+| KAR-04 (SIS-69) Kardex: exportación e historial | 2 | 26-dic | `20270205700000` / 177 |
+| EXT-02 y EXT-04 (SIS-84, SIS-86) Tipo de cambio del BCB, un PR | 5 | 27-dic | `20270205400000` / 174 |
+| EF-07 y EF-08 (SIS-100, SIS-101) Reportes con filtros y salidas, un PR | 4 | 27-dic | `20270205900000` / 180 |
+| EF-06 (SIS-99) Indicadores | 3 | 27-dic | `20270205600000` / 176 |
+| APO-01 (SIS-74) Aportes | 2 | 27-dic | prueba 178 |
+| QA-02 (SIS-72) Simulación, operaciones 1 a 6 y 9 | 5 | 27-dic | prueba 179 |
+
+Números nuevos de las que ya tenía: CXC-04 y CXP-03, `20270205100000` / 171; SOC-01 y SOC-02, `20270205200000` / 172; PLA-01, `20270205300000` / 173. Del equipo técnico: QA-01, QA-04, BAN-03 a BAN-05, CTB-07, FX-02, PLA-02, PLA-03, ACT-02, ACT-03, SEG-02 y COM-02, desde `20270206100000` / 181. Fechas: conciliación bancaria y CTB-07 el 25; activos y dólares el 26; planillas, COM-02 y SEG-02 el 27; QA-01 y QA-04 el 28.
 
 **Correcciones de la contadora, 23-dic** (también para Anett, por pedido del CTO). Las marcadas con * esperan una respuesta de DEC-42 (SIS-190, 24-dic).
 
@@ -248,12 +274,12 @@ Las cuatro últimas se sumaron el 22-dic por la noche (pedido del CTO). Lo que A
 | ARQ-08 (SIS-193) | Saldo que baja a 0 en el arqueo | 25-dic | ninguna |
 | ID-05 (SIS-194) | Número de radiomóvil | 25-dic | `20270122100000` / 143 |
 | OPE-03 (SIS-195) * | «Fondo auxiliar» en Otros ingresos | 25-dic | ninguna |
-| OPE-04 (SIS-196) * | Egresos: el fondo sale del concepto | 26-dic | ninguna |
+| OPE-04 (SIS-196) | Egresos: el fondo sale del concepto. Integrada por el equipo técnico | 26-dic | `20270201800000` / 100 |
 | AHO-06 (SIS-197) | Ahorro habitual por socio | 26-dic | `20270122200000` / 144 |
 | CXC-07 (SIS-200) | Mayor por persona | 26-dic | `20270122500000` / 147 |
 | AHO-07 (SIS-198) * | Ahorro al banco automático; diseño antes de programar | 27-dic | `20270122300000` / 145 |
-| CXC-06 (SIS-199) * | Plan de pagos | 27-dic | `20270122400000` / 146 |
-| CXC-08 (SIS-201) | Cobro parcial con nueva fecha | 27-dic | `20270122600000` / 148 |
+| CXC-06 (SIS-199) | Plan de pagos. Integrada por el equipo técnico | 27-dic | prueba 166 |
+| CXC-08 (SIS-201) | Cobro parcial con nueva fecha. Integrada por el equipo técnico | 27-dic | `20270201800000` / 166 |
 | KAR-09 (SIS-202) * | Ingreso a medio año: tres ejemplos confirmados | 27-dic | `20270122700000` / 149 |
 | CAT-05 (SIS-204) | Las 14 líneas de su Excel, listas en `catalogos.csv` antes de la carga | 24-dic | ninguna |
 | REP-07 (SIS-205) | Filtro de asientos automáticos y manuales en el Libro Diario | 26-dic | `20270125200000` / 153 |

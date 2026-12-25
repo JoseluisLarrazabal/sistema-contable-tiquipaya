@@ -10,9 +10,9 @@ export type Lectura = ({ ok: true } & Datos) | { ok: false; codigo?: string; men
 
 export type CajaFiltro = { codigo: string; nombre: string };
 
-// Las cajas que puede separar un reporte: las de ahorro en el de ahorro; las de ingresos en los demás.
+// Lo que puede separar un reporte: las cajas de ahorro en el de ahorro; las de ingresos en los demás, y en los de ingresos también los bancos.
 export async function cajasDelReporte(supabase: SupabaseClient, clave: ClaveReporte): Promise<CajaFiltro[]> {
-  const r = await supabase.from("v_cajas_catalogo").select("codigo, nombre").eq("tipo", clave === "caja-ahorro" ? "ahorro" : "ingresos").order("codigo");
+  const r = await supabase.from("v_cajas_catalogo").select("codigo, nombre").in("tipo", clave === "caja-ahorro" ? ["ahorro"] : clave === "caja-ingresos" ? ["ingresos"] : ["ingresos", "banco"]).order("codigo");
   return (r.data ?? []) as CajaFiltro[];
 }
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
@@ -5,6 +6,7 @@ import { Icono } from "@/components/icono";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { mensajeDeError } from "@/lib/errores";
+import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 import { escribe, type Rol } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
 import { Pagina, Tabla } from "../../configuracion/pagina";
@@ -43,7 +45,7 @@ async function Correcciones(rol: Rol) {
             {filas.map(({ original, correcto, ...a }) => (
               <tr key={original.id}>
                 <td><Dato r={original} /></td>
-                <td><b className="num">{a.recibo}</b><span className="cor-dato">{formatearFecha(a.fecha)}</span><span className="cor-dato">{a.motivo}</span></td>
+                <td><b className="num"><Link prefetch={false} href={rutaRecibo(reciboConAnio(a.recibo, a.fecha))}>{a.recibo}</Link></b><span className="cor-dato">{formatearFecha(a.fecha)}</span><span className="cor-dato">{a.motivo}</span></td>
                 <td>
                   {correcto && <Dato r={correcto} />}
                   {correcto?.anulado && <span className="tag-void">También anulado</span>}
@@ -54,7 +56,7 @@ async function Correcciones(rol: Rol) {
                   {edita && (!correcto || correcto.anulado) && (
                     <FormAccion accion={vincular} aviso secundario boton={<>Guardar<span className="sr"> el correcto de {original.recibo}</span></>}>
                       <input type="hidden" name="anulada" value={original.id} />
-                      <Campo id={`cor-${original.id}`} name="correcta" etiqueta="N.º del recibo correcto" placeholder="HR 000123" required maxLength={20} autoComplete="off" spellCheck={false} />
+                      <Campo id={`cor-${original.id}`} name="correcta" etiqueta="N.º del recibo correcto" placeholder="HR-2027-000123" required maxLength={20} autoComplete="off" spellCheck={false} />
                     </FormAccion>
                   )}
                 </td>
@@ -68,5 +70,5 @@ async function Correcciones(rol: Rol) {
 }
 
 function Dato({ r }: { r: Recibo }) {
-  return <><b className="num">{r.recibo}</b> <span className="num">{monto(r)}</span><span className="cor-dato">{formatearFecha(r.fecha)}{detalle(r) && ` · ${detalle(r)}`}</span></>;
+  return <><b className="num"><Link prefetch={false} href={rutaRecibo(r.id)}>{r.recibo}</Link></b> <span className="num">{monto(r)}</span><span className="cor-dato">{formatearFecha(r.fecha)}{detalle(r) && ` · ${detalle(r)}`}</span></>;
 }

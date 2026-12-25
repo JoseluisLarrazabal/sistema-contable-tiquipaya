@@ -25,7 +25,7 @@ Migración `20270107100000_asiento_manual.sql`. Pantallas `/contabilidad/asiento
 6. No se edita ni se borra: se anula con un asiento inverso y motivo. Queda en la bitácora.
 7. Clave de reintento. Si la sesión vence al registrar, lo escrito se conserva y se recupera al volver a entrar con la misma cuenta (también en Cuentas).
 
-La diferencia de cambio al cierre (cajas, ahorro y deudas en dólares) no se hace a mano: queda para FX-02.
+La diferencia de cambio al cierre (cajas, ahorro y deudas en dólares) no se hace a mano: la calcula «Ajuste por tipo de cambio» ([`plan-ajuste-cambio.md`](plan-ajuste-cambio.md)).
 
 **Límite conocido: deudas y ahorro antes de configurarse.** El plan modelo no tiene un dato que distinga sus cuentas (el rubro «Derechos de cobro», «Préstamos por pagar» o «Ahorros, garantías y fondos de terceros» también cubre cuentas que sí llevan asiento manual). Hasta que se marcan como de deuda o se escribe la regla del ahorro, se ofrecen. Si reciben un asiento manual: para el ahorro basta anularlo; una cuenta de deuda ya no se puede marcar, ni anulándolo. **Marcar las cuentas de deuda y configurar el ahorro antes de usar esta pantalla.**
 

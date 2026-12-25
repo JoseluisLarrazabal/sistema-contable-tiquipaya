@@ -26,7 +26,7 @@ async function Conceptos(rol: Rol) {
       <p role="status" className="cfg-resumen">
         {activos.length === 0 ? "Todavía no hay conceptos." : <><b>{listos} de {activos.length}</b> conceptos activos están listos para cobrar.</>}
       </p>
-      {edita && <p><Link href="/configuracion/conceptos/nuevo" className="btn btn-primary">Nuevo concepto</Link></p>}
+      <p className="cfg-acciones">{edita && <Link href="/configuracion/conceptos/nuevo" className="btn btn-primary">Nuevo concepto</Link>}<Link href="/configuracion/fondos/distribucion" className="btn">Distribución por fondo</Link></p>
       {filas.length > 0 && (
         <ul className="cfg-filas">
           {filas.map(({ c, regla, falta }) => (

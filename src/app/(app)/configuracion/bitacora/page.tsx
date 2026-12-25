@@ -45,7 +45,7 @@ async function Bitacora({ searchParams }: { searchParams: PageProps<"/configurac
     <section className="view soc bit" aria-labelledby="bit-titulo">
       <p className="migas"><Link href="/configuracion">Configuración</Link></p>
       <h1 id="bit-titulo" className="h1-soc">Bitácora</h1>
-      <p className="hint">Quién creó, cambió o eliminó cada dato, cuándo y por qué. Los cobros, recibos y asientos no salen aquí: no se modifican y llevan su propio autor y fecha. Míralos en <Link href="/caja">Caja</Link> y en los <Link href="/contabilidad">libros de Contabilidad</Link>.</p>
+      <p className="hint">Quién creó, cambió o eliminó cada dato, cuándo y por qué, y quién descargó cada Excel. Los cobros, recibos y asientos no salen aquí: no se modifican y llevan su propio autor y fecha. Míralos en <Link href="/caja">Caja</Link> y en los <Link href="/contabilidad">libros de Contabilidad</Link>.</p>
       <form method="get" className="lib-form" aria-label="Filtros de la bitácora" key={[f.modulo, f.usuario, f.desde, f.hasta].join("|")}>
         <div className="field"><label htmlFor="bit-m">Módulo</label>
           <select id="bit-m" name="m" className="input" defaultValue={f.modulo ?? ""}>

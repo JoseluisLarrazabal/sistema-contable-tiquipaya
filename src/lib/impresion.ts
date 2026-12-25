@@ -1,12 +1,12 @@
 // Datos y posiciones de los recibos impresos (docs/formatos-impresion.md). Unidades: pt sobre carta (612 x 792), origen arriba a la izquierda.
 import { aCentavos } from "./dinero.ts";
+import { tasaTexto } from "./tesoreria-entrada.ts";
 import { listaSemanas, type SemanaRef } from "./semanas.ts";
 
 export type ReciboImpreso = {
   operacion_id: string;
   serie: string; // HR y AH: formularios del sindicato; EG: comprobante de egreso; cualquier otra: recibo de ingreso
   numero: number;
-  numero_texto: string; // con ceros, como en pantalla: 004881
   copia: boolean;
   anulado: boolean;
   fecha: string; // 2026-11-03
@@ -22,6 +22,8 @@ export type ReciboImpreso = {
   precio: number;
   importe: number;
   total: number;
+  moneda: "BOB" | "USD";
+  tc?: number | null; // la tasa del día del recibo, solo en dólares
   // Solo en ventas de material: un recibo con uno o más artículos (concepto_*, cantidad y precio de arriba son los de la primera línea).
   lineas?: { concepto_codigo: string; concepto_nombre: string; cantidad: number; precio: number; importe: number }[];
   // Solo en el comprobante de egreso (EG y la devolución de ahorro, AH con beneficiario): importe = total = lo que sale de la caja. El recibo de ingreso trae pagador (en vez de beneficiario), glosa, respaldo y fondo.
@@ -32,6 +34,11 @@ export type ReciboImpreso = {
   respaldo?: string | null;
   fondo_codigo?: string | null;
   fondo_nombre?: string | null;
+  retenido?: number | null; // al devolver una garantía: importe = total + retenido
+  retenido_por?: string | null;
+  // Para las firmas, en egresos y recibos de ingreso: nombre cargado de quien lo registró y C.I. del interesado, si se conocen.
+  responsable?: string | null;
+  documento?: string | null;
   // Solo en recibos de frecuencia y de semanas atrasadas o nivelación de hoja de ruta ("nivelacion"): van en el RECIBO-COBRO.
   // semanas vacía: nivelación o frecuencia anual de `gestion`.
   // "frecuencia_volqueta": recibos de cuando las volquetas pagaban por semana; se siguen reimprimiendo.
@@ -55,6 +62,8 @@ export function partesFecha(iso: string) {
   return { dia, mes, anio, larga: `${dia} de ${MESES[Number(mes) - 1]} de ${anio}` };
 }
 
+// El número tal como sale en el Libro Diario: HR-2027-000001. La hoja preimpresa lleva solo el número (camposHR).
+export const comprobante = (r: { serie: string; numero: number; fecha: string }) => `${r.serie}-${r.fecha.slice(0, 4)}-${String(r.numero).padStart(6, "0")}`;
 export const dosDecimales = (n: number) => n.toFixed(2);
 // 90 -> "90"; 92.5 -> "92.50"
 export const bsCorto = (n: number) => (Number.isInteger(n) ? String(n) : dosDecimales(n));
@@ -97,16 +106,16 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
   ];
 }
 
-// Desplazamiento de calibración por puesto (mm), guardado en localStorage. Valores raros -> 0.
-export type Ajuste = { x: number; y: number };
-export const AJUSTE_CERO: Ajuste = { x: 0, y: 0 };
+// Impresión de cada puesto, guardada en localStorage: papel de los recibos y desplazamiento de lo que va en hoja (mm). Valores raros -> hoja carta y 0.
+export type Ajuste = { x: number; y: number; papel: "carta" | "rollo" };
+export const AJUSTE_CERO: Ajuste = { x: 0, y: 0, papel: "carta" };
 export const LIMITE_AJUSTE_MM = 30;
 
 export function parsearAjuste(raw: string | null | undefined): Ajuste {
   try {
     const o = JSON.parse(raw ?? "");
     const ok = (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= LIMITE_AJUSTE_MM;
-    return ok(o?.x) && ok(o?.y) ? { x: o.x, y: o.y } : AJUSTE_CERO;
+    return ok(o?.x) && ok(o?.y) ? { x: o.x, y: o.y, papel: o.papel === "rollo" ? "rollo" : "carta" } : AJUSTE_CERO;
   } catch {
     return AJUSTE_CERO;
   }
@@ -133,19 +142,23 @@ export type ReciboCobro = {
 const esHoja = (r: ReciboImpreso) => !r.frecuencia && r.serie === "HR";
 const porNumero = (a: ReciboImpreso, b: ReciboImpreso) => a.serie.localeCompare(b.serie) || a.numero - b.numero;
 
-// "HR 000001 a 000004 · NV 000007": tres o más seguidos van en rango.
+// "HR-2027-000001 a 000004 · NV-2027-000007": tres o más seguidos van en rango; la serie y el año se escriben una vez.
 function numerosDe(rs: ReciboImpreso[]): string {
   const porSerie = new Map<string, ReciboImpreso[]>();
-  for (const r of [...rs].sort(porNumero)) porSerie.set(r.serie, [...(porSerie.get(r.serie) ?? []), r]);
-  return [...porSerie].map(([serie, l]) => {
+  for (const r of [...rs].sort(porNumero)) {
+    const clave = `${r.serie}-${r.fecha.slice(0, 4)}-`;
+    porSerie.set(clave, [...(porSerie.get(clave) ?? []), r]);
+  }
+  const corto = (r: ReciboImpreso) => String(r.numero).padStart(6, "0");
+  return [...porSerie].map(([clave, l]) => {
     const partes: string[] = [];
     for (let i = 0; i < l.length; ) {
       let j = i;
       while (l[j + 1]?.numero === l[j].numero + 1) j++;
-      partes.push(...(j - i >= 2 ? [`${l[i].numero_texto} a ${l[j].numero_texto}`] : l.slice(i, j + 1).map((r) => r.numero_texto)));
+      partes.push(...(j - i >= 2 ? [`${corto(l[i])} a ${corto(l[j])}`] : l.slice(i, j + 1).map(corto)));
       i = j + 1;
     }
-    return `${serie}\u00a0${partes.join(", ")}`; // espacio duro: la serie no se separa de su número al cortar la línea
+    return `${clave}${partes.join(", ")}`;
   }).join(" · ");
 }
 
@@ -176,11 +189,48 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
   return {
     cobro: {
       cabecera: delCobro[0], lineas,
-      numero: delCobro.length > 1 ? numerosDe(delCobro) : delCobro[0].numero_texto,
+      numero: delCobro.length > 1 ? numerosDe(delCobro) : comprobante(delCobro[0]),
       total: lineas.reduce((n, l) => n + (l.anulada ? 0 : l.importe), 0),
       anulado: anuladas === 0 ? "no" : anuladas === lineas.length ? "total" : "parcial",
       copia: delCobro.some((r) => r.copia),
     },
     aparte, hojas,
+  };
+}
+
+// ---------------------------------------------------------------- rollo de 80 mm (COM-01)
+// Un solo formato para lo que se cobra: hojas, frecuencias, ahorro, materiales y otros ingresos. Sin firmas. Importes en centavos.
+export type Ticket = {
+  titulo: string; numero: string; fecha: string; hora: string; datos: [string, string][];
+  lineas: LineaRecibo[]; total: number; enDolares: boolean; sello: "ANULADO" | "COPIA" | null;
+};
+
+// En un recibo en dólares, la tasa con la que entró a los libros.
+export const tasaRecibo = (r: Pick<ReciboImpreso, "tc">) => (r.tc ? `Bs ${tasaTexto(r.tc)} por dólar` : null);
+const placaTexto = (p: string) => p.replace(/^(\d+)([A-Z]+)$/, "$1 $2");
+const sinVacios = (d: [string, string | null | undefined][]) => d.filter((x): x is [string, string] => !!x[1]);
+
+export function ticketDeCobro(c: ReciboCobro): Ticket {
+  const r = c.cabecera;
+  return {
+    titulo: "Recibo de cobro", numero: c.numero, fecha: r.fecha, hora: r.hora, lineas: c.lineas, total: c.total, enDolares: false,
+    sello: c.anulado === "total" ? "ANULADO" : c.copia ? "COPIA" : null,
+    datos: sinVacios([["Señor(es)", r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea],
+      ["Semana", r.semana_cobro ? `${r.semana_cobro} · Gestión ${r.gestion_cobro}` : null]]),
+  };
+}
+
+// Ahorro (AH) y recibos de ingreso. Los egresos no van en rollo: los firma quien recibe.
+export function ticketDe(r: ReciboImpreso): Ticket {
+  const ahorro = formatoDe(r) === "ah";
+  const varias = r.lineas ?? [r];
+  return {
+    titulo: ahorro ? "Recibo de ahorro" : "Recibo de ingreso", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.total), enDolares: r.moneda === "USD",
+    sello: r.anulado ? "ANULADO" : r.copia ? "COPIA" : null,
+    lineas: varias.map((l) => ({ codigo: l.concepto_codigo, nombre: l.concepto_nombre, detalle: "", recibos: null, anulada: false,
+      cantidad: l.cantidad, precio: aCentavos(l.precio), importe: aCentavos(l.importe) })),
+    datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea], ["Periodo", periodoDe(r)],
+      ["Caja", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],
+      ["Glosa", !r.lineas && r.glosa !== r.concepto_nombre ? r.glosa : null], ["Respaldo", r.respaldo]]),
   };
 }

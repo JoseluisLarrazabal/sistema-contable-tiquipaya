@@ -291,12 +291,14 @@ select public.guardar_tarifa('CAB', '2027-01-01', 90);
 select public.guardar_tarifa('CAB', '2028-01-01', 100);
 select pg_temp.adm();
 select public.guardar_regla_simple('CAB', '41', false, false, null, '2027-01-01');
+select pg_temp.con();
 select matches(pg_temp.err($$select public.guardar_regla_simple('CAB', '41', false, false, '[{"fondo":"F1","importe":60},{"fondo":"F2","importe":30}]', '2027-06-16')$$),
   '^P0001: desde el 2028-01-01 el reparto suma Bs 90.00 y el precio es Bs 100.00', 'caso b: reparto 90 desde hoy con el precio 100 programado se rechaza');
 select is(pg_temp.versiones('CAB'), 1, 'caso b: sin versión nueva');
 select lives_ok($$select public.guardar_regla_simple('CAB', '41', false, false, '[{"fondo":"F1","importe":70},{"fondo":"F2","importe":30}]', '2028-01-01')$$, 'caso b: la salida, paso 1: la cuenta con reparto 100 en la fecha del precio');
 select lives_ok($$select public.guardar_regla_simple('CAB', '41', false, false, '[{"fondo":"F1","importe":60},{"fondo":"F2","importe":30}]', '2027-06-16')$$, 'caso b: paso 2: el reparto de hoy pasa');
 select is(pg_temp.versiones('CAB'), 3, 'caso b: tres versiones de regla');
+select pg_temp.adm();
 
 -- ============================================================ el alta no sobrescribe, sin distinguir mayúsculas
 select matches(pg_temp.err($$select public.guardar_concepto('s1', 'Otro', 'ingreso_libre', 'HR', null, false, true, true, null, null, true)$$),

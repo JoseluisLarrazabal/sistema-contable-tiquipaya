@@ -1,6 +1,6 @@
 -- CAN-01: requisitos y entrega del Canastón. El reloj se simula con app.hoy(uuid): 1-dic-2027, gestión 2027.
 begin;
-select plan(99);
+select plan(103);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-12-01', true);
@@ -184,6 +184,15 @@ create temp table d2 as select pg_temp.deuda('m2', 'juan', 25, '43') as j;
 select is(pg_temp.req('v1'), 'true true 25', 'otra multa');
 select lives_ok($$select public.anular_asiento_obligacion((select (j ->> 'asiento_id')::uuid from d2), 'multa mal puesta')$$, 'se anula');
 select is(pg_temp.req('v1'), 'true true 0', 'anulada, no cuenta');
+create temp table mt3 as select pg_temp.deuda('mt3', 'juan', 25, '43') as j;
+create function pg_temp.pasar_a(p_clave text, p_deuda text, p_a text) returns text language sql as $$
+  select public.reclasificar_obligacion(p_clave, jsonb_build_object('obligacion_id', p_deuda, 'persona_id', pg_temp.v(p_a), 'motivo', 'Era de otro', 'respaldo', 'Nota 1')) ->> 'obligacion_id' $$;
+create temp table mt4 as select pg_temp.pasar_a('t1', (select j ->> 'obligacion_id' from mt3), 'maria') as id;
+select is(pg_temp.req('v1') || ' · ' || (public.requisitos_del_socio(null, pg_temp.v('maria')) ->> 'multas'), 'true true 0 · 25.00', 'una multa pasada a otra persona la debe esa persona');
+create temp table mt5 as select pg_temp.pasar_a('t2', (select id from mt4), 'juan') as id;
+select is(pg_temp.req('v1'), 'true true 25', 'y si vuelve, sigue siendo multa');
+select matches(pg_temp.entregar('v1'), 'falta multas por Bs 25.00$', 'y sigue bloqueando la entrega');
+select lives_ok($$select public.cobrar_pagar_obligacion('pg3', jsonb_build_object('obligacion_id', (select id from mt5), 'caja', 'ING', 'importe', 25))$$, 'se cobra');
 
 -- ============================================================ pago anterior al sistema
 select pg_temp.como('AUX');

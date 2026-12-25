@@ -48,7 +48,7 @@ Pendiente para CFG-01b: guardar la tarifa y el reparto de la hoja en un solo pas
 7. Solo vehículos con modalidad `hoja_ruta` o `camioneta`.
 8. Lo comprado, lo previo y lo nivelado no pasan de 52 por gestión.
 9. No se anula una nivelación, ni una hoja de G, si deja a G con faltante y el vehículo ya compró hojas de G+1. Primero se anulan esas.
-10. Dar de baja un vehículo y registrarlo de nuevo con la misma placa no lo exime: queda «sin datos» hasta que la contadora cargue lo que corresponde.
+10. Dar de baja un vehículo y registrarlo de nuevo con la misma placa no lo exime: queda «sin datos» hasta que la contadora cargue lo que corresponde. Salvo una gestión anterior al sistema (25-dic): el alta nueva no arrastra la deuda que se hubiera cargado a la baja; hay que cargarla otra vez.
 
 **Frecuencias**
 1. `cobrar_frecuencias(clave, vehículo, lunes[], total esperado)` para radiomóviles: una operación por semana, con el mismo calendario y las mismas semanas cobrables que las hojas. Sin bloqueo de nivelación.

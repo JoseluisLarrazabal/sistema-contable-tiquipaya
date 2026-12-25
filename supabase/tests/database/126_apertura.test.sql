@@ -1,5 +1,5 @@
 begin;
-select plan(213);
+select plan(218);
 
 -- CTB-03: saldos de apertura (docs/plan-apertura.md). Todo ficticio. Las fechas salen de app.hoy().
 
@@ -273,12 +273,19 @@ select is(pg_temp.cuantos(), (select c from antes), 'revisar no escribe');
 select is((public.revisar_apertura(pg_temp.d('[{"tipo":"cuenta","codigo":"17","debe":"90"}]')) ->> 'queda')::numeric, 90::numeric,
   'revisar dice lo que quedaría por cuadrar, con su signo');
 select lives_ok($$select pg_temp.reg('uno', pg_temp.completo())$$, 'se registra la carga completa');
+select is((select concat_ws(' ', f ->> 'variacion', f ->> 'cuadra', (f ->> 'inicial')::numeric > 0) from public.flujo_efectivo() f), '0 true t', 'el dinero de la apertura es saldo inicial del flujo de efectivo, no una entrada del año');
+select is((select concat_ws(' ', f ->> 'otros', f ->> 'inicial' = f ->> 'final') from public.cambios_patrimonio() f), '0 t', 'ni un cambio del patrimonio');
 select is(pg_temp.cuadre(), '', 'auxiliares = mayor');
 select is(array[pg_temp.caja('ING'), pg_temp.caja('BN1'), pg_temp.caja('IUS'), pg_temp.caja('AHO')], array[1000, 5000, 100, 300]::numeric[], 'saldos de caja, banco y ahorro');
 select is(array[pg_temp.mayor('31'), pg_temp.mayor('22'), pg_temp.mayor('13')], array[0, -300, 700]::numeric[], 'la puente en cero; ahorro por pagar; dólares en Bs');
 select is((select saldo from public.ahorro_de_persona((select v from ids where k = 'juan'))), 300::numeric, 'el ahorro del socio');
 select is((select string_agg(codigo || ' ' || importe || ' ' || moneda, ', ' order by codigo) from app.obligacion),
   'CXC-001 200.00 BOB, CXC-002 50.00 USD, CXP-001 150.00 BOB', 'una deuda por fila');
+select is((select count(*) || ' ' || count(x ->> 'comprobante') from jsonb_array_elements(public.libro_diario(p_desde => pg_temp.hoy() - 300, p_hasta => pg_temp.hoy(), p_buscar => 'cxc-002') -> 'asientos') x), '1 0',
+  'el Diario encuentra la apertura por el código de una deuda y no le pone el código de ninguna');
+select is((select string_agg(m ->> 'comprobante', ',') from app.obligacion d join app.cuenta c on c.org_id = d.org_id and c.codigo = d.cuenta_codigo
+  cross join lateral jsonb_array_elements(public.libro_mayor(c.id, pg_temp.hoy() - 300, pg_temp.hoy(), p_persona => d.persona_id) -> 'movimientos') m where d.codigo = 'CXC-002'), 'CXC-002',
+  'en el Mayor de una persona sale el código de su deuda, no el de otra');
 select is((select count(*)::int from app.asiento where tipo = 'apertura'), 1, 'un solo asiento de apertura para cuentas y deudas');
 select is((select count(*)::int from app.operacion where serie = 'AP' and origen = 'apertura'), 4, 'una operación por caja y ahorro');
 select is((select coalesce(sum(ultimo), 0)::int from app.serie where codigo in ('HR', 'AH', 'EG', 'RC', 'CB')), 0, 'no gasta números de recibo');
@@ -375,6 +382,7 @@ select public.cambiar_estado_periodo(id, 'cerrado') from app.periodo where org_i
 select matches(pg_temp.general(pg_temp.d('[{"tipo":"cuenta","codigo":"23","haber":"1"}]', '31', '2025-03-10')), 'está cerrado', 'mes cerrado');
 
 select is(pg_temp.anular('uno'), 'ok', 'devuelto el dinero y el pago, se anula la carga');
+select is((select concat_ws(' ', (f ->> 'inicial')::numeric, f ->> 'cuadra') from public.flujo_efectivo() f), '0.00 true', 'anulada, el saldo inicial vuelve a cero');
 select is(array[pg_temp.caja('ING'), pg_temp.caja('BN1'), pg_temp.caja('IUS'), pg_temp.caja('AHO'), pg_temp.mayor('31'), pg_temp.mayor('15'),
                 pg_temp.mayor('16'), pg_temp.mayor('21'), pg_temp.mayor('22')], array[0, 0, 0, 0, 0, 0, 0, 0, 0]::numeric[], 'todo en cero');
 select is(pg_temp.cuadre(), '', 'auxiliares = mayor al final');

@@ -21,7 +21,7 @@ export default function Page() {
 }
 
 async function Lista() {
-  const { rol } = await exigirRol(...LECTURA);
+  const { rol, cobra } = await exigirRol(...LECTURA);
   const edita = escribe(rol);
   const [hoja, lista] = await Promise.all([imprimeHoja(), estado()]);
   // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas.
@@ -38,7 +38,7 @@ async function Lista() {
           : avisos.length ? `Ya se puede cobrar, pero hay ${avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`} por revisar: ${avisos.map((a) => a.titulo).join("; ")}.`
           : "El sistema está listo para cobrar."}
       </p>
-      {completo && rol !== "FIS" && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
+      {completo && rol !== "FIS" && (rol !== "VEN" || cobra.hojas) && <p><Link href="/cobrar" className="btn btn-primary">Ir a Cobrar</Link></p>}
       <ol className="cfg-lista">
         {items.map((i) => (
           <li key={i.clave} className="cfg-item">
@@ -64,6 +64,8 @@ async function Lista() {
       <p><Link href="/configuracion/feriados" className="cfg-rev">Feriados: cuando el banco no atiende</Link></p>
       <h2 className="sec">Cuentas por cobrar y por pagar</h2>
       <p><Link href="/configuracion/deudas" className="cfg-rev">Cuentas de deudas y sus cobros y pagos</Link></p>
+      {edita && <h2 className="sec">Cierre de gestión</h2>}
+      {edita && <p><Link href="/configuracion/cierre" className="cfg-rev">Cuentas del cierre y tipos de ajuste</Link></p>}
       <h2 className="sec">Activos fijos</h2>
       <p className="hint">La vida útil de cada categoría se define aquí: la confirma la contadora. Los terrenos no se deprecian.</p>
       <p><Link href="/configuracion/activos" className="cfg-rev">Categorías y vida útil de los activos</Link></p>

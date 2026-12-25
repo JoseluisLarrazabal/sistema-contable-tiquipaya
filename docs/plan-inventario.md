@@ -61,7 +61,7 @@ Lo que se apartó de las decisiones o las precisa:
 - **Fondo:** las líneas de venta y de costo de la regla llevan siempre `fondo`, así que un fondo que se ponga después en el concepto vale en las ventas siguientes. En la existencia inicial, con cuenta de ingreso o de gasto el fondo es obligatorio.
 - **AUX** reimprime solo las ventas de material que registró.
 - **Artículo inactivo:** no se vende, no se compra ni recibe existencia inicial.
-- **La cuenta del artículo no se cambia.** Si una versión nueva del plan de cuentas cambia ese código, no hay forma de moverla (mismo límite que las cajas, CTB-07).
+- **La cuenta del artículo no se cambia.** Tampoco cambia de código entre planes ([`plan-cambio-plan.md`](plan-cambio-plan.md)).
 - **Caja:** vender y comprar usan la caja de ingresos en Bs, buscada en un solo sitio (`app.inventario_abrir`). Cuando haya varias cajas por tipo y moneda hay que cambiarlo junto con los demás cobros.
 - **Lectura propia `ventas_de_hoy`:** `ingresos_de_hoy` solo lista entradas con detalle de pagador y una venta no lo lleva, así que las ventas tampoco aparecen en «Otros ingresos».
 

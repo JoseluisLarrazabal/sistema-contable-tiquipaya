@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
+import { totales } from "@/lib/activos";
 import { ESTADOS } from "@/lib/activos-entrada";
 import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
@@ -20,7 +21,7 @@ export default function Page() {
   );
 }
 
-// Solo consulta. El registro no mueve dinero ni crea asientos: el asiento de la compra se hace aparte.
+// Solo consulta: el alta, la depreciación y la baja se hacen en sus pantallas.
 async function Activos() {
   const ctx = await exigirRol(...LECTURA);
   const actua = escribe(ctx.rol);
@@ -29,7 +30,7 @@ async function Activos() {
   exigirLectura(c.error);
   const cats = (c.data ?? []) as { codigo: string; nombre: string; en_uso: number }[];
   const enUso = filas.filter((f) => f.estado !== "baja");
-  const total = enUso.reduce((s, f) => s + aCentavos(Number(f.costo)), 0);
+  const total = totales(enUso);
 
   return (
     <section className="view soc" aria-labelledby="titulo">
@@ -42,9 +43,12 @@ async function Activos() {
           </div>
         )}
       </div>
+      <div className="soc-alta">
+        <Link href="/contabilidad/activos/depreciacion" className="btn">Depreciación</Link>
+        <Link href="/contabilidad/activos/reporte" className="btn">Reporte y comparación con los libros</Link>
+      </div>
       <p className="hint">
-        Solo registro: no mueve dinero ni crea asientos. El asiento de la compra se hace aparte y aquí se anota su número.
-        Los terrenos no se deprecian. {cats.length === 0 && "Antes de registrar un activo, define las categorías en «Categorías y vida útil»."}
+        El asiento de la compra se hace aparte y aquí se anota su número. La depreciación y la baja sí hacen su asiento, cuando se registran. {cats.length === 0 && "Antes de registrar un activo, define las categorías en «Categorías y vida útil»."}
       </p>
       <div className="recent" role="region" aria-label="Activos" tabIndex={0}>
         <table className="tbl cta-tabla">
@@ -55,6 +59,8 @@ async function Activos() {
               <th scope="col">Categoría</th>
               <th scope="col">Compra</th>
               <th scope="col" className="num">Costo Bs</th>
+              <th scope="col" className="num">Depreciado Bs</th>
+              <th scope="col" className="num">Valor neto Bs</th>
               <th scope="col">Ubicación</th>
               <th scope="col">Responsable</th>
               <th scope="col">Estado</th>
@@ -63,7 +69,7 @@ async function Activos() {
           </thead>
           <tbody>
             {filas.length === 0 && (
-              <tr><td colSpan={9} className="vacio">Todavía no hay activos registrados.{actua && " El primero se da de alta con «Nuevo activo»."}</td></tr>
+              <tr><td colSpan={11} className="vacio">Todavía no hay activos registrados.{actua && " El primero se da de alta con «Nuevo activo»."}</td></tr>
             )}
             {filas.map((f) => (
               <tr key={f.id}>
@@ -72,6 +78,8 @@ async function Activos() {
                 <td>{f.categoria_nombre}</td>
                 <td>{formatearFecha(f.fecha_compra)}</td>
                 <td className="num">{bs(f.costo)}</td>
+                <td className="num">{bs(f.acumulada)}</td>
+                <td className="num">{f.estado === "baja" ? "—" : formatearMonto(aCentavos(Number(f.costo)) - aCentavos(Number(f.acumulada)))}</td>
                 <td>{f.ubicacion ?? "—"}</td>
                 <td>{f.responsable ?? "—"}</td>
                 <td>{ESTADOS[f.estado]}</td>
@@ -82,7 +90,7 @@ async function Activos() {
         </table>
       </div>
       {filas.length > 0 && (
-        <p>{enUso.length} de {filas.length} activos siguen en uso o en reparación. Costo total de esos: <b className="num">Bs {formatearMonto(total)}</b>.</p>
+        <p>{enUso.length} de {filas.length} activos siguen en uso o en reparación. Costaron <b className="num">Bs {formatearMonto(total.costo)}</b> y valen, después de depreciar, <b className="num">Bs {formatearMonto(total.neto)}</b>.</p>
       )}
     </section>
   );

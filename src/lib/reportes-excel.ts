@@ -16,7 +16,8 @@ export const num = (n: number | null | undefined, format = FORMATO_BS, negrita =
 const cantidad = (n: number, negrita = false) => ({ value: Math.round(n * 10_000) / 10_000, type: Number, format: FORMATO_CANT, align: "right" as const, ...(negrita && { fontWeight: "bold" as const }) });
 export const fecha = (iso: string) => ({ value: new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))), type: Date, format: FORMATO_FECHA, align: "left" as const });
 
-export type HojaExcel = { nombre: string; filas: Row[]; anchos: number[]; horizontal: boolean };
+// fijas: cuántas filas de arriba quedan a la vista al bajar.
+export type HojaExcel = { nombre: string; filas: Row[]; anchos: number[]; horizontal: boolean; fijas?: number };
 
 function cabecera(clave: ClaveReporte, desde: string, hasta: string, vacias: number, caja?: string): Row[] {
   const r = REPORTES[clave];

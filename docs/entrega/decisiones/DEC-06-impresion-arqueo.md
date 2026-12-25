@@ -61,7 +61,7 @@ No disponibles todavía:
 
 ## Incidencias técnicas documentadas
 
-- AUX-06 imprime HR y AH en hoja carta; falta el modo ticket térmico de 80 mm para AH.
+- Cada puesto elige hoja carta o rollo de 80 mm en «Ajustar impresión» (COM-01, 24-dic). La hoja de ruta, los egresos y los arqueos van siempre en hoja.
 - El recibo no muestra el usuario responsable ni el origen de la operación.
 - La venta de materiales no está implementada.
 - La impresión por lotes no está implementada.

@@ -77,6 +77,7 @@ from app.plan_cuentas p cross join (values
   ('51', 'Gasto', 'deudora', 'gasto', true, false, 'BOB')) v (codigo, nombre, nat, clase, imp, aux, mon)
 where p.org_id = pg_temp.org();
 
+select public.guardar_delegado_cobro(true, false); -- ROL-06: de fábrica no cobra (prueba 161)
 select public.guardar_centro_costo('ADM', 'Administración', make_date(extract(year from pg_temp.hoy())::int - 1, 1, 1));
 select public.marcar_cuenta_deuda('10', 'cobrar');
 select public.marcar_cuenta_deuda('22', 'pagar');
@@ -254,8 +255,8 @@ select is((select count(*) filter (where rol is not null)::text || ' de ' || cou
 
 -- ============================================================ banco general y banco de ahorros
 select pg_temp.con();
-select matches(pg_temp.err($$select public.fijar_destino_cierre('AC', 'BA')$$), '^P0001: La caja de ahorro no pasa sola al banco', 'el ahorro no tiene pase');
-select matches(pg_temp.err($$select public.fijar_destino_cierre('IC', 'BA')$$), '^P0001: El destino', 'los ingresos no pasan al banco de ahorros');
+select matches(pg_temp.err($$select public.fijar_destino_cierre('AC', 'BG')$$), '^P0001: El ahorro es dinero de los socios', 'el ahorro no pasa al banco general');
+select matches(pg_temp.err($$select public.fijar_destino_cierre('IC', 'BA')$$), '^P0001: El ahorro es dinero de los socios', 'los ingresos no pasan al banco de ahorros');
 select lives_ok($$select public.fijar_destino_cierre('IC', 'BG')$$, 'al general, sí');
 select matches(pg_temp.err($$select public.guardar_cuenta_bancaria('BG', 'Banco general', 'Banco Ficticio', '100-1', 'BOB', '17', 'ahorro')$$),
   '^P0001: La cuenta BG ya tiene movimientos o recibe el pase', 'el uso de un banco que recibe el pase no cambia');

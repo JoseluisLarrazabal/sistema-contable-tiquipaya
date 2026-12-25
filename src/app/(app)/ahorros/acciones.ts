@@ -6,6 +6,7 @@ import { validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
 import { UUID } from "@/lib/socios-entrada";
 import { esFechaReal } from "@/lib/cobro-entrada";
 import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
+import type { Plazos } from "@/lib/plazos";
 import { obtenerContexto } from "@/lib/sesion";
 import { leerTodo, type Fila, type Tasa } from "./datos";
 
@@ -36,7 +37,7 @@ export async function consultarAhorro(clave: string): Promise<RespuestaConsulta>
   return { ok: true, ahorro: data ? (data as Ahorro) : null };
 }
 
-export type RespuestaLectura = { ok: true; lista: Fila[]; tasa: Tasa } | { ok: false; motivo: "sesion" | "servicio" };
+export type RespuestaLectura = { ok: true; lista: Fila[]; tasa: Tasa; plazos: Plazos } | { ok: false; motivo: "sesion" | "servicio" };
 
 // Relee la lista y la tasa sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
 export async function leerAhorros(fecha?: string): Promise<RespuestaLectura> {
@@ -50,7 +51,7 @@ export async function leerAhorros(fecha?: string): Promise<RespuestaLectura> {
 
 // Lo ahorrado por el socio, por moneda (nunca sumadas), y sus movimientos. Qué rol puede lo decide la base.
 export type Ahorrado = { moneda: "BOB" | "USD"; saldo: number | string }[];
-export type Movimiento = { operacion_id: string; fecha: string; serie: string; numero: number; moneda: "BOB" | "USD"; importe: number | string; anulado: boolean };
+export type Movimiento = { operacion_id: string; fecha: string; serie: string; numero: number; moneda: "BOB" | "USD"; importe: number | string; anulado: boolean; fuera_plazo: string | null };
 export async function ahorroDeSocio(persona: string): Promise<{ ok: true; ahorrado: Ahorrado; movimientos: Movimiento[] } | { ok: false }> {
   const ctx = await obtenerContexto();
   if (ctx.tipo !== "ok" || !UUID.test(persona)) return { ok: false };

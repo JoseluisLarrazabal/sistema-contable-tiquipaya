@@ -9,7 +9,7 @@ export const PUEDE_ROL: Record<string, string> = {
   CON: "Todo menos usuarios, roles y contraseñas. Es el único que cambia precios.",
   AUX: "Cobra en ventanilla, registra ingresos y ahorro. No anula.",
   SEC: "Solo ahorro: registra, consulta e imprime recibos. No anula ni ve lo demás.",
-  VEN: "Vende hojas de ruta y ve todo lo demás sin cambiarlo. No cobra ahorro ni anula.",
+  VEN: "Ve todo y no cambia nada. La venta de hojas y el ahorro se le habilitan en Configuración, Cajas. No anula.",
   FIS: "Ve todo y no cambia nada. Sin usuarios ni roles.",
 };
 export const CLAVE_MIN = 10;

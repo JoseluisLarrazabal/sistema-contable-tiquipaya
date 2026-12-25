@@ -27,6 +27,16 @@ export function costo(f: FormData, k: string): number {
   return cent / 100;
 }
 
+// Lo depreciado antes de usar el sistema: opcional, y con el mes hasta el que llega.
+export function depInicial(f: FormData): { dep_inicial: number | null; dep_inicial_hasta: string | null } {
+  const v = crudo(f, "dep_inicial"), hasta = crudo(f, "dep_inicial_hasta");
+  const cent = v ? parsearMonto(v) : 0;
+  if (cent === null || cent < 0) throw new Invalida("Ya depreciado: escribe un importe con hasta 2 decimales, o déjalo vacío.", "dep_inicial");
+  if (hasta && !fechaReal(hasta)) throw new Invalida("Depreciado hasta: escribe una fecha válida.", "dep_inicial_hasta");
+  if (cent > 0 && !hasta) throw new Invalida("Depreciado hasta: indica el último mes ya depreciado.", "dep_inicial_hasta");
+  return { dep_inicial: cent > 0 ? cent / 100 : null, dep_inicial_hasta: hasta || null };
+}
+
 // La fecha de compra es obligatoria y no puede ser futura: un activo que aún no se compró no es un activo.
 export function fechaCompra(f: FormData, k: string, hoy = hoyIso()): string {
   const v = crudo(f, k);

@@ -1,10 +1,11 @@
-import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { escribe } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
-import { exigirLectura, type Categoria } from "../../contabilidad/activos/datos";
+import { exigirLectura, leerConfiguracion, type Categoria } from "../../contabilidad/activos/datos";
+import { SelectorCuenta } from "../conceptos/selector-cuenta";
 import { Pagina, Tabla } from "../pagina";
-import { guardarActivoCategoria } from "./acciones";
+import { guardarCuentasActivos } from "./acciones";
+import { FormCategoria } from "./form-categoria";
 
 export const metadata = { title: "Categorías de activos" };
 
@@ -25,6 +26,7 @@ async function Categorias({ edita }: { edita: boolean }) {
   const r = await supabase.rpc("activo_categorias");
   exigirLectura(r.error);
   const filas = (r.data ?? []) as Categoria[];
+  const conf = edita ? await leerConfiguracion(supabase) : null;
   return (
     <>
       <p className="hint">
@@ -38,31 +40,43 @@ async function Categorias({ edita }: { edita: boolean }) {
             <th scope="col">Nombre</th>
             <th scope="col">¿Se deprecia?</th>
             <th scope="col" className="num">Vida útil (años)</th>
+            <th scope="col">Cuentas: activo, gasto y acumulada</th>
+            <th scope="col">Fondo</th>
             <th scope="col" className="num">Activos</th>
           </tr>
         </thead>
         <tbody>
-          {filas.length === 0 && <tr><td colSpan={5} className="vacio">Todavía no hay categorías.{edita && " Crea la primera con el formulario de abajo."}</td></tr>}
+          {filas.length === 0 && <tr><td colSpan={7} className="vacio">Todavía no hay categorías.{edita && " Crea la primera con el formulario de abajo."}</td></tr>}
           {filas.map((c) => (
             <tr key={c.codigo}>
               <td>{c.codigo}</td>
               <td>{c.nombre}</td>
               <td>{c.deprecia ? "Sí" : "No"}</td>
               <td className="num">{c.vida_util_anios ?? "—"}</td>
+              <td>{[c.cuenta_activo, c.cuenta_gasto, c.cuenta_acumulada].filter(Boolean).join(", ") || "Sin elegir"}</td>
+              <td>{c.fondo ?? "—"}</td>
               <td className="num">{c.en_uso}</td>
             </tr>
           ))}
         </tbody>
       </Tabla>
-      {edita && (
-        <FormAccion accion={guardarActivoCategoria} boton="Guardar categoría">
-          <Campo id="codigo" name="codigo" etiqueta="Código" required maxLength={20} spellCheck={false} ayuda="Corto y sin espacios, como MAQ. Se usa en mayúsculas y no cambia. Con uno que ya existe, se corrige esa categoría." />
-          <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} />
-          <label className="lib-check">
-            <input type="checkbox" name="deprecia" value="si" defaultChecked />Se deprecia
-          </label>
-          <Campo id="vida_util_anios" name="vida_util_anios" etiqueta="Vida útil (años)" inputMode="numeric" ayuda="De 1 a 100 años. Obligatoria si la categoría se deprecia; vacía si no." />
-        </FormAccion>
+      {conf && (
+        <>
+          {filas.map((c) => (
+            <details key={c.codigo} className="acc">
+              <summary>Cambiar {c.nombre}</summary>
+              <FormCategoria c={c} conf={conf} />
+            </details>
+          ))}
+          <h2 className="sec">Nueva categoría</h2>
+          <FormCategoria c={null} conf={conf} />
+          <h2 className="sec">Venta y baja de activos</h2>
+          <p className="hint">Al vender un activo, lo cobrado entra a la cuenta de ganancia y de ahí se descuenta lo que el activo todavía valía. Si no alcanza, o si no se vendió, la diferencia va a la de pérdida.</p>
+          <FormAccion key={`${conf.ganancia}|${conf.perdida}`} accion={guardarCuentasActivos} boton="Guardar cuentas" secundario>
+            <SelectorCuenta name="ganancia" etiqueta="Ganancia por venta de activos" cuentas={conf.cuentas.filter((x) => x.para === "ingreso")} inicial={conf.ganancia} />
+            <SelectorCuenta name="perdida" etiqueta="Pérdida por baja de activos" cuentas={conf.cuentas.filter((x) => x.para === "gasto")} inicial={conf.perdida} />
+          </FormAccion>
+        </>
       )}
     </>
   );

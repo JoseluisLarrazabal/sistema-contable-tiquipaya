@@ -56,7 +56,7 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
   return (
     <section className="view rep" aria-labelledby="titulo">
       <div className="rep-ui">
-        <div className="sec-head"><h1 id="titulo" className="h1-caja">Reportes</h1></div>
+        <div className="sec-head"><h1 id="titulo" className="h1-caja">Reportes</h1><Link href="/reportes/bases" className="btn">Informe a las bases</Link></div>
         <nav aria-label="Reporte" className="rep-tabs">
           {CLAVES.map((k) => (
             <Link key={k} href={ruta(k, p.ok && p.explicito ? p.desde : undefined, p.ok && p.explicito ? p.hasta : undefined)} aria-current={k === clave ? "page" : undefined}>

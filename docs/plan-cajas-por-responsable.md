@@ -7,6 +7,8 @@
 | Historias | ARQ-07 (SIS-161), CTB-08 (SIS-162) |
 | Rama | `feat/cajas`, construido el 23-dic (CAJ-01); ver «Lo construido» |
 
+> **Desde el 25-dic (AHO-07) el ahorro contado también pasa solo al cerrar el día**, a su banco de ahorros: lo pidió la contadora el 23-dic y es lo más reciente. Reemplaza los puntos 6 y 7 en lo que toca al ahorro; el traspaso a mano sigue. Cómo quedó: [`plan-28-dic.md`](plan-28-dic.md#pase-a-banco-con-glosa-y-ahorro-al-banco-aho-07-cómo-quedó).
+
 ## Qué cambia
 
 Hoy hay una caja de efectivo por tipo y moneda, compartida (`caja_tipo_moneda_efectivo`). El sindicato trabaja con seis: principal y de ahorro de la contadora, principal y de ahorro de la auxiliar, la del delegado y la de la secretaria de ahorro (CEO y contadora, 22-dic). La cantidad se configura.

@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
+import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
 type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string; caja?: string };
 
@@ -69,7 +71,7 @@ function ConceptoFilas({ k }: { k: Ingresos["grupos"][number]["conceptos"][numbe
       {(k.documentos ?? []).map((x, i) => (
         <tr key={`${x.recibo}-${i}`} className={x.anulado ? "void" : undefined}>
           <td className="mono">{formatearFecha(x.fecha)}</td>
-          <td className="mono">{x.recibo}<Marca d={x} /></td>
+          <td className="mono"><Link prefetch={false} href={rutaRecibo(reciboConAnio(x.recibo, x.fecha))}>{x.recibo}</Link><Marca d={x} /></td>
           <td className="cut">{x.cliente}{notaGestion(x) && ` · ${notaGestion(x)}`}</td>
           <td>{k.codigo}</td>
           <td className="num">{cant(x.cantidad)}</td>
@@ -153,7 +155,7 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
               <td className="cut">{m.operacion}</td>
               <td className="cut">{m.cliente}</td>
               <td className="cut">{m.detalle}</td>
-              <td className="mono">{m.recibo}<Marca d={m} /></td>{varias && <td>{m.caja}</td>}
+              <td className="mono"><Link prefetch={false} href={rutaRecibo(reciboConAnio(m.recibo, m.fecha))}>{m.recibo}</Link><Marca d={m} /></td>{varias && <td>{m.caja}</td>}
               <td className="num">{mon(m, m.ingreso, "BOB")}</td>{usd && <td className="num">{mon(m, m.ingreso, "USD")}</td>}
               <td className="num">{mon(m, m.egreso, "BOB")}</td>{usd && <td className="num">{mon(m, m.egreso, "USD")}</td>}
             </tr>

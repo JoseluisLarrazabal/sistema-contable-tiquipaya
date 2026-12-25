@@ -139,8 +139,18 @@ where o.nombre = 'SMTT (desarrollo)'
     ('12', 'Caja de ahorro Bs', 'deudora', 'activo', true, false),
     ('2', 'Pasivo', 'acreedora', 'pasivo', false, false),
     ('21', 'Ahorro de afiliados', 'acreedora', 'pasivo', true, true),
+    ('26', 'Garantías recibidas', 'acreedora', 'pasivo', true, false),
+    ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, false),
+    ('31', 'Capital y deudas anteriores al sistema', 'acreedora', 'patrimonio', true, false),
     ('4', 'Ingresos', 'acreedora', 'ingreso', false, false),
+    ('40', 'Ingresos por servicios', 'acreedora', 'ingreso', false, false),
+    ('401', 'Ingreso por frecuencias', 'acreedora', 'ingreso', true, false),
+    ('402', 'Afiliaciones', 'acreedora', 'ingreso', true, false),
+    ('403', 'Alquileres y otros servicios', 'acreedora', 'ingreso', true, false),
     ('41', 'Ingreso por hojas de ruta', 'acreedora', 'ingreso', true, false),
+    ('43', 'Multas', 'acreedora', 'ingreso', true, false),
+    ('45', 'Cuotas sindicales', 'acreedora', 'ingreso', true, false),
+    ('49', 'Aportes Pro-Canastón', 'acreedora', 'ingreso', true, false),
     ('5', 'Gastos', 'deudora', 'gasto', false, false),
     ('51', 'Gastos de oficina', 'deudora', 'gasto', true, false),
     ('52', 'Gastos de servicios', 'deudora', 'gasto', true, false)) c (cod, nom, nat, clase, imp, aux);
@@ -180,7 +190,7 @@ where o.nombre = 'SMTT (desarrollo)'
   end if;
 
   -- KAR-03 y AUX-02: nivelación y frecuencias. Va antes de los cobros de abajo, que ya dependen de las hojas previas.
-  -- DEMO-V2 queda con faltante en tres gestiones, cada una a su precio (40 hojas previas), y DEMO-V3 sin datos (nadie cargó las suyas); el radiomóvil
+  -- DEMO-V2 queda con faltante en tres gestiones, cada una a su precio (40 hojas previas), y DEMO-V3 sin previas (anterior al sistema: no se le piden); el radiomóvil
   -- DEMO-V9 al día, la volqueta DEMO-V10 con dos gestiones sin pagar y la camioneta DEMO-V11 con 40 semanas de la gestión actual; los demás están al
   -- día. Radiomóvil, volqueta y camioneta sin cobros.
   if exists (select 1 from app.concepto where org_id = v_org and uso = 'nivelacion') then
@@ -251,13 +261,13 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.fijar_uso_concepto('frecuencia_semanal', 'FRSEM');
     perform public.fijar_uso_concepto('frecuencia_camioneta', 'FRCAM');
     perform public.fijar_uso_concepto('frecuencia_anual', 'FRANU');
-    perform public.guardar_regla(c, 'entrada', null, make_date(v_anio, 1, 1),
-      '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
-    from unnest(array['NIVEL', 'FRSEM', 'FRCAM', 'FRANU']) c;
+    perform public.guardar_regla(c.cod, 'entrada', null, make_date(v_anio, 1, 1),
+      jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
+    from (values ('NIVEL', '41'), ('FRSEM', '401'), ('FRCAM', '401'), ('FRANU', '401')) c (cod, cta);
     reset role;
   end if;
 
-  -- OPE-01 y AUX-03: otros ingresos y reposición. Cinco conceptos ficticios; todos asientan en la cuenta 41 (la demo no crea más cuentas).
+  -- OPE-01 y AUX-03: otros ingresos y reposición. Cinco conceptos ficticios, cada uno en su cuenta.
   if exists (select 1 from app.concepto where org_id = v_org and codigo = 'REPO') then
     raise notice 'el catálogo de otros ingresos ya existe';
   else
@@ -275,9 +285,9 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_tarifa('AFILIA', make_date(v_anio, 1, 1), 150); -- importes ficticios
     perform public.guardar_tarifa('REPO', make_date(v_anio, 1, 1), 25);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
-    perform public.guardar_regla(c, 'entrada', null, make_date(v_anio, 1, 1),
-      '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
-    from unnest(array['AFILIA', 'REPO', 'ALQUILER', 'GARANTIA', 'SALDOINI']) c;
+    perform public.guardar_regla(c.cod, 'entrada', null, make_date(v_anio, 1, 1),
+      jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
+    from (values ('AFILIA', '402'), ('REPO', '403'), ('ALQUILER', '403'), ('GARANTIA', '26'), ('SALDOINI', '31')) c (cod, cta);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     perform public.registrar_ingreso('demo-ingreso-0001', jsonb_build_object('concepto', 'ALQUILER', 'importe', 200, 'fondo', null,
       'pagador', 'Club Deportivo (ficticio)', 'glosa', 'Alquiler del salón para una reunión', 'respaldo', 'Recibo 001 (ficticio)'));
@@ -320,11 +330,12 @@ where o.nombre = 'SMTT (desarrollo)'
     select p.id into v_plan from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde is not null order by p.vigente_desde desc limit 1;
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     set local role authenticated;
-    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, false, c.mon, null)
+    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, c.cod in ('13', '14', '22', '23', '25'), c.mon, null)
     from (values
       ('13', 'Cuentas por cobrar Bs', 'deudora', 'activo', true, 'BOB'),
       ('14', 'Cuentas por cobrar USD', 'deudora', 'activo', true, 'USD'),
       ('22', 'Cuentas por pagar Bs', 'acreedora', 'pasivo', true, 'BOB'),
+      ('25', 'Garantías de alquiler recibidas', 'acreedora', 'pasivo', true, 'BOB'),
       ('23', 'Cuentas por pagar USD', 'acreedora', 'pasivo', true, 'USD'),
       ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, 'BOB'),
       ('31', 'Capital y deudas anteriores al sistema', 'acreedora', 'patrimonio', true, 'BOB'),
@@ -344,7 +355,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_regla('DEUDAS', 'salida', null, make_date(v_anio, 1, 1),
       '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
     perform public.marcar_cuenta_deuda(c.cod, c.tipo)
-    from (values ('13', 'cobrar'), ('14', 'cobrar'), ('22', 'pagar'), ('23', 'pagar')) c (cod, tipo);
+    from (values ('13', 'cobrar'), ('14', 'cobrar'), ('22', 'pagar'), ('23', 'pagar'), ('25', 'pagar')) c (cod, tipo);
 
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     -- La caja necesita fondos para prestar y pagar.
@@ -368,7 +379,7 @@ where o.nombre = 'SMTT (desarrollo)'
     -- 4) Deuda reconocida y vencida (multa), sin efectivo.
     perform public.crear_obligacion_sin_efectivo('demo-deuda-0004', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 120,
       'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-06'), 'descripcion', 'Multa por inasistencia (ficticia)',
-      'contrapartida', jsonb_build_object('cuenta', '41', 'fondo', 'DEMO-ADM'), 'vencimiento', v_hoy - 20));
+      'contrapartida', jsonb_build_object('cuenta', '43', 'fondo', 'DEMO-ADM'), 'vencimiento', v_hoy - 20));
     -- 5) Compra a crédito (por pagar), sin efectivo.
     perform public.crear_obligacion_sin_efectivo('demo-deuda-0005', jsonb_build_object('tipo', 'pagar', 'cuenta', '22', 'moneda', 'BOB', 'importe', 800,
       'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-07'), 'descripcion', 'Compra de pasajes a crédito (ficticia)',
@@ -413,11 +424,20 @@ where o.nombre = 'SMTT (desarrollo)'
       ('24', 'Ahorro de afiliados USD', 'acreedora', 'pasivo', true, true, 'USD'),
       ('53', 'Diferencia de cambio', 'deudora', 'gasto', true, false, 'BOB'),
       ('57', 'Faltantes de caja', 'deudora', 'gasto', true, false, 'BOB'),
+      ('63', 'Comisiones bancarias', 'deudora', 'gasto', true, false, 'BOB'),
+      ('48', 'Intereses ganados en bancos', 'acreedora', 'ingreso', true, false, 'BOB'),
       ('47', 'Sobrantes de caja', 'acreedora', 'ingreso', true, false, 'BOB')) c (cod, nom, nat, clase, imp, aux, mon);
     perform public.guardar_caja('CJU', 'Caja de ingresos USD', 'ingresos', 'USD', '17');
     perform public.guardar_caja('AHU', 'Caja de ahorro USD', 'ahorro', 'USD', '18');
     perform public.guardar_cuenta_bancaria('BNU', 'Banco Unión Bs', 'Banco Unión (ficticio)', '10000-0001-DEMO', 'BOB', '161');
     perform public.guardar_cuenta_bancaria('BNUD', 'Banco Unión USD', 'Banco Unión (ficticio)', '10000-0002-DEMO', 'USD', '162');
+    -- Lo que el banco cobra y abona por su cuenta.
+    perform public.guardar_concepto('BCOMIS', 'Comisión del banco', 'egreso', 'EG', 'DEMO-ADM', false, true, true, '{CON}');
+    perform public.guardar_concepto('BINTER', 'Interés del banco', 'ingreso_libre', 'IN', 'DEMO-ADM', false, true, true, '{CON}');
+    perform public.guardar_regla('BCOMIS', 'salida', null, make_date(v_anio, 1, 1), '[{"lado":"debe","cuenta":"63","importe":"total","fondo":true},{"lado":"haber","caja":"origen","importe":"total"}]');
+    perform public.guardar_regla('BINTER', 'entrada', null, make_date(v_anio, 1, 1), '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"48","importe":"total","fondo":true}]');
+    perform public.fijar_uso_concepto('banco_comision', 'BCOMIS');
+    perform public.fijar_uso_concepto('banco_interes', 'BINTER');
     -- Cierre del día: a dónde pasa cada caja y las cuentas del ajuste de arqueo.
     perform public.fijar_destino_cierre('ING', 'BNU');
     perform public.fijar_destino_cierre('CJU', 'BNUD');
@@ -425,7 +445,8 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.configurar_serie('TR', 'Traspasos', 0);
     perform public.guardar_concepto('TRASP', 'Traspaso entre cajas', 'traspaso', 'TR', null, false, true);
     perform public.guardar_regla('TRASP', 'salida', null, make_date(v_anio, 1, 1),
-      '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","cuenta":"53","importe":"diferencia_cambio"}]');
+      '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"53","importe":"diferencia_cambio"}]');
+    perform public.guardar_cuentas_cambio('42', '53', 'DEMO-ADM');
     perform public.guardar_regla('AHORRO', 'entrada', 'USD', make_date(v_anio, 1, 1),
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"24","importe":"total","persona":true}]');
     perform public.guardar_regla('AHORRO', 'salida', 'USD', make_date(v_anio, 1, 1),
@@ -502,11 +523,8 @@ where o.nombre = 'SMTT (desarrollo)'
       v_hoy := app.hoy(v_org);
       v_anio := extract(year from v_hoy)::int;
       v_g := least(app.gestion_en_curso(v_org, v_hoy), v_anio); -- del 28 al 31 de diciembre, la que termina: la misma que abre el Kardex
-      select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
       set local role authenticated;
-      perform public.guardar_cuenta(v_plan, '44', 'Cuotas sindicales', 'acreedora', 'ingreso', true, false, 'BOB', null); -- propia: no admite deudas
-      perform public.guardar_cuenta(v_plan, '43', 'Multas', 'acreedora', 'ingreso', true, false, 'BOB', null);
       perform public.guardar_concepto('CUOTA', 'Cuota sindical', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
       perform public.guardar_concepto('PROCAN', 'Pro-Canastón', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
       perform public.guardar_concepto('MULTA', 'Multa por inasistencia', 'ingreso_libre', 'IN', null, true, true, false, '{ADM,CON,AUX}');
@@ -517,7 +535,7 @@ where o.nombre = 'SMTT (desarrollo)'
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
       perform public.guardar_regla(c.cod, 'entrada', null, make_date(v_anio, 1, 1),
         jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
-      from (values ('CUOTA', '44'), ('PROCAN', '44'), ('MULTA', '43')) c (cod, cta);
+      from (values ('CUOTA', '45'), ('PROCAN', '49'), ('MULTA', '43')) c (cod, cta);
       perform public.fijar_requisito_concepto(c.cod, c.req) from (values ('CUOTA', 'cuota_sindical'), ('PROCAN', 'pro_canaston'), ('MULTA', 'multa')) c (cod, req);
       -- Juan (V1) y Fabiola (V8) pagaron las dos; Lucio (V7) solo la cuota; Pedro (V9) pagó antes del sistema; Rosario (V3 y V4) nada.
       perform public.registrar_ingreso('demo-canaston-' || c.n, jsonb_build_object('concepto', c.cod, 'importe', c.importe, 'fondo', null, 'gestion', v_g, 'persona_id', pe.id), true)
@@ -546,7 +564,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     set local role authenticated;
     perform public.guardar_cuenta(v_plan, c.cod, c.nom, 'deudora', 'activo', c.imp, false, 'BOB', null)
-    from (values ('10', 'Cajas por responsable', false), ('101', 'Caja de ingresos Bs, auxiliar', true), ('102', 'Caja de ingresos Bs, delegado', true),
+    from (values ('10', 'Cajas por responsable y equipos', false), ('101', 'Caja de ingresos Bs, auxiliar', true), ('102', 'Caja de ingresos Bs, delegado', true),
       ('103', 'Caja de ahorro Bs, auxiliar', true), ('104', 'Caja de ahorro Bs, secretaria', true), ('163', 'Banco de ahorros Bs', true)) c (cod, nom, imp);
     perform public.guardar_caja('IAU', 'Caja de ingresos de la auxiliar', 'ingresos', 'BOB', '101');
     perform public.guardar_caja('IDE', 'Caja de ingresos del delegado', 'ingresos', 'BOB', '102');
@@ -555,19 +573,22 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_cuenta_bancaria('BNA', 'Banco de ahorros Bs', 'Banco Unión (ficticio)', '10000-0003-DEMO', 'BOB', '163', 'ahorro');
     perform public.fijar_destino_cierre('IAU', 'BNU');
     perform public.fijar_destino_cierre('IDE', 'BNU');
+    -- El ahorro contado pasa solo al banco de ahorros (AHO-07).
+    perform public.fijar_destino_cierre(k, 'BNA') from unnest(array['AHO', 'AAU', 'ASE']) k;
     perform public.asignar_caja(a.u::uuid, a.tipo, 'BOB', a.caja)
     from (values
       ('00000000-0000-4000-8000-0000000000c1', 'ingresos', 'ING'), ('00000000-0000-4000-8000-0000000000c1', 'ahorro', 'AHO'),
       ('00000000-0000-4000-8000-0000000000d1', 'ingresos', 'ING'), ('00000000-0000-4000-8000-0000000000d1', 'ahorro', 'AHO'),
       ('00000000-0000-4000-8000-0000000000a1', 'ingresos', 'IAU'), ('00000000-0000-4000-8000-0000000000a1', 'ahorro', 'AAU'),
       ('00000000-0000-4000-8000-0000000000e1', 'ingresos', 'IDE'), ('00000000-0000-4000-8000-0000000000f1', 'ahorro', 'ASE')) a (u, tipo, caja);
-    -- Un movimiento en cada caja nueva.
+    -- Un movimiento en cada caja nueva, menos la del delegado.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
     perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000004', v_veh,
       array[v_lunes], null, 90);
     perform public.registrar_ahorro('demo-ahorro-0003', jsonb_build_object('moneda', 'BOB', 'importe', 25,
       'persona_id', v_j ->> 'DEMO-03'));
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+    -- El delegado solo mira (ROL-06): la segunda hoja la vende Contabilidad y la caja del delegado queda en cero.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000005', v_veh2,
       array[v_lunes], null, 90);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","role":"authenticated"}', true);
@@ -578,4 +599,37 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.guardar_campana_ahorro(v_hoy, v_hoy + 14, 'Comunicado 1 (ficticio)');
     reset role;
   end if;
+
+  -- ACT-02: una categoría con sus cuentas, un equipo comprado antes del sistema y el concepto para cobrar una venta. La depreciación se practica en pantalla.
+  if exists (select 1 from app.activo_categoria where org_id = v_org) then
+    raise notice 'los activos de demostración ya existen';
+  else
+    v_hoy := app.hoy(v_org);
+    v_anio := extract(year from v_hoy)::int;
+    select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+    set local role authenticated;
+    perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, true, false, 'BOB', null)
+    from (values
+      ('108', 'Equipos de computación', 'deudora', 'activo'),
+      ('109', 'Depreciación acumulada de equipos', 'acreedora', 'activo'),
+      ('46', 'Ganancia por venta de activos', 'acreedora', 'ingreso'),
+      ('55', 'Depreciación de activos', 'deudora', 'gasto'),
+      ('58', 'Pérdida por baja de activos', 'deudora', 'gasto')) c (cod, nom, nat, clase);
+    perform public.guardar_cuentas_activos('46', '58');
+    perform public.guardar_activo_categoria('{"codigo":"EQUIPOS","nombre":"Equipos de computación","deprecia":true,"vida_util_anios":4,"cuenta_activo":"108","cuenta_gasto":"55","cuenta_acumulada":"109","fondo":"DEMO-ADM"}');
+    perform public.guardar_concepto('VACTIVO', 'Venta de un activo', 'ingreso_libre', 'IN', null, false, true, true, '{CON}');
+    perform public.guardar_regla_simple('VACTIVO', '46', false, true, null, make_date(v_anio, 1, 1));
+    perform public.guardar_activo(null, jsonb_build_object('categoria', 'EQUIPOS', 'nombre', 'Computadora de secretaría (ficticia)', 'fecha_compra', make_date(v_anio - 1, 1, 10), 'costo', 4800,
+      'dep_inicial', 1200, 'dep_inicial_hasta', make_date(v_anio - 1, 12, 31), 'ubicacion', 'Oficina'));
+    perform public.registrar_asiento_manual('demo-activo-0001', jsonb_build_object('fecha', make_date(v_anio, 1, 1), 'glosa', 'Equipos al empezar a usar el sistema', 'respaldo', 'Inventario ficticio',
+      'lineas', '[{"cuenta":"108","debe":4800},{"cuenta":"109","haber":1200},{"cuenta":"31","haber":3600}]'::jsonb));
+    reset role;
+  end if;
+
+  -- Lo anterior a crear la organización no se debe. Una práctica sembrada con la gestión ya empezada la cuenta desde su primer día, como producción.
+  -- Va al final: las marcas «recibo del sistema anterior» de arriba exigen que la gestión sea anterior al sistema.
+  update app.org o set created_at = i.ini::timestamp at time zone o.zona_horaria
+  from (select app.inicio_gestion(v_org, max(s.gestion)) as ini from app.semanas_cobrables(v_org, app.hoy(v_org)) s) i
+  where o.id = v_org and i.ini <= app.hoy(v_org) and (o.created_at at time zone o.zona_horaria)::date > i.ini;
 end $$;

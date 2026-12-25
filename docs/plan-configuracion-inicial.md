@@ -77,4 +77,4 @@ Tres PR chicos, en este orden:
 
 - El usuario inicial (primer ADM) no se puede crear desde la interfaz. Lo crea un script de arranque documentado en el README.
 - `configurar_serie` con un último número mal escrito deja la numeración corrida para siempre. Por eso se confirma dos veces y se muestra «el primer recibo será el N.º X».
-- El plan activo no se puede cambiar con libro abierto sin CTB-07: la UI muestra el mensaje de la base.
+- Cambiar de plan con libro abierto: [`plan-cambio-plan.md`](plan-cambio-plan.md).

@@ -99,7 +99,7 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
 
 // Las mismas pantallas de cobro; dentro de <Talonario> registran con la fecha y el número del papel.
 async function Cobros({ fecha, tipo, usuario, rol }: { fecha: string; tipo: Tipo; usuario: string; rol: Rol }) {
-  if (tipo === "cobrar") return <div className="vent"><Buscador rol={rol} /></div>;
+  if (tipo === "cobrar") return <div className="vent"><Buscador rol={rol} conAhorro /></div>;
   const supabase = await crearCliente();
   if (tipo === "material") return <Vender usuario={usuario} anula inicial={await leerVenta(supabase, fecha).catch((e) => { console.error("vender:", e); return null; })} />;
   if (tipo === "ingresos") {
@@ -107,7 +107,7 @@ async function Cobros({ fecha, tipo, usuario, rol }: { fecha: string; tipo: Tipo
     return <Ingresos usuario={usuario} rol={rol} inicial={r.ok ? r : null} />;
   }
   const r = await leerAhorros(supabase, fecha);
-  return <Ahorros usuario={usuario} rol={rol} inicial={r.ok ? r : null} />;
+  return <Ahorros usuario={usuario} rol={rol} mira={false} inicial={r.ok ? r : null} />;
 }
 
 async function Registrados() {

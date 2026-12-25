@@ -1,5 +1,5 @@
 begin;
-select plan(155);
+select plan(160);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -190,6 +190,25 @@ select throws_like($$select public.cargar_existencia_inicial('i1', '{"articulo":
 select throws_like($$select public.cargar_existencia_inicial('i1', '{"articulo":"LETRERO","cantidad":3,"valor":10,"cuenta":"12"}')$$, '%es de inventario%', 'la contrapartida no puede ser inventario');
 select lives_ok($$insert into res values ('i1', public.cargar_existencia_inicial('i1', '{"articulo":"LETRERO","cantidad":3,"valor":10,"cuenta":"31"}'))$$, 'existencia inicial');
 select is(pg_temp.asiento('i1'), '13:10.00:0.00 31:0.00:10.00', 'contra la cuenta elegida');
+create function pg_temp.tipo(p text) returns text language sql security definer as $$ select a.tipo::text from res r join app.asiento a on a.id = (r.j ->> 'asiento_id')::uuid where r.k = p $$;
+select is(pg_temp.tipo('i1'), 'apertura', 'es un saldo de apertura');
+create temp table pat as select (public.cambios_patrimonio() ->> 'inicial')::numeric as inicial, (public.cambios_patrimonio() ->> 'otros')::numeric as otros;
+select pg_temp.art('TAZA', 7, '13', '42', '52'), pg_temp.art('VASO', 7, '13', '42', '52'), pg_temp.art('PLATO', 7, '13', '42', '52');
+select public.cargar_existencia_inicial('vaso', '{"articulo":"VASO","cantidad":1,"valor":5,"cuenta":"31"}');
+select is((select ((public.cambios_patrimonio() ->> 'inicial')::numeric - inicial) || ' ' || ((public.cambios_patrimonio() ->> 'otros')::numeric - otros) from pat), '5.00 0.00', 'y cuenta como patrimonio inicial, no como movimiento del año');
+insert into res values ('taza', public.cargar_existencia_inicial('taza', '{"articulo":"TAZA","cantidad":1,"valor":5,"cuenta":"42","fondo":"F1"}'));
+select is(pg_temp.tipo('taza'), 'ajuste', 'contra un ingreso sí es del año');
+reset role;
+set local session_replication_role = replica;
+create temp table etapas as select id, etapa from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2025;
+update app.gestion set etapa = 'cerrada' where id in (select id from etapas);
+set local session_replication_role = origin;
+insert into res values ('plato', public.cargar_existencia_inicial('plato', '{"articulo":"PLATO","cantidad":1,"valor":5,"cuenta":"31"}'));
+set local session_replication_role = replica;
+update app.gestion g set etapa = e.etapa from etapas e where e.id = g.id;
+set local session_replication_role = origin;
+select is(pg_temp.tipo('plato'), 'ajuste', 'con una gestión cerrada, también: el patrimonio inicial es el que se emitió');
+set local role authenticated;
 select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 tras la carga');
 select pg_temp.aux();
 select pg_temp.vender('l1', pg_temp.lin('LETRERO', 1), 7);
@@ -427,7 +446,7 @@ select is(pg_temp.anular('t2'), 'ok', 'se anula la venta');
 -- Con una compra posterior la reversión cabría en la existencia: la rechaza la orden, no la falta de unidades.
 insert into res values ('t4', public.comprar_articulos('t4', '{"forma":"contado","lineas":[{"articulo":"TALON","cantidad":20,"importe":40}]}'));
 select throws_like(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 't1')),
-  '%anúlalas antes que la existencia inicial%', 'con una compra viva tampoco');
+  '%movimientos posteriores del artículo: anúlalos antes%', 'con una compra viva tampoco');
 select is(pg_temp.anular('t4'), 'ok', 'se anula la compra');
 select is((select anulable_como from public.inventario_movimientos('TALON') where clase = 'inicial'), 'inicial', 'ahora sí se ofrece');
 select throws_like(format($$select public.anular_existencia_inicial(%L, 'x')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%5 caracteres%', 'con motivo');
@@ -436,7 +455,7 @@ select throws_ok(format($$select public.anular_existencia_inicial(%L, 'cantidad 
 select is(pg_temp.err(format($$select public.anular_existencia_inicial(%L, 'cantidad equivocada')$$, (select j ->> 'asiento_id' from res where k = 't1'))), 'ok', 'se anula la inicial');
 select pg_temp.con();
 select is(pg_temp.st('TALON'), '0 / 0.00', 'sale lo cargado');
-select throws_like(format($$select public.anular_existencia_inicial(%L, 'otra vez')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%ya está anulada%', 'no dos veces');
+select throws_like(format($$select public.anular_existencia_inicial(%L, 'otra vez')$$, (select j ->> 'asiento_id' from res where k = 't1')), '%ya está anulad%', 'no dos veces');
 select is(pg_temp.err($$select public.cargar_existencia_inicial('t3', '{"articulo":"TALON","cantidad":4,"valor":8,"cuenta":"31"}')$$), 'ok', 'y se vuelve a cargar bien');
 select is(pg_temp.st('TALON'), '4 / 8.00', 'con la cantidad correcta');
 select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 tras anular la inicial');
@@ -493,6 +512,9 @@ select throws_like($$select public.comprar_articulos('p3', '{"forma":"contado","
 select throws_like($$select public.cargar_existencia_inicial('p4', '{"articulo":"NUEVO","cantidad":1,"valor":1,"cuenta":"31"}')$$, '%periodo%', 'ni se carga existencia');
 reset role;
 select is(pg_temp.cuadra(), 'cuadra', 'invariante 13 al final');
+
+select matches((select glosa from app.asiento where operacion_id = (select operacion_id from app.inventario_movimiento where clase = 'compra' and operacion_id is not null order by created_at limit 1)),
+  'respaldo F-1\.$', 'la compra al contado cita su factura');
 
 select * from finish();
 rollback;

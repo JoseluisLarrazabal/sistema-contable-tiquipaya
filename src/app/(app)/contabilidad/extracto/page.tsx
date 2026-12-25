@@ -66,9 +66,12 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <p className="migas"><Link href="/contabilidad">← Contabilidad</Link></p>
       <div className="sec-head">
         <h1 id="titulo" className="h1-soc">Extracto bancario</h1>
-        <Link className="btn btn-primary" href={`${RUTA}/cargar?caja=${elegida}`}>Cargar movimientos</Link>
+        <div className="rep-acciones">
+          <Link className="btn" href={`/contabilidad/conciliacion-banco?caja=${elegida}`}>Conciliar</Link>
+          <Link className="btn btn-primary" href={`${RUTA}/cargar?caja=${elegida}`}>Cargar movimientos</Link>
+        </div>
       </div>
-      <p className="hint">Lo que dice el banco, guardado tal cual para compararlo con el sistema después. No mueve dinero ni hace asientos: solo deja constancia.</p>
+      <p className="hint">Lo que dice el banco, guardado tal cual para compararlo con los libros en la conciliación bancaria. No mueve dinero ni hace asientos.</p>
       <AvisoPagina />
 
       {bancos.length === 0 && <p className="rep-vacio">Todavía no hay cuentas de banco. Pídele a Administración que la cree en <Link href="/caja">Cajas</Link>.</p>}

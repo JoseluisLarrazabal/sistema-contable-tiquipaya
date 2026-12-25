@@ -1,4 +1,7 @@
 import type { Feriado } from "@/lib/feriados";
+import { NO_COBRA, type Cobra } from "@/lib/menu";
+import { leerTodas } from "@/lib/cobro-envio";
+import type { CambioFondo } from "@/lib/distribucion";
 import { crearCliente } from "@/lib/supabase/server";
 import type { Usuario } from "@/lib/usuarios-nucleo";
 import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
@@ -27,6 +30,10 @@ export async function estado(): Promise<Item[]> {
 }
 export async function imprimeHoja(): Promise<boolean> {
   return (ok(await (await crearCliente()).from("v_ajustes").select("imprimir_hoja_ruta")) as { imprimir_hoja_ruta: boolean }[])[0]?.imprimir_hoja_ruta ?? true;
+}
+export async function delegadoCobra(): Promise<Cobra> {
+  const a = (ok(await (await crearCliente()).from("v_ajustes").select("delegado_hojas, delegado_ahorro")) as { delegado_hojas: boolean; delegado_ahorro: boolean }[])[0];
+  return a ? { hojas: a.delegado_hojas, ahorro: a.delegado_ahorro } : NO_COBRA;
 }
 export async function gestiones(): Promise<Gestion[]> {
   return ok(await (await crearCliente()).from("v_gestiones").select("*").order("anio", { ascending: false }));
@@ -75,6 +82,16 @@ export async function planes(): Promise<Plan[]> {
   return ok(p as { data: Plan[] | null; error: { message: string } | null }).map((x) => ({ ...x, cuentas: n.get(x.id)?.cuentas ?? 0, imputables: n.get(x.id)?.imputables ?? 0, huella: hu.get(x.id) ?? "" }));
 }
 
+// CTB-07. El último plan activado, si reemplaza a otro: qué cuentas del anterior tienen saldo o uso y cuáles cambian de código.
+export type CambioPlan = {
+  plan: string; codigo: string; nombre: string; desde: string; rige: boolean; con_saldo: number; faltan: number;
+  cambian: { codigo: string; nombre: string; clase: string; moneda: string; saldo: number; destino: string | null; fijo: string | null; pasada: boolean }[];
+};
+export async function cambioPlan(): Promise<CambioPlan | null> {
+  const c = ok(await (await crearCliente()).rpc("cambio_plan")) as CambioPlan | []; // sin cambio de plan, la base devuelve nulo
+  return Array.isArray(c) ? null : c;
+}
+
 // Todas las cuentas de un plan, encendidas o no. shortcut: PostgREST devuelve hasta 1000 filas (el plan V1.1 tiene 262); paginar si pasa de ahí.
 export async function cuentasDelPlan(plan: string): Promise<CuentaPlan[]> {
   return ok(await (await crearCliente()).from("v_cuentas")
@@ -106,6 +123,19 @@ export async function reglas(codigo?: string): Promise<LineaRegla[]> {
   const q = (await crearCliente()).from("v_reglas").select("*");
   return ok(await (codigo ? q.eq("concepto", codigo) : q.eq("vigente", true)).order("n"));
 }
+// Lo que rige hoy y lo programado de todos los conceptos: reglas, fondos y precios. Por páginas: con muchos artículos pasa de 1000 filas.
+export async function distribucion(hoy: string): Promise<{ reglas: LineaRegla[]; cambios: CambioFondo[]; precios: Pick<Tarifa, "concepto" | "vigente_desde" | "precio">[] }> {
+  const sb = await crearCliente();
+  const rige = `vigente.eq.true,vigente_desde.gt.${hoy}`;
+  const todo = <T,>(lee: (d: number, h: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>) =>
+    leerTodas<T>(async (d, h) => ok(await lee(d, h) as { data: T[]; error: null })).then((x) => { if (!x) throw new Error("distribución: demasiadas filas"); return x; });
+  const [reglas, cambios, precios] = await Promise.all([
+    todo<LineaRegla>((d, h) => sb.from("v_reglas").select("*").or(rige).order("regla_id").order("n").range(d, h)),
+    todo<CambioFondo>((d, h) => sb.from("v_concepto_fondos").select("*").gt("vigente_desde", hoy).order("concepto").order("vigente_desde").range(d, h)),
+    todo<Pick<Tarifa, "concepto" | "vigente_desde" | "precio">>((d, h) => sb.from("v_tarifas").select("concepto,vigente_desde,precio").or(rige).order("concepto").order("vigente_desde").range(d, h)),
+  ]);
+  return { reglas, cambios, precios };
+}
 // Cuentas donde se puede registrar: imputables y activas del plan que rige hoy.
 export async function cuentasImputables(): Promise<CuentaImputable[]> {
   const sb = await crearCliente();
@@ -123,10 +153,15 @@ export async function cuentasDeuda(): Promise<CuentaDeuda[]> {
 
 export type CierreConfig = {
   cajas: { codigo: string; nombre: string; moneda: string; tipo: string; destino: string | null }[];
-  bancos: { codigo: string; nombre: string; moneda: string; uso: string }[]; faltante: string; sobrante: string; salta_domingo: boolean;
+  bancos: { codigo: string; nombre: string; moneda: string; uso: string }[]; faltante: string; sobrante: string; salta_domingo: boolean; delegado_supervisor: string | null;
 };
 export async function cierreConfiguracion(): Promise<CierreConfig> {
   return ok(await (await crearCliente()).rpc("cierre_configuracion")) as CierreConfig;
+}
+
+export type CuentasCambio = { ganancia: string | null; perdida: string | null; fondo: string | null };
+export async function cuentasCambio(): Promise<CuentasCambio> {
+  return ok(await (await crearCliente()).rpc("ajuste_cambio_configuracion")) as CuentasCambio;
 }
 
 export async function feriados(): Promise<Feriado[]> {

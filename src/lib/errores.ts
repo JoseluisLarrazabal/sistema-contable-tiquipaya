@@ -8,6 +8,7 @@ export function mensajeDeError(e: { code?: string | null; message?: string }): {
   if (c === "P0001" || c === "P0002") return { mensaje: e.message ? delMes(e.message) : MENSAJE_GENERICO, esperado: true };
   if (c === "42501") return { mensaje: "No tienes permiso para hacer esto.", esperado: true };
   if (c.startsWith("PGRST30")) return { mensaje: "Tu sesión terminó. Sal y vuelve a entrar.", esperado: true };
+  if (c === "40P01") return { mensaje: "Otra persona estaba guardando lo mismo. No se guardó nada: vuelve a intentar.", esperado: true };
   return { mensaje: MENSAJE_GENERICO, esperado: false };
 }
 

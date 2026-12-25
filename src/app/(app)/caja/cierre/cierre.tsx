@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
+import { ArqueoImpreso } from "@/components/arqueo-impreso";
+import { imprimirComo } from "@/lib/imprimir";
+import { detallesConteos, type Conteo } from "../arqueo/acciones";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
-import { avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, pasesDe, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
-import { autorizarAjuste, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
+import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, centavos, dma, glosaPase, pasan, pasesDe, pasoCaja, pendientesDeCierre, puedeQuedar, sinDiaPorPrecerrar, tarjetaAjustada, type DiferenciaCierre, type EstadoCierre } from "@/lib/cierre";
+import { autorizarAjuste, cambiarFechaPase, cerrarDia, hacerPrecierre, leerCierre, registrarAjuste, reabrirDia, type RespuestaCierre } from "./acciones";
 
 const PASO = { sin_contar: "Falta contar", sin_cerrar: "Falta cerrar el arqueo", listo: "Contada y cerrada", no_requiere: "No hace falta contarla" };
 const SIN_RED = "No se pudo confirmar si se guardó (se cortó la conexión). Vuelve a intentarlo: no se registra dos veces.";
@@ -18,7 +22,9 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
   const [fecha, setFecha] = useState("");
   const [motivo, setMotivo] = useState("");
   const [confirmando, setConfirmando] = useState(false);
+  const [glosas, setGlosas] = useState<Record<string, string>>({}); // por precierre y caja: otro día no hereda lo escrito
   const [confirmaPre, setConfirmaPre] = useState(""); // el día cuyo precierre se está confirmando
+  const [quedan, setQuedan] = useState<Record<string, boolean>>({}); // cajas de ahorro que hoy no pasan al banco
   const [pendiente, empezar] = useTransition();
   const aviso = useRef<HTMLDivElement>(null);
   const claves = useRef<Record<string, string>>({}); // respaldo si no hay sessionStorage
@@ -72,7 +78,10 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
   // Vienen de la más nueva a la más vieja: se propone el día pendiente más antiguo.
   const dia = p ? p.fecha : (fecha && e.fechas.includes(fecha) ? fecha : e.fechas.at(-1) ?? e.hoy);
   const faltan = p ? pendientesDeCierre(e.cajas) : [];
-  const pases = avisosDePase(e.cajas, e.manana);
+  const cajas = e.cajas.map((c) => (p && puedeQuedar(c) && quedan[`${p.id}:${c.caja_id}`] ? { ...c, importe: 0 } : c));
+  const pases = avisosDePase(cajas, e.manana);
+  const delDia = arqueosDelDia(e.cajas);
+  const glosaDe = (caja: string) => (p && (glosas[`${p.id}:${caja}`] ?? glosaPase(p.fecha))) || "";
   const girando = <><Icono nombre="loader-circle" className="spin" />Guardando…</>;
 
   return (
@@ -153,6 +162,8 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
         </ul>
       )}
 
+      {p && <ImprimirArqueos arqueos={delDia.arqueos} faltan={delDia.faltan} />}
+
       {e.diferencias.length > 0 && (
         <>
           <h2 className="sec">Diferencias sin regularizar</h2>
@@ -169,12 +180,23 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
           {faltan.length > 0 && <p className="hint">Cuánto pasa a cada banco se ve con las cajas contadas y sus arqueos cerrados.</p>}
           {faltan.length > 0 && <ul className="cie-faltan">{faltan.map((t) => <li key={t}><Icono nombre="circle-alert" />{t}</li>)}</ul>}
           {e.cajas.map((c) => avisoSinContar(c) && <p key={c.caja_id} className="warn" role="note"><Icono nombre="triangle-alert" /><span>{c.nombre}. {avisoSinContar(c)}.</span></p>)}
+          {!soloLectura && faltan.length === 0 && e.cajas.filter(puedeQuedar).map((c) => (
+            <label key={c.caja_id} className="cie-queda"><input type="checkbox" checked={!quedan[`${p.id}:${c.caja_id}`]} disabled={pendiente}
+              onChange={(x) => { setConfirmando(false); setQuedan({ ...quedan, [`${p.id}:${c.caja_id}`]: !x.target.checked }); }} />
+              <span>Pasar {c.nombre} a {c.destino_nombre}. Quítalo si vas a devolver ahorro antes del {dma(e.manana)}: el dinero se queda en la caja.</span></label>
+          ))}
+          {!soloLectura && faltan.length === 0 && pasan(cajas).map((c) => (
+            <div key={c.caja_id} className="field cie-glosa"><label htmlFor={`gl-${c.caja_id}`}>Glosa del asiento: {c.nombre} a {c.destino_nombre}</label>
+              <input id={`gl-${c.caja_id}`} className="input" maxLength={150} value={glosaDe(c.caja_id)} disabled={pendiente} autoComplete="off"
+                onChange={(x) => { setConfirmando(false); setGlosas({ ...glosas, [`${p.id}:${c.caja_id}`]: x.target.value }); }} /></div>
+          ))}
+          {!soloLectura && faltan.length === 0 && pasan(cajas).length > 0 && <p className="hint">Puedes cambiar cada glosa antes de cerrar. El asiento agrega las cajas y el número de comprobante. Si la dejas vacía, queda la propuesta.</p>}
           {soloLectura ? null : confirmando && faltan.length === 0 ? (
             <div className="warn eg-dup cie-confirma" role="alert">
               <Icono nombre="triangle-alert" />
               <span>Un día cerrado no se reabre. ¿Cerrar el {dma(p.fecha)} con los pases de arriba?</span>
               <button type="button" className="btn btn-primary" disabled={pendiente}
-                onClick={() => enviar(`cerrar:${p.id}`, (c) => cerrarDia(c, p.id, pasesDe(e.cajas, e.manana)), `Día ${dma(p.fecha)} cerrado.`, () => setConfirmando(false))}>{pendiente ? girando : "Sí, cerrar el día"}</button>
+                onClick={() => enviar(`cerrar:${p.id}`, (c) => cerrarDia(c, p.id, pasesDe(cajas, e.manana, glosaDe)), `Día ${dma(p.fecha)} cerrado.`, () => setConfirmando(false))}>{pendiente ? girando : "Sí, cerrar el día"}</button>
               <button type="button" className="btn" disabled={pendiente} autoFocus onClick={() => setConfirmando(false)}>Todavía no</button>
             </div>
           ) : (
@@ -191,13 +213,71 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
             <ul className="cie-pases">
               {e.ultimo_cierre.pases.map((x) => (
                 <li key={x.recibo}><b className="num">{x.recibo}</b> · {montoMoneda(centavos(x.importe), x.moneda)} de {x.caja} a {x.banco}, con fecha {dma(x.fecha)}
-                  {x.anulado && <span className="tag-void">Anulado</span>}</li>
+                  {x.anulado && <span className="tag-void">Anulado</span>}
+                  {x.antes && <span className="hint"> Antes con fecha {dma(x.antes)}. Motivo del cambio: {x.motivo}</span>}
+                  {!soloLectura && !x.anulado && x.sugerida && <MoverPase key={x.id} pase={{ ...x, sugerida: x.sugerida }} desde={e.ultimo_cierre!.fecha} pendiente={pendiente} enviar={enviar} />}</li>
               ))}
             </ul>
           )}
+          <ImprimirArqueos arqueos={e.ultimo_cierre.arqueos ?? []} faltan={(e.ultimo_cierre.sin_arqueo ?? []).map((n) => `${n} (sin arqueo cerrado)`)} dia={e.ultimo_cierre.fecha} />
+          {!soloLectura && e.ultimo_cierre.pases.length > 0 && <p className="hint">Cuando lo deposites, anota el número de la boleta en <Link href="/caja/banco">Movimientos del banco</Link>.</p>}
         </div>
       )}
     </>
+  );
+}
+
+// Todos los arqueos cerrados del día en un solo trabajo (el navegador lo guarda como PDF). Con `dia`, los del último cierre.
+function ImprimirArqueos({ arqueos, faltan, dia }: { arqueos: string[]; faltan: string[]; dia?: string }) {
+  const [para, setPara] = useState<Conteo[] | null>(null);
+  const [preparando, setPreparando] = useState(false);
+  const [error, setError] = useState("");
+
+  async function imprimir() {
+    setPreparando(true); setError("");
+    try {
+      const r = await detallesConteos(arqueos);
+      if (!r.ok) { setError(r.error); return; }
+      flushSync(() => setPara(r.conteos));
+      window.addEventListener("afterprint", () => setPara(null), { once: true });
+      imprimirComo("documento");
+    } catch (x) {
+      unstable_rethrow(x);
+      setPara(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");
+    } finally { setPreparando(false); }
+  }
+
+  return (
+    <div className="cie-imprimir">
+      {arqueos.length > 0 && <button type="button" className="btn" disabled={preparando} onClick={() => void imprimir()}>
+        <Icono nombre={preparando ? "loader-circle" : "printer"} className={preparando ? "spin" : undefined} />
+        {preparando ? "Preparando…" : "Imprimir los arqueos del día"}{dia && <span className="sr"> {dma(dia)}</span>}
+      </button>}
+      {faltan.length > 0 && <p className="hint">{arqueos.length > 0 ? "No salen" : "Todavía no hay arqueos cerrados para imprimir"}: {faltan.join(", ")}.</p>}
+      {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
+      {para && <ArqueoImpreso arqueos={para} />}
+    </div>
+  );
+}
+
+function MoverPase({ pase, desde, pendiente, enviar }: {
+  pase: { id: string; recibo: string; sugerida: string }; desde: string; pendiente: boolean;
+  enviar: (que: string, f: (clave: string) => Promise<RespuestaCierre>, exito: string) => void;
+}) {
+  const [fecha, setFecha] = useState(pase.sugerida);
+  const [motivo, setMotivo] = useState("");
+  return (
+    <details className="acc">
+      <summary>Cambiar la fecha<span className="sr"> del pase {pase.recibo}</span></summary>
+      <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`pase:${pase.id}`, () => cambiarFechaPase(pase.id, fecha, motivo), `El pase queda con fecha ${dma(fecha)}.`); }}>
+        <p className="hint">Para cuando ese día no se pudo depositar. El pase {pase.recibo} se anula y se registra otro igual con la nueva fecha; mientras tanto el dinero figura en la caja y no se puede hacer otro precierre hasta esa fecha.</p>
+        <div className="field"><label htmlFor={`mv-f-${pase.id}`}>Nueva fecha</label>
+          <input id={`mv-f-${pase.id}`} type="date" className="input" required min={desde} value={fecha} onChange={(x) => setFecha(x.target.value)} /></div>
+        <div className="field"><label htmlFor={`mv-m-${pase.id}`}>Motivo</label>
+          <input id={`mv-m-${pase.id}`} className="input" required minLength={3} maxLength={300} value={motivo} onChange={(x) => setMotivo(x.target.value)} autoComplete="off" /></div>
+        <div className="frm-pie"><button type="submit" className="btn btn-primary" disabled={pendiente}>Cambiar la fecha</button></div>
+      </form>
+    </details>
   );
 }
 

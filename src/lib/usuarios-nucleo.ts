@@ -10,7 +10,7 @@ export type AuthAdmin = {
   borrar(id: string): Promise<Resp>;
   cambiarClave(id: string, clave: string): Promise<Resp>;
 };
-export type Usuario = { user_id: string; correo: string; rol: string; activo: boolean; alta: string; desactivado_at: string | null };
+export type Usuario = { user_id: string; correo: string; rol: string; activo: boolean; alta: string; desactivado_at: string | null; nombre: string | null };
 
 export const SIN_CLAVE = "Crear usuarios y restablecer contraseñas no está habilitado: falta la clave de servicio (SUPABASE_SERVICE_ROLE_KEY) en el servidor. Avisa a soporte. Cambiar roles y desactivar usuarios sí funciona.";
 

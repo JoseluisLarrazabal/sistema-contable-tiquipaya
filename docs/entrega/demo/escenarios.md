@@ -102,7 +102,7 @@ Estos casos se agregan a `docs/entrega/qa/QA-03-dia-esperado.csv` y a `docs/entr
 | Interés mensual de préstamo | Interés ficticio de Bs 50 | Interés separado; el capital no baja |
 | Recibo de ahorro en térmica | Ahorro Bs 15.00 ficticio | Ticket térmico 8 × 10 cm solo para AH; hoja y ahorro siguen separados |
 | Ahorro: recepción y devolución | Recepción cierra el 30-nov y se reanuda en la semana 1 (28-dic-2026) | Devolución ordinaria: campaña de ~2 semanas fijada por la dirigencia con comunicado; recibo de la secretaria especial. Devolución anticipada: solo venta de línea o emergencia de salud, con carta, por la contadora. No son retiros parciales del ADM |
-| Usuarios y permisos | Un usuario por persona | Perfiles: contadora, auxiliar, secretaria especial (ahorros), delegado que vende hojas pero no edita, comisión fiscalizadora de solo lectura y superadministrador. Nunca una cuenta compartida |
+| Usuarios y permisos | Un usuario por persona | Perfiles: contadora, auxiliar, secretaria especial (ahorros), delegado que solo mira, comisión fiscalizadora de solo lectura y superadministrador. Nunca una cuenta compartida |
 | Precios | Cambio de precio por rol | Solo la contadora cambia precios; un precio estable pide confirmación adicional; ADM y AUX no pueden |
 | Impresión por lotes | Varios recibos con filtros | La contadora puede emitir varios recibos juntos con filtros, sin duplicar cobros |
 
@@ -120,5 +120,5 @@ Estos escenarios están documentados para que DEMO-01 crezca con cada módulo. N
 | Préstamo en dólares (FX-02, CXP-01) | Préstamo de USD 1.000 con TC contable 6.96 y TC real 7.00; interés separado | Capital USD 1.000; interés USD 50 | Pasivo en USD 1.000, interés en cuenta separada, diferencia de cambio registrada y nada se recalcula después | Pendiente módulo |
 | Banco y conciliación (BAN-01, CONC-01) | Depósito de Bs 500 de caja ING a banco y extracto bancario por Bs 500 | Depósito 500; extracto 500 | El depósito no es ingreso ni gasto; conserva referencia; diferencia de conciliación Bs 0 | Pendiente módulo |
 | Planilla (PLA-01..03) | Sueldo ficticio de Bs 3.000 y bono de Bs 300, con descuentos de ley | Sueldo 3.000; bono 300; aportes y deducciones según plantilla | Planilla calcula líquido a pagar y genera el asiento de sueldo; parámetros por vigencia | Pendiente módulo |
-| Activos fijos (ACT-01..03) | Equipo por Bs 6.000, vida útil 5 años, sin valor residual | Costo 6.000; vida 60 meses | Depreciación mensual de Bs 100; a los 12 meses depreciación acumulada Bs 1.200 y valor neto Bs 4.800 | Pendiente módulo |
+| Activos fijos (ACT-01..03) | Equipo por Bs 6.000, vida útil 5 años, sin valor residual | Costo 6.000; vida 60 meses | Depreciación mensual de Bs 100; a los 12 meses depreciación acumulada Bs 1.200 y valor neto Bs 4.800 | Listo: «Activos fijos», «Depreciación» |
 | Cierre de gestión (EF-01..08, CTB-06) | Cerrar los 12 periodos de 2026 y consultar reportes | Gestión 2026 con operaciones del día demo | Periodos cerrados no aceptan operaciones; Sumas y Saldos con Debe = Haber; reportes cuadran con los saldos de cajas | Pendiente módulo |
