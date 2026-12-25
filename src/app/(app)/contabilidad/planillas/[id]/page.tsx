@@ -10,15 +10,15 @@ import { AjustarImpresion } from "@/components/recibos-impresos";
 import { formatearFecha } from "@/lib/buscar";
 import { numeroAsiento, rutaAsiento } from "@/lib/libros";
 import { ESCRIBE } from "@/lib/menu";
-import { columnas, ESTADO_PLANILLA, importeDe, mesTexto, totalesPlanilla } from "@/lib/planilla";
+import { columnas, ESTADO_PLANILLA, importeDe, periodoPlanilla, TEXTOS, tituloPlanilla, totalesPlanilla } from "@/lib/planilla";
 import { dinero } from "@/lib/reportes";
 import { exigirRol } from "@/lib/sesion";
 import { anularPlanilla, aprobarPlanilla } from "../acciones";
 import { leerPlanilla } from "../datos";
 import { ImprimirBoletas } from "./boletas";
-import { EditarLinea } from "./fila";
+import { EditarAguinaldo, EditarLinea } from "./fila";
 
-export const metadata = { title: "Planilla de sueldos" };
+export const metadata = { title: "Planilla" };
 
 export default function Page({ params }: PageProps<"/contabilidad/planillas/[id]">) {
   return <Suspense fallback={<p className="hint" role="status">Calculando…</p>}><Pantalla params={params} /></Suspense>;
@@ -31,12 +31,12 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
   if (!p) notFound();
   const r = p.lineas.map((l) => l.resultado), t = totalesPlanilla(r);
   const mas = columnas(r, "ingreso"), menos = columnas(r, "descuento"), borrador = p.estado === "borrador", aprobada = p.estado === "aprobada";
-  const conError = p.lineas.filter((l) => l.error), cabecera = { org: ctx.orgNombre, encabezado: p.encabezado, mes: p.mes };
+  const conError = p.lineas.filter((l) => l.error), cabecera = { org: ctx.orgNombre, encabezado: p.encabezado, clase: p.clase, mes: p.mes }, x = TEXTOS[p.clase], mensual = p.clase === "mensual";
   return (
     <section className="view soc" aria-labelledby="titulo">
       <div className="rep-ui">
         <p className="migas"><Link href="/contabilidad/planillas">← Planillas</Link></p>
-        <h1 id="titulo" className="h1-soc">Planilla de {mesTexto(p.mes)}</h1>
+        <h1 id="titulo" className="h1-soc">{tituloPlanilla(p)}</h1>
         <p>
           <b>{ESTADO_PLANILLA[p.estado]}</b>
           {p.asiento_id && <>. <Link href={rutaAsiento(p.asiento_id)}>Asiento {numeroAsiento(p.asiento_numero!)}/{p.fecha!.slice(0, 4)}</Link> del {formatearFecha(p.fecha!)}{p.aprobada_por && `, aprobado por ${p.aprobada_por}`}</>}
@@ -52,19 +52,19 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
           </div>
         )}
       </div>
-      {r.length === 0 ? <p className="rep-vacio">Nadie trabajó ese mes, según las fechas de ingreso y retiro de los trabajadores.</p> : (
+      {r.length === 0 ? <p className="rep-vacio">Nadie trabajó en ese periodo, según las fechas de ingreso y retiro de los trabajadores.</p> : (
         <article className="rep-hoja rep-h" aria-label="Planilla" tabIndex={0}>
           <header className="rep-cab">
             <div>
               <p className="rep-org">{ctx.orgNombre}</p>
-              <h2 className="rep-titulo">Planilla de sueldos</h2>
-              <p className="rep-periodo">{mesTexto(p.mes)} · En bolivianos{!aprobada && ` · ${ESTADO_PLANILLA[p.estado]}`}</p>
+              <h2 className="rep-titulo">{x.hoja}</h2>
+              <p className="rep-periodo">{periodoPlanilla(p)} · En bolivianos{!aprobada && ` · ${ESTADO_PLANILLA[p.estado]}`}</p>
             </div>
           </header>
           <table className="rep-tbl">
             <thead>
               <tr>
-                <th scope="col">Trabajador</th><th scope="col">Cargo</th><th scope="col" className="num">Haber básico</th><th scope="col" className="num">Días</th><th scope="col" className="num">Sueldo</th>
+                <th scope="col">Trabajador</th><th scope="col">Cargo</th><th scope="col" className="num">{x.base}</th><th scope="col" className="num">{x.dias}</th><th scope="col" className="num">{x.rubro}</th>
                 {mas.map((c) => <th key={c.codigo} scope="col" className="num">{c.nombre}</th>)}
                 <th scope="col" className="num">Ganado</th>
                 {menos.map((c) => <th key={c.codigo} scope="col" className="num">{c.nombre}</th>)}
@@ -103,14 +103,15 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
       <div className="rep-ui">
         {borrador && r.length > 0 && (
           <>
-            <h2 className="sec">Días, ingresos y descuentos</h2>
+            <h2 className="sec">{mensual ? "Días, ingresos y descuentos" : "Días y promedio"}</h2>
             {p.lineas.map((l) => (
               <Fragment key={l.trabajador_id}>
                 {l.error && <p className="err"><Icono nombre="circle-alert" />{l.resultado.nombre}: {l.error}</p>}
                 {l.aviso && <p className="lib-aviso">{l.resultado.nombre}: {l.aviso}</p>}
                 <details className="acc">
                   <summary>{l.resultado.nombre}: {l.resultado.dias} días, líquido Bs {dinero(l.resultado.liquido)}</summary>
-                  <EditarLinea key={JSON.stringify([l.resultado.dias, l.novedades])} planilla={p.id} l={l} conceptos={p.conceptos} />
+                  {mensual ? <EditarLinea key={JSON.stringify([l.resultado.dias, l.novedades])} planilla={p.id} l={l} conceptos={p.conceptos} />
+                    : <EditarAguinaldo key={JSON.stringify([l.dias, l.promedio, l.promedio_motivo])} planilla={p.id} l={l} />}
                 </details>
               </Fragment>
             ))}
@@ -118,7 +119,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
             {conError.length > 0 ? <p className="lib-aviso">Antes de aprobar hay que resolver {conError.length === 1 ? "el error" : `los ${conError.length} errores`} de arriba.</p>
               : p.sin_cuenta ? <p className="lib-aviso">Falta elegir la cuenta de: {p.sin_cuenta}. Se eligen en <Link href="/configuracion/planillas">Configuración, Planillas</Link>.</p> : (
                 <>
-                  <p className="hint">Registra el asiento y deja cada sueldo por pagar en Cuentas. Después ya no se cambia: para corregir, se anula y se vuelve a abrir.</p>
+                  <p className="hint">Registra el asiento y deja lo de cada persona por pagar en Cuentas. Después ya no se cambia: para corregir, se anula y se vuelve a abrir.</p>
                   <FormAccion key={t.liquido} accion={aprobarPlanilla} boton={`Aprobar por Bs ${dinero(t.liquido)}`} aviso>
                     <input type="hidden" name="id" value={p.id} />
                     <input type="hidden" name="total" value={t.liquido} />
@@ -132,8 +133,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
             <summary>Anular esta planilla</summary>
             <FormAccion accion={anularPlanilla} boton="Anular planilla" aviso secundario>
               <input type="hidden" name="id" value={p.id} />
-              <input type="hidden" name="mes" value={p.mes} />
-              <Campo id="motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={aprobada ? "Hace el asiento contrario y quita los sueldos por pagar. Si ya se pagó alguno, primero se anula ese pago en Cuentas." : "El mes se puede volver a abrir."} />
+              <Campo id="motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={aprobada ? "Hace el asiento contrario y quita lo que quedó por pagar. Si ya hay un pago, primero se anula ese pago en Cuentas." : "Se puede volver a abrir."} />
             </FormAccion>
           </details>
         )}

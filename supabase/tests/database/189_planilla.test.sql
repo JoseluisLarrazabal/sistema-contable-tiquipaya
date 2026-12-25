@@ -1,5 +1,5 @@
 begin;
-select plan(54);
+select plan(73);
 
 -- PLA-02 y PLA-03 (docs/plan-planillas.md): personas, sueldos y porcentajes inventados. El «hoy» lo mueve cada paso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
@@ -148,6 +148,50 @@ select pg_temp.flush();
 select is((select sum(l.debe - l.haber) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id join app.asiento a on a.id = l.asiento_id where c.clase = 'gasto' and a.fecha <= '2027-01-31'), 0.00, 'enero queda sin gasto de sueldos');
 select is((select saldo from app.obligacion_resumen('aaaaaaaa-0000-0000-0000-000000000001', array[(select (v ->> 'obligacion_id')::uuid from r where k = 'antic')])), 400.00, 'el anticipo vuelve a deberse entero');
 select isnt(public.abrir_planilla('2027-01-01')::text, (select v ->> 'id' from r where k = 'ene'), 'el mes se puede volver a hacer');
+
+-- ============================================================ aguinaldo
+select is(app.dias_360('2027-01-01', '2027-12-31'), 360, 'el año entero son 360 días');
+select is(app.dias_360('2027-01-16', '2027-12-31'), 345, 'quien entró el 16 de enero tiene 345');
+select is(app.dias_360('2024-02-10', '2027-02-28'), 1101, 'tres años y 21 días, con febrero de 30');
+select pg_temp.como('CON');
+select pg_temp.dia('2027-12-20');
+update app.parametro_laboral set valor = 10 where codigo = 'APORTE';
+create function pg_temp.mes(p_mes date) returns void language plpgsql as $$
+declare v_id uuid := public.abrir_planilla(p_mes);
+begin
+  if p_mes = '2027-10-01' then
+    perform public.guardar_planilla_linea(v_id, 'd0000000-0000-0000-0000-000000000001', null, '[{"concepto":"BONO","importe":300}]');
+  end if;
+  perform public.aprobar_planilla(v_id, (select sum((x -> 'resultado' ->> 'liquido')::numeric) from jsonb_array_elements(public.planilla_ver(v_id) -> 'lineas') x));
+end $$;
+select pg_temp.mes('2027-09-01'), pg_temp.mes('2027-10-01');
+select matches(pg_temp.probar($$select public.abrir_planilla('2027-11-01', 'aguinaldo')$$), '^P0001: Elige un mes', 'el aguinaldo va en diciembre');
+insert into r select 'agui', jsonb_build_object('id', public.abrir_planilla('2027-12-01', 'aguinaldo'));
+select isnt(public.abrir_planilla('2027-12-01')::text, (select v ->> 'id' from r where k = 'agui'), 'la de sueldos de diciembre es otra');
+create function pg_temp.agui(p_nombre text) returns jsonb language sql as $$
+  select x from jsonb_array_elements(public.planilla_ver((select (v ->> 'id')::uuid from r where k = 'agui')) -> 'lineas') x where x -> 'resultado' ->> 'nombre' = p_nombre $$;
+select matches(pg_temp.agui('Ana Prueba') ->> 'error', 'AGUINALDO_DIAS', 'el mínimo de días es un parámetro');
+insert into app.parametro_laboral (org_id, codigo, desde, valor) values ('aaaaaaaa-0000-0000-0000-000000000001', 'AGUINALDO_DIAS', '2027-01-01', 90);
+select matches(pg_temp.agui('Ana Prueba') ->> 'error', 'No hay tres meses', 'con dos planillas no hay promedio');
+select pg_temp.mes('2027-11-01');
+select is(pg_temp.agui('Ana Prueba') -> 'resultado' ->> 'liquido', '3700.00', 'promedio de septiembre a noviembre: (3.600 + 3.900 + 3.600) ÷ 3, año entero');
+select is(pg_temp.agui('Ana Prueba') -> 'resultado' -> 'meses' -> 1 ->> 'otros', '300.00', 'y dice de qué meses salió');
+select is(pg_temp.agui('Beto Prueba') -> 'resultado' ->> 'liquido', '2395.83', 'quien entró en enero cobra por los días trabajados: 2.500 × 345 ÷ 360');
+create function pg_temp.fijar(p_t int, p_dias int, p_prom numeric, p_motivo text) returns text language sql as $$
+  select pg_temp.probar(format('select public.guardar_aguinaldo_linea(%L, %L, %L, %L, %L)', (select v ->> 'id' from r where k = 'agui'), 'd0000000-0000-0000-0000-00000000000' || p_t, p_dias, p_prom, p_motivo)) $$;
+select matches(pg_temp.fijar(2, null, 2600, ' '), 'es obligatorio', 'un promedio escrito a mano dice de dónde sale');
+select is(pg_temp.fijar(2, 80, null, null), 'ok', 'se corrigen los días del año');
+select matches(pg_temp.agui('Beto Prueba') ->> 'aviso', 'no le corresponde', 'con menos del mínimo no hay aguinaldo');
+select is(pg_temp.fijar(2, 180, 2600, 'Planillas de papel'), 'ok', 'y el promedio, con su motivo');
+select is(pg_temp.agui('Beto Prueba') -> 'resultado' ->> 'liquido', '1300.00', '2.600 × 180 ÷ 360');
+select matches(pg_temp.probar(format('select public.guardar_planilla_linea(%L, %L, 30, %L)', (select v ->> 'id' from r where k = 'agui'), 'd0000000-0000-0000-0000-000000000001', '[]')), 'no lleva ingresos ni descuentos', 'sin descuentos');
+select matches(pg_temp.probar(format('select public.aprobar_planilla(%L, 5000)', (select v ->> 'id' from r where k = 'agui'))), 'cuenta de: aguinaldos, beneficios por pagar', 'tiene sus propias cuentas');
+select public.guardar_planilla_cuenta('aguinaldo', '52', 'ADMIN'), public.guardar_planilla_cuenta('beneficios', '21', null);
+insert into r select 'aguiok', public.aprobar_planilla((select (v ->> 'id')::uuid from r where k = 'agui'), 5000);
+select pg_temp.flush();
+select is((select v ->> 'fecha' from r where k = 'aguiok'), '2027-12-20', 'pagado antes de fin de año, lleva la fecha de hoy');
+select results_eq($$select c.codigo, sum(l.debe), sum(l.haber) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where l.asiento_id = (select (v ->> 'asiento_id')::uuid from r where k = 'aguiok') group by 1 order by 1$$,
+  $$values ('21', 0.00, 5000.00), ('52', 5000.00, 0.00)$$, 'el gasto contra lo que se debe a cada uno');
 
 -- ============================================================ quién
 create function pg_temp.ve(p_rol text) returns text language plpgsql as $$

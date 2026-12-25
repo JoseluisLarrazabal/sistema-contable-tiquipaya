@@ -8,17 +8,20 @@ export type Item = { clase: Clase; codigo: string; nombre: string; importe: numb
 export type ResultadoLinea = {
   nombre: string; documento: string | null; cargo: string | null; ingreso: string; retiro: string | null;
   haber_basico: number | null; dias: number; haber: number; conceptos: Item[]; ganado: number; descuentos: number; liquido: number;
+  meses?: MesPromedio[] | null; promedio_motivo?: string | null; // solo aguinaldo: de dónde sale el promedio (haber_basico)
 };
+export type MesPromedio = { mes: string; haber: number; otros: number; ganado: number };
 export type Novedad = { concepto: string; importe: number; obligacion_id?: string };
 export type Deuda = { id: string; codigo: string; descripcion: string | null; saldo: number };
 // Las de un borrador traen error, aviso, novedades y deudas; las de una aprobada, la deuda por el líquido y cuánto falta pagar.
 export type Linea = {
-  trabajador_id: string; resultado: ResultadoLinea; error?: string | null; aviso?: string | null; dias?: number | null; novedades?: Novedad[]; deudas?: Deuda[];
+  trabajador_id: string; resultado: ResultadoLinea; error?: string | null; aviso?: string | null; dias?: number | null; promedio?: number | null; promedio_motivo?: string | null; novedades?: Novedad[]; deudas?: Deuda[];
   obligacion_id?: string | null; deuda?: string | null; por_pagar?: number | null;
 };
 export type EstadoPlanilla = "borrador" | "aprobada" | "anulada";
+export type ClasePlanilla = "mensual" | "aguinaldo";
 export type Planilla = {
-  id: string; mes: string; estado: EstadoPlanilla; fecha: string | null; total: number | null; asiento_id: string | null; asiento_numero: number | null;
+  id: string; clase: ClasePlanilla; mes: string; estado: EstadoPlanilla; fecha: string | null; total: number | null; asiento_id: string | null; asiento_numero: number | null;
   anulada_motivo: string | null; aprobada_por: string | null; encabezado: string | null; sin_cuenta: string | null; lineas: Linea[];
   conceptos: { codigo: string; nombre: string; clase: Clase }[];
 };
@@ -26,6 +29,14 @@ export const ESTADO_PLANILLA: Record<EstadoPlanilla, string> = { borrador: "Sin 
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export const mesTexto = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+
+// Lo que cambia entre la planilla del mes y la del aguinaldo.
+export const TEXTOS: Record<ClasePlanilla, { hoja: string; base: string; dias: string; rubro: string }> = {
+  mensual: { hoja: "Planilla de sueldos", base: "Haber básico", dias: "Días", rubro: "Sueldo" },
+  aguinaldo: { hoja: "Planilla de aguinaldos", base: "Promedio", dias: "Días del año", rubro: "Aguinaldo" },
+};
+export const periodoPlanilla = (p: { clase: ClasePlanilla; mes: string }) => (p.clase === "mensual" ? mesTexto(p.mes) : `gestión ${p.mes.slice(0, 4)}`);
+export const tituloPlanilla = (p: { clase: ClasePlanilla; mes: string }) => (p.clase === "mensual" ? `Sueldos de ${mesTexto(p.mes)}` : `Aguinaldos de ${p.mes.slice(0, 4)}`);
 
 // El mes en curso y los anteriores, como primer día de cada mes.
 export function mesesPlanilla(hoy: string, cuantos = 13): string[] {
@@ -41,12 +52,12 @@ export const columnas = (r: ResultadoLinea[], clase: Clase) =>
   [...new Map(r.flatMap((x) => x.conceptos).filter((c) => c.clase === clase).map((c) => [c.codigo, c.nombre])).entries()].map(([codigo, nombre]) => ({ codigo, nombre }));
 export const importeDe = (r: ResultadoLinea, codigo: string) => r.conceptos.filter((c) => c.codigo === codigo).reduce((s, c) => s + aCentavos(c.importe), 0) / 100;
 
-export function hojaPlanilla(p: Pick<Planilla, "mes" | "estado">, r: ResultadoLinea[], org: string): HojaExcel {
+export function hojaPlanilla(p: Pick<Planilla, "clase" | "mes" | "estado">, r: ResultadoLinea[], org: string): HojaExcel {
   const mas = columnas(r, "ingreso"), menos = columnas(r, "descuento"), t = totalesPlanilla(r);
   const total = (codigo: string) => num(suma(r, (x) => importeDe(x, codigo)), undefined, true);
   const filas: Row[] = [
-    [texto(org)], [texto(`Planilla de sueldos de ${mesTexto(p.mes)}${p.estado === "aprobada" ? "" : ` (${ESTADO_PLANILLA[p.estado].toLowerCase()})`}`, true)], [texto("En bolivianos")], [],
-    ["N.º", "Nombre", "Documento", "Cargo", "Haber básico", "Días", "Sueldo", ...mas.map((c) => c.nombre), "Total ganado", ...menos.map((c) => c.nombre), "Total descuentos", "Líquido pagable"].map((h) => texto(h, true)),
+    [texto(org)], [texto(`${TEXTOS[p.clase].hoja}, ${periodoPlanilla(p)}${p.estado === "aprobada" ? "" : ` (${ESTADO_PLANILLA[p.estado].toLowerCase()})`}`, true)], [texto("En bolivianos")], [],
+    ["N.º", "Nombre", "Documento", "Cargo", TEXTOS[p.clase].base, TEXTOS[p.clase].dias, TEXTOS[p.clase].rubro, ...mas.map((c) => c.nombre), "Total ganado", ...menos.map((c) => c.nombre), "Total descuentos", "Líquido pagable"].map((h) => texto(h, true)),
     ...r.map((x, i) => [num(i + 1, "0"), texto(x.nombre), texto(x.documento), texto(x.cargo), num(x.haber_basico), num(x.dias, "0"), num(x.haber), ...mas.map((c) => num(importeDe(x, c.codigo))), num(x.ganado),
       ...menos.map((c) => num(importeDe(x, c.codigo))), num(x.descuentos), num(x.liquido)]),
     [texto(""), texto("Total", true), texto(""), texto(""), texto(""), texto(""), num(t.haber, undefined, true), ...mas.map((c) => total(c.codigo)), num(t.ganado, undefined, true), ...menos.map((c) => total(c.codigo)),
