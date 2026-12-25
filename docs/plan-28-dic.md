@@ -6,7 +6,7 @@
 | Orden del CTO | 24-dic: implementar las mejoras y correcciones del CEO «y adaptarlas al plan de implementación, que quede un solo nuevo plan» |
 | Alcance | Todo P1, P2 y P3 al 28-dic: nada queda para enero (CTO, 21-dic) |
 | Ajustes del CEO | Contraste punto por punto: [`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md). Formato de los libros: [`fuentes/especificacion-libro-diario-ceo-v2.md`](fuentes/especificacion-libro-diario-ceo-v2.md) |
-| Estado al 25-dic | **253 de 326 puntos (78 %)**. Los 13 puntos del CEO están en `main` y en producción, cada uno con su prueba: [cómo quedó cada uno](fuentes/respuestas-ceo-2026-12-23-informe.md#cómo-quedó-cada-punto-25-dic). 49 tareas abiertas en Linear: 42 de Anett y 7 sin asignar, del equipo técnico |
+| Estado al 25-dic | **259 de 326 puntos (79 %)**. Los 13 puntos del CEO están en `main` y en producción, cada uno con su prueba: [cómo quedó cada uno](fuentes/respuestas-ceo-2026-12-23-informe.md#cómo-quedó-cada-punto-25-dic). 49 tareas abiertas en Linear: 42 de Anett y 7 sin asignar, del equipo técnico |
 
 Este es el único documento que dice qué sigue y en qué orden. Los demás `plan-*.md` describen cómo se construye cada módulo.
 

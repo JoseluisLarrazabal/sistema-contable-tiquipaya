@@ -6,7 +6,7 @@
 | Origen | Propuesta de Anett conversada con el CEO; versión corta aprobada por el CTO el 21-dic |
 | Rama | `feat/distribucion-fondos`, sobre `feat/subcuentas` |
 | Migración | `20270202100000_distribucion_fondos.sql`, prueba 168 |
-| Estado | Hecho el 24-dic-2026; sin unir |
+| Estado | Hecho el 24-dic-2026; en `main` y en producción |
 | Límite | Antes del 28-dic |
 
 ## Cómo quedó

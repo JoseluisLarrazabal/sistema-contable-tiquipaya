@@ -23,4 +23,5 @@ Para el lunes 28 lo que cuenta es que funcione, que se creen los asientos y que 
 
 - **Construido:** ahorro habitual, camioneta por mes, arqueos juntos con nombres, tres firmas y pase a banco con glosa. Reglas en [`plan-28-dic.md`](../plan-28-dic.md).
 - **Comprobado en el navegador con datos ficticios:** hoja con ahorro, radiomóvil, camioneta por mes, volqueta, cuota sindical, Pro-Canastón, garantía, material, ahorro solo, egreso, compra, cobro de deuda, deuda por pagar y su pago. Cada uno creó su asiento, los 51 asientos cuadran, ninguna operación quedó sin asiento y todos se ven en el Libro Diario.
+- **Firmas con el cargo, sin nombres (CTO, 25-dic):** reemplaza el pedido del nombre del responsable. Es como sale si no se escribe ningún nombre.
 - **Por confirmar con ella:** si el ahorro cuenta por la fecha en que se cobra o por la semana (hoy: desde el 4 de enero y solo por semanas desde ese día); si un socio con dos vehículos ahorra una vez o dos (hoy se propone en cada uno, con un aviso).
