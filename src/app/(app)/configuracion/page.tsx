@@ -69,6 +69,8 @@ async function Lista() {
       <h2 className="sec">Activos fijos</h2>
       <p className="hint">La vida útil de cada categoría se define aquí: la confirma la contadora. Los terrenos no se deprecian.</p>
       <p><Link href="/configuracion/activos" className="cfg-rev">Categorías y vida útil de los activos</Link></p>
+      {edita && <h2 className="sec">Planillas</h2>}
+      {edita && <p><Link href="/configuracion/planillas" className="cfg-rev">Cuentas de la planilla y encabezado de la boleta</Link></p>}
       <h2 className="sec">Impresión</h2>
       <p className="hint">Al cobrar se imprime siempre el recibo. La hoja de ruta va aparte, sobre su formulario.</p>
       {edita ? (
