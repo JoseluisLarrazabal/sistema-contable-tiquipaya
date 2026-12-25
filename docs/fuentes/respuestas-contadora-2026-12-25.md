@@ -5,7 +5,7 @@ Mensaje de voz de Anett al CTO, transcrito. El CTO pidió tomarlo como palabra d
 | Pedido | Estado al llegar | Qué se hace |
 |---|---|---|
 | No pedir datos de 2025 para vender | Resuelto el 25-dic (#120) | Nada |
-| Radiomóvil: que se pueda vender; sale solo Bs 54 | Funciona así: es su tarifa semanal (contadora, 22-dic) | Nada. Confirmar con Anett que no pedía venderle además la hoja de Bs 90 |
+| Radiomóvil: que se pueda vender; sale solo Bs 54 | Funciona así: es su tarifa semanal (contadora, 22-dic) | Nada. Paga solo eso: la hoja de ruta es la rotación semanal de paradas y líneas de los trufis, y los radiomóviles no trabajan así (CTO, 25-dic) |
 | Camioneta que paga por mes: que no salgan las 52 semanas | Había un botón «Marcar el mes», con las 52 semanas a la vista | Se cobra por mes; las semanas sueltas quedan plegadas |
 | Cada modalidad con lo suyo | Hecho: hoja de ruta, radiomóvil, camioneta y volqueta | Nada |
 | Actualizar las líneas de la lista | Faltaban ocho en producción | Cargadas el 25-dic (CAT-05): 18 líneas en producción |
