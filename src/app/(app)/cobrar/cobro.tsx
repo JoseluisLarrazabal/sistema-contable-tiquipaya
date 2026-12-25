@@ -8,7 +8,8 @@ import { formatearPlaca, type Fila } from "@/lib/buscar";
 import { aBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/buscar";
 import { faltanDias } from "@/lib/plazos";
-import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, semanasDelMes, textoDelMes, type Semana } from "@/lib/semanas";
+import { MesesCamioneta } from "./meses";
+import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, semanasDelMes, porMeses, alternarMes, type Mes, type Semana } from "@/lib/semanas";
 import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
 import { anualElegida, cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
@@ -69,6 +70,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const efectivoRef = useRef<HTMLInputElement>(null);
   const nuevoRef = useRef<HTMLButtonElement>(null);
   const rejilla = useRef<HTMLDivElement>(null);
+  const meses = useRef<HTMLFieldSetElement>(null); // solo camioneta
   const seq = useRef(0);
   const alNuevoRef = useRef(alNuevo);
 
@@ -89,7 +91,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   // Selección que corresponde a lo que acaba de leerse: la semana actual si se puede cobrar.
   function seleccionDe(d: DatosCobro) {
     const v = vistaCobro(d, false);
-    setSel(seleccionInicial(d.semanas, v.semanasActivas && !d.baja, v.limite));
+    // La camioneta paga por mes: no se le marca una semana sola de antemano.
+    setSel(d.cobra === "frecuencia_camioneta" ? new Set() : seleccionInicial(d.semanas, v.semanasActivas && !d.baja, v.limite));
   }
 
   // "pendiente": solo refresca los datos; no toca la selección (ni la clave) ni muestra errores. Devuelve si se pudo leer.
@@ -220,7 +223,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   // F3 semanas, F4 efectivo.
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (e.key === "F3") { e.preventDefault(); rejilla.current?.querySelector<HTMLElement>("button[tabindex='0']")?.focus(); }
+      if (e.key === "F3") { e.preventDefault(); (meses.current?.querySelector<HTMLElement>("input:not(:disabled)") ?? rejilla.current?.querySelector<HTMLElement>("button[tabindex='0']"))?.focus(); }
       else if (e.key === "F4") { e.preventDefault(); efectivoRef.current?.focus(); efectivoRef.current?.select(); }
     };
     document.addEventListener("keydown", f);
@@ -275,16 +278,17 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     setSel((a) => alternar(a, s, rejillaActiva, limite));
   }
 
-  // Camioneta: el mes se suma a lo ya marcado.
-  const delMes = (ya: Set<string>) => (datos?.cobra === "frecuencia_camioneta" ? semanasDelMes(ya, semanas, rejillaActiva, limite) : []);
-  const mes = delMes(marcadas);
+  // Camioneta: paga por mes. M suma el mes siguiente por pagar; la casilla marca o quita el suyo.
+  const porMes = datos?.cobra === "frecuencia_camioneta";
+  const mes = porMes ? semanasDelMes(marcadas, semanas, rejillaActiva, limite) : [];
   function marcarMes() {
     if (!mes.length) return;
     cambioDeCobro();
-    const nuevas = new Set([...sel, ...mes.map((s) => s.lunes)]);
-    setSel(nuevas);
-    // Sin otro mes que ofrecer el botón se va: si tenía el foco, pasa a la rejilla.
-    if (!rejilla.current?.contains(document.activeElement) && !delMes(new Set([...marcadas, ...nuevas])).length) rejilla.current?.querySelector<HTMLElement>("button[tabindex='0']")?.focus();
+    setSel(new Set([...sel, ...mes.map((s) => s.lunes)]));
+  }
+  function tocarMes(m: Mes) {
+    cambioDeCobro();
+    setSel((a) => alternarMes(a, m, marcadas));
   }
 
   function enRejilla(e: React.KeyboardEvent) {
@@ -531,32 +535,34 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
             <Gestiones anual={datos!.anual!} elegida={debeAnual} />
           ) : (
             <>
-              <div className={`weeks-grid${vista.semanasActivas ? "" : " en-pausa"}`} id="semanas" ref={rejilla} role="group" aria-labelledby="weeks-h" onKeyDown={enRejilla}>
-                {celdas.map((c, i) => {
-                  if (typeof c === "number") return <button key={`f${c}`} type="button" className="wk future" aria-disabled="true" tabIndex={-1} aria-label={`Semana ${c}, todavía no se puede cobrar`}>{c}</button>;
-                  const pagada = estaPagada(c);
-                  const marcada = marcadas.has(c.lunes);
-                  const fija = marcada && !!c.exigida;
-                  const bloqueada = !pagada && limite !== null && c.gestion > limite;
-                  const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
-                  return (
-                    <button key={c.lunes} type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
-                      aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
-                      aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
-                      title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
-                      {pagada && <Icono nombre="check" />}{c.semana}
-                    </button>
-                  );
-                })}
-              </div>
-              {mes.length > 0 && <button type="button" className="btn btn-secundario mes" aria-keyshortcuts="M" aria-controls="semanas" disabled={bloqueado} onClick={marcarMes}>{textoDelMes(mes)}</button>}
-              <div className="legend" aria-hidden="true">
-                <span><i className="l-paid" />Pagada</span><span><i />Pendiente</span><span><i className="l-sel" />Se cobra ahora</span>
-                <span><i className="l-cur" />Semana actual</span>
-                {fijas.length > 0 && <span><i className="l-fija" />Obligatoria</span>}
-                {semanas.some((s) => s.adelantada) && <span><i className="l-adel" />Por adelantado</span>}
-                <span className="hint">Flechas para moverse, <kbd>Espacio</kbd> marca, <kbd>P</kbd> marca las pendientes{mes.length > 0 && <>, <kbd>M</kbd> marca el mes</>}</span>
-              </div>
+              {porMes && <MesesCamioneta ref={meses} meses={porMeses(semanas, rejillaActiva, limite)} marcadas={marcadas} precio={precio ?? 0} bloqueado={bloqueado} alMarcar={tocarMes} onKeyDown={enRejilla} />}
+              <Sueltas plegada={porMes}>
+                <div className={`weeks-grid${vista.semanasActivas ? "" : " en-pausa"}`} id="semanas" ref={rejilla} role="group" aria-labelledby="weeks-h" onKeyDown={enRejilla}>
+                  {celdas.map((c, i) => {
+                    if (typeof c === "number") return <button key={`f${c}`} type="button" className="wk future" aria-disabled="true" tabIndex={-1} aria-label={`Semana ${c}, todavía no se puede cobrar`}>{c}</button>;
+                    const pagada = estaPagada(c);
+                    const marcada = marcadas.has(c.lunes);
+                    const fija = marcada && !!c.exigida;
+                    const bloqueada = !pagada && limite !== null && c.gestion > limite;
+                    const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
+                    return (
+                      <button key={c.lunes} type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
+                        aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
+                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
+                        title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
+                        {pagada && <Icono nombre="check" />}{c.semana}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="legend" aria-hidden="true">
+                  <span><i className="l-paid" />Pagada</span><span><i />Pendiente</span><span><i className="l-sel" />Se cobra ahora</span>
+                  <span><i className="l-cur" />Semana actual</span>
+                  {fijas.length > 0 && <span><i className="l-fija" />Obligatoria</span>}
+                  {semanas.some((s) => s.adelantada) && <span><i className="l-adel" />Por adelantado</span>}
+                  <span className="hint">Flechas para moverse, <kbd>Espacio</kbd> marca, <kbd>P</kbd> marca las pendientes</span>
+                </div>
+              </Sueltas>
             </>
           )}
         </div>
@@ -607,7 +613,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                       : <dd className="vacio">{debeAnual ? "Todavía no se puede cobrar." : "No debe ninguna gestión."}</dd>)}
                     {(modo === "hoja" || modo === "frecuencia_semanal") && (
                       <>
-                        {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? "Elige las semanas que paga." : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
+                        {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? (porMes ? "Elige los meses que paga." : "Elige las semanas que paga.") : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
                         {modo === "hoja"
                           ? lineasDeHojas(lunesSel, semanas, precio ?? 0, atraso).map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)
                           : lunesSel.length > 1
@@ -685,7 +691,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
               <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>
             </div>
             <div className="keys" aria-label="Atajos de teclado">
-              <span><kbd>F2</kbd>Placa</span>{!anual && <span><kbd>F3</kbd>Semanas</span>}
+              <span><kbd>F2</kbd>Placa</span>{!anual && <span><kbd>F3</kbd>{porMes ? "Meses" : "Semanas"}</span>}
               <span><kbd>F4</kbd>Efectivo</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd>Cobrar</span>
             </div>
           </>
@@ -695,6 +701,11 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       {paraImprimir && <RecibosImpresos recibos={paraImprimir.recibos} hoja={paraImprimir.hoja} ajuste={ajuste} />}
     </>
   );
+}
+
+// Camioneta: las semanas sueltas quedan plegadas; las demás modalidades ven la rejilla como siempre.
+function Sueltas({ plegada, children }: { plegada: boolean; children: React.ReactNode }) {
+  return plegada ? <details className="sueltas"><summary>Elegir semanas sueltas</summary>{children}</details> : <>{children}</>;
 }
 
 function Linea({ t, v }: { t: string; v: string }) {

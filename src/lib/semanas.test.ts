@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, semanasDelMes, textoDelMes, type Entrada, type Semana } from "./semanas.ts";
+import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, semanasDelMes, porMeses, alternarMes, type Entrada, type Semana } from "./semanas.ts";
 
 const s = (n: number, lunes: string, extra: Partial<Semana> = {}): Semana => ({ lunes, gestion: 2026, semana: n, actual: false, recibo: null, pagada_el: null, ...extra });
 const semanas = [s(49, "2026-11-30", { recibo: "HR 000001" }), s(50, "2026-12-07"), s(51, "2026-12-14", { actual: true }), s(52, "2026-12-21")];
@@ -79,24 +79,24 @@ test("el mes sale de la primera sin pagar y sin marcar desde la actual, sin las 
   assert.deepEqual(lunes(semanasDelMes(nada, camioneta, true)), ["2026-11-30"]);
   // con la actual ya marcada (así se abre la pantalla) ofrece el mes que sigue
   const abierta = seleccionInicial(camioneta, true);
-  assert.equal(textoDelMes(semanasDelMes(abierta, camioneta, true)), "Marcar diciembre (3 semanas)");
+  assert.deepEqual(semanasDelMes(abierta, camioneta, true).map((s) => s.lunes.slice(5, 7)), Array(3).fill("12"));
   assert.equal(semanasDelMes(conMes(abierta), camioneta, true).length, 0); // no queda ninguna: no hay botón
   // si se quita una, vuelve a ofrecerla
   const quitada = conMes(abierta);
   quitada.delete("2026-12-14");
-  assert.equal(textoDelMes(semanasDelMes(quitada, camioneta, true)), "Marcar diciembre (1 semana)");
+  assert.deepEqual(semanasDelMes(quitada, camioneta, true).map((s) => s.lunes.slice(5, 7)), Array(1).fill("12"));
 });
 
 test("una segunda pulsación ofrece el mes siguiente", () => {
   const dosMeses = [s(1, "2027-05-31", { actual: true }), adel(2, "2027-06-07"), adel(3, "2027-07-05")];
   const junio = semanasDelMes(new Set(["2027-05-31"]), dosMeses, true);
-  assert.equal(textoDelMes(junio), "Marcar junio (1 semana)");
-  assert.equal(textoDelMes(semanasDelMes(new Set(["2027-05-31", ...lunes(junio)]), dosMeses, true)), "Marcar julio (1 semana)");
+  assert.deepEqual(junio.map((s) => s.lunes.slice(5, 7)), Array(1).fill("06"));
+  assert.deepEqual(semanasDelMes(new Set(["2027-05-31", ...lunes(junio)]), dosMeses, true).map((s) => s.lunes.slice(5, 7)), Array(1).fill("07"));
 });
 
 test("el 28-dic, con la del 28 marcada, el mes es enero: la semana siguiente", () => {
   const v = [s(1, "2026-12-28", { gestion: 2027, actual: true }), adel(2, "2027-01-04", { gestion: 2027 })];
-  assert.equal(textoDelMes(semanasDelMes(seleccionInicial(v, true), v, true)), "Marcar enero (1 semana)");
+  assert.deepEqual(semanasDelMes(seleccionInicial(v, true), v, true).map((s) => s.lunes.slice(5, 7)), Array(1).fill("01"));
 });
 
 test("sin nada que marcar no hay botón: sin permiso, limitado por la nivelación o todo pagado", () => {
@@ -111,4 +111,39 @@ test("P suma a lo marcado: el orden con el mes no cambia el resultado", () => {
   const todo = ["2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"];
   assert.deepEqual([...primeroMes].sort(), todo);
   assert.deepEqual([...primeroP].sort(), todo);
+});
+
+const mensual: Semana[] = [
+  { lunes: "2026-11-23", gestion: 2026, semana: 48, actual: false, recibo: "MV 1", pagada_el: "2026-11-23" },
+  { lunes: "2026-11-30", gestion: 2026, semana: 49, actual: false, recibo: "MV 2", pagada_el: "2026-11-30" },
+  { lunes: "2026-12-07", gestion: 2026, semana: 50, actual: false, recibo: "MV 3", pagada_el: "2026-12-07" },
+  { lunes: "2026-12-14", gestion: 2026, semana: 51, actual: false, recibo: null, pagada_el: null },
+  { lunes: "2026-12-21", gestion: 2026, semana: 52, actual: true, recibo: null, pagada_el: null },
+  { lunes: "2026-12-28", gestion: 2027, semana: 1, actual: false, recibo: null, pagada_el: null },
+];
+
+test("por mes: cada mes con sus semanas, las pagadas y las que se pueden marcar", () => {
+  assert.deepEqual(porMeses(mensual, true).map((m) => [m.nombre, m.semanas, m.pagadas, m.libres.map((s) => s.semana)]), [
+    ["noviembre de 2026", 2, 2, []],
+    ["diciembre de 2026", 3, 1, [51, 52]],
+    ["enero de 2027", 1, 0, [1]],
+  ]);
+});
+
+test("por mes: el límite corta y el mes de la gestión bloqueada no se marca", () => {
+  assert.deepEqual(porMeses(mensual, true, 2026).map((m) => m.libres.map((x) => x.semana)), [[], [51, 52], []]);
+  assert.deepEqual(porMeses(mensual, false)[1].libres, []);
+});
+
+test("por mes: la casilla marca todo lo libre del mes y la segunda vez lo quita", () => {
+  const dic = porMeses(mensual, true)[1];
+  const una = new Set(["2026-12-21"]);
+  const todas = alternarMes(una, dic, una);
+  assert.deepEqual([...todas].sort(), ["2026-12-14", "2026-12-21"]);
+  assert.equal(alternarMes(todas, dic, todas).size, 0);
+});
+
+test("por mes: la semana 1 que empieza en diciembre es de enero de su gestión", () => {
+  const v = [s(52, "2026-12-21", { actual: true }), s(1, "2026-12-28", { gestion: 2027 }), s(2, "2027-01-04", { gestion: 2027 })];
+  assert.deepEqual(porMeses(v, true).map((m) => [m.clave, m.semanas]), [["2026-12", 1], ["2027-01", 2]]);
 });
