@@ -16,7 +16,7 @@ export type EstadoCierre = {
   precierre: { id: string; fecha: string; hora: string; usuario: string | null } | null;
   fechas: string[]; sin_cerrar_desde: string | null;
   ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
-    arqueos: string[]; sin_arqueo: string[]; // para imprimirlos juntos, y las cajas con dinero que quedaron sin arqueo
+    arqueos?: string[]; sin_arqueo?: string[]; // para imprimirlos juntos, y las cajas sin arqueo; faltan si la base aún no tiene la migración
     pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
       id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] } | null;
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;

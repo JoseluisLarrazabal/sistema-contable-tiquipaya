@@ -116,13 +116,21 @@ revoke execute on function app.arqueo_supervisor() from public, anon, authentica
 create trigger arqueo_supervisor before insert on app.arqueo for each row execute function app.arqueo_supervisor();
 
 -- ---------------------------------------------------------------- lo que sale impreso
--- Arqueo: responsable = quien contó. Supervisor = el guardado al cerrar; si no había (sin cerrar, o sin nombre entonces), el de hoy.
+-- Arqueo: responsable = quien contó. La segunda firma (supervisor_nombre):
+--   en la caja del delegado, donde él entrega, el usuario VEN que la tiene asignada (si son dos, en blanco), nunca el supervisor configurado;
+--   en las demás, el guardado al cerrar (si no había, en blanco) y, mientras no se cierra, el de hoy.
 select pg_temp.parche_firmas('app.arqueo_conteo_json(uuid, uuid)', $a$'del_delegado', exists$a$,
   $d$'responsable_nombre', app.nombre_de(c.org_id, c.creado_por),
-    'supervisor_nombre', coalesce(a.supervisor_nombre, (select x.delegado_supervisor from app.cierre_config x where x.org_id = c.org_id)),
+    'supervisor_nombre', case
+      when exists (select 1 from app.caja_usuario x join app.usuario_rol r on r.org_id = x.org_id and r.user_id = x.user_id
+                   where x.org_id = c.org_id and x.caja_id = c.caja_id and r.activo and r.rol = 'VEN')
+        then (select case when count(*) = 1 then min(r.nombre) end from app.caja_usuario x join app.usuario_rol r on r.org_id = x.org_id and r.user_id = x.user_id
+              where x.org_id = c.org_id and x.caja_id = c.caja_id and r.activo and r.rol = 'VEN')
+      when a.id is not null then a.supervisor_nombre
+      else (select x.delegado_supervisor from app.cierre_config x where x.org_id = c.org_id) end,
     'del_delegado', exists$d$);
 
--- Los arqueos cerrados del último cierre, para imprimirlos juntos, y las cajas con dinero que quedaron sin arqueo.
+-- Los arqueos cerrados del último cierre, para imprimirlos juntos, y las cajas que quedaron sin arqueo: con dinero, o contadas sin cerrar.
 select pg_temp.parche_firmas('public.cierre_estado()', $a$'usuario', (select u.email::text from auth.users u where u.id = f.creado_por),$a$,
   $d$'usuario', (select u.email::text from auth.users u where u.id = f.creado_por),
         'arqueos', coalesce((select jsonb_agg(cc.conteo_id order by k.codigo) from app.cierre_caja cc
@@ -131,16 +139,16 @@ select pg_temp.parche_firmas('public.cierre_estado()', $a$'usuario', (select u.e
             where cc.org_id = f.org_id and cc.fin_id = f.id), '[]'::jsonb),
         'sin_arqueo', coalesce((select jsonb_agg(k.nombre order by k.codigo) from app.cierre_caja cc
             join app.caja k on k.org_id = cc.org_id and k.id = cc.caja_id
-            where cc.org_id = f.org_id and cc.fin_id = f.id and cc.saldo_libros <> 0
+            where cc.org_id = f.org_id and cc.fin_id = f.id and (cc.saldo_libros <> 0 or cc.conteo_id is not null)
               and not exists (select 1 from app.arqueo a where a.org_id = cc.org_id and a.conteo_id = cc.conteo_id)), '[]'::jsonb),$d$);
 
--- Recibos en carta: quién lo registró y el C.I. del interesado, solo si el nombre impreso es el de la persona registrada y el rol que
+-- Recibos en carta: quién cobró (en lo pasado del talonario, no quien lo pasó) y el C.I. del interesado, solo si el nombre impreso es el de la persona registrada y el rol que
 -- imprime ve datos personales (la auxiliar solo ve el C.I. enmascarado: en su recibo queda en blanco y se escribe a mano).
 select pg_temp.parche_firmas('public.imprimir_recibos(uuid[])', $a$'beneficiario', coalesce(d.beneficiario, pe.nombre),$a$,
-  $d$'beneficiario', coalesce(d.beneficiario, pe.nombre), 'responsable', app.nombre_de(o.org_id, o.creado_por),
+  $d$'beneficiario', coalesce(d.beneficiario, pe.nombre), 'responsable', app.nombre_de(o.org_id, coalesce(o.cobrado_por, o.creado_por)),
            'documento', case when coalesce(d.beneficiario, pe.nombre) = pe.nombre and app.ve_datos_personales(app.rol_actual()) then pe.documento end,$d$);
 select pg_temp.parche_firmas('public.imprimir_recibos(uuid[])', $a$'pagador', coalesce(d.beneficiario, pe.nombre),$a$,
-  $d$'pagador', coalesce(d.beneficiario, pe.nombre), 'responsable', app.nombre_de(o.org_id, o.creado_por),
+  $d$'pagador', coalesce(d.beneficiario, pe.nombre), 'responsable', app.nombre_de(o.org_id, coalesce(o.cobrado_por, o.creado_por)),
            'documento', case when coalesce(d.beneficiario, pe.nombre) = pe.nombre and app.ve_datos_personales(app.rol_actual()) then pe.documento end,$d$);
 
 drop function pg_temp.parche_firmas(regprocedure, text, text);

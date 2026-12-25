@@ -122,7 +122,7 @@ async function Traspasos(rol: Rol) {
       </div>
       <div className="caja">
         <h2 className="sec">Firma del delegado en los arqueos</h2>
-        <p className="hint">Sale impreso como supervisor en cada arqueo. Los arqueos ya cerrados conservan el nombre que había al cerrarlos.</p>
+        <p className="hint">Sale impreso como supervisor en los arqueos. Cada arqueo cerrado conserva el nombre que había al cerrarlo, o la línea en blanco. En la caja del delegado sale quien la tiene asignada.</p>
         {edita ? <FormAccion key={cierre.delegado_supervisor ?? ""} accion={guardarDelegadoSupervisor} boton="Guardar delegado" aviso>
           <Campo id="delegado" name="delegado" etiqueta="Nombre del delegado que supervisa los arqueos" maxLength={80} defaultValue={cierre.delegado_supervisor ?? ""} />
         </FormAccion> : <p>{cierre.delegado_supervisor ?? "Sin configurar: la línea queda en blanco."}</p>}

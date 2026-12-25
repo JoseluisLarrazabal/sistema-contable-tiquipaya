@@ -540,7 +540,7 @@ body:has(> .aviso) { padding-top: 40px; }
   .eg-doc-monto .neto th, .eg-doc-monto .neto td { font-weight: 700; font-size: 14pt; border-top: 1.5pt solid #000; border-bottom: 1.5pt solid #000; }
   .eg-doc-letras { margin: 0; font-size: 11pt; break-inside: avoid; }
   .eg-doc-firmas { margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24pt; padding-top: 72pt; break-inside: avoid; }
-  .eg-doc-firmas div { border-top: 1pt solid #000; padding-top: 4pt; display: flex; flex-direction: column; gap: 2pt; }
+  .eg-doc-firmas div { min-width: 0; border-top: 1pt solid #000; padding-top: 4pt; display: flex; flex-direction: column; gap: 2pt; }
   .eg-doc-firmas span { font-weight: 700; }
   .eg-doc-firmas small { font-size: 9pt; color: #333; overflow-wrap: anywhere; }
   .sello-ah { top: 112pt; font-size: 44pt; }
@@ -668,9 +668,9 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .arq-cuerpo.arq-anulaciones { display: block; }
   .arq-anulaciones th:last-child, .arq-anulaciones td:last-child { text-align: left; overflow-wrap: anywhere; }
   .arq-firmas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28pt; padding-top: 44pt; break-inside: avoid; }
-  .arq-firmas div { border-top: 1pt solid #000; padding-top: 3pt; display: flex; flex-direction: column; }
+  .arq-firmas div { min-width: 0; border-top: 1pt solid #000; padding-top: 3pt; display: flex; flex-direction: column; }
   .arq-firmas span { font-weight: 700; }
-  .arq-firmas small { font-size: 8pt; color: #333; }
+  .arq-firmas small { font-size: 8pt; color: #333; overflow-wrap: anywhere; }
 }
 
 /* Reportes (REP-01 a REP-04): la hoja se ve en pantalla y es lo único que sale en papel. Carta; vertical en REP-01/02 y horizontal en REP-03/04. */

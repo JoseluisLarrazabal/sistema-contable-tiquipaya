@@ -27,8 +27,8 @@ insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, impu
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, v.codigo = '21', 'BOB'
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja', 'deudora', 'activo', true), ('12', 'Banco', 'deudora', 'activo', true),
-  ('13', 'Caja de ahorro', 'deudora', 'activo', true), ('15', 'Caja de la auxiliar', 'deudora', 'activo', true),
-  ('2', 'Pasivo', 'acreedora', 'pasivo', false), ('21', 'Ahorro de socios', 'acreedora', 'pasivo', true),
+  ('13', 'Caja de ahorro', 'deudora', 'activo', true), ('15', 'Caja de la auxiliar', 'deudora', 'activo', true), ('16', 'Caja del delegado', 'deudora', 'activo', true),
+  ('2', 'Pasivo', 'acreedora', 'pasivo', false), ('21', 'Ahorro de socios', 'acreedora', 'pasivo', true), ('22', 'Cuentas por pagar', 'acreedora', 'pasivo', true),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Aportes', 'acreedora', 'ingreso', true),
   ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Limpieza', 'deudora', 'gasto', true)) v (codigo, nombre, nat, clase, imp)
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -48,6 +48,18 @@ select public.guardar_regla('LIMP', 'salida', null, '2027-01-01', '[{"lado":"deb
 select public.guardar_regla('TRASP', 'salida', null, '2027-01-01', '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"}]');
 select public.guardar_regla('AHORRO', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"21","importe":"total","persona":true}]');
 select public.fijar_uso_concepto('ahorro', 'AHORRO');
+select public.guardar_caja('IA', 'Caja de la auxiliar', 'ingresos', 'BOB', '15');
+select public.guardar_caja('ID', 'Caja del delegado', 'ingresos', 'BOB', '16');
+select public.asignar_caja(pg_temp.id('VEN'), 'ingresos', 'BOB', 'ID');
+select public.asignar_caja(pg_temp.id('AUX'), 'ingresos', 'BOB', 'IA');
+select public.asignar_caja(pg_temp.id('CON'), 'ingresos', 'BOB', 'ING');
+select public.marcar_cuenta_deuda('22', 'pagar');
+select public.guardar_concepto('DEUDAE', 'Cobro de deuda', 'cobro_cxc', 'RC', null, true, true, true, '{CON}');
+select public.guardar_concepto('DEUDAS', 'Pago de deuda', 'egreso', 'EG', null, true, true, true, '{CON}');
+select public.fijar_uso_concepto('deuda_entrada', 'DEUDAE');
+select public.fijar_uso_concepto('deuda_salida', 'DEUDAS');
+select public.guardar_regla('DEUDAE', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"}]');
+select public.guardar_regla('DEUDAS', 'salida', null, '2027-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"}]');
 select public.fijar_destino_cierre('ING', 'BCO');
 create temp table socio as select public.guardar_persona(null, 'S-001', 'Socio Ficticio', '1234567', 'natural') as id;
 grant select on socio to authenticated;
@@ -134,7 +146,17 @@ select is(public.cierre_configuracion() ->> 'delegado_supervisor', null, 'otra o
 select is(pg_temp.delegado('Delegado de B'), 'ok', 'y tiene el suyo');
 select pg_temp.como('CON');
 select is(public.cierre_configuracion() ->> 'delegado_supervisor', 'Delegado Uno', 'que no pisa el nuestro');
-select is(pg_temp.firman('c0'), '— / Delegado Uno', 'un arqueo cerrado sin nombre guardado toma el de hoy');
+select is(pg_temp.firman('c0'), '— / —', 'un arqueo cerrado sin nombre guardado queda en blanco, aunque después se cargue uno');
+
+-- ============================================================ en la caja del delegado firma quien la tiene asignada
+select pg_temp.contar('d0', 'ID');
+select is(pg_temp.firman('d0'), '— / —', 'sin nombre cargado va en blanco, nunca el supervisor configurado');
+select pg_temp.como('ADM');
+select public.guardar_nombre_usuario(pg_temp.id('VEN'), 'Delegado De Caja Ficticio');
+select pg_temp.como('CON');
+select is(pg_temp.firman('d0'), '— / Delegado De Caja Ficticio', 'con nombre, el del usuario de esa caja');
+select is(pg_temp.cerrar('d0'), 'ok', 'se cierra');
+select is(pg_temp.firman('d0'), '— / Delegado De Caja Ficticio', 'y cerrado, igual');
 
 -- ============================================================ cada arqueo guarda quién supervisaba
 select pg_temp.como('ADM');
@@ -156,11 +178,13 @@ select pg_temp.como('CON');
 select public.precierre_dia('p1', '2027-06-17');
 select pg_temp.contar('c2', 'ING');
 select is(pg_temp.cerrar('c2'), 'ok', 'caja principal contada en el precierre');
+select pg_temp.contar('a0', 'IA');
 select is(pg_temp.err(format('select public.cerrar_dia(%L, %L, %L)', 'd1', public.cierre_estado() -> 'precierre' ->> 'id',
   (select jsonb_object_agg(x ->> 'caja_id', jsonb_build_object('importe', x -> 'importe', 'destino', x ->> 'destino_id', 'fecha', v ->> 'manana'))
    from public.cierre_estado() v, jsonb_array_elements(v -> 'cajas') x where (x ->> 'importe')::numeric > 0))), 'ok', 'se cierra el día');
 select is(public.cierre_estado() -> 'ultimo_cierre' -> 'arqueos', jsonb_build_array((select id from conteo where clave = 'c2')), 'el último cierre dice qué arqueos imprimir');
-select is(public.cierre_estado() -> 'ultimo_cierre' -> 'sin_arqueo', '["Caja de ahorro"]'::jsonb, 'y qué caja con dinero quedó sin arqueo');
+select is(public.cierre_estado() -> 'ultimo_cierre' -> 'sin_arqueo', '["Caja de ahorro", "Caja de la auxiliar"]'::jsonb,
+  'y cuáles quedaron sin arqueo: con dinero, o contadas sin cerrar aunque estén en cero; la de cero sin contar no sale');
 select is(pg_temp.firman('c2'), 'Contadora Ficticia / Delegado Dos', 'con el delegado de ese día');
 select is(pg_temp.delegado(''), 'ok', 'quitarlo');
 select is(pg_temp.firman('c2'), 'Contadora Ficticia / Delegado Dos', 'no borra el de los ya cerrados');
@@ -193,6 +217,20 @@ select pg_temp.como('ADM');
 select public.guardar_nombre_usuario(pg_temp.id('AUX'), 'Auxiliar Ficticia');
 select pg_temp.como('CON');
 select is(pg_temp.recibo(op) ->> 'responsable', 'Auxiliar Ficticia', 'el responsable es quien registró, no quien imprime') from mio;
+create temp table talonario as select public.registrar_contingencia('2027-06-18', pg_temp.id('AUX'), '12', 'registrar_ingreso', jsonb_build_object(
+  'p_clave', 'c0000000-0000-0000-0000-000000000001', 'p_datos', '{"concepto":"CUOTA","cantidad":1,"importe":15,"fondo":"F1","pagador":"Pagador Ficticio"}'::jsonb, 'p_aceptar_duplicado', true)) as op;
+select is(pg_temp.recibo(op) ->> 'responsable', 'Auxiliar Ficticia', 'en lo pasado del talonario, el responsable es quien cobró, no quien lo pasó') from talonario;
+
+-- Una deuda que cobra otra persona: su nombre no lleva el C.I. del acreedor.
+create temp table deuda as select public.crear_obligacion_efectivo('k1', jsonb_build_object('tipo', 'pagar', 'cuenta', '22', 'caja', 'ING', 'importe', 80,
+  'persona_id', (select id from socio), 'descripcion', 'Préstamo ficticio')) ->> 'obligacion_id' as id;
+create temp table pagos as select
+  public.cobrar_pagar_obligacion('k2', jsonb_build_object('obligacion_id', (select id from deuda), 'caja', 'ING', 'importe', 10)) as propio,
+  public.cobrar_pagar_obligacion('k3', jsonb_build_object('obligacion_id', (select id from deuda), 'caja', 'ING', 'importe', 10, 'a_nombre_de', 'Cobrador Ficticio')) as otro;
+select is(array[r ->> 'beneficiario', r ->> 'documento'], array['Socio Ficticio', '1234567'], 'pago de una deuda a su titular: con C.I.')
+  from (select pg_temp.recibo(propio) r from pagos) x;
+select is(array[r ->> 'beneficiario', r ->> 'documento'], array['Cobrador Ficticio', null], 'a nombre de otra persona: sin C.I.')
+  from (select pg_temp.recibo(otro) r from pagos) x;
 
 -- ============================================================ sin sesión
 reset role;

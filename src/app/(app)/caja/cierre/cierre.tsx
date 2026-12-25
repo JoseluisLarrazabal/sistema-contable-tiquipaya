@@ -219,7 +219,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
               ))}
             </ul>
           )}
-          <ImprimirArqueos arqueos={e.ultimo_cierre.arqueos} faltan={e.ultimo_cierre.sin_arqueo.map((n) => `${n} (sin arqueo cerrado)`)} dia={e.ultimo_cierre.fecha} />
+          <ImprimirArqueos arqueos={e.ultimo_cierre.arqueos ?? []} faltan={(e.ultimo_cierre.sin_arqueo ?? []).map((n) => `${n} (sin arqueo cerrado)`)} dia={e.ultimo_cierre.fecha} />
           {!soloLectura && e.ultimo_cierre.pases.length > 0 && <p className="hint">Cuando lo deposites, anota el número de la boleta en <Link href="/caja/banco">Movimientos del banco</Link>.</p>}
         </div>
       )}

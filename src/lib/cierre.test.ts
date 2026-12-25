@@ -59,7 +59,7 @@ test("«Regularizado» no se dice mientras la caja siga en la lista de diferenci
 });
 
 test("la fecha del pase se anuncia solo si el cierre fue antes de hoy", () => {
-  const cierre = (fecha: string, pase: string) => ({ fecha, hora: "", usuario: null, arqueos: [], sin_arqueo: [],
+  const cierre = (fecha: string, pase: string) => ({ fecha, hora: "", usuario: null,
     pases: [{ caja: "Caja", banco: "Banco", moneda: "BOB" as const, importe: "1.00", recibo: "TR 000001", fecha: pase, anulado: false, id: "p1", antes: null, motivo: null, sugerida: null }] });
   // Cerrado hoy: el pase es de mañana y no se anuncia.
   assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: cierre("2026-12-22", "2026-12-23") }), /hoy ya está cerrado/);

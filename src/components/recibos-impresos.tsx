@@ -210,7 +210,7 @@ function Cobro({ c }: { c: ReciboCobro }) {
 function Firmas({ r, interesado }: { r: ReciboImpreso; interesado: string | null | undefined }) {
   return (
     <div className="eg-doc-firmas">
-      <div><span>Firma Interesado</span><small>Nombre: {interesado}</small><small>C.I.: {r.documento}</small></div>
+      <div><span>Firma Interesado</span><small>Nombre: {interesado}</small><small>C.I./NIT: {r.documento}</small></div>
       <div><span>Autorizado</span></div>
       <div><span>Responsable</span><small>{r.responsable}</small></div>
     </div>

@@ -19,13 +19,14 @@ export function ArqueoImpreso({ arqueos }: { arqueos: Conteo[] }) {
 }
 
 // Arqueo compacto en media hoja carta, con las dos firmas (responsable de caja y delegado como supervisor; en la caja del delegado, él entrega).
+// Qué nombre va en cada una lo decide la base: en la caja del delegado, supervisor_nombre es quien la tiene asignada.
 function Hoja({ c }: { c: Conteo }) {
   const dif = aCentavos(Number(c.diferencia));
   return (
     <article className="arq-doc">
       <header className="arq-cab">
         <div><h1>Arqueo de caja</h1><p>{c.org_nombre}</p></div>
-        <div className="arq-meta"><b>{c.caja_nombre}</b> ({c.caja_codigo}) · {c.moneda === "USD" ? "dólares" : "bolivianos"}<br />{fecha(c.fecha)} {c.hora} · contó {c.responsable_nombre ?? c.usuario ?? "—"}{c.dia && <><br />Cierre del día {fecha(c.dia)}</>}</div>
+        <div className="arq-meta"><b>{c.caja_nombre}</b> ({c.caja_codigo}) · {c.moneda === "USD" ? "dólares" : "bolivianos"}<br />{fecha(c.fecha)} {c.hora} · contó {c.usuario ?? "—"}{c.dia && <><br />Cierre del día {fecha(c.dia)}</>}</div>
       </header>
       <div className="arq-cuerpo">
         <table className="arq-cortes">

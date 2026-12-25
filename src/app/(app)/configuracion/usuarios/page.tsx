@@ -70,7 +70,7 @@ async function Usuarios() {
       {lista.length > 0 && (
         <>
           <h2 className="sec">Nombre, rol y acceso</h2>
-          <p className="hint">El nombre sale impreso en las firmas de los arqueos y de los pagos. Sin nombre, la línea queda en blanco.</p>
+          <p className="hint">El nombre sale impreso en las firmas de los arqueos y de los pagos. Sin nombre, la línea queda en blanco. Cada persona usa su propia cuenta; cambiar el nombre cambia lo que sale al reimprimir.</p>
           <ul className="cfg-filas">{lista.map((u) => (
             <li key={u.user_id} className="cfg-fila">
               <div className="cfg-txt"><b>{u.correo}</b><span className="hint">{u.activo ? `Activo · ${rol(u.rol)}` : "Desactivado"}{u.nombre ? ` · ${u.nombre}` : ""}</span></div>
