@@ -17,14 +17,14 @@ export default function Page({ searchParams }: PageProps<"/recibos">) {
 async function Buscar({ params }: { params: PageProps<"/recibos">["searchParams"] }) {
   await exigirRol(...LECTURA);
   const { n } = await params;
-  const pedido = (Array.isArray(n) ? n[0] : n)?.trim() ?? "";
+  const pedido = (Array.isArray(n) ? n[0] : n)?.trim().replace(/^(\S+) (\d+) \((\d{4})\)$/, "$1-$3-$2") ?? ""; // «HR 000123 (2026)», como sale en las listas
   let falla = "";
   if (pedido) {
     const { data, error } = await (await crearCliente()).rpc("asiento_de_recibo", { p_recibo: pedido });
     if (!error) redirect(rutaAsiento(data as string));
     const m = mensajeDeError(error);
     if (!m.esperado) console.error(`asiento_de_recibo: ${error.code ?? ""} ${error.message}`);
-    falla = m.mensaje;
+    falla = m.esperado ? m.mensaje : "No se pudo buscar el recibo. Intenta de nuevo; si sigue igual, avisa a soporte.";
   }
   return (
     <section className="view soc" aria-labelledby="titulo">
@@ -34,7 +34,7 @@ async function Buscar({ params }: { params: PageProps<"/recibos">["searchParams"
           <label htmlFor="rec-n">N.º del recibo</label>
           <input id="rec-n" name="n" className="input" defaultValue={pedido.length <= 20 ? pedido : ""} maxLength={20} required autoComplete="off" spellCheck={false}
             aria-invalid={!!falla || undefined} aria-describedby={falla ? "rec-e rec-a" : "rec-a"} />
-          <span id="rec-a" className="hint">Como sale impreso: HR-2027-000123. Sirve para cualquier recibo o comprobante, también los anulados. Sin el año se busca el más reciente.</span>
+          <span id="rec-a" className="hint">Como sale impreso: HR-2027-000123. Sirve para cualquier recibo del sistema, también los anulados. Sin el año se busca el más reciente.</span>
           {falla && <p id="rec-e" className="err" role="alert"><Icono nombre="circle-alert" />{falla}</p>}
         </div>
         <button type="submit" className="btn btn-primary">Ver su asiento</button>

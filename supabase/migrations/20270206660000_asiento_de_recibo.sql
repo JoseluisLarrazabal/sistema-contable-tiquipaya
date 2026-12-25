@@ -17,13 +17,15 @@ begin
   else
     -- La numeración empieza de nuevo cada año: sin el año vale el más reciente con ese número.
     select * into v_o from app.operacion o where o.org_id = v_org and o.serie = v_partes[1] and o.numero = v_partes[3]::bigint
-      and (v_partes[2] is null or extract(year from o.fecha) = v_partes[2]::int) order by o.seq desc limit 1;
+      and (v_partes[2] is null or extract(year from o.fecha) = v_partes[2]::int) order by o.fecha desc limit 1;
     if not found then
       raise exception 'No hay un recibo %.', concat_ws('-', v_partes[1], v_partes[2], lpad(v_partes[3], greatest(6, length(v_partes[3])), '0')) using errcode = 'P0002';
     end if;
   end if;
   select a.id into v_asiento from app.asiento a where a.org_id = v_org and a.operacion_id = v_o.id;
-  if not found then
+  if not found and not exists (select 1 from app.operacion_pendiente p where p.org_id = v_org and p.id = v_o.id) then
+    raise exception 'El recibo % se anuló antes de contabilizarse: no tiene asiento.', app.comprobante(v_o.serie, v_o.numero, v_o.fecha) using errcode = 'P0001';
+  elsif v_asiento is null then
     raise exception 'El recibo % todavía no tiene asiento: se crea al contabilizar lo pendiente, en «Contabilidad».', app.comprobante(v_o.serie, v_o.numero, v_o.fecha) using errcode = 'P0001';
   end if;
   return v_asiento;

@@ -952,7 +952,9 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .etq.kdx-revisar { background: var(--color-accent-weak); }
 .etq.kdx-no_corresponde { background: var(--color-sunken); }
 .kdx .rep-hoja a { color: inherit; text-underline-offset: 3px; }
-@media (pointer: coarse) { .kdx .rep-hoja tbody a { display: inline-flex; align-items: center; min-height: 44px; } }
+/* En papel no: ahí el número es solo un dato. */
+@media screen { .rep-hoja tbody a, .lib-marco tbody a, .recent .tbl td.num > a { text-decoration: underline; text-underline-offset: 3px; } }
+@media screen and (pointer: coarse) { .kdx .rep-hoja tbody a { display: inline-flex; align-items: center; min-height: 44px; } }
 @media print {
   .kdx .rep-hoja a { text-decoration: none; }
   .kdx-niv { font-size: 8.5pt; border: 1pt solid #000; }

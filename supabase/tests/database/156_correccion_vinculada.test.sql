@@ -1,5 +1,5 @@
 begin;
-select plan(41);
+select plan(43);
 
 -- ROL-03: el recibo correcto queda vinculado al anulado. 900 mal cobrados, anulados y vueltos a cobrar por 200.
 
@@ -150,6 +150,12 @@ update app.periodo set estado = 'abierto' where org_id = 'aaaaaaaa-0000-0000-000
 select public.guardar_concepto('SINREG', 'Sin asiento todavía', 'ingreso_libre', 'CB', null, false, true);
 select pg_temp.reg('sinasi', 'entrada', 'SINREG', 5);
 select throws_like(format('select public.asiento_de_recibo(%L)', pg_temp.id('sinasi')), '%todavía no tiene asiento%', 'un recibo sin contabilizar lo dice');
+select public.anular_recibos(array[pg_temp.id('sinasi')], 'no iba');
+set constraints all immediate; set constraints all deferred;
+select throws_like(format('select public.asiento_de_recibo(%L)', pg_temp.id('sinasi')), '%se anuló antes de contabilizarse%', 'anulado sin contabilizar: no manda a contabilizar algo que ya no se contabiliza');
+select pg_temp.reg('viejo', 'entrada', 'LIBRE', 1, 400);
+select cmp_ok((select a.fecha from app.asiento a where a.id = public.asiento_de_recibo(pg_temp.n('viejo'))), '>', pg_temp.hoy() - 365,
+  'con el mismo número en dos años, sin el año vale el de fecha más reciente aunque el otro se registró después');
 
 select * from finish();
 rollback;
