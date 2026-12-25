@@ -33,7 +33,11 @@ Trabajadores, conceptos y parámetros con vigencia los construye Anett (PLA-01, 
 | Vacación | Promedio × meses + promedio ÷ 30 × días pendientes, que escribe la contadora | Formulario |
 | Otros y deducciones | Los escribe la contadora con su detalle | Formulario |
 
-Los mínimos y el número de meses del desahucio son parámetros con vigencia, no valores en el código.
+Los mínimos y el número de meses del desahucio son parámetros con vigencia, no valores en el código: `AGUINALDO_DIAS` (90), `INDEMNIZACION_DIAS` (90) y `DESAHUCIO_MESES` (3). La contadora los carga en la pantalla de PLA-01; sin ellos el sistema avisa y no deja aprobar.
+
+**Aguinaldo:** es una planilla más, en diciembre, con su propia boleta. Entra quien sigue trabajando después del 31 de diciembre; el de quien se retira antes va en su finiquito. Si la persona ya cobró el aguinaldo del año en la planilla, el finiquito no lo repite.
+
+**Finiquito:** sale en hoja carta, con los rubros en el orden del formulario del Ministerio. La declaración que firma el trabajador solo dice que recibe el importe: no renuncia a nada. Si el Ministerio exige su texto exacto, hay que pasarlo. El sueldo de los días del mes del retiro va en la planilla de ese mes.
 
 **El sistema empieza en 0:** hasta tener tres planillas aprobadas, la contadora escribe el promedio con su motivo. La pantalla dice de qué meses salió cada cifra. Se aprueba antes de imprimir, y al aprobar queda la deuda por pagar.
 
@@ -57,8 +61,8 @@ Sueldos (`6110101`), sueldos por pagar (`2130101`), aguinaldos, indemnización, 
 
 | Parte | Migración | Prueba |
 |---|---|---|
-| Planilla mensual, asiento, boletas, Excel | `20270206700000` | 189 |
-| Aguinaldo y finiquito | `20270206800000` | 190 |
+| Planilla mensual y de aguinaldo, asiento, boletas, Excel | `20270206700000` | 189 |
+| Finiquito | `20270206800000` | 190 |
 
 No se puede unir antes que PLA-01.
 

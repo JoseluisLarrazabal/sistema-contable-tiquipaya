@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { columnas, hojaPlanilla, importeDe, mesesPlanilla, mesTexto, novedades, tituloPlanilla, totalesPlanilla, type ResultadoLinea } from "./planilla.ts";
+import { tiempoServicio } from "./finiquito.ts";
 
 const linea = (o: Partial<ResultadoLinea>): ResultadoLinea => ({ nombre: "Ana Prueba", documento: "1", cargo: "Auxiliar", ingreso: "2026-01-01", retiro: null, haber_basico: 3000, dias: 30, haber: 3000, conceptos: [], ganado: 3000, descuentos: 0, liquido: 3000, ...o });
 const r = [
@@ -36,4 +37,8 @@ test("novedades: ignora la fila vacía y señala la incompleta", () => {
   assert.equal(novedades([{ concepto: "ANT", importe: null, deuda: "", escrito: "x" }]).ok, false);
   assert.equal(novedades([{ concepto: "", importe: 100, deuda: "", escrito: "1" }]).ok, false);
   assert.equal(novedades([{ concepto: "ANT", importe: 0, deuda: "", escrito: "0" }]).ok, false);
+});
+
+test("el tiempo de servicio se lee en singular y plural", () => {
+  assert.equal(tiempoServicio({ anios: 1, meses: 3, dias: 11 }), "1 año, 3 meses, 11 días");
 });

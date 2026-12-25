@@ -1150,3 +1150,22 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .cfg-tabla tr.void td.imp { text-decoration: line-through; }
 .lib-subcuentas .lib-veh { padding-left: 24px; }
 .lib-subcuentas tbody { break-inside: avoid; }
+
+/* Finiquito: el formulario del Ministerio de Trabajo, en una hoja carta. */
+.fin-sec { margin: 12px 0 4px; font-size: 14px; font-weight: 700; }
+.fin-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 24px; margin: 0; font-size: 14px; }
+.fin-datos div { display: grid; grid-template-columns: 130px minmax(0, 1fr); }
+.fin-datos dt { color: var(--color-ink-soft); }
+.fin-datos dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fin-prom { margin: 12px 0; }
+.fin-doc .rep-tbl + .rep-tbl { margin-top: 14px; }
+.fin-cierre { margin-top: 18px; display: grid; gap: 12px; }
+.fin-firmas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding-top: 56px; }
+.fin-firmas span { border-top: 1px solid var(--color-ink); padding-top: 4px; text-align: center; font-size: var(--text-sm); }
+@media (max-width: 760px) { .fin-datos { grid-template-columns: minmax(0, 1fr); } }
+@media print {
+  .fin-sec, .fin-datos { font-size: 9pt; }
+  .fin-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1pt 18pt; }
+  .fin-datos div { grid-template-columns: 90pt minmax(0, 1fr); }
+  .fin-cierre { break-inside: avoid; }
+}

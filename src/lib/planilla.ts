@@ -68,11 +68,11 @@ export function hojaPlanilla(p: Pick<Planilla, "clase" | "mes" | "estado">, r: R
 
 // Los ingresos y descuentos de una persona, tal como llegan del formulario: una fila vacía se ignora.
 export type FilaNovedad = { concepto: string; importe: number | null; deuda: string; escrito: string };
-export function novedades(filas: FilaNovedad[]): { ok: true; lista: Novedad[] } | { ok: false; error: string } {
+export function novedades(filas: FilaNovedad[], falta = "elige el concepto"): { ok: true; lista: Novedad[] } | { ok: false; error: string } {
   const lista: Novedad[] = [];
   for (const [i, f] of filas.entries()) {
     if (!f.concepto && !f.escrito) continue;
-    if (!f.concepto) return { ok: false, error: `Fila ${i + 1}: elige el concepto.` };
+    if (!f.concepto) return { ok: false, error: `Fila ${i + 1}: ${falta}.` };
     if (!f.importe) return { ok: false, error: `Fila ${i + 1}: escribe un importe mayor que cero, con hasta 2 decimales.` };
     lista.push({ concepto: f.concepto, importe: f.importe / 100, ...(f.deuda && { obligacion_id: f.deuda }) });
   }

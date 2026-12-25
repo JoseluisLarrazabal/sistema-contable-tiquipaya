@@ -45,7 +45,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
         <AvisoPagina />
         {r.length > 0 && (
           <div className="rep-acciones">
-            {aprobada && <ImprimirBoletas boletas={p.lineas.map((l) => ({ id: l.trabajador_id, r: l.resultado }))} texto="Imprimir todas las boletas" {...cabecera} />}
+            {aprobada && <ImprimirBoletas boletas={p.lineas.filter((l) => l.resultado.ganado > 0).map((l) => ({ id: l.trabajador_id, r: l.resultado }))} texto="Imprimir todas las boletas" {...cabecera} />}
             <BotonImprimir />
             <a className="btn" href={`/contabilidad/planillas/${p.id}/excel`}><Icono nombre="file-text" />Descargar Excel</a>
             {aprobada && <AjustarImpresion />}
@@ -53,7 +53,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
         )}
       </div>
       {r.length === 0 ? <p className="rep-vacio">Nadie trabajó en ese periodo, según las fechas de ingreso y retiro de los trabajadores.</p> : (
-        <article className="rep-hoja rep-h" aria-label="Planilla" tabIndex={0}>
+        <article className="rep-hoja rep-h" role="region" aria-label="Planilla" tabIndex={0}>
           <header className="rep-cab">
             <div>
               <p className="rep-org">{ctx.orgNombre}</p>
@@ -84,7 +84,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
                   {menos.map((c) => <td key={c.codigo} className="num">{dinero(importeDe(l.resultado, c.codigo))}</td>)}
                   <td className="num">{dinero(l.resultado.descuentos)}</td><td className="num"><b>{dinero(l.resultado.liquido)}</b></td>
                   {aprobada && <td className="num rep-ui">{l.obligacion_id ? <Link href={`/cuentas/${l.obligacion_id}`} aria-label={`${l.deuda}: faltan Bs ${dinero(l.por_pagar ?? 0)}`}>{dinero(l.por_pagar ?? 0)}</Link> : "—"}</td>}
-                  {aprobada && <td className="rep-ui"><ImprimirBoletas boletas={[{ id: l.trabajador_id, r: l.resultado }]} texto="Imprimir" de={l.resultado.nombre} {...cabecera} /></td>}
+                  {aprobada && <td className="rep-ui">{l.resultado.ganado > 0 ? <ImprimirBoletas boletas={[{ id: l.trabajador_id, r: l.resultado }]} texto="Imprimir" de={l.resultado.nombre} {...cabecera} /> : "—"}</td>}
                 </tr>
               ))}
               <tr className="rep-total">
