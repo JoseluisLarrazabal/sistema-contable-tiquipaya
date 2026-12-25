@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(23);
 
 -- FX-04 (lineamiento de caja en dólares, 3.1): «Otros ingresos» en dólares y la moneda en los recibos impresos.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
@@ -121,6 +121,21 @@ select set_config('test.hoy', '2027-06-02', true);
 select matches(pg_temp.cobrar('e3', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), '^P0001: .*\[sin_tasa\]$', 'sin la tasa del día no se cobra en dólares');
 select is(pg_temp.cobrar('b2', '{"importe":7,"pagador":"Taller"}'), 'ok', 'en bolivianos sí');
 select set_config('test.hoy', '2027-06-01', true);
+savepoint custodia;
+select pg_temp.como('ADM');
+select public.guardar_concepto('GAR', 'Garantía', 'garantia', 'MV', null, false, true, true, '{ADM,CON}');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select org_id, id, '19', 'Dólares en custodia', 'deudora', 'activo', true, false, 'USD' from app.plan_cuentas;
+select public.guardar_caja('CUS', 'Dólares en custodia', 'ingresos', 'USD', '19');
+select matches(app.sin_caja('aaaaaaaa-0000-0000-0000-000000000001'), 'con@test.local \(ingresos \$us\)', 'con la custodia creada, Configuración avisa que falta asignar la caja en dólares');
+select pg_temp.como('CON');
+select matches(pg_temp.cobrar('e5', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), '^P0001: No tienes una caja de ingresos en dólares asignada', 'y no entra a la custodia por error');
+select pg_temp.como('ADM');
+select public.asignar_caja((select id from quien where rol = 'CON'), 'ingresos', 'USD', 'IUS');
+select pg_temp.como('CON');
+select is(pg_temp.cobrar('e5', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), 'ok', 'con la suya, cobra');
+select matches(pg_temp.cobrar('e6', '{"importe":7,"moneda":"USD","pagador":"Taller","concepto":"GAR"}'), '^P0001: Una garantía o dinero de otra persona en dólares se registra en Cuentas', 'una garantía en dólares va como deuda');
+rollback to custodia;
 select pg_temp.como('ADM-B');
 select public.abrir_gestion(2027);
 select matches(pg_temp.cobrar('e4', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), '^P0001: no hay una caja de ingresos en dólares configurada', 'sin caja en dólares lo dice');

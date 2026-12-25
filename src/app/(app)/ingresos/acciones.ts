@@ -17,7 +17,7 @@ export type Ingreso = Hecho;
 export type RespuestaIngreso =
   | { ok: true; ingreso: Ingreso }
   | { ok: false; motivo: "duplicado"; previo: Previo }
-  | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar"; mensaje?: string; campo?: string };
+  | { ok: false; motivo: "entrada" | "negocio" | "permiso" | "sesion" | "servicio" | "recargar" | "sin_tasa"; mensaje?: string; campo?: string };
 
 export async function registrarIngreso(clave: string, entrada: EntradaIngreso, aceptarDuplicado: boolean, papel?: Papel | null): Promise<RespuestaIngreso> {
   if (!UUID.test(clave) || !papelValido(papel)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
@@ -34,7 +34,7 @@ export async function registrarIngreso(clave: string, entrada: EntradaIngreso, a
       return { ok: false, motivo: "servicio" };
     }
     if (error.hint === "recargar") return { ok: false, motivo: "recargar", mensaje };
-    if (error.hint === "sin_tasa") return { ok: false, motivo: "entrada", mensaje, campo: "moneda" };
+    if (error.hint === "sin_tasa") return { ok: false, motivo: "sin_tasa", mensaje };
     return { ok: false, motivo: c === "42501" ? "permiso" : "negocio", mensaje };
   }
   const r = data as { duplicado: boolean; previo?: Previo } & Partial<Ingreso>;

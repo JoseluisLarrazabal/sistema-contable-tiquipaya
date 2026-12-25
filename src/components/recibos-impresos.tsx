@@ -164,6 +164,7 @@ function Ahorro({ r }: { r: ReciboImpreso }) {
       <T x={30} y={152}>{r.concepto_codigo}</T><T x={108} y={152}>{r.concepto_nombre.toUpperCase()}</T>
       <T x={410} y={152}>{cantidadCorta(r.cantidad)}</T><T x={488} y={152}>{dosDecimales(r.precio)}</T><T x={554} y={152}>{dosDecimales(r.importe)}</T>
       <T x={35} y={198} b>Son:</T><T x={60} y={198} b>{letras(r.total, r.moneda === "USD")}</T>
+      {r.tc && <T x={35} y={217}>Tipo de cambio: {tasaRecibo(r)}</T>}
       <R x={424} y={192} w={158} h={40} />
       <i className="linea-h" style={{ left: "424pt", top: "211pt", width: "158pt" }} />
       <T x={428} y={198}>T. PARCIAL</T><T x={560} y={198}>{dosDecimales(r.total)}</T>

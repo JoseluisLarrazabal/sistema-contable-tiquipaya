@@ -10,7 +10,7 @@
 2. **Al terminar un mes o el año:** registrar la tasa de ese día en «Tipo de cambio».
 3. En «Contabilidad», «Ajuste por tipo de cambio», elegir la fecha, revisar las diferencias y registrar. El sistema calcula; el asiento sale solo cuando Contabilidad lo registra.
 
-**Custodia:** es otra caja de ingresos en dólares, con su propia cuenta y sin banco de destino. Se crea en Configuración, «Cajas». Los dólares se mueven con un traspaso.
+**Custodia:** es otra caja de ingresos en dólares, con su propia cuenta y sin banco de destino. Se crea en Configuración, «Cajas». Los dólares se mueven con un traspaso. **Al crearla hay que asignar a cada persona que cobra la caja operativa en dólares** (Configuración, «Cajas»): con dos cajas, el sistema no elige por su cuenta.
 
 ## Reglas
 
@@ -30,8 +30,10 @@
 Migración `20270206600000_ingresos_dolares`, prueba 188. Es el primer paso del ejemplo del lineamiento: el pago en dólares por el ingreso de una línea.
 
 - Solo en conceptos **sin precio fijo**: las tarifas están en bolivianos. Esos conceptos son de Contabilidad y administración, no de la auxiliar.
+- **«Venta de línea» (10013) e «Ingreso de línea nueva» (10020)** se cargan sin precio fijo si se van a cobrar en dólares. Con precio en bolivianos solo se cobran en bolivianos. Lo decide la contadora.
+- Una garantía o dinero de otra persona en dólares no entra por aquí: se registra en Cuentas, como deuda por pagar en dólares, para que el ajuste por tipo de cambio la siga.
 - El dinero entra a la caja de ingresos en dólares. El ingreso va en bolivianos a la tasa del día; sin esa tasa no se cobra.
-- El recibo dice USD, el tipo de cambio y el monto en letras en dólares estadounidenses. Vale igual para ahorro, deudas, bancos y egresos en dólares, que antes no se podían imprimir.
+- El recibo dice USD, el tipo de cambio y el monto en letras en USD. Vale igual para ahorro, deudas, bancos y egresos en dólares, que antes no se podían imprimir. **La migración va antes del primer cobro en dólares:** sin ella, el recibo saldría en Bs.
 
 ## Límites
 

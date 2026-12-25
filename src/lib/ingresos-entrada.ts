@@ -32,7 +32,8 @@ const mal = (campo: string, error: string): ValidadaIngreso => ({ ok: false, cam
 export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
   const concepto = s(e.concepto).trim();
   if (!concepto || concepto.length > 40) return mal("concepto", "Elige el concepto.");
-  if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda: bolivianos o dólares.");
+  const moneda = e.moneda ?? "BOB"; // una pestaña abierta desde antes no la envía
+  if (!esMoneda(moneda)) return mal("moneda", "Elige la moneda: bolivianos o dólares.");
   const cant = s(e.cantidad).trim();
   if (!/^\d{1,3}$/.test(cant) || Number(cant) < 1) return mal("cantidad", "La cantidad es un número entero de 1 a 999.");
   const importe = parsearMonto(s(e.importe));
@@ -62,7 +63,7 @@ export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
 
   // «fondo» va siempre (null = sin fondo): el servidor distingue «no elegí fondo» de «esta pantalla no conoce el fondo del concepto».
   const datos: Record<string, unknown> = {
-    concepto, cantidad: Number(cant), importe: aBs(importe), fondo: fondo || null, ...(e.moneda === "USD" ? { moneda: "USD" } : {}),
+    concepto, cantidad: Number(cant), importe: aBs(importe), fondo: fondo || null, ...(moneda === "USD" ? { moneda: "USD" } : {}),
     ...(glosa ? { glosa } : {}), ...(respaldo ? { respaldo } : {}), ...(gestion ? { gestion: Number(gestion) } : {}),
     ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : { pagador: nombre }),
   };

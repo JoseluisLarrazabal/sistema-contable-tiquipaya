@@ -77,7 +77,8 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const [anular, setAnular] = useState<string | null>(null); // operación del ingreso que se anula
   const libre = concepto?.libre === true; // solo en un concepto de importe libre se elige el fondo; con tarifa se aplica el del concepto (lo exige el servidor)
   // En dólares, solo lo que no tiene precio fijo. Si la lectura de la tasa falló no se bloquea: la base lo rechaza con su propio mensaje.
-  const enDolares = f.moneda === "USD";
+  const moneda = est.fase === "edicion" && !libre ? "BOB" : f.moneda; // el concepto pudo pasar a tener precio con la pantalla abierta
+  const enDolares = moneda === "USD";
   const faltaTasa = enDolares && leido && tasa.valor === null;
   // Concepto con tarifa: el total se muestra, no se escribe. Se calcula mientras se edita; en cualquier otra fase vale lo que se envió (no cambia si el catálogo se relee).
   const derivado = concepto && !concepto.libre && concepto.precio !== null && /^\d{1,3}$/.test(f.cantidad) ? concepto.precio * Number(f.cantidad) : null;
@@ -105,7 +106,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       .catch((e) => { unstable_rethrow(e); if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r: null }); });
     return () => { vigente = false; };
   }, [req, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
-  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel });
+  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
   // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
@@ -190,7 +191,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     aceptado.current = aceptar;
-    if (!desdePendiente) setF((a) => ({ ...a, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo, gestion: fe.gestion })); // lo que se envía queda fijo mientras no haya respuesta
+    if (!desdePendiente) setF((a) => ({ ...a, moneda: fe.moneda, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo, gestion: fe.gestion })); // lo que se envía queda fijo mientras no haya respuesta
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
@@ -231,7 +232,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       foco.current = "in-dup";
       return;
     }
-    const campo = r.motivo === "entrada" ? r.campo : undefined;
+    const campo = r.motivo === "entrada" ? r.campo : r.motivo === "sin_tasa" ? "moneda" : undefined;
     if (r.motivo === "recargar") {
       // El formulario queda bloqueado hasta terminar de releer: así lo que llega no pisa lo que la persona esté cambiando.
       clave.current = null; // datos nuevos = cobro nuevo
@@ -251,7 +252,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       dispatch({ t: "rechazado", falla: { texto: r.mensaje ?? "No se pudo registrar el cobro.", campo } });
       pedirFoco(campo);
     }
-    if (r.motivo === "negocio") void refrescar(); // algo pudo cambiar en otro puesto
+    if (r.motivo === "negocio" || r.motivo === "sin_tasa") void refrescar(); // algo pudo cambiar en otro puesto
   }
 
   function registrado(ingreso: Ingreso) {
@@ -520,7 +521,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd className="num">{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
                   </dl>
                 </div>
-                <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, f.moneda)}</span></div>
+                <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, moneda)}</span></div>
                 <div className="panel-body">
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
@@ -555,7 +556,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     </div>
                   ) : (
                     <button type="submit" id="in-registrar" form="in-form" className="btn btn-primary btn-big" disabled={conceptos.length === 0 || fase === "enviando" || faltaTasa} aria-describedby="in-falla">
-                      {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && concepto ? `Cobrar ${monto(importe, f.moneda)}` : "Cobrar"}
+                      {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && concepto ? `Cobrar ${monto(importe, moneda)}` : "Cobrar"}
                     </button>
                   )}
                   <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>
