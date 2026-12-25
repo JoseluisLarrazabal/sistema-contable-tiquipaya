@@ -173,10 +173,10 @@ update app.parametro_gestion set minimo_hojas_cero = 52 where org_id = 'aaaaaaaa
 delete from app.parametro_gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and gestion_id = (select id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2026);
 select is(pg_temp.f('v4', 2026) || ' ' || pg_temp.f('v1', 2026), 'falta:52:0:0 falta:1:47:0', 'una gestión sin fila de parámetros usa 48 y 52');
 insert into app.parametro_gestion (org_id, gestion_id) select org_id, id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2026;
--- Sin datos: la org se creó después del inicio de la gestión.
+-- El sistema empieza de cero: una gestión que empezó antes de crear la org no pide datos.
 update app.org set created_at = '2026-12-01' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
-select is(pg_temp.f('v6', 2026), 'sin_datos:0:0:0', 'sin previas ni exención y la org creada en dic-2026: sin datos');
-select is(pg_temp.f('vn', 2026), 'sin_datos:0:0:0', 'y el vehículo nuevo tampoco se presume exento');
+select is(pg_temp.f('v6', 2026), 'al_dia:0:0:0', 'sin previas y la org creada en dic-2026: no debe nada de 2026');
+select is(pg_temp.f('vn', 2026), 'al_dia:0:0:0', 'el vehículo nuevo tampoco');
 select is(pg_temp.f('v1', 2026), 'falta:1:47:0', 'con previas cargadas sí hay datos aunque la org sea nueva');
 select is(pg_temp.f('v5', 2026), 'al_dia:0:0:0', 'y la exención también');
 
@@ -184,8 +184,9 @@ select is(pg_temp.f('v5', 2026), 'al_dia:0:0:0', 'y la exención también');
 select pg_temp.aux();
 select matches(pg_temp.err(format($$select pg_temp.cob(1, 'v1', array['2026-12-28']::date[], 90)$$)), '^P0001: al vehículo 1001ABC le faltan 1 hojas de la gestión 2026: primero hay que nivelar',
   'v1 con 47 hojas: la primera hoja de 2027 se bloquea y dice cuántas faltan');
-select matches(pg_temp.err(format($$select pg_temp.cob(1, 'v6', array['2026-12-28']::date[], 90)$$)), '^P0001: falta cargar cuántas hojas compró el vehículo 1006ABC en 2026: lo carga la contadora',
-  'v6 sin datos: pide cargarlas');
+-- Se vende y se deshace: v6 se usa más abajo sin nada comprado.
+select is(pg_temp.err($$do $x$ begin perform pg_temp.cob(1, 'v6', array['2026-12-28']::date[], 90); raise exception 'vendida'; end $x$ $$), 'P0001: vendida',
+  'v6 sin nada cargado de 2026: compra la primera hoja de 2027');
 select is((select count(*)::int from app.operacion where grupo_id = pg_temp.k(1)), 0, 'los bloqueos no crean operaciones ni cuenta por cobrar');
 select is((select count(*)::int from app.operacion_pendiente), 0, 'ni asientos pendientes');
 select lives_ok($$select pg_temp.cob(2, 'v2', array['2026-12-28']::date[], 90)$$, 'v2 (48 hojas): cobra la primera hoja de 2027 el 28-dic-2026');
@@ -214,7 +215,7 @@ select matches(pg_temp.err($$select pg_temp.niv(10, 'v1', 2027, 90)$$), '^P0001:
 select matches(pg_temp.err($$select pg_temp.niv(10, 'v2', 2026, 90)$$), '^P0001: al vehículo 1002ABC no le falta ninguna hoja de la gestión 2026', 'v2 al día: nada que nivelar');
 select matches(pg_temp.err($$select pg_temp.niv(10, 'v5', 2026, 90)$$), '^P0001: al vehículo 1005ABC no le falta ninguna hoja', 'v5 exento: nada que nivelar');
 update app.org set created_at = '2026-12-01' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
-select matches(pg_temp.err($$select pg_temp.niv(10, 'v6', 2026, 90)$$), '^P0001: falta cargar cuántas hojas compró el vehículo 1006ABC en 2026: lo carga la contadora', 'sin datos: no se nivela');
+select matches(pg_temp.err($$select pg_temp.niv(10, 'v6', 2026, 90)$$), '^P0001: al vehículo 1006ABC no le falta ninguna hoja de la gestión 2026', 'anterior al sistema: nada que nivelar');
 update app.org set created_at = '2020-01-01' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select matches(pg_temp.err($$select pg_temp.niv(10, 'v1', 2026, 85)$$), '^P0001: el total cambió: ahora es Bs 90.00 y esperabas Bs 85', 'total distinto: se rechaza con el total actual');
 select matches(pg_temp.err($$select pg_temp.niv(10, 'v1', 2026, 0)$$), '^P0001: indica el total que viste en pantalla', 'total en cero');

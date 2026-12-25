@@ -83,7 +83,7 @@ mkdir -m 700 ~/carga-socios && cp "…/LISTA DE SOCIOS.xls" ~/carga-socios/socio
 cd ~/carga-socios && soffice --headless --convert-to 'csv:Text - txt - csv (StarCalc):59,34,76,1' socios.xls && cd -
 export SOCIOS_CSV=~/carga-socios/socios.csv
 export SOCIOS_DESDE=2026-12-23      # la fecha en que se imprimió la lista
-export GESTION_EXENTA=2026          # sin las semanas de 2026, un vehículo no puede comprar 2027
+export GESTION_EXENTA=2026          # opcional: desde 20270206680000 lo anterior al sistema no se pide
 
 pnpm cargar:socios                  # solo revisa
 pnpm cargar:socios --aplicar        # escribe

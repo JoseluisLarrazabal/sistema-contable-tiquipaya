@@ -1,7 +1,7 @@
 -- KAR-03, AUX-02 (docs/plan-nivelacion-frecuencias-2.md): todas las gestiones, un recibo por varias semanas y la misma regla para todas las
 -- modalidades. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026; el 1-jun-2027 es la semana 23.
 begin;
-select plan(237);
+select plan(240);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -637,6 +637,27 @@ select ok(exists (select 1 from app.asiento where glosa like 'Por concepto de ni
   'las semanas atrasadas salen como rango, con gestión, placa y recibo');
 select ok(exists (select 1 from app.asiento where glosa ~ '^Por concepto de nivelación de hojas, 26 semanas, gestión 2024, placa 5001DDD, según recibo NV-2027-[0-9]{6}\.$'),
   'una nivelación por cantidad dice cuántas y de qué gestión');
+
+-- ============================================================ el sistema empieza de cero (CTO, 25-dic-2026)
+-- Como en producción: organización creada el 20-dic-2026 y vehículos registrados a mano, con placa antigua y sin previas.
+select pg_temp.adm();
+insert into ids select 'cero' || x.n, public.registrar_vehiculo('CERO' || x.n, x.m, null, '700' || x.n || 'CER', (select v from ids where k = 'juan'), date '2020-01-01')
+from (values (1, 'hoja_ruta'), (2, 'radio_movil'), (3, 'camioneta'), (4, 'volqueta')) x (n, m);
+update app.org set created_at = '2026-12-20' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+update app.vehiculo set created_at = '2026-12-25' where codigo like 'CERO%';
+create function pg_temp.pide(p_hoy date) returns text language plpgsql as $$
+begin
+  perform set_config('test.hoy', p_hoy::text, true);
+  return (select coalesce(string_agg(distinct i.k || ':' || d.gestion || ':' || d.estado, ' '), 'nada')
+    from (select k, v from ids where k like 'cero%') i
+    cross join lateral (select h.gestion, h.estado from app.semanas_cobrables('aaaaaaaa-0000-0000-0000-000000000001', p_hoy) s
+                          cross join lateral app.hojas_debidas('aaaaaaaa-0000-0000-0000-000000000001', i.v, s.gestion) h
+                        union all
+                        select a.gestion, a.estado from app.anual_debidas('aaaaaaaa-0000-0000-0000-000000000001', i.v, p_hoy) a where a.gestion < 2027) d);
+end $$;
+select is(pg_temp.pide('2026-12-25'), 'nada', 'en la semana 52 de 2026 no se pide 2025 ni 2026, en ninguna modalidad');
+select is(pg_temp.pide('2026-12-28'), 'nada', 'el primer día de 2027 tampoco');
+select is(pg_temp.f('cero4', 2027) || ' ' || pg_temp.f('cero1', 2027), 'falta:1:0:0 falta:52:0:0', '2027 se exige como siempre');
 
 select * from finish();
 rollback;

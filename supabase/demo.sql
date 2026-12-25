@@ -190,7 +190,7 @@ where o.nombre = 'SMTT (desarrollo)'
   end if;
 
   -- KAR-03 y AUX-02: nivelación y frecuencias. Va antes de los cobros de abajo, que ya dependen de las hojas previas.
-  -- DEMO-V2 queda con faltante en tres gestiones, cada una a su precio (40 hojas previas), y DEMO-V3 sin datos (nadie cargó las suyas); el radiomóvil
+  -- DEMO-V2 queda con faltante en tres gestiones, cada una a su precio (40 hojas previas), y DEMO-V3 sin previas (anterior al sistema: no se le piden); el radiomóvil
   -- DEMO-V9 al día, la volqueta DEMO-V10 con dos gestiones sin pagar y la camioneta DEMO-V11 con 40 semanas de la gestión actual; los demás están al
   -- día. Radiomóvil, volqueta y camioneta sin cobros.
   if exists (select 1 from app.concepto where org_id = v_org and uso = 'nivelacion') then
