@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { columnas, hojaPlanilla, importeDe, mesesPlanilla, mesTexto, novedades, tituloPlanilla, totalesPlanilla, type ResultadoLinea } from "./planilla.ts";
+import { columnas, hojaPlanilla, importeDe, mesesPlanilla, mesTexto, novedades, opcionesDeuda, tituloPlanilla, totalesPlanilla, type ResultadoLinea } from "./planilla.ts";
 import { tiempoServicio } from "./finiquito.ts";
 
 const linea = (o: Partial<ResultadoLinea>): ResultadoLinea => ({ nombre: "Ana Prueba", documento: "1", cargo: "Auxiliar", ingreso: "2026-01-01", retiro: null, haber_basico: 3000, dias: 30, haber: 3000, conceptos: [], ganado: 3000, descuentos: 0, liquido: 3000, ...o });
@@ -35,8 +35,16 @@ test("hojaPlanilla: todas las filas tienen las mismas columnas que el encabezado
 test("novedades: ignora la fila vacía y señala la incompleta", () => {
   assert.deepEqual(novedades([{ concepto: "", importe: null, deuda: "", escrito: "" }, { concepto: "ANT", importe: 5050, deuda: "u", escrito: "50,5" }]), { ok: true, lista: [{ concepto: "ANT", importe: 50.5, obligacion_id: "u" }] });
   assert.equal(novedades([{ concepto: "ANT", importe: null, deuda: "", escrito: "x" }]).ok, false);
+  assert.equal(novedades([{ concepto: "", importe: null, deuda: "u", escrito: "" }]).ok, false); // elegir solo la deuda no se pierde en silencio
   assert.equal(novedades([{ concepto: "", importe: 100, deuda: "", escrito: "1" }]).ok, false);
   assert.equal(novedades([{ concepto: "ANT", importe: 0, deuda: "", escrito: "0" }]).ok, false);
+});
+
+test("la deuda ya pagada sigue en la fila que la descontaba", () => {
+  const d = { id: "a", codigo: "CXC-1", descripcion: null, saldo: 5 };
+  assert.deepEqual(opcionesDeuda([d], "a").map((x) => x.id), ["a"]);
+  assert.deepEqual(opcionesDeuda([d], "b").map((x) => x.id), ["a", "b"]);
+  assert.deepEqual(opcionesDeuda([], "").length, 0);
 });
 
 test("el tiempo de servicio se lee en singular y plural", () => {

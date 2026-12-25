@@ -110,7 +110,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
                 {l.aviso && <p className="lib-aviso">{l.resultado.nombre}: {l.aviso}</p>}
                 <details className="acc">
                   <summary>{l.resultado.nombre}: {l.resultado.dias} días, líquido Bs {dinero(l.resultado.liquido)}</summary>
-                  {mensual ? <EditarLinea key={JSON.stringify([l.resultado.dias, l.novedades])} planilla={p.id} l={l} conceptos={p.conceptos} />
+                  {mensual ? <EditarLinea key={JSON.stringify([l.dias, l.novedades])} planilla={p.id} l={l} conceptos={p.conceptos} />
                     : <EditarAguinaldo key={JSON.stringify([l.dias, l.promedio, l.promedio_motivo])} planilla={p.id} l={l} />}
                 </details>
               </Fragment>
@@ -133,7 +133,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
             <summary>Anular esta planilla</summary>
             <FormAccion accion={anularPlanilla} boton="Anular planilla" aviso secundario>
               <input type="hidden" name="id" value={p.id} />
-              <Campo id="motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={aprobada ? "Hace el asiento contrario y quita lo que quedó por pagar. Si ya hay un pago, primero se anula ese pago en Cuentas." : "Se puede volver a abrir."} />
+              <Campo id="motivo" name="motivo" etiqueta="Motivo" required maxLength={200} ayuda={aprobada ? "Se lee en el libro: no escribas sueldos. Hace el asiento contrario y quita lo que quedó por pagar. Si ya hay un pago, primero se anula ese pago en Cuentas." : "Se puede volver a abrir."} />
             </FormAccion>
           </details>
         )}

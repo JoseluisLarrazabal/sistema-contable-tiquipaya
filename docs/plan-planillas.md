@@ -37,6 +37,12 @@ Los mínimos y el número de meses del desahucio son parámetros con vigencia, n
 
 **Aguinaldo:** es una planilla más, en diciembre, con su propia boleta. Entra quien sigue trabajando después del 31 de diciembre; el de quien se retira antes va en su finiquito. Si la persona ya cobró el aguinaldo del año en la planilla, el finiquito no lo repite.
 
+**Nunca dos aguinaldos ni ninguno:** la planilla no paga a quien ya lo cobró en su finiquito del mismo año, y no se anula la planilla de aguinaldos de la que depende un finiquito aprobado: primero se anula el finiquito.
+
+**Avisos que no frenan:** el promedio no usa el último mes completo; se escribieron más días que los que dan las fechas; ya se pagaron días de sueldo o de aguinaldo posteriores al retiro. La diferencia no se descuenta sola: la decide la contadora.
+
+**Mínimo de la indemnización:** los 90 días se cuentan en días de calendario; el importe, en años de 360 días y meses de 30.
+
 **Finiquito:** sale en hoja carta, con los rubros en el orden del formulario del Ministerio. La declaración que firma el trabajador solo dice que recibe el importe: no renuncia a nada. Si el Ministerio exige su texto exacto, hay que pasarlo. El sueldo de los días del mes del retiro va en la planilla de ese mes.
 
 **El sistema empieza en 0:** hasta tener tres planillas aprobadas, la contadora escribe el promedio con su motivo. La pantalla dice de qué meses salió cada cifra. Se aprueba antes de imprimir, y al aprobar queda la deuda por pagar.
@@ -44,7 +50,7 @@ Los mínimos y el número de meses del desahucio son parámetros con vigencia, n
 ## Decisiones
 
 - **Una sola deuda por trabajador y mes**, reutilizando Cuentas: sin módulo de pagos propio.
-- **El líquido por pagar sí se ve en el libro diario y en Cuentas**, que también leen el delegado y los fiscalizadores: así funciona ya cualquier deuda con nombre. El detalle (haber, descuentos, boleta) solo lo ven Contabilidad y Administración.
+- **El líquido por pagar sí se ve en el libro diario y en Cuentas**, que también leen el delegado y los fiscalizadores: así funciona ya cualquier deuda con nombre. El detalle (haber, descuentos, boleta) solo lo ven Contabilidad y Administración. **Límite conocido:** el asiento lleva una línea por cuenta, así que en una planilla de una sola persona, o en un finiquito con desahucio, quien lee el libro puede deducir el sueldo. Ocultar esos asientos al delegado y a los fiscalizadores es decisión del CTO.
 - **Fuera:** aportes a la Gestora y a la Caja, RC-IVA, bono de antigüedad, provisión mensual de beneficios y archivos para la Oficina Virtual del Ministerio. Lo que manda es «sin impuestos» (22-dic, posterior al 10-dic).
 
 ## Preguntas para la contadora (no frenan)

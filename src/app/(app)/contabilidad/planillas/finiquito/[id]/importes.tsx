@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { ErrorCampo } from "@/components/form-accion";
 import type { ImporteF } from "@/lib/finiquito";
-import type { Deuda } from "@/lib/planilla";
-import { dinero } from "@/lib/reportes";
+import { opcionesDeuda, type Deuda } from "@/lib/planilla";
 
 type Fila = { k: number; nombre: string; importe: string; deuda: string };
 const MAXIMO = 6; // las filas del formulario
@@ -26,12 +25,12 @@ export function Importes({ campo, que, iniciales, deudas }: { campo: "otros" | "
             <label htmlFor={`${campo}-i-${f.k}`}>Importe Bs</label>
             <input id={`${campo}-i-${f.k}`} name={`${campo}_importe`} className="input num" inputMode="decimal" autoComplete="off" value={f.importe} onChange={(e) => cambiar(f.k, { importe: e.target.value })} />
           </div>
-          {deudas.length > 0 ? (
+          {deudas.length > 0 || f.deuda ? (
             <div className="field">
               <label htmlFor={`${campo}-d-${f.k}`}>Baja una deuda</label>
               <select id={`${campo}-d-${f.k}`} name={`${campo}_deuda`} className="input" value={f.deuda} onChange={(e) => cambiar(f.k, { deuda: e.target.value })}>
                 <option value="">Ninguna</option>
-                {deudas.map((d) => <option key={d.id} value={d.id}>{d.codigo}: debe Bs {dinero(d.saldo)}</option>)}
+                {opcionesDeuda(deudas, iniciales[f.k]?.obligacion_id ?? "").map((d) => <option key={d.id} value={d.id}>{d.texto}</option>)}
               </select>
             </div>
           ) : <input type="hidden" name={`${campo}_deuda`} value="" />}

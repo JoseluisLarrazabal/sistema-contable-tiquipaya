@@ -2,41 +2,6 @@
 -- El sistema calcula y muestra; al aprobar queda congelado, con su asiento y la deuda por pagar. El pago va en Cuentas.
 -- Los mínimos y los meses de desahucio son parámetros con vigencia: AGUINALDO_DIAS, INDEMNIZACION_DIAS y DESAHUCIO_MESES.
 
-create table app.finiquito (
-  id uuid primary key default gen_random_uuid(),
-  org_id uuid not null references app.org (id),
-  trabajador_id uuid not null,
-  estado text not null default 'borrador' check (estado in ('borrador', 'aprobado', 'anulado')),
-  datos jsonb not null default '{}' check (jsonb_typeof(datos) = 'object'), -- lo que escribe la contadora
-  resultado jsonb, -- lo aprobado, congelado
-  fecha date, -- la del asiento
-  total numeric(18, 2),
-  asiento_id uuid,
-  obligacion_id uuid, -- la deuda por el líquido
-  aprobado_por uuid references auth.users (id),
-  creado_por uuid default auth.uid() references auth.users (id),
-  created_at timestamptz not null default now(),
-  anulacion_id uuid,
-  anulado_motivo text check (char_length(btrim(anulado_motivo)) between 1 and 200),
-  constraint finiquito_estado_datos check (
-    (asiento_id is null) = (fecha is null) and (asiento_id is null) = (total is null) and (asiento_id is null) = (aprobado_por is null) and (asiento_id is null) = (resultado is null)
-    and (estado <> 'borrador' or asiento_id is null) and (estado <> 'aprobado' or asiento_id is not null)
-    and (estado = 'anulado') = (anulado_motivo is not null) and (anulacion_id is not null) = (estado = 'anulado' and asiento_id is not null)),
-  unique (org_id, id),
-  unique (org_id, asiento_id),
-  unique (org_id, obligacion_id),
-  foreign key (org_id, trabajador_id) references app.trabajador (org_id, id),
-  foreign key (org_id, asiento_id) references app.asiento (org_id, id),
-  foreign key (org_id, anulacion_id) references app.asiento (org_id, id),
-  foreign key (org_id, obligacion_id) references app.obligacion (org_id, id)
-);
-create unique index finiquito_trabajador on app.finiquito (org_id, trabajador_id) where estado <> 'anulado';
-alter table app.finiquito enable row level security;
-revoke all on app.finiquito from public, anon, authenticated;
-create trigger no_borrar before delete on app.finiquito for each row execute function app.no_borrar();
-select app.auditar_tabla('app.finiquito');
-comment on table app.finiquito is 'bitacora:{"modulo":"Contabilidad","nombre":"finiquito","registro":["trabajador_id"]}';
-
 -- ---------------------------------------------------------------- cálculo
 -- Meses y días de una cantidad de días, por su parte del promedio, como los suma el formulario.
 create function app.finiquito_parte(p_promedio numeric, p_dias numeric, p_base int) returns numeric language sql immutable set search_path = '' as $$
@@ -58,6 +23,7 @@ declare
   v_resto int;
   v_ini date;
   v_dias int;
+  v_pagados int;
   v_min_i numeric;
   v_min_a numeric;
   v_mes_d numeric;
@@ -91,6 +57,13 @@ begin
   v_min_a := app.parametro_laboral_al(p_org, 'AGUINALDO_DIAS', v_t.fecha_retiro);
   v_mes_d := app.parametro_laboral_al(p_org, 'DESAHUCIO_MESES', v_t.fecha_retiro);
   v_vac := coalesce((v_d ->> 'vacacion_dias')::numeric, 0);
+  v_aviso := case when not v_d ? 'promedio' then v_p ->> 'aviso' end;
+  -- Lo que ya se pagó de más por días posteriores al retiro no se descuenta solo: se avisa.
+  select concat_ws(' ', v_aviso, string_agg(format('En la planilla de %s se aprobaron %s días y trabajó %s: descuenta la diferencia si corresponde.', app.planilla_mes(p.mes), l.resultado ->> 'dias',
+           case when p.mes > v_t.fecha_retiro then 0 else app.planilla_dias(p.mes, v_t.fecha_ingreso, v_t.fecha_retiro) end), ' ' order by p.mes)) into v_aviso
+  from app.planilla_linea l join app.planilla p on p.org_id = l.org_id and p.id = l.planilla_id
+  where l.org_id = p_org and l.trabajador_id = v_t.id and p.clase = 'mensual' and p.estado = 'aprobada' and p.mes >= date_trunc('month', v_t.fecha_retiro)::date
+    and (l.resultado ->> 'dias')::int > case when p.mes > v_t.fecha_retiro then 0 else app.planilla_dias(p.mes, v_t.fecha_ingreso, v_t.fecha_retiro) end;
 
   if v_d ->> 'motivo' is null or v_forzoso is null then
     v_error := 'Falta el motivo del retiro y si fue forzoso.';
@@ -101,18 +74,18 @@ begin
     v_error := 'No hay tres meses completos aprobados antes del retiro: escribe el promedio y de dónde sale.';
   end if;
   if v_prom is not null then
-    if v_total > v_min_i then
+    if v_t.fecha_retiro - v_t.fecha_ingreso + 1 > v_min_i then -- el mínimo se cuenta en días de calendario; el importe, en años de 360
       v_ind := round(v_prom * v_anios, 2) + app.finiquito_parte(v_prom, v_resto, 360);
     else
-      v_aviso := concat_ws(' ', v_aviso, format('Trabajó %s días: no llega al mínimo para la indemnización.', v_total));
+      v_aviso := concat_ws(' ', v_aviso, format('Trabajó %s días: no llega al mínimo para la indemnización.', v_t.fecha_retiro - v_t.fecha_ingreso + 1));
     end if;
     if v_forzoso then
       v_des := round(v_prom * v_mes_d, 2);
     end if;
-    if exists (select 1 from app.planilla_linea l join app.planilla p on p.org_id = l.org_id and p.id = l.planilla_id
-               where l.org_id = p_org and l.trabajador_id = v_t.id and p.clase = 'aguinaldo' and p.estado = 'aprobada' and date_trunc('year', p.mes) = date_trunc('year', v_t.fecha_retiro)
-                 and (l.resultado ->> 'liquido')::numeric > 0) then
-      v_aviso := concat_ws(' ', v_aviso, 'Su aguinaldo de este año ya está en la planilla de aguinaldos.');
+    select (l.resultado ->> 'dias')::int into v_pagados from app.planilla_linea l join app.planilla p on p.org_id = l.org_id and p.id = l.planilla_id
+    where l.org_id = p_org and l.trabajador_id = v_t.id and p.clase = 'aguinaldo' and p.estado = 'aprobada' and date_trunc('year', p.mes) = date_trunc('year', v_t.fecha_retiro) and l.obligacion_id is not null;
+    if v_pagados is not null then
+      v_aviso := concat_ws(' ', v_aviso, format('Su aguinaldo de este año ya está en la planilla de aguinaldos, por %s días; trabajó %s.', v_pagados, v_dias));
     elsif v_dias >= v_min_a then
       v_agu := app.finiquito_parte(v_prom, v_dias, 360);
     else
@@ -126,6 +99,8 @@ begin
   if v_menos > v_suma then
     v_error := coalesce(v_error, 'Los descuentos superan los beneficios.');
   end if;
+  v_error := coalesce(v_error, app.planilla_sin_saldo(p_org, coalesce(v_d -> 'descuentos', '[]')));
+  v_aviso := nullif(v_aviso, '');
   return jsonb_build_object('error', v_error, 'aviso', v_aviso, 'persona_id', v_t.persona_id, 'resultado', jsonb_build_object(
     'nombre', v_t.nombre, 'documento', v_t.documento, 'cargo', v_k.cargo, 'haber_basico', v_k.haber_basico, 'ingreso', v_t.fecha_ingreso, 'retiro', v_t.fecha_retiro,
     'motivo', v_d ->> 'motivo', 'forzoso', v_forzoso, 'estado_civil', v_d ->> 'estado_civil', 'edad', v_d -> 'edad', 'domicilio', coalesce(v_d ->> 'domicilio', v_t.direccion), 'forma_pago', v_d ->> 'forma_pago',

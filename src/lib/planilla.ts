@@ -1,6 +1,7 @@
 // Planilla de sueldos: tipos de lo que devuelve la base, textos y hoja de Excel. Los importes los calcula la base; aquí solo se suman para el pie.
 import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
+import { dinero } from "./reportes.ts";
 import { num, texto, type HojaExcel } from "./reportes-excel.ts";
 
 export type Clase = "ingreso" | "descuento";
@@ -18,6 +19,11 @@ export type Linea = {
   trabajador_id: string; resultado: ResultadoLinea; error?: string | null; aviso?: string | null; dias?: number | null; promedio?: number | null; promedio_motivo?: string | null; novedades?: Novedad[]; deudas?: Deuda[];
   obligacion_id?: string | null; deuda?: string | null; por_pagar?: number | null;
 };
+// Las deudas que se pueden elegir en una fila: la que ya estaba puesta sigue en la lista aunque se haya pagado; si se perdiera, el descuento quedaría suelto.
+export const opcionesDeuda = (deudas: Deuda[], puesta: string) => [
+  ...deudas.map((d) => ({ id: d.id, texto: `${d.codigo}: debe Bs ${dinero(d.saldo)}` })),
+  ...(puesta && !deudas.some((d) => d.id === puesta) ? [{ id: puesta, texto: "Deuda sin saldo: quita esta fila" }] : []),
+];
 export type EstadoPlanilla = "borrador" | "aprobada" | "anulada";
 export type ClasePlanilla = "mensual" | "aguinaldo";
 export type Planilla = {
@@ -71,7 +77,7 @@ export type FilaNovedad = { concepto: string; importe: number | null; deuda: str
 export function novedades(filas: FilaNovedad[], falta = "elige el concepto"): { ok: true; lista: Novedad[] } | { ok: false; error: string } {
   const lista: Novedad[] = [];
   for (const [i, f] of filas.entries()) {
-    if (!f.concepto && !f.escrito) continue;
+    if (!f.concepto && !f.escrito && !f.deuda) continue;
     if (!f.concepto) return { ok: false, error: `Fila ${i + 1}: ${falta}.` };
     if (!f.importe) return { ok: false, error: `Fila ${i + 1}: escribe un importe mayor que cero, con hasta 2 decimales.` };
     lista.push({ concepto: f.concepto, importe: f.importe / 100, ...(f.deuda && { obligacion_id: f.deuda }) });

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Campo } from "@/components/campo";
 import { ErrorCampo, FormAccion } from "@/components/form-accion";
-import { mesTexto, type Linea, type Planilla } from "@/lib/planilla";
+import { mesTexto, opcionesDeuda, type Linea, type Planilla } from "@/lib/planilla";
 import { dinero } from "@/lib/reportes";
 import { guardarAguinaldo, guardarLinea } from "../acciones";
 
@@ -17,7 +17,7 @@ export function EditarLinea({ planilla, l, conceptos }: { planilla: string; l: L
       <input type="hidden" name="planilla" value={planilla} />
       <input type="hidden" name="trabajador" value={id} />
       <input type="hidden" name="nombre" value={l.resultado.nombre} />
-      <Campo id={`dias-${id}`} name="dias" etiqueta="Días trabajados" inputMode="numeric" required defaultValue={l.resultado.dias} ayuda="El mes completo son 30, aunque tenga 28 o 31." />
+      <Campo id={`dias-${id}`} name="dias" etiqueta="Días trabajados" inputMode="numeric" defaultValue={l.dias ?? ""} ayuda={`Vacío: los calcula el sistema con las fechas de ingreso y retiro (ahora, ${l.resultado.dias}). El mes completo son 30.`} />
       <Novedades id={id} l={l} conceptos={conceptos} />
     </FormAccion>
   );
@@ -45,7 +45,7 @@ function Novedades({ id, l, conceptos }: { id: string; l: Linea; conceptos: Plan
   const cambiar = (k: number, x: Partial<FilaN>) => setFilas((fs) => fs.map((f) => (f.k === k ? { ...f, ...x } : f)));
   const esDescuento = (codigo: string) => conceptos.find((c) => c.codigo === codigo)?.clase === "descuento";
   const deudas = l.deudas ?? [];
-  if (conceptos.length === 0) return <p className="hint frm-todo">No hay conceptos de importe fijo para agregar ingresos o descuentos.</p>;
+  if (conceptos.length === 0 && filas.length === 0) return <p className="hint frm-todo">No hay conceptos de importe fijo para agregar ingresos o descuentos.</p>;
   return (
     <>
       {filas.map((f, i) => (
@@ -54,6 +54,7 @@ function Novedades({ id, l, conceptos }: { id: string; l: Linea; conceptos: Plan
             <label htmlFor={`con-${id}-${f.k}`}>Ingreso o descuento</label>
             <select id={`con-${id}-${f.k}`} name="concepto" className="input" value={f.concepto} onChange={(e) => cambiar(f.k, { concepto: e.target.value, deuda: "" })}>
               <option value="">Elige</option>
+              {f.concepto && !conceptos.some((c) => c.codigo === f.concepto) && <option value={f.concepto}>{f.concepto} (ya no se usa: quita esta fila)</option>}
               {(["ingreso", "descuento"] as const).map((clase) => (
                 <optgroup key={clase} label={clase === "ingreso" ? "Suma" : "Descuenta"}>
                   {conceptos.filter((c) => c.clase === clase).map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
@@ -66,12 +67,12 @@ function Novedades({ id, l, conceptos }: { id: string; l: Linea; conceptos: Plan
             <input id={`imp-${id}-${f.k}`} name="importe" className="input num" inputMode="decimal" autoComplete="off" value={f.importe} onChange={(e) => cambiar(f.k, { importe: e.target.value })} />
           </div>
           {/* La columna viaja siempre, aunque no se use: el servidor empareja las filas por posición. */}
-          {esDescuento(f.concepto) && deudas.length > 0 ? (
+          {f.deuda || (esDescuento(f.concepto) && deudas.length > 0) ? (
             <div className="field">
               <label htmlFor={`deu-${id}-${f.k}`}>Baja una deuda</label>
               <select id={`deu-${id}-${f.k}`} name="deuda" className="input" value={f.deuda} onChange={(e) => cambiar(f.k, { deuda: e.target.value })}>
                 <option value="">Ninguna</option>
-                {deudas.map((d) => <option key={d.id} value={d.id}>{d.codigo}: debe Bs {dinero(d.saldo)}</option>)}
+                {opcionesDeuda(deudas, l.novedades?.[f.k]?.obligacion_id ?? "").map((d) => <option key={d.id} value={d.id}>{d.texto}</option>)}
               </select>
             </div>
           ) : <input type="hidden" name="deuda" value="" />}

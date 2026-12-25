@@ -96,7 +96,7 @@ async function Pantalla({ params }: { params: Params }) {
             <summary>Anular este finiquito</summary>
             <FormAccion accion={anularFiniquito} boton="Anular finiquito" aviso secundario>
               <input type="hidden" name="id" value={f.id} />
-              <Campo id="motivo-anular" name="motivo_anular" etiqueta="Motivo" required maxLength={200} ayuda={aprobado ? "Hace el asiento contrario y quita lo que quedó por pagar. Si ya hay un pago, primero se anula ese pago en Cuentas." : "Se puede volver a hacer."} />
+              <Campo id="motivo-anular" name="motivo_anular" etiqueta="Motivo" required maxLength={200} ayuda={aprobado ? "Se lee en el libro: no escribas sueldos. Hace el asiento contrario y quita lo que quedó por pagar. Si ya hay un pago, primero se anula ese pago en Cuentas." : "Se puede volver a hacer."} />
             </FormAccion>
           </details>
         )}

@@ -1,5 +1,5 @@
 begin;
-select plan(73);
+select plan(84);
 
 -- PLA-02 y PLA-03 (docs/plan-planillas.md): personas, sueldos y porcentajes inventados. El «hoy» lo mueve cada paso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
@@ -34,16 +34,17 @@ insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, impu
 select p.org_id, p.id, m.codigo, m.nombre, m.nat::app.naturaleza_cuenta, m.clase::app.clase_cuenta, length(m.codigo) > 1, m.aux, 'BOB'
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja Bs', 'deudora', 'activo', false), ('15', 'Anticipos de sueldos', 'deudora', 'activo', true),
-  ('2', 'Pasivo', 'acreedora', 'pasivo', false), ('21', 'Sueldos por pagar', 'acreedora', 'pasivo', true), ('22', 'Retenciones por pagar', 'acreedora', 'pasivo', false),
+  ('2', 'Pasivo', 'acreedora', 'pasivo', false), ('21', 'Sueldos por pagar', 'acreedora', 'pasivo', true), ('22', 'Retenciones por pagar', 'acreedora', 'pasivo', false), ('23', 'Beneficios por pagar', 'acreedora', 'pasivo', true),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false), ('31', 'Apertura', 'acreedora', 'patrimonio', false),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ingresos varios', 'acreedora', 'ingreso', false),
-  ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Sueldos', 'deudora', 'gasto', false), ('52', 'Bonos', 'deudora', 'gasto', false)) m (codigo, nombre, nat, clase, aux)
+  ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Sueldos', 'deudora', 'gasto', false), ('52', 'Bonos', 'deudora', 'gasto', false), ('53', 'Aguinaldos', 'deudora', 'gasto', false), ('54', 'Indemnizaciones', 'deudora', 'gasto', false), ('55', 'Desahucios', 'deudora', 'gasto', false), ('56', 'Vacaciones', 'deudora', 'gasto', false), ('57', 'Otros pagos', 'deudora', 'gasto', false)) m (codigo, nombre, nat, clase, aux)
 order by length(m.codigo), m.codigo;
 insert into app.centro_costo (org_id, codigo, nombre, vigente_desde) values ('aaaaaaaa-0000-0000-0000-000000000001', 'ADMIN', 'Administración', '2027-01-01');
 select public.configurar_serie(s, s, 0) from unnest(array['AH', 'EG', 'MV', 'RC', 'TR', 'CXC', 'CXP']) s;
 select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '11');
 select public.marcar_cuenta_deuda('15', 'cobrar');
 select public.marcar_cuenta_deuda('21', 'pagar');
+select public.marcar_cuenta_deuda('23', 'pagar');
 select public.guardar_concepto('DEUDAS', 'Pago de deuda', 'egreso', 'EG', null, true, true, true, '{CON}');
 select public.fijar_uso_concepto('deuda_salida', 'DEUDAS');
 select public.guardar_regla('DEUDAS', 'salida', null, '2027-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"}]');
@@ -117,6 +118,22 @@ select matches(pg_temp.linea(3, null, '[]'), 'no trabajó ese mes', 'quien no tr
 select is((select jsonb_build_array(f -> 'ganado', f -> 'descuentos', f -> 'liquido') from pg_temp.fila('ene', 'Ana Prueba') f), '[3200.00, 470.00, 2730.00]'::jsonb,
   '3.000 + 200 de bono; 10 % sobre lo ganado (320) y 150 de anticipo: quedan 2.730');
 
+-- Los días escritos a mano mandan, pero si pasan de lo que dan las fechas se avisa; vacíos, siguen a las fechas.
+select is(pg_temp.linea(1, 30, '[{"concepto":"BONO","importe":200},{"concepto":"ANTIC","importe":150,"obligacion_id":"@D"}]'), 'ok', 'días escritos a mano');
+update app.trabajador set fecha_retiro = '2027-01-10' where id = 'd0000000-0000-0000-0000-000000000001';
+create function pg_temp.fila_ene(p text) returns jsonb language sql as $$
+  select x from jsonb_array_elements(public.planilla_ver((select (v ->> 'id')::uuid from r where k = 'ene')) -> 'lineas') x where x -> 'resultado' ->> 'nombre' = p $$;
+select matches(pg_temp.fila_ene('Ana Prueba') ->> 'aviso', 'Se escribieron 30 días y sus fechas de ingreso y retiro dan 10', 'un retiro posterior se avisa');
+select is(pg_temp.linea(1, null, '[{"concepto":"BONO","importe":200},{"concepto":"ANTIC","importe":450,"obligacion_id":"@D"}]'), 'ok', 'días vacíos');
+select is(pg_temp.fila('ene', 'Ana Prueba') ->> 'dias', '10', 'vacíos, bajan solos con el retiro');
+update app.trabajador set fecha_retiro = null where id = 'd0000000-0000-0000-0000-000000000001';
+select matches(pg_temp.fila_ene('Ana Prueba') ->> 'error', 'solo tiene Bs 400.00 por descontar', 'descontar más que la deuda se ve en la fila');
+update app.planilla_concepto set modo = 'porcentaje' where codigo = 'BONO';
+insert into app.parametro_laboral (org_id, codigo, desde, valor) values ('aaaaaaaa-0000-0000-0000-000000000001', 'BONO', '2027-01-01', 1);
+select matches(pg_temp.fila_ene('Ana Prueba') ->> 'error', 'Cambió un concepto', 'un concepto que cambió no se pierde en silencio');
+update app.planilla_concepto set modo = 'fijo' where codigo = 'BONO';
+select is(pg_temp.linea(1, null, '[{"concepto":"BONO","importe":200},{"concepto":"ANTIC","importe":150,"obligacion_id":"@D"}]'), 'ok', 'se corrige');
+
 -- ============================================================ aprobar
 select matches(pg_temp.probar(format('select public.aprobar_planilla(%L, 3855)', (select v ->> 'id' from r where k = 'ene'))), 'Falta elegir la cuenta de: .*Aporte inventado', 'sin cuentas no se aprueba');
 select is(pg_temp.probar($$select public.guardar_planilla_cuenta('liquido', '21', null), public.guardar_planilla_cuenta('haber', '51', 'ADMIN'), public.guardar_planilla_cuenta('c:BONO', '52', 'ADMIN'), public.guardar_planilla_cuenta('c:APORTE', '22', null)$$), 'ok', 'se eligen las cuentas');
@@ -173,7 +190,21 @@ create function pg_temp.agui(p_nombre text) returns jsonb language sql as $$
 select matches(pg_temp.agui('Ana Prueba') ->> 'error', 'AGUINALDO_DIAS', 'el mínimo de días es un parámetro');
 insert into app.parametro_laboral (org_id, codigo, desde, valor) values ('aaaaaaaa-0000-0000-0000-000000000001', 'AGUINALDO_DIAS', '2027-01-01', 90);
 select matches(pg_temp.agui('Ana Prueba') ->> 'error', 'No hay tres meses', 'con dos planillas no hay promedio');
+update app.trabajador_contrato set haber_basico = 9000 where trabajador_id = 'd0000000-0000-0000-0000-000000000001' and desde = '2027-02-01';
+-- Agosto se aprueba con 29 días y noviembre se aprueba y se anula: ninguno entra al promedio.
+insert into r select 'ago', jsonb_build_object('id', public.abrir_planilla('2027-08-01'));
+select public.guardar_planilla_linea((select (v ->> 'id')::uuid from r where k = 'ago'), 'd0000000-0000-0000-0000-000000000001', 29, '[]');
+select pg_temp.mes('2027-08-01'), pg_temp.mes('2027-11-01');
+select public.anular_planilla((select x ->> 'id' from jsonb_array_elements(public.planillas()) x where x ->> 'mes' = '2027-11-01')::uuid, 'mal hecha');
+select matches(pg_temp.agui('Ana Prueba') ->> 'error', 'No hay tres meses', 'un mes de 29 días y uno anulado no cuentan');
+update app.trabajador_contrato set haber_basico = 3600 where trabajador_id = 'd0000000-0000-0000-0000-000000000001' and desde = '2027-02-01';
+select pg_temp.mes('2027-07-01');
+select matches(pg_temp.agui('Ana Prueba') ->> 'aviso', 'no usa noviembre de 2027', 'si falta el último mes, se avisa que el promedio usa otros');
 select pg_temp.mes('2027-11-01');
+select is(pg_temp.agui('Ana Prueba') ->> 'aviso', null, 'con noviembre aprobado ya no hay aviso');
+update app.trabajador set fecha_retiro = '2027-12-31' where id = 'd0000000-0000-0000-0000-000000000003';
+select is(pg_temp.agui('Caro Prueba'), null, 'quien se retira hasta el 31 de diciembre cobra el aguinaldo en su finiquito');
+update app.trabajador set fecha_retiro = '2026-12-31' where id = 'd0000000-0000-0000-0000-000000000003';
 select is(pg_temp.agui('Ana Prueba') -> 'resultado' ->> 'liquido', '3700.00', 'promedio de septiembre a noviembre: (3.600 + 3.900 + 3.600) ÷ 3, año entero');
 select is(pg_temp.agui('Ana Prueba') -> 'resultado' -> 'meses' -> 1 ->> 'otros', '300.00', 'y dice de qué meses salió');
 select is(pg_temp.agui('Beto Prueba') -> 'resultado' ->> 'liquido', '2395.83', 'quien entró en enero cobra por los días trabajados: 2.500 × 345 ÷ 360');
@@ -186,12 +217,12 @@ select is(pg_temp.fijar(2, 180, 2600, 'Planillas de papel'), 'ok', 'y el promedi
 select is(pg_temp.agui('Beto Prueba') -> 'resultado' ->> 'liquido', '1300.00', '2.600 × 180 ÷ 360');
 select matches(pg_temp.probar(format('select public.guardar_planilla_linea(%L, %L, 30, %L)', (select v ->> 'id' from r where k = 'agui'), 'd0000000-0000-0000-0000-000000000001', '[]')), 'no lleva ingresos ni descuentos', 'sin descuentos');
 select matches(pg_temp.probar(format('select public.aprobar_planilla(%L, 5000)', (select v ->> 'id' from r where k = 'agui'))), 'cuenta de: aguinaldos, beneficios por pagar', 'tiene sus propias cuentas');
-select public.guardar_planilla_cuenta('aguinaldo', '52', 'ADMIN'), public.guardar_planilla_cuenta('beneficios', '21', null);
+select public.guardar_planilla_cuenta('aguinaldo', '53', 'ADMIN'), public.guardar_planilla_cuenta('beneficios', '23', null);
 insert into r select 'aguiok', public.aprobar_planilla((select (v ->> 'id')::uuid from r where k = 'agui'), 5000);
 select pg_temp.flush();
 select is((select v ->> 'fecha' from r where k = 'aguiok'), '2027-12-20', 'pagado antes de fin de año, lleva la fecha de hoy');
 select results_eq($$select c.codigo, sum(l.debe), sum(l.haber) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where l.asiento_id = (select (v ->> 'asiento_id')::uuid from r where k = 'aguiok') group by 1 order by 1$$,
-  $$values ('21', 0.00, 5000.00), ('52', 5000.00, 0.00)$$, 'el gasto contra lo que se debe a cada uno');
+  $$values ('23', 0.00, 5000.00), ('53', 5000.00, 0.00)$$, 'en sus propias cuentas, el gasto contra lo que se debe a cada uno');
 
 -- ============================================================ quién
 create function pg_temp.ve(p_rol text) returns text language plpgsql as $$

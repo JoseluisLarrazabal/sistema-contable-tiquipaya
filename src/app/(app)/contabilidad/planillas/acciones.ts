@@ -19,7 +19,7 @@ export const guardarLinea = accion(async (f, rpc) => {
   const importes = lista("importe"), deudas = lista("deuda");
   const n = novedades(lista("concepto").map((concepto, i) => ({ concepto, escrito: importes[i] ?? "", importe: parsearMonto(importes[i] ?? ""), deuda: deudas[i] ?? "" })));
   if (!n.ok) throw new Invalida(n.error, "novedades");
-  await rpc("guardar_planilla_linea", { p_planilla: uuid(f, "planilla"), p_trabajador: uuid(f, "trabajador"), p_dias: entero(f, "dias", "Días trabajados", 0, 30), p_novedades: n.lista });
+  await rpc("guardar_planilla_linea", { p_planilla: uuid(f, "planilla"), p_trabajador: uuid(f, "trabajador"), p_dias: String(f.get("dias") ?? "").trim() ? entero(f, "dias", "Días trabajados", 0, 30) : null, p_novedades: n.lista });
   return { ok: `${texto(f, "nombre", "Nombre", 200) ?? "Trabajador"}: guardado.` };
 });
 

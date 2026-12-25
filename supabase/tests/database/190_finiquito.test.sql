@@ -1,5 +1,5 @@
 begin;
-select plan(42);
+select plan(56);
 
 -- PLA-04, finiquito (docs/plan-planillas.md): personas, sueldos y porcentajes inventados. El «hoy» lo mueve cada paso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
@@ -34,16 +34,17 @@ insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, impu
 select p.org_id, p.id, m.codigo, m.nombre, m.nat::app.naturaleza_cuenta, m.clase::app.clase_cuenta, length(m.codigo) > 1, m.aux, 'BOB'
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja Bs', 'deudora', 'activo', false), ('15', 'Anticipos de sueldos', 'deudora', 'activo', true),
-  ('2', 'Pasivo', 'acreedora', 'pasivo', false), ('21', 'Sueldos por pagar', 'acreedora', 'pasivo', true), ('22', 'Retenciones por pagar', 'acreedora', 'pasivo', false),
+  ('2', 'Pasivo', 'acreedora', 'pasivo', false), ('21', 'Sueldos por pagar', 'acreedora', 'pasivo', true), ('22', 'Retenciones por pagar', 'acreedora', 'pasivo', false), ('23', 'Beneficios por pagar', 'acreedora', 'pasivo', true),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false), ('31', 'Apertura', 'acreedora', 'patrimonio', false),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ingresos varios', 'acreedora', 'ingreso', false),
-  ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Sueldos', 'deudora', 'gasto', false), ('52', 'Bonos', 'deudora', 'gasto', false)) m (codigo, nombre, nat, clase, aux)
+  ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Sueldos', 'deudora', 'gasto', false), ('52', 'Bonos', 'deudora', 'gasto', false), ('53', 'Aguinaldos', 'deudora', 'gasto', false), ('54', 'Indemnizaciones', 'deudora', 'gasto', false), ('55', 'Desahucios', 'deudora', 'gasto', false), ('56', 'Vacaciones', 'deudora', 'gasto', false), ('57', 'Otros pagos', 'deudora', 'gasto', false)) m (codigo, nombre, nat, clase, aux)
 order by length(m.codigo), m.codigo;
 insert into app.centro_costo (org_id, codigo, nombre, vigente_desde) values ('aaaaaaaa-0000-0000-0000-000000000001', 'ADMIN', 'Administración', '2027-01-01');
 select public.configurar_serie(s, s, 0) from unnest(array['AH', 'EG', 'MV', 'RC', 'TR', 'CXC', 'CXP']) s;
 select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '11');
 select public.marcar_cuenta_deuda('15', 'cobrar');
 select public.marcar_cuenta_deuda('21', 'pagar');
+select public.marcar_cuenta_deuda('23', 'pagar');
 select public.guardar_concepto('DEUDAS', 'Pago de deuda', 'egreso', 'EG', null, true, true, true, '{CON}');
 select public.fijar_uso_concepto('deuda_salida', 'DEUDAS');
 select public.guardar_regla('DEUDAS', 'salida', null, '2027-01-01', '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"}]');
@@ -117,17 +118,19 @@ select matches(pg_temp.guardar('{"motivo":"Renuncia","forzoso":false,"sueldo":1}
 insert into r select 'antic', public.crear_obligacion_sin_efectivo('antic', '{"tipo":"cobrar","persona_id":"c0000000-0000-0000-0000-000000000001","cuenta":"15","contrapartida":{"cuenta":"31"},"moneda":"BOB","importe":400,"fecha":"2027-04-20","descripcion":"Anticipo"}');
 insert into r select 'otra', public.crear_obligacion_sin_efectivo('otra', '{"tipo":"cobrar","persona_id":"c0000000-0000-0000-0000-000000000002","cuenta":"15","contrapartida":{"cuenta":"31"},"moneda":"BOB","importe":400,"fecha":"2027-04-20","descripcion":"Anticipo"}');
 select matches(pg_temp.guardar(format('{"motivo":"Retiro","forzoso":true,"descuentos":[{"nombre":"Anticipo","importe":100,"obligacion_id":"%s"}]}', (select v ->> 'obligacion_id' from r where k = 'otra'))), 'de la misma persona', 'no se descuenta la deuda de otro');
+select is(pg_temp.guardar(format('{"motivo":"Retiro","forzoso":true,"descuentos":[{"nombre":"Anticipo","importe":450,"obligacion_id":"%s"}]}', (select v ->> 'obligacion_id' from r where k = 'antic'))), 'ok', 'un descuento mayor que la deuda');
+select matches(pg_temp.ver() ->> 'error', 'solo tiene Bs 400.00 por descontar', 'se ve como error antes de aprobar');
 select is(pg_temp.guardar(format('{"motivo":"Retiro forzoso","forzoso":true,"vacacion_dias":37.5,"otros":[{"nombre":"Devolución","importe":90}],"descuentos":[{"nombre":"Anticipo","importe":400,"obligacion_id":"%s"},{"nombre":"Llaves","importe":50}]}', (select v ->> 'obligacion_id' from r where k = 'antic'))), 'ok', 'otros pagos y descuentos');
 select matches(pg_temp.aprobar(28150, '2027-05-20'), 'cuenta de: aguinaldos, beneficios por pagar, desahucios', 'sin cuentas no se aprueba');
-select public.guardar_planilla_cuenta('beneficios', '21', null), public.guardar_planilla_cuenta('finiquito_descuentos', '22', null);
-select public.guardar_planilla_cuenta(k, '52', 'ADMIN') from unnest(array['aguinaldo', 'indemnizacion', 'desahucio', 'vacacion', 'finiquito_otros']) k;
+select public.guardar_planilla_cuenta('beneficios', '23', null), public.guardar_planilla_cuenta('finiquito_descuentos', '22', null);
+select public.guardar_planilla_cuenta(k, c, 'ADMIN') from (values ('aguinaldo', '53'), ('indemnizacion', '54'), ('desahucio', '55'), ('vacacion', '56'), ('finiquito_otros', '57')) x (k, c);
 select matches(pg_temp.aprobar(28150, '2027-05-19'), 'entre el retiro', 'el asiento no va antes del retiro');
 select matches(pg_temp.aprobar(28150, '2027-05-26'), 'entre el retiro', 'ni después de hoy');
 select matches(pg_temp.aprobar(1, '2027-05-20'), 'El cálculo cambió', 'el total es el que vio quien aprueba');
 select is(pg_temp.aprobar(28150, '2027-05-20'), 'ok', 'se aprueba');
 select pg_temp.flush();
 select results_eq($$select c.codigo, sum(l.debe), sum(l.haber) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where l.asiento_id = (select f.asiento_id from app.finiquito f) group by 1 order by 1$$,
-  $$values ('15', 0.00, 400.00), ('21', 0.00, 28150.00), ('22', 0.00, 50.00), ('52', 28600.00, 0.00)$$, 'gasto 28.600; por pagar 28.150; anticipo 400 y otros 50');
+  $$values ('15', 0.00, 400.00), ('22', 0.00, 50.00), ('23', 0.00, 28150.00), ('53', 1400.00, 0.00), ('54', 11810.00, 0.00), ('55', 10800.00, 0.00), ('56', 4500.00, 0.00), ('57', 90.00, 0.00)$$, 'cada rubro en su cuenta: gasto 28.600; por pagar 28.150; anticipo 400 y otros 50');
 update app.parametro_laboral set valor = 1 where codigo = 'DESAHUCIO_MESES';
 select is(pg_temp.ver() -> 'resultado' ->> 'liquido', '28150.00', 'lo aprobado queda congelado');
 select matches(pg_temp.guardar('{"motivo":"Renuncia","forzoso":false}'), 'ya no se puede cambiar', 'y no se edita');
@@ -140,8 +143,50 @@ select matches(pg_temp.probar(format('select public.anular_finiquito(%L, %L)', (
 select public.anular_recibos(array[(select (v ->> 'operacion_id')::uuid from r where k = 'pago')], 'pago repetido');
 select is(pg_temp.probar(format('select public.anular_finiquito(%L, %L)', (select v ->> 'id' from r where k = 'fin'), 'mal calculado')), 'ok', 'sin pagos, se anula');
 select pg_temp.flush();
-select is((select sum(l.debe - l.haber) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where c.codigo = '52'), 0.00, 'y no queda gasto');
+select is((select sum(l.debe - l.haber) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where c.codigo between '53' and '57'), 0.00, 'y no queda gasto');
 select isnt(public.abrir_finiquito('d0000000-0000-0000-0000-000000000001')::text, (select v ->> 'id' from r where k = 'fin'), 'se puede volver a hacer');
+
+-- ============================================================ mínimos: 90 días no alcanzan para la indemnización, 91 sí
+update app.trabajador set fecha_ingreso = '2027-03-01', fecha_retiro = '2027-05-29' where id = 'd0000000-0000-0000-0000-000000000003';
+insert into r select 'caro', jsonb_build_object('id', public.abrir_finiquito('d0000000-0000-0000-0000-000000000003'));
+create function pg_temp.de(p text) returns jsonb language sql as $$ select public.finiquito_ver((select (v ->> 'id')::uuid from r where k = p)) $$;
+select public.guardar_finiquito((select (v ->> 'id')::uuid from r where k = 'caro'), '{"motivo":"Renuncia","forzoso":false,"promedio":3600,"promedio_motivo":"Contrato"}');
+select is((select jsonb_build_array(x -> 'indemnizacion', x -> 'aguinaldo') from (select pg_temp.de('caro') -> 'resultado') y (x)), '[0, 0]'::jsonb, '90 días de calendario: ni indemnización ni aguinaldo');
+select matches(pg_temp.de('caro') ->> 'aviso', 'Trabajó 90 días: no llega al mínimo para la indemnización', 'y lo dice');
+update app.trabajador set fecha_retiro = '2027-05-30' where id = 'd0000000-0000-0000-0000-000000000003';
+select is((select jsonb_build_array(x -> 'indemnizacion', x -> 'aguinaldo') from (select pg_temp.de('caro') -> 'resultado') y (x)), '[900.00, 900.00]'::jsonb, '91 días, tres meses completos: las dos cosas');
+
+-- ============================================================ aguinaldo en la planilla o en el finiquito, nunca en los dos ni en ninguno
+select pg_temp.dia('2027-12-29');
+select pg_temp.mes('2027-09-01'), pg_temp.mes('2027-10-01'), pg_temp.mes('2027-11-01'), pg_temp.mes('2027-12-01');
+create function pg_temp.aguinaldo() returns uuid language plpgsql as $$
+declare v_id uuid := public.abrir_planilla('2027-12-01', 'aguinaldo');
+begin
+  perform public.aprobar_planilla(v_id, (select sum((x -> 'resultado' ->> 'liquido')::numeric) from jsonb_array_elements(public.planilla_ver(v_id) -> 'lineas') x));
+  return v_id;
+end $$;
+insert into r select 'agui', jsonb_build_object('id', pg_temp.aguinaldo());
+update app.trabajador set fecha_retiro = '2027-12-28' where id = 'd0000000-0000-0000-0000-000000000002';
+insert into r select 'beto', jsonb_build_object('id', public.abrir_finiquito('d0000000-0000-0000-0000-000000000002'));
+select public.guardar_finiquito((select (v ->> 'id')::uuid from r where k = 'beto'), '{"motivo":"Renuncia","forzoso":false}');
+select is(pg_temp.de('beto') -> 'resultado' ->> 'aguinaldo', '0', 'ya cobró el aguinaldo en la planilla: el finiquito no lo repite');
+select matches(pg_temp.de('beto') ->> 'aviso', 'por 345 días; trabajó 343', 'y dice por cuántos días se pagó');
+select matches(pg_temp.de('beto') ->> 'aviso', 'planilla de diciembre de 2027 se aprobaron 30 días y trabajó 28', 'también avisa los días de sueldo pagados de más');
+create function pg_temp.aprobar_beto() returns text language sql as $$
+  select pg_temp.probar(format('select public.aprobar_finiquito(%L, %L, %L)', (select v ->> 'id' from r where k = 'beto'), pg_temp.de('beto') -> 'resultado' ->> 'liquido', '2027-12-28')) $$;
+select is(pg_temp.aprobar_beto(), 'ok', 'se aprueba el finiquito');
+select matches(pg_temp.probar(format('select public.anular_planilla(%L, %L)', (select v ->> 'id' from r where k = 'agui'), 'mal')), 'anula primero ese finiquito', 'el aguinaldo del que depende un finiquito no se anula');
+select public.anular_finiquito((select (v ->> 'id')::uuid from r where k = 'beto'), 'se rehace');
+select is(pg_temp.probar(format('select public.anular_planilla(%L, %L)', (select v ->> 'id' from r where k = 'agui'), 'mal')), 'ok', 'sin finiquito, sí');
+update r set v = jsonb_build_object('id', public.abrir_finiquito('d0000000-0000-0000-0000-000000000002')) where k = 'beto';
+select public.guardar_finiquito((select (v ->> 'id')::uuid from r where k = 'beto'), '{"motivo":"Renuncia","forzoso":false}');
+select is(pg_temp.de('beto') -> 'resultado' ->> 'aguinaldo', '2381.95', 'sin planilla de aguinaldo va en el finiquito: 11 meses y 13 días');
+select is(pg_temp.aprobar_beto(), 'ok', 'se aprueba con su aguinaldo');
+update app.trabajador set fecha_retiro = '2028-01-05' where id = 'd0000000-0000-0000-0000-000000000002';
+update r set v = jsonb_build_object('id', public.abrir_planilla('2027-12-01', 'aguinaldo')) where k = 'agui';
+select is((select jsonb_build_array(x -> 'resultado' -> 'liquido', x -> 'aviso') from jsonb_array_elements(public.planilla_ver((select (v ->> 'id')::uuid from r where k = 'agui')) -> 'lineas') x),
+  '[0, "Su aguinaldo de este año ya está en su finiquito."]'::jsonb, 'aunque cambie la fecha de retiro, no se paga otra vez');
+select pg_temp.flush();
 
 -- ============================================================ quién
 create function pg_temp.ve(p_rol text) returns text language plpgsql as $$

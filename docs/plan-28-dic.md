@@ -76,7 +76,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | Historia | Qué |
 |---|---|
 | ACT-02, ACT-03 | **Hechas** (24-dic). Depreciación por línea recta que el sistema calcula y Contabilidad registra, venta y baja con su asiento, historial y reporte comparado con los libros: [`plan-activos.md`](plan-activos.md). Migración `20270206300000`, prueba 185 |
-| PLA-01 a PLA-04 | Planillas, aguinaldo y finiquito |
+| PLA-01 a PLA-04 | PLA-02, PLA-03 y PLA-04 construidas y revisadas en la rama `feat/finiquito` (24-dic): [`plan-planillas.md`](plan-planillas.md). Se unen cuando esté PLA-01 (Anett, 26-dic). Migraciones `20270206700000` y `20270206800000`, pruebas 189 y 190 |
 | EXT-01 a EXT-04 | Tipo de cambio y UFV del BCB |
 | SEG-02 | **Hecha** (24-dic): descargas de Excel en la bitácora, historial que nadie borra desde el sistema y quién tiene acceso de dueño a la base ([`respaldo.md`](respaldo.md)). Migración `20270206650000`, prueba 191 |
 | COM-02 | **Hecha** (24-dic): del número de un recibo a su asiento y su operación, con los anulados visibles. Sin archivos adjuntos. Migración `20270206660000`, prueba 156 |
