@@ -80,7 +80,9 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | EXT-01 a EXT-04 | Tipo de cambio y UFV del BCB |
 | SEG-02 | **Hecha** (24-dic): descargas de Excel en la bitácora, historial que nadie borra desde el sistema y quién tiene acceso de dueño a la base ([`respaldo.md`](respaldo.md)). Migración `20270206650000`, prueba 191 |
 | COM-02 | **Hecha** (24-dic): del número de un recibo a su asiento y su operación, con los anulados visibles. Sin archivos adjuntos. Migración `20270206660000`, prueba 156 |
-| EF-06, DASH-01, BEN-01, SEG-01, SEG-04 | Indicadores, tablero, beneficios y archivo |
+| DASH-01 | **Hecha** (25-dic): «Resumen», con los saldos y lo que hay que atender. Sin migración |
+| SEG-04 | **Cumplida sin código:** ninguna gestión se retira de la base ([`respaldo.md`](respaldo.md#gestiones-anteriores)) |
+| EF-06, SEG-01, BEN-01 | Indicadores y usuarios (Anett). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
 | QA-02, QA-04, IMP-02 | Simulaciones completas, manual y acta |
 
 **Cierre de la gestión:** DOC-01 mantiene el informe contable y la guía al día con cada cambio unido.

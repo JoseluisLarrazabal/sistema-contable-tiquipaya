@@ -23,6 +23,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Cobrar", icono: "banknote", roles: [...VENTANILLA, "VEN"], grupo: 0, ruta: "/cobrar" },
   { etiqueta: "Otros ingresos", icono: "trending-up", roles: [...VENTANILLA, "VEN", "FIS"], grupo: 0, ruta: "/ingresos" },
   { etiqueta: "Vender material", icono: "package", roles: VENTANILLA, grupo: 0, ruta: "/vender" },
+  { etiqueta: "Resumen", icono: "layout-dashboard", roles: ESCRIBE, grupo: 1, ruta: "/resumen" },
   { etiqueta: "Egresos", icono: "trending-down", roles: LECTURA, grupo: 1, ruta: "/egresos" },
   { etiqueta: "Cajas y arqueo", icono: "wallet", roles: LECTURA, grupo: 1, ruta: "/caja" },
   { etiqueta: "Recibos", icono: "receipt-text", roles: LECTURA, grupo: 1, ruta: "/recibos" },
