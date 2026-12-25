@@ -204,12 +204,12 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 ### Precio editable en Cobrar (CTO, 25-dic): cómo quedó
 
 - **Qué hace:** Cobrar sigue proponiendo la tarifa, y quien cobra puede escribir otro precio en la misma pantalla, para hoja de ruta, radiomóvil, camioneta, volqueta y nivelación. Vale solo para ese cobro y para todas las semanas marcadas, también las atrasadas; el ahorro va aparte. La tarifa no cambia.
-- **Quién:** Administración, Contabilidad y la auxiliar. El delegado no.
+- **Quién:** Administración, Contabilidad y la auxiliar (CTO, 25-dic: autorizado sabiendo que la auxiliar puede cobrar menos sin dar motivo). El delegado no.
 - **Rastro:** la línea guarda la tarifa que regía (`operacion_linea.precio_tarifa`) y la glosa del asiento dice los dos precios. No pide motivo. El recibo y los reportes muestran lo cobrado, sin marca.
 - **Reparto por fondo:** en proporción al de la tarifa, al centavo; la suma es siempre lo cobrado (a Bs 100: 63,33 / 20,00 / 3,33 / 6,67 / 6,67).
 - **Límites:** de Bs 0,10 a 999.999,99, con hasta dos decimales. Una gestión ya registrada como deuda se cobra completa.
 - **Talonario:** Contabilidad puede registrar un recibo de contingencia con otro precio, aunque lo haya cobrado el delegado: el dinero ya entró.
-- **Al publicar:** la migración `20270206900000` va antes que el código. Prueba 196.
+- **En producción desde el 25-dic** (PR #127, migración `20270206900000`, prueba 196).
 
 ## Lo que no depende del desarrollo
 

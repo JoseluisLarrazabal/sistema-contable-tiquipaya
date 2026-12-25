@@ -261,6 +261,8 @@ Si la diferencia es en contra, va al Debe de `6310201` Diferencia de cambio perd
 
 **Ajuste por tipo de cambio.** Al terminar un mes o el año, el sistema compara lo que los dólares valen en los libros con lo que valen a la tasa de ese día. Contabilidad revisa las diferencias y registra el asiento. La ganancia va a `4210202` y la pérdida a `6310202`, por separado. Los dólares no cambian; cambia su valor en bolivianos.
 
+**Otro precio en un cobro.** «Cobrar» propone el precio normal y quien cobra puede escribir otro solo para ese cobro. El ingreso va por lo cobrado, el reparto entre fondos se ajusta en proporción y la glosa anota los dos precios. El delegado no puede cambiarlo.
+
 **Cobros en dólares.** «Otros ingresos» puede cobrar en dólares los conceptos sin precio fijo. El dinero entra a la caja en dólares, el ingreso va en bolivianos a la tasa del día y el recibo dice USD.
 
 ### Saldos de apertura
