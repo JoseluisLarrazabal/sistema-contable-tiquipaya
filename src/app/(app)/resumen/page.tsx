@@ -67,7 +67,7 @@ async function Resumen() {
   ]);
   const pendientes = porAtender({
     cierre, deudas: deudas?.filas ?? null, materiales, plazos, configuracion,
-    sinAsiento: estados && { cantidad: estados.avisos.pendientes.cantidad, desde: estados.desde, hasta: estados.corte },
+    sinAsiento: estados && { cantidad: estados.avisos.pendientes.cantidad, hasta: estados.corte },
   });
 
   return (

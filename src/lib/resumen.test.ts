@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { porAtender, type Datos } from "./resumen.ts";
 
 const nada: Datos = {
-  cierre: { hoy: "2027-03-10", precierre: null, sin_cerrar_desde: "2027-03-10", diferencias: [] }, sinAsiento: { cantidad: 0, desde: "2027-01-01", hasta: "2027-03-10" },
+  cierre: { hoy: "2027-03-10", precierre: null, sin_cerrar_desde: null, ultimo_cierre: { fecha: "2027-03-09", hora: "", usuario: null, pases: [] }, cajas: [{ saldo: 90 }], diferencias: [] }, sinAsiento: { cantidad: 0, hasta: "2027-03-10" },
   deudas: [{ tipo: "cobrar", moneda: "BOB", saldo: 90, estado: "pendiente" }], materiales: [{ nombre: "Letrero", activo: true, cantidad: 5, minimo: 5 }],
   plazos: { ahorro: null, canaston: null }, configuracion: [{ titulo: "Cajas", ok: true, aviso: false }],
 };
@@ -16,10 +16,10 @@ test("una lectura que falló no inventa avisos ni rompe los demás", () => {
 
 test("el día sin cerrar y la diferencia de arqueo van primero", () => {
   const dif = { conteo_id: "c", caja_id: "k", caja_nombre: "Caja 1", moneda: "BOB" as const, diferencia: "-20.00", fecha: "2027-03-08", dia: null, ajustable: true, razon: null, ajuste: null };
-  const r = porAtender({ ...nada, cierre: { hoy: "2027-03-10", precierre: null, sin_cerrar_desde: "2027-03-08", diferencias: [dif] }, sinAsiento: { cantidad: 1, desde: "2027-01-01", hasta: "2027-03-10" } });
+  const r = porAtender({ ...nada, cierre: { ...nada.cierre!, sin_cerrar_desde: "2027-03-08", diferencias: [dif] }, sinAsiento: { cantidad: 1, hasta: "2027-03-10" } });
   assert.deepEqual(r.map((x) => x.texto), ["El 08/03/2027 está sin cerrar", "Caja 1: diferencia de arqueo sin regularizar", "1 operación sin asiento"]);
   assert.equal(r[1].detalle, "Faltan Bs 20,00, arqueo del 08/03/2027.");
-  assert.equal(r[2].ruta, "/contabilidad?desde=2027-01-01&hasta=2027-03-10");
+  assert.equal(r[2].ruta, "/contabilidad?desde=2026-03-10&hasta=2027-03-10");
 });
 
 test("las deudas vencidas se cuentan por tipo y no suman monedas distintas", () => {
@@ -37,4 +37,10 @@ test("solo los materiales activos bajo su mínimo", () => {
 test("cada plazo lleva a su pantalla", () => {
   const r = porAtender({ ...nada, plazos: { ahorro: { limite: "2027-12-15", cerrado: false, dias: 3, reabre: "2028-01-03" }, canaston: { gestion: 2027, limite: "2027-12-26", dias: 14 } } });
   assert.deepEqual(r.map((x) => x.ruta), ["/ahorros", "/kardex?t=canaston&g=2027"]);
+});
+
+test("antes del primer cierre avisa si hay dinero en las cajas", () => {
+  const cierre = { ...nada.cierre!, ultimo_cierre: null };
+  assert.deepEqual(porAtender({ ...nada, cierre }).map((x) => x.texto), ["Todavía no se hizo ningún cierre del día"]);
+  assert.deepEqual(porAtender({ ...nada, cierre: { ...cierre, cajas: [{ saldo: "0.00" }] } }), []);
 });
