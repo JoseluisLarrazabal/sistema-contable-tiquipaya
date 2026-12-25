@@ -705,7 +705,7 @@ select pg_temp.con();
 select public.guardar_vehiculo(pg_temp.v('per48'), null, null, 'hoja_ruta');
 select lives_ok($$select public.guardar_hojas_previas(pg_temp.v('per48'), 2027, 0, true, 'fixture: se perdona')$$, 'exenta sin anular los recibos');
 
--- ============================================================ huecos: no se saltan
+-- ============================================================ huecos anteriores al sistema: no se piden
 -- El sistema arrancó en 2027: de antes solo se sabe lo que se cargue.
 update app.org set created_at = '2027-01-01' where id = pg_temp.org();
 select pg_temp.veh('hue', 'hoja_ruta', '9004HUE');
@@ -715,11 +715,11 @@ select pg_temp.prev('hue', 2023, 52), pg_temp.prev('hue', 2025, 40), pg_temp.pre
 select pg_temp.prev('vhue', 2023, 52), pg_temp.prev('vhue', 2025, 0), pg_temp.prev('vhue', 2026, 52);
 select pg_temp.con();
 select is((select string_agg(d.gestion || ':' || d.estado, ' ' order by d.gestion) from app.hojas_debidas(pg_temp.org(), pg_temp.v('hue'), 2027) d),
-  '2024:sin_datos 2025:falta', 'el hueco de 2024 se informa; antes de la primera con datos, nada');
+  '2025:falta', 'solo se debe la gestión cargada con faltante; el hueco de 2024 no se pide');
 select pg_temp.aux();
-select is((select concat_ws(' ', n ->> 'gestion', n ->> 'estado') from (select public.cobro_vehiculo(pg_temp.v('hue')) -> 'nivelacion' as n) x), '2024 sin_datos', 'la pantalla pide el hueco primero');
-select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(53), pg_temp.v('hue'), 2025, 640)$$), '^P0001: falta cargar cuántas hojas compró .* en 2024', 'no se nivela saltando el hueco');
-select matches(pg_temp.err($$select public.cobrar_frecuencia_anual(pg_temp.k(54), pg_temp.v('vhue'), 2025, 600)$$), '^P0001: falta cargar .* la gestión 2024', 'la volqueta tampoco');
+select is((select concat_ws(' ', n ->> 'gestion', n ->> 'estado') from (select public.cobro_vehiculo(pg_temp.v('hue')) -> 'nivelacion' as n) x), '2025 falta', 'la pantalla cobra lo cargado');
+select lives_ok($$select public.nivelar_hojas(pg_temp.k(53), pg_temp.v('hue'), 2025, 640)$$, 'se nivela sin pedir el hueco');
+select lives_ok($$select public.cobrar_frecuencia_anual(pg_temp.k(54), pg_temp.v('vhue'), 2025, 600)$$, 'la volqueta igual');
 
 -- ============================================================ anular atrás con una frecuencia anual posterior
 select pg_temp.con();

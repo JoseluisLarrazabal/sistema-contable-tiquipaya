@@ -34,7 +34,7 @@ Contraseña de todos: `Demo-smtt-2026`.
 |---|---|---|---|
 | DEMO-V1 | 4821 KTR | Hoja de ruta | Al día, con dos semanas ya cobradas |
 | DEMO-V2 | 2290 BPD | Hoja de ruta | **Debe cuatro gestiones** (40 hojas en cada una); cada una se nivela a su precio |
-| DEMO-V3 | 3377 HNM | Hoja de ruta | Sin hojas previas cargadas: no se le puede vender |
+| DEMO-V3 | 3377 HNM | Hoja de ruta | Sin hojas previas cargadas: compra igual, lo anterior al sistema no se pide |
 | DEMO-V4 | 1904 XCV | Hoja de ruta | Mismo titular que DEMO-V3 |
 | DEMO-V5 | 5562 LKD | Hoja de ruta | Cambió de placa (antes 1180 ABC) |
 | DEMO-V6 | 4096 TSR | Hoja de ruta | Dado de baja |
