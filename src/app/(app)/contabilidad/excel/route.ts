@@ -5,7 +5,7 @@ import { entregarExcel, respuestaTexto } from "@/lib/descarga";
 import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
-import { leerEntrada, MAX_ASIENTOS_EXCEL, mensajeLibro } from "@/lib/libros";
+import { leerEntrada, MAX_ASIENTOS_EXCEL, mensajeLibro, nombreVehiculo } from "@/lib/libros";
 import { hojaDatosDiario, hojaDiario, hojaMayor, hojaSubcuentas, hojaSumas } from "@/lib/libros-excel";
 import { hoyIso } from "@/lib/fechas";
 import { leerDiarioEntero, leerLibro } from "../datos";
@@ -41,5 +41,6 @@ export async function GET(request: NextRequest) {
   const archivo = await writeExcelFile(hojas.map((h) => ({ sheet: h.nombre, data: h.filas, columns: h.anchos.map((width) => ({ width })), orientation: "landscape" as const, stickyRowsCount: h.fijas }))).toStream();
   const cuenta = lectura.libro === "mayor" || lectura.libro === "subcuentas" ? `_${lectura.datos.cuenta.codigo}` : "";
   const nombre = `${e.libro}${cuenta}_${desde}${desde === hasta ? "" : `_${hasta}`}.xlsx`;
-  return entregarExcel(supabase, Readable.toWeb(archivo as Readable) as ReadableStream, nombre);
+  return entregarExcel(await crearCliente(), Readable.toWeb(archivo as Readable) as ReadableStream, nombre,
+    lectura.libro === "mayor" ? [lectura.datos.persona?.nombre, lectura.datos.vehiculo && nombreVehiculo(lectura.datos.vehiculo)].filter(Boolean).join(" · ") : undefined);
 }

@@ -41,5 +41,5 @@ export async function GET(request: NextRequest) {
     ? hojaEstadoCuenta(lista, fichas, ctx.orgNombre, lista.filas[0].persona, q.tipo, hoy, q.estado)
     : hojaCuentas(lista, ctx.orgNombre, q.tipo, hoy, q.estado);
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();
-  return entregarExcel(supabase, buffer, `${q.persona ? "estado-de-cuenta" : "cuentas"}-${q.tipo}_${hoy}.xlsx`, q.persona ? lista.filas[0].persona : undefined);
+  return entregarExcel(await crearCliente(), buffer, `${q.persona ? "estado-de-cuenta" : "cuentas"}-${q.tipo}_${hoy}.xlsx`, q.persona ? lista.filas[0].persona : undefined);
 }

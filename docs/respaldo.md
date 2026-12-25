@@ -17,15 +17,16 @@ El libro y la bitácora no se cambian desde el sistema con ningún rol. Quien en
 | Puerta | Quién la tiene | Qué permite |
 |---|---|---|
 | Panel de Supabase del proyecto | Los miembros de la organización en Supabase. **La lista la ve el CTO, no está revisada aquí** | Todo |
-| Contraseña de la base | Archivo `.env.produccion` del CTO y el secreto del repo de respaldos | Todo |
-| Llave de servicio | Variable del servidor en Vercel. La ve quien administre el proyecto en Vercel | Crear usuarios y cambiar claves, y con eso entrar como otra persona. No toca las tablas del sistema: `service_role` no tiene permisos sobre `app` |
-| Acceso de Claude | Servidor `supabase-smtt` | Solo leer |
+| Contraseña de la base | `.env.produccion`, en la computadora del CTO. La usa quien trabaje en esa cuenta, incluido Claude cuando aplica migraciones con permiso del CTO | Todo |
+| Repositorio de respaldos en GitHub | La misma contraseña, como secreto. La alcanza quien pueda cambiar sus workflows | Todo |
+| Llave de servicio | Variable del servidor en Vercel (la ve quien administre el proyecto) y `.env.produccion` | Crear usuarios y cambiar claves, y con eso entrar como otra persona. No toca las tablas del sistema: `service_role` no tiene permisos sobre `app` |
+| Consultas de Claude | Servidor `supabase-smtt` | Solo leer |
 
 No hay otros usuarios de base creados por el equipo: los demás son los de Supabase.
 
-**Cómo se detecta un cambio hecho por fuera:** cada respaldo diario lleva la bitácora y el libro completos, cifrados y en dos lugares. Se restaura el de la fecha en duda y se compara. Por eso no se agregó una cadena de sellos dentro de la base: quien puede quitar la protección también puede volver a calcular los sellos, y la copia externa no la puede tocar desde ahí.
+**Cómo se detecta un cambio hecho por fuera:** cada respaldo diario lleva la bitácora y el libro completos, cifrados y en dos lugares. Se restaura el de la fecha en duda y se compara. Límites: lo que se crea y se altera entre dos respaldos no queda en ninguna copia, y pasados unos 90 días solo queda la primera copia de cada mes. No se agregó una cadena de sellos dentro de la base: quien puede quitar la protección también puede volver a calcular los sellos.
 
-**Regla:** dar acceso al panel de Supabase o a Vercel equivale a dar la llave del libro. Solo el CTO, con constancia en `docs/handoff.md`.
+**Regla:** dar acceso al panel de Supabase, a Vercel, al repositorio de respaldos o a la computadora del CTO equivale a dar la llave del libro. Solo lo da el CTO, con constancia en `docs/handoff.md`.
 
 ## Adónde va
 Todo se cifra con `age` en la máquina temporal de GitHub Actions, antes de subirse. Lo que se guarda nunca queda en claro.

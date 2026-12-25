@@ -35,5 +35,5 @@ export async function GET(request: NextRequest) {
   const hoja = lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" ? hojaIngresos(lectura.clave, lectura.datos, caja?.nombre) : hojaCaja(lectura.clave, lectura.datos);
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();
   const nombre = `${clave}_${p.desde}${p.desde === p.hasta ? "" : `_${p.hasta}`}.xlsx`;
-  return entregarExcel(supabase, buffer, nombre);
+  return entregarExcel(await crearCliente(), buffer, nombre);
 }

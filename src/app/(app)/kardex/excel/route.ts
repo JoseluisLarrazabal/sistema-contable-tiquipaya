@@ -43,5 +43,5 @@ export async function GET(request: NextRequest) {
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), orientation: "landscape" as const }).toBuffer();
   const sufijo = lectura.vista === "vehiculo" ? `_${lectura.datos.vehiculo.codigo}` : "";
   const nombre = `kardex-${e.vista}${sufijo}_${lectura.datos.gestion}.xlsx`.replace(/[^A-Za-z0-9._-]/g, "-");
-  return entregarExcel(supabase, buffer, nombre, lectura.vista === "vehiculo" ? lectura.datos.vehiculo.titular ?? undefined : undefined);
+  return entregarExcel(await crearCliente(), buffer, nombre, lectura.vista === "vehiculo" ? lectura.datos.vehiculo.titular ?? undefined : undefined);
 }

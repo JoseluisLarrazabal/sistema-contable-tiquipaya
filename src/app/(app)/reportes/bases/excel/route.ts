@@ -31,5 +31,5 @@ export async function GET(request: NextRequest) {
   }
   const hojas = [hojaResumenBases(r.datos, ctx.orgNombre), hojaDetalleBases(r.datos, ctx.orgNombre)];
   const buffer = await writeExcelFile(hojas.map((h) => ({ sheet: h.nombre, data: h.filas, columns: h.anchos.map((width) => ({ width })), orientation: h.horizontal ? "landscape" as const : undefined }))).toBuffer();
-  return entregarExcel(supabase, buffer, `informe-bases_${p.desde}_${p.hasta}.xlsx`);
+  return entregarExcel(await crearCliente(), buffer, `informe-bases_${p.desde}_${p.hasta}.xlsx`);
 }
