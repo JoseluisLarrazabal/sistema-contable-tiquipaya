@@ -1,6 +1,6 @@
 # Lógica contable del sistema SMTT
 
-Para la contadora y la dirección del sindicato · 23 de diciembre de 2026, corregido el 24 con las observaciones de la dirección y las respuestas de la contadora
+Para la contadora y la dirección del sindicato · 23 de diciembre de 2026, corregido el 24 con las observaciones de la dirección y las respuestas de la contadora · estado de lo construido al 25
 
 Copia del documento compartido: <https://claude.ai/artifact/PGooi9nkRCMJPaYMLAiGMA>. Si difieren, vale el documento compartido.
 
@@ -259,6 +259,10 @@ Al cobrar en bolivianos una deuda en dólares, la deuda baja por su valor en lib
 
 Si la diferencia es en contra, va al Debe de `6310201` Diferencia de cambio perdida.
 
+**Ajuste por tipo de cambio.** Al terminar un mes o el año, el sistema compara lo que los dólares valen en los libros con lo que valen a la tasa de ese día. Contabilidad revisa las diferencias y registra el asiento. La ganancia va a `4210202` y la pérdida a `6310202`, por separado. Los dólares no cambian; cambia su valor en bolivianos.
+
+**Cobros en dólares.** «Otros ingresos» puede cobrar en dólares los conceptos sin precio fijo. El dinero entra a la caja en dólares, el ingreso va en bolivianos a la tasa del día y el recibo dice USD.
+
 ### Saldos de apertura
 
 La contadora sube una planilla con los saldos conciliados. El sistema la revisa entera y la registra contra una cuenta patrimonial puente, `3110101`.
@@ -404,9 +408,9 @@ Cada mes pasa de **abierto** a **en revisión** y a **cerrado**. En revisión y 
 
 ### Cierre de la gestión
 
-El orden previsto es: balance de comprobación, asientos de ajuste, balance ajustado, estados financieros, asiento de cierre y asiento de apertura. Los tres primeros se pueden hacer hoy con asientos manuales y Sumas y Saldos. El asiento de cierre automático, que lleva ingresos y gastos a `3310101` Excedente o déficit de gestión, **todavía no está construido**.
+El orden es: balance de comprobación, asientos de ajuste, balance ajustado, revisión y aprobación de QUIVO, estados financieros emitidos y asiento de cierre. La contadora registra los ajustes y envía la gestión a revisión. Solo se aprueba si el balance, el flujo de efectivo y el patrimonio cuadran. El asiento de cierre lleva ingresos y gastos a `3310101` Excedente o déficit de gestión y de ahí al resultado acumulado. Los demás saldos siguen en la gestión nueva sin otro asiento.
 
-Mientras no exista ese cierre, el balance muestra el resultado del año en un renglón propio del patrimonio, para que la igualdad se cumpla.
+Hasta que se registra el cierre, el balance muestra el resultado del año en un renglón propio del patrimonio, para que la igualdad se cumpla.
 
 ## Anulaciones y correcciones
 
@@ -484,17 +488,18 @@ El registro diario, los libros y el cierre del día y del mes están publicados.
 | Plan de cuentas, precios y cajas reales | Se cargan el 26 o 27 de diciembre, con el visto bueno de la contadora |
 | Deuda contable de hojas no pagadas al cierre del año (`1120103`) | Funciona; antes hay que cargar el plan de cuentas |
 | Cobros con talonario durante un corte | Funciona |
-| Registro de activos fijos, con venta y baja | Funciona; antes hay que elegir las cuentas de cada categoría |
+| Registro de activos fijos | Funciona |
 | Devolución del ahorro | Funciona |
-| Asiento de cierre y traslado del resultado | Funciona; antes hay que elegir las cuentas del cierre |
-| Estados financieros definitivos, revisados y emitidos por QUIVO | Funciona |
+| Asiento de cierre y traslado del resultado | Construido; se activa con la próxima actualización |
+| Estados financieros definitivos, revisados y emitidos por QUIVO | Construido; se activa con la próxima actualización |
 | Código propio para la subcuenta de cada socio y vehículo | Funciona |
-| Ajuste de fin de año por tipo de cambio | Falta |
-| Depreciación calculada por el sistema | Funciona; Contabilidad la revisa y la registra |
-| Planillas y sus asientos | Falta; el pago se registra como egreso |
+| Ajuste por tipo de cambio e ingresos en dólares | Construido; se activa con la próxima actualización |
+| Depreciación calculada por el sistema, venta y baja de activos | Construido; se activa con la próxima actualización |
+| Planillas, aguinaldo y finiquito, con sus asientos | En construcción: falta el registro de trabajadores. Hoy el pago se registra como egreso |
 | Distribución por fondo y traspasos entre fondos | Funciona; antes hay que elegir las cuentas del traspaso |
 | Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo | Funciona |
-| Carga del extracto del banco y conciliación con los libros | Funciona; no hace asientos |
+| Carga del extracto del banco | Funciona |
+| Conciliación con el extracto del banco | Construido; se activa con la próxima actualización. No hace asientos |
 
 ### Cambios que pidió la contadora el 23 de diciembre
 
