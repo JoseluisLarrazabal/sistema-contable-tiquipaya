@@ -36,6 +36,9 @@ export type ReciboImpreso = {
   fondo_nombre?: string | null;
   retenido?: number | null; // al devolver una garantía: importe = total + retenido
   retenido_por?: string | null;
+  // Para las firmas, en egresos y recibos de ingreso: nombre cargado de quien lo registró y C.I. del interesado, si se conocen.
+  responsable?: string | null;
+  documento?: string | null;
   // Solo en recibos de frecuencia y de semanas atrasadas o nivelación de hoja de ruta ("nivelacion"): van en el RECIBO-COBRO.
   // semanas vacía: nivelación o frecuencia anual de `gestion`.
   // "frecuencia_volqueta": recibos de cuando las volquetas pagaban por semana; se siguen reimprimiendo.

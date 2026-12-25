@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, puedeQuedar, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, puedeQuedar, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -59,7 +59,7 @@ test("«Regularizado» no se dice mientras la caja siga en la lista de diferenci
 });
 
 test("la fecha del pase se anuncia solo si el cierre fue antes de hoy", () => {
-  const cierre = (fecha: string, pase: string) => ({ fecha, hora: "", usuario: null,
+  const cierre = (fecha: string, pase: string) => ({ fecha, hora: "", usuario: null, arqueos: [], sin_arqueo: [],
     pases: [{ caja: "Caja", banco: "Banco", moneda: "BOB" as const, importe: "1.00", recibo: "TR 000001", fecha: pase, anulado: false, id: "p1", antes: null, motivo: null, sugerida: null }] });
   // Cerrado hoy: el pase es de mañana y no se anuncia.
   assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: cierre("2026-12-22", "2026-12-23") }), /hoy ya está cerrado/);
@@ -77,4 +77,18 @@ test("una caja que no frena el cierre y quedó sin contar con dinero lo dice; co
   assert.equal(avisoSinContar(caja({ ...ahorro, sirve: true })), null); // hay un conteo válido
   assert.equal(avisoSinContar(caja({ ...ahorro, saldo: "0.00" })), null);
   assert.equal(avisoSinContar(caja({ ...ahorro, requerida: true })), null); // esa sí frena: «Falta contar»
+});
+
+test("los arqueos del día: salen los cerrados y se dice cuál falta", () => {
+  const cajas = [
+    caja({ nombre: "Principal", conteo_id: "c1", requerida: true, sirve: true, cerrado: true }),
+    caja({ nombre: "Auxiliar", conteo_id: "c2", requerida: true, sirve: true, cerrado: false }),
+    caja({ nombre: "Delegado", conteo_id: null, requerida: true, sirve: false, cerrado: false }),
+    caja({ nombre: "Ahorro", conteo_id: null, requerida: false, sirve: false, cerrado: false, saldo: 30 }),
+    caja({ nombre: "Vacía", conteo_id: null, requerida: false, sirve: false, cerrado: false, saldo: 0 }),
+  ];
+  assert.deepEqual(arqueosDelDia(cajas), {
+    arqueos: ["c1"],
+    faltan: ["Auxiliar (falta cerrar el arqueo)", "Delegado (falta contar)", "Ahorro (falta contar)"],
+  });
 });

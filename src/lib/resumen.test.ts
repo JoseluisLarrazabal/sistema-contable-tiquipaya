@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { porAtender, type Datos } from "./resumen.ts";
 
 const nada: Datos = {
-  cierre: { hoy: "2027-03-10", precierre: null, sin_cerrar_desde: null, ultimo_cierre: { fecha: "2027-03-09", hora: "", usuario: null, pases: [] }, cajas: [{ saldo: 90 }], diferencias: [] }, sinAsiento: { cantidad: 0, hasta: "2027-03-10" },
+  cierre: { hoy: "2027-03-10", precierre: null, sin_cerrar_desde: null, ultimo_cierre: { fecha: "2027-03-09", hora: "", usuario: null, arqueos: [], sin_arqueo: [], pases: [] }, cajas: [{ saldo: 90 }], diferencias: [] }, sinAsiento: { cantidad: 0, hasta: "2027-03-10" },
   deudas: [{ tipo: "cobrar", moneda: "BOB", saldo: 90, estado: "pendiente" }], materiales: [{ nombre: "Letrero", activo: true, cantidad: 5, minimo: 5 }],
   plazos: { ahorro: null, canaston: null }, configuracion: [{ titulo: "Cajas", ok: true, aviso: false }],
 };

@@ -2,7 +2,8 @@ import { Fragment } from "react";
 import { escribe, type Rol } from "@/lib/menu";
 import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
-import { fijarDestinosCierre, guardarAhorroDolares, guardarCuentasArqueo, guardarCuentasCambio, guardarTraspasos } from "../acciones";
+import { Campo } from "@/components/campo";
+import { fijarDestinosCierre, guardarAhorroDolares, guardarCuentasArqueo, guardarCuentasCambio, guardarDelegadoSupervisor, guardarTraspasos } from "../acciones";
 import { cuentasDeDiferencia } from "@/lib/obligaciones-entrada";
 import { hoyIso } from "@/lib/fechas";
 import { SelectorCuenta } from "../conceptos/selector-cuenta";
@@ -118,6 +119,13 @@ async function Traspasos(rol: Rol) {
           <dt>El pase al banco y el fin de semana</dt><dd>{cierre.salta_domingo ? "Sábado y domingo no: pasa el lunes" : "Al día siguiente"}</dd>
         </dl>}
         <p className="hint">Si ese día es feriado, el pase lleva la fecha del siguiente día hábil. Los feriados se cargan en <Link href="/configuracion/feriados" className="enlace">Feriados</Link>.</p>
+      </div>
+      <div className="caja">
+        <h2 className="sec">Firma del delegado en los arqueos</h2>
+        <p className="hint">Sale impreso como supervisor en cada arqueo. Los arqueos ya cerrados conservan el nombre que había al cerrarlos.</p>
+        {edita ? <FormAccion key={cierre.delegado_supervisor ?? ""} accion={guardarDelegadoSupervisor} boton="Guardar delegado" aviso>
+          <Campo id="delegado" name="delegado" etiqueta="Nombre del delegado que supervisa los arqueos" maxLength={80} defaultValue={cierre.delegado_supervisor ?? ""} />
+        </FormAccion> : <p>{cierre.delegado_supervisor ?? "Sin configurar: la línea queda en blanco."}</p>}
       </div>
       <div className="caja">
         <h2 className="sec">Cuentas del ajuste de arqueo</h2>
