@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Emitido, Seccion } from "./eeff.ts";
+import { notaAnterior, unirSeccion, type Emitido, type Seccion } from "./eeff.ts";
 import { hojasEeff } from "./eeff-excel.ts";
 
 const sec = (total: number, codigo?: string): Seccion => ({ total, grupos: codigo ? [{ nombre: "Grupo", total, rubros: [{ nombre: "Rubro", total, cuentas: [{ codigo, nombre: "Cuenta", plan: "v1", total, contrario: false }] }] }] : [] });
@@ -34,4 +34,37 @@ test("sin notas no hay hoja de notas; una reemplazada lo dice; un texto con = no
   assert.match(String(valores(hojasEeff({ ...e, reemplazada_por: 3 })[0].filas)[3][0]), /REEMPLAZADA por la versión 3/);
   const celda = hojasEeff(e)[4].filas.flat().find((c) => (c as Celda | null)?.value === "=1+1") as Celda;
   assert.equal(celda.type, String);
+});
+
+const anterior = { version: 1, patrimonio: { ...e.patrimonio, corte: "2025-12-31", final: 100 }, flujo: { ...e.flujo, corte: "2025-12-31" },
+  estados: { ...e.estados, corte: "2025-12-31", desde: "2025-01-01", inicio_libro: "2025-03-02", activo: sec(100, "1110102"), patrimonio: { ...e.estados.patrimonio, ...sec(0), total: 100, resultado_gestion: 100 },
+    ingresos: sec(100, "4110101"), gastos: sec(0), excedente: 100, pasivo_patrimonio: 100 } };
+
+test("unir dos años: por grupo y rubro, «null» donde no existe y cada columna suma su total", () => {
+  const cta = (codigo: string, total: number, plan = "v1") => ({ codigo, nombre: `Cuenta ${codigo}`, plan, total, contrario: false });
+  const a: Seccion = { total: 0.3, grupos: [{ nombre: "Disponible", total: 0.3, rubros: [{ nombre: "Caja", total: 0.1, cuentas: [cta("11", 0.1)] }, { nombre: "Banco", total: 0.2, cuentas: [cta("12", 0.2)] }] }] };
+  const b: Seccion = { total: 12, grupos: [
+    { nombre: "DISPONIBLE", total: 5, rubros: [{ nombre: "Caja", total: 5, cuentas: [cta("11", 2, "v0"), cta("11", 3)] }] },
+    { total: 7, rubros: [{ nombre: "Sin rubro", total: 7, cuentas: [cta("19", 7)] }] }] };
+  const u = unirSeccion(a, b);
+  assert.deepEqual(u.map((g) => [g.nombre, g.cifras]), [["Disponible", [0.3, 5]], [undefined, [null, 7]]]);
+  assert.deepEqual(u[0].rubros.map((r) => [r.nombre, r.cifras]), [["Caja", [0.1, 5]], ["Banco", [0.2, null]]]);
+  assert.deepEqual(u[0].rubros[0].cuentas.map((c) => c.cifras), [[0.1, 5]]); // la misma cuenta en dos versiones del plan
+  for (const [i, s] of [a, b].entries()) assert.equal(u.reduce((t, g) => t + Math.round((g.cifras[i] ?? 0) * 100), 0), Math.round(s.total * 100));
+  assert.equal(unirSeccion(b)[0].rubros[0].cuentas.length, 2); // de un solo año se ven como hoy
+  const soloAntes: Seccion = { total: 1, grupos: [{ nombre: "Antes", total: 1, rubros: [{ nombre: "Viejo", total: 1, cuentas: [cta("10", 1)] }] }] };
+  assert.deepEqual(unirSeccion(a, soloAntes).map((g) => g.nombre), ["Antes", "Disponible"]); // por código, no al final
+});
+
+test("con la gestión anterior: dos columnas, «—» donde falta y de dónde salen", () => {
+  const balance = valores(hojasEeff({ ...e, anterior })[0].filas);
+  assert.ok(balance.some((f) => f[1] === "Concepto" && f[2] === "2026" && f[3] === "2025"));
+  assert.ok(balance.some((f) => f[0] === "1110101" && f[2] === 650 && f[3] === "—"));
+  assert.ok(balance.some((f) => f[0] === "1110102" && f[2] === "—" && f[3] === 100));
+  assert.ok(balance.some((f) => f[1] === "Total activo" && f[2] === 650 && f[3] === 100));
+  assert.equal(balance.at(-1)![0], "Las cifras de 2025 son las de los estados emitidos, versión 1. El libro de 2025 empieza el 02/03/2025.");
+  // Solo se dice si el libro empezó dentro de ese año.
+  for (const inicio_libro of ["2024-05-01", "2026-03-02"]) assert.equal(notaAnterior({ ...anterior, estados: { ...anterior.estados, inicio_libro } }), "Las cifras de 2025 son las de los estados emitidos, versión 1.");
+  assert.equal(balance[1][0], "Balance General (Estado de Situación Financiera)");
+  assert.ok(hojasEeff({ ...e, anterior }).every((h) => h.nombre.length <= 31));
 });

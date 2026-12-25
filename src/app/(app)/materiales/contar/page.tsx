@@ -20,7 +20,7 @@ async function Pantalla() {
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/materiales">← Materiales</Link></p>
       <h1 id="titulo" className="h1-soc">Contar y ajustar</h1>
-      <p>Para cuando lo que hay en el estante no es lo que dice el sistema: faltantes, sobrantes o unidades dañadas. Escribe lo que contaste y el sistema calcula la diferencia, su valor y el asiento.</p>
+      <p>Para cuando lo que hay en el estante no es lo que dice el sistema (faltantes, sobrantes o unidades dañadas) o cuando la cantidad está bien pero el valor no (costo mal cargado o pérdida de valor). El sistema calcula la diferencia y el asiento.</p>
       <Contar usuario={ctx.userId} datos={await leerFormulario()} />
     </section>
   );

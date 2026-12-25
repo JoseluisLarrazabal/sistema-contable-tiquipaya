@@ -2,6 +2,7 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { ACTIVIDADES, type Flujo, type Patrimonio } from "@/lib/eeff";
 import { dinero } from "@/lib/reportes";
+import { Cabecera, Importes } from "./hojas";
 
 function Comprueba({ bien, children }: { bien: boolean; children: React.ReactNode }) {
   return (
@@ -11,27 +12,28 @@ function Comprueba({ bien, children }: { bien: boolean; children: React.ReactNod
   );
 }
 
-export function HojaFlujo({ f }: { f: Flujo }) {
+export function HojaFlujo({ f, anterior }: { f: Flujo; anterior?: Flujo }) {
+  const anios = anterior ? [f, anterior] : [f];
   return (
     <>
       <table className="rep-tbl ef-tbl">
         <caption className="sr">Flujo de Efectivo del {formatearFecha(f.desde)} al {formatearFecha(f.corte)}, por actividad</caption>
-        <thead><tr><th scope="col">Concepto</th><th scope="col" className="num">Bs</th></tr></thead>
+        <Cabecera cortes={anios.map((x) => x.corte)} />
         {ACTIVIDADES.map(([k, titulo]) => (
           <tbody key={k}>
-            <tr className="rep-grupo"><th scope="colgroup" colSpan={2}>{titulo}</th></tr>
-            <tr><th scope="row">Entró</th><td className="num">{dinero(f[k].entradas)}</td></tr>
-            <tr><th scope="row">Salió</th><td className="num">{dinero(-f[k].salidas)}</td></tr>
-            <tr className="rep-sub"><th scope="row">Neto</th><td className="num">{dinero(f[k].neto)}</td></tr>
+            <tr className="rep-grupo"><th scope="colgroup" colSpan={anios.length + 1}>{titulo}</th></tr>
+            <tr><th scope="row">Entró</th><Importes v={anios.map((x) => x[k].entradas)} /></tr>
+            <tr><th scope="row">Salió</th><Importes v={anios.map((x) => -x[k].salidas)} /></tr>
+            <tr className="rep-sub"><th scope="row">Neto</th><Importes v={anios.map((x) => x[k].neto)} /></tr>
           </tbody>
         ))}
         <tbody>
-          <tr className="rep-grupo"><th scope="colgroup" colSpan={2}>Efectivo en cajas y bancos</th></tr>
-          <tr><th scope="row">Al comenzar la gestión</th><td className="num">{dinero(f.inicial)}</td></tr>
-          <tr><th scope="row">Neto de las tres actividades</th><td className="num">{dinero(f.variacion - f.cambio.neto)}</td></tr>
-          {f.cambio.neto !== 0 && <tr><th scope="row">Diferencia al cambiar moneda</th><td className="num">{dinero(f.cambio.neto)}</td></tr>}
+          <tr className="rep-grupo"><th scope="colgroup" colSpan={anios.length + 1}>Efectivo en cajas y bancos</th></tr>
+          <tr><th scope="row">Al comenzar la gestión</th><Importes v={anios.map((x) => x.inicial)} /></tr>
+          <tr><th scope="row">Neto de las tres actividades</th><Importes v={anios.map((x) => x.variacion - x.cambio.neto)} /></tr>
+          {anios.some((x) => x.cambio.neto !== 0) && <tr><th scope="row">Diferencia al cambiar moneda</th><Importes v={anios.map((x) => x.cambio.neto)} /></tr>}
         </tbody>
-        <tfoot><tr className="rep-total"><th scope="row">Efectivo al {formatearFecha(f.corte)}</th><td className="num">{dinero(f.final)}</td></tr></tfoot>
+        <tfoot><tr className="rep-total"><th scope="row">Efectivo al {anterior ? "31 de diciembre" : formatearFecha(f.corte)}</th><Importes v={anios.map((x) => x.final)} /></tr></tfoot>
       </table>
       <Comprueba bien={f.cuadra}><b>Inicio + movimientos = cajas y bancos en el libro</b>: {dinero(f.inicial + f.variacion)} {f.cuadra ? "=" : "≠"} {dinero(f.final)}.</Comprueba>
       <p className="ef-nota">Los traspasos entre cajas y a banco no aparecen. El ahorro de los socios y los préstamos recibidos van en financiamiento. Un bien comprado a crédito sale en operación cuando se paga.</p>
@@ -63,19 +65,21 @@ export function DetalleFlujo({ f }: { f: Flujo }) {
   );
 }
 
-export function HojaPatrimonio({ p, balance }: { p: Patrimonio; balance: number }) {
+export function HojaPatrimonio({ p, balance, anterior }: { p: Patrimonio; balance: number; anterior?: Patrimonio }) {
+  const anios = anterior ? [p, anterior] : [p];
+  const resultado = anios.every((x) => x.resultado < 0) ? "Déficit" : anios.some((x) => x.resultado < 0) ? "Excedente o déficit" : "Excedente";
   return (
     <>
       <table className="rep-tbl ef-tbl">
         <caption className="sr">Cambios en el Patrimonio del {formatearFecha(p.desde)} al {formatearFecha(p.corte)}</caption>
-        <thead><tr><th scope="col">Concepto</th><th scope="col" className="num">Bs</th></tr></thead>
+        <Cabecera cortes={anios.map((x) => x.corte)} />
         <tbody>
-          <tr><th scope="row">Patrimonio al comenzar la gestión</th><td className="num">{dinero(p.inicial)}</td></tr>
-          <tr><th scope="row">{p.resultado < 0 ? "Déficit" : "Excedente"} de la gestión</th><td className="num">{dinero(p.resultado)}</td></tr>
-          {p.cierre !== 0 && <tr><th scope="row">Asientos de cierre</th><td className="num">{dinero(p.cierre)}</td></tr>}
-          <tr><th scope="row">Otros movimientos del patrimonio</th><td className="num">{dinero(p.otros)}</td></tr>
+          <tr><th scope="row">Patrimonio al comenzar la gestión</th><Importes v={anios.map((x) => x.inicial)} /></tr>
+          <tr><th scope="row">{resultado} de la gestión</th><Importes v={anios.map((x) => x.resultado)} /></tr>
+          {anios.some((x) => x.cierre !== 0) && <tr><th scope="row">Asientos de cierre</th><Importes v={anios.map((x) => x.cierre)} /></tr>}
+          <tr><th scope="row">Otros movimientos del patrimonio</th><Importes v={anios.map((x) => x.otros)} /></tr>
         </tbody>
-        <tfoot><tr className="rep-total"><th scope="row">Patrimonio al {formatearFecha(p.corte)}</th><td className="num">{dinero(p.final)}</td></tr></tfoot>
+        <tfoot><tr className="rep-total"><th scope="row">Patrimonio al {anterior ? "31 de diciembre" : formatearFecha(p.corte)}</th><Importes v={anios.map((x) => x.final)} /></tr></tfoot>
       </table>
       <Comprueba bien={p.final === balance}><b>Igual al patrimonio del Balance General</b>: {dinero(p.final)} {p.final === balance ? "=" : "≠"} {dinero(balance)}.</Comprueba>
     </>

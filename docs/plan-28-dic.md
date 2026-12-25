@@ -179,7 +179,7 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 |---|---|---|
 | Por cobrar, por pagar, garantías | El saldo pasa a otra cuenta o a otra persona, en un solo asiento. Lo pagado queda en la deuda vieja; la nueva hereda las cuotas que faltan. Se anula mientras la nueva no tenga movimientos; después, se pasa de vuelta. Una multa trasladada sigue bloqueando el Canastón | Ficha de la deuda |
 | Ahorro | Un depósito cargado a otro socio: recibo nuevo al correcto y anulación del otro, en la misma caja y a la vez. Quedan enlazados | Consulta de ahorros |
-| Inventario | Se escribe lo contado; el sistema calcula la diferencia al costo promedio. Cubre faltante, sobrante y daño: cambia la cuenta que se elige | Materiales, «Contar y ajustar» |
+| Inventario | Se escribe lo contado; el sistema calcula la diferencia al costo promedio. Cubre faltante, sobrante y daño: cambia la cuenta que se elige. Desde INV-04 también se corrige el valor sin tocar las unidades ([`plan-inventario.md`](plan-inventario.md#ajuste-de-valor-inv-04-sis-223-25-dic)) | Materiales, «Contar y ajustar» |
 | Caja y banco | Ya estaban: arqueo, traspasos y movimientos del banco | Caja |
 
 - **Motivo:** obligatorio en todos. **Respaldo:** obligatorio en deudas e inventario; salen en la glosa. En el ahorro el respaldo son los dos recibos.
