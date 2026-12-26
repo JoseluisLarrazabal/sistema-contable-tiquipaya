@@ -1,5 +1,6 @@
 -- «El día del sindicato» (docs/plan-dia-sindicato.md): la caja de una fecha explicada renglón por renglón y las cifras de ese día. Solo lectura.
--- Saldos: caja_diaria. Ingresos, costos y gastos: estados_financieros al día menos al día anterior. Aquí no se repite ninguna de sus reglas.
+-- Saldos: caja_diaria. Ingresos, costos y gastos: la regla de estados_financieros (sin cierre ni traspaso de plan; costos = gasto de código 5) sumada solo
+-- sobre el mes: llamarla recorría todo el libro dos o tres veces. La prueba 203 exige que coincidan.
 create function public.resumen_dia(p_fecha date default null) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -7,9 +8,6 @@ declare
   v_org uuid := app.org_actual();
   v_hoy date;
   v_fecha date;
-  v_al jsonb;   -- estados al día
-  v_ayer jsonb; -- al día anterior, si es del mismo año
-  v_mes jsonb;  -- al último día del mes anterior, si es del mismo año
   v_monedas jsonb;
   v_libros jsonb;
   v_cajas jsonb;
@@ -57,22 +55,23 @@ begin
                        when x.otra_moneda <> x.moneda then 'Cambio de moneda'
                        else 'Traspaso entre cajas' end
            end as texto,
-           x.delta as importe
+           x.delta as importe, false as concepto
     from mov x where x.clase <> 'concepto'
     union all
-    select y.id, y.caja_id, y.tipo, y.moneda, 'cobros', y.nombre, y.importe from linea y
+    select y.id, y.caja_id, y.tipo, y.moneda, 'cobros', y.nombre, y.importe, true from linea y
     union all
     -- Lo que la caja no movió de las líneas son las retenciones.
-    select y.id, y.caja_id, y.tipo, y.moneda, 'cobros', 'Retenciones', y.delta - sum(y.importe)
+    select y.id, y.caja_id, y.tipo, y.moneda, 'cobros', 'Retenciones', y.delta - sum(y.importe), false
     from linea y group by y.id, y.caja_id, y.tipo, y.moneda, y.delta having y.delta <> sum(y.importe)),
   fila as (
-    select p.moneda, p.grupo, p.texto,
+    select p.moneda, p.grupo, p.texto, bool_or(p.concepto) as concepto,
            coalesce(sum(p.importe) filter (where p.tipo = 'ingresos'), 0) as general,
            coalesce(sum(p.importe) filter (where p.tipo = 'ahorro'), 0) as ahorro,
            sum(p.importe) as total,
            case when count(distinct p.id) = 1 then min(p.id::text) end as operacion_id,
            case when count(distinct p.caja_id) = 1 then min(p.caja_id::text) end as caja_id
-    from parte p group by p.moneda, p.grupo, p.texto),
+    -- En cobros y pagos, lo que entró y lo que salió de un mismo concepto (venta y compra) van en renglones aparte.
+    from parte p group by p.moneda, p.grupo, p.texto, case when p.grupo = 'cobros' then sign(p.importe) end),
   saldo as (
     select c.moneda,
            coalesce(sum(c.saldo_inicial) filter (where c.tipo = 'ingresos'), 0) as ig, coalesce(sum(c.saldo_inicial) filter (where c.tipo = 'ahorro'), 0) as ia,
@@ -107,31 +106,26 @@ begin
     into v_monedas
   from mon n left join saldo s on s.moneda = n.moneda left join sube u on u.moneda = n.moneda;
 
-  v_al := public.estados_financieros(v_fecha);
-  if v_fecha > date_trunc('year', v_fecha)::date then
-    v_ayer := public.estados_financieros(v_fecha - 1);
-  end if;
-  if date_trunc('month', v_fecha) > date_trunc('year', v_fecha) then
-    v_mes := public.estados_financieros(date_trunc('month', v_fecha)::date - 1);
-  end if;
-  select jsonb_object_agg(s, (v_al #>> array[s, 'total'])::numeric - coalesce((v_ayer #>> array[s, 'total'])::numeric, 0)) into v_libros
-  from unnest(array['ingresos', 'costos', 'gastos']) s;
-  v_libros := v_libros || jsonb_build_object(
-    'excedente', (v_al ->> 'excedente')::numeric - coalesce((v_ayer ->> 'excedente')::numeric, 0),
-    'excedente_mes', (v_al ->> 'excedente')::numeric - coalesce((v_mes ->> 'excedente')::numeric, 0));
-
-  -- Lo ganado o gastado que no pasó por la caja ese día (banco, crédito, material usado, depreciación): no sale en la tabla.
-  select v_libros || jsonb_build_object(
-      'ingresos_sin_caja', coalesce(sum(l.haber - l.debe) filter (where c.clase = 'ingreso' and not coalesce((o.sentido = 'entrada' or o.caja_destino_id is not null)
-          and exists (select 1 from app.caja k where k.org_id = v_org and k.id in (o.caja_id, o.caja_destino_id) and k.tipo <> 'banco'), false)), 0),
-      'gastos_sin_caja', coalesce(sum(l.debe - l.haber) filter (where c.clase = 'gasto' and not coalesce(o.sentido = 'salida'
-          and exists (select 1 from app.caja k where k.org_id = v_org and k.id = o.caja_id and k.tipo <> 'banco'), false)), 0))
+  -- Una sola suma del mes hasta la fecha. Sin caja: lo ganado o gastado ese día que no pasó por ella (banco, crédito, material usado, depreciación).
+  select jsonb_build_object(
+      'ingresos', coalesce(sum(x.haber) filter (where x.dia and x.clase = 'ingreso'), 0),
+      'costos', coalesce(sum(-x.haber) filter (where x.dia and x.clase = 'gasto' and x.codigo like '5%'), 0),
+      'gastos', coalesce(sum(-x.haber) filter (where x.dia and x.clase = 'gasto' and x.codigo not like '5%'), 0),
+      'excedente', coalesce(sum(x.haber) filter (where x.dia), 0),
+      'excedente_mes', coalesce(sum(x.haber), 0),
+      'ingresos_sin_caja', coalesce(sum(x.haber) filter (where x.dia and x.clase = 'ingreso' and not x.entro), 0),
+      'gastos_sin_caja', coalesce(sum(-x.haber) filter (where x.dia and x.clase = 'gasto' and not x.salio), 0))
     into v_libros
-  from app.asiento a
-  join app.asiento_linea l on l.org_id = a.org_id and l.asiento_id = a.id
-  join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
-  left join app.operacion o on o.org_id = a.org_id and o.id = a.operacion_id
-  where a.org_id = v_org and a.fecha = v_fecha and a.tipo not in ('cierre', 'traspaso_plan') and c.clase in ('ingreso', 'gasto');
+  from (
+    select a.fecha = v_fecha as dia, c.clase, c.codigo, l.haber - l.debe as haber,
+           coalesce((o.sentido = 'entrada' or o.caja_destino_id is not null)
+             and exists (select 1 from app.caja k where k.org_id = v_org and k.id in (o.caja_id, o.caja_destino_id) and k.tipo <> 'banco'), false) as entro,
+           coalesce(o.sentido = 'salida' and exists (select 1 from app.caja k where k.org_id = v_org and k.id = o.caja_id and k.tipo <> 'banco'), false) as salio
+    from app.asiento a
+    join app.asiento_linea l on l.org_id = a.org_id and l.asiento_id = a.id
+    join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id and c.clase in ('ingreso', 'gasto')
+    left join app.operacion o on o.org_id = a.org_id and o.id = a.operacion_id
+    where a.org_id = v_org and a.fecha between date_trunc('month', v_fecha)::date and v_fecha and a.tipo not in ('cierre', 'traspaso_plan')) x;
 
   -- Cajas y bancos cuyo saldo al día no es el de su cuenta (varias cajas pueden compartirla).
   with c as (
@@ -154,6 +148,10 @@ begin
     'cerrado', exists (select 1 from app.precierre p
                        join app.precierre_fin f on f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'cierre'
                        where p.org_id = v_org and p.fecha >= v_fecha),
+    -- Lo que obliga a cerrar el día, como en cierre_estado: ni el pase automático al banco ni lo que entra o sale solo del banco.
+    'cierra', exists (select 1 from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id
+                      where o.org_id = v_org and o.fecha = v_fecha and o.origen is distinct from 'cierre_pase'
+                        and (k.tipo <> 'banco' or o.caja_destino_id is not null)),
     'movimiento', exists (select 1 from app.operacion o where o.org_id = v_org and o.fecha = v_fecha)
       or exists (select 1 from app.asiento a where a.org_id = v_org and a.fecha = v_fecha),
     'monedas', v_monedas,

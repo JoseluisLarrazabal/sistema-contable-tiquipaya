@@ -31,6 +31,7 @@ select p.org_id, p.id, m.codigo, m.nombre, m.nat::app.naturaleza_cuenta, m.clase
 from app.plan_cuentas p cross join (values
   ('1', 'Activo', 'deudora', 'activo', 'BOB'), ('11', 'Caja general', 'deudora', 'activo', 'BOB'), ('12', 'Caja de ahorro', 'deudora', 'activo', 'BOB'),
   ('13', 'Caja USD', 'deudora', 'activo', 'USD'), ('14', 'Banco Uno', 'deudora', 'activo', 'BOB'), ('15', 'Caja dos', 'deudora', 'activo', 'BOB'),
+  ('3', 'Patrimonio', 'acreedora', 'patrimonio', 'BOB'), ('31', 'Capital', 'acreedora', 'patrimonio', 'BOB'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', 'BOB'), ('22', 'Ahorro de socios', 'acreedora', 'pasivo', 'BOB'), ('24', 'Provisiones', 'acreedora', 'pasivo', 'BOB'),
   ('4', 'Ingresos', 'acreedora', 'ingreso', 'BOB'), ('41', 'Ingresos varios', 'acreedora', 'ingreso', 'BOB'), ('42', 'Venta de hojas', 'acreedora', 'ingreso', 'BOB'),
   ('5', 'Costos', 'deudora', 'gasto', 'BOB'), ('51', 'Bonos', 'deudora', 'gasto', 'BOB'),
@@ -179,6 +180,64 @@ select public.registrar_ajuste('aj1', (select v from ids where k = 'conteo'), 'B
 select pg_temp.flush();
 select is(pg_temp.filas('2027-06-04'), 'cobros Diferencias de arqueo=-5.00/0.00/-5.00', 'el faltante del arqueo tiene su renglón');
 select ok(pg_temp.cuadra('2027-06-04'), 'y la tabla sigue llegando a la caja final');
+
+-- ============================================================ venta y compra del mismo artículo
+select pg_temp.dia('2027-06-05');
+select pg_temp.como('ADM');
+select public.guardar_concepto('LETV', 'Letrero de línea', 'ingreso_libre', 'MV', null, false, true, true, '{ADM,CON}');
+select public.guardar_regla('LETV', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
+select public.guardar_concepto('LETC', 'Letrero de línea', 'egreso', 'EG', null, false, true, true, '{ADM,CON}');
+select public.guardar_regla('LETC', 'salida', null, '2027-01-01', '[{"lado":"debe","cuenta":"61","importe":"total"},{"lado":"haber","caja":"origen","importe":"total"}]');
+select pg_temp.como('CON');
+select pg_temp.cobra('l1', 'LETV', 250);
+select pg_temp.paga('l2', 'LETC', 250);
+select pg_temp.flush();
+select is(pg_temp.filas('2027-06-05'), 'cobros Letrero de línea=250.00/0.00/250.00; cobros Letrero de línea=-250.00/0.00/-250.00',
+  'lo cobrado y lo pagado de un mismo concepto no se anulan en un renglón de 0');
+select is(pg_temp.m('2027-06-05') -> 'filas' -> 0 ->> 'concepto', 'true', 'el renglón dice que es un concepto');
+select ok(pg_temp.cuadra('2027-06-05'), 'y la tabla sigue llegando a la caja final');
+
+-- ============================================================ qué días hay que cerrar (como en cierre_estado)
+select is(pg_temp.r('2027-06-05') ->> 'cierra', 'true', 'un día con cobros se cierra');
+select pg_temp.dia('2027-12-31');
+set local session_replication_role = replica;
+insert into app.operacion (org_id, fecha, sentido, caja_id, caja_destino_id, moneda, total, importe_destino, serie, numero, origen, txid)
+select o.org_id, '2027-06-06', 'salida', o.id, b.id, 'BOB', 1, 1, 'TR', 900, 'cierre_pase', pg_current_xact_id()
+from app.caja o join app.caja b on b.org_id = o.org_id and b.codigo = 'BN1' where o.codigo = 'ING';
+insert into app.operacion (org_id, fecha, sentido, caja_id, moneda, total, serie, numero, txid)
+select org_id, '2027-06-07', 'entrada', id, 'BOB', 1, 'MV', 901, pg_current_xact_id() from app.caja where codigo = 'BN1';
+set local session_replication_role = origin;
+select is(pg_temp.r('2027-06-06') ->> 'cierra', 'false', 'solo el pase automático al banco: no se cierra');
+select is(pg_temp.r('2027-06-07') ->> 'cierra', 'false', 'solo un movimiento del banco: tampoco');
+
+-- ============================================================ las cifras son las de estados financieros
+create function pg_temp.asiento(p_fecha date, p_tipo app.tipo_asiento, p_debe text, p_haber text, p_importe numeric, p_revierte uuid default null) returns uuid language sql as $$
+  select app.insertar_asiento(p_fecha, p_tipo, 'prueba', p_revierte, jsonb_build_array(
+    jsonb_build_object('n', 1, 'cuenta_id', (select id from app.cuenta where codigo = p_debe), 'debe', p_importe, 'haber', 0,
+      'centro_costo_id', (select id from app.centro_costo where codigo = 'F1')),
+    jsonb_build_object('n', 2, 'cuenta_id', (select id from app.cuenta where codigo = p_haber), 'debe', 0, 'haber', p_importe,
+      'centro_costo_id', (select id from app.centro_costo where codigo = 'F1'))), null) $$;
+select pg_temp.asiento(f, 'ajuste', d, h, m) from (values
+  ('2027-01-01'::date, '61', '24', 7), ('2027-01-01', '51', '24', 3), ('2027-01-01', '24', '41', 11),
+  ('2027-12-31', '61', '24', 13), ('2027-12-31', '51', '24', 17), ('2027-12-31', '24', '42', 19)) v (f, d, h, m);
+select pg_temp.asiento('2027-12-31', 'traspaso_plan', '41', '42', 9);
+insert into ids select 'cierre', pg_temp.asiento('2027-12-31', 'cierre', '41', '31', 100);
+select app.revertir_asiento((select v from ids where k = 'cierre'), '2027-12-31', 'reversión del cierre', null);
+select pg_temp.asiento('2027-12-31', 'cierre', '42', '31', 50);
+select pg_temp.flush();
+select pg_temp.como('CON');
+-- Lo de estados financieros entre dos fechas; dentro del mismo año, porque empieza de cero en enero.
+create function pg_temp.ef(p date, p_antes date, p_que text) returns numeric language sql as $$
+  select coalesce((public.estados_financieros(p) #>> string_to_array(p_que, '.'))::numeric, 0)
+    - case when date_trunc('year', p_antes) = date_trunc('year', p) then (public.estados_financieros(p_antes) #>> string_to_array(p_que, '.'))::numeric else 0 end $$;
+select is(array(select (pg_temp.r(d) -> 'libros' ->> k)::numeric from unnest(array['ingresos', 'costos', 'gastos', 'excedente']) with ordinality c (k, n) order by n),
+    array[pg_temp.ef(d, d - 1, 'ingresos.total'), pg_temp.ef(d, d - 1, 'costos.total'), pg_temp.ef(d, d - 1, 'gastos.total'), pg_temp.ef(d, d - 1, 'excedente')],
+    format('%s: ingresos, costos, gastos y excedente del día como en estados financieros', d))
+from unnest(array['2027-01-01', '2027-06-01', '2027-06-02', '2027-12-31']::date[]) d;
+select is((pg_temp.r(d) -> 'libros' ->> 'excedente_mes')::numeric, pg_temp.ef(d, date_trunc('month', d)::date - 1, 'excedente'), format('%s: y el del mes', d))
+from unnest(array['2027-01-01', '2027-06-30', '2027-12-31']::date[]) d;
+select is(pg_temp.r('2027-01-01') ->> 'cierra', 'false', 'solo asientos manuales: no se cierra');
+select is(pg_temp.r('2027-12-31') -> 'libros' ->> 'ingresos', '19.00', 'el cierre, su reversión y el traspaso de plan no cuentan');
 
 -- ============================================================ quién puede
 grant execute on all functions in schema pg_temp to authenticated;

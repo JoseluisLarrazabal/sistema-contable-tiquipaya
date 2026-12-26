@@ -928,7 +928,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .lib-form .field.lib-corto { min-width: 96px; }
 .lib-paginas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .lib-paginas .btn { text-decoration: none; color: inherit; }
-.lib-paginas .btn[aria-disabled="true"] { background: var(--color-sunken); color: var(--color-ink-mute); border-color: var(--color-rule); cursor: not-allowed; }
+.lib-paginas .btn[aria-disabled="true"], .fecha-form .btn[aria-disabled="true"] { background: var(--color-sunken); color: var(--color-ink-mute); border-color: var(--color-rule); cursor: not-allowed; }
 .lib-paginas .num { padding: 0 8px; }
 .lib-par { display: contents; }
 .lib-ficha-glosa { margin-bottom: 12px; font-weight: 600; }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
-import { conSigno, GRUPOS, importe, rutaCajaDia, rutaDiarioDia, rutaFila, type Dia, type Grupo, type MonedaDia } from "@/lib/dia";
+import { conSigno, GRUPOS, importe, rotulo, rutaCajaDia, rutaDiarioDia, rutaFila, type Dia, type Grupo, type MonedaDia } from "@/lib/dia";
 import { ahoraEmision, textoEmision } from "@/lib/libros";
 import { sumarDias } from "@/lib/reportes";
 
@@ -43,8 +43,8 @@ function Tabla({ m, fecha }: { m: MonedaDia; fecha: string }) {
             <Fragment key={g}>
               <tr className="rep-grupo"><th scope="colgroup" colSpan={4}>{GRUPOS[g]}</th></tr>
               {filas.map((f) => (
-                <tr key={f.texto}>
-                  <th scope="row"><Link href={rutaFila(f, fecha)} prefetch={false}>{f.texto}</Link></th>
+                <tr key={rotulo(f, filas)}>
+                  <th scope="row"><Link href={rutaFila(f, fecha)} prefetch={false}>{rotulo(f, filas)}</Link></th>
                   <td className="num">{Number(f.general) === 0 ? "" : conSigno(f.general)}</td>
                   <td className="num">{Number(f.ahorro) === 0 ? "" : conSigno(f.ahorro)}</td>
                   <td className="num">{conSigno(f.total)}</td>
@@ -71,9 +71,9 @@ export function DiaSindicato({ d, org, usuario, children }: { d: Dia; org: strin
     Number(l.gastos_sin_caja) !== 0 && `Bs ${importe(l.gastos_sin_caja)} de los gastos no salieron de la caja ese día (banco, deuda, material usado o depreciación).`,
   ].filter(Boolean);
   const avisos: { texto: string; ruta: string }[] = [
-    ...(!d.cerrado && d.movimiento && fecha < hoy ? [{ texto: "Este día está sin cerrar: sus cifras todavía pueden cambiar.", ruta: "/caja/cierre" }] : []),
+    ...(!d.cerrado && d.cierra && fecha < hoy ? [{ texto: "Este día está sin cerrar: sus cifras todavía pueden cambiar.", ruta: "/caja/cierre" }] : []),
     ...(d.sin_asiento > 0 ? [{ texto: `Operaciones de este día sin asiento: ${d.sin_asiento}. No están en ingresos, gastos ni excedente.`, ruta: rutaDiarioDia(fecha) }] : []),
-    ...d.descuadres.map((c) => ({ texto: `${c.nombre}: la caja dice ${importe(c.saldo)} y los libros ${importe(c.libros)}${c.moneda === "USD" ? " dólares" : ""}.`, ruta: "/contabilidad/conciliacion" })),
+    ...d.descuadres.map((c) => ({ texto: `${c.nombre}: la caja dice ${importe(c.saldo)} y los libros ${importe(c.libros)}${c.moneda === "USD" ? " dólares" : ""}.`, ruta: `/contabilidad/conciliacion?corte=${fecha}` })),
   ];
 
   return (
@@ -110,7 +110,9 @@ export function DiaSindicato({ d, org, usuario, children }: { d: Dia; org: strin
           <Cifra ruta={rutaCajaDia(fecha)} titulo="Caja final" valor={`Bs ${importe(bs.final.total)}`} negativo={Number(bs.final.total) < 0}>{usd && enDolares(usd.final.total)}</Cifra>
           <Cifra ruta={rutaCajaDia(fecha)} titulo="Aumento en bancos" valor={`Bs ${conSigno(bs.bancos)}`}>{usd && enDolares(usd.bancos)}</Cifra>
           <Cifra ruta={rutaDiarioDia(fecha)} titulo="Ingresos" valor={`Bs ${importe(l.ingresos)}`} />
-          <Cifra ruta={rutaCajaDia(fecha)} titulo="Aumento de lo que se debe por ahorros" valor={`Bs ${conSigno(bs.ahorro)}`}>{usd && enDolares(usd.ahorro)}</Cifra>
+          <Cifra ruta={rutaCajaDia(fecha)} titulo="Pasivo por ahorros" valor={`Bs ${conSigno(bs.ahorro)}`}>
+            Lo que se debe devolver a los socios{usd && Number(usd.ahorro) !== 0 && `. ${enDolares(usd.ahorro)}`}
+          </Cifra>
           <Cifra ruta={rutaDiarioDia(fecha)} titulo="Gastos" valor={`Bs ${importe(gastos)}`}>Costos {importe(l.costos)} · gastos {importe(l.gastos)}</Cifra>
           <Cifra ruta={rutaDiarioDia(fecha)} titulo={Number(l.excedente) < 0 ? "Déficit del día" : "Excedente del día"} valor={`Bs ${importe(l.excedente)}`} negativo={Number(l.excedente) < 0}>
             En el mes, hasta este día: {Number(l.excedente_mes) < 0 ? "déficit" : "excedente"} de Bs {importe(Math.abs(l.excedente_mes))}

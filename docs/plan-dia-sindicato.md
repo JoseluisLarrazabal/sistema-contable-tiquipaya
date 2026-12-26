@@ -47,8 +47,18 @@ Migración `20270207200000_resumen_dia`, prueba 203, pantalla `src/app/(app)/res
 
 - **Orden en pantalla:** selector de día, seis cifras, «Por atender», tabla. La tabla crece con el día; puesta antes, «Por atender» quedaba a más de 1.500 píxeles. En el papel salen las cifras y la tabla, sin «Por atender».
 - **«Cobros y pagos»** en lugar de «Ingresos y gastos»: en la tabla también entran cobros de deudas, préstamos y garantías, que no son ingreso.
-- **Cifras de los libros** (ingresos, costos, gastos, excedente): `estados_financieros` al día menos al día anterior; el mes, menos el último día del mes anterior.
+- **Cifras de los libros** (ingresos, costos, gastos, excedente): una sola suma de asientos del primer día del mes a la fecha, sin cierre ni traspaso de plan; costos = gasto de código 5. La prueba 203 exige igualdad con `estados_financieros`, día y mes, también 1-ene, 31-dic y después del asiento de cierre.
+- **Cobro y pago del mismo concepto** (venta y compra): van en renglones aparte, «(cobro)» y «(pago)». «Dinero que cambia de lugar» sigue neto.
+- **«Pasivo por ahorros»**, como la lámina del CEO, con la nota «Lo que se debe devolver a los socios».
+- **Día sin cerrar:** avisa solo si ese día tuvo algo que se cierra, como en `cierre_estado`: ni solo el pase automático al banco, ni solo movimientos del banco, ni solo asientos manuales.
+- **Aviso de descuadre:** abre Conciliación al corte de ese día.
+- **Qué abre cada renglón:**
+  - una sola operación: su recibo;
+  - varias de una misma caja: la caja de ese día;
+  - un concepto repartido en varias cajas: el Diario de ese día, filtrado por Ingreso o Egreso y buscando el nombre del concepto. Es una búsqueda por texto: también trae asientos cuya glosa o cuenta tenga esas palabras (p. ej. «Hoja de ruta» trae «reposición de hoja de ruta»), cada asiento entero;
+  - otro renglón en varias cajas (depósito, ahorro, anulaciones, retenciones): el Diario de ese día completo.
 - **Anulado el mismo día:** no sale en la tabla (suma cero); se dice cuántos fueron. Lo anulado de días anteriores va en «Anulaciones».
 - **Saldos de apertura:** salen como renglón propio y no cuentan como aumento del ahorro ni de los bancos.
 - **Sin caja:** si hay ingresos o gastos que no pasaron por la caja ese día (banco, crédito, material usado, depreciación), una línea lo dice.
-- **Sin probar con datos:** el renglón «Saldos de apertura» y los avisos de día sin cerrar y de operaciones sin asiento. Tiempo de respuesta sin medir con un libro grande (la función pide los estados financieros hasta tres veces).
+- **Visto en el navegador** (datos ficticios, alterando la base local a mano para forzar los avisos): saldos de apertura, arqueo, día sin cerrar, operación sin asiento, «Día cerrado», descuadre, cobro y pago del mismo concepto.
+- **Tiempo de `resumen_dia`** (base local, 1 CPU, 40.000 operaciones y 80.000 líneas por año): 1 año, de 0,57–0,86 s a 0,16 s; 5 años, de 3,0–3,2 s a 0,80–0,83 s. Sigue creciendo con la historia por los saldos de caja y la comprobación contra los libros.
