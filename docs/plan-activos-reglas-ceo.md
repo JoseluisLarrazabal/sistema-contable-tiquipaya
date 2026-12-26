@@ -5,7 +5,7 @@
 | Fecha | 26-dic-2026 |
 | Origen | [`fuentes/reglas-activos-ceo-2026-12-26.md`](fuentes/reglas-activos-ceo-2026-12-26.md), v1.0, «propuesta para validación de la contadora» |
 | Contra | [`plan-activos.md`](plan-activos.md) (ACT-01 a ACT-03) y el plan `V1-1` en producción |
-| Estado | **Propuesto.** Falta el visto bueno del CTO para construir y para la migración en producción |
+| Estado | **Aprobado por el CTO para construir (26-dic-2026).** Aplicarlo en producción pide permiso aparte |
 
 En producción no hay categorías, ni activos, ni asientos: todo se puede corregir sin tocar historia.
 
@@ -25,7 +25,7 @@ En producción no hay categorías, ni activos, ni asientos: todo se puede correg
 |---|---|---|---|
 | 1 | Acumulada propia para obras complementarias del Edificio Múltiple (`1240111`) | No existe; `1240104` sirve a las dos | Agregarla y dejar `1240104` para el Lavadero |
 | 2 | Gasto propio de vehículos (`6210108`) y de otros activos (`6210109`) | Van juntos en `6210106` | Agregarlas y renombrar `6210106` |
-| 3 | Trío de cuentas completo | `1230203`, `1230804` a `1230806` y sus acumuladas están apagadas, igual que `4310102` y `6410106` (venta y baja) | Encender cada trío junto, cuando la contadora lo use |
+| 3 | Trío de cuentas completo | `1230203`, `1230804` a `1230806` y sus acumuladas están apagadas, igual que `4310102` y `6410106` (venta y baja) | Encender las de la tabla del CEO, `1230303` y las dos de venta y baja; están sin movimiento |
 | 4 | Una acumulada por cada cuenta de activo | Es una recomendación en pantalla; la base deja repetirla | Exigirlo en la base |
 | 5 | Terrenos y obras en curso no se deprecian | Solo se bloquea la categoría con código `TERRENO` | Bloquear por cuenta: `12301…` y `1230303` |
 | 6 | Se deprecia desde que está disponible para el uso | Se cuenta desde la fecha de compra | Fecha de disponibilidad en la ficha |
@@ -38,8 +38,10 @@ En producción no hay categorías, ni activos, ni asientos: todo se puede correg
 
 ## Lo que el documento no dice
 
-1. **El saldo es viejo.** Bs 3.274,48 es al 15/01/2026 y el sistema parte a fines de diciembre: falta la depreciación de 2026. Además el sistema trabaja por meses completos y esa fecha cae a mitad de mes.
-2. **Es muy poco** frente a los cerca de Bs 13,9 millones en terrenos y edificios. O los edificios nunca se depreciaron, o es de otros bienes. Si no se depreciaron, la contadora decide cómo se corrige; no es gasto de 2027.
+Son deducciones del equipo técnico al comparar el documento con el sistema; no las dijo el CEO ni la contadora.
+
+1. **El saldo es viejo.** Bs 3.274,48 es al 15/01/2026 (lo dice el documento, que también pide conciliarlo antes de la apertura) y el sistema parte a fines de diciembre. Si en los libros actuales no se registró más, falta la depreciación de 2026. Además el sistema trabaja por meses completos y esa fecha cae a mitad de mes.
+2. **Es muy poco** frente a los cerca de Bs 13,9 millones en terrenos y edificios ([`evaluacion-contable.md`](evaluacion-contable.md), sección 1); no está separado cuánto es terreno, que no se deprecia. O los edificios nunca se depreciaron, o es de otros bienes. Si no se depreciaron, la contadora decide cómo se corrige; no es gasto de 2027.
 3. **Quién paga el gasto.** Cada gasto lleva fondo y el documento no lo nombra. Hace falta uno por categoría.
 4. **Intangibles:** conserva `6210107` pero no da su trío. En el plan ya están `1250101` con `1250201` y `1250102` con `1250202`. Sirve el mismo cálculo.
 5. **Mejora o reparación:** hace falta un criterio para decidir cuándo una obra suma al costo y cuándo es gasto.
