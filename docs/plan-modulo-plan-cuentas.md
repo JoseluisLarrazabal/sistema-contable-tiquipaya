@@ -4,7 +4,7 @@
 |---|---|
 | Fecha | 26-dic-2026 |
 | Origen | CEO, 26-dic, pasado por el CTO: [`fuentes/aclaraciones-ceo-2026-12-26.md`](fuentes/aclaraciones-ceo-2026-12-26.md) |
-| Estado | **Propuesto.** Falta el visto bueno del CTO para construir y, aparte, para cada migración en producción |
+| Estado | **Aprobado por el CTO el 26-dic-2026**: las 4 partes, y aplicarlas en producción por adelantado. Cada una, con sus pruebas y revisión en verde y respaldo previo |
 
 ## Lo que pide y lo que hay
 

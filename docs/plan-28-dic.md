@@ -74,7 +74,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | CTB-07 | **Hecha** (24-dic). Cambio de versión del plan de cuentas: los saldos pasan con asientos, por socio, fondo y deuda ([`plan-cambio-plan.md`](plan-cambio-plan.md)). Migración `20270206400000`, prueba 186 |
 | KAR-04, APO-01 | Kardex y aportes |
 
-**Pedido nuevo del CEO (26-dic):** «Plan de cuentas» como módulo propio, con contraseña, alta a mano y subcuentas que aparecen solas en cobro. Propuesto en [`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md); espera el visto bueno del CTO.
+**Pedidos del CEO (26-dic):** «Plan de cuentas» como módulo propio, con contraseña, alta a mano y subcuentas que aparecen solas en cobro: aprobado por el CTO, en construcción ([`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md)). Reglas de activos fijos y depreciaciones: contrastadas, esperan visto bueno ([`plan-activos-reglas-ceo.md`](plan-activos-reglas-ceo.md)).
 
 ### 5. Lo último en entrar, y lo primero en quedar fuera
 
