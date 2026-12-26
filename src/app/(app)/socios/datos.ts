@@ -24,15 +24,20 @@ export async function lineas(): Promise<Linea[]> {
 
 export async function fichaPersona(id: string) {
   const sb = await crearCliente();
-  const [p, a, v, l] = await Promise.all([
+  const [p, a, v, l, t] = await Promise.all([
     sb.from("v_personas").select("id,codigo,nombre,documento,tipo,telefono,es_socio,subcuenta,direccion").eq("id", id).maybeSingle(),
     sb.from("v_afiliaciones").select("id,linea_codigo,linea_nombre,vigente_desde,vigente_hasta").eq("persona_id", id).order("vigente_desde", { ascending: false }),
     sb.from("v_vehiculos").select("*").eq("titular_id", id).order("codigo"),
     lineas(),
+    sb.from("v_historial_vehiculo").select("vehiculo_id,vigente_hasta").eq("persona_id", id).not("vigente_hasta", "is", null).order("vigente_hasta", { ascending: false }),
   ]);
   const persona = ok(p) as Persona | null;
   if (!persona) notFound();
-  return { persona, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos: (ok(v) ?? []) as Vehiculo[], lineas: l };
+  // Los que ya no son suyos: vendidos o de baja, con la placa que tenían entonces.
+  const suyos = (ok(t) ?? []) as { vehiculo_id: string; vigente_hasta: string }[];
+  const placas = suyos.length ? ((ok(await sb.from("v_historial_vehiculo").select("vehiculo_id,valor,vigente_desde").eq("tipo", "placa").in("vehiculo_id", suyos.map((s) => s.vehiculo_id)).order("vigente_desde", { ascending: false })) ?? []) as Historia[]) : [];
+  const anteriores = suyos.map((s) => ({ id: s.vehiculo_id, hasta: s.vigente_hasta, placa: placas.find((x) => x.vehiculo_id === s.vehiculo_id && x.vigente_desde <= s.vigente_hasta)?.valor ?? null }));
+  return { persona, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos: (ok(v) ?? []) as Vehiculo[], anteriores, lineas: l };
 }
 
 export async function fichaVehiculo(id: string) {

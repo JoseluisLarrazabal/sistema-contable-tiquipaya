@@ -92,10 +92,14 @@ pnpm cargar:socios --aplicar        # escribe
 - **Orden:** puede ir antes o después de la configuración. Ensayado el 25-dic en una base vacía, primero los socios y después la configuración, con una lista ficticia: los dos entran completos, repetirlos no agrega nada y ningún vehículo queda bloqueado para 2027.
 - En la computadora del CTO, `bash ~/carga-socios/cargar.sh` hace todo: pide el correo y la clave, revisa y pregunta antes de escribir.
 - **No se puede deshacer:** un socio o un vehículo no se borra. Primero el respaldo (`scripts/respaldar.sh`).
-- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: código con «(0)», nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
-  - sigue activo: borrar el «(0)» o la nota de la baja; ya no está: borrar la fila;
+- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
+  - dice que vendió o que está de baja y sigue activo: borrar esa nota; ya no está: poner «(0)» delante de la placa, o solo «0» si no tiene;
   - es la misma persona: escribir el nombre y el documento iguales en sus filas; son dos: poner a cada una su documento;
   - dos personas con el mismo nombre y documentos distintos: borrar las filas y registrarlas por pantalla.
+- **Todo código «0» está bloqueado, con placa o sin ella** (contadora, 26-dic). Se guarda como historial: la persona y, si hay placa, su vehículo dado de baja con su línea. No puede comprar hojas ni figura como socio. Si otra fila tiene la misma placa, la nota dice que vendió la herramienta. La lista no trae la fecha: se pone el 1-dic del año anterior a `GESTION_EXENTA`, para que no salga en las listas de quienes deben esa gestión.
+  - A quien entró como socio con código «0» el 25-dic se le cierra la afiliación que le abrió este programa. Si tiene un vehículo activo, otra fila sin «0» en duda, o la afiliación la abrió una persona, no se toca: sale en `socios-ya-en-el-sistema.csv` para darlo de baja por pantalla.
+  - Si uno vuelve: «Reactivar» en la ficha del vehículo y afiliarlo otra vez. Contabilidad decide qué debe de la gestión anterior.
+- **Al repetir, usar siempre la misma `SOCIOS_DESDE` y `GESTION_EXENTA` de la primera carga** (2026-12-23 y 2026). El programa no lo comprueba.
 - **Lo que se corrija por pantalla se corrige también en la lista** antes de repetir.
 - Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
 - Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.

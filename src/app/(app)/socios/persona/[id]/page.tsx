@@ -32,7 +32,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const mira = soloMira(rol);
   const id = idValido((await params).id);
   const bajaHecha = (await searchParams).aviso === "baja";
-  const { persona: p, afiliaciones, vehiculos, lineas } = await fichaPersona(id);
+  const { persona: p, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual(id);
@@ -65,6 +65,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
               </tbody>
             </table>
           </div>
+          {anteriores.length > 0 && <p className="hint">Antes tuvo: {anteriores.map((x, i) => (
+            <span key={`${x.id}-${x.hasta}`}>{i > 0 && ", "}<Link href={`/socios/vehiculo/${x.id}`} className="num">{x.placa ? formatearPlaca(x.placa) : "Sin placa"}</Link> (hasta el {formatearFecha(x.hasta)})</span>
+          ))}.</p>}
           {!mira && <p><Link href={`/socios/vehiculo/nuevo?titular=${p.id}`} className="btn">Registrar vehículo a su nombre</Link></p>}
 
           {habitual !== undefined && <>
