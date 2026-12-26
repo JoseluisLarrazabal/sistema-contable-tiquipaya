@@ -5,7 +5,7 @@
 | Fecha | 26-dic-2026 |
 | Origen | CEO, por medio del CTO: quiere en el sistema la página 19 del capítulo 3, «El ciclo contable» («Simulemos un día del sindicato») |
 | Encargo del CTO | Decidir dónde va y si se puede mejorar |
-| Estado | Diseñado. Se construye después de la parte 1 de [`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md). La migración en producción pide permiso aparte |
+| Estado | Construido en `feat/dia-sindicato` (26-dic). Sin publicar: falta la revisión, y la migración `20270207200000` en producción pide permiso aparte |
 
 ## Qué muestra la página
 
@@ -40,3 +40,15 @@ Se entiende que se pide con datos reales. Para simular ya está el sistema de pr
 3. Las sumas del mes son iguales a las de Estados financieros de ese periodo.
 4. Un día sin movimiento muestra la caja y ceros, no un error.
 5. AUX, SEC, VEN y FIS no pueden llamar a la función.
+
+## Cómo quedó
+
+Migración `20270207200000_resumen_dia`, prueba 203, pantalla `src/app/(app)/resumen/dia.tsx`.
+
+- **Orden en pantalla:** selector de día, seis cifras, «Por atender», tabla. La tabla crece con el día; puesta antes, «Por atender» quedaba a más de 1.500 píxeles. En el papel salen las cifras y la tabla, sin «Por atender».
+- **«Cobros y pagos»** en lugar de «Ingresos y gastos»: en la tabla también entran cobros de deudas, préstamos y garantías, que no son ingreso.
+- **Cifras de los libros** (ingresos, costos, gastos, excedente): `estados_financieros` al día menos al día anterior; el mes, menos el último día del mes anterior.
+- **Anulado el mismo día:** no sale en la tabla (suma cero); se dice cuántos fueron. Lo anulado de días anteriores va en «Anulaciones».
+- **Saldos de apertura:** salen como renglón propio y no cuentan como aumento del ahorro ni de los bancos.
+- **Sin caja:** si hay ingresos o gastos que no pasaron por la caja ese día (banco, crédito, material usado, depreciación), una línea lo dice.
+- **Sin probar con datos:** el renglón «Saldos de apertura» y los avisos de día sin cerrar y de operaciones sin asiento. Tiempo de respuesta sin medir con un libro grande (la función pide los estados financieros hasta tres veces).

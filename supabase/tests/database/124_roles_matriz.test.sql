@@ -69,6 +69,7 @@ insert into catalogo values
   ('consulta', 'ADM CON', 'estados_financieros flujo_efectivo cambios_patrimonio notas_eeff conciliacion'),
   ('cambio', 'ADM CON', 'guardar_nota_eeff quitar_nota_eeff'),
   ('consulta', 'ADM CON', 'balance_ajustado cierre_gestion cierre_gestion_configuracion'),
+  ('consulta', 'ADM CON', 'resumen_dia'),
   ('consulta', 'ADM', 'eeff_emitido'),
   ('cambio', 'ADM CON', 'cerrar_gestion enviar_a_revision guardar_ajuste_tipo guardar_cuentas_cierre iniciar_ajustes marcar_ajuste_cierre responder_observacion'),
   ('cambio', 'ADM', 'aprobar_eeff devolver_a_ajustes emitir_eeff observar_eeff reabrir_gestion resolver_observacion'),
