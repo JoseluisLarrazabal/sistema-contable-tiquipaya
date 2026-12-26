@@ -77,10 +77,10 @@ function Avisos({ d, conEnlace }: { d: Estados; conEnlace: boolean }) {
   );
 }
 
-// Una línea: si el detalle (socios, deudas, materiales y cajas) coincide con el libro a la misma fecha. El desglose está en Conciliación.
+// Una línea: si el detalle (socios, deudas, materiales y cajas) coincide con el libro a la misma fecha. El desglose está en Control de saldos.
 function Auxiliares({ r, corte }: { r: Awaited<ReturnType<typeof leerConciliacion>>; corte: string }) {
   const n = "datos" in r ? r.datos.diferencias : null;
-  const ver = <Link href={`/contabilidad/conciliacion?corte=${corte}`}>Ver en Conciliación</Link>;
+  const ver = <Link href={`/contabilidad/conciliacion?corte=${corte}`}>Ver en Control de saldos</Link>;
   if (n === 0) return <p className="lib-aviso ef-comprueba ef-aux"><Icono nombre="check" /><span><b>Auxiliares</b>: coinciden con el libro al {formatearFecha(corte)}.</span></p>;
   return (
     <p className="lib-aviso lib-nota ef-aux">

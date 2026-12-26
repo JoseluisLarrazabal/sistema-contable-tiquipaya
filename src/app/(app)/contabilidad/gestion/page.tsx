@@ -91,7 +91,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             <p>Antes de ajustar, revisa que el año esté completo y que el libro coincida con su detalle.</p>
             <p className="cg-enlaces">
               <Link href={rutaLibro("sumas", { desde: `${c.anio}-01-01`, hasta: termino ? c.fin : c.hoy })}>Sumas y Saldos</Link>
-              <Link href={`/contabilidad/conciliacion?corte=${termino ? c.fin : c.hoy}`}>Conciliación</Link>
+              <Link href={`/contabilidad/conciliacion?corte=${termino ? c.fin : c.hoy}`}>Control de saldos</Link>
               <Link href="/contabilidad/cierre">Cierre de mes</Link>
             </p>
             {etapa === "abierta" && (termino
