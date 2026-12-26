@@ -36,15 +36,15 @@ En producción no hay categorías, ni activos, ni asientos: todo se puede correg
 | 11 | No calcular hasta verificar las tres cuentas | Se avisa al registrar | Estado «Falta completar» en la categoría |
 | 12 | Crear una cuenta de activo con su acumulada y su gasto | Tres altas sueltas | Asistente, dentro de la parte 3 de [`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md) |
 
-## Lo que el documento no dice
+## Se empieza en limpio
 
-Son deducciones del equipo técnico al comparar el documento con el sistema; no las dijo el CEO ni la contadora.
+El CTO lo reafirmó el 26-dic: no se carga nada de 2026; el sistema empieza limpio con 2027. Quedan fuera los Bs 3.274,48 del documento, la depreciación de 2026 y la lista de bienes anteriores. El registro de activos arranca vacío y se llena con lo que se compre. Mientras los terrenos y edificios no estén cargados, el Balance no los muestra. Si algún día se cargan, la ficha ya admite lo depreciado antes del sistema.
 
-1. **El saldo es viejo.** Bs 3.274,48 es al 15/01/2026 (lo dice el documento, que también pide conciliarlo antes de la apertura) y el sistema parte a fines de diciembre. Si en los libros actuales no se registró más, falta la depreciación de 2026. Además el sistema trabaja por meses completos y esa fecha cae a mitad de mes.
-2. **Es muy poco** frente a los cerca de Bs 13,9 millones en terrenos y edificios ([`evaluacion-contable.md`](evaluacion-contable.md), sección 1); no está separado cuánto es terreno, que no se deprecia. O los edificios nunca se depreciaron, o es de otros bienes. Si no se depreciaron, la contadora decide cómo se corrige; no es gasto de 2027.
-3. **Quién paga el gasto.** Cada gasto lleva fondo y el documento no lo nombra. Hace falta uno por categoría.
-4. **Intangibles:** conserva `6210107` pero no da su trío. En el plan ya están `1250101` con `1250201` y `1250102` con `1250202`. Sirve el mismo cálculo.
-5. **Mejora o reparación:** hace falta un criterio para decidir cuándo una obra suma al costo y cuándo es gasto.
+## Lo que falta definir
+
+1. **Quién paga el gasto.** Cada gasto lleva fondo y el documento no lo nombra. Hace falta uno por categoría.
+2. **Intangibles:** el documento conserva `6210107` pero no da su trío. En el plan ya están `1250101` con `1250201` y `1250102` con `1250202`. Sirve el mismo cálculo.
+3. **Mejora o reparación:** hace falta un criterio para decidir cuándo una obra suma al costo y cuándo es gasto.
 
 ## Orden
 
@@ -57,7 +57,7 @@ La 1 conviene antes de cargar el primer activo. Las demás no bloquean el 28: la
 
 ## Lo define la contadora
 
-Vida útil y residual de cada categoría, fondo de cada una, si se registra cada mes o una vez al año, a qué bienes corresponden los Bs 3.274,48 y la lista de bienes con fecha, costo y lo depreciado al 31/12/2026.
+Vida útil, valor residual y fondo de cada categoría, y si se registra cada mes o una vez al año. Hace falta recién con el primer activo comprado.
 
 ## Cómo se comprueba
 
