@@ -92,10 +92,11 @@ pnpm cargar:socios --aplicar        # escribe
 - **Orden:** puede ir antes o después de la configuración. Ensayado el 25-dic en una base vacía, primero los socios y después la configuración, con una lista ficticia: los dos entran completos, repetirlos no agrega nada y ningún vehículo queda bloqueado para 2027.
 - En la computadora del CTO, `bash ~/carga-socios/cargar.sh` hace todo: pide el correo y la clave, revisa y pregunta antes de escribir.
 - **No se puede deshacer:** un socio o un vehículo no se borra. Primero el respaldo (`scripts/respaldar.sh`).
-- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: código con «(0)», nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
-  - sigue activo: borrar el «(0)» o la nota de la baja; ya no está: borrar la fila;
+- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
+  - dice que vendió o que está de baja y sigue activo: borrar esa nota; ya no está: poner «(0)» delante de la placa;
   - es la misma persona: escribir el nombre y el documento iguales en sus filas; son dos: poner a cada una su documento;
   - dos personas con el mismo nombre y documentos distintos: borrar las filas y registrarlas por pantalla.
+- **Código con «(0)»:** está bloqueado y se guarda como historial (contadora, 26-dic). Entra la persona, su línea con la afiliación cerrada y su vehículo dado de baja, con fecha del día anterior a `SOCIOS_DESDE`. Si otra fila tiene la misma placa, su nota dice que vendió la herramienta. Dos bloqueados con la misma placa van en días seguidos, porque la lista no dice cuál fue primero. No pueden comprar hojas ni figuran como socios. Si uno vuelve: «Reactivar» en la ficha del vehículo y afiliarlo otra vez; no se exime 2026, lo decide Contabilidad.
 - **Lo que se corrija por pantalla se corrige también en la lista** antes de repetir.
 - Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
 - Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.
