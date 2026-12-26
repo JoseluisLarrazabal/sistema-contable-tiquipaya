@@ -502,7 +502,7 @@ El registro diario, los libros y el cierre del día y del mes están publicados.
 | Informe económico a las bases | Funciona |
 | Plan de cuentas, cajas, precios principales, socios y vehículos | Cargados el 25 de diciembre |
 | Bancos y precios menores | Faltan los datos de la contadora. Sin un banco cargado no hay pase automático |
-| Libros con el encabezado y los niveles de la dirección (versión 3), año anterior en los estados definitivos y ajuste de valor del inventario | Terminado y probado; falta publicarlo |
+| Libros con el encabezado y los niveles de la dirección (versión 3), año anterior en los estados definitivos y ajuste de valor del inventario | Funciona |
 | Deuda contable de hojas no pagadas al cierre del año (`1120103`) | Funciona |
 | Cobros con talonario durante un corte | Funciona |
 | Registro de activos fijos | Funciona |
