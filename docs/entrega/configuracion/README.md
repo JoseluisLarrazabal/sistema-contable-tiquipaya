@@ -97,9 +97,9 @@ pnpm cargar:socios --aplicar        # escribe
   - es la misma persona: escribir el nombre y el documento iguales en sus filas; son dos: poner a cada una su documento;
   - dos personas con el mismo nombre y documentos distintos: borrar las filas y registrarlas por pantalla.
 - **Todo código «0» está bloqueado, con placa o sin ella** (contadora, 26-dic). Se guarda como historial: la persona y, si hay placa, su vehículo dado de baja con su línea. No puede comprar hojas ni figura como socio. Si otra fila tiene la misma placa, la nota dice que vendió la herramienta. La lista no trae la fecha: se pone el 1-dic del año anterior a `GESTION_EXENTA`, para que no salga en las listas de quienes deben esa gestión.
-  - A quien entró como socio con código «0» el 25-dic se le cierra la afiliación que le abrió este programa. Si tiene un vehículo activo o la afiliación la abrió una persona, no se toca: sale en `socios-ya-en-el-sistema.csv` para darlo de baja por pantalla.
+  - A quien entró como socio con código «0» el 25-dic se le cierra la afiliación que le abrió este programa. Si tiene un vehículo activo, otra fila sin «0» en duda, o la afiliación la abrió una persona, no se toca: sale en `socios-ya-en-el-sistema.csv` para darlo de baja por pantalla.
   - Si uno vuelve: «Reactivar» en la ficha del vehículo y afiliarlo otra vez. Contabilidad decide qué debe de la gestión anterior.
-- **Al repetir, usar siempre la misma `SOCIOS_DESDE` y `GESTION_EXENTA` de la primera carga** (2026-12-23 y 2026).
+- **Al repetir, usar siempre la misma `SOCIOS_DESDE` y `GESTION_EXENTA` de la primera carga** (2026-12-23 y 2026). El programa no lo comprueba.
 - **Lo que se corrija por pantalla se corrige también en la lista** antes de repetir.
 - Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
 - Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.

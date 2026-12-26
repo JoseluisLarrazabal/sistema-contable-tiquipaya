@@ -144,6 +144,39 @@ test("todo código 0 está bloqueado: se cierra la afiliación que abrió este p
   assert.deepEqual([vuelve.personas[0].lineas, vuelve.reabiertas.has("p2/L120")], [["L120"], true]);
 });
 
+test("código 0: no se cierra a quien puede seguir activo, ni se reabre lo que cerró una persona", () => {
+  const eva = (codigo, linea = "120") => f(codigo, "SUPUESTA PRUEBA EVA", linea), raul = (codigo) => f(codigo, "FICTICIO MUESTRA RAUL");
+  const poner = (hay) => { hay.afiliaciones.forEach((a, i) => { a.id = `a${i + 1}`; }); return hay; };
+  const ver = (filas, hay) => { const r = planificar(leer(...filas), hay, EX, "2025-12-01"); return [r.cierres, r.choques.map((c) => c.motivo).join(), r.personas.flatMap((p) => p.lineas)]; };
+  const base = poner(correr([eva(""), raul("5555 EEE")]).hay);
+  assert.deepEqual(ver([eva("0 0"), raul("5555 EEE")], base), [["a1"], "", []]);
+
+  // Tiene otra fila sin «0», en duda porque su línea no se reconoce.
+  const [cierres, motivo] = ver([eva("0"), eva("1234 ABC", "0"), raul("5555 EEE")], base);
+  assert.deepEqual(cierres, []);
+  assert.match(motivo, /otra fila sin «0» que está en duda/);
+
+  // Por pantalla se le transfirió el vehículo que la lista da a otra persona.
+  const transferido = structuredClone(base);
+  Object.assign(transferido.vehiculos[0], { titular_id: "p1" });
+  transferido.titulares[0].vigente_hasta = "2026-12-25";
+  transferido.titulares.push({ vehiculo_id: "v1", persona_id: "p1", vigente_desde: "2026-12-26", vigente_hasta: null });
+  assert.deepEqual(ver([eva("0"), raul("5555 EEE")], transferido)[0], []);
+  // La lista ya corregida: el vendedor no es el titular de hoy, así que no se pide dar de baja ese vehículo.
+  assert.doesNotMatch(ver([eva("5555 EEE"), raul("(0) 5555 EEE")], transferido)[1], /sigue activo/);
+
+  // El «0» cambió de línea, o quedó en duda por parecerse a otro: se avisa que sigue como socia.
+  assert.match(ver([eva("0", "127"), raul("5555 EEE")], base)[1], /sigue como socio: si está bloqueado/);
+  assert.match(ver([eva("0"), f("(0) 7777 GGG", "SUPUESTO PRUEBA EVA"), raul("5555 EEE")], base)[1], /en duda y en el sistema sigue como socio/);
+
+  // Contabilidad le cerró la afiliación el mismo día en que empezó: no se reabre.
+  const cerrada = structuredClone(base);
+  cerrada.afiliaciones[1].vigente_hasta = EX.desde;
+  const r = ver([eva(""), raul("5555 EEE")], cerrada);
+  assert.deepEqual(r[2], []);
+  assert.match(r[1], /está cerrada: si sigue, afiliarlo por pantalla/);
+});
+
 test("repetir no carga nada; lo que ya es de otro se informa y no se pisa", () => {
   const d = leer(f("1111 AAA", "FICTICIO PRUEBA JUAN", "120", "2010", "1234567"));
   const p = planificar(d, nada, EX);
