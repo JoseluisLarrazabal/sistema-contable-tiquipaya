@@ -58,8 +58,9 @@ select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', '  v_dep_ha
 select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', $a$  if v_dep > v_costo then
     raise exception 'lo ya depreciado no puede ser más que el costo' using errcode = 'P0001';
   end if;$a$, $d$  v_uso := coalesce(app.obl_fecha(p_datos -> 'en_uso_desde', 'la fecha en que quedó disponible'), v_fecha);
-  if v_uso < v_fecha or v_uso > app.hoy(v_org) then
-    raise exception 'la fecha en que quedó disponible va entre la de compra y hoy' using errcode = 'P0001';
+  -- Puede ser futura: un bien comprado que todavía no se usa.
+  if v_uso < v_fecha then
+    raise exception 'la fecha en que quedó disponible no puede ser anterior a la de compra' using errcode = 'P0001';
   end if;
   v_residual := coalesce(app.num_json(p_datos -> 'valor_residual', 'el valor residual', 2), 0);
   if v_residual < 0 or v_residual > v_costo then
@@ -84,6 +85,20 @@ select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', '  v_ubicac
     raise exception 'la categoría % no se deprecia: deja vacíos el valor residual y la vida útil', v_categoria using errcode = 'P0001';
   end if;
   v_ubicacion := app.obl_texto($d$);
+-- Lo que está en los libros como terreno u obra sale de ahí solo por reclasificación. «En los libros»: tiene asiento de compra o saldo
+-- inicial depreciado, o la cuenta de su categoría tiene más saldo del que explican los demás activos (saldo de apertura sin asiento anotado).
+select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', $a$      raise exception 'un activo dado de baja ya no se corrige' using errcode = 'P0001';
+    end if;$a$,
+  $d$      raise exception 'un activo dado de baja ya no se corrige' using errcode = 'P0001';
+    end if;
+    if v_viejo.categoria <> v_categoria and exists (
+         select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_viejo.categoria and not c.deprecia
+           and (v_viejo.asiento_id is not null or v_viejo.dep_inicial_hasta is not null
+             or (select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta q on q.org_id = v_org and q.id = l.cuenta_id
+                 where l.org_id = v_org and q.codigo = c.cuenta_activo)
+                > (select coalesce(sum(o.costo), 0) from app.activo_fijo o where o.org_id = v_org and o.categoria = c.codigo and o.estado <> 'baja' and o.id <> v_id))) then
+      raise exception '% está en los libros en una categoría que no se deprecia: pasarlo a otra se hace como reclasificación, que todavía no está en el sistema.', v_viejo.codigo using errcode = 'P0001';
+    end if;$d$);
 -- Con depreciación registrada: la disponibilidad queda fija; vida útil y residual cambian hacia adelante y con motivo.
 select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)',
   $a$    if (v_viejo.categoria, v_viejo.fecha_compra, v_viejo.costo, v_viejo.dep_inicial, v_viejo.dep_inicial_hasta) is distinct from (v_categoria, v_fecha, v_costo, v_dep, v_dep_hasta)
@@ -114,6 +129,30 @@ select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', 'dep_inicia
 select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', 'v_asiento, v_dep, v_dep_hasta)', 'v_asiento, v_dep, v_dep_hasta, v_uso, v_residual, v_vida)');
 
 select pg_temp.parchar_activos('public.activo_historial(uuid)', '''dep_inicial_hasta'', ''baja_fecha''', '''dep_inicial_hasta'', ''baja_fecha'', ''en_uso_desde'', ''valor_residual'', ''vida_util_anios''');
+-- El historial de cada activo sin vida propia incluye los cambios de la de su categoría: se mira cómo estaba el activo en ese momento.
+select pg_temp.parchar_activos('public.activo_historial(uuid)', $a$g.registro_id = p_id::text and g.accion = 'UPDATE') x$a$,
+  $d$g.registro_id = p_id::text and g.accion = 'UPDATE'
+            union all
+            select g.id, g.created_at, g.actor, g.motivo,
+              jsonb_build_array(jsonb_build_object('campo', 'vida_categoria', 'antes', g.antes ->> 'vida_util_anios', 'despues', g.despues ->> 'vida_util_anios'))
+            from app.audit_log g
+            cross join lateral (select f.despues from app.audit_log f
+              where f.org_id = v_org and f.tabla = 'activo_fijo' and f.registro_id = p_id::text and f.id < g.id order by f.id desc limit 1) e
+            where g.org_id = v_org and g.tabla = 'activo_categoria' and g.accion = 'UPDATE' and g.antes ->> 'vida_util_anios' is distinct from g.despues ->> 'vida_util_anios'
+              and g.despues ->> 'codigo' = e.despues ->> 'categoria' and e.despues ->> 'vida_util_anios' is null and e.despues ->> 'estado' <> 'baja') x$d$);
+
+-- Un año no se cierra en silencio con depreciación pendiente.
+select pg_temp.parchar_activos('app.gestion_faltas(uuid, int)', '  return v_faltas;', $d$  select count(*) into v_n from app.depreciacion_calculo(p_org, v_g.fecha_fin);
+  if v_n > 0 then
+    v_faltas := v_faltas || format('Falta registrar la depreciación al %s de %s, en Activos fijos, Depreciación. Lo que solo se controla va en una categoría que no se deprecia.',
+      to_char(v_g.fecha_fin, 'DD/MM/YYYY'), case v_n when 1 then '1 activo' else v_n || ' activos' end);
+  end if;
+  select count(*) into v_n from app.activo_sin_vida(p_org, v_g.fecha_fin);
+  if v_n > 0 then
+    v_faltas := v_faltas || (case v_n when 1 then '1 activo no tiene' else v_n || ' activos no tienen' end
+      || ' vida útil y su depreciación no se calcula: complétala en Configuración, Activos fijos.');
+  end if;
+  return v_faltas;$d$);
 drop function pg_temp.parchar_activos(regprocedure, text, text);
 
 -- ---------------------------------------------------------------- consultas
@@ -162,13 +201,14 @@ begin
     raise exception 'La fecha del reporte no puede ser futura.' using errcode = 'P0001';
   end if;
   return (
-    with a as (
+    with d as (select l.activo_id, sum(l.importe) as importe, sum(l.importe) filter (where l.hasta >= date_trunc('year', p_fecha)) as periodo
+                 from app.depreciacion_linea l where l.org_id = v_org and l.vivo and l.hasta <= p_fecha group by l.activo_id),
+    a as (
       select a.*, c.nombre as categoria_nombre, case when c.deprecia then coalesce(a.vida_util_anios, c.vida_util_anios) end as vida, c.deprecia, c.cuenta_activo, c.cuenta_acumulada,
              a.dep_inicial + coalesce(d.importe, 0) as acumulada, coalesce(d.periodo, 0) as periodo
       from app.activo_fijo a
       join app.activo_categoria c on c.org_id = v_org and c.codigo = a.categoria
-      left join (select l.activo_id, sum(l.importe) as importe, sum(l.importe) filter (where l.hasta >= date_trunc('year', p_fecha)) as periodo
-                 from app.depreciacion_linea l where l.org_id = v_org and l.vivo and l.hasta <= p_fecha group by l.activo_id) d on d.activo_id = a.id
+      left join d on d.activo_id = a.id
       where a.org_id = v_org and a.fecha_compra <= p_fecha and (a.estado <> 'baja' or a.baja_fecha > p_fecha)),
     r as (
       select x.cuenta, coalesce(sum(x.importe), 0) as registro from (
@@ -178,11 +218,17 @@ begin
       where x.cuenta is not null group by x.cuenta)
     select jsonb_build_object(
       'fecha', p_fecha,
+      -- El gasto del año de lo que ya no está: con esto el total es el del Mayor.
+      'periodo_bajas', (select coalesce(sum(d.periodo), 0) from d where not exists (select 1 from a where a.id = d.activo_id)),
       'activos', (select coalesce(jsonb_agg(jsonb_build_object('codigo', a.codigo, 'nombre', a.nombre, 'categoria', a.categoria_nombre, 'vida', a.vida, 'deprecia', a.deprecia, 'fecha_compra', a.fecha_compra,
                                                                'ubicacion', a.ubicacion, 'responsable', a.responsable, 'costo', a.costo, 'residual', a.valor_residual, 'periodo', a.periodo, 'acumulada', a.acumulada) order by a.categoria_nombre, length(a.codigo), a.codigo), '[]') from a),
       -- Con una categoría por cuenta del plan hay muchas sin nada en ningún lado: no se listan.
       'cuadre', (select coalesce(jsonb_agg(jsonb_build_object('cuenta', k.cuenta, 'registro', k.registro, 'libros', k.libros,
           'nombre', (select q.nombre from app.cuenta q join app.plan_cuentas p on p.org_id = q.org_id and p.id = q.plan_id where q.org_id = v_org and q.codigo = k.cuenta order by p.vigente_desde desc nulls last limit 1)) order by k.cuenta collate "C"), '[]')
+        -- Sin cuenta no hay con qué comparar: nunca cuenta como coincidencia.
+        || coalesce((select jsonb_build_array(jsonb_build_object('cuenta', null, 'nombre', 'Costo menos depreciación de categorías sin cuenta',
+              'registro', coalesce(sum(a.costo) filter (where a.cuenta_activo is null), 0) - coalesce(sum(a.acumulada) filter (where a.cuenta_acumulada is null), 0), 'libros', null))
+            from a having coalesce(sum(a.costo) filter (where a.cuenta_activo is null), 0) <> 0 or coalesce(sum(a.acumulada) filter (where a.cuenta_acumulada is null), 0) <> 0), '[]'::jsonb)
         from (select r.cuenta, r.registro, coalesce((select sum(l.debe - l.haber) from app.asiento_linea l join app.cuenta q on q.org_id = v_org and q.id = l.cuenta_id
                 join app.asiento s on s.org_id = v_org and s.id = l.asiento_id where l.org_id = v_org and q.codigo = r.cuenta and s.fecha <= p_fecha), 0) as libros from r) k
         where k.registro <> 0 or k.libros <> 0)));

@@ -2,7 +2,10 @@ begin;
 select no_plan();
 
 -- Reglas del CEO para activos fijos, etapa 1 (docs/plan-activos-reglas-ceo.md): cuentas, candados y categorías.
-create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
+create temp table reloj (hoy date);
+insert into reloj values ('2027-06-16');
+grant select on reloj to authenticated;
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select hoy from pg_temp.reloj $$;
 
 -- ============================================================ fixture: el plan modelo como está en producción
 insert into auth.users (id, email) values ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'), ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local');
@@ -37,6 +40,22 @@ select public.guardar_centro_costo('F1', 'Fondo Uno', '2027-01-01');
 select public.registrar_asiento_manual('saldo', '{"fecha":"2027-01-01","glosa":"Saldo de un edificio","respaldo":"Inventario ficticio","lineas":[{"cuenta":"1230201","debe":1000},{"cuenta":"31","haber":1000}]}') is not null;
 create temp view cuentas as select c.* from app.cuenta c where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 create temp view categorias as select c.* from app.activo_categoria c where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+
+-- ============================================================ de qué plan salen las categorías (el que rige hoy se prueba abajo)
+savepoint por_venir;
+update reloj set hoy = '2026-11-01';
+select is(pg_temp.err($$select app.activos_plan_ceo()$$), 'ok', 'un plan activado que todavía no rige no rompe');
+select is((select count(*)::int from categorias), 15, 'y da las categorías');
+rollback to por_venir;
+savepoint borrador;
+insert into app.org (id, nombre) values ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
+insert into app.plan_cuentas (org_id, codigo, nombre) values ('bbbbbbbb-0000-0000-0000-000000000001', 'B1', 'Borrador');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff, activa)
+select p.org_id, p.id, c.codigo, c.nombre, c.naturaleza, c.clase, c.imputable, c.requiere_auxiliar, c.moneda, c.rubro_eeff, c.activa
+from app.plan_cuentas p cross join cuentas c where p.codigo = 'B1' order by length(c.codigo), c.codigo;
+select is(pg_temp.err($$select app.activos_plan_ceo()$$), 'ok', 'con solo borradores tampoco');
+select is((select count(*)::int from app.activo_categoria where org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), 0, 'y ahí no crea categorías');
+rollback to borrador;
 
 -- ============================================================ el plan queda como el documento
 select is(pg_temp.err($$select app.activos_plan_ceo()$$), 'ok', 'se prepara un plan que ya tiene asientos');

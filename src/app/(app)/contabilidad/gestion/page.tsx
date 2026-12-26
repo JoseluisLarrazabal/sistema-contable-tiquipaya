@@ -151,7 +151,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
           <>
             <p>Un profesional externo revisa los <Link href={`/contabilidad/estados?corte=${termino ? c.fin : c.hoy}`}>estados financieros</Link> con sus notas. Desde que se envía, los meses y las notas de {c.anio} no se cambian.</p>
             {etapa === "en_ajustes" && (c.faltas.length > 0
-              ? <div className="lib-aviso lib-nota"><Icono nombre="triangle-alert" /><div><b>Falta para enviar a revisión</b><ul>{c.faltas.map((x) => <li key={x}>{x}</li>)}</ul></div></div>
+              ? <div className="lib-aviso lib-nota"><Icono nombre="triangle-alert" /><div><b>Falta para enviar a revisión</b><ul>{c.faltas.map((x) => <li key={x}>{x}</li>)}</ul>{c.faltas.some((x) => x.includes("depreciación")) && <p><Link href={`/contabilidad/activos/depreciacion?hasta=${c.fin}`}>Ir a Depreciación</Link></p>}</div></div>
               : <FormAccion accion={enviarARevision} boton="Enviar a revisión" aviso>{oculto}</FormAccion>)}
             {c.observaciones.length > 0 && (
               <ul className="cg-filas">

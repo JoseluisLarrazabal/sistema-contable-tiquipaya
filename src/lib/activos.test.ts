@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { faltaCategoria, hojaActivos, mesesTerminados, porCategoria, tasaAnual, totales, type Reporte } from "./activos.ts";
+import { coincide, faltaCategoria, hojaActivos, mesesTerminados, porCategoria, tasaAnual, totales, type Reporte } from "./activos.ts";
 
 test("mesesTerminados: solo fines de mes ya cumplidos, contando hoy si lo es", () => {
   assert.deepEqual(mesesTerminados("2028-03-20", 3), ["2028-02-29", "2028-01-31", "2027-12-31"]);
@@ -15,7 +15,7 @@ const r: Reporte = {
     { codigo: "AF-0003", nombre: "Otro", categoria: "Equipos", vida: 4, deprecia: true, fecha_compra: "2025-01-10", ubicacion: null, responsable: null, costo: 0.2, residual: 0, periodo: 0.2, acumulada: 0.1 },
     { codigo: "AF-0002", nombre: "Lote", categoria: "Terrenos", vida: null, deprecia: false, fecha_compra: "2027-01-20", ubicacion: null, responsable: null, costo: 50000, residual: 0, periodo: 0, acumulada: 0 },
   ],
-  cuadre: [{ cuenta: "12", nombre: "Equipos", registro: 8000.3, libros: 8000 }],
+  periodo_bajas: 0, cuadre: [{ cuenta: "12", nombre: "Equipos", registro: 8000.3, libros: 8000 }],
 };
 
 test("totales en centavos y por categoría", () => {
@@ -29,6 +29,16 @@ test("hojaActivos: mismos totales, el nombre siempre como texto y la diferencia 
   assert.deepEqual(total.slice(6).map((c) => c.value), [58000.3, "", 1000.3, 2000.3, 56000]);
   assert.equal(filas.flat().find((c) => c?.value === "=Equipo")?.type, String);
   assert.equal(filas.at(-1)![4].value, 0.3);
+});
+
+test("reporte: las bajas entran en el total del año y lo que no tiene cuenta nunca coincide", () => {
+  const sin = { cuenta: null, nombre: "Sin cuenta", registro: 0, libros: null };
+  const filas = hojaActivos({ ...r, periodo_bajas: 25.5, cuadre: [sin] }, "Org").filas as { value: unknown }[][];
+  assert.equal(filas.find((f) => f[1]?.value === "Depreciación del año de activos dados de baja")![8].value, 25.5);
+  assert.equal(filas.find((f) => f[1]?.value === "Total general")![8].value, 1025.8);
+  assert.deepEqual(filas.at(-1)!.map((c) => c.value), ["Sin cuenta elegida", "Sin cuenta", 0, "", ""]);
+  assert.equal(coincide(sin), false);
+  assert.equal(coincide({ cuenta: "12", nombre: null, registro: 0.3, libros: 0.3 }), true);
 });
 
 test("faltaCategoria: lo que impide registrar la depreciación", () => {

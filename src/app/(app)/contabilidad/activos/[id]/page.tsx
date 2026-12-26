@@ -65,7 +65,7 @@ function Datos({ a }: { a: Activo }) {
       <dt>Estado</dt><dd>{ESTADOS[a.estado]}{a.baja_motivo && `: ${a.baja_motivo}`}</dd>
       <dt>Categoría</dt><dd>{a.categoria_nombre}{!a.deprecia && " · no se deprecia"}</dd>
       <dt>Compra</dt><dd>{formatearFecha(a.fecha_compra)}</dd>
-      <dt>Disponible desde</dt><dd>{formatearFecha(a.en_uso_desde)}</dd>
+      <dt>Disponible desde</dt><dd>{formatearFecha(a.en_uso_desde)}{a.en_uso_desde > hoyIso() && ": todavía no se deprecia"}</dd>
       <dt>Costo</dt><dd>Bs {formatearMonto(costo)}</dd>
       {a.deprecia && (
         <>

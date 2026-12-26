@@ -6,7 +6,7 @@
 
 1. **Una vez, en «Configuración», «Categorías y vida útil de los activos»:** cada categoría lleva su vida útil, la cuenta del activo, la del gasto, la de la depreciación acumulada y el fondo que paga el gasto. Una categoría por cuenta: si dos edificios van a cuentas distintas, son dos categorías. Las del plan modelo ya vienen creadas con sus cuentas (11 que se deprecian, 3 terrenos y obras en curso), sin vida útil ni fondo: mientras falten dicen «Falta completar» y su depreciación no se registra. Abajo se eligen las cuentas de ganancia y pérdida por la venta o la baja.
 2. **Activos comprados antes de usar el sistema:** en la ficha se escribe lo ya depreciado y hasta qué mes. El cálculo sigue desde el siguiente. El costo y lo depreciado también tienen que estar en los saldos de apertura.
-   En la ficha van además, los tres opcionales: **disponible para usarse desde** (vacío = la fecha de compra), **valor residual** (vacío = 0) y **vida útil propia** (vacía = la de su categoría). La tasa anual se muestra calculada y el método es línea recta.
+   En la ficha van además, los tres opcionales: **disponible para usarse desde** (vacío = la fecha de compra; puede ser futura, para lo comprado que todavía no se usa), **valor residual** (vacío = 0) y **vida útil propia** (vacía = la de su categoría). La tasa anual se muestra calculada y el método es línea recta.
 3. **Depreciación:** «Contabilidad», «Activos fijos», «Depreciación». Se elige el fin de mes, el sistema muestra el cálculo activo por activo y Contabilidad lo registra. Se puede registrar mes a mes o el año entero de una vez: el total es el mismo.
 4. **Venta:** se cobra en «Otros ingresos» con un concepto que vaya a la cuenta de ganancia. Después, en la ficha del activo, «Venta o baja», se elige ese recibo. **Baja sin venta:** lo mismo, sin recibo.
 5. **Reporte:** costo, depreciación del año, acumulada, valor neto, residual y vida útil que aplica a la fecha que se pida, con la comparación contra los libros por cuenta. Se imprime o baja en Excel.
@@ -18,14 +18,16 @@
 - **Sin vida útil no se calcula** ni se puede dar de baja un activo con meses pendientes.
 - **Línea recta sobre el costo menos el valor residual**, por meses. El mes en que quedó disponible cuenta entero. Bs 8.000 a 4 años son 2.000 al año; Bs 6.000 a 5 años son 100 al mes.
 - **Nunca dos veces el mismo mes ni más que el costo menos el residual** (tampoco lo depreciado antes del sistema). El saldo por depreciar se reparte entre los meses que quedan; el último se lleva los centavos.
-- **Cambiar la vida útil o el residual** vale hacia adelante. Lo ya registrado no se toca. En la ficha de un activo con depreciación registrada pide motivo y queda en su historial.
+- **Cambiar la vida útil o el residual** vale hacia adelante. Lo ya registrado no se toca. En la ficha de un activo con depreciación registrada, y en una categoría con depreciación registrada, pide motivo y queda en la bitácora y en el historial de cada activo afectado.
+- **Lo que no se deprecia no pasa a depreciarse por un cambio de ficha.** Con activos dentro, esa categoría no cambia su cuenta del activo ni pasa a «se deprecia». Un activo de ahí que está en los libros (asiento de compra, saldo depreciado, o saldo en la cuenta que los demás no explican) no se mueve a otra categoría: es una reclasificación, que todavía no existe en el sistema.
+- **Un año no se envía a revisión con depreciación pendiente** ni con activos sin vida útil. Lo que solo se controla va en una categoría que no se deprecia.
 - **Asiento de la depreciación:** Debe gasto (con su fondo), Haber depreciación acumulada, con fecha del último día del mes. El del 31-dic queda marcado como ajuste de cierre.
 - **Asiento de la venta o la baja:** Debe depreciación acumulada, Haber costo. El valor neto es costo menos lo depreciado: el residual no se deprecia, pero sí se da de baja. Lo que el activo todavía valía se descuenta de lo cobrado, y lo que no alcanza es pérdida. Ejemplo: vale 5.833,33 y se cobran 7.000, la ganancia es 1.166,67.
 - **La venta y su recibo son del mismo año.** Si no, la ganancia quedaría repartida en dos.
 - **Lo de un año se registra en ese año:** mientras diciembre siga abierto, no se registra el año siguiente con meses pendientes del anterior.
 - **En el flujo de efectivo**, lo cobrado por la venta es inversión.
 - **Antes de dar de baja** se registra la depreciación hasta el mes anterior.
-- **Con depreciación registrada** no se cambian la categoría, la compra, la disponibilidad, el costo ni lo ya depreciado. Para corregirlos se anula antes la depreciación.
+- **Con depreciación registrada** no se cambian la categoría, la compra, la disponibilidad, el costo ni lo ya depreciado. Para corregirlos se anula antes la depreciación; al volver a calcular se usan la vida útil y el residual actuales.
 - **Anular** hace el asiento contrario con la misma fecha, si el mes sigue abierto. Primero la depreciación más reciente. El recibo de una venta no se anula mientras la baja esté vigente.
 - **Un activo que nunca estuvo en los libros** se puede dar de baja sin asiento.
 - Registran Contabilidad y Administración; el delegado y los fiscalizadores consultan.
@@ -40,8 +42,9 @@
 - Baja a mitad de un mes que ya se depreció entero: se acepta, y el reporte a un día intermedio de ese mes muestra una diferencia. A fin de mes cuadra.
 - No registrar a mano la depreciación de un activo que está en el registro: el sistema no la ve y la volvería a proponer.
 - Que la contadora confirme la vida útil, el fondo y el valor residual de cada categoría o activo.
-- «Dep. del año» del reporte cuenta lo registrado aquí a los activos que siguen en uso a esa fecha: no incluye lo de los dados de baja en el año ni lo depreciado antes del sistema.
-- Las categorías del plan modelo se crean al aplicar la migración, en las organizaciones que ya tienen el plan activo. Un plan cargado después trae las cuentas, pero no las categorías.
+- «Dep. del año» del reporte suma lo registrado aquí, con una línea aparte para los dados de baja: el total es el gasto del Mayor por depreciación. No incluye lo depreciado antes del sistema ni lo anotado a mano.
+- La comparación con los libros muestra «Sin cuenta elegida» cuando hay costo o depreciación en categorías sin cuenta.
+- Las categorías del plan modelo se crean al aplicar la migración, en las organizaciones con un plan activado (el que rige hoy o, si todavía no rige ninguno, el próximo). Un plan cargado después trae las cuentas, pero no las categorías.
 - Amortización de intangibles: es el mismo cálculo; basta una categoría con sus cuentas.
 - Las cuentas de la categoría conservan su código al cambiar de plan de cuentas ([`plan-cambio-plan.md`](plan-cambio-plan.md)).
 - Impresora real, Excel de Windows y lector de pantalla.

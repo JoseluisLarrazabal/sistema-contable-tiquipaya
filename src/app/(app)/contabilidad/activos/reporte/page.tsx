@@ -2,7 +2,7 @@ import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
-import { porCategoria, totales } from "@/lib/activos";
+import { BAJAS, coincide, porCategoria, totales, totalGeneral } from "@/lib/activos";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { fechaReal, hoyIso } from "@/lib/fechas";
@@ -23,8 +23,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   const hoy = hoyIso(), q = await searchParams;
   const fecha = typeof q.fecha === "string" && fechaReal(q.fecha) && q.fecha <= hoy ? q.fecha : hoy;
   const r = await leerReporte(fecha);
-  const d = "datos" in r ? r.datos : null, t = d && totales(d.activos);
-  const distintas = d?.cuadre.filter((c) => aCentavos(c.registro) !== aCentavos(c.libros)).length ?? 0;
+  const d = "datos" in r ? r.datos : null, t = d && totalGeneral(d);
+  const distintas = d?.cuadre.filter((c) => !coincide(c)).length ?? 0;
   return (
     <section className="view soc" aria-labelledby="titulo">
       <div className="rep-ui">
@@ -48,7 +48,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               <p className="rep-periodo">Al {formatearFecha(fecha)} · En bolivianos</p>
             </div>
           </header>
-          {d.activos.length === 0 ? <p className="rep-vacio">No había activos registrados a esa fecha.</p> : (
+          {d.activos.length === 0 && !d.periodo_bajas ? <p className="rep-vacio">No había activos registrados a esa fecha.</p> : (
             <table className="rep-tbl">
               <thead>
                 <tr>
@@ -70,6 +70,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
                     <Total clase="rep-sub" texto={`Total ${g.nombre}`} t={totales(g.filas)} />
                   </Fragment>
                 ))}
+                {d.periodo_bajas !== 0 && <tr><th scope="row" colSpan={6}>{BAJAS}</th><td className="num">{dinero(d.periodo_bajas)}</td><td colSpan={2} /></tr>}
                 <Total clase="rep-total" texto="Total general" t={t} />
               </tbody>
             </table>
@@ -77,14 +78,14 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
           <h3 className="sec">Comparación con los libros</h3>
           {d.cuadre.length === 0 ? <p className="rep-vacio">No hay nada que comparar a esa fecha: ni el registro ni los libros tienen saldo en las cuentas de las categorías.</p> : (
             <>
-              <p>{distintas === 0 ? "El registro y los libros coinciden." : `${distintas === 1 ? "Una cuenta no coincide" : `${distintas} cuentas no coinciden`}: hay una compra, una venta o un saldo inicial que está en un lado y falta en el otro.`}</p>
+              <p>{distintas === 0 ? "El registro y los libros coinciden." : `${distintas === 1 ? "Una cuenta no coincide" : `${distintas} cuentas no coinciden`}: hay una compra, una venta o un saldo inicial que está en un lado y falta en el otro, o una categoría sin cuenta elegida.`}</p>
               <table className="rep-tbl">
                 <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col" className="num">Este registro</th><th scope="col" className="num">Libros</th><th scope="col" className="num">Diferencia</th></tr></thead>
                 <tbody>
                   {d.cuadre.map((c) => (
-                    <tr key={c.cuenta}>
-                      <td><Link href={rutaMayorCodigo(c.cuenta)}>{c.cuenta}</Link></td><td>{c.nombre}</td><td className="num">{dinero(c.registro)}</td><td className="num">{dinero(c.libros)}</td>
-                      <td className="num">{formatearMonto(aCentavos(c.registro) - aCentavos(c.libros))}</td>
+                    <tr key={c.cuenta ?? "sin"}>
+                      <td>{c.cuenta ? <Link href={rutaMayorCodigo(c.cuenta)}>{c.cuenta}</Link> : <Link href="/configuracion/activos">Sin cuenta elegida</Link>}</td><td>{c.nombre}</td><td className="num">{dinero(c.registro)}</td>
+                      <td className="num">{c.libros === null ? "—" : dinero(c.libros)}</td><td className="num">{c.libros === null ? "—" : formatearMonto(aCentavos(c.registro) - aCentavos(c.libros))}</td>
                     </tr>
                   ))}
                 </tbody>

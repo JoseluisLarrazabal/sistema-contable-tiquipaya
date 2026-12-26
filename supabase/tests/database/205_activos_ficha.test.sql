@@ -19,7 +19,7 @@ values ('aaaaaaaa-0000-0000-0000-000000000001', 'v0', 'Plan 0', '2026-01-01', 'a
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
 from app.plan_cuentas p cross join (values
-  ('1', 'Activo', 'deudora', 'activo', false), ('12', 'Equipos', 'deudora', 'activo', true), ('13', 'Dep. acumulada', 'acreedora', 'activo', true), ('14', 'Terrenos', 'deudora', 'activo', true),
+  ('1', 'Activo', 'deudora', 'activo', false), ('12', 'Equipos', 'deudora', 'activo', true), ('13', 'Dep. acumulada', 'acreedora', 'activo', true), ('14', 'Terrenos', 'deudora', 'activo', true), ('15', 'Obras', 'deudora', 'activo', true),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ganancia', 'acreedora', 'ingreso', true),
   ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Depreciación', 'deudora', 'gasto', true), ('52', 'Pérdida', 'deudora', 'gasto', true)) v (codigo, nombre, nat, clase, imp);
 select public.guardar_centro_costo('F1', 'Fondo Uno', '2027-01-01');
@@ -38,7 +38,10 @@ create function pg_temp.en_reporte(p_fecha date, p_codigo text) returns jsonb la
 
 -- ============================================================ lo que se admite en la ficha
 select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-01-19"}')), '^P0001: la fecha en que quedó disponible', 'nunca antes de la compra');
-select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2028-02-11"}')), '^P0001: la fecha en que quedó disponible', 'ni futura');
+savepoint futuro;
+select is(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2028-03-01"}')), 'ok', 'puede ser futura: comprado y todavía sin usar');
+select is((select count(*)::int from app.depreciacion_calculo('aaaaaaaa-0000-0000-0000-000000000001', '2028-01-31')), 0, 'y mientras tanto no se deprecia');
+rollback to futuro;
 select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"valor_residual":5800.01}')), '^P0001: el valor residual va entre 0 y el costo', 'el residual no pasa del costo');
 select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"valor_residual":1000,"dep_inicial":4801,"dep_inicial_hasta":"2027-12-31"}')),
   '^P0001: lo ya depreciado no puede ser más que el costo menos el valor residual', 'lo depreciado antes tampoco pasa de costo − residual');
@@ -61,11 +64,23 @@ select is(pg_temp.calculo('a', '2040-12-31'), 4800.00, 'y nunca baja del residua
 select is(pg_temp.calculo('b', '2027-12-31'), 1200.00, 'la vida propia manda sobre la de la categoría');
 select is(pg_temp.calculo('c', '2027-12-31'), 120.00, 'con vida propia calcula aunque su categoría no la tenga');
 select is((select falta from public.depreciacion_previa('2027-12-31') where activo_id = pg_temp.v('d')), 'vida', 'sin ninguna de las dos, se avisa');
+create function pg_temp.faltas(p_anio int) returns text language sql as $$
+  select coalesce(string_agg(f, ' | '), '') from unnest(app.gestion_faltas('aaaaaaaa-0000-0000-0000-000000000001', p_anio)) f where f ~* 'depreciaci|vida útil' $$;
 select pg_temp.guardar(pg_temp.v('c'), pg_temp.datos('SV', '2027-01-01', 600)) is not null;
 select pg_temp.guardar(pg_temp.v('d'), pg_temp.datos('SV', '2027-01-01', 600, '{"dep_inicial":600,"dep_inicial_hasta":"2027-12-31"}')) is not null;
 
+-- ============================================================ el año no se cierra con depreciación pendiente
+select matches(pg_temp.faltas(2027), '^Falta registrar la depreciación al 31/12/2027 de 2 activos, en Activos fijos, Depreciación', 'lo calculable sin registrar es una falta');
+select matches(pg_temp.faltas(2027), '1 activo no tiene vida útil', 'y lo que no se puede calcular, otra');
+
 -- ============================================================ con depreciación registrada
 select is(public.registrar_depreciacion('2027-12-31', 2200) ->> 'total', '2200.00', 'se registra 2027: 1.000 y 1.200');
+select is(pg_temp.faltas(2027), '1 activo no tiene vida útil y su depreciación no se calcula: complétala en Configuración, Activos fijos.', 'registrada, queda solo el que no tiene vida útil');
+savepoint solo_control;
+select public.guardar_activo_categoria('{"codigo":"CONTROL","nombre":"Solo control","deprecia":false}');
+select is(pg_temp.guardar(pg_temp.v('c'), pg_temp.datos('CONTROL', '2027-01-01', 600)), 'ok', 'lo que solo se controla pasa a una categoría que no se deprecia');
+select is(pg_temp.faltas(2027), '', 'y ya no frena el cierre');
+rollback to solo_control;
 select matches(pg_temp.guardar(pg_temp.v('a'), pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-04-01","valor_residual":1000}')),
   '^P0001: AF-0001 ya tiene depreciación registrada', 'la disponibilidad queda fija');
 select matches(pg_temp.guardar(pg_temp.v('a'), pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-03-15","valor_residual":1000,"vida_util_anios":6}')),
@@ -93,6 +108,49 @@ select is((select (x ->> 'registro')::numeric from jsonb_array_elements(public.r
 select is(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a'), '{"fecha":"2028-02-10","motivo":"Se quemó"}')$$), 'ok', 'baja con residual');
 select results_eq($$select c.codigo, l.debe, l.haber from app.activo_fijo f join app.asiento_linea l on l.asiento_id = f.baja_asiento_id join app.cuenta c on c.id = l.cuenta_id
   where f.id = pg_temp.v('a') order by l.n$$, $$values ('13', 1070.97, 0.00), ('52', 4729.03, 0.00), ('12', 0.00, 5800.00)$$, 'el valor neto es costo − acumulada: el residual también se da de baja');
+
+-- ============================================================ reporte: el total del año es el gasto del Mayor
+create function pg_temp.gasto(p_desde date, p_hasta date) returns numeric language sql as $$
+  select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.cuenta c on c.id = l.cuenta_id
+  where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo = '51' and a.fecha between p_desde and p_hasta $$;
+create temp table rep as select public.reporte_activos('2028-02-10') as r;
+select is((select (r ->> 'periodo_bajas')::numeric from rep), 70.97, 'el dado de baja ya no está en la lista, pero su gasto del año sí');
+select is((select (r ->> 'periodo_bajas')::numeric + (select sum((x ->> 'periodo')::numeric) from jsonb_array_elements(r -> 'activos') x) from rep),
+  pg_temp.gasto('2028-01-01', '2028-02-10'), 'total del año = Mayor');
+select results_eq($$select (x ->> 'registro')::numeric, x ->> 'libros' from rep, jsonb_array_elements(r -> 'cuadre') x where x ->> 'cuenta' is null$$,
+  $$values (600.00, null::text)$$, 'lo de categorías sin cuenta sale aparte y sin libros: 1.200 de costo menos 600 depreciados');
+
+-- ============================================================ vida útil de la categoría
+insert into ids select 'e', public.guardar_activo(null, pg_temp.datos('EQ', '2028-01-05', 4800));
+create function pg_temp.vida(p_anios int, p_motivo text) returns text language sql as $$
+  select pg_temp.err(format('select public.guardar_activo_categoria(%L)', jsonb_build_object('codigo', 'EQ', 'nombre', 'Equipos', 'deprecia', true, 'vida_util_anios', p_anios,
+    'cuenta_activo', '12', 'cuenta_gasto', '51', 'cuenta_acumulada', '13', 'fondo', 'F1', 'motivo', p_motivo))) $$;
+create function pg_temp.cambios_vida(p_k text) returns text language sql as $$
+  select coalesce(string_agg(concat_ws(' ', k ->> 'antes', k ->> 'despues', x ->> 'motivo'), ', '), '')
+  from jsonb_array_elements(public.activo_historial(pg_temp.v(p_k)) -> 'cambios') x, jsonb_array_elements(x -> 'campos') k where k ->> 'campo' = 'vida_categoria' $$;
+select matches(pg_temp.vida(5, null), '^P0001: Escribe el motivo del cambio de la vida útil', 'con depreciación registrada pide motivo');
+select is(pg_temp.vida(5, 'Criterio de la contadora'), 'ok', 'con motivo, cambia');
+select is((select count(*)::int from app.audit_log where tabla = 'activo_categoria' and accion = 'UPDATE' and motivo = 'Criterio de la contadora'), 1, 'queda en la bitácora');
+select is(pg_temp.cambios_vida('e'), '4 5 Criterio de la contadora', 'y en el historial del activo que usa la de la categoría');
+select is(pg_temp.cambios_vida('b'), '', 'no en el que tiene vida propia');
+insert into ids select 'f', public.guardar_activo(null, pg_temp.datos('EQ', '2028-01-05', 4800));
+select is(pg_temp.cambios_vida('f'), '', 'ni en el que se registró después');
+
+-- ============================================================ lo que no se deprecia no pasa a depreciarse
+create function pg_temp.terreno(p_cuenta text, p_deprecia boolean) returns text language sql as $$
+  select pg_temp.err(format('select public.guardar_activo_categoria(%L)', jsonb_build_object('codigo', 'TERRENO', 'nombre', 'Terrenos', 'deprecia', p_deprecia, 'cuenta_activo', p_cuenta))) $$;
+insert into ids select 'lote', public.guardar_activo(null, pg_temp.datos('TERRENO', '2027-02-01', 100));
+select matches(pg_temp.terreno('15', false), '^P0001: La categoría TERRENO no se deprecia y ya tiene activos', 'con activos, no cambia su cuenta');
+select matches(pg_temp.terreno('15', true), '^P0001: La categoría TERRENO no se deprecia y ya tiene activos', 'ni pasa a depreciarse');
+select is(pg_temp.terreno('14', false), 'ok', 'lo demás se sigue corrigiendo');
+savepoint no_esta;
+select is(pg_temp.guardar(pg_temp.v('lote'), pg_temp.datos('EQ', '2027-02-01', 100)), 'ok', 'mal anotado y fuera de los libros, se corrige');
+rollback to no_esta;
+select app.crear_asiento('2028-02-01', 'ajuste', 'Saldo de un terreno', '[{"cuenta":"14","debe":100},{"cuenta":"41","haber":100,"centro_costo":"F1"}]') is not null;
+select matches(pg_temp.guardar(pg_temp.v('lote'), pg_temp.datos('EQ', '2027-02-01', 100)), '^P0001: AF-\d+ está en los libros.*reclasificación', 'con su saldo en los libros, no sale de terrenos');
+select matches(pg_temp.guardar(null, pg_temp.datos('TERRENO', '2027-02-01', 50, jsonb_build_object('asiento_numero', (select max(numero)::text from app.asiento where fecha = '2028-02-01'), 'asiento_anio', '2028'))), '^ok$', 'un terreno con asiento de compra');
+select matches(pg_temp.guardar((select id from app.activo_fijo where categoria = 'TERRENO' and asiento_id is not null), pg_temp.datos('EQ', '2027-02-01', 50)),
+  '^P0001: AF-\d+ está en los libros', 'tampoco sale, aunque la cuenta tenga de sobra');
 
 select * from finish();
 rollback;

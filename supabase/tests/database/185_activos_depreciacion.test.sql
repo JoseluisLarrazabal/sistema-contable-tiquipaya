@@ -105,7 +105,7 @@ select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"
   '^P0001: La categoría EQ ya tiene depreciación o bajas', 'la cuenta acumulada tampoco se cambia');
 -- La vida útil sí, y vale hacia adelante: quedan 6.000 y pasa de 4 a 6 años (60 meses por delante).
 savepoint vida;
-select public.guardar_activo_categoria('{"codigo":"EQ","nombre":"Equipos","deprecia":true,"vida_util_anios":6,"cuenta_activo":"12","cuenta_gasto":"51","cuenta_acumulada":"13","fondo":"F1"}') is not null;
+select public.guardar_activo_categoria('{"codigo":"EQ","nombre":"Equipos","deprecia":true,"vida_util_anios":6,"cuenta_activo":"12","cuenta_gasto":"51","cuenta_acumulada":"13","fondo":"F1","motivo":"Revisión de la vida útil"}') is not null;
 select is(pg_temp.previa('2028-01-31'), 100.00, 'con la vida útil cambiada, 6.000 en 60 meses');
 rollback to vida;
 

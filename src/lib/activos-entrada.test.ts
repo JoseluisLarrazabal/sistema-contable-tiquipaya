@@ -79,13 +79,13 @@ test("estado: la baja no se da desde el formulario", () => {
   assert.throws(() => estado(fd({ e: "baja" }), "e"), Invalida);
 });
 
-test("datosCalculo: vacío es lo de antes; la disponibilidad no va antes de la compra ni el residual pasa del costo", () => {
-  const leer = (o: Record<string, string>) => datosCalculo(fd(o), "2027-01-10", 4800, "2027-06-16");
+test("datosCalculo: vacío es lo de antes; la disponibilidad puede ser futura y no va antes de la compra, ni el residual pasa del costo", () => {
+  const leer = (o: Record<string, string>) => datosCalculo(fd(o), "2027-01-10", 4800);
   assert.deepEqual(leer({}), { en_uso_desde: null, valor_residual: 0, vida_util_anios: null, motivo: null });
   assert.deepEqual(leer({ en_uso_desde: "2027-03-01", valor_residual: "800,50", vida_util_anios: "5", motivo: "Peritaje" }),
     { en_uso_desde: "2027-03-01", valor_residual: 800.5, vida_util_anios: 5, motivo: "Peritaje" });
-  assert.throws(() => leer({ en_uso_desde: "2027-01-09" }), /entre la fecha de compra/);
-  assert.throws(() => leer({ en_uso_desde: "2027-07-01" }), /entre la fecha de compra/);
+  assert.throws(() => leer({ en_uso_desde: "2027-01-09" }), /anterior a la fecha de compra/);
+  assert.equal(leer({ en_uso_desde: "2999-07-01" }).en_uso_desde, "2999-07-01");
   assert.throws(() => leer({ valor_residual: "4800,01" }), /entre 0 y el costo/);
   assert.throws(() => leer({ vida_util_anios: "0" }), /entre 1 y 100/);
 });

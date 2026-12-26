@@ -92,7 +92,10 @@ select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)',
   end if;
 $a$, '');
 select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)', '  v_fondo text;', '  v_fondo text;
+  v_motivo text;
   v_otra record;');
+select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)', $a$'cuenta_acumulada', 'fondo'], 'la categoría de activo');$a$,
+  $d$'cuenta_acumulada', 'fondo', 'motivo'], 'la categoría de activo');$d$);
 select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)',
   '  insert into app.activo_categoria (org_id, codigo, nombre, deprecia, vida_util_anios, cuenta_activo, cuenta_gasto, cuenta_acumulada, fondo)',
   $d$  if v_deprecia and v_vida is null
@@ -101,6 +104,20 @@ select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)',
                  where a.org_id = v_org and a.categoria = v_codigo) then
     raise exception 'La categoría % ya tiene depreciación registrada: la vida útil se puede cambiar, pero no dejar vacía.', v_codigo using errcode = 'P0001';
   end if;
+  -- Con activos dentro, lo que no se deprecia no pasa a depreciarse ni cambia de cuenta: eso es una reclasificación.
+  if exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo and not c.deprecia
+               and (v_deprecia or c.cuenta_activo <> coalesce(v_activo, ''))
+               and exists (select 1 from app.activo_fijo a where a.org_id = v_org and a.categoria = v_codigo)) then
+    raise exception 'La categoría % no se deprecia y ya tiene activos: no puede pasar a depreciarse ni cambiar su cuenta del activo. Eso se hace como reclasificación, que todavía no está en el sistema.', v_codigo using errcode = 'P0001';
+  end if;
+  v_motivo := app.obl_texto(p_datos -> 'motivo', 'el motivo del cambio', 200, false);
+  if v_motivo is null
+     and exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo and c.vida_util_anios <> v_vida)
+     and exists (select 1 from app.activo_fijo a join app.depreciacion_linea l on l.org_id = a.org_id and l.activo_id = a.id and l.vivo
+                 where a.org_id = v_org and a.categoria = v_codigo) then
+    raise exception 'Escribe el motivo del cambio de la vida útil: esta categoría ya tiene depreciación registrada.' using errcode = 'P0001';
+  end if;
+  perform app.fijar_contexto_auditoria(v_motivo);
   select c.nombre, case when c.cuenta_activo = v_activo then v_activo else v_acumulada end as cuenta into v_otra
   from app.activo_categoria c
   where c.org_id = v_org and c.codigo <> v_codigo and (c.cuenta_activo = v_activo or c.cuenta_acumulada = v_acumulada) limit 1;
@@ -200,7 +217,10 @@ begin
     ('1230301', '6210102', '1240104'), ('1230302', '6210102', '1240111'),
     ('1230801', '6210103', '1240105'), ('1230802', '6210104', '1240106'), ('1230803', '6210105', '1240107'),
     ('1230804', '6210106', '1240108'), ('1230805', '6210108', '1240109'), ('1230806', '6210109', '1240110')) v (activo, gasto, acumulada)
-  join app.cuenta a on a.org_id = o.id and a.plan_id = app.plan_vigente(o.id, app.hoy(o.id)) and a.codigo = v.activo
+  -- El plan vigente hoy y, si todavía no rige ninguno, el próximo ya activado. Con solo borradores no hay categorías.
+  join app.cuenta a on a.org_id = o.id and a.codigo = v.activo and a.plan_id = coalesce(
+      (select p.id from app.plan_cuentas p where p.org_id = o.id and p.vigente_desde <= app.hoy(o.id) order by p.vigente_desde desc limit 1),
+      (select p.id from app.plan_cuentas p where p.org_id = o.id and p.vigente_desde > app.hoy(o.id) order by p.vigente_desde limit 1))
     and a.imputable and a.activa and a.clase = 'activo' and a.naturaleza = 'deudora'
   where (select count(*) from app.cuenta c where c.org_id = o.id and c.plan_id = a.plan_id and c.codigo in ('12401', '62101')) = 2
     and (v.gasto is null or (select count(*) from app.cuenta c where c.org_id = o.id and c.plan_id = a.plan_id and c.codigo in (v.gasto, v.acumulada) and c.imputable and c.activa) = 2)

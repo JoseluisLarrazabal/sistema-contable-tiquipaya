@@ -15,6 +15,7 @@ export function FormCategoria({ c, conf }: { c: Categoria | null; conf: Configur
       <Campo id={`nombre-${id}`} name="nombre" etiqueta="Nombre" required maxLength={100} defaultValue={c?.nombre} />
       <label className="lib-check"><input type="checkbox" name="deprecia" value="si" defaultChecked={c?.deprecia ?? true} />Se deprecia</label>
       <Campo id={`vida-${id}`} name="vida_util_anios" etiqueta="Vida útil (años)" inputMode="numeric" defaultValue={c?.vida_util_anios ?? ""} ayuda="De 1 a 100 años. Si la contadora todavía no la confirmó, déjala vacía. Si no se deprecia, va vacía. Un cambio vale hacia adelante: lo ya registrado no se toca." />
+      {c && <Campo id={`motivo-${id}`} name="motivo" etiqueta="Motivo del cambio de la vida útil" maxLength={200} ayuda="Se pide si la categoría ya tiene depreciación registrada." />}
       <SelectorCuenta name="cuenta_activo" etiqueta="Cuenta del activo (su costo)" cuentas={cuentas("activo")} inicial={c?.cuenta_activo} />
       <SelectorCuenta name="cuenta_gasto" etiqueta="Cuenta del gasto de depreciación" cuentas={cuentas("gasto")} inicial={c?.cuenta_gasto} />
       <SelectorCuenta name="cuenta_acumulada" etiqueta="Cuenta de la depreciación acumulada" cuentas={cuentas("acumulada")} inicial={c?.cuenta_acumulada} />
