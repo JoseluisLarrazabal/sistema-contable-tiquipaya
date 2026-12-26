@@ -49,7 +49,7 @@ Migración `20270207200000_resumen_dia`, prueba 203, pantalla `src/app/(app)/res
 - **«Cobros y pagos»** en lugar de «Ingresos y gastos»: en la tabla también entran cobros de deudas, préstamos y garantías, que no son ingreso.
 - **Cifras de los libros** (ingresos, costos, gastos, excedente): una sola suma de asientos del primer día del mes a la fecha, sin cierre ni traspaso de plan; costos = gasto de código 5. La prueba 203 exige igualdad con `estados_financieros`, día y mes, también 1-ene, 31-dic y después del asiento de cierre.
 - **Cobro y pago del mismo concepto** (venta y compra): van en renglones aparte, «(cobro)» y «(pago)». «Dinero que cambia de lugar» sigue neto.
-- **«Pasivo por ahorros»**, como la lámina del CEO, con la nota «Lo que se debe devolver a los socios».
+- **«Pasivo por ahorros»**, como la lámina del CEO, con la nota «Aumento del día en lo que se debe devolver a los socios».
 - **Día sin cerrar:** avisa solo si ese día tuvo algo que se cierra, como en `cierre_estado`: ni solo el pase automático al banco, ni solo movimientos del banco, ni solo asientos manuales.
 - **Aviso de descuadre:** abre Conciliación al corte de ese día.
 - **Qué abre cada renglón:**

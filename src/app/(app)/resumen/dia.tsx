@@ -111,7 +111,7 @@ export function DiaSindicato({ d, org, usuario, children }: { d: Dia; org: strin
           <Cifra ruta={rutaCajaDia(fecha)} titulo="Aumento en bancos" valor={`Bs ${conSigno(bs.bancos)}`}>{usd && enDolares(usd.bancos)}</Cifra>
           <Cifra ruta={rutaDiarioDia(fecha)} titulo="Ingresos" valor={`Bs ${importe(l.ingresos)}`} />
           <Cifra ruta={rutaCajaDia(fecha)} titulo="Pasivo por ahorros" valor={`Bs ${conSigno(bs.ahorro)}`}>
-            Lo que se debe devolver a los socios{usd && Number(usd.ahorro) !== 0 && `. ${enDolares(usd.ahorro)}`}
+            Aumento del día en lo que se debe devolver a los socios{usd && Number(usd.ahorro) !== 0 && `. ${enDolares(usd.ahorro)}`}
           </Cifra>
           <Cifra ruta={rutaDiarioDia(fecha)} titulo="Gastos" valor={`Bs ${importe(gastos)}`}>Costos {importe(l.costos)} · gastos {importe(l.gastos)}</Cifra>
           <Cifra ruta={rutaDiarioDia(fecha)} titulo={Number(l.excedente) < 0 ? "Déficit del día" : "Excedente del día"} valor={`Bs ${importe(l.excedente)}`} negativo={Number(l.excedente) < 0}>
