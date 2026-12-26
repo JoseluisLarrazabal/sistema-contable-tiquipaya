@@ -338,14 +338,14 @@ select is((select count(*)::int from app.operacion), 0, 'ninguno de los intentos
 
 -- ============================================================ caso: cobro de hoja Bs 90 y ahorro Bs 10 en operaciones y asientos separados
 insert into op values ('f1', pg_temp.ro('{"idempotency_key":"k-f1","sentido":"entrada","caja":"ING","fecha":"2025-02-03","lineas":[{"concepto":"HOJA","importe":5000}]}'));
-select is(pg_temp.lineas(pg_temp.id('f1')), '11 D 5000.00 | 41 H 5000.00', 'fondeo de la caja de ingresos');
+select is(pg_temp.lineas(pg_temp.id('f1')), '11 D 5000.00 | 41 H 5000.00', 'fondeo de la caja general');
 insert into op values
   ('h1', pg_temp.ro(format('{"idempotency_key":"k-h1","sentido":"entrada","caja":"ING","fecha":"2025-02-10","grupo_id":"11111111-0000-0000-0000-000000000001",
      "persona_id":"%s","lineas":[{"concepto":"HOJA","cantidad":1,"precio":90,"semana":6,"gestion":2025}]}', (select id from app.persona where codigo = 'P1'))::jsonb)),
   ('a1', pg_temp.ro(format('{"idempotency_key":"k-a1","sentido":"entrada","caja":"AHO","fecha":"2025-02-10","grupo_id":"11111111-0000-0000-0000-000000000001",
      "persona_id":"%s","lineas":[{"concepto":"AHORRO","importe":10}]}', (select id from app.persona where codigo = 'P1'))::jsonb));
 select results_eq($$select serie, numero, total, moneda, sentido, caja_id = (select id from app.caja where codigo = 'ING') from app.operacion where id = pg_temp.id('h1')$$,
-  $$values ('HR', 2::bigint, 90.00, 'BOB', 'entrada', true)$$, 'la hoja es la operación HR número 2 por Bs 90 en la caja de ingresos');
+  $$values ('HR', 2::bigint, 90.00, 'BOB', 'entrada', true)$$, 'la hoja es la operación HR número 2 por Bs 90 en la caja general');
 select results_eq($$select serie, numero, total, caja_id = (select id from app.caja where codigo = 'AHO') from app.operacion where id = pg_temp.id('a1')$$,
   $$values ('AH', 1::bigint, 10.00, true)$$, 'el ahorro es otra operación (AH) por Bs 10 en la caja de ahorro');
 select is(pg_temp.lineas(pg_temp.id('h1')), '11 D 90.00 | 41 H 90.00', 'asiento de la hoja: Caja 90 / Ingreso 90');
@@ -365,7 +365,7 @@ select results_eq($$select semana, gestion, cantidad, precio, importe from app.o
   $$values (6, 2025, 1.0000, 90.00, 90.00)$$, 'la línea guarda semana, gestión, cantidad y precio');
 select results_eq($$select count(*)::int, count(distinct grupo_id)::int from app.operacion where grupo_id = '11111111-0000-0000-0000-000000000001'$$,
   $$values (2, 1)$$, 'la hoja y el ahorro comparten grupo_id');
-select is(pg_temp.saldo('ING'), 5090.00, 'saldo de la caja de ingresos: 5000 + 90');
+select is(pg_temp.saldo('ING'), 5090.00, 'saldo de la caja general: 5000 + 90');
 select is(pg_temp.saldo('AHO'), 10.00, 'saldo de la caja de ahorro: 10');
 select is(pg_temp.cuadre(), '', 'control general tras la hoja y el ahorro: cada caja = su cuenta en el mayor');
 

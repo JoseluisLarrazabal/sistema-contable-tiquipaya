@@ -25,7 +25,7 @@ ingreso,10021,Devolución de préstamo a institución,1120601,1120603,base,No es
 ingreso,10023,Habilitación doble herramienta,4110403,,base,,MV,ambos,por validar,no,no,no
 ingreso,10024,Certificación GNV,4110405,,base,,MV,ambos,por validar,no,no,no
 ingreso,10025,Servicio de transporte,4130105,,base,,IN,CON,por validar,no,no,no
-ingreso,10026,Caja chica,1110102,1110103,base,Traspaso o rendición. No es ingreso,TR,CON,por validar,no,si,no
+ingreso,10026,Caja chica,1110109,1110111,base,Traspaso o rendición. No es ingreso,TR,CON,por validar,no,si,no
 ingreso,10027,Otros ingresos,4310101,,base,Detalle obligatorio,IN,CON,por validar,no,si,no
 ingreso,10030,Ingreso de línea nueva,4110304,3110102,no crear,Duplicado de 10020; unificar en 10020. No crear,IN,CON,por validar,no,por validar,si
 ingreso,10031,Ingresos varios,4310101,,no crear,Inactivo en el catálogo actual. No crear,IN,CON,por validar,no,si,no
@@ -56,7 +56,7 @@ egreso,6115008,Aportes sindicales y otros,6111106,,base,,EG,CON,por validar,no,s
 egreso,6110102,Beneficios sociales,6110102,2130102,base,,EG,CON,por validar,no,si,si
 egreso,1130901,Bienes de uso,1230801,6110802,base,Activo si se capitaliza; gasto si se consume,EG,CON,por validar,no,si,si
 egreso,6115005,Bono de cumpleaños,6120103,,base,,EG,CON,por validar,no,si,si
-egreso,1110102,Caja chica / desembolso,1110102,,base,Traspaso. El gasto va en la rendición,TR,CON,por validar,no,si,no
+egreso,1110102,Caja chica / desembolso,1110109,,base,Traspaso. El gasto va en la rendición,TR,CON,por validar,no,si,no
 egreso,6111102,Colaboración a instituciones y OTB,6111102,,base,,EG,CON,por validar,no,si,no
 egreso,6110117,Comité consultivo,6110117,,base,,EG,CON,por validar,no,si,no
 egreso,6110117,Cuota mortuoria,6120104,,por validar,Gasto del sindicato o recaudación de terceros (DEC-16),EG,CON,por validar,no,si,si
@@ -99,7 +99,7 @@ egreso,6110403,Servicio de auditoría,6110403,,base,,EG,CON,por validar,no,si,si
 egreso,6115001,Servicio de transporte,6110703,,base,,EG,CON,por validar,no,si,si
 egreso,1120602,Préstamo al afiliado,1120602,1120603,base,Activo por cobrar. No es gasto,EG,CON,por validar,no,si,si
 egreso,6130102,Préstamo por nivelación de hojas,1120602,1120103,por validar,Préstamo real o CxC reconocida,EG,CON,por validar,no,si,si
-egreso,1110103,Caja chica Tribunal de Honor,1110103,,base,Requiere activar la cuenta,TR,CON,por validar,no,si,no
+egreso,1110103,Caja chica Tribunal de Honor,1110111,,base,Requiere activar la cuenta,TR,CON,por validar,no,si,no
 egreso,6110208,Refrigerios y refrescos,6110208,,base,,EG,CON,por validar,no,si,si
 egreso,6111103,Resguardo de paradas y aportes a Tránsito,6111103,,base,,EG,CON,por validar,no,si,no
 egreso,1110301,Retiro bancario,1110101,1110301,base,Traspaso,TR,CON,por validar,no,si,no

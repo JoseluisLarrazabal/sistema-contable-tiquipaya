@@ -129,7 +129,7 @@ select org_id, id, '19', 'Dólares en custodia', 'deudora', 'activo', true, fals
 select public.guardar_caja('CUS', 'Dólares en custodia', 'ingresos', 'USD', '19');
 select matches(app.sin_caja('aaaaaaaa-0000-0000-0000-000000000001'), 'con@test.local \(ingresos \$us\)', 'con la custodia creada, Configuración avisa que falta asignar la caja en dólares');
 select pg_temp.como('CON');
-select matches(pg_temp.cobrar('e5', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), '^P0001: No tienes una caja de ingresos en dólares asignada', 'y no entra a la custodia por error');
+select matches(pg_temp.cobrar('e5', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), '^P0001: No tienes una caja general en dólares asignada', 'y no entra a la custodia por error');
 select pg_temp.como('ADM');
 select public.asignar_caja((select id from quien where rol = 'CON'), 'ingresos', 'USD', 'IUS');
 select pg_temp.como('CON');
@@ -138,7 +138,7 @@ select matches(pg_temp.cobrar('e6', '{"importe":7,"moneda":"USD","pagador":"Tall
 rollback to custodia;
 select pg_temp.como('ADM-B');
 select public.abrir_gestion(2027);
-select matches(pg_temp.cobrar('e4', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), '^P0001: no hay una caja de ingresos en dólares configurada', 'sin caja en dólares lo dice');
+select matches(pg_temp.cobrar('e4', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), '^P0001: no hay una caja general en dólares configurada', 'sin caja en dólares lo dice');
 select pg_temp.como('CON');
 
 -- ============================================================ recibo impreso y anulación

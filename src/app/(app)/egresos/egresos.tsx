@@ -285,7 +285,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
       {!soloLectura && (
         <>
           <form id="eg-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
-            {sinCajas && leido && <p className="err" role="alert"><Icono nombre="circle-alert" />No hay una caja de ingresos en bolivianos configurada.</p>}
+            {sinCajas && leido && <p className="err" role="alert"><Icono nombre="circle-alert" />No hay una caja general en bolivianos configurada.</p>}
             <div className="frm-campos eg-fila4">
               <div className="field">
                 <label htmlFor="eg-caja">Sale de</label>

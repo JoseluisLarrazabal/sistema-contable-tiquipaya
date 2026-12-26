@@ -290,7 +290,7 @@ select is(pg_temp.mayor('24'), -3500.00, 'se suma a lo que ya se debía');
 select is((select count(*)::int from app.obligacion_cuota c where c.obligacion_id = pg_temp.oid('recib')), 2, 'con dos cuotas');
 select is(pg_temp.cuadre(), '', 'caja = mayor con los préstamos');
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
-  'caja', 'AHO', 'importe', 10, 'descripcion', 'x'))$$), 'caja de ingresos', 'no se mueve la caja de ahorro');
+  'caja', 'AHO', 'importe', 10, 'descripcion', 'x'))$$), 'caja general', 'no se mueve la caja de ahorro');
 select pg_temp.tasa(null);
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
   'caja', 'IUS', 'importe', 10, 'descripcion', 'x'))$$), 'Falta el tipo de cambio', 'en dólares exige la tasa del día');

@@ -3,22 +3,22 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 11,Activo corriente,deudora,activo,false,false,BOB,,1,2,true
 111,Disponibilidades,deudora,activo,false,false,BOB,,11,3,true
 11101,Caja y fondos fijos,deudora,activo,false,false,BOB,,111,4,true
-1110101,Caja moneda nacional (M/N),deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110102,Caja chica Administración,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
-1110103,Caja chica Tribunal de Honor,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
-1110104,Caja moneda extranjera (M/E),deudora,activo,true,false,USD,Disponibilidades,11101,5,true
-1110105,Caja de ahorros de socios M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110106,Efectivo de terceros en custodia M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
-1110107,Caja de ahorros de socios M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
+1110101,Caja general Contadora M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110102,Caja general Auxiliar M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110103,Caja de ahorros de socios Contadora,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110104,Caja de ahorros de socios Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110105,Caja especial de ahorros Secretaria,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110106,Caja moneda extranjera M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,true
+1110107,Efectivo de terceros en custodia,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
 1110108,Efectivo de terceros en custodia M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
-1110109,Caja moneda nacional (M/N) - Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110110,Caja moneda nacional (M/N) - Delegado,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110111,Caja de ahorros de socios M/N - Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110112,Caja de ahorros de socios M/N - Secretaría,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110109,Caja chica Administración,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
+1110110,Caja general Delegado M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110111,Caja chica Tribunal de Honor,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
+1110112,Caja de ahorros de socios M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
 11103,Bancos y cooperativas,deudora,activo,false,false,BOB,,111,4,true
-1110301,Bancos y cooperativas M/N,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
-1110302,Bancos y cooperativas M/E,deudora,activo,true,false,USD,Disponibilidades,11103,5,false
-1110303,Fondos bancarios de ahorro separados,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
+1110301,Banco cuenta principal M/N,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
+1110302,Banco cuenta Otros Ingresos M/N,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
+1110303,Bancos y cooperativas M/E,deudora,activo,true,false,USD,Disponibilidades,11103,5,false
 11105,Transferencias monetarias,deudora,activo,false,false,BOB,,111,4,true
 1110501,Efectivo y depósitos en tránsito,deudora,activo,true,false,BOB,Disponibilidades,11105,5,true
 1110502,Transferencias entre bancos en tránsito,deudora,activo,true,false,BOB,Disponibilidades,11105,5,false

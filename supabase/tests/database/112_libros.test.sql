@@ -135,7 +135,7 @@ select pg_temp.asi('a9', pg_temp.f('2027-06-15'), 'ajuste', 'Cargo errado', arra
 select pg_temp.rev('a10', 'a9', pg_temp.f('2027-06-15')); -- el mismo día
 select pg_temp.rev('a11', 'a4', pg_temp.f('2027-06-16')); -- fuera de los periodos que terminan el 15
 
--- Operaciones: tres cobros en la caja de ingresos (uno se anula) y dos sin asiento en la de ahorro
+-- Operaciones: tres cobros en la caja general (uno se anula) y dos sin asiento en la de ahorro
 select pg_temp.ins('o1', pg_temp.f('2027-06-12'), 'ING', 90, 'HOJA');
 select pg_temp.ins('o2', pg_temp.f('2027-06-12'), 'ING', 90, 'HOJA');
 select pg_temp.ins('o3', pg_temp.f('2027-06-14'), 'ING', 90, 'HOJA');
@@ -270,8 +270,8 @@ select is((select (r ->> 'saldo_anterior')::numeric || '|' || (r ->> 'saldo_fina
 select is((select jsonb_array_length(r -> 'movimientos') from pg_temp.mayor('11103', '2027-06-16', '2027-06-16') r), 1, 'la reversión de la compra de papel es su único movimiento del 16');
 -- La caja del sistema y el libro dicen lo mismo
 select is((select (r ->> 'saldo_final')::numeric from pg_temp.mayor('11101', '2026-06-17', '2027-06-16') r), (select app.caja_saldo('aaaaaaaa-0000-0000-0000-000000000001', id) from app.caja where codigo = 'ING' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
-  'el saldo del Mayor de la caja de ingresos = el saldo de la caja');
-select is((select (r ->> 'saldo_final')::numeric from pg_temp.mayor('11101', '2027-06-10', '2027-06-16') r), 180.00, 'caja de ingresos: 90 + 90 - 90 + 90');
+  'el saldo del Mayor de la caja general = el saldo de la caja');
+select is((select (r ->> 'saldo_final')::numeric from pg_temp.mayor('11101', '2027-06-10', '2027-06-16') r), 180.00, 'caja general: 90 + 90 - 90 + 90');
 select is((select (r ->> 'saldo_final')::numeric from pg_temp.mayor('11102', '2026-06-17', '2027-06-16') r) + 60, (select app.caja_saldo('aaaaaaaa-0000-0000-0000-000000000001', id) from app.caja where codigo = 'AHO' and org_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
   'caja de ahorro: la diferencia con la caja son sus 60 sin asiento');
 

@@ -23,7 +23,7 @@
 10023;Habilitación doble herramienta;Ingreso;MV;También ventanilla;4110403;FON-BC;;2026-01-01;;;no;no;por validar;Falta el precio en Bs;Importe libre, solo Contabilidad, mismo fondo;Bolsa Común: ingreso propio sin reparto específico (contadora 22-dic, SIS-154)
 10024;Certificación GNV;Ingreso;MV;También ventanilla;4110405;FON-BC;;2026-01-01;;;no;no;por validar;Falta el precio en Bs;Importe libre, solo Contabilidad, mismo fondo;Bolsa Común: ingreso propio sin reparto específico (contadora 22-dic, SIS-154)
 10025;Servicio de transporte;Ingreso;IN;También ventanilla;4130105;FON-BC;;2026-01-01;;;no;no;por validar;Falta el precio en Bs;Importe libre, solo Contabilidad, mismo fondo;Bolsa Común: ingreso propio sin reparto específico (contadora 22-dic, SIS-154). La auxiliar cobra todo menos alquileres (contadora 22-dic)
-10026;Caja chica;Ingreso;TR;Contabilidad y Administración;1110102;;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
+10026;Caja chica;Ingreso;TR;Contabilidad y Administración;1110109;;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
 10027;Otros ingresos;Ingreso;IN;Contabilidad y Administración;4310101;FON-BC;libre;2026-01-01;;;no;no;listo;;;Escribir siempre el detalle. Bolsa Común: ingreso propio sin reparto específico (contadora 22-dic, SIS-154)
 10033;Alquiler de lavadero;Ingreso;IN;Contabilidad y Administración;4130102;FON-BC;libre;2026-01-01;;;si;no;listo;;;10033 queda solo para el lavadero (CEO 22-dic). Alquileres a la Bolsa Común (contadora 22-dic, SIS-147). La lista de precios del sistema anterior (17-dic) dice Bs 1000: se deja importe libre
 10034;Alquiler de auditorio;Ingreso;IN;Contabilidad y Administración;4130103;FON-BC;libre;2026-01-01;;;si;no;listo;;;Alquileres a la Bolsa Común (contadora 22-dic, SIS-147)
@@ -49,7 +49,7 @@ EG-6115008;Aportes sindicales y otros;Egreso (gasto);EG;Contabilidad y Administr
 EG-6110102;Beneficios sociales;Egreso (gasto);EG;Contabilidad y Administración;6110102;al registrar;libre;2026-01-01;;;si;no;listo;;;
 EG-1130901;Bienes de uso;Egreso (gasto);EG;Contabilidad y Administración;1230801;al registrar;libre;2026-01-01;;;no;no;por validar;¿Es activo (1230801) o gasto (6110802)? ¿Un concepto para cada caso?;;
 EG-6115005;Bono de cumpleaños;Egreso (gasto);EG;Contabilidad y Administración;6120103;al registrar;libre;2026-01-01;;;si;no;listo;;;
-EG-1110102;Caja chica / desembolso;Egreso (gasto);TR;Contabilidad y Administración;1110102;al registrar;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
+EG-1110102;Caja chica / desembolso;Egreso (gasto);TR;Contabilidad y Administración;1110109;al registrar;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
 EG-6111102;Colaboración a instituciones y OTB;Egreso (gasto);EG;Contabilidad y Administración;6111102;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-6110117;Comité consultivo;Egreso (gasto);EG;Contabilidad y Administración;6110117;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-6110117-2;Cuota mortuoria;Egreso (gasto);EG;Contabilidad y Administración;6120104;al registrar;libre;2026-01-01;;;no;no;por validar;¿Es gasto del sindicato o dinero recaudado para terceros?;;
@@ -92,7 +92,7 @@ EG-6110403;Servicio de auditoría;Egreso (gasto);EG;Contabilidad y Administraci�
 EG-6115001-7;Servicio de transporte;Egreso (gasto);EG;Contabilidad y Administración;6110703;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-1120602;Préstamo al afiliado;Egreso (gasto);EG;Contabilidad y Administración;1120602;al registrar;libre;2026-01-01;;;si;no;no se carga;Se registra en Cuentas por cobrar y por pagar;;
 EG-6130102;Préstamo por nivelación de hojas;Egreso (gasto);EG;Contabilidad y Administración;1120602;al registrar;libre;2026-01-01;;;si;no;no se carga;Se registra en Cuentas por cobrar y por pagar;;
-EG-1110103;Caja chica Tribunal de Honor;Egreso (gasto);TR;Contabilidad y Administración;1110103;al registrar;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
+EG-1110103;Caja chica Tribunal de Honor;Egreso (gasto);TR;Contabilidad y Administración;1110111;al registrar;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
 EG-6110208;Refrigerios y refrescos;Egreso (gasto);EG;Contabilidad y Administración;6110208;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-6111103;Resguardo de paradas y aportes a Tránsito;Egreso (gasto);EG;Contabilidad y Administración;6111103;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-1110301-3;Retiro bancario;Egreso (gasto);TR;Contabilidad y Administración;1110101;al registrar;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;

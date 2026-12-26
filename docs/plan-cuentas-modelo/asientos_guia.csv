@@ -1,5 +1,5 @@
 caso,linea,cuenta,debe,haber,moneda,control
-ajuste_caja_usd_100,1,1110104,100,,BOB,Partida USD 100; tasa 10→11; 1.000→1.100. Cuenta M/E (USD); el ajuste se expresa en Bs. V1.0 pág. 24
+ajuste_caja_usd_100,1,1110106,100,,BOB,Partida USD 100; tasa 10→11; 1.000→1.100. Cuenta M/E (USD); el ajuste se expresa en Bs. V1.0 pág. 24
 ajuste_caja_usd_100,2,4210202,,100,BOB,Ajuste por diferencia de cambio ganada al cierre; mostrar neto del rubro Diferencias de Cambio. V1.0 pág. 24
 ajuste_prestamo_usd_1000,1,6310202,1000,,BOB,Partida USD 1.000; tasa 10→11; 10.000→11.000. V1.0 pág. 24
 ajuste_prestamo_usd_1000,2,2120105,,1000,BOB,Préstamos por pagar M/E corto plazo (V1.1; V1.0 decía 2120102). Cuenta en USD; ajuste en Bs. V1.0 pág. 24
@@ -17,10 +17,10 @@ nivelacion_3_hojas_cxc_270,1,1120103,270,,BOB,Cuenta 1120103 inactiva en V1.1: a
 nivelacion_3_hojas_cxc_270,2,4110102,,270,BOB,SOLO si existe criterio de nacimiento de CxC y devengo. V1.0 pág. 25
 cobrar_1_hoja_cxc_90,1,1110101,90,,BOB,V1.0 pág. 25
 cobrar_1_hoja_cxc_90,2,1120103,,90,BOB,Saldo 180; cobro íntegro de cada hoja; no ingreso otra vez. Cuenta 1120103 inactiva en V1.1. V1.0 pág. 25
-ahorro_socio_10,1,1110105,10,,BOB,Caja real = 1110105 (caja de ahorros separada). V1.0 pág. 25
+ahorro_socio_10,1,1110103,10,,BOB,Caja real = 1110103 (caja de ahorros separada). V1.0 pág. 25
 ahorro_socio_10,2,2140101,,10,BOB,Recibo separado y auxiliar por socio. V1.0 pág. 25
 devolver_ahorro_10,1,2140101,10,,BOB,V1.0 pág. 25
-devolver_ahorro_10,2,1110105,,10,BOB,Secretaria campaña; contadora anticipada con carta. V1.0 pág. 25
+devolver_ahorro_10,2,1110103,,10,BOB,Secretaria campaña; contadora anticipada con carta. V1.0 pág. 25
 garantia_reembolsable_800,1,1110101,800,,BOB,V1.0 pág. 25
 garantia_reembolsable_800,2,2140103,,800,BOB,"Contrato; tarifario histórico 800 de referencia, no fija. V1.0 pág. 25"
 devolucion_garantia_800,1,2140103,800,,BOB,V1.0 pág. 25
@@ -46,7 +46,7 @@ entrega_canaston_costo_1000,1,6120101,1000,,BOB,V1.0 pág. 26
 entrega_canaston_costo_1000,2,1130201,,1000,BOB,Acta de entrega; no volver a reconocer gasto al pagar proveedor. V1.0 pág. 26
 depositar_efectivo_500,1,1110301,500,,BOB,V1.0 pág. 26
 depositar_efectivo_500,2,1110101,,500,BOB,"Si no confirmado, considerar 1110501 (efectivo y depósitos en tránsito). V1.0 pág. 26"
-constituir_caja_chica_200,1,1110102,200,,BOB,Cuenta 1110102 inactiva en V1.1: activar antes de usar. V1.0 pág. 26
+constituir_caja_chica_200,1,1110109,200,,BOB,Cuenta 1110109 inactiva en V1.1: activar antes de usar. V1.0 pág. 26
 constituir_caja_chica_200,2,1110101,,200,BOB,Fondo real autorizado. V1.0 pág. 26
 entregar_dinero_para_rendir_300,1,1120303,300,,BOB,V1.0 pág. 26
 entregar_dinero_para_rendir_300,2,1110101,,300,BOB,Gasto al liquidar rendición; devolver sobrante. V1.0 pág. 26

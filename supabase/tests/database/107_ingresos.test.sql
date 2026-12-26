@@ -323,8 +323,8 @@ select pg_temp.aux2();
 select is((select count(*)::int from public.ingresos_de_hoy()), 0, 'otro AUX no ve lo de su compañero');
 select pg_temp.admb();
 select is((select count(*)::int from public.ingresos_de_hoy()), 0, 'otra org no ve nada');
-select is(pg_temp.err($$select public.registrar_ingreso('b1', pg_temp.d('LIBREB', 5))$$), 'P0001: no hay una caja de ingresos en bolivianos configurada', 'sin caja de ingresos en Bs: mensaje claro');
-select is(pg_temp.err($$select public.registrar_ingreso('b2', pg_temp.d('AFIL', 5))$$), 'P0001: no hay una caja de ingresos en bolivianos configurada', 'y no usa la caja de otra org');
+select is(pg_temp.err($$select public.registrar_ingreso('b1', pg_temp.d('LIBREB', 5))$$), 'P0001: no hay una caja general en bolivianos configurada', 'sin caja general en Bs: mensaje claro');
+select is(pg_temp.err($$select public.registrar_ingreso('b2', pg_temp.d('AFIL', 5))$$), 'P0001: no hay una caja general en bolivianos configurada', 'y no usa la caja de otra org');
 select pg_temp.nadie();
 select is(pg_temp.err($$select public.ingresos_de_hoy()$$), '42501: sin organización activa', 'sin membresía: 42501');
 
