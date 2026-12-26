@@ -26,7 +26,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | ROL-06 · **CEO** | **Hecha.** El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
 | BAN-06 y OPE-05 · **CEO** | **Hechas.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
 | CXC-05, CC-02 | **Hechas.** Estado de cuenta en Excel e informe a las bases | Equipo técnico |
-| Socios y vehículos | **Cargados en producción el 25-dic:** 843 personas y 847 vehículos. La contadora respondió el 26-dic que todo código «0» está bloqueado: al repetir el programa entran como historial y de las 283 dudas quedan 134 ([respuestas](fuentes/respuestas-contadora-2026-12-26.md)) | Equipo técnico y CTO |
+| Socios y vehículos | **Cargados en producción el 25 y 26-dic:** 967 personas (770 socios activos), 853 vehículos activos y 135 bloqueados como historial. La contadora respondió el 26-dic que todo código «0» está bloqueado: al repetir el programa entran como historial y de las 283 dudas quedan 134 ([respuestas](fuentes/respuestas-contadora-2026-12-26.md)) | Equipo técnico y CTO |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato. **Cargado en producción el 25-dic lo que estaba listo** (precios principales, feriados nacionales, 62 conceptos, 46 materiales, 6 cajas, 6 fondos); faltan 52 filas por validar | Anett |
 | ARQ-09 y COM-04 | **Hechas** (25-dic): arqueos juntos con nombres para firmar y tres firmas en los pagos | Equipo técnico |
 | AHO-06 | **Hecha** (25-dic): ahorro habitual por socio, y camioneta por mes | Equipo técnico |
@@ -73,6 +73,8 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | DEC-17 | Préstamos en dólares |
 | CTB-07 | **Hecha** (24-dic). Cambio de versión del plan de cuentas: los saldos pasan con asientos, por socio, fondo y deuda ([`plan-cambio-plan.md`](plan-cambio-plan.md)). Migración `20270206400000`, prueba 186 |
 | KAR-04, APO-01 | Kardex y aportes |
+
+**Pedido nuevo del CEO (26-dic):** «Plan de cuentas» como módulo propio, con contraseña, alta a mano y subcuentas que aparecen solas en cobro. Propuesto en [`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md); espera el visto bueno del CTO.
 
 ### 5. Lo último en entrar, y lo primero en quedar fuera
 

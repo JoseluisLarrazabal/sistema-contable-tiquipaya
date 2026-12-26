@@ -1,0 +1,88 @@
+# Plan: «Plan de cuentas» como módulo propio
+
+| | |
+|---|---|
+| Fecha | 26-dic-2026 |
+| Origen | CEO, 26-dic, pasado por el CTO: [`fuentes/aclaraciones-ceo-2026-12-26.md`](fuentes/aclaraciones-ceo-2026-12-26.md) |
+| Estado | **Propuesto.** Falta el visto bueno del CTO para construir y, aparte, para cada migración en producción |
+
+## Lo que pide y lo que hay
+
+| Pide el CEO | Hoy | Falta |
+|---|---|---|
+| Botón «Plan de cuentas», como Kardex | Está dentro de Configuración, solo para CON y ADM | Entrada propia en el menú |
+| El plan actual y, aparte, agregar un plan | Todo en una pantalla | Dos vistas |
+| Ver cuentas y subcuentas por familia y grupo | Se pliega por grupo de dos cifras; dentro es una lista corrida, sin nombre de nivel ni saldo | Árbol de cinco niveles, con nombre, y las personas dentro |
+| Contraseña para cambiar | Solo el rol, y motivo al apagar | Pedirla y exigirla en la base |
+| Crear el plan a mano | Un plan nuevo solo se llena con un archivo; a mano, solo en el plan vigente | Alta a mano en el borrador |
+| Una caja nueva en Bs o dólares sale en cobro | Tres pasos en dos pantallas: cuenta, caja y asignación. Quien cobra no ve en qué caja entra ni puede elegir | Un solo paso, y la caja visible en el cobro |
+| Lo mismo para todo lo automático | La cuenta y su uso (concepto, banco, deuda) se crean por separado | Preguntar el uso al crear la subcuenta |
+| El socio sale en el plan con su código | El código existe (`2140101-0007`) y sale en Diario y Mayor, solo con movimiento | Mostrarlo en el plan desde que se crea |
+
+## Partes
+
+Cada una es un PR con su migración y se puede usar sola.
+
+### 1. Módulo y árbol (solo lectura)
+
+- Menú «Plan de cuentas» (`/plan`) para ADM, CON, VEN y FIS. Cambiar sigue siendo de CON y ADM. La ruta vieja redirige.
+- Dos vistas: «Plan actual» y «Agregar un plan».
+- Niveles: Clase (1 cifra), Grupo (2), Subgrupo (3), Cuenta (5), Subcuenta (7) y Persona. Contraer y expandir como en Sumas y Saldos (`arbol.tsx`), buscar por código, nombre o persona, ver apagadas, papel y Excel. Códigos con puntos, como los escribe el CEO; se guardan sin puntos.
+- Cada subcuenta dice dónde se usa (`app.cuenta_usos`) y su saldo.
+- **Personas:** se abren al pedirlas, por páginas. En ahorro (`2140101`) y cuentas por cobrar de socios (`1120101`) salen todos los socios, aunque tengan cero. En las demás cuentas con persona, quien tenga movimiento. La ficha del socio muestra sus códigos.
+- No se crea una cuenta de siete cifras por socio: cada cuenta admite 99 y hay 770 socios. La persona es un nivel más, `cuenta-número`, con el número fijo que ya tiene.
+
+### 2. Contraseña y plan a mano
+
+- «Cambiar el plan» pide la contraseña **de quien está usando el sistema** y abre los cambios por 10 minutos. Se comprueba como en «Cambiar clave», con el mismo tope de intentos.
+- La base exige ese permiso en agregar, renombrar, encender, apagar, importar, activar y volver a borrador. Solo el servidor puede darlo, después de comprobar la contraseña. Queda en la bitácora. Sin plan activo no se exige: la carga inicial sigue igual.
+- «Agregar un plan»: empezar vacío o como copia del actual, y llenarlo a mano con el mismo árbol. El archivo CSV queda como opción secundaria.
+- Un plan nuevo no toca el actual hasta activarlo, el primer día de un mes. Si hay saldos, usa el pase que ya existe ([`plan-cambio-plan.md`](plan-cambio-plan.md)).
+
+### 3. Crear la subcuenta con su uso
+
+Un solo formulario y una sola transacción: o se crea todo o nada. Según dónde se agrega:
+
+| Dentro de | Pregunta | Dónde aparece |
+|---|---|---|
+| `11101` Caja | General o ahorro, y quién la usa | Cobro, arqueo, cierre, traspasos, reportes |
+| `11103` Bancos | Banco, número, general o ahorros | Traspasos, pase automático, conciliación, egresos |
+| `4` Ingresos | Precio o importe libre, fondo o reparto, quién cobra | Otros ingresos |
+| `5` y `6` Costos y gastos | Fondo o «al registrar» | Egresos |
+| Por cobrar y por pagar | Si se maneja como deuda | Cuentas |
+| Materiales y activos fijos | Nada: enlace a su ficha, que pide precio, costo o vida útil | Materiales, Activos |
+
+- Se puede contestar «Solo contabilidad»: la cuenta existe y no sale en ninguna pantalla.
+- El sistema no supone el fondo, el precio ni quién cobra: sin ese dato no la ofrece para cobrar.
+- Reutiliza `guardar_caja`, `asignar_caja`, `guardar_cuenta_bancaria`, `guardar_concepto`, `guardar_regla_simple` y `marcar_cuenta_deuda`.
+
+### 4. La caja en el cobro
+
+- Cada cobro muestra «Entra a: Caja general Auxiliar M/N».
+- Una persona puede tener varias cajas del mismo tipo y moneda, una de ellas habitual. Con más de una, elige en el cobro.
+- La caja elegida viaja con el cobro y la base comprueba que esté asignada a esa persona. Un reintento no cambia de caja.
+- Las hojas de ruta, frecuencias y ahorro se cobran en Bs. Una caja en dólares sale en Otros ingresos y en deudas en dólares.
+
+## Trampas
+
+- Con el primer asiento, el código y la moneda de una cuenta quedan fijos. Se cambia el nombre, se apaga o se activa otro plan; nunca se borra.
+- La parte 4 toca todos los cobros (`app.caja_de`) y va la última: pruebas de dos personas a la vez, reintento, arqueo, cierre y anulación.
+- El programa `cargar-configuracion.mjs` cambia el plan: con plan activo tendrá que pasar también por la contraseña.
+- El árbol con personas muestra nombres: no lo ven AUX ni SEC.
+- El número de la persona no se cambia ni se reutiliza.
+
+## Cómo se comprueba
+
+1. Una caja nueva en Bs y otra en dólares, creadas desde el plan, reciben un cobro, se arquean y cuadran con el Mayor.
+2. Una cuenta de ingreso y una de gasto nuevas se cobran y se pagan sin pasar por otra pantalla.
+3. Un socio nuevo sale en el plan con su código antes de su primer movimiento, y es el mismo del Mayor.
+4. Sin contraseña, o pasados los 10 minutos, la base rechaza cada cambio aunque se llame sin la pantalla.
+5. Si falla un paso al crear la subcuenta, no queda nada a medias.
+6. Un plan hecho a mano se activa y los libros del anterior no cambian.
+
+## Por confirmar con el CEO
+
+Se construye con lo propuesto si no dice otra cosa.
+
+1. La contraseña es la de cada usuario. Una única para todos no dice quién hizo el cambio.
+2. La auxiliar ve en qué caja cobra y solo elige entre las que se le asignaron.

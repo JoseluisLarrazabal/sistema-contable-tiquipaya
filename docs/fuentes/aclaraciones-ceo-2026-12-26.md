@@ -24,6 +24,10 @@ Se puede hacer porque el libro no tiene ningún asiento. Con el primer asiento l
 
 Los documentos anteriores al 26-dic citan los códigos viejos; vale esta tabla.
 
+## «Plan de cuentas» como módulo
+
+Pasado por el CTO: un botón «Plan de cuentas», como Kardex, con el plan actual y otra opción para agregar un plan. En el actual se ven cuentas y subcuentas separadas por familia y grupo. Para cambiarlo pide contraseña. El plan se crea a mano. Si el sindicato crece y hace falta una caja nueva en Bs o dólares, debe salir en cobro; lo mismo para todo lo automático al crear una subcuenta. Crear un socio crea indirectamente una subcuenta: el socio debe verse en el plan con su código. Análisis y propuesta: [`plan-modulo-plan-cuentas.md`](../plan-modulo-plan-cuentas.md).
+
 ## Por confirmar
 
 - **Nombre de `1110302`.** «Otros Ingresos» en una cuenta exclusiva de ahorros se puede leer como ingreso del sindicato, y el ahorro es una deuda con los socios (`2140101`). Propuesta: «Banco cuenta Ahorros de socios M/N». Se carga el nombre del CEO; cambiarlo después es solo cambiar el nombre.
