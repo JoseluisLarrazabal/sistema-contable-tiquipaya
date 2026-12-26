@@ -10,7 +10,7 @@ import { estado, imprimeHoja } from "./datos";
 export const metadata = { title: "Configuración" };
 
 // Pantallas ya construidas; el resto de la lista se completa en las entregas siguientes.
-const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas", "/configuracion/plan", "/configuracion/usuarios", "/configuracion/conceptos", "/configuracion/traspasos", "/configuracion/deudas"]);
+const CON_PANTALLA = new Set(["/configuracion/gestion", "/configuracion/series", "/configuracion/cajas", "/configuracion/fondos", "/configuracion/lineas", "/plan", "/configuracion/usuarios", "/configuracion/conceptos", "/configuracion/traspasos", "/configuracion/deudas"]);
 
 export default function Page() {
   return (
@@ -24,8 +24,8 @@ async function Lista() {
   const { rol, cobra } = await exigirRol(...LECTURA);
   const edita = escribe(rol);
   const [hoja, lista] = await Promise.all([imprimeHoja(), estado()]);
-  // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas.
-  const items = lista.map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i));
+  // La base manda la fila «deudas» al plan o a conceptos según lo que falte; su pantalla propia reúne ambas cosas. El plan ya no vive en Configuración.
+  const items = lista.map((i) => (i.clave === "deudas" ? { ...i, ruta: "/configuracion/deudas" } : i.ruta === "/configuracion/plan" ? { ...i, ruta: "/plan" } : i));
   const hechos = items.filter((i) => i.ok && !i.aviso).length;
   const completo = items.every((i) => i.ok);
   const avisos = items.filter((i) => i.ok && i.aviso);
@@ -51,7 +51,6 @@ async function Lista() {
             </div>
             {!CON_PANTALLA.has(i.ruta) ? <span className="hint">Próxima entrega</span>
               : i.ruta === "/configuracion/usuarios" && rol !== "ADM" ? <span className="hint">Lo configura administración</span>
-              : i.ruta === "/configuracion/plan" && !edita ? <span className="hint">Lo configura contabilidad</span>
               : i.ok || !edita ? <Link href={i.ruta} className="cfg-rev">{edita ? "Revisar" : "Ver"}</Link> : <Link href={i.ruta} className="btn btn-primary">Configurar</Link>}
           </li>
         ))}

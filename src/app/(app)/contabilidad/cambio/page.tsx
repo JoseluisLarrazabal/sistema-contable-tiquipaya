@@ -56,7 +56,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
           {previo.tc === null ? (
             <p className="lib-aviso">Falta el tipo de cambio del {formatearFecha(fecha)}. Regístralo en <Link href="/configuracion/cambio">Tipo de cambio</Link> y vuelve aquí.</p>
           ) : previo.plan_viejo ? (
-            <p className="lib-aviso">Al {formatearFecha(fecha)} quedaban saldos en dólares en las cuentas del plan anterior. Pásalos en <Link href="/configuracion/plan">Plan de cuentas</Link>. Si ya se pasaron después de esa fecha, ajusta el mes siguiente.</p>
+            <p className="lib-aviso">Al {formatearFecha(fecha)} quedaban saldos en dólares en las cuentas del plan anterior. Pásalos en <Link href="/plan">Plan de cuentas</Link>. Si ya se pasaron después de esa fecha, ajusta el mes siguiente.</p>
           ) : previo.lineas.length === 0 ? (
             <p className="rep-vacio">Nada que ajustar: los saldos en dólares ya están a Bs {tasaTexto(previo.tc)} por dólar.</p>
           ) : (

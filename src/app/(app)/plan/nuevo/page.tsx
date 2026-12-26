@@ -1,22 +1,25 @@
+import { Suspense } from "react";
 import { ESCRIBE } from "@/lib/menu";
-import { Icono } from "@/components/icono";
-import { AvisoPagina } from "@/components/aviso-pagina";
+import { exigirRol } from "@/lib/sesion";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
-import { activarPlan, contabilizarPendientes, crearPlan, desactivarPlan } from "./acciones";
-import { cambioPlan, cobrosSinAsiento, cuentasDelPlan, planes, type Plan } from "../datos";
-import { Pagina, Tabla } from "../pagina";
-import { CamposActivar } from "./campos-activar";
-import { ImportarPlan } from "./importar-plan";
-import { CuentasDelPlan } from "./cuentas";
-import { PasarSaldos } from "./pasar-saldos";
+import { activarPlan, crearPlan, desactivarPlan } from "../acciones";
+import { planes, type Plan } from "../../configuracion/datos";
+import { Tabla } from "../../configuracion/pagina";
+import { CamposActivar } from "../campos-activar";
+import { Cabeza, Pendientes, PlanActivo } from "../comun";
+import { ImportarPlan } from "../importar-plan";
 
-export const metadata = { title: "Plan de cuentas" };
+export const metadata = { title: "Agregar un plan" };
 
 export default function Page() {
-  return <Pagina titulo="Plan de cuentas" hijo={PlanDeCuentas} roles={ESCRIBE} />;
+  return (
+    <Suspense fallback={null}>
+      <AgregarPlan />
+    </Suspense>
+  );
 }
 
 const ESTADO = (p: Plan) =>
@@ -25,45 +28,20 @@ const ESTADO = (p: Plan) =>
   : p.estado === "futuro" ? `Futuro: rige desde ${formatearFecha(p.vigente_desde!)}`
   : `Reemplazado (desde ${formatearFecha(p.vigente_desde!)})`;
 
-async function PlanDeCuentas() {
-  const [lista, sinAsiento, cambio] = await Promise.all([planes(), cobrosSinAsiento(), cambioPlan()]);
+async function AgregarPlan() {
+  await exigirRol(...ESCRIBE);
+  const lista = await planes();
   const vigente = lista.find((p) => p.estado === "vigente");
   const borradores = lista.filter((p) => p.estado === "borrador");
   // Solo el último plan activo (el de mayor vigencia) puede volver a borrador; la base lo exige y rechaza si algún asiento lo usa.
   const ultimo = lista.filter((p) => p.vigente_desde).sort((a, b) => b.vigente_desde!.localeCompare(a.vigente_desde!))[0];
   const mes = `${hoyIso().slice(0, 7)}-01`;
-  const cuentas = vigente ? await cuentasDelPlan(vigente.id) : [];
-  const pasar = !!cambio && (cambio.con_saldo > 0 || cambio.cambian.length > 0);
-  const futuro = lista.find((p) => p.estado === "futuro");
   return (
-    <>
-      <AvisoPagina />
-      <p role="status" className="cfg-resumen">
-        {vigente ? <>Plan activo: <b>{vigente.nombre}</b> ({vigente.codigo}), desde el {formatearFecha(vigente.vigente_desde!)}, con {vigente.cuentas} cuentas.</>
-          : "Ningún plan está activo todavía: los cobros se registran, pero su asiento contable queda pendiente hasta que haya uno vigente."}
-      </p>
-      {sinAsiento.total > 0 && (
-        <>
-          <h2 className="sec">Cobros sin asiento</h2>
-          <div className="caja">
-            <p className="cfg-aviso-linea"><Icono nombre="circle-alert" /><span>
-              Hay <b>{sinAsiento.total}</b> cobros u operaciones registrados cuyo asiento contable está pendiente. Mientras sigan así, el periodo no se puede cerrar.
-            </span></p>
-            <ul className="cfg-detalle">{sinAsiento.motivos.map((m) => <li key={m.motivo ?? "-"}>{m.n} · {m.motivo ?? "Todavía no se intentó contabilizar."}</li>)}</ul>
-            <FormAccion accion={contabilizarPendientes} boton="Contabilizar pendientes" aviso />
-          </div>
-        </>
-      )}
-      {pasar && <PasarSaldos c={cambio} cuentas={cambio.plan === vigente?.id ? cuentas : await cuentasDelPlan(cambio.plan)} />}
-      {vigente && (
-        <>
-          <h2 className="sec">Cuentas del plan vigente</h2>
-          {futuro && <p className="hint">Otro plan rige desde el {formatearFecha(futuro.vigente_desde!)}: las cuentas que agregues aquí no pasan solas a ese plan.</p>}
-          <CuentasDelPlan plan={vigente.id} cuentas={cuentas} />
-          <h2 className="sec">Planes: crear, importar y activar</h2>
-          <p className="hint">Solo para cambiar de plan. Para agregar o apagar cuentas usa la lista de arriba.</p>
-        </>
-      )}
+    <section className="view soc" aria-labelledby="titulo">
+      <Cabeza vista="/plan/nuevo" cambia />
+      <PlanActivo plan={vigente} cuentas={vigente?.cuentas ?? 0} />
+      <Pendientes />
+      {vigente && <p className="hint">Solo para cambiar de plan. Para agregar o apagar cuentas usa «Plan actual».</p>}
       <h2 className="sec">1. Crear un plan en borrador</h2>
       <div className="caja">
         <FormAccion accion={crearPlan} boton="Crear borrador">
@@ -75,7 +53,7 @@ async function PlanDeCuentas() {
       <div className="caja">
         <p className="hint">
           Archivo CSV con las mismas columnas que la plantilla (el orden no importa); separador coma o punto y coma. Primero se revisa (no guarda nada) y después se aplica.{" "}
-          <a href="/configuracion/plan/plantilla" download>Descargar plantilla con cuentas de ejemplo</a>
+          <a href="/plan/plantilla" download>Descargar plantilla con cuentas de ejemplo</a>
         </p>
         <ImportarPlan borradores={borradores.map((p) => ({ id: p.id, etiqueta: `${p.codigo} · ${p.nombre} (${p.cuentas} cuentas)`, cuentas: p.cuentas, huella: p.huella }))} />
       </div>
@@ -107,6 +85,6 @@ async function PlanDeCuentas() {
           <tbody>{lista.map((p) => <tr key={p.id}><td>{p.codigo}</td><td>{p.nombre}</td><td>{ESTADO(p)}</td><td>{p.cuentas}</td></tr>)}</tbody>
         </Tabla>
       )}
-    </>
+    </section>
   );
 }

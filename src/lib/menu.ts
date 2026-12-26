@@ -35,6 +35,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Kardex", icono: "clipboard-list", roles: LECTURA, grupo: 1, ruta: "/kardex" },
   { etiqueta: "Reportes", icono: "file-text", roles: LECTURA, grupo: 1, ruta: "/reportes" },
   { etiqueta: "Contabilidad", icono: "book-open", roles: LECTURA, grupo: 1, ruta: "/contabilidad" },
+  { etiqueta: "Plan de cuentas", icono: "list-tree", roles: LECTURA, grupo: 1, ruta: "/plan" },
   { etiqueta: "Configuración", icono: "settings", roles: LECTURA, grupo: 1, ruta: "/configuracion" },
 ];
 

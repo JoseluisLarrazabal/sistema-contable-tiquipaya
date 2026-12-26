@@ -4,94 +4,37 @@ import { useId, useState } from "react";
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { MONEDAS } from "@/lib/configuracion-entrada";
-import { buscarCuentas, CLASES, codigoSugerido, esMadre, heredado, largoHijo, naturalezaDe, rubroPara, type CuentaPlan } from "@/lib/cuentas-plan";
+import { CLASES, codigoSugerido, esMadre, heredado, largoHijo, naturalezaDe, rubroPara, type CuentaPlan } from "@/lib/cuentas-plan";
 import { agregarCuenta, cambiarEstadoCuenta, renombrarCuenta } from "./acciones";
 
-const TOPE = 50;
-
-// CTB-10: las cuentas del plan vigente, plegadas por grupo (dos cifras) o filtradas al buscar, con sus cambios en la misma fila.
-export function CuentasDelPlan({ plan, cuentas }: { plan: string; cuentas: CuentaPlan[] }) {
+// CTB-10: los cambios del plan vigente. Se abren desde la fila de cada cuenta del árbol.
+export function Cambios({ plan, c, cuentas }: { plan: string; c: CuentaPlan; cuentas: CuentaPlan[] }) {
   const id = useId();
-  const [texto, setTexto] = useState("");
-  const [abierta, setAbierta] = useState<string | null>(null);
-  const halladas = texto.trim() ? buscarCuentas(cuentas, texto) : null;
-  const fila = (c: CuentaPlan) => (
-    <Fila key={c.id} c={c} plan={plan} cuentas={cuentas} abierta={abierta === c.id} alternar={() => setAbierta((a) => (a === c.id ? null : c.id))} sangria={!halladas} />
-  );
   return (
-    <>
-      <details className="acc" style={{ maxWidth: 720 }}>
-        <summary>Agregar una cuenta</summary>
-        <FormAgregar plan={plan} cuentas={cuentas} />
-      </details>
-      <div className="field" style={{ maxWidth: 720 }}>
-        <label htmlFor={id}>Buscar por código o nombre</label>
-        <input id={id} type="search" className="input" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} />
-        <span className="hint" role="status">{halladas ? `${halladas.length} ${halladas.length === 1 ? "cuenta" : "cuentas"}${halladas.length > TOPE ? `: se muestran ${TOPE}, escribe más` : ""}.` : ""}</span>
-      </div>
-      {halladas ? (
-        halladas.length > 0 && <ul className="cfg-filas">{halladas.slice(0, TOPE).map(fila)}</ul>
-      ) : (
-        cuentas.filter((c) => c.codigo.length === 1).map((raiz) => (
-          <div key={raiz.id} className="soc-col" style={{ maxWidth: 720 }}>
-            <ul className="cfg-filas">{fila(raiz)}</ul>
-            {cuentas.filter((g) => g.codigo.length === 2 && g.codigo.startsWith(raiz.codigo)).map((g) => {
-              const dentro = cuentas.filter((c) => c.codigo.startsWith(g.codigo));
-              return g.imputable ? <ul key={g.id} className="cfg-filas">{fila(g)}</ul> : (
-                <details key={g.id} className="acc">
-                  <summary><span className="num">{g.codigo}</span>&nbsp;· {g.nombre}&nbsp;<span className="hint">({dentro.length - 1})</span></summary>
-                  <ul className="cfg-filas">{dentro.map(fila)}</ul>
-                </details>
-              );
-            })}
-          </div>
-        ))
+    <div className="acc">
+      <FormAccion accion={renombrarCuenta} boton="Guardar cambios">
+        <input type="hidden" name="cuenta" value={c.id} />
+        <Campo id={`${id}n`} name="nombre" etiqueta="Nombre" defaultValue={c.nombre} required maxLength={120} />
+        <Campo id={`${id}r`} name="rubro" etiqueta="Rubro en los estados financieros" defaultValue={c.rubro_eeff ?? ""} maxLength={120} />
+      </FormAccion>
+      <FormAccion accion={cambiarEstadoCuenta} boton={c.activa ? "Apagar cuenta" : "Encender cuenta"}>
+        <input type="hidden" name="cuenta" value={c.id} />
+        <input type="hidden" name="codigo" value={c.codigo} />
+        <input type="hidden" name="activa" value={c.activa ? "no" : "si"} />
+        <Campo id={`${id}m`} name="motivo" etiqueta={c.activa ? "Motivo para apagarla" : "Motivo para encenderla"} required maxLength={200}
+          ayuda={c.activa ? "No se borra: deja de ofrecerse y se puede volver a encender." : undefined} />
+      </FormAccion>
+      {esMadre(c) && (
+        <details className="acc">
+          <summary>Agregar una cuenta dentro de {c.codigo}</summary>
+          <FormAgregar plan={plan} cuentas={cuentas} madre={c.codigo} />
+        </details>
       )}
-    </>
+    </div>
   );
 }
 
-function Fila({ c, plan, cuentas, abierta, alternar, sangria }: { c: CuentaPlan; plan: string; cuentas: CuentaPlan[]; abierta: boolean; alternar: () => void; sangria: boolean }) {
-  const id = useId();
-  const datos = [
-    CLASES[c.clase], c.imputable ? null : "grupo", c.moneda === "USD" ? "en dólares" : null,
-    c.requiere_auxiliar ? "subcuenta contable por persona" : null,
-  ].filter(Boolean).join(" · ");
-  return (
-    <li className="cfg-fila">
-      <span className="cfg-txt" style={{ paddingInlineStart: sangria ? Math.max(0, c.nivel - 2) * 12 : 0 }}>
-        <span><b className="num">{c.codigo}</b> {c.nombre}</span>
-        <span className="hint">{datos}</span>
-      </span>
-      {!c.activa && <span className="etq etq-aviso">Apagada</span>}
-      <button type="button" className="btn" aria-expanded={abierta} aria-label={`${abierta ? "Cerrar" : "Cambiar"} ${c.codigo} ${c.nombre}`} onClick={alternar}>{abierta ? "Cerrar" : "Cambiar"}</button>
-      {abierta && (
-        <div className="acc">
-          <FormAccion accion={renombrarCuenta} boton="Guardar cambios">
-            <input type="hidden" name="cuenta" value={c.id} />
-            <Campo id={`${id}n`} name="nombre" etiqueta="Nombre" defaultValue={c.nombre} required maxLength={120} />
-            <Campo id={`${id}r`} name="rubro" etiqueta="Rubro en los estados financieros" defaultValue={c.rubro_eeff ?? ""} maxLength={120} />
-          </FormAccion>
-          <FormAccion accion={cambiarEstadoCuenta} boton={c.activa ? "Apagar cuenta" : "Encender cuenta"}>
-            <input type="hidden" name="cuenta" value={c.id} />
-            <input type="hidden" name="codigo" value={c.codigo} />
-            <input type="hidden" name="activa" value={c.activa ? "no" : "si"} />
-            <Campo id={`${id}m`} name="motivo" etiqueta={c.activa ? "Motivo para apagarla" : "Motivo para encenderla"} required maxLength={200}
-              ayuda={c.activa ? "No se borra: deja de ofrecerse y se puede volver a encender." : undefined} />
-          </FormAccion>
-          {esMadre(c) && (
-            <details className="acc">
-              <summary>Agregar una cuenta dentro de {c.codigo}</summary>
-              <FormAgregar plan={plan} cuentas={cuentas} madre={c.codigo} />
-            </details>
-          )}
-        </div>
-      )}
-    </li>
-  );
-}
-
-function FormAgregar({ plan, cuentas, madre }: { plan: string; cuentas: CuentaPlan[]; madre?: string }) {
+export function FormAgregar({ plan, cuentas, madre }: { plan: string; cuentas: CuentaPlan[]; madre?: string }) {
   return (
     <FormAccion accion={agregarCuenta} boton="Agregar cuenta">
       <input type="hidden" name="plan" value={plan} />

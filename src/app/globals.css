@@ -896,20 +896,20 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .lib-marco .rep-tbl.lib-sumas thead th { position: static; }
 .lib-marco .rep-tbl.lib-sumas thead tr:first-child th { border-bottom: 1px solid var(--color-ink-soft); }
 .lib-sumas .lib-grupo { text-align: center; }
-.lib-marco .rep-tbl.lib-sumas tbody tr[class^="lib-n"] > :is(td, th) { vertical-align: middle; font-weight: 600; background: var(--lib-nivel, var(--color-surface)); border-bottom: 1px solid var(--color-rule); }
-.lib-sumas .lib-n1 { --lib-nivel: color-mix(in srgb, var(--lib-acento) 48%, var(--color-surface)); }
-.lib-sumas .lib-n2 { --lib-nivel: var(--lib-tenue); }
-.lib-sumas .lib-n3 { --lib-nivel: color-mix(in srgb, var(--lib-tenue) 45%, var(--color-surface)); }
-.lib-sumas .lib-n4 { --lib-nivel: color-mix(in srgb, var(--color-sunken) 55%, var(--color-surface)); }
-.lib-marco .rep-tbl.lib-sumas tbody tr[class^="lib-n5"] > :is(td, th) { font-weight: 400; }
-.lib-sumas .lib-n1 .lib-nombre { text-transform: uppercase; font-weight: 700; }
+.lib-marco .rep-tbl:is(.lib-sumas, .plan-tbl) tbody tr[class^="lib-n"] > :is(td, th) { vertical-align: middle; font-weight: 600; background: var(--lib-nivel, var(--color-surface)); border-bottom: 1px solid var(--color-rule); }
+:is(.lib-sumas, .plan-tbl) .lib-n1 { --lib-nivel: color-mix(in srgb, var(--lib-acento) 48%, var(--color-surface)); }
+:is(.lib-sumas, .plan-tbl) .lib-n2 { --lib-nivel: var(--lib-tenue); }
+:is(.lib-sumas, .plan-tbl) .lib-n3 { --lib-nivel: color-mix(in srgb, var(--lib-tenue) 45%, var(--color-surface)); }
+:is(.lib-sumas, .plan-tbl) .lib-n4 { --lib-nivel: color-mix(in srgb, var(--color-sunken) 55%, var(--color-surface)); }
+.lib-marco .rep-tbl:is(.lib-sumas, .plan-tbl) tbody tr[class^="lib-n5"] > :is(td, th) { font-weight: 400; }
+.lib-sumas .lib-n1 .lib-nombre, .plan-tbl .lib-n1 .lib-nombre > :is(.lib-rama, .lib-suelta) { text-transform: uppercase; font-weight: 700; }
 .lib-marco .rep-tbl.lib-sumas tbody th.lib-nombre { min-width: 230px; padding-left: calc(6px + var(--sangria) * 14px); }
 .lib-rama { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none; font-weight: inherit; text-align: left; text-transform: inherit; }
 .lib-rama[aria-expanded="false"] .ic { transform: rotate(-90deg); }
 .lib-suelta { display: inline-block; padding-left: 22px; }
 .lib-sublink { display: inline-block; margin-left: 10px; font-size: var(--text-sm); font-weight: 400; text-transform: none; }
 .lib-plegar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-@media screen { .lib-sumas .lib-plegada { display: none; } }
+@media screen { :is(.lib-sumas, .plan-tbl) .lib-plegada { display: none; } }
 @media (pointer: coarse) { .lib-rama, .lib-sublink { min-height: 44px; } .lib-sublink { display: inline-flex; align-items: center; } }
 .lib-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 0 0 12px; }
 .lib-indicadores div { padding: 8px 12px; background: var(--color-page); }
@@ -1006,6 +1006,40 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
   .lib-firmas p { flex: 1; padding-top: 3pt; border-top: 1pt solid #000; text-align: center; font-size: 8.5pt; }
   .lib-hoja a { text-decoration: none; }
   .lib-diario tbody, .lib-mayor .lib-bloque { break-inside: avoid; }
+}
+/* Plan de cuentas: el árbol en tres columnas (entra en el teléfono sin deslizar); los colores por nivel son los de Sumas y Saldos. */
+.plan-alta { max-width: 720px; margin: 12px 0; }
+.plan-hoja .rep-cab.lib-papel { display: none; }
+.rep-pie.lib-papel { display: none; }
+.lib-marco .rep-tbl.plan-tbl tbody th.lib-nombre { text-align: left; padding-left: calc(6px + var(--sangria) * 14px); }
+.plan-tbl td.mono { white-space: nowrap; }
+.plan-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding-left: 22px; font-size: var(--text-sm); font-weight: 400; text-transform: none; }
+.plan-pie > span { overflow-wrap: anywhere; color: var(--color-ink-soft); }
+.plan-pie .etq { color: var(--color-ink); }
+.plan-pie .enlace { min-height: 28px; }
+.lib-marco .rep-tbl.plan-tbl tbody tr[class^="lib-n"] > :is(td, th) { vertical-align: top; }
+.plan-tbl .lib-rama, .plan-tbl .lib-suelta { min-height: 26px; }
+.lib-marco .rep-tbl tr.plan-panel > td { padding: 10px; background: var(--color-page); }
+.plan-panel :is(.acc, .plan-personas) { max-width: 720px; }
+.plan-personas .lib-paginas { margin-top: 8px; }
+.plan-panel .cfg-txt .num { text-align: left; }
+.lib-plegar ~ .rep-acciones { margin-left: auto; }
+@media (pointer: coarse) { .plan-pie .enlace, .plan-tbl .lib-rama { min-height: 44px; } .plan-personas a { display: inline-flex; align-items: center; min-height: 44px; } }
+@media screen and (max-width: 760px) {
+  .lib-marco .rep-tbl.plan-tbl tbody th.lib-nombre { padding-left: calc(4px + var(--sangria) * 6px); overflow-wrap: anywhere; }
+  .lib-marco .rep-tbl.plan-tbl td.mono { font-size: 12px; }
+  .lib-marco .rep-tbl.plan-tbl :is(td, th) { padding-inline: 4px; }
+  .plan-tbl .lib-suelta { padding-left: 0; }
+  .plan-pie { padding-left: 0; gap: 0 10px; }
+}
+@media print {
+  .plan-hoja .rep-cab.lib-papel { display: flex; }
+  .rep-pie.lib-papel { display: block; }
+  .plan-hoja { page: rep-v; }
+  .plan-pie { padding-left: 0; font-size: 6.5pt; line-height: 1.2; }
+  .plan-tbl :is(.lib-rama, .lib-suelta) { min-height: 0; line-height: 1.25; }
+  .lib-marco .rep-tbl.plan-tbl :is(td, th) { padding-block: 1px; }
+  .plan-tbl .plan-panel { display: none; }
 }
 .lib-check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--text-sm); font-weight: 600; }
 .lib-check input { width: 20px; height: 20px; }

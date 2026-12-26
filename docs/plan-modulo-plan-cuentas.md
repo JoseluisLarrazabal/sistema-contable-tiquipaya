@@ -6,6 +6,17 @@
 | Origen | CEO, 26-dic, pasado por el CTO: [`fuentes/aclaraciones-ceo-2026-12-26.md`](fuentes/aclaraciones-ceo-2026-12-26.md) |
 | Estado | **Aprobado por el CTO el 26-dic-2026**: las 4 partes, y aplicarlas en producción por adelantado. Cada una, con sus pruebas y revisión en verde y respaldo previo |
 
+## Cómo quedó la parte 1 (26-dic)
+
+En la rama `feat/plan-modulo-arbol`, sin PR ni publicar. Migración `20270207100000`, prueba 202.
+
+- `/plan` («Plan actual») y `/plan/nuevo` («Agregar un plan», CON y ADM). `/configuracion/plan` redirige.
+- Funciones: `plan_arbol`, `plan_personas` (50 por página) y `codigos_persona`. Las cuentas donde salen todos los socios están en `app.cuentas_de_socios`: las de ahorro salen de las reglas; `1120101` está escrita ahí, porque la configuración la marca igual que las de terceros y préstamos.
+- El saldo se junta por código entre versiones del plan y cada rama suma por el prefijo, en el sentido de su naturaleza.
+- El buscador del árbol acepta códigos de persona; por nombre se busca dentro de cada cuenta. El papel y el Excel llevan las cuentas, no las personas.
+- La base sigue mandando `/configuracion/plan` en `estado_configuracion`; la pantalla lo cambia por `/plan`, así la web y la base se pueden publicar en cualquier orden. **La migración va antes que la web:** sin ella fallan `/plan` y la ficha del socio.
+- Medido en local con 399 cuentas, 800 personas (770 socios) y 6.400 líneas: árbol 0,34 s; personas 15 ms.
+
 ## Lo que pide y lo que hay
 
 | Pide el CEO | Hoy | Falta |
