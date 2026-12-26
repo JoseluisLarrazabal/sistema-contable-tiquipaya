@@ -5,7 +5,7 @@ import { fecha, uuid } from "@/lib/configuracion-entrada";
 import { uuidOpcional } from "@/lib/socios-entrada";
 import { formatearFecha } from "@/lib/buscar";
 import { fechaReal } from "@/lib/fechas";
-import { asientoAnio, asientoNumero, categoria, costo, depInicial, estado, fechaCompra, Invalida, marcado, texto } from "@/lib/activos-entrada";
+import { asientoAnio, asientoNumero, categoria, costo, datosCalculo, depInicial, estado, fechaCompra, Invalida, marcado, texto } from "@/lib/activos-entrada";
 
 // Alta y corrección y la baja de activos fijos. Solo Contabilidad y Administración escriben; el resto consulta.
 const accion = crearAccion("activos", "/contabilidad", "CON", "ADM");
@@ -18,22 +18,25 @@ const crudo = (f: FormData, k: string) => {
 // Sin «id» es alta: el código se numera solo en la base. Con «id» corrige el activo que ya existe.
 export const guardarActivo = accion(async (f, rpc) => {
   const id = crudo(f, "id") ? uuid(f, "id") : null;
+  const compra = fechaCompra(f, "fecha_compra"), total = costo(f, "costo");
   const datos = {
     categoria: categoria(f, "categoria"),
     nombre: texto(f, "nombre", "Nombre", 100, true),
-    fecha_compra: fechaCompra(f, "fecha_compra"),
-    costo: costo(f, "costo"),
+    fecha_compra: compra,
+    costo: total,
     ubicacion: texto(f, "ubicacion", "Ubicación", 100, false),
     responsable: texto(f, "responsable", "Responsable", 100, false),
     asiento_numero: asientoNumero(f, "asiento_numero"),
     asiento_anio: asientoAnio(f, "asiento_anio"),
     estado: estado(f, "estado"),
     ...depInicial(f),
+    ...datosCalculo(f, compra, total),
   };
   try {
     await rpc("guardar_activo", { p_id: id, p_datos: datos });
   } catch (e) {
-    throw e instanceof Invalida && /asiento/i.test(e.message) ? new Invalida(e.message, "asiento_numero") : e; // del asiento, bajo su campo
+    const campo = e instanceof Invalida && (/asiento/i.test(e.message) ? "asiento_numero" : /el motivo del cambio/.test(e.message) ? "motivo" : null);
+    throw campo ? new Invalida((e as Invalida).message, campo) : e; // bajo su campo
   }
   return id ? { ok: "Activo guardado." } : { ok: "Activo registrado.", ir: "/contabilidad/activos" };
 });

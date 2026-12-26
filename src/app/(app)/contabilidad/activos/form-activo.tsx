@@ -8,7 +8,7 @@ import type { Activo, Categoria } from "./datos";
 
 // Ficha del activo: sirve para dar de alta y para corregir. Las listas llevan key: al guardar, muestran lo guardado y no lo que había al abrir. El código no se escribe: lo numera el sistema.
 export function FormActivo({ activo, categorias }: { activo: Activo | null; categorias: Categoria[] }) {
-  const fijo = !!activo?.con_depreciacion; // con depreciación registrada, los datos del cálculo ya no se tocan
+  const fijo = !!activo?.con_depreciacion; // con depreciación registrada, solo la vida útil y el residual cambian, con motivo
   return (
     <FormAccion accion={guardarActivo} boton={activo ? "Guardar cambios" : "Registrar activo"}>
       {activo && <input type="hidden" name="id" value={activo.id} />}
@@ -22,13 +22,17 @@ export function FormActivo({ activo, categorias }: { activo: Activo | null; cate
             <option key={c.codigo} value={c.codigo}>{c.nombre} · {!c.deprecia ? "no se deprecia" : c.vida_util_anios ? `se deprecia en ${c.vida_util_anios} años` : "falta la vida útil"}</option>
           ))}
         </select>
-        {fijo && <span id="categoria-a" className="hint">Con depreciación registrada, la categoría, la compra, el costo y lo ya depreciado no se cambian. Si están mal, anula antes su depreciación.</span>}
+        {fijo && <span id="categoria-a" className="hint">Con depreciación registrada, la categoría, la compra, la disponibilidad, el costo y lo ya depreciado no se cambian. Si están mal, anula antes su depreciación.</span>}
       </div>
       <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} defaultValue={activo?.nombre} ayuda="Como saldrá en la lista y en los reportes." />
       <Campo id="fecha_compra" name="fecha_compra" etiqueta="Fecha de compra" type="date" required readOnly={fijo} defaultValue={activo?.fecha_compra} />
+      <Campo id="en_uso_desde" name="en_uso_desde" etiqueta="Disponible para usarse desde" type="date" readOnly={fijo} defaultValue={activo && activo.en_uso_desde !== activo.fecha_compra ? activo.en_uso_desde : ""} ayuda="Vacío si es la fecha de compra. Se deprecia desde ese mes, entero." />
       <Campo id="costo" name="costo" etiqueta="Costo (Bs)" required readOnly={fijo} inputMode="decimal" defaultValue={activo ? String(activo.costo) : ""} ayuda="Lo que costó al comprarlo, con hasta 2 decimales." />
       <Campo id="dep_inicial" name="dep_inicial" etiqueta="Ya depreciado antes de usar el sistema (Bs)" readOnly={fijo} inputMode="decimal" defaultValue={activo && Number(activo.dep_inicial) > 0 ? String(activo.dep_inicial) : ""} ayuda="Solo para lo comprado antes. Vacío si se compró este año o si no se deprecia." />
       <Campo id="dep_inicial_hasta" name="dep_inicial_hasta" etiqueta="Depreciado hasta" type="date" readOnly={fijo} defaultValue={activo?.dep_inicial_hasta ?? ""} ayuda="El último mes ya depreciado, con cualquier día de ese mes. El cálculo sigue desde el siguiente." />
+      <Campo id="valor_residual" name="valor_residual" etiqueta="Valor residual (Bs)" inputMode="decimal" defaultValue={activo && Number(activo.valor_residual) > 0 ? String(activo.valor_residual) : ""} ayuda="Lo que se espera que valga al final: no se deprecia. Vacío es cero." />
+      <Campo id="vida_util_anios" name="vida_util_anios" etiqueta="Vida útil propia (años)" inputMode="numeric" maxLength={3} defaultValue={activo?.vida_propia ?? ""} ayuda="Vacía es la de su categoría. Solo si este activo dura distinto." />
+      {fijo && <Campo id="motivo" name="motivo" etiqueta="Motivo del cambio" maxLength={200} ayuda="Obligatorio si cambias la vida útil o el valor residual. Vale hacia adelante y queda en el historial." />}
       <Campo id="ubicacion" name="ubicacion" etiqueta="Ubicación" maxLength={100} defaultValue={activo?.ubicacion ?? ""} />
       <Campo id="responsable" name="responsable" etiqueta="Responsable" maxLength={100} defaultValue={activo?.responsable ?? ""} />
       <Campo id="asiento_numero" name="asiento_numero" etiqueta="Número del asiento de la compra" inputMode="numeric" defaultValue={activo?.asiento_numero ? String(activo.asiento_numero) : ""} ayuda={activo?.asiento_anulado ? "Este asiento se anuló después de anotarlo. Escribe el que lo reemplaza, o déjalo vacío." : "Opcional. El asiento se hace aparte: aquí solo se anota su número y se comprueba contra los que existen."} />

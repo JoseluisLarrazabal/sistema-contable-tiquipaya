@@ -6,7 +6,7 @@ import { sumarDias } from "./reportes.ts";
 
 export type Previa = { activo_id: string; codigo: string; nombre: string; categoria: string; costo: number; acumulada: number; meses: number; importe: number; falta: "cuentas" | "fondo" | "vida" | null; sin_compra: boolean };
 export type Depreciacion = { id: string; hasta: string; activos: number; total: number; asiento_id: string; asiento_numero: number; creado: string; por: string | null; anulada_motivo: string | null };
-export type ActivoReporte = { codigo: string; nombre: string; categoria: string; vida: number | null; deprecia: boolean; fecha_compra: string; ubicacion: string | null; responsable: string | null; costo: number; acumulada: number };
+export type ActivoReporte = { codigo: string; nombre: string; categoria: string; vida: number | null; deprecia: boolean; fecha_compra: string; ubicacion: string | null; responsable: string | null; costo: number; residual: number; periodo: number; acumulada: number };
 export type Reporte = { fecha: string; activos: ActivoReporte[]; cuadre: { cuenta: string; nombre: string | null; registro: number; libros: number }[] };
 export type Configuracion = {
   ganancia: string | null; perdida: string | null; cuentas: { codigo: string; nombre: string; para: "activo" | "acumulada" | "ingreso" | "gasto" }[];
@@ -18,6 +18,7 @@ export type Ficha = { cambios: Historial; depreciaciones: { hasta: string; meses
 export const CAMPOS: Record<string, string> = {
   nombre: "Nombre", ubicacion: "Ubicación", responsable: "Responsable", estado: "Estado", categoria: "Categoría", fecha_compra: "Fecha de compra", costo: "Costo",
   dep_inicial: "Ya depreciado", dep_inicial_hasta: "Depreciado hasta", baja_fecha: "Fecha de baja",
+  en_uso_desde: "Disponible desde", valor_residual: "Valor residual", vida_util_anios: "Vida útil propia (años)",
 };
 
 // Lo que le falta a una categoría para poder registrar su depreciación; lo que no se deprecia solo necesita la cuenta del costo.
@@ -35,23 +36,26 @@ export function mesesTerminados(hoy: string, cuantos = 24): string[] {
   return r;
 }
 
-export function totales(filas: { costo: number; acumulada: number }[]) {
+export function totales(filas: { costo: number; acumulada: number; periodo?: number }[]) {
   const costo = filas.reduce((s, a) => s + aCentavos(a.costo), 0), acumulada = filas.reduce((s, a) => s + aCentavos(a.acumulada), 0);
-  return { costo, acumulada, neto: costo - acumulada };
+  const periodo = filas.reduce((s, a) => s + aCentavos(a.periodo ?? 0), 0);
+  return { costo, periodo, acumulada, neto: costo - acumulada };
 }
+// Línea recta: la tasa sale de la vida útil, no se escribe.
+export const tasaAnual = (vida: number) => `${String(Math.round(10000 / vida) / 100).replace(".", ",")} %`;
 export const porCategoria = (r: Reporte) => [...new Set(r.activos.map((a) => a.categoria))].map((nombre) => ({ nombre, filas: r.activos.filter((a) => a.categoria === nombre) }));
 
 export function hojaActivos(r: Reporte, org: string): HojaExcel {
   const v = texto(""), n = (c: number) => num(c / 100, undefined, true);
-  const total = (t: string, filas: ActivoReporte[]) => { const s = totales(filas); return [v, texto(t, true), v, v, v, v, n(s.costo), n(s.acumulada), n(s.neto)]; };
+  const total = (t: string, filas: ActivoReporte[]) => { const s = totales(filas); return [v, texto(t, true), v, v, v, v, n(s.costo), v, n(s.periodo), n(s.acumulada), n(s.neto)]; };
   return {
-    nombre: "Activos fijos", horizontal: true, anchos: [12, 36, 12, 10, 24, 24, 16, 16, 16], filas: [
+    nombre: "Activos fijos", horizontal: true, anchos: [12, 36, 12, 10, 24, 24, 16, 16, 16, 16, 16], filas: [
       [texto(org)], [texto(`Activos fijos y depreciación al ${formatearFecha(r.fecha)}`, true)], [],
-      ["Código", "Activo", "Compra", "Vida (años)", "Ubicación", "Responsable", "Costo Bs", "Dep. acumulada Bs", "Valor neto Bs"].map((h) => texto(h, true)),
+      ["Código", "Activo", "Compra", "Vida (años)", "Ubicación", "Responsable", "Costo Bs", "Valor residual Bs", "Dep. del año Bs", "Dep. acumulada Bs", "Valor neto Bs"].map((h) => texto(h, true)),
       ...porCategoria(r).flatMap((g) => [
         [texto(g.nombre, true)],
         ...g.filas.map((a) => [texto(a.codigo), texto(a.nombre), fecha(a.fecha_compra), a.vida === null ? texto(a.deprecia ? "Falta" : "No se deprecia") : num(a.vida, "0"), texto(a.ubicacion), texto(a.responsable),
-          num(a.costo), num(a.acumulada), num((aCentavos(a.costo) - aCentavos(a.acumulada)) / 100)]),
+          num(a.costo), num(a.residual), num(a.periodo), num(a.acumulada), num((aCentavos(a.costo) - aCentavos(a.acumulada)) / 100)]),
         total(`Total ${g.nombre}`, g.filas),
       ]),
       total("Total general", r.activos), [],

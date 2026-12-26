@@ -37,6 +37,15 @@ export function depInicial(f: FormData): { dep_inicial: number | null; dep_inici
   return { dep_inicial: cent > 0 ? cent / 100 : null, dep_inicial_hasta: hasta || null };
 }
 
+// Disponibilidad, residual y vida propia son opcionales: vacíos son la fecha de compra, cero y la vida de la categoría.
+export function datosCalculo(f: FormData, compra: string, total: number, hoy = hoyIso()) {
+  const uso = crudo(f, "en_uso_desde"), r = crudo(f, "valor_residual");
+  if (uso && (!fechaReal(uso) || uso < compra || uso > hoy)) throw new Invalida("Disponible desde: va entre la fecha de compra y hoy.", "en_uso_desde");
+  const cent = r ? parsearMonto(r) : 0;
+  if (cent === null || cent < 0 || cent > Math.round(total * 100)) throw new Invalida("Valor residual: un importe entre 0 y el costo, con hasta 2 decimales, o vacío.", "valor_residual");
+  return { en_uso_desde: uso || null, valor_residual: cent / 100, vida_util_anios: vidaUtil(f, "vida_util_anios"), motivo: texto(f, "motivo", "Motivo del cambio", 200, false) };
+}
+
 // La fecha de compra es obligatoria y no puede ser futura: un activo que aún no se compró no es un activo.
 export function fechaCompra(f: FormData, k: string, hoy = hoyIso()): string {
   const v = crudo(f, k);

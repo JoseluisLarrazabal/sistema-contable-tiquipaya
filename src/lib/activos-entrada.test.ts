@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asientoAnio, depInicial, estado, asientoNumero, categoria, costo, depreciaYVida, fechaCompra, Invalida, marcado, vidaUtil } from "./activos-entrada.ts";
+import { asientoAnio, datosCalculo, depInicial, estado, asientoNumero, categoria, costo, depreciaYVida, fechaCompra, Invalida, marcado, vidaUtil } from "./activos-entrada.ts";
 
 function fd(o: Record<string, string>): FormData {
   const f = new FormData();
@@ -77,4 +77,15 @@ test("estado: la baja no se da desde el formulario", () => {
   assert.equal(estado(fd({}), "e"), null);
   assert.equal(estado(fd({ e: "en_reparacion" }), "e"), "en_reparacion");
   assert.throws(() => estado(fd({ e: "baja" }), "e"), Invalida);
+});
+
+test("datosCalculo: vacío es lo de antes; la disponibilidad no va antes de la compra ni el residual pasa del costo", () => {
+  const leer = (o: Record<string, string>) => datosCalculo(fd(o), "2027-01-10", 4800, "2027-06-16");
+  assert.deepEqual(leer({}), { en_uso_desde: null, valor_residual: 0, vida_util_anios: null, motivo: null });
+  assert.deepEqual(leer({ en_uso_desde: "2027-03-01", valor_residual: "800,50", vida_util_anios: "5", motivo: "Peritaje" }),
+    { en_uso_desde: "2027-03-01", valor_residual: 800.5, vida_util_anios: 5, motivo: "Peritaje" });
+  assert.throws(() => leer({ en_uso_desde: "2027-01-09" }), /entre la fecha de compra/);
+  assert.throws(() => leer({ en_uso_desde: "2027-07-01" }), /entre la fecha de compra/);
+  assert.throws(() => leer({ valor_residual: "4800,01" }), /entre 0 y el costo/);
+  assert.throws(() => leer({ vida_util_anios: "0" }), /entre 1 y 100/);
 });

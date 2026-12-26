@@ -53,18 +53,18 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               <thead>
                 <tr>
                   <th scope="col">Código</th><th scope="col">Activo</th><th scope="col">Compra</th><th scope="col">Vida útil</th><th scope="col">Ubicación y responsable</th>
-                  <th scope="col" className="num">Costo</th><th scope="col" className="num">Dep. acumulada</th><th scope="col" className="num">Valor neto</th>
+                  <th scope="col" className="num">Costo</th><th scope="col" className="num">Dep. del año</th><th scope="col" className="num">Dep. acumulada</th><th scope="col" className="num">Valor neto</th>
                 </tr>
               </thead>
               <tbody>
                 {porCategoria(d).map((g) => (
                   <Fragment key={g.nombre}>
-                    <tr className="rep-grupo"><th scope="rowgroup" colSpan={8}>{g.nombre}</th></tr>
+                    <tr className="rep-grupo"><th scope="rowgroup" colSpan={9}>{g.nombre}</th></tr>
                     {g.filas.map((a) => (
                       <tr key={a.codigo}>
-                        <td>{a.codigo}</td><td>{a.nombre}</td><td>{formatearFecha(a.fecha_compra)}</td><td>{a.vida === null ? (a.deprecia ? "Falta" : "No se deprecia") : `${a.vida} años`}</td>
+                        <td>{a.codigo}</td><td>{a.nombre}</td><td>{formatearFecha(a.fecha_compra)}</td><td>{a.vida === null ? (a.deprecia ? "Falta" : "No se deprecia") : `${a.vida} años`}{a.residual > 0 && <><br />Residual {dinero(a.residual)}</>}</td>
                         <td>{[a.ubicacion, a.responsable].filter(Boolean).join(" · ") || "—"}</td>
-                        <td className="num">{dinero(a.costo)}</td><td className="num">{dinero(a.acumulada)}</td><td className="num">{formatearMonto(aCentavos(a.costo) - aCentavos(a.acumulada))}</td>
+                        <td className="num">{dinero(a.costo)}</td><td className="num">{dinero(a.periodo)}</td><td className="num">{dinero(a.acumulada)}</td><td className="num">{formatearMonto(aCentavos(a.costo) - aCentavos(a.acumulada))}</td>
                       </tr>
                     ))}
                     <Total clase="rep-sub" texto={`Total ${g.nombre}`} t={totales(g.filas)} />
@@ -75,7 +75,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             </table>
           )}
           <h3 className="sec">Comparación con los libros</h3>
-          {d.cuadre.length === 0 ? <p className="rep-vacio">Las categorías todavía no tienen cuentas. Se eligen en Configuración, Activos fijos.</p> : (
+          {d.cuadre.length === 0 ? <p className="rep-vacio">No hay nada que comparar a esa fecha: ni el registro ni los libros tienen saldo en las cuentas de las categorías.</p> : (
             <>
               <p>{distintas === 0 ? "El registro y los libros coinciden." : `${distintas === 1 ? "Una cuenta no coincide" : `${distintas} cuentas no coinciden`}: hay una compra, una venta o un saldo inicial que está en un lado y falta en el otro.`}</p>
               <table className="rep-tbl">
@@ -98,5 +98,5 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
 }
 
 function Total({ clase, texto, t }: { clase: string; texto: string; t: ReturnType<typeof totales> }) {
-  return <tr className={clase}><th scope="row" colSpan={5}>{texto}</th><td className="num">{formatearMonto(t.costo)}</td><td className="num">{formatearMonto(t.acumulada)}</td><td className="num">{formatearMonto(t.neto)}</td></tr>;
+  return <tr className={clase}><th scope="row" colSpan={5}>{texto}</th><td className="num">{formatearMonto(t.costo)}</td><td className="num">{formatearMonto(t.periodo)}</td><td className="num">{formatearMonto(t.acumulada)}</td><td className="num">{formatearMonto(t.neto)}</td></tr>;
 }

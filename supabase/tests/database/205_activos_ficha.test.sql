@@ -1,0 +1,98 @@
+begin;
+select no_plan();
+
+-- Reglas del CEO para activos fijos, etapa 2 (docs/plan-activos-reglas-ceo.md): disponibilidad, valor residual y vida útil propia.
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2028-02-10'::date $$;
+
+-- ============================================================ fixture
+insert into auth.users (id, email) values ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local');
+insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A');
+insert into app.usuario_rol (org_id, user_id, rol) values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true) is not null;
+create function pg_temp.err(p text) returns text language plpgsql as $$
+begin execute p; set constraints all immediate; set constraints all deferred; return 'ok'; exception when others then return sqlstate || ': ' || sqlerrm; end $$;
+create temp table ids (k text primary key, v uuid);
+create function pg_temp.v(p text) returns uuid language sql as $$ select v from ids where k = p $$;
+select public.abrir_gestion(y) from generate_series(2027, 2028) y;
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por)
+values ('aaaaaaaa-0000-0000-0000-000000000001', 'v0', 'Plan 0', '2026-01-01', 'a0000000-0000-0000-0000-00000000000c');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
+from app.plan_cuentas p cross join (values
+  ('1', 'Activo', 'deudora', 'activo', false), ('12', 'Equipos', 'deudora', 'activo', true), ('13', 'Dep. acumulada', 'acreedora', 'activo', true), ('14', 'Terrenos', 'deudora', 'activo', true),
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ganancia', 'acreedora', 'ingreso', true),
+  ('5', 'Gastos', 'deudora', 'gasto', false), ('51', 'Depreciación', 'deudora', 'gasto', true), ('52', 'Pérdida', 'deudora', 'gasto', true)) v (codigo, nombre, nat, clase, imp);
+select public.guardar_centro_costo('F1', 'Fondo Uno', '2027-01-01');
+select public.guardar_cuentas_activos('41', '52');
+select public.guardar_activo_categoria('{"codigo":"EQ","nombre":"Equipos","deprecia":true,"vida_util_anios":4,"cuenta_activo":"12","cuenta_gasto":"51","cuenta_acumulada":"13","fondo":"F1"}');
+select public.guardar_activo_categoria('{"codigo":"SV","nombre":"Sin vida","deprecia":true}');
+select public.guardar_activo_categoria('{"codigo":"TERRENO","nombre":"Terrenos","deprecia":false,"cuenta_activo":"14"}');
+
+create function pg_temp.datos(p_cat text, p_compra date, p_costo numeric, p_mas jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_build_object('categoria', p_cat, 'nombre', 'Activo ficticio', 'fecha_compra', p_compra, 'costo', p_costo) || p_mas $$;
+create function pg_temp.guardar(p_id uuid, p jsonb) returns text language sql as $$ select pg_temp.err(format('select public.guardar_activo(%L, %L)', p_id, p)) $$;
+create function pg_temp.calculo(p_k text, p_hasta date) returns numeric language sql as $$
+  select coalesce(sum(importe), 0) from app.depreciacion_calculo('aaaaaaaa-0000-0000-0000-000000000001', p_hasta) where activo_id = pg_temp.v(p_k) $$;
+create function pg_temp.en_reporte(p_fecha date, p_codigo text) returns jsonb language sql as $$
+  select x from jsonb_array_elements(public.reporte_activos(p_fecha) -> 'activos') x where x ->> 'codigo' = p_codigo $$;
+
+-- ============================================================ lo que se admite en la ficha
+select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-01-19"}')), '^P0001: la fecha en que quedó disponible', 'nunca antes de la compra');
+select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2028-02-11"}')), '^P0001: la fecha en que quedó disponible', 'ni futura');
+select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"valor_residual":5800.01}')), '^P0001: el valor residual va entre 0 y el costo', 'el residual no pasa del costo');
+select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"valor_residual":1000,"dep_inicial":4801,"dep_inicial_hasta":"2027-12-31"}')),
+  '^P0001: lo ya depreciado no puede ser más que el costo menos el valor residual', 'lo depreciado antes tampoco pasa de costo − residual');
+select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-03-15","dep_inicial":1,"dep_inicial_hasta":"2027-02-28"}')),
+  '^P0001: indica hasta qué mes', 'ni hay depreciación de antes de estar disponible');
+select matches(pg_temp.guardar(null, pg_temp.datos('TERRENO', '2027-01-20', 100, '{"valor_residual":1}')), '^P0001: la categoría TERRENO no se deprecia', 'un terreno no lleva residual');
+select matches(pg_temp.guardar(null, pg_temp.datos('TERRENO', '2027-01-20', 100, '{"vida_util_anios":5}')), '^P0001: la categoría TERRENO no se deprecia', 'ni vida útil');
+select matches(pg_temp.guardar(null, pg_temp.datos('EQ', '2027-01-20', 100, '{"vida_util_anios":101}')), '^P0001: la vida útil debe estar entre 1 y 100', 'la vida propia, de 1 a 100');
+
+-- ============================================================ desde que está disponible y hasta costo − residual
+insert into ids select 'a', public.guardar_activo(null, pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-03-15","valor_residual":1000}'));
+insert into ids select 'b', public.guardar_activo(null, pg_temp.datos('EQ', '2027-01-01', 2400, '{"vida_util_anios":2}'));
+insert into ids select 'c', public.guardar_activo(null, pg_temp.datos('SV', '2027-01-01', 600, '{"vida_util_anios":5}'));
+insert into ids select 'd', public.guardar_activo(null, pg_temp.datos('SV', '2027-01-01', 600));
+select results_eq($$select en_uso_desde, valor_residual, vida_propia, vida_util_anios from public.activos_fijos() where id = pg_temp.v('b')$$,
+  $$values ('2027-01-01'::date, 0.00, 2, 2)$$, 'sin escribirla, la disponibilidad es la compra y el residual cero');
+select is(pg_temp.calculo('a', '2027-02-28'), 0.00, 'antes de estar disponible no se deprecia');
+select is(pg_temp.calculo('a', '2027-03-31'), 100.00, 'el mes en que quedó disponible cuenta entero: 4.800 en 48 meses');
+select is(pg_temp.calculo('a', '2040-12-31'), 4800.00, 'y nunca baja del residual');
+select is(pg_temp.calculo('b', '2027-12-31'), 1200.00, 'la vida propia manda sobre la de la categoría');
+select is(pg_temp.calculo('c', '2027-12-31'), 120.00, 'con vida propia calcula aunque su categoría no la tenga');
+select is((select falta from public.depreciacion_previa('2027-12-31') where activo_id = pg_temp.v('d')), 'vida', 'sin ninguna de las dos, se avisa');
+select pg_temp.guardar(pg_temp.v('c'), pg_temp.datos('SV', '2027-01-01', 600)) is not null;
+select pg_temp.guardar(pg_temp.v('d'), pg_temp.datos('SV', '2027-01-01', 600, '{"dep_inicial":600,"dep_inicial_hasta":"2027-12-31"}')) is not null;
+
+-- ============================================================ con depreciación registrada
+select is(public.registrar_depreciacion('2027-12-31', 2200) ->> 'total', '2200.00', 'se registra 2027: 1.000 y 1.200');
+select matches(pg_temp.guardar(pg_temp.v('a'), pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-04-01","valor_residual":1000}')),
+  '^P0001: AF-0001 ya tiene depreciación registrada', 'la disponibilidad queda fija');
+select matches(pg_temp.guardar(pg_temp.v('a'), pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-03-15","valor_residual":1000,"vida_util_anios":6}')),
+  '^P0001: escribe el motivo del cambio', 'cambiar la vida útil pide motivo');
+select matches(pg_temp.guardar(pg_temp.v('a'), pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-03-15","valor_residual":400}')),
+  '^P0001: escribe el motivo del cambio', 'y el residual también');
+select matches(pg_temp.guardar(pg_temp.v('a'), pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-03-15","valor_residual":4900,"motivo":"Peritaje"}')),
+  '^P0001: el valor residual es demasiado alto', 'el residual no puede dejar lo depreciado por encima del tope');
+select is(pg_temp.guardar(pg_temp.v('a'), pg_temp.datos('EQ', '2027-01-20', 5800, '{"en_uso_desde":"2027-03-15","valor_residual":400,"vida_util_anios":6,"motivo":"Peritaje ficticio"}')),
+  'ok', 'con motivo, cambian');
+select is(pg_temp.calculo('a', '2028-01-31'), 70.97, 'valen hacia adelante: 4.400 en los 62 meses que quedan');
+select is((select acumulada from public.activos_fijos() where id = pg_temp.v('a')), 1000.00, 'lo registrado no se toca');
+select results_eq($$select x ->> 'motivo', (select string_agg(k ->> 'campo', ',' order by k ->> 'campo') from jsonb_array_elements(x -> 'campos') k)
+  from jsonb_array_elements(public.activo_historial(pg_temp.v('a')) -> 'cambios') x limit 1$$,
+  $$values ('Peritaje ficticio', 'valor_residual,vida_util_anios')$$, 'quedan en el historial con su motivo');
+
+-- ============================================================ reporte (criterios 7 y 8)
+select is(public.registrar_depreciacion('2028-01-31', 170.97) ->> 'total', '170.97', 'enero de 2028');
+select is(pg_temp.en_reporte('2028-01-31', 'AF-0001') - 'nombre' - 'categoria' - 'fecha_compra' - 'ubicacion' - 'responsable' - 'codigo',
+  '{"vida":6,"deprecia":true,"costo":5800.00,"residual":400.00,"periodo":70.97,"acumulada":1070.97}'::jsonb, 'bruto, del año, acumulada, residual y vida que aplica');
+select is(pg_temp.en_reporte('2027-12-31', 'AF-0001') ->> 'periodo', '1000.00', 'el del año anterior, a su fecha');
+select is((select (x ->> 'registro')::numeric from jsonb_array_elements(public.reporte_activos('2028-01-31') -> 'cuadre') x where x ->> 'cuenta' = '13'), -2370.97, 'la acumulada del registro, por cuenta');
+
+-- ============================================================ la baja saca todo el costo
+select is(pg_temp.err($$select public.dar_baja_activo(pg_temp.v('a'), '{"fecha":"2028-02-10","motivo":"Se quemó"}')$$), 'ok', 'baja con residual');
+select results_eq($$select c.codigo, l.debe, l.haber from app.activo_fijo f join app.asiento_linea l on l.asiento_id = f.baja_asiento_id join app.cuenta c on c.id = l.cuenta_id
+  where f.id = pg_temp.v('a') order by l.n$$, $$values ('13', 1070.97, 0.00), ('52', 4729.03, 0.00), ('12', 0.00, 5800.00)$$, 'el valor neto es costo − acumulada: el residual también se da de baja');
+
+select * from finish();
+rollback;

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { CAMPOS, type Ficha as Vida } from "@/lib/activos";
+import { CAMPOS, tasaAnual, type Ficha as Vida } from "@/lib/activos";
 import { ESTADOS } from "@/lib/activos-entrada";
 import { hoyIso } from "@/lib/fechas";
 import { rutaAsiento } from "@/lib/libros";
@@ -63,9 +63,18 @@ function Datos({ a }: { a: Activo }) {
   return (
     <dl className="cta-datos">
       <dt>Estado</dt><dd>{ESTADOS[a.estado]}{a.baja_motivo && `: ${a.baja_motivo}`}</dd>
-      <dt>Categoría</dt><dd>{a.categoria_nombre} · {!a.deprecia ? "no se deprecia" : a.vida_util_anios ? `se deprecia en ${a.vida_util_anios} años` : "falta la vida útil"}</dd>
+      <dt>Categoría</dt><dd>{a.categoria_nombre}{!a.deprecia && " · no se deprecia"}</dd>
       <dt>Compra</dt><dd>{formatearFecha(a.fecha_compra)}</dd>
+      <dt>Disponible desde</dt><dd>{formatearFecha(a.en_uso_desde)}</dd>
       <dt>Costo</dt><dd>Bs {formatearMonto(costo)}</dd>
+      {a.deprecia && (
+        <>
+          <dt>Método</dt><dd>Línea recta</dd>
+          <dt>Vida útil</dt><dd>{a.vida_util_anios ? `${a.vida_util_anios} años, ${a.vida_propia ? "propia de este activo" : "la de su categoría"}` : "Falta completar"}</dd>
+          {a.vida_util_anios && <><dt>Tasa anual</dt><dd>{tasaAnual(a.vida_util_anios)}</dd></>}
+          <dt>Valor residual</dt><dd>Bs {formatearMonto(aCentavos(Number(a.valor_residual)))}</dd>
+        </>
+      )}
       {a.deprecia && <><dt>Depreciado</dt><dd>Bs {formatearMonto(dep)}{a.depreciado_hasta && `, hasta el ${formatearFecha(a.depreciado_hasta)}`}</dd></>}
       {a.estado !== "baja" && <><dt>Valor neto</dt><dd><b>Bs {formatearMonto(costo - dep)}</b></dd></>}
       <dt>Ubicación</dt><dd>{a.ubicacion ?? "—"}</dd>
@@ -82,7 +91,7 @@ function Datos({ a }: { a: Activo }) {
 // Cada depreciación y cada cambio (lugar, responsable, estado), del más reciente al más viejo.
 function Historia({ h }: { h: Vida }) {
   const valor = (campo: string, v: string | null) =>
-    v === null ? "vacío" : campo === "estado" ? ESTADOS[v as keyof typeof ESTADOS] : campo === "costo" || campo === "dep_inicial" ? `Bs ${formatearMonto(aCentavos(Number(v)))}` : /^(fecha_compra|baja_fecha|dep_inicial_hasta)$/.test(campo) ? formatearFecha(v) : v;
+    v === null ? "vacío" : campo === "estado" ? ESTADOS[v as keyof typeof ESTADOS] : campo === "costo" || campo === "dep_inicial" || campo === "valor_residual" ? `Bs ${formatearMonto(aCentavos(Number(v)))}` : /^(fecha_compra|baja_fecha|dep_inicial_hasta|en_uso_desde)$/.test(campo) ? formatearFecha(v) : v;
   return (
     <>
       {h.depreciaciones.length > 0 && (
