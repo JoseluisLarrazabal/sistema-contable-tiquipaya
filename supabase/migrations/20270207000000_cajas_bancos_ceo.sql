@@ -1,6 +1,6 @@
 -- Cuentas de caja y bancos con los códigos y nombres que mandó el CEO el 26-dic-2026 (docs/fuentes/aclaraciones-ceo-2026-12-26.md).
 -- Solo se puede mientras el libro está vacío: el plan vuelve a borrador, se corrige y se activa con su misma fecha. Ningún control se desactiva.
--- Donde no está el plan modelo, o ya hay asientos u operaciones, no hace nada.
+-- Donde no está el plan modelo no hace nada. Si está y no se puede corregir, avisa.
 do $$
 declare
   v_plan app.plan_cuentas;
@@ -9,11 +9,20 @@ begin
   for v_plan in
     select p.* from app.plan_cuentas p
     where p.codigo = 'V1-1' and p.vigente_desde is not null
-      and not exists (select 1 from app.plan_cuentas q where q.org_id = p.org_id and q.id <> p.id and q.vigente_desde is not null)
-      and not exists (select 1 from app.asiento a where a.org_id = p.org_id)
-      and not exists (select 1 from app.operacion o where o.org_id = p.org_id)
-      and exists (select 1 from app.cuenta c where c.plan_id = p.id and c.codigo = '1110112' and c.nombre = 'Caja de ahorros de socios M/N - Secretaría')
+      -- El plan con los códigos viejos: 1110112 era la caja de ahorros de la secretaria, en bolivianos.
+      and exists (select 1 from app.cuenta c where c.org_id = p.org_id and c.plan_id = p.id and c.codigo = '1110112' and c.moneda = 'BOB')
   loop
+    if exists (select 1 from app.plan_cuentas q where q.org_id = v_plan.org_id and q.id <> v_plan.id and q.vigente_desde is not null)
+       or exists (select 1 from app.asiento a where a.org_id = v_plan.org_id)
+       or exists (select 1 from app.operacion o where o.org_id = v_plan.org_id) then
+      raise warning 'las cuentas de caja y bancos NO se cambiaron: ya hay asientos, operaciones u otro plan activo';
+      continue;
+    end if;
+    -- Una regla guarda el código: si usara uno de estos, pasaría a otra cuenta sin que nadie lo note.
+    if exists (select 1 from app.regla_linea l where l.org_id = v_plan.org_id and l.cuenta_codigo ~ '^111(01|03)..$')
+       or exists (select 1 from app.cuenta_deuda d where d.org_id = v_plan.org_id and d.cuenta_codigo ~ '^111(01|03)..$') then
+      raise exception 'una regla o una deuda usa una cuenta de caja o banco: revisarla antes de cambiar los códigos';
+    end if;
     perform app.fijar_contexto_auditoria('Cajas y bancos con los códigos del CEO, 26-dic-2026');
     update app.plan_cuentas set vigente_desde = null, activado_por = null where id = v_plan.id;
 
@@ -41,18 +50,27 @@ begin
       raise exception 'el plan no tiene las 14 cuentas de caja y bancos esperadas (%)', v_n;
     end if;
 
-    -- Ninguna caja puede compartir cuenta con otra (es única): primero se apartan a un código que no existe y después van al suyo.
-    update app.caja set cuenta_codigo = '99' || substr(cuenta_codigo, 3)
-    where org_id = v_plan.org_id and codigo in ('ING', 'ING-AUX', 'ING-DEL', 'AHO', 'AHO-AUX', 'AHO-SEC');
-    update app.caja k set cuenta_codigo = v.cuenta, nombre = v.nombre
+    -- Cada caja y cada banco siguen a su cuenta. No pueden compartirla ni un instante: primero van a un código que no existe.
+    update app.caja set cuenta_codigo = '99' || substr(cuenta_codigo, 3) where org_id = v_plan.org_id and cuenta_codigo ~ '^111(01|03)..$';
+    update app.caja k set cuenta_codigo = coalesce(v.nueva, '11' || substr(k.cuenta_codigo, 3))
+    from app.caja x
+    left join (values
+      ('1110102', '1110109'), ('1110103', '1110111'), ('1110104', '1110106'), ('1110105', '1110103'), ('1110106', '1110107'), ('1110107', '1110112'),
+      ('1110109', '1110102'), ('1110111', '1110104'), ('1110112', '1110105'), ('1110302', '1110303'), ('1110303', '1110302')
+    ) v (vieja, nueva) on v.vieja = '11' || substr(x.cuenta_codigo, 3)
+    where x.id = k.id and k.org_id = v_plan.org_id and k.cuenta_codigo ~ '^991(01|03)..$';
+    update app.caja k set nombre = v.nombre
     from (values
-      ('ING', '1110101', 'Caja general Contadora M/N'),
-      ('ING-AUX', '1110102', 'Caja general Auxiliar M/N'),
-      ('ING-DEL', '1110110', 'Caja general Delegado M/N'),
-      ('AHO', '1110103', 'Caja de ahorros de socios Contadora'),
-      ('AHO-AUX', '1110104', 'Caja de ahorros de socios Auxiliar'),
-      ('AHO-SEC', '1110105', 'Caja especial de ahorros Secretaria')
-    ) v (codigo, cuenta, nombre)
+      ('ING', 'Caja general Contadora M/N'),
+      ('ING-AUX', 'Caja general Auxiliar M/N'),
+      ('ING-DEL', 'Caja general Delegado M/N'),
+      ('ING-USD', 'Caja moneda extranjera M/E'),
+      ('AHO', 'Caja de ahorros de socios Contadora'),
+      ('AHO-AUX', 'Caja de ahorros de socios Auxiliar'),
+      ('AHO-SEC', 'Caja especial de ahorros Secretaria'),
+      ('BANCO', 'Banco cuenta principal M/N'),
+      ('BANCO-AH', 'Banco cuenta Otros Ingresos M/N')
+    ) v (codigo, nombre)
     where k.org_id = v_plan.org_id and k.codigo = v.codigo;
 
     update app.plan_cuentas set vigente_desde = v_plan.vigente_desde, activado_por = v_plan.activado_por where id = v_plan.id;
