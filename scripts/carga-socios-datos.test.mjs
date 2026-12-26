@@ -7,13 +7,13 @@ const CAB = "Sistema de Contabilidad;;\nNro Cli;NOMBRE;;;;CODIGO;;;;;;;Direccion
 const f = (placa, nombre, linea = "120", anio = "2010", ci = "", obs = "TITULAR", dir = "") => [placa, nombre, "", "", "", placa, "", linea, anio, ci, obs, "", dir].join(";");
 const leer = (...filas) => leerSocios([CAB, ...filas, ";1"].join("\n"), "2026-12-23");
 const EX = { gestion: 2026, desde: "2026-12-23" };
-const nada = { personas: [], afiliaciones: [], vehiculos: [], placas: [], previas: [], lineas: [] };
+const nada = { personas: [], afiliaciones: [], vehiculos: [], placas: [], titulares: [], previas: [], lineas: [] };
 
 test("placas: la de hoy, la antigua, la marcada con (0) y la vacía", () => {
   assert.deepEqual(["1234 ABC", "1234  ABC", "1234 - ABC", "123ABC", "ABC-123", "ABC 123/123 ABC"].map((t) => leerPlaca(t).placa), ["1234ABC", "1234ABC", "1234ABC", "123ABC", "ABC123", "123ABC"]);
   for (const t of ["(0 ) 1234 ABC", "( 0 0) 1234 ABC", "0 1234 ABC", "1234 ABC (0)", "( 0 )"]) assert.equal(leerPlaca(t).marcada, true, t);
-  assert.deepEqual(["(0 ) 1234 ABC", "0 1234 ABC", "1234 ABC (0)", "( 0 )", "1234 ABC (1)", "( 0 9) 1234 ABC", "0"].map((t) => leerPlaca(t).cero), [true, true, true, true, false, false, false]);
-  assert.deepEqual(leerPlaca("0"), { placa: null, marcada: false, cero: false, vacia: true });
+  assert.deepEqual(["(0 ) 1234 ABC", "0 1234 ABC", "1234 ABC (0)", "( 0 )", "1234 ABC (1)", "( 0 9) 1234 ABC", "0"].map((t) => leerPlaca(t).cero), [true, true, true, true, false, false, true]);
+  assert.deepEqual(leerPlaca("0"), { placa: null, marcada: false, cero: true, vacia: true });
   assert.deepEqual(leerPlaca("NO TRAE"), { placa: null, marcada: false, cero: false, vacia: false });
 });
 
@@ -29,15 +29,15 @@ test("líneas y modalidades; lo que no se reconoce no se adivina", () => {
 test("un socio con dos vehículos es una persona, aunque una fila no tenga documento", () => {
   const d = leer(f("1111 AAA", "FICTICIO PRUEBA JUAN", "120", "2010", "1234567 CB", "TITULAR", "CALLE LA PE¥A N§ 5"), f("2222 BBB", "Ficticio Prueba Juan 2 DO T.", "MOVIL - 07", "TAXI", "0", "DOBLE HERRAMIENTA"));
   assert.deepEqual(d.dudas, []);
-  assert.deepEqual(d.personas, [{ clave: "D:1234567", nombre: "FICTICIO PRUEBA JUAN", documento: "1234567", direccion: "CALLE LA PEÑA Nº 5", inquilino: false, lineas: ["L120", "RADIOMOVIL"], cerradas: [] }]);
+  assert.deepEqual(d.personas, [{ clave: "D:1234567", nombre: "FICTICIO PRUEBA JUAN", documento: "1234567", direccion: "CALLE LA PEÑA Nº 5", inquilino: false, lineas: ["L120", "RADIOMOVIL"] }]);
   assert.deepEqual(d.vehiculos.map((v) => [v.placa, v.anio, v.nota]), [["1111AAA", 2010, null], ["2222BBB", null, "Móvil 7 · DOBLE HERRAMIENTA · Título 2"]]);
 });
 
 test("inquilinos y socios sin placa entran sin vehículo; el total del pie se ignora", () => {
-  const d = leer(f("", "INQUILINA FICTICIA ANA", "DEPTO # 7", ""), f("0", "FICTICIO SIN PLACA LUIS"));
+  const d = leer(f("", "INQUILINA FICTICIA ANA", "DEPTO # 7", ""), f("", "FICTICIO SIN PLACA LUIS"));
   assert.deepEqual(d.personas.map((p) => [p.inquilino, p.lineas]), [[true, []], [false, ["L120"]]]);
   assert.deepEqual([d.vehiculos.length, d.sinVehiculo, d.dudas.length], [0, 1, 0]);
-  assert.deepEqual(leer(f("0", "FICTICIO SIN PLACA LUIS", "120", "", "", "SIN SEGURO")).avisos.map((a) => a.observacion), ["SIN SEGURO"]);
+  assert.deepEqual(leer(f("", "FICTICIO SIN PLACA LUIS", "120", "", "", "SIN SEGURO")).avisos.map((a) => a.observacion), ["SIN SEGURO"]);
 });
 
 test("lo dudoso no se carga y dice por qué", () => {
@@ -56,7 +56,7 @@ test("lo dudoso no se carga y dice por qué", () => {
   assert.match(motivo(f("1111 AAA", "FICTICIO PRUEBA JUAN ( VENDIO SU LINEA )"))[0], /vendió/);
   assert.match(motivo("FICTICIO")[0], /nombre/);
   assert.match(motivo(f("1111 AAA", "FICTICIO PRUEBA JUAN", "120", "", "E-1234567"))[0], /documento no se reconoce/);
-  assert.match(motivo(f("( 0 )", "INQUILINA FICTICIA ANA", "DEPTO # 7"))[0], /\(0\)/);
+  assert.match(motivo(f("( 0 )", "INQUILINA FICTICIA ANA", "DEPTO # 7"))[0], /inquilino con «0»/);
   assert.match(motivo(f("1111 AAA", ""))[0], /nombre/);
   assert.match(motivo(f("1111 AAA", "JUAN"))[0], /nombre/);
   assert.match(motivo(f("1111 AAA", "FICTICIO PRUEBA JUAN", "0"))[0], /línea/);
@@ -66,35 +66,82 @@ test("lo dudoso no se carga y dice por qué", () => {
 test("el (0) entra como historial: vendió si otro tiene su placa, y no cambia a los activos", () => {
   const activos = [f("1111 AAA", "GONZALES PRUEBA JUAN"), f("2222 BBB", "INVENTADA MUESTRA ANA", "127")];
   const solo = leer(...activos);
-  const d = leer(...activos, f("(0) 1111 AAA", "GONZALEZ PRUEBA JUAN ( VENDIO SU LINEA )", "17"), f("( 0 ) 3333 CCC", "INVENTADA MUESTRA ANA", "127", "", "7654321"), f("0 3333 CCC", "TERCERO SUPUESTO LUIS"), f("( 0 )", "CUARTO SUPUESTO JOSE"));
-  assert.deepEqual([d.vehiculos, d.dudas], [solo.vehiculos, []]);
-  assert.deepEqual(d.bloqueados.map((b) => [b.placa, b.fecha, b.nota]), [
-    ["1111AAA", "2026-12-22", "Código 0 en la lista anterior: vendió la herramienta · VENDIO SU LINEA"],
-    ["3333CCC", "2026-12-22", "Código 0 en la lista anterior: bloqueado"], ["3333CCC", "2026-12-21", "Código 0 en la lista anterior: bloqueado"],
+  const d = leer(...activos, f("(0) 1111 AAA", "GONZALEZ PRUEBA JUAN ( VENDIO SU LINEA )", "17"), f("( 0 ) 3333 CCC", "INVENTADA MUESTRA ANA CLARA", "127", "", "7654321"), f("0 3333 CCC", "TERCERO SUPUESTO LUIS"), f("( 0 )", "CUARTO SUPUESTO JOSE"));
+  assert.deepEqual([d.vehiculos, d.dudas.map((x) => x.motivo)], [solo.vehiculos, ["Hay dos nombres muy parecidos (filas 4 y 6): ¿es una sola persona?"]]);
+  assert.deepEqual(d.bloqueados.map((b) => [b.placa, b.nota]), [
+    ["1111AAA", "Código 0 en la lista anterior: vendió la herramienta. No se sabe la fecha · VENDIO SU LINEA"],
+    ["3333CCC", "Código 0 en la lista anterior: bloqueado. No se sabe la fecha"], [null, "Código 0 en la lista anterior: bloqueado. No se sabe la fecha"],
   ]);
-  // ANA sigue activa en su línea, aunque otro vehículo suyo esté bloqueado; GONZALES y GONZALEZ son dos personas porque comparten placa.
-  assert.deepEqual(d.personas.map((p) => [p.nombre, p.lineas, p.cerradas]), [["GONZALES PRUEBA JUAN", ["L120"], []], ["INVENTADA MUESTRA ANA", ["L127"], []],
-    ["GONZALEZ PRUEBA JUAN", [], ["L17"]], ["TERCERO SUPUESTO LUIS", [], ["L120"]], ["CUARTO SUPUESTO JOSE", [], ["L120"]]]);
-  assert.equal(d.bloqueados[1].persona, solo.personas[1].clave);
-  assert.match(leer(f("1111 AAA", "GONZALES PRUEBA JUAN"), f("(0) 2222 BBB", "GONZALEZ PRUEBA JUAN")).dudas[0].motivo, /muy parecidos/, "sin la misma placa se pregunta");
+  assert.deepEqual(d.personas.map((p) => [p.nombre, p.lineas]), [["GONZALES PRUEBA JUAN", ["L120"]], ["INVENTADA MUESTRA ANA", ["L127"]], ["GONZALEZ PRUEBA JUAN", []], ["TERCERO SUPUESTO LUIS", []], ["CUARTO SUPUESTO JOSE", []]]);
+  // Uno suyo activo y otro bloqueado: una sola persona, con el nombre y la clave de la fila activa.
+  const dos = leer(...activos, f("(0) 3333 CCC", "INVENTADA MUESTRA ANA", "127", "", "7654321"));
+  assert.deepEqual([dos.personas.length, dos.bloqueados[0].persona], [2, solo.personas[1].clave]);
+  assert.match(leer(f("", "GONZALES PRUEBA JUAN"), f("1111 AAA", "COMPRA SUPUESTA EVA", "0"), f("(0) 1111 AAA", "VENDE SUPUESTO LUIS")).bloqueados[0].nota, /vendió/, "aunque la fila del comprador tenga una duda");
 });
 
-test("los activos ya estaban: solo se agrega el historial, y una corrida cortada se completa", () => {
-  const d = leer(f("1111 AAA", "GONZALES PRUEBA JUAN"), f("(0) 1111 AAA", "GONZALEZ PRUEBA JUAN", "17"));
-  const hay = {
-    personas: [{ id: "p1", nombre: "GONZALES PRUEBA JUAN", documento: null }], afiliaciones: [{ id: "a1", persona_id: "p1", linea_codigo: "L120", vigente_desde: "2026-12-23", vigente_hasta: null }],
-    vehiculos: [{ id: "v1", placa_actual: "1111AAA", titular_id: "p1", titular_nombre: "x" }], placas: [{ vehiculo_id: "v1", valor: "1111AAA", vigente_desde: "2026-12-23", vigente_hasta: null }],
-    previas: [{ vehiculo_id: "v1", gestion: 2026 }], lineas: [{ codigo: "L120" }, { codigo: "L17" }],
-  };
-  const plan = (h) => { const r = planificar(d, h, EX, "2026-12-22"); return [r.personas.map((p) => [p.nombre, p.cerradas]), r.vehiculos.length, r.bloqueados.length, r.cierres, r.choques]; };
-  assert.deepEqual(plan(hay), [[["GONZALEZ PRUEBA JUAN", ["L17"]]], 0, 1, [], []]);
-  const lleno = (hasta) => ({ ...hay, personas: [...hay.personas, { id: "p2", nombre: "GONZALEZ PRUEBA JUAN", documento: null }],
-    afiliaciones: [...hay.afiliaciones, { id: "a2", persona_id: "p2", linea_codigo: "L17", vigente_desde: "2026-12-22", vigente_hasta: hasta }],
-    vehiculos: [{ id: "v2", placa_actual: null, titular_id: null }, ...hay.vehiculos],
-    placas: [...hay.placas, { vehiculo_id: "v2", valor: "1111AAA", vigente_desde: "2026-12-22", vigente_hasta: "2026-12-22" }] });
-  assert.deepEqual(plan(lleno("2026-12-22")), [[], 0, 0, [], []], "repetir no hace nada y gana el vehículo vigente");
-  assert.deepEqual(plan(lleno(null)), [[], 0, 0, ["a2"], []], "corrida cortada: falta cerrar la afiliación");
-  assert.match(plan({ ...hay, placas: [{ ...hay.placas[0], vigente_desde: "2026-01-01" }] })[4][0].motivo, /ya estaba en el sistema/);
+test("el (0) de la misma persona y placa se pregunta", () => {
+  const motivos = (...filas) => leer(...filas).dudas.map((x) => x.motivo).join();
+  assert.match(motivos(f("1111 AAA", "FICTICIO PRUEBA JUAN"), f("(0) 1111 AAA", "FICTICIO PRUEBA JUAN")), /^La misma persona .* sin «\(0\)»/);
+  assert.match(motivos(f("1111 AAA", "FICTICIO PRUEBA JUAN", "0"), f("(0) 1111 AAA", "FICTICIO PRUEBA JUAN")), /La misma persona .* sin «\(0\)»/);
+  assert.match(motivos(f("(0) 1111 AAA", "FICTICIO PRUEBA JUAN"), f("(0) 1111 AAA", "FICTICIO PRUEBA JUAN", "17")), /dos veces/);
+});
+
+// Hace en memoria lo que hace el programa con el plan, para probar corridas seguidas con la lista corregida.
+const correr = (filas, hay = { ...nada }, tope = "2025-12-01") => {
+  const plan = planificar(leer(...filas), hay, EX, tope);
+  const h = structuredClone(hay), ids = new Map(plan.ids);
+  for (const p of plan.personas) {
+    if (!p.id) h.personas.push({ id: `p${h.personas.length + 1}`, nombre: p.nombre, documento: p.documento });
+    ids.set(p.clave, p.id ?? h.personas.at(-1).id);
+    for (const l of p.lineas) h.afiliaciones.push({ persona_id: ids.get(p.clave), linea_codigo: l, vigente_desde: EX.desde, vigente_hasta: null });
+  }
+  for (const v of [...plan.vehiculos, ...plan.bloqueados]) {
+    const id = `v${h.vehiculos.length + 1}`, persona = ids.get(v.persona), desde = v.fecha ?? EX.desde, hasta = v.fecha ?? null;
+    assert.ok(!h.placas.some((x) => x.valor === v.placa && x.vigente_desde <= (hasta ?? "9999") && (x.vigente_hasta ?? "9999") >= desde), "la base rechaza dos periodos cruzados de una placa");
+    h.vehiculos.push({ id, placa_actual: hasta ? null : v.placa, titular_id: hasta ? null : persona });
+    h.placas.push({ vehiculo_id: id, valor: v.placa, vigente_desde: desde, vigente_hasta: hasta });
+    h.titulares.push({ vehiculo_id: id, persona_id: persona, vigente_desde: desde, vigente_hasta: hasta });
+    if (!hasta) h.previas.push({ vehiculo_id: id, gestion: 2026 });
+  }
+  return { hay: h, hizo: [plan.personas.length, plan.vehiculos.length, plan.bloqueados.length], choques: plan.choques.map((c) => c.motivo).join() };
+};
+
+test("corregir la lista y repetir: no duplica, no pierde y no traba al comprador", () => {
+  const vende = f("(0) 1111 AAA", "GONZALEZ PRUEBA JUAN", "17"), compra = (l = "120") => f("1111 AAA", "GONZALES PRUEBA JUAN", l);
+  const uno = correr([compra("0"), vende]);
+  assert.deepEqual([uno.hizo, uno.choques], [[1, 0, 1], ""]);
+  const dos = correr([compra(), vende], uno.hay);
+  assert.deepEqual([dos.hizo, dos.choques], [[1, 1, 0], ""], "el comprador entra después que el vendedor, aunque se parezcan");
+  assert.deepEqual(correr([compra(), vende], dos.hay).hizo, [0, 0, 0], "repetir no hace nada");
+  assert.deepEqual(correr([compra(), vende], correr([compra()]).hay).hizo, [1, 0, 1], "y al revés: el vendedor después que el comprador");
+
+  // Dos bloqueados con la misma placa; el primero de la lista se aclara después, y con otra fecha de lista.
+  const primero = (ci) => f("(0) 3333 CCC", "PRIMERO SUPUESTO LUIS", "120", "", ci), segundo = f("(0) 3333 CCC", "SEGUNDO SUPUESTO JOSE");
+  const a = correr([primero("E-1"), segundo]);
+  const b = correr([primero("1234567"), segundo], a.hay, "2026-12-01");
+  assert.deepEqual([a.hizo, b.hizo, b.choques], [[1, 0, 1], [1, 0, 1], ""]);
+  assert.equal(new Set(b.hay.titulares.map((t) => t.persona_id)).size, 2);
+
+  // Su línea sigue abierta por otro vehículo que entra después.
+  const ana = [f("(0) 4444 DDD", "INVENTADA MUESTRA ANA", "127"), f("5555 EEE", "INVENTADA MUESTRA ANA", "127")];
+  assert.equal(correr(ana, correr(ana.slice(0, 1)).hay).hay.afiliaciones.length, 1);
+});
+
+test("todo código 0 está bloqueado: se cierra la afiliación que abrió este programa, y se avisa si tiene un vehículo activo", () => {
+  // Como quedaron el 25-dic, cuando el «0» sin placa entró como socio activo.
+  const antes = correr([f("1111 AAA", "FICTICIO PRUEBA JUAN"), f("", "SUPUESTA PRUEBA EVA"), f("2222 BBB", "INVENTADA MUESTRA ANA"), f("", "INVENTADA MUESTRA ANA", "MOVIL - 7"), f("", "MANUAL SUPUESTO LUIS")]).hay;
+  antes.afiliaciones.forEach((a, i) => { a.id = `a${i + 1}`; });
+  antes.afiliaciones.find((a) => a.persona_id === "p4").vigente_desde = "2026-12-24"; // la abrió una persona
+  const lista = [f("(0) 1111 AAA", "FICTICIO PRUEBA JUAN"), f("0", "SUPUESTA PRUEBA EVA"), f("2222 BBB", "INVENTADA MUESTRA ANA"), f("0", "INVENTADA MUESTRA ANA", "MOVIL - 7"), f("0", "MANUAL SUPUESTO LUIS")];
+  const plan = planificar(leer(...lista), antes, EX, "2025-12-01");
+  assert.deepEqual([plan.personas.length, plan.vehiculos.length, plan.bloqueados.length], [0, 0, 0]);
+  assert.deepEqual(plan.cierres.map((id) => { const a = antes.afiliaciones.find((x) => x.id === id); return [a.persona_id, a.linea_codigo]; }), [["p3", "RADIOMOVIL"], ["p2", "L120"]], "EVA, y ANA solo en la línea del 0");
+  assert.deepEqual(plan.choques.map((c) => [c.que, /sigue (activo|como socio)/.exec(c.motivo)[1]]), [["FICTICIO PRUEBA JUAN", "como socio"], ["MANUAL SUPUESTO LUIS", "como socio"], ["1111AAA", "activo"]]);
+  // Ya cerrada: repetir no hace nada; si la fila pasa a tener placa, se le abre otra vez.
+  const cerrada = { ...antes, afiliaciones: antes.afiliaciones.map((a) => (plan.cierres.includes(a.id) ? { ...a, vigente_hasta: a.vigente_desde } : a)) };
+  assert.deepEqual(planificar(leer(...lista), cerrada, EX, "2025-12-01").cierres, []);
+  const vuelve = planificar(leer(f("3333 CCC", "SUPUESTA PRUEBA EVA")), cerrada, EX, "2025-12-01");
+  assert.deepEqual([vuelve.personas[0].lineas, vuelve.reabiertas.has("p2/L120")], [["L120"], true]);
 });
 
 test("repetir no carga nada; lo que ya es de otro se informa y no se pisa", () => {
@@ -104,7 +151,7 @@ test("repetir no carga nada; lo que ya es de otro se informa y no se pisa", () =
   assert.ok(p.lineas.every((l) => LINEAS[l]));
   const hay = {
     personas: [{ id: "p1", nombre: "FICTICIO PRUEBA JUAN", documento: "1234567" }], afiliaciones: [{ persona_id: "p1", linea_codigo: "L120", vigente_hasta: null }],
-    vehiculos: [{ id: "v1", placa_actual: "1111AAA", titular_id: "p1", titular_nombre: "x" }], placas: [{ vehiculo_id: "v1", valor: "1111AAA", vigente_desde: "2026-12-23" }], previas: [], lineas: [{ codigo: "L120" }],
+    vehiculos: [{ id: "v1", placa_actual: "1111AAA", titular_id: "p1", titular_nombre: "x" }], placas: [{ vehiculo_id: "v1", valor: "1111AAA", vigente_desde: "2026-12-23" }], titulares: [], previas: [], lineas: [{ codigo: "L120" }],
   };
   const q = planificar(d, hay, EX);
   assert.deepEqual([q.lineas, q.personas, q.vehiculos, q.exentos, q.choques], [[], [], [], ["v1"], []]);

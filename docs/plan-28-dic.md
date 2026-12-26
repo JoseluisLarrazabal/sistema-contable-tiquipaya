@@ -26,7 +26,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | ROL-06 · **CEO** | **Hecha.** El delegado solo mira; cobrar queda apagado y se puede habilitar. Antes de crear los usuarios | Equipo técnico |
 | BAN-06 y OPE-05 · **CEO** | **Hechas.** Comisiones, intereses y egresos desde el banco | Equipo técnico |
 | CXC-05, CC-02 | **Hechas.** Estado de cuenta en Excel e informe a las bases | Equipo técnico |
-| Socios y vehículos | **Cargados en producción el 25-dic:** 843 personas y 847 vehículos. La contadora respondió el 26-dic qué es el «(0)»: 148 de las 283 filas dudosas entran como historial al repetir el programa; siguen 135 ([respuestas](fuentes/respuestas-contadora-2026-12-26.md)) | Equipo técnico y CTO |
+| Socios y vehículos | **Cargados en producción el 25-dic:** 843 personas y 847 vehículos. La contadora respondió el 26-dic que todo código «0» está bloqueado: al repetir el programa entran como historial y de las 283 dudas quedan 134 ([respuestas](fuentes/respuestas-contadora-2026-12-26.md)) | Equipo técnico y CTO |
 | CFG-03, CFG-04, CAT-04, CAT-05, DEC-42 | Precios, feriados, líneas y datos del sindicato. **Cargado en producción el 25-dic lo que estaba listo** (precios principales, feriados nacionales, 62 conceptos, 46 materiales, 6 cajas, 6 fondos); faltan 52 filas por validar | Anett |
 | ARQ-09 y COM-04 | **Hechas** (25-dic): arqueos juntos con nombres para firmar y tres firmas en los pagos | Equipo técnico |
 | AHO-06 | **Hecha** (25-dic): ahorro habitual por socio, y camioneta por mes | Equipo técnico |
@@ -222,7 +222,7 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 |---|---|---|
 | Permiso para unir y para actualizar la base de producción | CTO | Cada vez |
 | Precios menores que faltan, bancos (CFG-03, DEC-42). Los precios principales y los feriados nacionales de 2027 ya están listos | Contadora, por Anett | 26-dic al mediodía |
-| Aclarar las 135 filas dudosas que quedan de la lista de socios | Contadora | Antes del 28-dic |
+| Aclarar las 134 filas dudosas que quedan de la lista de socios | Contadora | Antes del 28-dic |
 | Modelo de la impresora térmica y formulario preimpreso | Contadora, por Anett | 26-dic |
 | Talonario de contingencia impreso | Sindicato | 27-dic |
 
