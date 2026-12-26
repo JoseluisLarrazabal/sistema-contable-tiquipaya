@@ -20,7 +20,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   if ("error" in bancos) {
     return (
       <section className="view soc con" aria-labelledby="titulo">
-        <p className="migas"><Link href="/contabilidad/extracto">← Extracto bancario</Link></p>
+        <p className="migas"><Link href="/contabilidad/extracto">← Conciliación bancaria</Link></p>
         <h1 id="titulo" className="h1-soc">Cargar movimientos</h1>
         <p className="err" role="alert"><Icono nombre="circle-alert" />{bancos.error}</p>
       </section>
@@ -29,7 +29,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   if (bancos.length === 0) {
     return (
       <section className="view soc con" aria-labelledby="titulo">
-        <p className="migas"><Link href="/contabilidad/extracto">← Extracto bancario</Link></p>
+        <p className="migas"><Link href="/contabilidad/extracto">← Conciliación bancaria</Link></p>
         <h1 id="titulo" className="h1-soc">Cargar movimientos</h1>
         <p className="rep-vacio">Todavía no hay cuentas de banco. Pídele a Administración que la cree en <Link href="/caja">Cajas</Link>.</p>
       </section>
@@ -40,7 +40,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
 
   return (
     <section className="view soc con" aria-labelledby="titulo">
-      <p className="migas"><Link href="/contabilidad/extracto">← Extracto bancario</Link></p>
+      <p className="migas"><Link href="/contabilidad/extracto">← Conciliación bancaria</Link></p>
       <h1 id="titulo" className="h1-soc">Cargar movimientos</h1>
       <p className="hint">
         Guarda lo que dice el banco para compararlo después con el sistema. No mueve dinero y no hace asientos.

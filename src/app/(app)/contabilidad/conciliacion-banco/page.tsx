@@ -14,6 +14,7 @@ import { exigirRol } from "@/lib/sesion";
 import { leerBancos } from "../extracto/datos";
 import { deshacer, reabrir } from "./acciones";
 import { leerConciliacionBanco } from "./datos";
+import { PasosBanco } from "./pasos";
 import { Cerrar, Mesa } from "./mesa";
 
 export const metadata = { title: "Conciliación bancaria" };
@@ -41,10 +42,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   return (
     <section className="view soc con" aria-labelledby="titulo">
       <p className="migas"><Link href="/contabilidad">← Contabilidad</Link></p>
-      <div className="sec-head">
-        <h1 id="titulo" className="h1-soc">Conciliación bancaria</h1>
-        {elegida && <Link className="btn" href={`/contabilidad/extracto?caja=${elegida}`}>Extracto bancario</Link>}
-      </div>
+      <h1 id="titulo" className="h1-soc">Conciliación bancaria</h1>
+      <PasosBanco paso={2} caja={elegida} />
       <p className="hint">Compara el extracto del banco con los libros y deja explicado lo que falta en cada lado. No mueve dinero ni hace asientos.</p>
       <AvisoPagina />
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}

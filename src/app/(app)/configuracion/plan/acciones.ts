@@ -124,7 +124,7 @@ export const pasarSaldos = accion(async (f, rpc) => {
   const r = (await rpc("traspasar_saldos_plan", { p_plan: plan })) as { fecha: string; asientos: number; saldos: number; reglas: number };
   return {
     ok: `Saldos pasados con fecha ${formatearFecha(r.fecha)}: ${r.saldos} en ${r.asientos} ${r.asientos === 1 ? "asiento" : "asientos"}.${r.reglas ? ` Reglas contables puestas al día: ${r.reglas}.` : ""}`,
-    detalle: ["Si hay cobros sin asiento, usa «Contabilizar pendientes».", "Compara cajas, deudas y ahorro con los libros en Contabilidad, Conciliación."],
+    detalle: ["Si hay cobros sin asiento, usa «Contabilizar pendientes».", "Compara cajas, deudas y ahorro con los libros en Contabilidad, Control de saldos."],
   };
 });
 

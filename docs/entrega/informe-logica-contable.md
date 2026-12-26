@@ -386,7 +386,7 @@ Es el balance de comprobación. Tiene seis columnas: saldos anteriores, sumas de
 
 ## Auxiliares y conciliación
 
-El Mayor dice cuánto hay en cada cuenta; el auxiliar dice de quién es. La pantalla Conciliación compara los dos a una fecha y nombra el movimiento que causa cada diferencia. Solo muestra: no corrige ni crea asientos.
+El Mayor dice cuánto hay en cada cuenta; el auxiliar dice de quién es. La pantalla «Control de saldos» compara los dos a una fecha y nombra el movimiento que causa cada diferencia. Solo muestra: no corrige ni crea asientos.
 
 | Auxiliar | Libro | Detalle contra el que se compara |
 | --- | --- | --- |
@@ -395,7 +395,7 @@ El Mayor dice cuánto hay en cada cuenta; el auxiliar dice de quién es. La pant
 | Materiales | Cada cuenta de inventario | Valor de las existencias |
 | Cajas y bancos | La cuenta de cada caja | Suma de sus recibos, egresos y traspasos |
 
-Límite: no detecta un importe mal escrito en el propio recibo, porque el error queda igual en los dos lados. Eso lo muestran el arqueo y el extracto del banco.
+Límite: no detecta un importe mal escrito en el propio recibo, porque el error queda igual en los dos lados. Eso lo muestran el arqueo y la «Conciliación bancaria», que es otra pantalla: en el paso 1 se carga el extracto del banco y en el paso 2 se compara con los libros. Ninguna de las dos hace asientos.
 
 ## Cierres
 
