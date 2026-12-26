@@ -235,6 +235,7 @@ Workspace: `sistema-contable-sindicato`. Fuente de los issues: [`backlog.md`](ba
 | RSK-06 | SIS-229 |
 | RSK-07 | SIS-230 |
 | RSK-08 | SIS-231 |
+| QA-08 | SIS-232 |
 
 Los de SIS-219 a SIS-223 salen de las correcciones que el CEO mandó al grupo el 23-dic y el CTO pasó el 25: [`fuentes/respuestas-ceo-2026-12-23-grupo.md`](fuentes/respuestas-ceo-2026-12-23-grupo.md). Los hace el equipo técnico.
 
