@@ -293,12 +293,12 @@ Lo registran la contadora y el superadministrador, en Contabilidad, Asientos man
 
 | Cuenta | Debe | Haber |
 | --- | --: | --: |
-| `6210101` Depreciación edificaciones | 500 |  |
-| `6210103` Depreciación muebles y equipos de oficina | 120 |  |
-| `6210104` Depreciación equipos de computación | 80 |  |
-| `1240101` Dep. acumulada Edificación Lavadero |  | 500 |
-| `1240105` Dep. acumulada muebles y enseres |  | 120 |
-| `1240106` Dep. acumulada equipos de computación |  | 80 |
+| `6210101` Depreciación de edificaciones | 500 |  |
+| `6210103` Depreciación de muebles, enseres y equipos de oficina | 120 |  |
+| `6210104` Depreciación de equipos de computación | 80 |  |
+| `1240101` Depreciación acumulada Edificación Lavadero |  | 500 |
+| `1240105` Depreciación acumulada de muebles, enseres y equipos de oficina |  | 120 |
+| `1240106` Depreciación acumulada de equipos de computación |  | 80 |
 | **Total** | **700** | **700** |
 
 Reglas al registrarlo:

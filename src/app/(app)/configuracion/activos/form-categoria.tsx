@@ -14,7 +14,7 @@ export function FormCategoria({ c, conf }: { c: Categoria | null; conf: Configur
       <Campo id={`codigo-${id}`} name="codigo" etiqueta="Código" required maxLength={20} spellCheck={false} readOnly={!!c} defaultValue={c?.codigo} ayuda={c ? "No cambia." : "Corto y sin espacios, como MAQ. Se usa en mayúsculas y no cambia."} />
       <Campo id={`nombre-${id}`} name="nombre" etiqueta="Nombre" required maxLength={100} defaultValue={c?.nombre} />
       <label className="lib-check"><input type="checkbox" name="deprecia" value="si" defaultChecked={c?.deprecia ?? true} />Se deprecia</label>
-      <Campo id={`vida-${id}`} name="vida_util_anios" etiqueta="Vida útil (años)" inputMode="numeric" defaultValue={c?.vida_util_anios ?? ""} ayuda="De 1 a 100 años. Obligatoria si se deprecia; vacía si no. Un cambio vale hacia adelante: lo ya registrado no se toca." />
+      <Campo id={`vida-${id}`} name="vida_util_anios" etiqueta="Vida útil (años)" inputMode="numeric" defaultValue={c?.vida_util_anios ?? ""} ayuda="De 1 a 100 años. Si la contadora todavía no la confirmó, déjala vacía. Si no se deprecia, va vacía. Un cambio vale hacia adelante: lo ya registrado no se toca." />
       <SelectorCuenta name="cuenta_activo" etiqueta="Cuenta del activo (su costo)" cuentas={cuentas("activo")} inicial={c?.cuenta_activo} />
       <SelectorCuenta name="cuenta_gasto" etiqueta="Cuenta del gasto de depreciación" cuentas={cuentas("gasto")} inicial={c?.cuenta_gasto} />
       <SelectorCuenta name="cuenta_acumulada" etiqueta="Cuenta de la depreciación acumulada" cuentas={cuentas("acumulada")} inicial={c?.cuenta_acumulada} />

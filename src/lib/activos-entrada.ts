@@ -80,11 +80,10 @@ export function vidaUtil(f: FormData, k: string): number | null {
   return n;
 }
 
-// Una categoría que se deprecia exige la vida útil, y una que no se deprecia va sin ella. Se avisa antes de llamar a la base.
+// Una categoría que se deprecia puede quedar sin vida útil (falta completar); una que no se deprecia va sin ella.
 export function depreciaYVida(f: FormData): { deprecia: boolean; vida: number | null } {
   const deprecia = marcado(f, "deprecia");
   const vida = vidaUtil(f, "vida_util_anios");
-  if (deprecia && vida === null) throw new Invalida("Vida útil: una categoría que se deprecia necesita la vida útil en años.", "vida_util_anios");
   if (!deprecia && vida !== null) throw new Invalida("Vida útil: una categoría que no se deprecia va sin vida útil.", "vida_util_anios");
   return { deprecia, vida };
 }

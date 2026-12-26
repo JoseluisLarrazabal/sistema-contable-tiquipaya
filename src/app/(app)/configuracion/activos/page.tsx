@@ -1,4 +1,5 @@
 import { FormAccion } from "@/components/form-accion";
+import { faltaCategoria } from "@/lib/activos";
 import { escribe } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
 import { exigirLectura, leerConfiguracion, type Categoria } from "../../contabilidad/activos/datos";
@@ -19,8 +20,7 @@ export default function Page() {
   );
 }
 
-// Cada categoría dice si se deprecia y en cuántos años. La vida útil se escribe aquí, no en el código: la confirma la contadora.
-// Los terrenos no se deprecian: la categoría TERRENO queda siempre sin vida útil.
+// La vida útil se escribe aquí, no en el código: la confirma la contadora.
 async function Categorias({ edita }: { edita: boolean }) {
   const supabase = await crearCliente();
   const r = await supabase.rpc("activo_categorias");
@@ -30,8 +30,8 @@ async function Categorias({ edita }: { edita: boolean }) {
   return (
     <>
       <p className="hint">
-        La vida útil de cada categoría la confirma la contadora: se escribe aquí y no va escrita en el código.
-        Los terrenos no se deprecian, así que la categoría TERRENO queda siempre sin vida útil.
+        La vida útil y el fondo de cada categoría los confirma la contadora. Mientras a una le falte algo, dice «Falta completar» y su depreciación no se registra.
+        Los terrenos y las obras en curso no se deprecian.
       </p>
       <Tabla etiqueta="Categorías de activos fijos">
         <thead>
@@ -43,11 +43,12 @@ async function Categorias({ edita }: { edita: boolean }) {
             <th scope="col">Cuentas: activo, gasto y acumulada</th>
             <th scope="col">Fondo</th>
             <th scope="col" className="num">Activos</th>
+            <th scope="col">Estado</th>
           </tr>
         </thead>
         <tbody>
-          {filas.length === 0 && <tr><td colSpan={7} className="vacio">Todavía no hay categorías.{edita && " Crea la primera con el formulario de abajo."}</td></tr>}
-          {filas.map((c) => (
+          {filas.length === 0 && <tr><td colSpan={8} className="vacio">Todavía no hay categorías.{edita && " Crea la primera con el formulario de abajo."}</td></tr>}
+          {filas.map((c) => ({ ...c, falta: faltaCategoria(c) })).map((c) => (
             <tr key={c.codigo}>
               <td>{c.codigo}</td>
               <td>{c.nombre}</td>
@@ -56,6 +57,7 @@ async function Categorias({ edita }: { edita: boolean }) {
               <td>{[c.cuenta_activo, c.cuenta_gasto, c.cuenta_acumulada].filter(Boolean).join(", ") || "Sin elegir"}</td>
               <td>{c.fondo ?? "—"}</td>
               <td className="num">{c.en_uso}</td>
+              <td>{c.falta.length > 0 ? <><b>Falta completar:</b> {c.falta.join(", ")}</> : "Completa"}</td>
             </tr>
           ))}
         </tbody>

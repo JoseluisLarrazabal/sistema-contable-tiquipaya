@@ -4,9 +4,9 @@ import { formatearFecha } from "./buscar.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 import { sumarDias } from "./reportes.ts";
 
-export type Previa = { activo_id: string; codigo: string; nombre: string; categoria: string; costo: number; acumulada: number; meses: number; importe: number; falta: "cuentas" | "fondo" | null; sin_compra: boolean };
+export type Previa = { activo_id: string; codigo: string; nombre: string; categoria: string; costo: number; acumulada: number; meses: number; importe: number; falta: "cuentas" | "fondo" | "vida" | null; sin_compra: boolean };
 export type Depreciacion = { id: string; hasta: string; activos: number; total: number; asiento_id: string; asiento_numero: number; creado: string; por: string | null; anulada_motivo: string | null };
-export type ActivoReporte = { codigo: string; nombre: string; categoria: string; vida: number | null; fecha_compra: string; ubicacion: string | null; responsable: string | null; costo: number; acumulada: number };
+export type ActivoReporte = { codigo: string; nombre: string; categoria: string; vida: number | null; deprecia: boolean; fecha_compra: string; ubicacion: string | null; responsable: string | null; costo: number; acumulada: number };
 export type Reporte = { fecha: string; activos: ActivoReporte[]; cuadre: { cuenta: string; nombre: string | null; registro: number; libros: number }[] };
 export type Configuracion = {
   ganancia: string | null; perdida: string | null; cuentas: { codigo: string; nombre: string; para: "activo" | "acumulada" | "ingreso" | "gasto" }[];
@@ -19,6 +19,14 @@ export const CAMPOS: Record<string, string> = {
   nombre: "Nombre", ubicacion: "Ubicación", responsable: "Responsable", estado: "Estado", categoria: "Categoría", fecha_compra: "Fecha de compra", costo: "Costo",
   dep_inicial: "Ya depreciado", dep_inicial_hasta: "Depreciado hasta", baja_fecha: "Fecha de baja",
 };
+
+// Lo que le falta a una categoría para poder registrar su depreciación; lo que no se deprecia solo necesita la cuenta del costo.
+export function faltaCategoria(c: { deprecia: boolean; vida_util_anios: number | null; cuenta_activo: string | null; cuenta_gasto: string | null; cuenta_acumulada: string | null; fondo: string | null }): string[] {
+  const pide: [unknown, string][] = c.deprecia
+    ? [[c.vida_util_anios, "vida útil"], [c.cuenta_activo, "cuenta del activo"], [c.cuenta_gasto, "cuenta del gasto"], [c.cuenta_acumulada, "cuenta de la depreciación acumulada"], [c.fondo, "fondo"]]
+    : [[c.cuenta_activo, "cuenta del activo"]];
+  return pide.filter(([v]) => v === null).map(([, nombre]) => nombre);
+}
 
 // Los últimos días de mes que ya pasaron (o que son hoy), del más reciente al más viejo.
 export function mesesTerminados(hoy: string, cuantos = 24): string[] {
@@ -42,7 +50,7 @@ export function hojaActivos(r: Reporte, org: string): HojaExcel {
       ["Código", "Activo", "Compra", "Vida (años)", "Ubicación", "Responsable", "Costo Bs", "Dep. acumulada Bs", "Valor neto Bs"].map((h) => texto(h, true)),
       ...porCategoria(r).flatMap((g) => [
         [texto(g.nombre, true)],
-        ...g.filas.map((a) => [texto(a.codigo), texto(a.nombre), fecha(a.fecha_compra), a.vida === null ? texto("No se deprecia") : num(a.vida, "0"), texto(a.ubicacion), texto(a.responsable),
+        ...g.filas.map((a) => [texto(a.codigo), texto(a.nombre), fecha(a.fecha_compra), a.vida === null ? texto(a.deprecia ? "Falta" : "No se deprecia") : num(a.vida, "0"), texto(a.ubicacion), texto(a.responsable),
           num(a.costo), num(a.acumulada), num((aCentavos(a.costo) - aCentavos(a.acumulada)) / 100)]),
         total(`Total ${g.nombre}`, g.filas),
       ]),

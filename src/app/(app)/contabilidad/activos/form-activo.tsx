@@ -19,7 +19,7 @@ export function FormActivo({ activo, categorias }: { activo: Activo | null; cate
         <select key={activo?.categoria} id="categoria" name={fijo ? undefined : "categoria"} className="input" defaultValue={activo?.categoria ?? ""} required disabled={fijo} aria-describedby={fijo ? "categoria-a" : undefined}>
           <option value="">Elige una categoría</option>
           {categorias.map((c) => (
-            <option key={c.codigo} value={c.codigo}>{c.nombre} · {c.deprecia ? `se deprecia en ${c.vida_util_anios} años` : "no se deprecia"}</option>
+            <option key={c.codigo} value={c.codigo}>{c.nombre} · {!c.deprecia ? "no se deprecia" : c.vida_util_anios ? `se deprecia en ${c.vida_util_anios} años` : "falta la vida útil"}</option>
           ))}
         </select>
         {fijo && <span id="categoria-a" className="hint">Con depreciación registrada, la categoría, la compra, el costo y lo ya depreciado no se cambian. Si están mal, anula antes su depreciación.</span>}

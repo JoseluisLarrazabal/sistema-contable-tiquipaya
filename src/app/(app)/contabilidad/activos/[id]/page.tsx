@@ -63,7 +63,7 @@ function Datos({ a }: { a: Activo }) {
   return (
     <dl className="cta-datos">
       <dt>Estado</dt><dd>{ESTADOS[a.estado]}{a.baja_motivo && `: ${a.baja_motivo}`}</dd>
-      <dt>Categoría</dt><dd>{a.categoria_nombre} · {a.deprecia ? `se deprecia en ${a.vida_util_anios} años` : "no se deprecia"}</dd>
+      <dt>Categoría</dt><dd>{a.categoria_nombre} · {!a.deprecia ? "no se deprecia" : a.vida_util_anios ? `se deprecia en ${a.vida_util_anios} años` : "falta la vida útil"}</dd>
       <dt>Compra</dt><dd>{formatearFecha(a.fecha_compra)}</dd>
       <dt>Costo</dt><dd>Bs {formatearMonto(costo)}</dd>
       {a.deprecia && <><dt>Depreciado</dt><dd>Bs {formatearMonto(dep)}{a.depreciado_hasta && `, hasta el ${formatearFecha(a.depreciado_hasta)}`}</dd></>}

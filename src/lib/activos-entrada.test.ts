@@ -60,10 +60,10 @@ test("marcado: solo la casilla «si» cuenta", () => {
   assert.equal(marcado(fd({}), "x"), false);
 });
 
-test("depreciaYVida: van juntas, o no se deprecia y va sin vida útil", () => {
+test("depreciaYVida: la vida útil puede faltar; lo que no se deprecia va sin ella", () => {
   assert.deepEqual(depreciaYVida(fd({ deprecia: "si", vida_util_anios: "10" })), { deprecia: true, vida: 10 });
   assert.deepEqual(depreciaYVida(fd({})), { deprecia: false, vida: null });
-  assert.throws(() => depreciaYVida(fd({ deprecia: "si" })), /necesita la vida útil/);
+  assert.deepEqual(depreciaYVida(fd({ deprecia: "si" })), { deprecia: true, vida: null });
   assert.throws(() => depreciaYVida(fd({ vida_util_anios: "10" })), /va sin vida útil/);
 });
 

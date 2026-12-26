@@ -5,7 +5,7 @@
 | Fecha | 26-dic-2026 |
 | Origen | [`fuentes/reglas-activos-ceo-2026-12-26.md`](fuentes/reglas-activos-ceo-2026-12-26.md), v1.0, «propuesta para validación de la contadora» |
 | Contra | [`plan-activos.md`](plan-activos.md) (ACT-01 a ACT-03) y el plan `V1-1` en producción |
-| Estado | **Aprobado por el CTO para construir (26-dic-2026).** Aplicarlo en producción pide permiso aparte |
+| Estado | **Aprobado por el CTO para construir (26-dic-2026).** Aplicarlo en producción pide permiso aparte. Etapa 1 construida (migración `20270207300000`, prueba 204); sin aplicar en producción |
 
 En producción no hay categorías, ni activos, ni asientos: todo se puede corregir sin tocar historia.
 
@@ -23,17 +23,17 @@ En producción no hay categorías, ni activos, ni asientos: todo se puede correg
 
 | # | Regla del CEO | Hoy | Qué se hace |
 |---|---|---|---|
-| 1 | Acumulada propia para obras complementarias del Edificio Múltiple (`1240111`) | No existe; `1240104` sirve a las dos | Agregarla y dejar `1240104` para el Lavadero |
-| 2 | Gasto propio de vehículos (`6210108`) y de otros activos (`6210109`) | Van juntos en `6210106` | Agregarlas y renombrar `6210106` |
-| 3 | Trío de cuentas completo | `1230203`, `1230804` a `1230806` y sus acumuladas están apagadas, igual que `4310102` y `6410106` (venta y baja) | Encender las de la tabla del CEO, `1230303` y las dos de venta y baja; están sin movimiento |
-| 4 | Una acumulada por cada cuenta de activo | Es una recomendación en pantalla; la base deja repetirla | Exigirlo en la base |
-| 5 | Terrenos y obras en curso no se deprecian | Solo se bloquea la categoría con código `TERRENO` | Bloquear por cuenta: `12301…` y `1230303` |
+| 1 | Acumulada propia para obras complementarias del Edificio Múltiple (`1240111`) | No existe; `1240104` sirve a las dos | Agregarla y dejar `1240104` para el Lavadero. **Hecho (etapa 1)** |
+| 2 | Gasto propio de vehículos (`6210108`) y de otros activos (`6210109`) | Van juntos en `6210106` | Agregarlas y renombrar `6210106`. **Hecho (etapa 1)** |
+| 3 | Trío de cuentas completo | `1230203`, `1230804` a `1230806` y sus acumuladas están apagadas, igual que `4310102` y `6410106` (venta y baja) | Encender las de la tabla del CEO, `1230303` y las dos de venta y baja; están sin movimiento. **Hecho (etapa 1)** |
+| 4 | Una acumulada por cada cuenta de activo | Es una recomendación en pantalla; la base deja repetirla | Exigirlo en la base. **Hecho (etapa 1)** |
+| 5 | Terrenos y obras en curso no se deprecian | Solo se bloquea la categoría con código `TERRENO` | Bloquear por cuenta: `12301…` y `1230303`. **Hecho (etapa 1)** |
 | 6 | Se deprecia desde que está disponible para el uso | Se cuenta desde la fecha de compra | Fecha de disponibilidad en la ficha |
 | 7 | Valor residual | No se admite | Campo en la ficha; el tope pasa a ser costo menos residual |
 | 8 | Vida útil, tasa y método en la ficha de cada bien | La vida es de la categoría, igual para todos | La ficha propone la de la categoría y se puede cambiar; la tasa se muestra calculada; método, línea recta |
 | 9 | Mejoras y reclasificaciones | Con depreciación registrada, costo y categoría quedan fijos | Dos acciones con asiento e historial: sumar una mejora y pasar de obra en curso a edificación |
 | 10 | Deterioro dentro del valor neto | Solo por asiento manual; la ficha no lo ve | Registrarlo por bien, con `6410105` y `1240201` |
-| 11 | No calcular hasta verificar las tres cuentas | Se avisa al registrar | Estado «Falta completar» en la categoría |
+| 11 | No calcular hasta verificar las tres cuentas | Se avisa al registrar | Estado «Falta completar» en la categoría. **Hecho (etapa 1)** |
 | 12 | Crear una cuenta de activo con su acumulada y su gasto | Tres altas sueltas | Asistente, dentro de la parte 3 de [`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md) |
 
 ## Se empieza en limpio

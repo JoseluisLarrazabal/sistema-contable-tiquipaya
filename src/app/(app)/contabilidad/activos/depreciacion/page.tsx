@@ -35,7 +35,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   }) : []]);
   exigirLectura(d.error);
   if (!p) throw new Error("activos: la depreciación tiene demasiadas filas");
-  const hechas = (d.data ?? []) as Depreciacion[], previa = p;
+  const hechas = (d.data ?? []) as Depreciacion[], previa = p.filter((x) => x.falta !== "vida"), sinVida = p.filter((x) => x.falta === "vida");
   const total = previa.reduce((s, x) => s + aCentavos(x.importe), 0), falta = [...new Set(previa.filter((x) => x.falta).map((x) => x.categoria))], sueltos = previa.filter((x) => x.sin_compra).map((x) => x.codigo);
   return (
     <section className="view soc" aria-labelledby="titulo">
@@ -54,7 +54,12 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             </div>
             <button type="submit" className="btn">Calcular</button>
           </form>
-          {previa.length === 0 ? <p className="rep-vacio">No queda nada por depreciar al {formatearFecha(hasta)}.</p> : (
+          {sinVida.length > 0 && (
+            <p className="lib-aviso">
+              Sin calcular porque falta la vida útil: {sinVida.slice(0, 10).map((x) => `${x.codigo} (${x.categoria})`).join(", ")}{sinVida.length > 10 && ` y ${sinVida.length - 10} más`}. Complétala en <Link href="/configuracion/activos">Categorías de activos</Link>.
+            </p>
+          )}
+          {previa.length === 0 ? <p className="rep-vacio">{sinVida.length > 0 ? "No hay nada que registrar" : "No queda nada por depreciar"} al {formatearFecha(hasta)}.</p> : (
             <>
               <h2 className="sec">Por registrar al {formatearFecha(hasta)}</h2>
               <div className="recent" role="region" aria-label="Depreciación por registrar" tabIndex={0}>

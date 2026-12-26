@@ -62,7 +62,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
                     <tr className="rep-grupo"><th scope="rowgroup" colSpan={8}>{g.nombre}</th></tr>
                     {g.filas.map((a) => (
                       <tr key={a.codigo}>
-                        <td>{a.codigo}</td><td>{a.nombre}</td><td>{formatearFecha(a.fecha_compra)}</td><td>{a.vida === null ? "No se deprecia" : `${a.vida} años`}</td>
+                        <td>{a.codigo}</td><td>{a.nombre}</td><td>{formatearFecha(a.fecha_compra)}</td><td>{a.vida === null ? (a.deprecia ? "Falta" : "No se deprecia") : `${a.vida} años`}</td>
                         <td>{[a.ubicacion, a.responsable].filter(Boolean).join(" · ") || "—"}</td>
                         <td className="num">{dinero(a.costo)}</td><td className="num">{dinero(a.acumulada)}</td><td className="num">{formatearMonto(aCentavos(a.costo) - aCentavos(a.acumulada))}</td>
                       </tr>
