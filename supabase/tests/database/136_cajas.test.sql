@@ -199,16 +199,16 @@ select is(pg_temp.cajas_de_grupo(pg_temp.grupo(1)), 'AC:10.00 IC:90.00', 'en la 
 
 -- ============================================================ seis cajas
 select pg_temp.con();
-select lives_ok($$select public.guardar_caja('IA', 'Caja de la auxiliar', 'ingresos', 'BOB', '13')$$, 'una segunda caja de ingresos en Bs');
+select lives_ok($$select public.guardar_caja('IA', 'Caja de la auxiliar', 'ingresos', 'BOB', '13')$$, 'una segunda caja general en Bs');
 select public.guardar_caja('AA', 'Ahorro de la auxiliar', 'ahorro', 'BOB', '14');
 select public.guardar_caja('ID', 'Caja del delegado', 'ingresos', 'BOB', '15');
 select public.guardar_caja('AS', 'Ahorro de la secretaria', 'ahorro', 'BOB', '16');
 select matches(pg_temp.err($$select public.guardar_caja('XX', 'Repetida', 'ingresos', 'BOB', '13')$$), '^P0001: ya existe una caja', 'la cuenta contable de cada caja sigue siendo única');
 
 select pg_temp.aux();
-select matches(pg_temp.err($$select pg_temp.cobrar(2, 'v2', null, 90)$$), '^P0001: No tienes una caja de ingresos en bolivianos asignada. Pídela a Contabilidad en Configuración, Cajas.',
+select matches(pg_temp.err($$select pg_temp.cobrar(2, 'v2', null, 90)$$), '^P0001: No tienes una caja general en bolivianos asignada. Pídela a Contabilidad en Configuración, Cajas.',
   'con varias cajas y ninguna asignada no se cobra');
-select matches(pg_temp.err($$select pg_temp.ingreso('sin', 40, 'AFIL')$$), '^P0001: No tienes una caja de ingresos', 'ni un ingreso');
+select matches(pg_temp.err($$select pg_temp.ingreso('sin', 40, 'AFIL')$$), '^P0001: No tienes una caja general', 'ni un ingreso');
 select pg_temp.sec();
 select matches(pg_temp.err(format($$select public.registrar_ahorro('sin', jsonb_build_object('persona_id', %L, 'importe', 5, 'moneda', 'BOB'))$$, pg_temp.id('juan'))),
   '^P0001: No tienes una caja de ahorro en bolivianos asignada', 'ni ahorro');
@@ -291,7 +291,7 @@ select lives_ok($$select pg_temp.guarda('compra', public.comprar_articulos('comp
 select is(pg_temp.saldo('IC'), 580.00, 'sale de su caja: 90 del primer cobro + 90 + 500 - 100');
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.comprar_articulos('sin-caja', '{"forma":"contado","respaldo":"F-2","lineas":[{"articulo":"PANTER","cantidad":1,"importe":20}]}')$$),
-  '^P0001: No tienes una caja de ingresos', 'al contado hace falta una caja');
+  '^P0001: No tienes una caja general', 'al contado hace falta una caja');
 select lives_ok($$select public.comprar_articulos('credito', jsonb_build_object('forma', 'credito', 'cuenta', '22', 'persona_id', pg_temp.id('juan'),
   'respaldo', 'F-3', 'lineas', '[{"articulo":"PANTER","cantidad":1,"importe":20}]'::jsonb)), pg_temp.flush()$$, 'al crédito no: no mueve efectivo');
 select pg_temp.aux();
@@ -313,7 +313,7 @@ select is(pg_temp.caja_de_op(pg_temp.op('aux-ing')), 'IA', 'y el recibo no se mu
 select pg_temp.con();
 select lives_ok($$select public.asignar_caja(pg_temp.u('aux'), 'ingresos', 'BOB', null)$$, 'se le quita la caja');
 select pg_temp.aux();
-select matches(pg_temp.err($$select pg_temp.ingreso('quitada', 40, 'AFIL')$$), '^P0001: No tienes una caja de ingresos', 'sin caja no cobra');
+select matches(pg_temp.err($$select pg_temp.ingreso('quitada', 40, 'AFIL')$$), '^P0001: No tienes una caja general', 'sin caja no cobra');
 select pg_temp.con();
 select public.asignar_caja(pg_temp.u('aux'), 'ingresos', 'BOB', 'IA');
 
@@ -404,7 +404,7 @@ select lives_ok($$select public.cerrar_dia('c-2', pg_temp.pre(), pg_temp.pases()
 reset role;
 select is((select string_agg(k.codigo || ' ' || o.total || ' ' || d.codigo, ', ') from app.operacion o join app.caja k on k.id = o.caja_id
   join app.caja d on d.id = o.caja_destino_id where o.org_id = pg_temp.org() and o.origen = 'cierre_pase'), 'IC ' || (select contado::text from app.arqueo_conteo where clave = 'arq-IC') || ' BG',
-  'solo la caja de ingresos con destino pasa al banco general');
+  'solo la caja general con destino pasa al banco general');
 
 -- ============================================================ caja / saldo / mayor / contado
 select is(pg_temp.cuadre(), '', 'cada caja y cada banco: saldo de caja = saldo de su cuenta en el mayor');

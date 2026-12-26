@@ -338,7 +338,7 @@ select is((select persona_id from app.asiento_linea l join app.asiento a on a.or
            where a.operacion_id = (pg_temp.r('h1') ->> 'operacion_id')::uuid and c.codigo = '21'), pg_temp.v('juan'), 'el pasivo lleva al afiliado como auxiliar');
 select is(pg_temp.saldo('AHO'), 10::numeric, 'la caja de ahorro sube');
 select is((public.resumen_ingresos(pg_temp.hoy(), pg_temp.hoy()) -> 'total' ->> 'bs')::numeric, 1010::numeric, 'no figura en ingresos');
-select is((select count(*)::int from jsonb_array_elements(public.reporte_caja('ingresos') -> 'cajas') c where c ->> 'codigo' = 'AHO'), 0, 'ni en el reporte de la caja de ingresos');
+select is((select count(*)::int from jsonb_array_elements(public.reporte_caja('ingresos') -> 'cajas') c where c ->> 'codigo' = 'AHO'), 0, 'ni en el reporte de la caja general');
 select is((select total from public.v_ahorros where numero = (pg_temp.r('h1') ->> 'numero')::int), 10::numeric, 'v_ahorros lo lista');
 select is((pg_temp.ah('h2', jsonb_build_object('persona_id', pg_temp.v('maria'), 'vehiculo_id', pg_temp.v('v1'), 'importe', 25.5, 'moneda', 'BOB')) ->> 'numero')::int, 2, 'con vehículo (la titular es María): AH 2');
 select is((select placa from public.v_ahorros where numero = 2), '1001ABC', 'v_ahorros muestra la placa del vehículo');

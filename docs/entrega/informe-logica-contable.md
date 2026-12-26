@@ -91,10 +91,10 @@ Estos son los apartados que generan asiento sin que nadie escriba cuentas. «Caj
 
 | Caja | Ingresos | Ahorro de socios |
 | --- | --- | --- |
-| Contadora | `1110101` | `1110105` |
-| Auxiliar | `1110109` | `1110111` |
+| Contadora | `1110101` | `1110103` |
+| Auxiliar | `1110102` | `1110104` |
 | Delegado | `1110110` | No tiene |
-| Secretaria de ahorro | No tiene | `1110112` |
+| Secretaria de ahorro | No tiene | `1110105` |
 
 ### Cobros en ventanilla
 
@@ -121,8 +121,8 @@ El ahorro es dinero del socio, no ingreso del sindicato. Va a una caja separada 
 | Operación | Debe | Haber |
 | --- | --- | --- |
 | Ahorro recibido, Bs 10 | Caja de ahorro 10 | `2140101` Ahorros por devolver 10 |
-| Depósito del ahorro en el banco | `1110303` Banco de ahorros | Caja de ahorro |
-| Retiro del banco para la caja de ahorro | Caja de ahorro | `1110303` Banco de ahorros |
+| Depósito del ahorro en el banco | `1110302` Banco de ahorros | Caja de ahorro |
+| Retiro del banco para la caja de ahorro | Caja de ahorro | `1110302` Banco de ahorros |
 | Devolución al socio | `2140101` Ahorros por devolver | Caja de ahorro |
 
 Al cerrar el día, el ahorro contado y con su arqueo cerrado pasa solo al banco de ahorros, con la glosa que escriba la contadora. Si no se cuenta, se queda en la caja y no frena el cierre. También se puede depositar con un traspaso.
@@ -165,7 +165,7 @@ Solo lo retenido es ingreso, y lleva fondo y motivo.
 | --- | --- | --- |
 | Depósito al banco | `1110301` Bancos | Caja |
 | Retiro del banco | Caja | `1110301` Bancos |
-| La auxiliar entrega efectivo a la contadora | `1110101` Caja de la contadora | `1110109` Caja de la auxiliar |
+| La auxiliar entrega efectivo a la contadora | `1110101` Caja de la contadora | `1110102` Caja de la auxiliar |
 | Compra de dólares con bolivianos | Caja en dólares | Caja en bolivianos |
 | Comisión que cobra el banco | Gasto por comisión bancaria | `1110301` Bancos |
 | Interés que abona el banco | `1110301` Bancos | `4210101` Intereses bancarios |
@@ -241,7 +241,7 @@ La venta genera un solo asiento de cuatro líneas. El costo sale por **promedio 
 | --- | --- | --- | --- |
 | Faltante de caja, Bs 20 | `6410101` Faltantes 20 | Caja 20 | El día que se cierra |
 | Sobrante de caja, Bs 20 | Caja 20 | `4310103` Sobrantes 20 | El día que se cierra |
-| Pase automático al banco | `1110301` Bancos | Cada caja de ingresos | El siguiente día hábil, como primer asiento |
+| Pase automático al banco | `1110301` Bancos | Cada caja general | El siguiente día hábil, como primer asiento |
 
 El ajuste por faltante o sobrante sale del conteo: su importe no se escribe. El pase al banco es el único asiento que el sistema crea sin que nadie registre una operación; lo dispara el cierre del día.
 
@@ -349,7 +349,7 @@ Cada asiento es de uno de siete tipos: ingreso, egreso, traspaso, ajuste, apertu
 
 | Fecha | N.º | Tipo | Comprobante | Código | Cuenta | Glosa | Debe | Haber | Fondo |
 | --- | --- | --- | --- | --- | --- | --- | --: | --: | --- |
-| 11/01/2027 | 1 | Ingreso | HR-2027-000001 | `1110109` | Caja de la auxiliar | Por concepto de venta de hoja de ruta, semana 2, gestión 2027, placa 1234ABC, según recibo HR-2027-000001 | 90,00 |  |  |
+| 11/01/2027 | 1 | Ingreso | HR-2027-000001 | `1110102` | Caja de la auxiliar | Por concepto de venta de hoja de ruta, semana 2, gestión 2027, placa 1234ABC, según recibo HR-2027-000001 | 90,00 |  |  |
 |  |  |  |  | `4110101` | Venta de hojas |  |  | 57,00 | Administración |
 |  |  |  |  | `4110101` | Venta de hojas |  |  | 18,00 | Pro-Canastón |
 |  |  |  |  | `4110101` | Venta de hojas |  |  | 3,00 | Pro-Deporte |

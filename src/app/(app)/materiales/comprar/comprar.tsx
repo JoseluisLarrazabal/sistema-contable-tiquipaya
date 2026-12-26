@@ -47,7 +47,7 @@ export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario
   }
 
   if (fase === "hecho" && doc) {
-    return <Hecho doc={doc} que="Compra" detalle={credito ? "Quedó como deuda por pagar." : "Salió de la caja de ingresos."} otra={otra} otraTexto="Registrar otra" />;
+    return <Hecho doc={doc} que="Compra" detalle={credito ? "Quedó como deuda por pagar." : "Salió de la caja general."} otra={otra} otraTexto="Registrar otra" />;
   }
 
   return (
@@ -56,7 +56,7 @@ export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario
       <fieldset className="eg-ben" disabled={!editable}>
         <legend>¿Cómo se paga?</legend>
         <div className="eg-modo">
-          <label><input type="radio" name="forma" checked={!credito} onChange={() => poner({ forma: "contado", cuenta: "", vencimiento: "" })} />Al contado, de la caja de ingresos</label>
+          <label><input type="radio" name="forma" checked={!credito} onChange={() => poner({ forma: "contado", cuenta: "", vencimiento: "" })} />Al contado, de la caja general</label>
           <label><input type="radio" name="forma" checked={credito} onChange={() => poner({ forma: "credito" })} />Al crédito</label>
         </div>
       </fieldset>

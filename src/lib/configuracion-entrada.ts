@@ -14,7 +14,7 @@ export const SERIES: Record<string, string> = {
   HR: "Hojas de ruta", AH: "Ahorro", MV: "Materiales y otros cobros", EG: "Egresos", IN: "Ingresos", TR: "Traspasos",
   RC: "Cobros de deudas y préstamos",
 };
-export const CAJA_TIPOS: Record<string, string> = { ingresos: "Ingresos", ahorro: "Ahorro" };
+export const CAJA_TIPOS: Record<string, string> = { ingresos: "General", ahorro: "Ahorro" };
 export const MONEDAS = ["BOB", "USD"] as const;
 const MAX_NUMERO = 99_999_999;
 
