@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ESCRIBE } from "@/lib/menu";
@@ -12,6 +11,7 @@ import { rutaLibro } from "@/lib/libros";
 import { dinero, sumarDias, validarPeriodo } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
+import { FechaTexto } from "@/components/fecha-texto";
 import { leerConciliacion } from "../conciliacion/datos";
 import type { Estados, Flujo, Nota, Patrimonio } from "@/lib/eeff";
 import { DetalleFlujo, DetallePatrimonio, HojaFlujo, HojaPatrimonio } from "./complementarios";
@@ -78,10 +78,10 @@ function Avisos({ d, conEnlace }: { d: Estados; conEnlace: boolean }) {
   );
 }
 
-// Una línea: si el detalle (socios, deudas, materiales y cajas) coincide con el libro a la misma fecha. El desglose está en Conciliación.
+// Una línea: si el detalle (socios, deudas, materiales y cajas) coincide con el libro a la misma fecha. El desglose está en Control de saldos.
 function Auxiliares({ r, corte }: { r: Awaited<ReturnType<typeof leerConciliacion>>; corte: string }) {
   const n = "datos" in r ? r.datos.diferencias : null;
-  const ver = <Link href={`/contabilidad/conciliacion?corte=${corte}`}>Ver en Conciliación</Link>;
+  const ver = <Link href={`/contabilidad/conciliacion?corte=${corte}`}>Ver en Control de saldos</Link>;
   if (n === 0) return <p className="lib-aviso ef-comprueba ef-aux"><Icono nombre="check" /><span><b>Auxiliares</b>: coinciden con el libro al {formatearFecha(corte)}.</span></p>;
   return (
     <p className="lib-aviso lib-nota ef-aux">
@@ -153,7 +153,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <h1 id="titulo" className="h1-soc">Estados financieros</h1>
       <p className="ef-marca"><strong>{MARCA}</strong><span>Sin revisar ni aprobar: no sirve para presentar ante terceros.</span></p>
       <form method="get" className="lib-form" aria-label="Fecha de corte" key={corte}>
-        <div className="field"><label htmlFor="ef-corte">Fecha de corte</label><FechaTexto id="ef-corte" name="corte"   autoComplete="off" className="input" defaultValue={corte} max={hoy} required/></div>
+        <div className="field"><label htmlFor="ef-corte">Fecha de corte</label><FechaTexto id="ef-corte" name="corte" className="input" defaultValue={corte} max={hoy} required /></div>
         <button type="submit" className="btn btn-primary">Ver</button>
         <div className="rep-atajos">{atajos.map((a) => <Link key={a.etiqueta} className="btn" href={a.href}>{a.etiqueta}</Link>)}</div>
       </form>

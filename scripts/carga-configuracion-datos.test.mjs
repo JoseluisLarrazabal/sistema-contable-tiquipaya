@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { feriadosDe } from "../src/lib/feriados.ts";
-import { leerConfiguracion, planificar, tapar } from "./carga-configuracion-datos.mjs";
+import { leerConfiguracion, pidePermisoDelPlan, planificar, tapar } from "./carga-configuracion-datos.mjs";
 
 const leer = (ruta) => readFileSync(new URL(`../docs/${ruta}`, import.meta.url), "utf8");
 const real = { articulos: leer("entrega/configuracion/articulos.csv"), conceptos: leer("entrega/configuracion/conceptos.csv"), catalogos: leer("entrega/configuracion/catalogos.csv"), plan: leer("plan-cuentas-modelo/plan_cuentas_modelo.csv") };
@@ -221,12 +221,21 @@ test("el requisito del Canastón se fija una vez y solo en un ingreso sin uso", 
 
 test("las seis cajas entregadas van listas, cada una con su cuenta, y el banco lleva su uso", () => {
   const { listos } = leerConfiguracion(real);
-  assert.deepEqual(listos.caja.map((c) => [c.codigo, c.valor, c.cuenta]), [["ING", "ingresos", "1110101"], ["AHO", "ahorro", "1110105"],
-    ["ING-AUX", "ingresos", "1110109"], ["AHO-AUX", "ahorro", "1110111"], ["ING-DEL", "ingresos", "1110110"], ["AHO-SEC", "ahorro", "1110112"]]);
+  assert.deepEqual(listos.caja.map((c) => [c.codigo, c.valor, c.cuenta]), [["ING", "ingresos", "1110101"], ["AHO", "ahorro", "1110103"],
+    ["ING-AUX", "ingresos", "1110102"], ["AHO-AUX", "ahorro", "1110104"], ["ING-DEL", "ingresos", "1110110"], ["AHO-SEC", "ahorro", "1110105"]]);
   const banco = "banco;B1;Banco;ahorro;11;BOB;Banco de prueba;123;;;listo;;";
   const paso = (cajas) => planificar(leerConfiguracion({ plan, catalogos: `${catalogos}\n${banco}`, conceptos: CAB }), { ...vacia, cajas }).find((p) => p.que.startsWith("banco"));
   assert.equal(paso([]).llamadas[0].args.p_uso, "ahorro");
   const hay = { codigo: "B1", nombre: "Banco", tipo: "banco", moneda: "BOB", cuenta_codigo: "11", banco: "Banco de prueba", numero_cuenta: "123" };
   assert.equal(paso([{ ...hay, uso: "ahorro" }]).accion, "igual");
   assert.equal(paso([{ ...hay, uso: "general" }]).accion, "distinto");
+});
+
+test("con un plan activo, cambiar cuentas pide el permiso; la carga inicial y lo que no toca el plan, no", () => {
+  const crear = (rpc) => [{ accion: "crear", llamadas: [{ rpc }] }];
+  const activo = [{ vigente_desde: "2027-01-01" }];
+  assert.equal(pidePermisoDelPlan(crear("cambiar_estado_cuenta"), activo), true);
+  assert.equal(pidePermisoDelPlan(crear("activar_plan"), [{ vigente_desde: null }]), false);
+  assert.equal(pidePermisoDelPlan(crear("guardar_concepto"), activo), false);
+  assert.equal(pidePermisoDelPlan([{ accion: "igual" }, { accion: "aviso" }], activo), false);
 });

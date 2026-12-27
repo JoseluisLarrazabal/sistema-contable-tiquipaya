@@ -45,7 +45,8 @@ export const guardarConcepto = accion(async (f, rpc) => {
   const quien = crudo(f, "quien");
   const actual = nuevo ? null : (await concepto(cod))?.roles_habilitados ?? null;
   const roles = rolesDeCobradores(quien, actual);
-  if (roles.includes("AUX") && (libre || !VENDIBLES.includes(naturaleza))) {
+  // 10016 (reposición de material) es el único importe libre que cobra la ventanilla; la base lo vuelve a exigir.
+  if (roles.includes("AUX") && ((libre && cod !== "10016") || !VENDIBLES.includes(naturaleza))) {
     throw new Invalida("La ventanilla solo cobra ingresos o materiales con precio fijo. Elige otra opción en «Quién puede cobrarlo».", "quien");
   }
   await conCampo("codigo", () => rpc("guardar_concepto", {
@@ -132,4 +133,12 @@ export const guardarRequisito = accion(async (f, rpc) => {
   if (r && !Object.hasOwn(REQUISITOS, r)) throw new Invalida("Elige un requisito de la lista.", "requisito");
   await rpc("fijar_requisito_concepto", { p_concepto: cod, p_requisito: r || null });
   return { ok: r ? `Ahora cuenta como «${REQUISITOS[r as Requisito]}» para el Canastón.` : "Ya no cuenta para el Canastón." };
+});
+
+// «Otro…» de Otros ingresos y Egresos: concepto y regla en una sola transacción (la base llama a las funciones de esta pantalla).
+export const crearConceptoRapido = accion(async (f, rpc) => {
+  const cta = crudo(f, "cuenta");
+  if (!cta) throw new Invalida("Elige la cuenta de la lista.", "cuenta");
+  const valor = await rpc("crear_concepto_rapido", { p_naturaleza: crudo(f, "naturaleza"), p_nombre: texto(f, "nombre", "Nombre", 80, true), p_cuenta: cta, p_fondo: crudo(f, "fondo") }) as string;
+  return { ok: "Concepto creado.", valor };
 });

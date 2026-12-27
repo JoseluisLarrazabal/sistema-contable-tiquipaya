@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FechaTexto } from "@/components/fecha-texto";
 import { useRouter } from "next/navigation";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
 import { COMPRA_VACIA, leerLineas, validarCompra, type LineaCompra } from "@/lib/inventario-entrada";
 import type { DocInventario } from "@/lib/inventario-rpc";
@@ -12,10 +12,12 @@ import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { consultarCompra, registrarCompra } from "../acciones";
 import type { Formulario } from "../formularios";
 import { Hecho } from "../hecho";
+import { EntraA, useCajas } from "../../caja/entra-a";
+import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
 const BLANCA: LineaCompra = { articulo: "", cantidad: "", importe: "" };
 
-export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario | null }) {
+export function Comprar({ usuario, datos, cajas: leidas }: { usuario: string; datos: Formulario | null; cajas: CajaCobro[] | null }) {
   const [proveedor, setProveedor] = useState("");
   const buscador = useRef<ControlBusqueda>(null);
   const ir = useRouter();
@@ -40,6 +42,9 @@ export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario
   const articulos = datos?.materiales.filter((m) => m.activo) ?? [];
   const cuentas = datos?.deuda.filter((c) => c.tipo === "pagar" && c.moneda === "BOB") ?? [];
 
+  const cajas = useCajas(leidas);
+  const caja = fase === "edicion" ? cajaElegida(cajas, "ingresos", "BOB", f.caja) : f.caja;
+
   function otra() {
     envio.nuevo();
     setProveedor("");
@@ -48,18 +53,19 @@ export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario
   }
 
   if (fase === "hecho" && doc) {
-    return <Hecho doc={doc} que="Compra" detalle={credito ? "Quedó como deuda por pagar." : "Salió de la caja de ingresos."} otra={otra} otraTexto="Registrar otra" />;
+    return <Hecho doc={doc} que="Compra" detalle={credito ? "Quedó como deuda por pagar." : "Salió de la caja general."} otra={otra} otraTexto="Registrar otra" />;
   }
 
   return (
-    <form className="frm cta-form" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
+    <form className="frm cta-form" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(fase === "edicion" ? { caja } : undefined); }}>
       {!datos && <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>No se pudieron leer los artículos y las cuentas. <button type="button" className="enlace" onClick={() => ir.refresh()}>Volver a leer</button></span></p>}
       <fieldset className="eg-ben" disabled={!editable}>
         <legend>¿Cómo se paga?</legend>
         <div className="eg-modo">
-          <label><input type="radio" name="forma" checked={!credito} onChange={() => poner({ forma: "contado", cuenta: "", vencimiento: "" })} />Al contado, de la caja de ingresos</label>
+          <label><input type="radio" name="forma" checked={!credito} onChange={() => poner({ forma: "contado", cuenta: "", vencimiento: "" })} />Al contado, de la caja general</label>
           <label><input type="radio" name="forma" checked={credito} onChange={() => poner({ forma: "credito" })} />Al crédito</label>
         </div>
+        {!credito && <EntraA cajas={cajas} etiqueta="Sale de" valor={caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />}
       </fieldset>
 
       <fieldset className="eg-ben" disabled={!editable}>
@@ -107,7 +113,7 @@ export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario
         {credito && (
           <>
             <div className="field">
-              <label htmlFor={id("cuenta")}>Cuenta contable por cobrar</label>
+              <label htmlFor={id("cuenta")}>Cuenta contable por pagar</label>
               <select id={id("cuenta")} className="input" value={f.cuenta} disabled={!editable} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta")} onChange={(e) => poner({ cuenta: e.target.value })}>
                 <option value="">Elige la cuenta</option>
                 {cuentas.map((c) => <option key={c.cuenta_codigo} value={c.cuenta_codigo}>{c.cuenta_codigo} · {c.nombre}</option>)}

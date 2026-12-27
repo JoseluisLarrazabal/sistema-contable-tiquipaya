@@ -12,20 +12,21 @@ import { avisoPosterior } from "@/lib/cierre";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
-export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
+export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number | string; cortes_usd: number[] | null; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
 export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null; motivo: string | null };
 
 const fecha = (f: string) => f.split("-").reverse().join("/");
 const cents = (v: number | string) => aCentavos(Number(v));
-const CORTES_USD = [100, 50, 20, 10, 5, 1];
 const nombreCorte = (c: number, mon: string) => `${moneda(mon)} ${formatearMonto(aCentavos(c))}`;
 
 export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { usuario: string; soloLectura: boolean; veCierre: boolean; datos: Datos; historial: Historial[] }) {
   const mon = datos.caja.moneda;
   const [conteo, setConteo] = useState<Conteo | null>(datos.pendiente); // conteo guardado en pantalla (pendiente, o el que se acaba de cerrar)
-  const muestraUsd = datos.caja.codigo === "ING";
-  const [cant, setCant] = useState<string[]>(() => datos.cortes.map(() => ""));
-  const [cantUsd, setCantUsd] = useState<string[]>(() => CORTES_USD.map(() => ""));
+  // Una sola lista de casillas: primero los cortes de la moneda de la caja y, si la caja cuenta dólares aparte, los de dólar.
+  const cortesUsd = datos.cortes_usd ?? [];
+  const nCaja = datos.cortes.length;
+  const casillas = nCaja + cortesUsd.length;
+  const [cant, setCant] = useState<string[]>(() => Array<string>(casillas).fill(""));
   const [justificar, setJustificar] = useState(false);
   const [just, setJust] = useState("");
   const [error, setError] = useState("");
@@ -52,16 +53,16 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   const ir = useRouter();
 
   const total = useMemo(() => totalContado(datos.cortes, cant), [datos.cortes, cant]);
-  const totalUsd = useMemo(() => totalContado(CORTES_USD, cantUsd), [cantUsd]);
+  const totalUsd = totalContado(cortesUsd, cant.slice(nCaja));
+  const resta = cents(datos.esperado) - total;
   const malas = cant.map((t) => parsearCantidad(t) === null);
-  const malasUsd = cantUsd.map((t) => parsearCantidad(t) === null);
-  const hayMalas = malas.some(Boolean) || (muestraUsd && malasUsd.some(Boolean));
+  const hayMalas = malas.some(Boolean);
 
   useEffect(() => {
     if (datos.pendiente) return;
     try {
       const g = JSON.parse(sessionStorage.getItem(guardado) ?? "null");
-      if (Array.isArray(g) && g.length === datos.cortes.length && g.every((x) => typeof x === "string" && /^\d{0,7}$/.test(x))) setCant(g); // eslint-disable-line react-hooks/set-state-in-effect
+      if (Array.isArray(g) && g.length === casillas && g.every((x) => typeof x === "string" && /^\d{0,7}$/.test(x))) setCant(g); // eslint-disable-line react-hooks/set-state-in-effect
     } catch { /* sin almacenamiento o dato dañado: se empieza de cero */ }
   }, [guardado]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -85,13 +86,13 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   function teclear(e: React.KeyboardEvent<HTMLInputElement>, i: number) {
     if (e.key !== "Enter") return;
     e.preventDefault(); // Enter baja al siguiente corte; en el último, al botón de guardar
-    if (i + 1 < datos.cortes.length) refs.current[i + 1]?.focus();
+    if (i + 1 < casillas) refs.current[i + 1]?.focus();
     else guardarRef.current?.focus();
   }
   const guardar = () => {
     if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
     if (pideMotivo && motivo.trim().length < 3) { setError("Esta caja ya se contó: escribe el motivo del nuevo conteo (al menos 3 letras)."); motivoRef.current?.focus(); return; }
-    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : "", muestraUsd ? armarCortes(CORTES_USD, cantUsd) : undefined), olvidar));
+    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : "", armarCortes(cortesUsd, cant.slice(nCaja))), olvidar));
   };
   const cerrar = () => {
     if (!conteo) return;
@@ -99,7 +100,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
     conRed(async () => aplicar(await cerrarConteo(conteo.conteo_id, just), () => { setJustificar(false); olvidar(); }));
   };
   function recontar() {
-    setConteo(null); setCant(datos.cortes.map(() => "")); setCantUsd(CORTES_USD.map(() => "")); setJustificar(false); setJust(""); setError(""); clave.current = crypto.randomUUID();
+    setConteo(null); setCant(Array<string>(casillas).fill("")); setJustificar(false); setJust(""); setError(""); clave.current = crypto.randomUUID();
     olvidar(); // lo escrito en un reconteo abandonado no debe reaparecer en otro arqueo
     setTimeout(() => refs.current[0]?.focus(), 0);
   }
@@ -111,7 +112,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
       if (!c) return;
       flushSync(() => setParaImprimir(c));
       window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-      imprimirComo("documento");
+      await imprimirComo("documento");
     } catch (e) {
       unstable_rethrow(e);
       setParaImprimir(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");
@@ -119,6 +120,21 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   }
 
   const u = datos.ultimo;
+  const tabla = (cortes: number[], desde: number, m: string, rotulo: string) => (
+    <table className="tbl arq-tabla">
+      <thead><tr><th scope="col">{rotulo}</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Subtotal</th></tr></thead>
+      <tbody>
+        {cortes.map((c, j) => { const i = desde + j; return (
+          <tr key={c}>
+            <th scope="row"><label htmlFor={`c-${i}`}>{nombreCorte(c, m)}</label></th>
+            <td className="num"><input id={`c-${i}`} ref={(el) => { refs.current[i] = el; }} className="input num arq-cant" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+              value={cant[i]} placeholder="0" aria-invalid={malas[i] || undefined} onChange={(e) => cambiar(i, e.target.value)} onKeyDown={(e) => teclear(e, i)} onFocus={(e) => e.currentTarget.select()} disabled={pendiente} /></td>
+            <td className="num">{formatearMonto((parsearCantidad(cant[i]) ?? 0) * aCentavos(c))}</td>
+          </tr>
+        ); })}
+      </tbody>
+    </table>
+  );
   return (
     <div className={soloLectura ? "arq arq-lectura" : "arq"}>
       {!soloLectura && <div className="arq-izq">
@@ -137,40 +153,21 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
         ) : (
           <form className="panel arq-form" aria-labelledby="arq-cont" aria-busy={pendiente} onSubmit={(e) => { e.preventDefault(); guardar(); }}>
             <div className="panel-body">
-              <p className="hint">Cuenta billetes y monedas de {moneda(mon) === "Bs" ? "bolivianos" : "dólares"} y escribe cuántos hay de cada corte. <kbd>Enter</kbd> pasa al siguiente. La diferencia aparece al guardar.</p>
-              <table className="tbl arq-tabla">
-                <thead><tr><th scope="col">Corte</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Subtotal</th></tr></thead>
-                <tbody>
-                  {datos.cortes.map((c, i) => (
-                    <tr key={c}>
-                      <th scope="row"><label htmlFor={`c-${i}`}>{nombreCorte(c, mon)}</label></th>
-                      <td className="num"><input id={`c-${i}`} ref={(el) => { refs.current[i] = el; }} className="input num arq-cant" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
-                        value={cant[i]} placeholder="0" aria-invalid={malas[i] || undefined} onChange={(e) => cambiar(i, e.target.value)} onKeyDown={(e) => teclear(e, i)} onFocus={(e) => e.currentTarget.select()} disabled={pendiente} /></td>
-                      <td className="num">{formatearMonto((parsearCantidad(cant[i]) ?? 0) * aCentavos(c))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <p className="hint">Cuenta billetes y monedas de {moneda(mon) === "Bs" ? "bolivianos" : "dólares"} y escribe cuántos hay de cada corte. <kbd>Enter</kbd> pasa al siguiente. Al guardar se compara con el saldo de ese momento.</p>
+              {tabla(datos.cortes, 0, mon, "Corte")}
               <div className="arq-total"><span>Total contado</span><output aria-live="polite" className="num">{montoMoneda(total, mon)}</output></div>
-              <div className="arq-total"><span>Esperado en caja</span><output aria-live="polite" className="num">{montoMoneda(aCentavos(datos.esperado), mon)}</output></div>
-              <div className="arq-total"><span>Restante</span><output aria-live="polite" className="num">{montoMoneda(aCentavos(datos.esperado) - total, mon)}</output></div>
-              {muestraUsd && (
+              <dl className="lines">
+                <dt>Esperado en caja</dt><dd>{montoMoneda(cents(datos.esperado), mon)}</dd>
+                <dt>Diferencia</dt><dd><output aria-live="polite">{textoDiferencia(-resta, mon)}</output></dd>
+              </dl>
+              {cortesUsd.length > 0 && (
                 <>
-                  <p className="hint">Cuenta también los billetes en dólares (USD) que haya en la caja.</p>
-                  <table className="tbl arq-tabla">
-                    <thead><tr><th scope="col">Corte (USD)</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Subtotal</th></tr></thead>
-                    <tbody>
-                      {CORTES_USD.map((c, i) => (
-                        <tr key={c}>
-                          <th scope="row"><label htmlFor={`cu-${i}`}>{`USD ${formatearMonto(aCentavos(c))}`}</label></th>
-                          <td className="num"><input id={`cu-${i}`} className="input num arq-cant" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
-                            value={cantUsd[i]} placeholder="0" aria-invalid={malasUsd[i] || undefined} onChange={(e) => { const nuevo = cantUsd.map((x, j) => (j === i ? e.target.value : x)); setCantUsd(nuevo); clave.current = crypto.randomUUID(); }} onFocus={(e) => e.currentTarget.select()} disabled={pendiente} /></td>
-                          <td className="num">{formatearMonto((parsearCantidad(cantUsd[i]) ?? 0) * aCentavos(c))}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div className="arq-total"><span>Total contado USD</span><output aria-live="polite" className="num">{`USD ${formatearMonto(totalUsd)}`}</output></div>
+                  <h3 className="arq-cap">Billetes en dólares</h3>
+                  <p className="hint">Solo informativos: no entran en el saldo en bolivianos, en la diferencia ni en el asiento.</p>
+                  {tabla(cortesUsd, nCaja, "USD", "Corte")}
+                  <dl className="lines">
+                    <dt>Total en dólares</dt><dd><output aria-live="polite">{montoMoneda(totalUsd, "USD")}</output></dd>
+                  </dl>
                 </>
               )}
               {pideMotivo && (
@@ -228,11 +225,19 @@ function Resultado({ c, veCierre, mon, justificar, just, setJust, pendiente, imp
       <div className="panel-body">
         <dl className="lines">
           <dt>Contado</dt><dd>{montoMoneda(cents(c.contado), mon)}</dd>
-          {Number(c.contado_usd) > 0 && <><dt>Contado USD</dt><dd>{`USD ${formatearMonto(aCentavos(Number(c.contado_usd)))}`}</dd></>}
           <dt>Esperado en caja</dt><dd>{montoMoneda(cents(c.esperado), mon)}</dd>
           <dt>Saldo del arqueo anterior</dt><dd>{montoMoneda(cents(c.saldo_inicial), mon)}</dd>
           {c.dia && <><dt>Día que se cierra</dt><dd>{fecha(c.dia)}</dd></>}
         </dl>
+        {Number(c.contado_usd) > 0 && (
+          <div>
+            <h3 className="arq-cap">Dólares contados</h3>
+            <dl className="lines">
+              <dt>Total en dólares</dt><dd>{montoMoneda(cents(c.contado_usd), "USD")}</dd>
+            </dl>
+            <p className="hint">Solo informativos: no entran en el saldo en bolivianos, en la diferencia ni en el asiento.</p>
+          </div>
+        )}
         {c.motivo && <p className="hint">Motivo del nuevo conteo: {c.motivo}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Movido por cada usuario desde el arqueo anterior">
           <table className="tbl">
@@ -240,7 +245,7 @@ function Resultado({ c, veCierre, mon, justificar, just, setJust, pendiente, imp
             <thead><tr><th scope="col">Usuario</th><th scope="col" className="num">Entró</th><th scope="col" className="num">Salió</th></tr></thead>
             <tbody>
               {c.usuarios.length === 0 ? <tr><td colSpan={3} className="vacio">Nadie registró movimientos en esta caja.</td></tr>
-                : c.usuarios.map((x) => <tr key={x.usuario}><td className="cut" title={x.usuario}>{x.usuario}</td><td className="num">{formatearMonto(cents(x.entradas))}</td><td className="num">{formatearMonto(cents(x.salidas))}</td></tr>)}
+                : c.usuarios.map((x, i) => <tr key={i}><td className="cut" title={x.usuario}>{x.usuario}</td><td className="num">{formatearMonto(cents(x.entradas))}</td><td className="num">{formatearMonto(cents(x.salidas))}</td></tr>)}
             </tbody>
           </table>
         </div>

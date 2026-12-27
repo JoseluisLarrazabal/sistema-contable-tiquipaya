@@ -48,10 +48,21 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
   const [paraImprimir, setParaImprimir] = useState<Fila | null>(null);
   // Solo una entrega de efectivo lleva constancia firmada: con un banco, el respaldo es su boleta.
   const conConstancia = (r: Fila) => !r.anulado && [r.origen, r.destino].every((c) => cajas.some((k) => k.codigo === c && k.tipo !== "banco"));
-  function imprimir(r: Fila) {
-    flushSync(() => setParaImprimir(r));
-    window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-    imprimirComo("documento");
+  const [imprimiendo, setImprimiendo] = useState(false);
+  const [errImp, setErrImp] = useState("");
+  async function imprimir(r: Fila) {
+    setImprimiendo(true);
+    setErrImp("");
+    try {
+      flushSync(() => setParaImprimir(r));
+      window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
+      await imprimirComo("documento");
+    } catch {
+      setParaImprimir(null);
+      setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");
+    } finally {
+      setImprimiendo(false);
+    }
   }
 
   const origen = cajas.find((c) => c.codigo === f.origen);
@@ -306,7 +317,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
                     <dd className="a">{origen ? monto(hecho.total, origen.moneda) : formatearMonto(aCentavos(hecho.total))}</dd>
                   </dl>
                   <p>{origen?.nombre ?? "Origen"} → {destino?.nombre ?? "Destino"}{cambio && destino && recibido !== null ? ` (llegan ${monto(recibido / 100, destino.moneda)})` : ""}</p>
-                  {lista.filter((r) => r.operacion_id === hecho.operacion_id && !hecho.anulado && conConstancia(r)).map((r) => <button key={r.operacion_id} type="button" className="btn btn-big" onClick={() => imprimir(r)}>Imprimir constancia de entrega</button>)}
+                  {lista.filter((r) => r.operacion_id === hecho.operacion_id && !hecho.anulado && conConstancia(r)).map((r) => <button key={r.operacion_id} type="button" className="btn btn-big" disabled={imprimiendo} onClick={() => void imprimir(r)}>Imprimir constancia de entrega</button>)}
                   <button type="button" className="btn btn-primary btn-big" autoFocus onClick={nuevo}>Nuevo traspaso</button>
                 </div>
               </div>
@@ -368,6 +379,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
 
       <div className="eg-lista">
         <div className="sec-head"><h2 id="tr-hoy" className="sec">Traspasos de hoy</h2></div>
+        {errImp && <p className="err" role="alert"><Icono nombre="circle-alert" />{errImp}</p>}
         {!leido && (
           <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: los saldos y los traspasos de hoy pueden estar desfasados.{" "}
             <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></span></p>
@@ -388,7 +400,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
                     <td className="num">{monto(r.total, r.moneda_origen)}</td>
                     <td className="num">{monto(r.importe_destino, r.moneda_destino)}</td>
                     <td>
-                      {conConstancia(r) && <button type="button" className="enlace" aria-label={`Imprimir la constancia de ${r.serie} ${numero(r.numero)}`} onClick={() => imprimir(r)}>Constancia</button>}{" "}
+                      {conConstancia(r) && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Imprimir la constancia de ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r)}>Constancia</button>}{" "}
                       {!soloLectura && !r.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button>}
                     </td>
                   </tr>

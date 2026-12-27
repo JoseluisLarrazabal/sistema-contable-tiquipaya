@@ -251,7 +251,7 @@ select is(pg_temp.err($$select public.registrar_ingreso('m4', pg_temp.d('REPO', 
 select is(pg_temp.err($$select public.registrar_ingreso('m5', pg_temp.d('REPO', 25, pg_temp.veh('v2'), '{"cantidad":1000}'))$$), 'P0001: la cantidad debe ser un entero de 1 a 999', 'cantidad 1000');
 select is(pg_temp.err($$select public.registrar_ingreso('m6', pg_temp.d('REPO', 25, pg_temp.veh('v2'), '{"cantidad":1.5}'))$$), 'P0001: cantidad admite como máximo 0 decimales', 'cantidad con decimales');
 select is(pg_temp.err($$select public.registrar_ingreso('m7', jsonb_build_object('concepto', 'AFIL', 'pagador', 'Ana', 'fondo', null))$$), 'P0001: el importe debe ser mayor que cero', 'sin importe');
-select is(pg_temp.err($$select public.registrar_ingreso('m8', pg_temp.d('AFIL', 5, '{"pagador":"Ana"}', '{"caja":"CAJ"}'))$$), 'P0001: clave desconocida caja', 'la caja no se envía: la única de ingresos en Bs la pone el servidor');
+select is(pg_temp.err($$select public.registrar_ingreso('m8', pg_temp.d('AFIL', 5, '{"pagador":"Ana"}', '{"caja":"OTRA"}'))$$), 'P0001: La caja OTRA no es una caja general en bolivianos. Recarga la página y vuelve a intentar.', 'la caja que se envía se comprueba');
 select is(pg_temp.err($$select public.registrar_ingreso(' ', pg_temp.d('AFIL', 5))$$), 'P0001: la clave es obligatoria (texto de hasta 80 caracteres)', 'clave en blanco');
 select is(pg_temp.err($$select public.registrar_ingreso('m9', '[]'::jsonb)$$), 'P0001: los datos del ingreso deben ser un objeto', 'datos que no son un objeto');
 
@@ -323,8 +323,8 @@ select pg_temp.aux2();
 select is((select count(*)::int from public.ingresos_de_hoy()), 0, 'otro AUX no ve lo de su compañero');
 select pg_temp.admb();
 select is((select count(*)::int from public.ingresos_de_hoy()), 0, 'otra org no ve nada');
-select is(pg_temp.err($$select public.registrar_ingreso('b1', pg_temp.d('LIBREB', 5))$$), 'P0001: no hay una caja de ingresos en bolivianos configurada', 'sin caja de ingresos en Bs: mensaje claro');
-select is(pg_temp.err($$select public.registrar_ingreso('b2', pg_temp.d('AFIL', 5))$$), 'P0001: no hay una caja de ingresos en bolivianos configurada', 'y no usa la caja de otra org');
+select is(pg_temp.err($$select public.registrar_ingreso('b1', pg_temp.d('LIBREB', 5))$$), 'P0001: no hay una caja general en bolivianos configurada', 'sin caja general en Bs: mensaje claro');
+select is(pg_temp.err($$select public.registrar_ingreso('b2', pg_temp.d('AFIL', 5))$$), 'P0001: no hay una caja general en bolivianos configurada', 'y no usa la caja de otra org');
 select pg_temp.nadie();
 select is(pg_temp.err($$select public.ingresos_de_hoy()$$), '42501: sin organización activa', 'sin membresía: 42501');
 

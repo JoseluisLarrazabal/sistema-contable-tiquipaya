@@ -4,6 +4,7 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
@@ -13,6 +14,8 @@ import { DEVOLUCION_VACIA, filtrarSocios, MONEDA_TEXTO, MOTIVOS_DEVOLUCION, vali
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { useImprimir } from "../../cuentas/use-imprimir";
 import { consultarDevolucion, registrarDevolucion, type Devuelto } from "./acciones";
+import { EntraA, useCajas } from "../../caja/entra-a";
+import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
 type Socio = { persona_id: string; persona: string; codigo: string; moneda: Moneda; saldo: number | string };
 type Hecha = { operacion_id: string; fecha: string; serie: string; numero: number; persona: string; moneda: Moneda; total: number | string; glosa: string | null; anulado: boolean };
@@ -28,7 +31,7 @@ const monto = (centavos: number, m: Moneda) => `${MONEDA_TEXTO[m]} ${formatearMo
 const dinero = (v: number | string, m: Moneda) => monto(aCentavos(Number(v)), m);
 const recibo = (serie: string, n: number) => `${serie} ${String(n).padStart(6, "0")}`;
 
-export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Rol; datos: Datos | null }) {
+export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: string; rol: Rol; datos: Datos | null; cajas: CajaCobro[] | null }) {
   const ir = useRouter();
   const [filtro, setFiltro] = useState("");
   const [elegido, setElegido] = useState<Referencia | null>(null);
@@ -52,6 +55,8 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
   const moneda = f.moneda as Moneda;
   const socio = datos?.socios.find((s) => s.persona_id === f.persona && s.moneda === f.moneda);
   const anulado = !!doc && (doc.anulado || !!datos?.hechas.some((h) => h.operacion_id === doc.operacion_id && h.anulado));
+  const cajas = useCajas(leidas);
+  const caja = fase === "edicion" ? cajaElegida(cajas, "ahorro", f.moneda, f.caja) : f.caja;
 
   function elegir(s: Socio) {
     const ref = { nombre: s.persona, codigo: s.codigo };
@@ -99,7 +104,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
               <p><button type="button" className="btn btn-primary" autoFocus onClick={cerrar}>Listo</button></p>
             </div>
           ) : (
-            <form className="frm" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
+            <form className="frm" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(fase === "edicion" ? { caja } : undefined); }}>
               <div className="frm-campos">
                 {anticipa && (
                   <div className="field">
@@ -114,7 +119,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
                   <label htmlFor={id("importe")}>Importe ({MONEDA_TEXTO[moneda]})</label>
                   <input id={id("importe")} className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={invalido("importe")}
                     aria-describedby={desc("importe", id("importe-h"))} onChange={(e) => poner({ importe: e.target.value })} />
-                  <span id={id("importe-h")} className="hint">{socio ? `Ahorrado: ${dinero(socio.saldo, socio.moneda)}. ` : ""}{rol === "SEC" ? "Se devuelve todo; una parte la registra Contabilidad." : "Sale de tu caja de ahorro."}</span>
+                  <span id={id("importe-h")} className="hint">{socio ? `Ahorrado: ${dinero(socio.saldo, socio.moneda)}. ` : ""}{rol === "SEC" && "Se devuelve todo; una parte la registra Contabilidad."}</span>
                 </div>
                 {f.tipo === "anticipada" && (
                   <>
@@ -133,6 +138,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
                   </>
                 )}
               </div>
+              <EntraA cajas={cajas} tipo="ahorro" moneda={f.moneda} etiqueta="Sale de" valor={caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />
               <PieEnvio envio={envio} boton={importe ? `Devolver ${monto(importe, moneda)}` : "Devolver"} bloqueado={!puede} />
               {editable && <p><button type="button" className="enlace" onClick={cerrar}>Elegir a otro socio</button></p>}
             </form>
@@ -185,7 +191,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
                     <td className="cta-que">{h.glosa}</td>
                     <td className="num">{dinero(h.total, h.moneda)}</td>
                     <td>
-                      {!soloMira(rol) && <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${recibo(h.serie, h.numero)}`} onClick={() => void imp.imprimir(h.operacion_id)}><Icono nombre="printer" /></button>}
+                      {!soloMira(rol) && <BotonReimprimir recibo={recibo(h.serie, h.numero)} disabled={imp.imprimiendo} onClick={() => void imp.imprimir(h.operacion_id)} />}
                       {escribe(rol) && !h.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${recibo(h.serie, h.numero)}`} onClick={() => setAnular(h.operacion_id)}>Anular</button>}
                     </td>
                   </tr>

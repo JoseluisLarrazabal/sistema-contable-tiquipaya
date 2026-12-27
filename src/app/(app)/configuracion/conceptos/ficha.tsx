@@ -6,7 +6,7 @@ import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVi
 import { formatearFecha } from "@/lib/buscar";
 import { formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
-import { cuentasImputables, fondos, reglas, series, tarifas } from "../datos";
+import { cuentasImputables, noEsDinero, fondos, reglas, series, tarifas } from "../datos";
 import { Tabla } from "../pagina";
 import { guardarConcepto, guardarCuenta, guardarPrecio, guardarRequisito, guardarUso } from "./acciones";
 import { FormCuenta } from "./form-cuenta";
@@ -86,7 +86,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
                 {Object.entries(COBRADORES).map(([k, v]) => <option key={k} value={k}>{v.etiqueta}</option>)}
                 {c && cobradoresDe(c.roles_habilitados) === "otro" && <option value="otro">Se conserva: {c.roles_habilitados.join(", ")}</option>}
               </select>
-              <span className="hint">«También ventanilla» solo vale para ingresos y materiales con precio fijo.</span><ErrorCampo name="quien" />
+              <span className="hint">«También ventanilla» solo vale para ingresos y materiales con precio fijo, y para la reposición de material (10016).</span><ErrorCampo name="quien" />
             </div>
             <div className="field cfg-confirma"><label><input type="checkbox" name="estable" value="si" defaultChecked={c?.precio_estable} /> Precio estable</label>
               <span className="hint">Cambiar su precio pide una confirmación aparte.</span></div>
@@ -112,7 +112,8 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
   // Con precio (Bs) no se ofrecen las cuentas en dólares (la base las rechaza); la cuenta que ya tiene la regla se conserva en la lista.
   const actual = regla ? cuentaDe(regla) : null;
   const ofrecida = (x: { codigo: string; moneda: string }) => c.importe_libre || x.moneda === "BOB" || x.codigo === actual;
-  const opcionesCuenta = cuentas.filter(ofrecida), ocultas = cuentas.filter((x) => !ofrecida(x));
+  const sinDinero = cuentas.filter(noEsDinero);
+  const opcionesCuenta = sinDinero.filter(ofrecida), ocultas = sinDinero.filter((x) => !ofrecida(x));
   const simple = NATURALEZAS[c.naturaleza]?.simple;
   const lineasRegla = regla?.lineas.length ?? 0;
   const usosPosibles = Object.entries(USOS).filter(([, u]) => u.aplica(c));
@@ -147,7 +148,7 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
         ) : lineasRegla > 2 ? (
           <p className="hint">La regla de este concepto tiene {lineasRegla} líneas y no se edita desde esta pantalla.</p>
         ) : cuentas.length === 0 ? (
-          <p className="hint cfg-alerta">No hay un plan de cuentas activo con cuentas de detalle. Actívalo en Contabilidad antes de elegir la cuenta.</p>
+          <p className="hint cfg-alerta">No hay un plan de cuentas activo con cuentas de detalle. Actívalo en «Plan de cuentas» antes de elegir la cuenta.</p>
         ) : (
           <>
             <p>{regla ? <>Hoy {c.naturaleza === "egreso" ? "paga" : "cobra"} con la cuenta <b className="num">{cuentaDe(regla)}</b>

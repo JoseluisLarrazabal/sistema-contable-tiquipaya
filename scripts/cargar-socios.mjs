@@ -10,13 +10,14 @@ import { chmodSync, existsSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { fechaReal, hoyIso } from "../src/lib/fechas.ts";
+import { sumarDias } from "../src/lib/reportes.ts";
 import { tapar } from "./carga-configuracion-datos.mjs";
 import { LINEAS, leerSocios, planificar } from "./carga-socios-datos.mjs";
 
 const e = process.env;
 const url = e.NEXT_PUBLIC_SUPABASE_URL, clave = e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const hecho = { personas: 0, afiliaciones: 0, vehiculos: 0, exentos: 0 };
-const cuenta = () => `${hecho.personas} personas, ${hecho.afiliaciones} afiliaciones, ${hecho.vehiculos} vehículos y ${hecho.exentos} exenciones`;
+const hecho = { personas: 0, afiliaciones: 0, vehiculos: 0, bloqueados: 0, bajas: 0, exentos: 0, completados: 0 };
+const cuenta = () => `${hecho.personas} personas, ${hecho.afiliaciones} afiliaciones, ${hecho.vehiculos} vehículos, ${hecho.bloqueados} vehículos bloqueados, ${hecho.bajas} afiliaciones de código 0 cerradas, ${hecho.exentos} exenciones y ${hecho.completados} vehículos completados con número de móvil o doble herramienta`;
 function salir(m) {
   console.error(`\nDetenido: ${tapar(m, [url, clave, e.CON_CLAVE])}`);
   console.error(Object.values(hecho).some(Boolean) ? `Quedó cargado en esta corrida: ${cuenta()}. Corrige y vuelve a correr: lo ya cargado se salta.` : "No se escribió nada.");
@@ -41,7 +42,7 @@ console.log(`Proyecto: ${destino.host}\nModo: ${aplicar ? "APLICAR (escribe)" : 
 
 const datos = leerSocios(readFileSync(archivo, "utf8"), e.SOCIOS_DESDE);
 const porMotivo = Object.entries(Object.groupBy(datos.dudas, (d) => d.motivo.replace(/\d+ filas/, "varias filas").replace(/ \(filas .*?\)/, ""))).map(([m, l]) => `  ${l.length} · ${m}`);
-console.log(`\nEn la lista: ${datos.personas.length} personas (${datos.personas.filter((p) => p.inquilino).length} inquilinos, ${datos.sinVehiculo} socios sin vehículo) y ${datos.vehiculos.length} vehículos.`);
+console.log(`\nEn la lista: ${datos.personas.length} personas (${datos.personas.filter((p) => p.inquilino).length} inquilinos, ${datos.sinVehiculo} socios sin vehículo) y ${datos.vehiculos.length} vehículos. Además, ${datos.bloqueados.length} filas con código 0, ${datos.bloqueados.filter((b) => b.placa).length} con vehículo, que entran como historial.`);
 // El detalle lleva nombres: va a un archivo junto a la lista, solo para quien lo corre. Un apóstrofo delante evita que Excel tome una celda como fórmula.
 function guardar(sufijo, filas) {
   const salida = archivo.replace(/\.csv$/i, "") + sufijo;
@@ -78,18 +79,22 @@ const [ctx] = await llamar("mi_contexto", {});
 if (ctx?.rol !== "CON") salir(`CON_CORREO tiene que ser un usuario con rol CON (tiene ${ctx?.rol ?? "ninguno"}).`);
 console.log(`\nOrganización: ${ctx.org_nombre}`);
 
+// La lista no dice desde cuándo están bloqueados. Antes de la gestión exenta no salen en ninguna lista de deudores de esa gestión ni de las siguientes.
+const tope = exenta === null ? sumarDias(e.SOCIOS_DESDE, -1) : `${exenta - 1}-12-01`;
 const situacion = async () => planificar(datos, {
   personas: await leer("v_personas", "id,nombre,documento", ["id"]),
-  afiliaciones: await leer("v_afiliaciones", "id,persona_id,linea_codigo", ["id"]),
-  vehiculos: await leer("v_vehiculos", "id,placa_actual,titular_id,titular_nombre", ["id"]),
-  placas: (await leer("v_historial_vehiculo", "vehiculo_id,tipo,valor,vigente_desde", ["vehiculo_id", "tipo", "vigente_desde"])).filter((h) => h.tipo === "placa"),
+  afiliaciones: await leer("v_afiliaciones", "id,persona_id,linea_codigo,vigente_desde,vigente_hasta", ["id"]),
+  vehiculos: await leer("v_vehiculos", "id,placa_actual,titular_id,titular_nombre,modalidad,baja_fecha,nota,es_doble,nro_movil", ["id"]),
+  ...(await leer("v_historial_vehiculo", "vehiculo_id,tipo,valor,persona_id,vigente_desde,vigente_hasta", ["vehiculo_id", "tipo", "vigente_desde"])).reduce((r, h) => (r[h.tipo === "placa" ? "placas" : "titulares"].push(h), r), { placas: [], titulares: [] }),
   previas: await leer("v_hojas_previas", "vehiculo_id,gestion", ["vehiculo_id", "gestion"]),
   lineas: await leer("v_lineas", "id,codigo", ["id"]),
-}, exenta === null ? null : { gestion: exenta, desde: e.SOCIOS_DESDE });
+}, exenta === null ? null : { gestion: exenta, desde: e.SOCIOS_DESDE }, tope);
 const plan = await situacion();
 if (plan.choques.length) console.log(`No se tocan ${plan.choques.length} que ya están en el sistema con otro valor (detalle en ${guardar("-ya-en-el-sistema.csv", [["que", "motivo"], ...plan.choques.map((c) => [c.que, c.motivo])])}).`);
 const porExentar = exenta === null ? 0 : plan.vehiculos.length + plan.exentos.length;
-console.log(`Por cargar: ${plan.lineas.length} líneas, ${plan.personas.filter((p) => !p.id).length} personas, ${plan.personas.reduce((n, p) => n + p.lineas.length, 0)} afiliaciones, ${plan.vehiculos.length} vehículos${exenta === null ? "" : ` y ${porExentar} exenciones de ${exenta}`}.`);
+console.log(`Por cargar: ${plan.lineas.length} líneas, ${plan.personas.filter((p) => !p.id).length} personas, ${plan.personas.reduce((n, p) => n + p.lineas.length, 0)} afiliaciones, ${plan.vehiculos.length} vehículos, ${plan.bloqueados.length} vehículos bloqueados, ${plan.cierres.length} afiliaciones de código 0 por cerrar${exenta === null ? "" : ` y ${porExentar} exenciones de ${exenta}`}.`);
+if (plan.completar.length) console.log(`Además, ${plan.completar.length} vehículos ya cargados pasan su número de móvil o doble herramienta de la nota a sus campos.`);
+if (plan.repetidos) console.log(`${plan.repetidos} vehículos quedan sin número de móvil porque se repite: sigue en su nota.`);
 if (!aplicar) {
   console.log("\nNo se escribió nada. Para cargarlo, repite con --aplicar.");
   process.exit(0);
@@ -99,6 +104,11 @@ const exentar = async (id) => {
   await llamar("guardar_hojas_previas", { p_vehiculo: id, p_gestion: exenta, p_hojas: 0, p_exento: true, p_motivo: "Cargado de la lista de socios del sistema anterior" });
   hecho.exentos++;
 };
+const CODIGO_0 = "Código 0 en la lista de socios del sistema anterior";
+for (const id of plan.cierres) {
+  await llamar("dar_baja_afiliacion", { p_afiliacion_id: id, p_hasta: e.SOCIOS_DESDE, p_motivo: CODIGO_0 });
+  hecho.bajas++;
+}
 for (const l of plan.lineas) await llamar("guardar_linea", { p_codigo: l, p_nombre: LINEAS[l] });
 const lineas = new Map((await leer("v_lineas", "id,codigo", ["id"])).map((l) => [l.codigo, l.id]));
 for (const p of plan.personas) {
@@ -109,19 +119,28 @@ for (const p of plan.personas) {
   }
   plan.ids.set(p.clave, id);
   for (const l of p.lineas) {
-    await llamar("afiliar", { p_persona_id: id, p_linea_id: lineas.get(l), p_desde: e.SOCIOS_DESDE });
+    await llamar("afiliar", { p_persona_id: id, p_linea_id: lineas.get(l), p_desde: plan.reabiertas.has(`${id}/${l}`) ? sumarDias(e.SOCIOS_DESDE, 1) : e.SOCIOS_DESDE });
     hecho.afiliaciones++;
   }
 }
 for (const v of plan.vehiculos) {
-  const id = await llamar("registrar_vehiculo", { p_codigo: null, p_modalidad: v.modalidad, p_linea_id: lineas.get(v.linea), p_placa: v.placa, p_titular_id: plan.ids.get(v.persona), p_desde: e.SOCIOS_DESDE, p_anio: v.anio, p_nota: v.nota });
+  const id = await llamar("registrar_vehiculo", { p_codigo: null, p_modalidad: v.modalidad, p_linea_id: lineas.get(v.linea), p_placa: v.placa, p_titular_id: plan.ids.get(v.persona), p_desde: e.SOCIOS_DESDE, p_anio: v.anio, p_nota: v.nota, p_es_doble: v.doble, p_nro_movil: v.movil });
   hecho.vehiculos++;
   if (exenta !== null) await exentar(id);
 }
+// Sin exención: si uno vuelve, Contabilidad decide qué debe de la gestión anterior.
+for (const b of plan.bloqueados) {
+  await llamar("registrar_vehiculo_baja", { p_modalidad: b.modalidad, p_linea_id: lineas.get(b.linea), p_placa: b.placa, p_titular_id: plan.ids.get(b.persona), p_fecha: b.fecha, p_anio: b.anio, p_nota: b.nota, p_motivo: CODIGO_0 });
+  hecho.bloqueados++;
+}
 for (const id of plan.exentos) await exentar(id);
+for (const c of plan.completar) { // '' borra la nota si no quedaba nada más; lo que no se manda no cambia
+  await llamar("guardar_vehiculo", { p_id: c.id, p_codigo: null, p_linea_id: null, p_modalidad: null, p_nota: c.nota, p_es_doble: c.doble || null, p_nro_movil: c.movil });
+  hecho.completados++;
+}
 
 const queda = await situacion();
 console.log(`\nCargado: ${cuenta()}.`);
-if (queda.choques.length > plan.choques.length || queda.personas.length || queda.vehiculos.length || queda.exentos.length) salir("al volver a leer, algo de la lista no quedó en el sistema: vuelve a correr sin --aplicar para verlo.");
+if (queda.choques.length > plan.choques.length || queda.personas.length || queda.vehiculos.length || queda.bloqueados.length || queda.cierres.length || queda.exentos.length || queda.completar.length) salir("al volver a leer, algo de la lista no quedó en el sistema: vuelve a correr sin --aplicar para verlo.");
 console.log("Comprobado: todo lo que se podía cargar de la lista está en el sistema.");
 process.exit(0);

@@ -1,10 +1,12 @@
+import Image from "next/image";
+
 // Mismo marco que Armazon (cabecera 48 px y lateral fijo) para que al llegar la sesión no salte el diseño.
 export function Esqueleto() {
   return (
     <div className="shell" aria-busy="true">
-      <header className="topbar">
+      <header className="topbar on-dark">
         <span className="menu-btn" aria-hidden="true" />
-        <div className="brand"><span className="brand-bar" aria-hidden="true" />SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</div>
+        <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
       </header>
       <aside className="side" aria-hidden="true">
         <ul className="nav">

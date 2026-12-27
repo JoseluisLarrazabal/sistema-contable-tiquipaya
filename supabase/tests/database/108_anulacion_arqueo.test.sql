@@ -341,7 +341,9 @@ select is((select jsonb_array_length(public.arqueo_datos(pg_temp.caja('ING')) ->
 select is(public.arqueo_datos(pg_temp.caja('ING')) -> 'cortes', '[200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1]'::jsonb, 'de 200 a 0,10');
 select is(public.arqueo_datos(pg_temp.caja('IUS')) -> 'cortes', '[100, 50, 20, 10, 5, 2, 1]'::jsonb, 'USD: de 100 a 1');
 select is(public.arqueo_datos(pg_temp.caja('ING')) -> 'caja' ->> 'moneda', 'BOB', 'trae la moneda de la caja');
-select ok(not (public.arqueo_datos(pg_temp.caja('ING')) ? 'esperado'), 'no adelanta el esperado: se cuenta a ciegas');
+-- ARQ-08: antes se contaba a ciegas. La contadora pidió (23-dic) ver el esperado al contar y el CTO lo aprobó (27-dic).
+select is((public.arqueo_datos(pg_temp.caja('ING')) ->> 'esperado')::numeric,
+  (select coalesce(sum(m.delta), 0) from app.caja_movimiento m where m.caja_id = pg_temp.caja('ING') and m.fecha <= pg_temp.hoy()), 'adelanta el esperado: el saldo de la caja');
 select is(public.arqueo_datos(pg_temp.caja('ING')) -> 'pendiente', 'null'::jsonb, 'sin conteos: nada pendiente');
 select matches(pg_temp.err(format($$select public.arqueo_datos(%L)$$, pg_temp.caja('BING', 'bbbbbbbb-0000-0000-0000-000000000001'))), '^P0002: Caja no encontrada',
   'la caja de otra org no existe');

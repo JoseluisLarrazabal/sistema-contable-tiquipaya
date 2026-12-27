@@ -1,5 +1,5 @@
 begin;
-select plan(310);
+select plan(311);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -232,7 +232,7 @@ select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'BN1')$$)
 select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('41', '51')$$), '^42501', 'ni las cuentas del ajuste');
 select matches(pg_temp.err($$select public.guardar_fecha_pase(true)$$), '^42501', 'ni la fecha del pase');
 select pg_temp.con();
-select lives_ok($$select public.fijar_destino_cierre('ING', 'BN1')$$, 'CON fija el banco de la caja de ingresos');
+select lives_ok($$select public.fijar_destino_cierre('ING', 'BN1')$$, 'CON fija el banco de la caja general');
 select lives_ok($$select public.guardar_cuentas_arqueo('51', '41')$$, 'y las cuentas del ajuste');
 reset role;
 delete from app.cierre_config where org_id = pg_temp.org(); -- la historia sigue con las cuentas del plan modelo
@@ -243,6 +243,9 @@ select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'BU1')$$)
 select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'AHO')$$), '^P0001: El destino', 'y un banco, no otra caja');
 select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('41', '999')$$), '^P0001: La cuenta 999 no sirve', 'cuenta del ajuste inexistente');
 select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('11', '41')$$), '^P0001: La cuenta 11 no sirve', 'ni la de una caja');
+update app.cuenta set rubro_eeff = 'Disponibilidades' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '51';
+select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('51', '41')$$), '^P0001: La cuenta 51 no sirve', 'ni la de un banco que todavía no se dio de alta');
+update app.cuenta set rubro_eeff = null where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '51';
 
 -- ============================================================ fin de mes: el periodo siguiente cerrado o inexistente (puntos 16 y 30)
 select lives_ok($$select pg_temp.ing(1000, pg_temp.d(6, 30, 1))$$, 'sin ningún cierre no hay barrera: se registra con fecha pasada');
@@ -453,7 +456,7 @@ grant select on antes to authenticated;
 select lives_ok($$select pg_temp.cerrar('c-31')$$, 'cierre definitivo');
 select lives_ok($$select public.cerrar_dia('c-31', (select pre from antes), (select pases from antes))$$, 'repetir la clave devuelve el mismo cierre');
 select matches(pg_temp.err($$select public.cerrar_dia('c-31b', (select pre from antes), '{}')$$), '^P0001: Ese día ya está cerrado', 'con otra clave, ya está cerrado');
-select is(pg_temp.n_ops(), (select n + 1 from antes), 'un solo pase: el de la caja de ingresos');
+select is(pg_temp.n_ops(), (select n + 1 from antes), 'un solo pase: el de la caja general');
 select is(pg_temp.lin((pg_temp.pase(pg_temp.d(12, 31, 1), 'ING')).id), '11 H 9980.00 | 15 D 9980.00', 'Debe banco 9.980, Haber caja 9.980');
 select is((pg_temp.pase(pg_temp.d(12, 31, 1), 'ING')).fecha, pg_temp.d(1, 1), 'con fecha del día siguiente: 1 de enero');
 select is((pg_temp.pase(pg_temp.d(12, 31, 1), 'ING')).numero, 1::bigint, 'y la numeración del año nuevo empieza en 1');
@@ -701,7 +704,7 @@ end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 create temp table caso as select pg_temp.caso_pases() as j;
-select is((select j ->> 'mismo_banco' from caso), '1', 'solo la caja de ingresos pasa a ese banco');
+select is((select j ->> 'mismo_banco' from caso), '1', 'solo la caja general pasa a ese banco');
 select is((select j -> 'banco_suma' from caso), 'true'::jsonb, 'y el banco recibe la suma');
 select is((select (j ->> 'ahorro_salio')::numeric from caso), 0.00, 'el ahorro se queda en su caja al cerrar');
 select is((select j ->> 'anulables' from caso), '1', 'el día de su fecha, CON puede anular el pase');

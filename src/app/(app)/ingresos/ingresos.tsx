@@ -1,35 +1,39 @@
 "use client";
 
-import { Fragment, useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
+import { Combobox } from "@/components/combobox";
+import { ConceptoOtro, type DatosOtro } from "@/components/concepto-otro";
 import { Icono } from "@/components/icono";
-import { Combobox, type OpcionCombo } from "@/components/combobox";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
-import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
+import { aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { entradaAEnviar, fondoAEnviar, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
-import { consultarIngreso, consultarRequisitos, crearConceptoRapido, leerIngresos, leerIngresosPeriodo, obtenerTasaBCB, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
+import { consultarIngreso, consultarRequisitos, leerIngresos, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
 import { esRequisitoPago, REQUISITOS, type Requisito } from "@/lib/conceptos";
 import { imprimirComo } from "@/lib/imprimir";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
+import { EntraA, useCajas } from "../caja/entra-a";
+import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
 import type { Tasa } from "../ahorros/datos";
 
 // precio en centavos (null si el concepto es de importe libre); libre: la persona escribe el importe.
 export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean; requisito: Requisito | null };
 export type Fondo = { codigo: string; nombre: string };
-export type Fila = { operacion_id: string; serie: string; numero: number; pagador: string; placa: string | null; concepto: string; total: number; anulado: boolean; created_at: string; moneda: "BOB" | "USD"; cantidad?: number };
+export type Fila = { operacion_id: string; serie: string; numero: number; pagador: string; placa: string | null; concepto: string; total: number; anulado: boolean; created_at: string; moneda: "BOB" | "USD" };
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado, compartido con /egresos). pendiente: la respuesta se perdió y no sabemos si el
 // servidor registró el cobro; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -41,13 +45,14 @@ const sinRecarga = (m: string) => m.replace(/[:.]?\s*Recarga los datos( y (vuelv
 
 const monto = (centavos: number, moneda: string) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(centavos)}`;
 
-type Datos = { conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[]; tasa: Tasa };
+type Datos = { conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[]; tasa: Tasa; cajas: CajaCobro[] | null };
 
-export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
+export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: string; rol: Rol; inicial: Datos | null; cuentas?: DatosOtro["cuentas"] }) {
+  const [otro, setOtro] = useState(false);
   const papel = usePapel(); // recibo del talonario de contingencia
   const llave = llaveDe(LLAVE, papel);
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
-  const [datos, setDatos] = useState<Datos>(inicial ?? { conceptos: [], fondos: [], lista: [], tasa: { fecha: "", valor: null, ultima: null } });
+  const [datos, setDatos] = useState<Datos>(inicial ?? { conceptos: [], fondos: [], lista: [], tasa: { fecha: "", valor: null, ultima: null }, cajas: null });
   const { conceptos, fondos, lista, tasa } = datos;
   const [leido, setLeido] = useState(inicial !== null); // false = la última lectura falló: lo que se ve puede estar desfasado
   const [f, setF] = useState<EntradaIngreso>(VACIA_INGRESO);
@@ -76,19 +81,11 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const aux = rol === "AUX";
   const soloLectura = soloMira(rol);
   const [anular, setAnular] = useState<string | null>(null); // operación del ingreso que se anula
-  const [desde, setDesde] = useState("");
-  const [hasta, setHasta] = useState("");
-  const [conceptoFiltro, setConceptoFiltro] = useState("");
-  const [listaPeriodo, setListaPeriodo] = useState<Fila[] | null>(null);
-  const [cargandoPeriodo, setCargandoPeriodo] = useState(false);
-  const [tasaBcb, setTasaBcb] = useState<number | null>(null);
-  const [tasaBcbActualizada, setTasaBcbActualizada] = useState<Date | null>(null);
   const libre = concepto?.libre === true; // solo en un concepto de importe libre se elige el fondo; con tarifa se aplica el del concepto (lo exige el servidor)
   // En dólares, solo lo que no tiene precio fijo. Si la lectura de la tasa falló no se bloquea: la base lo rechaza con su propio mensaje.
   const moneda = est.fase === "edicion" && !libre ? "BOB" : f.moneda; // el concepto pudo pasar a tener precio con la pantalla abierta
   const enDolares = moneda === "USD";
-  // Al cobrar en dólares se convierte a bolivianos con la tasa BCB del día: se necesita esa tasa.
-  const faltaTasa = enDolares && tasaBcb === null;
+  const faltaTasa = enDolares && leido && tasa.valor === null;
   // Concepto con tarifa: el total se muestra, no se escribe. Se calcula mientras se edita; en cualquier otra fase vale lo que se envió (no cambia si el catálogo se relee).
   const derivado = concepto && !concepto.libre && concepto.precio !== null && /^\d{1,3}$/.test(f.cantidad) ? concepto.precio * Number(f.cantidad) : null;
   const importeTxt = est.fase === "edicion" && concepto && !concepto.libre ? (derivado === null ? "" : (derivado / 100).toFixed(2)) : f.importe;
@@ -115,21 +112,8 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       .catch((e) => { unstable_rethrow(e); if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r: null }); });
     return () => { vigente = false; };
   }, [req, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
-
-  // Tasa del dólar del BCB: se consulta al elegir dólares y se actualiza cada 5 minutos.
-  useEffect(() => {
-    if (!enDolares) return;
-    let vivo = true;
-    const leer = () => { obtenerTasaBCB().then((v) => { if (vivo) { setTasaBcb(v); setTasaBcbActualizada(new Date()); } }); };
-    leer();
-    const id = setInterval(leer, 5 * 60 * 1000);
-    return () => { vivo = false; clearInterval(id); };
-  }, [enDolares]);
-  // Al cobrar en dólares, se convierte a bolivianos con la tasa BCB antes de registrar: el cobro queda en Bs.
-  const importeConvertido = enDolares && tasaBcb !== null ? ((parsearMonto(importeTxt) ?? 0) / 100) * tasaBcb : null;
-  const importeEnvio = importeConvertido !== null ? importeConvertido.toFixed(2) : importeTxt;
-  const monedaEnvio = enDolares ? "BOB" : moneda;
-  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda: monedaEnvio, importe: importeEnvio, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel });
+  const cajas = useCajas(datos.cajas);
+  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel, caja: cajaElegida(cajas, "ingresos", moneda, f.caja) });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
   // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
@@ -145,6 +129,13 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   function elegirConcepto(codigo: string) {
     const c = conceptos.find((x) => x.codigo === codigo);
     poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
+  }
+
+  // El concepto recién creado queda elegido: se relee el catálogo antes de elegirlo.
+  async function creado(codigo: string, fondo: string) {
+    await refrescar();
+    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo });
+    foco.current = "in-importe";
   }
 
   function pedirFoco(campo?: string) {
@@ -164,21 +155,9 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   });
 
   // Devuelve lo leído, o null si no se pudo. No toca el formulario ni la clave ni muestra errores: solo marca la lectura como desfasada.
-  async function consultarPeriodo() {
-    if (!desde || !hasta) return;
-    setCargandoPeriodo(true);
-    try {
-      const r = await leerIngresosPeriodo(desde, hasta);
-      if (r.ok) { setListaPeriodo(r.lista); setConceptoFiltro(""); }
-      else setListaPeriodo(null);
-    } finally {
-      setCargandoPeriodo(false);
-    }
-  }
-
   async function refrescar(): Promise<Datos | null> {
     try {
-      const r = await leerIngresos(papel?.fecha);
+      const r = await leerIngresos(papel?.fecha, papel?.usuario);
       if (!r.ok) {
         setLeido(false);
         return null;
@@ -226,7 +205,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     aceptado.current = aceptar;
-    if (!desdePendiente) setF((a) => ({ ...a, moneda: fe.moneda, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo, gestion: fe.gestion })); // lo que se envía queda fijo mientras no haya respuesta
+    if (!desdePendiente) setF((a) => ({ ...a, moneda: fe.moneda, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo, gestion: fe.gestion, caja: fe.caja })); // lo que se envía queda fijo mientras no haya respuesta
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
@@ -349,7 +328,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       return;
     }
     if (clave.current) return; // un envío en curso o un cobro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), llave, usuario, VACIA_INGRESO, ["gestion", "moneda"]);
+    const p = leerPendiente(almacenDeSesion(), llave, usuario, VACIA_INGRESO, ["gestion", "moneda", "caja"]);
     if (!p) return;
     clave.current = p.clave;
     aceptado.current = p.aceptado;
@@ -377,7 +356,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       try {
         flushSync(() => setParaImprimir(r.recibos));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-        imprimirComo("documento");
+        await imprimirComo("documento");
       } catch {
         setParaImprimir(null);
         setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");
@@ -395,18 +374,11 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente.${elige ? " Elige otro fondo de la lista." : " Avisa a Contabilidad."}` : null;
   const cantidad = concepto && !concepto.libre && !pide ? Number(f.cantidad) : 1;
   const hechoNombre = hecho ? lista.find((r) => r.operacion_id === hecho.operacion_id) : undefined;
-  const listaPeriodoFiltrada = listaPeriodo ? (conceptoFiltro ? listaPeriodo.filter((r) => r.concepto === conceptoFiltro) : listaPeriodo) : null;
-  // Agrupado por concepto, como la hoja de trabajo: encabezado por concepto con cantidad de operaciones y total, y luego el detalle.
-  const gruposPeriodo = listaPeriodoFiltrada
-    ? Object.values(listaPeriodoFiltrada.reduce<Record<string, { concepto: string; items: Fila[]; total: number; cantidad: number }>>((acc, r) => {
-        const g = acc[r.concepto] ?? (acc[r.concepto] = { concepto: r.concepto, items: [], total: 0, cantidad: 0 });
-        g.items.push(r);
-        g.total += aCentavos(r.total);
-        g.cantidad += r.cantidad ?? 1;
-        return acc;
-      }, {})).sort((a, b) => a.concepto.localeCompare(b.concepto))
-    : null;
-  const totalPeriodoCentavos = (listaPeriodoFiltrada ?? []).reduce((s, r) => s + aCentavos(r.total), 0);
+  // El mismo redondeo que el asiento (importe × tasa, a centavos). Solo se muestra: el cobro se registra en USD.
+  const enBs = (centavosUsd: number) => (tasa.valor === null ? null : formatearBs(equivalenteBs(centavosUsd, Number(tasa.valor))));
+  const equivale = enDolares && importe !== null ? enBs(importe) : null;
+  // En la confirmación, solo si el recibo está en la lista releída: ahí la tasa leída es la que usó el asiento (una tasa usada ya no se corrige).
+  const equivaleHecho = hecho && !hecho.anulado && hechoNombre?.moneda === "USD" ? enBs(aCentavos(hecho.total)) : null;
 
   return (
     <div className={soloLectura ? "eg eg-lectura" : "eg"}>
@@ -441,23 +413,12 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
             </fieldset>
 
             <div className="frm-campos eg-fila4">
-              <Combobox
-                id="in-concepto"
-                etiqueta="Concepto"
-                opciones={conceptos.map((c) => ({ value: c.codigo, label: `${c.nombre}${c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}` }))}
-                value={f.concepto}
-                onChange={(v) => {
-                  if (conceptos.some((c) => c.codigo === v)) { elegirConcepto(v); return; }
-                  void (async () => {
-                    const r = await crearConceptoRapido(v, "ingreso_libre", "IN");
-                    if (r.ok) { await refrescar(); poner({ concepto: r.codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo: "" }); }
-                    else dispatch({ t: "falla", falla: { texto: r.error, campo: "concepto" } });
-                  })();
-                }}
-                placeholder="Busca el concepto"
-                permiteOtro
-                disabled={!editable}
-              />
+              <div className="field">
+                <label htmlFor="in-concepto">Concepto</label>
+                <Combobox id="in-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, label: `${c.nombre}${c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}` }))}
+                  value={f.concepto} onChange={elegirConcepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} />
+                {cuentas.length > 0 && !papel && <button type="button" className="btn btn-otro" disabled={!editable} aria-haspopup="dialog" onClick={() => setOtro(true)}>Otro… (concepto nuevo)</button>}
+              </div>
               {pide && (
                 <div className="field">
                   <label htmlFor="in-gestion">Gestión que paga</label>
@@ -484,11 +445,14 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
               )}
               <div className="field">
                 <label htmlFor="in-moneda">Moneda</label>
-                <select id="in-moneda" name="moneda" className="input" value={libre ? f.moneda : "BOB"} disabled={!editable || !libre} aria-invalid={err("moneda")} aria-describedby={desc("moneda")} onChange={(e) => poner({ moneda: e.target.value })}>
+                <select id="in-moneda" name="moneda" className="input" value={moneda} disabled={!editable || !libre} aria-invalid={err("moneda")} aria-describedby={desc("moneda", "in-moneda-h")} onChange={(e) => poner({ moneda: e.target.value })}>
                   <option value="BOB">Bolivianos (Bs)</option>
                   <option value="USD">Dólares (USD)</option>
                 </select>
-                {enDolares && <span className="hint">Tasa BCB actual: {tasaBcb === null ? "consultando…" : `${tasaTexto(tasaBcb)} Bs por dólar`}</span>}
+                <span id="in-moneda-h" className="hint">
+                  {enDolares && tasa.valor !== null ? `${papel ? "Tasa de ese día" : "Tasa de hoy"}: ${tasaTexto(tasa.valor)} Bs por dólar.${equivale ? ` Equivale a ${equivale}.` : ""}`
+                    : concepto && !libre ? "Precio fijo: se cobra en bolivianos." : ""}
+                </span>
               </div>
               {libre && (
                 <div className="field">
@@ -525,7 +489,8 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
               )}
             </div>
             {faltaTasa && (
-              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No se pudo obtener la tasa del BCB: sin ella no se convierte el cobro en dólares. Revisa la conexión e intenta de nuevo.</span></p>
+              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se cobra en dólares.{" "}
+                {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">Registrar la tasa</Link> : "La registra Contabilidad"}.</span></p>
             )}
             {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
 
@@ -558,6 +523,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     <dt>{hecho.serie} {numero(hecho.numero)}</dt>
                     <dd className="d">{hechoNombre ? `${hechoNombre.pagador}${hechoNombre.placa ? ` · ${formatearPlaca(hechoNombre.placa)}` : ""}` : (persona?.nombre ?? f.pagador)}</dd>
                     <dd className="a">{monto(aCentavos(hecho.total), f.moneda)}</dd>
+                    {equivaleHecho && <dd className="eq">Equivale a {equivaleHecho}, a {tasaTexto(tasa.valor!)} Bs por dólar.</dd>}
                   </dl>
                   <button type="button" className="btn btn-primary btn-big" autoFocus disabled={imprimiendo} onClick={() => void imprimir(hecho.operacion_id)}>
                     {imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
@@ -572,11 +538,13 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     <dt>Concepto</dt><dd>{concepto?.nombre ?? "—"}</dd>
                     {concepto && !libre && concepto.precio !== null && <><dt>Precio</dt><dd className="num">{formatearBs(concepto.precio)}{cantidad > 1 ? ` × ${cantidad}` : ""}</dd></>}
                     {pide && <><dt>Gestión</dt><dd className="num">{gestionSel || "—"}</dd></>}
-                    {enDolares && <><dt>Tasa BCB (conversión)</dt><dd className="num">{tasaBcb === null ? "Consultando…" : `${tasaTexto(tasaBcb)} Bs por dólar`}</dd></>}
+                    {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd className="num">{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                    {equivale && <><dt>Equivale a</dt><dd className="num">{equivale}</dd></>}
                   </dl>
                 </div>
-                <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, monedaEnvio)}</span></div>
+                <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, moneda)}</span></div>
                 <div className="panel-body">
+                  <EntraA cajas={cajas} moneda={moneda} valor={fe.caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />
@@ -610,7 +578,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     </div>
                   ) : (
                     <button type="submit" id="in-registrar" form="in-form" className="btn btn-primary btn-big" disabled={conceptos.length === 0 || fase === "enviando" || faltaTasa} aria-describedby="in-falla">
-                      {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && concepto ? `Cobrar ${monto(importe, monedaEnvio)}` : "Cobrar"}
+                      {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && concepto ? `Cobrar ${monto(importe, moneda)}` : "Cobrar"}
                     </button>
                   )}
                   <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>
@@ -618,11 +586,12 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
               </>
             )}
           </aside>
+          <ConceptoOtro tipo="ingreso" abierto={otro} cuentas={cuentas} fondos={fondos} alCerrar={() => setOtro(false)} alCrear={(c, x) => void creado(c, x)} />
         </>
       )}
 
       <div className="eg-lista">
-        <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2></div>
+        <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2><AjustarImpresion /></div>
         {!leido && (
           <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: lo de hoy y los precios pueden estar desfasados.{" "}
             <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></span></p>
@@ -642,100 +611,14 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     </td>
                     <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
                     <td className="num">{monto(aCentavos(r.total), r.moneda)}</td>
-                    <td>{!soloLectura && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}><Icono nombre="printer" /></button>}
+                    <td>{!soloLectura && <BotonReimprimir recibo={`${r.serie} ${numero(r.numero)}`} disabled={imprimiendo} onClick={() => void imprimir(r.operacion_id)} />}
                       {escribe(rol) && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
-        <div style={{ marginTop: "1rem" }}>
-        <div className="sec-head"><h2 className="sec">Otros ingresos por período</h2></div>
-        <div className="frm-campos" style={{ marginBottom: "0.5rem" }}>
-          <div className="field"><label htmlFor="in-desde">Desde</label><input id="in-desde" type="date" className="input" value={desde} onChange={(e) => setDesde(e.target.value)} /></div>
-          <div className="field"><label htmlFor="in-hasta">Hasta</label><input id="in-hasta" type="date" className="input" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>
-          <div className="field"><label htmlFor="in-concepto-filtro">Concepto</label>
-            <select id="in-concepto-filtro" className="input" value={conceptoFiltro} onChange={(e) => setConceptoFiltro(e.target.value)}>
-              <option value="">Todos los conceptos</option>
-              {Array.from(new Set((listaPeriodo ?? []).map((r) => r.concepto))).sort().map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <button type="button" className="btn" disabled={cargandoPeriodo || !desde || !hasta} onClick={() => void consultarPeriodo()}>{cargandoPeriodo ? "Consultando…" : "Consultar"}</button>
-          {listaPeriodo && listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && <button type="button" className="btn" onClick={() => imprimirComo("reporte")}>Exportar PDF</button>}
-          {listaPeriodo && listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && <a className="btn" href={`/ingresos/excel?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}${conceptoFiltro ? `&concepto=${encodeURIComponent(conceptoFiltro)}` : ""}`} target="_blank" rel="noreferrer">Exportar Excel</a>}
-        </div>
-        {listaPeriodo && (
-          <>
-          <div className="recent" tabIndex={0} role="region" aria-label="Otros ingresos por período">
-            <table className="tbl">
-              <thead><tr><th scope="col">Fecha</th><th scope="col">N.º</th><th scope="col">Pagador</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Total</th></tr></thead>
-              <tbody>
-                {!gruposPeriodo || gruposPeriodo.length === 0 ? <tr><td colSpan={5} className="vacio">Sin ingresos en el período.</td></tr>
-                  : gruposPeriodo.map((g) => (
-                    <Fragment key={g.concepto}>
-                      <tr key={`g-${g.concepto}`} className="rep-grupo">
-                        <td colSpan={3} className="cut"><b>{g.concepto}</b></td>
-                        <td className="num"><b>{g.cantidad}</b></td>
-                        <td className="num"><b>{formatearBs(g.total)}</b></td>
-                      </tr>
-                      {g.items
-                        .slice()
-                        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-                        .map((r) => (
-                          <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
-                            <td className="num">{new Date(r.created_at).toLocaleDateString("es-BO", { timeZone: "America/La_Paz" })}</td>
-                            <td className="num">{r.serie} {String(r.numero).padStart(6, "0")}</td>
-                            <td className="cut" title={r.pagador}>{r.pagador}</td>
-                            <td className="num">{r.cantidad ?? 1}</td>
-                            <td className="num">{monto(aCentavos(r.total), r.moneda)}</td>
-                          </tr>
-                        ))}
-                    </Fragment>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-          {listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && (
-            <p style={{ marginTop: "0.5rem", fontWeight: 700 }}>Venta total de servicio Bs: {formatearBs(totalPeriodoCentavos)}</p>
-          )}
-          </>
-        )}
-        </div>
       </div>
-      {listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && (
-        <div className="ingresos-reporte rep-hoja rep-v">
-          <header className="rep-cab">
-            <img src="/logo-sindicato.png" alt="Sindicato" style={{ height: 40 }} />
-            <div>
-              <p className="rep-org">Sindicato Tiquipaya</p>
-              <h2 className="rep-titulo">Otros ingresos por período</h2>
-              <p className="rep-periodo">Desde {desde} hasta {hasta}{conceptoFiltro ? ` · Concepto: ${conceptoFiltro}` : ""}</p>
-            </div>
-          </header>
-          <table className="rep-tbl">
-            <thead><tr><th scope="col">Fecha</th><th scope="col">N.º</th><th scope="col">Pagador</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Total Bs</th></tr></thead>
-            <tbody>
-              {gruposPeriodo!.map((g) => (
-                <Fragment key={g.concepto}>
-                  <tr className="rep-grupo"><th scope="colgroup" colSpan={3}>{g.concepto}</th><td className="num"><b>{g.cantidad}</b></td><td className="num"><b>{formatearBs(g.total)}</b></td></tr>
-                  {g.items.slice().sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).map((r) => (
-                    <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
-                      <td className="mono">{new Date(r.created_at).toLocaleDateString("es-BO", { timeZone: "America/La_Paz" })}</td>
-                      <td className="mono">{r.serie} {String(r.numero).padStart(6, "0")}</td>
-                      <td className="cut">{r.pagador}</td>
-                      <td className="num">{r.cantidad ?? 1}</td>
-                      <td className="num">{monto(aCentavos(r.total), r.moneda)}</td>
-                    </tr>
-                  ))}
-                </Fragment>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="rep-total"><th scope="row" colSpan={3}>Venta total de servicio Bs</th><td className="num"></td><td className="num"><b>{formatearBs(totalPeriodoCentavos)}</b></td></tr>
-            </tfoot>
-          </table>
-        </div>
-      )}
       {escribe(rol) && <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />}
       {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
     </div>

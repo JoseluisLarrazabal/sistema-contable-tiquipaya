@@ -103,7 +103,7 @@ select matches(pg_temp.glosa('e1'), 'respaldo Cheque 000123', 'la glosa cita el 
 select matches(pg_temp.eg('e2', 'BCO', 50, 'sin respaldo'), 'número del cheque o de la transferencia', 'sin número de cheque se rechaza');
 select matches(pg_temp.eg('e3', 'BCO', 700.01), 'saldo insuficiente', 'el banco no queda en negativo');
 select matches(pg_temp.eg('e4', 'BAH', 10), 'dinero de los socios', 'el banco de ahorros no paga egresos');
-select matches(pg_temp.eg('e5', 'AHO', 10), '^P0001: los egresos salen de una caja de ingresos', 'la caja de ahorro tampoco');
+select matches(pg_temp.eg('e5', 'AHO', 10), '^P0001: los egresos salen de una caja general', 'la caja de ahorro tampoco');
 select matches(pg_temp.eg('e6', 'BCO', 10, 'Cheque 5', 'COMIS'), 'se registra en Movimientos del banco', 'la comisión tiene su propio registro');
 select matches(pg_temp.eg('e7', 'BUS', 10), '^P0001', 'un banco en dólares no paga egresos');
 select is(pg_temp.eg('e8', 'ING', 20, 'sin respaldo'), 'ok', 'desde la caja sigue igual, también sin respaldo');

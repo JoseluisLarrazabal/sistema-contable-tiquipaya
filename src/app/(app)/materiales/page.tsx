@@ -14,7 +14,7 @@ import { exigirLectura, type Material, type Movimiento } from "./datos";
 
 export const metadata = { title: "Materiales" };
 
-const CLASES: Record<Movimiento["clase"], string> = { inicial: "Existencia inicial", compra: "Compra", venta: "Venta", ajuste: "Ajuste por conteo", anulacion: "Anulación" };
+const CLASES: Record<Movimiento["clase"], string> = { inicial: "Existencia inicial", compra: "Compra", venta: "Venta", ajuste: "Ajuste por conteo", valoracion: "Ajuste de valor", anulacion: "Anulación" };
 const bs = (n: number | string) => formatearMonto(aCentavos(Number(n)));
 
 export default function Page({ searchParams }: PageProps<"/materiales">) {
@@ -42,6 +42,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
     <section className="view soc" aria-labelledby="titulo">
       <div className="sec-head inv-cab">
         <h1 id="titulo" className="h1-soc">Materiales</h1>
+        <Link href="/materiales/ventas" className="enlace">Ventas por periodo</Link>
         {actua && (
           <div className="soc-alta">
             {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
@@ -94,7 +95,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
                     <td className="num">
                       {actua && v.anulable_como === "recibo" && v.operacion_id && <AnularMovimiento operacion={v.operacion_id} recibo={v.referencia} />}
                       {v.anulable_como === "deuda" && v.obligacion_id && <Link href={`/cuentas/${v.obligacion_id}`}>Ver deuda</Link>}
-                      {actua && v.anulable_como === "inicial" && v.asiento_id && <AnularInicial ajuste={v.clase === "ajuste"} asiento={{ id: v.asiento_id, numero: v.asiento_numero, fecha: v.fecha }} />}
+                      {actua && v.anulable_como === "inicial" && v.asiento_id && <AnularInicial ajuste={v.clase !== "inicial"} asiento={{ id: v.asiento_id, numero: v.asiento_numero, fecha: v.fecha }} />}
                     </td>
                   </tr>
                 ))}

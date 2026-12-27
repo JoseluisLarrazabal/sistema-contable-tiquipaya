@@ -8,8 +8,8 @@ import type { Rol } from "@/lib/menu";
 // ir: el cliente navega ahí (router.push) en vez de redirect() desde la acción, que su try/catch vería como fallo.
 // detalle: líneas bajo el mensaje (cada error de un archivo, lo que queda sin resolver). En un error, las pone ConDetalle.
 // confirmar: no se guardó nada; el formulario pregunta esto y, si la persona dice que sí, reenvía con «confirmar».
-export type Estado = { ok?: string; error?: string; campo?: string; ir?: string; detalle?: string[]; confirmar?: string; alerta?: boolean }; // alerta: se hizo, pero hay algo que atender
-export type Resultado = { ok: string; ir?: string; detalle?: string[]; confirmar?: string; alerta?: boolean };
+export type Estado = { ok?: string; error?: string; campo?: string; ir?: string; detalle?: string[]; confirmar?: string; alerta?: boolean; valor?: string }; // valor: lo creado, si la pantalla lo necesita. alerta: se hizo, pero hay algo que atender
+export type Resultado = { ok: string; ir?: string; detalle?: string[]; confirmar?: string; alerta?: boolean; valor?: string };
 export class ConDetalle extends Invalida {
   detalle: string[];
   constructor(message: string, detalle: string[]) { super(message); this.detalle = detalle; }
@@ -35,6 +35,8 @@ export function crearAccion(modulo: string, rutaRevalidar: string, ...roles: Rol
               revalidatePath(rutaRevalidar, "layout");
               throw new Invalida("No se pudo confirmar si se guardó (se cortó la conexión). Recarga la página y revisa antes de repetirlo.");
             }
+            // El permiso del plan venció o se cerró: se refresca para que la pantalla vuelva a pedir la contraseña. Lo escrito se conserva.
+            if (error.hint === "clave_plan") revalidatePath(rutaRevalidar, "layout");
             throw new Invalida(mensaje);
           }
           return data;

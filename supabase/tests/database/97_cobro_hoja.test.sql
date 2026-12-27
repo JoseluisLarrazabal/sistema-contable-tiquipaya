@@ -171,8 +171,8 @@ begin
 end $$;
 
 -- ============================================================ estructura
-select ok(has_function_privilege('authenticated', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, integer)', 'execute')
-  and not has_function_privilege('anon', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, integer)', 'execute'), 'cobrar_hojas: solo authenticated');
+select ok(has_function_privilege('authenticated', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, integer, numeric, text, text)', 'execute')
+  and not has_function_privilege('anon', 'public.cobrar_hojas(uuid, uuid, date[], numeric, numeric, integer, numeric, text, text)', 'execute'), 'cobrar_hojas: solo authenticated');
 select ok(has_function_privilege('authenticated', 'public.semanas_vehiculo(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.semanas_vehiculo(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.ultimos_cobros(int)', 'execute')
@@ -306,12 +306,12 @@ select is((select o.grupo_id::text || ' ' || o.fecha || ' ' || o.sentido || ' ' 
   || ' ' || o.persona_id::text || ' ' || o.vehiculo_id::text from app.operacion o where o.id = (select (r -> 'recibos' -> 0 ->> 'operacion_id')::uuid from res where k = 'a1')),
   pg_temp.k(1)::text || ' ' || pg_temp.hoy() || ' entrada BOB 90.00 a0000000-0000-0000-0000-00000000000d cobro:' || pg_temp.k(1) || ':1 '
   || pg_temp.v('juan')::text || ' ' || pg_temp.v('v1')::text, 'operación de hoy, entrada en Bs, del AUX, del titular y el vehículo, con su clave derivada');
-select is((select k.codigo from app.operacion o join app.caja k on k.id = o.caja_id where o.grupo_id = pg_temp.k(1)), 'ING', 'en la caja de ingresos');
+select is((select k.codigo from app.operacion o join app.caja k on k.id = o.caja_id where o.grupo_id = pg_temp.k(1)), 'ING', 'en la caja general');
 select is((select count(*)::int from app.asiento a join app.operacion o on o.id = a.operacion_id where o.grupo_id = pg_temp.k(1)), 1, 'contabilizada: tiene su asiento');
 select is((select h.gestion || '/' || h.semana || ' ' || h.vehiculo_id::text || ' ' || coalesce(h.anulada_por::text, '-') from app.kardex_hoja h
   join app.operacion o on o.id = h.operacion_id where o.grupo_id = pg_temp.k(1)),
   (select gestion || '/' || semana from sem where actual) || ' ' || pg_temp.v('v1')::text || ' -', 'el kardex la registró, vigente');
-select is(pg_temp.saldo('ING'), 90::numeric, 'la caja de ingresos suma Bs 90');
+select is(pg_temp.saldo('ING'), 90::numeric, 'la caja general suma Bs 90');
 select is(pg_temp.cuadre(), '', 'control general: cada caja = su cuenta en el mayor');
 
 -- ============================================================ cobrar: varias semanas y ahorro
@@ -645,7 +645,7 @@ select matches(pg_temp.err($$select * from public.ultimos_cobros()$$), '^42501: 
 select pg_temp.admb();
 select matches(pg_temp.err(format($$select public.fijar_uso_concepto('hoja', 'FREC')$$)), '^P0002: concepto FREC no encontrado', 'B no alcanza los conceptos de A');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 70)$$, pg_temp.k(1), pg_temp.v('vb'), pg_temp.cur())),
-  '^P0001: falta configurar la caja de ingresos en Bs', 'B sin caja de ingresos: dice qué falta');
+  '^P0001: falta configurar la caja general en Bs', 'B sin caja general: dice qué falta');
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 70)$$, pg_temp.k(1), pg_temp.v('vb'), pg_temp.cur())),
   '^P0001: falta configurar el concepto de hoja de ruta', 'sin concepto de hoja');

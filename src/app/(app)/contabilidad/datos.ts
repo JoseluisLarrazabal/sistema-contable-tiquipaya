@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ASIENTOS_POR_PAGINA, type ClaveLibro, type Diario, type FichaAsiento, type Mayor, type Opciones, type Subcuentas, type Sumas, type Vista } from "@/lib/libros";
+import { ASIENTOS_POR_PAGINA, SIN_FONDO, type ClaveLibro, type Diario, type FichaAsiento, type Mayor, type Opciones, type Subcuentas, type Sumas, type Vista } from "@/lib/libros";
 
 export type Datos =
   | { libro: "diario"; datos: Diario }
@@ -13,12 +13,13 @@ export type Pedido = Vista & { libro: ClaveLibro; desde: string; hasta: string; 
 // La página y la descarga de Excel leen aquí: la misma función de la base, así que pantalla, impresión y Excel no pueden discrepar.
 // Quien llama ya validó el periodo; la base lo valida otra vez y exige el rol (CON o ADM).
 export async function leerLibro(supabase: SupabaseClient, p: Pedido): Promise<Lectura> {
+  const fondo = p.sinFondo ? SIN_FONDO : p.fondo ?? null; // el Diario tiene su propio p_sin_fondo
   const r =
     p.libro === "diario" ? await supabase.rpc("libro_diario", { p_desde: p.desde, p_hasta: p.hasta, p_cuenta: p.cuenta ?? null, p_fondo: p.fondo ?? null, p_detalle: !p.agrupar,
         p_tipo: p.tipo ?? null, p_origen: p.origen ?? null, p_buscar: p.buscar ?? null, p_sin_fondo: p.sinFondo ?? false, p_pagina: p.pagina ?? null, p_tam: p.porPagina ?? ASIENTOS_POR_PAGINA })
-    : p.libro === "mayor" ? await supabase.rpc("libro_mayor", { p_cuenta: p.cuenta, p_desde: p.desde, p_hasta: p.hasta, p_fondo: p.fondo ?? null, p_tope: p.tope ?? null, p_persona: p.persona ?? null, p_vehiculo: p.vehiculo ?? null })
-    : p.libro === "subcuentas" ? await supabase.rpc("libro_subcuentas", { p_cuenta: p.cuenta, p_desde: p.desde, p_hasta: p.hasta, p_fondo: p.fondo ?? null })
-    : await supabase.rpc("sumas_y_saldos", { p_desde: p.desde, p_hasta: p.hasta, p_fondo: p.fondo ?? null, p_nivel: p.nivel });
+    : p.libro === "mayor" ? await supabase.rpc("libro_mayor", { p_cuenta: p.cuenta, p_desde: p.desde, p_hasta: p.hasta, p_fondo: fondo, p_tope: p.tope ?? null, p_persona: p.persona ?? null, p_vehiculo: p.vehiculo ?? null })
+    : p.libro === "subcuentas" ? await supabase.rpc("libro_subcuentas", { p_cuenta: p.cuenta, p_desde: p.desde, p_hasta: p.hasta, p_fondo: fondo })
+    : await supabase.rpc("sumas_y_saldos", { p_desde: p.desde, p_hasta: p.hasta, p_fondo: fondo, p_nivel: p.nivel, p_todas: p.todas ?? false });
   if (r.error) return { ok: false, codigo: r.error.code, mensaje: r.error.message };
   return { ok: true, libro: p.libro, datos: r.data } as Lectura;
 }

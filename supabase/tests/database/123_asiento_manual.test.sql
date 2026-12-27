@@ -22,6 +22,8 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000e', 'CON'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000c', 'CON');
+-- Ayudante: con un plan activo, cambiarlo pide el permiso que da el servidor (lo prueba 206).
+select public.otorgar_permiso_plan(user_id) from app.usuario_rol where rol in ('ADM', 'CON');
 
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p), true) $$;
@@ -113,7 +115,7 @@ from app.plan_cuentas p cross join (values
   ('1130106', 'Otros materiales para venta', 'deudora', 'activo', true, false, 'BOB', true),
   ('1130201', 'Insumos y abarrotes para Canastón', 'deudora', 'activo', true, false, 'BOB', true),
   ('1230802', 'Equipos de computación', 'deudora', 'activo', true, false, 'BOB', true),
-  ('1240106', 'Dep. acumulada equipos de computación', 'acreedora', 'activo', true, false, 'BOB', true),
+  ('1240106', 'Depreciación acumulada de equipos de computación', 'acreedora', 'activo', true, false, 'BOB', true),
   ('2110101', 'Proveedores M/N', 'acreedora', 'pasivo', true, true, 'BOB', true),
   ('2110103', 'Proveedores Canastón M/N', 'acreedora', 'pasivo', true, true, 'BOB', true),
   ('2120105', 'Préstamos por pagar M/E corto plazo', 'acreedora', 'pasivo', true, true, 'USD', true),

@@ -6,21 +6,18 @@ import { formatearBs } from "./dinero.ts";
 // puede: quien cobra puede registrar ahorro. otro: tiene otro vehículo de hoja de ruta.
 export type Habitual = { persona: string; importe: number | null; inicio: string; desde: string | null; puede: boolean; otro: boolean };
 
-// Las semanas marcadas que cuentan: las de un lunes desde el inicio del ahorro. Antes de empezar no se propone nada y «guardar como habitual»
-// reparte entre todas las marcadas.
-export function semanasDeAhorro(lunes: string[], h: Habitual): number {
-  return h.desde ? lunes.length : lunes.filter((l) => l >= h.inicio).length;
-}
+// Las semanas marcadas que cuentan: las de un lunes desde el inicio del ahorro, aunque se paguen antes de ese día (CTO, 25-dic-2026).
+export const semanasDeAhorro = (lunes: string[], h: Habitual) => lunes.filter((l) => l >= h.inicio).length;
 
-export const habitualPropuesto = (h: Habitual | null) => (h && !h.desde && h.puede ? h.importe : null);
+export const habitualPropuesto = (h: Habitual | null) => (h?.puede ? h.importe : null);
 
 // La ayuda del campo. manual: null si no se tocó (lo que se ve es lo propuesto y se dice cuántas semanas contó).
 export function ayudaAhorro(h: Habitual | null, manual: string | null, lunes: string[]): string {
   const partes: string[] = [];
   if (!h?.importe) partes.push("Voluntario.");
   else partes.push(`Ahorro habitual: ${formatearBs(h.importe)} por semana.`);
-  if (h?.desde) partes.push(`El ahorro empieza el ${formatearFecha(h.desde)}.`);
-  else if (h?.importe && !h.puede) partes.push("No se propone porque no puedes registrar ahorro aquí (caja o permiso): pídelo a Contabilidad.");
+  if (h?.desde) partes.push(`El ahorro cuenta desde el ${formatearFecha(h.desde)}; se puede pagar antes.`);
+  if (h?.importe && !h.puede) partes.push("No se propone porque no puedes registrar ahorro aquí (caja o permiso): pídelo a Contabilidad.");
   else if (h?.importe && manual === null && lunes.length > 0) {
     const n = semanasDeAhorro(lunes, h);
     const cuenta = n === lunes.length ? `${n} ${n === 1 ? "semana" : "semanas"}` : `${n} de ${lunes.length} semanas`;

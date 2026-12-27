@@ -52,7 +52,7 @@ grant execute on function pg_temp.g(text) to authenticated;
 create function pg_temp.fila(f date, d text, n text, i numeric, s numeric) returns jsonb language sql as $$
   select jsonb_build_object('fecha', f, 'descripcion', d, 'numero_operacion', n, 'importe', i, 'saldo', s) $$;
 
--- Una cuenta de banco y una caja de ingresos (para probar que solo el banco acepta extracto).
+-- Una cuenta de banco y una caja general (para probar que solo el banco acepta extracto).
 select pg_temp.adm();
 select public.abrir_gestion(2027);
 insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por)
@@ -209,7 +209,7 @@ select matches(public.cargar_extracto(pg_temp.v('banco'), 'x', jsonb_build_array
 -- ============================================================ solo una cuenta de banco
 select matches(pg_temp.err($$select public.cargar_extracto((select id from app.caja where codigo = 'ING'), 'x',
   jsonb_build_array(pg_temp.fila('2027-07-02', 'Depósito', 'OP-9', 100, 2200)), true, 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee')$$),
-  '^P0001: Caja ingresos no es una cuenta de banco', 'una caja de ingresos no recibe extracto');
+  '^P0001: Caja ingresos no es una cuenta de banco', 'una caja general no recibe extracto');
 select matches(pg_temp.err($$select public.cargar_extracto('00000000-0000-0000-0000-000000000000', 'x',
   jsonb_build_array(pg_temp.fila('2027-07-02', 'Depósito', 'OP-9', 100, 2200)), true, 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee')$$),
   '^P0002: la cuenta de banco no existe', 'y una cuenta que no existe también');

@@ -20,6 +20,7 @@ export function totalContado(cortes: number[], cantidades: string[]): number {
   return cortes.reduce((s, c, i) => s + aCentavos(c) * (parsearCantidad(cantidades[i] ?? "") ?? 0), 0);
 }
 
+
 // Objeto para registrar_conteo: {"200": 3, "0.5": 2}. Solo cortes con cantidad.
 export function armarCortes(cortes: number[], cantidades: string[]): Record<string, number> {
   const o: Record<string, number> = {};

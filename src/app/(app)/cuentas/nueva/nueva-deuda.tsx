@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
+import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
 import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, MAX_CUOTAS, repartirCuotas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota } from "@/lib/obligaciones-entrada";
@@ -188,7 +188,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
               </div>
             )}
             <div className="field">
-              <label htmlFor={id("cuenta")}>Cuenta contable por cobrar</label>
+              <label htmlFor={id("cuenta")}>{tipo ? `Cuenta contable ${TIPOS[tipo].titulo.toLowerCase()}` : "Cuenta donde queda la deuda"}</label>
               <select id={id("cuenta")} className="input" value={f.cuenta} disabled={!editable || !sabeMoneda} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta", id("cuenta-h"))} onChange={(e) => poner({ cuenta: e.target.value })}>
                 <option value="">{sabeMoneda ? "Elige la cuenta" : "Elige primero la caja"}</option>
                 {cuentasDeuda.map((c) => <option key={c.cuenta_codigo} value={c.cuenta_codigo}>{c.cuenta_codigo} · {c.nombre}</option>)}
@@ -198,7 +198,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             </div>
             {!def.efectivo && (
               <div className="field">
-                <label htmlFor={id("contrapartida")}>{caso === "reconocida" || caso === "plan" ? "Cuenta de Ingreso(motivo de prestamo)" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
+                <label htmlFor={id("contrapartida")}>{caso === "reconocida" || caso === "plan" ? "Cuenta del ingreso (motivo de la deuda)" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
                 <select id={id("contrapartida")} className="input" value={f.contrapartida} disabled={!editable} aria-invalid={invalido("contrapartida")} aria-describedby={desc("contrapartida")} onChange={(e) => poner({ contrapartida: e.target.value, fondo: "" })}>
                   <option value="">Elige la cuenta</option>
                   {contrapartidas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}

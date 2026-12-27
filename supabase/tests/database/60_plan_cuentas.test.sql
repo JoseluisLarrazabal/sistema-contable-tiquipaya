@@ -14,6 +14,8 @@ insert into app.usuario_rol (org_id, user_id, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000c', 'CON'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000d', 'AUX'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'ADM');
+-- Ayudante: con un plan activo, cambiarlo pide el permiso que da el servidor (lo prueba 206).
+select public.otorgar_permiso_plan(user_id) from app.usuario_rol where rol in ('ADM', 'CON');
 
 -- Org B crea un plan y una cuenta; se capturan los ids REALES como dueño (bajo RLS un subselect daría null).
 set local role authenticated;

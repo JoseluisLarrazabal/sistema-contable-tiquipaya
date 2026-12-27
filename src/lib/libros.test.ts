@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { atajosLibro, avisosDescuadre, clavePeriodo, contrarioMayor, igual, ladoSaldo, leerEntrada, lineasFiltro, MENSAJE_PERIODO_GRANDE, mensajeLibro, notaNiveles, numeroAsiento, periodosGestion, reciboConAnio, rutaExcel, rutaLibro, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento, type Diario, type Mayor, type Sumas } from "./libros.ts";
+import { atajosLibro, avisosDescuadre, clavePeriodo, contrarioMayor, igual, ladoSaldo, leerEntrada, lineasFiltro, MENSAJE_PERIODO_GRANDE, mensajeLibro, numeroAsiento, periodosGestion, reciboConAnio, rutaExcel, rutaLibro, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento,
+  CONSOLIDADO, datosHoja, filtraMayor, NIVELES, ramasSumas, resumenMayor, SIN_FONDO, textoComprobacion, tituloHoja, type CuentaSumas, type Diario, type Mayor, type MovimientoMayor, type Sumas } from "./libros.ts";
 
 const HOY = "2026-12-20";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -131,7 +132,7 @@ test("cada libro valida solo los parámetros que usa", () => {
   assert.equal(leerEntrada({ l: "sumas", nivel: "9" }, HOY).errores.length, 1);
   assert.equal(leerEntrada({ l: "sumas", cuenta: "zzz" }, HOY).errores.length, 0);
   const m = leerEntrada({ l: "mayor", agrupar: "1", ocultar: "1", tipo: "ingreso", buscar: "x", pagina: "3", todo: "1", persona: ID, vehiculo: ID }, HOY);
-  assert.deepEqual([m.agrupar, m.ocultar, m.tipo, m.buscar, m.pagina, m.todo, m.persona, m.vehiculo], [false, false, undefined, undefined, 1, false, ID, ID]);
+  assert.deepEqual([m.agrupar, m.ocultar, m.tipo, m.buscar, m.pagina, m.todo, m.persona, m.vehiculo], [false, true, undefined, "x", 1, false, ID, ID]);
 });
 
 test("Diario: tipo, origen, sin fondo, búsqueda, vista y página salen de la dirección y vuelven a ella", () => {
@@ -140,7 +141,7 @@ test("Diario: tipo, origen, sin fondo, búsqueda, vista y página salen de la di
   assert.deepEqual([e.sinFondo, e.fondo, e.tipo, e.origen, e.buscar, e.agrupar, e.ocultar, e.pagina, e.todo, e.persona], [true, undefined, "ingreso", "manual", "cuota", true, true, 3, true, undefined]);
   assert.deepEqual(e.errores, []);
   assert.equal(rutaLibro("diario", e), "/contabilidad?l=diario&fondo=sin&tipo=ingreso&origen=manual&buscar=cuota&agrupar=1&ocultar=1&pagina=3&todo=1");
-  assert.equal(rutaLibro("mayor", { ...e, persona: ID }), `/contabilidad?l=mayor&persona=${ID}`);
+  assert.equal(rutaLibro("mayor", { ...e, persona: ID }), `/contabilidad?l=mayor&fondo=sin&persona=${ID}&buscar=cuota&ocultar=1`);
   assert.equal(leerEntrada({ tipo: "toString", origen: "otro" }, HOY).errores.length, 2);
   for (const p of ["0", "-1", "1.5", "x", "1e9"]) assert.equal(leerEntrada({ pagina: p }, HOY).pagina, 1, p);
   assert.equal(leerEntrada({ buscar: "a".repeat(200) }, HOY).buscar!.length, 80);
@@ -165,28 +166,77 @@ test("recibos anulados antes de contabilizarse: una nota, en singular y plural",
   assert.equal(textoAnuladas(3), "3 recibos se anularon antes de contabilizarse y no tienen asiento.");
 });
 
-test("nota de niveles solo cuando el nivel es menor que 5", () => {
-  assert.match(notaNiveles(4)!, /^Los niveles van con saldo neto: sus saldos Deudor y Acreedor pueden no sumar el total/);
-  assert.equal(notaNiveles(5), null);
-});
-
 test("un corte por tiempo de la base (57014) es un periodo demasiado grande; lo demás sigue igual", () => {
   assert.deepEqual(mensajeLibro({ codigo: "57014", mensaje: "canceling statement due to statement timeout" }), { mensaje: MENSAJE_PERIODO_GRANDE, esperado: true });
   assert.equal(mensajeLibro({ codigo: "P0001", mensaje: "La cuenta no es imputable." }).mensaje, "La cuenta no es imputable.");
 });
 
-test("las líneas bajo el título dicen lo mismo en pantalla, papel y Excel: cuenta, fondo y cómo se juntan las líneas", () => {
+test("las líneas bajo el encabezado dicen el alcance: consolidado sin filtros; con filtros, cuáles y que es parcial", () => {
   const ref = { id: ID, codigo: "F1", nombre: "Fondo uno" };
   const dia = { ...diario(1, 1), fondo: ref, detalle: true, coincidentes: { debe: 0, haber: 0 } };
-  const parcial = "No es el libro completo: solo los asientos que cumplen el filtro, cada uno entero.";
+  const parcial = "Consulta parcial: solo los asientos que cumplen el filtro, cada uno entero.";
   assert.deepEqual(lineasFiltro("diario", dia), ["Fondo: F1 · Fondo uno", parcial]);
-  assert.deepEqual(lineasFiltro("diario", { ...diario(1, 1), detalle: true }), [], "sin filtros no hay nada que aclarar");
+  assert.deepEqual(lineasFiltro("diario", { ...diario(1, 1), detalle: true }), [CONSOLIDADO]);
   assert.deepEqual(lineasFiltro("diario", { ...diario(1, 1), detalle: true }, { tipo: "ingreso", origen: "manual", sinFondo: true, buscar: "cuota" }),
     ["Solo asientos sin fondo", "Tipo: Ingreso", "Solo asientos manuales", "Búsqueda: «cuota»", parcial]);
-  assert.match(lineasFiltro("diario", diario(1, 1))[0], /^Fondos agrupados/);
+  assert.match(lineasFiltro("diario", diario(1, 1))[1], /^Fondos agrupados/);
   const may = { cuenta: { codigo: "41", nombre: "Ingresos", naturaleza: "acreedora", plan: "v0" }, fondo: ref, persona: { id: ID, nombre: "Ana" }, vehiculo: { id: ID, placa: "1234ABC" } } as Mayor;
-  assert.deepEqual(lineasFiltro("mayor", may), ["Persona: Ana. Solo cuentan sus movimientos.", "Vehículo: placa 1234ABC. Solo cuentan sus movimientos.", "Fondo: F1 · Fondo uno. Solo cuentan las líneas de ese fondo."]);
-  assert.deepEqual(lineasFiltro("sumas", { ...sumas(false), fondo: ref }), ["Fondo: F1 · Fondo uno. Solo cuentan las líneas de ese fondo.", "Hasta el nivel 5: un nivel superior suma sus cuentas hijas."]);
+  assert.deepEqual(lineasFiltro("mayor", may), ["Persona: Ana. Solo cuentan sus movimientos.", "Vehículo: placa 1234ABC. Solo cuentan sus movimientos.", "Fondo: F1 · Fondo uno. Solo cuentan las líneas de ese fondo.", "Consulta parcial"]);
+  assert.deepEqual(lineasFiltro("sumas", sumas(false)), [`${CONSOLIDADO} · hasta el nivel Cuenta`]);
+  assert.deepEqual(lineasFiltro("sumas", { ...sumas(false), nivel: 2, fondo: { id: SIN_FONDO, codigo: "", nombre: "Sin fondo" } }),
+    ["Sin fondo. Solo cuentan las líneas que no tienen fondo.", "Consulta parcial · hasta el nivel Grupo"]);
+});
+
+test("encabezado de los libros en el orden del CEO", () => {
+  assert.deepEqual(tituloHoja("diario"), ["LIBRO DIARIO"]);
+  assert.deepEqual(tituloHoja("mayor"), ["LIBRO MAYOR"]);
+  assert.deepEqual(tituloHoja("sumas"), ["BALANCE DE COMPROBACIÓN", "SUMAS Y SALDOS"]);
+  assert.deepEqual(datosHoja("2027-01-04", "2027-01-04"), ["Gestión contable 2027", "Periodo: 04/01/2027 al 04/01/2027", "Expresado en bolivianos (Bs)"]);
+  assert.deepEqual([...NIVELES], ["Clase", "Grupo", "Subgrupo", "Familia", "Cuenta"]);
+});
+
+test("«sin fondo» se escribe fondo=sin en todos los libros y vale también con el id cero", () => {
+  for (const l of ["diario", "mayor", "sumas", "subcuentas"]) {
+    const e = leerEntrada({ l, fondo: "sin" }, HOY);
+    assert.deepEqual([e.sinFondo, e.fondo, e.errores], [true, undefined, []], l);
+    assert.equal(leerEntrada({ l, fondo: SIN_FONDO }, HOY).sinFondo, true, l);
+  }
+  assert.equal(rutaMayor(ID, HOY, HOY, SIN_FONDO), `/contabilidad?l=mayor&desde=${HOY}&hasta=${HOY}&cuenta=${ID}&fondo=sin`);
+  assert.equal(leerEntrada({ l: "sumas", todas: "1" }, HOY).todas, true);
+  assert.equal(leerEntrada({ l: "diario", todas: "1" }, HOY).todas, false);
+  assert.equal(rutaLibro("sumas", { todas: true }), "/contabilidad?l=sumas&todas=1");
+  assert.equal(rutaExcel("sumas", { nivel: 2, todas: true, sinFondo: true }), "/contabilidad/excel?l=sumas&fondo=sin&nivel=2&todas=1");
+});
+
+test("buscar en el Mayor: por glosa, asiento o comprobante, sin tildes ni mayúsculas, sin tocar los saldos", () => {
+  const m = (numero: number, glosa: string, comprobante: string | null, saldo: number) => ({ numero, glosa, comprobante, saldo }) as MovimientoMayor;
+  const movs = [m(1, "Venta de hoja, placa 1234ABC", "HR-2027-000001", 90), m(2, "Cuota sindical de Peña", "IN-2027-000007", 150), { ...m(3, "Garantía", null, 1150), glosa_linea: "Alquiler del salón" }];
+  const nums = (q?: string) => filtraMayor(movs, q).map((x) => x.numero);
+  assert.deepEqual(nums(), [1, 2, 3]);
+  assert.deepEqual(nums("PENA"), [2]);
+  assert.deepEqual(nums("garantia"), [3]);
+  assert.deepEqual(nums("salón"), [3], "también la glosa de la línea");
+  assert.deepEqual(nums("000002"), [2], "por el número de asiento");
+  assert.deepEqual(nums("in-2027-000007"), [2]);
+  assert.deepEqual(nums("nada"), []);
+  const de = [{ ...m(4, "Cuota", null, 0), persona: "Rosa Peña Ficticia", subcuenta: "13-0003-0000" }];
+  assert.equal(filtraMayor(de, "pena").length, 1, "por la persona que la fila muestra");
+  assert.equal(filtraMayor(de, "13-0003").length, 1, "y por la subcuenta");
+  assert.equal(filtraMayor(movs, "cuota")[0].saldo, 150, "el saldo es el de la cuenta, no se recalcula");
+});
+
+test("resumen del Mayor: cada saldo dice si es deudor o acreedor", () => {
+  const d = { cuenta: { naturaleza: "deudora" }, saldo_anterior: 5000, saldo_final: 4900, total: { debe: 1150, haber: 1250 } } as Mayor;
+  assert.deepEqual(resumenMayor(d), [["Saldo anterior deudor", 5000], ["Total Debe del periodo", 1150], ["Total Haber del periodo", 1250], ["Saldo final deudor", 4900]]);
+  assert.deepEqual(resumenMayor({ ...d, saldo_anterior: 0, saldo_final: -100 }).map((x) => x.join(" ")), ["Saldo anterior 0", "Total Debe del periodo 1150", "Total Haber del periodo 1250", "Saldo final acreedor 100"]);
+});
+
+test("Sumas: la comprobación resta en centavos y las ramas siguen el código dentro de su plan", () => {
+  assert.equal(textoComprobacion({ ant_deudor: 0.3, ant_acreedor: 0.3, debe: 10, haber: 9, fin_deudor: 0.1 + 0.2, fin_acreedor: 0.3 }),
+    "Comprobación: diferencia de saldos anteriores Bs 0,00, de movimientos Bs 1,00 y de saldos finales Bs 0,00.");
+  const c = (id: string, plan: string, codigo: string, imputable = false) => ({ id, plan, codigo, imputable }) as CuentaSumas;
+  assert.deepEqual(ramasSumas([c("a", "v0", "1"), c("b", "v0", "11"), c("c", "v0", "1110109", true), c("d", "v0", "12"), c("e", "v1", "11"), c("f", "v0", "2")]),
+    [[], ["a"], ["a", "b"], ["a"], [], []]);
 });
 
 test("el recibo de una lista se busca con el año de su fecha", () => {

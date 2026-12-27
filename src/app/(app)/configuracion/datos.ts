@@ -12,8 +12,8 @@ export type Item = { clave: string; titulo: string; ok: boolean; aviso: boolean;
 export type Gestion = { id: string; anio: number; fecha_inicio: string; fecha_fin: string; estado: string };
 export type Serie = { codigo: string; nombre: string; ultimo: number; usada: boolean; anio: number | null }; // anio: null en CXC y CXP, que no se reinician
 export type Caja = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; cuenta_codigo: string; banco: string | null; numero_cuenta: string | null; uso: "general" | "ahorro" | null };
-export type UsuarioCaja = { id: string; email: string; rol: string | null; nombre: string | null };
-export type Asignacion = { user_id: string; codigo: string; nombre: string; tipo: string; moneda: string };
+export type UsuarioCaja = { id: string; email: string; rol: string | null; nombre: string | null }; // rol: solo ADM y CON
+export type Asignacion = { user_id: string; codigo: string; nombre: string; tipo: string; moneda: string; habitual: boolean };
 export type TasaHoy = { fecha: string; valor: number | null; fuente: string | null; evidencia: string | null; ultima: { fecha: string; valor: number; fuente: string } | null };
 export type Tasa = { fecha: string; valor: number; fuente: string; evidencia: string; registrado_por: string | null; registrado_en: string; usada: boolean };
 export type Fondo = { id: string; codigo: string; nombre: string; vigente_desde: string; vigente_hasta: string | null };
@@ -48,7 +48,7 @@ export async function usuariosDeCaja(): Promise<UsuarioCaja[]> {
   return ok(await (await crearCliente()).rpc("usuarios_de_caja")) as UsuarioCaja[];
 }
 export async function asignaciones(): Promise<Asignacion[]> {
-  return ok(await (await crearCliente()).from("v_caja_usuarios").select("user_id,codigo,nombre,tipo,moneda")) as Asignacion[];
+  return ok(await (await crearCliente()).from("v_caja_usuarios").select("user_id,codigo,nombre,tipo,moneda,habitual")) as Asignacion[];
 }
 export async function tasaDeHoy(): Promise<TasaHoy> {
   return ok(await (await crearCliente()).rpc("tipo_cambio_del_dia")) as unknown as TasaHoy;
@@ -92,10 +92,16 @@ export async function cambioPlan(): Promise<CambioPlan | null> {
   return Array.isArray(c) ? null : c;
 }
 
-// Todas las cuentas de un plan, encendidas o no. shortcut: PostgREST devuelve hasta 1000 filas (el plan V1.1 tiene 262); paginar si pasa de ahí.
+// Todas las cuentas de un plan, encendidas o no.
 export async function cuentasDelPlan(plan: string): Promise<CuentaPlan[]> {
-  return ok(await (await crearCliente()).from("v_cuentas")
-    .select("id,codigo,nombre,nivel,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,activa").eq("plan_id", plan).order("codigo")) as CuentaPlan[];
+  const sb = await crearCliente();
+  const todas: CuentaPlan[] = [];
+  for (;;) { // PostgREST corta en 1000 filas y un plan admite 2000
+    const lote = ok(await sb.from("v_cuentas").select("id,codigo,nombre,nivel,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,activa")
+      .eq("plan_id", plan).order("codigo").range(todas.length, todas.length + 999)) as CuentaPlan[];
+    todas.push(...lote);
+    if (lote.length < 1000) return todas;
+  }
 }
 
 // Cobros sin asiento agrupados por motivo (la vista devuelve como máximo 1000 filas: con más, el total mostrado es el de esas filas).
@@ -106,7 +112,7 @@ export async function cobrosSinAsiento(): Promise<{ total: number; motivos: Pend
   return { total: filas.length, motivos: [...m].map(([motivo, n]) => ({ motivo, n })).sort((a, b) => b.n - a.n) };
 }
 
-export type CuentaImputable = { codigo: string; nombre: string; moneda: string; requiere_auxiliar: boolean; clase: string };
+export type CuentaImputable = { codigo: string; nombre: string; moneda: string; requiere_auxiliar: boolean; clase: string; rubro_eeff: string | null };
 export async function conceptos(): Promise<Concepto[]> {
   return ok(await (await crearCliente()).from("v_conceptos").select("*").order("codigo"));
 }
@@ -136,13 +142,16 @@ export async function distribucion(hoy: string): Promise<{ reglas: LineaRegla[];
   ]);
   return { reglas, cambios, precios };
 }
+// La base no deja usar una cuenta de cajas y bancos para deudas, inventario ni contrapartidas (app.es_disponibilidad): no se ofrece.
+export const noEsDinero = (c: CuentaImputable) => c.rubro_eeff?.trim().toLowerCase() !== "disponibilidades";
+
 // Cuentas donde se puede registrar: imputables y activas del plan que rige hoy.
 export async function cuentasImputables(): Promise<CuentaImputable[]> {
   const sb = await crearCliente();
   const plan = ok(await sb.from("v_planes").select("id").eq("estado", "vigente").limit(1)) as { id: string }[];
   if (!plan[0]) return [];
   const deCaja = new Set((await cajas()).map((k) => k.cuenta_codigo)); // la cuenta de una caja no es de ingreso ni de gasto: la base la rechaza
-  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre,moneda,requiere_auxiliar,clase").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
+  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre,moneda,requiere_auxiliar,clase,rubro_eeff").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
   return todas.filter((c) => !deCaja.has(c.codigo));
 }
 

@@ -6,7 +6,7 @@
 | Historias | EF-01 (SIS-94), EF-02 (SIS-95) y la parte de EF-10 (SIS-133) que avisa de cuentas sin rubro |
 | Rama | `feat/estados-financieros`, migración `20270111200000_estados_financieros.sql`, prueba `138_estados_financieros` |
 | Decide | Dirección técnica, con potestad delegada por el CTO. Las reglas de acceso son del CEO y del lineamiento V1.1 ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
-| Fuera | Emisión y exportación (EF-32), revisión y aprobación (EF-33), columna comparativa, cierre anual (CTB-05) |
+| Fuera | Emisión y exportación (EF-32), revisión y aprobación (EF-33), cierre anual (CTB-05). La columna comparativa se construyó después (EF-34, abajo) |
 
 ## Objetivo
 
@@ -114,3 +114,15 @@ Límite: si en 2027 se anula un saldo de apertura de 2026, corrige el saldo inic
 Límite: si dos personas cambian la misma nota a la vez, queda la última; el texto anterior está en la bitácora.
 
 Límite: si el plan cambia el código de la cuenta de una caja a mitad de año, el flujo no reconoce la cuenta vieja como efectivo y la pantalla dice «No cuadra».
+
+## Cifras del año anterior en los definitivos (EF-34, SIS-222, 25-dic)
+
+El CEO lo pidió el 23-dic: «Los estados financieros definitivos deberán incorporar información comparativa cuando corresponda». Migración `20270206960000_eeff_comparativo.sql`, prueba 198.
+
+- **Dónde:** Balance, Resultados, Flujo y Patrimonio de lo emitido, en pantalla, papel y Excel, con una columna por año. Las notas y los preliminares no cambian.
+- **De dónde salen:** de la versión **emitida** y vigente del año anterior. El pie de la hoja dice cuál es y, si el libro de ese año empieza después del 1 de enero, desde qué fecha.
+- **Para aprobar un año hay que emitir antes el anterior.** Si su última versión está sin emitir, se rechaza con ese motivo, y la pantalla lo avisa antes de firmar. No se recalcula del libro: después del asiento de cierre el resultado de ese año ya es 0. Con el año siguiente en revisión, aprobado o cerrado, el anterior no se puede reabrir.
+- **Sin asientos el año anterior:** una sola columna, como antes. Es el caso de 2026, la primera gestión.
+- **Copia fija:** se guarda al aprobar, junto con las cifras del año. Corregir después el año anterior no la mueve. Lo emitido antes de esta migración se ve igual que siempre.
+- **Rubros:** se juntan por nombre de grupo y de rubro; el que solo existe en un año sale con «—» en el otro.
+- **Títulos de lo emitido**, los del CEO: «Balance General (Estado de Situación Financiera)», «Estado de Resultados», «Estado de Flujos de Efectivo», «Estado de Cambios en el Patrimonio» y «Notas a los Estados Financieros».

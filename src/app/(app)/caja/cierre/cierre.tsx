@@ -7,6 +7,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
+import { FechaTexto } from "@/components/fecha-texto";
 import { imprimirComo } from "@/lib/imprimir";
 import { detallesConteos, type Conteo } from "../arqueo/acciones";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
@@ -241,7 +242,7 @@ function ImprimirArqueos({ arqueos, faltan, dia }: { arqueos: string[]; faltan: 
       if (!r.ok) { setError(r.error); return; }
       flushSync(() => setPara(r.conteos));
       window.addEventListener("afterprint", () => setPara(null), { once: true });
-      imprimirComo("documento");
+      await imprimirComo("documento");
     } catch (x) {
       unstable_rethrow(x);
       setPara(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");

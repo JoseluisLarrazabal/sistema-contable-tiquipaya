@@ -9,7 +9,7 @@ import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
 import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
 import { Fecha, Motivo, SelectLinea } from "../../campos";
-import { ModalidadMovil } from "../modalidad-movil";
+import { CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
 import { autorizacionHojas, fichaVehiculo, hojasPrevias, idValido, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
@@ -85,8 +85,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               <span className="v">{titularId ? <Link href={`/socios/persona/${titularId}`}>{titular}</Link> : (titular ?? "—")}</span></div>
             <div className="kv"><span className="k">Código</span><span className="v num">{v.codigo}</span></div>
             <div className="kv"><span className="k">Modalidad</span><span className="v">{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</span></div>
-            <div className="kv"><span className="k">Nº de herramienta</span><span className="v">{v.es_doble ? "Doble (comparte placa del dueño)" : "Titular (dueño)"}</span></div>
-            {v.nro_movil && <div className="kv"><span className="k">Nº de móvil</span><span className="v num">{v.nro_movil}</span></div>}
+            {v.nro_movil && <div className="kv"><span className="k">Número de móvil</span><span className="v num">{v.nro_movil}</span></div>}
+            {v.es_doble && <div className="kv"><span className="k">Herramienta</span><span className="v">Doble (chofer)</span></div>}
             {v.anio && <div className="kv"><span className="k">Año</span><span className="v num">{v.anio}</span></div>}
           </div>
           {v.nota && <p className="hint">{v.nota}</p>}
@@ -156,7 +156,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 <FormAccion accion={corregirPlaca} boton="Corregir placa">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="co-placa" name="placa" etiqueta="Placa correcta" required maxLength={12} />
-                  <Fecha id="co-pdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. Vacía: no cambia." />
+                  <Fecha id="co-pdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. La fecha se corrige en los dos, placa y titular: cuenta la más antigua. Vacía: no cambia." />
                   <Motivo id="co-pmotivo" obligatorio />
                 </FormAccion>
               </details>
@@ -165,7 +165,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 <FormAccion accion={corregirTitular} boton="Corregir titular">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <ElegirPersona nombre="persona" etiqueta="Titular correcto" />
-                  <Fecha id="co-tdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. Vacía: no cambia." />
+                  <Fecha id="co-tdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. La fecha se corrige en los dos, placa y titular: cuenta la más antigua. Vacía: no cambia." />
                   <Motivo id="co-tmotivo" obligatorio />
                 </FormAccion>
               </details>
@@ -222,16 +222,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="dv-codigo" name="codigo" etiqueta="Código" maxLength={20} defaultValue={v.codigo} />
                   <SelectLinea id="dv-linea" lineas={lineas} valor={v.linea_id} vacio="Sin cambio" />
-                  <ModalidadMovil valorInicial={v.modalidad} nroMovilInicial={v.nro_movil} namePrefix="dv" />
-                  <div className="field">
-                    <label htmlFor="dv-es_doble">Nº de herramienta</label>
-                    <select id="dv-es_doble" name="es_doble" className="input" defaultValue={v.es_doble ? "true" : "false"}>
-                      <option value="false">Titular (dueño del vehículo)</option>
-                      <option value="true">Doble (chofer, comparte placa del dueño)</option>
-                    </select>
-                  </div>
+                  <CamposModalidad pre="dv-" modalidad={v.modalidad} nroMovil={v.nro_movil} doble={v.es_doble} />
                   <Campo id="dv-anio" name="anio" etiqueta="Año (opcional)" inputMode="numeric" maxLength={4} defaultValue={v.anio ?? ""} />
-                  <Campo id="dv-nota" name="nota" etiqueta="Notas (opcional)" maxLength={500} defaultValue={v.nota ?? ""} ayuda="Por ejemplo, el número de móvil. Las ve quien puede ver la ficha." />
+                  <Campo id="dv-nota" name="nota" etiqueta="Notas (opcional)" maxLength={500} defaultValue={v.nota ?? ""} ayuda="Lo que no tenga su propio campo. Las ve quien puede ver la ficha." />
                 </FormAccion>
               </details>
             </>

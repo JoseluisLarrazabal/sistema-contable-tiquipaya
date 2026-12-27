@@ -107,17 +107,14 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
 }
 
 // Impresión de cada puesto, guardada en localStorage: papel de los recibos y desplazamiento de lo que va en hoja (mm). Valores raros -> hoja carta y 0.
-export type Ajuste = { x: number; y: number; papel: "carta" | "rollo" };
-export const AJUSTE_CERO: Ajuste = { x: 0, y: 0, papel: "carta" };
-export const LIMITE_AJUSTE_MM = 30;
+export type Ajuste = { papel: "carta" | "rollo" };
 
+// El papel de cada puesto, como quedó guardado en su navegador (los guardados antes traían además x/y, que ya no se usan).
 export function parsearAjuste(raw: string | null | undefined): Ajuste {
   try {
-    const o = JSON.parse(raw ?? "");
-    const ok = (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= LIMITE_AJUSTE_MM;
-    return ok(o?.x) && ok(o?.y) ? { x: o.x, y: o.y, papel: o.papel === "rollo" ? "rollo" : "carta" } : AJUSTE_CERO;
+    return { papel: JSON.parse(raw ?? "")?.papel === "rollo" ? "rollo" : "carta" };
   } catch {
-    return AJUSTE_CERO;
+    return { papel: "carta" };
   }
 }
 
@@ -126,6 +123,9 @@ export function parsearAjuste(raw: string | null | undefined): Ajuste {
 export type Formato = "hr" | "ah" | "eg" | "ing";
 export const formatoDe = (r: Pick<ReciboImpreso, "serie" | "beneficiario">): Formato =>
   r.serie === "HR" ? "hr" : r.serie === "EG" || r.beneficiario ? "eg" : r.serie === "AH" ? "ah" : "ing";
+
+// Sello de un recibo en hoja. La hoja de ruta reimpresa no lleva COPIA (pedido de la analista); ANULADO, siempre.
+export const selloDe = (r: ReciboImpreso): "ANULADO" | "COPIA" | null => (r.anulado ? "ANULADO" : r.copia && formatoDe(r) !== "hr" ? "COPIA" : null);
 
 // Línea del periodo que cubre el recibo de ingreso (gestión o semana), o null si no tiene.
 export const periodoDe = (r: Pick<ReciboImpreso, "semana" | "gestion">) =>

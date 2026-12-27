@@ -1,5 +1,5 @@
 begin;
-select plan(160);
+select plan(161);
 
 -- ============================================================ fixture
 insert into auth.users (id, email) values
@@ -134,6 +134,11 @@ select throws_like($$select pg_temp.art('PANTER', 30, '16', '41', '51')$$, '%de 
 select throws_like($$select pg_temp.art('PANTER', 30, '103', '41', '51')$$, '%no sirve como cuenta de inventario%', 'ni en una con auxiliar');
 select throws_like($$select pg_temp.art('PANTER', 30, '104', '41', '51')$$, '%no sirve como cuenta de inventario%', 'ni en dólares');
 select throws_like($$select pg_temp.art('PANTER', 30, '11', '41', '51')$$, '%de una caja o de deudas%', 'ni en la de una caja');
+reset role;
+update app.cuenta set rubro_eeff = 'Disponibilidades' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '12';
+select throws_like($$select pg_temp.art('PANTER', 30, '12', '41', '51')$$, '%de una caja o de deudas%', 'ni en una de dinero que todavía no tiene caja');
+update app.cuenta set rubro_eeff = null where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '12';
+set local role authenticated;
 select is(pg_temp.art('PANTER', 30, '12', '41', '51'), 'PANTER', 'CON crea el artículo');
 select is(pg_temp.art('LETRERO', 7, '13', '42', '52', 'F1'), 'LETRERO', 'con fondo');
 select throws_like($$select pg_temp.art('PANTER', 30, '12', '41', '51')$$, '%ya existe%', 'código repetido');

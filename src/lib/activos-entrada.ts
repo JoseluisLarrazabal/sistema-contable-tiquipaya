@@ -20,10 +20,10 @@ export function categoria(f: FormData, k: string): string {
   return codigo(f, k, "Categoría");
 }
 
-// Costo de compra en Bs, hasta dos decimales.
-export function costo(f: FormData, k: string): number {
+// Costo de compra en Bs, hasta dos decimales. «etiqueta» sirve para los otros importes (mejora, deterioro).
+export function costo(f: FormData, k: string, etiqueta = "Costo"): number {
   const cent = parsearMonto(crudo(f, k));
-  if (cent === null || cent <= 0) throw new Invalida("Costo: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 12000 o 12000,50).", k);
+  if (cent === null || cent <= 0) throw new Invalida(`${etiqueta}: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 12000 o 12000,50).`, k);
   return cent / 100;
 }
 
@@ -35,6 +35,16 @@ export function depInicial(f: FormData): { dep_inicial: number | null; dep_inici
   if (hasta && !fechaReal(hasta)) throw new Invalida("Depreciado hasta: escribe una fecha válida.", "dep_inicial_hasta");
   if (cent > 0 && !hasta) throw new Invalida("Depreciado hasta: indica el último mes ya depreciado.", "dep_inicial_hasta");
   return { dep_inicial: cent > 0 ? cent / 100 : null, dep_inicial_hasta: hasta || null };
+}
+
+// Disponibilidad, residual y vida propia son opcionales: vacíos son la fecha de compra, cero y la vida de la categoría.
+export function datosCalculo(f: FormData, compra: string, total: number) {
+  const uso = crudo(f, "en_uso_desde"), r = crudo(f, "valor_residual");
+  // Puede ser futura: un bien comprado que todavía no se usa.
+  if (uso && (!fechaReal(uso) || uso < compra)) throw new Invalida("Disponible desde: no puede ser anterior a la fecha de compra.", "en_uso_desde");
+  const cent = r ? parsearMonto(r) : 0;
+  if (cent === null || cent < 0 || cent > Math.round(total * 100)) throw new Invalida("Valor residual: un importe entre 0 y el costo, con hasta 2 decimales, o vacío.", "valor_residual");
+  return { en_uso_desde: uso || null, valor_residual: cent / 100, vida_util_anios: vidaUtil(f, "vida_util_anios"), motivo: texto(f, "motivo", "Motivo del cambio", 200, false) };
 }
 
 // La fecha de compra es obligatoria y no puede ser futura: un activo que aún no se compró no es un activo.
@@ -80,11 +90,10 @@ export function vidaUtil(f: FormData, k: string): number | null {
   return n;
 }
 
-// Una categoría que se deprecia exige la vida útil, y una que no se deprecia va sin ella. Se avisa antes de llamar a la base.
+// Una categoría que se deprecia puede quedar sin vida útil (falta completar); una que no se deprecia va sin ella.
 export function depreciaYVida(f: FormData): { deprecia: boolean; vida: number | null } {
   const deprecia = marcado(f, "deprecia");
   const vida = vidaUtil(f, "vida_util_anios");
-  if (deprecia && vida === null) throw new Invalida("Vida útil: una categoría que se deprecia necesita la vida útil en años.", "vida_util_anios");
   if (!deprecia && vida !== null) throw new Invalida("Vida útil: una categoría que no se deprecia va sin vida útil.", "vida_util_anios");
   return { deprecia, vida };
 }

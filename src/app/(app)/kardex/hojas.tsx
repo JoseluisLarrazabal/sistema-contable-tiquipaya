@@ -4,7 +4,7 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type SinRequisito } from "@/lib/kardex";
+import { esMedio, estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type SinRequisito } from "@/lib/kardex";
 import { FormAccion } from "@/components/form-accion";
 import { anularEntrega, anularMarca, entregarCanaston, marcarPagado } from "./acciones";
 import { BotonDialogo, MarcarTodos } from "./canaston";
@@ -178,6 +178,7 @@ const Texto = ({ id, name, etiqueta, requerido }: { id: string; name: string; et
 function Entrega({ v, d, edita }: { v: FilaCanaston; d: Canaston; edita: boolean }) {
   const e = v.entrega;
   const coche = placa(v.placa);
+  const [el, que] = esMedio(v) ? ["el medio Canastón", "Medio Canastón"] : ["el Canastón", "Canastón"];
   if (e) {
     return (
       <>
@@ -188,7 +189,7 @@ function Entrega({ v, d, edita }: { v: FilaCanaston; d: Canaston; edita: boolean
           <div className="rep-ui">
             <BotonDialogo key={e.id} etiqueta="Anular" rotulo={`Anular la entrega de ${coche}`} titulo="Anular la entrega" confirmar="Anular entrega" accion={anularEntrega}>
               <input type="hidden" name="id" value={e.id} /><input type="hidden" name="placa" value={coche} />
-              <p className="hint frm-todo">Canastón {d.gestion} del vehículo {coche}, entregado a {e.titular}. La entrega queda guardada como anulada.</p>
+              <p className="hint frm-todo">{que} {d.gestion} del vehículo {coche}, entregado a {e.titular}. La entrega queda guardada como anulada.</p>
               <Texto id={`ane-${e.id}`} name="motivo" etiqueta="Motivo" requerido />
             </BotonDialogo>
           </div>
@@ -199,9 +200,9 @@ function Entrega({ v, d, edita }: { v: FilaCanaston; d: Canaston; edita: boolean
   if (!edita || !d.multas_configuradas || d.corte !== d.hoy || !puedeRecibir(v)) return null;
   return (
     <div className="rep-ui">
-      <BotonDialogo key={v.vehiculo_id} etiqueta="Entregar" rotulo={`Entregar el Canastón de ${coche}`} titulo={`Entregar el Canastón ${d.gestion}`} confirmar="Confirmar entrega" accion={entregarCanaston}>
+      <BotonDialogo key={v.vehiculo_id} etiqueta="Entregar" rotulo={`Entregar ${el} de ${coche}`} titulo={`Entregar ${el} ${d.gestion}`} confirmar="Confirmar entrega" accion={entregarCanaston}>
         <input type="hidden" name="vehiculo" value={v.vehiculo_id} /><input type="hidden" name="gestion" value={d.gestion} /><input type="hidden" name="placa" value={coche} />
-        <p className="frm-todo">Recibe <b>{v.titular}</b>, vehículo <b>{coche}</b>.</p>
+        <p className="frm-todo">Recibe <b>{v.titular}</b>, vehículo <b>{coche}</b>.{v.medio && <> Entró a mitad de gestión: le toca <b>Medio Canastón</b>.</>}</p>
         <Texto id={`ent-${v.vehiculo_id}`} name="observacion" etiqueta="Observación (opcional)" />
       </BotonDialogo>
     </div>

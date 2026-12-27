@@ -8,6 +8,7 @@
 #  (e) cobro en curso contra precierre: el precierre espera y lo incluye en el saldo congelado
 #  (f) precierre en curso contra cobro: el cobro espera y se rechaza
 #  (g) cierre en curso contra traspaso a mano del día: espera y se rechaza
+#  (h) alta de una cuenta de gasto con su uso, detenida a la mitad, contra precierre: el precierre espera y pasan los dos, sin deadlock
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ffffffff-0000-0000-0000-0000000000e1
@@ -41,6 +42,7 @@ limpiar() {
     alter table app.vehiculo_placa enable always trigger historia; alter table app.titularidad enable always trigger historia;
     alter table app.persona enable always trigger no_borrar; alter table app.vehiculo enable always trigger no_borrar;
     delete from app.regla_linea where org_id = '$ORG'; delete from app.regla_contable where org_id = '$ORG';
+    alter table app.permiso_plan disable trigger no_borrar; delete from app.permiso_plan where org_id='$ORG'; alter table app.permiso_plan enable always trigger no_borrar;
     delete from app.cierre_config where org_id = '$ORG'; delete from app.gestion_hojas where org_id = '$ORG'; delete from app.tarifa where org_id = '$ORG'; delete from app.concepto where org_id = '$ORG';
     update app.caja set destino_id = null where org_id = '$ORG'; delete from app.caja where org_id = '$ORG';
     update app.plan_cuentas set vigente_desde = null, activado_por = null where org_id = '$ORG';
@@ -90,7 +92,8 @@ q -c "insert into auth.users (id, email) values ('$ADM','cie-adm@test.local'), (
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar)
         select '$ORG', '$P0', c.codigo, c.nombre, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, c.imp, false from (values
           ('1','Activo','deudora','activo',false), ('11','Caja ingresos','deudora','activo',true), ('15','Banco','deudora','activo',true),
-          ('4','Ingresos','acreedora','ingreso',false), ('41','Ingreso','acreedora','ingreso',true)) c (codigo, nombre, nat, clase, imp);
+          ('4','Ingresos','acreedora','ingreso',false), ('41','Ingreso','acreedora','ingreso',true),
+          ('6','Gastos','deudora','gasto',false), ('61','Gastos','deudora','gasto',false), ('611','Gastos','deudora','gasto',false), ('61101','Gastos','deudora','gasto',false)) c (codigo, nombre, nat, clase, imp);
       insert into app.persona (id, org_id, codigo, nombre, tipo) values ('$T1','$ORG','T1','Titular ficticio','natural');
       insert into app.vehiculo (id, org_id, codigo, modalidad) select ('ffffffff-0000-0000-0000-' || lpad((200 + n)::text, 12, '0'))::uuid, '$ORG', 'V' || n, 'hoja_ruta' from generate_series(1, 4) n;
       insert into app.vehiculo_placa (org_id, vehiculo_id, placa, vigente_desde)
@@ -100,7 +103,7 @@ q -c "insert into auth.users (id, email) values ('$ADM','cie-adm@test.local'), (
       insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
         select '$ORG', v.id, g, 0, true, 'fixture de prueba' from app.vehiculo v cross join generate_series(2020, 2200) g where v.org_id = '$ORG';
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(2020, extract(year from app.hoy('$ORG'))::int + 1) y;
-      select public.configurar_serie('HR','Hojas',0), public.configurar_serie('CB','Traspasos',0);
+      select public.configurar_serie('HR','Hojas',0), public.configurar_serie('CB','Traspasos',0), public.configurar_serie('EG','Egresos',0);
       select public.guardar_caja('ING','Caja ingresos','ingresos','BOB','11');
       select public.guardar_cuenta_bancaria('BN1','Banco ficticio','Banco','1-2','BOB','15');
       select public.fijar_destino_cierre('ING','BN1');
@@ -130,6 +133,22 @@ pases() { q -c "select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('
 listo() { ingreso "$1" 100 "$2"; q -c "begin; $(jwt $CON) $(precierre "pre-$1" "$2"); commit;" >/dev/null; arquear "cnt-$1"; echo "$(prid)|$(pases)"; }
 cerrar() { echo "select public.cerrar_dia('$1', '$2', '$3')::text"; }
 n_pases() { q -c "select count(*) from app.operacion where org_id='$ORG' and origen = 'cierre_pase' and fecha = app.fecha_pase('$ORG', date '$1')"; }
+
+# ---------------------------------------------------------------- (h) alta de un gasto con su uso contra precierre
+# La compuerta detiene el alta al crear el concepto, con el candado del plan tomado; después su regla pide el del cierre.
+D=$(dia 7); ingreso h 100 "$D"
+q -c "select public.otorgar_permiso_plan('$ADM')" >/dev/null
+sesion h0 "begin; lock table app.concepto in exclusive mode; select pg_sleep(4) /* compuerta-alta */; commit;"
+esperar_sleep "compuerta-alta"
+sesion h1 "$(tx $ADM "select public.agregar_cuenta_con_uso('$P0', '6110101', 'Gasto de prueba', 'deudora', 'gasto', false, 'BOB', null, '{\"tipo\":\"gasto\",\"fondo\":null}')::text")"
+espera "agregar_cuenta_con_uso" "(h) el alta queda detenida a la mitad"
+sesion h2 "$(tx $CON "$(precierre pre-h "$D")")"
+espera "pre-h" "(h) el precierre espera al alta"
+wait
+comprobar "(h) pasan los dos" "ok ok" "$(par h1 h2)"
+[ "$(par h1 h2)" = "ok ok" ] || cat "$OUT"/h[12].err
+comprobar "(h) la cuenta quedó con su concepto" 1 "$(q -c "select count(*) from app.concepto where org_id='$ORG' and codigo = 'PC-6110101'")"
+q -c "begin; $(jwt $ADM) select public.reabrir_dia('re-h', '$(prid)', 'prueba de concurrencia'); commit;" >/dev/null
 
 # ---------------------------------------------------------------- (a) dos cierres a la vez
 D=$(dia 6); IFS='|' read -r PRE PAS <<<"$(listo a "$D")"

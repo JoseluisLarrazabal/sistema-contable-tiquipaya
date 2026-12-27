@@ -1,6 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import { Emblema } from "@/components/recibos-impresos";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoMoneda, textoDiferencia, ETIQUETA_ESTADO } from "@/lib/arqueo";
 import type { Conteo } from "@/app/(app)/caja/arqueo/acciones";
@@ -25,7 +26,7 @@ function Hoja({ c }: { c: Conteo }) {
   return (
     <article className="arq-doc">
       <header className="arq-cab">
-        <div style={{ display: "flex", alignItems: "center", gap: "12pt" }}><img src="/logo-sindicato.png" alt="Logo del Sindicato" decoding="sync" loading="eager" style={{ width: "60pt", height: "auto" }} /><div><h1>Arqueo de caja</h1><p>{c.org_nombre}</p></div></div>
+        <div className="doc-marca"><Emblema /><div><h1>Arqueo de caja</h1><p>{c.org_nombre}</p></div></div>
         <div className="arq-meta"><b>{c.caja_nombre}</b> ({c.caja_codigo}) · {c.moneda === "USD" ? "dólares" : "bolivianos"}<br />{fecha(c.fecha)} {c.hora} · contó {c.usuario ?? "—"}{c.dia && <><br />Cierre del día {fecha(c.dia)}</>}</div>
       </header>
       <div className="arq-cuerpo">
@@ -37,15 +38,6 @@ function Hoja({ c }: { c: Conteo }) {
           </tbody>
           <tfoot><tr><th colSpan={2}>Total contado</th><td>{montoMoneda(aCentavos(Number(c.contado)), c.moneda)}</td></tr></tfoot>
         </table>
-        {Array.isArray(c.cortes_usd) && c.cortes_usd.length > 0 && (
-          <table className="arq-cortes">
-            <thead><tr><th>Corte USD</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
-            <tbody>
-              {c.cortes_usd.map((x) => <tr key={x.corte}><td>{`USD ${m(x.corte)}`}</td><td>{x.cantidad}</td><td>{`USD ${m(x.corte * x.cantidad)}`}</td></tr>)}
-            </tbody>
-            <tfoot><tr><th colSpan={2}>Total contado USD</th><td>{`USD ${m(c.contado_usd)}`}</td></tr></tfoot>
-          </table>
-        )}
         <div>
           <dl className="arq-res">
             <dt>Saldo del arqueo anterior</dt><dd>{m(c.saldo_inicial)}</dd>
@@ -58,7 +50,7 @@ function Hoja({ c }: { c: Conteo }) {
             <thead><tr><th>Usuario</th><th>Entró</th><th>Salió</th></tr></thead>
             <tbody>
               {c.usuarios.length === 0 && <tr><td colSpan={3}>Sin movimientos.</td></tr>}
-              {c.usuarios.map((u) => <tr key={u.usuario}><td>{u.usuario}</td><td>{m(u.entradas)}</td><td>{m(u.salidas)}</td></tr>)}
+              {c.usuarios.map((u, i) => <tr key={i}><td>{u.usuario}</td><td>{m(u.entradas)}</td><td>{m(u.salidas)}</td></tr>)}
             </tbody>
           </table>
         </div>
@@ -71,6 +63,12 @@ function Hoja({ c }: { c: Conteo }) {
             <tbody>{c.anulaciones.map((a) => <tr key={a.anulacion}><td>{a.recibo}</td><td>{m(a.importe)}</td><td>{a.motivo} ({a.anulacion}, {a.usuario ?? "—"}, {fecha(a.fecha)} {a.hora})</td></tr>)}</tbody>
           </table>
         </div>
+      )}
+      {Number(c.contado_usd) > 0 && (
+        <p className="arq-just">
+          <b>Dólares contados: {montoMoneda(aCentavos(Number(c.contado_usd)), "USD")}</b> ({c.cortes_usd.map((x) => `${x.cantidad} de ${x.corte}`).join(", ")}).{" "}
+          Solo informativos: no entran en el saldo en bolivianos ni en la diferencia.
+        </p>
       )}
       {c.motivo && <p className="arq-just">Motivo del nuevo conteo: {c.motivo}</p>}
       {c.ajuste && <p className="arq-just">{c.ajuste.recibo ? `${c.ajuste.anulado ? "Ajuste anulado" : "Regularizado con"} ${c.ajuste.recibo}: ${c.ajuste.motivo}. Respaldo: ${c.ajuste.respaldo}. ${c.ajuste.preparado_por === c.ajuste.autorizado_por ? `Registró ${c.ajuste.autorizado_por ?? "—"}` : `Preparó ${c.ajuste.preparado_por ?? "—"}, registró ${c.ajuste.autorizado_por ?? "—"}`}.` : `Ajuste preparado, sin registrar: ${c.ajuste.motivo}.`}</p>}

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ESCRIBE } from "@/lib/menu";
@@ -9,10 +8,12 @@ import { formatearFecha } from "@/lib/buscar";
 import { dinero } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
+import { FechaTexto } from "@/components/fecha-texto";
 import { leerBancos, leerExtracto, type Extracto, type Movimiento } from "./datos";
 import { AnularFila } from "./anular";
+import { PasosBanco } from "../conciliacion-banco/pasos";
 
-export const metadata = { title: "Extracto bancario" };
+export const metadata = { title: "Conciliación bancaria: extracto" };
 
 const RUTA = "/contabilidad/extracto";
 const esFecha = (s: unknown) => typeof s === "string" && fechaReal(s);
@@ -43,7 +44,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
     return (
       <section className="view soc con" aria-labelledby="titulo">
         <p className="migas"><Link href="/contabilidad">← Contabilidad</Link></p>
-        <h1 id="titulo" className="h1-soc">Extracto bancario</h1>
+        <h1 id="titulo" className="h1-soc">Conciliación bancaria</h1>
+        <PasosBanco paso={1} />
         <p className="err" role="alert"><Icono nombre="circle-alert" />{bancos.error}</p>
       </section>
     );
@@ -66,13 +68,11 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
     <section className="view soc con" aria-labelledby="titulo">
       <p className="migas"><Link href="/contabilidad">← Contabilidad</Link></p>
       <div className="sec-head">
-        <h1 id="titulo" className="h1-soc">Extracto bancario</h1>
-        <div className="rep-acciones">
-          <Link className="btn" href={`/contabilidad/conciliacion-banco?caja=${elegida}`}>Conciliar</Link>
-          <Link className="btn btn-primary" href={`${RUTA}/cargar?caja=${elegida}`}>Cargar movimientos</Link>
-        </div>
+        <h1 id="titulo" className="h1-soc">Conciliación bancaria</h1>
+        <Link className="btn btn-primary" href={`${RUTA}/cargar?caja=${elegida}`}>Cargar movimientos</Link>
       </div>
-      <p className="hint">Lo que dice el banco, guardado tal cual para compararlo con los libros en la conciliación bancaria. No mueve dinero ni hace asientos.</p>
+      <PasosBanco paso={1} caja={elegida} />
+      <p className="hint">Lo que dice el banco, guardado tal cual para compararlo con los libros en el paso 2. No mueve dinero ni hace asientos.</p>
       <AvisoPagina />
 
       {bancos.length === 0 && <p className="rep-vacio">Todavía no hay cuentas de banco. Pídele a Administración que la cree en <Link href="/caja">Cajas</Link>.</p>}
@@ -86,8 +86,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
                 {bancos.map((b) => <option key={b.id} value={b.id}>{b.codigo} · {b.nombre}{b.banco ? ` (${b.banco}${b.numero_cuenta ? ` ${b.numero_cuenta}` : ""})` : ""}</option>)}
               </select>
             </div>
-            <div className="field"><label htmlFor="ext-desde">Desde</label><FechaTexto id="ext-desde" name="desde"   className="input" defaultValue={desde} max={hoy} required/></div>
-            <div className="field"><label htmlFor="ext-hasta">Hasta</label><FechaTexto id="ext-hasta" name="hasta"   className="input" defaultValue={hasta} max={hoy} required/></div>
+            <div className="field"><label htmlFor="ext-desde">Desde</label><FechaTexto id="ext-desde" name="desde" className="input" defaultValue={desde} max={hoy} required /></div>
+            <div className="field"><label htmlFor="ext-hasta">Hasta</label><FechaTexto id="ext-hasta" name="hasta" className="input" defaultValue={hasta} max={hoy} required /></div>
             <button type="submit" className="btn btn-primary">Ver</button>
             <div className="rep-atajos">
               <Link className="btn" href={`${RUTA}?caja=${elegida}&desde=${inicioMes(hoy)}&hasta=${hoy}`}>Este mes</Link>

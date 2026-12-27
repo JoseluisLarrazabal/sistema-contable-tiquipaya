@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
-import { ESTADOS_NOTA } from "@/lib/eeff";
+import { ESTADOS_NOTA, notaAnterior, TITULOS } from "@/lib/eeff";
 import { exigirRol } from "@/lib/sesion";
 import { UUID } from "@/lib/socios-entrada";
 import { HojaFlujo, HojaPatrimonio } from "../../../estados/complementarios";
@@ -24,10 +24,10 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/gestion/e
   if (!UUID.test(id)) notFound();
   const e = await leerEmitido(id);
   if (!e) notFound();
-  const d = e.estados;
+  const d = e.estados, a = e.anterior;
   const emision = new Date(e.emitida_en).toLocaleDateString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric" });
   const al = `Al ${formatearFecha(d.corte)}`, del = `Del ${formatearFecha(d.desde)} al ${formatearFecha(d.corte)}`;
-  const hoja = (titulo: string, periodo: string, hijos: React.ReactNode) => (
+  const hoja = (titulo: string, periodo: string, hijos: React.ReactNode, comparada = true) => (
     <article className="rep-hoja rep-v" aria-label={titulo}>
       <header className="rep-cab">
         <div>
@@ -39,7 +39,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/gestion/e
       </header>
       {hijos}
       <div className="arq-firmas ef-firma"><div><span>{e.firmante}</span><small>Matrícula {e.matricula}</small></div></div>
-      <footer className="rep-pie">Emitido el {emision}{e.reemplazada_por ? ` · REEMPLAZADO por la versión ${e.reemplazada_por}` : ""}</footer>
+      <footer className="rep-pie">{comparada && a && <>{notaAnterior(a)}<br /></>}Emitido el {emision}{e.reemplazada_por ? ` · REEMPLAZADO por la versión ${e.reemplazada_por}` : ""}</footer>
     </article>
   );
   return (
@@ -52,17 +52,17 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/gestion/e
         </div>
         {e.reemplazada_por && <p className="lib-aviso lib-nota"><Icono nombre="triangle-alert" /><span>La versión {e.reemplazada_por} reemplaza a esta.</span></p>}
       </div>
-      {hoja("Balance General", al, <HojaBalance d={d} emitido />)}
-      {hoja("Estado de Resultados", del, <HojaResultados d={d} emitido />)}
-      {hoja("Flujo de Efectivo", del, <HojaFlujo f={e.flujo} />)}
-      {hoja("Cambios en el Patrimonio", del, <HojaPatrimonio p={e.patrimonio} balance={d.patrimonio.total} />)}
-      {e.notas.length > 0 && hoja("Notas a los Estados Financieros", al, e.notas.map((n) => (
+      {hoja(TITULOS.balance, al, <HojaBalance d={d} anterior={a?.estados} emitido />)}
+      {hoja(TITULOS.resultados, del, <HojaResultados d={d} anterior={a?.estados} emitido />)}
+      {hoja(TITULOS.flujo, del, <HojaFlujo f={e.flujo} anterior={a?.flujo} />)}
+      {hoja(TITULOS.patrimonio, del, <HojaPatrimonio p={e.patrimonio} balance={d.patrimonio.total} anterior={a?.patrimonio} />)}
+      {e.notas.length > 0 && hoja(TITULOS.notas, al, e.notas.map((n) => (
         <section key={n.id} className="ef-una-nota" aria-labelledby={`nota-${n.id}`}>
           <h3 id={`nota-${n.id}`}>Nota {n.numero}. {n.titulo}</h3>
           <p className="hint">{ESTADOS_NOTA[n.estado]}</p>
           <p className="ef-texto">{n.texto}</p>
         </section>
-      )))}
+      )), false)}
     </section>
   );
 }

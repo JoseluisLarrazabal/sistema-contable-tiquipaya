@@ -37,4 +37,5 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:jpg|jpeg|png|svg|webp|ico)$).*)"] };
+// Los dos emblemas se ven sin sesión (pantalla de entrada): se nombran uno por uno para no abrir ninguna ruta de datos.
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|emblema-tiquipaya\\.webp$|emblema-rueda\\.webp$).*)"] };

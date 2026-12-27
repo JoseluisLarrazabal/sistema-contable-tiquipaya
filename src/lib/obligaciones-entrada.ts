@@ -206,12 +206,13 @@ export const cajaSirve = (tipo: Tipo, deuda: Moneda, caja: Moneda) => caja === d
 
 export type EntradaPago = { obligacion: string; caja: string; importe: string; tc_real: string; a_nombre_de: string; glosa: string; confirmada: string;
   ret_importe: string; ret_cuenta: string; ret_fondo: string; ret_motivo: string; // lo que se retiene al devolver (garantías)
-  nueva_fecha: string }; // para el saldo de una deuda de una sola fecha
-export const PAGO_VACIO: EntradaPago = { obligacion: "", caja: "", importe: "", tc_real: "", a_nombre_de: "", glosa: "", confirmada: "", ret_importe: "", ret_cuenta: "", ret_fondo: "", ret_motivo: "", nueva_fecha: "" };
+  nueva_fecha: string; // para el saldo de una deuda de una sola fecha
+  respaldo: string }; // número del cheque o de la transferencia, si se paga desde el banco
+export const PAGO_VACIO: EntradaPago = { obligacion: "", caja: "", importe: "", tc_real: "", a_nombre_de: "", glosa: "", confirmada: "", ret_importe: "", ret_cuenta: "", ret_fondo: "", ret_motivo: "", nueva_fecha: "", respaldo: "" };
 // Lo confirmado es esto y no otra cosa: cambiar la caja, el importe o la tasa vuelve a preguntar.
 export const firmaPago = (e: EntradaPago) => `${e.caja}|${e.importe}|${e.tc_real}`;
 // Lo que la pantalla sabe y sirve para avisar antes; el servidor no lo recibe (lo comprueba la base).
-export type ContextoPago = { tipo: Tipo; moneda: Moneda; saldo: number; monedaCaja: Moneda | null; hoy: string };
+export type ContextoPago = { tipo: Tipo; moneda: Moneda; saldo: number; monedaCaja: Moneda | null; hoy: string; banco?: boolean };
 export type PagoValido = { ok: true; datos: Record<string, unknown>; importe: number; aplicado: number | null } | Invalido;
 
 export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
@@ -249,9 +250,12 @@ export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
   if (!nombre.ok) return nombre;
   const glosa = texto(e.glosa, "glosa", "Glosa", 500);
   if (!glosa.ok) return glosa;
+  const respaldo = texto(e.respaldo, "respaldo", "Cheque o transferencia", 200);
+  if (!respaldo.ok) return respaldo;
+  if (ctx?.banco && !/[0-9]/.test(respaldo.v)) return mal("respaldo", "Escribe el número del cheque o de la transferencia.");
   return {
     ok: true, importe: imp.c, aplicado,
-    datos: { obligacion_id: e.obligacion, caja, importe: aBs(imp.c), ...(tasa !== null ? { tc_real: tasa / 1_000_000 } : {}), ...(nombre.v ? { a_nombre_de: nombre.v } : {}), ...(glosa.v ? { glosa: glosa.v } : {}), ...(retencion ? { retencion } : {}), ...(nueva ? { nueva_fecha: nueva } : {}) },
+    datos: { obligacion_id: e.obligacion, caja, importe: aBs(imp.c), ...(tasa !== null ? { tc_real: tasa / 1_000_000 } : {}), ...(nombre.v ? { a_nombre_de: nombre.v } : {}), ...(glosa.v ? { glosa: glosa.v } : {}), ...(retencion ? { retencion } : {}), ...(nueva ? { nueva_fecha: nueva } : {}), ...(respaldo.v ? { respaldo: respaldo.v } : {}) },
   };
 }
 

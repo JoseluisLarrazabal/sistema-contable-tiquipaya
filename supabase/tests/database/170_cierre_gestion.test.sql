@@ -10,6 +10,8 @@ insert into auth.users (id, email) select id, lower(rol) || '@test.local' from q
 insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
 insert into app.usuario_rol (org_id, user_id, rol)
 select case when rol = 'OTRA' then 'bbbbbbbb-0000-0000-0000-000000000001' else 'aaaaaaaa-0000-0000-0000-000000000001' end::uuid, id, (case when rol = 'OTRA' then 'ADM' else rol end)::app.rol from quien;
+-- Ayudante: con un plan activo, cambiarlo pide el permiso que da el servidor (lo prueba 206).
+select public.otorgar_permiso_plan(user_id) from app.usuario_rol where rol in ('ADM', 'CON');
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', (select id from quien where rol = p)), true) $$;
 create function pg_temp.org() returns uuid language sql as $$ select 'aaaaaaaa-0000-0000-0000-000000000001'::uuid $$;

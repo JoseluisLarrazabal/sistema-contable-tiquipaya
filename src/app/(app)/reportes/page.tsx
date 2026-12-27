@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LECTURA } from "@/lib/menu";
@@ -10,6 +9,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { atajos, CLAVES, esClave, REPORTES, validarPeriodo, type ClaveReporte } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
+import { FechaTexto } from "@/components/fecha-texto";
 import { cajasDelReporte, leerReporte } from "./datos";
 import { HojaCaja, HojaIngresosDocumento, HojaResumenIngresos } from "./hojas";
 
@@ -68,9 +68,9 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
         <form method="get" className="fecha-form rep-form">
           <input type="hidden" name="r" value={clave} />
           <label htmlFor="desde">Desde</label>
-          <FechaTexto id="desde" name="desde"   className="input" defaultValue={desde} max={hoy} required/>
+          <FechaTexto id="desde" name="desde" className="input" defaultValue={desde} max={hoy} required />
           <label htmlFor="hasta">Hasta</label>
-          <FechaTexto id="hasta" name="hasta"   className="input" defaultValue={hasta} max={hoy} required/>
+          <FechaTexto id="hasta" name="hasta" className="input" defaultValue={hasta} max={hoy} required />
           {cajas.length > 1 && (
             <>
               <label htmlFor="caja">Caja</label>

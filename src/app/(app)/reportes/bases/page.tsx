@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hoyIso } from "@/lib/fechas";
@@ -11,6 +10,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { leerInforme } from "./datos";
 import { HojaDetalle, HojaResumen } from "./hojas";
 
@@ -60,9 +60,9 @@ async function Informe({ searchParams }: { searchParams: PageProps<"/reportes/ba
         <form method="get" className="fecha-form rep-form" key={`${desde}|${hasta}`}>
           <input type="hidden" name="v" value={version} />
           <label htmlFor="desde">Desde</label>
-          <FechaTexto id="desde" name="desde"   autoComplete="off" className="input" defaultValue={desde} max={hoy} required/>
+          <FechaTexto id="desde" name="desde" className="input" defaultValue={desde} max={hoy} required />
           <label htmlFor="hasta">Hasta</label>
-          <FechaTexto id="hasta" name="hasta"   autoComplete="off" className="input" defaultValue={hasta} max={hoy} required/>
+          <FechaTexto id="hasta" name="hasta" className="input" defaultValue={hasta} max={hoy} required />
           <button type="submit" className="btn btn-primary">Ver</button>
           <span className="rep-atajos">{atajosInforme(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={rutaInforme(version, a)}>{a.etiqueta}</Link>)}</span>
         </form>

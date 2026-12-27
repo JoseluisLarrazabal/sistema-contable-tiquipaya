@@ -35,13 +35,13 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   }) : []]);
   exigirLectura(d.error);
   if (!p) throw new Error("activos: la depreciación tiene demasiadas filas");
-  const hechas = (d.data ?? []) as Depreciacion[], previa = p;
+  const hechas = (d.data ?? []) as Depreciacion[], previa = p.filter((x) => x.falta !== "vida"), sinVida = p.filter((x) => x.falta === "vida");
   const total = previa.reduce((s, x) => s + aCentavos(x.importe), 0), falta = [...new Set(previa.filter((x) => x.falta).map((x) => x.categoria))], sueltos = previa.filter((x) => x.sin_compra).map((x) => x.codigo);
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/contabilidad/activos">← Activos fijos</Link></p>
       <h1 id="titulo" className="h1-soc">Depreciación</h1>
-      <p className="hint">Línea recta: el costo se reparte en partes iguales entre los meses de vida útil. El mes de la compra cuenta entero.</p>
+      <p className="hint">Línea recta: el costo con sus mejoras, menos el valor residual y el deterioro, se reparte en partes iguales entre los meses de vida útil. El mes en que el activo quedó disponible cuenta entero.</p>
       <AvisoPagina />
       {actua && (
         <>
@@ -54,7 +54,12 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             </div>
             <button type="submit" className="btn">Calcular</button>
           </form>
-          {previa.length === 0 ? <p className="rep-vacio">No queda nada por depreciar al {formatearFecha(hasta)}.</p> : (
+          {sinVida.length > 0 && (
+            <p className="lib-aviso">
+              <span>Sin calcular porque falta la vida útil: {sinVida.slice(0, 10).map((x) => `${x.codigo} (${x.categoria})`).join(", ")}{sinVida.length > 10 && ` y ${sinVida.length - 10} más`}. Complétala en <Link href="/configuracion/activos">Categorías de activos</Link>.</span>
+            </p>
+          )}
+          {previa.length === 0 ? <p className="rep-vacio">{sinVida.length > 0 ? "No hay nada que registrar" : "No queda nada por depreciar"} al {formatearFecha(hasta)}.</p> : (
             <>
               <h2 className="sec">Por registrar al {formatearFecha(hasta)}</h2>
               <div className="recent" role="region" aria-label="Depreciación por registrar" tabIndex={0}>
@@ -78,7 +83,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               </div>
               {sueltos.length > 0 && <p className="hint">Sin asiento de compra anotado: {sueltos.slice(0, 10).join(", ")}{sueltos.length > 10 && ` y ${sueltos.length - 10} más`}. Comprueba que estén en los libros. Lo que solo se controla va en una categoría que no se deprecia.</p>}
               {falta.length > 0 ? (
-                <p className="lib-aviso">Faltan las cuentas o el fondo de {falta.join(", ")}. Elígelos en <Link href="/configuracion/activos">Categorías de activos</Link> y vuelve aquí.</p>
+                <p className="lib-aviso"><span>Faltan las cuentas o el fondo de {falta.join(", ")}. Elígelos en <Link href="/configuracion/activos">Categorías de activos</Link> y vuelve aquí.</span></p>
               ) : (
                 <FormAccion key={`${hasta}|${total}`} accion={registrarDepreciacion} boton={`Registrar Bs ${formatearMonto(total)} al ${formatearFecha(hasta)}`} aviso>
                   <input type="hidden" name="hasta" value={hasta} />
@@ -101,7 +106,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
           {actua && !x.anulada_motivo && (
             <FormAccion accion={anularDepreciacion} boton="Anular" aviso secundario>
               <input type="hidden" name="id" value={x.id} />
-              <Campo id={`motivo-${x.id}`} name="motivo" etiqueta="Motivo" required maxLength={200} ayuda="Hace el asiento contrario con la misma fecha. Primero se anula la más reciente." />
+              <Campo id={`motivo-${x.id}`} name="motivo" etiqueta="Motivo" required maxLength={200} ayuda="Hace el asiento contrario con la misma fecha. Primero se anula la más reciente. Al volver a calcular se usan la vida útil y el valor residual actuales." />
             </FormAccion>
           )}
         </details>

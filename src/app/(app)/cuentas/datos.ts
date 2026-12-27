@@ -3,7 +3,7 @@ import type { Tipo } from "@/lib/obligaciones-entrada";
 import { propiaPrimero } from "@/lib/caja-propia";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyContable, type Tasa } from "../ahorros/datos";
-import { cajas, cuentasDeuda, cuentasImputables, fondos, tasaDeHoy, type Caja, type CuentaDeuda, type CuentaImputable, type Fondo } from "../configuracion/datos";
+import { cajas, cuentasDeuda, cuentasImputables, noEsDinero, fondos, tasaDeHoy, type Caja, type CuentaDeuda, type CuentaImputable, type Fondo } from "../configuracion/datos";
 
 export type Moneda = "BOB" | "USD";
 export type Estado = "pendiente" | "parcial" | "vencida" | "pagada" | "anulada";
@@ -24,8 +24,8 @@ export type Ficha = Omit<FilaDeuda, "vehiculo"> & {
   vehiculo_id: string | null; vehiculo: string | null; tasa_pactada: number | null; respaldo: string | null; cuotas: CuotaFicha[]; movimientos: Movimiento[];
 };
 
-// Lo que hace falta para registrar: cajas de ingresos, cuentas marcadas, contrapartidas posibles, fondos vigentes y la tasa de hoy.
-export type Catalogos = { hoy: string; cajas: Caja[]; deuda: CuentaDeuda[]; contrapartidas: CuentaImputable[]; fondos: Fondo[]; tasa: Tasa };
+// Lo que hace falta para registrar: cajas de ingresos, bancos generales (solo para pagar), cuentas marcadas, contrapartidas posibles, fondos vigentes y la tasa de hoy.
+export type Catalogos = { hoy: string; cajas: Caja[]; bancos: Caja[]; deuda: CuentaDeuda[]; contrapartidas: CuentaImputable[]; fondos: Fondo[]; tasa: Tasa };
 export type LecturaFicha = { ficha: Ficha; catalogos: Catalogos };
 
 export async function leerCatalogos(): Promise<Catalogos> {
@@ -34,9 +34,10 @@ export async function leerCatalogos(): Promise<Catalogos> {
   return {
     hoy,
     cajas: await propiaPrimero(await crearCliente(), listaCajas.filter((c) => c.tipo === "ingresos")),
+    bancos: listaCajas.filter((c) => c.tipo === "banco" && c.uso === "general"),
     deuda,
-    // Lo mismo que admite app.obl_contrapartida (la base lo vuelve a comprobar): en Bs, sin persona y que no sea cuenta de deudas ni de caja.
-    contrapartidas: cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && !deuda.some((d) => d.cuenta_codigo === c.codigo)),
+    // Lo mismo que admite app.obl_contrapartida (la base lo vuelve a comprobar): en Bs, sin persona y que no sea cuenta de deudas ni de cajas y bancos.
+    contrapartidas: cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && noEsDinero(c) && !deuda.some((d) => d.cuenta_codigo === c.codigo)),
     fondos: listaFondos.filter((f) => f.vigente_desde <= hoy && (!f.vigente_hasta || f.vigente_hasta >= hoy)),
     tasa,
   };

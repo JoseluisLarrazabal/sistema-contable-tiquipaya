@@ -88,11 +88,11 @@ export async function consultarRequisitos(vehiculo: string, persona: string): Pr
 export type RespuestaLectura = Extract<Lectura, { ok: true }> | { ok: false; motivo: "sesion" | "servicio" };
 
 // Relee la lista, el catálogo y los fondos sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
-export async function leerIngresos(fecha?: string): Promise<RespuestaLectura> {
+export async function leerIngresos(fecha?: string, cobro?: string): Promise<RespuestaLectura> {
   const ctx = await obtenerContexto();
   if (ctx.tipo !== "ok") return { ok: false, motivo: "sesion" };
   const supabase = await crearCliente();
-  const r = await leerTodo(supabase, ctx.rol, esFechaReal(fecha ?? "") ? fecha : undefined);
+  const r = await leerTodo(supabase, ctx.rol, esFechaReal(fecha ?? "") ? fecha : undefined, cobro);
   if (r.ok) return r;
   console.error(`leerIngresos: ${r.codigo ?? ""} ${r.mensaje}`);
   return { ok: false, motivo: esSesion(r.codigo ?? "") ? "sesion" : "servicio" };

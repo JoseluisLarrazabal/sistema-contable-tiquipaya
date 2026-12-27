@@ -1,5 +1,5 @@
 begin;
-select plan(130);
+select plan(131);
 
 -- CFG-01b: conceptos, tarifas y reglas desde la pantalla. Fecha fija (app.hoy = 2027-06-16): no depende del día en que corre.
 
@@ -198,6 +198,9 @@ select matches(pg_temp.err($$select public.guardar_regla_simple('ADMOK', '99', f
 select matches(pg_temp.err($$select public.guardar_regla_simple('ADMOK', '4', false, false, null, '2025-01-01')$$), '^P0001: la cuenta 4 no es imputable', 'cuenta que no es imputable');
 select matches(pg_temp.err($$select public.guardar_regla_simple('ADMOK', '43', false, false, null, '2025-01-01')$$), '^P0001: la cuenta 43 no es imputable o está desactivada', 'cuenta desactivada');
 select matches(pg_temp.err($$select public.guardar_regla_simple('ADMOK', '11', false, false, null, '2025-01-01')$$), '^P0001: la cuenta 11 es la de una caja', 'la cuenta de una caja');
+update app.cuenta set rubro_eeff = 'Disponibilidades' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '41';
+select matches(pg_temp.err($$select public.guardar_regla_simple('ADMOK', '41', false, false, null, '2025-01-01')$$), '^P0001: la cuenta 41 es la de una caja o de un banco', 'ni la de un banco que todavía no se dio de alta');
+update app.cuenta set rubro_eeff = null where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '41';
 select matches(pg_temp.err($$select public.guardar_regla_simple('ADMOK', '41', false, false, null, '2024-01-01')$$), '^P0001: no hay un plan de cuentas activo al 2024-01-01', 'antes de que exista un plan');
 select matches(pg_temp.err($$select public.guardar_regla_simple('ADMOK', '41', false, true, '[{"fondo":"F1","importe":1},{"fondo":"F2","importe":2}]', '2025-01-01')$$), '^P0001: elige una cosa',
   'fondo de la operación y reparto a la vez');

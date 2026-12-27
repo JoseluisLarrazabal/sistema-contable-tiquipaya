@@ -6,7 +6,7 @@ import { imprimirComo } from "@/lib/imprimir";
 // Imprime con el navegador: la hoja del reporte es lo único que se ve en papel (reglas @media print de globals.css).
 export function BotonImprimir() {
   return (
-    <button type="button" className="btn" onClick={() => imprimirComo("reporte")}>
+    <button type="button" className="btn" onClick={() => void imprimirComo("reporte")}>
       <Icono nombre="printer" />Imprimir o guardar PDF
     </button>
   );

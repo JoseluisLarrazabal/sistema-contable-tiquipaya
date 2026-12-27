@@ -25,7 +25,7 @@ Cómo se escriben las columnas de `conceptos.csv`:
 | Columna | Valores |
 |---|---|
 | tipo | `Ingreso`, `Ingreso con fondo propio`, `Ahorro de afiliados`, `Egreso (gasto)`, `Dinero de terceros`, `Garantía`, `Aporte patrimonial`, `Cobro de una cuenta por cobrar`, `Traspaso entre cajas` |
-| quien_cobra | `Solo Contabilidad`, `Contabilidad y Administración`, `También ventanilla` (la auxiliar; solo con precio fijo) |
+| quien_cobra | `Solo Contabilidad`, `Contabilidad y Administración`, `También ventanilla` (la auxiliar; solo con precio fijo, salvo `10016`) |
 | fondo | El código del fondo (`FON-ADM`), `al registrar` (lo elige quien registra), `sin fondo`, o un reparto `FON-ADM=57 + FON-PCA=33` que sume el precio |
 | precio | El importe en Bs, o `libre` (se escribe al cobrar) |
 | uso | Vacío, salvo los conceptos que usan las pantallas de cobro (`hoja`, `ahorro`, `nivelacion`, `frecuencia_…`) |
@@ -70,11 +70,12 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
   ```
 
   Antes de aplicar, cotejar con el extracto cada número que muestra la revisión. Borrar la copia al terminar.
-- **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Con el plan ya activo solo se enciende si alguna fila de la carga la usa; si no, se enciende en Configuración → Plan de cuentas. Nunca apaga una cuenta. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.
+- **Con el plan ya activo, cambiar una cuenta pide permiso.** El programa lo dice al revisar; para aplicar hace falta además `export SUPABASE_SERVICE_ROLE_KEY=…` (se escribe como la clave, sin que quede en el historial): con `CON_CLAVE` ya comprobada abre los cambios por 10 minutos y los cierra al terminar. Sin esa variable no escribe nada.
+- **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Con el plan ya activo solo se enciende si alguna fila de la carga la usa; si no, se enciende en «Plan de cuentas», en el menú. Nunca apaga una cuenta. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.
 
 ## Socios y vehículos (CTO)
 
-`pnpm cargar:socios` carga la «Lista de socios» que imprime el sistema anterior del sindicato: personas, afiliación a su línea, vehículos con placa, año y notas, e inquilinos (como clientes). **La lista tiene datos personales: nunca entra al repositorio, a Linear ni a un documento.** El programa se niega a leerla desde aquí y solo imprime cantidades.
+`pnpm cargar:socios` carga la «Lista de socios» que imprime el sistema anterior del sindicato: personas, afiliación a su línea, vehículos con placa, año y notas, e inquilinos (como clientes). **La lista tiene datos personales: nunca entra al repositorio, a Linear ni a un documento.** El programa se niega a leerla desde aquí y solo imprime cantidades. El número de móvil y «DOBLE HERRAMIENTA» van a sus campos, no a la nota; al repetir, a lo ya cargado se le completan desde la nota si siguen vacíos. Si dos vehículos traen el mismo número, no se pone en ninguno: sale como cantidad.
 
 Usa las mismas variables que el programa de arriba, y además:
 
@@ -92,10 +93,14 @@ pnpm cargar:socios --aplicar        # escribe
 - **Orden:** puede ir antes o después de la configuración. Ensayado el 25-dic en una base vacía, primero los socios y después la configuración, con una lista ficticia: los dos entran completos, repetirlos no agrega nada y ningún vehículo queda bloqueado para 2027.
 - En la computadora del CTO, `bash ~/carga-socios/cargar.sh` hace todo: pide el correo y la clave, revisa y pregunta antes de escribir.
 - **No se puede deshacer:** un socio o un vehículo no se borra. Primero el respaldo (`scripts/respaldar.sh`).
-- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: código con «(0)», nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
-  - sigue activo: borrar el «(0)» o la nota de la baja; ya no está: borrar la fila;
+- **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
+  - dice que vendió o que está de baja y sigue activo: borrar esa nota; ya no está: poner «(0)» delante de la placa, o solo «0» si no tiene;
   - es la misma persona: escribir el nombre y el documento iguales en sus filas; son dos: poner a cada una su documento;
   - dos personas con el mismo nombre y documentos distintos: borrar las filas y registrarlas por pantalla.
+- **Todo código «0» está bloqueado, con placa o sin ella** (contadora, 26-dic). Se guarda como historial: la persona y, si hay placa, su vehículo dado de baja con su línea. No puede comprar hojas ni figura como socio. Si otra fila tiene la misma placa, la nota dice que vendió la herramienta. La lista no trae la fecha: se pone el 1-dic del año anterior a `GESTION_EXENTA`, para que no salga en las listas de quienes deben esa gestión.
+  - A quien entró como socio con código «0» el 25-dic se le cierra la afiliación que le abrió este programa. Si tiene un vehículo activo, otra fila sin «0» en duda, o la afiliación la abrió una persona, no se toca: sale en `socios-ya-en-el-sistema.csv` para darlo de baja por pantalla.
+  - Si uno vuelve: «Reactivar» en la ficha del vehículo y afiliarlo otra vez. Contabilidad decide qué debe de la gestión anterior.
+- **Al repetir, usar siempre la misma `SOCIOS_DESDE` y `GESTION_EXENTA` de la primera carga** (2026-12-23 y 2026). El programa no lo comprueba.
 - **Lo que se corrija por pantalla se corrige también en la lista** antes de repetir.
 - Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
 - Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.
@@ -104,4 +109,4 @@ pnpm cargar:socios --aplicar        # escribe
 
 ## Motivos de reposición
 
-La auxiliar nunca escribe un importe. Cada motivo de reposición es un concepto con precio fijo, y la contadora agrega los que quiera sin programar: Configuración, Conceptos, «Nuevo concepto»; ingreso, serie MV, precio fijo, quién puede cobrarlo «También ventanilla», cuenta `4130106`, fondo Bolsa Común. Aparece solo en «Otros ingresos» de la auxiliar. Los motivos ya conocidos entran como filas nuevas de `conceptos.csv`, con código `10016-1`, `10016-2`, etc.
+La auxiliar cobra «Reposición de material» (`10016`) en «Vender material»: escribe qué se repuso y el importe. Es el único concepto de importe libre que puede cobrar. Un motivo con precio fijo puede ser un concepto propio, y la contadora agrega los que quiera sin programar: Configuración, Conceptos, «Nuevo concepto»; ingreso, serie MV, precio fijo, quién puede cobrarlo «También ventanilla», cuenta `4130106`, fondo Bolsa Común. Aparece solo en «Otros ingresos» de la auxiliar. Los motivos ya conocidos entran como filas nuevas de `conceptos.csv`, con código `10016-1`, `10016-2`, etc.

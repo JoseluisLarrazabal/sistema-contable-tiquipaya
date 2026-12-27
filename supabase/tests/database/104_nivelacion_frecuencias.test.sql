@@ -113,11 +113,11 @@ select pg_temp.adm();
 
 -- ============================================================ estructura
 select ok((select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array[
-  'public.nivelar_hojas(uuid, uuid, int, numeric)', 'public.cobrar_frecuencias(uuid, uuid, date[], numeric)',
+  'public.nivelar_hojas(uuid, uuid, integer, numeric, numeric, text)', 'public.cobrar_frecuencias(uuid, uuid, date[], numeric, numeric, text)',
   'public.guardar_hojas_previas(uuid, int, int, boolean, text)', 'public.cobro_vehiculo(uuid)', 'public.frecuencias_pendientes()']) f), 'las RPC nuevas: solo authenticated');
-select ok(has_function_privilege('authenticated', 'public.cobrar_frecuencia_anual(uuid, uuid, int, numeric)', 'execute')
-  and not has_function_privilege('anon', 'public.cobrar_frecuencia_anual(uuid, uuid, int, numeric)', 'execute'), 'volvió el pago anual (volqueta): solo authenticated');
-select is_empty($$select f from unnest(array['app.cobrar(text, uuid, uuid, date[], int, numeric, numeric, int)', 'app.faltante_hojas(uuid, uuid, int, int)',
+select ok(has_function_privilege('authenticated', 'public.cobrar_frecuencia_anual(uuid, uuid, integer, numeric, numeric, text)', 'execute')
+  and not has_function_privilege('anon', 'public.cobrar_frecuencia_anual(uuid, uuid, integer, numeric, numeric, text)', 'execute'), 'volvió el pago anual (volqueta): solo authenticated');
+select is_empty($$select f from unnest(array['app.cobrar(text, uuid, uuid, date[], integer, numeric, numeric, integer, numeric, text, text)', 'app.faltante_hojas(uuid, uuid, int, int)',
     'app.cobra_modalidad(text)', 'app.cobro_items(uuid, text, date[], int)']) f where has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute')$$,
   'las funciones internas no las ejecuta authenticated ni anon');
 select ok(not has_table_privilege('authenticated', 'app.kardex_cobro', 'insert') and not has_table_privilege('authenticated', 'app.hoja_previa', 'insert')
@@ -172,7 +172,7 @@ select is(pg_temp.f('v4', 2026), 'falta:50:0:0', 'y con mínimo 50 para quien no
 update app.parametro_gestion set minimo_hojas_cero = 52 where org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 delete from app.parametro_gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and gestion_id = (select id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2026);
 select is(pg_temp.f('v4', 2026) || ' ' || pg_temp.f('v1', 2026), 'falta:52:0:0 falta:1:47:0', 'una gestión sin fila de parámetros usa 48 y 52');
-insert into app.parametro_gestion (org_id, gestion_id) select org_id, id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2026;
+insert into app.parametro_gestion (org_id, gestion_id, margen_hojas, minimo_hojas_nuevo) select org_id, id, 12, null from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2026;
 -- El sistema empieza de cero: una gestión que empezó antes de crear la org no pide datos.
 update app.org set created_at = '2026-12-01' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select is(pg_temp.f('v6', 2026), 'al_dia:0:0:0', 'sin previas y la org creada en dic-2026: no debe nada de 2026');

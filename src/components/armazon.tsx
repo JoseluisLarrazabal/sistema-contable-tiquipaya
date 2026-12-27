@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -43,11 +44,11 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
   return (
     <div className="shell">
       <a className="skip" href="#main">Saltar al contenido</a>
-      <header className="topbar">
+      <header className="topbar on-dark">
         <button ref={boton} type="button" className="menu-btn" aria-label={abierto ? "Cerrar menú" : "Abrir menú"} aria-expanded={abierto} aria-controls="lateral" onClick={() => setAbierto(!abierto)}>
           <Icono nombre="menu" />
         </button>
-        <div className="brand"><span className="brand-bar" aria-hidden="true" />SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</div>
+        <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
       </header>
       <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />
       <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`}>

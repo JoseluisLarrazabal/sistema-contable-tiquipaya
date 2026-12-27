@@ -4,6 +4,7 @@ import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
+import { leerCajas } from "@/lib/cajas-cobro";
 import { crearCliente } from "@/lib/supabase/server";
 import { guardarCampana } from "./acciones";
 import { Devoluciones, type Datos } from "./devoluciones";
@@ -20,7 +21,8 @@ export default function Page() {
 
 async function Pantalla() {
   const ctx = await exigirRol("SEC", ...LECTURA);
-  const { data, error } = await (await crearCliente()).rpc("devolucion_ahorros");
+  const supabase = await crearCliente();
+  const [{ data, error }, cajas] = await Promise.all([supabase.rpc("devolucion_ahorros"), leerCajas(supabase)]);
   if (error) console.error(`devolucion_ahorros: ${error.code} ${error.message}`);
   // La pantalla se monta aunque la lectura falle: así no se pierde la clave de una devolución sin respuesta.
   const datos = error ? null : (data as Datos);
@@ -29,7 +31,7 @@ async function Pantalla() {
     <section className="view soc" aria-labelledby="titulo">
       <p><Link href="/ahorros">Ahorros</Link></p>
       <h1 id="titulo" className="h1-soc">Devolución de ahorros</h1>
-      <Devoluciones usuario={ctx.userId} rol={ctx.rol} datos={datos} />
+      <Devoluciones usuario={ctx.userId} rol={ctx.rol} datos={datos} cajas={cajas} />
       {datos && escribe(ctx.rol) && (
         <details className="acc">
           <summary>Fechas de la campaña</summary>

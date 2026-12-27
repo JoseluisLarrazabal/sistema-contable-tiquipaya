@@ -1,107 +1,114 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { clave, coincide } from "@/lib/buscar";
 
-export type OpcionCombo = { value: string; label: string };
+export type Opcion = { value: string; label: string };
 
-export function Combobox({
-  id,
-  etiqueta,
-  opciones,
-  value,
-  onChange,
-  placeholder = "Busca…",
-  disabled = false,
-  ayuda,
-  name,
-  permiteOtro = false,
-}: {
-  id: string;
-  etiqueta: string;
-  opciones: OpcionCombo[];
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  ayuda?: string;
-  name?: string;
-  permiteOtro?: boolean;
-}) {
-  const [texto, setTexto] = useState("");
+// Lista con búsqueda. La primera opción (`vacio`) vuelve a «Todas» o «Elige…»; borrar el texto hace lo mismo.
+export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, name, disabled, ...r }: {
+  opciones: Opcion[];
+  vacio: string;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (v: string) => void;
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange">) {
+  const [propio, setPropio] = useState(defaultValue);
+  const elegida = value ?? propio;
+  const [texto, setTexto] = useState<string | null>(null); // null: no se está buscando, se ve lo elegido
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const etiqueta = opciones.find((o) => o.value === elegida)?.label ?? "";
+  const q = clave(texto?.trim() ?? "");
+  const todas = [{ value: "", label: vacio }, ...opciones];
+  const vistas = q ? opciones.filter((o) => coincide(o.label, q)) : todas;
+  const lista = abierto && !disabled;
+  const idOpcion = (i: number) => `${id}o${i}`;
 
-  const seleccionada = opciones.find((o) => o.value === value);
-  const base = texto.trim()
-    ? opciones.filter((o) => o.label.toLowerCase().includes(texto.trim().toLowerCase()))
-    : opciones;
-  const custom = permiteOtro && texto.trim() && !opciones.some((o) => o.value === texto.trim())
-    ? [{ value: texto.trim(), label: `Usar «${texto.trim()}»` }]
-    : [];
-  const filtradas = [...base, ...custom];
+  useEffect(() => { if (lista) document.getElementById(`${id}o${activo}`)?.scrollIntoView({ block: "nearest" }); }, [lista, activo, id]);
 
-  useEffect(() => {
-    function fuera(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setAbierto(false);
+  const cerrar = () => { setTexto(null); setAbierto(false); };
+  const elegir = (v: string) => {
+    cerrar();
+    if (v === elegida) return;
+    setPropio(v);
+    onChange?.(v);
+  };
+  const abrir = () => {
+    if (lista) return;
+    setActivo(Math.max(0, todas.findIndex((o) => o.value === elegida)));
+    setAbierto(true);
+  };
+
+  // Al salir del campo: borrado vuelve a la opción vacía, un nombre exacto lo elige y lo demás se descarta.
+  const resolver = (v: string) => {
+    const escrito = clave(v.trim());
+    if (!escrito) return elegir("");
+    const exacta = opciones.find((o) => clave(o.label) === escrito);
+    if (exacta) elegir(exacta.value);
+    else cerrar();
+  };
+  // Lo tecleado antes de que React hidratara está en el campo pero no pasó por onChange: es una búsqueda en curso.
+  const entrada = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const campo = entrada.current!;
+    const escrito = campo.value;
+    if (escrito === etiqueta) return;
+    if (document.activeElement === campo) {
+      setTexto(escrito);
+      setAbierto(true);
+    } else {
+      campo.value = etiqueta;
+      resolver(escrito);
     }
-    document.addEventListener("mousedown", fuera);
-    return () => document.removeEventListener("mousedown", fuera);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar
   }, []);
 
-  useEffect(() => { setActivo(0); }, [texto]);
-
-  function elegir(o: OpcionCombo) {
-    onChange(o.value);
-    setTexto("");
-    setAbierto(false);
-    input.current?.blur();
-  }
-
   return (
-    <div className="field" ref={ref} style={{ position: "relative" }}>
-      <label htmlFor={id}>{etiqueta}</label>
-      {name && <input type="hidden" name={name} value={value} />}
+    <div className="combo">
       <input
-        id={id}
+        {...r}
+        ref={entrada}
         className="input"
         type="text"
+        role="combobox"
+        aria-expanded={lista}
+        aria-controls={`${id}l`}
+        aria-autocomplete="list"
+        aria-activedescendant={lista && vistas[activo] ? idOpcion(activo) : undefined}
         autoComplete="off"
+        spellCheck={false}
         disabled={disabled}
-        placeholder={seleccionada ? seleccionada.label : placeholder}
-        value={texto}
-        onFocus={() => setAbierto(true)}
-        onChange={(e) => { setTexto(e.target.value); setAbierto(true); }}
+        placeholder={vacio}
+        data-campo={name}
+        value={texto ?? etiqueta}
+        onClick={abrir}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => { setTexto(e.target.value); setActivo(0); setAbierto(true); }}
+        onBlur={() => (texto === null ? cerrar() : resolver(texto))}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setActivo((a) => Math.min(a + 1, filtradas.length - 1)); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); setActivo((a) => Math.max(a - 1, 0)); }
-          else if (e.key === "Enter") {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
-            if (filtradas[activo]) elegir(filtradas[activo]);
-          } else if (e.key === "Escape") setAbierto(false);
+            if (!lista) return abrir();
+            setActivo((a) => Math.max(0, Math.min(a + (e.key === "ArrowDown" ? 1 : -1), vistas.length - 1)));
+          } else if (e.key === "Enter" && lista) {
+            e.preventDefault();
+            if (vistas[activo]) elegir(vistas[activo].value);
+          } else if (e.key === "Escape" && lista) {
+            e.preventDefault();
+            e.stopPropagation();
+            cerrar();
+          }
         }}
       />
-      {seleccionada && !texto && (
-        <div className="hint" style={{ marginTop: 4 }}>Seleccionado: {seleccionada.label}</div>
-      )}
-      {ayuda && <span className="hint">{ayuda}</span>}
-      {abierto && filtradas.length > 0 && (
-        <ul role="listbox" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, maxHeight: 220, overflow: "auto", margin: 0, padding: 0, listStyle: "none", background: "var(--color-surface, #fff)", border: "1px solid var(--color-rule, #e7e7ea)", borderRadius: 8 }}>
-          {filtradas.map((o, i) => (
-            <li key={o.value} role="option" aria-selected={i === activo}
-              onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(o)}
-              style={{ padding: "8px 10px", cursor: "pointer", background: i === activo ? "var(--color-page, #f8f9fc)" : "transparent" }}>
-              {o.label}
-            </li>
-          ))}
-        </ul>
-      )}
-      {abierto && filtradas.length === 0 && texto.trim() && (
-        <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, padding: 8, background: "var(--color-surface, #fff)", border: "1px solid var(--color-rule, #e7e7ea)", borderRadius: 8 }}>
-          Sin resultados
-        </div>
-      )}
+      {name && <input type="hidden" name={name} value={elegida} disabled={disabled} />}
+      <ul id={`${id}l`} className="cfg-opciones" role="listbox" tabIndex={-1} aria-label="Opciones" hidden={!lista || vistas.length === 0}>
+        {lista && vistas.map((o, i) => (
+          <li key={o.value} id={idOpcion(i)} role="option" aria-selected={i === activo} onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(o.value)}>{o.label}</li>
+        ))}
+      </ul>
+      <p className={lista && vistas.length === 0 ? "hint" : "sr-only"} role="status">{lista && vistas.length === 0 ? "Nada coincide." : ""}</p>
     </div>
   );
 }

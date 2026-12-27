@@ -1,46 +1,37 @@
-export default function PendientesPage() {
-  const pendientes = [
-    { issue: "SIS-136", tarea: "DEC-24 Hojas y frecuencias cobradas antes del 1 de enero: ¿ingreso o anticipo?", vence: "22-dic-2026", estado: "Backlog" },
-    { issue: "SIS-137", tarea: "DEC-25 Reparto de cada hoja de Bs 90 entre los cinco fondos", vence: "22-dic-2026", estado: "Backlog" },
-    { issue: "SIS-141", tarea: "DEC-27 Hojas 2026 por vehículo y forma de cobrar la nivelación", vence: "22-dic-2026", estado: "Backlog" },
-    { issue: "SIS-138", tarea: "DEC-26 Revisión del plan de cuentas V1.1 con la contadora", vence: "23-dic-2026", estado: "Backlog" },
-    { issue: "SIS-23", tarea: "COM-01 Formatos imprimibles de recibos y comprobantes", vence: "Sin fecha", estado: "Backlog con avance" },
-    { issue: "SIS-47", tarea: "CAP-01 Capacitación de ventanilla y arqueo", vence: "Sin fecha", estado: "Backlog con avance" },
-    { issue: "SIS-57", tarea: "IMP-01 UAT incremental por milestone", vence: "Sin fecha", estado: "Backlog con avance" },
-    { issue: "SIS-111", tarea: "IMP-02 Manual, capacitación presencial y acta de aceptación", vence: "Sin fecha", estado: "Backlog con avance" },
-    { issue: "SIS-56", tarea: "QA-03 Reproducir un día completo de operación con datos ficticios", vence: "Sin fecha", estado: "Backlog con avance" },
-    { issue: "SIS-159", tarea: "Pendiente de enviar a la contadora", vence: "—", estado: "Pendiente" },
-    { issue: "SIS-126", tarea: "Pendiente de enviar a la contadora", vence: "—", estado: "Pendiente" },
-    { issue: "SIS-125", tarea: "Pendiente de enviar a la contadora", vence: "—", estado: "Pendiente" },
-    { issue: "SIS-116", tarea: "Pendiente de enviar a la contadora", vence: "—", estado: "Pendiente" },
-  ];
+export const metadata = { title: "Pendientes", robots: { index: false } };
 
+// Página pública (proxy.ts): la lista de la analista, con sus textos. No lee la base ni muestra datos de nadie.
+const PENDIENTES = [
+  ["SIS-136", "DEC-24 Hojas y frecuencias cobradas antes del 1 de enero: ¿ingreso o anticipo?", "22-dic-2026", "Backlog"],
+  ["SIS-137", "DEC-25 Reparto de cada hoja de Bs 90 entre los cinco fondos", "22-dic-2026", "Backlog"],
+  ["SIS-141", "DEC-27 Hojas 2026 por vehículo y forma de cobrar la nivelación", "22-dic-2026", "Backlog"],
+  ["SIS-138", "DEC-26 Revisión del plan de cuentas V1.1 con la contadora", "23-dic-2026", "Backlog"],
+  ["SIS-23", "COM-01 Formatos imprimibles de recibos y comprobantes", "Sin fecha", "Backlog con avance"],
+  ["SIS-47", "CAP-01 Capacitación de ventanilla y arqueo", "Sin fecha", "Backlog con avance"],
+  ["SIS-57", "IMP-01 UAT incremental por milestone", "Sin fecha", "Backlog con avance"],
+  ["SIS-111", "IMP-02 Manual, capacitación presencial y acta de aceptación", "Sin fecha", "Backlog con avance"],
+  ["SIS-56", "QA-03 Reproducir un día completo de operación con datos ficticios", "Sin fecha", "Backlog con avance"],
+  ["SIS-159", "Pendiente de enviar a la contadora", "—", "Pendiente"],
+  ["SIS-126", "Pendiente de enviar a la contadora", "—", "Pendiente"],
+  ["SIS-125", "Pendiente de enviar a la contadora", "—", "Pendiente"],
+  ["SIS-116", "Pendiente de enviar a la contadora", "—", "Pendiente"],
+];
+
+export default function Page() {
   return (
-    <main className="mx-auto max-w-5xl p-6">
-      <h1 className="mb-4 text-2xl font-semibold">Tareas pendientes de la guía de entrega</h1>
-      <p className="mb-6 text-sm text-gray-600">
-        Lista para presentar a la contadora. Datos ficticios. No incluye tareas ya terminadas (SIS-139, SIS-140, SIS-115, SIS-117, SIS-118, SIS-134).
-      </p>
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b text-left">
-            <th className="py-2 pr-4">Issue</th>
-            <th className="py-2 pr-4">Tarea</th>
-            <th className="py-2 pr-4">Vence</th>
-            <th className="py-2 pr-4">Estado</th>
-          </tr>
-        </thead>
-        <tbody>
-          {pendientes.map((p) => (
-            <tr key={p.issue} className="border-b">
-              <td className="py-2 pr-4 font-mono">{p.issue}</td>
-              <td className="py-2 pr-4">{p.tarea}</td>
-              <td className="py-2 pr-4">{p.vence}</td>
-              <td className="py-2 pr-4">{p.estado}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <main className="view rep pendientes" id="main">
+      <h1 className="rep-titulo">Tareas pendientes de la guía de entrega</h1>
+      <p className="rep-periodo">Lista para presentar a la contadora. No incluye tareas ya terminadas (SIS-139, SIS-140, SIS-115, SIS-117, SIS-118, SIS-134).</p>
+      <div className="rep-hoja" tabIndex={0} role="region" aria-label="Tareas pendientes">
+        <table className="rep-tbl">
+          <thead><tr><th scope="col">Issue</th><th scope="col">Tarea</th><th scope="col">Vence</th><th scope="col">Estado</th></tr></thead>
+          <tbody>
+            {PENDIENTES.map(([issue, tarea, vence, estado]) => (
+              <tr key={issue}><td className="mono">{issue}</td><td>{tarea}</td><td>{vence}</td><td>{estado}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </main>
   );
 }

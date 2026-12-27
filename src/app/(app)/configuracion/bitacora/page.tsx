@@ -1,5 +1,4 @@
 import { LECTURA } from "@/lib/menu";
-import { FechaTexto } from "@/components/fecha-texto";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -9,6 +8,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { leerFiltros, nombreRol, rutaBitacora, textoCambio, type Opciones, type Pagina } from "@/lib/bitacora";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 
 export const metadata = { title: "Bitácora" };
 
@@ -60,8 +60,8 @@ async function Bitacora({ searchParams }: { searchParams: PageProps<"/configurac
             {opciones.usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
           </select>
         </div>
-        <div className="field"><label htmlFor="bit-desde">Desde</label><FechaTexto id="bit-desde" name="desde"   autoComplete="off" className="input" defaultValue={f.desde ?? ""} max={hoy}/></div>
-        <div className="field"><label htmlFor="bit-hasta">Hasta</label><FechaTexto id="bit-hasta" name="hasta"   autoComplete="off" className="input" defaultValue={f.hasta ?? ""} max={hoy}/></div>
+        <div className="field"><label htmlFor="bit-desde">Desde</label><FechaTexto id="bit-desde" name="desde" className="input" defaultValue={f.desde ?? ""} max={hoy} /></div>
+        <div className="field"><label htmlFor="bit-hasta">Hasta</label><FechaTexto id="bit-hasta" name="hasta" className="input" defaultValue={f.hasta ?? ""} max={hoy} /></div>
         <button type="submit" className="btn btn-primary">Ver</button>
         <Link className="enlace bit-limpiar" href="/configuracion/bitacora">Quitar filtros</Link>
       </form>

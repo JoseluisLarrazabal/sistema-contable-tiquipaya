@@ -15,6 +15,9 @@ export type Fila = {
   coincidencia: string;
 };
 
+// Con menos de 3 letras solo se busca un número: el de móvil puede ser de una o dos cifras.
+export const buscable = (t: string) => t.length >= 3 || /^[1-9]\d?$/.test(t);
+
 export const MAX_FILAS = 30; // la función devuelve hasta 31: la 31 solo avisa que hay más
 
 // "4821KTR" -> "4821 KTR"
@@ -24,7 +27,7 @@ export const placaDe = (f: Fila) => (f.placa_actual ? formatearPlaca(f.placa_act
 // "2025-06-30" -> "30/06/2025", sin pasar por Date (evita desfases de zona horaria)
 export const formatearFecha = (iso: string) => iso.split("-").reverse().join("/");
 
-const clave = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+export const clave = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 // Todas las palabras del filtro están en el texto, sin importar tildes, mayúsculas ni orden.
 export const coincide = (texto: string, filtro: string) => clave(filtro).split(" ").every((p) => clave(texto).includes(p));

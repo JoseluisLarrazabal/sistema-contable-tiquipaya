@@ -1,34 +1,12 @@
 // Qué se imprime lo decide quien llama, no lo que haya en el DOM: con cacheComponents Next conserva las páginas ya visitadas ocultas
 // (Activity), así que un .rep-hoja o un .print-root de otra pantalla puede seguir ahí. globals.css solo mira este atributo.
-export function imprimirComo(modo: "documento" | "reporte") {
+// Devuelve la promesa: quien imprime la espera antes de habilitar su botón (un segundo clic imprimiría otra vez, ya como COPIA).
+export async function imprimirComo(modo: "documento" | "reporte") {
   const h = document.documentElement;
   h.dataset.imprime = modo;
-  const raiz = document.querySelector(".print-root");
-  const imgs = raiz ? Array.from(raiz.querySelectorAll("img")) : [];
-  const pendientes = imgs.filter((img) => !img.complete);
-  const imprimir = () => {
-    window.addEventListener("afterprint", () => delete h.dataset.imprime, { once: true });
-    window.print();
-  };
-  if (pendientes.length === 0) {
-    imprimir();
-    return;
-  }
-  let restantes = pendientes.length;
-  let listo = false;
-  const terminar = () => {
-    if (listo) return;
-    listo = true;
-    imprimir();
-  };
-  const uno = () => {
-    restantes -= 1;
-    if (restantes <= 0) terminar();
-  };
-  pendientes.forEach((img) => {
-    img.addEventListener("load", uno, { once: true });
-    img.addEventListener("error", uno, { once: true });
-  });
-  // Evita bloquear la impresión si una imagen no termina de cargar.
-  window.setTimeout(terminar, 2000);
+  window.addEventListener("afterprint", () => delete h.dataset.imprime, { once: true });
+  // El emblema tiene que estar cargado antes de abrir el diálogo, o el papel sale sin él. Con 2 s de tope: sin imagen también se imprime.
+  const faltan = modo === "documento" ? [...document.querySelectorAll<HTMLImageElement>(".print-root img")].filter((i) => !i.complete) : [];
+  if (faltan.length > 0) await Promise.race([Promise.all(faltan.map((i) => i.decode().catch(() => {}))), new Promise((ok) => setTimeout(ok, 2000))]);
+  window.print();
 }

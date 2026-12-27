@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, ticketDe, ticketDeCobro, type ReciboImpreso } from "./impresion.ts";
+import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, selloDe, ticketDe, ticketDeCobro, type ReciboImpreso } from "./impresion.ts";
 
 const r: ReciboImpreso = {
   operacion_id: "x", serie: "HR", numero: 18705, copia: false, anulado: false, fecha: "2026-11-03", hora: "14:14",
@@ -31,9 +31,10 @@ test("camposHR: textos del ejemplo del documento", () => {
 });
 
 test("parsearAjuste", () => {
-  assert.deepEqual(parsearAjuste('{"x":1.5,"y":-2}'), { x: 1.5, y: -2, papel: "carta" }); // guardado antes de que hubiera rollo
-  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"rollo"}').papel, "rollo");
-  for (const raw of [null, "", "no", '{"x":"1","y":0}', '{"x":99,"y":0}', "null"]) assert.deepEqual(parsearAjuste(raw), { x: 0, y: 0, papel: "carta" });
+  assert.equal(parsearAjuste('{"x":1.5,"y":-2}').papel, "carta"); // guardado antes de que hubiera rollo
+  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"rollo"}').papel, "rollo"); // puesto ya configurado: sigue en rollo
+  assert.equal(parsearAjuste('{"papel":"rollo"}').papel, "rollo");
+  for (const raw of [null, "", "no", "null", '{"papel":"a4"}']) assert.deepEqual(parsearAjuste(raw), { papel: "carta" });
 });
 
 test("camposHR: la semana lleva la gestión solo si no es el año de la fecha (28-dic-2026 = semana 1 de 2027)", () => {
@@ -137,4 +138,17 @@ test("rollo: materiales con varias líneas, ahorro y el sello de anulado antes q
   const d = ticketDe({ ...r, serie: "RC", semana: null, gestion: null, placa: null, linea: null, moneda: "USD", tc: 6.96, total: 1000 });
   assert.equal(d.enDolares, true);
   assert.deepEqual(d.datos.at(-1), ["Tipo de cambio", "Bs 6,96 por dólar"]);
+});
+
+test("la hoja de ruta reimpresa no lleva COPIA; los demás recibos sí, y ANULADO siempre", () => {
+  const otro = (serie: string) => ({ ...r, serie, copia: true });
+  assert.equal(selloDe({ ...r, copia: true }), null);
+  assert.equal(selloDe({ ...r, copia: true, anulado: true }), "ANULADO");
+  for (const serie of ["AH", "EG", "IN", "NV"]) assert.equal(selloDe(otro(serie)), "COPIA", serie);
+  assert.equal(selloDe(r), null);
+  // El recibo del cobro que incluye esa hoja sí sale como copia.
+  const { cobro, hojas } = armarImpresion([{ ...r, copia: true }]);
+  assert.equal(ticketDeCobro(cobro!).sello, "COPIA");
+  assert.equal(hojas.length, 1);
+  assert.equal(selloDe(hojas[0]), null);
 });

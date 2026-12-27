@@ -3,22 +3,22 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 11,Activo corriente,deudora,activo,false,false,BOB,,1,2,true
 111,Disponibilidades,deudora,activo,false,false,BOB,,11,3,true
 11101,Caja y fondos fijos,deudora,activo,false,false,BOB,,111,4,true
-1110101,Caja moneda nacional (M/N),deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110102,Caja chica Administración,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
-1110103,Caja chica Tribunal de Honor,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
-1110104,Caja moneda extranjera (M/E),deudora,activo,true,false,USD,Disponibilidades,11101,5,true
-1110105,Caja de ahorros de socios M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110106,Efectivo de terceros en custodia M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
-1110107,Caja de ahorros de socios M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
+1110101,Caja general Contadora M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110102,Caja general Auxiliar M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110103,Caja de ahorros de socios Contadora,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110104,Caja de ahorros de socios Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110105,Caja especial de ahorros Secretaria,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110106,Caja moneda extranjera M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,true
+1110107,Efectivo de terceros en custodia,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
 1110108,Efectivo de terceros en custodia M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
-1110109,Caja moneda nacional (M/N) - Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110110,Caja moneda nacional (M/N) - Delegado,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110111,Caja de ahorros de socios M/N - Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110112,Caja de ahorros de socios M/N - Secretaría,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110109,Caja chica Administración,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
+1110110,Caja general Delegado M/N,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
+1110111,Caja chica Tribunal de Honor,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false
+1110112,Caja de ahorros de socios M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
 11103,Bancos y cooperativas,deudora,activo,false,false,BOB,,111,4,true
-1110301,Bancos y cooperativas M/N,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
-1110302,Bancos y cooperativas M/E,deudora,activo,true,false,USD,Disponibilidades,11103,5,false
-1110303,Fondos bancarios de ahorro separados,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
+1110301,Banco cuenta principal M/N,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
+1110302,Banco cuenta Otros Ingresos M/N,deudora,activo,true,false,BOB,Disponibilidades,11103,5,true
+1110303,Bancos y cooperativas M/E,deudora,activo,true,false,USD,Disponibilidades,11103,5,false
 11105,Transferencias monetarias,deudora,activo,false,false,BOB,,111,4,true
 1110501,Efectivo y depósitos en tránsito,deudora,activo,true,false,BOB,Disponibilidades,11105,5,true
 1110502,Transferencias entre bancos en tránsito,deudora,activo,true,false,BOB,Disponibilidades,11105,5,false
@@ -83,30 +83,31 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 12302,Edificaciones,deudora,activo,false,false,BOB,,123,4,true
 1230201,Edificación Lavadero,deudora,activo,true,false,BOB,Bienes de uso,12302,5,true
 1230202,Edificación Edificio Múltiple,deudora,activo,true,false,BOB,Bienes de uso,12302,5,true
-1230203,Otras edificaciones,deudora,activo,true,false,BOB,Bienes de uso,12302,5,false
+1230203,Otras edificaciones,deudora,activo,true,false,BOB,Bienes de uso,12302,5,true
 12303,Obras complementarias y en curso,deudora,activo,false,false,BOB,,123,4,true
 1230301,Obras complementarias Lavadero,deudora,activo,true,false,BOB,Bienes de uso,12303,5,true
 1230302,Obras complementarias Edificio Múltiple,deudora,activo,true,false,BOB,Bienes de uso,12303,5,true
-1230303,Construcciones y obras en curso,deudora,activo,true,false,BOB,Bienes de uso,12303,5,false
+1230303,Construcciones y obras en curso,deudora,activo,true,false,BOB,Bienes de uso,12303,5,true
 12308,Bienes de uso y otros activos fijos,deudora,activo,false,false,BOB,,123,4,true
 1230801,"Muebles, enseres y equipos de oficina",deudora,activo,true,false,BOB,Bienes de uso,12308,5,true
 1230802,Equipos de computación,deudora,activo,true,false,BOB,Bienes de uso,12308,5,true
 1230803,Equipos de comunicación y radio,deudora,activo,true,false,BOB,Bienes de uso,12308,5,true
-1230804,"Maquinaria, herramientas y equipos",deudora,activo,true,false,BOB,Bienes de uso,12308,5,false
-1230805,Vehículos propios del sindicato,deudora,activo,true,false,BOB,Bienes de uso,12308,5,false
-1230806,Otros activos fijos,deudora,activo,true,false,BOB,Bienes de uso,12308,5,false
+1230804,"Maquinaria, herramientas y equipos",deudora,activo,true,false,BOB,Bienes de uso,12308,5,true
+1230805,Vehículos propios del sindicato,deudora,activo,true,false,BOB,Bienes de uso,12308,5,true
+1230806,Otros activos fijos,deudora,activo,true,false,BOB,Bienes de uso,12308,5,true
 124,Depreciación y deterioro acumulados,acreedora,activo,false,false,BOB,,12,3,true
 12401,Depreciaciones acumuladas,acreedora,activo,false,false,BOB,,124,4,true
-1240101,Dep. acumulada Edificación Lavadero,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
-1240102,Dep. acumulada Edificio Múltiple,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
-1240103,Dep. acumulada otras edificaciones,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,false
-1240104,Dep. acumulada obras complementarias,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
-1240105,Dep. acumulada muebles y enseres,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
-1240106,Dep. acumulada equipos de computación,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
-1240107,Dep. acumulada equipos de comunicación,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
-1240108,Dep. acumulada maquinaria y herramientas,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,false
-1240109,Dep. acumulada vehículos propios,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,false
-1240110,Dep. acumulada otros activos fijos,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,false
+1240101,Depreciación acumulada Edificación Lavadero,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240102,Depreciación acumulada Edificio Múltiple,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240103,Depreciación acumulada de otras edificaciones,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240104,Depreciación acumulada de obras complementarias Lavadero,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240105,"Depreciación acumulada de muebles, enseres y equipos de oficina",acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240106,Depreciación acumulada de equipos de computación,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240107,Depreciación acumulada de equipos de comunicación y radio,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240108,"Depreciación acumulada de maquinaria, herramientas y equipos",acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240109,Depreciación acumulada de vehículos propios del sindicato,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240110,Depreciación acumulada de otros activos fijos,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
+1240111,Depreciación acumulada de obras complementarias Edificio Múltiple,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12401,5,true
 12402,Deterioro de activos no corrientes,acreedora,activo,false,false,BOB,,124,4,false
 1240201,Deterioro acumulado de bienes de uso,acreedora,activo,true,false,BOB,Depreciación y deterioro acumulados,12402,5,false
 125,Intangibles,deudora,activo,false,false,BOB,,12,3,false
@@ -267,7 +268,7 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 431,Otros ingresos,acreedora,ingreso,false,false,BOB,,43,3,true
 43101,Otros ingresos y ajustes acreedores,acreedora,ingreso,false,false,BOB,,431,4,true
 4310101,Otros ingresos propios identificados,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,true
-4310102,Ganancia por baja/venta de activos fijos,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,false
+4310102,Ganancia por baja/venta de activos fijos,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,true
 4310103,Sobrantes de arqueo/inventario reconocidos,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,true
 4310104,Reversión de deterioros y provisiones,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,false
 4310105,Donaciones y aportes no reembolsables,acreedora,ingreso,true,false,BOB,Otros ingresos,43101,5,false
@@ -368,13 +369,15 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 62,Depreciaciones y amortizaciones,deudora,gasto,false,false,BOB,,6,2,true
 621,Depreciaciones y amortizaciones,deudora,gasto,false,false,BOB,,62,3,true
 62101,Depreciaciones y amortizaciones,deudora,gasto,false,false,BOB,,621,4,true
-6210101,Depreciación edificaciones,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
-6210102,Depreciación obras complementarias,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
-6210103,Depreciación muebles y equipos de oficina,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
-6210104,Depreciación equipos de computación,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
-6210105,Depreciación equipos de comunicación,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
-6210106,"Depreciación maquinaria, vehículos y otros",deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,false
+6210101,Depreciación de edificaciones,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
+6210102,Depreciación de obras complementarias,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
+6210103,"Depreciación de muebles, enseres y equipos de oficina",deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
+6210104,Depreciación de equipos de computación,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
+6210105,Depreciación de equipos de comunicación y radio,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
+6210106,"Depreciación de maquinaria, herramientas y equipos",deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
 6210107,Amortización de intangibles,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,false
+6210108,Depreciación de vehículos propios del sindicato,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
+6210109,Depreciación de otros activos fijos,deudora,gasto,true,false,BOB,Depreciaciones y amortizaciones,62101,5,true
 63,Gastos financieros,deudora,gasto,false,false,BOB,,6,2,true
 631,Resultados financieros (gastos),deudora,gasto,false,false,BOB,,63,3,true
 63101,Gastos financieros,deudora,gasto,false,false,BOB,,631,4,true
@@ -393,6 +396,6 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 6410103,Deterioro de inventarios,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false
 6410104,Previsión/deterioro de CxC,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false
 6410105,Deterioro de bienes de uso/intangibles,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false
-6410106,Pérdida en baja/venta de activo fijo,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false
+6410106,Pérdida en baja/venta de activo fijo,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,true
 6410107,Ajustes por inflación / tenencia perdidos,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false
 6410108,Otros ajustes de resultado del período,deudora,gasto,true,false,BOB,Ajustes y pérdidas,64101,5,false

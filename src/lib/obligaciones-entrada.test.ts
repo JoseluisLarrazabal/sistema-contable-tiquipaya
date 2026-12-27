@@ -225,6 +225,15 @@ test("pasar una deuda a otra cuenta o persona", () => {
   assert.equal(campoDe({ respaldo: " " }), "respaldo");
 });
 
+test("pagar desde el banco exige el número del cheque o de la transferencia", () => {
+  const c: ContextoPago = { ...ctx, tipo: "pagar", moneda: "BOB", saldo: 35000, banco: true };
+  assert.equal(campo(validarPago(pago, c)), "respaldo");
+  assert.equal(campo(validarPago({ ...pago, respaldo: "cheque" }, c)), "respaldo");
+  const v = validarPago({ ...pago, respaldo: " Cheque  77 " }, c);
+  assert.ok(v.ok && v.datos.respaldo === "Cheque 77");
+  assert.ok(validarPago(pago, { ...c, banco: false }).ok); // en efectivo no se pide
+});
+
 test("nueva fecha del saldo: válida y desde hoy", () => {
   const c: ContextoPago = { ...ctx, moneda: "BOB", saldo: 100000 };
   const r = validarPago({ ...pago, nueva_fecha: "2027-01-15" }, c);

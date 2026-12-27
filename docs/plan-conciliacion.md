@@ -46,7 +46,7 @@ Donde se pueda, el detalle sale de una fuente distinta del asiento. Comparar el 
 
 ## Cómo quedó
 
-`public.conciliacion(p_corte)` (ADM y CON, solo lectura), pantalla Contabilidad > Conciliación y un renglón «Auxiliares» en Estados financieros. Prueba `140_conciliacion` (65 casos).
+`public.conciliacion(p_corte)` (ADM y CON, solo lectura), pantalla Contabilidad > Control de saldos (se llamó Conciliación hasta el 26-dic) y un renglón «Auxiliares» en Estados financieros. Prueba `140_conciliacion` (65 casos).
 
 ### De dónde sale cada lado
 

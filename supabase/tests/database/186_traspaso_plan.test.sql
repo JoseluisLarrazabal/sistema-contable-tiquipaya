@@ -21,6 +21,8 @@ grant select on quien to authenticated;
 insert into auth.users (id, email) select id, lower(rol) || '@test.local' from quien;
 insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
 insert into app.usuario_rol (org_id, user_id, rol) select org, id, split_part(rol, '-', 1)::app.rol from quien where org is not null;
+-- Ayudante: con un plan activo, cambiarlo pide el permiso que da el servidor (lo prueba 206).
+select public.otorgar_permiso_plan(user_id) from app.usuario_rol where rol in ('ADM', 'CON');
 
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', (select id from quien where rol = p)), true) $$;

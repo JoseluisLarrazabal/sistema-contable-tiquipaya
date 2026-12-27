@@ -3,7 +3,7 @@ import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { CAJA_TIPOS, MONEDAS } from "@/lib/configuracion-entrada";
-import { asignarCaja, guardarCaja, guardarCuentaBancaria, guardarDelegado, quitarCaja } from "../acciones";
+import { asignarCaja, guardarCaja, guardarCuentaBancaria, guardarDelegado, hacerHabitual, quitarCaja } from "../acciones";
 import { asignaciones, cajas, cuentasImputables, delegadoCobra, usuariosDeCaja } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 
@@ -16,16 +16,8 @@ export default function Page() {
 async function Cajas(rol: Rol) {
   const edita = escribe(rol);
   const [lista, usuarios, asignadas, delegado, cuentas] = await Promise.all([cajas(), usuariosDeCaja(), asignaciones(), delegadoCobra(), edita ? cuentasImputables() : []]);
-  const email = new Map(usuarios.map((u) => [u.id, u.email]));
-  const nombre = new Map(usuarios.map((u) => [u.id, u.nombre ?? u.email]));
-  // Responsable por caja: quién tiene asignada cada caja (puede ser más de uno).
-  const responsablesPorCaja = new Map<string, string[]>();
-  asignadas.forEach((a) => {
-    const nom = nombre.get(a.user_id) ?? email.get(a.user_id) ?? "Usuario inactivo";
-    const arr = responsablesPorCaja.get(a.codigo) ?? [];
-    arr.push(nom);
-    responsablesPorCaja.set(a.codigo, arr);
-  });
+  const email = new Map(usuarios.map((u) => [u.id, u.nombre ?? u.email])); // el nombre; el correo solo para quien no lo tiene
+  const responsables = (codigo: string) => asignadas.filter((a) => a.codigo === codigo).map((a) => email.get(a.user_id) ?? "Usuario inactivo").join(", ");
   const de = (tipo: string, moneda: string) => `${CAJA_TIPOS[tipo] ?? tipo} ${moneda === "USD" ? "$us" : "Bs"}`;
   return (
     <>
@@ -84,11 +76,11 @@ async function Cajas(rol: Rol) {
       {lista.length === 0 ? <p className="hint">Todavía no hay cajas.</p> : (
         <Tabla etiqueta="Cajas">
           <thead><tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Moneda</th><th>Responsable</th><th>Cuenta</th><th>Banco y número</th></tr></thead>
-          <tbody>{lista.map((c) => <tr key={c.id}><td>{c.codigo}</td><td>{c.nombre}</td><td>{c.tipo === "banco" ? (c.uso === "ahorro" ? "Banco de ahorros" : "Banco general") : (CAJA_TIPOS[c.tipo] ?? c.tipo)}</td><td>{c.moneda}</td><td>{responsablesPorCaja.get(c.codigo)?.join(", ") ?? "—"}</td><td>{c.cuenta_codigo}</td><td>{c.banco ? `${c.banco} · ${c.numero_cuenta}` : "—"}</td></tr>)}</tbody>
+          <tbody>{lista.map((c) => <tr key={c.id}><td>{c.codigo}</td><td>{c.nombre}</td><td>{c.tipo === "banco" ? (c.uso === "ahorro" ? "Banco de ahorros" : "Banco general") : (CAJA_TIPOS[c.tipo] ?? c.tipo)}</td><td>{c.moneda}</td><td>{responsables(c.codigo) || "—"}</td><td>{c.cuenta_codigo}</td><td>{c.banco ? `${c.banco} · ${c.numero_cuenta}` : "—"}</td></tr>)}</tbody>
         </Tabla>
       )}
       <h2 className="sec">Quién usa cada caja</h2>
-      <p className="hint">Cada usuario cobra y paga en su caja asignada. Si de un tipo y moneda hay una sola caja, todos usan esa sin asignarla.</p>
+      <p className="hint">Cada usuario cobra y paga en sus cajas asignadas. Puede tener varias del mismo tipo y moneda: al cobrar elige en cuál, y la pantalla arranca en la habitual. Si de un tipo y moneda hay una sola caja, todos usan esa sin asignarla.</p>
       {edita && lista.some((c) => c.tipo !== "banco") && (
         <div className="caja">
           <FormAccion accion={asignarCaja} boton="Asignar caja">
@@ -96,7 +88,7 @@ async function Cajas(rol: Rol) {
               <label htmlFor="as-usuario">Usuario</label>
               <select id="as-usuario" name="usuario" className="input" required defaultValue="">
                 <option value="" disabled>Elige el usuario</option>
-                {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre ? `${u.nombre} — ${u.email}` : u.email} ({u.rol})</option>)}
+                {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre ? `${u.nombre} · ${u.email}` : u.email} ({u.rol})</option>)}
               </select>
             </div>
             <div className="field">
@@ -105,21 +97,24 @@ async function Cajas(rol: Rol) {
                 <option value="" disabled>Elige la caja</option>
                 {lista.filter((c) => c.tipo !== "banco").map((c) => <option key={c.id} value={c.codigo}>{c.nombre} ({de(c.tipo, c.moneda)})</option>)}
               </select>
-              <p className="hint">Si el usuario ya tenía otra caja del mismo tipo y moneda, se cambia por esta.</p>
+              <p className="hint">Se suma a las que ya tenga. La primera de cada tipo y moneda queda como habitual.</p>
             </div>
           </FormAccion>
         </div>
       )}
       {asignadas.length === 0 ? <p className="hint">Nadie tiene caja asignada.</p> : (
-        <Tabla etiqueta="Cajas asignadas">
-          <thead><tr><th>Usuario</th><th>Caja</th><th>Tipo</th>{edita && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
+        <Tabla etiqueta="Cajas asignadas" apilada>
+          <thead><tr><th>Usuario</th><th>Caja</th><th>Tipo</th><th>Habitual</th>{edita && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
           <tbody>{asignadas.map((a) => ({ ...a, email: email.get(a.user_id) ?? "Usuario inactivo" })).sort((a, b) => a.email.localeCompare(b.email) || a.codigo.localeCompare(b.codigo)).map((a) => (
-            <tr key={`${a.user_id}-${a.tipo}-${a.moneda}`}>
-              <td>{nombre.get(a.user_id) ?? a.email}</td><td>{a.nombre}</td><td>{de(a.tipo, a.moneda)}</td>
-              {edita && <td><FormAccion accion={quitarCaja} boton="Quitar" aviso secundario>
+            <tr key={`${a.user_id}-${a.codigo}`}>
+              <td>{a.email}</td><td>{a.nombre}</td><td>{de(a.tipo, a.moneda)}</td>
+              <td>{a.habitual ? "Habitual" : !edita ? "—" : <FormAccion accion={hacerHabitual} boton={<>Hacer habitual<span className="sr-only"> {a.nombre} de {a.email}</span></>} aviso secundario>
                 <input type="hidden" name="usuario" value={a.user_id} />
-                <input type="hidden" name="tipo" value={a.tipo} />
-                <input type="hidden" name="moneda" value={a.moneda} />
+                <input type="hidden" name="caja" value={a.codigo} />
+              </FormAccion>}</td>
+              {edita && <td><FormAccion accion={quitarCaja} boton={<>Quitar<span className="sr-only"> {a.nombre} de {a.email}</span></>} aviso secundario>
+                <input type="hidden" name="usuario" value={a.user_id} />
+                <input type="hidden" name="caja" value={a.codigo} />
               </FormAccion></td>}
             </tr>
           ))}</tbody>

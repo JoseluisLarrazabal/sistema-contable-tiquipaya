@@ -7,7 +7,7 @@ import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { avisos, formatearFecha, formatearPlaca, placaDe, prepararFilas, type Fila } from "@/lib/buscar";
 import { buscarSocios } from "@/lib/acciones-busqueda";
 import type { Rol } from "@/lib/menu";
-import { UUID } from "@/lib/socios-entrada";
+import { ETIQUETA_MODALIDAD, UUID } from "@/lib/socios-entrada";
 import { usePapel } from "../caja/contingencia/papel";
 import { Cobro } from "./cobro";
 
@@ -140,6 +140,7 @@ function Ficha({ f, filas, alElegir, ocupado, deTalonario }: { f: Fila; filas: F
             ))}
           </span></div>
           <Titular f={f} />
+          {f.modalidad && <Modalidad vehiculo={f.vehiculo_id} valor={f.modalidad} />}
         </div>
       ) : (
         <div className="veh-main" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
@@ -166,6 +167,20 @@ function Ficha({ f, filas, alElegir, ocupado, deTalonario }: { f: Fila; filas: F
         </div>
       )}
     </>
+  );
+}
+
+// Solo muestra la modalidad del vehículo: se cambia en Socios y vehículos, no al cobrar.
+function Modalidad({ vehiculo, valor }: { vehiculo: string; valor: string }) {
+  return (
+    <fieldset className="veh-mod" disabled>
+      <legend>Modalidad</legend>
+      <div className="eg-modo">
+        {Object.entries(ETIQUETA_MODALIDAD).map(([m, etiqueta]) => (
+          <label key={m}><input type="radio" name={`mod-${vehiculo}`} checked={valor === m} readOnly />{etiqueta}</label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

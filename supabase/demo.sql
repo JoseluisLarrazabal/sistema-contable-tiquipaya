@@ -56,6 +56,8 @@ from app.org o,
 where o.nombre = 'SMTT (desarrollo)'
   and not exists (select 1 from app.usuario_rol ur where ur.user_id = m.id and ur.activo);
 
+  -- Varios bloques agregan cuentas con el plan ya activo: eso pide el permiso que en la pantalla da la contraseña (10 minutos).
+  perform public.otorgar_permiso_plan('00000000-0000-4000-8000-0000000000d1');
   if exists (select 1 from app.persona where org_id = v_org and codigo like 'DEMO-%') then
     raise notice 'los datos de demostración ya existen';
   else
@@ -278,6 +280,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.configurar_serie('MV', 'Reposiciones y varios', 0);
     perform public.guardar_concepto('AFILIA', 'Afiliación de socio', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
     perform public.guardar_concepto('REPO', 'Reposición de hoja de ruta', 'ingreso_restringido', 'MV', null, false, true, false, '{ADM,CON,AUX}');
+    perform public.guardar_concepto('10016', 'Reposición de material', 'ingreso_libre', 'MV', null, false, true, true, '{ADM,CON,AUX}'); -- «Vender material» lo busca por este código
     perform public.guardar_concepto('ALQUILER', 'Alquiler del salón', 'ingreso_libre', 'IN', null, false, true);
     perform public.guardar_concepto('GARANTIA', 'Garantía de herramienta', 'garantia', 'IN', null, true, true);
     perform public.guardar_concepto('SALDOINI', 'Saldo inicial de caja', 'aporte_patrimonial', 'IN', null, false, true);
@@ -287,7 +290,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     perform public.guardar_regla(c.cod, 'entrada', null, make_date(v_anio, 1, 1),
       jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
-    from (values ('AFILIA', '402'), ('REPO', '403'), ('ALQUILER', '403'), ('GARANTIA', '26'), ('SALDOINI', '31')) c (cod, cta);
+    from (values ('AFILIA', '402'), ('REPO', '403'), ('10016', '403'), ('ALQUILER', '403'), ('GARANTIA', '26'), ('SALDOINI', '31')) c (cod, cta);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     perform public.registrar_ingreso('demo-ingreso-0001', jsonb_build_object('concepto', 'ALQUILER', 'importe', 200, 'fondo', null,
       'pagador', 'Club Deportivo (ficticio)', 'glosa', 'Alquiler del salón para una reunión', 'respaldo', 'Recibo 001 (ficticio)'));
@@ -519,10 +522,13 @@ where o.nombre = 'SMTT (desarrollo)'
       v_g int;
       v_fabiola uuid := (select id from app.persona where org_id = v_org and codigo = 'DEMO-08');
       v_pedro uuid := (select id from app.persona where org_id = v_org and codigo = 'DEMO-06');
+      v_previo boolean;
     begin
       v_hoy := app.hoy(v_org);
       v_anio := extract(year from v_hoy)::int;
       v_g := least(app.gestion_en_curso(v_org, v_hoy), v_anio); -- del 28 al 31 de diciembre, la que termina: la misma que abre el Kardex
+      -- «Pagado antes del sistema» solo cabe en una gestión que ya había empezado cuando se creó la organización (marcar_requisito_previo).
+      select (o.created_at at time zone o.zona_horaria)::date > app.inicio_gestion(v_org, v_g) into v_previo from app.org o where o.id = v_org;
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
       set local role authenticated;
       perform public.guardar_concepto('CUOTA', 'Cuota sindical', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
@@ -537,12 +543,12 @@ where o.nombre = 'SMTT (desarrollo)'
         jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
       from (values ('CUOTA', '45'), ('PROCAN', '49'), ('MULTA', '43')) c (cod, cta);
       perform public.fijar_requisito_concepto(c.cod, c.req) from (values ('CUOTA', 'cuota_sindical'), ('PROCAN', 'pro_canaston'), ('MULTA', 'multa')) c (cod, req);
-      -- Juan (V1) y Fabiola (V8) pagaron las dos; Lucio (V7) solo la cuota; Pedro (V9) pagó antes del sistema; Rosario (V3 y V4) nada.
+      -- Juan (V1) y Fabiola (V8) pagaron las dos; Lucio (V7) solo la cuota; Pedro (V9) pagó antes del sistema (si la gestión lo admite); Rosario (V3 y V4) nada.
       perform public.registrar_ingreso('demo-canaston-' || c.n, jsonb_build_object('concepto', c.cod, 'importe', c.importe, 'fondo', null, 'gestion', v_g, 'persona_id', pe.id), true)
       from (values (1, 'CUOTA', 60, 'DEMO-01'), (2, 'PROCAN', 140, 'DEMO-01'), (3, 'CUOTA', 60, 'DEMO-08'), (4, 'PROCAN', 140, 'DEMO-08'), (5, 'CUOTA', 60, 'DEMO-07')) c (n, cod, importe, per)
       join public.v_personas pe on pe.codigo = c.per;
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-      perform public.marcar_requisito_previo(array[v_pedro], v_g, r, 'Demo: recibo del sistema anterior') from unnest(array['cuota_sindical', 'pro_canaston']) r;
+      perform public.marcar_requisito_previo(array[v_pedro], v_g, r, 'Demo: recibo del sistema anterior') from unnest(array['cuota_sindical', 'pro_canaston']) r where v_previo;
       perform public.crear_obligacion_sin_efectivo('demo-canaston-multa', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 50,
         'persona_id', v_fabiola, 'descripcion', 'Multa por inasistencia (ficticia)', 'contrapartida', jsonb_build_object('cuenta', '43', 'fondo', 'DEMO-ADM')));
       reset role;
@@ -615,8 +621,10 @@ where o.nombre = 'SMTT (desarrollo)'
       ('109', 'Depreciación acumulada de equipos', 'acreedora', 'activo'),
       ('46', 'Ganancia por venta de activos', 'acreedora', 'ingreso'),
       ('55', 'Depreciación de activos', 'deudora', 'gasto'),
-      ('58', 'Pérdida por baja de activos', 'deudora', 'gasto')) c (cod, nom, nat, clase);
-    perform public.guardar_cuentas_activos('46', '58');
+      ('58', 'Pérdida por baja de activos', 'deudora', 'gasto'),
+      ('107', 'Deterioro acumulado de activos', 'acreedora', 'activo'),
+      ('59', 'Deterioro de activos', 'deudora', 'gasto')) c (cod, nom, nat, clase);
+    perform public.guardar_cuentas_activos('46', '58', '59', '107');
     perform public.guardar_activo_categoria('{"codigo":"EQUIPOS","nombre":"Equipos de computación","deprecia":true,"vida_util_anios":4,"cuenta_activo":"108","cuenta_gasto":"55","cuenta_acumulada":"109","fondo":"DEMO-ADM"}');
     perform public.guardar_concepto('VACTIVO', 'Venta de un activo', 'ingreso_libre', 'IN', null, false, true, true, '{CON}');
     perform public.guardar_regla_simple('VACTIVO', '46', false, true, null, make_date(v_anio, 1, 1));
@@ -632,4 +640,8 @@ where o.nombre = 'SMTT (desarrollo)'
   update app.org o set created_at = i.ini::timestamp at time zone o.zona_horaria
   from (select app.inicio_gestion(v_org, max(s.gestion)) as ini from app.semanas_cobrables(v_org, app.hoy(v_org)) s) i
   where o.id = v_org and i.ini <= app.hoy(v_org) and (o.created_at at time zone o.zona_horaria)::date > i.ini;
+
+  -- El permiso del plan que se abrió arriba se cierra: la práctica arranca con los cambios cerrados.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+  perform public.cerrar_permiso_plan();
 end $$;

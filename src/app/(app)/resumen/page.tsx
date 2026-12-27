@@ -3,9 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { montoMoneda } from "@/lib/arqueo";
 import { formatearFecha } from "@/lib/buscar";
+import type { Dia } from "@/lib/dia";
 import type { EstadoCierre } from "@/lib/cierre";
 import { aCentavos } from "@/lib/dinero";
 import type { Estados } from "@/lib/eeff";
+import { fechaReal, hoyIso } from "@/lib/fechas";
 import { ESCRIBE } from "@/lib/menu";
 import { rutaCuentas } from "@/lib/obligaciones-entrada";
 import type { Plazos } from "@/lib/plazos";
@@ -13,6 +15,7 @@ import { porAtender } from "@/lib/resumen";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { Icono } from "@/components/icono";
+import { DiaSindicato } from "./dia";
 import type { Item } from "../configuracion/datos";
 import type { Lista } from "../cuentas/datos";
 import type { Material } from "../materiales/datos";
@@ -23,10 +26,10 @@ type Caja = { caja_id: string; codigo: string; nombre: string; tipo: string; mon
 const monto = (v: number | string, moneda = "BOB") => montoMoneda(aCentavos(Number(v)), moneda);
 
 // Suspense propio: leer la sesión es E/S sin caché (igual que /caja).
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/resumen">) {
   return (
     <Suspense fallback={null}>
-      <Resumen />
+      <Resumen searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -42,9 +45,12 @@ function Tarjeta({ ruta, titulo, nota, etiqueta, valor, negativo }: { ruta: stri
   );
 }
 
-// No calcula nada: cada cifra sale de la misma función que su pantalla de detalle.
-async function Resumen() {
-  await exigirRol(...ESCRIBE);
+// No calcula nada: cada cifra sale de la base, con las reglas de su pantalla de detalle.
+async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["searchParams"] }) {
+  const ctx = await exigirRol(...ESCRIBE);
+  const { dia: crudo } = await searchParams;
+  const pedida = Array.isArray(crudo) ? crudo[0] : crudo;
+  const valida = pedida && fechaReal(pedida) && pedida <= hoyIso() ? pedida : undefined;
   const supabase = await crearCliente();
   const fallidas: string[] = [];
   const leer = async <T,>(rpc: string, que: string, args = {}): Promise<T | null> => {
@@ -56,7 +62,7 @@ async function Resumen() {
     fallidas.push(que);
     return null;
   };
-  const [cajas, cierre, deudas, materiales, plazos, configuracion, estados, ahorroCobertura] = await Promise.all([
+  const [cajas, cierre, deudas, materiales, plazos, configuracion, estados, dia, ahorro] = await Promise.all([
     leer<Caja[]>("caja_diaria", "las cajas"),
     leer<EstadoCierre>("cierre_estado", "el cierre del día"),
     leer<Lista>("lista_obligaciones", "las deudas", { p_filtros: {} }),
@@ -64,6 +70,7 @@ async function Resumen() {
     leer<Plazos>("avisos_plazo", "los plazos"),
     leer<Item[]>("estado_configuracion", "la configuración"),
     leer<Estados>("estados_financieros", "los libros"),
+    leer<Dia>("resumen_dia", "el día", valida ? { p_fecha: valida } : {}),
     leer<{ moneda: string; dinero_ahorro: number | string }[]>("ahorro_cobertura", "el ahorro"),
   ]);
   const pendientes = porAtender({
@@ -71,11 +78,8 @@ async function Resumen() {
     sinAsiento: estados && { cantidad: estados.avisos.pendientes.cantidad, hasta: estados.corte },
   });
 
-  return (
-    <section className="view soc" aria-labelledby="titulo">
-      <h1 id="titulo" className="h1-soc">Resumen</h1>
-      {fallidas.length > 0 && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudieron leer: {fallidas.join(", ")}. Lo que sigue está incompleto; recarga la página.</p>}
-
+  const atender = (
+    <>
       <h2 className="sec">Por atender</h2>
       {pendientes.length === 0 ? (fallidas.length === 0 && <p>No hay nada pendiente.</p>) : (
         <ul className="cfg-lista">
@@ -88,43 +92,56 @@ async function Resumen() {
           ))}
         </ul>
       )}
+    </>
+  );
 
-      {cajas && cajas.length > 0 && (
-        <>
-          <h2 className="sec">Dinero hoy</h2>
-          <ul className="cajas">
-            {cajas.map((c) => (
-              <Tarjeta key={c.caja_id} ruta={`/caja?caja=${c.caja_id}`} titulo={c.nombre} nota={c.tipo === "banco" ? "Banco" : `Caja de ${c.tipo}`} etiqueta="Saldo" valor={monto(c.saldo_final, c.moneda)} negativo={Number(c.saldo_final) < 0} />
-            ))}
-          </ul>
-        </>
-      )}
+  return (
+    <section className="view soc" aria-labelledby="titulo">
+      <h1 id="titulo" className="h1-soc rep-ui">Resumen</h1>
+      {fallidas.length > 0 && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudieron leer: {fallidas.join(", ")}. Lo que sigue está incompleto; recarga la página.</p>}
+      {pedida && !valida && <p className="err" role="alert"><Icono nombre="circle-alert" />La fecha «{pedida}» no es válida o es futura; se muestra hoy.</p>}
 
-      {deudas && deudas.totales.length > 0 && (
-        <>
-          <h2 className="sec">Deudas</h2>
-          <ul className="cajas">
-            {deudas.totales.map((t) => (
-              <Tarjeta key={t.tipo + t.moneda} ruta={rutaCuentas({ tipo: t.tipo })} titulo={t.tipo === "cobrar" ? "Por cobrar" : "Por pagar"} nota={`${t.tipo === "cobrar" ? "Nos deben" : "Debemos"}, en ${t.moneda === "USD" ? "dólares" : "bolivianos"}`} etiqueta="Saldo" valor={monto(t.saldo, t.moneda)} />
-            ))}
-          </ul>
-        </>
-      )}
+      {/* Si el día no se pudo leer, «Por atender» sale solo. */}
+      {dia ? <DiaSindicato d={dia} org={ctx.orgNombre} usuario={ctx.nombre}><div className="rep-ui soc dia-atender">{atender}</div></DiaSindicato> : atender}
 
-      {estados && !estados.vacio && (
-        <>
-          <h2 className="sec">Gestión {estados.corte.slice(0, 4)}, al {formatearFecha(estados.corte)}</h2>
-          <p className="hint">Según los libros hasta hoy. Es una guía rápida: no reemplaza los estados financieros.</p>
-          <ul className="cajas">
-            <Tarjeta ruta="/contabilidad/estados" titulo="Ingresos" nota="Del año" etiqueta="Total" valor={monto(estados.ingresos.total)} />
-            <Tarjeta ruta="/contabilidad/estados" titulo="Costos y gastos" nota="Del año" etiqueta="Total" valor={monto((aCentavos(Number(estados.costos.total)) + aCentavos(Number(estados.gastos.total))) / 100)} />
-            <Tarjeta ruta="/contabilidad/estados" titulo={estados.excedente < 0 ? "Déficit" : "Excedente"} nota="Ingresos menos costos y gastos" etiqueta="Total" valor={monto(estados.excedente)} negativo={estados.excedente < 0} />
-            {ahorroCobertura && ahorroCobertura.length > 0 && (
-              <Tarjeta ruta="/ahorros/consulta" titulo="Ahorro totales" nota="Gestión 2027" etiqueta="Total" valor={ahorroCobertura.map((a) => monto(a.dinero_ahorro, a.moneda)).join(" · ")} />
-            )}
-          </ul>
-        </>
-      )}
+      <div className="rep-ui soc">
+        {cajas && cajas.length > 0 && (
+          <>
+            <h2 className="sec">Dinero hoy</h2>
+            <ul className="cajas">
+              {cajas.map((c) => (
+                <Tarjeta key={c.caja_id} ruta={`/caja?caja=${c.caja_id}`} titulo={c.nombre} nota={c.tipo === "banco" ? "Banco" : `Caja de ${c.tipo}`} etiqueta="Saldo" valor={monto(c.saldo_final, c.moneda)} negativo={Number(c.saldo_final) < 0} />
+              ))}
+              {ahorro && ahorro.length > 0 && (
+                <Tarjeta ruta="/ahorros/consulta" titulo="Ahorro total" nota="En caja y banco, hoy" etiqueta="Saldo" valor={ahorro.map((a) => monto(a.dinero_ahorro, a.moneda)).join(" · ")} />
+              )}
+            </ul>
+          </>
+        )}
+
+        {deudas && deudas.totales.length > 0 && (
+          <>
+            <h2 className="sec">Deudas</h2>
+            <ul className="cajas">
+              {deudas.totales.map((t) => (
+                <Tarjeta key={t.tipo + t.moneda} ruta={rutaCuentas({ tipo: t.tipo })} titulo={t.tipo === "cobrar" ? "Por cobrar" : "Por pagar"} nota={`${t.tipo === "cobrar" ? "Nos deben" : "Debemos"}, en ${t.moneda === "USD" ? "dólares" : "bolivianos"}`} etiqueta="Saldo" valor={monto(t.saldo, t.moneda)} />
+              ))}
+            </ul>
+          </>
+        )}
+
+        {estados && !estados.vacio && (
+          <>
+            <h2 className="sec">Gestión {estados.corte.slice(0, 4)}, al {formatearFecha(estados.corte)}</h2>
+            <p className="hint">Según los libros hasta hoy. Es una guía rápida: no reemplaza los estados financieros.</p>
+            <ul className="cajas">
+              <Tarjeta ruta="/contabilidad/estados" titulo="Ingresos" nota="Del año" etiqueta="Total" valor={monto(estados.ingresos.total)} />
+              <Tarjeta ruta="/contabilidad/estados" titulo="Costos y gastos" nota="Del año" etiqueta="Total" valor={monto((aCentavos(Number(estados.costos.total)) + aCentavos(Number(estados.gastos.total))) / 100)} />
+              <Tarjeta ruta="/contabilidad/estados" titulo={estados.excedente < 0 ? "Déficit" : "Excedente"} nota="Ingresos menos costos y gastos" etiqueta="Total" valor={monto(estados.excedente)} negativo={estados.excedente < 0} />
+            </ul>
+          </>
+        )}
+      </div>
     </section>
   );
 }

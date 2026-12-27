@@ -5,7 +5,7 @@ import { FormAccion } from "@/components/form-accion";
 import { cuentasDeDiferencia, TIPOS, type Tipo } from "@/lib/obligaciones-entrada";
 import { desmarcarCuentaDeuda, guardarDeudas, marcarCuentaDeuda } from "../acciones";
 import { SelectorCuenta } from "../conceptos/selector-cuenta";
-import { conceptos, cuentasDeuda, cuentasImputables, reglas, series } from "../datos";
+import { conceptos, cuentasDeuda, cuentasImputables, noEsDinero, reglas, series } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 
 export const metadata = { title: "Cuentas por cobrar y por pagar" };
@@ -38,7 +38,7 @@ async function Deudas(rol: Rol) {
   const formMarcar = (tipo: Tipo, clase: "activo" | "pasivo") => (
     <FormAccion accion={marcarCuentaDeuda} boton={`Marcar como «${TIPOS[tipo].titulo.toLowerCase()}»`} aviso>
       <input type="hidden" name="tipo" value={tipo} />
-      <SelectorCuenta etiqueta={`Cuenta ${TIPOS[tipo].titulo.toLowerCase()} (${clase})`} cuentas={libres.filter((c) => c.clase === clase)} />
+      <SelectorCuenta etiqueta={`Cuenta ${TIPOS[tipo].titulo.toLowerCase()} (${clase})`} cuentas={libres.filter((c) => c.clase === clase && noEsDinero(c))} />
     </FormAccion>
   );
 
@@ -85,7 +85,7 @@ async function Deudas(rol: Rol) {
           </>
         ) : formConceptos || <p className="hint">Sin configurar todavía.</p>}
       </div>
-      {edita && <p className="hint">Las cuentas nuevas se agregan en el <Link href="/configuracion/plan" className="enlace">Plan de cuentas</Link>.</p>}
+      {edita && <p className="hint">Las cuentas nuevas se agregan en el <Link href="/plan" className="enlace">Plan de cuentas</Link>.</p>}
     </>
   );
 }

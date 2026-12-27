@@ -28,7 +28,7 @@ export function useImprimir() {
       try {
         flushSync(() => setRecibos(r.recibos));
         window.addEventListener("afterprint", () => setRecibos(null), { once: true });
-        imprimirComo("documento");
+        await imprimirComo("documento");
       } catch {
         setRecibos(null);
         setError("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");

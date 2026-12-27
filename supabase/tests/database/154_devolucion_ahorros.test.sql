@@ -182,7 +182,7 @@ select is((select row(glosa, respaldo)::text from app.operacion_detalle where op
 -- ============================================================ datos raros y otra organización
 select is(pg_temp.err($$select public.registrar_devolucion_ahorro('y', '{"persona_id":"x","importe":1,"moneda":"BOB","tipo":"ordinaria"}')$$), 'P0001: Elige al socio.', 'persona inválida');
 select is(pg_temp.err($$select public.registrar_devolucion_ahorro('y', '{"persona_id":1,"importe":1,"moneda":"BOB","tipo":"ordinaria"}')$$), 'P0001: persona_id inválido.', 'tipo de dato inválido');
-select is(pg_temp.err($$select public.registrar_devolucion_ahorro('y', jsonb_build_object('persona_id', pg_temp.v('ana'), 'importe', 1, 'moneda', 'BOB', 'tipo', 'ordinaria', 'caja', 'ASE'))$$) like 'P0001: El formulario envió%', true, 'la caja no se elige');
+select is(pg_temp.err($$select public.registrar_devolucion_ahorro('y', jsonb_build_object('persona_id', pg_temp.v('ana'), 'importe', 1, 'moneda', 'BOB', 'tipo', 'anticipada', 'motivo', 'salud', 'carta', 'Carta 1', 'caja', 'ASE'))$$), 'P0001: La caja ASE no está asignada a quien cobra. Recarga la página y vuelve a intentar.', 'de la caja de otra persona no se devuelve');
 select pg_temp.como('CON-B');
 select public.abrir_gestion(2027);
 select is(pg_temp.dev('z', 'ana', 1, '{"tipo":"anticipada","motivo":"salud","carta":"Carta 1"}'), 'P0002: Socio no encontrado.', 'otra organización no ve al socio');

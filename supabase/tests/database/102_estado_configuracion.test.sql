@@ -98,9 +98,9 @@ select is(pg_temp.ok('fondos'), true, 'fondo vigente');
 select public.guardar_linea('L1', 'Línea uno');
 select is(pg_temp.ok('lineas'), true, 'línea');
 
--- cajas: sin plan no hay aviso; con caja de ingresos sola falta la de ahorro
+-- cajas: sin plan no hay aviso; con caja general sola falta la de ahorro
 select public.guardar_caja('CI', 'Caja ingresos', 'ingresos', 'BOB', '11');
-select is(pg_temp.ok('cajas'), false, 'solo caja de ingresos: falta la de ahorro');
+select is(pg_temp.ok('cajas'), false, 'solo caja general: falta la de ahorro');
 select is(pg_temp.det('cajas'), 'Faltan: caja de ahorro en Bs.', 'dice cuál falta');
 select public.guardar_caja('CA', 'Caja ahorro', 'ahorro', 'BOB', '12');
 select is(pg_temp.ok('cajas'), true, 'las dos cajas');

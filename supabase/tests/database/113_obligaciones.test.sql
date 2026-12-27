@@ -1,5 +1,5 @@
 begin;
-select plan(254);
+select plan(257);
 
 -- CXC-01/02 y CXP-01/02: cuentas por cobrar y por pagar. Base de datos (PR 1 de docs/plan-obligaciones.md).
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre.
@@ -241,7 +241,17 @@ create function pg_temp.sin(p jsonb) returns jsonb language sql as $$
   select pg_temp.o('x', 'crear_obligacion_sin_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('juan'), 'cuenta', '14',
     'contrapartida', jsonb_build_object('cuenta', '31'), 'moneda', 'BOB', 'importe', 100, 'descripcion', 'prueba') || p) $$;
 grant execute on function pg_temp.sin(jsonb) to authenticated;
-select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"11"}}')$$), 'es de una caja', 'la contrapartida no es una caja');
+select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"11"}}')$$), 'es de cajas y bancos', 'la contrapartida no es una caja');
+update app.cuenta set rubro_eeff = 'Disponibilidades' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '19';
+select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"19"}}')$$), 'es de cajas y bancos', 'ni una cuenta de dinero que todavía no tiene caja (un banco, el efectivo en tránsito)');
+select matches(pg_temp.err($$select public.marcar_cuenta_deuda('19', 'cobrar')$$), 'es de una caja o de un banco', 'ni se marca como cuenta de deudas');
+update app.cuenta set rubro_eeff = null where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '19';
+insert into app.plan_cuentas (org_id, codigo, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'borr', 'Borrador');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff)
+select org_id, id, '1', 'Otro uso', 'deudora', 'activo', false, false, 'BOB', 'Disponibilidades' from app.plan_cuentas where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'borr';
+select is(app.es_disponibilidad('aaaaaaaa-0000-0000-0000-000000000001', '1'), false, 'el rubro de un plan en borrador no cuenta');
+delete from app.cuenta where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and plan_id = (select id from app.plan_cuentas where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'borr');
+delete from app.plan_cuentas where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'borr';
 select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"24"}}')$$), 'lleva el saldo por deuda', 'ni una cuenta de deuda');
 select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"18"}}')$$), 'exige un auxiliar', 'ni una cuenta con auxiliar');
 select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"52"}}')$$), 'exige fondo', 'un gasto sin fondo se rechaza (faltaría en el informe por fondo)');
@@ -290,7 +300,7 @@ select is(pg_temp.mayor('24'), -3500.00, 'se suma a lo que ya se debía');
 select is((select count(*)::int from app.obligacion_cuota c where c.obligacion_id = pg_temp.oid('recib')), 2, 'con dos cuotas');
 select is(pg_temp.cuadre(), '', 'caja = mayor con los préstamos');
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
-  'caja', 'AHO', 'importe', 10, 'descripcion', 'x'))$$), 'caja de ingresos', 'no se mueve la caja de ahorro');
+  'caja', 'AHO', 'importe', 10, 'descripcion', 'x'))$$), 'caja general', 'no se mueve la caja de ahorro');
 select pg_temp.tasa(null);
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
   'caja', 'IUS', 'importe', 10, 'descripcion', 'x'))$$), 'Falta el tipo de cambio', 'en dólares exige la tasa del día');
@@ -540,7 +550,7 @@ select lives_ok($$select public.imprimir_recibos(array[pg_temp.opid('t08p')]), p
 select is((app.ingresos_json('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy() - 1, pg_temp.hoy() + 1, false) -> 'total' ->> 'bs')::numeric, 50000.00,
   'el total de ingresos es solo el de los ingresos');
 select ok(jsonb_path_exists(app.ingresos_json('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy() - 1, pg_temp.hoy() + 1, false),
-  '$.grupos[*] ? (@.nombre == "Cobros de deudas y préstamos" && @.bs > 0)'), 'los cobros de deudas y los préstamos recibidos van en su propio renglón');
+  '$.grupos[*] ? (@.nombre == "Cobros de deudas y préstamos (no suma al total)" && @.bs > 0)'), 'los cobros de deudas y los préstamos recibidos van en su propio renglón');
 select is((app.ingresos_json('aaaaaaaa-0000-0000-0000-000000000001', pg_temp.hoy() - 1, pg_temp.hoy() + 1, false) -> 'grupos' -> -1 ->> 'grupo'), 'deudas', 'y es el último');
 
 -- ============================================================ consultas

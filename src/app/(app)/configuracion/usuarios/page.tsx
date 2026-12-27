@@ -9,7 +9,7 @@ import { exigirRol } from "@/lib/sesion";
 import { PUEDE_ROL, ROLES_USUARIO } from "@/lib/usuarios-entrada";
 import { usuarios } from "../datos";
 import { Pagina, Tabla } from "../pagina";
-import { cambiarRol, crearUsuario, desactivarUsuario, guardarDatos, guardarNombre, restablecerClave } from "./acciones";
+import { cambiarRol, crearUsuario, desactivarUsuario, guardarDatos, restablecerClave } from "./acciones";
 import { CampoClave } from "./campo-clave";
 import { CamposUsuario } from "./campos-usuario";
 
@@ -59,7 +59,7 @@ async function Usuarios() {
           <tbody>{lista.map((u) => (
             <tr key={u.user_id}>
               <td>{u.correo}{u.user_id === userId && <span className="hint"> (tú)</span>}</td>
-              <td>{[u.nombre, u.primer_apellido].filter(Boolean).join(" ") || "—"}</td>
+              <td>{u.firma ?? "—"}</td>
               <td>{rol(u.rol)}</td>
               <td>{u.activo ? "Activo" : `Desactivado el ${fecha(u.desactivado_at ?? u.alta)}`}</td>
               <td>{fecha(u.alta)}</td>
@@ -69,19 +69,19 @@ async function Usuarios() {
       )}
       {lista.length > 0 && (
         <>
-          <h2 className="sec">Nombre, rol y acceso</h2>
-          <p className="hint">El nombre sale impreso en las firmas de los arqueos y de los pagos. Sin nombre, la línea queda en blanco. Cada persona usa su propia cuenta; cambiar el nombre cambia lo que sale al reimprimir.</p>
+          <h2 className="sec">Datos, rol y acceso</h2>
+          <p className="hint">En las firmas de los arqueos y de los pagos sale el nombre para firmar y, si no lo trae ya, el primer apellido. Sin nombre para firmar, la línea queda en blanco. El C.I. y el celular solo los ve Administración. Cada persona usa su propia cuenta; cambiar el nombre cambia lo que sale al reimprimir.</p>
           <ul className="cfg-filas">{lista.map((u) => (
             <li key={u.user_id} className="cfg-fila">
-              <div className="cfg-txt"><b>{u.correo}</b><span className="hint">{u.activo ? `Activo · ${rol(u.rol)}` : "Desactivado"}{u.nombre ? ` · ${u.nombre}` : ""}</span></div>
+              <div className="cfg-txt"><b>{u.correo}</b><span className="hint">{u.activo ? `Activo · ${rol(u.rol)}` : "Desactivado"}{u.firma ? ` · ${u.firma}` : ""}</span></div>
               <details className="acc">
                 <summary>{u.activo ? "Gestionar" : "Reactivar"}<span className="sr-only"> a {u.correo}</span></summary>
-                <FormAccion key={(u.nombre ?? "") + (u.primer_apellido ?? "")} accion={guardarDatos} boton="Guardar datos" aviso secundario>
+                <FormAccion key={JSON.stringify([u.nombre, u.primer_apellido, u.segundo_apellido, u.celular, u.ci])} accion={guardarDatos} boton="Guardar datos" aviso secundario>
                   <input type="hidden" name="usuario" value={u.user_id} />
                   <Campo id={`n${u.user_id}`} name="nombre" etiqueta="Nombre para firmar" maxLength={80} defaultValue={u.nombre ?? ""} />
                   <Campo id={`pa${u.user_id}`} name="primer_apellido" etiqueta="Primer apellido" maxLength={80} defaultValue={u.primer_apellido ?? ""} />
                   <Campo id={`sa${u.user_id}`} name="segundo_apellido" etiqueta="Segundo apellido" maxLength={80} defaultValue={u.segundo_apellido ?? ""} />
-                  <Campo id={`c${u.user_id}`} name="celular" etiqueta="Celular" maxLength={30} defaultValue={u.celular ?? ""} />
+                  <Campo id={`c${u.user_id}`} name="celular" etiqueta="Celular" type="tel" maxLength={30} defaultValue={u.celular ?? ""} />
                   <Campo id={`ci${u.user_id}`} name="ci" etiqueta="C.I." maxLength={30} defaultValue={u.ci ?? ""} />
                 </FormAccion>
                 {u.user_id === userId ? null : u.activo ? (

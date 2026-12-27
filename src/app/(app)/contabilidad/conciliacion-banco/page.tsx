@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha } from "@/lib/buscar";
 import { moneda, type Cierre, type Estado, type Relacion } from "@/lib/conciliacion-banco";
 import { fechaReal, hoyIso } from "@/lib/fechas";
@@ -15,6 +15,7 @@ import { exigirRol } from "@/lib/sesion";
 import { leerBancos } from "../extracto/datos";
 import { deshacer, reabrir } from "./acciones";
 import { leerConciliacionBanco } from "./datos";
+import { PasosBanco } from "./pasos";
 import { Cerrar, Mesa } from "./mesa";
 
 export const metadata = { title: "Conciliación bancaria" };
@@ -42,10 +43,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   return (
     <section className="view soc con" aria-labelledby="titulo">
       <p className="migas"><Link href="/contabilidad">← Contabilidad</Link></p>
-      <div className="sec-head">
-        <h1 id="titulo" className="h1-soc">Conciliación bancaria</h1>
-        {elegida && <Link className="btn" href={`/contabilidad/extracto?caja=${elegida}`}>Extracto bancario</Link>}
-      </div>
+      <h1 id="titulo" className="h1-soc">Conciliación bancaria</h1>
+      <PasosBanco paso={2} caja={elegida} />
       <p className="hint">Compara el extracto del banco con los libros y deja explicado lo que falta en cada lado. No mueve dinero ni hace asientos.</p>
       <AvisoPagina />
       {error && <p className="err" role="alert"><Icono nombre="circle-alert" />{error}</p>}
@@ -58,7 +57,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               {lista.map((b) => <option key={b.id} value={b.id}>{b.codigo} · {b.nombre}{b.banco ? ` (${b.banco})` : ""}</option>)}
             </select>
           </div>
-          <div className="field"><label htmlFor="bco-corte">Hasta el día</label><FechaTexto id="bco-corte" name="corte"   className="input" defaultValue={corte ?? e?.corte ?? hoy} max={hoy} required/></div>
+          <div className="field"><label htmlFor="bco-corte">Hasta el día</label><FechaTexto id="bco-corte" name="corte" className="input" defaultValue={corte ?? e?.corte ?? hoy} max={hoy} required /></div>
           <button type="submit" className="btn btn-primary">Ver</button>
         </form>
       )}

@@ -4,6 +4,7 @@
 #  (a) dos personas registran la misma depreciación: pasa una
 #  (b) anular el recibo de la venta mientras se da de baja el activo con él: espera y se rechaza
 #  (c) dar de baja con un recibo mientras se anula: espera y se rechaza
+#  (d) dos personas deterioran el mismo activo con el mismo valor en pantalla: pasa una
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=acacacac-0000-0000-0000-0000000000d1
@@ -15,7 +16,7 @@ FALLOS=0
 q() { psql "$DB" -v ON_ERROR_STOP=1 -qAt "$@"; }
 jwt() { echo "select set_config('request.jwt.claims','{\"sub\":\"$1\",\"role\":\"authenticated\"}',true);"; }
 limpiar() {
-  local T="asiento_linea asiento operacion_detalle operacion_linea operacion" B="depreciacion_linea depreciacion activo_fijo"
+  local T="asiento_linea asiento operacion_detalle operacion_linea operacion" B="depreciacion_linea depreciacion activo_movimiento activo_fijo"
   q -c "begin;
     $(for t in $T; do echo "alter table app.$t disable trigger inmutable;"; done)
     $(for t in $B; do echo "alter table app.$t disable trigger no_borrar; delete from app.$t where org_id = '$ORG'; alter table app.$t enable trigger no_borrar;"; done)
@@ -68,16 +69,16 @@ q -c "insert into auth.users (id, email) values ('$ADM','ca-adm@test.local'), ('
       insert into app.plan_cuentas (id, org_id, codigo, nombre, vigente_desde, activado_por) values ('$P0','$ORG','p0','P0','2020-01-01','$ADM');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar)
         select '$ORG', '$P0', c.codigo, c.nombre, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, c.imp, false from (values
-          ('1','Activo','deudora','activo',false), ('11','Caja','deudora','activo',true), ('12','Equipos','deudora','activo',true), ('13','Dep. acumulada','acreedora','activo',true),
+          ('1','Activo','deudora','activo',false), ('11','Caja','deudora','activo',true), ('12','Equipos','deudora','activo',true), ('13','Dep. acumulada','acreedora','activo',true), ('14','Deterioro acumulado','acreedora','activo',true),
           ('4','Ingresos','acreedora','ingreso',false), ('41','Aportes','acreedora','ingreso',true),
-          ('5','Gastos','deudora','gasto',false), ('51','Depreciación','deudora','gasto',true), ('52','Pérdida','deudora','gasto',true)) c (codigo, nombre, nat, clase, imp);
+          ('5','Gastos','deudora','gasto',false), ('51','Depreciación','deudora','gasto',true), ('52','Pérdida','deudora','gasto',true), ('53','Deterioro','deudora','gasto',true)) c (codigo, nombre, nat, clase, imp);
       $(jwt $ADM) select public.abrir_gestion(y) from generate_series(extract(year from now())::int - 1, extract(year from now())::int + 1) y;
       select public.configurar_serie(s,s,0) from unnest(array['RC']) s;
       select public.guardar_caja('CAJ','Caja','ingresos','BOB','11');
       select public.guardar_centro_costo('ADM','ADM','2020-01-01');
       select public.guardar_concepto('APORTE','Aporte','ingreso_libre','RC',null,false,true,true,'{CON}');
       select public.guardar_regla_simple('APORTE','41',false,true,null,'2020-01-01');
-      select public.guardar_cuentas_activos('41','52');
+      select public.guardar_cuentas_activos('41','52','53','14');
       select public.guardar_activo_categoria('{\"codigo\":\"EQ\",\"nombre\":\"Equipos\",\"deprecia\":true,\"vida_util_anios\":4,\"cuenta_activo\":\"12\",\"cuenta_gasto\":\"51\",\"cuenta_acumulada\":\"13\",\"fondo\":\"ADM\"}');" >/dev/null
 MES=$(q -c "select date_trunc('month', app.hoy('$ORG'))::date - 1") # último día del mes pasado
 HOY=$(q -c "select app.hoy('$ORG')")
@@ -113,6 +114,17 @@ esperar_bloqueo "c-dos" && ok "(c) la baja espera" || fallo "(c) la baja no espe
 wait
 comprobar "(c) pasa la anulación y no la venta" "ok fail" "$(res c)"
 grep -q 'no es de la venta de un activo' "$OUT/c2.err" && ok "(c) con su motivo" || fallo "(c) otro error: $(cat "$OUT/c2.err")"
+
+# ---------------------------------------------------------------- (d) dos deterioros a la vez: A2 sigue en uso, vale 4800 - 100
+det() { echo "public.registrar_deterioro('$A2', '{\"fecha\":\"$HOY\",\"importe\":500,\"motivo\":\"$1\",\"neto\":4700}')"; }
+sesion d1 "$(como $CON "$(det d-uno)" 3)"
+esperar_sleep "d-uno"
+sesion d2 "$(como $ADM "$(det d-dos)")"
+esperar_bloqueo "d-dos" && ok "(d) el segundo espera" || fallo "(d) el segundo no esperó"
+wait
+comprobar "(d) pasa uno solo" "ok fail" "$(res d)"
+grep -q 'El activo cambió' "$OUT/d2.err" && ok "(d) con su motivo" || fallo "(d) otro error: $(cat "$OUT/d2.err")"
+comprobar "(d) un solo deterioro" 1 "$(q -c "select count(*) from app.activo_movimiento where org_id='$ORG'")"
 
 if grep -qiE 'deadlock|40P01' "$OUT"/*.err; then fallo "hubo deadlock"; else ok "sin deadlock"; fi
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi
