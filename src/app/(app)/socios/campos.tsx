@@ -1,5 +1,4 @@
 import { Campo } from "@/components/campo";
-import { ETIQUETA_MODALIDAD, MODALIDADES } from "@/lib/socios-entrada";
 
 export type Linea = { id: string; codigo: string; nombre: string };
 
@@ -18,17 +17,6 @@ export function SelectLinea({ id, lineas, valor, vacio = "Sin línea", name = "l
       <select id={id} name={name} className="input" defaultValue={valor ?? ""}>
         <option value="">{vacio}</option>
         {lineas.map((l) => <option key={l.id} value={l.id}>{l.codigo} · {l.nombre}</option>)}
-      </select>
-    </div>
-  );
-}
-
-export function SelectModalidad({ id, valor }: { id: string; valor?: string }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>Modalidad</label>
-      <select id={id} name="modalidad" className="input" defaultValue={valor ?? "hoja_ruta"}>
-        {MODALIDADES.map((m) => <option key={m} value={m}>{ETIQUETA_MODALIDAD[m]}</option>)}
       </select>
     </div>
   );

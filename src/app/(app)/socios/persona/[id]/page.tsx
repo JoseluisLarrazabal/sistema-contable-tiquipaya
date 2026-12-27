@@ -17,6 +17,7 @@ import { ahorroHabitual } from "../../../ahorros/habitual/datos";
 import { textoAhorro } from "@/lib/ahorro-habitual";
 import { rutaLibro } from "@/lib/libros";
 import { formatearBs } from "@/lib/dinero";
+import { monto } from "../../../cuentas/comun";
 
 export const metadata = { title: "Persona" };
 
@@ -33,7 +34,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const mira = soloMira(rol);
   const id = idValido((await params).id);
   const bajaHecha = (await searchParams).aviso === "baja";
-  const { persona: p, codigos, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
+  const { persona: p, codigos, ahorrado, movimientos, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual(id);
@@ -44,7 +45,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
         <h1 id="titulo">{p.nombre}</h1>
         <span className={`etq${p.es_socio ? " etq-ok" : ""}`}>{p.es_socio ? "Socio" : "No es socio"}</span>
       </header>
-      <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.direccion ? ` · ${p.direccion}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
+      <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.direccion ? ` · ${p.direccion}` : ""}{p.fecha_nacimiento ? ` · Nació el ${formatearFecha(p.fecha_nacimiento)}` : ""}{p.tipo_ingreso ? ` · Ingreso: ${p.tipo_ingreso}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
 
       <AvisoPagina />
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
@@ -70,6 +71,25 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
             <span key={`${x.id}-${x.hasta}`}>{i > 0 && ", "}<Link href={`/socios/vehiculo/${x.id}`} className="num">{x.placa ? formatearPlaca(x.placa) : "Sin placa"}</Link> (hasta el {formatearFecha(x.hasta)})</span>
           ))}.</p>}
           {!mira && <p><Link href={`/socios/vehiculo/nuevo?titular=${p.id}`} className="btn">Registrar vehículo a su nombre</Link></p>}
+
+          <h2 className="sec">Ahorro</h2>
+          <p className="hint">{ahorrado.length === 0 ? "Sin ahorro registrado." : <>Saldo: {ahorrado.map((a, i) => <span key={a.moneda}>{i > 0 && " · "}<b className="num">{monto(a.saldo, a.moneda)}</b></span>)}</>}</p>
+          {movimientos.length > 0 && <div className="recent">
+            <table className="tbl">
+              <caption className="sr-only">Últimos movimientos de ahorro</caption>
+              <thead><tr><th scope="col" className="num">Fecha</th><th scope="col">Recibo</th><th scope="col" className="num">Importe</th></tr></thead>
+              <tbody>
+                {movimientos.slice(0, 10).map((m) => (
+                  <tr key={m.operacion_id}>
+                    <td className="num">{formatearFecha(m.fecha)}</td>
+                    <td className="num">{m.serie}-{m.numero}{m.anulado && <> <span className="tag-void">Anulado</span></>}</td>
+                    <td className="num">{m.anulado ? <del>{monto(m.importe, m.moneda)}</del> : monto(m.importe, m.moneda)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>}
+          {movimientos.length > 10 && <p className="hint">Se ven los 10 últimos de {movimientos.length}.{!mira && <> <Link href={`/ahorros/consulta?persona=${p.id}`}>Ver todos</Link>.</>}</p>}
 
           {habitual !== undefined && <>
             <h2 className="sec">Ahorro habitual</h2>

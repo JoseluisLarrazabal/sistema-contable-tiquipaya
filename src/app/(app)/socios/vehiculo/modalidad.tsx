@@ -1,0 +1,28 @@
+"use client";
+
+import { useState } from "react";
+import { Campo } from "@/components/campo";
+import { ETIQUETA_MODALIDAD, MODALIDADES } from "@/lib/socios-entrada";
+
+// Modalidad, número de móvil (solo radio móvil, ID-05) y herramienta. `pre` distingue los ids cuando el formulario edita.
+export function CamposModalidad({ pre = "", modalidad, nroMovil, doble }: { pre?: string; modalidad?: string; nroMovil?: string | null; doble?: boolean }) {
+  const [elegida, setElegida] = useState(modalidad ?? "hoja_ruta");
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={`${pre}modalidad`}>Modalidad</label>
+        <select id={`${pre}modalidad`} name="modalidad" className="input" value={elegida} onChange={(e) => setElegida(e.target.value)}>
+          {MODALIDADES.map((m) => <option key={m} value={m}>{ETIQUETA_MODALIDAD[m]}</option>)}
+        </select>
+      </div>
+      {elegida === "radio_movil" && <Campo id={`${pre}nro_movil`} name="nro_movil" etiqueta="Número de móvil (opcional)" maxLength={20} defaultValue={nroMovil ?? ""} />}
+      <div className="field">
+        <label htmlFor={`${pre}es_doble`}>Herramienta</label>
+        <select id={`${pre}es_doble`} name="es_doble" className="input" defaultValue={doble ? "true" : "false"}>
+          <option value="false">Titular (dueño del vehículo)</option>
+          <option value="true">Doble (chofer)</option>
+        </select>
+      </div>
+    </>
+  );
+}
