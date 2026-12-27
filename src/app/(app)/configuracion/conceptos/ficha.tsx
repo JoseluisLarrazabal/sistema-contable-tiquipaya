@@ -6,7 +6,7 @@ import { agruparReglas, COBRADORES, cobradoresDe, cuentaDe, NATURALEZAS, reglaVi
 import { formatearFecha } from "@/lib/buscar";
 import { formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
-import { cuentasImputables, fondos, reglas, series, tarifas } from "../datos";
+import { cuentasImputables, noEsDinero, fondos, reglas, series, tarifas } from "../datos";
 import { Tabla } from "../pagina";
 import { guardarConcepto, guardarCuenta, guardarPrecio, guardarRequisito, guardarUso } from "./acciones";
 import { FormCuenta } from "./form-cuenta";
@@ -112,7 +112,8 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
   // Con precio (Bs) no se ofrecen las cuentas en dólares (la base las rechaza); la cuenta que ya tiene la regla se conserva en la lista.
   const actual = regla ? cuentaDe(regla) : null;
   const ofrecida = (x: { codigo: string; moneda: string }) => c.importe_libre || x.moneda === "BOB" || x.codigo === actual;
-  const opcionesCuenta = cuentas.filter(ofrecida), ocultas = cuentas.filter((x) => !ofrecida(x));
+  const sinDinero = cuentas.filter(noEsDinero);
+  const opcionesCuenta = sinDinero.filter(ofrecida), ocultas = sinDinero.filter((x) => !ofrecida(x));
   const simple = NATURALEZAS[c.naturaleza]?.simple;
   const lineasRegla = regla?.lineas.length ?? 0;
   const usosPosibles = Object.entries(USOS).filter(([, u]) => u.aplica(c));
