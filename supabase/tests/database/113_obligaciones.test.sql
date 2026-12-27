@@ -1,5 +1,5 @@
 begin;
-select plan(256);
+select plan(257);
 
 -- CXC-01/02 y CXP-01/02: cuentas por cobrar y por pagar. Base de datos (PR 1 de docs/plan-obligaciones.md).
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre.
@@ -246,6 +246,12 @@ update app.cuenta set rubro_eeff = 'Disponibilidades' where org_id = 'aaaaaaaa-0
 select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"19"}}')$$), 'es de cajas y bancos', 'ni una cuenta de dinero que todavía no tiene caja (un banco, el efectivo en tránsito)');
 select matches(pg_temp.err($$select public.marcar_cuenta_deuda('19', 'cobrar')$$), 'es de una caja o de un banco', 'ni se marca como cuenta de deudas');
 update app.cuenta set rubro_eeff = null where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '19';
+insert into app.plan_cuentas (org_id, codigo, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'borr', 'Borrador');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda, rubro_eeff)
+select org_id, id, '1', 'Otro uso', 'deudora', 'activo', false, false, 'BOB', 'Disponibilidades' from app.plan_cuentas where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'borr';
+select is(app.es_disponibilidad('aaaaaaaa-0000-0000-0000-000000000001', '1'), false, 'el rubro de un plan en borrador no cuenta');
+delete from app.cuenta where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and plan_id = (select id from app.plan_cuentas where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'borr');
+delete from app.plan_cuentas where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'borr';
 select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"24"}}')$$), 'lleva el saldo por deuda', 'ni una cuenta de deuda');
 select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"18"}}')$$), 'exige un auxiliar', 'ni una cuenta con auxiliar');
 select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"52"}}')$$), 'exige fondo', 'un gasto sin fondo se rechaza (faltaría en el informe por fondo)');

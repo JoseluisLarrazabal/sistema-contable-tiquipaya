@@ -84,10 +84,12 @@ AS $function$
                                 'usd', coalesce((select sum(g.usd) from g where g.grupo not in ('deudas', 'apertura')), 0)));
 $function$;
 
+-- El rubro se mira en el plan que rige hoy, como en las pantallas: un borrador o un plan reemplazado no cuentan.
 create function app.es_disponibilidad(p_org uuid, p_codigo text) returns boolean
 language sql stable set search_path = ''
 as $$
-  select exists (select 1 from app.cuenta c where c.org_id = p_org and c.codigo = p_codigo and lower(btrim(c.rubro_eeff)) = 'disponibilidades')
+  select exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = app.plan_vigente(p_org, app.hoy(p_org))
+                   and c.codigo = p_codigo and lower(btrim(c.rubro_eeff)) = 'disponibilidades')
       or exists (select 1 from app.caja k where k.org_id = p_org and k.cuenta_codigo = p_codigo)
 $$;
 revoke execute on function app.es_disponibilidad(uuid, text) from public, anon, authenticated;
