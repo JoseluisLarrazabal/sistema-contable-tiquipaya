@@ -11,7 +11,7 @@ import { EtiquetaEstado, monto } from "./comun";
 import type { Lista } from "./datos";
 import { FiltroPersona } from "./filtro-persona";
 
-export const metadata = { title: "Cuentas por cobrar y por pagar" };
+export const metadata = { title: "CxC y CxP" };
 
 export default function Page({ searchParams }: PageProps<"/cuentas">) {
   return (
@@ -44,7 +44,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
   return (
     <section className="view soc" aria-labelledby="cta-t">
       <div className="sec-head">
-        <h1 id="cta-t" className="h1-soc">Cuentas</h1>
+        <h1 id="cta-t" className="h1-soc">CxC y CxP</h1>
         <span className="frm-pie">
           {filas.some((f) => !q.persona || f.estado !== "anulada") && <a className="btn" href={rutaCuentas({ tipo: q.tipo, persona: q.persona, estado: q.estado }).replace("/cuentas", "/cuentas/excel")}>{q.persona ? "Estado de cuenta en Excel" : "Descargar en Excel"}</a>}
           <Link href="/cuentas/hojas" className="btn">Deudas de hojas</Link>

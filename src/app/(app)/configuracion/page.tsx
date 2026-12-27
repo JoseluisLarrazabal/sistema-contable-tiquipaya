@@ -63,6 +63,8 @@ async function Lista() {
       <p><Link href="/configuracion/feriados" className="cfg-rev">Feriados: cuando el banco no atiende</Link></p>
       <h2 className="sec">Cuentas por cobrar y por pagar</h2>
       <p><Link href="/configuracion/deudas" className="cfg-rev">Cuentas de deudas y sus cobros y pagos</Link></p>
+      <h2 className="sec">Cuentas contables</h2>
+      <p><Link href="/plan" className="cfg-rev">Admin Cuentas: crear cuenta, clase, grupo, subgrupo y subcuenta</Link></p>
       {edita && <h2 className="sec">Cierre de gestión</h2>}
       {edita && <p><Link href="/configuracion/cierre" className="cfg-rev">Cuentas del cierre y tipos de ajuste</Link></p>}
       <h2 className="sec">Activos fijos</h2>
