@@ -20,10 +20,10 @@ export function categoria(f: FormData, k: string): string {
   return codigo(f, k, "Categoría");
 }
 
-// Costo de compra en Bs, hasta dos decimales.
-export function costo(f: FormData, k: string): number {
+// Costo de compra en Bs, hasta dos decimales. «etiqueta» sirve para los otros importes (mejora, deterioro).
+export function costo(f: FormData, k: string, etiqueta = "Costo"): number {
   const cent = parsearMonto(crudo(f, k));
-  if (cent === null || cent <= 0) throw new Invalida("Costo: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 12000 o 12000,50).", k);
+  if (cent === null || cent <= 0) throw new Invalida(`${etiqueta}: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 12000 o 12000,50).`, k);
   return cent / 100;
 }
 

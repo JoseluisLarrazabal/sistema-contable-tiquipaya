@@ -21,6 +21,7 @@ test("costo: importe mayor que cero, hasta dos decimales", () => {
   assert.throws(() => costo(fd({ c: "12,345" }), "c"), /2 decimales/);
   assert.throws(() => costo(fd({ c: "" }), "c"), Invalida);
   assert.throws(() => costo(fd({ c: "mil" }), "c"), Invalida);
+  assert.throws(() => costo(fd({ c: "0" }), "c", "Importe"), /Importe: /);
 });
 
 test("depInicial: vacío, o importe con su mes", () => {

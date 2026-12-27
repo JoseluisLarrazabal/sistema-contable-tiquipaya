@@ -6,15 +6,18 @@ import { sumarDias } from "./reportes.ts";
 
 export type Previa = { activo_id: string; codigo: string; nombre: string; categoria: string; costo: number; acumulada: number; meses: number; importe: number; falta: "cuentas" | "fondo" | "vida" | null; sin_compra: boolean };
 export type Depreciacion = { id: string; hasta: string; activos: number; total: number; asiento_id: string; asiento_numero: number; creado: string; por: string | null; anulada_motivo: string | null };
-export type ActivoReporte = { codigo: string; nombre: string; categoria: string; vida: number | null; deprecia: boolean; fecha_compra: string; ubicacion: string | null; responsable: string | null; costo: number; residual: number; periodo: number; acumulada: number };
+export type ActivoReporte = { codigo: string; nombre: string; categoria: string; vida: number | null; deprecia: boolean; fecha_compra: string; ubicacion: string | null; responsable: string | null; costo: number; mejoras: number; residual: number; periodo: number; acumulada: number; deterioro: number };
 // «periodo_bajas»: lo depreciado en el año por activos ya dados de baja. Una fila del cuadre sin cuenta no tiene libros con qué compararse.
-export type Reporte = { fecha: string; activos: ActivoReporte[]; periodo_bajas: number; cuadre: { cuenta: string | null; nombre: string | null; registro: number; libros: number | null }[] };
+export type TipoMovimiento = "mejora" | "reclasificacion" | "deterioro";
+// «de» y «a»: las categorías de una reclasificación.
+type Movimiento = { tipo: TipoMovimiento; fecha: string; importe: number; motivo: string; de: string | null; a: string | null; asiento_id: string | null; asiento: number | null };
+export type Reporte = { fecha: string; activos: ActivoReporte[]; periodo_bajas: number; movimientos: (Movimiento & { codigo: string; nombre: string })[]; cuadre: { cuenta: string | null; nombre: string | null; registro: number; libros: number | null }[] };
 export type Configuracion = {
-  ganancia: string | null; perdida: string | null; cuentas: { codigo: string; nombre: string; para: "activo" | "acumulada" | "ingreso" | "gasto" }[];
+  ganancia: string | null; perdida: string | null; deterioro: string | null; deterioro_acumulado: string | null; cuentas: { codigo: string; nombre: string; para: "activo" | "acumulada" | "ingreso" | "gasto" }[];
   fondos: { codigo: string; nombre: string; cerrado: boolean }[]; recibos: { id: string; recibo: string; fecha: string; importe: number }[];
 };
 type Historial = { cuando: string; quien: string | null; motivo: string | null; campos: { campo: string; antes: string | null; despues: string | null }[] }[];
-export type Ficha = { cambios: Historial; depreciaciones: { hasta: string; meses: number; importe: number; asiento_id: string; asiento: number }[] };
+export type Ficha = { cambios: Historial; movimientos: (Movimiento & { id: string; acumulada: number; vida: number | null; anulada: string | null; quien: string | null })[]; depreciaciones: { hasta: string; meses: number; importe: number; asiento_id: string; asiento: number }[] };
 
 export const CAMPOS: Record<string, string> = {
   nombre: "Nombre", ubicacion: "Ubicación", responsable: "Responsable", estado: "Estado", categoria: "Categoría", fecha_compra: "Fecha de compra", costo: "Costo",
@@ -37,10 +40,20 @@ export function mesesTerminados(hoy: string, cuantos = 24): string[] {
   return r;
 }
 
-export function totales(filas: { costo: number; acumulada: number; periodo?: number }[]) {
+export const MOVIMIENTOS: Record<TipoMovimiento, string> = { mejora: "Mejora", reclasificacion: "Reclasificación", deterioro: "Deterioro" };
+export const detalleMovimiento = (m: Movimiento) => (m.tipo === "reclasificacion" ? `De ${m.de} a ${m.a}. ${m.motivo}` : m.motivo);
+
+// El valor de un activo de la ficha, en centavos: el costo de compra más sus mejoras, menos lo depreciado y el deterioro.
+export function valores(a: { costo: number; mejoras: number; acumulada: number; deterioro: number }) {
+  const costo = aCentavos(Number(a.costo)) + aCentavos(Number(a.mejoras));
+  return { costo, neto: costo - aCentavos(Number(a.acumulada)) - aCentavos(Number(a.deterioro)) };
+}
+
+export function totales(filas: { costo: number; acumulada: number; periodo?: number; deterioro?: number; mejoras?: number }[]) {
   const costo = filas.reduce((s, a) => s + aCentavos(a.costo), 0), acumulada = filas.reduce((s, a) => s + aCentavos(a.acumulada), 0);
   const periodo = filas.reduce((s, a) => s + aCentavos(a.periodo ?? 0), 0);
-  return { costo, periodo, acumulada, neto: costo - acumulada };
+  const deterioro = filas.reduce((s, a) => s + aCentavos(a.deterioro ?? 0), 0), mejoras = filas.reduce((s, a) => s + aCentavos(a.mejoras ?? 0), 0);
+  return { costo, mejoras, periodo, acumulada, deterioro, neto: costo - acumulada - deterioro };
 }
 // El total del reporte: el gasto del año incluye el de las bajas, para que sea el del Mayor.
 export function totalGeneral(r: Reporte) {
@@ -55,19 +68,23 @@ export const porCategoria = (r: Reporte) => [...new Set(r.activos.map((a) => a.c
 
 export function hojaActivos(r: Reporte, org: string): HojaExcel {
   const v = texto(""), n = (c: number) => num(c / 100, undefined, true);
-  const total = (t: string, s: ReturnType<typeof totales>) => [v, texto(t, true), v, v, v, v, n(s.costo), v, n(s.periodo), n(s.acumulada), n(s.neto)];
+  const total = (t: string, s: ReturnType<typeof totales>) => [v, texto(t, true), v, v, v, v, n(s.costo), n(s.mejoras), v, n(s.periodo), n(s.acumulada), n(s.deterioro), n(s.neto)];
   return {
-    nombre: "Activos fijos", horizontal: true, anchos: [12, 36, 12, 10, 24, 24, 16, 16, 16, 16, 16], filas: [
+    nombre: "Activos fijos", horizontal: true, anchos: [12, 36, 12, 10, 24, 24, 16, 16, 16, 16, 16, 16, 16], filas: [
       [texto(org)], [texto(`Activos fijos y depreciación al ${formatearFecha(r.fecha)}`, true)], [],
-      ["Código", "Activo", "Compra", "Vida (años)", "Ubicación", "Responsable", "Costo Bs", "Valor residual Bs", "Dep. del año Bs", "Dep. acumulada Bs", "Valor neto Bs"].map((h) => texto(h, true)),
+      ["Código", "Activo", "Compra", "Vida (años)", "Ubicación", "Responsable", "Costo Bs", "Mejoras incluidas Bs", "Valor residual Bs", "Dep. del año Bs", "Dep. acumulada Bs", "Deterioro Bs", "Valor neto Bs"].map((h) => texto(h, true)),
       ...porCategoria(r).flatMap((g) => [
         [texto(g.nombre, true)],
         ...g.filas.map((a) => [texto(a.codigo), texto(a.nombre), fecha(a.fecha_compra), a.vida === null ? texto(a.deprecia ? "Falta" : "No se deprecia") : num(a.vida, "0"), texto(a.ubicacion), texto(a.responsable),
-          num(a.costo), num(a.residual), num(a.periodo), num(a.acumulada), num((aCentavos(a.costo) - aCentavos(a.acumulada)) / 100)]),
+          num(a.costo), num(a.mejoras), num(a.residual), num(a.periodo), num(a.acumulada), num(a.deterioro), num(totales([a]).neto / 100)]),
         total(`Total ${g.nombre}`, totales(g.filas)),
       ]),
-      ...(r.periodo_bajas ? [[v, texto(BAJAS), v, v, v, v, v, v, num(r.periodo_bajas)]] : []),
+      ...(r.periodo_bajas ? [[v, texto(BAJAS), v, v, v, v, v, v, v, num(r.periodo_bajas)]] : []),
       total("Total general", totalGeneral(r)), [],
+      ...(r.movimientos.length ? [
+        [texto("Mejoras, reclasificaciones y deterioro del año", true)], ["Fecha", "Activo", "Qué", "Detalle", "Importe Bs"].map((h) => texto(h, true)),
+        ...r.movimientos.map((m) => [fecha(m.fecha), texto(`${m.codigo} ${m.nombre}`), texto(MOVIMIENTOS[m.tipo]), texto(detalleMovimiento(m)), num(m.importe)]), [],
+      ] : []),
       [texto("Comparación con los libros", true)], ["Cuenta", "Nombre", "Este registro", "Libros", "Diferencia"].map((h) => texto(h, true)),
       ...r.cuadre.map((c) => [texto(c.cuenta ?? "Sin cuenta elegida"), texto(c.nombre), num(c.registro),
         ...(c.libros === null ? [v, v] : [num(c.libros), num((aCentavos(c.registro) - aCentavos(c.libros)) / 100)])]),

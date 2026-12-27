@@ -72,11 +72,13 @@ async function Categorias({ edita }: { edita: boolean }) {
           ))}
           <h2 className="sec">Nueva categoría</h2>
           <FormCategoria c={null} conf={conf} />
-          <h2 className="sec">Venta y baja de activos</h2>
-          <p className="hint">Al vender un activo, lo cobrado entra a la cuenta de ganancia y de ahí se descuenta lo que el activo todavía valía. Si no alcanza, o si no se vendió, la diferencia va a la de pérdida.</p>
-          <FormAccion key={`${conf.ganancia}|${conf.perdida}`} accion={guardarCuentasActivos} boton="Guardar cuentas" secundario>
+          <h2 className="sec">Venta, baja y deterioro de activos</h2>
+          <p className="hint">Al vender un activo, lo cobrado entra a la cuenta de ganancia y de ahí se descuenta lo que el activo todavía valía. Si no alcanza, o si no se vendió, la diferencia va a la de pérdida. El deterioro de un bien va a su cuenta de gasto contra la de deterioro acumulado.</p>
+          <FormAccion key={`${conf.ganancia}|${conf.perdida}|${conf.deterioro}|${conf.deterioro_acumulado}`} accion={guardarCuentasActivos} boton="Guardar cuentas" secundario>
             <SelectorCuenta name="ganancia" etiqueta="Ganancia por venta de activos" cuentas={conf.cuentas.filter((x) => x.para === "ingreso")} inicial={conf.ganancia} />
             <SelectorCuenta name="perdida" etiqueta="Pérdida por baja de activos" cuentas={conf.cuentas.filter((x) => x.para === "gasto")} inicial={conf.perdida} />
+            <SelectorCuenta name="deterioro" etiqueta="Gasto por deterioro" cuentas={conf.cuentas.filter((x) => x.para === "gasto")} inicial={conf.deterioro} />
+            <SelectorCuenta name="deterioro_acumulado" etiqueta="Deterioro acumulado" cuentas={conf.cuentas.filter((x) => x.para === "acumulada")} inicial={conf.deterioro_acumulado} />
           </FormAccion>
         </>
       )}
