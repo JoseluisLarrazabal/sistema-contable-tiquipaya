@@ -48,11 +48,13 @@ from app.plan_cuentas p cross join (values
   ('12308', 'Equipos y maquinaria', 'deudora', 'activo', false, null),
   ('1230801', 'Equipos', 'deudora', 'activo', true, 'Bienes de uso'),
   ('1230804', 'Maquinaria', 'deudora', 'activo', true, 'Bienes de uso'),
+  ('1230805', 'Herramientas', 'deudora', 'activo', true, 'Bienes de uso'),
   ('124', 'Depreciación y deterioro', 'acreedora', 'activo', false, null),
   ('12401', 'Depreciación acumulada', 'acreedora', 'activo', false, null),
   ('1240101', 'Dep. acum. edificación', 'acreedora', 'activo', true, 'Bienes de uso'),
   ('1240105', 'Dep. acum. equipos', 'acreedora', 'activo', true, 'Bienes de uso'),
   ('1240108', 'Dep. acum. maquinaria', 'acreedora', 'activo', true, 'Bienes de uso'),
+  ('1240109', 'Dep. acum. herramientas', 'acreedora', 'activo', true, 'Bienes de uso'),
   ('12402', 'Deterioro', 'acreedora', 'activo', false, null),
   ('1240201', 'Deterioro acumulado', 'acreedora', 'activo', true, 'Bienes de uso'),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, null),
@@ -79,6 +81,7 @@ create function pg_temp.categoria(p_codigo text, p_nombre text, p_vida int, p_ac
 select is(concat_ws(' ', pg_temp.categoria('EQ', 'Equipos', 4, '1230801', '1240105'), pg_temp.categoria('MAQ', 'Maquinaria', 5, '1230804', '1240108'),
    pg_temp.categoria('ED', 'Edificación', 10, '1230201', '1240101'), pg_temp.categoria('OBRA', 'Obras en curso', null, '1230303', null),
    pg_temp.categoria('TERR', 'Terrenos', null, '1230101', null)), 'ok ok ok ok ok', 'las categorías ficticias');
+select is(pg_temp.categoria('CORTA', 'Herramientas', 1, '1230805', '1240109'), 'ok', 'y una de un año');
 
 -- El asiento de una compra o un egreso: carga la cuenta contra «por pagar».
 create function pg_temp.egreso(p_k text, p_fecha date, p_cuenta text, p_importe numeric) returns void language sql as $$
@@ -138,6 +141,7 @@ select matches(pg_temp.deterioro('d', '2027-01-15', 10), '^P0001: Falta elegir l
 select matches(pg_temp.err($$select public.guardar_cuentas_activos('41', '52', '6410105')$$), '^P0001: elige las dos cuentas del deterioro', 'van juntas');
 select matches(pg_temp.err($$select public.guardar_cuentas_activos('41', '52', '1240201', '1240201')$$), '^P0001: la cuenta 1240201 no sirve', 'el deterioro es un gasto');
 select is(pg_temp.err($$select public.guardar_cuentas_activos('41', '52', '6410105', '1240201')$$), 'ok', 'las dos, del documento');
+select matches(pg_temp.err($$select public.guardar_cuentas_activos('41', '52')$$), '^P0001: Las cuentas del deterioro se pueden cambiar, pero no vaciar', 'elegidas, no se vacían');
 select is(public.activos_configuracion() ->> 'deterioro' || ' ' || (public.activos_configuracion() ->> 'deterioro_acumulado'), '6410105 1240201', 'la pantalla las ve');
 select matches(app.cuenta_usos('aaaaaaaa-0000-0000-0000-000000000001', '1240201'), 'deterioro de activos fijos', 'la cuenta del deterioro tiene uso');
 select matches(app.cuenta_codigo_fijo('aaaaaaaa-0000-0000-0000-000000000001', '6410105'), 'activos', 'y conserva su código al cambiar de plan');
@@ -171,6 +175,29 @@ select is(pg_temp.calculo('m', '2027-07-31'), 120.00, 'la cuota cambia hacia ade
 select is((select acumulada from public.activos_fijos() where id = pg_temp.v('m')), 600.00, 'lo depreciado no se toca');
 select matches(pg_temp.mejora('m', 'e_m', 840), '^P0001: Del asiento \d+/2027 quedan Bs 0,00', 'el mismo egreso no se suma dos veces');
 select matches(pg_temp.err(format('select app.revertir_asiento(%L, %L, %L)', pg_temp.v('e_m'), '2027-07-10', 'Anulación')), '^P0001: Este asiento es una mejora del activo AF-0001', 'el asiento enlazado no se anula suelto');
+
+-- ============================================================ el mismo asiento tampoco se anota dos veces desde la ficha
+create function pg_temp.ficha(p_k text, p_datos jsonb) returns text language sql as $$
+  select pg_temp.err(format('select public.guardar_activo(%L, %L)', pg_temp.v(p_k), p_datos)) $$;
+savepoint doble;
+select matches(pg_temp.ficha(null, jsonb_build_object('categoria', 'EQ', 'nombre', 'Otro', 'fecha_compra', '2027-07-10', 'costo', 1) || pg_temp.num('e_m')),
+  '^P0001: Ese asiento ya está anotado como mejora: para el costo de este activo quedan Bs 0,00', 'un alta no repite lo que ya es mejora');
+select pg_temp.egreso('e_x', '2027-07-12', '1230801', 1000);
+select pg_temp.activo('x', 'EQ', '2027-07-12', 600, pg_temp.num('e_x'));
+select is(pg_temp.mejora('m', 'e_x', 400), 'ok', 'lo que queda del asiento sí es mejora');
+select is(pg_temp.ficha('x', jsonb_build_object('categoria', 'EQ', 'nombre', 'Activo x', 'fecha_compra', '2027-07-12', 'costo', 600, 'ubicacion', 'Galpón') || pg_temp.num('e_x')), 'ok', 'la ficha se sigue corrigiendo');
+select matches(pg_temp.ficha('x', jsonb_build_object('categoria', 'EQ', 'nombre', 'Activo x', 'fecha_compra', '2027-07-12', 'costo', 600.01) || pg_temp.num('e_x')),
+  '^P0001: Ese asiento ya está anotado como mejora: para el costo de este activo quedan Bs 600,00', 'pero su costo no sube sobre lo que queda');
+rollback to doble;
+
+-- ============================================================ anular una mejora no deja el valor bajo el residual
+savepoint piso;
+-- m: 4.800 + 840 − 600 = 5.040; sin la mejora, 4.200.
+select is(pg_temp.ficha('m', jsonb_build_object('categoria', 'EQ', 'nombre', 'Activo m', 'fecha_compra', '2027-01-01', 'costo', 4800, 'valor_residual', 4500, 'motivo', 'Peritaje') || pg_temp.num('c_m')), 'ok', 'residual de 4.500');
+select matches(pg_temp.anular('m', 'mejora'), '^P0001: Sin esta mejora, AF-0001 valdría Bs 4200,00, menos que su valor residual \(Bs 4500,00\). Baja antes', 'se rechaza diciendo qué hacer');
+select is(pg_temp.ficha('m', jsonb_build_object('categoria', 'EQ', 'nombre', 'Activo m', 'fecha_compra', '2027-01-01', 'costo', 4800, 'valor_residual', 100, 'motivo', 'Peritaje') || pg_temp.num('c_m')), 'ok', 'bajado el residual');
+select is(pg_temp.anular('m', 'mejora'), 'ok', 'ya se anula');
+rollback to piso;
 
 -- ============================================================ mejora que amplía la vida
 select matches(pg_temp.mejora('v', 'e_v', 1860, '{"vida_util_anios":101}'), '^P0001: la vida útil debe estar entre 1 y 100', 'de 1 a 100');
@@ -211,6 +238,11 @@ select is(pg_temp.reclas('o', '2027-10-15', 'ED'), 'ok', 'obra en curso a edific
 select results_eq($$select * from pg_temp.lineas((select asiento_id from app.activo_movimiento where id = pg_temp.mov('o', 'reclasificacion')))$$,
   $$values ('1230201', 36000.00, 0.00, null::text), ('1230303', 0.00, 36000.00, null)$$, 'el costo con sus pagos pasa de obra a edificación');
 select is(pg_temp.calculo('o', '2027-10-31'), 300.00, 'se deprecia desde el mes en que se reclasifica: 36.000 en 120 meses');
+savepoint vuelta;
+select is(pg_temp.ficha('o', jsonb_build_object('categoria', 'ED', 'nombre', 'Activo o', 'fecha_compra', '2027-03-01', 'costo', 30000, 'en_uso_desde', '2027-10-15', 'valor_residual', 1000, 'vida_util_anios', 20) || pg_temp.num('c_o')), 'ok', 'ya como edificación, con residual y vida propios');
+select is(pg_temp.anular('o', 'reclasificacion'), 'ok', 'se anula la reclasificación');
+select results_eq($$select categoria, vida_propia, valor_residual from public.activos_fijos() where id = pg_temp.v('o')$$, $$values ('OBRA', null::int, 0.00)$$, 'vuelve a obra en curso sin vida ni residual');
+rollback to vuelta;
 
 -- ============================================================ orden y fechas
 select matches(pg_temp.deterioro('m', '2027-07-05', 10), '^P0001: AF-0001 ya tiene un movimiento del 10/07/2027', 'no se registra hacia atrás de otro movimiento');
@@ -294,6 +326,11 @@ rollback to anulaciones;
 -- ============================================================ terreno: ni quitando el asiento sale de su categoría
 select pg_temp.egreso('c_s', '2027-02-01', '1230101', 60);
 select pg_temp.activo('s', 'TERR', '2027-02-01', 60, pg_temp.num('c_s'));
+savepoint terreno;
+select pg_temp.egreso('c_s2', '2027-02-02', '1230101', 60);
+select is(pg_temp.ficha('s', jsonb_build_object('categoria', 'TERR', 'nombre', 'Activo s', 'fecha_compra', '2027-02-01', 'costo', 60, 'ubicacion', 'Otra') || pg_temp.num('c_s')), 'ok', 'con el mismo asiento se corrige la ubicación');
+select is(pg_temp.ficha('s', jsonb_build_object('categoria', 'TERR', 'nombre', 'Activo s', 'fecha_compra', '2027-02-01', 'costo', 60) || pg_temp.num('c_s2')), 'ok', 'y se pasa a otro asiento de la misma cuenta');
+rollback to terreno;
 select matches(pg_temp.err(format('select public.guardar_activo(%L, %L)', pg_temp.v('s'), '{"categoria":"TERR","nombre":"Activo s","fecha_compra":"2027-02-01","costo":60}')),
   '^P0001: AF-\d+ se compró contra la cuenta de su categoría.*reclasificación', 'su asiento de compra no se quita');
 select matches(pg_temp.err(format('select public.guardar_activo(%L, %L)', pg_temp.v('s'), jsonb_build_object('categoria', 'TERR', 'nombre', 'Activo s', 'fecha_compra', '2027-02-01', 'costo', 60) || pg_temp.num('c_o'))),
@@ -307,6 +344,14 @@ select pg_temp.egreso('e_f', '2028-02-05', '1230801', 1100);
 select matches(pg_temp.mejora('f', 'e_f', 1100), '^P0001: AF-0005 ya cumplió su vida útil', 'pide la vida nueva');
 select is(pg_temp.mejora('f', 'e_f', 1100, '{"vida_util_anios":2}'), 'ok', 'con dos años');
 select is(pg_temp.calculo('f', '2028-02-29'), 100.00, '1.100 en los 11 meses que quedan, desde febrero');
+
+-- ============================================================ reclasificar a una vida ya vencida
+-- m lleva 13 meses desde enero de 2027: en la categoría de un año no le quedaría ninguno.
+savepoint corta;
+select matches(pg_temp.reclas('m', '2028-02-01', 'CORTA'), '^P0001: AF-0001 ya cumplió la vida útil que tendría en Herramientas \(1 años\)', 'no se carga todo de golpe sin avisar');
+select is(pg_temp.ficha('m', jsonb_build_object('categoria', 'EQ', 'nombre', 'Activo m', 'fecha_compra', '2027-01-01', 'costo', 4800, 'vida_util_anios', 2, 'motivo', 'Revisión') || pg_temp.num('c_m')), 'ok', 'con vida propia de dos años');
+select is(pg_temp.reclas('m', '2028-02-01', 'CORTA'), 'ok', 'ya se reclasifica');
+rollback to corta;
 
 -- ============================================================ venta y baja con deterioro
 -- d: 4.800 de costo, 960 depreciados y 1.260 de deterioro: vale 2.580.

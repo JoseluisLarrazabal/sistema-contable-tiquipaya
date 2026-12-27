@@ -95,6 +95,20 @@ create function app.activo_debe(p_org uuid, p_asiento uuid, p_cuenta text) retur
 $$;
 revoke all on function app.activo_debe(uuid, uuid, text) from public, anon, authenticated;
 
+-- Lo que un asiento cargó en una cuenta y todavía no está anotado en fichas (como compra) ni en mejoras. p_sin: la ficha que se está guardando.
+-- Una ficha reclasificada cuenta en la cuenta de la categoría donde se compró.
+create function app.activo_libre(p_org uuid, p_asiento uuid, p_cuenta text, p_sin uuid) returns numeric language sql stable set search_path = '' as $$
+  select app.activo_debe(p_org, p_asiento, p_cuenta)
+       - coalesce((select sum(a.costo) from app.activo_fijo a
+                   join app.activo_categoria c on c.org_id = p_org and c.codigo = coalesce(
+                     (select m.categoria_antes from app.activo_movimiento m where m.org_id = p_org and m.activo_id = a.id and m.tipo = 'reclasificacion' and m.anulada_motivo is null order by m.n limit 1),
+                     a.categoria)
+                   where a.org_id = p_org and a.asiento_id = p_asiento and a.id is distinct from p_sin and c.cuenta_activo = p_cuenta), 0)
+       - coalesce((select sum(m.importe) from app.activo_movimiento m
+                   where m.org_id = p_org and m.tipo = 'mejora' and m.anulada_motivo is null and m.asiento_id = p_asiento and m.cuenta = p_cuenta), 0)
+$$;
+revoke all on function app.activo_libre(uuid, uuid, text, uuid) from public, anon, authenticated;
+
 -- Lo común a los tres: activo en uso, fecha en un mes abierto y en orden, y la depreciación justo hasta el mes anterior.
 create function app.activo_para_movimiento(p_org uuid, p_id uuid, p_fecha date) returns app.activo_fijo
 language plpgsql set search_path = '' as $$
@@ -157,8 +171,7 @@ declare
   v_fecha date;
   v_tipo app.tipo_asiento;
   v_ref text;
-  v_debe numeric;
-  v_usado numeric;
+  v_libre numeric;
   v_id uuid;
 begin
   perform app.exigir_rol('ADM', 'CON');
@@ -208,20 +221,12 @@ begin
   end if;
 
   -- El asiento tiene que haber cargado la cuenta del activo, y lo que cargó no se anota dos veces (ni con la ficha de la compra).
-  v_debe := app.activo_debe(v_org, v_asiento, v_c.cuenta_activo);
-  if v_debe <= 0 then
+  if app.activo_debe(v_org, v_asiento, v_c.cuenta_activo) <= 0 then
     raise exception 'El asiento % no carga la cuenta % del activo. La mejora se enlaza al asiento que pagó la obra contra esa cuenta: si se anotó en otra, corrígelo antes.', v_ref, v_c.cuenta_activo using errcode = 'P0001';
   end if;
-  select coalesce((select sum(a.costo) from app.activo_fijo a
-                   join app.activo_categoria c on c.org_id = v_org and c.codigo = coalesce(
-                     (select m.categoria_antes from app.activo_movimiento m where m.org_id = v_org and m.activo_id = a.id and m.tipo = 'reclasificacion' and m.anulada_motivo is null order by m.n limit 1),
-                     a.categoria)
-                   where a.org_id = v_org and a.asiento_id = v_asiento and c.cuenta_activo = v_c.cuenta_activo), 0)
-       + coalesce((select sum(m.importe) from app.activo_movimiento m
-                   where m.org_id = v_org and m.tipo = 'mejora' and m.anulada_motivo is null and m.asiento_id = v_asiento and m.cuenta = v_c.cuenta_activo), 0)
-    into v_usado;
-  if v_importe > v_debe - v_usado then
-    raise exception 'Del asiento % quedan Bs % sin anotar en la cuenta %: la mejora no puede ser más.', v_ref, replace(greatest(v_debe - v_usado, 0)::text, '.', ','), v_c.cuenta_activo using errcode = 'P0001';
+  v_libre := app.activo_libre(v_org, v_asiento, v_c.cuenta_activo, null);
+  if v_importe > v_libre then
+    raise exception 'Del asiento % quedan Bs % sin anotar en la cuenta %: la mejora no puede ser más.', v_ref, replace(greatest(v_libre, 0)::text, '.', ','), v_c.cuenta_activo using errcode = 'P0001';
   end if;
 
   v_actual := coalesce(v_a.vida_util_anios, v_c.vida_util_anios);
@@ -320,6 +325,12 @@ begin
   end if;
 
   v_costo := v_a.costo + v_d.mejoras;
+  -- Con la vida útil ya pasada, el saldo entero se cargaría en el registro siguiente sin que se note.
+  if v_a_cat.deprecia and v_costo - v_a.valor_residual - v_d.acumulada - v_d.deterioro > 0
+     and coalesce(v_a.vida_util_anios, v_a_cat.vida_util_anios) * 12 <= (extract(year from v_fecha) - extract(year from v_uso)) * 12 + extract(month from v_fecha) - extract(month from v_uso) then
+    raise exception '% ya cumplió la vida útil que tendría en % (% años): todo su saldo se cargaría de una vez. Escribe antes en su ficha una vida útil propia más larga.',
+      v_a.codigo, v_a_cat.nombre, coalesce(v_a.vida_util_anios, v_a_cat.vida_util_anios) using errcode = 'P0001';
+  end if;
   select jsonb_agg(x.l order by x.n) into v_lineas from (values
     (1, v_costo, jsonb_build_object('cuenta', v_a_cat.cuenta_activo, 'debe', v_costo)),
     (2, v_costo, jsonb_build_object('cuenta', v_de.cuenta_activo, 'haber', v_costo)),
@@ -401,6 +412,7 @@ declare
   v_otro record;
   v_hasta date;
   v_rev uuid;
+  v_neto numeric;
 begin
   perform app.exigir_rol('ADM', 'CON');
   v_motivo := app.obl_texto(to_jsonb(p_motivo), 'el motivo', 200, true);
@@ -427,15 +439,25 @@ begin
     raise exception 'Anula primero la depreciación al %: se calculó contando este movimiento.', to_char(v_hasta, 'DD/MM/YYYY') using errcode = 'P0001';
   end if;
   perform app.exigir_periodo_abierto(v_org, v_m.fecha);
+  if v_m.tipo = 'mejora' then
+    select v_a.costo + d.mejoras - v_m.importe - d.acumulada - d.deterioro into v_neto from app.activo_depreciado(v_org) d where d.activo_id = v_a.id;
+    if v_neto < v_a.valor_residual then
+      raise exception 'Sin esta mejora, % valdría Bs %, menos que su valor residual (Bs %). Baja antes el valor residual en su ficha y vuelve a anular.',
+        v_a.codigo, replace(v_neto::text, '.', ','), replace(v_a.valor_residual::text, '.', ',') using errcode = 'P0001';
+    end if;
+  end if;
   perform app.fijar_contexto_auditoria(v_motivo);
   if v_m.tipo <> 'mejora' and v_m.asiento_id is not null then
     v_rev := app.revertir_asiento(v_m.asiento_id, v_m.fecha, 'Anulación: ' || v_motivo);
   end if;
   update app.activo_movimiento m set anulacion_id = v_rev, anulada_motivo = v_motivo where m.org_id = v_org and m.id = v_m.id;
   if v_m.tipo = 'reclasificacion' then
+    -- Lo que no se deprecia vuelve sin vida propia ni residual, aunque después se hayan escrito.
     update app.activo_fijo a set categoria = v_m.categoria_antes, en_uso_desde = v_m.en_uso_antes,
-      vida_util_anios = coalesce(v_m.vida_antes, a.vida_util_anios), valor_residual = coalesce(v_m.residual_antes, a.valor_residual)
-    where a.org_id = v_org and a.id = v_a.id;
+      vida_util_anios = case when c.deprecia then coalesce(v_m.vida_antes, a.vida_util_anios) end,
+      valor_residual = case when c.deprecia then coalesce(v_m.residual_antes, a.valor_residual) else 0 end
+    from app.activo_categoria c
+    where a.org_id = v_org and a.id = v_a.id and c.org_id = v_org and c.codigo = v_m.categoria_antes;
   elsif v_m.vida_despues is not null then
     -- Si la vida se volvió a cambiar en la ficha, esa queda.
     update app.activo_fijo a set vida_util_anios = v_m.vida_antes where a.org_id = v_org and a.id = v_a.id and a.vida_util_anios = v_m.vida_despues;
@@ -457,6 +479,9 @@ begin
   if (p_deterioro is null) <> (p_deterioro_acumulado is null) then
     raise exception 'elige las dos cuentas del deterioro: la del gasto y la del deterioro acumulado' using errcode = 'P0001';
   end if;
+  if p_deterioro is null and exists (select 1 from app.org g where g.id = v_org and g.activo_deterioro is not null) then
+    raise exception 'Las cuentas del deterioro se pueden cambiar, pero no vaciar: elige las dos.' using errcode = 'P0001';
+  end if;
   -- Lo ya deteriorado está en esa cuenta del libro.
   if p_deterioro_acumulado is distinct from (select g.activo_deterioro_acumulado from app.org g where g.id = v_org) and p_deterioro_acumulado is not null
      and exists (select 1 from app.activo_movimiento m where m.org_id = v_org and m.tipo = 'deterioro' and m.anulada_motivo is null) then
@@ -464,8 +489,8 @@ begin
   end if;
   update app.org set activo_ganancia = app.activo_cuenta(v_org, p_ganancia, 'ingreso', 'acreedora', 'la ganancia por venta de activos'),
     activo_perdida = app.activo_cuenta(v_org, p_perdida, 'gasto', 'deudora', 'la pérdida por baja de activos'),
-    activo_deterioro = coalesce(app.activo_cuenta(v_org, p_deterioro, 'gasto', 'deudora', 'el gasto por deterioro'), activo_deterioro),
-    activo_deterioro_acumulado = coalesce(app.activo_cuenta(v_org, p_deterioro_acumulado, 'activo', 'acreedora', 'el deterioro acumulado'), activo_deterioro_acumulado)
+    activo_deterioro = app.activo_cuenta(v_org, p_deterioro, 'gasto', 'deudora', 'el gasto por deterioro'),
+    activo_deterioro_acumulado = app.activo_cuenta(v_org, p_deterioro_acumulado, 'activo', 'acreedora', 'el deterioro acumulado')
   where id = v_org;
 end $$;
 
@@ -499,10 +524,23 @@ select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)',
 select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', 'd.acumulada >= v_viejo.costo - v_viejo.valor_residual)',
   'd.acumulada >= v_viejo.costo + d.mejoras - d.deterioro - v_viejo.valor_residual)');
 -- Un terreno u obra comprado contra su cuenta ya no sale de ahí ni quitándole el asiento: para eso está «Reclasificar».
-select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', 'if v_viejo.categoria <> v_categoria and exists (',
-  $d$if (v_viejo.categoria <> v_categoria or v_viejo.asiento_id is distinct from v_asiento
-          and not exists (select 1 from app.asiento x where x.org_id = v_org and x.revierte_a = v_viejo.asiento_id)
-          and coalesce(app.activo_debe(v_org, v_asiento, (select c.cuenta_activo from app.activo_categoria c where c.org_id = v_org and c.codigo = v_categoria)), 0) <= 0) and exists ($d$);
+-- Va después de resolver el asiento escrito. Y un asiento con mejoras no se anota dos veces: el costo cabe en lo que queda libre.
+select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', '  perform app.fijar_contexto_auditoria(v_motivo);',
+  $d$  if v_id is not null and v_viejo.asiento_id is distinct from v_asiento
+     and not exists (select 1 from app.asiento x where x.org_id = v_org and x.revierte_a = v_viejo.asiento_id)
+     and exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_viejo.categoria and not c.deprecia
+                 and app.activo_debe(v_org, v_viejo.asiento_id, c.cuenta_activo) > 0 and coalesce(app.activo_debe(v_org, v_asiento, c.cuenta_activo), 0) <= 0) then
+    raise exception '% se compró contra la cuenta de su categoría, que no se deprecia: ese asiento no se quita ni el activo cambia de categoría desde aquí. Se hace como reclasificación, con «Reclasificar» en su ficha.', v_viejo.codigo using errcode = 'P0001';
+  end if;
+  select c.cuenta_activo into v_txt from app.activo_categoria c where c.org_id = v_org and c.codigo = coalesce(
+    (select m.categoria_antes from app.activo_movimiento m where m.org_id = v_org and m.activo_id = v_id and m.tipo = 'reclasificacion' and m.anulada_motivo is null order by m.n limit 1),
+    v_categoria);
+  if exists (select 1 from app.activo_movimiento m where m.org_id = v_org and m.tipo = 'mejora' and m.anulada_motivo is null and m.asiento_id = v_asiento and m.cuenta = v_txt)
+     and v_costo > app.activo_libre(v_org, v_asiento, v_txt, v_id) then
+    raise exception 'Ese asiento ya está anotado como mejora: para el costo de este activo quedan Bs % sin anotar en la cuenta %.',
+      replace(greatest(app.activo_libre(v_org, v_asiento, v_txt, v_id), 0)::text, '.', ','), v_txt using errcode = 'P0001';
+  end if;
+  perform app.fijar_contexto_auditoria(v_motivo);$d$);
 select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)',
   '% se compró contra la cuenta de su categoría, que no se deprecia: pasarlo a otra se hace como reclasificación, que todavía no está en el sistema.',
   '% se compró contra la cuenta de su categoría, que no se deprecia: ese asiento no se quita ni el activo cambia de categoría desde aquí. Se hace como reclasificación, con «Reclasificar» en su ficha.');
@@ -696,3 +734,5 @@ begin
 end $$;
 revoke all on function app.activos_plan_deterioro() from public, anon, authenticated;
 select app.activos_plan_deterioro();
+
+notify pgrst, 'reload schema';
