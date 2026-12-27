@@ -57,7 +57,7 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
     }
   }
   const listo = edita && quien && !falla;
-  // La caja es la que tiene asignada hoy: si se la cambiaron después del corte, hay que verlo antes de registrar.
+  // Las cajas son las que tiene asignadas hoy: si se las cambiaron después del corte, hay que verlo antes de registrar.
   const cajas = listo ? (await asignaciones()).filter((a) => a.user_id === quien.id).map((a) => a.nombre) : [];
 
   return (
@@ -87,9 +87,9 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
               <Link key={k} href={`/caja/contingencia?${new URLSearchParams({ fecha, cobro: usuario, tipo: k })}`} aria-current={k === tipo ? "page" : undefined}>{v}</Link>
             ))}
           </nav>
-          <p className="hint talonario-caja">{cajas.length ? `El dinero entra en la caja que ${quien.email} tiene asignada hoy: ${cajas.join(", ")}.` : `${quien.email} no tiene caja asignada: solo se puede registrar si hay una única caja de ese tipo.`}</p>
+          <p className="hint talonario-caja">{cajas.length ? `Cajas que ${quien.email} tiene asignadas hoy: ${cajas.join(", ")}. Cada cobro dice en cuál entra.` : `${quien.email} no tiene caja asignada: solo se puede registrar si hay una única caja de ese tipo.`}</p>
           <Talonario key={`${fecha}|${usuario}|${tipo}`} fecha={fecha} usuario={usuario} llave={`talonario-${fecha}-${usuario}-${tipo}`}>
-            <Cobros fecha={fecha} tipo={tipo} usuario={ctx.userId} rol={ctx.rol} />
+            <Cobros fecha={fecha} tipo={tipo} usuario={ctx.userId} cobro={usuario} rol={ctx.rol} />
           </Talonario>
         </>
       ) : <Registrados />}
@@ -98,15 +98,15 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
 }
 
 // Las mismas pantallas de cobro; dentro de <Talonario> registran con la fecha y el número del papel.
-async function Cobros({ fecha, tipo, usuario, rol }: { fecha: string; tipo: Tipo; usuario: string; rol: Rol }) {
+async function Cobros({ fecha, tipo, usuario, cobro, rol }: { fecha: string; tipo: Tipo; usuario: string; cobro: string; rol: Rol }) {
   if (tipo === "cobrar") return <div className="vent"><Buscador rol={rol} conAhorro /></div>;
   const supabase = await crearCliente();
-  if (tipo === "material") return <Vender usuario={usuario} anula inicial={await leerVenta(supabase, fecha).catch((e) => { console.error("vender:", e); return null; })} />;
+  if (tipo === "material") return <Vender usuario={usuario} anula inicial={await leerVenta(supabase, fecha, cobro).catch((e) => { console.error("vender:", e); return null; })} />;
   if (tipo === "ingresos") {
-    const r = await leerIngresos(supabase, rol, fecha);
+    const r = await leerIngresos(supabase, rol, fecha, cobro);
     return <Ingresos usuario={usuario} rol={rol} inicial={r.ok ? r : null} />;
   }
-  const r = await leerAhorros(supabase, fecha);
+  const r = await leerAhorros(supabase, fecha, cobro);
   return <Ahorros usuario={usuario} rol={rol} mira={false} inicial={r.ok ? r : null} />;
 }
 

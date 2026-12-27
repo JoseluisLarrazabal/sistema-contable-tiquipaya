@@ -20,6 +20,20 @@ En la rama `feat/plan-modulo-arbol`, sin PR ni publicar. Migración `20270207100
 - La base sigue mandando `/configuracion/plan` en `estado_configuracion`; la pantalla lo cambia por `/plan`, así la web y la base se pueden publicar en cualquier orden. **La migración va antes que la web:** sin ella fallan `/plan` y la ficha del socio.
 - Medido en local con 397 cuentas, 800 personas (770 socios), 40.000 operaciones y 80.000 líneas: árbol 0,09 s (antes 1,5 s); apagar consulta los usos en 25 ms como mucho (antes 40 ms). Sin estadísticas en las tablas: árbol 0,19 s (antes, más de 90 s: se cortó) y usos de una cuenta 0,06 s (antes 4,2 s). Con 37.000 operaciones sin asiento y sin estadísticas: árbol 0,4 s. Personas: 15 ms (medido con 6.400 líneas).
 
+## Cómo quedó la parte 4 (26-dic)
+
+Migración `20270207700000`, prueba 208. Con las correcciones de la primera revisión (es dinero).
+
+- **Varias cajas por persona** del mismo tipo y moneda, con una habitual (`app.caja_usuario.habitual`). Las asignaciones que ya existían quedan como habituales. En Configuración, Cajas: agregar, «Hacer habitual» y «Quitar» de a una (`cambiar_caja_asignada`, CON y ADM). Al quitar la habitual, el aviso dice cuál quedó.
+- **En el cobro:** con una sola caja es el texto «Entra a: …»; con varias, un selector que arranca en la habitual. La lista sale de `cajas_cobro` y llega junto con los datos de cada pantalla, sin llamadas aparte; no muestra cajas cuya cuenta no está activa en el plan vigente. Si una relectura falla se conserva la última lista y la elección; con un envío sin respuesta se ve la caja que se envió.
+- **La base comprueba en un solo punto** (`app.caja_de`, con candado) que la caja elegida sea del tipo y la moneda del cobro, esté asignada a quien cobra (con talonario, a quien cobró el papel) y activa. Sin caja elegida usa la habitual. A un papel del talonario no se le exige que la caja siga activa (puede ser de antes de un cambio de plan); si su asiento no sale, queda en pendientes de contabilizar con el motivo.
+- **Funciones que cobran o devuelven con caja elegible:** `cobrar_hojas` (y la caja del ahorro), `nivelar_hojas`, `cobrar_frecuencias`, `cobrar_frecuencia_anual`, `registrar_ingreso`, `registrar_ahorro`, `registrar_devolucion_ahorro`, `vender`, `comprar_articulos`, `registrar_contingencia`. La apertura de inventario usa la habitual.
+- **Reintento:** con otra caja se rechaza como clave usada con otros datos. Sin caja devuelve el recibo original, **salvo en `vender` y `comprar_articulos`**: comparan los datos completos y el reintento tiene que llevar la misma caja. Anular o corregir vuelve a la caja del cobro.
+- **Arqueo, cierre y «falta contar»** miran todas las cajas de la persona.
+- **Para confirmar:** las deudas (`cobrar_pagar_obligacion`, `crear_obligacion_efectivo`), los egresos, los traspasos y el banco siguen como antes: eligen la caja entre todas las que permite la pantalla, no solo entre las asignadas.
+- **Publicar:** la migración va antes que la web. La web anterior sigue cobrando en la habitual; su «Asignar caja» sigue reemplazando las de ese tipo y moneda.
+- Comprobado en local tras las correcciones de la primera revisión (27-dic): 8.543 pruebas pgTAP, 518 de Node, `concurrencia_cajas.sh` (casos t, u y v; los demás guiones se corrieron antes de las correcciones), la migración sobre 8 asignaciones previas, y en navegador a 1280 y 390 px con una y dos cajas: hojas, nivelación, otros ingresos, venta, compra, ahorro, devolución y talonario en la caja no habitual; vuelta a la habitual después de cobrar; lectura de cajas fallida y cobro sin respuesta. Llamadas al servidor antes y después: Cobrar 4 y 2 por vehículo; Ingresos, Ahorros y Vender 3 y 1; Comprar y Devolución 1 y 0.
+
 ## Lo que pide y lo que hay
 
 | Pide el CEO | Hoy | Falta |

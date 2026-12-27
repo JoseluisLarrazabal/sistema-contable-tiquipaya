@@ -8,16 +8,20 @@ import { leerTodas } from "@/lib/cobro-envio";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { motivoDeRpc } from "@/lib/envio-servidor";
 import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
+import { leerCajas, type CajaCobro } from "@/lib/cajas-cobro";
 
-export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro } | { ok: false; motivo: "sesion" | "permiso" | "servicio" };
+export type RespuestaCobroVehiculo = { ok: true; datos: DatosCobro; cajas: CajaCobro[] | null } | { ok: false; motivo: "sesion" | "permiso" | "servicio" };
 
 // Todo lo que la ventanilla necesita del vehículo en una llamada: qué se cobra, el precio, las semanas, la nivelación y el motivo si no se puede cobrar.
 export async function cobroDeVehiculo(vehiculo: string, papel?: Papel | null): Promise<RespuestaCobroVehiculo> {
   if (!UUID.test(vehiculo) || !papelValido(papel)) return { ok: false, motivo: "servicio" };
   const supabase = await crearCliente();
-  const { data, error } = await (papel ? supabase.rpc("contingencia_vehiculo", { p_fecha: papel.fecha, p_vehiculo: vehiculo }) : supabase.rpc("cobro_vehiculo", { p_vehiculo: vehiculo }));
+  const [{ data, error }, cajas] = await Promise.all([
+    papel ? supabase.rpc("contingencia_vehiculo", { p_fecha: papel.fecha, p_vehiculo: vehiculo }) : supabase.rpc("cobro_vehiculo", { p_vehiculo: vehiculo }),
+    leerCajas(supabase, papel?.usuario),
+  ]);
   if (error) return { ok: false, motivo: motivoDeRpc(error) };
-  return { ok: true, datos: leerDatosCobro(data as Record<string, unknown>) };
+  return { ok: true, datos: leerDatosCobro(data as Record<string, unknown>), cajas };
 }
 
 export type Recibo = {

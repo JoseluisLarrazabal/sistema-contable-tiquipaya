@@ -6,7 +6,7 @@ import { hoyIso } from "@/lib/fechas";
 import { fuenteTasa, tasa, tasaTexto } from "@/lib/tesoreria-entrada";
 import { cuentasDeDiferencia, esTipo, lineasDeDeuda, lineasDeTraspaso } from "@/lib/obligaciones-entrada";
 import { anioConfirmado, anioGestion, cuenta, codigo, codigoSerie, desdeFondo, fecha, Invalida, moneda, numeroInicial, SERIES, texto, tipoCaja, uuid } from "@/lib/configuracion-entrada";
-import { cajas, cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
+import { cierreConfiguracion, conceptos, cuentasImputables, fondos, gestiones, reglas } from "./datos";
 
 const accion = crearAccion("configuracion", "/configuracion", "CON", "ADM");
 
@@ -46,18 +46,15 @@ export const guardarCaja = accion(async (f, rpc) => {
   return { ok: "Caja guardada." };
 });
 
-// El tipo y la moneda de la asignación son los de la caja elegida.
-export const asignarCaja = accion(async (f, rpc) => {
-  const k = (await cajas()).find((c) => c.codigo === f.get("caja") && c.tipo !== "banco");
-  if (!k) throw new Invalida("Elige la caja.");
-  await rpc("asignar_caja", { p_usuario: uuid(f, "usuario"), p_tipo: k.tipo, p_moneda: k.moneda, p_caja: k.codigo });
-  return { ok: "Caja asignada." };
-});
-
-export const quitarCaja = accion(async (f, rpc) => {
-  await rpc("asignar_caja", { p_usuario: uuid(f, "usuario"), p_tipo: tipoCaja(f, "tipo"), p_moneda: moneda(f, "moneda"), p_caja: null });
-  return { ok: "Asignación quitada." };
-});
+// Una persona puede tener varias cajas del mismo tipo y moneda: se agregan y se quitan de a una, y una es la habitual.
+const cambiarAsignacion = (cambio: "agregar" | "habitual" | "quitar", ok: string) =>
+  accion(async (f, rpc) => {
+    const nueva = await rpc("cambiar_caja_asignada", { p_usuario: uuid(f, "usuario"), p_caja: codigo(f, "caja"), p_accion: cambio });
+    return { ok: nueva ? `${ok} Ahora la habitual es ${nueva}.` : ok };
+  });
+export const asignarCaja = cambiarAsignacion("agregar", "Caja asignada.");
+export const hacerHabitual = cambiarAsignacion("habitual", "Caja habitual cambiada.");
+export const quitarCaja = cambiarAsignacion("quitar", "Asignación quitada.");
 
 // El código va en mayúsculas, como el de las líneas. Si ya existe, solo cambia el nombre y el inicio de vigencia no se toca (la base lo rechaza).
 export const guardarFondo = accion(async (f, rpc) => {

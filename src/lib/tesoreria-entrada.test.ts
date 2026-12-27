@@ -15,9 +15,9 @@ test("ahorro: lo mínimo y el envío al servidor", () => {
   assert.ok(v.ok);
   assert.deepEqual(v.datos, { persona_id: P, importe: 20.5, moneda: "BOB" });
   assert.equal(v.importe, 2050);
-  const w = validarAhorro({ persona: P, vehiculo: V, importe: "10", moneda: "USD", motivo: "" });
+  const w = validarAhorro({ persona: P, vehiculo: V, importe: "10", moneda: "USD", motivo: "", caja: "AU2" });
   assert.ok(w.ok);
-  assert.deepEqual(w.datos, { persona_id: P, vehiculo_id: V, importe: 10, moneda: "USD" });
+  assert.deepEqual(w.datos, { persona_id: P, vehiculo_id: V, importe: 10, moneda: "USD", caja: "AU2" });
 });
 
 test("ahorro: rechaza persona, importe y moneda mal puestos, con el campo que corresponde", () => {

@@ -1,16 +1,17 @@
 // Forma de la entrada de venta, compra y existencia inicial. Aquí solo se valida que los datos estén completos: precios, existencias y cuentas los decide la base.
+import { conCaja } from "./cajas-cobro.ts";
 import { aCentavos, parsearMonto } from "./dinero.ts";
 import { UUID } from "./socios-entrada.ts";
 
-export type EntradaVenta = { lineas: string; total: string; persona: string; vehiculo: string };
-export type EntradaCompra = { forma: string; lineas: string; persona: string; respaldo: string; cuenta: string; vencimiento: string };
+export type EntradaVenta = { lineas: string; total: string; persona: string; vehiculo: string; caja: string };
+export type EntradaCompra = { forma: string; lineas: string; persona: string; respaldo: string; cuenta: string; vencimiento: string; caja: string };
 export type EntradaInicial = { articulo: string; cantidad: string; valor: string; cuenta: string; fondo: string };
 // «que»: se corrigen las unidades (conteo) o el valor total de las que hay; «quedan» y «valen» son lo que mostraba la pantalla.
 export type EntradaConteo = { que: string; valen: string; articulo: string; contadas: string; quedan: string; valor: string; cuenta: string; fondo: string; motivo: string; respaldo: string };
 export type LineaCompra = { articulo: string; cantidad: string; importe: string };
 
-export const VENTA_VACIA: EntradaVenta = { lineas: "{}", total: "", persona: "", vehiculo: "" };
-export const COMPRA_VACIA: EntradaCompra = { forma: "contado", lineas: "[]", persona: "", respaldo: "", cuenta: "", vencimiento: "" };
+export const VENTA_VACIA: EntradaVenta = { lineas: "{}", total: "", persona: "", vehiculo: "", caja: "" };
+export const COMPRA_VACIA: EntradaCompra = { forma: "contado", lineas: "[]", persona: "", respaldo: "", cuenta: "", vencimiento: "", caja: "" };
 export const INICIAL_VACIA: EntradaInicial = { articulo: "", cantidad: "", valor: "", cuenta: "", fondo: "" };
 export const CONTEO_VACIO: EntradaConteo = { que: "unidades", valen: "", articulo: "", contadas: "", quedan: "", valor: "", cuenta: "", fondo: "", motivo: "", respaldo: "" };
 
@@ -57,7 +58,7 @@ export function validarVenta(e: EntradaVenta): Valida {
   if (!/^\d{1,11}$/.test(texto(e.total)) || total <= 0) return mal("lineas", "Recarga la página e intenta de nuevo.");
   const persona = texto(e.persona), vehiculo = texto(e.vehiculo);
   if ((persona && !UUID.test(persona)) || (vehiculo && !UUID.test(vehiculo))) return mal("persona", "Elige de nuevo al comprador.");
-  return { ok: true, datos: { lineas, total: total / 100, ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : {}) } };
+  return { ok: true, datos: { lineas, total: total / 100, ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : {}), ...conCaja(e.caja) } };
 }
 
 export function validarCompra(e: EntradaCompra): Valida {
@@ -85,7 +86,7 @@ export function validarCompra(e: EntradaCompra): Valida {
     ok: true,
     datos: {
       forma: e.forma, lineas, ...(persona ? { persona_id: persona } : {}), ...(respaldo ? { respaldo } : {}),
-      ...(credito ? { cuenta: e.cuenta, ...(e.vencimiento ? { vencimiento: e.vencimiento } : {}) } : {}),
+      ...(credito ? { cuenta: e.cuenta, ...(e.vencimiento ? { vencimiento: e.vencimiento } : {}) } : conCaja(e.caja)),
     },
   };
 }

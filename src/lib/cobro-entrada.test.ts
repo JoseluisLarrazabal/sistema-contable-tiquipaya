@@ -56,6 +56,11 @@ test("llamada: la función de la base y los argumentos de cada modo", () => {
   assert.deepEqual(llamadaDeCobro(k, v, { modo: "nivelacion", gestion: 2025, total: 720, cantidad: 8, unidad: "semanas" })[1], { p_clave: k, p_vehiculo: v, p_total_esperado: 720, p_gestion: 2025 });
   assert.equal(llamadaDeCobro(k, v, { modo: "nivelacion", gestion: 2025, total: 720 })[0], "nivelar_hojas");
   assert.deepEqual(llamadaDeCobro(k, v, { modo: "frecuencia_anual", gestion: 2025, total: 600 }), ["cobrar_frecuencia_anual", { p_clave: k, p_vehiculo: v, p_total_esperado: 600, p_gestion: 2025 }]);
+  // La caja elegida viaja con el cobro; la del ahorro, solo en el de hojas. Sin elegir no se envía nada.
+  const hoja = llamadaDeCobro(k, v, { modo: "hoja", lunes: ["2026-12-14"], ahorro: 10, total: 100, caja: "IB", cajaAhorro: "AB" })[1];
+  assert.deepEqual([hoja.p_caja, hoja.p_caja_ahorro], ["IB", "AB"]);
+  assert.equal(llamadaDeCobro(k, v, { modo: "nivelacion", gestion: 2025, total: 720, caja: "IB" })[1].p_caja, "IB");
+  assert.equal(envioCobroValido({ modo: "nivelacion", gestion: 2025, total: 720, caja: 3 }), false);
 });
 
 test("otro precio: viaja solo si se escribió, y tiene que ser un monto", () => {

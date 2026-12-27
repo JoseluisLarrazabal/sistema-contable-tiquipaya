@@ -16,6 +16,7 @@
 #  (n, o) anular la nivelación de la gestión anterior mientras otra caja cobra la primera semana de la actual, en los dos órdenes
 #  (q, r) devolver dos veces el mismo ahorro desde dos cajas, y anular un ahorro mientras se devuelve: nunca se devuelve de más
 #  (s) anular una carga de saldos de dos socios mientras se devuelve a uno de ellos desde otra caja
+#  (t, u, v) una persona con dos cajas: quitarle la elegida mientras cobra en ella, y dos cambios de la habitual a la vez
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ca1a0000-0000-0000-0000-0000000000a1
@@ -299,6 +300,24 @@ cruce s "select 1 from app.serie where org_id = '$ORG' and codigo = 'AS' for no 
   $CON "select public.anular_apertura('$CARGA', 'carga equivocada')" \
   $ADM "select public.registrar_devolucion_ahorro('s-2', jsonb_build_object('persona_id', '$SEGUNDO', 'importe', 30, 'moneda', 'BOB', 'tipo', 'ordinaria'))"
 ambas s "anular la carga y devolver a uno de sus socios a la vez terminan bien"
+
+# (t) una persona con dos cajas: quitarle la elegida mientras cobra en ella, en los dos órdenes, y dos cambios de la habitual a la vez
+cambiar() { echo "select public.cambiar_caja_asignada('$AUX', '$1', '$2')"; }
+cobro_en() { echo "select public.cobrar_hojas('$(clave "$1")', '$(vid "$2")', array['$LUNES']::date[], null, 90, p_caja => '$3')::text"; }
+hacer $CON "$(asignar $AUX IA)"
+hacer $CON "$(cambiar ID agregar)"
+carrera t $AUX "$(cobro_en 31 9 ID)" "$(clave 31)" $CON "$(cambiar ID quitar)" quita-t
+comprobar "(t) pasan las dos" "ok ok" "$(resultados t)"
+comprobar "(t) el cobro quedó en la caja elegida" "ID" "$(cajas_de 31)"
+hacer $CON "$(cambiar ID agregar)"
+carrera u $CON "$(cambiar ID quitar)" quita-u $AUX "$(cobro_en 32 13 ID)" "$(clave 32)"
+comprobar "(u) la asignación se quita y el cobro que venía detrás no entra" "ok fail" "$(resultados u)"
+grep -q 'no está asignada a quien cobra' "$OUT/u2.err" && ok "(u) y dice por qué" || fallo "(u) otro error: $(cat "$OUT/u2.err")"
+hacer $CON "$(cambiar ID agregar)"
+carrera v $CON "$(cambiar ID habitual)" hab-v $ADM "$(cambiar IA habitual)" hab-w
+comprobar "(v) los dos cambios de habitual terminan" "ok ok" "$(resultados v)"
+comprobar "(v) queda una sola habitual" "IA" "$(q -c "select string_agg(k.codigo, ',') from app.caja_usuario a join app.caja k on k.id = a.caja_id where a.org_id = '$ORG' and a.user_id = '$AUX' and a.tipo = 'ingresos' and a.habitual")"
+hacer $CON "$(cambiar ID quitar)"
 
 # (h) arqueos y cierre a la vez
 hacer $CON "select public.precierre_dia('pre-h', '$HOY')"

@@ -26,6 +26,8 @@ import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
 import { Gestiones } from "./gestiones";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
+import { EntraA, useCajas } from "../caja/entra-a";
+import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 // pendiente: la respuesta se perdió y no sabemos si el servidor registró el cobro; la clave se conserva y todo queda bloqueado.
@@ -53,6 +55,12 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const ahorroRef = useRef<HTMLInputElement>(null);
   const guardarHabitualRef = useRef<HTMLButtonElement>(null);
   const [efectivoTxt, setEfectivoTxt] = useState("");
+  const [caja, setCaja] = useState(""); // lo elegido para este cobro; "": la habitual
+  const [cajaAhorro, setCajaAhorro] = useState("");
+  const [cajasLeidas, setCajasLeidas] = useState<CajaCobro[] | null>(); // llegan con los datos del vehículo
+  const cajas = useCajas(cajasLeidas);
+  const cajaSel = cajaElegida(cajas, "ingresos", "BOB", caja);
+  const cajaAhorroSel = cajaElegida(cajas, "ahorro", "BOB", cajaAhorro);
   const [fase, setFase] = useState<Fase>("edicion");
   const [falla, setFalla] = useState<Falla | null>(null);
   const [errEfectivo, setErrEfectivo] = useState("");
@@ -120,6 +128,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       return false;
     }
     setDatos(r.datos);
+    setCajasLeidas(r.cajas);
     if (modoCarga === "pendiente") return true;
     setCarga("ok");
     if (modoCarga === "inicial") { cargado.current = true; seleccionDe(r.datos); }
@@ -272,8 +281,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   // Lo que se enviaría ahora, o null si no hay nada que cobrar.
   function calculado(): EnvioCobro | null {
     if (!base || unidades === 0 || sinAtrasadas) return null;
-    const otro = otroPrecio !== null ? { precio: aBs(otroPrecio) } : {};
-    if (modo === "hoja") return { ...otro, modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total), atraso };
+    const otro = { ...(otroPrecio !== null && { precio: aBs(otroPrecio) }), ...(cajaSel && { caja: cajaSel }) };
+    if (modo === "hoja") return { ...otro, modo, lunes: lunesSel, ahorro: ahorro > 0 ? aBs(ahorro) : null, total: aBs(total), atraso, ...(ahorro > 0 && cajaAhorroSel && { cajaAhorro: cajaAhorroSel }) };
     if (modo === "frecuencia_semanal") return { ...otro, modo, lunes: lunesSel, total: aBs(total) };
     if (modo === "frecuencia_anual" && debeAnual) return { ...otro, modo, gestion: debeAnual.gestion, total: aBs(total) };
     if (modo === "nivelacion" && aviso?.tipo === "falta") return { ...otro, modo, gestion: aviso.gestion, total: aBs(total), cantidad: aviso.faltante, unidad: aviso.unidad };
@@ -435,6 +444,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     setEnviado(null);
     setHecho(null);
     setNivelando(false);
+    setCaja("");
+    setCajaAhorro("");
     setAhorroManual(null);
     setPrecioEscrito(null);
     setAvisoHabitual({});
@@ -689,6 +700,8 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
             </div>
             <div className="total"><span className="tl">Total a cobrar</span><span className="tv" aria-live="polite">{sinAtrasadas && !mostrar ? "—" : formatearBs(totalPanel)}</span></div>
             <div className="panel-body">
+              {(base || mostrar) && <EntraA cajas={cajas} valor={mostrar ? (mostrar.caja ?? "") : cajaSel} fijo={bloqueado} onChange={(c) => { setCaja(c); cambioDeCobro(); }} />}
+              {(base || mostrar) && ahorroPanel > 0 && <EntraA cajas={cajas} tipo="ahorro" etiqueta="El ahorro entra a" valor={mostrar ? ((mostrar.modo === "hoja" && mostrar.cajaAhorro) || "") : cajaAhorroSel} fijo={bloqueado} onChange={(c) => { setCajaAhorro(c); cambioDeCobro(); }} />}
               <div className="field">
                 <label htmlFor="efectivo">Efectivo recibido (Bs)</label>
                 <input ref={efectivoRef} className="input cash num" id="efectivo" name="efectivo" inputMode="decimal" autoComplete="off" value={efectivoTxt}

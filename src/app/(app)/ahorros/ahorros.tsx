@@ -24,6 +24,8 @@ import { ahorroDeSocio, consultarAhorro, leerAhorros, registrarAhorro, type Ahor
 import type { Fila, Tasa } from "./datos";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
+import { EntraA, useCajas } from "../caja/entra-a";
+import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
 // registró el ahorro; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -32,7 +34,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: 
 const numero = (n: number) => String(n).padStart(6, "0");
 const monto = (v: number | string, moneda: string) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(aCentavos(Number(v)))}`;
 
-type Datos = { lista: Fila[]; tasa: Tasa; plazos: Plazos };
+type Datos = { lista: Fila[]; tasa: Tasa; plazos: Plazos; cajas: CajaCobro[] | null };
 type Persona = { nombre: string; codigo: string; placa: string | null };
 
 export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol: Rol; mira: boolean; inicial: Datos | null }) {
@@ -40,7 +42,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   const llave = llaveDe(LLAVE, papel);
   // mira: fiscalización, y el delegado mientras no le habiliten el ahorro. Buscan y leen, sin registrar ni imprimir.
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
-  const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null }, plazos: { ahorro: null, canaston: null } });
+  const [datos, setDatos] = useState<Datos>(inicial ?? { lista: [], tasa: { fecha: "", valor: null, ultima: null }, plazos: { ahorro: null, canaston: null }, cajas: null });
   const { lista, tasa, plazos } = datos;
   const cierre = plazos.ahorro?.cerrado ? plazos.ahorro : null; // fuera de plazo solo registra Contabilidad, con un motivo
   const [leido, setLeido] = useState(inicial !== null); // false = la última lectura falló: lo que se ve puede estar desfasado
@@ -65,6 +67,9 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   const foco = useRef<string | null>(null); // id a enfocar después del próximo render (antes el campo puede seguir deshabilitado o no existir)
   const editable = mira || est.fase === "edicion"; // quien solo mira siempre puede buscar
 
+  const cajas = useCajas(datos.cajas);
+  // Lo que se envía: al editar, con la caja que se ve; después, lo guardado en el primer envío.
+  const fe = est.fase === "edicion" ? { ...f, caja: cajaElegida(cajas, "ahorro", f.moneda, f.caja) } : f;
   const v = validarAhorro(f);
   const importe = v.ok ? v.importe : parsearMonto(f.importe);
   const enDolares = f.moneda === "USD";
@@ -97,12 +102,12 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   // Devuelve lo leído, o null si no se pudo. No toca el formulario ni la clave ni muestra errores: solo marca la lectura como desfasada.
   async function refrescar(): Promise<Datos | null> {
     try {
-      const r = await leerAhorros(papel?.fecha);
+      const r = await leerAhorros(papel?.fecha, papel?.usuario);
       if (!r.ok) {
         setLeido(false);
         return null;
       }
-      setDatos({ lista: r.lista, tasa: r.tasa, plazos: r.plazos });
+      setDatos({ lista: r.lista, tasa: r.tasa, plazos: r.plazos, cajas: r.cajas });
       setLeido(true);
       return r;
     } catch (e) {
@@ -126,7 +131,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
 
   async function enviar() {
     if (enVuelo.current || (fase !== "edicion" && fase !== "pendiente")) return;
-    const val = validarAhorro(f);
+    const val = validarAhorro(fe);
     if (!val.ok) {
       // Pendiente: los campos están bloqueados, el error se dice junto al botón.
       const campo = fase === "pendiente" ? undefined : val.campo;
@@ -146,13 +151,14 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
     }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
+    setF(fe); // lo que se envía queda fijo mientras no haya respuesta
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
-    guardarPendiente(almacenDeSesion(), llave, { usuario, clave: clave.current, entrada: f, aceptado: false, persona: persona ? { nombre: persona.nombre, codigo: persona.codigo } : null });
+    guardarPendiente(almacenDeSesion(), llave, { usuario, clave: clave.current, entrada: fe, aceptado: false, persona: persona ? { nombre: persona.nombre, codigo: persona.codigo } : null });
     let r;
     try {
-      r = await registrarAhorro(clave.current, f, papel);
+      r = await registrarAhorro(clave.current, fe, papel);
     } catch (e) {
       enVuelo.current = false;
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar, no es un corte de red
@@ -237,7 +243,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
       return;
     }
     if (clave.current) return; // un envío en curso o un ahorro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO, ["motivo"]);
+    const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO, ["motivo", "caja"]);
     if (!p) return;
     clave.current = p.clave;
     setF(p.entrada);
@@ -359,6 +365,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
             </div>
             <div className="total"><span className="tl">Entra a la caja de ahorro</span><span className="tv" aria-live="polite">{importe === null ? "—" : monto(importe / 100, f.moneda)}</span></div>
             <div className="panel-body">
+              <EntraA cajas={cajas} tipo="ahorro" moneda={f.moneda} valor={fe.caja} fijo={est.fase !== "edicion"} onChange={(c) => poner({ caja: c })} />
               <div className="err" role="alert" id="ah-falla" tabIndex={-1}>
                 {falla && !falla.campo && (
                   <>

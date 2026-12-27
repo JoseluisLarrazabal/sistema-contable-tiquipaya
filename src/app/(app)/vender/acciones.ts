@@ -16,9 +16,9 @@ export async function consultarVenta(clave: string): Promise<ConsultaInventario>
 }
 
 // Relee sin recargar la página. null: no se pudo leer (la pantalla conserva lo que tenía y lo dice).
-export async function releerVenta(fecha?: string): Promise<Lectura | null> {
+export async function releerVenta(fecha?: string, cobro?: string): Promise<Lectura | null> {
   try {
-    return await leerVenta(await crearCliente(), esFechaReal(fecha ?? "") ? fecha : undefined);
+    return await leerVenta(await crearCliente(), esFechaReal(fecha ?? "") ? fecha : undefined, cobro);
   } catch (e) {
     console.error("vender:", e);
     return null;

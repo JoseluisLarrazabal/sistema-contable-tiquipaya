@@ -16,6 +16,8 @@ import { consultarVenta, registrarVenta, releerVenta } from "./acciones";
 import type { Lectura } from "./datos";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
+import { EntraA, useCajas } from "../caja/entra-a";
+import { cajaElegida } from "@/lib/cajas-cobro";
 
 export function Vender({ usuario, anula, inicial }: { usuario: string; anula: boolean; inicial: Lectura | null }) {
   const [datos, setDatos] = useState<Lectura | null>(inicial);
@@ -29,7 +31,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
 
   async function releer() {
     try {
-      const r = await releerVenta(papel?.fecha);
+      const r = await releerVenta(papel?.fecha, papel?.usuario);
       if (r) setDatos(r);
       setFalloLectura(!r);
     } catch (e) {
@@ -69,10 +71,13 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const total = lineas.reduce((s, l) => s + l.n * l.precio, 0);
   const falta = lineas.find((l) => l.n > l.cantidad);
 
+  const cajas = useCajas(datos?.cajas);
+  const caja = fase === "edicion" ? cajaElegida(cajas, "ingresos", "BOB", f.caja) : f.caja;
+
   function cobrar() {
     // Lo escrito para un artículo que ya no está en la lista (se dio de baja mientras tanto) no viaja: si no, la venta quedaría trabada.
     const vigentes = Object.fromEntries(Object.entries(cantidades).filter(([c]) => articulos.some((a) => a.codigo === c)));
-    void envio.enviar(fase === "edicion" ? { lineas: JSON.stringify(vigentes), total: String(total) } : undefined);
+    void envio.enviar(fase === "edicion" ? { lineas: JSON.stringify(vigentes), total: String(total), caja } : undefined);
   }
 
   function otra() {
@@ -173,6 +178,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
               <div className="total"><span className="tl">Total Bs</span><span className="tv" aria-live="polite">{formatearMonto(total)}</span></div>
               <div className="panel-body">
                 {falta && <p className="err" role="alert" id={id("falta")}><Icono nombre="circle-alert" /><span>De {falta.nombre} {falta.cantidad === 1 ? "queda 1" : `quedan ${falta.cantidad}`}.</span></p>}
+                <EntraA cajas={cajas} valor={caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />
                 <PieEnvio envio={envio} boton={total > 0 ? `Cobrar ${formatearBs(total)}` : "Cobrar"} bloqueado={lineas.length === 0 || !!falta} />
               </div>
             </>

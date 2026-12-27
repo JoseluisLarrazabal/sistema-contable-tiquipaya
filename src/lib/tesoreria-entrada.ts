@@ -1,3 +1,4 @@
+import { conCaja } from "./cajas-cobro.ts";
 import { aBs, parsearMonto } from "./dinero.ts";
 import { bienFormado, MALOS, MALOS_GLOSA, MAX_IMPORTE, MIN_IMPORTE, s } from "./egresos-entrada.ts";
 import { Invalida, UUID } from "./socios-entrada.ts";
@@ -11,8 +12,8 @@ const mal = (campo: string, error: string) => ({ ok: false as const, campo, erro
 
 // ---------------------------------------------------------------- ahorro sin hoja
 // motivo: solo cuando la recepción de ahorros está cerrada; lo exige la base.
-export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string; motivo: string };
-export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB", motivo: "" };
+export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string; motivo: string; caja: string };
+export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB", motivo: "", caja: "" };
 export type AhorroValido = { ok: true; datos: Record<string, unknown>; importe: number } | ReturnType<typeof mal>;
 
 export function validarAhorro(e: EntradaAhorro): AhorroValido {
@@ -26,7 +27,7 @@ export function validarAhorro(e: EntradaAhorro): AhorroValido {
   const motivo = s(e.motivo).trim();
   if (motivo && (motivo.length < 3 || motivo.length > 200)) return mal("motivo", "Escribe el motivo (de 3 a 200 caracteres).");
   if (MALOS.test(motivo) || !bienFormado(motivo)) return mal("motivo", "El motivo contiene caracteres no permitidos.");
-  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}) } };
+  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}), ...conCaja(e.caja) } };
 }
 // En centavos, o el motivo por el que no vale.
 function importeAhorro(t: string): number | string {
@@ -39,8 +40,8 @@ function importeAhorro(t: string): number | string {
 
 // ---------------------------------------------------------------- devolución de ahorros
 export const MOTIVOS_DEVOLUCION = { venta_linea: "Venta de la línea", salud: "Emergencia de salud" } as const;
-export type EntradaDevolucion = { persona: string; moneda: string; importe: string; tipo: string; motivo: string; carta: string };
-export const DEVOLUCION_VACIA: EntradaDevolucion = { persona: "", moneda: "BOB", importe: "", tipo: "ordinaria", motivo: "", carta: "" };
+export type EntradaDevolucion = { persona: string; moneda: string; importe: string; tipo: string; motivo: string; carta: string; caja: string };
+export const DEVOLUCION_VACIA: EntradaDevolucion = { persona: "", moneda: "BOB", importe: "", tipo: "ordinaria", motivo: "", carta: "", caja: "" };
 
 export function validarDevolucion(e: EntradaDevolucion): { ok: true; datos: Record<string, unknown> } | ReturnType<typeof mal> {
   const persona = s(e.persona).trim();
@@ -48,7 +49,7 @@ export function validarDevolucion(e: EntradaDevolucion): { ok: true; datos: Reco
   if (e.tipo !== "ordinaria" && e.tipo !== "anticipada") return mal("tipo", "Elige el tipo de devolución.");
   const importe = importeAhorro(e.importe);
   if (typeof importe === "string") return mal("importe", importe);
-  const datos = { persona_id: persona, moneda: e.moneda, importe: aBs(importe), tipo: e.tipo };
+  const datos = { persona_id: persona, moneda: e.moneda, importe: aBs(importe), tipo: e.tipo, ...conCaja(e.caja) };
   if (e.tipo === "ordinaria") return { ok: true, datos };
   if (!Object.hasOwn(MOTIVOS_DEVOLUCION, s(e.motivo))) return mal("motivo", "Elige el motivo.");
   const carta = s(e.carta).trim();
