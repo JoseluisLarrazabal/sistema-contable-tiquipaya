@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
 import { coincide } from "@/lib/buscar";
@@ -203,7 +204,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
                   <td className="num">
                     {!v.anulado && (
                       <>
-                        <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${v.recibo}`} onClick={() => void imp.imprimir(v.operacion_id)}>Reimprimir</button>
+                        <BotonReimprimir recibo={v.recibo} disabled={imp.imprimiendo} onClick={() => void imp.imprimir(v.operacion_id)} />
                         {anula && <>{" "}<button type="button" className="enlace enlace-peligro" aria-label={`Anular ${v.recibo}`} onClick={() => setAnular(v.operacion_id)}>Anular</button></>}
                       </>
                     )}

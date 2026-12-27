@@ -193,6 +193,11 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .recent .tbl :is(th, td):first-child { padding-left: 16px; } /* la esquina redonda no toca el texto */
 .recent .tbl :is(th, td):last-child { padding-right: 16px; }
 .recent td .enlace + .enlace { margin-left: 8px; }
+/* Reimprimir es solo el icono: el blanco es de 32 px con ratón y de 44 px con el dedo o en pantalla angosta */
+.enlace.reimprimir { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; vertical-align: middle; border-radius: var(--radius); }
+.enlace.reimprimir:hover { background: var(--color-sunken); }
+.enlace.reimprimir:disabled { opacity: .5; }
+@media (max-width: 920px), (pointer: coarse) { .enlace.reimprimir { min-width: 44px; min-height: 44px; } }
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl th { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--color-ink); white-space: nowrap; }
 .tbl th.num, .tbl td.num { text-align: right; }

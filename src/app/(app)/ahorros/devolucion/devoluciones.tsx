@@ -4,6 +4,7 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
@@ -190,7 +191,7 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
                     <td className="cta-que">{h.glosa}</td>
                     <td className="num">{dinero(h.total, h.moneda)}</td>
                     <td>
-                      {!soloMira(rol) && <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${recibo(h.serie, h.numero)}`} onClick={() => void imp.imprimir(h.operacion_id)}>Reimprimir</button>}
+                      {!soloMira(rol) && <BotonReimprimir recibo={recibo(h.serie, h.numero)} disabled={imp.imprimiendo} onClick={() => void imp.imprimir(h.operacion_id)} />}
                       {escribe(rol) && !h.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${recibo(h.serie, h.numero)}`} onClick={() => setAnular(h.operacion_id)}>Anular</button>}
                     </td>
                   </tr>

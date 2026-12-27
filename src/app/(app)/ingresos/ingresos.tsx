@@ -8,6 +8,7 @@ import { Combobox } from "@/components/combobox";
 import { ConceptoOtro, type DatosOtro } from "@/components/concepto-otro";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
@@ -601,7 +602,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     </td>
                     <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
                     <td className="num">{monto(aCentavos(r.total), r.moneda)}</td>
-                    <td>{!soloLectura && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
+                    <td>{!soloLectura && <BotonReimprimir recibo={`${r.serie} ${numero(r.numero)}`} disabled={imprimiendo} onClick={() => void imprimir(r.operacion_id)} />}
                       {escribe(rol) && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}
