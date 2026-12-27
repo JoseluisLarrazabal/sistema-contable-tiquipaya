@@ -51,8 +51,6 @@ function Hoja({ c }: { c: Conteo }) {
             <dt>Saldo del arqueo anterior</dt><dd>{m(c.saldo_inicial)}</dd>
             <dt>Esperado en caja</dt><dd>{m(c.esperado)}</dd>
             <dt>Contado</dt><dd>{m(c.contado)}</dd>
-            {Number(c.tasa_usd) > 0 && <><dt>Tipo de cambio (BCB)</dt><dd>{`Bs ${c.tasa_usd} por USD`}</dd></>}
-            {Number(c.contado_usd) > 0 && Number(c.tasa_usd) > 0 && <><dt>Contado USD en Bs</dt><dd>{m(Number(c.contado_usd) * Number(c.tasa_usd))}</dd></>}
             <dt className="fuerte">Resultado</dt><dd className="fuerte">{textoDiferencia(dif, c.moneda)}</dd>
           </dl>
           <table className="arq-usuarios">

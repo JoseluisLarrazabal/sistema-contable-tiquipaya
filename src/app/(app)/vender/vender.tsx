@@ -6,7 +6,7 @@ import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
 import { coincide } from "@/lib/buscar";
-import { formatearBs, formatearMonto } from "@/lib/dinero";
+import { formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { cantidadEntera, leerCantidades, validarVenta, VENTA_VACIA } from "@/lib/inventario-entrada";
 import type { DocInventario } from "@/lib/inventario-rpc";
 import { PieEnvio, useEnvio } from "../cuentas/use-envio";
@@ -21,6 +21,9 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const [datos, setDatos] = useState<Lectura | null>(inicial);
   const [falloLectura, setFalloLectura] = useState(false);
   const [comprador, setComprador] = useState("");
+  const [reposicionDetalle, setReposicionDetalle] = useState("");
+  const [reposicionImporte, setReposicionImporte] = useState("");
+  const [reposiciones, setReposiciones] = useState<{ detalle: string; importe: number }[]>([]);
   const [anular, setAnular] = useState<string | null>(null);
   const [filtro, setFiltro] = useState("");
   const buscador = useRef<ControlBusqueda>(null);
@@ -138,6 +141,43 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
               alEditar={() => { envio.recordar(null); setComprador(""); poner({ persona: "", vehiculo: "" }); }} />
             <p className="hint" role="status">{comprador ? `El recibo saldrá a nombre de ${comprador}.` : "Si no eliges a nadie, el recibo sale sin nombre."}</p>
           </fieldset>
+
+          <fieldset className="eg-ben" disabled={!editable}>
+            <legend>Reposición de material</legend>
+            <div className="field">
+              <label htmlFor={id("reposicion-detalle")}>Detalle de la reposición</label>
+              <input id={id("reposicion-detalle")} type="text" className="input" autoComplete="off" value={reposicionDetalle}
+                onChange={(e) => setReposicionDetalle(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor={id("reposicion-importe")}>Importe (Bs)</label>
+              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                <input id={id("reposicion-importe")} type="number" className="input num" inputMode="decimal" autoComplete="off" value={reposicionImporte}
+                  onChange={(e) => setReposicionImporte(e.target.value)} />
+                <button type="button" className="btn" disabled={!editable || !reposicionDetalle.trim() || !reposicionImporte.trim()}
+                  onClick={() => {
+                    const c = parsearMonto(reposicionImporte);
+                    if (c === null) return;
+                    setReposiciones((a) => [...a, { detalle: reposicionDetalle.trim(), importe: c }]);
+                    setReposicionDetalle("");
+                    setReposicionImporte("");
+                  }}>
+                  +
+                  Agregar al cobro
+                </button>
+              </div>
+            </div>
+            {reposiciones.length > 0 && (
+              <ul style={{ margin: "0.5rem 0 0", padding: 0, listStyle: "none" }}>
+                {reposiciones.map((r, i) => (
+                  <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
+                    <span>{r.detalle}</span>
+                    <span className="num">{formatearMonto(r.importe)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </fieldset>
         </div>
 
         <aside className="s-panel panel" aria-label="Total de la venta">
@@ -164,9 +204,10 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
           ) : (
             <>
               <div className="panel-body">
-                {lineas.length === 0 ? <p className="hint">Escribe la cantidad de cada artículo que se lleva.</p> : (
+                {lineas.length === 0 && reposiciones.length === 0 ? <p className="hint">Escribe la cantidad de cada artículo que se lleva.</p> : (
                   <dl className="lines">
                     {lineas.map((l) => <Fragment key={l.codigo}><dt>{l.n} × {l.nombre}</dt><dd>{formatearMonto(l.n * l.precio)}</dd></Fragment>)}
+                    {reposiciones.map((r, i) => <Fragment key={`r-${i}`}><dt>{r.detalle}</dt><dd>{formatearMonto(r.importe)}</dd></Fragment>)}
                   </dl>
                 )}
               </div>
@@ -197,7 +238,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
                   <td className="num">
                     {!v.anulado && (
                       <>
-                        <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${v.recibo}`} onClick={() => void imp.imprimir(v.operacion_id)}>Reimprimir</button>
+                        <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${v.recibo}`} onClick={() => void imp.imprimir(v.operacion_id)}><Icono nombre="printer" /></button>
                         {anula && <>{" "}<button type="button" className="enlace enlace-peligro" aria-label={`Anular ${v.recibo}`} onClick={() => setAnular(v.operacion_id)}>Anular</button></>}
                       </>
                     )}

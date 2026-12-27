@@ -18,7 +18,7 @@ import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
-import { consultarIngreso, consultarRequisitos, crearConceptoRapido, leerIngresos, leerIngresosPeriodo, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
+import { consultarIngreso, consultarRequisitos, crearConceptoRapido, leerIngresos, leerIngresosPeriodo, obtenerTasaBCB, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
 import { esRequisitoPago, REQUISITOS, type Requisito } from "@/lib/conceptos";
 import { imprimirComo } from "@/lib/imprimir";
 import { llaveDe } from "@/lib/contingencia";
@@ -81,11 +81,14 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const [conceptoFiltro, setConceptoFiltro] = useState("");
   const [listaPeriodo, setListaPeriodo] = useState<Fila[] | null>(null);
   const [cargandoPeriodo, setCargandoPeriodo] = useState(false);
+  const [tasaBcb, setTasaBcb] = useState<number | null>(null);
+  const [tasaBcbActualizada, setTasaBcbActualizada] = useState<Date | null>(null);
   const libre = concepto?.libre === true; // solo en un concepto de importe libre se elige el fondo; con tarifa se aplica el del concepto (lo exige el servidor)
   // En dólares, solo lo que no tiene precio fijo. Si la lectura de la tasa falló no se bloquea: la base lo rechaza con su propio mensaje.
   const moneda = est.fase === "edicion" && !libre ? "BOB" : f.moneda; // el concepto pudo pasar a tener precio con la pantalla abierta
   const enDolares = moneda === "USD";
-  const faltaTasa = enDolares && leido && tasa.valor === null;
+  // Al cobrar en dólares se convierte a bolivianos con la tasa BCB del día: se necesita esa tasa.
+  const faltaTasa = enDolares && tasaBcb === null;
   // Concepto con tarifa: el total se muestra, no se escribe. Se calcula mientras se edita; en cualquier otra fase vale lo que se envió (no cambia si el catálogo se relee).
   const derivado = concepto && !concepto.libre && concepto.precio !== null && /^\d{1,3}$/.test(f.cantidad) ? concepto.precio * Number(f.cantidad) : null;
   const importeTxt = est.fase === "edicion" && concepto && !concepto.libre ? (derivado === null ? "" : (derivado / 100).toFixed(2)) : f.importe;
@@ -112,7 +115,21 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       .catch((e) => { unstable_rethrow(e); if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r: null }); });
     return () => { vigente = false; };
   }, [req, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
-  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel });
+
+  // Tasa del dólar del BCB: se consulta al elegir dólares y se actualiza cada 5 minutos.
+  useEffect(() => {
+    if (!enDolares) return;
+    let vivo = true;
+    const leer = () => { obtenerTasaBCB().then((v) => { if (vivo) { setTasaBcb(v); setTasaBcbActualizada(new Date()); } }); };
+    leer();
+    const id = setInterval(leer, 5 * 60 * 1000);
+    return () => { vivo = false; clearInterval(id); };
+  }, [enDolares]);
+  // Al cobrar en dólares, se convierte a bolivianos con la tasa BCB antes de registrar: el cobro queda en Bs.
+  const importeConvertido = enDolares && tasaBcb !== null ? ((parsearMonto(importeTxt) ?? 0) / 100) * tasaBcb : null;
+  const importeEnvio = importeConvertido !== null ? importeConvertido.toFixed(2) : importeTxt;
+  const monedaEnvio = enDolares ? "BOB" : moneda;
+  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda: monedaEnvio, importe: importeEnvio, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
   // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
@@ -465,15 +482,14 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     aria-describedby={desc("cantidad")} onChange={(e) => poner({ cantidad: e.target.value })} />
                 </div>
               )}
-              {libre && (
-                <div className="field">
-                  <label htmlFor="in-moneda">Moneda</label>
-                  <select id="in-moneda" name="moneda" className="input" value={f.moneda} disabled={!editable} aria-invalid={err("moneda")} aria-describedby={desc("moneda")} onChange={(e) => poner({ moneda: e.target.value })}>
-                    <option value="BOB">Bolivianos (Bs)</option>
-                    <option value="USD">Dólares (USD)</option>
-                  </select>
-                </div>
-              )}
+              <div className="field">
+                <label htmlFor="in-moneda">Moneda</label>
+                <select id="in-moneda" name="moneda" className="input" value={libre ? f.moneda : "BOB"} disabled={!editable || !libre} aria-invalid={err("moneda")} aria-describedby={desc("moneda")} onChange={(e) => poner({ moneda: e.target.value })}>
+                  <option value="BOB">Bolivianos (Bs)</option>
+                  <option value="USD">Dólares (USD)</option>
+                </select>
+                {enDolares && <span className="hint">Tasa BCB actual: {tasaBcb === null ? "consultando…" : `${tasaTexto(tasaBcb)} Bs por dólar`}</span>}
+              </div>
               {libre && (
                 <div className="field">
                   <label htmlFor="in-importe">Importe ({enDolares ? "USD" : "Bs"})</label>
@@ -509,8 +525,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
               )}
             </div>
             {faltaTasa && (
-              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se cobra en dólares.{" "}
-                {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">Registrar la tasa</Link> : "La registra Contabilidad"}.</span></p>
+              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No se pudo obtener la tasa del BCB: sin ella no se convierte el cobro en dólares. Revisa la conexión e intenta de nuevo.</span></p>
             )}
             {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
 
@@ -557,10 +572,10 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     <dt>Concepto</dt><dd>{concepto?.nombre ?? "—"}</dd>
                     {concepto && !libre && concepto.precio !== null && <><dt>Precio</dt><dd className="num">{formatearBs(concepto.precio)}{cantidad > 1 ? ` × ${cantidad}` : ""}</dd></>}
                     {pide && <><dt>Gestión</dt><dd className="num">{gestionSel || "—"}</dd></>}
-                    {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd className="num">{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                    {enDolares && <><dt>Tasa BCB (conversión)</dt><dd className="num">{tasaBcb === null ? "Consultando…" : `${tasaTexto(tasaBcb)} Bs por dólar`}</dd></>}
                   </dl>
                 </div>
-                <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, moneda)}</span></div>
+                <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, monedaEnvio)}</span></div>
                 <div className="panel-body">
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
@@ -595,7 +610,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     </div>
                   ) : (
                     <button type="submit" id="in-registrar" form="in-form" className="btn btn-primary btn-big" disabled={conceptos.length === 0 || fase === "enviando" || faltaTasa} aria-describedby="in-falla">
-                      {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && concepto ? `Cobrar ${monto(importe, moneda)}` : "Cobrar"}
+                      {fase === "enviando" ? <><Icono nombre="loader-circle" className="spin" />Guardando…</> : importe !== null && concepto ? `Cobrar ${monto(importe, monedaEnvio)}` : "Cobrar"}
                     </button>
                   )}
                   <p className="saving-note" role="status">{fase === "enviando" ? "Guardando el cobro, no cierres la página." : ""}</p>
@@ -627,7 +642,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                     </td>
                     <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
                     <td className="num">{monto(aCentavos(r.total), r.moneda)}</td>
-                    <td>{!soloLectura && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
+                    <td>{!soloLectura && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}><Icono nombre="printer" /></button>}
                       {escribe(rol) && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}

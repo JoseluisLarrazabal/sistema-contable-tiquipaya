@@ -281,7 +281,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   const hechoMoneda = f.moneda;
   const saldo = delSocio === null ? "—" : delSocio === "error" ? "No se pudo leer" : delSocio.ahorrado.length === 0 ? "Nada todavía" : delSocio.ahorrado.map((a) => monto(a.saldo, a.moneda)).join(" · ");
   const reimprimir = (r: { operacion_id: string; serie: string; numero: number }) => (
-    <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>
+    <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}><Icono nombre="printer" /></button>
   );
 
   return (

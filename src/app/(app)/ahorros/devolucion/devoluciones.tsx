@@ -185,7 +185,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
                     <td className="cta-que">{h.glosa}</td>
                     <td className="num">{dinero(h.total, h.moneda)}</td>
                     <td>
-                      {!soloMira(rol) && <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${recibo(h.serie, h.numero)}`} onClick={() => void imp.imprimir(h.operacion_id)}>Reimprimir</button>}
+                      {!soloMira(rol) && <button type="button" className="enlace" disabled={imp.imprimiendo} aria-label={`Reimprimir ${recibo(h.serie, h.numero)}`} onClick={() => void imp.imprimir(h.operacion_id)}><Icono nombre="printer" /></button>}
                       {escribe(rol) && !h.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${recibo(h.serie, h.numero)}`} onClick={() => setAnular(h.operacion_id)}>Anular</button>}
                     </td>
                   </tr>

@@ -1,6 +1,18 @@
 "use server";
 
 import { crearCliente } from "@/lib/supabase/server";
+
+export async function obtenerTasaBCB(): Promise<number | null> {
+  try {
+    const r = await fetch("https://apibcb.cucu.bo/api/v1/tc/usd", { cache: "no-store" });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { tc_oficial?: { valor?: number } };
+    const v = j?.tc_oficial?.valor;
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
 import { mensajeDeError } from "@/lib/errores";
 import { esSesion } from "@/lib/envio-servidor";
 import { validarIngreso, type EntradaIngreso } from "@/lib/ingresos-entrada";

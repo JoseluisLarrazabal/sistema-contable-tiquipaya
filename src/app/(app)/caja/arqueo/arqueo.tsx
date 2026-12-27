@@ -9,7 +9,7 @@ import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
 import { avisoPosterior } from "@/lib/cierre";
-import { cerrarConteo, detalleConteo, guardarConteo, obtenerTasaBCB, type Conteo, type Respuesta } from "./acciones";
+import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
 export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
@@ -53,13 +53,6 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
 
   const total = useMemo(() => totalContado(datos.cortes, cant), [datos.cortes, cant]);
   const totalUsd = useMemo(() => totalContado(CORTES_USD, cantUsd), [cantUsd]);
-  const [tasaUsd, setTasaUsd] = useState<number | null>(null);
-  useEffect(() => {
-    if (!muestraUsd) return;
-    let vivo = true;
-    obtenerTasaBCB().then((v) => { if (vivo) setTasaUsd(v); });
-    return () => { vivo = false; };
-  }, [muestraUsd]);
   const malas = cant.map((t) => parsearCantidad(t) === null);
   const malasUsd = cantUsd.map((t) => parsearCantidad(t) === null);
   const hayMalas = malas.some(Boolean) || (muestraUsd && malasUsd.some(Boolean));
@@ -98,7 +91,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   const guardar = () => {
     if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
     if (pideMotivo && motivo.trim().length < 3) { setError("Esta caja ya se contó: escribe el motivo del nuevo conteo (al menos 3 letras)."); motivoRef.current?.focus(); return; }
-    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : "", muestraUsd ? armarCortes(CORTES_USD, cantUsd) : undefined, muestraUsd ? tasaUsd : null), olvidar));
+    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : "", muestraUsd ? armarCortes(CORTES_USD, cantUsd) : undefined), olvidar));
   };
   const cerrar = () => {
     if (!conteo) return;
@@ -236,8 +229,6 @@ function Resultado({ c, veCierre, mon, justificar, just, setJust, pendiente, imp
         <dl className="lines">
           <dt>Contado</dt><dd>{montoMoneda(cents(c.contado), mon)}</dd>
           {Number(c.contado_usd) > 0 && <><dt>Contado USD</dt><dd>{`USD ${formatearMonto(aCentavos(Number(c.contado_usd)))}`}</dd></>}
-          {Number(c.tasa_usd) > 0 && <><dt>Tipo de cambio (BCB)</dt><dd>{`Bs ${c.tasa_usd} por dólar`}</dd></>}
-          {Number(c.contado_usd) > 0 && Number(c.tasa_usd) > 0 && <><dt>Contado USD en Bs</dt><dd>{`Bs ${formatearMonto(aCentavos(Number(c.contado_usd) * Number(c.tasa_usd)))}`}</dd></>}
           <dt>Esperado en caja</dt><dd>{montoMoneda(cents(c.esperado), mon)}</dd>
           <dt>Saldo del arqueo anterior</dt><dd>{montoMoneda(cents(c.saldo_inicial), mon)}</dd>
           {c.dia && <><dt>Día que se cierra</dt><dd>{fecha(c.dia)}</dd></>}
