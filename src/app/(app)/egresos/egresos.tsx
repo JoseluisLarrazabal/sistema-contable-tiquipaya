@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
+import { Combobox } from "@/components/combobox";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
@@ -295,10 +296,8 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
               </div>
               <div className="field">
                 <label htmlFor="eg-concepto">Concepto</label>
-                <select id="eg-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto", "eg-concepto-h")} onChange={(e) => poner({ concepto: e.target.value, fondo: fondoDe(e.target.value) ?? "" })}>
-                  <option value="">Elige el concepto</option>
-                  {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
-                </select>
+                <Combobox id="eg-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, label: c.nombre }))}
+                  value={f.concepto} onChange={(v) => poner({ concepto: v, fondo: fondoDe(v) ?? "" })} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto", "eg-concepto-h")} />
                 {f.concepto && <span id="eg-concepto-h" className={fondoCerrado ? "hint hint-alerta" : "hint"}>{fondoCerrado ? `El fondo ${fondo} de este concepto está cerrado: hay que cambiarlo en Configuración, Conceptos.` : fondo ? `Fondo: ${fondos.find((x) => x.codigo === fondo)?.nombre ?? fondo}.` : "No lleva fondo."}</span>}
               </div>
               <div className="field">

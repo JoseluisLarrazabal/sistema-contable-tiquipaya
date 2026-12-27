@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearBs } from "@/lib/dinero";
 import { actualizarDeudasHojas, reconocerDeudasHojas, type ResultadoHojas } from "../acciones";
@@ -144,7 +145,7 @@ export function Lista({ datos, registra }: { datos: Propuestas; registra: boolea
         <div className="caja">
           <div className="lib-form">
             <div className="field"><label htmlFor={idFecha}>Fecha del asiento</label>
-              <input id={idFecha} type="date" className="input" value={fecha} min={desde} max={hasta} disabled={enviando}
+              <FechaTexto id={idFecha} className="input" value={fecha} min={desde} max={hasta} disabled={enviando}
                 aria-describedby={elegidas.length > 0 && fuera ? `${idFecha}-r` : undefined}
                 onChange={(e) => { setFecha(e.target.value); setConfirmando(false); }} />
             </div>

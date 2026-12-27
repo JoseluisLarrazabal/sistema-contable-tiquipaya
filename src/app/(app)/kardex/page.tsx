@@ -11,6 +11,7 @@ import { REQUISITOS } from "@/lib/conceptos";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
+import { FechaTexto } from "@/components/fecha-texto";
 import { lineas as leerLineas } from "../socios/datos";
 import { gestiones as leerGestiones } from "../configuracion/datos";
 import { Buscador } from "./buscador";
@@ -79,7 +80,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
             </div>
             {e.vista === "canaston" && (
               <div className="field"><label htmlFor="kdx-corte">Fecha de corte</label>
-                <input id="kdx-corte" name="corte" type="date" autoComplete="off" className="input" defaultValue={e.corte ?? hoy} max={hoy} required />
+                <FechaTexto id="kdx-corte" name="corte" className="input" defaultValue={e.corte ?? hoy} max={hoy} required />
               </div>
             )}
             {e.vista === "cuota" && (

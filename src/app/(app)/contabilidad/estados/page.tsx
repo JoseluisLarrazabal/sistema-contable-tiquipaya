@@ -11,6 +11,7 @@ import { rutaLibro } from "@/lib/libros";
 import { dinero, sumarDias, validarPeriodo } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
+import { FechaTexto } from "@/components/fecha-texto";
 import { leerConciliacion } from "../conciliacion/datos";
 import type { Estados, Flujo, Nota, Patrimonio } from "@/lib/eeff";
 import { DetalleFlujo, DetallePatrimonio, HojaFlujo, HojaPatrimonio } from "./complementarios";
@@ -152,7 +153,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <h1 id="titulo" className="h1-soc">Estados financieros</h1>
       <p className="ef-marca"><strong>{MARCA}</strong><span>Sin revisar ni aprobar: no sirve para presentar ante terceros.</span></p>
       <form method="get" className="lib-form" aria-label="Fecha de corte" key={corte}>
-        <div className="field"><label htmlFor="ef-corte">Fecha de corte</label><input id="ef-corte" name="corte" type="date" autoComplete="off" className="input" defaultValue={corte} max={hoy} required /></div>
+        <div className="field"><label htmlFor="ef-corte">Fecha de corte</label><FechaTexto id="ef-corte" name="corte" className="input" defaultValue={corte} max={hoy} required /></div>
         <button type="submit" className="btn btn-primary">Ver</button>
         <div className="rep-atajos">{atajos.map((a) => <Link key={a.etiqueta} className="btn" href={a.href}>{a.etiqueta}</Link>)}</div>
       </form>

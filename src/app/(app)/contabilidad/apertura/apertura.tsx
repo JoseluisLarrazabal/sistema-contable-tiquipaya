@@ -5,6 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { AnularAsiento, type Asiento } from "@/components/anular-asiento";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { MAX_BYTES, MAX_FILAS } from "@/lib/apertura-csv";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
@@ -138,7 +139,7 @@ export function Apertura({ usuario, rol, inicial }: { usuario: string; rol: Rol;
           <div className="frm-campos">
             <div className="field">
               <label htmlFor={id("fecha")}>Fecha de los saldos</label>
-              <input id={id("fecha")} type="date" className="input" required max={estado.hoy} value={entrada.fecha} disabled={!editable}
+              <FechaTexto id={id("fecha")} className="input" required max={estado.hoy} value={entrada.fecha} disabled={!editable}
                 aria-invalid={envio.invalido("fecha")} aria-describedby={envio.desc("fecha")} onChange={(e) => envio.poner({ fecha: e.target.value })} />
             </div>
             <div className="field">

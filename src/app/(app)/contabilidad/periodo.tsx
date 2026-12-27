@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { anioDe, clavePeriodo, periodosGestion } from "@/lib/libros";
+import { FechaTexto } from "@/components/fecha-texto";
 
 // Gestión y periodo rellenan Desde y Hasta; escribir las fechas a mano también vale. Al servidor solo van las dos fechas.
 export function PeriodoLibro({ desde: d0, hasta: h0, hoy, anios }: { desde: string; hasta: string; hoy: string; anios: number[] }) {
@@ -28,9 +29,9 @@ export function PeriodoLibro({ desde: d0, hasta: h0, hoy, anios }: { desde: stri
         </select>
       </div>
       <div className="field"><label htmlFor="lib-desde">Desde</label>
-        <input id="lib-desde" name="desde" type="date" autoComplete="off" className="input" value={desde} max={hoy} required onChange={(e) => setPeriodo({ desde: e.target.value, hasta })} /></div>
+        <FechaTexto id="lib-desde" name="desde" className="input" value={desde} max={hoy} required onChange={(e) => setPeriodo({ desde: e.target.value, hasta })} /></div>
       <div className="field"><label htmlFor="lib-hasta">Hasta</label>
-        <input id="lib-hasta" name="hasta" type="date" autoComplete="off" className="input" value={hasta} max={hoy} required onChange={(e) => setPeriodo({ desde, hasta: e.target.value })} /></div>
+        <FechaTexto id="lib-hasta" name="hasta" className="input" value={hasta} max={hoy} required onChange={(e) => setPeriodo({ desde, hasta: e.target.value })} /></div>
     </>
   );
 }

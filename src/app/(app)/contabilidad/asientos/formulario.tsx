@@ -5,6 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { CajaBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, ponerLineas, totales, validarAsiento, type CuentaOpcion, type EntradaAsiento, type Linea } from "@/lib/asientos-entrada";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
@@ -112,7 +113,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
       <div className="frm-campos">
         <div className="field">
           <label htmlFor={id("fecha")}>Fecha</label>
-          <input id={id("fecha")} type="date" className="input" value={f.fecha} max={fechaHoy()} readOnly={!editable} aria-invalid={invalido("fecha")} aria-describedby={desc("fecha")} onChange={(e) => poner({ fecha: e.target.value })} />
+          <FechaTexto id={id("fecha")} className="input" value={f.fecha} max={fechaHoy()} readOnly={!editable} aria-invalid={invalido("fecha")} aria-describedby={desc("fecha")} onChange={(e) => poner({ fecha: e.target.value })} />
         </div>
         <div className="field">
           <label htmlFor={id("respaldo")}>Respaldo</label>

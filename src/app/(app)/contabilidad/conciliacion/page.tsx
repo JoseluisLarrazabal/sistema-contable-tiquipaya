@@ -8,6 +8,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { rutaLibro } from "@/lib/libros";
 import { dinero, sumarDias, validarPeriodo } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { leerConciliacion, type Conciliacion, type Cuenta, type Grupo, type Movimiento } from "./datos";
 
 export const metadata = { title: "Control de saldos" };
@@ -160,7 +161,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <h1 id="titulo" className="h1-soc">Control de saldos</h1>
       <p className="hint">Compara el libro contable con el detalle de socios, deudas, materiales y cajas que guarda el sistema. No cambia nada. Para comparar con el banco está <Link href="/contabilidad/conciliacion-banco">Conciliación bancaria</Link>.</p>
       <form method="get" className="lib-form" aria-label="Fecha de corte" key={corte}>
-        <div className="field"><label htmlFor="con-corte">Fecha de corte</label><input id="con-corte" name="corte" type="date" autoComplete="off" className="input" defaultValue={corte} max={hoy} required /></div>
+        <div className="field"><label htmlFor="con-corte">Fecha de corte</label><FechaTexto id="con-corte" name="corte" className="input" defaultValue={corte} max={hoy} required /></div>
         <button type="submit" className="btn btn-primary">Ver</button>
         <div className="rep-atajos"><Link className="btn" href={RUTA}>Hoy</Link><Link className="btn" href={`${RUTA}?corte=${finMes}`}>Fin del mes pasado</Link></div>
       </form>
