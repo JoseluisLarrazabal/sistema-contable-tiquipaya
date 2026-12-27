@@ -48,17 +48,21 @@ export function ParaQue({ uso, nota, moneda, datos, cuentas }: { uso?: TipoUso; 
       </div>
       {elegido === uso && !soloBs && (
         <>
-          {datos.otroPlan && (uso === "ingreso" || uso === "gasto") && (
-            <p className="hint frm-todo">Hay otro plan programado y esta cuenta no está en él: la base no dejará crear el uso. Agrégala como «Solo contabilidad».</p>
+          {datos.otroPlan && (
+            <p className="hint frm-todo">
+              {uso === "ingreso" || uso === "gasto"
+                ? "Hay otro plan programado: si no tiene esta cuenta, no se podrá crear el cobro o el pago. En ese caso agrégala como «Solo contabilidad»."
+                : "Hay otro plan programado: si no tiene esta cuenta, lo que crees ahora dejará de servir el día que empiece ese plan."}
+            </p>
           )}
           {uso === "caja" && <Caja datos={datos} moneda={moneda} />}
           {uso === "banco" && <Banco />}
           {uso === "ingreso" && <Ingreso datos={datos} />}
           {uso === "gasto" && (
-            <Elegir name="fondo_gasto" etiqueta="Fondo" required defaultValue="" ayuda="Lo registran Administración y Contabilidad. En Egresos el fondo no se cambia: con «Al registrar» el gasto queda sin fondo fijo.">
+            <Elegir name="fondo_gasto" etiqueta="Fondo" required defaultValue="" ayuda="Lo registran Administración y Contabilidad. En Egresos el fondo no se cambia: con «Sin fondo fijo» el gasto queda sin fondo.">
               <option value="" disabled>Elige…</option>
               {datos.fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
-              <option value="-">Al registrar (sin fondo fijo)</option>
+              <option value="-">Sin fondo fijo</option>
             </Elegir>
           )}
           {(uso === "cobrar" || uso === "pagar") && (
@@ -198,7 +202,7 @@ function Activo({ datos, cuentas }: { datos: DatosUso; cuentas: CuentaPlan[] }) 
 export function DondeAparece({ hecho }: { hecho: Hecho }) {
   const { texto, enlaces } = lugaresDeUso(hecho);
   return (
-    <div className="cfg-aviso plan-hecho" role="status">
+    <div className="cfg-aviso plan-hecho">
       <p>{texto}</p>
       {enlaces.length > 0 && <p className="plan-enlaces">{enlaces.map(([href, t]) => <Link key={href} href={href}>{t}</Link>)}</p>}
     </div>

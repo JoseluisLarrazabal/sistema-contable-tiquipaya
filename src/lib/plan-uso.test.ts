@@ -17,6 +17,8 @@ test("qué se pregunta según el grupo", () => {
   assert.equal(uso("2110103", "pasivo", "acreedora"), "pagar");
   assert.equal(uso("4120109", "ingreso", "acreedora"), "ingreso");
   assert.equal(uso("5110101", "gasto"), "gasto");
+  assert.equal(uso("4120109", "ingreso"), undefined); // un ingreso que resta no se cobra
+  assert.equal(uso("5110101", "gasto", "acreedora"), undefined);
   assert.equal(uso("1230807", "activo"), "activo");
   for (const c of ["1230104", "1230303", "1240112", "1130104"]) {
     const r = usoDeCuenta(c, "activo", "deudora");
@@ -62,6 +64,7 @@ test("activo: vida y fondo quedan vacíos si no se escriben", () => {
     tipo: "activo", acumulada: { codigo: "1240112", nombre: "Depreciación acumulada de Muebles" }, gasto: { codigo: "6210103" }, vida: null, fondo: null,
   });
   assert.throws(() => leerUso(f({ uso: "activo", nombre: "M", ac_codigo: "1240112" })), /gasto de depreciación/);
+  assert.throws(() => leerUso(f({ uso: "activo", nombre: "M", auxiliar: "si" })), /subcuenta por persona/);
 });
 
 test("lo que no se ofrece se dice", () => {

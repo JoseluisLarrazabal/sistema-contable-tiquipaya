@@ -58,7 +58,8 @@ export function FormAgregar({ plan, cuentas, madre, raiz, usos }: { plan: string
         <input type="hidden" name="plan" value={plan} />
         <CamposAgregar cuentas={cuentas} inicial={madre} raiz={raiz} usos={usos} />
       </FormAccion>
-      {hecho && <DondeAparece hecho={hecho} />}
+      {/* La región está siempre: así el lector de pantalla anuncia lo que entra en ella. */}
+      <div role="status">{hecho && <DondeAparece hecho={hecho} />}</div>
     </>
   );
 }
@@ -83,7 +84,8 @@ function CamposAgregar({ cuentas, inicial, raiz, usos }: { cuentas: CuentaPlan[]
   const { clase, naturaleza } = tipo ?? h ?? { clase: "", naturaleza: "" };
   const rubro = rubroPara(h?.rubro ?? "", grupo);
   const moneda = monedaElegida ?? h?.moneda ?? "BOB";
-  const paraQue = usos && !grupo ? usoDeCuenta(escrito ?? sugerido, clase, naturaleza) : {};
+  // Mientras se corrige el código, la pregunta sigue la del sugerido: así no se borra lo ya contestado.
+  const paraQue = usos && !grupo ? usoDeCuenta(/^\d{7}$/.test(escrito ?? "") ? escrito! : sugerido, clase, naturaleza) : {};
   return (
     <>
       {inicial ? <input type="hidden" name="madre" value={inicial} /> : (

@@ -179,6 +179,7 @@ export const agregarCuenta = accion(async (f, rpc) => {
     p_plan_id: uuid(f, "plan"), p_codigo: cod, p_nombre: nombre, p_naturaleza: String(f.get("naturaleza")), p_clase: String(f.get("clase")),
     p_requiere_auxiliar: f.get("auxiliar") === "si", p_moneda: moneda(f, "moneda"), p_rubro_eeff: texto(f, "rubro", "Rubro", 120),
   };
+  if (!["", "no", "cobrar", "pagar"].includes(String(f.get("uso") ?? "")) && nombre.length > 80) throw new Invalida("Con un uso, el nombre admite hasta 80 caracteres.", "nombre");
   const uso = leerUso(f);
   const agregada = `Cuenta ${cod}, ${nombre}, agregada.`;
   if (!uso) {

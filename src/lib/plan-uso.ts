@@ -27,8 +27,8 @@ export function usoDeCuenta(codigo: string, clase: string, naturaleza: string): 
   if (en("123")) return clase === "activo" && deudora ? { uso: "activo" } : {};
   if ((en("112") || en("122")) && clase === "activo") return deudora ? { uso: "cobrar" } : {};
   if (clase === "pasivo") return deudora ? {} : { uso: "pagar" };
-  if (clase === "ingreso") return { uso: "ingreso" };
-  if (clase === "gasto") return { uso: "gasto" };
+  if (clase === "ingreso") return deudora ? {} : { uso: "ingreso" };
+  if (clase === "gasto") return deudora ? { uso: "gasto" } : {};
   return {};
 }
 
@@ -69,7 +69,7 @@ export function leerUso(f: FormData): ({ tipo: string } & Record<string, unknown
   if (uso === "cobrar" || uso === "pagar") return { tipo: "deuda", deuda: uso };
   if (uso === "gasto") {
     const v = crudo(f, "fondo_gasto");
-    if (!v) throw new Invalida("Elige el fondo del gasto, o «Al registrar».", "fondo_gasto");
+    if (!v) throw new Invalida("Elige el fondo del gasto, o «Sin fondo fijo».", "fondo_gasto");
     return { tipo: "gasto", fondo: v === "-" ? null : v };
   }
   if (uso === "ingreso") {
@@ -87,6 +87,7 @@ export function leerUso(f: FormData): ({ tipo: string } & Record<string, unknown
     return { tipo: "ingreso", cobro, precio: precio === null ? null : precio / 100, fondo: destino.fondo, reparto: destino.reparto, roles };
   }
   if (uso === "activo") {
+    if (f.get("auxiliar") === "si") throw new Invalida("Un bien que se deprecia no lleva subcuenta por persona: desmarca «Lleva subcuenta contable por persona».", "auxiliar");
     const nombre = texto(f, "nombre", "Nombre", 80, true)!;
     const siete = (k: string, que: string) => {
       const v = crudo(f, k);
@@ -114,11 +115,12 @@ export function lugaresDeUso(h: Hecho): { texto: string; enlaces: [href: string,
   const concepto: [string, string][] = h.concepto ? [[`/configuracion/conceptos/${encodeURIComponent(h.concepto)}`, "Su concepto, en Configuración"]] : [];
   switch (h.tipo) {
     case "caja": {
-      const comunes: [string, string][] = [["/caja", "Cajas y arqueo"], ["/configuracion/cajas", "Quién la usa"]];
-      if (h.ahorro) return { texto: `Ya recibe el ahorro, y sale en el arqueo y en los reportes.`, enlaces: [["/ahorros", "Ahorros"], ...comunes] };
+      const comunes: [string, string][] = [["/caja", "Cajas y arqueo"], ["/configuracion/cajas", "Quién la usa"], ["/configuracion/traspasos", "A qué banco pasa"]];
+      const banco = " Falta elegir a qué banco pasa su dinero al cerrar el día: sin eso, se queda en la caja.";
+      if (h.ahorro) return { texto: `Ya recibe el ahorro, y sale en el arqueo y en los reportes.${banco}`, enlaces: [["/ahorros", "Ahorros"], ...comunes] };
       return h.moneda === "USD"
-        ? { texto: "Ya sale al cobrar en dólares en «Otros ingresos», en las deudas en dólares, en el arqueo y en los traspasos.", enlaces: [["/ingresos", "Otros ingresos"], ...comunes, ["/caja/traspasos", "Traspasos"]] }
-        : { texto: "Ya sale al cobrar (hojas, frecuencias y otros ingresos), en el arqueo, en el cierre y en los traspasos.", enlaces: [["/cobrar", "Cobrar"], ["/ingresos", "Otros ingresos"], ...comunes, ["/caja/traspasos", "Traspasos"]] };
+        ? { texto: `Ya sale al cobrar en dólares en «Otros ingresos», en las deudas en dólares, en el arqueo y en los traspasos.${banco}`, enlaces: [["/ingresos", "Otros ingresos"], ...comunes, ["/caja/traspasos", "Traspasos"]] }
+        : { texto: `Ya sale al cobrar (hojas, frecuencias y otros ingresos), en el arqueo, en el cierre y en los traspasos.${banco}`, enlaces: [["/cobrar", "Cobrar"], ["/ingresos", "Otros ingresos"], ...comunes, ["/caja/traspasos", "Traspasos"]] };
     }
     case "banco": return { texto: "Ya sale en los traspasos, en la conciliación y, si es general, al pagar un egreso.",
       enlaces: [["/caja/traspasos", "Traspasos"], ["/contabilidad/conciliacion-banco", "Conciliación"], ["/egresos", "Egresos"]] };
