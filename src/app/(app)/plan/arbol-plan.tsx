@@ -9,6 +9,7 @@ import { dinero } from "@/lib/reportes";
 import { Cambios, FormAgregar } from "./cuentas";
 import { useCambiosAbiertos } from "./llave";
 import { PersonasCuenta } from "./personas";
+import type { DatosUso } from "./uso";
 
 type Abierta = { id: string; que: "cambiar" | "personas" };
 
@@ -17,8 +18,8 @@ export const Saldo = ({ n }: { n: number }) =>
 
 // Arranca plegado en los subgrupos. Las filas plegadas siguen en la página, así que el papel las lleva todas (globals.css).
 // En un borrador (`borrador`) no hay saldos, personas ni papel: es el plan que se está armando, con las apagadas a la vista.
-export function ArbolPlan({ plan, cuentas, avisos = [], hoy, cambia: puede, org, emision, borrador = false }: {
-  plan: { id: string; codigo: string; nombre: string }; cuentas: NodoPlan[]; avisos?: string[]; hoy: string; cambia: boolean; org?: string; emision?: string; borrador?: boolean;
+export function ArbolPlan({ plan, cuentas, avisos = [], hoy, cambia: puede, org, emision, borrador = false, usos }: {
+  plan: { id: string; codigo: string; nombre: string }; cuentas: NodoPlan[]; avisos?: string[]; hoy: string; cambia: boolean; org?: string; emision?: string; borrador?: boolean; usos?: DatosUso;
 }) {
   const id = useId();
   const cambia = useCambiosAbiertos() && puede;
@@ -49,7 +50,7 @@ export function ArbolPlan({ plan, cuentas, avisos = [], hoy, cambia: puede, org,
         {cambia && (
           <details className="acc plan-alta" open={altaAbierta || undefined}>
             <summary>Agregar una cuenta</summary>
-            <FormAgregar plan={plan.id} cuentas={cuentas} raiz={borrador} />
+            <FormAgregar plan={plan.id} cuentas={cuentas} raiz={borrador} usos={usos} />
           </details>
         )}
         <div className="lib-form">
@@ -114,7 +115,7 @@ export function ArbolPlan({ plan, cuentas, avisos = [], hoy, cambia: puede, org,
                       {que && (
                         <tr className={`plan-panel lib-pantalla${plegada}`}>
                           <td colSpan={borrador ? 2 : 3}>
-                            {que === "cambiar" ? <Cambios plan={plan.id} c={f} cuentas={cuentas} borrador={borrador} />
+                            {que === "cambiar" ? <Cambios plan={plan.id} c={f} cuentas={cuentas} borrador={borrador} usos={usos} />
                               : <PersonasCuenta key={`${f.id} ${vista.persona ?? ""}`} cuenta={f} hoy={hoy} inicial={vista.persona ?? ""} />}
                           </td>
                         </tr>

@@ -1065,6 +1065,10 @@ h3.arq-cap { padding-inline: 0; }
 }
 /* Plan de cuentas: el árbol en tres columnas (entra en el teléfono sin deslizar); los colores por nivel son los de Sumas y Saldos. */
 .plan-alta { max-width: 720px; margin: 12px 0; }
+.acc > .plan-hecho { margin: 12px 14px; }
+.plan-grupo > p { margin-bottom: 12px; }
+.plan-enlaces { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.plan-enlaces a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; }
 .plan-hoja .rep-cab.lib-papel { display: none; }
 .rep-pie.lib-papel { display: none; }
 .lib-marco .rep-tbl.plan-tbl tbody th.lib-nombre { text-align: left; padding-left: calc(6px + var(--sangria) * 14px); }

@@ -5,10 +5,12 @@ import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { MONEDAS } from "@/lib/configuracion-entrada";
 import { CLASES, codigoSugerido, esMadre, heredado, largoHijo, naturalezaDe, rubroPara, type CuentaPlan } from "@/lib/cuentas-plan";
+import { usoDeCuenta, type Hecho } from "@/lib/plan-uso";
 import { agregarCuenta, cambiarEstadoCuenta, quitarCuenta, renombrarCuenta } from "./acciones";
+import { DondeAparece, ParaQue, type DatosUso } from "./uso";
 
 // CTB-10: los cambios de un plan (el vigente o un borrador). Se abren desde la fila de cada cuenta del árbol.
-export function Cambios({ plan, c, cuentas, borrador }: { plan: string; c: CuentaPlan; cuentas: CuentaPlan[]; borrador?: boolean }) {
+export function Cambios({ plan, c, cuentas, borrador, usos }: { plan: string; c: CuentaPlan; cuentas: CuentaPlan[]; borrador?: boolean; usos?: DatosUso }) {
   const id = useId();
   const conHijas = cuentas.some((x) => x.codigo !== c.codigo && x.codigo.startsWith(c.codigo));
   return (
@@ -29,7 +31,7 @@ export function Cambios({ plan, c, cuentas, borrador }: { plan: string; c: Cuent
       {esMadre(c) && (
         <details className="acc">
           <summary>Agregar una cuenta dentro de {c.codigo}</summary>
-          <FormAgregar plan={plan} cuentas={cuentas} madre={c.codigo} />
+          <FormAgregar plan={plan} cuentas={cuentas} madre={c.codigo} usos={usos} />
         </details>
       )}
       {borrador && (conHijas ? <p className="hint">Para quitarla del borrador, quita primero las cuentas de dentro.</p> : (
@@ -42,12 +44,22 @@ export function Cambios({ plan, c, cuentas, borrador }: { plan: string; c: Cuent
   );
 }
 
-export function FormAgregar({ plan, cuentas, madre, raiz }: { plan: string; cuentas: CuentaPlan[]; madre?: string; raiz?: boolean }) {
+// `usos`: solo en el plan vigente. Sin él (un borrador), el alta es la de siempre.
+export function FormAgregar({ plan, cuentas, madre, raiz, usos }: { plan: string; cuentas: CuentaPlan[]; madre?: string; raiz?: boolean; usos?: DatosUso }) {
+  const [hecho, setHecho] = useState<Hecho | null>(null);
   return (
-    <FormAccion accion={agregarCuenta} boton="Agregar cuenta">
-      <input type="hidden" name="plan" value={plan} />
-      <CamposAgregar cuentas={cuentas} inicial={madre} raiz={raiz} />
-    </FormAccion>
+    <>
+      <FormAccion boton="Agregar cuenta" accion={async (f) => {
+        setHecho(null);
+        const r = await agregarCuenta(f);
+        if (r.valor) setHecho(JSON.parse(r.valor) as Hecho);
+        return r;
+      }}>
+        <input type="hidden" name="plan" value={plan} />
+        <CamposAgregar cuentas={cuentas} inicial={madre} raiz={raiz} usos={usos} />
+      </FormAccion>
+      {hecho && <DondeAparece hecho={hecho} />}
+    </>
   );
 }
 
@@ -55,12 +67,13 @@ export function FormAgregar({ plan, cuentas, madre, raiz }: { plan: string; cuen
 const RAIZ: CuentaPlan = { id: "raiz", codigo: "", nombre: "", nivel: 0, naturaleza: "", clase: "", imputable: false, requiere_auxiliar: false, moneda: "BOB", rubro_eeff: null, activa: true };
 
 // Se elige la cuenta madre y lo demás viene puesto: la contadora solo escribe el nombre. FormAccion los remonta al guardar.
-function CamposAgregar({ cuentas, inicial, raiz }: { cuentas: CuentaPlan[]; inicial?: string; raiz?: boolean }) {
+function CamposAgregar({ cuentas, inicial, raiz, usos }: { cuentas: CuentaPlan[]; inicial?: string; raiz?: boolean; usos?: DatosUso }) {
   const id = useId();
   const [madre, setMadre] = useState(inicial ?? (raiz && cuentas.length === 0 ? "raiz" : ""));
   const [escrito, setEscrito] = useState<string | null>(null); // null: se muestra el sugerido, que sigue a la lista
   const [esGrupo, setEsGrupo] = useState<boolean | null>(null); // null: lo que se deduce de las hermanas
   const [tipo, setTipo] = useState<{ clase: string; naturaleza: string } | null>(null); // null: el de la madre
+  const [monedaElegida, setMonedaElegida] = useState<string | null>(null); // null: la de las hermanas
   const esClase = madre === "raiz";
   const m = esClase ? RAIZ : cuentas.find((c) => c.codigo === madre);
   const h = m && heredado(m, cuentas);
@@ -69,12 +82,14 @@ function CamposAgregar({ cuentas, inicial, raiz }: { cuentas: CuentaPlan[]; inic
   const grupo = esClase || (esGrupo ?? h?.grupo ?? false);
   const { clase, naturaleza } = tipo ?? h ?? { clase: "", naturaleza: "" };
   const rubro = rubroPara(h?.rubro ?? "", grupo);
+  const moneda = monedaElegida ?? h?.moneda ?? "BOB";
+  const paraQue = usos && !grupo ? usoDeCuenta(escrito ?? sugerido, clase, naturaleza) : {};
   return (
     <>
       {inicial ? <input type="hidden" name="madre" value={inicial} /> : (
         <div className="field">
           <label htmlFor={`${id}p`}>Va dentro de</label>
-          <select id={`${id}p`} name="madre" className="input" required value={madre} onChange={(e) => { setMadre(e.target.value); setEscrito(null); setEsGrupo(null); setTipo(null); }}>
+          <select id={`${id}p`} name="madre" className="input" required value={madre} onChange={(e) => { setMadre(e.target.value); setEscrito(null); setEsGrupo(null); setTipo(null); setMonedaElegida(null); }}>
             <option value="">Elige la cuenta</option>
             {raiz && <option value="raiz">Nada: es una clase (1 cifra)</option>}
             {cuentas.filter(esMadre).map((c) => <option key={c.id} value={c.codigo}>{"\u00a0\u00a0".repeat(c.nivel - 1)}{c.codigo} · {c.nombre}</option>)}
@@ -91,7 +106,7 @@ function CamposAgregar({ cuentas, inicial, raiz }: { cuentas: CuentaPlan[]; inic
             <>
               <div className="field" key={`mon${madre}`}>
                 <label htmlFor={`${id}mo`}>Moneda</label>
-                <select id={`${id}mo`} name="moneda" className="input" defaultValue={h.moneda}>
+                <select id={`${id}mo`} name="moneda" className="input" value={moneda} onChange={(e) => setMonedaElegida(e.target.value)}>
                   {MONEDAS.map((x) => <option key={x} value={x}>{x === "BOB" ? "Bolivianos (Bs)" : "Dólares ($us)"}</option>)}
                 </select>
               </div>
@@ -131,6 +146,7 @@ function CamposAgregar({ cuentas, inicial, raiz }: { cuentas: CuentaPlan[]; inic
               <Campo key={String(grupo)} id={`${id}ru`} name="rubro" etiqueta="Rubro en los estados financieros" defaultValue={rubro} maxLength={120} />
             </div>
           </details>
+          {usos && <ParaQue key={`${madre} ${paraQue.uso ?? ""} ${moneda}`} {...paraQue} moneda={moneda} datos={usos} cuentas={cuentas} />}
         </>
       )}
     </>
