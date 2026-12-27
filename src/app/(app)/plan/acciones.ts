@@ -12,14 +12,38 @@ import { LECTURA } from "@/lib/menu";
 import type { Personas } from "@/lib/plan-arbol";
 import { ArchivoInvalido, leerPlan, MAX_BYTES } from "@/lib/plan-csv";
 import { UUID } from "@/lib/socios-entrada";
+import { hayClaveServicio, otorgarPermisoPlan } from "@/lib/supabase/admin";
+import { claveDeQuienEsta } from "@/lib/supabase/verificar-clave";
+import { abrirPlanConClave } from "@/lib/usuarios-nucleo";
 
 // El plan se ve en /plan y lo usan Configuración, Cajas y los libros: se refresca todo.
 const accion = crearAccion("plan", "/", "CON", "ADM");
 const MOSTRAR = 100;
 
+// Con un plan activo, la base exige este permiso en todo lo que cambia un plan (20270208350000): se abre aquí, con la contraseña de quien usa el sistema.
+export const abrirCambios = accion(async (f, rpc) => {
+  const clave = String(f.get("clave") ?? "");
+  if (!clave || clave.length > 200) throw new Invalida("Escribe tu contraseña.", "clave");
+  if (!hayClaveServicio()) throw new Invalida("Abrir los cambios del plan no está habilitado: falta la clave de servicio (SUPABASE_SERVICE_ROLE_KEY) en el servidor. Avisa a soporte.");
+  const yo = await claveDeQuienEsta();
+  await abrirPlanConClave(yo.verificar, rpc, () => otorgarPermisoPlan(yo.id), clave);
+  return { ok: "Cambios del plan abiertos por 10 minutos." };
+});
+
+export const cerrarCambios = accion(async (_f, rpc) => {
+  await rpc("cerrar_permiso_plan", {});
+  return { ok: "Cambios del plan cerrados." };
+});
+
 export const crearPlan = accion(async (f, rpc) => {
-  await rpc("crear_plan", { p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true) });
-  return { ok: "Plan creado como borrador. Ahora importa sus cuentas." };
+  const copia = f.get("base") === "copia";
+  await rpc(copia ? "copiar_plan" : "crear_plan", { p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true) });
+  return { ok: copia ? "Borrador creado con las cuentas del plan actual. Ajústalo abajo." : "Borrador vacío creado. Agrega sus cuentas abajo, empezando por las clases." };
+});
+
+export const quitarCuenta = accion(async (f, rpc) => {
+  await rpc("quitar_cuenta", { p_cuenta_id: uuid(f, "cuenta") });
+  return { ok: `Cuenta ${String(f.get("codigo"))} quitada del borrador.` };
 });
 
 type FilaError = { fila: number; codigo: string | null; error: string };
@@ -72,14 +96,15 @@ export async function personasDeCuenta(cuenta: string, buscar: string, pagina: n
   return { datos: data as Personas };
 }
 
-type SinResolver = { reglas: { concepto: string; sentido: string; moneda: string | null; cuenta: string }[]; cajas: { caja: string; cuenta: string }[]; deudas: { cuenta: string; tipo: "cobrar" | "pagar" }[] };
+type SinResolver = { reglas: { concepto: string; sentido: string; moneda: string | null; cuenta: string }[]; cajas: { caja: string; cuenta: string }[]; deudas: { cuenta: string; tipo: "cobrar" | "pagar" }[]; otras: { cuenta: string; usos: string }[] };
 const lineasSinResolver = (r: SinResolver) => [
   ...r.reglas.map((x) => `Concepto ${x.concepto} (${x.sentido}${x.moneda ? `, ${x.moneda}` : ""}): la cuenta ${x.cuenta} no sirve en este plan.`),
   ...r.cajas.map((x) => `Caja ${x.caja}: la cuenta ${x.cuenta} no sirve en este plan.`),
   ...r.deudas.map((x) => `Deudas por ${x.tipo}: la cuenta ${x.cuenta} no sirve en este plan; esas deudas no se podrán ${x.tipo} hasta corregirlo.`),
+  ...r.otras.map((x) => `La cuenta ${x.cuenta} no sirve en este plan y la usa: ${x.usos}.`),
 ];
 
-// Lo que quedaría sin resolver al activar este plan, para mostrarlo ANTES de confirmar. Solo lectura (la base lo calcula con las reglas y cajas de hoy).
+// Lo que quedaría sin resolver al activar este plan, para mostrarlo ANTES de confirmar. Solo lectura (la base lo calcula con lo que hoy usa cada cuenta).
 export async function pendientesDelPlan(plan: string): Promise<{ pendientes: string[] } | { error: string }> {
   await exigirRol("CON", "ADM");
   if (!UUID.test(plan)) return { error: "Plan no válido." };
@@ -93,7 +118,7 @@ export const activarPlan = accion(async (f, rpc) => {
   // Se vuelve a calcular aquí: la confirmación aparte es obligatoria aunque alguien llame la acción sin pasar por la pantalla.
   const antes = lineasSinResolver((await rpc("sin_resolver_plan", { p_plan_id: plan })) as SinResolver);
   if (antes.length && f.get("entiendo") !== plan) {
-    throw new ConDetalle(`Reglas o cajas que no encuentran su cuenta en este plan: ${antes.length}. Marca que lo entiendes para activarlo igual, o corrígelas antes.`, antes);
+    throw new ConDetalle(`Cosas que no encuentran su cuenta en este plan: ${antes.length}. Marca que lo entiendes para activarlo igual, o corrígelas antes.`, antes);
   }
   const r = (await rpc("activar_plan", { p_plan_id: plan, p_vigente_desde: desde })) as SinResolver;
   // Los cobros que quedaron sin asiento por no haber plan vigente se contabilizan ahora. Si falla, la activación ya está hecha y no se deshace.
@@ -103,9 +128,9 @@ export const activarPlan = accion(async (f, rpc) => {
     : resumen.fallo ? ` Quedaban ${resumen.pendientes} sin asiento antes del fallo («${resumen.fallo}»): usa «Contabilizar pendientes» para seguir.`
     : resumen.pendientes > 0 ? ` Quedan ${resumen.pendientes} cobros sin asiento: usa «Contabilizar pendientes» y mira sus motivos.` : ""}`;
   const lineas = lineasSinResolver(r);
-  if (!lineas.length) return { ok: `${base} Todas las reglas contables y las cajas encuentran su cuenta.` };
+  if (!lineas.length) return { ok: `${base} Todo lo que usa una cuenta la encuentra.` };
   return {
-    ok: `${base} Quedan ${lineas.length} sin resolver: los cobros con esos conceptos o cajas se registran, pero su asiento contable queda pendiente (y el periodo no se puede cerrar) hasta corregirlos o volver el plan a borrador.`,
+    ok: `${base} Quedan ${lineas.length} sin resolver: lo que usa esas cuentas puede quedar sin asiento (y el periodo no se puede cerrar) o no dejar registrarse, hasta corregirlo o volver el plan a borrador.`,
     detalle: lineas,
   };
 });
@@ -143,8 +168,11 @@ export const pasarSaldos = accion(async (f, rpc) => {
 
 // CTB-10. La base rechaza el código repetido, la madre que recibe movimientos y apagar una cuenta en uso o con saldo, y dice por qué.
 export const agregarCuenta = accion(async (f, rpc) => {
-  const madre = cuenta(f, "madre"), cod = cuenta(f, "codigo");
-  if (codigoMadre(cod) !== madre) throw new Invalida(`El código de una cuenta dentro de ${madre} empieza con ${madre} y tiene ${largoHijo(madre)} cifras.`, "codigo");
+  // «raiz»: una clase, que no va dentro de nada (su código es de una cifra).
+  const madre = f.get("madre") === "raiz" ? "" : cuenta(f, "madre"), cod = cuenta(f, "codigo");
+  if (codigoMadre(cod) !== madre) {
+    throw new Invalida(madre ? `El código de una cuenta dentro de ${madre} empieza con ${madre} y tiene ${largoHijo(madre)} cifras.` : "El código de una clase es de una sola cifra.", "codigo");
+  }
   const nombre = texto(f, "nombre", "Nombre", 120, true);
   await rpc("agregar_cuenta", {
     p_plan_id: uuid(f, "plan"), p_codigo: cod, p_nombre: nombre, p_naturaleza: String(f.get("naturaleza")), p_clase: String(f.get("clase")),

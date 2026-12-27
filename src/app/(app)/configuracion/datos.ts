@@ -92,10 +92,16 @@ export async function cambioPlan(): Promise<CambioPlan | null> {
   return Array.isArray(c) ? null : c;
 }
 
-// Todas las cuentas de un plan, encendidas o no. shortcut: PostgREST devuelve hasta 1000 filas (el plan V1.1 tiene 262); paginar si pasa de ahí.
+// Todas las cuentas de un plan, encendidas o no.
 export async function cuentasDelPlan(plan: string): Promise<CuentaPlan[]> {
-  return ok(await (await crearCliente()).from("v_cuentas")
-    .select("id,codigo,nombre,nivel,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,activa").eq("plan_id", plan).order("codigo")) as CuentaPlan[];
+  const sb = await crearCliente();
+  const todas: CuentaPlan[] = [];
+  for (;;) { // PostgREST corta en 1000 filas y un plan admite 2000
+    const lote = ok(await sb.from("v_cuentas").select("id,codigo,nombre,nivel,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,activa")
+      .eq("plan_id", plan).order("codigo").range(todas.length, todas.length + 999)) as CuentaPlan[];
+    todas.push(...lote);
+    if (lote.length < 1000) return todas;
+  }
 }
 
 // Cobros sin asiento agrupados por motivo (la vista devuelve como máximo 1000 filas: con más, el total mostrado es el de esas filas).

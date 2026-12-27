@@ -89,7 +89,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--color-ink-mute);
 .side-foot { border-top: 1px solid var(--color-rule); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; font-size: var(--text-sm); }
 .who { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .who small { display: block; font-weight: 400; color: var(--color-ink-mute); font-size: var(--text-sm); }
-.main { overflow: auto; min-width: 0; min-height: 0; }
+.main { overflow: auto; min-width: 0; min-height: 0; position: relative; } /* los .sr (absolutos) no alargan el documento */
 .main:focus { outline: none; }
 .view { padding: 16px; }
 .scrim { display: none; }
@@ -1326,3 +1326,10 @@ input.fecha-texto { min-width: 8.5em; }
 .pendientes td:nth-child(odd) { white-space: nowrap; }
 ::selection { background: var(--color-accent); color: var(--color-on-accent); }
 ::placeholder { color: var(--color-ink-mute); } /* el 50 % de la tinta que pone Tailwind no llega a 4,5:1 */
+/* «Cambiar el plan»: el aviso de cambios abiertos acompaña mientras se trabaja en un árbol largo. */
+.plan-llave { position: sticky; top: 0; z-index: 3; border: 2px solid var(--color-ink); margin: 12px 0; }
+.plan-llave .err:empty { display: none; }
+.plan-llave-cerrada { max-width: 720px; margin: 12px 0; }
+.cfg-aviso.plan-llave { max-width: 720px; }
+.plan-llave p[role="status"] { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
+.main:has(.plan-llave) { scroll-padding-top: 96px; } /* el aviso fijo no tapa el campo con foco */

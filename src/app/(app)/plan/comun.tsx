@@ -3,8 +3,10 @@ import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
+import { crearCliente } from "@/lib/supabase/server";
 import { cambioPlan, cobrosSinAsiento, cuentasDelPlan } from "../configuracion/datos";
 import { contabilizarPendientes } from "./acciones";
+import { SoloAbierto, type Permiso } from "./llave";
 import { PasarSaldos } from "./pasar-saldos";
 
 // Título y las dos vistas. «Agregar un plan» es solo para quien cambia datos: a los demás no se les muestran pestañas.
@@ -33,6 +35,13 @@ export function PlanActivo({ plan, cuentas }: { plan?: { nombre: string; codigo:
   );
 }
 
+// Si la base pide la contraseña para cambiar el plan, y si quien mira ya la dio (solo CON y ADM).
+export async function permisoPlan(): Promise<Permiso> {
+  const { data, error } = await (await crearCliente()).rpc("permiso_plan");
+  if (error) throw new Error(error.message);
+  return data as Permiso;
+}
+
 // Lo que queda por resolver tras activar un plan: sale en las dos vistas, solo cuando hay algo. Solo para quien cambia datos.
 export async function Pendientes() {
   const [sinAsiento, cambio] = await Promise.all([cobrosSinAsiento(), cambioPlan()]);
@@ -51,7 +60,11 @@ export async function Pendientes() {
           </div>
         </>
       )}
-      {pasar && <PasarSaldos c={cambio} cuentas={await cuentasDelPlan(cambio.plan)} />}
+      {pasar && (
+        <SoloAbierto sino={<p className="warn"><Icono nombre="circle-alert" /><span>Hay saldos por pasar al plan {cambio.codigo}: abre «Cambiar el plan» para hacerlo.</span></p>}>
+          <PasarSaldos c={cambio} cuentas={await cuentasDelPlan(cambio.plan)} />
+        </SoloAbierto>
+      )}
     </div>
   );
 }
