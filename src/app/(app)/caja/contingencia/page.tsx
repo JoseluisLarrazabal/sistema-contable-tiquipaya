@@ -57,7 +57,7 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
     }
   }
   const listo = edita && quien && !falla;
-  // La caja es la que tiene asignada hoy: si se la cambiaron después del corte, hay que verlo antes de registrar.
+  // Las cajas son las que tiene asignadas hoy: si se las cambiaron después del corte, hay que verlo antes de registrar.
   const cajas = listo ? (await asignaciones()).filter((a) => a.user_id === quien.id).map((a) => a.nombre) : [];
 
   return (
@@ -87,7 +87,7 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
               <Link key={k} href={`/caja/contingencia?${new URLSearchParams({ fecha, cobro: usuario, tipo: k })}`} aria-current={k === tipo ? "page" : undefined}>{v}</Link>
             ))}
           </nav>
-          <p className="hint talonario-caja">{cajas.length ? `El dinero entra en la caja que ${quien.email} tiene asignada hoy: ${cajas.join(", ")}.` : `${quien.email} no tiene caja asignada: solo se puede registrar si hay una única caja de ese tipo.`}</p>
+          <p className="hint talonario-caja">{cajas.length ? `Cajas que ${quien.email} tiene asignadas hoy: ${cajas.join(", ")}. Cada cobro dice en cuál entra.` : `${quien.email} no tiene caja asignada: solo se puede registrar si hay una única caja de ese tipo.`}</p>
           <Talonario key={`${fecha}|${usuario}|${tipo}`} fecha={fecha} usuario={usuario} llave={`talonario-${fecha}-${usuario}-${tipo}`}>
             <Cobros fecha={fecha} tipo={tipo} usuario={ctx.userId} rol={ctx.rol} />
           </Talonario>

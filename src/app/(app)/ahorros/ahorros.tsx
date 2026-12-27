@@ -24,6 +24,8 @@ import { ahorroDeSocio, consultarAhorro, leerAhorros, registrarAhorro, type Ahor
 import type { Fila, Tasa } from "./datos";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
+import { EntraA, useCajas } from "../caja/entra-a";
+import { cajaElegida } from "@/lib/cajas-cobro";
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
 // registró el ahorro; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -65,6 +67,9 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   const foco = useRef<string | null>(null); // id a enfocar después del próximo render (antes el campo puede seguir deshabilitado o no existir)
   const editable = mira || est.fase === "edicion"; // quien solo mira siempre puede buscar
 
+  const cajas = useCajas(datos);
+  // Lo que se envía: al editar, con la caja que se ve; después, lo guardado en el primer envío.
+  const fe = est.fase === "edicion" ? { ...f, caja: cajaElegida(cajas, "ahorro", f.moneda, f.caja) } : f;
   const v = validarAhorro(f);
   const importe = v.ok ? v.importe : parsearMonto(f.importe);
   const enDolares = f.moneda === "USD";
@@ -126,7 +131,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
 
   async function enviar() {
     if (enVuelo.current || (fase !== "edicion" && fase !== "pendiente")) return;
-    const val = validarAhorro(f);
+    const val = validarAhorro(fe);
     if (!val.ok) {
       // Pendiente: los campos están bloqueados, el error se dice junto al botón.
       const campo = fase === "pendiente" ? undefined : val.campo;
@@ -146,13 +151,14 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
     }
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
+    setF(fe); // lo que se envía queda fijo mientras no haya respuesta
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
-    guardarPendiente(almacenDeSesion(), llave, { usuario, clave: clave.current, entrada: f, aceptado: false, persona: persona ? { nombre: persona.nombre, codigo: persona.codigo } : null });
+    guardarPendiente(almacenDeSesion(), llave, { usuario, clave: clave.current, entrada: fe, aceptado: false, persona: persona ? { nombre: persona.nombre, codigo: persona.codigo } : null });
     let r;
     try {
-      r = await registrarAhorro(clave.current, f, papel);
+      r = await registrarAhorro(clave.current, fe, papel);
     } catch (e) {
       enVuelo.current = false;
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar, no es un corte de red
@@ -237,7 +243,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
       return;
     }
     if (clave.current) return; // un envío en curso o un ahorro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO, ["motivo"]);
+    const p = leerPendiente(almacenDeSesion(), llave, usuario, AHORRO_VACIO, ["motivo", "caja"]);
     if (!p) return;
     clave.current = p.clave;
     setF(p.entrada);
@@ -359,6 +365,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
             </div>
             <div className="total"><span className="tl">Entra a la caja de ahorro</span><span className="tv" aria-live="polite">{importe === null ? "—" : monto(importe / 100, f.moneda)}</span></div>
             <div className="panel-body">
+              <EntraA cajas={cajas} tipo="ahorro" moneda={f.moneda} valor={fe.caja} fijo={est.fase !== "edicion"} onChange={(c) => poner({ caja: c })} />
               <div className="err" role="alert" id="ah-falla" tabIndex={-1}>
                 {falla && !falla.campo && (
                   <>

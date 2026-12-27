@@ -3,7 +3,7 @@ import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { CAJA_TIPOS, MONEDAS } from "@/lib/configuracion-entrada";
-import { asignarCaja, guardarCaja, guardarCuentaBancaria, guardarDelegado, quitarCaja } from "../acciones";
+import { asignarCaja, guardarCaja, guardarCuentaBancaria, guardarDelegado, hacerHabitual, quitarCaja } from "../acciones";
 import { asignaciones, cajas, cuentasImputables, delegadoCobra, usuariosDeCaja } from "../datos";
 import { Pagina, Tabla } from "../pagina";
 
@@ -79,7 +79,7 @@ async function Cajas(rol: Rol) {
         </Tabla>
       )}
       <h2 className="sec">Quién usa cada caja</h2>
-      <p className="hint">Cada usuario cobra y paga en su caja asignada. Si de un tipo y moneda hay una sola caja, todos usan esa sin asignarla.</p>
+      <p className="hint">Cada usuario cobra y paga en sus cajas asignadas. Puede tener varias del mismo tipo y moneda: al cobrar elige en cuál, y la pantalla arranca en la habitual. Si de un tipo y moneda hay una sola caja, todos usan esa sin asignarla.</p>
       {edita && lista.some((c) => c.tipo !== "banco") && (
         <div className="caja">
           <FormAccion accion={asignarCaja} boton="Asignar caja">
@@ -96,21 +96,24 @@ async function Cajas(rol: Rol) {
                 <option value="" disabled>Elige la caja</option>
                 {lista.filter((c) => c.tipo !== "banco").map((c) => <option key={c.id} value={c.codigo}>{c.nombre} ({de(c.tipo, c.moneda)})</option>)}
               </select>
-              <p className="hint">Si el usuario ya tenía otra caja del mismo tipo y moneda, se cambia por esta.</p>
+              <p className="hint">Se suma a las que ya tenga. La primera de cada tipo y moneda queda como habitual.</p>
             </div>
           </FormAccion>
         </div>
       )}
       {asignadas.length === 0 ? <p className="hint">Nadie tiene caja asignada.</p> : (
         <Tabla etiqueta="Cajas asignadas">
-          <thead><tr><th>Usuario</th><th>Caja</th><th>Tipo</th>{edita && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
+          <thead><tr><th>Usuario</th><th>Caja</th><th>Tipo</th><th>Habitual</th>{edita && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
           <tbody>{asignadas.map((a) => ({ ...a, email: email.get(a.user_id) ?? "Usuario inactivo" })).sort((a, b) => a.email.localeCompare(b.email) || a.codigo.localeCompare(b.codigo)).map((a) => (
-            <tr key={`${a.user_id}-${a.tipo}-${a.moneda}`}>
+            <tr key={`${a.user_id}-${a.codigo}`}>
               <td>{a.email}</td><td>{a.nombre}</td><td>{de(a.tipo, a.moneda)}</td>
-              {edita && <td><FormAccion accion={quitarCaja} boton="Quitar" aviso secundario>
+              <td>{a.habitual ? "Habitual" : !edita ? "—" : <FormAccion accion={hacerHabitual} boton={<>Hacer habitual<span className="sr-only"> {a.nombre} de {a.email}</span></>} aviso secundario>
                 <input type="hidden" name="usuario" value={a.user_id} />
-                <input type="hidden" name="tipo" value={a.tipo} />
-                <input type="hidden" name="moneda" value={a.moneda} />
+                <input type="hidden" name="caja" value={a.codigo} />
+              </FormAccion>}</td>
+              {edita && <td><FormAccion accion={quitarCaja} boton={<>Quitar<span className="sr-only"> {a.nombre} de {a.email}</span></>} aviso secundario>
+                <input type="hidden" name="usuario" value={a.user_id} />
+                <input type="hidden" name="caja" value={a.codigo} />
               </FormAccion></td>}
             </tr>
           ))}</tbody>

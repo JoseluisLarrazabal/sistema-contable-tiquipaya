@@ -1,3 +1,4 @@
+import { conCaja } from "./cajas-cobro.ts";
 import { aBs, parsearMonto } from "./dinero.ts";
 import { bienFormado, colapsar, MALOS, MALOS_GLOSA, MAX_IMPORTE, MIN_IMPORTE, s } from "./egresos-entrada.ts";
 import { UUID } from "./socios-entrada.ts";
@@ -17,8 +18,9 @@ export type EntradaIngreso = {
   respaldo: string;
   moneda: string; // BOB o USD; en dólares solo un concepto de importe libre
   gestion: string; // solo en cuota sindical y Pro-Canastón; "" en lo demás
+  caja: string; // código de la caja donde entra; "" la habitual
 };
-export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", importe: "", fondo: "", vehiculo: "", persona: "", pagador: "", glosa: "", respaldo: "", moneda: "BOB", gestion: "" };
+export const VACIA_INGRESO: EntradaIngreso = { concepto: "", cantidad: "1", importe: "", fondo: "", vehiculo: "", persona: "", pagador: "", glosa: "", respaldo: "", moneda: "BOB", gestion: "", caja: "" };
 
 // Qué se envía: al editar, lo calculado con el catálogo de hoy; en cualquier otra fase (enviando, pendiente, hecho), lo guardado en el primer envío,
 // porque la misma clave con otros datos el servidor la rechaza aunque el cobro ya exista.
@@ -64,7 +66,7 @@ export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
   // «fondo» va siempre (null = sin fondo): el servidor distingue «no elegí fondo» de «esta pantalla no conoce el fondo del concepto».
   const datos: Record<string, unknown> = {
     concepto, cantidad: Number(cant), importe: aBs(importe), fondo: fondo || null, ...(moneda === "USD" ? { moneda: "USD" } : {}),
-    ...(glosa ? { glosa } : {}), ...(respaldo ? { respaldo } : {}), ...(gestion ? { gestion: Number(gestion) } : {}),
+    ...(glosa ? { glosa } : {}), ...(respaldo ? { respaldo } : {}), ...(gestion ? { gestion: Number(gestion) } : {}), ...conCaja(e.caja),
     ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : { pagador: nombre }),
   };
   return { ok: true, datos, importe };

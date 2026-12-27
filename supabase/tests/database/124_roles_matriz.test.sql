@@ -36,7 +36,8 @@ insert into catalogo values
      guardar_cuenta guardar_cuenta_bancaria guardar_linea guardar_persona guardar_regla guardar_regla_simple guardar_tipo_cambio guardar_vehiculo
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
      registrar_vehiculo registrar_vehiculo_baja transferir_vehiculo'),
-  ('cambio', 'ADM CON', 'asignar_caja'),
+  ('cambio', 'ADM CON', 'asignar_caja cambiar_caja_asignada'),
+  ('consulta', 'ADM CON AUX SEC VEN', 'cajas_cobro'),
   ('cambio', 'ADM', 'guardar_delegado_cobro reabrir_conciliacion_banco'),
   ('cambio', 'ADM', 'guardar_nombre_usuario'),
   ('cambio', 'ADM CON', 'guardar_delegado_supervisor'),

@@ -22,6 +22,8 @@ import { esRequisitoPago, REQUISITOS, type Requisito } from "@/lib/conceptos";
 import { imprimirComo } from "@/lib/imprimir";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
+import { EntraA, useCajas } from "../caja/entra-a";
+import { cajaElegida } from "@/lib/cajas-cobro";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
 import type { Tasa } from "../ahorros/datos";
 
@@ -106,7 +108,8 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       .catch((e) => { unstable_rethrow(e); if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r: null }); });
     return () => { vigente = false; };
   }, [req, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
-  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel });
+  const cajas = useCajas(datos);
+  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel, caja: cajaElegida(cajas, "ingresos", moneda, f.caja) });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
   // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
@@ -191,7 +194,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
     const desdePendiente = fase === "pendiente";
     enVuelo.current = true;
     aceptado.current = aceptar;
-    if (!desdePendiente) setF((a) => ({ ...a, moneda: fe.moneda, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo, gestion: fe.gestion })); // lo que se envía queda fijo mientras no haya respuesta
+    if (!desdePendiente) setF((a) => ({ ...a, moneda: fe.moneda, importe: fe.importe, cantidad: fe.cantidad, fondo: fe.fondo, gestion: fe.gestion, caja: fe.caja })); // lo que se envía queda fijo mientras no haya respuesta
     dispatch({ t: "envia" });
     clave.current ??= crypto.randomUUID();
     // Antes de enviar: si la respuesta se pierde y la pestaña se recarga, la clave sigue disponible para preguntar por ella.
@@ -314,7 +317,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       return;
     }
     if (clave.current) return; // un envío en curso o un cobro ya hecho en esta pantalla
-    const p = leerPendiente(almacenDeSesion(), llave, usuario, VACIA_INGRESO, ["gestion", "moneda"]);
+    const p = leerPendiente(almacenDeSesion(), llave, usuario, VACIA_INGRESO, ["gestion", "moneda", "caja"]);
     if (!p) return;
     clave.current = p.clave;
     aceptado.current = p.aceptado;
@@ -523,6 +526,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                 </div>
                 <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, moneda)}</span></div>
                 <div className="panel-body">
+                  <EntraA cajas={cajas} moneda={moneda} valor={fe.caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />

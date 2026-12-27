@@ -13,7 +13,7 @@ export type Gestion = { id: string; anio: number; fecha_inicio: string; fecha_fi
 export type Serie = { codigo: string; nombre: string; ultimo: number; usada: boolean; anio: number | null }; // anio: null en CXC y CXP, que no se reinician
 export type Caja = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; cuenta_codigo: string; banco: string | null; numero_cuenta: string | null; uso: "general" | "ahorro" | null };
 export type UsuarioCaja = { id: string; email: string; rol: string | null }; // rol: solo ADM y CON
-export type Asignacion = { user_id: string; codigo: string; nombre: string; tipo: string; moneda: string };
+export type Asignacion = { user_id: string; codigo: string; nombre: string; tipo: string; moneda: string; habitual: boolean };
 export type TasaHoy = { fecha: string; valor: number | null; fuente: string | null; evidencia: string | null; ultima: { fecha: string; valor: number; fuente: string } | null };
 export type Tasa = { fecha: string; valor: number; fuente: string; evidencia: string; registrado_por: string | null; registrado_en: string; usada: boolean };
 export type Fondo = { id: string; codigo: string; nombre: string; vigente_desde: string; vigente_hasta: string | null };
@@ -48,7 +48,7 @@ export async function usuariosDeCaja(): Promise<UsuarioCaja[]> {
   return ok(await (await crearCliente()).rpc("usuarios_de_caja")) as UsuarioCaja[];
 }
 export async function asignaciones(): Promise<Asignacion[]> {
-  return ok(await (await crearCliente()).from("v_caja_usuarios").select("user_id,codigo,nombre,tipo,moneda")) as Asignacion[];
+  return ok(await (await crearCliente()).from("v_caja_usuarios").select("user_id,codigo,nombre,tipo,moneda,habitual")) as Asignacion[];
 }
 export async function tasaDeHoy(): Promise<TasaHoy> {
   return ok(await (await crearCliente()).rpc("tipo_cambio_del_dia")) as unknown as TasaHoy;
