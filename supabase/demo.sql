@@ -280,6 +280,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.configurar_serie('MV', 'Reposiciones y varios', 0);
     perform public.guardar_concepto('AFILIA', 'Afiliación de socio', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
     perform public.guardar_concepto('REPO', 'Reposición de hoja de ruta', 'ingreso_restringido', 'MV', null, false, true, false, '{ADM,CON,AUX}');
+    perform public.guardar_concepto('10016', 'Reposición de material', 'ingreso_libre', 'MV', null, false, true, true, '{ADM,CON,AUX}'); -- «Vender material» lo busca por este código
     perform public.guardar_concepto('ALQUILER', 'Alquiler del salón', 'ingreso_libre', 'IN', null, false, true);
     perform public.guardar_concepto('GARANTIA', 'Garantía de herramienta', 'garantia', 'IN', null, true, true);
     perform public.guardar_concepto('SALDOINI', 'Saldo inicial de caja', 'aporte_patrimonial', 'IN', null, false, true);
@@ -289,7 +290,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     perform public.guardar_regla(c.cod, 'entrada', null, make_date(v_anio, 1, 1),
       jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
-    from (values ('AFILIA', '402'), ('REPO', '403'), ('ALQUILER', '403'), ('GARANTIA', '26'), ('SALDOINI', '31')) c (cod, cta);
+    from (values ('AFILIA', '402'), ('REPO', '403'), ('10016', '403'), ('ALQUILER', '403'), ('GARANTIA', '26'), ('SALDOINI', '31')) c (cod, cta);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     perform public.registrar_ingreso('demo-ingreso-0001', jsonb_build_object('concepto', 'ALQUILER', 'importe', 200, 'fondo', null,
       'pagador', 'Club Deportivo (ficticio)', 'glosa', 'Alquiler del salón para una reunión', 'respaldo', 'Recibo 001 (ficticio)'));

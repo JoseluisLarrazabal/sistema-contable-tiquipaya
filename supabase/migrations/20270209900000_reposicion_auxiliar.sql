@@ -25,5 +25,6 @@ select pg_temp.cambiar_ingreso(p.oid, '    raise exception ''tu rol no está hab
 ') from pg_proc p where p.oid = 'public.registrar_ingreso'::regproc;
 drop function pg_temp.cambiar_ingreso(regprocedure, text, text);
 
+-- Los tres roles son la opción «También ventanilla» de la pantalla: incluye a Administración.
 update app.concepto set roles_habilitados = '{ADM,CON,AUX}'
 where codigo = '10016' and importe_libre and naturaleza in ('ingreso_libre', 'ingreso_restringido') and not 'AUX' = any (roles_habilitados);

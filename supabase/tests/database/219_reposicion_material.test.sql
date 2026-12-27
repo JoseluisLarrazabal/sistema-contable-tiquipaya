@@ -67,7 +67,7 @@ select throws_ok($$select pg_temp.vende('x', '[]', '[{"detalle":"Tapa","importe"
   'AUX no cobra la reposición: el concepto no la habilita');
 select pg_temp.como('ADM');
 select throws_ok($$select pg_temp.vende('x', '[]', '[{"detalle":"Tapa","importe":5}]', 5)$$, '42501', 'tu rol no está habilitado para cobrar Reposición de material',
-  'ADM tampoco, como está en producción: solo Contabilidad');
+  'ADM tampoco, si el concepto es solo de Contabilidad');
 
 -- ============================================================ artículos y reposiciones en un recibo
 select pg_temp.como('CON');
@@ -129,6 +129,7 @@ reset role;
 update app.concepto set roles_habilitados = '{ADM,CON,AUX}' where codigo = '10016';
 select throws_like($$insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, importe_libre, roles_habilitados)
   select org_id, 'OTRO', 'Otro', naturaleza, serie, true, '{ADM,CON,AUX}' from app.concepto where codigo = '10016'$$, '%concepto_aux_solo_venta%', 'ningún otro importe libre admite a la auxiliar');
+select throws_like($$update app.concepto set naturaleza = 'garantia' where codigo = '10016'$$, '%concepto_aux_solo_venta%', 'ni 10016 si deja de ser un ingreso');
 set local role authenticated;
 select pg_temp.como('AUX');
 select lives_ok($$select pg_temp.vende('l1', '[]', '[{"detalle":"Tapa","importe":5}]', 5)$$, 'AUX cobra la reposición con el importe que escribe');

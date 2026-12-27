@@ -25,7 +25,7 @@ Cómo se escriben las columnas de `conceptos.csv`:
 | Columna | Valores |
 |---|---|
 | tipo | `Ingreso`, `Ingreso con fondo propio`, `Ahorro de afiliados`, `Egreso (gasto)`, `Dinero de terceros`, `Garantía`, `Aporte patrimonial`, `Cobro de una cuenta por cobrar`, `Traspaso entre cajas` |
-| quien_cobra | `Solo Contabilidad`, `Contabilidad y Administración`, `También ventanilla` (la auxiliar; solo con precio fijo) |
+| quien_cobra | `Solo Contabilidad`, `Contabilidad y Administración`, `También ventanilla` (la auxiliar; solo con precio fijo, salvo `10016`) |
 | fondo | El código del fondo (`FON-ADM`), `al registrar` (lo elige quien registra), `sin fondo`, o un reparto `FON-ADM=57 + FON-PCA=33` que sume el precio |
 | precio | El importe en Bs, o `libre` (se escribe al cobrar) |
 | uso | Vacío, salvo los conceptos que usan las pantallas de cobro (`hoja`, `ahorro`, `nivelacion`, `frecuencia_…`) |
