@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cambiarClavePropia, crearUsuario, restablecerClave, SIN_CLAVE, type AuthAdmin, type Propia, type Resp, type Rpc } from "./usuarios-nucleo.ts";
+import { abrirPlanConClave, cambiarClavePropia, crearUsuario, restablecerClave, SIN_CLAVE, type AuthAdmin, type Propia, type Resp, type Rpc } from "./usuarios-nucleo.ts";
 import { Invalida } from "./usuarios-entrada.ts";
 
 const U1 = "11111111-1111-1111-1111-111111111111";
@@ -156,4 +156,19 @@ test("cambio propio: Auth rechaza la nueva (se registra) o responde con incertid
 test("cambio propio: si falla el cierre de las otras sesiones, igual se informa el cambio", async () => {
   const { p, rpc } = propia({ cerrarOtras: async () => { throw new Error("x"); } });
   assert.match(await cambiarClavePropia(p, rpc, nuevaE), /cambiada/);
+});
+
+test("abrir el plan: solo se otorga con la contraseña comprobada", async () => {
+  const caso = async (verificar: Resp, tope = false, da = true) => {
+    const ll: string[] = [];
+    const rpc: Rpc = async (n) => { ll.push(n); if (tope) throw new Invalida("demasiados intentos"); };
+    const r = await abrirPlanConClave(async () => verificar, rpc, async () => (ll.push("otorgar"), da), "clave-123456").then(() => "abierto", (e: Error) => e.message);
+    return { r, ll };
+  };
+  assert.deepEqual(await caso("ok"), { r: "abierto", ll: ["reservar_intento_clave", "otorgar"] });
+  for (const [c, motivo] of [[await caso("rechazo"), /no es correcta/], [await caso("incierto"), /No se pudo comprobar/], [await caso("ok", true), /demasiados intentos/]] as const) {
+    assert.match(c.r, motivo);
+    assert.ok(!c.ll.includes("otorgar"));
+  }
+  assert.match((await caso("ok", false, false)).r, /No se pudieron abrir/);
 });

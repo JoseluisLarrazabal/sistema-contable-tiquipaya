@@ -22,7 +22,14 @@ function salir(m) {
   process.exit(1);
 }
 
-process.on("uncaughtException", (x) => salir(x.message)); // que un fallo de red no vuelque la traza con la dirección
+let cerrarPermiso = null; // con los cambios del plan abiertos, se cierran también si algo falla a mitad
+async function fallar(m) {
+  const cerrar = cerrarPermiso;
+  cerrarPermiso = null;
+  try { await cerrar?.(); } catch {} // sin conexión no se puede: vence solo a los 10 minutos
+  salir(m);
+}
+process.on("uncaughtException", (x) => fallar(x.message)); // que un fallo de red no vuelque la traza con la dirección
 const args = process.argv.slice(2);
 if (args.some((a) => a !== "--aplicar")) salir("el único argumento es --aplicar. Correos y claves van en variables de entorno.");
 const aplicar = args.includes("--aplicar");
@@ -58,7 +65,7 @@ if (datos.errores.length) salir(`los archivos tienen ${datos.errores.length} err
 
 async function llamar(sb, rpc, a) {
   const { data, error } = await sb.rpc(rpc, a);
-  if (error) salir(`${rpc}: ${error.message}${error.code ? ` [${error.code}]` : ""}`);
+  if (error) await fallar(`${rpc}: ${error.message}${error.code ? ` [${error.code}]` : ""}`);
   return data;
 }
 async function leer(sb, vista, orden) {
@@ -122,17 +129,21 @@ if (!aplicar) {
 }
 
 // La contraseña ya se comprobó al entrar: con ella se abren los 10 minutos para cambiar el plan.
-if (permiso) await llamar(createClient(url, servicio, { auth: { persistSession: false, autoRefreshToken: false } }), "otorgar_permiso_plan", { p_user_id: sesion.user.id });
+if (permiso) {
+  await llamar(createClient(url, servicio, { auth: { persistSession: false, autoRefreshToken: false } }), "otorgar_permiso_plan", { p_user_id: sesion.user.id });
+  cerrarPermiso = () => sb.rpc("cerrar_permiso_plan", {});
+}
 for (const p of de("crear")) {
   const contexto = { planId: p.planId };
   for (const l of p.llamadas) {
     const r = await llamar(sb, l.rpc, typeof l.args === "function" ? l.args(contexto) : l.args);
     if (l.rpc === "crear_plan") { contexto.planId = r; hecho.push("plan de cuentas en borrador"); }
     // importar_plan_cuentas no falla: devuelve las filas con error y no guarda nada.
-    if (l.rpc === "importar_plan_cuentas" && r.length) salir(`el plan de cuentas tiene errores:\n  ${r.slice(0, 20).map((x) => `${x.codigo}: ${x.error}`).join("\n  ")}`);
+    if (l.rpc === "importar_plan_cuentas" && r.length) await fallar(`el plan de cuentas tiene errores:\n  ${r.slice(0, 20).map((x) => `${x.codigo}: ${x.error}`).join("\n  ")}`);
   }
   hecho.push(p.que);
 }
 if (permiso) await llamar(sb, "cerrar_permiso_plan", {});
+cerrarPermiso = null;
 console.log(`\nListo: ${de("crear").length} pasos cargados.`);
 await pendientes("después");

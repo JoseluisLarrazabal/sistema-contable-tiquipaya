@@ -186,3 +186,46 @@ from public, anon;
 grant execute on function
   public.permiso_plan(), public.cerrar_permiso_plan(), public.copiar_plan(text, text), public.quitar_cuenta(uuid)
 to authenticated;
+
+-- Activar un plan incompleto: antes solo se miraban reglas, cajas y deudas. «otras» son las demás cuentas que el sistema usa (depreciación,
+-- arqueo, cierre, inventario, traspasos…) y que el plan no tiene encendidas y de detalle, sin repetir las ya listadas.
+-- Última versión: 20261231200000_obligaciones.sql. Se agrega 'otras'.
+create or replace function app.sin_resolver(p_org uuid, p_plan uuid) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  with base as (select jsonb_build_object(
+    'reglas', coalesce((
+      select jsonb_agg(jsonb_build_object('concepto', k.codigo, 'sentido', r.sentido, 'moneda', r.moneda, 'cuenta', l.cuenta_codigo)
+                       order by k.codigo, r.sentido, r.moneda, l.cuenta_codigo)
+      from app.regla_contable r
+      join app.concepto k on k.org_id = r.org_id and k.id = r.concepto_id
+      join app.regla_linea l on l.org_id = r.org_id and l.regla_id = r.id
+      where r.org_id = p_org and l.cuenta_codigo is not null and r.reemplazada_en is null
+        and r.vigente_desde = (select max(q.vigente_desde) from app.regla_contable q
+                               where q.org_id = r.org_id and q.concepto_id = r.concepto_id and q.sentido = r.sentido and q.reemplazada_en is null
+                                 and q.moneda is not distinct from r.moneda)
+        and not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = l.cuenta_codigo
+                        and c.imputable and c.activa)), '[]'::jsonb),
+    'cajas', coalesce((
+      select jsonb_agg(jsonb_build_object('caja', k.codigo, 'cuenta', k.cuenta_codigo) order by k.codigo)
+      from app.caja k
+      where k.org_id = p_org
+        and not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = k.cuenta_codigo
+                        and c.imputable and c.activa and c.moneda = k.moneda)), '[]'::jsonb),
+    -- Cuentas de deuda que el plan no tiene, o no sirven, o cambian la moneda de sus deudas: desde ahí no se cobran ni se pagan.
+    'deudas', coalesce((
+      select jsonb_agg(jsonb_build_object('cuenta', d.cuenta_codigo, 'tipo', d.tipo) order by d.cuenta_codigo)
+      from app.cuenta_deuda d
+      where d.org_id = p_org
+        and not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = d.cuenta_codigo
+                        and c.imputable and c.activa
+                        and not exists (select 1 from app.obligacion o where o.org_id = p_org and o.cuenta_codigo = d.cuenta_codigo and o.moneda <> c.moneda))),
+      '[]'::jsonb)) as j)
+  select b.j || jsonb_build_object('otras', coalesce((
+      select jsonb_agg(jsonb_build_object('cuenta', u.codigo, 'usos', u.usos) order by u.codigo)
+      from (select x.codigo, string_agg(x.uso, ', ' order by x.uso) as usos from app.cuentas_usos(p_org, null) x group by x.codigo) u
+      where not exists (select 1 from app.cuenta c where c.org_id = p_org and c.plan_id = p_plan and c.codigo = u.codigo and c.imputable and c.activa)
+        and not exists (select 1 from jsonb_array_elements((b.j -> 'reglas') || (b.j -> 'cajas') || (b.j -> 'deudas')) y where y ->> 'cuenta' = u.codigo)),
+    '[]'::jsonb))
+  from base b
+$$;

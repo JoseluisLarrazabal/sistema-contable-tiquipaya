@@ -52,15 +52,15 @@ export function CamposActivar({ borradores, desdeInicial }: { borradores: Borrad
       <Campo id={`${id}d`} name="desde" type="date" etiqueta="Rige desde" required value={desde} onChange={(e) => setDesde(e.target.value)}
         ayuda="El primer día de un mes, posterior a la vigencia de los planes ya activos. Si rige desde un mes futuro, hoy no hay plan vigente: los cobros se registran, pero su asiento queda pendiente hasta esa fecha." />
       <div className="cfg-revision" role="status">
-        {plan && !mia && <p className="hint">Comprobando las reglas contables y las cajas…</p>}
+        {plan && !mia && <p className="hint">Comprobando las cuentas que usa el sistema…</p>}
         {mia && "error" in mia && (
-          <p className="err"><Icono nombre="circle-alert" /><span>{mia.error} No se puede activar sin comprobar las reglas y las cajas.</span>
+          <p className="err"><Icono nombre="circle-alert" /><span>{mia.error} No se puede activar sin comprobarlo.</span>
             <button type="button" className="btn" onClick={() => setIntento((n) => n + 1)}>Reintentar</button></p>
         )}
-        {pendientes && pendientes.length === 0 && <p className="okmsg cfg-ok"><Icono nombre="check" /><span>Todas las reglas contables y las cajas encuentran su cuenta en este plan.</span></p>}
+        {pendientes && pendientes.length === 0 && <p className="okmsg cfg-ok"><Icono nombre="check" /><span>Todo lo que usa una cuenta la encuentra en este plan.</span></p>}
         {pendientes && pendientes.length > 0 && (
           <div className="cfg-aviso">
-            <p><Icono nombre="circle-alert" /><span>Si activas este plan, estas reglas o cajas quedan sin cuenta (en total: {pendientes.length}). Los cobros con esos conceptos o cajas se registran, pero su asiento contable queda pendiente (y el periodo no se puede cerrar) hasta corregirlos o volver el plan a borrador.</span></p>
+            <p><Icono nombre="circle-alert" /><span>Si activas este plan, esto queda sin cuenta (en total: {pendientes.length}). Lo que usa esas cuentas puede quedar sin asiento (y el periodo no se puede cerrar) o no dejar registrarse, hasta corregirlo o volver el plan a borrador.</span></p>
             <ul className="cfg-detalle">{pendientes.map((d, i) => <li key={i}>{d}</li>)}</ul>
           </div>
         )}

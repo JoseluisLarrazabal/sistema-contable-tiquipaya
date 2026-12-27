@@ -92,7 +92,7 @@ export async function cambioPlan(): Promise<CambioPlan | null> {
   return Array.isArray(c) ? null : c;
 }
 
-// Todas las cuentas de un plan, encendidas o no. shortcut: PostgREST devuelve hasta 1000 filas (el plan V1.1 tiene 262); paginar si pasa de ahí.
+// Todas las cuentas de un plan, encendidas o no.
 export async function cuentasDelPlan(plan: string): Promise<CuentaPlan[]> {
   const sb = await crearCliente();
   const todas: CuentaPlan[] = [];

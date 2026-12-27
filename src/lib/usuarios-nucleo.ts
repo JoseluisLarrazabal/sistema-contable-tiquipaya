@@ -59,11 +59,16 @@ export type Propia = {
 };
 // Primero se reserva el intento (queda en la bitácora y cuenta para el tope por hora, de forma atómica en la base). Si eso falla, no se comprueba
 // nada: ni se revela si la contraseña era correcta ni se deja adivinar sin rastro. Mismo tope para cambiar la clave y para abrir el plan.
-export async function comprobarClave(verificar: Propia["verificar"], rpc: Rpc, clave: string, cual = "la contraseña"): Promise<void> {
+async function comprobarClave(verificar: Propia["verificar"], rpc: Rpc, clave: string, cual = "la contraseña"): Promise<void> {
   await rpc("reservar_intento_clave", {});
   const v = await verificar(clave);
   if (v === "rechazo") throw new Invalida(`${cual[0].toUpperCase()}${cual.slice(1)} no es correcta.`, "clave");
   if (v === "incierto") throw new Invalida(`No se pudo comprobar ${cual} (se cortó la conexión). Intenta de nuevo.`);
+}
+// «Cambiar el plan»: el permiso se otorga SOLO después de comprobar la contraseña. `otorgar` usa la clave de servicio.
+export async function abrirPlanConClave(verificar: Propia["verificar"], rpc: Rpc, otorgar: () => Promise<boolean>, clave: string): Promise<void> {
+  await comprobarClave(verificar, rpc, clave);
+  if (!(await otorgar())) throw new Invalida("No se pudieron abrir los cambios. Intenta de nuevo.");
 }
 export async function cambiarClavePropia(p: Propia, rpc: Rpc, e: { actual: string; nueva: string }): Promise<string> {
   await comprobarClave(p.verificar, rpc, e.actual, "la contraseña actual");

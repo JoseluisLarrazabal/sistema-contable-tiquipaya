@@ -50,9 +50,8 @@ export function LlaveCambios({ permiso: { exige, hasta, segundos }, children }: 
     const i = setInterval(() => {
       const s = Math.max(0, Math.ceil((limite.current!.t - Date.now()) / 1000));
       setCuenta({ hasta, s });
-      if (s > 0) return;
-      clearInterval(i);
-      empezar(async () => { await cerrarCambios(new FormData()).catch(() => {}); }); // queda anotado como vencido
+      // Al llegar a cero no se llama a la base: cerraría un permiso más nuevo abierto en otra pestaña. La hora la hace cumplir ella.
+      if (s === 0) clearInterval(i);
     }, 1000);
     return () => clearInterval(i);
   }, [hasta, segundos]);

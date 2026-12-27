@@ -22,14 +22,15 @@ En la rama `feat/plan-modulo-arbol`, sin PR ni publicar. Migración `20270207100
 
 ## Cómo quedó la parte 2 (26-dic)
 
-En la rama `feat/plan-contrasena`, sin PR ni publicar. Migración `20270208300000`, prueba 206.
+En la rama `feat/plan-contrasena`, sin PR ni publicar. Migración `20270208350000`, prueba 206.
 
 - **«Cambiar el plan»** (en «Plan actual» y «Agregar un plan», CON y ADM): pide la contraseña de quien usa el sistema y abre los cambios por 10 minutos, con la cuenta regresiva a la vista y «Cerrar ahora». Si vence a mitad de un formulario, lo escrito se conserva. La comprobación y el tope de intentos son los de «Cambiar clave» (compartidos, también el tope: 30 intentos por hora entre los dos, y los correctos también cuentan).
 - **La base lo exige** en `app.bloquear_plan` y en `crear_plan`. Con eso quedan: `crear_plan`, `copiar_plan`, `importar_plan_cuentas` (también «Revisar»), `importar_plan_cuentas_si`, `guardar_cuenta`, `agregar_cuenta`, `renombrar_cuenta`, `cambiar_estado_cuenta`, `quitar_cuenta`, `activar_plan`, `desactivar_plan`, `guardar_equivalencias_plan` y `traspasar_saldos_plan`. No lo piden las pantallas que dicen qué se hace con una cuenta (cajas, bancos, deudas, reglas, cuentas de cada módulo): no cambian el plan.
 - **Los borradores también lo piden** cuando ya hay un plan activo (o programado). Sin ninguno, no se pide: la carga inicial sigue igual.
-- El permiso es de la persona, no del navegador: si tiene otra sesión abierta, también le vale por esos 10 minutos. Solo lo otorga el servidor (`otorgar_permiso_plan`, solo `service_role`). Otorgar, cerrar y vencer quedan en la bitácora (`app.permiso_plan`); el vencimiento se anota cuando la pantalla llega a cero, al volver a otorgar o al cerrar, y la base lo hace cumplir por la hora de todos modos.
+- El permiso es de la persona, no del navegador: si tiene otra sesión abierta, también le vale por esos 10 minutos. Solo lo otorga el servidor (`otorgar_permiso_plan`, solo `service_role`). Otorgar, cerrar y vencer quedan en la bitácora (`app.permiso_plan`); la base hace cumplir la hora y el vencimiento se anota al volver a otorgar o al cerrar (la pantalla no llama a nada al llegar a cero: una pestaña vieja cerraría un permiso más nuevo).
 - **«Agregar un plan»:** borrador como copia del plan actual (`copiar_plan`) o vacío, y se llena a mano con el mismo árbol: clases, grupos y cuentas, renombrar, apagar y «Quitar del borrador» (`quitar_cuenta`, solo sin cuentas dentro). El CSV queda plegado, como opción.
-- `cargar-configuracion.mjs`: si tiene que cambiar cuentas con un plan activo, pide además `SUPABASE_SERVICE_ROLE_KEY` y abre el permiso con `CON_CLAVE` ya comprobada.
+- `cargar-configuracion.mjs`: si tiene que cambiar cuentas con un plan activo, pide además `SUPABASE_SERVICE_ROLE_KEY`, abre el permiso con `CON_CLAVE` ya comprobada y lo cierra al terminar, también si un paso falla.
+- **Activar un plan incompleto** pide «Entiendo» por cualquier cuenta que el sistema use y el plan no tenga encendida y de detalle (`sin_resolver` suma «otras», de `app.cuentas_usos`: depreciación, arqueo, cierre, inventario…), no solo por reglas, cajas y deudas.
 - **Al publicar:** la migración va antes que la web (la web anterior deja de poder cambiar el plan en cuanto se aplica, hasta que se publique la nueva). El servidor necesita `SUPABASE_SERVICE_ROLE_KEY`; sin ella, el plan activo no se puede cambiar.
 
 ## Cómo quedó la parte 4 (26-dic)

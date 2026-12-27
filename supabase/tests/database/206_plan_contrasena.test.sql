@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(43);
 
 -- «Plan de cuentas», parte 2: con un plan activo, toda función que cambia el plan exige el permiso de 10 minutos de quien la llama, que solo
 -- da el servidor. Copia y alta a mano de un plan, sin tocar los libros del anterior. El «hoy» se fija: miércoles 16-jun-2027.
@@ -204,6 +204,39 @@ select pg_temp.como('B');
 set local role authenticated;
 select throws_like($$select public.copiar_plan('x', 'X')$$, '%empieza uno vacío%', 'sin plan activo no hay qué copiar, y no se ve el ajeno');
 select lives_ok($$select public.crear_plan('x', 'X')$$, 'su carga inicial no pide contraseña aunque otra organización tenga plan');
+reset role;
+
+-- ============================================================ activar un plan incompleto se avisa, no solo por reglas, cajas y deudas
+select pg_temp.como('B');
+set local role authenticated;
+insert into ids values ('bv', public.crear_plan('bv', 'Plan B'));
+select public.importar_plan_cuentas(pg_temp.v('bv'), '[
+  {"codigo":"1","nombre":"Activo","naturaleza":"deudora","clase":"activo","imputable":false},
+  {"codigo":"13","nombre":"Equipos","naturaleza":"deudora","clase":"activo","imputable":true},
+  {"codigo":"14","nombre":"Depreciación acumulada","naturaleza":"acreedora","clase":"activo","imputable":true},
+  {"codigo":"4","nombre":"Ingresos","naturaleza":"acreedora","clase":"ingreso","imputable":false},
+  {"codigo":"41","nombre":"Sobrantes de caja","naturaleza":"acreedora","clase":"ingreso","imputable":true},
+  {"codigo":"6","nombre":"Gastos","naturaleza":"deudora","clase":"gasto","imputable":false},
+  {"codigo":"61","nombre":"Depreciación","naturaleza":"deudora","clase":"gasto","imputable":true},
+  {"codigo":"62","nombre":"Faltantes de caja","naturaleza":"deudora","clase":"gasto","imputable":true}
+]'::jsonb, true);
+select public.activar_plan(pg_temp.v('bv'), '2027-01-01');
+reset role;
+insert into app.activo_categoria (org_id, codigo, nombre, deprecia, vida_util_anios, cuenta_activo, cuenta_gasto, cuenta_acumulada)
+  values ('bbbbbbbb-0000-0000-0000-000000000001', 'EQ', 'Equipos', true, 5, '13', '61', '14');
+insert into app.cierre_config (org_id, cuenta_faltante, cuenta_sobrante) values ('bbbbbbbb-0000-0000-0000-000000000001', '62', '41');
+select pg_temp.permiso('B');
+select pg_temp.como('B');
+set local role authenticated;
+insert into ids values ('bc', public.copiar_plan('bc', 'Copia B'));
+select is(public.sin_resolver_plan(pg_temp.v('bc')) -> 'otras', '[]'::jsonb, 'la copia completa no deja nada sin cuenta');
+select public.quitar_cuenta(pg_temp.cta('bc', '14'));
+select public.quitar_cuenta(pg_temp.cta('bc', '62'));
+create temp table otras as select x ->> 'cuenta' as cuenta, x ->> 'usos' as usos from jsonb_array_elements(public.sin_resolver_plan(pg_temp.v('bc')) -> 'otras') x;
+select is((select string_agg(cuenta, ',' order by cuenta) from otras), '14,62', 'faltan la de depreciación acumulada y la de faltantes');
+select ok((select usos like '%activos fijos de «Equipos»%' from otras where cuenta = '14'), 'y dice que la usan los activos fijos');
+select ok((select usos like '%arqueo de caja%' from otras where cuenta = '62'), 'y que la otra la usa el arqueo');
+select is(jsonb_array_length(public.activar_plan(pg_temp.v('bc'), '2027-07-01') -> 'otras'), 2, 'activar también lo devuelve');
 reset role;
 
 select * from finish();

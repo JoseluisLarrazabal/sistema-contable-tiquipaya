@@ -264,7 +264,7 @@ const cuentaNormal = (c) => ({
   moneda: c.moneda ?? "BOB", rubro_eeff: c.rubro_eeff || null, activa: c.activa ?? true,
 });
 
-// Con un plan ya activo, la base solo deja cambiarlo a quien pasó por su contraseña (20270207500000): hay que pedir el permiso antes de escribir.
+// Con un plan ya activo, la base solo deja cambiarlo a quien pasó por su contraseña (20270208350000): hay que pedir el permiso antes de escribir.
 const CAMBIAN_EL_PLAN = new Set(["crear_plan", "importar_plan_cuentas", "activar_plan", "cambiar_estado_cuenta"]);
 export const pidePermisoDelPlan = (pasos, planes) => planes.some((p) => p.vigente_desde)
   && pasos.some((p) => p.accion === "crear" && p.llamadas.some((l) => CAMBIAN_EL_PLAN.has(l.rpc)));
