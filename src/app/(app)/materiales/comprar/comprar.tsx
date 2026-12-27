@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import { useRouter } from "next/navigation";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
@@ -106,7 +107,7 @@ export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario
         {credito && (
           <>
             <div className="field">
-              <label htmlFor={id("cuenta")}>Cuenta donde queda la deuda</label>
+              <label htmlFor={id("cuenta")}>Cuenta contable por cobrar</label>
               <select id={id("cuenta")} className="input" value={f.cuenta} disabled={!editable} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta")} onChange={(e) => poner({ cuenta: e.target.value })}>
                 <option value="">Elige la cuenta</option>
                 {cuentas.map((c) => <option key={c.cuenta_codigo} value={c.cuenta_codigo}>{c.cuenta_codigo} · {c.nombre}</option>)}
@@ -114,7 +115,7 @@ export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario
             </div>
             <div className="field">
               <label htmlFor={id("vencimiento")}>Vence (opcional)</label>
-              <input id={id("vencimiento")} type="date" className="input" min={datos?.hoy} value={f.vencimiento} readOnly={!editable} aria-invalid={invalido("vencimiento")} aria-describedby={desc("vencimiento")} onChange={(e) => poner({ vencimiento: e.target.value })} />
+              <FechaTexto id={id("vencimiento")} className="input" min={datos?.hoy} value={f.vencimiento} readOnly={!editable} aria-invalid={invalido("vencimiento")} aria-describedby={desc("vencimiento")} onChange={(e) => poner({ vencimiento: e.target.value })} />
             </div>
           </>
         )}

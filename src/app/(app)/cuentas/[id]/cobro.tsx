@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
@@ -116,7 +117,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
             {(f.nueva_fecha || (unaFecha && baja !== null && baja > 0 && baja < saldo)) && (
               <div className="field">
                 <label htmlFor={id("nueva_fecha")}>Nueva fecha del saldo (opcional)</label>
-                <input id={id("nueva_fecha")} type="date" className="input" value={f.nueva_fecha} readOnly={!editable} aria-invalid={invalido("nueva_fecha")}
+                <FechaTexto id={id("nueva_fecha")} className="input" value={f.nueva_fecha} readOnly={!editable} aria-invalid={invalido("nueva_fecha")}
                   aria-describedby={desc("nueva_fecha", id("nueva-h"))} onChange={(e) => poner({ nueva_fecha: e.target.value })} />
                 <span id={id("nueva-h")} className="hint">{ficha.vence ? `Si la dejas vacía, sigue la del ${formatearFecha(ficha.vence)}.` : "Hoy la deuda no tiene fecha."}</span>
               </div>

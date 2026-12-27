@@ -56,7 +56,7 @@ async function Resumen() {
     fallidas.push(que);
     return null;
   };
-  const [cajas, cierre, deudas, materiales, plazos, configuracion, estados] = await Promise.all([
+  const [cajas, cierre, deudas, materiales, plazos, configuracion, estados, ahorroCobertura] = await Promise.all([
     leer<Caja[]>("caja_diaria", "las cajas"),
     leer<EstadoCierre>("cierre_estado", "el cierre del día"),
     leer<Lista>("lista_obligaciones", "las deudas", { p_filtros: {} }),
@@ -64,6 +64,7 @@ async function Resumen() {
     leer<Plazos>("avisos_plazo", "los plazos"),
     leer<Item[]>("estado_configuracion", "la configuración"),
     leer<Estados>("estados_financieros", "los libros"),
+    leer<{ moneda: string; dinero_ahorro: number | string }[]>("ahorro_cobertura", "el ahorro"),
   ]);
   const pendientes = porAtender({
     cierre, deudas: deudas?.filas ?? null, materiales, plazos, configuracion,
@@ -118,6 +119,9 @@ async function Resumen() {
             <Tarjeta ruta="/contabilidad/estados" titulo="Ingresos" nota="Del año" etiqueta="Total" valor={monto(estados.ingresos.total)} />
             <Tarjeta ruta="/contabilidad/estados" titulo="Costos y gastos" nota="Del año" etiqueta="Total" valor={monto((aCentavos(Number(estados.costos.total)) + aCentavos(Number(estados.gastos.total))) / 100)} />
             <Tarjeta ruta="/contabilidad/estados" titulo={estados.excedente < 0 ? "Déficit" : "Excedente"} nota="Ingresos menos costos y gastos" etiqueta="Total" valor={monto(estados.excedente)} negativo={estados.excedente < 0} />
+            {ahorroCobertura && ahorroCobertura.length > 0 && (
+              <Tarjeta ruta="/ahorros/consulta" titulo="Ahorro totales" nota="Gestión 2027" etiqueta="Total" valor={ahorroCobertura.map((a) => monto(a.dinero_ahorro, a.moneda)).join(" · ")} />
+            )}
           </ul>
         </>
       )}

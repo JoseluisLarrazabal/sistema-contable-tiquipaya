@@ -9,20 +9,23 @@ import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
 import { avisoPosterior } from "@/lib/cierre";
-import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
+import { cerrarConteo, detalleConteo, guardarConteo, obtenerTasaBCB, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
-export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
+export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
 export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null; motivo: string | null };
 
 const fecha = (f: string) => f.split("-").reverse().join("/");
 const cents = (v: number | string) => aCentavos(Number(v));
+const CORTES_USD = [100, 50, 20, 10, 5, 1];
 const nombreCorte = (c: number, mon: string) => `${moneda(mon)} ${formatearMonto(aCentavos(c))}`;
 
 export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { usuario: string; soloLectura: boolean; veCierre: boolean; datos: Datos; historial: Historial[] }) {
   const mon = datos.caja.moneda;
   const [conteo, setConteo] = useState<Conteo | null>(datos.pendiente); // conteo guardado en pantalla (pendiente, o el que se acaba de cerrar)
+  const muestraUsd = datos.caja.codigo === "ING";
   const [cant, setCant] = useState<string[]>(() => datos.cortes.map(() => ""));
+  const [cantUsd, setCantUsd] = useState<string[]>(() => CORTES_USD.map(() => ""));
   const [justificar, setJustificar] = useState(false);
   const [just, setJust] = useState("");
   const [error, setError] = useState("");
@@ -49,8 +52,17 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   const ir = useRouter();
 
   const total = useMemo(() => totalContado(datos.cortes, cant), [datos.cortes, cant]);
+  const totalUsd = useMemo(() => totalContado(CORTES_USD, cantUsd), [cantUsd]);
+  const [tasaUsd, setTasaUsd] = useState<number | null>(null);
+  useEffect(() => {
+    if (!muestraUsd) return;
+    let vivo = true;
+    obtenerTasaBCB().then((v) => { if (vivo) setTasaUsd(v); });
+    return () => { vivo = false; };
+  }, [muestraUsd]);
   const malas = cant.map((t) => parsearCantidad(t) === null);
-  const hayMalas = malas.some(Boolean);
+  const malasUsd = cantUsd.map((t) => parsearCantidad(t) === null);
+  const hayMalas = malas.some(Boolean) || (muestraUsd && malasUsd.some(Boolean));
 
   useEffect(() => {
     if (datos.pendiente) return;
@@ -86,7 +98,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   const guardar = () => {
     if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
     if (pideMotivo && motivo.trim().length < 3) { setError("Esta caja ya se contó: escribe el motivo del nuevo conteo (al menos 3 letras)."); motivoRef.current?.focus(); return; }
-    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : ""), olvidar));
+    conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : "", muestraUsd ? armarCortes(CORTES_USD, cantUsd) : undefined, muestraUsd ? tasaUsd : null), olvidar));
   };
   const cerrar = () => {
     if (!conteo) return;
@@ -94,7 +106,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
     conRed(async () => aplicar(await cerrarConteo(conteo.conteo_id, just), () => { setJustificar(false); olvidar(); }));
   };
   function recontar() {
-    setConteo(null); setCant(datos.cortes.map(() => "")); setJustificar(false); setJust(""); setError(""); clave.current = crypto.randomUUID();
+    setConteo(null); setCant(datos.cortes.map(() => "")); setCantUsd(CORTES_USD.map(() => "")); setJustificar(false); setJust(""); setError(""); clave.current = crypto.randomUUID();
     olvidar(); // lo escrito en un reconteo abandonado no debe reaparecer en otro arqueo
     setTimeout(() => refs.current[0]?.focus(), 0);
   }
@@ -147,6 +159,27 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
                 </tbody>
               </table>
               <div className="arq-total"><span>Total contado</span><output aria-live="polite" className="num">{montoMoneda(total, mon)}</output></div>
+              <div className="arq-total"><span>Esperado en caja</span><output aria-live="polite" className="num">{montoMoneda(aCentavos(datos.esperado), mon)}</output></div>
+              <div className="arq-total"><span>Restante</span><output aria-live="polite" className="num">{montoMoneda(aCentavos(datos.esperado) - total, mon)}</output></div>
+              {muestraUsd && (
+                <>
+                  <p className="hint">Cuenta también los billetes en dólares (USD) que haya en la caja.</p>
+                  <table className="tbl arq-tabla">
+                    <thead><tr><th scope="col">Corte (USD)</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Subtotal</th></tr></thead>
+                    <tbody>
+                      {CORTES_USD.map((c, i) => (
+                        <tr key={c}>
+                          <th scope="row"><label htmlFor={`cu-${i}`}>{`USD ${formatearMonto(aCentavos(c))}`}</label></th>
+                          <td className="num"><input id={`cu-${i}`} className="input num arq-cant" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+                            value={cantUsd[i]} placeholder="0" aria-invalid={malasUsd[i] || undefined} onChange={(e) => { const nuevo = cantUsd.map((x, j) => (j === i ? e.target.value : x)); setCantUsd(nuevo); clave.current = crypto.randomUUID(); }} onFocus={(e) => e.currentTarget.select()} disabled={pendiente} /></td>
+                          <td className="num">{formatearMonto((parsearCantidad(cantUsd[i]) ?? 0) * aCentavos(c))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <div className="arq-total"><span>Total contado USD</span><output aria-live="polite" className="num">{`USD ${formatearMonto(totalUsd)}`}</output></div>
+                </>
+              )}
               {pideMotivo && (
                 <div className="field"><label htmlFor="arq-motivo">Motivo del nuevo conteo</label>
                   <input ref={motivoRef} id="arq-motivo" className="input" maxLength={300} autoComplete="off" value={motivo} disabled={pendiente}
@@ -202,6 +235,9 @@ function Resultado({ c, veCierre, mon, justificar, just, setJust, pendiente, imp
       <div className="panel-body">
         <dl className="lines">
           <dt>Contado</dt><dd>{montoMoneda(cents(c.contado), mon)}</dd>
+          {Number(c.contado_usd) > 0 && <><dt>Contado USD</dt><dd>{`USD ${formatearMonto(aCentavos(Number(c.contado_usd)))}`}</dd></>}
+          {Number(c.tasa_usd) > 0 && <><dt>Tipo de cambio (BCB)</dt><dd>{`Bs ${c.tasa_usd} por dólar`}</dd></>}
+          {Number(c.contado_usd) > 0 && Number(c.tasa_usd) > 0 && <><dt>Contado USD en Bs</dt><dd>{`Bs ${formatearMonto(aCentavos(Number(c.contado_usd) * Number(c.tasa_usd)))}`}</dd></>}
           <dt>Esperado en caja</dt><dd>{montoMoneda(cents(c.esperado), mon)}</dd>
           <dt>Saldo del arqueo anterior</dt><dd>{montoMoneda(cents(c.saldo_inicial), mon)}</dd>
           {c.dia && <><dt>Día que se cierra</dt><dd>{fecha(c.dia)}</dd></>}

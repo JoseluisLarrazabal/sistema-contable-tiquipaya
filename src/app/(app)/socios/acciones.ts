@@ -14,10 +14,11 @@ export const guardarPersona = accion(async (f, rpc) => {
   const tipo = tipoPersona(f, "tipo");
   const documento = texto(f, "documento", "Documento", 30);
   const telefono = texto(f, "telefono", "Teléfono", 30);
-  const direccion = texto(f, "direccion", "Dirección", 200);
+  const fechaNacimiento = fecha(f, "fecha_nacimiento");
+  const tipoIngreso = texto(f, "tipo_ingreso", "Tipo de ingreso", 60);
   const codigo = id ? null : texto(f, "codigo", "Código", 20);
-  // En edición '' borra el documento, el teléfono o la dirección; en alta, null y '' dan lo mismo.
-  const datos = { p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "", p_direccion: direccion ?? "" };
+  // En edición '' borra el documento o el teléfono; en alta, null y '' dan lo mismo.
+  const datos = { p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "", p_fecha_nacimiento: fechaNacimiento, p_tipo_ingreso: tipoIngreso };
   if (id) {
     await rpc("guardar_persona", { p_id: id, ...datos });
     return { ok: "Datos guardados." };
@@ -26,7 +27,7 @@ export const guardarPersona = accion(async (f, rpc) => {
   const escrito = String(f.get("ahorro") ?? "").trim();
   const ahorro = escrito ? parsearMonto(escrito) : null;
   if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10 o 10,50, desde 0,10, o déjalo vacío. No se registró la persona.", "ahorro");
-  const nuevo = ahorro === null ? await rpc("guardar_persona", { p_id: null, ...datos }) : await rpc("registrar_persona_con_ahorro", { ...datos, p_ahorro: aBs(ahorro) });
+  const nuevo = await rpc("guardar_persona", { p_id: null, ...datos, p_ahorro_habitual: ahorro === null ? null : aBs(ahorro) });
   return { ok: "Persona registrada.", ir: `/socios/persona/${nuevo as string}` };
 });
 
@@ -46,6 +47,7 @@ export const registrarVehiculo = accion(async (f, rpc) => {
   const id = await rpc("registrar_vehiculo", {
     p_codigo: texto(f, "codigo", "Código", 20), p_modalidad: modalidad(f, "modalidad"), p_linea_id: uuidOpcional(f, "linea"),
     p_placa: placa(f, "placa"), p_titular_id: uuid(f, "persona", "Elige el titular."), p_desde: fecha(f, "desde"),
+    p_es_doble: String(f.get("es_doble") ?? "") === "true", p_nro_movil: texto(f, "nro_movil", "Nº de herramienta", 20),
   });
   return { ok: "Vehículo registrado.", ir: `/socios/vehiculo/${id as string}` };
 });
@@ -67,7 +69,7 @@ export const darBajaVehiculo = accion(async (f, rpc) => {
 });
 
 export const guardarVehiculo = accion(async (f, rpc) => {
-  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: uuidOpcional(f, "linea"), p_modalidad: modalidad(f, "modalidad"), p_anio: f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : 0, p_nota: texto(f, "nota", "Notas", 500) ?? "" });
+  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: uuidOpcional(f, "linea"), p_modalidad: modalidad(f, "modalidad"), p_anio: f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : 0, p_nota: texto(f, "nota", "Notas", 500) ?? "", p_es_doble: String(f.get("es_doble") ?? "") === "true", p_nro_movil: texto(f, "nro_movil", "Nº de herramienta", 20) });
   return { ok: "Datos guardados." };
 });
 

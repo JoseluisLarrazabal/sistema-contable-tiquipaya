@@ -11,7 +11,7 @@ import { cantidadEntera, leerCantidades, validarVenta, VENTA_VACIA } from "@/lib
 import type { DocInventario } from "@/lib/inventario-rpc";
 import { PieEnvio, useEnvio } from "../cuentas/use-envio";
 import { useImprimir } from "../cuentas/use-imprimir";
-import { AjustarImpresion } from "@/components/recibos-impresos";
+
 import { consultarVenta, registrarVenta, releerVenta } from "./acciones";
 import type { Lectura } from "./datos";
 import { llaveDe } from "@/lib/contingencia";
@@ -103,7 +103,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
           )}
           <div className="recent" role="region" aria-label="Artículos en venta" tabIndex={0}>
             <table className="tbl ven-tbl">
-              <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Quedan</th><th scope="col" className="num">Cantidad</th></tr></thead>
+              <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Unidades</th><th scope="col" className="num">Cantidad</th></tr></thead>
               <tbody>
                 {datos && articulos.length === 0 && <tr><td colSpan={4} className="vacio">Todavía no hay artículos con precio. Los crea Contabilidad en Materiales.</td></tr>}
                 {articulos.length > 0 && coinciden === 0 && <tr><td colSpan={4} className="vacio">Ningún artículo coincide con «{filtro.trim()}».</td></tr>}
@@ -181,7 +181,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
       </form>
 
       <div className="eg-lista">
-        <div className="sec-head"><h2 className="sec">Ventas de hoy</h2><AjustarImpresion /></div>
+        <div className="sec-head"><h2 className="sec">Ventas de hoy</h2></div>
         <p className="err" role="alert">{fase !== "hecho" && imp.error}</p>
         <div className="recent" role="region" aria-label="Ventas de hoy" tabIndex={0}>
           <table className="tbl tbl-fija">

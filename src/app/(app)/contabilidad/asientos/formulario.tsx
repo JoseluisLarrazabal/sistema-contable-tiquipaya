@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { CajaBusqueda } from "@/components/caja-busqueda";
@@ -112,7 +113,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
       <div className="frm-campos">
         <div className="field">
           <label htmlFor={id("fecha")}>Fecha</label>
-          <input id={id("fecha")} type="date" className="input" value={f.fecha} max={fechaHoy()} readOnly={!editable} aria-invalid={invalido("fecha")} aria-describedby={desc("fecha")} onChange={(e) => poner({ fecha: e.target.value })} />
+          <FechaTexto id={id("fecha")} className="input" value={f.fecha} max={fechaHoy()} readOnly={!editable} aria-invalid={invalido("fecha")} aria-describedby={desc("fecha")} onChange={(e) => poner({ fecha: e.target.value })} />
         </div>
         <div className="field">
           <label htmlFor={id("respaldo")}>Respaldo</label>

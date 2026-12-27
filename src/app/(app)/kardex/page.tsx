@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { escribe, LECTURA } from "@/lib/menu";
@@ -79,7 +80,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
             </div>
             {e.vista === "canaston" && (
               <div className="field"><label htmlFor="kdx-corte">Fecha de corte</label>
-                <input id="kdx-corte" name="corte" type="date" autoComplete="off" className="input" defaultValue={e.corte ?? hoy} max={hoy} required />
+                <FechaTexto id="kdx-corte" name="corte"   autoComplete="off" className="input" defaultValue={e.corte ?? hoy} max={hoy} required/>
               </div>
             )}
             {e.vista === "cuota" && (

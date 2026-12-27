@@ -1,4 +1,5 @@
 import { Fragment, Suspense } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
@@ -34,7 +35,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
           {d && <div className="rep-acciones"><BotonImprimir /><a className="btn" href={`/contabilidad/activos/reporte/excel?fecha=${fecha}`}><Icono nombre="file-text" />Descargar Excel</a></div>}
         </div>
         <form method="get" className="lib-form" aria-label="Fecha del reporte" key={fecha}>
-          <div className="field"><label htmlFor="af-fecha">Al día</label><input id="af-fecha" name="fecha" type="date" className="input" defaultValue={fecha} max={hoy} required /></div>
+          <div className="field"><label htmlFor="af-fecha">Al día</label><FechaTexto id="af-fecha" name="fecha"   className="input" defaultValue={fecha} max={hoy} required/></div>
           <button type="submit" className="btn">Ver</button>
         </form>
         {"error" in r && <p className="err" role="alert"><Icono nombre="circle-alert" />{r.error}</p>}

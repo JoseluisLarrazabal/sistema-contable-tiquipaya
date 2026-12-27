@@ -1,0 +1,10 @@
+{
+  "skills": {
+    "contabilidad": {
+      "computedHash": "659ef1f938f19d47c1dab1717e8a923a83d5371ff2ca041162323b8ae09661bd",
+      "source": "./.agents/skills/contabilidad",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}

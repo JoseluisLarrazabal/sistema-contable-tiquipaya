@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Icono } from "@/components/icono";
@@ -68,7 +69,7 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
       {edita && (
         <form method="get" className="fecha-form talonario-datos">
           <label htmlFor="fecha">Fecha del recibo</label>
-          <input id="fecha" name="fecha" type="date" className="input" defaultValue={fecha} max={hoy} required />
+          <FechaTexto id="fecha" name="fecha"   className="input" defaultValue={fecha} max={hoy} required/>
           <label htmlFor="cobro">Cobró</label>
           <select id="cobro" name="cobro" className="input" defaultValue={quien?.id ?? ""} required>
             <option value="" disabled>Elige…</option>

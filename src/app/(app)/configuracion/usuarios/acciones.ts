@@ -36,6 +36,18 @@ export const guardarNombre = accion(async (f, rpc) => {
   return { ok: "Nombre guardado." };
 });
 
+export const guardarDatos = accion(async (f, rpc) => {
+  await rpc("guardar_datos_usuario", {
+    p_user_id: uuid(f, "usuario"),
+    p_nombre: String(f.get("nombre") ?? ""),
+    p_primer_apellido: String(f.get("primer_apellido") ?? "") || null,
+    p_segundo_apellido: String(f.get("segundo_apellido") ?? "") || null,
+    p_celular: String(f.get("celular") ?? "") || null,
+    p_ci: String(f.get("ci") ?? "") || null,
+  });
+  return { ok: "Datos guardados." };
+});
+
 export const desactivarUsuario = accion(async (f, rpc) => {
   await rpc("desactivar_usuario", { p_user_id: await ajeno(f, "usuario", "No puedes desactivarte a ti mismo: pídelo a otro administrador.") });
   return { ok: "Usuario desactivado: ya no puede entrar ni usar el sistema." };

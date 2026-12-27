@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { Fragment, useEffect, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
+import { Combobox, type OpcionCombo } from "@/components/combobox";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
-import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
@@ -17,7 +18,7 @@ import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente, type Referencia } from "@/lib/envio-pendiente";
-import { consultarIngreso, consultarRequisitos, leerIngresos, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
+import { consultarIngreso, consultarRequisitos, crearConceptoRapido, leerIngresos, leerIngresosPeriodo, registrarIngreso, type Ingreso, type Requisitos } from "./acciones";
 import { esRequisitoPago, REQUISITOS, type Requisito } from "@/lib/conceptos";
 import { imprimirComo } from "@/lib/imprimir";
 import { llaveDe } from "@/lib/contingencia";
@@ -28,7 +29,7 @@ import type { Tasa } from "../ahorros/datos";
 // precio en centavos (null si el concepto es de importe libre); libre: la persona escribe el importe.
 export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean; requisito: Requisito | null };
 export type Fondo = { codigo: string; nombre: string };
-export type Fila = { operacion_id: string; serie: string; numero: number; pagador: string; placa: string | null; concepto: string; total: number; anulado: boolean; created_at: string; moneda: "BOB" | "USD" };
+export type Fila = { operacion_id: string; serie: string; numero: number; pagador: string; placa: string | null; concepto: string; total: number; anulado: boolean; created_at: string; moneda: "BOB" | "USD"; cantidad?: number };
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado, compartido con /egresos). pendiente: la respuesta se perdió y no sabemos si el
 // servidor registró el cobro; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -75,6 +76,11 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const aux = rol === "AUX";
   const soloLectura = soloMira(rol);
   const [anular, setAnular] = useState<string | null>(null); // operación del ingreso que se anula
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [conceptoFiltro, setConceptoFiltro] = useState("");
+  const [listaPeriodo, setListaPeriodo] = useState<Fila[] | null>(null);
+  const [cargandoPeriodo, setCargandoPeriodo] = useState(false);
   const libre = concepto?.libre === true; // solo en un concepto de importe libre se elige el fondo; con tarifa se aplica el del concepto (lo exige el servidor)
   // En dólares, solo lo que no tiene precio fijo. Si la lectura de la tasa falló no se bloquea: la base lo rechaza con su propio mensaje.
   const moneda = est.fase === "edicion" && !libre ? "BOB" : f.moneda; // el concepto pudo pasar a tener precio con la pantalla abierta
@@ -141,6 +147,18 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   });
 
   // Devuelve lo leído, o null si no se pudo. No toca el formulario ni la clave ni muestra errores: solo marca la lectura como desfasada.
+  async function consultarPeriodo() {
+    if (!desde || !hasta) return;
+    setCargandoPeriodo(true);
+    try {
+      const r = await leerIngresosPeriodo(desde, hasta);
+      if (r.ok) { setListaPeriodo(r.lista); setConceptoFiltro(""); }
+      else setListaPeriodo(null);
+    } finally {
+      setCargandoPeriodo(false);
+    }
+  }
+
   async function refrescar(): Promise<Datos | null> {
     try {
       const r = await leerIngresos(papel?.fecha);
@@ -360,6 +378,18 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente.${elige ? " Elige otro fondo de la lista." : " Avisa a Contabilidad."}` : null;
   const cantidad = concepto && !concepto.libre && !pide ? Number(f.cantidad) : 1;
   const hechoNombre = hecho ? lista.find((r) => r.operacion_id === hecho.operacion_id) : undefined;
+  const listaPeriodoFiltrada = listaPeriodo ? (conceptoFiltro ? listaPeriodo.filter((r) => r.concepto === conceptoFiltro) : listaPeriodo) : null;
+  // Agrupado por concepto, como la hoja de trabajo: encabezado por concepto con cantidad de operaciones y total, y luego el detalle.
+  const gruposPeriodo = listaPeriodoFiltrada
+    ? Object.values(listaPeriodoFiltrada.reduce<Record<string, { concepto: string; items: Fila[]; total: number; cantidad: number }>>((acc, r) => {
+        const g = acc[r.concepto] ?? (acc[r.concepto] = { concepto: r.concepto, items: [], total: 0, cantidad: 0 });
+        g.items.push(r);
+        g.total += aCentavos(r.total);
+        g.cantidad += r.cantidad ?? 1;
+        return acc;
+      }, {})).sort((a, b) => a.concepto.localeCompare(b.concepto))
+    : null;
+  const totalPeriodoCentavos = (listaPeriodoFiltrada ?? []).reduce((s, r) => s + aCentavos(r.total), 0);
 
   return (
     <div className={soloLectura ? "eg eg-lectura" : "eg"}>
@@ -394,14 +424,23 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
             </fieldset>
 
             <div className="frm-campos eg-fila4">
-              <div className="field">
-                <label htmlFor="in-concepto">Concepto</label>
-                <select id="in-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} onChange={(e) => elegirConcepto(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); formRef.current?.requestSubmit(); } }}>
-                  <option value="">Elige el concepto</option>
-                  {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}{c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}</option>)}
-                </select>
-              </div>
+              <Combobox
+                id="in-concepto"
+                etiqueta="Concepto"
+                opciones={conceptos.map((c) => ({ value: c.codigo, label: `${c.nombre}${c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}` }))}
+                value={f.concepto}
+                onChange={(v) => {
+                  if (conceptos.some((c) => c.codigo === v)) { elegirConcepto(v); return; }
+                  void (async () => {
+                    const r = await crearConceptoRapido(v, "ingreso_libre", "IN");
+                    if (r.ok) { await refrescar(); poner({ concepto: r.codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo: "" }); }
+                    else dispatch({ t: "falla", falla: { texto: r.error, campo: "concepto" } });
+                  })();
+                }}
+                placeholder="Busca el concepto"
+                permiteOtro
+                disabled={!editable}
+              />
               {pide && (
                 <div className="field">
                   <label htmlFor="in-gestion">Gestión que paga</label>
@@ -568,7 +607,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       )}
 
       <div className="eg-lista">
-        <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2><AjustarImpresion /></div>
+        <div className="sec-head"><h2 id="in-hoy" className="sec">{aux ? "Mis cobros de hoy" : "Ingresos de hoy"}</h2></div>
         {!leido && (
           <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>Lista sin actualizar: lo de hoy y los precios pueden estar desfasados.{" "}
             <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></span></p>
@@ -595,7 +634,93 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
             </tbody>
           </table>
         </div>
+        <div style={{ marginTop: "1rem" }}>
+        <div className="sec-head"><h2 className="sec">Otros ingresos por período</h2></div>
+        <div className="frm-campos" style={{ marginBottom: "0.5rem" }}>
+          <div className="field"><label htmlFor="in-desde">Desde</label><input id="in-desde" type="date" className="input" value={desde} onChange={(e) => setDesde(e.target.value)} /></div>
+          <div className="field"><label htmlFor="in-hasta">Hasta</label><input id="in-hasta" type="date" className="input" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>
+          <div className="field"><label htmlFor="in-concepto-filtro">Concepto</label>
+            <select id="in-concepto-filtro" className="input" value={conceptoFiltro} onChange={(e) => setConceptoFiltro(e.target.value)}>
+              <option value="">Todos los conceptos</option>
+              {Array.from(new Set((listaPeriodo ?? []).map((r) => r.concepto))).sort().map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <button type="button" className="btn" disabled={cargandoPeriodo || !desde || !hasta} onClick={() => void consultarPeriodo()}>{cargandoPeriodo ? "Consultando…" : "Consultar"}</button>
+          {listaPeriodo && listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && <button type="button" className="btn" onClick={() => imprimirComo("reporte")}>Exportar PDF</button>}
+          {listaPeriodo && listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && <a className="btn" href={`/ingresos/excel?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}${conceptoFiltro ? `&concepto=${encodeURIComponent(conceptoFiltro)}` : ""}`} target="_blank" rel="noreferrer">Exportar Excel</a>}
+        </div>
+        {listaPeriodo && (
+          <>
+          <div className="recent" tabIndex={0} role="region" aria-label="Otros ingresos por período">
+            <table className="tbl">
+              <thead><tr><th scope="col">Fecha</th><th scope="col">N.º</th><th scope="col">Pagador</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Total</th></tr></thead>
+              <tbody>
+                {!gruposPeriodo || gruposPeriodo.length === 0 ? <tr><td colSpan={5} className="vacio">Sin ingresos en el período.</td></tr>
+                  : gruposPeriodo.map((g) => (
+                    <Fragment key={g.concepto}>
+                      <tr key={`g-${g.concepto}`} className="rep-grupo">
+                        <td colSpan={3} className="cut"><b>{g.concepto}</b></td>
+                        <td className="num"><b>{g.cantidad}</b></td>
+                        <td className="num"><b>{formatearBs(g.total)}</b></td>
+                      </tr>
+                      {g.items
+                        .slice()
+                        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+                        .map((r) => (
+                          <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
+                            <td className="num">{new Date(r.created_at).toLocaleDateString("es-BO", { timeZone: "America/La_Paz" })}</td>
+                            <td className="num">{r.serie} {String(r.numero).padStart(6, "0")}</td>
+                            <td className="cut" title={r.pagador}>{r.pagador}</td>
+                            <td className="num">{r.cantidad ?? 1}</td>
+                            <td className="num">{monto(aCentavos(r.total), r.moneda)}</td>
+                          </tr>
+                        ))}
+                    </Fragment>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          {listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && (
+            <p style={{ marginTop: "0.5rem", fontWeight: 700 }}>Venta total de servicio Bs: {formatearBs(totalPeriodoCentavos)}</p>
+          )}
+          </>
+        )}
+        </div>
       </div>
+      {listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && (
+        <div className="ingresos-reporte rep-hoja rep-v">
+          <header className="rep-cab">
+            <img src="/logo-sindicato.png" alt="Sindicato" style={{ height: 40 }} />
+            <div>
+              <p className="rep-org">Sindicato Tiquipaya</p>
+              <h2 className="rep-titulo">Otros ingresos por período</h2>
+              <p className="rep-periodo">Desde {desde} hasta {hasta}{conceptoFiltro ? ` · Concepto: ${conceptoFiltro}` : ""}</p>
+            </div>
+          </header>
+          <table className="rep-tbl">
+            <thead><tr><th scope="col">Fecha</th><th scope="col">N.º</th><th scope="col">Pagador</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Total Bs</th></tr></thead>
+            <tbody>
+              {gruposPeriodo!.map((g) => (
+                <Fragment key={g.concepto}>
+                  <tr className="rep-grupo"><th scope="colgroup" colSpan={3}>{g.concepto}</th><td className="num"><b>{g.cantidad}</b></td><td className="num"><b>{formatearBs(g.total)}</b></td></tr>
+                  {g.items.slice().sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).map((r) => (
+                    <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
+                      <td className="mono">{new Date(r.created_at).toLocaleDateString("es-BO", { timeZone: "America/La_Paz" })}</td>
+                      <td className="mono">{r.serie} {String(r.numero).padStart(6, "0")}</td>
+                      <td className="cut">{r.pagador}</td>
+                      <td className="num">{r.cantidad ?? 1}</td>
+                      <td className="num">{monto(aCentavos(r.total), r.moneda)}</td>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="rep-total"><th scope="row" colSpan={3}>Venta total de servicio Bs</th><td className="num"></td><td className="num"><b>{formatearBs(totalPeriodoCentavos)}</b></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
       {escribe(rol) && <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />}
       {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
     </div>

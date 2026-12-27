@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
@@ -135,7 +136,7 @@ export function CargarExtracto({ bancos, caja }: { bancos: Catalogo[]; caja: str
               <tbody>
                 {filas.map((f, i) => (
                   <tr key={i}>
-                    <td><input type="date" className="input" aria-label={`Fecha del renglón ${i + 1}`} value={f.fecha} disabled={pendiente} onChange={(e) => cambiarFila(i, "fecha", e.target.value)} /></td>
+                    <td><FechaTexto className="input" aria-label={`Fecha del renglón ${i + 1}`} value={f.fecha} disabled={pendiente} onChange={(e) => cambiarFila(i, "fecha", e.target.value)} /></td>
                     <td><input type="text" className="input" aria-label={`Descripción del renglón ${i + 1}`} value={f.descripcion} maxLength={200} disabled={pendiente} onChange={(e) => cambiarFila(i, "descripcion", e.target.value)} /></td>
                     <td><input type="text" className="input" aria-label={`Número de operación del renglón ${i + 1}`} value={f.numero} maxLength={60} disabled={pendiente} onChange={(e) => cambiarFila(i, "numero", e.target.value)} /></td>
                     <td><input type="text" inputMode="decimal" className="input num" aria-label={`Importe del renglón ${i + 1}`} value={f.importe} disabled={pendiente} onChange={(e) => cambiarFila(i, "importe", e.target.value)} /></td>

@@ -46,3 +46,4 @@ __pycache__/
 # Contienen credenciales y datos personales: nunca al repo
 /docs/keys/
 /docs/ultimo enviado por el ceo/
+.worktrees/

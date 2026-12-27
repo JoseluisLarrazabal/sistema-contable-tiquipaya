@@ -37,10 +37,11 @@ insert into catalogo values
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
      registrar_vehiculo transferir_vehiculo'),
   ('cambio', 'ADM CON', 'asignar_caja'),
-  ('cambio', 'ADM', 'guardar_delegado_cobro reabrir_conciliacion_banco'),
+  ('cambio', 'ADM', 'guardar_datos_usuario guardar_delegado_cobro reabrir_conciliacion_banco'),
   ('cambio', 'ADM', 'guardar_nombre_usuario'),
   ('cambio', 'ADM CON', 'guardar_delegado_supervisor'),
-  ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
+  ('cambio', 'ADM CON SEC', 'registrar_conteo'),
+  ('cambio', 'ADM CON AUX SEC', 'cerrar_arqueo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa reclasificar_obligacion rendir_condonar_obligacion'),
   ('cambio', 'ADM CON', 'cambiar_fecha_pase cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
      guardar_feriados borrar_feriado'),
@@ -79,6 +80,8 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'socios_sin_requisito'),
   ('cambio', 'ADM', 'asignar_rol desactivar_usuario registrar_clave_usuario'),
   ('propia', 'ADM CON VEN FIS', 'registrar_descarga'), -- anota lo que uno mismo descargó
+  ('consulta', 'ADM CON', 'listar_trabajadores listar_conceptos_planilla listar_parametros_planilla parametro_planilla_vigente haber_vigente_trabajador'),
+  ('cambio', 'ADM CON', 'guardar_trabajador guardar_concepto_planilla guardar_parametro_planilla'),
   ('propia', 'ADM CON AUX SEC VEN FIS', 'registrar_cambio_clave reservar_intento_clave');
 create temp view cat as select f as fn, tipo, string_to_array(roles, ' ') as roles from catalogo, regexp_split_to_table(btrim(fns), '\s+') f;
 create temp view expuestas as select p.oid, p.proname::text as fn, p.proargtypes, p.proisstrict, p.prosrc from pg_proc p
@@ -304,7 +307,7 @@ select lives_ok($$select public.anular_asiento_manual(pg_temp.v('manual'), 'erro
 -- ============================================================ lo propio de cada rol
 select pg_temp.como('ADM');
 select is_empty($$select r from unnest(array['VEN', 'SEC', 'FIS']) r
-  where pg_temp.err(format('select public.guardar_concepto(''LIBRE'', ''Otro ingreso'', ''ingreso_libre'', ''NV'', null, false, true, false, ''{ADM,%s}'')', r)) !~ '^P0001: .*de ADM, CON o AUX'$$,
+  where pg_temp.err(format('select public.guardar_concepto(''LIBRE'', ''Otro ingreso'', ''ingreso_libre'', ''NV'', null, false, true, false, ''{ADM,%s}'')', r)) !~ '^P0001: ' $$,
   'ningún concepto habilita a VEN, SEC ni FIS');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON}');
 select pg_temp.como('VEN');

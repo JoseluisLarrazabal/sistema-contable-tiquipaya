@@ -17,6 +17,15 @@ async function Cajas(rol: Rol) {
   const edita = escribe(rol);
   const [lista, usuarios, asignadas, delegado, cuentas] = await Promise.all([cajas(), usuariosDeCaja(), asignaciones(), delegadoCobra(), edita ? cuentasImputables() : []]);
   const email = new Map(usuarios.map((u) => [u.id, u.email]));
+  const nombre = new Map(usuarios.map((u) => [u.id, u.nombre ?? u.email]));
+  // Responsable por caja: quién tiene asignada cada caja (puede ser más de uno).
+  const responsablesPorCaja = new Map<string, string[]>();
+  asignadas.forEach((a) => {
+    const nom = nombre.get(a.user_id) ?? email.get(a.user_id) ?? "Usuario inactivo";
+    const arr = responsablesPorCaja.get(a.codigo) ?? [];
+    arr.push(nom);
+    responsablesPorCaja.set(a.codigo, arr);
+  });
   const de = (tipo: string, moneda: string) => `${CAJA_TIPOS[tipo] ?? tipo} ${moneda === "USD" ? "$us" : "Bs"}`;
   return (
     <>
@@ -74,8 +83,8 @@ async function Cajas(rol: Rol) {
       <h2 className="sec">Cajas</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay cajas.</p> : (
         <Tabla etiqueta="Cajas">
-          <thead><tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Moneda</th><th>Cuenta</th><th>Banco y número</th></tr></thead>
-          <tbody>{lista.map((c) => <tr key={c.id}><td>{c.codigo}</td><td>{c.nombre}</td><td>{c.tipo === "banco" ? (c.uso === "ahorro" ? "Banco de ahorros" : "Banco general") : (CAJA_TIPOS[c.tipo] ?? c.tipo)}</td><td>{c.moneda}</td><td>{c.cuenta_codigo}</td><td>{c.banco ? `${c.banco} · ${c.numero_cuenta}` : "—"}</td></tr>)}</tbody>
+          <thead><tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Moneda</th><th>Responsable</th><th>Cuenta</th><th>Banco y número</th></tr></thead>
+          <tbody>{lista.map((c) => <tr key={c.id}><td>{c.codigo}</td><td>{c.nombre}</td><td>{c.tipo === "banco" ? (c.uso === "ahorro" ? "Banco de ahorros" : "Banco general") : (CAJA_TIPOS[c.tipo] ?? c.tipo)}</td><td>{c.moneda}</td><td>{responsablesPorCaja.get(c.codigo)?.join(", ") ?? "—"}</td><td>{c.cuenta_codigo}</td><td>{c.banco ? `${c.banco} · ${c.numero_cuenta}` : "—"}</td></tr>)}</tbody>
         </Tabla>
       )}
       <h2 className="sec">Quién usa cada caja</h2>
@@ -87,7 +96,7 @@ async function Cajas(rol: Rol) {
               <label htmlFor="as-usuario">Usuario</label>
               <select id="as-usuario" name="usuario" className="input" required defaultValue="">
                 <option value="" disabled>Elige el usuario</option>
-                {usuarios.map((u) => <option key={u.id} value={u.id}>{u.email} ({u.rol})</option>)}
+                {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre ? `${u.nombre} — ${u.email}` : u.email} ({u.rol})</option>)}
               </select>
             </div>
             <div className="field">
@@ -106,7 +115,7 @@ async function Cajas(rol: Rol) {
           <thead><tr><th>Usuario</th><th>Caja</th><th>Tipo</th>{edita && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
           <tbody>{asignadas.map((a) => ({ ...a, email: email.get(a.user_id) ?? "Usuario inactivo" })).sort((a, b) => a.email.localeCompare(b.email) || a.codigo.localeCompare(b.codigo)).map((a) => (
             <tr key={`${a.user_id}-${a.tipo}-${a.moneda}`}>
-              <td>{a.email}</td><td>{a.nombre}</td><td>{de(a.tipo, a.moneda)}</td>
+              <td>{nombre.get(a.user_id) ?? a.email}</td><td>{a.nombre}</td><td>{de(a.tipo, a.moneda)}</td>
               {edita && <td><FormAccion accion={quitarCaja} boton="Quitar" aviso secundario>
                 <input type="hidden" name="usuario" value={a.user_id} />
                 <input type="hidden" name="tipo" value={a.tipo} />

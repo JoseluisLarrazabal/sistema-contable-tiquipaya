@@ -25,7 +25,7 @@ function Hoja({ c }: { c: Conteo }) {
   return (
     <article className="arq-doc">
       <header className="arq-cab">
-        <div><h1>Arqueo de caja</h1><p>{c.org_nombre}</p></div>
+        <div style={{ display: "flex", alignItems: "center", gap: "12pt" }}><img src="/logo-sindicato.png" alt="Logo del Sindicato" decoding="sync" loading="eager" style={{ width: "60pt", height: "auto" }} /><div><h1>Arqueo de caja</h1><p>{c.org_nombre}</p></div></div>
         <div className="arq-meta"><b>{c.caja_nombre}</b> ({c.caja_codigo}) · {c.moneda === "USD" ? "dólares" : "bolivianos"}<br />{fecha(c.fecha)} {c.hora} · contó {c.usuario ?? "—"}{c.dia && <><br />Cierre del día {fecha(c.dia)}</>}</div>
       </header>
       <div className="arq-cuerpo">
@@ -37,11 +37,22 @@ function Hoja({ c }: { c: Conteo }) {
           </tbody>
           <tfoot><tr><th colSpan={2}>Total contado</th><td>{montoMoneda(aCentavos(Number(c.contado)), c.moneda)}</td></tr></tfoot>
         </table>
+        {Array.isArray(c.cortes_usd) && c.cortes_usd.length > 0 && (
+          <table className="arq-cortes">
+            <thead><tr><th>Corte USD</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
+            <tbody>
+              {c.cortes_usd.map((x) => <tr key={x.corte}><td>{`USD ${m(x.corte)}`}</td><td>{x.cantidad}</td><td>{`USD ${m(x.corte * x.cantidad)}`}</td></tr>)}
+            </tbody>
+            <tfoot><tr><th colSpan={2}>Total contado USD</th><td>{`USD ${m(c.contado_usd)}`}</td></tr></tfoot>
+          </table>
+        )}
         <div>
           <dl className="arq-res">
             <dt>Saldo del arqueo anterior</dt><dd>{m(c.saldo_inicial)}</dd>
             <dt>Esperado en caja</dt><dd>{m(c.esperado)}</dd>
             <dt>Contado</dt><dd>{m(c.contado)}</dd>
+            {Number(c.tasa_usd) > 0 && <><dt>Tipo de cambio (BCB)</dt><dd>{`Bs ${c.tasa_usd} por USD`}</dd></>}
+            {Number(c.contado_usd) > 0 && Number(c.tasa_usd) > 0 && <><dt>Contado USD en Bs</dt><dd>{m(Number(c.contado_usd) * Number(c.tasa_usd))}</dd></>}
             <dt className="fuerte">Resultado</dt><dd className="fuerte">{textoDiferencia(dif, c.moneda)}</dd>
           </dl>
           <table className="arq-usuarios">

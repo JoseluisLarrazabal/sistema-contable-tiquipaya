@@ -2,9 +2,9 @@
 export function Esqueleto() {
   return (
     <div className="shell" aria-busy="true">
-      <header className="topbar on-dark">
+      <header className="topbar">
         <span className="menu-btn" aria-hidden="true" />
-        <div className="brand"><span className="brand-bar" aria-hidden="true" />Sistema Contable SMTT</div>
+        <div className="brand"><span className="brand-bar" aria-hidden="true" />SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</div>
       </header>
       <aside className="side" aria-hidden="true">
         <ul className="nav">

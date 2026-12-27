@@ -20,7 +20,7 @@ import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { estadoCobro, marcarAnulados } from "@/lib/anulacion";
-import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros, type Cobro, type Reciente } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
@@ -572,8 +572,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       </div>
 
       <div className="s-recent">
-        <div className="sec-head"><h2 id="ult-cobros" className="sec">Últimos cobros del turno</h2>
-          <AjustarImpresion /></div>
+        <div className="sec-head"><h2 id="ult-cobros" className="sec">Últimos cobros del turno</h2></div>
         {errImp && fase !== "hecho" && <p className="err" role="alert">{errImp}</p>}
         <div className="recent" tabIndex={0} role="region" aria-label="Últimos cobros del turno">
           <table className="tbl" aria-labelledby="ult-cobros">
@@ -753,7 +752,6 @@ function Confirmacion({ cobro, efectivo, modo, siguienteAnual, nuevoRef, alNuevo
           {imprimiendo === "recibo" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
         {hojas > 0 && <button type="button" className="btn btn-secundario" disabled={!!imprimiendo} onClick={() => alImprimir("hoja")}>
           {imprimiendo === "hoja" ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : hojas > 1 ? `Imprimir ${hojas} hojas de ruta` : "Imprimir hoja de ruta"}</button>}
-        <AjustarImpresion />
         <p className="err" role="alert">{error}</p>
         {/* Tras la nivelación, o si la volqueta debe otra gestión, lo siguiente es el mismo vehículo: el foco va ahí, y «Nuevo cobro» queda aparte. */}
         {seguir && <button key="seguir" ref={nuevoRef} type="button" className="btn btn-primary btn-big" onClick={alSeguir}>{modo === "nivelacion" ? `Seguir con las ${cobro.recibos[0]?.unidad ?? "semanas"}` : `Cobrar la gestión ${siguienteAnual}`}</button>}

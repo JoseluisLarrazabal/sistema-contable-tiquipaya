@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { Fragment, useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
+import { Combobox } from "@/components/combobox";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
@@ -14,13 +15,13 @@ import type { ReciboImpreso } from "@/lib/impresion";
 import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
-import { consultarEgreso, leerEgresos, registrarEgreso, type Egreso } from "./acciones";
+import { consultarEgreso, crearConceptoRapido, leerEgresos, leerEgresosPeriodo, registrarEgreso, type Egreso } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
 export type Caja = { codigo: string; nombre: string; saldo: number; banco: boolean };
 export type Concepto = { codigo: string; nombre: string; fondo: string | null };
 export type Fondo = { codigo: string; nombre: string };
-export type Fila = { operacion_id: string; serie: string; numero: number; beneficiario: string | null; concepto: string; total: number | string; anulado: boolean; created_at: string; moneda: "BOB" | "USD" };
+export type Fila = { operacion_id: string; serie: string; numero: number; beneficiario: string | null; concepto: string; total: number | string; anulado: boolean; created_at: string; moneda: "BOB" | "USD"; cantidad?: number };
 
 // Las fases y sus transiciones viven en src/lib/envio-estado.ts (puro y probado). pendiente: la respuesta se perdió y no sabemos si el servidor
 // registró el egreso; la clave se conserva (también en sessionStorage, para sobrevivir a una recarga) hasta preguntar al servidor por ella.
@@ -48,6 +49,11 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   const [paraImprimir, setParaImprimir] = useState<ReciboImpreso[] | null>(null);
   const [anular, setAnular] = useState<string | null>(null); // operación del egreso que se anula
   const [imprimiendo, setImprimiendo] = useState(false);
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [conceptoFiltro, setConceptoFiltro] = useState("");
+  const [listaPeriodo, setListaPeriodo] = useState<Fila[] | null>(null);
+  const [cargandoPeriodo, setCargandoPeriodo] = useState(false);
   const [errImp, setErrImp] = useState("");
   const [ajuste] = useAjuste();
   const clave = useRef<string | null>(null); // una por egreso pretendido: se conserva en los reintentos y se renueva si cambia algo
@@ -107,6 +113,18 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
       unstable_rethrow(e); // redirect() de la sesión: Next debe navegar
       setLeido(false);
       return null;
+    }
+  }
+
+  async function consultarPeriodo() {
+    if (!desde || !hasta) return;
+    setCargandoPeriodo(true);
+    try {
+      const r = await leerEgresosPeriodo(desde, hasta);
+      if (r.ok) { setListaPeriodo(r.lista); setConceptoFiltro(""); }
+      else setListaPeriodo(null);
+    } finally {
+      setCargandoPeriodo(false);
     }
   }
 
@@ -279,6 +297,17 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
   // Ayuda del campo + su error cuando lo hay: el error se anuncia junto al control sin perder la ayuda.
   const desc = (campo: string, ayuda?: string, idErr = "eg-err") => [ayuda, err(campo) && idErr].filter(Boolean).join(" ") || undefined;
   const sinCajas = cajas.length === 0;
+  const listaPeriodoFiltrada = listaPeriodo ? (conceptoFiltro ? listaPeriodo.filter((r) => r.concepto === conceptoFiltro) : listaPeriodo) : null;
+  const gruposPeriodo = listaPeriodoFiltrada
+    ? Object.values(listaPeriodoFiltrada.reduce<Record<string, { concepto: string; items: Fila[]; total: number; cantidad: number }>>((acc, r) => {
+        const g = acc[r.concepto] ?? (acc[r.concepto] = { concepto: r.concepto, items: [], total: 0, cantidad: 0 });
+        g.items.push(r);
+        g.total += aCentavos(Number(r.total));
+        g.cantidad += r.cantidad ?? 1;
+        return acc;
+      }, {})).sort((a, b) => a.concepto.localeCompare(b.concepto))
+    : null;
+  const totalPeriodoCentavos = (listaPeriodoFiltrada ?? []).reduce((s, r) => s + aCentavos(Number(r.total)), 0);
 
   return (
     <div className={soloLectura ? "eg eg-lectura" : "eg"}>
@@ -290,17 +319,27 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
               <div className="field">
                 <label htmlFor="eg-caja">Sale de</label>
                 <select id="eg-caja" name="caja" className="input" value={cajaSel} disabled={!editable} aria-invalid={err("caja")} aria-describedby={desc("caja")} onChange={(e) => poner({ caja: e.target.value })}>
-                  {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+                  {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre} · {formatearBs(aCentavos(Number(c.saldo)))} Bs</option>)}
                 </select>
               </div>
-              <div className="field">
-                <label htmlFor="eg-concepto">Concepto</label>
-                <select id="eg-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto", "eg-concepto-h")} onChange={(e) => poner({ concepto: e.target.value, fondo: fondoDe(e.target.value) ?? "" })}>
-                  <option value="">Elige el concepto</option>
-                  {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
-                </select>
-                {f.concepto && <span id="eg-concepto-h" className={fondoCerrado ? "hint hint-alerta" : "hint"}>{fondoCerrado ? `El fondo ${fondo} de este concepto está cerrado: hay que cambiarlo en Configuración, Conceptos.` : fondo ? `Fondo: ${fondos.find((x) => x.codigo === fondo)?.nombre ?? fondo}.` : "No lleva fondo."}</span>}
-              </div>
+              <Combobox
+                id="eg-concepto"
+                etiqueta="Concepto"
+                opciones={conceptos.map((c) => ({ value: c.codigo, label: c.nombre }))}
+                value={f.concepto}
+                onChange={(v) => {
+                  if (conceptos.some((c) => c.codigo === v)) { poner({ concepto: v, fondo: fondoDe(v) ?? "" }); return; }
+                  void (async () => {
+                    const r = await crearConceptoRapido(v, "egreso", "EG");
+                    if (r.ok) { await refrescar(); poner({ concepto: r.codigo, fondo: fondoDe(r.codigo) ?? "" }); }
+                    else dispatch({ t: "falla", falla: { texto: r.error, campo: "concepto" } });
+                  })();
+                }}
+                placeholder="Busca el concepto"
+                permiteOtro
+                disabled={!editable}
+                ayuda={f.concepto ? (fondoCerrado ? `El fondo ${fondo} de este concepto está cerrado: hay que cambiarlo en Configuración, Conceptos.` : fondo ? `Fondo: ${fondos.find((x) => x.codigo === fondo)?.nombre ?? fondo}.` : "No lleva fondo.") : undefined}
+              />
               <div className="field">
                 <label htmlFor="eg-importe">Importe (Bs)</label>
                 <input id="eg-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
@@ -449,7 +488,90 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
             </tbody>
           </table>
         </div>
+        <div style={{ marginTop: "1rem" }}>
+        <div className="sec-head"><h2 className="sec">Egresos por período</h2></div>
+        <div className="frm-campos" style={{ marginBottom: "0.5rem" }}>
+          <div className="field"><label htmlFor="eg-desde">Desde</label><input id="eg-desde" type="date" className="input" value={desde} onChange={(e) => setDesde(e.target.value)} /></div>
+          <div className="field"><label htmlFor="eg-hasta">Hasta</label><input id="eg-hasta" type="date" className="input" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>
+          <div className="field"><label htmlFor="eg-concepto-filtro">Concepto</label>
+            <select id="eg-concepto-filtro" className="input" value={conceptoFiltro} onChange={(e) => setConceptoFiltro(e.target.value)}>
+              <option value="">Todos los conceptos</option>
+              {Array.from(new Set((listaPeriodo ?? []).map((r) => r.concepto))).sort().map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <button type="button" className="btn" disabled={cargandoPeriodo || !desde || !hasta} onClick={() => void consultarPeriodo()}>{cargandoPeriodo ? "Consultando…" : "Consultar"}</button>
+          {listaPeriodo && listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && <button type="button" className="btn" onClick={() => imprimirComo("reporte")}>Exportar PDF</button>}
+          {listaPeriodo && listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && <a className="btn" href={`/egresos/excel?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}${conceptoFiltro ? `&concepto=${encodeURIComponent(conceptoFiltro)}` : ""}`} target="_blank" rel="noreferrer">Exportar Excel</a>}
+        </div>
+        {listaPeriodo && (
+          <>
+            <div className="recent" tabIndex={0} role="region" aria-label="Egresos por período">
+              <table className="tbl">
+                <thead><tr><th scope="col">Fecha</th><th scope="col">N.º</th><th scope="col">Beneficiario</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Total</th></tr></thead>
+                <tbody>
+                  {!gruposPeriodo || gruposPeriodo.length === 0 ? <tr><td colSpan={5} className="vacio">Sin egresos en el período.</td></tr>
+                    : gruposPeriodo.map((g) => (
+                      <Fragment key={g.concepto}>
+                        <tr className="rep-grupo">
+                          <td colSpan={3} className="cut"><b>{g.concepto}</b></td>
+                          <td className="num"><b>{g.cantidad}</b></td>
+                          <td className="num"><b>{formatearMonto(g.total)}</b></td>
+                        </tr>
+                        {g.items.slice().sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).map((r) => (
+                          <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
+                            <td className="num">{new Date(r.created_at).toLocaleDateString("es-BO", { timeZone: "America/La_Paz" })}</td>
+                            <td className="num">{r.serie} {String(r.numero).padStart(6, "0")}</td>
+                            <td className="cut" title={r.beneficiario ?? undefined}>{r.beneficiario ?? "—"}</td>
+                            <td className="num">{r.cantidad ?? 1}</td>
+                            <td className="num">{r.moneda === "USD" ? "USD" : "Bs"} {formatearMonto(aCentavos(Number(r.total)))}</td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            {listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && (
+              <p style={{ marginTop: "0.5rem", fontWeight: 700 }}>Total egresos Bs: {formatearMonto(totalPeriodoCentavos)}</p>
+            )}
+          </>
+        )}
+        </div>
       </div>
+      {listaPeriodoFiltrada && listaPeriodoFiltrada.length > 0 && (
+        <div className="ingresos-reporte rep-hoja rep-v">
+          <header className="rep-cab">
+            <img src="/logo-sindicato.png" alt="Sindicato" style={{ height: 40 }} />
+            <div>
+              <p className="rep-org">Sindicato Tiquipaya</p>
+              <h2 className="rep-titulo">Egresos por período</h2>
+              <p className="rep-periodo">Desde {desde} hasta {hasta}{conceptoFiltro ? ` · Concepto: ${conceptoFiltro}` : ""}</p>
+            </div>
+          </header>
+          <table className="rep-tbl">
+            <thead><tr><th scope="col">Fecha</th><th scope="col">N.º</th><th scope="col">Beneficiario</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Total</th></tr></thead>
+            <tbody>
+              {gruposPeriodo!.map((g) => (
+                <Fragment key={g.concepto}>
+                  <tr className="rep-grupo"><th scope="colgroup" colSpan={3}>{g.concepto}</th><td className="num"><b>{g.cantidad}</b></td><td className="num"><b>{formatearMonto(g.total)}</b></td></tr>
+                  {g.items.slice().sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).map((r) => (
+                    <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
+                      <td className="mono">{new Date(r.created_at).toLocaleDateString("es-BO", { timeZone: "America/La_Paz" })}</td>
+                      <td className="mono">{r.serie} {String(r.numero).padStart(6, "0")}</td>
+                      <td className="cut">{r.beneficiario ?? "—"}</td>
+                      <td className="num">{r.cantidad ?? 1}</td>
+                      <td className="num">{r.moneda === "USD" ? "USD" : "Bs"} {formatearMonto(aCentavos(Number(r.total)))}</td>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="rep-total"><th scope="row" colSpan={3}>Total egresos Bs</th><td className="num"></td><td className="num"><b>{formatearMonto(totalPeriodoCentavos)}</b></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
       <AnularRecibos destino={anular ? { operacion: anular } : null} alCerrar={() => setAnular(null)} alAnular={(ids) => { ids.forEach((id) => dispatch({ t: "anulado", id })); void refrescar(); }} />
       {paraImprimir && <RecibosImpresos recibos={paraImprimir} ajuste={ajuste} />}
     </div>

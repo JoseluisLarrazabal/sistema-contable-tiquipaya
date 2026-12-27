@@ -85,3 +85,46 @@ export async function leerIngresos(fecha?: string): Promise<RespuestaLectura> {
   console.error(`leerIngresos: ${r.codigo ?? ""} ${r.mensaje}`);
   return { ok: false, motivo: esSesion(r.codigo ?? "") ? "sesion" : "servicio" };
 }
+
+// Lectura de otros ingresos por período (mes a mes) para exportar y revisar.
+export async function leerIngresosPeriodo(desde: string, hasta: string): Promise<RespuestaLectura> {
+  const ctx = await obtenerContexto();
+  if (ctx.tipo !== "ok") return { ok: false, motivo: "sesion" };
+  const supabase = await crearCliente();
+  const { data, error } = await supabase.rpc("ingresos_por_periodo", { p_desde: desde, p_hasta: hasta });
+  if (error) {
+    const c = error.code ?? "";
+    if (esSesion(c, error.message)) return { ok: false, motivo: "sesion" };
+    console.error(`ingresos_por_periodo: ${c} ${error.message}`);
+    return { ok: false, motivo: "servicio" };
+  }
+  // Reusar la forma de Lectura: solo lista; conceptos/fondos/tasa no aplican.
+  return { ok: true, lista: ((data ?? []) as any[]).map((r) => ({ ...r, total: Number(r.total), cantidad: r.cantidad !== null && r.cantidad !== undefined ? Number(r.cantidad) : undefined })), conceptos: [], fondos: [], tasa: { fecha: "", valor: null, ultima: null } } as any;
+}
+
+export async function crearConceptoRapido(nombre: string, naturaleza: string, serie: string): Promise<{ ok: true; codigo: string; nombre: string } | { ok: false; error: string }> {
+  const n = nombre.trim();
+  if (!n || n.length > 80) return { ok: false, error: "Nombre inválido." };
+  const supabase = await crearCliente();
+  let base = n.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 14) || "CONCEPTO";
+  let codigo = base;
+  let i = 2;
+  while (i < 100) {
+    const { data } = await supabase.from("v_conceptos").select("codigo").eq("codigo", codigo).maybeSingle();
+    if (!data) break;
+    codigo = `${base.slice(0, 16)}-${i}`.slice(0, 20);
+    i++;
+  }
+  if (i >= 100) return { ok: false, error: "No se pudo generar código." };
+  const { error } = await supabase.rpc("guardar_concepto", {
+    p_codigo: codigo, p_nombre: n, p_naturaleza: naturaleza, p_serie: serie, p_fondo: null,
+    p_exige_persona: false, p_activo: true, p_importe_libre: true,
+    p_roles: ["ADM", "CON"], p_precio_estable: false, p_crear: true, p_moneda: "BOB",
+  });
+  if (error) {
+    const m = mensajeDeError(error);
+    if (!m.esperado) console.error(`ingresos: ${error.code} ${error.message}`);
+    return { ok: false, error: m.mensaje };
+  }
+  return { ok: true, codigo, nombre: n };
+}

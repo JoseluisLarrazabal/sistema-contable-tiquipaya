@@ -6,8 +6,8 @@ import { UUID } from "@/lib/socios-entrada";
 export const idValido = (id: string) => (UUID.test(id) ? id : notFound());
 
 // Lecturas por las vistas v_* (security_invoker): la RLS ya limita a ADM y CON de la organización. Un error de lectura llega a error.tsx.
-export type Persona = { id: string; codigo: string; nombre: string; documento: string | null; tipo: "natural" | "juridica"; telefono: string | null; es_socio: boolean; subcuenta: number; direccion: string | null };
-export type Vehiculo = { id: string; codigo: string; modalidad: string; linea_id: string | null; linea_nombre: string | null; baja_fecha: string | null; placa_actual: string | null; titular_id: string | null; titular_codigo: string | null; titular_nombre: string | null; anio: number | null; nota: string | null };
+export type Persona = { id: string; codigo: string; nombre: string; documento: string | null; tipo: "natural" | "juridica"; telefono: string | null; fecha_nacimiento: string | null; tipo_ingreso: string | null; ahorro_habitual: number | null; es_socio: boolean; subcuenta: number };
+export type Vehiculo = { id: string; codigo: string; modalidad: string; linea_id: string | null; linea_nombre: string | null; baja_fecha: string | null; placa_actual: string | null; titular_id: string | null; titular_codigo: string | null; titular_nombre: string | null; anio: number | null; nota: string | null; es_doble: boolean; nro_movil: string | null };
 export type Historia = { vehiculo_id: string; tipo: "placa" | "titular"; valor: string; persona_id: string | null; vigente_desde: string; vigente_hasta: string | null };
 export type HojaPrevia = { vehiculo_id: string; gestion: number; hojas: number; exento: boolean; motivo: string | null; updated_at: string };
 export type Afiliacion = { id: string; linea_codigo: string; linea_nombre: string; vigente_desde: string; vigente_hasta: string | null };
@@ -24,15 +24,19 @@ export async function lineas(): Promise<Linea[]> {
 
 export async function fichaPersona(id: string) {
   const sb = await crearCliente();
-  const [p, a, v, l] = await Promise.all([
-    sb.from("v_personas").select("id,codigo,nombre,documento,tipo,telefono,es_socio,subcuenta,direccion").eq("id", id).maybeSingle(),
+  const [p, a, v, l, ah, ahm] = await Promise.all([
+    sb.from("v_personas").select("id,codigo,nombre,documento,tipo,telefono,fecha_nacimiento,tipo_ingreso,ahorro_habitual,es_socio,subcuenta").eq("id", id).maybeSingle(),
     sb.from("v_afiliaciones").select("id,linea_codigo,linea_nombre,vigente_desde,vigente_hasta").eq("persona_id", id).order("vigente_desde", { ascending: false }),
     sb.from("v_vehiculos").select("*").eq("titular_id", id).order("codigo"),
     lineas(),
+    sb.rpc("ahorro_de_persona", { p_persona: id }),
+    sb.rpc("ahorro_movimientos", { p_persona: id }),
   ]);
   const persona = ok(p) as Persona | null;
   if (!persona) notFound();
-  return { persona, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos: (ok(v) ?? []) as Vehiculo[], lineas: l };
+  return { persona, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos: (ok(v) ?? []) as Vehiculo[], lineas: l,
+    ahorros: (ok(ah) ?? []) as { moneda: string; saldo: number }[],
+    movimientosAhorro: (ok(ahm) ?? []) as { operacion_id: string; fecha: string; serie: string; numero: number; moneda: string; importe: number; anulado: boolean; fuera_plazo: string }[] };
 }
 
 export async function fichaVehiculo(id: string) {

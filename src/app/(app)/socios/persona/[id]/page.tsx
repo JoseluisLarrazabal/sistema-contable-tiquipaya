@@ -32,7 +32,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const mira = soloMira(rol);
   const id = idValido((await params).id);
   const bajaHecha = (await searchParams).aviso === "baja";
-  const { persona: p, afiliaciones, vehiculos, lineas } = await fichaPersona(id);
+  const { persona: p, afiliaciones, vehiculos, lineas, ahorros, movimientosAhorro } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual(id);
@@ -43,7 +43,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
         <h1 id="titulo">{p.nombre}</h1>
         <span className={`etq${p.es_socio ? " etq-ok" : ""}`}>{p.es_socio ? "Socio" : "No es socio"}</span>
       </header>
-      <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.direccion ? ` · ${p.direccion}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
+      <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.fecha_nacimiento ? ` · Nac. ${formatearFecha(p.fecha_nacimiento)}` : ""}{p.tipo_ingreso ? ` · ${p.tipo_ingreso}` : ""}{p.ahorro_habitual ? ` · Ahorro Bs ${p.ahorro_habitual}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
 
       <AvisoPagina />
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
@@ -76,6 +76,37 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
               {habitual !== null && <QuitarHabitual persona={p.id} nombre={p.nombre} />}
             </details>}
           </>}
+
+          <h2 className="sec">Ahorros</h2>
+          <p className="hint">Saldo por moneda y últimos movimientos del socio.</p>
+          <div className="recent">
+            <table className="tbl">
+              <thead><tr><th scope="col">Moneda</th><th scope="col" className="num">Saldo</th></tr></thead>
+              <tbody>
+                {ahorros.length === 0 && <tr><td colSpan={2} className="vacio">Sin ahorros.</td></tr>}
+                {ahorros.map((a) => (
+                  <tr key={a.moneda}><td>{a.moneda}</td><td className="num">{formatearBs(Number(a.saldo))}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {movimientosAhorro.length > 0 && (
+            <div className="recent">
+              <table className="tbl">
+                <thead><tr><th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col" className="num">Importe</th><th scope="col">Estado</th></tr></thead>
+                <tbody>
+                  {movimientosAhorro.slice(0, 10).map((m) => (
+                    <tr key={m.operacion_id}>
+                      <td className="num">{formatearFecha(m.fecha)}</td>
+                      <td className="num">{m.serie}-{m.numero}</td>
+                      <td className="num">{formatearBs(Number(m.importe))}</td>
+                      <td>{m.anulado ? "Anulado" : "Vigente"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           <h2 className="sec">Afiliaciones</h2>
           <p className="hint">Es socio mientras tenga una afiliación abierta.</p>

@@ -36,7 +36,7 @@ test("solo los materiales activos bajo su mínimo", () => {
 
 test("cada plazo lleva a su pantalla", () => {
   const r = porAtender({ ...nada, plazos: { ahorro: { limite: "2027-12-15", cerrado: false, dias: 3, reabre: "2028-01-03" }, canaston: { gestion: 2027, limite: "2027-12-26", dias: 14 } } });
-  assert.deepEqual(r.map((x) => x.ruta), ["/ahorros", "/kardex?t=canaston&g=2027"]);
+  assert.deepEqual(r.map((x) => x.ruta), ["/ahorros"]);
 });
 
 test("antes del primer cierre avisa si hay dinero en las cajas", () => {

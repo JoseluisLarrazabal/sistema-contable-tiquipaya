@@ -29,21 +29,24 @@ export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
 // Los recibos de un cobro salen juntos en un RECIBO-COBRO; con `hoja`, solo las hojas de ruta (formulario preimpreso, otro papel).
 export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpreso[]; ajuste: Ajuste; hoja?: boolean }) {
   const { cobro, aparte, hojas } = armarImpresion(recibos);
-  const enRollo = (r: ReciboImpreso) => ajuste.papel === "rollo" && !hoja && formatoDe(r) !== "eg";
-  const tickets = ajuste.papel === "rollo" && !hoja ? [...(cobro ? [ticketDeCobro(cobro)] : []), ...aparte.filter(enRollo).map(ticketDe)] : [];
+  const enRollo = (r: ReciboImpreso) => !hoja && (formatoDe(r) === "ing" || (ajuste.papel === "rollo" && formatoDe(r) !== "eg"));
+  // Los recibos de cobro salen siempre en rollo térmico de 80 mm, aunque el puesto tenga papel carta.
+  const tickets = !hoja && (cobro || ajuste.papel === "rollo" || aparte.some((r) => formatoDe(r) === "ing")) ? [...(cobro ? [ticketDeCobro(cobro)] : []), ...aparte.filter(enRollo).map(ticketDe)] : [];
   const cal = { transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` };
   return createPortal(
     <div className="print-root" aria-hidden="true">
-      {tickets.length > 0 && <Rollo tickets={tickets} />}
-      {!hoja && cobro && ajuste.papel === "carta" && (
-        <section className="pag pag-rc">
-          <div className="cal" style={cal}>
-            <Cobro c={cobro} />
-            {(cobro.anulado === "total" || cobro.copia) && <div className="sello sello-ah">{cobro.anulado === "total" ? "ANULADO" : "COPIA"}</div>}
-          </div>
-        </section>
-      )}
-      {(hoja ? hojas : aparte.filter((r) => !enRollo(r))).map((r, i) => {
+      {tickets.length > 0 && <Rollo tickets={tickets} ajuste={hoja ? ajuste : { x: 0, y: 0, papel: ajuste.papel }} />}
+      {hoja && hojas.map((r, i) => {
+        return (
+          <section className="pag" key={`${r.operacion_id}-${i}`}>
+            <div className="cal" style={cal}>
+              <HojaRuta r={r} />
+              {r.anulado && <div className={`sello sello-hr`}>ANULADO</div>}
+            </div>
+          </section>
+        );
+      })}
+      {!hoja && aparte.filter((r) => !enRollo(r)).map((r, i) => {
         const formato = formatoDe(r);
         // Los comprobantes ocupan la carta entera en papel blanco: con el ajuste vertical gastaban otra hoja, en blanco.
         const comprobante = formato === "eg" || formato === "ing";
@@ -63,22 +66,39 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
 
 // El papel es continuo: el alto de cada recibo se mide antes de imprimir y se declara como tamaño de su página, para que el corte salga donde termina.
 // Nunca más bajo que ancho: el navegador lo mandaría apaisado y saldría girado.
-function Rollo({ tickets }: { tickets: Ticket[] }) {
+function Rollo({ tickets, ajuste }: { tickets: Ticket[]; ajuste: Ajuste }) {
   const estilo = useRef<HTMLStyleElement>(null);
   const cuerpo = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const raiz = cuerpo.current?.parentElement;
-    if (!raiz || !estilo.current) return;
-    raiz.classList.add("midiendo");
-    estilo.current.textContent = [...cuerpo.current!.children]
-      .map((t, i) => `@page rollo${i} { size: 80mm ${Math.max(81, Math.ceil((t.getBoundingClientRect().height * 25.4) / 96) + 1)}mm; margin: 0; }`).join("\n");
-    raiz.classList.remove("midiendo");
+    if (!raiz || !estilo.current || !cuerpo.current) return;
+    const medir = () => {
+      raiz.classList.add("midiendo");
+      estilo.current!.textContent = [...cuerpo.current!.children]
+        .map((t, i) => `@page rollo${i} { size: 80mm ${Math.max(81, Math.ceil((t.getBoundingClientRect().height * 25.4) / 96) + 1)}mm; margin: 0; }`).join("\n");
+      raiz.classList.remove("midiendo");
+    };
+    const imgs = Array.from(cuerpo.current.querySelectorAll("img"));
+    const pendientes = imgs.filter((img) => !img.complete);
+    if (pendientes.length === 0) {
+      medir();
+      return;
+    }
+    let restantes = pendientes.length;
+    const uno = () => {
+      restantes -= 1;
+      if (restantes <= 0) medir();
+    };
+    pendientes.forEach((img) => {
+      img.addEventListener("load", uno, { once: true });
+      img.addEventListener("error", uno, { once: true });
+    });
   }, [tickets]);
   return (
     <>
       <style ref={estilo} />
       <div ref={cuerpo}>
-        {tickets.map((t, i) => <article className="tk" style={{ page: `rollo${i}` }} key={t.numero}><TicketRollo t={t} /></article>)}
+        {tickets.map((t, i) => <article className="tk" style={{ page: `rollo${i}`, transform: `translate(${ajuste.x}mm, ${ajuste.y}mm)` }} key={t.numero}><TicketRollo t={t} /></article>)}
       </div>
     </>
   );
@@ -88,7 +108,10 @@ function TicketRollo({ t }: { t: Ticket }) {
   const f = partesFecha(t.fecha);
   return (
     <>
-      <h1>{t.titulo}</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "2mm", marginBottom: "1.5mm" }}>
+        <img src="/logo-sindicato.png" alt="Logo del Sindicato" decoding="sync" loading="eager" style={{ width: "14mm", height: "auto", display: "block" }} />
+        <h1 style={{ margin: 0, textAlign: "left" }}>{t.titulo}</h1>
+      </div>
       <p className="tk-num">N.º {t.numero}</p>
       <p className="tk-centro">{LUGAR}, {f.dia}/{f.mes}/{f.anio} · {t.hora}</p>
       {t.sello && <p className="tk-sello">{t.sello}</p>}
@@ -140,7 +163,7 @@ function CabeceraCobro({ r, numero, semana, gestion }: { r: ReciboImpreso; numer
   const f = partesFecha(r.fecha);
   return (
     <>
-      {/* El logo del Sindicato va en (66, 12), ≈ 200 x 120 pt: configurable más adelante, no está en el repositorio. */}
+      <img src="/logo-sindicato.png" alt="Logo del Sindicato" decoding="sync" loading="eager" style={{ position: "absolute", left: "66pt", top: "12pt", width: "200pt", height: "auto" }} />
       <div className="rc-num"><span>RECIBO N°</span><b>{numero}</b></div>
       <T x={229} y={59} s={11} b>RECIBO-COBRO</T>
       <T x={438} y={77}>Semana</T><T x={474} y={77} b>{semana}</T><T x={494} y={77}>Gestión</T><T x={530} y={77} b>{gestion}</T>
@@ -225,13 +248,17 @@ function Egreso({ r }: { r: ReciboImpreso }) {
   return (
     <article className="eg-doc">
       <header className="eg-doc-cab">
-        <div>
-          <h1>{ahorro ? "Devolución de ahorro" : "Comprobante de egreso"}</h1>
-          <p>{LUGAR}, {f.larga} · {r.hora}</p>
+        <div style={{ display: "flex", alignItems: "center", gap: "12pt" }}>
+          <img src="/logo-sindicato.png" alt="Logo del Sindicato" decoding="sync" loading="eager" style={{ width: "60pt", height: "auto" }} />
+          <div>
+            <h1>{ahorro ? "Devolución de ahorro" : "Comprobante de egreso"}</h1>
+            <p>{LUGAR}, {f.larga} · {r.hora}</p>
+          </div>
         </div>
         <p className="eg-doc-num"><span>N.º</span> {comprobante(r)}</p>
       </header>
       <dl className="eg-doc-datos">
+        <dt>Tipo</dt><dd>{ahorro ? "Egreso (devolución de ahorro)" : "Egreso"}</dd>
         <dt>{ahorro ? "Se devuelve a" : "Se paga a"}</dt><dd className="fuerte">{r.beneficiario}</dd>
         {!ahorro && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd></>}
         <dt>Sale de</dt><dd>{r.caja_nombre}</dd>
@@ -265,13 +292,17 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
   return (
     <article className="eg-doc">
       <header className="eg-doc-cab">
-        <div>
-          <h1>Recibo de ingreso</h1>
-          <p>{LUGAR}, {f.larga} · {r.hora}</p>
+        <div style={{ display: "flex", alignItems: "center", gap: "12pt" }}>
+          <img src="/logo-sindicato.png" alt="Logo del Sindicato" decoding="sync" loading="eager" style={{ width: "60pt", height: "auto" }} />
+          <div>
+            <h1>Recibo de ingreso</h1>
+            <p>{LUGAR}, {f.larga} · {r.hora}</p>
+          </div>
         </div>
         <p className="eg-doc-num"><span>N.º</span> {comprobante(r)}</p>
       </header>
       <dl className="eg-doc-datos">
+        <dt>Tipo</dt><dd>Ingreso</dd>
         <dt>Recibí de</dt><dd className="fuerte">{pagador || "—"}</dd>
         {r.placa && <><dt>Placa</dt><dd>{r.placa.replace(/^(\d+)([A-Z]+)$/, "$1 $2")}{r.linea ? ` · Línea ${r.linea}` : ""}</dd></>}
         {!r.lineas && <><dt>Concepto</dt><dd>{r.concepto_nombre}</dd>

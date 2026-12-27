@@ -45,6 +45,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
         {actua && (
           <div className="soc-alta">
             {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
+            <Link href="/materiales/ventas" className="enlace">Ventas por período</Link>
             <Link href="/materiales/inicial" className="enlace">Existencia inicial</Link>
             <Link href="/materiales/contar" className="enlace">Contar y ajustar</Link>
             <Link href="/materiales/comprar" className="btn btn-primary">Comprar</Link>
@@ -53,7 +54,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
       </div>
       <div className="recent" role="region" aria-label="Existencias" tabIndex={0}>
         <table className="tbl cta-tabla inv-tbl">
-          <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Quedan</th><th scope="col" className="num">Valor Bs</th><th scope="col" className="num">Cuenta</th></tr></thead>
+          <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Unidades</th><th scope="col" className="num">Valor Bs</th><th scope="col" className="num">Cuenta</th></tr></thead>
           <tbody>
             {filas.length === 0 && <tr><td colSpan={5} className="vacio">Todavía no hay artículos.{actua && " El primero lo crea Contabilidad con «Nuevo artículo»."}</td></tr>}
             {filas.map((f) => (

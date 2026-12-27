@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
@@ -272,7 +273,7 @@ function MoverPase({ pase, desde, pendiente, enviar }: {
       <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`pase:${pase.id}`, () => cambiarFechaPase(pase.id, fecha, motivo), `El pase queda con fecha ${dma(fecha)}.`); }}>
         <p className="hint">Para cuando ese día no se pudo depositar. El pase {pase.recibo} se anula y se registra otro igual con la nueva fecha; mientras tanto el dinero figura en la caja y no se puede hacer otro precierre hasta esa fecha.</p>
         <div className="field"><label htmlFor={`mv-f-${pase.id}`}>Nueva fecha</label>
-          <input id={`mv-f-${pase.id}`} type="date" className="input" required min={desde} value={fecha} onChange={(x) => setFecha(x.target.value)} /></div>
+          <FechaTexto id={`mv-f-${pase.id}`} className="input" required min={desde} value={fecha} onChange={(x) => setFecha(x.target.value)} /></div>
         <div className="field"><label htmlFor={`mv-m-${pase.id}`}>Motivo</label>
           <input id={`mv-m-${pase.id}`} className="input" required minLength={3} maxLength={300} value={motivo} onChange={(x) => setMotivo(x.target.value)} autoComplete="off" /></div>
         <div className="frm-pie"><button type="submit" className="btn btn-primary" disabled={pendiente}>Cambiar la fecha</button></div>

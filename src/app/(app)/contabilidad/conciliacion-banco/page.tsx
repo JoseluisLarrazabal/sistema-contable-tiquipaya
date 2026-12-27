@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AvisoPagina } from "@/components/aviso-pagina";
@@ -57,7 +58,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               {lista.map((b) => <option key={b.id} value={b.id}>{b.codigo} · {b.nombre}{b.banco ? ` (${b.banco})` : ""}</option>)}
             </select>
           </div>
-          <div className="field"><label htmlFor="bco-corte">Hasta el día</label><input id="bco-corte" name="corte" type="date" className="input" defaultValue={corte ?? e?.corte ?? hoy} max={hoy} required /></div>
+          <div className="field"><label htmlFor="bco-corte">Hasta el día</label><FechaTexto id="bco-corte" name="corte"   className="input" defaultValue={corte ?? e?.corte ?? hoy} max={hoy} required/></div>
           <button type="submit" className="btn btn-primary">Ver</button>
         </form>
       )}

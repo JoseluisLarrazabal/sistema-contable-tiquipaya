@@ -809,6 +809,8 @@ begin
     'precierre', case when v_pre.id is not null then v_pre.fecha end,
     'posterior', case when v_pre.id is not null then (select coalesce(sum(m.delta), 0) from app.caja_movimiento m
                         where m.org_id = v_org and m.caja_id = p_caja and m.fecha > v_pre.fecha) end,
+    'esperado', (select coalesce(sum(m.delta), 0) from app.caja_movimiento m
+                  where m.org_id = v_org and m.caja_id = p_caja and m.fecha <= coalesce(v_pre.fecha, app.hoy(v_org))),
     'pide_motivo', app.conteo_pide_motivo(v_org, p_caja),
     'pendiente', case when v_pend is not null then app.arqueo_conteo_json(v_org, v_pend) end,
     'ultimo', case when v_ult is not null then app.arqueo_conteo_json(v_org, v_ult) end);

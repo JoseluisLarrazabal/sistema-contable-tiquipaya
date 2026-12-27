@@ -5,14 +5,14 @@ import { escribe, LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
-import { formatearFecha } from "@/lib/buscar";
-import { atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, SIN_VEHICULO, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
+import { atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, SIN_VEHICULO, TIPOS_ASIENTO, type ClaveLibro } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { leerLibro, leerOpciones } from "./datos";
 import { Avisos, HojaDiario, HojaMayor, HojaSubcuentas, HojaSumas } from "./hojas";
 import { PeriodoLibro } from "./periodo";
+import { SelectorCuentaCombo } from "./selector-cuenta";
 
 export const metadata = { title: "Contabilidad" };
 
@@ -22,18 +22,6 @@ export default function Page({ searchParams }: PageProps<"/contabilidad">) {
     <Suspense fallback={null}>
       <Contabilidad searchParams={searchParams} />
     </Suspense>
-  );
-}
-
-// conSub: solo las cuentas que llevan subcuenta.
-function SelectorCuenta({ id, opciones, valor, obligatoria, conSub = false }: { id: string; opciones: Opciones; valor?: string; obligatoria: boolean; conSub?: boolean }) {
-  const planes = opciones.planes.map((p) => (conSub ? { ...p, cuentas: p.cuentas.filter((c) => c.auxiliar) } : p)).filter((p) => p.cuentas.length > 0);
-  const lista = (p: Opciones["planes"][number]) => p.cuentas.map((c) => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}{c.activa ? "" : " (inactiva)"}</option>);
-  return (
-    <select id={id} name="cuenta" className="input" defaultValue={valor ?? ""} required={obligatoria}>
-      <option value="">{obligatoria ? "Elige una cuenta" : "Todas las cuentas"}</option>
-      {planes.length === 1 ? lista(planes[0]) : planes.map((p) => <optgroup key={p.codigo} label={`Plan ${p.codigo} · desde ${formatearFecha(p.vigente_desde)}`}>{lista(p)}</optgroup>)}
-    </select>
   );
 }
 
@@ -131,7 +119,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
           <input type="hidden" name="l" value={libro} />
           <PeriodoLibro desde={desde} hasta={hasta} hoy={hoy} anios={anios} />
           {pideCuenta && opciones && (
-            <div className="field lib-cuenta"><label htmlFor="lib-cuenta">Cuenta</label><SelectorCuenta id="lib-cuenta" opciones={opciones} valor={cuenta} obligatoria conSub={libro === "subcuentas"} /></div>
+            <div className="field lib-cuenta"><SelectorCuentaCombo id="lib-cuenta" opciones={opciones} valor={cuenta} obligatoria conSub={libro === "subcuentas"} /></div>
           )}
           {libro !== "diario" && opciones && (
             <div className="field"><label htmlFor="lib-fondo">Fondo</label>
@@ -191,7 +179,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
                     {Object.entries(ORIGENES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
                   </select>
                 </div>
-                <div className="field lib-cuenta"><label htmlFor="lib-cuenta">Cuenta</label><SelectorCuenta id="lib-cuenta" opciones={opciones} valor={cuenta} obligatoria={false} /></div>
+                <div className="field lib-cuenta"><SelectorCuentaCombo id="lib-cuenta" opciones={opciones} valor={cuenta} obligatoria={false} /></div>
                 <div className="field"><label htmlFor="lib-fondo">Fondo</label>
                   <select id="lib-fondo" name="fondo" className="input" defaultValue={sinFondo ? "sin" : fondo ?? ""}>
                     <option value="">Todos los fondos</option>
