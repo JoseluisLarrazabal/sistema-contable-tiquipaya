@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONTEO_VACIO, validarConteo, COMPRA_VACIA, INICIAL_VACIA, leerCantidades, validarCompra, validarInicial, validarVenta, VENTA_VACIA } from "./inventario-entrada.ts";
+import { CONTEO_VACIO, validarConteo, COMPRA_VACIA, INICIAL_VACIA, leerCantidades, validarCompra, validarInicial, validarReposicion, validarVenta, VENTA_VACIA } from "./inventario-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const V = "22222222-2222-4222-8222-222222222222";
@@ -78,4 +78,19 @@ test("corregir el valor: las unidades quedan y viaja lo que se veía", () => {
   assert.equal(falla(validarConteo({ ...e, quedan: "0" })), "articulo"); // sin unidades no hay qué valorar
   assert.equal(falla(validarConteo({ ...e, valen: "" })), "articulo");
   assert.equal(falla(validarConteo({ ...e, motivo: "" })), "motivo");
+});
+
+test("reposiciones: viajan en el mismo cobro, con o sin artículos; sin ellas no cambia lo enviado", () => {
+  const una = JSON.stringify([{ detalle: " Llave de rueda ", importe: "12,50" }]);
+  const solo = venta({ lineas: "{}", total: "1250", reposiciones: una });
+  assert.deepEqual(solo.ok && solo.datos, { lineas: [], total: 12.5, reposiciones: [{ detalle: "Llave de rueda", importe: 12.5 }] });
+  const mixta = venta({ total: "6250", reposiciones: una });
+  assert.equal(mixta.ok && (mixta.datos as { reposiciones: unknown[] }).reposiciones.length, 1);
+  const sin = venta({});
+  assert.ok(sin.ok && !("reposiciones" in sin.datos));
+  assert.equal(falla(venta({ lineas: "{}" })), "lineas");
+  assert.equal(falla(venta({ reposiciones: JSON.stringify([{ detalle: "", importe: "5" }]) })), "reposiciones");
+  assert.equal(falla(venta({ reposiciones: JSON.stringify(Array(11).fill({ detalle: "x", importe: "1" })) })), "reposiciones");
+  for (const importe of ["", "0,05", "-1", "1000000", "1,234"]) assert.equal(validarReposicion({ detalle: "x", importe }).ok, false, importe);
+  assert.equal(validarReposicion({ detalle: "a".repeat(201), importe: "1" }).ok, false);
 });

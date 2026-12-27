@@ -421,6 +421,11 @@ select.input { appearance: auto; }
 .ven-tbl td.ven-nom { white-space: normal; font-weight: 600; }
 .ven-tbl .input { width: 88px; text-align: right; }
 .ven-tbl .input:disabled { background: var(--color-sunken); border-color: var(--color-rule); }
+.ven-repo { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; gap: 8px 12px; align-items: end; }
+.ven-repo-lista { list-style: none; margin: 0; padding: 0; }
+.ven-repo-lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; min-height: 44px; border-top: 1px solid var(--color-rule); }
+.ven-repo-lista li > span:first-child { overflow-wrap: anywhere; }
+.ven-repo-lista .enlace { min-height: 44px; }
 .inv-cab { flex-wrap: wrap; }
 .inv-cab .soc-alta { align-items: center; }
 .inv-cab .enlace { display: inline-flex; align-items: center; min-height: 44px; }
@@ -435,6 +440,7 @@ select.input { appearance: auto; }
   .inv-tbl th:last-child, .inv-tbl td:last-child { display: none; } /* la cuenta no cabe; está en el alta y en el plan */
   .inv-linea { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--color-rule); }
   .inv-linea > :first-child { grid-column: 1 / -1; }
+  .ven-repo { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1180px) { .eg { grid-template-areas: "form panel" "lista lista"; } } /* con poco ancho la lista de hoy ocupa todo el ancho, bajo el formulario y el panel */
 @media (max-width: 920px) { .eg { grid-template-columns: minmax(0, 1fr); grid-template-areas: "form" "panel" "lista"; } }
@@ -593,7 +599,7 @@ body:has(> .aviso) { padding-top: 40px; }
   .eg-doc-datos .glosa { white-space: pre-wrap; }
   .eg-doc-monto { width: 100%; border-collapse: collapse; break-inside: avoid; }
   .eg-doc-monto th { font-weight: 400; text-align: left; padding: 5pt 0; border-bottom: 0.5pt solid #000; }
-  .eg-doc-monto td { text-align: right; padding: 5pt 0; border-bottom: 0.5pt solid #000; font-variant-numeric: tabular-nums; }
+  .eg-doc-monto td { text-align: right; padding: 5pt 0 5pt 12pt; border-bottom: 0.5pt solid #000; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .eg-doc-monto .neto th, .eg-doc-monto .neto td { font-weight: 700; font-size: 14pt; border-top: 1.5pt solid #000; border-bottom: 1.5pt solid #000; }
   .eg-doc-letras { margin: 0; font-size: 11pt; break-inside: avoid; }
   .eg-doc-firmas { margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24pt; padding-top: 72pt; break-inside: avoid; }
