@@ -129,6 +129,11 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .kv .k { font-size: var(--text-sm); color: var(--color-ink-mute); font-weight: 500; }
 .kv .v { font-weight: 700; font-size: var(--text-lg); overflow-wrap: anywhere; }
 .titular { display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
+.btn-otro { align-self: flex-start; }
+.veh-mod { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; min-width: 0; }
+.veh-mod legend { padding: 0; font-size: var(--text-sm); color: var(--color-ink-mute); font-weight: 500; }
+.veh-mod .eg-modo label { cursor: default; color: var(--color-ink-mute); }
+.veh-mod .eg-modo label:has(:checked) { color: var(--color-ink); font-weight: 700; }
 .veh-empty { padding: 18px 16px; color: var(--color-ink-soft); display: flex; gap: 12px; align-items: center; }
 .warns { border-top: 1px solid var(--color-ink); }
 .warn { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 16px; background: var(--color-accent-weak); font-size: 14px; }

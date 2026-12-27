@@ -38,7 +38,7 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name 
           if (e.key === "ArrowDown") { e.preventDefault(); setAbierto(true); setActiva((a) => Math.min(a + 1, coincide.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setActiva((a) => Math.max(a - 1, 0)); }
           else if (e.key === "Enter" && abierto && q && coincide[activa]) { e.preventDefault(); elegir(coincide[activa]); }
-          else if (e.key === "Escape") setAbierto(false);
+          else if (e.key === "Escape" && abierto) { e.preventDefault(); e.stopPropagation(); setAbierto(false); }
         }}
       />
       <input type="hidden" name={name} value={exacta} />

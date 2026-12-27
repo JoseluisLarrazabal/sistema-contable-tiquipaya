@@ -5,6 +5,7 @@ import Link from "next/link";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Combobox } from "@/components/combobox";
+import { ConceptoOtro, type DatosOtro } from "@/components/concepto-otro";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
@@ -45,7 +46,8 @@ const monto = (centavos: number, moneda: string) => `${moneda === "USD" ? "USD" 
 
 type Datos = { conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[]; tasa: Tasa; cajas: CajaCobro[] | null };
 
-export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
+export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: string; rol: Rol; inicial: Datos | null; cuentas?: DatosOtro["cuentas"] }) {
+  const [otro, setOtro] = useState(false);
   const papel = usePapel(); // recibo del talonario de contingencia
   const llave = llaveDe(LLAVE, papel);
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
@@ -126,6 +128,13 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   function elegirConcepto(codigo: string) {
     const c = conceptos.find((x) => x.codigo === codigo);
     poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
+  }
+
+  // El concepto recién creado queda elegido: se relee el catálogo antes de elegirlo.
+  async function creado(codigo: string, fondo: string) {
+    await refrescar();
+    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo });
+    foco.current = "in-importe";
   }
 
   function pedirFoco(campo?: string) {
@@ -402,6 +411,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
                 <label htmlFor="in-concepto">Concepto</label>
                 <Combobox id="in-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, label: `${c.nombre}${c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}` }))}
                   value={f.concepto} onChange={elegirConcepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} />
+                {cuentas.length > 0 && !papel && <button type="button" className="btn btn-otro" disabled={!editable} aria-haspopup="dialog" onClick={() => setOtro(true)}>Otro… (concepto nuevo)</button>}
               </div>
               {pide && (
                 <div className="field">
@@ -566,6 +576,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
               </>
             )}
           </aside>
+          <ConceptoOtro tipo="ingreso" abierto={otro} cuentas={cuentas} fondos={fondos} alCerrar={() => setOtro(false)} alCrear={(c, x) => void creado(c, x)} />
         </>
       )}
 
