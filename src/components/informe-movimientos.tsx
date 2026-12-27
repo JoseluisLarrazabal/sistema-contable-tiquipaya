@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { fallaDeInforme, MarcoInforme } from "@/components/informe";
+import { fallaDeInforme, MarcoInforme, paginaQueExiste } from "@/components/informe";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { leerFiltros, POR_PAGINA, TIPOS, type Movimientos, type Tipo } from "@/lib/informes";
@@ -22,14 +22,15 @@ export async function InformeMovimientos({ tipo, searchParams }: { tipo: Tipo; s
     if (r.error) error = fallaDeInforme(r.error, "informe_movimientos");
     else d = r.data as Movimientos;
   }
+  if (d) paginaQueExiste(e, d.lineas, t.ruta, "concepto");
   const usd = !!d && (d.usd !== 0 || d.grupos.some((g) => g.usd !== 0) || d.filas.some((x) => x.moneda === "USD"));
   const columnas = usd ? 7 : 6;
   return (
     <MarcoInforme titulo={t.titulo} ruta={t.ruta} volver={t.volver} volverA={t.volverA} clave="concepto" entrada={e} hoy={hoy} org={ctx.orgNombre} usuario={ctx.nombre}
       error={error} lineas={d?.lineas ?? null} anuladas={d?.anuladas}
       filtros={[
-        { nombre: "concepto", etiqueta: "Concepto", todos: "Todos los conceptos", opciones: d?.conceptos ?? [], valor: e.ok ? e.codigo : undefined },
-        { nombre: "medio", etiqueta: "Medio", todos: "Todas las cajas y bancos", opciones: d?.medios ?? [], valor: e.ok ? e.medio : undefined },
+        { nombre: "concepto", etiqueta: "Concepto", todos: "Todos los conceptos", opciones: d?.conceptos ?? [], valor: e.codigo },
+        { nombre: "medio", etiqueta: "Medio", todos: "Todas las cajas y bancos", opciones: d?.medios ?? [], valor: e.medio },
       ]}>
       {d && (d.lineas === 0 ? <p className="rep-vacio">No hay {tipo} en el periodo con esos filtros.</p> : (
         <table className="rep-tbl">
@@ -48,7 +49,7 @@ export async function InformeMovimientos({ tipo, searchParams }: { tipo: Tipo; s
                   )}
                   <tr className={x.anulado ? "void" : undefined}>
                     <td className="mono">{formatearFecha(x.fecha)}</td>
-                    <td className="mono">{x.recibo}{x.anulado && <span className="tag-void">Anulado</span>}</td>
+                    <td className="mono">{x.recibo}{x.anulado && <span className="tag-void">Anulado</span>}{x.anula && <span className="hint"> Anula {x.anula}</span>}</td>
                     <td>{[x.persona, x.placa && formatearPlaca(x.placa)].filter(Boolean).join(" · ") || "—"}</td>
                     <td>{x.medio}</td>
                     <td className="num">{cant(x.cantidad)}</td>

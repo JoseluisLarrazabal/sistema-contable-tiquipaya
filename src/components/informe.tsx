@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { atajosInforme, consulta, paginas, POR_PAGINA, type Codigo, type Entrada } from "@/lib/informes";
 import { formatearFecha } from "@/lib/buscar";
 import { BotonImprimir } from "@/components/boton-imprimir";
+import { FechaTexto } from "@/components/fecha-texto";
 import { Icono } from "@/components/icono";
 
 export function fallaDeInforme(error: { code?: string; message: string }, funcion: string): string {
@@ -11,6 +12,11 @@ export function fallaDeInforme(error: { code?: string; message: string }, funcio
   if (error.code === "P0001") return error.message;
   console.error(`${funcion}: ${error.code ?? ""} ${error.message}`);
   return "No se pudo cargar el reporte. Intenta de nuevo; si sigue igual, avisa a soporte.";
+}
+
+// Una página que ya no existe (se anuló algo, o la dirección venía escrita) lleva a la última.
+export function paginaQueExiste(e: Entrada, lineas: number, ruta: string, clave: "concepto" | "articulo") {
+  if (e.ok && e.pagina > paginas(lineas)) redirect(`${ruta}?${consulta({ ...e, pagina: paginas(lineas) }, clave)}`);
 }
 
 type Filtro = { nombre: string; etiqueta: string; todos: string; opciones: Codigo[]; valor?: string };
@@ -33,9 +39,9 @@ export function MarcoInforme({ titulo, ruta, volver, volverA, clave, entrada: e,
         <div className="sec-head"><h1 id="titulo" className="h1-caja">{titulo}</h1></div>
         <form method="get" className="fecha-form rep-form" key={e.ok ? consulta(e, clave) : "mal"}>
           <label htmlFor="desde">Desde</label>
-          <input id="desde" name="desde" type="date" className="input" defaultValue={e.desde} max={hoy} required />
+          <FechaTexto id="desde" name="desde" className="input" defaultValue={e.desde} max={hoy} required />
           <label htmlFor="hasta">Hasta</label>
-          <input id="hasta" name="hasta" type="date" className="input" defaultValue={e.hasta} max={hoy} required />
+          <FechaTexto id="hasta" name="hasta" className="input" defaultValue={e.hasta} max={hoy} required />
           {filtros.map((f) => (
             <span key={f.nombre} className="fecha-form">
               <label htmlFor={f.nombre}>{f.etiqueta}</label>
@@ -48,7 +54,7 @@ export function MarcoInforme({ titulo, ruta, volver, volverA, clave, entrada: e,
           ))}
           <button type="submit" className="btn btn-primary">Ver</button>
           <span className="rep-atajos">
-            {atajosInforme(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={`${ruta}?${consulta({ desde: a.desde, hasta: a.hasta }, clave)}`}>{a.etiqueta}</Link>)}
+            {atajosInforme(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={`${ruta}?${consulta({ desde: a.desde, hasta: a.hasta, codigo: e.codigo, medio: e.medio }, clave)}`}>{a.etiqueta}</Link>)}
           </span>
         </form>
         <p className="hint rep-limite">Hasta 366 días por reporte.</p>

@@ -6,7 +6,7 @@ export const POR_PAGINA = 1000; // líneas por página en pantalla e impresión
 export const MAX_LINEAS_EXCEL = 50_000; // shortcut: un solo archivo en memoria; pasado esto se pide por meses
 
 export type Codigo = { codigo: string; nombre: string };
-type Fila = { id: string; n: number; fecha: string; recibo: string; persona: string | null; moneda: "BOB" | "USD"; cantidad: number; anulado: boolean };
+type Fila = { id: string; n: number; fecha: string; recibo: string; persona: string | null; moneda: "BOB" | "USD"; cantidad: number; anulado: boolean; anula: string | null };
 export type FilaMovimiento = Fila & { placa: string | null; concepto: string; medio: string; importe: number };
 export type GrupoMovimiento = Codigo & { cantidad: number; bs: number; usd: number };
 export type Movimientos = { lineas: number; anuladas: number; bs: number; usd: number; grupos: GrupoMovimiento[]; conceptos: Codigo[]; medios: Codigo[]; filas: FilaMovimiento[] };
@@ -15,7 +15,7 @@ export type GrupoVenta = Codigo & { cantidad: number; bs: number; usd: number; c
 export type Ventas = { lineas: number; anuladas: number; cantidad: number; bs: number; usd: number; costo: number; diferencia: number; grupos: GrupoVenta[]; articulos: Codigo[]; filas: FilaVenta[] };
 
 export type Filtros = { desde: string; hasta: string; codigo?: string; medio?: string; pagina: number };
-export type Entrada = ({ ok: true } & Filtros) | { ok: false; mensaje: string; desde: string; hasta: string };
+export type Entrada = ({ ok: true } & Filtros) | { ok: false; mensaje: string; desde: string; hasta: string; codigo?: string; medio?: string };
 
 // Sin fechas: el mes en curso. `clave` es el nombre del filtro propio del informe (concepto o articulo).
 export function leerFiltros(q: (k: string) => string | null | undefined, hoy: string, clave: "concepto" | "articulo"): Entrada {
@@ -23,9 +23,10 @@ export function leerFiltros(q: (k: string) => string | null | undefined, hoy: st
   let hasta = q("hasta")?.trim() || undefined;
   if (!desde && !hasta) [desde, hasta] = [`${hoy.slice(0, 8)}01`, hoy];
   const p = validarPeriodo(desde, hasta, hoy, 366);
-  if (!p.ok) return { ok: false, mensaje: p.mensaje, desde: desde ?? "", hasta: hasta ?? "" };
+  const propios = { codigo: q(clave) || undefined, medio: q("medio") || undefined }; // se conservan aunque el periodo esté mal
+  if (!p.ok) return { ok: false, mensaje: p.mensaje, desde: desde ?? "", hasta: hasta ?? "", ...propios };
   const n = q("pagina") ?? "";
-  return { ok: true, desde: p.desde, hasta: p.hasta, codigo: q(clave) || undefined, medio: q("medio") || undefined, pagina: /^[1-9]\d{0,4}$/.test(n) ? Number(n) : 1 };
+  return { ok: true, desde: p.desde, hasta: p.hasta, ...propios, pagina: /^[1-9]\d{0,4}$/.test(n) ? Number(n) : 1 };
 }
 
 export function consulta(f: Omit<Filtros, "pagina"> & { pagina?: number }, clave: "concepto" | "articulo"): string {

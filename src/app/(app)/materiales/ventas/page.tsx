@@ -1,5 +1,5 @@
 import { Fragment, Suspense } from "react";
-import { fallaDeInforme, MarcoInforme } from "@/components/informe";
+import { fallaDeInforme, MarcoInforme, paginaQueExiste } from "@/components/informe";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { leerFiltros, POR_PAGINA, type Ventas } from "@/lib/informes";
@@ -31,11 +31,12 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/materiales
     if (r.error) error = fallaDeInforme(r.error, "informe_ventas_materiales");
     else d = r.data as Ventas;
   }
+  if (d) paginaQueExiste(e, d.lineas, "/materiales/ventas", "articulo");
   const usd = !!d && (d.usd !== 0 || d.filas.some((x) => x.moneda === "USD"));
   return (
     <MarcoInforme titulo="Ventas de materiales por periodo" ruta="/materiales/ventas" volver="/materiales" volverA="Materiales" clave="articulo" entrada={e} hoy={hoy}
       org={ctx.orgNombre} usuario={ctx.nombre} error={error} lineas={d?.lineas ?? null} anuladas={d?.anuladas}
-      filtros={[{ nombre: "articulo", etiqueta: "Artículo", todos: "Todos los artículos", opciones: d?.articulos ?? [], valor: e.ok ? e.codigo : undefined }]}>
+      filtros={[{ nombre: "articulo", etiqueta: "Artículo", todos: "Todos los artículos", opciones: d?.articulos ?? [], valor: e.codigo }]}>
       {d && (d.lineas === 0 ? <p className="rep-vacio">No hay ventas en el periodo con esos filtros.</p> : (
         <table className="rep-tbl">
           <thead>
@@ -53,7 +54,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/materiales
                   )}
                   <tr className={x.anulado ? "void" : undefined}>
                     <td className="mono">{formatearFecha(x.fecha)}</td>
-                    <td className="mono">{x.recibo}{x.anulado && <span className="tag-void">Anulado</span>}</td>
+                    <td className="mono">{x.recibo}{x.anulado && <span className="tag-void">Anulado</span>}{x.anula && <span className="hint"> Anula {x.anula}</span>}</td>
                     <td>{x.persona ?? "—"}</td>
                     <td className="num">{cant(x.cantidad)}</td>
                     <td className="num">{x.moneda === "BOB" ? dinero(x.venta) : ""}</td>

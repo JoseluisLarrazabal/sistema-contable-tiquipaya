@@ -8,6 +8,7 @@ import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
 import { dinero, sumarDias, validarPeriodo } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import type { Estados } from "@/lib/eeff";
 
 export const metadata = { title: "Indicadores financieros" };
@@ -67,7 +68,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
       <p className="hint">Salen del Balance General y del Estado de Resultados. Los que piden clasificar cuentas (liquidez corriente, cobertura de ahorros, cumplimiento de hojas) se definen con la contadora.</p>
       <form method="get" className="fecha-form rep-form" aria-label="Fecha de corte" key={corte}>
         <label htmlFor="ind-corte">Fecha de corte</label>
-        <input id="ind-corte" name="corte" type="date" className="input" defaultValue={corte} max={hoy} required />
+        <FechaTexto id="ind-corte" name="corte" className="input" defaultValue={corte} max={hoy} required />
         <button type="submit" className="btn btn-primary">Ver</button>
         <span className="rep-atajos">{atajos.map((a) => <Link key={a.etiqueta} className="btn" href={a.href}>{a.etiqueta}</Link>)}</span>
       </form>
