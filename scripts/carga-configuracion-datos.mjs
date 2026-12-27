@@ -154,7 +154,7 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
     x.estable = siNo(f.precio_estable);
     if (x.persona === null || x.estable === null) m("pide_persona y precio_estable son «si» o «no».");
     if (x.naturaleza === "egreso" && (!x.libre || f.serie !== "EG")) m("un egreso es de importe libre y de la serie EG.");
-    if (quien === "ventanilla" && (x.libre || !["ingreso_libre", "ingreso_restringido"].includes(x.naturaleza))) m("la ventanilla solo cobra ingresos con precio fijo.");
+    if (quien === "ventanilla" && ((x.libre && f.codigo !== "10016") || !["ingreso_libre", "ingreso_restringido"].includes(x.naturaleza))) m("la ventanilla solo cobra ingresos con precio fijo (y el 10016, reposición de material).");
 
     x.especial = x.naturaleza === "traspaso" ? "traspaso" : x.uso?.startsWith("deuda_") ? "deuda" : null;
     if (x.especial) {

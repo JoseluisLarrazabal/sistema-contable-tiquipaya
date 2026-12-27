@@ -86,7 +86,7 @@ export async function Ficha({ c, rol }: { c: Concepto | null; rol: Rol }) {
                 {Object.entries(COBRADORES).map(([k, v]) => <option key={k} value={k}>{v.etiqueta}</option>)}
                 {c && cobradoresDe(c.roles_habilitados) === "otro" && <option value="otro">Se conserva: {c.roles_habilitados.join(", ")}</option>}
               </select>
-              <span className="hint">«También ventanilla» solo vale para ingresos y materiales con precio fijo.</span><ErrorCampo name="quien" />
+              <span className="hint">«También ventanilla» solo vale para ingresos y materiales con precio fijo, y para la reposición de material (10016).</span><ErrorCampo name="quien" />
             </div>
             <div className="field cfg-confirma"><label><input type="checkbox" name="estable" value="si" defaultChecked={c?.precio_estable} /> Precio estable</label>
               <span className="hint">Cambiar su precio pide una confirmación aparte.</span></div>

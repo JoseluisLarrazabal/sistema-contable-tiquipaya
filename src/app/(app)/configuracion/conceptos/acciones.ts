@@ -45,7 +45,8 @@ export const guardarConcepto = accion(async (f, rpc) => {
   const quien = crudo(f, "quien");
   const actual = nuevo ? null : (await concepto(cod))?.roles_habilitados ?? null;
   const roles = rolesDeCobradores(quien, actual);
-  if (roles.includes("AUX") && (libre || !VENDIBLES.includes(naturaleza))) {
+  // 10016 (reposición de material) es el único importe libre que cobra la ventanilla; la base lo vuelve a exigir.
+  if (roles.includes("AUX") && ((libre && cod !== "10016") || !VENDIBLES.includes(naturaleza))) {
     throw new Invalida("La ventanilla solo cobra ingresos o materiales con precio fijo. Elige otra opción en «Quién puede cobrarlo».", "quien");
   }
   await conCampo("codigo", () => rpc("guardar_concepto", {
