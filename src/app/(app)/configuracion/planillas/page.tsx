@@ -34,7 +34,7 @@ export default function Page() {
   return <Pagina titulo="Planillas: configuración" roles={ESCRIBE} hijo={Planillas} />;
 }
 
-const decimal = (n: number) => String(n).replace(".", ",");
+const decimal = (n: number) => n.toLocaleString("es-BO", { useGrouping: "always", maximumFractionDigits: 6 });
 
 function Opciones({ id, name, etiqueta, valor, opciones }: { id: string; name: string; etiqueta: string; valor: string; opciones: [string, string][] }) {
   return (
