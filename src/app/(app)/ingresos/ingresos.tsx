@@ -23,7 +23,7 @@ import { imprimirComo } from "@/lib/imprimir";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 import { EntraA, useCajas } from "../caja/entra-a";
-import { cajaElegida } from "@/lib/cajas-cobro";
+import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
 import type { Tasa } from "../ahorros/datos";
 
@@ -42,13 +42,13 @@ const sinRecarga = (m: string) => m.replace(/[:.]?\s*Recarga los datos( y (vuelv
 
 const monto = (centavos: number, moneda: string) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(centavos)}`;
 
-type Datos = { conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[]; tasa: Tasa };
+type Datos = { conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[]; tasa: Tasa; cajas: CajaCobro[] | null };
 
 export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol; inicial: Datos | null }) {
   const papel = usePapel(); // recibo del talonario de contingencia
   const llave = llaveDe(LLAVE, papel);
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
-  const [datos, setDatos] = useState<Datos>(inicial ?? { conceptos: [], fondos: [], lista: [], tasa: { fecha: "", valor: null, ultima: null } });
+  const [datos, setDatos] = useState<Datos>(inicial ?? { conceptos: [], fondos: [], lista: [], tasa: { fecha: "", valor: null, ultima: null }, cajas: null });
   const { conceptos, fondos, lista, tasa } = datos;
   const [leido, setLeido] = useState(inicial !== null); // false = la última lectura falló: lo que se ve puede estar desfasado
   const [f, setF] = useState<EntradaIngreso>(VACIA_INGRESO);
@@ -108,7 +108,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       .catch((e) => { unstable_rethrow(e); if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r: null }); });
     return () => { vigente = false; };
   }, [req, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
-  const cajas = useCajas(datos);
+  const cajas = useCajas(datos.cajas);
   const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel, caja: cajaElegida(cajas, "ingresos", moneda, f.caja) });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
@@ -146,7 +146,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
   // Devuelve lo leído, o null si no se pudo. No toca el formulario ni la clave ni muestra errores: solo marca la lectura como desfasada.
   async function refrescar(): Promise<Datos | null> {
     try {
-      const r = await leerIngresos(papel?.fecha);
+      const r = await leerIngresos(papel?.fecha, papel?.usuario);
       if (!r.ok) {
         setLeido(false);
         return null;

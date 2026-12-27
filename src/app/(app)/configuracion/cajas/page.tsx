@@ -102,7 +102,7 @@ async function Cajas(rol: Rol) {
         </div>
       )}
       {asignadas.length === 0 ? <p className="hint">Nadie tiene caja asignada.</p> : (
-        <Tabla etiqueta="Cajas asignadas">
+        <Tabla etiqueta="Cajas asignadas" apilada>
           <thead><tr><th>Usuario</th><th>Caja</th><th>Tipo</th><th>Habitual</th>{edita && <th><span className="sr-only">Acciones</span></th>}</tr></thead>
           <tbody>{asignadas.map((a) => ({ ...a, email: email.get(a.user_id) ?? "Usuario inactivo" })).sort((a, b) => a.email.localeCompare(b.email) || a.codigo.localeCompare(b.codigo)).map((a) => (
             <tr key={`${a.user_id}-${a.codigo}`}>

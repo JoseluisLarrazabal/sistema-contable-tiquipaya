@@ -89,7 +89,7 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
           </nav>
           <p className="hint talonario-caja">{cajas.length ? `Cajas que ${quien.email} tiene asignadas hoy: ${cajas.join(", ")}. Cada cobro dice en cuál entra.` : `${quien.email} no tiene caja asignada: solo se puede registrar si hay una única caja de ese tipo.`}</p>
           <Talonario key={`${fecha}|${usuario}|${tipo}`} fecha={fecha} usuario={usuario} llave={`talonario-${fecha}-${usuario}-${tipo}`}>
-            <Cobros fecha={fecha} tipo={tipo} usuario={ctx.userId} rol={ctx.rol} />
+            <Cobros fecha={fecha} tipo={tipo} usuario={ctx.userId} cobro={usuario} rol={ctx.rol} />
           </Talonario>
         </>
       ) : <Registrados />}
@@ -98,15 +98,15 @@ async function Contingencia({ searchParams }: { searchParams: PageProps<"/caja/c
 }
 
 // Las mismas pantallas de cobro; dentro de <Talonario> registran con la fecha y el número del papel.
-async function Cobros({ fecha, tipo, usuario, rol }: { fecha: string; tipo: Tipo; usuario: string; rol: Rol }) {
+async function Cobros({ fecha, tipo, usuario, cobro, rol }: { fecha: string; tipo: Tipo; usuario: string; cobro: string; rol: Rol }) {
   if (tipo === "cobrar") return <div className="vent"><Buscador rol={rol} conAhorro /></div>;
   const supabase = await crearCliente();
-  if (tipo === "material") return <Vender usuario={usuario} anula inicial={await leerVenta(supabase, fecha).catch((e) => { console.error("vender:", e); return null; })} />;
+  if (tipo === "material") return <Vender usuario={usuario} anula inicial={await leerVenta(supabase, fecha, cobro).catch((e) => { console.error("vender:", e); return null; })} />;
   if (tipo === "ingresos") {
-    const r = await leerIngresos(supabase, rol, fecha);
+    const r = await leerIngresos(supabase, rol, fecha, cobro);
     return <Ingresos usuario={usuario} rol={rol} inicial={r.ok ? r : null} />;
   }
-  const r = await leerAhorros(supabase, fecha);
+  const r = await leerAhorros(supabase, fecha, cobro);
   return <Ahorros usuario={usuario} rol={rol} mira={false} inicial={r.ok ? r : null} />;
 }
 

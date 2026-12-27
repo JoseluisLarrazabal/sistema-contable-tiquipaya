@@ -6,9 +6,8 @@ import { validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
 import { UUID } from "@/lib/socios-entrada";
 import { esFechaReal } from "@/lib/cobro-entrada";
 import { conPapel, papelValido, type Papel } from "@/lib/contingencia";
-import type { Plazos } from "@/lib/plazos";
 import { obtenerContexto } from "@/lib/sesion";
-import { leerTodo, type Fila, type Tasa } from "./datos";
+import { leerTodo, type Lectura } from "./datos";
 
 export type Ahorro = { operacion_id: string; serie: string; numero: number; total: number; moneda: "BOB" | "USD"; anulado: boolean };
 export type RespuestaAhorro = { ok: true; ahorro: Ahorro } | { ok: false; motivo: MotivoFalla | "recargar"; mensaje?: string; campo?: string };
@@ -37,13 +36,13 @@ export async function consultarAhorro(clave: string): Promise<RespuestaConsulta>
   return { ok: true, ahorro: data ? (data as Ahorro) : null };
 }
 
-export type RespuestaLectura = { ok: true; lista: Fila[]; tasa: Tasa; plazos: Plazos } | { ok: false; motivo: "sesion" | "servicio" };
+export type RespuestaLectura = Extract<Lectura, { ok: true }> | { ok: false; motivo: "sesion" | "servicio" };
 
 // Relee la lista y la tasa sin recargar la página: si falla, el componente (y la clave de un envío pendiente) sigue en pantalla.
-export async function leerAhorros(fecha?: string): Promise<RespuestaLectura> {
+export async function leerAhorros(fecha?: string, cobro?: string): Promise<RespuestaLectura> {
   const ctx = await obtenerContexto();
   if (ctx.tipo !== "ok") return { ok: false, motivo: "sesion" };
-  const r = await leerTodo(await crearCliente(), esFechaReal(fecha ?? "") ? fecha : undefined);
+  const r = await leerTodo(await crearCliente(), esFechaReal(fecha ?? "") ? fecha : undefined, cobro);
   if (r.ok) return r;
   console.error(`leerAhorros: ${r.codigo ?? ""} ${r.mensaje}`);
   return { ok: false, motivo: esSesion(r.codigo ?? "") ? "sesion" : "servicio" };

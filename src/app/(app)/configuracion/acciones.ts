@@ -49,8 +49,8 @@ export const guardarCaja = accion(async (f, rpc) => {
 // Una persona puede tener varias cajas del mismo tipo y moneda: se agregan y se quitan de a una, y una es la habitual.
 const cambiarAsignacion = (cambio: "agregar" | "habitual" | "quitar", ok: string) =>
   accion(async (f, rpc) => {
-    await rpc("cambiar_caja_asignada", { p_usuario: uuid(f, "usuario"), p_caja: codigo(f, "caja"), p_accion: cambio });
-    return { ok };
+    const nueva = await rpc("cambiar_caja_asignada", { p_usuario: uuid(f, "usuario"), p_caja: codigo(f, "caja"), p_accion: cambio });
+    return { ok: nueva ? `${ok} Ahora la habitual es ${nueva}.` : ok };
   });
 export const asignarCaja = cambiarAsignacion("agregar", "Caja asignada.");
 export const hacerHabitual = cambiarAsignacion("habitual", "Caja habitual cambiada.");

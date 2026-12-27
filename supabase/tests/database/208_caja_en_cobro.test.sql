@@ -215,8 +215,10 @@ select public.cambiar_caja_asignada(pg_temp.u('AUX'), 'IB', 'agregar');
 select is(pg_temp.asignadas('AUX'), 'AA* AB IA* IB IU2 IUS*', 'repetir no duplica ni cambia la habitual');
 select public.cambiar_caja_asignada(pg_temp.u('AUX'), 'IB', 'habitual');
 select is(pg_temp.asignadas('AUX'), 'AA* AB IA IB* IU2 IUS*', 'cambia la habitual, una sola');
-select public.cambiar_caja_asignada(pg_temp.u('AUX'), 'IB', 'quitar');
+select is(public.cambiar_caja_asignada(pg_temp.u('AUX'), 'IB', 'quitar'), 'Caja de la auxiliar', 'al quitar la habitual dice cuál quedó');
 select is(pg_temp.asignadas('AUX'), 'AA* AB IA* IU2 IUS*', 'al quitar la habitual, queda habitual otra');
+select public.cambiar_caja_asignada(pg_temp.u('AUX'), 'IB', 'agregar');
+select is(public.cambiar_caja_asignada(pg_temp.u('AUX'), 'IB', 'quitar'), null, 'quitar otra no cambia la habitual y no dice nada');
 select public.cambiar_caja_asignada(pg_temp.u('AUX'), 'IB', 'agregar');
 select is(pg_temp.err($$select public.cambiar_caja_asignada(pg_temp.u('AUX'), 'AC', 'habitual')$$), 'P0001: Esa caja no está asignada a ese usuario. Recarga la página.', 'habitual solo de lo asignado');
 select is(pg_temp.err($$select public.cambiar_caja_asignada(pg_temp.u('AUX'), 'BX', 'agregar')$$), 'P0001: Elige una caja: la cuenta de banco no se asigna.', 'no la de otra organización');
@@ -354,6 +356,23 @@ select matches(pg_temp.err($$select pg_temp.papel('11', 91, 'IB')$$), '^P0001: l
 reset role;
 select is((select string_agg(k.codigo, ' ' order by k.codigo) from app.operacion o join app.caja k on k.id = o.caja_id where o.org_id = pg_temp.org() and o.numero_externo in ('11', '12')),
   'AB IA IA', 'cada papel en su caja');
+
+-- Un papel anterior a un cambio de plan entra en su caja aunque hoy esa cuenta no sirva; el cobro normal sigue rechazando.
+update app.cuenta set activa = false where org_id = pg_temp.org() and codigo = '13';
+set local role authenticated;
+select pg_temp.como('CON');
+select lives_ok($$select pg_temp.papel('13', 93, 'IB'), pg_temp.flush()$$, 'el papel no exige que la cuenta de la caja siga activa');
+select pg_temp.como('AUX');
+select is(pg_temp.rechazos('ingreso', 9, '{IB}'), 'inactiva', 'el cobro de hoy sí');
+reset role;
+select is((select k.codigo from app.operacion o join app.caja k on k.id = o.caja_id where o.org_id = pg_temp.org() and o.numero_externo = '13'), 'IB', 'y quedó en esa caja');
+-- Con la cuenta apagada el asiento queda pendiente con su motivo (como cualquier otro); al corregir el plan, Contabilidad lo contabiliza.
+select is((select count(*)::int from app.operacion_pendiente where org_id = pg_temp.org()), 1, 'su asiento queda pendiente');
+update app.cuenta set activa = true where org_id = pg_temp.org() and codigo = '13';
+set local role authenticated;
+select pg_temp.como('CON');
+select is((public.contabilizar_pendientes(10) ->> 'pendientes')::int, 0, 'y se contabiliza al corregir el plan');
+reset role;
 
 -- ============================================================ arqueo: cada responsable todas las suyas, y cuadra con el Mayor
 set local role authenticated;

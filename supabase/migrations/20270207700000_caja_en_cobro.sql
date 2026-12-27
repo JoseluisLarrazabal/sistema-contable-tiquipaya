@@ -78,7 +78,8 @@ select pg_temp.parche_caja('app.caja_de(uuid,text,text,text)', '  v_id := app.ca
       raise exception ''La caja % no está asignada a quien cobra. Recarga la página y vuelve a intentar.'', p_caja using errcode = ''P0001'';
     end if;
     -- Sin plan activo se cobra igual que siempre; con plan, la cuenta de la caja elegida tiene que estar activa.
-    if exists (select 1 from app.plan_cuentas p where p.org_id = p_org and p.vigente_desde <= app.hoy(p_org))
+    -- Un papel del talonario no lo exige: puede ser de antes de un cambio de plan y el dinero ya entró.
+    if app.contingencia() is null and exists (select 1 from app.plan_cuentas p where p.org_id = p_org and p.vigente_desde <= app.hoy(p_org))
        and not (select app.cuenta_sirve_de_caja(p_org, k.cuenta_codigo, k.moneda) from app.caja k where k.id = v_id) then
       raise exception ''La caja % está inactiva: su cuenta contable no está activa en el plan. Avisa a Contabilidad.'', p_caja using errcode = ''P0001'';
     end if;
@@ -255,12 +256,14 @@ begin
   end if;
 end $$;
 
-create function public.cambiar_caja_asignada(p_usuario uuid, p_caja text, p_accion text) returns void
+-- Devuelve el nombre de la caja que quedó como habitual al quitar la que lo era; si no, nulo.
+create function public.cambiar_caja_asignada(p_usuario uuid, p_caja text, p_accion text) returns text
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
   v_k app.caja;
+  v_era boolean;
 begin
   perform app.exigir_rol('ADM', 'CON');
   if p_usuario is null or p_caja is null or p_accion is null or p_accion not in ('agregar', 'habitual', 'quitar') then
@@ -274,7 +277,7 @@ begin
   if p_accion = 'agregar' then
     insert into app.caja_usuario (org_id, user_id, caja_id, tipo, moneda) values (v_org, p_usuario, v_k.id, v_k.tipo, v_k.moneda)
     on conflict (org_id, user_id, caja_id) do nothing;
-    return;
+    return null;
   end if;
   if not exists (select 1 from app.caja_usuario a where a.org_id = v_org and a.user_id = p_usuario and a.caja_id = v_k.id) then
     raise exception 'Esa caja no está asignada a ese usuario. Recarga la página.' using errcode = 'P0001';
@@ -283,15 +286,20 @@ begin
     update app.caja_usuario a set habitual = false
     where a.org_id = v_org and a.user_id = p_usuario and a.tipo = v_k.tipo and a.moneda = v_k.moneda and a.habitual and a.caja_id <> v_k.id;
     update app.caja_usuario a set habitual = true where a.org_id = v_org and a.user_id = p_usuario and a.caja_id = v_k.id and not a.habitual;
-    return;
+    return null;
   end if;
-  delete from app.caja_usuario a where a.org_id = v_org and a.user_id = p_usuario and a.caja_id = v_k.id;
+  delete from app.caja_usuario a where a.org_id = v_org and a.user_id = p_usuario and a.caja_id = v_k.id returning a.habitual into v_era;
   -- Si era la habitual y quedan otras, pasa a serlo la primera por código.
   update app.caja_usuario a set habitual = true
   where a.id = (select x.id from app.caja_usuario x join app.caja k on k.org_id = x.org_id and k.id = x.caja_id
                 where x.org_id = v_org and x.user_id = p_usuario and x.tipo = v_k.tipo and x.moneda = v_k.moneda order by k.codigo limit 1)
     and not exists (select 1 from app.caja_usuario h
                     where h.org_id = v_org and h.user_id = p_usuario and h.tipo = v_k.tipo and h.moneda = v_k.moneda and h.habitual);
+  if v_era then
+    return (select k.nombre from app.caja_usuario a join app.caja k on k.org_id = a.org_id and k.id = a.caja_id
+            where a.org_id = v_org and a.user_id = p_usuario and a.tipo = v_k.tipo and a.moneda = v_k.moneda and a.habitual);
+  end if;
+  return null;
 end $$;
 revoke execute on function public.cambiar_caja_asignada(uuid, text, text) from public, anon;
 grant execute on function public.cambiar_caja_asignada(uuid, text, text) to authenticated;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cajaElegida, conCaja, type CajaCobro } from "./cajas-cobro.ts";
+import { cajaElegida, conCaja, nombreEnviado, type CajaCobro } from "./cajas-cobro.ts";
 
 const c = (codigo: string, tipo: CajaCobro["tipo"], moneda: CajaCobro["moneda"], habitual = false): CajaCobro => ({ codigo, nombre: codigo, tipo, moneda, habitual });
 const cajas = [c("IA", "ingresos", "BOB", true), c("IB", "ingresos", "BOB"), c("AA", "ahorro", "BOB", true), c("US", "ingresos", "USD", true)];
@@ -20,4 +20,11 @@ test("sin lista o sin cajas no se envía ninguna", () => {
   assert.deepEqual(conCaja(""), {});
   assert.deepEqual(conCaja(undefined), {});
   assert.deepEqual(conCaja("IA"), { caja: "IA" });
+});
+
+test("con el envío ya salido se nombra lo enviado, nunca la habitual", () => {
+  assert.equal(nombreEnviado(cajas, "IB"), "IB");
+  assert.equal(nombreEnviado(cajas, "ZZ"), "ZZ", "ya no está en la lista: su código");
+  assert.equal(nombreEnviado(null, "IB"), "IB");
+  assert.equal(nombreEnviado(cajas, ""), null, "se envió sin caja");
 });

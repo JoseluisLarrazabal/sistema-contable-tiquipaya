@@ -31,7 +31,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
 
   async function releer() {
     try {
-      const r = await releerVenta(papel?.fecha);
+      const r = await releerVenta(papel?.fecha, papel?.usuario);
       if (r) setDatos(r);
       setFalloLectura(!r);
     } catch (e) {
@@ -71,7 +71,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const total = lineas.reduce((s, l) => s + l.n * l.precio, 0);
   const falta = lineas.find((l) => l.n > l.cantidad);
 
-  const cajas = useCajas(datos);
+  const cajas = useCajas(datos?.cajas);
   const caja = fase === "edicion" ? cajaElegida(cajas, "ingresos", "BOB", f.caja) : f.caja;
 
   function cobrar() {

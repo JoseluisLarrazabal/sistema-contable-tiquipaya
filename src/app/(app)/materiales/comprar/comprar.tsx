@@ -12,11 +12,11 @@ import { consultarCompra, registrarCompra } from "../acciones";
 import type { Formulario } from "../formularios";
 import { Hecho } from "../hecho";
 import { EntraA, useCajas } from "../../caja/entra-a";
-import { cajaElegida } from "@/lib/cajas-cobro";
+import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
 const BLANCA: LineaCompra = { articulo: "", cantidad: "", importe: "" };
 
-export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario | null }) {
+export function Comprar({ usuario, datos, cajas: leidas }: { usuario: string; datos: Formulario | null; cajas: CajaCobro[] | null }) {
   const [proveedor, setProveedor] = useState("");
   const buscador = useRef<ControlBusqueda>(null);
   const ir = useRouter();
@@ -41,7 +41,7 @@ export function Comprar({ usuario, datos }: { usuario: string; datos: Formulario
   const articulos = datos?.materiales.filter((m) => m.activo) ?? [];
   const cuentas = datos?.deuda.filter((c) => c.tipo === "pagar" && c.moneda === "BOB") ?? [];
 
-  const cajas = useCajas(datos);
+  const cajas = useCajas(leidas);
   const caja = fase === "edicion" ? cajaElegida(cajas, "ingresos", "BOB", f.caja) : f.caja;
 
   function otra() {

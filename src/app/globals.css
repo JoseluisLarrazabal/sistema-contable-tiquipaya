@@ -296,6 +296,15 @@ select.input { appearance: auto; }
 .cfg-scroll { position: relative; max-width: 720px; overflow-x: auto; } /* relative: el texto oculto de una columna no ensancha la página */
 .cfg-scroll .cfg-tabla { min-width: 480px; }
 .cfg-alerta:empty { margin: 0; }
+@media (max-width: 760px) {
+  .cfg-apilada .cfg-tabla { min-width: 0; }
+  .cfg-apilada thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cfg-apilada tbody { display: block; }
+  .cfg-apilada tr { display: flex; flex-wrap: wrap; align-items: center; padding: 8px 0; border-top: 1px solid var(--color-rule); }
+  .cfg-apilada tbody tr:first-child { border-top: 0; }
+  .cfg-apilada td { flex: 1 1 100%; padding: 2px 12px; border: 0; overflow-wrap: anywhere; }
+  .cfg-apilada td:nth-child(n+4) { flex: 0 1 auto; }
+}
 .cfg-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .dis-tabla, .dis-tabla .cfg-tabla { max-width: 1100px; }
 .dis-tabla { max-height: 62vh; overflow-y: auto; scroll-padding-top: 44px; } /* el encabezado fijo no tapa la casilla con foco */

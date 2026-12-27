@@ -14,7 +14,7 @@ import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { useImprimir } from "../../cuentas/use-imprimir";
 import { consultarDevolucion, registrarDevolucion, type Devuelto } from "./acciones";
 import { EntraA, useCajas } from "../../caja/entra-a";
-import { cajaElegida } from "@/lib/cajas-cobro";
+import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
 type Socio = { persona_id: string; persona: string; codigo: string; moneda: Moneda; saldo: number | string };
 type Hecha = { operacion_id: string; fecha: string; serie: string; numero: number; persona: string; moneda: Moneda; total: number | string; glosa: string | null; anulado: boolean };
@@ -30,7 +30,7 @@ const monto = (centavos: number, m: Moneda) => `${MONEDA_TEXTO[m]} ${formatearMo
 const dinero = (v: number | string, m: Moneda) => monto(aCentavos(Number(v)), m);
 const recibo = (serie: string, n: number) => `${serie} ${String(n).padStart(6, "0")}`;
 
-export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Rol; datos: Datos | null }) {
+export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: string; rol: Rol; datos: Datos | null; cajas: CajaCobro[] | null }) {
   const ir = useRouter();
   const [filtro, setFiltro] = useState("");
   const [elegido, setElegido] = useState<Referencia | null>(null);
@@ -54,7 +54,7 @@ export function Devoluciones({ usuario, rol, datos }: { usuario: string; rol: Ro
   const moneda = f.moneda as Moneda;
   const socio = datos?.socios.find((s) => s.persona_id === f.persona && s.moneda === f.moneda);
   const anulado = !!doc && (doc.anulado || !!datos?.hechas.some((h) => h.operacion_id === doc.operacion_id && h.anulado));
-  const cajas = useCajas(datos);
+  const cajas = useCajas(leidas);
   const caja = fase === "edicion" ? cajaElegida(cajas, "ahorro", f.moneda, f.caja) : f.caja;
 
   function elegir(s: Socio) {
