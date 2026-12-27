@@ -31,13 +31,14 @@ export type Veredicto = "elegible" | "no_elegible" | "revisar" | "sin_datos" | "
 export type FilaCanaston = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string; cobra: Cobra;
   baja_fecha: string | null; alta: string | null; alta_mitad: boolean; estado: Veredicto;
   compradas: number | null; previas: number | null; niveladas: number | null; niveladas_tarde: number | null; minimo: number | null; faltante: number | null; monto: number | null; motivo: string | null;
+  medio?: boolean; // cumple como vehículo que entró a mitad de gestión: le toca medio Canastón
   // El titular de hoy y lo suyo (no vienen en camionetas ni volquetas); la entrega vigente de la gestión.
   titular_id?: string | null; cuota_pagada?: boolean; pro_pagado?: boolean; multas?: number; entrega: EntregaCanaston | null };
-export type EntregaCanaston = { id: string; fecha: string; usuario: string | null; persona_id: string; titular: string; observacion: string | null };
+export type EntregaCanaston = { id: string; fecha: string; usuario: string | null; persona_id: string; titular: string; observacion: string | null; medio?: boolean };
 export type SinRequisito = { gestion: number; requisito: RequisitoPago; gestiones: number[]; se_marca: boolean; // hay algo anterior al sistema que marcar
   socios: { persona_id: string; codigo: string; nombre: string; vehiculos: string | null }[];
   marcados: { id: string; codigo: string; nombre: string; motivo: string; fecha: string; usuario: string | null }[] };
-export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; margen: number; minimo_radio: number; precio: number | null; precio_semanal: number | null; gestiones: number[]; multas_configuradas: boolean;
+export type Canaston = { gestion: number; corte: string; hoy: string; limite: string | null; semanas_restantes: number | null; minimo: number; minimo_cero: number; margen: number; minimo_radio: number; minimo_nuevo: number | null; precio: number | null; precio_semanal: number | null; gestiones: number[]; multas_configuradas: boolean;
   resumen: { total: number; elegibles: number; no_elegibles: number; sin_datos: number; exentos: number; revisar: number; no_corresponde: number; faltante: number; monto: number | null }; vehiculos: FilaCanaston[] };
 
 export type Vista = "vehiculo" | "semanas" | "canaston" | "cuota";
@@ -56,8 +57,8 @@ export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comp
 export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", revisar: "Por revisar", sin_datos: "Sin datos", exento: "Exento", no_corresponde: "No corresponde" };
 
 // La regla del mínimo de la gestión, en una frase (pantalla, papel y Excel).
-export const fraseMinimos = (d: Pick<Canaston, "minimo" | "minimo_cero" | "margen" | "minimo_radio">) =>
-  `Hoja de ruta: ${d.minimo} semanas si le faltan ${d.margen} o menos para ${d.minimo_cero}; si no, ${d.minimo_cero}. Radio móvil: ${d.minimo_radio}. Camionetas y volquetas no tienen Canastón`;
+export const fraseMinimos = (d: Pick<Canaston, "minimo" | "minimo_cero" | "margen" | "minimo_radio" | "minimo_nuevo">) =>
+  `Hoja de ruta: ${d.minimo} semanas si le faltan ${d.margen} o menos para ${d.minimo_cero}; si no, ${d.minimo_cero}. ${d.minimo_nuevo == null ? "" : `Si entró después del 1 de julio: ${d.minimo_nuevo}, con medio Canastón. `}Radio móvil: ${d.minimo_radio}. Camionetas y volquetas no tienen Canastón`;
 
 // La hoja se compra; la frecuencia se paga.
 export function estadoSemana(e: Semana["estado"], cobra: Cobra): string {
@@ -184,8 +185,14 @@ export function queFalta(f: FilaCanaston): string[] {
   return falta;
 }
 export const puedeRecibir = (f: FilaCanaston) => !f.entrega && f.estado !== "no_corresponde" && queFalta(f).length === 0;
+// Lo entregado manda sobre lo que hoy saldría.
+export const esMedio = (f: FilaCanaston) => Boolean(f.entrega ? f.entrega.medio : f.medio);
 // El resultado que se muestra: el de las semanas, salvo que ya se entregó o que las cumple pero el titular debe algo.
 export function resultadoCanaston(f: FilaCanaston): { clase: string; texto: string } {
+  const r = resultado(f);
+  return esMedio(f) ? { ...r, texto: `${r.texto}: Medio Canastón` } : r;
+}
+function resultado(f: FilaCanaston): { clase: string; texto: string } {
   if (f.entrega) {
     // Al entregar estaba todo pagado: si al mismo socio ahora le falta, le anularon el recibo o la marca.
     return f.titular_id === f.entrega.persona_id && (f.cuota_pagada === false || f.pro_pagado === false)

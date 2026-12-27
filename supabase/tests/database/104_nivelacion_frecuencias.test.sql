@@ -172,7 +172,7 @@ select is(pg_temp.f('v4', 2026), 'falta:50:0:0', 'y con mínimo 50 para quien no
 update app.parametro_gestion set minimo_hojas_cero = 52 where org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 delete from app.parametro_gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and gestion_id = (select id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2026);
 select is(pg_temp.f('v4', 2026) || ' ' || pg_temp.f('v1', 2026), 'falta:52:0:0 falta:1:47:0', 'una gestión sin fila de parámetros usa 48 y 52');
-insert into app.parametro_gestion (org_id, gestion_id) select org_id, id from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2026;
+insert into app.parametro_gestion (org_id, gestion_id, margen_hojas, minimo_hojas_nuevo) select org_id, id, 12, null from app.gestion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and anio = 2026;
 -- El sistema empieza de cero: una gestión que empezó antes de crear la org no pide datos.
 update app.org set created_at = '2026-12-01' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select is(pg_temp.f('v6', 2026), 'al_dia:0:0:0', 'sin previas y la org creada en dic-2026: no debe nada de 2026');

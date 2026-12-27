@@ -8,8 +8,8 @@ const accion = crearAccion("canaston", "/kardex", "ADM", "CON");
 const dato = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 export const entregarCanaston = accion(async (f, rpc) => {
-  await rpc("entregar_canaston", { p_vehiculo: dato(f, "vehiculo"), p_gestion: Number(dato(f, "gestion")), p_observacion: dato(f, "observacion") || null });
-  return { ok: `Canastón entregado: ${dato(f, "placa")}.` };
+  const r = await rpc("entregar_canaston", { p_vehiculo: dato(f, "vehiculo"), p_gestion: Number(dato(f, "gestion")), p_observacion: dato(f, "observacion") || null });
+  return { ok: `${(r as { medio?: boolean })?.medio ? "Medio Canastón" : "Canastón"} entregado: ${dato(f, "placa")}.` };
 });
 
 export const anularEntrega = accion(async (f, rpc) => {

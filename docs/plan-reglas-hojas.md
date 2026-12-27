@@ -10,6 +10,8 @@
 
 ## A. Cuánto se exige por gestión
 
+**Desde la gestión 2027** (Anett, PR #140; CTO, 27-dic; `20270208600000_minimo_27_hojas.sql`, prueba `211`) cambia la hoja de ruta: completa 52 quien tiene **12 o más** por completar (`margen_hojas` = 11; con 40 compradas debe 12, no 8), y quien entró al sindicato **después del 1 de julio** de la gestión cumple con **27** (`minimo_hojas_nuevo`) y recibe **medio Canastón**; si llega al mínimo normal, el entero. La fecha de entrada es la más antigua de su placa o titular. Una baja y un alta con la misma placa no es un vehículo nuevo. Las hojas previas (también las condonadas al ingreso) cuentan para el 27. Las gestiones anteriores no cambian; la tabla de abajo es su regla.
+
 | Modalidad | Paga | Mínimo de la gestión | Canastón |
 |---|---|---|---|
 | Hoja de ruta | por semana | Le faltan hasta 12 para 52: **48**. Le faltan más: **52** | Sí |
