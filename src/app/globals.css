@@ -277,6 +277,7 @@ select.input { appearance: auto; }
 .acc > .asi-donde { margin: 12px 14px; padding-left: 18px; display: grid; gap: 6px; }
 .acc > .cfg-filas { border: 0; }
 .acc > .pla-hist, .acc > .pla-sub { margin: 12px 14px 0; }
+.soc > .rep-ui:last-child { display: flex; flex-direction: column; gap: 12px; }
 .cfg-scroll.pla-hist .cfg-tabla { min-width: 0; }
 @media (max-width: 560px) { .pla-hist .cfg-tabla :is(th, td) { padding-inline: 8px; } }
 .pla-nov { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(180px, 2fr) minmax(110px, 1fr) minmax(180px, 2fr) auto; gap: 8px 12px; align-items: end; }
@@ -876,6 +877,7 @@ h3.arq-cap { padding-inline: 0; }
 .lib-barra .rep-acciones { margin: 0; }
 .lib-aviso { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--color-ink); font-size: 14px; }
 .lib-aviso .ic { margin-top: 2px; }
+.lib-aviso:not(:has(> .ic)) { display: block; } /* sin icono: el enlace sigue dentro de la frase */
 .lib-pend, .lib-nota { background: var(--lib-tenue); }
 .lib-error { background: var(--color-danger-weak); border-color: var(--color-danger); color: var(--color-danger); font-weight: 600; }
 .lib-motivos { margin: 4px 0 0; padding-left: 18px; }
