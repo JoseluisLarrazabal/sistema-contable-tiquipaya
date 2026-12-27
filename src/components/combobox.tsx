@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { clave, coincide } from "@/lib/buscar";
 
 export type Opcion = { value: string; label: string };
@@ -41,10 +41,35 @@ export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, 
     setAbierto(true);
   };
 
+  // Al salir del campo: borrado vuelve a la opción vacía, un nombre exacto lo elige y lo demás se descarta.
+  const resolver = (v: string) => {
+    const escrito = clave(v.trim());
+    if (!escrito) return elegir("");
+    const exacta = opciones.find((o) => clave(o.label) === escrito);
+    if (exacta) elegir(exacta.value);
+    else cerrar();
+  };
+  // Lo tecleado antes de que React hidratara está en el campo pero no pasó por onChange: es una búsqueda en curso.
+  const entrada = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const campo = entrada.current!;
+    const escrito = campo.value;
+    if (escrito === etiqueta) return;
+    if (document.activeElement === campo) {
+      setTexto(escrito);
+      setAbierto(true);
+    } else {
+      campo.value = etiqueta;
+      resolver(escrito);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar
+  }, []);
+
   return (
     <div className="combo">
       <input
         {...r}
+        ref={entrada}
         className="input"
         type="text"
         role="combobox"
@@ -61,14 +86,7 @@ export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, 
         onClick={abrir}
         onFocus={(e) => e.target.select()}
         onChange={(e) => { setTexto(e.target.value); setActivo(0); setAbierto(true); }}
-        onBlur={() => {
-          if (texto === null) return cerrar();
-          const escrito = clave(texto.trim());
-          if (!escrito) return elegir("");
-          const exacta = opciones.find((o) => clave(o.label) === escrito);
-          if (exacta) elegir(exacta.value);
-          else cerrar();
-        }}
+        onBlur={() => (texto === null ? cerrar() : resolver(texto))}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();

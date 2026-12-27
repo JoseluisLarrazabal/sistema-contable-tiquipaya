@@ -13,19 +13,28 @@ export function textoAIso(texto: string): string {
   return fechaReal(iso) ? iso : "";
 }
 
-// Pone las barras mientras se escribe; respeta las que la persona escribe («5/1/2027») y no estorba al borrar.
+const LARGO = [2, 2, 4];
+
+// Pone las barras mientras se escribe; respeta las que la persona escribe («5/1/2027») y no mueve las cifras de sitio al borrar.
 export function enmascararFecha(crudo: string): string {
   const pegada = isoATexto(crudo.trim());
   if (pegada) return pegada;
-  const partes = [""];
-  for (const c of crudo) {
-    const i = partes.length - 1;
-    if (c >= "0" && c <= "9") {
-      if (partes[i].length < (i < 2 ? 2 : 4)) partes[i] += c;
-      else if (i < 2) partes.push(c);
-    } else if ("/-.".includes(c) && i < 2 && partes[i]) partes.push("");
+  const tramos = crudo.split(/[/.-]/).map((t) => t.replace(/\D/g, ""));
+  // Un tramo vacío con algo detrás se queda (se corrige el día o el mes); dos vacíos al final son una barra repetida.
+  while (tramos.length > 1 && !tramos.at(-1) && !tramos.at(-2)) tramos.pop();
+  // Donde falta la barra, lo que sobra de un tramo pasa al siguiente.
+  for (let i = 0; i < 2 && tramos.length < 3; i++) {
+    if (tramos[i]?.length > 2) tramos.splice(i, 1, tramos[i].slice(0, 2), tramos[i].slice(2));
   }
-  return partes.join("/");
+  return tramos.slice(0, 3).map((t, i) => t.slice(0, LARGO[i])).join("/");
+}
+
+// Cuando la máscara cambia lo escrito a media fecha, el cursor queda donde acaba lo que tenía delante, ya enmascarado.
+export function cursorTras(crudo: string, nuevo: string, cursor: number): number {
+  const delante = enmascararFecha(crudo.slice(0, cursor));
+  let p = 0;
+  while (p < delante.length && delante[p] === nuevo[p]) p++;
+  return p;
 }
 
 export function problemaFecha(texto: string, min?: string, max?: string): string {

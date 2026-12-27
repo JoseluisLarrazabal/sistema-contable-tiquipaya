@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, tasaRecibo, ticketDe, ticketDeCobro, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
+import { armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, selloDe, tasaRecibo, ticketDe, ticketDeCobro, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
@@ -45,14 +45,14 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
       )}
       {(hoja ? hojas : aparte.filter((r) => !enRollo(r))).map((r, i) => {
         const formato = formatoDe(r);
+        const sello = selloDe(r);
         // Los comprobantes ocupan la carta entera en papel blanco.
         const comprobante = formato === "eg" || formato === "ing";
         return (
           <section className={comprobante ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
             <div className="cal">
               {formato === "hr" ? <HojaRuta r={r} /> : formato === "eg" ? <Egreso r={r} /> : formato === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
-              {/* La hoja de ruta no lleva la marca COPIA (analista). */}
-              {(r.anulado || (r.copia && formato !== "hr")) && <div className={`sello sello-${formato === "ing" ? "eg" : formato}`}>{r.anulado ? "ANULADO" : "COPIA"}</div>}
+              {sello && <div className={`sello sello-${formato === "ing" ? "eg" : formato}`}>{sello}</div>}
             </div>
           </section>
         );

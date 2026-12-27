@@ -124,6 +124,9 @@ export type Formato = "hr" | "ah" | "eg" | "ing";
 export const formatoDe = (r: Pick<ReciboImpreso, "serie" | "beneficiario">): Formato =>
   r.serie === "HR" ? "hr" : r.serie === "EG" || r.beneficiario ? "eg" : r.serie === "AH" ? "ah" : "ing";
 
+// Sello de un recibo en hoja. La hoja de ruta reimpresa no lleva COPIA (pedido de la analista); ANULADO, siempre.
+export const selloDe = (r: ReciboImpreso): "ANULADO" | "COPIA" | null => (r.anulado ? "ANULADO" : r.copia && formatoDe(r) !== "hr" ? "COPIA" : null);
+
 // Línea del periodo que cubre el recibo de ingreso (gestión o semana), o null si no tiene.
 export const periodoDe = (r: Pick<ReciboImpreso, "semana" | "gestion">) =>
   r.gestion === null ? null : r.semana === null ? `Gestión ${r.gestion}` : `Semana ${r.semana} · Gestión ${r.gestion}`;

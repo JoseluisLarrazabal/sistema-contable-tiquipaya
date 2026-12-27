@@ -21,7 +21,7 @@ export default function Page() {
   return (
     <main className="view rep pendientes" id="main">
       <h1 className="rep-titulo">Tareas pendientes de la guía de entrega</h1>
-      <p className="rep-periodo">Lista para presentar a la contadora. Datos ficticios. No incluye tareas ya terminadas (SIS-139, SIS-140, SIS-115, SIS-117, SIS-118, SIS-134).</p>
+      <p className="rep-periodo">Lista para presentar a la contadora. No incluye tareas ya terminadas (SIS-139, SIS-140, SIS-115, SIS-117, SIS-118, SIS-134).</p>
       <div className="rep-hoja" tabIndex={0} role="region" aria-label="Tareas pendientes">
         <table className="rep-tbl">
           <thead><tr><th scope="col">Issue</th><th scope="col">Tarea</th><th scope="col">Vence</th><th scope="col">Estado</th></tr></thead>

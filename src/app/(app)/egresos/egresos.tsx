@@ -264,7 +264,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
       try {
         flushSync(() => setParaImprimir(r.recibos));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-        imprimirComo("documento");
+        await imprimirComo("documento");
       } catch {
         setParaImprimir(null);
         setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, ticketDe, ticketDeCobro, type ReciboImpreso } from "./impresion.ts";
+import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, selloDe, ticketDe, ticketDeCobro, type ReciboImpreso } from "./impresion.ts";
 
 const r: ReciboImpreso = {
   operacion_id: "x", serie: "HR", numero: 18705, copia: false, anulado: false, fecha: "2026-11-03", hora: "14:14",
@@ -138,4 +138,17 @@ test("rollo: materiales con varias líneas, ahorro y el sello de anulado antes q
   const d = ticketDe({ ...r, serie: "RC", semana: null, gestion: null, placa: null, linea: null, moneda: "USD", tc: 6.96, total: 1000 });
   assert.equal(d.enDolares, true);
   assert.deepEqual(d.datos.at(-1), ["Tipo de cambio", "Bs 6,96 por dólar"]);
+});
+
+test("la hoja de ruta reimpresa no lleva COPIA; los demás recibos sí, y ANULADO siempre", () => {
+  const otro = (serie: string) => ({ ...r, serie, copia: true });
+  assert.equal(selloDe({ ...r, copia: true }), null);
+  assert.equal(selloDe({ ...r, copia: true, anulado: true }), "ANULADO");
+  for (const serie of ["AH", "EG", "IN", "NV"]) assert.equal(selloDe(otro(serie)), "COPIA", serie);
+  assert.equal(selloDe(r), null);
+  // El recibo del cobro que incluye esa hoja sí sale como copia.
+  const { cobro, hojas } = armarImpresion([{ ...r, copia: true }]);
+  assert.equal(ticketDeCobro(cobro!).sello, "COPIA");
+  assert.equal(hojas.length, 1);
+  assert.equal(selloDe(hojas[0]), null);
 });

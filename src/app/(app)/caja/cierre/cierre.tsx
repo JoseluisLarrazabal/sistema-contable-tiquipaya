@@ -241,7 +241,7 @@ function ImprimirArqueos({ arqueos, faltan, dia }: { arqueos: string[]; faltan: 
       if (!r.ok) { setError(r.error); return; }
       flushSync(() => setPara(r.conteos));
       window.addEventListener("afterprint", () => setPara(null), { once: true });
-      imprimirComo("documento");
+      await imprimirComo("documento");
     } catch (x) {
       unstable_rethrow(x);
       setPara(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");

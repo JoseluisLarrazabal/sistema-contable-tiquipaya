@@ -112,6 +112,9 @@ async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["
               {cajas.map((c) => (
                 <Tarjeta key={c.caja_id} ruta={`/caja?caja=${c.caja_id}`} titulo={c.nombre} nota={c.tipo === "banco" ? "Banco" : `Caja de ${c.tipo}`} etiqueta="Saldo" valor={monto(c.saldo_final, c.moneda)} negativo={Number(c.saldo_final) < 0} />
               ))}
+              {ahorro && ahorro.length > 0 && (
+                <Tarjeta ruta="/ahorros/consulta" titulo="Ahorro total" nota="En caja y banco, hoy" etiqueta="Saldo" valor={ahorro.map((a) => monto(a.dinero_ahorro, a.moneda)).join(" · ")} />
+              )}
             </ul>
           </>
         )}
@@ -135,9 +138,6 @@ async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["
               <Tarjeta ruta="/contabilidad/estados" titulo="Ingresos" nota="Del año" etiqueta="Total" valor={monto(estados.ingresos.total)} />
               <Tarjeta ruta="/contabilidad/estados" titulo="Costos y gastos" nota="Del año" etiqueta="Total" valor={monto((aCentavos(Number(estados.costos.total)) + aCentavos(Number(estados.gastos.total))) / 100)} />
               <Tarjeta ruta="/contabilidad/estados" titulo={estados.excedente < 0 ? "Déficit" : "Excedente"} nota="Ingresos menos costos y gastos" etiqueta="Total" valor={monto(estados.excedente)} negativo={estados.excedente < 0} />
-              {ahorro && ahorro.length > 0 && (
-                <Tarjeta ruta="/ahorros/consulta" titulo="Ahorro total" nota={`Gestión ${hoyIso().slice(0, 4)}`} etiqueta="Total" valor={ahorro.map((a) => monto(a.dinero_ahorro, a.moneda)).join(" · ")} />
-              )}
             </ul>
           </>
         )}

@@ -54,13 +54,25 @@ export function CuentaTraspaso({ cuentas, actual }: { cuentas: Opcion[]; actual:
 
 export function ListaTraspasos({ filas, org, actua }: { filas: TraspasoFondo[]; org: string; actua: boolean }) {
   const [hoja, setHoja] = useState<TraspasoFondo | null>(null);
-  const imprimir = (t: TraspasoFondo) => {
-    flushSync(() => setHoja(t));
-    window.addEventListener("afterprint", () => setHoja(null), { once: true });
-    imprimirComo("documento");
+  const [imprimiendo, setImprimiendo] = useState(false);
+  const [error, setError] = useState("");
+  const imprimir = async (t: TraspasoFondo) => {
+    setImprimiendo(true);
+    setError("");
+    try {
+      flushSync(() => setHoja(t));
+      window.addEventListener("afterprint", () => setHoja(null), { once: true });
+      await imprimirComo("documento");
+    } catch {
+      setHoja(null);
+      setError("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");
+    } finally {
+      setImprimiendo(false);
+    }
   };
   return (
     <>
+      {error && <p className="err" role="alert">{error}</p>}
       <div className="recent" role="region" aria-label="Traspasos entre fondos" tabIndex={0}>
         <table className="tbl cta-tabla">
           <thead><tr><th scope="col">Fecha</th><th scope="col">Sale de</th><th scope="col">Va a</th><th scope="col" className="num">Importe Bs</th><th scope="col">Motivo</th><th scope="col" className="num">Asiento</th><th scope="col">Constancia</th></tr></thead>
@@ -71,7 +83,7 @@ export function ListaTraspasos({ filas, org, actua }: { filas: TraspasoFondo[]; 
                 <td>{formatearFecha(t.fecha)}</td><td>{t.desde_nombre}</td><td>{t.hacia_nombre}</td>
                 <td className="num">{formatearMonto(aCentavos(Number(t.importe)))}</td><td>{t.motivo}</td>
                 <td className="num"><Link href={rutaAsiento(t.asiento_id)}>{t.numero}</Link></td>
-                <td>{t.anulado ? "Anulado" : <button type="button" className="enlace" aria-label={`Imprimir la constancia del asiento ${t.numero}`} onClick={() => imprimir(t)}>Imprimir</button>}</td>
+                <td>{t.anulado ? "Anulado" : <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Imprimir la constancia del asiento ${t.numero}`} onClick={() => void imprimir(t)}>Imprimir</button>}</td>
               </tr>
             ))}
           </tbody>
