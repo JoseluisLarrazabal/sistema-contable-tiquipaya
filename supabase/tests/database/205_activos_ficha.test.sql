@@ -122,7 +122,7 @@ rollback to pendiente;
 
 -- ============================================================ reporte (criterios 7 y 8)
 select is(public.registrar_depreciacion('2028-01-31', 170.97) ->> 'total', '170.97', 'enero de 2028');
-select is(pg_temp.en_reporte('2028-01-31', 'AF-0001') - 'nombre' - 'categoria' - 'fecha_compra' - 'ubicacion' - 'responsable' - 'codigo',
+select is(pg_temp.en_reporte('2028-01-31', 'AF-0001') - 'nombre' - 'categoria' - 'fecha_compra' - 'ubicacion' - 'responsable' - 'codigo' - 'mejoras' - 'deterioro',
   '{"vida":6,"deprecia":true,"costo":5800.00,"residual":400.00,"periodo":70.97,"acumulada":1070.97}'::jsonb, 'bruto, del año, acumulada, residual y vida que aplica');
 select is(pg_temp.en_reporte('2027-12-31', 'AF-0001') ->> 'periodo', '1000.00', 'el del año anterior, a su fecha');
 select is((select (x ->> 'registro')::numeric from jsonb_array_elements(public.reporte_activos('2028-01-31') -> 'cuadre') x where x ->> 'cuenta' = '13'), -2370.97, 'la acumulada del registro, por cuenta');

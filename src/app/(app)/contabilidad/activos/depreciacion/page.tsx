@@ -41,7 +41,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/contabilidad/activos">← Activos fijos</Link></p>
       <h1 id="titulo" className="h1-soc">Depreciación</h1>
-      <p className="hint">Línea recta: el costo, menos el valor residual, se reparte en partes iguales entre los meses de vida útil. El mes en que el activo quedó disponible cuenta entero.</p>
+      <p className="hint">Línea recta: el costo con sus mejoras, menos el valor residual y el deterioro, se reparte en partes iguales entre los meses de vida útil. El mes en que el activo quedó disponible cuenta entero.</p>
       <AvisoPagina />
       {actua && (
         <>

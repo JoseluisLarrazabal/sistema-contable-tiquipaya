@@ -620,8 +620,10 @@ where o.nombre = 'SMTT (desarrollo)'
       ('109', 'Depreciación acumulada de equipos', 'acreedora', 'activo'),
       ('46', 'Ganancia por venta de activos', 'acreedora', 'ingreso'),
       ('55', 'Depreciación de activos', 'deudora', 'gasto'),
-      ('58', 'Pérdida por baja de activos', 'deudora', 'gasto')) c (cod, nom, nat, clase);
-    perform public.guardar_cuentas_activos('46', '58');
+      ('58', 'Pérdida por baja de activos', 'deudora', 'gasto'),
+      ('107', 'Deterioro acumulado de activos', 'acreedora', 'activo'),
+      ('59', 'Deterioro de activos', 'deudora', 'gasto')) c (cod, nom, nat, clase);
+    perform public.guardar_cuentas_activos('46', '58', '59', '107');
     perform public.guardar_activo_categoria('{"codigo":"EQUIPOS","nombre":"Equipos de computación","deprecia":true,"vida_util_anios":4,"cuenta_activo":"108","cuenta_gasto":"55","cuenta_acumulada":"109","fondo":"DEMO-ADM"}');
     perform public.guardar_concepto('VACTIVO', 'Venta de un activo', 'ingreso_libre', 'IN', null, false, true, true, '{CON}');
     perform public.guardar_regla_simple('VACTIVO', '46', false, true, null, make_date(v_anio, 1, 1));

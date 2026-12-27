@@ -5,9 +5,9 @@ import { fecha, uuid } from "@/lib/configuracion-entrada";
 import { uuidOpcional } from "@/lib/socios-entrada";
 import { formatearFecha } from "@/lib/buscar";
 import { fechaReal } from "@/lib/fechas";
-import { asientoAnio, asientoNumero, categoria, costo, datosCalculo, depInicial, estado, fechaCompra, Invalida, marcado, texto } from "@/lib/activos-entrada";
+import { asientoAnio, asientoNumero, categoria, costo, datosCalculo, depInicial, estado, fechaCompra, Invalida, marcado, texto, vidaUtil } from "@/lib/activos-entrada";
 
-// Alta y corrección y la baja de activos fijos. Solo Contabilidad y Administración escriben; el resto consulta.
+// Alta y corrección, mejoras, reclasificación, deterioro y la baja de activos fijos. Solo Contabilidad y Administración escriben; el resto consulta.
 const accion = crearAccion("activos", "/contabilidad", "CON", "ADM");
 
 const crudo = (f: FormData, k: string) => {
@@ -55,6 +55,45 @@ export const darBajaActivo = accion(async (f, rpc) => {
 export const anularBajaActivo = accion(async (f, rpc) => {
   await rpc("anular_baja_activo", { p_id: uuid(f, "id"), p_motivo: texto(f, "motivo", "Motivo", 200, true) });
   return { ok: "Baja anulada: el activo vuelve a estar en uso." };
+});
+
+const motivo = (f: FormData) => texto(f, "motivo", "Motivo", 200, true)!;
+const obligatoria = (f: FormData) => {
+  const dia = fecha(f, "fecha");
+  if (!dia) throw new Invalida("Fecha: es obligatoria.", "fecha");
+  return dia;
+};
+// El valor neto que se vio en pantalla: la base rechaza un segundo envío o un dato que otro ya cambió.
+const visto = (f: FormData) => {
+  const v = Number(crudo(f, "neto") || NaN);
+  if (!Number.isFinite(v)) throw new Invalida("Falta un dato: recarga la página e intenta de nuevo.");
+  return v;
+};
+
+export const registrarMejora = accion(async (f, rpc) => {
+  const numero = asientoNumero(f, "asiento_numero");
+  if (!numero) throw new Invalida("Número del asiento: es obligatorio.", "asiento_numero");
+  await rpc("registrar_mejora", { p_id: uuid(f, "id"), p_datos: {
+    asiento_numero: numero, asiento_anio: asientoAnio(f, "asiento_anio"), importe: costo(f, "importe", "Importe"), vida_util_anios: vidaUtil(f, "vida_util_anios"), motivo: motivo(f), neto: visto(f),
+  } });
+  return { ok: "Mejora registrada: la depreciación la reparte desde su mes." };
+});
+
+export const reclasificarActivo = accion(async (f, rpc) => {
+  const disponible = crudo(f, "disponible");
+  if (disponible && !fechaReal(disponible)) throw new Invalida("Disponible desde: escribe una fecha válida.", "disponible");
+  await rpc("reclasificar_activo", { p_id: uuid(f, "id"), p_datos: { fecha: obligatoria(f), categoria: categoria(f, "categoria"), disponible: disponible || null, motivo: motivo(f) } });
+  return { ok: "Activo reclasificado." };
+});
+
+export const registrarDeterioro = accion(async (f, rpc) => {
+  await rpc("registrar_deterioro", { p_id: uuid(f, "id"), p_datos: { fecha: obligatoria(f), importe: costo(f, "importe", "Importe"), motivo: motivo(f), neto: visto(f) } });
+  return { ok: "Deterioro registrado." };
+});
+
+export const anularMovimiento = accion(async (f, rpc) => {
+  await rpc("anular_movimiento_activo", { p_movimiento: uuid(f, "id"), p_motivo: motivo(f) });
+  return { ok: "Anulado." };
 });
 
 export const registrarDepreciacion = accion(async (f, rpc) => {

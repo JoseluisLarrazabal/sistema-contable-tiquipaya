@@ -5,7 +5,7 @@
 | Fecha | 26-dic-2026 |
 | Origen | [`fuentes/reglas-activos-ceo-2026-12-26.md`](fuentes/reglas-activos-ceo-2026-12-26.md), v1.0, «propuesta para validación de la contadora» |
 | Contra | [`plan-activos.md`](plan-activos.md) (ACT-01 a ACT-03) y el plan `V1-1` en producción |
-| Estado | **Aprobado por el CTO para construir (26-dic-2026).** Aplicar en producción las etapas 1 y 2: autorizado el 26-dic («autorizado»). Etapas 1 y 2 construidas (migraciones `20270207300000` y `20270207400000`, pruebas 204 y 205) |
+| Estado | **Aprobado por el CTO para construir (26-dic-2026).** Aplicar en producción las etapas 1 y 2: autorizado el 26-dic («autorizado»). Etapas 1 y 2 construidas (migraciones `20270207300000` y `20270207400000`, pruebas 204 y 205). Etapa 3 construida el 27-dic (migración `20270209600000`, prueba 221), sin aplicar en producción |
 
 En producción no hay categorías, ni activos, ni asientos: todo se puede corregir sin tocar historia.
 
@@ -31,8 +31,8 @@ En producción no hay categorías, ni activos, ni asientos: todo se puede correg
 | 6 | Se deprecia desde que está disponible para el uso | Se cuenta desde la fecha de compra | Fecha de disponibilidad en la ficha. **Hecho (etapa 2)** |
 | 7 | Valor residual | No se admite | Campo en la ficha; el tope pasa a ser costo menos residual. **Hecho (etapa 2)** |
 | 8 | Vida útil, tasa y método en la ficha de cada bien | La vida es de la categoría, igual para todos | La ficha propone la de la categoría y se puede cambiar; la tasa se muestra calculada; método, línea recta. **Hecho (etapa 2)** |
-| 9 | Mejoras y reclasificaciones | Con depreciación registrada, costo y categoría quedan fijos | Dos acciones con asiento e historial: sumar una mejora y pasar de obra en curso a edificación |
-| 10 | Deterioro dentro del valor neto | Solo por asiento manual; la ficha no lo ve | Registrarlo por bien, con `6410105` y `1240201` |
+| 9 | Mejoras y reclasificaciones | Con depreciación registrada, costo y categoría quedan fijos | Dos acciones con asiento e historial: sumar una mejora y pasar de obra en curso a edificación. **Hecho (etapa 3)**: la mejora se enlaza al asiento que la pagó |
+| 10 | Deterioro dentro del valor neto | Solo por asiento manual; la ficha no lo ve | Registrarlo por bien, con `6410105` y `1240201`. **Hecho (etapa 3)**: las dos se eligen en Configuración |
 | 11 | No calcular hasta verificar las tres cuentas | Se avisa al registrar | Estado «Falta completar» en la categoría. **Hecho (etapa 1)** |
 | 12 | Crear una cuenta de activo con su acumulada y su gasto | Tres altas sueltas | Asistente, dentro de la parte 3 de [`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md) |
 
@@ -65,6 +65,6 @@ Los 9 criterios del documento, uno por prueba, más: un activo con residual no b
 
 ## Límites conocidos (26-dic)
 
-- Un terreno enlazado a su asiento de compra no cambia de categoría; si antes se le quita el asiento y se guarda, sí. Lo cierra la reclasificación (etapa 3).
+- ~~Un terreno enlazado a su asiento de compra cambiaba de categoría si antes se le quitaba el asiento.~~ Cerrado en la etapa 3: ese asiento no se quita y el cambio se hace con «Reclasificar».
 - Si la vida útil baja a menos de lo ya transcurrido, todo el saldo se carga en el registro siguiente. El importe se ve antes de registrar.
 - La falta de depreciación frena «Enviar a revisión»; el cierre no la vuelve a mirar.

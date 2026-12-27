@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { totales } from "@/lib/activos";
+import { totales, valores } from "@/lib/activos";
 import { ESTADOS } from "@/lib/activos-entrada";
 import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
@@ -30,7 +30,7 @@ async function Activos() {
   exigirLectura(c.error);
   const cats = (c.data ?? []) as { codigo: string; nombre: string; en_uso: number }[];
   const enUso = filas.filter((f) => f.estado !== "baja");
-  const total = totales(enUso);
+  const total = totales(enUso.map((f) => ({ costo: valores(f).costo / 100, acumulada: Number(f.acumulada), deterioro: Number(f.deterioro) })));
 
   return (
     <section className="view soc" aria-labelledby="titulo">
@@ -77,9 +77,9 @@ async function Activos() {
                 <td>{f.nombre}{f.estado === "baja" && <span className="tag-void">Baja</span>}</td>
                 <td>{f.categoria_nombre}</td>
                 <td>{formatearFecha(f.fecha_compra)}</td>
-                <td className="num">{bs(f.costo)}</td>
+                <td className="num">{formatearMonto(valores(f).costo)}</td>
                 <td className="num">{bs(f.acumulada)}</td>
-                <td className="num">{f.estado === "baja" ? "—" : formatearMonto(aCentavos(Number(f.costo)) - aCentavos(Number(f.acumulada)))}</td>
+                <td className="num">{f.estado === "baja" ? "—" : formatearMonto(valores(f).neto)}</td>
                 <td>{f.ubicacion ?? "—"}</td>
                 <td>{f.responsable ?? "—"}</td>
                 <td>{ESTADOS[f.estado]}</td>
@@ -90,7 +90,7 @@ async function Activos() {
         </table>
       </div>
       {filas.length > 0 && (
-        <p>{enUso.length} de {filas.length} activos siguen en uso o en reparación. Costaron <b className="num">Bs {formatearMonto(total.costo)}</b> y valen, después de depreciar, <b className="num">Bs {formatearMonto(total.neto)}</b>.</p>
+        <p>{enUso.length} de {filas.length} activos siguen en uso o en reparación. Costaron <b className="num">Bs {formatearMonto(total.costo)}</b> y valen, después de depreciar y del deterioro, <b className="num">Bs {formatearMonto(total.neto)}</b>.</p>
       )}
     </section>
   );
