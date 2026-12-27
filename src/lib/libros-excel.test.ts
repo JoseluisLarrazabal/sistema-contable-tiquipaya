@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import writeExcelFile from "write-excel-file/node";
-import { AJUSTE_ANCHO, COLORES, hojaDatosDiario, hojaDatosMayor, hojaDatosSumas, hojaDiario, hojaMayor, hojasMayor, hojaSubcuentas, hojaSumas } from "./libros-excel.ts";
+import { AJUSTE_ANCHO, COLORES, hojaDatosDiario, hojaDatosMayor, hojaDatosSumas, hojaDiario, hojaMayor, hojasMayor, hojaPlan, hojaSubcuentas, hojaSumas } from "./libros-excel.ts";
 import { MAX_MOVIMIENTOS_DATOS, SIN_VEHICULO, type Diario, type Mayor, type Subcuentas, type Sumas } from "./libros.ts";
 
 type Celda = { value: unknown; type?: unknown; format?: string } | undefined;
@@ -228,4 +228,15 @@ test("Excel: cada hoja se imprime a lo ancho de la página", async () => {
   await writeExcelFile([{ sheet: "Sumas", data: hojaSumas(sumas, ORG, EM).filas, orientation: "landscape" }], { features: [AJUSTE_ANCHO, espia] }).toBuffer();
   assert.match(xml, /<worksheet[^>]*><sheetPr><pageSetUpPr fitToPage="1"\/><\/sheetPr>/);
   assert.match(xml, /<pageSetup fitToWidth="1" fitToHeight="0" paperSize="9" orientation="landscape"/);
+});
+
+test("el plan de cuentas va con el código con puntos y las apagadas solo si se piden", () => {
+  const c = (codigo: string, x = {}) => ({ id: codigo, codigo, nombre: `Cuenta ${codigo}`, nivel: codigo.length === 7 ? 5 : 1, naturaleza: "deudora", clase: "activo", imputable: codigo.length === 7,
+    requiere_auxiliar: false, moneda: "BOB", rubro_eeff: null, activa: true, saldo: 0, usos: null, personas: null, ...x });
+  const d = { hoy: "2027-01-05", proximo: null, fuera: null, dos_gestiones: true, plan: { id: "p", codigo: "v0", nombre: "Plan 0", vigente_desde: "2027-01-01" },
+    cuentas: [c("1110101", { saldo: -5 }), c("1"), c("1110102", { activa: false })] };
+  const cods = (apagadas: boolean) => hojaPlan(d, "Org", "Emitido", apagadas).filas.map((f) => String(valor(f, 0))).filter((t) => /^1[.\d]*$/.test(t));
+  assert.deepEqual(cods(false), ["1", "1.1.1.01.01"]);
+  assert.deepEqual(cods(true), ["1", "1.1.1.01.01", "1.1.1.01.02"]);
+  assert.ok(hojaPlan(d, "Org", "Emitido", false).filas.some((f) => String(valor(f, 0)).includes("gestión anterior")), "la nota de dos gestiones va en el Excel");
 });

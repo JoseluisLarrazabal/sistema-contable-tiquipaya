@@ -4,7 +4,21 @@
 |---|---|
 | Fecha | 26-dic-2026 |
 | Origen | CEO, 26-dic, pasado por el CTO: [`fuentes/aclaraciones-ceo-2026-12-26.md`](fuentes/aclaraciones-ceo-2026-12-26.md) |
-| Estado | **Propuesto.** Falta el visto bueno del CTO para construir y, aparte, para cada migración en producción |
+| Estado | **Aprobado por el CTO el 26-dic-2026**: las 4 partes, y aplicarlas en producción por adelantado. Cada una, con sus pruebas y revisión en verde y respaldo previo |
+
+## Cómo quedó la parte 1 (26-dic)
+
+En la rama `feat/plan-modulo-arbol`, sin PR ni publicar. Migración `20270207100000`, prueba 202. Con las 8 correcciones de la revisión.
+
+- `/plan` («Plan actual») y `/plan/nuevo` («Agregar un plan», CON y ADM). `/configuracion/plan` redirige.
+- Funciones: `plan_arbol`, `plan_personas` (50 por página) y `codigos_persona`. Las cuentas donde salen todos los socios están en `app.cuentas_de_socios`: las de ahorro salen de las reglas; `1120101` está escrita ahí, porque la configuración la marca igual que las de terceros y préstamos.
+- El saldo se junta por código entre versiones del plan y cada rama suma por el prefijo, en el sentido de su naturaleza.
+- Dónde se usa cada cuenta está en `app.cuentas_usos` (todas de una vez); `app.cuenta_usos` la lee para una sola. **Un uso nuevo se agrega ahí**: `feat/finiquito` y `feat/planillas` todavía parchan `app.cuenta_usos` y su migración va a fallar al unirse hasta que apunte a `app.cuentas_usos`, con la columna del código.
+- Para «salen todos los socios» solo cuenta la regla de ahorro vigente hoy, no las superadas ni las futuras.
+- Se avisa en pantalla, papel y Excel, solo cuando pasa: saldo en códigos que el plan vigente no tiene, e ingresos y gastos que suman una gestión sin cerrar. El cálculo no cambió.
+- El buscador del árbol acepta códigos de persona; por nombre se busca dentro de cada cuenta. El papel y el Excel llevan las cuentas, no las personas.
+- La base sigue mandando `/configuracion/plan` en `estado_configuracion`; la pantalla lo cambia por `/plan`, así la web y la base se pueden publicar en cualquier orden. **La migración va antes que la web:** sin ella fallan `/plan` y la ficha del socio.
+- Medido en local con 397 cuentas, 800 personas (770 socios), 40.000 operaciones y 80.000 líneas: árbol 0,09 s (antes 1,5 s); apagar consulta los usos en 25 ms como mucho (antes 40 ms). Sin estadísticas en las tablas: árbol 0,19 s (antes, más de 90 s: se cortó) y usos de una cuenta 0,06 s (antes 4,2 s). Con 37.000 operaciones sin asiento y sin estadísticas: árbol 0,4 s. Personas: 15 ms (medido con 6.400 líneas).
 
 ## Lo que pide y lo que hay
 

@@ -8,9 +8,13 @@ import { formatearFecha } from "@/lib/buscar";
 import { codigo, cuenta, Invalida, moneda, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
 import { codigoMadre, largoHijo } from "@/lib/cuentas-plan";
 import { contabilizarTodo, textoResumen, type Lote } from "@/lib/contabilizar";
+import { LECTURA } from "@/lib/menu";
+import type { Personas } from "@/lib/plan-arbol";
 import { ArchivoInvalido, leerPlan, MAX_BYTES } from "@/lib/plan-csv";
+import { UUID } from "@/lib/socios-entrada";
 
-const accion = crearAccion("plan", "/configuracion", "CON", "ADM");
+// El plan se ve en /plan y lo usan Configuración, Cajas y los libros: se refresca todo.
+const accion = crearAccion("plan", "/", "CON", "ADM");
 const MOSTRAR = 100;
 
 export const crearPlan = accion(async (f, rpc) => {
@@ -59,6 +63,15 @@ async function importar(f: FormData, rpc: (n: string, a: Record<string, unknown>
 export const revisarPlan = accion(async (f, rpc) => ({ ok: `Revisión sin errores: ${await importar(f, rpc, false)} Todavía no se guardó nada.` }));
 export const aplicarPlan = accion(async (f, rpc) => ({ ok: `Importado: ${await importar(f, rpc, true)} Ya puedes activar el plan.` }));
 
+// Las personas de una cuenta, de a una página: solo se piden al abrirla. Solo lectura.
+export async function personasDeCuenta(cuenta: string, buscar: string, pagina: number): Promise<{ datos: Personas } | { error: string }> {
+  await exigirRol(...LECTURA);
+  if (!UUID.test(cuenta) || !Number.isInteger(pagina) || pagina < 1 || pagina > 10000) return { error: "Pedido no válido." };
+  const { data, error } = await (await crearCliente()).rpc("plan_personas", { p_cuenta: cuenta, p_buscar: String(buscar).slice(0, 80), p_pagina: pagina });
+  if (error) return { error: error.code ? mensajeDeError(error).mensaje : "No se pudo cargar. Intenta de nuevo." };
+  return { datos: data as Personas };
+}
+
 type SinResolver = { reglas: { concepto: string; sentido: string; moneda: string | null; cuenta: string }[]; cajas: { caja: string; cuenta: string }[]; deudas: { cuenta: string; tipo: "cobrar" | "pagar" }[] };
 const lineasSinResolver = (r: SinResolver) => [
   ...r.reglas.map((x) => `Concepto ${x.concepto} (${x.sentido}${x.moneda ? `, ${x.moneda}` : ""}): la cuenta ${x.cuenta} no sirve en este plan.`),
@@ -69,7 +82,7 @@ const lineasSinResolver = (r: SinResolver) => [
 // Lo que quedaría sin resolver al activar este plan, para mostrarlo ANTES de confirmar. Solo lectura (la base lo calcula con las reglas y cajas de hoy).
 export async function pendientesDelPlan(plan: string): Promise<{ pendientes: string[] } | { error: string }> {
   await exigirRol("CON", "ADM");
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(plan)) return { error: "Plan no válido." };
+  if (!UUID.test(plan)) return { error: "Plan no válido." };
   const { data, error } = await (await crearCliente()).rpc("sin_resolver_plan", { p_plan_id: plan });
   if (error) return { error: error.code ? mensajeDeError(error).mensaje : "No se pudo comprobar. Intenta de nuevo." };
   return { pendientes: lineasSinResolver(data as SinResolver) };

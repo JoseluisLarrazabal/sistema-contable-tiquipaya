@@ -147,7 +147,7 @@ async function Resto({ c, rol, hoy, vigentes }: { c: Concepto; rol: Rol; hoy: st
         ) : lineasRegla > 2 ? (
           <p className="hint">La regla de este concepto tiene {lineasRegla} líneas y no se edita desde esta pantalla.</p>
         ) : cuentas.length === 0 ? (
-          <p className="hint cfg-alerta">No hay un plan de cuentas activo con cuentas de detalle. Actívalo en Contabilidad antes de elegir la cuenta.</p>
+          <p className="hint cfg-alerta">No hay un plan de cuentas activo con cuentas de detalle. Actívalo en «Plan de cuentas» antes de elegir la cuenta.</p>
         ) : (
           <>
             <p>{regla ? <>Hoy {c.naturaleza === "egreso" ? "paga" : "cobra"} con la cuenta <b className="num">{cuentaDe(regla)}</b>
