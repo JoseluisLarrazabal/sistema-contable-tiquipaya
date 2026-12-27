@@ -22,7 +22,7 @@ En la rama `feat/plan-modulo-arbol`, sin PR ni publicar. Migración `20270207100
 
 ## Cómo quedó la parte 4 (26-dic)
 
-En la rama `feat/caja-en-cobro`, sin PR ni publicar. Migración `20270207700000`, prueba 208. Con las correcciones de la primera revisión (es dinero).
+Migración `20270207700000`, prueba 208. Con las correcciones de la primera revisión (es dinero).
 
 - **Varias cajas por persona** del mismo tipo y moneda, con una habitual (`app.caja_usuario.habitual`). Las asignaciones que ya existían quedan como habituales. En Configuración, Cajas: agregar, «Hacer habitual» y «Quitar» de a una (`cambiar_caja_asignada`, CON y ADM). Al quitar la habitual, el aviso dice cuál quedó.
 - **En el cobro:** con una sola caja es el texto «Entra a: …»; con varias, un selector que arranca en la habitual. La lista sale de `cajas_cobro` y llega junto con los datos de cada pantalla, sin llamadas aparte; no muestra cajas cuya cuenta no está activa en el plan vigente. Si una relectura falla se conserva la última lista y la elección; con un envío sin respuesta se ve la caja que se envió.
