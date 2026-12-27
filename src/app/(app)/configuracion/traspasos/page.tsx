@@ -7,7 +7,7 @@ import { fijarDestinosCierre, guardarAhorroDolares, guardarCuentasArqueo, guarda
 import { cuentasDeDiferencia } from "@/lib/obligaciones-entrada";
 import { hoyIso } from "@/lib/fechas";
 import { SelectorCuenta } from "../conceptos/selector-cuenta";
-import { cierreConfiguracion, conceptos, cuentasCambio, cuentasImputables, fondos, reglas, series } from "../datos";
+import { cierreConfiguracion, conceptos, cuentasCambio, cuentasImputables, noEsDinero, fondos, reglas, series } from "../datos";
 import { Pagina } from "../pagina";
 
 export const metadata = { title: "Traspasos y ahorro en dólares" };
@@ -27,7 +27,7 @@ async function Traspasos(rol: Rol) {
   const dolares = reglasA.find((l) => l.vigente && l.sentido === "entrada" && l.moneda === "USD" && l.lado === "haber")?.cuenta_codigo;
   const nombre = (codigo: string) => cuentas.find((c) => c.codigo === codigo)?.nombre;
   const de = (clase: string) => cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && c.clase === clase);
-  const deAjuste = cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar);
+  const deAjuste = cuentas.filter((c) => c.moneda === "BOB" && !c.requiere_auxiliar && noEsDinero(c));
   const deSocios = cuentas.filter((c) => c.moneda === "USD" && c.requiere_auxiliar && c.clase === "pasivo");
   const faltaSerie = !traspaso && !listaSeries.some((s) => s.codigo === "TR");
 

@@ -2,7 +2,7 @@ import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { Pagina } from "../../configuracion/pagina";
 import { SelectorCuenta } from "../../configuracion/conceptos/selector-cuenta";
-import { cuentasImputables, fondos } from "../../configuracion/datos";
+import { cuentasImputables, noEsDinero, fondos } from "../../configuracion/datos";
 import { hoyContable } from "../../ahorros/datos";
 import { crearArticulo } from "../acciones";
 
@@ -15,7 +15,7 @@ export default function Page() {
 async function Formulario() {
   const hoy = hoyContable();
   const [cuentas, lista] = await Promise.all([cuentasImputables(), fondos()]);
-  const de = (clase: string) => cuentas.filter((c) => c.clase === clase && c.moneda === "BOB" && !c.requiere_auxiliar);
+  const de = (clase: string) => cuentas.filter((c) => c.clase === clase && noEsDinero(c) && c.moneda === "BOB" && !c.requiere_auxiliar);
   return (
     <FormAccion accion={crearArticulo} boton="Crear artículo">
       <Campo id="codigo" name="codigo" etiqueta="Código" required maxLength={20} spellCheck={false} ayuda="Corto y sin espacios, como PANTER. No se cambia después." />

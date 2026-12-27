@@ -91,6 +91,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | SEG-04 | **Cumplida sin código:** ninguna gestión se retira de la base ([`respaldo.md`](respaldo.md#gestiones-anteriores)) |
 | EF-06, SEG-01, BEN-01 | Indicadores y datos del usuario: publicados el 27-dic (#146). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
 | QA-04 | **Construida** (25-dic): la gestión completa del capítulo 9 da sus mismos saldos y estados ([detalle](entrega/qa/QA-01-trazabilidad.md#gestión-simulada-completa-qa-04)). Prueba 192 |
+| Día completo | **Hecho** (27-dic): un día entero y el paso a 2027, en una copia local con la configuración real; cuadra con la cuenta a mano. Dos fallas halladas y corregidas ([handoff](handoff.md)) |
 | IMP-02 | Manual y acta. QA-02 queda cubierta por QA-04 |
 | RSK-01 a RSK-08 | Reskin con la línea gráfica de QUIVO (CTO, 25-dic): **publicado el 27-dic** (#142, [`plan-reskin-quivo.md`](plan-reskin-quivo.md)). Proyecto P5 en Linear, SIS-224 a SIS-231. Referencia: repositorio privado `Quivo-enterprise/Quivo-UI-UX`. Se traen los valores de sus tokens, no su código: este repositorio es público. No cambia lo impreso ni el orden de los libros |
 

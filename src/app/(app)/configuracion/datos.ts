@@ -112,7 +112,7 @@ export async function cobrosSinAsiento(): Promise<{ total: number; motivos: Pend
   return { total: filas.length, motivos: [...m].map(([motivo, n]) => ({ motivo, n })).sort((a, b) => b.n - a.n) };
 }
 
-export type CuentaImputable = { codigo: string; nombre: string; moneda: string; requiere_auxiliar: boolean; clase: string };
+export type CuentaImputable = { codigo: string; nombre: string; moneda: string; requiere_auxiliar: boolean; clase: string; rubro_eeff: string | null };
 export async function conceptos(): Promise<Concepto[]> {
   return ok(await (await crearCliente()).from("v_conceptos").select("*").order("codigo"));
 }
@@ -142,13 +142,16 @@ export async function distribucion(hoy: string): Promise<{ reglas: LineaRegla[];
   ]);
   return { reglas, cambios, precios };
 }
+// La base no deja usar una cuenta de cajas y bancos para deudas, inventario ni contrapartidas (app.es_disponibilidad): no se ofrece.
+export const noEsDinero = (c: CuentaImputable) => c.rubro_eeff?.trim().toLowerCase() !== "disponibilidades";
+
 // Cuentas donde se puede registrar: imputables y activas del plan que rige hoy.
 export async function cuentasImputables(): Promise<CuentaImputable[]> {
   const sb = await crearCliente();
   const plan = ok(await sb.from("v_planes").select("id").eq("estado", "vigente").limit(1)) as { id: string }[];
   if (!plan[0]) return [];
   const deCaja = new Set((await cajas()).map((k) => k.cuenta_codigo)); // la cuenta de una caja no es de ingreso ni de gasto: la base la rechaza
-  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre,moneda,requiere_auxiliar,clase").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
+  const todas = ok(await sb.from("v_cuentas").select("codigo,nombre,moneda,requiere_auxiliar,clase,rubro_eeff").eq("plan_id", plan[0].id).eq("imputable", true).eq("activa", true).order("codigo")) as CuentaImputable[];
   return todas.filter((c) => !deCaja.has(c.codigo));
 }
 

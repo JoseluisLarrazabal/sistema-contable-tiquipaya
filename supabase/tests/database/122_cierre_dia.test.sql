@@ -1,5 +1,5 @@
 begin;
-select plan(310);
+select plan(311);
 
 -- BAN-01 / ARQ: cierre del día (docs/plan-cierre-a-banco.md). No depende del día en que corre: los días pasados son del año anterior (a-1 es el anterior a ese)
 -- y «hoy» sale de app.hoy(). La historia corre en orden, porque solo se precierra hoy o el último día con operaciones.
@@ -243,6 +243,9 @@ select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'BU1')$$)
 select matches(pg_temp.err($$select public.fijar_destino_cierre('ING', 'AHO')$$), '^P0001: El destino', 'y un banco, no otra caja');
 select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('41', '999')$$), '^P0001: La cuenta 999 no sirve', 'cuenta del ajuste inexistente');
 select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('11', '41')$$), '^P0001: La cuenta 11 no sirve', 'ni la de una caja');
+update app.cuenta set rubro_eeff = 'Disponibilidades' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '51';
+select matches(pg_temp.err($$select public.guardar_cuentas_arqueo('51', '41')$$), '^P0001: La cuenta 51 no sirve', 'ni la de un banco que todavía no se dio de alta');
+update app.cuenta set rubro_eeff = null where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = '51';
 
 -- ============================================================ fin de mes: el periodo siguiente cerrado o inexistente (puntos 16 y 30)
 select lives_ok($$select pg_temp.ing(1000, pg_temp.d(6, 30, 1))$$, 'sin ningún cierre no hay barrera: se registra con fecha pasada');

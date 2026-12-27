@@ -107,7 +107,7 @@ select is(pg_temp.contar('c2', -1, 2), 'P0001: unidades contadas fuera de rango'
 select is(pg_temp.contar('c2', 1, 2, '{"respaldo":""}') like 'P0001: %respaldo%', true, 'sin respaldo no');
 select is(pg_temp.contar('c2', 1, 2, '{"motivo":" "}') like 'P0001: %motivo%', true, 'sin motivo no');
 select is(pg_temp.contar('c2', 1, 2, '{"fondo":null}') like 'P0001: %exige fondo%', true, 'un gasto lleva fondo');
-select is(pg_temp.contar('c2', 1, 2, '{"cuenta":"11","fondo":null}') like 'P0001: %de una caja%', true, 'no contra una caja');
+select is(pg_temp.contar('c2', 1, 2, '{"cuenta":"11","fondo":null}') like 'P0001: %de cajas y bancos%', true, 'no contra una caja');
 select is(pg_temp.contar('c2', 4, 2), 'ok', 'sobran dos');
 select is(pg_temp.stock('PANTER'), '4 / 133.34', 'entran al costo promedio');
 select is(pg_temp.err(format('select public.anular_existencia_inicial(%L, %L)', pg_temp.id('c1', 'asiento_id'), 'conteo mal hecho')),
