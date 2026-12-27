@@ -5,6 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
+import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
 import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, MAX_CUOTAS, repartirCuotas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota } from "@/lib/obligaciones-entrada";
@@ -168,7 +169,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
                 </div>
                 <div className="field">
                   <label htmlFor={id("fecha")}>Fecha de la deuda</label>
-                  <input id={id("fecha")} type="date" className="input" value={f.fecha} max={hoy} readOnly={!editable} aria-invalid={invalido("fecha")} aria-describedby={desc("fecha")} onChange={(e) => poner({ fecha: e.target.value })} />
+                  <FechaTexto id={id("fecha")} className="input" value={f.fecha} max={hoy} readOnly={!editable} aria-invalid={invalido("fecha")} aria-describedby={desc("fecha")} onChange={(e) => poner({ fecha: e.target.value })} />
                 </div>
               </>
             )}
@@ -187,7 +188,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
               </div>
             )}
             <div className="field">
-              <label htmlFor={id("cuenta")}>Cuenta donde queda la deuda</label>
+              <label htmlFor={id("cuenta")}>{tipo ? `Cuenta contable ${TIPOS[tipo].titulo.toLowerCase()}` : "Cuenta donde queda la deuda"}</label>
               <select id={id("cuenta")} className="input" value={f.cuenta} disabled={!editable || !sabeMoneda} aria-invalid={invalido("cuenta")} aria-describedby={desc("cuenta", id("cuenta-h"))} onChange={(e) => poner({ cuenta: e.target.value })}>
                 <option value="">{sabeMoneda ? "Elige la cuenta" : "Elige primero la caja"}</option>
                 {cuentasDeuda.map((c) => <option key={c.cuenta_codigo} value={c.cuenta_codigo}>{c.cuenta_codigo} · {c.nombre}</option>)}
@@ -197,7 +198,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             </div>
             {!def.efectivo && (
               <div className="field">
-                <label htmlFor={id("contrapartida")}>{caso === "reconocida" || caso === "plan" ? "Cuenta del ingreso" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
+                <label htmlFor={id("contrapartida")}>{caso === "reconocida" || caso === "plan" ? "Cuenta del ingreso (motivo de la deuda)" : caso === "compra" ? "Cuenta del gasto o de lo comprado" : "Cuenta de patrimonio"}</label>
                 <select id={id("contrapartida")} className="input" value={f.contrapartida} disabled={!editable} aria-invalid={invalido("contrapartida")} aria-describedby={desc("contrapartida")} onChange={(e) => poner({ contrapartida: e.target.value, fondo: "" })}>
                   <option value="">Elige la cuenta</option>
                   {contrapartidas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nombre}</option>)}
@@ -236,7 +237,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             {!cuotas ? (
               <div className="field">
                 <label htmlFor={id("vencimiento")}>Vence (opcional)</label>
-                <input id={id("vencimiento")} type="date" className="input" value={f.vencimiento} aria-invalid={invalido("vencimiento")} aria-describedby={desc("vencimiento")} onChange={(e) => poner({ vencimiento: e.target.value })} />
+                <FechaTexto id={id("vencimiento")} className="input" value={f.vencimiento} aria-invalid={invalido("vencimiento")} aria-describedby={desc("vencimiento")} onChange={(e) => poner({ vencimiento: e.target.value })} />
               </div>
             ) : (
               <>
@@ -244,7 +245,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
                   <div className="field"><label htmlFor={id("cuotas")}>Número de cuotas</label>
                     <input id={id("cuotas")} className="input num" inputMode="numeric" autoComplete="off" value={n} aria-describedby={desc("cuotas")} onChange={(e) => setN(e.target.value)} /></div>
                   <div className="field"><label htmlFor={id("primera")}>Primer vencimiento</label>
-                    <input id={id("primera")} type="date" className="input" value={primera} onChange={(e) => setPrimera(e.target.value)} /></div>
+                    <FechaTexto id={id("primera")} className="input" value={primera} onChange={(e) => setPrimera(e.target.value)} /></div>
                 </div>
                 <p><button type="button" className="btn" onClick={repartir}>Repartir en cuotas mensuales</button></p>
                 <p className="err" role="alert">{errReparto}</p>
@@ -252,7 +253,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
                   <fieldset key={i} className="cta-linea">
                     <legend>Cuota {i + 1}</legend>
                     <div className="field"><label htmlFor={id(`cv${i}`)}>Vence</label>
-                      <input id={id(`cv${i}`)} type="date" className="input" value={c.vencimiento} onChange={(e) => ponerCuotas(cuotas.map((x, j) => (j === i ? { ...x, vencimiento: e.target.value } : x)))} /></div>
+                      <FechaTexto id={id(`cv${i}`)} className="input" value={c.vencimiento} onChange={(e) => ponerCuotas(cuotas.map((x, j) => (j === i ? { ...x, vencimiento: e.target.value } : x)))} /></div>
                     <div className="field"><label htmlFor={id(`ci${i}`)}>Importe</label>
                       <input id={id(`ci${i}`)} className="input num" inputMode="decimal" autoComplete="off" value={c.importe} onChange={(e) => ponerCuotas(cuotas.map((x, j) => (j === i ? { ...x, importe: e.target.value } : x)))} /></div>
                     {cuotas.length > 1 && <button type="button" className="enlace enlace-peligro" aria-label={`Quitar la cuota ${i + 1}`} onClick={() => ponerCuotas(cuotas.filter((_, j) => j !== i))}>Quitar</button>}

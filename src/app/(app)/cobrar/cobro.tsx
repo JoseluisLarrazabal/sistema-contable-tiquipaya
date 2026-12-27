@@ -161,7 +161,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       try {
         flushSync(() => setParaImprimir({ hoja, recibos: r.recibos }));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-        imprimirComo("documento");
+        await imprimirComo("documento");
       } catch {
         setParaImprimir(null);
         setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");

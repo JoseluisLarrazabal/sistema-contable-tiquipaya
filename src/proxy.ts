@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { conPlazo, esSesionInvalida, opcionesSupabase } from "@/lib/supabase/comun";
 
-const PUBLICAS = ["/entrar", "/sin-acceso"];
+const PUBLICAS = ["/entrar", "/sin-acceso", "/pendientes"];
 
 // Refresca la sesión y manda a /entrar a quien no la tenga. La autorización real vive en exigirRol() y en la base.
 export async function proxy(request: NextRequest) {
@@ -37,4 +37,5 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+// Los dos emblemas se ven sin sesión (pantalla de entrada): se nombran uno por uno para no abrir ninguna ruta de datos.
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|emblema-tiquipaya\\.webp$|emblema-rueda\\.webp$).*)"] };

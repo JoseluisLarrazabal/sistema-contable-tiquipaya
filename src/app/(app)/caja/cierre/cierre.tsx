@@ -6,6 +6,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
+import { FechaTexto } from "@/components/fecha-texto";
 import { imprimirComo } from "@/lib/imprimir";
 import { detallesConteos, type Conteo } from "../arqueo/acciones";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";
@@ -240,7 +241,7 @@ function ImprimirArqueos({ arqueos, faltan, dia }: { arqueos: string[]; faltan: 
       if (!r.ok) { setError(r.error); return; }
       flushSync(() => setPara(r.conteos));
       window.addEventListener("afterprint", () => setPara(null), { once: true });
-      imprimirComo("documento");
+      await imprimirComo("documento");
     } catch (x) {
       unstable_rethrow(x);
       setPara(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");
@@ -272,7 +273,7 @@ function MoverPase({ pase, desde, pendiente, enviar }: {
       <form className="frm" onSubmit={(x) => { x.preventDefault(); enviar(`pase:${pase.id}`, () => cambiarFechaPase(pase.id, fecha, motivo), `El pase queda con fecha ${dma(fecha)}.`); }}>
         <p className="hint">Para cuando ese día no se pudo depositar. El pase {pase.recibo} se anula y se registra otro igual con la nueva fecha; mientras tanto el dinero figura en la caja y no se puede hacer otro precierre hasta esa fecha.</p>
         <div className="field"><label htmlFor={`mv-f-${pase.id}`}>Nueva fecha</label>
-          <input id={`mv-f-${pase.id}`} type="date" className="input" required min={desde} value={fecha} onChange={(x) => setFecha(x.target.value)} /></div>
+          <FechaTexto id={`mv-f-${pase.id}`} className="input" required min={desde} value={fecha} onChange={(x) => setFecha(x.target.value)} /></div>
         <div className="field"><label htmlFor={`mv-m-${pase.id}`}>Motivo</label>
           <input id={`mv-m-${pase.id}`} className="input" required minLength={3} maxLength={300} value={motivo} onChange={(x) => setMotivo(x.target.value)} autoComplete="off" /></div>
         <div className="frm-pie"><button type="submit" className="btn btn-primary" disabled={pendiente}>Cambiar la fecha</button></div>

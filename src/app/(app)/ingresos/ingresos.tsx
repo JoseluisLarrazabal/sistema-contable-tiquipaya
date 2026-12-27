@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
+import { Combobox } from "@/components/combobox";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
@@ -345,7 +346,7 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
       try {
         flushSync(() => setParaImprimir(r.recibos));
         window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-        imprimirComo("documento");
+        await imprimirComo("documento");
       } catch {
         setParaImprimir(null);
         setErrImp("No se pudo abrir la impresión. Revisa la impresora y vuelve a intentarlo.");
@@ -399,11 +400,8 @@ export function Ingresos({ usuario, rol, inicial }: { usuario: string; rol: Rol;
             <div className="frm-campos eg-fila4">
               <div className="field">
                 <label htmlFor="in-concepto">Concepto</label>
-                <select id="in-concepto" name="concepto" className="input" value={f.concepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} onChange={(e) => elegirConcepto(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); formRef.current?.requestSubmit(); } }}>
-                  <option value="">Elige el concepto</option>
-                  {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}{c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}</option>)}
-                </select>
+                <Combobox id="in-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, label: `${c.nombre}${c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}` }))}
+                  value={f.concepto} onChange={elegirConcepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} />
               </div>
               {pide && (
                 <div className="field">

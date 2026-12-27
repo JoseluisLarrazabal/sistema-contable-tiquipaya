@@ -8,6 +8,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { dinero } from "@/lib/reportes";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
+import { FechaTexto } from "@/components/fecha-texto";
 import { leerBancos, leerExtracto, type Extracto, type Movimiento } from "./datos";
 import { AnularFila } from "./anular";
 import { PasosBanco } from "../conciliacion-banco/pasos";
@@ -85,8 +86,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
                 {bancos.map((b) => <option key={b.id} value={b.id}>{b.codigo} · {b.nombre}{b.banco ? ` (${b.banco}${b.numero_cuenta ? ` ${b.numero_cuenta}` : ""})` : ""}</option>)}
               </select>
             </div>
-            <div className="field"><label htmlFor="ext-desde">Desde</label><input id="ext-desde" name="desde" type="date" className="input" defaultValue={desde} max={hoy} required /></div>
-            <div className="field"><label htmlFor="ext-hasta">Hasta</label><input id="ext-hasta" name="hasta" type="date" className="input" defaultValue={hasta} max={hoy} required /></div>
+            <div className="field"><label htmlFor="ext-desde">Desde</label><FechaTexto id="ext-desde" name="desde" className="input" defaultValue={desde} max={hoy} required /></div>
+            <div className="field"><label htmlFor="ext-hasta">Hasta</label><FechaTexto id="ext-hasta" name="hasta" className="input" defaultValue={hasta} max={hoy} required /></div>
             <button type="submit" className="btn btn-primary">Ver</button>
             <div className="rep-atajos">
               <Link className="btn" href={`${RUTA}?caja=${elegida}&desde=${inicioMes(hoy)}&hasta=${hoy}`}>Este mes</Link>

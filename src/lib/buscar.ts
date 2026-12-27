@@ -24,7 +24,7 @@ export const placaDe = (f: Fila) => (f.placa_actual ? formatearPlaca(f.placa_act
 // "2025-06-30" -> "30/06/2025", sin pasar por Date (evita desfases de zona horaria)
 export const formatearFecha = (iso: string) => iso.split("-").reverse().join("/");
 
-const clave = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+export const clave = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 // Todas las palabras del filtro están en el texto, sin importar tildes, mayúsculas ni orden.
 export const coincide = (texto: string, filtro: string) => clave(filtro).split(" ").every((p) => clave(texto).includes(p));

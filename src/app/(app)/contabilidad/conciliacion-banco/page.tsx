@@ -5,6 +5,7 @@ import { AvisoPagina } from "@/components/aviso-pagina";
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha } from "@/lib/buscar";
 import { moneda, type Cierre, type Estado, type Relacion } from "@/lib/conciliacion-banco";
 import { fechaReal, hoyIso } from "@/lib/fechas";
@@ -56,7 +57,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               {lista.map((b) => <option key={b.id} value={b.id}>{b.codigo} · {b.nombre}{b.banco ? ` (${b.banco})` : ""}</option>)}
             </select>
           </div>
-          <div className="field"><label htmlFor="bco-corte">Hasta el día</label><input id="bco-corte" name="corte" type="date" className="input" defaultValue={corte ?? e?.corte ?? hoy} max={hoy} required /></div>
+          <div className="field"><label htmlFor="bco-corte">Hasta el día</label><FechaTexto id="bco-corte" name="corte" className="input" defaultValue={corte ?? e?.corte ?? hoy} max={hoy} required /></div>
           <button type="submit" className="btn btn-primary">Ver</button>
         </form>
       )}

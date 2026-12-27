@@ -29,7 +29,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Recibos", icono: "receipt-text", roles: LECTURA, grupo: 1, ruta: "/recibos" },
   { etiqueta: "Ahorros", icono: "piggy-bank", roles: [...LECTURA, "AUX", "SEC"], grupo: 1, ruta: "/ahorros" },
   { etiqueta: "Arqueo de mi caja", icono: "wallet", roles: ["AUX", "SEC"], grupo: 1, ruta: "/caja/arqueo" },
-  { etiqueta: "Cuentas", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/cuentas" },
+  { etiqueta: "CxC y CxP", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/cuentas" },
   { etiqueta: "Materiales", icono: "package", roles: LECTURA, grupo: 1, ruta: "/materiales" },
   { etiqueta: "Socios y vehículos", icono: "users", roles: LECTURA, grupo: 1, ruta: "/socios" },
   { etiqueta: "Kardex", icono: "clipboard-list", roles: LECTURA, grupo: 1, ruta: "/kardex" },

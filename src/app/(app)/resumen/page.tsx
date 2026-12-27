@@ -62,7 +62,7 @@ async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["
     fallidas.push(que);
     return null;
   };
-  const [cajas, cierre, deudas, materiales, plazos, configuracion, estados, dia] = await Promise.all([
+  const [cajas, cierre, deudas, materiales, plazos, configuracion, estados, dia, ahorro] = await Promise.all([
     leer<Caja[]>("caja_diaria", "las cajas"),
     leer<EstadoCierre>("cierre_estado", "el cierre del día"),
     leer<Lista>("lista_obligaciones", "las deudas", { p_filtros: {} }),
@@ -71,6 +71,7 @@ async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["
     leer<Item[]>("estado_configuracion", "la configuración"),
     leer<Estados>("estados_financieros", "los libros"),
     leer<Dia>("resumen_dia", "el día", valida ? { p_fecha: valida } : {}),
+    leer<{ moneda: string; dinero_ahorro: number | string }[]>("ahorro_cobertura", "el ahorro"),
   ]);
   const pendientes = porAtender({
     cierre, deudas: deudas?.filas ?? null, materiales, plazos, configuracion,
@@ -111,6 +112,9 @@ async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["
               {cajas.map((c) => (
                 <Tarjeta key={c.caja_id} ruta={`/caja?caja=${c.caja_id}`} titulo={c.nombre} nota={c.tipo === "banco" ? "Banco" : `Caja de ${c.tipo}`} etiqueta="Saldo" valor={monto(c.saldo_final, c.moneda)} negativo={Number(c.saldo_final) < 0} />
               ))}
+              {ahorro && ahorro.length > 0 && (
+                <Tarjeta ruta="/ahorros/consulta" titulo="Ahorro total" nota="En caja y banco, hoy" etiqueta="Saldo" valor={ahorro.map((a) => monto(a.dinero_ahorro, a.moneda)).join(" · ")} />
+              )}
             </ul>
           </>
         )}

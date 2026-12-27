@@ -43,7 +43,7 @@ Disponibles en `main`:
 - Socios y vehículos (alta, consulta y edición).
 - Cobro de hoja de ruta.
 - Cobro de ahorro.
-- Recibos HR y AH en hoja carta, con reimpresión (COPIA) y anulado.
+- Recibos HR y AH en hoja carta, con reimpresión y anulado. La hoja de ruta reimpresa no lleva COPIA; los recibos sí.
 - Caja diaria: consulta de cajas y movimientos.
 
 No disponibles todavía:
@@ -61,7 +61,7 @@ No disponibles todavía:
 
 ## Incidencias técnicas documentadas
 
-- Cada puesto elige hoja carta o rollo de 80 mm en «Ajustar impresión» (COM-01, 24-dic). La hoja de ruta, los egresos y los arqueos van siempre en hoja.
+- Cada puesto elige hoja carta o rollo de 80 mm en la lista «Papel de los recibos» (COM-01, 24-dic; la lista reemplazó al diálogo el 27-dic). La hoja de ruta, los egresos y los arqueos van siempre en hoja.
 - El recibo no muestra el usuario responsable ni el origen de la operación.
 - La venta de materiales no está implementada.
 - La impresión por lotes no está implementada.

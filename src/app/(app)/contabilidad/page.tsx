@@ -10,6 +10,7 @@ import { ahoraEmision, atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIEN
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
+import { Combobox } from "@/components/combobox";
 import { leerLibro, leerOpciones } from "./datos";
 import { Avisos, HojaDiario, HojaMayor, HojaSubcuentas, HojaSumas } from "./hojas";
 import { PeriodoLibro } from "./periodo";
@@ -28,13 +29,11 @@ export default function Page({ searchParams }: PageProps<"/contabilidad">) {
 // conSub: solo las cuentas que llevan subcuenta.
 function SelectorCuenta({ id, opciones, valor, obligatoria, conSub = false }: { id: string; opciones: Opciones; valor?: string; obligatoria: boolean; conSub?: boolean }) {
   const planes = opciones.planes.map((p) => (conSub ? { ...p, cuentas: p.cuentas.filter((c) => c.auxiliar) } : p)).filter((p) => p.cuentas.length > 0);
-  const lista = (p: Opciones["planes"][number]) => p.cuentas.map((c) => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}{c.activa ? "" : " (inactiva)"}</option>);
-  return (
-    <select id={id} name="cuenta" className="input" defaultValue={valor ?? ""} required={obligatoria}>
-      <option value="">{obligatoria ? "Elige una cuenta" : "Todas las cuentas"}</option>
-      {planes.length === 1 ? lista(planes[0]) : planes.map((p) => <optgroup key={p.codigo} label={`Plan ${p.codigo} · desde ${formatearFecha(p.vigente_desde)}`}>{lista(p)}</optgroup>)}
-    </select>
-  );
+  const lista = planes.flatMap((p) => p.cuentas.map((c) => ({
+    value: c.id,
+    label: `${c.codigo} · ${c.nombre}${c.activa ? "" : " (inactiva)"}${planes.length > 1 ? ` · Plan ${p.codigo}, desde ${formatearFecha(p.vigente_desde)}` : ""}`,
+  })));
+  return <Combobox id={id} name="cuenta" opciones={lista} defaultValue={valor ?? ""} required={obligatoria} vacio={obligatoria ? "Elige una cuenta" : "Todas las cuentas"} />;
 }
 
 const Pagina = ({ a, si, children }: { a: string; si: boolean; children: string }) =>

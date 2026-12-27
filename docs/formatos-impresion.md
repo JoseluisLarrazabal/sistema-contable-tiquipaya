@@ -75,8 +75,8 @@ Mismo estilo que el recibo de ahorro, con varias filas de ítems. Se detalla cua
 ## Reglas comunes
 
 - Monto en letras (NUM-02): mayúsculas, «… 00/100 Bs»; correcto de 0,10 a 999.999,99 con prueba unitaria.
-- Reimpresión (AUX-06): marcada como **COPIA**; no crea cobro ni asiento.
+- Reimpresión (AUX-06): los recibos salen marcados **COPIA**; la hoja de ruta no (27-dic, pedido de la analista). No crea cobro ni asiento.
 - Recibo anulado: se puede reimprimir marcado **ANULADO**.
 - Hora y fecha: las de la operación, en `America/La_Paz`.
 - Impresión desde el navegador con CSS `@page { size: letter; margin: 0 }` y posiciones absolutas en `pt`; una hoja por recibo HR.
-- Pendiente: calibrar contra el formulario de hoja de ruta en blanco y la impresora real de ventanilla (desplazamiento x/y configurable).
+- Pendiente: calibrar contra el formulario de hoja de ruta en blanco y la impresora real de ventanilla. La app ya no tiene ajuste de desplazamiento (27-dic): si no calza, se corrige en las posiciones del código.

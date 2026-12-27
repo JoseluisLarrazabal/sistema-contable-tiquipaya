@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
+import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha } from "@/lib/buscar";
 import { conSigno, GRUPOS, importe, rotulo, rutaCajaDia, rutaDiarioDia, rutaFila, type Dia, type Grupo, type MonedaDia } from "@/lib/dia";
 import { ahoraEmision, textoEmision } from "@/lib/libros";
@@ -85,7 +86,7 @@ export function DiaSindicato({ d, org, usuario, children }: { d: Dia; org: strin
           <Link className="btn" href="/resumen" aria-current={fecha === hoy ? "date" : undefined}>Hoy</Link>
           <form method="get" action="/resumen" className="fecha-form" key={fecha}>
             <label htmlFor="dia">Fecha</label>
-            <input id="dia" name="dia" type="date" className="input" defaultValue={fecha} max={hoy} required />
+            <FechaTexto id="dia" name="dia" className="input" defaultValue={fecha} max={hoy} required />
             <button type="submit" className="btn">Ver</button>
           </form>
           <BotonImprimir />

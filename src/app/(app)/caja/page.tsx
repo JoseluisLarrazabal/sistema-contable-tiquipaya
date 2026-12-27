@@ -9,6 +9,7 @@ import { formatearPlaca, formatearFecha } from "@/lib/buscar";
 import { rutaRecibo } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AnularMovimiento } from "@/components/anular-movimiento";
+import { FechaTexto } from "@/components/fecha-texto";
 
 export const metadata = { title: "Cajas y arqueo" };
 
@@ -73,7 +74,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
         <h1 id="titulo" className="h1-caja">{fecha === hoy ? "Cajas de hoy" : `Cajas del ${formatearFecha(fecha)}`}</h1>
         <form method="get" className="fecha-form">
           <label htmlFor="fecha">Fecha</label>
-          <input id="fecha" name="fecha" type="date" className="input" defaultValue={fecha} max={hoy} required />
+          <FechaTexto id="fecha" name="fecha" className="input" defaultValue={fecha} max={hoy} required />
           {elegida && <input type="hidden" name="caja" value={elegida.caja_id} />}
           <button type="submit" className="btn">Ver</button>
         </form>

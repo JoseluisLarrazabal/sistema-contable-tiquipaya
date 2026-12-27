@@ -106,7 +106,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
       if (!c) return;
       flushSync(() => setParaImprimir(c));
       window.addEventListener("afterprint", () => setParaImprimir(null), { once: true });
-      imprimirComo("documento");
+      await imprimirComo("documento");
     } catch (e) {
       unstable_rethrow(e);
       setParaImprimir(null); setError("No se pudo preparar la impresión. Vuelve a intentarlo.");
