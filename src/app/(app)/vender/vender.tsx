@@ -76,9 +76,10 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const repo = datos?.reposicion;
   const fijo = repo && "precio" in repo && repo.precio !== null ? repo.precio : null;
   const importeTxt = fijo !== null ? (fijo / 100).toFixed(2).replace(".", ",") : importe;
-  const reposiciones = leerReposiciones(f.reposiciones);
+  // Con precio fijo vale el de ahora: si cambió con reposiciones ya agregadas, se ven y se cobran al nuevo.
+  const reposiciones = leerReposiciones(f.reposiciones).map((r) => (editable && fijo !== null ? { ...r, importe: importeTxt } : r));
   const agregadas = reposiciones.map((r) => ({ detalle: r.detalle, centavos: parsearMonto(r.importe) ?? 0 }));
-  const sinAgregar = !!detalle.trim() || (fijo === null && !!importe.trim());
+  const sinAgregar = !!repo && "precio" in repo && (!!detalle.trim() || (fijo === null && !!importe.trim()));
   const total = lineas.reduce((s, l) => s + l.n * l.precio, 0) + agregadas.reduce((s, r) => s + r.centavos, 0);
   const falta = lineas.find((l) => l.n > l.cantidad);
 
@@ -94,7 +95,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
       enfocarRepo("detalle");
       return;
     }
-    void envio.enviar(fase === "edicion" ? { lineas: JSON.stringify(vigentes), total: String(total), caja } : undefined);
+    void envio.enviar(fase === "edicion" ? { lineas: JSON.stringify(vigentes), reposiciones: JSON.stringify(reposiciones), total: String(total), caja } : undefined);
   }
 
   function enfocarRepo(campo: "detalle" | "importe") {

@@ -33,7 +33,7 @@ order by length(m.codigo), m.codigo;
 select public.configurar_serie(s, s, 0) from unnest(array['MV', 'EG']) s;
 select public.guardar_caja('ING', 'Caja general', 'ingresos', 'BOB', '11');
 select public.guardar_centro_costo('F1', 'Fondo uno', '2027-01-01');
-select public.guardar_concepto('10016', 'Reposición de material', 'ingreso_libre', 'MV', 'F1', false, true, true, '{ADM,CON}');
+select public.guardar_concepto('10016', 'Reposición de material', 'ingreso_libre', 'MV', 'F1', false, true, true, '{CON}');
 select public.guardar_regla('10016', 'entrada', null, '2027-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"43","importe":"total"}]');
 select pg_temp.como('CON');
@@ -65,6 +65,9 @@ set local role authenticated;
 select pg_temp.como('AUX');
 select throws_ok($$select pg_temp.vende('x', '[]', '[{"detalle":"Tapa","importe":5}]', 5)$$, '42501', 'tu rol no está habilitado para cobrar Reposición de material',
   'AUX no cobra la reposición: el concepto no la habilita');
+select pg_temp.como('ADM');
+select throws_ok($$select pg_temp.vende('x', '[]', '[{"detalle":"Tapa","importe":5}]', 5)$$, '42501', 'tu rol no está habilitado para cobrar Reposición de material',
+  'ADM tampoco, como está en producción: solo Contabilidad');
 
 -- ============================================================ artículos y reposiciones en un recibo
 select pg_temp.como('CON');
