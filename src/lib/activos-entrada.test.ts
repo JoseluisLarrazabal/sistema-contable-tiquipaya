@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asientoAnio, depInicial, estado, asientoNumero, categoria, costo, depreciaYVida, fechaCompra, Invalida, marcado, vidaUtil } from "./activos-entrada.ts";
+import { asientoAnio, datosCalculo, depInicial, estado, asientoNumero, categoria, costo, depreciaYVida, fechaCompra, Invalida, marcado, vidaUtil } from "./activos-entrada.ts";
 
 function fd(o: Record<string, string>): FormData {
   const f = new FormData();
@@ -60,10 +60,10 @@ test("marcado: solo la casilla «si» cuenta", () => {
   assert.equal(marcado(fd({}), "x"), false);
 });
 
-test("depreciaYVida: van juntas, o no se deprecia y va sin vida útil", () => {
+test("depreciaYVida: la vida útil puede faltar; lo que no se deprecia va sin ella", () => {
   assert.deepEqual(depreciaYVida(fd({ deprecia: "si", vida_util_anios: "10" })), { deprecia: true, vida: 10 });
   assert.deepEqual(depreciaYVida(fd({})), { deprecia: false, vida: null });
-  assert.throws(() => depreciaYVida(fd({ deprecia: "si" })), /necesita la vida útil/);
+  assert.deepEqual(depreciaYVida(fd({ deprecia: "si" })), { deprecia: true, vida: null });
   assert.throws(() => depreciaYVida(fd({ vida_util_anios: "10" })), /va sin vida útil/);
 });
 
@@ -77,4 +77,15 @@ test("estado: la baja no se da desde el formulario", () => {
   assert.equal(estado(fd({}), "e"), null);
   assert.equal(estado(fd({ e: "en_reparacion" }), "e"), "en_reparacion");
   assert.throws(() => estado(fd({ e: "baja" }), "e"), Invalida);
+});
+
+test("datosCalculo: vacío es lo de antes; la disponibilidad puede ser futura y no va antes de la compra, ni el residual pasa del costo", () => {
+  const leer = (o: Record<string, string>) => datosCalculo(fd(o), "2027-01-10", 4800);
+  assert.deepEqual(leer({}), { en_uso_desde: null, valor_residual: 0, vida_util_anios: null, motivo: null });
+  assert.deepEqual(leer({ en_uso_desde: "2027-03-01", valor_residual: "800,50", vida_util_anios: "5", motivo: "Peritaje" }),
+    { en_uso_desde: "2027-03-01", valor_residual: 800.5, vida_util_anios: 5, motivo: "Peritaje" });
+  assert.throws(() => leer({ en_uso_desde: "2027-01-09" }), /anterior a la fecha de compra/);
+  assert.equal(leer({ en_uso_desde: "2999-07-01" }).en_uso_desde, "2999-07-01");
+  assert.throws(() => leer({ valor_residual: "4800,01" }), /entre 0 y el costo/);
+  assert.throws(() => leer({ vida_util_anios: "0" }), /entre 1 y 100/);
 });

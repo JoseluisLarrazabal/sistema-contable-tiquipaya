@@ -5,7 +5,7 @@
 | Fecha | 26-dic-2026 |
 | Origen | [`fuentes/reglas-activos-ceo-2026-12-26.md`](fuentes/reglas-activos-ceo-2026-12-26.md), v1.0, «propuesta para validación de la contadora» |
 | Contra | [`plan-activos.md`](plan-activos.md) (ACT-01 a ACT-03) y el plan `V1-1` en producción |
-| Estado | **Propuesto.** Falta el visto bueno del CTO para construir y para la migración en producción |
+| Estado | **Aprobado por el CTO para construir (26-dic-2026).** Aplicar en producción las etapas 1 y 2: autorizado el 26-dic («autorizado»). Etapas 1 y 2 construidas (migraciones `20270207300000` y `20270207400000`, pruebas 204 y 205) |
 
 En producción no hay categorías, ni activos, ni asientos: todo se puede corregir sin tocar historia.
 
@@ -23,26 +23,28 @@ En producción no hay categorías, ni activos, ni asientos: todo se puede correg
 
 | # | Regla del CEO | Hoy | Qué se hace |
 |---|---|---|---|
-| 1 | Acumulada propia para obras complementarias del Edificio Múltiple (`1240111`) | No existe; `1240104` sirve a las dos | Agregarla y dejar `1240104` para el Lavadero |
-| 2 | Gasto propio de vehículos (`6210108`) y de otros activos (`6210109`) | Van juntos en `6210106` | Agregarlas y renombrar `6210106` |
-| 3 | Trío de cuentas completo | `1230203`, `1230804` a `1230806` y sus acumuladas están apagadas, igual que `4310102` y `6410106` (venta y baja) | Encender cada trío junto, cuando la contadora lo use |
-| 4 | Una acumulada por cada cuenta de activo | Es una recomendación en pantalla; la base deja repetirla | Exigirlo en la base |
-| 5 | Terrenos y obras en curso no se deprecian | Solo se bloquea la categoría con código `TERRENO` | Bloquear por cuenta: `12301…` y `1230303` |
-| 6 | Se deprecia desde que está disponible para el uso | Se cuenta desde la fecha de compra | Fecha de disponibilidad en la ficha |
-| 7 | Valor residual | No se admite | Campo en la ficha; el tope pasa a ser costo menos residual |
-| 8 | Vida útil, tasa y método en la ficha de cada bien | La vida es de la categoría, igual para todos | La ficha propone la de la categoría y se puede cambiar; la tasa se muestra calculada; método, línea recta |
+| 1 | Acumulada propia para obras complementarias del Edificio Múltiple (`1240111`) | No existe; `1240104` sirve a las dos | Agregarla y dejar `1240104` para el Lavadero. **Hecho (etapa 1)** |
+| 2 | Gasto propio de vehículos (`6210108`) y de otros activos (`6210109`) | Van juntos en `6210106` | Agregarlas y renombrar `6210106`. **Hecho (etapa 1)** |
+| 3 | Trío de cuentas completo | `1230203`, `1230804` a `1230806` y sus acumuladas están apagadas, igual que `4310102` y `6410106` (venta y baja) | Encender las de la tabla del CEO, `1230303` y las dos de venta y baja; están sin movimiento. **Hecho (etapa 1)** |
+| 4 | Una acumulada por cada cuenta de activo | Es una recomendación en pantalla; la base deja repetirla | Exigirlo en la base. **Hecho (etapa 1)** |
+| 5 | Terrenos y obras en curso no se deprecian | Solo se bloquea la categoría con código `TERRENO` | Bloquear por cuenta: `12301…` y `1230303`. **Hecho (etapa 1)** |
+| 6 | Se deprecia desde que está disponible para el uso | Se cuenta desde la fecha de compra | Fecha de disponibilidad en la ficha. **Hecho (etapa 2)** |
+| 7 | Valor residual | No se admite | Campo en la ficha; el tope pasa a ser costo menos residual. **Hecho (etapa 2)** |
+| 8 | Vida útil, tasa y método en la ficha de cada bien | La vida es de la categoría, igual para todos | La ficha propone la de la categoría y se puede cambiar; la tasa se muestra calculada; método, línea recta. **Hecho (etapa 2)** |
 | 9 | Mejoras y reclasificaciones | Con depreciación registrada, costo y categoría quedan fijos | Dos acciones con asiento e historial: sumar una mejora y pasar de obra en curso a edificación |
 | 10 | Deterioro dentro del valor neto | Solo por asiento manual; la ficha no lo ve | Registrarlo por bien, con `6410105` y `1240201` |
-| 11 | No calcular hasta verificar las tres cuentas | Se avisa al registrar | Estado «Falta completar» en la categoría |
+| 11 | No calcular hasta verificar las tres cuentas | Se avisa al registrar | Estado «Falta completar» en la categoría. **Hecho (etapa 1)** |
 | 12 | Crear una cuenta de activo con su acumulada y su gasto | Tres altas sueltas | Asistente, dentro de la parte 3 de [`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md) |
 
-## Lo que el documento no dice
+## Se empieza en limpio
 
-1. **El saldo es viejo.** Bs 3.274,48 es al 15/01/2026 y el sistema parte a fines de diciembre: falta la depreciación de 2026. Además el sistema trabaja por meses completos y esa fecha cae a mitad de mes.
-2. **Es muy poco** frente a los cerca de Bs 13,9 millones en terrenos y edificios. O los edificios nunca se depreciaron, o es de otros bienes. Si no se depreciaron, la contadora decide cómo se corrige; no es gasto de 2027.
-3. **Quién paga el gasto.** Cada gasto lleva fondo y el documento no lo nombra. Hace falta uno por categoría.
-4. **Intangibles:** conserva `6210107` pero no da su trío. En el plan ya están `1250101` con `1250201` y `1250102` con `1250202`. Sirve el mismo cálculo.
-5. **Mejora o reparación:** hace falta un criterio para decidir cuándo una obra suma al costo y cuándo es gasto.
+El CTO lo reafirmó el 26-dic: no se carga nada de 2026; el sistema empieza limpio con 2027. Quedan fuera los Bs 3.274,48 del documento, la depreciación de 2026 y la lista de bienes anteriores. El registro de activos arranca vacío y se llena con lo que se compre. Mientras los terrenos y edificios no estén cargados, el Balance no los muestra. Si algún día se cargan, la ficha ya admite lo depreciado antes del sistema.
+
+## Lo que falta definir
+
+1. **Quién paga el gasto.** Cada gasto lleva fondo y el documento no lo nombra. Hace falta uno por categoría.
+2. **Intangibles:** el documento conserva `6210107` pero no da su trío. En el plan ya están `1250101` con `1250201` y `1250102` con `1250202`. Sirve el mismo cálculo.
+3. **Mejora o reparación:** hace falta un criterio para decidir cuándo una obra suma al costo y cuándo es gasto.
 
 ## Orden
 
@@ -55,8 +57,14 @@ La 1 conviene antes de cargar el primer activo. Las demás no bloquean el 28: la
 
 ## Lo define la contadora
 
-Vida útil y residual de cada categoría, fondo de cada una, si se registra cada mes o una vez al año, a qué bienes corresponden los Bs 3.274,48 y la lista de bienes con fecha, costo y lo depreciado al 31/12/2026.
+Vida útil, valor residual y fondo de cada categoría, y si se registra cada mes o una vez al año. Hace falta recién con el primer activo comprado.
 
 ## Cómo se comprueba
 
 Los 9 criterios del documento, uno por prueba, más: un activo con residual no baja de él; una obra en curso empieza a depreciarse el mes en que se reclasifica; una mejora cambia la cuota solo hacia adelante; el valor neto con deterioro cuadra con el Mayor.
+
+## Límites conocidos (26-dic)
+
+- Un terreno enlazado a su asiento de compra no cambia de categoría; si antes se le quita el asiento y se guarda, sí. Lo cierra la reclasificación (etapa 3).
+- Si la vida útil baja a menos de lo ya transcurrido, todo el saldo se carga en el registro siguiente. El importe se ve antes de registrar.
+- La falta de depreciación frena «Enviar a revisión»; el cierre no la vuelve a mirar.

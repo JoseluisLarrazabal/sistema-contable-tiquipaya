@@ -2,7 +2,7 @@ import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
-import { porCategoria, totales } from "@/lib/activos";
+import { BAJAS, coincide, porCategoria, totales, totalGeneral } from "@/lib/activos";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { fechaReal, hoyIso } from "@/lib/fechas";
@@ -23,8 +23,8 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   const hoy = hoyIso(), q = await searchParams;
   const fecha = typeof q.fecha === "string" && fechaReal(q.fecha) && q.fecha <= hoy ? q.fecha : hoy;
   const r = await leerReporte(fecha);
-  const d = "datos" in r ? r.datos : null, t = d && totales(d.activos);
-  const distintas = d?.cuadre.filter((c) => aCentavos(c.registro) !== aCentavos(c.libros)).length ?? 0;
+  const d = "datos" in r ? r.datos : null, t = d && totalGeneral(d);
+  const distintas = d?.cuadre.filter((c) => !coincide(c)).length ?? 0;
   return (
     <section className="view soc" aria-labelledby="titulo">
       <div className="rep-ui">
@@ -48,43 +48,44 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               <p className="rep-periodo">Al {formatearFecha(fecha)} · En bolivianos</p>
             </div>
           </header>
-          {d.activos.length === 0 ? <p className="rep-vacio">No había activos registrados a esa fecha.</p> : (
+          {d.activos.length === 0 && !d.periodo_bajas ? <p className="rep-vacio">No había activos registrados a esa fecha.</p> : (
             <table className="rep-tbl">
               <thead>
                 <tr>
                   <th scope="col">Código</th><th scope="col">Activo</th><th scope="col">Compra</th><th scope="col">Vida útil</th><th scope="col">Ubicación y responsable</th>
-                  <th scope="col" className="num">Costo</th><th scope="col" className="num">Dep. acumulada</th><th scope="col" className="num">Valor neto</th>
+                  <th scope="col" className="num">Costo</th><th scope="col" className="num">Dep. del año</th><th scope="col" className="num">Dep. acumulada</th><th scope="col" className="num">Valor neto</th>
                 </tr>
               </thead>
               <tbody>
                 {porCategoria(d).map((g) => (
                   <Fragment key={g.nombre}>
-                    <tr className="rep-grupo"><th scope="rowgroup" colSpan={8}>{g.nombre}</th></tr>
+                    <tr className="rep-grupo"><th scope="rowgroup" colSpan={9}>{g.nombre}</th></tr>
                     {g.filas.map((a) => (
                       <tr key={a.codigo}>
-                        <td>{a.codigo}</td><td>{a.nombre}</td><td>{formatearFecha(a.fecha_compra)}</td><td>{a.vida === null ? "No se deprecia" : `${a.vida} años`}</td>
+                        <td>{a.codigo}</td><td>{a.nombre}</td><td>{formatearFecha(a.fecha_compra)}</td><td>{a.vida === null ? (a.deprecia ? "Falta" : "No se deprecia") : `${a.vida} años`}{a.residual > 0 && <><br />Residual {dinero(a.residual)}</>}</td>
                         <td>{[a.ubicacion, a.responsable].filter(Boolean).join(" · ") || "—"}</td>
-                        <td className="num">{dinero(a.costo)}</td><td className="num">{dinero(a.acumulada)}</td><td className="num">{formatearMonto(aCentavos(a.costo) - aCentavos(a.acumulada))}</td>
+                        <td className="num">{dinero(a.costo)}</td><td className="num">{dinero(a.periodo)}</td><td className="num">{dinero(a.acumulada)}</td><td className="num">{formatearMonto(aCentavos(a.costo) - aCentavos(a.acumulada))}</td>
                       </tr>
                     ))}
                     <Total clase="rep-sub" texto={`Total ${g.nombre}`} t={totales(g.filas)} />
                   </Fragment>
                 ))}
+                {d.periodo_bajas !== 0 && <tr><th scope="row" colSpan={6}>{BAJAS}</th><td className="num">{dinero(d.periodo_bajas)}</td><td colSpan={2} /></tr>}
                 <Total clase="rep-total" texto="Total general" t={t} />
               </tbody>
             </table>
           )}
           <h3 className="sec">Comparación con los libros</h3>
-          {d.cuadre.length === 0 ? <p className="rep-vacio">Las categorías todavía no tienen cuentas. Se eligen en Configuración, Activos fijos.</p> : (
+          {d.cuadre.length === 0 ? <p className="rep-vacio">No hay nada que comparar a esa fecha: ni el registro ni los libros tienen saldo en las cuentas de las categorías.</p> : (
             <>
-              <p>{distintas === 0 ? "El registro y los libros coinciden." : `${distintas === 1 ? "Una cuenta no coincide" : `${distintas} cuentas no coinciden`}: hay una compra, una venta o un saldo inicial que está en un lado y falta en el otro.`}</p>
+              <p>{distintas === 0 ? "El registro y los libros coinciden." : `${distintas === 1 ? "Una cuenta no coincide" : `${distintas} cuentas no coinciden`}: hay una compra, una venta o un saldo inicial que está en un lado y falta en el otro, o una categoría sin cuenta elegida.`}</p>
               <table className="rep-tbl">
                 <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col" className="num">Este registro</th><th scope="col" className="num">Libros</th><th scope="col" className="num">Diferencia</th></tr></thead>
                 <tbody>
                   {d.cuadre.map((c) => (
-                    <tr key={c.cuenta}>
-                      <td><Link href={rutaMayorCodigo(c.cuenta)}>{c.cuenta}</Link></td><td>{c.nombre}</td><td className="num">{dinero(c.registro)}</td><td className="num">{dinero(c.libros)}</td>
-                      <td className="num">{formatearMonto(aCentavos(c.registro) - aCentavos(c.libros))}</td>
+                    <tr key={c.cuenta ?? "sin"}>
+                      <td>{c.cuenta ? <Link href={rutaMayorCodigo(c.cuenta)}>{c.cuenta}</Link> : <Link href="/configuracion/activos">Sin cuenta elegida</Link>}</td><td>{c.nombre}</td><td className="num">{dinero(c.registro)}</td>
+                      <td className="num">{c.libros === null ? "—" : dinero(c.libros)}</td><td className="num">{c.libros === null ? "—" : formatearMonto(aCentavos(c.registro) - aCentavos(c.libros))}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -98,5 +99,5 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
 }
 
 function Total({ clase, texto, t }: { clase: string; texto: string; t: ReturnType<typeof totales> }) {
-  return <tr className={clase}><th scope="row" colSpan={5}>{texto}</th><td className="num">{formatearMonto(t.costo)}</td><td className="num">{formatearMonto(t.acumulada)}</td><td className="num">{formatearMonto(t.neto)}</td></tr>;
+  return <tr className={clase}><th scope="row" colSpan={5}>{texto}</th><td className="num">{formatearMonto(t.costo)}</td><td className="num">{formatearMonto(t.periodo)}</td><td className="num">{formatearMonto(t.acumulada)}</td><td className="num">{formatearMonto(t.neto)}</td></tr>;
 }

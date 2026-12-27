@@ -48,6 +48,10 @@ Las dos quedan inactivas, como sus pasivos.
 - **Moneda**: las 16 cuentas M/E van en dólares; el resto, en bolivianos.
 - **Grupos inactivos**: un grupo sin cuentas activas también queda inactivo. El sistema lo exige para activar el plan.
 
+### 5. Activos fijos, según las reglas del CEO (26-dic)
+
+Nuevas: `1240111` (depreciación acumulada de obras complementarias del Edificio Múltiple), `6210108` (vehículos propios) y `6210109` (otros activos fijos). `1240101` a `1240110` y `6210101` a `6210107` toman los nombres del documento; los códigos no cambian. Se encienden las cuentas de su tabla de correspondencia, `1230303`, `4310102` y `6410106`. Intangibles y deterioro siguen apagados. Detalle en [`../plan-activos-reglas-ceo.md`](../plan-activos-reglas-ceo.md).
+
 ## Qué cambia frente a nuestro borrador
 
 | Tema | Borrador | V1.1 |

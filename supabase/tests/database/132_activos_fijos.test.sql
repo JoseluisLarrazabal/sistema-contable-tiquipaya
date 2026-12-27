@@ -65,8 +65,8 @@ select lives_ok($$select public.guardar_activo_categoria('{"codigo":"TERRENO","n
   'se crea la categoría Terreno, sin depreciación');
 select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"TERRENO","nombre":"Terreno","deprecia":true,"vida_util_anios":50}'::jsonb)$$),
   '^P0001: un terreno no se deprecia', 'un terreno no se deprecia');
-select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"MAQ","nombre":"Maquinaria","deprecia":true}'::jsonb)$$),
-  '^P0001: una categoría que se deprecia necesita la vida útil', 'una categoría que se deprecia exige la vida útil en años');
+select lives_ok($$select public.guardar_activo_categoria('{"codigo":"MAQ","nombre":"Maquinaria","deprecia":true}'::jsonb)$$,
+  'una categoría que se deprecia puede quedar sin vida útil: falta completar');
 select matches(pg_temp.err($$select public.guardar_activo_categoria('{"codigo":"MUE","nombre":"Muebles","deprecia":false,"vida_util_anios":10}'::jsonb)$$),
   '^P0001: una categoría que no se deprecia va sin vida útil', 'y una que no se deprecia va sin vida útil');
 select lives_ok($$select public.guardar_activo_categoria('{"codigo":"MAQ","nombre":"Maquinaria","deprecia":true,"vida_util_anios":10}'::jsonb)$$,

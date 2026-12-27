@@ -16,7 +16,7 @@ Contabilidad, «Cierre de gestión»: una pantalla con seis pasos. Migración `2
 | 1. Balance preliminar | Contabilidad | Enlaces a Sumas y Saldos, Conciliación y Cierre de mes. Desde el último día del año, «Empezar los ajustes» |
 | 2. Asientos de ajuste | Contabilidad | Los asientos manuales con fecha del cierre; a cada uno se le dice de qué tipo es |
 | 3. Balance ajustado | Contabilidad | Preliminar, ajustes y ajustado, por cuenta |
-| 4. Revisión y aprobación | Contabilidad envía y responde; Administración observa y aprueba | Al enviar tienen que estar cerrados los doce meses y desde ahí no se tocan los meses ni las notas. Aprobar guarda la copia fija |
+| 4. Revisión y aprobación | Contabilidad envía y responde; Administración observa y aprueba | Al enviar tienen que estar cerrados los doce meses y no quedar depreciación pendiente ni activos sin vida útil; desde ahí no se tocan los meses ni las notas. Aprobar guarda la copia fija |
 | 5. Cierre y apertura | Contabilidad cierra; Administración reabre | Un asiento al 31-dic deja en cero ingresos y gastos, por cuenta, fondo y persona. Otro, en el año nuevo, pasa el resultado a los acumulados |
 | 6. Emisión | Administración | Emite la copia aprobada, con número, firmante y matrícula. Se imprime o se baja en Excel |
 

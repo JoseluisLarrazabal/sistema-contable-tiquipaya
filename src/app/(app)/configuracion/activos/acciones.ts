@@ -24,7 +24,8 @@ export const guardarActivoCategoria = accion(async (f, rpc) => {
     return { ok: "", confirmar: `«${cod}» ya existe: es ${previa.nombre}, con ${previa.en_uso} ${previa.en_uso === 1 ? "activo" : "activos"}. Vas a corregir esa, no a crear otra. ¿Es correcta?` };
   }
   await rpc("guardar_activo_categoria", { p_datos: { codigo: cod, nombre, deprecia, vida_util_anios: vida,
-    cuenta_activo: opcional("cuenta_activo"), cuenta_gasto: opcional("cuenta_gasto"), cuenta_acumulada: opcional("cuenta_acumulada"), fondo: String(f.get("fondo") ?? "") || null } });
+    cuenta_activo: opcional("cuenta_activo"), cuenta_gasto: opcional("cuenta_gasto"), cuenta_acumulada: opcional("cuenta_acumulada"), fondo: String(f.get("fondo") ?? "") || null,
+    motivo: texto(f, "motivo", "Motivo del cambio", 200, false) } });
   return { ok: "Categoría guardada." };
 });
 

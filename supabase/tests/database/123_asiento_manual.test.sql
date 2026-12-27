@@ -113,7 +113,7 @@ from app.plan_cuentas p cross join (values
   ('1130106', 'Otros materiales para venta', 'deudora', 'activo', true, false, 'BOB', true),
   ('1130201', 'Insumos y abarrotes para Canastón', 'deudora', 'activo', true, false, 'BOB', true),
   ('1230802', 'Equipos de computación', 'deudora', 'activo', true, false, 'BOB', true),
-  ('1240106', 'Dep. acumulada equipos de computación', 'acreedora', 'activo', true, false, 'BOB', true),
+  ('1240106', 'Depreciación acumulada de equipos de computación', 'acreedora', 'activo', true, false, 'BOB', true),
   ('2110101', 'Proveedores M/N', 'acreedora', 'pasivo', true, true, 'BOB', true),
   ('2110103', 'Proveedores Canastón M/N', 'acreedora', 'pasivo', true, true, 'BOB', true),
   ('2120105', 'Préstamos por pagar M/E corto plazo', 'acreedora', 'pasivo', true, true, 'USD', true),
