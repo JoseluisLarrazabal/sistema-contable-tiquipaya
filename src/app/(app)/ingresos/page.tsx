@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { exigirRol } from "@/lib/sesion";
 import { LECTURA } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
@@ -24,7 +25,7 @@ async function Pantalla() {
   // un error se perdería el formulario y la clave de un cobro que quizá ya se registró. La pantalla relee sola y avisa si no puede.
   return (
     <section className="view" aria-labelledby="titulo">
-      <h1 id="titulo" className="h1-eg">Otros ingresos</h1>
+      <div className="sec-head"><h1 id="titulo" className="h1-eg">Otros ingresos</h1>{LECTURA.includes(ctx.rol) && <Link href="/ingresos/reporte" className="btn">Reporte por periodo</Link>}</div>
       <Ingresos usuario={ctx.userId} rol={ctx.rol} inicial={lectura.ok ? lectura : null} />
     </section>
   );

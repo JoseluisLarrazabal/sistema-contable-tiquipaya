@@ -42,6 +42,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
     <section className="view soc" aria-labelledby="titulo">
       <div className="sec-head inv-cab">
         <h1 id="titulo" className="h1-soc">Materiales</h1>
+        <Link href="/materiales/ventas" className="enlace">Ventas por periodo</Link>
         {actua && (
           <div className="soc-alta">
             {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
