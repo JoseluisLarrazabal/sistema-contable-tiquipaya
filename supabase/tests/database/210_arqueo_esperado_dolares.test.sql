@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(33);
 
 -- ARQ-08 (esperado a la vista) y dólares contados en una caja de ingresos en bolivianos, a título informativo.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -112,9 +112,15 @@ select is((public.arqueo_detalle((pg_temp.j('c2') ->> 'conteo_id')::uuid) ->> 't
 insert into app.precierre (org_id, fecha, clave) values ('aaaaaaaa-0000-0000-0000-000000000001', '2027-06-15', 'pre');
 select is(array[public.arqueo_datos(pg_temp.caja('ING')) ->> 'esperado', public.arqueo_datos(pg_temp.caja('ING')) ->> 'tasa_usd'], array['0', null],
   'precierre de ayer: el saldo y la tasa (falta) de ese día');
-select public.guardar_tipo_cambio('2027-06-15', 6.86, 'BCB', 'prueba');
-insert into e select 'c5', public.registrar_conteo('c5', pg_temp.caja('ING'), '{}', 'precierre', '{"10": 1}');
-select is((pg_temp.j('c5') ->> 'tasa_usd')::numeric, 6.86, 'guarda la tasa del día en precierre');
+select public.guardar_tipo_cambio('2027-06-15', 6.965, 'BCB', 'prueba');
+insert into e select 'c5', public.registrar_conteo('c5', pg_temp.caja('ING'), '{}', 'precierre', '{"1": 1}');
+select is((pg_temp.j('c5') ->> 'tasa_usd')::numeric, 6.965, 'guarda la tasa del día en precierre');
+select is((pg_temp.j('c5') ->> 'equivalente_usd')::numeric, 6.97, 'el equivalente se redondea a centavos: 1 USD a 6,965');
+
+reset role;
+select is((select huella from app.arqueo_conteo where id = (pg_temp.j('c3') ->> 'conteo_id')::uuid),
+  (select md5(caja_id::text || detalle::text) from app.arqueo_conteo where id = (pg_temp.j('c3') ->> 'conteo_id')::uuid),
+  'sin dólares la huella es la de antes');
 
 select * from finish();
 rollback;

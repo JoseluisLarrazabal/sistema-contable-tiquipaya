@@ -1,7 +1,7 @@
 begin;
-select plan(7);
+select plan(12);
 
--- Caja: el nombre de la persona (usuario_rol.nombre) en los movimientos y en usuarios_de_caja; el correo solo si no lo tiene.
+-- Caja: el nombre de la persona (usuario_rol.nombre) en los movimientos, en usuarios_de_caja y en el arqueo; el correo solo si no lo tiene.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local', '{}'),
   ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local', '{"nombre": "Nombre falsificado"}'),
@@ -58,6 +58,26 @@ select throws_ok(format('select * from public.movimientos_caja(%L)', (select id 
 reset role;
 select ok(not has_function_privilege('anon', 'public.usuarios_de_caja()', 'execute'), 'anon no ejecuta usuarios_de_caja');
 select ok(has_function_privilege('authenticated', 'public.usuarios_de_caja()', 'execute'), 'authenticated sí');
+
+-- Arqueo con dos homónimas: se ve el nombre, pero lo movido se sigue sumando por persona.
+update app.usuario_rol set nombre = 'Carla Contadora' where user_id = 'a0000000-0000-0000-0000-00000000000d';
+select pg_temp.como('a');
+select public.anular_recibos(array(select id from app.operacion where idempotency_key = 'k-aux'), 'Error ficticio');
+create temp table c (j jsonb);
+grant all on c to authenticated;
+set local role authenticated;
+select pg_temp.como('c');
+insert into c select public.registrar_conteo('h1', (select id from k), '{}', 'Conteo ficticio');
+select is((select string_agg((u ->> 'usuario') || ' +' || (u ->> 'entradas'), ', ' order by u ->> 'usuario', u ->> 'entradas') from c, jsonb_array_elements(c.j -> 'usuarios') u),
+  'Ada Admin +0.00, Carla Contadora +10.00, Carla Contadora +10.00', 'dos homónimas son dos filas');
+select is((select array[j ->> 'usuario', j -> 'anulaciones' -> 0 ->> 'usuario'] from c), array['Carla Contadora', 'Ada Admin'],
+  'quién contó y quién anuló, por su nombre');
+select is((select string_agg(usuario, ',') from public.arqueos_anteriores((select id from k))), 'Carla Contadora', 'historial con nombre');
+select public.preparar_ajuste('aj-h', (select (j ->> 'conteo_id')::uuid from c), 'Billete faltante', 'Acta ficticia');
+select is((select public.arqueo_detalle((j ->> 'conteo_id')::uuid) -> 'ajuste' ->> 'preparado_por' from c), 'Carla Contadora', 'quién preparó el ajuste');
+select public.cerrar_arqueo((select (j ->> 'conteo_id')::uuid from c), 'Falta ficticia');
+select is((select public.arqueo_detalle((j ->> 'conteo_id')::uuid) -> 'cierre' ->> 'cerrado_por' from c), 'Carla Contadora', 'quién cerró');
+reset role;
 
 select * from finish();
 rollback;

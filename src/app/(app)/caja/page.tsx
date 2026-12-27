@@ -10,7 +10,7 @@ import { rutaRecibo } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AnularMovimiento } from "@/components/anular-movimiento";
 import { FechaTexto } from "@/components/fecha-texto";
-import { asignaciones, usuariosDeCaja } from "../configuracion/datos";
+import { asignaciones, cajas as catalogoCajas, usuariosDeCaja } from "../configuracion/datos";
 
 export const metadata = { title: "Cajas y arqueo" };
 
@@ -64,9 +64,12 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
   for (const c of efectivo) grupos.set(`${c.tipo}|${c.moneda}`, [...(grupos.get(`${c.tipo}|${c.moneda}`) ?? []), c]);
   const suma = (g: Caja[], campo: "saldo_inicial" | "entradas" | "salidas" | "anulaciones_previas" | "saldo_final") => g.reduce((s, c) => s + aCentavos(Number(c[campo])), 0) / 100;
   const totales = [...grupos].filter(([, g]) => g.length > 1).map(([k, g]) => ({ k, g, saldo: suma(g, "saldo_final") }));
-  const totalesBanco = (["BOB", "USD"] as const).map((m) => ({ m, g: bancos.filter((c) => c.moneda === m) })).filter(({ g }) => g.length > 1);
   // Responsable de cada caja: a quién está asignada. Si no se puede leer, las cajas se muestran igual, sin nombre.
   const [usuarios, asignadas] = await Promise.all([usuariosDeCaja(), asignaciones()]).catch((e) => { console.error("responsables de caja:", e); return [[], []]; });
+  // El banco de ahorros guarda dinero de los socios: no se suma con el del sindicato. Sin saber el uso de cada cuenta, no hay subtotal.
+  const usos = new Map((await catalogoCajas().catch((e) => { console.error("uso de las cuentas de banco:", e); return []; })).map((c) => [c.id, c.uso]));
+  const totalesBanco = (["general", "ahorro"] as const).flatMap((uso) => (["BOB", "USD"] as const).map((m) => ({ uso, m, g: bancos.filter((c) => c.moneda === m && usos.get(c.caja_id) === uso) })))
+    .filter(({ g }) => g.length > 1);
   const nombres = new Map(usuarios.map((u) => [u.id, u.nombre ?? u.email]));
   const responsables = (codigo: string) => asignadas.filter((a) => a.codigo === codigo).flatMap((a) => nombres.get(a.user_id) ?? []).join(", ");
   const elegida = cajas.find((c) => c.caja_id === uno(sp.caja)) ?? efectivo[0] ?? cajas[0];
@@ -147,10 +150,10 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                   </li>
                 ))}
               </ul>
-              {totalesBanco.map(({ m, g }) => {
-                const nombre = `Bancos en ${m === "USD" ? "dólares" : "bolivianos"}, ${g.length} cuentas`;
+              {totalesBanco.map(({ uso, m, g }) => {
+                const nombre = `${uso === "ahorro" ? "Bancos de ahorros" : "Bancos generales"} en ${m === "USD" ? "dólares" : "bolivianos"}, ${g.length} cuentas`;
                 return (
-                  <dl key={m} className="lines cajas-tot" aria-label={nombre}>
+                  <dl key={`${uso}|${m}`} className="lines cajas-tot" aria-label={nombre}>
                     <dt><b>{nombre}</b></dt><dd><b>{monto(suma(g, "saldo_final"), m)}</b></dd>
                     <dt>Saldo inicial</dt><dd>{monto(suma(g, "saldo_inicial"), m)}</dd>
                     <dt>Entradas</dt><dd>{monto(suma(g, "entradas"), m)}</dd>

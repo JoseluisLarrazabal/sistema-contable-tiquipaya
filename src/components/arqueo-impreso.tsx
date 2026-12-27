@@ -51,7 +51,7 @@ function Hoja({ c }: { c: Conteo }) {
             <thead><tr><th>Usuario</th><th>Entró</th><th>Salió</th></tr></thead>
             <tbody>
               {c.usuarios.length === 0 && <tr><td colSpan={3}>Sin movimientos.</td></tr>}
-              {c.usuarios.map((u) => <tr key={u.usuario}><td>{u.usuario}</td><td>{m(u.entradas)}</td><td>{m(u.salidas)}</td></tr>)}
+              {c.usuarios.map((u, i) => <tr key={i}><td>{u.usuario}</td><td>{m(u.entradas)}</td><td>{m(u.salidas)}</td></tr>)}
             </tbody>
           </table>
         </div>

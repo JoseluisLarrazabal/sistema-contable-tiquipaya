@@ -159,7 +159,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
               <div className="arq-total"><span>Total contado</span><output aria-live="polite" className="num">{montoMoneda(total, mon)}</output></div>
               <dl className="lines">
                 <dt>Esperado en caja</dt><dd>{montoMoneda(cents(datos.esperado), mon)}</dd>
-                <dt>{resta < 0 ? "Sobra" : "Restante"}</dt><dd><output aria-live="polite">{montoMoneda(Math.abs(resta), mon)}</output></dd>
+                <dt>Diferencia</dt><dd><output aria-live="polite">{textoDiferencia(-resta, mon)}</output></dd>
               </dl>
               {cortesUsd.length > 0 && (
                 <>
@@ -168,7 +168,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
                   {datos.tasa_usd === null && (
                     <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>Falta el tipo de cambio {datos.precierre ? `del ${fecha(datos.precierre)}` : "de hoy"}: puedes contar igual y se guarda sin equivalente en bolivianos.</span></p>
                   )}
-                  {tabla(cortesUsd, nCaja, "USD", "Corte en dólares")}
+                  {tabla(cortesUsd, nCaja, "USD", "Corte")}
                   <dl className="lines">
                     <dt>Total en dólares</dt><dd><output aria-live="polite">{montoMoneda(totalUsd, "USD")}</output></dd>
                     {datos.tasa_usd !== null && <><dt>Equivale a (Bs {tasaTexto(datos.tasa_usd)} por dólar)</dt><dd><output aria-live="polite">{montoMoneda(equivalenteBs(totalUsd, Number(datos.tasa_usd)), "BOB")}</output></dd></>}
@@ -251,7 +251,7 @@ function Resultado({ c, veCierre, mon, justificar, just, setJust, pendiente, imp
             <thead><tr><th scope="col">Usuario</th><th scope="col" className="num">Entró</th><th scope="col" className="num">Salió</th></tr></thead>
             <tbody>
               {c.usuarios.length === 0 ? <tr><td colSpan={3} className="vacio">Nadie registró movimientos en esta caja.</td></tr>
-                : c.usuarios.map((x) => <tr key={x.usuario}><td className="cut" title={x.usuario}>{x.usuario}</td><td className="num">{formatearMonto(cents(x.entradas))}</td><td className="num">{formatearMonto(cents(x.salidas))}</td></tr>)}
+                : c.usuarios.map((x, i) => <tr key={i}><td className="cut" title={x.usuario}>{x.usuario}</td><td className="num">{formatearMonto(cents(x.entradas))}</td><td className="num">{formatearMonto(cents(x.salidas))}</td></tr>)}
             </tbody>
           </table>
         </div>
