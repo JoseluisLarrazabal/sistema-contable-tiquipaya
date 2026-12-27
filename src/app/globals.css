@@ -928,7 +928,7 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .lib-form .field.lib-corto { min-width: 96px; }
 .lib-paginas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .lib-paginas .btn { text-decoration: none; color: inherit; }
-.lib-paginas .btn[aria-disabled="true"] { background: var(--color-sunken); color: var(--color-ink-mute); border-color: var(--color-rule); cursor: not-allowed; }
+.lib-paginas .btn[aria-disabled="true"], .fecha-form .btn[aria-disabled="true"] { background: var(--color-sunken); color: var(--color-ink-mute); border-color: var(--color-rule); cursor: not-allowed; }
 .lib-paginas .num { padding: 0 8px; }
 .lib-par { display: contents; }
 .lib-ficha-glosa { margin-bottom: 12px; font-weight: 600; }
@@ -1264,3 +1264,30 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .cfg-tabla tr.void td.imp { text-decoration: line-through; }
 .lib-subcuentas .lib-veh { padding-left: 24px; }
 .lib-subcuentas tbody { break-inside: avoid; }
+
+/* «El día del sindicato» (Resumen): la hoja es la de los reportes (.rep-*); aquí las seis cifras y lo que cabe en un teléfono. */
+.dia-hoja { max-width: 900px; }
+.dia-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.dia-cifra { border: 1px solid var(--color-ink); padding: 8px 10px; }
+.dia-cifra dt { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-soft); }
+.dia-cifra dd { margin: 0; display: flex; flex-direction: column; }
+.dia-cifra a { display: flex; align-items: center; min-height: 44px; color: inherit; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.dia-cifra a.neg { color: var(--color-danger); }
+.dia-tbl { margin-bottom: 8px; }
+.dia-atender { margin-bottom: 12px; }
+.dia-cifras, .dia-tbl { padding-right: 1px; }
+.dia-tbl tbody th, .dia-tbl tfoot th { color: var(--color-ink); font-size: 14px; }
+.dia-tbl tbody tr:not(.rep-grupo, .rep-conc) th { border-bottom-color: var(--color-rule); }
+.dia-tbl tbody th a { color: inherit; }
+@media (pointer: coarse) { .dia-tbl tbody th a { display: inline-flex; align-items: center; min-height: 44px; } }
+@media (max-width: 560px) { .dia-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dia-tbl th, .dia-tbl td { padding-inline: 3px; font-size: 13px; } .dia-tbl tbody th, .dia-tbl tfoot th { font-size: 13px; } .dia-tbl thead th { white-space: normal; } }
+@media print {
+  .dia-cifras { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4pt; break-inside: avoid; }
+  .dia-cifra { padding: 3pt 5pt; }
+  .dia-cifra a { min-height: 0; font-size: 12pt; text-decoration: none; }
+  .dia-cifra .hint { font-size: 7.5pt; }
+  .dia-tbl tbody th a { text-decoration: none; }
+  .dia-tbl :is(tbody, tfoot) :is(th, td) { font-size: 8.5pt; padding-block: 0.5pt; line-height: 1.25; }
+  .dia-tbl .rep-grupo th { padding-top: 4pt; }
+  .dia-tbl .rep-total > * { padding-block: 3pt; font-size: 9.5pt; }
+}
