@@ -17,7 +17,8 @@ export function Cambios({ plan, c, cuentas }: { plan: string; c: CuentaPlan; cue
         <Campo id={`${id}n`} name="nombre" etiqueta="Nombre" defaultValue={c.nombre} required maxLength={120} />
         <Campo id={`${id}r`} name="rubro" etiqueta="Rubro en los estados financieros" defaultValue={c.rubro_eeff ?? ""} maxLength={120} />
       </FormAccion>
-      <FormAccion accion={cambiarEstadoCuenta} boton={c.activa ? "Apagar cuenta" : "Encender cuenta"}>
+      {/* aviso: al apagarla la fila puede dejar de verse, y con ella el resultado */}
+      <FormAccion accion={cambiarEstadoCuenta} boton={c.activa ? "Apagar cuenta" : "Encender cuenta"} aviso>
         <input type="hidden" name="cuenta" value={c.id} />
         <input type="hidden" name="codigo" value={c.codigo} />
         <input type="hidden" name="activa" value={c.activa ? "no" : "si"} />

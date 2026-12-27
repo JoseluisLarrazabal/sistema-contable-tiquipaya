@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { armarArbol, buscarEnArbol, conPuntos, filasVisibles, type NodoPlan } from "./plan-arbol.ts";
+import { armarArbol, avisosPlan, buscarEnArbol, conPuntos, filasVisibles, type NodoPlan } from "./plan-arbol.ts";
 
 const c = (codigo: string, nombre: string, x: Partial<NodoPlan> = {}): NodoPlan => ({
   id: codigo, codigo, nombre, nivel: [1, 2, 3, 5, 7].indexOf(codigo.length) + 1, naturaleza: "deudora", clase: "activo", imputable: codigo.length === 7,
@@ -35,6 +35,8 @@ test("el código de una persona lleva a su cuenta y a ella", () => {
   assert.deepEqual(codigos(r.halladas), ["1120101"]);
   assert.equal(r.persona, "1120101-0007");
   assert.deepEqual(buscarEnArbol(armarArbol(PLAN), "1110101-0007").halladas, [], "una cuenta sin personas no tiene esos códigos");
+  const sinNumero = buscarEnArbol(armarArbol(PLAN), "1120101-");
+  assert.deepEqual([codigos(sinNumero.halladas), sinNumero.persona], [["1120101"], undefined], "con el guion y sin número no se pide nada");
 });
 
 test("lo hallado se ve con las ramas que lo contienen y las apagadas solo si se piden", () => {
@@ -43,4 +45,11 @@ test("lo hallado se ve con las ramas que lo contienen y las apagadas solo si se 
   assert.deepEqual([codigos(sin.filas), sin.halladas, sin.ocultas], [[], 0, 1]);
   assert.deepEqual(codigos(filasVisibles(f, "caja vieja", true).filas), ["1", "11", "111", "11101", "1110102"]);
   assert.equal(filasVisibles(f, "", false).filas.length, 8);
+});
+
+test("los avisos salen solo cuando pasa lo que dicen", () => {
+  assert.deepEqual(avisosPlan({ fuera: null, dos_gestiones: false }), []);
+  const a = avisosPlan({ fuera: { codigos: "1110109, 5120101", total: 1234.5 }, dos_gestiones: true });
+  assert.match(a[0], /1110109, 5120101.*Bs 1\.234,50/);
+  assert.match(a[1], /gestión anterior/);
 });

@@ -1,5 +1,5 @@
 begin;
-select plan(24);
+select plan(31);
 
 -- Módulo «Plan de cuentas», parte 1: árbol con saldos, personas por cuenta y códigos de un socio (docs/plan-modulo-plan-cuentas.md).
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
@@ -42,6 +42,7 @@ insert into modelo values
   ('2', 'Pasivo', 'acreedora', 'pasivo', false, false), ('21', 'Pasivo corriente', 'acreedora', 'pasivo', false, false),
   ('214', 'Fondos de terceros', 'acreedora', 'pasivo', false, false), ('21401', 'Ahorros', 'acreedora', 'pasivo', false, false),
   ('2140101', 'Ahorro de socios', 'acreedora', 'pasivo', true, true),
+  ('2140102', 'Ahorro, regla futura', 'acreedora', 'pasivo', true, true), ('2140103', 'Ahorro, regla superada', 'acreedora', 'pasivo', true, true),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false, false), ('31', 'Capital', 'acreedora', 'patrimonio', false, true),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, false), ('41', 'Ingresos varios', 'acreedora', 'ingreso', false, true);
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
@@ -53,8 +54,10 @@ select public.guardar_caja('ING', 'Caja ingresos', 'ingresos', 'BOB', '1110101')
 select public.guardar_caja('AHO', 'Caja ahorro', 'ahorro', 'BOB', '1110102');
 select public.guardar_concepto('AHORRO', 'Ahorro', 'ahorro', 'AH', null, true, true);
 select public.fijar_uso_concepto('ahorro', 'AHORRO');
-select public.guardar_regla('AHORRO', 'entrada', null, '2027-01-01',
-  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"2140101","importe":"total","persona":true}]');
+-- Tres versiones de la regla: la superada y la futura no hacen salir a todos los socios en su cuenta.
+select public.guardar_regla('AHORRO', 'entrada', null, v.desde, format(
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"%s","importe":"total","persona":true}]', v.cuenta)::jsonb)
+from (values (date '2027-01-01', '2140103'), (date '2027-02-01', '2140101'), (date '2027-07-01', '2140102')) v (desde, cuenta);
 select public.marcar_cuenta_deuda('1120101', 'cobrar');
 select public.marcar_cuenta_deuda('1120103', 'cobrar');
 
@@ -76,6 +79,25 @@ select public.registrar_asiento_manual('m1', '{"fecha":"2027-06-15","glosa":"Pre
 select public.dar_baja_afiliacion(pg_temp.id('af'), '2027-06-15', 'Se retiró (ficticio)');
 select pg_temp.flush();
 
+-- ============================================================ los usos del árbol son los mismos que los de apagar una cuenta
+-- Más usos para comparar: cuentas elegidas en la organización y una operación que espera asiento, con retención.
+update app.org set traspaso_fondo_debe = '41', traspaso_fondo_haber = '41', cierre_resultado = '31', cierre_excedente = '31', cierre_deficit = '31'
+where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.como('ADM');
+select public.configurar_serie('EG', 'EG', 0);
+select public.guardar_concepto('EGR', 'Gasto menor', 'egreso', 'EG', null, false, true);
+select app.registrar_operacion('{"idempotency_key":"p1","sentido":"salida","caja":"AHO","fecha":"2027-06-16","lineas":[{"concepto":"EGR","importe":20}],"retenciones":[{"cuenta":"2140103","importe":2,"respaldo":"r"}]}', false);
+select app.registrar_operacion(format('{"idempotency_key":"p2","sentido":"entrada","caja":"AHO","fecha":"2027-06-16","persona_id":"%s","lineas":[{"concepto":"AHORRO","importe":7}]}', pg_temp.id('juan'))::jsonb, false);
+
+create temp table usos as
+select x.codigo, x.usos, app.cuenta_usos('aaaaaaaa-0000-0000-0000-000000000001', x.codigo) as una
+from jsonb_to_recordset(public.plan_arbol() -> 'cuentas') as x (codigo text, usos text, imputable boolean) where x.imputable;
+select is_empty('select codigo, usos, una from usos where usos is distinct from una', 'el árbol y cuenta_usos dicen lo mismo en todas las cuentas');
+select results_eq('select codigo from usos where usos is not null order by codigo collate "C"',
+  $$values ('1110101'), ('1110102'), ('1120101'), ('1120103'), ('2140101'), ('2140102'), ('2140103'), ('31'), ('41')$$, 'y la comparación no está vacía');
+select matches((select una from usos where codigo = '2140101'), 'una operación que espera asiento \(concepto', 'la operación pendiente cuenta');
+select matches((select una from usos where codigo = '2140103'), 'una operación que espera asiento \(retención\)', 'y su retención');
+
 grant execute on all functions in schema pg_temp to authenticated;
 set local role authenticated;
 
@@ -90,7 +112,7 @@ select throws_ok('select public.codigos_persona(null)', '42501', null, 'SEC no v
 select pg_temp.como('FIS');
 create temp table arbol as select x.* from jsonb_to_recordset(public.plan_arbol() -> 'cuentas') as x (id uuid, codigo text, saldo numeric, usos text, personas text);
 insert into ids select 'c' || codigo, id from arbol;
-select is((select count(*)::int from arbol), 20, 'salen todas las cuentas del plan vigente');
+select is((select count(*)::int from arbol), 22, 'salen todas las cuentas del plan vigente');
 select results_eq($$select codigo, saldo from arbol where codigo in ('1110101', '1110102', '11101', '1120101', '1120103', '1120109') order by codigo collate "C"$$,
   $$values ('11101', 42.00), ('1110101', 0.00), ('1110102', 42.00), ('1120101', 0.00), ('1120103', 100.00), ('1120109', 5.00)$$,
   'cada cuenta con su saldo en el sentido de su naturaleza');
@@ -100,7 +122,7 @@ select results_eq($$select codigo, saldo from arbol where codigo in ('1', '112',
 select matches((select usos from arbol where codigo = '1110101'), 'Caja ingresos', 'dice en qué caja se usa');
 select matches((select usos from arbol where codigo = '2140101'), 'ahorro', 'y cuál es la del ahorro');
 select results_eq($$select codigo, personas from arbol where personas is not null order by codigo collate "C"$$,
-  $$values ('1120101', 'todos'), ('1120103', 'movimiento'), ('2140101', 'todos')$$, 'qué cuentas llevan personas y en cuáles salen todos los socios');
+  $$values ('1120101', 'todos'), ('1120103', 'movimiento'), ('2140101', 'todos'), ('2140102', 'movimiento'), ('2140103', 'movimiento')$$, 'qué cuentas llevan personas y en cuáles salen todos los socios');
 
 -- ============================================================ personas
 create function pg_temp.p(p_cuenta text, p_buscar text default null, p_pagina int default 1) returns text language sql as $$
@@ -139,6 +161,28 @@ select pg_temp.como('VEN');
 select is((select concat_ws(' ', j ->> 'total', jsonb_array_length(j -> 'filas'), j -> 'filas' -> 0 ->> 'subcuenta') from public.plan_personas(pg_temp.id('c1120101'), null, 2) j),
   '62 12 1120101-0053', 'de a 50 por página');
 select is((select concat_ws(' ', j -> 'plan' ->> 'codigo', j ->> 'proximo') from public.plan_arbol() j), 'v0 2027-07-01', 'muestra el plan vigente y avisa cuándo rige el siguiente');
+select is((select concat_ws(' ', coalesce(j ->> 'fuera', '-'), j ->> 'dos_gestiones') from public.plan_arbol() j), '- false', 'sin saldos fuera del plan ni gestiones mezcladas, no avisa');
+
+-- ============================================================ avisos: plan que deja saldos fuera y gestión anterior sin cerrar
+reset role;
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2028-01-02'::date $$;
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select c.org_id, p.id, c.codigo, c.nombre, c.naturaleza, c.clase, c.imputable, c.requiere_auxiliar, c.moneda
+from app.cuenta c join app.plan_cuentas p on p.org_id = c.org_id and p.codigo = 'v1'
+where c.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and c.codigo <> '1110102' order by length(c.codigo), c.codigo;
+set local role authenticated;
+select is((select concat_ws(' ', j -> 'fuera' ->> 'codigos', j -> 'fuera' ->> 'total', j ->> 'dos_gestiones') from public.plan_arbol() j),
+  '1110102 42.00 false', 'dice qué saldo no tiene cuenta en el plan vigente');
+reset role;
+select pg_temp.como('ADM');
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-12-31'::date $$;
+select public.guardar_centro_costo('ADM', 'Administración', '2027-01-01');
+select public.registrar_asiento_manual('m2', '{"fecha":"2027-12-30","glosa":"Ingreso ficticio","respaldo":"Acta ficticia",
+  "lineas":[{"cuenta":"31","debe":9},{"cuenta":"41","haber":9,"fondo":"ADM"}]}');
+select pg_temp.flush();
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2028-01-02'::date $$;
+set local role authenticated;
+select is(public.plan_arbol() ->> 'dos_gestiones', 'true', 'avisa que los ingresos suman la gestión anterior sin cerrar');
 
 select * from finish();
 rollback;

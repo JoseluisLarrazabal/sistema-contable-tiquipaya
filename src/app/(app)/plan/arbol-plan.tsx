@@ -15,8 +15,8 @@ export const Saldo = ({ n }: { n: number }) =>
   n === 0 ? <span className="lib-nada">—</span> : <>{dinero(Math.abs(n))}{n < 0 && <span className="lib-contrario" title="Saldo contrario a la naturaleza de la cuenta"> contr.</span>}</>;
 
 // Arranca plegado en los subgrupos. Las filas plegadas siguen en la página, así que el papel las lleva todas (globals.css).
-export function ArbolPlan({ plan, cuentas, hoy, cambia, org, emision }: {
-  plan: NonNullable<PlanArbol["plan"]>; cuentas: NodoPlan[]; hoy: string; cambia: boolean; org: string; emision: string;
+export function ArbolPlan({ plan, cuentas, avisos, hoy, cambia, org, emision }: {
+  plan: NonNullable<PlanArbol["plan"]>; cuentas: NodoPlan[]; avisos: string[]; hoy: string; cambia: boolean; org: string; emision: string;
 }) {
   const id = useId();
   const todas = armarArbol(cuentas);
@@ -24,11 +24,12 @@ export function ArbolPlan({ plan, cuentas, hoy, cambia, org, emision }: {
   const [texto, setTexto] = useState("");
   const [apagadas, setApagadas] = useState(false);
   const [cerradas, setCerradas] = useState<ReadonlySet<string>>(subgrupos);
-  const [abierta, setAbierta] = useState<Abierta | null>(null);
+  const [abierta, setAbierta] = useState<Abierta | null>(); // sin elegir: manda lo buscado; null: cerrada a propósito
   const buscando = texto.trim() !== "";
   const vista = filasVisibles(todas, texto, apagadas);
   // El código de una persona abre su cuenta con ella ya buscada.
-  const ver: Abierta | null = abierta ?? (vista.persona ? vista.filas.filter((f) => f.personas).map((f) => ({ id: f.id, que: "personas" as const }))[0] ?? null : null);
+  const delCodigo = vista.persona ? vista.filas.find((f) => f.personas) : undefined;
+  const ver: Abierta | null = abierta !== undefined ? abierta : delCodigo ? { id: delCodigo.id, que: "personas" } : null;
   const alternar = (x: string) => setCerradas((antes) => {
     const s = new Set(antes);
     if (!s.delete(x)) s.add(x);
@@ -51,7 +52,7 @@ export function ArbolPlan({ plan, cuentas, hoy, cambia, org, emision }: {
           <div className="field lib-cuenta">
             <label htmlFor={`${id}b`}>Buscar por código o nombre</label>
             <input id={`${id}b`} type="search" className="input" autoComplete="off" spellCheck={false} maxLength={80} value={texto} placeholder="1.1.1.01 o Caja…"
-              onChange={(e) => { setTexto(e.target.value); setAbierta(null); }} />
+              onChange={(e) => { setTexto(e.target.value); setAbierta(undefined); }} />
           </div>
           <label className="lib-check"><input type="checkbox" checked={apagadas} onChange={(e) => setApagadas(e.target.checked)} />Ver las cuentas apagadas</label>
         </div>
@@ -74,6 +75,7 @@ export function ArbolPlan({ plan, cuentas, hoy, cambia, org, emision }: {
           <p className="rep-periodo">{plan.nombre} ({plan.codigo}) · saldos al {formatearFecha(hoy)} · expresado en bolivianos</p>
           {buscando && <p className="rep-periodo">Solo lo que coincide con «{texto.trim()}»</p>}
         </header>
+        {avisos.map((a) => <p key={a} className="warn"><Icono nombre="circle-alert" /><span>{a}</span></p>)}
         {vista.filas.length === 0 ? <p className="rep-vacio">Ninguna cuenta coincide con la búsqueda.</p> : (
           <div className="lib-marco" role="region" tabIndex={0} aria-label="Cuentas del plan">
             <table className="rep-tbl plan-tbl">

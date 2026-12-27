@@ -6,7 +6,7 @@ import { AVISO_PARCIAL_MAYOR, avisosDescuadre, contrarioMayor, datosHoja, FIRMAS
   type ClaveLibro, type Diario, type Mayor, type NumeroAsiento, type Pendientes, type Subcuentas, type Sumas, type Vista } from "./libros.ts";
 import { dinero } from "./reportes.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
-import { armarArbol, conPuntos, NIVELES_PLAN, type PlanArbol } from "./plan-arbol.ts";
+import { armarArbol, avisosPlan, conPuntos, NIVELES_PLAN, type PlanArbol } from "./plan-arbol.ts";
 
 // Todos los colores de los Excel de los libros salen de aquí; en pantalla y papel, del bloque --lib-* de globals.css.
 export const COLORES = { oscuro: "#171714", sobreOscuro: "#FFFFFF", acento: "#F5B800", tenue: "#FFF0B8", gris: "#E6E6E0", linea: "#C8C8BF" };
@@ -196,7 +196,7 @@ export function hojaPlan(d: PlanArbol, org: string, emision: string, apagadas: b
   const titulos = ["Código", "Cuenta", "Nivel", "Saldo (Bs)", "Se usa en", "Estado"];
   const centrada = (t: string, negrita = false) => ancha({ ...texto(t, negrita), align: "center" as const }, titulos.length);
   const filas: Row[] = [centrada(org.toUpperCase(), true), centrada("PLAN DE CUENTAS", true), centrada(`${d.plan!.nombre} (${d.plan!.codigo})`),
-    centrada(`Saldos al ${formatearFecha(d.hoy)}. Expresado en bolivianos.`), centrada(emision), [], encabezados(titulos)];
+    centrada(`Saldos al ${formatearFecha(d.hoy)}. Expresado en bolivianos.`), centrada(emision), ...avisosPlan(d).map((a) => centrada(a, true)), [], encabezados(titulos)];
   for (const c of armarArbol(d.cuentas).filter((x) => apagadas || x.activa)) {
     const relleno = c.imputable ? undefined : NIVEL[c.nivel - 1];
     const e = relleno ? { backgroundColor: relleno } : {};

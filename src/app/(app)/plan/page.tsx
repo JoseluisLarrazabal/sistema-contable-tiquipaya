@@ -5,7 +5,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { formatearFecha } from "@/lib/buscar";
 import { ahoraEmision, textoEmision } from "@/lib/libros";
-import type { PlanArbol } from "@/lib/plan-arbol";
+import { avisosPlan, type PlanArbol } from "@/lib/plan-arbol";
 import { ArbolPlan } from "./arbol-plan";
 import { Cabeza, Pendientes, PlanActivo } from "./comun";
 
@@ -32,7 +32,7 @@ async function PlanActual() {
       {cambia && <Pendientes />}
       {!d.plan && cambia && <p><Link href="/plan/nuevo" className="btn btn-primary">Agregar un plan</Link></p>}
       {d.plan && cambia && d.proximo && <p className="hint rep-ui">Otro plan rige desde el {formatearFecha(d.proximo)}: las cuentas que agregues aquí no pasan solas a ese plan.</p>}
-      {d.plan && <ArbolPlan key={d.plan.id} plan={d.plan} cuentas={d.cuentas} hoy={d.hoy} cambia={cambia} org={ctx.orgNombre} emision={textoEmision(ahoraEmision(), ctx.nombre)} />}
+      {d.plan && <ArbolPlan key={d.plan.id} plan={d.plan} cuentas={d.cuentas} avisos={avisosPlan(d)} hoy={d.hoy} cambia={cambia} org={ctx.orgNombre} emision={textoEmision(ahoraEmision(), ctx.nombre)} />}
     </section>
   );
 }

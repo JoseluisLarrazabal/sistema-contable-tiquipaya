@@ -17,14 +17,19 @@ export function PersonasCuenta({ cuenta, hoy, inicial }: { cuenta: NodoPlan; hoy
   const [r, setR] = useState<{ datos?: Personas; error?: string; de?: typeof pedido }>({});
   useEffect(() => {
     let vigente = true;
-    personasDeCuenta(cuenta.id, pedido.buscar, pedido.pagina)
-      .then((x) => { if (vigente) setR({ ...x, de: pedido }); })
-      .catch((e) => { unstable_rethrow(e); if (vigente) setR({ error: "No hay conexión con el servidor. Intenta de nuevo.", de: pedido }); });
-    return () => { vigente = false; };
-  }, [cuenta.id, cuenta.saldo, pedido]);
+    // Abierta desde el buscador del árbol se vuelve a montar con cada tecla: la espera deja pedir solo la última.
+    const espera = setTimeout(() => {
+      personasDeCuenta(cuenta.id, pedido.buscar, pedido.pagina)
+        .then((x) => { if (vigente) setR({ ...x, de: pedido }); })
+        .catch((e) => { unstable_rethrow(e); if (vigente) setR({ error: "No hay conexión con el servidor. Intenta de nuevo.", de: pedido }); });
+    }, inicial ? 300 : 0);
+    return () => { vigente = false; clearTimeout(espera); };
+  }, [cuenta.id, cuenta.saldo, pedido, inicial]);
   const cargando = r.de !== pedido;
   const d = r.datos;
   const paginas = d ? Math.max(1, Math.ceil(d.total / d.por_pagina)) : 1;
+  // Con aria-disabled el botón no pierde el foco mientras carga; por eso el clic se descarta aquí.
+  const ir = (pagina: number) => { if (!cargando && pagina >= 1 && pagina <= paginas) setPedido({ ...pedido, pagina }); };
   return (
     <div className="plan-personas" aria-busy={cargando}>
       <form className="lib-form" onSubmit={(e) => { e.preventDefault(); setPedido({ buscar: escrito, pagina: 1 }); }}>
@@ -57,9 +62,9 @@ export function PersonasCuenta({ cuenta, hoy, inicial }: { cuenta: NodoPlan; hoy
           {d.sin_persona !== 0 && !pedido.buscar && <p className="hint">Además, la cuenta tiene <b className="num"><Saldo n={d.sin_persona} /></b> sin persona.</p>}
           {paginas > 1 && (
             <nav aria-label="Páginas de personas" className="lib-paginas">
-              <button type="button" className="btn" disabled={cargando || pedido.pagina <= 1} onClick={() => setPedido({ ...pedido, pagina: pedido.pagina - 1 })}>Anterior</button>
+              <button type="button" className="btn" aria-disabled={cargando || pedido.pagina <= 1} onClick={() => ir(pedido.pagina - 1)}>Anterior</button>
               <span className="num">Página {pedido.pagina} de {paginas}</span>
-              <button type="button" className="btn" disabled={cargando || pedido.pagina >= paginas} onClick={() => setPedido({ ...pedido, pagina: pedido.pagina + 1 })}>Siguiente</button>
+              <button type="button" className="btn" aria-disabled={cargando || pedido.pagina >= paginas} onClick={() => ir(pedido.pagina + 1)}>Siguiente</button>
             </nav>
           )}
         </>

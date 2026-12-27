@@ -1,14 +1,24 @@
 // «Plan de cuentas», Plan actual: el código con puntos, el armado del árbol y la búsqueda. Los saldos y las ramas los suma la base (plan_arbol).
 import { buscarCuentas, type CuentaPlan } from "./cuentas-plan.ts";
+import { dinero } from "./reportes.ts";
 
 export type NodoPlan = CuentaPlan & { saldo: number; usos: string | null; personas: "todos" | "movimiento" | null };
 export type PlanArbol = {
   hoy: string; proximo: string | null;
   plan: { id: string; codigo: string; nombre: string; vigente_desde: string } | null;
+  fuera: { codigos: string; total: number } | null; dos_gestiones: boolean;
   cuentas: NodoPlan[];
 };
 export type Persona = { id: string; subcuenta: string; nombre: string; saldo: number };
 export type Personas = { todos: boolean; pagina: number; por_pagina: number; total: number; sin_persona: number; filas: Persona[] };
+
+// Lo que los saldos del árbol no dicen solos: va igual en pantalla, papel y Excel, y solo cuando pasa.
+export function avisosPlan({ fuera, dos_gestiones }: Pick<PlanArbol, "fuera" | "dos_gestiones">): string[] {
+  return [
+    ...(fuera ? [`Atención: hay saldos en cuentas que este plan no tiene (${fuera.codigos}), por Bs ${dinero(fuera.total)}. No tienen fila propia aquí.`] : []),
+    ...(dos_gestiones ? ["Ingresos, costos y gastos suman también la gestión anterior, que todavía no está cerrada."] : []),
+  ];
+}
 
 // Por nivel del código: 1, 2, 3, 5 y 7 cifras.
 export const NIVELES_PLAN = ["Clase", "Grupo", "Subgrupo", "Cuenta", "Subcuenta"];
@@ -36,7 +46,8 @@ export function buscarEnArbol(cuentas: NodoPlan[], texto: string): { halladas: N
   const m = /^([\d.\s]+)(-[\d-]*)?$/.exec(q);
   if (!m) return { halladas: buscarCuentas(cuentas, q) as NodoPlan[] };
   const codigo = m[1].replace(/[.\s]/g, "");
-  if (!m[2]) return { halladas: cuentas.filter((c) => c.codigo.startsWith(codigo)) };
+  // Con el guion y todavía sin número se sigue buscando la cuenta: no hay a quién pedir.
+  if (!/\d/.test(m[2] ?? "")) return { halladas: cuentas.filter((c) => c.codigo.startsWith(codigo)) };
   return { halladas: cuentas.filter((c) => c.codigo === codigo && c.personas), persona: `${codigo}${m[2]}` };
 }
 

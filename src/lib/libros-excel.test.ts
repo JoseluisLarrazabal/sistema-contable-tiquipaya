@@ -233,9 +233,10 @@ test("Excel: cada hoja se imprime a lo ancho de la página", async () => {
 test("el plan de cuentas va con el código con puntos y las apagadas solo si se piden", () => {
   const c = (codigo: string, x = {}) => ({ id: codigo, codigo, nombre: `Cuenta ${codigo}`, nivel: codigo.length === 7 ? 5 : 1, naturaleza: "deudora", clase: "activo", imputable: codigo.length === 7,
     requiere_auxiliar: false, moneda: "BOB", rubro_eeff: null, activa: true, saldo: 0, usos: null, personas: null, ...x });
-  const d = { hoy: "2027-01-05", proximo: null, plan: { id: "p", codigo: "v0", nombre: "Plan 0", vigente_desde: "2027-01-01" },
+  const d = { hoy: "2027-01-05", proximo: null, fuera: null, dos_gestiones: true, plan: { id: "p", codigo: "v0", nombre: "Plan 0", vigente_desde: "2027-01-01" },
     cuentas: [c("1110101", { saldo: -5 }), c("1"), c("1110102", { activa: false })] };
   const cods = (apagadas: boolean) => hojaPlan(d, "Org", "Emitido", apagadas).filas.map((f) => String(valor(f, 0))).filter((t) => /^1[.\d]*$/.test(t));
   assert.deepEqual(cods(false), ["1", "1.1.1.01.01"]);
   assert.deepEqual(cods(true), ["1", "1.1.1.01.01", "1.1.1.01.02"]);
+  assert.ok(hojaPlan(d, "Org", "Emitido", false).filas.some((f) => String(valor(f, 0)).includes("gestión anterior")), "la nota de dos gestiones va en el Excel");
 });
