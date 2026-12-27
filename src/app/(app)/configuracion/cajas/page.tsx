@@ -16,7 +16,8 @@ export default function Page() {
 async function Cajas(rol: Rol) {
   const edita = escribe(rol);
   const [lista, usuarios, asignadas, delegado, cuentas] = await Promise.all([cajas(), usuariosDeCaja(), asignaciones(), delegadoCobra(), edita ? cuentasImputables() : []]);
-  const email = new Map(usuarios.map((u) => [u.id, u.email]));
+  const email = new Map(usuarios.map((u) => [u.id, u.nombre ?? u.email])); // el nombre; el correo solo para quien no lo tiene
+  const responsables = (codigo: string) => asignadas.filter((a) => a.codigo === codigo).map((a) => email.get(a.user_id) ?? "Usuario inactivo").join(", ");
   const de = (tipo: string, moneda: string) => `${CAJA_TIPOS[tipo] ?? tipo} ${moneda === "USD" ? "$us" : "Bs"}`;
   return (
     <>
@@ -74,8 +75,8 @@ async function Cajas(rol: Rol) {
       <h2 className="sec">Cajas</h2>
       {lista.length === 0 ? <p className="hint">Todavía no hay cajas.</p> : (
         <Tabla etiqueta="Cajas">
-          <thead><tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Moneda</th><th>Cuenta</th><th>Banco y número</th></tr></thead>
-          <tbody>{lista.map((c) => <tr key={c.id}><td>{c.codigo}</td><td>{c.nombre}</td><td>{c.tipo === "banco" ? (c.uso === "ahorro" ? "Banco de ahorros" : "Banco general") : (CAJA_TIPOS[c.tipo] ?? c.tipo)}</td><td>{c.moneda}</td><td>{c.cuenta_codigo}</td><td>{c.banco ? `${c.banco} · ${c.numero_cuenta}` : "—"}</td></tr>)}</tbody>
+          <thead><tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Moneda</th><th>Responsable</th><th>Cuenta</th><th>Banco y número</th></tr></thead>
+          <tbody>{lista.map((c) => <tr key={c.id}><td>{c.codigo}</td><td>{c.nombre}</td><td>{c.tipo === "banco" ? (c.uso === "ahorro" ? "Banco de ahorros" : "Banco general") : (CAJA_TIPOS[c.tipo] ?? c.tipo)}</td><td>{c.moneda}</td><td>{responsables(c.codigo) || "—"}</td><td>{c.cuenta_codigo}</td><td>{c.banco ? `${c.banco} · ${c.numero_cuenta}` : "—"}</td></tr>)}</tbody>
         </Tabla>
       )}
       <h2 className="sec">Quién usa cada caja</h2>
@@ -87,7 +88,7 @@ async function Cajas(rol: Rol) {
               <label htmlFor="as-usuario">Usuario</label>
               <select id="as-usuario" name="usuario" className="input" required defaultValue="">
                 <option value="" disabled>Elige el usuario</option>
-                {usuarios.map((u) => <option key={u.id} value={u.id}>{u.email} ({u.rol})</option>)}
+                {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre ? `${u.nombre} · ${u.email}` : u.email} ({u.rol})</option>)}
               </select>
             </div>
             <div className="field">

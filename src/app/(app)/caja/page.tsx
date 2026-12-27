@@ -10,6 +10,7 @@ import { rutaRecibo } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AnularMovimiento } from "@/components/anular-movimiento";
 import { FechaTexto } from "@/components/fecha-texto";
+import { asignaciones, cajas as catalogoCajas, usuariosDeCaja } from "../configuracion/datos";
 
 export const metadata = { title: "Cajas y arqueo" };
 
@@ -61,7 +62,16 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
   // Con varias cajas de un tipo y moneda, además de cada una se muestra cuánto suman.
   const grupos = new Map<string, Caja[]>();
   for (const c of efectivo) grupos.set(`${c.tipo}|${c.moneda}`, [...(grupos.get(`${c.tipo}|${c.moneda}`) ?? []), c]);
-  const totales = [...grupos].filter(([, g]) => g.length > 1).map(([k, g]) => ({ k, g, saldo: g.reduce((s, c) => s + aCentavos(Number(c.saldo_final)), 0) / 100 }));
+  const suma = (g: Caja[], campo: "saldo_inicial" | "entradas" | "salidas" | "anulaciones_previas" | "saldo_final") => g.reduce((s, c) => s + aCentavos(Number(c[campo])), 0) / 100;
+  const totales = [...grupos].filter(([, g]) => g.length > 1).map(([k, g]) => ({ k, g, saldo: suma(g, "saldo_final") }));
+  // Responsable de cada caja: a quién está asignada. Si no se puede leer, las cajas se muestran igual, sin nombre.
+  const [usuarios, asignadas] = await Promise.all([usuariosDeCaja(), asignaciones()]).catch((e) => { console.error("responsables de caja:", e); return [[], []]; });
+  // El banco de ahorros guarda dinero de los socios: no se suma con el del sindicato. Sin saber el uso de cada cuenta, no hay subtotal.
+  const usos = new Map((await catalogoCajas().catch((e) => { console.error("uso de las cuentas de banco:", e); return []; })).map((c) => [c.id, c.uso]));
+  const totalesBanco = (["general", "ahorro"] as const).flatMap((uso) => (["BOB", "USD"] as const).map((m) => ({ uso, m, g: bancos.filter((c) => c.moneda === m && usos.get(c.caja_id) === uso) })))
+    .filter(({ g }) => g.length > 1);
+  const nombres = new Map(usuarios.map((u) => [u.id, u.nombre ?? u.email]));
+  const responsables = (codigo: string) => asignadas.filter((a) => a.codigo === codigo).flatMap((a) => nombres.get(a.user_id) ?? []).join(", ");
   const elegida = cajas.find((c) => c.caja_id === uno(sp.caja)) ?? efectivo[0] ?? cajas[0];
   const movs = elegida ? await supabase.rpc("movimientos_caja", { p_caja: elegida.caja_id, ...(valida ? { p_fecha: valida } : {}) }) : null;
   const errMovs = manejar("movimientos_caja", movs?.error ?? null);
@@ -97,7 +107,8 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
             {efectivo.map((c) => (
               <li key={c.caja_id}>
                 <Link href={`/caja?${valida ? `fecha=${valida}&` : ""}caja=${c.caja_id}`} className="caja-card" aria-current={c.caja_id === elegida?.caja_id ? "true" : undefined}>
-                  <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small></span>
+                  <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small>
+                    {responsables(c.codigo) && <small>Responsable: {responsables(c.codigo)}</small>}</span>
                   <dl className="lines">
                     <dt>Saldo inicial</dt><dd>{monto(c.saldo_inicial, c.moneda)}</dd>
                     <dt>Entradas</dt><dd>{monto(c.entradas, c.moneda)}</dd>
@@ -139,6 +150,18 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                   </li>
                 ))}
               </ul>
+              {totalesBanco.map(({ uso, m, g }) => {
+                const nombre = `${uso === "ahorro" ? "Bancos de ahorros" : "Bancos generales"} en ${m === "USD" ? "dólares" : "bolivianos"}, ${g.length} cuentas`;
+                return (
+                  <dl key={`${uso}|${m}`} className="lines cajas-tot" aria-label={nombre}>
+                    <dt><b>{nombre}</b></dt><dd><b>{monto(suma(g, "saldo_final"), m)}</b></dd>
+                    <dt>Saldo inicial</dt><dd>{monto(suma(g, "saldo_inicial"), m)}</dd>
+                    <dt>Entradas</dt><dd>{monto(suma(g, "entradas"), m)}</dd>
+                    <dt>Salidas</dt><dd>{monto(suma(g, "salidas"), m)}</dd>
+                    {suma(g, "anulaciones_previas") !== 0 && <><dt>Anulaciones de días anteriores</dt><dd>{monto(suma(g, "anulaciones_previas"), m)}</dd></>}
+                  </dl>
+                );
+              })}
             </>
           )}
 
