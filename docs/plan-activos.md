@@ -19,12 +19,14 @@
 - **Línea recta sobre el costo menos el valor residual**, por meses. El mes en que quedó disponible cuenta entero. Bs 8.000 a 4 años son 2.000 al año; Bs 6.000 a 5 años son 100 al mes.
 - **Nunca dos veces el mismo mes ni más que el costo menos el residual** (tampoco lo depreciado antes del sistema). El saldo por depreciar se reparte entre los meses que quedan; el último se lleva los centavos.
 - **Cambiar la vida útil o el residual** vale hacia adelante. Lo ya registrado no se toca. En la ficha de un activo con depreciación registrada, y en una categoría con depreciación registrada, pide motivo y queda en la bitácora y en el historial de cada activo afectado.
-- **Lo que no se deprecia no pasa a depreciarse por un cambio de ficha.** Con activos dentro, esa categoría no cambia su cuenta del activo ni pasa a «se deprecia». Un activo de ahí que está en los libros (asiento de compra, saldo depreciado, o saldo en la cuenta que los demás no explican) no se mueve a otra categoría: es una reclasificación, que todavía no existe en el sistema.
+- **Con activos (no dados de baja) una categoría no cambia «se deprecia»**, ni en un sentido ni en el otro; la que no se deprecia tampoco cambia su cuenta del activo. Sin activos, libre.
+- **Un terreno u obra comprado contra su cuenta no sale de su categoría** por la ficha: si el asiento de compra enlazado tiene una línea en esa cuenta, es una reclasificación, que todavía no existe en el sistema. Lo mal anotado contra otra cuenta, o sin asiento, se corrige.
+- **Con depreciación registrada siempre queda una vida útil**, propia o de la categoría. **Terminado de depreciar**, el residual y la vida propia no se cambian.
+- **Primero la gestión anterior:** mientras no esté cerrada y le quede depreciación por registrar (o activos sin vida útil), no se registra el año nuevo, aunque diciembre esté cerrado como mes.
 - **Un año no se envía a revisión con depreciación pendiente** ni con activos sin vida útil. Lo que solo se controla va en una categoría que no se deprecia.
 - **Asiento de la depreciación:** Debe gasto (con su fondo), Haber depreciación acumulada, con fecha del último día del mes. El del 31-dic queda marcado como ajuste de cierre.
 - **Asiento de la venta o la baja:** Debe depreciación acumulada, Haber costo. El valor neto es costo menos lo depreciado: el residual no se deprecia, pero sí se da de baja. Lo que el activo todavía valía se descuenta de lo cobrado, y lo que no alcanza es pérdida. Ejemplo: vale 5.833,33 y se cobran 7.000, la ganancia es 1.166,67.
 - **La venta y su recibo son del mismo año.** Si no, la ganancia quedaría repartida en dos.
-- **Lo de un año se registra en ese año:** mientras diciembre siga abierto, no se registra el año siguiente con meses pendientes del anterior.
 - **En el flujo de efectivo**, lo cobrado por la venta es inversión.
 - **Antes de dar de baja** se registra la depreciación hasta el mes anterior.
 - **Con depreciación registrada** no se cambian la categoría, la compra, la disponibilidad, el costo ni lo ya depreciado. Para corregirlos se anula antes la depreciación; al volver a calcular se usan la vida útil y el residual actuales.

@@ -56,7 +56,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
           </form>
           {sinVida.length > 0 && (
             <p className="lib-aviso">
-              Sin calcular porque falta la vida útil: {sinVida.slice(0, 10).map((x) => `${x.codigo} (${x.categoria})`).join(", ")}{sinVida.length > 10 && ` y ${sinVida.length - 10} más`}. Complétala en <Link href="/configuracion/activos">Categorías de activos</Link>.
+              <span>Sin calcular porque falta la vida útil: {sinVida.slice(0, 10).map((x) => `${x.codigo} (${x.categoria})`).join(", ")}{sinVida.length > 10 && ` y ${sinVida.length - 10} más`}. Complétala en <Link href="/configuracion/activos">Categorías de activos</Link>.</span>
             </p>
           )}
           {previa.length === 0 ? <p className="rep-vacio">{sinVida.length > 0 ? "No hay nada que registrar" : "No queda nada por depreciar"} al {formatearFecha(hasta)}.</p> : (
@@ -83,7 +83,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
               </div>
               {sueltos.length > 0 && <p className="hint">Sin asiento de compra anotado: {sueltos.slice(0, 10).join(", ")}{sueltos.length > 10 && ` y ${sueltos.length - 10} más`}. Comprueba que estén en los libros. Lo que solo se controla va en una categoría que no se deprecia.</p>}
               {falta.length > 0 ? (
-                <p className="lib-aviso">Faltan las cuentas o el fondo de {falta.join(", ")}. Elígelos en <Link href="/configuracion/activos">Categorías de activos</Link> y vuelve aquí.</p>
+                <p className="lib-aviso"><span>Faltan las cuentas o el fondo de {falta.join(", ")}. Elígelos en <Link href="/configuracion/activos">Categorías de activos</Link> y vuelve aquí.</span></p>
               ) : (
                 <FormAccion key={`${hasta}|${total}`} accion={registrarDepreciacion} boton={`Registrar Bs ${formatearMonto(total)} al ${formatearFecha(hasta)}`} aviso>
                   <input type="hidden" name="hasta" value={hasta} />

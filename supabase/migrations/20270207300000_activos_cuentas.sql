@@ -27,6 +27,18 @@ alter table app.activo_categoria
   add constraint activo_categoria_vida check (deprecia or vida_util_anios is null);
 
 -- Cada cuenta de activo con su categoría y su propia acumulada. El gasto sí se repite.
+do $$
+declare
+  v_lista text;
+begin
+  select string_agg(format('la cuenta %s la comparten %s', x.cuenta, x.quienes), '; ' order by x.cuenta) into v_lista from (
+    select k.cuenta, string_agg(format('«%s» (%s)', c.nombre, c.codigo), ' y ' order by c.codigo) as quienes
+    from app.activo_categoria c cross join lateral (values ('activo', c.cuenta_activo), ('acumulada', c.cuenta_acumulada)) k (uso, cuenta)
+    where k.cuenta is not null group by c.org_id, k.uso, k.cuenta having count(*) > 1) x;
+  if v_lista is not null then
+    raise exception 'Cada categoría de activo necesita sus propias cuentas: %. Corrígelo en Configuración, Activos fijos, y vuelve a aplicar.', v_lista using errcode = 'P0001';
+  end if;
+end $$;
 create unique index activo_categoria_cuenta_activo on app.activo_categoria (org_id, cuenta_activo) where cuenta_activo is not null;
 create unique index activo_categoria_cuenta_acumulada on app.activo_categoria (org_id, cuenta_acumulada) where cuenta_acumulada is not null;
 
@@ -97,6 +109,11 @@ select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)', '  v_fo
 select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)', $a$'cuenta_acumulada', 'fondo'], 'la categoría de activo');$a$,
   $d$'cuenta_acumulada', 'fondo', 'motivo'], 'la categoría de activo');$d$);
 select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)',
+  $a$  if not v_deprecia and exists (select 1 from app.activo_fijo a join app.activo_depreciado(v_org) d on d.activo_id = a.id where a.org_id = v_org and a.categoria = v_codigo and d.acumulada > 0) then
+    raise exception 'La categoría % tiene activos con depreciación: no puede pasar a no depreciarse.', v_codigo using errcode = 'P0001';
+  end if;
+$a$, '');
+select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)',
   '  insert into app.activo_categoria (org_id, codigo, nombre, deprecia, vida_util_anios, cuenta_activo, cuenta_gasto, cuenta_acumulada, fondo)',
   $d$  if v_deprecia and v_vida is null
      and exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo and c.vida_util_anios is not null)
@@ -104,11 +121,14 @@ select pg_temp.parchar_activos('public.guardar_activo_categoria(jsonb)',
                  where a.org_id = v_org and a.categoria = v_codigo) then
     raise exception 'La categoría % ya tiene depreciación registrada: la vida útil se puede cambiar, pero no dejar vacía.', v_codigo using errcode = 'P0001';
   end if;
-  -- Con activos dentro, lo que no se deprecia no pasa a depreciarse ni cambia de cuenta: eso es una reclasificación.
-  if exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo and not c.deprecia
-               and (v_deprecia or c.cuenta_activo <> coalesce(v_activo, ''))
-               and exists (select 1 from app.activo_fijo a where a.org_id = v_org and a.categoria = v_codigo)) then
-    raise exception 'La categoría % no se deprecia y ya tiene activos: no puede pasar a depreciarse ni cambiar su cuenta del activo. Eso se hace como reclasificación, que todavía no está en el sistema.', v_codigo using errcode = 'P0001';
+  -- Con activos dentro, «se deprecia» no cambia; y lo que no se deprecia tampoco cambia de cuenta: eso es una reclasificación.
+  if exists (select 1 from app.activo_fijo a where a.org_id = v_org and a.categoria = v_codigo and a.estado <> 'baja') then
+    if exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo and c.deprecia <> v_deprecia) then
+      raise exception 'La categoría % tiene activos: no puede pasar de «se deprecia» a «no se deprecia» ni al revés. Crea otra categoría para lo que sea distinto.', v_codigo using errcode = 'P0001';
+    end if;
+    if exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_codigo and not c.deprecia and c.cuenta_activo <> coalesce(v_activo, '')) then
+      raise exception 'La categoría % no se deprecia y ya tiene activos: su cuenta del activo no se cambia. Eso se hace como reclasificación, que todavía no está en el sistema.', v_codigo using errcode = 'P0001';
+    end if;
   end if;
   v_motivo := app.obl_texto(p_datos -> 'motivo', 'el motivo del cambio', 200, false);
   if v_motivo is null

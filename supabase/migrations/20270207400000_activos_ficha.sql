@@ -85,19 +85,22 @@ select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', '  v_ubicac
     raise exception 'la categoría % no se deprecia: deja vacíos el valor residual y la vida útil', v_categoria using errcode = 'P0001';
   end if;
   v_ubicacion := app.obl_texto($d$);
--- Lo que está en los libros como terreno u obra sale de ahí solo por reclasificación. «En los libros»: tiene asiento de compra o saldo
--- inicial depreciado, o la cuenta de su categoría tiene más saldo del que explican los demás activos (saldo de apertura sin asiento anotado).
+-- Un terreno u obra comprado contra su cuenta sale de ahí solo por reclasificación; lo mal anotado en otra cuenta se corrige.
 select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)', $a$      raise exception 'un activo dado de baja ya no se corrige' using errcode = 'P0001';
     end if;$a$,
   $d$      raise exception 'un activo dado de baja ya no se corrige' using errcode = 'P0001';
     end if;
     if v_viejo.categoria <> v_categoria and exists (
-         select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_viejo.categoria and not c.deprecia
-           and (v_viejo.asiento_id is not null or v_viejo.dep_inicial_hasta is not null
-             or (select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta q on q.org_id = v_org and q.id = l.cuenta_id
-                 where l.org_id = v_org and q.codigo = c.cuenta_activo)
-                > (select coalesce(sum(o.costo), 0) from app.activo_fijo o where o.org_id = v_org and o.categoria = c.codigo and o.estado <> 'baja' and o.id <> v_id))) then
-      raise exception '% está en los libros en una categoría que no se deprecia: pasarlo a otra se hace como reclasificación, que todavía no está en el sistema.', v_viejo.codigo using errcode = 'P0001';
+         select 1 from app.activo_categoria c
+         join app.asiento_linea l on l.org_id = c.org_id and l.asiento_id = v_viejo.asiento_id
+         join app.cuenta q on q.org_id = l.org_id and q.id = l.cuenta_id and q.codigo = c.cuenta_activo
+         where c.org_id = v_org and c.codigo = v_viejo.categoria and not c.deprecia) then
+      raise exception '% se compró contra la cuenta de su categoría, que no se deprecia: pasarlo a otra se hace como reclasificación, que todavía no está en el sistema.', v_viejo.codigo using errcode = 'P0001';
+    end if;
+    -- 6. Terminado de depreciar, bajar el residual cargaría de golpe lo de años que ya pasaron.
+    if (v_viejo.vida_util_anios, v_viejo.valor_residual) is distinct from (v_vida::int, v_residual)
+       and exists (select 1 from app.activo_depreciado(v_org) d where d.activo_id = v_id and d.acumulada > 0 and d.acumulada >= v_viejo.costo - v_viejo.valor_residual) then
+      raise exception '% ya terminó de depreciarse: su valor residual y su vida útil no se cambian. Si están mal, anula antes su depreciación.', v_viejo.codigo using errcode = 'P0001';
     end if;$d$);
 -- Con depreciación registrada: la disponibilidad queda fija; vida útil y residual cambian hacia adelante y con motivo.
 select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)',
@@ -111,6 +114,9 @@ select pg_temp.parchar_activos('public.guardar_activo(uuid, jsonb)',
       end if;
       if (v_viejo.vida_util_anios, v_viejo.valor_residual) is distinct from (v_vida::int, v_residual) and v_motivo is null then
         raise exception 'escribe el motivo del cambio de la vida útil o del valor residual' using errcode = 'P0001';
+      end if;
+      if v_vida is null and exists (select 1 from app.activo_categoria c where c.org_id = v_org and c.codigo = v_categoria and c.vida_util_anios is null) then
+        raise exception '% ya tiene depreciación registrada y su categoría no tiene vida útil: no puede quedar sin la suya.', v_viejo.codigo using errcode = 'P0001';
       end if;
       if v_residual > v_costo - (select d.acumulada from app.activo_depreciado(v_org) d where d.activo_id = v_id) then
         raise exception 'el valor residual es demasiado alto: con lo ya depreciado, % valdría menos que eso', v_viejo.codigo using errcode = 'P0001';
@@ -153,6 +159,19 @@ select pg_temp.parchar_activos('app.gestion_faltas(uuid, int)', '  return v_falt
       || ' vida útil y su depreciación no se calcula: complétala en Configuración, Activos fijos.');
   end if;
   return v_faltas;$d$);
+-- Lo pendiente de una gestión sin cerrar va primero: registrado con el año nuevo, su gasto caería en el año equivocado.
+select pg_temp.parchar_activos('public.registrar_depreciacion(date, numeric)',
+  $a$  v_anterior := (date_trunc('year', p_hasta) - interval '1 day')::date;
+  if exists (select 1 from app.periodo p where p.org_id = v_org and p.fecha_fin = v_anterior and p.estado = 'abierto')
+     and exists (select 1 from app.depreciacion_calculo(v_org, v_anterior)) then
+    raise exception 'Registra primero la depreciación al %: hay meses de ese año sin depreciar.', to_char(v_anterior, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;$a$,
+  $d$  select min(g.fecha_fin) into v_anterior from app.gestion g
+  where g.org_id = v_org and g.fecha_fin < p_hasta and g.etapa <> 'cerrada'
+    and (exists (select 1 from app.depreciacion_calculo(v_org, g.fecha_fin)) or exists (select 1 from app.activo_sin_vida(v_org, g.fecha_fin)));
+  if v_anterior is not null then
+    raise exception 'Registra primero la depreciación al %: hay meses de esa gestión sin depreciar. Si ese mes está cerrado, reábrelo (si la gestión está en revisión, antes devuélvela a ajustes); si a un activo le falta la vida útil, complétala en Configuración, Activos fijos.', to_char(v_anterior, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;$d$);
 drop function pg_temp.parchar_activos(regprocedure, text, text);
 
 -- ---------------------------------------------------------------- consultas
