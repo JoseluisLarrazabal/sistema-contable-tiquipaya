@@ -31,9 +31,10 @@ test("camposHR: textos del ejemplo del documento", () => {
 });
 
 test("parsearAjuste", () => {
-  assert.deepEqual(parsearAjuste('{"x":1.5,"y":-2}'), { x: 1.5, y: -2, papel: "carta" }); // guardado antes de que hubiera rollo
-  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"rollo"}').papel, "rollo");
-  for (const raw of [null, "", "no", '{"x":"1","y":0}', '{"x":99,"y":0}', "null"]) assert.deepEqual(parsearAjuste(raw), { x: 0, y: 0, papel: "carta" });
+  assert.equal(parsearAjuste('{"x":1.5,"y":-2}').papel, "carta"); // guardado antes de que hubiera rollo
+  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"rollo"}').papel, "rollo"); // puesto ya configurado: sigue en rollo
+  assert.equal(parsearAjuste('{"papel":"rollo"}').papel, "rollo");
+  for (const raw of [null, "", "no", "null", '{"papel":"a4"}']) assert.deepEqual(parsearAjuste(raw), { papel: "carta" });
 });
 
 test("camposHR: la semana lleva la gestión solo si no es el año de la fecha (28-dic-2026 = semana 1 de 2027)", () => {

@@ -8,6 +8,7 @@ import { ErrorCampo, FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
 import { imprimirComo } from "@/lib/imprimir";
+import { Emblema } from "@/components/recibos-impresos";
 import { rutaAsiento } from "@/lib/libros";
 import { SelectorCuenta } from "../../configuracion/conceptos/selector-cuenta";
 import { guardarCuentaTraspaso, registrarTraspasoFondo } from "./acciones";
@@ -88,7 +89,7 @@ function Constancia({ t, org }: { t: TraspasoFondo; org: string }) {
     <div className="print-root" aria-hidden="true">
       <article className="arq-doc">
         <header className="arq-cab">
-          <div><h1>Constancia de traspaso entre fondos</h1><p>{org}</p></div>
+          <div className="doc-marca"><Emblema /><div><h1>Constancia de traspaso entre fondos</h1><p>{org}</p></div></div>
           <div className="arq-meta"><b>Asiento N.º {t.numero}</b><br />{formatearFecha(t.fecha)}</div>
         </header>
         <dl className="arq-res">
