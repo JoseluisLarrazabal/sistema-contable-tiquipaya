@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Versión | 2, del 24-dic-2026. Reemplaza la del 18 y 21-dic e incorpora los ajustes del CEO del 23-dic |
+| Versión | 3, del 27-dic-2026. Incorpora los ajustes del CEO del 23 y del 26-dic y los cambios de Anett aprobados por el CTO el 27-dic |
 | Orden del CTO | 24-dic: implementar las mejoras y correcciones del CEO «y adaptarlas al plan de implementación, que quede un solo nuevo plan» |
 | Alcance | Todo P1, P2 y P3 al 28-dic: nada queda para enero (CTO, 21-dic) |
 | Ajustes del CEO | Contraste punto por punto: [`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md). Formato de los libros: [`fuentes/especificacion-libro-diario-ceo-v2.md`](fuentes/especificacion-libro-diario-ceo-v2.md) |
-| Estado al 25-dic | **259 de 326 puntos (79 %)**. Los 13 puntos del CEO están en `main` y en producción, cada uno con su prueba: [cómo quedó cada uno](fuentes/respuestas-ceo-2026-12-23-informe.md#cómo-quedó-cada-punto-25-dic). 49 tareas abiertas en Linear: 42 de Anett y 7 sin asignar, del equipo técnico |
+| Estado al 27-dic | **272 de 326 puntos (83 %)**, sin contar los pedidos posteriores al 21-dic, que no tienen puntos. Los 13 puntos del CEO están en producción: [cómo quedó cada uno](fuentes/respuestas-ceo-2026-12-23-informe.md#cómo-quedó-cada-punto-25-dic). También sus pedidos del 26-dic: el módulo «Plan de cuentas» completo, «El día del sindicato», y las cajas y bancos con sus nombres; las reglas de activos fijos terminan de publicarse con la etapa 3. No queda nada por construir de lo pedido |
 
 Este es el único documento que dice qué sigue y en qué orden. Los demás `plan-*.md` describen cómo se construye cada módulo.
 
@@ -61,7 +61,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | EF-03, EF-04, EF-05 · **CEO** | **Hechas.** Flujo de efectivo, cambios en el patrimonio y notas ([`plan-estados-financieros.md`](plan-estados-financieros.md)) |
 | CTB-09, CTB-05 | **Hechas:** ajustes, cierre de gestión y traslado del resultado ([`plan-cierre-gestion.md`](plan-cierre-gestion.md)) |
 | EF-32, EF-33 | **Hechas:** revisión, aprobación y emisión por QUIVO |
-| EF-07, EF-08 | Reportes detallados y exportación (Anett, 27-dic) |
+| EF-07, EF-08 | Reportes por periodo de ingresos, egresos y ventas de materiales, con Excel: publicados el 27-dic (#146). Los cierra Anett al revisarlos |
 
 ### 4. Conciliación, dólares y subcuentas
 
@@ -74,7 +74,9 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | CTB-07 | **Hecha** (24-dic). Cambio de versión del plan de cuentas: los saldos pasan con asientos, por socio, fondo y deuda ([`plan-cambio-plan.md`](plan-cambio-plan.md)). Migración `20270206400000`, prueba 186 |
 | KAR-04, APO-01 | Kardex y aportes |
 
-**Pedidos del CEO (26-dic):** «Plan de cuentas» como módulo propio, con contraseña, alta a mano y subcuentas que aparecen solas en cobro: aprobado por el CTO, en construcción ([`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md)). Reglas de activos fijos y depreciaciones: contrastadas, aprobadas para construir ([`plan-activos-reglas-ceo.md`](plan-activos-reglas-ceo.md)).
+**Pedidos del CEO (26-dic):** «Plan de cuentas» como módulo propio, con contraseña, alta a mano y subcuentas que aparecen solas en cobro: **hechas sus cuatro partes** (27-dic, [`plan-modulo-plan-cuentas.md`](plan-modulo-plan-cuentas.md)). Reglas de activos fijos y depreciaciones: **hechas sus cuatro etapas** ([`plan-activos-reglas-ceo.md`](plan-activos-reglas-ceo.md)). «El día del sindicato» en Resumen: **hecho** ([`plan-dia-sindicato.md`](plan-dia-sindicato.md)).
+
+**Cambios de Anett (PR #140, aprobados por el CTO el 27-dic):** publicados por partes (#142 a #144 y #146 a #149): rediseño, arqueo, fichas y reportes por periodo, mínimo de 27 hojas, «Otro…», planillas y reposición de material. Lo que quedó distinto está en el comentario de cierre del PR.
 
 ### 5. Lo último en entrar, y lo primero en quedar fuera
 
@@ -87,10 +89,10 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | COM-02 | **Hecha** (24-dic): del número de un recibo a su asiento y su operación, con los anulados visibles. Sin archivos adjuntos. Migración `20270206660000`, prueba 156 |
 | DASH-01 | **Hecha** (25-dic): «Resumen», con los saldos y lo que hay que atender. Sin migración |
 | SEG-04 | **Cumplida sin código:** ninguna gestión se retira de la base ([`respaldo.md`](respaldo.md#gestiones-anteriores)) |
-| EF-06, SEG-01, BEN-01 | Indicadores y usuarios (Anett). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
+| EF-06, SEG-01, BEN-01 | Indicadores y datos del usuario: publicados el 27-dic (#146). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
 | QA-04 | **Construida** (25-dic): la gestión completa del capítulo 9 da sus mismos saldos y estados ([detalle](entrega/qa/QA-01-trazabilidad.md#gestión-simulada-completa-qa-04)). Prueba 192 |
 | IMP-02 | Manual y acta. QA-02 queda cubierta por QA-04 |
-| RSK-01 a RSK-08 | Reskin con la línea gráfica de QUIVO (CTO, 25-dic): proyecto P5 en Linear, SIS-224 a SIS-231, lo implementa Anett después de PLA-01 y de los libros V3. Referencia: repositorio privado `Quivo-enterprise/Quivo-UI-UX`. Se traen los valores de sus tokens, no su código: este repositorio es público. Hasta entonces se quedan los colores actuales. No cambia lo impreso ni el orden de los libros |
+| RSK-01 a RSK-08 | Reskin con la línea gráfica de QUIVO (CTO, 25-dic): **publicado el 27-dic** (#142, [`plan-reskin-quivo.md`](plan-reskin-quivo.md)). Proyecto P5 en Linear, SIS-224 a SIS-231. Referencia: repositorio privado `Quivo-enterprise/Quivo-UI-UX`. Se traen los valores de sus tokens, no su código: este repositorio es público. No cambia lo impreso ni el orden de los libros |
 
 **Cierre de la gestión:** DOC-01 mantiene el informe contable y la guía al día con cada cambio unido.
 
@@ -223,7 +225,12 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 
 | Qué | Quién | Hasta |
 |---|---|---|
-| Permiso para unir y para actualizar la base de producción | CTO | Cada vez |
+| Permiso para unir y para actualizar la base de producción | CTO | Dado el 27-dic mientras no haya operaciones; desde el primer cobro real, cada vez |
+| Correr `pnpm cargar:configuracion --aplicar` (14 conceptos a importe libre) | CTO | Antes del primer cobro |
+| Imprimir una hoja de ruta sobre el formulario real | CTO | Antes del primer cobro |
+| Decidir si la auxiliar cobra la reposición de material | CTO | Antes del primer cobro |
+| Pago de GitHub: el respaldo diario automático está parado desde el 24-dic | CTO | Cuanto antes; mientras tanto, respaldo a mano |
+| Valores y cuentas de planillas (SIS-175); vida útil y fondo de las categorías de activos; preguntas de conceptos | Contadora, por Anett | Antes de la primera planilla y de la primera depreciación |
 | Precios menores que faltan, bancos (CFG-03, DEC-42). Los precios principales y los feriados nacionales de 2027 ya están listos | Contadora, por Anett | 26-dic al mediodía |
 | Aclarar las 134 filas dudosas que quedan de la lista de socios | Contadora | Antes del 28-dic |
 | Modelo de la impresora térmica y formulario preimpreso | Contadora, por Anett | 26-dic |
