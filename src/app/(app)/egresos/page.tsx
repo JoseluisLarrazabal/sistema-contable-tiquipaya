@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { exigirRol } from "@/lib/sesion";
 import { LECTURA, soloMira } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
@@ -24,7 +25,7 @@ async function Pantalla() {
   // un error se perdería el formulario y la clave de un egreso que quizá ya se registró. La pantalla relee sola y avisa si no puede.
   return (
     <section className="view" aria-labelledby="titulo">
-      <h1 id="titulo" className="h1-eg">Egresos</h1>
+      <div className="sec-head"><h1 id="titulo" className="h1-eg">Egresos</h1><Link href="/egresos/reporte" className="btn">Reporte por periodo</Link></div>
       <Egresos usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} inicial={lectura.ok ? lectura : null} />
     </section>
   );

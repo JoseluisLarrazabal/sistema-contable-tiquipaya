@@ -9,6 +9,10 @@ export const LINEAS = {
 };
 const COLUMNAS = { 0: "nro cli", 1: "nombre", 5: "codigo", 12: "direccion" };
 
+// ID-05: el número de móvil y la doble herramienta van en sus campos. Estos son los textos que antes se escribían en la nota.
+const esDoble = (t) => /^DOBLE HERRAMIENTA$/i.test(t);
+const textoMovil = (n) => `Móvil ${n}`;
+
 const limpio = (s) => (s ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
 const sinTildes = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 // El sistema anterior exporta estos signos con la codificación de MS-DOS.
@@ -129,8 +133,14 @@ export function leerSocios(csv, hoy) {
     if (!p.placa && !p.vacia) return duda("La placa no se reconoce");
     const anio = /^\d{4}$/.test(f[8] ?? "") && Number(f[8]) >= 1950 && Number(f[8]) <= anioHoy + 1 ? Number(f[8]) : null;
     const movil = l.modalidad === "radio_movil" ? /\d+/.exec(f[7].replace(/^0$/, ""))?.[0] : null;
-    const nota = [movil && `Móvil ${Number(movil)}`, /^(TITULAR|RADIO MOVIL)?$/i.test(observacion) ? null : observacion, titulo && `Título ${titulo[1]}`, ...enNombre].filter(Boolean).join(" · ").slice(0, 500) || null;
-    (p.cero ? bloqueadas : buenas).push({ ...r, ...l, tipo: "socio", placa: p.placa, anio, nota, bloqueada: p.cero });
+    const numero = /^[1-9]\d{0,5}$/.test(String(Number(movil))) ? String(Number(movil)) : null;
+    const doble = esDoble(observacion);
+    const resto = [/^(TITULAR|RADIO MOVIL)?$/i.test(observacion) || doble ? null : observacion, titulo && `Título ${titulo[1]}`, ...enNombre];
+    const unir = (partes) => partes.filter(Boolean).join(" · ").slice(0, 500) || null;
+    // `nota` lo lleva todo (bloqueados y dudas); `aparte`, sin lo que un vehículo activo guarda en sus campos.
+    const nota = unir([movil && textoMovil(Number(movil)), doble ? observacion : null, ...resto]);
+    const aparte = unir([movil && !numero && textoMovil(Number(movil)), ...resto]);
+    (p.cero ? bloqueadas : buenas).push({ ...r, ...l, tipo: "socio", placa: p.placa, anio, nota, aparte, movil: numero, doble, bloqueada: p.cero });
   });
 
   // Una placa, un vehículo vigente.
@@ -165,7 +175,7 @@ export function leerSocios(csv, hoy) {
   // Sin placa no hay vehículo que guardar: entra solo la persona.
   const bloqueados = listas.filter((b) => b.bloqueada).map(({ placa, modalidad, linea, anio, persona, nota }) => ({ placa, modalidad, linea, anio, persona,
     nota: [`Código 0 en la lista anterior: ${duenos.some((x) => x.placa === placa) ? "vendió la herramienta" : "bloqueado"}. No se sabe la fecha`, nota].filter(Boolean).join(" · ").slice(0, 500) }));
-  const vehiculos = listas.filter((b) => b.placa && !b.bloqueada).map(({ placa, modalidad, linea, anio, nota, persona }) => ({ placa, modalidad, linea, anio, nota, persona }));
+  const vehiculos = listas.filter((b) => b.placa && !b.bloqueada).map(({ placa, modalidad, linea, anio, aparte, movil, doble, persona }) => ({ placa, modalidad, linea, anio, nota: aparte, movil, doble, persona }));
   // Sin vehículo no hay dónde guardar su observación: se avisa, no se pierde.
   const avisos = listas.filter((b) => !b.placa && b.observacion && !/^TITULAR$/i.test(b.observacion))
     .map((b) => ({ fila: b.fila, codigo: b.codigo, nombre: b.nombre, linea: b.linea ?? "", observacion: b.observacion, motivo: "Se carga, pero sin vehículo no se guarda su observación" }));
@@ -194,7 +204,7 @@ export function planificar(datos, hay, exentar, tope) {
   const previas = new Set(hay.previas.filter((h) => h.gestion === exentar?.gestion).map((h) => h.vehiculo_id));
   const ids = new Map(), usados = new Set();
   const enLista = new Set(datos.vehiculos.map((v) => v.placa));
-  const personas = [], vehiculos = [], exentos = [], bloqueados = [], cierres = [];
+  const personas = [], vehiculos = [], exentos = [], bloqueados = [], cierres = [], completar = [];
   for (const p of datos.personas) {
     let ya = p.documento ? porDoc.get(p.documento) : undefined;
     if (ya && !contenido(ya.nombre, p.nombre)) { choque(p.nombre, `Su documento ya es de ${ya.nombre}`); continue; }
@@ -249,8 +259,25 @@ export function planificar(datos, hay, exentar, tope) {
     if (otra) choque(v.placa, `¿Es el vehículo ${otra.placa_actual}, que su titular ya tiene en el sistema?`);
     else if (!ya) vehiculos.push(v);
     else if (ya.placa_actual !== v.placa || ya.titular_id !== ids.get(v.persona)) choque(v.placa, `En el sistema cambió: ${ya.placa_actual ? `placa ${ya.placa_actual}, ${ya.titular_nombre ?? "sin titular"}` : "está de baja"}`);
-    else if (exentar && ya.desde === exentar.desde && !previas.has(ya.id)) exentos.push(ya.id);
+    else {
+      if (exentar && ya.desde === exentar.desde && !previas.has(ya.id)) exentos.push(ya.id);
+      // Cargado antes de que existieran los campos: se pasa lo que la nota trae tal como lo escribía este programa, si el campo sigue vacío.
+      const partes = (ya.nota ?? "").split(" · ");
+      const movil = v.movil && ya.modalidad === "radio_movil" && !ya.nro_movil && partes.includes(textoMovil(v.movil)) ? v.movil : null;
+      const doble = v.doble && !ya.es_doble && partes.some(esDoble);
+      if (movil || doble) completar.push({ id: ya.id, movil, doble, partes });
+    }
   }
+  // El número no se repite entre vehículos activos: si dos lo piden, o uno ya lo tiene, no se pone y queda en la nota.
+  const usos = new Map();
+  for (const x of [...vehiculos, ...completar, ...hay.vehiculos.map((v) => ({ movil: v.baja_fecha ? null : v.nro_movil }))]) if (x.movil) usos.set(x.movil, (usos.get(x.movil) ?? 0) + 1);
+  const repetido = (x) => Boolean(x.movil) && usos.get(x.movil) > 1;
+  const repetidos = [...vehiculos, ...completar].filter(repetido).length;
+  const nuevos = vehiculos.map((v) => (repetido(v) ? { ...v, movil: null, nota: [textoMovil(v.movil), v.nota].filter(Boolean).join(" · ").slice(0, 500) } : v));
+  const completos = completar.map(({ id, movil, doble, partes }) => {
+    const pone = repetido({ movil }) ? null : movil;
+    return { id, movil: pone, doble, nota: partes.filter((p) => !(pone && p === textoMovil(pone)) && !(doble && esDoble(p))).join(" · ") };
+  }).filter((x) => x.movil || x.doble);
   const ocupados = new Set(); // dos bloqueados con la misma placa van en días distintos: no se sabe cuál fue primero
   for (const b of datos.bloqueados) {
     if (!b.placa) continue;
@@ -265,5 +292,5 @@ export function planificar(datos, hay, exentar, tope) {
   }
   const usadas = new Set([...personas.flatMap((p) => p.lineas), ...vehiculos.map((v) => v.linea), ...bloqueados.map((b) => b.linea)]);
   const codigos = new Set(hay.lineas.map((l) => l.codigo));
-  return { lineas: [...usadas].filter((l) => !codigos.has(l)), personas, vehiculos, bloqueados, cierres, reabiertas, exentos, ids, choques };
+  return { lineas: [...usadas].filter((l) => !codigos.has(l)), personas, vehiculos: nuevos, bloqueados, cierres, reabiertas, exentos, ids, choques, completar: completos, repetidos };
 }

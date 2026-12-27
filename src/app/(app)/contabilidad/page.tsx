@@ -107,6 +107,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
           <h1 id="titulo" className="h1-caja">Contabilidad</h1>
           <div className="rep-acciones">
             {escribe(ctx.rol) && <Link href="/contabilidad/estados" className="btn">Estados financieros</Link>}
+            {escribe(ctx.rol) && <Link href="/contabilidad/indicadores" className="btn">Indicadores</Link>}
             {escribe(ctx.rol) && <Link href="/contabilidad/conciliacion" className="btn">Control de saldos</Link>}
             {escribe(ctx.rol) && <Link href="/contabilidad/conciliacion-banco" className="btn">Conciliación bancaria</Link>}
             <Link href="/contabilidad/asientos" className="btn">Asientos manuales</Link>

@@ -8,7 +8,8 @@ import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
 import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
-import { Fecha, Motivo, SelectLinea, SelectModalidad } from "../../campos";
+import { Fecha, Motivo, SelectLinea } from "../../campos";
+import { CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
 import { autorizacionHojas, fichaVehiculo, hojasPrevias, idValido, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
@@ -84,6 +85,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               <span className="v">{titularId ? <Link href={`/socios/persona/${titularId}`}>{titular}</Link> : (titular ?? "—")}</span></div>
             <div className="kv"><span className="k">Código</span><span className="v num">{v.codigo}</span></div>
             <div className="kv"><span className="k">Modalidad</span><span className="v">{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</span></div>
+            {v.nro_movil && <div className="kv"><span className="k">Número de móvil</span><span className="v num">{v.nro_movil}</span></div>}
+            {v.es_doble && <div className="kv"><span className="k">Herramienta</span><span className="v">Doble (chofer)</span></div>}
             {v.anio && <div className="kv"><span className="k">Año</span><span className="v num">{v.anio}</span></div>}
           </div>
           {v.nota && <p className="hint">{v.nota}</p>}
@@ -219,9 +222,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="dv-codigo" name="codigo" etiqueta="Código" maxLength={20} defaultValue={v.codigo} />
                   <SelectLinea id="dv-linea" lineas={lineas} valor={v.linea_id} vacio="Sin cambio" />
-                  <SelectModalidad id="dv-modalidad" valor={v.modalidad} />
+                  <CamposModalidad pre="dv-" modalidad={v.modalidad} nroMovil={v.nro_movil} doble={v.es_doble} />
                   <Campo id="dv-anio" name="anio" etiqueta="Año (opcional)" inputMode="numeric" maxLength={4} defaultValue={v.anio ?? ""} />
-                  <Campo id="dv-nota" name="nota" etiqueta="Notas (opcional)" maxLength={500} defaultValue={v.nota ?? ""} ayuda="Por ejemplo, el número de móvil. Las ve quien puede ver la ficha." />
+                  <Campo id="dv-nota" name="nota" etiqueta="Notas (opcional)" maxLength={500} defaultValue={v.nota ?? ""} ayuda="Lo que no tenga su propio campo. Las ve quien puede ver la ficha." />
                 </FormAccion>
               </details>
             </>

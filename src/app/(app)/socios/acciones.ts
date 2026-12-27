@@ -8,6 +8,13 @@ const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
 const motivo = (f: FormData, obligatorio = false) => texto(f, "motivo", "Motivo", 200, obligatorio);
 
+// ID-05: solo dígitos y sin ceros delante, para que 777, 0777 y «Móvil 777» no sean tres móviles. La base lo exige igual.
+function numeroMovil(f: FormData): string | null {
+  const n = texto(f, "nro_movil", "Número de móvil", 20);
+  if (n !== null && !/^[1-9]\d{0,5}$/.test(n)) throw new Invalida("Escribe el número de móvil solo con números, sin ceros delante.", "nro_movil");
+  return n;
+}
+
 export const guardarPersona = accion(async (f, rpc) => {
   const id = uuidOpcional(f, "id");
   const nombre = texto(f, "nombre", "Nombre", 120, true);
@@ -15,9 +22,11 @@ export const guardarPersona = accion(async (f, rpc) => {
   const documento = texto(f, "documento", "Documento", 30);
   const telefono = texto(f, "telefono", "Teléfono", 30);
   const direccion = texto(f, "direccion", "Dirección", 200);
+  const nacimiento = fecha(f, "fecha_nacimiento");
+  const tipoIngreso = texto(f, "tipo_ingreso", "Tipo de ingreso", 60);
   const codigo = id ? null : texto(f, "codigo", "Código", 20);
-  // En edición '' borra el documento, el teléfono o la dirección; en alta, null y '' dan lo mismo.
-  const datos = { p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "", p_direccion: direccion ?? "" };
+  // En edición '' borra el documento, el teléfono, la dirección, la fecha de nacimiento o el tipo de ingreso; en alta, null y '' dan lo mismo.
+  const datos = { p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "", p_direccion: direccion ?? "", p_fecha_nacimiento: nacimiento ?? "", p_tipo_ingreso: tipoIngreso ?? "" };
   if (id) {
     await rpc("guardar_persona", { p_id: id, ...datos });
     return { ok: "Datos guardados." };
@@ -46,6 +55,7 @@ export const registrarVehiculo = accion(async (f, rpc) => {
   const id = await rpc("registrar_vehiculo", {
     p_codigo: texto(f, "codigo", "Código", 20), p_modalidad: modalidad(f, "modalidad"), p_linea_id: uuidOpcional(f, "linea"),
     p_placa: placa(f, "placa"), p_titular_id: uuid(f, "persona", "Elige el titular."), p_desde: fecha(f, "desde"),
+    p_es_doble: f.get("es_doble") === "true", p_nro_movil: numeroMovil(f),
   });
   return { ok: "Vehículo registrado.", ir: `/socios/vehiculo/${id as string}` };
 });
@@ -67,7 +77,10 @@ export const darBajaVehiculo = accion(async (f, rpc) => {
 });
 
 export const guardarVehiculo = accion(async (f, rpc) => {
-  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: uuidOpcional(f, "linea"), p_modalidad: modalidad(f, "modalidad"), p_anio: f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : 0, p_nota: texto(f, "nota", "Notas", 500) ?? "" });
+  const mod = modalidad(f, "modalidad");
+  // El campo del móvil solo existe en radio móvil: ahí '' lo borra; en las demás no se manda y la base lo quita.
+  const movil = mod === "radio_movil" ? (numeroMovil(f) ?? "") : null;
+  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: uuidOpcional(f, "linea"), p_modalidad: mod, p_anio: f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : 0, p_nota: texto(f, "nota", "Notas", 500) ?? "", p_es_doble: f.get("es_doble") === "true", p_nro_movil: movil });
   return { ok: "Datos guardados." };
 });
 

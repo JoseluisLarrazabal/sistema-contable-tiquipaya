@@ -75,7 +75,7 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
 
 ## Socios y vehículos (CTO)
 
-`pnpm cargar:socios` carga la «Lista de socios» que imprime el sistema anterior del sindicato: personas, afiliación a su línea, vehículos con placa, año y notas, e inquilinos (como clientes). **La lista tiene datos personales: nunca entra al repositorio, a Linear ni a un documento.** El programa se niega a leerla desde aquí y solo imprime cantidades.
+`pnpm cargar:socios` carga la «Lista de socios» que imprime el sistema anterior del sindicato: personas, afiliación a su línea, vehículos con placa, año y notas, e inquilinos (como clientes). **La lista tiene datos personales: nunca entra al repositorio, a Linear ni a un documento.** El programa se niega a leerla desde aquí y solo imprime cantidades. El número de móvil y «DOBLE HERRAMIENTA» van a sus campos, no a la nota; al repetir, a lo ya cargado se le completan desde la nota si siguen vacíos. Si dos vehículos traen el mismo número, no se pone en ninguno: sale como cantidad.
 
 Usa las mismas variables que el programa de arriba, y además:
 

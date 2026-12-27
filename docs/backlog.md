@@ -182,7 +182,7 @@ Pedidas en la capacitación; sin puntos. Todas de Anett (CTO, 23-dic). Origen y 
 
 | ID | Título | Tipo | Módulo | Rol | Pri | Est | Depende | Criterio de aceptación |
 |---|---|---|---|---|---|---|---|---|
-| ID-05 | Número de radiomóvil en el vehículo (contadora, 23-dic) | M | Socios | CON | 2 | — | ID-02 | Solo en radiomóvil; no se repite entre activos; se busca por ese número |
+| ID-05 | Número de radiomóvil en el vehículo (contadora, 23-dic) | M | Socios | CON | 2 | — | ID-02 | Solo en radiomóvil; no se repite entre activos; se busca por ese número. Hecho el 27-dic (`20270208400000` / 212): solo dígitos, sin ceros delante |
 | OPE-03 | Otros ingresos: «Fondo auxiliar» en lugar de «Sin fondo» (contadora, 23-dic) | M | Tesorería | CON | 2 | — | DEC-42 | La opción se lee igual en pantalla, recibo e informes |
 | OPE-04 | Egresos: el fondo sale del concepto, sin elegirlo (contadora, 23-dic) | M | Tesorería | CON | 2 | — | DEC-42 | Un egreso sin elegir fondo aparece en el informe por fondo correcto |
 | CAT-04 | Afiliación con importe libre (contadora, 23-dic) | M | Catálogos | CON | 2 | — | CAT-02 | La contadora escribe el monto; recibo y asiento salen por ese importe |

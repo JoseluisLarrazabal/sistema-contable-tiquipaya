@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Icono } from "@/components/icono";
-import { formatearPlaca, MAX_FILAS, placaDe, prepararFilas, type Fila } from "@/lib/buscar";
+import { buscable, formatearPlaca, MAX_FILAS, placaDe, prepararFilas, type Fila } from "@/lib/buscar";
 import { salir } from "@/lib/acciones-sesion";
 import { buscarSocios } from "@/lib/acciones-busqueda";
 
@@ -75,7 +75,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
     poner([]);
     setAbierto(false);
     const t = valor.trim();
-    if (t.length < 3) {
+    if (!buscable(t)) {
       setEstado(t ? "corto" : "reposo");
       return;
     }
@@ -167,6 +167,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
                   {f.placa_historica && f.placa_coincidente && <span className="sub"> · placa anterior {formatearPlaca(f.placa_coincidente)}</span>}
                   {f.baja_fecha && <span className="sub"> · de baja</span>}
                   {!f.vehiculo_id && <span className="sub"> · sin vehículo</span>}
+                  {f.coincidencia === "movil" && <span className="sub"> · por número de móvil</span>}
                 </span>
                 <span className="ci">{docDe(f)}</span>
               </li>

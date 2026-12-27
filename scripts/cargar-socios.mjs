@@ -16,8 +16,8 @@ import { LINEAS, leerSocios, planificar } from "./carga-socios-datos.mjs";
 
 const e = process.env;
 const url = e.NEXT_PUBLIC_SUPABASE_URL, clave = e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const hecho = { personas: 0, afiliaciones: 0, vehiculos: 0, bloqueados: 0, bajas: 0, exentos: 0 };
-const cuenta = () => `${hecho.personas} personas, ${hecho.afiliaciones} afiliaciones, ${hecho.vehiculos} vehículos, ${hecho.bloqueados} vehículos bloqueados, ${hecho.bajas} afiliaciones de código 0 cerradas y ${hecho.exentos} exenciones`;
+const hecho = { personas: 0, afiliaciones: 0, vehiculos: 0, bloqueados: 0, bajas: 0, exentos: 0, completados: 0 };
+const cuenta = () => `${hecho.personas} personas, ${hecho.afiliaciones} afiliaciones, ${hecho.vehiculos} vehículos, ${hecho.bloqueados} vehículos bloqueados, ${hecho.bajas} afiliaciones de código 0 cerradas, ${hecho.exentos} exenciones y ${hecho.completados} vehículos completados con número de móvil o doble herramienta`;
 function salir(m) {
   console.error(`\nDetenido: ${tapar(m, [url, clave, e.CON_CLAVE])}`);
   console.error(Object.values(hecho).some(Boolean) ? `Quedó cargado en esta corrida: ${cuenta()}. Corrige y vuelve a correr: lo ya cargado se salta.` : "No se escribió nada.");
@@ -84,7 +84,7 @@ const tope = exenta === null ? sumarDias(e.SOCIOS_DESDE, -1) : `${exenta - 1}-12
 const situacion = async () => planificar(datos, {
   personas: await leer("v_personas", "id,nombre,documento", ["id"]),
   afiliaciones: await leer("v_afiliaciones", "id,persona_id,linea_codigo,vigente_desde,vigente_hasta", ["id"]),
-  vehiculos: await leer("v_vehiculos", "id,placa_actual,titular_id,titular_nombre", ["id"]),
+  vehiculos: await leer("v_vehiculos", "id,placa_actual,titular_id,titular_nombre,modalidad,baja_fecha,nota,es_doble,nro_movil", ["id"]),
   ...(await leer("v_historial_vehiculo", "vehiculo_id,tipo,valor,persona_id,vigente_desde,vigente_hasta", ["vehiculo_id", "tipo", "vigente_desde"])).reduce((r, h) => (r[h.tipo === "placa" ? "placas" : "titulares"].push(h), r), { placas: [], titulares: [] }),
   previas: await leer("v_hojas_previas", "vehiculo_id,gestion", ["vehiculo_id", "gestion"]),
   lineas: await leer("v_lineas", "id,codigo", ["id"]),
@@ -93,6 +93,8 @@ const plan = await situacion();
 if (plan.choques.length) console.log(`No se tocan ${plan.choques.length} que ya están en el sistema con otro valor (detalle en ${guardar("-ya-en-el-sistema.csv", [["que", "motivo"], ...plan.choques.map((c) => [c.que, c.motivo])])}).`);
 const porExentar = exenta === null ? 0 : plan.vehiculos.length + plan.exentos.length;
 console.log(`Por cargar: ${plan.lineas.length} líneas, ${plan.personas.filter((p) => !p.id).length} personas, ${plan.personas.reduce((n, p) => n + p.lineas.length, 0)} afiliaciones, ${plan.vehiculos.length} vehículos, ${plan.bloqueados.length} vehículos bloqueados, ${plan.cierres.length} afiliaciones de código 0 por cerrar${exenta === null ? "" : ` y ${porExentar} exenciones de ${exenta}`}.`);
+if (plan.completar.length) console.log(`Además, ${plan.completar.length} vehículos ya cargados pasan su número de móvil o doble herramienta de la nota a sus campos.`);
+if (plan.repetidos) console.log(`${plan.repetidos} vehículos quedan sin número de móvil porque se repite: sigue en su nota.`);
 if (!aplicar) {
   console.log("\nNo se escribió nada. Para cargarlo, repite con --aplicar.");
   process.exit(0);
@@ -122,7 +124,7 @@ for (const p of plan.personas) {
   }
 }
 for (const v of plan.vehiculos) {
-  const id = await llamar("registrar_vehiculo", { p_codigo: null, p_modalidad: v.modalidad, p_linea_id: lineas.get(v.linea), p_placa: v.placa, p_titular_id: plan.ids.get(v.persona), p_desde: e.SOCIOS_DESDE, p_anio: v.anio, p_nota: v.nota });
+  const id = await llamar("registrar_vehiculo", { p_codigo: null, p_modalidad: v.modalidad, p_linea_id: lineas.get(v.linea), p_placa: v.placa, p_titular_id: plan.ids.get(v.persona), p_desde: e.SOCIOS_DESDE, p_anio: v.anio, p_nota: v.nota, p_es_doble: v.doble, p_nro_movil: v.movil });
   hecho.vehiculos++;
   if (exenta !== null) await exentar(id);
 }
@@ -132,9 +134,13 @@ for (const b of plan.bloqueados) {
   hecho.bloqueados++;
 }
 for (const id of plan.exentos) await exentar(id);
+for (const c of plan.completar) { // '' borra la nota si no quedaba nada más; lo que no se manda no cambia
+  await llamar("guardar_vehiculo", { p_id: c.id, p_codigo: null, p_linea_id: null, p_modalidad: null, p_nota: c.nota, p_es_doble: c.doble || null, p_nro_movil: c.movil });
+  hecho.completados++;
+}
 
 const queda = await situacion();
 console.log(`\nCargado: ${cuenta()}.`);
-if (queda.choques.length > plan.choques.length || queda.personas.length || queda.vehiculos.length || queda.bloqueados.length || queda.cierres.length || queda.exentos.length) salir("al volver a leer, algo de la lista no quedó en el sistema: vuelve a correr sin --aplicar para verlo.");
+if (queda.choques.length > plan.choques.length || queda.personas.length || queda.vehiculos.length || queda.bloqueados.length || queda.cierres.length || queda.exentos.length || queda.completar.length) salir("al volver a leer, algo de la lista no quedó en el sistema: vuelve a correr sin --aplicar para verlo.");
 console.log("Comprobado: todo lo que se podía cargar de la lista está en el sistema.");
 process.exit(0);
