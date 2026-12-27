@@ -8,6 +8,13 @@ const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
 const motivo = (f: FormData, obligatorio = false) => texto(f, "motivo", "Motivo", 200, obligatorio);
 
+// ID-05: solo dígitos y sin ceros delante, para que 777, 0777 y «Móvil 777» no sean tres móviles. La base lo exige igual.
+function numeroMovil(f: FormData): string | null {
+  const n = texto(f, "nro_movil", "Número de móvil", 20);
+  if (n !== null && !/^[1-9]\d{0,5}$/.test(n)) throw new Invalida("Escribe el número de móvil solo con números, sin ceros delante.", "nro_movil");
+  return n;
+}
+
 export const guardarPersona = accion(async (f, rpc) => {
   const id = uuidOpcional(f, "id");
   const nombre = texto(f, "nombre", "Nombre", 120, true);
@@ -48,7 +55,7 @@ export const registrarVehiculo = accion(async (f, rpc) => {
   const id = await rpc("registrar_vehiculo", {
     p_codigo: texto(f, "codigo", "Código", 20), p_modalidad: modalidad(f, "modalidad"), p_linea_id: uuidOpcional(f, "linea"),
     p_placa: placa(f, "placa"), p_titular_id: uuid(f, "persona", "Elige el titular."), p_desde: fecha(f, "desde"),
-    p_es_doble: f.get("es_doble") === "true", p_nro_movil: texto(f, "nro_movil", "Número de móvil", 20),
+    p_es_doble: f.get("es_doble") === "true", p_nro_movil: numeroMovil(f),
   });
   return { ok: "Vehículo registrado.", ir: `/socios/vehiculo/${id as string}` };
 });
@@ -72,7 +79,7 @@ export const darBajaVehiculo = accion(async (f, rpc) => {
 export const guardarVehiculo = accion(async (f, rpc) => {
   const mod = modalidad(f, "modalidad");
   // El campo del móvil solo existe en radio móvil: ahí '' lo borra; en las demás no se manda y la base lo quita.
-  const movil = mod === "radio_movil" ? (texto(f, "nro_movil", "Número de móvil", 20) ?? "") : null;
+  const movil = mod === "radio_movil" ? (numeroMovil(f) ?? "") : null;
   await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: uuidOpcional(f, "linea"), p_modalidad: mod, p_anio: f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : 0, p_nota: texto(f, "nota", "Notas", 500) ?? "", p_es_doble: f.get("es_doble") === "true", p_nro_movil: movil });
   return { ok: "Datos guardados." };
 });

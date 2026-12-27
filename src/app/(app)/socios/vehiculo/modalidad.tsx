@@ -15,7 +15,7 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble }: { pre?
           {MODALIDADES.map((m) => <option key={m} value={m}>{ETIQUETA_MODALIDAD[m]}</option>)}
         </select>
       </div>
-      {elegida === "radio_movil" && <Campo id={`${pre}nro_movil`} name="nro_movil" etiqueta="Número de móvil (opcional)" maxLength={20} defaultValue={nroMovil ?? ""} />}
+      {elegida === "radio_movil" && <Campo id={`${pre}nro_movil`} name="nro_movil" etiqueta="Número de móvil (opcional)" inputMode="numeric" pattern="[1-9][0-9]*" maxLength={6} ayuda="Solo números, sin ceros delante." defaultValue={nroMovil ?? ""} />}
       <div className="field">
         <label htmlFor={`${pre}es_doble`}>Herramienta</label>
         <select id={`${pre}es_doble`} name="es_doble" className="input" defaultValue={doble ? "true" : "false"}>

@@ -30,7 +30,7 @@ test("un socio con dos vehículos es una persona, aunque una fila no tenga docum
   const d = leer(f("1111 AAA", "FICTICIO PRUEBA JUAN", "120", "2010", "1234567 CB", "TITULAR", "CALLE LA PE¥A N§ 5"), f("2222 BBB", "Ficticio Prueba Juan 2 DO T.", "MOVIL - 07", "TAXI", "0", "DOBLE HERRAMIENTA"));
   assert.deepEqual(d.dudas, []);
   assert.deepEqual(d.personas, [{ clave: "D:1234567", nombre: "FICTICIO PRUEBA JUAN", documento: "1234567", direccion: "CALLE LA PEÑA Nº 5", inquilino: false, lineas: ["L120", "RADIOMOVIL"] }]);
-  assert.deepEqual(d.vehiculos.map((v) => [v.placa, v.anio, v.nota]), [["1111AAA", 2010, null], ["2222BBB", null, "Móvil 7 · DOBLE HERRAMIENTA · Título 2"]]);
+  assert.deepEqual(d.vehiculos.map((v) => [v.placa, v.anio, v.movil, v.doble, v.nota]), [["1111AAA", 2010, null, false, null], ["2222BBB", null, "7", true, "Título 2"]]);
 });
 
 test("inquilinos y socios sin placa entran sin vehículo; el total del pie se ignora", () => {
@@ -200,4 +200,32 @@ test("repetir no carga nada; lo que ya es de otro se informa y no se pisa", () =
   assert.match(cambio({ personas: [{ id: "p9", nombre: "FICTICIO PRUEBA JUAN", documento: "7654321" }], placas: [] }), /misma persona/);
   assert.match(cambio({ vehiculos: [{ ...hay.vehiculos[0], placa_actual: "1111AAB" }], placas: [{ ...hay.placas[0], valor: "1111AAB" }] }), /¿Es el vehículo 1111AAB/, "placa corregida en pantalla");
   assert.match(cambio({ personas: [{ id: "p1", nombre: "NOMBRE CORREGIDO A MANO", documento: null }] }), /placa 1111AAA ya está/);
+});
+
+const movil = (placa, nombre, n, obs = "TITULAR") => f(placa, nombre, `MOVIL - ${n}`, "", "", obs);
+const cargado = (d, extra) => ({
+  ...nada,
+  personas: d.personas.map((p, i) => ({ id: `p${i}`, nombre: p.nombre, documento: p.documento })),
+  vehiculos: d.vehiculos.map((v, i) => ({ id: `v${i}`, placa_actual: v.placa, titular_id: `p${i}`, modalidad: v.modalidad, baja_fecha: null, es_doble: false, nro_movil: null, ...extra(v, i) })),
+  placas: d.vehiculos.map((v, i) => ({ vehiculo_id: `v${i}`, valor: v.placa, vigente_desde: EX.desde, vigente_hasta: null })),
+  titulares: d.vehiculos.map((_, i) => ({ vehiculo_id: `v${i}`, persona_id: `p${i}`, vigente_desde: EX.desde, vigente_hasta: null })),
+});
+
+test("ID-05: el número de móvil y la doble herramienta van a sus campos; el repetido no se pone y sigue en la nota", () => {
+  const d = leer(movil("1111 AAA", "FICTICIO UNO JUAN", "07", "DOBLE HERRAMIENTA"), movil("2222 BBB", "INVENTADA DOS ANA", "9"), movil("3333 CCC", "SUPUESTO TRES LUIS", "009", "SIN SEGURO"));
+  const plan = planificar(d, nada, null, "2026-12-22");
+  assert.deepEqual(plan.vehiculos.map((v) => [v.movil, v.doble, v.nota]), [["7", true, null], [null, false, "Móvil 9"], [null, false, "Móvil 9 · SIN SEGURO"]]);
+  assert.equal(plan.repetidos, 2);
+});
+
+test("ID-05: a lo ya cargado se le completa solo si el campo está vacío y la nota trae el texto del cargador; el resto de la nota queda", () => {
+  const d = leer(movil("1111 AAA", "FICTICIO UNO JUAN", "07", "DOBLE HERRAMIENTA"), movil("2222 BBB", "INVENTADA DOS ANA", "8"), movil("3333 CCC", "SUPUESTO TRES LUIS", "9"));
+  const notas = ["Móvil 7 · DOBLE HERRAMIENTA · agregado a mano", "Movil 8 cambiado a mano", "Móvil 9"];
+  const plan = planificar(d, cargado(d, (_, i) => ({ nota: notas[i] })), null, "2026-12-22");
+  assert.deepEqual([plan.choques, plan.vehiculos], [[], []]);
+  assert.deepEqual(plan.completar, [{ id: "v0", movil: "7", doble: true, nota: "agregado a mano" }, { id: "v2", movil: "9", doble: false, nota: "" }]);
+  // ya completado, o el número lo tiene otro: no se vuelve a tocar
+  assert.deepEqual(planificar(d, cargado(d, (_, i) => ({ nota: notas[i], es_doble: true, nro_movil: ["7", "8", "9"][i] })), null, "2026-12-22").completar, []);
+  const ocupado = planificar(d, cargado(d, (_, i) => ({ nota: notas[i], nro_movil: i === 1 ? "9" : null })), null, "2026-12-22");
+  assert.deepEqual([ocupado.completar.map((c) => [c.id, c.movil]), ocupado.repetidos], [[["v0", "7"]], 1]);
 });

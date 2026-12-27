@@ -74,7 +74,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
 
           <h2 className="sec">Ahorro</h2>
           <p className="hint">{ahorrado.length === 0 ? "Sin ahorro registrado." : <>Saldo: {ahorrado.map((a, i) => <span key={a.moneda}>{i > 0 && " · "}<b className="num">{monto(a.saldo, a.moneda)}</b></span>)}</>}</p>
-          {movimientos.length > 0 && <div className="recent">
+          {movimientos.length > 0 && <div className="recent" role="region" aria-label="Últimos movimientos de ahorro" tabIndex={0}>
             <table className="tbl">
               <caption className="sr-only">Últimos movimientos de ahorro</caption>
               <thead><tr><th scope="col" className="num">Fecha</th><th scope="col">Recibo</th><th scope="col" className="num">Importe</th></tr></thead>
@@ -82,14 +82,14 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
                 {movimientos.slice(0, 10).map((m) => (
                   <tr key={m.operacion_id}>
                     <td className="num">{formatearFecha(m.fecha)}</td>
-                    <td className="num">{m.serie}-{m.numero}{m.anulado && <> <span className="tag-void">Anulado</span></>}</td>
+                    <td className="num">{m.serie} {String(m.numero).padStart(6, "0")}{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.anulado && <> <span className="tag-void">Anulado</span></>}</td>
                     <td className="num">{m.anulado ? <del>{monto(m.importe, m.moneda)}</del> : monto(m.importe, m.moneda)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>}
-          {movimientos.length > 10 && <p className="hint">Se ven los 10 últimos de {movimientos.length}.{!mira && <> <Link href={`/ahorros/consulta?persona=${p.id}`}>Ver todos</Link>.</>}</p>}
+          {movimientos.length > 10 && <p className="hint">Se ven los 10 últimos{movimientos.length < 200 && ` de ${movimientos.length}`}.{!mira && <> <Link href={`/ahorros/consulta?persona=${p.id}`}>Ver todos</Link>.</>}</p>}
 
           {habitual !== undefined && <>
             <h2 className="sec">Ahorro habitual</h2>

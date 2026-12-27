@@ -24,10 +24,22 @@ alter table app.persona
   add column tipo_ingreso text check (btrim(tipo_ingreso) <> '' and length(tipo_ingreso) <= 60);
 alter table app.vehiculo
   add column es_doble boolean not null default false,
-  add column nro_movil text check (btrim(nro_movil) <> '' and length(nro_movil) <= 20),
+  add column nro_movil text check (nro_movil ~ '^[1-9][0-9]{0,5}$'), -- solo dígitos, sin ceros delante: 777, 0777 y «Móvil 777» no conviven
   add constraint vehiculo_movil_solo_radio check (nro_movil is null or modalidad = 'radio_movil');
 -- ID-05: el número no se repite entre los vehículos activos.
-create unique index vehiculo_movil_unico on app.vehiculo (org_id, lower(nro_movil)) where baja_fecha is null;
+create unique index vehiculo_movil_unico on app.vehiculo (org_id, nro_movil) where baja_fecha is null;
+
+-- El mensaje para quien lo escribe; la restricción de la columna es el respaldo.
+create function app.nro_movil(p text) returns text language plpgsql immutable set search_path = '' as $$
+declare
+  v text := nullif(btrim(p), '');
+begin
+  if v !~ '^[1-9][0-9]{0,5}$' then
+    raise exception 'el número de móvil va solo en números, sin ceros a la izquierda' using errcode = 'P0001';
+  end if;
+  return v;
+end $$;
+revoke execute on function app.nro_movil(text) from public, anon, authenticated;
 
 select pg_temp.parchar_ficha('app.mensaje_restriccion(text)', false,
   'when ''titular_sin_solape''', 'when ''vehiculo_movil_unico'' then ''ese número de móvil ya está en otro vehículo activo''
@@ -72,6 +84,20 @@ select pg_temp.parchar_ficha('app.bitacora_campo(text)', false,
   '(''zona_horaria'', ''Zona horaria''),',
   '(''zona_horaria'', ''Zona horaria''), (''fecha_nacimiento'', ''Fecha de nacimiento''), (''tipo_ingreso'', ''Tipo de ingreso''), (''es_doble'', ''Doble herramienta''), (''nro_movil'', ''Número de móvil''), (''primer_apellido'', ''Primer apellido''), (''segundo_apellido'', ''Segundo apellido''), (''celular'', ''Celular''), (''ci'', ''C.I.''),');
 
+-- La ventanilla también busca por número de móvil («777» o «móvil 777»), entre los vehículos activos; usa vehiculo_movil_unico.
+select pg_temp.parchar_ficha('public.buscar_socios(text)', false,
+  '  v_cod_like text;', '  v_cod_like text;
+  v_movil text := substring(lower(btrim(p_texto)) from ''^(?:m[oó]vil\s*)?([1-9][0-9]{0,5})$'');',
+  '  uno as (', '  por_movil as (
+    select ti.persona_id, v.id, null::text, null::boolean, ''movil''::text, 0
+    from app.vehiculo v
+    cross join lateral (select t.persona_id from app.titularidad t where t.org_id = v_org and t.vehiculo_id = v.id order by t.vigente_desde desc limit 1) ti
+    where v_movil is not null and v.org_id = v_org and v.nro_movil = v_movil and v.baja_fecha is null
+  ),
+  uno as (',
+  'from cand c order by', 'from (select * from cand union all select * from por_movil) c order by',
+  'length(v_t) < 3 then', 'length(v_t) < 3 and v_movil is null then');
+
 -- ---------------------------------------------------------------- persona
 -- En fecha y tipo de ingreso: null deja el dato como está; '' lo borra (por eso la fecha entra como texto AAAA-MM-DD).
 select pg_temp.parchar_ficha('public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, text)', true,
@@ -112,7 +138,7 @@ select pg_temp.parchar_ficha('public.registrar_vehiculo(text, text, uuid, text, 
   end if;
   if v_placa is null then',
   'modalidad, anio, nota)', 'modalidad, anio, nota, es_doble, nro_movil)',
-  '''la nota'', 500, false))', '''la nota'', 500, false), coalesce(p_es_doble, false), app.obl_texto(to_jsonb(p_nro_movil), ''el número de móvil'', 20, false))');
+  '''la nota'', 500, false))', '''la nota'', 500, false), coalesce(p_es_doble, false), app.nro_movil(p_nro_movil))');
 revoke all on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text, boolean, text) from public, anon;
 grant execute on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text, boolean, text) to authenticated;
 
@@ -126,7 +152,7 @@ select pg_temp.parchar_ficha('public.guardar_vehiculo(uuid, text, uuid, text, in
   perform app.fijar_contexto_auditoria(null);',
   'anio = nullif(coalesce(p_anio, anio), 0),', 'anio = nullif(coalesce(p_anio, anio), 0), es_doble = coalesce(p_es_doble, es_doble),
     nro_movil = case when coalesce(p_modalidad, modalidad) <> ''radio_movil'' then null when p_nro_movil is null then nro_movil
-                     else app.obl_texto(to_jsonb(p_nro_movil), ''el número de móvil'', 20, false) end,');
+                     else app.nro_movil(p_nro_movil) end,');
 revoke all on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text, boolean, text) from public, anon;
 grant execute on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text, boolean, text) to authenticated;
 
@@ -170,6 +196,10 @@ end $$;
 -- La firma del delegado en su propia caja sale igual que las demás.
 select pg_temp.parchar_ficha('app.arqueo_conteo_json(uuid, uuid)', false,
   'then min(r.nombre) end', 'then min(app.nombre_de(r.org_id, r.user_id)) end');
+
+-- Quién lleva cada caja (Configuración › Cajas): el mismo nombre completo que se imprime.
+select pg_temp.parchar_ficha('public.usuarios_de_caja()', false,
+  'r.rol::text end, r.nombre', 'r.rol::text end, app.nombre_de(v_org, r.user_id)');
 
 -- Nombre: null o '' lo quitan, como antes. Los demás: null los deja como están; '' los quita.
 drop function public.guardar_nombre_usuario(uuid, text);

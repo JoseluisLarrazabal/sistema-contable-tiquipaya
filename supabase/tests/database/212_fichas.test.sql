@@ -72,6 +72,12 @@ select pg_temp.como('CON');
 select matches(pg_temp.err($$select public.registrar_vehiculo('V1', 'hoja_ruta', null, '1001AAA', pg_temp.v('ana'), '2027-01-01', p_nro_movil => '7')$$), 'solo para radio móvil', 'el móvil es de radio móvil');
 insert into ids select 'r1', public.registrar_vehiculo('R1', 'radio_movil', null, '2001RRR', pg_temp.v('ana'), '2027-01-01', 2015, 'nota', true, ' 7 ');
 select results_eq($$select anio, nota, es_doble, nro_movil from public.v_vehiculos where id = pg_temp.v('r1')$$, $$values (2015, 'nota', true, '7')$$, 'alta completa');
+select matches(pg_temp.err($$select public.registrar_vehiculo('R0', 'radio_movil', null, '2000RRR', pg_temp.v('ana'), '2027-01-01', p_nro_movil => '07')$$), 'solo en números, sin ceros', '7 y 07 no conviven');
+select matches(pg_temp.err($$select public.guardar_vehiculo(pg_temp.v('r1'), null, null, null, p_nro_movil => 'Móvil 7')$$), 'solo en números', 'ni «Móvil 7»');
+select is((select string_agg(format('%s %s %s', q, x.vehiculo_codigo, x.coincidencia), '; ' order by q) from unnest(array['7', 'móvil 7', 'Movil 7']) q
+  cross join lateral public.buscar_socios(q) x), '7 R1 movil; Movil 7 R1 movil; móvil 7 R1 movil', 'la búsqueda lo encuentra por su número');
+select is((select count(*)::int from public.buscar_socios('99')), 0, 'un número que nadie tiene: vacío, sin error');
+select matches(pg_temp.err($$select * from public.buscar_socios('zz')$$), 'al menos 3', 'las letras siguen pidiendo 3');
 select matches(pg_temp.err($$select public.registrar_vehiculo('R2', 'radio_movil', null, '2002RRR', pg_temp.v('ana'), '2027-01-01', p_nro_movil => '7')$$), 'ya está en otro vehículo activo', 'no se repite entre activos');
 select lives_ok($$select public.registrar_vehiculo('R2', 'radio_movil', null, '2002RRR', pg_temp.v('ana'), '2027-01-01')$$, 'sin número, como la carga de socios');
 select lives_ok($$select public.guardar_vehiculo(p_id => pg_temp.v('r1'), p_codigo => 'R1', p_linea_id => null, p_modalidad => 'radio_movil', p_anio => 2016, p_nota => 'nota')$$, 'la web publicada edita');
@@ -85,6 +91,7 @@ select lives_ok($$select public.guardar_vehiculo(pg_temp.v('r1'), null, null, 'r
 select lives_ok($$select public.dar_baja_vehiculo(pg_temp.v('r1'), '2027-06-01', 'baja ficticia')$$, 'de baja');
 select lives_ok($$select public.registrar_vehiculo('R3', 'radio_movil', null, '2003RRR', pg_temp.v('ana'), '2027-01-01', p_nro_movil => '9')$$, 'el número queda libre');
 select matches(pg_temp.err($$select public.reactivar_vehiculo(pg_temp.v('r1'), '2001RRR', pg_temp.v('ana'), '2027-06-02', 'vuelve')$$), 'ya está en otro vehículo activo', 'y el dado de baja no vuelve con un número ocupado');
+select is((select string_agg(vehiculo_codigo, ',') from public.buscar_socios('9')), 'R3', 'el dado de baja ya no sale por su número');
 
 -- ============================================================ usuario
 select pg_temp.como('ADM');
@@ -105,6 +112,7 @@ select lives_ok($$select public.guardar_nombre_usuario(pg_temp.id('CON'), '', ''
 select results_eq($$select nombre, primer_apellido, segundo_apellido, celular, ci, firma from public.listar_usuarios() where user_id = pg_temp.id('CON')$$,
   $$values (null::text, null::text, null::text, null::text, null::text, null::text)$$, 'queda en blanco');
 select public.guardar_nombre_usuario(pg_temp.id('AUX'), 'Dora', 'Rojas', null, '70000002', '8888888');
+select is((select nombre from public.usuarios_de_caja() where id = pg_temp.id('AUX')), 'Dora Rojas', 'en Configuración › Cajas sale el mismo nombre completo');
 select ok((select public.bitacora(p_limite => 200)::text ~ '8888888'), 'ADM ve el C.I. en la bitácora, como en la pantalla');
 select pg_temp.como('CON');
 select matches(pg_temp.err($$select * from public.listar_usuarios()$$), '^42501', 'CON no lista usuarios');
