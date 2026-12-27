@@ -58,7 +58,7 @@ async function Banco(rol: Rol) {
   const sinFondo = [...propios, ...otros].filter((c) => !c.fondo).map((c) => c.nombre);
   return (
     <>
-      <p className="hint">Lo que el banco cobra o abona por su cuenta: comisiones, intereses y depósitos que no pasaron por una caja. Un pago con cheque o transferencia se registra en <Link href="/egresos">Egresos</Link>, y un depósito desde una caja, en <Link href="/caja/traspasos">Traspasos</Link>.</p>
+      <p className="hint">Lo que el banco cobra o abona por su cuenta: comisiones, intereses y depósitos que no pasaron por una caja. Un pago con cheque o transferencia se registra en <Link href="/egresos">Egresos</Link>; si paga una deuda (sueldo, proveedor), en <Link href="/cuentas">CxC y CxP</Link>; y un depósito desde una caja, en <Link href="/caja/traspasos">Traspasos</Link>.</p>
       {rol === "CON" && (bancos.length === 0 ? <p className="hint-alerta">No hay una cuenta de banco en bolivianos. Créala en <Link href="/configuracion/cajas">Cajas y bancos</Link>.</p> : (
         <>
           {falta.length > 0 && <p className="hint-alerta">Falta el concepto para {falta.join(" y ")}: créalo en <Link href="/configuracion/conceptos">Conceptos</Link> con el uso «Banco».</p>}

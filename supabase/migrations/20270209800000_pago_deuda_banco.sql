@@ -50,4 +50,7 @@ select pg_temp.cambiar_pago_deuda('app.obligacion_movimiento_validar()',
   'and k.id = v_o.caja_id
                      and (k.tipo = ''ingresos'' or k.tipo = ''banco'' and k.uso = ''general'' and new.clase = ''aplicacion'' and v_d.tipo = ''pagar'')) then
       raise exception ''las deudas se cobran con una caja general y se pagan con una caja general o el banco general'' using errcode = ''P0001'';');
+-- El respaldo de estos pagos es el número del cheque o de la transferencia: la conciliación lo compara con el del extracto.
+select pg_temp.cambiar_pago_deuda(f, 'o.idempotency_key like ''banco:%''', 'o.idempotency_key ~ ''^(banco|pago):''')
+from unnest(array['app.banco_estado(uuid, uuid, date)', 'public.relacionar_banco_auto(uuid, date)']::regprocedure[]) f;
 drop function pg_temp.cambiar_pago_deuda(regprocedure, text, text);

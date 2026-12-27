@@ -88,7 +88,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
       ) : (
         <form className="frm" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
           {puede && saldo < 10 && <p className="hint">El saldo es menor a 0,10 y no cabe en un recibo: condónalo.</p>}
-          {cajas.length === 0 && <p className="hint">No hay una caja general en {simbolo(ficha.moneda)}. Se crea en <Link href="/configuracion/cajas" className="enlace">Cajas</Link>.</p>}
+          {cajas.length === 0 && <p className="hint">No hay una caja general{ficha.tipo === "pagar" && " ni un banco general"} en {simbolo(ficha.moneda)}. Se crea en <Link href="/configuracion/cajas" className="enlace">Cajas</Link>.</p>}
           <div className="frm-campos">
             <div className="field">
               <label htmlFor={id("caja")}>{ficha.tipo === "cobrar" ? "Entra a la caja" : "Sale de"}</label>
