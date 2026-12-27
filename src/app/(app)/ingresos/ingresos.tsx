@@ -8,11 +8,12 @@ import { Combobox } from "@/components/combobox";
 import { ConceptoOtro, type DatosOtro } from "@/components/concepto-otro";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
-import { aCentavos, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
+import { aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { entradaAEnviar, fondoAEnviar, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { escribe, soloMira, type Rol } from "@/lib/menu";
@@ -373,6 +374,11 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
   const avisoFondo = fondoConcepto && !fondoVigente ? `El fondo ${fondoConcepto} de este concepto ya no está vigente.${elige ? " Elige otro fondo de la lista." : " Avisa a Contabilidad."}` : null;
   const cantidad = concepto && !concepto.libre && !pide ? Number(f.cantidad) : 1;
   const hechoNombre = hecho ? lista.find((r) => r.operacion_id === hecho.operacion_id) : undefined;
+  // El mismo redondeo que el asiento (importe × tasa, a centavos). Solo se muestra: el cobro se registra en USD.
+  const enBs = (centavosUsd: number) => (tasa.valor === null ? null : formatearBs(equivalenteBs(centavosUsd, Number(tasa.valor))));
+  const equivale = enDolares && importe !== null ? enBs(importe) : null;
+  // En la confirmación, solo si el recibo está en la lista releída: ahí la tasa leída es la que usó el asiento (una tasa usada ya no se corrige).
+  const equivaleHecho = hecho && !hecho.anulado && hechoNombre?.moneda === "USD" ? enBs(aCentavos(hecho.total)) : null;
 
   return (
     <div className={soloLectura ? "eg eg-lectura" : "eg"}>
@@ -437,15 +443,17 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     aria-describedby={desc("cantidad")} onChange={(e) => poner({ cantidad: e.target.value })} />
                 </div>
               )}
-              {libre && (
-                <div className="field">
-                  <label htmlFor="in-moneda">Moneda</label>
-                  <select id="in-moneda" name="moneda" className="input" value={f.moneda} disabled={!editable} aria-invalid={err("moneda")} aria-describedby={desc("moneda")} onChange={(e) => poner({ moneda: e.target.value })}>
-                    <option value="BOB">Bolivianos (Bs)</option>
-                    <option value="USD">Dólares (USD)</option>
-                  </select>
-                </div>
-              )}
+              <div className="field">
+                <label htmlFor="in-moneda">Moneda</label>
+                <select id="in-moneda" name="moneda" className="input" value={moneda} disabled={!editable || !libre} aria-invalid={err("moneda")} aria-describedby={desc("moneda", "in-moneda-h")} onChange={(e) => poner({ moneda: e.target.value })}>
+                  <option value="BOB">Bolivianos (Bs)</option>
+                  <option value="USD">Dólares (USD)</option>
+                </select>
+                <span id="in-moneda-h" className="hint">
+                  {enDolares && tasa.valor !== null ? `${papel ? "Tasa de ese día" : "Tasa de hoy"}: ${tasaTexto(tasa.valor)} Bs por dólar.${equivale ? ` Equivale a ${equivale}.` : ""}`
+                    : concepto && !libre ? "Precio fijo: se cobra en bolivianos." : ""}
+                </span>
+              </div>
               {libre && (
                 <div className="field">
                   <label htmlFor="in-importe">Importe ({enDolares ? "USD" : "Bs"})</label>
@@ -515,6 +523,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     <dt>{hecho.serie} {numero(hecho.numero)}</dt>
                     <dd className="d">{hechoNombre ? `${hechoNombre.pagador}${hechoNombre.placa ? ` · ${formatearPlaca(hechoNombre.placa)}` : ""}` : (persona?.nombre ?? f.pagador)}</dd>
                     <dd className="a">{monto(aCentavos(hecho.total), f.moneda)}</dd>
+                    {equivaleHecho && <dd className="eq">Equivale a {equivaleHecho}, a {tasaTexto(tasa.valor!)} Bs por dólar.</dd>}
                   </dl>
                   <button type="button" className="btn btn-primary btn-big" autoFocus disabled={imprimiendo} onClick={() => void imprimir(hecho.operacion_id)}>
                     {imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button>
@@ -530,6 +539,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     {concepto && !libre && concepto.precio !== null && <><dt>Precio</dt><dd className="num">{formatearBs(concepto.precio)}{cantidad > 1 ? ` × ${cantidad}` : ""}</dd></>}
                     {pide && <><dt>Gestión</dt><dd className="num">{gestionSel || "—"}</dd></>}
                     {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd className="num">{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                    {equivale && <><dt>Equivale a</dt><dd className="num">{equivale}</dd></>}
                   </dl>
                 </div>
                 <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, moneda)}</span></div>
@@ -601,7 +611,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     </td>
                     <td className="cut col-rec" title={r.concepto}>{r.concepto}</td>
                     <td className="num">{monto(aCentavos(r.total), r.moneda)}</td>
-                    <td>{!soloLectura && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>}
+                    <td>{!soloLectura && <BotonReimprimir recibo={`${r.serie} ${numero(r.numero)}`} disabled={imprimiendo} onClick={() => void imprimir(r.operacion_id)} />}
                       {escribe(rol) && !r.anulado && <> <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button></>}</td>
                   </tr>
                 ))}

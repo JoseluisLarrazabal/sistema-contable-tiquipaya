@@ -298,8 +298,8 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
       <table className="eg-doc-monto">
         <caption className="sr">Importes del recibo</caption>
         <tbody>
-          {r.lineas?.map((l) => (
-            <tr key={l.concepto_codigo}><th scope="row">{cantidadCorta(l.cantidad)} × {l.concepto_nombre}, a {simbolo(r)} {formatearMonto(aCentavos(l.precio))}</th><td>{formatearMonto(aCentavos(l.importe))}</td></tr>
+          {r.lineas?.map((l, i) => (
+            <tr key={i}><th scope="row">{cantidadCorta(l.cantidad)} × {l.concepto_nombre}, a {simbolo(r)} {formatearMonto(aCentavos(l.precio))}</th><td>{formatearMonto(aCentavos(l.importe))}</td></tr>
           ))}
           <tr className="neto"><th scope="row">Importe recibido, {simbolo(r)}</th><td>{formatearMonto(aCentavos(r.total))}</td></tr>
         </tbody>

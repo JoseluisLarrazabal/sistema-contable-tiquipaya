@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
+import { BotonReimprimir } from "@/components/boton-reimprimir";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
 import { salir } from "@/lib/acciones-sesion";
@@ -287,7 +288,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
   const hechoMoneda = f.moneda;
   const saldo = delSocio === null ? "—" : delSocio === "error" ? "No se pudo leer" : delSocio.ahorrado.length === 0 ? "Nada todavía" : delSocio.ahorrado.map((a) => monto(a.saldo, a.moneda)).join(" · ");
   const reimprimir = (r: { operacion_id: string; serie: string; numero: number }) => (
-    <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Reimprimir ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r.operacion_id)}>Reimprimir</button>
+    <BotonReimprimir recibo={`${r.serie} ${numero(r.numero)}`} disabled={imprimiendo} onClick={() => void imprimir(r.operacion_id)} />
   );
 
   return (

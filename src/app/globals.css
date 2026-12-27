@@ -193,6 +193,11 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .recent .tbl :is(th, td):first-child { padding-left: 16px; } /* la esquina redonda no toca el texto */
 .recent .tbl :is(th, td):last-child { padding-right: 16px; }
 .recent td .enlace + .enlace { margin-left: 8px; }
+/* Reimprimir es solo el icono: el blanco es de 32 px con ratón y de 44 px con el dedo o en pantalla angosta */
+.enlace.reimprimir { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; vertical-align: middle; border-radius: var(--radius); }
+.enlace.reimprimir:hover { background: var(--color-sunken); }
+.enlace.reimprimir:disabled { opacity: .5; }
+@media (max-width: 920px), (pointer: coarse) { .enlace.reimprimir { min-width: 44px; min-height: 44px; } }
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl th { font-weight: 600; font-size: var(--text-sm); color: var(--color-ink-soft); text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--color-ink); white-space: nowrap; }
 .tbl th.num, .tbl td.num { text-align: right; }
@@ -234,6 +239,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .rcpt dd { margin: 0; }
 .rcpt .d { font-size: 14px; color: var(--color-ink-soft); }
 .rcpt .a { font: 600 16px var(--font-num); text-align: right; }
+.rcpt .eq { grid-column: 1 / -1; font-size: 14px; color: var(--color-ink-soft); }
 .dlg-vuelto { display: flex; justify-content: space-between; align-items: baseline; background: var(--color-accent-weak); border: 2px solid var(--color-ink); padding: 8px 12px; }
 .dlg-vuelto b { font: 600 30px var(--font-num); }
 .panel .btn-secundario { width: 100%; }
@@ -415,6 +421,11 @@ select.input { appearance: auto; }
 .ven-tbl td.ven-nom { white-space: normal; font-weight: 600; }
 .ven-tbl .input { width: 88px; text-align: right; }
 .ven-tbl .input:disabled { background: var(--color-sunken); border-color: var(--color-rule); }
+.ven-repo { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; gap: 8px 12px; align-items: end; }
+.ven-repo-lista { list-style: none; margin: 0; padding: 0; }
+.ven-repo-lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; min-height: 44px; border-top: 1px solid var(--color-rule); }
+.ven-repo-lista li > span:first-child { overflow-wrap: anywhere; }
+.ven-repo-lista .enlace { min-height: 44px; }
 .inv-cab { flex-wrap: wrap; }
 .inv-cab .soc-alta { align-items: center; }
 .inv-cab .enlace { display: inline-flex; align-items: center; min-height: 44px; }
@@ -429,6 +440,7 @@ select.input { appearance: auto; }
   .inv-tbl th:last-child, .inv-tbl td:last-child { display: none; } /* la cuenta no cabe; está en el alta y en el plan */
   .inv-linea { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--color-rule); }
   .inv-linea > :first-child { grid-column: 1 / -1; }
+  .ven-repo { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1180px) { .eg { grid-template-areas: "form panel" "lista lista"; } } /* con poco ancho la lista de hoy ocupa todo el ancho, bajo el formulario y el panel */
 @media (max-width: 920px) { .eg { grid-template-columns: minmax(0, 1fr); grid-template-areas: "form" "panel" "lista"; } }
@@ -587,7 +599,7 @@ body:has(> .aviso) { padding-top: 40px; }
   .eg-doc-datos .glosa { white-space: pre-wrap; }
   .eg-doc-monto { width: 100%; border-collapse: collapse; break-inside: avoid; }
   .eg-doc-monto th { font-weight: 400; text-align: left; padding: 5pt 0; border-bottom: 0.5pt solid #000; }
-  .eg-doc-monto td { text-align: right; padding: 5pt 0; border-bottom: 0.5pt solid #000; font-variant-numeric: tabular-nums; }
+  .eg-doc-monto td { text-align: right; padding: 5pt 0 5pt 12pt; border-bottom: 0.5pt solid #000; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .eg-doc-monto .neto th, .eg-doc-monto .neto td { font-weight: 700; font-size: 14pt; border-top: 1.5pt solid #000; border-bottom: 1.5pt solid #000; }
   .eg-doc-letras { margin: 0; font-size: 11pt; break-inside: avoid; }
   .eg-doc-firmas { margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24pt; padding-top: 72pt; break-inside: avoid; }

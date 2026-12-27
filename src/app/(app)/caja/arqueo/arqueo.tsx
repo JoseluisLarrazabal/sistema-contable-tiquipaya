@@ -7,13 +7,12 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { armarCortes, conteoObsoleto, equivalenteBs, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "@/lib/arqueo";
 import { avisoPosterior } from "@/lib/cierre";
-import { tasaTexto } from "@/lib/tesoreria-entrada";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 
-export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number | string; cortes_usd: number[] | null; tasa_usd: number | string | null; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
+export type Datos = { caja: { id: string; codigo: string; nombre: string; tipo: string; moneda: "BOB" | "USD" }; cortes: number[]; esperado: number | string; cortes_usd: number[] | null; pendiente: Conteo | null; ultimo: Conteo | null; precierre: string | null; posterior: number | string | null; pide_motivo: boolean };
 export type Historial = { conteo_id: string; fecha: string; hora: string; usuario: string | null; contado: number | string; esperado: number | string; diferencia: number | string; estado: "cerrado" | "pendiente" | "recontado"; justificacion: string | null; motivo: string | null };
 
 const fecha = (f: string) => f.split("-").reverse().join("/");
@@ -165,13 +164,9 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
                 <>
                   <h3 className="arq-cap">Billetes en dólares</h3>
                   <p className="hint">Solo informativos: no entran en el saldo en bolivianos, en la diferencia ni en el asiento.</p>
-                  {datos.tasa_usd === null && (
-                    <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>Falta el tipo de cambio {datos.precierre ? `del ${fecha(datos.precierre)}` : "de hoy"}: puedes contar igual y se guarda sin equivalente en bolivianos.</span></p>
-                  )}
                   {tabla(cortesUsd, nCaja, "USD", "Corte")}
                   <dl className="lines">
                     <dt>Total en dólares</dt><dd><output aria-live="polite">{montoMoneda(totalUsd, "USD")}</output></dd>
-                    {datos.tasa_usd !== null && <><dt>Equivale a (Bs {tasaTexto(datos.tasa_usd)} por dólar)</dt><dd><output aria-live="polite">{montoMoneda(equivalenteBs(totalUsd, Number(datos.tasa_usd)), "BOB")}</output></dd></>}
                   </dl>
                 </>
               )}
@@ -239,9 +234,8 @@ function Resultado({ c, veCierre, mon, justificar, just, setJust, pendiente, imp
             <h3 className="arq-cap">Dólares contados</h3>
             <dl className="lines">
               <dt>Total en dólares</dt><dd>{montoMoneda(cents(c.contado_usd), "USD")}</dd>
-              {c.tasa_usd !== null && <><dt>Equivale a (Bs {tasaTexto(c.tasa_usd)} por dólar)</dt><dd>{montoMoneda(cents(c.equivalente_usd ?? 0), "BOB")}</dd></>}
             </dl>
-            <p className="hint">Solo informativos: no entran en el saldo en bolivianos, en la diferencia ni en el asiento.{c.tasa_usd === null && " Sin tipo de cambio registrado para ese día: sin equivalente."}</p>
+            <p className="hint">Solo informativos: no entran en el saldo en bolivianos, en la diferencia ni en el asiento.</p>
           </div>
         )}
         {c.motivo && <p className="hint">Motivo del nuevo conteo: {c.motivo}</p>}

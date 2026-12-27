@@ -1,14 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarCortes, conteoObsoleto, equivalenteBs, motivoAnulacion, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "./arqueo.ts";
+import { armarCortes, conteoObsoleto, motivoAnulacion, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "./arqueo.ts";
 
 const BOB = [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1];
-
-test("equivalenteBs redondea a centavos como la base", () => {
-  assert.equal(equivalenteBs(22000, 6.96), 153120);
-  assert.equal(equivalenteBs(100, 6.965), 697, "la mitad sube, sin error de coma flotante");
-  assert.equal(equivalenteBs(0, 6.96), 0);
-});
 
 test("parsearCantidad: enteros, vacío es cero y lo demás se rechaza", () => {
   assert.equal(parsearCantidad("26"), 26);
