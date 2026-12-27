@@ -15,6 +15,7 @@ import { FormPersona } from "../formulario";
 import { PonerHabitual, QuitarHabitual } from "../../../ahorros/habitual/poner";
 import { ahorroHabitual } from "../../../ahorros/habitual/datos";
 import { textoAhorro } from "@/lib/ahorro-habitual";
+import { rutaLibro } from "@/lib/libros";
 import { formatearBs } from "@/lib/dinero";
 
 export const metadata = { title: "Persona" };
@@ -32,7 +33,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const mira = soloMira(rol);
   const id = idValido((await params).id);
   const bajaHecha = (await searchParams).aviso === "baja";
-  const { persona: p, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
+  const { persona: p, codigos, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual(id);
@@ -78,6 +79,19 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
               <PonerHabitual elegido={{ persona_id: p.id, nombre: p.nombre, importe: habitual === null ? "" : textoAhorro(habitual) }} />
               {habitual !== null && <QuitarHabitual persona={p.id} nombre={p.nombre} />}
             </details>}
+          </>}
+
+          {codigos.length > 0 && <>
+            <h2 className="sec">Sus códigos en el plan de cuentas</h2>
+            <ul className="cfg-filas">
+              {codigos.map((c) => (
+                <li key={c.cuenta_id} className="cfg-fila">
+                  <span className="cfg-txt"><span>{c.cuenta}</span></span>
+                  <Link prefetch={false} className="num" href={rutaLibro("mayor", { cuenta: c.cuenta_id, persona: p.id, desde: `${hoy.slice(0, 4)}-01-01`, hasta: hoy })}
+                    aria-label={`Libro Mayor de ${c.subcuenta}, ${c.cuenta}`}>{c.subcuenta}</Link>
+                </li>
+              ))}
+            </ul>
           </>}
 
           <h2 className="sec">Afiliaciones</h2>

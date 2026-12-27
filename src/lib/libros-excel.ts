@@ -6,6 +6,7 @@ import { AVISO_PARCIAL_MAYOR, avisosDescuadre, contrarioMayor, datosHoja, FIRMAS
   type ClaveLibro, type Diario, type Mayor, type NumeroAsiento, type Pendientes, type Subcuentas, type Sumas, type Vista } from "./libros.ts";
 import { dinero } from "./reportes.ts";
 import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
+import { armarArbol, avisosPlan, conPuntos, NIVELES_PLAN, type PlanArbol } from "./plan-arbol.ts";
 
 // Todos los colores de los Excel de los libros salen de aquí; en pantalla y papel, del bloque --lib-* de globals.css.
 export const COLORES = { oscuro: "#171714", sobreOscuro: "#FFFFFF", acento: "#F5B800", tenue: "#FFF0B8", gris: "#E6E6E0", linea: "#C8C8BF" };
@@ -188,4 +189,21 @@ export function hojaDatosSumas(d: Sumas): HojaExcel {
   const filas: Row[] = [["Código", "Cuenta contable", "Plan", "Saldo anterior deudor", "Saldo anterior acreedor", "Debe", "Haber", "Saldo final deudor", "Saldo final acreedor"].map((h) => texto(h, true))];
   for (const c of d.cuentas.filter((x) => x.imputable)) filas.push([texto(c.codigo), texto(c.nombre), texto(c.plan), ...seis(c).map((x) => num(cero(x)))]);
   return { nombre: "Datos", filas, anchos: [12, 44, 8, 18, 18, 15, 15, 18, 18], horizontal: true, fijas: 1 };
+}
+
+// El plan vigente tal como se ve: código con puntos, sangría por nivel, saldo a hoy y dónde se usa. Las apagadas, solo si se piden.
+export function hojaPlan(d: PlanArbol, org: string, emision: string, apagadas: boolean): HojaExcel {
+  const titulos = ["Código", "Cuenta", "Nivel", "Saldo (Bs)", "Se usa en", "Estado"];
+  const centrada = (t: string, negrita = false) => ancha({ ...texto(t, negrita), align: "center" as const }, titulos.length);
+  const filas: Row[] = [centrada(org.toUpperCase(), true), centrada("PLAN DE CUENTAS", true), centrada(`${d.plan!.nombre} (${d.plan!.codigo})`),
+    centrada(`Saldos al ${formatearFecha(d.hoy)}. Expresado en bolivianos.`), centrada(emision), ...avisosPlan(d).map((a) => centrada(a, true)), [], encabezados(titulos)];
+  for (const c of armarArbol(d.cuentas).filter((x) => apagadas || x.activa)) {
+    const relleno = c.imputable ? undefined : NIVEL[c.nivel - 1];
+    const e = relleno ? { backgroundColor: relleno } : {};
+    const nombre = `${"  ".repeat(c.nivel - 1)}${c.nivel === 1 ? c.nombre.toUpperCase() : c.nombre}`;
+    filas.push([{ ...texto(conPuntos(c.codigo), !c.imputable), ...e }, { ...texto(nombre, !c.imputable), ...e }, { ...texto(NIVELES_PLAN[c.nivel - 1]), ...e },
+      { ...num(cero(c.saldo), undefined, !c.imputable), ...e }, { ...texto(c.usos ?? ""), wrap: true, ...e }, { ...texto(c.activa ? "" : "Apagada"), ...e }]);
+  }
+  filas.push([], [texto("Un saldo con signo menos es contrario a la naturaleza de la cuenta.")]);
+  return { nombre: "Plan de cuentas", filas, anchos: [14, 52, 12, 16, 48, 10], horizontal: true };
 }

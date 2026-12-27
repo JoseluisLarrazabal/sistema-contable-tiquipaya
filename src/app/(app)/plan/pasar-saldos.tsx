@@ -2,9 +2,9 @@ import { FormAccion } from "@/components/form-accion";
 import { formatearFecha } from "@/lib/buscar";
 import type { CuentaPlan } from "@/lib/cuentas-plan";
 import { dinero } from "@/lib/reportes";
-import type { CambioPlan } from "../datos";
-import { Tabla } from "../pagina";
-import { SelectorCuenta } from "../conceptos/selector-cuenta";
+import type { CambioPlan } from "../configuracion/datos";
+import { Tabla } from "../configuracion/pagina";
+import { SelectorCuenta } from "../configuracion/conceptos/selector-cuenta";
 import { guardarEquivalencias, pasarSaldos } from "./acciones";
 
 const saldo = (n: number) => (n === 0 ? "sin saldo por pasar" : `Bs ${dinero(Math.abs(n))} al ${n > 0 ? "Debe" : "Haber"}`);

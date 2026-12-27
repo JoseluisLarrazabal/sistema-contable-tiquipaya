@@ -5,7 +5,7 @@
 | Fecha | 26-dic-2026 |
 | Origen | [`fuentes/reglas-activos-ceo-2026-12-26.md`](fuentes/reglas-activos-ceo-2026-12-26.md), v1.0, «propuesta para validación de la contadora» |
 | Contra | [`plan-activos.md`](plan-activos.md) (ACT-01 a ACT-03) y el plan `V1-1` en producción |
-| Estado | **Aprobado por el CTO para construir (26-dic-2026).** Aplicarlo en producción pide permiso aparte. Etapas 1 y 2 construidas (migraciones `20270207300000` y `20270207400000`, pruebas 204 y 205); sin aplicar en producción |
+| Estado | **Aprobado por el CTO para construir (26-dic-2026).** Aplicar en producción las etapas 1 y 2: autorizado el 26-dic («autorizado»). Etapas 1 y 2 construidas (migraciones `20270207300000` y `20270207400000`, pruebas 204 y 205) |
 
 En producción no hay categorías, ni activos, ni asientos: todo se puede corregir sin tocar historia.
 

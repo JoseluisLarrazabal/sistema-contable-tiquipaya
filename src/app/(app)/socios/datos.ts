@@ -17,6 +17,8 @@ function ok<T>(r: { data: T | null; error: { message: string } | null }): T | nu
   return r.data;
 }
 
+export type CodigoPlan = { cuenta_id: string; subcuenta: string; cuenta: string };
+
 export async function lineas(): Promise<Linea[]> {
   const sb = await crearCliente();
   return ok(await sb.from("v_lineas").select("id,codigo,nombre").order("codigo")) ?? [];
@@ -37,7 +39,8 @@ export async function fichaPersona(id: string) {
   const suyos = (ok(t) ?? []) as { vehiculo_id: string; vigente_hasta: string }[];
   const placas = suyos.length ? ((ok(await sb.from("v_historial_vehiculo").select("vehiculo_id,valor,vigente_desde").eq("tipo", "placa").in("vehiculo_id", suyos.map((s) => s.vehiculo_id)).order("vigente_desde", { ascending: false })) ?? []) as Historia[]) : [];
   const anteriores = suyos.map((s) => ({ id: s.vehiculo_id, hasta: s.vigente_hasta, placa: placas.find((x) => x.vehiculo_id === s.vehiculo_id && x.vigente_desde <= s.vigente_hasta)?.valor ?? null }));
-  return { persona, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos: (ok(v) ?? []) as Vehiculo[], anteriores, lineas: l };
+  const codigos = (ok(await sb.rpc("codigos_persona", { p_persona: id })) ?? []) as CodigoPlan[];
+  return { persona, codigos, afiliaciones: (ok(a) ?? []) as Afiliacion[], vehiculos: (ok(v) ?? []) as Vehiculo[], anteriores, lineas: l };
 }
 
 export async function fichaVehiculo(id: string) {
