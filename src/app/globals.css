@@ -276,6 +276,13 @@ select.input { appearance: auto; }
 .acc > form, .acc > .hint, .acc > .cfg-detalle, .acc > .acc { margin: 12px 14px; }
 .acc > .asi-donde { margin: 12px 14px; padding-left: 18px; display: grid; gap: 6px; }
 .acc > .cfg-filas { border: 0; }
+.acc > .pla-hist, .acc > .pla-sub { margin: 12px 14px 0; }
+.soc > .rep-ui:last-child { display: flex; flex-direction: column; gap: 12px; }
+.cfg-scroll.pla-hist .cfg-tabla { min-width: 0; }
+@media (max-width: 560px) { .pla-hist .cfg-tabla :is(th, td) { padding-inline: 8px; } }
+.pla-nov { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(180px, 2fr) minmax(110px, 1fr) minmax(180px, 2fr) auto; gap: 8px 12px; align-items: end; }
+.pla-nov .btn { min-height: 44px; justify-self: start; }
+@media (max-width: 760px) { .pla-nov { grid-template-columns: minmax(0, 1fr); padding-bottom: 12px; border-bottom: 1px solid var(--color-rule); } }
 .frm-campos > .acc { grid-column: 1 / -1; }
 .acc > .frm-campos { margin: 12px 14px; }
 .acc > .cfg-detalle { max-height: none; }
@@ -536,6 +543,8 @@ body:has(> .aviso) { padding-top: 40px; }
 .tk-monto, .tk .tk-total { display: flex; justify-content: space-between; gap: 2mm; font-variant-numeric: tabular-nums; }
 .tk-anulada .tk-imp { text-decoration: line-through; }
 .tk .tk-total { margin: 1.5mm 0; font-size: 14pt; font-weight: 700; }
+.bol-enc { white-space: pre-line; }
+.tk .tk-firma { margin-top: 16mm; border-top: 1pt solid #000; text-align: center; }
 .dlg-botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media print {
   @page { size: letter; margin: 0; }
@@ -707,6 +716,12 @@ h3.arq-cap { padding-inline: 0; }
   .arq-res { display: grid; grid-template-columns: 1fr auto; gap: 2pt 10pt; margin: 0; }
   .arq-res dd { margin: 0; text-align: right; }
   .arq-res .fuerte { font-weight: 700; font-size: 12pt; border-top: 1pt solid #000; padding-top: 3pt; }
+  .bol-doc + .bol-doc { border-top: 0.5pt dashed #000; }
+  .arq-doc.bol-doc { padding: 24pt 40pt; gap: 8pt; } /* dos por hoja carta, con el encabezado puesto */
+  .bol-datos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2pt 18pt; margin: 0; }
+  .bol-datos div { display: grid; grid-template-columns: 50pt minmax(0, 1fr); }
+  .bol-datos dd { margin: 0; font-weight: 700; }
+  .arq-doc .bol-cuerpo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .arq-just { margin: 0; overflow-wrap: anywhere; }
   .arq-cuerpo.arq-anulaciones { display: block; }
   .arq-anulaciones th:last-child, .arq-anulaciones td:last-child { text-align: left; overflow-wrap: anywhere; }
@@ -862,6 +877,7 @@ h3.arq-cap { padding-inline: 0; }
 .lib-barra .rep-acciones { margin: 0; }
 .lib-aviso { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--color-ink); font-size: 14px; }
 .lib-aviso .ic { margin-top: 2px; }
+.lib-aviso:not(:has(> .ic)) { display: block; } /* sin icono: el enlace sigue dentro de la frase */
 .lib-pend, .lib-nota { background: var(--lib-tenue); }
 .lib-error { background: var(--color-danger-weak); border-color: var(--color-danger); color: var(--color-danger); font-weight: 600; }
 .lib-motivos { margin: 4px 0 0; padding-left: 18px; }
@@ -1199,7 +1215,7 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .cie-meses .etq { justify-self: start; }
 .cie-mes { font-weight: 600; display: flex; flex-direction: column; }
 .cie-mes small { font-weight: 400; color: var(--color-ink-mute); font-size: var(--text-sm); }
-.cie-falta { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-sm); font-weight: 600; }
+.cie-falta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 8px; align-items: start; font-size: var(--text-sm); font-weight: 600; }
 .cie-acciones { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; min-width: 250px; }
 @media (max-width: 760px) {
   .cie-meses li { grid-template-columns: minmax(0, 1fr) max-content; }
@@ -1320,6 +1336,24 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
   .dia-tbl .rep-total > * { padding-block: 3pt; font-size: 9.5pt; }
 }
 
+/* Finiquito: el formulario del Ministerio de Trabajo, en una hoja carta. */
+.fin-sec { margin: 12px 0 4px; font-size: 14px; font-weight: 700; }
+.fin-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 24px; margin: 0; font-size: 14px; }
+.fin-datos div { display: grid; grid-template-columns: 130px minmax(0, 1fr); }
+.fin-datos dt { color: var(--color-ink-soft); }
+.fin-datos dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fin-prom { margin: 12px 0; }
+.fin-doc .rep-tbl + .rep-tbl { margin-top: 14px; }
+.fin-cierre { margin-top: 18px; display: grid; gap: 12px; }
+.fin-firmas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding-top: 56px; }
+.fin-firmas span { border-top: 1px solid var(--color-ink); padding-top: 4px; text-align: center; font-size: var(--text-sm); }
+@media (max-width: 760px) { .fin-datos { grid-template-columns: minmax(0, 1fr); } }
+@media print {
+  .fin-sec, .fin-datos { font-size: 9pt; }
+  .fin-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1pt 18pt; }
+  .fin-datos div { grid-template-columns: 90pt minmax(0, 1fr); }
+  .fin-cierre { break-inside: avoid; }
+}
 /* Elegir el papel de los recibos, por puesto. */
 .papel-recibos { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-soft); }
 .papel-recibos .input { width: auto; font-weight: 400; color: var(--color-ink); }

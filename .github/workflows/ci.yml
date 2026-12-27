@@ -53,5 +53,6 @@ jobs:
       - run: bash supabase/tests/concurrencia_deuda_hojas.sh
       - run: bash supabase/tests/concurrencia_conciliacion.sh
       - run: bash supabase/tests/concurrencia_activos.sh
+      - run: bash supabase/tests/concurrencia_planillas.sh
       - run: supabase db lint --fail-on warning
       - run: supabase issues --type security --fail-on warning

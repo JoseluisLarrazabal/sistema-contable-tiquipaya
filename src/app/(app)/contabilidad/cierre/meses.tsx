@@ -79,6 +79,12 @@ export function Meses({ rol, inicial }: { rol: Rol; inicial: Cierre }) {
                         : "Para contabilizarlas, vuelve a abrirlo."}</span>
                   </>
                 )}
+                {m.planillas.length > 0 && (
+                  <>
+                    <Icono nombre="triangle-alert" />
+                    <span>{m.planillas.join(" ")}{escribe(rol) && <> <Link href="/contabilidad/planillas">Ir a Planillas</Link></>}</span>
+                  </>
+                )}
               </span>
               {escribe(rol) && <span className="cie-acciones">
                 {m.estado === "abierto" && m.fecha_inicio <= cierre.hoy && boton(m, "en_revision")}
@@ -155,6 +161,9 @@ function Contenido({ cambio, hoy, alCerrar, ocupadoRef }: { cambio: Cambio; hoy:
       )}
       {a === "en_revision" && mes.pendientes > 0 && (
         <p className="eg-aviso"><Icono nombre="triangle-alert" /><span>Tiene operaciones sin asiento: en revisión no se pueden contabilizar ni cerrar.</span></p>
+      )}
+      {a !== "abierto" && mes.planillas.length > 0 && (
+        <p className="eg-aviso"><Icono nombre="triangle-alert" /><span>{mes.planillas.join(" ")} Con el mes en revisión o cerrado no se pueden aprobar.</span></p>
       )}
       {a === "cerrado" && mes.sin_cerrar_antes > 0 && mes.sin_cerrar_desde && (
         <p className="eg-aviso"><Icono nombre="triangle-alert" /><span>{mes.sin_cerrar_antes === 1 ? "Queda 1 mes anterior sin cerrar" : `Quedan ${mes.sin_cerrar_antes} meses anteriores sin cerrar`} (el más antiguo, {nombreMes(mes.sin_cerrar_desde).toLowerCase()}). Se puede cerrar este igual.</span></p>

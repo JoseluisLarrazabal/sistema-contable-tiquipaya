@@ -81,14 +81,15 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | Historia | Qué |
 |---|---|
 | ACT-02, ACT-03 | **Hechas** (24-dic). Depreciación por línea recta que el sistema calcula y Contabilidad registra, venta y baja con su asiento, historial y reporte comparado con los libros: [`plan-activos.md`](plan-activos.md). Migración `20270206300000`, prueba 185 |
-| PLA-01 a PLA-04 | Planillas, aguinaldo y finiquito. PLA-02 a PLA-04 **construidas** en `feat/finiquito`; se unen cuando llegue PLA-01, el registro de trabajadores (Anett, 26-dic) |
+| PLA-01 a PLA-04 | **Hechas** (27-dic): registro de trabajadores, planilla, aguinaldo y finiquito: [`plan-planillas.md`](plan-planillas.md). Migraciones `20270209100000` a `20270209300000`, pruebas 214, 189 y 190 |
 | EXT-01 a EXT-04 | Tipo de cambio y UFV del BCB |
 | SEG-02 | **Hecha** (24-dic): descargas de Excel en la bitácora, historial que nadie borra desde el sistema y quién tiene acceso de dueño a la base ([`respaldo.md`](respaldo.md)). Migración `20270206650000`, prueba 191 |
 | COM-02 | **Hecha** (24-dic): del número de un recibo a su asiento y su operación, con los anulados visibles. Sin archivos adjuntos. Migración `20270206660000`, prueba 156 |
 | DASH-01 | **Hecha** (25-dic): «Resumen», con los saldos y lo que hay que atender. Sin migración |
 | SEG-04 | **Cumplida sin código:** ninguna gestión se retira de la base ([`respaldo.md`](respaldo.md#gestiones-anteriores)) |
 | EF-06, SEG-01, BEN-01 | Indicadores y usuarios (Anett). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
-| QA-02, QA-04, IMP-02 | Simulaciones completas, manual y acta |
+| QA-04 | **Construida** (25-dic): la gestión completa del capítulo 9 da sus mismos saldos y estados ([detalle](entrega/qa/QA-01-trazabilidad.md#gestión-simulada-completa-qa-04)). Prueba 192 |
+| IMP-02 | Manual y acta. QA-02 queda cubierta por QA-04 |
 | RSK-01 a RSK-08 | Reskin con la línea gráfica de QUIVO (CTO, 25-dic): proyecto P5 en Linear, SIS-224 a SIS-231, lo implementa Anett después de PLA-01 y de los libros V3. Referencia: repositorio privado `Quivo-enterprise/Quivo-UI-UX`. Se traen los valores de sus tokens, no su código: este repositorio es público. Hasta entonces se quedan los colores actuales. No cambia lo impreso ni el orden de los libros |
 
 **Cierre de la gestión:** DOC-01 mantiene el informe contable y la guía al día con cada cambio unido.

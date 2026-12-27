@@ -34,7 +34,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
   const tickets = ajuste.papel === "rollo" && !hoja ? [...(cobro ? [ticketDeCobro(cobro)] : []), ...aparte.filter(enRollo).map(ticketDe)] : [];
   return createPortal(
     <div className="print-root" aria-hidden="true">
-      {tickets.length > 0 && <Rollo tickets={tickets} />}
+      {tickets.length > 0 && <Rollo hojas={tickets.map((t) => ({ clave: t.numero, contenido: <TicketRollo t={t} /> }))} />}
       {!hoja && cobro && ajuste.papel === "carta" && (
         <section className="pag pag-rc">
           <div className="cal">
@@ -64,7 +64,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
 
 // El papel es continuo: el alto de cada recibo se mide antes de imprimir y se declara como tamaño de su página, para que el corte salga donde termina.
 // Nunca más bajo que ancho: el navegador lo mandaría apaisado y saldría girado.
-function Rollo({ tickets }: { tickets: Ticket[] }) {
+export function Rollo({ hojas }: { hojas: { clave: string; contenido: React.ReactNode }[] }) {
   const estilo = useRef<HTMLStyleElement>(null);
   const cuerpo = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -74,12 +74,12 @@ function Rollo({ tickets }: { tickets: Ticket[] }) {
     estilo.current.textContent = [...cuerpo.current!.children]
       .map((t, i) => `@page rollo${i} { size: 80mm ${Math.max(81, Math.ceil((t.getBoundingClientRect().height * 25.4) / 96) + 1)}mm; margin: 0; }`).join("\n");
     raiz.classList.remove("midiendo");
-  }, [tickets]);
+  }, [hojas]);
   return (
     <>
       <style ref={estilo} />
       <div ref={cuerpo}>
-        {tickets.map((t, i) => <article className="tk" style={{ page: `rollo${i}` }} key={t.numero}><TicketRollo t={t} /></article>)}
+        {hojas.map((h, i) => <article className="tk" style={{ page: `rollo${i}` }} key={h.clave}>{h.contenido}</article>)}
       </div>
     </>
   );
