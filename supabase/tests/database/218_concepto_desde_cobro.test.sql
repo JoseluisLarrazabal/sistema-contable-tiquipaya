@@ -1,6 +1,6 @@
 -- «Otro…»: el concepto se crea con su cuenta y su fondo en una sola llamada, solo ADM y CON, y lo cobrado con él tiene asiento.
 begin;
-select plan(19);
+select plan(21);
 
 insert into auth.users (id, email) values ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'), ('a0000000-0000-0000-0000-00000000000c', 'con-a@test.local'),
   ('a0000000-0000-0000-0000-00000000000d', 'aux-a@test.local');
@@ -74,6 +74,17 @@ select public.registrar_ingreso('i1', '{"concepto":"OT-0001","importe":25,"pagad
 select pg_temp.flush();
 reset role;
 select is((select count(*)::int from app.asiento a join app.operacion o on o.id = a.operacion_id where o.idempotency_key = 'ingreso:i1'), 1, 'lo cobrado tiene asiento');
+
+set local role authenticated;
+select public.registrar_egreso('e1', '{"caja":"ING","concepto":"OT-0002","importe":10,"beneficiario":"Persona Ficticia","glosa":"prueba","respaldo":"sin respaldo","fondo":"F1"}');
+select pg_temp.flush();
+-- Pasado 9999 el código crece, y uno escrito en minúsculas también cuenta.
+select public.guardar_concepto('ot-9999', 'Puesto a mano', 'ingreso_libre', 'IN', null, false, true, true, '{ADM,CON}', false, true);
+select is(public.crear_concepto_rapido('ingreso_libre', 'Después del 9999', '41', 'F1'), 'OT-10000', 'OT-10000, sin recortar');
+reset role;
+select is((select string_agg(concat_ws(' ', c.codigo, l.debe::text, l.haber::text), ', ' order by l.debe desc)
+  from app.asiento_linea l join app.asiento a on a.id = l.asiento_id join app.operacion o on o.id = a.operacion_id join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
+  where o.idempotency_key = 'egreso:e1'), '61 10.00 0.00, 11 0.00 10.00', 'el egreso creado con «Otro…» tiene asiento: gasto contra caja');
 
 select * from finish();
 rollback;

@@ -30,8 +30,10 @@ begin
   if exists (select 1 from app.concepto k where k.org_id = v_org and k.activo and k.naturaleza::text = p_naturaleza and lower(k.nombre) = lower(btrim(p_nombre))) then
     raise exception 'ya hay un concepto con ese nombre: elígelo en la lista' using errcode = 'P0001';
   end if;
-  select 'OT-' || lpad((coalesce(max(substr(k.codigo, 4)::int), 0) + 1)::text, 4, '0') into v_cod
-  from app.concepto k where k.org_id = v_org and k.codigo ~ '^OT-[0-9]{1,9}$';
+  -- El código no distingue mayúsculas (ot-0001 ya es OT-0001) y lpad recorta: pasado 9999 crece el ancho.
+  select 'OT-' || lpad(n::text, greatest(4, length(n::text)), '0') into v_cod
+  from (select coalesce(max(substr(k.codigo, 4)::int), 0) + 1 as n
+        from app.concepto k where k.org_id = v_org and k.codigo ~* '^OT-[0-9]{1,9}$') x;
   perform public.guardar_concepto(v_cod, btrim(p_nombre), p_naturaleza, case when v_egreso then 'EG' else 'IN' end, p_fondo,
     v_cta.requiere_auxiliar, true, true, '{ADM,CON}', false, true);
   perform public.guardar_regla_simple(v_cod, p_cuenta, v_cta.requiere_auxiliar, true, null, app.hoy(v_org), false);

@@ -46,12 +46,12 @@ select pg_temp.parchar_minimo('app.faltante_hojas_a(uuid,uuid,integer,integer,da
   '-- Si compró algo y le faltan hasta `margen` para llegar al total, completa hasta el mínimo; si no, hasta el total.
   v_hoja := case when v_sem > 0 and v_cero - v_sem <= v_margen then v_min else v_cero end;
   -- Quien entró al sindicato después del 1 de julio y no llega a ese mínimo cumple con el suyo. La fecha es la de su primera placa o
-  -- titular, no la de carga. Una baja y un alta con la misma placa no es un vehículo nuevo.
+  -- titular, no la de carga. Quien vuelve (reactivado, o dado de alta otra vez con su placa) no es nuevo: quien no trabaja paga todo el
+  -- tiempo parado. Límite: si años después la placa pasa a otro vehículo, ese también se lee como antiguo.
   if v_nuevo < v_hoja and v_sem + v_niv + 52 * v_anual < v_hoja
      and app.vehiculo_alta(p_org, p_vehiculo) > make_date(p_gestion, 7, 1)
      and not exists (select 1 from app.vehiculo_placa mp join app.vehiculo_placa vp on vp.org_id = mp.org_id and vp.placa = mp.placa and vp.vehiculo_id <> mp.vehiculo_id
-                     where mp.org_id = p_org and mp.vehiculo_id = p_vehiculo and vp.vigente_desde <= make_date(p_gestion, 7, 1)
-                       and (vp.vigente_hasta is null or vp.vigente_hasta >= v_ini)) then
+                     where mp.org_id = p_org and mp.vehiculo_id = p_vehiculo and vp.vigente_desde <= make_date(p_gestion, 7, 1)) then
     v_hoja := v_nuevo;
   end if;
 

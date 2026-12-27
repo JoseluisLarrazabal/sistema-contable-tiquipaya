@@ -102,6 +102,6 @@ Migración `20270108200000_reglas_hojas.sql`, prueba `127_reglas_hojas`.
 **Consultas a la contadora (no se cambió nada):**
 
 - El margen de 12 cuenta todas las semanas pagadas, también las atrasadas que se compran al final de la gestión. ¿Es así?
-- Un vehículo nuevo a mitad de año debe hasta el mínimo de la gestión, salvo que se lo marque exento. ¿Es así?
+- **Contestada** (PR #140 de Anett, aprobado por el CTO el 27-dic): desde la gestión 2027, el vehículo de hoja de ruta que entra después del 1 de julio cumple con 27 hojas (medio Canastón). El que vuelve (reactivado, o dado de alta otra vez con su placa) no es nuevo.
 
 **Por confirmar con la contadora o el CEO:** las gestiones niveladas a 48 con la regla vieja; las gestiones con solo previas de un vehículo que cambió de modalidad; el código 10051; si una gestión «Por revisar» se cobra o se perdona.

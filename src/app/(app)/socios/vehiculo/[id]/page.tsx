@@ -156,7 +156,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 <FormAccion accion={corregirPlaca} boton="Corregir placa">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="co-placa" name="placa" etiqueta="Placa correcta" required maxLength={12} />
-                  <Fecha id="co-pdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. Vacía: no cambia." />
+                  <Fecha id="co-pdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. La fecha se corrige en los dos, placa y titular: cuenta la más antigua. Vacía: no cambia." />
                   <Motivo id="co-pmotivo" obligatorio />
                 </FormAccion>
               </details>
@@ -165,7 +165,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 <FormAccion accion={corregirTitular} boton="Corregir titular">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <ElegirPersona nombre="persona" etiqueta="Titular correcto" />
-                  <Fecha id="co-tdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. Vacía: no cambia." />
+                  <Fecha id="co-tdesde" hoy={hoy} etiqueta="Vigente desde" ayuda="Solo si la fecha de inicio también estaba mal. La fecha se corrige en los dos, placa y titular: cuenta la más antigua. Vacía: no cambia." />
                   <Motivo id="co-tmotivo" obligatorio />
                 </FormAccion>
               </details>

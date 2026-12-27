@@ -42,7 +42,7 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name 
         }}
       />
       <input type="hidden" name={name} value={exacta} />
-      <ul id={`${id}l`} role="listbox" className="cfg-opciones" hidden={!abierto || coincide.length === 0} aria-label="Cuentas">
+      <ul id={`${id}l`} role="listbox" tabIndex={-1} className="cfg-opciones" hidden={!abierto || coincide.length === 0} aria-label="Cuentas">
         {coincide.map((c, i) => (
           <li key={c.codigo} id={`${id}o${i}`} role="option" aria-selected={i === activa} onMouseDown={(e) => { e.preventDefault(); elegir(c); }}>
             <b className="num">{c.codigo}</b> {c.nombre}{c.moneda && c.moneda !== "BOB" && <span className="hint"> (en {c.moneda})</span>}

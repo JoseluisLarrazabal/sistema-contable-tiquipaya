@@ -1,7 +1,7 @@
 -- Mínimo de 27 hojas (desde 2027) para quien entró después del 1 de julio, 52 con 12 o más por completar, y medio Canastón.
 -- El reloj se simula con app.hoy(uuid): 1-dic-2027.
 begin;
-select plan(23);
+select plan(27);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-12-01', true);
@@ -70,17 +70,24 @@ update app.vehiculo set created_at = '2027-09-01' where id = pg_temp.v('tarde');
 select pg_temp.prev('tarde', 10);
 select is((select faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('tarde'), 2027)), 42, 'cargado en septiembre pero antiguo: debe 42, no 17');
 
--- Baja y alta con la misma placa. La placa vieja circuló en la gestión: no es nuevo. Si salió antes de la gestión, sí.
+-- Quien vuelve no es nuevo, ni reactivado ni con un alta nueva de su placa (baja el 20-dic-2026, vuelta el 1-ago-2027).
 select pg_temp.veh('viejo1', '2020-01-01', 'hoja_ruta', 'MISMA1');
 select pg_temp.veh('viejo2', '2020-01-01', 'hoja_ruta', 'MISMA2');
-update app.vehiculo_placa set vigente_hasta = case when vehiculo_id = pg_temp.v('viejo1') then date '2027-03-01' else date '2026-06-01' end
-  where vehiculo_id in (pg_temp.v('viejo1'), pg_temp.v('viejo2'));
-update app.titularidad set vigente_hasta = case when vehiculo_id = pg_temp.v('viejo1') then date '2027-03-01' else date '2026-06-01' end
-  where vehiculo_id in (pg_temp.v('viejo1'), pg_temp.v('viejo2'));
-select pg_temp.veh('alta1', '2027-08-01', 'hoja_ruta', 'MISMA1');
+select public.dar_baja_vehiculo(pg_temp.v(k), '2026-12-20', 'dejó de trabajar') from unnest(array['viejo1', 'viejo2']) k;
+select public.reactivar_vehiculo(pg_temp.v('viejo1'), 'MISMA1', pg_temp.v('juan'), '2027-08-01', 'vuelve');
 select pg_temp.veh('alta2', '2027-08-01', 'hoja_ruta', 'MISMA2');
-select is((select array[faltante, minimo] from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('alta1'), 2027)), '{52,52}', 'baja y alta con la misma placa: no es un vehículo nuevo');
-select is((select array[faltante, minimo] from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('alta2'), 2027)), '{27,27}', 'la placa salió antes de la gestión: entra como nuevo');
+select is((select array[faltante, minimo] from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('viejo1'), 2027)), '{52,52}', 'reactivado: debe las 52');
+select is((select array[faltante, minimo] from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('alta2'), 2027)), '{52,52}', 'alta nueva con su placa: también');
+
+-- Un antiguo que cambia de titular o de placa en agosto sigue siendo antiguo.
+insert into ids select 'ana', public.guardar_persona(null, 'S-2', 'Ana Prueba', '2222', 'natural');
+select pg_temp.veh('ant', '2020-01-01');
+select pg_temp.prev('ant', 10);
+select pg_temp.adm();
+select public.transferir_vehiculo(pg_temp.v('ant'), pg_temp.v('ana'), '2027-08-01', 'venta');
+select public.cambiar_placa(pg_temp.v('ant'), 'NUEVA1', '2027-08-15', 'reemplazo');
+select pg_temp.con();
+select is((select array[faltante, minimo] from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('ant'), 2027)), '{42,52}', 'transferido y con placa nueva: sigue en 52');
 
 -- ---------------------------------------------------------------- 2026 sin cambios, y las otras modalidades
 select pg_temp.veh('g26a', '2020-01-01');
@@ -137,6 +144,22 @@ update app.parametro_gestion p set minimo_hojas_nuevo = 30 from app.gestion g wh
 select is((select faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('c4'), 2027)), 3, 'con el mínimo en 30, al de 27 le faltan 3');
 update app.parametro_gestion p set minimo_hojas_nuevo = null from app.gestion g where g.id = p.gestion_id and g.anio = 2027;
 select is((select faltante from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('c4'), 2027)), 25, 'sin mínimo de vehículo nuevo, la regla normal');
+
+-- ---------------------------------------------------------------- el cobro real de la nivelación, con los disparadores puestos
+update app.parametro_gestion p set minimo_hojas_nuevo = 27 from app.gestion g where g.id = p.gestion_id and g.anio = 2027;
+select pg_temp.veh('real', '2027-08-01');
+select set_config('test.hoy', '2027-12-28', true); -- 2027 ya terminó
+select pg_temp.adm();
+select public.configurar_serie(c, c, 0) from unnest(array['HR', 'NV']) c;
+select public.guardar_concepto(c, c, 'ingreso_restringido', s, null, false, true, false, '{ADM,CON}') from (values ('HOJA', 'HR'), ('NIVEL', 'NV')) v (c, s);
+select public.guardar_regla(c, 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]')
+  from unnest(array['HOJA', 'NIVEL']) c;
+select public.fijar_uso_concepto(u, c) from (values ('hoja', 'HOJA'), ('nivelacion', 'NIVEL')) v (u, c);
+select pg_temp.con();
+select public.guardar_tarifa(c, '2025-01-01', 90) from unnest(array['HOJA', 'NIVEL']) c;
+select is(public.cobro_vehiculo(pg_temp.v('real')) -> 'nivelacion' ->> 'total', '2430.00', 'la ventanilla pide 27 hojas a Bs 90');
+select lives_ok($$select public.nivelar_hojas(gen_random_uuid(), pg_temp.v('real'), 2027, 2430), pg_temp.flush()$$, 'y se cobran');
+select is((select concat_ws(' ', f.estado, f.faltante, f.nivelado) from app.faltante_hojas_a(pg_temp.org(), pg_temp.v('real'), 2027) f), 'al_dia 0 27', 'queda al día con 27');
 
 select * from finish();
 rollback;

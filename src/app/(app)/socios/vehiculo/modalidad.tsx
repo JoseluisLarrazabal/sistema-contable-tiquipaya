@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { Campo } from "@/components/campo";
+import { Fecha } from "../campos";
 import { ETIQUETA_MODALIDAD, MODALIDADES } from "@/lib/socios-entrada";
 
 // Modalidad, número de móvil (solo radio móvil, ID-05) y herramienta. `pre` distingue los ids cuando el formulario edita.
-export function CamposModalidad({ pre = "", modalidad, nroMovil, doble }: { pre?: string; modalidad?: string; nroMovil?: string | null; doble?: boolean }) {
+// `alta` (hoy, solo al registrar) pone la fecha de entrada, después de `children`: su ayuda depende de la modalidad.
+export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta, children }: { pre?: string; modalidad?: string; nroMovil?: string | null; doble?: boolean; alta?: string; children?: React.ReactNode }) {
   const [elegida, setElegida] = useState(modalidad ?? "hoja_ruta");
   return (
     <>
@@ -23,6 +25,9 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble }: { pre?
           <option value="true">Doble (chofer)</option>
         </select>
       </div>
+      {children}
+      {alta && <Fecha id="desde" hoy={alta} etiqueta="Vigente desde"
+        ayuda={`Fecha en que entró al sindicato.${elegida === "hoja_ruta" ? " Si entró después del 1 de julio, cumple con 27 hojas." : ""} Vacía: hoy.`} />}
     </>
   );
 }

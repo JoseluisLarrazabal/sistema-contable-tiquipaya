@@ -103,7 +103,7 @@ export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, 
         }}
       />
       {name && <input type="hidden" name={name} value={elegida} disabled={disabled} />}
-      <ul id={`${id}l`} className="cfg-opciones" role="listbox" aria-label="Opciones" hidden={!lista || vistas.length === 0}>
+      <ul id={`${id}l`} className="cfg-opciones" role="listbox" tabIndex={-1} aria-label="Opciones" hidden={!lista || vistas.length === 0}>
         {lista && vistas.map((o, i) => (
           <li key={o.value} id={idOpcion(i)} role="option" aria-selected={i === activo} onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(o.value)}>{o.label}</li>
         ))}

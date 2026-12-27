@@ -38,7 +38,7 @@ export function ConceptoOtro({ tipo, abierto, cuentas, fondos, alCerrar, alCrear
             <div className="frm-todo"><SelectorCuenta cuentas={cuentas} etiqueta={tipo === "egreso" ? "Cuenta de gasto" : "Cuenta de ingreso"} /></div>
             <Fondo fondos={fondos} />
           </FormAccion>
-          <div><button type="button" className="btn" onClick={() => ref.current?.close()}>Cancelar</button></div>
+          <div className="dlg-botones"><button type="button" className="btn" onClick={() => ref.current?.close()}>Volver</button></div>
         </div>
       )}
     </dialog>
