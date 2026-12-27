@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Combobox } from "@/components/combobox";
+import { ConceptoOtro, type DatosOtro } from "@/components/concepto-otro";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
@@ -32,7 +33,8 @@ const numero = (n: number) => String(n).padStart(6, "0");
 
 type Datos = { cajas: Caja[]; conceptos: Concepto[]; fondos: Fondo[]; lista: Fila[] };
 
-export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; soloLectura: boolean; inicial: Datos | null }) {
+export function Egresos({ usuario, soloLectura, inicial, cuentas }: { usuario: string; soloLectura: boolean; inicial: Datos | null; cuentas: DatosOtro["cuentas"] }) {
+  const [otro, setOtro] = useState(false);
   // Todo lo que viene del servidor vive en el estado y se relee con una acción, no con router.refresh(): si esa lectura falla, la pantalla (y la clave de un envío pendiente) no se pierde.
   const [datos, setDatos] = useState<Datos>(inicial ?? { cajas: [], conceptos: [], fondos: [], lista: [] });
   const { cajas, conceptos, fondos, lista } = datos;
@@ -75,6 +77,13 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
     clave.current = null; // otros datos = otro egreso
     dispatch({ t: "edita" });
     setF((a) => ({ ...a, ...cambio }));
+  }
+
+  // El concepto recién creado queda elegido: se relee el catálogo antes de elegirlo.
+  async function creado(concepto: string, fondo: string) {
+    await refrescar();
+    poner({ concepto, fondo });
+    foco.current = "eg-importe";
   }
 
   function pedirFoco(campo?: string) {
@@ -299,6 +308,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
                 <Combobox id="eg-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, label: c.nombre }))}
                   value={f.concepto} onChange={(v) => poner({ concepto: v, fondo: fondoDe(v) ?? "" })} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto", "eg-concepto-h")} />
                 {f.concepto && <span id="eg-concepto-h" className={fondoCerrado ? "hint hint-alerta" : "hint"}>{fondoCerrado ? `El fondo ${fondo} de este concepto está cerrado: hay que cambiarlo en Configuración, Conceptos.` : fondo ? `Fondo: ${fondos.find((x) => x.codigo === fondo)?.nombre ?? fondo}.` : "No lleva fondo."}</span>}
+                {cuentas.length > 0 && <button type="button" className="btn btn-otro" disabled={!editable} aria-haspopup="dialog" onClick={() => setOtro(true)}>Otro… (concepto nuevo)</button>}
               </div>
               <div className="field">
                 <label htmlFor="eg-importe">Importe (Bs)</label>
@@ -417,6 +427,7 @@ export function Egresos({ usuario, soloLectura, inicial }: { usuario: string; so
               </>
             )}
           </aside>
+          <ConceptoOtro tipo="egreso" abierto={otro} cuentas={cuentas} fondos={fondos} alCerrar={() => setOtro(false)} alCrear={(c, x) => void creado(c, x)} />
         </>
       )}
 

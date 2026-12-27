@@ -118,8 +118,10 @@ select pg_temp.adm();
 create function pg_temp.faltan(p_t text, p_m text, p_g int) returns int[] language sql as $$
   select array_agg(f.faltante order by ns.i) from ns cross join lateral app.faltante_hojas_a(pg_temp.org(), pg_temp.v(p_t || p_m || ns.i), p_g) f $$;
 select is(pg_temp.faltan('p', m, 2026), esperado, modalidad || ': con 0, 1, 30, 39, 40, 47, 48, 51 y 52 previas') from mods order by base;
-select is(pg_temp.faltan('s', m, 2027), esperado, modalidad || ': las mismas cantidades compradas en el sistema') from mods order by base;
-select is(pg_temp.faltan('x', m, 2027), esperado, modalidad || ': mitad previas y mitad compradas') from mods order by base;
+-- Desde 2027 la hoja de ruta completa 52 si le faltan 12 o más (20270208600000): con 40 debe 12, no 8.
+create function pg_temp.desde27(p_m text, p int[]) returns int[] language sql as $$ select case when p_m = 'h' then p[1:4] || 12 || p[6:] else p end $$;
+select is(pg_temp.faltan('s', m, 2027), pg_temp.desde27(m, esperado), modalidad || ': las mismas cantidades compradas en el sistema') from mods order by base;
+select is(pg_temp.faltan('x', m, 2027), pg_temp.desde27(m, esperado), modalidad || ': mitad previas y mitad compradas') from mods order by base;
 create function pg_temp.canaston(p_g int, p_veh text) returns text language sql as $$
   select concat_ws(' ', e ->> 'estado', e ->> 'faltante') from jsonb_array_elements(public.elegibilidad_canaston(p_g) -> 'vehiculos') e
   where e ->> 'vehiculo_id' = pg_temp.v(p_veh)::text $$;
@@ -667,8 +669,8 @@ select matches((select concat_ws(' ', n ->> 'antes52', n ->> 'faltante', n ->> '
 select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('s52'), 2027, 1300)$$), '^P0001: primero vende la hoja de la semana 52 de 2027', 'y la base no deja nivelar');
 select matches(pg_temp.err($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('r52'), 2027, 650)$$), '^P0001: primero cobra la semana 52 de 2027', 'el radiomóvil, igual');
 select lives_ok($$select public.cobrar_hojas(pg_temp.k(51), pg_temp.v('s52'), array[app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', 2027, 52)], null, 90, 0), pg_temp.flush()$$, 'se vende la 52');
-select is((select concat_ws(' ', n ->> 'faltante', n ->> 'antes52') from (select public.cobro_vehiculo(pg_temp.v('s52')) -> 'nivelacion' as n) x), '8', 'quedan 40: se nivelan 8');
-select lives_ok($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('s52'), 2027, 800), pg_temp.flush()$$, 'y ahí se nivela');
+select is((select concat_ws(' ', n ->> 'faltante', n ->> 'antes52') from (select public.cobro_vehiculo(pg_temp.v('s52')) -> 'nivelacion' as n) x), '12', 'quedan 40, le faltan 12: completa las 52');
+select lives_ok($$select public.nivelar_hojas(pg_temp.k(50), pg_temp.v('s52'), 2027, 1200), pg_temp.flush()$$, 'y ahí se nivela');
 
 -- ============================================================ cambio de modalidad con la gestión cubierta para la de hoy
 select pg_temp.con();

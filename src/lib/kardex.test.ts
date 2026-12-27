@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, leerEntrada, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaExcel, rutaKardex, type FilaCanaston, type Kardex } from "./kardex.ts";
+import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, leerEntrada, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, fraseMinimos, rutaExcel, rutaKardex, type FilaCanaston, type Kardex } from "./kardex.ts";
 
 const HOY = "2026-12-21";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -116,4 +116,15 @@ test("la etiqueta del Canastón: pago anulado después de entregar, baja y sin t
   assert.equal(resultadoCanaston(entregado).texto, "Entregado, pago anulado");
   assert.equal(resultadoCanaston({ ...entregado, cuota_pagada: true }).texto, "Entregado");
   assert.equal(resultadoCanaston({ ...entregado, titular_id: "otro" }).texto, "Entregado");
+});
+
+test("medio Canastón: lo dice el resultado, antes y después de entregar; la entrega guardada manda", () => {
+  const f = { cobra: "hoja", estado: "elegible", entrega: null, medio: true, titular_id: ID, cuota_pagada: true, pro_pagado: true, multas: 0 } as FilaCanaston;
+  const entrega = { id: ID, fecha: HOY, usuario: null, persona_id: ID, titular: "Juan", observacion: null };
+  assert.equal(resultadoCanaston(f).texto, "Cumple: Medio Canastón");
+  assert.equal(resultadoCanaston({ ...f, medio: false, entrega: { ...entrega, medio: true } }).texto, "Entregado: Medio Canastón");
+  assert.equal(resultadoCanaston({ ...f, entrega: { ...entrega, medio: false } }).texto, "Entregado");
+  const d = { minimo: 48, minimo_cero: 52, margen: 11, minimo_radio: 52, minimo_nuevo: 27 };
+  assert.match(fraseMinimos(d), /le faltan 11 o menos para 52; si no, 52\. Si entró después del 1 de julio: 27, con medio Canastón\./);
+  assert.doesNotMatch(fraseMinimos({ ...d, minimo_nuevo: null }), /julio/);
 });

@@ -133,3 +133,11 @@ export const guardarRequisito = accion(async (f, rpc) => {
   await rpc("fijar_requisito_concepto", { p_concepto: cod, p_requisito: r || null });
   return { ok: r ? `Ahora cuenta como «${REQUISITOS[r as Requisito]}» para el Canastón.` : "Ya no cuenta para el Canastón." };
 });
+
+// «Otro…» de Otros ingresos y Egresos: concepto y regla en una sola transacción (la base llama a las funciones de esta pantalla).
+export const crearConceptoRapido = accion(async (f, rpc) => {
+  const cta = crudo(f, "cuenta");
+  if (!cta) throw new Invalida("Elige la cuenta de la lista.", "cuenta");
+  const valor = await rpc("crear_concepto_rapido", { p_naturaleza: crudo(f, "naturaleza"), p_nombre: texto(f, "nombre", "Nombre", 80, true), p_cuenta: cta, p_fondo: crudo(f, "fondo") }) as string;
+  return { ok: "Concepto creado.", valor };
+});
