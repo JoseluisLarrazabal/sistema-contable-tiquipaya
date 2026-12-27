@@ -62,3 +62,9 @@ Vida útil, valor residual y fondo de cada categoría, y si se registra cada mes
 ## Cómo se comprueba
 
 Los 9 criterios del documento, uno por prueba, más: un activo con residual no baja de él; una obra en curso empieza a depreciarse el mes en que se reclasifica; una mejora cambia la cuota solo hacia adelante; el valor neto con deterioro cuadra con el Mayor.
+
+## Límites conocidos (26-dic)
+
+- Un terreno enlazado a su asiento de compra no cambia de categoría; si antes se le quita el asiento y se guarda, sí. Lo cierra la reclasificación (etapa 3).
+- Si la vida útil baja a menos de lo ya transcurrido, todo el saldo se carga en el registro siguiente. El importe se ve antes de registrar.
+- La falta de depreciación frena «Enviar a revisión»; el cierre no la vuelve a mirar.

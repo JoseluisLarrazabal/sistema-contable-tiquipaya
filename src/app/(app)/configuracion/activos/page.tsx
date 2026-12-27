@@ -33,7 +33,7 @@ async function Categorias({ edita }: { edita: boolean }) {
         La vida útil y el fondo de cada categoría los confirma la contadora. Mientras a una le falte algo, dice «Falta completar» y su depreciación no se registra.
         Los terrenos y las obras en curso no se deprecian.
       </p>
-      <Tabla etiqueta="Categorías de activos fijos">
+      <Tabla etiqueta="Categorías de activos fijos" ancha>
         <thead>
           <tr>
             <th scope="col">Código</th>
