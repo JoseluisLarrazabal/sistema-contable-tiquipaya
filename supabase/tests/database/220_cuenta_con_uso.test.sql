@@ -1,7 +1,7 @@
 -- «Plan de cuentas», parte 3: la cuenta nace con su uso en una sola llamada, o no nace; y después se cobra o se paga de verdad con ella.
 -- El «hoy» se fija: miércoles 16-jun-2027.
 begin;
-select plan(44);
+select plan(51);
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
 
 create temp table quien (k text primary key, id uuid);
@@ -46,6 +46,17 @@ create function pg_temp.huella() returns text language sql security definer as $
   select concat_ws(' ', (select count(*) from app.cuenta), (select count(*) from app.caja), (select count(*) from app.caja_usuario),
     (select count(*) from app.concepto), (select count(*) from app.regla_contable), (select count(*) from app.tarifa),
     (select count(*) from app.cuenta_deuda), (select count(*) from app.activo_categoria)) $$;
+-- Lo mismo con el cobro del delegado encendido: cuántas asignaciones conserva y cuántas cajas quedan del delegado. Todo se deshace.
+create function pg_temp.con_delegado(p_interruptor text, p_sql text) returns text language plpgsql as $$
+declare v jsonb; v_ven int;
+begin
+  execute format('update app.org set %I = true where id = %L', p_interruptor, 'aaaaaaaa-0000-0000-0000-000000000001');
+  execute p_sql into v;
+  select count(*) into v_ven from app.caja_usuario where user_id = (select id from quien where k = 'VEN');
+  raise exception '% %', v ->> 'conservan', v_ven using errcode = 'ZZ001';
+exception when sqlstate 'ZZ001' then
+  return sqlerrm;
+end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 select pg_temp.como('ADM');
@@ -85,6 +96,12 @@ select matches(pg_temp.err(pg_temp.sql('6210102', 'Gasto', '{"tipo":"gasto","fon
 select pg_temp.como('CON');
 
 -- ============================================================ lo que no queda a medias
+select matches(pg_temp.err(format('select public.agregar_cuenta_con_uso(%L, %L, %L, %L, %L, false, %L, null, %L)', (select v from ids where k = 'v0'),
+  '4120101', 'Al revés', 'deudora', 'ingreso', 'BOB', '{"tipo":"ingreso","cobro":"libre","fondo":"F1","roles":["CON"]}')), '^P0001: para cobrar o pagar con ella, la cuenta es de ingreso, acreedora', 'un ingreso es acreedor');
+select matches(pg_temp.err(format('select public.agregar_cuenta_con_uso(%L, %L, %L, %L, %L, false, %L, null, %L)', (select v from ids where k = 'v0'),
+  '6210102', 'Al revés', 'acreedora', 'gasto', 'BOB', '{"tipo":"gasto","fondo":"F1"}')), '^P0001: para cobrar o pagar con ella, la cuenta es de gasto, deudora', 'y un gasto, deudor');
+select matches(pg_temp.err(pg_temp.sql('1230801', 'Con persona', '{"tipo":"activo","acumulada":{"codigo":"1240102","nombre":"A"},"gasto":{"codigo":"6210101"}}', p_aux => true)),
+  '^P0001: un bien que se deprecia no lleva subcuenta por persona', 'un activo con subcuenta por persona se rechaza antes');
 select matches(pg_temp.err(pg_temp.sql('1110102', 'Caja nueva', format('{"tipo":"caja","caja":"ingresos","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'B'))::jsonb)),
   '^P0001: Solo se asigna una caja a un usuario activo', 'un usuario ajeno corta el alta de la caja al final');
 select matches(pg_temp.err(pg_temp.sql('1110102', 'Caja nueva', '{"tipo":"caja","caja":"ingresos","usuarios":[]}')), '^P0001: elige quién usa la caja', 'ni una caja sin quién');
@@ -100,15 +117,32 @@ select matches(pg_temp.err(pg_temp.sql('4120101', 'Rifa', '{"tipo":"caja","caja"
 select is(pg_temp.huella(), (select v from ids where k = 'antes'), 'ningún rechazo dejó nada escrito');
 
 -- ============================================================ cajas: en bolivianos y en dólares
+reset role;
+select is(pg_temp.con_delegado('delegado_hojas', pg_temp.sql('1110102', 'Caja auxiliar', format('{"tipo":"caja","caja":"ingresos","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'AUX'))::jsonb)),
+  '4 1', 'con las hojas del delegado encendidas, también la conserva');
+set local role authenticated;
 select is(pg_temp.crear('1110102', 'Caja auxiliar', format('{"tipo":"caja","caja":"ingresos","usuarios":[{"id":"%s","habitual":true}]}', (select id from quien where k = 'AUX'))::jsonb),
-  '{"caja":"CJ-1110102","unica":false,"conservan":4}'::jsonb, 'segunda caja: los cuatro que cobraban en la única la conservan asignada');
+  '{"caja":"CJ-1110102","unica":false,"conservan":3}'::jsonb, 'segunda caja: los tres que cobraban en la única la conservan asignada (el delegado, apagado, no)');
 select is(pg_temp.crear('1110103', 'Caja en dólares', format('{"tipo":"caja","caja":"ingresos","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'CON'))::jsonb, 'USD') ->> 'unica',
   'true', 'la primera en dólares es la única: se avisa');
 select pg_temp.como('AUX');
 select is((select string_agg(codigo || case when habitual then '*' else '' end, ' ' order by codigo) from public.cajas_cobro() where moneda = 'BOB' and tipo = 'ingresos'),
   'CJ-1110102* ING', 'la auxiliar tiene las dos y la nueva es la habitual');
-select pg_temp.como('VEN');
-select is((select string_agg(codigo, ' ') from public.cajas_cobro() where moneda = 'BOB' and tipo = 'ingresos'), 'ING', 'el delegado sigue cobrando donde cobraba');
+reset role;
+select pg_temp.como('CON');
+select is((select count(*)::int from app.caja_usuario where user_id = (select id from quien where k = 'VEN')), 0, 'al delegado apagado no se le asigna nada');
+-- En dólares no hay hojas: ni encendido.
+select is(pg_temp.con_delegado('delegado_hojas', pg_temp.sql('1110104', 'Segunda en dólares', format('{"tipo":"caja","caja":"ingresos","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'CON'))::jsonb, 'USD')),
+  '2 0', 'una segunda caja en dólares no le toca al delegado');
+set local role authenticated;
+-- Ahorro: el delegado, solo con su ahorro encendido.
+select pg_temp.crear('1110105', 'Caja de ahorro ficticia', format('{"tipo":"caja","caja":"ahorro","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'AUX'))::jsonb);
+reset role;
+select is(pg_temp.con_delegado('delegado_ahorro', pg_temp.sql('1110106', 'Segunda de ahorro', format('{"tipo":"caja","caja":"ahorro","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'AUX'))::jsonb)),
+  '3 1', 'con el ahorro del delegado encendido, también la conserva');
+set local role authenticated;
+select is(pg_temp.crear('1110106', 'Segunda de ahorro', format('{"tipo":"caja","caja":"ahorro","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'AUX'))::jsonb) ->> 'conservan',
+  '2', 'y apagado, no');
 select pg_temp.como('CON');
 
 -- ============================================================ ingresos: libre, con precio y repartido
@@ -117,7 +151,7 @@ select is(pg_temp.crear('4120101', 'Rifa ficticia', '{"tipo":"ingreso","cobro":"
 select is(pg_temp.crear('4120102', 'Carnet ficticio', '{"tipo":"ingreso","cobro":"precio","precio":10,"fondo":"F1","roles":["CON","AUX"]}') ->> 'ofrecido', 'true', 'con precio fijo');
 select pg_temp.crear('4120103', 'Cuota repartida ficticia', '{"tipo":"ingreso","cobro":"precio","precio":8,"reparto":[{"fondo":"F1","importe":5},{"fondo":"F2","importe":3}],"roles":["CON"]}');
 select pg_temp.como('ADM');
-select matches(pg_temp.err(pg_temp.sql('4120104', 'De ADM', '{"tipo":"ingreso","cobro":"precio","precio":10,"fondo":"F1","roles":["CON"]}')), '^42501: el precio lo pone solo Contabilidad', 'ADM no pone precio');
+select matches(pg_temp.err(pg_temp.sql('4120104', 'De ADM', '{"tipo":"ingreso","cobro":"precio","precio":10,"fondo":"F1","roles":["CON"]}')), '^P0001: el precio lo pone solo Contabilidad', 'ADM no pone precio');
 select is(pg_temp.crear('4120104', 'Sin precio ficticio', '{"tipo":"ingreso","cobro":"precio","fondo":"F1","roles":["CON"]}') ->> 'ofrecido', 'false', 'sin precio queda creado y sin ofrecerse');
 select is((select precio_vigente from public.v_conceptos where codigo = 'PC-4120104'), null::numeric, 'no tiene precio');
 select pg_temp.como('AUX');
@@ -180,7 +214,7 @@ set local role authenticated;
 
 -- ============================================================ el trío de un activo
 select matches(pg_temp.err(pg_temp.sql('1230104', 'Terreno', '{"tipo":"activo","acumulada":{"codigo":"1240102","nombre":"A"},"gasto":{"codigo":"6210101"}}')),
-  '^P0001: el trío es para un bien que se deprecia', 'un terreno no lleva trío');
+  '^P0001: la depreciación se crea solo para un bien que se deprecia', 'un terreno no se deprecia');
 select matches(pg_temp.err(pg_temp.sql('1230801', 'Mueble', '{"tipo":"activo","acumulada":{"codigo":"6210108","nombre":"A"},"gasto":{"codigo":"6210101"}}')),
   '^P0001: indica la cuenta de la depreciación acumulada', 'la acumulada va dentro de 124');
 insert into ids values ('antes_trio', pg_temp.huella());

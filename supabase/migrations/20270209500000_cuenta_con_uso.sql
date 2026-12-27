@@ -6,7 +6,7 @@
 --   caja    {caja: ingresos|ahorro, usuarios: [{id, habitual}]}
 --   banco   {banco, numero, uso: general|ahorro}
 --   ingreso {cobro: libre|precio, precio, fondo, reparto: [{fondo, importe}], roles: [ADM|CON|AUX]}
---   gasto   {fondo}                      -- la clave va siempre; null = se elige al registrar
+--   gasto   {fondo}                      -- la clave va siempre; null = sin fondo fijo
 --   deuda   {deuda: cobrar|pagar}
 --   activo  {acumulada: {codigo, nombre}, gasto: {codigo, nombre?}, vida, fondo}   -- gasto con nombre: cuenta nueva
 create function public.agregar_cuenta_con_uso(
@@ -46,6 +46,12 @@ begin
   if v_tipo <> 'deuda' and length(v_nombre) > 80 then
     raise exception 'con un uso, el nombre admite hasta 80 caracteres' using errcode = 'P0001';
   end if;
+  if v_tipo = 'activo' and p_requiere_auxiliar then
+    raise exception 'un bien que se deprecia no lleva subcuenta por persona: desmarca «Lleva subcuenta contable por persona»' using errcode = 'P0001';
+  end if;
+  -- El del cierre del día va antes que el del plan, como en el asiento manual: la regla del concepto lo pide, y el cierre toma los dos
+  -- en ese orden. Al revés se interbloquean.
+  perform pg_advisory_xact_lock_shared(hashtextextended('cierre:' || v_org::text, 0));
   -- El mismo candado que guardar_caja, y antes que la fila del plan (el orden de cambiar_estado_cuenta).
   perform pg_advisory_xact_lock(hashtextextended('plan_cuentas:' || v_org::text, 0));
   perform public.agregar_cuenta(p_plan_id, p_codigo, p_nombre, p_naturaleza, p_clase, true, p_requiere_auxiliar, p_moneda, p_rubro_eeff);
@@ -74,7 +80,10 @@ begin
     if v_otra is not null then
       for v_u in
         select r.user_id from app.usuario_rol r
-        where r.org_id = v_org and r.activo and r.rol::text = any (case v_sub when 'ingresos' then array['ADM', 'CON', 'AUX', 'VEN'] else array['ADM', 'CON', 'AUX', 'SEC'] end)
+        where r.org_id = v_org and r.activo and r.rol::text = any (case v_sub when 'ingresos' then array['ADM', 'CON', 'AUX', 'VEN'] else array['ADM', 'CON', 'AUX', 'SEC', 'VEN'] end)
+          -- El delegado, solo con su cobro encendido (el criterio de app.sin_caja); hojas, solo en bolivianos.
+          and (r.rol <> 'VEN' or exists (select 1 from app.org g where g.id = v_org
+                 and case v_sub when 'ahorro' then g.delegado_ahorro else g.delegado_hojas and p_moneda = 'BOB' end))
           and not exists (select 1 from app.caja_usuario a where a.org_id = v_org and a.user_id = r.user_id and a.tipo = v_sub and a.moneda = p_moneda)
       loop
         perform public.cambiar_caja_asignada(v_u.user_id, v_otra, 'agregar');
@@ -118,7 +127,7 @@ begin
   elsif v_tipo = 'activo' then
     perform app.obl_claves(p_uso, array['tipo', 'acumulada', 'gasto', 'vida', 'fondo'], 'el uso de la cuenta');
     if p_codigo not like '123%' or p_clase <> 'activo' or p_naturaleza <> 'deudora' or p_moneda <> 'BOB' or app.cuenta_no_depreciable(p_codigo) is not null then
-      raise exception 'el trío es para un bien que se deprecia: activo, deudor, en bolivianos, dentro de 123 y que no sea terreno ni obra en curso' using errcode = 'P0001';
+      raise exception 'la depreciación se crea solo para un bien que se deprecia: activo, deudor, en bolivianos, dentro de 123 y que no sea terreno ni obra en curso' using errcode = 'P0001';
     end if;
     if exists (select 1 from app.activo_categoria c where c.org_id = v_org and (upper(c.codigo) = p_codigo or c.cuenta_activo = p_codigo)) then
       raise exception 'ya hay una categoría de activo con la cuenta %', p_codigo using errcode = 'P0001';
@@ -143,8 +152,10 @@ begin
   end if;
 
   -- Ingreso y gasto: un concepto con su regla.
-  if p_moneda <> 'BOB' or p_clase <> (case v_tipo when 'gasto' then 'gasto' else 'ingreso' end) then
-    raise exception 'para cobrar o pagar con ella, la cuenta es de % y en bolivianos', case v_tipo when 'gasto' then 'gasto' else 'ingreso' end using errcode = 'P0001';
+  if p_moneda <> 'BOB' or p_clase <> (case v_tipo when 'gasto' then 'gasto' else 'ingreso' end)
+     or p_naturaleza <> (case v_tipo when 'gasto' then 'deudora' else 'acreedora' end) then
+    raise exception 'para cobrar o pagar con ella, la cuenta es de % y en bolivianos',
+      case v_tipo when 'gasto' then 'gasto, deudora' else 'ingreso, acreedora' end using errcode = 'P0001';
   end if;
   if exists (select 1 from app.concepto k where k.org_id = v_org and k.activo
              and k.naturaleza::text = case v_tipo when 'gasto' then 'egreso' else 'ingreso_libre' end and lower(k.nombre) = lower(v_nombre)) then
@@ -160,7 +171,7 @@ begin
   if v_tipo = 'gasto' then
     perform app.obl_claves(p_uso, array['tipo', 'fondo'], 'el uso de la cuenta');
     if not p_uso ? 'fondo' then
-      raise exception 'elige el fondo del gasto, o «se elige al registrar»' using errcode = 'P0001';
+      raise exception 'elige el fondo del gasto, o «Sin fondo fijo»' using errcode = 'P0001';
     end if;
     perform public.guardar_concepto(v_cod, v_nombre, 'egreso', 'EG', p_uso ->> 'fondo', p_requiere_auxiliar, true, true, '{ADM,CON}', false, true);
     perform public.guardar_regla_simple(v_cod, p_codigo, p_requiere_auxiliar, true, null, v_hoy, false);
@@ -183,7 +194,7 @@ begin
     raise exception 'con importe libre no hay precio ni reparto' using errcode = 'P0001';
   end if;
   if v_precio is not null and app.rol_actual() <> 'CON' then
-    raise exception 'el precio lo pone solo Contabilidad: guarda sin precio y pídelo' using errcode = '42501';
+    raise exception 'el precio lo pone solo Contabilidad: guarda sin precio y pídelo' using errcode = 'P0001';
   end if;
   if jsonb_typeof(p_uso -> 'roles') is distinct from 'array' or jsonb_array_length(p_uso -> 'roles') = 0 then
     raise exception 'elige quién lo cobra' using errcode = 'P0001';
