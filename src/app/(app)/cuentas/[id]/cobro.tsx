@@ -21,8 +21,10 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   const [sinTasaUsada, setSinTasaUsada] = useState("");
   const [abierta, setAbierta] = useState(false);
   const imp = useImprimir();
-  const cajas = catalogos.cajas.filter((c) => cajaSirve(ficha.tipo, ficha.moneda, c.moneda as Moneda));
-  const monedaDe = (codigo: string) => (catalogos.cajas.find((c) => c.codigo === codigo)?.moneda as Moneda | undefined) ?? null;
+  const todas = ficha.tipo === "pagar" ? [...catalogos.cajas, ...catalogos.bancos] : catalogos.cajas; // lo cobrado llega al banco con un traspaso
+  const cajas = todas.filter((c) => cajaSirve(ficha.tipo, ficha.moneda, c.moneda as Moneda));
+  const monedaDe = (codigo: string) => (todas.find((c) => c.codigo === codigo)?.moneda as Moneda | undefined) ?? null;
+  const esBanco = (codigo: string) => todas.some((c) => c.codigo === codigo && c.tipo === "banco");
   const faltaTasaDe = (m: Moneda | null) => m === "USD" && catalogos.tasa.valor === null;
   const contable = catalogos.tasa.valor ?? catalogos.tasa.ultima?.valor ?? null;
   const desvioDe = (e: { caja: string; importe: string; tc_real: string }) => {
@@ -35,7 +37,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
     validar: (e, reintento) => {
       const m = monedaDe(e.caja);
       if (!reintento && faltaTasaDe(m)) return { ok: false, campo: "caja", error: "Falta la tasa de cambio de hoy." };
-      const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m, hoy: [catalogos.hoy, hoyContable()].sort()[1] });
+      const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m, hoy: [catalogos.hoy, hoyContable()].sort()[1], banco: esBanco(e.caja) });
       if (v.ok && !reintento && desvioDe(e) && e.confirmada !== firmaPago(e)) return { ok: false, campo: "confirmar", error: "Confirma la tasa usada antes de registrar." };
       return v;
     },
@@ -86,16 +88,24 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
       ) : (
         <form className="frm" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
           {puede && saldo < 10 && <p className="hint">El saldo es menor a 0,10 y no cabe en un recibo: condónalo.</p>}
-          {cajas.length === 0 && <p className="hint">No hay una caja general en {simbolo(ficha.moneda)}. Se crea en <Link href="/configuracion/cajas" className="enlace">Cajas</Link>.</p>}
+          {cajas.length === 0 && <p className="hint">No hay una caja general{ficha.tipo === "pagar" && " ni un banco general"} en {simbolo(ficha.moneda)}. Se crea en <Link href="/configuracion/cajas" className="enlace">Cajas</Link>.</p>}
           <div className="frm-campos">
             <div className="field">
-              <label htmlFor={id("caja")}>{ficha.tipo === "cobrar" ? "Entra a la caja" : "Sale de la caja"}</label>
-              <select id={id("caja")} className="input" value={f.caja} disabled={!editable} aria-invalid={invalido("caja")} aria-describedby={desc("caja", id("caja-h"))} onChange={(e) => poner({ caja: e.target.value, tc_real: "" })}>
+              <label htmlFor={id("caja")}>{ficha.tipo === "cobrar" ? "Entra a la caja" : "Sale de"}</label>
+              <select id={id("caja")} className="input" value={f.caja} disabled={!editable} aria-invalid={invalido("caja")} aria-describedby={desc("caja", id("caja-h"))} onChange={(e) => poner({ caja: e.target.value, tc_real: "", respaldo: "" })}>
                 <option value="">Elige la caja</option>
                 {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre} ({simbolo(c.moneda as Moneda)})</option>)}
               </select>
               <span id={id("caja-h")} className="hint">La fecha es la de hoy.</span>
             </div>
+            {(f.respaldo || esBanco(f.caja)) && (
+              <div className="field">
+                <label htmlFor={id("respaldo")}>Cheque o transferencia</label>
+                <input id={id("respaldo")} className="input" maxLength={200} autoComplete="off" spellCheck={false} value={f.respaldo} readOnly={!editable} aria-invalid={invalido("respaldo")}
+                  aria-describedby={desc("respaldo", id("respaldo-h"))} onChange={(e) => poner({ respaldo: e.target.value })} />
+                <span id={id("respaldo-h")} className="hint">Número del cheque o de la transferencia.</span>
+              </div>
+            )}
             {conTasa && (
               <div className="field">
                 <label htmlFor={id("tc_real")}>Tasa usada (Bs por dólar)</label>

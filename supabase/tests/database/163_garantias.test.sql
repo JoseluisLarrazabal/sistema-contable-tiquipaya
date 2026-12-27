@@ -122,6 +122,60 @@ select is(pg_temp.mayor('23') || ' ' || pg_temp.abiertas(), '1150.00 1150.00', '
 select is(pg_temp.mayor('41'), 50.00, 'y el ingreso retenido se deshace');
 select is(pg_temp.pagar('d7', 'g1', 1000), 'ok', 'se puede devolver de nuevo');
 
+-- ============================================================ pagar desde el banco general
+reset role;
+select pg_temp.como('ADM');
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, c, 'Banco ' || c, 'deudora', 'activo', true, false, 'BOB' from app.plan_cuentas p, unnest(array['14', '15']) c where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select public.guardar_cuenta_bancaria('BCO', 'Banco Uno', 'Banco Ficticio', '100-1', 'BOB', '14'), public.guardar_cuenta_bancaria('BAH', 'Banco de ahorros', 'Banco Ficticio', '100-2', 'BOB', '15', 'ahorro');
+select public.configurar_serie('TR', 'TR', 0);
+select public.guardar_concepto('TRASP', 'Traspaso', 'traspaso', 'TR', null, false, true, true, '{CON}');
+select public.guardar_regla('TRASP', 'salida', null, '2026-01-01', '[{"lado":"debe","caja":"destino","importe":"destino"},{"lado":"haber","caja":"origen","importe":"total"}]');
+create function pg_temp.del_banco(p_k text, p_deuda text, p_importe numeric, p_mas jsonb default '{"respaldo":"Cheque 77"}') returns text language sql as $$
+  select pg_temp.rpc(p_k, 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.id(p_deuda, 'obligacion_id'), 'caja', 'BCO', 'importe', p_importe) || p_mas) $$;
+create function pg_temp.banco() returns numeric language sql security definer as $$
+  select app.caja_saldo(k.org_id, k.id) from app.caja k where k.codigo = 'BCO' and k.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' $$;
+create function pg_temp.extracto(p_n text) returns boolean language sql as $$
+  select (public.cargar_extracto((select id from public.v_cajas_catalogo where codigo = 'BCO'), p_n, jsonb_build_array(jsonb_build_object('fecha', '2027-06-16', 'descripcion', 'Cargo', 'numero_operacion', p_n, 'importe', -100, 'saldo', null)), true, md5(p_n)) ->> 'aplicado')::boolean $$;
+create function pg_temp.probar_motor() returns text language plpgsql as $$
+begin
+  perform app.registrar_operacion('{"idempotency_key":"pago:falso","sentido":"entrada","caja":"BCO","lineas":[{"concepto":"DEUDAE","importe":5}]}'::jsonb || jsonb_build_object('persona_id', pg_temp.v('ana')));
+  return 'ok';
+exception when others then return sqlerrm;
+end $$;
+grant execute on all functions in schema pg_temp to authenticated;
+select pg_temp.como('CON');
+set local role authenticated;
+select is(pg_temp.recibir('g9', 'beto', 400, 'Garantía del local 9'), 'ok', 'una garantía para devolver con cheque');
+select public.registrar_traspaso('t9', '{"origen":"ING","destino":"BCO","importe":300,"referencia":"Boleta 9","glosa":"Depósito"}');
+select matches(pg_temp.del_banco('b1', 'g9', 100, '{}'), 'número del cheque', 'sin respaldo no sale del banco');
+select matches(pg_temp.del_banco('b1', 'g9', 100, '{"respaldo":"cheque"}'), 'número del cheque', 'ni con un respaldo sin número');
+select matches(pg_temp.del_banco('b1', 'g9', 100, '{"caja":"BAH","respaldo":"Cheque 1"}'), 'no paga deudas', 'el banco de ahorros no paga deudas');
+select matches(pg_temp.del_banco('b1', 'g9', 350), 'saldo insuficiente', 'ni más de lo que hay en el banco');
+select matches(pg_temp.del_banco('b1', 'c1', 10), 'las deudas se cobran con una caja general', 'cobrar no entra directo al banco');
+select is(pg_temp.del_banco('b1', 'g9', 200, '{"respaldo":"Cheque 77","retencion":{"importe":50,"cuenta":"41","fondo":"BC","motivo":"Vidrio roto"}}'), 'ok', 'devolver 200 con cheque y retener 50');
+select is(pg_temp.lineas(pg_temp.id('b1', 'operacion_id')), '23 250.00/0.00, 14 0.00/200.00, 41 0.00/50.00 BC', 'el asiento acredita la cuenta del banco');
+select is(pg_temp.banco(), 100.00, 'del banco sale lo entregado');
+select matches(pg_temp.glosa(pg_temp.id('b1', 'operacion_id')), 'respaldo Cheque 77', 'la glosa lleva el número del cheque');
+select is((select referencia || ' ' || total from public.v_banco_movimientos where operacion_id = pg_temp.id('b1', 'operacion_id')), 'Cheque 77 200.00', 'sale en los movimientos del banco');
+select is(pg_temp.del_banco('b1', 'g9', 200, '{"respaldo":"Cheque 77","retencion":{"importe":50,"cuenta":"41","fondo":"BC","motivo":"Vidrio roto"}}'), 'ok', 'repetir el envío');
+select is(pg_temp.banco(), 100.00, 'no paga dos veces');
+select matches(pg_temp.del_banco('b1', 'g9', 200, '{"respaldo":"Cheque 78","retencion":{"importe":50,"cuenta":"41","fondo":"BC","motivo":"Vidrio roto"}}'), 'ya se usó con otros datos', 'la misma clave con otro cheque se rechaza');
+select is((select jsonb_array_length(public.anular_recibos(array[pg_temp.id('b1', 'operacion_id')], 'Cheque devuelto'))), 1, 'anular el pago');
+select is(pg_temp.banco(), 300.00, 'el dinero vuelve al banco');
+-- La conciliación compara el número del cheque con el del extracto.
+select is(pg_temp.del_banco('b2', 'g9', 100, '{"respaldo":"Cheque 81"}'), 'ok', 'un cheque de 100');
+select is(pg_temp.extracto('99'), true, 'el banco carga otros 100 con otro número');
+select is(public.relacionar_banco_auto((select id from public.v_cajas_catalogo where codigo = 'BCO'), '2027-06-16'), 1, 'solo se relaciona el pago anulado con su anulación');
+select is(pg_temp.extracto('0081'), true, 'llega el cheque');
+select is(public.relacionar_banco_auto((select id from public.v_cajas_catalogo where codigo = 'BCO'), '2027-06-16'), 1, 'y se junta por su número');
+select pg_temp.como('ADM');
+select matches(pg_temp.del_banco('b3', 'g9', 10), '^42501', 'Administración no paga desde el banco');
+select pg_temp.como('CON');
+reset role;
+select matches(pg_temp.probar_motor(), 'Una cuenta de banco se mueve', 'la clave de un pago no sirve para hacer entrar dinero al banco');
+set local role authenticated;
+
 -- ============================================================ quién
 select pg_temp.como('AUX');
 select matches(pg_temp.pagar('x1', 'g3', 10, '{"importe":10,"cuenta":"41","fondo":"BC","motivo":"Daños"}'), '^42501', 'la auxiliar no devuelve garantías');

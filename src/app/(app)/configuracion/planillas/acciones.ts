@@ -28,6 +28,7 @@ export const guardarConcepto = accion(async (f, rpc) => {
 export const guardarParametro = accion(async (f, rpc) => {
   const desde = String(f.get("desde") ?? "").trim(), valor = String(f.get("valor") ?? "").trim().replace(",", ".");
   if (!fechaReal(desde)) throw new Invalida("Elige desde qué fecha rige.", "desde");
+  if (/^\d{1,3}(\.\d{3})+$/.test(String(f.get("valor") ?? "").trim())) throw new Invalida("Escribe el número sin punto de miles, por ejemplo 2750.", "valor"); // «2.750» se leería 2,75
   if (!/^\d{1,7}(\.\d{1,6})?$/.test(valor)) throw new Invalida("Escribe un número, por ejemplo 90 o 12,5.", "valor");
   await rpc("guardar_parametro_laboral", { p_codigo: String(f.get("codigo") ?? ""), p_desde: desde, p_valor: Number(valor) });
   return { ok: "Parámetro guardado." };

@@ -91,7 +91,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 | SEG-04 | **Cumplida sin código:** ninguna gestión se retira de la base ([`respaldo.md`](respaldo.md#gestiones-anteriores)) |
 | EF-06, SEG-01, BEN-01 | Indicadores y datos del usuario: publicados el 27-dic (#146). El bono de cumpleaños ya se paga como egreso; falta la regla para impedir el pago doble |
 | QA-04 | **Construida** (25-dic): la gestión completa del capítulo 9 da sus mismos saldos y estados ([detalle](entrega/qa/QA-01-trazabilidad.md#gestión-simulada-completa-qa-04)). Prueba 192 |
-| Día completo | **Hecho** (27-dic): un día entero y el paso a 2027, en una copia local con la configuración real; cuadra con la cuenta a mano. Dos fallas halladas y corregidas ([handoff](handoff.md)) |
+| Día completo | **Hecho** (27-dic): un día entero y el paso a 2027, en una copia local con la configuración real; cuadra con la cuenta a mano. Dos fallas halladas y corregidas ([handoff](handoff.md)). El mismo día se probaron el pase a banco, la conciliación, los dólares, la planilla y el finiquito: cuadra; salió que una deuda no se podía pagar desde el banco, y se agregó |
 | IMP-02 | Manual y acta. QA-02 queda cubierta por QA-04 |
 | RSK-01 a RSK-08 | Reskin con la línea gráfica de QUIVO (CTO, 25-dic): **publicado el 27-dic** (#142, [`plan-reskin-quivo.md`](plan-reskin-quivo.md)). Proyecto P5 en Linear, SIS-224 a SIS-231. Referencia: repositorio privado `Quivo-enterprise/Quivo-UI-UX`. Se traen los valores de sus tokens, no su código: este repositorio es público. No cambia lo impreso ni el orden de los libros |
 
@@ -150,7 +150,7 @@ El CEO la mandó al grupo el 23-dic y llegó al equipo técnico el 25. Cambia el
 
 ### Movimientos del banco y egresos por banco (BAN-06, OPE-05): cómo quedó
 
-- **Egresos** ofrece a Contabilidad el banco general en bolivianos en «Sale de». El respaldo tiene que llevar el número del cheque o de la transferencia. El banco de ahorros no paga egresos.
+- **Egresos** ofrece a Contabilidad el banco general en bolivianos en «Sale de». El respaldo tiene que llevar el número del cheque o de la transferencia. El banco de ahorros no paga egresos. Desde el 27-dic lo mismo vale para pagar una deuda (sueldo, finiquito, proveedor, garantía) en CxC y CxP.
 - **Cajas y arqueo, «Banco»**: comisión, interés y depósitos directos en el banco general (se dice quién depositó). El banco de ahorros solo admite su comisión, su interés y traspasos. Registra Contabilidad; Administración puede además imprimir y anular; los que miran ven la lista. Si el concepto no tiene fondo propio, se elige.
 - Son dos usos nuevos de concepto, «comisión que cobra» e «interés que abona», uno por organización, con importe libre. Los crea la contadora en Conceptos: sin ellos la pantalla avisa.
 - Entra con la **fecha del extracto**, aunque ese día ya esté cerrado, mientras el mes siga abierto: el banco no se arquea y el cierre del día es de las cajas. No abre un día por cerrar. Anterior al saldo de apertura de esa cuenta se rechaza: el saldo ya lo incluye. Del mismo día de la apertura se admite: hay que mirar si el saldo ya lo contaba.
