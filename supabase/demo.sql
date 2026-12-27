@@ -521,10 +521,13 @@ where o.nombre = 'SMTT (desarrollo)'
       v_g int;
       v_fabiola uuid := (select id from app.persona where org_id = v_org and codigo = 'DEMO-08');
       v_pedro uuid := (select id from app.persona where org_id = v_org and codigo = 'DEMO-06');
+      v_previo boolean;
     begin
       v_hoy := app.hoy(v_org);
       v_anio := extract(year from v_hoy)::int;
       v_g := least(app.gestion_en_curso(v_org, v_hoy), v_anio); -- del 28 al 31 de diciembre, la que termina: la misma que abre el Kardex
+      -- «Pagado antes del sistema» solo cabe en una gestión que ya había empezado cuando se creó la organización (marcar_requisito_previo).
+      select (o.created_at at time zone o.zona_horaria)::date > app.inicio_gestion(v_org, v_g) into v_previo from app.org o where o.id = v_org;
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
       set local role authenticated;
       perform public.guardar_concepto('CUOTA', 'Cuota sindical', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
@@ -539,12 +542,12 @@ where o.nombre = 'SMTT (desarrollo)'
         jsonb_build_array(jsonb_build_object('lado', 'debe', 'caja', 'origen', 'importe', 'total'), jsonb_build_object('lado', 'haber', 'cuenta', c.cta, 'importe', 'total')))
       from (values ('CUOTA', '45'), ('PROCAN', '49'), ('MULTA', '43')) c (cod, cta);
       perform public.fijar_requisito_concepto(c.cod, c.req) from (values ('CUOTA', 'cuota_sindical'), ('PROCAN', 'pro_canaston'), ('MULTA', 'multa')) c (cod, req);
-      -- Juan (V1) y Fabiola (V8) pagaron las dos; Lucio (V7) solo la cuota; Pedro (V9) pagó antes del sistema; Rosario (V3 y V4) nada.
+      -- Juan (V1) y Fabiola (V8) pagaron las dos; Lucio (V7) solo la cuota; Pedro (V9) pagó antes del sistema (si la gestión lo admite); Rosario (V3 y V4) nada.
       perform public.registrar_ingreso('demo-canaston-' || c.n, jsonb_build_object('concepto', c.cod, 'importe', c.importe, 'fondo', null, 'gestion', v_g, 'persona_id', pe.id), true)
       from (values (1, 'CUOTA', 60, 'DEMO-01'), (2, 'PROCAN', 140, 'DEMO-01'), (3, 'CUOTA', 60, 'DEMO-08'), (4, 'PROCAN', 140, 'DEMO-08'), (5, 'CUOTA', 60, 'DEMO-07')) c (n, cod, importe, per)
       join public.v_personas pe on pe.codigo = c.per;
       perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-      perform public.marcar_requisito_previo(array[v_pedro], v_g, r, 'Demo: recibo del sistema anterior') from unnest(array['cuota_sindical', 'pro_canaston']) r;
+      perform public.marcar_requisito_previo(array[v_pedro], v_g, r, 'Demo: recibo del sistema anterior') from unnest(array['cuota_sindical', 'pro_canaston']) r where v_previo;
       perform public.crear_obligacion_sin_efectivo('demo-canaston-multa', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 50,
         'persona_id', v_fabiola, 'descripcion', 'Multa por inasistencia (ficticia)', 'contrapartida', jsonb_build_object('cuenta', '43', 'fondo', 'DEMO-ADM')));
       reset role;
