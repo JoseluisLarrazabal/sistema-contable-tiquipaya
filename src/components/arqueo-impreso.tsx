@@ -4,7 +4,6 @@ import { createPortal } from "react-dom";
 import { Emblema } from "@/components/recibos-impresos";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoMoneda, textoDiferencia, ETIQUETA_ESTADO } from "@/lib/arqueo";
-import { tasaTexto } from "@/lib/tesoreria-entrada";
 import type { Conteo } from "@/app/(app)/caja/arqueo/acciones";
 
 const fecha = (f: string) => f.split("-").reverse().join("/");
@@ -68,8 +67,7 @@ function Hoja({ c }: { c: Conteo }) {
       {Number(c.contado_usd) > 0 && (
         <p className="arq-just">
           <b>Dólares contados: {montoMoneda(aCentavos(Number(c.contado_usd)), "USD")}</b> ({c.cortes_usd.map((x) => `${x.cantidad} de ${x.corte}`).join(", ")}).{" "}
-          {c.tasa_usd === null ? "Sin tipo de cambio registrado para ese día." : `Equivalen a ${montoMoneda(aCentavos(Number(c.equivalente_usd)), "BOB")} (Bs ${tasaTexto(c.tasa_usd)} por dólar).`}
-          {" "}Solo informativos: no entran en el saldo en bolivianos ni en la diferencia.
+          Solo informativos: no entran en el saldo en bolivianos ni en la diferencia.
         </p>
       )}
       {c.motivo && <p className="arq-just">Motivo del nuevo conteo: {c.motivo}</p>}

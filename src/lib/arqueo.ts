@@ -20,8 +20,6 @@ export function totalContado(cortes: number[], cantidades: string[]): number {
   return cortes.reduce((s, c, i) => s + aCentavos(c) * (parsearCantidad(cantidades[i] ?? "") ?? 0), 0);
 }
 
-// Centavos de dólar a centavos de boliviano con una tasa de hasta 6 decimales; en enteros, para redondear igual que la base.
-export const equivalenteBs = (centavosUsd: number, tasa: number) => Math.round((centavosUsd * Math.round(tasa * 1e6)) / 1e6);
 
 // Objeto para registrar_conteo: {"200": 3, "0.5": 2}. Solo cortes con cantidad.
 export function armarCortes(cortes: number[], cantidades: string[]): Record<string, number> {

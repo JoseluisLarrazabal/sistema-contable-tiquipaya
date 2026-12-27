@@ -21,5 +21,8 @@ export const formatearBs = (centavos: number) => `Bs ${formatearMonto(centavos)}
 export const aBs = (centavos: number) => centavos / 100;
 export const aCentavos = (bs: number) => Math.round(bs * 100);
 
+// Centavos de dólar a centavos de boliviano con una tasa de hasta 6 decimales; en enteros, para redondear igual que la base.
+export const equivalenteBs = (centavosUsd: number, tasa: number) => Math.round((centavosUsd * Math.round(tasa * 1e6)) / 1e6);
+
 export const totalCobro = (nSemanas: number, precio: number, ahorro: number) => nSemanas * precio + ahorro;
 export const vuelto = (efectivo: number, total: number) => efectivo - total;

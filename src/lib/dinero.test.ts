@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aBs, aCentavos, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "./dinero.ts";
+import { aBs, aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto, totalCobro, vuelto } from "./dinero.ts";
 
 test("parsearMonto acepta coma o punto y 0 a 2 decimales", () => {
   assert.equal(parsearMonto("200"), 20000);
@@ -29,4 +29,10 @@ test("total y vuelto en centavos exactos", () => {
   assert.equal(vuelto(18000, 19000), -1000);
   assert.equal(aBs(19010), 190.1);
   assert.equal(aCentavos(190.1), 19010);
+});
+
+test("equivalenteBs redondea a centavos como la base", () => {
+  assert.equal(equivalenteBs(22000, 6.96), 153120);
+  assert.equal(equivalenteBs(100, 6.965), 697, "la mitad sube, sin error de coma flotante");
+  assert.equal(equivalenteBs(0, 6.96), 0);
 });
