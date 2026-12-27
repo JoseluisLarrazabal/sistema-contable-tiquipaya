@@ -43,7 +43,8 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol, fecha?: strin
     lista: ((lista.data ?? []) as FilaV[]).map((r) => ({ ...r, total: Number(r.total) })),
     conceptos: (conceptos.data as ConceptoV[])
       .map((c) => (deEseDia ? { ...c, precio_vigente: (deEseDia.data.conceptos as Record<string, number>)[c.codigo] ?? null, fondo: (deEseDia.data.fondos as Record<string, string>)[c.codigo] ?? null } : c))
-      .filter((c) => NATURALEZAS.includes(c.naturaleza) && c.uso === null && !SERIES_AJENAS.includes(c.serie) && c.roles_habilitados.includes(rol) && (c.importe_libre || c.precio_vigente !== null))
+      .filter((c) => NATURALEZAS.includes(c.naturaleza) && c.uso === null && !SERIES_AJENAS.includes(c.serie) && c.roles_habilitados.includes(rol)
+        && (c.importe_libre ? rol !== "AUX" : c.precio_vigente !== null)) // la reposición de importe libre la cobra la ventanilla en Vender material
       .map((c) => ({ codigo: c.codigo, nombre: c.nombre, fondo: c.fondo, libre: c.importe_libre, precio: c.importe_libre ? null : aCentavos(Number(c.precio_vigente)), exigePersona: c.exige_persona,
         requisito: c.requisito as Requisito | null })),
     fondos: (fondos.data as FondoV[]).filter((f) => f.vigente_desde <= hoy && (f.vigente_hasta === null || f.vigente_hasta >= hoy)).map((f) => ({ codigo: f.codigo, nombre: f.nombre })),

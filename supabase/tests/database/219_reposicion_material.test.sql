@@ -67,7 +67,7 @@ select throws_ok($$select pg_temp.vende('x', '[]', '[{"detalle":"Tapa","importe"
   'AUX no cobra la reposición: el concepto no la habilita');
 select pg_temp.como('ADM');
 select throws_ok($$select pg_temp.vende('x', '[]', '[{"detalle":"Tapa","importe":5}]', 5)$$, '42501', 'tu rol no está habilitado para cobrar Reposición de material',
-  'ADM tampoco, como está en producción: solo Contabilidad');
+  'ADM tampoco, si el concepto es solo de Contabilidad');
 
 -- ============================================================ artículos y reposiciones en un recibo
 select pg_temp.como('CON');
@@ -124,6 +124,21 @@ select is((select format('%s líneas, %s anuladas, Bs %s, %s', j ->> 'lineas', j
   from public.informe_movimientos('ingresos', '2027-05-31', '2027-05-31') j),
   '3 líneas, 2 anuladas, Bs 8.00, 10016', 'salen las reposiciones, no los artículos de la venta');
 
+-- ============================================================ la auxiliar escribe el importe (CEO 22-dic)
+reset role;
+update app.concepto set roles_habilitados = '{ADM,CON,AUX}' where codigo = '10016';
+select throws_like($$insert into app.concepto (org_id, codigo, nombre, naturaleza, serie, importe_libre, roles_habilitados)
+  select org_id, 'OTRO', 'Otro', naturaleza, serie, true, '{ADM,CON,AUX}' from app.concepto where codigo = '10016'$$, '%concepto_aux_solo_venta%', 'ningún otro importe libre admite a la auxiliar');
+select throws_like($$update app.concepto set naturaleza = 'garantia' where codigo = '10016'$$, '%concepto_aux_solo_venta%', 'ni 10016 si deja de ser un ingreso');
+set local role authenticated;
+select pg_temp.como('AUX');
+select lives_ok($$select pg_temp.vende('l1', '[]', '[{"detalle":"Tapa","importe":5}]', 5)$$, 'AUX cobra la reposición con el importe que escribe');
+select pg_temp.flush();
+select is(pg_temp.lineas(pg_temp.op('l1')), '10016:5.00:Tapa', 'queda qué se repuso y cuánto');
+select throws_ok($$select pg_temp.vende('x', '[]', '[{"detalle":" ","importe":5}]', 5)$$, 'P0001', null, 'sin detalle tampoco ella');
+select throws_like($$select public.registrar_ingreso('ri', jsonb_build_object('concepto', '10016', 'importe', 5, 'fondo', (select fondo from public.v_conceptos where codigo = '10016'), 'pagador', 'Ana Ficticia'))$$,
+  '%se cobra en «Vender material»%', 'en Otros ingresos no: ahí el detalle no es obligatorio');
+
 -- ============================================================ precio fijo y AUX habilitado
 reset role;
 update app.concepto set importe_libre = false, roles_habilitados = '{ADM,CON,AUX}' where codigo = '10016';
@@ -135,7 +150,7 @@ select throws_like($$select pg_temp.vende('x', '[]', '[{"detalle":"Tapa","import
 select lives_ok($$select pg_temp.vende('a1', '[]', '[{"detalle":"Tapa","importe":15}]', 15)$$, 'AUX habilitado cobra al precio');
 select pg_temp.flush();
 select lives_ok($$select public.imprimir_recibos(array[pg_temp.op('a1')])$$, 'y reimprime su recibo');
-select is((select array_agg(operacion_id) from public.ventas_de_hoy()), array[pg_temp.op('a1')], 'y lo ve en sus ventas');
+select is((select array_agg(operacion_id order by operacion_id) from public.ventas_de_hoy()), (select array_agg(x order by x) from unnest(array[pg_temp.op('a1'), pg_temp.op('l1')]) x), 'y lo ve en sus ventas');
 select throws_ok($$select public.anular_recibos(array[pg_temp.op('a1')], 'no quiero')$$, '42501', null, 'AUX no anula');
 select pg_temp.como('AUX2');
 select throws_ok($$select public.imprimir_recibos(array[pg_temp.op('a1')])$$, '42501', null, 'otra auxiliar no lo reimprime');
