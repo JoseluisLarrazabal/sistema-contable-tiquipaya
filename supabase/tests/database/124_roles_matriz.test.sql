@@ -34,7 +34,7 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX', 'vender'),
   ('cambio', 'ADM CON', 'ajustar_existencia anular_existencia_inicial anular_extracto_mov cargar_existencia_inicial cargar_extracto cerrar_conciliacion_banco clasificar_partida_banco comprar_articulos deshacer_relacion_banco relacionar_banco relacionar_banco_auto'),
   ('cambio', 'CON', 'crear_articulo guardar_distribucion registrar_movimiento_banco'),
-  ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
+  ('cambio', 'ADM CON', 'abrir_gestion activar_plan afiliar anular_asiento_obligacion anular_recibos agregar_cuenta_con_uso cambiar_estado_cuenta cambiar_estado_periodo cambiar_placa
      cerrar_centro_costo configurar_gestion_hojas configurar_serie contabilizar_pendientes corregir_placa corregir_titular crear_plan
      dar_baja_activo dar_baja_afiliacion dar_baja_vehiculo desactivar_plan desmarcar_cuenta_deuda fijar_uso_concepto guardar_activo guardar_activo_categoria guardar_caja guardar_centro_costo guardar_concepto
      guardar_cuenta guardar_cuenta_bancaria guardar_linea guardar_persona guardar_regla guardar_regla_simple guardar_tipo_cambio guardar_vehiculo

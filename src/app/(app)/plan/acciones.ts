@@ -7,6 +7,7 @@ import { mensajeDeError } from "@/lib/errores";
 import { formatearFecha } from "@/lib/buscar";
 import { codigo, cuenta, Invalida, moneda, texto, uuid, vigenciaPlan } from "@/lib/configuracion-entrada";
 import { codigoMadre, largoHijo } from "@/lib/cuentas-plan";
+import { leerUso, type Hecho, type TipoUso } from "@/lib/plan-uso";
 import { contabilizarTodo, textoResumen, type Lote } from "@/lib/contabilizar";
 import { LECTURA } from "@/lib/menu";
 import type { Personas } from "@/lib/plan-arbol";
@@ -173,13 +174,24 @@ export const agregarCuenta = accion(async (f, rpc) => {
   if (codigoMadre(cod) !== madre) {
     throw new Invalida(madre ? `El código de una cuenta dentro de ${madre} empieza con ${madre} y tiene ${largoHijo(madre)} cifras.` : "El código de una clase es de una sola cifra.", "codigo");
   }
-  const nombre = texto(f, "nombre", "Nombre", 120, true);
-  await rpc("agregar_cuenta", {
+  const nombre = texto(f, "nombre", "Nombre", 120, true)!;
+  const datos = {
     p_plan_id: uuid(f, "plan"), p_codigo: cod, p_nombre: nombre, p_naturaleza: String(f.get("naturaleza")), p_clase: String(f.get("clase")),
-    p_imputable: f.get("grupo") !== "si", p_requiere_auxiliar: f.get("auxiliar") === "si", p_moneda: moneda(f, "moneda"),
-    p_rubro_eeff: texto(f, "rubro", "Rubro", 120),
-  });
-  return { ok: `Cuenta ${cod}, ${nombre}, agregada.` };
+    p_requiere_auxiliar: f.get("auxiliar") === "si", p_moneda: moneda(f, "moneda"), p_rubro_eeff: texto(f, "rubro", "Rubro", 120),
+  };
+  if (!["", "no", "cobrar", "pagar"].includes(String(f.get("uso") ?? "")) && nombre.length > 80) throw new Invalida("Con un uso, el nombre admite hasta 80 caracteres.", "nombre");
+  const uso = leerUso(f);
+  const agregada = `Cuenta ${cod}, ${nombre}, agregada.`;
+  if (!uso) {
+    await rpc("agregar_cuenta", { ...datos, p_imputable: f.get("grupo") !== "si" });
+    return { ok: f.get("uso") === "no" ? `${agregada} Solo contabilidad: no sale en ninguna pantalla de cobro ni de pago.` : agregada };
+  }
+  // La cuenta y su uso, en una sola transacción: o las dos, o nada.
+  const r = (await rpc("agregar_cuenta_con_uso", { ...datos, p_uso: uso })) as Omit<Hecho, "tipo" | "moneda" | "ahorro">;
+  const hecho: Hecho = { ...r, tipo: (uso.tipo === "deuda" ? uso.deuda : uso.tipo) as TipoUso, moneda: datos.p_moneda, ahorro: uso.caja === "ahorro" };
+  const caja = `${r.conservan ? " Quienes cobraban en la única caja que había la tienen ahora asignada, y siguen igual." : ""}${
+    r.unica ? " Es la única caja de este tipo y moneda: también la usará quien cobre sin caja asignada." : ""}`;
+  return { ok: agregada + caja, valor: JSON.stringify(hecho) };
 });
 
 export const renombrarCuenta = accion(async (f, rpc) => {

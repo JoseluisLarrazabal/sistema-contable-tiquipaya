@@ -33,6 +33,21 @@ En la rama `feat/plan-contrasena`, sin PR ni publicar. Migración `2027020835000
 - **Activar un plan incompleto** pide «Entiendo» por cualquier cuenta que el sistema use y el plan no tenga encendida y de detalle (`sin_resolver` suma «otras», de `app.cuentas_usos`: depreciación, arqueo, cierre, inventario…), no solo por reglas, cajas y deudas.
 - **Al publicar:** la migración va antes que la web (la web anterior deja de poder cambiar el plan en cuanto se aplica, hasta que se publique la nueva). El servidor necesita `SUPABASE_SERVICE_ROLE_KEY`; sin ella, el plan activo no se puede cambiar.
 
+## Cómo quedó la parte 3 (27-dic)
+
+Migración `20270209500000`, prueba 220.
+
+- Al agregar una cuenta de siete cifras en «Plan actual», «¿Para qué se usa?» no trae nada elegido y siempre admite «Solo contabilidad». En un borrador el alta es la de antes.
+- `agregar_cuenta_con_uso` crea la cuenta y su uso en una transacción: caja (con quién la usa), banco, deuda, ingreso, gasto, o un bien que se deprecia (su cuenta, su depreciación acumulada, su gasto y su categoría). Terrenos, obras en curso, materiales y `124` solo enlazan a su ficha.
+- Si ya había una sola caja de ese tipo y moneda, quienes cobraban en ella sin asignación la conservan asignada; el delegado, solo con su cobro encendido (hojas, solo en bolivianos; o ahorro).
+- Al crear una caja se avisa que falta elegir a qué banco pasa su dinero (Configuración, Traspasos).
+- La función toma el candado del cierre del día antes que el del plan: al revés se interbloqueaba con un precierre (caso h de `concurrencia_cierre.sh`).
+- Con otro plan programado se avisa en todos los usos; ingreso y gasto los rechaza la base si ese plan no tiene la cuenta.
+- El precio lo pone solo Contabilidad: desde Administración el ingreso con precio se crea sin él y no se ofrece.
+- Un gasto puede quedar «Sin fondo fijo»: en Egresos el fondo no se elige (contadora, 24-dic).
+- En dólares solo hay caja, banco o «Solo contabilidad».
+- Comprobado en local: base desde cero, 9.085 pruebas pgTAP, `concurrencia_cierre.sh` (y `concurrencia_cajas.sh` antes de la revisión), 551 de Node, build, y en navegador (1280 y 390 px) cada uso; se cobró en una caja nueva en Bs y otra en dólares y se pagó un gasto.
+
 ## Cómo quedó la parte 4 (26-dic)
 
 Migración `20270207700000`, prueba 208. Con las correcciones de la primera revisión (es dinero).
