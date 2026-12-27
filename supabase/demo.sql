@@ -56,6 +56,8 @@ from app.org o,
 where o.nombre = 'SMTT (desarrollo)'
   and not exists (select 1 from app.usuario_rol ur where ur.user_id = m.id and ur.activo);
 
+  -- Varios bloques agregan cuentas con el plan ya activo: eso pide el permiso que en la pantalla da la contraseña (10 minutos).
+  perform public.otorgar_permiso_plan('00000000-0000-4000-8000-0000000000d1');
   if exists (select 1 from app.persona where org_id = v_org and codigo like 'DEMO-%') then
     raise notice 'los datos de demostración ya existen';
   else
@@ -632,4 +634,8 @@ where o.nombre = 'SMTT (desarrollo)'
   update app.org o set created_at = i.ini::timestamp at time zone o.zona_horaria
   from (select app.inicio_gestion(v_org, max(s.gestion)) as ini from app.semanas_cobrables(v_org, app.hoy(v_org)) s) i
   where o.id = v_org and i.ini <= app.hoy(v_org) and (o.created_at at time zone o.zona_horaria)::date > i.ini;
+
+  -- El permiso del plan que se abrió arriba se cierra: la práctica arranca con los cambios cerrados.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
+  perform public.cerrar_permiso_plan();
 end $$;

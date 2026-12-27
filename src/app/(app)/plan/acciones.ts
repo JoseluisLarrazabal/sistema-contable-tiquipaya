@@ -12,14 +12,39 @@ import { LECTURA } from "@/lib/menu";
 import type { Personas } from "@/lib/plan-arbol";
 import { ArchivoInvalido, leerPlan, MAX_BYTES } from "@/lib/plan-csv";
 import { UUID } from "@/lib/socios-entrada";
+import { hayClaveServicio, otorgarPermisoPlan } from "@/lib/supabase/admin";
+import { claveDeQuienEsta } from "@/lib/supabase/verificar-clave";
+import { comprobarClave } from "@/lib/usuarios-nucleo";
 
 // El plan se ve en /plan y lo usan Configuración, Cajas y los libros: se refresca todo.
 const accion = crearAccion("plan", "/", "CON", "ADM");
 const MOSTRAR = 100;
 
+// Con un plan activo, la base exige este permiso en todo lo que cambia un plan (20270207500000): se abre aquí, con la contraseña de quien usa el sistema.
+export const abrirCambios = accion(async (f, rpc) => {
+  const clave = String(f.get("clave") ?? "");
+  if (!clave || clave.length > 200) throw new Invalida("Escribe tu contraseña.", "clave");
+  if (!hayClaveServicio()) throw new Invalida("Abrir los cambios del plan no está habilitado: falta la clave de servicio (SUPABASE_SERVICE_ROLE_KEY) en el servidor. Avisa a soporte.");
+  const yo = await claveDeQuienEsta();
+  await comprobarClave(yo.verificar, rpc, clave);
+  if (!(await otorgarPermisoPlan(yo.id))) throw new Invalida("No se pudieron abrir los cambios. Intenta de nuevo.");
+  return { ok: "Cambios del plan abiertos por 10 minutos." };
+});
+
+export const cerrarCambios = accion(async (_f, rpc) => {
+  await rpc("cerrar_permiso_plan", {});
+  return { ok: "Cambios del plan cerrados." };
+});
+
 export const crearPlan = accion(async (f, rpc) => {
-  await rpc("crear_plan", { p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true) });
-  return { ok: "Plan creado como borrador. Ahora importa sus cuentas." };
+  const copia = f.get("base") === "copia";
+  await rpc(copia ? "copiar_plan" : "crear_plan", { p_codigo: codigo(f, "codigo"), p_nombre: texto(f, "nombre", "Nombre", 80, true) });
+  return { ok: copia ? "Borrador creado con las cuentas del plan actual. Ajústalo abajo." : "Borrador vacío creado. Agrega sus cuentas abajo, empezando por las clases." };
+});
+
+export const quitarCuenta = accion(async (f, rpc) => {
+  await rpc("quitar_cuenta", { p_cuenta_id: uuid(f, "cuenta") });
+  return { ok: `Cuenta ${String(f.get("codigo"))} quitada del borrador.` };
 });
 
 type FilaError = { fila: number; codigo: string | null; error: string };
@@ -143,8 +168,11 @@ export const pasarSaldos = accion(async (f, rpc) => {
 
 // CTB-10. La base rechaza el código repetido, la madre que recibe movimientos y apagar una cuenta en uso o con saldo, y dice por qué.
 export const agregarCuenta = accion(async (f, rpc) => {
-  const madre = cuenta(f, "madre"), cod = cuenta(f, "codigo");
-  if (codigoMadre(cod) !== madre) throw new Invalida(`El código de una cuenta dentro de ${madre} empieza con ${madre} y tiene ${largoHijo(madre)} cifras.`, "codigo");
+  // «raiz»: una clase, que no va dentro de nada (su código es de una cifra).
+  const madre = f.get("madre") === "raiz" ? "" : cuenta(f, "madre"), cod = cuenta(f, "codigo");
+  if (codigoMadre(cod) !== madre) {
+    throw new Invalida(madre ? `El código de una cuenta dentro de ${madre} empieza con ${madre} y tiene ${largoHijo(madre)} cifras.` : "El código de una clase es de una sola cifra.", "codigo");
+  }
   const nombre = texto(f, "nombre", "Nombre", 120, true);
   await rpc("agregar_cuenta", {
     p_plan_id: uuid(f, "plan"), p_codigo: cod, p_nombre: nombre, p_naturaleza: String(f.get("naturaleza")), p_clase: String(f.get("clase")),

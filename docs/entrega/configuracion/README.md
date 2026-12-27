@@ -70,6 +70,7 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
   ```
 
   Antes de aplicar, cotejar con el extracto cada número que muestra la revisión. Borrar la copia al terminar.
+- **Con el plan ya activo, cambiar una cuenta pide permiso.** El programa lo dice al revisar; para aplicar hace falta además `export SUPABASE_SERVICE_ROLE_KEY=…` (se escribe como la clave, sin que quede en el historial): con `CON_CLAVE` ya comprobada abre los cambios por 10 minutos y los cierra al terminar. Sin esa variable no escribe nada.
 - **Activar una cuenta que está inactiva:** ponerla `true` en la columna `activa` de [`plan_cuentas_modelo.csv`](../../plan-cuentas-modelo/plan_cuentas_modelo.csv), junto con sus grupos si también están inactivos, y volver a correr. Con el plan ya activo solo se enciende si alguna fila de la carga la usa; si no, se enciende en «Plan de cuentas», en el menú. Nunca apaga una cuenta. El plan se lee siempre del repositorio, no de `CARGA_CARPETA`.
 
 ## Socios y vehículos (CTO)

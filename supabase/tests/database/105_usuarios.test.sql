@@ -152,7 +152,7 @@ select pg_temp.como('99999999-0000-0000-0000-000000000000');
 select throws_ok($$select public.reservar_intento_clave()$$, '42501', null, 'sin membresía: 42501');
 select pg_temp.con();
 select lives_ok($$select public.reservar_intento_clave() from generate_series(1, 30)$$, '30 intentos por hora');
-select throws_ok($$select public.reservar_intento_clave()$$, 'P0001', 'demasiados intentos de cambiar la contraseña: espera una hora', 'el 31 se rechaza antes de comprobar nada');
+select throws_ok($$select public.reservar_intento_clave()$$, 'P0001', 'demasiados intentos con tu contraseña: espera una hora', 'el 31 se rechaza antes de comprobar nada');
 select pg_temp.adm();
 select ok((select count(*) from public.v_bitacora where accion = 'CLAVE_PROPIA_INTENTO') >= 31, 'cada intento queda en la bitácora');
 select pg_temp.adm();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { feriadosDe } from "../src/lib/feriados.ts";
-import { leerConfiguracion, planificar, tapar } from "./carga-configuracion-datos.mjs";
+import { leerConfiguracion, pidePermisoDelPlan, planificar, tapar } from "./carga-configuracion-datos.mjs";
 
 const leer = (ruta) => readFileSync(new URL(`../docs/${ruta}`, import.meta.url), "utf8");
 const real = { articulos: leer("entrega/configuracion/articulos.csv"), conceptos: leer("entrega/configuracion/conceptos.csv"), catalogos: leer("entrega/configuracion/catalogos.csv"), plan: leer("plan-cuentas-modelo/plan_cuentas_modelo.csv") };
@@ -229,4 +229,13 @@ test("las seis cajas entregadas van listas, cada una con su cuenta, y el banco l
   const hay = { codigo: "B1", nombre: "Banco", tipo: "banco", moneda: "BOB", cuenta_codigo: "11", banco: "Banco de prueba", numero_cuenta: "123" };
   assert.equal(paso([{ ...hay, uso: "ahorro" }]).accion, "igual");
   assert.equal(paso([{ ...hay, uso: "general" }]).accion, "distinto");
+});
+
+test("con un plan activo, cambiar cuentas pide el permiso; la carga inicial y lo que no toca el plan, no", () => {
+  const crear = (rpc) => [{ accion: "crear", llamadas: [{ rpc }] }];
+  const activo = [{ vigente_desde: "2027-01-01" }];
+  assert.equal(pidePermisoDelPlan(crear("cambiar_estado_cuenta"), activo), true);
+  assert.equal(pidePermisoDelPlan(crear("activar_plan"), [{ vigente_desde: null }]), false);
+  assert.equal(pidePermisoDelPlan(crear("guardar_concepto"), activo), false);
+  assert.equal(pidePermisoDelPlan([{ accion: "igual" }, { accion: "aviso" }], activo), false);
 });

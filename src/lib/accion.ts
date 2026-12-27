@@ -35,6 +35,8 @@ export function crearAccion(modulo: string, rutaRevalidar: string, ...roles: Rol
               revalidatePath(rutaRevalidar, "layout");
               throw new Invalida("No se pudo confirmar si se guardó (se cortó la conexión). Recarga la página y revisa antes de repetirlo.");
             }
+            // El permiso del plan venció o se cerró: se refresca para que la pantalla vuelva a pedir la contraseña. Lo escrito se conserva.
+            if (error.hint === "clave_plan") revalidatePath(rutaRevalidar, "layout");
             throw new Invalida(mensaje);
           }
           return data;

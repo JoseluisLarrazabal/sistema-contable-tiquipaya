@@ -13,6 +13,7 @@ cleanup() {
   # El plan activo no se vacía: primero vuelve a borrador (permitido al último plan activo).
   q -c "update app.plan_cuentas set vigente_desde = null, activado_por = null where org_id='$ORG';
         delete from app.cuenta where org_id='$ORG'; delete from app.plan_cuentas where org_id='$ORG';
+        alter table app.permiso_plan disable trigger no_borrar; delete from app.permiso_plan where org_id='$ORG'; alter table app.permiso_plan enable always trigger no_borrar;
         delete from app.usuario_rol where org_id='$ORG'; delete from app.org where id='$ORG';
         delete from auth.users where id='$USR';" >/dev/null || true
   rm -rf "$OUT"
@@ -21,6 +22,8 @@ trap cleanup EXIT
 q -c "insert into auth.users (id, email) values ('$USR','concurrencia-plan@test.local');
       insert into app.org (id, nombre) values ('$ORG','Concurrencia plan');
       insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$USR','ADM');
+      -- La que pierde ya encuentra un plan activo: sin el permiso se quedaría en la contraseña y no llegaría a la regla que se prueba.
+      select public.otorgar_permiso_plan('$USR');
       insert into app.plan_cuentas (id, org_id, codigo, nombre) values ('$P1','$ORG','a','A'), ('$P2','$ORG','b','B');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable)
         values ('$ORG','$P1','1','Caja','deudora','activo',true), ('$ORG','$P2','1','Caja','deudora','activo',true);" >/dev/null

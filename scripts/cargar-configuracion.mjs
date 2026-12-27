@@ -1,17 +1,19 @@
 // Carga la configuración del sindicato (docs/entrega/configuracion/) con las mismas funciones que la pantalla. Cómo correrlo: ese README.
 // Sin --aplicar solo valida y muestra. Se puede repetir: lo igual se salta y, si algo existe con otro valor, no escribe nada.
-// Todo entra por variables de entorno, nunca por argumentos; no se imprime ninguna y no se usa la clave de servicio:
+// Todo entra por variables de entorno, nunca por argumentos; no se imprime ninguna:
 //   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY   el proyecto
 //   CON_CORREO, CON_CLAVE      un usuario de Contabilidad: puede hacer todo lo que se carga, y solo Contabilidad pone precios
 //   CARGA_CARPETA              opcional: otra carpeta con conceptos.csv, catalogos.csv y articulos.csv
+//   SUPABASE_SERVICE_ROLE_KEY  solo si hay que cambiar un plan YA activo: con CON_CLAVE comprobada, abre los cambios como lo hace la pantalla
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { leerConfiguracion, planificar, tapar } from "./carga-configuracion-datos.mjs";
+import { leerConfiguracion, pidePermisoDelPlan, planificar, tapar } from "./carga-configuracion-datos.mjs";
 
 const e = process.env;
 const url = e.NEXT_PUBLIC_SUPABASE_URL, clave = e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const secretos = [url, clave, e.CON_CLAVE];
+const servicio = e.SUPABASE_SERVICE_ROLE_KEY;
+const secretos = [url, clave, e.CON_CLAVE, servicio];
 const hecho = [];
 function salir(m) {
   console.error(`\nDetenido: ${tapar(m, secretos)}`);
@@ -72,7 +74,7 @@ async function leer(sb, vista, orden) {
 }
 
 const sb = createClient(url, clave, { auth: { persistSession: false, autoRefreshToken: false } });
-const { error } = await sb.auth.signInWithPassword({ email: e.CON_CORREO, password: e.CON_CLAVE });
+const { data: sesion, error } = await sb.auth.signInWithPassword({ email: e.CON_CORREO, password: e.CON_CLAVE });
 if (error) salir(`no se pudo entrar con CON_CORREO (${error.code ?? error.status ?? "sin código"}: ${error.message}).`);
 const [ctx] = await llamar(sb, "mi_contexto", {});
 if (ctx?.rol !== "CON") salir(`CON_CORREO tiene que ser un usuario con rol CON (tiene ${ctx?.rol ?? "ninguno"}).`);
@@ -86,9 +88,10 @@ async function pendientes(titulo) {
 }
 await pendientes("antes");
 
+const planes = await leer(sb, "v_planes", ["id"]);
 const pasos = planificar(datos, {
   gestiones: await leer(sb, "v_gestiones", ["anio"]),
-  planes: await leer(sb, "v_planes", ["id"]),
+  planes,
   cuentas: await leer(sb, "v_cuentas", ["id"]),
   fondos: await leer(sb, "v_centros_costo", ["id"]),
   series: await leer(sb, "v_series", ["codigo"]),
@@ -107,11 +110,19 @@ console.log(`\nPasos: ${de("crear").length} por crear, ${de("igual").length} ya 
 for (const p of de("crear")) console.log(`  crear  ${p.que}`);
 for (const p of de("aviso")) console.log(`  aviso  ${p.que}`);
 if (de("distinto").length) salir(`hay cosas que ya existen con otro valor. No se pisan:\n  ${de("distinto").map((p) => `${p.que.trim()}: ${p.motivo}`).join("\n  ")}`);
+const permiso = pidePermisoDelPlan(pasos, planes);
+const SIN_SERVICIO = "hay que cambiar cuentas de un plan ya activo: define SUPABASE_SERVICE_ROLE_KEY (o haz esos cambios en «Plan de cuentas» y vuelve a correr).";
+if (permiso && !servicio) {
+  if (aplicar) salir(SIN_SERVICIO);
+  console.log(`\nPara aplicar: ${SIN_SERVICIO}`);
+}
 if (!aplicar) {
   console.log(de("crear").length ? "\nNo se escribió nada. Para cargarlo, repite con --aplicar." : "\nNo hay nada nuevo que cargar.");
   process.exit(0);
 }
 
+// La contraseña ya se comprobó al entrar: con ella se abren los 10 minutos para cambiar el plan.
+if (permiso) await llamar(createClient(url, servicio, { auth: { persistSession: false, autoRefreshToken: false } }), "otorgar_permiso_plan", { p_user_id: sesion.user.id });
 for (const p of de("crear")) {
   const contexto = { planId: p.planId };
   for (const l of p.llamadas) {
@@ -122,5 +133,6 @@ for (const p of de("crear")) {
   }
   hecho.push(p.que);
 }
+if (permiso) await llamar(sb, "cerrar_permiso_plan", {});
 console.log(`\nListo: ${de("crear").length} pasos cargados.`);
 await pendientes("después");

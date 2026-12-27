@@ -30,6 +30,7 @@ limpiar() {
     delete from app.cuenta where org_id='$ORG'; delete from app.plan_cuentas where org_id='$ORG';
     delete from app.centro_costo where org_id='$ORG'; delete from app.serie_anio where org_id='$ORG'; delete from app.serie where org_id='$ORG';
     delete from app.parametro_gestion where org_id='$ORG'; delete from app.periodo where org_id='$ORG';
+    alter table app.permiso_plan disable trigger no_borrar; delete from app.permiso_plan where org_id='$ORG'; alter table app.permiso_plan enable always trigger no_borrar;
     delete from app.gestion where org_id='$ORG'; delete from app.usuario_rol where org_id='$ORG';
     delete from app.org where id='$ORG'; delete from auth.users where id in ('$ADM','$AUX'); commit;" >/dev/null 2>&1 || true
 }
@@ -80,6 +81,8 @@ q -c "insert into auth.users (id, email) values ('$ADM','libro-adm@test.local'),
           ('1','Activo','deudora','activo',false), ('11','Caja','deudora','activo',true),
           ('4','Ingresos','acreedora','ingreso',false), ('41','Ingreso','acreedora','ingreso',true)) c (codigo, nombre, nat, clase, imp);
       insert into app.centro_costo (org_id, codigo, nombre, vigente_desde) values ('$ORG','F1','F1','2020-01-01'), ('$ORG','F2','F2','2020-01-01');
+      -- (b), (g) y (h) cambian de plan con uno activo: la base pide el permiso que da el servidor.
+      select public.otorgar_permiso_plan('$ADM');
       $(jwt $ADM) select public.abrir_gestion(2020);" >/dev/null
 SERIE_AS=$(q -c "select count(*) from app.serie where org_id='$ORG' and codigo='AS'")
 comprobar "(e) la org parte sin serie AS" 0 "$SERIE_AS"
