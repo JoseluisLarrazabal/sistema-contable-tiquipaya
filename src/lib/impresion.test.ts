@@ -30,11 +30,11 @@ test("camposHR: textos del ejemplo del documento", () => {
   assert.equal(t(434, 42), "18705"); // el formulario de la contadora no lleva ceros
 });
 
-test("parsearAjuste", () => {
-  assert.equal(parsearAjuste('{"x":1.5,"y":-2}').papel, "carta"); // guardado antes de que hubiera rollo
-  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"rollo"}').papel, "rollo"); // puesto ya configurado: sigue en rollo
-  assert.equal(parsearAjuste('{"papel":"rollo"}').papel, "rollo");
-  for (const raw of [null, "", "no", "null", '{"papel":"a4"}']) assert.deepEqual(parsearAjuste(raw), { papel: "carta" });
+test("parsearAjuste: rollo salvo que el puesto haya guardado carta", () => {
+  assert.equal(parsearAjuste('{"papel":"carta"}').papel, "carta");
+  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"carta"}').papel, "carta");
+  assert.equal(parsearAjuste('{"x":0,"y":0,"papel":"rollo"}').papel, "rollo");
+  for (const raw of [null, "", "no", "null", '{"x":1.5,"y":-2}', '{"papel":"a4"}']) assert.deepEqual(parsearAjuste(raw), { papel: "rollo" });
 });
 
 test("camposHR: la semana lleva la gestión solo si no es el año de la fecha (28-dic-2026 = semana 1 de 2027)", () => {
