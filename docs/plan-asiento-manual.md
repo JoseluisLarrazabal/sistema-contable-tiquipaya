@@ -46,3 +46,17 @@ Cada mes pasa de abierto a en revisión y a cerrado; uno cerrado se reabre con m
 El CEO confirmó el 21-dic que el día se cierra: precierre, arqueo, ajuste de la diferencia y cierre definitivo. Está en [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md). No hay apertura: el día siguiente empieza solo.
 
 **Cierre de mes:** entró en esta misma entrega (arriba): la contadora lo necesita para cerrar diciembre.
+
+## Asientos extraordinarios (CTO, 28-dic-2026)
+
+**Pedido.** El asiento manual deja usar todas las cuentas activadas del plan. Las que antes no salían (caja, banco, por cobrar, por pagar, garantías, inventario y ahorro) muestran al elegirlas un ícono rojo y «Solo usar esta cuenta en casos extraordinarios; su uso correcto no es en este apartado», con el enlace al lugar correcto. El CTO aprobó el pedido y las dos soluciones de abajo el 28-dic. Reemplaza la regla 3 de este plan para el asiento manual; el resto de los bloqueos (reglas de conceptos, contrapartidas, activos, traspasos entre fondos, arqueo) no cambia.
+
+**Qué no hace.** El asiento mueve el libro y nunca el detalle: no cambia lo que espera el arqueo, ni la deuda de una persona, ni las existencias, ni el ahorro de un socio.
+
+**Soluciones aprobadas**
+1. Conciliación: la diferencia que viene de un asiento extraordinario se muestra como «asiento extraordinario», con su glosa y respaldo, y no frena el cierre anual. Las demás diferencias lo siguen frenando.
+2. Inventario: la comprobación entre el libro y los materiales admite solo la diferencia de estos asientos.
+
+**Sin cambios.** Respaldo obligatorio, roles CON y ADM, mes abierto, tasa registrada en dólares y anulación con motivo.
+
+**Verificación.** Una prueba por grupo de cuentas (caja, banco, deuda, inventario, ahorro): el asiento se guarda, el detalle no se mueve, la conciliación lo explica, el cierre anual no lo cuenta y un descuadre de otro origen sí lo frena; al anularlo no queda diferencia. Después, vender y comprar materiales, cerrar el día y emitir los estados siguen funcionando.
