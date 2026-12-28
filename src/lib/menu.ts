@@ -35,7 +35,7 @@ const MENU: Entrada[] = [
   { etiqueta: "Kardex", icono: "clipboard-list", roles: LECTURA, grupo: 1, ruta: "/kardex" },
   { etiqueta: "Reportes", icono: "file-text", roles: LECTURA, grupo: 1, ruta: "/reportes" },
   { etiqueta: "Contabilidad", icono: "book-open", roles: LECTURA, grupo: 1, ruta: "/contabilidad" },
-  { etiqueta: "Fondos", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/contabilidad/fondos" },
+  { etiqueta: "Fondos", icono: "hand-coins", roles: LECTURA, grupo: 1, ruta: "/fondos" },
   { etiqueta: "Plan de cuentas", icono: "list-tree", roles: LECTURA, grupo: 1, ruta: "/plan" },
   { etiqueta: "Configuración", icono: "settings", roles: LECTURA, grupo: 1, ruta: "/configuracion" },
 ];
@@ -46,7 +46,7 @@ export function menuPara(rol: Rol, cobra: Cobra = NO_COBRA): ItemMenu[] {
   return MENU.filter((e) => e.roles.includes(rol) && (rol !== "VEN" || e.ruta !== "/cobrar" || cobra.hojas)).map((e) => ({ etiqueta: e.etiqueta, icono: e.icono, grupo: e.grupo, ruta: e.ruta }));
 }
 
-// La opción que se marca: la de ruta más larga que contiene a la actual (/contabilidad/fondos no marca además «Contabilidad»).
+// La opción que se marca: la de ruta más larga que contiene a la actual.
 export function rutaActiva(items: ItemMenu[], ruta: string): string | undefined {
   return items.map((i) => i.ruta).filter((r) => ruta === r || ruta.startsWith(`${r}/`)).sort((a, b) => b.length - a.length)[0];
 }

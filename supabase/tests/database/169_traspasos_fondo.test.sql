@@ -1,106 +1,195 @@
 begin;
 select no_plan();
 
--- FON-01: traspasos entre fondos, con su asiento y su constancia.
+-- Traspasos entre fondos, analíticos: sin asiento. Saldo del fondo = lo cobrado menos lo gastado, más o menos los traspasos.
 
 -- ============================================================ fixture
 create temp table quien (rol text primary key, id uuid);
 grant select on quien to authenticated;
 insert into quien values ('ADM', 'a0000000-0000-0000-0000-00000000000a'), ('CON', 'a0000000-0000-0000-0000-00000000000c'), ('AUX', 'a0000000-0000-0000-0000-00000000000d'),
-  ('FIS', 'a0000000-0000-0000-0000-00000000000f'), ('SEC', 'a0000000-0000-0000-0000-00000000000e'), ('OTRA', 'b0000000-0000-0000-0000-00000000000b');
+  ('FIS', 'a0000000-0000-0000-0000-00000000000f'), ('VEN', 'a0000000-0000-0000-0000-000000000009'), ('SEC', 'a0000000-0000-0000-0000-00000000000e'),
+  ('OTRA', 'b0000000-0000-0000-0000-00000000000b');
 insert into auth.users (id, email) select id, lower(rol) || '@test.local' from quien;
-insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
+insert into app.org (id, nombre, created_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A', '2020-01-01'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B', '2020-01-01');
 insert into app.usuario_rol (org_id, user_id, rol)
 select case when rol = 'OTRA' then 'bbbbbbbb-0000-0000-0000-000000000001' else 'aaaaaaaa-0000-0000-0000-000000000001' end::uuid, id, (case when rol = 'OTRA' then 'CON' else rol end)::app.rol from quien;
--- Ayudante: con un plan activo, cambiarlo pide el permiso que da el servidor (lo prueba 206).
-select public.otorgar_permiso_plan(user_id) from app.usuario_rol where rol in ('ADM', 'CON');
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', (select id from quien where rol = p)), true) $$;
 create function pg_temp.org() returns uuid language sql as $$ select 'aaaaaaaa-0000-0000-0000-000000000001'::uuid $$;
-create temp table reloj (hoy date);
-insert into reloj values ('2027-06-16');
-grant select on reloj to authenticated;
-create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select hoy from pg_temp.reloj $$;
 create function pg_temp.err(p text) returns text language plpgsql as $$
 begin
   execute p; return 'ok';
 exception when others then return sqlstate || ': ' || sqlerrm;
 end $$;
-create function pg_temp.tras(p_k text, p_datos jsonb) returns text language plpgsql as $$
+create function pg_temp.tras(p_k text, p_datos jsonb default '{}') returns text language plpgsql as $$
 begin
-  perform public.registrar_traspaso_fondo(p_k, '{"desde":"ADM","hacia":"BC","importe":100,"fecha":"2027-06-16","motivo":"Refacción de la sede"}'::jsonb || p_datos);
-  set constraints all immediate; set constraints all deferred;
+  return 'ok ' || (public.registrar_traspaso_fondo(p_k, '{"desde":"ADM","hacia":"BC","importe":100,"fecha":"2027-06-16","motivo":"Refacción de la sede"}'::jsonb || p_datos) ->> 'numero');
+exception when others then return sqlstate || ': ' || sqlerrm;
+end $$;
+create function pg_temp.anula(p_numero int, p_motivo text default 'Se escribió mal') returns text language plpgsql as $$
+begin
+  perform public.anular_traspaso_fondo((select id from app.traspaso_fondo where org_id = pg_temp.org() and numero = p_numero), p_motivo);
   return 'ok';
 exception when others then return sqlstate || ': ' || sqlerrm;
 end $$;
+create function pg_temp.saldos() returns text language sql as $$
+  select string_agg((f ->> 'codigo') || ' ' || (f ->> 'saldo')::numeric(18, 2), ', ' order by f ->> 'codigo' collate "C")
+  from jsonb_array_elements(public.fondos_saldo() -> 'fondos') f $$;
+create function pg_temp.suma() returns numeric language sql as $$
+  select sum((f ->> 'saldo')::numeric) from jsonb_array_elements(public.fondos_saldo() -> 'fondos') f $$;
+
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
+select set_config('test.hoy', '2026-11-10', true);
 
 select pg_temp.como('ADM');
-select public.abrir_gestion(2027);
-insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por) values (pg_temp.org(), 'v0', 'Plan 0', '2027-01-01', 'a0000000-0000-0000-0000-00000000000a');
+select public.abrir_gestion(2026), public.abrir_gestion(2027);
+insert into app.plan_cuentas (org_id, codigo, nombre, vigente_desde, activado_por) values (pg_temp.org(), 'v0', 'Plan 0', '2026-01-01', 'a0000000-0000-0000-0000-00000000000a');
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
 select p.org_id, p.id, v.codigo, v.nombre, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
 from app.plan_cuentas p cross join (values
-  ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja', 'deudora', 'activo', true), ('4', 'Ingresos', 'acreedora', 'ingreso', false),
-  ('48', 'Traspasos entre fondos', 'acreedora', 'ingreso', true), ('6', 'Gastos', 'deudora', 'gasto', false), ('68', 'Traspasos', 'deudora', 'gasto', true)) v (codigo, nombre, nat, clase, imp)
-where p.org_id = pg_temp.org();
-select public.guardar_centro_costo(c, n, '2027-01-01') from (values ('ADM', 'Administración'), ('BC', 'Bolsa Común')) x (c, n);
+  ('1', 'Activo', 'deudora', 'activo', false), ('11', 'Caja', 'deudora', 'activo', true), ('13', 'Deudores', 'deudora', 'activo', true),
+  ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('42', 'Alquileres', 'acreedora', 'ingreso', true),
+  ('6', 'Gastos', 'deudora', 'gasto', false), ('61', 'Papelería', 'deudora', 'gasto', true)) v (codigo, nombre, nat, clase, imp)
+where p.org_id = pg_temp.org() order by length(v.codigo);
+select public.guardar_centro_costo(c, n, '2026-01-01') from (values ('ADM', 'Administración'), ('BC', 'Bolsa Común'), ('VAC', 'Sin movimiento'), ('VIE', 'Fondo viejo')) x (c, n);
+select public.configurar_serie(s, s, 0) from unnest(array['IN', 'EG']) s;
+select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '11');
+select public.marcar_cuenta_deuda('13', 'cobrar');
+select public.guardar_concepto('ALQ', 'Alquiler', 'ingreso_libre', 'IN', null, false, true);
+select public.guardar_concepto('PAPEL', 'Papelería', 'egreso', 'EG', 'ADM', false, true);
+select public.guardar_regla('ALQ', 'entrada', null, '2026-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"42","importe":"total","fondo":true}]');
+select public.guardar_regla('PAPEL', 'salida', null, '2026-01-01', '[{"lado":"debe","cuenta":"61","importe":"total","fondo":true},{"lado":"haber","caja":"origen","importe":"total"}]');
 
--- ============================================================ las cuentas del asiento
+create temp table ids (k text primary key, id uuid);
+grant select on ids to authenticated;
 select pg_temp.como('CON');
-select is(pg_temp.tras('t0', '{}'), 'P0001: antes del primer traspaso, elige las cuentas de su asiento', 'sin cuentas elegidas no se registra');
-select matches(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('11')$$), '^P0001: la cuenta 11 no sirve', 'una cuenta de caja no sirve');
-select matches(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('4')$$), '^P0001: la cuenta 4 no sirve', 'ni una de grupo');
-select matches(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo(null)$$), '^P0001: elige la cuenta', 'ni ninguna');
-select is(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('48')$$), 'ok', 'una de ingreso, sí');
-select is((select count(*)::int from app.org where traspaso_fondo_debe is not null), 1, 'y no toca a otro sindicato');
+insert into ids select 'socio', public.guardar_persona(null, 'S-1', 'Nora Vargas', '1234567', 'natural');
+create function pg_temp.ingreso(p_k text, p_importe numeric, p_fondo text) returns void language sql as $$
+  select public.registrar_ingreso(p_k, jsonb_build_object('concepto', 'ALQ', 'importe', p_importe, 'fondo', p_fondo, 'pagador', 'Club ficticio', 'glosa', p_k, 'respaldo', 'Nota'), true) $$;
+create function pg_temp.egreso(p_k text, p_importe numeric, p_fondo text) returns void language sql as $$
+  select public.registrar_egreso(p_k, jsonb_build_object('caja', 'ING', 'concepto', 'PAPEL', 'importe', p_importe, 'fondo', p_fondo, 'beneficiario', 'Librería ficticia', 'glosa', 'Papel', 'respaldo', 'Factura')) $$;
 
--- ============================================================ el traspaso
-select is(pg_temp.tras('t1', '{}'), 'ok', 'se registra');
-select is(pg_temp.tras('t1', '{}'), 'ok', 'y repetir el envío no lo duplica');
+select is(public.fondos_saldo(), jsonb_build_object('fondos', (select jsonb_agg(jsonb_build_object('codigo', c, 'nombre', n, 'activo', true, 'saldo', 0) order by c collate "C")
+  from (values ('ADM', 'Administración'), ('BC', 'Bolsa Común'), ('VAC', 'Sin movimiento'), ('VIE', 'Fondo viejo')) x (c, n)), 'sin_fondo', 0),
+  'sin asientos, todos los fondos salen en cero');
+
+-- Gestión 2026: cobros. Gestión 2027: un cobro, un gasto, uno sin fondo y una deuda que todavía no es dinero.
+select pg_temp.ingreso('i1', 1000, 'ADM'), pg_temp.ingreso('i2', 80, 'VIE');
+select set_config('test.hoy', '2027-06-16', true);
+select pg_temp.ingreso('i3', 200, 'ADM'), pg_temp.ingreso('i4', 33, null), pg_temp.egreso('e1', 45, 'ADM');
+select public.crear_obligacion_sin_efectivo('d1', jsonb_build_object('tipo', 'cobrar', 'cuenta', '13', 'moneda', 'BOB', 'importe', 500,
+  'persona_id', (select id from ids where k = 'socio'), 'descripcion', 'Multa ficticia', 'contrapartida', jsonb_build_object('cuenta', '42', 'fondo', 'BC')));
+set constraints all immediate;
+set constraints all deferred;
+select is(pg_temp.saldos(), 'ADM 1155.00, BC 0.00, VAC 0.00, VIE 80.00', 'suma las dos gestiones, resta el gasto y no cuenta lo devengado');
+select is((public.fondos_saldo() ->> 'sin_fondo')::numeric, 33::numeric, 'lo que no lleva fondo va aparte');
+
+-- Lo que un traspaso no puede cambiar.
+create function pg_temp.libro() returns text language sql as $$
+  select md5(concat_ws('|', (select count(*) from app.asiento), (select count(*) from app.asiento_linea), (select count(*) from app.operacion),
+    public.informe_bases('2027-01-01', '2027-06-16', true)::text, public.sumas_y_saldos('2027-01-01', '2027-06-16')::text)) $$;
+create temp table antes as select pg_temp.libro() as libro, pg_temp.suma() as suma;
+
+-- ============================================================ registrar
+select is(pg_temp.tras('t1'), 'ok 1', 'se registra con el número 1');
+select is(pg_temp.tras('t1'), 'ok 1', 'repetir el envío devuelve el mismo');
 select is((select count(*)::int from app.traspaso_fondo), 1, 'hay uno solo');
-select matches(pg_temp.tras('t1', '{"importe":200}'), '^P0001: el envío anterior sí quedó registrado, con el asiento N.º \d+', 'con otros datos, avisa que el primero quedó');
-create function pg_temp.lineas() returns text language sql as $$
-  select string_agg(c.codigo || ' ' || f.codigo || ' ' || l.debe || '/' || l.haber, ', ' order by l.n)
-  from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id join app.centro_costo f on f.id = l.centro_costo_id
-  where l.asiento_id = (select asiento_id from public.v_traspasos_fondo order by numero desc limit 1) $$;
-select is(pg_temp.lineas(), '48 ADM 100.00/0.00, 48 BC 0.00/100.00', 'Debe con el fondo del que sale, Haber con el fondo al que va');
-select is((select a.glosa from app.asiento a join app.traspaso_fondo t on t.asiento_id = a.id), 'Traspaso entre fondos, de Administración a Bolsa Común: Refacción de la sede', 'la glosa lo cuenta');
-select is((select sum(l.haber - l.debe) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id and c.codigo = '48'), 0::numeric, 'con una sola cuenta, el resultado del sindicato no cambia');
-select throws_ok($$update app.org set traspaso_fondo_debe = '68', traspaso_fondo_haber = '48' where id = pg_temp.org()$$, '23514', null, 'un gasto contra un ingreso, nunca');
-select is(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('68')$$), 'ok', 'o una de gasto');
-select matches(pg_temp.err($$select public.cambiar_estado_cuenta((select id from app.cuenta where org_id = pg_temp.org() and codigo = '68'), false, 'No se usa')$$), 'los traspasos entre fondos', 'una cuenta elegida no se apaga');
-select public.guardar_centro_costo('BC', 'Bolsa Común Sindical', '2027-01-01');
-select is(pg_temp.tras('t1', '{}'), 'ok', 'repetir el envío vale aunque cambien la cuenta o el nombre del fondo');
-select is((select hacia_nombre from public.v_traspasos_fondo), 'Bolsa Común', 'y la constancia conserva el nombre de ese día');
-select is(pg_temp.tras('t2', '{"importe":50.5,"fecha":"2027-06-01"}'), 'ok', 'con fecha anterior y centavos');
-select is(pg_temp.lineas(), '68 ADM 50.50/0.00, 68 BC 0.00/50.50', 'usa la cuenta nueva en los dos lados; el anterior no cambia');
+select is(pg_temp.tras('t1', '{"importe":200}'),
+  'P0001: el envío anterior sí quedó registrado, con el traspaso N.º 1: recarga la página y revísalo antes de registrar otro', 'con otros datos, avisa que el primero quedó');
+do $$
+declare v_hint text;
+begin
+  perform public.registrar_traspaso_fondo('t1', '{"desde":"ADM","hacia":"BC","importe":200,"fecha":"2027-06-16","motivo":"Refacción de la sede"}');
+exception when others then
+  get stacked diagnostics v_hint = pg_exception_hint;
+  perform set_config('test.hint', v_hint, true);
+end $$;
+select is(current_setting('test.hint'), 'recargar', 'y la pantalla sabe que tiene que recargar');
+select is(pg_temp.saldos(), 'ADM 1055.00, BC 100.00, VAC 0.00, VIE 80.00', 'sale de uno y entra al otro');
+select is(pg_temp.tras('t2', '{"importe":50.5,"fecha":"2026-11-10","desde":"BC","hacia":"VAC"}'), 'ok 2', 'con fecha de otra gestión y centavos');
+select is(pg_temp.tras('t3', '{"importe":300,"desde":"VAC","hacia":"ADM"}'), 'ok 3', 'un fondo puede quedar en negativo');
+select is(pg_temp.saldos(), 'ADM 1355.00, BC 49.50, VAC -249.50, VIE 80.00', 'los saldos con los tres');
+select is(pg_temp.suma(), (select suma from antes), 'la suma de los saldos no cambia');
+select is(pg_temp.libro(), (select libro from antes), 'sin asientos ni operaciones: el informe y Sumas y Saldos quedan iguales');
+
+select public.guardar_centro_costo('BC', 'Bolsa Común Sindical', '2026-01-01');
+select is(pg_temp.tras('t1'), 'ok 1', 'repetir el envío vale aunque cambie el nombre del fondo');
+select is((select hacia_nombre from public.v_traspasos_fondo where numero = 1), 'Bolsa Común', 'y la constancia conserva el nombre de ese día');
 
 -- ============================================================ rechazos
 select is(pg_temp.tras('r1', '{"hacia":"ADM"}'), 'P0001: el fondo del que sale y el fondo al que va tienen que ser distintos', 'al mismo fondo');
 select is(pg_temp.tras('r2', '{"hacia":"NADA"}'), 'P0001: elige el fondo del que sale y el fondo al que va', 'fondo que no existe');
 select is(pg_temp.tras('r3', '{"importe":0}'), 'P0001: el importe tiene que ser mayor que cero y menor que mil millones', 'sin importe');
+select is(left(pg_temp.tras('r3b', '{"importe":1.005}'), 5), 'P0001', 'con tres decimales');
 select is(pg_temp.tras('r4', '{"fecha":"2027-06-17"}'), 'P0001: la fecha del traspaso es de hoy o anterior', 'con fecha futura');
 select is(left(pg_temp.tras('r5', '{"motivo":" "}'), 5), 'P0001', 'sin motivo');
-select is(left(pg_temp.tras('r6', '{"cuenta":"11"}'), 5), 'P0001', 'las cuentas no se mandan desde la pantalla');
-select is(pg_temp.err($$select public.guardar_centro_costo('NUE', 'Nuevo', '2027-06-10')$$), 'ok', 'un fondo que empieza el 10');
-select matches(pg_temp.tras('r7', '{"hacia":"NUE","fecha":"2027-06-05"}'), '^P0001: el fondo NUE no está vigente', 'no recibe algo del 5');
+select is(left(pg_temp.tras('r6', '{"cuenta":"11"}'), 5), 'P0001', 'ya no hay cuenta que mandar');
+select is(left(pg_temp.tras('', '{}'), 5), 'P0001', 'sin clave');
+select public.guardar_centro_costo('NUE', 'Nuevo', '2027-06-10');
+select is(pg_temp.tras('r7', '{"hacia":"NUE","fecha":"2027-06-05"}'), 'P0001: el fondo NUE no está vigente al 2027-06-05', 'no recibe algo del 5');
+select matches(pg_temp.tras('r8', '{"fecha":"2025-06-05"}'), '^P0001: ', 'antes de que rigieran los fondos');
+select public.cambiar_estado_periodo((select id from app.periodo where org_id = pg_temp.org() and '2027-03-01' between fecha_inicio and fecha_fin), 'en_revision');
+select is(pg_temp.tras('r9', '{"fecha":"2027-03-01"}'), 'P0001: el periodo de la fecha 2027-03-01 está en_revision', 'ni en un mes que no está abierto');
+select is((select count(*)::int from app.traspaso_fondo), 3, 'ningún rechazo gastó un número');
 
--- ============================================================ anular: como cualquier asiento manual
-select is(pg_temp.err($$select public.anular_asiento_manual((select asiento_id from public.v_traspasos_fondo where importe = 100), 'Se escribió mal')$$), 'ok', 'se anula');
-select is((select string_agg(importe || ' ' || anulado, ', ' order by numero) from public.v_traspasos_fondo), '100.00 true, 50.50 false', 'y la lista lo dice');
+-- Un fondo cerrado solo aparece mientras tenga saldo.
+select public.cerrar_centro_costo((select id from app.centro_costo where org_id = pg_temp.org() and codigo = 'VIE'), '2027-06-15', 'Ya no se usa');
+select public.cerrar_centro_costo((select id from app.centro_costo where org_id = pg_temp.org() and codigo = 'NUE'), '2027-06-15', 'Ya no se usa');
+select is((select string_agg((f ->> 'codigo') || ' ' || (f ->> 'activo'), ', ' order by f ->> 'codigo' collate "C") from jsonb_array_elements(public.fondos_saldo() -> 'fondos') f),
+  'ADM true, BC true, VAC true, VIE false', 'el cerrado con saldo sale marcado; el cerrado en cero, no');
+
+-- ============================================================ anular
+select is(left(pg_temp.anula(3, 'no'), 5), 'P0001', 'el motivo se explica');
+select is(pg_temp.anula(3), 'ok', 'se anula');
+select is(pg_temp.anula(3), 'P0001: el traspaso N.º 3 ya está anulado', 'una sola vez');
+select is(pg_temp.saldos(), 'ADM 1055.00, BC 49.50, VAC 50.50, VIE 80.00', 'el anulado deja de contar');
+select is((select string_agg(numero || ' ' || anulado || ' ' || coalesce(anulado_motivo, '-'), ', ' order by numero) from public.v_traspasos_fondo),
+  '1 false -, 2 false -, 3 true Se escribió mal', 'y la lista lo dice');
+select is(pg_temp.libro(), (select libro from antes), 'anular tampoco toca el libro');
+select is(pg_temp.tras('t3', '{"importe":300,"desde":"VAC","hacia":"ADM"}'), 'ok 3', 'repetir el envío de un anulado no lo vuelve a registrar');
+select is(pg_temp.tras('t4'), 'ok 4', 'el número del anulado no se reutiliza');
+select is(left(pg_temp.err($$update app.traspaso_fondo set importe = 1 where numero = 1$$), 5), 'P0001', 'no se edita');
+select is(left(pg_temp.err($$update app.traspaso_fondo set anulado_en = null, anulado_por = null, anulado_motivo = null where numero = 3$$), 5), 'P0001', 'ni se des-anula');
+select is(left(pg_temp.err($$update app.traspaso_fondo set importe = 1, anulado_en = now(), anulado_por = auth.uid(), anulado_motivo = 'x' where numero = 1$$), 5), 'P0001', 'ni se cambia al anular');
+select is(left(pg_temp.err($$delete from app.traspaso_fondo where numero = 1$$), 5), 'P0001', 'ni se borra');
+
+select is((select f ->> 'registro' from jsonb_array_elements(public.bitacora('Contabilidad', null, null, null, null, 50) -> 'filas') f
+  where f ->> 'objeto' = 'Traspaso entre fondos' and f ->> 'accion' = 'Creó' order by (f ->> 'id')::bigint limit 1),
+  'ADM · Administración · BC · Bolsa Común Sindical', 'la bitácora nombra los fondos');
+select is((select c ->> 'despues' from app.audit_log a, jsonb_array_elements(app.bitacora_fila(pg_temp.org(), 'America/La_Paz',
+    '{"traspaso_fondo":{}}'::jsonb, a) -> 'cambios') c
+  where a.tabla = 'traspaso_fondo' and a.accion = 'UPDATE' and c ->> 'campo' ilike 'anulado por' limit 1), 'con@test.local', 'y quién anuló');
 
 -- ============================================================ quién
 select pg_temp.como('AUX');
-select is(left(pg_temp.tras('q1', '{}'), 5), '42501', 'la auxiliar no traspasa');
+select is(left(pg_temp.tras('q1'), 5), '42501', 'la auxiliar no traspasa');
+select is(left(pg_temp.anula(1), 5), '42501', 'ni anula');
+select is(left(pg_temp.err($$select public.fondos_saldo()$$), 5), '42501', 'ni ve los saldos');
 select pg_temp.como('FIS');
-select is(left(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('48')$$), 5), '42501', 'quien mira no cambia la cuenta');
-grant execute on function pg_temp.como(text), pg_temp.err(text) to authenticated;
+select is(left(pg_temp.tras('q2'), 5), '42501', 'fiscalización no traspasa');
+select pg_temp.como('VEN');
+select is(left(pg_temp.anula(1), 5), '42501', 'el delegado no anula');
+select pg_temp.como('CON');
+select is(pg_temp.tras('t5'), 'ok 5', 'Contabilidad sí registra');
+select is(pg_temp.anula(5), 'ok', 'y anula');
+select pg_temp.como('ADM');
+select is(pg_temp.tras('t6', '{"importe":1}'), 'ok 6', 'Administración también registra');
+select is(pg_temp.anula(6), 'ok', 'y anula');
+
+grant execute on function pg_temp.como(text), pg_temp.err(text), pg_temp.saldos() to authenticated;
 set local role authenticated;
-select is((select count(*)::int from public.v_traspasos_fondo), 2, 'pero ve los traspasos');
+select pg_temp.como('VEN');
+select is((select count(*)::int from public.v_traspasos_fondo), 6, 'el delegado ve los traspasos');
+select is(pg_temp.saldos(), 'ADM 955.00, BC 149.50, VAC 50.50, VIE 80.00', 'y los saldos');
+select pg_temp.como('FIS');
+select is((select count(*)::int from public.v_traspasos_fondo), 6, 'fiscalización también');
 select pg_temp.como('SEC');
 select is((select count(*)::int from public.v_traspasos_fondo), 0, 'la secretaria no');
+select is(left(pg_temp.err($$select public.fondos_saldo()$$), 5), '42501', 'ni sus saldos');
 select pg_temp.como('OTRA');
-select is((select count(*)::int from public.v_traspasos_fondo), 0, 'ni otro sindicato');
+select is((select count(*)::int from public.v_traspasos_fondo), 0, 'otro sindicato no ve nada');
+select is(public.fondos_saldo(), '{"fondos":[],"sin_fondo":0}'::jsonb, 'ni saldos ajenos');
+select matches(pg_temp.err($$select public.anular_traspaso_fondo('00000000-0000-0000-0000-000000000001', 'Se escribió mal')$$), '^P0', 'sin periodo ni traspaso propio no anula');
 select is(left(pg_temp.err($$delete from app.traspaso_fondo$$), 5), '42501', 'nadie toca la tabla');
 reset role;
 
