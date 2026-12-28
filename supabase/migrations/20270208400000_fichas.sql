@@ -111,7 +111,7 @@ revoke all on function public.registrar_persona_con_ahorro(text, text, text, tex
 grant execute on function public.registrar_persona_con_ahorro(text, text, text, text, text, text, numeric, text, text) to authenticated;
 
 -- ---------------------------------------------------------------- vehículo
-select pg_temp.parchar_ficha('public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text)', true,
+select pg_temp.parchar_ficha('public.registrar_vehiculo(text, text, uuid, text, uuid, date, boolean, text)', true,
   'p_nota text DEFAULT NULL::text)', 'p_nota text DEFAULT NULL::text, p_es_doble boolean DEFAULT NULL::boolean, p_nro_movil text DEFAULT NULL::text)',
   '  if v_placa is null then', '  if nullif(btrim(p_nro_movil), '''') is not null and p_modalidad <> ''radio_movil'' then
     raise exception ''el número de móvil es solo para radio móvil'' using errcode = ''P0001'';
@@ -119,8 +119,8 @@ select pg_temp.parchar_ficha('public.registrar_vehiculo(text, text, uuid, text, 
   if v_placa is null then',
   'modalidad, anio, nota)', 'modalidad, anio, nota, es_doble, nro_movil)',
   '''la nota'', 500, false))', '''la nota'', 500, false), coalesce(p_es_doble, false), app.nro_movil(p_nro_movil))');
-revoke all on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text, boolean, text) from public, anon;
-grant execute on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text, boolean, text) to authenticated;
+revoke all on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, boolean, text) from public, anon;
+grant execute on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, boolean, text) to authenticated;
 
 -- Al dejar de ser radio móvil el número se quita solo.
 select pg_temp.parchar_ficha('public.guardar_vehiculo(uuid, text, uuid, text, integer, text)', true,
