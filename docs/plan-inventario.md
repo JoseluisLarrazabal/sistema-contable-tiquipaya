@@ -81,3 +81,10 @@ El CEO pide, entre los ajustes de inventario, «ajustes de valoración». Migrac
 - **Se anula** como un ajuste por conteo, si es el último movimiento del artículo.
 - **Una compra anterior al ajuste de valor no se puede anular** mientras ese ajuste siga en pie: el valor corregido se repartiría entre las unidades que quedan. Primero se anula el ajuste; si ya hubo movimientos después, se corrige con un conteo. Una venta sí se anula.
 - **Si el valor o las unidades cambiaron** mientras se escribía, se rechaza y pide revisar.
+
+## Unidad, stock y stock mínimo (CTO, 28-dic)
+
+- La lista dice Unidad, Stock, Stock mínimo, Costo por unidad, Precio de venta y Costo del stock. «Unidades», «Valor Bs» y «Precio Bs» no se entendían.
+- `app.existencia.unidad` solo describe en qué se cuenta (lista cerrada). El stock sigue entero y ningún cálculo la usa. Lo ya creado queda en «Unidad».
+- La unidad y el mínimo se ponen al crear el artículo (Contabilidad) y se cambian desde su detalle (Contabilidad y Administración), con `guardar_minimo`.
+- Al crear un artículo, cada lista ofrece solo las cuentas de su grupo (`11301`, `41401`, `51101`). Antes salían las ocho primeras de la clase, y en ingresos eran las de hojas de ruta. Si el plan no tiene ese grupo, ofrece todas las de la clase.
