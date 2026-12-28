@@ -48,6 +48,8 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 
 **Misma persona, varios vehículos.** Es doble herramienta: una sola persona, y cada vehículo con su línea o su modalidad. Con nombres parecidos pero apellidos distintos, son dos personas.
 
+**Radiomóviles.** Vale el número de la lista de frecuencias de noviembre. Los 21 que pagaron en 2026 y dejaron de aparecer están de baja (CTO, 28-dic): falta darlos de baja en producción. Otros 45 solo figuran en la lista de socios y los consulta la contadora, igual que las 19 filas «M-…» y las 13 con número «S».
+
 ## Trampas
 
 - Producción ya se usa: ninguna migración borra ni corrige asientos.
