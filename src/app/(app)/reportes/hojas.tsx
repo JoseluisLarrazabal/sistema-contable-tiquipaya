@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos } from "@/lib/reportes";
+import { NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
@@ -108,6 +108,50 @@ export function HojaResumenIngresos({ d, c }: { d: Ingresos; c: Cab }) {
           </tfoot>
         </table>
       )}
+      <Pie c={c} />
+    </article>
+  );
+}
+
+// REP-05. Como en REP-01: la anulada va tachada y no suma; la anulación de un recibo de antes, en negativo.
+export function HojaNivelaciones({ d, c }: { d: Nivelaciones; c: Cab }) {
+  return (
+    <article className="rep-hoja rep-h" role="region" tabIndex={0} aria-label={REPORTES.nivelaciones.titulo}>
+      <Cabecera clave="nivelaciones" c={c} />
+      {d.filas.length === 0 ? <Vacio c={c} que="nivelaciones" /> : (
+        <table className="rep-tbl">
+          <caption className="sr">Nivelaciones del periodo, una fila por recibo</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Concepto</th><th scope="col">Gestión</th>
+              <th scope="col" className="num">Semanas</th><th scope="col">Cuáles</th><th scope="col" className="num">Total Bs</th><th scope="col" className="num">Total $us</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.filas.map((x, i) => (
+              <tr key={`${x.recibo}-${i}`} className={x.anulado ? "void" : undefined}>
+                <td className="mono">{formatearFecha(x.fecha)}</td>
+                <td className="mono"><Link prefetch={false} href={rutaRecibo(reciboConAnio(x.recibo, x.fecha))}>{x.recibo}</Link><Marca d={{ anulado: x.anulado, anula: x.anula ?? undefined }} /></td>
+                <td className="mono">{x.placa}</td>
+                <td className="cut">{x.titular}</td>
+                <td className="cut">{x.concepto}</td>
+                <td>{x.gestiones.join(", ")}</td>
+                <td className="num">{cant(x.cantidad)}</td>
+                <td>{textoSemanas(x.semanas)}</td>
+                <td className="num">{x.bs === 0 ? "" : dinero(x.bs)}</td>
+                <td className="num">{x.usd === 0 ? "" : dinero(x.usd)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="rep-total">
+              <th scope="row" colSpan={6}>Total</th><td className="num"><b>{cant(d.total.cantidad)}</b></td><td />
+              <td className="num"><b>{dinero(d.total.bs)}</b></td><td className="num"><b>{dinero(d.total.usd)}</b></td>
+            </tr>
+          </tfoot>
+        </table>
+      )}
+      <p className="hint">{NOTA_NIVELACIONES}</p>
       <Pie c={c} />
     </article>
   );

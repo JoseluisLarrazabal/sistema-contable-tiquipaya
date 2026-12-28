@@ -5,13 +5,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
+import { Barra } from "@/components/barra";
 import { salir } from "@/lib/acciones-sesion";
-import type { ItemMenu } from "@/lib/menu";
+import { rutaActiva, type ItemMenu } from "@/lib/menu";
 
 const ENFOCABLES = "a[href], button:not([disabled])";
 
 export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; nombre: string; rol: string; children: React.ReactNode }) {
   const ruta = usePathname();
+  const activa = rutaActiva(items, ruta);
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const lateral = useRef<HTMLElement>(null);
@@ -49,6 +51,7 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
           <Icono nombre="menu" />
         </button>
         <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
+        <Barra pantalla={children} />
       </header>
       <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />
       <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`}>
@@ -57,7 +60,7 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
           {items.map((it, i) => (
             <li key={it.etiqueta}>
               {i > 0 && items[i - 1].grupo !== it.grupo && <div className="sep" role="separator" />}
-              <Link href={it.ruta} aria-current={ruta === it.ruta || ruta.startsWith(`${it.ruta}/`) ? "page" : undefined} onClick={() => setAbierto(false)}>
+              <Link href={it.ruta} aria-current={it.ruta === activa ? "page" : undefined} onClick={() => setAbierto(false)}>
                 <Icono nombre={it.icono} />{it.etiqueta}
               </Link>
             </li>

@@ -310,7 +310,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
   );
 }
 
-// El papel se elige en cada pantalla que imprime recibos, porque no todos los roles entran a Cobrar. Se guarda en el navegador.
+// Rollo de 80 mm por omisión. La lista está en Ahorros, Otros ingresos, Vender material y Planillas (en Cobrar no); vale para todo el navegador.
 export function AjustarImpresion() {
   const [{ papel }, guardar] = useAjuste();
   return (

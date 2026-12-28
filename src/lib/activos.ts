@@ -91,3 +91,20 @@ export function hojaActivos(r: Reporte, org: string): HojaExcel {
     ],
   };
 }
+
+// D.S. 24051, para elegir la vida útil de un bien que su categoría no fija (docs/fuentes/vidas-utiles-activos-2026-12-28.md).
+export const VIDAS_REFERENCIA: [bien: string, anios: number][] = [
+  ["Edificaciones", 40],
+  ["Silos, almacenes y galpones", 20],
+  ["Viviendas para el personal", 20],
+  ["Muebles y enseres de oficina", 10],
+  ["Tinglados y cobertizos de metal", 10],
+  ["Alambrados, tranqueras y vallas", 10],
+  ["Caminos interiores", 10],
+  ["Maquinaria en general", 8],
+  ["Equipos e instalaciones", 8],
+  ["Vehículos automotores", 5],
+  ["Tinglados y cobertizos de madera", 5],
+  ["Equipos de computación", 4],
+  ["Herramientas en general", 4],
+];

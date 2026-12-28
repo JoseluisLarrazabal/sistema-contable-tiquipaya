@@ -61,7 +61,7 @@ No disponibles todavía:
 
 ## Incidencias técnicas documentadas
 
-- Cada puesto elige hoja carta o rollo de 80 mm en la lista «Papel de los recibos» (COM-01, 24-dic; la lista reemplazó al diálogo el 27-dic). La hoja de ruta, los egresos y los arqueos van siempre en hoja.
+- Los recibos salen en rollo de 80 mm salvo en el puesto que elija hoja carta en la lista «Papel de los recibos» (COM-01, 24-dic; la lista reemplazó al diálogo el 27-dic; el 28-dic el rollo pasó a ser el papel por omisión y la lista salió de Cobrar). La hoja de ruta, los egresos y los arqueos van siempre en hoja.
 - El recibo no muestra el usuario responsable ni el origen de la operación.
 - La venta de materiales no está implementada.
 - La impresión por lotes no está implementada.

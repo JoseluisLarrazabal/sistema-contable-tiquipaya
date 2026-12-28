@@ -11,7 +11,7 @@ import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
 import { cajasDelReporte, leerReporte } from "./datos";
-import { HojaCaja, HojaIngresosDocumento, HojaResumenIngresos } from "./hojas";
+import { HojaCaja, HojaIngresosDocumento, HojaNivelaciones, HojaResumenIngresos } from "./hojas";
 
 export const metadata = { title: "Reportes" };
 
@@ -98,6 +98,7 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
       </div>
       {cab && lectura?.ok && (lectura.clave === "ingresos-documento" ? <HojaIngresosDocumento d={lectura.datos} c={cab} />
         : lectura.clave === "resumen-ingresos" ? <HojaResumenIngresos d={lectura.datos} c={cab} />
+        : lectura.clave === "nivelaciones" ? <HojaNivelaciones d={lectura.datos} c={cab} />
         : <HojaCaja clave={lectura.clave} d={lectura.datos} c={cab} />)}
     </section>
   );

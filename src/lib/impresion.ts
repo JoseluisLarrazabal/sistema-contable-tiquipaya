@@ -106,15 +106,15 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
   ];
 }
 
-// Impresión de cada puesto, guardada en localStorage: papel de los recibos y desplazamiento de lo que va en hoja (mm). Valores raros -> hoja carta y 0.
+// El papel de los recibos de cada puesto, guardado en localStorage.
 export type Ajuste = { papel: "carta" | "rollo" };
 
-// El papel de cada puesto, como quedó guardado en su navegador (los guardados antes traían además x/y, que ya no se usan).
+// Rollo de 80 mm salvo que el puesto haya elegido «carta» (los guardados antes traían además x/y, que ya no se usan).
 export function parsearAjuste(raw: string | null | undefined): Ajuste {
   try {
-    return { papel: JSON.parse(raw ?? "")?.papel === "rollo" ? "rollo" : "carta" };
+    return { papel: JSON.parse(raw ?? "")?.papel === "carta" ? "carta" : "rollo" };
   } catch {
-    return { papel: "carta" };
+    return { papel: "rollo" };
   }
 }
 
