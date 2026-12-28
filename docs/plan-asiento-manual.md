@@ -63,11 +63,14 @@ El CEO confirmó el 21-dic que el día se cierra: precierre, arqueo, ajuste de l
 
 ### Lo construido
 
-Migración `20270210400000_asiento_extraordinario.sql`, prueba `223_asiento_extraordinario.test.sql`.
+Migración `20270210400000_asiento_extraordinario.sql`, pruebas `223_asiento_extraordinario.test.sql` y `225_extraordinario_cuentas_y_plan.test.sql`.
 
 - **Extraordinario** = asiento manual (o su anulación) con alguna línea en una cuenta reservada (`app.asiento_extraordinario`). No se guarda una marca: se deduce de las cuentas.
 - **Protecciones relajadas, solo para el asiento manual y sus anulaciones:** la línea de caja o banco sin operación; la línea de una cuenta de deudas sin deuda (también en el traspaso de plan de esos saldos); el cuadre del inventario descuenta exactamente esas líneas. La persona sigue siendo obligatoria si la cuenta la exige.
-- **No las ata:** un asiento extraordinario no impide después dar de alta o editar cajas, bancos, deudas o artículos en esa cuenta, ni guardar la regla del ahorro, ni devolver el ahorro de un socio, ni el ajuste por tipo de cambio (una cuenta de deudas sin deuda queda fuera del ajuste).
+- **Con un asiento a mano dentro, la cuenta no sale del control de saldos** (anulado también cuenta): una caja o banco no cambia de cuenta, una cuenta de deudas no se desmarca, un concepto de ahorro no cambia de naturaleza y un banco no cambia de número (su nombre sí). La cuenta de un artículo no se cambia en ningún caso.
+- **Lo que no frena:** dar de alta una caja o un banco en una cuenta de «Disponibilidades» que todavía no lo tenía (`app.cuenta_ocupada`), guardar otra versión de la regla del ahorro, devolver el ahorro de un socio (también después de un traspaso de plan) ni el ajuste por tipo de cambio (una cuenta de deudas sin deuda queda fuera).
+- **Cuentas de «Disponibilidades» sin caja ni banco** (incluida 1110501, en tránsito): el aviso dice que falta el alta y enlaza a Configuración, Cajas. **El control de saldos no las mira** (solo las cuentas con caja o banco), tampoco el arqueo.
 - **Conciliación:** causa «Asiento extraordinario» con glosa y respaldo; la cuenta que difiere solo por eso no cuenta como «no coincide» ni frena el cierre anual. El resumen del día dice de dónde viene la diferencia.
 - **Siguen sin aceptar esas cuentas:** el traspaso entre fondos, las reglas de conceptos, contrapartidas, activos, planilla, apertura y cierre.
 - **Límite:** en una cuenta de deudas o de ahorro que todavía no se marcó, el asiento no lleva aviso y la cuenta ya no se puede marcar (igual que antes).
+- **Límite:** después de un traspaso de plan, las líneas del traspaso sí ocupan la cuenta: una de «Disponibilidades» sin alta que arrastra saldo escrito a mano ya no se puede asignar a una caja ni a un banco.
