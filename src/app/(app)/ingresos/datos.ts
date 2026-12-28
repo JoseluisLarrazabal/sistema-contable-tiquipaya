@@ -3,6 +3,7 @@ import type { Rol } from "@/lib/menu";
 import { aCentavos } from "@/lib/dinero";
 import type { Requisito } from "@/lib/conceptos";
 import { leerCajas, type CajaCobro } from "@/lib/cajas-cobro";
+import { tasaDelDia } from "@/lib/tasa";
 import type { Tasa } from "../ahorros/datos";
 import type { Concepto, Fila, Fondo } from "./ingresos";
 
@@ -30,7 +31,7 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol, fecha?: strin
     supabase.rpc("ingresos_de_hoy"),
     supabase.from("v_conceptos").select("codigo, nombre, naturaleza, serie, fondo, exige_persona, importe_libre, roles_habilitados, precio_vigente, uso, requisito").eq("activo", true).order("nombre"),
     supabase.from("v_centros_costo").select("codigo, nombre, vigente_desde, vigente_hasta").order("codigo"),
-    supabase.rpc("tipo_cambio_del_dia", fecha ? { p_fecha: fecha } : {}), // para cobrar en dólares
+    tasaDelDia(supabase, fecha), // para cobrar en dólares
     fecha ? supabase.rpc("contingencia_precios", { p_fecha: fecha }) : null,
     leerCajas(supabase, cobro), // si falla no cuenta como lectura fallida: se cobra en la habitual
   ]);

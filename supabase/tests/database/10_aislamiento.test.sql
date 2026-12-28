@@ -66,6 +66,8 @@ select is_empty(
   $$select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+      -- La tasa del BCB la registra el servidor sin usuario: la org llega de la sesión que él comprobó. Excepción solo mientras nadie más la ejecute (227).
+      and not (p.proname = 'registrar_tasa_bcb' and not has_function_privilege('authenticated', p.oid, 'execute'))
       and exists (select 1 from unnest(p.proargnames) with ordinality a(nombre, i)
                   where a.nombre ilike '%org%'
                     and coalesce(p.proargmodes[a.i], 'i') in ('i', 'b', 'v'))$$,

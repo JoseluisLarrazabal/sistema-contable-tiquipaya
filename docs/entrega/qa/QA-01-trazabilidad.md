@@ -35,7 +35,7 @@ Al 24-dic-2026. Las pruebas de base están en `supabase/tests/database/` (se cit
 | T10 | Faltante de Bs 20 en el arqueo, visible y sin ajuste solo | 108 |
 | T11 | Diferencia entre banco y libros justificada por partidas | 184 |
 | T12 | Cambiar placa o titular conserva la historia | 80 |
-| T13 | Si falla el servicio del BCB, avisa y se carga a mano | Si la página no responde o no trae la fecha, no se propone nada, se avisa y se escribe a mano con evidencia (`src/lib/bcb.test.ts`) |
+| T13 | Si falla el servicio del BCB, avisa y se carga a mano | Si la página no responde o no trae la fecha, no se registra nada, se avisa y se escribe a mano con evidencia (`src/lib/bcb.test.ts`, `src/lib/tasa.test.ts`) |
 | T14 | El respaldo se restaura completo | `restauracion.sh` |
 
 Queda un caso sin prueba porque su función no existe todavía: T13.

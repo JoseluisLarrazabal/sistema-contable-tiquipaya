@@ -10,7 +10,7 @@ import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, pon
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
-import { hoyContable } from "../../ahorros/datos";
+import { hoyIso as hoyContable } from "@/lib/fechas";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { consultarAsiento, registrarAsiento, releerOpciones, releerTasa, type DocAsiento } from "./acciones";
 import type { Opciones } from "./datos";

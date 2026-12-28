@@ -9,6 +9,7 @@ import { validarMotivo } from "@/lib/obligaciones-entrada";
 import { obtenerContexto } from "@/lib/sesion";
 import { UUID } from "@/lib/socios-entrada";
 import { crearCliente } from "@/lib/supabase/server";
+import { tasaDelDia } from "@/lib/tasa";
 import type { RespuestaConsulta, RespuestaDoc } from "../../cuentas/acciones";
 import { leerAsientos, leerOpciones, type AsientoLista, type Opciones } from "./datos";
 
@@ -73,7 +74,7 @@ export async function releerOpciones(): Promise<{ ok: true; opciones: Opciones }
 export async function releerTasa(fecha: string): Promise<{ ok: true; valor: number | null } | { ok: false }> {
   const r = await rol();
   if ((r !== "CON" && r !== "ADM") || typeof fecha !== "string" || !fechaReal(fecha)) return { ok: false };
-  const { data, error } = await (await crearCliente()).rpc("tipo_cambio_del_dia", { p_fecha: fecha });
+  const { data, error } = await tasaDelDia(await crearCliente(), fecha);
   if (error) {
     console.error(`tipo_cambio_del_dia: ${error.code ?? ""} ${error.message}`);
     return { ok: false };

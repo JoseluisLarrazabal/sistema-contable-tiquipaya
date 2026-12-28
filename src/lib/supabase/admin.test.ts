@@ -18,7 +18,7 @@ test("nada con 'use client' importa el módulo de la clave", () => {
   }
 });
 
-test("solo las Server Actions de usuarios y del plan y el registro de errores importan el módulo de la clave", () => {
+test("solo las Server Actions de usuarios y del plan, la tasa del día y el registro de errores importan el módulo de la clave", () => {
   const importan = archivos("src").filter((f) => !f.endsWith(".test.ts") && f !== join("src", "lib", "supabase", "admin.ts") && /supabase\/admin["']/.test(readFileSync(f, "utf8"))).sort();
   assert.deepEqual(importan, [
     join("src", "app", "(app)", "configuracion", "usuarios", "acciones.ts"),
@@ -26,5 +26,6 @@ test("solo las Server Actions de usuarios y del plan y el registro de errores im
     join("src", "app", "(app)", "plan", "acciones.ts"),
     join("src", "app", "errores-navegador", "route.ts"),
     join("src", "instrumentation.ts"),
+    join("src", "lib", "tasa.ts"),
   ]);
 });

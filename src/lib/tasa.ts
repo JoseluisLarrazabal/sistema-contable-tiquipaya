@@ -1,0 +1,31 @@
+// La tasa contable de una fecha (hoy por defecto) para las pantallas. Si nadie la registró, registra la oficial del BCB y vuelve a leer:
+// ninguna pantalla depende de que otra haya cargado antes. Solo de servidor. Nunca lanza: si algo falla, devuelve lo leído (sin tasa).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { evidenciaBcb, tasaOficial } from "./bcb.ts";
+
+const reales = {
+  oficial: tasaOficial,
+  // Se carga solo al registrar: el módulo de la clave es server-only y las pruebas lo reemplazan.
+  registrar: async (org: string, fecha: string, valor: number, evidencia: string) =>
+    (await import("@/lib/supabase/admin")).registrarTasaBcb(org, fecha, valor, evidencia),
+};
+
+export async function tasaDelDia(supabase: SupabaseClient, fecha?: string, de = reales) {
+  const leer = () => supabase.rpc("tipo_cambio_del_dia", fecha ? { p_fecha: fecha } : {});
+  const r = await leer(); // la base exige el rol: sin él no se registra nada
+  const dia = r.data as { fecha: string; valor: number | null } | null;
+  if (r.error || !dia || dia.valor !== null) return r;
+  try {
+    const valor = await de.oficial(dia.fecha);
+    if (valor === null) return r;
+    const yo = await supabase.rpc("mi_contexto"); // la organización sale de la sesión que verifica la base, nunca del navegador
+    const org = (yo.data as { org_id: string }[] | null)?.[0]?.org_id;
+    if (!org) return r;
+    await de.registrar(org, dia.fecha, valor, evidenciaBcb(dia.fecha, valor));
+    const otra = await leer();
+    return otra.error ? r : otra;
+  } catch (e) {
+    console.error(`[tasa] ${e instanceof Error ? e.message : e}`);
+    return r;
+  }
+}
