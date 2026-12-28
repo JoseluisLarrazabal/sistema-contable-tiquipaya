@@ -1,0 +1,57 @@
+# Plan: correcciones de la contadora y del CEO del 28-dic
+
+| | |
+|---|---|
+| Origen | Reunión de Anett con la contadora (25 puntos) y respuestas del CTO con la contadora al lado, 28-dic-2026 |
+| Regla de hojas | [`fuentes/regla-nivelacion-hojas-ceo-2026-12-28.md`](fuentes/regla-nivelacion-hojas-ceo-2026-12-28.md). «Se toma como ley» (CTO) |
+| Autorización | El CTO autorizó construir todo el 28-dic. **Publicar en producción pide su permiso en cada PR** |
+| Reemplaza | El devengado de hojas y frecuencias del CEO, la condonación de deudas, el tope de 10 cuotas, el ahorro sin hoja de la auxiliar y la nivelación de frecuencias |
+
+## Seguimiento
+
+| Parte | Puntos | Qué | Migración | Estado |
+|---|---|---|---|---|
+| 1. Cargador de socios | 7 | Camionetas mal leídas, filas dudosas y números de móvil | — | En curso |
+| 2. Cuentas | 0, 1, 4 | Sin condonación, 100 cuotas, cambio a mano, alta de deudas por pagar | `20270211000000` | En curso |
+| 3. Hojas y frecuencias | 13, 16, 20 | Tres cuentas de ingreso, sin cuenta por cobrar | `20270212000000` | En curso |
+| 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270213000000` | Después de la 3 |
+| 5. Kardex y frecuencias | 0, 6, 8, 9, 11, 19, 20 | Condonar una semana, una hoja, filtro y móvil | `20270214000000` | Después de la 4 |
+| 6. Pendientes de 2026 | — | Cargar quién debe qué semanas de hojas y frecuencias | `20270216000000` | Después de la 5; falta la lista de hojas |
+| 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | Después de la 3 |
+| 8. Contabilidad | 12, 22, 24 | Buscador, Diario vertical, fondos impresos | — | En curso |
+| 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | por definir | Después de la 2; falta el formato |
+| Sin definir | 10, 15, 21 | Qué cuentas, filtros y subcuentas faltan | — | Esperan respuesta |
+
+El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en Configuración, Cajas.
+
+## Decisiones
+
+**Cuentas.** Se quita «Condonar» en por cobrar y por pagar, en la pantalla y en la base; rendir un fondo sigue. El tope sube a 100 cuotas. En una deuda en dólares la contadora escribe el tipo de cambio y **toda la deuda se lleva a ese cambio**: nace, se paga y se cierra con él, sin diferencia de cambio y fuera del ajuste al cierre. Al pagar, el cambio viene escrito y se puede modificar; si cambia, la diferencia va a resultado. Las deudas por pagar ya se podían registrar en «Nueva deuda», pero solo si el tercero existía como persona, y no hay ninguno: se agregan los botones «Nueva por cobrar» y «Nueva por pagar» y el alta del tercero en la misma pantalla.
+
+**Tipo de cambio.** En Configuración desaparece el formulario; queda el historial. Los asientos usan la tasa del BCB y, si un día no se puede leer, la última registrada.
+
+**Hojas.** Semana en curso `4110101`; anterior de la misma gestión `4110102`; de otra gestión `4110104` (nueva), todas según el calendario operativo. Una sola cuenta para todos los años pasados. Nada pendiente genera asiento ni cuenta por cobrar. Se retira «Deudas de hojas»; `1120103` y `1120104` quedan sin uso automático. El reparto entre fondos no cambia. Las semanas futuras siguen su regla.
+
+**Frecuencias.** Sin nivelación: se pagan en orden, desde la semana más antigua que se debe, y todo va a la cuenta de su frecuencia, sea del año que sea. La lista dice qué semanas debe cada uno.
+
+**Derecho al trabajo.** Es del vehículo, no de la persona: alguien puede tener uno a 90 y otro a 60. Reemplaza a la hoja de ruta, va entero a la Bolsa Común (`4110103`), lleva serie propia y no cuenta para Canastón, nivelación ni ahorro. Quien debe no trabaja: se paga en orden.
+
+**Kardex.** En una semana sin pagar la contadora elige «Condonada» o «Sin pagar», con motivo y en la bitácora. «Pagada» sale solo de un recibo: marcarla a mano permitiría cobrar sin que entre a caja (aprobado por el CTO, 28-dic).
+
+**Ahorro.** Solo al vender una hoja de ruta, en dos recibos. «Ahorros» abre en la devolución. Radiomóviles, camionetas y volquetas no ahorran.
+
+**Datos de arranque.** Entran socios, vehículos, frecuencias, quién debe hojas y frecuencias de 2026 (control del kardex, sin asiento) y los saldos de los bancos como asiento de apertura (pantalla de saldos de apertura, CTB-03). Nada más de 2026.
+
+**Misma persona, varios vehículos.** Es doble herramienta: una sola persona, y cada vehículo con su línea o su modalidad. Con nombres parecidos pero apellidos distintos, son dos personas.
+
+## Trampas
+
+- Producción ya se usa: ninguna migración borra ni corrige asientos.
+- Una función parcheada se parte de su última versión y exige exactamente una coincidencia.
+- La gestión 2026 está exenta para los 853 vehículos cargados: hay que reemplazar esa exención donde haya semanas pendientes.
+- El número de móvil hoy no admite `00` ni `S1`.
+- La migración `20270215000000` está usada en una rama de Anett sin unir.
+
+## Verificación
+
+Los catorce casos de la sección 9 de la regla del CEO, más: deuda de USD 1.000 a 7,50 con BCB a 11,68 sin diferencia de cambio; deuda por pagar a un tercero nuevo; plan de 100 cuotas; derecho al trabajo de Bs 60 fuera del Canastón; semana condonada que no pasa por caja; suite completa, concurrencia y recorrido en el navegador.
