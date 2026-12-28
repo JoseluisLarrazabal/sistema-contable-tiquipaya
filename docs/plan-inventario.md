@@ -73,7 +73,7 @@ Pendiente: el cierre de gestión (CTB-05) no puede saldar cuentas de inventario.
 
 El CEO pide, entre los ajustes de inventario, «ajustes de valoración». Migración `20270206970000_inventario_valoracion.sql`, prueba 199. Se usa cuando la cantidad está bien y el valor no: costo mal cargado o pérdida de valor.
 
-- **Dónde:** Materiales, «Contar y ajustar», «El valor». Contabilidad y Administración.
+- **Dónde:** Materiales, «Contar y ajustar», «El costo». Contabilidad y Administración.
 - **Qué se escribe:** el valor total correcto. La pantalla dice cuánto sube o baja y cuánto queda cada unidad. Motivo, respaldo, cuenta y fondo, como en el conteo.
 - **Asiento:** si baja, Debe la cuenta de gasto y Haber inventario; si sube, Debe inventario y Haber la cuenta de ingreso.
 - **Lo ya vendido no cambia:** el costo nuevo vale desde ese momento.
@@ -86,5 +86,5 @@ El CEO pide, entre los ajustes de inventario, «ajustes de valoración». Migrac
 
 - La lista dice Unidad, Stock, Stock mínimo, Costo por unidad, Precio de venta y Costo del stock. «Unidades», «Valor Bs» y «Precio Bs» no se entendían.
 - `app.existencia.unidad` solo describe en qué se cuenta (lista cerrada). El stock sigue entero y ningún cálculo la usa. Lo ya creado queda en «Unidad».
-- La unidad y el mínimo se ponen al crear el artículo (Contabilidad) y se cambian desde su detalle (Contabilidad y Administración), con `guardar_minimo`.
-- Al crear un artículo, cada lista ofrece solo las cuentas de su grupo (`11301`, `41401`, `51101`). Antes salían las ocho primeras de la clase, y en ingresos eran las de hojas de ruta. Si el plan no tiene ese grupo, ofrece todas las de la clase.
+- La unidad y el mínimo se ponen al crear el artículo (Contabilidad) y se cambian desde su detalle (Contabilidad y Administración), con `guardar_minimo`. Comprar, existencia inicial, contar y vender muestran la unidad: la cantidad y el precio son por ella.
+- Al crear un artículo, cada lista empieza por las cuentas de su grupo (`11301`, `41401`, `51101`); otra se busca por código o nombre. Antes salían las ocho primeras de la clase, y en ingresos eran las de hojas de ruta.

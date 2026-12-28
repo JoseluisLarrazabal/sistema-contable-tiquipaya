@@ -131,6 +131,7 @@ select is((select unidad || ' ' || minimo from public.materiales()), 'Par 6', 'n
 select is(pg_temp.err($$select public.guardar_minimo('PANTER', 6, 'Costal')$$), 'P0001: Elige la unidad de la lista.', 'una unidad fuera de la lista se rechaza');
 select is(pg_temp.err($$select public.crear_articulo('{"codigo":"LOGO","nombre":"Logos","precio":10,"cuenta_inventario":"13","cuenta_venta":"41","cuenta_costo":"61","unidad":"Juego","minimo":4}')$$), 'ok', 'el alta admite unidad y stock mínimo');
 select is((select unidad || ' ' || minimo || ' ' || cantidad from public.materiales() where codigo = 'LOGO'), 'Juego 4 0', 'y quedan puestos, con stock cero');
+select is((select unidad from public.articulos_en_venta() where codigo = 'LOGO'), 'Juego', 'quien vende también ve la unidad');
 
 -- ============================================================ deudas
 create function pg_temp.reclas(p_k text, p_deuda text, p_mas jsonb) returns text language sql as $$

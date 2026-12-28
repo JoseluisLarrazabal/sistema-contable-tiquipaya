@@ -73,7 +73,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           </tbody>
         </table>
       </div>
-      {filas.length > 0 && <p>Costo total del stock: <b className="num">Bs {formatearMonto(total)}</b>. El costo es lo que pagó el sindicato; el costo por unidad es el promedio de las compras.</p>}
+      {filas.length > 0 && <p>Costo total del stock: <b className="num">Bs {formatearMonto(total)}</b>. Es lo que costó lo que hay hoy, no el precio de venta; el costo por unidad es ese total dividido entre el stock.</p>}
 
       {elegido && (
         <>

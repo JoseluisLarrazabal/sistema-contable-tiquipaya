@@ -35,15 +35,15 @@ export function Inicial({ usuario, datos, puente }: { usuario: string; datos: Fo
           <label htmlFor={id("articulo")}>Artículo</label>
           <select id={id("articulo")} className="input" value={f.articulo} disabled={!editable} aria-invalid={invalido("articulo")} aria-describedby={desc("articulo")} onChange={(e) => poner({ articulo: e.target.value })}>
             <option value="">Elige el artículo</option>
-            {datos?.materiales.filter((m) => m.activo && m.cantidad === 0).map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
+            {datos?.materiales.filter((m) => m.activo && m.cantidad === 0).map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre} ({m.unidad.toLowerCase()})</option>)}
           </select>
         </div>
         <div className="field">
-          <label htmlFor={id("cantidad")}>Unidades que hay</label>
+          <label htmlFor={id("cantidad")}>Cantidad que hay</label>
           <input id={id("cantidad")} className="input num" inputMode="numeric" autoComplete="off" maxLength={6} value={f.cantidad} readOnly={!editable} aria-invalid={invalido("cantidad")} aria-describedby={desc("cantidad")} onChange={(e) => poner({ cantidad: e.target.value })} />
         </div>
         <div className="field">
-          <label htmlFor={id("valor")}>Cuánto valen en total (Bs)</label>
+          <label htmlFor={id("valor")}>Cuánto costaron en total (Bs)</label>
           <input id={id("valor")} className="input num" inputMode="decimal" autoComplete="off" value={f.valor} readOnly={!editable} aria-invalid={invalido("valor")} aria-describedby={desc("valor", id("valor-h"))} onChange={(e) => poner({ valor: e.target.value })} />
           <span id={id("valor-h")} className="hint">Lo que costaron, no el precio de venta.</span>
         </div>

@@ -56,3 +56,25 @@ begin
 end $$;
 revoke all on function public.materiales() from public, anon;
 grant execute on function public.materiales() to authenticated;
+
+-- Quien vende ve en qué se cuenta: el precio es por esa unidad.
+drop function public.articulos_en_venta();
+create function public.articulos_en_venta() returns table (codigo text, nombre text, precio numeric, cantidad int, unidad text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_org uuid := app.org_actual();
+  v_rol app.rol;
+begin
+  perform app.exigir_rol('ADM', 'CON', 'AUX');
+  v_rol := app.rol_actual();
+  return query
+  select k.codigo, k.nombre, t.precio, e.cantidad, e.unidad
+  from app.existencia e
+  join app.concepto k on k.org_id = e.org_id and k.id = e.concepto_id
+  cross join lateral (select x.precio from app.tarifa x where x.org_id = k.org_id and x.concepto_id = k.id and x.vigente_desde <= app.hoy(v_org)
+                      order by x.vigente_desde desc limit 1) t
+  where e.org_id = v_org and k.activo and v_rol = any (k.roles_habilitados)
+  order by k.nombre;
+end $$;
+revoke all on function public.articulos_en_venta() from public, anon;
+grant execute on function public.articulos_en_venta() to authenticated;

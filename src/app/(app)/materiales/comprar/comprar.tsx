@@ -79,11 +79,11 @@ export function Comprar({ usuario, datos, cajas: leidas }: { usuario: string; da
                 <label htmlFor={id(`a${i}`)}>Artículo</label>
                 <select id={id(`a${i}`)} className="input" value={l.articulo} {...attr} onChange={(e) => poneren({ articulo: e.target.value })}>
                   <option value="">Elige el artículo</option>
-                  {articulos.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre}</option>)}
+                  {articulos.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre} ({a.unidad.toLowerCase()})</option>)}
                 </select>
               </div>
               <div className="field">
-                <label htmlFor={id(`c${i}`)}>Unidades</label>
+                <label htmlFor={id(`c${i}`)}>Cantidad</label>
                 <input id={id(`c${i}`)} className="input num" inputMode="numeric" autoComplete="off" maxLength={6} value={l.cantidad} {...attr} onChange={(e) => poneren({ cantidad: e.target.value })} />
               </div>
               <div className="field">
