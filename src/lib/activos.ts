@@ -108,3 +108,15 @@ export const VIDAS_REFERENCIA: [bien: string, anios: number][] = [
   ["Equipos de computación", 4],
   ["Herramientas en general", 4],
 ];
+
+// Al agregar la cuenta de un bien al plan: los bienes de cada grupo y su gasto (docs/fuentes/reglas-activos-ceo-2026-12-26.md, secciones 2 y 3).
+// Los años salen de la tabla de arriba. Se proponen los dos; quien crea la cuenta puede cambiarlos.
+const GRUPOS_BIEN: Record<string, [bien: string, gasto: string, fila?: string][]> = {
+  "12302": [["Edificaciones", "6210101"], ["Silos, almacenes y galpones", "6210101"], ["Viviendas para el personal", "6210101"]],
+  "12303": [["Tinglados y cobertizos de metal", "6210102"], ["Tinglados y cobertizos de madera", "6210102"], ["Silos, almacenes y galpones", "6210102"],
+    ["Alambrados, tranqueras y vallas", "6210102"], ["Caminos interiores", "6210102"]],
+  "12308": [["Muebles y enseres de oficina", "6210103"], ["Equipos de computación", "6210104"], ["Equipos de comunicación y radio", "6210105", "Equipos e instalaciones"], ["Equipos e instalaciones", "6210106"],
+    ["Maquinaria en general", "6210106"], ["Herramientas en general", "6210106"], ["Vehículos automotores", "6210108"]],
+};
+export const bienesDe = (codigo: string): { bien: string; anios: number; gasto: string }[] =>
+  (GRUPOS_BIEN[codigo.slice(0, 5)] ?? []).map(([bien, gasto, fila = bien]) => ({ bien, gasto, anios: VIDAS_REFERENCIA.find(([b]) => b === fila)![1] }));

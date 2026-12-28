@@ -148,7 +148,7 @@ function CamposAgregar({ cuentas, inicial, raiz, usos }: { cuentas: CuentaPlan[]
               <Campo key={String(grupo)} id={`${id}ru`} name="rubro" etiqueta="Rubro en los estados financieros" defaultValue={rubro} maxLength={120} />
             </div>
           </details>
-          {usos && <ParaQue key={`${madre} ${paraQue.uso ?? ""} ${moneda}`} {...paraQue} moneda={moneda} datos={usos} cuentas={cuentas} />}
+          {usos && <ParaQue key={`${madre} ${paraQue.uso ?? ""} ${moneda}`} {...paraQue} codigo={sugerido} moneda={moneda} datos={usos} cuentas={cuentas} />}
         </>
       )}
     </>

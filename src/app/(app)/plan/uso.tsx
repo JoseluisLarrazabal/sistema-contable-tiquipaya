@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { Campo } from "@/components/campo";
+import { bienesDe } from "@/lib/activos";
 import { codigoSugerido, type CuentaPlan } from "@/lib/cuentas-plan";
 import { formatearBs, aCentavos } from "@/lib/dinero";
 import { leerDestino, lugaresDeUso, USOS_CUENTA, type Hecho, type Nota, type TipoUso } from "@/lib/plan-uso";
@@ -31,7 +32,7 @@ function Elegir({ name, etiqueta, ayuda, children, ...r }: { etiqueta: string; a
 }
 
 // «¿Para qué se usa?»: nada viene elegido. Lo que se manda lo lee leerUso (lib/plan-uso).
-export function ParaQue({ uso, nota, moneda, datos, cuentas }: { uso?: TipoUso; nota?: Nota; moneda: string; datos: DatosUso; cuentas: CuentaPlan[] }) {
+export function ParaQue({ uso, nota, codigo, moneda, datos, cuentas }: { uso?: TipoUso; nota?: Nota; codigo: string; moneda: string; datos: DatosUso; cuentas: CuentaPlan[] }) {
   const [elegido, setElegido] = useState("");
   if (!uso) return nota ? <p className="hint frm-todo">{nota.texto} <Link href={nota.href}>{nota.enlace}</Link></p> : null;
   const soloBs = moneda !== "BOB" && (uso === "ingreso" || uso === "gasto" || uso === "activo");
@@ -68,7 +69,7 @@ export function ParaQue({ uso, nota, moneda, datos, cuentas }: { uso?: TipoUso; 
           {(uso === "cobrar" || uso === "pagar") && (
             <p className="hint frm-todo">Cada deuda se registra y se salda en «CxC y CxP», con su persona. <Link href="/configuracion/deudas">Configuración de deudas</Link></p>
           )}
-          {uso === "activo" && <Activo datos={datos} cuentas={cuentas} />}
+          {uso === "activo" && <Activo codigo={codigo} datos={datos} cuentas={cuentas} />}
         </>
       )}
     </>
@@ -167,13 +168,34 @@ function Ingreso({ datos }: { datos: DatosUso }) {
   );
 }
 
-function Activo({ datos, cuentas }: { datos: DatosUso; cuentas: CuentaPlan[] }) {
+function Activo({ codigo, datos, cuentas }: { codigo: string; datos: DatosUso; cuentas: CuentaPlan[] }) {
   const id = useId();
+  const bienes = bienesDe(codigo);
+  const [bien, setBien] = useState("");
+  const [vida, setVida] = useState("");
   const [gasto, setGasto] = useState("");
   const gastos = cuentas.filter((c) => c.clase === "gasto" && c.imputable && c.activa && c.moneda === "BOB" && !c.requiere_auxiliar);
   return (
     <>
       <p className="hint frm-todo">Se crean juntas la cuenta del bien, su depreciación acumulada, la categoría y, si hace falta, su gasto.</p>
+      {bienes.length > 0 && (
+        <Elegir etiqueta="¿Qué bien es?" value={bien} ayuda="Pone los años del D.S. 24051 y el gasto que le toca. Los dos se pueden cambiar abajo."
+          onChange={(e) => {
+            const propone = (nombre: string) => {
+              const b = bienes.find((x) => x.bien === nombre);
+              return { vida: b ? String(b.anios) : "", gasto: b && gastos.some((c) => c.codigo === b.gasto) ? b.gasto : "" };
+            };
+            const antes = propone(bien), ahora = propone(e.target.value);
+            setBien(e.target.value);
+            // Solo reemplaza lo vacío o lo que puso la elección anterior: lo escrito a mano se queda.
+            if (!vida || vida === antes.vida) setVida(ahora.vida);
+            if (!gasto || gasto === antes.gasto) setGasto(ahora.gasto);
+          }}>
+          <option value="" disabled>Elige…</option>
+          {bienes.map((b) => <option key={b.bien} value={b.bien}>{b.bien} · {b.anios} años</option>)}
+          <option value="otro">Otro: escribo los años</option>
+        </Elegir>
+      )}
       <Campo id={`${id}a`} name="ac_codigo" etiqueta="Código de la depreciación acumulada" inputMode="numeric" required maxLength={7} defaultValue={codigoSugerido("12401", cuentas)} />
       <Campo id={`${id}n`} name="ac_nombre" etiqueta="Nombre de la depreciación acumulada" maxLength={120} ayuda="Vacío: «Depreciación acumulada de» y el nombre del bien." />
       <Elegir name="gasto_cuenta" etiqueta="Gasto de depreciación" required value={gasto} onChange={(e) => setGasto(e.target.value)}>
@@ -189,7 +211,7 @@ function Activo({ datos, cuentas }: { datos: DatosUso; cuentas: CuentaPlan[] }) 
           <Campo id={`${id}h`} name="gasto_nombre" etiqueta="Nombre del gasto" maxLength={120} ayuda="Vacío: «Depreciación de» y el nombre del bien." />
         </>
       )}
-      <Campo id={`${id}v`} name="vida" etiqueta="Vida útil en años (opcional)" inputMode="numeric" maxLength={3} ayuda="Vacía queda «Falta completar»." />
+      <Campo id={`${id}v`} name="vida" etiqueta="Vida útil en años (opcional)" inputMode="numeric" maxLength={3} value={vida} onChange={(e) => setVida(e.target.value)} ayuda="Vacía queda «Falta completar»." />
       <Elegir name="fondo_activo" etiqueta="Fondo (opcional)" defaultValue="">
         <option value="">Falta completar</option>
         {datos.fondos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
