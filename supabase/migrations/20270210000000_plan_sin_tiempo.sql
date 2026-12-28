@@ -19,8 +19,10 @@ revoke execute on function app.permiso_plan_vigente() from public, anon, authent
 create or replace function app.exigir_permiso_plan() returns void
 language plpgsql set search_path = ''
 as $$
+declare
+  v_org uuid := app.org_actual();
 begin
-  if exists (select 1 from app.plan_cuentas p where p.org_id = app.org_actual() and p.vigente_desde is not null)
+  if exists (select 1 from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde is not null)
      and app.permiso_plan_vigente() is null then
     raise exception 'Los cambios del plan de cuentas están cerrados: escribe tu contraseña en «Cambiar el plan» y vuelve a guardar. No se guardó nada.'
       using errcode = 'P0001', hint = 'clave_plan';
@@ -77,9 +79,12 @@ end $$;
 create or replace function public.permiso_plan() returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
+declare
+  v_org uuid;
 begin
   perform app.exigir_rol('ADM', 'CON');
+  v_org := app.org_actual();
   return jsonb_build_object(
-    'exige', exists (select 1 from app.plan_cuentas p where p.org_id = app.org_actual() and p.vigente_desde is not null),
+    'exige', exists (select 1 from app.plan_cuentas p where p.org_id = v_org and p.vigente_desde is not null),
     'permiso', app.permiso_plan_vigente());
 end $$;
