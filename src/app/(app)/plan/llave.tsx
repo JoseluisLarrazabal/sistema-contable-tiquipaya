@@ -6,15 +6,13 @@ import { FormAccion } from "@/components/form-accion";
 import { Icono } from "@/components/icono";
 import { abrirCambios, cerrarCambios } from "./acciones";
 
-export type Permiso = { exige: boolean; hasta: string | null; segundos: number | null };
+export type Permiso = { exige: boolean; permiso: string | null };
 
 const Abierto = createContext(true);
 export const useCambiosAbiertos = () => useContext(Abierto);
 export function SoloAbierto({ children, sino = null }: { children: React.ReactNode; sino?: React.ReactNode }) {
   return useContext(Abierto) ? children : sino;
 }
-
-const reloj = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function PedirClave() {
   const id = useId(); // «Plan actual» y «Agregar un plan» quedan montadas a la vez (cacheComponents)
@@ -25,47 +23,31 @@ function PedirClave() {
   );
 }
 
-// «Cambiar el plan»: la contraseña abre los cambios por 10 minutos; la base es la que manda. Una vez mostrados, los formularios no se quitan solos
-// al vencer (se perdería lo escrito): solo con «Cerrar ahora».
-export function LlaveCambios({ permiso: { exige, hasta, segundos }, children }: { permiso: Permiso; children: React.ReactNode }) {
-  const [cuenta, setCuenta] = useState<{ hasta: string; s: number } | null>(null);
-  const [cerrado, setCerrado] = useState<string | null>(null); // el `hasta` que se cerró con el botón
+// «Cambiar el plan»: la contraseña abre los cambios hasta salir del sistema o «Cerrar ahora»; la base es la que manda. Una vez mostrados, los
+// formularios no se quitan solos si el permiso se cierra desde otra pestaña (se perdería lo escrito): solo con «Cerrar ahora».
+export function LlaveCambios({ permiso: { exige, permiso }, children }: { permiso: Permiso; children: React.ReactNode }) {
+  const [cerrado, setCerrado] = useState<string | null>(null); // el permiso que se cerró con el botón
   const [usado, setUsado] = useState<"libre" | "permiso" | null>(null); // los formularios ya se mostraron, y cómo
   const [error, setError] = useState("");
   const [pendiente, empezar] = useTransition();
-  const limite = useRef<{ hasta: string; t: number } | null>(null);
   const estado = useRef<HTMLSpanElement>(null);
 
-  const quedan = hasta ? (cuenta?.hasta === hasta ? cuenta.s : (segundos ?? 0)) : 0;
-  const abierto = !exige || (hasta !== null && hasta !== cerrado && quedan > 0);
+  const abierto = !exige || (!!permiso && permiso !== cerrado);
   const como = exige ? "permiso" : "libre";
   if (abierto && usado !== como) setUsado(como);
   if (abierto && cerrado) setCerrado(null);
   const mostrar = abierto || (usado !== null && !cerrado);
 
-  useEffect(() => {
-    if (!hasta) return;
-    // El plazo se fija una vez por permiso, con el reloj de este equipo: los segundos los cuenta la base.
-    if (limite.current?.hasta !== hasta) limite.current = { hasta, t: Date.now() + (segundos ?? 0) * 1000 };
-    const i = setInterval(() => {
-      const s = Math.max(0, Math.ceil((limite.current!.t - Date.now()) / 1000));
-      setCuenta({ hasta, s });
-      // Al llegar a cero no se llama a la base: cerraría un permiso más nuevo abierto en otra pestaña. La hora la hace cumplir ella.
-      if (s === 0) clearInterval(i);
-    }, 1000);
-    return () => clearInterval(i);
-  }, [hasta, segundos]);
-
   // Al abrir, el formulario de la contraseña desaparece: el foco va al aviso de que quedó abierto.
-  const antes = useRef(hasta);
+  const antes = useRef(permiso);
   useEffect(() => {
-    if (hasta && hasta !== antes.current) estado.current?.focus({ preventScroll: true });
-    antes.current = hasta;
-  }, [hasta]);
+    if (permiso && permiso !== antes.current) estado.current?.focus({ preventScroll: true });
+    antes.current = permiso;
+  }, [permiso]);
 
   function cerrar() {
     setError("");
-    setCerrado(hasta);
+    setCerrado(permiso);
     empezar(async () => {
       const r = await cerrarCambios(new FormData());
       if (r.error) {
@@ -80,9 +62,8 @@ export function LlaveCambios({ permiso: { exige, hasta, segundos }, children }: 
       {exige && (abierto ? (
         <div className="warn plan-llave rep-ui">
           <Icono nombre="settings" />
-          <span ref={estado} tabIndex={-1}>Cambios del plan abiertos. Se cierran en <b role="timer" className="mono">{reloj(quedan)}</b></span>
+          <span ref={estado} tabIndex={-1}>Cambios del plan abiertos. Siguen así hasta que salgas del sistema.</span>
           <button type="button" className="btn" disabled={pendiente} onClick={cerrar}>Cerrar ahora</button>
-          <span className="sr" role="status">{quedan <= 60 ? "Queda menos de un minuto para cambiar el plan." : ""}</span>
           <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
         </div>
       ) : mostrar ? (
@@ -93,7 +74,7 @@ export function LlaveCambios({ permiso: { exige, hasta, segundos }, children }: 
       ) : (
         <details className="acc plan-llave-cerrada rep-ui">
           <summary>Cambiar el plan</summary>
-          <p className="hint">Escribe tu contraseña, la de entrar al sistema: los cambios quedan abiertos por 10 minutos.</p>
+          <p className="hint">Escribe tu contraseña, la de entrar al sistema: los cambios quedan abiertos hasta que salgas.</p>
           <PedirClave />
         </details>
       ))}

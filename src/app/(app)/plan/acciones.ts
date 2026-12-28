@@ -27,8 +27,8 @@ export const abrirCambios = accion(async (f, rpc) => {
   if (!clave || clave.length > 200) throw new Invalida("Escribe tu contraseña.", "clave");
   if (!hayClaveServicio()) throw new Invalida("Abrir los cambios del plan no está habilitado: falta la clave de servicio (SUPABASE_SERVICE_ROLE_KEY) en el servidor. Avisa a soporte.");
   const yo = await claveDeQuienEsta();
-  await abrirPlanConClave(yo.verificar, rpc, () => otorgarPermisoPlan(yo.id), clave);
-  return { ok: "Cambios del plan abiertos por 10 minutos." };
+  await abrirPlanConClave(yo.verificar, rpc, () => otorgarPermisoPlan(yo.id, yo.sesion), clave);
+  return { ok: "Cambios del plan abiertos." };
 });
 
 export const cerrarCambios = accion(async (_f, rpc) => {
