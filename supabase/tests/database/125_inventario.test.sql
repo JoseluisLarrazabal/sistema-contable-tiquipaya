@@ -470,10 +470,19 @@ select pg_temp.como('a0000000-0000-0000-0000-0000000000f1');
 select is((select cantidad || ' / ' || valor from public.materiales() where codigo = 'TALON'), '4 / 8.00', 'FIS ve las existencias con su valor');
 select is((select count(*)::int from public.inventario_movimientos('TALON') where valor <> 0), 7, 'y los movimientos');
 select pg_temp.con();
-select is((select string_agg(c ->> 'codigo', ',') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') c where c ->> 'codigo' in ('12', '13', '105', '17', '18', '31')), '31',
-  'el asiento manual no ofrece las cuentas de inventario');
-select throws_like($$select public.registrar_asiento_manual('am1', jsonb_build_object('fecha', pg_temp.hoy(), 'glosa', 'a mano', 'respaldo', 'acta ficticia',
-  'lineas', '[{"cuenta":"18","debe":5},{"cuenta":"31","haber":5}]'::jsonb))$$, '%línea 1: la cuenta 18 es de inventario%', 'ni las acepta');
+-- Asientos extraordinarios (28-dic-2026): se ofrecen marcadas y se aceptan (prueba 223). Se prueba y se deshace: la invariante 13 de abajo
+-- es la de las operaciones.
+select is((select string_agg(concat_ws(':', c ->> 'codigo', c ->> 'reservada'), ',' order by c ->> 'codigo') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') c where c ->> 'codigo' in ('12', '13', '105', '17', '18', '31')),
+  '105:inventario,12:inventario,13:inventario,17:inventario,18:inventario,31', 'el asiento manual ofrece las cuentas de inventario, marcadas');
+create function pg_temp.extraordinario() returns void language plpgsql as $$
+begin
+  perform public.registrar_asiento_manual('am1', jsonb_build_object('fecha', pg_temp.hoy(), 'glosa', 'a mano', 'respaldo', 'acta ficticia',
+    'lineas', '[{"cuenta":"18","debe":5},{"cuenta":"31","haber":5}]'::jsonb));
+  set constraints all immediate;
+  raise exception using errcode = 'ZZ999';
+exception when sqlstate 'ZZ999' then null;
+end $$;
+select lives_ok($$select pg_temp.extraordinario()$$, 'y las acepta, también con el cuadre del inventario forzado');
 
 -- ============================================================ una cuenta usada antes del alta no sirve, aunque quede en cero
 select pg_temp.con();

@@ -237,12 +237,20 @@ select is(pg_temp.contar('z', 0, 1), '42501: rol insuficiente', 'la auxiliar no 
 select is(pg_temp.reclas('z', 'rg', '{"cuenta":"22"}'), '42501: rol insuficiente', 'ni reclasifica deudas');
 select is(pg_temp.pasar('z', pg_temp.id('a2', 'operacion_id'), 'ana'), '42501: rol insuficiente', 'ni corrige ahorros');
 
--- ============================================================ el asiento manual dice por dónde
+-- ============================================================ el asiento manual acepta esas cuentas, como extraordinario
+-- El «por dónde se ajusta» pasó del rechazo de la base al aviso de la pantalla (28-dic-2026). Se prueba y se deshace.
+create function pg_temp.probar(p_cuenta text) returns text language plpgsql as $$
+declare v text;
+begin
+  v := pg_temp.rpc('m' || p_cuenta, 'registrar_asiento_manual', jsonb_build_object('fecha', '2027-06-16', 'glosa', 'x', 'respaldo', 'x', 'lineas',
+    jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('cuenta', p_cuenta, 'debe', 1, 'persona_id', case when p_cuenta <> '13' then pg_temp.v('ana') end)),
+      jsonb_build_object('cuenta', '31', 'haber', 1))));
+  raise exception using errcode = 'ZZ999', message = v;
+exception when sqlstate 'ZZ999' then return sqlerrm;
+end $$;
 select pg_temp.como('CON');
-select is(pg_temp.rpc('m', 'registrar_asiento_manual', jsonb_build_object('fecha', '2027-06-16', 'glosa', 'x', 'respaldo', 'x', 'lineas',
-  jsonb_build_array(jsonb_build_object('cuenta', c, 'debe', 1), jsonb_build_object('cuenta', '31', 'haber', 1)))) like '%' || donde, true, c || ': ' || donde)
-from (values ('14', 'se ajusta en Cuentas, desde la ficha de la deuda'), ('13', 'se ajusta en Materiales, «Contar y ajustar»'),
-  ('21', 'se corrige en Consulta de ahorros, desde el depósito')) v (c, donde);
+select is(pg_temp.probar(c), 'ok', c || ': se acepta a mano')
+from unnest(array['14', '13', '21']) c;
 
 select * from finish();
 rollback;

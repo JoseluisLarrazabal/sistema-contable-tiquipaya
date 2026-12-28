@@ -270,8 +270,16 @@ select pg_temp.con();
 
 select is(pg_temp.intento(pg_temp.caso(c)), 'ok', 'guía: ' || c)
 from (select distinct caso as c from guia where caso <> 'ajuste_caja_usd_100' order by 1) x;
--- La diferencia de cambio de la caja la hará FX-02 junto con la del ahorro y las deudas: a mano no se toca ninguna caja, tampoco con 0 dólares.
-select matches(pg_temp.intento(pg_temp.caso('ajuste_caja_usd_100')), '^P0001: línea 1: la cuenta 1110104 es de caja o banco', 'guía: reexpresar la caja en dólares se rechaza');
+-- Asientos extraordinarios (28-dic-2026): la caja, el banco, las deudas y el ahorro ya se aceptan (docs/plan-asiento-manual.md; prueba 223).
+-- Aquí se prueban y se deshacen: lo que queda registrado y las cuadraturas de abajo siguen siendo los de los asientos corrientes.
+create function pg_temp.probar(p jsonb) returns text language plpgsql as $$
+declare v text;
+begin
+  v := pg_temp.intento(p);
+  raise exception using errcode = 'ZZ999', message = v;
+exception when sqlstate 'ZZ999' then return sqlerrm;
+end $$;
+select is(pg_temp.probar(pg_temp.caso('ajuste_caja_usd_100')), 'ok', 'guía: reexpresar la caja en dólares se acepta, como extraordinario');
 select is(pg_temp.asientos(), 14::bigint, 'quedaron los otros 14 asientos de la guía');
 select is(pg_temp.mayor('1110104'), 0::numeric, 'la caja en dólares no se movió');
 select is(pg_temp.cuadre(), '', 'caja = mayor después de los casos de la guía');
@@ -290,17 +298,17 @@ select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1130101', 
   pg_temp.l('2120105', null, 10, jsonb_build_object('persona_id', pg_temp.p('juan')))))), '^P0001: línea 2: el tipo de cambio registrado', 'línea en dólares sin tasa: rechaza');
 
 -- ============================================================ lo que un asiento manual no toca
-select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1110101', 10, null), pg_temp.l('2130201', null, 10)))),
-  '^P0001: línea 1: la cuenta 1110101 es de caja o banco', 'caja en Bs: rechaza');
-select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('2130201', 10, null), pg_temp.l('1110301', null, 10)))),
-  '^P0001: línea 2: la cuenta 1110301 es de caja o banco', 'banco: rechaza');
-select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1110104', 100, null, '{"importe_me":10,"tc":10}'),
-  pg_temp.l('4210202', null, 100, '{"fondo":"ADM"}')))), '^P0001: línea 1: la cuenta 1110104 es de caja o banco', 'caja en dólares moviendo dólares: rechaza');
-select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('1120101', 10, null, jsonb_build_object('persona_id', pg_temp.p('juan'))), pg_temp.l('2130201', null, 10)))),
-  '^P0001: línea 1: la cuenta 1120101 lleva el saldo por deuda', 'cuenta de deudas: rechaza');
-select matches(pg_temp.intento(pg_temp.d(jsonb_build_array(pg_temp.l('2130201', 10, null), pg_temp.l('2140101', null, 10, jsonb_build_object('persona_id', pg_temp.p('juan')))))),
-  '^P0001: línea 2: la cuenta 2140101 es del ahorro', 'el ahorro de un socio: rechaza');
-select is(pg_temp.asientos(), 14::bigint, 'los rechazos no dejaron asientos');
+select is(pg_temp.probar(pg_temp.d(jsonb_build_array(pg_temp.l('1110101', 10, null), pg_temp.l('2130201', null, 10)))),
+  'ok', 'caja en Bs: extraordinario');
+select is(pg_temp.probar(pg_temp.d(jsonb_build_array(pg_temp.l('2130201', 10, null), pg_temp.l('1110301', null, 10)))),
+  'ok', 'banco: extraordinario');
+select is(pg_temp.probar(pg_temp.d(jsonb_build_array(pg_temp.l('1110104', 110, null, '{"importe_me":10,"tc":11}'),
+  pg_temp.l('4210202', null, 110, '{"fondo":"ADM"}')))), 'ok', 'caja en dólares moviendo dólares: extraordinario');
+select is(pg_temp.probar(pg_temp.d(jsonb_build_array(pg_temp.l('1120101', 10, null, jsonb_build_object('persona_id', pg_temp.p('juan'))), pg_temp.l('2130201', null, 10)))),
+  'ok', 'cuenta de deudas: extraordinario, sin deuda');
+select is(pg_temp.probar(pg_temp.d(jsonb_build_array(pg_temp.l('2130201', 10, null), pg_temp.l('2140101', null, 10, jsonb_build_object('persona_id', pg_temp.p('juan')))))),
+  'ok', 'el ahorro de un socio: extraordinario');
+select is(pg_temp.asientos(), 14::bigint, 'las pruebas deshechas no dejaron asientos');
 -- La regla de ahorro no puede apropiarse de una cuenta que ya tiene asientos manuales.
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.guardar_regla('AHORRO', 'entrada', null, '2025-01-01',
@@ -425,15 +433,17 @@ select throws_ok($$delete from app.asiento_manual$$, null, null, 'ni se borra');
 
 -- ============================================================ opciones del formulario
 select pg_temp.con();
-select is((select string_agg(x ->> 'codigo', ' ') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x
-           where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1120101', '1130101')), '1130101', 'no ofrece caja (tampoco en dólares), banco ni deudas');
+select is((select string_agg(concat_ws(':', x ->> 'codigo', x ->> 'reservada'), ' ' order by x ->> 'codigo') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x
+           where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1120101', '1130101')),
+  '1110101:caja 1110104:caja 1110301:banco 1120101:deuda 1130101', 'ofrece caja (también en dólares), banco y deudas, marcadas');
 
--- Sin cajas ni bancos dados de alta (organización B), el rubro «Disponibilidades» basta: ni se ofrecen ni se registran.
+-- Sin cajas ni bancos dados de alta (organización B), el rubro «Disponibilidades» basta para marcarlas.
 select pg_temp.conb();
-select is((select string_agg(x ->> 'codigo', ' ') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x
-           where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1110501', '1130101')), '1130101', 'sin configurar: tampoco se ofrecen caja, banco ni tránsito');
-select matches(pg_temp.err(format($$select public.registrar_asiento_manual('sc-%s', pg_temp.d(jsonb_build_array(pg_temp.l(%L, 1, null), pg_temp.l('2130201', null, 1))))$$, c, c)),
-  '^P0001: línea 1: la cuenta ' || c || ' es de caja o banco', 'sin configurar: no se registra en ' || c)
+select is((select string_agg(concat_ws(':', x ->> 'codigo', x ->> 'reservada'), ' ' order by x ->> 'codigo') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x
+           where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1110501', '1130101')),
+  '1110101:caja 1110104:caja 1110301:caja 1110501:caja 1130101', 'sin configurar: caja, banco y tránsito salen marcados como caja');
+select is(pg_temp.probar(pg_temp.d(jsonb_build_array(pg_temp.l(c, 1, null), pg_temp.l('2130201', null, 1)))),
+  'ok', 'sin configurar: se registra en ' || c || ', como extraordinario')
 from unnest(array['1110301', '1110501']) c;
 
 -- ============================================================ anular
