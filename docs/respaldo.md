@@ -1,7 +1,7 @@
 # Respaldo externo y restauración (SEG-03)
 
 ## Qué se respalda
-Todos los días, a las 03:17 (hora de La Paz), un workflow del repo privado `sistema-contable-tiquipaya-respaldos` copia la base de producción. Guarda:
+Todos los días, a las 03:17 (hora de La Paz), un workflow del repo `sistema-contable-tiquipaya-respaldos` copia la base de producción. Guarda:
 - Los datos del esquema `app` (todo el negocio).
 - `auth.users` y `auth.identities`, y el resto de datos de `auth`. Los accesos sobreviven.
 - La lista de versiones de migraciones aplicadas y, aparte, el historial completo `migraciones.sql` (`supabase_migrations.schema_migrations`, con su DDL y sus filas; la columna `statements` trae el SQL de cada migración).
@@ -30,12 +30,11 @@ No hay otros usuarios de base creados por el equipo: los demás son los de Supab
 
 ## Adónde va
 Todo se cifra con `age` en la máquina temporal de GitHub Actions, antes de subirse. Lo que se guarda nunca queda en claro.
-1. **GitHub.** Un release `respaldo-AAAA-MM-DD-HHMM` (hora de La Paz) del repo privado de respaldos. Nunca pisa uno anterior.
-2. **Cloudflare R2.** Una segunda copia en `diario/respaldo-AAAA-MM-DD-HHMM.tar.age` y, si en `mensual/` todavía no hay ninguna de ese mes, otra en `mensual/`.
+**Cloudflare R2**, que es privado: una copia en `diario/respaldo-AAAA-MM-DD-HHMM.tar.age` y, si en `mensual/` todavía no hay ninguna de ese mes, otra en `mensual/`.
 
 ## Retención
 - Mínimo 5 años (DEC-11).
-- GitHub: se conservan siempre los 90 releases más recientes y, además, el primero existente de cada mes para siempre (`podar.sh` en el repo de respaldos, con su autoprueba).
+- GitHub: desde el 28-dic-2026 no guarda copias, porque el repo es público. Quedan cinco releases del 20 al 23-dic.
 - R2: una regla de ciclo de vida del bucket borra `diario/` a los **90 días**. `mensual/` no se borra y se recomienda un bucket lock en `mensual/`. El workflow nunca borra en R2.
 
 ## Gestiones anteriores
@@ -51,7 +50,7 @@ Cerrar una gestión no la saca del sistema: sus asientos, recibos, kardex y esta
 ## Restaurar tras un desastre
 Necesita: la llave privada, el respaldo `.tar.age` elegido, y este repo. Los datos de conexión y los ajustes de un proyecto nuevo están en [`plan-produccion.md`](plan-produccion.md) (secciones de conexión y de respaldo); aquí no se repiten.
 
-1. **Elegir el respaldo.** Normalmente el más reciente. Si el problema es corrupción de datos, el último **anterior al incidente**, no el más reciente. Bájelo del repo de respaldos (`gh release download respaldo-AAAA-MM-DD-HHMM -R JoseluisLarrazabal/sistema-contable-tiquipaya-respaldos`) o de R2 (`aws s3 cp s3://BUCKET/diario/respaldo-AAAA-MM-DD-HHMM.tar.age . --endpoint-url ENDPOINT`).
+1. **Elegir el respaldo.** Normalmente el más reciente. Si el problema es corrupción de datos, el último **anterior al incidente**, no el más reciente. Bájelo de R2 (`aws s3 cp s3://BUCKET/diario/respaldo-AAAA-MM-DD-HHMM.tar.age . --endpoint-url ENDPOINT`).
 2. **Crear un proyecto Supabase nuevo** (misma región; Postgres 17) y anotar la cadena del pooler de sesión (puerto 5432). Ciérrele el registro público, active «Require current password» y exponga solo `public`, como indica `plan-produccion.md`. Active también «Enforce SSL» (Database → Settings → SSL Configuration): es lo que obliga TLS en los respaldos.
 3. **Aplicar las migraciones.** Nada de `supabase link`: `supabase db push --db-url "$DB_URL"` con la cadena de conexión (el mismo comando de `plan-produccion.md`). No cargue `seed.sql` ni `demo.sql`. El destino debe quedar con exactamente las migraciones del respaldo: si `main` tiene migraciones posteriores al respaldo, haga checkout del commit cuyas migraciones coincidan con las del respaldo, restaure, y después aplique las demás.
 4. **Restaurar los datos:**
@@ -104,12 +103,12 @@ Además, **ahora y en cada simulacro mensual**, pruebe la llave real: descargue 
 `plan-produccion.md` pedía restaurar y comparar el volcado antes de cada subida. No se hace: exigiría poner la llave privada en GitHub. Lo reemplazan las validaciones del volcado (tamaño, filas clave, función pública conocida, `migraciones.sql` con filas, migraciones sin cambios durante el volcado) y el simulacro mensual.
 
 ## Costos
-- GitHub Actions: unos 2 minutos al día en el repo privado, dentro de la cuota gratuita.
-- GitHub Releases: sin costo por ahora (el respaldo pesa del orden de 1 MB cifrado).
+- GitHub Actions: sin costo, porque el repo de respaldos es público desde el 28-dic-2026.
 - R2: el plan gratuito incluye 10 GB al mes. Para este tamaño no debería costar nada.
 
 ## Riesgos y lo que no cubre
-- Si GitHub deshabilita el workflow por inactividad, no hay respaldo. La regla de los 60 días está documentada para repos públicos; no consta que aplique a privados. Aun así, revise de vez en cuando que haya un release reciente.
+- **GitHub pausa los horarios de un repo público tras 60 días sin actividad.** Avisa por correo; se reactiva con `gh workflow enable respaldo.yml`. Una vez al mes, revise que haya una copia reciente en R2.
+- R2 es la única copia automática. En el equipo del CTO quedan las que se hacen a mano antes de cada cambio en producción (`~/respaldos-smtt`).
 - Un respaldo diario puede perder hasta 24 horas de datos.
 - Un respaldo que nunca se restauró no es un respaldo: haga el simulacro.
 
