@@ -1,7 +1,6 @@
 import { montoMoneda } from "./arqueo.ts";
 import { formatearFecha } from "./buscar.ts";
 import { aCentavos } from "./dinero.ts";
-import { rutaKardex } from "./kardex.ts";
 import { rutaCuentas } from "./obligaciones-entrada.ts";
 import { avisosDePlazo, type Plazos } from "./plazos.ts";
 import { sumarDias } from "./reportes.ts";
@@ -52,9 +51,8 @@ export function porAtender(d: Datos): Pendiente[] {
   const pocos = (d.materiales ?? []).filter((m) => m.activo && m.minimo !== null && m.cantidad < m.minimo);
   if (pocos.length) r.push({ texto: `${plural(pocos.length, "material", "materiales")} por debajo del mínimo`, detalle: `${nombres(pocos.map((m) => m.nombre))}.`, ruta: "/materiales" });
   if (d.plazos) {
-    const { ahorro, canaston } = d.plazos;
+    const { ahorro } = d.plazos;
     for (const a of avisosDePlazo({ ahorro, canaston: null })) r.push({ texto: a, ruta: "/ahorros" });
-    if (canaston) for (const a of avisosDePlazo({ ahorro: null, canaston })) r.push({ texto: a, detalle: "Se puede ver quiénes no llegan.", ruta: rutaKardex({ vista: "canaston", gestion: canaston.gestion }) });
   }
   const pasos = (d.configuracion ?? []).filter((x) => !x.ok || x.aviso);
   if (pasos.length) r.push({ texto: `${plural(pasos.length, "punto", "puntos")} de la configuración por revisar`, detalle: `${nombres(pasos.map((x) => x.titulo))}.`, ruta: "/configuracion" });

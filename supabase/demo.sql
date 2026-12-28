@@ -280,7 +280,7 @@ where o.nombre = 'SMTT (desarrollo)'
     perform public.configurar_serie('MV', 'Reposiciones y varios', 0);
     perform public.guardar_concepto('AFILIA', 'Afiliación de socio', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
     perform public.guardar_concepto('REPO', 'Reposición de hoja de ruta', 'ingreso_restringido', 'MV', null, false, true, false, '{ADM,CON,AUX}');
-    perform public.guardar_concepto('10016', 'Reposición de material', 'ingreso_libre', 'MV', null, false, true, true, '{ADM,CON,AUX}'); -- «Vender material» lo busca por este código
+    perform public.guardar_concepto('10016', 'Reposición de material', 'ingreso_libre', 'MV', null, false, true, true, '{ADM,CON}'); -- «Vender material» lo busca por este código
     perform public.guardar_concepto('ALQUILER', 'Alquiler del salón', 'ingreso_libre', 'IN', null, false, true);
     perform public.guardar_concepto('GARANTIA', 'Garantía de herramienta', 'garantia', 'IN', null, true, true);
     perform public.guardar_concepto('SALDOINI', 'Saldo inicial de caja', 'aporte_patrimonial', 'IN', null, false, true);
@@ -422,7 +422,7 @@ where o.nombre = 'SMTT (desarrollo)'
       ('16', 'Bancos', 'deudora', 'activo', false, false, 'BOB'),
       ('161', 'Banco Unión Bs', 'deudora', 'activo', true, false, 'BOB'),
       ('162', 'Banco Unión USD', 'deudora', 'activo', true, false, 'USD'),
-      ('17', 'Caja de ingresos USD', 'deudora', 'activo', true, false, 'USD'),
+      ('17', 'Caja general M/E', 'deudora', 'activo', true, false, 'USD'),
       ('18', 'Caja de ahorro USD', 'deudora', 'activo', true, false, 'USD'),
       ('24', 'Ahorro de afiliados USD', 'acreedora', 'pasivo', true, true, 'USD'),
       ('53', 'Diferencia de cambio', 'deudora', 'gasto', true, false, 'BOB'),
@@ -430,7 +430,7 @@ where o.nombre = 'SMTT (desarrollo)'
       ('63', 'Comisiones bancarias', 'deudora', 'gasto', true, false, 'BOB'),
       ('48', 'Intereses ganados en bancos', 'acreedora', 'ingreso', true, false, 'BOB'),
       ('47', 'Sobrantes de caja', 'acreedora', 'ingreso', true, false, 'BOB')) c (cod, nom, nat, clase, imp, aux, mon);
-    perform public.guardar_caja('CJU', 'Caja de ingresos USD', 'ingresos', 'USD', '17');
+    perform public.guardar_caja('CJU', 'Caja general M/E', 'ingresos', 'USD', '17');
     perform public.guardar_caja('AHU', 'Caja de ahorro USD', 'ahorro', 'USD', '18');
     perform public.guardar_cuenta_bancaria('BNU', 'Banco Unión Bs', 'Banco Unión (ficticio)', '10000-0001-DEMO', 'BOB', '161');
     perform public.guardar_cuenta_bancaria('BNUD', 'Banco Unión USD', 'Banco Unión (ficticio)', '10000-0002-DEMO', 'USD', '162');

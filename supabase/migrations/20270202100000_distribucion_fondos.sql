@@ -69,7 +69,7 @@ select c.id, c.codigo, c.nombre, c.naturaleza, c.serie, f.codigo as fondo, c.exi
    order by t.vigente_desde desc limit 1) as precio_vigente,
   case when (select app.rol_actual()) in ('ADM', 'CON') then exists (select 1 from app.regla_contable r
     where r.reemplazada_en is null and r.org_id = c.org_id and r.concepto_id = c.id and r.vigente_desde <= h.hoy) end as tiene_regla,
-  c.uso, c.precio_estable, c.requisito
+  c.uso, c.precio_estable, c.moneda, c.requisito
 from app.concepto c
 join app.org o on o.id = c.org_id
 cross join lateral (select (now() at time zone o.zona_horaria)::date as hoy) h
@@ -87,9 +87,9 @@ grant select on public.v_concepto_fondos to authenticated;
 
 -- ---------------------------------------------------------------- las funciones de antes ya no cambian el fondo por su cuenta
 -- guardar_concepto pone el fondo al crear. Después solo lo corrige Contabilidad, y solo si el concepto todavía no se usó ni tiene cambios con fecha.
-select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean)', E'  v_cta text;\nbegin',
-  E'  v_cta text;\n  v_cambia boolean;\nbegin', 1);
-select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean)', E'  begin\n    if v_id is not null then\n      update',
+select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean, text)', E'  v_cta text;\n  v_moneda text;\nbegin',
+  E'  v_cta text;\n  v_moneda text;\n  v_cambia boolean;\nbegin', 1);
+select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean, text)', E'  begin\n    if v_id is not null then\n      update',
   $n$  v_cambia := v_id is not null and v_cc is distinct from app.fondo_de(v_org, v_id, app.hoy(v_org));
   if v_cambia and (app.rol_actual() <> 'CON' or exists (select 1 from app.operacion_linea l where l.org_id = v_org and l.concepto_id = v_id)
                    or exists (select 1 from app.concepto_fondo f where f.org_id = v_org and f.concepto_id = v_id)) then
@@ -110,7 +110,7 @@ select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, bo
   begin
     if v_id is not null then
       update$n$, 1);
-select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean)', 'centro_costo_id = v_cc,',
+select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean, text)', 'centro_costo_id = v_cc,',
   'centro_costo_id = case when v_cambia then v_cc else centro_costo_id end,', 1);
 
 -- Lo que una regla hace con los fondos, sin mirar la cuenta: dos versiones con el mismo texto reparten igual.

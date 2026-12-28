@@ -32,9 +32,14 @@ export const cambiarRol = accion(async (f, rpc) => {
 });
 
 export const guardarDatos = accion(async (f, rpc) => {
-  // El formulario trae lo guardado: un campo vacío lo quita.
-  const dato = (k: string) => String(f.get(k) ?? "");
-  await rpc("guardar_nombre_usuario", { p_user_id: uuid(f, "usuario"), p_nombre: dato("nombre"), p_primer_apellido: dato("primer_apellido"), p_segundo_apellido: dato("segundo_apellido"), p_celular: dato("celular"), p_ci: dato("ci") });
+  await rpc("guardar_datos_usuario", {
+    p_user_id: uuid(f, "usuario"),
+    p_nombre: String(f.get("nombre") ?? ""),
+    p_primer_apellido: String(f.get("primer_apellido") ?? "") || null,
+    p_segundo_apellido: String(f.get("segundo_apellido") ?? "") || null,
+    p_celular: String(f.get("celular") ?? "") || null,
+    p_ci: String(f.get("ci") ?? "") || null,
+  });
   return { ok: "Datos guardados." };
 });
 

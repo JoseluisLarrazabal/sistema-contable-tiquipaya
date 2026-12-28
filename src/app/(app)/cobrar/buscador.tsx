@@ -131,6 +131,14 @@ function Ficha({ f, filas, alElegir, ocupado, deTalonario }: { f: Fila; filas: F
         <div className="veh-main">
           <div className="plate">{placaDe(f)}</div>
           <div className="kv"><span className="k">Línea</span><span className="v">{f.linea ?? "—"}</span></div>
+          <div className="kv"><span className="k">Modalidad</span><span className="v modalidad-cbs">
+            {(["hoja_ruta", "radio_movil", "camioneta", "volqueta"] as const).map((m) => (
+              <label key={m} className="cb-mod">
+                <input type="checkbox" checked={f.modalidad === m} readOnly disabled />
+                {m === "hoja_ruta" ? "LINEA" : m === "radio_movil" ? "RADIOMOVIL" : m.toUpperCase()}
+              </label>
+            ))}
+          </span></div>
           <Titular f={f} />
           {f.modalidad && <Modalidad vehiculo={f.vehiculo_id} valor={f.modalidad} />}
         </div>

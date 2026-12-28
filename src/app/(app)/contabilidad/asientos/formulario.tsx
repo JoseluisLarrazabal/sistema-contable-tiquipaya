@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { CajaBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
-import { FechaTexto } from "@/components/fecha-texto";
 import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, ponerLineas, totales, validarAsiento, type CuentaOpcion, type EntradaAsiento, type Linea } from "@/lib/asientos-entrada";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";

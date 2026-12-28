@@ -4,11 +4,13 @@ alter table app.persona add column direccion text check (btrim(direccion) <> '' 
 alter table app.vehiculo add column anio int check (anio between 1950 and 2100),
                          add column nota text check (btrim(nota) <> '' and length(nota) <= 500);
 
-create or replace view public.v_personas with (security_invoker = true) as
+drop view if exists public.v_personas;
+create view public.v_personas with (security_invoker = true) as
 select p.id, p.codigo, p.nombre, p.documento, p.tipo, p.telefono, p.es_proveedor, p.es_trabajador, p.es_cliente,
        exists (select 1 from app.afiliacion a where a.org_id = p.org_id and a.persona_id = p.id and a.vigente_hasta is null) as es_socio, p.subcuenta, p.direccion
 from app.persona p;
-create or replace view public.v_vehiculos with (security_invoker = true) as
+drop view if exists public.v_vehiculos;
+create view public.v_vehiculos with (security_invoker = true) as
 select v.id, v.codigo, v.modalidad, v.linea_id, l.nombre as linea_nombre, v.baja_fecha, vp.placa as placa_actual,
        t.persona_id as titular_id, p.codigo as titular_codigo, p.nombre as titular_nombre, v.anio, v.nota
 from app.vehiculo v
@@ -33,31 +35,3 @@ begin
   execute v_def;
 end $$;
 
-select pg_temp.parchar('public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean)',
-  'p_es_cliente boolean DEFAULT NULL::boolean)', 'p_es_cliente boolean DEFAULT NULL::boolean, p_direccion text DEFAULT NULL::text)',
-  '  v_c text;' || chr(10), '  v_c text;' || chr(10) || '  v_dir text := app.obl_texto(to_jsonb(p_direccion), ''la dirección'', 200, false);' || chr(10),
-  'es_proveedor, es_trabajador, es_cliente)' || chr(10), 'es_proveedor, es_trabajador, es_cliente, direccion)' || chr(10),
-  'coalesce(p_es_cliente, false))', 'coalesce(p_es_cliente, false), v_dir)',
-  'es_cliente = coalesce(p_es_cliente, es_cliente)', 'es_cliente = coalesce(p_es_cliente, es_cliente),' || chr(10) || '      direccion = case when p_direccion is null then direccion else v_dir end');
-
-select pg_temp.parchar('public.registrar_vehiculo(text, text, uuid, text, uuid, date)',
-  'p_desde date DEFAULT NULL::date)', 'p_desde date DEFAULT NULL::date, p_anio integer DEFAULT NULL::integer, p_nota text DEFAULT NULL::text)',
-  '  if v_placa is null then', '  if p_anio is not null and p_anio not between 1950 and extract(year from app.hoy())::int + 1 then' || chr(10)
-    || '    raise exception ''el año del vehículo no es válido'' using errcode = ''P0001'';' || chr(10) || '  end if;' || chr(10) || '  if v_placa is null then',
-  'insert into app.vehiculo (org_id, codigo, linea_id, modalidad)', 'insert into app.vehiculo (org_id, codigo, linea_id, modalidad, anio, nota)',
-  'p_linea_id, p_modalidad)' || chr(10) || '  returning', 'p_linea_id, p_modalidad, p_anio, app.obl_texto(to_jsonb(p_nota), ''la nota'', 500, false))' || chr(10) || '  returning');
-
-select pg_temp.parchar('public.guardar_vehiculo(uuid, text, uuid, text)',
-  'p_modalidad text)', 'p_modalidad text, p_anio integer DEFAULT NULL::integer, p_nota text DEFAULT NULL::text)',
-  '  if p_linea_id is not null then', '  if p_anio <> 0 and p_anio not between 1950 and extract(year from app.hoy())::int + 1 then' || chr(10)
-    || '    raise exception ''el año del vehículo no es válido'' using errcode = ''P0001'';' || chr(10) || '  end if;' || chr(10) || '  if p_linea_id is not null then',
-  'modalidad = coalesce(p_modalidad, modalidad)', 'modalidad = coalesce(p_modalidad, modalidad), anio = nullif(coalesce(p_anio, anio), 0),' || chr(10)
-    || '    nota = case when p_nota is null then nota else app.obl_texto(to_jsonb(p_nota), ''la nota'', 500, false) end');
-drop function pg_temp.parchar(regprocedure, text[]);
-
-revoke all on function public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, text) from public, anon;
-revoke all on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text) from public, anon;
-revoke all on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text) from public, anon;
-grant execute on function public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, text) to authenticated;
-grant execute on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text) to authenticated;
-grant execute on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text) to authenticated;

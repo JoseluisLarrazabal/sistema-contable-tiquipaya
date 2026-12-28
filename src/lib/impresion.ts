@@ -218,7 +218,20 @@ export function ticketDeCobro(c: ReciboCobro): Ticket {
     titulo: "Recibo de cobro", numero: c.numero, fecha: r.fecha, hora: r.hora, lineas: c.lineas, total: c.total, enDolares: false,
     sello: c.anulado === "total" ? "ANULADO" : c.copia ? "COPIA" : null,
     datos: sinVacios([["Señor(es)", r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea],
-      ["Semana", r.semana_cobro ? `${r.semana_cobro} · Gestión ${r.gestion_cobro}` : null]]),
+      ["Semana", r.semana_cobro ? `${r.semana_cobro} · Gestión ${r.gestion_cobro}` : null], ["Responsable", r.responsable]]),
+  };
+}
+
+// Hoja de ruta sobre formulario preimpreso del sindicato; ahora también sale en rollo de 80 mm.
+export function ticketDeHoja(r: ReciboImpreso): Ticket {
+  const f = partesFecha(r.fecha);
+  return {
+    titulo: "Hoja de ruta", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.importe), enDolares: r.moneda === "USD",
+    sello: r.anulado ? "ANULADO" : r.copia ? "COPIA" : null,
+    lineas: [{ codigo: r.concepto_codigo, nombre: r.concepto_nombre, detalle: r.semana ? `SEMANA ${r.semana}${r.gestion ? ` · GESTIÓN ${r.gestion}` : ""}` : "", recibos: null, anulada: false,
+      cantidad: r.cantidad, precio: aCentavos(r.precio), importe: aCentavos(r.importe) }],
+    datos: sinVacios([["Señor(es)", r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea], ["Fecha", `${f.dia}/${f.mes}/${f.anio}`],
+      ["Tipo de cambio", tasaRecibo(r)], ["Responsable", r.responsable]]),
   };
 }
 
@@ -241,6 +254,6 @@ export function ticketDe(r: ReciboImpreso): Ticket {
       cantidad: l.cantidad, precio: aCentavos(l.precio), importe: aCentavos(l.importe) })),
     datos: sinVacios([["Señor(es)", r.pagador ?? r.titular], ["Placa", r.placa && placaTexto(r.placa)], ["Línea", r.linea], ["Periodo", periodoDe(r)],
       ["Caja", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Fondo", r.fondo_codigo && `${r.fondo_codigo} · ${r.fondo_nombre}`],
-      ["Glosa", !r.lineas && r.glosa !== r.concepto_nombre ? r.glosa : null], ["Respaldo", r.respaldo]]),
+      ["Glosa", !r.lineas && r.glosa !== r.concepto_nombre ? r.glosa : null], ["Respaldo", r.respaldo], ["Responsable", r.responsable]]),
   };
 }

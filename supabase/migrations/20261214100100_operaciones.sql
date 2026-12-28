@@ -984,9 +984,16 @@ begin
     end if;
   end loop;
 
-  select format('%s-%s %s', p_o.serie, p_o.numero, left(string_agg(k.nombre, ', ' order by l.n), 150)) into v_glosa
-  from app.operacion_linea l join app.concepto k on k.org_id = l.org_id and k.id = l.concepto_id
-  where l.org_id = v_org and l.operacion_id = p_o.id;
+     select format('%s-%s %s%s%s%s%s',
+     p_o.serie, p_o.numero,
+     left(string_agg(k.nombre, ', ' order by l.n), 150),
+     coalesce((select ' (semana ' || string_agg(distinct l.semana::text, ', ') from app.operacion_linea l where l.org_id = v_org and l.operacion_id = p_o.id and l.semana is not null), ''),
+     coalesce((select ', gestión ' || string_agg(distinct l.gestion::text, ', ') from app.operacion_linea l where l.org_id = v_org and l.operacion_id = p_o.id and l.gestion is not null), ''),
+     coalesce((select ', placa ' || v.placa from app.vehiculo v where v.org_id = v_org and v.id = p_o.vehiculo_id), ''),
+     ', según recibo ' || p_o.serie || '-' || p_o.numero
+   ) into v_glosa
+   from app.operacion_linea l join app.concepto k on k.org_id = l.org_id and k.id = l.concepto_id
+   where l.org_id = v_org and l.operacion_id = p_o.id;
   return app.insertar_asiento(p_o.fecha, case when p_o.caja_destino_id is not null then 'traspaso'
                                               when p_o.sentido = 'entrada' then 'ingreso' else 'egreso' end::app.tipo_asiento,
                               v_glosa, null, to_jsonb(v_res), p_o.id);

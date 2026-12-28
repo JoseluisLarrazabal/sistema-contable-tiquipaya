@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { Icono } from "@/components/icono";
-import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearBs } from "@/lib/dinero";
 import { actualizarDeudasHojas, reconocerDeudasHojas, type ResultadoHojas } from "../acciones";

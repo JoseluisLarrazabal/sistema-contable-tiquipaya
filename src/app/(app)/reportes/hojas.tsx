@@ -2,6 +2,7 @@ import Link from "next/link";
 import { NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
+import { type Nivelaciones } from "./datos";
 
 type Cab = { org: string; usuario: string; emitido: string; desde: string; hasta: string; caja?: string };
 
@@ -41,14 +42,14 @@ export function HojaIngresosDocumento({ d, c }: { d: Ingresos; c: Cab }) {
       <Cabecera clave="ingresos-documento" c={c} />
       {d.grupos.length === 0 ? <Vacio c={c} que="ingresos" /> : (
         <table className="rep-tbl">
-          <caption className="sr">Ingresos por documento, agrupados por tipo y concepto</caption>
+          <caption className="sr">Ingresos por concepto, agrupados por tipo y concepto</caption>
           <thead>
             <tr><th scope="col">Fecha</th><th scope="col">Documento</th><th scope="col">Cliente</th><th scope="col">Código</th><th scope="col" className="num">Cant.</th><th scope="col" className="num">Total Bs</th><th scope="col" className="num">Total $us</th></tr>
           </thead>
           {d.grupos.map((g) => (
             <tbody key={g.grupo}>
               <tr className="rep-grupo"><th scope="colgroup" colSpan={7}>{g.nombre}</th></tr>
-              {g.conceptos.map((k) => (
+              {(g.conceptos ?? []).map((k) => (
                 <ConceptoFilas key={k.codigo} k={k} />
               ))}
               <tr className="rep-sub"><th scope="row" colSpan={4}>Subtotal {g.nombre}</th><Numeros x={g} fuerte /></tr>
@@ -80,6 +81,36 @@ function ConceptoFilas({ k }: { k: Ingresos["grupos"][number]["conceptos"][numbe
         </tr>
       ))}
     </>
+  );
+}
+
+// REP-06: egresos por concepto (mismo formato que REP-01).
+export function HojaEgresosConcepto({ d, c }: { d: Ingresos; c: Cab }) {
+  return (
+    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={REPORTES["egresos-concepto"].titulo}>
+      <Cabecera clave="egresos-concepto" c={c} />
+      {d.grupos.length === 0 ? <Vacio c={c} que="egresos" /> : (
+        <table className="rep-tbl">
+          <caption className="sr">Egresos por concepto, agrupados por concepto</caption>
+          <thead>
+            <tr><th scope="col">Fecha</th><th scope="col">Documento</th><th scope="col">Beneficiario</th><th scope="col">Código</th><th scope="col" className="num">Cant.</th><th scope="col" className="num">Total Bs</th><th scope="col" className="num">Total $us</th></tr>
+          </thead>
+          {d.grupos.map((g) => (
+            <tbody key={g.grupo}>
+              <tr className="rep-grupo"><th scope="colgroup" colSpan={7}>{g.nombre}</th></tr>
+              {(g.conceptos ?? []).map((k) => (
+                <ConceptoFilas key={k.codigo} k={k} />
+              ))}
+              <tr className="rep-sub"><th scope="row" colSpan={4}>Subtotal {g.nombre}</th><Numeros x={g} fuerte /></tr>
+            </tbody>
+          ))}
+          <tfoot>
+            <tr className="rep-total"><th scope="row" colSpan={4}>Total general</th><Numeros x={d.total} fuerte /></tr>
+          </tfoot>
+        </table>
+      )}
+      <Pie c={c} />
+    </article>
   );
 }
 
@@ -221,6 +252,42 @@ export function HojaCaja({ clave, d, c }: { clave: "caja-ahorro" | "caja-ingreso
           {fila(clave === "caja-ahorro" ? "Saldo final" : "Saldo en efectivo y total en dólares", (k) => k.saldo_final, true)}
         </tbody>
       </table>
+      <Pie c={c} />
+    </article>
+  );
+}
+
+// REP-05: nivelaciones por periodos.
+export function HojaNivelaciones({ d, c }: { d: import("./datos").Nivelaciones; c: Cab }) {
+  return (
+    <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={REPORTES["nivelaciones"].titulo}>
+      <Cabecera clave="nivelaciones" c={c} />
+      {d.filas.length === 0 ? <Vacio c={c} que="nivelaciones" /> : (
+        <table className="rep-tbl">
+          <caption className="sr">Nivelaciones por periodos</caption>
+          <thead>
+            <tr><th scope="col">Fecha</th><th scope="col">Documento</th><th scope="col">Vehículo</th><th scope="col">Placa</th><th scope="col">Titular</th><th scope="col">Semanas</th><th scope="col" className="num">Cant.</th><th scope="col" className="num">Total Bs</th><th scope="col" className="num">Total $us</th></tr>
+          </thead>
+          <tbody>
+            {d.filas.map((x, i) => (
+              <tr key={`${x.recibo}-${i}`} className={x.anulado ? "void" : undefined}>
+                <td className="mono">{formatearFecha(x.fecha)}</td>
+                <td className="mono"><Link prefetch={false} href={rutaRecibo(reciboConAnio(x.recibo, x.fecha))}>{x.recibo}</Link>{x.anulado && <span className="tag-void">Anulado</span>}</td>
+                <td>{x.vehiculo}</td>
+                <td>{x.placa}</td>
+                <td className="cut">{x.titular}</td>
+                <td>{x.semanas}</td>
+                <td className="num">{cant(x.cantidad)}</td>
+                <td className="num">{x.bs === 0 ? "" : dinero(x.bs)}</td>
+                <td className="num">{x.usd === 0 ? "" : dinero(x.usd)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="rep-total"><th scope="row" colSpan={6}>Total</th><td className="num"><b>{cant(d.total.cantidad)}</b></td><td className="num"><b>{dinero(d.total.bs)}</b></td><td className="num"><b>{dinero(d.total.usd)}</b></td></tr>
+          </tfoot>
+        </table>
+      )}
       <Pie c={c} />
     </article>
   );

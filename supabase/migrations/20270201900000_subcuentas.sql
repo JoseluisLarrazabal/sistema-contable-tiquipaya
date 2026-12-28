@@ -41,7 +41,8 @@ create function app.subcuenta(p_cuenta text, p_persona int, p_vehiculo int defau
   select p_cuenta || '-' || lpad(p_persona::text, greatest(4, length(p_persona::text)), '0') || coalesce('-' || lpad(p_vehiculo::text, greatest(4, length(p_vehiculo::text)), '0'), '') $$;
 revoke all on function app.subcuenta(text, int, int) from public, anon, authenticated;
 
-create or replace view public.v_personas with (security_invoker = true) as
+drop view if exists public.v_personas;
+create view public.v_personas with (security_invoker = true) as
 select p.id, p.codigo, p.nombre, p.documento, p.tipo, p.telefono, p.es_proveedor, p.es_trabajador, p.es_cliente,
        exists (select 1 from app.afiliacion a where a.org_id = p.org_id and a.persona_id = p.id and a.vigente_hasta is null) as es_socio, p.subcuenta
 from app.persona p;
