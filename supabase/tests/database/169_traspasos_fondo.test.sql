@@ -114,6 +114,12 @@ select is(pg_temp.libro(), (select libro from antes), 'sin asientos ni operacion
 
 select public.guardar_centro_costo('BC', 'Bolsa Común Sindical', '2026-01-01');
 select is(pg_temp.tras('t1'), 'ok 1', 'repetir el envío vale aunque cambie el nombre del fondo');
+select ok(exists (select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted and objsubid = 1
+  and (classid::bigint << 32 | objid::bigint) = hashtextextended('traspaso_fondo:' || pg_temp.org(), 0)), 'el número se toma con el candado del sindicato');
+select pg_temp.como('ADM');
+select is(pg_temp.tras('t1'), 'P0001: el envío anterior sí quedó registrado, con el traspaso N.º 1: recarga la página y revísalo antes de registrar otro',
+  'la misma clave enviada por otra persona se rechaza');
+select pg_temp.como('CON');
 select is((select hacia_nombre from public.v_traspasos_fondo where numero = 1), 'Bolsa Común', 'y la constancia conserva el nombre de ese día');
 
 -- ============================================================ rechazos
@@ -139,6 +145,9 @@ select is((select string_agg((f ->> 'codigo') || ' ' || (f ->> 'activo'), ', ' o
   'ADM true, BC true, VAC true, VIE false', 'el cerrado con saldo sale marcado; el cerrado en cero, no');
 
 -- ============================================================ anular
+select public.cambiar_estado_periodo((select id from app.periodo where org_id = pg_temp.org() and '2027-06-16' between fecha_inicio and fecha_fin), 'en_revision');
+select is(pg_temp.anula(3), 'P0001: el periodo de la fecha 2027-06-16 está en_revision', 'con el mes de hoy en revisión no se anula');
+select public.cambiar_estado_periodo((select id from app.periodo where org_id = pg_temp.org() and '2027-06-16' between fecha_inicio and fecha_fin), 'abierto');
 select is(left(pg_temp.anula(3, 'no'), 5), 'P0001', 'el motivo se explica');
 select is(pg_temp.anula(3), 'ok', 'se anula');
 select is(pg_temp.anula(3), 'P0001: el traspaso N.º 3 ya está anulado', 'una sola vez');
@@ -147,18 +156,27 @@ select is((select string_agg(numero || ' ' || anulado || ' ' || coalesce(anulado
   '1 false -, 2 false -, 3 true Se escribió mal', 'y la lista lo dice');
 select is(pg_temp.libro(), (select libro from antes), 'anular tampoco toca el libro');
 select is(pg_temp.tras('t3', '{"importe":300,"desde":"VAC","hacia":"ADM"}'), 'ok 3', 'repetir el envío de un anulado no lo vuelve a registrar');
+-- Otra persona anula y quien lo envió reintenta: la respuesta lo dice.
+select pg_temp.como('ADM');
+select is(pg_temp.anula(2, 'Lo anula otra persona'), 'ok', 'Administración anula el de Contabilidad');
+select pg_temp.como('CON');
+create function pg_temp.reenvia_t2() returns text language sql as $$
+  select public.registrar_traspaso_fondo('t2', '{"desde":"BC","hacia":"VAC","importe":50.5,"fecha":"2026-11-10","motivo":"Refacción de la sede"}') ->> 'anulado' $$;
+select is(pg_temp.reenvia_t2(), 'true', 'el reintento avisa que está anulado');
+select is(public.registrar_traspaso_fondo('t1', '{"desde":"ADM","hacia":"BC","importe":100,"fecha":"2027-06-16","motivo":"Refacción de la sede"}') ->> 'anulado', 'false', 'y uno vigente, que no');
 select is(pg_temp.tras('t4'), 'ok 4', 'el número del anulado no se reutiliza');
 select is(left(pg_temp.err($$update app.traspaso_fondo set importe = 1 where numero = 1$$), 5), 'P0001', 'no se edita');
 select is(left(pg_temp.err($$update app.traspaso_fondo set anulado_en = null, anulado_por = null, anulado_motivo = null where numero = 3$$), 5), 'P0001', 'ni se des-anula');
 select is(left(pg_temp.err($$update app.traspaso_fondo set importe = 1, anulado_en = now(), anulado_por = auth.uid(), anulado_motivo = 'x' where numero = 1$$), 5), 'P0001', 'ni se cambia al anular');
 select is(left(pg_temp.err($$delete from app.traspaso_fondo where numero = 1$$), 5), 'P0001', 'ni se borra');
+select is(left(pg_temp.err($$update app.traspaso_fondo set anulado_motivo = 'Otro motivo' where numero = 3$$), 5), 'P0001', 'ni se cambia el motivo de un anulado');
 
 select is((select f ->> 'registro' from jsonb_array_elements(public.bitacora('Contabilidad', null, null, null, null, 50) -> 'filas') f
   where f ->> 'objeto' = 'Traspaso entre fondos' and f ->> 'accion' = 'Creó' order by (f ->> 'id')::bigint limit 1),
   'ADM · Administración · BC · Bolsa Común Sindical', 'la bitácora nombra los fondos');
 select is((select c ->> 'despues' from app.audit_log a, jsonb_array_elements(app.bitacora_fila(pg_temp.org(), 'America/La_Paz',
     '{"traspaso_fondo":{}}'::jsonb, a) -> 'cambios') c
-  where a.tabla = 'traspaso_fondo' and a.accion = 'UPDATE' and c ->> 'campo' ilike 'anulado por' limit 1), 'con@test.local', 'y quién anuló');
+  where a.tabla = 'traspaso_fondo' and a.accion = 'UPDATE' and a.despues ->> 'numero' = '3' and c ->> 'campo' ilike 'anulado por'), 'con@test.local', 'y quién anuló');
 
 -- ============================================================ quién
 select pg_temp.como('AUX');
@@ -180,7 +198,7 @@ grant execute on function pg_temp.como(text), pg_temp.err(text), pg_temp.saldos(
 set local role authenticated;
 select pg_temp.como('VEN');
 select is((select count(*)::int from public.v_traspasos_fondo), 6, 'el delegado ve los traspasos');
-select is(pg_temp.saldos(), 'ADM 955.00, BC 149.50, VAC 50.50, VIE 80.00', 'y los saldos');
+select is(pg_temp.saldos(), 'ADM 955.00, BC 200.00, VAC 0.00, VIE 80.00', 'y los saldos');
 select pg_temp.como('FIS');
 select is((select count(*)::int from public.v_traspasos_fondo), 6, 'fiscalización también');
 select pg_temp.como('SEC');
@@ -192,6 +210,14 @@ select is(public.fondos_saldo(), '{"fondos":[],"sin_fondo":0}'::jsonb, 'ni saldo
 select matches(pg_temp.err($$select public.anular_traspaso_fondo('00000000-0000-0000-0000-000000000001', 'Se escribió mal')$$), '^P0', 'sin periodo ni traspaso propio no anula');
 select is(left(pg_temp.err($$delete from app.traspaso_fondo$$), 5), '42501', 'nadie toca la tabla');
 reset role;
+
+-- ============================================================ otro sindicato, ya con gestión y fondos propios
+select pg_temp.como('OTRA');
+select public.abrir_gestion(2027);
+select public.guardar_centro_costo(c, n, '2026-01-01') from (values ('ADM', 'Administración B'), ('BC', 'Bolsa B')) x (c, n);
+select is(pg_temp.err(format($$select public.anular_traspaso_fondo(%L, 'Se escribió mal')$$,
+  (select id from app.traspaso_fondo where org_id = pg_temp.org() and numero = 1))), 'P0002: traspaso no encontrado', 'no anula el traspaso de otro ni con su id');
+select is(pg_temp.tras('t1'), 'ok 1', 'su numeración y sus claves son propias');
 
 select * from finish();
 rollback;

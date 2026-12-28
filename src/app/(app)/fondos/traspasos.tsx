@@ -28,6 +28,8 @@ export function Saldos({ fondos, sinFondo, actua, hoy }: { fondos: Saldo[]; sinF
   const clave = useRef<string | null>(null);
   const enviar = (f: FormData) => { f.set("clave", clave.current ??= crypto.randomUUID()); return registrarTraspasoFondo(f); };
   const limpiar = () => { clave.current = null; setDesde(""); setHacia(""); setImporte(""); };
+  // En el teléfono el formulario queda bajo las tarjetas: el foco lo trae a la vista.
+  const elegir = (codigo: string) => { setDesde(codigo); document.getElementById("tf-hacia")?.focus(); };
   const sale = fondos.find((f) => f.codigo === desde);
   const va = fondos.find((f) => f.codigo === hacia);
   const centavos = parsearMonto(importe);
@@ -55,7 +57,7 @@ export function Saldos({ fondos, sinFondo, actua, hoy }: { fondos: Saldo[]; sinF
           );
           return (
             <li key={f.codigo}>
-              {actua ? <button type="button" className="caja-card" aria-pressed={desde === f.codigo} onClick={() => setDesde(f.codigo)}>{cuerpo}</button> : <div className="caja-card">{cuerpo}</div>}
+              {actua ? <button type="button" className="caja-card" aria-pressed={desde === f.codigo} onClick={() => elegir(f.codigo)}>{cuerpo}</button> : <div className="caja-card">{cuerpo}</div>}
             </li>
           );
         })}

@@ -24,7 +24,9 @@ export const registrarTraspasoFondo = accion(async (f, rpc) => {
   if (!dia) throw new Invalida("Elige la fecha.", "fecha");
   const d = await rpc("registrar_traspaso_fondo", {
     p_clave: crudo(f, "clave"), p_datos: { desde, hacia, importe: importe / 100, fecha: dia, motivo: texto(f, "motivo", "Motivo", 200, true) },
-  }) as { numero: number };
+  }) as { numero: number; anulado: boolean };
+  // Un reintento puede llegar después de que otra persona lo anulara: no se ofrece la constancia.
+  if (d.anulado) return { ok: `El traspaso N.º ${d.numero} ya estaba registrado y después lo anularon: no cuenta en los saldos.`, detalle: ["No se registró otro. Si hace falta, regístralo de nuevo."] };
   return { ok: `Traspaso N.º ${d.numero} registrado. Imprime la constancia para las firmas.` };
 });
 

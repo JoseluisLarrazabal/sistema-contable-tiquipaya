@@ -99,7 +99,8 @@ join app.centro_costo h on h.org_id = t.org_id and h.id = t.hacia_id;
 revoke all on public.v_traspasos_fondo from public, anon, authenticated;
 grant select on public.v_traspasos_fondo to authenticated;
 
--- {desde, hacia, importe, fecha, motivo}. Repetir la misma clave devuelve lo ya registrado, aunque después cambie el nombre de un fondo o se cierre el mes.
+-- {desde, hacia, importe, fecha, motivo}. Repetir la misma clave devuelve lo ya registrado, aunque después cambie el nombre de un fondo o se cierre el mes;
+-- «anulado» avisa a la pantalla que ya no cuenta.
 create function public.registrar_traspaso_fondo(p_clave text, p_datos jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -130,7 +131,7 @@ begin
   v_motivo := app.obl_texto(p_datos -> 'motivo', 'motivo', 200, true);
   -- Uno a la vez por sindicato: la clave repetida se ve y el número no se repite ni salta.
   perform pg_advisory_xact_lock(hashtextextended('traspaso_fondo:' || v_org::text, 0));
-  select t.id, t.numero, t.creado_por, t.fecha, t.importe, t.motivo, d.codigo as desde, h.codigo as hacia into v_prev
+  select t.id, t.numero, t.creado_por, t.fecha, t.importe, t.motivo, t.anulado_en, d.codigo as desde, h.codigo as hacia into v_prev
   from app.traspaso_fondo t
   join app.centro_costo d on d.org_id = t.org_id and d.id = t.desde_id
   join app.centro_costo h on h.org_id = t.org_id and h.id = t.hacia_id
@@ -141,7 +142,7 @@ begin
       raise exception 'el envío anterior sí quedó registrado, con el traspaso N.º %: recarga la página y revísalo antes de registrar otro', v_prev.numero
         using errcode = 'P0001', hint = 'recargar';
     end if;
-    return jsonb_build_object('id', v_prev.id, 'numero', v_prev.numero);
+    return jsonb_build_object('id', v_prev.id, 'numero', v_prev.numero, 'anulado', v_prev.anulado_en is not null);
   end if;
   select * into v_d from app.centro_costo f where f.org_id = v_org and f.codigo = p_datos ->> 'desde' for share;
   select * into v_h from app.centro_costo f where f.org_id = v_org and f.codigo = p_datos ->> 'hacia' for share;
@@ -161,7 +162,7 @@ begin
   insert into app.traspaso_fondo (org_id, numero, clave, fecha, desde_id, hacia_id, desde_nombre, hacia_nombre, importe, motivo)
   values (v_org, v_numero, p_clave, v_fecha, v_d.id, v_h.id, v_d.nombre, v_h.nombre, v_importe, v_motivo)
   returning id into v_id;
-  return jsonb_build_object('id', v_id, 'numero', v_numero);
+  return jsonb_build_object('id', v_id, 'numero', v_numero, 'anulado', false);
 end $$;
 revoke all on function public.registrar_traspaso_fondo(text, jsonb) from public, anon;
 grant execute on function public.registrar_traspaso_fondo(text, jsonb) to authenticated;
