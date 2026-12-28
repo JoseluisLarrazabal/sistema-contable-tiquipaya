@@ -51,6 +51,7 @@ export function CampoFecha({
   const { invalido, idError } = useCampo(clave);
   const [texto, setTexto] = useState(() => isoToDdMmYyyy(String(value ?? defaultValue ?? "")));
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (value !== undefined) setTexto(isoToDdMmYyyy(String(value ?? "")));
   }, [value]);
   const desc = [ayuda ? `${id}-a` : null, invalido ? idError : null].filter(Boolean).join(" ") || undefined;

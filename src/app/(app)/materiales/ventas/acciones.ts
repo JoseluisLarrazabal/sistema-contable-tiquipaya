@@ -17,5 +17,5 @@ export async function leerVentasPeriodo(desde: string, hasta: string): Promise<{
     console.error(`materiales_ventas_por_periodo: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }
-  return { ok: true, lista: ((data ?? []) as any[]).map((r) => ({ articulo: r.articulo, nombre: r.nombre, fecha: r.fecha, beneficiario: r.beneficiario, cantidad: Number(r.cantidad), valor: Number(r.valor) })) };
+  return { ok: true, lista: ((data ?? []) as { articulo: string; nombre: string; fecha: string; beneficiario: string | null; cantidad: number | string; valor: number | string }[]).map((r) => ({ articulo: r.articulo, nombre: r.nombre, fecha: r.fecha, beneficiario: r.beneficiario, cantidad: Number(r.cantidad), valor: Number(r.valor) })) };
 }

@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     console.error(`reporte ${clave}: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
     return respuestaTexto("No se pudo generar el reporte. Intenta de nuevo.", 500);
   }
-  const hoja = lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" || lectura.clave === "egresos-concepto" ? hojaIngresos(lectura.clave as any, lectura.datos, caja?.nombre)
+  const hoja = lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" || lectura.clave === "egresos-concepto" ? hojaIngresos(lectura.clave as "ingresos-documento" | "resumen-ingresos" | "egresos-concepto", lectura.datos, caja?.nombre)
     : lectura.clave === "nivelaciones" ? hojaNivelaciones(lectura.datos)
     : hojaCaja(lectura.clave, lectura.datos);
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();

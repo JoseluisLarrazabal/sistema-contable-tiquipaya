@@ -111,14 +111,15 @@ export async function leerIngresosPeriodo(desde: string, hasta: string): Promise
     return { ok: false, motivo: "servicio" };
   }
   // Reusar la forma de Lectura: solo lista; conceptos/fondos/tasa no aplican.
-  return { ok: true, lista: ((data ?? []) as any[]).map((r) => ({ ...r, total: Number(r.total), cantidad: r.cantidad !== null && r.cantidad !== undefined ? Number(r.cantidad) : undefined })), conceptos: [], fondos: [], tasa: { fecha: "", valor: null, ultima: null } } as any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { ok: true, lista: ((data ?? []) as any[]).map((r) => ({ ...r, total: Number(r.total), cantidad: r.cantidad !== null && r.cantidad !== undefined ? Number(r.cantidad) : undefined })), conceptos: [], fondos: [], tasa: { fecha: "", valor: null, ultima: null } } as unknown as RespuestaLectura;
 }
 
 export async function crearConceptoRapido(nombre: string, naturaleza: string, serie: string): Promise<{ ok: true; codigo: string; nombre: string } | { ok: false; error: string }> {
   const n = nombre.trim();
   if (!n || n.length > 80) return { ok: false, error: "Nombre inválido." };
   const supabase = await crearCliente();
-  let base = n.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 14) || "CONCEPTO";
+  const base = n.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 14) || "CONCEPTO";
   let codigo = base;
   let i = 2;
   while (i < 100) {

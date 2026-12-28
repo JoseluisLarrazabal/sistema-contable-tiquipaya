@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
 import writeExcelFile from "write-excel-file/node";
+import type { Row } from "write-excel-file/node";
 import { entregarExcel, respuestaTexto } from "@/lib/descarga";
 import { esFechaReal } from "@/lib/cobro-entrada";
 import { obtenerContexto } from "@/lib/sesion";
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
     console.error(`egresos excel: ${error.code ?? ""} ${error.message}`);
     return respuestaTexto("No se pudo generar el archivo. Intenta de nuevo.", 500);
   }
-  let filas = ((data ?? []) as any[]).map((r) => ({ ...r, total: Number(r.total), cantidad: r.cantidad != null ? Number(r.cantidad) : 1 }));
+  let filas = ((data ?? []) as { total: number | string; cantidad?: number | string | null; concepto: string; created_at: string; serie: string; numero: number; beneficiario?: string | null }[]).map((r) => ({ ...r, total: Number(r.total), cantidad: r.cantidad != null ? Number(r.cantidad) : 1 }));
   if (concepto) filas = filas.filter((r) => r.concepto === concepto);
 
   const grupos = Object.values(filas.reduce<Record<string, { concepto: string; items: typeof filas; total: number; cantidad: number }>>((acc, r) => {
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
 
   const totalCentavos = filas.reduce((s, r) => s + Math.round(r.total * 100), 0);
 
-  const rows: any[] = [];
+  const rows: Row[] = [];
   rows.push([texto("SINDICATO TIQUIPAYA", true)]);
   rows.push([texto("Egresos por período", true)]);
   rows.push([texto(`Desde ${desde} hasta ${hasta}${concepto ? ` · Concepto: ${concepto}` : ""}`)]);

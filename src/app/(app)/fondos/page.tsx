@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { hoyIso } from "@/lib/fechas";
 import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";

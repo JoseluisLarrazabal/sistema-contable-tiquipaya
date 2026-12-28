@@ -86,7 +86,7 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte)
 }
 
 
-export function hojaNivelaciones(d: any): HojaExcel {
+export function hojaNivelaciones(d: { desde: string; hasta: string; filas?: { fecha: string; recibo: string; vehiculo: string | null; placa: string | null; titular: string | null; semanas: string; cantidad: number; bs: number; usd: number }[]; total: { cantidad: number; bs: number; usd: number } }): HojaExcel {
   const filas: Row[] = cabecera("nivelaciones" as ClaveReporte, d.desde, d.hasta, 0);
   filas.push(["Fecha", "Documento", "Vehículo", "Placa", "Titular", "Semanas", "Cant.", "Total Bs", "Total $us"].map((h) => texto(h, true)));
   for (const x of d.filas ?? []) {

@@ -82,6 +82,7 @@ export async function leerEgresosPeriodo(desde: string, hasta: string): Promise<
     console.error(`egresos_por_periodo: ${c} ${error.message}`);
     return { ok: false, motivo: "servicio" };
   }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { ok: true, lista: ((data ?? []) as any[]).map((r) => ({ ...r, total: Number(r.total), cantidad: r.cantidad !== null && r.cantidad !== undefined ? Number(r.cantidad) : undefined })) };
 }
 
@@ -89,7 +90,7 @@ export async function crearConceptoRapido(nombre: string, naturaleza: string, se
   const n = nombre.trim();
   if (!n || n.length > 80) return { ok: false, error: "Nombre inválido." };
   const supabase = await crearCliente();
-  let base = n.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 14) || "CONCEPTO";
+  const base = n.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 14) || "CONCEPTO";
   let codigo = base;
   let i = 2;
   while (i < 100) {

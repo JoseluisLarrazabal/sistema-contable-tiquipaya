@@ -7,10 +7,11 @@ import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { salir } from "@/lib/acciones-sesion";
 import type { ItemMenu } from "@/lib/menu";
+import type { Tasa } from "@/app/(app)/ahorros/datos";
 
 const ENFOCABLES = "a[href], button:not([disabled])";
 
-export function Armazon({ items, nombre, rol, children, tasa }: { items: ItemMenu[]; nombre: string; rol: string; children: React.ReactNode; tasa?: any }) {
+export function Armazon({ items, nombre, rol, children, tasa }: { items: ItemMenu[]; nombre: string; rol: string; children: React.ReactNode; tasa?: Tasa | null }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
   const [campana, setCampana] = useState(false);
