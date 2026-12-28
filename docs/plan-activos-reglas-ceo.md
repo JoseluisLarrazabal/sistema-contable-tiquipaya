@@ -57,7 +57,7 @@ La 1 conviene antes de cargar el primer activo. Las demás no bloquean el 28: la
 
 ## Lo define la contadora
 
-Vida útil, valor residual y fondo de cada categoría, y si se registra cada mes o una vez al año. Hace falta recién con el primer activo comprado.
+Valor residual y fondo de cada categoría (las vidas útiles iniciales son las del [D.S. 24051](fuentes/vidas-utiles-activos-2026-12-28.md)), y si se registra cada mes o una vez al año. Hace falta recién con el primer activo comprado.
 
 ## Cómo se comprueba
 

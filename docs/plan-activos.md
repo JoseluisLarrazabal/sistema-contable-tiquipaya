@@ -52,7 +52,7 @@
 
 ## Decisiones del equipo técnico (24-dic)
 
-- Vida útil, método y fondo los confirma la contadora: el sistema no trae valores puestos. En el plan modelo `4310102` y `6410106` (ganancia y pérdida) y las cuentas de activos quedan encendidas desde la migración `20270207300000`; falta elegir las dos de venta y baja en Configuración.
+- El método y el fondo los confirma la contadora. Las vidas útiles iniciales son las del D.S. 24051 (CTO, 28-dic) y ella puede cambiarlas. En el plan modelo `4310102` y `6410106` (ganancia y pérdida) y las cuentas de activos quedan encendidas desde la migración `20270207300000`; la `20270210350000` las eligió para la venta y la baja, y `6410105` y `1240201` para el deterioro, solo donde nadie había elegido.
 - El dinero de la venta entra por un recibo normal para que la caja y el arqueo no cambien.
 
 ## Falta o no está verificado
@@ -62,10 +62,10 @@
 
 - Baja a mitad de un mes que ya se depreció entero: se acepta, y el reporte a un día intermedio de ese mes muestra una diferencia. A fin de mes cuadra.
 - No registrar a mano la depreciación de un activo que está en el registro: el sistema no la ve y la volvería a proponer.
-- Que la contadora confirme la vida útil, el fondo y el valor residual de cada categoría o activo.
+- Vidas útiles iniciales del D.S. 24051 cargadas en 8 de las 11 categorías que se deprecian (migración `20270210350000`, [fuente](fuentes/vidas-utiles-activos-2026-12-28.md)). Obras complementarias y otros activos quedan sin vida: va en la ficha de cada activo. Faltan el fondo de cada categoría y los valores residuales, que define la contadora.
 - «Dep. del año» del reporte suma lo registrado aquí, con una línea aparte para los dados de baja: el total es el gasto del Mayor por depreciación. No incluye lo depreciado antes del sistema ni lo anotado a mano.
 - La comparación con los libros muestra «Sin cuenta elegida» cuando hay costo o depreciación en categorías sin cuenta.
 - Las categorías del plan modelo se crean al aplicar la migración, en las organizaciones con un plan activado (el que rige hoy o, si todavía no rige ninguno, el próximo). Un plan cargado después trae las cuentas, pero no las categorías.
-- Amortización de intangibles: es el mismo cálculo; basta una categoría con sus cuentas.
+- Amortización de intangibles: es el mismo cálculo. Desde la migración `20270210350000` (CTO, 28-dic) están encendidas sus cuentas (`12501…`, `12502…`, `6210107`) y creadas dos categorías, software (`1250101`) y otros intangibles (`1250102`); falta su vida útil, que la tabla no trae, y su fondo.
 - Las cuentas de la categoría conservan su código al cambiar de plan de cuentas ([`plan-cambio-plan.md`](plan-cambio-plan.md)).
 - Impresora real, Excel de Windows y lector de pantalla.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { atajos, cant, diasInclusive, dinero, mostrarUsd, sumarDias, validarPeriodo, type CajaReporte } from "./reportes.ts";
+import { atajos, cant, diasInclusive, dinero, mostrarUsd, sumarDias, textoSemanas, validarPeriodo, type CajaReporte } from "./reportes.ts";
 
 const HOY = "2026-12-20";
 const ok = (d?: string, h?: string, max = 31) => validarPeriodo(d, h, HOY, max);
@@ -54,4 +54,10 @@ test("columna de dólares", () => {
   assert.equal(mostrarUsd(base), false);
   assert.equal(mostrarUsd({ ...base, cajas: [base.cajas[0], { ...base.cajas[1], saldo_final: 1, entregas_recibidas: 0, entregas_hechas: 0 }] }), true);
   assert.equal(mostrarUsd({ ...base, tipo: "ingresos" }), true);
+});
+
+test("REP-05: las semanas seguidas se juntan, por gestión", () => {
+  const s = (gestion: number, ...n: number[]) => n.map((semana) => ({ gestion, semana }));
+  assert.equal(textoSemanas([...s(2026, 1, 2, 3, 25), ...s(2027, 1)]), "1-3, 25 de 2026; 1 de 2027");
+  assert.equal(textoSemanas(null), "");
 });

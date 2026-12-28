@@ -1,9 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, selloDe, tasaRecibo, ticketDe, ticketDeCobro, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
+import { armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, selloDe, tasaRecibo, ticketDe, ticketDeCobro, vaEnRollo, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { montoEnLetras } from "@/lib/letras";
 
@@ -30,7 +30,7 @@ export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
 // Los recibos de un cobro salen juntos en un RECIBO-COBRO; con `hoja`, solo las hojas de ruta (formulario preimpreso, otro papel).
 export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpreso[]; ajuste: Ajuste; hoja?: boolean }) {
   const { cobro, aparte, hojas } = armarImpresion(recibos);
-  const enRollo = (r: ReciboImpreso) => ajuste.papel === "rollo" && !hoja && formatoDe(r) !== "eg";
+  const enRollo = (r: ReciboImpreso) => ajuste.papel === "rollo" && !hoja && vaEnRollo(r);
   const tickets = ajuste.papel === "rollo" && !hoja ? [...(cobro ? [ticketDeCobro(cobro)] : []), ...aparte.filter(enRollo).map(ticketDe)] : [];
   return createPortal(
     <div className="print-root" aria-hidden="true">
@@ -62,27 +62,10 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
   );
 }
 
-// El papel es continuo: el alto de cada recibo se mide antes de imprimir y se declara como tamaño de su página, para que el corte salga donde termina.
-// Nunca más bajo que ancho: el navegador lo mandaría apaisado y saldría girado.
+// Sin tamaño propio: el recibo empieza arriba en la hoja de la impresora y el controlador recorta el papel que sobra. Con un alto declarado, Chrome lo
+// centraba en esa hoja y llenaba el hueco con la fecha, la dirección y «1/1» (visto en la Epson TM-T20IV).
 export function Rollo({ hojas }: { hojas: { clave: string; contenido: React.ReactNode }[] }) {
-  const estilo = useRef<HTMLStyleElement>(null);
-  const cuerpo = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const raiz = cuerpo.current?.parentElement;
-    if (!raiz || !estilo.current) return;
-    raiz.classList.add("midiendo");
-    estilo.current.textContent = [...cuerpo.current!.children]
-      .map((t, i) => `@page rollo${i} { size: 80mm ${Math.max(81, Math.ceil((t.getBoundingClientRect().height * 25.4) / 96) + 1)}mm; margin: 0; }`).join("\n");
-    raiz.classList.remove("midiendo");
-  }, [hojas]);
-  return (
-    <>
-      <style ref={estilo} />
-      <div ref={cuerpo}>
-        {hojas.map((h, i) => <article className="tk" style={{ page: `rollo${i}` }} key={h.clave}>{h.contenido}</article>)}
-      </div>
-    </>
-  );
+  return hojas.map((h) => <article className="tk" key={h.clave}>{h.contenido}</article>);
 }
 
 // Con carga inmediata: la copia de impresión está oculta en pantalla y una imagen diferida no llegaría al papel.
@@ -99,7 +82,7 @@ function TicketRollo({ t }: { t: Ticket }) {
       <p className="tk-centro">{LUGAR}, {f.dia}/{f.mes}/{f.anio} · {t.hora}</p>
       {t.sello && <p className="tk-sello">{t.sello}</p>}
       <dl>{t.datos.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <ul>
+      {t.lineas.length > 0 && <ul>
         {t.lineas.map((l, i) => (
           <li key={i} className={l.anulada ? "tk-anulada" : undefined}>
             <b>{l.nombre}</b>
@@ -109,9 +92,17 @@ function TicketRollo({ t }: { t: Ticket }) {
             <span className="tk-monto"><span>{cantidadCorta(l.cantidad)} × {formatearMonto(l.precio)}</span><span className="tk-imp">{formatearMonto(l.importe)}</span></span>
           </li>
         ))}
-      </ul>
+      </ul>}
       <p className="tk-total"><span>TOTAL {t.enDolares ? "USD" : "Bs"}</span><span>{formatearMonto(t.total)}</span></p>
       {t.total > 0 && <p>Son: {letras(t.total / 100, t.enDolares)}</p>}
+      {t.firmas && <>
+        <p className="tk-firma">Firma Interesado</p>
+        <p>Nombre: {t.firmas.interesado}</p>
+        <p>C.I./NIT: {t.firmas.documento}</p>
+        <p className="tk-firma">Autorizado</p>
+        <p className="tk-firma">Responsable</p>
+        <p className="tk-centro">{t.firmas.responsable}</p>
+      </>}
     </>
   );
 }
@@ -310,7 +301,7 @@ function Ingreso({ r }: { r: ReciboImpreso }) {
   );
 }
 
-// El papel se elige en cada pantalla que imprime recibos, porque no todos los roles entran a Cobrar. Se guarda en el navegador.
+// Rollo de 80 mm por omisión. La lista está en Ahorros, Otros ingresos, Vender material y Planillas (en Cobrar no); vale para todo el navegador.
 export function AjustarImpresion() {
   const [{ papel }, guardar] = useAjuste();
   return (

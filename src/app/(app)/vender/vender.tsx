@@ -152,7 +152,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
           )}
           <div className="recent" role="region" aria-label="Artículos en venta" tabIndex={0}>
             <table className="tbl ven-tbl">
-              <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Unidades</th><th scope="col" className="num">Cantidad</th></tr></thead>
+              <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Stock</th><th scope="col" className="num">Cantidad</th></tr></thead>
               <tbody>
                 {datos && articulos.length === 0 && <tr><td colSpan={4} className="vacio">Todavía no hay artículos con precio. Los crea Contabilidad en Materiales.</td></tr>}
                 {articulos.length > 0 && coinciden === 0 && <tr><td colSpan={4} className="vacio">Ningún artículo coincide con «{filtro.trim()}».</td></tr>}
@@ -161,7 +161,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
                   const pasa = fase !== "hecho" && (cantidadEntera(cantidades[a.codigo] ?? "") ?? 0) > a.cantidad;
                   return (
                     <tr key={a.codigo}>
-                      <td className="ven-nom">{a.nombre}{a.cantidad === 0 && <span className="tag-void">Sin existencia</span>}</td>
+                      <td className="ven-nom">{a.nombre}{a.unidad !== "Unidad" && ` (por ${a.unidad.toLowerCase()})`}{a.cantidad === 0 && <span className="tag-void">Sin existencia</span>}</td>
                       <td className="num">{formatearMonto(a.precio)}</td>
                       <td className="num">{a.cantidad}</td>
                       <td className="num">

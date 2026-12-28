@@ -5,16 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
+import { Barra } from "@/components/barra";
 import { salir } from "@/lib/acciones-sesion";
-import type { ItemMenu } from "@/lib/menu";
-import type { Tasa } from "@/app/(app)/ahorros/datos";
+import { rutaActiva, type ItemMenu } from "@/lib/menu";
 
 const ENFOCABLES = "a[href], button:not([disabled])";
 
-export function Armazon({ items, nombre, rol, children, tasa }: { items: ItemMenu[]; nombre: string; rol: string; children: React.ReactNode; tasa?: Tasa | null }) {
+export function Armazon({ items, nombre, rol, registra, children }: { items: ItemMenu[]; nombre: string; rol: string; registra: boolean; children: React.ReactNode }) {
   const ruta = usePathname();
+  const activa = rutaActiva(items, ruta);
   const [abierto, setAbierto] = useState(false);
-  const [campana, setCampana] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const lateral = useRef<HTMLElement>(null);
 
@@ -51,27 +51,7 @@ export function Armazon({ items, nombre, rol, children, tasa }: { items: ItemMen
           <Icono nombre="menu" />
         </button>
         <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
-        <div className="topbar-right" style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-          {tasa?.valor != null && (
-            <span className="hint" style={{ color: "#fff", fontSize: 12 }}>
-              BCB {tasa.fecha}: {Number(tasa.valor).toFixed(2)} Bs/USD
-            </span>
-          )}
-          <div style={{ position: "relative" }}>
-            <button type="button" aria-label="Notificaciones" onClick={() => setCampana((v) => !v)} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: 0, color: "#fff", cursor: "pointer" }}>
-              <Icono nombre="bell" />
-            </button>
-            {campana && (
-              <div style={{ position: "absolute", right: 0, top: "100%", marginTop: 4, background: "#fff", color: "#000", border: "1px solid #ccc", borderRadius: 6, padding: 12, minWidth: 240, zIndex: 1000, boxShadow: "0 4px 12px rgba(0,0,0,.15)" }}>
-                <p style={{ margin: 0, fontWeight: 600 }}>Notificaciones</p>
-                {new Date().getHours() >= 17 && (
-                  <p className="hint" style={{ margin: "8px 0 0" }}>Recordatorio: arquear la caja del día.</p>
-                )}
-                <p className="hint" style={{ margin: "8px 0 0" }}>Sin otras notificaciones por ahora.</p>
-              </div>
-            )}
-          </div>
-        </div>
+        <Barra pantalla={children} registra={registra} alIr={() => setAbierto(false)} />
       </header>
       <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />
       <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`}>
@@ -80,7 +60,7 @@ export function Armazon({ items, nombre, rol, children, tasa }: { items: ItemMen
           {items.map((it, i) => (
             <li key={it.etiqueta}>
               {i > 0 && items[i - 1].grupo !== it.grupo && <div className="sep" role="separator" />}
-              <Link href={it.ruta} aria-current={ruta === it.ruta || ruta.startsWith(`${it.ruta}/`) ? "page" : undefined} onClick={() => setAbierto(false)}>
+              <Link href={it.ruta} aria-current={it.ruta === activa ? "page" : undefined} onClick={() => setAbierto(false)}>
                 <Icono nombre={it.icono} />{it.etiqueta}
               </Link>
             </li>

@@ -138,6 +138,7 @@ comprobar "(h) la configuración movió la semana de ese lunes ($ANTES -> $DESPU
 comprobar "(h) la configuración termina bien" ok "$(cat "$OUT/h1.res")"
 if [ "$DESPUES" = ninguna ]; then
   comprobar "(h) el lunes quedó sin semana: el cobro se rechaza y no cobra nada" "fail/0" "$(cat "$OUT/h2.res")/$(n_ops 41)"
+  q -c "delete from app.gestion_hojas where org_id = '$ORG'" # vuelve al calendario por defecto: sin semana en curso, lo que sigue no tendría hoja que cobrar
 else
   comprobar "(h) el cobro relee el calendario: queda con la semana nueva" "ok/$DESPUES" "$(cat "$OUT/h2.res")/$(q -c "select h.gestion || '/' || h.semana from app.kardex_hoja h join app.operacion o on o.id = h.operacion_id where o.org_id = '$ORG' and o.grupo_id = '$(clave 41)'")"
 fi

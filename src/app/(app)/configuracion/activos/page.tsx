@@ -1,5 +1,5 @@
 import { FormAccion } from "@/components/form-accion";
-import { faltaCategoria } from "@/lib/activos";
+import { faltaCategoria, VIDAS_REFERENCIA } from "@/lib/activos";
 import { escribe } from "@/lib/menu";
 import { crearCliente } from "@/lib/supabase/server";
 import { exigirLectura, leerConfiguracion, type Categoria } from "../../contabilidad/activos/datos";
@@ -20,7 +20,7 @@ export default function Page() {
   );
 }
 
-// La vida útil se escribe aquí, no en el código: la confirma la contadora.
+// La vida útil se cambia aquí; las iniciales las puso la migración 20270210350000 con la tabla del D.S. 24051.
 async function Categorias({ edita }: { edita: boolean }) {
   const supabase = await crearCliente();
   const r = await supabase.rpc("activo_categorias");
@@ -30,7 +30,7 @@ async function Categorias({ edita }: { edita: boolean }) {
   return (
     <>
       <p className="hint">
-        La vida útil y el fondo de cada categoría los confirma la contadora. Mientras a una le falte algo, dice «Falta completar» y su depreciación no se registra.
+        Las vidas útiles iniciales salen del D.S. 24051; la contadora puede cambiarlas, y también elige el fondo. Mientras a una le falte algo, dice «Falta completar»: sin vida útil sus activos no se calculan, y sin fondo no se registra la depreciación de ninguno.
         Los terrenos y las obras en curso no se deprecian.
       </p>
       <Tabla etiqueta="Categorías de activos fijos" ancha>
@@ -62,6 +62,18 @@ async function Categorias({ edita }: { edita: boolean }) {
           ))}
         </tbody>
       </Tabla>
+      <details className="acc">
+        <summary>Vidas útiles del D.S. 24051</summary>
+        <p className="hint">De referencia, para los bienes que no tienen la vida de su categoría: se escribe en «Vida útil propia», en la ficha del activo. Los terrenos no se deprecian.</p>
+        <Tabla etiqueta="Vidas útiles del D.S. 24051">
+          <thead><tr><th scope="col">Bien</th><th scope="col" className="num">Vida útil</th><th scope="col" className="num">Por año</th></tr></thead>
+          <tbody>
+            {VIDAS_REFERENCIA.map(([bien, anios]) => (
+              <tr key={bien}><td>{bien}</td><td className="num">{anios} años</td><td className="num">{(100 / anios).toLocaleString("es-BO")} %</td></tr>
+            ))}
+          </tbody>
+        </Tabla>
+      </details>
       {conf && (
         <>
           {filas.map((c) => (
