@@ -81,7 +81,7 @@ select pg_temp.flush();
 
 -- ============================================================ los usos del árbol son los mismos que los de apagar una cuenta
 -- Más usos para comparar: cuentas elegidas en la organización y una operación que espera asiento, con retención.
-update app.org set traspaso_fondo_debe = '41', traspaso_fondo_haber = '41', cierre_resultado = '31', cierre_excedente = '31', cierre_deficit = '31'
+update app.org set cierre_resultado = '31', cierre_excedente = '31', cierre_deficit = '31'
 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select pg_temp.como('ADM');
 select public.configurar_serie('EG', 'EG', 0);
@@ -94,7 +94,7 @@ select x.codigo, x.usos, app.cuenta_usos('aaaaaaaa-0000-0000-0000-000000000001',
 from jsonb_to_recordset(public.plan_arbol() -> 'cuentas') as x (codigo text, usos text, imputable boolean) where x.imputable;
 select is_empty('select codigo, usos, una from usos where usos is distinct from una', 'el árbol y cuenta_usos dicen lo mismo en todas las cuentas');
 select results_eq('select codigo from usos where usos is not null order by codigo collate "C"',
-  $$values ('1110101'), ('1110102'), ('1120101'), ('1120103'), ('2140101'), ('2140102'), ('2140103'), ('31'), ('41')$$, 'y la comparación no está vacía');
+  $$values ('1110101'), ('1110102'), ('1120101'), ('1120103'), ('2140101'), ('2140102'), ('2140103'), ('31')$$, 'y la comparación no está vacía');
 select matches((select una from usos where codigo = '2140101'), 'una operación que espera asiento \(concepto', 'la operación pendiente cuenta');
 select matches((select una from usos where codigo = '2140103'), 'una operación que espera asiento \(retención\)', 'y su retención');
 

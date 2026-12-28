@@ -37,7 +37,7 @@ test("solo CON y ADM cambian datos", () => {
 
 test("una sola opción marcada: la de ruta más larga", () => {
   const m = menuPara("ADM");
-  assert.equal(rutaActiva(m, "/contabilidad/fondos"), "/contabilidad/fondos");
+  assert.equal(rutaActiva(m, "/fondos"), "/fondos");
   assert.equal(rutaActiva(m, "/contabilidad/asientos"), "/contabilidad");
   assert.equal(rutaActiva(m, "/caja/arqueo"), "/caja");
   assert.equal(rutaActiva(m, "/contabilidad-otra"), undefined);
