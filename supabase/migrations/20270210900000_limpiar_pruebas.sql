@@ -29,7 +29,7 @@ begin
   if not exists (select 1 from app.org where id = v_org) then
     return;
   end if;
-  select user_id into v_adm from app.usuario_rol where org_id = v_org and rol = 'ADM' limit 1;
+  select user_id into strict v_adm from app.usuario_rol where org_id = v_org and rol = 'ADM' and activo; -- strict: exige una sola persona
   perform app.fijar_contexto_auditoria(v_motivo, v_adm);
 
   create temp table protecciones on commit drop as
@@ -56,7 +56,7 @@ begin
   end loop;
 
   -- Las tres series que usaron las pruebas vuelven a empezar en 1.
-  update app.serie set ultimo = 0, usada = false where org_id = v_org and codigo in ('AJ', 'AS', 'CXC');
+  update app.serie set ultimo = 0, usada = false where org_id = v_org and (codigo, ultimo) in (('AJ', 2), ('AS', 4), ('CXC', 2));
   get diagnostics v_n = row_count;
   if v_n <> 3 then raise exception 'limpieza detenida: % series y se esperaban 3', v_n; end if;
 
