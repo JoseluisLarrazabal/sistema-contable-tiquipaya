@@ -52,7 +52,8 @@ $$ select p_rol in ('ADM', 'CON') $$;
 revoke execute on function app.ve_nacimiento(app.rol) from public, anon;
 grant execute on function app.ve_nacimiento(app.rol) to authenticated; -- la usan las vistas, que corren como quien consulta
 
-create or replace view public.v_personas with (security_invoker = true) as
+drop view if exists public.v_personas;
+create view public.v_personas with (security_invoker = true) as
 select p.id, p.codigo, p.nombre, p.documento, p.tipo, p.telefono, p.es_proveedor, p.es_trabajador, p.es_cliente,
        exists (select 1 from app.afiliacion a where a.org_id = p.org_id and a.persona_id = p.id and a.vigente_hasta is null) as es_socio, p.subcuenta, p.direccion,
        p.tipo_ingreso,

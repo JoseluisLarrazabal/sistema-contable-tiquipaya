@@ -4,7 +4,8 @@ alter table app.persona add column direccion text check (btrim(direccion) <> '' 
 alter table app.vehiculo add column anio int check (anio between 1950 and 2100),
                          add column nota text check (btrim(nota) <> '' and length(nota) <= 500);
 
-create or replace view public.v_personas with (security_invoker = true) as
+drop view if exists public.v_personas;
+create view public.v_personas with (security_invoker = true) as
 select p.id, p.codigo, p.nombre, p.documento, p.tipo, p.telefono, p.es_proveedor, p.es_trabajador, p.es_cliente,
        exists (select 1 from app.afiliacion a where a.org_id = p.org_id and a.persona_id = p.id and a.vigente_hasta is null) as es_socio, p.subcuenta, p.direccion
 from app.persona p;
