@@ -153,13 +153,14 @@ export function leerSocios(csv, hoy, decisiones = "", placasDeBaja = "") {
     if (!p.placa && !p.vacia) return duda("La placa no se reconoce");
     const anio = /^\d{4}$/.test(f[8] ?? "") && Number(f[8]) >= 1950 && Number(f[8]) <= anioHoy + 1 ? Number(f[8]) : null;
     const movil = l.modalidad === "radio_movil" ? /\d+/.exec(f[7].replace(/^0$/, ""))?.[0] : null;
-    const numero = dec?.movil ? (dec.movil === "-" ? null : dec.movil) : /^[1-9]\d{0,5}$/.test(String(Number(movil))) ? String(Number(movil)) : null;
+    const escrito = /\bS\s*-?\s*\d+/i.exec(f[7]) ? `Móvil S-${Number(movil)}` : textoMovil(Number(movil)); // el campo no admite la serie «S»: queda en la nota
+    const numero = dec?.movil ? (dec.movil === "-" ? null : dec.movil) : !/S-/.test(escrito) && /^[1-9]\d{0,5}$/.test(String(Number(movil))) ? String(Number(movil)) : null;
     const doble = esDoble(observacion);
     const resto = [/^(TITULAR|RADIO MOVIL)?$/i.test(observacion) || doble ? null : observacion, titulo && `Título ${titulo[1]}`, ...enNombre];
     const unir = (partes) => partes.filter(Boolean).join(" · ").slice(0, 500) || null;
     // `nota` lo lleva todo (bloqueados y dudas); `aparte`, sin lo que un vehículo activo guarda en sus campos.
-    const nota = unir([movil && textoMovil(Number(movil)), doble ? observacion : null, ...resto]);
-    const aparte = unir([movil && !numero && textoMovil(Number(movil)), ...resto]);
+    const nota = unir([movil && escrito, doble ? observacion : null, ...resto]);
+    const aparte = unir([movil && !numero && escrito, ...resto]);
     (p.cero ? bloqueadas : buenas).push({ ...r, ...l, tipo: "socio", placa: p.placa, anio, nota, aparte, movil: numero, doble, bloqueada: p.cero });
   });
 

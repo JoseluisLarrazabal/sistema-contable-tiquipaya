@@ -270,3 +270,8 @@ test("lo cargado como radiomóvil que la lista dice «M-104» pasa a camioneta c
   assert.deepEqual(p.desafiliar, hay.afiliaciones.filter((a) => a.linea_codigo === "RADIOMOVIL").map((a) => a.id));
   assert.ok(p.personas.some((x) => x.lineas.includes("CAMIONETAS")));
 });
+
+test("un móvil de la serie «S» no ocupa el número: queda en la nota", () => {
+  const d = leer(f("1111 AAA", "FICTICIO PRUEBA JUAN", "MOVIL S-11"), f("2222 BBB", "INVENTADA MUESTRA ANA", "MOVIL - 11"));
+  assert.deepEqual(d.vehiculos.map((v) => [v.movil, v.nota]), [[null, "Móvil S-11"], ["11", null]]);
+});
