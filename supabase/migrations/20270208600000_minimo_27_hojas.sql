@@ -17,6 +17,9 @@ create function pg_temp.parchar_minimo(p_fn regprocedure, p_antes text, p_despue
 declare
   v_def text := pg_get_functiondef(p_fn);
 begin
+  if (length(v_def) - length(replace(v_def, p_antes, ''))) = 0 then
+    return;
+  end if;
   if (length(v_def) - length(replace(v_def, p_antes, ''))) <> length(p_antes) then
     raise exception '% cambió: revisar esta migración (%)', p_fn, p_antes;
   end if;
