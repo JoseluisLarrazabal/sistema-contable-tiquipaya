@@ -23,7 +23,7 @@ caja;ING-AUX;Caja general Auxiliar M/N;ingresos;1110102;BOB;;;BANCO;;listo;;
 caja;AHO-AUX;Caja de ahorros de socios Auxiliar;ahorro;1110104;BOB;;;BANCO-AH;;listo;;
 caja;ING-DEL;Caja general Delegado M/N;ingresos;1110110;BOB;;;BANCO;;listo;;
 caja;AHO-SEC;Caja especial de ahorros Secretaria;ahorro;1110105;BOB;;;BANCO-AH;;listo;;
-caja;ING-USD;Caja general M/E;ingresos;1110106;USD;;;;;por validar;El CEO (22-dic) dice que hoy no existe: ¿se abre? Si es «listo», el ingreso en dólares usa esta caja;
+caja;ING-USD;Caja general M/E;ingresos;1110106;USD;;;;;listo;;La única que cuenta dólares (Anett y CTO, 28-dic)
 linea;L16;Línea 16;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
 linea;L17;Línea 17;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
 linea;L17-NORTE;Línea 17 Norte;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
