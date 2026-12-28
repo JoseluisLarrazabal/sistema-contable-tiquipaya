@@ -31,7 +31,8 @@ async function Formulario() {
       <SelectorCuenta name="cuenta_inventario" etiqueta="Cuenta de inventario" cuentas={de("activo")} />
       <SelectorCuenta name="cuenta_venta" etiqueta="Cuenta del ingreso por venta" cuentas={de("ingreso")} />
       <SelectorCuenta name="cuenta_costo" etiqueta="Cuenta del costo de ventas" cuentas={de("gasto")} />
-      <p className="hint frm-todo">La cuenta de inventario tiene que estar sin usar, o ser la de otro artículo: desde ahora solo se mueve al comprar, vender, ajustar o anular.</p>
+      <Campo id="minimo" name="minimo" etiqueta="Cantidad mínima (aviso)" inputMode="numeric" maxLength={6} ayuda="Vacío: no avisa." />
+      <p className="hint frm-todo">La cuenta de inventario tiene que estar sin usar, o ser la de otro artículo: desde ahora solo se mueve al comprar, vender, ajustar o anular. El stock inicial y su costo se cargan después en «Existencia inicial».</p>
     </FormAccion>
   );
 }

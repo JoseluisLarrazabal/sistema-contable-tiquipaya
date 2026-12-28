@@ -5,7 +5,6 @@ import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
-import { FechaTexto } from "@/components/fecha-texto";
 import type { Estado } from "@/lib/accion";
 import { aCsvCrudo, leerExtracto, MAX_BYTES, MAX_FILAS } from "@/lib/extracto-csv";
 import { formatearFecha } from "@/lib/buscar";

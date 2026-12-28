@@ -6,7 +6,6 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { AnularAsiento, type Asiento } from "@/components/anular-asiento";
 import { Icono } from "@/components/icono";
-import { FechaTexto } from "@/components/fecha-texto";
 import { MAX_BYTES, MAX_FILAS } from "@/lib/apertura-csv";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";

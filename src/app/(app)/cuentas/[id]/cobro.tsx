@@ -4,7 +4,6 @@ import { useState } from "react";
 import { FechaTexto } from "@/components/fecha-texto";
 import Link from "next/link";
 import { Icono } from "@/components/icono";
-import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { aplicadoUsd, bsParaSaldar, cajaSirve, desvioDeTasa, firmaPago, PAGO_VACIO, tasaMillonesimas, textoMonto, TIPOS, validarPago } from "@/lib/obligaciones-entrada";

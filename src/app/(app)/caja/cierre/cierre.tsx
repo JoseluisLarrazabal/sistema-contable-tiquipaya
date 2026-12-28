@@ -7,7 +7,6 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
-import { FechaTexto } from "@/components/fecha-texto";
 import { imprimirComo } from "@/lib/imprimir";
 import { detallesConteos, type Conteo } from "../arqueo/acciones";
 import { montoMoneda, textoDiferencia } from "@/lib/arqueo";

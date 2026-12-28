@@ -12,9 +12,9 @@ export function useCajas(leidas: CajaCobro[] | null | undefined): CajaCobro[] | 
 }
 
 // En qué caja entra (o de cuál sale) el dinero. Con una sola es texto; con varias se elige. `fijo`: el envío ya salió y `valor` es lo enviado.
-export function EntraA({ cajas, valor, onChange, tipo = "ingresos", moneda = "BOB", etiqueta = "Entra a", fijo = false }: {
+export function EntraA({ cajas, valor, onChange, tipo = "ingresos", moneda = "BOB", etiqueta = "Entra a", fijo = false, todos = false }: {
   cajas: CajaCobro[] | null | undefined; valor: string; onChange: (codigo: string) => void;
-  tipo?: CajaCobro["tipo"]; moneda?: string; etiqueta?: string; fijo?: boolean;
+  tipo?: CajaCobro["tipo"]; moneda?: string; etiqueta?: string; fijo?: boolean; todos?: boolean;
 }) {
   const id = useId();
   if (fijo) {
@@ -23,7 +23,7 @@ export function EntraA({ cajas, valor, onChange, tipo = "ingresos", moneda = "BO
   }
   if (cajas === undefined) return <p className="hint">{etiqueta}: …</p>;
   if (cajas === null) return <p className="hint">{etiqueta}: tu caja habitual (no se pudo leer cuál es).</p>;
-  const suyas = cajasDe(cajas, tipo, moneda);
+  const suyas = todos ? (cajas ?? []).filter((c) => c.moneda === moneda) : cajasDe(cajas, tipo, moneda);
   if (suyas.length === 0) return null; // sin caja asignada lo dice la base al cobrar
   const elegida = suyas.find((c) => c.codigo === valor) ?? suyas.find((c) => c.habitual) ?? suyas[0];
   if (suyas.length === 1) return <p className="hint">{etiqueta}: <b>{elegida.nombre}</b></p>;

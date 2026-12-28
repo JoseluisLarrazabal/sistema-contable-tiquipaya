@@ -10,9 +10,10 @@ import type { ItemMenu } from "@/lib/menu";
 
 const ENFOCABLES = "a[href], button:not([disabled])";
 
-export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; nombre: string; rol: string; children: React.ReactNode }) {
+export function Armazon({ items, nombre, rol, children, tasa }: { items: ItemMenu[]; nombre: string; rol: string; children: React.ReactNode; tasa?: any }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
+  const [campana, setCampana] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const lateral = useRef<HTMLElement>(null);
 
@@ -49,6 +50,27 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
           <Icono nombre="menu" />
         </button>
         <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
+        <div className="topbar-right" style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
+          {tasa?.valor != null && (
+            <span className="hint" style={{ color: "#fff", fontSize: 12 }}>
+              BCB {tasa.fecha}: {Number(tasa.valor).toFixed(2)} Bs/USD
+            </span>
+          )}
+          <div style={{ position: "relative" }}>
+            <button type="button" className="menu-btn" aria-label="Notificaciones" onClick={() => setCampana((v) => !v)}>
+              <Icono nombre="bell" />
+            </button>
+            {campana && (
+              <div style={{ position: "absolute", right: 0, top: "100%", marginTop: 4, background: "#fff", color: "#000", border: "1px solid #ccc", borderRadius: 6, padding: 12, minWidth: 240, zIndex: 1000, boxShadow: "0 4px 12px rgba(0,0,0,.15)" }}>
+                <p style={{ margin: 0, fontWeight: 600 }}>Notificaciones</p>
+                {new Date().getHours() >= 17 && (
+                  <p className="hint" style={{ margin: "8px 0 0" }}>Recordatorio: arquear la caja del día.</p>
+                )}
+                <p className="hint" style={{ margin: "8px 0 0" }}>Sin otras notificaciones por ahora.</p>
+              </div>
+            )}
+          </div>
+        </div>
       </header>
       <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />
       <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`}>

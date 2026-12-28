@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Combobox, type OpcionCombo } from "@/components/combobox";
+import { Combobox, type Opcion } from "@/components/combobox";
 import { formatearFecha } from "@/lib/buscar";
 import type { Opciones } from "@/lib/libros";
 
@@ -23,7 +23,7 @@ export function SelectorCuentaCombo({
   const planes = opciones.planes
     .map((p) => (conSub ? { ...p, cuentas: p.cuentas.filter((c) => c.auxiliar) } : p))
     .filter((p) => p.cuentas.length > 0);
-  const combo: OpcionCombo[] = planes.flatMap((p) =>
+  const combo: Opcion[] = planes.flatMap((p) =>
     p.cuentas.map((c) => ({
       value: c.id,
       label: `${c.codigo} · ${c.nombre}${c.activa ? "" : " (inactiva)"}${planes.length > 1 ? ` · Plan ${p.codigo}` : ""}`,
@@ -33,7 +33,7 @@ export function SelectorCuentaCombo({
   return (
     <Combobox
       id={id}
-      etiqueta="Cuenta"
+      vacio={obligatoria ? "Busca la cuenta" : "Todas las cuentas"}
       opciones={combo}
       value={sel}
       onChange={setSel}

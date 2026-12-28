@@ -25,8 +25,8 @@ function cabecera(clave: ClaveReporte, desde: string, hasta: string, vacias: num
   return [[texto(r.titulo, true), ...rell], [texto(`Periodo: desde ${formatearFecha(desde)} al ${formatearFecha(hasta)}${caja ? ` · Caja: ${caja}` : ""}`), ...rell], []];
 }
 
-export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d: Ingresos, caja?: string): HojaExcel {
-  const detalle = clave === "ingresos-documento";
+export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos" | "egresos-concepto", d: Ingresos, caja?: string): HojaExcel {
+  const detalle = clave === "ingresos-documento" || clave === "egresos-concepto";
   const filas: Row[] = cabecera(clave, d.desde, d.hasta, 0, caja);
   if (detalle) {
     filas.push(["Fecha", "Documento", "Cliente / concepto", "Código", "Cant.", "Total Bs", "Total $us", "Observación"].map((h) => texto(h, true)));
@@ -42,7 +42,7 @@ export function hojaIngresos(clave: "ingresos-documento" | "resumen-ingresos", d
       filas.push([texto(""), texto(""), texto(`Subtotal ${g.nombre}`, true), texto(""), cantidad(g.cantidad, true), num(g.bs, FORMATO_BS, true), num(g.usd, FORMATO_BS, true), texto("")]);
     }
     filas.push([texto(""), texto(""), texto("Total general", true), texto(""), cantidad(d.total.cantidad, true), num(d.total.bs, FORMATO_BS, true), num(d.total.usd, FORMATO_BS, true), texto("")]);
-    return { nombre: "Ingresos por documento", filas, anchos: [12, 14, 38, 12, 9, 15, 15, 24], horizontal: false };
+    return { nombre: clave === "egresos-concepto" ? "Egresos por concepto" : "Ingresos por concepto", filas, anchos: [12, 14, 38, 12, 9, 15, 15, 24], horizontal: false };
   }
   filas.push(["Código", "Nombre", "Cant.", "Total Bs", "Total $us"].map((h) => texto(h, true)));
   for (const g of d.grupos) {
@@ -83,4 +83,15 @@ export function hojaCaja(clave: "caja-ahorro" | "caja-ingresos", d: CajaReporte)
   }
   return { nombre: clave === "caja-ahorro" ? "Caja de ahorro" : "Ingresos y egresos", filas,
     anchos: [12, 8, 26, 26, 30, 14, 15, ...(usd ? [15] : []), 15, ...(usd ? [15] : []), 24, ...(varias ? [10] : [])], horizontal: true };
+}
+
+
+export function hojaNivelaciones(d: any): HojaExcel {
+  const filas: Row[] = cabecera("nivelaciones" as ClaveReporte, d.desde, d.hasta, 0);
+  filas.push(["Fecha", "Documento", "Vehículo", "Placa", "Titular", "Semanas", "Cant.", "Total Bs", "Total $us"].map((h) => texto(h, true)));
+  for (const x of d.filas ?? []) {
+    filas.push([fecha(x.fecha), texto(x.recibo), texto(x.vehiculo), texto(x.placa), texto(x.titular), texto(x.semanas), cantidad(x.cantidad), num(x.bs), num(x.usd)]);
+  }
+  filas.push([texto(""), texto(""), texto(""), texto(""), texto(""), texto("Total", true), cantidad(d.total.cantidad, true), num(d.total.bs, FORMATO_BS, true), num(d.total.usd, FORMATO_BS, true)]);
+  return { nombre: "Nivelaciones por periodos", filas, anchos: [12, 14, 12, 12, 30, 16, 9, 15, 15], horizontal: false };
 }

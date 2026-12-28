@@ -4,13 +4,15 @@ import { fechaReal } from "./fechas.ts";
 import { formatearFecha } from "./buscar.ts";
 import { aCentavos, formatearMonto } from "./dinero.ts";
 
-export type ClaveReporte = "ingresos-documento" | "resumen-ingresos" | "caja-ahorro" | "caja-ingresos";
+export type ClaveReporte = "ingresos-documento" | "resumen-ingresos" | "egresos-concepto" | "caja-ahorro" | "caja-ingresos" | "nivelaciones";
 
 export const REPORTES: Record<ClaveReporte, { codigo: string; titulo: string; corto: string; maxDias: number; horizontal: boolean }> = {
-  "ingresos-documento": { codigo: "REP-01", titulo: "Ingresos por documento", corto: "Ingresos por documento", maxDias: 31, horizontal: false },
+  "ingresos-documento": { codigo: "REP-01", titulo: "Ingresos por concepto", corto: "Ingresos por concepto", maxDias: 31, horizontal: false },
   "resumen-ingresos": { codigo: "REP-02", titulo: "Resumen de ingresos", corto: "Resumen de ingresos", maxDias: 366, horizontal: false },
+  "egresos-concepto": { codigo: "REP-06", titulo: "Egresos por concepto", corto: "Egresos por concepto", maxDias: 31, horizontal: false },
   "caja-ahorro": { codigo: "REP-03", titulo: "Control de ingresos y egresos de la caja de ahorro", corto: "Caja de ahorro", maxDias: 31, horizontal: true },
   "caja-ingresos": { codigo: "REP-04", titulo: "Control de ingresos y egresos de caja", corto: "Ingresos y egresos", maxDias: 31, horizontal: true },
+  "nivelaciones": { codigo: "REP-05", titulo: "Nivelaciones por periodos", corto: "Nivelaciones por periodos", maxDias: 31, horizontal: false },
 };
 export const CLAVES = Object.keys(REPORTES) as ClaveReporte[];
 export const esClave = (v: string | undefined): v is ClaveReporte => v !== undefined && Object.hasOwn(REPORTES, v);
@@ -31,10 +33,11 @@ export type Movimiento = { fecha: string; hora: string; caja: string; moneda: "B
 export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: string; cajas: CajaPeriodo[]; movimientos: Movimiento[] };
 
 // ---- importes: la base manda numeric; se muestra en centavos enteros, sin decimales binarios
-export const dinero = (n: number) => formatearMonto(aCentavos(n));
+export const dinero = (n: number | null | undefined) => (n == null ? "" : formatearMonto(aCentavos(n)));
 // Celda de importe: vacía si no hay (el reporte actual no rellena con ceros); cero real sí se muestra en los totales.
 export const celda = (n: number | null | undefined) => (n == null ? "" : dinero(n));
-export const cant = (n: number) => {
+export const cant = (n: number | null | undefined) => {
+  if (n == null) return "";
   const [ent, dec] = String(Number.isInteger(n) ? n : Number(n.toFixed(4))).split(".");
   return ent.replace(/\B(?=(\d{3})+$)/g, ".") + (dec ? `,${dec}` : "");
 };

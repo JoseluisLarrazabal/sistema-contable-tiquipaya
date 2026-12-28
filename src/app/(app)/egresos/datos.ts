@@ -28,7 +28,7 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol): Promise<Lect
   const pagan = new Set(rol === "CON" ? (bancos.data ?? []).map((b) => b.codigo as string) : []);
   return {
     ok: true,
-    cajas: await propiaPrimero(supabase, (cajas.data as CajaDiaria[]).filter((c) => (c.tipo === "ingresos" || pagan.has(c.codigo)) && c.moneda === "BOB")
+    cajas: await propiaPrimero(supabase, (cajas.data as CajaDiaria[]).filter((c) => c.moneda === "BOB")
       .map((c) => ({ codigo: c.codigo, nombre: c.nombre, saldo: Number(c.saldo_final), banco: c.tipo === "banco" }))),
     lista: (lista.data ?? []) as Fila[],
     conceptos: (conceptos.data as ConceptoV[]).filter((c) => c.serie === "EG" && c.roles_habilitados.includes(rol)).map((c) => ({ codigo: c.codigo, nombre: c.nombre, fondo: c.fondo })),

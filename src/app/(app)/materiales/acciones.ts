@@ -64,12 +64,15 @@ const alta = crearAccion("materiales", "/materiales", "CON")(async (f, rpc) => {
   const precio = parsearMonto(v("precio"));
   if (precio === null || precio < 10) throw new Invalida("Escribe el precio de venta en Bs, como 35 o 35,50.", "precio");
   for (const c of ["cuenta_inventario", "cuenta_venta", "cuenta_costo"]) if (!v(c)) throw new Invalida("Elige la cuenta de la lista.", c);
+  const t = v("minimo");
+  if (t && !/^[1-9]\d{0,5}$/.test(t)) throw new Invalida("Escribe un número entero desde 1, o déjalo vacío para no avisar.", "minimo");
   await rpc("crear_articulo", {
     p_datos: {
       codigo, nombre: v("nombre"), precio: precio / 100, ...(v("fondo") ? { fondo: v("fondo") } : {}),
       cuenta_inventario: v("cuenta_inventario"), cuenta_venta: v("cuenta_venta"), cuenta_costo: v("cuenta_costo"),
     },
   });
+  if (t) await rpc("guardar_minimo", { p_articulo: codigo, p_minimo: Number(t) });
   return { ok: "Artículo creado.", ir: "/materiales" };
 });
 export async function crearArticulo(f: FormData) {

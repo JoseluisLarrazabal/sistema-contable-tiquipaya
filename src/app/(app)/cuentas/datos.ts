@@ -33,7 +33,7 @@ export async function leerCatalogos(): Promise<Catalogos> {
   const [listaCajas, deuda, cuentas, listaFondos, tasa] = await Promise.all([cajas(), cuentasDeuda(), cuentasImputables(), fondos(), tasaDeHoy()]);
   return {
     hoy,
-    cajas: await propiaPrimero(await crearCliente(), listaCajas.filter((c) => c.tipo === "ingresos")),
+    cajas: await propiaPrimero(await crearCliente(), listaCajas),
     bancos: listaCajas.filter((c) => c.tipo === "banco" && c.uso === "general"),
     deuda,
     // Lo mismo que admite app.obl_contrapartida (la base lo vuelve a comprobar): en Bs, sin persona y que no sea cuenta de deudas ni de cajas y bancos.

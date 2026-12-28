@@ -11,11 +11,11 @@ import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { FechaTexto } from "@/components/fecha-texto";
 import { cajasDelReporte, leerReporte } from "./datos";
-import { HojaCaja, HojaIngresosDocumento, HojaResumenIngresos } from "./hojas";
+import { HojaCaja, HojaEgresosConcepto, HojaIngresosDocumento, HojaNivelaciones, HojaResumenIngresos } from "./hojas";
 
 export const metadata = { title: "Reportes" };
 
-const ruta = (r: ClaveReporte, desde?: string, hasta?: string, caja?: string) => `/reportes?${new URLSearchParams({ r, ...(desde && { desde }), ...(hasta && { hasta }), ...(caja && { caja }) })}`;
+const ruta = (r: ClaveReporte, desde?: string, hasta?: string, caja?: string, concepto?: string) => `/reportes?${new URLSearchParams({ r, ...(desde && { desde }), ...(hasta && { hasta }), ...(caja && { caja }), ...(concepto && { concepto }) })}`;
 
 // Suspense propio: leer la sesión es E/S sin caché (igual que /caja).
 export default function Page({ searchParams }: PageProps<"/reportes">) {
@@ -39,8 +39,9 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
 
   const supabase = await crearCliente();
   const cajas = await cajasDelReporte(supabase, clave);
+  const concepto = uno(sp.concepto);
   const caja = cajas.find((c) => c.codigo === uno(sp.caja));
-  const lectura = p.ok ? await leerReporte(supabase, clave, p.desde, p.hasta, caja?.codigo) : null;
+  const lectura = p.ok ? await leerReporte(supabase, clave, p.desde, p.hasta, caja?.codigo, concepto) : null;
   if (lectura && !lectura.ok) {
     if (lectura.codigo === "42501") redirect("/sin-acceso");
     if (lectura.codigo?.startsWith("PGRST30")) redirect("/entrar");
@@ -52,7 +53,7 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
     ? { org: ctx.orgNombre, usuario: ctx.nombre, caja: caja?.nombre, desde: p.desde, hasta: p.hasta,
         emitido: new Date().toLocaleString("es-BO", { timeZone: "America/La_Paz", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) }
     : null;
-  const excel = p.ok ? `/reportes/excel?${new URLSearchParams({ r: clave, desde: p.desde, hasta: p.hasta, ...(caja && { caja: caja.codigo }) })}` : null;
+  const excel = p.ok ? `/reportes/excel?${new URLSearchParams({ r: clave, desde: p.desde, hasta: p.hasta, ...(caja && { caja: caja.codigo }), ...(concepto && { concepto }) })}` : null;
 
   return (
     <section className="view rep" aria-labelledby="titulo">
@@ -80,9 +81,20 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
               </select>
             </>
           )}
+          {clave === "ingresos-documento" && (
+            <>
+              <label htmlFor="concepto">Concepto</label>
+              <select id="concepto" name="concepto" className="input" defaultValue={concepto ?? "todos"}>
+                <option value="todos">Todos</option>
+                <option value="hr">Hojas de ruta</option>
+                <option value="frecuencias">Frecuencias</option>
+                <option value="otros">Otros</option>
+              </select>
+            </>
+          )}
           <button type="submit" className="btn btn-primary">Ver</button>
           <span className="rep-atajos">
-            {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, caja?.codigo)}>{a.etiqueta}</Link>)}
+            {atajos(hoy).map((a) => <Link key={a.etiqueta} className="btn" href={ruta(clave, a.desde, a.hasta, caja?.codigo, concepto)}>{a.etiqueta}</Link>)}
           </span>
         </form>
         <p className="hint rep-limite">Hasta {def.maxDias} días por reporte. {def.codigo}.</p>
@@ -97,7 +109,9 @@ async function Reportes({ searchParams }: { searchParams: PageProps<"/reportes">
         )}
       </div>
       {cab && lectura?.ok && (lectura.clave === "ingresos-documento" ? <HojaIngresosDocumento d={lectura.datos} c={cab} />
+        : lectura.clave === "egresos-concepto" ? <HojaEgresosConcepto d={lectura.datos} c={cab} />
         : lectura.clave === "resumen-ingresos" ? <HojaResumenIngresos d={lectura.datos} c={cab} />
+        : lectura.clave === "nivelaciones" ? <HojaNivelaciones d={lectura.datos} c={cab} />
         : <HojaCaja clave={lectura.clave} d={lectura.datos} c={cab} />)}
     </section>
   );

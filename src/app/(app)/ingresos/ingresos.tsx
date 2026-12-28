@@ -31,7 +31,7 @@ import { tasaTexto } from "@/lib/tesoreria-entrada";
 import type { Tasa } from "../ahorros/datos";
 
 // precio en centavos (null si el concepto es de importe libre); libre: la persona escribe el importe.
-export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean; requisito: Requisito | null };
+export type Concepto = { codigo: string; nombre: string; fondo: string | null; libre: boolean; precio: number | null; exigePersona: boolean; requisito: Requisito | null; moneda: "BOB" | "USD" };
 export type Fondo = { codigo: string; nombre: string };
 export type Fila = { operacion_id: string; serie: string; numero: number; pagador: string; placa: string | null; concepto: string; total: number; anulado: boolean; created_at: string; moneda: "BOB" | "USD" };
 
@@ -128,13 +128,13 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
 
   function elegirConcepto(codigo: string) {
     const c = conceptos.find((x) => x.codigo === codigo);
-    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
+    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: c?.moneda === "USD" ? "USD" : "BOB", fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
   }
 
   // El concepto recién creado queda elegido: se relee el catálogo antes de elegirlo.
   async function creado(codigo: string, fondo: string) {
     await refrescar();
-    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo });
+    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: conceptos.find((x) => x.codigo === codigo)?.moneda === "USD" ? "USD" : "BOB", fondo });
     foco.current = "in-importe";
   }
 
@@ -544,7 +544,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                 </div>
                 <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, moneda)}</span></div>
                 <div className="panel-body">
-                  <EntraA cajas={cajas} moneda={moneda} valor={fe.caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />
+                  <EntraA cajas={cajas} todos moneda={moneda} valor={fe.caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />
