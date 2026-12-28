@@ -45,8 +45,9 @@ export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, 
   const resolver = (v: string) => {
     const escrito = clave(v.trim());
     if (!escrito) return elegir("");
-    const exacta = opciones.find((o) => clave(o.label) === escrito);
-    if (exacta) elegir(exacta.value);
+    // También vale una parte entera de la etiqueta (el código, la placa) si es de una sola opción: escribirlo y salir con Tab la elige.
+    const exactas = opciones.filter((o) => clave(o.label) === escrito || clave(o.label).split(" · ").includes(escrito));
+    if (exactas.length === 1) elegir(exactas[0].value);
     else cerrar();
   };
   // Lo tecleado antes de que React hidratara está en el campo pero no pasó por onChange: es una búsqueda en curso.
