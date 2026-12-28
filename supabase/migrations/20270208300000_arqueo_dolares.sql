@@ -18,7 +18,7 @@ alter table app.arqueo_conteo
   add column if not exists tasa_usd numeric(18, 6) check (tasa_usd > 0);
 
 create function app.arqueo_con_dolares(p_caja app.caja) returns boolean language sql immutable set search_path = ''
-as $$ select p_caja.tipo = 'ingresos' and p_caja.moneda = 'BOB' $$;
+as $$ select false $$;
 revoke execute on function app.arqueo_con_dolares(app.caja) from public, anon, authenticated;
 
 -- El recuento por cortes que hacía registrar_conteo, para usarlo con las dos monedas: valida, ordena y suma.

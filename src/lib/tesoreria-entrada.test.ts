@@ -37,7 +37,7 @@ test("ahorro: rechaza persona, importe y moneda mal puestos, con el campo que co
 
 const cajas: CajaTraspaso[] = [
   { codigo: "ING", nombre: "Caja de ingresos Bs", tipo: "ingresos", moneda: "BOB", lado: "general" },
-  { codigo: "ING-USD", nombre: "Caja de ingresos USD", tipo: "ingresos", moneda: "USD", lado: "general" },
+  { codigo: "ING-USD", nombre: "Caja general M/E", tipo: "ingresos", moneda: "USD", lado: "general" },
   { codigo: "BN1", nombre: "Banco Uno Bs", tipo: "banco", moneda: "BOB", lado: "general" },
   { codigo: "BN2", nombre: "Banco Dos Bs", tipo: "banco", moneda: "BOB", lado: "general" },
   { codigo: "AHO", nombre: "Caja de ahorro", tipo: "ahorro", moneda: "BOB", lado: "ahorro" },
