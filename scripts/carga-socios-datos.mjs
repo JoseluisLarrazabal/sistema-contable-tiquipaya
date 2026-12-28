@@ -108,8 +108,15 @@ const leerDecisiones = (texto) => new Map(leerCsv(texto).filter((f) => f.some((x
   return [Number(fila), { grupo, documento, movil }];
 }));
 
-export function leerSocios(csv, hoy, decisiones = "") {
-  const decidido = leerDecisiones(decisiones);
+// Placas que el sindicato dio de baja, una por línea: su fila no se carga, y si el vehículo ya está en el sistema se da de baja.
+const leerBajas = (texto) => new Set(texto.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
+  const p = leerPlaca(l);
+  if (!p.placa || p.marcada) throw new Error(`baja sin placa reconocible: ${l.trim()}`);
+  return p.placa;
+}));
+
+export function leerSocios(csv, hoy, decisiones = "", placasDeBaja = "") {
+  const decidido = leerDecisiones(decisiones), bajas = leerBajas(placasDeBaja);
   const filas = leerCsv(csv).map((f) => f.map(limpio));
   const cab = filas.findIndex((f) => sinTildes(f[0] ?? "") === "NRO CLI");
   if (cab < 0 || Object.entries(COLUMNAS).some(([i, t]) => sinTildes(filas[cab][i] ?? "") !== t.toUpperCase())) {
@@ -130,6 +137,7 @@ export function leerSocios(csv, hoy, decisiones = "") {
     const observacion = signos(f[10] ?? "");
     const r = { fila: i + 1, codigo, nombre, observacion, grupo: dec?.grupo || null, documento: dec?.documento ? documentoDe(dec.documento) : documentoDe(f[9] ?? ""), direccion: signos(f[12] ?? "").replace(/^[0\s.-]*$/, "").slice(0, 200) || null };
     const p = leerPlaca(codigo);
+    if (bajas.has(p.placa) && !p.marcada) return;
     const duda = (motivo) => {
       dudas.push({ fila: r.fila, codigo, nombre: crudo, linea: f[7] ?? "", observacion: f[10] ?? "", motivo });
       enDuda.push({ nombre, documento: r.documento, cero: p.cero });
@@ -192,7 +200,7 @@ export function leerSocios(csv, hoy, decisiones = "") {
   // Sin vehículo no hay dónde guardar su observación: se avisa, no se pierde.
   const avisos = listas.filter((b) => !b.placa && b.observacion && !/^TITULAR$/i.test(b.observacion))
     .map((b) => ({ fila: b.fila, codigo: b.codigo, nombre: b.nombre, linea: b.linea ?? "", observacion: b.observacion, motivo: "Se carga, pero sin vehículo no se guarda su observación" }));
-  return { personas, vehiculos, bloqueados, enDuda, avisos, sinVehiculo: personas.filter((p) => p.lineas.length && !vehiculos.some((v) => v.persona === p.clave)).length, dudas: dudas.sort((a, b) => a.fila - b.fila) };
+  return { personas, vehiculos, bloqueados, bajas, enDuda, avisos, sinVehiculo: personas.filter((p) => p.lineas.length && !vehiculos.some((v) => v.persona === p.clave)).length, dudas: dudas.sort((a, b) => a.fila - b.fila) };
 }
 
 // Qué falta en el sistema. Lo que ya está no se toca, tampoco lo que después se dio de baja o cambió de placa o de titular: se informa en `choques`.
@@ -216,7 +224,7 @@ export function planificar(datos, hay, exentar, tope) {
   const tuvieron = (placa) => hay.placas.filter((h) => h.valor === placa).flatMap((h) => (titulares.get(h.vehiculo_id) ?? []).map((t) => t.persona_id));
   const previas = new Set(hay.previas.filter((h) => h.gestion === exentar?.gestion).map((h) => h.vehiculo_id));
   const ids = new Map(), usados = new Set();
-  const enLista = new Set(datos.vehiculos.map((v) => v.placa));
+  const enLista = new Set([...datos.vehiculos.map((v) => v.placa), ...datos.bajas]); // lo que se da de baja no se confunde con otro suyo
   const personas = [], vehiculos = [], exentos = [], bloqueados = [], cierres = [], completar = [];
   for (const p of datos.personas) {
     let ya = p.documento ? porDoc.get(p.documento) : undefined;
@@ -250,7 +258,7 @@ export function planificar(datos, hay, exentar, tope) {
     if (!ceros.size) continue;
     const otraFila = datos.enDuda.some((d) => !d.cero && ((d.documento && d.documento === p.documento) || dudosos(d, p)));
     const enSuLista = new Set(datos.vehiculos.filter((v) => v.persona === p.clave).map((v) => v.placa));
-    const conVehiculo = hay.vehiculos.some((x) => x.titular_id === ya.id && x.placa_actual && !enSuLista.has(x.placa_actual));
+    const conVehiculo = hay.vehiculos.some((x) => x.titular_id === ya.id && x.placa_actual && !enSuLista.has(x.placa_actual) && !datos.bajas.has(x.placa_actual));
     for (const a of hay.afiliaciones) {
       if (a.persona_id !== ya.id || a.vigente_hasta || p.lineas.includes(a.linea_codigo) || !(ceros.has(a.linea_codigo) || !p.lineas.length)) continue;
       if (otraFila) choque(p.nombre, "Tiene «0» y otra fila sin «0» que está en duda: sigue como socio hasta aclararla");
@@ -281,9 +289,16 @@ export function planificar(datos, hay, exentar, tope) {
       if (movil || doble) completar.push({ id: ya.id, movil, doble, partes });
     }
   }
+  // Quien se queda sin vehículo en esa línea, y tampoco tiene otra fila de ella en la lista, deja de estar afiliado a ella. Lo demás de la persona no cambia.
+  const seVa = (v) => datos.bajas.has(v.placa_actual);
+  const bajas = hay.vehiculos.filter(seVa);
+  const codigoDe = new Map(hay.lineas.map((l) => [l.id, l.codigo]));
+  const sigue = new Set([...hay.vehiculos.filter((v) => v.placa_actual && !seVa(v)).map((v) => `${v.titular_id}/${codigoDe.get(v.linea_id)}`), ...datos.personas.flatMap((p) => p.lineas.map((l) => `${ids.get(p.clave)}/${l}`))]);
+  const seVan = new Set(bajas.map((v) => `${v.titular_id}/${codigoDe.get(v.linea_id)}`));
+  const desafiliar = hay.afiliaciones.filter((a) => !a.vigente_hasta && seVan.has(deLinea(a)) && !sigue.has(deLinea(a)) && !cierres.includes(a.id)).map((a) => a.id);
   // El número no se repite entre vehículos activos: si dos lo piden, o uno ya lo tiene, no se pone y queda en la nota.
   const usos = new Map();
-  for (const x of [...vehiculos, ...completar, ...hay.vehiculos.map((v) => ({ movil: v.baja_fecha ? null : v.nro_movil }))]) if (x.movil) usos.set(x.movil, (usos.get(x.movil) ?? 0) + 1);
+  for (const x of [...vehiculos, ...completar, ...hay.vehiculos.map((v) => ({ movil: v.baja_fecha || seVa(v) ? null : v.nro_movil }))]) if (x.movil) usos.set(x.movil, (usos.get(x.movil) ?? 0) + 1);
   const repetido = (x) => Boolean(x.movil) && usos.get(x.movil) > 1;
   const repetidos = [...vehiculos, ...completar].filter(repetido).length;
   const nuevos = vehiculos.map((v) => (repetido(v) ? { ...v, movil: null, nota: [textoMovil(v.movil), v.nota].filter(Boolean).join(" · ").slice(0, 500) } : v));
@@ -305,5 +320,5 @@ export function planificar(datos, hay, exentar, tope) {
   }
   const usadas = new Set([...personas.flatMap((p) => p.lineas), ...vehiculos.map((v) => v.linea), ...bloqueados.map((b) => b.linea)]);
   const codigos = new Set(hay.lineas.map((l) => l.codigo));
-  return { lineas: [...usadas].filter((l) => !codigos.has(l)), personas, vehiculos: nuevos, bloqueados, cierres, reabiertas, exentos, ids, choques, completar: completos, repetidos };
+  return { lineas: [...usadas].filter((l) => !codigos.has(l)), personas, vehiculos: nuevos, bloqueados, cierres, bajas: bajas.map((v) => v.id), desafiliar, reabiertas, exentos, ids, choques, completar: completos, repetidos };
 }

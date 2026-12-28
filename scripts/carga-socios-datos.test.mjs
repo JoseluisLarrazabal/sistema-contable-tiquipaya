@@ -241,3 +241,21 @@ test("lo decidido a mano une o separa filas, corrige el documento y el número d
   assert.deepEqual([p.choques, p.personas.map((x) => x.id)], [[], ["p1", null]]);
   assert.throws(() => leerSocios([CAB, ...filas].join("\n"), "2026-12-23", "3;a;dudoso;"), /sin sentido/);
 });
+
+test("las placas de baja no se cargan; las ya cargadas se dan de baja y solo se desafilia a quien se queda sin vehículo en la línea", () => {
+  const filas = [f("1111 AAA", "FICTICIO PRUEBA JUAN", "MOVIL - 7"), f("2222 BBB", "FICTICIO PRUEBA JUAN", "MOVIL - 8"), f("3333 CCC", "INVENTADA MUESTRA ANA", "MOVIL - 9"), f("4444 DDD", "INVENTADA MUESTRA ANA", "120")];
+  const bajas = "1111 AAA\n3333CCC\r\n";
+  const d = leerSocios([CAB, ...filas].join("\n"), "2026-12-23", "", bajas);
+  assert.deepEqual([d.vehiculos.map((v) => v.placa), d.personas.map((p) => p.lineas), d.dudas], [["2222BBB", "4444DDD"], [["RADIOMOVIL"], ["L120"]], []]);
+  const linea = { "1111AAA": "RM", "2222BBB": "RM", "3333CCC": "RM", "4444DDD": "L" };
+  const { hay } = correr(filas);
+  hay.lineas = [{ id: "RM", codigo: "RADIOMOVIL" }, { id: "L", codigo: "L120" }];
+  hay.vehiculos.forEach((v) => { v.linea_id = linea[v.placa_actual]; });
+  hay.afiliaciones.forEach((a, i) => { a.id = `a${i}`; });
+  const plan = planificar(d, hay, EX, "2025-12-01");
+  const ana = hay.personas.find((p) => /ANA/.test(p.nombre)).id;
+  assert.deepEqual(plan.bajas, hay.vehiculos.filter((v) => ["1111AAA", "3333CCC"].includes(v.placa_actual)).map((v) => v.id));
+  assert.deepEqual(plan.desafiliar, hay.afiliaciones.filter((a) => a.persona_id === ana && a.linea_codigo === "RADIOMOVIL").map((a) => a.id));
+  assert.deepEqual([plan.choques, plan.personas, plan.vehiculos], [[], [], []]);
+  assert.throws(() => leerSocios([CAB, ...filas].join("\n"), "2026-12-23", "", "no es placa"), /sin placa/);
+});
