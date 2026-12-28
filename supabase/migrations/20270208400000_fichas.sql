@@ -123,7 +123,7 @@ revoke all on function public.registrar_vehiculo(text, text, uuid, text, uuid, d
 grant execute on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, boolean, text) to authenticated;
 
 -- Al dejar de ser radio móvil el número se quita solo.
-select pg_temp.parchar_ficha('public.guardar_vehiculo(uuid, text, uuid, text, integer, text)', true,
+select pg_temp.parchar_ficha('public.guardar_vehiculo(uuid, text, uuid, text, boolean, text, integer, text)', true,
   'p_nota text DEFAULT NULL::text)', 'p_nota text DEFAULT NULL::text, p_es_doble boolean DEFAULT NULL::boolean, p_nro_movil text DEFAULT NULL::text)',
   'perform app.fijar_contexto_auditoria(null);', 'if nullif(btrim(p_nro_movil), '''') is not null
      and coalesce(p_modalidad, (select x.modalidad from app.vehiculo x where x.id = p_id and x.org_id = v_org)) <> ''radio_movil'' then
@@ -133,8 +133,8 @@ select pg_temp.parchar_ficha('public.guardar_vehiculo(uuid, text, uuid, text, in
   'anio = nullif(coalesce(p_anio, anio), 0),', 'anio = nullif(coalesce(p_anio, anio), 0), es_doble = coalesce(p_es_doble, es_doble),
     nro_movil = case when coalesce(p_modalidad, modalidad) <> ''radio_movil'' then null when p_nro_movil is null then nro_movil
                      else app.nro_movil(p_nro_movil) end,');
-revoke all on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text, boolean, text) from public, anon;
-grant execute on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text, boolean, text) to authenticated;
+revoke all on function public.guardar_vehiculo(uuid, text, uuid, text, boolean, text, integer, text) from public, anon;
+grant execute on function public.guardar_vehiculo(uuid, text, uuid, text, boolean, text, integer, text) to authenticated;
 
 -- ---------------------------------------------------------------- usuario
 alter table app.usuario_rol
