@@ -35,22 +35,3 @@ begin
   execute v_def;
 end $$;
 
-select pg_temp.parchar('public.registrar_vehiculo(text, text, uuid, text, uuid, date)',
-  'p_desde date DEFAULT NULL::date)', 'p_desde date DEFAULT NULL::date, p_anio integer DEFAULT NULL::integer, p_nota text DEFAULT NULL::text)',
-  '  if v_placa is null then', '  if p_anio is not null and p_anio not between 1950 and extract(year from app.hoy())::int + 1 then' || chr(10)
-    || '    raise exception ''el año del vehículo no es válido'' using errcode = ''P0001'';' || chr(10) || '  end if;' || chr(10) || '  if v_placa is null then',
-  'insert into app.vehiculo (org_id, codigo, linea_id, modalidad)', 'insert into app.vehiculo (org_id, codigo, linea_id, modalidad, anio, nota)',
-  'p_linea_id, p_modalidad)' || chr(10) || '  returning', 'p_linea_id, p_modalidad, p_anio, app.obl_texto(to_jsonb(p_nota), ''la nota'', 500, false))' || chr(10) || '  returning');
-
-select pg_temp.parchar('public.guardar_vehiculo(uuid, text, uuid, text)',
-  'p_modalidad text)', 'p_modalidad text, p_anio integer DEFAULT NULL::integer, p_nota text DEFAULT NULL::text)',
-  '  if p_linea_id is not null then', '  if p_anio <> 0 and p_anio not between 1950 and extract(year from app.hoy())::int + 1 then' || chr(10)
-    || '    raise exception ''el año del vehículo no es válido'' using errcode = ''P0001'';' || chr(10) || '  end if;' || chr(10) || '  if p_linea_id is not null then',
-  'modalidad = coalesce(p_modalidad, modalidad)', 'modalidad = coalesce(p_modalidad, modalidad), anio = nullif(coalesce(p_anio, anio), 0),' || chr(10)
-    || '    nota = case when p_nota is null then nota else app.obl_texto(to_jsonb(p_nota), ''la nota'', 500, false) end');
-drop function pg_temp.parchar(regprocedure, text[]);
-
-revoke all on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text) from public, anon;
-revoke all on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text) from public, anon;
-grant execute on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text) to authenticated;
-grant execute on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text) to authenticated;
