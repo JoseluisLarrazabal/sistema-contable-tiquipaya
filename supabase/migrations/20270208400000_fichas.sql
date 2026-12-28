@@ -20,14 +20,14 @@ end $$;
 
 -- ---------------------------------------------------------------- columnas
 alter table app.persona
-  add column fecha_nacimiento date check (fecha_nacimiento >= date '1900-01-01'),
-  add column tipo_ingreso text check (btrim(tipo_ingreso) <> '' and length(tipo_ingreso) <= 60);
+  add column if not exists fecha_nacimiento date check (fecha_nacimiento >= date '1900-01-01'),
+  add column if not exists tipo_ingreso text check (btrim(tipo_ingreso) <> '' and length(tipo_ingreso) <= 60);
 alter table app.vehiculo
-  add column es_doble boolean not null default false,
-  add column nro_movil text check (nro_movil ~ '^[1-9][0-9]{0,5}$'), -- solo dígitos, sin ceros delante: 777, 0777 y «Móvil 777» no conviven
-  add constraint vehiculo_movil_solo_radio check (nro_movil is null or modalidad = 'radio_movil');
+  add column if not exists es_doble boolean not null default false,
+  add column if not exists nro_movil text check (nro_movil ~ '^[1-9][0-9]{0,5}$'), -- solo dígitos, sin ceros delante: 777, 0777 y «Móvil 777» no conviven
+  add constraint if not exists vehiculo_movil_solo_radio check (nro_movil is null or modalidad = 'radio_movil');
 -- ID-05: el número no se repite entre los vehículos activos.
-create unique index vehiculo_movil_unico on app.vehiculo (org_id, nro_movil) where baja_fecha is null;
+create unique index if not exists vehiculo_movil_unico on app.vehiculo (org_id, nro_movil) where baja_fecha is null;
 
 -- El mensaje para quien lo escribe; la restricción de la columna es el respaldo.
 create function app.nro_movil(p text) returns text language plpgsql immutable set search_path = '' as $$
