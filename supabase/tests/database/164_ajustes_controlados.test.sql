@@ -124,6 +124,13 @@ select is((select cantidad < minimo from public.materiales()), true, 'la lista d
 select is(pg_temp.err($$select public.guardar_minimo('PANTER', 0)$$) like 'P0001: El mínimo va%', true, 'el mínimo es de uno en adelante');
 select is(pg_temp.err($$select public.guardar_minimo('PANTER', null)$$), 'ok', 'y se puede quitar');
 select is(pg_temp.err($$select public.guardar_minimo('NADA', 1)$$), 'P0002: Artículo no encontrado.', 'artículo que no existe');
+select is((select unidad from public.materiales()), 'Unidad', 'sin elegirla, se cuenta por unidad');
+select is(pg_temp.err($$select public.guardar_minimo('PANTER', 5, 'Par')$$), 'ok', 'la unidad se cambia');
+select is(pg_temp.err($$select public.guardar_minimo('PANTER', 6)$$), 'ok', 'cambiar solo el mínimo');
+select is((select unidad || ' ' || minimo from public.materiales()), 'Par 6', 'no toca la unidad');
+select is(pg_temp.err($$select public.guardar_minimo('PANTER', 6, 'Costal')$$), 'P0001: Elige la unidad de la lista.', 'una unidad fuera de la lista se rechaza');
+select is(pg_temp.err($$select public.crear_articulo('{"codigo":"LOGO","nombre":"Logos","precio":10,"cuenta_inventario":"13","cuenta_venta":"41","cuenta_costo":"61","unidad":"Juego","minimo":4}')$$), 'ok', 'el alta admite unidad y stock mínimo');
+select is((select unidad || ' ' || minimo || ' ' || cantidad from public.materiales() where codigo = 'LOGO'), 'Juego 4 0', 'y quedan puestos, con stock cero');
 
 -- ============================================================ deudas
 create function pg_temp.reclas(p_k text, p_deuda text, p_mas jsonb) returns text language sql as $$

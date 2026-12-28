@@ -10,6 +10,7 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { guardarMinimo } from "./acciones";
 import { AnularInicial } from "./anular-inicial";
+import { CampoUnidad } from "./unidad";
 import { exigirLectura, type Material, type Movimiento } from "./datos";
 
 export const metadata = { title: "Materiales" };
@@ -54,14 +55,17 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
       </div>
       <div className="recent" role="region" aria-label="Existencias" tabIndex={0}>
         <table className="tbl cta-tabla inv-tbl">
-          <thead><tr><th scope="col">Artículo</th><th scope="col" className="num">Precio Bs</th><th scope="col" className="num">Unidades</th><th scope="col" className="num">Valor Bs</th><th scope="col" className="num">Cuenta</th></tr></thead>
+          <thead><tr><th scope="col">Artículo</th><th scope="col">Unidad</th><th scope="col" className="num">Stock</th><th scope="col" className="num">Stock mínimo</th><th scope="col" className="num">Costo por unidad (Bs)</th><th scope="col" className="num">Precio de venta (Bs)</th><th scope="col" className="num">Costo del stock (Bs)</th><th scope="col" className="num">Cuenta</th></tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={5} className="vacio">Todavía no hay artículos.{actua && " El primero lo crea Contabilidad con «Nuevo artículo»."}</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={8} className="vacio">Todavía no hay artículos.{actua && " El primero lo crea Contabilidad con «Nuevo artículo»."}</td></tr>}
             {filas.map((f) => (
               <tr key={f.codigo}>
                 <td><Link href={`/materiales?articulo=${encodeURIComponent(f.codigo)}`} aria-current={f.codigo === codigo ? "true" : undefined}>{f.nombre}</Link>{!f.activo && <span className="tag-void">Inactivo</span>}</td>
+                <td>{f.unidad}</td>
+                <td className="num">{f.cantidad}{f.activo && f.minimo !== null && f.cantidad < f.minimo && <span className="tag-void">Bajo</span>}</td>
+                <td className="num">{f.minimo ?? "—"}</td>
+                <td className="num">{f.cantidad ? bs(Number(f.valor) / f.cantidad) : "—"}</td>
                 <td className="num">{f.precio === null ? "Sin precio" : bs(f.precio)}</td>
-                <td className="num">{f.cantidad}{f.activo && f.minimo !== null && f.cantidad < f.minimo && <span className="tag-void">Mínimo {f.minimo}</span>}</td>
                 <td className="num">{bs(f.valor)}</td>
                 <td className="num">{f.cuenta}</td>
               </tr>
@@ -69,7 +73,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           </tbody>
         </table>
       </div>
-      {filas.length > 0 && <p>Valor total en existencia: <b className="num">Bs {formatearMonto(total)}</b>.</p>}
+      {filas.length > 0 && <p>Costo total del stock: <b className="num">Bs {formatearMonto(total)}</b>. El costo es lo que pagó el sindicato; el costo por unidad es el promedio de las compras.</p>}
 
       {elegido && (
         <>
@@ -79,7 +83,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           </div>
           <div className="recent" role="region" aria-label={`Movimientos de ${elegido.nombre}`} tabIndex={0}>
             <table className="tbl tbl-fija cta-mov">
-              <thead><tr><th scope="col">Fecha</th><th scope="col">Qué</th><th scope="col">Documento</th><th scope="col" className="num">Unidades</th><th scope="col" className="num">Valor Bs</th><th scope="col" className="num">Quedan</th><th scope="col" className="num">Valen Bs</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
+              <thead><tr><th scope="col">Fecha</th><th scope="col">Qué</th><th scope="col">Documento</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Costo Bs</th><th scope="col" className="num">Stock</th><th scope="col" className="num">Costo del stock Bs</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
               <tbody>
                 {movs.length === 0 && <tr><td colSpan={8} className="vacio">Sin movimientos.{actua && <> Si ya hay unidades en el estante, carga la <Link href="/materiales/inicial">existencia inicial</Link> antes de comprar.</>}</td></tr>}
                 {movs.map((v, i) => (
@@ -103,10 +107,11 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           </div>
           {actua && (
             <details className="acc">
-              <summary>Aviso de mínimo{elegido.minimo !== null && `: ${elegido.minimo}`}</summary>
-              <FormAccion key={`${elegido.codigo}|${elegido.minimo}`} accion={guardarMinimo} boton="Guardar el mínimo">
+              <summary>Unidad y stock mínimo</summary>
+              <FormAccion key={`${elegido.codigo}|${elegido.minimo}|${elegido.unidad}`} accion={guardarMinimo} boton="Guardar">
                 <input type="hidden" name="articulo" value={elegido.codigo} />
-                <Campo id="mat-min" name="minimo" inputMode="numeric" maxLength={6} etiqueta="Avisar cuando queden menos de" defaultValue={elegido.minimo ?? ""} ayuda="Vacío: no avisa." />
+                <Campo id="mat-min" name="minimo" inputMode="numeric" maxLength={6} etiqueta="Stock mínimo" defaultValue={elegido.minimo ?? ""} ayuda="Avisa cuando queden menos. Vacío: no avisa." />
+                <CampoUnidad valor={elegido.unidad} />
               </FormAccion>
             </details>
           )}
