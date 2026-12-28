@@ -138,10 +138,10 @@ grant execute on function public.guardar_vehiculo(uuid, text, uuid, text, boolea
 
 -- ---------------------------------------------------------------- usuario
 alter table app.usuario_rol
-  add column primer_apellido text check (length(primer_apellido) between 1 and 80),
-  add column segundo_apellido text check (length(segundo_apellido) between 1 and 80),
-  add column celular text check (length(celular) between 1 and 30),
-  add column ci text check (length(ci) between 1 and 30);
+  add column if not exists primer_apellido text check (length(primer_apellido) between 1 and 80),
+  add column if not exists segundo_apellido text check (length(segundo_apellido) between 1 and 80),
+  add column if not exists celular text check (length(celular) between 1 and 30),
+  add column if not exists ci text check (length(ci) between 1 and 30);
 
 -- El nombre que se imprime: «Nombre para firmar» y el primer apellido, salvo que ya lo traiga (sin mirar mayúsculas, tildes ni signos).
 create or replace function app.nombre_de(p_org uuid, p_user uuid) returns text
