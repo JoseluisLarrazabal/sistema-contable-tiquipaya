@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, selloDe, ticketDe, ticketDeCobro, type ReciboImpreso } from "./impresion.ts";
+import { armarImpresion, bsCorto, camposHR, parsearAjuste, partesFecha, selloDe, ticketDe, ticketDeCobro, vaEnRollo, type ReciboImpreso } from "./impresion.ts";
 
 const r: ReciboImpreso = {
   operacion_id: "x", serie: "HR", numero: 18705, copia: false, anulado: false, fecha: "2026-11-03", hora: "14:14",
@@ -138,6 +138,16 @@ test("rollo: materiales con varias líneas, ahorro y el sello de anulado antes q
   const d = ticketDe({ ...r, serie: "RC", semana: null, gestion: null, placa: null, linea: null, moneda: "USD", tc: 6.96, total: 1000 });
   assert.equal(d.enDolares, true);
   assert.deepEqual(d.datos.at(-1), ["Tipo de cambio", "Bs 6,96 por dólar"]);
+});
+
+test("rollo: la devolución de ahorro va con sus tres firmas; los demás egresos siguen en carta", () => {
+  const dev: ReciboImpreso = { ...r, serie: "AH", beneficiario: "Ana Rojas", documento: "123", responsable: "Luz Paz", caja_nombre: "Caja de ahorro Bs", glosa: "Devolución", respaldo: null, total: 150, copia: true };
+  assert.deepEqual([vaEnRollo(dev), vaEnRollo({ ...dev, serie: "EG" }), vaEnRollo(r)], [true, false, true]);
+  const t = ticketDe(dev);
+  assert.deepEqual([t.titulo, t.total, t.sello, t.lineas.length], ["Devolución de ahorro", 15000, "COPIA", 0]);
+  assert.deepEqual(t.firmas, { interesado: "Ana Rojas", documento: "123", responsable: "Luz Paz" });
+  assert.deepEqual(t.datos, [["Se devuelve a", "Ana Rojas"], ["Sale de", "Caja de ahorro Bs"], ["Glosa", "Devolución"]]);
+  assert.equal(ticketDe({ ...r, serie: "AH" }).firmas, undefined);
 });
 
 test("la hoja de ruta reimpresa no lleva COPIA; los demás recibos sí, y ANULADO siempre", () => {
