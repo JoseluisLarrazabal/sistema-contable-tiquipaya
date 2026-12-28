@@ -1,8 +1,9 @@
 -- La tasa oficial del BCB se registra sola (CTO, 28-dic): la lee el servidor web y la guarda con la clave de servicio al primer pedido del día
 -- (src/lib/tasa.ts). La que registre o corrija una persona siempre gana: esta función nunca toca una tasa que ya existe.
 
--- Devuelve la tasa vigente de esa fecha, o null si no registró ninguna: algo vivo ya usó otra ese día, o la leída se aleja más de 20 % de la
--- registrada más cercana (la página pudo leerse mal). En esos casos queda el registro manual (public.guardar_tipo_cambio).
+-- Devuelve la tasa vigente de esa fecha, o null si no registró ninguna: algo vivo ya usó otra ese día, o la leída se aleja más de 20 % tanto de
+-- la registrada más cercana como de la más cercana que registró el sistema (la página pudo leerse mal). En esos casos queda el registro manual
+-- (public.guardar_tipo_cambio). Mirar también la del sistema hace que una tasa a mano muy distinta no frene la del BCB al día siguiente.
 create function public.registrar_tasa_bcb(p_org uuid, p_fecha date, p_valor numeric, p_evidencia text) returns numeric
 language plpgsql security definer set search_path = ''
 as $$
@@ -10,7 +11,7 @@ declare
   v_hoy date := app.hoy(p_org);
   v_ev text := nullif(btrim(p_evidencia), '');
   v_valor numeric;
-  v_ref numeric;
+  v_cerca boolean;
 begin
   if v_hoy is null then
     raise exception 'La organización no existe.' using errcode = 'P0001';
@@ -37,8 +38,11 @@ begin
   if exists (select 1 from app.tasas_vivas(p_org, p_fecha) t (tc) where t.tc <> p_valor) then
     return null;
   end if;
-  select t.valor into v_ref from app.tipo_cambio t where t.org_id = p_org order by abs(t.fecha - p_fecha), t.fecha > p_fecha limit 1;
-  if abs(p_valor - v_ref) / v_ref > 0.20 then -- sin ninguna registrada, v_ref es null y no frena
+  select bool_or(abs(p_valor - r.valor) <= 0.20 * r.valor) into v_cerca from (
+    (select t.valor from app.tipo_cambio t where t.org_id = p_org order by abs(t.fecha - p_fecha), t.fecha > p_fecha limit 1)
+    union all
+    (select t.valor from app.tipo_cambio t where t.org_id = p_org and t.creado_por is null order by abs(t.fecha - p_fecha), t.fecha > p_fecha limit 1)) r;
+  if not v_cerca then -- sin ninguna registrada, v_cerca es null y no frena
     return null;
   end if;
   insert into app.tipo_cambio (org_id, fecha, valor, fuente, evidencia) values (p_org, p_fecha, p_valor, 'BCB', v_ev);

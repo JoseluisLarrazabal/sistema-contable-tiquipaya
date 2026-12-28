@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(35);
 
 -- La tasa oficial del BCB se registra sola (registrar_tasa_bcb, solo el servidor). Lo que registre una persona manda.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date from app.org where id = p_org $$;
@@ -9,10 +9,12 @@ create temp table quien (rol text primary key, id uuid, org uuid);
 insert into quien values
   ('ADM', 'a0000000-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001'),
   ('CON', 'a0000000-0000-0000-0000-00000000000c', 'aaaaaaaa-0000-0000-0000-000000000001'),
-  ('ADM-B', 'b0000000-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000001');
+  ('ADM-B', 'b0000000-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000001'),
+  ('ADM-C', 'c0000000-0000-0000-0000-00000000000c', 'cccccccc-0000-0000-0000-000000000002');
 grant select on quien to authenticated;
 insert into auth.users (id, email) select id, lower(rol) || '@test.local' from quien;
-insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B');
+insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A'), ('bbbbbbbb-0000-0000-0000-000000000001', 'Org B'),
+  ('cccccccc-0000-0000-0000-000000000002', 'Org C'), ('dddddddd-0000-0000-0000-000000000001', 'Org D');
 insert into app.usuario_rol (org_id, user_id, rol) select org, id, split_part(rol, '-', 1)::app.rol from quien;
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', (select id from quien where rol = p)), true) $$;
@@ -99,6 +101,26 @@ delete from app.tipo_cambio where org_id = 'aaaaaaaa-0000-0000-0000-000000000001
 select is(pg_temp.bcb(11.68), null::numeric, 'con algo vivo a otra tasa, no registra');
 select is(pg_temp.bcb(11.75), 11.75::numeric, 'la misma tasa que se usó, sí');
 select is((select count(*)::int from app.tipo_cambio where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 2, 'una por fecha');
+
+-- ============================================================ con qué se compara
+-- Org C: el sistema registró hace días 6,96 y después 11,68; la contadora pone 9,70 a mano.
+insert into app.tipo_cambio (org_id, fecha, valor, fuente, evidencia, creado_por) values
+  ('cccccccc-0000-0000-0000-000000000002', '2027-06-01', 6.96, 'BCB', 'vieja del sistema', null),
+  ('cccccccc-0000-0000-0000-000000000002', '2027-06-10', 11.68, 'BCB', 'del sistema', null);
+select pg_temp.como('ADM-C');
+select is(public.guardar_tipo_cambio('2027-06-11', 9.70, 'manual', 'acordada', null, true) ->> 'requiere_confirmar', 'false', 'una tasa a mano muy distinta');
+select is(pg_temp.bcb(11.68, '2027-06-12', 'cccccccc-0000-0000-0000-000000000002'), 11.68::numeric,
+  'al día siguiente la del BCB vuelve sola: está cerca de la última que registró el sistema');
+select public.guardar_tipo_cambio('2027-06-13', 9.70, 'manual', 'acordada', null, true);
+select is(pg_temp.bcb(14.50, '2027-06-14', 'cccccccc-0000-0000-0000-000000000002'), null::numeric, 'lejos de la más cercana y de la del sistema, no se registra');
+select is(pg_temp.fila('2027-06-14', 'cccccccc-0000-0000-0000-000000000002'), null::text, 'no queda nada');
+
+-- Org D, solo a mano: manda la más cercana en fecha, no la más vieja.
+insert into app.tipo_cambio (org_id, fecha, valor, fuente, evidencia, creado_por) values
+  ('dddddddd-0000-0000-0000-000000000001', '2027-06-01', 6.96, 'manual', 'vieja', 'a0000000-0000-0000-0000-00000000000a'),
+  ('dddddddd-0000-0000-0000-000000000001', '2027-06-14', 11.68, 'manual', 'cercana', 'a0000000-0000-0000-0000-00000000000a');
+select is(pg_temp.bcb(8.00, '2027-06-15', 'dddddddd-0000-0000-0000-000000000001'), null::numeric, 'cerca solo de la vieja, no');
+select is(pg_temp.bcb(11.70, '2027-06-15', 'dddddddd-0000-0000-0000-000000000001'), 11.70::numeric, 'cerca de la más cercana en fecha, sí');
 
 select * from finish();
 rollback;

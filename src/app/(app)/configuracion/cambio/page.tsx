@@ -54,7 +54,7 @@ async function Cambio(rol: Rol) {
       {edita && (
         <div className="caja">
           <h2 className="sec">{hay ? "Registrar la tasa de otro día" : "Registrar la tasa de hoy"}</h2>
-          {!hay && oficial !== null && <p className="hint">El BCB publica hoy {tasaTexto(oficial)}, pero no se registró sola: se aleja más de 20 % de la más cercana registrada, ya hay operaciones de hoy con otra tasa o falló el guardado. Compruébala en {enlace} y escríbela.</p>}
+          {!hay && oficial !== null && <p className="hint">El BCB publica hoy {tasaTexto(oficial)}, pero no se registró sola: se aleja más de 20 % de las registradas, ya hay operaciones de hoy con otra tasa o falló el guardado. Compruébala en {enlace} y escríbela.</p>}
           {!hay && oficial === null && <p className="hint">No se pudo leer la tasa de hoy en el BCB. Búscala en {enlace} y escríbela.</p>}
           {!hay && oficial === null && hoyTasa.ultima && <p className="hint">Se propone la última tasa registrada ({tasaTexto(hoyTasa.ultima.valor)}, del {formatearFecha(hoyTasa.ultima.fecha)}). Confírmala o cámbiala, y escribe de dónde sale la de hoy.</p>}
           <FormAccion accion={guardarTasa} boton="Guardar tasa">

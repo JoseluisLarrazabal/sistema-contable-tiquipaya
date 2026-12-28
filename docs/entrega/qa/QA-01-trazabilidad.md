@@ -38,8 +38,6 @@ Al 24-dic-2026. Las pruebas de base están en `supabase/tests/database/` (se cit
 | T13 | Si falla el servicio del BCB, avisa y se carga a mano | Si la página no responde o no trae la fecha, no se registra nada, se avisa y se escribe a mano con evidencia (`src/lib/bcb.test.ts`, `src/lib/tasa.test.ts`) |
 | T14 | El respaldo se restaura completo | `restauracion.sh` |
 
-Queda un caso sin prueba porque su función no existe todavía: T13.
-
 ## Gestión simulada completa (QA-04)
 
 La prueba 192 recorre la gestión del capítulo 9 solo con operaciones del sistema: apertura, 45 semanas de hojas con ahorro, cobro de una deuda, compra y venta de materiales, pagos, un equipo pagado desde el banco, planilla, depósito, devolución del ahorro, nivelación de 3 semanas, depreciación, revisión y cierre. Usa la gestión 2027 y datos inventados.
