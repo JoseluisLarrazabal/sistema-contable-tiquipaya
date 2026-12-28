@@ -81,7 +81,7 @@ Pedido del CEO: el plan crece sin programar (cajas chicas, dólares, custodia). 
 
 - `agregar_cuenta`: rechaza un código repetido («ya existe la cuenta X, Nombre»). `guardar_cuenta` no cambió (crea o edita).
 - `renombrar_cuenta`: solo nombre y rubro. El tipo de una cuenta de un plan en uso no cambia.
-- El rubro «Disponibilidades» no se admite en un grupo (ni al agregar ni al renombrar): la base reserva por prefijo y el asiento manual dejaría de ofrecer todo lo de dentro.
+- El rubro «Disponibilidades» no se admite en un grupo (ni al agregar ni al renombrar): la base reserva por prefijo y el asiento manual trataría como extraordinario todo lo de dentro.
 - `cambiar_estado_cuenta`: en un plan vigente o futuro no apaga una cuenta que usa una caja o banco, una regla vigente o programada de un concepto activo (incluye ahorro), una cuenta marcada de deudas, un inventario (concepto activo o con existencias), el arqueo, una operación que espera asiento (con la regla de su fecha, o en una retención) o la cuenta puente de una carga de apertura no anulada; tampoco con saldo distinto de cero (se suma por código entre versiones). El motivo queda en la bitácora.
 
 **Pantalla:** cuentas del plan vigente plegadas por grupo, buscador, agregar (se elige la cuenta madre; código, tipo, naturaleza, moneda y rubro vienen propuestos), cambiar nombre y rubro, apagar y encender. Los pasos de crear, importar y activar quedan debajo. En Cajas, el campo «Cuenta contable» ahora sugiere las cuentas.
@@ -94,4 +94,4 @@ Pedido del CEO: el plan crece sin programar (cajas chicas, dólares, custodia). 
 - La regla de un concepto inactivo no impide apagar. Reactivar el concepto tampoco se rechaza: la fila de conceptos de Configuración lo marca con su cuenta, y sus operaciones quedan sin asiento hasta corregir la regla o encender la cuenta.
 - La cuenta puente de la apertura no se puede apagar mientras haya una carga sin anular: no existe un «apertura terminada».
 - Guardar una regla en el mismo instante en que se apaga su cuenta no está serializado; Configuración lo avisa después.
-- Una cuenta con rubro «Disponibilidades» (la que se agrega junto a las cajas lo hereda) se trata como caja o banco: no aparece en el asiento manual.
+- Una cuenta con rubro «Disponibilidades» (la que se agrega junto a las cajas lo hereda) se trata como caja o banco: en el asiento manual sale con la alerta de uso extraordinario.

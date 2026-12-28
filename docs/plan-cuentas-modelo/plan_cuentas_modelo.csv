@@ -8,7 +8,7 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 1110103,Caja de ahorros de socios Contadora,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
 1110104,Caja de ahorros de socios Auxiliar,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
 1110105,Caja especial de ahorros Secretaria,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
-1110106,Caja moneda extranjera M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,true
+1110106,Caja general M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,true
 1110107,Efectivo de terceros en custodia,deudora,activo,true,false,BOB,Disponibilidades,11101,5,true
 1110108,Efectivo de terceros en custodia M/E,deudora,activo,true,false,USD,Disponibilidades,11101,5,false
 1110109,Caja chica Administración,deudora,activo,true,false,BOB,Disponibilidades,11101,5,false

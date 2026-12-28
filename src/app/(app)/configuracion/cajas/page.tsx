@@ -25,7 +25,7 @@ async function Cajas(rol: Rol) {
       {edita && (
         <div className="caja">
           <FormAccion accion={guardarCaja} boton="Guardar caja">
-            <Campo id="codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} ayuda="Si ya existe, se cambia su nombre y su cuenta." />
+            <Campo id="codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} placeholder="Ej.: ING-AUX" ayuda="Un nombre corto que inventas para distinguir esta caja, por ejemplo «ING-AUX». No es la cuenta contable. Si repites uno que ya existe, se corrige esa caja." />
             <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={80} />
             <div className="field">
               <label htmlFor="tipo">Tipo</label>
@@ -49,7 +49,7 @@ async function Cajas(rol: Rol) {
           <h2 className="sec">Cuenta de banco</h2>
           <p className="hint">Una cuenta de banco no se arquea ni recibe cobros: se mueve con traspasos, con egresos por cheque o transferencia y con sus comisiones e intereses. Puede haber varias por moneda.</p>
           <FormAccion accion={guardarCuentaBancaria} boton="Guardar cuenta de banco">
-            <Campo id="bn-codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} ayuda="Si ya existe, se cambia su nombre, el banco, el número y su cuenta." />
+            <Campo id="bn-codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} placeholder="Ej.: BCO-GENERAL" ayuda="Un nombre corto que inventas para distinguir esta cuenta, por ejemplo «BCO-GENERAL» o «BCO-AHORROS». No es el número del banco ni la cuenta contable. Si repites uno que ya existe, se corrige esa cuenta." />
             <Campo id="bn-nombre" name="nombre" etiqueta="Nombre" required maxLength={80} ayuda="Como se verá en Cajas, por ejemplo «Banco Unión Bs»." />
             <Campo id="bn-banco" name="banco" etiqueta="Banco" required maxLength={80} />
             <Campo id="bn-numero" name="numero" spellCheck={false} etiqueta="Número de cuenta" required maxLength={40} />

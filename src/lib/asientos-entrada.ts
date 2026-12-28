@@ -6,12 +6,14 @@ import { tasaMillonesimas, texto, type Invalido } from "./obligaciones-entrada.t
 import { UUID } from "./socios-entrada.ts";
 
 // Validación del asiento manual (docs/plan-asiento-manual.md). La misma función corre en el navegador y en el Server Action; la base decide
-// las reglas de negocio (cuentas prohibidas, periodo, persona, fondo). Las líneas viajan como JSON en un campo de texto (envio-pendiente.ts).
+// las reglas de negocio (cuentas, periodo, persona, fondo). Las líneas viajan como JSON en un campo de texto (envio-pendiente.ts).
 
 // me = dólares; personaNombre solo sirve para mostrar un envío restaurado.
 export type Linea = { cuenta: string; debe: string; haber: string; me: string; tc: string; fondo: string; persona: string; personaNombre: string };
 export const LINEA_VACIA: Linea = { cuenta: "", debe: "", haber: "", me: "", tc: "", fondo: "", persona: "", personaNombre: "" };
-export type CuentaOpcion = { codigo: string; nombre: string; clase: string; moneda: string; persona: boolean };
+// reservada: cuenta que lleva su detalle en otro apartado; a mano es un asiento extraordinario, que mueve el libro y no el detalle.
+export type Reservada = "caja" | "banco" | "sin_alta" | "deuda" | "inventario" | "ahorro";
+export type CuentaOpcion = { codigo: string; nombre: string; clase: string; moneda: string; persona: boolean; reservada?: Reservada | null };
 
 export type EntradaAsiento = { fecha: string; glosa: string; respaldo: string; lineas: string };
 export const MAX_LINEAS = 100;

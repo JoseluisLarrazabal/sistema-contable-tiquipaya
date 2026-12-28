@@ -28,6 +28,7 @@ const CAUSAS: Record<Movimiento["causa"], string> = {
   solo_libro: "Está en el libro y no en el detalle",
   sin_linea: "Está en el detalle y no en el libro",
   importe: "Importe distinto",
+  extraordinario: "Asiento extraordinario",
 };
 const usd = (n: number) => `${dinero(n)} USD`;
 
@@ -64,8 +65,9 @@ function Movimientos({ c, g }: { c: Cuenta; g: Grupo }) {
         return (
           <li key={i}>
             <div className="con-que">
-              <p><span className={`etq ${m.causa === "sin_asiento" ? "etq-aviso" : "etq-falta"}`}>{CAUSAS[m.causa]}</span> <b>{formatearFecha(m.fecha)}</b></p>
+              <p><span className={`etq ${m.causa === "sin_asiento" || m.causa === "extraordinario" ? "etq-aviso" : "etq-falta"}`}>{CAUSAS[m.causa]}</span> <b>{formatearFecha(m.fecha)}</b></p>
               <p>{que}</p>
+              {m.causa === "extraordinario" && <p>{m.glosa} · Respaldo: {m.respaldo}</p>}
               <p className="con-lados">Libro {dinero(m.libro)} · {GRUPOS[g].detalle} {dinero(m.detalle)}
                 {enUsd && <> (en dólares: {usd(m.libro_me ?? 0)} y {usd(m.detalle_me ?? 0)})</>}</p>
               <Enlaces m={m} detalle={que} />
@@ -107,10 +109,11 @@ function FilaCuenta({ c, g, corte }: { c: Cuenta; g: Grupo; corte: string }) {
       </li>
     );
   }
+  const extra = c.estado === "extraordinario";
   return (
-    <li className="con-cta con-mal">
+    <li className={extra ? "con-cta con-mal con-extra" : "con-cta con-mal"}>
       {cabeza}
-      <p className="etq etq-falta"><Icono nombre="triangle-alert" />No coincide</p>
+      <p className={extra ? "etq etq-aviso" : "etq etq-falta"}><Icono nombre={extra ? "circle-alert" : "triangle-alert"} />{extra ? "Solo por asiento extraordinario" : "No coincide"}</p>
       <dl className="con-cifras">
         <div><dt>Libro</dt><dd>{dinero(c.libro)}{enUsd && <small>{usd(c.libro_me ?? 0)}</small>}</dd></div>
         <div><dt>{GRUPOS[g].detalle}</dt><dd>{dinero(c.detalle)}{enUsd && <small>{usd(c.detalle_me ?? 0)}</small>}</dd></div>
@@ -123,13 +126,17 @@ function FilaCuenta({ c, g, corte }: { c: Cuenta; g: Grupo; corte: string }) {
 
 function Veredicto({ d }: { d: Conciliacion }) {
   if (d.cuentas === 0) return <p className="rep-vacio">No hay movimientos hasta el {formatearFecha(d.corte)}: todavía no hay nada que comparar.</p>;
+  const extra = d.extraordinarias === 1 ? "1 cuenta difiere solo por un asiento extraordinario" : `${d.extraordinarias} cuentas difieren solo por asientos extraordinarios`;
+  if (d.diferencias === 0 && d.extraordinarias > 0) {
+    return <p className="lib-aviso ef-comprueba con-aviso-extra"><Icono nombre="circle-alert" /><span><b>Sin diferencias por corregir</b> al {formatearFecha(d.corte)}. {extra}: abajo, con su glosa y respaldo.</span></p>;
+  }
   if (d.diferencias === 0) {
     return <p className="lib-aviso ef-comprueba"><Icono nombre="check" /><span><b>Todo coincide</b> al {formatearFecha(d.corte)}.</span></p>;
   }
   return (
     <p className="lib-aviso ef-comprueba lib-error">
       <Icono nombre="circle-alert" />
-      <span><b>{d.diferencias === 1 ? "1 cuenta no coincide" : `${d.diferencias} cuentas no coinciden`}</b> al {formatearFecha(d.corte)}. Abajo están los movimientos que lo explican. Diferencia = libro menos detalle.</span>
+      <span><b>{d.diferencias === 1 ? "1 cuenta no coincide" : `${d.diferencias} cuentas no coinciden`}</b> al {formatearFecha(d.corte)}. Abajo están los movimientos que lo explican. Diferencia = libro menos detalle.{d.extraordinarias > 0 && ` Además, ${extra}.`}</span>
     </p>
   );
 }

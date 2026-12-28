@@ -6,7 +6,7 @@
 | Orden del CTO | 24-dic: implementar las mejoras y correcciones del CEO «y adaptarlas al plan de implementación, que quede un solo nuevo plan» |
 | Alcance | Todo P1, P2 y P3 al 28-dic: nada queda para enero (CTO, 21-dic) |
 | Ajustes del CEO | Contraste punto por punto: [`fuentes/respuestas-ceo-2026-12-23-informe.md`](fuentes/respuestas-ceo-2026-12-23-informe.md). Formato de los libros: [`fuentes/especificacion-libro-diario-ceo-v2.md`](fuentes/especificacion-libro-diario-ceo-v2.md) |
-| Estado al 27-dic | **272 de 326 puntos (83 %)**, sin contar los pedidos posteriores al 21-dic, que no tienen puntos. Los 13 puntos del CEO están en producción: [cómo quedó cada uno](fuentes/respuestas-ceo-2026-12-23-informe.md#cómo-quedó-cada-punto-25-dic). También sus pedidos del 26-dic: el módulo «Plan de cuentas» completo, «El día del sindicato», las cajas y bancos con sus nombres y las reglas de activos fijos. **Del alcance original faltan historias asignadas a Anett**, sin rama ni PR al 27-dic: vencimientos y antigüedad de lo que nos deben y debemos (CXC-04, CXP-03); deudas en la ficha del socio y su resumen en Excel (CXC-03, SOC-01, SOC-02); cambios de placa y titular en el Excel del kardex (KAR-04); aportes separados del ahorro (APO-01), y aviso cuando falla el servicio del BCB (EXT-04: hoy el tipo de cambio se escribe a mano). Ninguna impide cobrar el 28 |
+| Estado al 27-dic | **272 de 326 puntos (83 %)**, sin contar los pedidos posteriores al 21-dic, que no tienen puntos. Los 13 puntos del CEO están en producción: [cómo quedó cada uno](fuentes/respuestas-ceo-2026-12-23-informe.md#cómo-quedó-cada-punto-25-dic). También sus pedidos del 26-dic: el módulo «Plan de cuentas» completo, «El día del sindicato», las cajas y bancos con sus nombres y las reglas de activos fijos. **Del alcance original faltan historias asignadas a Anett**, sin rama ni PR al 27-dic: vencimientos y antigüedad de lo que nos deben y debemos (CXC-04, CXP-03); deudas en la ficha del socio y su resumen en Excel (CXC-03, SOC-01, SOC-02); cambios de placa y titular en el Excel del kardex (KAR-04); aportes separados del ahorro (APO-01). Ninguna impide cobrar el 28 |
 
 Este es el único documento que dice qué sigue y en qué orden. Los demás `plan-*.md` describen cómo se construye cada módulo.
 
@@ -49,7 +49,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | COM-01 | **Hecho en el sistema.** Recibos de cobro, ahorro, materiales y otros ingresos en rollo de 80 mm, elegible por puesto. Impresora del sindicato: Epson TM-T20IV-L; formato ajustado sobre papel el 28-dic. La devolución de ahorro también va en rollo, con sus tres firmas | Equipo técnico |
 | QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
 | CFG-02 | **Hecha.** A qué fondo va cada concepto, en una pantalla y con fecha ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md)) | Equipo técnico |
-| FON-01 | **Hecha.** Traspasos entre fondos: un asiento manual con el fondo del que sale en el Debe y el fondo al que va en el Haber, y una constancia en carta que firman el responsable de caja y el delegado. No mueve caja ni banco. Antes del primero, la contadora elige la cuenta, la misma en los dos lados (SIS-166). Límite: el informe a las bases muestra lo cobrado y lo pagado, así que un traspaso no aparece ahí | Equipo técnico |
+| FON-01 | **Hecha y rehecha el 28-dic.** El traspaso entre fondos es analítico, sin asiento ni cuenta (CTO, 28-dic, [`plan-fondos-analiticos.md`](plan-fondos-analiticos.md)): pantalla «Fondos» en el menú, con el saldo de cada fondo, el traspaso, su anulación y la constancia en carta que firman el responsable de caja y el delegado. No toca el libro, las cajas, los bancos ni los reportes contables | Equipo técnico |
 
 ### 3. Los cinco estados financieros y el cierre
 
@@ -84,7 +84,7 @@ El CEO pide que el mismo registro alimente los cinco. No hacen falta el lunes: e
 |---|---|
 | ACT-02, ACT-03 | **Hechas** (24-dic). Depreciación por línea recta que el sistema calcula y Contabilidad registra, venta y baja con su asiento, historial y reporte comparado con los libros: [`plan-activos.md`](plan-activos.md). Migración `20270206300000`, prueba 185 |
 | PLA-01 a PLA-04 | **Hechas** (27-dic): registro de trabajadores, planilla, aguinaldo y finiquito: [`plan-planillas.md`](plan-planillas.md). Migraciones `20270209100000` a `20270209300000`, pruebas 214, 189 y 190 |
-| EXT-01 a EXT-04 | Tipo de cambio y UFV del BCB |
+| EXT-01 a EXT-04 | **Hechas EXT-01, EXT-02 y EXT-04** (28-dic): la tasa del día se toma sola del BCB y, si falla, se escribe a mano ([handoff](handoff.md)). Migración `20270210600000`, prueba 227. **Falta EXT-03** (UFV) |
 | SEG-02 | **Hecha** (24-dic): descargas de Excel en la bitácora, historial que nadie borra desde el sistema y quién tiene acceso de dueño a la base ([`respaldo.md`](respaldo.md)). Migración `20270206650000`, prueba 191 |
 | COM-02 | **Hecha** (24-dic): del número de un recibo a su asiento y su operación, con los anulados visibles. Sin archivos adjuntos. Migración `20270206660000`, prueba 156 |
 | DASH-01 | **Hecha** (25-dic): «Resumen», con los saldos y lo que hay que atender. Sin migración |
@@ -184,7 +184,7 @@ Migración `20270201400000_garantias`, prueba 163. No hay módulo nuevo: una gar
 
 ### Ajustes contables controlados (CTB-13, INV-03): cómo quedó
 
-Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con detalle siguen sin asiento manual libre; cada una tiene su ajuste, que mueve a la vez el libro y el detalle. La prueba exige, después de cada ajuste, que el detalle sume el saldo de la cuenta.
+Migración `20270201500000_ajustes_controlados`, prueba 164. Cada cuenta con detalle tiene su ajuste (desde los [asientos extraordinarios](plan-asiento-manual.md#asientos-extraordinarios-cto-28-dic-2026) el asiento manual también la admite, con alerta, pero no toca el detalle), que mueve a la vez el libro y el detalle. La prueba exige, después de cada ajuste, que el detalle sume el saldo de la cuenta.
 
 | Cuenta | Ajuste | Dónde |
 |---|---|---|
@@ -197,7 +197,7 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 - **Marcados como «Ajuste»** en el Diario: deudas e inventario. El del ahorro sale como recibo y anulación, porque el saldo de cada socio se lleva por recibos.
 - **Corregir el importe de una deuda con pagos:** de menos, con «Condonar» contra la cuenta donde nació; de más, con una deuda nueva por la diferencia. No se construyó otra pantalla.
 - **Mínimo de inventario:** se fija por artículo y la lista de Materiales marca los que están por debajo.
-- **Asiento manual:** la pantalla no cambió; se agregó «¿No encuentras una cuenta?», que dice dónde se ajusta cada una, y los rechazos nombran esa pantalla.
+- **Asiento manual:** desde los [asientos extraordinarios](plan-asiento-manual.md#asientos-extraordinarios-cto-28-dic-2026) ofrece también estas cuentas; al elegir una sale la alerta y dónde se ajusta. Ya no existe «¿No encuentras una cuenta?».
 - **Fuera:** una deuda de hojas no se pasa (se anula y se reconoce de nuevo); al cambiar de persona, la deuda nueva queda sin vehículo; un ahorro ya devuelto no se mueve.
 
 ### Ahorro habitual (AHO-06) y camioneta por mes: cómo quedó

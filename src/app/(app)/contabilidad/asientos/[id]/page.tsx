@@ -34,6 +34,7 @@ async function Ficha({ params }: { params: PageProps<"/contabilidad/asientos/[id
     ["Fecha contable", formatearFecha(a.fecha)], ["Registrado el", a.registrado], ["Registrado por", a.usuario], ["Tipo", tipoAsiento(a.tipo)], ["Origen", a.origen], ["N.º comprobante", a.comprobante],
     ["Respaldo", a.respaldo], ["Caja", a.caja && [a.caja, a.caja_destino].filter(Boolean).join(" a ")], ["Persona", a.persona], ["Placa", a.placa], ["Motivo", a.motivo],
     ["Contingencia", a.contingencia && "Sí, se pasó desde un talonario"],
+    ["Asiento extraordinario", a.extraordinario && "Sí: mueve el libro y no el detalle de caja, deudas, ahorro o materiales"],
     ["Anula a", a.revierte && <Link href={rutaAsiento(a.revierte.id)}>Asiento {numeroAsiento(a.revierte.numero)} del {formatearFecha(a.revierte.fecha)}</Link>],
     ["Anulado por", a.revertido_por && <Link href={rutaAsiento(a.revertido_por.id)}>Asiento {numeroAsiento(a.revertido_por.numero)} del {formatearFecha(a.revertido_por.fecha)}</Link>],
   ];

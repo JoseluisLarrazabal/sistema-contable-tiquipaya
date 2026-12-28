@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
       { source: "/", destination: "/cobrar", permanent: false },
       // El plan de cuentas salió de Configuración: los enlaces y marcadores viejos siguen sirviendo.
       { source: "/configuracion/plan/:resto*", destination: "/plan/:resto*", permanent: false },
+      // Fondos salió de Contabilidad.
+      { source: "/contabilidad/fondos", destination: "/fondos", permanent: false },
     ];
   },
   turbopack: {

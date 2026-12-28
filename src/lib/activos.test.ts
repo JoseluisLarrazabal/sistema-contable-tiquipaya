@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coincide, detalleMovimiento, faltaCategoria, hojaActivos, mesesTerminados, porCategoria, tasaAnual, totales, valores, type Reporte } from "./activos.ts";
+import { bienesDe, coincide, detalleMovimiento, faltaCategoria, hojaActivos, mesesTerminados, porCategoria, tasaAnual, totales, valores, type Reporte } from "./activos.ts";
 
 test("mesesTerminados: solo fines de mes ya cumplidos, contando hoy si lo es", () => {
   assert.deepEqual(mesesTerminados("2028-03-20", 3), ["2028-02-29", "2028-01-31", "2027-12-31"]);
@@ -61,4 +61,11 @@ test("movimientos: la reclasificación dice de dónde a dónde, y salen en el Ex
   assert.equal(detalleMovimiento(m), "De Obras en curso a Edificación. Terminada");
   const filas = hojaActivos({ ...r, movimientos: [m] }, "Org").filas as { value: unknown }[][];
   assert.equal(filas.find((f) => f[2]?.value === "Reclasificación")![4].value, 36000);
+});
+
+test("bienesDe: cada grupo del plan ofrece sus bienes, con los años del D.S. 24051 y su gasto", () => {
+  assert.deepEqual(bienesDe("1230204")[0], { bien: "Edificaciones", anios: 40, gasto: "6210101" });
+  assert.deepEqual(bienesDe("1230304").find((b) => b.bien.endsWith("madera")), { bien: "Tinglados y cobertizos de madera", anios: 5, gasto: "6210102" });
+  assert.deepEqual(bienesDe("1230807").map((b) => [b.anios, b.gasto]), [[10, "6210103"], [4, "6210104"], [8, "6210105"], [8, "6210106"], [8, "6210106"], [4, "6210106"], [5, "6210108"]]);
+  assert.deepEqual(bienesDe("1230901"), [], "un grupo nuevo no supone nada");
 });

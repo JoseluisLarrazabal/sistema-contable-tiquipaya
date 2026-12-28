@@ -28,6 +28,7 @@ select is_empty(
       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
       and p.proname <> 'crear_adm_inicial' -- arranque: solo service_role, se niega si ya hay un ADM (probada en 106_adm_inicial)
       and p.proname <> 'registrar_error' -- registro técnico: solo service_role (probada en 155_registro_errores)
+      and not (p.proname = 'registrar_tasa_bcb' and not has_function_privilege('authenticated', p.oid, 'execute')) -- sin usuario: solo service_role (227)
       and p.prosrc !~ 'app\.(exigir_rol|org_actual)\('$$,
   'toda función SECURITY DEFINER de public referencia app.exigir_rol( o app.org_actual(');
 

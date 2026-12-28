@@ -8,7 +8,7 @@ import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { aplicadoUsd, bsParaSaldar, cajaSirve, desvioDeTasa, firmaPago, PAGO_VACIO, tasaMillonesimas, textoMonto, TIPOS, validarPago } from "@/lib/obligaciones-entrada";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
-import { hoyContable } from "../../ahorros/datos";
+import { hoyIso as hoyContable } from "@/lib/fechas";
 import { consultarPago, registrarPago } from "../acciones";
 import { monto, simbolo } from "../comun";
 import type { Catalogos, Ficha, Moneda } from "../datos";

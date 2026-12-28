@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CajaTraspaso, Moneda } from "@/lib/tesoreria-entrada";
+import { tasaDelDia } from "@/lib/tasa";
 
 export type CajaSaldo = CajaTraspaso & { saldo: number };
 export type Tasa = { fecha: string; valor: number | null; ultima: { fecha: string; valor: number } | null };
@@ -29,7 +30,7 @@ export async function leerTodo(supabase: SupabaseClient): Promise<Lectura> {
   const [cajas, lista, tasa] = await Promise.all([
     cajasDeTraspaso(supabase),
     supabase.from("v_traspasos").select("operacion_id, dia, serie, numero, origen, destino, origen_nombre, destino_nombre, moneda_origen, moneda_destino, total, importe_destino, tc_real, referencia, glosa, anulado, created_at").eq("dia", hoyContable()).order("created_at", { ascending: false }).limit(50),
-    supabase.rpc("tipo_cambio_del_dia"),
+    tasaDelDia(supabase),
   ]);
   if ("mensaje" in cajas) return { ok: false, ...cajas };
   const falla = lista.error ?? tasa.error;

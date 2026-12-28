@@ -9,7 +9,7 @@ import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
 import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, MAX_CUOTAS, repartirCuotas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota } from "@/lib/obligaciones-entrada";
-import { hoyContable } from "../../ahorros/datos";
+import { hoyIso as hoyContable } from "@/lib/fechas";
 import { catalogos, consultarDeuda, registrarDeuda } from "../acciones";
 import { monto, simbolo } from "../comun";
 import type { Catalogos, Moneda } from "../datos";

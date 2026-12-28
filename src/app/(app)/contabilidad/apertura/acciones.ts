@@ -9,6 +9,7 @@ import { validarMotivo } from "@/lib/obligaciones-entrada";
 import { obtenerContexto } from "@/lib/sesion";
 import { UUID } from "@/lib/socios-entrada";
 import { crearCliente } from "@/lib/supabase/server";
+import { tasaDelDia } from "@/lib/tasa";
 import type { RespuestaConsulta, RespuestaDoc } from "../../cuentas/acciones";
 
 // Cada acción se autoriza sola (el proxy no cubre las Server Actions). El archivo se lee aquí; las reglas de cada fila las decide la base.
@@ -51,6 +52,7 @@ export async function revisarApertura(entrada: EntradaApertura): Promise<{ ok: t
   if (!(await autorizado())) return { ok: false, error: SIN_ACCESO };
   const v = preparar(entrada);
   if (!v.ok) return { ok: true, revision: { errores: v.errores, filas: 0, debe: 0, haber: 0, queda: 0, avisos: { cajas: [], cuentas: [] }, revision: null, por_tipo: [] } };
+  await tasaDelDia(await crearCliente(), entrada.fecha); // los saldos en dólares usan la tasa de la fecha de la apertura
   const { data, error } = await (await crearCliente()).rpc("revisar_apertura", { p_datos: v.datos });
   if (error) {
     const f = fallaDeRpc("revisar_apertura", error);
@@ -66,6 +68,7 @@ export async function registrarApertura(clave: string, entrada: EntradaApertura)
   if (typeof clave !== "string" || !UUID.test(clave)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   const v = preparar(entrada);
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.errores[0], campo: v.campo };
+  await tasaDelDia(await crearCliente(), entrada.fecha);
   const { data, error } = await (await crearCliente()).rpc("registrar_apertura", { p_clave: clave, p_datos: v.datos, p_revision: String(entrada.revision) });
   if (error) return fallaDeRpc("registrar_apertura", error);
   const errores = (data as { errores?: ErrorDeFila[] }).errores;

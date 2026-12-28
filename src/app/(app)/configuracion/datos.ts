@@ -3,6 +3,7 @@ import { NO_COBRA, type Cobra } from "@/lib/menu";
 import { leerTodas } from "@/lib/cobro-envio";
 import type { CambioFondo } from "@/lib/distribucion";
 import { crearCliente } from "@/lib/supabase/server";
+import { tasaDelDia } from "@/lib/tasa";
 import type { Usuario } from "@/lib/usuarios-nucleo";
 import type { Concepto, LineaRegla, Tarifa } from "@/lib/conceptos";
 import type { CuentaPlan } from "@/lib/cuentas-plan";
@@ -51,7 +52,7 @@ export async function asignaciones(): Promise<Asignacion[]> {
   return ok(await (await crearCliente()).from("v_caja_usuarios").select("user_id,codigo,nombre,tipo,moneda,habitual")) as Asignacion[];
 }
 export async function tasaDeHoy(): Promise<TasaHoy> {
-  return ok(await (await crearCliente()).rpc("tipo_cambio_del_dia")) as unknown as TasaHoy;
+  return ok(await tasaDelDia(await crearCliente())) as unknown as TasaHoy;
 }
 export async function tasas(): Promise<Tasa[]> {
   return ok(await (await crearCliente()).rpc("tipos_cambio", { p_limite: 60 })) as Tasa[];

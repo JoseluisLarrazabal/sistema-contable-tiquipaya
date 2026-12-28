@@ -174,13 +174,9 @@ Los traspasos no son ingreso ni gasto. La comisión y el interés sí, y entran 
 
 ### Traspasos entre fondos
 
-El dinero sigue en la misma caja o banco: solo cambia el fondo al que pertenece. Lo registra la contadora y sale una constancia que firman el responsable de caja y el delegado.
+No son un movimiento contable: no hacen asiento ni mueven dinero de su caja o banco (CTO, 28-dic). Solo cambian a qué fondo pertenece el dinero, y no aparecen en el Diario, los estados financieros ni el informe a las bases.
 
-| Operación | Debe | Haber |
-| --- | --- | --- |
-| De Administración a Bolsa Común, Bs 100 | Cuenta elegida, fondo Administración 100 | Cuenta elegida, fondo Bolsa Común 100 |
-
-Antes del primero, la contadora elige la cuenta. Va la misma en los dos lados, así que los ingresos y gastos del sindicato no cambian.
+La pantalla «Fondos» muestra el saldo de cada fondo: lo cobrado menos lo gastado, más o menos los traspasos. La contadora registra el traspaso, puede anularlo con un motivo y sale una constancia que firman el responsable de caja y el delegado.
 
 ### Cuentas por cobrar y por pagar
 
@@ -313,6 +309,8 @@ Reglas al registrarlo:
 
 **Regla.** Las cuentas vinculadas a módulos operativos no admitirán asientos manuales libres. No obstante, la contadora podrá realizar ajustes, regularizaciones, reclasificaciones, reversiones y registros de saldos iniciales mediante mecanismos controlados que garanticen la consistencia entre la contabilidad general y los registros individuales.
 
+**Excepción (asiento extraordinario).** Por decisión posterior, el asiento manual también admite esas cuentas para casos extraordinarios. La pantalla avisa al elegirlas; el asiento no mueve los registros individuales, y el control de saldos lo señala.
+
 No se limita a la contadora: se limita la inconsistencia. Un asiento libre que baje Bs 500 de «Cuentas por cobrar socios» cuadra en el Mayor, pero no dice qué socio dejó de deber, y en su ficha seguiría debiendo. Con el ajuste, el sistema pide además el socio, la deuda, el artículo o el banco, y cuadran los dos.
 
 | Cuenta | Movimiento normal | Ajustes de la contadora | Dónde |
@@ -325,7 +323,7 @@ No se limita a la contadora: se limita la inconsistencia. Un asiento libre que b
 | Inventario | Compra y venta | Conteo físico con faltante, sobrante o daño; ajuste de valor sin cambiar las unidades; existencia inicial | Materiales, Contar y ajustar |
 | Activos fijos | Compra | Depreciación, venta, baja y correcciones | Automático en «Activos fijos», cuando Contabilidad lo registra; lo demás, asiento manual |
 
-Todo ajuste guarda motivo, usuario, fecha y su asiento. Los de deudas e inventario piden además el respaldo. En la pantalla del asiento manual, «¿No encuentras una cuenta?» dice dónde se ajusta cada una.
+Todo ajuste guarda motivo, usuario, fecha y su asiento. Los de deudas e inventario piden además el respaldo. En la pantalla del asiento manual, al elegir una de estas cuentas aparece la alerta «Solo usar esta cuenta en casos extraordinarios; su uso correcto no es en este apartado» y dónde se ajusta.
 
 ## Los libros
 
@@ -513,7 +511,7 @@ El registro diario, los libros y el cierre del día y del mes están publicados.
 | Ajuste por tipo de cambio e ingresos en dólares | Funciona; antes hay que elegir las cuentas del ajuste |
 | Depreciación calculada por el sistema, venta y baja de activos | Funciona; antes hay que elegir las cuentas y la vida útil de cada categoría |
 | Planillas, aguinaldo y finiquito, con sus asientos | En construcción: falta el registro de trabajadores. Hoy el pago se registra como egreso |
-| Distribución por fondo y traspasos entre fondos | Funciona; antes hay que elegir las cuentas del traspaso |
+| Distribución por fondo y traspasos entre fondos | Funciona |
 | Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo | Funciona |
 | Carga del extracto del banco | Funciona |
 | Conciliación con el extracto del banco | Funciona. No hace asientos |
@@ -527,11 +525,10 @@ El registro diario, los libros y el cierre del día y del mes están publicados.
 
 Ya respondidos el 24 de diciembre: el ahorro queda como pasivo y no sale del Balance General; la cuenta del plan de pagos sale del origen de la deuda; y en los egresos no se elige fondo.
 
-1. **Traspaso entre fondos.** ¿Qué cuenta va en el Debe y cuál en el Haber?
-2. **Comisiones e intereses del banco.** Van a gasto y a ingreso. ¿A qué cuenta de cada uno?
-3. **Garantía retenida por daños.** Va a Bolsa Común. ¿Sirve la cuenta `4310101`?
-4. **Ajuste de valor del inventario.** Si el costo promedio de un artículo queda fuera de lo normal, se corrige con un ajuste de valor. ¿A qué cuenta va la baja y a cuál la subida?
-5. **Ajustes de cierre.** ¿Cuáles usa el sindicato? El ajuste por inflación y el de UFV están apagados.
+1. **Comisiones e intereses del banco.** Van a gasto y a ingreso. ¿A qué cuenta de cada uno?
+2. **Garantía retenida por daños.** Va a Bolsa Común. ¿Sirve la cuenta `4310101`?
+3. **Ajuste de valor del inventario.** Si el costo promedio de un artículo queda fuera de lo normal, se corrige con un ajuste de valor. ¿A qué cuenta va la baja y a cuál la subida?
+4. **Ajustes de cierre.** ¿Cuáles usa el sindicato? El ajuste por inflación y el de UFV están apagados.
 
 ## Anexo: conceptos de cobro con su cuenta y su fondo
 
