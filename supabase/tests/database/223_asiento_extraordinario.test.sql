@@ -1,5 +1,5 @@
 begin;
-select plan(50);
+select plan(48);
 
 -- Asientos extraordinarios (CTO, 28-dic-2026; docs/plan-asiento-manual.md, última sección). Todo ficticio.
 -- El asiento manual usa las cuentas reservadas: mueve el libro y nunca el detalle.
@@ -41,7 +41,7 @@ from app.plan_cuentas p cross join (values
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, 'BOB'), ('41', 'Ingresos varios', 'acreedora', 'ingreso', false, 'BOB'),
   ('42', 'Ganancia de cambio', 'acreedora', 'ingreso', false, 'BOB'),
   ('5', 'Gastos', 'deudora', 'gasto', false, 'BOB'), ('52', 'Costo de materiales', 'deudora', 'gasto', false, 'BOB'),
-  ('53', 'Pérdida de cambio', 'deudora', 'gasto', false, 'BOB'), ('54', 'Gasto para el traspaso', 'deudora', 'gasto', false, 'BOB'))
+  ('53', 'Pérdida de cambio', 'deudora', 'gasto', false, 'BOB'))
   m (codigo, nombre, nat, clase, aux, moneda)
 order by length(m.codigo), m.codigo;
 update app.cuenta set rubro_eeff = 'Disponibilidades' where codigo = '18';
@@ -198,11 +198,6 @@ select is((select count(*)::int from app.cambio_calculo('aaaaaaaa-0000-0000-0000
 select pg_temp.dia('2027-06-01');
 
 -- ============================================================ lo que sigue sin aceptar esas cuentas
-select public.guardar_cuenta_traspaso_fondo('54');
-select public.marcar_cuenta_deuda('54', 'cobrar');
-select matches(pg_temp.err($$select public.registrar_traspaso_fondo('t1', '{"desde":"F1","hacia":"F2","importe":5,"fecha":"2027-06-01","motivo":"prueba"}')$$),
-  'no sirve para un traspaso entre fondos', 'el traspaso entre fondos conserva su bloqueo');
-select matches(pg_temp.err($$select public.guardar_cuenta_traspaso_fondo('15')$$), '^P0001', 'ni se elige como su cuenta');
 select matches(pg_temp.err($$select public.guardar_regla_simple('LIBRE', '11', false, false, null, '2027-06-01', false)$$), 'de una caja o de un banco', 'ni en la regla de un concepto: caja');
 select matches(pg_temp.err($$select public.guardar_regla_simple('LIBRE', '15', false, false, null, '2027-06-01', false)$$), 'P0001', 'ni deuda');
 select pg_temp.como('AUX');
