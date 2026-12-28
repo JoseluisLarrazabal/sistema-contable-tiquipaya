@@ -1,7 +1,7 @@
 begin;
-select plan(33);
+select plan(20);
 
--- ARQ-08 (esperado a la vista) y dólares contados en una caja de ingresos en bolivianos, a título informativo.
+-- ARQ-08 (esperado a la vista) y los dólares, que se arquean solo en la caja en dólares (28-dic-2026). Lo contado antes se conserva.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'adm-a@test.local'),
@@ -49,73 +49,47 @@ select ok(not has_function_privilege('anon', 'public.registrar_conteo(text, uuid
 select ok(has_function_privilege('authenticated', 'public.registrar_conteo(text, uuid, jsonb, text, jsonb)', 'execute'), 'authenticated sí');
 
 set local role authenticated;
--- La auxiliar cuenta su caja, ve el esperado y sabe que ahí puede contar dólares.
+-- La auxiliar cuenta su caja y ve el esperado; ahí no se cuentan dólares.
 select pg_temp.como('d');
 select is((pg_temp.datos('ING') ->> 'esperado')::numeric, 100.00, 'esperado: el saldo de la caja');
-select is(pg_temp.datos('ING') -> 'cortes_usd', '[100, 50, 20, 10, 5, 2, 1]'::jsonb, 'caja de ingresos en Bs: cortes en dólares');
-select is(pg_temp.datos('ING') -> 'tasa_usd', 'null'::jsonb, 'sin tasa registrada: nula');
-select is(pg_temp.datos('AHO') -> 'cortes_usd', 'null'::jsonb, 'la de ahorro no cuenta dólares aparte');
+select ok(pg_temp.datos(k) -> 'cortes_usd' = 'null'::jsonb and pg_temp.datos(k) -> 'tasa_usd' = 'null'::jsonb, k || ': sin dólares aparte')
+from unnest(array['ING', 'AHO']) k;
 select is((pg_temp.datos('AHO') ->> 'esperado')::numeric, 0.00, 'sin movimientos el esperado es cero');
 
--- Sin tasa se cuenta igual, sin equivalente.
-insert into e select 'c1', public.registrar_conteo('c1', pg_temp.caja('ING'), '{"100": 1}', p_cortes_usd => '{"100": 2, "20": 1}');
-select is((pg_temp.j('c1') ->> 'contado_usd')::numeric, 220.00, 'guarda los dólares contados');
-select is(pg_temp.j('c1') -> 'cortes_usd', '[{"corte": 100, "cantidad": 2}, {"corte": 20, "cantidad": 1}]'::jsonb, 'con sus cortes');
-select ok(pg_temp.j('c1') -> 'tasa_usd' = 'null'::jsonb and pg_temp.j('c1') -> 'equivalente_usd' = 'null'::jsonb, 'sin tasa ni equivalente');
-select is(array[pg_temp.j('c1') ->> 'contado', pg_temp.j('c1') ->> 'esperado', pg_temp.j('c1') ->> 'diferencia'], array['100.00', '100.00', '0.00'],
-  'los dólares no entran en contado, esperado ni diferencia');
-select is(public.registrar_conteo('c1', pg_temp.caja('ING'), '{"100": 1}', null, '{"20": 1, "100": 2}') ->> 'conteo_id', pg_temp.j('c1') ->> 'conteo_id',
-  'repetir la clave con los mismos datos devuelve el mismo conteo');
-select throws_ok(format($$select public.registrar_conteo('c1', %L, '{"100": 1}', null, '{"100": 1}')$$, pg_temp.caja('ING')),
-  'P0001', 'La clave c1 ya se usó con otros datos.', 'con otros dólares se rechaza');
-
--- Con la tasa registrada, la base la lee y la guarda.
+-- La caja en dólares se cuenta en su propia moneda: es la única con dólares.
 reset role;
-select public.guardar_tipo_cambio('2027-06-16', 6.96, 'BCB', 'prueba') from (select pg_temp.como('c')) x;
+select pg_temp.como('c');
 set local role authenticated;
+select is(pg_temp.datos('IUS') -> 'cortes', '[100, 50, 20, 10, 5, 2, 1]'::jsonb, 'la caja en dólares: cortes de dólar');
+insert into e select 'u1', public.registrar_conteo('u1', pg_temp.caja('IUS'), '{"100": 2, "20": 1}');
+select is(array[pg_temp.j('u1') ->> 'contado', pg_temp.j('u1') ->> 'esperado', pg_temp.j('u1') ->> 'contado_usd'], array['220.00', '0.00', '0.00'],
+  'lo contado va en su propio total');
 select pg_temp.como('d');
-select is((pg_temp.datos('ING') ->> 'tasa_usd')::numeric, 6.96, 'arqueo_datos trae la tasa del día');
-insert into e select 'c2', public.registrar_conteo('c2', pg_temp.caja('ING'), '{"100": 1}', 'faltaban los dólares', '{"100": 2, "20": 1}');
-select is((pg_temp.j('c2') ->> 'tasa_usd')::numeric, 6.96, 'guarda la tasa registrada');
-select is((pg_temp.j('c2') ->> 'equivalente_usd')::numeric, 1531.20, 'y el equivalente en Bs');
-select lives_ok(format($$select public.cerrar_arqueo(%L, null)$$, pg_temp.j('c2') ->> 'conteo_id'), 'cuadra en Bs: se cierra sin justificar aunque haya dólares');
 
 -- Llamadas de la web publicada (sin p_cortes_usd).
-insert into e select 'c3', public.registrar_conteo(p_clave => 'c3', p_caja => pg_temp.caja('ING'), p_cortes => '{"50": 1}', p_motivo => 'otra vez');
+insert into e select 'c3', public.registrar_conteo(p_clave => 'c3', p_caja => pg_temp.caja('ING'), p_cortes => '{"50": 1}');
 select is(array[pg_temp.j('c3') ->> 'contado', pg_temp.j('c3') ->> 'diferencia', pg_temp.j('c3') ->> 'contado_usd'], array['50.00', '-50.00', '0.00'],
   'con cuatro argumentos sigue contando');
 select ok(pg_temp.j('c3') -> 'tasa_usd' = 'null'::jsonb, 'sin dólares no se guarda tasa');
 select lives_ok(format($$select public.registrar_conteo('c4', %L, '{}')$$, pg_temp.caja('AHO')), 'y con tres');
 
--- Validaciones de los dólares.
+-- Mandar dólares a una caja que no es en dólares se rechaza; en cero se acepta.
 select pg_temp.como('c');
-select throws_ok(format($$select public.registrar_conteo('x1', %L, '{}', null, '{"1": 1}')$$, pg_temp.caja('AHO')),
-  'P0001', 'En esta caja no se cuentan dólares aparte.', 'la caja de ahorro no');
-select throws_ok(format($$select public.registrar_conteo('x2', %L, '{}', null, '{"1": 1}')$$, pg_temp.caja('IUS')),
-  'P0001', 'En esta caja no se cuentan dólares aparte.', 'la caja en dólares se cuenta en su propia columna');
-select throws_ok(format($$select public.registrar_conteo('x3', %L, '{}', 'motivo', '{"200": 1}')$$, pg_temp.caja('ING')),
-  'P0001', 'En USD no existe el corte de 200.', 'corte que no existe en dólares');
-select throws_ok(format($$select public.registrar_conteo('x4', %L, '{}', 'motivo', '{"1": -1}')$$, pg_temp.caja('ING')),
-  'P0001', 'La cantidad del corte de 1 debe ser un entero de 0 a 1.000.000.', 'cantidad negativa');
-select throws_ok(format($$select public.registrar_conteo('x5', %L, '{}', 'motivo', '[]')$$, pg_temp.caja('ING')),
-  'P0001', 'Los cortes deben ser un objeto: {"200": 3, "0.5": 2}.', 'no es un objeto');
+select throws_ok(format($$select public.registrar_conteo('x-' || %L, %L, '{}', 'motivo', '{"1": 1}')$$, k, pg_temp.caja(k)),
+  'P0001', 'En esta caja no se cuentan dólares aparte.', k || ' no cuenta dólares aparte')
+from unnest(array['ING', 'AHO', 'IUS']) k;
+select lives_ok(format($$select public.registrar_conteo('x5', %L, '{}', 'motivo', '{"1": 0}')$$, pg_temp.caja('ING')), 'la pantalla anterior, sin dólares, sigue contando');
 
 reset role;
 select is((select count(*) from app.asiento), (select asientos from antes), 'contar no crea asientos');
 select is((select sum(delta) from app.caja_movimiento), (select saldo from antes), 'ni mueve el saldo');
--- Corregir la tasa después no cambia lo ya guardado.
+-- Un conteo de antes, con dólares, se sigue viendo completo.
+alter table app.arqueo_conteo disable trigger user;
+update app.arqueo_conteo set detalle_usd = '[{"corte": 100, "cantidad": 2}]', contado_usd = 200, tasa_usd = 6.96 where id = (pg_temp.j('c3') ->> 'conteo_id')::uuid;
+alter table app.arqueo_conteo enable trigger user;
 select pg_temp.como('c');
-select public.guardar_tipo_cambio('2027-06-16', 6.97, 'BCB', 'prueba', 'se registró mal');
-select is((public.arqueo_detalle((pg_temp.j('c2') ->> 'conteo_id')::uuid) ->> 'tasa_usd')::numeric, 6.96, 'el conteo conserva la tasa con la que se contó');
-
--- En precierre manda el día que se cuenta: su tasa y su saldo, no los de hoy.
-insert into app.precierre (org_id, fecha, clave) values ('aaaaaaaa-0000-0000-0000-000000000001', '2027-06-15', 'pre');
-select is(array[public.arqueo_datos(pg_temp.caja('ING')) ->> 'esperado', public.arqueo_datos(pg_temp.caja('ING')) ->> 'tasa_usd'], array['0', null],
-  'precierre de ayer: el saldo y la tasa (falta) de ese día');
-select public.guardar_tipo_cambio('2027-06-15', 6.965, 'BCB', 'prueba');
-insert into e select 'c5', public.registrar_conteo('c5', pg_temp.caja('ING'), '{}', 'precierre', '{"1": 1}');
-select is((pg_temp.j('c5') ->> 'tasa_usd')::numeric, 6.965, 'guarda la tasa del día en precierre');
-select is((pg_temp.j('c5') ->> 'equivalente_usd')::numeric, 6.97, 'el equivalente se redondea a centavos: 1 USD a 6,965');
+insert into e select 'viejo', public.arqueo_detalle((pg_temp.j('c3') ->> 'conteo_id')::uuid);
+select is(array[pg_temp.j('viejo') ->> 'contado_usd', pg_temp.j('viejo') ->> 'equivalente_usd'], array['200.00', '1392.00'], 'un conteo guardado con dólares los conserva');
 
 reset role;
 select is((select huella from app.arqueo_conteo where id = (pg_temp.j('c3') ->> 'conteo_id')::uuid),
