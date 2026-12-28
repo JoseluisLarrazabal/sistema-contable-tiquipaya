@@ -133,7 +133,7 @@ export function validarDeuda(e: EntradaDeuda, hoy: string): DeudaValida {
   const fecha = s(e.fecha);
   if (!efectivo && (!fechaReal(fecha) || fecha > hoy)) return mal("fecha", "Escribe la fecha de la deuda: no puede ser futura.");
   const pactada = e.tasa_pactada ? tasaMillonesimas(e.tasa_pactada) : null;
-  if (e.tasa_pactada && pactada === null) return mal("tasa_pactada", "Tasa pactada: Bs por dólar, como 6,96 (hasta 6 decimales).");
+  if (e.tasa_pactada && pactada === null) return mal("tasa_pactada", "Tasa pactada: Bs por dólar, como 11,68 (hasta 6 decimales).");
   const desc = texto(e.descripcion, "descripcion", "Descripción", 500, true);
   if (!desc.ok) return desc;
   const resp = texto(e.respaldo, "respaldo", "Respaldo", 200);
@@ -223,7 +223,7 @@ export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
   if (!imp.ok) return imp;
   const conTasa = ctx?.moneda === "USD" && ctx.monedaCaja === "BOB";
   const tasa = e.tc_real ? tasaMillonesimas(e.tc_real) : null;
-  if (e.tc_real ? tasa === null : conTasa) return mal("tc_real", "Escribe la tasa usada: Bs por dólar, como 6,96 (hasta 6 decimales).");
+  if (e.tc_real ? tasa === null : conTasa) return mal("tc_real", "Escribe la tasa usada: Bs por dólar, como 11,68 (hasta 6 decimales).");
   // Los otros campos sin importe también cuentan: que no se pierda una retención a medio escribir.
   let retencion: { importe: number; cuenta: string; fondo: string; motivo: string } | null = null, retenido = 0;
   if (s(e.ret_importe) || s(e.ret_cuenta) || s(e.ret_fondo) || s(e.ret_motivo)) {

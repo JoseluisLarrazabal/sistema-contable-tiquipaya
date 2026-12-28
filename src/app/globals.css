@@ -79,6 +79,19 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--color-ink-mute);
 .brand-logo { flex: none; width: 62px; height: 32px; object-fit: contain; border-radius: var(--radius); background: var(--color-on-ink); }
 .menu-btn { display: none; width: 48px; height: 44px; align-items: center; justify-content: center; background: transparent; border: 0; color: var(--color-on-ink); }
 .menu-btn:hover { background: color-mix(in srgb, var(--color-on-ink) 16%, transparent); }
+.barra { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+.barra-tasa { font: 600 var(--text-sm)/1.2 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barra-tasa.falta { line-height: 44px; color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) { .barra-registrar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.campana { position: relative; display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: var(--radius); color: var(--color-on-ink); }
+.campana:hover, .campana[aria-expanded="true"] { background: color-mix(in srgb, var(--color-on-ink) 16%, transparent); }
+.campana-n { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font: 700 12px/18px var(--font-num); }
+.avisos { position: fixed; inset: calc(var(--header-h) + 4px) 8px auto auto; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - var(--header-h) - 12px); margin: 0; padding: 4px; overflow: auto; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-ink); border-radius: var(--radius); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 24%, transparent); }
+.avisos ul { margin: 0; padding: 0; list-style: none; }
+.avisos p { padding: 10px 8px; }
+.avisos a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; color: inherit; font-weight: 600; border-radius: var(--radius); }
+.avisos a:hover { background: var(--color-hover); }
+.on-dark .avisos :focus-visible { outline-color: var(--color-ink); outline-offset: -3px; }
 .side { overflow-x: hidden; background: var(--color-sunken); border-right: 1px solid var(--color-ink); display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .nav { list-style: none; margin: 0; padding: 8px 0; flex: 1; }
 .nav a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 16px 0 12px; border-left: 4px solid transparent; font-weight: 500; color: inherit; text-decoration: none; }
@@ -430,7 +443,7 @@ select.input { appearance: auto; }
 .inv-cab .soc-alta { align-items: center; }
 .inv-cab .enlace { display: inline-flex; align-items: center; min-height: 44px; }
 .inv-respaldo { display: block; white-space: normal; overflow-wrap: anywhere; }
-.inv-tbl td:first-child { white-space: normal; }
+.inv-tbl td:first-child, .inv-tbl th { white-space: normal; }
 .inv-linea { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px 12px; align-items: end; }
 .inv-linea .btn { min-height: 44px; }
 @media (max-width: 760px) {
@@ -493,6 +506,8 @@ body:has(> .aviso) { padding-top: 40px; }
 @media (max-width: 1180px) { .cajas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .cajas { grid-template-columns: minmax(0, 1fr); } }
 
+/* en teléfonos angostos el nombre no entra junto a la tasa y la campana: queda el emblema, y el nombre solo para el lector de pantalla */
+@media (max-width: 380px) { .brand > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 @media (max-width: 1180px) { .vent { --panel-w: 320px; } }
 /* con el panel al lado, 13 columnas dejan celdas de ~20px: menos columnas */
 @media (min-width: 921px) and (max-width: 1100px) { .weeks-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } .wk { height: 38px; } }
@@ -510,6 +525,8 @@ body:has(> .aviso) { padding-top: 40px; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .menu-btn { display: flex; }
   .brand { padding-left: 0; font-size: 13px; gap: 8px; }
+  .topbar { gap: 4px; padding-right: 4px; }
+  .barra { gap: 2px; }
   /* visibility saca el cajón cerrado del orden de tabulación y del árbol de accesibilidad */
   .side { position: fixed; top: var(--header-h); bottom: 0; left: 0; width: min(280px, 86vw); z-index: 40; transform: translateX(-102%); visibility: hidden; transition: transform .18s, visibility 0s .18s; }
   .side.open { transform: none; visibility: visible; transition-delay: 0s; }
@@ -536,22 +553,23 @@ body:has(> .aviso) { padding-top: 40px; }
 
 /* Impresión de recibos (AUX-06): el DOM de impresión vive en el body y solo se ve al imprimir. Posiciones en pt sobre carta. */
 .print-root { display: none; }
-.print-root.midiendo { display: block; position: absolute; left: 0; top: 0; visibility: hidden; }
-/* Recibo en rollo de 80 mm (72 imprimibles). Fuera de @media print porque su alto se mide en pantalla. Todo en negro: el papel térmico no da grises. */
-.tk { box-sizing: border-box; width: 80mm; padding: 3mm 4mm 6mm; color: #000; background: #fff; font: 9.5pt/1.3 Helvetica, Arial, "Liberation Sans", sans-serif; overflow-wrap: anywhere; break-after: page; }
+/* Recibo en rollo de 80 mm (72 imprimibles). Todo en negro: el papel térmico no da grises.
+   Medido en una Epson TM-T20IV: 1 mm libre a cada lado de lo imprimible para que un desvío del rollo no corte letras, y un trazo fino que engrosa la letra normal, que sale tenue. */
+@page rollo { size: auto; margin: 0; }
+.tk { page: rollo; box-sizing: border-box; width: 80mm; padding: 0 5mm; color: #000; background: #fff; -webkit-text-stroke: 0.2pt #000; font: 10pt/1.3 Helvetica, Arial, "Liberation Sans", sans-serif; overflow-wrap: anywhere; break-after: page; }
 .tk:last-child { break-after: auto; }
 .tk p, .tk h1, .tk dl, .tk ul { margin: 0; padding: 0; max-width: none; }
-.tk h1 { min-width: 0; font: 700 13pt/1.2 Helvetica, Arial, "Liberation Sans", sans-serif; text-align: center; text-transform: uppercase; }
+.tk h1 { min-width: 0; text-wrap: balance; font: 700 14pt/1.15 Helvetica, Arial, "Liberation Sans", sans-serif; text-align: center; text-transform: uppercase; }
 .tk .tk-num { font-size: 11pt; font-weight: 700; text-align: center; }
 .tk-centro { text-align: center; }
 .tk-cab { display: flex; align-items: center; justify-content: center; gap: 2mm; }
-.tk-cab img { width: 16mm; height: 16mm; flex: none; filter: grayscale(1); }
+.tk-cab img { width: 20mm; height: 20mm; flex: none; filter: grayscale(1) contrast(6); }
 .tk .tk-sello { margin-top: 2mm; border: 1.5pt solid #000; font-size: 14pt; font-weight: 700; text-align: center; letter-spacing: 2pt; }
-.tk dl { margin-top: 2mm; padding: 1.5mm 0; border-top: 1pt solid #000; }
-.tk dl div { display: grid; grid-template-columns: 18mm minmax(0, 1fr); gap: 1mm; }
+.tk dl { display: grid; grid-template-columns: fit-content(28mm) minmax(0, 1fr); column-gap: 2mm; margin-top: 2mm; padding: 1.5mm 0; border-top: 1pt solid #000; }
+.tk dl div { display: contents; }
 .tk dd { margin: 0; font-weight: 700; }
 .tk ul { list-style: none; border-top: 1pt solid #000; }
-.tk li { display: flex; flex-direction: column; padding: 1.5mm 0; border-bottom: 0.5pt dashed #000; }
+.tk li { break-inside: avoid; display: flex; flex-direction: column; padding: 1.5mm 0; border-bottom: 0.5pt dashed #000; }
 .tk-monto, .tk .tk-total { display: flex; justify-content: space-between; gap: 2mm; font-variant-numeric: tabular-nums; }
 .tk-anulada .tk-imp { text-decoration: line-through; }
 .tk .tk-total { margin: 1.5mm 0; font-size: 14pt; font-weight: 700; }

@@ -5,6 +5,7 @@ import { SelectorCuenta } from "../../configuracion/conceptos/selector-cuenta";
 import { cuentasImputables, noEsDinero, fondos } from "../../configuracion/datos";
 import { hoyContable } from "../../ahorros/datos";
 import { crearArticulo } from "../acciones";
+import { CampoUnidad } from "../unidad";
 
 export const metadata = { title: "Nuevo artículo" };
 
@@ -20,7 +21,9 @@ async function Formulario() {
     <FormAccion accion={crearArticulo} boton="Crear artículo">
       <Campo id="codigo" name="codigo" etiqueta="Código" required maxLength={20} spellCheck={false} ayuda="Corto y sin espacios, como PANTER. No se cambia después." />
       <Campo id="nombre" name="nombre" etiqueta="Nombre" required maxLength={100} ayuda="Como saldrá en el recibo." />
-      <Campo id="precio" name="precio" etiqueta="Precio de venta (Bs)" required inputMode="decimal" ayuda="Rige desde hoy." />
+      <Campo id="precio" name="precio" etiqueta="Precio de venta (Bs)" required inputMode="decimal" ayuda="Lo que paga el socio. Rige desde hoy." />
+      <CampoUnidad />
+      <Campo id="minimo" name="minimo" etiqueta="Stock mínimo (opcional)" inputMode="numeric" maxLength={6} ayuda="Avisa cuando queden menos." />
       <div className="field">
         <label htmlFor="fondo">Fondo</label>
         <select id="fondo" name="fondo" className="input" defaultValue="">
@@ -28,11 +31,10 @@ async function Formulario() {
           {lista.filter((x) => x.vigente_desde <= hoy && (!x.vigente_hasta || x.vigente_hasta >= hoy)).map((x) => <option key={x.codigo} value={x.codigo}>{x.nombre}</option>)}
         </select>
       </div>
-      <SelectorCuenta name="cuenta_inventario" etiqueta="Cuenta de inventario" cuentas={de("activo")} />
-      <SelectorCuenta name="cuenta_venta" etiqueta="Cuenta del ingreso por venta" cuentas={de("ingreso")} />
-      <SelectorCuenta name="cuenta_costo" etiqueta="Cuenta del costo de ventas" cuentas={de("gasto")} />
-      <Campo id="minimo" name="minimo" etiqueta="Cantidad mínima (aviso)" inputMode="numeric" maxLength={6} ayuda="Vacío: no avisa." />
-      <p className="hint frm-todo">La cuenta de inventario tiene que estar sin usar, o ser la de otro artículo: desde ahora solo se mueve al comprar, vender, ajustar o anular. El stock inicial y su costo se cargan después en «Existencia inicial».</p>
+      <SelectorCuenta name="cuenta_inventario" etiqueta="Cuenta de inventario" cuentas={de("activo")} grupo="11301" />
+      <SelectorCuenta name="cuenta_venta" etiqueta="Cuenta del ingreso por venta" cuentas={de("ingreso")} grupo="41401" />
+      <SelectorCuenta name="cuenta_costo" etiqueta="Cuenta del costo de ventas" cuentas={de("gasto")} grupo="51101" />
+      <p className="hint frm-todo">Las listas empiezan por las cuentas de materiales; escribe el código o el nombre para buscar otra. La cuenta de inventario tiene que estar sin usar, o ser la de otro artículo: desde ahora solo se mueve al comprar, vender, ajustar o anular. El artículo nace con stock 0: después cárgalo con «Existencia inicial» o «Comprar».</p>
     </FormAccion>
   );
 }

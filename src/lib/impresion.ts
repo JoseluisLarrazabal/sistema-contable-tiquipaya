@@ -106,15 +106,15 @@ export function camposHR(r: ReciboImpreso): CampoHR[] {
   ];
 }
 
-// Impresión de cada puesto, guardada en localStorage: papel de los recibos y desplazamiento de lo que va en hoja (mm). Valores raros -> hoja carta y 0.
+// El papel de los recibos de cada puesto, guardado en localStorage.
 export type Ajuste = { papel: "carta" | "rollo" };
 
-// El papel de cada puesto, como quedó guardado en su navegador (los guardados antes traían además x/y, que ya no se usan).
+// Rollo de 80 mm salvo que el puesto haya elegido «carta» (los guardados antes traían además x/y, que ya no se usan).
 export function parsearAjuste(raw: string | null | undefined): Ajuste {
   try {
-    return { papel: JSON.parse(raw ?? "")?.papel === "rollo" ? "rollo" : "carta" };
+    return { papel: JSON.parse(raw ?? "")?.papel === "carta" ? "carta" : "rollo" };
   } catch {
-    return { papel: "carta" };
+    return { papel: "rollo" };
   }
 }
 
@@ -199,10 +199,12 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
 }
 
 // ---------------------------------------------------------------- rollo de 80 mm (COM-01)
-// Un solo formato para lo que se cobra: hojas, frecuencias, ahorro, materiales y otros ingresos. Sin firmas. Importes en centavos.
+// Un solo formato para lo que se cobra (hojas, frecuencias, ahorro, materiales y otros ingresos), sin firmas, y para la devolución de ahorro,
+// con las tres del comprobante en carta. Importes en centavos.
 export type Ticket = {
   titulo: string; numero: string; fecha: string; hora: string; datos: [string, string][];
   lineas: LineaRecibo[]; total: number; enDolares: boolean; sello: "ANULADO" | "COPIA" | null;
+  firmas?: { interesado: string; documento: string; responsable: string }; // solo la devolución de ahorro: la firma quien recibe
 };
 
 // En un recibo en dólares, la tasa con la que entró a los libros.
@@ -233,8 +235,16 @@ export function ticketDeHoja(r: ReciboImpreso): Ticket {
   };
 }
 
-// Ahorro (AH) y recibos de ingreso. Los egresos no van en rollo: los firma quien recibe.
+// Los egresos van siempre en carta; de lo que sale de una caja, solo la devolución de ahorro va en rollo (CTO, 28-dic).
+export const vaEnRollo = (r: ReciboImpreso) => formatoDe(r) !== "eg" || r.serie === "AH";
+
 export function ticketDe(r: ReciboImpreso): Ticket {
+  if (formatoDe(r) === "eg") return {
+    titulo: "Devolución de ahorro", numero: comprobante(r), fecha: r.fecha, hora: r.hora, total: aCentavos(r.total), enDolares: r.moneda === "USD",
+    sello: selloDe(r), lineas: [],
+    datos: sinVacios([["Se devuelve a", r.beneficiario], ["Sale de", r.caja_nombre], ["Tipo de cambio", tasaRecibo(r)], ["Glosa", r.glosa], ["Respaldo", r.respaldo]]),
+    firmas: { interesado: r.beneficiario ?? "", documento: r.documento ?? "", responsable: r.responsable ?? "" },
+  };
   const ahorro = formatoDe(r) === "ah";
   const varias = r.lineas ?? [r];
   return {

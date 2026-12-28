@@ -1,5 +1,5 @@
 begin;
-select plan(63);
+select plan(64);
 
 -- ROL-04 y ROL-05: los seis roles contra todas las funciones públicas, la lectura por RLS y vistas, y lo propio de AUX, SEC y VEN.
 -- El «hoy» se fija: miércoles 16-jun-2027.
@@ -11,6 +11,8 @@ create or replace function app.hoy(p_org uuid) returns date language sql stable 
 create temp table catalogo (tipo text not null, roles text not null, fns text not null);
 insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'informe_movimientos informe_ventas_materiales'),
+  ('consulta', 'ADM CON VEN FIS', 'reporte_nivelaciones'),
+  ('consulta', 'ADM CON AUX SEC', 'cajas_sin_arqueo'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo'),
   ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
      elegibilidad_canaston estado_configuracion
@@ -99,6 +101,10 @@ grant select on catalogo, cat, expuestas to authenticated;
 select is_empty($$select fn from expuestas where fn not in (select fn from cat)$$,
   'función pública sin clasificar: anótala en el catálogo de supabase/tests/database/124_roles_matriz.test.sql como consulta, cambio o propia con los roles de su exigir_rol (un cambio nunca admite FIS)');
 select is_empty($$select fn from cat where fn not in (select fn from expuestas)$$, 'el catálogo no lista funciones que no existen o que authenticated ya no ejecuta');
+select is_empty($$select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
+  and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+  and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('service_role', p.oid, 'execute')$$,
+  'función pública que nadie puede ejecutar: le falta su grant execute (la base real no lo da sola)');
 select is_empty($$select fn from cat group by fn having count(*) > 1 union select fn from expuestas group by fn having count(*) > 1$$, 'cada función una vez, sin sobrecargas');
 select is_empty($$select fn from cat where tipo = 'cambio' and 'FIS' = any (roles)$$, 'ningún cambio admite a FIS');
 select is_empty($$select fn from expuestas join cat using (fn) where tipo = 'consulta' and prosrc ~* '\m(insert into|delete from|update +app\.)'$$,

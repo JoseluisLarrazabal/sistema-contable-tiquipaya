@@ -32,7 +32,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | AHO-06 | **Hecha** (25-dic): ahorro habitual por socio, y camioneta por mes | Equipo técnico |
 | ARQ-08, ID-05, OPE-03 | Correcciones de la contadora | Anett |
 | OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
-| QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Falta T13, que depende de EXT-04 | Equipo técnico |
+| QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). T13 se cubrió el 28-dic con EXT-04 | Equipo técnico |
 
 ### 2. Primera semana de uso (26 al 28)
 
@@ -46,7 +46,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | AHO-07 | Pase a banco con glosa editable, también del ahorro. Construido el 25-dic por el equipo técnico | Equipo técnico |
 | KAR-09 | Mueve dinero: diseño con visto bueno antes de programar | Anett |
 | CXC-03, CXC-04, CXP-03, SOC-01, SOC-02 | Cartera, vencimientos y ficha del socio | Anett |
-| COM-01 | **Hecho en el sistema.** Recibos de cobro, ahorro, materiales y otros ingresos en rollo de 80 mm, elegible por puesto. Falta probar con la impresora real | Equipo técnico; modelo de impresora, Anett |
+| COM-01 | **Hecho en el sistema.** Recibos de cobro, ahorro, materiales y otros ingresos en rollo de 80 mm, elegible por puesto. Impresora del sindicato: Epson TM-T20IV-L; formato ajustado sobre papel el 28-dic. La devolución de ahorro también va en rollo, con sus tres firmas | Equipo técnico |
 | QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
 | CFG-02 | **Hecha.** A qué fondo va cada concepto, en una pantalla y con fecha ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md)) | Equipo técnico |
 | FON-01 | **Hecha.** Traspasos entre fondos: un asiento manual con el fondo del que sale en el Debe y el fondo al que va en el Haber, y una constancia en carta que firman el responsable de caja y el delegado. No mueve caja ni banco. Antes del primero, la contadora elige la cuenta, la misma en los dos lados (SIS-166). Límite: el informe a las bases muestra lo cobrado y lo pagado, así que un traspaso no aparece ahí | Equipo técnico |
@@ -231,7 +231,7 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 | Imprimir una hoja de ruta sobre el formulario real | CTO | Antes del primer cobro |
 | Autorizar que la auxiliar cobre la reposición de material escribiendo el importe, como pidieron el CEO y la contadora el 22-dic | CTO | **Autorizado y publicado el 27-dic** (#155, migración `20270209900000`). Se deshace en Configuración, Conceptos, `10016`, «Solo Contabilidad» |
 | Pago de GitHub: el respaldo diario automático está parado desde el 24-dic | CTO | Cuanto antes; mientras tanto, respaldo a mano |
-| Valores y cuentas de planillas (SIS-175); vida útil y fondo de las categorías de activos; preguntas de conceptos | Contadora, por Anett | Antes de la primera planilla y de la primera depreciación |
+| Valores y cuentas de planillas (SIS-175); fondo de las categorías de activos (las vidas útiles se cargaron el 28-dic con el D.S. 24051); preguntas de conceptos | Contadora, por Anett | Antes de la primera planilla y de la primera depreciación |
 | Precios menores que faltan, bancos (CFG-03, DEC-42). Los precios principales y los feriados nacionales de 2027 ya están listos | Contadora, por Anett | 26-dic al mediodía |
 | Aclarar las 134 filas dudosas que quedan de la lista de socios | Contadora | Antes del 28-dic |
 | Modelo de la impresora térmica y formulario preimpreso | Contadora, por Anett | 26-dic |
@@ -284,4 +284,4 @@ Pedido de la contadora (25-dic). Migración `20270206698000`, prueba 195.
 - **Delegado al reimprimir:** cada arqueo guarda al cerrarse el nombre del delegado de ese momento; si cambia, los cerrados conservan el suyo. Un arqueo cerrado sin nombre cargado queda con la línea en blanco; sin cerrar, muestra el de hoy. El nombre del responsable es el vigente del usuario que contó: cada persona usa su propia cuenta.
 - **Caja del delegado:** «Entregué conforme» lleva el nombre del usuario VEN que tiene asignada la caja (vigente al imprimir); sin nombre cargado, en blanco. Nunca el supervisor configurado.
 - **Tres firmas:** egresos, préstamos entregados, pagos de deudas, devolución de ahorros, comisiones del banco y otros ingresos en carta llevan «Firma Interesado» (nombre y C.I.), «Autorizado» y «Responsable» (quien cobró; en lo pasado del talonario, no quien lo pasó). El C.I./NIT sale solo si quien imprime ve datos personales: en el recibo de la auxiliar queda en blanco.
-- **Sin comprobante hoy:** la compra de materiales al contado, el ajuste por faltante y los pases o traspasos (estos llevan su constancia, sin cambios). Rollo de 80 mm y hoja de ruta, sin firmas.
+- **Sin comprobante hoy:** la compra de materiales al contado, el ajuste por faltante y los pases o traspasos (estos llevan su constancia, sin cambios). Rollo de 80 mm y hoja de ruta, sin firmas; en rollo solo las lleva la devolución de ahorro (28-dic).

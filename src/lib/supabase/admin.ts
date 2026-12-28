@@ -24,13 +24,13 @@ export async function guardarError(ruta: string, mensaje: string): Promise<void>
   }
 }
 
-// Abre los cambios del plan por 10 minutos a quien ACABA de escribir bien su contraseña: llamar solo después de comprobarla, con el id de su sesión.
-export async function otorgarPermisoPlan(userId: string): Promise<boolean> {
+// Abre los cambios del plan, en esa sesión y hasta salir, a quien ACABA de escribir bien su contraseña: llamar solo después de comprobarla.
+export async function otorgarPermisoPlan(userId: string, sesion: string): Promise<boolean> {
   const clave = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!clave || !url) return false;
   const { error } = await createClient(url, clave, { auth: { persistSession: false, autoRefreshToken: false }, global: opcionesSupabase().global })
-    .rpc("otorgar_permiso_plan", { p_user_id: userId });
+    .rpc("otorgar_permiso_plan", { p_user_id: userId, p_sesion: sesion });
   if (error) console.error(`[plan] otorgar_permiso_plan falló: ${error.code ?? ""} ${error.message}`);
   return !error;
 }

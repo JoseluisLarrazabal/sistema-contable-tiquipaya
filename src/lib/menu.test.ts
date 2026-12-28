@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { escribe, inicio, menuPara, ROLES, type Rol } from "./menu.ts";
+import { escribe, inicio, menuPara, ROLES, rutaActiva, type Rol } from "./menu.ts";
 
 const nombres = (r: Parameters<typeof menuPara>[0]) => menuPara(r).map((i) => i.etiqueta);
 
@@ -33,4 +33,12 @@ test("quien pide una pantalla ajena va a la primera de su menú", () => {
 
 test("solo CON y ADM cambian datos", () => {
   assert.deepEqual((Object.keys(ROLES) as Rol[]).filter(escribe), ["CON", "ADM"]);
+});
+
+test("una sola opción marcada: la de ruta más larga", () => {
+  const m = menuPara("ADM");
+  assert.equal(rutaActiva(m, "/contabilidad/fondos"), "/contabilidad/fondos");
+  assert.equal(rutaActiva(m, "/contabilidad/asientos"), "/contabilidad");
+  assert.equal(rutaActiva(m, "/caja/arqueo"), "/caja");
+  assert.equal(rutaActiva(m, "/contabilidad-otra"), undefined);
 });

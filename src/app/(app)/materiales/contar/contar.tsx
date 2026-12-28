@@ -55,8 +55,8 @@ export function Contar({ usuario, datos }: { usuario: string; datos: Formulario 
       <fieldset className="eg-ben" disabled={!editable}>
         <legend>¿Qué quieres corregir?</legend>
         <div className="eg-modo">
-          <label><input type="radio" name={id("que")} checked={!porValor} onChange={() => poner({ que: "unidades", valor: "", cuenta: "" })} />Las unidades</label>
-          <label><input type="radio" name={id("que")} checked={porValor} onChange={() => poner({ que: "valor", contadas: "", valor: "", cuenta: "" })} />El valor</label>
+          <label><input type="radio" name={id("que")} checked={!porValor} onChange={() => poner({ que: "unidades", valor: "", cuenta: "" })} />La cantidad</label>
+          <label><input type="radio" name={id("que")} checked={porValor} onChange={() => poner({ que: "valor", contadas: "", valor: "", cuenta: "" })} />El costo</label>
         </div>
       </fieldset>
       <div className="frm-campos">
@@ -64,7 +64,7 @@ export function Contar({ usuario, datos }: { usuario: string; datos: Formulario 
           <label htmlFor={id("articulo")}>Artículo</label>
           <select id={id("articulo")} className="input" value={f.articulo} disabled={!editable} aria-invalid={invalido("articulo")} aria-describedby={desc("articulo", id("articulo-h"))} onChange={(e) => poner({ articulo: e.target.value, valor: "", cuenta: "" })}>
             <option value="">Elige el artículo</option>
-            {datos?.materiales.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
+            {datos?.materiales.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre} ({m.unidad.toLowerCase()})</option>)}
           </select>
           <span id={id("articulo-h")} className="hint" role="status">
             {!articulo || quedan === undefined ? null : !porValor ? <>Según el sistema quedan <b className="num">{quedan}</b>.</>
@@ -74,20 +74,20 @@ export function Contar({ usuario, datos }: { usuario: string; datos: Formulario 
         </div>
         {porValor ? (
           <div className="field">
-            <label htmlFor={id("valor")}>Valor total correcto (Bs)</label>
+            <label htmlFor={id("valor")}>Costo total correcto (Bs)</label>
             <input id={id("valor")} className="input num" inputMode="decimal" autoComplete="off" value={f.valor} readOnly={!editable} aria-invalid={invalido("valor")} aria-describedby={desc("valor", id("valor-h"))} onChange={(e) => poner({ valor: e.target.value, cuenta: "" })} />
             <span id={id("valor-h")} className="hint" role="status">
               {!nuevo || !quedan ? "Lo que valen en total las unidades que quedan." : cambio === 0 ? "Es el valor que ya tienen: no hay nada que ajustar." : <>{cambio < 0 ? "Baja" : "Sube"} <b className="num">{formatearBs(Math.abs(cambio))}</b>. Cada una quedará en <b className="num">{cadaUna(nuevo)}</b>.</>}
             </span>
           </div>
         ) : <div className="field">
-          <label htmlFor={id("contadas")}>Unidades que contaste</label>
+          <label htmlFor={id("contadas")}>Cantidad que contaste</label>
           <input id={id("contadas")} className="input num" inputMode="numeric" autoComplete="off" maxLength={6} value={f.contadas} readOnly={!editable} aria-invalid={invalido("contadas")} aria-describedby={desc("contadas", id("contadas-h"))} onChange={(e) => poner({ contadas: e.target.value, valor: "", cuenta: "" })} />
           <span id={id("contadas-h")} className="hint" role="status">{contadas === null || quedan === undefined ? "" : dif === 0 ? "Coincide: no hay nada que ajustar." : <>{dif < 0 ? "Faltan" : "Sobran"} <b className="num">{Math.abs(dif)}</b>, al costo promedio.</>}</span>
         </div>}
         {dif > 0 && (f.valor !== "" || Number(articulo?.valor ?? 0) === 0) && (
           <div className="field">
-            <label htmlFor={id("valor")}>Cuánto valen en total (Bs)</label>
+            <label htmlFor={id("valor")}>Cuánto costaron en total (Bs)</label>
             <input id={id("valor")} className="input num" inputMode="decimal" autoComplete="off" value={f.valor} readOnly={!editable} aria-invalid={invalido("valor")} aria-describedby={desc("valor", id("valor-h"))} onChange={(e) => poner({ valor: e.target.value })} />
             <span id={id("valor-h")} className="hint">Lo que costaron. No quedaba ninguna con valor para calcularlo.</span>
           </div>
