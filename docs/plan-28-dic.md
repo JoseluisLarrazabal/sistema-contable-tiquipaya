@@ -231,7 +231,7 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 | Imprimir una hoja de ruta sobre el formulario real | CTO | Antes del primer cobro |
 | Autorizar que la auxiliar cobre la reposición de material escribiendo el importe, como pidieron el CEO y la contadora el 22-dic | CTO | **Autorizado y publicado el 27-dic** (#155, migración `20270209900000`). Se deshace en Configuración, Conceptos, `10016`, «Solo Contabilidad» |
 | Pago de GitHub: el respaldo diario automático está parado desde el 24-dic | CTO | Cuanto antes; mientras tanto, respaldo a mano |
-| Valores y cuentas de planillas (SIS-175); vida útil y fondo de las categorías de activos; preguntas de conceptos | Contadora, por Anett | Antes de la primera planilla y de la primera depreciación |
+| Valores y cuentas de planillas (SIS-175); fondo de las categorías de activos (las vidas útiles se cargaron el 28-dic con el D.S. 24051); preguntas de conceptos | Contadora, por Anett | Antes de la primera planilla y de la primera depreciación |
 | Precios menores que faltan, bancos (CFG-03, DEC-42). Los precios principales y los feriados nacionales de 2027 ya están listos | Contadora, por Anett | 26-dic al mediodía |
 | Aclarar las 134 filas dudosas que quedan de la lista de socios | Contadora | Antes del 28-dic |
 | Modelo de la impresora térmica y formulario preimpreso | Contadora, por Anett | 26-dic |
