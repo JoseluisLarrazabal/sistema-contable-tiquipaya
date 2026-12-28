@@ -3,7 +3,7 @@ import { aCentavos } from "@/lib/dinero";
 import { leerCajas, type CajaCobro } from "@/lib/cajas-cobro";
 import type { Rol } from "@/lib/menu";
 
-export type Articulo = { codigo: string; nombre: string; precio: number; cantidad: number };
+export type Articulo = { codigo: string; nombre: string; precio: number; cantidad: number; unidad: string };
 export type Venta = { operacion_id: string; recibo: string; comprador: string | null; total: number; anulado: boolean; hora: string };
 // La reposición de material es el concepto 10016: precio en centavos (null: se escribe el importe), o por qué aquí no se cobra.
 export type ConceptoReposicion = { precio: number | null } | { aviso: string };

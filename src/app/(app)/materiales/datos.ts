@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
-export type Material = { codigo: string; nombre: string; activo: boolean; precio: number | null; cantidad: number; valor: number; cuenta: string; minimo: number | null };
+export type Material = { codigo: string; nombre: string; activo: boolean; precio: number | null; cantidad: number; valor: number; cuenta: string; minimo: number | null; unidad: string };
+// Las mismas que admite app.existencia.unidad.
+export const UNIDADES = ["Unidad", "Pieza", "Par", "Juego", "Docena", "Paquete", "Caja", "Rollo", "Metro", "Litro", "Kilo"];
 export type Movimiento = {
   fecha: string; hora: string; clase: "inicial" | "compra" | "venta" | "ajuste" | "valoracion" | "anulacion"; referencia: string; cantidad: number; valor: number;
   saldo_cantidad: number; saldo_valor: number; operacion_id: string | null; obligacion_id: string | null; anulable_como: "recibo" | "deuda" | "inicial" | null;

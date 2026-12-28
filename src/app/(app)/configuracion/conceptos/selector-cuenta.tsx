@@ -10,7 +10,8 @@ const clave = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
 // Buscador de cuentas: se escribe parte del código o del nombre y se elige de la lista. Solo llegan cuentas imputables y activas.
 // onCodigo avisa al formulario qué cuenta quedó elegida ("" si ninguna), para avisar antes de enviar si no da asiento.
 // ocultas: cuentas que existen pero no se ofrecen (en dólares con precio en Bs): si lo escrito coincide con una, se dice el motivo.
-export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name = "cuenta", etiqueta = "Cuenta contable" }: { cuentas: Cuenta[]; inicial?: string | null; onCodigo?: (codigo: string) => void; ocultas?: Cuenta[]; name?: string; etiqueta?: string }) {
+// grupo: con el campo vacío, se ofrecen primero las cuentas que empiezan con ese código, si las hay.
+export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], grupo = "", name = "cuenta", etiqueta = "Cuenta contable" }: { cuentas: Cuenta[]; inicial?: string | null; onCodigo?: (codigo: string) => void; ocultas?: Cuenta[]; grupo?: string; name?: string; etiqueta?: string }) {
   const id = useId();
   const ini = cuentas.find((c) => c.codigo === inicial);
   const [texto, setTexto] = useState(ini ? etiquetaDe(ini) : inicial ?? "");
@@ -19,7 +20,8 @@ export function SelectorCuenta({ cuentas, inicial, onCodigo, ocultas = [], name 
   const [activa, setActiva] = useState(0);
   const { invalido, idError } = useCampo(name);
   const q = clave(texto.trim());
-  const coincide = elegida ? [] : cuentas.filter((c) => !q || c.codigo.startsWith(q) || clave(c.nombre).includes(q)).slice(0, 8);
+  const suyas = grupo ? cuentas.filter((c) => c.codigo.startsWith(grupo)) : [];
+  const coincide = elegida ? [] : (!q && suyas.length ? suyas : cuentas).filter((c) => !q || c.codigo.startsWith(q) || clave(c.nombre).includes(q)).slice(0, 8);
   const oculta = !elegida && coincide.length === 0 && q ? ocultas.find((c) => c.codigo.startsWith(q) || clave(c.nombre).includes(q)) : undefined;
   const exacta = elegida || cuentas.find((c) => c.codigo === texto.trim())?.codigo || "";
 
