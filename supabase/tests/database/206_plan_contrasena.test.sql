@@ -155,12 +155,11 @@ delete from auth.sessions where id = 'c0000000-0000-0000-0000-000000000001';
 select is(app.permiso_plan_vigente(), null, 'al salir deja de valer, aunque el token siga vigente');
 -- Perder el rol lo cierra: no revive al recuperarlo.
 insert into auth.sessions (id, user_id) select 'c0000000-0000-0000-0000-000000000001', id from quien where k = 'CON';
-update app.usuario_rol set rol = 'AUX' where user_id = 'a0000000-0000-0000-0000-00000000000c';
-update app.usuario_rol set rol = 'CON' where user_id = 'a0000000-0000-0000-0000-00000000000c';
-select is(app.permiso_plan_vigente(), null, 'ni al perder el rol y recuperarlo');
+select pg_temp.como('ADM');
+select public.asignar_rol('a0000000-0000-0000-0000-00000000000c', 'AUX');
+select public.asignar_rol('a0000000-0000-0000-0000-00000000000c', 'CON');
 select pg_temp.como('CON', 'c0000000-0000-0000-0000-000000000001');
-set local role authenticated;
-reset role;
+select is(app.permiso_plan_vigente(), null, 'ni al perder el rol y recuperarlo');
 select pg_temp.permiso('OTRO');
 select pg_temp.permiso('ADM');
 select pg_temp.como('CON');
