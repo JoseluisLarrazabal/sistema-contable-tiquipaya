@@ -62,7 +62,7 @@ export function LlaveCambios({ permiso: { exige, permiso }, children }: { permis
       {exige && (abierto ? (
         <div className="warn plan-llave rep-ui">
           <Icono nombre="settings" />
-          <span ref={estado} tabIndex={-1}>Cambios del plan abiertos. Siguen así hasta que salgas del sistema.</span>
+          <span ref={estado} tabIndex={-1}>Cambios del plan abiertos. Siguen así, aunque cierres el navegador, hasta que pulses «Salir».</span>
           <button type="button" className="btn" disabled={pendiente} onClick={cerrar}>Cerrar ahora</button>
           <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
         </div>
@@ -74,7 +74,7 @@ export function LlaveCambios({ permiso: { exige, permiso }, children }: { permis
       ) : (
         <details className="acc plan-llave-cerrada rep-ui">
           <summary>Cambiar el plan</summary>
-          <p className="hint">Escribe tu contraseña, la de entrar al sistema: los cambios quedan abiertos hasta que salgas.</p>
+          <p className="hint">Escribe tu contraseña, la de entrar al sistema: los cambios quedan abiertos hasta que pulses «Salir».</p>
           <PedirClave />
         </details>
       ))}

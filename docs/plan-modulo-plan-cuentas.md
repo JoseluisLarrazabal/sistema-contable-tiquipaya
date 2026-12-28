@@ -24,10 +24,10 @@ En la rama `feat/plan-modulo-arbol`, sin PR ni publicar. Migración `20270207100
 
 En la rama `feat/plan-contrasena`, sin PR ni publicar. Migración `20270208350000`, prueba 206.
 
-- **«Cambiar el plan»** (en «Plan actual» y «Agregar un plan», CON y ADM): pide la contraseña de quien usa el sistema y abre los cambios por 10 minutos, con la cuenta regresiva a la vista y «Cerrar ahora». Si vence a mitad de un formulario, lo escrito se conserva. La comprobación y el tope de intentos son los de «Cambiar clave» (compartidos, también el tope: 30 intentos por hora entre los dos, y los correctos también cuentan).
+- **«Cambiar el plan»** (en «Plan actual» y «Agregar un plan», CON y ADM): pide la contraseña de quien usa el sistema y abre los cambios hasta que salga del sistema o pulse «Cerrar ahora». **Sin límite de tiempo desde el 28-dic (CTO, `20270210000000`)**; antes eran 10 minutos con cuenta regresiva. Si el permiso se cierra desde otra pestaña a mitad de un formulario, lo escrito se conserva. La comprobación y el tope de intentos son los de «Cambiar clave» (compartidos, también el tope: 30 intentos por hora entre los dos, y los correctos también cuentan).
 - **La base lo exige** en `app.bloquear_plan` y en `crear_plan`. Con eso quedan: `crear_plan`, `copiar_plan`, `importar_plan_cuentas` (también «Revisar»), `importar_plan_cuentas_si`, `guardar_cuenta`, `agregar_cuenta`, `renombrar_cuenta`, `cambiar_estado_cuenta`, `quitar_cuenta`, `activar_plan`, `desactivar_plan`, `guardar_equivalencias_plan` y `traspasar_saldos_plan`. No lo piden las pantallas que dicen qué se hace con una cuenta (cajas, bancos, deudas, reglas, cuentas de cada módulo): no cambian el plan.
 - **Los borradores también lo piden** cuando ya hay un plan activo (o programado). Sin ninguno, no se pide: la carga inicial sigue igual.
-- El permiso es de la persona, no del navegador: si tiene otra sesión abierta, también le vale por esos 10 minutos. Solo lo otorga el servidor (`otorgar_permiso_plan`, solo `service_role`). Otorgar, cerrar y vencer quedan en la bitácora (`app.permiso_plan`); la base hace cumplir la hora y el vencimiento se anota al volver a otorgar o al cerrar (la pantalla no llama a nada al llegar a cero: una pestaña vieja cerraría un permiso más nuevo).
+- El permiso es de la persona en esa sesión (`session_id` del token): en otro equipo, o al volver a entrar, se pide de nuevo. «Cerrar ahora» cierra todos los suyos. Riesgo aceptado: si deja la sesión abierta, quien use ese equipo puede cambiar el plan a su nombre, también después de cerrar y abrir el navegador. La base comprueba que la sesión siga viva: «Salir» y cambiar la contraseña lo cortan en el acto, y cambiar el rol o dar de baja a la persona lo cierra. «Salir» no anota el cierre en la bitácora. Sin sesión, el del programa de carga, sigue venciendo a los 10 minutos. Solo lo otorga el servidor (`otorgar_permiso_plan`, solo `service_role`). Otorgar, cerrar y vencer quedan en la bitácora (`app.permiso_plan`); el vencimiento se anota al volver a otorgar o al cerrar.
 - **«Agregar un plan»:** borrador como copia del plan actual (`copiar_plan`) o vacío, y se llena a mano con el mismo árbol: clases, grupos y cuentas, renombrar, apagar y «Quitar del borrador» (`quitar_cuenta`, solo sin cuentas dentro). El CSV queda plegado, como opción.
 - `cargar-configuracion.mjs`: si tiene que cambiar cuentas con un plan activo, pide además `SUPABASE_SERVICE_ROLE_KEY`, abre el permiso con `CON_CLAVE` ya comprobada y lo cierra al terminar, también si un paso falla.
 - **Activar un plan incompleto** pide «Entiendo» por cualquier cuenta que el sistema use y el plan no tenga encendida y de detalle (`sin_resolver` suma «otras», de `app.cuentas_usos`: depreciación, arqueo, cierre, inventario…), no solo por reglas, cajas y deudas.
@@ -90,7 +90,7 @@ Cada una es un PR con su migración y se puede usar sola.
 
 ### 2. Contraseña y plan a mano
 
-- «Cambiar el plan» pide la contraseña **de quien está usando el sistema** y abre los cambios por 10 minutos. Se comprueba como en «Cambiar clave», con el mismo tope de intentos.
+- «Cambiar el plan» pide la contraseña **de quien está usando el sistema** y abre los cambios (10 minutos; sin límite desde el 28-dic). Se comprueba como en «Cambiar clave», con el mismo tope de intentos.
 - La base exige ese permiso en agregar, renombrar, encender, apagar, importar, activar y volver a borrador. Solo el servidor puede darlo, después de comprobar la contraseña. Queda en la bitácora. Sin plan activo no se exige: la carga inicial sigue igual.
 - «Agregar un plan»: empezar vacío o como copia del actual, y llenarlo a mano con el mismo árbol. El archivo CSV queda como opción secundaria.
 - Un plan nuevo no toca el actual hasta activarlo, el primer día de un mes. Si hay saldos, usa el pase que ya existe ([`plan-cambio-plan.md`](plan-cambio-plan.md)).
@@ -132,7 +132,7 @@ Un solo formulario y una sola transacción: o se crea todo o nada. Según dónde
 1. Una caja nueva en Bs y otra en dólares, creadas desde el plan, reciben un cobro, se arquean y cuadran con el Mayor.
 2. Una cuenta de ingreso y una de gasto nuevas se cobran y se pagan sin pasar por otra pantalla.
 3. Un socio nuevo sale en el plan con su código antes de su primer movimiento, y es el mismo del Mayor.
-4. Sin contraseña, o pasados los 10 minutos, la base rechaza cada cambio aunque se llame sin la pantalla.
+4. Sin contraseña, o en otra sesión, la base rechaza cada cambio aunque se llame sin la pantalla.
 5. Si falla un paso al crear la subcuenta, no queda nada a medias.
 6. Un plan hecho a mano se activa y los libros del anterior no cambian.
 
