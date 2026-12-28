@@ -13,9 +13,9 @@ begin
 end $$;
 
 alter table app.arqueo_conteo
-  add column detalle_usd jsonb not null default '[]'::jsonb,
-  add column contado_usd numeric(18, 2) not null default 0 check (contado_usd >= 0),
-  add column tasa_usd numeric(18, 6) check (tasa_usd > 0);
+  add column if not exists detalle_usd jsonb not null default '[]'::jsonb,
+  add column if not exists contado_usd numeric(18, 2) not null default 0 check (contado_usd >= 0),
+  add column if not exists tasa_usd numeric(18, 6) check (tasa_usd > 0);
 
 create function app.arqueo_con_dolares(p_caja app.caja) returns boolean language sql immutable set search_path = ''
 as $$ select p_caja.tipo = 'ingresos' and p_caja.moneda = 'BOB' $$;
