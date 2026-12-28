@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { atajosLibro, avisosDescuadre, clavePeriodo, contrarioMayor, igual, ladoSaldo, leerEntrada, lineasFiltro, MENSAJE_PERIODO_GRANDE, mensajeLibro, numeroAsiento, periodosGestion, reciboConAnio, rutaExcel, rutaLibro, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento,
-  CONSOLIDADO, datosHoja, filtraMayor, NIVELES, ramasSumas, resumenMayor, SIN_FONDO, textoComprobacion, tituloHoja, type CuentaSumas, type Diario, type Mayor, type MovimientoMayor, type Sumas } from "./libros.ts";
+  CONSOLIDADO, opcionesSubcuenta, SIN_VEHICULO, datosHoja, filtraMayor, NIVELES, ramasSumas, resumenMayor, SIN_FONDO, textoComprobacion, tituloHoja, type CuentaSumas, type Diario, type Mayor, type MovimientoMayor, type Sumas } from "./libros.ts";
 
 const HOY = "2026-12-20";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -242,4 +242,18 @@ test("Sumas: la comprobación resta en centavos y las ramas siguen el código de
 test("el recibo de una lista se busca con el año de su fecha", () => {
   assert.equal(reciboConAnio("HR 000123", "2026-12-28"), "HR-2026-000123");
   assert.equal(reciboConAnio("HR 000123 (2026)", "2026-12-28"), "HR-2026-000123");
+});
+
+test("buscador de subcuentas: una por persona y vehículo, con su total y sin lo que no es de nadie", () => {
+  const x = { saldo_anterior: 0, debe: 0, haber: 0, saldo_final: 0 };
+  assert.deepEqual(opcionesSubcuenta([
+    { ...x, id: "p", nombre: "Ana", subcuenta: "112-0001", vehiculos: [{ ...x, id: SIN_VEHICULO, subcuenta: "112-0001-0000" }, { ...x, id: "v", placa: "123ABC", subcuenta: "112-0001-0002" }] },
+    { ...x, id: "q", nombre: "Beto", subcuenta: "214-0002" },
+    { ...x },
+  ]), [
+    { value: "p|", label: "Ana · todos sus vehículos · 112-0001" },
+    { value: `p|${SIN_VEHICULO}`, label: "Ana · 112-0001-0000" },
+    { value: "p|v", label: "Ana · 123ABC · 112-0001-0002" },
+    { value: "q|", label: "Beto · 214-0002" },
+  ]);
 });
