@@ -56,7 +56,7 @@ from app.org o,
 where o.nombre = 'SMTT (desarrollo)'
   and not exists (select 1 from app.usuario_rol ur where ur.user_id = m.id and ur.activo);
 
-  -- Varios bloques agregan cuentas con el plan ya activo: eso pide el permiso que en la pantalla da la contraseña (10 minutos).
+  -- Varios bloques agregan cuentas con el plan ya activo: eso pide el permiso que en la pantalla da la contraseña.
   perform public.otorgar_permiso_plan('00000000-0000-4000-8000-0000000000d1');
   if exists (select 1 from app.persona where org_id = v_org and codigo like 'DEMO-%') then
     raise notice 'los datos de demostración ya existen';

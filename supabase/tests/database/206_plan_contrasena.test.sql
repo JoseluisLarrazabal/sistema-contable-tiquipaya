@@ -1,8 +1,8 @@
 begin;
-select plan(43);
+select plan(53);
 
--- «Plan de cuentas», parte 2: con un plan activo, toda función que cambia el plan exige el permiso de 10 minutos de quien la llama, que solo
--- da el servidor. Copia y alta a mano de un plan, sin tocar los libros del anterior. El «hoy» se fija: miércoles 16-jun-2027.
+-- «Plan de cuentas», parte 2: con un plan activo, toda función que cambia el plan exige el permiso de quien la llama, que solo da el servidor:
+-- en su sesión y hasta salir, o de 10 minutos para el programa de carga. Copia y alta a mano de un plan, sin tocar los libros del anterior. El «hoy» se fija: miércoles 16-jun-2027.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select '2027-06-16'::date $$;
 
 create temp table quien (k text primary key, id uuid);
@@ -16,8 +16,8 @@ grant select on quien to authenticated;
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
 
-create function pg_temp.como(p text) returns void language sql as $$
-  select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', (select id from quien where k = p)), true) $$;
+create function pg_temp.como(p text, p_sesion text default null) returns void language sql as $$
+  select set_config('request.jwt.claims', jsonb_strip_nulls(jsonb_build_object('sub', (select id from quien where k = p), 'role', 'authenticated', 'session_id', p_sesion))::text, true) $$;
 create function pg_temp.err(p text) returns text language plpgsql as $$
 declare v_hint text;
 begin
@@ -53,7 +53,7 @@ select lives_ok($$
   ]'::jsonb, true);
   select public.activar_plan(pg_temp.v('v0'), '2027-01-01')$$, 'sin plan activo: crear, importar y activar no piden contraseña');
 select is(public.permiso_plan() ->> 'exige', 'true', 'con un plan activo, se exige');
-select is(public.permiso_plan() ->> 'segundos', null, 'y los cambios están cerrados');
+select is(public.permiso_plan() ->> 'permiso', null, 'y los cambios están cerrados');
 
 -- ============================================================ nadie se da el permiso desde la API
 select throws_ok($$select public.otorgar_permiso_plan(auth.uid())$$, '42501', null, 'authenticated no ejecuta la función que otorga');
@@ -61,9 +61,9 @@ select throws_ok($$insert into app.permiso_plan (org_id, user_id, vence_en) valu
   '42501', null, 'ni escribe la tabla');
 select throws_ok($$update app.permiso_plan set vence_en = now() + interval '1 day'$$, '42501', null, 'ni la alarga');
 reset role;
-select ok(not has_function_privilege('anon', 'public.otorgar_permiso_plan(uuid)', 'execute')
-  and not has_function_privilege('authenticated', 'public.otorgar_permiso_plan(uuid)', 'execute')
-  and has_function_privilege('service_role', 'public.otorgar_permiso_plan(uuid)', 'execute'), 'solo el servidor la ejecuta');
+select ok(not has_function_privilege('anon', 'public.otorgar_permiso_plan(uuid, uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.otorgar_permiso_plan(uuid, uuid)', 'execute')
+  and has_function_privilege('service_role', 'public.otorgar_permiso_plan(uuid, uuid)', 'execute'), 'solo el servidor la ejecuta');
 select throws_ok($$select pg_temp.permiso('AUX')$$, '42501', null, 'no se le da a la auxiliar');
 select throws_ok($$select public.otorgar_permiso_plan('a0000000-0000-0000-0000-0000000000ff')$$, '42501', null, 'ni a quien no existe');
 
@@ -73,7 +73,7 @@ select lives_ok($$select public.otorgar_permiso_plan('a0000000-0000-0000-0000-00
 reset role;
 select pg_temp.como('ADM');
 set local role authenticated;
-select ok((public.permiso_plan() ->> 'segundos')::int between 590 and 600, 'dura 10 minutos');
+select isnt(public.permiso_plan() ->> 'permiso', null, 'y quedan abiertos');
 insert into ids values ('copia', public.copiar_plan('copia', 'Copia del actual'));
 insert into ids values ('v1', public.copiar_plan('v1', 'Plan 1'));
 select public.activar_plan(pg_temp.v('v1'), '2027-06-01');
@@ -118,8 +118,48 @@ select pg_temp.vencer();
 select pg_temp.como('CON');
 set local role authenticated;
 select is(pg_temp.pasan(), '', 'con el permiso vencido');
-select is(public.permiso_plan() ->> 'segundos', null, 'y la pantalla lo ve cerrado');
+select is(public.permiso_plan() ->> 'permiso', null, 'y la pantalla lo ve cerrado');
 reset role;
+-- Con sesión: sin límite de tiempo, y solo en ella.
+insert into auth.sessions (id, user_id) select ('c0000000-0000-0000-0000-00000000000' || n)::uuid, id from quien, generate_series(1, 2) n where k = 'CON';
+select public.otorgar_permiso_plan(id, 'c0000000-0000-0000-0000-000000000001') from quien where k = 'CON';
+update app.permiso_plan set created_at = now() - interval '30 days' where sesion is not null;
+select is((select vence_en from app.permiso_plan where sesion is not null), null, 'el permiso de una sesión no vence');
+select pg_temp.como('CON', 'c0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select isnt(public.permiso_plan() ->> 'permiso', null, 'un mes después, en la misma sesión, sigue abierto');
+select lives_ok($$select public.renombrar_cuenta(pg_temp.cta('v1', '41'), 'Hojas', null)$$, 'y deja cambiar el plan');
+reset role;
+select pg_temp.como('CON', 'c0000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select is(pg_temp.pasan(), '', 'en otra sesión de la misma persona, no');
+reset role;
+select pg_temp.como('OTRO', 'c0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select is(pg_temp.pasan(), '', 'ni a otra persona con ese número de sesión');
+reset role;
+select pg_temp.como('CON', 'c0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select public.cerrar_permiso_plan();
+select is(pg_temp.pasan(), '', 'y «Cerrar ahora» lo cierra');
+reset role;
+select public.otorgar_permiso_plan(id, 'c0000000-0000-0000-0000-000000000001') from quien where k = 'CON';
+select pg_temp.como('CON');
+set local role authenticated;
+select is(pg_temp.pasan(), '', 'un token sin número de sesión, tampoco');
+reset role;
+-- Salir borra la sesión; el token ya emitido no alcanza.
+select pg_temp.como('CON', 'c0000000-0000-0000-0000-000000000001');
+select isnt(app.permiso_plan_vigente(), null, 'antes de salir, vale');
+delete from auth.sessions where id = 'c0000000-0000-0000-0000-000000000001';
+select is(app.permiso_plan_vigente(), null, 'al salir deja de valer, aunque el token siga vigente');
+-- Perder el rol lo cierra: no revive al recuperarlo.
+insert into auth.sessions (id, user_id) select 'c0000000-0000-0000-0000-000000000001', id from quien where k = 'CON';
+select pg_temp.como('ADM');
+select public.asignar_rol('a0000000-0000-0000-0000-00000000000c', 'AUX');
+select public.asignar_rol('a0000000-0000-0000-0000-00000000000c', 'CON');
+select pg_temp.como('CON', 'c0000000-0000-0000-0000-000000000001');
+select is(app.permiso_plan_vigente(), null, 'ni al perder el rol y recuperarlo');
 select pg_temp.permiso('OTRO');
 select pg_temp.permiso('ADM');
 select pg_temp.como('CON');
@@ -159,7 +199,7 @@ set local role authenticated;
 select public.cerrar_permiso_plan();
 reset role;
 select is((select string_agg(distinct cierre, ',' order by cierre) from app.permiso_plan), 'cerrado,vencido', 'queda cómo terminó cada uno');
-select is((select count(*)::int from app.audit_log where tabla = 'permiso_plan' and accion = 'INSERT' and actor = 'a0000000-0000-0000-0000-00000000000c' and rol = 'CON'), 2,
+select is((select count(*)::int from app.audit_log where tabla = 'permiso_plan' and accion = 'INSERT' and actor = 'a0000000-0000-0000-0000-00000000000c' and rol = 'CON'), 4,
   'otorgar queda a nombre de la persona');
 select ok((select count(*) from app.audit_log where tabla = 'permiso_plan' and accion = 'UPDATE' and despues ->> 'cierre' = 'cerrado') >= 1
   and (select count(*) from app.audit_log where tabla = 'permiso_plan' and accion = 'UPDATE' and despues ->> 'cierre' = 'vencido') >= 1,
