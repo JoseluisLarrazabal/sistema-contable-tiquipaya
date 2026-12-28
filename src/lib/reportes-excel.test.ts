@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hojaCaja, hojaIngresos } from "./reportes-excel.ts";
+import { hojaCaja, hojaIngresos, hojaNivelaciones } from "./reportes-excel.ts";
 import type { CajaReporte, Ingresos } from "./reportes.ts";
 
 const ing: Ingresos = { desde: "2026-12-01", hasta: "2026-12-02", total: { cantidad: 2, bs: 90.1, usd: 0 }, grupos: [
@@ -68,4 +68,17 @@ test("REP-03 sin dólares: sin columnas ni saldos en $us", () => {
   const h = hojaCaja("caja-ahorro", { ...caja, tipo: "ahorro", cajas: [{ ...caja.cajas[0], codigo: "AHO" }, { ...caja.cajas[1], codigo: "AUS", saldo_inicial: 0, saldo_final: 0, entregas_recibidas: 0, entregas_hechas: 0 }], movimientos: [caja.movimientos[0]] });
   assert.equal(h.anchos.length, 9);
   assert.ok(!h.filas.flat().some((c) => typeof (c as { value?: unknown })?.value === "string" && /\$us\)/.test((c as { value: string }).value)));
+});
+
+test("REP-05: importes como números, la anulada marcada y el total de la base", () => {
+  const h = hojaNivelaciones({ desde: "2026-12-01", hasta: "2026-12-02", total: { cantidad: 3, bs: 270, usd: 0 }, filas: [
+    { fecha: "2026-12-01", recibo: "NV 000001", placa: "1001AAA", titular: "=1+1", concepto: "Nivelación", gestiones: [2026],
+      semanas: null, cantidad: 3, bs: 270, usd: 0, anulado: false, anula: null },
+    { fecha: "2026-12-02", recibo: "NV 000002", placa: null, titular: null, concepto: "Nivelación", gestiones: [2026],
+      semanas: [{ gestion: 2026, semana: 1 }], cantidad: 1, bs: 90, usd: 0, anulado: true, anula: null }] });
+  const valores = h.filas.map((f) => f.map((c) => (c as { value?: unknown }).value));
+  assert.deepEqual(valores.at(-3)!.slice(5), ["2026", 3, "", 270, 0, ""]);
+  assert.equal(valores.at(-2)!.at(-1), "Anulado");
+  assert.deepEqual(valores.at(-1)!.slice(6), [3, "", 270, 0, ""]);
+  assert.equal(h.anchos.length, valores.at(-1)!.length);
 });

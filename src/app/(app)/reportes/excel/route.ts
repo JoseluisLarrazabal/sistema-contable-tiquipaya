@@ -5,7 +5,7 @@ import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { esClave, REPORTES, validarPeriodo } from "@/lib/reportes";
-import { hojaCaja, hojaIngresos } from "@/lib/reportes-excel";
+import { hojaCaja, hojaIngresos, hojaNivelaciones } from "@/lib/reportes-excel";
 import { hoyIso } from "@/lib/fechas";
 import { cajasDelReporte, leerReporte } from "../datos";
 
@@ -32,7 +32,8 @@ export async function GET(request: NextRequest) {
     console.error(`reporte ${clave}: ${lectura.codigo ?? ""} ${lectura.mensaje}`);
     return respuestaTexto("No se pudo generar el reporte. Intenta de nuevo.", 500);
   }
-  const hoja = lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" ? hojaIngresos(lectura.clave, lectura.datos, caja?.nombre) : hojaCaja(lectura.clave, lectura.datos);
+  const hoja = lectura.clave === "ingresos-documento" || lectura.clave === "resumen-ingresos" ? hojaIngresos(lectura.clave, lectura.datos, caja?.nombre)
+    : lectura.clave === "nivelaciones" ? hojaNivelaciones(lectura.datos) : hojaCaja(lectura.clave, lectura.datos);
   const buffer = await writeExcelFile(hoja.filas, { sheet: hoja.nombre, columns: hoja.anchos.map((width) => ({ width })), ...(hoja.horizontal && { orientation: "landscape" as const }) }).toBuffer();
   const nombre = `${clave}_${p.desde}${p.desde === p.hasta ? "" : `_${p.hasta}`}.xlsx`;
   return entregarExcel(await crearCliente(), buffer, nombre);
