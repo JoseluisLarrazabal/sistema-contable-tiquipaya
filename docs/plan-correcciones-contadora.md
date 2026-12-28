@@ -11,7 +11,7 @@
 
 | Parte | Puntos | Qué | Migración | Estado |
 |---|---|---|---|---|
-| 1. Cargador de socios | 7 | Camionetas mal leídas, filas dudosas y números de móvil | — | Construido y ensayado; lo aplica el CTO con su clave |
+| 1. Cargador de socios | 7 | Camionetas mal leídas, filas dudosas y números de móvil | — | Aplicado en producción el 28-dic: 67 vehículos nuevos, 67 de baja, 19 a camioneta. Quedan 38 filas dudosas |
 | 2. Cuentas | 0, 1, 4 | Sin condonación, 100 cuotas, cambio a mano, alta de deudas por pagar | `20270211000000` | En curso |
 | 3. Hojas y frecuencias | 13, 16, 20 | Tres cuentas de ingreso, sin cuenta por cobrar | `20270212000000` | En curso |
 | 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270213000000` | Después de la 3 |
