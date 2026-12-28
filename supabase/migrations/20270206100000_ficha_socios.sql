@@ -35,13 +35,6 @@ begin
   execute v_def;
 end $$;
 
-select pg_temp.parchar('public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, numeric, date, text)',
-  'p_tipo_ingreso text DEFAULT NULL::text)', 'p_tipo_ingreso text DEFAULT NULL::text, p_direccion text DEFAULT NULL::text)',
-  '  v_c text;' || chr(10), '  v_c text;' || chr(10) || '  v_dir text := app.obl_texto(to_jsonb(p_direccion), ''la dirección'', 200, false);' || chr(10),
-  'es_proveedor, es_trabajador, es_cliente, ahorro_habitual, fecha_nacimiento, tipo_ingreso)' || chr(10), 'es_proveedor, es_trabajador, es_cliente, ahorro_habitual, fecha_nacimiento, tipo_ingreso, direccion)' || chr(10),
-  'nullif(trim(p_tipo_ingreso), '''')', 'nullif(trim(p_tipo_ingreso), ''''), v_dir)',
-  'es_cliente = coalesce(p_es_cliente, es_cliente)', 'es_cliente = coalesce(p_es_cliente, es_cliente),' || chr(10) || '      direccion = case when p_direccion is null then direccion else v_dir end');
-
 select pg_temp.parchar('public.registrar_vehiculo(text, text, uuid, text, uuid, date)',
   'p_desde date DEFAULT NULL::date)', 'p_desde date DEFAULT NULL::date, p_anio integer DEFAULT NULL::integer, p_nota text DEFAULT NULL::text)',
   '  if v_placa is null then', '  if p_anio is not null and p_anio not between 1950 and extract(year from app.hoy())::int + 1 then' || chr(10)
@@ -57,9 +50,7 @@ select pg_temp.parchar('public.guardar_vehiculo(uuid, text, uuid, text)',
     || '    nota = case when p_nota is null then nota else app.obl_texto(to_jsonb(p_nota), ''la nota'', 500, false) end');
 drop function pg_temp.parchar(regprocedure, text[]);
 
-revoke all on function public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, numeric, date, text, text) from public, anon;
 revoke all on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text) from public, anon;
 revoke all on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text) from public, anon;
-grant execute on function public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, numeric, date, text, text) to authenticated;
 grant execute on function public.registrar_vehiculo(text, text, uuid, text, uuid, date, integer, text) to authenticated;
 grant execute on function public.guardar_vehiculo(uuid, text, uuid, text, integer, text) to authenticated;
