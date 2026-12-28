@@ -20,7 +20,7 @@ test("placas: la de hoy, la antigua, la marcada con (0) y la vacía", () => {
 test("líneas y modalidades; lo que no se reconoce no se adivina", () => {
   const l = (a, b = "") => { const r = leerLinea(a, b); return r && `${r.modalidad} ${r.linea}`; };
   assert.deepEqual(["120", "L - 127", "LINEA  17", "LINEA-120", "Z-12"].map((x) => l(x)), ["hoja_ruta L120", "hoja_ruta L127", "hoja_ruta L17", "hoja_ruta L120", "hoja_ruta Z12"]);
-  assert.deepEqual(["MOVIL - 46", "MOVIL-65", "M-104", "MOV - 97", "CAMIONETAS", "VOLQUETA"].map((x) => l(x)), [...Array(4).fill("radio_movil RADIOMOVIL"), "camioneta CAMIONETAS", "volqueta VOLQUETAS"]);
+  assert.deepEqual(["MOVIL - 46", "MOVIL-65", "MOV - 97", "M-104", "M - 104", "CAMIONETAS", "VOLQUETA"].map((x) => l(x)), [...Array(3).fill("radio_movil RADIOMOVIL"), ...Array(3).fill("camioneta CAMIONETAS"), "volqueta VOLQUETAS"]);
   assert.deepEqual([l("250"), l("250- REDUCTO"), l("250 CHALANCA"), l("250", "INGRESO NUEVO LINEA  250 REDUCTO")], ["hoja_ruta L250", "hoja_ruta L250-REDUCTO", "hoja_ruta L250-CHALANCALLE", "hoja_ruta L250-REDUCTO"]);
   assert.deepEqual([l("0", "RADIO MOVIL"), l("", "CAMIONETAS")], ["radio_movil RADIOMOVIL", "camioneta CAMIONETAS"]);
   assert.deepEqual(["", "0", "MT-XXX", "120 TRONCAL", "1234567 CB"].map((x) => l(x)), [null, null, null, null, null]);
@@ -29,7 +29,7 @@ test("líneas y modalidades; lo que no se reconoce no se adivina", () => {
 test("un socio con dos vehículos es una persona, aunque una fila no tenga documento", () => {
   const d = leer(f("1111 AAA", "FICTICIO PRUEBA JUAN", "120", "2010", "1234567 CB", "TITULAR", "CALLE LA PE¥A N§ 5"), f("2222 BBB", "Ficticio Prueba Juan 2 DO T.", "MOVIL - 07", "TAXI", "0", "DOBLE HERRAMIENTA"));
   assert.deepEqual(d.dudas, []);
-  assert.deepEqual(d.personas, [{ clave: "D:1234567", nombre: "FICTICIO PRUEBA JUAN", documento: "1234567", direccion: "CALLE LA PEÑA Nº 5", inquilino: false, lineas: ["L120", "RADIOMOVIL"] }]);
+  assert.deepEqual(d.personas, [{ clave: "D:1234567", nombre: "FICTICIO PRUEBA JUAN", nombres: ["FICTICIO PRUEBA JUAN"], documento: "1234567", direccion: "CALLE LA PEÑA Nº 5", inquilino: false, lineas: ["L120", "RADIOMOVIL"] }]);
   assert.deepEqual(d.vehiculos.map((v) => [v.placa, v.anio, v.movil, v.doble, v.nota]), [["1111AAA", 2010, null, false, null], ["2222BBB", null, "7", true, "Título 2"]]);
 });
 
@@ -228,4 +228,16 @@ test("ID-05: a lo ya cargado se le completa solo si el campo está vacío y la n
   assert.deepEqual(planificar(d, cargado(d, (_, i) => ({ nota: notas[i], es_doble: true, nro_movil: ["7", "8", "9"][i] })), null, "2026-12-22").completar, []);
   const ocupado = planificar(d, cargado(d, (_, i) => ({ nota: notas[i], nro_movil: i === 1 ? "9" : null })), null, "2026-12-22");
   assert.deepEqual([ocupado.completar.map((c) => [c.id, c.movil]), ocupado.repetidos], [[["v0", "7"]], 1]);
+});
+
+test("lo decidido a mano une o separa filas, corrige el documento y el número de móvil", () => {
+  const filas = [f("1111 AAA", "FICTICIO PRUEBA JUAN CARLOS", "120", "2010", "1234567"), f("2222 BBB", "FICTICIO PRUEBA JUAN C.", "MOVIL - 7"), f("3333 CCC", "FICTICIA PRUEBA JUANA CARLOTA", "120", "2010", "1234567")];
+  assert.equal(leer(...filas).dudas.length, 3);
+  const d = leerSocios([CAB, ...filas].join("\n"), "2026-12-23", "3;a;;\n4;a;;-\n5;b;-;\n");
+  assert.deepEqual([d.dudas, d.personas.map((p) => [p.nombre, p.documento, p.lineas])], [[], [["FICTICIO PRUEBA JUAN CARLOS", "1234567", ["L120", "RADIOMOVIL"]], ["FICTICIA PRUEBA JUANA CARLOTA", null, ["L120"]]]]);
+  assert.deepEqual(d.vehiculos.map((v) => [v.placa, v.movil]), [["1111AAA", null], ["2222BBB", null], ["3333CCC", null]]);
+  const hay = { ...nada, personas: [{ id: "p1", nombre: "FICTICIO PRUEBA JUAN C.", documento: null }] };
+  const p = planificar(d, hay, EX, "2025-12-01");
+  assert.deepEqual([p.choques, p.personas.map((x) => x.id)], [[], ["p1", null]]);
+  assert.throws(() => leerSocios([CAB, ...filas].join("\n"), "2026-12-23", "3;a;dudoso;"), /sin sentido/);
 });

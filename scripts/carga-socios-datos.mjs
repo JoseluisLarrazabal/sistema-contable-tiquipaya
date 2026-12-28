@@ -35,7 +35,8 @@ export function leerLinea(linea, nota) {
   if (/^0?$/.test(l)) l = /RADIO MOVIL|CAMIONETA|VOLQUETA/.exec(n)?.[0].replace("RADIO ", "") ?? ""; // sin línea, la modalidad a veces está en la observación
   if (/VOLQ/.test(l)) return { modalidad: "volqueta", linea: "VOLQUETAS" };
   if (/CAMION/.test(l)) return { modalidad: "camioneta", linea: "CAMIONETAS" };
-  if (/^(M|MOV|MOVIL)\b/.test(l) || /^MOVIL/.test(l)) return { modalidad: "radio_movil", linea: "RADIOMOVIL" };
+  if (/^M\s*-?\s*\d+$/.test(l)) return { modalidad: "camioneta", linea: "CAMIONETAS" }; // «M-104» es el número de una camioneta; el radiomóvil dice «MOVIL»
+  if (/^(MOV|MOVIL)\b/.test(l) || /^MOVIL/.test(l)) return { modalidad: "radio_movil", linea: "RADIOMOVIL" };
   if (/^Z\s*-?\s*12$/.test(l)) return { modalidad: "hoja_ruta", linea: "Z12" };
   const m = /^(?:L|LINEA)?\s*-?\s*(120|127|250|17|16)\b\s*-?\s*(.*)$/.exec(l);
   if (!m) return null;
@@ -75,7 +76,9 @@ const dudosos = (a, b) => (a.documento && b.documento ? desordenada(a.nombre) ==
 // Con la misma placa, el del (0) le vendió al otro: son dos personas aunque se parezcan.
 const vendio = (a, b) => a.placa && a.placa === b.placa && Boolean(a.bloqueada) !== Boolean(b.bloqueada);
 // Pone `persona` a cada fila, o `motivo` si no se sabe de quién es.
-function identificar(buenas) {
+function identificar(todas) {
+  for (const b of todas) if (b.grupo) b.persona = `X:${b.grupo}`; // ya decidido a mano: no se compara con nadie
+  const buenas = todas.filter((b) => !b.grupo);
   // Una persona por documento; sin documento, por nombre.
   for (const g of Map.groupBy(buenas.filter((b) => b.documento), (b) => b.documento).values()) {
     if (g.some((a) => g.some((b) => !contenido(a.nombre, b.nombre)))) for (const b of g) b.motivo ??= "El mismo documento está en personas distintas";
@@ -97,7 +100,16 @@ function identificar(buenas) {
   });
 }
 
-export function leerSocios(csv, hoy) {
+// Lo que decidió el sindicato sobre las filas dudosas: «fila;grupo;documento;movil», sin cabecera. El mismo grupo es la misma persona.
+// Documento y móvil: vacío, lo de la lista; «-», ninguno.
+const leerDecisiones = (texto) => new Map(leerCsv(texto).filter((f) => f.some((x) => x.trim())).map((f) => {
+  const [fila, grupo = "", documento = "", movil = ""] = f.map(limpio);
+  if (!/^\d+$/.test(fila) || (documento && documento !== "-" && !documentoDe(documento)) || !/^(|-|[1-9]\d{0,5})$/.test(movil)) throw new Error(`decisión sin sentido: ${f.join(";")}`);
+  return [Number(fila), { grupo, documento, movil }];
+}));
+
+export function leerSocios(csv, hoy, decisiones = "") {
+  const decidido = leerDecisiones(decisiones);
   const filas = leerCsv(csv).map((f) => f.map(limpio));
   const cab = filas.findIndex((f) => sinTildes(f[0] ?? "") === "NRO CLI");
   if (cab < 0 || Object.entries(COLUMNAS).some(([i, t]) => sinTildes(filas[cab][i] ?? "") !== t.toUpperCase())) {
@@ -107,7 +119,7 @@ export function leerSocios(csv, hoy) {
   const anioHoy = Number(hoy.slice(0, 4));
   filas.forEach((f, i) => {
     if (i <= cab || !f.some(Boolean)) return;
-    const [codigo, crudo] = f;
+    const [codigo, crudo] = f, dec = decidido.get(i + 1);
     if (f.filter(Boolean).length === 1 && f.some((x) => /^\d+$/.test(x))) return; // el total del pie
     // «PEREZ JUAN 2», «PEREZ JUAN 2 DO T.»: el segundo título del mismo socio.
     const sinNotas = limpio(signos(crudo).replace(/\([^)]*(\)|$)/g, " ").replace(/\)/g, " ")).toUpperCase();
@@ -116,7 +128,7 @@ export function leerSocios(csv, hoy) {
     const nombre = limpio((titulo ? sinNotas.slice(0, titulo.index) : sinNotas).replace(/[\s.-]+$/, ""));
     const enNombre = [...signos(crudo).matchAll(/\(([^)]*)/g)].map((m) => limpio(m[1].replace(/`/g, ""))).filter(Boolean);
     const observacion = signos(f[10] ?? "");
-    const r = { fila: i + 1, codigo, nombre, observacion, documento: documentoDe(f[9] ?? ""), direccion: signos(f[12] ?? "").replace(/^[0\s.-]*$/, "").slice(0, 200) || null };
+    const r = { fila: i + 1, codigo, nombre, observacion, grupo: dec?.grupo || null, documento: dec?.documento ? documentoDe(dec.documento) : documentoDe(f[9] ?? ""), direccion: signos(f[12] ?? "").replace(/^[0\s.-]*$/, "").slice(0, 200) || null };
     const p = leerPlaca(codigo);
     const duda = (motivo) => {
       dudas.push({ fila: r.fila, codigo, nombre: crudo, linea: f[7] ?? "", observacion: f[10] ?? "", motivo });
@@ -125,7 +137,7 @@ export function leerSocios(csv, hoy) {
     if (clave(nombre).split(" ").length < 2 || /\d/.test(nombre)) return duda("El nombre no está completo o tiene números");
     if (p.placa && !p.marcada) duenos.push({ placa: p.placa, nombre: clave(nombre), documento: r.documento });
     if (p.marcada && !p.cero) return duda("Tiene un número entre paréntesis en el código que no es 0: ¿qué significa?");
-    if (ci && !r.documento) return duda("El documento no se reconoce");
+    if (ci && !r.documento && !dec?.documento) return duda("El documento no se reconoce");
     if (/^(DEPTO?|DEP|CONSULTORIO|LAVADERO)\b/.test(sinTildes(f[7] ?? ""))) return p.cero ? duda("Es un inquilino con «0» en el código: ¿sigue alquilando?") : buenas.push({ ...r, tipo: "inquilino" });
     if (!p.cero && /\b(VEND(E|I|IO|IENDO)|BAJA|RETIRADO|DESVINCULADO)\b/.test(sinTildes(`${crudo} ${observacion}`))) return duda("Dice que vendió, se retiró o está de baja: ¿sigue activo?");
     const l = leerLinea(f[7] ?? "", observacion);
@@ -133,7 +145,7 @@ export function leerSocios(csv, hoy) {
     if (!p.placa && !p.vacia) return duda("La placa no se reconoce");
     const anio = /^\d{4}$/.test(f[8] ?? "") && Number(f[8]) >= 1950 && Number(f[8]) <= anioHoy + 1 ? Number(f[8]) : null;
     const movil = l.modalidad === "radio_movil" ? /\d+/.exec(f[7].replace(/^0$/, ""))?.[0] : null;
-    const numero = /^[1-9]\d{0,5}$/.test(String(Number(movil))) ? String(Number(movil)) : null;
+    const numero = dec?.movil ? (dec.movil === "-" ? null : dec.movil) : /^[1-9]\d{0,5}$/.test(String(Number(movil))) ? String(Number(movil)) : null;
     const doble = esDoble(observacion);
     const resto = [/^(TITULAR|RADIO MOVIL)?$/i.test(observacion) || doble ? null : observacion, titulo && `Título ${titulo[1]}`, ...enNombre];
     const unir = (partes) => partes.filter(Boolean).join(" · ").slice(0, 500) || null;
@@ -167,6 +179,7 @@ export function leerSocios(csv, hoy) {
   const personas = [...Map.groupBy(listas, (b) => b.persona)].map(([k, g]) => ({
     clave: k,
     nombre: (g.some((b) => !b.bloqueada) ? g.filter((b) => !b.bloqueada) : g).map((b) => b.nombre).sort((a, b) => b.length - a.length)[0], // el de los activos, que ya puede estar en el sistema
+    nombres: [...new Set(g.map((b) => clave(b.nombre)))],
     documento: g.find((b) => b.documento)?.documento ?? null,
     direccion: g.find((b) => b.direccion)?.direccion ?? null,
     inquilino: g.some((b) => b.tipo === "inquilino"),
@@ -209,11 +222,11 @@ export function planificar(datos, hay, exentar, tope) {
     let ya = p.documento ? porDoc.get(p.documento) : undefined;
     if (ya && !contenido(ya.nombre, p.nombre)) { choque(p.nombre, `Su documento ya es de ${ya.nombre}`); continue; }
     if (!ya) {
-      const mismos = (porNombre.get(clave(p.nombre)) ?? []).filter((x) => !p.documento || !x.documento);
+      const mismos = p.nombres.flatMap((n) => porNombre.get(n) ?? []).filter((x) => !p.documento || !x.documento);
       if (mismos.length > 1) { choque(p.nombre, `Ya hay ${mismos.length} personas con ese nombre`); continue; }
       ya = mismos[0];
       const otraParte = new Set([...datos.bloqueados, ...datos.vehiculos.filter((v) => hay.placas.some((h) => h.valor === v.placa && historico(h)))].filter((b) => b.persona === p.clave && b.placa).flatMap((b) => tuvieron(b.placa)));
-      const otro = !ya && hay.personas.find((x) => !otraParte.has(x.id) && (dudosos(x, p) || desordenada(x.nombre) === desordenada(p.nombre)));
+      const otro = !ya && !p.clave.startsWith("X:") && hay.personas.find((x) => !otraParte.has(x.id) && (dudosos(x, p) || desordenada(x.nombre) === desordenada(p.nombre)));
       if (otro) { choque(p.nombre, `¿Es la misma persona que ${otro.nombre}, que ya está en el sistema?`); continue; }
     }
     if (ya && usados.has(ya.id)) { choque(p.nombre, `Otra persona de la lista ya corresponde a ${ya.nombre}`); continue; }

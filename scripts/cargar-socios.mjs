@@ -40,7 +40,7 @@ const archivo = realpathSync(e.SOCIOS_CSV);
 for (let d = dirname(archivo); d !== dirname(d); d = dirname(d)) if (existsSync(join(d, ".git"))) salir("la lista tiene datos personales: guárdala fuera de cualquier repositorio.");
 console.log(`Proyecto: ${destino.host}\nModo: ${aplicar ? "APLICAR (escribe)" : "solo revisar (no escribe)"}`);
 
-const datos = leerSocios(readFileSync(archivo, "utf8"), e.SOCIOS_DESDE);
+const datos = leerSocios(readFileSync(archivo, "utf8"), e.SOCIOS_DESDE, e.SOCIOS_DECISIONES ? readFileSync(e.SOCIOS_DECISIONES, "utf8") : "");
 const porMotivo = Object.entries(Object.groupBy(datos.dudas, (d) => d.motivo.replace(/\d+ filas/, "varias filas").replace(/ \(filas .*?\)/, ""))).map(([m, l]) => `  ${l.length} · ${m}`);
 console.log(`\nEn la lista: ${datos.personas.length} personas (${datos.personas.filter((p) => p.inquilino).length} inquilinos, ${datos.sinVehiculo} socios sin vehículo) y ${datos.vehiculos.length} vehículos. Además, ${datos.bloqueados.length} filas con código 0, ${datos.bloqueados.filter((b) => b.placa).length} con vehículo, que entran como historial.`);
 // El detalle lleva nombres: va a un archivo junto a la lista, solo para quien lo corre. Un apóstrofo delante evita que Excel tome una celda como fórmula.
