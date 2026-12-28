@@ -87,8 +87,8 @@ grant select on public.v_concepto_fondos to authenticated;
 
 -- ---------------------------------------------------------------- las funciones de antes ya no cambian el fondo por su cuenta
 -- guardar_concepto pone el fondo al crear. Después solo lo corrige Contabilidad, y solo si el concepto todavía no se usó ni tiene cambios con fecha.
-select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean, text)', E'  v_cta text;\nbegin',
-  E'  v_cta text;\n  v_cambia boolean;\nbegin', 1);
+select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean, text)', E'  v_cta text;\n  v_moneda text;\nbegin',
+  E'  v_cta text;\n  v_moneda text;\n  v_cambia boolean;\nbegin', 1);
 select pg_temp.parchar('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean, text)', E'  begin\n    if v_id is not null then\n      update',
   $n$  v_cambia := v_id is not null and v_cc is distinct from app.fondo_de(v_org, v_id, app.hoy(v_org));
   if v_cambia and (app.rol_actual() <> 'CON' or exists (select 1 from app.operacion_linea l where l.org_id = v_org and l.concepto_id = v_id)
