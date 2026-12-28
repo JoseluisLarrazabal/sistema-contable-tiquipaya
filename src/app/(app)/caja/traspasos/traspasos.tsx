@@ -2,7 +2,6 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
@@ -22,7 +21,6 @@ const LLAVE = "traspaso-pendiente";
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 const numero = (n: number) => String(n).padStart(6, "0");
 const monto = (v: number | string, moneda: Moneda) => `${MONEDA_TEXTO[moneda]} ${formatearMonto(aCentavos(Number(v)))}`;
-const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
 
 type Datos = { cajas: CajaSaldo[]; lista: Fila[]; tasa: Tasa };
 type Confirmar = { tc: number; tc_real: number; desvio: number };
@@ -298,8 +296,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
               </div>
             </div>
             {faltaTasa && (
-              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio de hoy: sin ella no se puede traspasar con dólares.{" "}
-                <Link href="/configuracion/cambio" className="enlace">Registrar la tasa de hoy</Link>{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${fechaCorta(tasa.ultima.fecha)})` : ""}.</span></p>
+              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No hay ninguna tasa de cambio registrada: sin ella no se puede traspasar con dólares.</span></p>
             )}
             {falla?.campo && <p id="tr-err" className="err" role="alert">{falla.texto}</p>}
           </form>

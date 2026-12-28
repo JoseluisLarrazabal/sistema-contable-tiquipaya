@@ -118,7 +118,9 @@ select is(pg_temp.lineas('b1'), '11 50.00, 41 -50.00', 'y sin moneda sigue entra
 select matches(pg_temp.cobrar('e1', '{"importe":7,"moneda":"USD","concepto":"CARNET","pagador":"Taller"}'), '^P0001: el concepto Carnet tiene precio en bolivianos', 'lo que tiene precio no se cobra en dólares');
 select matches(pg_temp.cobrar('e2', '{"importe":7,"moneda":"EUR","pagador":"Taller"}'), '^P0001: Elige la moneda', 'solo bolivianos o dólares');
 select set_config('test.hoy', '2027-06-02', true);
-select matches(pg_temp.cobrar('e3', '{"importe":7,"moneda":"USD","pagador":"Taller"}'), '^P0001: .*\[sin_tasa\]$', 'sin la tasa del día no se cobra en dólares');
+savepoint ultima;
+select is(pg_temp.cobrar('e3', '{"importe":7,"moneda":"USD","pagador":"Taller"}') || ' ' || pg_temp.lineas('e3'), 'ok 13 48.72 7.00 6.960000, 41 -48.72', 'sin la tasa del día vale la última registrada antes');
+rollback to ultima;
 select is(pg_temp.cobrar('b2', '{"importe":7,"pagador":"Taller"}'), 'ok', 'en bolivianos sí');
 select set_config('test.hoy', '2027-06-01', true);
 savepoint custodia;

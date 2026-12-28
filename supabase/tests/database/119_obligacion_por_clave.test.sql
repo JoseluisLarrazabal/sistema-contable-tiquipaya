@@ -61,7 +61,7 @@ create temp table t as
 select public.crear_obligacion_sin_efectivo('k1', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'BOB', 'importe', 100,
   'persona_id', (select id from public.v_personas where codigo = 'P1'), 'descripcion', 'Deuda ficticia', 'contrapartida', jsonb_build_object('cuenta', '31'))) as r;
 create temp table u as
-select public.rendir_condonar_obligacion('k2', jsonb_build_object('obligacion_id', (select r ->> 'obligacion_id' from t), 'clase', 'condonacion',
+select public.rendir_condonar_obligacion('k2', jsonb_build_object('obligacion_id', (select r ->> 'obligacion_id' from t), 'clase', 'rendicion',
   'lineas', jsonb_build_array(jsonb_build_object('cuenta', '31', 'importe', 10, 'comprobante', 'Acta ficticia')))) as r;
 
 -- Con dinero: un préstamo recibido (clase deuda) y un pago de él (clase pago).
@@ -74,7 +74,7 @@ select public.cobrar_pagar_obligacion('k4', jsonb_build_object('obligacion_id', 
 select is(public.obligacion_por_clave('deuda', 'k3'), (select r from v), 'encuentra la deuda con dinero');
 select is(public.obligacion_por_clave('pago', 'k4'), (select r from w), 'encuentra el pago');
 select is(public.obligacion_por_clave('deuda-sin', 'k1'), (select r from t), 'encuentra la deuda con la misma respuesta del envío');
-select is(public.obligacion_por_clave('rend', 'k2'), (select r from u), 'encuentra la condonación');
+select is(public.obligacion_por_clave('rend', 'k2'), (select r from u), 'encuentra la rendición');
 select is(public.obligacion_por_clave('deuda', 'k1'), null, 'la clave de otra clase no cuenta');
 select is(public.obligacion_por_clave('pago', 'k1'), null, 'ni como pago');
 select is(public.obligacion_por_clave('deuda-sin', 'no-existe'), null, 'null si no se registró');

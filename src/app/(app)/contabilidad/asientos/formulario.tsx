@@ -20,7 +20,7 @@ const DONDE: Record<Reservada, React.ReactNode> = {
   caja: <>Caja: recibo, egreso, <Link href="/caja/traspasos">traspaso</Link> o el <Link href="/caja/arqueo">arqueo</Link>, que asienta el faltante o el sobrante. El arqueo seguirá esperando el mismo efectivo.</>,
   sin_alta: <>Esta cuenta todavía no tiene su caja o banco dado de alta: se da de alta en <Link href="/configuracion/cajas">Configuración, Cajas</Link>. Hasta entonces el arqueo y el control de saldos no la miran, y el flujo de efectivo no la cuenta como efectivo.</>,
   banco: <>Banco: comisiones, intereses y otros movimientos en <Link href="/caja/banco">Movimientos del banco</Link>. La conciliación bancaria seguirá viendo los mismos movimientos.</>,
-  deuda: <>Por cobrar, por pagar y garantías: en <Link href="/cuentas">Cuentas</Link>, desde la ficha de la deuda: rendir, condonar, retener o pasar a otra cuenta o persona. Lo que debe cada persona no cambia.</>,
+  deuda: <>Por cobrar, por pagar y garantías: en <Link href="/cuentas">Cuentas</Link>, desde la ficha de la deuda: rendir, retener o pasar a otra cuenta o persona. Lo que debe cada persona no cambia.</>,
   ahorro: <>Ahorro de los socios: en <Link href="/ahorros/consulta">Consulta de ahorros</Link>, desde el depósito: pasar a otro socio. El ahorro de cada socio no cambia.</>,
   inventario: <>Inventario: en Materiales, <Link href="/materiales/contar">Contar y ajustar</Link>. Las existencias no cambian.</>,
 };
@@ -199,7 +199,7 @@ function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, ca
             : (
               <p className="err frm-todo" role="alert"><Icono nombre="circle-alert" /><span>
                 {tasa.valor === null
-                  ? <>Falta el tipo de cambio del {formatearFecha(fecha)}. <Link href="/configuracion/cambio" className="enlace">Registrar la tasa</Link></>
+                  ? <>No hay ningún tipo de cambio registrado hasta el {formatearFecha(fecha)}.</>
                   : <>No se pudo leer el tipo de cambio. <button type="button" className="enlace" onClick={reintentarTasa}>Volver a leer</button></>}
               </span></p>
             )}

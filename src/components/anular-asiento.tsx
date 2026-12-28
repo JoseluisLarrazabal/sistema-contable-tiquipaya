@@ -13,7 +13,7 @@ type Anular = (asiento: string, motivo: string) => Promise<{ ok: true } | { ok: 
 type Textos = { titulo: string; hecho: string; nota: string; boton: string };
 type Propios = { anular: Anular; efecto: string; textos?: Textos }; // la acción de servidor y qué pasa al anular
 
-// Como AnularRecibos, para lo que no tiene recibo (deuda sin efectivo, rendición, condonación, asiento manual): pide el motivo y no se cierra con la
+// Como AnularRecibos, para lo que no tiene recibo (deuda sin efectivo, rendición, asiento manual): pide el motivo y no se cierra con la
 // petición en curso.
 export function AnularAsiento({ asiento, alCerrar, alAnular, anular, efecto, textos }: Propios & { asiento: Asiento | null; alCerrar: () => void; alAnular: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);

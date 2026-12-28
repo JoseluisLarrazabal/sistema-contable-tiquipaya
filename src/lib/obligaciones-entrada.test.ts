@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, lineasDeTraspaso, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
+import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, lineasDeTraspaso, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaDeDeuda, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const D = "22222222-2222-4222-8222-222222222222";
@@ -45,6 +45,18 @@ test("deuda: cada dato mal puesto señala su campo", () => {
   assert.equal(c({ importe: "1000000" }, sin), null); // sin recibo, sin tope de letras
 });
 
+test("deuda en dólares: la tasa es obligatoria, con o sin efectivo", () => {
+  assert.equal(campo(validarDeuda({ ...sin, moneda: "USD" }, HOY)), "tasa_pactada");
+  assert.equal(campo(validarDeuda(efectivo, HOY, "USD")), "tasa_pactada");
+  assert.equal(validarDeuda(efectivo, HOY, "BOB").ok, true);
+  const v = validarDeuda({ ...sin, moneda: "USD", tasa_pactada: "7,50" }, HOY);
+  assert.ok(v.ok);
+  assert.equal(v.datos.tasa_pactada, 7.5);
+  assert.equal(tasaDeDeuda(7, 100, 1168), 7); // la escrita manda, aunque el libro esté a otra (deudas anteriores)
+  assert.equal(tasaDeDeuda(null, 100, 696), 6.96);
+  assert.equal(tasaDeDeuda(null, 0, 0), null);
+});
+
 test("cuotas: reparto mensual con el resto en la última y fin de mes", () => {
   assert.deepEqual(repartirCuotas(10000, 3, "2027-01-31"), [
     { vencimiento: "2027-01-31", importe: "33,33" },
@@ -52,7 +64,8 @@ test("cuotas: reparto mensual con el resto en la última y fin de mes", () => {
     { vencimiento: "2027-03-31", importe: "33,34" },
   ]);
   assert.equal(repartirCuotas(10000, 10, "2027-12-05")![9].vencimiento, "2028-09-05");
-  assert.equal(repartirCuotas(10000, 11, "2027-12-05"), null);
+  assert.equal(repartirCuotas(10000, 100, "2027-12-05")!.length, 100);
+  assert.equal(repartirCuotas(20000, 101, "2027-12-05"), null);
   assert.equal(repartirCuotas(2, 3, "2027-01-01"), null);
   assert.equal(repartirCuotas(100, 0, "2027-01-01"), null);
   assert.equal(repartirCuotas(100, 2, ""), null);
@@ -72,8 +85,8 @@ test("cuotas: deben sumar el importe, no retroceder y llevar fecha si son varias
   assert.deepEqual(una.datos.cuotas, [{ importe: 0.3 }]);
   assert.equal(campo(con([])), "cuotas");
   const iguales = (k: number) => Array.from({ length: k }, () => ({ vencimiento: "2027-01-01", importe: "0,03" }));
-  assert.equal(validarDeuda({ ...efectivo, importe: "0,30", vencimiento: "", cuotas: JSON.stringify(iguales(10)) }, HOY).ok, true);
-  assert.equal(campo(validarDeuda({ ...efectivo, importe: "0,33", vencimiento: "", cuotas: JSON.stringify(iguales(11)) }, HOY)), "cuotas");
+  assert.equal(validarDeuda({ ...efectivo, importe: "3", vencimiento: "", cuotas: JSON.stringify(iguales(100)) }, HOY).ok, true);
+  assert.equal(campo(validarDeuda({ ...efectivo, importe: "3,03", vencimiento: "", cuotas: JSON.stringify(iguales(101)) }, HOY)), "cuotas");
   assert.equal(campo(con("x")), "cuotas");
 });
 
@@ -114,7 +127,7 @@ test("pago: la tasa usada solo al cobrar en Bs una deuda en dólares, y nunca tc
 
 test("pago: caja, importe y combinación de monedas", () => {
   assert.equal(campo(validarPago({ ...pago, caja: "" }, ctx)), "caja");
-  assert.equal(campo(validarPago(pago, { ...ctx, tipo: "pagar" })), "caja"); // no se paga en Bs una deuda en USD
+  assert.ok(validarPago({ ...pago, tc_real: "7" }, { ...ctx, tipo: "pagar" }).ok); // también se paga en Bs una deuda en USD
   assert.equal(campo(validarPago(pago, { ...ctx, moneda: "BOB", monedaCaja: "USD" })), "caja");
   assert.equal(campo(validarPago({ ...pago, importe: "0,05" })), "importe");
   assert.equal(campo(validarPago({ ...pago, importe: "350,01" }, { ...ctx, moneda: "BOB", saldo: 35000 })), "importe");
@@ -151,7 +164,6 @@ test("rendición: líneas con comprobante, tope en el saldo y fondo opcional", (
   assert.equal(con({ importe: "0" }), "l0-importe");
   assert.equal(con({ comprobante: " " }), "l0-comprobante");
   assert.equal(campo(validarRendicion({ ...e, lineas: "[]" })), "lineas");
-  assert.equal(campo(validarRendicion({ ...e, clase: "otra" })), "clase");
 });
 
 test("motivo de anulación: de 5 a 300 caracteres visibles", () => {
@@ -183,7 +195,7 @@ test("regla de deuda: cuatro líneas y se reconoce para no repetirla", () => {
   assert.equal(cuentasDeDiferencia(como(lineasDeTraspaso("42", "62"))), null); // no es de deuda
 });
 
-test("tasa lejos de la contable: más de 5 % pregunta, con el valor en Bs a la contable", () => {
+test("tasa lejos de la de la deuda: más de 5 % pregunta, con el valor en Bs a la de la deuda", () => {
   // 0,696 por 6,96: Bs 34,80 saldarían USD 50, que a la contable son Bs 348.
   assert.deepEqual(desvioDeTasa(3480, 696_000, 6.96, 5000), { aContable: 34800, porcentaje: 90 });
   assert.equal(desvioDeTasa(36540, 7_308_000, 6.96, 5000), null); // justo 5 % por encima

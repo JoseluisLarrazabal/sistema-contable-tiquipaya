@@ -8,24 +8,28 @@ import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
-import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, MAX_CUOTAS, repartirCuotas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota } from "@/lib/obligaciones-entrada";
+import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, MAX_CUOTAS, repartirCuotas, tasaMillonesimas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota, type Tipo } from "@/lib/obligaciones-entrada";
+import { tasaTexto } from "@/lib/tesoreria-entrada";
 import { hoyIso as hoyContable } from "@/lib/fechas";
 import { catalogos, consultarDeuda, registrarDeuda } from "../acciones";
 import { monto, simbolo } from "../comun";
 import type { Catalogos, Moneda } from "../datos";
 import { PieEnvio, useEnvio } from "../use-envio";
 import { useImprimir } from "../use-imprimir";
+import { TerceroNuevo } from "./tercero-nuevo";
 
 type Persona = { nombre: string; codigo: string; vehiculo: string; placa: string | null };
 
 const UNA_CUOTA = JSON.stringify([{ vencimiento: "", importe: "" }]);
 
-export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Catalogos | null }) {
+// soloTipo: «Nueva por cobrar» o «Nueva por pagar»; sin él se ofrecen todos los casos.
+export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; inicial: Catalogos | null; soloTipo?: Tipo }) {
   const [cat, setCat] = useState<Catalogos | null>(inicial);
   const [persona, setPersona] = useState<Persona | null>(null);
   const [n, setN] = useState("3");
   const [primera, setPrimera] = useState("");
   const [errReparto, setErrReparto] = useState("");
+  const [tercero, setTercero] = useState(false);
   const buscador = useRef<ControlBusqueda>(null);
   const hoy = [cat?.hoy ?? "", hoyContable()].sort()[1]; // la mayor: cat.hoy puede ser de ayer si la pantalla pasó la medianoche abierta
   const imp = useImprimir();
@@ -39,14 +43,14 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
     }
   }
 
-  // Al montar y cuando Next vuelve a mostrar la pantalla oculta (p. ej. tras registrar la tasa o marcar una cuenta): catálogos frescos.
+  // Al montar y cuando Next vuelve a mostrar la pantalla oculta (p. ej. tras marcar una cuenta): catálogos frescos.
   useEffect(() => {
     void releer(); // eslint-disable-line react-hooks/set-state-in-effect -- el estado cambia al llegar la respuesta del servidor
   }, []);
 
   const envio = useEnvio({
     llave: "obl-deuda-pendiente", usuario, vacia: DEUDA_VACIA, que: "la deuda",
-    validar: (e) => validarDeuda(e, hoy),
+    validar: (e) => validarDeuda(e, hoy, cat?.cajas.find((c) => c.codigo === e.caja)?.moneda),
     registrar: registrarDeuda,
     consultar: consultarDeuda,
     alRechazar: () => void releer(),
@@ -69,7 +73,9 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
   const cuotas = f.cuotas ? (leerCuotas(f.cuotas) ?? []) : null;
   const importe = parsearMonto(f.importe);
   const suma = (cuotas ?? []).reduce((s, c) => s + (parsearMonto(c.importe) ?? 0), 0);
-  const faltaTasa = moneda === "USD" && !!cat && cat.tasa.valor === null && (def?.efectivo || f.fecha === hoy);
+  const tasa = tasaMillonesimas(f.tasa_pactada);
+  // La deuda en dólares propone la del BCB y se puede cambiar; lo ya escrito no se pisa.
+  const tasaPara = (m: string) => (m !== "USD" ? "" : f.tasa_pactada || (cat?.tasa.valor != null ? tasaTexto(cat.tasa.valor) : ""));
 
   const ponerCuotas = (lista: Cuota[]) => poner({ cuotas: JSON.stringify(lista) });
   function repartir() {
@@ -102,14 +108,15 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
   }
 
   return (
+    <>
     <form className="frm cta-form" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
       {!cat && <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>No se pudieron leer las cajas y las cuentas. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>}
       <fieldset className="cta-casos" disabled={!editable}>
         <legend>¿Qué caso es?</legend>
-        {(Object.keys(CASOS) as Caso[]).map((k, i) => (
+        {(Object.keys(CASOS) as Caso[]).filter((k) => !soloTipo || (CASOS[k].tipo ?? soloTipo) === soloTipo || f.caso === k).map((k, i) => (
           <label key={k}>
             <input type="radio" name="caso" id={i === 0 ? id("caso") : undefined} value={k} checked={f.caso === k}
-              onChange={() => poner({ caso: k, cuenta: "", caja: "", contrapartida: "", fondo: "", tasa_pactada: "", fecha: CASOS[k].efectivo ? "" : hoy, ...(k === "plan" ? { cuotas: UNA_CUOTA, vencimiento: "" } : f.caso === "plan" ? { cuotas: "" } : {}) })} />
+              onChange={() => poner({ caso: k, ...(soloTipo ? { tipo: soloTipo } : {}), cuenta: "", caja: "", contrapartida: "", fondo: "", tasa_pactada: CASOS[k].efectivo ? "" : tasaPara(f.moneda), fecha: CASOS[k].efectivo ? "" : hoy, ...(k === "plan" ? { cuotas: UNA_CUOTA, vencimiento: "" } : f.caso === "plan" ? { cuotas: "" } : {}) })} />
             <span><b>{CASOS[k].titulo}</b><small>{CASOS[k].ayuda}</small></span>
           </label>
         ))}
@@ -117,7 +124,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
 
       {def && (
         <>
-          {def.tipo === null && (
+          {def.tipo === null && !soloTipo && (
             <div className="field">
               <label htmlFor={id("tipo")}>¿Quién debe?</label>
               <select id={id("tipo")} className="input" value={f.tipo} disabled={!editable} aria-invalid={invalido("tipo")} aria-describedby={desc("tipo")} onChange={(e) => poner({ tipo: e.target.value, cuenta: "" })}>
@@ -139,7 +146,8 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
               }}
               alEditar={() => { envio.recordar(null); setPersona(null); poner({ persona: "", vehiculo: "" }); }} />
             <p className="hint" role="status">{persona ? `${persona.nombre} · Cód. ${persona.codigo}.` : "Elige a la persona de la lista."}{" "}
-              {!persona && <>¿No está? <Link href="/socios/persona/nueva" className="enlace">Regístrala primero</Link>.</>}</p>
+              {!persona && tipo !== "pagar" && <>¿No está? <Link href="/socios/persona/nueva" className="enlace">Regístrala primero</Link>.</>}</p>
+            {!persona && tipo === "pagar" && <button type="button" className="btn btn-otro" aria-haspopup="dialog" onClick={() => setTercero(true)}>Registrar un tercero nuevo</button>}
             {(persona?.vehiculo || f.vehiculo) && (
               <label className="eg-modo">
                 <span><input type="checkbox" checked={!!f.vehiculo} onChange={(e) => poner({ vehiculo: e.target.checked ? (persona?.vehiculo ?? "") : "" })} />{" "}
@@ -152,7 +160,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             {def.efectivo ? (
               <div className="field">
                 <label htmlFor={id("caja")}>{caso === "entregado" ? "Sale de la caja" : "Entra a la caja"}</label>
-                <select id={id("caja")} className="input" value={f.caja} disabled={!editable} aria-invalid={invalido("caja")} aria-describedby={desc("caja", id("caja-h"))} onChange={(e) => poner({ caja: e.target.value, cuenta: "", tasa_pactada: "" })}>
+                <select id={id("caja")} className="input" value={f.caja} disabled={!editable} aria-invalid={invalido("caja")} aria-describedby={desc("caja", id("caja-h"))} onChange={(e) => { const m = cat?.cajas.find((c) => c.codigo === e.target.value)?.moneda ?? "BOB"; poner({ caja: e.target.value, moneda: m, cuenta: "", tasa_pactada: tasaPara(m) }); }}>
                   <option value="">Elige la caja</option>
                   {cat?.cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre} ({simbolo(c.moneda as Moneda)})</option>)}
                 </select>
@@ -162,7 +170,7 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
               <>
                 <div className="field">
                   <label htmlFor={id("moneda")}>Moneda</label>
-                  <select id={id("moneda")} className="input" value={f.moneda} disabled={!editable} aria-invalid={invalido("moneda")} aria-describedby={desc("moneda")} onChange={(e) => poner({ moneda: e.target.value, cuenta: "", tasa_pactada: "" })}>
+                  <select id={id("moneda")} className="input" value={f.moneda} disabled={!editable} aria-invalid={invalido("moneda")} aria-describedby={desc("moneda")} onChange={(e) => poner({ moneda: e.target.value, cuenta: "", tasa_pactada: tasaPara(e.target.value) })}>
                     <option value="BOB">Bolivianos (Bs)</option>
                     <option value="USD">Dólares (USD)</option>
                   </select>
@@ -181,10 +189,10 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             </div>
             {sabeMoneda && moneda === "USD" && (
               <div className="field">
-                <label htmlFor={id("tasa_pactada")}>Tasa pactada (opcional)</label>
+                <label htmlFor={id("tasa_pactada")}>Tasa de la deuda (Bs por dólar)</label>
                 <input id={id("tasa_pactada")} className="input num" inputMode="decimal" autoComplete="off" value={f.tasa_pactada} readOnly={!editable} aria-invalid={invalido("tasa_pactada")}
                   aria-describedby={desc("tasa_pactada", id("pactada-h"))} onChange={(e) => poner({ tasa_pactada: e.target.value })} />
-                <span id={id("pactada-h")} className="hint">Bs por dólar acordados con la persona. No se puede agregar ni cambiar después.</span>
+                <span id={id("pactada-h")} className="hint">Viene la del BCB: cámbiala si se acordó otra. Toda la deuda se registra a esta tasa{importe !== null && importe > 0 && tasa !== null ? `: ${monto((importe * tasa) / 100_000_000, "BOB")}` : ""}.</span>
               </div>
             )}
             <div className="field">
@@ -215,10 +223,6 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
               </div>
             )}
           </div>
-          {faltaTasa && (
-            <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio de hoy: sin ella no se registra una deuda en dólares. <Link href="/configuracion/cambio" className="enlace">Registrar la tasa de hoy</Link>.</span></p>
-          )}
-
           <div className="field">
             <label htmlFor={id("descripcion")}>Descripción</label>
             <textarea id={id("descripcion")} className="input eg-glosa" maxLength={500} value={f.descripcion} readOnly={!editable} aria-invalid={invalido("descripcion")} aria-describedby={desc("descripcion")} onChange={(e) => poner({ descripcion: e.target.value })} />
@@ -265,10 +269,16 @@ export function NuevaDeuda({ usuario, inicial }: { usuario: string; inicial: Cat
             )}
           </fieldset>
 
-          <PieEnvio envio={envio} bloqueado={!cat || faltaTasa}
+          <PieEnvio envio={envio} bloqueado={!cat}
             boton={importe !== null && sabeMoneda && importe > 0 ? `Registrar deuda de ${simbolo(moneda)} ${formatearMonto(importe)}` : "Registrar deuda"} />
         </>
       )}
     </form>
+    <TerceroNuevo abierto={tercero} alCerrar={() => setTercero(false)} alCrear={(t) => {
+      buscador.current?.limpiar(); // quita el «no hay ningún socio» de la búsqueda anterior
+      buscador.current?.elegir({ persona_id: t.id, persona_codigo: t.codigo, nombre: t.nombre, documento_enmascarado: null, es_socio: false, vehiculo_id: null, vehiculo_codigo: null,
+        linea: null, modalidad: null, baja_fecha: null, placa_actual: null, placa_coincidente: null, placa_historica: null, coincidencia: "" });
+    }} />
+    </>
   );
 }

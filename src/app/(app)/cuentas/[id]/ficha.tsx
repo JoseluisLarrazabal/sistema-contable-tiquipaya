@@ -52,7 +52,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
   const usd = ficha.moneda === "USD";
   const puede = rol === "CON" && Number(ficha.saldo) > 0 && ficha.estado !== "anulada";
   const conMovimientos = ficha.movimientos.some((m) => m.clase === "aplicacion" && !m.anulado);
-  const nombreDe = (m: Movimiento) => (m.clase === "origen" ? "Origen de la deuda" : m.operacion_id ? palabras.movimiento : "Rendición, condonación o traslado");
+  const nombreDe = (m: Movimiento) => (m.clase === "origen" ? "Origen de la deuda" : m.operacion_id ? palabras.movimiento : ficha.tipo === "cobrar" ? "Rendición o traslado" : "Traslado");
   const comprobante = (m: Movimiento) => (m.serie ? `${m.serie} ${String(m.numero).padStart(6, "0")}` : `Asiento N.º ${m.asiento_numero ?? "—"}`);
   const destino = (m: Movimiento) => (!LECTURA.includes(rol) ? null : m.operacion_id ? rutaRecibo(m.operacion_id) : m.asiento_id && rutaAsiento(m.asiento_id));
   const seAnula = (m: Movimiento) => !m.anulado && (m.clase !== "origen" || !conMovimientos);
@@ -72,12 +72,12 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
           <dt>{ficha.tipo === "cobrar" ? "Nos debe" : "Le debemos a"}</dt><dd><Link href={`/socios/persona/${ficha.persona_id}`}>{ficha.persona}</Link></dd>
           <dt>Saldo</dt><dd><b className="num">{monto(ficha.saldo, ficha.moneda)}</b>{usd && <span className="hint"> · en libros {monto(ficha.saldo_bs, "BOB")}</span>}</dd>
           <dt>Importe de la deuda</dt><dd className="num">{monto(ficha.importe, ficha.moneda)}</dd>
-          <dt>{ficha.tipo === "cobrar" ? "Cobrado, rendido o trasladado" : "Pagado, condonado o trasladado"}</dt><dd className="num">{monto(ficha.aplicado, ficha.moneda)}</dd>
+          <dt>{ficha.tipo === "cobrar" ? "Cobrado, rendido o trasladado" : "Pagado o trasladado"}</dt><dd className="num">{monto(ficha.aplicado, ficha.moneda)}</dd>
           <dt>Fecha</dt><dd className="num">{formatearFecha(ficha.fecha)}</dd>
           <dt>Próximo vencimiento</dt><dd className="num">{ficha.vence ? formatearFecha(ficha.vence) : Number(ficha.saldo) > 0 ? "Sin fecha" : "—"}</dd>
           <dt>Cuenta</dt><dd className="num">{ficha.cuenta}{catalogos.deuda.find((c) => c.cuenta_codigo === ficha.cuenta)?.nombre ? ` · ${catalogos.deuda.find((c) => c.cuenta_codigo === ficha.cuenta)!.nombre}` : ""}{LECTURA.includes(rol) && <> · <Link href={rutaMayorCodigo(ficha.cuenta, ficha.persona_id)}>Ver su Mayor</Link></>}</dd>
           {ficha.vehiculo && <><dt>Vehículo</dt><dd>{ficha.vehiculo}</dd></>}
-          {ficha.tasa_pactada !== null && <><dt>Tasa pactada</dt><dd className="num">{tasaTexto(Number(ficha.tasa_pactada))}</dd></>}
+          {ficha.tasa_pactada !== null && <><dt>Tasa de la deuda</dt><dd className="num">{tasaTexto(Number(ficha.tasa_pactada))}</dd></>}
           <dt>Descripción</dt><dd>{ficha.descripcion}</dd>
           {ficha.respaldo && <><dt>Respaldo</dt><dd>{ficha.respaldo}</dd></>}
         </dl>
@@ -109,7 +109,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
       {/* Quien solo mira no los monta: ni restauran ni consultan un envío guardado de cuando escribía. */}
       {!soloMira(rol) && <>
         <Cobro ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
-        <Rendicion ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
+        {ficha.tipo === "cobrar" && <Rendicion ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />}
         <Reclasificar ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
       </>}
 
@@ -139,7 +139,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
           </tbody>
         </table>
       </div>
-      {conMovimientos && escribe(rol) && <p className="hint">El origen de la deuda se puede anular cuando no quede ningún {palabras.movimiento.toLowerCase()}, rendición, condonación o traslado vigente: anula primero esos.</p>}
+      {conMovimientos && escribe(rol) && <p className="hint">El origen de la deuda se puede anular cuando no quede ningún {palabras.movimiento.toLowerCase()}{ficha.tipo === "cobrar" && ", rendición"} o traslado vigente: anula primero esos.</p>}
 
       <AnularRecibos destino={recibo ? { operacion: recibo } : null} alCerrar={() => setRecibo(null)} alAnular={() => void refrescar(true)} />
       <AnularAsiento anular={anularAsiento} efecto="No se borra nada: se crea la anulación con la fecha de hoy y el saldo de la deuda vuelve a como estaba." asiento={asiento} alCerrar={() => setAsiento(null)} alAnular={() => void refrescar()} />

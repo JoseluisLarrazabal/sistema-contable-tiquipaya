@@ -6,7 +6,7 @@ import { Icono } from "@/components/icono";
 import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
-import { aplicadoUsd, bsParaSaldar, cajaSirve, desvioDeTasa, firmaPago, PAGO_VACIO, tasaMillonesimas, textoMonto, TIPOS, validarPago } from "@/lib/obligaciones-entrada";
+import { aplicadoUsd, bsParaSaldar, cajaSirve, desvioDeTasa, firmaPago, PAGO_VACIO, tasaDeDeuda, tasaMillonesimas, textoMonto, TIPOS, validarPago } from "@/lib/obligaciones-entrada";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
 import { hoyIso as hoyContable } from "@/lib/fechas";
 import { consultarPago, registrarPago } from "../acciones";
@@ -22,21 +22,20 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   const [abierta, setAbierta] = useState(false);
   const imp = useImprimir();
   const todas = ficha.tipo === "pagar" ? [...catalogos.cajas, ...catalogos.bancos] : catalogos.cajas; // lo cobrado llega al banco con un traspaso
-  const cajas = todas.filter((c) => cajaSirve(ficha.tipo, ficha.moneda, c.moneda as Moneda));
+  const cajas = todas.filter((c) => cajaSirve(ficha.moneda, c.moneda as Moneda));
   const monedaDe = (codigo: string) => (todas.find((c) => c.codigo === codigo)?.moneda as Moneda | undefined) ?? null;
   const esBanco = (codigo: string) => todas.some((c) => c.codigo === codigo && c.tipo === "banco");
-  const faltaTasaDe = (m: Moneda | null) => m === "USD" && catalogos.tasa.valor === null;
-  const contable = catalogos.tasa.valor ?? catalogos.tasa.ultima?.valor ?? null;
+  // La tasa de la deuda: viene escrita al cobrar o pagar en Bs, y solo si se cambia sale diferencia de cambio.
+  const deLaDeuda = ficha.moneda === "USD" ? tasaDeDeuda(ficha.tasa_pactada, Number(ficha.saldo), Number(ficha.saldo_bs)) : null;
   const desvioDe = (e: { caja: string; importe: string; tc_real: string }) => {
     const c = parsearMonto(e.importe), t = tasaMillonesimas(e.tc_real);
-    return ficha.moneda === "USD" && monedaDe(e.caja) === "BOB" && c !== null && c > 0 && t !== null ? desvioDeTasa(c, t, contable, saldo) : null;
+    return ficha.moneda === "USD" && monedaDe(e.caja) === "BOB" && c !== null && c > 0 && t !== null ? desvioDeTasa(c, t, deLaDeuda, saldo) : null;
   };
 
   const envio = useEnvio({
     llave: `obl-pago-pendiente:${ficha.id}`, usuario, vacia: { ...PAGO_VACIO, obligacion: ficha.id }, que: `el ${palabras.movimiento.toLowerCase()}`,
     validar: (e, reintento) => {
       const m = monedaDe(e.caja);
-      if (!reintento && faltaTasaDe(m)) return { ok: false, campo: "caja", error: "Falta la tasa de cambio de hoy." };
       const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m, hoy: [catalogos.hoy, hoyContable()].sort()[1], banco: esBanco(e.caja) });
       if (v.ok && !reintento && desvioDe(e) && e.confirmada !== firmaPago(e)) return { ok: false, campo: "confirmar", error: "Confirma la tasa usada antes de registrar." };
       return v;
@@ -58,7 +57,6 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
   const aplicado = retenido > 0 && importe !== null ? importe + retenido : conTasa && importe !== null && importe > 0 && tasa !== null ? aplicadoUsd(importe, tasa, saldo) : null;
   const baja = aplicado ?? (conTasa ? null : importe); // lo que baja la deuda, en su moneda
   const unaFecha = ficha.cuotas.length === 1; // la base lo vuelve a exigir
-  const faltaTasa = faltaTasaDe(monedaCaja);
   const desvio = envio.falla?.campo === "confirmar" ? desvioDe(f) : null;
   // Lo recién registrado pudo anularse desde la lista de movimientos.
   const anulado = !!doc && (doc.anulado || ficha.movimientos.some((m) => m.id === doc.movimiento_id && m.anulado));
@@ -87,16 +85,16 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
         </div>
       ) : (
         <form className="frm" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
-          {puede && saldo < 10 && <p className="hint">El saldo es menor a 0,10 y no cabe en un recibo: condónalo.</p>}
+          {puede && saldo < 10 && <p className="hint">El saldo es menor a 0,10 y no cabe en un recibo.</p>}
           {cajas.length === 0 && <p className="hint">No hay una caja general{ficha.tipo === "pagar" && " ni un banco general"} en {simbolo(ficha.moneda)}. Se crea en <Link href="/configuracion/cajas" className="enlace">Cajas</Link>.</p>}
           <div className="frm-campos">
             <div className="field">
               <label htmlFor={id("caja")}>{ficha.tipo === "cobrar" ? "Entra a la caja" : "Sale de"}</label>
-              <select id={id("caja")} className="input" value={f.caja} disabled={!editable} aria-invalid={invalido("caja")} aria-describedby={desc("caja", id("caja-h"))} onChange={(e) => poner({ caja: e.target.value, tc_real: "", respaldo: "" })}>
+              <select id={id("caja")} className="input" value={f.caja} disabled={!editable} aria-invalid={invalido("caja")} aria-describedby={desc("caja", id("caja-h"))} onChange={(e) => poner({ caja: e.target.value, tc_real: deLaDeuda !== null && monedaDe(e.target.value) === "BOB" ? tasaTexto(deLaDeuda) : "", respaldo: "" })}>
                 <option value="">Elige la caja</option>
                 {cajas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre} ({simbolo(c.moneda as Moneda)})</option>)}
               </select>
-              <span id={id("caja-h")} className="hint">La fecha es la de hoy.</span>
+              <span id={id("caja-h")} className="hint">La fecha es la de hoy.{deLaDeuda !== null && monedaCaja === "USD" && " La deuda baja a su tasa y la caja a la del BCB: la diferencia va a ganancia o pérdida."}</span>
             </div>
             {(f.respaldo || esBanco(f.caja)) && (
               <div className="field">
@@ -108,10 +106,10 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
             )}
             {conTasa && (
               <div className="field">
-                <label htmlFor={id("tc_real")}>Tasa usada (Bs por dólar)</label>
+                <label htmlFor={id("tc_real")}>Tasa (Bs por dólar)</label>
                 <input id={id("tc_real")} className="input num" inputMode="decimal" autoComplete="off" value={f.tc_real} readOnly={!editable} aria-invalid={invalido("tc_real")}
                   aria-describedby={desc("tc_real", id("tc-h"))} onChange={(e) => { setSinTasaUsada(""); poner({ tc_real: e.target.value }); }} />
-                <span id={id("tc-h")} className="hint">La que se acordó con la persona.{catalogos.tasa.valor !== null ? ` Tasa contable de hoy: ${tasaTexto(catalogos.tasa.valor)}.` : ""}</span>
+                <span id={id("tc-h")} className="hint">{deLaDeuda === null ? "" : `La de la deuda es ${tasaTexto(deLaDeuda)}. `}Si la cambias, la diferencia va a ganancia o pérdida.</span>
               </div>
             )}
             <div className="field">
@@ -177,16 +175,15 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
               <input id={id("glosa")} className="input" maxLength={500} autoComplete="off" value={f.glosa} readOnly={!editable} aria-invalid={invalido("glosa")} aria-describedby={desc("glosa")} onChange={(e) => poner({ glosa: e.target.value })} />
             </div>
           </div>
-          {faltaTasa && <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio de hoy. <Link href="/configuracion/cambio" className="enlace">Registrar la tasa de hoy</Link>.</span></p>}
-          {desvio && importe !== null && tasa !== null && contable !== null && (
+          {desvio && importe !== null && tasa !== null && deLaDeuda !== null && (
             <div className="warn eg-dup cta-confirma" role="alert" id={id("confirmar")} tabIndex={-1}>
               <Icono nombre="triangle-alert" />
-              <span>La tasa usada es <b className="num">{tasaTexto(tasa / 1_000_000)}</b> Bs por dólar y la {catalogos.tasa.valor === null ? "última tasa contable" : "tasa contable de hoy"} es <b className="num">{tasaTexto(contable)}</b>: se aleja un <b className="num">{desvio.porcentaje.toFixed(1).replace(".", ",")} %</b>. A la tasa contable serían <b className="num">{monto(desvio.aContable / 100, "BOB")}</b> y vas a registrar <b className="num">{monto(importe / 100, "BOB")}</b>: <b className="num">{monto(Math.abs(desvio.aContable - importe) / 100, "BOB")}</b> {importe < desvio.aContable ? "menos" : "más"}. ¿La tasa es correcta?</span>
+              <span>La tasa usada es <b className="num">{tasaTexto(tasa / 1_000_000)}</b> Bs por dólar y la de la deuda es <b className="num">{tasaTexto(deLaDeuda)}</b>: se aleja un <b className="num">{desvio.porcentaje.toFixed(1).replace(".", ",")} %</b>. A la tasa de la deuda serían <b className="num">{monto(desvio.aContable / 100, "BOB")}</b> y vas a registrar <b className="num">{monto(importe / 100, "BOB")}</b>: <b className="num">{monto(Math.abs(desvio.aContable - importe) / 100, "BOB")}</b> {importe < desvio.aContable ? "menos" : "más"}. ¿La tasa es correcta?</span>
               <button type="button" className="btn" onClick={() => void envio.enviar({ confirmada: firmaPago(f) })}>Sí, registrar el cobro</button>
               <button type="button" className="enlace" onClick={() => { poner({ tc_real: f.tc_real }); document.getElementById(id("tc_real"))?.focus(); }}>Revisar la tasa</button>
             </div>
           )}
-          <PieEnvio envio={envio} bloqueado={faltaTasa || !puede}
+          <PieEnvio envio={envio} bloqueado={!puede}
             boton={importe !== null && importe > 0 && monedaCaja ? `${palabras.verbo} ${simbolo(monedaCaja)} ${formatearMonto(importe)}` : palabras.verbo} />
         </form>
       )}

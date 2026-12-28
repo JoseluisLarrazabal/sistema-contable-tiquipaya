@@ -1,5 +1,5 @@
 begin;
-select plan(211);
+select plan(210);
 
 -- AHO-01, FX-01 y BAN-01: ahorro sin hoja, tipo de cambio y cuentas de banco con traspasos.
 -- ============================================================ fixture
@@ -523,13 +523,17 @@ select pg_temp.con();
 -- Préstamo de USD 100 con efectivo el día -4 (6,96), cobro en dólares el -3 (7,20) y en bolivianos el -2 (tasa usada 7,10).
 select pg_temp.tasa(4, 6.96);
 select pg_temp.dia(4);
-select matches(pg_temp.err($$select pg_temp.o('p0', 'crear_obligacion_efectivo', pg_temp.deuda('{"caja":"CJU","importe":100,"tc":7}'))$$),
+select matches(pg_temp.err($$select pg_temp.o('p0', 'crear_obligacion_efectivo', pg_temp.deuda('{"caja":"CJU","importe":100,"tc":7,"tasa_pactada":6.96}'))$$),
   '^P0001: El tipo de cambio registrado del .* es 6.96 y la orden trae 7', 'una deuda no se crea con otra tasa que la del día');
-select lives_ok($$select pg_temp.o('p1', 'crear_obligacion_efectivo', pg_temp.deuda('{"caja":"CJU","importe":100}'))$$, 'sin tc: la toma del día');
+select lives_ok($$select pg_temp.o('p1', 'crear_obligacion_efectivo', pg_temp.deuda('{"caja":"CJU","importe":100,"tasa_pactada":6.96}'))$$, 'sin tc: la toma del día');
 select is(pg_temp.tc_op((pg_temp.r('p1') ->> 'operacion_id')::uuid), '6.960000/-', 'la operación lleva la tasa registrada');
 select pg_temp.dia(3);
-select is(pg_temp.hint($$select pg_temp.o('c1', 'cobrar_pagar_obligacion', pg_temp.cobro('p1', '{"caja":"CJU","importe":40}'))$$), 'sin_tasa',
-  'otro día sin tasa: cobrar en dólares se rechaza, no usa la de ayer');
+-- Se ensaya y se deshace, para que después todavía se pueda registrar la tasa de ese día.
+create function pg_temp.ensayo(p text, q text) returns text language plpgsql as $$
+declare v text;
+begin execute p; execute q into v; raise exception '%', v; exception when others then return sqlerrm; end $$;
+select is(pg_temp.ensayo($$select pg_temp.o('c1', 'cobrar_pagar_obligacion', pg_temp.cobro('p1', '{"caja":"CJU","importe":40}'))$$, $$select pg_temp.asi_d('c1')$$),
+  '14 278.40/0.00 @6.96 | 18 0.00/278.40 @6.96', 'otro día sin tasa: cobrar en dólares usa la última registrada antes');
 select pg_temp.dia(0);
 select pg_temp.tasa(3, 7.20);
 select pg_temp.dia(3);
@@ -546,16 +550,12 @@ select is(pg_temp.usada(3), true, 'el cobro en dólares usó la tasa de su día'
 select is(pg_temp.tasa(2, 7.05) ->> 'corregida', 'false', 'la tasa en libros del cobro en Bs no es la del día: no impide registrar otra');
 select is(pg_temp.usada(2), false, 'ni la marca como usada');
 
--- Deuda en dólares sin efectivo: su tasa sí es la del día. Se borra la fila, como una deuda anterior a la tabla.
+-- Deuda en dólares sin efectivo: el asiento va a SU tasa, así que no marca como usada la del día.
 select pg_temp.tasa(6, 6.80);
-select lives_ok($$select pg_temp.o('s1', 'crear_obligacion_sin_efectivo', pg_temp.deuda(jsonb_build_object('moneda', 'USD', 'importe', 50,
-  'fecha', pg_temp.hoy() - 6, 'contrapartida', jsonb_build_object('cuenta', '31'))))$$, 'deuda en dólares sin efectivo, con la tasa de su fecha');
-reset role;
-delete from app.tipo_cambio where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and fecha = pg_temp.hoy() - 6;
-set local role authenticated;
-select matches(pg_temp.err($$select pg_temp.tasa(6, 7.00)$$), '^P0001: Ya hay operaciones o asientos en dólares del', 'la deuda sin efectivo cuenta: no se registra otra tasa');
-select is(pg_temp.tasa(6, 6.80) ->> 'corregida', 'false', 'la que usó sí');
-select is(pg_temp.usada(6), true, 'y figura como usada');
+select lives_ok($$select pg_temp.o('s1', 'crear_obligacion_sin_efectivo', pg_temp.deuda(jsonb_build_object('moneda', 'USD', 'importe', 50, 'tasa_pactada', 6.80,
+  'fecha', pg_temp.hoy() - 6, 'contrapartida', jsonb_build_object('cuenta', '31'))))$$, 'deuda en dólares sin efectivo, a su tasa');
+select is(pg_temp.usada(6), false, 'la deuda con su tasa no usa la del día');
+select is(public.guardar_tipo_cambio(pg_temp.hoy() - 6, 7.00, 'BCB', 'Comunicado', 'Se publicó otra', true) ->> 'corregida', 'true', 'y esa fecha todavía se puede corregir');
 -- Rendirla otro día arrastra la tasa en libros (6,80), que no es la de ese día.
 select pg_temp.dia(5);
 select lives_ok($$select pg_temp.o('rn', 'rendir_condonar_obligacion', pg_temp.cobro('s1',

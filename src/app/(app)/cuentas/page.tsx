@@ -48,7 +48,9 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         <span className="frm-pie">
           {filas.some((f) => !q.persona || f.estado !== "anulada") && <a className="btn" href={rutaCuentas({ tipo: q.tipo, persona: q.persona, estado: q.estado }).replace("/cuentas", "/cuentas/excel")}>{q.persona ? "Estado de cuenta en Excel" : "Descargar en Excel"}</a>}
           <Link href="/cuentas/hojas" className="btn">Deudas de hojas</Link>
-          {registra && <Link href="/cuentas/nueva" className="btn btn-primary">Nueva deuda</Link>}
+          {registra && (Object.keys(TIPOS) as Tipo[]).map((t) => (
+            <Link key={t} href={`/cuentas/nueva?tipo=${t}`} className={t === q.tipo ? "btn btn-primary" : "btn"}>Nueva {TIPOS[t].titulo.toLowerCase()}</Link>
+          ))}
         </span>
       </div>
       <nav aria-label="Tipo de cuenta" className="rep-tabs">
@@ -107,7 +109,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
               {cuentas.length === 0 ? (
                 <p className="hint">Antes hay que elegir en qué cuentas del plan quedan: <Link href="/configuracion/deudas">Configurar las cuentas de deudas</Link>.</p>
               ) : registra ? (
-                <p><Link href="/cuentas/nueva">Registrar la primera deuda</Link></p>
+                <p><Link href={`/cuentas/nueva?tipo=${q.tipo}`}>Registrar la primera deuda</Link></p>
               ) : (
                 <p className="hint">Las registra Contabilidad.</p>
               )}

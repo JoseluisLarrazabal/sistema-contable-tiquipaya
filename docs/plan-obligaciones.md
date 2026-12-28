@@ -157,3 +157,16 @@ Rama `feat/pantallas-obligaciones`. Sin mundo visual nuevo: mismas piezas que `/
 - El enlace de la fila `deudas` de Configuración se cambia en la pantalla, no en la base: `estado_configuracion` es larga y redefinirla solo por una ruta no se justifica.
 - Cobros y pagos: la moneda de la caja decide los campos. Solo se ofrecen las cajas que la base admite (punto 14 y sin la caja de ahorro).
 - Todo importe viaja como texto decimal validado en centavos; la vista previa es informativa y el resultado lo da la base.
+
+## Cambios del 28-dic (contadora, CEO y CTO)
+
+Migración `20270211000000_cuentas_sin_condonacion.sql`. Manda sobre lo escrito arriba.
+
+- **No se condonan deudas**, ni por cobrar ni por pagar: la base rechaza la clase `condonacion`. La rendición de fondos sigue igual; lo ya registrado se sigue leyendo. Las semanas de hojas (KAR-09) no cambian.
+- **Planes de hasta 100 cuotas.**
+- **Deuda en dólares:** la tasa se escribe al registrarla (propone la del BCB) y el asiento de origen usa esa. Al cobrar o pagar viene escrita y se puede cambiar; solo lo que difiera va a diferencia de cambio. También las por pagar se pagan desde una caja en Bs. Estas deudas quedan fuera del ajuste por tipo de cambio. `obligacion.tasa_en_libros = false` marca las anteriores (asiento a la tasa del día).
+- **Con efectivo en dólares** la caja se mueve a la tasa del día y la deuda a la suya; la diferencia va a las cuentas de diferencia de cambio.
+- **Sin la tasa del día vale la última registrada antes**, en todo el sistema.
+- `/cuentas`: «Nueva por cobrar» y «Nueva por pagar»; en una por pagar se registra al tercero sin salir de la pantalla.
+
+**Sin resolver:** un resto menor que 0,10 en una deuda por pagar ya no tiene cómo cerrarse (en una por cobrar, solo con una rendición).

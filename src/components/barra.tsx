@@ -7,13 +7,13 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 
 type Datos = {
-  tasa: { fecha: string; valor: number | null; falta: boolean } | null; // falta: no hay registrada ni se pudo registrar sola; valor es entonces la oficial del BCB, si respondió
+  tasa: { fecha: string; valor: number | null } | null; // fecha: de cuándo es la que rige; valor null: no hay ninguna registrada
   cajas: { id: string; nombre: string; moneda: string }[] | null; // null: su rol no cuenta cajas, o no se pudo leer
 };
 
 // El layout no se vuelve a pintar al navegar, así que la barra lee por su cuenta: al entrar, al cambiar de pantalla y cuando la pantalla
 // se refresca (cambia `pantalla`, p. ej. al cerrar un arqueo). La pantalla nunca la espera.
-export function Barra({ pantalla, registra, alIr }: { pantalla: React.ReactNode; registra: boolean; alIr: () => void }) {
+export function Barra({ pantalla, alIr }: { pantalla: React.ReactNode; alIr: () => void }) {
   const ruta = usePathname();
   const [datos, setDatos] = useState<Datos | null>(null);
   const [abierta, setAbierta] = useState(false);
@@ -44,11 +44,7 @@ export function Barra({ pantalla, registra, alIr }: { pantalla: React.ReactNode;
   );
   return (
     <div className="barra">
-      {tasa && (tasa.falta && registra ? (
-        <Link href="/configuracion/cambio" className="barra-tasa falta" title="Registrar la tasa de hoy" onClick={alIr}>
-          {cifra || "Sin tasa de hoy"}<span className="barra-registrar"> · Registrar</span>
-        </Link>
-      ) : <p className="barra-tasa" title={`Tipo de cambio del ${formatearFecha(tasa.fecha)}`}>{cifra || "Sin tasa de hoy"}{cifra && tasa.falta && <span className="barra-registrar"> · Sin registrar</span>}</p>)}
+      {tasa && <p className="barra-tasa" title={`Tipo de cambio del ${formatearFecha(tasa.fecha)}`}>{cifra || "Sin tasa de cambio"}</p>}
       {cajas && (
         <>
           <button type="button" className="campana" popoverTarget="avisos" aria-expanded={abierta} aria-label={faltan ? `Avisos: falta el arqueo de hoy en ${faltan} ${faltan === 1 ? "caja" : "cajas"}` : "Avisos: ningún arqueo pendiente"}>

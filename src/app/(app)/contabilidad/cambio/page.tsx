@@ -42,7 +42,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/contabilidad">← Contabilidad</Link></p>
       <h1 id="titulo" className="h1-soc">Ajuste por tipo de cambio</h1>
-      <p className="hint">Pone los saldos en dólares (cajas, bancos, custodia, deudas y ahorro) al tipo de cambio de la fecha. Los dólares no cambian: la diferencia en bolivianos va a ganancia o a pérdida.</p>
+      <p className="hint">Pone los saldos en dólares (cajas, bancos, custodia, ahorro y deudas sin tasa propia) al tipo de cambio de la fecha. Los dólares no cambian: la diferencia en bolivianos va a ganancia o a pérdida. Las deudas con su propia tasa no se ajustan.</p>
       <AvisoPagina />
       {previo && (
         <>
@@ -56,7 +56,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             <button type="submit" className="btn">Calcular</button>
           </form>
           {previo.tc === null ? (
-            <p className="lib-aviso">Falta el tipo de cambio del {formatearFecha(fecha)}. Regístralo en <Link href="/configuracion/cambio">Tipo de cambio</Link> y vuelve aquí.</p>
+            <p className="lib-aviso">No hay ningún tipo de cambio registrado hasta el {formatearFecha(fecha)}.</p>
           ) : previo.plan_viejo ? (
             <p className="lib-aviso">Al {formatearFecha(fecha)} quedaban saldos en dólares en las cuentas del plan anterior. Pásalos en <Link href="/plan">Plan de cuentas</Link>. Si ya se pasaron después de esa fecha, ajusta el mes siguiente.</p>
           ) : previo.lineas.length === 0 ? (

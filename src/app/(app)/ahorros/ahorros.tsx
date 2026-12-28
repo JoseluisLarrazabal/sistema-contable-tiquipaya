@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
-import Link from "next/link";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
@@ -331,8 +330,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
         </div>}
         {cierre && !mira && <p className="eg-aviso" role="status"><Icono nombre="triangle-alert" /><span>{ahorroCerrado(cierre)}{sinPlazo && " Hasta entonces solo la registra Contabilidad."}</span></p>}
         {faltaTasa && (
-          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se puede ahorrar en dólares.{" "}
-            {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">{papel ? "Registrar la tasa" : "Registrar la tasa de hoy"}</Link> : "La registra Contabilidad"}{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${tasa.ultima.fecha.split("-").reverse().join("/")})` : ""}.</span></p>
+          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No hay ninguna tasa de cambio registrada{papel ? " hasta ese día" : ""}: sin ella no se puede ahorrar en dólares.</span></p>
         )}
         {falla?.campo && <p id="ah-err" className="err" role="alert">{falla.texto}</p>}
       </form>

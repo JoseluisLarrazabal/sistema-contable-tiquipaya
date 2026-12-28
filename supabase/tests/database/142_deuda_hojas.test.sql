@@ -238,14 +238,14 @@ select public.anular_recibos(array[(select m.operacion_id from app.obligacion_mo
 select pg_temp.flush();
 select is(pg_temp.falta('v2'), 'falta 52 0', 'anular el pago la vuelve a pendiente');
 
--- ============================================================ condonación y anulación del asiento de la deuda
+-- ============================================================ saldada sin dinero (rendición; las condonaciones de antes del 28-dic se leen igual) y anulación
 select pg_temp.con();
-select lives_ok($$select public.rendir_condonar_obligacion('c1', jsonb_build_object('obligacion_id', (pg_temp.deuda('v3')).id, 'clase', 'condonacion',
-  'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 640, 'comprobante', 'Acta 1'))))$$, 'condonación');
+select lives_ok($$select public.rendir_condonar_obligacion('c1', jsonb_build_object('obligacion_id', (pg_temp.deuda('v3')).id, 'clase', 'rendicion',
+  'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 640, 'comprobante', 'Acta 1'))))$$, 'rendición');
 select pg_temp.flush();
-select is(pg_temp.falta('v3'), 'al_dia 0 8', 'condonada también cuenta como nivelada');
+select is(pg_temp.falta('v3'), 'al_dia 0 8', 'saldada sin dinero también cuenta como nivelada');
 create temp table anual as select pg_temp.haber_anio(2026) h26, pg_temp.haber_anio(2027) h27;
-select lives_ok($$select public.anular_asiento_obligacion((select m.asiento_id from app.obligacion_movimiento m where m.clave = 'rend:c1'), 'condonada por error')$$, 'anular la condonación');
+select lives_ok($$select public.anular_asiento_obligacion((select m.asiento_id from app.obligacion_movimiento m where m.clave = 'rend:c1'), 'rendida por error')$$, 'anular la rendición');
 select lives_ok($$select public.anular_asiento_obligacion((select m.asiento_id from app.obligacion_movimiento m where m.clave = 'hojas:r-v3'), 'mal calculada')$$, 'y después el asiento de la deuda');
 select pg_temp.flush();
 select is(concat_ws(' ', pg_temp.falta('v3'), (select count(*) from app.deuda_hojas where vehiculo_id = pg_temp.v('v3') and anulado_at is not null)),
@@ -381,22 +381,22 @@ select matches(pg_temp.err($$select public.autorizar_compra_hojas(pg_temp.v('v5'
 select public.guardar_hojas_previas(pg_temp.v('v5'), 2026, 30, false, null);
 select lives_ok($$select public.autorizar_compra_hojas(pg_temp.v('v5'), 'acuerdo de pago')$$, 'cargadas, se autoriza');
 
--- ============================================================ pagada en Cuentas o condonada: semanas sin comprar, modalidad y Canastón
+-- ============================================================ pagada en Cuentas o saldada sin dinero: semanas sin comprar, modalidad y Canastón
 select pg_temp.reconocer('r-t8', 't8', 640, '2026-12-31'), pg_temp.reconocer('r-t9', 't9', 640, '2026-12-31');
 select pg_temp.pagar('p-t8', 't8', 640);
-select public.rendir_condonar_obligacion('c-t9', jsonb_build_object('obligacion_id', (pg_temp.deuda('t9')).id, 'clase', 'condonacion',
+select public.rendir_condonar_obligacion('c-t9', jsonb_build_object('obligacion_id', (pg_temp.deuda('t9')).id, 'clase', 'rendicion',
   'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 640, 'comprobante', 'Acta 2'))));
 select pg_temp.flush();
 select is((select f ->> 'niveladas' from jsonb_array_elements(public.semanas_sin_comprar(2026) -> 'vehiculos') f where f ->> 'vehiculo_id' = pg_temp.v('t8')::text),
   '8', 'semanas sin comprar cuenta lo pagado en Cuentas como niveladas');
--- Con la fecha límite después de los dos, solo la condonada sigue fuera de plazo.
+-- Con la fecha límite después de los dos, solo la saldada sin dinero sigue fuera de plazo.
 update app.parametro_gestion set fecha_limite_regularizacion = '2027-12-31'
 where gestion_id = (select id from app.gestion where org_id = pg_temp.org() and anio = 2026);
 create function pg_temp.canaston(p_k text) returns text language sql as $$
   select concat_ws(' ', e ->> 'estado', e ->> 'niveladas', e ->> 'niveladas_tarde') from jsonb_array_elements(public.elegibilidad_canaston(2026) -> 'vehiculos') e
   where e ->> 'vehiculo_id' = pg_temp.v(p_k)::text $$;
 select is(pg_temp.canaston('t8'), 'elegible 8 0', 'pagada a tiempo');
-select is(pg_temp.canaston('t9'), 'no_elegible 0 8', 'condonada: siempre regularizada tarde');
+select is(pg_temp.canaston('t9'), 'no_elegible 0 8', 'sin dinero: siempre regularizada tarde');
 -- Cambia a radiomóvil (mínimo 52): lo pagado como hojas (40 + 8 = 48) se juzga con el mínimo de las hojas.
 select pg_temp.adm();
 select public.guardar_vehiculo(pg_temp.v('t8'), 'T8', null, 'radio_movil');

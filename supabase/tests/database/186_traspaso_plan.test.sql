@@ -153,7 +153,7 @@ select public.cobrar_pagar_obligacion('c1', jsonb_build_object('obligacion_id', 
 select public.cobrar_pagar_obligacion('c2', jsonb_build_object('obligacion_id', (select id from app.obligacion where cuenta_codigo = '16'), 'caja', 'ING', 'importe', 140, 'tc_real', 7));
 insert into ids select 'd2', (public.crear_obligacion_sin_efectivo('d2', jsonb_build_object('tipo', 'cobrar', 'cuenta', '15', 'moneda', 'BOB', 'importe', 60,
   'persona_id', pg_temp.id('juan'), 'descripcion', 'multa', 'contrapartida', jsonb_build_object('cuenta', '31'))) ->> 'obligacion_id')::uuid;
-select public.rendir_condonar_obligacion('r1', jsonb_build_object('obligacion_id', pg_temp.id('d2'), 'clase', 'condonacion', 'glosa', 'rebaja acordada',
+select public.rendir_condonar_obligacion('r1', jsonb_build_object('obligacion_id', pg_temp.id('d2'), 'clase', 'rendicion', 'glosa', 'rebaja acordada',
   'lineas', '[{"cuenta":"31","importe":10,"comprobante":"acta 1"}]'::jsonb));
 -- Materiales: compra al contado, compra al crédito y venta.
 select public.comprar_articulos('co1', '{"forma":"contado","respaldo":"F-1","lineas":[{"articulo":"PANTER","cantidad":10,"importe":200}]}');

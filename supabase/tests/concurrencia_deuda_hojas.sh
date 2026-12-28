@@ -7,7 +7,7 @@
 #  (d) reconocer mientras se nivela: espera y se rechaza
 #  (e) nivelar mientras Contabilidad cobra una parte: espera y se rechaza, sin cobrar dos veces
 #  (f) Cuentas cobra todo con OTRA caja y la ventanilla nivela a la vez: espera en el vehículo, sin interbloqueo ni segundo ingreso
-#  (g) nivelar mientras se condona: espera y se rechaza
+#  (g) nivelar mientras Cuentas salda la deuda sin dinero (rendición): espera y se rechaza
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=bcbcbcbc-0000-0000-0000-0000000000d1
@@ -188,15 +188,15 @@ comprobar "(f) pasa Cuentas y no la ventanilla" "ok fail" "$(res f)"
 grep -q 'no le falta ninguna' "$OUT/f2.err" && ok "(f) porque al volver a mirar ya está al día" || fallo "(f) otro error: $(cat "$OUT/f2.err")"
 comprobar "(f) sin segundo ingreso" 0.00 "$(q -c "select ($(haber 41) - $ANTES)::numeric(18,2)")"
 
-# ---------------------------------------------------------------- (g) nivelar mientras se condona
+# ---------------------------------------------------------------- (g) nivelar mientras se salda sin dinero
 q -c "$(reconocer g-uno ${V[7]})" >/dev/null
-sesion g1 "$(como $CON "public.rendir_condonar_obligacion('g-cond', '{\"obligacion_id\":\"$(ob ${V[7]})\",\"clase\":\"condonacion\",\"lineas\":[{\"cuenta\":\"51\",\"fondo\":\"ADM\",\"importe\":1760,\"comprobante\":\"Acta\"}]}')::text" 3)"
+sesion g1 "$(como $CON "public.rendir_condonar_obligacion('g-cond', '{\"obligacion_id\":\"$(ob ${V[7]})\",\"clase\":\"rendicion\",\"lineas\":[{\"cuenta\":\"51\",\"fondo\":\"ADM\",\"importe\":1760,\"comprobante\":\"F-1\"}]}')::text" 3)"
 esperar_sleep "g-cond"
 sesion g2 "$(nivelar 99999999-0000-0000-0000-000000000001 ${V[7]})"
 esperar_bloqueo "nivelar_hojas" && ok "(g) la ventanilla espera" || fallo "(g) la ventanilla no esperó"
 wait
-comprobar "(g) pasa la condonación y no la ventanilla" "ok fail" "$(res g)"
-grep -q 'no le falta ninguna' "$OUT/g2.err" && ok "(g) porque ya está condonada" || fallo "(g) otro error: $(cat "$OUT/g2.err")"
+comprobar "(g) pasa la rendición y no la ventanilla" "ok fail" "$(res g)"
+grep -q 'no le falta ninguna' "$OUT/g2.err" && ok "(g) porque ya está saldada" || fallo "(g) otro error: $(cat "$OUT/g2.err")"
 
 if grep -qiE 'deadlock|40P01' "$OUT"/*.err; then fallo "hubo deadlock"; else ok "sin deadlock"; fi
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi

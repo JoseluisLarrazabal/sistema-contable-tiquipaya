@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
-import Link from "next/link";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Combobox } from "@/components/combobox";
@@ -489,8 +488,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
               )}
             </div>
             {faltaTasa && (
-              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se cobra en dólares.{" "}
-                {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">Registrar la tasa</Link> : "La registra Contabilidad"}.</span></p>
+              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No hay ninguna tasa de cambio registrada{papel ? " hasta ese día" : ""}: sin ella no se cobra en dólares.</span></p>
             )}
             {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
 
