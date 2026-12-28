@@ -3,7 +3,7 @@
 -- Ningún porcentaje ni monto viene en el código: los carga la contadora. Datos personales y sueldos: solo Administración y Contabilidad.
 
 -- ---------------------------------------------------------------- tablas
-create table app.trabajador (
+create table if not exists app.trabajador (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references app.org (id),
   persona_id uuid not null,
@@ -18,7 +18,7 @@ create table app.trabajador (
   constraint trabajador_sin_solape exclude using gist (
     org_id extensions.gist_uuid_ops with =, persona_id extensions.gist_uuid_ops with =, daterange(fecha_ingreso, fecha_retiro, '[]') with &&)
 );
-create table app.trabajador_contrato (
+create table if not exists app.trabajador_contrato (
   org_id uuid not null,
   trabajador_id uuid not null,
   desde date not null,
@@ -30,7 +30,7 @@ create table app.trabajador_contrato (
   foreign key (org_id, trabajador_id) references app.trabajador (org_id, id)
 );
 -- El porcentaje de un concepto se busca en parametro_laboral con su código: por eso no puede llamarse como un parámetro fijo.
-create table app.planilla_concepto (
+create table if not exists app.planilla_concepto (
   org_id uuid not null references app.org (id),
   codigo text not null check (codigo ~ '^[A-Z0-9_]{1,20}$' and codigo not in ('SMN', 'AGUINALDO_DIAS', 'INDEMNIZACION_DIAS', 'DESAHUCIO_MESES')),
   nombre text not null check (char_length(btrim(nombre)) between 1 and 60),
@@ -40,7 +40,7 @@ create table app.planilla_concepto (
   primary key (org_id, codigo),
   unique (org_id, nombre)
 );
-create table app.parametro_laboral (
+create table if not exists app.parametro_laboral (
   org_id uuid not null references app.org (id),
   codigo text not null check (codigo ~ '^[A-Z0-9_]{1,20}$'),
   desde date not null,
