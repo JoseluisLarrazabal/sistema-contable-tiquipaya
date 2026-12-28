@@ -18,8 +18,8 @@ import { LINEAS, leerSocios, planificar } from "./carga-socios-datos.mjs";
 
 const e = process.env;
 const url = e.NEXT_PUBLIC_SUPABASE_URL, clave = e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const hecho = { personas: 0, afiliaciones: 0, vehiculos: 0, bloqueados: 0, retirados: 0, bajas: 0, exentos: 0, completados: 0, cambiados: 0 };
-const cuenta = () => `${hecho.personas} personas, ${hecho.afiliaciones} afiliaciones, ${hecho.vehiculos} vehículos, ${hecho.bloqueados} vehículos bloqueados, ${hecho.retirados} vehículos de baja, ${hecho.bajas} afiliaciones de código 0 cerradas, ${hecho.exentos} exenciones y ${hecho.completados} vehículos completados con número de móvil o doble herramienta, y ${hecho.cambiados} pasados a camioneta`;
+const hecho = { personas: 0, afiliaciones: 0, vehiculos: 0, bloqueados: 0, retirados: 0, bajas: 0, cerradas: 0, exentos: 0, completados: 0, cambiados: 0 };
+const cuenta = () => `${hecho.personas} personas, ${hecho.afiliaciones} afiliaciones, ${hecho.vehiculos} vehículos, ${hecho.bloqueados} vehículos bloqueados, ${hecho.retirados} vehículos de baja, ${hecho.bajas} afiliaciones de código 0 cerradas, ${hecho.cerradas} afiliaciones cerradas por quedar sin vehículo en la línea, ${hecho.exentos} exenciones y ${hecho.completados} vehículos completados con número de móvil o doble herramienta, y ${hecho.cambiados} pasados a camioneta`;
 function salir(m) {
   console.error(`\nDetenido: ${tapar(m, [url, clave, e.CON_CLAVE])}`);
   console.error(Object.values(hecho).some(Boolean) ? `Quedó cargado en esta corrida: ${cuenta()}. Corrige y vuelve a correr: lo ya cargado se salta.` : "No se escribió nada.");
@@ -39,7 +39,7 @@ if (!fechaReal(e.SOCIOS_DESDE) || e.SOCIOS_DESDE > hoyIso()) salir("SOCIOS_DESDE
 const exenta = e.GESTION_EXENTA ? Number(e.GESTION_EXENTA) : null;
 if (exenta !== null && !/^20\d\d$/.test(e.GESTION_EXENTA)) salir("GESTION_EXENTA es un año, por ejemplo 2026.");
 const archivo = realpathSync(e.SOCIOS_CSV);
-for (let d = dirname(archivo); d !== dirname(d); d = dirname(d)) if (existsSync(join(d, ".git"))) salir("la lista tiene datos personales: guárdala fuera de cualquier repositorio.");
+for (const x of [archivo, e.SOCIOS_DECISIONES, e.SOCIOS_BAJAS].filter(Boolean).map((r) => realpathSync(r))) for (let d = dirname(x); d !== dirname(d); d = dirname(d)) if (existsSync(join(d, ".git"))) salir("la lista tiene datos personales: guárdala fuera de cualquier repositorio.");
 console.log(`Proyecto: ${destino.host}\nModo: ${aplicar ? "APLICAR (escribe)" : "solo revisar (no escribe)"}`);
 
 const datos = leerSocios(readFileSync(archivo, "utf8"), e.SOCIOS_DESDE, e.SOCIOS_DECISIONES ? readFileSync(e.SOCIOS_DECISIONES, "utf8") : "", e.SOCIOS_BAJAS ? readFileSync(e.SOCIOS_BAJAS, "utf8") : "");
@@ -95,8 +95,15 @@ const plan = await situacion();
 if (plan.choques.length) console.log(`No se tocan ${plan.choques.length} que ya están en el sistema con otro valor (detalle en ${guardar("-ya-en-el-sistema.csv", [["que", "motivo"], ...plan.choques.map((c) => [c.que, c.motivo])])}).`);
 const porExentar = exenta === null ? 0 : plan.vehiculos.length + plan.exentos.length;
 console.log(`Por cargar: ${plan.lineas.length} líneas, ${plan.personas.filter((p) => !p.id).length} personas, ${plan.personas.reduce((n, p) => n + p.lineas.length, 0)} afiliaciones, ${plan.vehiculos.length} vehículos, ${plan.bloqueados.length} vehículos bloqueados, ${plan.cierres.length} afiliaciones de código 0 por cerrar${exenta === null ? "" : ` y ${porExentar} exenciones de ${exenta}`}.`);
-if (plan.bajas.length) console.log(`Se dan de baja ${plan.bajas.length} vehículos ya cargados y se cierran ${plan.desafiliar.length} afiliaciones de quienes se quedan sin vehículo en esa línea.`);
-if (plan.cambian.length) console.log(`${plan.cambian.length} vehículos ya cargados como radiomóvil pasan a camioneta.`);
+if (plan.bajas.length || plan.cambian.length) console.log(`Se dan de baja ${plan.bajas.length} vehículos ya cargados, ${plan.cambian.length} cargados como radiomóvil pasan a camioneta y se cierran ${plan.desafiliar.length} afiliaciones de quienes se quedan sin vehículo en esa línea.`);
+if (datos.bajasSinFila.length) console.log(`Placas de baja que no están en la lista: ${datos.bajasSinFila.join(", ")}.`);
+if (plan.parecidas.length) console.log(`${plan.parecidas.length} personas nuevas se parecen a otra: míralas en el detalle antes de aplicar.`);
+const detalle = [["que", "placa_o_linea", "nombre", "dato"],
+  ...plan.personas.filter((p) => !p.id).map((p) => ["persona nueva", p.lineas.join(" "), p.nombre, p.documento ?? "sin carnet"]),
+  ...plan.vehiculos.map((v) => ["vehículo nuevo", v.placa, datos.personas.find((p) => p.clave === v.persona).nombre, `${v.linea}${v.movil ? ` móvil ${v.movil}` : ""}`]),
+  ...plan.bajas.map((v) => ["baja", v.placa, v.titular ?? "", ""]), ...plan.cambian.map((v) => ["pasa a camioneta", v.placa, v.titular ?? "", v.nota ?? ""]),
+  ...plan.desafiliar.map((a) => ["se cierra su afiliación", a.linea, a.nombre, ""]), ...plan.parecidas.map(([a, b]) => ["se parecen", "", a, b])];
+if (detalle.length > 1) console.log(`Detalle de lo que se escribiría: ${guardar("-detalle.csv", detalle)}`);
 if (plan.completar.length) console.log(`Además, ${plan.completar.length} vehículos ya cargados pasan su número de móvil o doble herramienta de la nota a sus campos.`);
 if (plan.repetidos) console.log(`${plan.repetidos} vehículos quedan sin número de móvil porque se repite: sigue en su nota.`);
 if (!aplicar) {
@@ -110,13 +117,14 @@ const exentar = async (id) => {
 };
 // Primero las bajas: liberan su número de móvil. Desde la fecha de la lista, porque nunca trabajaron con este sistema.
 const DE_BAJA = "No está en la lista de frecuencias 2027 del sindicato";
-for (const id of plan.bajas) {
+// Las afiliaciones van antes: si se corta aquí, el vehículo sigue pendiente de baja y al repetir se completa. Al revés quedarían abiertas sin aviso.
+for (const a of plan.desafiliar) {
+  await llamar("dar_baja_afiliacion", { p_afiliacion_id: a.id, p_hasta: a.desde > e.SOCIOS_DESDE ? a.desde : e.SOCIOS_DESDE, p_motivo: a.cambio ? "Su vehículo es una camioneta: se cargó como radiomóvil por error" : DE_BAJA });
+  hecho.cerradas++;
+}
+for (const { id } of plan.bajas) {
   await llamar("dar_baja_vehiculo", { p_vehiculo_id: id, p_fecha: e.SOCIOS_DESDE, p_motivo: DE_BAJA });
   hecho.retirados++;
-}
-for (const id of plan.desafiliar) {
-  await llamar("dar_baja_afiliacion", { p_afiliacion_id: id, p_hasta: e.SOCIOS_DESDE, p_motivo: DE_BAJA });
-  hecho.bajas++;
 }
 const CODIGO_0 = "Código 0 en la lista de socios del sistema anterior";
 for (const id of plan.cierres) {
@@ -126,7 +134,7 @@ for (const id of plan.cierres) {
 for (const l of plan.lineas) await llamar("guardar_linea", { p_codigo: l, p_nombre: LINEAS[l] });
 const lineas = new Map((await leer("v_lineas", "id,codigo", ["id"])).map((l) => [l.codigo, l.id]));
 for (const c of plan.cambian) {
-  await llamar("guardar_vehiculo", { p_id: c.id, p_codigo: null, p_linea_id: lineas.get(c.linea), p_modalidad: c.modalidad });
+  await llamar("guardar_vehiculo", { p_id: c.id, p_codigo: null, p_linea_id: lineas.get(c.linea), p_modalidad: c.modalidad, p_nota: c.nota });
   hecho.cambiados++;
 }
 for (const p of plan.personas) {
@@ -159,6 +167,7 @@ for (const c of plan.completar) { // '' borra la nota si no quedaba nada más; l
 
 const queda = await situacion();
 console.log(`\nCargado: ${cuenta()}.`);
-if (queda.choques.length > plan.choques.length || queda.personas.length || queda.vehiculos.length || queda.bloqueados.length || queda.cierres.length || queda.bajas.length || queda.desafiliar.length || queda.cambian.length || queda.exentos.length || queda.completar.length) salir("al volver a leer, algo de la lista no quedó en el sistema: vuelve a correr sin --aplicar para verlo.");
+const antes = new Set(plan.choques.map((c) => c.que + c.motivo));
+if (queda.choques.some((c) => !antes.has(c.que + c.motivo)) || queda.personas.length || queda.vehiculos.length || queda.bloqueados.length || queda.cierres.length || queda.bajas.length || queda.desafiliar.length || queda.cambian.length || queda.exentos.length || queda.completar.length) salir("al volver a leer, algo de la lista no quedó en el sistema: vuelve a correr sin --aplicar para verlo.");
 console.log("Comprobado: todo lo que se podía cargar de la lista está en el sistema.");
 process.exit(0);

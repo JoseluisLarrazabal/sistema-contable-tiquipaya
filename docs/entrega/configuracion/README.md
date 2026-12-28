@@ -85,6 +85,8 @@ cd ~/carga-socios && soffice --headless --convert-to 'csv:Text - txt - csv (Star
 export SOCIOS_CSV=~/carga-socios/socios.csv
 export SOCIOS_DESDE=2026-12-23      # la fecha en que se imprimió la lista
 export GESTION_EXENTA=2026          # deja escrito que 2026 no se debe; ponerla siempre
+export SOCIOS_DECISIONES=~/carga-socios/decisiones.csv   # opcional: «fila;grupo;documento;movil», lo que decidió el sindicato
+export SOCIOS_BAJAS=~/carga-socios/bajas.txt             # opcional: placas de radiomóviles que ya no trabajan, una por línea
 
 pnpm cargar:socios                  # solo revisa
 pnpm cargar:socios --aplicar        # escribe
@@ -104,6 +106,7 @@ pnpm cargar:socios --aplicar        # escribe
 - **Lo que se corrija por pantalla se corrige también en la lista** antes de repetir.
 - Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
 - Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.
+- **Decisiones y bajas.** Las filas con el mismo grupo son la misma persona; en documento y móvil, vacío deja lo de la lista y «-» es ninguno. Una placa de baja no se carga, y si ya está en el sistema se da de baja; su titular deja la línea solo si no tiene otro vehículo en ella. La lista de frecuencias 2027 es solo de radiomóviles: una baja de otra modalidad detiene el programa. Antes de aplicar, leer el archivo `-detalle.csv`.
 - `GESTION_EXENTA` marca 2026 como exento, con el motivo «Cargado de la lista de socios del sistema anterior». Contabilidad puede poner después las semanas reales en la ficha del vehículo, mientras no haya comprado su primera hoja de 2027.
 - Al terminar, con las filas dudosas ya resueltas, borrar `~/carga-socios`.
 

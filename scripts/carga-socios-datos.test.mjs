@@ -254,8 +254,8 @@ test("las placas de baja no se cargan; las ya cargadas se dan de baja y solo se 
   hay.afiliaciones.forEach((a, i) => { a.id = `a${i}`; });
   const plan = planificar(d, hay, EX, "2025-12-01");
   const ana = hay.personas.find((p) => /ANA/.test(p.nombre)).id;
-  assert.deepEqual(plan.bajas, hay.vehiculos.filter((v) => ["1111AAA", "3333CCC"].includes(v.placa_actual)).map((v) => v.id));
-  assert.deepEqual(plan.desafiliar, hay.afiliaciones.filter((a) => a.persona_id === ana && a.linea_codigo === "RADIOMOVIL").map((a) => a.id));
+  assert.deepEqual(plan.bajas.map((b) => b.id), hay.vehiculos.filter((v) => ["1111AAA", "3333CCC"].includes(v.placa_actual)).map((v) => v.id));
+  assert.deepEqual(plan.desafiliar.map((a) => a.id), hay.afiliaciones.filter((a) => a.persona_id === ana && a.linea_codigo === "RADIOMOVIL").map((a) => a.id));
   assert.deepEqual([plan.choques, plan.personas, plan.vehiculos], [[], [], []]);
   assert.throws(() => leerSocios([CAB, ...filas].join("\n"), "2026-12-23", "", "no es placa"), /sin placa/);
 });
@@ -266,12 +266,22 @@ test("lo cargado como radiomóvil que la lista dice «M-104» pasa a camioneta c
   hay.vehiculos.forEach((v) => Object.assign(v, v.placa_actual === "1111AAA" ? { linea_id: "RM", modalidad: "radio_movil" } : { linea_id: "L", modalidad: "hoja_ruta" }));
   hay.afiliaciones.forEach((a, i) => { a.id = `a${i}`; });
   const p = planificar(leer(f("1111 AAA", "FICTICIO PRUEBA JUAN", "M-104"), f("2222 BBB", "INVENTADA MUESTRA ANA", "M-105")), hay, EX, "2025-12-01");
-  assert.deepEqual(p.cambian, [{ id: hay.vehiculos.find((v) => v.placa_actual === "1111AAA").id, modalidad: "camioneta", linea: "CAMIONETAS" }]);
-  assert.deepEqual(p.desafiliar, hay.afiliaciones.filter((a) => a.linea_codigo === "RADIOMOVIL").map((a) => a.id));
+  assert.deepEqual(p.cambian.map(({ id, modalidad, linea }) => ({ id, modalidad, linea })), [{ id: hay.vehiculos.find((v) => v.placa_actual === "1111AAA").id, modalidad: "camioneta", linea: "CAMIONETAS" }]);
+  assert.deepEqual(p.desafiliar.map((a) => a.id), hay.afiliaciones.filter((a) => a.linea_codigo === "RADIOMOVIL").map((a) => a.id));
   assert.ok(p.personas.some((x) => x.lineas.includes("CAMIONETAS")));
 });
 
 test("un móvil de la serie «S» no ocupa el número: queda en la nota", () => {
   const d = leer(f("1111 AAA", "FICTICIO PRUEBA JUAN", "MOVIL S-11"), f("2222 BBB", "INVENTADA MUESTRA ANA", "MOVIL - 11"));
   assert.deepEqual(d.vehiculos.map((v) => [v.movil, v.nota]), [[null, "Móvil S-11"], ["11", null]]);
+});
+
+test("una decisión o una baja que la base rechazaría, o que no es de nadie, se detiene al leer", () => {
+  const filas = [f("1111 AAA", "FICTICIO PRUEBA JUAN", "M-104", "2010", "1234567"), f("2222 BBB", "INVENTADA MUESTRA ANA", "120", "2010", "1234567")];
+  const con = (dec, bajas = "") => () => leerSocios([CAB, ...filas].join("\n"), "2026-12-23", dec, bajas);
+  assert.throws(con("3;a;;104"), /no es un radiomóvil/);
+  assert.throws(con("3;a;;\n4;b;;"), /mismo documento/);
+  assert.throws(con("99;a;;"), /no corresponde a nadie/);
+  assert.throws(con("3;a;-;", "1111AAA"), /no es un radiomóvil/);
+  assert.deepEqual(con("3;a;-;", "9999ZZZ")().bajasSinFila, ["9999ZZZ"]);
 });
