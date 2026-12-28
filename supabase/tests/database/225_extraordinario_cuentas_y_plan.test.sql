@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(44);
 
 -- Asientos extraordinarios (docs/plan-asiento-manual.md): (A) con uno dentro, la cuenta no sale del control de saldos; (B) después de un
 -- traspaso de plan, la devolución de ahorro y los materiales siguen contando solo lo que no se escribió a mano. Todo ficticio.
@@ -34,6 +34,7 @@ from app.plan_cuentas p cross join (values
   ('18', 'Caja sin dar de alta', 'deudora', 'activo', false), ('19', 'Banco sin dar de alta', 'deudora', 'activo', false),
   ('16', 'Cuenta libre', 'deudora', 'activo', false), ('13', 'Por cobrar Bs', 'deudora', 'activo', true),
   ('2', 'Pasivo', 'acreedora', 'pasivo', false), ('22', 'Ahorro de socios', 'acreedora', 'pasivo', true), ('23', 'Ahorro dos', 'acreedora', 'pasivo', true),
+  ('24', 'Ahorro nuevo', 'acreedora', 'pasivo', true), ('25', 'Ahorro tres', 'acreedora', 'pasivo', true),
   ('3', 'Patrimonio', 'acreedora', 'patrimonio', false), ('31', 'Saldos de apertura', 'acreedora', 'patrimonio', false),
   ('4', 'Ingresos', 'acreedora', 'ingreso', false), ('41', 'Ingresos varios', 'acreedora', 'ingreso', false),
   ('5', 'Gastos', 'deudora', 'gasto', false), ('52', 'Costo de materiales', 'deudora', 'gasto', false))
@@ -56,6 +57,9 @@ select public.guardar_regla('AHORRO', 'salida', null, '2027-01-01',
 select public.guardar_concepto('AH2', 'Ahorro dos', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
 select public.guardar_regla('AH2', 'entrada', null, '2027-01-01',
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"23","importe":"total","persona":true}]');
+select public.guardar_concepto('AH3', 'Ahorro tres', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
+select public.guardar_regla('AH3', 'entrada', null, '2027-01-01',
+  '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"25","importe":"total","persona":true}]');
 select public.guardar_concepto('LIBRE', 'Ingreso libre', 'ingreso_libre', 'MV', null, false, true, true, '{ADM,CON}');
 select public.guardar_regla('LIBRE', 'entrada', null, '2027-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 
@@ -69,9 +73,6 @@ select pg_temp.como('CON');
 select public.crear_articulo('{"codigo":"PANTER","nombre":"Panter","precio":35,"cuenta_inventario":"17","cuenta_venta":"41","cuenta_costo":"52"}');
 select public.registrar_ingreso('ing1', '{"concepto":"LIBRE","importe":500,"pagador":"X","glosa":"venta","fondo":null}');
 select public.comprar_articulos('co1', '{"forma":"contado","respaldo":"F-1","lineas":[{"articulo":"PANTER","cantidad":10,"importe":200}]}');
-select public.registrar_ahorro('dep-' || k, jsonb_build_object('persona_id', v, 'importe', 100, 'moneda', 'BOB')) from ids where k <> 'lin' order by k;
-select pg_temp.flush();
-
 create temp table am (k text primary key, id uuid);
 create function pg_temp.manual(p_k text, p_cuenta text, p_debe numeric, p_persona text default null) returns text language plpgsql as $$
 declare v jsonb; v_l jsonb;
@@ -93,6 +94,27 @@ create temp table r (j jsonb);
 create function pg_temp.concilia() returns void language sql as $$ delete from r; insert into r select public.conciliacion() $$;
 create function pg_temp.estado(p text) returns text language sql as $$
   select c ->> 'estado' from r, jsonb_array_elements(r.j -> 'grupos') g, jsonb_array_elements(g -> 'cuentas') c where c ->> 'codigo' = p $$;
+create function pg_temp.regla(p_concepto text, p_sentido text, p_cuenta text) returns text language sql as $$
+  select pg_temp.err(format('select public.guardar_regla(%L, %L, null, %L, %L::jsonb)', p_concepto, p_sentido, '2027-01-01',
+    case p_sentido when 'entrada' then format('[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"%s","importe":"total","persona":true}]', p_cuenta)
+                   else format('[{"lado":"debe","cuenta":"%s","importe":"total","persona":true},{"lado":"haber","caja":"origen","importe":"total"}]', p_cuenta) end)) $$;
+create function pg_temp.versiones(p_concepto text) returns text language sql security definer as $$
+  select string_agg(q.sentido || ':' || l.cuenta_codigo || case when q.reemplazada_en is null then '' else ' (reemplazada)' end, ', ' order by q.sentido, l.cuenta_codigo, q.reemplazada_en is not null)
+  from app.regla_contable q join app.concepto k on k.id = q.concepto_id join app.regla_linea l on l.regla_id = q.id and l.cuenta_codigo is not null
+  where k.codigo = p_concepto $$;
+
+select is(pg_temp.manual('b22', '22', -9, 'a'), 'ok', 'caso B: a mano en la cuenta del ahorro, sin depósitos');
+select is(array[pg_temp.regla('AHORRO', 'entrada', '24'), pg_temp.regla('AHORRO', 'salida', '24')], array['ok', 'ok'], 'se cambia la cuenta, entrada y salida, con la misma fecha');
+select is(pg_temp.versiones('AHORRO'), 'entrada:22 (reemplazada), entrada:24, salida:22 (reemplazada), salida:24', 'las versiones quedan reemplazadas, no borradas');
+select pg_temp.concilia();
+select is(pg_temp.estado('22'), 'extraordinario', 'la 22 sigue en el control de saldos');
+select is(array[pg_temp.regla('AHORRO', 'entrada', '22'), pg_temp.regla('AHORRO', 'salida', '22')], array['ok', 'ok'], 'se vuelve a la 22');
+select is(pg_temp.versiones('AHORRO'), 'entrada:22, entrada:22 (reemplazada), salida:22, salida:22 (reemplazada)', 'una viva por sentido; la 24, sin nada a mano, se borró');
+select is(pg_temp.anular('b22'), 'ok', 'anulado');
+delete from am;
+
+select public.registrar_ahorro('dep-' || k, jsonb_build_object('persona_id', v, 'importe', 100, 'moneda', 'BOB')) from ids where k <> 'lin' order by k;
+select pg_temp.flush();
 
 -- ============================================================ (A) la cuenta no sale del control de saldos
 select is(array[pg_temp.manual('caja', '11', 10), pg_temp.manual('banco', '14', 20), pg_temp.manual('alta', '18', 5), pg_temp.manual('bnalta', '19', 6),
@@ -110,10 +132,23 @@ select matches(pg_temp.err($$select public.guardar_caja('NUE', 'Caja nueva', 'in
 select matches(pg_temp.err($$select public.desmarcar_cuenta_deuda('13')$$), 'no se desmarca', 'la cuenta de deudas no se desmarca');
 select matches(pg_temp.err($$select public.guardar_concepto('AH2', 'Ahorro dos', 'pasivo_tercero', 'RC', null, true, true, true, '{ADM,CON}')$$),
   'su naturaleza no cambia', 'ni el concepto deja de ser de ahorro');
+select is(pg_temp.regla('AH2', 'entrada', '24'), 'ok', 'caso A: otra cuenta con la misma fecha');
+select is(pg_temp.versiones('AH2'), 'entrada:23 (reemplazada), entrada:24', 'la versión con lo escrito a mano queda');
+select matches(pg_temp.err($$select public.guardar_concepto('AH2', 'Ahorro dos', 'pasivo_tercero', 'RC', null, true, true, true, '{ADM,CON}')$$),
+  'aunque esté anulado', 'tampoco por ese rodeo cambia de naturaleza');
+select is(pg_temp.manual('ah3', '25', -4, 'a'), 'ok', 'a mano en el tercer ahorro');
+select is(pg_temp.err($$select public.guardar_regla_simple('AH3', '24', true, false, null, '2027-01-01')$$), 'ok', 'con guardar_regla_simple');
+select is(pg_temp.versiones('AH3'), 'entrada:24, entrada:25 (reemplazada), salida:24', 'la de la 25 queda reemplazada');
 select pg_temp.concilia();
-select is(array[pg_temp.estado('11'), pg_temp.estado('14'), pg_temp.estado('18'), pg_temp.estado('19'), pg_temp.estado('13'), pg_temp.estado('23')],
-  array['extraordinario', 'extraordinario', 'extraordinario', 'extraordinario', 'extraordinario', 'extraordinario'], 'las seis siguen en el control de saldos');
-select is((select string_agg(pg_temp.anular(k), ' ' order by k) from am), 'ok ok ok ok ok ok', 'anulados');
+select is(array[pg_temp.estado('11'), pg_temp.estado('14'), pg_temp.estado('18'), pg_temp.estado('19'), pg_temp.estado('13'), pg_temp.estado('23'), pg_temp.estado('25')],
+  array['extraordinario', 'extraordinario', 'extraordinario', 'extraordinario', 'extraordinario', 'extraordinario', 'extraordinario'], 'las siete siguen en el control de saldos');
+select public.guardar_concepto('AH4', 'Ahorro cuatro', 'ahorro', 'AH', null, true, true, true, '{ADM,CON}');
+select is(pg_temp.regla('AH4', 'entrada', '23'), 'ok', 'otro concepto de ahorro con la 23');
+select is(pg_temp.err($$select public.guardar_concepto('AH2', 'Ahorro dos', 'pasivo_tercero', 'RC', null, true, true, true, '{ADM,CON}')$$), 'ok',
+  'con otro concepto de ahorro en la 23, AH2 sí cambia');
+select matches(pg_temp.err($$select public.guardar_concepto('AH4', 'Ahorro cuatro', 'pasivo_tercero', 'RC', null, true, true, true, '{ADM,CON}')$$),
+  'aunque esté anulado', 'y el último que la tiene, no');
+select is((select string_agg(pg_temp.anular(k), ' ' order by k) from am), 'ok ok ok ok ok ok ok', 'anulados');
 select matches(pg_temp.err($$select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '16')$$), 'la cuenta 11 de la caja ya tiene líneas', 'anulado también cuenta: es historia del libro');
 delete from am;
 

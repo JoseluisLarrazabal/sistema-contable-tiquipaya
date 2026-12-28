@@ -184,7 +184,7 @@ Migración `20270201400000_garantias`, prueba 163. No hay módulo nuevo: una gar
 
 ### Ajustes contables controlados (CTB-13, INV-03): cómo quedó
 
-Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con detalle siguen sin asiento manual libre; cada una tiene su ajuste, que mueve a la vez el libro y el detalle. La prueba exige, después de cada ajuste, que el detalle sume el saldo de la cuenta.
+Migración `20270201500000_ajustes_controlados`, prueba 164. Cada cuenta con detalle tiene su ajuste (desde los [asientos extraordinarios](plan-asiento-manual.md#asientos-extraordinarios-cto-28-dic-2026) el asiento manual también la admite, con alerta, pero no toca el detalle), que mueve a la vez el libro y el detalle. La prueba exige, después de cada ajuste, que el detalle sume el saldo de la cuenta.
 
 | Cuenta | Ajuste | Dónde |
 |---|---|---|
@@ -197,7 +197,7 @@ Migración `20270201500000_ajustes_controlados`, prueba 164. Las cuentas con det
 - **Marcados como «Ajuste»** en el Diario: deudas e inventario. El del ahorro sale como recibo y anulación, porque el saldo de cada socio se lleva por recibos.
 - **Corregir el importe de una deuda con pagos:** de menos, con «Condonar» contra la cuenta donde nació; de más, con una deuda nueva por la diferencia. No se construyó otra pantalla.
 - **Mínimo de inventario:** se fija por artículo y la lista de Materiales marca los que están por debajo.
-- **Asiento manual:** la pantalla no cambió; se agregó «¿No encuentras una cuenta?», que dice dónde se ajusta cada una, y los rechazos nombran esa pantalla.
+- **Asiento manual:** desde los [asientos extraordinarios](plan-asiento-manual.md#asientos-extraordinarios-cto-28-dic-2026) ofrece también estas cuentas; al elegir una sale la alerta y dónde se ajusta. Ya no existe «¿No encuentras una cuenta?».
 - **Fuera:** una deuda de hojas no se pasa (se anula y se reconoce de nuevo); al cambiar de persona, la deuda nueva queda sin vehículo; un ahorro ya devuelto no se mueve.
 
 ### Ahorro habitual (AHO-06) y camioneta por mes: cómo quedó

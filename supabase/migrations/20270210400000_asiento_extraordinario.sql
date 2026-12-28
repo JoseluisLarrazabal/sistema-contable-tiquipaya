@@ -122,15 +122,48 @@ select pg_temp.parchar_extra('public.guardar_cuenta_bancaria(text, text, text, t
   'elsif app.cuenta_con_lineas(v_org, p_cuenta_codigo) then', 'elsif app.cuenta_ocupada(v_org, p_cuenta_codigo) then',
   'if app.cuenta_con_lineas(v_org, p_cuenta_codigo) then', 'if app.cuenta_ocupada(v_org, p_cuenta_codigo) then');
 
--- Un concepto deja de ser de ahorro y su cuenta sale del control de saldos: con un asiento a mano dentro, no.
+-- La reserva de una cuenta de ahorro sale de las reglas de los conceptos de ahorro: con un asiento a mano dentro (también anulado) no se puede
+-- quitar, ni borrando la regla ni cambiando la naturaleza del concepto. El candado del plan espera al asiento manual en curso (lo toma exclusivo).
+-- En guardar_regla, una versión sin usar de la misma fecha se borra y se recrea: con un asiento dentro queda como reemplazada, igual que una usada.
+select pg_temp.parchar_extra('public.guardar_regla(text, text, text, date, jsonb)',
+  'select k.id, k.importe_libre into v_k, v_libre', $b$if exists (select 1 from app.concepto k where k.org_id = v_org and k.codigo = p_concepto and k.naturaleza = 'ahorro') then
+    perform app.bloquear_plan_compartido(v_org); -- antes que el concepto, como guardar_regla_simple
+  end if;
+  select k.id, k.importe_libre into v_k, v_libre$b$,
+  'delete from app.regla_linea where regla_id = v_regla;', $b$if exists (select 1 from app.concepto k
+                 join app.regla_linea l on l.org_id = v_org and l.regla_id = v_regla and l.importe <> 'diferencia_cambio'
+                 join app.cuenta c on c.org_id = v_org and c.codigo = l.cuenta_codigo
+                 join app.asiento_linea m on m.org_id = v_org and m.cuenta_id = c.id
+                 where k.id = v_k and k.naturaleza = 'ahorro' and m.asiento_id in (select app.asientos_manuales_ids(v_org))) then
+        raise sqlstate '23503'; -- por el mismo camino que una regla usada
+      end if;
+      delete from app.regla_linea where regla_id = v_regla;$b$);
+
+-- guardar_tarifa llama a guardar_regla con el concepto ya bloqueado: toma antes los mismos candados.
+select pg_temp.parchar_extra('public.guardar_tarifa(text, date, numeric, boolean, jsonb)',
+  'select * into v_k from app.concepto k', $b$if exists (select 1 from app.concepto k where k.org_id = v_org and k.codigo = p_concepto and k.naturaleza = 'ahorro') then
+    perform app.bloquear_plan_compartido(v_org);
+  end if;
+  select * into v_k from app.concepto k$b$);
+
+-- Si otro concepto de ahorro tiene una regla con la misma cuenta, la cuenta sigue reservada: no hace falta frenar.
 select pg_temp.parchar_extra('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean)',
+  'select c.id, c.naturaleza, c.importe_libre, c.precio_estable into v_id', $b$if p_naturaleza <> 'ahorro' and exists (select 1 from app.concepto c where c.org_id = v_org and lower(c.codigo) = lower(p_codigo) and c.naturaleza = 'ahorro') then
+    perform pg_advisory_xact_lock_shared(hashtextextended('plan_cuentas:' || v_org::text, 0));
+  end if;
+  select c.id, c.naturaleza, c.importe_libre, c.precio_estable into v_id$b$,
   '-- CC-01: un reparto por fondo', $b$if found and v_nat = 'ahorro' and p_naturaleza <> 'ahorro' and exists (
        select 1 from app.regla_contable q
        join app.regla_linea l on l.org_id = q.org_id and l.regla_id = q.id and l.importe <> 'diferencia_cambio'
        join app.cuenta c on c.org_id = q.org_id and c.codigo = l.cuenta_codigo
        join app.asiento_linea m on m.org_id = c.org_id and m.cuenta_id = c.id
-       where q.org_id = v_org and q.concepto_id = v_id and m.asiento_id in (select app.asientos_manuales_ids(v_org))) then
-    raise exception 'la cuenta de ahorro del concepto % tiene un asiento extraordinario: su naturaleza no cambia', p_codigo using errcode = 'P0001';
+       where q.org_id = v_org and q.concepto_id = v_id and m.asiento_id in (select app.asientos_manuales_ids(v_org))
+         and not exists (select 1 from app.concepto k
+                         join app.regla_contable o on o.org_id = k.org_id and o.concepto_id = k.id
+                         join app.regla_linea x on x.org_id = o.org_id and x.regla_id = o.id and x.importe <> 'diferencia_cambio'
+                         where k.org_id = v_org and k.id <> v_id and k.naturaleza = 'ahorro' and x.cuenta_codigo = l.cuenta_codigo)) then
+    raise exception 'la cuenta de ahorro del concepto % tiene un asiento extraordinario (cuenta aunque esté anulado): su naturaleza no cambia', p_codigo
+      using errcode = 'P0001';
   end if;
   -- CC-01: un reparto por fondo$b$);
 
@@ -148,6 +181,7 @@ select pg_temp.parchar_extra('app.ahorro_sin_asiento_manual()',
 -- en la versión anterior de la cuenta va dentro del asiento de traspaso, así que también se descuenta, pero solo si ese traspaso ya se hizo:
 -- antes, la cuenta nueva no lo tiene. El código es el mismo en los dos planes (el ahorro es de código fijo, app.cuenta_codigo_fijo).
 -- «Ya pasó» = hay un traspaso hacia el plan de la cuenta registrado después del asiento (una anulación posterior sigue en la cuenta vieja).
+-- «Después»: el número de asiento se asigna con el candado del plan tomado, así que ordena dentro del año; entre años, la hora de registro.
 create function app.ahorro_a_mano_pasado(p_org uuid, p_cuenta uuid, p_persona uuid, p_moneda text) returns numeric
 language sql stable security definer set search_path = ''
 as $$
@@ -161,7 +195,7 @@ as $$
   where r.org_id = p_org and r.id = p_cuenta and m.asiento_id in (select app.asientos_manuales_ids(p_org))
     and exists (select 1 from app.asiento t join app.asiento_linea l on l.org_id = p_org and l.asiento_id = t.id
                 join app.cuenta c on c.org_id = p_org and c.id = l.cuenta_id and c.plan_id = r.plan_id
-                where t.org_id = p_org and t.tipo = 'traspaso_plan' and (t.created_at, t.numero) > (a.created_at, a.numero))
+                where t.org_id = p_org and t.tipo = 'traspaso_plan' and case when extract(year from t.fecha) = extract(year from a.fecha) then t.numero > a.numero else t.created_at > a.created_at end)
 $$;
 revoke execute on function app.ahorro_a_mano_pasado(uuid, uuid, uuid, text) from public, anon, authenticated;
 
