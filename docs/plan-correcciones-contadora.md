@@ -18,9 +18,9 @@
 | 5. Kardex y frecuencias | 0, 6, 8, 9, 11, 19, 20 | Condonar una semana, una hoja, filtro y móvil | `20270214000000` | Después de la 4 |
 | 6. Pendientes de 2026 | — | Cargar quién debe qué semanas de hojas y frecuencias | `20270216000000` | Después de la 5; falta la lista de hojas |
 | 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | Después de la 3 |
-| 8. Contabilidad | 12, 22, 24 | Buscador, Diario vertical, fondos impresos | — | En curso |
+| 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | En curso |
 | 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | por definir | Después de la 2; falta el formato |
-| Sin definir | 10, 15, 21 | Qué cuentas, filtros y subcuentas faltan | — | Esperan respuesta |
+| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | por definir | Después de la 5 y la 8 |
 
 El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en Configuración, Cajas.
 
@@ -37,6 +37,10 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 **Derecho al trabajo.** Es del vehículo, no de la persona: alguien puede tener uno a 90 y otro a 60. Reemplaza a la hoja de ruta, va entero a la Bolsa Común (`4110103`), lleva serie propia y no cuenta para Canastón, nivelación ni ahorro. Quien debe no trabaja: se paga en orden.
 
 **Kardex.** En una semana sin pagar la contadora elige «Condonada» o «Sin pagar», con motivo y en la bitácora. «Pagada» sale solo de un recibo: marcarla a mano permitiría cobrar sin que entre a caja (aprobado por el CTO, 28-dic).
+
+**Cuentas y subcuentas en Contabilidad** (CTO, 28-dic). La cuenta se elige con un buscador que ofrece todas las de movimiento. La subcuenta va en su propio buscador y ofrece solo las de esa cuenta, una por socio y placa: «Socio X · placa Y». Las cuentas de movimiento apagadas se encienden al publicar.
+
+**Fecha a fecha** (CTO, 28-dic). Frecuencias pendientes se filtra por rango, y todo lo que se imprime lleva «del … al …». Un saldo a una fecha (balance, existencias) lleva su fecha de corte.
 
 **Ahorro.** Solo al vender una hoja de ruta, en dos recibos. «Ahorros» abre en la devolución. Radiomóviles, camionetas y volquetas no ahorran.
 
