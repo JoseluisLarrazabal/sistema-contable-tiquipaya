@@ -38,8 +38,8 @@ end $$;
 select pg_temp.parchar('public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, numeric, date, text)',
   'p_tipo_ingreso text DEFAULT NULL::text)', 'p_tipo_ingreso text DEFAULT NULL::text, p_direccion text DEFAULT NULL::text)',
   '  v_c text;' || chr(10), '  v_c text;' || chr(10) || '  v_dir text := app.obl_texto(to_jsonb(p_direccion), ''la dirección'', 200, false);' || chr(10),
-  'es_proveedor, es_trabajador, es_cliente)' || chr(10), 'es_proveedor, es_trabajador, es_cliente, direccion)' || chr(10),
-  'coalesce(p_es_cliente, false))', 'coalesce(p_es_cliente, false), v_dir)',
+  'es_proveedor, es_trabajador, es_cliente, ahorro_habitual, fecha_nacimiento, tipo_ingreso)' || chr(10), 'es_proveedor, es_trabajador, es_cliente, ahorro_habitual, fecha_nacimiento, tipo_ingreso, direccion)' || chr(10),
+  'nullif(trim(p_tipo_ingreso), '''')', 'nullif(trim(p_tipo_ingreso), ''''), v_dir)',
   'es_cliente = coalesce(p_es_cliente, es_cliente)', 'es_cliente = coalesce(p_es_cliente, es_cliente),' || chr(10) || '      direccion = case when p_direccion is null then direccion else v_dir end');
 
 select pg_temp.parchar('public.registrar_vehiculo(text, text, uuid, text, uuid, date)',
