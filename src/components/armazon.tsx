@@ -57,7 +57,7 @@ export function Armazon({ items, nombre, rol, children, tasa }: { items: ItemMen
             </span>
           )}
           <div style={{ position: "relative" }}>
-            <button type="button" className="menu-btn" aria-label="Notificaciones" onClick={() => setCampana((v) => !v)}>
+            <button type="button" aria-label="Notificaciones" onClick={() => setCampana((v) => !v)} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: 0, color: "#fff", cursor: "pointer" }}>
               <Icono nombre="bell" />
             </button>
             {campana && (
