@@ -69,7 +69,7 @@ select c.id, c.codigo, c.nombre, c.naturaleza, c.serie, f.codigo as fondo, c.exi
    order by t.vigente_desde desc limit 1) as precio_vigente,
   case when (select app.rol_actual()) in ('ADM', 'CON') then exists (select 1 from app.regla_contable r
     where r.reemplazada_en is null and r.org_id = c.org_id and r.concepto_id = c.id and r.vigente_desde <= h.hoy) end as tiene_regla,
-  c.uso, c.precio_estable, c.requisito, c.moneda
+  c.uso, c.precio_estable, c.moneda, c.requisito
 from app.concepto c
 join app.org o on o.id = c.org_id
 cross join lateral (select (now() at time zone o.zona_horaria)::date as hoy) h
