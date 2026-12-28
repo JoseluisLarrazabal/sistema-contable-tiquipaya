@@ -18,6 +18,7 @@ import type { Opciones } from "./datos";
 // Dónde se registra de verdad lo de cada cuenta reservada, y qué no cambia si igual se usa aquí.
 const DONDE: Record<Reservada, React.ReactNode> = {
   caja: <>Caja: recibo, egreso, <Link href="/caja/traspasos">traspaso</Link> o el <Link href="/caja/arqueo">arqueo</Link>, que asienta el faltante o el sobrante. El arqueo seguirá esperando el mismo efectivo.</>,
+  sin_alta: <>Esta cuenta todavía no tiene su caja o banco dado de alta: se da de alta en <Link href="/configuracion/cajas">Configuración, Cajas</Link>. Ni el arqueo ni el control de saldos la miran.</>,
   banco: <>Banco: comisiones, intereses y otros movimientos en <Link href="/caja/banco">Movimientos del banco</Link>. La conciliación bancaria seguirá viendo los mismos movimientos.</>,
   deuda: <>Por cobrar, por pagar y garantías: en <Link href="/cuentas">Cuentas</Link>, desde la ficha de la deuda: rendir, condonar, retener o pasar a otra cuenta o persona. Lo que debe cada persona no cambia.</>,
   ahorro: <>Ahorro de los socios: en <Link href="/ahorros/consulta">Consulta de ahorros</Link>, desde el depósito: pasar a otro socio. El ahorro de cada socio no cambia.</>,

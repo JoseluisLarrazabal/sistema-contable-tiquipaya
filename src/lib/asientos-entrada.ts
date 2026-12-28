@@ -12,7 +12,7 @@ import { UUID } from "./socios-entrada.ts";
 export type Linea = { cuenta: string; debe: string; haber: string; me: string; tc: string; fondo: string; persona: string; personaNombre: string };
 export const LINEA_VACIA: Linea = { cuenta: "", debe: "", haber: "", me: "", tc: "", fondo: "", persona: "", personaNombre: "" };
 // reservada: cuenta que lleva su detalle en otro apartado; a mano es un asiento extraordinario, que mueve el libro y no el detalle.
-export type Reservada = "caja" | "banco" | "deuda" | "inventario" | "ahorro";
+export type Reservada = "caja" | "banco" | "sin_alta" | "deuda" | "inventario" | "ahorro";
 export type CuentaOpcion = { codigo: string; nombre: string; clase: string; moneda: string; persona: boolean; reservada?: Reservada | null };
 
 export type EntradaAsiento = { fecha: string; glosa: string; respaldo: string; lineas: string };

@@ -81,12 +81,21 @@ function Avisos({ d, conEnlace }: { d: Estados; conEnlace: boolean }) {
 // Una línea: si el detalle (socios, deudas, materiales y cajas) coincide con el libro a la misma fecha. El desglose está en Control de saldos.
 function Auxiliares({ r, corte }: { r: Awaited<ReturnType<typeof leerConciliacion>>; corte: string }) {
   const n = "datos" in r ? r.datos.diferencias : null;
+  const extra = "datos" in r ? r.datos.extraordinarias : 0;
   const ver = <Link href={`/contabilidad/conciliacion?corte=${corte}`}>Ver en Control de saldos</Link>;
+  if (n === 0 && extra > 0) {
+    return (
+      <p className="lib-aviso lib-nota ef-aux">
+        <Icono nombre="circle-alert" />
+        <span><b>Auxiliares</b>: {extra === 1 ? "1 cuenta difiere" : `${extra} cuentas difieren`} solo por asientos extraordinarios al {formatearFecha(corte)}. {ver}</span>
+      </p>
+    );
+  }
   if (n === 0) return <p className="lib-aviso ef-comprueba ef-aux"><Icono nombre="check" /><span><b>Auxiliares</b>: coinciden con el libro al {formatearFecha(corte)}.</span></p>;
   return (
     <p className="lib-aviso lib-nota ef-aux">
       <Icono nombre="triangle-alert" />
-      <span><b>Auxiliares</b>: {n === null ? "no se pudieron comparar con el libro." : `${n === 1 ? "1 cuenta no coincide" : `${n} cuentas no coinciden`} con el libro al ${formatearFecha(corte)}.`} {ver}</span>
+      <span><b>Auxiliares</b>: {n === null ? "no se pudieron comparar con el libro." : `${n === 1 ? "1 cuenta no coincide" : `${n} cuentas no coinciden`} con el libro al ${formatearFecha(corte)}.${extra > 0 ? ` Además, ${extra} solo por asientos extraordinarios.` : ""}`} {ver}</span>
     </p>
   );
 }
