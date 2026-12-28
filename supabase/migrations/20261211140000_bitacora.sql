@@ -93,15 +93,21 @@ create function app.auditar_tabla(p_tabla regclass, p_col_org text default 'org_
 language plpgsql set search_path = ''
 as $$
 begin
-  execute format(
-    'create trigger if not exists auditar_ins_del after insert or delete on %s for each row execute function app.auditar(%L)',
-    p_tabla, p_col_org);
-  execute format(
-    'create trigger if not exists auditar_upd after update on %s for each row when (old.* is distinct from new.*) execute function app.auditar(%L)',
-    p_tabla, p_col_org);
-  execute format(
-    'create trigger if not exists auditar_no_truncar before truncate on %s for each statement execute function app.audit_log_inmutable()',
-    p_tabla);
+  if not exists (select 1 from pg_trigger where tgrelid = p_tabla and tgname = 'auditar_ins_del') then
+    execute format(
+      'create trigger auditar_ins_del after insert or delete on %s for each row execute function app.auditar(%L)',
+      p_tabla, p_col_org);
+  end if;
+  if not exists (select 1 from pg_trigger where tgrelid = p_tabla and tgname = 'auditar_upd') then
+    execute format(
+      'create trigger auditar_upd after update on %s for each row when (old.* is distinct from new.*) execute function app.auditar(%L)',
+      p_tabla, p_col_org);
+  end if;
+  if not exists (select 1 from pg_trigger where tgrelid = p_tabla and tgname = 'auditar_no_truncar') then
+    execute format(
+      'create trigger auditar_no_truncar before truncate on %s for each statement execute function app.audit_log_inmutable()',
+      p_tabla);
+  end if;
   execute format('alter table %s enable always trigger auditar_ins_del', p_tabla);
   execute format('alter table %s enable always trigger auditar_upd', p_tabla);
   execute format('alter table %s enable always trigger auditar_no_truncar', p_tabla);
