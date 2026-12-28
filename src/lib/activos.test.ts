@@ -66,6 +66,6 @@ test("movimientos: la reclasificación dice de dónde a dónde, y salen en el Ex
 test("bienesDe: cada grupo del plan ofrece sus bienes, con los años del D.S. 24051 y su gasto", () => {
   assert.deepEqual(bienesDe("1230204")[0], { bien: "Edificaciones", anios: 40, gasto: "6210101" });
   assert.deepEqual(bienesDe("1230304").find((b) => b.bien.endsWith("madera")), { bien: "Tinglados y cobertizos de madera", anios: 5, gasto: "6210102" });
-  assert.deepEqual(bienesDe("1230807").map((b) => [b.anios, b.gasto]), [[10, "6210103"], [4, "6210104"], [8, "6210105"], [8, "6210106"], [4, "6210106"], [5, "6210108"]]);
+  assert.deepEqual(bienesDe("1230807").map((b) => [b.anios, b.gasto]), [[10, "6210103"], [4, "6210104"], [8, "6210105"], [8, "6210106"], [8, "6210106"], [4, "6210106"], [5, "6210108"]]);
   assert.deepEqual(bienesDe("1230901"), [], "un grupo nuevo no supone nada");
 });

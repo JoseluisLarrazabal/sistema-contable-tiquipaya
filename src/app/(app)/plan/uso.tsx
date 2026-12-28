@@ -181,10 +181,15 @@ function Activo({ codigo, datos, cuentas }: { codigo: string; datos: DatosUso; c
       {bienes.length > 0 && (
         <Elegir etiqueta="¿Qué bien es?" value={bien} ayuda="Pone los años del D.S. 24051 y el gasto que le toca. Los dos se pueden cambiar abajo."
           onChange={(e) => {
-            const b = bienes.find((x) => x.bien === e.target.value);
+            const propone = (nombre: string) => {
+              const b = bienes.find((x) => x.bien === nombre);
+              return { vida: b ? String(b.anios) : "", gasto: b && gastos.some((c) => c.codigo === b.gasto) ? b.gasto : "" };
+            };
+            const antes = propone(bien), ahora = propone(e.target.value);
             setBien(e.target.value);
-            setVida(b ? String(b.anios) : "");
-            setGasto(b && gastos.some((c) => c.codigo === b.gasto) ? b.gasto : "");
+            // Solo reemplaza lo vacío o lo que puso la elección anterior: lo escrito a mano se queda.
+            if (!vida || vida === antes.vida) setVida(ahora.vida);
+            if (!gasto || gasto === antes.gasto) setGasto(ahora.gasto);
           }}>
           <option value="" disabled>Elige…</option>
           {bienes.map((b) => <option key={b.bien} value={b.bien}>{b.bien} · {b.anios} años</option>)}
