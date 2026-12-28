@@ -3,7 +3,7 @@ import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { Icono } from "@/components/icono";
-import { PAGINA_BCB, tasaOficial } from "@/lib/bcb";
+import { evidenciaBcb, PAGINA_BCB, tasaOficial } from "@/lib/bcb";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { FUENTES, tasaTexto } from "@/lib/tesoreria-entrada";
@@ -57,7 +57,7 @@ async function Cambio(rol: Rol) {
           <FormAccion accion={guardarTasa} boton="Guardar tasa">
             <Campo id="tc-fecha" name="fecha" type="date" max={hoy} etiqueta="Fecha" required defaultValue={hay ? undefined : hoyTasa.fecha} />
             <CamposTasa prefijo="tc" valor={oficial !== null ? tasaTexto(oficial) : !hay && hoyTasa.ultima ? tasaTexto(hoyTasa.ultima.valor) : undefined}
-              evidencia={oficial !== null ? `Página del BCB: tipo de cambio oficial del ${formatearFecha(hoyTasa.fecha)}` : undefined} />
+              evidencia={oficial !== null ? evidenciaBcb(hoyTasa.fecha, oficial) : undefined} />
             <Campo id="tc-motivo" name="motivo" etiqueta="Motivo de la corrección" maxLength={300} ayuda="Solo si corriges una tasa ya registrada de esa fecha." />
           </FormAccion>
         </div>

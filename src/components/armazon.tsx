@@ -51,7 +51,7 @@ export function Armazon({ items, nombre, rol, registra, children }: { items: Ite
           <Icono nombre="menu" />
         </button>
         <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
-        <Barra pantalla={children} registra={registra} />
+        <Barra pantalla={children} registra={registra} alIr={() => setAbierto(false)} />
       </header>
       <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />
       <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`}>

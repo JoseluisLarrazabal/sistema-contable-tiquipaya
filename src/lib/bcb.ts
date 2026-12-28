@@ -14,15 +14,24 @@ export function tasaEn(html: string, fecha: string): number | null {
   return null;
 }
 
-// null si la página no responde, cambió o todavía no trae esa fecha. Se consulta como mucho cada media hora entre todos los usuarios.
+// La evidencia que se propone. Lleva el valor y la fecha: guardarTasa la rechaza si se cambió uno de los dos y ella quedó igual.
+const EVIDENCIA = "Página del BCB: tipo de cambio oficial de ";
+export const evidenciaBcb = (fecha: string, valor: number) => `${EVIDENCIA}${String(valor).replace(".", ",")} el ${fecha.split("-").reverse().join("/")}`;
+export const evidenciaAjena = (evidencia: string, fecha: string, valor: number) => evidencia.startsWith(EVIDENCIA) && evidencia !== evidenciaBcb(fecha, valor);
+
+// null si la página no responde, cambió o todavía no trae esa fecha. Cada servidor recuerda lo leído media hora, y un fallo un minuto:
+// con el BCB caído, la barra no espera en cada pantalla.
+let leida: { fecha: string; valor: number | null; hasta: number } | undefined;
 export async function tasaOficial(fecha: string): Promise<number | null> {
+  if (leida?.fecha === fecha && Date.now() < leida.hasta) return leida.valor;
+  let valor: number | null = null;
   try {
-    const r = await fetch(PAGINA_BCB, { next: { revalidate: 1800 }, signal: AbortSignal.timeout(5000) });
-    const valor = r.ok ? tasaEn(await r.text(), fecha) : null;
+    const r = await fetch(PAGINA_BCB, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    if (r.ok) valor = tasaEn(await r.text(), fecha);
     if (valor === null) console.error(`bcb: sin tasa del ${fecha} (HTTP ${r.status})`);
-    return valor;
   } catch (e) {
     console.error(`bcb: ${e instanceof Error ? e.message : e}`);
-    return null;
   }
+  leida = { fecha, valor, hasta: Date.now() + (valor === null ? 60_000 : 1_800_000) };
+  return valor;
 }

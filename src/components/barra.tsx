@@ -13,7 +13,7 @@ type Datos = {
 
 // El layout no se vuelve a pintar al navegar, así que la barra lee por su cuenta: al entrar, al cambiar de pantalla y cuando la pantalla
 // se refresca (cambia `pantalla`, p. ej. al cerrar un arqueo). La pantalla nunca la espera.
-export function Barra({ pantalla, registra }: { pantalla: React.ReactNode; registra: boolean }) {
+export function Barra({ pantalla, registra, alIr }: { pantalla: React.ReactNode; registra: boolean; alIr: () => void }) {
   const ruta = usePathname();
   const [datos, setDatos] = useState<Datos | null>(null);
   const [abierta, setAbierta] = useState(false);
@@ -45,10 +45,10 @@ export function Barra({ pantalla, registra }: { pantalla: React.ReactNode; regis
   return (
     <div className="barra">
       {tasa && (tasa.falta && registra ? (
-        <Link href="/configuracion/cambio" className="barra-tasa falta" title="Registrar la tasa de hoy">
+        <Link href="/configuracion/cambio" className="barra-tasa falta" title="Registrar la tasa de hoy" onClick={alIr}>
           {cifra || "Sin tasa de hoy"}<span className="barra-registrar"> · Registrar</span>
         </Link>
-      ) : <p className="barra-tasa" title={`Tipo de cambio del ${formatearFecha(tasa.fecha)}`}>{cifra || "Sin tasa de hoy"}</p>)}
+      ) : <p className="barra-tasa" title={`Tipo de cambio del ${formatearFecha(tasa.fecha)}`}>{cifra || "Sin tasa de hoy"}{cifra && tasa.falta && <span className="barra-registrar"> · Sin registrar</span>}</p>)}
       {cajas && (
         <>
           <button type="button" className="campana" popoverTarget="avisos" aria-expanded={abierta} aria-label={faltan ? `Avisos: falta el arqueo de hoy en ${faltan} ${faltan === 1 ? "caja" : "cajas"}` : "Avisos: ningún arqueo pendiente"}>
@@ -61,7 +61,7 @@ export function Barra({ pantalla, registra }: { pantalla: React.ReactNode; regis
               <ul>
                 {cajas.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/caja/arqueo?caja=${c.id}`} onClick={() => panel.current?.hidePopover()}>
+                    <Link href={`/caja/arqueo?caja=${c.id}`} onClick={() => { panel.current?.hidePopover(); alIr(); }}>
                       <Icono nombre="triangle-alert" /><span>Falta el arqueo de hoy: {c.nombre}</span>
                     </Link>
                   </li>
