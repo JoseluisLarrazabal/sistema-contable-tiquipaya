@@ -4,7 +4,7 @@
 import type { Row } from "write-excel-file/node";
 import { aCentavos } from "./dinero.ts";
 import { formatearFecha } from "./buscar.ts";
-import { notaGestion, REPORTES, mostrarUsd, sumarCajas, textoSemanas, variasCajas, type CajaReporte, type ClaveReporte, type Ingresos, type Nivelaciones } from "./reportes.ts";
+import { notaGestion, NOTA_NIVELACIONES, REPORTES, mostrarUsd, sumarCajas, textoSemanas, variasCajas, type CajaReporte, type ClaveReporte, type Ingresos, type Nivelaciones } from "./reportes.ts";
 
 export const FORMATO_BS = "#,##0.00";
 const FORMATO_FECHA = "dd/mm/yyyy";
@@ -93,5 +93,6 @@ export function hojaNivelaciones(d: Nivelaciones): HojaExcel {
       num(x.bs), num(x.usd), texto(x.anulado ? "Anulado" : x.anula ? `Anula ${x.anula}` : "")]);
   }
   filas.push([texto(""), texto(""), texto(""), texto("Total", true), texto(""), texto(""), cantidad(d.total.cantidad, true), texto(""), num(d.total.bs, FORMATO_BS, true), num(d.total.usd, FORMATO_BS, true), texto("")]);
+  filas.push([texto(NOTA_NIVELACIONES)]);
   return { nombre: "Nivelaciones", filas, anchos: [12, 14, 11, 30, 24, 16, 9, 22, 15, 15, 18], horizontal: true };
 }

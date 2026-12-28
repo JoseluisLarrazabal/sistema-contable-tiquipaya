@@ -505,6 +505,8 @@ body:has(> .aviso) { padding-top: 40px; }
 @media (max-width: 1180px) { .cajas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .cajas { grid-template-columns: minmax(0, 1fr); } }
 
+/* en teléfonos angostos el nombre no entra junto a la tasa y la campana: queda el emblema, y el nombre solo para el lector de pantalla */
+@media (max-width: 380px) { .brand > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 @media (max-width: 1180px) { .vent { --panel-w: 320px; } }
 /* con el panel al lado, 13 columnas dejan celdas de ~20px: menos columnas */
 @media (min-width: 921px) and (max-width: 1100px) { .weeks-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } .wk { height: 38px; } }

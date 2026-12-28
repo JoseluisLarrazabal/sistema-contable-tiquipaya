@@ -77,6 +77,7 @@ test("REP-05: importes como números, la anulada marcada y el total de la base",
     { fecha: "2026-12-02", recibo: "NV 000002", placa: null, titular: null, concepto: "Nivelación", gestiones: [2026],
       semanas: [{ gestion: 2026, semana: 1 }], cantidad: 1, bs: 90, usd: 0, anulado: true, anula: null }] });
   const valores = h.filas.map((f) => f.map((c) => (c as { value?: unknown }).value));
+  assert.match(String(valores.pop()![0]), /CxC y CxP/, "dice qué no incluye");
   assert.deepEqual(valores.at(-3)!.slice(5), ["2026", 3, "", 270, 0, ""]);
   assert.equal(valores.at(-2)!.at(-1), "Anulado");
   assert.deepEqual(valores.at(-1)!.slice(6), [3, "", 270, 0, ""]);

@@ -36,6 +36,9 @@ export type Nivelacion = { fecha: string; recibo: string; placa: string | null; 
   semanas: { gestion: number; semana: number }[] | null; cantidad: number; bs: number; usd: number; anulado: boolean; anula: string | null };
 export type Nivelaciones = { desde: string; hasta: string; filas: Nivelacion[]; total: Cifras };
 
+// Lo pagado desde la ficha de la deuda no pasa por el kardex de cobros, de donde sale el reporte.
+export const NOTA_NIVELACIONES = "No incluye las hojas atrasadas que se pagaron en «CxC y CxP», desde la ficha de la deuda.";
+
 // «1-3, 25 de 2026»: las semanas seguidas se juntan. La base las manda ordenadas.
 export function textoSemanas(semanas: Nivelacion["semanas"]): string {
   const porGestion = new Map<number, [number, number][]>();

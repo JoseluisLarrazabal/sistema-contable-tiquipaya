@@ -30,7 +30,7 @@ async function Categorias({ edita }: { edita: boolean }) {
   return (
     <>
       <p className="hint">
-        Las vidas útiles iniciales salen del D.S. 24051; la contadora puede cambiarlas, y también elige el fondo. Mientras a una le falte algo, dice «Falta completar» y su depreciación no se registra.
+        Las vidas útiles iniciales salen del D.S. 24051; la contadora puede cambiarlas, y también elige el fondo. Mientras a una le falte algo, dice «Falta completar»: sin vida útil sus activos no se calculan, y sin fondo no se registra la depreciación de ninguno.
         Los terrenos y las obras en curso no se deprecian.
       </p>
       <Tabla etiqueta="Categorías de activos fijos" ancha>

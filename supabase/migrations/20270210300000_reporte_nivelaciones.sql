@@ -54,7 +54,8 @@ end $$;
 revoke execute on function public.reporte_nivelaciones(date, date) from public, anon;
 grant execute on function public.reporte_nivelaciones(date, date) to authenticated;
 
--- La campana: las cajas que quien llama puede contar (cajas_arqueo), con movimientos hoy y sin un arqueo cerrado de un conteo de hoy.
+-- La campana: las cajas que quien llama puede contar (cajas_arqueo), con movimientos hoy y sin un arqueo cerrado del día de hoy.
+-- El conteo de un precierre lleva la fecha en que se contó: el día contado es el del precierre.
 create function public.cajas_sin_arqueo() returns table (id uuid, nombre text, moneda text)
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -66,9 +67,15 @@ begin
   v_hoy := app.hoy(v_org);
   return query
   select k.id, k.nombre, k.moneda from public.cajas_arqueo() k
-  where exists (select 1 from app.caja_movimiento m where m.org_id = v_org and m.caja_id = k.id and m.fecha = v_hoy)
+  -- El pase a banco que deja el cierre lleva la fecha del día siguiente: ni él ni su anulación son movimiento de quien cobra (como en resumen_dia).
+  where exists (select 1 from app.caja_movimiento m join app.operacion o on o.org_id = m.org_id and o.id = m.operacion_id
+                left join app.operacion r on r.org_id = o.org_id and r.id = o.revierte_a
+                where m.org_id = v_org and m.caja_id = k.id and m.fecha = v_hoy and coalesce(o.origen, r.origen) is distinct from 'cierre_pase')
     and not exists (select 1 from app.arqueo a join app.arqueo_conteo c on c.org_id = a.org_id and c.id = a.conteo_id
-                    where a.org_id = v_org and a.caja_id = k.id and c.fecha = v_hoy)
+                    left join app.precierre p on p.org_id = c.org_id and p.id = c.precierre_id
+                    where a.org_id = v_org and a.caja_id = k.id and coalesce(p.fecha, c.fecha) = v_hoy
+                      -- reabierto el día, ese conteo ya no sirve
+                      and not exists (select 1 from app.precierre_fin f where f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'reapertura'))
   order by k.nombre;
 end $$;
 revoke execute on function public.cajas_sin_arqueo() from public, anon;

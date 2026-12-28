@@ -1,6 +1,6 @@
 -- REP-05 «Nivelaciones por periodo» y el aviso de arqueo de la barra. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026.
 begin;
-select plan(23);
+select plan(28);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-10', true);
@@ -153,6 +153,24 @@ reset role;
 select set_config('test.hoy', '2027-06-16', true);
 set local role authenticated;
 select is((select count(*) from public.cajas_sin_arqueo()), 0::bigint, 'un día sin movimientos tampoco');
+-- El martes se cuenta y se cierra el lunes: ese arqueo no vale por el martes.
+select lives_ok($$select public.cerrar_arqueo((public.registrar_conteo('arq-2', (select id from public.cajas_arqueo()), '{}'::jsonb, 'Conteo del día anterior') ->> 'conteo_id')::uuid, 'prueba')
+  from public.precierre_dia('pre-1', '2027-06-15')$$, 'precierre y arqueo del día anterior');
+select public.nivelar_hojas(pg_temp.k(5), pg_temp.v('dos'), 2026, 180);
+select is((select count(*) from public.cajas_sin_arqueo()), 1::bigint, 'con cobros de hoy, avisa aunque hoy se haya cerrado el arqueo de ayer');
+-- Se cierra el arqueo de hoy en un precierre y se reabre el día: ese conteo ya no sirve.
+select public.reabrir_dia('rea-1', (select p.id from app.precierre p where p.fecha = '2027-06-15'), 'prueba');
+create temp table hoy_pre as select (public.precierre_dia('pre-2', '2027-06-16') ->> 'id') as id;
+select public.cerrar_arqueo((public.registrar_conteo('arq-3', (select id from public.cajas_arqueo()), '{}'::jsonb, 'Conteo de hoy') ->> 'conteo_id')::uuid, 'prueba');
+select is((select count(*) from public.cajas_sin_arqueo()), 0::bigint, 'arqueado en el precierre de hoy: no avisa');
+reset role;
+select public.reabrir_dia('rea-2', (select p.id from app.precierre p where p.fecha = '2027-06-16'), 'falta un recibo');
+select is((select count(*) from public.cajas_sin_arqueo()), 1::bigint, 'reabierto el día, hay que contar de nuevo');
+select pg_temp.flush();
+alter table app.operacion disable trigger user; -- solo en la prueba: un pase verdadero pide configurar el cierre entero
+update app.operacion set origen = 'cierre_pase' where grupo_id = pg_temp.k(5);
+alter table app.operacion enable trigger user;
+select is((select count(*) from public.cajas_sin_arqueo()), 0::bigint, 'el pase a banco del cierre no pide arqueo');
 
 select * from finish();
 rollback;

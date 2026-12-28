@@ -20,14 +20,18 @@ export function Barra({ pantalla }: { pantalla: React.ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const corte = new AbortController();
-    fetch("/barra", { cache: "no-store", signal: corte.signal })
+    const corte = new AbortController(), { signal } = corte;
+    const leer = () => fetch("/barra", { cache: "no-store", signal })
       .then((r) => (r.ok ? (r.json() as Promise<Datos>) : null))
       .catch(() => null)
       .then((d) => {
-        if (!corte.signal.aborted) setDatos(d);
+        if (!signal.aborted && d) setDatos(d); // un fallo suelto deja lo último leído
       });
-    return () => corte.abort();
+    void leer();
+    // Quien cobra puede quedarse todo el día en la misma pantalla: se relee al volver a la ventana y cada cinco minutos.
+    window.addEventListener("focus", leer, { signal });
+    const reloj = setInterval(leer, 300_000);
+    return () => { corte.abort(); clearInterval(reloj); };
   }, [ruta, pantalla, abierta]);
 
   const { tasa, cajas } = datos ?? {};

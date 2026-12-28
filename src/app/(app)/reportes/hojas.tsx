@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
+import { NOTA_NIVELACIONES, notaGestion, cant, celda, dinero, mostrarUsd, sumarCajas, textoSemanas, variasCajas, REPORTES, type CajaPeriodo, type CajaReporte, type Cifras, type Documento, type Ingresos, type Nivelaciones } from "@/lib/reportes";
 import { formatearFecha } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
@@ -151,6 +151,7 @@ export function HojaNivelaciones({ d, c }: { d: Nivelaciones; c: Cab }) {
           </tfoot>
         </table>
       )}
+      <p className="hint">{NOTA_NIVELACIONES}</p>
       <Pie c={c} />
     </article>
   );
