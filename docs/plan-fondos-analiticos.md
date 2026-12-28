@@ -20,3 +20,10 @@ Reemplaza a FON-01, que registraba un asiento manual con la misma cuenta en los 
 - La suma de los saldos no cambia con un traspaso.
 - Repetir un envío no duplica; dos registros a la vez no repiten número.
 - Registran y anulan Contabilidad y Administración; Delegado y fiscalización miran; auxiliar y secretaría no entran.
+
+## Cómo quedó (28-dic, sin unir ni aplicar en producción)
+
+- Migración `20270210500000_fondos_analiticos`, prueba 169 (reescrita), ajustes en 124 y 202. Pantalla en `src/app/(app)/fondos/`; `/contabilidad/fondos` redirige.
+- Número del traspaso: uno correlativo por sindicato, sin reinicio anual. El de un anulado no se reutiliza.
+- Registrar exige abierto el mes de la fecha del traspaso; anular, el mes de hoy (como los asientos manuales), para poder corregir un error de un mes ya cerrado.
+- El saldo suma el informe de movimientos gestión por gestión en cada visita: con muchos años habrá que guardar el saldo de cada gestión cerrada.

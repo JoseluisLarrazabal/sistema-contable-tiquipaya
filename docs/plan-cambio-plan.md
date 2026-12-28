@@ -21,7 +21,7 @@ Si se pasa más tarde, un cobro de un concepto cuya cuenta cambió de código qu
 - **Si el plan nuevo exige socio** en una cuenta cuyo saldo no lo tiene, ese saldo necesita otra cuenta de destino.
 - **Una equivalencia que dejó de servir** (el destino se apagó, o la cuenta pasó a llevar el arqueo o una caja) vuelve a contar como faltante.
 - **Dólares con bolivianos que no corresponden** (compras y pagos a tasas distintas): pasan los dólares a la última tasa usada y, aparte, la diferencia en bolivianos.
-- **Conservan su código** las cuentas de cajas y bancos, deudas, ahorro, inventario, activos fijos, arqueo, cierre de gestión y traspasos entre fondos. El sistema las busca por su código, también en fechas pasadas. Si el plan nuevo no las tiene, la pantalla lo dice y se agregan con el mismo código.
+- **Conservan su código** las cuentas de cajas y bancos, deudas, ahorro, inventario, activos fijos, arqueo y cierre de gestión. El sistema las busca por su código, también en fechas pasadas. Si el plan nuevo no las tiene, la pantalla lo dice y se agregan con el mismo código.
 - **Fecha:** el día en que rige el plan. Si después hubo movimientos en el plan viejo, la del último; si ese mes ya se cerró, hoy.
 - **Ingresos y gastos:** pasan los del año en curso. Los de un año anterior sin cerrar se quedan en su plan, porque los salda el cierre de esa gestión.
 - **Se puede repetir.** Anular un recibo anterior al cambio deja saldo otra vez en el plan viejo: la sección vuelve a aparecer.

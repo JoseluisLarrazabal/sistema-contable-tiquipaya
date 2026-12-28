@@ -49,7 +49,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | COM-01 | **Hecho en el sistema.** Recibos de cobro, ahorro, materiales y otros ingresos en rollo de 80 mm, elegible por puesto. Falta probar con la impresora real | Equipo técnico; modelo de impresora, Anett |
 | QA-03, QA-06 a QA-10, IMP-01, CAP-01 | Pruebas con cuentas hechas a mano y capacitación | Anett |
 | CFG-02 | **Hecha.** A qué fondo va cada concepto, en una pantalla y con fecha ([`plan-distribucion-fondos.md`](plan-distribucion-fondos.md)) | Equipo técnico |
-| FON-01 | **Hecha.** Traspasos entre fondos: un asiento manual con el fondo del que sale en el Debe y el fondo al que va en el Haber, y una constancia en carta que firman el responsable de caja y el delegado. No mueve caja ni banco. Antes del primero, la contadora elige la cuenta, la misma en los dos lados (SIS-166). Límite: el informe a las bases muestra lo cobrado y lo pagado, así que un traspaso no aparece ahí | Equipo técnico |
+| FON-01 | **Hecha y rehecha el 28-dic.** El traspaso entre fondos es analítico, sin asiento ni cuenta (CTO, 28-dic, [`plan-fondos-analiticos.md`](plan-fondos-analiticos.md)): pantalla «Fondos» en el menú, con el saldo de cada fondo, el traspaso, su anulación y la constancia en carta que firman el responsable de caja y el delegado. No toca el libro, las cajas, los bancos ni los reportes contables | Equipo técnico |
 
 ### 3. Los cinco estados financieros y el cierre
 
