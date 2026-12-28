@@ -5,6 +5,9 @@ create or replace function pg_temp.parche_nombres(p_funcion regprocedure, p_ante
 declare
   v_def text := pg_get_functiondef(p_funcion);
 begin
+  if (length(v_def) - length(replace(v_def, p_antes, ''))) / length(p_antes) = 0 then
+    return;
+  end if;
   if (length(v_def) - length(replace(v_def, p_antes, ''))) / length(p_antes) <> 1 then
     raise exception '% cambió: revisar la migración de nombres en caja («%»)', p_funcion, p_antes;
   end if;
