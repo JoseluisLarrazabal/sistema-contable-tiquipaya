@@ -7,7 +7,7 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 
 type Datos = {
-  tasa: { fecha: string; valor: number | null; falta: boolean } | null; // falta: nadie la registró; valor es entonces la oficial del BCB
+  tasa: { fecha: string; valor: number | null; falta: boolean } | null; // falta: no hay registrada ni se pudo registrar sola; valor es entonces la oficial del BCB, si respondió
   cajas: { id: string; nombre: string; moneda: string }[] | null; // null: su rol no cuenta cajas, o no se pudo leer
 };
 

@@ -8,7 +8,7 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { escribe, type Rol } from "@/lib/menu";
-import { hoyContable } from "../../ahorros/datos";
+import { hoyIso as hoyContable } from "@/lib/fechas";
 import { anularAsientoManual, releerAsientos } from "./acciones";
 import type { AsientoLista } from "./datos";
 

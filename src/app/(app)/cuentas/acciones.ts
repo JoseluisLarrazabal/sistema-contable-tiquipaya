@@ -6,6 +6,7 @@ import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
 import { esSesion, fallaDeRpc, type MotivoFalla } from "@/lib/envio-servidor";
 import { hoyIso } from "@/lib/fechas";
+import { tasaDelDia } from "@/lib/tasa";
 import { esFechaReal } from "@/lib/cobro-entrada";
 import { UUID } from "@/lib/socios-entrada";
 import { CASOS, esCaso, validarDeuda, validarMotivo, validarPago, validarReclas, validarRendicion, type EntradaDeuda, type EntradaPago, type EntradaReclas, type EntradaRendicion } from "@/lib/obligaciones-entrada";
@@ -42,6 +43,8 @@ async function registrar(clave: string, v: Valida): Promise<RespuestaDoc> {
 
 export async function registrarDeuda(clave: string, entrada: EntradaDeuda): Promise<RespuestaDoc> {
   const v = validarDeuda(entrada, hoyIso());
+  // Una deuda en dólares sin efectivo usa la tasa de SU fecha, que puede ser anterior a la de hoy.
+  if (v.ok && !v.efectivo && v.datos.moneda === "USD") await tasaDelDia(await crearCliente(), v.datos.fecha as string);
   return registrar(clave, v.ok ? { ok: true, rpc: v.efectivo ? "crear_obligacion_efectivo" : "crear_obligacion_sin_efectivo", datos: v.datos } : v);
 }
 export async function registrarPago(clave: string, entrada: EntradaPago): Promise<RespuestaDoc> {

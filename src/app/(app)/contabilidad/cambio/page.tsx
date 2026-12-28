@@ -11,6 +11,7 @@ import { escribe, LECTURA } from "@/lib/menu";
 import { dinero } from "@/lib/reportes";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
+import { tasaDelDia } from "@/lib/tasa";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
 import { cuentasCambio } from "../../configuracion/datos";
 import { anularAjusteCambio, registrarAjusteCambio } from "./acciones";
@@ -31,6 +32,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
   const q = await searchParams, meses = mesesTerminados(hoyIso()), actua = escribe(ctx.rol);
   const fecha = typeof q.fecha === "string" && meses.includes(q.fecha) ? q.fecha : meses[0];
   const supabase = await crearCliente();
+  if (actua) await tasaDelDia(supabase, fecha); // si la de ese fin de mes falta, se registra la del BCB antes de calcular
   const [h, p, cuentas] = await Promise.all([supabase.rpc("ajustes_cambio"), actua ? supabase.rpc("ajuste_cambio_previo", { p_fecha: fecha }) : null, cuentasCambio()]);
   const falla = h.error ?? p?.error;
   if (falla) throw new Error(`ajuste por tipo de cambio: ${falla.code} ${falla.message}`);
