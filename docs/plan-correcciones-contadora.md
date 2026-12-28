@@ -48,7 +48,7 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 
 **Misma persona, varios vehículos.** Es doble herramienta: una sola persona, y cada vehículo con su línea o su modalidad. Con nombres parecidos pero apellidos distintos, son dos personas.
 
-**Radiomóviles.** Vale el número de la lista de frecuencias de noviembre. Los 21 que pagaron en 2026 y dejaron de aparecer están de baja (CTO, 28-dic): falta darlos de baja en producción. Otros 45 solo figuran en la lista de socios y no pagaron ninguna frecuencia en 2026: no se cargan (contadora, por el CTO, 28-dic). Como ya están en producción, se dan de baja junto con los 21, solo el vehículo: quien tiene otro vehículo activo sigue. La contadora todavía consulta las 19 filas «M-…» y las 13 con número «S».
+**Radiomóviles.** Los activos son los de la lista de frecuencias 2027 (CTO, 28-dic): 104 placas. Lo que no está en ella se da de baja: 67 ya cargados en producción y otros 7 que no llegan a cargarse. Solo se da de baja el vehículo; quien tiene otro activo sigue. Dos placas que parecían de baja vuelven con el número 26 y el 103. Una placa de la lista 2027 no figura en la de socios y otra no trae nombre. Las bajas se aplican con el cargador (`SOCIOS_BAJAS`). Las 19 filas «M-…» y las 13 con número «S» no están en la lista 2027.
 
 ## Trampas
 
