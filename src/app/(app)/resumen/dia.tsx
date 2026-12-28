@@ -74,7 +74,7 @@ export function DiaSindicato({ d, org, usuario, children }: { d: Dia; org: strin
   const avisos: { texto: string; ruta: string }[] = [
     ...(!d.cerrado && d.cierra && fecha < hoy ? [{ texto: "Este día está sin cerrar: sus cifras todavía pueden cambiar.", ruta: "/caja/cierre" }] : []),
     ...(d.sin_asiento > 0 ? [{ texto: `Operaciones de este día sin asiento: ${d.sin_asiento}. No están en ingresos, gastos ni excedente.`, ruta: rutaDiarioDia(fecha) }] : []),
-    ...d.descuadres.map((c) => ({ texto: `${c.nombre}: la caja dice ${importe(c.saldo)} y los libros ${importe(c.libros)}${c.moneda === "USD" ? " dólares" : ""}.`, ruta: `/contabilidad/conciliacion?corte=${fecha}` })),
+    ...d.descuadres.map((c) => ({ texto: `${c.nombre}: la caja dice ${importe(c.saldo)} y los libros ${importe(c.libros)}${c.moneda === "USD" ? " dólares" : ""}.${c.extraordinario ? " La diferencia viene de un asiento extraordinario." : ""}`, ruta: `/contabilidad/conciliacion?corte=${fecha}` })),
   ];
 
   return (

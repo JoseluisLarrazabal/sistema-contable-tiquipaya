@@ -4,7 +4,7 @@ import type { CuentaOpcion } from "@/lib/asientos-entrada";
 export type Opciones = { hoy: string; cuentas: CuentaOpcion[]; fondos: { codigo: string; nombre: string }[] };
 export type LineaAsiento = { cuenta: string; nombre: string; debe: number; haber: number; importe_me: number | null; tc: number | null; fondo: string | null; persona: string | null };
 export type AsientoLista = {
-  id: string; numero: number; fecha: string; glosa: string; respaldo: string;
+  id: string; numero: number; fecha: string; glosa: string; respaldo: string; extraordinario: boolean;
   anulacion: { numero: number; fecha: string; glosa: string } | null;
   lineas: LineaAsiento[];
 };
