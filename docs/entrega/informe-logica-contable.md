@@ -313,6 +313,8 @@ Reglas al registrarlo:
 
 **Regla.** Las cuentas vinculadas a módulos operativos no admitirán asientos manuales libres. No obstante, la contadora podrá realizar ajustes, regularizaciones, reclasificaciones, reversiones y registros de saldos iniciales mediante mecanismos controlados que garanticen la consistencia entre la contabilidad general y los registros individuales.
 
+**Excepción (asiento extraordinario).** Por decisión posterior, el asiento manual también admite esas cuentas para casos extraordinarios. La pantalla avisa al elegirlas; el asiento no mueve los registros individuales, y el control de saldos lo señala.
+
 No se limita a la contadora: se limita la inconsistencia. Un asiento libre que baje Bs 500 de «Cuentas por cobrar socios» cuadra en el Mayor, pero no dice qué socio dejó de deber, y en su ficha seguiría debiendo. Con el ajuste, el sistema pide además el socio, la deuda, el artículo o el banco, y cuadran los dos.
 
 | Cuenta | Movimiento normal | Ajustes de la contadora | Dónde |
@@ -325,7 +327,7 @@ No se limita a la contadora: se limita la inconsistencia. Un asiento libre que b
 | Inventario | Compra y venta | Conteo físico con faltante, sobrante o daño; ajuste de valor sin cambiar las unidades; existencia inicial | Materiales, Contar y ajustar |
 | Activos fijos | Compra | Depreciación, venta, baja y correcciones | Automático en «Activos fijos», cuando Contabilidad lo registra; lo demás, asiento manual |
 
-Todo ajuste guarda motivo, usuario, fecha y su asiento. Los de deudas e inventario piden además el respaldo. En la pantalla del asiento manual, «¿No encuentras una cuenta?» dice dónde se ajusta cada una.
+Todo ajuste guarda motivo, usuario, fecha y su asiento. Los de deudas e inventario piden además el respaldo. En la pantalla del asiento manual, al elegir una de estas cuentas aparece la alerta «Solo usar esta cuenta en casos extraordinarios; su uso correcto no es en este apartado» y dónde se ajusta.
 
 ## Los libros
 

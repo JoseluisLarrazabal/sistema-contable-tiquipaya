@@ -107,6 +107,8 @@ Decisiones del 21-dic: [`fuentes/aclaraciones-ceo-2026-12-21.md`](fuentes/aclara
 
 **Roles** ([`plan-roles.md`](plan-roles.md), en `main` y producción): seis roles, con los usuarios reales por crear. La prueba 124 clasifica toda función pública: una nueva sin clasificar la hace fallar. La contadora anula cualquier fecha y reabre meses; delegado y fiscalizadores ven; al delegado Administración puede habilitarle vender hojas o registrar ahorro (apagado de fábrica).
 
+**Asientos extraordinarios (CTO, 28-dic):** el asiento manual admite todas las cuentas activadas; en las de caja, banco, deudas, inventario y ahorro avisa en rojo, mueve el libro y no el detalle, y la conciliación lo explica sin frenar el cierre anual. Migración `20270210400000`; detalle en [`plan-asiento-manual.md`](plan-asiento-manual.md), última sección.
+
 **Antes de registrar asientos a mano:** marcar las cuentas de deudas y configurar el ahorro. Una cuenta con un asiento manual ya no se puede marcar como de deuda, ni anulándolo.
 
 **Antes de la primera operación real:** activar el plan de cuentas y marcar las cuentas de deudas (en el modelo, `1120602`, préstamos a afiliados, entre otras). Una cuenta que ya tiene líneas en el libro no se puede marcar nunca.

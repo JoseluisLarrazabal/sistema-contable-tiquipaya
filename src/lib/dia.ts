@@ -10,7 +10,7 @@ export type MonedaDia = { moneda: "BOB" | "USD"; inicial: PorCaja; final: PorCaj
 export type Dia = {
   fecha: string; hoy: string; cerrado: boolean; cierra: boolean; movimiento: boolean; monedas: MonedaDia[];
   libros: { ingresos: number; costos: number; gastos: number; excedente: number; excedente_mes: number; ingresos_sin_caja: number; gastos_sin_caja: number };
-  sin_asiento: number; anuladas: number; descuadres: { nombre: string; moneda: string; saldo: number; libros: number }[];
+  sin_asiento: number; anuladas: number; descuadres: { nombre: string; moneda: string; saldo: number; libros: number; extraordinario?: boolean }[];
 };
 
 export const GRUPOS: Record<Grupo, string> = { cobros: "Cobros y pagos", ahorro: "Ahorro de los socios", mueve: "Dinero que cambia de lugar", anulacion: "Anulaciones" };

@@ -6,7 +6,7 @@ import { unstable_rethrow } from "next/navigation";
 import { CajaBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
 import { FechaTexto } from "@/components/fecha-texto";
-import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, ponerLineas, totales, validarAsiento, type CuentaOpcion, type EntradaAsiento, type Linea } from "@/lib/asientos-entrada";
+import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, ponerLineas, totales, validarAsiento, type CuentaOpcion, type EntradaAsiento, type Linea, type Reservada } from "@/lib/asientos-entrada";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
 import { tasaTexto } from "@/lib/tesoreria-entrada";
@@ -14,6 +14,16 @@ import { hoyContable } from "../../ahorros/datos";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { consultarAsiento, registrarAsiento, releerOpciones, releerTasa, type DocAsiento } from "./acciones";
 import type { Opciones } from "./datos";
+
+// Dónde se registra de verdad lo de cada cuenta reservada, y qué no cambia si igual se usa aquí.
+const DONDE: Record<Reservada, React.ReactNode> = {
+  caja: <>Caja: recibo, egreso, <Link href="/caja/traspasos">traspaso</Link> o el <Link href="/caja/arqueo">arqueo</Link>, que asienta el faltante o el sobrante. El arqueo seguirá esperando el mismo efectivo.</>,
+  sin_alta: <>Esta cuenta todavía no tiene su caja o banco dado de alta: se da de alta en <Link href="/configuracion/cajas">Configuración, Cajas</Link>. Hasta entonces el arqueo y el control de saldos no la miran, y el flujo de efectivo no la cuenta como efectivo.</>,
+  banco: <>Banco: comisiones, intereses y otros movimientos en <Link href="/caja/banco">Movimientos del banco</Link>. La conciliación bancaria seguirá viendo los mismos movimientos.</>,
+  deuda: <>Por cobrar, por pagar y garantías: en <Link href="/cuentas">Cuentas</Link>, desde la ficha de la deuda: rendir, condonar, retener o pasar a otra cuenta o persona. Lo que debe cada persona no cambia.</>,
+  ahorro: <>Ahorro de los socios: en <Link href="/ahorros/consulta">Consulta de ahorros</Link>, desde el depósito: pasar a otro socio. El ahorro de cada socio no cambia.</>,
+  inventario: <>Inventario: en Materiales, <Link href="/materiales/contar">Contar y ajustar</Link>. Las existencias no cambian.</>,
+};
 
 // La tasa contable de una fecha. valor: null = sin registrar; undefined = no se pudo leer.
 type Tasa = { fecha: string; valor: number | null | undefined };
@@ -97,18 +107,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
   return (
     <form className="frm cta-form" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
       <h2 className="sec">Nuevo asiento</h2>
-      <p className="hint">Para devengos y ajustes. La depreciación se registra en «Activos fijos»: aquí quedaría dos veces. Las cuentas que llevan el detalle por caja, persona o artículo no están en la lista: se ajustan donde está ese detalle.</p>
-      <details className="acc">
-        <summary>¿No encuentras una cuenta?</summary>
-        <ul className="asi-donde">
-          <li><b>Caja:</b> recibo, egreso, <Link href="/caja/traspasos">traspaso</Link> o el <Link href="/caja/arqueo">arqueo</Link>, que asienta el faltante o el sobrante.</li>
-          <li><b>Banco:</b> comisiones, intereses y otros movimientos en <Link href="/caja/banco">Movimientos del banco</Link>.</li>
-          <li><b>Por cobrar, por pagar y garantías:</b> en <Link href="/cuentas">Cuentas</Link>, desde la ficha de la deuda: rendir, condonar, retener o pasar a otra cuenta o persona.</li>
-          <li><b>Ahorro de los socios:</b> en <Link href="/ahorros/consulta">Consulta de ahorros</Link>, desde el depósito: pasar a otro socio.</li>
-          <li><b>Inventario:</b> en Materiales, <Link href="/materiales/contar">Contar y ajustar</Link>.</li>
-          <li><b>Saldos iniciales</b> de cualquiera de ellas: <Link href="/contabilidad/apertura">Saldos de apertura</Link>.</li>
-        </ul>
-      </details>
+      <p className="hint">Para devengos y ajustes. La depreciación se registra en «Activos fijos»: aquí quedaría dos veces. Los saldos iniciales van en <Link href="/contabilidad/apertura">Saldos de apertura</Link>.</p>
       {!cat && <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>No se pudieron leer las cuentas. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>}
       <div className="frm-campos">
         <div className="field">
@@ -158,6 +157,7 @@ function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, ca
 }) {
   const { id, invalido, desc, editable } = envio;
   const c: CuentaOpcion | undefined = cat?.cuentas.find((x) => x.codigo === l.cuenta);
+  const aviso = id(`l${i}-aviso`);
   const campo = (k: string) => ({ id: id(`l${i}-${k}`), "aria-invalid": invalido(`l${i}-${k}`), "aria-describedby": desc(`l${i}-${k}`) });
   const texto = (k: "debe" | "haber" | "me", etiqueta: string, cambio: (v: string) => Partial<Linea>) => (
     <div className="field">
@@ -170,13 +170,15 @@ function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, ca
       <legend>Línea {i + 1}</legend>
       <div className="field frm-todo">
         <label htmlFor={id(`l${i}-cuenta`)}>Cuenta</label>
-        <select {...campo("cuenta")} className="input" value={l.cuenta} disabled={!editable}
+        <select {...campo("cuenta")} aria-describedby={[desc(`l${i}-cuenta`), c?.reservada && aviso].filter(Boolean).join(" ") || undefined} className="input" value={l.cuenta} disabled={!editable}
           onChange={(e) => {
             cambiar({ cuenta: e.target.value, fondo: "", persona: "", personaNombre: "", me: "", tc: "" });
           }}>
           <option value="">Elige la cuenta</option>
-          {cat?.cuentas.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}{x.moneda === "USD" ? " (USD)" : ""}</option>)}
+          {cat?.cuentas.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}{x.moneda === "USD" ? " (USD)" : ""}{x.reservada ? " (uso extraordinario)" : ""}</option>)}
         </select>
+        {/* Vacío mientras no haga falta: la región viva tiene que existir antes para que el lector de pantalla la anuncie. */}
+        <p id={aviso} className="err asi-aviso" role="status">{c?.reservada && <><Icono nombre="triangle-alert" /><span>Solo usar esta cuenta en casos extraordinarios; su uso correcto no es en este apartado.<span className="hint">{DONDE[c.reservada]}</span></span></>}</p>
       </div>
       {texto("debe", "Debe (Bs)", (v) => ({ debe: v, haber: v ? "" : l.haber }))}
       {texto("haber", "Haber (Bs)", (v) => ({ haber: v, debe: v ? "" : l.debe }))}

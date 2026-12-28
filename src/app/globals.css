@@ -293,7 +293,6 @@ select.input { appearance: auto; }
 .acc[open] > summary { border-bottom: 1px solid var(--color-rule); border-end-start-radius: 0; border-end-end-radius: 0; background: var(--color-accent-weak); }
 .acc:not([open]) > summary:hover { background: var(--color-hover); }
 .acc > form, .acc > .hint, .acc > .cfg-detalle, .acc > .acc { margin: 12px 14px; }
-.acc > .asi-donde { margin: 12px 14px; padding-left: 18px; display: grid; gap: 6px; }
 .acc > .cfg-filas { border: 0; }
 .acc > .pla-hist, .acc > .pla-sub { margin: 12px 14px 0; }
 .soc > .rep-ui:last-child { display: flex; flex-direction: column; gap: 12px; }
@@ -1232,6 +1231,7 @@ h3.arq-cap { padding-inline: 0; }
 /* ---------------------------------------------------------------- asientos manuales y cierre de mes (CTB-04) */
 .asi-linea .frm-todo { grid-column: 1 / -1; }
 .asi-linea > .enlace { justify-self: start; }
+.asi-aviso .hint { display: block; margin-top: 2px; font-weight: 400; }
 form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bottom: 130px; } /* el foco no queda detrás de los totales pegados abajo */
 .asi-totales { position: sticky; bottom: 0; z-index: 2; border: 2px solid var(--color-ink); background: var(--color-surface); padding: 8px 12px; }
 .asi-totales dl { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
@@ -1290,6 +1290,7 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 @media print { .ef-emitido .rep-hoja + .rep-hoja { break-before: page; } .ef-firma { margin-top: 48pt; break-inside: avoid; } .ef-tbl .ef-rubro :is(th, td) { font-size: 8pt; } }
 .ef-aux a { display: inline-block; padding-block: 12px; margin-block: -12px; } /* blanco táctil de 44 px */
 .con .ef-comprueba { margin: 0; }
+.con .con-aviso-extra { background: var(--color-accent-weak); border-color: var(--color-ink); }
 .con-titulo { margin: 6px 0; font-size: var(--text-base); font-weight: 700; }
 .con-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-ink); background: var(--color-surface); }
 .con-cta { display: grid; grid-template-columns: minmax(0, 1fr) auto 7.5rem; gap: 4px 12px; align-items: center; min-height: 44px; padding: 6px 12px; }
@@ -1301,10 +1302,12 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .con small { display: block; font-size: 12px; font-weight: 400; }
 .con-mal { outline: 2px solid var(--color-danger); outline-offset: -2px; }
 .con-mal > .etq { grid-column: 2 / -1; }
+.con-mal.con-extra { outline: 1px solid var(--color-ink); outline-offset: -1px; }
 .con-cifras { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0; padding: 8px 10px; background: var(--color-danger-weak); }
 .con-cifras dt { font-size: var(--text-sm); color: var(--color-ink-soft); text-align: right; }
 .con-cifras dd { font-size: 16px; }
 .con-cifras .con-dif dd { font-weight: 700; }
+.con-extra .con-cifras { background: var(--color-accent-weak); }
 .con-movs { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .con-movs li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--color-rule); }
 .con-que { min-width: 0; overflow-wrap: anywhere; }

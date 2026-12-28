@@ -54,7 +54,7 @@ export function Lista({ rol, mes, actual, inicial, version }: { rol: Rol; mes: s
               <tbody key={a.id} className="lib-asiento">
                 <tr>
                   <th scope="rowgroup" colSpan={3}>
-                    <span className="nowrap">N.º {a.numero} · {formatearFecha(a.fecha)}</span> {a.glosa}
+                    <span className="nowrap">N.º {a.numero} · {formatearFecha(a.fecha)}</span> {a.extraordinario && <span className="etq etq-aviso">Extraordinario</span>} {a.glosa}
                     <span className="lib-glosa"> · Respaldo: {a.respaldo}</span>
                     {a.anulacion ? (
                       <span className="asi-anulado"><span className="tag-void">Anulado</span> con el asiento N.º {a.anulacion.numero} del {formatearFecha(a.anulacion.fecha)}. {a.anulacion.glosa}</span>

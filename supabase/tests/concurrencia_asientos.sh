@@ -2,8 +2,8 @@
 # CTB-04: asiento manual bajo concurrencia real (sesiones psql en paralelo, COMMIT real, rol authenticated con JWT).
 # Requiere la base local (pnpm db:start) o DB_URL. Repetible: limpia sus datos al empezar y al terminar. Corre en CI (job db).
 #  (a) registrar contra el cierre del mes, en los dos órdenes: con el asiento antes, entra; con el cierre antes, se rechaza
-#  (b) registrar contra una caja o banco sobre la misma cuenta, en los dos órdenes: nunca quedan los dos
-#  (c) registrar contra la regla de ahorro sobre la misma cuenta, en los dos órdenes: nunca quedan los dos
+#  (b) registrar contra una caja o banco sobre la misma cuenta: con el asiento antes, no hay caja; con la caja antes, entra como extraordinario
+#  (c) registrar contra la regla de ahorro sobre la misma cuenta: con el asiento antes, no hay regla; con la regla antes, entra como extraordinario
 #  (d) doble envío con la misma clave: un solo asiento y las dos respuestas iguales; preguntar por la clave mientras se registra, espera
 #  (e) dos anulaciones a la vez: pasa una
 #  (f) registrar mientras se cobra (y al revés): pasan los dos, sin deadlock
@@ -140,8 +140,9 @@ esperar_sleep "C17"
 sesion d2 "$(registrar d-2 "$HOY" 17 21)"
 esperar_bloqueo "registrar_asiento_manual" && ok "(b2) el asiento espera a la caja" || fallo "(b2) el asiento no esperó"
 wait
-comprobar "(b2) queda la caja y no el asiento" "ok fail" "$(dos d)"
-grep -q 'es de caja o banco' "$OUT/d2.err" && ok "(b2) con el motivo de la caja" || fallo "(b2) mensaje inesperado: $(cat "$OUT/d2.err")"
+comprobar "(b2) quedan la caja y el asiento" "ok ok" "$(dos d)"
+[ "$(q -c "select app.asiento_extraordinario('$ORG', asiento_id) from app.asiento_manual where org_id = '$ORG' and clave = 'd-2'")" = t ] \
+  && ok "(b2) el asiento vio la caja: es extraordinario" || fallo "(b2) no quedó como extraordinario"
 sin_deadlock "(b2)" d
 
 # ---------------------------------------------------------------- (c) contra la regla de ahorro
@@ -158,8 +159,9 @@ esperar_sleep "\"cuenta\":\"23\""
 sesion f2 "$(registrar f-2 "$HOY" 15 23)"
 esperar_bloqueo "registrar_asiento_manual" && ok "(c2) el asiento espera a la regla" || fallo "(c2) el asiento no esperó"
 wait
-comprobar "(c2) queda la regla y no el asiento" "ok fail" "$(dos f)"
-grep -q 'del ahorro' "$OUT/f2.err" && ok "(c2) con su motivo" || fallo "(c2) mensaje inesperado: $(cat "$OUT/f2.err")"
+comprobar "(c2) quedan la regla y el asiento" "ok ok" "$(dos f)"
+[ "$(q -c "select app.asiento_extraordinario('$ORG', asiento_id) from app.asiento_manual where org_id = '$ORG' and clave = 'f-2'")" = t ] \
+  && ok "(c2) el asiento vio la regla: es extraordinario" || fallo "(c2) no quedó como extraordinario"
 sin_deadlock "(c2)" f
 
 # ---------------------------------------------------------------- (d) doble envío

@@ -27,7 +27,7 @@ async function Pantalla() {
   if (falla) throw new Error(`traspasos-fondos: ${falla.message}`);
   const filas = lista.data as TraspasoFondo[];
   const actual = ajustes.data?.traspaso_fondo_debe ?? null; // la misma en el Haber
-  const cuentas = (opciones?.cuentas ?? []).filter((c) => (c.clase === "ingreso" || c.clase === "gasto") && c.moneda === "BOB" && !c.persona).map(({ codigo, nombre }) => ({ codigo, nombre }));
+  const cuentas = (opciones?.cuentas ?? []).filter((c) => (c.clase === "ingreso" || c.clase === "gasto") && c.moneda === "BOB" && !c.persona && !c.reservada).map(({ codigo, nombre }) => ({ codigo, nombre }));
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/contabilidad">← Contabilidad</Link></p>
