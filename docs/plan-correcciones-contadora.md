@@ -21,6 +21,7 @@
 | 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | Construido; falta revisar |
 | 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | por definir | Después de la 2; falta el formato |
 | 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | por definir | Después de la 5 y la 8 |
+| 11. Socios bloqueados | — | Los (0) con motivo quedan activos y bloqueados; los demás se borran | `20270218000000` | Después de la 3 |
 
 El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en Configuración, Cajas.
 
@@ -51,6 +52,8 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 **Radiomóviles.** Los activos son los de la lista de frecuencias 2027 (CTO, 28-dic): 104 placas. Lo que no está en ella se da de baja: 67 ya cargados en producción y otros 7 que no llegan a cargarse. Solo se da de baja el vehículo; quien tiene otro activo sigue. Dos placas que parecían de baja vuelven con el número 26 y el 103. Una placa de la lista 2027 no figura en la de socios y otra no trae nombre. Las bajas se aplican con el cargador (`SOCIOS_BAJAS`). Las 19 filas «M-…» y las 13 con número «S» no están en la lista 2027.
 
 **Movimientos de prueba.** Desde el 28-dic, todo cobro, deuda o asiento registrado en producción es de prueba hasta que el CTO avise (CTO, 28-dic). Antes de empezar de verdad hay que limpiarlos y volver la numeración a cero, con respaldo y su permiso. Los socios, los vehículos y la configuración se conservan.
+
+**Código (0) en la lista de socios (CTO, 28-dic; reemplaza a la regla del 26-dic).** Con un motivo al lado (deuda, plan de pagos, cambio de herramienta, servicio) el socio está activo y bloqueado: no compra hojas hasta que Contabilidad lo desbloquee, y se ve el motivo. Sin motivo, o si vendió, se retiró o dio de baja, está inactivo: se borra y no se carga. En la lista hay 273 filas con (0): 169 bloqueadas y 104 inactivas. El sistema no tenía estado «bloqueado». Si la placa ya es de otro socio, el bloqueado queda sin vehículo hasta que registre el suyo. Borrar lo ya cargado pide permiso aparte.
 
 ## Trampas
 
