@@ -225,7 +225,7 @@ export function planificar(datos, hay, exentar, tope) {
   const previas = new Set(hay.previas.filter((h) => h.gestion === exentar?.gestion).map((h) => h.vehiculo_id));
   const ids = new Map(), usados = new Set();
   const enLista = new Set([...datos.vehiculos.map((v) => v.placa), ...datos.bajas]); // lo que se da de baja no se confunde con otro suyo
-  const personas = [], vehiculos = [], exentos = [], bloqueados = [], cierres = [], completar = [];
+  const personas = [], vehiculos = [], exentos = [], bloqueados = [], cierres = [], completar = [], cambian = [];
   for (const p of datos.personas) {
     let ya = p.documento ? porDoc.get(p.documento) : undefined;
     if (ya && !contenido(ya.nombre, p.nombre)) { choque(p.nombre, `Su documento ya es de ${ya.nombre}`); continue; }
@@ -282,6 +282,8 @@ export function planificar(datos, hay, exentar, tope) {
     else if (ya.placa_actual !== v.placa || ya.titular_id !== ids.get(v.persona)) choque(v.placa, `En el sistema cambió: ${ya.placa_actual ? `placa ${ya.placa_actual}, ${ya.titular_nombre ?? "sin titular"}` : "está de baja"}`);
     else {
       if (exentar && ya.desde === exentar.desde && !previas.has(ya.id)) exentos.push(ya.id);
+      // Una versión anterior leyó «M-104» como radiomóvil. Solo se corrige eso: otra diferencia la pudo poner una persona.
+      if (exentar && ya.desde === exentar.desde && ya.modalidad === "radio_movil" && v.modalidad === "camioneta") cambian.push({ ...ya, modalidad: v.modalidad, linea: v.linea });
       // Cargado antes de que existieran los campos: se pasa lo que la nota trae tal como lo escribía este programa, si el campo sigue vacío.
       const partes = (ya.nota ?? "").split(" · ");
       const movil = v.movil && ya.modalidad === "radio_movil" && !ya.nro_movil && partes.includes(textoMovil(v.movil)) ? v.movil : null;
@@ -290,11 +292,11 @@ export function planificar(datos, hay, exentar, tope) {
     }
   }
   // Quien se queda sin vehículo en esa línea, y tampoco tiene otra fila de ella en la lista, deja de estar afiliado a ella. Lo demás de la persona no cambia.
-  const seVa = (v) => datos.bajas.has(v.placa_actual);
+  const seVa = (v) => datos.bajas.has(v.placa_actual), cambia = new Set(cambian.map((c) => c.id));
   const bajas = hay.vehiculos.filter(seVa);
   const codigoDe = new Map(hay.lineas.map((l) => [l.id, l.codigo]));
-  const sigue = new Set([...hay.vehiculos.filter((v) => v.placa_actual && !seVa(v)).map((v) => `${v.titular_id}/${codigoDe.get(v.linea_id)}`), ...datos.personas.flatMap((p) => p.lineas.map((l) => `${ids.get(p.clave)}/${l}`))]);
-  const seVan = new Set(bajas.map((v) => `${v.titular_id}/${codigoDe.get(v.linea_id)}`));
+  const sigue = new Set([...hay.vehiculos.filter((v) => v.placa_actual && !seVa(v) && !cambia.has(v.id)).map((v) => `${v.titular_id}/${codigoDe.get(v.linea_id)}`), ...datos.personas.flatMap((p) => p.lineas.map((l) => `${ids.get(p.clave)}/${l}`))]);
+  const seVan = new Set([...bajas, ...cambian].map((v) => `${v.titular_id}/${codigoDe.get(v.linea_id)}`));
   const desafiliar = hay.afiliaciones.filter((a) => !a.vigente_hasta && seVan.has(deLinea(a)) && !sigue.has(deLinea(a)) && !cierres.includes(a.id)).map((a) => a.id);
   // El número no se repite entre vehículos activos: si dos lo piden, o uno ya lo tiene, no se pone y queda en la nota.
   const usos = new Map();
@@ -320,5 +322,5 @@ export function planificar(datos, hay, exentar, tope) {
   }
   const usadas = new Set([...personas.flatMap((p) => p.lineas), ...vehiculos.map((v) => v.linea), ...bloqueados.map((b) => b.linea)]);
   const codigos = new Set(hay.lineas.map((l) => l.codigo));
-  return { lineas: [...usadas].filter((l) => !codigos.has(l)), personas, vehiculos: nuevos, bloqueados, cierres, bajas: bajas.map((v) => v.id), desafiliar, reabiertas, exentos, ids, choques, completar: completos, repetidos };
+  return { lineas: [...usadas].filter((l) => !codigos.has(l)), personas, vehiculos: nuevos, bloqueados, cierres, bajas: bajas.map((v) => v.id), desafiliar, cambian: cambian.map(({ id, modalidad, linea }) => ({ id, modalidad, linea })), reabiertas, exentos, ids, choques, completar: completos, repetidos };
 }
