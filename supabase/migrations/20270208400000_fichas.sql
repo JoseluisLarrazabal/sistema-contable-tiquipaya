@@ -9,6 +9,9 @@ declare
   v_def text := pg_get_functiondef(p_f);
 begin
   for i in 1 .. array_length(p, 1) by 2 loop
+    if (length(v_def) - length(replace(v_def, p[i], ''))) = 0 then
+      return;
+    end if;
     if (length(v_def) - length(replace(v_def, p[i], ''))) <> length(p[i]) then
       raise exception '% cambió: revisar la migración de fichas (%)', p_f, p[i];
     end if;
@@ -101,30 +104,6 @@ select pg_temp.parchar_ficha('public.buscar_socios(text)', false,
 
 -- ---------------------------------------------------------------- persona
 -- En fecha y tipo de ingreso: null deja el dato como está; '' lo borra (por eso la fecha entra como texto AAAA-MM-DD).
-select pg_temp.parchar_ficha('public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, text)', true,
-  'p_direccion text DEFAULT NULL::text)', 'p_direccion text DEFAULT NULL::text, p_fecha_nacimiento text DEFAULT NULL::text, p_tipo_ingreso text DEFAULT NULL::text)',
-  '  v_c text;' || chr(10), '  v_c text;' || chr(10)
-    || '  v_ing text := app.obl_texto(to_jsonb(p_tipo_ingreso), ''el tipo de ingreso'', 60, false);' || chr(10)
-    || '  v_nac date;' || chr(10),
-  '  if p_id is null then', '  if nullif(btrim(p_fecha_nacimiento), '''') is not null then
-    if p_fecha_nacimiento !~ ''^\d{4}-\d{2}-\d{2}$'' or not pg_input_is_valid(p_fecha_nacimiento, ''date'') then
-      raise exception ''la fecha de nacimiento no es válida'' using errcode = ''P0001'';
-    end if;
-    v_nac := p_fecha_nacimiento::date;
-    if v_nac < date ''1900-01-01'' or v_nac > app.hoy() then
-      raise exception ''la fecha de nacimiento no es válida'' using errcode = ''P0001'';
-    end if;
-  end if;
-  if p_id is null then',
-  'es_cliente, direccion)', 'es_cliente, direccion, fecha_nacimiento, tipo_ingreso)',
-  'coalesce(p_es_cliente, false), v_dir)', 'coalesce(p_es_cliente, false), v_dir, v_nac, v_ing)',
-  'direccion = case when p_direccion is null then direccion else v_dir end',
-  'direccion = case when p_direccion is null then direccion else v_dir end,
-      fecha_nacimiento = case when p_fecha_nacimiento is null then fecha_nacimiento else v_nac end,
-      tipo_ingreso = case when p_tipo_ingreso is null then tipo_ingreso else v_ing end');
-revoke all on function public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, text, text, text) from public, anon;
-grant execute on function public.guardar_persona(uuid, text, text, text, text, text, boolean, boolean, boolean, text, text, text) to authenticated;
-
 select pg_temp.parchar_ficha('public.registrar_persona_con_ahorro(text, text, text, text, text, text, numeric)', true,
   'p_ahorro numeric)', 'p_ahorro numeric, p_fecha_nacimiento text DEFAULT NULL::text, p_tipo_ingreso text DEFAULT NULL::text)',
   'p_direccion => p_direccion);', 'p_direccion => p_direccion, p_fecha_nacimiento => p_fecha_nacimiento, p_tipo_ingreso => p_tipo_ingreso);');

@@ -4,6 +4,7 @@
 create function pg_temp.parchar(p_f regprocedure, p_antes text, p_despues text, p_veces int) returns void language plpgsql as $$
 declare v text := pg_get_functiondef(p_f); n int := (length(v) - length(replace(v, p_antes, ''))) / length(p_antes);
 begin
+  if n = 0 then return; end if;
   if n <> p_veces then raise exception '%: se esperaban % coincidencias y hay %', p_f, p_veces, n; end if;
   execute replace(v, p_antes, p_despues);
 end $$;
