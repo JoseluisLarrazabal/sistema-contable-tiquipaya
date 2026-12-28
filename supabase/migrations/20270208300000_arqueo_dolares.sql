@@ -66,7 +66,9 @@ end $$;
 revoke execute on function app.contar_cortes(jsonb, text) from public, anon, authenticated;
 
 -- Una sola firma: la anterior se borra y la web publicada (cuatro argumentos) sigue entrando en esta.
-drop function public.registrar_conteo(text, uuid, jsonb, text);
+drop function if exists public.registrar_conteo(text, uuid, jsonb);
+drop function if exists public.registrar_conteo(text, uuid, jsonb, text);
+drop function if exists public.registrar_conteo(text, uuid, jsonb, text, jsonb);
 create function public.registrar_conteo(p_clave text, p_caja uuid, p_cortes jsonb, p_motivo text default null, p_cortes_usd jsonb default null)
  RETURNS jsonb
  LANGUAGE plpgsql
