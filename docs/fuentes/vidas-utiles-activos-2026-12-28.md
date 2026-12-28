@@ -39,3 +39,9 @@ La segunda lista del documento (barcos, aviones, agricultura, ganado, petróleo)
 - El ejemplo del documento (cuota anual de Bs 1.500 a 4 años) coincide con el cálculo: Bs 125 al mes.
 - **Falta el fondo** que paga el gasto de cada categoría: sin él la depreciación no se registra. Lo define la contadora.
 - La tasa fiscal puede no ser la vida contable (NIC 16): la contadora puede cambiarla en «Configuración», «Activos fijos».
+
+## Al crear una cuenta de bien en el plan (CEO, 28-dic)
+
+«En categoría dice el CEO que uses la vida útil del decreto supremo […] pero al crear la cuenta en el plan de cuentas, que la añadas donde corresponde, según la agrupación que hemos hecho.»
+
+Al agregar una cuenta dentro de `12302`, `12303` o `12308`, el formulario pregunta qué bien es y propone los años de la tabla y la cuenta de gasto del grupo; se crean juntas la depreciación acumulada y la categoría. Así una obra complementaria nueva (tinglado, galpón, alambrado) tiene cuenta propia con sus años. Las categorías que mezclan bienes (`1230301`, `1230302`, `1230806`) siguen con los años en la ficha de cada activo.
