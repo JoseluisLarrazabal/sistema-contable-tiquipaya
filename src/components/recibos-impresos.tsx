@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { armarImpresion, camposHR, comprobante, dosDecimales, formatoDe, parsearAjuste, partesFecha, periodoDe, selloDe, tasaRecibo, ticketDe, ticketDeCobro, vaEnRollo, type Ajuste, type ReciboCobro, type ReciboImpreso, type Ticket } from "@/lib/impresion";
@@ -62,27 +62,10 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
   );
 }
 
-// El papel es continuo: el alto de cada recibo se mide antes de imprimir y se declara como tamaño de su página, para que el corte salga donde termina.
-// Nunca más bajo que ancho: el navegador lo mandaría apaisado y saldría girado.
+// Sin tamaño propio: el recibo empieza arriba en la hoja de la impresora y el controlador recorta el papel que sobra. Con un alto declarado, Chrome lo
+// centraba en esa hoja y llenaba el hueco con la fecha, la dirección y «1/1» (visto en la Epson TM-T20IV).
 export function Rollo({ hojas }: { hojas: { clave: string; contenido: React.ReactNode }[] }) {
-  const estilo = useRef<HTMLStyleElement>(null);
-  const cuerpo = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const raiz = cuerpo.current?.parentElement;
-    if (!raiz || !estilo.current) return;
-    raiz.classList.add("midiendo");
-    estilo.current.textContent = [...cuerpo.current!.children]
-      .map((t, i) => `@page rollo${i} { size: 80mm ${Math.max(81, Math.ceil((t.getBoundingClientRect().height * 25.4) / 96) + 1)}mm; margin: 0; }`).join("\n");
-    raiz.classList.remove("midiendo");
-  }, [hojas]);
-  return (
-    <>
-      <style ref={estilo} />
-      <div ref={cuerpo}>
-        {hojas.map((h, i) => <article className="tk" style={{ page: `rollo${i}` }} key={h.clave}>{h.contenido}</article>)}
-      </div>
-    </>
-  );
+  return hojas.map((h) => <article className="tk" key={h.clave}>{h.contenido}</article>);
 }
 
 // Con carga inmediata: la copia de impresión está oculta en pantalla y una imagen diferida no llegaría al papel.

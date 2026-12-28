@@ -75,9 +75,9 @@ Mismo estilo que el recibo de ahorro, con varias filas de ítems. Se detalla cua
 ## 4. Rollo de 80 mm (Epson TM-T20IV-L)
 
 - Cabezal de 72 mm a 203 dpi (576 puntos), solo negro. El recibo usa 70 mm: 1 mm libre a cada lado para que un desvío del rollo no corte letras. Letra de 10 pt con trazo de 0,2 pt, porque la normal sale tenue; emblema de 20 mm sin grises.
-- Cada recibo declara su alto como tamaño de página: el papel se corta donde termina.
-- **Linux:** controlador oficial de Epson, «TM Series Printer Driver for Linux» 3.0.0 (`tmx-cups-src-ThermalReceipt-3.0.0.0.tar.gz`, en ftp.epson.com). No nombra la TM-T20IV-L, pero funciona. Al PPD de 203 dpi se le cambió el ancho de hoja a 80 mm con 72 imprimibles y el corte por página.
-- **Windows:** el controlador es el «Advanced Printer Driver» de Epson para este modelo, con papel de 80 mm y corte automático. Sin probar.
+- El recibo no declara alto: va arriba en la hoja de la impresora, sin márgenes, y el controlador recorta el blanco y corta. Si se le declara un alto, Chrome lo centra en la hoja y llena el hueco con la fecha, la dirección y «1/1». Un cobro mide unos 92 mm; pasada la hoja de 300 mm, sigue en otro papel.
+- **Linux:** controlador oficial de Epson, «TM Series Printer Driver for Linux» 3.0.0 (`tmx-cups-src-ThermalReceipt-3.0.0.0.tar.gz`, en ftp.epson.com). No nombra la TM-T20IV-L, pero funciona. Al PPD de 203 dpi se le cambió la hoja a 80 × 300 mm con 72 imprimibles de ancho, el corte por página y el recorte del blanco arriba y abajo (`TmxPaperReduction Both`).
+- **Windows:** el controlador es el «Advanced Printer Driver» de Epson para este modelo, con papel de 80 mm, corte por página y ahorro de papel arriba y abajo. Sin probar.
 - En el diálogo de Chrome: escala 100 % y márgenes ninguno.
 
 ## Reglas comunes
