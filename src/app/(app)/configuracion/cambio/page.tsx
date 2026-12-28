@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FormAccion } from "@/components/form-accion";
 import { Campo } from "@/components/campo";
 import { Icono } from "@/components/icono";
+import { PAGINA_BCB, tasaOficial } from "@/lib/bcb";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { FUENTES, tasaTexto } from "@/lib/tesoreria-entrada";
@@ -19,7 +20,7 @@ export default function Page() {
 function CamposTasa({ prefijo, fuente = "BCB", valor, evidencia }: { prefijo: string; fuente?: string; valor?: string; evidencia?: string }) {
   return (
     <>
-      <Campo id={`${prefijo}-valor`} name="valor" etiqueta="Bolivianos por dólar" inputMode="decimal" spellCheck={false} required defaultValue={valor} ayuda="Por ejemplo 6,96." />
+      <Campo id={`${prefijo}-valor`} name="valor" etiqueta="Bolivianos por dólar" inputMode="decimal" spellCheck={false} required defaultValue={valor} />
       <div className="field">
         <label htmlFor={`${prefijo}-fuente`}>Fuente</label>
         <select id={`${prefijo}-fuente`} name="fuente" className="input" defaultValue={fuente}>
@@ -36,6 +37,8 @@ async function Cambio(rol: Rol) {
   const [hoyTasa, lista] = await Promise.all([tasaDeHoy(), tasas()]);
   const hoy = hoyIso();
   const hay = hoyTasa.valor !== null;
+  const oficial = edita && !hay ? await tasaOficial(hoyTasa.fecha) : null;
+  const enlace = <a href={PAGINA_BCB} target="_blank" rel="noreferrer">la página del BCB</a>;
   return (
     <>
       <p className="hint">Los cambios y los ahorros en dólares usan la tasa contable del día, la que se registra aquí. Una vez usada, ya no se corrige.</p>
@@ -48,10 +51,13 @@ async function Cambio(rol: Rol) {
       {edita && (
         <div className="caja">
           <h2 className="sec">{hay ? "Registrar la tasa de otro día" : "Registrar la tasa de hoy"}</h2>
-          {!hay && hoyTasa.ultima && <p className="hint">Se propone la última tasa registrada ({tasaTexto(hoyTasa.ultima.valor)}, del {formatearFecha(hoyTasa.ultima.fecha)}). Confírmala o cámbiala, y escribe de dónde sale la de hoy.</p>}
+          {!hay && oficial !== null && <p className="hint">Es la oficial de hoy según {enlace}: {tasaTexto(oficial)}. Revísala y guárdala.</p>}
+          {!hay && oficial === null && <p className="hint">No se pudo leer la tasa de hoy en el BCB. Búscala en {enlace} y escríbela.</p>}
+          {!hay && oficial === null && hoyTasa.ultima && <p className="hint">Se propone la última tasa registrada ({tasaTexto(hoyTasa.ultima.valor)}, del {formatearFecha(hoyTasa.ultima.fecha)}). Confírmala o cámbiala, y escribe de dónde sale la de hoy.</p>}
           <FormAccion accion={guardarTasa} boton="Guardar tasa">
             <Campo id="tc-fecha" name="fecha" type="date" max={hoy} etiqueta="Fecha" required defaultValue={hay ? undefined : hoyTasa.fecha} />
-            <CamposTasa prefijo="tc" valor={!hay && hoyTasa.ultima ? tasaTexto(hoyTasa.ultima.valor) : undefined} />
+            <CamposTasa prefijo="tc" valor={oficial !== null ? tasaTexto(oficial) : !hay && hoyTasa.ultima ? tasaTexto(hoyTasa.ultima.valor) : undefined}
+              evidencia={oficial !== null ? `Página del BCB: tipo de cambio oficial del ${formatearFecha(hoyTasa.fecha)}` : undefined} />
             <Campo id="tc-motivo" name="motivo" etiqueta="Motivo de la corrección" maxLength={300} ayuda="Solo si corriges una tasa ya registrada de esa fecha." />
           </FormAccion>
         </div>

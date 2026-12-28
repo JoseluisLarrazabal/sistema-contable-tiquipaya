@@ -81,7 +81,8 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--color-ink-mute);
 .menu-btn:hover { background: color-mix(in srgb, var(--color-on-ink) 16%, transparent); }
 .barra { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
 .barra-tasa { font: 600 var(--text-sm)/1.2 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.barra-tasa.sin { font-family: var(--font-ui); color: var(--color-accent); }
+.barra-tasa.falta { line-height: 44px; color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) { .barra-registrar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .campana { position: relative; display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: var(--radius); color: var(--color-on-ink); }
 .campana:hover, .campana[aria-expanded="true"] { background: color-mix(in srgb, var(--color-on-ink) 16%, transparent); }
 .campana-n { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font: 700 12px/18px var(--font-num); }

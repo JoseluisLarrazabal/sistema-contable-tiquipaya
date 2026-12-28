@@ -32,7 +32,7 @@ Lo que, si no está, deja datos mal para siempre o impide trabajar el lunes.
 | AHO-06 | **Hecha** (25-dic): ahorro habitual por socio, y camioneta por mes | Equipo técnico |
 | ARQ-08, ID-05, OPE-03 | Correcciones de la contadora | Anett |
 | OPE-04, CXC-06, CXC-08 | **Hechas.** Egresos sin elegir fondo, plan de pagos y nueva fecha del saldo. Parten de los PR #93, #95 y #96 de Anett | Equipo técnico |
-| QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). Falta T13, que depende de EXT-04 | Equipo técnico |
+| QA-01 | **Hecha.** Prueba de VAL-09 y [tabla de trazabilidad](entrega/qa/QA-01-trazabilidad.md). T13 se cubrió el 28-dic con EXT-04 | Equipo técnico |
 
 ### 2. Primera semana de uso (26 al 28)
 
