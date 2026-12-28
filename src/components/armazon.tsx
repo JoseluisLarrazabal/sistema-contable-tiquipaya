@@ -50,7 +50,7 @@ export function Armazon({ items, nombre, rol, children, tasa }: { items: ItemMen
           <Icono nombre="menu" />
         </button>
         <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
-        <div className="topbar-right" style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
+        <div className="topbar-right" style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
           {tasa?.valor != null && (
             <span className="hint" style={{ color: "#fff", fontSize: 12 }}>
               BCB {tasa.fecha}: {Number(tasa.valor).toFixed(2)} Bs/USD
