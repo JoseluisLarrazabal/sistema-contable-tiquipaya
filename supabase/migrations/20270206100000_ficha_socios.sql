@@ -9,7 +9,8 @@ create view public.v_personas with (security_invoker = true) as
 select p.id, p.codigo, p.nombre, p.documento, p.tipo, p.telefono, p.es_proveedor, p.es_trabajador, p.es_cliente,
        exists (select 1 from app.afiliacion a where a.org_id = p.org_id and a.persona_id = p.id and a.vigente_hasta is null) as es_socio, p.subcuenta, p.direccion
 from app.persona p;
-create or replace view public.v_vehiculos with (security_invoker = true) as
+drop view if exists public.v_vehiculos;
+create view public.v_vehiculos with (security_invoker = true) as
 select v.id, v.codigo, v.modalidad, v.linea_id, l.nombre as linea_nombre, v.baja_fecha, vp.placa as placa_actual,
        t.persona_id as titular_id, p.codigo as titular_codigo, p.nombre as titular_nombre, v.anio, v.nota
 from app.vehiculo v
