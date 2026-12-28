@@ -79,12 +79,16 @@ select pg_temp.parchar_extra('app.asiento_linea_validar()',
     if new.obligacion_id is null then$b$);
 
 -- ---------------------------------------------------------------- lo que el formulario ofrece
--- Todas las cuentas imputables y activas, con su grupo reservado. «banco» aparte de «caja» solo para decir a dónde ir.
+-- Todas las cuentas imputables y activas, con su grupo reservado. «banco» y «sin_alta» (de «Disponibilidades», sin caja ni banco que la use)
+-- aparte de «caja» solo para decir a dónde ir.
 select pg_temp.parchar_extra('public.asiento_manual_opciones()',
   $a$'persona', c.requiere_auxiliar) order by$a$,
   $b$'persona', c.requiere_auxiliar,
                                           'reservada', case when exists (select 1 from app.caja k where k.org_id = v_org and k.tipo = 'banco' and k.cuenta_codigo = c.codigo)
-                                                            then 'banco' else app.cuenta_reservada(v_org, c.codigo) end) order by$b$,
+                                                            then 'banco'
+                                                          when app.cuenta_reservada(v_org, c.codigo) = 'caja' and not exists (select 1 from app.caja k
+                                                                 where k.org_id = v_org and (starts_with(c.codigo, k.cuenta_codigo) or starts_with(k.cuenta_codigo, c.codigo)))
+                                                            then 'sin_alta' else app.cuenta_reservada(v_org, c.codigo) end) order by$b$,
   ' and app.cuenta_reservada(v_org, c.codigo) is null), ''[]''::jsonb)', '), ''[]''::jsonb)');
 
 select pg_temp.parchar_extra('public.asientos_manuales(date)',
@@ -99,15 +103,36 @@ select pg_temp.parchar_extra('app.inventario_cuadra()',
   'where l.org_id = new.org_id and c.codigo = v_cod) then',
   'where l.org_id = new.org_id and c.codigo = v_cod and l.asiento_id not in (select app.asientos_manuales_ids(new.org_id))) then');
 
--- En una cuenta reservada, un asiento a mano no cuenta como «ya tiene líneas» (dar de alta una caja, desmarcar una deuda, crear un artículo).
--- En las demás sigue contando.
-create or replace function app.cuenta_con_lineas(p_org uuid, p_codigo text) returns boolean
+-- Dar de alta una caja o un banco en una cuenta de «Disponibilidades» que ya tiene un asiento a mano: lo escrito a mano no la ocupa. Solo para
+-- la cuenta nueva que se asigna. Para la que la caja ya tiene, las deudas y el inventario sigue contando cualquier línea (app.cuenta_con_lineas):
+-- sacar la cuenta del control de saldos borraría la diferencia y cambiaría los flujos pasados.
+create function app.cuenta_ocupada(p_org uuid, p_codigo text) returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (select 1 from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id
                  where l.org_id = p_org and c.codigo = p_codigo
-                   and ((select app.cuenta_reservada(p_org, p_codigo)) is null or l.asiento_id not in (select app.asientos_manuales_ids(p_org))));
+                   and (app.cuenta_reservada(p_org, p_codigo) is distinct from 'caja' or l.asiento_id not in (select app.asientos_manuales_ids(p_org))));
 $$;
+revoke execute on function app.cuenta_ocupada(uuid, text) from public, anon, authenticated;
+
+select pg_temp.parchar_extra('public.guardar_caja(text, text, text, text, text)',
+  'if app.cuenta_con_lineas(v_org, p_cuenta_codigo) then', 'if app.cuenta_ocupada(v_org, p_cuenta_codigo) then');
+-- El banco la pregunta dos veces por la cuenta nueva: al cambiarla y al crearlo.
+select pg_temp.parchar_extra('public.guardar_cuenta_bancaria(text, text, text, text, text, text, text)',
+  'elsif app.cuenta_con_lineas(v_org, p_cuenta_codigo) then', 'elsif app.cuenta_ocupada(v_org, p_cuenta_codigo) then',
+  'if app.cuenta_con_lineas(v_org, p_cuenta_codigo) then', 'if app.cuenta_ocupada(v_org, p_cuenta_codigo) then');
+
+-- Un concepto deja de ser de ahorro y su cuenta sale del control de saldos: con un asiento a mano dentro, no.
+select pg_temp.parchar_extra('public.guardar_concepto(text, text, text, text, text, boolean, boolean, boolean, text[], boolean, boolean)',
+  '-- CC-01: un reparto por fondo', $b$if found and v_nat = 'ahorro' and p_naturaleza <> 'ahorro' and exists (
+       select 1 from app.regla_contable q
+       join app.regla_linea l on l.org_id = q.org_id and l.regla_id = q.id and l.importe <> 'diferencia_cambio'
+       join app.cuenta c on c.org_id = q.org_id and c.codigo = l.cuenta_codigo
+       join app.asiento_linea m on m.org_id = c.org_id and m.cuenta_id = c.id
+       where q.org_id = v_org and q.concepto_id = v_id and m.asiento_id in (select app.asientos_manuales_ids(v_org))) then
+    raise exception 'la cuenta de ahorro del concepto % tiene un asiento extraordinario: su naturaleza no cambia', p_codigo using errcode = 'P0001';
+  end if;
+  -- CC-01: un reparto por fondo$b$);
 
 -- Guardar otra versión de la regla del ahorro no se frena por un asiento extraordinario en la cuenta que ya es del ahorro.
 select pg_temp.parchar_extra('app.ahorro_sin_asiento_manual()',
@@ -119,10 +144,31 @@ select pg_temp.parchar_extra('app.ahorro_sin_asiento_manual()',
                     where k.org_id = new.org_id and k.naturaleza = 'ahorro' and l.cuenta_codigo = x and l.importe <> 'diferencia_cambio')
     and exists ($b$);
 
--- La devolución comprueba en el libro que el ahorro del socio alcance: lo escrito a mano no es su ahorro.
+-- La devolución comprueba en el libro que el ahorro del socio alcance: lo escrito a mano no es su ahorro. Tras un traspaso de plan, lo escrito
+-- en la versión anterior de la cuenta va dentro del asiento de traspaso, así que también se descuenta, pero solo si ese traspaso ya se hizo:
+-- antes, la cuenta nueva no lo tiene. El código es el mismo en los dos planes (el ahorro es de código fijo, app.cuenta_codigo_fijo).
+-- «Ya pasó» = hay un traspaso hacia el plan de la cuenta registrado después del asiento (una anulación posterior sigue en la cuenta vieja).
+create function app.ahorro_a_mano_pasado(p_org uuid, p_cuenta uuid, p_persona uuid, p_moneda text) returns numeric
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(sum(sign(m.haber - m.debe) * case p_moneda when 'USD' then coalesce(m.importe_me, 0) else m.haber + m.debe end), 0)
+  from app.cuenta r
+  join app.plan_cuentas n on n.org_id = p_org and n.id = r.plan_id
+  join app.cuenta q on q.org_id = p_org and q.codigo = r.codigo
+  join app.plan_cuentas p on p.org_id = p_org and p.id = q.plan_id and p.vigente_desde < n.vigente_desde
+  join app.asiento_linea m on m.org_id = p_org and m.cuenta_id = q.id and m.persona_id is not distinct from p_persona
+  join app.asiento a on a.org_id = p_org and a.id = m.asiento_id
+  where r.org_id = p_org and r.id = p_cuenta and m.asiento_id in (select app.asientos_manuales_ids(p_org))
+    and exists (select 1 from app.asiento t join app.asiento_linea l on l.org_id = p_org and l.asiento_id = t.id
+                join app.cuenta c on c.org_id = p_org and c.id = l.cuenta_id and c.plan_id = r.plan_id
+                where t.org_id = p_org and t.tipo = 'traspaso_plan' and (t.created_at, t.numero) > (a.created_at, a.numero))
+$$;
+revoke execute on function app.ahorro_a_mano_pasado(uuid, uuid, uuid, text) from public, anon, authenticated;
+
 select pg_temp.parchar_extra('public.registrar_devolucion_ahorro(text, jsonb)',
   'and x.persona_id is not distinct from l.persona_id) < 0',
-  'and x.persona_id is not distinct from l.persona_id and x.asiento_id not in (select app.asientos_manuales_ids(v_org))) < 0');
+  'and x.persona_id is not distinct from l.persona_id and x.asiento_id not in (select app.asientos_manuales_ids(v_org)))
+        - app.ahorro_a_mano_pasado(v_org, l.cuenta_id, l.persona_id, v_moneda) < 0');
 
 -- El ajuste por tipo de cambio escribe líneas con su deuda: un saldo sin deuda en una cuenta de deudas (solo sale de un asiento a mano) no se ajusta.
 select pg_temp.parchar_extra('app.cambio_calculo(uuid, date, numeric)',

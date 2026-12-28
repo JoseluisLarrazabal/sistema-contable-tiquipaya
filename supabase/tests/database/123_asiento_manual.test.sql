@@ -441,7 +441,7 @@ select is((select string_agg(concat_ws(':', x ->> 'codigo', x ->> 'reservada'), 
 select pg_temp.conb();
 select is((select string_agg(concat_ws(':', x ->> 'codigo', x ->> 'reservada'), ' ' order by x ->> 'codigo') from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x
            where x ->> 'codigo' in ('1110101', '1110104', '1110301', '1110501', '1130101')),
-  '1110101:caja 1110104:caja 1110301:caja 1110501:caja 1130101', 'sin configurar: caja, banco y tránsito salen marcados como caja');
+  '1110101:sin_alta 1110104:sin_alta 1110301:sin_alta 1110501:sin_alta 1130101', 'sin configurar: caja, banco y tránsito salen marcados como sin alta');
 select is(pg_temp.probar(pg_temp.d(jsonb_build_array(pg_temp.l(c, 1, null), pg_temp.l('2130201', null, 1)))),
   'ok', 'sin configurar: se registra en ' || c || ', como extraordinario')
 from unnest(array['1110301', '1110501']) c;

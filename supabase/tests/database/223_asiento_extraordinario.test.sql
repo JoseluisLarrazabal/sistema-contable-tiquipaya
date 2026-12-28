@@ -145,7 +145,7 @@ select matches(pg_temp.err($$select app.crear_asiento('2027-06-01', 'ajuste', 's
 -- ============================================================ lo que ofrece y cómo se marca
 select is((select string_agg(x ->> 'codigo' || '=' || coalesce(x ->> 'reservada', '-'), ' ' order by x ->> 'codigo')
            from jsonb_array_elements(public.asiento_manual_opciones() -> 'cuentas') x where x ->> 'codigo' in ('11', '14', '15', '17', '18', '22', '31')),
-  '11=caja 14=banco 15=deuda 17=inventario 18=caja 22=ahorro 31=-', 'ofrece todas y dice de qué grupo es cada reservada');
+  '11=caja 14=banco 15=deuda 17=inventario 18=sin_alta 22=ahorro 31=-', 'ofrece todas y dice de qué grupo es cada reservada');
 select ok((select bool_and((x ->> 'extraordinario')::boolean) from jsonb_array_elements(public.asientos_manuales('2027-06-01')) x), 'la lista los marca');
 select is(public.asiento_ficha((select id from am where k = 'caja')) ->> 'extraordinario', 'true', 'y la ficha');
 
@@ -185,8 +185,8 @@ select is(pg_temp.err($$select public.guardar_regla('AHORRO', 'entrada', null, '
   '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"22","importe":"total","persona":true}]')$$), 'ok', 'otra versión de la regla del ahorro se guarda');
 select is(pg_temp.err($$select public.guardar_caja('NUE', 'Caja nueva', 'ingresos', 'BOB', '18')$$), 'ok', 'sin dar de alta todavía');
 select is(pg_temp.reg('tarde', jsonb_build_array(pg_temp.l('18', 5, null), pg_temp.l('31', null, 5))), 'ok', 'ya dada de alta, un extraordinario');
-select matches(pg_temp.err($$select public.guardar_caja('NUE', 'Caja nueva', 'ingresos', 'BOB', '11')$$), 'la cuenta 11 ya tiene líneas',
-  'el extraordinario de su cuenta no la ata: lo que frena es la cuenta nueva, con operaciones');
+select matches(pg_temp.err($$select public.guardar_caja('NUE', 'Caja nueva', 'ingresos', 'BOB', '11')$$), 'la cuenta 18 de la caja ya tiene líneas',
+  'con un extraordinario dentro, la caja no cambia de cuenta');
 
 -- Dólares: el saldo sin deuda no frena el ajuste por tipo de cambio.
 select is(pg_temp.reg('usd', jsonb_build_array(pg_temp.l('16', 70, null, pg_temp.juan() || '{"importe_me":10,"tc":7}'), pg_temp.l('31', null, 70))), 'ok', 'deuda en dólares');
