@@ -11,7 +11,7 @@ import { rutaActiva, type ItemMenu } from "@/lib/menu";
 
 const ENFOCABLES = "a[href], button:not([disabled])";
 
-export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; nombre: string; rol: string; children: React.ReactNode }) {
+export function Armazon({ items, nombre, rol, registra, children }: { items: ItemMenu[]; nombre: string; rol: string; registra: boolean; children: React.ReactNode }) {
   const ruta = usePathname();
   const activa = rutaActiva(items, ruta);
   const [abierto, setAbierto] = useState(false);
@@ -51,7 +51,7 @@ export function Armazon({ items, nombre, rol, children }: { items: ItemMenu[]; n
           <Icono nombre="menu" />
         </button>
         <div className="brand"><Image className="brand-logo" src="/emblema-rueda.webp" alt="Emblema del sindicato" width={62} height={32} unoptimized loading="eager" /><span>SISTEMA CONTABLE SINDICATO MIXTO TIQUIPAYA</span></div>
-        <Barra pantalla={children} />
+        <Barra pantalla={children} registra={registra} alIr={() => setAbierto(false)} />
       </header>
       <div className={`scrim${abierto ? " open" : ""}`} onClick={() => { setAbierto(false); boton.current?.focus(); }} />
       <aside ref={lateral} id="lateral" className={`side${abierto ? " open" : ""}`}>

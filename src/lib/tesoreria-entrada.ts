@@ -123,7 +123,7 @@ export const FUENTES = { BCB: "Banco Central (BCB)", manual: "Otra fuente" } as 
 // Un decimal con punto o coma, hasta 6 decimales: 6,96 o 6.96. Sin separador de miles (la tasa nunca pasa de 1000).
 export function tasa(f: FormData, k: string): number {
   const t = s(f.get(k)).trim().replace(",", ".");
-  if (!/^\d{1,4}(\.\d{1,6})?$/.test(t) || Number(t) <= 0 || Number(t) > 1000) throw new Invalida("La tasa debe ser un número como 6,96, mayor que cero y hasta 6 decimales.", k);
+  if (!/^\d{1,4}(\.\d{1,6})?$/.test(t) || Number(t) <= 0 || Number(t) > 1000) throw new Invalida("La tasa debe ser un número como 11,68, mayor que cero y hasta 6 decimales.", k);
   return Number(t);
 }
 

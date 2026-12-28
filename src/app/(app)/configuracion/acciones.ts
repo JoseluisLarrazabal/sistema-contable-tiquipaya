@@ -1,5 +1,6 @@
 "use server";
 
+import { evidenciaAjena } from "@/lib/bcb";
 import { crearAccion } from "@/lib/accion";
 import { formatearFecha } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
@@ -97,8 +98,11 @@ export const guardarCuentaBancaria = accion(async (f, rpc) => {
 export const guardarTasa = accion(async (f, rpc) => {
   const dia = fecha(f, "fecha");
   if (!dia) throw new Invalida("Indica la fecha de la tasa.", "fecha");
+  const valor = tasa(f, "valor");
+  const evidencia = texto(f, "evidencia", "Evidencia", 500, true)!;
+  if (evidenciaAjena(evidencia, dia, valor)) throw new Invalida("La evidencia es de otra fecha o de otro valor: escribe de dónde sale esta tasa.", "evidencia");
   const r = (await rpc("guardar_tipo_cambio", {
-    p_fecha: dia, p_valor: tasa(f, "valor"), p_fuente: fuenteTasa(f, "fuente"), p_evidencia: texto(f, "evidencia", "Evidencia", 500, true), p_motivo: texto(f, "motivo", "Motivo", 300),
+    p_fecha: dia, p_valor: valor, p_fuente: fuenteTasa(f, "fuente"), p_evidencia: evidencia, p_motivo: texto(f, "motivo", "Motivo", 300),
     p_confirmar: f.get("confirmar") === "si",
   })) as { corregida: boolean; requiere_confirmar: boolean; valor: number; ultima?: { fecha: string; valor: number } };
   if (r.requiere_confirmar && r.ultima) {
