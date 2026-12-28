@@ -53,7 +53,7 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 
 **Movimientos de prueba.** Desde el 28-dic, todo cobro, deuda o asiento registrado en producción es de prueba hasta que el CTO avise (CTO, 28-dic). Antes de empezar de verdad hay que limpiarlos y volver la numeración a cero, con respaldo y su permiso. Los socios, los vehículos y la configuración se conservan.
 
-**Código (0) en la lista de socios (CTO, 28-dic; reemplaza a la regla del 26-dic).** Con un motivo al lado (deuda, plan de pagos, cambio de herramienta, servicio) el socio está activo y bloqueado: no compra hojas hasta que Contabilidad lo desbloquee, y se ve el motivo. Sin motivo, o si vendió, se retiró o dio de baja, está inactivo: se borra y no se carga. En la lista hay 273 filas con (0): 169 bloqueadas y 104 inactivas. El sistema no tenía estado «bloqueado». Si la placa ya es de otro socio, el bloqueado queda sin vehículo hasta que registre el suyo. Borrar lo ya cargado pide permiso aparte.
+**Código (0) en la lista de socios (CTO, 28-dic; reemplaza a la regla del 26-dic).** Con un motivo al lado (deuda, plan de pagos, cambio de herramienta, servicio) el socio está activo y bloqueado: no compra hojas hasta que Contabilidad lo desbloquee, y se ve el motivo. Sin motivo, o si vendió, se retiró o dio de baja, está inactivo: se borra y no se carga. En la lista hay 273 filas con (0): 169 bloqueadas y 104 inactivas. El sistema no tenía estado «bloqueado». Si la placa ya es de otro socio, el bloqueado queda sin vehículo hasta que registre el suyo. El bloqueado sigue acumulando sus semanas como deuda y puede pagar lo que debe (CTO, 28-dic: «de acuerdo», con la separación en 169 y 104). Borrar lo ya cargado pide permiso aparte, con la lista exacta.
 
 ## Trampas
 
