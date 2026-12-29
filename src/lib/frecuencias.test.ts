@@ -4,9 +4,9 @@ import { filtrarVehiculos, leerFiltro, porFiltro, textoDebe, textoPago, totales,
 
 const pago = { gestion: 2027, semanas: [1, 2, 3], cantidad: 3, anual: false, recibo: "FR 000001", fecha: "2027-01-04" };
 const filas: VehiculoFrecuencia[] = [
-  { vehiculo_id: "a", codigo: "DEMO-V9", modalidad: "radio_movil", movil: "S11", placa: "8801RDM", titular: "Pedro Limachi Gutiérrez", debe: [{ gestion: 2026, semana: 51 }, { gestion: 2027, semana: 5 }], pagadas: [pago] },
-  { vehiculo_id: "b", codigo: "R-12", modalidad: "volqueta", movil: null, placa: null, titular: "María Ñusta", debe: [{ gestion: 2027, semana: null }], pagadas: [] },
-  { vehiculo_id: "c", codigo: "C-1", modalidad: "camioneta", movil: null, placa: "1001AAA", titular: null, debe: [], pagadas: [{ ...pago, anual: true, semanas: null, cantidad: 1 }] },
+  { vehiculo_id: "a", codigo: "DEMO-V9", modalidad: "radio_movil", movil: "S11", placa: "8801RDM", titular: "Pedro Limachi Gutiérrez", debe: [{ gestion: 2026, semana: 51 }, { gestion: 2027, semana: 5 }], revisar: [], pagadas: [pago] },
+  { vehiculo_id: "b", codigo: "R-12", modalidad: "volqueta", movil: null, placa: null, titular: "María Ñusta", debe: [{ gestion: 2027, semana: null }], revisar: [], pagadas: [] },
+  { vehiculo_id: "c", codigo: "C-1", modalidad: "camioneta", movil: null, placa: "1001AAA", titular: null, debe: [], revisar: [], pagadas: [{ ...pago, anual: true, semanas: null, cantidad: 1 }] },
 ];
 
 test("busca por placa con o sin espacio, código, móvil y titular sin tildes", () => {
@@ -32,6 +32,9 @@ test("cuáles semanas, con el año de las que no son de la gestión en curso", (
   assert.equal(textoDebe([1, 2, 3, 5].map((semana) => ({ gestion: 2027, semana })), 2027), "1 a 3, 5");
   assert.equal(textoDebe(filas[0].debe, 2027), "51 de 2026 · 5");
   assert.equal(textoDebe(filas[1].debe, 2027), "Gestión 2027 (año)");
+  assert.equal(textoDebe(filas[0].debe, 2028, [{ gestion: 2027, estado: "revisar" }]), "51 de 2026 · 5 de 2027 · 2027 por revisar");
+  assert.equal(textoDebe([], 2028, [{ gestion: 2025, estado: "sin_datos" }]), "2025 sin datos");
+  assert.equal(porFiltro([{ ...filas[2], revisar: [{ gestion: 2027, estado: "revisar" }] }], "deben").length, 1);
   assert.equal(textoPago(pago, 2028), "1 a 3 de 2027");
   assert.equal(textoPago(filas[2].pagadas[0], 2027), "Gestión 2027 (año)");
   assert.equal(textoPago({ ...pago, semanas: null }, 2027), "3 semanas de 2027");

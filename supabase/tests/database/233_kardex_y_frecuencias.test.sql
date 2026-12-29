@@ -1,7 +1,7 @@
 -- Correcciones de la contadora, parte 5: la única condonación (semanas de hoja de ruta), el número de móvil «00»/S y las frecuencias
 -- que cada uno debe o pagó. Hoy, en la prueba: 10-jun-2027, semana 24 de la gestión 2027.
 begin;
-select plan(75);
+select plan(90);
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
@@ -233,6 +233,46 @@ select matches(pg_temp.err($$select public.frecuencias_reporte()$$), '^42501: ',
 select pg_temp.adm();
 select is((select string_agg(distinct x ->> 'movil', ',') from jsonb_array_elements(public.imprimir_recibos(array(select id from app.operacion where grupo_id = pg_temp.k(10)))) x), 'S11',
   'en el recibo impreso');
+
+-- ============================================================ cambio de modalidad: lo condonado no toca las frecuencias
+select pg_temp.veh('h', 'hoja_ruta', '1003AAA', 52, 52), pg_temp.veh('p', 'radio_movil', '2003RAD', 52, 52);
+select set_config('test.hoy', '2027-12-20', true); -- semana 52 de 2027
+select pg_temp.adm();
+select is(pg_temp.err(format('select public.cobrar_frecuencias(%L, %L, array(select pg_temp.lun(n) from generate_series(1, 50) n), 2500)', pg_temp.k(20), pg_temp.v('p'))),
+  'ok', 'p paga 50 semanas de 2027 como radiomóvil');
+select is(pg_temp.err(format('select public.cobrar_hojas(%L, %L, array(select pg_temp.lun(n) from generate_series(1, 47) n), null, 4230, 47)', pg_temp.k(21), pg_temp.v('h'))),
+  'ok', 'h compra 47 hojas de 2027');
+select set_config('test.hoy', '2028-01-10', true);
+update app.vehiculo set modalidad = 'hoja_ruta' where id = pg_temp.v('p');
+select pg_temp.con();
+select matches(pg_temp.cond('p', 51), '^P0001: de la gestión 2027 de este vehículo se pagaron frecuencias', 'de una gestión pagada como frecuencia no se condona');
+-- aunque la condonación ya estuviera escrita, no baja lo que falta de la frecuencia
+insert into app.hoja_condonada (org_id, vehiculo_id, gestion, semana, motivo) select pg_temp.org(), pg_temp.v('p'), 2027, n, 'de antes' from generate_series(51, 52) n;
+select is(pg_temp.falta('p', 2027), 'revisar 2', 'las dos frecuencias no se perdonan');
+update app.vehiculo set modalidad = 'radio_movil' where id = pg_temp.v('h');
+select is(pg_temp.falta('h', 2027), 'revisar 5', 'h como radiomóvil: la gestión queda por revisar');
+select is(pg_temp.rep('h') ->> 'revisar', '[{"estado": "revisar", "gestion": 2027}]', 'y el reporte de frecuencias lo dice');
+update app.vehiculo set modalidad = 'hoja_ruta' where id = pg_temp.v('h');
+select is(pg_temp.cond('h', 48), 'ok', 'de vuelta en hoja de ruta, se condona la que le faltaba');
+update app.vehiculo set modalidad = 'radio_movil' where id = pg_temp.v('h');
+select is(pg_temp.falta('h', 2027), 'al_dia 0', 'como radiomóvil, la condonada sigue contando para la gestión de hoja de ruta');
+select is(pg_temp.rep('h') ->> 'revisar', '[]', 'y ya no está por revisar');
+
+-- ============================================================ una gestión pasada completa no tiene nada que condonar
+select matches(pg_temp.cond('b', 10, true, 'x', 2026), '^P0001: a la gestión 2026 de este vehículo no le falta ninguna hoja', 'b pagó 2026');
+select matches(pg_temp.cond('a', 41, true, 'x', 2026), '^P0001: a la gestión 2026 de este vehículo no le falta', 'a ya la completó con la condonada');
+
+-- ============================================================ registrado tarde: después del sistema anterior no hay «sin datos»
+select pg_temp.adm();
+insert into ids select 'n', public.registrar_vehiculo('N', 'hoja_ruta', null, '1004AAA', pg_temp.v('socio'), date '2020-01-01');
+insert into ids select 'm', public.registrar_vehiculo('M', 'radio_movil', null, '2004RAD', pg_temp.v('socio'), date '2027-07-05');
+update app.vehiculo set created_at = '2028-01-05' where id in (pg_temp.v('n'), pg_temp.v('m'));
+select is(pg_temp.falta('n', 2026), 'sin_datos 0', 'hasta 2026 se cargan los datos');
+select is(pg_temp.falta('n', 2027), 'falta 52', 'desde 2027 cuenta como 0 compradas');
+select is((select min(semana) || ' ' || max(semana) from app.frecuencias_atrasadas(pg_temp.org(), pg_temp.v('m'), app.hoy(pg_temp.org())) where gestion = 2027),
+  '28 52', 'a una frecuencia no se le exigen semanas anteriores a su alta');
+select pg_temp.con();
+select is(pg_temp.cond('n', 5), 'ok', 'y en hoja de ruta se puede condonar');
 
 select * from finish();
 rollback;

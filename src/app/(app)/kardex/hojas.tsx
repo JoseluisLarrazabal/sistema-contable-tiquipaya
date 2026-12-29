@@ -4,10 +4,10 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { ESTADO_SEMANA, esMedio, estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, condonadas, conMovil, gruposCondonados, textoCondonacion, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type Semana, type SinRequisito } from "@/lib/kardex";
+import { ESTADO_SEMANA, esMedio, estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, condonadas, conMovil, gruposCondonados, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type Semana, type SinRequisito } from "@/lib/kardex";
 import { FormAccion } from "@/components/form-accion";
 import { anularEntrega, anularMarca, entregarCanaston, marcarCondonada, marcarPagado } from "./acciones";
-import { BotonDialogo, MarcarTodos } from "./canaston";
+import { BotonDialogo, GrupoSemana, MarcarTodos } from "./canaston";
 
 export type Cab = { org: string; usuario: string; emitido: string };
 
@@ -54,7 +54,7 @@ function Selector({ k, s }: { k: Kardex; s: Semana }) {
       <Texto id={`cnd-${s.semana}`} name="motivo" etiqueta="Motivo" requerido />
     </BotonDialogo>
   );
-  return <div className="kdx-selector rep-ui" role="group" aria-label={`Estado de la semana ${s.semana}`}>{esta ? <>{cambiar}{actual}</> : <>{actual}{cambiar}</>}</div>;
+  return <GrupoSemana estado={s.estado} etiqueta={`Estado de la semana ${s.semana}`}>{esta ? <>{cambiar}{actual}</> : <>{actual}{cambiar}</>}</GrupoSemana>;
 }
 
 // ---- KAR-01: un vehículo en una gestión
@@ -65,6 +65,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
   const u = unidadDe(k.cobra);
   const r = k.resumen;
   const perdonadas = gruposCondonados(k.semanas);
+  const anuladas = k.semanas.flatMap((s) => s.anuladas.map((x) => ({ semana: s.semana, x })));
   return (
     <article className="rep-hoja rep-v kdx-carta" role="region" tabIndex={0} aria-label={VISTAS.vehiculo.titulo}>
       <Cabecera c={c} titulo={`Kardex de ${que} · gestión ${k.gestion}`} lineas={[
@@ -91,9 +92,15 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
             </div>
           )}
           {perdonadas.length > 0 && (
-            <div className="kdx-niv">
+            <div className="kdx-niv kdx-cond">
               <p><b>Condonaciones</b> (no cuentan para el Canastón):</p>
-              {perdonadas.map((g) => <p key={g.semanas[0]}>{g.semanas.length === 1 ? "Semana" : "Semanas"} {rangos(g.semanas)} · {textoCondonacion(g)}</p>)}
+              {perdonadas.map((g) => <p key={g.motivo}>{g.semanas.length === 1 ? "Semana" : "Semanas"} {rangos(g.semanas)}: {g.motivo} ({g.quien})</p>)}
+            </div>
+          )}
+          {/* En papel las anuladas van en un párrafo, no en dos filas cada una: el kardex tiene que entrar en una hoja. */}
+          {anuladas.length > 0 && (
+            <div className="kdx-papel">
+              <p className="kdx-niv"><b>Anuladas</b> (no cuentan): {anuladas.map(({ semana, x }) => `${x.recibo} de la semana ${semana}. ${textoAnulacion(x)}`).join(" · ")}</p>
             </div>
           )}
         </>
@@ -130,8 +137,8 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
                 </tr>
                 {s.anuladas.map((x) => (
                   <Fragment key={`${x.fecha} ${x.recibo}`}>
-                    <tr className="void"><td /><td /><td>Anulada</td><Cobrado x={x} /></tr>
-                    <tr className="void"><td /><td colSpan={6}>{textoAnulacion(x)}</td></tr>
+                    <tr className="void kdx-anu"><td /><td /><td>Anulada</td><Cobrado x={x} /></tr>
+                    <tr className="void kdx-anu"><td /><td colSpan={6}>{textoAnulacion(x)}</td></tr>
                   </Fragment>
                 ))}
               </Fragment>

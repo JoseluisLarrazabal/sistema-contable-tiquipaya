@@ -151,18 +151,18 @@ export const condonadas = (n: number) => `${n} condonada${n === 1 ? "" : "s"}`;
 // El número de móvil va tras la placa: «4821 KTR · Móvil 7».
 export const conMovil = (placa: string, movil: string | null | undefined) => (movil ? `${placa} · Móvil ${movil}` : placa);
 
-// Las condonaciones de un kardex, juntas por motivo, quién y cuándo: el motivo entero sale una vez y no estira las 52 filas.
-export function gruposCondonados(semanas: Semana[]): (Condonacion & { semanas: number[] })[] {
-  const grupos = new Map<string, Condonacion & { semanas: number[] }>();
+// Las condonaciones de un kardex, juntas por motivo: el kardex con sus 52 semanas tiene que entrar en una hoja. «quien»: cuándo y quién.
+export function gruposCondonados(semanas: Semana[]): { motivo: string; semanas: number[]; quien: string }[] {
+  const grupos = new Map<string, { semanas: number[]; quien: Set<string> }>();
   for (const s of semanas) {
     const x = s.condonacion;
     if (!x) continue;
-    const clave = JSON.stringify([x.motivo, x.usuario, x.fecha]);
-    const g = grupos.get(clave) ?? { ...x, semanas: [] };
+    const g = grupos.get(x.motivo) ?? { semanas: [], quien: new Set<string>() };
     g.semanas.push(s.semana);
-    grupos.set(clave, g);
+    g.quien.add(`${formatearFecha(x.fecha)}${x.usuario ? ` por ${x.usuario}` : ""}`);
+    grupos.set(x.motivo, g);
   }
-  return [...grupos.values()];
+  return [...grupos].map(([motivo, g]) => ({ motivo, semanas: g.semanas, quien: [...g.quien].join(", ") }));
 }
 export const textoCondonacion = (x: Condonacion) => `${formatearFecha(x.fecha)}${x.usuario ? ` por ${x.usuario}` : ""}: ${x.motivo}`;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FormAccion } from "@/components/form-accion";
 import type { Estado } from "@/lib/accion";
 
@@ -23,6 +23,18 @@ export function BotonDialogo({ etiqueta, rotulo, clase = "btn", titulo, confirma
       </dialog>
     </>
   );
+}
+
+// «Sin pagar / Condonada»: al guardar, el botón pulsado desaparece y el foco se queda en el de la misma semana.
+export function GrupoSemana({ estado, etiqueta, children }: { estado: string; etiqueta: string; children: React.ReactNode }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const tocada = useRef(false);
+  useEffect(() => {
+    if (!tocada.current) return;
+    tocada.current = false;
+    caja.current?.querySelector("button")?.focus();
+  }, [estado]);
+  return <div ref={caja} className="kdx-selector rep-ui" role="group" aria-label={etiqueta} onClickCapture={() => { tocada.current = true; }}>{children}</div>;
 }
 
 export function MarcarTodos() {

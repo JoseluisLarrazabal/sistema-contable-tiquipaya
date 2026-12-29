@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias } from "@/lib/frecuencias";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
@@ -13,6 +13,13 @@ export function Lista({ d, filtro, c, puedeCobrar }: {
 }) {
   const [texto, setTexto] = useState("");
   const ir = useRouter();
+
+  // Con cacheComponents la página sigue montada al volver con «Atrás»: se relee cada vez que se vuelve a mostrar (un cobro cambia la lista).
+  const yaVista = useRef(false);
+  useEffect(() => {
+    if (yaVista.current) ir.refresh();
+    yaVista.current = true;
+  }, [ir]);
 
   // Toda la fila lleva a cobrar, salvo un clic que ya es de un enlace (lo navega él) o con modificador (nueva pestaña, selección): ahí no se hace nada más.
   function alClicFila(e: React.MouseEvent, href: string) {
@@ -69,7 +76,7 @@ export function Lista({ d, filtro, c, puedeCobrar }: {
                   <th scope="row" className="mono">{placa}{v.movil && <span className="kdx-linea">Móvil {v.movil}</span>}</th>
                   <td className="c-opc">{v.codigo}</td>
                   <td>{v.titular ?? "—"}</td>
-                  {ve.debe && <><td className="num">{v.debe.length || ""}</td><td>{textoDebe(v.debe, d.gestion)}</td></>}
+                  {ve.debe && <><td className="num">{v.debe.length || ""}</td><td>{textoDebe(v.debe, d.gestion, v.revisar)}</td></>}
                   {ve.pago && (
                     <td>{v.pagadas.map((p) => (
                       <span key={`${p.recibo}-${p.gestion}`} className="kdx-linea">

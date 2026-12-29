@@ -1210,6 +1210,10 @@ h3.arq-cap { padding-inline: 0; }
   .kdx-carta :is(.rep-org, .rep-periodo) { font-size: 8pt; margin: 0; }
   .kdx-carta :is(.kdx-resumen, .kdx-niv, caption) { font-size: 8pt; margin-bottom: 3pt; }
   .kdx-carta .kdx-niv { padding: 2pt 6pt; }
+  .kdx-carta .kdx-cond p { display: inline; }
+  .kdx-carta .kdx-cond p + p + p::before { content: " · "; }
+  .kdx-carta .kdx-anu { display: none; }
+  .kdx-carta div.kdx-papel { display: block; }
   .kdx-carta .rep-tbl { font-size: 7.5pt; margin-bottom: 3pt; }
   .kdx-carta .rep-tbl :is(th, td) { font-size: inherit; padding: 0.4pt 4pt; }
   .kdx-carta .kdx-usuario { max-width: 120pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

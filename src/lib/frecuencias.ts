@@ -2,8 +2,10 @@ import { rangos } from "./kardex.ts";
 
 // Lo que devuelve public.frecuencias_reporte. Semana nula en «debe»: la volqueta paga por año.
 export type Deuda = { gestion: number; semana: number | null };
+// Una gestión pasada sin cuenta de semanas: ni se listan ni está al día.
+export type Revision = { gestion: number; estado: "revisar" | "sin_datos" };
 export type Pago = { gestion: number; semanas: number[] | null; cantidad: number; anual: boolean; recibo: string; fecha: string };
-export type VehiculoFrecuencia = { vehiculo_id: string; codigo: string; modalidad: string; movil: string | null; placa: string | null; titular: string | null; debe: Deuda[]; pagadas: Pago[] };
+export type VehiculoFrecuencia = { vehiculo_id: string; codigo: string; modalidad: string; movil: string | null; placa: string | null; titular: string | null; debe: Deuda[]; revisar: Revision[]; pagadas: Pago[] };
 export type ReporteFrecuencias = { hoy: string; gestion: number; desde: string; hasta: string; vehiculos: VehiculoFrecuencia[] };
 
 export const FILTROS = {
@@ -23,17 +25,18 @@ export function filtrarVehiculos<T extends { placa: string | null; codigo: strin
 }
 
 export const porFiltro = (filas: VehiculoFrecuencia[], f: Filtro) =>
-  f === "deben" ? filas.filter((v) => v.debe.length) : f === "pagaron" ? filas.filter((v) => v.pagadas.length) : filas;
+  f === "deben" ? filas.filter((v) => v.debe.length || v.revisar.length) : f === "pagaron" ? filas.filter((v) => v.pagadas.length) : filas;
 
 const de = (gestion: number, actual: number) => (gestion === actual ? "" : ` de ${gestion}`);
 
 // «1 a 3, 5 · 40 de 2026»: cuáles semanas debe, con el año si no son de la gestión en curso.
-export function textoDebe(debe: Deuda[], actual: number): string {
-  const gestiones = [...new Set(debe.map((d) => d.gestion))];
-  return gestiones.map((g) => {
+export function textoDebe(debe: Deuda[], actual: number, revisar: Revision[] = []): string {
+  const partes: [number, string][] = [...new Set(debe.map((d) => d.gestion))].map((g) => {
     const semanas = debe.filter((d) => d.gestion === g).flatMap((d) => (d.semana === null ? [] : [d.semana]));
-    return semanas.length ? `${rangos(semanas)}${de(g, actual)}` : `Gestión ${g} (año)`;
-  }).join(" · ");
+    return [g, semanas.length ? `${rangos(semanas)}${de(g, actual)}` : `Gestión ${g} (año)`];
+  });
+  for (const r of revisar) partes.push([r.gestion, `${r.gestion} ${r.estado === "revisar" ? "por revisar" : "sin datos"}`]);
+  return partes.sort((a, b) => a[0] - b[0]).map((p) => p[1]).join(" · ");
 }
 
 // Lo que cubrió un recibo. Sin semanas anotadas (cobros por cantidad) solo se sabe cuántas.

@@ -62,7 +62,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const unidad = porHojas ? "hojas" : "semanas";
   const [previas, tope] = conPrevias ? await Promise.all([hojasPrevias(id), ultimaGestionPrevia()]) : [[], 0];
   const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
-  const gestionPrevia = pedida !== null && pedida >= 2000 && pedida <= tope ? pedida : undefined;
+  const gestionPrevia = pedida !== null && pedida >= 2000 && (tope === null || pedida <= tope) ? pedida : undefined;
   const placas = historia.filter((h) => h.tipo === "placa");
   const titulares = historia.filter((h) => h.tipo === "titular");
   const baja = v.baja_fecha !== null;
@@ -173,7 +173,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               {conPrevias && (
                 <>
                   <h2 className="sec" id="hojas-previas">{porHojas ? "Hojas" : "Semanas"} del sistema anterior</h2>
-                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. El sistema empezó de cero: las gestiones anteriores no se piden ni impiden {porHojas ? "vender" : "cobrar"}. Carga una solo si hay que cobrar lo que le falte, y antes de su primera compra de la gestión siguiente: mientras falte, no podrá comprarla.</>} Se carga hasta la gestión {tope}{porHojas && <>; desde la siguiente, una semana de hoja de ruta se condona en el <Link href={rutaVehiculo(v.id)}>kardex</Link></>}.</p>
+                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. El sistema empezó de cero: las gestiones anteriores no se piden ni impiden {porHojas ? "vender" : "cobrar"}. Carga una solo si hay que cobrar lo que le falte, y antes de su primera compra de la gestión siguiente: mientras falte, no podrá comprarla.</>}{tope !== null && <> Se carga hasta la gestión {tope}{porHojas && <>; desde la siguiente, una semana de hoja de ruta se condona en el <Link href={rutaVehiculo(v.id)}>kardex</Link></>}.</>}</p>
                   {previas.length > 0 && (
                     <div className="recent">
                       <table className="tbl">
@@ -184,7 +184,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                               <td className="num">{p.gestion}</td>
                               <td className="num">{p.exento ? "Exento" : p.hojas}</td>
                               <td className="cut" title={p.motivo ?? undefined}>{p.motivo ?? "—"}</td>
-                              <td>{p.gestion <= tope && <Link href={`?hojas=${p.gestion}`} aria-label={`Corregir la gestión ${p.gestion}`}>Corregir</Link>}</td>
+                              <td>{(tope === null || p.gestion <= tope) && <Link href={`?hojas=${p.gestion}`} aria-label={`Corregir la gestión ${p.gestion}`}>Corregir</Link>}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -195,7 +195,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                     <summary>{previas.some((p) => p.gestion === gestionPrevia) ? `Corregir las ${unidad} de ${gestionPrevia}` : `Cargar ${unidad} previas`}</summary>
                     <FormAccion key={gestionPrevia ?? "nueva"} accion={guardarHojasPrevias} boton="Guardar">
                       <input type="hidden" name="vehiculo" value={v.id} />
-                      <CamposHojasPrevias gestion={gestionPrevia} tope={tope} unidad={unidad} anual={anual} previa={previas.find((p) => p.gestion === gestionPrevia)} />
+                      <CamposHojasPrevias gestion={gestionPrevia} tope={tope ?? undefined} unidad={unidad} anual={anual} previa={previas.find((p) => p.gestion === gestionPrevia)} />
                     </FormAccion>
                   </details>
                 </>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, leerEntrada, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, fraseMinimos, rutaExcel, rutaKardex, type FilaCanaston, type Kardex } from "./kardex.ts";
+import { gruposCondonados, estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, leerEntrada, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, fraseMinimos, rutaExcel, rutaKardex, type FilaCanaston, type Kardex } from "./kardex.ts";
 
 const HOY = "2026-12-21";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -127,4 +127,12 @@ test("medio Canastón: lo dice el resultado, antes y después de entregar; la en
   const d = { minimo: 48, minimo_cero: 52, margen: 11, minimo_radio: 52, minimo_nuevo: 27 };
   assert.match(fraseMinimos(d), /le faltan 11 o menos para 52; si no, 52\. Si entró después del 1 de julio: 27, con medio Canastón\./);
   assert.doesNotMatch(fraseMinimos({ ...d, minimo_nuevo: null }), /julio/);
+});
+
+test("condonadas juntas por motivo, con quién y cuándo sin repetir", () => {
+  const s = (semana: number, motivo: string, fecha: string) => ({ semana, condonacion: { motivo, fecha, usuario: "con" } }) as never;
+  assert.deepEqual(gruposCondonados([s(5, "Paro", "2027-01-04"), s(6, "Taller", "2027-01-04"), s(7, "Paro", "2027-01-04"), s(9, "Paro", "2027-02-01")]), [
+    { motivo: "Paro", semanas: [5, 7, 9], quien: "04/01/2027 por con, 01/02/2027 por con" },
+    { motivo: "Taller", semanas: [6], quien: "04/01/2027 por con" },
+  ]);
 });

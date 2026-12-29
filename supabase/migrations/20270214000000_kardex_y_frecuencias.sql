@@ -137,6 +137,13 @@ begin
   if exists (select 1 from app.hoja_condonada c where c.org_id = v_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.semana = p_semana and c.anulado_at is null) then
     raise exception 'la semana % de % ya está condonada', p_semana, p_gestion using errcode = 'P0001';
   end if;
+  if app.otra_modalidad(v_org, p_vehiculo, p_gestion, 'hoja') then
+    raise exception 'de la gestión % de este vehículo se pagaron frecuencias: no se condona', p_gestion using errcode = 'P0001';
+  end if;
+  if p_gestion < app.gestion_en_curso(v_org, v_hoy)
+     and exists (select 1 from app.faltante_hojas_a(v_org, p_vehiculo, p_gestion) f where f.estado = 'al_dia') then
+    raise exception 'a la gestión % de este vehículo no le falta ninguna hoja: no hay nada que condonar', p_gestion using errcode = 'P0001';
+  end if;
   insert into app.hoja_condonada (org_id, vehiculo_id, gestion, semana, motivo) values (v_org, p_vehiculo, p_gestion, p_semana, v_motivo);
 end $$;
 revoke all on function public.condonar_hoja(uuid, integer, integer, boolean, text) from public, anon;
@@ -147,9 +154,31 @@ grant execute on function public.condonar_hoja(uuid, integer, integer, boolean, 
 select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)',
   'v_falta := greatest(0, v_minimo - v_base - v_hecho);',
   'v_falta := greatest(0, v_minimo - v_base - v_hecho - case when p_limite is null then app.hojas_condonadas(p_org, p_vehiculo, p_gestion) else 0 end);');
+-- Gestión pagada con otra modalidad: la condonación baja solo el mínimo de hoja de ruta, aunque hoy el vehículo cobre otra cosa; nunca
+-- el de las frecuencias.
 select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)',
-  'else 52 end) - v_sem - v_niv - 52 * v_anual) end',
-  'else 52 end) - v_sem - v_niv - 52 * v_anual - case when p_limite is null then app.hojas_condonadas(p_org, p_vehiculo, p_gestion) else 0 end) end');
+  'min(case f when ''hoja'' then v_hoja',
+  'min(case f when ''hoja'' then v_hoja - case when p_limite is null then (select count(*)::int from app.hoja_condonada c
+                                  where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.gestion = p_gestion and c.anulado_at is null
+                                    and not exists (select 1 from app.semana_pagada h where h.org_id = c.org_id and h.vehiculo_id = c.vehiculo_id
+                                                    and h.gestion = c.gestion and h.semana = c.semana)) else 0 end');
+
+-- Después de la última gestión del sistema anterior no hay datos que pedir: un vehículo registrado tarde cuenta como 0 compradas
+-- (lo que falta se debe y se cobra; en hoja de ruta, además, se puede condonar).
+select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)',
+  'return query select ''sin_datos'', 0, 0, 0, 0, false, 0, 0, null::text;
+        return;
+      end if;
+      return query select ''al_dia'', 0, 0, 0, 0, true, 0, 0, ''El vehículo se registró después de terminar la gestión''::text;
+      return;',
+  'if p_gestion <= app.ultima_gestion_previa() then
+          return query select ''sin_datos'', 0, 0, 0, 0, false, 0, 0, null::text;
+          return;
+        end if;
+      else
+        return query select ''al_dia'', 0, 0, 0, 0, true, 0, 0, ''El vehículo se registró después de terminar la gestión''::text;
+        return;
+      end if;');
 
 -- Quien vuelve no está obligado a pagar las condonadas.
 select pg_temp.parche('app.semanas_retorno(uuid,uuid,integer,date)',
@@ -310,6 +339,15 @@ begin
            coalesce(app.lunes_de(v_org, c.gestion, c.semana), app.inicio_gestion(v_org, c.gestion) + 363) as hasta
     from app.kardex_cobro c
     where c.org_id = v_org and c.anulada_por is null and c.tipo like 'frecuencia%'),
+  -- una gestión pasada por revisar (o sin datos) no tiene cuenta de semanas: se dice, para no dar por al día a quien no lo está
+  rev as (
+    select v.id as vehiculo_id, h.gestion, h.estado, app.inicio_gestion(v_org, h.gestion) as desde
+    from veh v cross join lateral app.hojas_debidas(v_org, v.id, app.gestion_en_curso(v_org, v_hoy)) h
+    where v.activo and h.estado in ('revisar', 'sin_datos')),
+  rev_en as (select * from rev r where r.desde <= v_hasta and (p_desde is null or r.desde + 363 >= p_desde)),
+  revisiones as (
+    select r.vehiculo_id, jsonb_agg(jsonb_build_object('gestion', r.gestion, 'estado', r.estado) order by r.gestion) as revisar
+    from rev_en r group by r.vehiculo_id),
   debe_en as (select * from debe d where d.desde <= v_hasta and (p_desde is null or d.hasta >= p_desde)),
   pago_en as (select * from pago p where p.desde <= v_hasta and (p_desde is null or p.hasta >= p_desde)),
   recibos as (
@@ -326,14 +364,15 @@ begin
   select jsonb_build_object(
            'hoy', v_hoy, 'gestion', app.gestion_en_curso(v_org, v_hoy), 'hasta', v_hasta,
            'desde', coalesce(p_desde, least((select min(desde) from debe_en), (select min(desde) from pago_en),
-                                            app.inicio_gestion(v_org, app.gestion_en_curso(v_org, v_hoy)), v_hasta)),
+                                            (select min(desde) from rev_en), app.inicio_gestion(v_org, app.gestion_en_curso(v_org, v_hoy)), v_hasta)),
            'vehiculos', coalesce((select jsonb_agg(jsonb_build_object('vehiculo_id', v.id, 'codigo', v.codigo, 'modalidad', v.modalidad, 'movil', v.nro_movil,
-                                    'placa', d.placa, 'titular', d.titular, 'debe', coalesce(a.debe, '[]'::jsonb), 'pagadas', coalesce(r.pagadas, '[]'::jsonb))
+                                    'placa', d.placa, 'titular', d.titular, 'debe', coalesce(a.debe, '[]'::jsonb), 'revisar', coalesce(x.revisar, '[]'::jsonb), 'pagadas', coalesce(r.pagadas, '[]'::jsonb))
                                     order by d.placa, v.codigo)
                                   from veh v
                                   cross join lateral app.vehiculo_datos(v_org, v.id) d
                                   left join deudas a on a.vehiculo_id = v.id
                                   left join recibos r on r.vehiculo_id = v.id
+                                  left join revisiones x on x.vehiculo_id = v.id
                                   where v.activo or r.vehiculo_id is not null), '[]'::jsonb))
     into v_res;
   return v_res;
