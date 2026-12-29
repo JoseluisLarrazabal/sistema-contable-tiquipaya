@@ -12,15 +12,15 @@
 | Parte | Puntos | Qué | Migración | Estado |
 |---|---|---|---|---|
 | 1. Cargador de socios | 7 | Camionetas mal leídas, filas dudosas y números de móvil | — | Aplicado en producción el 28-dic: 67 vehículos nuevos, 67 de baja, 19 a camioneta. Quedan 38 filas dudosas |
-| 2. Cuentas | 0, 1, 4 | Sin condonación, 100 cuotas, cambio a mano, alta de deudas por pagar | `20270211000000`; sigue `20270211500000` | En producción (#180, 28-dic). En curso: rendir solo fondos y anticipos, y encender las cuentas apagadas |
+| 2. Cuentas | 0, 1, 4 | Sin condonación, 100 cuotas, cambio a mano, alta de deudas por pagar | `20270211000000`; sigue `20270211500000` | En producción (#180, 28-dic; #182, 29-dic: solo se rinden fondos y anticipos, y las 83 cuentas apagadas están encendidas) |
 | 3. Hojas y frecuencias | 13, 16, 20 | Tres cuentas de ingreso, sin cuenta por cobrar | `20270212000000` | En curso |
 | 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270213000000` | Después de la 3 |
 | 5. Kardex y frecuencias | 0, 6, 8, 9, 11, 19, 20 | Condonar una semana, una hoja, filtro y móvil | `20270214000000` | Después de la 4 |
 | 6. Pendientes de 2026 | — | Cargar quién debe qué semanas de hojas y frecuencias | `20270216000000` | En espera: el CTO pasa las listas; no frena nada (28-dic) |
 | 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | Hecho en `feat/ahorro-con-la-hoja`, sin publicar |
-| 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | En producción (#179, 28-dic). Las 80 cuentas apagadas se encienden con `20270211500000` |
-| 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | por definir | Después de la 2; falta el formato |
-| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | `20270211700000`, `20270217100000` | Cajas, Banco y el día del sindicato en producción (#183). CxC y CxP hecho en `feat/ahorro-con-la-hoja`. Falta Frecuencias pendientes |
+| 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | En producción (#179, 28-dic). Las cuentas apagadas se encendieron con #182 |
+| 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | — | PR #185. El formato definitivo de la boleta lo pasa el CTO |
+| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | `20270211700000`, `20270217100000` | Cajas, Banco y Resumen en producción (#183, 29-dic). CxC y CxP hecho en `feat/ahorro-con-la-hoja`. Faltan Frecuencias pendientes (parte 5) |
 | 11. Socios bloqueados | — | Los (0) con motivo quedan activos y bloqueados; los demás se borran | `20270218000000` | Después de la 3 |
 
 El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en Configuración, Cajas.
@@ -28,6 +28,8 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 ## Decisiones
 
 **Cuentas.** Se quita «Condonar» en por cobrar y por pagar, en la pantalla y en la base; rendir un fondo sigue. El tope sube a 100 cuotas. En una deuda en dólares la contadora escribe el tipo de cambio y **toda la deuda se lleva a ese cambio**: nace, se paga y se cierra con él, sin diferencia de cambio y fuera del ajuste al cierre. Al pagar, el cambio viene escrito y se puede modificar; si cambia, la diferencia va a resultado. Poder modificarlo es lo que pidió la contadora en el punto 1 («un campo a llenar, de amortizaciones de deuda»); se acepta de la mitad al doble de la tasa de la deuda. Las deudas por pagar ya se podían registrar en «Nueva deuda», pero solo si el tercero existía como persona, y no hay ninguno: se agregan los botones «Nueva por cobrar» y «Nueva por pagar» y el alta del tercero en la misma pantalla.
+
+**Límites conocidos de «se rinde» (#182).** Queda fijo desde el primer movimiento de la cuenta, y una cuenta creada desde Plan de cuentas con uso «por cobrar» nace sin rendirse. Una cuenta que ya tiene asientos manuales no se puede marcar como cuenta de deudas. En una instalación nueva, las cuentas inactivas del CSV modelo siguen apagadas. El sistema de práctica hay que reiniciarlo para que tome la migración.
 
 **Tipo de cambio.** En Configuración desaparece el formulario; queda el historial. Los asientos usan la tasa del BCB y, si un día no se puede leer, la última registrada.
 

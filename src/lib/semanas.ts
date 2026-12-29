@@ -20,6 +20,14 @@ function enOrden(antes: Set<string>, n: Set<string>, semanas: Semana[], limite: 
       for (const x of semanas) if (x.lunes > s.lunes && (!s.optativa || x.optativa)) n.delete(x.lunes);
     }
   }
+  // La base acepta solo la gestión en curso, o las pasadas completas con ella: si quedan mezcladas a medias, manda lo último que se marcó
+  // (una en curso completa las pasadas; una pasada, o quitar una, saca las de la gestión en curso).
+  const pasadas = semanas.filter((x) => x.optativa && seleccionable(x, true, limite));
+  const enCurso = semanas.filter((x) => !x.optativa && n.has(x.lunes));
+  if (enCurso.length && pasadas.some((x) => n.has(x.lunes)) && !pasadas.every((x) => n.has(x.lunes))) {
+    const completar = enCurso.some((x) => !antes.has(x.lunes)) || semanas.some((x) => x.exigida && seleccionable(x, true, limite));
+    for (const x of completar ? pasadas : enCurso) if (completar) n.add(x.lunes); else n.delete(x.lunes);
+  }
   return n;
 }
 
@@ -82,8 +90,9 @@ const mesDe = (s: Semana) => (s.lunes < `${s.gestion}-01` ? `${s.gestion}-01` : 
 
 // La camioneta paga por mes: las semanas que devuelve el servidor, juntas por mes (mesDe). El precio sigue
 // siendo por semana y los límites son los de siempre: libres son las sin pagar que hoy se pueden cobrar, las que marca la casilla del mes.
+// pasada: el mes es de una gestión anterior (el servidor solo da lo que se debe de ella).
 // total: las semanas que tiene el mes; semanas: las que dio el servidor (en el último mes pueden ser menos: solo da hasta fines del siguiente).
-export type Mes = { clave: string; nombre: string; total: number; semanas: number; pagadas: number; libres: Semana[] };
+export type Mes = { clave: string; nombre: string; total: number; semanas: number; pagadas: number; libres: Semana[]; pasada: boolean };
 
 const DIA = 86_400_000;
 function semanasDelMesEnGestion(s: Semana): number {
@@ -93,10 +102,11 @@ function semanasDelMesEnGestion(s: Semana): number {
 }
 export function porMeses(semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Mes[] {
   const meses: Mes[] = [];
+  const enCurso = semanas.find((s) => s.actual)?.gestion ?? gestionBase(semanas);
   for (const s of semanas) {
     const clave = mesDe(s);
     let m = meses.find((x) => x.clave === clave);
-    if (!m) meses.push((m = { clave, nombre: new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clave}-01`)), total: semanasDelMesEnGestion(s), semanas: 0, pagadas: 0, libres: [] }));
+    if (!m) meses.push((m = { clave, nombre: new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clave}-01`)), total: semanasDelMesEnGestion(s), semanas: 0, pagadas: 0, libres: [], pasada: s.gestion < enCurso }));
     m.semanas++;
     if (estaPagada(s)) m.pagadas++;
     else if (seleccionable(s, puedeCobrar, limite)) m.libres.push(s);
