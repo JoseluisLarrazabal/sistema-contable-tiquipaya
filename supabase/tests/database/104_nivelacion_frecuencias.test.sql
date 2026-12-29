@@ -2,6 +2,8 @@
 -- Calendario por defecto: la gestión 2026 va del 29-dic-2025 al 27-dic-2026; la 2027 empieza el lunes 28-dic-2026.
 begin;
 select plan(231);
+-- Estas pruebas arman semanas ya cumplidas con la carga del sistema anterior en gestiones 2027+: aquí se abre su tope (233 lo prueba).
+create or replace function app.ultima_gestion_previa() returns integer language sql immutable set search_path = '' as $$ select 2200 $$;
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$ ;
 select set_config('test.hoy', '2026-12-28', true);

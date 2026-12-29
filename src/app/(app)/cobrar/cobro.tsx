@@ -585,15 +585,15 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     const marcada = marcadas.has(c.lunes);
                     const fija = marcada && !!c.exigida;
                     const bloqueada = !pagada && limite !== null && c.gestion > limite;
-                    const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", c.debe && "debe", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
+                    const clases = ["wk", pagada ? "paid" : c.condonada ? "cond" : "pend", marcada && "sel", c.actual && "cur", c.debe && "debe", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
                     const antes = celdas[i - 1] as Semana | undefined;
                     return (
                       <Fragment key={c.lunes}>
                       {conPasadas && antes?.gestion !== c.gestion && <p className="wk-anio">{c.precio !== undefined ? `Atrasadas de ${c.gestion}` : `Gestión ${c.gestion}`}</p>}
                       <button type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
                         aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
-                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.debe ? ", atrasada" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
-                        title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
+                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.debe ? ", atrasada" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${c.condonada ? ", condonada" : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
+                        title={pagada ? `Pagada: ${c.recibo}` : c.condonada ? "Condonada: no se cobra" : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
                         {pagada && <Icono nombre="check" />}{c.semana}
                       </button>
                       </Fragment>
@@ -604,6 +604,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                   <span><i className="l-paid" />Pagada</span><span><i />Pendiente</span><span><i className="l-sel" />Se cobra ahora</span>
                   <span><i className="l-cur" />Semana actual</span>
                   {fijas.length > 0 && <span><i className="l-fija" />Obligatoria</span>}
+                  {semanas.some((s) => s.condonada) && <span><i className="l-cond" />Condonada</span>}
                   {semanas.some((s) => s.adelantada) && <span><i className="l-adel" />Por adelantado</span>}
                   {semanas.some((s) => s.debe) && <span><i className="l-debe" />Semana atrasada</span>}
                   <span className="hint">Flechas para moverse, <kbd>Espacio</kbd> marca, <kbd>P</kbd> marca las pendientes</span>
