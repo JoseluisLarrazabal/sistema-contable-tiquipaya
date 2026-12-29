@@ -156,7 +156,7 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
                 poner({ persona: x.persona_id, vehiculo: elegida.vehiculo });
               }}
               alEditar={() => { envio.recordar(null); setPersona(null); poner({ persona: "", vehiculo: "" }); }} />
-            <p className="hint" role="status">{persona ? `${persona.nombre} · Cód. ${persona.codigo}.` : "Elige a la persona de la lista."}{" "}
+            <p className="hint" role="status">{persona ? `${persona.nombre} · Cód. ${persona.codigo}.` : invalido("persona") ? "" : "Elige a la persona de la lista."}{" "}
               {!persona && tipo !== "pagar" && <>¿No está? <Link href="/socios/persona/nueva" className="enlace">Regístrala primero</Link>.</>}</p>
             {!persona && tipo === "pagar" && <button type="button" className="btn btn-otro" aria-haspopup="dialog" onClick={() => setTercero(true)}>Registrar un tercero nuevo</button>}
             {(persona?.vehiculo || f.vehiculo) && (
