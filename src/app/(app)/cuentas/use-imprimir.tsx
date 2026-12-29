@@ -8,7 +8,7 @@ import type { ReciboImpreso } from "@/lib/impresion";
 import { imprimirComo } from "@/lib/imprimir";
 import { imprimirRecibos } from "../cobrar/acciones";
 
-// Igual que /ahorros e /ingresos: la impresión se registra en el servidor antes de abrir el diálogo. `hoja` va en la pantalla.
+// Igual que /ingresos: la impresión se registra en el servidor antes de abrir el diálogo. `hoja` va en la pantalla.
 export function useImprimir() {
   const [recibos, setRecibos] = useState<ReciboImpreso[] | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);

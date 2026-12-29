@@ -1,6 +1,7 @@
 "use server";
 
 import { crearCliente } from "@/lib/supabase/server";
+import { obtenerContexto } from "@/lib/sesion";
 import { esSesion } from "@/lib/envio-servidor";
 import { UUID } from "@/lib/socios-entrada";
 
@@ -24,3 +25,16 @@ export async function consultarAhorro(clave: string): Promise<RespuestaConsulta>
 // Lo ahorrado por el socio, por moneda (nunca sumadas), y sus movimientos.
 export type Ahorrado = { moneda: "BOB" | "USD"; saldo: number | string }[];
 export type Movimiento = { operacion_id: string; fecha: string; serie: string; numero: number; moneda: "BOB" | "USD"; importe: number | string; anulado: boolean; fuera_plazo: string | null };
+
+// Qué rol puede leerlo lo decide la base.
+export async function ahorroDeSocio(persona: string): Promise<{ ok: true; ahorrado: Ahorrado; movimientos: Movimiento[] } | { ok: false }> {
+  const ctx = await obtenerContexto();
+  if (ctx.tipo !== "ok" || !UUID.test(persona)) return { ok: false };
+  const supabase = await crearCliente();
+  const [saldo, movimientos] = await Promise.all([
+    supabase.rpc("ahorro_de_persona", { p_persona: persona }),
+    supabase.rpc("ahorro_movimientos", { p_persona: persona }),
+  ]);
+  if (saldo.error || movimientos.error) return { ok: false };
+  return { ok: true, ahorrado: saldo.data as Ahorrado, movimientos: movimientos.data as Movimiento[] };
+}

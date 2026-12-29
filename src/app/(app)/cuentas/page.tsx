@@ -45,6 +45,8 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
   const filtrando = !!q.persona || !!q.estado || !!q.cuenta || !!q.hasta;
   const cuentas = (marcadas.data ?? []) as { cuenta_codigo: string; nombre: string }[];
   const registra = ctx.rol === "CON";
+  // El papel de una persona se le entrega: sin lo anulado, como su Excel, salvo que se pida ver las anuladas.
+  const papel = q.persona && q.estado !== "anulada" ? filas.filter((f) => f.estado !== "anulada") : filas;
   const nombrePersona = (persona?.data as { nombre: string } | null)?.nombre ?? "no encontrada";
   // El encabezado del papel: el periodo y los demás filtros, para que la hoja se entienda sola.
   const detalle = [textoPeriodo(q), `saldos al ${formatearFecha(hoy)}`, q.persona && nombrePersona, q.cuenta && (cuentas.find((c) => c.cuenta_codigo === q.cuenta)?.nombre ?? q.cuenta), q.estado && `estado: ${ESTADOS[q.estado as keyof typeof ESTADOS]}`].filter(Boolean).join(" · ");
@@ -55,7 +57,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         <h1 id="cta-t" className="h1-soc">CxC y CxP</h1>
         <span className="frm-pie">
           {filas.some((f) => !q.persona || f.estado !== "anulada") && <a className="btn" href={rutaCuentas(q).replace("/cuentas", "/cuentas/excel")}>{q.persona ? "Estado de cuenta en Excel" : "Descargar en Excel"}</a>}
-          {filas.length > 0 && <BotonImprimir />}
+          {papel.length > 0 && <BotonImprimir />}
           {registra && (Object.keys(TIPOS) as Tipo[]).map((t) => (
             <Link key={t} href={`/cuentas/nueva?tipo=${t}`} className={t === q.tipo ? "btn btn-primary" : "btn"}>Nueva {TIPOS[t].titulo.toLowerCase()}</Link>
           ))}
@@ -154,12 +156,12 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         </div>
       )}
 
-      {filas.length > 0 && (
+      {papel.length > 0 && (
         <HojaImpresa org={ctx.orgNombre} titulo={`Cuentas ${TIPOS[q.tipo].titulo.toLowerCase()}`} detalle={detalle} usuario={ctx.nombre}>
           <table className="rep-tbl">
             <thead><tr><th scope="col">Código</th><th scope="col">Fecha</th><th scope="col">Persona</th><th scope="col">Descripción</th><th scope="col">Vence</th><th scope="col">Estado</th><th scope="col" className="num">Importe</th><th scope="col" className="num">Saldo</th></tr></thead>
             <tbody>
-              {filas.map((f) => (
+              {papel.map((f) => (
                 <tr key={f.id} className={f.estado === "anulada" ? "void" : undefined}>
                   <td className="mono">{f.codigo}</td>
                   <td className="mono">{formatearFecha(f.fecha)}</td>
