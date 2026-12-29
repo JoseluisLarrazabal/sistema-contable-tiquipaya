@@ -17,10 +17,14 @@ export function mensajeDeError(e: { code?: string | null; message?: string }): {
 const delMes = (m: string) => m.replace(/(periodo de la fecha )(\d{4}-\d{2}-\d{2}) está (en_revision|cerrado)/,
   (_, antes, fecha, estado) => `${antes}${formatearFecha(fecha)} está ${estado === "cerrado" ? "cerrado" : "en revisión"}`);
 
+// La base nombra por dentro los usos de un concepto («(uso «hoja»)»): en pantalla se quita o se dice en palabras.
+export const sinInternos = (t: string) => t.replace(/ \(uso «\w+»\)/g, "")
+  .replace("con uso «deuda_entrada» o «deuda_salida»", "con el uso «Deudas: dinero que entra» o «Deudas: dinero que sale»");
+
 // Las reglas de la base salen en minúscula, sin punto, con fechas AAAA-MM-DD e importes «Bs 35.00»: se les da forma solo aquí.
 // Quien compare el texto después (traducir() y los regex de las acciones) recibe ya esta forma.
 function presentar(m: string) {
-  const t = m.trim()
+  const t = sinInternos(m.trim())
     .replace(/(?<![\w-])(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\w-])/g, "$3/$2/$1") // ni códigos ni placas
     .replace(/\b(Bs|USD) (-?\d+)[.,](\d{1,2})(?![.,]?\d)/g, (_, mon, ent, dec) => `${mon} ${formatearMonto(aCentavos(Number(`${ent}.${dec}`)))}`); // lo ya formateado no se toca
   return t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?…:][»")]?$/.test(t) ? "" : ".");

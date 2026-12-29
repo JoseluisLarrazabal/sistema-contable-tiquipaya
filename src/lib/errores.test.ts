@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MENSAJE_GENERICO, mensajeDeError } from "./errores.ts";
+import { MENSAJE_GENERICO, mensajeDeError, sinInternos } from "./errores.ts";
 
 test("reglas de negocio: el mensaje de la BD tal cual", () => {
   assert.deepEqual(mensajeDeError({ code: "P0001", message: "La placa ya existe." }), { mensaje: "La placa ya existe.", esperado: true });
@@ -35,4 +35,10 @@ test("las reglas de la base salen con mayúscula, punto, fecha e importe legible
   assert.equal(m("El socio tiene Bs 1.234,50 (asiento AJ-2026-000001)."), "El socio tiene Bs 1.234,50 (asiento AJ-2026-000001).");
   assert.equal(m("AUX solo cobra Bs 15.00."), "AUX solo cobra Bs 15,00.");
   assert.equal(m("¿Ya está anulado?"), "¿Ya está anulado?");
+});
+
+test("los nombres internos de los usos no se muestran", () => {
+  assert.equal(sinInternos("Concepto de la hoja de ruta (uso «hoja»)"), "Concepto de la hoja de ruta");
+  assert.equal(mensajeDeError({ code: "P0001", message: "Falta configurar el concepto de ahorro (uso «ahorro»)." }).mensaje, "Falta configurar el concepto de ahorro.");
+  assert.doesNotMatch(sinInternos("Aviso: falta un concepto activo con uso «deuda_entrada» o «deuda_salida»."), /_/);
 });
