@@ -14,6 +14,7 @@ export type Fila = {
   placa_historica: boolean | null;
   coincidencia: string;
   nro_movil?: string | null;
+  bloqueado?: boolean;
 };
 
 // Con menos de 3 letras solo se busca un número: el de móvil puede ser de una o dos cifras.

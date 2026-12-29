@@ -8,7 +8,8 @@ import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { afiliar, darBajaAfiliacion } from "../../acciones";
 import { Fecha, Motivo, SelectLinea } from "../../campos";
-import { fichaPersona, idValido } from "../../datos";
+import { bloqueos, fichaPersona, idValido } from "../../datos";
+import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
 import { FormPersona } from "../formulario";
@@ -38,17 +39,27 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual(id);
+  // La etiqueta y el aviso salen por lo que hoy la alcanza: su bloqueo sin vehículo y los de sus vehículos actuales (no los de uno que ya no es suyo).
+  const propios = await bloqueos({ p_persona: id });
+  const deSusVehiculos = await Promise.all(vehiculos.map(async (v) => ({ v, filas: (await bloqueos({ p_vehiculo: v.id })).filter((b) => !b.levantado_el) })));
+  const vigentes = [...new Map([...propios.filter((b) => !b.levantado_el && !b.vehiculo_id), ...deSusVehiculos.flatMap((x) => x.filas)].map((b) => [b.id, b])).values()];
+  const bloqueado = [...new Map([...propios, ...vigentes].map((b) => [b.id, b])).values()];
+  const cuales = vehiculos.length > 1
+    ? deSusVehiculos.filter((x) => x.filas.length).map((x) => (x.v.placa_actual ? formatearPlaca(x.v.placa_actual) : "sin placa")).join(", ") : "";
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
       <header className="soc-head">
         <h1 id="titulo">{p.nombre}</h1>
         <span className={`etq${p.es_socio ? " etq-ok" : ""}`}>{p.es_socio ? "Socio" : "No es socio"}</span>
+        {vigentes.length > 0 && <span className="etq etq-falta">Bloqueado{cuales && `: ${cuales}`}</span>}
       </header>
       <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.direccion ? ` · ${p.direccion}` : ""}{p.fecha_nacimiento ? ` · Nació el ${formatearFecha(p.fecha_nacimiento)}` : ""}{p.tipo_ingreso ? ` · Ingreso: ${p.tipo_ingreso}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
 
       <AvisoPagina />
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
+
+      <AvisoBloqueo filas={vigentes} vehiculos={cuales} />
 
       <div className="soc-cols">
         <div className="soc-col">
@@ -71,6 +82,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
             <span key={`${x.id}-${x.hasta}`}>{i > 0 && ", "}<Link href={`/socios/vehiculo/${x.id}`} className="num">{x.placa ? formatearPlaca(x.placa) : "Sin placa"}</Link> (hasta el {formatearFecha(x.hasta)})</span>
           ))}.</p>}
           {!mira && <p><Link href={`/socios/vehiculo/nuevo?titular=${p.id}`} className="btn">Registrar vehículo a su nombre</Link></p>}
+
+          <Bloqueos filas={bloqueado} puede={rol === "CON"} persona={p.id} vehiculos={vehiculos.map((v) => ({ id: v.id, placa: v.placa_actual }))} />
 
           <h2 className="sec">Ahorro</h2>
           <p className="hint">{ahorrado.length === 0 ? "Sin ahorro registrado." : <>Saldo: {ahorrado.map((a, i) => <span key={a.moneda}>{i > 0 && " · "}<b className="num">{monto(a.saldo, a.moneda)}</b></span>)}</>}</p>

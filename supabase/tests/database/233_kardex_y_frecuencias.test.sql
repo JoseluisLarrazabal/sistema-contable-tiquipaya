@@ -253,7 +253,7 @@ select is(pg_temp.err(format('select public.cobrar_hojas(%L, %L, array(select pg
 select set_config('test.hoy', '2028-01-10', true);
 update app.vehiculo set modalidad = 'hoja_ruta' where id = pg_temp.v('p');
 select pg_temp.con();
-select matches(pg_temp.cond('p', 51), '^P0001: de la gestión 2027 de este vehículo se pagaron frecuencias', 'de una gestión pagada como frecuencia no se condona');
+select matches(pg_temp.cond('p', 51), '^P0001: a este vehículo se le cambió la modalidad desde que empezó la gestión 2027', 'tras pagar frecuencias y volver a hoja no se condona');
 -- aunque la condonación ya estuviera escrita, no baja lo que falta de la frecuencia
 insert into app.hoja_condonada (org_id, vehiculo_id, gestion, semana, motivo) select pg_temp.org(), pg_temp.v('p'), 2027, n, 'de antes' from generate_series(51, 52) n;
 select is(pg_temp.falta('p', 2027), 'revisar 2', 'las dos frecuencias no se perdonan');
@@ -261,13 +261,14 @@ update app.vehiculo set modalidad = 'radio_movil' where id = pg_temp.v('h');
 select is(pg_temp.falta('h', 2027), 'revisar 5', 'h como radiomóvil: la gestión queda por revisar');
 select is(pg_temp.rep('h') ->> 'revisar', '[{"estado": "revisar", "gestion": 2027}]', 'y el reporte de frecuencias lo dice');
 update app.vehiculo set modalidad = 'hoja_ruta' where id = pg_temp.v('h');
-select is(pg_temp.cond('h', 48), 'ok', 'de vuelta en hoja de ruta, se condona la que le faltaba');
+select matches(pg_temp.cond('h', 48), '^P0001: a este vehículo se le cambió la modalidad desde que empezó la gestión 2027', 'ida y vuelta de modalidad: ya no se condona (236)');
+insert into app.hoja_condonada (org_id, vehiculo_id, gestion, semana, motivo) values (pg_temp.org(), pg_temp.v('h'), 2027, 48, 'de antes');
 update app.vehiculo set modalidad = 'radio_movil' where id = pg_temp.v('h');
 select is(pg_temp.falta('h', 2027), 'al_dia 0', 'como radiomóvil, la condonada sigue contando para la gestión de hoja de ruta');
 select is(pg_temp.rep('h') ->> 'revisar', '[]', 'y ya no está por revisar');
 
 -- ============================================================ una gestión pasada completa no tiene nada que condonar
-select matches(pg_temp.cond('b', 10, true, 'x', 2026), '^P0001: a la gestión 2026 de este vehículo no le falta ninguna hoja', 'b pagó 2026');
+select matches(pg_temp.cond('b', 10, true, 'x', 2026), '^P0001: a este vehículo se le cambió la modalidad desde que empezó la gestión 2026', 'b cambió de modalidad y volvió');
 select matches(pg_temp.cond('a', 41, true, 'x', 2026), '^P0001: a la gestión 2026 de este vehículo no le falta', 'a ya la completó con la condonada');
 
 -- ============================================================ registrado tarde: después del sistema anterior no hay «sin datos»

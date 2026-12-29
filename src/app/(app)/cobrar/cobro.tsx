@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
@@ -550,6 +551,13 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
             <span>Pagó {datos.canaston.pagadas} de {datos.canaston.minimo}. El plazo termina el {formatearFecha(datos.canaston.limite)}: {faltanDias(datos.canaston.dias)}.</span>
           </div></div>
         )}
+        {fase === "edicion" && carga === "ok" && !motivoNo && datos?.bloqueo && (
+          <div className="niv" role="alert">
+            <Icono nombre="circle-alert" />
+            <div><b>Bloqueado: {datos.bloqueo}</b><span>{anual ? "No se le cobra la gestión en curso; las anteriores" : `No se le ${datos.cobra === "hoja" ? "venden hojas" : "cobran semanas"} desde la semana actual; lo atrasado`} y sus deudas sí. Contabilidad lo desbloquea en Socios.</span></div>
+            {rol === "CON" && <Link className="btn" href={`/socios/vehiculo/${vehiculo}#bloqueo`}>Ver el bloqueo</Link>}
+          </div>
+        )}
         {fase === "edicion" && carga === "ok" && !motivoNo && retorno && (
           <div className="niv" role="status"><Icono nombre="triangle-alert" /><div><span>{retorno}</span></div></div>
         )}
@@ -592,15 +600,17 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     const marcada = marcadas.has(c.lunes);
                     const fija = marcada && !!c.exigida;
                     const bloqueada = !pagada && limite !== null && c.gestion > limite;
-                    const clases = ["wk", pagada ? "paid" : c.condonada ? "cond" : "pend", marcada && "sel", c.actual && "cur", c.debe && "debe", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
+                    const vetada = !pagada && !c.condonada && !!c.bloqueada; // socio bloqueado
+                    const porque = vetada ? "bloqueada: el socio está bloqueado" : bloqueada ? motivoBloqueo(aviso) : "";
+                    const clases = ["wk", pagada ? "paid" : c.condonada ? "cond" : "pend", marcada && "sel", c.actual && "cur", c.debe && "debe", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", (bloqueada || vetada) && "bloq", fija && "fija"].filter(Boolean).join(" ");
                     const antes = celdas[i - 1] as Semana | undefined;
                     return (
                       <Fragment key={c.lunes}>
                       {conPasadas && antes?.gestion !== c.gestion && <p className="wk-anio">{c.precio !== undefined ? `Atrasadas de ${c.gestion}` : `Gestión ${c.gestion}`}</p>}
                       <button type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
                         aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
-                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.debe ? ", atrasada" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${c.condonada ? ", condonada" : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
-                        title={pagada ? `Pagada: ${c.recibo}` : c.condonada ? "Condonada: no se cobra" : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
+                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.debe ? ", atrasada" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${c.condonada ? ", condonada" : ""}${fija ? ", obligatoria" : ""}${porque ? `, ${porque}` : ""}`}
+                        title={pagada ? `Pagada: ${c.recibo}` : c.condonada ? "Condonada: no se cobra" : porque ? porque : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
                         {pagada && <Icono nombre="check" />}{c.semana}
                       </button>
                       </Fragment>
@@ -666,7 +676,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                       : <dd className="vacio">{debeAnual ? "Todavía no se puede cobrar." : "No debe ninguna gestión."}</dd>)}
                     {(modo === "hoja" || modo === "frecuencia_semanal") && (
                       <>
-                        {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? (porMes ? "Elige los meses que paga." : "Elige las semanas que paga.") : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
+                        {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? (porMes ? "Elige los meses que paga." : "Elige las semanas que paga.") : datos.bloqueo ? "Bloqueado: no hay nada atrasado que cobrar." : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
                         {(modo === "hoja" ? lineasDeHojas(lunesSel, semanas, precioCobro ?? 0, atraso) : lineasDeFrecuencias(lunesSel, semanas, total, otroPrecio, deDerecho ? "Derecho al trabajo" : undefined))
                           .map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)}
                       </>

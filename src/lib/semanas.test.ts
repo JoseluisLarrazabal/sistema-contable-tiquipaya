@@ -199,3 +199,11 @@ test("por mes: solo «faltan por adelantado» las que vienen después; las de an
   assert.deepEqual(porMeses(conAlta, true).map((m) => [m.total, m.semanas, m.pagadas, m.despues]), [[3, 3, 3, 0]]);
   assert.equal(porMeses(conAlta.slice(0, 1), true)[0].despues, 2);
 });
+
+test("bloqueado: desde la semana actual no se marca con nada; lo atrasado sí", () => {
+  const lista = semanas.map((x) => (x.lunes >= "2026-12-14" ? { ...x, bloqueada: true } : x));
+  assert.deepEqual([...seleccionInicial(lista, true)], []);
+  assert.deepEqual([...marcarPendientes(new Set(), lista, true)], ["2026-12-07"]);
+  assert.deepEqual([...alternar(new Set(), lista[2], true, null, lista)], []);
+  assert.deepEqual(porMeses(lista, true)[1].libres.map((x) => x.lunes), ["2026-12-07"]);
+});

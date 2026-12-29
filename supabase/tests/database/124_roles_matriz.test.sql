@@ -53,6 +53,8 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX SEC', 'registrar_conteo cerrar_arqueo'),
   ('cambio', 'CON', 'cobrar_pagar_obligacion crear_obligacion_efectivo crear_obligacion_sin_efectivo guardar_hojas_previas guardar_tarifa reclasificar_obligacion rendir_condonar_obligacion'),
   ('cambio', 'CON', 'condonar_hoja'), -- la única condonación: semanas de hoja de ruta
+  ('cambio', 'CON', 'bloquear_socio desbloquear_socio'),
+  ('consulta', 'ADM CON VEN FIS', 'bloqueos'),
   ('consulta', 'CON', 'ultima_gestion_previa'),
   ('consulta', 'ADM CON AUX VEN FIS', 'frecuencias_reporte'),
   ('cambio', 'ADM CON', 'cambiar_fecha_pase cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste

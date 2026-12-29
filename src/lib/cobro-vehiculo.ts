@@ -24,6 +24,7 @@ export type DatosCobro = {
   atrasadas: { precio: number | null; motivo: string | null } | null; // solo hoja de ruta: la tarifa de las semanas ya transcurridas
   anual: Anual | null; // solo volqueta
   autorizacion: Autorizacion | null;
+  bloqueo: string | null; // motivo del bloqueo del socio: solo se cobra lo atrasado
   ahorroCerrado: boolean; // fuera de plazo el ahorro no va con la hoja
   canaston: CanastonPorVencer | null;
   // Del titular, solo con hoja de ruta y fuera del talonario; importe por semana.
@@ -62,6 +63,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
     atrasadas: a ? { precio: cent(a.precio), motivo: a.motivo } : null,
     anual: an ? { debidas: an.debidas.map((d) => ({ ...d, precio: cent(d.precio) })), pagadas: an.pagadas } : null,
     autorizacion: (j.autorizacion as Autorizacion | undefined) ?? null,
+    bloqueo: (j.bloqueo as string | undefined) ?? null,
     ahorroCerrado: j.ahorro_cerrado === true,
     habitual: h ? { ...h, importe: cent(h.importe), desde: h.desde ?? null } : null,
     canaston: (j.canaston as CanastonPorVencer | undefined) ?? null,

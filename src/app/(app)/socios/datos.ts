@@ -67,6 +67,14 @@ export async function nombrePersona(id: string): Promise<{ id: string; texto: st
   return p ? { id: p.id, texto: `${p.nombre} (${p.codigo})` } : undefined;
 }
 
+export type Bloqueo = { id: string; persona_id: string; persona: string; vehiculo_id: string | null; placa: string | null; motivo: string; desde: string; usuario: string | null; levantado_el: string | null; levantado_por: string | null; levantado_motivo: string | null };
+
+// De una persona, todos los suyos; de un vehículo, los puestos a él y los que hoy lo alcanzan (vigentes primero).
+export async function bloqueos(de: { p_persona: string } | { p_vehiculo: string }): Promise<Bloqueo[]> {
+  const sb = await crearCliente();
+  return (ok(await sb.rpc("bloqueos", de)) ?? []) as Bloqueo[];
+}
+
 // La autorización vigente para seguir comprando viaja con lo que lee la ventanilla (el esquema app no se expone).
 export async function autorizacionHojas(id: string): Promise<{ motivo: string } | null> {
   const sb = await crearCliente();

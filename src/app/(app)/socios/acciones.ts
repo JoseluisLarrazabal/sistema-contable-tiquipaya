@@ -125,3 +125,16 @@ export const retirarAutorizacion = accionCon(async (f, rpc) => {
   await rpc("retirar_autorizacion_hojas", { p_vehiculo: uuid(f, "vehiculo"), p_motivo: motivo(f, true) });
   return { ok: "Autorización retirada." };
 });
+
+// Bloqueo: solo Contabilidad y siempre con motivo (la base lo exige).
+export const bloquearSocio = accionCon(async (f, rpc) => {
+  // «ninguno»: la persona sin vehículo, para los que registre desde ahora.
+  const vehiculo = f.get("vehiculo") === "ninguno" ? null : uuid(f, "vehiculo", "Elige qué se bloquea.");
+  await rpc("bloquear_socio", { p_persona: uuid(f, "persona"), p_vehiculo: vehiculo, p_motivo: motivo(f, true) });
+  return { ok: "Bloqueado." };
+});
+
+export const desbloquearSocio = accionCon(async (f, rpc) => {
+  await rpc("desbloquear_socio", { p_bloqueo: uuid(f, "bloqueo"), p_motivo: motivo(f, true) });
+  return { ok: "Desbloqueado." };
+});

@@ -5,8 +5,9 @@
 // orden: semana de frecuencia en curso o futura sin pagar; no está atrasada, pero tampoco se salta.
 // optativa: de una gestión pasada de un autorizado; la semana en curso no la arrastra.
 // condonada: hoja de ruta que Contabilidad perdonó; no se cobra mientras siga así.
+// bloqueada: de la semana actual en adelante de un socio bloqueado; no se le vende.
 export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean; atrasada?: boolean; adelantada?: boolean;
-  debe?: boolean; orden?: boolean; precio?: number | null; optativa?: boolean; condonada?: boolean };
+  debe?: boolean; orden?: boolean; precio?: number | null; optativa?: boolean; condonada?: boolean; bloqueada?: boolean };
 
 // La gestión en curso de la lista: la de la primera semana que no viene de una gestión pasada.
 export const gestionBase = (semanas: Semana[]) => (semanas.find((s) => s.precio === undefined) ?? semanas[0])?.gestion;
@@ -57,7 +58,7 @@ export function listaSemanas(items: SemanaRef[], base?: number): string {
 // siguiente sin pasar de año) y, de una frecuencia, no las pasadas que no se deben: lo no pagado es seleccionable.
 // Con el vehículo de baja o sin titular nada lo es.
 // limite: la última gestión que se puede vender (una nivelación o unos datos por cargar bloquean las posteriores); null = sin límite.
-export const seleccionable = (s: Semana, puedeCobrar: boolean, limite: number | null = null) => puedeCobrar && !estaPagada(s) && !s.condonada && (limite === null || s.gestion <= limite);
+export const seleccionable = (s: Semana, puedeCobrar: boolean, limite: number | null = null) => puedeCobrar && !estaPagada(s) && !s.condonada && !s.bloqueada && (limite === null || s.gestion <= limite);
 
 export function seleccionInicial(semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Set<string> {
   // Quien debe empieza por la más antigua.
