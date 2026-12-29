@@ -27,7 +27,7 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 
 ## Decisiones
 
-**Cuentas.** Se quita «Condonar» en por cobrar y por pagar, en la pantalla y en la base; rendir un fondo sigue. El tope sube a 100 cuotas. En una deuda en dólares la contadora escribe el tipo de cambio y **toda la deuda se lleva a ese cambio**: nace, se paga y se cierra con él, sin diferencia de cambio y fuera del ajuste al cierre. Al pagar, el cambio viene escrito y se puede modificar; si cambia, la diferencia va a resultado. Las deudas por pagar ya se podían registrar en «Nueva deuda», pero solo si el tercero existía como persona, y no hay ninguno: se agregan los botones «Nueva por cobrar» y «Nueva por pagar» y el alta del tercero en la misma pantalla.
+**Cuentas.** Se quita «Condonar» en por cobrar y por pagar, en la pantalla y en la base; rendir un fondo sigue. El tope sube a 100 cuotas. En una deuda en dólares la contadora escribe el tipo de cambio y **toda la deuda se lleva a ese cambio**: nace, se paga y se cierra con él, sin diferencia de cambio y fuera del ajuste al cierre. Al pagar, el cambio viene escrito y se puede modificar; si cambia, la diferencia va a resultado. Poder modificarlo es lo que pidió la contadora en el punto 1 («un campo a llenar, de amortizaciones de deuda»); se acepta de la mitad al doble de la tasa de la deuda. Las deudas por pagar ya se podían registrar en «Nueva deuda», pero solo si el tercero existía como persona, y no hay ninguno: se agregan los botones «Nueva por cobrar» y «Nueva por pagar» y el alta del tercero en la misma pantalla.
 
 **Tipo de cambio.** En Configuración desaparece el formulario; queda el historial. Los asientos usan la tasa del BCB y, si un día no se puede leer, la última registrada.
 
@@ -42,6 +42,8 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 **Cuentas y subcuentas en Contabilidad** (CTO, 28-dic). La cuenta se elige con un buscador que ofrece todas las de movimiento. La subcuenta va en su propio buscador y ofrece solo las de esa cuenta, una por socio y placa: «Socio X · placa Y». Las cuentas de movimiento apagadas se encienden al publicar.
 
 **Fecha a fecha** (CTO, 28-dic). Frecuencias pendientes se filtra por rango, y todo lo que se imprime lleva «del … al …». Un saldo a una fecha (balance, existencias) lleva su fecha de corte.
+
+Revisado el 28-dic: Reportes, Contabilidad y bases de reportes ya filtran «desde / hasta». Faltan Frecuencias pendientes, el día del sindicato (Resumen), Cajas (un solo día), Banco (un solo día) y la lista de CxC y CxP. El kardex, los activos y las existencias son saldos a una fecha: llevan su corte.
 
 **Ahorro.** Solo al vender una hoja de ruta, en dos recibos. «Ahorros» abre en la devolución. Radiomóviles, camionetas y volquetas no ahorran.
 
