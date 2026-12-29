@@ -10,7 +10,7 @@ begin
     ('public.caja_diaria(date, date)', 'where k.org_id = v_org' || chr(10) || '  order by',
      'where k.org_id = v_org and (app.rol_actual() <> ''AUX'' or exists (select 1 from app.caja_usuario a where a.org_id = v_org and a.user_id = auth.uid() and a.caja_id = k.id))' || chr(10) || '  order by'),
     ('public.movimientos_caja(uuid, date, date)', 'perform app.exigir_rol(''ADM'', ''CON'', ''VEN'', ''FIS'', ''AUX'');',
-     'perform app.exigir_rol(''ADM'', ''CON'', ''VEN'', ''FIS'', ''AUX'');' || chr(10) || '  if app.rol_actual() = ''AUX'' and not exists (select 1 from app.caja_usuario a where a.org_id = v_org and a.user_id = auth.uid() and a.caja_id = p_caja) then' || chr(10) ||
+     'perform app.exigir_rol(''ADM'', ''CON'', ''VEN'', ''FIS'', ''AUX'');' || chr(10) || '  if app.rol_actual() = ''AUX'' and p_caja is not null and not exists (select 1 from app.caja_usuario a where a.org_id = v_org and a.user_id = auth.uid() and a.caja_id = p_caja) then' || chr(10) ||
      '    raise exception ''Esa caja no está a tu cargo.'' using errcode = ''42501'';' || chr(10) || '  end if;')
   ) t(fn, viejo, nuevo) loop
     v_def := replace(pg_get_functiondef(v_x.fn::regprocedure), 'exigir_rol(''ADM'', ''CON'', ''VEN'', ''FIS'')', 'exigir_rol(''ADM'', ''CON'', ''VEN'', ''FIS'', ''AUX'')');
