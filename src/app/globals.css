@@ -763,7 +763,7 @@ h3.arq-cap { padding-inline: 0; }
   .bol-datos dd { margin: 0; font-weight: 700; }
   .arq-doc .bol-cuerpo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .bol-doc .arq-firmas { margin-top: auto; padding-top: 30pt; }
-  /* Muchos conceptos: letra y renglones chicos para que siga entrando en su mitad. */
+  /* Muchos renglones o encabezado largo (boletaDensa): letra chica para que siga entrando en su mitad. */
   .arq-doc.bol-denso { padding-block: 10pt; gap: 3pt; font-size: 7.5pt; line-height: 1.1; }
   .bol-denso .doc-logo { width: 38pt; height: 38pt; }
   .bol-denso .arq-cab h1 { font-size: 12pt; }

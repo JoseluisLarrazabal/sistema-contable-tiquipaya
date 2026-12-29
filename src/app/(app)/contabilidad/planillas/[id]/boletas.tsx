@@ -7,7 +7,7 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { imprimirComo } from "@/lib/imprimir";
 import { montoEnLetras } from "@/lib/letras";
-import { haberTexto, periodoPlanilla, TEXTOS, type ClasePlanilla, type ResultadoLinea } from "@/lib/planilla";
+import { boletaDensa, haberTexto, periodoPlanilla, TEXTOS, type ClasePlanilla, type ResultadoLinea } from "@/lib/planilla";
 import { dinero } from "@/lib/reportes";
 
 type Persona = { id: string; r: ResultadoLinea };
@@ -49,7 +49,7 @@ function Boleta({ r, org, encabezado, clase, mes }: { r: ResultadoLinea } & Cabe
   );
   const ingresos = [{ nombre: TEXTOS[clase].rubro, importe: r.haber }, ...items(r, "ingreso")], descuentos = items(r, "descuento");
   return (
-    <article className={`arq-doc bol-doc${Math.max(ingresos.length, descuentos.length) > 7 ? " bol-denso" : ""}`}>
+    <article className={`arq-doc bol-doc${boletaDensa(Math.max(ingresos.length, descuentos.length), encabezado, datos(r, clase).map(([, v]) => v)) ? " bol-denso" : ""}`}>
       <header className="arq-cab">
         <div className="doc-marca"><Emblema /><div><h1>{TITULO[clase]}</h1><p><b>{org}</b></p>{encabezado && <p className="bol-enc">{encabezado}</p>}</div></div>
         <div className="arq-meta"><b>{periodoPlanilla({ clase, mes })}</b><br />Expresado en bolivianos</div>

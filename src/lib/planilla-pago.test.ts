@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { entradaDePago, llavePago, pagarATodos, type DocPago, type PorPagar } from "./planilla-pago.ts";
+import { entradaDePago, llavePago, pagarATodos, porGrupos, soloDeCuentas, type DocPago, type PorPagar } from "./planilla-pago.ts";
 import { validarPago, type EntradaPago } from "./obligaciones-entrada.ts";
-import type { Almacen } from "./envio-pendiente.ts";
+import { guardarPendiente, type Almacen } from "./envio-pendiente.ts";
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const gente: PorPagar[] = [{ obligacion: ID(1), nombre: "Ana", saldo: 250000 }, { obligacion: ID(2), nombre: "Beto", saldo: 180050 }, { obligacion: ID(3), nombre: "Carla", saldo: 90000 }];
@@ -115,4 +115,27 @@ test("la misma clave devuelve un recibo ya anulado: no cuenta como pagado", asyn
   const r = await pagarATodos({ pagos: pagos(gente.slice(0, 1)), usuario: "u", almacen: a, ...db, consultar: async () => ({ ok: true as const, doc: doc(1, true) }) });
   assert.equal(r[0].estado, "fallo");
   assert.equal(a.datos.size, 0);
+});
+
+test("un envío guardado en Cuentas con retención u otros datos no se manda ni se pisa", async () => {
+  assert.equal(soloDeCuentas(entradaDePago(gente[0], "CG", "CH-1")), false);
+  for (const k of ["ret_importe", "ret_cuenta", "ret_fondo", "ret_motivo", "nueva_fecha", "a_nombre_de", "glosa"] as const)
+    assert.equal(soloDeCuentas({ ...entradaDePago(gente[0], "CG", ""), [k]: "x" }), true, k);
+  for (const editable of [undefined, true as const]) {
+    const db = base(), a = almacen();
+    const guardado = { usuario: "u", clave: ID(9), entrada: { ...entradaDePago(gente[0], "CG", ""), ret_importe: "100" }, aceptado: false, persona: null, ...(editable && { editable }) };
+    guardarPendiente(a, llavePago(ID(1)), guardado);
+    const antes = a.datos.get(llavePago(ID(1)));
+    const r = await pagarATodos({ pagos: pagos(gente.slice(0, 2)), usuario: "u", almacen: a, ...db });
+    assert.deepEqual(r.map((x) => x.estado), ["fallo", "pagado"]);
+    assert.equal(r[0].estado === "fallo" && r[0].enCuentas, true);
+    assert.deepEqual(db.envios.map((x) => x.e.obligacion), [ID(2)]);
+    assert.equal(a.datos.get(llavePago(ID(1))), antes);
+  }
+});
+
+test("los recibos se imprimen en grupos de 60 como mucho", () => {
+  assert.deepEqual(porGrupos(Array.from({ length: 61 }, (_, i) => i)).map((g) => g.length), [60, 1]);
+  assert.deepEqual(porGrupos(Array.from({ length: 60 }, (_, i) => i)).map((g) => g.length), [60]);
+  assert.deepEqual(porGrupos([]), []);
 });

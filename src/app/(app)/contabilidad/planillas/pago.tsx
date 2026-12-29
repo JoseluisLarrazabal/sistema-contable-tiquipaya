@@ -4,13 +4,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { almacenDeSesion } from "@/lib/envio-pendiente";
 import { aCentavos, formatearBs } from "@/lib/dinero";
 import { hoyIso } from "@/lib/fechas";
 import { PAGO_VACIO, textoMonto, validarPago, type EntradaPago } from "@/lib/obligaciones-entrada";
-import { CABE, entradaDePago, llavePago, pagarATodos, type ResultadoPago } from "@/lib/planilla-pago";
+import { CABE, EN_CUENTAS, entradaDePago, llavePago, pagarATodos, porGrupos, soloDeCuentas, type ResultadoPago } from "@/lib/planilla-pago";
 import type { ResultadoLinea } from "@/lib/planilla";
 import { consultarPago, registrarPago, type Doc } from "../../cuentas/acciones";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
@@ -41,18 +41,23 @@ export function PagarPersona({ obligacion, nombre, saldo, cajas, usuario, bloque
   const debe = aCentavos(saldo);
   const [abierta, setAbierta] = useState(false);
   const imp = useImprimir();
+  const router = useRouter();
+  const limpia = { ...PAGO_VACIO, obligacion, importe: textoMonto(debe) };
   const envio = useEnvio({
-    llave: llavePago(obligacion), usuario, vacia: { ...PAGO_VACIO, obligacion, importe: textoMonto(debe) }, que: "el pago", trasDescartar: "importe",
-    validar: (e: EntradaPago, reintento) => validarPago(e, reintento ? undefined : contexto(debe, cajas.find((c) => c.codigo === e.caja))),
+    llave: llavePago(obligacion), usuario, vacia: limpia, que: "el pago", trasDescartar: "importe",
+    validar: (e: EntradaPago, reintento) => soloDeCuentas(e) ? { ok: false, campo: "falla", error: EN_CUENTAS }
+      : validarPago(e, reintento ? undefined : contexto(debe, cajas.find((c) => c.codigo === e.caja))),
     registrar: registrarPago,
     consultar: consultarPago,
+    alRechazar: () => router.refresh(), // el rechazo no relee nada solo: sin esto queda el saldo viejo y todo reintento falla
   });
   const { f, poner, editable, fase, doc, id, invalido, desc } = envio;
+  const ajeno = soloDeCuentas(f); // un envío guardado desde Cuentas con datos que este formulario no muestra
   // Si el saldo cambia (otro pago), el importe propuesto lo sigue. Sin poner(): no borra la clave ni el error que explica el cambio.
   const [visto, setVisto] = useState(debe);
   if (debe !== visto) {
     setVisto(debe);
-    if (fase === "edicion") envio.setF((a) => ({ ...a, importe: textoMonto(debe) }));
+    if (fase === "edicion" && !ajeno) envio.setF((a) => ({ ...a, importe: textoMonto(debe) }));
   }
   if (debe <= 0 && fase === "edicion" && !envio.falla) return null;
 
@@ -77,6 +82,14 @@ export function PagarPersona({ obligacion, nombre, saldo, cajas, usuario, bloque
             <p className="err" role="alert">{imp.error}</p>
             <button type="button" className="btn btn-primary" autoFocus onClick={() => { envio.nuevo(); imp.limpiar(); }}>Listo</button>
             {imp.hoja}
+          </div>
+        ) : ajeno ? (
+          <div className="cta-hecho">
+            <p className="eg-aviso" role="alert"><Icono nombre="triangle-alert" /><span>{EN_CUENTAS} <Link href={`/cuentas/${obligacion}`}>Abrir en Cuentas</Link></span></p>
+            {fase !== "edicion" && envio.consulta !== "no_registrado" && <p className="hint" role="status">{envio.consulta === "sin_respuesta" ? "No se pudo comprobar si quedó guardado." : envio.consulta === "entrar" ? "Tu sesión terminó: entra de nuevo." : "Comprobando si quedó guardado…"}</p>}
+            {envio.consulta === "sin_respuesta" && <button type="button" className="btn" onClick={() => void envio.consultar()}>Volver a revisar</button>}
+            {/* Solo si se sabe que no se guardó. Se vacía entero: nada de lo de Cuentas queda dentro. */}
+            {(fase === "edicion" || envio.consulta === "no_registrado") && <button type="button" className="btn" onClick={() => { envio.descartar(); poner(limpia); }}>Descartar ese intento y pagar desde aquí</button>}
           </div>
         ) : (
           <form className="frm" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
@@ -113,14 +126,15 @@ type Hecho = ResultadoPago<Doc> & { estado: "pagado" };
 
 // «Pagar a todos» y el pago de cada persona de una planilla aprobada.
 export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: LineaPago[]; cajas: CajaPago[]; usuario: string; cabecera: Cabecera }) {
+  const router = useRouter();
   const [codigo, setCodigo] = useState("");
   const [comun, setComun] = useState("");
   const [propios, setPropios] = useState<Record<string, string>>({});
   const [paso, setPaso] = useState<"elegir" | "confirmar" | "pagando">("elegir");
   const [avance, setAvance] = useState("");
-  const [error, setError] = useState("");
+  const [mal, setMal] = useState({ error: "", campo: "" }); // campo: id del que hay que corregir
   const [resultados, setResultados] = useState<ResultadoPago<Doc>[] | null>(null);
-  const [tanda, setTanda] = useState(0); // vuelve a montar las fichas: las que quedaron sin respuesta preguntan por su clave
+  const [tanda, setTanda] = useState(0); // vuelve a montar las fichas después de cada lote
   const enVuelo = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const imp = useImprimir();
@@ -134,15 +148,21 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
   const personas = (n: number) => `${n} ${n === 1 ? "persona" : "personas"}`;
   const entradas = () => van.map((l) => ({ obligacion: l.obligacion, nombre: l.nombre, saldo: l.saldo, entrada: entradaDePago(l, codigo, caja?.banco ? propios[l.obligacion]?.trim() || comun : "") }));
 
-  // Antes de confirmar y antes de enviar: lo mismo que valida el pago de una persona.
+  // Antes de confirmar y antes de enviar: lo mismo que valida el pago de una persona. El foco va al campo que falta.
   function revisar() {
-    if (!caja) return "Elige la caja o el banco.";
-    for (const p of entradas()) {
+    let nuevo = caja ? { error: "", campo: "" } : { error: "Elige la caja o el banco.", campo: "todos-caja" };
+    for (const p of caja ? entradas() : []) {
       const v = validarPago(p.entrada, contexto(p.saldo, caja));
-      if (!v.ok) return v.campo === "respaldo" ? `${p.nombre}: ${v.error}` : v.error;
+      if (v.ok) continue;
+      nuevo = { error: `${p.nombre}: ${v.error}`, campo: v.campo !== "respaldo" ? "todos-caja" : propios[p.obligacion] ? `num-${p.obligacion}` : "todos-respaldo" };
+      break;
     }
-    return "";
+    setMal(nuevo);
+    document.getElementById(nuevo.campo)?.focus();
+    return !nuevo.error;
   }
+  const marca = (id: string) => ({ "aria-invalid": mal.campo === id || undefined, "aria-describedby": mal.campo === id ? "todos-error" : undefined });
+  const corregido = () => setMal({ error: "", campo: "" });
 
   // El botón que se pulsó desaparece: el foco vuelve a la caja (si queda algo por pagar) en vez de perderse.
   function volver(cambio: () => void) {
@@ -152,9 +172,7 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
 
   async function pagar() {
     if (enVuelo.current) return;
-    const mal = revisar();
-    setError(mal);
-    if (mal) return;
+    if (!revisar()) return;
     enVuelo.current = true;
     setPaso("pagando");
     imp.limpiar();
@@ -167,8 +185,9 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
         consultar: async (clave) => { try { return await consultarPago(clave); } catch (x) { unstable_rethrow(x); throw x; } },
       });
       setResultados(r);
-      if (r.some((x) => x.estado === "sin_saber")) setTanda((t) => t + 1);
+      if (r.some((x) => x.estado !== "pagado")) router.refresh(); // lo rechazado no revalida: saldos y cajas al día
     } finally {
+      setTanda((t) => t + 1); // las fichas vuelven a leer lo guardado: lo que el lote resolvió ya no queda en duda
       enVuelo.current = false;
       setPaso("elegir");
     }
@@ -191,12 +210,14 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
             {resto.length > 0 && (
               <div role="alert">
                 <p className="err"><Icono nombre="circle-alert" />{resto.length === 1 ? "1 pago no se confirmó:" : `${resto.length} pagos no se confirmaron:`}</p>
-                <ul className="arq-anul">{resto.map((x) => <li key={x.obligacion}><b>{x.nombre}</b>: {"motivo" in x && x.motivo}</li>)}</ul>
+                <ul className="arq-anul">{resto.map((x) => <li key={x.obligacion}><b>{x.nombre}</b>: {x.motivo}{x.enCuentas && <> <Link href={`/cuentas/${x.obligacion}`}>Abrir en Cuentas</Link></>}</li>)}</ul>
               </div>
             )}
             {pagados.length > 0 && (
               <div className="rep-acciones">
-                {operaciones.length > 0 && <button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(operaciones)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : <><Icono nombre="receipt-text" />{operaciones.length === 1 ? "Imprimir el recibo" : `Imprimir los ${operaciones.length} recibos`}</>}</button>}
+                {porGrupos(operaciones).map((g, i, todos) => (
+                  <button key={g[0]} type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(g)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : <><Icono nombre="receipt-text" />{todos.length > 1 ? `Imprimir recibos ${i * 60 + 1} a ${i * 60 + g.length}` : g.length === 1 ? "Imprimir el recibo" : `Imprimir los ${g.length} recibos`}</>}</button>
+                ))}
                 <ImprimirBoletas boletas={boletas} texto={boletas.length === 1 ? "Imprimir su boleta" : `Imprimir las ${boletas.length} boletas pagadas`} {...cabecera} />
               </div>
             )}
@@ -207,13 +228,13 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
         </div>
       )}
       {van.length > 0 || paso === "pagando" ? (
-        <form className="caja frm" noValidate onSubmit={(e) => { e.preventDefault(); const mal = revisar(); setError(mal); if (!mal) { setResultados(null); setPaso("confirmar"); } }}>
+        <form className="caja frm" noValidate onSubmit={(e) => { e.preventDefault(); if (revisar()) { setResultados(null); setPaso("confirmar"); } }}>
           <div className="frm-campos">
-            <SaleDe id="todos-caja" cajas={cajas} valor={codigo} disabled={paso !== "elegir"} alCambiar={(c) => { setCodigo(c); setError(""); }} />
+            <SaleDe id="todos-caja" cajas={cajas} valor={codigo} disabled={paso !== "elegir"} {...marca("todos-caja")} alCambiar={(c) => { setCodigo(c); corregido(); }} />
             {caja?.banco && (
               <div className="field">
                 <label htmlFor="todos-respaldo">Cheque o transferencia</label>
-                <input id="todos-respaldo" className="input" maxLength={200} autoComplete="off" spellCheck={false} value={comun} readOnly={paso === "pagando"} aria-describedby="todos-respaldo-h" onChange={(e) => { setComun(e.target.value); setError(""); }} />
+                <input id="todos-respaldo" className="input" maxLength={200} autoComplete="off" spellCheck={false} value={comun} readOnly={paso === "pagando"} {...marca("todos-respaldo")} aria-describedby={mal.campo === "todos-respaldo" ? "todos-respaldo-h todos-error" : "todos-respaldo-h"} onChange={(e) => { setComun(e.target.value); corregido(); }} />
                 <span id="todos-respaldo-h" className="hint">El mismo número para todos. Si hay un cheque por persona, escríbelo abajo, junto a cada nombre.</span>
               </div>
             )}
@@ -224,14 +245,14 @@ export function PagosPlanilla({ lineas, cajas, usuario, cabecera }: { lineas: Li
               {van.map((l) => (
                 <div className="field" key={l.obligacion}>
                   <label htmlFor={`num-${l.obligacion}`}>{l.nombre}</label>
-                  <input id={`num-${l.obligacion}`} className="input" maxLength={200} autoComplete="off" spellCheck={false} placeholder={comun} value={propios[l.obligacion] ?? ""} onChange={(e) => { setPropios((a) => ({ ...a, [l.obligacion]: e.target.value })); setError(""); }} />
+                  <input id={`num-${l.obligacion}`} className="input" maxLength={200} autoComplete="off" spellCheck={false} placeholder={comun} value={propios[l.obligacion] ?? ""} {...marca(`num-${l.obligacion}`)} onChange={(e) => { setPropios((a) => ({ ...a, [l.obligacion]: e.target.value })); corregido(); }} />
                 </div>
               ))}
             </fieldset>
           )}
           {caja && falta > 0 && <p className="eg-aviso" role="status"><Icono nombre="triangle-alert" /><span>No alcanza: en {caja.nombre} hay {formatearBs(aCentavos(caja.saldo))} y se necesitan {formatearBs(total)}. Lo que no quepa se rechaza y queda por pagar.</span></p>}
           {fuera.length > 0 && <p className="hint">Fuera, porque su saldo es menor a 0,10 y no cabe en un recibo: {fuera.map((l) => l.nombre).join(", ")}.</p>}
-          <p className="err" role="alert">{error}</p>
+          <p className="err" role="alert" id="todos-error">{mal.error}</p>
           {paso === "confirmar" && caja ? (
             <div className="warn eg-dup cta-confirma" ref={panel} tabIndex={-1} role="group" aria-label="Confirmar los pagos">
               <Icono nombre="triangle-alert" />

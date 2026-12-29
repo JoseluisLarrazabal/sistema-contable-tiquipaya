@@ -6,11 +6,19 @@ import { PAGO_VACIO, textoMonto, type EntradaPago } from "./obligaciones-entrada
 export const llavePago = (obligacion: string) => `obl-pago-pendiente:${obligacion}`;
 export const CABE = 10; // centavos: menos no entra en un recibo
 
+// Lo que Cuentas sabe mandar y en Planillas no se ve: un envío guardado con algo de esto no se manda desde aquí.
+const SOLO_DE_CUENTAS = ["ret_importe", "ret_cuenta", "ret_fondo", "ret_motivo", "nueva_fecha", "a_nombre_de", "glosa", "tc_real"] as const;
+export const soloDeCuentas = (e: EntradaPago) => SOLO_DE_CUENTAS.some((k) => e[k]);
+export const EN_CUENTAS = "Hay un pago empezado en Cuentas con retención, otra fecha, otro nombre o glosa, que aquí no se ven: termínalo en Cuentas.";
+
+// imprimir_recibos admite hasta 60 por vez.
+export const porGrupos = <T>(lista: T[], n = 60): T[][] => Array.from({ length: Math.ceil(lista.length / n) }, (_, i) => lista.slice(i * n, (i + 1) * n));
+
 export type PorPagar = { obligacion: string; nombre: string; saldo: number }; // saldo en centavos
 export type DocPago = { operacion_id: string | null; serie: string | null; numero: number | null; anulado: boolean };
 export type ResultadoPago<D extends DocPago> = PorPagar & (
   | { estado: "pagado"; doc: D; antes?: true } // antes: ya estaba registrado de un envío sin respuesta; ahora no se pagó nada más
-  | { estado: "fallo" | "sin_saber" | "sin_intentar"; motivo: string }
+  | { estado: "fallo" | "sin_saber" | "sin_intentar"; motivo: string; enCuentas?: true }
 );
 
 type Registro<D> = { ok: true; doc: D } | { ok: false; motivo: string; mensaje?: string };
@@ -63,6 +71,8 @@ export async function pagarATodos<D extends DocPago>(o: {
       }
       if (c.doc) return registrado(c.doc, true);
     }
+    // Ni se manda ni se pisa: lo guardado se termina (o se descarta) donde se ve entero.
+    if (previo && soloDeCuentas(previo.entrada)) return { ...p, estado: "fallo", motivo: EN_CUENTAS, enCuentas: true };
     const clave = previo && mismo(previo.entrada, entrada) ? previo.clave : o.nuevaClave();
     guardarPendiente(o.almacen, llave, { usuario: o.usuario, clave, entrada, aceptado: false, persona: null });
     let r: Registro<D>;
