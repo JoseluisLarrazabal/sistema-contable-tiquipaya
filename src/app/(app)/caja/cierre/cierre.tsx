@@ -77,6 +77,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
 
   const p = e.precierre;
   // Vienen de la más nueva a la más vieja: se propone el día pendiente más antiguo.
+  const cerrado = !p && (e.fechas.length === 0 || e.ultimo_cierre?.fecha === e.hoy); // ya no hay pase por hacer
   const dia = p ? p.fecha : (fecha && e.fechas.includes(fecha) ? fecha : e.fechas.at(-1) ?? e.hoy);
   const faltan = p ? pendientesDeCierre(e.cajas) : [];
   const cajas = e.cajas.map((c) => (p && puedeQuedar(c) && quedan[`${p.id}:${c.caja_id}`] ? { ...c, importe: 0 } : c));
@@ -151,7 +152,7 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
                     <dt>Resultado</dt>{ajustada
                       ? <dd className={ajustada === "Regularizado" ? undefined : "dif-mal"}>{ajustada}</dd>
                       : <dd className={centavos(c.diferencia ?? 0) === 0 ? undefined : "dif-mal"}>{textoDiferencia(centavos(c.diferencia ?? 0), c.moneda)}</dd>}</>}
-                  <dt>Pasa a</dt><dd className="cie-banco">{c.destino_nombre ?? "Se queda en la caja"}</dd>
+                  {!cerrado && <><dt>Pasa a</dt><dd className="cie-banco">{c.destino_nombre ?? "Se queda en la caja"}</dd></>}
                 </dl>
                 {p && paso !== "listo" && avisoPosterior(c.posterior, c.moneda, p.fecha) && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(c.posterior, c.moneda, p.fecha)}</span></p>}
                 {sinContar ? <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{sinContar}</span></p>
