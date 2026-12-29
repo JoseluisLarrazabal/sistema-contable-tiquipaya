@@ -8,18 +8,18 @@ import { Campo } from "@/components/campo";
 import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
 import { coincide } from "@/lib/buscar";
-import { formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
-import { cantidadEntera, leerCantidades, leerReposiciones, MAX_REPOSICIONES, validarReposicion, validarVenta, VENTA_VACIA } from "@/lib/inventario-entrada";
+import { formatearBs, formatearMonto } from "@/lib/dinero";
+import { cantidadEntera, leerCantidades, validarVenta, VENTA_VACIA } from "@/lib/inventario-entrada";
 import type { DocInventario } from "@/lib/inventario-rpc";
 import { PieEnvio, useEnvio } from "../cuentas/use-envio";
 import { useImprimir } from "../cuentas/use-imprimir";
-import { AjustarImpresion } from "@/components/recibos-impresos";
+import { AjustarImpresion, useAjuste } from "@/components/recibos-impresos";
 import { consultarVenta, registrarVenta, releerVenta } from "./acciones";
 import type { Lectura } from "./datos";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
-import { EntraA, useCajas } from "../caja/entra-a";
-import { cajaElegida } from "@/lib/cajas-cobro";
+import { CajaOBanco, useCajas } from "../caja/entra-a";
+import { destinoElegido, esBanco, faltaEnDestino } from "@/lib/cajas-cobro";
 
 export function Vender({ usuario, anula, inicial }: { usuario: string; anula: boolean; inicial: Lectura | null }) {
   const [datos, setDatos] = useState<Lectura | null>(inicial);
@@ -27,11 +27,10 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   const [comprador, setComprador] = useState("");
   const [anular, setAnular] = useState<string | null>(null);
   const [filtro, setFiltro] = useState("");
-  const [detalle, setDetalle] = useState(""); // la reposición que se está escribiendo: se cobra solo si se agrega
-  const [importe, setImporte] = useState("");
-  const [errRepo, setErrRepo] = useState<{ campo: "detalle" | "importe"; texto: string } | null>(null);
   const buscador = useRef<ControlBusqueda>(null);
   const imp = useImprimir();
+  const [{ papel: hoja }] = useAjuste();
+  const cajas = useCajas(datos?.cajas);
   const papel = usePapel(); // recibo del talonario de contingencia
 
   async function releer() {
@@ -52,14 +51,19 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
 
   const envio = useEnvio<typeof VENTA_VACIA, DocInventario>({
     llave: llaveDe("venta-material-pendiente", papel), usuario, vacia: VENTA_VACIA, que: "la venta",
-    validar: (e) => validarVenta(e),
+    // El reintento no se vuelve a comparar con la lista de ahora: decide la base.
+    validar: (e, reintento) => {
+      const v = validarVenta(e);
+      const falta = v.ok && !reintento ? faltaEnDestino(cajas, true, e.caja, e.respaldo) : null;
+      return falta ? { ok: false, campo: falta.campo, error: falta.texto } : v;
+    },
     registrar: (c, e) => registrarVenta(c, e, papel),
     consultar: consultarVenta,
     alRegistrar: () => void releer(),
     alRechazar: () => void releer(),
     alRestaurar: (p) => setComprador(p?.nombre ?? ""),
     trasDescartar: "lineas",
-    enfocar: { lineas: () => document.querySelector<HTMLInputElement>(".ven-tbl input:not(:disabled)")?.focus(), persona: () => buscador.current?.enfocar(), reposiciones: () => enfocarRepo("detalle") },
+    enfocar: { lineas: () => document.querySelector<HTMLInputElement>(".ven-tbl input:not(:disabled)")?.focus(), persona: () => buscador.current?.enfocar() },
   });
   const { f, poner, editable, fase, doc, id, invalido, desc } = envio;
   useFijarPapel(fase === "enviando" || fase === "pendiente");
@@ -73,61 +77,24 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
   // Un artículo en el que ya se escribió no se oculta: se sigue viendo lo que se va a cobrar.
   const visibles = articulos.filter((a) => a.codigo in cantidades || coincide(a.nombre, filtro));
   const coinciden = articulos.filter((a) => coincide(a.nombre, filtro)).length;
-  const repo = datos?.reposicion;
-  const fijo = repo && "precio" in repo && repo.precio !== null ? repo.precio : null;
-  const importeTxt = fijo !== null ? (fijo / 100).toFixed(2).replace(".", ",") : importe;
-  // Con precio fijo vale el de ahora: si cambió con reposiciones ya agregadas, se ven y se cobran al nuevo.
-  const reposiciones = leerReposiciones(f.reposiciones).map((r) => (editable && fijo !== null ? { ...r, importe: importeTxt } : r));
-  const agregadas = reposiciones.map((r) => ({ detalle: r.detalle, centavos: parsearMonto(r.importe) ?? 0 }));
-  const sinAgregar = !!repo && "precio" in repo && (!!detalle.trim() || (fijo === null && !!importe.trim()));
-  const total = lineas.reduce((s, l) => s + l.n * l.precio, 0) + agregadas.reduce((s, r) => s + r.centavos, 0);
+  const total = lineas.reduce((s, l) => s + l.n * l.precio, 0);
   const falta = lineas.find((l) => l.n > l.cantidad);
 
-  const cajas = useCajas(datos?.cajas);
-  const caja = fase === "edicion" ? cajaElegida(cajas, "ingresos", "BOB", f.caja) : f.caja;
+  // Los artículos tienen precio fijo: solo cajas y bancos en bolivianos.
+  const caja = fase === "edicion" ? destinoElegido(cajas, true, f.caja) : f.caja;
+  const alBanco = esBanco(cajas, caja);
 
   function cobrar() {
     // Lo escrito para un artículo que ya no está en la lista (se dio de baja mientras tanto) no viaja: si no, la venta quedaría trabada.
     const vigentes = Object.fromEntries(Object.entries(cantidades).filter(([c]) => articulos.some((a) => a.codigo === c)));
-    // Lo escrito sin agregar no se pierde en silencio: se avisa y no se cobra.
-    if (fase === "edicion" && sinAgregar) {
-      setErrRepo({ campo: "detalle", texto: "Hay una reposición escrita sin agregar: pulsa «Agregar al cobro» o borra lo escrito." });
-      enfocarRepo("detalle");
-      return;
-    }
-    void envio.enviar(fase === "edicion" ? { lineas: JSON.stringify(vigentes), reposiciones: JSON.stringify(reposiciones), total: String(total), caja } : undefined);
+    // La boleta escrita para un banco no viaja si al final se cobra en caja.
+    void envio.enviar(fase === "edicion" ? { lineas: JSON.stringify(vigentes), total: String(total), caja, respaldo: alBanco ? f.respaldo : "" } : undefined);
   }
-
-  function enfocarRepo(campo: "detalle" | "importe") {
-    document.getElementById(id(`repo-${campo}`))?.focus();
-  }
-
-  function agregar() {
-    if (reposiciones.length >= MAX_REPOSICIONES) return setErrRepo({ campo: "detalle", texto: `Van hasta ${MAX_REPOSICIONES} reposiciones por recibo.` });
-    const v = validarReposicion({ detalle, importe: importeTxt });
-    if (!v.ok) {
-      setErrRepo({ campo: v.campo, texto: v.error });
-      return enfocarRepo(v.campo);
-    }
-    poner({ reposiciones: JSON.stringify([...reposiciones, { detalle: v.detalle, importe: importeTxt.trim() }]) });
-    borrarRepo();
-    enfocarRepo("detalle");
-  }
-
-  function borrarRepo() {
-    setDetalle("");
-    setImporte("");
-    setErrRepo(null);
-  }
-
-  // Enter en estos campos agrega la reposición: no cobra.
-  const alEnter = (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } };
 
   function otra() {
     envio.nuevo();
     setComprador("");
     setFiltro("");
-    borrarRepo();
     imp.limpiar();
     buscador.current?.limpiar();
     setTimeout(() => document.querySelector<HTMLInputElement>(".ven-tbl input:not(:disabled)")?.focus(), 0);
@@ -187,36 +154,6 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
               alEditar={() => { envio.recordar(null); setComprador(""); poner({ persona: "", vehiculo: "" }); }} />
             <p className="hint" role="status">{comprador ? `El recibo saldrá a nombre de ${comprador}.` : "Si no eliges a nadie, el recibo sale sin nombre."}</p>
           </fieldset>
-
-          {repo && (
-            <fieldset className="eg-ben" disabled={!editable}>
-              <legend>Reposición de material</legend>
-              {"aviso" in repo ? <p className="hint">{repo.aviso}</p> : (
-                <>
-                  <div className="ven-repo">
-                    <Campo id={id("repo-detalle")} name="repo-detalle" etiqueta="Detalle de la reposición" maxLength={200} value={detalle} aria-invalid={errRepo?.campo === "detalle" || undefined}
-                      aria-describedby={errRepo?.campo === "detalle" ? id("repo-err") : undefined} onKeyDown={alEnter} onChange={(e) => { setDetalle(e.target.value); setErrRepo(null); }} />
-                    <Campo id={id("repo-importe")} name="repo-importe" etiqueta="Importe (Bs)" className="input num" inputMode="decimal" spellCheck={false} value={importeTxt} readOnly={fijo !== null}
-                      aria-invalid={errRepo?.campo === "importe" || undefined} aria-describedby={errRepo?.campo === "importe" ? id("repo-err") : undefined} onKeyDown={alEnter}
-                      onChange={(e) => { setImporte(e.target.value); setErrRepo(null); }} />
-                    <button type="button" className="btn" onClick={agregar}>Agregar al cobro</button>
-                  </div>
-                  <p className="err" role="alert" id={id("repo-err")}>{errRepo && <><Icono nombre="circle-alert" /><span>{errRepo.texto}</span></>}</p>
-                </>
-              )}
-              {agregadas.length > 0 && (
-                <ul className="ven-repo-lista" aria-label="Reposiciones agregadas">
-                  {agregadas.map((r, i) => (
-                    <li key={i}>
-                      <span>{r.detalle}</span><span className="num">Bs {formatearMonto(r.centavos)}</span>
-                      {editable && <button type="button" className="enlace enlace-peligro" aria-label={`Quitar la reposición ${r.detalle}`}
-                        onClick={() => { poner({ reposiciones: JSON.stringify(reposiciones.filter((_, j) => j !== i)) }); enfocarRepo("detalle"); }}>Quitar</button>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </fieldset>
-          )}
         </div>
 
         <aside className="s-panel panel" aria-label="Total de la venta">
@@ -233,7 +170,7 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
               <div className="panel-body">
                 {!doc.anulado && doc.operacion_id && (
                   <button type="button" className="btn btn-primary btn-big" autoFocus disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id!)}>
-                    {imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : <><Icono nombre="printer" />Imprimir recibo</>}
+                    {imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : <><Icono nombre="printer" />{hoja === "rollo" ? "Imprimir recibo en rollo" : "Imprimir recibo"}</>}
                   </button>
                 )}
                 <p className="err" role="alert">{imp.error}</p>
@@ -243,18 +180,19 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
           ) : (
             <>
               <div className="panel-body">
-                {lineas.length + agregadas.length === 0 ? <p className="hint">Escribe la cantidad de cada artículo que se lleva.</p> : (
+                {lineas.length === 0 ? <p className="hint">Escribe la cantidad de cada artículo que se lleva.</p> : (
                   <dl className="lines">
                     {lineas.map((l) => <Fragment key={l.codigo}><dt>{l.n} × {l.nombre}</dt><dd>{formatearMonto(l.n * l.precio)}</dd></Fragment>)}
-                    {agregadas.map((r, i) => <Fragment key={`r-${i}`}><dt>Reposición: {r.detalle}</dt><dd>{formatearMonto(r.centavos)}</dd></Fragment>)}
                   </dl>
                 )}
               </div>
               <div className="total"><span className="tl">Total Bs</span><span className="tv" aria-live="polite">{formatearMonto(total)}</span></div>
               <div className="panel-body">
                 {falta && <p className="err" role="alert" id={id("falta")}><Icono nombre="circle-alert" /><span>De {falta.nombre} {falta.cantidad === 1 ? "queda 1" : `quedan ${falta.cantidad}`}.</span></p>}
-                <EntraA cajas={cajas} valor={caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />
-                <PieEnvio envio={envio} boton={total > 0 ? `Cobrar ${formatearBs(total)}` : "Cobrar"} bloqueado={(lineas.length + agregadas.length === 0 && !sinAgregar) || !!falta} />
+                <CajaOBanco id={id("caja")} cajas={cajas} valor={caja} soloBs fijo={!editable} invalido={invalido("caja")} idError={id("falla")} onChange={(c) => poner({ caja: c })} />
+                {alBanco && <Campo id={id("respaldo")} name="respaldo" etiqueta="N.º de boleta o de operación" maxLength={200} spellCheck={false} required value={f.respaldo} readOnly={!editable}
+                  aria-invalid={invalido("respaldo")} aria-describedby={desc("respaldo")} onChange={(e) => poner({ respaldo: e.target.value })} />}
+                <PieEnvio envio={envio} boton={total > 0 ? `Cobrar ${formatearBs(total)}` : "Cobrar"} bloqueado={lineas.length === 0 || !!falta} />
               </div>
             </>
           )}

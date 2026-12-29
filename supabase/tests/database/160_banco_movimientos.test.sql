@@ -167,7 +167,7 @@ select matches(pg_temp.mov('f2', 'COMIS', 2, '{"fecha":"2027-06-17"}'), 'futura'
 select matches(pg_temp.mov('f3', 'COMIS', 2, '{"fecha":"2028-01-05"}'), '^P0', 'ni una sin gestión abierta');
 reset role;
 select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"ing:1","sentido":"entrada","caja":"ING","fecha":"2027-06-10","lineas":[{"concepto":"APORTE","importe":5}]}')$$), 'precierre|cerrado', 'el efectivo sigue protegido');
-select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"ingreso:1","sentido":"entrada","caja":"BCO","lineas":[{"concepto":"APORTE","importe":5}]}')$$), '^P0001: Una cuenta de banco se mueve con', 'otra vía no mueve el banco');
+select matches(pg_temp.err($$select app.registrar_operacion('{"idempotency_key":"otra:1","sentido":"entrada","caja":"BCO","lineas":[{"concepto":"APORTE","importe":5}]}')$$), '^P0001: Una cuenta de banco se mueve con', 'otra vía no mueve el banco');
 
 -- La corrección va en la fecha del movimiento: el día cerrado no la frena y el saldo de esa fecha queda bien.
 set local role authenticated;

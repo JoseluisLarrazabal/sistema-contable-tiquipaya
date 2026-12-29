@@ -24,8 +24,8 @@ import { esRequisitoPago, REQUISITOS, type Requisito } from "@/lib/conceptos";
 import { imprimirComo } from "@/lib/imprimir";
 import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
-import { EntraA, useCajas } from "../caja/entra-a";
-import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
+import { CajaOBanco, useCajas } from "../caja/entra-a";
+import { destinoElegido, esBanco, faltaEnDestino, type CajaCobro } from "@/lib/cajas-cobro";
 import { tasaTexto, tasaDe } from "@/lib/tesoreria-entrada";
 import type { Tasa } from "../ahorros/datos";
 
@@ -81,8 +81,12 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
   const soloLectura = soloMira(rol);
   const [anular, setAnular] = useState<string | null>(null); // operación del ingreso que se anula
   const libre = concepto?.libre === true; // solo en un concepto de importe libre se elige el fondo; con tarifa se aplica el del concepto (lo exige el servidor)
-  // En dólares, solo lo que no tiene precio fijo. Si la lectura de la tasa falló no se bloquea: la base lo rechaza con su propio mensaje.
-  const moneda = est.fase === "edicion" && !libre ? "BOB" : f.moneda; // el concepto pudo pasar a tener precio con la pantalla abierta
+  // La moneda sale de la caja o el banco elegido; con precio fijo solo se ofrece en bolivianos. Fuera de «edicion», lo que se envió.
+  const cajas = useCajas(datos.cajas);
+  const precioFijo = concepto !== null && !concepto.libre;
+  const destino = est.fase === "edicion" ? destinoElegido(cajas, precioFijo, f.caja) : f.caja;
+  const alBanco = esBanco(cajas, destino);
+  const moneda = est.fase === "edicion" ? (cajas?.find((c) => c.codigo === destino)?.moneda ?? "BOB") : f.moneda;
   const enDolares = moneda === "USD";
   const faltaTasa = enDolares && leido && tasa.valor === null;
   // Concepto con tarifa: el total se muestra, no se escribe. Se calcula mientras se edita; en cualquier otra fase vale lo que se envió (no cambia si el catálogo se relee).
@@ -111,8 +115,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
       .catch((e) => { unstable_rethrow(e); if (vigente) setConsultado({ de: `${f.vehiculo}|${f.persona}`, r: null }); });
     return () => { vigente = false; };
   }, [req, f.vehiculo, f.persona, datos, intento]); // «datos»: tras cobrar o un rechazo se vuelve a preguntar
-  const cajas = useCajas(datos.cajas);
-  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel, caja: cajaElegida(cajas, "ingresos", moneda, f.caja) });
+  const fe = entradaAEnviar(est.fase === "edicion", f, { ...f, moneda, importe: importeTxt, cantidad: concepto?.libre || pide ? "1" : f.cantidad, fondo: fondoSel, gestion: gestionSel, caja: destino });
   const v = validarIngreso(fe);
   const importe = v.ok ? v.importe : parsearMonto(importeTxt);
   // Si el concepto trae fondo, el registro lo usa aunque no se elija otro: por eso no se ofrece «Sin fondo» y lo que se ve es lo que se registra.
@@ -127,13 +130,14 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
 
   function elegirConcepto(codigo: string) {
     const c = conceptos.find((x) => x.codigo === codigo);
-    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
+    // Otro concepto arranca en bolivianos; una caja o un banco en Bs ya elegido se conserva.
+    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", ...(moneda === "USD" ? { caja: "" } : {}), fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
   }
 
   // El concepto recién creado queda elegido: se relee el catálogo antes de elegirlo.
   async function creado(codigo: string, fondo: string) {
     await refrescar();
-    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", moneda: "BOB", fondo });
+    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", fondo });
     foco.current = "in-importe";
   }
 
@@ -178,6 +182,12 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
     if (!val.ok) {
       dispatch({ t: "falla", falla: { texto: val.error, campo: val.campo } });
       pedirFoco(val.campo);
+      return;
+    }
+    const falta = fase === "edicion" ? faltaEnDestino(cajas, precioFijo, fe.caja, fe.respaldo) : null;
+    if (falta) {
+      dispatch({ t: "falla", falla: falta });
+      pedirFoco(falta.campo);
       return;
     }
     if (fase === "edicion" && concepto?.exigePersona && !fe.vehiculo && !fe.persona) {
@@ -245,7 +255,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
       foco.current = "in-dup";
       return;
     }
-    const campo = r.motivo === "entrada" ? r.campo : r.motivo === "sin_tasa" ? "moneda" : undefined;
+    const campo = r.motivo === "entrada" ? r.campo : r.motivo === "sin_tasa" ? "caja" : undefined;
     if (r.motivo === "recargar") {
       // El formulario queda bloqueado hasta terminar de releer: así lo que llega no pisa lo que la persona esté cambiando.
       clave.current = null; // datos nuevos = cobro nuevo
@@ -414,7 +424,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
             <div className="frm-campos eg-fila4">
               <div className="field">
                 <label htmlFor="in-concepto">Concepto</label>
-                <Combobox id="in-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, claves: [c.nombre], label: `${c.nombre}${c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}` }))}
+                <Combobox id="in-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, claves: [c.nombre], label: c.nombre }))}
                   value={f.concepto} onChange={elegirConcepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} />
                 {cuentas.length > 0 && !papel && <button type="button" className="btn btn-otro" disabled={!editable} aria-haspopup="dialog" onClick={() => setOtro(true)}>Otro… (concepto nuevo)</button>}
               </div>
@@ -442,23 +452,15 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     aria-describedby={desc("cantidad")} onChange={(e) => poner({ cantidad: e.target.value })} />
                 </div>
               )}
-              <div className="field">
-                <label htmlFor="in-moneda">Moneda</label>
-                <select id="in-moneda" name="moneda" className="input" value={moneda} disabled={!editable || !libre} aria-invalid={err("moneda")} aria-describedby={desc("moneda", "in-moneda-h")} onChange={(e) => poner({ moneda: e.target.value })}>
-                  <option value="BOB">Bolivianos (Bs)</option>
-                  <option value="USD">Dólares (USD)</option>
-                </select>
-                <span id="in-moneda-h" className="hint">
-                  {enDolares && tasa.valor !== null ? `${tasa.de ? `Última tasa: ${tasaDe(tasa.valor, tasa.de)}.` : `${papel ? "Tasa de ese día" : "Tasa de hoy"}: ${tasaTexto(tasa.valor)} Bs por dólar.`}${equivale ? ` Equivale a ${equivale}.` : ""}`
-                    : concepto && !libre ? "Precio fijo: se cobra en bolivianos." : ""}
-                </span>
-              </div>
+              <CajaOBanco id="in-caja" cajas={cajas} valor={fe.caja} soloBs={precioFijo} fijo={!editable} invalido={err("caja") ?? err("moneda")} idError="in-err" onChange={(c) => poner({ caja: c })}
+                ayuda={enDolares && tasa.valor !== null ? `${tasa.de ? `Última tasa: ${tasaDe(tasa.valor, tasa.de)}.` : `${papel ? "Tasa de ese día" : "Tasa de hoy"}: ${tasaTexto(tasa.valor)} Bs por dólar.`}${equivale ? ` Equivale a ${equivale}.` : ""}`
+                  : precioFijo ? "Precio fijo: se cobra en bolivianos." : undefined} />
               {libre && (
                 <div className="field">
                   <label htmlFor="in-importe">Importe ({enDolares ? "USD" : "Bs"})</label>
                   <input id="in-importe" name="importe" className="input num" inputMode="decimal" autoComplete="off" spellCheck={false} value={f.importe} readOnly={!editable} aria-invalid={err("importe")}
                     aria-describedby={desc("importe", "in-importe-h")} onChange={(e) => poner({ importe: e.target.value })} />
-                  <span id="in-importe-h" className="hint">Lo que entra a la caja. Mínimo 0,10.</span>
+                  <span id="in-importe-h" className="hint">{alBanco ? "Lo que entró al banco" : "Lo que entra a la caja"}. Mínimo 0,10.</span>
                 </div>
               )}
               {libre && aux && fondoConcepto && (
@@ -500,13 +502,13 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                 <span id="in-glosa-h" className="hint">Sale en el recibo. Vacía, se imprime el nombre del concepto.</span>
               </div>
               <div className="field">
-                <label htmlFor="in-respaldo">Respaldo (opcional)</label>
-                <input id="in-respaldo" name="respaldo" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.respaldo} readOnly={!editable} aria-invalid={err("respaldo")}
+                <label htmlFor="in-respaldo">{alBanco ? "N.º de boleta o de operación" : "Respaldo (opcional)"}</label>
+                <input id="in-respaldo" name="respaldo" className="input" autoComplete="off" spellCheck={false} maxLength={200} value={f.respaldo} readOnly={!editable} required={alBanco} aria-invalid={err("respaldo")}
                   aria-describedby={desc("respaldo", "in-respaldo-h")} onChange={(e) => poner({ respaldo: e.target.value })} />
-                <span id="in-respaldo-h" className="hint">Un número de documento, si hay. El recibo lo emite el sindicato.</span>
+                <span id="in-respaldo-h" className="hint">{alBanco ? "El del depósito o la transferencia: con él se concilia con el banco." : "Un número de documento, si hay. El recibo lo emite el sindicato."}</span>
               </div>
             </div>
-            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "moneda" || falla?.campo === "concepto" || falla?.campo === "cantidad" || falla?.campo === "fondo" || falla?.campo === "gestion") && <p id="in-err" className="err" role="alert">{falla.texto}</p>}
+            {(falla?.campo === "glosa" || falla?.campo === "respaldo" || falla?.campo === "importe" || falla?.campo === "moneda" || falla?.campo === "caja" || falla?.campo === "concepto" || falla?.campo === "cantidad" || falla?.campo === "fondo" || falla?.campo === "gestion") && <p id="in-err" className="err" role="alert">{falla.texto}</p>}
           </form>
 
           <aside className="s-panel panel" aria-label="Cobro">
@@ -516,7 +518,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                   <Icono nombre={hecho.anulado ? "triangle-alert" : "check"} /><h2>{hecho.anulado ? "Este cobro está anulado" : "Cobro registrado"}</h2>
                 </div>
                 <div className="panel-body">
-                  {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: ya no entra dinero a la caja. Si el cobro sigue en pie, regístralo de nuevo con «Nuevo cobro».</p>}
+                  {hecho.anulado && <p className="warn-txt">Se registró antes y después se anuló: ese dinero ya no cuenta. Si el cobro sigue en pie, regístralo de nuevo con «Nuevo cobro».</p>}
                   <dl className="rcpt" aria-label="Recibo emitido">
                     <dt>{hecho.serie} {numero(hecho.numero)}</dt>
                     <dd className="d">{hechoNombre ? `${hechoNombre.pagador}${hechoNombre.placa ? ` · ${formatearPlaca(hechoNombre.placa)}` : ""}` : (persona?.nombre ?? f.pagador)}</dd>
@@ -542,7 +544,6 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                 </div>
                 <div className="total"><span className="tl">A cobrar</span><span className="tv" aria-live="polite">{importe === null || (est.fase === "edicion" && !concepto) ? "—" : monto(importe, moneda)}</span></div>
                 <div className="panel-body">
-                  <EntraA cajas={cajas} moneda={moneda} valor={fe.caja} fijo={!editable} onChange={(c) => poner({ caja: c })} />
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />

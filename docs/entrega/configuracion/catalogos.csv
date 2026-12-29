@@ -17,13 +17,13 @@ serie;TR;Traspasos;0;;;;;;;listo;;
 serie;RC;Cobros de deudas y préstamos;0;;;;;;;listo;;
 serie;DT;Derecho al trabajo;0;;;;;;;listo;;
 banco;BANCO;Banco cuenta principal M/N;general;1110301;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
-banco;BANCO-AH;Banco cuenta Otros Ingresos M/N;ahorro;1110302;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
+banco;BCO-Ahorros;Banco cuenta Otros Ingresos M/N;ahorro;1110302;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
 caja;ING;Caja general Contadora M/N;ingresos;1110101;BOB;;;BANCO;;listo;;
-caja;AHO;Caja de ahorros de socios Contadora;ahorro;1110103;BOB;;;BANCO-AH;;listo;;El ahorro contado pasa solo al cerrar el día (contadora 23-dic)
+caja;AHO;Caja de ahorros de socios Contadora;ahorro;1110103;BOB;;;BCO-Ahorros;;listo;;El ahorro contado pasa solo al cerrar el día (contadora 23-dic)
 caja;ING-AUX;Caja general Auxiliar M/N;ingresos;1110102;BOB;;;BANCO;;listo;;
-caja;AHO-AUX;Caja de ahorros de socios Auxiliar;ahorro;1110104;BOB;;;BANCO-AH;;listo;;
+caja;AHO-AUX;Caja de ahorros de socios Auxiliar;ahorro;1110104;BOB;;;BCO-Ahorros;;listo;;
 caja;ING-DEL;Caja general Delegado M/N;ingresos;1110110;BOB;;;BANCO;;listo;;
-caja;AHO-SEC;Caja especial de ahorros Secretaria;ahorro;1110105;BOB;;;BANCO-AH;;listo;;
+caja;AHO-SEC;Caja especial de ahorros Secretaria;ahorro;1110105;BOB;;;BCO-Ahorros;;listo;;
 caja;ING-USD;Caja general M/E;ingresos;1110106;USD;;;;;listo;;La única que cuenta dólares (Anett y CTO, 28-dic)
 linea;L16;Línea 16;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)
 linea;L17;Línea 17;;;;;;;;listo;;Líneas del Excel de materiales (contadora 23-dic)

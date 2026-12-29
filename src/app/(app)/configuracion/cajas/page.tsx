@@ -80,7 +80,7 @@ async function Cajas(rol: Rol) {
         </Tabla>
       )}
       <h2 className="sec">Quién usa cada caja</h2>
-      <p className="hint">Cada usuario cobra y paga en sus cajas asignadas. Puede tener varias del mismo tipo y moneda: al cobrar elige en cuál, y la pantalla arranca en la habitual. Si de un tipo y moneda hay una sola caja, todos usan esa sin asignarla.</p>
+      <p className="hint">Cada usuario cobra y paga en sus cajas asignadas. Puede tener varias del mismo tipo y moneda: al cobrar elige en cuál, y la pantalla arranca en la habitual. Si de un tipo y moneda hay una sola caja y no es de nadie, se cobra ahí sin asignarla; la auxiliar y la secretaria solo cuentan en el arqueo las que tengan asignadas.</p>
       {edita && lista.some((c) => c.tipo !== "banco") && (
         <div className="caja">
           <FormAccion accion={asignarCaja} boton="Asignar caja">

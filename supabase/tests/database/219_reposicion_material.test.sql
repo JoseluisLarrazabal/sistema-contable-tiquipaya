@@ -136,8 +136,8 @@ select lives_ok($$select pg_temp.vende('l1', '[]', '[{"detalle":"Tapa","importe"
 select pg_temp.flush();
 select is(pg_temp.lineas(pg_temp.op('l1')), '10016:5.00:Tapa', 'queda qué se repuso y cuánto');
 select throws_ok($$select pg_temp.vende('x', '[]', '[{"detalle":" ","importe":5}]', 5)$$, 'P0001', null, 'sin detalle tampoco ella');
-select throws_like($$select public.registrar_ingreso('ri', jsonb_build_object('concepto', '10016', 'importe', 5, 'fondo', (select fondo from public.v_conceptos where codigo = '10016'), 'pagador', 'Ana Ficticia'))$$,
-  '%se cobra en «Vender material»%', 'en Otros ingresos no: ahí el detalle no es obligatorio');
+select lives_ok($$select public.registrar_ingreso('ri', jsonb_build_object('concepto', '10016', 'importe', 5, 'fondo', (select fondo from public.v_conceptos where codigo = '10016'), 'pagador', 'Ana Ficticia'))$$,
+  'y en Otros ingresos, donde la pantalla la ofrece desde el QA del 28-dic');
 
 -- ============================================================ precio fijo y AUX habilitado
 reset role;

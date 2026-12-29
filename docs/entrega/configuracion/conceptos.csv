@@ -52,7 +52,7 @@ EG-6115005;Bono de cumpleaños;Egreso (gasto);EG;Contabilidad y Administración;
 EG-1110102;Caja chica / desembolso;Egreso (gasto);TR;Contabilidad y Administración;1110109;al registrar;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
 EG-6111102;Colaboración a instituciones y OTB;Egreso (gasto);EG;Contabilidad y Administración;6111102;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-6110117;Comité consultivo;Egreso (gasto);EG;Contabilidad y Administración;6110117;al registrar;libre;2026-01-01;;;no;no;listo;;;
-EG-6110117-2;Cuota mortuoria;Egreso (gasto);EG;Contabilidad y Administración;6120104;al registrar;libre;2026-01-01;;;no;no;por validar;¿Es gasto del sindicato o dinero recaudado para terceros?;;
+EG-6110117-2;Cuota mortuoria;Egreso (gasto);EG;Contabilidad y Administración;6120104;al registrar;libre;2026-01-01;;;no;no;no se carga;Va como EG-6120104 (lista de egresos del QA del 28-dic). Sigue por confirmar si hay dinero recaudado para terceros;;
 EG-6115006;Deporte, habilitaciones y arbitrajes;Egreso (gasto);EG;Contabilidad y Administración;6120201;FON-PDE;libre;2026-01-01;;;no;no;listo;;;
 EG-1110301;Depósito bancario;Egreso (gasto);TR;Contabilidad y Administración;1110301;al registrar;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
 EG-61150;Derecho de uso de frecuencia;Egreso (gasto);EG;Contabilidad y Administración;6111003;al registrar;libre;2026-01-01;;;no;no;listo;;;
@@ -63,7 +63,6 @@ EG-2120201;Devolución de préstamos;Egreso (gasto);EG;Contabilidad y Administra
 EG-6115001-2;Devoluciones de préstamos;Egreso (gasto);EG;Contabilidad y Administración;2120101;al registrar;libre;2026-01-01;;;si;no;no se carga;Se registra en Cuentas por cobrar y por pagar;;
 EG-6110108;Dietas de directorio;Egreso (gasto);EG;Contabilidad y Administración;6110108;al registrar;libre;2026-01-01;;;si;no;listo;;;
 EG-6110109;Dietas Tribunal de Honor;Egreso (gasto);EG;Contabilidad y Administración;6110109;al registrar;libre;2026-01-01;;;si;no;listo;;;
-EG-6110801;Elaboración de panters, letreros y logos;Egreso (gasto);EG;Contabilidad y Administración;1130106;al registrar;libre;2026-01-01;;;no;no;no se carga;Se registra en Compra de materiales, sobre el artículo (panter, letrero o logo). Un gasto para uso propio no tiene concepto;;
 EG-6110205;Fotocopias e impresiones;Egreso (gasto);EG;Contabilidad y Administración;6110205;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-2120102;Garantía de departamentos;Egreso (gasto);EG;Contabilidad y Administración;2140103;sin fondo;libre;2026-01-01;;;si;no;por validar;La devolución se hace en Cuentas: ¿este es para una garantía que entrega el sindicato (1140201)?;;
 EG-6115001-3;Gastos radiomóvil;Egreso (gasto);EG;Contabilidad y Administración;6110704;al registrar;libre;2026-01-01;;;no;no;listo;;;
@@ -87,7 +86,7 @@ EG-6110201;Material de escritorio;Egreso (gasto);EG;Contabilidad y Administraci�
 EG-6110203;Limpieza y bioseguridad;Egreso (gasto);EG;Contabilidad y Administración;6110203;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-11309;Neumáticos;Egreso (gasto);EG;Contabilidad y Administración;1130105;al registrar;libre;2026-01-01;;;no;no;no se carga;Se registra en Compra de materiales, sobre el artículo (llantas). Un gasto para uso propio no tiene concepto;;
 EG-6110601-2;Pago de alquiler;Egreso (gasto);EG;Contabilidad y Administración;6110601;al registrar;libre;2026-01-01;;;no;no;listo;;;
-EG-6115001-6;Seguro integrado de transporte;Egreso (gasto);EG;Contabilidad y Administración;6120106;al registrar;libre;2026-01-01;;;no;no;por validar;¿Es gasto propio o traslado de lo recaudado?;;
+EG-6115001-6;Seguro integrado de transporte;Egreso (gasto);EG;Contabilidad y Administración;6120106;al registrar;libre;2026-01-01;;;no;no;no se carga;Va como EG-6120106 (lista de egresos del QA del 28-dic). Sigue por confirmar si hay traslado de lo recaudado;;
 EG-6110403;Servicio de auditoría;Egreso (gasto);EG;Contabilidad y Administración;6110403;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-6115001-7;Servicio de transporte;Egreso (gasto);EG;Contabilidad y Administración;6110703;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-1120602;Préstamo al afiliado;Egreso (gasto);EG;Contabilidad y Administración;1120602;al registrar;libre;2026-01-01;;;si;no;no se carga;Se registra en Cuentas por cobrar y por pagar;;
@@ -110,6 +109,28 @@ EG-6110101;Sueldos del personal administrativo;Egreso (gasto);EG;Contabilidad y 
 EG-1130901-2;Venta de llantas (en egresos);Egreso (gasto);EG;Contabilidad y Administración;1130105;al registrar;libre;2026-01-01;;;no;no;no se carga;"Se registra en Compra de materiales, sobre el artículo (llantas); su venta, en Vender";;
 EG-6110108-3;Viáticos de directorio;Egreso (gasto);EG;Contabilidad y Administración;1120303;al registrar;libre;2026-01-01;;;si;no;no se carga;Se registra en Cuentas por cobrar y por pagar;;
 EG-6115001-10;Gastos de representación;Egreso (gasto);EG;Contabilidad y Administración;6111105;al registrar;libre;2026-01-01;;;no;no;listo;;;
+EG-6110103;Aguinaldos;Egreso (gasto);EG;Contabilidad y Administración;6110103;al registrar;libre;2026-01-01;;;si;no;por validar;La cuenta 6110103 está inactiva en el plan de cuentas: activarla antes;;
+EG-6110104;Aportes patronales y obligaciones laborales;Egreso (gasto);EG;Contabilidad y Administración;6110104;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6110104 está inactiva en el plan de cuentas: activarla antes;;
+EG-6110105;Indemnizaciones del personal;Egreso (gasto);EG;Contabilidad y Administración;6110105;al registrar;libre;2026-01-01;;;si;no;por validar;La cuenta 6110105 está inactiva en el plan de cuentas: activarla antes;;
+EG-6110106;Otros haberes del personal;Egreso (gasto);EG;Contabilidad y Administración;6110106;al registrar;libre;2026-01-01;;;si;no;por validar;La cuenta 6110106 está inactiva en el plan de cuentas: activarla antes;;
+EG-6110111;Viáticos de directorio;Egreso (gasto);EG;Contabilidad y Administración;6110111;al registrar;libre;2026-01-01;;;si;no;listo;;;
+EG-6110304;Otros servicios básicos;Egreso (gasto);EG;Contabilidad y Administración;6110304;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6110304 está inactiva en el plan de cuentas: activarla antes;;
+EG-6110503;Otros trámites administrativos;Egreso (gasto);EG;Contabilidad y Administración;6110503;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6110503 está inactiva en el plan de cuentas: activarla antes;;
+EG-6110602;Seguros propios del sindicato;Egreso (gasto);EG;Contabilidad y Administración;6110602;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6110602 está inactiva en el plan de cuentas: activarla antes;;
+EG-6110801;Panters, letreros y logos para uso propio;Egreso (gasto);EG;Contabilidad y Administración;6110801;al registrar;libre;2026-01-01;;;no;no;listo;;;
+EG-6110802;Neumáticos y materiales de uso propio;Egreso (gasto);EG;Contabilidad y Administración;6110802;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6110802 está inactiva en el plan de cuentas: activarla antes;;
+EG-6110903;Mantenimiento de sistemas y equipos;Egreso (gasto);EG;Contabilidad y Administración;6110903;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6110903 está inactiva en el plan de cuentas: activarla antes;;
+EG-6111005;Otros impuestos y gastos fiscales;Egreso (gasto);EG;Contabilidad y Administración;6111005;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6111005 está inactiva en el plan de cuentas: activarla antes;;
+EG-6120101;Insumos y abarrotes del Canastón entregados;Egreso (gasto);EG;Contabilidad y Administración;6120101;FON-PCA;libre;2026-01-01;;;no;no;listo;;;
+EG-6120102;Logística y entrega del Canastón;Egreso (gasto);EG;Contabilidad y Administración;6120102;FON-PCA;libre;2026-01-01;;;no;no;listo;;;
+EG-6120104;Cuota mortuoria y apoyo por fallecimiento;Egreso (gasto);EG;Contabilidad y Administración;6120104;FON-FAS;libre;2026-01-01;;;no;no;listo;;;
+EG-6120105;Beneficios FAS no reembolsables;Egreso (gasto);EG;Contabilidad y Administración;6120105;FON-FAS;libre;2026-01-01;;;no;no;por validar;La cuenta 6120105 está inactiva en el plan de cuentas: activarla antes;;
+EG-6120106;Seguro integrado de transporte y apoyo a socios;Egreso (gasto);EG;Contabilidad y Administración;6120106;FON-FAS;libre;2026-01-01;;;no;no;listo;;;
+EG-6120203;Agasajos y eventos institucionales;Egreso (gasto);EG;Contabilidad y Administración;6120203;FON-PFE;libre;2026-01-01;;;no;no;listo;;;
+EG-6120204;Otros beneficios sociales a socios;Egreso (gasto);EG;Contabilidad y Administración;6120204;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6120204 está inactiva en el plan de cuentas: activarla antes;;
+EG-6130104;Gastos de compra de terreno (no se suman al terreno);Egreso (gasto);EG;Contabilidad y Administración;6130104;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6130104 está inactiva en el plan de cuentas: activarla antes;;
+EG-6310103;Otros gastos financieros;Egreso (gasto);EG;Contabilidad y Administración;6310103;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 6310103 está inactiva en el plan de cuentas: activarla antes;;
+EG-5120101;Costos directos de otros servicios;Egreso (gasto);EG;Contabilidad y Administración;5120101;al registrar;libre;2026-01-01;;;no;no;por validar;La cuenta 5120101 está inactiva en el plan de cuentas: activarla antes;;
 TRASP;Traspaso entre cajas;Traspaso entre cajas;TR;Contabilidad y Administración;4210201 + 6310201;sin fondo;libre;2026-01-01;;;no;no;listo;;;Lo necesita el pase de caja a banco. La cuenta es «ganancia + pérdida» por diferencia de cambio
 DEUDAE;Cobros de deudas y préstamos recibidos;Cobro de una cuenta por cobrar;RC;Solo Contabilidad;4210201 + 6310201;sin fondo;libre;2026-01-01;deuda_entrada;;si;no;listo;;;La cuenta es «ganancia + pérdida» por diferencia de cambio
 DEUDAS;Préstamos entregados y pagos de deudas;Egreso (gasto);EG;Solo Contabilidad;4210201 + 6310201;sin fondo;libre;2026-01-01;deuda_salida;;si;no;listo;;;La cuenta es «ganancia + pérdida» por diferencia de cambio

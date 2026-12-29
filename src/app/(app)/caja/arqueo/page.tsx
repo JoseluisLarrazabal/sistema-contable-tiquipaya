@@ -5,6 +5,7 @@ import { ARQUEO, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { Icono } from "@/components/icono";
+import { UUID } from "@/lib/socios-entrada";
 import { Arqueo, type Datos, type Historial } from "./arqueo";
 
 export const metadata = { title: "Arqueo de caja" };
@@ -34,15 +35,18 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
   const sp = await searchParams;
   const pedida = Array.isArray(sp.caja) ? sp.caja[0] : sp.caja;
   const supabase = await crearCliente();
-  // Solo las cajas de efectivo que esta persona puede contar: un banco no se arquea.
+  // Las cajas de efectivo que se le ofrecen para contar: un banco no se arquea.
   const lista = await supabase.rpc("cajas_arqueo");
   const errLista = manejar("cajas_arqueo", lista.error);
-  const cajas = (lista.data ?? []) as CajaFila[];
-  const elegida = cajas.find((c) => c.id === pedida) ?? cajas[0];
-  const [datos, historial] = elegida
-    ? await Promise.all([supabase.rpc("arqueo_datos", { p_caja: elegida.id }), supabase.rpc("arqueos_anteriores", { p_caja: elegida.id, p_limite: 30 })])
+  const ofrecidas = (lista.data ?? []) as CajaFila[];
+  // Contabilidad llega por un enlace (Cierre, campana) a la caja de otra persona: se abre aunque no esté entre las suyas.
+  const deEnlace = !propias && pedida && UUID.test(pedida) && !ofrecidas.some((c) => c.id === pedida) ? pedida : undefined;
+  const id = deEnlace ?? (ofrecidas.find((c) => c.id === pedida) ?? ofrecidas[0])?.id;
+  const [datos, historial] = id
+    ? await Promise.all([supabase.rpc("arqueo_datos", { p_caja: id }), supabase.rpc("arqueos_anteriores", { p_caja: id, p_limite: 30 })])
     : [null, null];
   const errDatos = manejar("arqueo_datos", datos?.error ?? null) || manejar("arqueos_anteriores", historial?.error ?? null);
+  const cajas = deEnlace && datos?.data ? [...ofrecidas, (datos.data as Datos).caja as CajaFila] : ofrecidas;
 
   return (
     <section className="view" aria-labelledby="titulo">
@@ -50,20 +54,20 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
       <h1 id="titulo" className="h1-caja">Arqueo de caja</h1>
       {errLista || errDatos ? (
         <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar el arqueo. Intenta de nuevo.</p>
-      ) : cajas.length === 0 || !elegida || !datos?.data ? (
-        <p className="hint">{propias ? "No tienes una caja para contar. Pídela a Contabilidad en Configuración, Cajas." : "No hay cajas configuradas."}</p>
+      ) : !id || !datos?.data ? (
+        <p className="hint">{propias ? "No tienes una caja para contar. Pídela a Contabilidad en Configuración, Cajas." : "No tienes una caja para contar. Se asignan en Configuración, Cajas y bancos."}</p>
       ) : (
         <>
           <ul className="cajas cajas-arq" aria-label="Caja a contar">
             {cajas.map((c) => (
               <li key={c.id}>
-                <Link href={`/caja/arqueo?caja=${c.id}`} className="caja-card" aria-current={c.id === elegida.id ? "true" : undefined}>
+                <Link href={`/caja/arqueo?caja=${c.id}`} className="caja-card" aria-current={c.id === id ? "true" : undefined}>
                   <span className="caja-nom">{c.nombre}<small>{c.codigo} · {c.moneda === "USD" ? "dólares" : "bolivianos"}</small></span>
                 </Link>
               </li>
             ))}
           </ul>
-          <Arqueo key={elegida.id} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} veCierre={!propias} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
+          <Arqueo key={id} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} veCierre={!propias} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
         </>
       )}
     </section>

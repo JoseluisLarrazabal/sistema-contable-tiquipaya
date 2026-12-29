@@ -29,6 +29,8 @@ select public.configurar_serie('HR', 'HR', 0);
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
 select public.guardar_caja('AHO', 'Caja ahorro Bs', 'ahorro', 'BOB', '12');
 select public.guardar_caja('IUS', 'Caja ingresos USD', 'ingresos', 'USD', '13');
+-- La auxiliar cuenta solo lo que tiene asignado; «la única» ya no la hace suya en el arqueo.
+select public.asignar_caja('a0000000-0000-0000-0000-00000000000d', t, 'BOB', c) from (values ('ingresos', 'ING'), ('ahorro', 'AHO')) v (t, c);
 select public.guardar_concepto('LIBRE', 'Otro ingreso', 'ingreso_libre', 'HR', null, false, true);
 select public.guardar_regla('LIBRE', 'entrada', null, '2025-01-01', '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","cuenta":"41","importe":"total"}]');
 select app.registrar_operacion(jsonb_build_object('sentido', 'entrada', 'caja', 'ING', 'idempotency_key', 'k-1',
