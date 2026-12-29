@@ -9,7 +9,7 @@
 
 ## Parte 1: ver y contar
 
-La auxiliar entra a «Cajas y arqueo»: saldos y movimientos de las cajas que cuenta. Migración `20270225100000`. No ve bancos ni cajas de otra persona. Ve todo lo que entra y sale de su caja, aunque lo registre Contabilidad.
+La auxiliar entra a «Cajas y arqueo»: saldos y movimientos de las cajas que tiene asignadas. Migración `20270225100000`. No ve bancos ni cajas de otra persona. Ve todo lo que entra y sale de su caja, aunque lo registre Contabilidad.
 
 ## Parte 2: precierre y cierre propios
 

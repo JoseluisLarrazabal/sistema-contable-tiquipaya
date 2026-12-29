@@ -16,7 +16,7 @@ Actualizado el 29-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 
 ### Siguiente paso concreto
 
-**Auxiliar en sus cajas (CTO y contadora, 29-dic).** Primera parte, #200: entra a «Cajas y arqueo» y ve saldos y movimientos solo de las cajas que cuenta (migración `20270225100000_cajas_auxiliar`). Segunda parte, por construir: precierre y cierre de sus cajas sin frenar a la contadora, en [`plan-cierre-por-caja.md`](plan-cierre-por-caja.md). La caja especial de ahorros se le asigna en Configuración, Cajas.
+**Auxiliar en sus cajas (CTO y contadora, 29-dic).** Primera parte, #200: entra a «Cajas y arqueo» y ve saldos y movimientos solo de las cajas que tiene asignadas (migración `20270225100000_cajas_auxiliar`). Segunda parte, por construir: precierre y cierre de sus cajas sin frenar a la contadora, en [`plan-cierre-por-caja.md`](plan-cierre-por-caja.md). La caja especial de ahorros se le asigna en Configuración, Cajas.
 
 **Impresión en Cobrar (CTO, 29-dic; #199, publicado).** El recibo sale siempre en rollo de 80 mm con el ahorro en el mismo recibo; la hoja de ruta, en papel oficio sobre su formulario. Falta la prueba en papel del CEO en el Windows de la contadora.
 
