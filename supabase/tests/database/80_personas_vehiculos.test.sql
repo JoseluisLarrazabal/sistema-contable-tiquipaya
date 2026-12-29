@@ -460,7 +460,7 @@ set local request.jwt.claims = '{"sub":"a0000000-0000-0000-0000-00000000000c","r
 -- La baja respeta el inicio de cada vigencia (placa o titularidad, la que empiece más tarde).
 select throws_ok($$select public.dar_baja_vehiculo((select v from ids where k = 'vbj1'), '2020-06-01')$$, 'P0001', 'fecha de baja inválida', 'baja anterior al inicio de la placa (la titularidad ya había empezado)');
 select throws_ok($$select public.dar_baja_vehiculo((select v from ids where k = 'vbj2'), '2020-06-01')$$, 'P0001', 'fecha de baja inválida', 'baja anterior al inicio de la titularidad (la placa ya había empezado)');
-select lives_ok($$select public.dar_baja_vehiculo((select v from ids where k = 'vbj1'), '2021-01-01')$$, 'baja el mismo día en que empieza la última vigencia');
+select lives_ok($$select public.dar_baja_vehiculo((select v from ids where k = 'vbj1'), '2021-01-01', 'prueba')$$, 'baja el mismo día en que empieza la última vigencia');
 
 -- CON corrige cualquier día, como ADM (ROL-04).
 select lives_ok($$select public.corregir_placa((select v from ids where k = 'vayer'), 'AYR999', null, 'tipeo')$$, 'CON corrige una placa creada hace dos días');
@@ -663,7 +663,7 @@ select throws_ok($$select public.corregir_titular((select v from ids where k = '
 select throws_ok($$select public.corregir_titular((select v from ids where k = 'bv1'), (select v from ids where k = 'juan'), null, 'x')$$, 'P0002', 'persona no encontrada', 'B no usa una persona de A como titular corregido');
 select throws_ok($$select public.reactivar_vehiculo((select v from ids where k = 'v2'), 'BBB111', (select v from ids where k = 'bjuan'), '2024-01-01', 'x')$$, 'P0002', 'vehículo no encontrado', 'B no reactiva un vehículo de A');
 select lives_ok($$insert into ids select 'bv2', public.registrar_vehiculo(null, 'camioneta', null, 'BBB222', (select v from ids where k = 'bjuan'), '2020-01-01')$$, 'B registra otro vehículo');
-select lives_ok($$select public.dar_baja_vehiculo((select v from ids where k = 'bv2'), '2021-01-01')$$, 'B da de baja su vehículo');
+select lives_ok($$select public.dar_baja_vehiculo((select v from ids where k = 'bv2'), '2021-01-01', 'prueba')$$, 'B da de baja su vehículo');
 select throws_ok($$select public.reactivar_vehiculo((select v from ids where k = 'bv2'), 'BBB333', (select v from ids where k = 'juan'), '2024-01-01', 'x')$$, 'P0002', 'persona no encontrada', 'B no reactiva con un titular de A');
 
 -- ===================================================== anon y sin membresía

@@ -4,14 +4,15 @@ import { LECTURA, soloMira } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
+import { sumarDias } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
-import { autorizarCompra, cambiarCategoria, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, marcarDerechoTrabajo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
+import { autorizarCompra, cambiarCategoria, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, deshacerBajaVehiculo, guardarHojasPrevias, guardarVehiculo, marcarDerechoTrabajo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
 import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
 import { CamposDerecho, CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
-import { autorizacionHojas, bloqueos, derechoTrabajo, deudasAlBaja, fichaVehiculo, hojasPrevias, idValido, nombrePersona, ultimaGestionPrevia, type Historia } from "../../datos";
+import { autorizacionHojas, bajasDeHoy, bloqueos, derechoTrabajo, deudasAlBaja, fichaVehiculo, hojasPrevias, idValido, nombrePersona, ultimaGestionPrevia, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
@@ -53,7 +54,6 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const ctx = await exigirRol(...LECTURA);
   const id = idValido((await params).id);
   const sp = await searchParams;
-  const bajaHecha = sp.aviso === "baja";
   const { vehiculo: v, historia, lineas, categorias } = await fichaVehiculo(id);
   const bloqueado = await bloqueos({ p_vehiculo: id });
   const hoy = hoyIso();
@@ -73,10 +73,14 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const placas = historia.filter((h) => h.tipo === "placa");
   const titulares = historia.filter((h) => h.tipo === "titular");
   const baja = v.baja_fecha !== null;
+  const bajaDeHoy = v.baja_fecha === hoy; // se puede deshacer, y todavía no reactivar (la base exige una fecha posterior a la baja)
   // De baja no hay placa ni titular vigentes: se muestran los últimos.
   const placa = v.placa_actual ?? placas[0]?.valor;
   const titular = v.titular_nombre ?? titulares[0]?.valor;
   const titularId = v.titular_id ?? titulares[0]?.persona_id;
+  // Si la misma baja cerró algo más de su titular fue la baja del socio: se deshace entera, en su ficha.
+  const deHoy = bajaDeHoy && titularId && !soloMira(ctx.rol) ? await bajasDeHoy(titularId) : [];
+  const conElSocio = deHoy.some((b) => b.id !== v.id && b.cuando === deHoy.find((x) => x.id === v.id)?.cuando);
   const ultimo = baja && titularId ? await nombrePersona(titularId) : undefined; // al reactivar se propone
   return (
     <section className="view soc" aria-labelledby="titulo">
@@ -87,7 +91,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
       </header>
       <p><Link href={rutaVehiculo(v.id)}>Ver el kardex: semanas compradas y recibos</Link></p>
       <AvisoPagina />
-      {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
+      {sp.aviso === "baja" && baja && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
+      {sp.aviso === "deshecha" && !baja && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja deshecha: el vehículo sigue como estaba.</span></p>}
       <div className="veh">
         <div className="veh-main">
           <div className="plate">{placa ? formatearPlaca(placa) : "Sin placa"}</div>
@@ -106,7 +111,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         </div>
         <AvisoBloqueo filas={bloqueado} />
         {baja && (
-          <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
+          <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta {bajaDeHoy ? "deshacer la baja" : "reactivarlo"}.</span></div></div>
         )}
         {derecho && !baja && (
           <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span>
@@ -142,7 +147,20 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         </div>
 
         {!soloMira(ctx.rol) && <div className="soc-col">
-          {baja ? (
+          {bajaDeHoy && conElSocio ? (
+            <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span>
+              Esta baja fue parte de la baja del socio. <Link href={`/socios/persona/${titularId}`}>Deshazla en su ficha</Link>: solo se puede hoy.
+            </span></div></div>
+          ) : bajaDeHoy ? (
+            <details className="acc" name="acciones" open>
+              <summary>Deshacer la baja</summary>
+              <p className="hint">Vuelve a quedar como estaba: la misma placa y el mismo titular. Solo se puede hoy; desde mañana se reactiva.</p>
+              <FormAccion accion={deshacerBajaVehiculo} boton="Deshacer la baja">
+                <input type="hidden" name="vehiculo" value={v.id} />
+                <Motivo id="db-motivo" obligatorio />
+              </FormAccion>
+            </details>
+          ) : baja ? (
             <details className="acc" name="acciones" open>
               <summary>Reactivar el vehículo</summary>
               <p className="hint">Abre una placa y un titular nuevos con el mismo vehículo. La fecha debe ser posterior a la baja.</p>
@@ -150,7 +168,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 <input type="hidden" name="vehiculo" value={v.id} />
                 <Campo id="re-placa" name="placa" etiqueta="Placa" required maxLength={12} defaultValue={placa} />
                 <ElegirPersona nombre="persona" etiqueta="Titular" inicial={ultimo} />
-                <Fecha id="re-desde" hoy={hoy} etiqueta="Reactivado desde" />
+                <Fecha id="re-desde" hoy={hoy} min={sumarDias(v.baja_fecha!, 1)} etiqueta="Reactivado desde" />
                 <Motivo id="re-motivo" obligatorio />
               </FormAccion>
             </details>
@@ -203,7 +221,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 <FormAccion accion={darBajaVehiculo} boton="Dar de baja">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Fecha id="bj-desde" hoy={hoy} etiqueta="Baja desde" />
-                  <Motivo id="bj-motivo" />
+                  <Motivo id="bj-motivo" obligatorio />
                 </FormAccion>
               </details>
 

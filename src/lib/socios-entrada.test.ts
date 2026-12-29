@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional, numeroMovil, minDesdeDerecho } from "./socios-entrada.ts";
+import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional, numeroMovil, minDesdeDerecho, placaRara, nombreRaro } from "./socios-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 
@@ -72,4 +72,14 @@ test("número de móvil: 00, sin ceros delante, y los S en una sola forma", () =
   assert.deepEqual(["777", "00", "S11", "s 11", "S-11"].map(m), ["777", "00", "S11", "S11", "S11"]);
   assert.equal(m(" "), null);
   for (const v of ["0777", "0", "000", "S0", "S011", "T1", "11S", "1234567"]) assert.throws(() => m(v), Invalida, v);
+});
+
+test("placa rara: no son 3 o 4 números y 3 letras", () => {
+  for (const v of ["4821KTR", "4821 ktr", "482-KTR", "KTR 4821", "1010KAX", "12AB3C4"]) assert.equal(placaRara(v), false, v);
+  for (const v of ["ABC", "99999 ZZZZZ", "4821KT", "4821KTRA", "48213KTR", "48KTR", "4821", "4821KTÑ"]) assert.equal(placaRara(v), true, v);
+});
+
+test("nombre raro: números o símbolos", () => {
+  for (const v of ["María de la Peña", "O'Brien Pérez-Soliz", "Juan C. Quispe", "D’Angelo"]) assert.equal(nombreRaro(v), false, v);
+  for (const v of ["Juan 2", "Pedro (hijo)", "Ana/Beto", "PRUEBA ##"]) assert.equal(nombreRaro(v), true, v);
 });

@@ -222,7 +222,7 @@ comprobar "(d2) el cobro quedó a 100 y la tarifa de hoy en 90" "100.00/90.00" \
 
 # ---------------------------------------------------------------- (e) cobro contra transferencia y baja
 tr() { echo "begin; $(jwt $ADM) select public.transferir_vehiculo('$(vid $1)', '$T2', '$HOY'); select pg_sleep(${2:-0}); commit;"; }
-bj() { echo "begin; $(jwt $ADM) select public.dar_baja_vehiculo('$(vid $1)', '$HOY'); select pg_sleep(${2:-0}); commit;"; }
+bj() { echo "begin; $(jwt $ADM) select public.dar_baja_vehiculo('$(vid $1)', '$HOY', 'prueba'); select pg_sleep(${2:-0}); commit;"; }
 persona() { q -c "select persona_id from app.operacion where org_id='$ORG' and revierte_a is null and grupo_id = '$(clave "$1")' limit 1"; }
 # e1: la transferencia llega primero; el cobro espera y se hace al nuevo titular.
 sesion e1 "$(tr 11 3)"

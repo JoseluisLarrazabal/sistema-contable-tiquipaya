@@ -118,7 +118,7 @@ select is((select vehiculo_id from app.operacion where idempotency_key = 'ahorro
 
 -- ============================================================ dado de baja sin otro titular no es «de otro titular»
 select pg_temp.ahorra('a5', 'juan', 'v1', 100);
-select public.dar_baja_vehiculo(pg_temp.v('v1'));
+select public.dar_baja_vehiculo(pg_temp.v('v1'), null, 'prueba');
 select results_eq($$select placa, saldo, anterior, baja from public.ahorro_por_vehiculo(p_vehiculo => pg_temp.v('v1'))$$,
   $$values ('1001ABC', 100.00, false, true)$$, 'se marca la baja, no un titular anterior');
 select is((select string_agg(distinct coalesce(vehiculo_id::text, 'sin'), ',') || ' ' || count(*) from public.ahorro_movimientos(pg_temp.v('juan'), p_sin_vehiculo => true)),

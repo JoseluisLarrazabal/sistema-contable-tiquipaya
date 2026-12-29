@@ -9,7 +9,7 @@ export function FormPersona({ persona }: { persona?: Persona }) {
   const p = persona;
   return (
     <FormAccion accion={guardarPersona} boton={p ? "Guardar datos" : "Registrar persona"}>
-      {p && <input type="hidden" name="id" value={p.id} />}
+      {p && <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="nombre_actual" value={p.nombre} /></>}
       <Campo id="nombre" name="nombre" etiqueta="Nombre completo" required maxLength={120} defaultValue={p?.nombre} />
       <div className="field">
         <label htmlFor="tipo">Tipo</label>

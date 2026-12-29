@@ -20,10 +20,13 @@ async function Socios() {
     <section className="view soc" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-soc">Socios y vehículos</h1>
       <BuscarSocio />
-      {!mira && <div className="soc-alta">
-        <Link href="/socios/persona/nueva" className="btn">Registrar persona</Link>
-        <Link href="/socios/vehiculo/nuevo" className="btn">Registrar vehículo</Link>
-      </div>}
+      <div className="soc-alta">
+        <Link href="/socios/lista" className="btn">Ver la lista</Link>
+        {!mira && <>
+          <Link href="/socios/persona/nueva" className="btn">Registrar persona</Link>
+          <Link href="/socios/vehiculo/nuevo" className="btn">Registrar vehículo</Link>
+        </>}
+      </div>
       <p className="hint">Busca por placa (también las anteriores), nombre, documento o código.{!mira && " Para registrar un vehículo, la persona titular debe existir primero."}</p>
     </section>
   );

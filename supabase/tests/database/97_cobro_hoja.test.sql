@@ -84,7 +84,7 @@ insert into ids select 'maria', public.guardar_persona(null, 'S-002', 'María G�
 insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta', null, '100' || n || 'ABC', (select v from ids where k = 'juan'), pg_temp.hoy() - 10)
 from generate_series(1, 9) n;
 insert into ids select 'vbaja', public.registrar_vehiculo('VBAJA', 'hoja_ruta', null, '2000XYZ', (select v from ids where k = 'juan'), pg_temp.hoy() - 10);
-select public.dar_baja_vehiculo((select v from ids where k = 'vbaja'));
+select public.dar_baja_vehiculo((select v from ids where k = 'vbaja'), null, 'prueba');
 insert into app.vehiculo (org_id, codigo, modalidad) values ('aaaaaaaa-0000-0000-0000-000000000001', 'VSIN', 'hoja_ruta');
 insert into ids select 'vsin', id from app.vehiculo where codigo = 'VSIN';
 -- KAR-03: las pruebas de cobro no ejercitan el bloqueo por nivelación (eso es la 104): sus vehículos están exentos de las gestiones 2020-2030.
