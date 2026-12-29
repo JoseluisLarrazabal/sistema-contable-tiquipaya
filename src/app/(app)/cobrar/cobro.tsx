@@ -21,7 +21,7 @@ import { salir } from "@/lib/acciones-sesion";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { estadoCobro, marcarAnulados } from "@/lib/anulacion";
-import { RecibosImpresos, useAjuste } from "@/components/recibos-impresos";
+import { RecibosImpresos } from "@/components/recibos-impresos";
 import { cobrar as enviarCobro, cobroDeVehiculo, imprimirRecibos, ultimosCobros, type Cobro, type Reciente } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
 import { AvisoNivelacion } from "./aviso-nivelacion";
@@ -73,7 +73,6 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const [conHoja, setConHoja] = useState(true); // el interruptor de Configuración: se relee con los últimos cobros
   const [errImp, setErrImp] = useState("");
   const [anular, setAnular] = useState<string | null>(null); // grupo del cobro que se anula
-  const [ajuste] = useAjuste();
   const clave = useRef<string | null>(null); // una por cobro pretendido: se conserva en los reintentos y se renueva si cambia lo cobrado
   const envio = useRef<EnvioCobro | null>(null); // el mismo valor que `enviado`, para leerlo sin esperar al render
   const sinRespuesta = useRef(false); // esta clave ya tuvo un envío sin respuesta: un rechazo posterior no prueba que no se registró
@@ -146,7 +145,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   }
 
   // Pide los datos al servidor (queda registrado: lo repetido sale como COPIA), pinta el DOM de impresión y abre el diálogo del navegador.
-  // El recibo y la hoja de ruta van en papeles distintos: dos impresiones.
+  // El recibo sale siempre en rollo, también en un puesto que eligió carta para otras pantallas; la hoja de ruta, en su formulario oficio: dos impresiones.
   async function imprimir(destino: Parameters<typeof imprimirRecibos>[0], papel: Papel) {
     if (imprimiendo) return;
     setImprimiendo(papel);
@@ -774,7 +773,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
         )}
       </aside>
       {puedeAnular && <AnularRecibos destino={anular ? { grupo: anular } : null} alCerrar={() => setAnular(null)} alAnular={alAnular} />}
-      {paraImprimir && <RecibosImpresos recibos={paraImprimir.recibos} hoja={paraImprimir.hoja} ajuste={ajuste} />}
+      {paraImprimir && <RecibosImpresos recibos={paraImprimir.recibos} hoja={paraImprimir.hoja} ajuste={{ papel: "rollo" }} />}
     </>
   );
 }

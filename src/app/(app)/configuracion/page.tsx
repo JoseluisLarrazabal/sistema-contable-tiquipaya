@@ -73,7 +73,7 @@ async function Lista() {
       {edita && <h2 className="sec">Planillas</h2>}
       {edita && <p><Link href="/configuracion/planillas" className="cfg-rev">Conceptos, parámetros, cuentas y encabezado de la boleta</Link></p>}
       <h2 className="sec">Impresión</h2>
-      <p className="hint">Al cobrar se imprime siempre el recibo. La hoja de ruta va aparte, sobre su formulario.</p>
+      <p className="hint">Al cobrar se imprime el recibo, en papel térmico. La hoja de ruta va aparte, sobre su formulario, en papel oficio.</p>
       {edita ? (
         <FormAccion accion={guardarImpresionHoja} boton="Guardar impresión" secundario>
           <div className="field cfg-confirma"><label><input key={String(hoja)} type="checkbox" name="hoja" value="si" defaultChecked={hoja} /> Imprimir la hoja de ruta</label></div>
