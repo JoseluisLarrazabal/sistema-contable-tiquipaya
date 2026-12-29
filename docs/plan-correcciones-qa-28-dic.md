@@ -10,19 +10,21 @@
 
 | Parte | Qué | Migración | Pruebas | Estado |
 |---|---|---|---|---|
-| A. Socios y vehículos | Baja sin perder la placa, dar de baja a un socio, modelo y año, «Categoría», cambio de categoría y de herramienta | `20270221000000` | 237 | En curso |
-| B. Ventanilla, cajas y egresos | «Caja o banco», reposición en Otros ingresos, conceptos sin monto, cada quien ve sus cajas, los dos bancos, conceptos de egreso que faltan | `20270222000000` | 238 | En curso |
-| C. Cobros y Kardex | Hojas pendientes junto a frecuencias, los tres datos sobre las semanas, «Falta pagar», buscador de línea | `20270225000000` | 242 | Después de D |
-| D. Ahorro por vehículo | Saldo, habitual, consulta, registro por separado y devolución por vehículo | `20270224000000` | 240 y 241 | En curso |
-| E. Materiales y reportes | Fechas e impresión del stock, reporte de varias cajas | `20270223000000` | 239 | En curso |
-| F. Impresión en Windows | Los recibos salen diminutos en el equipo de la contadora | — | unitarias | En curso |
+| A. Socios y vehículos | Baja sin perder la placa, dar de baja a un socio, modelo y año, «Categoría», cambio de categoría y de herramienta | `20270221000000` | 237 | En producción (#191, 29-dic) |
+| B. Ventanilla, cajas y egresos | «Caja o banco», reposición en Otros ingresos, conceptos sin monto, cada quien ve sus cajas, los dos bancos, conceptos de egreso que faltan | `20270222000000` | 238 | En producción (#194, 29-dic) |
+| C. Cobros y Kardex | Hojas pendientes junto a frecuencias, los tres datos sobre las semanas, «Falta pagar», buscador de línea | `20270225000000` | 242 | En producción (#193, 29-dic) |
+| D. Ahorro por vehículo | Saldo, habitual, consulta, registro por separado y devolución por vehículo | `20270224000000` | 240 y 241 | En producción (#195, 29-dic) |
+| E. Materiales y reportes | Fechas e impresión del stock, reporte de varias cajas | `20270223000000` | 239 | En producción (#192, 29-dic) |
+| F. Impresión en Windows | Los recibos salen diminutos en el equipo de la contadora | — | unitarias | En producción (#190, 29-dic); falta imprimir en el equipo de la contadora |
 
-Se unen y se aplican por orden de migración: A, B, E, D, C. F no lleva migración.
+Todo publicado el 29-dic, por orden de migración: A, B, E, D, C. F no lleva migración. Lista original: [`fuentes/qa-2026-12-28.md`](fuentes/qa-2026-12-28.md).
+
+Resultado en producción: 145 migraciones, hasta `20270225000000_falta_pagar`; respaldo anterior `~/respaldos-smtt/respaldo-2026-12-29-1132.tar.age`, sin movimientos entre ese respaldo y las migraciones. Creados los 22 conceptos de egreso y el banco `BCO-Ahorros` (1110302); la caja en dólares quedó asignada a Contabilidad.
 
 ## Cómo se interpretó
 
 - **Reposición de material.** Anett pidió su recibo térmico en «Vender material»; 13 minutos después el CEO pidió quitarla de ahí. Se quita de Vender y se cobra en «Otros ingresos», también la auxiliar, con recibo en rollo.
-- **«No hay registro de ahorro por separado» (CEO).** Está en una lista de cosas por corregir, y es posterior a la regla del 28-dic que lo había quitado: se repone el registro de ahorro sin hoja, ahora por vehículo. Se apaga cambiando una sola función (`app.admite_ahorro_suelto`).
+- **«No hay registro de ahorro por separado» (CEO).** Está en una lista de cosas por corregir, y es posterior a la regla del 28-dic que lo había quitado: se repone el registro de ahorro sin hoja, ahora por vehículo. 
 - **Ahorro por vehículo.** Cada vehículo tiene su saldo. Si cambió de titular, lo que ahorró el anterior sigue a su nombre con ese vehículo: así cuadra con el auxiliar contable por persona y con la devolución por venta de la línea.
 - **«Quitar todas las cuentas que no son» (CEO, Caja).** No se borra ninguna: una caja con movimientos no se puede borrar. Se dejan de mostrar las que nadie usa. Contabilidad ve la suya general, la de ahorro y la de dólares, y los bancos; la auxiliar, las dos suyas.
 - **Los dos bancos.** El general ya existía. Se crea el de ahorros en `1110302` («Banco cuenta Otros Ingresos M/N», nombre del CEO del 26-dic) con el banco y el número por completar en Configuración.
@@ -128,3 +130,18 @@ El recibo no declara el tamaño del papel y usa el que tenga elegido Chrome. En 
 - Cada parte: `tsc`, unitarias, pgTAP de lo tocado, `build` y la pantalla en un navegador con datos ficticios.
 - Antes de publicar: CI verde, gates de la regla 2, respaldo y `--dry-run`.
 - Después: la base y la web en producción, solo lectura.
+
+### Hecho
+
+- Cada flujo se recorrió con Playwright en una copia local con datos ficticios, como Contabilidad y como auxiliar, en escritorio y a 390 px, con las cinco partes juntas: bajas, categoría y corrección de su fecha, herramienta, modelo y año, cobros y ventas en caja y en banco, boleta repetida, arqueo, stock por fechas, reporte de varias cajas, pendientes, ahorro (registrar, devolver, consultar, habitual, dólares) y completar los datos del banco.
+- pgTAP, concurrencia y unitarias en verde sobre el mismo contenido que se unió.
+
+### Sin verificar
+
+- Un recibo impreso en papel desde el equipo Windows de la contadora.
+- El tiempo de «Falta pagar» con los 949 vehículos reales (en local, con 950 ficticios, 2 s al final de 2027).
+
+### Pendiente
+
+- Completar banco y número de la cuenta de ahorros en Configuración, «Cajas y bancos».
+- Retirar `ahorro_general`, `ahorro_de_persona` y `registrar_persona_con_ahorro`, sin uso en la web.
