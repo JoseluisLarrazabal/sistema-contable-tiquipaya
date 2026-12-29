@@ -1,6 +1,6 @@
 -- QA del 29-dic, entrega A: la baja pide motivo y se deshace el mismo día; nombre repetido; lista de socios. Hoy, en la prueba: 10-jun-2027.
 begin;
-select plan(35);
+select plan(37);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select coalesce(nullif(current_setting('prueba.hoy', true), '')::date, date '2027-06-10') $$;
 
@@ -91,17 +91,33 @@ select is(public.persona_con_nombre('Persona Ficticia Ana', pg_temp.v('ana')), n
 
 -- ============================================================ lista
 create function pg_temp.lista(p jsonb) returns text language sql as $$
-  select concat(r ->> 'total', ': ', (select string_agg(concat_ws(' ', f ->> 'codigo', coalesce(f ->> 'placa', '-'), f ->> 'estado'), ', ') from jsonb_array_elements(r -> 'filas') f))
+  select concat(r ->> 'total', ': ', (select string_agg(concat_ws(' ', f ->> 'codigo', coalesce(f ->> 'placa', '-'), f ->> 'estado',
+    case when (f ->> 'titular_bloqueado')::boolean then 'titular-bloqueado' end), ', ') from jsonb_array_elements(r -> 'filas') f))
   from public.lista_socios(p ->> 't', p ->> 'e', p ->> 'm', coalesce((p ->> 's')::boolean, false), coalesce((p ->> 'p')::int, 1)) r $$;
+-- S-003 no tiene nada (un proveedor): no sale. S-004 solo afiliación. S-005 afiliada con su único vehículo de baja. S-006 ya transfirió el suyo.
+insert into ids select 'afi', public.guardar_persona(null, 'S-004', 'Persona Q4 Afiliada', null, 'natural');
+insert into ids select 'dina', public.guardar_persona(null, 'S-005', 'Persona Q5 Dina', null, 'natural');
+insert into ids select 'ex', public.guardar_persona(null, 'S-006', 'Persona Q6 Ex', null, 'natural');
+select public.afiliar(pg_temp.v('afi'), pg_temp.v('l1'), '2026-01-01');
+select public.afiliar(pg_temp.v('dina'), pg_temp.v('l1'), '2026-01-01');
+insert into ids select 'g', public.registrar_vehiculo('G', 'hoja_ruta', pg_temp.v('l1'), '1007AAA', pg_temp.v('dina'), '2026-01-01');
+select public.dar_baja_vehiculo(pg_temp.v('g'), '2027-06-09', 'vendido');
+insert into ids select 'h', public.registrar_vehiculo('H', 'hoja_ruta', pg_temp.v('l1'), '1008AAA', pg_temp.v('ex'), '2026-01-01');
+select public.transferir_vehiculo(pg_temp.v('h'), pg_temp.v('beto'));
 select public.bloquear_socio(pg_temp.v('ana'), pg_temp.v('b'), 'debe');
+-- bloqueo a la persona: los vehículos que ya eran suyos siguen comprando
+select public.bloquear_socio(pg_temp.v('beto'), null, 'debe');
 select pg_temp.como('f');
-select is(pg_temp.lista('{}'), '5: S-001 1001AAA activo, S-001 1002AAA bloqueado, S-002 1003AAA baja, S-002 1004AAA activo, S-003 - activo',
-  'una fila por vehículo y las personas sin vehículo; la ve Fiscalización');
-select is(pg_temp.lista('{"e":"baja"}') || ' | ' || pg_temp.lista('{"e":"bloqueados"}'), '1: S-002 1003AAA baja | 1: S-001 1002AAA bloqueado', 'por estado');
-select is(pg_temp.lista('{"m":"radio_movil","s":true}'), '1: S-002 1004AAA activo', 'por modalidad y sin carnet');
+select is(pg_temp.lista('{}'), '9: S-001 1001AAA activo, S-001 1002AAA bloqueado, S-002 1003AAA baja, S-002 1004AAA activo titular-bloqueado, '
+  || 'S-002 1008AAA activo titular-bloqueado, S-004 - activo, S-005 1007AAA baja, S-005 - activo, S-006 - baja',
+  'por vehículo y por socio sin vehículo en servicio; el proveedor no sale; la ve Fiscalización');
+select is(pg_temp.lista('{"e":"baja"}'), '3: S-002 1003AAA baja, S-005 1007AAA baja, S-006 - baja', 'de baja');
+select is(pg_temp.lista('{"e":"bloqueados"}'), '3: S-001 1002AAA bloqueado, S-002 1004AAA activo titular-bloqueado, S-002 1008AAA activo titular-bloqueado',
+  'bloqueados: el vehículo, y el titular aunque el vehículo sí pueda comprar');
+select is(pg_temp.lista('{"m":"radio_movil","s":true}'), '1: S-002 1004AAA activo titular-bloqueado', 'por modalidad y sin carnet');
 select is(pg_temp.lista('{"t":"ficticia ana"}') || ' | ' || pg_temp.lista('{"t":"1003-aaa"}') || ' | ' || pg_temp.lista('{"t":"%"}'),
   '2: S-001 1001AAA activo, S-001 1002AAA bloqueado | 1: S-002 1003AAA baja | 0: ', 'por nombre y placa; los comodines son texto');
-select is(pg_temp.lista('{"p":2}'), '5: ', 'la página 2 está vacía y dice el total');
+select is(pg_temp.lista('{"p":2}'), '9: ', 'la página 2 está vacía y dice el total');
 
 -- ============================================================ placa y titular cambiados hoy mismo y después la baja
 -- el cambio cierra la fila anterior en ayer: hoy solo cierra la baja
@@ -114,6 +130,15 @@ select lives_ok(format('select public.deshacer_baja_vehiculo(%L, ''x'')', pg_tem
 select is(pg_temp.fila('e'), '1005AAA S-002 activo', 'vuelven la placa y el titular últimos');
 select is((select count(*)::int from app.vehiculo_placa where vehiculo_id = pg_temp.v('e') and vigente_hasta is null)
   + (select count(*)::int from app.titularidad where vehiculo_id = pg_temp.v('e') and vigente_hasta is null), 2, 'una sola abierta de cada una');
+
+-- ============================================================ bloqueo puesto a la persona mientras el vehículo estaba de baja
+select pg_temp.como('c');
+insert into ids select 'fa', public.guardar_persona(null, 'S-007', 'Persona Q7 Fabi', null, 'natural');
+insert into ids select 'f', public.registrar_vehiculo('F', 'hoja_ruta', pg_temp.v('l1'), '1009AAA', pg_temp.v('fa'), '2026-01-01');
+select public.dar_baja_vehiculo(pg_temp.v('f'), null, 'error');
+select public.bloquear_socio(pg_temp.v('fa'), null, 'debe frecuencias');
+select public.deshacer_baja_vehiculo(pg_temp.v('f'), 'x');
+select is(app.bloqueo_de(pg_temp.org(), pg_temp.v('f')), 'debe frecuencias', 'deshacer no se salta el bloqueo puesto mientras estaba de baja');
 
 select * from finish();
 rollback;

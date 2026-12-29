@@ -7,6 +7,7 @@ export const ETIQUETA_ESTADO = { activo: "Activo", baja: "De baja", bloqueado: "
 export type FilaSocio = {
   persona_id: string; vehiculo_id: string | null; nombre: string; codigo: string; carnet: boolean;
   placa: string | null; modalidad: string | null; categoria: string | null; movil: string | null; estado: keyof typeof ETIQUETA_ESTADO;
+  titular_bloqueado: boolean; // el bloqueo es de la persona y no alcanza a este vehículo
 };
 export type ListaSocios = { total: number; filas: FilaSocio[] };
 

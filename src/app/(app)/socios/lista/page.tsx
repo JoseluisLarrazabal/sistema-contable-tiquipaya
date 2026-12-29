@@ -61,7 +61,7 @@ async function Lista({ searchParams }: Pick<PageProps<"/socios/lista">, "searchP
         <button type="submit" className="btn">Ver</button>
         {filtrando && <Link href="/socios/lista">Quitar los filtros</Link>}
       </form>
-      <p className="hint" role="status">{total} {total === 1 ? "fila" : "filas"}: una por vehículo, y las personas sin vehículo.</p>
+      <p className="hint" role="status">{total} {total === 1 ? "fila" : "filas"}: una por vehículo, y los socios sin vehículo en servicio.</p>
       <div className="recent" role="region" aria-label="Socios y vehículos" tabIndex={0}>
         <table className="tbl cta-tabla cta-mov">
           <thead>
@@ -77,13 +77,13 @@ async function Lista({ searchParams }: Pick<PageProps<"/socios/lista">, "searchP
                 <td className="col-rec">{x.modalidad ? (ETIQUETA_MODALIDAD[x.modalidad] ?? x.modalidad) : "—"}</td>
                 <td className="cut col-rec" title={x.categoria ?? undefined}>{x.categoria ?? "—"}</td>
                 <td className="cta-mono col-rec">{x.movil ?? "—"}</td>
-                <td><span className={CLASE_ESTADO[x.estado]}>{ETIQUETA_ESTADO[x.estado]}</span></td>
+                <td><span className={CLASE_ESTADO[x.estado]}>{ETIQUETA_ESTADO[x.estado]}</span>{x.titular_bloqueado && <><br /><span className="etq etq-falta">Titular bloqueado</span></>}</td>
               </tr>
             ))}
             {filas.length === 0 && (
               <tr><td colSpan={8} className="vacio">
                 {total > 0 ? <>No hay nada en esta página. <Link href={rutaLista(f)}>Volver a la primera</Link></>
-                  : filtrando ? "Nada coincide con los filtros." : "Todavía no hay personas registradas."}
+                  : filtrando ? "Nada coincide con los filtros." : "Todavía no hay socios registrados."}
               </td></tr>
             )}
           </tbody>

@@ -12,7 +12,7 @@ import { autorizarCompra, cambiarCategoria, cambiarPlaca, corregirPlaca, corregi
 import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
 import { CamposDerecho, CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
-import { autorizacionHojas, bloqueos, derechoTrabajo, deudasAlBaja, fichaVehiculo, hojasPrevias, idValido, nombrePersona, ultimaGestionPrevia, type Historia } from "../../datos";
+import { autorizacionHojas, bajasDeHoy, bloqueos, derechoTrabajo, deudasAlBaja, fichaVehiculo, hojasPrevias, idValido, nombrePersona, ultimaGestionPrevia, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
@@ -78,6 +78,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const placa = v.placa_actual ?? placas[0]?.valor;
   const titular = v.titular_nombre ?? titulares[0]?.valor;
   const titularId = v.titular_id ?? titulares[0]?.persona_id;
+  // Si la misma baja cerró algo más de su titular fue la baja del socio: se deshace entera, en su ficha.
+  const deHoy = bajaDeHoy && titularId && !soloMira(ctx.rol) ? await bajasDeHoy(titularId) : [];
+  const conElSocio = deHoy.some((b) => b.id !== v.id && b.cuando === deHoy.find((x) => x.id === v.id)?.cuando);
   const ultimo = baja && titularId ? await nombrePersona(titularId) : undefined; // al reactivar se propone
   return (
     <section className="view soc" aria-labelledby="titulo">
@@ -144,7 +147,11 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         </div>
 
         {!soloMira(ctx.rol) && <div className="soc-col">
-          {bajaDeHoy ? (
+          {bajaDeHoy && conElSocio ? (
+            <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span>
+              Esta baja fue parte de la baja del socio. <Link href={`/socios/persona/${titularId}`}>Deshazla en su ficha</Link>: solo se puede hoy.
+            </span></div></div>
+          ) : bajaDeHoy ? (
             <details className="acc" name="acciones" open>
               <summary>Deshacer la baja</summary>
               <p className="hint">Vuelve a quedar como estaba: la misma placa y el mismo titular. Solo se puede hoy; desde mañana se reactiva.</p>

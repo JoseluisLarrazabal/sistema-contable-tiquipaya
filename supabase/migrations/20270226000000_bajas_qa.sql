@@ -60,6 +60,7 @@ declare
   v app.vehiculo;
   v_placas int;
   v_titulares int;
+  v_baja_el timestamptz;
   v_c text;
 begin
   perform app.exigir_rol('ADM', 'CON');
@@ -80,50 +81,78 @@ begin
   if v_placas <> 1 or v_titulares <> 1 then
     raise exception 'no hay placa y titular que reabrir: usa «Reactivar»' using errcode = 'P0001';
   end if;
-  -- La autorización para seguir comprando que anuló esta baja (su misma transacción, por la bitácora) vuelve a regir.
+  select l.created_at into v_baja_el from app.audit_log l -- el momento de esta baja: el de su transacción
+  where l.org_id = v_org and l.tabla = 'vehiculo' and l.registro_id = v.id::text and l.antes ->> 'baja_fecha' is null and l.despues ->> 'baja_fecha' is not null
+  order by l.id desc limit 1;
+  -- La autorización para seguir comprando que anuló esta baja vuelve a regir; la retirada a mano, no.
   insert into app.autorizacion_hojas (org_id, vehiculo_id, persona_id, motivo)
   select a.org_id, a.vehiculo_id, a.persona_id, a.motivo from app.autorizacion_hojas a
-  where a.org_id = v_org and a.vehiculo_id = v.id and a.anulado_at = (
-    select l.created_at from app.audit_log l
-    where l.org_id = v_org and l.tabla = 'vehiculo' and l.registro_id = v.id::text and l.antes ->> 'baja_fecha' is null and l.despues ->> 'baja_fecha' is not null
-    order by l.id desc limit 1)
+  where a.org_id = v_org and a.vehiculo_id = v.id and a.anulado_at = v_baja_el
   limit 1; -- solo puede haber una vigente
+  -- Un bloqueo puesto a su titular mientras estaba de baja lo alcanza: el vehículo no era suyo al bloquearlo y app.bloqueos_de
+  -- lo daría por anterior al bloqueo. Se le copia, como al corregir el titular.
+  insert into app.bloqueo (org_id, persona_id, vehiculo_id, motivo, desde, origen)
+  select b.org_id, b.persona_id, v.id, b.motivo, b.desde, b.id from app.bloqueo b
+  join app.titularidad t on t.org_id = b.org_id and t.persona_id = b.persona_id and t.vehiculo_id = v.id and t.vigente_hasta is null
+  where b.org_id = v_org and b.vehiculo_id is null and b.anulado_at is null and b.created_at >= v_baja_el
+  on conflict do nothing;
 exception
   when unique_violation or exclusion_violation then
     get stacked diagnostics v_c = constraint_name;
     raise exception '%', app.mensaje_restriccion(v_c) using errcode = 'P0001';
 end $$;
 
--- Lo que se dio de baja hoy de una persona: sus vehículos (fue su último titular) y sus afiliaciones. Todo o nada.
+-- Lo que está dado de baja con fecha de hoy y es de una persona (sus vehículos, por ser el último titular, y sus afiliaciones), con el
+-- momento en que se cerró cada cosa: lo que cerró una misma baja comparte esa marca (la de su transacción).
+create function public.bajas_de_hoy(p_persona uuid) returns table (tipo text, id uuid, cuando timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_org uuid := app.org_actual();
+  v_hoy date;
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  v_hoy := app.hoy(v_org);
+  return query
+  with cerrados as (
+    select 'vehiculo' as tipo, v.id, 'baja_fecha' as campo from app.vehiculo v
+    where v.org_id = v_org and v.baja_fecha = v_hoy
+      and p_persona = (select t.persona_id from app.titularidad t where t.org_id = v_org and t.vehiculo_id = v.id order by t.vigente_desde desc limit 1)
+    union all
+    select 'afiliacion', a.id, 'vigente_hasta' from app.afiliacion a where a.org_id = v_org and a.persona_id = p_persona and a.vigente_hasta = v_hoy)
+  select c.tipo, c.id, (select l.created_at from app.audit_log l
+                        where l.org_id = v_org and l.tabla = c.tipo and l.registro_id = c.id::text and l.antes ->> c.campo is null and l.despues ->> c.campo is not null
+                        order by l.id desc limit 1)
+  from cerrados c;
+end $$;
+
+-- Deshace la última baja de hoy de una persona: solo lo que cerró ella, no lo que se cerró antes por separado. Todo o nada.
 create function public.deshacer_baja_socio(p_persona uuid, p_motivo text) returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_org uuid := app.org_actual();
   v_motivo text;
-  v_id uuid;
-  v_vehiculos int := 0;
-  v_afiliaciones int;
+  r record;
+  v_n int := 0;
   v_c text;
-  v_hoy date;
 begin
   perform app.exigir_rol('ADM', 'CON');
-  v_hoy := app.hoy(v_org);
   v_motivo := app.obl_texto(to_jsonb(p_motivo), 'el motivo', 200, false);
   if v_motivo is null then raise exception 'el motivo es obligatorio' using errcode = 'P0001'; end if;
-  perform 1 from app.persona where id = p_persona and org_id = v_org;
+  perform 1 from app.persona where id = p_persona and org_id = v_org for no key update; -- dos a la vez: la segunda espera
   if not found then raise exception 'persona no encontrada' using errcode = 'P0002'; end if;
-  for v_id in select v.id from app.vehiculo v
-      where v.org_id = v_org and v.baja_fecha = v_hoy
-        and p_persona = (select t.persona_id from app.titularidad t where t.org_id = v_org and t.vehiculo_id = v.id order by t.vigente_desde desc limit 1)
-      order by v.id for update loop
-    perform public.deshacer_baja_vehiculo(v_id, v_motivo);
-    v_vehiculos := v_vehiculos + 1;
+  for r in with b as materialized (select * from public.bajas_de_hoy(p_persona))
+           select b.tipo, b.id from b where b.cuando = (select max(x.cuando) from b x) order by b.tipo desc, b.id loop
+    if r.tipo = 'vehiculo' then
+      perform public.deshacer_baja_vehiculo(r.id, v_motivo);
+    else
+      perform app.fijar_contexto_auditoria(v_motivo);
+      update app.afiliacion set vigente_hasta = null where org_id = v_org and id = r.id;
+    end if;
+    v_n := v_n + 1;
   end loop;
-  perform app.fijar_contexto_auditoria(v_motivo);
-  update app.afiliacion set vigente_hasta = null where org_id = v_org and persona_id = p_persona and vigente_hasta = v_hoy;
-  get diagnostics v_afiliaciones = row_count;
-  if v_vehiculos + v_afiliaciones = 0 then
+  if v_n = 0 then
     raise exception 'no hay nada dado de baja hoy que deshacer' using errcode = 'P0001';
   end if;
 exception
@@ -151,7 +180,9 @@ begin
           order by p.codigo limit 1);
 end $$;
 
--- Una fila por vehículo con su titular vigente (de baja: el último) y una por cada persona sin vehículo. p_pagina null: todo lo filtrado.
+-- Socios: una fila por vehículo con su titular (de baja: el último) y una por cada persona sin vehículo en servicio que tenga una
+-- afiliación abierta, o ningún vehículo pero afiliaciones o titularidades pasadas. Proveedores, clientes y demás no salen.
+-- titular_bloqueado: el titular tiene un bloqueo de persona que no alcanza a ese vehículo. p_pagina null: todo lo filtrado.
 -- Devuelve jsonb y no filas: PostgREST corta las filas en 1000 sin avisar.
 create function public.lista_socios(
   p_texto text default null, p_estado text default null, p_modalidad text default null, p_sin_carnet boolean default false, p_pagina integer default 1
@@ -171,39 +202,54 @@ begin
   -- una palabra por patrón, con \ % _ escapados para que se busquen como texto
   select coalesce(array_agg('%' || replace(replace(replace(w, '\', '\\'), '%', '\%'), '_', '\_') || '%'), '{}') into v_pats
   from unnest(string_to_array(app.norm_nombre(left(p_texto, 60)), ' ')) w where w <> '';
-  with veh as materialized (
-    select ti.persona_id, v.id, v.codigo, v.modalidad, v.nro_movil, v.linea_id, v.baja_fecha is not null as baja,
-           app.bloqueo_de(v_org, v.id) is not null as bloqueado
+  with personas_bloqueadas as materialized (
+    select distinct b.persona_id from app.bloqueo b where b.org_id = v_org and b.vehiculo_id is null and b.anulado_at is null and b.desde <= v_hoy),
+  -- Solo a estos puede alcanzar un bloqueo (puesto a él, por su placa o por su titular): la regla la decide app.bloqueo_de, una vez cada uno.
+  candidatos as (
+    select b.vehiculo_id as id from app.bloqueo b where b.org_id = v_org and b.anulado_at is null and b.vehiculo_id is not null
+    union
+    select n.vehiculo_id from app.bloqueo b
+    join app.vehiculo_placa a on a.org_id = b.org_id and a.vehiculo_id = b.vehiculo_id
+    join app.vehiculo_placa n on n.org_id = a.org_id and n.placa = a.placa and n.vigente_hasta is null
+    where b.org_id = v_org and b.anulado_at is null
+    union
+    select t.vehiculo_id from personas_bloqueadas p join app.titularidad t on t.org_id = v_org and t.persona_id = p.persona_id and t.vigente_hasta is null),
+  bloqueados as materialized (select c.id from candidatos c where app.bloqueo_de(v_org, c.id) is not null),
+  veh as materialized (
+    select ti.persona_id, v.id, v.codigo, v.modalidad, v.nro_movil, v.linea_id, v.baja_fecha is not null as baja
     from app.vehiculo v
     cross join lateral (select t.persona_id from app.titularidad t where t.org_id = v_org and t.vehiculo_id = v.id order by t.vigente_desde desc limit 1) ti
     where v.org_id = v_org),
   filas as (
     select p.id as persona_id, v.id as vehiculo_id, p.nombre, p.codigo, p.documento, v.codigo as veh_codigo,
            (select x.placa from app.vehiculo_placa x where x.org_id = v_org and x.vehiculo_id = v.id order by x.vigente_desde desc limit 1) as placa,
-           v.modalidad, l.nombre as categoria, v.nro_movil as movil, v.baja, v.bloqueado
+           v.modalidad, l.nombre as categoria, v.nro_movil as movil, v.baja, v.id in (select b.id from bloqueados b) as bloqueado,
+           not v.baja and v.id not in (select b.id from bloqueados b) and p.id in (select q.persona_id from personas_bloqueadas q) as titular_bloqueado
     from veh v
     join app.persona p on p.org_id = v_org and p.id = v.persona_id
     left join app.linea l on l.org_id = v_org and l.id = v.linea_id
     union all
-    -- sin vehículo: de baja es quien tuvo afiliación y ya no tiene ninguna abierta
     select p.id, null, p.nombre, p.codigo, p.documento, null, null, null, null, null,
-           exists (select 1 from app.afiliacion a where a.org_id = v_org and a.persona_id = p.id)
-             and not exists (select 1 from app.afiliacion a where a.org_id = v_org and a.persona_id = p.id and a.vigente_hasta is null),
-           exists (select 1 from app.bloqueo b where b.org_id = v_org and b.persona_id = p.id and b.vehiculo_id is null and b.anulado_at is null and b.desde <= v_hoy)
+           not af.abierta, p.id in (select q.persona_id from personas_bloqueadas q), false
     from app.persona p
-    where p.org_id = v_org and not exists (select 1 from veh v where v.persona_id = p.id)),
+    cross join lateral (select exists (select 1 from app.afiliacion a where a.org_id = v_org and a.persona_id = p.id and a.vigente_hasta is null) as abierta) af
+    where p.org_id = v_org
+      and p.id not in (select v.persona_id from veh v where not v.baja)
+      and (af.abierta or (p.id not in (select v.persona_id from veh v)
+        and (exists (select 1 from app.afiliacion a where a.org_id = v_org and a.persona_id = p.id)
+          or exists (select 1 from app.titularidad t where t.org_id = v_org and t.persona_id = p.id))))),
   elegidas as materialized (
     select f.* from filas f
     where (p_modalidad is null or f.modalidad = p_modalidad)
       and (not coalesce(p_sin_carnet, false) or f.documento is null)
       and (p_estado is null or (p_estado = 'activos' and not f.baja) or (p_estado = 'baja' and f.baja)
-           or (p_estado = 'bloqueados' and f.bloqueado and not f.baja))
+           or (p_estado = 'bloqueados' and (f.bloqueado or f.titular_bloqueado) and not f.baja))
       and (cardinality(v_pats) = 0 or app.norm_nombre(concat_ws(' ', f.nombre, f.codigo, f.veh_codigo)) like all (v_pats)
            or f.documento = v_doc or (length(v_placa) >= 3 and f.placa like '%' || v_placa || '%')))
   select jsonb_build_object('total', (select count(*) from elegidas), 'filas', coalesce((
     select jsonb_agg(to_jsonb(x)) from (
       select e.persona_id, e.vehiculo_id, e.nombre, e.codigo, e.documento is not null as carnet, e.placa, e.modalidad, e.categoria, e.movil,
-             case when e.baja then 'baja' when e.bloqueado then 'bloqueado' else 'activo' end as estado
+             case when e.baja then 'baja' when e.bloqueado then 'bloqueado' else 'activo' end as estado, e.titular_bloqueado
       from elegidas e
       order by e.nombre, e.codigo, e.placa, e.vehiculo_id
       limit case when p_pagina is not null then 50 end
@@ -212,7 +258,7 @@ begin
   return v_res;
 end $$;
 
-revoke all on function public.deshacer_baja_vehiculo(uuid, text), public.deshacer_baja_socio(uuid, text), public.persona_con_nombre(text, uuid),
-  public.lista_socios(text, text, text, boolean, integer) from public, anon;
-grant execute on function public.deshacer_baja_vehiculo(uuid, text), public.deshacer_baja_socio(uuid, text), public.persona_con_nombre(text, uuid),
-  public.lista_socios(text, text, text, boolean, integer) to authenticated;
+revoke all on function public.deshacer_baja_vehiculo(uuid, text), public.bajas_de_hoy(uuid), public.deshacer_baja_socio(uuid, text),
+  public.persona_con_nombre(text, uuid), public.lista_socios(text, text, text, boolean, integer) from public, anon;
+grant execute on function public.deshacer_baja_vehiculo(uuid, text), public.bajas_de_hoy(uuid), public.deshacer_baja_socio(uuid, text),
+  public.persona_con_nombre(text, uuid), public.lista_socios(text, text, text, boolean, integer) to authenticated;

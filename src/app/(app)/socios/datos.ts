@@ -84,6 +84,13 @@ export async function bloqueos(de: { p_persona: string } | { p_vehiculo: string 
   return (ok(await sb.rpc("bloqueos", de)) ?? []) as Bloqueo[];
 }
 
+// Lo de una persona dado de baja con fecha de hoy; lo que cerró una misma baja comparte «cuando» (solo ADM y CON).
+export type BajaDeHoy = { tipo: "vehiculo" | "afiliacion"; id: string; cuando: string | null };
+export async function bajasDeHoy(persona: string): Promise<BajaDeHoy[]> {
+  const sb = await crearCliente();
+  return (ok(await sb.rpc("bajas_de_hoy", { p_persona: persona })) ?? []) as BajaDeHoy[];
+}
+
 // La autorización vigente para seguir comprando viaja con lo que lee la ventanilla (el esquema app no se expone).
 export async function autorizacionHojas(id: string): Promise<{ motivo: string } | null> {
   const sb = await crearCliente();

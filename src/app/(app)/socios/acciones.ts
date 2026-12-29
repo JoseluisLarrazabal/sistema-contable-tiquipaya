@@ -48,7 +48,10 @@ export const afiliar = accion(async (f, rpc) => {
 
 export const darBajaAfiliacion = accion(async (f, rpc) => {
   const persona = uuid(f, "persona");
-  await rpc("dar_baja_afiliacion", { p_afiliacion_id: uuid(f, "afiliacion"), p_hasta: fecha(f, "hasta"), p_motivo: motivo(f) });
+  const datos = { p_afiliacion_id: uuid(f, "afiliacion"), p_hasta: fecha(f, "hasta"), p_motivo: motivo(f) };
+  const p = pregunta(f, "Vas a dar de baja esta afiliación. Con fecha de hoy se puede deshacer solo hoy.", "Sí, dar de baja");
+  if (p) return p;
+  await rpc("dar_baja_afiliacion", datos);
   // Al quedar sin afiliación abierta el formulario desaparece: la confirmación va en la página (?aviso=baja).
   return { ok: "Baja registrada.", ir: `/socios/persona/${persona}?aviso=baja` };
 });
@@ -97,6 +100,7 @@ export const registrarVehiculo = accion(async (f, rpc) => {
     try {
       const sb = await crearCliente();
       const ya = await sb.from("v_afiliaciones").select("id").eq("persona_id", datos.p_titular_id).eq("linea_id", datos.p_linea_id).is("vigente_hasta", null).limit(1);
+      if (ya.error) throw ya.error; // sin saber si ya está afiliado, no se intenta
       if (!ya.data?.length) await rpc("afiliar", { p_persona_id: datos.p_titular_id, p_linea_id: datos.p_linea_id, p_desde: datos.p_desde });
     } catch {
       fallos.push("la afiliación NO se guardó (hazla en la ficha del titular)");

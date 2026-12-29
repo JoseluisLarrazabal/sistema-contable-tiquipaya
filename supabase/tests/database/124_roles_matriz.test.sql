@@ -47,6 +47,7 @@ insert into catalogo values
      registrar_vehiculo registrar_vehiculo_baja transferir_vehiculo marcar_derecho_trabajo registrar_vehiculo_derecho dar_baja_socio cambiar_categoria deshacer_baja_vehiculo deshacer_baja_socio'),
   ('consulta', 'ADM CON', 'persona_con_nombre'),
   ('consulta', 'ADM CON VEN FIS', 'lista_socios'),
+  ('consulta', 'ADM CON', 'bajas_de_hoy'),
   ('cambio', 'ADM CON', 'asignar_caja cambiar_caja_asignada'),
   ('consulta', 'ADM CON AUX SEC VEN', 'cajas_cobro'),
   ('consulta', 'ADM CON AUX', 'bancos_cobro'),

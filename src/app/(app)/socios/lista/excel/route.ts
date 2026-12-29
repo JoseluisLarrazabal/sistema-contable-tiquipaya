@@ -27,8 +27,8 @@ export async function GET(request: NextRequest) {
     [texto("Socios y vehículos", true)], [texto(ctx.orgNombre)], [texto([`Al ${formatearFecha(hoy)}`, ...filtros].join(" · "))], [],
     ["Nombre", "Código", "Carnet", "Placa", "Modalidad", "Categoría", "Móvil", "Estado"].map((h) => texto(h, true)),
     ...(r.data as ListaSocios).filas.map((x) => [x.nombre, x.codigo, x.carnet ? "Sí" : "Falta", x.placa ? formatearPlaca(x.placa) : "",
-      x.modalidad ? (ETIQUETA_MODALIDAD[x.modalidad] ?? x.modalidad) : "", x.categoria, x.movil, ETIQUETA_ESTADO[x.estado]].map((v) => texto(v))),
+      x.modalidad ? (ETIQUETA_MODALIDAD[x.modalidad] ?? x.modalidad) : "", x.categoria, x.movil, `${ETIQUETA_ESTADO[x.estado]}${x.titular_bloqueado ? " · Titular bloqueado" : ""}`].map((v) => texto(v))),
   ];
-  const buffer = await writeExcelFile(filas, { sheet: "Socios y vehículos", columns: [36, 14, 9, 13, 14, 24, 8, 11].map((width) => ({ width })), orientation: "landscape" as const, stickyRowsCount: 5 }).toBuffer();
+  const buffer = await writeExcelFile(filas, { sheet: "Socios y vehículos", columns: [36, 14, 9, 13, 14, 24, 8, 28].map((width) => ({ width })), orientation: "landscape" as const, stickyRowsCount: 5 }).toBuffer();
   return entregarExcel(await crearCliente(), buffer, `socios-y-vehiculos_${hoy}.xlsx`);
 }

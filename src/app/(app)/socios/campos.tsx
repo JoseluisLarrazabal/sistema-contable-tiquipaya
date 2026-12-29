@@ -14,12 +14,12 @@ export function Motivo({ id, obligatorio = false }: { id: string; obligatorio?: 
   return <Campo id={id} name="motivo" maxLength={200} required={obligatorio} etiqueta={obligatorio ? "Motivo (obligatorio)" : "Motivo (opcional)"} />;
 }
 
-export function SelectLinea({ id, lineas, valor, vacio = "Sin categoría", name = "linea", etiqueta = "Categoría" }: { id: string; lineas: Linea[]; valor?: string | null; vacio?: string; name?: string; etiqueta?: string }) {
+export function SelectLinea({ id, lineas, valor, vacio = "Sin categoría", name = "linea", etiqueta = "Categoría", alElegir }: { id: string; lineas: Linea[]; valor?: string | null; vacio?: string; name?: string; etiqueta?: string; alElegir?: (id: string) => void }) {
   const { invalido, idError } = useCampo(name);
   return (
     <div className="field">
       <label htmlFor={id}>{etiqueta}</label>
-      <select id={id} name={name} className="input" defaultValue={valor ?? ""} aria-invalid={invalido || undefined} aria-describedby={invalido ? idError : undefined}>
+      <select id={id} name={name} className="input" defaultValue={valor ?? ""} onChange={alElegir && ((e) => alElegir(e.target.value))} aria-invalid={invalido || undefined} aria-describedby={invalido ? idError : undefined}>
         <option value="">{vacio}</option>
         {lineas.map((l) => <option key={l.id} value={l.id}>{l.codigo} · {l.nombre}</option>)}
       </select>

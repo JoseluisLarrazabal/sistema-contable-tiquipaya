@@ -10,6 +10,7 @@ import { ETIQUETA_MODALIDAD, maxDesdeDerecho, minDesdeDerecho, MODALIDADES } fro
 export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta }: { pre?: string; modalidad?: string; nroMovil?: string | null; doble?: boolean; alta?: { hoy: string; lineas: Linea[] } }) {
   const [elegida, setElegida] = useState(modalidad ?? "hoja_ruta");
   const [derecho, setDerecho] = useState(false);
+  const [linea, setLinea] = useState("");
   return (
     <>
       <div className="field">
@@ -28,11 +29,11 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta }: 
       </div>
       {alta && (
         <>
-          <SelectLinea id={`${pre}linea`} lineas={alta.lineas} etiqueta={elegida === "hoja_ruta" ? "Categoría" : "Categoría (opcional)"} vacio={elegida === "hoja_ruta" ? "Elige la categoría" : "Sin categoría"} />
-          <label className="chk">
+          <SelectLinea id={`${pre}linea`} lineas={alta.lineas} etiqueta={elegida === "hoja_ruta" ? "Categoría" : "Categoría (opcional)"} vacio={elegida === "hoja_ruta" ? "Elige la categoría" : "Sin categoría"} alElegir={setLinea} />
+          {linea && <label className="chk">
             <input type="checkbox" name="afiliar" defaultChecked />
             <span>Afiliar al titular a esta categoría</span>
-          </label>
+          </label>}
         </>
       )}
       {alta && elegida === "hoja_ruta" && (

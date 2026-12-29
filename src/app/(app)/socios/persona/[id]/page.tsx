@@ -8,7 +8,7 @@ import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { afiliar, darBajaAfiliacion, darBajaSocio, deshacerBajaSocio } from "../../acciones";
 import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
-import { bloqueos, derechoTrabajo, deudasAlBaja, fichaPersona, idValido } from "../../datos";
+import { bajasDeHoy, bloqueos, derechoTrabajo, deudasAlBaja, fichaPersona, idValido } from "../../datos";
 import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
@@ -41,9 +41,12 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const habitual = await ahorroHabitual({ persona: id });
   // Los de baja siguen en la ficha de quien fue su último titular; bloquear, ahorrar y dar de baja es de los vigentes.
   const actuales = vehiculos.filter((v) => !v.baja_fecha);
-  // Lo cerrado hoy (baja del socio, de un vehículo o de una afiliación) se puede deshacer hasta la medianoche.
-  const vehiculosDeHoy = vehiculos.filter((v) => v.baja_fecha === hoy);
-  const afiliacionesDeHoy = afiliaciones.filter((a) => a.vigente_hasta === hoy);
+  // La última baja de hoy (del socio, de un vehículo o de una afiliación) se puede deshacer hasta la medianoche: justo lo que ella cerró.
+  const deHoy = mira ? [] : await bajasDeHoy(id);
+  const ultima = deHoy.map((b) => b.cuando ?? "").sort().at(-1);
+  const deLaUltima = new Set(deHoy.filter((b) => b.cuando === ultima).map((b) => b.id));
+  const vehiculosDeHoy = vehiculos.filter((v) => deLaUltima.has(v.id));
+  const afiliacionesDeHoy = afiliaciones.filter((a) => deLaUltima.has(a.id));
   const deHoja = actuales.filter((v) => v.modalidad === "hoja_ruta");
   // Con derecho al trabajo desde hoy o antes no se ahorra: ahí no se ofrece el habitual.
   const conDerecho = await Promise.all(deHoja.map((v) => derechoTrabajo(v.id)));
@@ -76,9 +79,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
 
       <AvisoBloqueo filas={vigentes} vehiculos={cuales} />
 
-      {!mira && (vehiculosDeHoy.length > 0 || afiliacionesDeHoy.length > 0) && <details className="acc" name="acciones">
+      {(vehiculosDeHoy.length > 0 || afiliacionesDeHoy.length > 0) && <details className="acc" name="acciones">
         <summary>Deshacer la baja de hoy</summary>
-        <p className="hint">Vuelve a quedar como estaba. Solo se puede hoy:</p>
+        <p className="hint">Lo de la última baja vuelve a quedar como estaba. Solo se puede hoy:</p>
         <ul className="cfg-detalle">
           {vehiculosDeHoy.map((v) => <li key={v.id}>Vehículo {v.placa_ultima ? formatearPlaca(v.placa_ultima) : "sin placa"} (código {v.codigo})</li>)}
           {afiliacionesDeHoy.map((a) => <li key={a.id}>Afiliación a {a.linea_nombre}</li>)}
