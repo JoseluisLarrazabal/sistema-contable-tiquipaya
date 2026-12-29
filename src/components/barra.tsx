@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
+import { tasaDe } from "@/lib/tesoreria-entrada";
 
 type Datos = {
-  tasa: { fecha: string; valor: number | null } | null; // fecha: de cuándo es la que rige; valor null: no hay ninguna registrada
+  tasa: { fecha: string; valor: number | null; heredada?: boolean } | null; // fecha: de cuándo es la que rige; heredada: no es de hoy; valor null: no hay ninguna registrada
   cajas: { id: string; nombre: string; moneda: string }[] | null; // null: su rol no cuenta cajas, o no se pudo leer
 };
 
@@ -36,15 +37,15 @@ export function Barra({ pantalla, alIr }: { pantalla: React.ReactNode; alIr: () 
 
   const { tasa, cajas } = datos ?? {};
   const faltan = cajas?.length ?? 0;
-  const cifra = tasa?.valor != null && (
+  const cifra = tasa?.valor != null && (tasa.heredada ? <span>Última tasa: {tasaDe(tasa.valor, tasa.fecha)}</span> : (
     <>
       <span className="sr">Tipo de cambio del {formatearFecha(tasa.fecha)}: </span>
       <span>USD</span> <span>Bs {tasa.valor.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</span>
     </>
-  );
+  ));
   return (
     <div className="barra">
-      {tasa && <p className="barra-tasa" title={`Tipo de cambio del ${formatearFecha(tasa.fecha)}`}>{cifra || "Sin tasa de cambio"}</p>}
+      {tasa && <p className={tasa.heredada ? "barra-tasa heredada" : "barra-tasa"} title={`Tipo de cambio del ${formatearFecha(tasa.fecha)}`}>{cifra || "Sin tasa de cambio"}</p>}
       {cajas && (
         <>
           <button type="button" className="campana" popoverTarget="avisos" aria-expanded={abierta} aria-label={faltan ? `Avisos: falta el arqueo de hoy en ${faltan} ${faltan === 1 ? "caja" : "cajas"}` : "Avisos: ningún arqueo pendiente"}>

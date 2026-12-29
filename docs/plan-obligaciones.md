@@ -169,4 +169,15 @@ Migración `20270211000000_cuentas_sin_condonacion.sql`. Manda sobre lo escrito 
 - **Sin la tasa del día vale la última registrada antes**, en todo el sistema.
 - `/cuentas`: «Nueva por cobrar» y «Nueva por pagar»; en una por pagar se registra al tercero sin salir de la pantalla.
 
-**Sin resolver:** un resto menor que 0,10 en una deuda por pagar ya no tiene cómo cerrarse (en una por cobrar, solo con una rendición).
+### Revisión posterior (mismo día, misma migración)
+
+- **Tasa heredada:** las pantallas dicen «Última tasa: 11,60, del 25/12»; la glosa del ajuste por tipo de cambio también dice de qué fecha es.
+- **Corregir una tasa:** cuenta como usada si algo vivo la usó desde su fecha hasta el día anterior a la siguiente registrada. Límite: si después se registra tarde un día intermedio, lo posterior a ese día deja de contar para la anterior.
+- **Tasa al cobrar o pagar en Bs:** de la mitad al doble de la de la deuda. Al crear la deuda, fuera de esa franja respecto de la del BCB, se pide confirmar.
+- **Rendición:** solo de lo que salió de caja o viene de la apertura, también reclasificado. Multas, cuotas reconocidas y semanas de hojas se cobran.
+- **En Bs no queda un resto menor que 0,10:** se paga todo o se deja al menos Bs 0,10.
+- **Arqueo de dólares:** sin cambio. Desde `20270210700000` los dólares se cuentan solo en la caja en dólares, en su moneda, sin equivalente en Bs.
+
+### Céntimos en deudas en dólares (documentado, sin cambio)
+
+Cobrando o pagando en Bs, los dólares que bajan son `importe / tasa` redondeado a 2 decimales, y el valor en libros que baja es proporcional a esos dólares. Aun a la misma tasa de la deuda puede salir una diferencia de cambio de centavos: deuda de USD 100 a 11,68, se cobran Bs 500 → bajan USD 42,81 y Bs 500,02 en libros → Bs 0,02 de pérdida. Lo mismo al saldar, cuando el importe queda dentro de la tolerancia (0,005 × tasa + 0,01 Bs).

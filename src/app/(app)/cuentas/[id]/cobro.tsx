@@ -36,7 +36,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
     llave: `obl-pago-pendiente:${ficha.id}`, usuario, vacia: { ...PAGO_VACIO, obligacion: ficha.id }, que: `el ${palabras.movimiento.toLowerCase()}`,
     validar: (e, reintento) => {
       const m = monedaDe(e.caja);
-      const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m, hoy: [catalogos.hoy, hoyContable()].sort()[1], banco: esBanco(e.caja) });
+      const v = validarPago(e, reintento ? undefined : { tipo: ficha.tipo, moneda: ficha.moneda, saldo, monedaCaja: m, hoy: [catalogos.hoy, hoyContable()].sort()[1], banco: esBanco(e.caja), tasaDeuda: deLaDeuda });
       if (v.ok && !reintento && desvioDe(e) && e.confirmada !== firmaPago(e)) return { ok: false, campo: "confirmar", error: "Confirma la tasa usada antes de registrar." };
       return v;
     },
@@ -85,7 +85,7 @@ export function Cobro({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: 
         </div>
       ) : (
         <form className="frm" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
-          {puede && saldo < 10 && <p className="hint">El saldo es menor a 0,10 y no cabe en un recibo.</p>}
+          {puede && ficha.moneda === "BOB" && saldo < 10 && <p className="hint">El saldo es menor a 0,10 y no cabe en un recibo.</p>}
           {cajas.length === 0 && <p className="hint">No hay una caja general{ficha.tipo === "pagar" && " ni un banco general"} en {simbolo(ficha.moneda)}. Se crea en <Link href="/configuracion/cajas" className="enlace">Cajas</Link>.</p>}
           <div className="frm-campos">
             <div className="field">

@@ -17,7 +17,7 @@ import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
 import { ahorroCerrado, type Plazos } from "@/lib/plazos";
-import { AHORRO_VACIO, tasaTexto, validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
+import { AHORRO_VACIO, tasaTexto, tasaDe, validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
 import { imprimirComo } from "@/lib/imprimir";
 import { soloElUltimo } from "@/lib/ultimo-pedido";
 import { ahorroDeSocio, consultarAhorro, leerAhorros, registrarAhorro, type Ahorrado, type Ahorro, type Movimiento } from "./acciones";
@@ -359,7 +359,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
               <dl className="lines" aria-label="Lo ya ahorrado por el socio">
                 <dt>Ya ahorrado por el socio</dt>
                 <dd>{saldo}</dd>
-                {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                {enDolares && <><dt>{tasa.de ? "Última tasa" : papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd>{tasa.valor === null ? "Falta" : tasa.de ? tasaDe(tasa.valor, tasa.de) : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
               </dl>
             </div>
             <div className="total"><span className="tl">Entra a la caja de ahorro</span><span className="tv" aria-live="polite">{importe === null ? "—" : monto(importe / 100, f.moneda)}</span></div>

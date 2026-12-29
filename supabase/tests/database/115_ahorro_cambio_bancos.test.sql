@@ -1,5 +1,5 @@
 begin;
-select plan(210);
+select plan(214);
 
 -- AHO-01, FX-01 y BAN-01: ahorro sin hoja, tipo de cambio y cuentas de banco con traspasos.
 -- ============================================================ fixture
@@ -556,7 +556,23 @@ select lives_ok($$select pg_temp.o('s1', 'crear_obligacion_sin_efectivo', pg_tem
   'fecha', pg_temp.hoy() - 6, 'contrapartida', jsonb_build_object('cuenta', '31'))))$$, 'deuda en dólares sin efectivo, a su tasa');
 select is(pg_temp.usada(6), false, 'la deuda con su tasa no usa la del día');
 select is(public.guardar_tipo_cambio(pg_temp.hoy() - 6, 7.00, 'BCB', 'Comunicado', 'Se publicó otra', true) ->> 'corregida', 'true', 'y esa fecha todavía se puede corregir');
+-- Una deuda anterior al 28-dic (tasa_en_libros = false) se asentó a la tasa de su fecha: esa sí la marca como usada.
+reset role;
+alter table app.obligacion alter column tasa_en_libros set default false;
+set local role authenticated;
+select lives_ok($$select pg_temp.o('s0', 'crear_obligacion_sin_efectivo', pg_temp.deuda(jsonb_build_object('moneda', 'USD', 'importe', 30, 'tasa_pactada', 6.70,
+  'fecha', pg_temp.hoy() - 8, 'contrapartida', jsonb_build_object('cuenta', '31'))))$$, 'deuda anterior sin efectivo');
+reset role;
+alter table app.obligacion alter column tasa_en_libros set default true;
+set local role authenticated;
+select matches(pg_temp.err($$select pg_temp.tasa(8, 7.00)$$), '^P0001: Ya hay operaciones o asientos en dólares del', 'la deuda anterior cuenta: no se registra otra tasa');
+select is(pg_temp.tasa(8, 6.70) ->> 'corregida', 'false', 'la que usó sí');
+select is(pg_temp.usada(8), true, 'y figura como usada');
 -- Rendirla otro día arrastra la tasa en libros (6,80), que no es la de ese día.
+-- (Esta deuda no salió de caja: desde el 28-dic no se rinde; aquí se prueba qué tasa lleva la rendición.)
+reset role;
+create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
+set local role authenticated;
 select pg_temp.dia(5);
 select lives_ok($$select pg_temp.o('rn', 'rendir_condonar_obligacion', pg_temp.cobro('s1',
   '{"clase":"rendicion","lineas":[{"cuenta":"31","importe":20,"comprobante":"Factura 1"}]}'))$$, 'se rinden USD 20 un día sin tasa');

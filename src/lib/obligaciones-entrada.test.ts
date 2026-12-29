@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, lineasDeTraspaso, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaDeDeuda, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda } from "./obligaciones-entrada.ts";
+import { aplicadoUsd, bsParaSaldar, CASOS, cuentasDeDiferencia, desvioDeTasa, DEUDA_VACIA, firmaPago, leerFiltros, lineasDeDeuda, lineasDeTraspaso, PAGO_VACIO, repartirCuotas, rutaCuentas, tasaDeDeuda, tasaMillonesimas, tipoDe, validarDeuda, validarMotivo, validarPago, validarRendicion, RENDICION_VACIA, RECLAS_VACIA, validarReclas, type ContextoPago, type EntradaDeuda, tasaAbsurda, diferenciaAlCrear } from "./obligaciones-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const D = "22222222-2222-4222-8222-222222222222";
@@ -263,4 +263,20 @@ test("nueva fecha del saldo: válida y desde hoy", () => {
 test("plan de pagos: deuda por cobrar contra un ingreso, sin efectivo", () => {
   assert.equal(tipoDe("plan", ""), "cobrar");
   assert.deepEqual([CASOS.plan.efectivo, CASOS.plan.clases], [false, ["ingreso"]]);
+});
+
+test("tasa absurda: fuera de la mitad al doble", () => {
+  assert.deepEqual([3.75, 15, 3.749999, 15.000001].map((t) => tasaAbsurda(t * 1_000_000, 7.5)), [false, false, true, true]);
+});
+
+test("diferencia de cambio al crear con dólares en efectivo: el signo depende de quién debe", () => {
+  assert.equal(diferenciaAlCrear("cobrar", 100_000, 7.5, 11.68), -418_000); // se entrega más de lo que se anota por cobrar
+  assert.equal(diferenciaAlCrear("pagar", 100_000, 7.5, 11.68), 418_000);
+  assert.equal(diferenciaAlCrear("cobrar", 100_000, 11.68, 11.68), 0);
+});
+
+test("en bolivianos no queda un resto que no cabe en un recibo", () => {
+  const ctx = { tipo: "cobrar" as const, moneda: "BOB" as const, saldo: 10_000, monedaCaja: "BOB" as const, hoy: "2027-05-31" };
+  const pago = (importe: string) => validarPago({ ...PAGO_VACIO, obligacion: "a0000000-0000-4000-8000-000000000001", caja: "ING", importe }, ctx).ok;
+  assert.deepEqual(["99,95", "99,90", "100"].map(pago), [false, true, true]);
 });

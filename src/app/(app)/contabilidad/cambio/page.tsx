@@ -12,14 +12,14 @@ import { dinero } from "@/lib/reportes";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { tasaDelDia } from "@/lib/tasa";
-import { tasaTexto } from "@/lib/tesoreria-entrada";
+import { tasaDe, tasaTexto } from "@/lib/tesoreria-entrada";
 import { cuentasCambio } from "../../configuracion/datos";
 import { anularAjusteCambio, registrarAjusteCambio } from "./acciones";
 
 export const metadata = { title: "Ajuste por tipo de cambio" };
 
 type Linea = { codigo: string; nombre: string; persona: string | null; deuda: string | null; me: number; bs: number; diferencia: number };
-type Previo = { tc: number | null; plan_viejo: boolean; ganancia: number; perdida: number; lineas: Linea[] };
+type Previo = { tc: number | null; tc_fecha?: string; plan_viejo: boolean; ganancia: number; perdida: number; lineas: Linea[] };
 type Hecho = { id: string; fecha: string; tc: number; ganancia: number; perdida: number; asiento_id: string; asiento_numero: number; por: string | null; anulada_motivo: string | null };
 
 export default function Page({ searchParams }: PageProps<"/contabilidad/cambio">) {
@@ -55,6 +55,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/contabilid
             </div>
             <button type="submit" className="btn">Calcular</button>
           </form>
+          {previo.tc !== null && previo.tc_fecha !== fecha && previo.tc_fecha && <p className="lib-aviso">Última tasa: {tasaDe(previo.tc, previo.tc_fecha)}. No hay una registrada del {formatearFecha(fecha)}.</p>}
           {previo.tc === null ? (
             <p className="lib-aviso">No hay ningún tipo de cambio registrado hasta el {formatearFecha(fecha)}.</p>
           ) : previo.plan_viejo ? (

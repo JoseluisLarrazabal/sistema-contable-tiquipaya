@@ -10,5 +10,5 @@ export async function GET() {
     if (e && e.code !== "42501") console.error(`barra: ${e.code ?? ""} ${e.message}`); // 42501: su rol no cuenta cajas
   }
   const dia = tasa.data as { fecha: string; valor: number | null; de?: string } | null; // null: no se pudo leer; de: la que rige es de ese día
-  return Response.json({ tasa: dia && { fecha: dia.de ?? dia.fecha, valor: dia.valor }, cajas: cajas.data ?? null }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ tasa: dia && { fecha: dia.de ?? dia.fecha, valor: dia.valor, heredada: !!dia.de }, cajas: cajas.data ?? null }, { headers: { "cache-control": "no-store" } });
 }

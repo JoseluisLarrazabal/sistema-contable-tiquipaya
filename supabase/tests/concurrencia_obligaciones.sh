@@ -194,7 +194,7 @@ comprobar "(e2) la deuda queda en cero" "0.00" "$(saldo_bs "$DE2")"
 grep -qi deadlock "$OUT"/e*.err && fallo "(e) hubo deadlock" || ok "(e) sin deadlock"
 
 # ---------------------------------------------------------------- (f) dos rendiciones de la misma deuda
-D7=$(deuda_sin 100 BOB "deuda f" '{}')
+D7=$(deuda_de_op "$(deuda_con 100 "deuda f")") # solo se rinde lo que salió de caja
 sesion f1 "$(rendir f-1 "$D7" 70 3)"
 esperar_sleep "f-1"
 sesion f2 "$(rendir f-2 "$D7" 70 0)"

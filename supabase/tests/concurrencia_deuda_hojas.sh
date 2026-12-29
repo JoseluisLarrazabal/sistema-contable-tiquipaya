@@ -49,7 +49,7 @@ limpiar() {
     delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX','$CON'); commit;" >/dev/null 2>"$OUT/limpiar.err" \
     || { echo "no se pudo limpiar:"; cat "$OUT/limpiar.err"; exit 1; }
 }
-cleanup() { limpiar || true; rm -rf "$OUT"; }
+cleanup() { [ -z "${REGLA:-}" ] || q -c "$REGLA" || true; limpiar || true; rm -rf "$OUT"; }
 trap cleanup EXIT
 limpiar
 
@@ -189,12 +189,17 @@ grep -q 'no le falta ninguna' "$OUT/f2.err" && ok "(f) porque al volver a mirar 
 comprobar "(f) sin segundo ingreso" 0.00 "$(q -c "select ($(haber 41) - $ANTES)::numeric(18,2)")"
 
 # ---------------------------------------------------------------- (g) nivelar mientras se salda sin dinero
+# Desde el 28-dic una deuda de hojas no se rinde. Se permite solo durante este caso, para probar el candado entre Cuentas y la ventanilla.
+REGLA=$(q -c "select pg_get_functiondef('app.obl_se_rinde(uuid,uuid)'::regprocedure)")
+q -c "create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true'"
 q -c "$(reconocer g-uno ${V[7]})" >/dev/null
 sesion g1 "$(como $CON "public.rendir_condonar_obligacion('g-cond', '{\"obligacion_id\":\"$(ob ${V[7]})\",\"clase\":\"rendicion\",\"lineas\":[{\"cuenta\":\"51\",\"fondo\":\"ADM\",\"importe\":1760,\"comprobante\":\"F-1\"}]}')::text" 3)"
 esperar_sleep "g-cond"
 sesion g2 "$(nivelar 99999999-0000-0000-0000-000000000001 ${V[7]})"
 esperar_bloqueo "nivelar_hojas" && ok "(g) la ventanilla espera" || fallo "(g) la ventanilla no esperó"
 wait
+q -c "$REGLA"
+REGLA=""
 comprobar "(g) pasa la rendición y no la ventanilla" "ok fail" "$(res g)"
 grep -q 'no le falta ninguna' "$OUT/g2.err" && ok "(g) porque ya está saldada" || fallo "(g) otro error: $(cat "$OUT/g2.err")"
 

@@ -9,7 +9,7 @@ import { FechaTexto } from "@/components/fecha-texto";
 import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, ponerLineas, totales, validarAsiento, type CuentaOpcion, type EntradaAsiento, type Linea, type Reservada } from "@/lib/asientos-entrada";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
-import { tasaTexto } from "@/lib/tesoreria-entrada";
+import { tasaTexto, tasaDe } from "@/lib/tesoreria-entrada";
 import { hoyIso as hoyContable } from "@/lib/fechas";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { consultarAsiento, registrarAsiento, releerOpciones, releerTasa, type DocAsiento } from "./acciones";
@@ -26,7 +26,7 @@ const DONDE: Record<Reservada, React.ReactNode> = {
 };
 
 // La tasa contable de una fecha. valor: null = sin registrar; undefined = no se pudo leer.
-type Tasa = { fecha: string; valor: number | null | undefined };
+type Tasa = { fecha: string; valor: number | null | undefined; de?: string };
 
 export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string; inicial: Opciones | null; alRegistrar: () => void }) {
   const [cat, setCat] = useState<Opciones | null>(inicial);
@@ -68,7 +68,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
   async function leerTasa(fecha: string) {
     try {
       const r = await releerTasa(fecha);
-      setTasa({ fecha, valor: r.ok ? r.valor : undefined });
+      setTasa({ fecha, valor: r.ok ? r.valor : undefined, de: r.ok ? r.de : undefined });
     } catch (e) {
       unstable_rethrow(e);
       setTasa({ fecha, valor: undefined });
@@ -195,7 +195,7 @@ function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, ca
         <>
           {texto("me", "Dólares (USD)", (v) => ({ me: v }))}
           {!tasa ? <p className="hint frm-todo" role="status">Leyendo el tipo de cambio…</p>
-            : typeof tasa.valor === "number" ? <p className="hint frm-todo" role="status">Tipo de cambio del {formatearFecha(fecha)}: <b className="num">{tasaTexto(tasa.valor)}</b> Bs por dólar.</p>
+            : typeof tasa.valor === "number" ? <p className="hint frm-todo" role="status">{tasa.de ? <>Última tasa: <b className="num">{tasaDe(tasa.valor, tasa.de)}</b>.</> : <>Tipo de cambio del {formatearFecha(fecha)}: <b className="num">{tasaTexto(tasa.valor)}</b> Bs por dólar.</>}</p>
             : (
               <p className="err frm-todo" role="alert"><Icono nombre="circle-alert" /><span>
                 {tasa.valor === null

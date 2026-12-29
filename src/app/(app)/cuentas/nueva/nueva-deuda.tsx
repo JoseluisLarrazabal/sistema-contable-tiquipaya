@@ -8,8 +8,8 @@ import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { FechaTexto } from "@/components/fecha-texto";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { formatearMonto, parsearMonto } from "@/lib/dinero";
-import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, MAX_CUOTAS, repartirCuotas, tasaMillonesimas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota, type Tipo } from "@/lib/obligaciones-entrada";
-import { tasaTexto } from "@/lib/tesoreria-entrada";
+import { CASOS, DEUDA_VACIA, esCaso, leerCuotas, MAX_CUOTAS, repartirCuotas, diferenciaAlCrear, tasaAbsurda, tasaMillonesimas, tipoDe, TIPOS, validarDeuda, type Caso, type Cuota, type Tipo } from "@/lib/obligaciones-entrada";
+import { tasaDe, tasaTexto } from "@/lib/tesoreria-entrada";
 import { hoyIso as hoyContable } from "@/lib/fechas";
 import { catalogos, consultarDeuda, registrarDeuda } from "../acciones";
 import { monto, simbolo } from "../comun";
@@ -50,7 +50,12 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
 
   const envio = useEnvio({
     llave: "obl-deuda-pendiente", usuario, vacia: DEUDA_VACIA, que: "la deuda",
-    validar: (e) => validarDeuda(e, hoy, cat?.cajas.find((c) => c.codigo === e.caja)?.moneda),
+    validar: (e, reintento) => {
+      const v = validarDeuda(e, hoy, cat?.cajas.find((c) => c.codigo === e.caja)?.moneda);
+      const t = tasaMillonesimas(e.tasa_pactada);
+      if (v.ok && !reintento && t !== null && cat?.tasa.valor != null && tasaAbsurda(t, Number(cat.tasa.valor)) && e.confirmada !== e.tasa_pactada) return { ok: false, campo: "confirmar", error: "Confirma la tasa de la deuda antes de registrar." };
+      return v;
+    },
     registrar: registrarDeuda,
     consultar: consultarDeuda,
     alRechazar: () => void releer(),
@@ -77,6 +82,11 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
   // La deuda en dólares propone la del BCB y se puede cambiar; lo ya escrito no se pisa.
   const tasaPara = (m: string) => (m !== "USD" ? "" : f.tasa_pactada || (cat?.tasa.valor != null ? tasaTexto(cat.tasa.valor) : ""));
 
+  const contable = cat?.tasa.valor != null ? Number(cat.tasa.valor) : null;
+  // Con dólares en efectivo y otra tasa, el asiento lleva además una diferencia de cambio: se avisa antes.
+  const diferencia = def?.efectivo && moneda === "USD" && tipo && importe !== null && importe > 0 && tasa !== null && contable !== null
+    ? diferenciaAlCrear(tipo, importe, tasa / 1_000_000, contable) : 0;
+  const rara = envio.falla?.campo === "confirmar" && tasa !== null && contable !== null;
   const ponerCuotas = (lista: Cuota[]) => poner({ cuotas: JSON.stringify(lista) });
   function repartir() {
     const lista = importe === null ? null : repartirCuotas(importe, Number(n), primera);
@@ -192,7 +202,7 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
                 <label htmlFor={id("tasa_pactada")}>Tasa de la deuda (Bs por dólar)</label>
                 <input id={id("tasa_pactada")} className="input num" inputMode="decimal" autoComplete="off" value={f.tasa_pactada} readOnly={!editable} aria-invalid={invalido("tasa_pactada")}
                   aria-describedby={desc("tasa_pactada", id("pactada-h"))} onChange={(e) => poner({ tasa_pactada: e.target.value })} />
-                <span id={id("pactada-h")} className="hint">Viene la del BCB: cámbiala si se acordó otra. Toda la deuda se registra a esta tasa{importe !== null && importe > 0 && tasa !== null ? `: ${monto((importe * tasa) / 100_000_000, "BOB")}` : ""}.</span>
+                <span id={id("pactada-h")} className="hint">{cat?.tasa.de ? `Última tasa: ${tasaDe(cat.tasa.valor!, cat.tasa.de)}.` : "Viene la del BCB:"} {cat?.tasa.de ? "Cámbiala" : "cámbiala"} si se acordó otra. Toda la deuda se registra a esta tasa{importe !== null && importe > 0 && tasa !== null ? `: ${monto((importe * tasa) / 100_000_000, "BOB")}` : ""}.</span>
               </div>
             )}
             <div className="field">
@@ -268,6 +278,18 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
               </>
             )}
           </fieldset>
+
+          {diferencia !== 0 && (
+            <p className="warn eg-dup" role="status"><Icono nombre="triangle-alert" /><span>Además se registrará una {diferencia > 0 ? "ganancia" : "pérdida"} por diferencia de cambio de <b className="num">{monto(Math.abs(diferencia) / 100, "BOB")}</b>: la caja se mueve a {tasaTexto(contable!)} Bs por dólar y la deuda a {tasaTexto(tasa! / 1_000_000)}.</span></p>
+          )}
+          {rara && (
+            <div className="warn eg-dup cta-confirma" role="alert" id={id("confirmar")} tabIndex={-1}>
+              <Icono nombre="triangle-alert" />
+              <span>La tasa de la deuda es <b className="num">{tasaTexto(tasa! / 1_000_000)}</b> Bs por dólar y la del BCB es <b className="num">{tasaTexto(contable!)}</b>. ¿Está bien escrita?</span>
+              <button type="button" className="btn" onClick={() => void envio.enviar({ confirmada: f.tasa_pactada })}>Sí, registrar la deuda</button>
+              <button type="button" className="enlace" onClick={() => { poner({ tasa_pactada: f.tasa_pactada }); document.getElementById(id("tasa_pactada"))?.focus(); }}>Revisar la tasa</button>
+            </div>
+          )}
 
           <PieEnvio envio={envio} bloqueado={!cat}
             boton={importe !== null && sabeMoneda && importe > 0 ? `Registrar deuda de ${simbolo(moneda)} ${formatearMonto(importe)}` : "Registrar deuda"} />

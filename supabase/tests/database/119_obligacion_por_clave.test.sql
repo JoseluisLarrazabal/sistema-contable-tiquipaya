@@ -1,6 +1,9 @@
 begin;
 select plan(18);
 
+-- Se rinde solo lo que salió de caja o viene de la apertura (226); aquí se prueba el resto de la rendición con deudas sin efectivo.
+create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
+
 -- obligacion_por_clave: la pantalla pregunta por la clave de un envío sin respuesta.
 
 insert into auth.users (id, email) values

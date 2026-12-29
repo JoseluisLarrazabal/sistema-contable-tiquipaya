@@ -109,7 +109,7 @@ export function FichaDeuda({ id, usuario, rol, inicial }: { id: string; usuario:
       {/* Quien solo mira no los monta: ni restauran ni consultan un envío guardado de cuando escribía. */}
       {!soloMira(rol) && <>
         <Cobro ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
-        {ficha.tipo === "cobrar" && <Rendicion ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />}
+        {ficha.se_rinde && <Rendicion ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />}
         <Reclasificar ficha={ficha} catalogos={catalogos} usuario={usuario} puede={puede} alCambiar={() => void refrescar()} />
       </>}
 

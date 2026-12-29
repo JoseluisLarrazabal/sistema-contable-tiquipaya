@@ -1,6 +1,9 @@
 begin;
 select plan(51);
 
+-- Se rinde solo lo que salió de caja o viene de la apertura (226); aquí se prueba el resto de la rendición con deudas sin efectivo.
+create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
+
 -- CTB-07 (docs/plan-cambio-plan.md): los saldos pasan de un plan ficticio a otro y todo coincide antes y después. El «hoy» lo mueve cada paso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
   $$ select coalesce(nullif(current_setting('test.hoy', true), ''), '2027-06-01')::date $$;

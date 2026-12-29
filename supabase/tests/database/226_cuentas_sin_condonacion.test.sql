@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(56);
 
 -- Cuentas (28-dic): sin condonación, hasta 100 cuotas, la deuda en dólares a su tasa y, sin la tasa del día, la última anterior.
 
@@ -41,6 +41,7 @@ select public.guardar_regla('DEUDAS', 'salida', null, '2027-01-01',
   '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"52","importe":"diferencia_cambio"}]');
 create temp table ids (k text primary key, v uuid);
 insert into ids select 'ana', public.guardar_persona(null, 'S-001', 'Ana Ficticia', '1000001', 'natural');
+insert into ids select 'bet', public.guardar_persona(null, 'S-002', 'Beto Ficticio', '1000002', 'natural');
 -- La única tasa del BCB es de hace tres días: hoy no hay.
 insert into app.tipo_cambio (org_id, fecha, valor, evidencia) values ('aaaaaaaa-0000-0000-0000-000000000001', '2027-05-28', 11.68, 'prueba');
 
@@ -78,8 +79,43 @@ select is(pg_temp.sin('mc', '{}') || pg_temp.sin('mp', '{"tipo":"pagar","cuenta"
 select is(pg_temp.o('c1', 'rendir_condonar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid(k), 'clase', 'condonacion',
   'lineas', '[{"cuenta":"51","fondo":"F1","importe":10,"comprobante":"Acta"}]'::jsonb)), 'P0001: Las deudas no se condonan.', 'la base no condona: ' || k)
 from unnest(array['mc', 'mp']) k;
-select is(pg_temp.o('re', 'rendir_condonar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('mc'), 'clase', 'rendicion',
-  'lineas', '[{"cuenta":"51","fondo":"F1","importe":10,"comprobante":"Factura"}]'::jsonb)), 'ok', 'la rendición de fondos sigue igual');
+create function pg_temp.rinde(p_k text, p_deuda text) returns text language sql as $$
+  select pg_temp.o(p_k, 'rendir_condonar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid(p_deuda), 'clase', 'rendicion',
+    'lineas', '[{"cuenta":"51","fondo":"F1","importe":10,"comprobante":"Factura"}]'::jsonb)) $$;
+create function pg_temp.reclas(p_k text, p_deuda text) returns text language sql as $$
+  select pg_temp.o(p_k, 'reclasificar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid(p_deuda), 'persona_id', pg_temp.id('bet'),
+    'motivo', 'Era de Beto', 'respaldo', 'Acta 2',
+    'saldo', (select case d.moneda when 'USD' then s.me else s.bs end from app.obligacion d, app.obligacion_saldo(d.org_id, d.id) s where d.id = pg_temp.oid(p_deuda)))) $$;
+
+-- ============================================================ se rinde solo lo que salió de caja
+select matches(pg_temp.rinde('re0', 'mc'), 'no se rinde', 'una multa o una cuota reconocida no se rinde: sería condonarla');
+select is(pg_temp.reclas('mcr', 'mc') || left(pg_temp.rinde('re1', 'mcr'), 5), 'okP0001', 'ni después de reclasificarla');
+select is(pg_temp.caja('seed', '{"tipo":"pagar","cuenta":"24","caja":"ING"}') || pg_temp.caja('fon', '{"cuenta":"14","caja":"ING","importe":200}'), 'okok', 'un fondo entregado de la caja');
+select is(pg_temp.rinde('re', 'fon'), 'ok', 'la rendición de fondos sigue igual');
+select is(pg_temp.reclas('fonr', 'fon') || pg_temp.rinde('re2', 'fonr'), 'okok', 'y también después de reclasificarlo');
+select is((public.ficha_obligacion(pg_temp.oid('fonr')) ->> 'se_rinde') || (public.ficha_obligacion(pg_temp.oid('mcr')) ->> 'se_rinde'), 'truefalse', 'la ficha dice cuál se rinde');
+
+-- Una condonación de antes del 28-dic: su reintento sigue respondiendo lo guardado.
+create temp table previa as select pg_get_functiondef('public.rendir_condonar_obligacion(text,jsonb)'::regprocedure) as def;
+do $$ begin execute replace((select def from previa), $a$if v_clase = 'condonacion' then$a$, 'if false then'); end $$;
+create temp table cond as select jsonb_build_object('obligacion_id', pg_temp.oid('fonr'), 'clase', 'condonacion',
+  'lineas', '[{"cuenta":"51","fondo":"F1","importe":5,"comprobante":"Acta"}]'::jsonb) as datos;
+select is(pg_temp.o('vieja-cond', 'rendir_condonar_obligacion', (select datos from cond)), 'ok', 'una condonación registrada antes de la regla');
+do $$ begin execute (select def from previa); end $$;
+select is(public.rendir_condonar_obligacion('vieja-cond', (select datos from cond)) ->> 'movimiento_id', (select j ->> 'movimiento_id' from r where k = 'vieja-cond'),
+  'su reintento responde lo mismo, sin registrar otra');
+
+-- ============================================================ un resto que no cabe en un recibo
+-- Ensaya un cobro y lo deshace: 'ok' o el mensaje.
+create function pg_temp.probar(p_deuda text, p jsonb) returns text language plpgsql as $$
+begin
+  perform public.cobrar_pagar_obligacion('probar', jsonb_build_object('obligacion_id', pg_temp.oid(p_deuda)) || p);
+  raise exception 'ok';
+exception when others then return sqlerrm;
+end $$;
+select is(pg_temp.sin('res', '{}'), 'ok', 'una deuda de Bs 100');
+select matches(pg_temp.probar('res', '{"caja":"ING","importe":99.95}'), 'deja al menos Bs 0,10', 'no puede quedar un resto de 0,05');
+select is(pg_temp.probar('res', '{"caja":"ING","importe":99.90}') || pg_temp.probar('res', '{"caja":"ING","importe":100}'), 'okok', 'dejar 0,10 o saldar, sí');
 
 -- ============================================================ hasta 100 cuotas
 create function pg_temp.cuotas(n int) returns jsonb language sql as $$
@@ -92,6 +128,16 @@ select is(pg_temp.sin('u0', '{"cuenta":"15","moneda":"USD","importe":1000}'), 'P
 select matches(pg_temp.sin('u0', '{"cuenta":"15","moneda":"USD","importe":1000,"tasa_pactada":7.5,"tc":11.68}'), 'se registra a su tasa \(7.5\), no a 11.68', 'ni con dos tasas');
 select is(pg_temp.sin('u1', '{"cuenta":"15","moneda":"USD","importe":1000,"tasa_pactada":7.5}'), 'ok', 'USD 1.000 a 7,50 con el BCB en 11,68');
 select is(pg_temp.asi('u1') || ' · ' || pg_temp.saldo('u1'), '15 7500.00, 31 -7500.00 · 1000.00/7500.00', 'el asiento de origen va a la tasa de la deuda');
+-- Tasas límite: de la mitad al doble de la de la deuda.
+select is(pg_temp.probar('u1', '{"caja":"ING","importe":37.5,"tc_real":3.75}') || pg_temp.probar('u1', '{"caja":"ING","importe":150,"tc_real":15}'), 'okok', 'la mitad y el doble se admiten');
+select matches(pg_temp.probar('u1', '{"caja":"ING","importe":37.5,"tc_real":3.749999}'), 'se aleja demasiado', 'menos de la mitad, no');
+select matches(pg_temp.probar('u1', '{"caja":"ING","importe":150,"tc_real":15.000001}'), 'se aleja demasiado', 'más del doble, tampoco');
+select matches(pg_temp.probar('u1', '{"caja":"ING","importe":10,"tc_real":0.0075}'), 'se aleja demasiado', 'una tasa mal tecleada no da la deuda por saldada');
+-- Pagos parciales, uno a la tasa de la deuda y otro a una distinta de la suya y de la del BCB.
+select is(pg_temp.sin('par', '{"cuenta":"15","moneda":"USD","importe":1000,"tasa_pactada":7.5}'), 'ok', 'otra deuda de USD 1.000 a 7,50');
+select is(pg_temp.pago('par1', 'par', '{"caja":"ING","importe":750,"tc_real":7.5}') || pg_temp.pago('par2', 'par', '{"caja":"ING","importe":1000,"tc_real":10}'), 'okok', 'dos cobros parciales');
+select is(pg_temp.asi('par1') || ' · ' || pg_temp.asi('par2') || ' · ' || pg_temp.saldo('par'),
+  '11 750.00, 15 -750.00 · 11 1000.00, 15 -750.00, 42 -250.00 · 800.00/6000.00', 'cada uno baja la deuda a su tasa; lo que difiere es ganancia');
 select is(pg_temp.pago('u1p', 'u1', '{"caja":"ING","importe":7500,"tc_real":7.5}'), 'ok', 'se cobra completa en Bs a 7,50');
 select is(pg_temp.asi('u1p') || ' · ' || pg_temp.saldo('u1'), '11 7500.00, 15 -7500.00 · 0.00/0.00', 'sin diferencia de cambio');
 
@@ -102,6 +148,37 @@ select is(pg_temp.asi('pre'), '13 -11680.00, 15 7500.00, 52 4180.00', 'sale la c
 select is(pg_temp.pago('pre1', 'pre', '{"caja":"IUS","importe":1000}'), 'ok', 'se cobra en dólares');
 select is(pg_temp.asi('pre1'), '13 11680.00, 15 -7500.00, 42 -4180.00', 'y la ganancia compensa la pérdida');
 select is(pg_temp.pago('rec1', 'rec', '{"caja":"ING","importe":1168,"tc_real":11.68}'), 'ok', 'una deuda por pagar en dólares también se paga en Bs');
+select is(pg_temp.asi('rec1'), '11 -1168.00, 25 1168.00', 'sale la caja en Bs y baja la deuda, sin diferencia');
+select is(pg_temp.pago('rec2', 'rec', '{"caja":"ING","importe":1200,"tc_real":12}'), 'ok', 'otro pago a una tasa distinta');
+select is(pg_temp.asi('rec2') || ' · ' || pg_temp.saldo('rec'), '11 -1200.00, 25 1168.00, 52 32.00 · 4800.00/56064.00', 'pagar más caro es pérdida');
+
+-- ============================================================ anular un cobro y el origen, con caja en dólares y tasas distintas
+create function pg_temp.sin_coincidir() returns int language sql as $$
+  select count(*)::int from jsonb_array_elements(public.conciliacion() -> 'grupos') g, jsonb_array_elements(g -> 'cuentas') c where not (c ->> 'coincide')::boolean $$;
+create function pg_temp.anular(p_k text) returns void language plpgsql as $$
+begin
+  perform pg_temp.como('a');
+  perform public.anular_recibos(array[(select (j ->> 'operacion_id')::uuid from r where k = p_k)], 'prueba de anulación');
+  perform pg_temp.flush();
+  perform pg_temp.como('c');
+end $$;
+select is(pg_temp.caja('an', '{"tasa_pactada":7.5}') || pg_temp.pago('an1', 'an', '{"caja":"IUS","importe":400}') || pg_temp.pago('an2', 'an', '{"caja":"ING","importe":900,"tc_real":9}'),
+  'okokok', 'préstamo a 7,50 desde dólares, un cobro en dólares y otro en Bs a 9');
+select is(pg_temp.saldo('an') || ' · ' || pg_temp.sin_coincidir(), '500.00/3750.00 · 0', 'quedan USD 500 a 7,50 y concilia');
+select pg_temp.anular('an2');
+select pg_temp.anular('an1');
+select is(pg_temp.saldo('an') || ' · ' || pg_temp.sin_coincidir(), '1000.00/7500.00 · 0', 'anular los cobros la devuelve entera y concilia');
+select pg_temp.anular('an');
+select is(pg_temp.saldo('an') || ' · ' || pg_temp.sin_coincidir(), '0.00/0.00 · 0', 'anular el origen la saca de libros y concilia');
+
+-- ============================================================ la reclasificada conserva su regla de tasa
+select is(pg_temp.reclas('parr', 'par') || pg_temp.saldo('parr'), 'ok800.00/6000.00', 'se reclasifica la de USD a su tasa');
+select is((select d.tasa_en_libros from app.obligacion d where d.id = pg_temp.oid('parr')), true, 'la nueva sigue con su tasa en libros');
+
+-- ============================================================ corregir una tasa que heredaron otros días
+-- Hoy es 31/05 y lo del día usó la del 28.
+select is((select t.usada from public.tipos_cambio() t where t.fecha = '2027-05-28'), true, 'la del 28 figura usada por los días que la heredaron');
+select throws_like($$select public.guardar_tipo_cambio('2027-05-28', 11.7, 'BCB', 'comunicado', 'Se publicó otra', true)$$, '%ya se usó%', 'y no se corrige');
 
 -- ============================================================ fuera del ajuste por tipo de cambio
 -- Una deuda como la anterior al 28-dic: tasa pactada 7 solo informativa, asiento a la del BCB.
@@ -127,8 +204,21 @@ select is((select string_agg(x ->> 'codigo', ',' order by x ->> 'codigo') from j
   '13', 'se ajusta la caja en dólares y ninguna deuda con tasa pactada');
 select is((select count(*)::int from jsonb_array_elements(public.conciliacion() -> 'grupos') g, jsonb_array_elements(g -> 'cuentas') c where not (c ->> 'coincide')::boolean), 0,
   'auxiliar = mayor con deudas a su tasa y la anterior');
+select is(pg_temp.reclas('viejar', 'vieja'), 'ok', 'la anterior se reclasifica');
+select is((select d.tasa_en_libros from app.obligacion d where d.id = pg_temp.oid('viejar')), false, 'y la nueva sigue sin tasa en libros');
+update r set k = 'vieja0' where k = 'vieja';
+update r set k = 'vieja' where k = 'viejar';
 select is(pg_temp.pago('v1', 'vieja', '{"caja":"ING","importe":700,"tc_real":7}'), 'ok', 'la anterior se cobra a su tasa pactada');
 select is(pg_temp.asi('v1') || ' · ' || pg_temp.saldo('vieja'), '11 700.00, 15 -1168.00, 52 468.00 · 0.00/0.00', 'baja su valor en libros y la diferencia es pérdida');
+
+
+-- ============================================================ la tasa heredada se dice
+select is(public.ajuste_cambio_previo('2027-06-30') ->> 'tc_fecha', '2027-06-30', 'el ajuste dice de qué fecha es la tasa');
+select set_config('test.hoy', '2027-08-05', true);
+select is(public.ajuste_cambio_previo('2027-07-31') ->> 'tc_fecha', '2027-06-30', 'sin la de fin de mes, la anterior');
+select lives_ok($$select public.registrar_ajuste_cambio('2027-07-31', (p ->> 'ganancia')::numeric, (p ->> 'perdida')::numeric)
+  from (select public.ajuste_cambio_previo('2027-07-31') as p) x$$, 'se registra con ella');
+select matches((select a.glosa from app.asiento a where a.fecha = '2027-07-31' and a.tipo = 'ajuste'), 'última tasa, del 30/06/2027', 'y la glosa lo dice');
 
 select * from finish();
 rollback;

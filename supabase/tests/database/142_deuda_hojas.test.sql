@@ -1,7 +1,7 @@
 -- Deuda de hojas reconocida y autorización para seguir comprando (KAR-08, docs/plan-deuda-hojas.md).
 -- Gestión 2026: del 29-dic-2025 al 27-dic-2026. Hoy es el 1-jun-2027 (semana 23 de 2027).
 begin;
-select plan(118);
+select plan(119);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -239,6 +239,12 @@ select pg_temp.flush();
 select is(pg_temp.falta('v2'), 'falta 52 0', 'anular el pago la vuelve a pendiente');
 
 -- ============================================================ saldada sin dinero (rendición; las condonaciones de antes del 28-dic se leen igual) y anulación
+select pg_temp.con();
+select matches(pg_temp.err($$select public.rendir_condonar_obligacion('c0', jsonb_build_object('obligacion_id', (pg_temp.deuda('v3')).id, 'clase', 'rendicion',
+  'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 640, 'comprobante', 'Acta 1'))))$$), 'no se rinde', 'una deuda de hojas no se rinde: se cobra');
+-- Las rendiciones de hojas de antes de esa regla se siguen leyendo y anulando igual.
+reset role;
+create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
 select pg_temp.con();
 select lives_ok($$select public.rendir_condonar_obligacion('c1', jsonb_build_object('obligacion_id', (pg_temp.deuda('v3')).id, 'clase', 'rendicion',
   'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 640, 'comprobante', 'Acta 1'))))$$, 'rendición');

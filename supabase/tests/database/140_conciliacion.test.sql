@@ -1,6 +1,9 @@
 begin;
 select plan(65);
 
+-- Se rinde solo lo que salió de caja o viene de la apertura (226); aquí se prueba el resto de la rendición con deudas sin efectivo.
+create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
+
 -- CONC-01 (docs/plan-conciliacion.md): auxiliares contra el libro. Todo ficticio. El «hoy» lo mueve cada paso (test.hoy), así los movimientos
 -- quedan en días distintos usando las vías reales. Las diferencias salen de funciones internas del sistema (operar sin contabilizar, asiento
 -- directo) y, donde ninguna vía las permite, alterando datos como dueño dentro de esta transacción (marcado «ALTERADO»).

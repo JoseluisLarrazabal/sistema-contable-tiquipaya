@@ -9,7 +9,7 @@ import { monto, simbolo } from "../comun";
 import type { Catalogos, Ficha } from "../datos";
 import { PieEnvio, useEnvio } from "../use-envio";
 
-// Solo en deudas por cobrar: es dinero entregado con cargo a rendir.
+// Solo en lo que salió de caja o viene de la apertura (se_rinde): es dinero entregado con cargo a rendir.
 export function Rendicion({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: Ficha; catalogos: Catalogos; usuario: string; puede: boolean; alCambiar: () => void }) {
   const saldo = aCentavos(Number(ficha.saldo));
   const envio = useEnvio({

@@ -4,6 +4,8 @@
 -- 3. La deuda en dólares lleva la tasa que se escribe al registrarla y el libro la usa (ya no la del día). Se cobra o se paga a esa tasa o a la que se
 --    escriba, también en Bs; solo lo que difiera va a diferencia de cambio. Esas deudas no entran en el ajuste por tipo de cambio.
 -- 4. Sin tasa del día, vale la última registrada antes.
+-- Y de la revisión de lo anterior: una tasa heredada se dice y no se corrige si ya se usó; no se condona por otra vía (tasa absurda, rendir lo que
+-- no salió de caja, un resto que no cabe en un recibo).
 
 -- Las deudas anteriores quedan en false: su asiento se hizo a la tasa del día y su tasa pactada era solo informativa. Las nuevas nacen en true.
 alter table app.obligacion add column tasa_en_libros boolean not null default false;
@@ -19,6 +21,49 @@ begin
   end if;
   execute replace(v_def, p_antes, p_despues);
 end $f$;
+
+-- Se rinde lo que salió de caja o viene de la apertura; si la deuda se reclasificó, se mira la primera de la cadena. Rendir una multa o unas
+-- semanas reconocidas sería condonarlas con otro nombre.
+create function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as $f$
+  with recursive cadena as (
+    select m.operacion_id, m.asiento_id from app.obligacion_movimiento m where m.org_id = p_org and m.obligacion_id = p_id and m.clase = 'origen'
+    union all
+    select o.operacion_id, o.asiento_id from cadena c
+    join app.obligacion_movimiento a on a.org_id = p_org and a.asiento_id = c.asiento_id and a.clase = 'aplicacion' and a.clave like 'reclas-ant:%'
+    join app.obligacion_movimiento o on o.org_id = p_org and o.obligacion_id = a.obligacion_id and o.clase = 'origen'
+  )
+  select exists (select 1 from cadena c where c.operacion_id is not null
+    or exists (select 1 from app.asiento s where s.org_id = p_org and s.id = c.asiento_id and s.tipo = 'apertura'))
+$f$;
+revoke execute on function app.obl_se_rinde(uuid, uuid) from public, anon, authenticated;
+
+-- Sin la del día vale la última anterior. El candado de esa otra fecha impide corregirla mientras se usa; con él tomado se vuelve a leer.
+create or replace function app.tc_del_dia(p_org uuid, p_fecha date) returns numeric language plpgsql security definer set search_path = '' as $f$
+declare
+  v_de date;
+  v_valor numeric;
+begin
+  perform pg_advisory_xact_lock_shared(hashtextextended('tipo_cambio:' || p_org::text || ':' || p_fecha::text, 0));
+  select max(t.fecha) into v_de from app.tipo_cambio t where t.org_id = p_org and t.fecha <= p_fecha;
+  if v_de <> p_fecha then
+    perform pg_advisory_xact_lock_shared(hashtextextended('tipo_cambio:' || p_org::text || ':' || v_de::text, 0));
+  end if;
+  select t.valor into v_valor from app.tipo_cambio t where t.org_id = p_org and t.fecha <= p_fecha order by t.fecha desc limit 1;
+  if v_valor is null then
+    raise exception 'Falta el tipo de cambio del %. Regístralo en Configuración, Tipo de cambio, y vuelve a intentar.', to_char(p_fecha, 'DD/MM/YYYY')
+      using errcode = 'P0001', hint = 'sin_tasa';
+  end if;
+  return v_valor;
+end $f$;
+
+-- Una tasa está usada si algo vivo la usó desde su fecha hasta el día anterior a la siguiente registrada (los días que la heredan).
+create or replace function app.tc_usada(p_org uuid, p_fecha date) returns boolean language sql stable security definer set search_path = '' as $f$
+  select exists (
+    select 1 from generate_series(p_fecha::timestamp,
+        coalesce((select min(t.fecha) - 1 from app.tipo_cambio t where t.org_id = p_org and t.fecha > p_fecha), greatest(app.hoy(p_org), p_fecha))::timestamp,
+        interval '1 day') g (dia)
+    cross join lateral app.tasas_vivas(p_org, g.dia::date))
+$f$;
 
 do $$
 begin
@@ -79,6 +124,37 @@ begin
   perform pg_temp.parche_cuentas('public.conciliacion(date)', '-s.imp, r.tc, m.clase', '-s.imp, coalesce(case when d.tasa_en_libros then d.tasa_pactada end, r.tc), m.clase');
 
   -- ---------------------------------------------------------------- 4. sin la tasa del día vale la última anterior
-  perform pg_temp.parche_cuentas('app.tc_del_dia(uuid, date)', 't.fecha = p_fecha;', 't.fecha <= p_fecha order by t.fecha desc limit 1;');
+  -- El ajuste por tipo de cambio dice de qué fecha es la tasa, en la pantalla y en la glosa.
   perform pg_temp.parche_cuentas('public.ajuste_cambio_previo(date)', 't.fecha = p_fecha;', 't.fecha <= p_fecha order by t.fecha desc limit 1;');
+  perform pg_temp.parche_cuentas('public.ajuste_cambio_previo(date)', 'jsonb_build_object(''tc'', v_tc, ''plan_viejo'',',
+    'jsonb_build_object(''tc'', v_tc, ''tc_fecha'', (select max(t.fecha) from app.tipo_cambio t where t.org_id = v_org and t.fecha <= p_fecha), ''plan_viejo'',');
+  perform pg_temp.parche_cuentas('public.registrar_ajuste_cambio(date, numeric, numeric)', ''' por dólar'', v_lineas);',
+    ''' por dólar'' || coalesce('' (última tasa, del '' || to_char(nullif((select max(t.fecha) from app.tipo_cambio t where t.org_id = v_org and t.fecha <= p_fecha), p_fecha), ''DD/MM/YYYY'') || '')'', ''''), v_lineas);');
+
+  -- ---------------------------------------------------------------- 5. que no se condone por otra vía
+  -- Una tasa mal tecleada daría la deuda por saldada con una fracción: se admite de la mitad al doble de la de la deuda.
+  perform pg_temp.parche_cuentas('public.cobrar_pagar_obligacion(text, jsonb)', '    v_aplic := round(v_importe / v_tcr, 2);',
+    '    if v_tcr * 2 < coalesce(v_d.tasa_pactada, v_s.bs / nullif(v_s.me, 0)) or v_tcr > 2 * coalesce(v_d.tasa_pactada, v_s.bs / nullif(v_s.me, 0)) then
+      raise exception ''La tasa % se aleja demasiado de la de la deuda (%): se admite de la mitad al doble. Revisa que esté bien escrita.'',
+        trim_scale(v_tcr), trim_scale(round(coalesce(v_d.tasa_pactada, v_s.bs / v_s.me), 6)) using errcode = ''P0001'';
+    end if;
+    v_aplic := round(v_importe / v_tcr, 2);');
+  -- En Bs no puede quedar un resto que ningún recibo podría cobrar.
+  perform pg_temp.parche_cuentas('public.cobrar_pagar_obligacion(text, jsonb)', '  if app.obl_fecha(p_datos -> ''nueva_fecha'', ''la nueva fecha'') is not null then',
+    '  if v_d.moneda = ''BOB'' and v_s.bs - v_aplic > 0 and v_s.bs - v_aplic < 0.10 then
+    raise exception ''Quedaría un resto que no cabe en un recibo: paga todo o deja al menos Bs 0,10.'' using errcode = ''P0001'';
+  end if;
+
+  if app.obl_fecha(p_datos -> ''nueva_fecha'', ''la nueva fecha'') is not null then');
+  perform pg_temp.parche_cuentas('public.rendir_condonar_obligacion(text, jsonb)', '  select * into v_s from app.obligacion_saldo(v_org, v_idd);',
+    '  if not app.obl_se_rinde(v_org, v_idd) then
+    raise exception ''La deuda % no se rinde: solo se rinde el dinero entregado de una caja o el saldo de apertura. Se cobra.'', v_d.codigo using errcode = ''P0001'';
+  end if;
+  select * into v_s from app.obligacion_saldo(v_org, v_idd);');
+  -- La pantalla ofrece «Rendir» solo donde la base lo acepta.
+  perform pg_temp.parche_cuentas('public.ficha_obligacion(uuid)', '''vence'', v_r.vence,', '''vence'', v_r.vence, ''se_rinde'', v_d.tipo = ''cobrar'' and app.obl_se_rinde(v_org, p_id),');
+
+  -- ---------------------------------------------------------------- 6. la reclasificada conserva su regla de tasa
+  perform pg_temp.parche_cuentas('public.reclasificar_obligacion(text, jsonb)', 'moneda, importe, tasa_pactada, fecha,', 'moneda, importe, tasa_pactada, tasa_en_libros, fecha,');
+  perform pg_temp.parche_cuentas('public.reclasificar_obligacion(text, jsonb)', 'v_d.tasa_pactada, v_hoy,', 'v_d.tasa_pactada, v_d.tasa_en_libros, v_hoy,');
 end $$;

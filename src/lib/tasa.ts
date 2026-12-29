@@ -11,6 +11,9 @@ const reales = {
     (await import("@/lib/supabase/admin")).registrarTasaBcb(org, fecha, valor, evidencia),
 };
 
+// Lo que la pantalla sabe de la tasa. `de`: la que rige no es la del día pedido sino la de esa fecha.
+export type TasaDia = { fecha: string; valor: number | null; de?: string; ultima: { fecha: string; valor: number } | null };
+
 export async function tasaDelDia(supabase: SupabaseClient, fecha?: string, de = reales) {
   const r = await delDia(supabase, fecha, de);
   const dia = r.data as { valor: number | null; ultima?: { fecha: string; valor: number; fuente: string } | null } | null;
