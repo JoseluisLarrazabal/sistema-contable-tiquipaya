@@ -93,13 +93,14 @@ const mesDe = (s: Semana) => (s.lunes < `${s.gestion}-01` ? `${s.gestion}-01` : 
 // siendo por semana y los límites son los de siempre: libres son las sin pagar que hoy se pueden cobrar, las que marca la casilla del mes.
 // pasada: el mes es de una gestión anterior (el servidor solo da lo que se debe de ella).
 // total: las semanas que tiene el mes; semanas: las que dio el servidor (en el último mes pueden ser menos: solo da hasta fines del siguiente).
-export type Mes = { clave: string; nombre: string; total: number; semanas: number; pagadas: number; libres: Semana[]; pasada: boolean };
+// despues: las que vienen tras la última dada; las que faltan antes (alta, baja) no se deben.
+export type Mes = { clave: string; nombre: string; total: number; semanas: number; pagadas: number; libres: Semana[]; pasada: boolean; despues: number };
 
 const DIA = 86_400_000;
-function semanasDelMesEnGestion(s: Semana): number {
+function lunesDelMes(s: Semana): string[] {
   const primera = Date.parse(s.lunes) - 7 * DIA * (s.semana - 1);
   const lunes = Array.from({ length: 52 }, (_, k) => new Date(primera + 7 * DIA * k).toISOString().slice(0, 10));
-  return lunes.filter((l) => mesDe({ ...s, lunes: l }) === mesDe(s)).length;
+  return lunes.filter((l) => mesDe({ ...s, lunes: l }) === mesDe(s));
 }
 export function porMeses(semanas: Semana[], puedeCobrar: boolean, limite: number | null = null): Mes[] {
   const meses: Mes[] = [];
@@ -107,8 +108,9 @@ export function porMeses(semanas: Semana[], puedeCobrar: boolean, limite: number
   for (const s of semanas) {
     const clave = mesDe(s);
     let m = meses.find((x) => x.clave === clave);
-    if (!m) meses.push((m = { clave, nombre: new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clave}-01`)), total: semanasDelMesEnGestion(s), semanas: 0, pagadas: 0, libres: [], pasada: s.gestion < enCurso }));
+    if (!m) meses.push((m = { clave, nombre: new Intl.DateTimeFormat("es-BO", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${clave}-01`)), total: lunesDelMes(s).length, despues: 0, semanas: 0, pagadas: 0, libres: [], pasada: s.gestion < enCurso }));
     m.semanas++;
+    m.despues = lunesDelMes(s).filter((l) => l > s.lunes).length;
     if (estaPagada(s)) m.pagadas++;
     else if (seleccionable(s, puedeCobrar, limite)) m.libres.push(s);
   }

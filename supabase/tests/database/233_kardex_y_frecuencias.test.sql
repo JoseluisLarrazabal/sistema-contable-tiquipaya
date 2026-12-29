@@ -1,7 +1,7 @@
 -- Correcciones de la contadora, parte 5: la única condonación (semanas de hoja de ruta), el número de móvil «00»/S y las frecuencias
 -- que cada uno debe o pagó. Hoy, en la prueba: 10-jun-2027, semana 24 de la gestión 2027.
 begin;
-select plan(90);
+select plan(92);
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
@@ -220,6 +220,14 @@ select is((pg_temp.rep('r') -> 'pagadas' -> 0 ->> 'semanas') || ' ' || ((pg_temp
 select is(pg_temp.rep('r', pg_temp.lun(2), pg_temp.lun(2)) -> 'pagadas' -> 0 ->> 'semanas', '[2]', 'el rango es por el lunes de la semana');
 select is(pg_temp.rep('r', pg_temp.lun(2), pg_temp.lun(2)) ->> 'debe', '[]', 'en ese rango no debe');
 select is(pg_temp.rep('r') ->> 'movil', 'S11', 'con su móvil');
+
+-- q debe dos semanas de 2026: las paga y, al repetir una, el rechazo también dice «ya pagada»
+select pg_temp.veh('q', 'radio_movil', '2005RAD', 52, 50);
+select pg_temp.adm();
+select is(pg_temp.err(format('select public.cobrar_frecuencias(%L, %L, array[%L, %L]::date[], 80)', pg_temp.k(30), pg_temp.v('q'), pg_temp.lun(51, 2026), pg_temp.lun(52, 2026))),
+  'ok', 'q paga las dos que debe de 2026');
+select matches(pg_temp.err(format('select public.cobrar_frecuencias(%L, %L, array[%L]::date[], 40)', pg_temp.k(31), pg_temp.v('q'), pg_temp.lun(52, 2026))),
+  'no se debe \(ya pagada, anterior a su alta', 'repetir una pagada de la gestión pasada lo dice');
 select is(pg_temp.debe(pg_temp.rep('v')), '2026/año 2027/año', 'la volqueta debe años');
 select is(pg_temp.rep('a'), null, 'la hoja de ruta no paga frecuencias');
 select is(public.frecuencias_reporte() ->> 'hasta', '2027-06-10', 'sin «hasta», hoy');

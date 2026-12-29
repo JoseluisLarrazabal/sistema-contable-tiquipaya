@@ -193,3 +193,9 @@ test("alta en la semana 20: el servidor no manda las anteriores, así que P y M 
   const mes = siguienteMes(porMeses(lista, true), new Set())!;
   assert.deepEqual([mes.clave, mes.libres.map((x) => x.semana)], ["2027-05", [20, 21, 22, 23]]);
 });
+
+test("por mes: solo «faltan por adelantado» las que vienen después; las de antes del alta no", () => {
+  const conAlta = [s(50, "2026-12-07", { recibo: "MV 1" }), s(51, "2026-12-14", { recibo: "MV 1" }), s(52, "2026-12-21", { recibo: "MV 1" })];
+  assert.deepEqual(porMeses(conAlta, true).map((m) => [m.total, m.semanas, m.pagadas, m.despues]), [[3, 3, 3, 0]]);
+  assert.equal(porMeses(conAlta.slice(0, 1), true)[0].despues, 2);
+});

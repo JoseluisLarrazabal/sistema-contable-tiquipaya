@@ -379,3 +379,7 @@ begin
 end $$;
 revoke all on function public.frecuencias_reporte(date, date) from public, anon;
 grant execute on function public.frecuencias_reporte(date, date) to authenticated;
+
+-- Repetir una semana ya pagada de una gestión pasada cae en este mismo rechazo: que también lo diga.
+select pg_temp.parche('app.cobrar(text,uuid,uuid,date[],integer,numeric,numeric,integer,numeric,text,text)',
+  '(anterior a su alta, cubierta, exenta o de baja)', '(ya pagada, anterior a su alta, cubierta, exenta o de baja)');

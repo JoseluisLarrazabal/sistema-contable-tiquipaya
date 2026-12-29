@@ -19,12 +19,12 @@ export function MesesCamioneta({ ref, meses, marcadas, precioDe, activas, alMarc
           {meses.map((m, i) => {
             const n = m.libres.filter((s) => marcadas.has(s.lunes)).length;
             const todas = m.libres.length > 0 && n === m.libres.length;
-            const pagado = m.pagadas === m.total;
-            // Solo al último mes le pueden faltar semanas por adelantado; en los anteriores, las que faltan no se deben.
-            const incompleto = i === meses.length - 1 && !m.pasada && m.semanas < m.total && `${m.semanas} de ${cuantas(m.total, "semanas")}; el resto se cobra más adelante`;
+            // Solo al último mes le pueden faltar semanas por adelantado; las demás que faltan no se deben.
+            const incompleto = i === meses.length - 1 && !m.pasada && m.despues > 0 && `${m.semanas} de ${cuantas(m.total, "semanas")}; el resto se cobra más adelante`;
+            const pagado = !incompleto && m.pagadas === m.semanas;
             const fijo = m.libres.length > 0 && m.libres.every((s) => s.exigida); // obligatorias: no se pueden quitar
             const bloqueadas = m.semanas - m.pagadas - m.libres.length;
-            const detalle = pagado ? `${cuantas(m.total, "semanas")} · pagado`
+            const detalle = pagado ? `${cuantas(m.semanas, "semanas")} · pagado`
               : [incompleto, m.libres.length > 0 && !(incompleto && m.libres.length === m.semanas) && `${cuantas(m.libres.length, "semanas")} por pagar`, m.pagadas > 0 && `${m.pagadas} ya ${m.pagadas === 1 ? "pagada" : "pagadas"}`,
                 bloqueadas > 0 && `${bloqueadas} sin poder cobrar`, n > 0 && !todas && `${n} ${n === 1 ? "marcada" : "marcadas"}`, fijo && "obligatorio"].filter(Boolean).join(" · ");
             return (
