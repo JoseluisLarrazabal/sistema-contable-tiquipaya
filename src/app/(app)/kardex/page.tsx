@@ -8,12 +8,15 @@ import { hoyIso } from "@/lib/fechas";
 import { CLAVES_VISTA, leerEntrada, MODALIDADES_SEMANALES, rutaExcel, rutaKardex, VISTAS } from "@/lib/kardex";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { REQUISITOS } from "@/lib/conceptos";
+import { VISTAS as VISTAS_PENDIENTES } from "@/lib/frecuencias";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { Icono } from "@/components/icono";
 import { BotonImprimir } from "@/components/boton-imprimir";
+import { Combobox } from "@/components/combobox";
 import { FechaTexto } from "@/components/fecha-texto";
 import { lineas as leerLineas } from "../socios/datos";
 import { gestiones as leerGestiones } from "../configuracion/datos";
+import { Pendientes } from "../cobrar/frecuencias/pendientes";
 import { Buscador } from "./buscador";
 import { leerKardex } from "./datos";
 import { HojaCanaston, HojaCuota, HojaKardex, HojaSemanas } from "./hojas";
@@ -32,7 +35,28 @@ export default function Page({ searchParams }: PageProps<"/kardex">) {
 async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["searchParams"] }) {
   const ctx = await exigirRol(...LECTURA);
   const hoy = hoyIso();
-  const e = leerEntrada(await searchParams, hoy);
+  const sp = await searchParams;
+  const e = leerEntrada(sp, hoy);
+  const cabecera = (
+    <>
+      <h1 id="kdx-titulo" className="h1-caja">Kardex</h1>
+      <nav aria-label="Consulta" className="rep-tabs">
+        {CLAVES_VISTA.map((v) => (
+          <Link key={v} href={rutaKardex({ vista: v, gestion: e.gestion })} aria-current={v === e.vista ? "page" : undefined}>{VISTAS[v].corto}</Link>
+        ))}
+      </nav>
+    </>
+  );
+  // Hojas y frecuencias: la misma lista que /cobrar/frecuencias, por fechas y no por gestión.
+  if (e.pendientes) {
+    return (
+      <section className="view rep kdx fr" aria-labelledby="kdx-titulo">
+        <Pendientes ctx={ctx} vista={e.pendientes} sp={sp} base={{ ruta: "/kardex", params: { t: "cuota", r: e.pendientes } }} campos={<QueNoPagaron valor={e.pendientes} />}>
+          {cabecera}
+        </Pendientes>
+      </section>
+    );
+  }
   const supabase = await crearCliente();
   const listo = e.errores.length === 0 && (e.vista !== "vehiculo" || e.vehiculo !== undefined);
   // La lista de gestiones va aparte: con un parámetro o una fecha que no sirven no hay consulta, y el selector no puede quedar vacío.
@@ -62,12 +86,7 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
   return (
     <section className="view rep kdx" aria-labelledby="kdx-titulo">
       <div className="rep-ui">
-        <div className="sec-head"><h1 id="kdx-titulo" className="h1-caja">Kardex</h1><Link href="/cobrar/frecuencias" className="enlace">Frecuencias pendientes</Link></div>
-        <nav aria-label="Consulta" className="rep-tabs">
-          {CLAVES_VISTA.map((v) => (
-            <Link key={v} href={rutaKardex({ vista: v, gestion: e.gestion })} aria-current={v === e.vista ? "page" : undefined}>{VISTAS[v].corto}</Link>
-          ))}
-        </nav>
+        {cabecera}
         {e.vista === "vehiculo" && <Buscador autoFocus={!e.vehiculo} />}
         {(e.vista !== "vehiculo" || (e.vehiculo && lectura?.ok)) && (
           <form method="get" className="lib-form" aria-label="Filtros" key={[e.vista, e.vehiculo, gestion, e.linea, e.modalidad, e.corte, e.requisito].join("|")}>
@@ -83,20 +102,10 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
                 <FechaTexto id="kdx-corte" name="corte" className="input" defaultValue={e.corte ?? hoy} max={hoy} required />
               </div>
             )}
-            {e.vista === "cuota" && (
-              <div className="field"><label htmlFor="kdx-req">Qué no pagaron</label>
-                <select id="kdx-req" name="r" className="input" defaultValue={e.requisito}>
-                  <option value="cuota_sindical">{REQUISITOS.cuota_sindical}</option>
-                  <option value="pro_canaston">{REQUISITOS.pro_canaston}</option>
-                </select>
-              </div>
-            )}
+            {e.vista === "cuota" && <QueNoPagaron valor={e.requisito} />}
             {(e.vista === "semanas" || e.vista === "canaston") && (
               <div className="field"><label htmlFor="kdx-linea">Línea</label>
-                <select id="kdx-linea" name="linea" className="input" defaultValue={e.linea ?? ""}>
-                  <option value="">Todas las líneas</option>
-                  {lineas.map((l) => <option key={l.id} value={l.id}>{l.codigo} · {l.nombre}</option>)}
-                </select>
+                <Combobox id="kdx-linea" name="linea" vacio="Todas las líneas" defaultValue={e.linea ?? ""} opciones={lineas.map((l) => ({ value: l.id, label: `${l.codigo} · ${l.nombre}`, claves: [l.codigo, l.nombre] }))} />
               </div>
             )}
             {e.vista === "semanas" && (
@@ -127,5 +136,18 @@ async function Kardex({ searchParams }: { searchParams: PageProps<"/kardex">["se
         : lectura.vista === "cuota" ? <HojaCuota d={lectura.datos} c={c} edita={escribe(ctx.rol)} />
         : <HojaCanaston d={lectura.datos} c={c} filtros={filtros} edita={escribe(ctx.rol)} />)}
     </section>
+  );
+}
+
+// «Qué no pagaron», en la pestaña «Falta pagar».
+function QueNoPagaron({ valor }: { valor?: string }) {
+  return (
+    <div className="field"><label htmlFor="kdx-req">Qué no pagaron</label>
+      <select id="kdx-req" name="r" className="input" defaultValue={valor}>
+        {Object.entries(VISTAS_PENDIENTES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        <option value="cuota_sindical">{REQUISITOS.cuota_sindical}</option>
+        <option value="pro_canaston">{REQUISITOS.pro_canaston}</option>
+      </select>
+    </div>
   );
 }

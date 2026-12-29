@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
-import { filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias } from "@/lib/frecuencias";
+import { cuantasDebe, filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias, type Vista } from "@/lib/frecuencias";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
-// Radiomóviles, camionetas y volquetas: qué semanas debe cada uno y cuáles pagó. Solo informa: «Cobrar» lleva a /cobrar con el vehículo elegido (ni el delegado ni fiscalización cobran frecuencias).
-export function Lista({ d, filtro, c, puedeCobrar }: {
-  d: ReporteFrecuencias; filtro: Filtro; c: { org: string; usuario: string; emitido: string }; puedeCobrar: boolean;
+// Hojas de ruta o frecuencias: qué semanas debe cada vehículo y cuáles pagó. Solo informa: «Cobrar» lleva a /cobrar con el vehículo elegido.
+export function Lista({ d, vista, filtro, c, puedeCobrar }: {
+  d: ReporteFrecuencias; vista: Vista; filtro: Filtro; c: { org: string; usuario: string; emitido: string }; puedeCobrar: boolean;
 }) {
   const [texto, setTexto] = useState("");
   const ir = useRouter();
@@ -27,6 +27,8 @@ export function Lista({ d, filtro, c, puedeCobrar }: {
     ir.push(href);
   }
 
+  const hojas = vista === "hojas";
+  const titulo = FILTROS[filtro].titulo[vista];
   const delFiltro = porFiltro(d.vehiculos, filtro);
   const vistas = filtrarVehiculos(delFiltro, texto);
   const t = totales(vistas);
@@ -38,7 +40,7 @@ export function Lista({ d, filtro, c, puedeCobrar }: {
     ...(ve.pago ? [`${t.pagadas} ${t.pagadas === 1 ? "semana pagada" : "semanas pagadas"}`, ...(t.aniosPagados ? [`${t.aniosPagados} ${t.aniosPagados === 1 ? "año pagado" : "años pagados"} de volqueta`] : [])] : []),
   ].join(" · ");
   const vacio = delFiltro.length ? "Ningún vehículo coincide con la búsqueda."
-    : filtro === "pagaron" ? "Nadie pagó semanas de esas fechas." : filtro === "deben" ? "Nadie debe semanas de esas fechas." : "No hay vehículos que paguen frecuencias.";
+    : filtro === "pagaron" ? "Nadie pagó semanas de esas fechas." : filtro === "deben" ? "Nadie debe semanas de esas fechas." : `No hay vehículos que paguen ${hojas ? "hoja de ruta" : "frecuencias"}.`;
   const columnas = 3 + (ve.debe ? 2 : 0) + (ve.pago ? 1 : 0) + (cobrar ? 1 : 0);
 
   return (
@@ -48,18 +50,18 @@ export function Lista({ d, filtro, c, puedeCobrar }: {
         <input id="fr-q" name="q" className="input" type="search" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} />
       </div>
       <p aria-live="polite" role="status" className="sr-only">{resumen}</p>
-      <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={FILTROS[filtro].titulo}>
+      <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={titulo}>
         <header className="rep-cab">
           <div>
             <p className="rep-org">{c.org}</p>
-            <h2 className="rep-titulo">{FILTROS[filtro].titulo}</h2>
+            <h2 className="rep-titulo">{titulo}</h2>
             <p className="rep-periodo">Semanas por su lunes, del {formatearFecha(d.desde)} al {formatearFecha(d.hasta)}{texto.trim() ? ` · Búsqueda: «${texto.trim()}»` : ""}</p>
           </div>
         </header>
         <p className="kdx-resumen">{resumen}</p>
         <table className="rep-tbl">
           <thead><tr>
-            <th scope="col">Placa</th><th scope="col" className="c-opc">Código</th><th scope="col">Titular</th>
+            <th scope="col">Placa</th>{hojas ? <th scope="col">Línea</th> : <th scope="col" className="c-opc">Código</th>}<th scope="col">Titular</th>
             {ve.debe && <><th scope="col" className="num">Debe</th><th scope="col">Semanas que debe</th></>}
             {ve.pago && <th scope="col">Pagadas: semanas · recibo · cobrado el</th>}
             {cobrar && <th scope="col" className="rep-ui"><span className="sr-only">Cobrar</span></th>}
@@ -70,13 +72,13 @@ export function Lista({ d, filtro, c, puedeCobrar }: {
               const placa = v.placa ? formatearPlaca(v.placa) : "Sin placa";
               // La búsqueda no conoce el código del vehículo: sin placa se busca por el nombre del titular.
               const href = `/cobrar?${new URLSearchParams({ v: v.vehiculo_id, q: v.placa ?? v.titular ?? "" })}`;
-              const sePuede = cobrar && v.debe.length > 0;
+              const sePuede = cobrar && cuantasDebe(v) > 0;
               return (
                 <tr key={v.vehiculo_id} className={sePuede ? "fr-fila" : undefined} onClick={sePuede ? (e) => alClicFila(e, href) : undefined}>
                   <th scope="row" className="mono">{placa}{v.movil && <span className="kdx-linea">Móvil {v.movil}</span>}</th>
-                  <td className="c-opc">{v.codigo}</td>
+                  {hojas ? <td>{v.linea ?? "—"}</td> : <td className="c-opc">{v.codigo}</td>}
                   <td>{v.titular ?? "—"}</td>
-                  {ve.debe && <><td className="num">{v.debe.length || ""}</td><td>{textoDebe(v.debe, d.gestion, v.revisar)}</td></>}
+                  {ve.debe && <><td className="num">{cuantasDebe(v) || ""}</td><td>{textoDebe(v.debe, d.gestion, v.revisar, v.nivelar)}</td></>}
                   {ve.pago && (
                     <td>{v.pagadas.map((p) => (
                       <span key={`${p.recibo}-${p.gestion}`} className="kdx-linea">
@@ -90,7 +92,10 @@ export function Lista({ d, filtro, c, puedeCobrar }: {
             })}
           </tbody>
         </table>
-        <footer className="rep-pie">{ve.debe && <p>«Debe» cuenta las semanas ya empezadas sin pagar; la volqueta paga por año.</p>}Emitido el {c.emitido} · {c.usuario}</footer>
+        <p className="kdx-resumen fr-total"><b>Total:</b> {resumen}</p>
+        <footer className="rep-pie">{ve.debe && <p>{hojas
+          ? "«Debe» cuenta las semanas ya empezadas sin hoja, desde que el vehículo está en servicio; de gestiones pasadas, las hojas que faltan para el mínimo."
+          : "«Debe» cuenta las semanas ya empezadas sin pagar; la volqueta paga por año."}</p>}Emitido el {c.emitido} · {c.usuario}</footer>
       </article>
     </>
   );

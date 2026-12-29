@@ -28,12 +28,27 @@ export type DatosCobro = {
   bloqueo: string | null; // motivo del bloqueo del socio: solo se cobra lo atrasado
   ahorroCerrado: boolean; // fuera de plazo el ahorro no va con la hoja
   canaston: CanastonPorVencer | null;
+  cuenta: CuentaHoja | null; // solo hoja de ruta
   // Del titular, solo con hoja de ruta y fuera del talonario; importe por semana.
   habitual: Habitual | null;
   baja: boolean; titular: string | null; // a la fecha del cobro: con el talonario, la del recibo
   // Solo en vehículos con derecho al trabajo. primero: las hojas anteriores que hay que pagar antes.
   derecho: { desde: string | null; primero: string | null } | null;
 };
+// Hoja de ruta, gestión en curso: lo que debe y lo que le falta para el mínimo. desde_semana: entró a mitad de año.
+// minimo y faltan no vienen si está exento o la gestión está por revisar. reducido: a cuánto baja el mínimo y con cuántas compradas.
+export type CuentaHoja = { gestion: number; debe: number; desde_semana?: number; minimo?: number; faltan?: number; reducido?: { minimo: number; compradas: number } };
+
+// Los datos de encima de la rejilla. En hoja de ruta lo que debe lo cuenta la base (la rejilla también ofrece semanas anteriores a su
+// alta); en frecuencia y derecho al trabajo es lo atrasado más la semana en curso sin pagar. anteriores: lo atrasado de gestiones pasadas.
+export function cuentaDeSemanas(d: DatosCobro, gestion: number) {
+  const debidas = d.semanas.filter((s) => !s.recibo && !s.condonada && (s.debe || (s.orden && s.actual)));
+  return {
+    pagadas: d.semanas.filter((s) => s.gestion === gestion && s.recibo).length,
+    debe: d.cobra === "hoja" ? (d.cuenta?.debe ?? 0) : debidas.filter((s) => s.gestion === gestion).length,
+    anteriores: d.cobra === "hoja" ? 0 : debidas.filter((s) => s.gestion < gestion).length,
+  };
+}
 // Contabilidad lo deja seguir comprando aunque deba gestiones anteriores. gestion: la que se está cobrando ahora.
 // Le faltan hojas o semanas para el Canastón de esa gestión y el plazo vence en 30 días o menos.
 export type CanastonPorVencer = { gestion: number; limite: string; dias: number; pagadas: number; faltan: number; minimo: number };
@@ -68,6 +83,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
     ahorroCerrado: j.ahorro_cerrado === true,
     habitual: h ? { ...h, importe: cent(h.importe), desde: h.desde ?? null } : null,
     canaston: (j.canaston as CanastonPorVencer | undefined) ?? null,
+    cuenta: (j.cuenta as CuentaHoja | undefined) ?? null,
     nivelacion: n ? { ...n, precio: cent(n.precio), total: cent(n.total), total_pendiente: cent(n.total_pendiente), pendientes: (n.pendientes ?? []).map((p) => ({ ...p, precio: cent(p.precio), total: cent(p.total) })) } : null,
   };
 }

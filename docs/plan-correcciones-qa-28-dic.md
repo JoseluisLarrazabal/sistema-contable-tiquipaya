@@ -65,9 +65,19 @@ Se unen y se aplican por orden de migración: A, B, E, D, C. F no lleva migraci�
 
 ## C. Cobros y Kardex
 
-1. La pantalla de frecuencias pendientes pasa a «Falta pagar», con hojas de ruta y frecuencias. Se entra desde Cobros y desde el Kardex, donde el enlace «Frecuencias pendientes» pasa a «Falta pagar».
+1. «Falta pagar» reúne las hojas de ruta y las frecuencias. En Cobros se entra por «Falta pagar: hojas y frecuencias». En el Kardex desaparece el enlace suelto «Frecuencias pendientes»: la pestaña «Falta pagar» elige en «Qué no pagaron» entre Hojas de ruta (por omisión), Frecuencias, Cuota sindical y Pro-Canastón.
 2. Encima de las semanas, en Cobros: pagadas, las que debe y, solo en hojas de ruta, cuántas faltan para el mínimo de nivelación (48). Las frecuencias no tienen mínimo: deben tener las 52.
 3. El filtro «Línea» del Kardex es un buscador (`Combobox`).
+
+### Cómo quedó
+
+- Migración `20270225000000_falta_pagar.sql` (solo lectura), prueba `242_falta_pagar`.
+- **Semana de hoja que se debe:** empezada, con el vehículo en servicio (desde su alta), sin hoja, sin condonar y sin derecho al trabajo; las niveladas o anteriores sin número cubren las primeras. Es la misma cuenta que muestra la ventanilla. La rejilla sigue ofreciendo las semanas anteriores al alta, pero no se cuentan y se dice desde qué semana.
+- **Bloqueado:** no se le cuenta de la semana en curso en adelante en hojas (no se le venden). En frecuencias la semana en curso se sigue contando, como antes.
+- **Gestiones pasadas de hoja:** salen como «N por nivelar de G», las mismas que pide la ventanilla.
+- **Mínimo:** el que da la base (52, o 48 cuando ya le faltan pocas); mientras pide 52 se dice con cuántas compradas baja a 48.
+- Sin importes ni Excel: la lista de frecuencias no los tenía.
+- **Límite:** con 950 vehículos ficticios sin pagar nada, la lista de hojas tarda 2 s al final de 2027, 5 s al final de 2028 y 8,6 s al final de 2029 (dos gestiones pasadas sin pagar por todos), sobre el límite de 8 s. Antes de 2029 conviene calcular las gestiones pasadas por conjuntos.
 
 ## D. Ahorro por vehículo
 

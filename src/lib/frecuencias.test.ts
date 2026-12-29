@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filtrarVehiculos, leerFiltro, porFiltro, textoDebe, textoPago, totales, type VehiculoFrecuencia } from "./frecuencias.ts";
+import { cuantasDebe, filtrarVehiculos, leerFiltro, leerVista, porFiltro, textoDebe, textoPago, totales, type VehiculoFrecuencia } from "./frecuencias.ts";
 
 const pago = { gestion: 2027, semanas: [1, 2, 3], cantidad: 3, anual: false, recibo: "FR 000001", fecha: "2027-01-04" };
 const filas: VehiculoFrecuencia[] = [
@@ -42,4 +42,14 @@ test("cuáles semanas, con el año de las que no son de la gestión en curso", (
 
 test("el total suma lo que se ve, con los años aparte", () => {
   assert.deepEqual(totales(filas), { vehiculos: 3, semanas: 2, anios: 1, pagadas: 3, aniosPagados: 1 });
+});
+
+test("hojas: derecho aparte, gestiones pasadas por nivelar y el total las suma", () => {
+  const v: VehiculoFrecuencia = { ...filas[2], debe: [{ gestion: 2028, semana: 1 }, { gestion: 2028, semana: 2, derecho: true }], nivelar: [{ gestion: 2027, hojas: 8 }], pagadas: [] };
+  assert.equal(textoDebe(v.debe, 2028, [], v.nivelar), "8 por nivelar de 2027 · 1 · Derecho al trabajo: 2");
+  assert.equal(cuantasDebe(v), 10);
+  assert.equal(totales([v]).semanas, 10);
+  assert.equal(porFiltro([{ ...v, debe: [] }], "deben").length, 1);
+  assert.equal(leerVista("frecuencias"), "frecuencias");
+  assert.equal(leerVista(undefined), "hojas");
 });
