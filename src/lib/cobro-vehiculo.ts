@@ -1,5 +1,6 @@
 import type { Habitual } from "./ahorro-habitual.ts";
 import { aCentavos } from "./dinero.ts";
+import { hoyIso } from "./fechas.ts";
 import { listaSemanas, seleccionable, type Semana, type SemanaRef } from "./semanas.ts";
 
 // Lo que la ventanilla sabe de un vehículo (cobro_vehiculo). Los importes llegan en Bs y aquí quedan en centavos. Nada se calcula aquí:
@@ -75,6 +76,32 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
 export function motivoSinCobro(d: DatosCobro): string | null {
   if (d.motivo === null) return null;
   return `No se le puede cobrar: ${d.motivo}.${/^(falta|el concepto)/.test(d.motivo) ? " Avisa a Contabilidad." : ""}`;
+}
+
+// Lo que un vehículo tiene sin pagar, para avisar antes de darlo de baja («debe…; tiene…»). null: nada.
+export function deudaDe(d: DatosCobro, hoy = hoyIso()): string | null {
+  // La gestión en curso: el año del domingo de esta semana. shortcut: supone el calendario por defecto; si se configura otro inicio de gestión, que lo mande la base.
+  const domingo = new Date(`${hoy}T00:00:00Z`);
+  domingo.setUTCDate(domingo.getUTCDate() + 7 - (domingo.getUTCDay() || 7));
+  const anual = d.anual?.debidas.filter((a) => a.gestion <= domingo.getUTCFullYear()) ?? [];
+  const libres = d.semanas.filter((s) => !s.recibo && !s.condonada);
+  const semanas = libres.filter((s) => s.debe).length;
+  // En hoja de ruta lo pasado no viene como «debe».
+  const hojas = libres.filter((s) => s.atrasada || s.exigida).length;
+  // Lo que la base no puede calcular tampoco se calla.
+  const sinCalcular = (e?: string) => e === "sin_datos" || e === "revisar";
+  const porRevisar = sinCalcular(d.nivelacion?.estado) || d.nivelacion?.sin_datos_de != null || anual.some((a) => sinCalcular(a.estado));
+  const niveles = d.nivelacion?.pendientes.map((p) => p.gestion) ?? [];
+  const anuales = anual.filter((a) => a.estado === "falta").map((a) => a.gestion);
+  const partes = [semanas && `${semanas} ${semanas === 1 ? "semana" : "semanas"}`, niveles.length && `la nivelación de ${niveles.join(", ")}`, anuales.length && `la frecuencia anual de ${anuales.join(", ")}`].filter(Boolean);
+  const frases = [
+    partes.length && `debe ${partes.join(" y ")}`,
+    hojas && `tiene ${hojas} ${hojas === 1 ? "hoja de una semana pasada" : "hojas de semanas pasadas"} sin comprar`,
+    porRevisar && "tiene gestiones por revisar",
+    // cobro_vehiculo calcula una sola de las dos deudas (hoja o derecho).
+    d.derecho && "tiene derecho al trabajo: revisa también esas semanas en Cobrar",
+  ].filter(Boolean);
+  return frases.length ? frases.join("; ") : null;
 }
 
 // desde: la primera gestión cuyas semanas no se pueden vender; null si no bloquea nada.

@@ -7,11 +7,11 @@ import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
-import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, marcarDerechoTrabajo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
-import { Fecha, Motivo, SelectLinea } from "../../campos";
+import { autorizarCompra, cambiarCategoria, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, marcarDerechoTrabajo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
+import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
 import { CamposDerecho, CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
-import { autorizacionHojas, bloqueos, derechoTrabajo, fichaVehiculo, hojasPrevias, idValido, ultimaGestionPrevia, type Historia } from "../../datos";
+import { autorizacionHojas, bloqueos, derechoTrabajo, deudasAlBaja, fichaVehiculo, hojasPrevias, idValido, nombrePersona, ultimaGestionPrevia, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
@@ -53,7 +53,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const id = idValido((await params).id);
   const sp = await searchParams;
   const bajaHecha = sp.aviso === "baja";
-  const { vehiculo: v, historia, lineas } = await fichaVehiculo(id);
+  const { vehiculo: v, historia, lineas, categorias } = await fichaVehiculo(id);
   const bloqueado = await bloqueos({ p_vehiculo: id });
   const hoy = hoyIso();
   // Semanas previas: solo CON las carga (la base lo exige) y solo tienen sentido en modalidades que pagan por semana.
@@ -65,6 +65,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const derecho = porHojas ? await derechoTrabajo(id) : null;
   const marcado = derecho !== null && derecho.hasta === null; // sin fecha de fin: se puede quitar; si no, se puede volver a poner
   const unidad = porHojas ? "hojas" : "semanas";
+  const avisosBaja = !soloMira(ctx.rol) && !v.baja_fecha ? await deudasAlBaja(null, [v]) : [];
   const [previas, tope] = conPrevias ? await Promise.all([hojasPrevias(id), ultimaGestionPrevia()]) : [[], 0];
   const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
   const gestionPrevia = pedida !== null && pedida >= 2000 && (tope === null || pedida <= tope) ? pedida : undefined;
@@ -75,6 +76,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const placa = v.placa_actual ?? placas[0]?.valor;
   const titular = v.titular_nombre ?? titulares[0]?.valor;
   const titularId = v.titular_id ?? titulares[0]?.persona_id;
+  const ultimo = baja && titularId ? await nombrePersona(titularId) : undefined; // al reactivar se propone
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
@@ -88,7 +90,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
       <div className="veh">
         <div className="veh-main">
           <div className="plate">{placa ? formatearPlaca(placa) : "Sin placa"}</div>
-          <div className="kv"><span className="k">Línea</span><span className="v">{v.linea_nombre ?? "—"}</span></div>
+          <div className="kv"><span className="k">Categoría</span><span className="v">{v.linea_nombre ?? "—"}{categorias[0]?.linea_nombre === v.linea_nombre && <span className="hint"> desde el {formatearFecha(categorias[0].desde)}</span>}</span></div>
           <div className="titular">
             <div className="kv"><span className="k">{baja ? "Último titular" : "Titular"}</span>
               <span className="v">{titularId ? <Link href={`/socios/persona/${titularId}`}>{titular}</Link> : (titular ?? "—")}</span></div>
@@ -97,6 +99,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
             {v.nro_movil && <div className="kv"><span className="k">Número de móvil</span><span className="v num">{v.nro_movil}</span></div>}
             {v.es_doble && <div className="kv"><span className="k">Herramienta</span><span className="v">Doble (chofer)</span></div>}
             {v.anio && <div className="kv"><span className="k">Año</span><span className="v num">{v.anio}</span></div>}
+            {v.modelo && <div className="kv"><span className="k">Modelo</span><span className="v">{v.modelo}</span></div>}
           </div>
           {v.nota && <p className="hint">{v.nota}</p>}
         </div>
@@ -119,6 +122,20 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         <div className="soc-col">
           <Bloqueos filas={bloqueado} puede={ctx.rol === "CON"} persona={v.titular_id} vehiculo={v.id} />
           <Tabla filas={placas} titulo="Placas (historial)" ver={(h) => <span className="num">{formatearPlaca(h.valor)}</span>} />
+          {categorias.length > 0 && <>
+            <h2 className="sec">Categorías (historial)</h2>
+            <div className="recent" role="region" aria-label="Cambios de categoría" tabIndex={0}>
+              <table className="tbl">
+                <caption className="sr-only">Cambios de categoría</caption>
+                <thead><tr><th scope="col">Cambio</th><th scope="col" className="num">Desde</th><th scope="col">Motivo</th></tr></thead>
+                <tbody>
+                  {categorias.map((c) => (
+                    <tr key={c.created_at}><td>{c.anterior_nombre ?? "Sin categoría"} → {c.linea_nombre}</td><td className="num">{formatearFecha(c.desde)}</td><td>{c.motivo}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>}
           <Tabla filas={titulares} titulo="Titulares (historial)" ver={(h) => (h.persona_id ? <Link href={`/socios/persona/${h.persona_id}`}>{h.valor}</Link> : h.valor)} />
         </div>
 
@@ -129,8 +146,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               <p className="hint">Abre una placa y un titular nuevos con el mismo vehículo. La fecha debe ser posterior a la baja.</p>
               <FormAccion accion={reactivarVehiculo} boton="Reactivar">
                 <input type="hidden" name="vehiculo" value={v.id} />
-                <Campo id="re-placa" name="placa" etiqueta="Placa" required maxLength={12} />
-                <ElegirPersona nombre="persona" etiqueta="Titular" />
+                <Campo id="re-placa" name="placa" etiqueta="Placa" required maxLength={12} defaultValue={placa} />
+                <ElegirPersona nombre="persona" etiqueta="Titular" inicial={ultimo} />
                 <Fecha id="re-desde" hoy={hoy} etiqueta="Reactivado desde" />
                 <Motivo id="re-motivo" obligatorio />
               </FormAccion>
@@ -140,12 +157,22 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               <h2 className="sec">Cambios con fecha</h2>
               <p className="hint">Hechos reales: quedan en el historial.</p>
               <details className="acc" name="acciones">
-                <summary>Cambiar la placa</summary>
-                <FormAccion accion={cambiarPlaca} boton="Cambiar placa">
+                <summary>Cambiar de herramienta (placa)</summary>
+                <FormAccion accion={cambiarPlaca} boton="Cambiar de herramienta">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="cp-placa" name="placa" etiqueta="Placa nueva" required maxLength={12} />
                   <Fecha id="cp-desde" hoy={hoy} etiqueta="Rige desde" />
                   <Motivo id="cp-motivo" />
+                </FormAccion>
+              </details>
+              <details className="acc" name="acciones">
+                <summary>Cambiar de categoría</summary>
+                <p className="hint">La afiliación del titular se cambia aparte, en su ficha.</p>
+                <FormAccion accion={cambiarCategoria} boton="Cambiar de categoría">
+                  <input type="hidden" name="vehiculo" value={v.id} />
+                  <SelectLinea id="cc-linea" lineas={lineas.flatMap((l) => l.id !== v.linea_id ? [l] : categorias[0]?.linea_nombre === v.linea_nombre ? [{ ...l, nombre: `${l.nombre} (corregir la fecha)` }] : [])} vacio="Elige la categoría" etiqueta="Categoría nueva" />
+                  <Fecha id="cc-desde" hoy={hoy} etiqueta="Rige desde" />
+                  <Motivo id="cc-motivo" obligatorio />
                 </FormAccion>
               </details>
               <details className="acc" name="acciones">
@@ -170,6 +197,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               )}
               <details className="acc" name="acciones">
                 <summary>Dar de baja el vehículo</summary>
+                <AvisosBaja textos={avisosBaja} />
                 <FormAccion accion={darBajaVehiculo} boton="Dar de baja">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Fecha id="bj-desde" hoy={hoy} etiqueta="Baja desde" />
@@ -249,9 +277,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 <FormAccion accion={guardarVehiculo} boton="Guardar datos">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Campo id="dv-codigo" name="codigo" etiqueta="Código" maxLength={20} defaultValue={v.codigo} />
-                  <SelectLinea id="dv-linea" lineas={lineas} valor={v.linea_id} vacio="Sin cambio" />
                   <CamposModalidad pre="dv-" modalidad={v.modalidad} nroMovil={v.nro_movil} doble={v.es_doble} />
                   <Campo id="dv-anio" name="anio" etiqueta="Año (opcional)" inputMode="numeric" maxLength={4} defaultValue={v.anio ?? ""} />
+                  <Campo id="dv-modelo" name="modelo" etiqueta="Modelo (opcional)" maxLength={60} defaultValue={v.modelo ?? ""} />
                   <Campo id="dv-nota" name="nota" etiqueta="Notas (opcional)" maxLength={500} defaultValue={v.nota ?? ""} ayuda="Lo que no tenga su propio campo. Las ve quien puede ver la ficha." />
                 </FormAccion>
               </details>

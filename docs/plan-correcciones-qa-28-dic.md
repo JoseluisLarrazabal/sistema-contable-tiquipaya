@@ -36,6 +36,14 @@ Se unen y se aplican por orden de migración: A, B, E, D, C. F no lleva migraci�
 4. «Línea» pasa a «Categoría» en Socios y en la ficha y el alta del vehículo. En el Kardex, los recibos y los reportes sigue «Línea»: el pedido nombra solo Socios y Vehículo.
 5. «Cambiar de categoría» con fecha y motivo, y su historial visible en la ficha. «Cambiar la placa» pasa a «Cambiar de herramienta (placa)».
 
+### Cómo quedó
+
+- **De baja.** `placa_actual` y `titular_id` siguen vacíos (el cargador de socios los usa como señal); `v_vehiculos` suma `placa_ultima` y `ultimo_titular_id`. El buscador muestra la última placa. El vehículo queda en la ficha de su último titular y «Reactivar» propone los dos.
+- **Dar de baja al socio.** `public.dar_baja_socio` llama a las bajas que ya había, en una transacción. Avisa, sin impedir: cuentas por cobrar, semanas, nivelaciones y anualidades sin pagar de sus vehículos, y ahorro por devolver.
+- **Categoría.** `public.cambiar_categoria` anota en `app.vehiculo_categoria`. El selector salió de «Editar los datos del vehículo» para que no haya cambios sin fecha ni motivo; un error de carga se arregla con otro cambio, y una fecha mal puesta eligiendo otra vez la categoría actual («corregir la fecha»).
+- **Recibos.** Tomaban la categoría actual del vehículo. `imprimir_recibos` toma ahora la que había al cobrar (en talonario, a la fecha del papel), según la bitácora (`app.linea_al`): un «rige desde» retroactivo no altera recibos.
+- **Límites.** El móvil del recibo y la «Línea» del Kardex y los reportes siguen siendo los actuales. La fecha de un cambio de categoría solo se compara con el cambio anterior, no con el alta del vehículo.
+
 ## B. Ventanilla, cajas y egresos
 
 1. «Otros ingresos» y «Vender material»: el campo «Moneda» se reemplaza por «Caja o banco»; la moneda sale de lo elegido. Con banco se pide el número de boleta o de operación, igual que los demás movimientos de banco, y el asiento va a la cuenta del banco. El banco de ahorros no se ofrece: el ahorro no se mezcla con ingresos.

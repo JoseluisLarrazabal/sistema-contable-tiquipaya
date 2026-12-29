@@ -118,7 +118,7 @@ select lives_ok($$insert into ids select 'corto', public.guardar_persona(null, '
 -- ===================================================== afiliación
 select lives_ok($$insert into ids select 'af1', public.afiliar((select v from ids where k = 'juan'), (select v from ids where k = 'l1'), '2020-01-01')$$, 'afiliar a la línea 1');
 select throws_ok($$select public.afiliar((select v from ids where k = 'juan'), (select v from ids where k = 'l1'), '2020-06-01')$$, 'P0001',
-  'la persona ya está afiliada a esa línea en ese periodo', 'afiliación solapada en la misma línea -> mensaje legible');
+  'la persona ya está afiliada a esa categoría en ese periodo', 'afiliación solapada en la misma línea -> mensaje legible');
 select lives_ok($$select public.afiliar((select v from ids where k = 'juan'), (select v from ids where k = 'l2'), '2020-01-01')$$, 'misma persona en otra línea: permitido');
 select results_eq($$select es_socio, es_proveedor from public.v_personas where id = (select v from ids where k = 'juan')$$,
   $$values (true, true)$$, 'socio y proveedor a la vez');
@@ -128,7 +128,7 @@ select throws_ok($$select public.afiliar((select v from ids where k = 'maria'), 
 select lives_ok($$select public.dar_baja_afiliacion((select v from ids where k = 'af1'), '2020-12-31', 'retiro voluntario')$$, 'dar de baja la afiliación');
 select throws_ok($$select public.dar_baja_afiliacion((select v from ids where k = 'af1'), '2021-01-31')$$, 'P0001', 'la afiliación ya tiene baja', 'segunda baja');
 select throws_ok($$select public.afiliar((select v from ids where k = 'juan'), (select v from ids where k = 'l1'), '2020-12-31')$$, 'P0001',
-  'la persona ya está afiliada a esa línea en ese periodo', 'reingreso que solapa el último día de la afiliación anterior');
+  'la persona ya está afiliada a esa categoría en ese periodo', 'reingreso que solapa el último día de la afiliación anterior');
 select lives_ok($$select public.afiliar((select v from ids where k = 'juan'), (select v from ids where k = 'l1'), '2021-01-01')$$, 'reingreso = fila nueva');
 select is((select count(*)::int from public.v_afiliaciones where persona_id = (select v from ids where k = 'juan') and linea_codigo = 'L1'), 2, 'historia de afiliaciones conservada');
 select lives_ok($$insert into ids select 'af3', public.afiliar((select v from ids where k = 'maria'), (select v from ids where k = 'l1'), '2020-03-01')$$, 'afiliar a María');
@@ -137,7 +137,7 @@ select is((select es_socio from public.v_personas where id = (select v from ids 
 select lives_ok($$select public.dar_baja_afiliacion((select v from ids where k = 'af3'), '2020-04-01')$$, 'baja de María');
 select is((select es_socio from public.v_personas where id = (select v from ids where k = 'maria')), false, 'sin afiliación abierta deja de ser socio');
 select throws_ok($$select public.afiliar('99999999-0000-0000-0000-000000000000', (select v from ids where k = 'l1'))$$, 'P0002', 'persona no encontrada', 'afiliar persona inexistente');
-select throws_ok($$select public.afiliar((select v from ids where k = 'maria'), '99999999-0000-0000-0000-000000000000')$$, 'P0002', 'línea no encontrada', 'afiliar a línea inexistente');
+select throws_ok($$select public.afiliar((select v from ids where k = 'maria'), '99999999-0000-0000-0000-000000000000')$$, 'P0002', 'categoría no encontrada', 'afiliar a línea inexistente');
 
 -- ===================================================== vehículos
 select lives_ok($$insert into ids select 'v1', public.registrar_vehiculo('V-001', 'hoja_ruta', (select v from ids where k = 'l1'), 'abc-123', (select v from ids where k = 'juan'), '2020-01-01')$$,
@@ -252,7 +252,7 @@ select results_eq($$select codigo, modalidad, linea_nombre from public.v_vehicul
   $$values ('V-5B', 'volqueta', 'Línea 2')$$, 'línea y modalidad cambian; el código se conserva');
 select throws_ok($$select public.guardar_vehiculo((select v from ids where k = 'v5'), null, null, 'taxi')$$, 'P0001', 'modalidad inválida: taxi', 'guardar_vehiculo: modalidad inválida');
 select throws_ok($$select public.guardar_vehiculo((select v from ids where k = 'v5'), 'v-001', null, null)$$, 'P0001', 'ya existe un vehículo con ese código', 'guardar_vehiculo: código repetido');
-select throws_ok($$select public.guardar_vehiculo((select v from ids where k = 'v5'), null, '99999999-0000-0000-0000-000000000000', null)$$, 'P0002', 'línea no encontrada', 'guardar_vehiculo: línea inexistente');
+select throws_ok($$select public.guardar_vehiculo((select v from ids where k = 'v5'), null, '99999999-0000-0000-0000-000000000000', null)$$, 'P0002', 'categoría no encontrada', 'guardar_vehiculo: línea inexistente');
 select throws_ok($$select public.guardar_vehiculo('99999999-0000-0000-0000-000000000000', null, null, null)$$, 'P0002', 'vehículo no encontrado', 'guardar_vehiculo: vehículo inexistente');
 
 -- reactivar_vehiculo: mismo id, historia conservada.
@@ -636,10 +636,10 @@ select lives_ok($$insert into ids select 'bv1', public.registrar_vehiculo('V-001
 
 select throws_ok($$select public.guardar_persona((select v from ids where k = 'juan'), null, 'Hackeado', '1', 'natural')$$, 'P0002', 'persona no encontrada', 'B no actualiza una persona de A');
 select throws_ok($$select public.afiliar((select v from ids where k = 'juan'), (select v from ids where k = 'bl1'))$$, 'P0002', 'persona no encontrada', 'B no afilia a una persona de A');
-select throws_ok($$select public.afiliar((select v from ids where k = 'bjuan'), (select v from ids where k = 'l1'))$$, 'P0002', 'línea no encontrada', 'B no afilia a una línea de A');
+select throws_ok($$select public.afiliar((select v from ids where k = 'bjuan'), (select v from ids where k = 'l1'))$$, 'P0002', 'categoría no encontrada', 'B no afilia a una línea de A');
 select throws_ok($$select public.dar_baja_afiliacion((select v from ids where k = 'af1'))$$, 'P0002', 'afiliación no encontrada', 'B no da de baja una afiliación de A');
 select throws_ok($$select public.registrar_vehiculo(null, 'camioneta', null, 'BBB111', (select v from ids where k = 'juan'))$$, 'P0002', 'persona no encontrada', 'B no registra con titular de A');
-select throws_ok($$select public.registrar_vehiculo(null, 'camioneta', (select v from ids where k = 'l1'), 'BBB111', (select v from ids where k = 'bjuan'))$$, 'P0002', 'línea no encontrada', 'B no registra con línea de A');
+select throws_ok($$select public.registrar_vehiculo(null, 'camioneta', (select v from ids where k = 'l1'), 'BBB111', (select v from ids where k = 'bjuan'))$$, 'P0002', 'categoría no encontrada', 'B no registra con línea de A');
 select throws_ok($$select public.cambiar_placa((select v from ids where k = 'v3'), 'BBB111')$$, 'P0002', 'vehículo no encontrado', 'B no cambia la placa de un vehículo de A');
 select throws_ok($$select public.transferir_vehiculo((select v from ids where k = 'v3'), (select v from ids where k = 'bjuan'))$$, 'P0002', 'vehículo no encontrado', 'B no transfiere un vehículo de A');
 select throws_ok($$select public.transferir_vehiculo((select v from ids where k = 'bv1'), (select v from ids where k = 'juan'))$$, 'P0002', 'persona no encontrada', 'B no transfiere a una persona de A');
@@ -657,7 +657,7 @@ select results_eq($$select vehiculo_codigo from public.buscar_socios('XYZ999')$$
 select is_empty($$select 1 from public.buscar_socios('maria')$$, 'B: no encuentra a María de A');
 select results_eq($$select persona_id from public.buscar_socios('1234567')$$, array[(select v from ids where k = 'bjuan')], 'B: documento igual al de A devuelve solo a su persona');
 select throws_ok($$select public.guardar_vehiculo((select v from ids where k = 'v3'), null, null, null)$$, 'P0002', 'vehículo no encontrado', 'B no guarda un vehículo de A');
-select throws_ok($$select public.guardar_vehiculo((select v from ids where k = 'bv1'), null, (select v from ids where k = 'l1'), null)$$, 'P0002', 'línea no encontrada', 'B no usa una línea de A');
+select throws_ok($$select public.guardar_vehiculo((select v from ids where k = 'bv1'), null, (select v from ids where k = 'l1'), null)$$, 'P0002', 'categoría no encontrada', 'B no usa una línea de A');
 select throws_ok($$select public.corregir_placa((select v from ids where k = 'v5'), 'BBB111', null, 'x')$$, 'P0002', 'vehículo no encontrado', 'B no corrige la placa de A');
 select throws_ok($$select public.corregir_titular((select v from ids where k = 'v5'), null, null, 'x')$$, 'P0002', 'vehículo no encontrado', 'B no corrige el titular de un vehículo de A');
 select throws_ok($$select public.corregir_titular((select v from ids where k = 'bv1'), (select v from ids where k = 'juan'), null, 'x')$$, 'P0002', 'persona no encontrada', 'B no usa una persona de A como titular corregido');

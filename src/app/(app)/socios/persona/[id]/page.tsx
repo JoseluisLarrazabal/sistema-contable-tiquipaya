@@ -6,9 +6,9 @@ import { Icono } from "@/components/icono";
 import { enmascarar, formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { afiliar, darBajaAfiliacion } from "../../acciones";
-import { Fecha, Motivo, SelectLinea } from "../../campos";
-import { bloqueos, fichaPersona, idValido } from "../../datos";
+import { afiliar, darBajaAfiliacion, darBajaSocio } from "../../acciones";
+import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
+import { bloqueos, deudasAlBaja, fichaPersona, idValido } from "../../datos";
 import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { FormAccion } from "@/components/form-accion";
@@ -39,12 +39,17 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual(id);
+  // Los de baja siguen en la ficha de quien fue su último titular; bloquear y dar de baja es de los vigentes.
+  const actuales = vehiculos.filter((v) => !v.baja_fecha);
+  const daBaja = !mira && (actuales.length > 0 || abiertas.length > 0);
+  const porDevolver = ahorrado.filter((a) => Number(a.saldo) > 0).map((a) => monto(a.saldo, a.moneda)).join(" y ");
+  const avisosBaja = daBaja ? [...(await deudasAlBaja(id, actuales)), ...(porDevolver ? [`Tiene ahorro por devolver: ${porDevolver}.`] : [])] : [];
   // La etiqueta y el aviso salen por lo que hoy la alcanza: su bloqueo sin vehículo y los de sus vehículos actuales (no los de uno que ya no es suyo).
   const propios = await bloqueos({ p_persona: id });
-  const deSusVehiculos = await Promise.all(vehiculos.map(async (v) => ({ v, filas: (await bloqueos({ p_vehiculo: v.id })).filter((b) => !b.levantado_el) })));
+  const deSusVehiculos = await Promise.all(actuales.map(async (v) => ({ v, filas: (await bloqueos({ p_vehiculo: v.id })).filter((b) => !b.levantado_el) })));
   const vigentes = [...new Map([...propios.filter((b) => !b.levantado_el && !b.vehiculo_id), ...deSusVehiculos.flatMap((x) => x.filas)].map((b) => [b.id, b])).values()];
   const bloqueado = [...new Map([...propios, ...vigentes].map((b) => [b.id, b])).values()];
-  const cuales = vehiculos.length > 1
+  const cuales = actuales.length > 1
     ? deSusVehiculos.filter((x) => x.filas.length).map((x) => (x.v.placa_actual ? formatearPlaca(x.v.placa_actual) : "sin placa")).join(", ") : "";
   return (
     <section className="view soc" aria-labelledby="titulo">
@@ -61,17 +66,32 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
 
       <AvisoBloqueo filas={vigentes} vehiculos={cuales} />
 
+      {daBaja && <details className="acc" name="acciones">
+        <summary>Dar de baja al socio</summary>
+        <p className="hint">Con la misma fecha y motivo se da de baja:</p>
+        <ul className="cfg-detalle">
+          {actuales.map((v) => <li key={v.id}>Vehículo {v.placa_actual ? formatearPlaca(v.placa_actual) : "sin placa"} (código {v.codigo})</li>)}
+          {abiertas.map((a) => <li key={a.id}>Afiliación a {a.linea_nombre}</li>)}
+        </ul>
+        <AvisosBaja textos={avisosBaja} />
+        <FormAccion accion={darBajaSocio} boton="Confirmar la baja">
+          <input type="hidden" name="persona" value={p.id} />
+          <Fecha id="bs-desde" hoy={hoy} etiqueta="Baja desde" ayuda="Vacía: hoy. No puede ser anterior al último alta o cambio de sus vehículos y afiliaciones." />
+          <Motivo id="bs-motivo" obligatorio />
+        </FormAccion>
+      </details>}
+
       <div className="soc-cols">
         <div className="soc-col">
           <h2 className="sec">Vehículos de esta persona</h2>
-          <div className="recent">
+          <div className="recent" role="region" aria-label="Vehículos de esta persona" tabIndex={0}>
             <table className="tbl">
-              <thead><tr><th scope="col">Placa</th><th scope="col">Código</th><th scope="col">Línea</th><th scope="col">Modalidad</th></tr></thead>
+              <thead><tr><th scope="col">Placa</th><th scope="col">Código</th><th scope="col">Categoría</th><th scope="col">Modalidad</th></tr></thead>
               <tbody>
                 {vehiculos.length === 0 && <tr><td colSpan={4} className="vacio">No es titular de ningún vehículo.</td></tr>}
                 {vehiculos.map((v) => (
                   <tr key={v.id}>
-                    <td><Link href={`/socios/vehiculo/${v.id}`} className="num">{v.placa_actual ? formatearPlaca(v.placa_actual) : "Sin placa"}</Link></td>
+                    <td><Link href={`/socios/vehiculo/${v.id}`} className="num">{v.placa_ultima ? formatearPlaca(v.placa_ultima) : "Sin placa"}</Link>{v.baja_fecha && <span className="hint"> De baja el {formatearFecha(v.baja_fecha)}</span>}</td>
                     <td className="num">{v.codigo}</td><td>{v.linea_nombre ?? "—"}</td><td>{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</td>
                   </tr>
                 ))}
@@ -83,7 +103,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           ))}.</p>}
           {!mira && <p><Link href={`/socios/vehiculo/nuevo?titular=${p.id}`} className="btn">Registrar vehículo a su nombre</Link></p>}
 
-          <Bloqueos filas={bloqueado} puede={rol === "CON"} persona={p.id} vehiculos={vehiculos.map((v) => ({ id: v.id, placa: v.placa_actual }))} />
+          <Bloqueos filas={bloqueado} puede={rol === "CON"} persona={p.id} vehiculos={actuales.map((v) => ({ id: v.id, placa: v.placa_actual }))} />
 
           <h2 className="sec">Ahorro</h2>
           <p className="hint">{ahorrado.length === 0 ? "Sin ahorro registrado." : <>Saldo: {ahorrado.map((a, i) => <span key={a.moneda}>{i > 0 && " · "}<b className="num">{monto(a.saldo, a.moneda)}</b></span>)}</>}</p>
@@ -131,7 +151,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           <p className="hint">Es socio mientras tenga una afiliación abierta.</p>
           <div className="recent">
             <table className="tbl">
-              <thead><tr><th scope="col">Línea</th><th scope="col" className="num">Desde</th><th scope="col" className="num">Hasta</th></tr></thead>
+              <thead><tr><th scope="col">Categoría</th><th scope="col" className="num">Desde</th><th scope="col" className="num">Hasta</th></tr></thead>
               <tbody>
                 {afiliaciones.length === 0 && <tr><td colSpan={3} className="vacio">Sin afiliaciones.</td></tr>}
                 {afiliaciones.map((a) => (
@@ -141,10 +161,10 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
             </table>
           </div>
           {!mira && <details className="acc" name="acciones">
-            <summary>Afiliar a una línea</summary>
+            <summary>Afiliar a una categoría</summary>
             <FormAccion accion={afiliar} boton="Afiliar">
               <input type="hidden" name="persona" value={p.id} />
-              <SelectLinea id="af-linea" lineas={lineas} vacio="Elige la línea" etiqueta="Línea" />
+              <SelectLinea id="af-linea" lineas={lineas} vacio="Elige la categoría" />
               <Fecha id="af-desde" hoy={hoy} etiqueta="Afiliado desde" />
             </FormAccion>
           </details>}

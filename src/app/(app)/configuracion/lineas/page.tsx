@@ -8,7 +8,7 @@ import { Pagina, Tabla } from "../pagina";
 export const metadata = { title: "Líneas" };
 
 export default function Page() {
-  return <Pagina titulo="Líneas" hijo={Lineas} />;
+  return <Pagina titulo="Líneas (categorías)" hijo={Lineas} />;
 }
 
 async function Lineas(rol: Rol) {

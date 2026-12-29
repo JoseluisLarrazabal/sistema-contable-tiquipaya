@@ -33,7 +33,7 @@ export const guardarPersona = accion(async (f, rpc) => {
 });
 
 export const afiliar = accion(async (f, rpc) => {
-  await rpc("afiliar", { p_persona_id: uuid(f, "persona"), p_linea_id: uuid(f, "linea", "Elige la línea."), p_desde: fecha(f, "desde") });
+  await rpc("afiliar", { p_persona_id: uuid(f, "persona"), p_linea_id: uuid(f, "linea", "Elige la categoría."), p_desde: fecha(f, "desde") });
   return { ok: "Afiliación registrada." };
 });
 
@@ -44,11 +44,20 @@ export const darBajaAfiliacion = accion(async (f, rpc) => {
   return { ok: "Baja registrada.", ir: `/socios/persona/${persona}?aviso=baja` };
 });
 
+export const darBajaSocio = accion(async (f, rpc) => {
+  const persona = uuid(f, "persona");
+  await rpc("dar_baja_socio", { p_persona: persona, p_fecha: fecha(f, "desde"), p_motivo: motivo(f, true) });
+  return { ok: "Baja registrada.", ir: `/socios/persona/${persona}?aviso=baja` };
+});
+
+const anio = (f: FormData) => (f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : null);
+
 export const registrarVehiculo = accion(async (f, rpc) => {
   const datos = {
     p_codigo: texto(f, "codigo", "Código", 20), p_modalidad: modalidad(f, "modalidad"), p_linea_id: uuidOpcional(f, "linea"),
     p_placa: placa(f, "placa"), p_titular_id: uuid(f, "persona", "Elige el titular."), p_desde: fecha(f, "desde"),
     p_es_doble: f.get("es_doble") === "true", p_nro_movil: numeroMovil(f),
+    p_anio: anio(f), p_modelo: texto(f, "modelo", "Modelo", 60),
   };
   // Con la casilla, el alta y la marca van en la misma transacción.
   const id = f.get("derecho") === "on"
@@ -65,7 +74,12 @@ export const marcarDerechoTrabajo = accion(async (f, rpc) => {
 
 export const cambiarPlaca = accion(async (f, rpc) => {
   await rpc("cambiar_placa", { p_vehiculo_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_desde: fecha(f, "desde"), p_motivo: motivo(f) });
-  return { ok: "Placa cambiada. La anterior queda en el historial." };
+  return { ok: "Herramienta cambiada. La placa anterior queda en el historial." };
+});
+
+export const cambiarCategoria = accion(async (f, rpc) => {
+  await rpc("cambiar_categoria", { p_vehiculo: uuid(f, "vehiculo"), p_linea: uuid(f, "linea", "Elige la categoría."), p_desde: fecha(f, "desde"), p_motivo: motivo(f, true) });
+  return { ok: "Categoría cambiada. La anterior queda en el historial." };
 });
 
 export const transferirVehiculo = accion(async (f, rpc) => {
@@ -83,7 +97,7 @@ export const guardarVehiculo = accion(async (f, rpc) => {
   const mod = modalidad(f, "modalidad");
   // El campo del móvil solo existe en radio móvil: ahí '' lo borra; en las demás no se manda y la base lo quita.
   const movil = mod === "radio_movil" ? (numeroMovil(f) ?? "") : null;
-  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: uuidOpcional(f, "linea"), p_modalidad: mod, p_anio: f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : 0, p_nota: texto(f, "nota", "Notas", 500) ?? "", p_es_doble: f.get("es_doble") === "true", p_nro_movil: movil });
+  await rpc("guardar_vehiculo", { p_id: uuid(f, "vehiculo"), p_codigo: texto(f, "codigo", "Código", 20), p_linea_id: null, p_modalidad: mod, p_anio: anio(f) ?? 0, p_modelo: texto(f, "modelo", "Modelo", 60) ?? "", p_nota: texto(f, "nota", "Notas", 500) ?? "", p_es_doble: f.get("es_doble") === "true", p_nro_movil: movil });
   return { ok: "Datos guardados." };
 });
 

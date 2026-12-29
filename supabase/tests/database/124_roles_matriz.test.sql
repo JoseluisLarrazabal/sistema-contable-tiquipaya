@@ -44,7 +44,7 @@ insert into catalogo values
      dar_baja_activo dar_baja_afiliacion dar_baja_vehiculo desactivar_plan desmarcar_cuenta_deuda fijar_uso_concepto guardar_activo guardar_activo_categoria guardar_caja guardar_centro_costo guardar_concepto
      guardar_cuenta guardar_cuenta_bancaria guardar_linea guardar_persona guardar_regla guardar_regla_simple guardar_tipo_cambio guardar_vehiculo
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
-     registrar_vehiculo registrar_vehiculo_baja transferir_vehiculo marcar_derecho_trabajo registrar_vehiculo_derecho'),
+     registrar_vehiculo registrar_vehiculo_baja transferir_vehiculo marcar_derecho_trabajo registrar_vehiculo_derecho dar_baja_socio cambiar_categoria'),
   ('cambio', 'ADM CON', 'asignar_caja cambiar_caja_asignada'),
   ('consulta', 'ADM CON AUX SEC VEN', 'cajas_cobro'),
   ('cambio', 'ADM', 'guardar_delegado_cobro reabrir_conciliacion_banco'),
