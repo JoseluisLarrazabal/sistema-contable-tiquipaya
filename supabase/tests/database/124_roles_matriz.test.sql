@@ -16,10 +16,11 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'reporte_nivelaciones'),
   ('consulta', 'ADM CON AUX SEC', 'cajas_sin_arqueo'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo cajas_visibles'),
-  ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones cierre_configuracion cierre_estado
+  ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones cierre_configuracion
      elegibilidad_canaston estado_configuracion
      asiento_de_recibo asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
+  ('consulta', 'ADM CON AUX VEN FIS', 'cierre_estado'), -- la auxiliar, solo sus cajas
   ('consulta', 'ADM CON AUX VEN FIS', 'caja_diaria movimientos_caja cobro_vehiculo frecuencias_pendientes hojas_reporte ingresos_de_hoy recibos_de_grupo semanas_vehiculo ultimos_cobros'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy avisos_plazo buscar_socios mi_contexto tipo_cambio_del_dia'),
   ('consulta', 'ADM CON AUX SEC VEN', 'ahorro_por_clave'),
@@ -61,8 +62,9 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'bloqueos'),
   ('consulta', 'CON', 'ultima_gestion_previa'),
   ('consulta', 'ADM CON AUX VEN FIS', 'frecuencias_reporte'),
-  ('cambio', 'ADM CON', 'cambiar_fecha_pase cerrar_dia fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase precierre_dia preparar_ajuste reabrir_dia autorizar_ajuste registrar_ajuste
+  ('cambio', 'ADM CON', 'cambiar_fecha_pase fijar_destino_cierre guardar_cuentas_arqueo guardar_fecha_pase preparar_ajuste autorizar_ajuste registrar_ajuste
      guardar_feriados borrar_feriado'),
+  ('cambio', 'ADM CON AUX', 'precierre_dia reabrir_dia cerrar_dia'), -- la auxiliar, solo lo de sus cajas
   ('cambio', 'ADM CON AUX', 'cobrar_derecho cobrar_frecuencia_anual cobrar_frecuencias nivelar_hojas registrar_ingreso'),
   ('cambio', 'ADM CON AUX VEN', 'cobrar_hojas'),
   ('cambio', 'ADM CON AUX SEC VEN', 'imprimir_recibos'), -- deja registro de la impresión

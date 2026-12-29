@@ -5,7 +5,7 @@
 | Fecha | 29-dic-2026 |
 | Pedido | CTO, 29-dic: «le daremos acceso a cajas y arqueo, pero solo que vea sus propias cajas, debe poder hacer el arqueo para cerrar su caja la auxiliar» y «la auxiliar puede hacer cajas, arqueo, precierre y demás, pero de sus propias cajas según órdenes de la contadora». También la caja especial de ahorros |
 | Cambia | El principio «el día es de todo el sindicato, no de una caja» de [`plan-cierre-a-banco.md`](plan-cierre-a-banco.md). Lo demás de ese plan sigue |
-| Estado | Parte 1 en #200. Parte 2 por construir |
+| Estado | Parte 1 en #200. Parte 2 construida en `feat/cierre-por-caja`, migración `20270228000000` |
 
 ## Parte 1: ver y contar
 
@@ -17,12 +17,14 @@ Hoy un precierre frena todas las operaciones de esa fecha en todo el sindicato. 
 
 1. **Dos alcances.** General (Contabilidad y Administración): todas las cajas, como hoy. Parcial (auxiliar): solo las cajas asignadas a quien lo hace; la del delegado no entra, la cierra Contabilidad. Se marca con `precierre.parcial` y sus cajas son las de `precierre_saldo`.
 2. **La barrera se mira por caja.** Una operación se rechaza si su caja de origen o de destino está en un precierre o cierre de esa fecha o posterior. Uno general frena todas; uno parcial, solo las suyas.
-3. **Una caja está en un solo precierre a la vez.** Con uno parcial abierto, el general se rechaza y dice de quién es; Contabilidad lo cierra o lo reabre. Con el general abierto, el parcial se rechaza.
-4. **Lo cerrado no se vuelve a cerrar.** El cierre general de un día no pide contar ni pasa otra vez al banco las cajas que ya cerró un parcial de ese día o posterior.
+3. **Ninguno frena al otro** (CTO, 29-dic: «¿qué pasa si ella no va un día? debe poder trabajar independientemente la auxiliar»). La auxiliar hace su precierre aunque haya uno general abierto de la misma fecha o anterior: sus cajas pasan a su parcial y dejan de pertenecer al general. Contabilidad hace el general aunque haya un parcial abierto: deja fuera esas cajas y lo dice en pantalla. Una caja está en un solo precierre abierto; se decide bajo candado.
+4. **El general no toca lo de un parcial.** No pide contar, no cuenta ni pasa al banco una caja con un parcial abierto, o cerrado de esa fecha o posterior (tampoco si su pase salió después de esa fecha). Si la auxiliar no trabajó o no cerró, sus cajas entran en el general como hoy. Un parcial abierto de un día anterior también las deja fuera: Contabilidad lo cierra o lo reabre.
 5. **Cierre parcial:** exige el arqueo de sus cajas y pasa su efectivo al banco de destino de cada una, con las mismas reglas de importe, fecha y confirmación. Sin destino no hay pase.
-6. **Reabrir y anular siguen siendo de Contabilidad.** Evita que quien contó cambie sola lo contado (motivo original del cierre: control contra el retiro de dinero). Los ajustes de arqueo tampoco cambian: la auxiliar cierra con la diferencia justificada.
+6. **La auxiliar reabre su propio parcial** mientras no lo haya cerrado (se equivocó o llegó un socio), con motivo y en la bitácora. Las cajas que venían de un general abierto vuelven a él. Lo cerrado, los pases, las anulaciones y lo ajeno siguen siendo de Contabilidad y Administración. Los ajustes de arqueo no cambian: la auxiliar cierra con la diferencia justificada.
 7. **Pantalla:** «Cierre del día» para la auxiliar solo con sus cajas. Contabilidad ve además los precierres parciales abiertos y puede cerrarlos o reabrirlos.
 8. Los cierres anteriores son generales: la migración no cambia ninguno.
+9. **El arqueo del día nuevo compara con el saldo de hoy.** Con un general anterior abierto, si la caja se movió después de esa fecha, el conteo de la auxiliar usa el saldo de hoy; el de Contabilidad sigue siendo el del día que cierra.
+10. **Pase de un parcial atrasado:** si al cerrarlo Contabilidad ya cerró o precerró ese día, el pase lleva la fecha siguiente a la del general. Nunca escribe en ese día.
 
 ## Archivos críticos
 
@@ -30,9 +32,16 @@ Hoy un precierre frena todas las operaciones de esa fecha en todo el sindicato. 
 
 ## Verificación
 
-- Las pruebas 122 y las demás del cierre pasan sin cambiarles el resultado: el alcance general se comporta igual.
+- Las pruebas del cierre pasan sin cambiarles el resultado, salvo cinco aserciones que exigían que la auxiliar no entrara (122: cuatro; 238: una). El alcance general se comporta igual.
 - Parcial abierto: la contadora cobra en su caja con esa fecha; la auxiliar no cobra en la suya; un traspaso entre las dos se rechaza.
 - Parcial cerrado y después general del mismo día: un solo pase por caja y ningún conteo de más.
-- La auxiliar no cierra, no reabre ni ve un precierre ajeno.
-- Caja y libro mayor iguales en todos los casos. Concurrencia: cobro contra precierre parcial, y parcial contra general.
-- Fin de mes y cambio de gestión con un parcial abierto.
+- La auxiliar no cierra, no reabre ni ve un precierre ajeno. Reabre el suyo sin cerrar y sigue cobrando.
+- Contadora ausente con un general abierto, y varios días seguidos sin ella: la auxiliar cobra, cuenta y cierra; la contadora cierra después sin contar ni pasar dos veces. Auxiliar ausente: el general incluye sus cajas.
+- Caja y libro mayor iguales en todos los casos. Concurrencia: cobro contra precierre parcial, parcial contra general a la vez y dos cierres parciales a la vez.
+- Fin de mes y cambio de gestión con un parcial abierto: cuenta como día sin cerrar y el mes no pasa a revisión.
+
+## Lo que todavía hace esperar a la auxiliar
+
+- **Un general abierto con la fecha de hoy frena también sus cobros de hoy**, aunque ella ya haya hecho o reabierto su parcial (el general frena todas las cajas). Propuesta: que Contabilidad haga su precierre al final del día. Cambiarlo sería dejar entrar dinero en un día ya precerrado.
+- **Un general cerrado con la fecha de hoy** frena a todos hasta mañana, como antes.
+- **Fin de gestión:** para cerrar el último día del año tiene que estar abierta la gestión siguiente, porque el pase lleva fecha de enero.
