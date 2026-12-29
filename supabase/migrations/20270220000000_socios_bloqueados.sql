@@ -56,24 +56,29 @@ select app.auditar_tabla('app.bloqueo');
 comment on table app.bloqueo is 'bitacora:{"modulo":"Socios y vehículos","nombre":"Bloqueo de un socio","registro":["persona_id","vehiculo_id"]}';
 
 -- Los bloqueos que hoy alcanzan a un vehículo:
---  · el puesto a ese vehículo;
---  · el puesto a un vehículo de su titular con la misma placa (darlo de baja y registrarlo otra vez no lo levanta);
+--  · el puesto a ese vehículo, sea quien sea su titular;
+--  · el puesto a un vehículo con su misma placa (la que aquel lleva o con la que se dio de baja): registrarla otra vez, a nombre de quien sea,
+--    no lo levanta;
 --  · el de su titular sin vehículo, si el vehículo no era ya suyo cuando se bloqueó.
 create function app.bloqueos_de(p_org uuid, p_vehiculo uuid) returns setof app.bloqueo
 language sql stable set search_path = '' as $$
   select b.* from app.bloqueo b
   where b.org_id = p_org and b.anulado_at is null and (
     b.vehiculo_id = p_vehiculo
-    or (exists (select 1 from app.titularidad t where t.org_id = p_org and t.vehiculo_id = p_vehiculo and t.vigente_hasta is null and t.persona_id = b.persona_id)
-        and case when b.vehiculo_id is null then
-              not exists (select 1 from app.titularidad t0 where t0.org_id = p_org and t0.persona_id = b.persona_id and t0.vehiculo_id = p_vehiculo
-                          and t0.created_at <= b.created_at and (t0.vigente_hasta is null or t0.vigente_hasta >= b.desde))
-            else exists (select 1 from app.vehiculo_placa a join app.vehiculo_placa n on n.org_id = a.org_id and n.placa = a.placa
-                         where a.org_id = p_org and a.vehiculo_id = b.vehiculo_id and n.vehiculo_id = p_vehiculo and n.vigente_hasta is null) end))
+    or exists (select 1 from app.vehiculo_placa a
+               join app.vehiculo bv on bv.org_id = a.org_id and bv.id = a.vehiculo_id
+               join app.vehiculo_placa n on n.org_id = a.org_id and n.placa = a.placa
+               where a.org_id = p_org and a.vehiculo_id = b.vehiculo_id and (a.vigente_hasta is null or a.vigente_hasta = bv.baja_fecha)
+                 and n.vehiculo_id = p_vehiculo and n.vigente_hasta is null)
+    or (b.vehiculo_id is null
+        and exists (select 1 from app.titularidad t where t.org_id = p_org and t.vehiculo_id = p_vehiculo and t.vigente_hasta is null and t.persona_id = b.persona_id)
+        and not exists (select 1 from app.titularidad t0 where t0.org_id = p_org and t0.persona_id = b.persona_id and t0.vehiculo_id = p_vehiculo
+                        and t0.created_at <= b.created_at and (t0.vigente_hasta is null or t0.vigente_hasta >= b.desde))))
 $$;
--- La pregunta de todo cobro (también la del derecho al trabajo): los motivos vigentes, o null si no está bloqueado.
+-- La pregunta de todo cobro (también la del derecho al trabajo): los motivos vigentes, o null si no está bloqueado. En una contingencia
+-- app.hoy es la fecha del papel: lo vendido antes del bloqueo se registra (el dinero ya entró); desde ese día, no.
 create function app.bloqueo_de(p_org uuid, p_vehiculo uuid) returns text language sql stable set search_path = '' as $$
-  select string_agg(b.motivo, ' · ' order by b.created_at) from app.bloqueos_de(p_org, p_vehiculo) b
+  select string_agg(b.motivo, ' · ' order by b.created_at) from app.bloqueos_de(p_org, p_vehiculo) b where b.desde <= app.hoy(p_org)
 $$;
 revoke all on function app.bloqueos_de(uuid, uuid), app.bloqueo_de(uuid, uuid) from public, anon, authenticated;
 
@@ -204,10 +209,38 @@ begin
 end $$;
 revoke all on function app.cobro_vehiculo_bloqueo(uuid, uuid, date, jsonb) from public, anon, authenticated;
 
-select pg_temp.parche('public.cobro_vehiculo(uuid)',
-  'return app.cobro_vehiculo_habitual(v_org, v_veh.id, app.cobro_vehiculo_plazos(v_org, v_veh.id, app.cobro_vehiculo_deudas(v_org, v_veh.id, v_res)));',
-  'return app.cobro_vehiculo_bloqueo(v_org, v_veh.id, v_hoy,
-    app.cobro_vehiculo_habitual(v_org, v_veh.id, app.cobro_vehiculo_plazos(v_org, v_veh.id, app.cobro_vehiculo_deudas(v_org, v_veh.id, v_res))));');
+do $$
+declare
+  v_def text := pg_get_functiondef('public.cobro_vehiculo(uuid)'::regprocedure);
+begin
+  v_def := pg_temp.cambiar(v_def, 'return app.cobro_vehiculo_habitual(', 'return app.cobro_vehiculo_bloqueo(v_org, v_veh.id, v_hoy, app.cobro_vehiculo_habitual(');
+  v_def := pg_temp.cambiar(v_def, 'else ''{}''::jsonb end)));', 'else ''{}''::jsonb end))));');
+  execute v_def;
+end $$;
+
+-- En la semana 52 no se nivela sin venderla, y a un bloqueado no se le vende: el mensaje no puede pedir que se la venda.
+select pg_temp.parche('app.cobrar(text,uuid,uuid,date[],integer,numeric,numeric,integer,numeric,text,text)',
+  'app.semana_52_por_vender(v_org, p_vehiculo, p_gestion, v_hoy) then',
+  'app.semana_52_por_vender(v_org, p_vehiculo, p_gestion, v_hoy) then
+      if app.bloqueo_de(v_org, p_vehiculo) is not null then
+        raise exception ''el vehículo % está bloqueado: la semana 52 de % no se vende y sin ella no se nivela, hasta que Contabilidad lo desbloquee'',
+          v_placa, p_gestion using errcode = ''P0001'';
+      end if;');
+select pg_temp.parche('public.cobro_vehiculo(uuid)', 'when v_52 then format(''primero',
+  'when v_52 and app.bloqueo_de(v_org, v_veh.id) is not null
+                              then format(''está bloqueado: la semana 52 de %s no se vende y sin ella no se nivela, hasta que Contabilidad lo desbloquee'', v_ref)
+                            when v_52 then format(''primero');
+
+-- Corregir el titular no cambia cuándo empezó el periodo, así que el bloqueo sin vehículo de la persona nueva no lo alcanzaría: se le pone.
+select pg_temp.parche('public.corregir_titular(uuid,uuid,date,text)',
+  'update app.titularidad set persona_id = coalesce(p_persona_id, persona_id), vigente_desde = v_desde where id = t.id;',
+  'update app.titularidad set persona_id = coalesce(p_persona_id, persona_id), vigente_desde = v_desde where id = t.id;
+  if p_persona_id <> t.persona_id then
+    insert into app.bloqueo (org_id, persona_id, vehiculo_id, motivo, desde)
+    select b.org_id, b.persona_id, v.id, b.motivo, b.desde from app.bloqueo b
+    where b.org_id = v_org and b.persona_id = p_persona_id and b.vehiculo_id is null and b.anulado_at is null
+    on conflict do nothing;
+  end if;');
 
 -- La búsqueda marca a quien está bloqueado. Cambia lo que devuelve: hay que volver a crearla.
 do $$
@@ -217,7 +250,7 @@ begin
   v_def := pg_temp.cambiar(v_def, 'nro_movil text)', 'nro_movil text, bloqueado boolean)');
   v_def := pg_temp.cambiar(v_def, 'u.coincidencia, ve.nro_movil' || chr(10), 'u.coincidencia, ve.nro_movil,
     case when ve.id is not null then app.bloqueo_de(v_org, ve.id) is not null
-         else exists (select 1 from app.bloqueo b where b.org_id = v_org and b.persona_id = pe.id and b.anulado_at is null) end' || chr(10));
+         else exists (select 1 from app.bloqueo b where b.org_id = v_org and b.persona_id = pe.id and b.vehiculo_id is null and b.anulado_at is null) end' || chr(10));
   drop function public.buscar_socios(text);
   execute v_def;
 end $$;
@@ -238,7 +271,8 @@ select pg_temp.parche('public.condonar_hoja(uuid,integer,integer,boolean,text)',
 ');
 
 -- ---------------------------------------------------------------- baja y alta con la misma placa (regla 10 de nivelación)
--- Los vehículos dados de baja que circularon en la gestión con una placa de este, registrados antes que él.
+-- Los vehículos que circularon en la gestión y se dieron de baja con la placa con la que este se registró después: una baja y un alta del mismo.
+-- No lo es el que cambió de placa y siguió circulando, ni el deudor al que después se le pone la placa de otro.
 create function app.placa_anterior(p_org uuid, p_vehiculo uuid, p_gestion integer) returns setof uuid
 language sql stable set search_path = '' as $$
   select distinct a.vehiculo_id from app.vehiculo_placa mp
@@ -246,8 +280,10 @@ language sql stable set search_path = '' as $$
   join app.vehiculo anterior on anterior.org_id = a.org_id and anterior.id = a.vehiculo_id and anterior.baja_fecha is not null
   join app.vehiculo este on este.org_id = mp.org_id and este.id = mp.vehiculo_id and anterior.created_at < este.created_at
   where mp.org_id = p_org and mp.vehiculo_id = p_vehiculo
+    and a.vigente_hasta = anterior.baja_fecha and mp.vigente_desde > anterior.baja_fecha -- la base no deja una placa en dos el mismo día
+    and not exists (select 1 from app.vehiculo_placa p0 where p0.org_id = mp.org_id and p0.vehiculo_id = mp.vehiculo_id and p0.vigente_desde < mp.vigente_desde)
     and a.vigente_desde <= app.inicio_gestion(p_org, p_gestion) + 363
-    and (a.vigente_hasta is null or a.vigente_hasta >= app.inicio_gestion(p_org, p_gestion))
+    and a.vigente_hasta >= app.inicio_gestion(p_org, p_gestion)
 $$;
 revoke all on function app.placa_anterior(uuid, uuid, integer) from public, anon, authenticated;
 
@@ -259,8 +295,10 @@ select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)
     v_falta := least(v_falta, coalesce((
       select min(greatest(0, f.faltante - v_base - v_hecho - case when p_limite is null then app.hojas_condonadas(p_org, p_vehiculo, p_gestion) else 0 end))
       from app.placa_anterior(p_org, p_vehiculo, p_gestion) x(id)
+      join app.vehiculo av on av.org_id = p_org and av.id = x.id
       cross join lateral app.faltante_hojas_a(p_org, x.id, p_gestion, 0, p_corte, p_limite) f
-      where f.estado in (''al_dia'', ''falta'')), v_falta));
+      -- un pago anual sin hacer no dice nada de las semanas que faltan: no se mezclan
+      where f.estado = ''al_dia'' or (f.estado = ''falta'' and (v_minimo = 1 or app.cobra_modalidad(av.modalidad) <> ''frecuencia_anual''))), v_falta));
   end if;
   v_estado := case when v_falta > 0 then ''falta'' else ''al_dia'' end;');
 
