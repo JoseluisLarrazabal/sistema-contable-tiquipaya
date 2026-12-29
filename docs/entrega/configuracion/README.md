@@ -105,6 +105,9 @@ pnpm cargar:socios --aplicar        # escribe
   - **Activa y bloqueada:** entra la persona, afiliada a su línea, y si tiene placa propia su vehículo, activo y con ese bloqueo; si la placa la usa otra persona o no tiene, se bloquea la persona, sin vehículo. El motivo es lo escrito entre paréntesis junto al nombre o, si no, la observación (hasta 300 letras). No compra semanas desde la actual hasta que Contabilidad la desbloquee; lo atrasado sí se cobra.
   - **Inactiva:** no se carga. Si ya está en el sistema no se borra: sale en `-inactivos-ya-cargados.csv` para que lo apruebe el CTO.
   - A lo que una carga anterior dio de baja como «código 0» se lo reactiva (no se crea otro). Lo que Contabilidad ya desbloqueó no se vuelve a bloquear. Lo dado de baja o cambiado por pantalla no se toca.
+  - Se pregunta, sin tocar nada: si Contabilidad ya desbloqueó a la persona y ahora tocaría el otro tipo de bloqueo; si la lista da la placa a otro y en el sistema sigue siendo de la persona con «0»; y si una placa de las bajas se reactivó o cambió después de `SOCIOS_DESDE`. Sale en `-ya-en-el-sistema.csv`.
+  - Cada vehículo se bloquea apenas se registra o reactiva; los bloqueos de persona, al final. Las hojas de la gestión exenta que ya estén anotadas no se pisan.
+  - `-detalle.csv` lleva además con quién del sistema se unió cada persona «0» sin carnet que coincidió solo por el nombre: mirarlo antes de aplicar.
   - Antes de aplicar, leer `-bloqueados-a-cargar.csv`: fila, qué hará y motivo.
 - **Al repetir, usar siempre la misma `SOCIOS_DESDE` y `GESTION_EXENTA` de la primera carga** (2026-12-23 y 2026). El programa no lo comprueba. Una carga cortada se retoma repitiéndola.
 - **Antes de cargar en producción** tienen que estar aplicadas las migraciones hasta `20270220000000_socios_bloqueados`. El `cargar.sh` de la computadora del CTO necesita la línea de `SOCIOS_CEROS`.

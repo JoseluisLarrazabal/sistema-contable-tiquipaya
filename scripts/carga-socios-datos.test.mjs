@@ -119,6 +119,11 @@ test("código 0 cargado antes como historial: se reactiva sin crear otro, se abr
   const cortado = { ...structuredClone(uno.hay), bloqueos: [], previas: [] };
   const dos = correr(filas, cortado);
   assert.deepEqual([pasos(dos), dos.plan.exentos, dos.plan.bloqueos[0].vehiculo], [[0, 0, 0, 1], ["v1"], "v1"]);
+  // cortada justo después del bloqueo: faltan la exención y la nota, y se completan
+  const bloqueado = { ...structuredClone(uno.hay), previas: [] };
+  bloqueado.vehiculos[0].nota = hay.vehiculos[0].nota;
+  const resto = correr(filas, bloqueado).plan;
+  assert.deepEqual([resto.bloqueos, resto.exentos, resto.actualizar.map((v) => v.nota)], [[], ["v1"], ["PLAN DE PAGOS"]]);
 
   // desbloqueado por Contabilidad: no se vuelve a bloquear, ni se reactiva lo que después dio de baja
   const libre = structuredClone(uno.hay);
@@ -325,4 +330,80 @@ test("una decisión o una baja que la base rechazaría, o que no es de nadie, se
   assert.throws(con("99;a;;"), /no corresponde a nadie/);
   assert.throws(con("3;a;-;", "1111AAA"), /no es un radiomóvil/);
   assert.deepEqual(con("3;a;-;", "9999ZZZ")().bajasSinFila, ["9999ZZZ"]);
+});
+
+// Casos de la revisión del cargador, sobre lo que alguien ya hizo por pantalla.
+const enSistema = (nombre, placa, desde = EX.desde, mas = {}) => ({
+  ...structuredClone(nada), personas: [{ id: "p1", nombre, documento: null }], lineas: [{ id: "L120", codigo: "L120" }, { id: "RADIOMOVIL", codigo: "RADIOMOVIL" }],
+  vehiculos: [{ id: "v1", placa_actual: placa, titular_id: "p1", modalidad: "hoja_ruta", linea_id: "L120" }],
+  placas: [{ vehiculo_id: "v1", valor: placa, vigente_desde: desde, vigente_hasta: null }],
+  titulares: [{ vehiculo_id: "v1", persona_id: "p1", vigente_desde: desde, vigente_hasta: null }], ...mas,
+});
+
+test("una baja ya aplicada no se vuelve a pedir si después se reactivó", () => {
+  const filas = [f("6666 FFF", "BAJA SUPUESTA OSCAR", "MOVIL - 5")];
+  const datos = leerSocios([CAB, ...filas].join("\n"), EX.desde, "", "6666FFF", "");
+  const hay = (desde) => enSistema("BAJA SUPUESTA OSCAR", "6666FFF", desde, { afiliaciones: [{ id: "a1", persona_id: "p1", linea_codigo: "RADIOMOVIL", vigente_desde: desde, vigente_hasta: null }],
+    vehiculos: [{ id: "v1", placa_actual: "6666FFF", titular_id: "p1", modalidad: "radio_movil", linea_id: "RADIOMOVIL" }] });
+  const antes = planificar(datos, hay(EX.desde), EX, "2025-12-01");
+  assert.deepEqual([antes.bajas.length, antes.desafiliar.length], [1, 1]);
+  const despues = planificar(datos, hay("2027-01-10"), EX, "2025-12-01");
+  assert.deepEqual([despues.bajas, despues.desafiliar], [[], []]);
+  assert.match(despues.choques.map((c) => c.motivo).join(), /después de la lista/);
+});
+
+test("una placa que hoy o después de la lista es de otro no se intenta registrar: se bloquea a la persona", () => {
+  const filas = [BLOQUEADOS[0]], otro = { id: "v2", placa_actual: "3333CCC", titular_id: "p2" };
+  // tuvo la placa como historial y hoy la lleva otro
+  const hay = historial(structuredClone(nada), "BLOQUEADO SUPUESTO LUIS", "3333CCC");
+  hay.personas.push({ id: "p2", nombre: "COMPRA SUPUESTA EVA", documento: null });
+  hay.vehiculos.push(otro);
+  hay.placas.push({ vehiculo_id: "v2", valor: "3333CCC", vigente_desde: "2027-01-02", vigente_hasta: null });
+  // la llevó otro hasta después de la lista y hoy nadie
+  const dejada = { ...structuredClone(nada), placas: [{ vehiculo_id: "v9", valor: "3333CCC", vigente_desde: "2026-01-01", vigente_hasta: "2027-02-01" }] };
+  for (const h of [hay, dejada]) {
+    const plan = planificar(leer(...filas), h, EX, "2025-12-01");
+    assert.deepEqual([plan.reactivar, plan.vehiculos, plan.bloqueos.map((b) => [b.placa, b.vehiculo])], [[], [], [[null, null]]]);
+  }
+});
+
+test("a quien Contabilidad desbloqueó no se le vuelve a bloquear aunque ahora toque el otro tipo de bloqueo", () => {
+  const de = (hay, vehiculo_id) => planificar(leer(BLOQUEADOS[0]), { ...hay, bloqueos: [{ persona_id: "p1", vehiculo_id, levantado: true }] }, EX, "2025-12-01");
+  // le levantaron el del vehículo y hoy la placa es de otro: tocaría bloquear a la persona
+  const vendio = enSistema("BLOQUEADO SUPUESTO LUIS", "3333CCC", EX.desde, { vehiculos: [{ id: "v1", placa_actual: "3333CCC", titular_id: "p2" }] });
+  vendio.titulares = [{ vehiculo_id: "v0", persona_id: "p1" }];
+  // le levantaron el de la persona y ahora tocaría el del vehículo
+  for (const plan of [de(vendio, "v0"), de(enSistema("BLOQUEADO SUPUESTO LUIS", "3333CCC"), null)]) {
+    assert.deepEqual(plan.bloqueos, []);
+    assert.match(plan.filasCero[0].hace, /ya la desbloqueó: decidir por pantalla/);
+  }
+});
+
+test("reactivar no pisa las hojas de la gestión exenta que ya estén anotadas", () => {
+  const hay = historial(structuredClone(nada), "BLOQUEADO SUPUESTO LUIS", "3333CCC");
+  const exentar = (h) => planificar(leer(BLOQUEADOS[0]), h, EX, "2025-12-01").reactivar[0].exentar;
+  assert.deepEqual([exentar(hay), exentar({ ...hay, previas: [{ vehiculo_id: "v1", gestion: 2026 }] })], [true, false]);
+});
+
+test("lo que se muestra cuadra: las filas (0) en duda se marcan y se dice con quién se une cada una", () => {
+  assert.deepEqual(leer(f("1111 AAA", "FICTICIO PRUEBA JUAN"), f("(0) 1111 AAA", "FICTICIO PRUEBA JUAN (DEUDA)")).dudas.map((d) => d.cero), [true]);
+  const plan = planificar(leer(f("0", "BLOQUEADO SUPUESTO LUIS (DEUDA)")), enSistema("Bloqueado Supuesto Luis", "3333CCC"), EX, "2025-12-01");
+  assert.deepEqual(plan.unidas, [["BLOQUEADO SUPUESTO LUIS", "Bloqueado Supuesto Luis", null]]);
+  assert.equal(plan.placaDe.get("v1"), "3333CCC");
+});
+
+test("la placa que usa una fila en duda cuenta como usada", () => {
+  const sin = (...filas) => leer(...filas).bloqueados.map((b) => b.sin);
+  assert.deepEqual(sin(f("1111 AAA", "JUAN"), f("(0) 1111 AAA", "VENDE SUPUESTO ANA (DEUDA)")), ["su placa la usa otro"]);
+  assert.deepEqual(sin(f("(0) 1111 AAA", "PEDRO (DEUDA)"), f("(0) 1111 AAA", "VENDE SUPUESTO ANA (DEUDA)")), ["su placa está en otra fila bloqueada"]);
+});
+
+test("la lista da la placa a otro y en el sistema sigue siendo del (0): se pregunta, no se bloquea solo a la persona", () => {
+  const filas = [f("1111 AAA", "GONZALES PRUEBA JUAN"), f("(0) 1111 AAA", "VENDE SUPUESTO ANA (DEUDA)")];
+  const hay = enSistema("VENDE SUPUESTO ANA", "1111AAA");
+  const plan = planificar(leer(...filas), hay, EX, "2025-12-01");
+  assert.deepEqual(plan.bloqueos, []);
+  assert.match(plan.filasCero[0].hace, /sigue a su nombre/);
+  const ya = planificar(leer(...filas), { ...hay, bloqueos: [{ persona_id: "p1", vehiculo_id: "v1", levantado: false }] }, EX, "2025-12-01");
+  assert.equal(ya.filasCero[0].hace, "ya está bloqueado");
 });

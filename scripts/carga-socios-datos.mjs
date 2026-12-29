@@ -141,7 +141,7 @@ export function leerSocios(csv, hoy, decisiones = "", placasDeBaja = "", codigos
   if (cab < 0 || Object.entries(COLUMNAS).some(([i, t]) => sinTildes(filas[cab][i] ?? "") !== t.toUpperCase())) {
     throw new Error("no es la lista de socios del sistema anterior: faltan las columnas «Nro Cli», «NOMBRE», «CODIGO» y «Direccion» en su lugar");
   }
-  const dudas = [], enDuda = [], buenas = [], bloqueadas = [], inactivos = [], duenos = []; // duenos: toda fila sin «(0)» con placa, también las dudosas
+  const dudas = [], enDuda = [], buenas = [], bloqueadas = [], inactivos = [], duenos = [], conCero = []; // duenos y conCero: las placas de toda fila sin y con «(0)», también las dudosas
   const anioHoy = Number(hoy.slice(0, 4));
   const conBaja = new Set();
   for (const fila of decidido.keys()) if (fila <= cab + 1 || !filas[fila - 1]?.some(Boolean)) throw new Error(`la decisión de la fila ${fila} no corresponde a nadie: ¿es la misma lista?`);
@@ -173,13 +173,14 @@ export function leerSocios(csv, hoy, decisiones = "", placasDeBaja = "", codigos
       dudas.push({ fila: r.fila, codigo, nombre: crudo, linea: f[7] ?? "", observacion: f[10] ?? "", motivo, cero });
       enDuda.push({ nombre, documento: r.documento, cero });
     };
+    if (p.placa && cero && clasificada?.activo !== false) conCero.push(p.placa);
+    if (p.placa && !p.marcada && !cero) duenos.push({ placa: p.placa, nombre: clave(nombre), documento: r.documento });
     if (cero) {
       if (!ceros.size) throw new Error("la lista tiene filas con código 0: falta su clasificación (SOCIOS_CEROS)");
       if (!clasificada) return duda("Tiene «0» en el código y no está en la clasificación de los código 0");
       if (!clasificada.activo) return inactivos.push({ fila: r.fila, nombre, documento: r.documento, placa: p.placa, linea: leerLinea(f[7] ?? "", observacion)?.linea ?? null });
     }
     if (clave(nombre).split(" ").length < 2 || /\d/.test(nombre)) return duda("El nombre no está completo o tiene números");
-    if (p.placa && !p.marcada && !cero) duenos.push({ placa: p.placa, nombre: clave(nombre), documento: r.documento });
     if (p.marcada && !cero) return duda("Tiene un número entre paréntesis en el código que no es 0: ¿qué significa?");
     if (ci && !r.documento && !dec?.documento) return duda("El documento no se reconoce");
     if (/^(DEPTO?|DEP|CONSULTORIO|LAVADERO)\b/.test(sinTildes(f[7] ?? ""))) return cero ? duda("Es un inquilino con «0» en el código: ¿sigue alquilando?") : buenas.push({ ...r, tipo: "inquilino" });
@@ -223,7 +224,7 @@ export function leerSocios(csv, hoy, decisiones = "", placasDeBaja = "", codigos
   }
   const listas = [...buenas, ...bloqueadas].filter((b) => {
     if (!b.motivo) return true;
-    dudas.push({ fila: b.fila, codigo: b.codigo, nombre: b.nombre, linea: b.linea ?? "", observacion: b.nota ?? "", motivo: b.motivo });
+    dudas.push({ fila: b.fila, codigo: b.codigo, nombre: b.nombre, linea: b.linea ?? "", observacion: b.nota ?? "", motivo: b.motivo, cero: Boolean(b.bloqueada) });
     enDuda.push({ nombre: b.nombre, documento: b.documento, cero: Boolean(b.bloqueada) });
     return false;
   });
@@ -241,9 +242,8 @@ export function leerSocios(csv, hoy, decisiones = "", placasDeBaja = "", codigos
   const deNombre = Map.groupBy(personas.flatMap((p) => p.nombres.map((n) => [n, p.clave])), ([n]) => n);
   for (const [n, g] of deNombre) if (g.length > 1) throw new Error(`dos personas quedan con el mismo nombre: filas ${listas.filter((b) => clave(b.nombre) === n).map((b) => b.fila).join(", ")}`);
   // Bloqueado con placa propia: su vehículo, activo y bloqueado. Sin placa, o si la tiene otro, se bloquea la persona (`sin` dice por qué).
-  const deBloqueadas = Map.groupBy(listas.filter((b) => b.bloqueada && b.placa), (b) => b.placa);
   const bloqueados = listas.filter((b) => b.bloqueada).map(({ fila, placa, modalidad, linea, anio, aparte, movil, doble, persona, porque }) => ({ fila, placa, modalidad, linea, anio, nota: aparte, movil, doble, persona, porque,
-    sin: !placa ? "no tiene placa" : duenos.some((x) => x.placa === placa) ? "su placa la usa otro" : bajas.has(placa) ? "su placa está de baja" : deBloqueadas.get(placa).length > 1 ? "su placa está en otra fila bloqueada" : null }));
+    sin: !placa ? "no tiene placa" : duenos.some((x) => x.placa === placa) ? "su placa la usa otro" : bajas.has(placa) ? "su placa está de baja" : conCero.filter((x) => x === placa).length > 1 ? "su placa está en otra fila bloqueada" : null }));
   const vehiculos = listas.filter((b) => b.placa && !b.bloqueada).map(({ placa, modalidad, linea, anio, aparte, movil, doble, persona }) => ({ placa, modalidad, linea, anio, nota: aparte, movil, doble, persona }));
   // Sin vehículo no hay dónde guardar su observación: se avisa, no se pierde.
   const avisos = listas.filter((b) => !b.placa && !b.bloqueada && b.observacion && !/^TITULAR$/i.test(b.observacion))
@@ -257,7 +257,8 @@ export function leerSocios(csv, hoy, decisiones = "", placasDeBaja = "", codigos
 // `exentar`: { gestion, desde } o null. Solo exime a los vehículos que cargó este programa (los que empiezan en `desde`).
 // `tope`: hasta ese día llegan los vehículos que este programa cargó antes como historial (duran un solo día): esos se reactivan.
 // `hay.bloqueos`: los de las personas de filas bloqueadas, vigentes y levantados. Con uno, la fila ya está hecha y no se vuelve a tocar.
-export function planificar(datos, hay, exentar, tope) {
+// `corte`: la fecha de la lista. Lo que en el sistema rige desde después lo puso una persona.
+export function planificar(datos, hay, exentar, tope, corte = exentar?.desde) {
   const choques = [];
   const choque = (que, motivo) => choques.push({ que, motivo });
   const porDoc = new Map(hay.personas.filter((p) => p.documento).map((p) => [p.documento, p]));
@@ -274,7 +275,7 @@ export function planificar(datos, hay, exentar, tope) {
   // Quiénes tuvieron esa placa: el del «(0)» y su comprador son dos personas aunque se parezcan.
   const tuvieron = (placa) => hay.placas.filter((h) => h.valor === placa).flatMap((h) => (titulares.get(h.vehiculo_id) ?? []).map((t) => t.persona_id));
   const previas = new Set(hay.previas.filter((h) => h.gestion === exentar?.gestion).map((h) => h.vehiculo_id));
-  const ids = new Map(), usados = new Set();
+  const ids = new Map(), usados = new Set(), unidas = [];
   const enLista = new Set([...datos.vehiculos.map((v) => v.placa), ...datos.bloqueados.map((b) => b.placa), ...datos.bajas.keys()]); // lo que se da de baja no se confunde con otro suyo
   const personas = [], vehiculos = [], exentos = [], reactivar = [], actualizar = [], completar = [], cambian = [];
   const sinTitular = "No se carga porque no se cargó su titular";
@@ -284,14 +285,25 @@ export function planificar(datos, hay, exentar, tope) {
     const actual = hay.vehiculos.find((v) => v.placa_actual === b.placa);
     const mios = b.sin || !pid ? [] : hay.placas.filter((h) => h.valor === b.placa && (titulares.get(h.vehiculo_id) ?? []).some((t) => t.persona_id === pid)).map((h) => h.vehiculo_id);
     const suyo = !b.sin && pid && actual?.titular_id === pid ? actual : null;
-    const sin = b.sin ?? (actual && !suyo && !mios.length ? "en el sistema su placa es de otro" : null);
+    // La base no admite una placa en dos vehículos a la vez: la de otro, hoy o después de la fecha de la lista, no se le puede registrar.
+    const tomada = (h) => h.valor === b.placa && (h.vigente_hasta ?? "9999") >= corte;
+    const deOtro = !suyo && b.placa && ((actual && !mios.includes(actual.id)) || hay.placas.some((h) => tomada(h) && !mios.includes(h.vehiculo_id)));
+    const sin = b.sin ?? (deOtro ? "en el sistema su placa es de otro" : null);
+    const suyos = hay.bloqueos?.filter((x) => x.persona_id === pid) ?? [];
+    const hecho = (l) => ({ hecho: l.every((x) => x.levantado) ? "lo desbloqueó Contabilidad: no se toca" : "ya está bloqueado" });
+    // La lista da la placa a otro y en el sistema el vehículo sigue siendo suyo: el bloqueo de persona no lo alcanzaría.
+    if (b.sin && b.sin !== "su placa está de baja" && b.placa && pid && actual?.titular_id === pid) {
+      const deEse = suyos.filter((x) => x.vehiculo_id === actual.id);
+      return deEse.length ? hecho(deEse) : { choque: "En el sistema sigue a su nombre y la lista da la placa a otro: aclararlo y bloquearlo por pantalla" };
+    }
     const sobre = sin ? [null] : [...mios, ...(suyo ? [suyo.id] : [])];
-    const previos = (hay.bloqueos ?? []).filter((x) => x.persona_id === pid && sobre.includes(x.vehiculo_id));
-    if (previos.length) return { hecho: previos.every((x) => x.levantado) ? "lo desbloqueó Contabilidad: no se toca" : "ya está bloqueado" };
+    const previos = suyos.filter((x) => sobre.includes(x.vehiculo_id));
+    if (previos.length) return { ...hecho(previos), suyo };
+    if (suyos.some((x) => x.levantado && (x.vehiculo_id === null) !== Boolean(sin))) return { choque: "Contabilidad ya la desbloqueó: decidir por pantalla" };
     if (sin) return { sin };
     if (suyo) return { suyo };
     if (mios.length) {
-      const viejo = mios.find((id) => historica.get(id) && !hay.vehiculos.find((v) => v.id === id)?.placa_actual);
+      const viejo = !hay.placas.some(tomada) && mios.find((id) => historica.get(id) && !hay.vehiculos.find((v) => v.id === id)?.placa_actual);
       return viejo ? { viejo: vehiculoDe.get(viejo) } : { choque: "En el sistema ese vehículo se dio de baja o cambió de titular: si sigue, reactivarlo por pantalla" };
     }
     const otra = pid && hay.vehiculos.find((x) => x.titular_id === pid && x.placa_actual && !enLista.has(x.placa_actual));
@@ -305,6 +317,7 @@ export function planificar(datos, hay, exentar, tope) {
       const mismos = p.nombres.flatMap((n) => porNombre.get(n) ?? []).filter((x) => !p.documento || !x.documento);
       if (mismos.length > 1) { choque(p.nombre, `Ya hay ${mismos.length} personas con ese nombre`); continue; }
       ya = mismos[0];
+      if (ya && !p.documento && datos.bloqueados.some((b) => b.persona === p.clave)) unidas.push([p.nombre, ya.nombre, ya.documento]);
       const otraParte = new Set([...datos.bloqueados, ...datos.vehiculos.filter((v) => hay.placas.some((h) => h.valor === v.placa && historico(h)))].filter((b) => b.persona === p.clave && b.placa).flatMap((b) => tuvieron(b.placa)));
       // Y quien figura con «(0)» en la placa que la lista le da: aunque se bloqueara solo a la persona, son dos.
       const venden = datos.personas.filter((q) => q.clave !== p.clave && datos.bloqueados.some((b) => b.persona === q.clave && datos.vehiculos.some((v) => v.persona === p.clave && v.placa === b.placa)));
@@ -383,10 +396,11 @@ export function planificar(datos, hay, exentar, tope) {
     }
     const exentarlo = (v) => { if (exentar && placas.get(b.placa)?.desde === exentar.desde && !previas.has(v.id)) exentos.push(v.id); };
     const conNotaVieja = (v) => { if (CODIGO_0.test(v.nota ?? "")) actualizar.push({ id: v.id, modalidad: b.modalidad, linea: b.linea, nota: b.nota ?? "", doble: b.doble, movil: b.movil }); };
+    // El bloqueo se escribe apenas existe el vehículo: cortada ahí, su exención y su nota todavía faltan.
+    if (x.suyo) { exentarlo(x.suyo); conNotaVieja(x.suyo); }
     if (x.hecho) { anota(x.hecho); continue; }
     const vid = x.suyo?.id ?? x.viejo?.id ?? null;
-    if (x.suyo) { exentarlo(x.suyo); conNotaVieja(x.suyo); }
-    if (x.viejo) { reactivar.push({ id: vid, persona: b.persona, placa: b.placa }); conNotaVieja(x.viejo); }
+    if (x.viejo) { reactivar.push({ id: vid, persona: b.persona, placa: b.placa, exentar: !previas.has(vid) }); conNotaVieja(x.viejo); }
     if (x.nuevo) vehiculos.push({ placa: b.placa, modalidad: b.modalidad, linea: b.linea, anio: b.anio, nota: b.nota, movil: b.movil, doble: b.doble, persona: b.persona });
     const k = x.sin ? b.persona : `${b.persona}/${b.placa}`, ya = bloqueos.get(k);
     if (ya) ya.motivo = [...new Set([ya.motivo, b.porque])].join(" · ").slice(0, 300);
@@ -397,7 +411,11 @@ export function planificar(datos, hay, exentar, tope) {
   // Un vehículo que se registra ahora a quien ya tiene bloqueada la persona nace bloqueado: se avisa.
   const quedanBloqueados = vehiculos.filter((v) => (hay.bloqueos ?? []).some((x) => !x.levantado && x.vehiculo_id === null && x.persona_id === ids.get(v.persona))).map((v) => v.placa);
   // Quien se queda sin vehículo en esa línea, y tampoco tiene otra fila de ella en la lista, deja de estar afiliado a ella. Lo demás de la persona no cambia.
-  const seVa = (v) => datos.bajas.has(v.placa_actual), decidida = (v) => Boolean(datos.bajas.get(v.placa_actual)), cambia = new Set(cambian.map((c) => c.id));
+  // Una baja ya aplicada no se repite: si Contabilidad lo reactivó o le puso la placa después de la fecha de la lista, lo decide ella.
+  const placaDesde = new Map(hay.placas.filter((h) => !h.vigente_hasta).map((h) => [h.vehiculo_id, h.vigente_desde]));
+  const posterior = (v) => placaDesde.get(v.id) > corte;
+  for (const v of hay.vehiculos.filter((v) => datos.bajas.has(v.placa_actual) && posterior(v))) choque(v.placa_actual, "Está en las bajas y en el sistema se reactivó o cambió después de la lista: si ya no trabaja, darlo de baja por pantalla");
+  const seVa = (v) => datos.bajas.has(v.placa_actual) && !posterior(v), decidida = (v) => Boolean(datos.bajas.get(v.placa_actual)), cambia = new Set(cambian.map((c) => c.id));
   const bajas = hay.vehiculos.filter(seVa);
   const codigoDe = new Map(hay.lineas.map((l) => [l.id, l.codigo]));
   const sigue = new Set([...hay.vehiculos.filter((v) => v.placa_actual && !seVa(v) && !cambia.has(v.id)).map((v) => `${v.titular_id}/${codigoDe.get(v.linea_id)}`), ...datos.personas.flatMap((p) => p.lineas.map((l) => `${ids.get(p.clave)}/${l}`)), ...datos.bloqueados.map((b) => `${ids.get(b.persona)}/${b.linea}`)]);
@@ -423,5 +441,5 @@ export function planificar(datos, hay, exentar, tope) {
   }).filter((x) => x.movil || x.doble);
   const usadas = new Set([...personas.flatMap((p) => p.lineas), ...vehiculos.map((v) => v.linea), ...actualizar.map((v) => v.linea)]);
   const codigos = new Set(hay.lineas.map((l) => l.codigo));
-  return { lineas: [...usadas].filter((l) => !codigos.has(l)), personas, vehiculos: nuevos, reactivar, actualizar: actualizar.map(sinRepetir), bloqueos: [...bloqueos.values()], filasCero, inactivos, quedanBloqueados, bajas: bajas.map((v) => ({ id: v.id, placa: v.placa_actual, titular: v.titular_nombre, decidida: decidida(v) })), parecidas, desafiliar, cambian: cambian.map(({ id, modalidad, linea, nota, placa_actual, titular_nombre }) => ({ id, modalidad, linea, placa: placa_actual, titular: titular_nombre, nota: nota?.replace(/^Móvil (\d+)/, "Camioneta M-$1") ?? null })), reabiertas, exentos, ids, choques, completar: completos, repetidos };
+  return { unidas, placaDe: new Map(hay.vehiculos.map((v) => [v.id, v.placa_actual])), lineas: [...usadas].filter((l) => !codigos.has(l)), personas, vehiculos: nuevos, reactivar, actualizar: actualizar.map(sinRepetir), bloqueos: [...bloqueos.values()], filasCero, inactivos, quedanBloqueados, bajas: bajas.map((v) => ({ id: v.id, placa: v.placa_actual, titular: v.titular_nombre, decidida: decidida(v) })), parecidas, desafiliar, cambian: cambian.map(({ id, modalidad, linea, nota, placa_actual, titular_nombre }) => ({ id, modalidad, linea, placa: placa_actual, titular: titular_nombre, nota: nota?.replace(/^Móvil (\d+)/, "Camioneta M-$1") ?? null })), reabiertas, exentos, ids, choques, completar: completos, repetidos };
 }
