@@ -202,8 +202,8 @@ export function hojaPlan(d: PlanArbol, org: string, emision: string, apagadas: b
     const e = relleno ? { backgroundColor: relleno } : {};
     const nombre = `${"  ".repeat(c.nivel - 1)}${c.nivel === 1 ? c.nombre.toUpperCase() : c.nombre}`;
     filas.push([{ ...texto(conPuntos(c.codigo), !c.imputable), ...e }, { ...texto(nombre, !c.imputable), ...e }, { ...texto(NIVELES_PLAN[c.nivel - 1]), ...e },
-      { ...num(cero(resta(c) ? -c.saldo : c.saldo), undefined, !c.imputable), ...e }, { ...texto(c.usos ?? ""), wrap: true, ...e }, { ...texto(c.activa ? "" : "Apagada"), ...e }]);
+      { ...num(cero(resta(c) ? -c.saldo : c.saldo), undefined, !c.imputable), ...e }, { ...texto(c.usos ?? ""), wrap: true, ...e }, { ...texto([!c.activa && "Apagada", c.saldo < 0 && "Saldo contrario"].filter(Boolean).join(" · ")), wrap: true, ...e }]);
   }
-  filas.push([], [texto("Un saldo con signo menos resta en su grupo: es de una cuenta que resta, como la depreciación acumulada, o es contrario a la naturaleza de la cuenta.")]);
-  return { nombre: "Plan de cuentas", filas, anchos: [14, 52, 12, 16, 48, 10], horizontal: true };
+  filas.push([], [texto("Un saldo con signo menos resta en su grupo, como la depreciación acumulada. «Saldo contrario»: está en el lado opuesto al normal de la cuenta.")]);
+  return { nombre: "Plan de cuentas", filas, anchos: [14, 52, 12, 16, 48, 16], horizontal: true };
 }

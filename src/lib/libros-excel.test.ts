@@ -245,7 +245,8 @@ test("Plan: la cuenta que resta va con signo menos; la contraria de una que suma
   const c = (codigo: string, naturaleza: string, saldo: number) => ({ id: codigo, codigo, nombre: codigo, nivel: 5, naturaleza, clase: "activo", imputable: true,
     requiere_auxiliar: false, moneda: "BOB", rubro_eeff: null, activa: true, saldo, usos: null, personas: null });
   const d = { hoy: "2026-12-29", proximo: null, plan: { id: "p", codigo: "P", nombre: "Plan", vigente_desde: "2026-01-01" }, fuera: null, dos_gestiones: false,
-    cuentas: [c("1210101", "deudora", 100), c("1210901", "acreedora", 30), c("1210902", "deudora", -5)] };
+    cuentas: [c("1210101", "deudora", 100), c("1210901", "acreedora", 30), c("1210902", "deudora", -5), c("1210903", "acreedora", -7)] };
   const filas = hojaPlan(d, "Org", "Emitido", false).filas.filter((f) => String(valor(f, 0)).startsWith("1."));
-  assert.deepEqual(filas.map((f) => valor(f, 3)), [100, -30, -5]);
+  assert.deepEqual(filas.map((f) => valor(f, 3)), [100, -30, -5, 7]);
+  assert.deepEqual(filas.map((f) => valor(f, 5)), ["", "", "Saldo contrario", "Saldo contrario"]);
 });

@@ -13,11 +13,12 @@ export function destinoEn(c: Pick<Concepto, "naturaleza" | "importe_libre" | "fo
   const r = reglaEn(reglas, c.naturaleza, fecha);
   const rep = r && repartoDe(r);
   if (rep) return rep.map((x) => `${x.fondo} ${formatearBs(centavos(x.importe))}`).join(" · ");
-  // El asiento no lleva fondo aunque el concepto tenga uno.
-  if (r && !r.lineas.some((l) => l.con_fondo)) return "Sin fondo";
+  // El asiento no lleva fondo aunque el concepto tenga uno. El traspaso que tiene uno sale con él: está en la lista para quitárselo.
+  const traspaso = c.naturaleza === "traspaso";
+  if (r && !traspaso && !r.lineas.some((l) => l.con_fondo)) return "Sin fondo";
   const ultimo = cambios.filter((x) => x.vigente_desde > hoy && x.vigente_desde <= fecha).sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))[0];
   const fondo = ultimo ? ultimo.fondo : c.fondo;
-  return fondo ?? (c.importe_libre && c.naturaleza !== "egreso" ? "Se elige al registrar" : "Sin fondo");
+  return fondo ?? (c.importe_libre && c.naturaleza !== "egreso" && !traspaso ? "Se elige al registrar" : "Sin fondo");
 }
 
 // Fechas futuras en las que ya hay algo programado para el concepto (su fondo o su regla), de la primera a la última.

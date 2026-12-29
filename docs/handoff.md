@@ -26,7 +26,7 @@ Actualizado el 29-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 
 - **A, socios y vehículos:** migración `20270226000000_bajas_qa` (va antes que la web), prueba 243. La baja pide motivo y se deshace el mismo día; se pregunta ante placa rara, nombre repetido o con símbolos; una hoja de ruta exige categoría; «Afiliar al titular» en el alta; lista de socios con filtros, páginas y Excel. La pregunta de los formularios (`FormAccion`) solo se contesta con su botón, no con Enter.
 - **B, caja, reportes y avisos:** migración `20270227000000_glosa_sin_respaldo`, prueba 244. «Falta pagar» abre en la gestión en curso, por páginas, y avisa dentro de la hoja lo que deja fuera; el arqueo pregunta al contar cero y avisa si falta el precierre; los importes admiten «1.234,56» («1.234» se rechaza: puede ser un decimal mal escrito); los mensajes de la base se presentan en un solo lugar, `src/lib/errores.ts`.
-- **C, configuración (8, 9, 19 y 22):** por construir.
+- **C, configuración (8, 9, 19 y 22):** sin migración. «Quitar», «Desmarcar» y «Apagar» preguntan antes; «Editar» en cajas, bancos, líneas y fondos; el traspaso ya no sale incompleto en Conceptos; en el plan, la cuenta que resta se ve con signo menos.
 
 **QA del sistema completo (29-dic): hecho.** 25 defectos (4 graves), flujos repetitivos y lo no probado: [`informe-qa-2026-12-29.md`](informe-qa-2026-12-29.md). El orden propuesto está al final.
 
