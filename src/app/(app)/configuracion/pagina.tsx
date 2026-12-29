@@ -6,21 +6,24 @@ import { LECTURA, type Rol } from "@/lib/menu";
 // Marco común de las pantallas de configuración: los roles de lectura (o los `roles` que se pidan), migas de regreso (a la lista, o a `volver`) y título.
 // `hijo` recibe el rol: a quien solo mira (VEN, FIS) no se le muestran formularios.
 type Volver = { href: string; texto: string };
-export function Pagina({ titulo, hijo, roles = LECTURA, volver }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles?: Rol[]; volver?: Volver }) {
+type Hijo = (rol: Rol, editar?: string) => Promise<React.ReactNode>;
+type Busqueda = Promise<{ [k: string]: string | string[] | undefined }>; // searchParams de la página, solo si tiene «Editar»
+export function Pagina({ titulo, hijo, roles = LECTURA, volver, searchParams }: { titulo: string; hijo: Hijo; roles?: Rol[]; volver?: Volver; searchParams?: Busqueda }) {
   return (
     <Suspense fallback={null}>
-      <Cuerpo titulo={titulo} hijo={hijo} roles={roles} volver={volver} />
+      <Cuerpo titulo={titulo} hijo={hijo} roles={roles} volver={volver} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Cuerpo({ titulo, hijo, roles, volver }: { titulo: string; hijo: (rol: Rol) => Promise<React.ReactNode>; roles: Rol[]; volver?: Volver }) {
+async function Cuerpo({ titulo, hijo, roles, volver, searchParams }: { titulo: string; hijo: Hijo; roles: Rol[]; volver?: Volver; searchParams?: Busqueda }) {
   const ctx = await exigirRol(...roles);
+  const editar = (await searchParams)?.editar;
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href={volver?.href ?? "/configuracion"}>← {volver?.texto ?? "Configuración"}</Link></p>
       <h1 id="titulo" className="h1-soc">{titulo}</h1>
-      {await hijo(ctx.rol)}
+      {await hijo(ctx.rol, typeof editar === "string" ? editar : undefined)}
     </section>
   );
 }
