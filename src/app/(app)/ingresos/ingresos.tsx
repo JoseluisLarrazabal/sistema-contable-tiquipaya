@@ -40,7 +40,6 @@ export type Fila = { operacion_id: string; serie: string; numero: number; pagado
 const LLAVE = "ingreso-pendiente";
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 const numero = (n: number) => String(n).padStart(6, "0");
-// El servidor pide «recargar» y la pantalla ya lo hizo sola: se quita esa frase de su mensaje.
 
 const monto = (centavos: number, moneda: string) => `${moneda === "USD" ? "USD" : "Bs"} ${formatearMonto(centavos)}`;
 

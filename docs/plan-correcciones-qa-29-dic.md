@@ -4,8 +4,8 @@ El CTO pidió «corrige todo» el 29-dic sobre el [informe](informe-qa-2026-12-2
 
 | Entrega | Puntos del informe | Base de datos | Estado |
 |---|---|---|---|
-| A. Socios y vehículos | 1, 2, 5, 6, 7, 11, 20, lista de socios, alta con afiliación | `20270226000000`, prueba 243 | En curso |
-| B. Caja, reportes y avisos | 3, 4, 10, 12 a 18, 21, 23 a 25, aviso del arqueo antes del precierre | `20270227000000` (solo el 14), prueba 244 | En curso |
+| A. Socios y vehículos | 1, 2, 5, 6, 7, 11, 20, lista de socios, alta con afiliación | `20270226000000`, prueba 243 | #202 |
+| B. Caja, reportes y avisos | 3, 4, 10, 12 a 18, 21, 23 a 25, aviso del arqueo antes del precierre | `20270227000000` (solo el 14), prueba 244 | Construida y revisada |
 | C. Configuración | 8, 9, 19, 22, «Editar» en cajas, bancos, líneas y fondos | Ninguna | Después de B |
 
 ## Decisiones
