@@ -39,9 +39,9 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 1120303,Fondos a rendir / anticipos a responsables,deudora,activo,true,true,BOB,Derechos de cobro,11203,5,true
 1120304,Saldos por aclarar de caja o banco,deudora,activo,true,false,BOB,Derechos de cobro,11203,5,false
 11206,Préstamos otorgados,deudora,activo,false,false,BOB,,112,4,true
-1120601,Préstamos a instituciones M/N,deudora,activo,true,true,BOB,Derechos de cobro,11206,5,false
+1120601,Préstamos a instituciones M/N,deudora,activo,true,true,BOB,Derechos de cobro,11206,5,true
 1120602,Préstamos a afiliados M/N,deudora,activo,true,true,BOB,Derechos de cobro,11206,5,true
-1120603,Préstamos otorgados M/E,deudora,activo,true,true,USD,Derechos de cobro,11206,5,false
+1120603,Préstamos otorgados M/E,deudora,activo,true,true,USD,Derechos de cobro,11206,5,true
 11209,Corrección valorativa (contraactivo),acreedora,activo,false,false,BOB,,112,4,false
 1120901,Previsión por incobrabilidad CxC,acreedora,activo,true,false,BOB,Derechos de cobro,11209,5,false
 113,Inventarios,deudora,activo,false,false,BOB,,11,3,true
@@ -128,7 +128,7 @@ codigo,nombre,naturaleza,clase,imputable,requiere_auxiliar,moneda,rubro_eeff,pad
 2110101,Proveedores M/N,acreedora,pasivo,true,true,BOB,Proveedores y cuentas por pagar,21101,5,true
 2110102,Proveedores M/E,acreedora,pasivo,true,true,USD,Proveedores y cuentas por pagar,21101,5,true
 2110103,Proveedores Canastón M/N,acreedora,pasivo,true,true,BOB,Proveedores y cuentas por pagar,21101,5,true
-2110104,Proveedores Canastón M/E,acreedora,pasivo,true,true,USD,Proveedores y cuentas por pagar,21101,5,false
+2110104,Proveedores Canastón M/E,acreedora,pasivo,true,true,USD,Proveedores y cuentas por pagar,21101,5,true
 21102,Otras cuentas por pagar,acreedora,pasivo,false,false,BOB,,211,4,true
 2110201,Servicios y honorarios por pagar,acreedora,pasivo,true,true,BOB,Proveedores y cuentas por pagar,21102,5,true
 2110202,Otras obligaciones por pagar,acreedora,pasivo,true,true,BOB,Proveedores y cuentas por pagar,21102,5,true

@@ -72,6 +72,7 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
   const moneda: Moneda = def?.efectivo ? ((caja?.moneda as Moneda) ?? "BOB") : (f.moneda as Moneda);
   const sabeMoneda = !!def && (!def.efectivo || !!caja);
   const cuentasDeuda = (cat?.deuda ?? []).filter((c) => c.tipo === tipo && c.moneda === moneda);
+  const cuentaElegida = cuentasDeuda.find((c) => c.cuenta_codigo === f.cuenta);
   const contrapartidas = (cat?.contrapartidas ?? []).filter((c) => def?.clases.includes(c.clase));
   const claseContra = contrapartidas.find((c) => c.codigo === f.contrapartida)?.clase;
   const conFondo = claseContra === "ingreso" || claseContra === "gasto";
@@ -212,7 +213,8 @@ export function NuevaDeuda({ usuario, inicial, soloTipo }: { usuario: string; in
                 {cuentasDeuda.map((c) => <option key={c.cuenta_codigo} value={c.cuenta_codigo}>{c.cuenta_codigo} · {c.nombre}</option>)}
               </select>
               <span id={id("cuenta-h")} className="hint">{cat && sabeMoneda && tipo && cuentasDeuda.length === 0
-                ? <>No hay una cuenta «{TIPOS[tipo].titulo.toLowerCase()}» en {simbolo(moneda)}. <Link href="/configuracion/deudas" className="enlace">Marcar una</Link>.</> : ""}</span>
+                ? <>No hay una cuenta «{TIPOS[tipo].titulo.toLowerCase()}» en {simbolo(moneda)}. <Link href="/configuracion/deudas" className="enlace">Marcar una</Link>.</>
+                : caso === "entregado" && cuentaElegida ? (cuentaElegida.rinde ? "Esta cuenta se rinde: se devuelve el dinero o se justifica con comprobantes." : "Esta cuenta no se rinde: la deuda solo se cobra.") : ""}</span>
             </div>
             {!def.efectivo && (
               <div className="field">

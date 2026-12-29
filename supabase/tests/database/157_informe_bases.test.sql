@@ -47,7 +47,7 @@ select public.guardar_centro_costo(c, n, '2027-01-01') from (values ('ADM', 'Adm
 select public.configurar_serie(s, s, 0) from unnest(array['IN', 'EG', 'RC', 'TR', 'AH', 'MV']) s;
 select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '11'), public.guardar_caja('AHO', 'Caja de ahorro', 'ahorro', 'BOB', '12'), public.guardar_caja('CJU', 'Caja dólares', 'ingresos', 'USD', '17');
 select public.guardar_cuenta_bancaria('BNU', 'Banco', 'Banco ficticio', '1-FICTICIO', 'BOB', '16');
-select public.marcar_cuenta_deuda('13', 'cobrar'), public.marcar_cuenta_deuda('22', 'pagar');
+select public.marcar_cuenta_deuda('13', 'cobrar', true), public.marcar_cuenta_deuda('22', 'pagar');
 select public.guardar_concepto('CUOTA', 'Cuota', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('ALQ', 'Alquiler', 'ingreso_libre', 'IN', 'ADM', false, true);
 select public.guardar_concepto('PAPEL', 'Papelería', 'egreso', 'EG', 'ADM', false, true);
