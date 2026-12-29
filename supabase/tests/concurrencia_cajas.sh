@@ -33,7 +33,9 @@ FALLOS=0
 q() { psql "$DB" -v ON_ERROR_STOP=1 -qAt "$@"; }
 jwt() { echo "select set_config('request.jwt.claims','{\"sub\":\"$1\",\"role\":\"authenticated\"}',true);"; }
 INMUTABLES="apertura_anulacion apertura inventario_movimiento inventario_envio arqueo arqueo_conteo asiento_linea asiento operacion_retencion operacion_linea operacion_detalle operacion cierre_caja precierre_fin precierre_saldo precierre"
+suelto() { echo "create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as \$\$ select $1 \$\$"; }
 limpiar() {
+  q -c "$(suelto false)" >/dev/null
   # Los candados de inmutabilidad se desactivan uno a uno, como en los demás scripts.
   q -c "begin;
     $(for t in $INMUTABLES; do echo "alter table app.$t disable trigger inmutable;"; done)
@@ -275,6 +277,8 @@ q -c "insert into app.persona (id, org_id, codigo, nombre, tipo) values ('$T2','
       insert into app.vehiculo (id, org_id, codigo, modalidad) values ('$(vid 16)', '$ORG', 'V16', 'hoja_ruta');
       insert into app.titularidad (org_id, vehiculo_id, persona_id, vigente_desde) values ('$ORG', '$(vid 16)', '$T2', current_date - 400);" >/dev/null
 hacer $ADM "select public.asignar_caja('$ADM', 'ahorro', 'BOB', 'AA')"
+# (q, r, s) parten de ahorros sueltos anteriores a la regla «solo con la hoja»: se admiten solo mientras corre este guion (limpiar lo cierra).
+q -c "$(suelto true)" >/dev/null
 hacer $CON "select public.guardar_campana_ahorro('$HOY', '$HOY', 'Comunicado de prueba')"
 ahorrar $CON q-1 $T2 30; ahorrar $ADM q-2 $T1 100
 carrera q $CON "$(devolver q-3)" q-3 $ADM "$(devolver q-4)" q-4

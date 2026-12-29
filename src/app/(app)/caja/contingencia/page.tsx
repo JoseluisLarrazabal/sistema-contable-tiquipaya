@@ -10,8 +10,6 @@ import { escribe, LECTURA, type Rol } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { UUID } from "@/lib/socios-entrada";
 import { crearCliente } from "@/lib/supabase/server";
-import { Ahorros } from "../../ahorros/ahorros";
-import { leerTodo as leerAhorros } from "../../ahorros/datos";
 import { Buscador } from "../../cobrar/buscador";
 import { asignaciones, usuariosDeCaja } from "../../configuracion/datos";
 import { Ingresos } from "../../ingresos/ingresos";
@@ -22,7 +20,7 @@ import { Talonario } from "./papel";
 
 export const metadata = { title: "Contingencia" };
 
-const COBROS = { cobrar: "Hojas y frecuencias", ingresos: "Otros ingresos", material: "Material", ahorros: "Ahorros" };
+const COBROS = { cobrar: "Hojas y frecuencias", ingresos: "Otros ingresos", material: "Material" };
 type Tipo = keyof typeof COBROS;
 type Fila = { fecha: string; talonario: string; recibos: string[]; total: number | string; moneda: "BOB" | "USD"; caja: string; cobro: string | null; paga: string | null; registrado: string; registro: string | null; anulado: boolean };
 
@@ -103,12 +101,8 @@ async function Cobros({ fecha, tipo, usuario, cobro, rol }: { fecha: string; tip
   if (tipo === "cobrar") return <div className="vent"><Buscador rol={rol} conAhorro /></div>;
   const supabase = await crearCliente();
   if (tipo === "material") return <Vender usuario={usuario} anula inicial={await leerVenta(supabase, rol, fecha, cobro).catch((e) => { console.error("vender:", e); return null; })} />;
-  if (tipo === "ingresos") {
-    const r = await leerIngresos(supabase, rol, fecha, cobro);
-    return <Ingresos usuario={usuario} rol={rol} inicial={r.ok ? r : null} />;
-  }
-  const r = await leerAhorros(supabase, fecha, cobro);
-  return <Ahorros usuario={usuario} rol={rol} mira={false} inicial={r.ok ? r : null} />;
+  const r = await leerIngresos(supabase, rol, fecha, cobro);
+  return <Ingresos usuario={usuario} rol={rol} inicial={r.ok ? r : null} />;
 }
 
 async function Registrados() {

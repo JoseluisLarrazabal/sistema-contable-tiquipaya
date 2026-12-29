@@ -2,11 +2,14 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { AvisoPagina } from "@/components/aviso-pagina";
+import { escribe } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/buscar";
 import { rutaRecibo } from "@/lib/libros";
+import { AccionesRecibo } from "./acciones-recibo";
+import { ConsultaSocio } from "./consulta-socio";
 import { CorregirSocio } from "./corregir-socio";
 import { leerCobertura, leerGeneral, leerMovimientos, type FilaGeneral } from "./datos";
 
@@ -25,7 +28,16 @@ const monto = (centavos: number, moneda: string) => `${moneda === "USD" ? "USD" 
 const dinero = (v: number | string, moneda: string) => monto(aCentavos(Number(v)), moneda);
 
 async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "searchParams">) {
-  await exigirRol("CON", "ADM");
+  const { rol } = await exigirRol("CON", "ADM", "SEC", "AUX");
+  if (!escribe(rol)) {
+    return (
+      <section className="view soc" aria-labelledby="titulo">
+        {rol === "SEC" && <p><Link href="/ahorros/devolucion">Devolución de ahorros</Link></p>}
+        <h1 id="titulo" className="h1-soc">Consulta de ahorros</h1>
+        <ConsultaSocio rol={rol} />
+      </section>
+    );
+  }
   const { persona, corregir } = await searchParams;
   const supabase = await crearCliente();
   const [general, cobertura] = await Promise.all([leerGeneral(supabase), leerCobertura(supabase)]);
@@ -40,7 +52,7 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
 
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <p><Link href="/ahorros">Ahorros</Link></p>
+      <p><Link href="/ahorros/devolucion">Devolución de ahorros</Link></p>
       <h1 id="titulo" className="h1-soc">Consulta de ahorros</h1>
       <AvisoPagina />
 
@@ -123,7 +135,13 @@ function Movimientos({ filas, movs, corregir }: { filas: FilaGeneral[]; movs: Aw
                   <td><Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.serie} {String(m.numero).padStart(6, "0")}</Link>{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.fuera_plazo !== null && <span className="hint"> Fuera de plazo: {m.fuera_plazo}</span>}</td>
                   <td className="num">{dinero(m.importe, m.moneda)}</td>
                   <td>{m.anulado ? "Anulado" : "Vigente"}</td>
-                  <td>{pasable(m) && <Link href={`/ahorros/consulta?persona=${persona_id}&corregir=${m.operacion_id}#corregir`} aria-label={`Pasar a otro socio el ${m.serie} ${m.numero}`}>Pasar a otro socio</Link>}</td>
+                  <td>
+                    <div className="frm-pie">
+                      {pasable(m) && <Link href={`/ahorros/consulta?persona=${persona_id}&corregir=${m.operacion_id}#corregir`} aria-label={`Pasar a otro socio el ${m.serie} ${m.numero}`}>Pasar a otro socio</Link>}
+                      {/* La carga de apertura no es un recibo: se anula en Contabilidad. */}
+                      {m.serie !== "AP" && <AccionesRecibo operacion={m.operacion_id} recibo={`${m.serie} ${String(m.numero).padStart(6, "0")}`} anulado={m.anulado} puedeAnular />}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

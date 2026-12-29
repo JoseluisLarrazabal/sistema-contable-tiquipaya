@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select no_plan();
 
 -- La caja en el cobro (docs/plan-modulo-plan-cuentas.md, parte 4): varias cajas por persona, una habitual, y la elegida viaja con cada cobro.

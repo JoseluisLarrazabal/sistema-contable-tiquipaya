@@ -54,7 +54,7 @@ async function Habitual({ searchParams }: Pick<PageProps<"/ahorros/habitual">, "
 
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <p><Link href="/ahorros">Ahorros</Link></p>
+      {ctx.rol !== "AUX" && <p><Link href="/ahorros/devolucion">Devolución de ahorros</Link></p>}
       <h1 id="titulo" className="h1-soc">Ahorro habitual</h1>
       <p className="hint">Lo que cada socio suele ahorrar por semana. Cobrar lo propone al elegir su vehículo; aquí no se cobra nada.</p>
       <AvisoPagina />
