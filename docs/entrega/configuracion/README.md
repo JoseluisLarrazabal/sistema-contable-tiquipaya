@@ -86,6 +86,9 @@ cd ~/carga-socios && soffice --headless --convert-to 'csv:Text - txt - csv (Star
 export SOCIOS_CSV=~/carga-socios/socios.csv
 export SOCIOS_DESDE=2026-12-23      # la fecha en que se imprimió la lista
 export GESTION_EXENTA=2026          # deja escrito que 2026 no se debe; ponerla siempre
+export SOCIOS_CEROS=~/carga-socios/codigo-0.csv          # qué es cada fila con código «0»; obligatorio si la lista las tiene
+export SOCIOS_DECISIONES=~/carga-socios/decisiones.csv   # opcional: «fila;grupo;documento;movil», lo que decidió el sindicato
+export SOCIOS_BAJAS=~/carga-socios/bajas.txt             # opcional: placas que ya no trabajan, una por línea («placa;línea» si no es radiomóvil)
 
 pnpm cargar:socios                  # solo revisa
 pnpm cargar:socios --aplicar        # escribe
@@ -95,18 +98,25 @@ pnpm cargar:socios --aplicar        # escribe
 - En la computadora del CTO, `bash ~/carga-socios/cargar.sh` hace todo: pide el correo y la clave, revisa y pregunta antes de escribir.
 - **No se puede deshacer:** un socio o un vehículo no se borra. Primero el respaldo (`scripts/respaldar.sh`).
 - **Lo dudoso no se carga.** Queda en `socios-por-revisar.csv`, junto a la lista, con la fila y qué falta: nota de que vendió o está de baja, placa en dos filas, mismo documento en dos personas, nombres muy parecidos, línea vacía. La contadora corrige la lista y se vuelve a correr: carga solo lo nuevo. Cómo se resuelve cada una:
-  - dice que vendió o que está de baja y sigue activo: borrar esa nota; ya no está: poner «(0)» delante de la placa, o solo «0» si no tiene;
+  - dice que vendió o que está de baja y sigue activo: borrar esa nota; ya no está: poner «(0)» delante de la placa, o solo «0» si no tiene, y clasificar esa fila como inactiva;
   - es la misma persona: escribir el nombre y el documento iguales en sus filas; son dos: poner a cada una su documento;
   - dos personas con el mismo nombre y documentos distintos: borrar las filas y registrarlas por pantalla.
-- **Todo código «0» está bloqueado, con placa o sin ella** (contadora, 26-dic). Se guarda como historial: la persona y, si hay placa, su vehículo dado de baja con su línea. No puede comprar hojas ni figura como socio. Si otra fila tiene la misma placa, la nota dice que vendió la herramienta. La lista no trae la fecha: se pone el 1-dic del año anterior a `GESTION_EXENTA`, para que no salga en las listas de quienes deben esa gestión.
-  - A quien entró como socio con código «0» el 25-dic se le cierra la afiliación que le abrió este programa. Si tiene un vehículo activo, otra fila sin «0» en duda, o la afiliación la abrió una persona, no se toca: sale en `socios-ya-en-el-sistema.csv` para darlo de baja por pantalla.
-  - Si uno vuelve: «Reactivar» en la ficha del vehículo y afiliarlo otra vez. Contabilidad decide qué debe de la gestión anterior.
-- **Al repetir, usar siempre la misma `SOCIOS_DESDE` y `GESTION_EXENTA` de la primera carga** (2026-12-23 y 2026). El programa no lo comprueba.
+- **Código «0»** (CTO, 28-dic-2026; reemplaza a la regla del 26-dic). Con un motivo escrito al lado, la persona está **activa y bloqueada**; sin motivo, inactiva. Lo dice `SOCIOS_CEROS`, un CSV con las columnas «Fila», «Código», «Nombre», «Cómo queda» («Activo…» o «Inactivo…») y «Respuesta» (vacía: si alguien escribió ahí, pasarlo a «Cómo queda»). El programa comprueba que cada fila sea de esta lista.
+  - **Activa y bloqueada:** entra la persona, afiliada a su línea, y si tiene placa propia su vehículo, activo y con ese bloqueo; si la placa la usa otra persona o no tiene, se bloquea la persona, sin vehículo. El motivo es lo escrito entre paréntesis junto al nombre o, si no, la observación (hasta 300 letras). No compra semanas desde la actual hasta que Contabilidad la desbloquee; lo atrasado sí se cobra.
+  - **Inactiva:** no se carga. Si ya está en el sistema no se borra: sale en `-inactivos-ya-cargados.csv` para que lo apruebe el CTO.
+  - A lo que una carga anterior dio de baja como «código 0» se lo reactiva (no se crea otro). Lo que Contabilidad ya desbloqueó no se vuelve a bloquear. Lo dado de baja o cambiado por pantalla no se toca.
+  - Se pregunta, sin tocar nada: si Contabilidad ya desbloqueó a la persona y ahora tocaría el otro tipo de bloqueo; si la lista da la placa a otro y en el sistema sigue siendo de la persona con «0»; y si una placa de las bajas se reactivó o cambió después de `SOCIOS_DESDE`. Sale en `-ya-en-el-sistema.csv`.
+  - Cada vehículo se bloquea apenas se registra o reactiva; los bloqueos de persona, al final. Las hojas de la gestión exenta que ya estén anotadas no se pisan.
+  - `-detalle.csv` lleva además con quién del sistema se unió cada persona «0» sin carnet que coincidió solo por el nombre: mirarlo antes de aplicar.
+  - Antes de aplicar, leer `-bloqueados-a-cargar.csv`: fila, qué hará y motivo.
+- **Al repetir, usar siempre la misma `SOCIOS_DESDE` y `GESTION_EXENTA` de la primera carga** (2026-12-23 y 2026). El programa no lo comprueba. Una carga cortada se retoma repitiéndola.
+- **Antes de cargar en producción** tienen que estar aplicadas las migraciones hasta `20270220000000_socios_bloqueados`. El `cargar.sh` de la computadora del CTO necesita la línea de `SOCIOS_CEROS`.
 - **Lo que se corrija por pantalla se corrige también en la lista** antes de repetir.
 - Lo que ya está en el sistema no se toca: si una placa o un documento es de otra persona, o un vehículo se dio de baja o cambió después, se salta y queda en `socios-ya-en-el-sistema.csv`.
 - Una persona con dos vehículos es una sola: se reconoce por su documento o, si no tiene, por su nombre completo.
+- **Decisiones y bajas.** Las filas con el mismo grupo son la misma persona; en documento y móvil, vacío deja lo de la lista y «-» es ninguno. Una placa de baja no se carga, y si ya está en el sistema se da de baja; su titular deja la línea solo si no tiene otro vehículo en ella. La lista de frecuencias 2027 es solo de radiomóviles: una baja de otra modalidad detiene el programa, salvo que se escriba su línea en las bajas (`placa;VOLQUETAS`, `placa;L16`), que es como se anota una baja decidida de un vehículo concreto. Antes de aplicar, leer el archivo `-detalle.csv`.
 - `GESTION_EXENTA` marca 2026 como exento, con el motivo «Cargado de la lista de socios del sistema anterior». Contabilidad puede poner después las semanas reales en la ficha del vehículo, mientras no haya comprado su primera hoja de 2027.
-- Al terminar, con las filas dudosas ya resueltas, borrar `~/carga-socios`.
+- Los archivos que deja el programa llevan nombres: se crean solo para quien lo corre (600). Al terminar, con las filas dudosas ya resueltas, borrar `~/carga-socios`.
 
 ## Motivos de reposición
 
