@@ -193,6 +193,14 @@ select is((select string_agg(codigo || ' ' || saldo_final, ',') from public.caja
 select isnt_empty($$select 1 from public.movimientos_caja(pg_temp.caja('ING-AUX'), '2027-05-31', '2027-05-01')$$, 'y ve sus movimientos');
 select matches(pg_temp.err(format('select * from public.movimientos_caja(%L)', pg_temp.caja('ING'))), '^42501', 'los de la caja de Contabilidad, no');
 select matches(pg_temp.err('select public.cierre_estado()'), '^42501', 'ni el cierre del día');
+-- La caja del delegado la cuenta la auxiliar: también ve sus movimientos. Se quita al terminar.
+select pg_temp.como('ADM');
+select public.asignar_caja((select id from quien where rol = 'VEN'), 'ingresos', 'BOB', 'ING-X');
+select pg_temp.como('AUX');
+select is((select string_agg(codigo, ' ' order by codigo) from public.caja_diaria()), 'ING-AUX ING-X', 'la del delegado, que ella cuenta, también sale');
+select is(pg_temp.err(format('select * from public.movimientos_caja(%L)', pg_temp.caja('ING-X'))), 'ok', 'con sus movimientos');
+select pg_temp.como('ADM');
+select public.asignar_caja((select id from quien where rol = 'VEN'), 'ingresos', 'BOB', null);
 select pg_temp.como('SEC');
 select is(pg_temp.visibles(), 'AHO', 'la secretaria, la suya');
 select matches(pg_temp.err($$select public.bancos_cobro()$$), '^42501', 'y no cobra en banco');
