@@ -793,7 +793,7 @@ function Cuenta({ datos, gestion }: { datos: DatosCobro; gestion: number }) {
       {!!hoja?.minimo && (
         <div><dt>Mínimo para nivelación</dt><dd>{hoja.minimo}</dd>
           <dd className="nota">{hoja.faltan ? `${hoja.faltan === 1 ? "Le falta" : "Le faltan"} ${hoja.faltan}.` : "Ya lo cumple."}
-            {!!hoja.faltan && hoja.reducido && ` Baja a ${hoja.reducido.minimo} si compra ${hoja.reducido.compradas}.`}</dd>
+            {!!hoja.faltan && hoja.reducido && ` Debe más de ${hoja.reducido.margen}. Baja a ${hoja.reducido.minimo} si paga ${hoja.reducido.paga}.`}</dd>
         </div>
       )}
       {(datos.cobra === "frecuencia_semanal" || datos.cobra === "frecuencia_camioneta") && <div><dt>Debe tener las</dt><dd>52</dd></div>}

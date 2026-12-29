@@ -115,21 +115,25 @@ end $$;
 revoke all on function public.hojas_reporte(date, date) from public, anon;
 grant execute on function public.hojas_reporte(date, date) to authenticated;
 
--- Ventanilla: lo que debe de la gestión en curso y lo que le falta para el mínimo. «reducido»: a cuánto baja el mínimo y con cuántas
--- hojas compradas (solo mientras se le pide el total).
+-- Ventanilla: lo que debe de la gestión en curso y lo que le falta para el mínimo. Mientras la base pide el total porque todavía no
+-- compró, el mínimo que se muestra sale de lo que debe HOY (hasta el margen, el reducido; la contadora espera verlo así). Es solo lo que
+-- se muestra: lo que se cobra lo sigue diciendo faltante_hojas_a. «reducido»: cuántas tiene que pagar para que le baje.
 create function app.cobro_hoja_cuenta(p_org uuid, p_vehiculo uuid, p_hoy date) returns jsonb
 language sql stable set search_path = '' as $$
   with g as (select app.gestion_en_curso(p_org, p_hoy) as g),
   p as (select coalesce(max(pg.minimo_hojas), 48) as minimo, coalesce(max(pg.minimo_hojas_cero), 52) as total, coalesce(max(pg.margen_hojas), 12) as margen
         from g join app.gestion x on x.org_id = p_org and x.anio = g.g join app.parametro_gestion pg on pg.org_id = x.org_id and pg.gestion_id = x.id),
-  s as (select min(e.semana) as semana from g cross join lateral app.semanas_en_servicio(p_org, g.g, p_vehiculo) e)
-  select jsonb_build_object('gestion', g.g, 'debe', (select count(*) from app.hojas_semanas_debidas(p_org, p_hoy, p_vehiculo)))
+  s as (select min(e.semana) as semana from g cross join lateral app.semanas_en_servicio(p_org, g.g, p_vehiculo) e),
+  d as (select count(*)::int as debe from app.hojas_semanas_debidas(p_org, p_hoy, p_vehiculo))
+  select jsonb_build_object('gestion', g.g, 'debe', d.debe)
     || case when s.semana > 1 then jsonb_build_object('desde_semana', s.semana) else '{}'::jsonb end
-    || case when f.estado in ('falta', 'al_dia') and not f.exento then jsonb_build_object('minimo', f.minimo, 'faltan', f.faltante)
-              || case when f.minimo = p.total and p.minimo < p.total
-                      then jsonb_build_object('reducido', jsonb_build_object('minimo', p.minimo, 'compradas', p.total - p.margen)) else '{}'::jsonb end
+    || case when f.estado in ('falta', 'al_dia') and not f.exento
+            then jsonb_build_object('minimo', m.minimo, 'faltan', greatest(0, f.faltante - (f.minimo - m.minimo)))
+              || case when m.minimo = p.total and p.minimo < p.total
+                      then jsonb_build_object('reducido', jsonb_build_object('minimo', p.minimo, 'margen', p.margen, 'paga', d.debe - p.margen)) else '{}'::jsonb end
             else '{}'::jsonb end
-  from g cross join p cross join s cross join lateral app.faltante_hojas_a(p_org, p_vehiculo, g.g) f
+  from g cross join p cross join s cross join d cross join lateral app.faltante_hojas_a(p_org, p_vehiculo, g.g) f
+  cross join lateral (select case when f.minimo = p.total and d.debe <= p.margen then p.minimo else f.minimo end as minimo) m
 $$;
 revoke all on function app.cobro_hoja_cuenta(uuid, uuid, date) from public, anon, authenticated;
 

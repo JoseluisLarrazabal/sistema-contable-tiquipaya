@@ -1,6 +1,6 @@
 -- «Falta pagar»: la lista de hojas dice lo mismo que la ventanilla. Hoy, en la prueba: 10-jun-2027, semana 24 de la gestión 2027.
 begin;
-select plan(19);
+select plan(23);
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
@@ -130,8 +130,8 @@ select public.dar_baja_vehiculo(pg_temp.v('x'), '2027-06-09', 'prueba');
 select is(pg_temp.lista('a'), '4 ' || pg_temp.rango(6, 24), 'sin las pagadas ni la condonada, con la semana en curso');
 select is(pg_temp.lista('a'), pg_temp.rejilla('a'), 'lo mismo que la rejilla de cobro');
 select is((pg_temp.cuenta('a') ->> 'debe')::int, 20, 'y la cuenta de la ventanilla');
-select is(concat_ws(' ', pg_temp.cuenta('a') ->> 'minimo', pg_temp.cuenta('a') ->> 'faltan', pg_temp.cuenta('a') #>> '{reducido,minimo}', pg_temp.cuenta('a') #>> '{reducido,compradas}'),
-  '52 48 48 41', 'el mínimo y lo que falta salen de la base (52 menos 3 pagadas y 1 condonada)');
+select is(concat_ws(' ', pg_temp.cuenta('a') ->> 'minimo', pg_temp.cuenta('a') ->> 'faltan', pg_temp.cuenta('a') #>> '{reducido,margen}', pg_temp.cuenta('a') #>> '{reducido,paga}'),
+  '52 48 11 9', 'debe 20: se muestra 52 y cuántas pagar para que baje');
 select is(pg_temp.lista('m'), pg_temp.rango(20, 24), 'quien entró a mitad de año debe desde su alta');
 select is(concat_ws(' ', pg_temp.cuenta('m') ->> 'debe', pg_temp.cuenta('m') ->> 'desde_semana'), '5 20', 'la ventanilla dice lo mismo y desde cuándo');
 select is(pg_temp.lista('k'), pg_temp.rango(1, 23), 'al bloqueado no se le cuenta lo que no se le vende');
@@ -149,6 +149,22 @@ select pg_temp.como('e');
 select matches(pg_temp.err('select public.hojas_reporte()'), '^42501: ', 'SEC no la ve');
 select pg_temp.aux();
 select matches(pg_temp.err('select public.hojas_reporte(''2027-06-02'', ''2027-06-01'')'), '^P0001: la fecha inicial', 'fechas al revés');
+
+
+-- El mínimo que se muestra sale de lo que debe hoy; el margen de 2027 es 11.
+select pg_temp.veh('n', 'hoja_ruta', '1007AAA', 52, 52);
+create function pg_temp.min(p_semana int) returns text language plpgsql as $$
+begin
+  perform set_config('test.hoy', pg_temp.lun(p_semana)::text, true);
+  perform pg_temp.adm();
+  return (select concat_ws(' ', c ->> 'debe', c ->> 'minimo', c ->> 'faltan', c #>> '{reducido,paga}') from pg_temp.cuenta('n') c);
+end $$;
+select is(pg_temp.min(1), '1 48 48', 'sin compras y debe 1: 48');
+select is(pg_temp.min(11), '11 48 48', 'debe el margen entero: 48');
+select is(pg_temp.min(12), '12 52 52 1', 'una más: 52, y baja si paga 1');
+select set_config('test.hoy', pg_temp.lun(30)::text, true);
+insert into ids select 'j', public.registrar_vehiculo('J', 'hoja_ruta', null, '1008AAA', pg_temp.v('socio'), pg_temp.lun(30));
+select is(concat_ws(' ', pg_temp.cuenta('j') ->> 'minimo', pg_temp.cuenta('j') ->> 'faltan'), '27 27', 'quien entra después del 1 de julio: 27, como lo da la base');
 
 select * from finish();
 rollback;

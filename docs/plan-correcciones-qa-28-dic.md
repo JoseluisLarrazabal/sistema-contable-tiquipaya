@@ -75,7 +75,7 @@ Se unen y se aplican por orden de migración: A, B, E, D, C. F no lleva migraci�
 - **Semana de hoja que se debe:** empezada, con el vehículo en servicio (desde su alta), sin hoja, sin condonar y sin derecho al trabajo; las niveladas o anteriores sin número cubren las primeras. Es la misma cuenta que muestra la ventanilla. La rejilla sigue ofreciendo las semanas anteriores al alta, pero no se cuentan y se dice desde qué semana.
 - **Bloqueado:** no se le cuenta de la semana en curso en adelante en hojas (no se le venden). En frecuencias la semana en curso se sigue contando, como antes.
 - **Gestiones pasadas de hoja:** salen como «N por nivelar de G», las mismas que pide la ventanilla.
-- **Mínimo:** el que da la base (52, o 48 cuando ya le faltan pocas); mientras pide 52 se dice con cuántas compradas baja a 48.
+- **Mínimo que se muestra:** mientras la base pide 52, se mira lo que debe hoy: hasta el margen de la gestión (11 en 2027) se muestra 48; si debe más, 52 y cuántas pagar para que baje. Es solo pantalla: lo que se cobra no cambia, y el aviso del Canastón sigue con el mínimo de la base.
 - Sin importes ni Excel: la lista de frecuencias no los tenía.
 - **Límite:** con 950 vehículos ficticios sin pagar nada, la lista de hojas tarda 2 s al final de 2027, 5 s al final de 2028 y 8,6 s al final de 2029 (dos gestiones pasadas sin pagar por todos), sobre el límite de 8 s. Antes de 2029 conviene calcular las gestiones pasadas por conjuntos.
 

@@ -36,8 +36,8 @@ export type DatosCobro = {
   derecho: { desde: string | null; primero: string | null } | null;
 };
 // Hoja de ruta, gestión en curso: lo que debe y lo que le falta para el mínimo. desde_semana: entró a mitad de año.
-// minimo y faltan no vienen si está exento o la gestión está por revisar. reducido: a cuánto baja el mínimo y con cuántas compradas.
-export type CuentaHoja = { gestion: number; debe: number; desde_semana?: number; minimo?: number; faltan?: number; reducido?: { minimo: number; compradas: number } };
+// minimo y faltan no vienen si está exento o la gestión está por revisar. reducido: debe más del margen; a cuánto baja y cuántas pagar.
+export type CuentaHoja = { gestion: number; debe: number; desde_semana?: number; minimo?: number; faltan?: number; reducido?: { minimo: number; margen: number; paga: number } };
 
 // Los datos de encima de la rejilla. En hoja de ruta lo que debe lo cuenta la base (la rejilla también ofrece semanas anteriores a su
 // alta); en frecuencia y derecho al trabajo es lo atrasado más la semana en curso sin pagar. anteriores: lo atrasado de gestiones pasadas.
