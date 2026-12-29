@@ -16,11 +16,12 @@ export function MesesCamioneta({ ref, meses, marcadas, precioDe, activas, alMarc
       <fieldset className="meses" id="meses" ref={ref} onKeyDown={onKeyDown}>
         <legend className="sr-only">Meses que paga</legend>
         <ul>
-          {meses.map((m) => {
+          {meses.map((m, i) => {
             const n = m.libres.filter((s) => marcadas.has(s.lunes)).length;
             const todas = m.libres.length > 0 && n === m.libres.length;
             const pagado = m.pagadas === m.total;
-            const incompleto = !m.pasada && m.semanas < m.total && `${m.semanas} de ${cuantas(m.total, "semanas")}; el resto se cobra más adelante`;
+            // Solo al último mes le pueden faltar semanas por adelantado; en los anteriores, las que faltan no se deben.
+            const incompleto = i === meses.length - 1 && !m.pasada && m.semanas < m.total && `${m.semanas} de ${cuantas(m.total, "semanas")}; el resto se cobra más adelante`;
             const fijo = m.libres.length > 0 && m.libres.every((s) => s.exigida); // obligatorias: no se pueden quitar
             const bloqueadas = m.semanas - m.pagadas - m.libres.length;
             const detalle = pagado ? `${cuantas(m.total, "semanas")} · pagado`

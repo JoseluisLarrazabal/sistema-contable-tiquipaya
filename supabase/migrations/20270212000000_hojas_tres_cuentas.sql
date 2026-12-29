@@ -104,19 +104,21 @@ begin
 end $$;
 
 -- Las semanas de una gestión que cuentan para la frecuencia: mientras estuvo en servicio y las que exige la vuelta de una inactividad
--- (quien entró a mitad de año no debe las anteriores a su alta). Con un dato del sistema anterior de esa gestión, el vehículo ya
--- circulaba entonces aunque aquí su alta sea posterior (la lista de socios entró el 23-dic-2026): cuentan todas, salvo tras su baja.
+-- (quien entró a mitad de año no debe las anteriores a su alta, y el tiempo de baja no se debe). Con un dato del sistema anterior de
+-- esa gestión, el vehículo ya circulaba aunque aquí su alta sea posterior (la lista de socios entró el 23-dic-2026): cuentan también
+-- las anteriores a su primera alta.
 -- shortcut: quien pasó de hoja de ruta a frecuencia a mitad de año debe como frecuencia lo anterior sin hoja; acotar cuando haya un «desde»
 -- fiable del cambio de modalidad (audit_log solo dice cuándo se tecleó).
 create function app.frecuencia_semanas(p_org uuid, p_vehiculo uuid, p_gestion integer, p_corte date)
 returns table (semana integer) language sql stable set search_path = '' as $$
   select n from generate_series(1, 52) n
   where exists (select 1 from app.hoja_previa hp where hp.org_id = p_org and hp.vehiculo_id = p_vehiculo and hp.gestion = p_gestion)
-    and not exists (select 1 from app.vehiculo v where v.org_id = p_org and v.id = p_vehiculo and v.baja_fecha < app.lunes_de(p_org, p_gestion, n))
+    and app.lunes_de(p_org, p_gestion, n) < (select coalesce(app.vehiculo_alta(p_org, p_vehiculo), date '9999-12-31'))
   union
   select e.semana from app.semanas_en_servicio(p_org, p_gestion, p_vehiculo) e
   union
   select r.semana from app.semanas_retorno(p_org, p_vehiculo, p_gestion, p_corte) r
+  where not exists (select 1 from app.vehiculo v where v.org_id = p_org and v.id = p_vehiculo and v.baja_fecha < app.lunes_de(p_org, p_gestion, r.semana))
 $$;
 
 -- Lo que debe antes de la semana de p_corte (sin él, la de p_hoy), de la más antigua a la más nueva. p_hoy fija la gestión en curso: en
@@ -193,11 +195,14 @@ $nuevo$  select app.cobra_modalidad(v.modalidad) into v_mod from app.vehiculo v 
 (4,
 $viejo$app.semanas_vendibles(v_org, v_mod, v_hoy) s) order by l limit 1;
     if found then$viejo$,
-$nuevo$app.semanas_vendibles(v_org, v_mod, v_hoy) s)
+-- de una frecuencia, una semana ya pasada solo se cobra si se debe (una pagada sigue hasta el rechazo que dice su recibo)
+$nuevo$app.semanas_vendibles(v_org, v_mod, v_hoy) s
+        where not v_frec or s.lunes >= date_trunc('week', v_hoy)::date
+          or exists (select 1 from app.semana_pagada h where h.org_id = v_org and h.vehiculo_id = p_vehiculo and h.gestion = s.gestion and h.semana = s.semana))
       and not (v_frec and l in (select a.lunes from app.frecuencias_atrasadas(v_org, p_vehiculo, v_hoy) a)) order by l limit 1;
     if found then
       if v_frec and v_l < date_trunc('week', v_hoy)::date then
-        raise exception 'la semana del % no se debe: ya está pagada o no corresponde', v_l using errcode = 'P0001';
+        raise exception 'la semana del % no se debe (anterior a su alta, cubierta, exenta o de baja): no se cobra', v_l using errcode = 'P0001';
       end if;$nuevo$),
 (5,
 $viejo$    for v_g in select distinct g from unnest(v_gs) g loop
@@ -333,6 +338,11 @@ $nuevo$select min(d.gestion) filter (where d.estado = 'falta' and v_cobra = 'hoj
 $viejo$where d.estado = 'falta';$viejo$,
 $nuevo$where d.estado = 'falta' and v_cobra = 'hoja';$nuevo$),
 (7,
+$viejo$left join r on r.gestion = s.gestion and r.semana = s.semana));$viejo$,
+-- de una frecuencia, las pasadas sin pagar que no se deben no se ofrecen
+$nuevo$left join r on r.gestion = s.gestion and r.semana = s.semana
+      where v_cobra = 'hoja' or s.lunes >= date_trunc('week', v_hoy)::date or a.lunes is not null or h.semana is not null));$nuevo$),
+(8,
 $viejo$|| case when v_52 then '{"antes52": true}'::jsonb else '{}'::jsonb end);$viejo$,
 $nuevo$|| case when v_52 then '{"antes52": true}'::jsonb else '{}'::jsonb end);
     if v_cobra <> 'hoja' and coalesce(v_sin_datos, v_revisar) is null then
