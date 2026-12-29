@@ -15,12 +15,12 @@ export function useImprimir() {
   const [error, setError] = useState("");
   const [ajuste] = useAjuste();
 
-  async function imprimir(operacion: string) {
+  async function imprimir(operacion: string | string[]) {
     if (imprimiendo) return;
     setImprimiendo(true);
     setError("");
     try {
-      const r = await imprimirRecibos({ operaciones: [operacion] });
+      const r = await imprimirRecibos({ operaciones: [operacion].flat() });
       if (!r.ok) {
         setError(r.motivo === "sesion" ? "Tu sesión terminó o tu cuenta ya no tiene acceso." : r.motivo === "negocio" ? (r.mensaje ?? "No se pudo imprimir.") : "No se pudo preparar la impresión. Vuelve a intentarlo.");
         return;

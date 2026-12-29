@@ -3,7 +3,7 @@
 -- Gestión 2025: del 30-dic-2024. Gestión 2026: del 29-dic-2025 al 27-dic-2026. La 2027 empieza el lunes 28-dic-2026.
 -- El caso 12 (CxC histórica) está en 142_deuda_hojas y el Canastón de la frecuencia tardía en 121.
 begin;
-select plan(49);
+select plan(54);
 -- Estas pruebas arman semanas ya cumplidas con la carga del sistema anterior en gestiones 2027+: aquí se abre su tope (233 lo prueba).
 create or replace function app.ultima_gestion_previa() returns integer language sql immutable set search_path = '' as $$ select 2200 $$;
 
@@ -231,6 +231,22 @@ select set_config('test.hoy', '2027-12-21', true); -- semana 52 de 2027
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('n'), 2027, 51, false, null);
 select pg_temp.adm();
+-- ============================================================ fin de año: la gestión en curso no pasa a «pasada» antes de tiempo
+-- Compró una hoja en 2027 y pasó a radiomóvil: en curso se cobra; como gestión pasada quedaría «por revisar» y no se marcaría.
+select pg_temp.veh('t', 'hoja_ruta', '2006RAD', 52, 52);
+select set_config('test.hoy', '2027-12-07', true); -- semana 50 de 2027
+select pg_temp.con();
+select public.cobrar_hojas(pg_temp.k(39), pg_temp.v('t'), array[pg_temp.lun(50)], null, 90);
+select pg_temp.adm();
+select public.guardar_vehiculo(pg_temp.v('t'), null, null, 'radio_movil');
+create function pg_temp.marcas(p_veh text) returns bigint language sql as $$
+  select count(*) from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v(p_veh)) -> 'semanas') x
+  where (x ->> 'gestion')::int = 2027 and (x ->> 'debe')::boolean $$;
+select set_config('test.hoy', '2027-12-14', true); -- semana 51
+select ok(pg_temp.marcas('t') >= 48 and pg_temp.pend('t') like '2027/%', 'semana 51: la ventanilla marca lo que debe de 2027');
+select set_config('test.hoy', '2027-12-21', true); -- semana 52
+select ok(pg_temp.marcas('t') >= 49 and pg_temp.pend('t') like '2027/%', 'semana 52: lo sigue marcando y sigue en pendientes');
+
 -- ============================================================ de la semana 52 a la 1
 select matches(pg_temp.frec(40, 'n', 50, pg_temp.lun(1, 2028)), 'debe la semana 52 de 2027', 'la 1 no sale sin la 52, que es la semana en curso');
 select is(pg_temp.frec(41, 'n', 100, pg_temp.lun(52), pg_temp.lun(1, 2028)), 'ok', 'las dos juntas');
@@ -245,6 +261,18 @@ select is(pg_temp.frec(42, 'm', 1800, variadic array(select pg_temp.lun(n) from 
   || array(select pg_temp.lun(n, 2028) from generate_series(1, 3) n)), 'ok', 'paga hasta la actual: las semanas previas al alta no lo bloquean');
 select pg_temp.flush();
 select is(pg_temp.pend('m'), null, 'y sale de la lista');
+select is((select (k -> 'nivelacion' ->> 'estado') || ' ' || (k -> 'nivelacion' ->> 'faltante') || ' ' || (k -> 'resumen' ->> 'sin_comprar')
+  from public.kardex_vehiculo(pg_temp.v('m'), 2027) k), 'al_dia 0 0', 'kardex: quien entró en la semana 20 y pagó todo no «debe 19»');
+
+-- alta posterior a la gestión, con dato del sistema anterior: el kardex y la lista la cuentan como la ventanilla
+select pg_temp.adm();
+insert into ids select 'p', public.registrar_vehiculo('P', 'radio_movil', null, '2007RAD', pg_temp.v('socio'), date '2028-01-03');
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v('p'), 2027, 40, false, null);
+select is((select (k -> 'resumen' ->> 'fuera') || ' ' || (k -> 'resumen' ->> 'cubiertas') || ' ' || (k -> 'resumen' ->> 'sin_comprar') || ' ' || (k -> 'nivelacion' ->> 'faltante')
+  from public.kardex_vehiculo(pg_temp.v('p'), 2027) k), '0 40 12 12', 'kardex: las 40 del sistema anterior cubren las primeras y faltan 12');
+select is((select x -> 'semanas' from jsonb_array_elements(public.semanas_sin_comprar(2027) -> 'vehiculos') x where x ->> 'vehiculo_id' = pg_temp.v('p')::text),
+  to_jsonb(array(select generate_series(41, 52))), 'y la lista, las mismas');
 
 -- ============================================================ los días sin gestión (25 al 31-dic-2028)
 select set_config('test.hoy', '2028-12-27', true);

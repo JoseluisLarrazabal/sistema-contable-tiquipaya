@@ -17,7 +17,8 @@ import { UUID } from "@/lib/socios-entrada";
 import { crearCliente } from "@/lib/supabase/server";
 import { Selector } from "../../../../caja/banco/selector";
 import { anularFiniquito, aprobarFiniquito, guardarFiniquito } from "../../acciones";
-import { exigirPlanilla } from "../../datos";
+import { exigirPlanilla, leerCajasPago } from "../../datos";
+import { PagarPersona } from "../../pago";
 import { Formulario } from "./formulario";
 import { Importes } from "./importes";
 
@@ -37,6 +38,7 @@ async function Pantalla({ params }: { params: Params }) {
   exigirPlanilla(error);
   if (!data) notFound();
   const f = data as Finiquito, r = f.resultado, d = f.datos, borrador = f.estado === "borrador", aprobado = f.estado === "aprobado", hoy = hoyIso();
+  const paga = aprobado && ctx.rol === "CON" && !!f.obligacion_id, cajas = paga ? await leerCajasPago() : [];
   return (
     <section className="view soc" aria-labelledby="titulo">
       <div className="rep-ui">
@@ -52,6 +54,7 @@ async function Pantalla({ params }: { params: Params }) {
         {f.error && <p className="err"><Icono nombre="circle-alert" />{f.error}</p>}
         {f.aviso && <p className="lib-aviso">{f.aviso}</p>}
         {aprobado && <div className="rep-acciones"><BotonImprimir /></div>}
+        {paga && <PagarPersona obligacion={f.obligacion_id!} nombre={r.nombre} saldo={Number(f.por_pagar ?? 0)} cajas={cajas} usuario={ctx.userId} />}
       </div>
       {r.retiro && <Formulario f={f} org={ctx.orgNombre} />}
       <div className="rep-ui">

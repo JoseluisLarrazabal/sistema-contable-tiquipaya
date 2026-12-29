@@ -4,7 +4,7 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 import { dinero } from "@/lib/reportes";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { esMedio, estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, condonadas, conMovil, gruposCondonados, textoCondonacion, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type Semana, type SinRequisito } from "@/lib/kardex";
+import { ESTADO_SEMANA, esMedio, estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, rutaVehiculo, unidadDe, VISTAS, condonadas, conMovil, gruposCondonados, textoCondonacion, type Canaston, type Compra, type FilaCanaston, type Kardex, type ListaSemanas, type Semana, type SinRequisito } from "@/lib/kardex";
 import { FormAccion } from "@/components/form-accion";
 import { anularEntrega, anularMarca, entregarCanaston, marcarCondonada, marcarPagado } from "./acciones";
 import { BotonDialogo, MarcarTodos } from "./canaston";
@@ -76,6 +76,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
         <>
           <p className="kdx-resumen">
             <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · {!!r.regularizadas && <><b>{r.regularizadas}</b> nivelada{r.regularizadas === 1 ? "" : "s"} · </>}<b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
+            {!!r.cubiertas && <> · <b>{r.cubiertas}</b> que no se deben (del sistema anterior, niveladas o sobre el mínimo)</>}
             {!!r.condonadas && <> · <b>{r.condonadas}</b> condonada{r.condonadas === 1 ? "" : "s"}</>}
             {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
@@ -85,7 +86,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
             <div className="kdx-niv">
               <p><b>{fraseNivelacion(k, dinero)}</b></p>
               {k.nivelacion.niveladas_tarde > 0 && <p>{fraseTarde(k.nivelacion.niveladas_tarde, u)}.</p>}
-              {!!k.previas?.hojas && <p>{k.previas.hojas} {u} vienen del sistema anterior. No se sabe cuáles: esas salen abajo como {estadoSemana("sin_comprar", k.cobra).toLowerCase()}.</p>}
+              {!!k.previas?.hojas && <p>{k.previas.hojas} {u} vienen del sistema anterior. No se sabe cuáles: {hoja ? "esas salen abajo como sin comprar" : `cubren las primeras sin recibo, que salen abajo como «${ESTADO_SEMANA.cubierta}»`}.</p>}
               {k.nivelacion.nivelado > 0 && <p>{k.nivelacion.nivelado} {u} niveladas, sin número de semana.</p>}
             </div>
           )}

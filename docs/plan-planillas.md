@@ -4,7 +4,7 @@ Trabajadores, conceptos y parámetros con vigencia son PLA-01 (SIS-88), de Anett
 
 ## Qué pidió cada quien
 
-- **Contadora (17-dic) y CEO (22-dic):** planilla básica, **sin impuestos** ni bono de antigüedad. Boleta de pago con el formato enviado, en rollo de 80 mm y en carta. El aguinaldo usa la misma boleta. El finiquito toma la planilla del mes y las del año, en el formulario del Ministerio de Trabajo.
+- **Contadora (17-dic) y CEO (22-dic):** planilla básica, **sin impuestos** ni bono de antigüedad. Boleta de pago con el formato enviado, en rollo de 80 mm y en carta (desde el 28-dic, solo media hoja carta: ver abajo). El aguinaldo usa la misma boleta. El finiquito toma la planilla del mes y las del año, en el formulario del Ministerio de Trabajo.
 - **CEO (10-dic, DEC-09):** ningún porcentaje ni monto en el código; un cambio de parámetros no altera meses aprobados; aprobar genera la obligación; pagar después no repite el gasto.
 - Solo Contabilidad y Administración ven y registran, controlado en la base.
 
@@ -15,7 +15,7 @@ Trabajadores, conceptos y parámetros con vigencia son PLA-01 (SIS-88), de Anett
 3. **Haber del mes = haber básico vigente ÷ 30 × días.** Si el haber cambió dentro del mes, cada tramo se paga con su haber (mes de 30) y se redondea una sola vez: 3.100 que pasa a 3.700 el 16 de febrero da 3.400. En un mes así no se admiten días escritos a mano: se vacían, y una falta se anota como descuento. Un concepto en porcentaje se calcula sobre el haber del mes si suma, y sobre el total ganado si descuenta.
 4. Los errores se muestran en la fila: sin haber, sin parámetro, descuentos mayores que lo ganado, deuda sin saldo o posterior a la fecha del asiento. Con un error no se aprueba. Un haber menor al salario mínimo, o un descuento sin deuda elegida cuando la persona debe algo, son avisos: no frenan.
 5. **Aprobar** compara el cálculo completo que se vio en pantalla (no solo el total), congela los datos usados (haber, días, porcentajes, importes, cargo) y registra un solo asiento: gasto por fondo contra **una deuda por pagar por trabajador** (`2130101`), más lo retenido.
-6. **El pago** se hace en Cuentas, como cualquier deuda: baja la deuda y la caja, sin otro gasto. La planilla muestra cuánto falta pagar.
+6. **El pago** es el de cualquier deuda: baja la deuda y la caja, sin otro gasto. Se hace desde la planilla aprobada o desde Cuentas. La planilla muestra cuánto falta pagar.
 7. **Anular** con motivo revierte el asiento. Si ya hay pagos, primero se anulan los pagos. Si el mes entró en el promedio de un finiquito aprobado, se avisa con los nombres.
 8. **Lo que quedó fuera se ve.** Una planilla aprobada dice quién trabajó ese periodo y no está. El cierre de mes avisa (sin frenar) de planillas sin aprobar, aguinaldo faltante y finiquitos en borrador; en la gestión, lo mismo impide enviar a revisión. Sin trabajadores registrados no aparece nada.
 
@@ -97,4 +97,18 @@ Sueldos (`6110101`), sueldos por pagar (`2130101`), aguinaldos, indemnización, 
 - Un trabajador no está dos veces en el mismo mes; quien entra a mitad cobra sus días.
 - El asiento cuadra; la suma de deudas es el líquido; pagar no crea gasto; anular con pagos se rechaza.
 - Los otros cuatro roles no leen ni registran.
-- Boleta en rollo y en carta; planilla en Excel e impresa.
+- Boleta en media hoja carta; planilla en Excel e impresa.
+
+## Pagar desde Planillas (28-dic, punto 23)
+
+Pedido del CTO: «imprimir boletas; pagar desde Planillas e imprimir la boleta, media hoja carta». El formato definitivo de la boleta lo pasará después: se usa el actual. Sin migración.
+
+- **Quién:** paga Contabilidad, como en Cuentas. Administración ve la planilla y las boletas, sin botones de pago.
+- **Un solo camino de pago:** la acción, la RPC, la validación y la clave guardada son los de la ficha de Cuentas (`src/app/(app)/contabilidad/planillas/pago.tsx`, `src/lib/planilla-pago.ts`). Un envío sin respuesta se recupera en cualquiera de las dos pantallas. La retención y la nueva fecha del saldo siguen en Cuentas: un envío guardado allí con retención, fecha, nombre o glosa no se manda desde Planillas (se avisa, con enlace, y solo se puede descartar si no se guardó).
+- **Por persona:** caja general o banco general (con número de cheque o transferencia), importe propuesto igual al saldo; admite una parte.
+- **Pagar a todos:** una sola caja o banco, con confirmación en la pantalla. Un pago y un recibo de egreso por persona, uno detrás de otro; lo que falla se dice con nombre y motivo, y lo que entró queda. Con banco hay un número para todos y, si hace falta, uno propio por persona (cheques). Avisa si la caja no alcanza. Tras un rechazo se releen los saldos (salvo si venció la sesión: se perdería el resumen). Una parte recuperada dice cuánto queda y no entra en las boletas pagadas. Los recibos se imprimen en grupos de 60.
+- **Después:** recibo y boleta de la persona, o todos los de la tanda.
+- **Finiquito:** el mismo pago por persona, con su recibo.
+- **Boleta:** siempre media hoja carta, dos por hoja, sin mirar el papel del puesto. Usa letra chica según los renglones, las líneas del encabezado y los datos que se parten en dos (`boletaDensa`; con 4 líneas de encabezado, desde 6 renglones); probado con 5, 6, 7, 8 y 21 renglones. Si aun así no cabe (nombres de concepto muy largos o muchos porcentajes), crece y ocupa más de media hoja, sin cortarse.
+
+Recorrido en una pila local con datos ficticios (28-dic): pago total y parcial, caja sin saldo, banco, respuesta perdida (una persona y en la tanda), recarga con un envío pendiente, finiquito, roles ADM y AUX, 390 y 1366 px, y los PDF de 1, 3 y 4 boletas. Cada pago quedó una sola vez.

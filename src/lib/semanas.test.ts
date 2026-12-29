@@ -158,6 +158,27 @@ test("la frecuencia atrasada se marca en orden: con una van las anteriores y al 
   assert.deepEqual([...alternar(new Set(), autorizado[3], true, null, autorizado)].sort(), ["2026-12-28", "2027-01-04"]);
 });
 
+test("el autorizado no puede quedar con la gestión en curso y las pasadas a medias", () => {
+  const v = [s(51, "2026-12-14", { debe: true, optativa: true, precio: 4000 }), s(52, "2026-12-21", { debe: true, optativa: true, precio: 4000 }),
+    { ...s(1, "2026-12-28", { actual: true, debe: true }), gestion: 2027 }];
+  const actual = new Set(["2026-12-28"]);
+  // una pasada con la actual marcada: queda lo pasado; con todas las pasadas, van juntas
+  assert.deepEqual([...alternar(actual, v[0], true, null, v)], ["2026-12-14"]);
+  assert.deepEqual([...alternar(actual, v[1], true, null, v)].sort(), v.map((x) => x.lunes));
+  // la actual con una pasada marcada completa las pasadas; quitar una pasada saca la actual
+  assert.deepEqual([...alternar(new Set(["2026-12-14"]), v[2], true, null, v)].sort(), v.map((x) => x.lunes));
+  assert.deepEqual([...alternar(new Set(v.map((x) => x.lunes)), v[1], true, null, v)], ["2026-12-14"]);
+});
+
+test("por mes: marcar el mes más antiguo del autorizado no lo mezcla a medias con el en curso; el mes pasado no dice que falta cobrarlo", () => {
+  const v = [s(46, "2026-11-09", { debe: true, optativa: true, precio: 4000 }), s(51, "2026-12-14", { debe: true, optativa: true, precio: 4000 }),
+    { ...s(2, "2027-01-04", { actual: true, debe: true }), gestion: 2027 }];
+  const meses = porMeses(v, true);
+  const actual = new Set(["2027-01-04"]);
+  assert.deepEqual([...alternarMes(actual, meses[0], actual, v)], ["2026-11-09"]);
+  assert.deepEqual(meses.map((m) => m.pasada), [true, true, false]);
+});
+
 test("la frecuencia futura no salta la semana en curso ni las intermedias", () => {
   const cam = [s(51, "2026-12-14", { actual: true, orden: true }), s(52, "2026-12-21", { orden: true }), { ...s(1, "2026-12-28", { orden: true }), gestion: 2027 }];
   const tres = alternar(new Set(), cam[2], true, null, cam);

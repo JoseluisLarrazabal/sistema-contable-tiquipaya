@@ -194,7 +194,7 @@ select is(app.gestion_en_curso('aaaaaaaa-0000-0000-0000-000000000001', '2027-01-
 select is((public.kardex_vehiculo(pg_temp.v('v45')) ->> 'gestion')::int, 2027, 'sin gestión pedida: la en curso');
 
 -- ============================================================ kardex: semanas
-select is(pg_temp.kv('v45') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 45, "por_venir": 0, "sin_comprar": 7, "regularizadas": 0, "condonadas": 0}'::jsonb, '45 compradas y 7 sin comprar (hoy es la semana 52)');
+select is(pg_temp.kv('v45') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 45, "por_venir": 0, "sin_comprar": 7, "regularizadas": 0, "cubiertas": 0, "condonadas": 0}'::jsonb, '45 compradas y 7 sin comprar (hoy es la semana 52)');
 select is(jsonb_array_length(pg_temp.kv('v45') -> 'semanas'), 52, 'siempre las 52 semanas');
 select is(pg_temp.sem(pg_temp.kv('v45'), 1) ->> 'estado', 'comprada', 'la semana 1 está comprada');
 select is(pg_temp.sem(pg_temp.kv('v45'), 1) ->> 'lunes', '2026-12-28', 'con su lunes');
@@ -218,7 +218,7 @@ select is((pg_temp.sem(pg_temp.kv('vprecio'), 5) -> 'compra' ->> 'precio')::nume
 select is((pg_temp.sem(pg_temp.kv('vprecio'), 20) -> 'compra' ->> 'precio')::numeric, 100.00, 'la 20, a Bs 100');
 select is(pg_temp.sem(pg_temp.kv('vprecio'), 5) -> 'compra' ->> 'fecha', '2027-06-01', 'con su fecha');
 -- Anuladas: se ven y no cuentan.
-select is(pg_temp.kv('vanul') -> 'resumen', '{"fuera": 0, "anuladas": 1, "compradas": 47, "por_venir": 0, "sin_comprar": 5, "regularizadas": 0, "condonadas": 0}'::jsonb, 'vanul: 47 compradas, 1 anulada, 5 sin comprar');
+select is(pg_temp.kv('vanul') -> 'resumen', '{"fuera": 0, "anuladas": 1, "compradas": 47, "por_venir": 0, "sin_comprar": 5, "regularizadas": 0, "cubiertas": 0, "condonadas": 0}'::jsonb, 'vanul: 47 compradas, 1 anulada, 5 sin comprar');
 select is(pg_temp.sem(pg_temp.kv('vanul'), 7) ->> 'estado', 'sin_comprar', 'la semana anulada vuelve a estar sin comprar');
 select is(pg_temp.sem(pg_temp.kv('vanul'), 7) -> 'compra', 'null'::jsonb, 'sin compra vigente');
 select is(jsonb_array_length(pg_temp.sem(pg_temp.kv('vanul'), 7) -> 'anuladas'), 1, 'pero muestra la compra anulada');
@@ -227,11 +227,11 @@ select is(pg_temp.sem(pg_temp.kv('vanul'), 7) -> 'anuladas' -> 0 -> 'anulacion' 
 select matches(pg_temp.sem(pg_temp.kv('vanul'), 7) -> 'anuladas' -> 0 -> 'anulacion' ->> 'recibo', '^HR \d{6}$', 'y el recibo de la anulación');
 select is(pg_temp.sem(pg_temp.kv('vanul'), 7) -> 'anuladas' -> 0 ->> 'usuario', 'adm-a@test.local', 'la compra anulada conserva su usuario');
 -- Alta a mitad de gestión y baja.
-select is(pg_temp.kv('vnue') -> 'resumen', '{"fuera": 9, "anuladas": 0, "compradas": 43, "por_venir": 0, "sin_comprar": 0, "regularizadas": 0, "condonadas": 0}'::jsonb, 'vnue entró el 1-mar: las 9 semanas anteriores están «fuera», no «sin comprar»');
+select is(pg_temp.kv('vnue') -> 'resumen', '{"fuera": 9, "anuladas": 0, "compradas": 43, "por_venir": 0, "sin_comprar": 0, "regularizadas": 0, "cubiertas": 0, "condonadas": 0}'::jsonb, 'vnue entró el 1-mar: las 9 semanas anteriores están «fuera», no «sin comprar»');
 select is(pg_temp.kv('vnue') -> 'vehiculo' ->> 'alta', '2027-03-01', 'y dice su alta');
 select is(pg_temp.sem(pg_temp.kv('vnue'), 9) ->> 'estado', 'fuera', 'la semana 9 terminó el 28-feb');
 select is(pg_temp.sem(pg_temp.kv('vnue'), 10) ->> 'estado', 'comprada', 'la 10 empieza el 1-mar');
-select is(pg_temp.kv('vbaja') -> 'resumen', '{"fuera": 25, "anuladas": 0, "compradas": 20, "por_venir": 0, "sin_comprar": 7, "regularizadas": 0, "condonadas": 0}'::jsonb, 'vbaja (baja el 1-jul): 7 sin comprar (21 a 27) y 25 fuera');
+select is(pg_temp.kv('vbaja') -> 'resumen', '{"fuera": 25, "anuladas": 0, "compradas": 20, "por_venir": 0, "sin_comprar": 7, "regularizadas": 0, "cubiertas": 0, "condonadas": 0}'::jsonb, 'vbaja (baja el 1-jul): 7 sin comprar (21 a 27) y 25 fuera');
 select is(pg_temp.kv('vbaja') -> 'vehiculo' ->> 'baja_fecha', '2027-07-01', 'con su fecha de baja');
 select is(pg_temp.kv('vbaja') -> 'vehiculo' ->> 'titular', 'María Quispe', 'de baja se muestra el último titular');
 -- Lo previo y lo nivelado se muestran como cantidades, aparte.
@@ -246,7 +246,7 @@ select is(pg_temp.kv('vniv') -> 'nivelaciones' -> 0 ->> 'anulada', 'false', 'vig
 select is(pg_temp.kv('v45') -> 'nivelaciones', '[]'::jsonb, 'v45 no nivela: lista vacía');
 -- Las frecuencias usan el mismo kardex.
 select is(pg_temp.kv('vrad') ->> 'cobra', 'frecuencia_semanal', 'radiomóvil: frecuencia semanal');
-select is(pg_temp.kv('vrad') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 30, "por_venir": 0, "sin_comprar": 22, "regularizadas": 0, "condonadas": 0}'::jsonb, 'vrad: 30 semanas pagadas y 22 sin pagar');
+select is(pg_temp.kv('vrad') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 30, "por_venir": 0, "sin_comprar": 22, "regularizadas": 0, "cubiertas": 0, "condonadas": 0}'::jsonb, 'vrad: 30 semanas pagadas y 22 sin pagar');
 select is(pg_temp.sem(pg_temp.kv('vrad'), 3) -> 'compra' ->> 'recibo', (select app.recibo_texto(o.serie, o.numero) from app.kardex_cobro c join app.operacion o on o.id = c.operacion_id
   where c.vehiculo_id = pg_temp.v('vrad') and c.tipo = 'frecuencia_semanal' and c.gestion = 2027 and c.semana = 3), 'con el recibo de la frecuencia');
 select is((pg_temp.kv('vrad') -> 'nivelacion' ->> 'faltante') || ' ' || (pg_temp.kv('vrad') -> 'nivelacion' ->> 'total'), '22 1100.00', 'el radiomóvil no tiene el 48: 30 de 52, faltan 22 a su tarifa');
@@ -437,7 +437,7 @@ select set_config('test.hoy', '2027-12-22', true);
 
 -- ============================================================ reactivado: el tiempo de baja no cuenta como sin comprar
 select lives_ok(format($$select public.reactivar_vehiculo(%L, '1013AAA', %L, '2027-10-01', 'vuelve a la línea')$$, pg_temp.v('vbaja'), pg_temp.v('maria')), 'vbaja se reactiva el 1-oct');
-select is(pg_temp.kv('vbaja') -> 'resumen', '{"fuera": 12, "anuladas": 0, "compradas": 20, "por_venir": 0, "sin_comprar": 20, "regularizadas": 0, "condonadas": 0}'::jsonb, 'las semanas 28 a 39 (de baja) están fuera');
+select is(pg_temp.kv('vbaja') -> 'resumen', '{"fuera": 12, "anuladas": 0, "compradas": 20, "por_venir": 0, "sin_comprar": 20, "regularizadas": 0, "cubiertas": 0, "condonadas": 0}'::jsonb, 'las semanas 28 a 39 (de baja) están fuera');
 select is(pg_temp.fila(public.semanas_sin_comprar(2027), 'VBAJA') -> 'semanas', '[21, 22, 23, 24, 25, 26, 27, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]'::jsonb, 'y la lista dice lo mismo');
 -- Corregir el «desde» del titular deja un hueco sin titular; la placa sigue: el vehículo estuvo en servicio.
 select public.transferir_vehiculo(pg_temp.v('vexe'), pg_temp.v('juan'), '2027-03-01', 'venta');
@@ -455,23 +455,25 @@ select is(jsonb_array_length(pg_temp.kv('v48') -> 'semanas'), 52, 'y una sola fi
 select matches(pg_temp.sem(pg_temp.kv('v48'), 1) -> 'compra' ->> 'recibo', '^HR \d{6}$', 'con el recibo que la pagó');
 select is(pg_temp.fila(public.semanas_sin_comprar(2027), 'V48') ->> 'compradas', '48', 'la lista igual');
 select public.guardar_vehiculo(pg_temp.v('v45'), null, null, 'camioneta');
-select is(pg_temp.kv('v45') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 45, "por_venir": 0, "sin_comprar": 7, "regularizadas": 0, "condonadas": 0}'::jsonb, 'como camioneta: sus 45 semanas compradas cuentan y le faltan las mismas');
+select is(pg_temp.kv('v45') -> 'resumen', '{"fuera": 0, "anuladas": 0, "compradas": 45, "por_venir": 0, "sin_comprar": 7, "regularizadas": 0, "cubiertas": 0, "condonadas": 0}'::jsonb, 'como camioneta: sus 45 semanas compradas cuentan y le faltan las mismas');
 select is((pg_temp.kv('v45') -> 'nivelacion' ->> 'estado') || ' ' || (pg_temp.kv('v45') -> 'nivelacion' ->> 'faltante'), 'revisar 7', 'la camioneta pide 52 y esta gestión se pagó como hoja sin completarla: se revisa');
 select public.guardar_vehiculo(pg_temp.v('vanul'), null, null, 'camioneta');
-select is(pg_temp.kv('vanul') -> 'resumen', '{"fuera": 0, "anuladas": 1, "compradas": 47, "por_venir": 0, "sin_comprar": 5, "regularizadas": 0, "condonadas": 0}'::jsonb, 'la anulada sigue pendiente para la volqueta, que paga por semana');
+select is(pg_temp.kv('vanul') -> 'resumen', '{"fuera": 0, "anuladas": 1, "compradas": 47, "por_venir": 0, "sin_comprar": 5, "regularizadas": 0, "cubiertas": 0, "condonadas": 0}'::jsonb, 'la anulada sigue pendiente para la volqueta, que paga por semana');
 select public.guardar_vehiculo(pg_temp.v('vvol'), null, null, 'hoja_ruta');
 select is(pg_temp.kv('vvol') -> 'resumen' ->> 'compradas', '47', 'la volqueta que pasa a hoja de ruta conserva sus semanas pagadas');
 select matches(pg_temp.sem(pg_temp.kv('vvol'), 1) -> 'compra' ->> 'recibo', '^FR \d{6}$', 'con su recibo de frecuencia');
 select matches(pg_temp.err(format($$select public.cobrar_hojas(%L, %L, array[%L]::date[], null, 90, 1)$$, pg_temp.k(151), pg_temp.v('vvol'), pg_temp.lun(47))),
   '^P0001: la semana 47 de 2027 ya está pagada \(FR ', 'y no la puede comprar otra vez como hoja');
 
--- ============================================================ rendimiento: el calendario se calcula una vez, no por vehículo y semana
+-- ============================================================ rendimiento: las hojas, con un calendario para todos; la frecuencia va por vehículo (como la
+-- cobra la ventanilla), con un costo fijo por cada uno
 alter function app.lunes_de(uuid, int, int) rename to lunes_de_real;
 create sequence pg_temp.llamadas;
 create function app.lunes_de(p_org uuid, p_gestion int, p_semana int) returns date language plpgsql stable set search_path = '' as $$
 begin perform nextval('pg_temp.llamadas'); return app.lunes_de_real(p_org, p_gestion, p_semana); end $$;
 select public.semanas_sin_comprar(2027) is not null;
-select ok((select last_value from pg_temp.llamadas) <= 104, 'semanas_sin_comprar calcula el calendario una vez (104 llamadas como mucho)');
+select ok((select last_value from pg_temp.llamadas) <= 104 + 200 * (select count(*) from app.vehiculo where modalidad <> 'hoja_ruta'),
+  'semanas_sin_comprar no recalcula el calendario por cada vehículo de hoja y semana');
 
 select * from finish();
 rollback;

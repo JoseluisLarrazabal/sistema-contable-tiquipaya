@@ -95,33 +95,71 @@ returns text language sql stable set search_path = '' as $$
 $$;
 
 -- ---------------------------------------------------------------- frecuencias: en orden
--- Las semanas que debe antes de la semana de p_hoy, de la más antigua a la más nueva. Cuántas faltan de una gestión pasada lo dice la
--- regla de siempre (app.hojas_debidas). En toda gestión cuentan las transcurridas mientras estuvo en servicio y las que exige la vuelta
--- de una inactividad: quien entró a mitad de año no debe las anteriores a su alta. Con un dato del sistema anterior de esa gestión, el
--- vehículo ya circulaba entonces aunque aquí su alta sea posterior (la lista de socios entró el 23-dic-2026). Las del sistema anterior y
--- las niveladas no tienen número: cubren las primeras sin pagar.
-create function app.frecuencias_atrasadas(p_org uuid, p_vehiculo uuid, p_hoy date)
+-- Se llama por cada semana de cada vehículo: en plpgsql el plan queda en caché (en sql, con su search_path, se rehace en cada llamada).
+create or replace function app.inicio_gestion(p_org uuid, p_gestion integer)
+returns date language plpgsql stable set search_path = '' as $$
+begin
+  return coalesce((select h.inicio from app.gestion_hojas h where h.org_id = p_org and h.gestion = p_gestion),
+                  make_date(p_gestion, 1, 1) - (extract(isodow from make_date(p_gestion, 1, 1))::int - 1));
+end $$;
+
+-- Las semanas de una gestión que cuentan para la frecuencia: mientras estuvo en servicio y las que exige la vuelta de una inactividad
+-- (quien entró a mitad de año no debe las anteriores a su alta). Con un dato del sistema anterior de esa gestión, el vehículo ya
+-- circulaba entonces aunque aquí su alta sea posterior (la lista de socios entró el 23-dic-2026): cuentan todas, salvo tras su baja.
+-- shortcut: quien pasó de hoja de ruta a frecuencia a mitad de año debe como frecuencia lo anterior sin hoja; acotar cuando haya un «desde»
+-- fiable del cambio de modalidad (audit_log solo dice cuándo se tecleó).
+create function app.frecuencia_semanas(p_org uuid, p_vehiculo uuid, p_gestion integer, p_corte date)
+returns table (semana integer) language sql stable set search_path = '' as $$
+  select n from generate_series(1, 52) n
+  where exists (select 1 from app.hoja_previa hp where hp.org_id = p_org and hp.vehiculo_id = p_vehiculo and hp.gestion = p_gestion)
+    and not exists (select 1 from app.vehiculo v where v.org_id = p_org and v.id = p_vehiculo and v.baja_fecha < app.lunes_de(p_org, p_gestion, n))
+  union
+  select e.semana from app.semanas_en_servicio(p_org, p_gestion, p_vehiculo) e
+  union
+  select r.semana from app.semanas_retorno(p_org, p_vehiculo, p_gestion, p_corte) r
+$$;
+
+-- Lo que debe antes de la semana de p_corte (sin él, la de p_hoy), de la más antigua a la más nueva. p_hoy fija la gestión en curso: en
+-- las semanas 51 y 52 el corte cae en la siguiente y la actual no puede tratarse como pasada. Cuántas faltan de una gestión pasada lo
+-- dice la regla de siempre (app.hojas_debidas); en la actual y las siguientes, todas. Las del sistema anterior y las niveladas no tienen
+-- número: cubren las primeras sin pagar.
+create function app.frecuencias_atrasadas(p_org uuid, p_vehiculo uuid, p_hoy date, p_corte date default null)
 returns table (gestion integer, semana integer, lunes date) language sql stable set search_path = '' as $$
-  with c as (select app.gestion_en_curso(p_org, p_hoy) as g, p_hoy - (extract(isodow from p_hoy)::int - 1) as lunes),
+  with c as (select app.gestion_en_curso(p_org, p_hoy) as g, x.corte, x.corte - (extract(isodow from x.corte)::int - 1) as lunes
+             from (select coalesce(p_corte, p_hoy) as corte) x),
   d as materialized (
-    select x.g, x.faltante, f.previas + f.nivelado as cubiertas,
-           exists (select 1 from app.hoja_previa hp where hp.org_id = p_org and hp.vehiculo_id = p_vehiculo and hp.gestion = x.g) as anterior
+    select x.g, x.faltante, f.previas + f.nivelado as cubiertas
     from (select h.gestion as g, h.faltante from c cross join lateral app.hojas_debidas(p_org, p_vehiculo, c.g) h where h.estado = 'falta'
-          union all select c.g, null from c) x
+          union all
+          select n.g, null from c cross join lateral generate_series(c.g, greatest(c.g, app.gestion_en_curso(p_org, c.lunes - 7))) n (g)) x
     cross join lateral app.faltante_hojas_a(p_org, p_vehiculo, x.g) f
     where not f.exento),
+  -- una vez por gestión: preguntarlo por cada semana tardaba 18 s con 105 radiomóviles
+  sv as materialized (select d.g, s.semana as n from d cross join c cross join lateral app.frecuencia_semanas(p_org, p_vehiculo, d.g, c.corte) s),
   libres as (
-    select d.g, s.n, d.faltante, d.cubiertas, row_number() over (partition by d.g order by s.n) as i
-    from d cross join c cross join generate_series(1, 52) s (n)
-    where not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = d.g and h.semana = s.n)
-      and app.lunes_de(p_org, d.g, s.n) < c.lunes
-      and (d.anterior or s.n in (select e.semana from app.semanas_en_servicio(p_org, d.g, p_vehiculo) e
-                                 union all select r.semana from app.semanas_retorno(p_org, p_vehiculo, d.g, p_hoy) r)))
+    select d.g, sv.n, d.faltante, d.cubiertas, row_number() over (partition by d.g order by sv.n) as i
+    from d join sv on sv.g = d.g cross join c
+    where not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = d.g and h.semana = sv.n)
+      and app.lunes_de(p_org, d.g, sv.n) < c.lunes)
   select l.g, l.n, app.lunes_de(p_org, l.g, l.n) from libres l
   where l.i > l.cubiertas and (l.faltante is null or l.i <= l.cubiertas + l.faltante)
   order by 1, 2
 $$;
-revoke all on function app.frecuencias_atrasadas(uuid, uuid, date) from public, anon, authenticated;
+
+-- Las semanas sin pagar de una gestión hasta la actual, como las cobra la ventanilla: kardex y «sin comprar» dicen lo mismo.
+create function app.frecuencia_impagas(p_org uuid, p_vehiculo uuid, p_gestion integer, p_hoy date)
+returns table (semana integer) language sql stable set search_path = '' as $$
+  select a.semana from app.frecuencias_atrasadas(p_org, p_vehiculo, p_hoy, p_hoy + 7) a where a.gestion = p_gestion
+  union
+  -- una gestión pasada sin datos o por revisar todavía no tiene cuenta: nada se da por cubierto
+  select s.semana from app.frecuencia_semanas(p_org, p_vehiculo, p_gestion, p_hoy + 7) s
+  where p_gestion < app.gestion_en_curso(p_org, p_hoy)
+    and exists (select 1 from app.faltante_hojas_a(p_org, p_vehiculo, p_gestion) f where f.estado in ('sin_datos', 'revisar'))
+    and app.lunes_de(p_org, p_gestion, s.semana) <= p_hoy
+    and not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.semana = s.semana)
+$$;
+revoke all on function app.frecuencia_semanas(uuid, uuid, integer, date), app.frecuencias_atrasadas(uuid, uuid, date, date),
+  app.frecuencia_impagas(uuid, uuid, integer, date) from public, anon, authenticated;
 
 -- «0 semanas en G-1» (la vuelta de una inactividad) no cambia porque después se paguen como frecuencia atrasada.
 select pg_temp.parche('app.semanas_retorno(uuid,uuid,integer,date)', 'and g.estado <> ''sin_datos'' and g.base = 0)',
@@ -167,7 +205,7 @@ $viejo$,
 $nuevo$    if v_frec then
       -- Con una semana van, en el mismo cobro, todas las que debe antes (con una futura, también la semana en curso y las intermedias).
       -- El autorizado paga la gestión en curso sin las pasadas.
-      select a.gestion, a.semana into v_g, v_i from app.frecuencias_atrasadas(v_org, p_vehiculo, greatest(v_hoy, v_lunes[cardinality(v_lunes)])) a
+      select a.gestion, a.semana into v_g, v_i from app.frecuencias_atrasadas(v_org, p_vehiculo, v_hoy, greatest(v_hoy, v_lunes[cardinality(v_lunes)])) a
       where a.lunes < v_lunes[cardinality(v_lunes)] and a.lunes <> all (v_lunes)
         and not (a.gestion < v_gc and v_gs[1] >= v_gc and app.hojas_autorizado(v_org, p_vehiculo))
       order by a.lunes limit 1;
@@ -267,7 +305,7 @@ $viejo$app.semanas_retorno(v_org, v_veh.id, g.gestion, v_hoy) x)$viejo$,
 $nuevo$app.semanas_retorno(v_org, v_veh.id, g.gestion, v_hoy) x where v_cobra = 'hoja'),
       sv as materialized (select * from app.semanas_vendibles(v_org, v_cobra, v_hoy)),
       -- hasta la última que se ofrece: las pasadas salen como «debe»; la actual y las siguientes, como «orden» (se pagan seguidas)
-      a as materialized (select * from app.frecuencias_atrasadas(v_org, v_veh.id, (select max(sv.lunes) from sv) + 7) where v_cobra <> 'hoja')$nuevo$),
+      a as materialized (select * from app.frecuencias_atrasadas(v_org, v_veh.id, v_hoy, (select max(sv.lunes) from sv) + 7) where v_cobra <> 'hoja')$nuevo$),
 (2,
 $viejo$|| case when s.adelantada then '{"adelantada": true}'::jsonb else '{}'::jsonb end order by s.lunes)$viejo$,
 $nuevo$|| case when s.adelantada then '{"adelantada": true}'::jsonb else '{}'::jsonb end
@@ -325,7 +363,24 @@ from (values (1, 'select distinct on (m.semana) m.semana, m.operacion_id from mo
       'case when vivo.cobro = ''nivelacion'' then ''regularizada''
                 when vivo.operacion_id is not null then ''comprada'''),
   (3, '''compradas'', count(*) filter (where f.estado = ''comprada''),',
-      '''compradas'', count(*) filter (where f.estado = ''comprada''), ''regularizadas'', count(*) filter (where f.estado = ''regularizada''),')
+      '''compradas'', count(*) filter (where f.estado = ''comprada''), ''regularizadas'', count(*) filter (where f.estado = ''regularizada''),
+                            ''cubiertas'', count(*) filter (where f.estado = ''cubierta''),'),
+  -- la frecuencia cuenta las semanas, lo que falta y su importe como la ventanilla; las primeras sin recibo que cubren las previas o una
+  -- nivelación salen «cubierta»
+  (4, 'serv as (select e.semana from app.semanas_en_servicio(v_org, v_g, v_veh.id) e),',
+      'serv as (select e.semana from app.semanas_en_servicio(v_org, v_g, v_veh.id) e where v_cobra not in (''frecuencia_semanal'', ''frecuencia_camioneta'')
+           union all select x.semana from app.frecuencia_semanas(v_org, v_veh.id, v_g, v_hoy + 7) x where v_cobra in (''frecuencia_semanal'', ''frecuencia_camioneta'')),
+  impagas as materialized (select i.semana from app.frecuencia_impagas(v_org, v_veh.id, v_g, v_hoy) i where v_cobra in (''frecuencia_semanal'', ''frecuencia_camioneta'')),'),
+  (5, 'when s.lunes <= v_hoy then ''sin_comprar''',
+      'when s.lunes <= v_hoy and v_cobra in (''frecuencia_semanal'', ''frecuencia_camioneta'') and not exists (select 1 from impagas i where i.semana = s.n)
+                  then case when exists (select 1 from app.faltante_hojas_a(v_org, v_veh.id, v_g) x where x.exento) then ''fuera'' else ''cubierta'' end
+                when s.lunes <= v_hoy then ''sin_comprar'''),
+  (6, '''minimo'', v_f.minimo, ''faltante'', v_f.faltante, ''precio'', v_precio, ''total'', v_precio * v_f.faltante));',
+      '''minimo'', v_f.minimo, ''faltante'', v_f.faltante, ''precio'', v_precio, ''total'', v_precio * v_f.faltante)
+        || coalesce((select jsonb_build_object(''faltante'', x.n, ''total'', v_precio * x.n)
+                       || case when v_f.estado in (''falta'', ''al_dia'') then jsonb_build_object(''estado'', case when x.n > 0 then ''falta'' else ''al_dia'' end) else ''{}''::jsonb end
+                     from (select count(*)::int as n from app.frecuencia_impagas(v_org, v_veh.id, v_g, v_hoy)) x
+                     where v_cobra in (''frecuencia_semanal'', ''frecuencia_camioneta'') and not v_f.exento), ''{}''::jsonb));')
 ) v (n, viejo, nuevo)
 order by v.n;
 
@@ -342,7 +397,18 @@ from (values (1, 'compras as (select distinct h.vehiculo_id, h.semana from app.s
   (3, 'left join compras k on k.vehiculo_id = v.id and k.semana = s.semana',
     'left join compras k on k.vehiculo_id = v.id and k.semana = s.semana
     left join regu n on n.vehiculo_id = v.id and n.semana = s.semana'),
-  (4, 'y) as niveladas', 'y) + p.regularizadas as niveladas')
+  (4, 'y) as niveladas', 'y) + p.regularizadas as niveladas'),
+  -- la frecuencia: lo pagado y lo que la ventanilla le cobraría
+  (5, 'por_veh as (', 'semv as materialized (
+    select v.id as vehiculo_id, e.semana from veh v join app.semanas_en_servicio(v_org, v_g) e on e.vehiculo_id = v.id and e.lunes <= v_hoy
+    where v.modalidad = ''hoja_ruta''
+    union all
+    select v.id, x.semana from veh v
+    cross join lateral (select c.semana from compras c where c.vehiculo_id = v.id and app.lunes_de(v_org, v_g, c.semana) <= v_hoy
+                        union select i.semana from app.frecuencia_impagas(v_org, v.id, v_g, v_hoy) i) x
+    where v.modalidad <> ''hoja_ruta''),
+  por_veh as ('),
+  (6, 'join app.semanas_en_servicio(v_org, v_g) s on s.vehiculo_id = v.id and s.lunes <= v_hoy', 'join semv s on s.vehiculo_id = v.id')
 ) v (n, viejo, nuevo)
 order by v.n;
 
@@ -363,7 +429,7 @@ begin
   left join app.vehiculo_placa vp on vp.org_id = ve.org_id and vp.vehiculo_id = ve.id and vp.vigente_hasta is null
   left join app.titularidad ti on ti.org_id = ve.org_id and ti.vehiculo_id = ve.id and ti.vigente_hasta is null
   left join app.persona pe on pe.org_id = ti.org_id and pe.id = ti.persona_id
-  cross join lateral (select count(*)::int as n from app.frecuencias_atrasadas(v_org, ve.id, v_hoy + 7)) d
+  cross join lateral (select count(*)::int as n from app.frecuencias_atrasadas(v_org, ve.id, v_hoy, v_hoy + 7)) d
   where ve.org_id = v_org and ve.modalidad in ('radio_movil', 'camioneta') and ve.baja_fecha is null and d.n > 0
   order by d.n desc, vp.placa, ve.codigo;
 end $$;

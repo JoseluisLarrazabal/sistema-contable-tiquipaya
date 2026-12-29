@@ -11,12 +11,12 @@ export const unidadDe = (cobra: Cobra) => (cobra === "hoja" ? "hojas" : "semanas
 export type Anulacion = { recibo: string; fecha: string; hora: string; usuario: string | null; motivo: string | null };
 export type Compra = { recibo: string; fecha: string; hora: string; usuario: string | null; cantidad: number; precio: number; importe: number; anulacion?: Anulacion | null };
 export type Condonacion = { motivo: string; usuario: string | null; fecha: string };
-export type Semana = { semana: number; lunes: string; estado: "comprada" | "regularizada" | "condonada" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; condonacion?: Condonacion | null; anuladas: Compra[] };
+export type Semana = { semana: number; lunes: string; estado: "comprada" | "regularizada" | "cubierta" | "condonada" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; condonacion?: Condonacion | null; anuladas: Compra[] };
 export type Kardex = {
   vehiculo: { id: string; codigo: string; movil?: string | null; placa: string | null; titular: string | null; linea: string | null; modalidad: string; baja_fecha: string | null; alta: string | null };
   gestion: number; hoy: string; cobra: Cobra; gestiones: number[];
   semanas: Semana[];
-  resumen: { compradas: number; regularizadas?: number; condonadas?: number; sin_comprar: number; por_venir: number; fuera: number; anuladas: number };
+  resumen: { compradas: number; regularizadas?: number; cubiertas?: number; condonadas?: number; sin_comprar: number; por_venir: number; fuera: number; anuladas: number };
   anual: { compra: Compra | null; anuladas: Compra[] } | null;
   previas: { hojas: number; exento: boolean; motivo: string | null } | null;
   nivelaciones: (Compra & { anulada: boolean })[];
@@ -54,8 +54,8 @@ export const CLAVES_VISTA = Object.keys(VISTAS) as Vista[];
 export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] as const;
 
 export const SIN_MULTAS = "Todavía no se puede entregar: falta configurar los conceptos de multa (Configuración, ficha del concepto).";
-export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: esas salen como sin comprar.";
-export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", regularizada: "Nivelada", condonada: "Condonada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
+export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: en hoja de ruta esas salen como sin comprar; en las frecuencias cubren las primeras y no se listan.";
+export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", regularizada: "Nivelada", cubierta: "No se debe", condonada: "Condonada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
 export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", revisar: "Por revisar", sin_datos: "Sin datos", exento: "Exento", no_corresponde: "No corresponde" };
 
 // La regla del mínimo de la gestión, en una frase (pantalla, papel y Excel).
