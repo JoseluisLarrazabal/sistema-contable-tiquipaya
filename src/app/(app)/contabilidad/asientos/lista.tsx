@@ -8,7 +8,7 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { escribe, type Rol } from "@/lib/menu";
-import { hoyIso as hoyContable } from "@/lib/fechas";
+import { hoyIso as hoyContable, nombreMes } from "@/lib/fechas";
 import { anularAsientoManual, releerAsientos } from "./acciones";
 import type { AsientoLista } from "./datos";
 
@@ -36,12 +36,17 @@ export function Lista({ rol, mes, actual, inicial, version }: { rol: Rol; mes: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
 
-  const hoy = hoyContable();
+  // Los últimos 36 meses, del más nuevo al más viejo; el selector de mes del navegador sale en su idioma.
+  const [a, m] = [actual, hoyContable().slice(0, 7)].sort()[1].split("-").map(Number);
+  const meses = Array.from({ length: 36 }, (_, i) => new Date(Date.UTC(a, m - 1 - i, 1)).toISOString().slice(0, 7));
+  if (!meses.includes(mes)) meses.push(mes);
   return (
     <section aria-labelledby="asi-lista-t" className="asi-lista">
       <h2 id="asi-lista-t" className="sec">Registrados</h2>
       <Form action="/contabilidad/asientos" scroll={false} className="lib-form" aria-label="Mes de los asientos">
-        <div className="field"><label htmlFor="asi-mes">Mes</label><input id="asi-mes" name="mes" type="month" className="input" defaultValue={mes} max={[actual, hoy.slice(0, 7)].sort()[1]} required /></div>
+        <div className="field"><label htmlFor="asi-mes">Mes</label><select key={mes} id="asi-mes" name="mes" className="input" defaultValue={mes}>
+          {meses.map((x) => <option key={x} value={x}>{nombreMes(`${x}-01`)}</option>)}
+        </select></div>
         <button type="submit" className="btn">Ver</button>
       </Form>
       {!alDia && <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No se pudo leer la lista: puede estar desactualizada. <button type="button" className="enlace" onClick={() => void releer()}>Volver a leer</button></span></p>}

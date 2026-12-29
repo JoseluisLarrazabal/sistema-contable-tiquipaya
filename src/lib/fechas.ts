@@ -11,3 +11,9 @@ export function fechaReal(s: string): boolean {
   const f = new Date(Date.UTC(y, mo - 1, d));
   return f.getUTCFullYear() === y && f.getUTCMonth() === mo - 1 && f.getUTCDate() === d;
 }
+
+// "2026-12-01" -> «Diciembre de 2026», sin depender del idioma del navegador.
+export const nombreMes = (iso: string) => {
+  const t = new Date(`${iso}T12:00:00Z`).toLocaleDateString("es-BO", { month: "long", year: "numeric", timeZone: "UTC" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
