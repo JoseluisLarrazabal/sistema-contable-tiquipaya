@@ -1,6 +1,9 @@
 begin;
 select plan(51);
 
+-- Se rinde solo lo que salió de caja o viene de la apertura (226); aquí se prueba el resto de la rendición con deudas sin efectivo.
+create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
+
 -- CTB-07 (docs/plan-cambio-plan.md): los saldos pasan de un plan ficticio a otro y todo coincide antes y después. El «hoy» lo mueve cada paso.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as
   $$ select coalesce(nullif(current_setting('test.hoy', true), ''), '2027-06-01')::date $$;
@@ -153,7 +156,7 @@ select public.cobrar_pagar_obligacion('c1', jsonb_build_object('obligacion_id', 
 select public.cobrar_pagar_obligacion('c2', jsonb_build_object('obligacion_id', (select id from app.obligacion where cuenta_codigo = '16'), 'caja', 'ING', 'importe', 140, 'tc_real', 7));
 insert into ids select 'd2', (public.crear_obligacion_sin_efectivo('d2', jsonb_build_object('tipo', 'cobrar', 'cuenta', '15', 'moneda', 'BOB', 'importe', 60,
   'persona_id', pg_temp.id('juan'), 'descripcion', 'multa', 'contrapartida', jsonb_build_object('cuenta', '31'))) ->> 'obligacion_id')::uuid;
-select public.rendir_condonar_obligacion('r1', jsonb_build_object('obligacion_id', pg_temp.id('d2'), 'clase', 'condonacion', 'glosa', 'rebaja acordada',
+select public.rendir_condonar_obligacion('r1', jsonb_build_object('obligacion_id', pg_temp.id('d2'), 'clase', 'rendicion', 'glosa', 'rebaja acordada',
   'lineas', '[{"cuenta":"31","importe":10,"comprobante":"acta 1"}]'::jsonb));
 -- Materiales: compra al contado, compra al crédito y venta.
 select public.comprar_articulos('co1', '{"forma":"contado","respaldo":"F-1","lineas":[{"articulo":"PANTER","cantidad":10,"importe":200}]}');

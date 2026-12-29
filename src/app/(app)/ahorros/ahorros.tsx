@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
-import Link from "next/link";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
@@ -18,7 +17,7 @@ import { imprimirRecibos } from "../cobrar/acciones";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
 import { ahorroCerrado, type Plazos } from "@/lib/plazos";
-import { AHORRO_VACIO, tasaTexto, validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
+import { AHORRO_VACIO, tasaTexto, tasaDe, validarAhorro, type EntradaAhorro } from "@/lib/tesoreria-entrada";
 import { imprimirComo } from "@/lib/imprimir";
 import { soloElUltimo } from "@/lib/ultimo-pedido";
 import { ahorroDeSocio, consultarAhorro, leerAhorros, registrarAhorro, type Ahorrado, type Ahorro, type Movimiento } from "./acciones";
@@ -331,8 +330,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
         </div>}
         {cierre && !mira && <p className="eg-aviso" role="status"><Icono nombre="triangle-alert" /><span>{ahorroCerrado(cierre)}{sinPlazo && " Hasta entonces solo la registra Contabilidad."}</span></p>}
         {faltaTasa && (
-          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se puede ahorrar en dólares.{" "}
-            {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">{papel ? "Registrar la tasa" : "Registrar la tasa de hoy"}</Link> : "La registra Contabilidad"}{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${tasa.ultima.fecha.split("-").reverse().join("/")})` : ""}.</span></p>
+          <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No hay ninguna tasa de cambio registrada{papel ? " hasta ese día" : ""}: sin ella no se puede ahorrar en dólares.</span></p>
         )}
         {falla?.campo && <p id="ah-err" className="err" role="alert">{falla.texto}</p>}
       </form>
@@ -361,7 +359,7 @@ export function Ahorros({ usuario, rol, mira, inicial }: { usuario: string; rol:
               <dl className="lines" aria-label="Lo ya ahorrado por el socio">
                 <dt>Ya ahorrado por el socio</dt>
                 <dd>{saldo}</dd>
-                {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                {enDolares && <><dt>{tasa.de ? "Última tasa" : papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd>{tasa.valor === null ? "Falta" : tasa.de ? tasaDe(tasa.valor, tasa.de) : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
               </dl>
             </div>
             <div className="total"><span className="tl">Entra a la caja de ahorro</span><span className="tv" aria-live="polite">{importe === null ? "—" : monto(importe / 100, f.moneda)}</span></div>

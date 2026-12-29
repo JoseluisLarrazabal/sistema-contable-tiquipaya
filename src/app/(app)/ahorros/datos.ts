@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Plazos } from "@/lib/plazos";
 import { leerCajas, type CajaCobro } from "@/lib/cajas-cobro";
-import { tasaDelDia } from "@/lib/tasa";
+import { tasaDelDia, type TasaDia } from "@/lib/tasa";
 
-export type Tasa = { fecha: string; valor: number | null; ultima: { fecha: string; valor: number } | null };
+export type Tasa = TasaDia;
 export type Fila = { operacion_id: string; serie: string; numero: number; persona: string | null; persona_codigo: string | null; placa: string | null; moneda: "BOB" | "USD"; total: number | string; anulado: boolean; created_at: string };
 export type Lectura = { ok: true; lista: Fila[]; tasa: Tasa; plazos: Plazos; cajas: CajaCobro[] | null } | { ok: false; codigo?: string; mensaje: string };
 

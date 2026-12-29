@@ -173,7 +173,7 @@ select is(pg_temp.reclas('rg', 'g1', '{"cuenta":"23"}'), 'ok', 'una deuda por pa
 select is(pg_temp.asiento(pg_temp.id('rg', 'asiento_id')), 'ajuste: 22 80.00/0.00 P-1, 23 0.00/80.00 P-1', 'del lado contrario');
 
 select is(pg_temp.rpc('u1', 'crear_obligacion_sin_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.v('ana'), 'cuenta', '16', 'contrapartida', '{"cuenta":"31"}'::jsonb,
-  'moneda', 'USD', 'importe', 100, 'tc', 6.96, 'descripcion', 'Préstamo en dólares')), 'ok', 'en dólares');
+  'moneda', 'USD', 'importe', 100, 'tc', 6.96, 'tasa_pactada', 6.96, 'descripcion', 'Préstamo en dólares')), 'ok', 'en dólares');
 select is(pg_temp.reclas('ru', 'u1', '{"cuenta":"17"}'), 'ok', 'pasa con sus dólares y su valor en libros');
 select is((select (f ->> 'saldo') || ' ' || (f ->> 'saldo_bs') from (select public.ficha_obligacion(pg_temp.id('ru', 'obligacion_id')) f) x), '100.00 696.00', 'sin ganar ni perder cambio');
 

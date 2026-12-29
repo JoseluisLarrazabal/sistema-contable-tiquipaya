@@ -39,8 +39,8 @@ export async function registrarDevolucion(clave: string, entrada: EntradaDevoluc
   const { data, error } = await (await crearCliente()).rpc("registrar_devolucion_ahorro", { p_clave: clave, p_datos: v.datos });
   if (error) {
     const f = fallaDeRpc("registrar_devolucion_ahorro", error);
-    // La secretaria no entra a Configuración: el enlace para registrar la tasa no le sirve.
-    return f.motivo === "sin_tasa" && ctx.rol === "SEC" ? { ok: false, motivo: "negocio", mensaje: "Falta la tasa de cambio de hoy: la registra Contabilidad." } : f;
+    // La secretaria no entra a Configuración: el mensaje de la base, que la manda allí, no le sirve.
+    return f.motivo === "sin_tasa" && ctx.rol === "SEC" ? { ok: false, motivo: "negocio", mensaje: "No hay ninguna tasa de cambio registrada: la registra Contabilidad." } : f;
   }
   revalidatePath(RUTA);
   return { ok: true, doc: devuelto(data as Ahorro) };

@@ -81,7 +81,7 @@ export function validarAsiento(e: EntradaAsiento, hoy: string, cuentas?: CuentaO
       const me = l.me === "0" ? 0 : parsearMonto(l.me);
       if (me === null) return falta("me", "escribe los dólares de la línea.");
       const tc = tasaMillonesimas(l.tc);
-      // La pantalla pone la tasa registrada de la fecha; «sin_tasa» hace que junto al mensaje vaya el enlace para registrarla.
+      // La pantalla pone la tasa de la fecha (la registrada o la última anterior): sin ninguna, no hay con qué.
       if (tc === null) return mal("sin_tasa", `Línea ${n}: falta el tipo de cambio del ${formatearFecha(fecha)}.`);
       x.importe_me = aBs(me);
       x.tc = tc / 1_000_000;

@@ -41,6 +41,8 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 
 **Cuentas y subcuentas en Contabilidad** (CTO, 28-dic). La cuenta se elige con un buscador que ofrece todas las de movimiento. La subcuenta va en su propio buscador y ofrece solo las de esa cuenta, una por socio y placa: «Socio X · placa Y». Las cuentas de movimiento apagadas se encienden al publicar.
 
+**Orden de las hojas de ruta** (CTO, 28-dic, inciso a). Quien debe semanas de la gestión en curso puede comprar la actual y nivelar las otras después. Las gestiones pasadas sí bloquean.
+
 **Fecha a fecha** (CTO, 28-dic). Frecuencias pendientes se filtra por rango, y todo lo que se imprime lleva «del … al …». Un saldo a una fecha (balance, existencias) lleva su fecha de corte.
 
 Revisado el 28-dic: Reportes, Contabilidad y bases de reportes ya filtran «desde / hasta». Faltan Frecuencias pendientes, el día del sindicato (Resumen), Cajas (un solo día), Banco (un solo día) y la lista de CxC y CxP. El kardex, los activos y las existencias son saldos a una fecha: llevan su corte.
