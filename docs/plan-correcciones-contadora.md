@@ -64,6 +64,7 @@ El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en 
 - Producción ya se usa: ninguna migración borra ni corrige asientos.
 - Una función parcheada se parte de su última versión y exige exactamente una coincidencia.
 - La gestión 2026 está exenta para los 853 vehículos cargados: hay que reemplazar esa exención donde haya semanas pendientes.
+- «Hojas previas» en la ficha del vehículo (`guardar_hojas_previas`) admite exención o semanas ya pagadas en cualquier gestión y modalidad, así que sirve para condonar frecuencias y años en curso. En la parte 5 queda solo para 2026 y antes (datos de arranque); lo de 2027 en adelante se condona únicamente en el Kardex, por semana y solo en hojas de ruta.
 - El número de móvil hoy no admite `00` ni `S1`.
 - La migración `20270215000000` está usada en una rama de Anett sin unir.
 
