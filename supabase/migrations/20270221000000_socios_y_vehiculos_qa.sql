@@ -168,6 +168,7 @@ declare
   v_motivo text;
   v_ultimo date;
   v app.vehiculo;
+  c app.vehiculo_categoria;
 begin
   perform app.exigir_rol('ADM', 'CON');
   v_desde := coalesce(p_desde, app.hoy());
@@ -180,12 +181,21 @@ begin
   if v.baja_fecha is not null then raise exception 'el vehículo está dado de baja' using errcode = 'P0001'; end if;
   perform 1 from app.linea where id = p_linea and org_id = v_org;
   if not found then raise exception 'categoría no encontrada' using errcode = 'P0002'; end if;
-  if v.linea_id = p_linea then raise exception 'el vehículo ya está en esa categoría' using errcode = 'P0001'; end if;
-  select max(c.desde) into v_ultimo from app.vehiculo_categoria c where c.org_id = v_org and c.vehiculo_id = v.id;
+  select * into c from app.vehiculo_categoria x where x.org_id = v_org and x.vehiculo_id = v.id order by x.desde desc, x.created_at desc limit 1;
+  -- Elegir la que ya tiene corrige la fecha del último cambio, si fue a esa categoría.
+  if v.linea_id = p_linea and (c.linea_id is distinct from p_linea or c.desde = v_desde) then
+    raise exception 'el vehículo ya está en esa categoría' using errcode = 'P0001';
+  end if;
+  select max(x.desde) into v_ultimo from app.vehiculo_categoria x
+  where x.org_id = v_org and x.vehiculo_id = v.id and (v.linea_id is distinct from p_linea or x.id <> c.id);
   if v_desde < v_ultimo then
     raise exception 'la fecha no puede ser anterior al último cambio de categoría (%)', to_char(v_ultimo, 'DD/MM/YYYY') using errcode = 'P0001';
   end if;
   perform app.fijar_contexto_auditoria(v_motivo);
+  if v.linea_id = p_linea then
+    update app.vehiculo_categoria set desde = v_desde, motivo = v_motivo where id = c.id;
+    return;
+  end if;
   insert into app.vehiculo_categoria (org_id, vehiculo_id, linea_anterior_id, linea_id, desde, motivo)
   values (v_org, v.id, v.linea_id, p_linea, v_desde, v_motivo);
   update app.vehiculo set linea_id = p_linea where id = v.id;
@@ -208,5 +218,6 @@ language sql stable set search_path = '' as $$
 $$;
 revoke all on function app.linea_al(uuid, uuid, timestamptz) from public, anon, authenticated;
 
+-- Un papel digitado después cuenta por su fecha. Un cambio con «desde» retroactivo no altera recibos: manda cuándo se anotó en la bitácora.
 select pg_temp.parche('public.imprimir_recibos(uuid[])',
-  'li.id = ve.linea_id', 'li.id = app.linea_al(ve.org_id, ve.id, o.created_at)');
+  'li.id = ve.linea_id', 'li.id = app.linea_al(ve.org_id, ve.id, least(o.created_at, (o.fecha + 1)::timestamp at time zone g.zona_horaria))');

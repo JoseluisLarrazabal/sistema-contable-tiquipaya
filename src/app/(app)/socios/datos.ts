@@ -130,7 +130,7 @@ export async function deudasAlBaja(persona: string, vehiculos: Vehiculo[]): Prom
   cobros.forEach((r, i) => {
     const debe = r.data ? deudaDe(leerDatosCobro(r.data as Record<string, unknown>)) : null;
     const p = vehiculos[i].placa_actual;
-    if (debe) avisos.push(`El vehículo ${p ? formatearPlaca(p) : vehiculos[i].codigo} debe ${debe}. De baja ya no se le puede cobrar.`);
+    if (debe) avisos.push(`El vehículo ${p ? formatearPlaca(p) : vehiculos[i].codigo} ${debe}. De baja ya no se le puede cobrar.`);
   });
   return avisos;
 }

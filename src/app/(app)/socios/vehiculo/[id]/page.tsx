@@ -169,7 +169,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                 <p className="hint">La afiliación del titular se cambia aparte, en su ficha.</p>
                 <FormAccion accion={cambiarCategoria} boton="Cambiar de categoría">
                   <input type="hidden" name="vehiculo" value={v.id} />
-                  <SelectLinea id="cc-linea" lineas={lineas.filter((l) => l.id !== v.linea_id)} vacio="Elige la categoría" etiqueta="Categoría nueva" />
+                  <SelectLinea id="cc-linea" lineas={lineas.flatMap((l) => l.id !== v.linea_id ? [l] : categorias[0]?.linea_nombre === v.linea_nombre ? [{ ...l, nombre: `${l.nombre} (corregir la fecha)` }] : [])} vacio="Elige la categoría" etiqueta="Categoría nueva" />
                   <Fecha id="cc-desde" hoy={hoy} etiqueta="Rige desde" />
                   <Motivo id="cc-motivo" obligatorio />
                 </FormAccion>

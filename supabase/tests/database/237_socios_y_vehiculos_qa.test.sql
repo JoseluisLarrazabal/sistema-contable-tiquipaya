@@ -1,7 +1,7 @@
 -- QA del 28-dic, «Socios y vehículos»: la baja no borra la placa, dar de baja a un socio, modelo y año, cambio de categoría y la categoría
 -- de un recibo ya emitido. Hoy, en la prueba: 10-jun-2027.
 begin;
-select plan(35);
+select plan(40);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-10' $$;
 
@@ -93,8 +93,9 @@ alter table app.operacion disable trigger user;
 update app.operacion set created_at = created_at - interval '1 day';
 alter table app.operacion enable trigger user;
 set constraints all deferred;
-create function pg_temp.impreso() returns text language sql as $$
-  select public.imprimir_recibos(array(select id from app.operacion where serie = 'HR')) -> 0 ->> 'linea' $$;
+insert into ids select 'r1', id from app.operacion where serie = 'HR';
+create function pg_temp.impreso(p text default 'r1') returns text language sql as $$
+  select public.imprimir_recibos(array[pg_temp.v(p)]) -> 0 ->> 'linea' $$;
 
 select pg_temp.como('b');
 select matches(pg_temp.err(format('select public.cambiar_categoria(%L, %L, null, ''x'')', pg_temp.v('a'), pg_temp.v('z12'))), '^42501: ', 'AUX no cambia de categoría');
@@ -109,11 +110,31 @@ select results_eq($$select linea_nombre, anterior_nombre, desde, motivo from pub
 select is((select linea_nombre from public.v_vehiculos where id = pg_temp.v('a')), 'Línea Z12', 'y el vehículo está en la nueva');
 select matches(pg_temp.err(format('select public.cambiar_categoria(%L, %L, ''2027-02-28'', ''x'')', pg_temp.v('a'), pg_temp.v('l120'))),
   '^P0001: la fecha no puede ser anterior al último cambio de categoría \(01/03/2027\)', 'no antes del último cambio');
+select public.cambiar_categoria(pg_temp.v('a'), pg_temp.v('z12'), '2027-02-15', 'fecha mal puesta');
+select results_eq($$select linea_nombre, anterior_nombre, desde, motivo from public.v_categorias_vehiculo where vehiculo_id = pg_temp.v('a')$$,
+  $$values ('Línea Z12', 'Línea 120', date '2027-02-15', 'fecha mal puesta')$$, 'elegir la que ya tiene corrige la fecha del último cambio');
 select is(pg_temp.impreso(), 'L120', 'el recibo anterior sigue saliendo con su categoría');
+-- Un papel: fecha anterior al cambio, digitado después de él.
+select pg_temp.como('a');
+select public.cobrar_hojas('c0000000-0000-0000-0000-000000000002', pg_temp.v('a'), array[app.lunes_de(pg_temp.org(), 2027, 25)], null, 90, 0);
+insert into ids select 'papel', id from app.operacion where serie = 'HR' and id <> pg_temp.v('r1');
+set constraints all immediate;
+alter table app.operacion disable trigger user;
+update app.operacion set fecha = '2026-01-15' where id = pg_temp.v('papel');
+alter table app.operacion enable trigger user;
+set constraints all deferred;
+select pg_temp.como('c');
+select is(pg_temp.impreso('papel'), 'L120', 'un papel anterior al cambio, digitado después, lleva la categoría de su fecha');
 select public.guardar_vehiculo(pg_temp.v('a'), null, pg_temp.v('l120'), null);
 select is(pg_temp.impreso(), 'L120', 'aunque después se vuelva a cambiar editando el vehículo');
 select is(app.linea_al(pg_temp.org(), pg_temp.v('a'), now()), pg_temp.v('l120'), 'un recibo de ahora lleva la de ahora');
 select is(app.linea_al(pg_temp.org(), pg_temp.v('d'), now() - interval '1 day'), null, 'sin categoría ni cambios: ninguna');
+select public.cambiar_categoria(pg_temp.v('a'), pg_temp.v('z12'), '2027-04-01', 'otra vez a la Z12');
+select matches(pg_temp.err(format('select public.cambiar_categoria(%L, %L, ''2027-04-01'', ''x'')', pg_temp.v('a'), pg_temp.v('z12'))), '^P0001: el vehículo ya está en esa categoría', 'misma fecha: nada que corregir');
+select matches(pg_temp.err(format('select public.cambiar_categoria(%L, %L, ''2027-02-01'', ''x'')', pg_temp.v('a'), pg_temp.v('z12'))),
+  '^P0001: la fecha no puede ser anterior al último cambio de categoría \(15/02/2027\)', 'ni corrigiendo queda antes del cambio previo');
+select public.cambiar_categoria(pg_temp.v('a'), pg_temp.v('z12'), '2027-05-01', 'corregida');
+select is((select string_agg(desde::text, ' ' order by desde) from public.v_categorias_vehiculo where vehiculo_id = pg_temp.v('a')), '2027-02-15 2027-05-01', 'solo se mueve la última');
 
 -- ============================================================ dar de baja a un socio
 select matches(pg_temp.err(format('select public.dar_baja_socio(%L, null, null)', pg_temp.v('ana'))), '^P0001: el motivo es obligatorio', 'pide motivo');

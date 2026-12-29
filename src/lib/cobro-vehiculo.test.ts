@@ -175,7 +175,16 @@ test("volqueta autorizada: se cobra la gestión en curso y se puede volver a la 
 test("antes de dar de baja se avisa lo que el vehículo debe; al día, nada", () => {
   assert.equal(deudaDe(datos({ nivelacion: null })), null);
   const semanas = [{ ...s52, debe: true }, { ...s1, debe: true }, { ...s1, lunes: "2027-01-04", debe: true, recibo: "FR 1" }, { ...s1, lunes: "2027-01-11", orden: true }];
-  assert.equal(deudaDe(datos({ semanas, nivelacion: null })), "2 semanas");
-  assert.equal(deudaDe(datos({ semanas: [], nivelacion: niv({ estado: "falta" }) })), "la nivelación de 2025");
-  assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual: { debidas: [{ gestion: 2026, estado: "falta", precio: "600" }, { gestion: 2027, estado: "sin_datos", precio: null }], pagadas: [] } })), "la frecuencia anual de 2026");
+  assert.equal(deudaDe(datos({ semanas, nivelacion: null })), "debe 2 semanas");
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: niv({ estado: "falta" }) })), "debe la nivelación de 2025");
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual: { debidas: [{ gestion: 2026, estado: "falta", precio: "600" }, { gestion: 2027, estado: "sin_datos", precio: null }], pagadas: [] } }), "2027-06-10"), "debe la frecuencia anual de 2026; tiene gestiones por revisar");
+  // Hoja de ruta: lo pasado llega como «atrasada» o «exigida», no como «debe».
+  const hojas = [{ ...s52, atrasada: true }, { ...s52, lunes: "2026-12-14", exigida: true, atrasada: true }, { ...s52, atrasada: true, recibo: "HR 1" }, { ...s52, atrasada: true, condonada: true }, s1];
+  assert.equal(deudaDe(datos({ semanas: hojas, nivelacion: null })), "tiene 2 hojas de semanas pasadas sin comprar");
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: niv({ estado: "revisar" }) })), "tiene gestiones por revisar");
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, derecho: { desde: null, primero: "hojas de 2026" } })), "tiene derecho al trabajo: revisa también esas semanas en Cobrar");
+  // En la última semana de la gestión la base ya trae la siguiente; desde que empieza, sí cuenta.
+  const anual = { debidas: [{ gestion: 2027, estado: "falta" as const, precio: 60000 }], pagadas: [] };
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual }), "2026-12-27"), null);
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual }), "2026-12-28"), "debe la frecuencia anual de 2027");
 });
