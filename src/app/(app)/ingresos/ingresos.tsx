@@ -414,7 +414,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
             <div className="frm-campos eg-fila4">
               <div className="field">
                 <label htmlFor="in-concepto">Concepto</label>
-                <Combobox id="in-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, label: `${c.nombre}${c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}` }))}
+                <Combobox id="in-concepto" name="concepto" vacio="Elige el concepto" opciones={conceptos.map((c) => ({ value: c.codigo, claves: [c.nombre], label: `${c.nombre}${c.precio !== null ? ` · ${formatearBs(c.precio)}` : ""}` }))}
                   value={f.concepto} onChange={elegirConcepto} disabled={!editable} aria-invalid={err("concepto")} aria-describedby={desc("concepto")} />
                 {cuentas.length > 0 && !papel && <button type="button" className="btn btn-otro" disabled={!editable} aria-haspopup="dialog" onClick={() => setOtro(true)}>Otro… (concepto nuevo)</button>}
               </div>
