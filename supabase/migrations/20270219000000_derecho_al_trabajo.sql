@@ -354,11 +354,15 @@ select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)
         and (v_dt = 0 or not app.es_derecho(p_org, p_vehiculo, app.lunes_de(p_org, p_gestion, h.semana))));');
 select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)',
   'else v_hoja end;', 'else v_hoja end;
-    -- El mínimo nunca pasa de las semanas que quedan como hoja: desde su alta y sin las de derecho al trabajo.
+    -- Las semanas de derecho al trabajo no se deben como hoja (el mínimo de quien entró a mitad de año también las resta). Con todas
+    -- las semanas desde su alta en derecho no debe ninguna, salvo que la placa ya circulara en otro registro: ese no es nuevo.
     if v_dt > 0 and p_limite is null then
-      v_minimo := least(v_minimo, (select count(*)::int from generate_series(1, 52) n
-        where app.lunes_de(p_org, p_gestion, n) + 6 >= app.vehiculo_alta(p_org, p_vehiculo)
-          and not app.es_derecho(p_org, p_vehiculo, app.lunes_de(p_org, p_gestion, n))));
+      v_minimo := case when not exists (select 1 from generate_series(1, 52) n
+          where app.lunes_de(p_org, p_gestion, n) + 6 >= app.vehiculo_alta(p_org, p_vehiculo)
+            and not app.es_derecho(p_org, p_vehiculo, app.lunes_de(p_org, p_gestion, n)))
+        and not exists (select 1 from app.vehiculo_placa mp join app.vehiculo_placa vp on vp.org_id = mp.org_id and vp.placa = mp.placa and vp.vehiculo_id <> mp.vehiculo_id
+                        where mp.org_id = p_org and mp.vehiculo_id = p_vehiculo and vp.vigente_desde <= make_date(p_gestion, 7, 1)) then 0
+        else greatest(0, least(v_minimo - case when v_hoja = v_nuevo then v_dt else 0 end, v_cero - v_dt)) end;
     end if;');
 select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)',
   'else c.tipo end from app.kardex_cobro c
