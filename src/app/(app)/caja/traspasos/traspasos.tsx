@@ -258,7 +258,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
   };
 
   return (
-    <div className={soloLectura ? "eg eg-lectura" : "eg"}>
+    <div className={soloLectura ? "eg eg-lectura" : "eg eg-ancha"}>
       {!soloLectura && (
         <>
           <form id="tr-form" className="eg-form frm" noValidate onSubmit={(e) => { e.preventDefault(); void enviar(false); }}>
@@ -382,20 +382,20 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
             <button type="button" className="enlace" onClick={() => void refrescar()}>Volver a leer</button></span></p>
         )}
         <div className="recent" tabIndex={0} role="region" aria-label="Traspasos de hoy">
-          <table className="tbl tbl-fija" aria-labelledby="tr-hoy">
+          <table className="tbl tbl-fija apilada" aria-labelledby="tr-hoy">
             <thead><tr><th scope="col">Hora</th><th scope="col">N.º</th><th scope="col">De → a</th><th scope="col" className="col-rec">Referencia</th><th scope="col" className="num">Sale</th><th scope="col" className="num">Llega</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
             <tbody>
               {lista.length === 0 ? <tr><td colSpan={7} className="vacio">Todavía no se registró ningún traspaso hoy.</td></tr>
                 : lista.map((r) => (
                   <tr key={r.operacion_id} className={r.anulado ? "void" : undefined}>
-                    <td className="num">{hora(r.created_at)}</td>
-                    <td className="num">{r.serie} {numero(r.numero)}</td>
+                    <td className="num" data-rotulo="Hora">{hora(r.created_at)}</td>
+                    <td className="num" data-rotulo="N.º">{r.serie} {numero(r.numero)}</td>
                     <td className="tr-ruta" title={r.glosa ?? undefined}>
                       <span>{r.origen_nombre}</span><span>→ {r.destino_nombre}</span>{r.anulado && <span className="tag-void">Anulado</span>}
                     </td>
                     <td className="cut col-rec" title={r.referencia ?? undefined}>{r.referencia ?? ""}</td>
-                    <td className="num">{monto(r.total, r.moneda_origen)}</td>
-                    <td className="num">{monto(r.importe_destino, r.moneda_destino)}</td>
+                    <td className="num" data-rotulo="Sale">{monto(r.total, r.moneda_origen)}</td>
+                    <td className="num" data-rotulo="Llega">{monto(r.importe_destino, r.moneda_destino)}</td>
                     <td>
                       {conConstancia(r) && <button type="button" className="enlace" disabled={imprimiendo} aria-label={`Imprimir la constancia de ${r.serie} ${numero(r.numero)}`} onClick={() => void imprimir(r)}>Constancia</button>}{" "}
                       {!soloLectura && !r.anulado && <button type="button" className="enlace enlace-peligro" aria-label={`Anular ${r.serie} ${numero(r.numero)}`} onClick={() => setAnular(r.operacion_id)}>Anular</button>}

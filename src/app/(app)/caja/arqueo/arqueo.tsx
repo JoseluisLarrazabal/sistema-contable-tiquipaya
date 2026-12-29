@@ -187,17 +187,17 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
       <div className="arq-der">
         <div className="sec-head"><h2 id="arq-hist" className="sec">Arqueos anteriores</h2></div>
         <div className="recent" tabIndex={0} role="region" aria-label="Arqueos anteriores de la caja">
-          <table className="tbl" aria-labelledby="arq-hist">
+          <table className="tbl tbl-envuelve apilada" aria-labelledby="arq-hist">
             <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col" className="num">Contado</th><th scope="col">Resultado</th><th scope="col">Estado</th><th scope="col"><span className="sr">Imprimir</span></th></tr></thead>
             <tbody>
               {historial.length === 0 ? <tr><td colSpan={6} className="vacio">Esta caja todavía no tiene conteos.</td></tr>
                 : historial.map((h) => (
                   <tr key={h.conteo_id} className={h.estado === "recontado" ? "void" : undefined}>
-                    <td className="num">{fecha(h.fecha)} {h.hora}</td>
-                    <td className="cut" title={h.usuario ?? undefined}>{h.usuario}</td>
-                    <td className="num">{formatearMonto(cents(h.contado))}</td>
-                    <td className={cents(h.diferencia) === 0 ? "" : "dif-mal"}>{textoDiferencia(cents(h.diferencia), mon)}</td>
-                    <td title={h.motivo ?? undefined}>{ETIQUETA_ESTADO[h.estado]}{h.motivo && <small className="hint"> · {h.motivo}</small>}</td>
+                    <td data-rotulo="Fecha">{fecha(h.fecha)} <span className="num nw">{h.hora}</span></td>
+                    <td data-rotulo="Usuario">{h.usuario}</td>
+                    <td className="num" data-rotulo="Contado">{formatearMonto(cents(h.contado))}</td>
+                    <td className={cents(h.diferencia) === 0 ? "" : "dif-mal"} data-rotulo="Resultado">{textoDiferencia(cents(h.diferencia), mon).replace(/(Bs|USD) /, "$1\u00a0")}</td>
+                    <td title={h.motivo ?? undefined} data-rotulo="Estado">{ETIQUETA_ESTADO[h.estado]}{h.motivo && <small className="hint">{h.motivo}</small>}</td>
                     <td><button type="button" className="enlace" disabled={imprimiendo} aria-label={`Imprimir el conteo del ${fecha(h.fecha)} ${h.hora}`} onClick={() => void imprimir(h.conteo_id)}>Imprimir</button></td>
                   </tr>
                 ))}

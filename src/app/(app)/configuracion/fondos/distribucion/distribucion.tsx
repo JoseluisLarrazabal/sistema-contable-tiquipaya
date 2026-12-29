@@ -38,7 +38,7 @@ export function Distribucion({ filas, fondos, hoy, accion }: { filas: FilaDistri
     <FormAccion accion={accion} ancho deshabilitado={!listo} alGuardar={() => { setMarcados([]); setRep({}); setFondo(""); setFecha(hoy); }}
       boton={elegidos.length === 0 ? "Cambiar" : elegidos.length === 1 ? "Cambiar 1 concepto" : `Cambiar ${elegidos.length} conceptos`}>
       <p className="hint frm-todo">Marca los conceptos que van al mismo lugar, elige el fondo y la fecha. Lo ya registrado no cambia.</p>
-      <div className="cfg-scroll dis-tabla frm-todo" role="region" aria-label="Fondo de cada concepto" tabIndex={0} data-campo="conceptos">
+      <div className="cfg-scroll dis-tabla cfg-apilada frm-todo" role="region" aria-label="Fondo de cada concepto" tabIndex={0} data-campo="conceptos">
         <table className="cfg-tabla">
           <thead><tr><th scope="col"><span className="sr-only">Marcar</span></th><th scope="col">Concepto</th><th scope="col" className="imp">Precio</th><th scope="col">Hoy va a</th><th scope="col">Próximo cambio</th></tr></thead>
           <tbody>{filas.map((f) => {
@@ -47,9 +47,9 @@ export function Distribucion({ filas, fondos, hoy, accion }: { filas: FilaDistri
               <tr key={f.codigo} className={si ? "dis-si" : undefined}>
                 <td className="dis-marca"><label htmlFor={id}><input id={id} type="checkbox" name="conceptos" value={f.codigo} checked={si} aria-labelledby={`${id}-n`} onChange={(e) => marcar(f.codigo, e.target.checked)} /></label></td>
                 <td><label htmlFor={id} id={`${id}-n`}>{f.codigo} · {f.nombre}</label>{!f.activo && <span className="hint"> (inactivo)</span>}</td>
-                <td className="imp">{textoPrecio(f)}</td>
-                <td>{f.destino}</td>
-                <td>{f.proximo ? `${formatearFecha(f.proximo.desde)}: ${f.proximo.destino}` : "—"}</td>
+                <td className="imp" data-rotulo="Precio: ">{textoPrecio(f)}</td>
+                <td data-rotulo="Hoy va a: ">{f.destino}</td>
+                <td data-rotulo="Próximo cambio: ">{f.proximo ? `${formatearFecha(f.proximo.desde)}: ${f.proximo.destino}` : "—"}</td>
               </tr>
             );
           })}</tbody>

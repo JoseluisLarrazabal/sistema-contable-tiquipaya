@@ -234,6 +234,40 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .tbl td.vacio { white-space: normal; color: var(--color-ink-mute); padding: 12px 10px; }
 .tbl tr.void td { color: var(--color-ink-mute); }
 .tbl tr.void td.num { text-decoration: line-through; }
+/* Tabla que envuelve el texto para caber; un importe, un código o una fecha con .num o .nw no se parten. */
+.tbl-envuelve th, .tbl-envuelve td:not(.num, .nw) { white-space: normal; }
+.tbl-envuelve td .hint { display: block; }
+.nw { white-space: nowrap; }
+/* En el teléfono cada fila es un bloque y cada dato lleva su rótulo (data-rotulo): ningún importe queda fuera de la vista. */
+@media screen and (max-width: 560px) {
+  .tbl.apilada thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl.apilada, .tbl.apilada :is(tbody, tfoot) { display: block; }
+  .tbl.apilada tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--color-rule); }
+  .tbl.apilada :is(tbody, tfoot):last-child tr:last-child { border-bottom: 0; }
+  .tbl.apilada :is(th, td) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; width: auto; min-width: 0; max-width: none; height: auto; padding: 2px 16px; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  .tbl.apilada td.num { white-space: nowrap; }
+  .tbl.apilada td:empty { display: none; }
+  .tbl.apilada td.vacio { display: block; text-align: left; }
+  .tbl.apilada td > a { display: inline; line-height: inherit; min-height: 0; }
+  .tbl.apilada :is(th, td).c-opc, .tbl.apilada :is(th, td).col-rec { display: flex; }
+  .tbl.apilada tr > :last-child { position: static; animation: none !important; box-shadow: none; }
+}
+[data-rotulo]::before { content: none; }
+@media screen and (max-width: 560px) { .tbl.apilada [data-rotulo]::before { content: attr(data-rotulo); margin-right: auto; text-align: left; font: 400 var(--text-sm)/1.4 var(--font-ui); color: var(--color-ink-soft); } }
+/* Si una tabla no cabe en su marco, sombra y filo naranja en el lado donde hay más. Sin desborde no hay línea de tiempo y no se ve nada. */
+@supports (animation-timeline: scroll()) {
+  @keyframes hay-mas {
+    from { box-shadow: 4px 0 0 var(--color-accent), 12px 0 12px -4px color-mix(in srgb, var(--color-ink) 45%, transparent), -4px 0 0 transparent, -12px 0 12px -4px transparent; }
+    1%, 99% { box-shadow: 4px 0 0 var(--color-accent), 12px 0 12px -4px color-mix(in srgb, var(--color-ink) 45%, transparent), -4px 0 0 var(--color-accent), -12px 0 12px -4px color-mix(in srgb, var(--color-ink) 45%, transparent); }
+    to { box-shadow: 4px 0 0 transparent, 12px 0 12px -4px transparent, -4px 0 0 var(--color-accent), -12px 0 12px -4px color-mix(in srgb, var(--color-ink) 45%, transparent); }
+  }
+  @keyframes hay-debajo { from, 99% { box-shadow: -10px 0 10px -6px color-mix(in srgb, var(--color-ink) 45%, transparent); } to { box-shadow: none; } }
+  /* !important: no es movimiento, así que «reducir movimiento» no debe apagarlo. */
+  @media screen {
+    .recent, .cfg-scroll, .lib-marco, .kdx-desliza { animation: hay-mas linear both !important; animation-timeline: scroll(self inline) !important; }
+    .tbl-fija tr > :last-child { animation: hay-debajo linear both !important; animation-timeline: scroll(nearest inline) !important; }
+  }
+}
 .tag-void { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid var(--color-danger); color: var(--color-danger); background: var(--color-danger-weak); font-weight: 700; font-size: 12px; border-radius: var(--radius); }
 
 /* panel de cobro */
@@ -371,6 +405,14 @@ select.input { appearance: auto; }
 .dis-marca label { display: flex; align-items: center; justify-content: center; min-height: 44px; }
 .dis-marca input { width: 20px; height: 20px; accent-color: var(--color-ink); }
 .dis-si td { background: var(--color-accent-weak); }
+@media screen and (max-width: 760px) {
+  .dis-tabla.cfg-apilada .cfg-tabla { min-width: 0; }
+  .dis-tabla.cfg-apilada .dis-marca { flex: 0 0 44px; }
+  .dis-tabla.cfg-apilada td:nth-child(2) { flex: 1 1 0; }
+  .dis-tabla.cfg-apilada td:nth-child(n+3) { flex: 1 1 100%; padding-left: 56px; }
+  .dis-tabla.cfg-apilada td.imp { white-space: normal; text-align: left; }
+  .dis-tabla.cfg-apilada [data-rotulo]::before { content: attr(data-rotulo); color: var(--color-ink-mute); }
+}
 .caja > .hint + .frm { margin-top: 12px; }
 .cfg-detalle { margin: 0; padding: 8px 12px 8px 28px; max-height: 320px; overflow-y: auto; border: 1px solid var(--color-rule); background: var(--color-sunken); font-size: var(--text-sm); }
 .cfg-detalle li + li { margin-top: 2px; }
@@ -466,6 +508,7 @@ select.input { appearance: auto; }
   .inv-linea { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--color-rule); }
   .inv-linea > :first-child { grid-column: 1 / -1; }
 }
+@media (min-width: 921px) { .eg.eg-ancha { grid-template-areas: "form panel" "lista lista"; } } /* siete columnas no caben junto al panel */
 @media (max-width: 1180px) { .eg { grid-template-areas: "form panel" "lista lista"; } } /* con poco ancho la lista de hoy ocupa todo el ancho, bajo el formulario y el panel */
 @media (max-width: 920px) { .eg { grid-template-columns: minmax(0, 1fr); grid-template-areas: "form" "panel" "lista"; } }
 
@@ -505,6 +548,8 @@ div.caja-card:hover { background: var(--color-surface); } /* solo se mira: no pa
 .caja-fin.neg { background: var(--color-danger-weak); color: var(--color-danger); border: 1px solid var(--color-danger); }
 .caja-fin.neg b { color: var(--color-danger); }
 .caja-head { flex-wrap: wrap; }
+.caja-acciones { margin-bottom: 16px; }
+@media (max-width: 560px) { .caja-acciones { display: grid; grid-template-columns: 1fr 1fr; } }
 .caja-nom { font-weight: 700; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .caja-nom small { font-weight: 400; color: var(--color-ink-mute); font-size: var(--text-sm); }
 .caja-fin { display: flex; flex-direction: column; background: var(--color-ink); color: var(--color-on-ink); padding: 8px 10px; margin-top: auto; font-size: var(--text-sm); border-radius: var(--radius); }
@@ -711,7 +756,9 @@ input[type="file"].input::file-selector-button { margin-right: 12px; min-height:
 .cie-cajas .caja-card:hover { background: var(--color-surface); }
 .cie-cajas .btn { margin-top: auto; }
 .cie-paso { display: flex; gap: 6px; align-items: center; font-weight: 600; font-size: var(--text-sm); }
-.lines dd.cie-banco { font-family: var(--font-ui); }
+.cie-cajas .lines { grid-template-columns: auto minmax(0, 1fr); }
+.cie-cajas .lines dd { white-space: nowrap; }
+.lines dd.cie-banco { font-family: var(--font-ui); white-space: normal; overflow-wrap: anywhere; }
 .lines.cie-ajuste { grid-template-columns: auto minmax(0, 1fr); margin: 8px 0; }
 .lines.cie-ajuste dd { font-family: var(--font-ui); text-align: left; overflow-wrap: anywhere; }
 .cie-pases { margin: 8px 0 12px; padding-left: 18px; overflow-wrap: anywhere; }
@@ -1007,6 +1054,13 @@ h3.arq-cap { padding-inline: 0; }
 .lib-marco .lib-diario thead th:nth-child(-n+2) { z-index: 3; }
 .lib-marco .lib-coincide td:not(.lib-v) { font-weight: 700; text-decoration: underline; text-decoration-color: var(--lib-acento); text-decoration-thickness: 3px; text-underline-offset: 4px; }
 .lib-sigue td { color: var(--color-ink-soft); }
+/* Diez columnas en una computadora de 1280 o 1366: menos aire y la glosa más angosta. */
+@media screen and (min-width: 921px) and (max-width: 1400px) {
+  .lib-marco .lib-diario :is(thead th, tbody td, tbody th, tfoot td, tfoot th) { padding-inline: 4px; }
+  .lib-marco .lib-diario .lib-gl { min-width: 144px; }
+  .lib-marco .lib-diario .lib-cta { min-width: 112px; }
+  .lib-marco .lib-diario td.lib-fondo { white-space: normal; }
+}
 /* Mayor: saldo anterior en gris, un color por asiento (sus líneas juntas) y saldo final suave. */
 .lib-mayor .lib-bloque:nth-of-type(odd) td { background: color-mix(in srgb, var(--lib-tenue) 38%, var(--color-surface)); }
 .lib-marco .rep-tbl .lib-anterior :is(th, td) { background: var(--color-sunken); font-weight: 700; color: var(--color-ink); border-bottom: 1px solid var(--color-rule); }

@@ -65,15 +65,15 @@ async function Habitual({ searchParams }: Pick<PageProps<"/ahorros/habitual">, "
         <>
           <h2 className="sec">Responsables y sus cajas</h2>
           <div className="recent" role="region" aria-label="Responsables y sus cajas" tabIndex={0}>
-            <table className="tbl">
+            <table className="tbl apilada">
               <thead><tr><th scope="col">Nombre</th><th scope="col">Rol</th><th scope="col">Caja principal</th><th scope="col">Caja de ahorro</th></tr></thead>
               <tbody>
                 {(resp.data as Responsable[]).map((r) => (
                   <tr key={r.email}>
                     <td>{r.email}{r.propio && " (tú)"}</td>
-                    <td>{r.rol ? ROLES[r.rol] : "—"}</td>
-                    <td>{r.caja_ingresos ?? "Sin asignar"}</td>
-                    <td>{r.caja_ahorro ?? "Sin asignar"}</td>
+                    <td data-rotulo="Rol">{r.rol ? ROLES[r.rol] : "—"}</td>
+                    <td data-rotulo="Caja principal">{r.caja_ingresos ?? "Sin asignar"}</td>
+                    <td data-rotulo="Caja de ahorro">{r.caja_ahorro ?? "Sin asignar"}</td>
                   </tr>
                 ))}
                 {(resp.data as Responsable[]).length === 0 && <tr><td colSpan={4} className="vacio">Nadie tiene caja asignada.</td></tr>}
@@ -103,15 +103,15 @@ async function Habitual({ searchParams }: Pick<PageProps<"/ahorros/habitual">, "
         <>
           <p className="hint" role="status">{total ? `${total} ${total === 1 ? "vehículo" : "vehículos"}` : ""}</p>
           <div className="recent" role="region" aria-label="Vehículos con ahorro habitual" tabIndex={0}>
-            <table className="tbl">
+            <table className="tbl apilada">
               <thead><tr><th scope="col">Socio</th><th scope="col">Código</th><th scope="col">Placa</th><th scope="col" className="num">Por semana</th>{edita && <th scope="col"><span className="sr-only">Acciones</span></th>}</tr></thead>
               <tbody>
                 {filas.map((f) => (
                   <tr key={f.vehiculo_id}>
                     <td className="cut" title={f.nombre}>{f.nombre}</td>
-                    <td>{f.codigo}</td>
-                    <td className="num">{f.placas ? formatearPlaca(f.placas) : "—"}</td>
-                    <td className="num">{formatearBs(aCentavos(Number(f.importe)))}</td>
+                    <td data-rotulo="Código">{f.codigo}</td>
+                    <td className="num" data-rotulo="Placa">{f.placas ? formatearPlaca(f.placas) : "—"}</td>
+                    <td className="num" data-rotulo="Por semana">{formatearBs(aCentavos(Number(f.importe)))}</td>
                     {edita && (
                       <td>
                         <div className="frm-pie">
