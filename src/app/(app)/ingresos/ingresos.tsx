@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
-import Link from "next/link";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Combobox } from "@/components/combobox";
@@ -27,7 +26,7 @@ import { llaveDe } from "@/lib/contingencia";
 import { useFijarPapel, usePapel } from "../caja/contingencia/papel";
 import { EntraA, useCajas } from "../caja/entra-a";
 import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
-import { tasaTexto } from "@/lib/tesoreria-entrada";
+import { tasaTexto, tasaDe } from "@/lib/tesoreria-entrada";
 import type { Tasa } from "../ahorros/datos";
 
 // precio en centavos (null si el concepto es de importe libre); libre: la persona escribe el importe.
@@ -450,7 +449,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                   <option value="USD">Dólares (USD)</option>
                 </select>
                 <span id="in-moneda-h" className="hint">
-                  {enDolares && tasa.valor !== null ? `${papel ? "Tasa de ese día" : "Tasa de hoy"}: ${tasaTexto(tasa.valor)} Bs por dólar.${equivale ? ` Equivale a ${equivale}.` : ""}`
+                  {enDolares && tasa.valor !== null ? `${tasa.de ? `Última tasa: ${tasaDe(tasa.valor, tasa.de)}.` : `${papel ? "Tasa de ese día" : "Tasa de hoy"}: ${tasaTexto(tasa.valor)} Bs por dólar.`}${equivale ? ` Equivale a ${equivale}.` : ""}`
                     : concepto && !libre ? "Precio fijo: se cobra en bolivianos." : ""}
                 </span>
               </div>
@@ -489,8 +488,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
               )}
             </div>
             {faltaTasa && (
-              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio {papel ? "de ese día" : "de hoy"}: sin ella no se cobra en dólares.{" "}
-                {escribe(rol) ? <Link href="/configuracion/cambio" className="enlace">Registrar la tasa</Link> : "La registra Contabilidad"}.</span></p>
+              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No hay ninguna tasa de cambio registrada{papel ? " hasta ese día" : ""}: sin ella no se cobra en dólares.</span></p>
             )}
             {!elige && avisoFondo && <p className="err" role="alert"><Icono nombre="circle-alert" />{avisoFondo}</p>}
 
@@ -538,7 +536,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                     <dt>Concepto</dt><dd>{concepto?.nombre ?? "—"}</dd>
                     {concepto && !libre && concepto.precio !== null && <><dt>Precio</dt><dd className="num">{formatearBs(concepto.precio)}{cantidad > 1 ? ` × ${cantidad}` : ""}</dd></>}
                     {pide && <><dt>Gestión</dt><dd className="num">{gestionSel || "—"}</dd></>}
-                    {enDolares && <><dt>{papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd className="num">{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                    {enDolares && <><dt>{tasa.de ? "Última tasa" : papel ? "Tasa de ese día" : "Tasa de hoy"}</dt><dd className="num">{tasa.valor === null ? "Falta" : tasa.de ? tasaDe(tasa.valor, tasa.de) : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
                     {equivale && <><dt>Equivale a</dt><dd className="num">{equivale}</dd></>}
                   </dl>
                 </div>

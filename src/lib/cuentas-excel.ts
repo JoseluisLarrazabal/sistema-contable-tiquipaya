@@ -38,7 +38,7 @@ export function hojaEstadoCuenta(l: Lista, fichas: Ficha[], org: string, persona
     for (const m of f.movimientos.filter((x) => !x.anulado)) {
       const origen = m.clase === "origen", c = aCentavos(Number(m.importe));
       saldo += signo(m);
-      filas.push([texto(origen ? "Origen de la deuda" : m.operacion_id ? TIPOS[tipo].movimiento : "Rendición o condonación"), fecha(m.fecha),
+      filas.push([texto(origen ? "Origen de la deuda" : m.operacion_id ? TIPOS[tipo].movimiento : "Rendición o traslado"), fecha(m.fecha),
         texto(m.serie ? `${m.serie} ${String(m.numero).padStart(6, "0")}` : `Asiento N.º ${m.asiento_numero ?? "—"}`),
         origen ? num(c / 100) : texto(""), origen ? texto("") : num(c / 100), num(saldo / 100)]);
     }
