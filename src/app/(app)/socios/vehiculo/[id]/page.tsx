@@ -7,11 +7,11 @@ import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
-import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
+import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, marcarDerechoTrabajo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
 import { Fecha, Motivo, SelectLinea } from "../../campos";
-import { CamposModalidad } from "../modalidad";
+import { CamposDerecho, CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
-import { autorizacionHojas, bloqueos, fichaVehiculo, hojasPrevias, idValido, ultimaGestionPrevia, type Historia } from "../../datos";
+import { autorizacionHojas, bloqueos, derechoTrabajo, fichaVehiculo, hojasPrevias, idValido, ultimaGestionPrevia, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
@@ -62,6 +62,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const paga = porHojas || v.modalidad === "camioneta" || v.modalidad === "radio_movil" || anual;
   const conPrevias = ctx.rol === "CON" && paga;
   const autorizacion = paga && v.baja_fecha === null ? await autorizacionHojas(id) : null;
+  const derecho = porHojas ? await derechoTrabajo(id) : null;
+  const marcado = derecho !== null && derecho.hasta === null; // sin fecha de fin: se puede quitar; si no, se puede volver a poner
   const unidad = porHojas ? "hojas" : "semanas";
   const [previas, tope] = conPrevias ? await Promise.all([hojasPrevias(id), ultimaGestionPrevia()]) : [[], 0];
   const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
@@ -101,6 +103,12 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
         <AvisoBloqueo filas={bloqueado} />
         {baja && (
           <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
+        )}
+        {derecho && !baja && (
+          <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span>
+            <b>{derecho.desde > hoyIso() ? `Derecho al trabajo a partir del ${formatearFecha(derecho.desde)}: hasta entonces compra hoja de ruta.` : `Derecho al trabajo desde el ${formatearFecha(derecho.desde)}: no compra hoja de ruta.`}</b> {derecho.motivo}
+            {derecho.hasta && <> · Vuelve a la hoja de ruta el {formatearFecha(derecho.hasta)}: {derecho.motivo_fin}</>}
+          </span></div></div>
         )}
         {autorizacion && (
           <div className="warns"><div className="warn"><Icono nombre="circle-alert" /><span><b>Autorizado a seguir comprando sin pagar las gestiones anteriores.</b> {autorizacion.motivo}</span></div></div>
@@ -149,6 +157,17 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                   <Motivo id="tr-motivo" />
                 </FormAccion>
               </details>
+              {porHojas && (
+                <details className="acc" name="acciones">
+                  <summary>{marcado ? "Volver a la hoja de ruta" : "Poner derecho al trabajo"}</summary>
+                  <p className="hint">{marcado ? "Desde esa semana vuelve a comprar hoja de ruta. Lo que deba de derecho al trabajo se cobra primero." : "Desde esa semana paga derecho al trabajo en lugar de la hoja. Las hojas de gestiones pasadas que deba se cobran primero; las atrasadas de esta gestión se pueden nivelar después."}</p>
+                  <FormAccion accion={marcarDerechoTrabajo} boton={marcado ? "Volver a la hoja de ruta" : "Poner derecho al trabajo"}>
+                    <input type="hidden" name="vehiculo" value={v.id} />
+                    <input type="hidden" name="activar" value={marcado ? "false" : "true"} />
+                    <CamposDerecho pre="dt-" />
+                  </FormAccion>
+                </details>
+              )}
               <details className="acc" name="acciones">
                 <summary>Dar de baja el vehículo</summary>
                 <FormAccion accion={darBajaVehiculo} boton="Dar de baja">

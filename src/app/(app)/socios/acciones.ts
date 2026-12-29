@@ -2,7 +2,7 @@
 
 import { crearAccion } from "@/lib/accion";
 import { aBs, parsearMonto } from "@/lib/dinero";
-import { entero, fecha, Invalida, modalidad, numeroMovil, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
+import { entero, fecha, Invalida, maxDesdeDerecho, modalidad, numeroMovil, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
 const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
@@ -45,12 +45,22 @@ export const darBajaAfiliacion = accion(async (f, rpc) => {
 });
 
 export const registrarVehiculo = accion(async (f, rpc) => {
-  const id = await rpc("registrar_vehiculo", {
+  const datos = {
     p_codigo: texto(f, "codigo", "Código", 20), p_modalidad: modalidad(f, "modalidad"), p_linea_id: uuidOpcional(f, "linea"),
     p_placa: placa(f, "placa"), p_titular_id: uuid(f, "persona", "Elige el titular."), p_desde: fecha(f, "desde"),
     p_es_doble: f.get("es_doble") === "true", p_nro_movil: numeroMovil(f),
-  });
+  };
+  // Con la casilla, el alta y la marca van en la misma transacción.
+  const id = f.get("derecho") === "on"
+    ? await rpc("registrar_vehiculo_derecho", { ...datos, p_motivo: texto(f, "derecho_motivo", "Carta o solicitud", 200, true), p_derecho_desde: fecha(f, "derecho_desde", maxDesdeDerecho()) })
+    : await rpc("registrar_vehiculo", datos);
   return { ok: "Vehículo registrado.", ir: `/socios/vehiculo/${id as string}` };
+});
+
+export const marcarDerechoTrabajo = accion(async (f, rpc) => {
+  const activar = f.get("activar") === "true";
+  await rpc("marcar_derecho_trabajo", { p_vehiculo: uuid(f, "vehiculo"), p_activar: activar, p_desde: fecha(f, "desde", maxDesdeDerecho()), p_motivo: texto(f, "motivo", "Carta o solicitud", 200, true) });
+  return { ok: activar ? "Paga derecho al trabajo." : "Vuelve a la hoja de ruta." };
 });
 
 export const cambiarPlaca = accion(async (f, rpc) => {

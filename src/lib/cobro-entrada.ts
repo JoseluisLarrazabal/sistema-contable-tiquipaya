@@ -22,7 +22,8 @@ export function entradaCobroValida(lunes: unknown, ahorro: unknown, totalEsperad
 export type EnvioCobro = { precio?: number; caja?: string; cajaAhorro?: string } & (
   // atraso: las primeras n semanas de lunes ya pasaron (sin hoja, a otra tarifa en centavos). La base recibe n y rechaza si ya no coincide.
   | { modo: "hoja"; lunes: string[]; ahorro: number | null; total: number; atraso?: { n: number; precio: number } }
-  | { modo: "frecuencia_semanal"; lunes: string[]; total: number }
+  // derecho: las semanas son de derecho al trabajo (mismo orden y mismos precios por gestión; otra función de la base).
+  | { modo: "frecuencia_semanal"; lunes: string[]; total: number; derecho?: boolean }
   | { modo: "frecuencia_anual"; gestion: number; total: number } // volqueta: un pago por gestión
   | { modo: "nivelacion"; gestion: number; total: number; cantidad?: number; unidad?: "hojas" | "semanas" }); // cantidad y unidad: solo para mostrar el panel; la base no los recibe
 
@@ -53,7 +54,7 @@ export function llamadaDeCobro(clave: string, vehiculo: string, e: EnvioCobro): 
   const base = { p_clave: clave, p_vehiculo: vehiculo, p_total_esperado: e.total, ...(e.precio !== undefined && { p_precio: e.precio }), ...(e.caja && { p_caja: e.caja }) };
   switch (e.modo) {
     case "hoja": return ["cobrar_hojas", { ...base, p_lunes: e.lunes, p_ahorro: e.ahorro, p_atrasadas: e.atraso?.n ?? 0, ...(e.cajaAhorro && { p_caja_ahorro: e.cajaAhorro }) }];
-    case "frecuencia_semanal": return ["cobrar_frecuencias", { ...base, p_lunes: e.lunes }];
+    case "frecuencia_semanal": return [e.derecho ? "cobrar_derecho" : "cobrar_frecuencias", { ...base, p_lunes: e.lunes }];
     case "frecuencia_anual": return ["cobrar_frecuencia_anual", { ...base, p_gestion: e.gestion }];
     case "nivelacion": return ["nivelar_hojas", { ...base, p_gestion: e.gestion }];
   }

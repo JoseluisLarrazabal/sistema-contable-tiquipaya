@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { Campo } from "@/components/campo";
 import { Fecha } from "../campos";
-import { ETIQUETA_MODALIDAD, MODALIDADES } from "@/lib/socios-entrada";
+import { ETIQUETA_MODALIDAD, maxDesdeDerecho, minDesdeDerecho, MODALIDADES } from "@/lib/socios-entrada";
 
 // Modalidad, número de móvil (solo radio móvil, ID-05) y herramienta. `pre` distingue los ids cuando el formulario edita.
 // `alta` (hoy, solo al registrar) pone la fecha de entrada, después de `children`: su ayuda depende de la modalidad.
 export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta, children }: { pre?: string; modalidad?: string; nroMovil?: string | null; doble?: boolean; alta?: string; children?: React.ReactNode }) {
   const [elegida, setElegida] = useState(modalidad ?? "hoja_ruta");
+  const [derecho, setDerecho] = useState(false);
   return (
     <>
       <div className="field">
@@ -26,8 +27,27 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta, ch
         </select>
       </div>
       {children}
+      {alta && elegida === "hoja_ruta" && (
+        <>
+          <label className="chk">
+            <input type="checkbox" name="derecho" checked={derecho} onChange={(e) => setDerecho(e.target.checked)} />
+            <span>Derecho al trabajo: paga cada semana a Bolsa Común en lugar de comprar hoja de ruta</span>
+          </label>
+          {derecho && <CamposDerecho pre={pre} name="derecho_desde" motivo="derecho_motivo" />}
+        </>
+      )}
       {alta && <Fecha id="desde" hoy={alta} etiqueta="Vigente desde"
         ayuda={`Fecha en que entró al sindicato.${elegida === "hoja_ruta" ? " Si entró después del 1 de julio, cumple con 27 hojas." : ""} Vacía: hoy.`} />}
+    </>
+  );
+}
+
+// Desde qué semana rige (cuenta entera, desde su lunes) y el papel que lo respalda.
+export function CamposDerecho({ pre = "", name = "desde", motivo = "motivo" }: { pre?: string; name?: string; motivo?: string }) {
+  return (
+    <>
+      <Campo id={`${pre}derecho-desde`} name={name} type="date" min={minDesdeDerecho()} max={maxDesdeDerecho()} etiqueta="Rige desde" ayuda="Cuenta la semana entera. Vacía: la semana en curso." />
+      <Campo id={`${pre}derecho-motivo`} name={motivo} etiqueta="Carta o solicitud (obligatorio)" required maxLength={200} />
     </>
   );
 }

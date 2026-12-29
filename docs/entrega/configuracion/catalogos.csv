@@ -15,6 +15,7 @@ serie;EG;Egresos;0;;;;;;;listo;;
 serie;IN;Otros ingresos;0;;;;;;;listo;;
 serie;TR;Traspasos;0;;;;;;;listo;;
 serie;RC;Cobros de deudas y préstamos;0;;;;;;;listo;;
+serie;DT;Derecho al trabajo;0;;;;;;;listo;;
 banco;BANCO;Banco cuenta principal M/N;general;1110301;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
 banco;BANCO-AH;Banco cuenta Otros Ingresos M/N;ahorro;1110302;BOB;;;;;por validar;Nombre del banco y número de cuenta. El número no se guarda en el repositorio: ver README;
 caja;ING;Caja general Contadora M/N;ingresos;1110101;BOB;;;BANCO;;listo;;
