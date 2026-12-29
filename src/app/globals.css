@@ -204,6 +204,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .legend .l-sel { background: var(--color-accent); border-width: 2px; }
 .legend .l-cur { box-shadow: inset 0 4px 0 var(--color-ink); }
 .legend .l-fija { background: var(--color-accent); box-shadow: inset 0 -4px 0 var(--color-ink); }
+.legend .l-cond { border-style: double; border-width: 3px; }
 .legend .l-debe { border-bottom-width: 3px; }
 .weeks-empty { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 170px; color: var(--color-ink-mute); text-align: center; }
 .weeks-box .err { margin-top: 10px; }
