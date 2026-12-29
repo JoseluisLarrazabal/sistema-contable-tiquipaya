@@ -16,6 +16,8 @@ Actualizado el 29-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 
 ### Siguiente paso concreto
 
+**En curso (29-dic): correcciones del QA del 28-dic**, ordenadas por el CTO: [`plan-correcciones-qa-28-dic.md`](plan-correcciones-qa-28-dic.md), con el estado por parte. La carga de socios ya se aplicó el 29-dic (1025 personas, 949 vehículos activos, 130 de baja, 169 bloqueos).
+
 **Retomar aquí (29-dic).** Los 25 puntos de la contadora y los socios bloqueados están en producción (#179 a #189); estado por parte en [`plan-correcciones-contadora.md`](plan-correcciones-contadora.md). Falta, en este orden:
 
 1. **Segunda carga de socios (la corre el CTO):** `bash ~/carga-socios/cargar.sh`. Primero solo revisa y deja la lista exacta en `~/carga-socios/` (`-bloqueados-a-cargar.csv`, `-detalle.csv`, `-inactivos-ya-cargados.csv`); escribe solo si se confirma con «CARGAR». Usa las copias corregidas del 29-dic (926 personas, 861 vehículos, 169 bloqueados, 1 fila sin línea). Hasta entonces no hay nadie bloqueado. A mano después: la marca «Derecho al trabajo» de los dos vehículos que lo pagan, con su carta.

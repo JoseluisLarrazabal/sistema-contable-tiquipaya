@@ -1,0 +1,82 @@
+# Plan: correcciones del QA del 28-dic
+
+| | |
+|---|---|
+| Origen | QA del 28-dic: Anett con la contadora (4:08 y 4:24 p. m.) y el CEO (4:21 p. m.). Lo pasó el CTO el 29-dic con la orden de implementarlo completo |
+| Regla si chocan | Vale lo más reciente. Ambos vienen confirmados por la contadora |
+| Publicación | Permiso permanente del CTO del 28-dic: lo que esté listo se publica y se le informa. Borrar datos se sigue preguntando |
+
+## Seguimiento
+
+| Parte | Qué | Migración | Pruebas | Estado |
+|---|---|---|---|---|
+| A. Socios y vehículos | Baja sin perder la placa, dar de baja a un socio, modelo y año, «Categoría», cambio de categoría y de herramienta | `20270221000000` | 237 | En curso |
+| B. Ventanilla, cajas y egresos | «Caja o banco», reposición en Otros ingresos, conceptos sin monto, cada quien ve sus cajas, los dos bancos, conceptos de egreso que faltan | `20270222000000` | 238 | En curso |
+| C. Cobros y Kardex | Hojas pendientes junto a frecuencias, los tres datos sobre las semanas, «Falta pagar», buscador de línea | `20270225000000` | 242 | Después de D |
+| D. Ahorro por vehículo | Saldo, habitual, consulta, registro por separado y devolución por vehículo | `20270224000000` | 240 y 241 | En curso |
+| E. Materiales y reportes | Fechas e impresión del stock, reporte de varias cajas | `20270223000000` | 239 | En curso |
+| F. Impresión en Windows | Los recibos salen diminutos en el equipo de la contadora | — | unitarias | En curso |
+
+Se unen y se aplican por orden de migración: A, B, E, D, C. F no lleva migración.
+
+## Cómo se interpretó
+
+- **Reposición de material.** Anett pidió su recibo térmico en «Vender material»; 13 minutos después el CEO pidió quitarla de ahí. Se quita de Vender y se cobra en «Otros ingresos», también la auxiliar, con recibo en rollo.
+- **«No hay registro de ahorro por separado» (CEO).** Está en una lista de cosas por corregir, y es posterior a la regla del 28-dic que lo había quitado: se repone el registro de ahorro sin hoja, ahora por vehículo. Se apaga cambiando una sola función (`app.admite_ahorro_suelto`).
+- **Ahorro por vehículo.** Cada vehículo tiene su saldo. Si cambió de titular, lo que ahorró el anterior sigue a su nombre con ese vehículo: así cuadra con el auxiliar contable por persona y con la devolución por venta de la línea.
+- **«Quitar todas las cuentas que no son» (CEO, Caja).** No se borra ninguna: una caja con movimientos no se puede borrar. Se dejan de mostrar las que nadie usa. Contabilidad ve la suya general, la de ahorro y la de dólares, y los bancos; la auxiliar, las dos suyas.
+- **Los dos bancos.** El general ya existía. Se crea el de ahorros en `1110302` («Banco cuenta Otros Ingresos M/N», nombre del CEO del 26-dic) con el banco y el número por completar en Configuración.
+- **«Cambio de línea de 120 a Z12» y «cambio de herramienta es cambio de placa».** Dos acciones con fecha en la ficha: «Cambiar de categoría» y «Cambiar de herramienta (placa)».
+
+## A. Socios y vehículos
+
+1. Al dar de baja un vehículo se cierra su placa y `v_vehiculos.placa_actual` queda vacía. La vista devuelve la última placa y el último titular de un vehículo de baja, en columnas propias o en las mismas si ningún consumidor usa el vacío para decidir. Se revisa cada pantalla que muestra placa (ficha del socio, buscador, kardex, listas, reactivar, que propone la última placa y el último titular).
+2. «Dar de baja al socio» en su ficha: una función nueva y atómica, con fecha y motivo, que cierra sus afiliaciones abiertas y da de baja sus vehículos vigentes. Antes de confirmar muestra qué vehículos se dan de baja y avisa si tienen deuda o ahorro por devolver; no lo impide. CON y ADM.
+3. `modelo` (texto, hasta 60) en `app.vehiculo`, en la vista, en el alta y en la edición. El año ya existe: se agrega al alta. Los dos se ven en la ficha.
+4. «Línea» pasa a «Categoría» en Socios y en la ficha y el alta del vehículo. En el Kardex, los recibos y los reportes sigue «Línea»: el pedido nombra solo Socios y Vehículo.
+5. «Cambiar de categoría» con fecha y motivo, y su historial visible en la ficha. «Cambiar la placa» pasa a «Cambiar de herramienta (placa)».
+
+## B. Ventanilla, cajas y egresos
+
+1. «Otros ingresos» y «Vender material»: el campo «Moneda» se reemplaza por «Caja o banco»; la moneda sale de lo elegido. Con banco se pide el número de boleta o de operación, igual que los demás movimientos de banco, y el asiento va a la cuenta del banco. El banco de ahorros no se ofrece: el ahorro no se mezcla con ingresos.
+2. Los conceptos de «Otros ingresos» se listan sin el monto. El precio sigue apareciendo al elegir.
+3. La reposición sale de Vender y entra en Otros ingresos (la base ya se lo permite a la auxiliar).
+4. Cajas y arqueo muestran solo las cajas de quien mira; Contabilidad ve además los bancos. ADM y quien fiscaliza ven las que alguien usa o que tienen movimientos, y los bancos. `caja_diaria` la usa también el resumen del día: no se filtra ahí.
+5. La migración asigna la caja en dólares a quien tiene la caja principal en bolivianos, si esa caja no tiene a nadie, y crea el banco de ahorros.
+6. Conceptos de egreso para las cuentas de gasto que se pagan y no tenían: `6110103`, `6110104`, `6110105`, `6110106`, `6110111`, `6110304`, `6110503`, `6110602`, `6110801`, `6110802`, `6110903`, `6111005`, `6120101`, `6120102`, `6120104`, `6120105`, `6120106`, `6120203`, `6120204`, `6130104`, `6310103` y `5120101`. No entran depreciaciones, ajustes, diferencias de cambio ni costo de materiales vendidos: no se pagan por caja.
+
+## C. Cobros y Kardex
+
+1. La pantalla de frecuencias pendientes pasa a «Falta pagar», con hojas de ruta y frecuencias. Se entra desde Cobros y desde el Kardex, donde el enlace «Frecuencias pendientes» pasa a «Falta pagar».
+2. Encima de las semanas, en Cobros: pagadas, las que debe y, solo en hojas de ruta, cuántas faltan para el mínimo de nivelación (48). Las frecuencias no tienen mínimo: deben tener las 52.
+3. El filtro «Línea» del Kardex es un buscador (`Combobox`).
+
+## D. Ahorro por vehículo
+
+Hoy todo se calcula por persona. En producción no hay ningún ahorro registrado, así que no hay saldos que repartir.
+
+1. El saldo es por vehículo, persona y moneda. Lo que no tenga vehículo (saldos de apertura) se sigue viendo como «Sin vehículo».
+2. El tope de la devolución y la anulación se comprueban con ese saldo.
+3. El ahorro habitual es del vehículo.
+4. Consulta: se busca por placa, móvil o socio, y muestra un saldo por vehículo.
+5. «Ahorros» muestra en su menú registrar, devolver, consultar y habitual. Registrar por separado exige vehículo.
+6. Corregir un ahorro mal puesto lo pasa a otro vehículo.
+
+## E. Materiales y reportes
+
+1. Materiales: desde y hasta. Muestra el stock al empezar, lo que entró, lo que salió y el stock al terminar.
+2. «Imprimir stock», en hoja carta.
+3. «Ingresos y egresos» admite varias cajas a la vez, en pantalla, impreso y en Excel.
+
+## F. Impresión en Windows
+
+El recibo no declara el tamaño del papel y usa el que tenga elegido Chrome. En Windows, si ahí dice Carta, la página se arma en carta y el controlador la reduce al rollo: sale a un tercio. En Linux la cola solo tiene papel de rollo y por eso salió bien.
+
+- El recibo declara 80 mm de ancho cuando se imprime en rollo.
+- Falta comprobarlo en ese equipo. Los pasos de configuración van en [`formatos-impresion.md`](formatos-impresion.md).
+
+## Verificación
+
+- Cada parte: `tsc`, unitarias, pgTAP de lo tocado, `build` y la pantalla en un navegador con datos ficticios.
+- Antes de publicar: CI verde, gates de la regla 2, respaldo y `--dry-run`.
+- Después: la base y la web en producción, solo lectura.
