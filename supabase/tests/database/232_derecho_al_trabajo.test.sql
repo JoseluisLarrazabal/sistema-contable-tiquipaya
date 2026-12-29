@@ -2,7 +2,7 @@
 -- de la hoja. La marca rige por fecha, no cuenta para ningún beneficio y todo se paga en orden.
 -- Gestión 2027: del lunes 28-dic-2026 (semana 1); la 2028 empieza el 27-dic-2027. El 10-mar-2027 es miércoles de la semana 11.
 begin;
-select plan(71);
+select plan(82);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
   select coalesce((app.contingencia() ->> 'fecha')::date, current_setting('test.hoy')::date) $$;
@@ -213,6 +213,33 @@ select is(pg_temp.falta('g', 2027), 'al_dia 0 de 0', 'alta en agosto: tampoco');
 select set_config('test.hoy', '2028-01-05', true);
 select is((select count(*)::int from app.hojas_debidas(pg_temp.org(), pg_temp.v('m'), 2028))
         + (select count(*)::int from app.hojas_debidas(pg_temp.org(), pg_temp.v('g'), 2028)), 0, 'en 2028 se les cobra sin nivelar');
+
+-- una semana de derecho resta una semana, no borra las hojas anteriores al alta
+select set_config('test.hoy', '2027-03-10', true);
+select pg_temp.veh('v', 'hoja_ruta', '1007AAA'), pg_temp.veh('s', 'hoja_ruta', '1008AAA');
+select is(pg_temp.marcar('v', true), 'ok', 'marca de v: true');
+select set_config('test.hoy', '2027-03-17', true);
+select is(pg_temp.marcar('v', false), 'ok', 'marca de v: false');
+select is(pg_temp.falta('v', 2027), 'falta 51 de 51', 'un vehículo antiguo con una semana de derecho debe las otras 51');
+select set_config('test.hoy', '2027-08-11', true);
+insert into ids select 'ag', public.registrar_vehiculo('AG', 'hoja_ruta', null, '3004DER', pg_temp.v('socio'));
+select public.dar_baja_vehiculo(pg_temp.v('s'), date '2027-08-10', 'baja de prueba');
+insert into ids select 'z', public.registrar_vehiculo_derecho('Z', 'hoja_ruta', null, '1008AAA', pg_temp.v('socio'), 'carta');
+select is(pg_temp.falta('z', 2027) || ' + ' || app.semanas_derecho(pg_temp.org(), pg_temp.v('z'), 2027), 'falta 32 de 32 + 20',
+  'la misma placa vuelta a registrar con la marca no es un vehículo nuevo: hojas y derecho suman 52');
+select set_config('test.hoy', '2027-10-06', true); -- semana 41
+select is(pg_temp.marcar('ag', true), 'ok', 'marca de ag: true');
+select is(pg_temp.falta('ag', 2027) || ' + ' || app.semanas_derecho(pg_temp.org(), pg_temp.v('ag'), 2027), 'falta 15 de 15 + 12',
+  'alta en agosto marcada en octubre: hojas y derecho suman las 27');
+select set_config('test.hoy', '2027-11-03', true); -- semana 45
+insert into ids select 'n1', public.registrar_vehiculo('N1', 'hoja_ruta', null, '3005DER', pg_temp.v('socio'));
+insert into ids select 'n2', public.registrar_vehiculo_derecho('N2', 'hoja_ruta', null, '3006DER', pg_temp.v('socio'), 'carta');
+select is(pg_temp.marcar('n1', true), 'ok', 'marca de n1: true');
+select set_config('test.hoy', '2027-11-10', true);
+select is(pg_temp.marcar('n1', false), 'ok', 'se quita a n1');
+select is(pg_temp.marcar('n2', false), 'ok', 'y a n2');
+select is(pg_temp.falta('n1', 2027), 'falta 26 de 26', 'alta en noviembre, marcada una semana: 27 menos 1');
+select is(pg_temp.falta('n2', 2027), 'falta 26 de 26', 'y lo mismo si el alta fue con la marca');
 
 -- ============================================================ condonadas, semana 52 y gestiones pasadas
 select set_config('test.hoy', '2027-03-10', true);
