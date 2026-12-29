@@ -2,7 +2,7 @@
 -- de la hoja. La marca rige por fecha, no cuenta para ningún beneficio y todo se paga en orden.
 -- Gestión 2027: del lunes 28-dic-2026 (semana 1); la 2028 empieza el 27-dic-2027. El 10-mar-2027 es miércoles de la semana 11.
 begin;
-select plan(40);
+select plan(41);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
   select coalesce((app.contingencia() ->> 'fecha')::date, current_setting('test.hoy')::date) $$;
@@ -165,7 +165,7 @@ select pg_temp.flush();
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('b'), 2027, 49, false, null);
 select set_config('test.hoy', '2027-12-08', true); -- semana 50
-select pg_temp.marcar('b', true);
+select is(pg_temp.marcar('b', true), 'ok', 'otro vehículo se marca desde la semana en curso');
 select set_config('test.hoy', '2028-01-05', true); -- semana 2 de 2028
 select pg_temp.aux();
 select is(pg_temp.derecho(10, 'b', 320, pg_temp.lun(50), pg_temp.lun(51), pg_temp.lun(52), pg_temp.lun(1, 2028), pg_temp.lun(2, 2028)), 'ok',
