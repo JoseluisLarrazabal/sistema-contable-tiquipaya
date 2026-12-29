@@ -101,7 +101,7 @@ export function Lista({ d, vista, filtro, c, puedeCobrar, verRecibos }: {
         {paginas > 1 && (
           <nav aria-label="Páginas de la lista" className="rep-acciones rep-ui">
             <button type="button" className="btn" disabled={actual === 0} onClick={() => setPagina(actual - 1)}>Anterior</button>
-            <span>Página {actual + 1} de {paginas}</span>
+            <span role="status">Página {actual + 1} de {paginas}</span>
             <button type="button" className="btn" disabled={actual === paginas - 1} onClick={() => setPagina(actual + 1)}>Siguiente</button>
             <span className="hint">El total y la impresión son de toda la lista.</span>
           </nav>
