@@ -16,6 +16,10 @@ Actualizado el 29-dic-2026. Con este archivo, los planes que enlaza, Linear y gi
 
 ### Siguiente paso concreto
 
+**QA del sistema completo (29-dic): hecho, sin cambios en el sistema.** 25 defectos (4 graves), flujos repetitivos y lo no probado: [`informe-qa-2026-12-29.md`](informe-qa-2026-12-29.md). Corregirlos espera al CTO; el orden propuesto está al final.
+
+**Socios, registro histórico (29-dic):** el CTO pidió cargar toda la lista sin excepción y corrió la carga a las 13:54: 19 personas, 13 vehículos de baja y 49 afiliaciones cerradas. No queda ninguna fila fuera. Ninguno queda activo. Falta que corra la corrección de las dos cuentas de banco.
+
 **Correcciones del QA del 28-dic: terminadas y en producción (29-dic, #190 a #195).** Qué quedó, cómo se interpretó y lo que falta verificar: [`plan-correcciones-qa-28-dic.md`](plan-correcciones-qa-28-dic.md). Falta del sindicato: banco y número de la cuenta de ahorros, e imprimir un recibo en el equipo Windows de la contadora con el papel de rollo elegido en Chrome ([`formatos-impresion.md`](formatos-impresion.md)). La carga de socios ya se aplicó el 29-dic (1025 personas, 949 vehículos activos, 130 de baja, 169 bloqueos).
 
 **Retomar aquí (29-dic).** Los 25 puntos de la contadora y los socios bloqueados están en producción (#179 a #189); estado por parte en [`plan-correcciones-contadora.md`](plan-correcciones-contadora.md). Falta, en este orden:
