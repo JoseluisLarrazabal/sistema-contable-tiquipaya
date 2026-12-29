@@ -62,7 +62,7 @@ export const guardarPrecio = accionCon(async (f, rpc) => {
   const c = await concepto(cod);
   if (!c || c.importe_libre) throw new Invalida("Este concepto no lleva precio fijo.", "precio");
   const cent = parsearMonto(crudo(f, "precio"));
-  if (cent === null || cent <= 0) throw new Invalida("Precio: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 90 o 90,50).", "precio");
+  if (cent === null || cent <= 0) throw new Invalida("Precio: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 90, 90,50 o 1.234,00).", "precio");
   const rige = desde(f, "desde");
   const reparto = leerReparto(f);
   if (reparto.length) exigirReparto(reparto, cent);

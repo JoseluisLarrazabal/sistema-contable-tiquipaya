@@ -19,7 +19,7 @@ export const registrarTraspasoFondo = accion(async (f, rpc) => {
   if (!hacia) throw new Invalida("Elige el fondo al que va.", "hacia");
   if (desde === hacia) throw new Invalida("Elige un fondo distinto del que sale.", "hacia");
   const importe = parsearMonto(crudo(f, "importe"));
-  if (importe === null || importe <= 0) throw new Invalida("Escribe un importe mayor que cero, con hasta 2 decimales.", "importe");
+  if (importe === null || importe <= 0) throw new Invalida("Escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 1234 o 1.234,00).", "importe");
   const dia = fecha(f, "fecha");
   if (!dia) throw new Invalida("Elige la fecha.", "fecha");
   const d = await rpc("registrar_traspaso_fondo", {

@@ -153,7 +153,7 @@ export function leerReparto(f: FormData): Reparto[] {
   for (const [k, v] of f.entries()) {
     if (!k.startsWith("rep.") || typeof v !== "string" || v.trim() === "") continue;
     const c = parsearMonto(v);
-    if (c === null || c <= 0) throw new Invalida(`Reparto: el importe de ${k.slice(4)} debe ser mayor que cero, con hasta 2 decimales.`, "reparto");
+    if (c === null || c <= 0) throw new Invalida(`Reparto: el importe de ${k.slice(4)} debe ser mayor que cero, con hasta 2 decimales (por ejemplo 1234 o 1.234,00).`, "reparto");
     out.push({ fondo: k.slice(4), importe: c / 100 });
   }
   return out;

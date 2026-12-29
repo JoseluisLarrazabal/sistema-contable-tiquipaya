@@ -13,7 +13,7 @@ const accion = crearAccion("ahorro-habitual", "/ahorros/habitual", "AUX", "SEC",
     return { ok: "Ahorro habitual quitado." };
   }
   const c = parsearMonto(String(f.get("importe") ?? ""));
-  if (c === null || c < 10) throw new Invalida("Escribe un monto por semana como 10 o 10,50, desde 0,10.", "importe");
+  if (c === null || c < 10) throw new Invalida("Escribe un monto por semana como 10, 10,50 o 1.234,00, desde 0,10.", "importe");
   const antes = (await rpc("guardar_ahorro_habitual", { ...datos, p_importe: aBs(c) })) as number | string | null;
   const a = antes === null ? null : aCentavos(Number(antes));
   return { ok: `Ahorro habitual guardado: ${formatearBs(c)} por semana.${a !== null && a !== c ? ` Antes eran ${formatearBs(a)}.` : ""}` };

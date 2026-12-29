@@ -80,7 +80,7 @@ export function leerUso(f: FormData): ({ tipo: string } & Record<string, unknown
     if (!roles.length) throw new Invalida("Marca quién lo cobra.");
     const escrito = cobro === "precio" && !destino.reparto ? crudo(f, "precio") : "";
     const cent = escrito ? parsearMonto(escrito) : null;
-    if (escrito && !cent) throw new Invalida("Precio: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 90 o 90,50).", "precio");
+    if (escrito && !cent) throw new Invalida("Precio: escribe un importe mayor que cero, con hasta 2 decimales (por ejemplo 90, 90,50 o 1.234,00).", "precio");
     // Con reparto, el precio es su suma; solo lo manda quien puede ponerlo (la pantalla lo marca).
     const suma = destino.reparto && crudo(f, "precio_reparto") === "si" ? destino.reparto.reduce((s, x) => s + Math.round(x.importe * 100), 0) : null;
     const precio = cent ?? suma;

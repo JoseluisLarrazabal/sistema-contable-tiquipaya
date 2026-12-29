@@ -58,7 +58,7 @@ export const registrarVehiculo = accion(async (f, rpc) => {
   // El ahorro habitual se comprueba antes de registrar: si no vale, no se crea nada.
   const escrito = String(f.get("ahorro") ?? "").trim();
   const ahorro = escrito ? parsearMonto(escrito) : null;
-  if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10 o 10,50, desde 0,10, o déjalo vacío. No se registró el vehículo.", "ahorro");
+  if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10, 10,50 o 1.234,00, desde 0,10, o déjalo vacío. No se registró el vehículo.", "ahorro");
   // Con la casilla, el alta y la marca van en la misma transacción.
   const id = f.get("derecho") === "on"
     ? await rpc("registrar_vehiculo_derecho", { ...datos, p_motivo: texto(f, "derecho_motivo", "Carta o solicitud", 200, true), p_derecho_desde: fecha(f, "derecho_desde", maxDesdeDerecho()) })

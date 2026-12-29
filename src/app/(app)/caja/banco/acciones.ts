@@ -11,7 +11,7 @@ export const registrar = crearAccion("banco", "/caja", "CON")(async (f, rpc) => 
   if (!banco) throw new Invalida("Elige la cuenta del banco.", "banco");
   if (!concepto) throw new Invalida("Elige qué hizo el banco.", "concepto");
   const importe = parsearMonto(String(f.get("importe") ?? ""));
-  if (importe === null || importe <= 0) throw new Invalida("Escribe el importe en Bs, como 15 o 15,50.", "importe");
+  if (importe === null || importe <= 0) throw new Invalida("Escribe el importe en Bs, como 15, 15,50 o 1.234,00.", "importe");
   const r = (await rpc("registrar_movimiento_banco", {
     p_clave: randomUUID(),
     p_datos: {

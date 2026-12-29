@@ -75,7 +75,7 @@ export function validarCompra(e: EntradaCompra): Valida {
     const cantidad = cantidadEntera(l.cantidad), importe = centavos(l.importe);
     if (!l.articulo) return mal("lineas", `Línea ${i + 1}: elige el artículo.`);
     if (cantidad === null) return mal("lineas", `Línea ${i + 1}: la cantidad es un número entero mayor que cero.`);
-    if (importe === null) return mal("lineas", `Línea ${i + 1}: escribe cuánto costó, como 1500 o 1500,50.`);
+    if (importe === null) return mal("lineas", `Línea ${i + 1}: escribe cuánto costó, como 1500, 1500,50 o 1.234,00.`);
     if (lineas.some((x) => x.articulo === l.articulo)) return mal("lineas", `Línea ${i + 1}: el artículo está repetido; junta las cantidades.`);
     lineas.push({ articulo: l.articulo, cantidad, importe: importe / 100 });
   }
@@ -100,7 +100,7 @@ export function validarInicial(e: EntradaInicial): Valida {
   if (!texto(e?.articulo)) return mal("articulo", "Elige el artículo.");
   const cantidad = cantidadEntera(texto(e.cantidad)), valor = centavos(texto(e.valor));
   if (cantidad === null) return mal("cantidad", "Escribe cuántas unidades hay: un número entero mayor que cero.");
-  if (valor === null) return mal("valor", "Escribe cuánto valen en total, como 1500 o 1500,50.");
+  if (valor === null) return mal("valor", "Escribe cuánto valen en total, como 1500, 1500,50 o 1.234,00.");
   if (!texto(e.cuenta)) return mal("cuenta", "Elige la cuenta de contrapartida.");
   return { ok: true, datos: { articulo: e.articulo, cantidad, valor: valor / 100, cuenta: e.cuenta, ...(e.fondo ? { fondo: e.fondo } : {}) } };
 }
@@ -124,7 +124,7 @@ function contar(e: EntradaConteo): Valida {
   const contadas = Number(e.contadas), quedan = Number(e.quedan);
   if (contadas === quedan) return mal("contadas", "El conteo coincide con el sistema: no hay nada que ajustar.");
   const valor = texto(e.valor).trim() ? centavos(e.valor) : undefined;
-  if (valor === null || (quedan === 0 && valor === undefined)) return mal("valor", "Escribe cuánto valen en total, como 1500 o 1500,50.");
+  if (valor === null || (quedan === 0 && valor === undefined)) return mal("valor", "Escribe cuánto valen en total, como 1500, 1500,50 o 1.234,00.");
   return { ok: true, datos: { contadas, quedan, ...(valor === undefined ? {} : { valor: valor / 100 }) } };
 }
 
@@ -133,7 +133,7 @@ function corregirValor(e: EntradaConteo): Valida {
   if (!/^\d{1,7}$/.test(texto(e.quedan)) || !/^\d{1,11}(\.\d{1,2})?$/.test(texto(e.valen))) return mal("articulo", "Recarga la página e intenta de nuevo.");
   const quedan = Number(e.quedan), valen = Number(e.valen), valor = centavos(texto(e.valor));
   if (quedan === 0) return mal("articulo", "No queda ninguna unidad de ese artículo: no hay nada que valorar.");
-  if (valor === null) return mal("valor", "Escribe cuánto valen en total: un importe mayor que cero, como 1500 o 1500,50.");
+  if (valor === null) return mal("valor", "Escribe cuánto valen en total: un importe mayor que cero, como 1500, 1500,50 o 1.234,00.");
   if (valor === aCentavos(valen)) return mal("valor", "Ese es el valor que ya tienen: no hay nada que ajustar.");
   return { ok: true, datos: { contadas: quedan, quedan, valen, valor: valor / 100 } };
 }
