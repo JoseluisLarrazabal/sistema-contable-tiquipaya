@@ -64,6 +64,29 @@ type SaldoSub = { id?: string; subcuenta?: string; saldo_anterior: number; debe:
 export type Subcuentas = { desde: string; hasta: string; cuenta: Omit<Mayor["cuenta"], "moneda">; fondo?: Referencia; personas: (SaldoSub & { nombre?: string; vehiculos?: (SaldoSub & { placa?: string })[] })[];
   total: { subcuentas: number; saldo_anterior: number; debe: number; haber: number; saldo_final: number }; pendientes: Pendientes };
 
+// El buscador de subcuentas del Mayor: una por persona y vehículo, «Nombre · placa · código». El valor es «persona|vehículo», los dos parámetros de la URL.
+// Quien tiene vehículos lleva además su total (el código corto), que es a donde apunta su renglón en el libro de Subcuentas. El nombre elige ese total y la
+// placa, el vehículo; un vehículo de varias personas suma la opción de verlo entero, sin persona.
+export function opcionesSubcuenta(personas: Subcuentas["personas"]): { value: string; label: string; claves: string[] }[] {
+  const texto = (...partes: (string | undefined)[]) => partes.filter((x): x is string => !!x);
+  const opcion = (value: string, claves: string[], ...partes: (string | undefined)[]) => ({ value, claves, label: texto(...partes).join(" · ") });
+  const duenos = Map.groupBy(personas.flatMap((p) => (p.id ? p.vehiculos ?? [] : [])), (v) => v.id);
+  const compartido = (id?: string) => (duenos.get(id)?.length ?? 0) > 1;
+  const placa = (v: { id?: string; placa?: string }) => (v.id === SIN_VEHICULO ? undefined : v.placa);
+  return [
+    ...personas.flatMap((p) => {
+      if (!p.id) return []; // lo que no es de nadie no se puede pedir al Mayor
+      return [
+        opcion(`${p.id}|`, texto(p.nombre, p.subcuenta), p.nombre, p.vehiculos && "todos sus vehículos", p.subcuenta),
+        ...(p.vehiculos ?? []).map((v) => opcion(`${p.id}|${v.id}`, texto(compartido(v.id) ? undefined : placa(v), v.subcuenta),
+          p.nombre, v.id === SIN_VEHICULO ? undefined : v.placa ?? "sin placa", v.subcuenta)),
+      ];
+    }),
+    ...[...duenos].filter(([id]) => compartido(id)).map(([id, [v]]) =>
+      opcion(`|${id}`, texto(placa(v)), nombreVehiculo(v), "todas las personas")),
+  ];
+}
+
 export type CuentaSumas = { id: string; plan: string; codigo: string; nombre: string; nivel: number; naturaleza: "deudora" | "acreedora"; imputable: boolean;
   ant_deudor: number; ant_acreedor: number; debe: number; haber: number; fin_deudor: number; fin_acreedor: number; contrario_ant: boolean; contrario: boolean };
 export type Sumas = { desde: string; hasta: string; nivel: number; fondo?: Referencia; cuentas: CuentaSumas[];

@@ -815,7 +815,7 @@ h3.arq-cap { padding-inline: 0; }
 .rep-resumen .num { text-align: right; white-space: nowrap; }
 .rep-resumen .rep-total th, .rep-resumen .rep-total td { border-top: 2px solid var(--color-ink); border-bottom: 2px solid var(--color-ink); background: var(--color-accent-weak); }
 .rep-pie { margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--color-rule); font-size: 12px; color: var(--color-ink-mute); }
-@media (max-width: 760px) { .rep-atajos { margin-left: 0; width: 100%; } .rep-hoja { padding: 12px; } .rep-cab { flex-direction: column; } .rep-tabs a { padding: 4px 10px; } }
+@media screen and (max-width: 760px) { .rep-atajos { margin-left: 0; width: 100%; } .rep-hoja { padding: 12px; } .rep-cab { flex-direction: column; } .rep-tabs a { padding: 4px 10px; } }
 /* Informe a las bases: rubro con su subtotal y sus cuentas debajo, con sangría. */
 .inf-rubro th, .inf-rubro td { font-weight: 700; color: var(--color-ink); font-size: 14px; border-bottom: 1px solid var(--color-rule); }
 .inf-cuenta > :first-child { padding-left: 24px; }
@@ -860,6 +860,13 @@ h3.arq-cap { padding-inline: 0; }
   .rep-tag, .tag-void { border: 0.5pt solid #000; background: none; padding: 0 3pt; font-size: 7.5pt; }
   .rep-tbl tr.void td.num { text-decoration: line-through; }
   .rep-pie { font-size: 7.5pt; }
+}
+
+/* Hoja que solo existe en papel (distribución y saldos de fondos): al imprimirla, el resto de la pantalla no sale. */
+.rep-solo { display: none; }
+@media print {
+  html[data-imprime="reporte"] .view:has(> .rep-solo) > :not(.rep-solo) { display: none !important; }
+  html[data-imprime="reporte"] .view > .rep-solo { display: block; max-width: none; }
 }
 
 /* nivelación y frecuencias pendientes (KAR-03, AUX-02) */
@@ -951,8 +958,9 @@ h3.arq-cap { padding-inline: 0; }
 .lib-diario tbody :is(td, th) { background: var(--lib-fila); }
 .lib-diario tbody td { border-bottom: 0; }
 .lib-diario tbody th { border-bottom: 0; font-weight: 600; }
-.lib-marco .lib-diario tbody tr:first-child > :is(td, th) { border-top: 2px solid var(--color-rule); }
-.lib-diario tbody tr:first-child > td:first-child { box-shadow: inset 3px 0 0 var(--lib-acento); }
+/* La primera línea de cada asiento es la que sigue a su encabezado de papel. */
+.lib-marco .lib-diario tbody .lib-asiento + tr > :is(td, th) { border-top: 2px solid var(--color-rule); }
+.lib-diario tbody .lib-asiento + tr > td:first-child { box-shadow: inset 3px 0 0 var(--lib-acento); }
 .lib-diario tbody:hover { --lib-fila: color-mix(in srgb, var(--lib-tenue) 75%, var(--color-surface)); }
 .lib-diario :is(thead th, tbody td.lib-v, tbody th.lib-v):nth-child(1) { position: sticky; left: 0; min-width: 92px; }
 .lib-diario :is(thead th, tbody td.lib-v, tbody th.lib-v):nth-child(2) { position: sticky; left: 92px; min-width: 68px; border-right: 1px solid var(--color-rule); }
@@ -1013,7 +1021,11 @@ h3.arq-cap { padding-inline: 0; }
 .rep .caja ~ h2.sec { margin: 16px 0 6px; }
 @page lib-h { size: A4 landscape; margin: 12mm 10mm 16mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt Helvetica, Arial, sans-serif; } }
 .lib-hoja { page: lib-h; }
-@media (max-width: 760px) {
+/* El Diario, en carta vertical. */
+@page lib-v { size: letter portrait; margin: 12mm 10mm 14mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt Helvetica, Arial, sans-serif; } }
+.lib-hoja.lib-vertical { page: lib-v; }
+/* Solo pantalla: la carta vertical mide menos de 760px y al imprimir se activaban. */
+@media screen and (max-width: 760px) {
   .lib-form .field, .lib-form .field.lib-cuenta { flex: 1 1 100%; max-width: none; }
   .lib-form .field:not(.lib-cuenta) { flex-basis: calc(50% - 6px); min-width: 0; }
   /* En el teléfono solo queda fijo el número: la fecha ocuparía la mitad de la pantalla. */
@@ -1051,8 +1063,20 @@ h3.arq-cap { padding-inline: 0; }
   .lib-diario :is(thead th, tbody td.lib-v, tbody th.lib-v):nth-child(-n+2) { position: static; min-width: 0; }
   .lib-marco .lib-gl { min-width: 150pt; max-width: none; }
   .lib-marco .lib-cta { min-width: 90pt; }
-  .lib-diario tbody tr:first-child > td:first-child { box-shadow: none; }
-  .lib-marco .lib-diario tbody tr:first-child > :is(td, th) { border-top: 1pt solid #000; }
+  .lib-diario tbody .lib-asiento + tr > td:first-child { box-shadow: none; }
+  .lib-marco .lib-diario tbody .lib-asiento + tr > :is(td, th) { border-top: 0; }
+  /* Diario vertical: quedan código, cuenta, Debe, Haber y fondo; lo del asiento va en su renglón de encabezado. */
+  .lib-diario thead th:nth-child(-n+4), .lib-diario thead th:nth-child(7), .lib-diario tbody .lib-v { display: none; }
+  .lib-marco tr .lib-papel { display: table-cell; }
+  .lib-marco .rep-tbl tbody .lib-asiento th { border-top: 1pt solid #000; border-bottom: 0.5pt solid #000; text-align: left; font-size: 7.5pt; font-weight: 400; overflow-wrap: break-word; }
+  .lib-asiento th b { margin-right: 6pt; }
+  .lib-asiento th .tag-void { margin-left: 6pt; }
+  .lib-asiento { break-after: avoid; }
+  .lib-vertical .lib-marco .lib-cta { min-width: 0; }
+  .lib-vertical .lib-marco .rep-tbl { line-height: 1.25; }
+  .lib-vertical .rep-cab { margin-bottom: 4pt; padding-bottom: 4pt; }
+  .lib-vertical .rep-periodo { margin-top: 0; }
+  .lib-vertical .rep-titulo { font-size: 13pt; }
   .lib-glosa { font-size: 6.5pt; }
   .lib-cierre { font-size: 8.5pt; }
   .lib-lado { font-size: 7pt; }
@@ -1331,7 +1355,7 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .ef-avisos ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
 .ef-avisos li + li { margin-top: 2px; }
 .ef-marca-papel { display: none; }
-@media (max-width: 760px) { .ef-sello { max-width: none; align-self: stretch; } }
+@media screen and (max-width: 760px) { .ef-sello { max-width: none; align-self: stretch; } }
 @media print {
   .ef-marca-papel { display: block; position: fixed; top: 45%; left: 0; right: 0; z-index: 1000; margin: 0; transform: rotate(-30deg); text-align: center; pointer-events: none;
     font: 700 30pt Helvetica, Arial, "Liberation Sans", sans-serif; color: rgb(0 0 0 / 0.22); }

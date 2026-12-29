@@ -6,12 +6,13 @@ import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { hoyIso } from "@/lib/fechas";
 import { formatearFecha } from "@/lib/buscar";
-import { ahoraEmision, atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, ORIGENES, rutaExcel, rutaLibro, SIN_VEHICULO, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
+import { ahoraEmision, atajosLibro, CLAVES_LIBRO, LIBROS, leerEntrada, MAX_ASIENTOS_EXCEL, MAX_BUSCAR, MAX_FILAS_PANTALLA, mensajeLibro, NIVELES, opcionesSubcuenta, ORIGENES, rutaExcel, rutaLibro, SIN_VEHICULO, TIPOS_ASIENTO, type ClaveLibro, type Opciones } from "@/lib/libros";
 import { Icono } from "@/components/icono";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Combobox } from "@/components/combobox";
 import { leerLibro, leerOpciones } from "./datos";
+import { FiltroSubcuenta, SoloDeSuCuenta } from "./filtro-subcuenta";
 import { Avisos, HojaDiario, HojaMayor, HojaSubcuentas, HojaSumas } from "./hojas";
 import { PeriodoLibro } from "./periodo";
 
@@ -31,7 +32,8 @@ function SelectorCuenta({ id, opciones, valor, obligatoria, conSub = false }: { 
   const planes = opciones.planes.map((p) => (conSub ? { ...p, cuentas: p.cuentas.filter((c) => c.auxiliar) } : p)).filter((p) => p.cuentas.length > 0);
   const lista = planes.flatMap((p) => p.cuentas.map((c) => ({
     value: c.id,
-    label: `${c.codigo} · ${c.nombre}${c.activa ? "" : " (inactiva)"}${planes.length > 1 ? ` · Plan ${p.codigo}, desde ${formatearFecha(p.vigente_desde)}` : ""}`,
+    claves: [c.codigo, c.nombre],
+    label: `${c.codigo} · ${c.nombre}${c.activa ? "" : " (apagada)"}${planes.length > 1 ? ` · Plan ${p.codigo}, desde ${formatearFecha(p.vigente_desde)}` : ""}`,
   })));
   return <Combobox id={id} name="cuenta" opciones={lista} defaultValue={valor ?? ""} required={obligatoria} vacio={obligatoria ? "Elige una cuenta" : "Todas las cuentas"} />;
 }
@@ -62,7 +64,14 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
     if (!e.todo || !r.ok || r.libro !== "diario" || (r.datos.paginas ?? 1) === 1 || r.datos.total.lineas > MAX_FILAS_PANTALLA) return r;
     return leerLibro(supabase, { ...pedido, pagina: undefined });
   };
-  const [opciones, lectura] = await Promise.all([leerOpciones(supabase), lee()]);
+  const leeOpciones = leerOpciones(supabase);
+  // Las subcuentas del buscador del Mayor salen del libro de Subcuentas (traen placa y vehículo). Se piden a la vez que el Mayor.
+  const leeSubcuentas = async () => {
+    if (libro !== "mayor" || !listo || !p.ok) return null;
+    const lleva = (await leeOpciones)?.planes.some((x) => x.cuentas.some((c) => c.id === e.cuenta && c.auxiliar));
+    return lleva ? leerLibro(supabase, { ...e, libro: "subcuentas", desde: p.desde, hasta: p.hasta }) : null;
+  };
+  const [opciones, lectura, subcuentas] = await Promise.all([leeOpciones, lee(), leeSubcuentas()]);
   let error: string | null = null;
   if (lectura && !lectura.ok) {
     if (lectura.codigo === "42501") redirect("/sin-acceso");
@@ -93,6 +102,16 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const avanzados = [cuenta, fondo ?? sinFondo, tipo, origen, agrupar, ocultar].filter(Boolean).length;
   const auxiliares = new Set(opciones?.planes.flatMap((x) => x.cuentas.filter((y) => y.auxiliar).map((y) => y.id)));
   const conSub = cuenta !== undefined && auxiliares.has(cuenta);
+  // El buscador reemplaza a Persona y Vehículo solo si cubre lo que ellos filtran: sin vehículos, o en las deudas por cobrar, que se separan por vehículo.
+  const filas = subcuentas?.ok && subcuentas.libro === "subcuentas" ? subcuentas.datos.personas : null;
+  if (subcuentas && !subcuentas.ok) console.error("[contabilidad] subcuentas:", subcuentas.codigo);
+  const personas = mayor && filas && (!mayor.vehiculos?.length || filas.some((x) => x.vehiculos)) ? opcionesSubcuenta(filas) : null;
+  // Lo elegido sigue a la vista aunque en el periodo no tenga saldo ni movimientos, también un vehículo sin persona.
+  const elegida = persona || vehiculo ? `${persona ?? ""}|${vehiculo ?? ""}` : "";
+  if (personas && elegida && !personas.some((x) => x.value === elegida)) {
+    const placa = vehiculo === SIN_VEHICULO ? "Sin vehículo" : mayor?.vehiculo && `Placa ${mayor.vehiculo.placa}`;
+    personas.push({ value: elegida, claves: [], label: [mayor?.persona?.nombre ?? (persona ? "Subcuenta elegida" : "Todas las personas"), placa, mayor?.subcuenta].filter(Boolean).join(" · ") });
+  }
   const desdePlan = opciones?.planes.map((x) => Number(x.vigente_desde.slice(0, 4))) ?? [];
   const anioHoy = Number(hoy.slice(0, 4));
   const primero = Math.max(2000, Math.min(anioHoy, ...desdePlan));
@@ -141,7 +160,11 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
               </select>
             </div>
           )}
-          {mayor && (mayor.persona || (mayor.personas?.length ?? 0) > 0) && (
+          {libro === "mayor" && cuenta && <SoloDeSuCuenta cuenta={cuenta} />}
+          {personas && (
+            <div className="field lib-cuenta"><label htmlFor="lib-persona">Subcuenta</label><FiltroSubcuenta id="lib-persona" opciones={personas} valor={elegida} /></div>
+          )}
+          {!personas && mayor && (mayor.persona || (mayor.personas?.length ?? 0) > 0) && (
             <div className="field lib-cuenta"><label htmlFor="lib-persona">Persona</label>
               <select id="lib-persona" name="persona" className="input" defaultValue={persona ?? ""}>
                 <option value="">Todas las personas</option>
@@ -150,7 +173,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
               </select>
             </div>
           )}
-          {mayor && (mayor.vehiculo || mayor.sin_placa || (mayor.vehiculos?.length ?? 0) > 0) && (
+          {!personas && mayor && (mayor.vehiculo || mayor.sin_placa || (mayor.vehiculos?.length ?? 0) > 0) && (
             <div className="field"><label htmlFor="lib-vehiculo">Vehículo</label>
               <select id="lib-vehiculo" name="vehiculo" className="input" defaultValue={vehiculo ?? ""}>
                 <option value="">Todos los vehículos</option>

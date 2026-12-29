@@ -91,16 +91,18 @@ export function LineasAsiento({ lineas }: { lineas: LineaDiario[] }) {
   ));
 }
 
+// En el Diario, la etiqueta abarca siete columnas en pantalla y dos (código y cuenta) en papel.
 const FilaTotal = ({ etiqueta, debe, haber, clase, conFondo }: { etiqueta: string; debe: number; haber: number; clase: string; conFondo: boolean }) => (
-  <tr className={clase}><th scope="row" colSpan={7}><span>{etiqueta}</span></th><td className="num">{dinero(debe)}</td><td className="num">{dinero(haber)}</td>{conFondo && <td />}</tr>
+  <tr className={clase}><th scope="row" colSpan={7} className="lib-pantalla"><span>{etiqueta}</span></th><th scope="row" colSpan={2} className="lib-papel">{etiqueta}</th><td className="num">{dinero(debe)}</td><td className="num">{dinero(haber)}</td>{conFondo && <td />}</tr>
 );
 
 // ---- Libro Diario: tabla continua de diez columnas, un bloque por asiento. Con filtro el asiento sale entero y las líneas que cumplen van marcadas.
+// En papel va en carta vertical: fecha, número, tipo, comprobante y glosa pasan a un renglón encima de las líneas de cada asiento (.lib-asiento).
 export function HojaDiario({ d, c, vista }: { d: Diario; c: Cab; vista: Vista }) {
   const conFondo = !vista.ocultar;
   const lineas = lineasFiltro("diario", d, vista);
   return (
-    <article className="rep-hoja rep-h lib-hoja" aria-label={LIBROS.diario.titulo}>
+    <article className="rep-hoja rep-v lib-hoja lib-vertical" aria-label={LIBROS.diario.titulo}>
       <Cabecera clave="diario" c={c} lineas={lineas} />
       <dl className="lib-cifras">
         <div><dt>Asientos</dt><dd className="num">{d.total.asientos.toLocaleString("es-BO")}</dd></div>
@@ -119,6 +121,12 @@ export function HojaDiario({ d, c, vista }: { d: Diario; c: Cab; vista: Vista })
             </thead>
             {d.asientos.map((a) => (
               <tbody key={a.id}>
+                <tr className="lib-papel lib-asiento">
+                  <th scope="rowgroup" colSpan={conFondo ? 5 : 4}>
+                    <b>N.º {numeroAsiento(a.numero)} · {formatearFecha(a.fecha)} · {tipoAsiento(a.tipo)}{a.manual && " (manual)"}{a.comprobante && ` · ${a.comprobante}`}</b>
+                    <span>{a.glosa}</span><Marcas x={a} />
+                  </th>
+                </tr>
                 {a.lineas.map((l, i) => (
                   <tr key={l.n} className={l.coincide ? "lib-coincide" : undefined}>
                     {i === 0 && (
@@ -140,7 +148,9 @@ export function HojaDiario({ d, c, vista }: { d: Diario; c: Cab; vista: Vista })
               </tbody>
             ))}
             <tfoot>
-              {(d.paginas ?? 1) > 1 && <tr className="lib-sigue"><td colSpan={conFondo ? 10 : 9}>Página {d.pagina} de {d.paginas}. El total es de todo el periodo.</td></tr>}
+              {(d.paginas ?? 1) > 1 && [["lib-pantalla", conFondo ? 10 : 9], ["lib-papel", conFondo ? 5 : 4]].map(([clase, ancho]) => (
+                <tr key={clase} className={`lib-sigue ${clase}`}><td colSpan={Number(ancho)}>Página {d.pagina} de {d.paginas}. El total es de todo el periodo.</td></tr>
+              ))}
               <FilaTotal conFondo={conFondo} etiqueta="TOTAL GENERAL DEL PERIODO" debe={d.total.debe} haber={d.total.haber} clase="lib-total" />
               {d.coincidentes && <FilaTotal conFondo={conFondo} etiqueta="Solo las líneas que cumplen el filtro" debe={d.coincidentes.debe} haber={d.coincidentes.haber} clase="lib-sub" />}
             </tfoot>
