@@ -72,6 +72,15 @@ export async function autorizacionHojas(id: string): Promise<{ motivo: string } 
   return (ok(await sb.rpc("cobro_vehiculo", { p_vehiculo: id })) as { autorizacion?: { motivo: string } }).autorizacion ?? null;
 }
 
+// La última gestión que todavía se carga como dato del sistema anterior (la base rechaza las posteriores; solo CON).
+// No lanza: si no se puede leer (p. ej. la web antes que la migración), la ficha sale sin el tope y manda la base.
+export async function ultimaGestionPrevia(): Promise<number | null> {
+  const sb = await crearCliente();
+  const r = await sb.rpc("ultima_gestion_previa");
+  if (r.error) console.error(`ultima_gestion_previa: ${r.error.code} ${r.error.message}`);
+  return (r.data as number | null) ?? null;
+}
+
 // Hojas previas de un vehículo (v_hojas_previas: las ven ADM, CON, VEN y FIS; AUX recibe vacío).
 export async function hojasPrevias(id: string): Promise<HojaPrevia[]> {
   const sb = await crearCliente();

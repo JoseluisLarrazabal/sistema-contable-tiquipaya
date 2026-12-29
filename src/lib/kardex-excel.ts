@@ -5,7 +5,7 @@ import { fecha, num, texto, type HojaExcel } from "./reportes-excel.ts";
 import { formatearFecha, formatearPlaca } from "./buscar.ts";
 import { dinero } from "./reportes.ts";
 import { ETIQUETA_MODALIDAD } from "./socios-entrada.ts";
-import { estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, unidadDe, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "./kardex.ts";
+import { estadoSemana, fraseEnCurso, SIN_MULTAS, fraseMinimos, fraseNivelacion, fraseTarde, textoAnulacion, textoCondonacion, conMovil, NOTA_SEMANAS, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, unidadDe, VISTAS, type Canaston, type Compra, type Kardex, type ListaSemanas } from "./kardex.ts";
 
 const ent = (n: number | null | undefined, negrita = false) => num(n, "0", negrita);
 const encabezado = (h: string[]): Row => h.map((x) => ({ ...texto(x, true), wrap: true }));
@@ -21,16 +21,16 @@ const COBRADO = ["Recibo", "Cobrado el", "Hora", "Usuario", "Precio Bs", "Import
 export function hojaKardex(k: Kardex, org: string): HojaExcel {
   const v = k.vehiculo;
   const filas: Row[] = titulo(`Kardex del vehículo · gestión ${k.gestion}`, org,
-    `Vehículo ${v.codigo} · ${v.placa ? formatearPlaca(v.placa) : "Sin placa"} · ${modalidad(v.modalidad)}${v.linea ? ` · Línea ${v.linea}` : ""}`,
+    `Vehículo ${v.codigo} · ${conMovil(v.placa ? formatearPlaca(v.placa) : "Sin placa", v.movil)} · ${modalidad(v.modalidad)}${v.linea ? ` · Línea ${v.linea}` : ""}`,
     `${v.baja_fecha ? "Último titular" : "Titular"}: ${v.titular ?? "—"}${v.baja_fecha ? ` · De baja desde el ${formatearFecha(v.baja_fecha)}` : ""}`);
   const u = unidadDe(k.cobra);
   if (k.nivelacion && k.cobra === "frecuencia_anual") filas.push([texto(fraseNivelacion(k, dinero), true)], []);
   else if (k.nivelacion) filas.push([texto(fraseNivelacion(k, dinero), true)],
-    [texto(`Del sistema anterior: ${k.previas?.exento ? 0 : k.previas?.hojas ?? 0} ${u} · Niveladas: ${k.nivelacion.nivelado} ${u}`)],
+    [texto(`Del sistema anterior: ${k.previas?.exento ? 0 : k.previas?.hojas ?? 0} ${u} · Niveladas: ${k.nivelacion.nivelado} ${u}${k.nivelacion.condonadas ? ` · Condonadas: ${k.nivelacion.condonadas} ${u}` : ""}`)],
     ...(k.nivelacion.niveladas_tarde ? [[texto(`${fraseTarde(k.nivelacion.niveladas_tarde, u)}.`)]] : []), []);
   filas.push(encabezado(["Semana", "Lunes", "Estado", ...COBRADO, "Observación"]));
   for (const s of k.semanas) {
-    filas.push([ent(s.semana), fecha(s.lunes), texto(estadoSemana(s.estado, k.cobra)), ...cobrado(s.compra), texto("")]);
+    filas.push([ent(s.semana), fecha(s.lunes), texto(estadoSemana(s.estado, k.cobra)), ...cobrado(s.compra), texto(s.condonacion ? `Condonada el ${textoCondonacion(s.condonacion)}` : "")]);
     for (const x of s.anuladas) filas.push([ent(s.semana), fecha(s.lunes), texto("Anulada"), ...cobrado(x), texto(textoAnulacion(x))]);
   }
   if (k.nivelaciones.length) {
@@ -49,11 +49,11 @@ export function hojaKardex(k: Kardex, org: string): HojaExcel {
 
 export function hojaSemanas(d: ListaSemanas, org: string, filtros: string): HojaExcel {
   const filas: Row[] = titulo(`${VISTAS.semanas.titulo} · gestión ${d.gestion}`, org, filtros, NOTA_SEMANAS);
-  filas.push(encabezado(["Placa", "Código", "Titular", "Línea", "Modalidad", "Compradas", "Sistema anterior", "Niveladas", "Sin comprar", "Semanas sin comprar"]));
-  for (const v of d.vehiculos) filas.push([placa(v.placa), texto(v.codigo), texto(v.titular), texto(v.linea), texto(modalidad(v.modalidad)),
-    ent(v.compradas), ent(v.previas || null), ent(v.niveladas || null), ent(v.sin_comprar), texto(rangos(v.semanas))]);
-  filas.push([texto("Total", true), texto(""), texto(`${d.total.vehiculos} vehículos`, true), texto(""), texto(""), texto(""), texto(""), texto(""), ent(d.total.semanas, true)]);
-  return { nombre: "Semanas sin comprar", filas, anchos: [12, 10, 30, 18, 14, 11, 11, 10, 11, 50], horizontal: true };
+  filas.push(encabezado(["Placa", "Móvil", "Código", "Titular", "Línea", "Modalidad", "Compradas", "Sistema anterior", "Niveladas", "Condonadas", "Sin comprar", "Semanas sin comprar"]));
+  for (const v of d.vehiculos) filas.push([placa(v.placa), texto(v.movil), texto(v.codigo), texto(v.titular), texto(v.linea), texto(modalidad(v.modalidad)),
+    ent(v.compradas), ent(v.previas || null), ent(v.niveladas || null), ent(v.condonadas || null), ent(v.sin_comprar), texto(rangos(v.semanas))]);
+  filas.push([texto("Total", true), texto(""), texto(""), texto(`${d.total.vehiculos} vehículos`, true), texto(""), texto(""), texto(""), texto(""), texto(""), texto(""), ent(d.total.semanas, true)]);
+  return { nombre: "Semanas sin comprar", filas, anchos: [12, 8, 10, 30, 18, 14, 11, 11, 10, 11, 11, 50], horizontal: true };
 }
 
 export function hojaCanaston(d: Canaston, org: string, filtros: string): HojaExcel {
@@ -66,11 +66,11 @@ export function hojaCanaston(d: Canaston, org: string, filtros: string): HojaExc
     `${d.vehiculos.filter((v) => v.entrega).length} con entrega, ${d.multas_configuradas ? d.vehiculos.filter(puedeRecibir).length : 0} por entregar. Cuotas y multas, como están hoy`,
     ...(d.multas_configuradas ? [] : [SIN_MULTAS]),
     ...(d.semanas_restantes == null ? [] : [fraseEnCurso(d.semanas_restantes)]));
-  filas.push(encabezado(["Placa", "Código", "Titular", "Línea", "Modalidad", "Resultado", "Compradas", "Sistema anterior", "Niveladas", "Mínimo", "Faltan", "Bs", "Observación",
+  filas.push(encabezado(["Placa", "Móvil", "Código", "Titular", "Línea", "Modalidad", "Resultado", "Compradas", "Sistema anterior", "Niveladas", "Mínimo", "Faltan", "Bs", "Observación",
     "Qué falta", "Entregado el", "Recibió", "Registró", "Observación de la entrega"]));
-  for (const v of d.vehiculos) filas.push([placa(v.placa), texto(v.codigo), texto(v.titular), texto(v.linea), texto(modalidad(v.modalidad)), texto(resultadoCanaston(v).texto),
+  for (const v of d.vehiculos) filas.push([placa(v.placa), texto(v.movil), texto(v.codigo), texto(v.titular), texto(v.linea), texto(modalidad(v.modalidad)), texto(resultadoCanaston(v).texto),
     ent(v.compradas), ent(v.previas || null), ent(v.niveladas || null), ent(v.minimo), ent(v.faltante), num(v.monto), texto(notaCanaston(v)),
     texto(queFalta(v).join(", ")), v.entrega ? fecha(v.entrega.fecha) : texto(""), texto(v.entrega?.titular), texto(v.entrega?.usuario), texto(v.entrega?.observacion)]);
-  filas.push([texto("Total", true), texto(""), texto(`${r.no_elegibles} no cumplen`, true), texto(""), texto(""), texto(""), texto(""), texto(""), texto(""), texto(""), ent(r.faltante, true), num(r.monto, undefined, true)]);
-  return { nombre: "Canastón", filas, anchos: [12, 10, 30, 18, 14, 14, 11, 11, 10, 9, 8, 12, 50, 40, 12, 30, 24, 40], horizontal: true };
+  filas.push([texto("Total", true), texto(""), texto(""), texto(`${r.no_elegibles} no cumplen`, true), texto(""), texto(""), texto(""), texto(""), texto(""), texto(""), texto(""), ent(r.faltante, true), num(r.monto, undefined, true)]);
+  return { nombre: "Canastón", filas, anchos: [12, 8, 10, 30, 18, 14, 14, 11, 11, 10, 9, 8, 12, 50, 40, 12, 30, 24, 40], horizontal: true };
 }

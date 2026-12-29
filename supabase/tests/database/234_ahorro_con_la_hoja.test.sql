@@ -1,6 +1,6 @@
 -- Contadora, puntos 2 y 3: no hay ahorro por separado. Solo entra con la venta de una hoja de ruta, en su propio recibo, y no queda sin ella.
 begin;
-select plan(38);
+select plan(40);
 
 insert into auth.users (id, email)
 select ('a2340000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, rol || '@test.local'
@@ -53,6 +53,8 @@ insert into ids select 'v' || n, public.registrar_vehiculo('V' || n, 'hoja_ruta'
 insert into ids select 'va', public.registrar_vehiculo('VA', 'hoja_ruta', null, '2000ABC', (select v from ids where k = 'ana'), date '2027-06-01');
 insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
 select v.org_id, v.id, g, 0, true, 'fixture' from app.vehiculo v cross join generate_series(2020, 2030) g where v.org_id = 'a2340000-0000-0000-0000-0000000000f0';
+create temp table junio as select s.gestion, s.semana from app.semanas_cobrables('a2340000-0000-0000-0000-0000000000f0', date '2027-06-16') s where s.lunes = date '2027-06-14';
+grant select on junio to authenticated;
 create temp table sem as select s.lunes from app.semanas_cobrables('a2340000-0000-0000-0000-0000000000f0', date '2027-06-16') s where s.actual;
 grant select on sem to authenticated;
 
@@ -141,6 +143,10 @@ select lives_ok(pg_temp.anula(pg_temp.op(3, 1), pg_temp.op(3, 3)), 'con el ahorr
 create temp table c4 as select pg_temp.cobra(4, 'v4', array[date '2027-06-14'], 100) as r;
 select lives_ok(pg_temp.anula(pg_temp.op(4, 2)), 'el ahorro se anula dejando la hoja');
 select lives_ok(pg_temp.anula(pg_temp.op(4, 1)), 'y después la hoja');
+
+-- una semana condonada no se cobra: ni recibo de hoja ni de ahorro
+select lives_ok(format('select public.condonar_hoja(%L, %s, %s, true, ''prueba'')', (select v from ids where k = 'v4'), gestion, semana), 'anulados la hoja y su ahorro, la semana se puede condonar') from junio;
+select throws_like($$select pg_temp.cobra(6, 'v4', array[date '2027-06-14'], 100)$$, '%está condonada%', 'condonada: no sale ni la hoja ni el ahorro');
 
 -- el ahorro pasado a otra socia sigue siendo de su hoja
 create temp table pasado as select (public.corregir_ahorro(pg_temp.op(1, 2), (select v from ids where k = 'ana'), 'era de otra socia') ->> 'operacion_id')::uuid as id;

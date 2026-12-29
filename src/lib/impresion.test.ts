@@ -125,6 +125,9 @@ test("rollo: el recibo de un cobro lleva todas sus líneas y la semana del cobro
   assert.equal(t.total, 18000);
   assert.equal(t.lineas.length, 1);
   assert.equal(t.sello, null);
+  // Un radiomóvil: su número de móvil sale en el rollo, también en un recibo suelto.
+  assert.deepEqual(ticketDeCobro({ ...c, cabecera: { ...c.cabecera, movil: "S11" } }).datos[2], ["Móvil", "S11"]);
+  assert.ok(ticketDe({ ...r, serie: "RC", movil: "00" }).datos.some(([k, v]) => k === "Móvil" && v === "00"));
 });
 
 test("rollo: materiales con varias líneas, ahorro y el sello de anulado antes que el de copia", () => {
