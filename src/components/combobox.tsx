@@ -86,7 +86,14 @@ export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, 
         value={texto ?? etiqueta}
         onClick={abrir}
         onFocus={(e) => e.target.select()}
-        onChange={(e) => { setTexto(e.target.value); setActivo(0); setAbierto(true); }}
+        onChange={(e) => {
+          const v = e.target.value;
+          const exacta = opcionExacta(opciones, v);
+          setTexto(v);
+          // Enter elige lo resaltado: que sea lo mismo que elegiría salir del campo.
+          setActivo(Math.max(0, exacta ? opciones.filter((o) => coincide(o.label, clave(v))).indexOf(exacta) : 0));
+          setAbierto(true);
+        }}
         onBlur={() => (texto === null ? cerrar() : resolver(texto))}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {

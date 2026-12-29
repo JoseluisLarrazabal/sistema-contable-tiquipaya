@@ -1355,7 +1355,7 @@ form:has(> .asi-totales) :is(input, select, textarea, button) { scroll-margin-bo
 .ef-avisos ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
 .ef-avisos li + li { margin-top: 2px; }
 .ef-marca-papel { display: none; }
-@media (max-width: 760px) { .ef-sello { max-width: none; align-self: stretch; } }
+@media screen and (max-width: 760px) { .ef-sello { max-width: none; align-self: stretch; } }
 @media print {
   .ef-marca-papel { display: block; position: fixed; top: 45%; left: 0; right: 0; z-index: 1000; margin: 0; transform: rotate(-30deg); text-align: center; pointer-events: none;
     font: 700 30pt Helvetica, Arial, "Liberation Sans", sans-serif; color: rgb(0 0 0 / 0.22); }

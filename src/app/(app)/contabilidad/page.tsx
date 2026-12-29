@@ -104,6 +104,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const conSub = cuenta !== undefined && auxiliares.has(cuenta);
   // El buscador reemplaza a Persona y Vehículo solo si cubre lo que ellos filtran: sin vehículos, o en las deudas por cobrar, que se separan por vehículo.
   const filas = subcuentas?.ok && subcuentas.libro === "subcuentas" ? subcuentas.datos.personas : null;
+  if (subcuentas && !subcuentas.ok) console.error("[contabilidad] subcuentas:", subcuentas.codigo);
   const personas = mayor && filas && (!mayor.vehiculos?.length || filas.some((x) => x.vehiculos)) ? opcionesSubcuenta(filas) : null;
   // Lo elegido sigue a la vista aunque en el periodo no tenga saldo ni movimientos, también un vehículo sin persona.
   const elegida = persona || vehiculo ? `${persona ?? ""}|${vehiculo ?? ""}` : "";
