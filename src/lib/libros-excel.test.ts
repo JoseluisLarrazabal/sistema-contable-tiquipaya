@@ -240,3 +240,12 @@ test("el plan de cuentas va con el código con puntos y las apagadas solo si se 
   assert.deepEqual(cods(true), ["1", "1.1.1.01.01", "1.1.1.01.02"]);
   assert.ok(hojaPlan(d, "Org", "Emitido", false).filas.some((f) => String(valor(f, 0)).includes("gestión anterior")), "la nota de dos gestiones va en el Excel");
 });
+
+test("Plan: la cuenta que resta va con signo menos; la contraria de una que suma, también", () => {
+  const c = (codigo: string, naturaleza: string, saldo: number) => ({ id: codigo, codigo, nombre: codigo, nivel: 5, naturaleza, clase: "activo", imputable: true,
+    requiere_auxiliar: false, moneda: "BOB", rubro_eeff: null, activa: true, saldo, usos: null, personas: null });
+  const d = { hoy: "2026-12-29", proximo: null, plan: { id: "p", codigo: "P", nombre: "Plan", vigente_desde: "2026-01-01" }, fuera: null, dos_gestiones: false,
+    cuentas: [c("1210101", "deudora", 100), c("1210901", "acreedora", 30), c("1210902", "deudora", -5)] };
+  const filas = hojaPlan(d, "Org", "Emitido", false).filas.filter((f) => String(valor(f, 0)).startsWith("1."));
+  assert.deepEqual(filas.map((f) => valor(f, 3)), [100, -30, -5]);
+});

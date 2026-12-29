@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { rutaLibro } from "@/lib/libros";
-import type { NodoPlan, Personas } from "@/lib/plan-arbol";
+import { resta, type NodoPlan, type Personas } from "@/lib/plan-arbol";
 import { personasDeCuenta } from "./acciones";
 import { Saldo } from "./arbol-plan";
 
@@ -54,12 +54,12 @@ export function PersonasCuenta({ cuenta, hoy, inicial }: { cuenta: NodoPlan; hoy
                     <Link prefetch={false} className="hint num" href={rutaLibro("mayor", { cuenta: cuenta.id, persona: p.id, desde: `${hoy.slice(0, 4)}-01-01`, hasta: hoy })}
                       aria-label={`Libro Mayor de ${p.subcuenta}, ${p.nombre}`}>{p.subcuenta}</Link>
                   </span>
-                  <span className="num"><Saldo n={p.saldo} /></span>
+                  <span className="num"><Saldo n={p.saldo} resta={resta(cuenta)} /></span>
                 </li>
               ))}
             </ul>
           )}
-          {d.sin_persona !== 0 && !pedido.buscar && <p className="hint">Además, la cuenta tiene <b className="num"><Saldo n={d.sin_persona} /></b> sin persona.</p>}
+          {d.sin_persona !== 0 && !pedido.buscar && <p className="hint">Además, la cuenta tiene <b className="num"><Saldo n={d.sin_persona} resta={resta(cuenta)} /></b> sin persona.</p>}
           {paginas > 1 && (
             <nav aria-label="Páginas de personas" className="lib-paginas">
               <button type="button" className="btn" aria-disabled={cargando || pedido.pagina <= 1} onClick={() => ir(pedido.pagina - 1)}>Anterior</button>

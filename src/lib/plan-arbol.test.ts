@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { armarArbol, avisosPlan, buscarEnArbol, conPuntos, filasVisibles, type NodoPlan } from "./plan-arbol.ts";
+import { armarArbol, avisosPlan, buscarEnArbol, conPuntos, filasVisibles, type NodoPlan, resta } from "./plan-arbol.ts";
 
 const c = (codigo: string, nombre: string, x: Partial<NodoPlan> = {}): NodoPlan => ({
   id: codigo, codigo, nombre, nivel: [1, 2, 3, 5, 7].indexOf(codigo.length) + 1, naturaleza: "deudora", clase: "activo", imputable: codigo.length === 7,
@@ -52,4 +52,11 @@ test("los avisos salen solo cuando pasa lo que dicen", () => {
   const a = avisosPlan({ fuera: { codigos: "1110109, 5120101", total: 1234.5 }, dos_gestiones: true });
   assert.match(a[0], /1110109, 5120101.*Bs 1\.234,50/);
   assert.match(a[1], /gestión anterior/);
+});
+
+test("resta: la naturaleza contraria a la de su clase, no un código fijo", () => {
+  assert.equal(resta({ clase: "activo", naturaleza: "acreedora" }), true);
+  assert.equal(resta({ clase: "patrimonio", naturaleza: "deudora" }), true);
+  assert.equal(resta({ clase: "activo", naturaleza: "deudora" }), false);
+  assert.equal(resta({ clase: "pasivo", naturaleza: "acreedora" }), false);
 });

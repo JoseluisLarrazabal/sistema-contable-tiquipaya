@@ -1,5 +1,5 @@
 // «Plan de cuentas», Plan actual: el código con puntos, el armado del árbol y la búsqueda. Los saldos y las ramas los suma la base (plan_arbol).
-import { buscarCuentas, type CuentaPlan } from "./cuentas-plan.ts";
+import { buscarCuentas, naturalezaDe, type CuentaPlan } from "./cuentas-plan.ts";
 import { dinero } from "./reportes.ts";
 
 export type NodoPlan = CuentaPlan & { saldo: number; usos: string | null; personas: "todos" | "movimiento" | null };
@@ -11,6 +11,9 @@ export type PlanArbol = {
 };
 export type Persona = { id: string; subcuenta: string; nombre: string; saldo: number };
 export type Personas = { todos: boolean; pagina: number; por_pagina: number; total: number; sin_persona: number; filas: Persona[] };
+
+// Una cuenta que resta en su grupo (la depreciación acumulada en el activo): su naturaleza es la contraria a la de su clase.
+export const resta = (c: Pick<CuentaPlan, "clase" | "naturaleza">) => c.naturaleza !== naturalezaDe(c.clase);
 
 // Lo que los saldos del árbol no dicen solos: va igual en pantalla, papel y Excel, y solo cuando pasa.
 export function avisosPlan({ fuera, dos_gestiones }: Pick<PlanArbol, "fuera" | "dos_gestiones">): string[] {

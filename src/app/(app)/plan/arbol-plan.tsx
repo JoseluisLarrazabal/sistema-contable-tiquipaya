@@ -4,7 +4,7 @@ import { Fragment, useId, useState, type CSSProperties } from "react";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
-import { armarArbol, conPuntos, filasVisibles, NIVELES_PLAN, type FilaArbol, type NodoPlan } from "@/lib/plan-arbol";
+import { armarArbol, conPuntos, filasVisibles, NIVELES_PLAN, resta, type FilaArbol, type NodoPlan } from "@/lib/plan-arbol";
 import { dinero } from "@/lib/reportes";
 import { Cambios, FormAgregar } from "./cuentas";
 import { useCambiosAbiertos } from "./llave";
@@ -13,8 +13,9 @@ import type { DatosUso } from "./uso";
 
 type Abierta = { id: string; que: "cambiar" | "personas" };
 
-export const Saldo = ({ n }: { n: number }) =>
-  n === 0 ? <span className="lib-nada">—</span> : <>{dinero(Math.abs(n))}{n < 0 && <span className="lib-contrario" title="Saldo contrario a la naturaleza de la cuenta"> contr.</span>}</>;
+// `n` viene en el sentido de la cuenta. Si la cuenta resta en su grupo, su saldo normal se ve con signo menos.
+export const Saldo = ({ n, resta: menos }: { n: number; resta?: boolean }) =>
+  n === 0 ? <span className="lib-nada">—</span> : <>{menos && n > 0 && "−"}{dinero(Math.abs(n))}{n < 0 && <span className="lib-contrario" title="Saldo contrario a la naturaleza de la cuenta"> contr.</span>}</>;
 
 // Arranca plegado en los subgrupos. Las filas plegadas siguen en la página, así que el papel las lleva todas (globals.css).
 // En un borrador (`borrador`) no hay saldos, personas ni papel: es el plan que se está armando, con las apagadas a la vista.
@@ -110,7 +111,7 @@ export function ArbolPlan({ plan, cuentas, avisos = [], hoy, cambia: puede, org,
                             {cambia && <button type="button" className="enlace lib-pantalla" aria-expanded={que === "cambiar"} aria-label={`Cambiar ${conPuntos(f.codigo)} ${f.nombre}`} onClick={() => abrir(f, "cambiar")}>Cambiar</button>}
                           </span>
                         </th>
-                        {!borrador && <td className="num"><Saldo n={f.saldo} /></td>}
+                        {!borrador && <td className="num"><Saldo n={f.saldo} resta={resta(f)} /></td>}
                       </tr>
                       {que && (
                         <tr className={`plan-panel lib-pantalla${plegada}`}>
