@@ -335,7 +335,7 @@ where o.nombre = 'SMTT (desarrollo)'
     set local role authenticated;
     perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, c.cod in ('13', '14', '22', '23', '25'), c.mon, null)
     from (values
-      ('13', 'Cuentas por cobrar Bs', 'deudora', 'activo', true, 'BOB'),
+      ('13', 'Cuentas por cobrar y fondos a rendir Bs', 'deudora', 'activo', true, 'BOB'),
       ('14', 'Cuentas por cobrar USD', 'deudora', 'activo', true, 'USD'),
       ('22', 'Cuentas por pagar Bs', 'acreedora', 'pasivo', true, 'BOB'),
       ('25', 'Garantías de alquiler recibidas', 'acreedora', 'pasivo', true, 'BOB'),
@@ -357,7 +357,8 @@ where o.nombre = 'SMTT (desarrollo)'
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
     perform public.guardar_regla('DEUDAS', 'salida', null, make_date(v_anio, 1, 1),
       '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
-    perform public.marcar_cuenta_deuda(c.cod, c.tipo)
+    -- La 13 se rinde (el dinero con cargo a rendir de más abajo); las demás solo se cobran o se pagan.
+    perform public.marcar_cuenta_deuda(c.cod, c.tipo, c.cod = '13')
     from (values ('13', 'cobrar'), ('14', 'cobrar'), ('22', 'pagar'), ('23', 'pagar'), ('25', 'pagar')) c (cod, tipo);
 
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
@@ -395,25 +396,22 @@ where o.nombre = 'SMTT (desarrollo)'
     if not exists (select 1 from app.tipo_cambio where org_id = v_org and fecha = v_hoy) then
       perform public.guardar_tipo_cambio(v_hoy, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
     end if;
-    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100,
+    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100, 'tasa_pactada', 6.96,
       'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-01'), 'descripcion', 'Venta en dólares a cobrar (ficticia)',
       'contrapartida', jsonb_build_object('cuenta', '31')));
     perform public.cobrar_pagar_obligacion('demo-cobro-0002', jsonb_build_object('obligacion_id', v_j ->> 'obligacion_id', 'caja', 'ING', 'importe', 350, 'tc_real', 7));
     reset role;
   end if;
 
-  -- AHO-01, FX-01 y BAN-01: una cuenta de banco, cajas en dólares, tasas de cambio, traspasos y un ahorro sin hoja. Va al final y con su propia guarda:
+  -- AHO-01, FX-01 y BAN-01: una cuenta de banco, cajas en dólares, tasas de cambio y traspasos. Va al final y con su propia guarda:
   -- `supabase db query` solo admite una sentencia, así que no puede ser otro bloque `do`.
   if exists (select 1 from app.caja where org_id = v_org and codigo = 'BNU') then
     raise notice 'las cuentas de banco, las tasas y los traspasos de demostración ya existen';
   else
-    declare
-      v_p uuid;
     begin
       v_hoy := app.hoy(v_org);
       v_anio := extract(year from v_hoy)::int;
     select id into v_plan from app.plan_cuentas where org_id = v_org and vigente_desde is not null order by vigente_desde desc limit 1;
-    select id into v_p from app.persona where org_id = v_org and codigo = 'DEMO-01';
 
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     set local role authenticated;
@@ -479,11 +477,6 @@ where o.nombre = 'SMTT (desarrollo)'
       raise notice 'la caja de ingresos tiene menos de Bs 200: no se registran traspasos de demostración';
     end if;
 
-    -- Un ahorro sin hoja, en bolivianos y otro en dólares (lo registra CON; AUX no ahorra).
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-    set local role authenticated;
-    perform public.registrar_ahorro('demo-ahorro-0001', jsonb_build_object('persona_id', v_p, 'importe', 30, 'moneda', 'BOB'));
-    perform public.registrar_ahorro('demo-ahorro-0002', jsonb_build_object('persona_id', v_p, 'importe', 10, 'moneda', 'USD'));
     reset role;
     end;
   end if;
@@ -566,7 +559,6 @@ where o.nombre = 'SMTT (desarrollo)'
     -- Los identificadores se leen antes de tomar el rol: a AUX, VEN y SEC las tablas no les dan todas las filas.
     select id into v_veh from app.vehiculo where org_id = v_org and codigo = 'DEMO-V4';
     select id into v_veh2 from app.vehiculo where org_id = v_org and codigo = 'DEMO-V5';
-    select jsonb_object_agg(codigo, id) into v_j from app.persona where org_id = v_org and codigo in ('DEMO-03', 'DEMO-06');
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
     set local role authenticated;
     perform public.guardar_cuenta(v_plan, c.cod, c.nom, 'deudora', 'activo', c.imp, false, 'BOB', null)
@@ -587,19 +579,13 @@ where o.nombre = 'SMTT (desarrollo)'
       ('00000000-0000-4000-8000-0000000000d1', 'ingresos', 'ING'), ('00000000-0000-4000-8000-0000000000d1', 'ahorro', 'AHO'),
       ('00000000-0000-4000-8000-0000000000a1', 'ingresos', 'IAU'), ('00000000-0000-4000-8000-0000000000a1', 'ahorro', 'AAU'),
       ('00000000-0000-4000-8000-0000000000e1', 'ingresos', 'IDE'), ('00000000-0000-4000-8000-0000000000f1', 'ahorro', 'ASE')) a (u, tipo, caja);
-    -- Un movimiento en cada caja nueva, menos la del delegado.
+    -- El ahorro solo entra con la hoja. La del delegado queda en cero (ROL-06: solo mira); la de la secretaria recibe un traspaso para devolver.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
-    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000004', v_veh,
-      array[v_lunes], null, 90);
-    perform public.registrar_ahorro('demo-ahorro-0003', jsonb_build_object('moneda', 'BOB', 'importe', 25,
-      'persona_id', v_j ->> 'DEMO-03'));
-    -- El delegado solo mira (ROL-06): la segunda hoja la vende Contabilidad y la caja del delegado queda en cero.
+    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000004', v_veh, array[v_lunes], 25, 115);
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
-    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000005', v_veh2,
-      array[v_lunes], null, 90);
-    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000f1","role":"authenticated"}', true);
-    perform public.registrar_ahorro('demo-ahorro-0004', jsonb_build_object('moneda', 'BOB', 'importe', 15,
-      'persona_id', v_j ->> 'DEMO-06'));
+    perform public.cobrar_hojas('d0000000-0000-4000-8000-000000000005', v_veh2, array[v_lunes], 65, 155);
+    perform public.registrar_traspaso('demo-traspaso-0004', jsonb_build_object('origen', 'AHO', 'destino', 'ASE', 'importe', 15,
+      'glosa', 'Efectivo para que la secretaria devuelva ahorros'), false);
     -- Campaña de devolución abierta, para practicarla con la secretaria.
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
     perform public.guardar_campana_ahorro(v_hoy, v_hoy + 14, 'Comunicado 1 (ficticio)');

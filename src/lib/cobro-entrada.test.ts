@@ -20,6 +20,8 @@ test("entrada: lunes 1..53, ahorro null o finito, total finito", () => {
   assert.ok(entradaCobroValida(Array.from({ length: 53 }, () => "2026-12-14"), null, 90));
   assert.ok(!entradaCobroValida([], null, 90));
   assert.ok(!entradaCobroValida(Array.from({ length: 54 }, () => "2026-12-14"), null, 90));
+  // La frecuencia paga juntas varias gestiones atrasadas.
+  assert.ok(envioCobroValido({ modo: "frecuencia_semanal", lunes: Array.from({ length: 104 }, () => "2026-12-14"), total: 90 }));
   assert.ok(!entradaCobroValida(["2026-02-30"], null, 90));
   assert.ok(!entradaCobroValida(l, Number.NaN, 90));
   assert.ok(!entradaCobroValida(l, Infinity, 90));

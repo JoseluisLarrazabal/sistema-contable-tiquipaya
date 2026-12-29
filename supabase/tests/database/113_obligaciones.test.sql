@@ -1,5 +1,8 @@
 begin;
-select plan(257);
+select plan(259);
+
+-- Se rinde solo lo que salió de caja o viene de la apertura (226); aquí se prueba el resto de la rendición con deudas sin efectivo.
+create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
 
 -- CXC-01/02 y CXP-01/02: cuentas por cobrar y por pagar. Base de datos (PR 1 de docs/plan-obligaciones.md).
 -- Las fechas salen de app.hoy(): la prueba no depende del día en que corre.
@@ -259,7 +262,7 @@ select matches(pg_temp.err($$select pg_temp.sin('{"contrapartida":{"cuenta":"31"
 select matches(pg_temp.err($$select pg_temp.sin('{"cuenta":"19"}')$$), 'no está marcada como cuenta de deudas', 'la cuenta de la deuda debe estar marcada');
 select matches(pg_temp.err($$select pg_temp.sin('{"cuenta":"24"}')$$), 'no sirve para una deuda por cobrar', 'la cuenta es del mismo tipo');
 select pg_temp.tasa(6.96);
-select matches(pg_temp.err($$select pg_temp.sin('{"moneda":"USD","tc":6.96}')$$), 'es en BOB y la deuda en USD', 'la cuenta es de la moneda de la deuda');
+select matches(pg_temp.err($$select pg_temp.sin('{"moneda":"USD","tc":6.96,"tasa_pactada":6.96}')$$), 'es en BOB y la deuda en USD', 'la cuenta es de la moneda de la deuda');
 select matches(pg_temp.err($$select pg_temp.sin('{"fecha":"2999-01-01"}')$$), 'es futura', 'una deuda no es del futuro');
 select matches(pg_temp.err($$select pg_temp.sin('{"persona_id":"00000000-0000-0000-0000-000000000009"}')$$), '^P0002', 'la persona debe existir');
 select matches(pg_temp.err(format($$select pg_temp.sin(jsonb_build_object('persona_id', %L))$$, pg_temp.p('ext'))), '^P0002', 'una persona de otra organización no existe');
@@ -269,8 +272,8 @@ select matches(pg_temp.err($$select pg_temp.sin('{"cuotas":[{"vencimiento":"2999
   'los vencimientos no retroceden');
 create function pg_temp.iguales(n int) returns jsonb language sql as $$
   select jsonb_agg(jsonb_build_object('vencimiento', '2999-01-01', 'importe', 10)) from generate_series(1, n) $$;
-select is(jsonb_array_length(app.obl_cuotas(pg_temp.iguales(10), null, 100)), 10, 'un plan admite 10 cuotas');
-select matches(pg_temp.err($$select app.obl_cuotas(pg_temp.iguales(11), null, 110)$$), 'una lista de 1 a 10$', 'y no 11');
+select is(jsonb_array_length(app.obl_cuotas(pg_temp.iguales(100), null, 1000)), 100, 'un plan admite 100 cuotas');
+select matches(pg_temp.err($$select app.obl_cuotas(pg_temp.iguales(101), null, 1010)$$), 'una lista de 1 a 100$', 'y no 101');
 select matches(pg_temp.err($$select pg_temp.sin('{"cuotas":[{"importe":50},{"vencimiento":"2999-01-01","importe":50}]}')$$), 'cada una lleva su vencimiento', 'con varias cuotas todas llevan vencimiento');
 select matches(pg_temp.err($$select pg_temp.sin('{"importe":0}')$$), 'mayor que cero', 'el importe es positivo');
 select matches(pg_temp.err($$select pg_temp.sin('{"descripcion":" "}')$$), 'obligatorio', 'la descripción es obligatoria');
@@ -303,10 +306,10 @@ select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', 
   'caja', 'AHO', 'importe', 10, 'descripcion', 'x'))$$), 'caja general', 'no se mueve la caja de ahorro');
 select pg_temp.tasa(null);
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
-  'caja', 'IUS', 'importe', 10, 'descripcion', 'x'))$$), 'Falta el tipo de cambio', 'en dólares exige la tasa del día');
+  'caja', 'IUS', 'importe', 10, 'descripcion', 'x'))$$), 'Escribe la tasa de la deuda', 'en dólares exige la tasa de la deuda');
 select pg_temp.tasa(6.96);
 select matches(pg_temp.err($$select pg_temp.o('x', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '14',
-  'caja', 'IUS', 'tc', 6.96, 'importe', 10, 'descripcion', 'x'))$$), 'es en USD y la deuda en|es en BOB y la deuda en USD', 'una deuda en dólares va a una cuenta en dólares');
+  'caja', 'IUS', 'tc', 6.96, 'tasa_pactada', 6.96, 'importe', 10, 'descripcion', 'x'))$$), 'es en USD y la deuda en|es en BOB y la deuda en USD', 'una deuda en dólares va a una cuenta en dólares');
 select is((select count(*)::int from app.obligacion where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 4, 'nada quedó de los intentos fallidos');
 
 -- ============================================================ idempotencia
@@ -349,16 +352,18 @@ select is(pg_temp.sb('fondo'), 0.00, 'el fondo queda en cero');
 select is(pg_temp.estado('fondo'), 'pagada', 'y pagada');
 select matches(pg_temp.err($$select pg_temp.o('x', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('fondo'), 'caja', 'ING', 'importe', 1))$$),
   'supera el saldo', 'una deuda pagada no admite más cobros');
-select lives_ok($$select pg_temp.o('condona', 'rendir_condonar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('idem2'), 'clase', 'condonacion',
-  'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 60, 'comprobante', 'Acta de directorio 5'))))$$, 'se condona una multa');
-select is(pg_temp.estado('idem2'), 'pagada', 'la deuda condonada queda saldada');
+select matches(pg_temp.err($$select pg_temp.o('condona', 'rendir_condonar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('idem2'), 'clase', 'condonacion',
+  'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 60, 'comprobante', 'Acta de directorio 5'))))$$), 'Las deudas no se condonan', 'una multa no se condona');
+select lives_ok($$select pg_temp.o('rendm', 'rendir_condonar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('idem2'), 'clase', 'rendicion',
+  'lineas', jsonb_build_array(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', 60, 'comprobante', 'Recibo 9'))))$$, 'la rendición sigue igual');
+select is(pg_temp.estado('idem2'), 'pagada', 'y la deuda rendida queda saldada');
 select is(pg_temp.cuadre_deudas(), '', 'el mayor de cada cuenta de deuda = la suma de sus deudas');
 
 -- ============================================================ dólares
 create function pg_temp.usd(p_k text, p_tipo text, p_imp numeric, p_tc numeric, p_pers text default 'juan') returns jsonb language sql as $$
   select pg_temp.tasa(p_tc);
   select pg_temp.o(p_k, 'crear_obligacion_sin_efectivo', jsonb_build_object('tipo', p_tipo, 'persona_id', pg_temp.p(p_pers), 'cuenta', case p_tipo when 'cobrar' then '15' else '25' end,
-    'contrapartida', jsonb_build_object('cuenta', '31'), 'moneda', 'USD', 'importe', p_imp, 'tc', p_tc, 'descripcion', 'Deuda en dólares ' || p_k)) $$;
+    'contrapartida', jsonb_build_object('cuenta', '31'), 'moneda', 'USD', 'importe', p_imp, 'tc', p_tc, 'tasa_pactada', p_tc, 'descripcion', 'Deuda en dólares ' || p_k)) $$;
 create function pg_temp.pago(p_k text, p_deuda text, p_caja text, p_imp numeric, p_tc numeric default null, p_tcr numeric default null) returns jsonb language sql as $$
   select pg_temp.tasa(p_tc) where p_tc is not null;
   select pg_temp.o(p_k, 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid(p_deuda), 'caja', p_caja, 'importe', p_imp)
@@ -398,7 +403,7 @@ select lives_ok($$select pg_temp.pago('ue2', 'ue', 'ING', 200, null, 7)$$, 'Bs 2
 select is(pg_temp.saldo('ue'), '0.00/0.00', 'saldada: cero dólares y cero Bs');
 select matches(pg_temp.err($$select pg_temp.pago('x', 'ue', 'ING', 10, null, 7)$$), 'supera el saldo', 'ya no hay saldo');
 select lives_ok($$select pg_temp.usd('uf', 'pagar', 100, 6.96, 'prov')$$, 'deuda por pagar en dólares');
-select matches(pg_temp.err($$select pg_temp.pago('x', 'uf', 'ING', 100, null, 7)$$), 'combinación de monedas no admitida', 'pagar una deuda en USD con una caja en Bs se rechaza');
+select matches(pg_temp.err($$select pg_temp.pago('x', 'uf', 'ING', 100)$$), 'exige la tasa usada \(tc_real\)', 'pagar en Bs una deuda en USD exige la tasa usada');
 select matches(pg_temp.err($$select pg_temp.pago('x', 't08', 'IUS', 10, 6.96)$$), 'combinación de monedas no admitida', 'una deuda en Bs con una caja en USD se rechaza');
 select matches(pg_temp.err($$select pg_temp.pago('x', 'ud', 'ING', 100)$$), 'exige la tasa usada \(tc_real\)', 'cobrar en Bs una deuda en USD exige la tasa usada');
 select pg_temp.tasa(null);
@@ -407,7 +412,7 @@ select lives_ok($$select pg_temp.pago('uf1', 'uf', 'IUS', 40, 7)$$, 'se paga una
 select is(pg_temp.asi('uf1'), '13:0.00/280.00:40.00 25:278.40/0.00:40.00 62:1.60/0.00', 'Debe CxP 278,40, Haber caja 280: pérdida de 1,60');
 select pg_temp.tasa(6.96);
 select lives_ok($$select pg_temp.o('ug', 'crear_obligacion_efectivo', jsonb_build_object('tipo', 'cobrar', 'persona_id', pg_temp.p('ana'), 'cuenta', '15', 'caja', 'IUS', 'tc', 6.96,
-  'importe', 100, 'descripcion', 'Préstamo en dólares'))$$, 'un préstamo en dólares con efectivo');
+  'tasa_pactada', 6.96, 'importe', 100, 'descripcion', 'Préstamo en dólares'))$$, 'un préstamo en dólares con efectivo');
 select is(pg_temp.asi('ug'), '13:0.00/696.00:100.00 15:696.00/0.00:100.00', 'sale de la caja en dólares y nace la deuda');
 select is((select count(*)::int from app.obligacion d cross join lateral app.obligacion_saldo(d.org_id, d.id) s where d.moneda = 'USD' and (s.me = 0) <> (s.bs = 0)), 0,
   'ninguna deuda en dólares queda con un lado en cero y el otro no');
@@ -691,7 +696,8 @@ create function pg_temp.rc(p_k text, p_deuda text, p_clase text, p_importes nume
   select pg_temp.o(p_k, 'rendir_condonar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid(p_deuda), 'clase', p_clase,
     'lineas', (select jsonb_agg(jsonb_build_object('cuenta', '51', 'fondo', 'ADM', 'importe', x, 'comprobante', 'C')) from unnest(p_importes) x)), p_clave) $$;
 grant execute on function pg_temp.rc(text, text, text, numeric[], text) to authenticated;
-select matches(pg_temp.err($$select pg_temp.rc('x', 't09', 'rendicion', array[1])$$), 'solo admite condonación', 'una deuda por pagar no se rinde');
+select matches(pg_temp.err($$select pg_temp.rc('x', 't09', 'rendicion', array[1])$$), 'una deuda por pagar se paga', 'una deuda por pagar no se rinde');
+select matches(pg_temp.err($$select pg_temp.rc('x', 't09', 'condonacion', array[1])$$), 'Las deudas no se condonan', 'ni se condona');
 
 -- 8. Repetir una clave avisa si aquello ya se anuló.
 select lives_ok($$select pg_temp.o('an1', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('t08'), 'caja', 'ING', 'importe', 10), 'clave-anul')$$, 'un cobro');
@@ -702,9 +708,9 @@ select is((select string_agg(pagador, ',' order by pagador) from public.ingresos
 select lives_ok($$select pg_temp.anul(array[pg_temp.opid('an1')])$$, 'se anula');
 select is(pg_temp.o('an2', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('t08'), 'caja', 'ING', 'importe', 10), 'clave-anul') ->> 'anulado', 'true',
   'la misma clave responde que está anulado');
-select lives_ok($$select pg_temp.rc('co1', 't08', 'condonacion', array[5], 'clave-cond')$$, 'una condonación');
+select lives_ok($$select pg_temp.rc('co1', 't08', 'rendicion', array[5], 'clave-cond')$$, 'una rendición');
 select lives_ok($$select pg_temp.anas('co1')$$, 'que se anula');
-select is(pg_temp.rc('co2', 't08', 'condonacion', array[5], 'clave-cond') ->> 'anulado', 'true', 'y su clave también lo dice');
+select is(pg_temp.rc('co2', 't08', 'rendicion', array[5], 'clave-cond') ->> 'anulado', 'true', 'y su clave también lo dice');
 
 -- ============================================================ invariantes y bordes
 -- La clave es de quien la usó.
@@ -713,7 +719,7 @@ select pg_temp.como('a0000000-0000-0000-0000-00000000000e');
 select matches(pg_temp.err($$select pg_temp.o('au2', 'cobrar_pagar_obligacion', jsonb_build_object('obligacion_id', pg_temp.oid('t08'), 'caja', 'ING', 'importe', 1), 'clave-autor')$$),
   'ya se usó', 'otro usuario no recibe la respuesta de una clave ajena');
 
--- Dólares: rendir o condonar baja a valor en libros, repartido por mayor resto.
+-- Dólares: rendir baja a valor en libros, repartido por mayor resto.
 select pg_temp.con();
 select pg_temp.usd('usdc', 'cobrar', 100, 6.96);
 select lives_ok($$select pg_temp.rc('usr', 'usdc', 'rendicion', array[11.11, 11.11, 11.11])$$, 'se rinden USD 33,33 en tres líneas');

@@ -27,7 +27,8 @@ export const guardarImpresionHoja = accion(async (f, rpc) => {
 export const guardarDelegado = crearAccion("configuracion", "/configuracion", "ADM")(async (f, rpc) => {
   const [hojas, ahorro] = [f.get("hojas") === "si", f.get("ahorro") === "si"];
   await rpc("guardar_delegado_cobro", { p_hojas: hojas, p_ahorro: ahorro });
-  const puede = [hojas && "vende hojas de ruta", ahorro && "registra ahorro"].filter(Boolean).join(" y ");
+  if (ahorro && !hojas) return { ok: "Guardado, pero el ahorro solo se recibe con la hoja: para recibirlo necesita también «Vende hojas de ruta»." };
+  const puede = [hojas && "vende hojas de ruta", ahorro && "recibe ahorro con la hoja"].filter(Boolean).join(" y ");
   return { ok: puede ? `Guardado: el delegado ${puede}.` : "Guardado: el delegado solo mira." };
 });
 
@@ -171,8 +172,9 @@ export const marcarCuentaDeuda = accion(async (f, rpc) => {
   const clase = tipo === "cobrar" ? "activo" : "pasivo";
   const c = (await cuentasImputables()).find((x) => x.codigo === cta);
   if (c && c.clase !== clase) throw new Invalida(`Una cuenta por ${tipo} tiene que ser de ${clase}: la ${cta} no lo es.`, "cuenta");
-  await rpc("marcar_cuenta_deuda", { p_cuenta: cta, p_tipo: tipo });
-  return { ok: `Cuenta ${cta} marcada como cuenta por ${tipo}.` };
+  const rinde = f.get("rinde") === "on";
+  await rpc("marcar_cuenta_deuda", { p_cuenta: cta, p_tipo: tipo, p_rinde: rinde });
+  return { ok: `Cuenta ${cta} marcada como cuenta por ${tipo}${rinde ? ": sus deudas se rinden" : ""}.` };
 });
 
 export const desmarcarCuentaDeuda = accion(async (f, rpc) => {

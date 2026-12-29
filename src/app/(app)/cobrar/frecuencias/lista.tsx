@@ -2,37 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Icono } from "@/components/icono";
-import { formatearPlaca } from "@/lib/buscar";
-import { filtrarPendientes, totalDebe } from "@/lib/frecuencias";
-import { frecuenciasPendientes, type Pendiente } from "../acciones";
+import { useEffect, useRef, useState } from "react";
+import { formatearFecha, formatearPlaca } from "@/lib/buscar";
+import { filtrarVehiculos, FILTROS, porFiltro, textoDebe, textoPago, totales, type Filtro, type ReporteFrecuencias } from "@/lib/frecuencias";
+import { reciboConAnio, rutaRecibo } from "@/lib/libros";
 
-type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
-
-// Radiomóviles y camionetas con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido (ni el delegado ni fiscalización cobran frecuencias).
-export function Lista({ puedeCobrar }: { puedeCobrar: boolean }) {
-  const [filas, setFilas] = useState<Pendiente[]>([]);
-  const [carga, setCarga] = useState<Carga>("cargando");
+// Radiomóviles, camionetas y volquetas: qué semanas debe cada uno y cuáles pagó. Solo informa: «Cobrar» lleva a /cobrar con el vehículo elegido (ni el delegado ni fiscalización cobran frecuencias).
+export function Lista({ d, filtro, c, puedeCobrar }: {
+  d: ReporteFrecuencias; filtro: Filtro; c: { org: string; usuario: string; emitido: string }; puedeCobrar: boolean;
+}) {
   const [texto, setTexto] = useState("");
   const ir = useRouter();
 
-  async function leer() {
-    setCarga("cargando");
-    try {
-      const r = await frecuenciasPendientes();
-      if (r.ok) setFilas(r.filas);
-      setCarga(r.ok ? "ok" : r.motivo);
-    } catch {
-      setCarga("servicio");
-    }
-  }
-
-  // Con Activity la página sigue montada al volver: se relee cada vez que se muestra (un cobro pudo cambiar la lista).
+  // Con cacheComponents la página sigue montada al volver con «Atrás»: se relee cada vez que se vuelve a mostrar (un cobro cambia la lista).
+  const yaVista = useRef(false);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void leer();
-  }, []);
+    if (yaVista.current) ir.refresh();
+    yaVista.current = true;
+  }, [ir]);
 
   // Toda la fila lleva a cobrar, salvo un clic que ya es de un enlace (lo navega él) o con modificador (nueva pestaña, selección): ahí no se hace nada más.
   function alClicFila(e: React.MouseEvent, href: string) {
@@ -40,45 +27,71 @@ export function Lista({ puedeCobrar }: { puedeCobrar: boolean }) {
     ir.push(href);
   }
 
-  const vistas = filtrarPendientes(filas, texto);
-  const f0 = filas[0];
+  const delFiltro = porFiltro(d.vehiculos, filtro);
+  const vistas = filtrarVehiculos(delFiltro, texto);
+  const t = totales(vistas);
+  const ve = { debe: filtro !== "pagaron", pago: filtro !== "deben" };
+  const cobrar = puedeCobrar && ve.debe;
+  const resumen = [
+    `${t.vehiculos} ${t.vehiculos === 1 ? "vehículo" : "vehículos"}`,
+    ...(ve.debe ? [`${t.semanas} ${t.semanas === 1 ? "semana" : "semanas"} sin pagar`, ...(t.anios ? [`${t.anios} ${t.anios === 1 ? "año" : "años"} de volqueta sin pagar`] : [])] : []),
+    ...(ve.pago ? [`${t.pagadas} ${t.pagadas === 1 ? "semana pagada" : "semanas pagadas"}`, ...(t.aniosPagados ? [`${t.aniosPagados} ${t.aniosPagados === 1 ? "año pagado" : "años pagados"} de volqueta`] : [])] : []),
+  ].join(" · ");
+  const vacio = delFiltro.length ? "Ningún vehículo coincide con la búsqueda."
+    : filtro === "pagaron" ? "Nadie pagó semanas de esas fechas." : filtro === "deben" ? "Nadie debe semanas de esas fechas." : "No hay vehículos que paguen frecuencias.";
+  const columnas = 3 + (ve.debe ? 2 : 0) + (ve.pago ? 1 : 0) + (cobrar ? 1 : 0);
+
   return (
     <>
-      <p className="hint">{f0 ? `Semana ${f0.semana} de ${f0.gestion}. «Debe» cuenta las semanas sin pagar de la gestión, esta incluida.` : "Semanas sin pagar de la gestión en curso, la actual incluida."}</p>
-      <div className="field fr-buscar">
-        <label htmlFor="fr-q">Buscar por placa, código o titular</label>
+      <div className="field fr-buscar rep-ui">
+        <label htmlFor="fr-q">Buscar por placa, código, móvil o titular</label>
         <input id="fr-q" name="q" className="input" type="search" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} />
       </div>
-      <div aria-live="polite" role="status" className="hint">
-        {carga === "ok" ? `${vistas.length} de ${filas.length} vehículos · ${totalDebe(vistas)} semanas sin pagar` : ""}
-      </div>
-      <div className="recent" role="region" aria-label="Frecuencias pendientes" tabIndex={0} aria-busy={carga === "cargando"}>
-        <table className="tbl">
-          <thead><tr><th scope="col">Placa</th><th scope="col" className="c-opc">Código</th><th scope="col">Titular</th><th scope="col" className="num c-opc">Semana</th><th scope="col" className="num">Debe</th>{puedeCobrar && <th scope="col"><span className="sr-only">Cobrar</span></th>}</tr></thead>
+      <p aria-live="polite" role="status" className="sr-only">{resumen}</p>
+      <article className="rep-hoja rep-v" role="region" tabIndex={0} aria-label={FILTROS[filtro].titulo}>
+        <header className="rep-cab">
+          <div>
+            <p className="rep-org">{c.org}</p>
+            <h2 className="rep-titulo">{FILTROS[filtro].titulo}</h2>
+            <p className="rep-periodo">Semanas por su lunes, del {formatearFecha(d.desde)} al {formatearFecha(d.hasta)}{texto.trim() ? ` · Búsqueda: «${texto.trim()}»` : ""}</p>
+          </div>
+        </header>
+        <p className="kdx-resumen">{resumen}</p>
+        <table className="rep-tbl">
+          <thead><tr>
+            <th scope="col">Placa</th><th scope="col" className="c-opc">Código</th><th scope="col">Titular</th>
+            {ve.debe && <><th scope="col" className="num">Debe</th><th scope="col">Semanas que debe</th></>}
+            {ve.pago && <th scope="col">Pagadas: semanas · recibo · cobrado el</th>}
+            {cobrar && <th scope="col" className="rep-ui"><span className="sr-only">Cobrar</span></th>}
+          </tr></thead>
           <tbody>
-            {carga === "cargando" ? <tr><td colSpan={6} className="vacio"><Icono nombre="loader-circle" className="spin" /> Cargando…</td></tr>
-              : carga === "servicio" ? <tr><td colSpan={6} className="vacio" role="alert">No se pudo leer la lista. <button type="button" className="enlace" onClick={() => void leer()}>Reintentar</button></td></tr>
-              : carga === "permiso" ? <tr><td colSpan={6} className="vacio" role="alert">No tienes permiso para ver esta lista.</td></tr>
-              : carga === "sesion" ? <tr><td colSpan={6} className="vacio" role="alert">Tu sesión terminó o tu cuenta ya no tiene acceso.</td></tr>
-              : vistas.length === 0 ? <tr><td colSpan={6} className="vacio">{filas.length === 0 ? "No hay frecuencias pendientes esta semana." : "Ningún vehículo coincide con la búsqueda."}</td></tr>
-              : vistas.map((r) => {
-                const placa = r.placa ? formatearPlaca(r.placa) : "Sin placa";
-                // La búsqueda no conoce el código del vehículo: sin placa se busca por el nombre del titular.
-                const href = `/cobrar?${new URLSearchParams({ v: r.vehiculo_id, q: r.placa ?? r.titular ?? "" })}`;
-                return (
-                  <tr key={r.vehiculo_id} onClick={puedeCobrar ? (e) => alClicFila(e, href) : undefined}>
-                    <td className="l"><b>{placa}</b></td>
-                    <td className="l c-opc">{r.codigo}</td>
-                    <td className="cut" title={r.titular ?? undefined}>{r.titular ?? "—"}</td>
-                    <td className="num c-opc">{r.semana}/{r.gestion}</td>
-                    <td className="num">{r.debe}</td>
-                    {puedeCobrar && <td><Link className="enlace" href={href} aria-label={`Cobrar a ${placa}`}>Cobrar</Link></td>}
-                  </tr>
-                );
-              })}
+            {!vistas.length && <tr><td colSpan={columnas} className="vacio">{vacio}</td></tr>}
+            {vistas.map((v) => {
+              const placa = v.placa ? formatearPlaca(v.placa) : "Sin placa";
+              // La búsqueda no conoce el código del vehículo: sin placa se busca por el nombre del titular.
+              const href = `/cobrar?${new URLSearchParams({ v: v.vehiculo_id, q: v.placa ?? v.titular ?? "" })}`;
+              const sePuede = cobrar && v.debe.length > 0;
+              return (
+                <tr key={v.vehiculo_id} className={sePuede ? "fr-fila" : undefined} onClick={sePuede ? (e) => alClicFila(e, href) : undefined}>
+                  <th scope="row" className="mono">{placa}{v.movil && <span className="kdx-linea">Móvil {v.movil}</span>}</th>
+                  <td className="c-opc">{v.codigo}</td>
+                  <td>{v.titular ?? "—"}</td>
+                  {ve.debe && <><td className="num">{v.debe.length || ""}</td><td>{textoDebe(v.debe, d.gestion, v.revisar)}</td></>}
+                  {ve.pago && (
+                    <td>{v.pagadas.map((p) => (
+                      <span key={`${p.recibo}-${p.gestion}`} className="kdx-linea">
+                        {textoPago(p, d.gestion)} · <Link prefetch={false} href={rutaRecibo(reciboConAnio(p.recibo, p.fecha))} className="mono">{p.recibo}</Link> · {formatearFecha(p.fecha)}
+                      </span>
+                    ))}</td>
+                  )}
+                  {cobrar && <td className="rep-ui">{sePuede && <Link className="enlace" href={href} aria-label={`Cobrar a ${placa}`}>Cobrar</Link>}</td>}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-      </div>
+        <footer className="rep-pie">{ve.debe && <p>«Debe» cuenta las semanas ya empezadas sin pagar; la volqueta paga por año.</p>}Emitido el {c.emitido} · {c.usuario}</footer>
+      </article>
     </>
   );
 }

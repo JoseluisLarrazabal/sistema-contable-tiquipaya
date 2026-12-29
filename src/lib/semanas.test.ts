@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, porMeses, alternarMes, siguienteMes, type Entrada, type Semana } from "./semanas.ts";
+import { alternar, conExigidas, intentoCobro, listaSemanas, marcarPendientes, seleccionInicial, porMeses, alternarMes, siguienteMes, gestionBase, type Entrada, type Semana } from "./semanas.ts";
 
 const s = (n: number, lunes: string, extra: Partial<Semana> = {}): Semana => ({ lunes, gestion: 2026, semana: n, actual: false, recibo: null, pagada_el: null, ...extra });
 const semanas = [s(49, "2026-11-30", { recibo: "HR 000001" }), s(50, "2026-12-07"), s(51, "2026-12-14", { actual: true }), s(52, "2026-12-21")];
@@ -142,4 +142,68 @@ test("por mes: en diciembre el servidor solo da parte de enero; el mes no está 
   const [enero] = porMeses(v, true);
   assert.deepEqual([enero.clave, enero.total, enero.semanas, enero.pagadas], ["2027-01", 5, 2, 2]);
   assert.deepEqual(porMeses(mensual, true).map((m) => m.total), [5, 3, 5]);
+});
+
+test("la frecuencia atrasada se marca en orden: con una van las anteriores y al quitarla salen las posteriores", () => {
+  const deuda = [s(51, "2026-12-14", { debe: true, precio: 4000 }), s(52, "2026-12-21", { debe: true, precio: 4000 }),
+    { ...s(1, "2026-12-28", { debe: true }), gestion: 2027 }, { ...s(2, "2027-01-04", { actual: true }), gestion: 2027 }];
+  assert.deepEqual([...seleccionInicial(deuda, true)], ["2026-12-14"]);
+  const actual = alternar(new Set(), deuda[3], true, null, deuda);
+  assert.deepEqual([...actual].sort(), deuda.map((x) => x.lunes));
+  assert.deepEqual([...alternar(actual, deuda[1], true, null, deuda)], ["2026-12-14"]);
+  assert.equal(gestionBase(deuda), 2027);
+  // El autorizado paga la actual sin las de la gestión pasada.
+  const autorizado = deuda.map((x) => (x.precio !== undefined ? { ...x, optativa: true } : x));
+  assert.deepEqual([...seleccionInicial(autorizado, true)], ["2026-12-28"]);
+  assert.deepEqual([...alternar(new Set(), autorizado[3], true, null, autorizado)].sort(), ["2026-12-28", "2027-01-04"]);
+});
+
+test("el autorizado no puede quedar con la gestión en curso y las pasadas a medias", () => {
+  const v = [s(51, "2026-12-14", { debe: true, optativa: true, precio: 4000 }), s(52, "2026-12-21", { debe: true, optativa: true, precio: 4000 }),
+    { ...s(1, "2026-12-28", { actual: true, debe: true }), gestion: 2027 }];
+  const actual = new Set(["2026-12-28"]);
+  // una pasada con la actual marcada: queda lo pasado; con todas las pasadas, van juntas
+  assert.deepEqual([...alternar(actual, v[0], true, null, v)], ["2026-12-14"]);
+  assert.deepEqual([...alternar(actual, v[1], true, null, v)].sort(), v.map((x) => x.lunes));
+  // la actual con una pasada marcada completa las pasadas; quitar una pasada saca la actual
+  assert.deepEqual([...alternar(new Set(["2026-12-14"]), v[2], true, null, v)].sort(), v.map((x) => x.lunes));
+  assert.deepEqual([...alternar(new Set(v.map((x) => x.lunes)), v[1], true, null, v)], ["2026-12-14"]);
+});
+
+test("por mes: marcar el mes más antiguo del autorizado no lo mezcla a medias con el en curso; el mes pasado no dice que falta cobrarlo", () => {
+  const v = [s(46, "2026-11-09", { debe: true, optativa: true, precio: 4000 }), s(51, "2026-12-14", { debe: true, optativa: true, precio: 4000 }),
+    { ...s(2, "2027-01-04", { actual: true, debe: true }), gestion: 2027 }];
+  const meses = porMeses(v, true);
+  const actual = new Set(["2027-01-04"]);
+  assert.deepEqual([...alternarMes(actual, meses[0], actual, v)], ["2026-11-09"]);
+  assert.deepEqual(meses.map((m) => m.pasada), [true, true, false]);
+});
+
+test("la frecuencia futura no salta la semana en curso ni las intermedias", () => {
+  const cam = [s(51, "2026-12-14", { actual: true, orden: true }), s(52, "2026-12-21", { orden: true }), { ...s(1, "2026-12-28", { orden: true }), gestion: 2027 }];
+  const tres = alternar(new Set(), cam[2], true, null, cam);
+  assert.deepEqual([...tres].sort(), cam.map((x) => x.lunes));
+  assert.deepEqual([...alternar(tres, cam[0], true, null, cam)], []);
+});
+
+test("alta en la semana 20: el servidor no manda las anteriores, así que P y M no las marcan", () => {
+  const lun = (n: number) => new Date(Date.UTC(2026, 11, 28) + 7 * 86_400_000 * (n - 1)).toISOString().slice(0, 10);
+  const lista = [20, 21, 22, 23, 24, 25].map((n) => s(n, lun(n), { gestion: 2027, actual: n === 24, adelantada: n > 24, ...(n < 24 ? { debe: true } : { orden: true }) }));
+  assert.deepEqual([...marcarPendientes(new Set(), lista, true)].sort(), [20, 21, 22, 23, 24].map(lun));
+  const mes = siguienteMes(porMeses(lista, true), new Set())!;
+  assert.deepEqual([mes.clave, mes.libres.map((x) => x.semana)], ["2027-05", [20, 21, 22, 23]]);
+});
+
+test("por mes: solo «faltan por adelantado» las que vienen después; las de antes del alta no", () => {
+  const conAlta = [s(50, "2026-12-07", { recibo: "MV 1" }), s(51, "2026-12-14", { recibo: "MV 1" }), s(52, "2026-12-21", { recibo: "MV 1" })];
+  assert.deepEqual(porMeses(conAlta, true).map((m) => [m.total, m.semanas, m.pagadas, m.despues]), [[3, 3, 3, 0]]);
+  assert.equal(porMeses(conAlta.slice(0, 1), true)[0].despues, 2);
+});
+
+test("bloqueado: desde la semana actual no se marca con nada; lo atrasado sí", () => {
+  const lista = semanas.map((x) => (x.lunes >= "2026-12-14" ? { ...x, bloqueada: true } : x));
+  assert.deepEqual([...seleccionInicial(lista, true)], []);
+  assert.deepEqual([...marcarPendientes(new Set(), lista, true)], ["2026-12-07"]);
+  assert.deepEqual([...alternar(new Set(), lista[2], true, null, lista)], []);
+  assert.deepEqual(porMeses(lista, true)[1].libres.map((x) => x.lunes), ["2026-12-07"]);
 });

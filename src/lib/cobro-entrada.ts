@@ -8,9 +8,9 @@ export function esFechaReal(s: unknown): s is string {
   return f.getUTCFullYear() === y && f.getUTCMonth() === mes - 1 && f.getUTCDate() === d;
 }
 
-export function entradaCobroValida(lunes: unknown, ahorro: unknown, totalEsperado: unknown): boolean {
+export function entradaCobroValida(lunes: unknown, ahorro: unknown, totalEsperado: unknown, maximo = 53): boolean {
   return (
-    Array.isArray(lunes) && lunes.length >= 1 && lunes.length <= 53 && lunes.every(esFechaReal) &&
+    Array.isArray(lunes) && lunes.length >= 1 && lunes.length <= maximo && lunes.every(esFechaReal) &&
     (ahorro === null || (typeof ahorro === "number" && Number.isFinite(ahorro))) &&
     typeof totalEsperado === "number" && Number.isFinite(totalEsperado)
   );
@@ -41,7 +41,7 @@ export function envioCobroValido(e: unknown): e is EnvioCobro {
   if (![x.caja, x.cajaAhorro].every((c) => c === undefined || (typeof c === "string" && c.length <= 40))) return false;
   switch (x.modo) {
     case "hoja": return entradaCobroValida(x.lunes, x.ahorro ?? null, x.total) && atrasoValido(x.atraso);
-    case "frecuencia_semanal": return entradaCobroValida(x.lunes, null, x.total);
+    case "frecuencia_semanal": return entradaCobroValida(x.lunes, null, x.total, 530); // quien debe varias gestiones las paga juntas
     case "frecuencia_anual":
     case "nivelacion": return gestionValida(x.gestion);
     default: return false;

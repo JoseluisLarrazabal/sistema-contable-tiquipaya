@@ -13,10 +13,12 @@ export type Fila = {
   placa_coincidente: string | null;
   placa_historica: boolean | null;
   coincidencia: string;
+  nro_movil?: string | null;
+  bloqueado?: boolean;
 };
 
 // Con menos de 3 letras solo se busca un número: el de móvil puede ser de una o dos cifras.
-export const buscable = (t: string) => t.length >= 3 || /^[1-9]\d?$/.test(t);
+export const buscable = (t: string) => t.length >= 3 || /^([1-9]\d?|00|s[1-9])$/i.test(t);
 
 export const MAX_FILAS = 30; // la función devuelve hasta 31: la 31 solo avisa que hay más
 
@@ -31,6 +33,16 @@ export const clave = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").t
 
 // Todas las palabras del filtro están en el texto, sin importar tildes, mayúsculas ni orden.
 export const coincide = (texto: string, filtro: string) => clave(filtro).split(" ").every((p) => clave(texto).includes(p));
+
+// La opción que alguien escribió entera al salir de un buscador, sin importar tildes, mayúsculas ni espacios (placa «4821 KTR»).
+// Manda la etiqueta completa; si ninguna lo es, sus claves (código, placa o nombre: nunca un precio). Con dos que valgan, ninguna.
+export function opcionExacta<T extends { label: string; claves?: string[] }>(opciones: T[], escrito: string): T | undefined {
+  const igualar = (t: string) => clave(t).replace(/ /g, "");
+  const q = igualar(escrito);
+  let van = opciones.filter((o) => igualar(o.label) === q);
+  if (van.length === 0) van = opciones.filter((o) => o.claves?.some((c) => igualar(c) === q));
+  return van.length === 1 ? van[0] : undefined;
+}
 
 // Avisos solo con las filas que la búsqueda devolvió: no se consulta nada más.
 export function avisos(elegida: Fila, filas: Fila[]) {

@@ -34,7 +34,10 @@ export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: s
 // REP-05: una fila por recibo; semanas solo consta cuando el recibo cobró semanas ya transcurridas.
 export type Nivelacion = { fecha: string; recibo: string; placa: string | null; titular: string | null; concepto: string; gestiones: number[];
   semanas: { gestion: number; semana: number }[] | null; cantidad: number; bs: number; usd: number; anulado: boolean; anula: string | null };
-export type Nivelaciones = { desde: string; hasta: string; filas: Nivelacion[]; total: Cifras };
+// gestion null: la actual. frecuencia: las de antes de que la frecuencia dejara de nivelarse.
+export type ResumenNivelacion = { gestion: number | null; frecuencia: boolean; cantidad: number; bs: number; usd: number };
+export type Nivelaciones = { desde: string; hasta: string; filas: Nivelacion[]; total: Cifras; resumen?: ResumenNivelacion[] };
+export const etiquetaNivelacion = (x: ResumenNivelacion) => `${x.frecuencia ? "Frecuencias" : "Nivelación"}, gestión ${x.gestion ?? "actual"}`;
 
 // Lo pagado desde la ficha de la deuda no pasa por el kardex de cobros, de donde sale el reporte.
 export const NOTA_NIVELACIONES = "No incluye las hojas atrasadas que se pagaron en «CxC y CxP», desde la ficha de la deuda.";
@@ -92,14 +95,15 @@ export type Periodo = { ok: true; desde: string; hasta: string; explicito: boole
 const fmt = formatearFecha;
 
 // Sin fechas: hoy. Solo una: ese día. Nunca futuro, nunca invertido, con el tope del reporte.
-export function validarPeriodo(desde: string | undefined, hasta: string | undefined, hoy: string, maxDias: number): Periodo {
+// tope: hasta dónde llega la fecha final; solo lo pasa quien mira semanas pagadas por adelantado.
+export function validarPeriodo(desde: string | undefined, hasta: string | undefined, hoy: string, maxDias: number, tope = hoy): Periodo {
   const d = desde?.trim() || undefined;
   const h = hasta?.trim() || undefined;
   for (const f of [d, h]) if (f !== undefined && !fechaReal(f)) return { ok: false, mensaje: `La fecha «${f}» no es válida. Usa el formato día/mes/año.` };
   const ini = d ?? h ?? hoy;
   const fin = h ?? d ?? hoy;
   if (ini > fin) return { ok: false, mensaje: `La fecha inicial (${fmt(ini)}) es posterior a la final (${fmt(fin)}).` };
-  if (fin > hoy) return { ok: false, mensaje: `No se pueden pedir fechas futuras: hoy es ${fmt(hoy)}.` };
+  if (fin > tope) return { ok: false, mensaje: tope === hoy ? `No se pueden pedir fechas futuras: hoy es ${fmt(hoy)}.` : `La fecha final llega como máximo al ${fmt(tope)}.` };
   const n = diasInclusive(ini, fin);
   if (n > maxDias) return { ok: false, mensaje: `Este reporte admite hasta ${maxDias} días y pediste ${n}. Acorta el periodo.` };
   return { ok: true, desde: ini, hasta: fin, explicito: d !== undefined || h !== undefined };

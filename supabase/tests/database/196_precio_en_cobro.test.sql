@@ -10,7 +10,7 @@ insert into quien values ('ADM', 'a0000000-0000-0000-0000-00000000000a'), ('CON'
   ('AUX', 'a0000000-0000-0000-0000-00000000000d'), ('VEN', 'a0000000-0000-0000-0000-0000000000e2');
 grant select on quien to authenticated;
 insert into auth.users (id, email) select id, lower(rol) || '@test.local' from quien;
-insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A');
+insert into app.org (id, nombre, created_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A', '2026-01-01'); -- antes de la gestión que se cobra
 insert into app.usuario_rol (org_id, user_id, rol) select 'aaaaaaaa-0000-0000-0000-000000000001', id, rol::app.rol from quien;
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', (select id from quien where rol = p)), true) $$;
@@ -53,6 +53,9 @@ insert into ids select k, public.registrar_vehiculo(upper(k), m, null, pl, pg_te
 from (values ('v1', 'hoja_ruta', '1001ABC'), ('v2', 'hoja_ruta', '1002ABC'), ('v3', 'hoja_ruta', '1003ABC'), ('r1', 'radio_movil', '2001RDM'), ('q1', 'volqueta', '3001VOL')) x (k, m, pl);
 insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
 select v.org_id, v.id, 2026, 0, true, 'fixture de prueba' from app.vehiculo v;
+-- La frecuencia se paga en orden: el radiomóvil trae del sistema anterior las 23 semanas de 2027 ya transcurridas.
+insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, motivo)
+select v.org_id, v.id, 2027, 23, 'fixture de prueba' from app.vehiculo v where v.codigo = 'R1';
 grant execute on all functions in schema pg_temp to authenticated;
 -- Lo que quedó: «precio/tarifa/importe» de cada línea del cobro y «fondo importe» del Haber de sus asientos.
 create function pg_temp.lineas(int) returns text language sql security definer as $$

@@ -9,12 +9,12 @@ import { monto, simbolo } from "../comun";
 import type { Catalogos, Ficha } from "../datos";
 import { PieEnvio, useEnvio } from "../use-envio";
 
+// Solo en las cuentas que se rinden y en lo que salió de caja o viene de la apertura (se_rinde): es dinero entregado con cargo a rendir.
 export function Rendicion({ ficha, catalogos, usuario, puede, alCambiar }: { ficha: Ficha; catalogos: Catalogos; usuario: string; puede: boolean; alCambiar: () => void }) {
-  const cobrar = ficha.tipo === "cobrar";
   const saldo = aCentavos(Number(ficha.saldo));
   const envio = useEnvio({
-    llave: `obl-rend-pendiente:${ficha.id}`, usuario, vacia: { ...RENDICION_VACIA, obligacion: ficha.id, clase: cobrar ? "rendicion" : "condonacion" },
-    que: cobrar ? "la rendición o condonación" : "la condonación",
+    llave: `obl-rend-pendiente:${ficha.id}`, usuario, vacia: { ...RENDICION_VACIA, obligacion: ficha.id },
+    que: "la rendición",
     validar: (e, reintento) => validarRendicion(e, reintento ? undefined : { saldo }),
     registrar: registrarRendicion,
     consultar: consultarRendicion,
@@ -27,8 +27,6 @@ export function Rendicion({ ficha, catalogos, usuario, puede, alCambiar }: { fic
   const anulado = !!doc && (doc.anulado || ficha.movimientos.some((m) => m.id === doc.movimiento_id && m.anulado));
   const lineas = leerLineas(f.lineas) ?? [LINEA_VACIA];
   const total = lineas.reduce((s, l) => s + (parsearMonto(l.importe) ?? 0), 0);
-  const condona = f.clase === "condonacion";
-  const titulo = cobrar ? "Rendir o condonar" : "Condonar";
   const ponerLineas = (l: LineaRendicion[]) => poner({ lineas: JSON.stringify(l) });
   const cambiar = (i: number, c: Partial<LineaRendicion>) => ponerLineas(lineas.map((l, j) => (j === i ? { ...l, ...c } : l)));
   const conFondo = (cuenta: string) => ["ingreso", "gasto"].includes(catalogos.contrapartidas.find((c) => c.codigo === cuenta)?.clase ?? "");
@@ -37,7 +35,7 @@ export function Rendicion({ ficha, catalogos, usuario, puede, alCambiar }: { fic
 
   return (
     <details className="acc cta-acc" open={abierto || fase !== "edicion" || !!envio.falla} onToggle={(e) => setAbierto(e.currentTarget.open)}>
-      <summary>{titulo}</summary>
+      <summary>Rendir</summary>
       {fase === "hecho" && doc ? (
         <div role="status" className="cta-cuerpo cta-hecho">
           <p className={anulado ? "ok-pagina avisomsg" : "ok-pagina okmsg"}><Icono nombre={anulado ? "triangle-alert" : "check"} /><span>{anulado ? `El asiento N.º ${doc.asiento_numero} está anulado: la deuda no bajó.` : `Registrado con el asiento N.º ${doc.asiento_numero}. La deuda baja ${monto(doc.importe, doc.moneda)}.`}</span></p>
@@ -45,18 +43,7 @@ export function Rendicion({ ficha, catalogos, usuario, puede, alCambiar }: { fic
         </div>
       ) : (
         <form className="frm cta-cuerpo" noValidate onSubmit={(e) => { e.preventDefault(); void envio.enviar(); }}>
-          <p className="hint">{cobrar
-            ? "Rendir: la persona entrega los comprobantes de lo que gastó con el dinero; el vuelto se cobra aparte, con un cobro. Condonar: se le perdona lo que se indique. No se mueve dinero."
-            : "Condonar: nos perdonan lo que se indique, o una garantía se retiene entera. No se mueve dinero."}</p>
-          {cobrar && (
-            <div className="field">
-              <label htmlFor={id("clase")}>Qué es</label>
-              <select id={id("clase")} className="input" value={f.clase} disabled={!editable} aria-invalid={invalido("clase")} aria-describedby={desc("clase")} onChange={(e) => poner({ clase: e.target.value })}>
-                <option value="rendicion">Rendición de gastos</option>
-                <option value="condonacion">Condonación</option>
-              </select>
-            </div>
-          )}
+          <p className="hint">La persona entrega los comprobantes de lo que gastó con el dinero; el vuelto se cobra aparte, con un cobro. No se mueve dinero.</p>
           {lineas.map((l, i) => {
             const c = (k: string) => `l${i}-${k}`;
             return (
@@ -76,7 +63,7 @@ export function Rendicion({ ficha, catalogos, usuario, puede, alCambiar }: { fic
                 )}
                 <div className="field"><label htmlFor={id(c("importe"))}>Importe ({simbolo(ficha.moneda)})</label>
                   <input id={id(c("importe"))} className="input num" inputMode="decimal" autoComplete="off" value={l.importe} aria-invalid={invalido(c("importe"))} aria-describedby={desc(c("importe"))} onChange={(e) => cambiar(i, { importe: e.target.value })} /></div>
-                <div className="field"><label htmlFor={id(c("comprobante"))}>{condona ? "Acta o respaldo" : "Comprobante"}</label>
+                <div className="field"><label htmlFor={id(c("comprobante"))}>Comprobante</label>
                   <input id={id(c("comprobante"))} className="input" maxLength={200} autoComplete="off" value={l.comprobante} aria-invalid={invalido(c("comprobante"))} aria-describedby={desc(c("comprobante"))} onChange={(e) => cambiar(i, { comprobante: e.target.value })} /></div>
                 {lineas.length > 1 && <button type="button" className="enlace enlace-peligro" aria-label={`Quitar la línea ${i + 1}`} onClick={() => ponerLineas(lineas.filter((_, j) => j !== i))}>Quitar</button>}
               </fieldset>
@@ -90,7 +77,7 @@ export function Rendicion({ ficha, catalogos, usuario, puede, alCambiar }: { fic
             <label htmlFor={id("glosa")}>Glosa (opcional)</label>
             <input id={id("glosa")} className="input" maxLength={400} autoComplete="off" value={f.glosa} readOnly={!editable} aria-invalid={invalido("glosa")} aria-describedby={desc("glosa")} onChange={(e) => poner({ glosa: e.target.value })} />
           </div>
-          <PieEnvio envio={envio} bloqueado={!puede} boton={`Registrar ${condona ? "condonación" : "rendición"}${total > 0 ? ` de ${simbolo(ficha.moneda)} ${formatearMonto(total)}` : ""}`} />
+          <PieEnvio envio={envio} bloqueado={!puede} boton={`Registrar rendición${total > 0 ? ` de ${simbolo(ficha.moneda)} ${formatearMonto(total)}` : ""}`} />
         </form>
       )}
     </details>

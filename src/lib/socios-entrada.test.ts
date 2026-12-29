@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "./socios-entrada.ts";
+import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional, numeroMovil } from "./socios-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 
@@ -59,4 +59,11 @@ test("entero: solo dígitos y dentro del rango", () => {
   assert.throws(() => entero(fd({ n: "4,5" }), "n", "Hojas", 0, 52), Invalida);
   assert.throws(() => entero(fd({ n: "-1" }), "n", "Hojas", 0, 52), Invalida);
   assert.throws(() => entero(fd({}), "n", "Hojas", 0, 52), Invalida);
+});
+
+test("número de móvil: 00, sin ceros delante, y los S en una sola forma", () => {
+  const m = (v: string) => numeroMovil(fd({ nro_movil: v }));
+  assert.deepEqual(["777", "00", "S11", "s 11", "S-11"].map(m), ["777", "00", "S11", "S11", "S11"]);
+  assert.equal(m(" "), null);
+  for (const v of ["0777", "0", "000", "S0", "S011", "T1", "11S", "1234567"]) assert.throws(() => m(v), Invalida, v);
 });

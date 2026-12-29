@@ -1,9 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BotonImprimir } from "@/components/boton-imprimir";
+import { FechaTexto } from "@/components/fecha-texto";
+import { HojaImpresa } from "@/components/hoja-impresa";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
-import { ESTADOS, leerFiltros, rutaCuentas, TIPOS, type Tipo } from "@/lib/obligaciones-entrada";
+import { hoyIso } from "@/lib/fechas";
+import { ESTADOS, filtrosRpc, leerFiltros, rutaCuentas, textoPeriodo, TIPOS, type Tipo } from "@/lib/obligaciones-entrada";
 import { LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
@@ -23,10 +27,11 @@ export default function Page({ searchParams }: PageProps<"/cuentas">) {
 
 async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["searchParams"] }) {
   const ctx = await exigirRol(...LECTURA);
-  const q = leerFiltros(await searchParams);
+  const hoy = hoyIso();
+  const q = leerFiltros(await searchParams, hoy);
   const supabase = await crearCliente();
   const [r, persona, marcadas] = await Promise.all([
-    supabase.rpc("lista_obligaciones", { p_filtros: { tipo: q.tipo, ...(q.persona ? { persona_id: q.persona } : {}), ...(q.estado ? { estado: q.estado } : {}), ...(q.cuenta ? { cuenta: q.cuenta } : {}) } }),
+    supabase.rpc("lista_obligaciones", { p_filtros: filtrosRpc(q) }),
     q.persona ? supabase.from("v_personas").select("nombre").eq("id", q.persona).maybeSingle() : null,
     supabase.from("v_cuentas_deuda").select("cuenta_codigo,nombre").eq("tipo", q.tipo).order("cuenta_codigo"),
   ]);
@@ -37,37 +42,50 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
     throw new Error(falla.message);
   }
   const { filas, totales } = r.data as Lista;
-  const filtrando = !!q.persona || !!q.estado || !!q.cuenta;
+  const filtrando = !!q.persona || !!q.estado || !!q.cuenta || !!q.hasta;
   const cuentas = (marcadas.data ?? []) as { cuenta_codigo: string; nombre: string }[];
   const registra = ctx.rol === "CON";
+  // El papel de una persona se le entrega: sin lo anulado, como su Excel, salvo que se pida ver las anuladas.
+  const papel = q.persona && q.estado !== "anulada" ? filas.filter((f) => f.estado !== "anulada") : filas;
+  const nombrePersona = (persona?.data as { nombre: string } | null)?.nombre ?? "no encontrada";
+  // El encabezado del papel: el periodo y los demás filtros, para que la hoja se entienda sola.
+  const detalle = [textoPeriodo(q), `saldos al ${formatearFecha(hoy)}`, q.persona && nombrePersona, q.cuenta && (cuentas.find((c) => c.cuenta_codigo === q.cuenta)?.nombre ?? q.cuenta), q.estado && `estado: ${ESTADOS[q.estado as keyof typeof ESTADOS]}`].filter(Boolean).join(" · ");
 
   return (
     <section className="view soc" aria-labelledby="cta-t">
       <div className="sec-head">
         <h1 id="cta-t" className="h1-soc">CxC y CxP</h1>
         <span className="frm-pie">
-          {filas.some((f) => !q.persona || f.estado !== "anulada") && <a className="btn" href={rutaCuentas({ tipo: q.tipo, persona: q.persona, estado: q.estado }).replace("/cuentas", "/cuentas/excel")}>{q.persona ? "Estado de cuenta en Excel" : "Descargar en Excel"}</a>}
-          <Link href="/cuentas/hojas" className="btn">Deudas de hojas</Link>
-          {registra && <Link href="/cuentas/nueva" className="btn btn-primary">Nueva deuda</Link>}
+          {filas.some((f) => !q.persona || f.estado !== "anulada") && <a className="btn" href={rutaCuentas(q).replace("/cuentas", "/cuentas/excel")}>{q.persona ? "Estado de cuenta en Excel" : "Descargar en Excel"}</a>}
+          {papel.length > 0 && <BotonImprimir />}
+          {registra && (Object.keys(TIPOS) as Tipo[]).map((t) => (
+            <Link key={t} href={`/cuentas/nueva?tipo=${t}`} className={t === q.tipo ? "btn btn-primary" : "btn"}>Nueva {TIPOS[t].titulo.toLowerCase()}</Link>
+          ))}
         </span>
       </div>
       <nav aria-label="Tipo de cuenta" className="rep-tabs">
         {(Object.keys(TIPOS) as Tipo[]).map((t) => (
-          <Link key={t} href={rutaCuentas({ tipo: t, persona: q.persona, estado: q.estado })} aria-current={t === q.tipo ? "page" : undefined}>
+          <Link key={t} href={rutaCuentas({ tipo: t, persona: q.persona, estado: q.estado, desde: q.desde, hasta: q.hasta })} aria-current={t === q.tipo ? "page" : undefined}>
             {TIPOS[t].titulo}<small>{t === "cobrar" ? "nos deben" : "debemos"}</small>
           </Link>
         ))}
       </nav>
       {q.errores.map((e) => <p key={e} className="err" role="alert"><Icono nombre="circle-alert" />{e}</p>)}
 
-      <FiltroPersona key={`${q.tipo}|${q.persona ?? ""}`} tipo={q.tipo} estado={q.estado} cuenta={q.cuenta} />
+      <FiltroPersona key={`persona|${rutaCuentas(q)}`} filtros={q} />
       {q.persona && (
-        <p>Persona: <b>{(persona?.data as { nombre: string } | null)?.nombre ?? "no encontrada"}</b>{" "}
-          <Link href={rutaCuentas({ tipo: q.tipo, estado: q.estado, cuenta: q.cuenta })}>Quitar el filtro de persona</Link></p>
+        <p>Persona: <b>{nombrePersona}</b>{" "}
+          <Link href={rutaCuentas({ ...q, persona: undefined })}>Quitar el filtro de persona</Link></p>
       )}
-      <form method="get" className="lib-form" aria-label="Filtro por cuenta y estado" key={`${q.tipo}|${q.estado ?? ""}|${q.cuenta ?? ""}|${q.persona ?? ""}`}>
+      <form method="get" className="lib-form" aria-label="Filtro por fecha, cuenta y estado" key={`filtro|${rutaCuentas(q)}`}>
         <input type="hidden" name="tipo" value={q.tipo} />
         {q.persona && <input type="hidden" name="persona" value={q.persona} />}
+        <div className="field"><label htmlFor="cta-desde">Desde</label>
+          <FechaTexto id="cta-desde" name="desde" className="input" defaultValue={q.desde ?? ""} max={hoy} />
+        </div>
+        <div className="field"><label htmlFor="cta-hasta">Hasta</label>
+          <FechaTexto id="cta-hasta" name="hasta" className="input" defaultValue={q.hasta ?? ""} max={hoy} />
+        </div>
         {cuentas.length > 1 && (
           <div className="field"><label htmlFor="cta-cuenta">Cuenta</label>
             <select id="cta-cuenta" name="cuenta" className="input" defaultValue={q.cuenta ?? ""}>
@@ -107,7 +125,7 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
               {cuentas.length === 0 ? (
                 <p className="hint">Antes hay que elegir en qué cuentas del plan quedan: <Link href="/configuracion/deudas">Configurar las cuentas de deudas</Link>.</p>
               ) : registra ? (
-                <p><Link href="/cuentas/nueva">Registrar la primera deuda</Link></p>
+                <p><Link href={`/cuentas/nueva?tipo=${q.tipo}`}>Registrar la primera deuda</Link></p>
               ) : (
                 <p className="hint">Las registra Contabilidad.</p>
               )}
@@ -136,6 +154,31 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
             </tbody>
           </table>
         </div>
+      )}
+
+      {papel.length > 0 && (
+        <HojaImpresa org={ctx.orgNombre} titulo={`Cuentas ${TIPOS[q.tipo].titulo.toLowerCase()}`} detalle={detalle} usuario={ctx.nombre}>
+          <table className="rep-tbl">
+            <thead><tr><th scope="col">Código</th><th scope="col">Fecha</th><th scope="col">Persona</th><th scope="col">Descripción</th><th scope="col">Vence</th><th scope="col">Estado</th><th scope="col" className="num">Importe</th><th scope="col" className="num">Saldo</th></tr></thead>
+            <tbody>
+              {papel.map((f) => (
+                <tr key={f.id} className={f.estado === "anulada" ? "void" : undefined}>
+                  <td className="mono">{f.codigo}</td>
+                  <td className="mono">{formatearFecha(f.fecha)}</td>
+                  <td>{f.persona}</td>
+                  <td>{f.descripcion}</td>
+                  <td className="mono">{f.vence ? formatearFecha(f.vence) : "—"}</td>
+                  <td>{ESTADOS[f.estado]}</td>
+                  <td className="num">{monto(f.importe, f.moneda)}</td>
+                  <td className="num">{monto(f.saldo, f.moneda)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              {totales.map((t) => <tr key={t.moneda} className="rep-total"><th scope="row" colSpan={7}>Saldo en {t.moneda === "USD" ? "dólares" : "bolivianos"}</th><td className="num">{monto(t.saldo, t.moneda)}</td></tr>)}
+            </tfoot>
+          </table>
+        </HojaImpresa>
       )}
     </section>
   );

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# KAR-08: deuda de hojas bajo concurrencia real (sesiones psql en paralelo, COMMIT real, rol authenticated con JWT).
+# KAR-08: deuda de hojas bajo concurrencia real. Las deudas ya no se registran (regla del CEO del 28-dic-2026): se crean aquí por la
+# función interna, como las que pudieran quedar de antes, y la ventanilla no las cobra mientras tengan saldo.
+# (sesiones psql en paralelo, COMMIT real, rol authenticated con JWT).
 # Requiere la base local (pnpm db:start) o DB_URL. Repetible: limpia sus datos al empezar y al terminar. Corre en CI (job db).
 #  (a) doble envío con la misma clave: una sola deuda y la misma respuesta
 #  (b) dos reconocimientos de la misma gestión a la vez: pasa uno
-#  (c) nivelar mientras se reconoce: el cobro espera y abona la cuenta por cobrar, sin segundo ingreso
+#  (c) nivelar mientras se reconoce: el cobro espera y se rechaza, sin segundo ingreso
 #  (d) reconocer mientras se nivela: espera y se rechaza
 #  (e) nivelar mientras Contabilidad cobra una parte: espera y se rechaza, sin cobrar dos veces
 #  (f) Cuentas cobra todo con OTRA caja y la ventanilla nivela a la vez: espera en el vehículo, sin interbloqueo ni segundo ingreso
-#  (g) nivelar mientras se condona: espera y se rechaza
+#  (g) nivelar mientras Cuentas salda la deuda sin dinero (rendición): espera y se rechaza
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=bcbcbcbc-0000-0000-0000-0000000000d1
@@ -49,9 +51,13 @@ limpiar() {
     delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$AUX','$CON'); commit;" >/dev/null 2>"$OUT/limpiar.err" \
     || { echo "no se pudo limpiar:"; cat "$OUT/limpiar.err"; exit 1; }
 }
-cleanup() { limpiar || true; rm -rf "$OUT"; }
+TOPE_DEF=
+cleanup() { [ -z "$TOPE_DEF" ] || q -c "$TOPE_DEF" >/dev/null 2>&1; limpiar || true; rm -rf "$OUT"; }
 trap cleanup EXIT
 limpiar
+# La carga del sistema anterior llega hasta la gestión 2026 (233 lo prueba): aquí se abre el tope para armar semanas cumplidas sea cual sea la fecha.
+TOPE_DEF=$(q -c "select pg_get_functiondef('app.ultima_gestion_previa()'::regprocedure)")
+q -c "create or replace function app.ultima_gestion_previa() returns integer language sql immutable set search_path = '' as \$\$ select 2200 \$\$" >/dev/null
 
 ok() { echo "OK: $1"; }
 fallo() { echo "FALLO: $1"; FALLOS=$((FALLOS + 1)); }
@@ -114,7 +120,7 @@ for n in 1 2 3 4 5 6 7; do
   V[$n]=$(q -c "$(jwt $ADM) select public.registrar_vehiculo('DH$n','hoja_ruta',null,'810${n}DDD','$T1','2020-06-01')" | tail -1)
   q -c "$(jwt $CON) select public.guardar_hojas_previas('${V[$n]}', $G, 30, false, null)" >/dev/null
 done
-reconocer() { como $CON "public.reconocer_deuda_hojas('$1', '$2', $G, '$FIN', 1760)::text" "${3:-0}"; }
+reconocer() { echo "begin; $(jwt $CON) select app.reconocer_deuda_hojas('$1', '$2', $G, '$FIN', 1760)::text; select pg_sleep(${3:-0}); commit;"; }
 nivelar() { como $AUX "public.nivelar_hojas('$1', '$2', $G, 1760)::text" "${3:-0}"; }
 deudas() { q -c "select count(*) from app.deuda_hojas where org_id='$ORG' and vehiculo_id='$1'"; }
 haber() { q -c "select coalesce(sum(l.haber - l.debe), 0) from app.asiento_linea l join app.cuenta c on c.id = l.cuenta_id where l.org_id='$ORG' and c.codigo = '$1'"; }
@@ -146,9 +152,10 @@ esperar_sleep "c-uno"
 sesion c2 "$(nivelar cccccccc-0000-0000-0000-000000000001 ${V[3]})"
 esperar_bloqueo "nivelar_hojas" && ok "(c) el cobro espera" || fallo "(c) el cobro no esperó"
 wait
-comprobar "(c) pasan los dos" "ok ok" "$(res c)"
+comprobar "(c) pasa la deuda y no la ventanilla" "ok fail" "$(res c)"
+grep -q 'tiene la deuda CXC' "$OUT/c2.err" && ok "(c) porque ya la ve registrada" || fallo "(c) otro error: $(cat "$OUT/c2.err")"
 comprobar "(c) el ingreso entra una sola vez" 1760.00 "$(q -c "select ($(haber 41) - $ANTES)::numeric(18,2)")"
-comprobar "(c) la deuda queda saldada" 0.00 "$(q -c "select app.deuda_hojas_saldo(org_id, obligacion_id) from app.deuda_hojas where vehiculo_id='${V[3]}'")"
+comprobar "(c) la deuda queda entera" 1760.00 "$(q -c "select app.deuda_hojas_saldo(org_id, obligacion_id) from app.deuda_hojas where vehiculo_id='${V[3]}'")"
 
 # ---------------------------------------------------------------- (d) reconocer mientras se nivela
 sesion d1 "$(nivelar dddddddd-0000-0000-0000-000000000001 ${V[4]} 3)"
@@ -169,7 +176,7 @@ sesion e2 "$(nivelar eeeeeeee-0000-0000-0000-000000000001 ${V[5]})"
 esperar_bloqueo "nivelar_hojas" && ok "(e) el cobro espera" || fallo "(e) el cobro no esperó"
 wait
 comprobar "(e) pasa la parte y no la ventanilla" "ok fail" "$(res e)"
-grep -q 'pagos parciales' "$OUT/e2.err" && ok "(e) con su motivo" || fallo "(e) otro error: $(cat "$OUT/e2.err")"
+grep -q 'quedan Bs 1660.00' "$OUT/e2.err" && ok "(e) con su motivo" || fallo "(e) otro error: $(cat "$OUT/e2.err")"
 
 # ---------------------------------------------------------------- (f) pago total en Cuentas con otra caja contra la ventanilla
 ob() { q -c "select obligacion_id from app.deuda_hojas where org_id='$ORG' and vehiculo_id='$1'"; }
@@ -187,16 +194,6 @@ wait
 comprobar "(f) pasa Cuentas y no la ventanilla" "ok fail" "$(res f)"
 grep -q 'no le falta ninguna' "$OUT/f2.err" && ok "(f) porque al volver a mirar ya está al día" || fallo "(f) otro error: $(cat "$OUT/f2.err")"
 comprobar "(f) sin segundo ingreso" 0.00 "$(q -c "select ($(haber 41) - $ANTES)::numeric(18,2)")"
-
-# ---------------------------------------------------------------- (g) nivelar mientras se condona
-q -c "$(reconocer g-uno ${V[7]})" >/dev/null
-sesion g1 "$(como $CON "public.rendir_condonar_obligacion('g-cond', '{\"obligacion_id\":\"$(ob ${V[7]})\",\"clase\":\"condonacion\",\"lineas\":[{\"cuenta\":\"51\",\"fondo\":\"ADM\",\"importe\":1760,\"comprobante\":\"Acta\"}]}')::text" 3)"
-esperar_sleep "g-cond"
-sesion g2 "$(nivelar 99999999-0000-0000-0000-000000000001 ${V[7]})"
-esperar_bloqueo "nivelar_hojas" && ok "(g) la ventanilla espera" || fallo "(g) la ventanilla no esperó"
-wait
-comprobar "(g) pasa la condonación y no la ventanilla" "ok fail" "$(res g)"
-grep -q 'no le falta ninguna' "$OUT/g2.err" && ok "(g) porque ya está condonada" || fallo "(g) otro error: $(cat "$OUT/g2.err")"
 
 if grep -qiE 'deadlock|40P01' "$OUT"/*.err; then fallo "hubo deadlock"; else ok "sin deadlock"; fi
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi

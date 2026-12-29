@@ -45,3 +45,14 @@ test("BCB sin respuesta, registro que falla o base sin permiso: queda como falta
   assert.equal((await tasaDelDia(c.supabase, undefined, c.de)).error?.code, "42501");
   assert.deepEqual([c.m.oficiales, c.m.registros.length], [0, 0]);
 });
+
+test("sin la del día y sin BCB vale la última registrada, con su fecha", async () => {
+  const { supabase, de } = mundo();
+  de.oficial = async () => null;
+  const con = { rpc: async (n: string, a?: unknown) => {
+    const r = await supabase.rpc(n, a as never) as { data: Record<string, unknown>; error: null };
+    return { ...r, data: { ...r.data, ultima: { fecha: "2026-12-27", valor: 11.6, fuente: "BCB" } } };
+  } } as unknown as SupabaseClient;
+  const { data } = await tasaDelDia(con, undefined, de);
+  assert.deepEqual([data.valor, data.de, data.fecha], [11.6, "2026-12-27", "2026-12-28"]);
+});

@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { CajaBusqueda } from "@/components/caja-busqueda";
+import { Combobox } from "@/components/combobox";
 import { Icono } from "@/components/icono";
 import { FechaTexto } from "@/components/fecha-texto";
 import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, ponerLineas, totales, validarAsiento, type CuentaOpcion, type EntradaAsiento, type Linea, type Reservada } from "@/lib/asientos-entrada";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearBs, formatearMonto } from "@/lib/dinero";
-import { tasaTexto } from "@/lib/tesoreria-entrada";
+import { tasaTexto, tasaDe } from "@/lib/tesoreria-entrada";
 import { hoyIso as hoyContable } from "@/lib/fechas";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { consultarAsiento, registrarAsiento, releerOpciones, releerTasa, type DocAsiento } from "./acciones";
@@ -20,13 +21,13 @@ const DONDE: Record<Reservada, React.ReactNode> = {
   caja: <>Caja: recibo, egreso, <Link href="/caja/traspasos">traspaso</Link> o el <Link href="/caja/arqueo">arqueo</Link>, que asienta el faltante o el sobrante. El arqueo seguirá esperando el mismo efectivo.</>,
   sin_alta: <>Esta cuenta todavía no tiene su caja o banco dado de alta: se da de alta en <Link href="/configuracion/cajas">Configuración, Cajas</Link>. Hasta entonces el arqueo y el control de saldos no la miran, y el flujo de efectivo no la cuenta como efectivo.</>,
   banco: <>Banco: comisiones, intereses y otros movimientos en <Link href="/caja/banco">Movimientos del banco</Link>. La conciliación bancaria seguirá viendo los mismos movimientos.</>,
-  deuda: <>Por cobrar, por pagar y garantías: en <Link href="/cuentas">Cuentas</Link>, desde la ficha de la deuda: rendir, condonar, retener o pasar a otra cuenta o persona. Lo que debe cada persona no cambia.</>,
+  deuda: <>Por cobrar, por pagar y garantías: en <Link href="/cuentas">Cuentas</Link>, desde la ficha de la deuda: rendir, retener o pasar a otra cuenta o persona. Lo que debe cada persona no cambia.</>,
   ahorro: <>Ahorro de los socios: en <Link href="/ahorros/consulta">Consulta de ahorros</Link>, desde el depósito: pasar a otro socio. El ahorro de cada socio no cambia.</>,
   inventario: <>Inventario: en Materiales, <Link href="/materiales/contar">Contar y ajustar</Link>. Las existencias no cambian.</>,
 };
 
 // La tasa contable de una fecha. valor: null = sin registrar; undefined = no se pudo leer.
-type Tasa = { fecha: string; valor: number | null | undefined };
+type Tasa = { fecha: string; valor: number | null | undefined; de?: string };
 
 export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string; inicial: Opciones | null; alRegistrar: () => void }) {
   const [cat, setCat] = useState<Opciones | null>(inicial);
@@ -68,7 +69,7 @@ export function Formulario({ usuario, inicial, alRegistrar }: { usuario: string;
   async function leerTasa(fecha: string) {
     try {
       const r = await releerTasa(fecha);
-      setTasa({ fecha, valor: r.ok ? r.valor : undefined });
+      setTasa({ fecha, valor: r.ok ? r.valor : undefined, de: r.ok ? r.de : undefined });
     } catch (e) {
       unstable_rethrow(e);
       setTasa({ fecha, valor: undefined });
@@ -170,13 +171,9 @@ function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, ca
       <legend>Línea {i + 1}</legend>
       <div className="field frm-todo">
         <label htmlFor={id(`l${i}-cuenta`)}>Cuenta</label>
-        <select {...campo("cuenta")} aria-describedby={[desc(`l${i}-cuenta`), c?.reservada && aviso].filter(Boolean).join(" ") || undefined} className="input" value={l.cuenta} disabled={!editable}
-          onChange={(e) => {
-            cambiar({ cuenta: e.target.value, fondo: "", persona: "", personaNombre: "", me: "", tc: "" });
-          }}>
-          <option value="">Elige la cuenta</option>
-          {cat?.cuentas.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}{x.moneda === "USD" ? " (USD)" : ""}{x.reservada ? " (uso extraordinario)" : ""}</option>)}
-        </select>
+        <Combobox {...campo("cuenta")} aria-describedby={[desc(`l${i}-cuenta`), c?.reservada && aviso].filter(Boolean).join(" ") || undefined} value={l.cuenta} disabled={!editable}
+          vacio="Elige la cuenta: escribe el código o el nombre" opciones={(cat?.cuentas ?? []).map((x) => ({ value: x.codigo, claves: [x.codigo, x.nombre], label: `${x.codigo} · ${x.nombre}${x.moneda === "USD" ? " (USD)" : ""}${x.reservada ? " (uso extraordinario)" : ""}` }))}
+          onChange={(cuenta) => cambiar({ cuenta, fondo: "", persona: "", personaNombre: "", me: "", tc: "" })} />
         {/* Vacío mientras no haga falta: la región viva tiene que existir antes para que el lector de pantalla la anuncie. */}
         <p id={aviso} className="err asi-aviso" role="status">{c?.reservada && <><Icono nombre="triangle-alert" /><span>Solo usar esta cuenta en casos extraordinarios; su uso correcto no es en este apartado.<span className="hint">{DONDE[c.reservada]}</span></span></>}</p>
       </div>
@@ -195,11 +192,11 @@ function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, ca
         <>
           {texto("me", "Dólares (USD)", (v) => ({ me: v }))}
           {!tasa ? <p className="hint frm-todo" role="status">Leyendo el tipo de cambio…</p>
-            : typeof tasa.valor === "number" ? <p className="hint frm-todo" role="status">Tipo de cambio del {formatearFecha(fecha)}: <b className="num">{tasaTexto(tasa.valor)}</b> Bs por dólar.</p>
+            : typeof tasa.valor === "number" ? <p className="hint frm-todo" role="status">{tasa.de ? <>Última tasa: <b className="num">{tasaDe(tasa.valor, tasa.de)}</b>.</> : <>Tipo de cambio del {formatearFecha(fecha)}: <b className="num">{tasaTexto(tasa.valor)}</b> Bs por dólar.</>}</p>
             : (
               <p className="err frm-todo" role="alert"><Icono nombre="circle-alert" /><span>
                 {tasa.valor === null
-                  ? <>Falta el tipo de cambio del {formatearFecha(fecha)}. <Link href="/configuracion/cambio" className="enlace">Registrar la tasa</Link></>
+                  ? <>No hay ningún tipo de cambio registrado hasta el {formatearFecha(fecha)}.</>
                   : <>No se pudo leer el tipo de cambio. <button type="button" className="enlace" onClick={reintentarTasa}>Volver a leer</button></>}
               </span></p>
             )}

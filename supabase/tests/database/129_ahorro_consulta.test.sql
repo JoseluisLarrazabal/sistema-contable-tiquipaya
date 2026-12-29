@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(24);
 
 -- SIS-67: consulta de saldo de ahorro, movimientos y cobertura.

@@ -1,6 +1,6 @@
 -- REP-05 «Nivelaciones por periodo» y el aviso de arqueo de la barra. Gestión 2027: la semana 1 empieza el lunes 28-dic-2026.
 begin;
-select plan(28);
+select plan(29);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-10', true);
@@ -64,13 +64,14 @@ insert into ids select x.k, public.registrar_vehiculo(upper(x.k), x.modalidad, n
 from (values ('uno', 'hoja_ruta', '1001AAA'), ('dos', 'hoja_ruta', '1002AAA'), ('atr', 'hoja_ruta', '1003AAA'), ('radio', 'radio_movil', '1004AAA')) x (k, modalidad, placa);
 update app.vehiculo set created_at = '2026-01-15' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select pg_temp.con();
--- uno y dos deben 4 y 2 semanas de 2026; atr está al día; radio debe 1.
+-- uno y dos deben 4 y 2 semanas de 2026; atr está al día; radio debe la 52 de 2026, que es frecuencia atrasada y no nivelación.
 select public.guardar_hojas_previas(pg_temp.v(x.k), 2026, x.n, false, null) from (values ('uno', 44), ('dos', 46), ('atr', 52), ('radio', 51)) x (k, n);
 
--- 10-jun: nivelación de «uno» (se anulará el 15) y la de la radiomóvil.
+select public.guardar_hojas_previas(pg_temp.v('radio'), 2025, 0, true, 'fixture');
+-- 10-jun: nivelación de «uno» (se anulará el 15) y la semana atrasada de la radiomóvil.
 select public.nivelar_hojas(pg_temp.k(1), pg_temp.v('uno'), 2026, 360);
 select pg_temp.flush();
-select public.nivelar_hojas(pg_temp.k(2), pg_temp.v('radio'), 2026, 50);
+select public.cobrar_frecuencias(pg_temp.k(2), pg_temp.v('radio'), array[app.lunes_de('aaaaaaaa-0000-0000-0000-000000000001', 2026, 52)], 50);
 select pg_temp.flush();
 -- 15-jun: se anula la de «uno»; «dos» nivela y se anula el mismo día; «atr» paga 3 semanas atrasadas y la 25 con hoja.
 select set_config('test.hoy', '2027-06-15', true);
@@ -103,13 +104,16 @@ create function pg_temp.concepto(p text, p_cod text) returns numeric language sq
 create function pg_temp.total(p text) returns numeric language sql as $$ select (j -> 'total' ->> 'bs')::numeric from r where k = p $$;
 
 select results_eq($$select pg_temp.filas('todo') order by 1$$, $$values
-  ('2027-06-10|1001AAA|4.0000|360.00|true|false'), ('2027-06-10|1004AAA|1.0000|50.00|false|false'),
+  ('2027-06-10|1001AAA|4.0000|360.00|true|false'),
   ('2027-06-15|1002AAA|2.0000|180.00|true|false'), ('2027-06-15|1003AAA|3.0000|270.00|false|false')$$,
   'periodo completo: las anuladas dentro salen marcadas una vez; no salen la hoja ni la anulación');
-select is(pg_temp.total('todo'), 320.00, 'las anuladas no suman');
-select is((select (j -> 'total' ->> 'cantidad')::numeric from r where k = 'todo'), 4::numeric, 'ni sus semanas');
+select is(pg_temp.total('todo'), 270.00, 'las anuladas no suman');
+select is((select (j -> 'total' ->> 'cantidad')::numeric from r where k = 'todo'), 3::numeric, 'ni sus semanas');
+select is((select string_agg(concat_ws('|', r.k, coalesce(x ->> 'gestion', 'actual'), x ->> 'frecuencia', x ->> 'cantidad', x ->> 'bs'), ' ' order by r.k)
+  from r, jsonb_array_elements(r.j -> 'resumen') x where r.k in ('todo', 'solo10')),
+  'solo10|2026|false|4.0000|360.00 todo|actual|false|3.0000|270.00', 'el resumen separa la gestión actual de cada gestión pasada');
 select results_eq($$select pg_temp.filas('solo10') order by 1$$, $$values
-  ('2027-06-10|1001AAA|4.0000|360.00|false|false'), ('2027-06-10|1004AAA|1.0000|50.00|false|false')$$, 'anulada después del periodo: en su periodo cuenta');
+  ('2027-06-10|1001AAA|4.0000|360.00|false|false')$$, 'anulada después del periodo: en su periodo cuenta');
 select results_eq($$select pg_temp.filas('solo15') order by 1$$, $$values
   ('2027-06-15|1001AAA|-4.0000|-360.00|false|true'), ('2027-06-15|1002AAA|2.0000|180.00|true|false'), ('2027-06-15|1003AAA|3.0000|270.00|false|false')$$,
   'la anulación de un recibo de antes sale en negativo, con el recibo que anula');
@@ -123,16 +127,16 @@ select is((select f -> 'gestiones' from r, jsonb_array_elements(j -> 'filas') f 
 -- ============================================================ cuadra con «Ingresos por documento»
 select is((select sum((f ->> 'bs')::numeric) filter (where not (f ->> 'anulado')::boolean) from r, jsonb_array_elements(j -> 'filas') f where k = 'todo' and f ->> 'concepto' = 'Nivelación de hojas'),
   pg_temp.concepto('ing', 'NIVEL'), 'periodo completo: mismo total del concepto de nivelación');
-select is(pg_temp.total('solo10') - 50, pg_temp.concepto('ing10', 'NIVEL'), 'el 10-jun también (sin la radiomóvil, que va en su concepto)');
+select is(pg_temp.total('solo10'), pg_temp.concepto('ing10', 'NIVEL'), 'el 10-jun también');
 select is(pg_temp.total('solo15'), pg_temp.concepto('ing15', 'NIVEL'), 'y el 15-jun, con la anulación en negativo');
-select is(pg_temp.concepto('ing10', 'FRSEM'), 50.00, 'la nivelación de la radiomóvil está en el concepto de su frecuencia');
+select is(pg_temp.concepto('ing10', 'FRSEM'), 50.00, 'la semana atrasada de la radiomóvil está en el concepto de su frecuencia');
 
 -- ============================================================ quién y qué periodo
 set local role authenticated;
 select pg_temp.admb();
 select is(public.reporte_nivelaciones('2027-06-01', '2027-06-15') -> 'filas', '[]'::jsonb, 'otra organización no ve nada');
 select pg_temp.ven();
-select is(jsonb_array_length(public.reporte_nivelaciones('2027-06-01', '2027-06-15') -> 'filas'), 4, 'el delegado lo mira, como los demás reportes de ingresos');
+select is(jsonb_array_length(public.reporte_nivelaciones('2027-06-01', '2027-06-15') -> 'filas'), 3, 'el delegado lo mira, como los demás reportes de ingresos');
 select pg_temp.aux();
 select is(pg_temp.err($$select public.reporte_nivelaciones()$$), '42501', 'AUX no');
 select pg_temp.con();

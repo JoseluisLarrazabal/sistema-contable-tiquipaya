@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, leerEntrada, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, fraseMinimos, rutaExcel, rutaKardex, type FilaCanaston, type Kardex } from "./kardex.ts";
+import { gruposCondonados, estadoSemana, fraseEnCurso, fraseNivelacion, fraseTarde, textoAnulacion, leerEntrada, notaCanaston, puedeRecibir, queFalta, rangos, resultadoCanaston, fraseMinimos, rutaExcel, rutaKardex, type FilaCanaston, type Kardex } from "./kardex.ts";
 
 const HOY = "2026-12-21";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -69,7 +69,7 @@ test("la hoja se compra y la frecuencia se paga; la anulada dice con qué recibo
 test("lo nivelado tarde y la gestión en curso se avisan", () => {
   assert.equal(fraseTarde(1), "1 hoja nivelada después de la fecha límite no cuenta para el Canastón");
   assert.equal(fraseTarde(3), "3 hojas niveladas después de la fecha límite no cuentan para el Canastón");
-  assert.equal(fraseTarde(1, "semanas"), "1 semana nivelada después de la fecha límite no cuenta para el Canastón");
+  assert.equal(fraseTarde(1, "semanas"), "1 semana pagada después de la fecha límite no cuenta para el Canastón");
   assert.equal(fraseEnCurso(null), "");
   assert.equal(fraseEnCurso(29), "La gestión sigue en curso (quedan 29 semanas por empezar): «No cumple» todavía puede cambiar.");
   assert.match(fraseEnCurso(1), /queda 1 semana por empezar/);
@@ -82,7 +82,7 @@ test("fraseNivelacion: la volqueta habla del año y la gestión por revisar no p
   const bs = (x: number) => x.toFixed(2);
   assert.equal(fraseNivelacion(k({}), bs), "Falta pagar la frecuencia anual 2025 (Bs 600.00).");
   assert.equal(fraseNivelacion(k({ estado: "al_dia", faltante: 0 }), bs), "La frecuencia anual 2025 está pagada.");
-  assert.equal(fraseNivelacion(k({ estado: "revisar" }), bs), "Gestión 2025 por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta.");
+  assert.equal(fraseNivelacion(k({ estado: "revisar" }), bs), "Gestión 2025 por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior.");
 });
 
 test("la vista de quién falta pagar: requisito por defecto y solo los dos que se cobran", () => {
@@ -127,4 +127,12 @@ test("medio Canastón: lo dice el resultado, antes y después de entregar; la en
   const d = { minimo: 48, minimo_cero: 52, margen: 11, minimo_radio: 52, minimo_nuevo: 27 };
   assert.match(fraseMinimos(d), /le faltan 11 o menos para 52; si no, 52\. Si entró después del 1 de julio: 27, con medio Canastón\./);
   assert.doesNotMatch(fraseMinimos({ ...d, minimo_nuevo: null }), /julio/);
+});
+
+test("condonadas juntas por motivo, con quién y cuándo sin repetir", () => {
+  const s = (semana: number, motivo: string, fecha: string) => ({ semana, condonacion: { motivo, fecha, usuario: "con" } }) as never;
+  assert.deepEqual(gruposCondonados([s(5, "Paro", "2027-01-04"), s(6, "Taller", "2027-01-04"), s(7, "Paro", "2027-01-04"), s(9, "Paro", "2027-02-01")]), [
+    { motivo: "Paro", semanas: [5, 7, 9], quien: "04/01/2027 por con, 01/02/2027 por con" },
+    { motivo: "Taller", semanas: [6], quien: "04/01/2027 por con" },
+  ]);
 });

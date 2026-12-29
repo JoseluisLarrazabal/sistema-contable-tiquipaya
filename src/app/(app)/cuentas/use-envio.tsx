@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useReducer, useRef, useState } from "react";
-import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { salir } from "@/lib/acciones-sesion";
@@ -147,10 +146,9 @@ export function useEnvio<E extends Record<string, string>, D extends DocBase = D
       dispatch({ t: "rechazado", falla: { texto: "Tu sesión terminó o tu cuenta ya no tiene acceso. Lo que escribiste se conserva: vuelve a entrar con la misma cuenta.", sesion: true } });
     } else {
       borrarPendiente(almacenDeSesion(), o.llave); // el servidor respondió: este envío no se registró
-      // «sin_tasa» no es un campo del formulario: marca que junto al mensaje va el enlace al tipo de cambio.
-      const campo = r.motivo === "entrada" ? r.campo : r.motivo === "sin_tasa" ? "sin_tasa" : undefined;
+      const campo = r.motivo === "entrada" ? r.campo : undefined;
       dispatch({ t: "rechazado", falla: { texto: r.mensaje ?? "No se pudo registrar.", campo } });
-      foco.current = campo && r.motivo === "entrada" ? campo : "falla";
+      foco.current = campo ?? "falla";
     }
     if (r.motivo === "negocio" || r.motivo === "sin_tasa") o.alRechazar?.();
   }
@@ -222,7 +220,7 @@ export function PieEnvio({ envio, boton, bloqueado }: { envio: Pick<Envio, "fase
         {falla && (
           <>
             <Icono nombre="circle-alert" />
-            <span>{falla.texto}{falla.campo === "sin_tasa" && <> <Link href="/configuracion/cambio" className="enlace">Registrar la tasa</Link></>}</span>
+            <span>{falla.texto}</span>
           </>
         )}
       </div>

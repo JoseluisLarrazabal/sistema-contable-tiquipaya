@@ -89,6 +89,8 @@ select public.guardar_hojas_previas(pg_temp.v('v1'), 2025, 0, true, 'fixture');
 select public.guardar_hojas_previas(pg_temp.v('v1'), 2026, 47, false, null);
 select public.guardar_hojas_previas(pg_temp.v('v2'), 2025, 0, true, 'fixture');
 select public.guardar_hojas_previas(pg_temp.v('v2'), 2026, 40, false, null);
+-- La frecuencia se paga en orden: las 51 semanas anteriores a la 52 vienen pagadas del sistema anterior.
+select public.guardar_hojas_previas(pg_temp.v(k), 2026, 51, false, null) from unnest(array['vr', 'vv']) k;
 select pg_temp.admb();
 select public.configurar_serie('HR', 'HR', 0);
 select pg_temp.aux();

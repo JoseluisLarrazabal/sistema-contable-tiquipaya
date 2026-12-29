@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { avisos, coincide, enmascarar, formatearFecha, formatearPlaca, prepararFilas, type Fila } from "./buscar.ts";
+import { avisos, coincide, enmascarar, formatearFecha, formatearPlaca, opcionExacta, prepararFilas, type Fila } from "./buscar.ts";
 
 const fila = (o: Partial<Fila>): Fila => ({
   persona_id: "p1", persona_codigo: "PER-1", nombre: "Juan Mamani Quispe", documento_enmascarado: null, es_socio: true,
@@ -62,4 +62,14 @@ test("coincide busca cada palabra sin tildes ni orden", () => {
   assert.equal(coincide("Panter grande línea 5", "LINEA  panter"), true);
   assert.equal(coincide("Panter grande línea 5", "panter chico"), false);
   assert.equal(coincide("Panter grande línea 5", "  "), true);
+});
+
+test("lo escrito entero elige: manda la etiqueta, luego una clave; un precio o algo repetido, no", () => {
+  const o = [{ label: "Multa · Bs 50,00", claves: ["Multa"] }, { label: "Multa" }, { label: "Cuota · Bs 50,00", claves: ["Cuota"] }, { label: "1110101 · Caja chica (USD)", claves: ["1110101", "Caja chica"] }];
+  assert.equal(opcionExacta(o, "multa"), o[1]);
+  assert.equal(opcionExacta(o, "cuota"), o[2]);
+  assert.equal(opcionExacta(o, "Bs 50,00"), undefined);
+  assert.equal(opcionExacta(o, "1110101"), o[3]);
+  assert.equal(opcionExacta(o, "cajachica"), o[3]);
+  assert.equal(opcionExacta([o[2], { ...o[2] }], "cuota"), undefined);
 });

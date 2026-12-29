@@ -4,11 +4,10 @@ import { revalidatePath } from "next/cache";
 import { crearCliente } from "@/lib/supabase/server";
 import { LECTURA } from "@/lib/menu";
 import { obtenerContexto } from "@/lib/sesion";
+import { crearAccion } from "@/lib/accion";
 import { esSesion, fallaDeRpc, type MotivoFalla } from "@/lib/envio-servidor";
 import { hoyIso } from "@/lib/fechas";
-import { tasaDelDia } from "@/lib/tasa";
-import { esFechaReal } from "@/lib/cobro-entrada";
-import { UUID } from "@/lib/socios-entrada";
+import { texto, tipoPersona, UUID } from "@/lib/socios-entrada";
 import { CASOS, esCaso, validarDeuda, validarMotivo, validarPago, validarReclas, validarRendicion, type EntradaDeuda, type EntradaPago, type EntradaReclas, type EntradaRendicion } from "@/lib/obligaciones-entrada";
 import { leerCatalogos, leerFicha, type Catalogos, type LecturaFicha, type Moneda } from "./datos";
 
@@ -43,8 +42,6 @@ async function registrar(clave: string, v: Valida): Promise<RespuestaDoc> {
 
 export async function registrarDeuda(clave: string, entrada: EntradaDeuda): Promise<RespuestaDoc> {
   const v = validarDeuda(entrada, hoyIso());
-  // Una deuda en dólares sin efectivo usa la tasa de SU fecha, que puede ser anterior a la de hoy.
-  if (v.ok && !v.efectivo && v.datos.moneda === "USD") await tasaDelDia(await crearCliente(), v.datos.fecha as string);
   return registrar(clave, v.ok ? { ok: true, rpc: v.efectivo ? "crear_obligacion_efectivo" : "crear_obligacion_sin_efectivo", datos: v.datos } : v);
 }
 export async function registrarPago(clave: string, entrada: EntradaPago): Promise<RespuestaDoc> {
@@ -91,6 +88,20 @@ export async function consultarReclas(clave: string): Promise<RespuestaConsulta>
   return consultar("reclas", clave);
 }
 
+// Alta rápida de un tercero sin salir de «Nueva por pagar»: la misma RPC de Socios, marcado como proveedor.
+const tercero = crearAccion("cuentas", "/socios", "CON");
+export async function registrarTercero(f: FormData) {
+  return tercero(async (datos, rpc) => {
+    const id = await rpc("guardar_persona", {
+      p_id: null, p_codigo: null, p_nombre: texto(datos, "nombre", "Nombre", 120, true), p_documento: texto(datos, "documento", "Documento", 30) ?? "",
+      p_tipo: tipoPersona(datos, "tipo"), p_es_proveedor: true,
+    }) as string;
+    // El código lo pone la base. Si no se puede leer, la persona ya quedó registrada: se elige igual.
+    const { data } = await (await crearCliente()).from("v_personas").select("codigo,nombre").eq("id", id).maybeSingle();
+    return { ok: "Tercero registrado.", valor: JSON.stringify({ id, codigo: data?.codigo ?? "", nombre: data?.nombre ?? String(datos.get("nombre")) }) };
+  })(f);
+}
+
 export async function catalogos(): Promise<{ ok: true; catalogos: Catalogos } | { ok: false }> {
   const r = await rol();
   if (r !== "CON" && r !== "ADM") return { ok: false };
@@ -116,7 +127,7 @@ export async function releerFicha(id: string, cambio = false): Promise<{ ok: tru
   }
 }
 
-// Anula el asiento sin caja de una deuda (origen sin efectivo, rendición o condonación).
+// Anula el asiento sin caja de una deuda (origen sin efectivo o rendición).
 export async function anularAsiento(asiento: string, motivo: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await rol();
   if (r !== "CON" && r !== "ADM") return { ok: false, error: "Tu sesión terminó o tu cuenta ya no tiene acceso." };
@@ -130,35 +141,4 @@ export async function anularAsiento(asiento: string, motivo: string): Promise<{ 
   }
   revalidatePath("/cuentas", "layout");
   return { ok: true };
-}
-
-// ---------------------------------------------------------------- deudas de hojas
-export type PedidoHojas = { clave: string; vehiculo: string; importe: number };
-export type ResultadoHojas = { vehiculo: string } & ({ ok: true; codigo: string } | { ok: false; mensaje: string });
-
-// Una tanda: una deuda por vehículo, cada una en su propia transacción. Lo que falla en uno no detiene a los demás.
-export async function reconocerDeudasHojas(gestion: number, fecha: string, pedidos: PedidoHojas[]): Promise<{ ok: true; resultados: ResultadoHojas[] } | { ok: false; motivo: MotivoFalla; mensaje?: string }> {
-  const r = await rol();
-  if (r !== "CON") return { ok: false, motivo: r ? "permiso" : "sesion", mensaje: r ? "Solo Contabilidad registra las deudas de hojas." : undefined };
-  const valido = Number.isInteger(gestion) && esFechaReal(fecha) && Array.isArray(pedidos) && pedidos.length > 0 && pedidos.length <= 20
-    && pedidos.every((p) => UUID.test(p?.clave) && UUID.test(p?.vehiculo) && Number.isFinite(p?.importe) && p.importe > 0);
-  if (!valido) return { ok: false, motivo: "entrada", mensaje: "Revisa la fecha y recarga la página." };
-  const supabase = await crearCliente();
-  const resultados: ResultadoHojas[] = [];
-  for (const p of pedidos) {
-    const { data, error } = await supabase.rpc("reconocer_deuda_hojas", { p_clave: p.clave, p_vehiculo: p.vehiculo, p_gestion: gestion, p_fecha: fecha, p_importe_esperado: p.importe });
-    if (!error) {
-      resultados.push({ vehiculo: p.vehiculo, ok: true, codigo: (data as Doc).codigo });
-      continue;
-    }
-    const f = fallaDeRpc("reconocer_deuda_hojas", error);
-    if (f.motivo === "sesion" || f.motivo === "permiso") return { ok: false, motivo: f.motivo, mensaje: f.mensaje };
-    resultados.push({ vehiculo: p.vehiculo, ok: false, mensaje: f.mensaje ?? "No se pudo confirmar si se registró: recarga la página." });
-  }
-  return { ok: true, resultados };
-}
-
-// Se revalida una sola vez al final de la lista: recalcular las propuestas después de cada tanda costaría de más.
-export async function actualizarDeudasHojas() {
-  if (await rol()) revalidatePath("/cuentas", "layout");
 }

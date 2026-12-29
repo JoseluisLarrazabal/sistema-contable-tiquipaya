@@ -2,18 +2,11 @@
 
 import { crearAccion } from "@/lib/accion";
 import { aBs, parsearMonto } from "@/lib/dinero";
-import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
+import { entero, fecha, Invalida, modalidad, numeroMovil, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
 const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
 const motivo = (f: FormData, obligatorio = false) => texto(f, "motivo", "Motivo", 200, obligatorio);
-
-// ID-05: solo dígitos y sin ceros delante, para que 777, 0777 y «Móvil 777» no sean tres móviles. La base lo exige igual.
-function numeroMovil(f: FormData): string | null {
-  const n = texto(f, "nro_movil", "Número de móvil", 20);
-  if (n !== null && !/^[1-9]\d{0,5}$/.test(n)) throw new Invalida("Escribe el número de móvil solo con números, sin ceros delante.", "nro_movil");
-  return n;
-}
 
 export const guardarPersona = accion(async (f, rpc) => {
   const id = uuidOpcional(f, "id");
@@ -121,4 +114,17 @@ export const autorizarCompra = accionCon(async (f, rpc) => {
 export const retirarAutorizacion = accionCon(async (f, rpc) => {
   await rpc("retirar_autorizacion_hojas", { p_vehiculo: uuid(f, "vehiculo"), p_motivo: motivo(f, true) });
   return { ok: "Autorización retirada." };
+});
+
+// Bloqueo: solo Contabilidad y siempre con motivo (la base lo exige).
+export const bloquearSocio = accionCon(async (f, rpc) => {
+  // «ninguno»: la persona sin vehículo, para los que registre desde ahora.
+  const vehiculo = f.get("vehiculo") === "ninguno" ? null : uuid(f, "vehiculo", "Elige qué se bloquea.");
+  await rpc("bloquear_socio", { p_persona: uuid(f, "persona"), p_vehiculo: vehiculo, p_motivo: motivo(f, true) });
+  return { ok: "Bloqueado." };
+});
+
+export const desbloquearSocio = accionCon(async (f, rpc) => {
+  await rpc("desbloquear_socio", { p_bloqueo: uuid(f, "bloqueo"), p_motivo: motivo(f, true) });
+  return { ok: "Desbloqueado." };
 });

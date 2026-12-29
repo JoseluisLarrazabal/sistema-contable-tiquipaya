@@ -138,7 +138,7 @@ async function Traspasos(rol: Rol) {
           </FormAccion>
         </details>}
       </div>
-      <p className="hint">Las cuentas de banco se crean en <Link href="/configuracion/cajas" className="enlace">Cajas</Link> y la tasa del día en <Link href="/configuracion/cambio" className="enlace">Tipo de cambio</Link>.</p>
+      <p className="hint">Las cuentas de banco se crean en <Link href="/configuracion/cajas" className="enlace">Cajas</Link>.</p>
     </>
   );
 }

@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(67);
 
 -- FX-02 y FX-03 (docs/plan-ajuste-cambio.md): ajuste por tipo de cambio y dólares entre cajas propias. El «hoy» lo mueve cada paso.
@@ -7,6 +9,11 @@ create or replace function app.hoy(p_org uuid) returns date language sql stable 
 create function pg_temp.dia(p date) returns void language sql as $$ select set_config('test.hoy', p::text, true) $$;
 create function pg_temp.sin_coincidir() returns int language sql as $$
   select count(*)::int from public.conciliacion() j, jsonb_array_elements(j -> 'grupos') g, jsonb_array_elements(g -> 'cuentas') c where not (c ->> 'coincide')::boolean $$;
+
+-- Las deudas en dólares sin tasa propia (apertura y anteriores al 28-dic) se siguen ajustando. Para crearlas por la RPC se quita la exigencia solo
+-- dentro de esta prueba (se deshace al final); las que nacen con tasa quedan fuera (226).
+do $$ begin execute replace(replace(pg_get_functiondef('public.crear_obligacion_sin_efectivo(text,jsonb)'::regprocedure),
+  'if v_tasa is null or v_tasa <= 0', 'if v_tasa <= 0'), 'v_tc := v_tasa;', 'v_tc := coalesce(v_tasa, app.obl_tasa(v_org, v_fecha, v_tc));'); end $$;
 
 -- ============================================================ fixture
 create temp table quien (rol text primary key, id uuid, org uuid);
@@ -134,12 +141,12 @@ select is(pg_temp.s('13') || ' y ' || pg_temp.s('18') || ', sin coincidir ' || p
 rollback to anulado;
 select pg_temp.dia('2028-01-05');
 select public.abrir_gestion(2028);
-select is(public.ajuste_cambio_previo('2027-12-31') ->> 'tc', null, 'sin la tasa del cierre no hay cálculo');
+select is((public.ajuste_cambio_previo('2027-12-31') ->> 'tc')::numeric, 8::numeric, 'sin la tasa del cierre vale la última registrada antes');
 select matches(pg_temp.err($$select public.registrar_ajuste_cambio('2027-12-31', 0, 0)$$), '^P0001: Faltan las cuentas del ajuste', 'primero se eligen las cuentas');
 select matches(pg_temp.err($$select public.guardar_cuentas_cambio('53', '42', 'F1')$$), '^P0001: la cuenta 53 no sirve para la ganancia', 'cada una en su clase');
 select matches(pg_temp.err($$select public.guardar_cuentas_cambio('42', '53', 'NO')$$), '^P0001: el fondo NO no existe', 'con un fondo que existe');
 select is(pg_temp.err($$select public.guardar_cuentas_cambio('42', '53', 'F1')$$), 'ok', 'cuentas elegidas');
-select matches(pg_temp.err($$select public.registrar_ajuste_cambio('2027-12-31', 0, 0)$$), '^P0001: Falta el tipo de cambio del 31/12/2027', 'y la tasa de ese día');
+select matches(pg_temp.err($$select public.registrar_ajuste_cambio('2027-12-31', 0, 0)$$), '^P0001: El cálculo cambió', 'y el cálculo sale con esa tasa');
 select public.guardar_tipo_cambio('2027-12-31', 10, 'BCB', 'comunicado de prueba', null, true);
 select is((select concat_ws(' ', j ->> 'ganancia', j ->> 'perdida', jsonb_array_length(j -> 'lineas')) from public.ajuste_cambio_previo('2027-12-31') j), '3040.00 0 1', 'ganancia de 3.040');
 select matches(pg_temp.err($$select public.registrar_ajuste_cambio('2027-12-31', 3000, 0)$$), '^P0001: El cálculo cambió', 'solo se registra lo que se vio');

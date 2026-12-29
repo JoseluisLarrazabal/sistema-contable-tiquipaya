@@ -59,6 +59,7 @@ En producción, primero el respaldo (`scripts/respaldar.sh`). Mirar que la líne
 - Las cuentas agregadas, renombradas o apagadas en pantalla con el plan ya activo no la detienen: salen como «aviso» y se dejan como están.
 - **Quién usa cada caja no se carga** (son datos de personas): después de crear los usuarios, asignarlos en Configuración → Cajas. Hasta entonces, con más de una caja del mismo tipo, nadie sin asignar puede cobrar.
 - En una fila «banco», `valor` es `general` o `ahorro`. No se puede cambiar cuando la cuenta ya tiene movimientos.
+- En una fila «cuenta_deuda», `valor` es `cobrar`, `pagar` o `rendir`: `rendir` es una cuenta por cobrar de anticipos o fondos a rendir, la única cuyas deudas se pueden rendir.
 - Si la base rechaza un paso, se detiene y dice qué quedó cargado.
 - Después de cargar, resolver filas `por validar` y volver a correr carga solo lo nuevo.
 - Lo que no hace: usuarios, saldos ni deudas; los socios y vehículos tienen su propio programa (abajo). Las cuentas de faltante y sobrante del arqueo no se cargan: el sistema ya usa `6410101` y `4310103` del plan.

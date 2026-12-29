@@ -2,7 +2,6 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { AnularRecibos } from "@/components/anular-recibos";
@@ -12,7 +11,7 @@ import { salir } from "@/lib/acciones-sesion";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import { INICIAL, siguiente } from "@/lib/envio-estado";
 import { almacenDeSesion, borrarPendiente, guardarPendiente, leerPendiente } from "@/lib/envio-pendiente";
-import { MONEDA_TEXTO, TRASPASO_VACIO, tasaReal, tasaTexto, validarTraspaso, type EntradaTraspaso, type Moneda } from "@/lib/tesoreria-entrada";
+import { MONEDA_TEXTO, TRASPASO_VACIO, tasaReal, tasaTexto, tasaDe, validarTraspaso, type EntradaTraspaso, type Moneda } from "@/lib/tesoreria-entrada";
 import { consultarTraspaso, leerTraspasos, registrarTraspaso, type Traspaso } from "./acciones";
 import type { CajaSaldo, Fila, Tasa } from "./datos";
 
@@ -22,7 +21,6 @@ const LLAVE = "traspaso-pendiente";
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/La_Paz" });
 const numero = (n: number) => String(n).padStart(6, "0");
 const monto = (v: number | string, moneda: Moneda) => `${MONEDA_TEXTO[moneda]} ${formatearMonto(aCentavos(Number(v)))}`;
-const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
 
 type Datos = { cajas: CajaSaldo[]; lista: Fila[]; tasa: Tasa };
 type Confirmar = { tc: number; tc_real: number; desvio: number };
@@ -150,7 +148,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
       // No se registró nada: la clave sigue valiendo para el reintento con la confirmación.
       borrarPendiente(almacenDeSesion(), LLAVE);
       setConf({ tc: r.tc, tc_real: r.tc_real, desvio: r.desvio });
-      dispatch({ t: "rechazado", falla: { texto: "La tasa de este cambio se aleja de la tasa contable de hoy. Revisa los importes o confirma que son correctos." } });
+      dispatch({ t: "rechazado", falla: { texto: "La tasa de este cambio se aleja de la tasa contable. Revisa los importes o confirma que son correctos." } });
       foco.current = "tr-confirmar";
       return;
     }
@@ -298,8 +296,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
               </div>
             </div>
             {faltaTasa && (
-              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>Falta la tasa de cambio de hoy: sin ella no se puede traspasar con dólares.{" "}
-                <Link href="/configuracion/cambio" className="enlace">Registrar la tasa de hoy</Link>{tasa.ultima ? ` (la última fue ${tasaTexto(tasa.ultima.valor)} del ${fechaCorta(tasa.ultima.fecha)})` : ""}.</span></p>
+              <p className="err" role="alert"><Icono nombre="circle-alert" /><span>No hay ninguna tasa de cambio registrada: sin ella no se puede traspasar con dólares.</span></p>
             )}
             {falla?.campo && <p id="tr-err" className="err" role="alert">{falla.texto}</p>}
           </form>
@@ -327,7 +324,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
                   <dl className="lines" aria-label="Resumen del traspaso">
                     <dt>{origen ? `Saldo de ${origen.nombre}` : "Saldo de la caja de origen"}</dt><dd>{origen ? monto(origen.saldo, origen.moneda) : "—"}</dd>
                     {destino && <><dt>{`Saldo de ${destino.nombre}`}</dt><dd>{monto(destino.saldo, destino.moneda)}</dd></>}
-                    {conDolares && <><dt>Tasa contable de hoy</dt><dd>{tasa.valor === null ? "Falta" : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
+                    {conDolares && <><dt>{tasa.de ? "Última tasa" : "Tasa contable de hoy"}</dt><dd>{tasa.valor === null ? "Falta" : tasa.de ? tasaDe(tasa.valor, tasa.de) : `${tasaTexto(tasa.valor)} Bs por dólar`}</dd></>}
                   </dl>
                 </div>
                 <div className="total"><span className="tl">Sale de la caja</span><span className="tv" aria-live="polite">{importe === null || !origen ? "—" : monto(importe / 100, origen.moneda)}</span></div>
@@ -336,7 +333,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
                   {conf && (
                     <div className="warn eg-dup" role="alert" id="tr-confirmar" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />
-                      <span>La tasa real de este cambio es <b className="num">{tasaTexto(conf.tc_real)}</b> Bs por dólar y la tasa contable de hoy es <b className="num">{tasaTexto(conf.tc)}</b>: se aleja un <b className="num">{(conf.desvio * 100).toFixed(1).replace(".", ",")} %</b>. ¿Los importes son correctos?</span>
+                      <span>La tasa real de este cambio es <b className="num">{tasaTexto(conf.tc_real)}</b> Bs por dólar y {tasa.de ? "la última tasa contable es" : "la tasa contable de hoy es"} <b className="num">{tasa.de ? tasaDe(conf.tc, tasa.de) : tasaTexto(conf.tc)}</b>: se aleja un <b className="num">{(conf.desvio * 100).toFixed(1).replace(".", ",")} %</b>. ¿Los importes son correctos?</span>
                       <button type="button" className="btn" onClick={() => void enviar(true)}>Sí, registrar el traspaso</button>
                       <button type="button" className="enlace" onClick={() => { setConf(null); dispatch({ t: "edita" }); foco.current = origen?.moneda === "USD" ? "tr-recibido" : "tr-importe"; }}>Revisar los importes</button>
                     </div>

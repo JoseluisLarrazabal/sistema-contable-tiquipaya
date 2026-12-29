@@ -7,10 +7,12 @@ import type { Dia } from "@/lib/dia";
 import type { EstadoCierre } from "@/lib/cierre";
 import { aCentavos } from "@/lib/dinero";
 import type { Estados } from "@/lib/eeff";
-import { fechaReal, hoyIso } from "@/lib/fechas";
+import { hoyIso } from "@/lib/fechas";
+import { LIBROS } from "@/lib/libros";
 import { ESCRIBE } from "@/lib/menu";
 import { rutaCuentas } from "@/lib/obligaciones-entrada";
 import type { Plazos } from "@/lib/plazos";
+import { validarPeriodo } from "@/lib/reportes";
 import { porAtender } from "@/lib/resumen";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
@@ -48,9 +50,11 @@ function Tarjeta({ ruta, titulo, nota, etiqueta, valor, negativo }: { ruta: stri
 // No calcula nada: cada cifra sale de la base, con las reglas de su pantalla de detalle.
 async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["searchParams"] }) {
   const ctx = await exigirRol(...ESCRIBE);
-  const { dia: crudo } = await searchParams;
-  const pedida = Array.isArray(crudo) ? crudo[0] : crudo;
-  const valida = pedida && fechaReal(pedida) && pedida <= hoyIso() ? pedida : undefined;
+  const sp = await searchParams;
+  const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  // «dia» es el último del rango (o el único); el tope es el del Diario, adonde llevan los enlaces.
+  const periodo = validarPeriodo(uno(sp.desde), uno(sp.dia), hoyIso(), LIBROS.diario.maxDias);
+  const rango = periodo.ok && periodo.explicito ? { p_fecha: periodo.hasta, ...(periodo.desde !== periodo.hasta && { p_desde: periodo.desde }) } : {};
   const supabase = await crearCliente();
   const fallidas: string[] = [];
   const leer = async <T,>(rpc: string, que: string, args = {}): Promise<T | null> => {
@@ -70,7 +74,7 @@ async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["
     leer<Plazos>("avisos_plazo", "los plazos"),
     leer<Item[]>("estado_configuracion", "la configuración"),
     leer<Estados>("estados_financieros", "los libros"),
-    leer<Dia>("resumen_dia", "el día", valida ? { p_fecha: valida } : {}),
+    leer<Dia>("resumen_dia", "el día", rango),
     leer<{ moneda: string; dinero_ahorro: number | string }[]>("ahorro_cobertura", "el ahorro"),
   ]);
   const pendientes = porAtender({
@@ -99,7 +103,7 @@ async function Resumen({ searchParams }: { searchParams: PageProps<"/resumen">["
     <section className="view soc" aria-labelledby="titulo">
       <h1 id="titulo" className="h1-soc rep-ui">Resumen</h1>
       {fallidas.length > 0 && <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudieron leer: {fallidas.join(", ")}. Lo que sigue está incompleto; recarga la página.</p>}
-      {pedida && !valida && <p className="err" role="alert"><Icono nombre="circle-alert" />La fecha «{pedida}» no es válida o es futura; se muestra hoy.</p>}
+      {!periodo.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{periodo.mensaje} Se muestra hoy.</p>}
 
       {/* Si el día no se pudo leer, «Por atender» sale solo. */}
       {dia ? <DiaSindicato d={dia} org={ctx.orgNombre} usuario={ctx.nombre}><div className="rep-ui soc dia-atender">{atender}</div></DiaSindicato> : atender}

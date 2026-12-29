@@ -15,7 +15,7 @@ export type Serie = { codigo: string; nombre: string; ultimo: number; usada: boo
 export type Caja = { id: string; codigo: string; nombre: string; tipo: string; moneda: string; cuenta_codigo: string; banco: string | null; numero_cuenta: string | null; uso: "general" | "ahorro" | null };
 export type UsuarioCaja = { id: string; email: string; rol: string | null; nombre: string | null }; // rol: solo ADM y CON
 export type Asignacion = { user_id: string; codigo: string; nombre: string; tipo: string; moneda: string; habitual: boolean };
-export type TasaHoy = { fecha: string; valor: number | null; fuente: string | null; evidencia: string | null; ultima: { fecha: string; valor: number; fuente: string } | null };
+export type TasaHoy = { fecha: string; valor: number | null; de?: string; fuente: string | null; evidencia: string | null; ultima: { fecha: string; valor: number; fuente: string } | null };
 export type Tasa = { fecha: string; valor: number; fuente: string; evidencia: string; registrado_por: string | null; registrado_en: string; usada: boolean };
 export type Fondo = { id: string; codigo: string; nombre: string; vigente_desde: string; vigente_hasta: string | null };
 export type Linea = { id: string; codigo: string; nombre: string };
@@ -156,9 +156,9 @@ export async function cuentasImputables(): Promise<CuentaImputable[]> {
   return todas.filter((c) => !deCaja.has(c.codigo));
 }
 
-export type CuentaDeuda = { cuenta_codigo: string; tipo: "cobrar" | "pagar"; nombre: string | null; moneda: string | null };
+export type CuentaDeuda = { cuenta_codigo: string; tipo: "cobrar" | "pagar"; nombre: string | null; moneda: string | null; rinde: boolean };
 export async function cuentasDeuda(): Promise<CuentaDeuda[]> {
-  return ok(await (await crearCliente()).from("v_cuentas_deuda").select("cuenta_codigo,tipo,nombre,moneda").order("cuenta_codigo"));
+  return ok(await (await crearCliente()).from("v_cuentas_deuda").select("cuenta_codigo,tipo,nombre,moneda,rinde").order("cuenta_codigo"));
 }
 
 export type CierreConfig = {

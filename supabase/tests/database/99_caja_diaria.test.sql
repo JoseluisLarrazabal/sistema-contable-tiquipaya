@@ -242,8 +242,8 @@ select is(pg_temp.err(format('select * from public.movimientos_caja(%L, pg_temp.
 select pg_temp.admb();
 select is_empty($$select * from public.caja_diaria()$$, 'otra org: sin cajas, ve nada de A');
 select is(pg_temp.err(format('select * from public.movimientos_caja(%L)', pg_temp.caja('ING'))), 'P0002', 'caja de otra org: no encontrada');
-select ok(has_function_privilege('authenticated', 'public.caja_diaria(date)', 'execute') and not has_function_privilege('anon', 'public.caja_diaria(date)', 'execute')
-  and has_function_privilege('authenticated', 'public.movimientos_caja(uuid, date)', 'execute') and not has_function_privilege('anon', 'public.movimientos_caja(uuid, date)', 'execute')
+select ok(has_function_privilege('authenticated', 'public.caja_diaria(date, date)', 'execute') and not has_function_privilege('anon', 'public.caja_diaria(date, date)', 'execute')
+  and has_function_privilege('authenticated', 'public.movimientos_caja(uuid, date, date)', 'execute') and not has_function_privilege('anon', 'public.movimientos_caja(uuid, date, date)', 'execute')
   and has_table_privilege('authenticated', 'app.caja_movimiento', 'select') and not has_table_privilege('anon', 'app.caja_movimiento', 'select')
   and not has_table_privilege('authenticated', 'app.caja_movimiento', 'insert'), 'permisos: solo authenticated, la vista solo lee');
 

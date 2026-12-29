@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { unstable_rethrow } from "next/navigation";
 import { Icono } from "@/components/icono";
@@ -9,8 +10,8 @@ import { aBs, aCentavos, formatearBs, formatearMonto, parsearMonto, totalCobro, 
 import { formatearFecha } from "@/lib/buscar";
 import { faltanDias } from "@/lib/plazos";
 import { MesesCamioneta } from "./meses";
-import { alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
-import { cobroAEnviar, lineaDeFrecuencias, lineasDeEnvio, lineasDeHojas } from "@/lib/cobro-envio";
+import { gestionBase, alternar, conExigidas, estaPagada, intentoCobro, marcarPendientes, seleccionable, seleccionInicial, porMeses, alternarMes, siguienteMes, type Mes, type Semana } from "@/lib/semanas";
+import { cobroAEnviar, lineasDeEnvio, lineasDeFrecuencias, lineasDeHojas, tituloNivelacion } from "@/lib/cobro-envio";
 import type { EnvioCobro } from "@/lib/cobro-entrada";
 import { anualElegida, cuantas, detalleDeRecibo, fraseRetorno, motivoBloqueo, motivoSinCobro, vistaCobro, type DatosCobro, type Modo } from "@/lib/cobro-vehiculo";
 import { escribe, type Rol } from "@/lib/menu";
@@ -266,15 +267,19 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const precioDe = `${modo}:${modo === "nivelacion" ? aviso?.gestion : modo === "frecuencia_anual" ? debeAnual?.gestion : ""}`;
   const precioTexto = precioEscrito?.de === precioDe ? precioEscrito.texto : null;
   const precioAtr = nAtr > 0 ? (datos?.atrasadas?.precio ?? null) : null;
-  const precioNormal = nAtr > 0 && nAtr === lunesSel.length ? (precioAtr ?? precio) : precio;
-  const dosPrecios = precioAtr !== null && precioAtr !== precioNormal;
+  // Las frecuencias de gestiones pasadas cobran cada una su precio.
+  const deFrecuencia = modo === "frecuencia_semanal" ? semanas.filter((s) => marcadas.has(s.lunes)) : [];
+  const preciosFrec = [...new Set(deFrecuencia.map((s) => s.precio ?? precio))];
+  const precioNormal = preciosFrec.length === 1 ? preciosFrec[0] : nAtr > 0 && nAtr === lunesSel.length ? (precioAtr ?? precio) : precio;
+  const dosPrecios = (precioAtr !== null && precioAtr !== precioNormal) || preciosFrec.length > 1;
   const precioCent = parsearMonto(precioTexto ?? "");
   const precioValido = !precioTexto?.trim() || (precioCent !== null && precioCent >= 10 && precioCent < 100_000_000);
   const otroPrecio = precioValido && precioCent !== null && (precioCent !== precioNormal || dosPrecios) ? precioCent : null;
   const precioCobro = otroPrecio ?? precio;
   const atraso = nAtr > 0 ? { n: nAtr, precio: otroPrecio ?? precioAtr ?? 0 } : undefined;
   const sinAtrasadas = atraso ? (datos?.atrasadas?.motivo ?? null) : null;
-  const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (otroPrecio !== null ? otroPrecio * aviso.faltante : (aviso.total ?? 0)) : 0) : modo === "frecuencia_anual" ? (precioCobro ?? 0) : totalCobro(lunesSel.length - nAtr, precioCobro ?? 0, ahorro) + nAtr * (atraso?.precio ?? 0);
+  const total = modo === "nivelacion" ? (aviso?.tipo === "falta" ? (otroPrecio !== null ? otroPrecio * aviso.faltante : (aviso.total ?? 0)) : 0) : modo === "frecuencia_anual" ? (precioCobro ?? 0)
+    : modo === "frecuencia_semanal" ? deFrecuencia.reduce((a, s) => a + (otroPrecio ?? s.precio ?? precio ?? 0), 0) : totalCobro(lunesSel.length - nAtr, precioCobro ?? 0, ahorro) + nAtr * (atraso?.precio ?? 0);
   const efectivo = parsearMonto(efectivoTxt);
   const hayEfectivo = efectivoTxt.trim() !== "";
 
@@ -299,7 +304,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   function tocar(s: Semana) {
     if (!seleccionable(s, rejillaActiva, limite)) return;
     cambioDeCobro();
-    setSel((a) => alternar(a, s, rejillaActiva, limite));
+    setSel((a) => alternar(a, s, rejillaActiva, limite, semanas));
   }
 
   // Camioneta: paga por mes. La casilla marca o quita el suyo y M, el siguiente con algo por pagar.
@@ -308,7 +313,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
   const mesSiguiente = rejillaActiva ? siguienteMes(mesesVista, marcadas) : undefined;
   function tocarMes(m: Mes) {
     cambioDeCobro();
-    setSel((a) => alternarMes(a, m, marcadas));
+    setSel((a) => alternarMes(a, m, marcadas, semanas, limite));
   }
 
   function enRejilla(e: React.KeyboardEvent) {
@@ -327,11 +332,14 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       return;
     }
     if (i < 0 || !btns.length) return;
-    const cols = btns.filter((b) => b.offsetTop === btns[0].offsetTop).length;
-    const paso = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
-    if (paso === undefined) return;
+    const lado = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const alto = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (lado === undefined && alto === undefined) return;
     e.preventDefault();
-    const j = i + paso;
+    // Arriba y abajo van por posición y no por índice (con gestiones atrasadas hay filas incompletas): la fila más cercana y, en ella, la columna más cercana.
+    const yo = btns[i];
+    const lejos = (b: HTMLButtonElement) => Math.abs(b.offsetTop - yo.offsetTop) * 10_000 + Math.abs(b.offsetLeft - yo.offsetLeft);
+    const j = lado !== undefined ? i + lado : btns.indexOf(btns.filter((b) => (b.offsetTop - yo.offsetTop) * alto! > 0).sort((a, b) => lejos(a) - lejos(b))[0]);
     if (j >= 0 && j < btns.length) {
       btns.forEach((b, k) => (b.tabIndex = k === j ? 0 : -1));
       btns[j].focus();
@@ -499,11 +507,12 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
     : "";
   // El motivo se muestra solo donde están las semanas (una región de alerta), no también en el panel.
 
-  const gestion = semanas[0]?.gestion;
+  const gestion = gestionBase(semanas);
+  const conPasadas = semanas.some((s) => s.precio !== undefined);
   const celdas: (Semana | number)[] = [...semanas];
   const ult = semanas[semanas.length - 1];
   if (ult && ult.gestion === gestion) for (let n = ult.semana + 1; n <= 52; n++) celdas.push(n);
-  const primerTab = semanas.findIndex((s) => s.actual) >= 0 ? semanas.findIndex((s) => s.actual) : 0;
+  const primerTab = Math.max(0, semanas.some((s) => s.debe && !s.optativa) ? semanas.findIndex((s) => s.debe && !s.optativa) : semanas.findIndex((s) => s.actual));
 
   const deHojas = datos?.cobra === "hoja";
   const anual = datos?.cobra === "frecuencia_anual";
@@ -534,6 +543,13 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
             <b>Canastón {datos.canaston.gestion}: {datos.canaston.faltan === 1 ? "le falta" : "le faltan"} {cuantas(datos.canaston.faltan, datos.cobra === "hoja" ? "hojas" : "semanas")}.</b>
             <span>Pagó {datos.canaston.pagadas} de {datos.canaston.minimo}. El plazo termina el {formatearFecha(datos.canaston.limite)}: {faltanDias(datos.canaston.dias)}.</span>
           </div></div>
+        )}
+        {fase === "edicion" && carga === "ok" && !motivoNo && datos?.bloqueo && (
+          <div className="niv" role="alert">
+            <Icono nombre="circle-alert" />
+            <div><b>Bloqueado: {datos.bloqueo}</b><span>{anual ? "No se le cobra la gestión en curso; las anteriores" : `No se le ${datos.cobra === "hoja" ? "venden hojas" : "cobran semanas"} desde la semana actual; lo atrasado`} y sus deudas sí. Contabilidad lo desbloquea en Socios.</span></div>
+            {rol === "CON" && <Link className="btn" href={`/socios/vehiculo/${vehiculo}#bloqueo`}>Ver el bloqueo</Link>}
+          </div>
         )}
         {fase === "edicion" && carga === "ok" && !motivoNo && retorno && (
           <div className="niv" role="status"><Icono nombre="triangle-alert" /><div><span>{retorno}</span></div></div>
@@ -568,7 +584,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
             <Gestiones anual={datos!.anual!} elegida={debeAnual && otroPrecio !== null && modo === "frecuencia_anual" ? { ...debeAnual, precio: otroPrecio } : debeAnual} />
           ) : (
             <>
-              {porMes && <MesesCamioneta ref={meses} meses={mesesVista} marcadas={marcadas} precio={precioCobro ?? 0} activas={rejillaActiva} alMarcar={tocarMes} onKeyDown={enRejilla} />}
+              {porMes && <MesesCamioneta ref={meses} meses={mesesVista} marcadas={marcadas} precioDe={(s) => otroPrecio ?? s.precio ?? precio ?? 0} activas={rejillaActiva} alMarcar={tocarMes} onKeyDown={enRejilla} />}
               <Sueltas plegada={porMes}>
                 <div className={`weeks-grid${vista.semanasActivas ? "" : " en-pausa"}`} id="semanas" ref={rejilla} role="group" aria-labelledby="weeks-h" onKeyDown={enRejilla}>
                   {celdas.map((c, i) => {
@@ -577,14 +593,20 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     const marcada = marcadas.has(c.lunes);
                     const fija = marcada && !!c.exigida;
                     const bloqueada = !pagada && limite !== null && c.gestion > limite;
-                    const clases = ["wk", pagada ? "paid" : "pend", marcada && "sel", c.actual && "cur", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", bloqueada && "bloq", fija && "fija"].filter(Boolean).join(" ");
+                    const vetada = !pagada && !c.condonada && !!c.bloqueada; // socio bloqueado
+                    const porque = vetada ? "bloqueada: el socio está bloqueado" : bloqueada ? motivoBloqueo(aviso) : "";
+                    const clases = ["wk", pagada ? "paid" : c.condonada ? "cond" : "pend", marcada && "sel", c.actual && "cur", c.debe && "debe", c.adelantada && "adel", (fija || !seleccionable(c, rejillaActiva, limite)) && "off", (bloqueada || vetada) && "bloq", fija && "fija"].filter(Boolean).join(" ");
+                    const antes = celdas[i - 1] as Semana | undefined;
                     return (
-                      <button key={c.lunes} type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
+                      <Fragment key={c.lunes}>
+                      {conPasadas && antes?.gestion !== c.gestion && <p className="wk-anio">{c.precio !== undefined ? `Atrasadas de ${c.gestion}` : `Gestión ${c.gestion}`}</p>}
+                      <button type="button" className={clases} tabIndex={i === primerTab ? 0 : -1} disabled={bloqueado}
                         aria-pressed={pagada ? undefined : marcada} aria-disabled={fija || !seleccionable(c, rejillaActiva, limite) || undefined}
-                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${fija ? ", obligatoria" : ""}${bloqueada ? `, ${motivoBloqueo(aviso)}` : ""}`}
-                        title={pagada ? `Pagada: ${c.recibo}` : bloqueada ? motivoBloqueo(aviso) : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
+                        aria-label={`Semana ${c.semana}${c.gestion !== gestion ? ` de ${c.gestion}` : ""}${c.actual ? ", semana actual" : ""}${c.debe ? ", atrasada" : ""}${c.adelantada ? ", por adelantado" : ""}${pagada ? `, pagada, recibo ${c.recibo}` : ""}${c.condonada ? ", condonada" : ""}${fija ? ", obligatoria" : ""}${porque ? `, ${porque}` : ""}`}
+                        title={pagada ? `Pagada: ${c.recibo}` : c.condonada ? "Condonada: no se cobra" : porque ? porque : fija ? "Obligatoria para volver: no se puede quitar" : undefined} onClick={() => tocar(c)}>
                         {pagada && <Icono nombre="check" />}{c.semana}
                       </button>
+                      </Fragment>
                     );
                   })}
                 </div>
@@ -592,7 +614,9 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                   <span><i className="l-paid" />Pagada</span><span><i />Pendiente</span><span><i className="l-sel" />Se cobra ahora</span>
                   <span><i className="l-cur" />Semana actual</span>
                   {fijas.length > 0 && <span><i className="l-fija" />Obligatoria</span>}
+                  {semanas.some((s) => s.condonada) && <span><i className="l-cond" />Condonada</span>}
                   {semanas.some((s) => s.adelantada) && <span><i className="l-adel" />Por adelantado</span>}
+                  {semanas.some((s) => s.debe) && <span><i className="l-debe" />Semana atrasada</span>}
                   <span className="hint">Flechas para moverse, <kbd>Espacio</kbd> marca, <kbd>P</kbd> marca las pendientes</span>
                 </div>
               </Sueltas>
@@ -638,21 +662,16 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                 {mostrar ? lineasDeEnvio(mostrar, semanas).map((l) => <Linea key={l.t} t={l.t} v={formatearBs(l.v)} />) : (
                   <>
                     {modo === "nivelacion" && aviso?.tipo === "falta" && (
-                      <Linea t={`Nivelación ${aviso.gestion} · ${cuantas(aviso.faltante, aviso.unidad)}${precioCobro !== null ? ` × ${formatearBs(precioCobro)}` : ""}`} v={formatearBs(total)} />
+                      <Linea t={`${tituloNivelacion(aviso.gestion, gestion)} · ${cuantas(aviso.faltante, aviso.unidad)}${precioCobro !== null ? ` × ${formatearBs(precioCobro)}` : ""}`} v={formatearBs(total)} />
                     )}
                     {anual && (debeAnual && modo === "frecuencia_anual"
                       ? <Linea t={`Frecuencia anual ${debeAnual.gestion}`} v={formatearBs(total)} />
                       : <dd className="vacio">{debeAnual ? "Todavía no se puede cobrar." : "No debe ninguna gestión."}</dd>)}
                     {(modo === "hoja" || modo === "frecuencia_semanal") && (
                       <>
-                        {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? (porMes ? "Elige los meses que paga." : "Elige las semanas que paga.") : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
-                        {modo === "hoja"
-                          ? lineasDeHojas(lunesSel, semanas, precioCobro ?? 0, atraso).map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)
-                          : lunesSel.length > 1
-                            ? <Linea t={lineaDeFrecuencias(lunesSel, semanas)} v={formatearBs(total)} />
-                            : semanas.filter((s) => marcadas.has(s.lunes)).map((s) => (
-                              <Linea key={s.lunes} t={`Frecuencia semana ${s.semana}${s.gestion !== gestion ? ` de ${s.gestion}` : ""}`} v={formatearBs(precioCobro ?? 0)} />
-                            ))}
+                        {lunesSel.length === 0 && <dd className="vacio">{vista.semanasActivas || !datos ? (porMes ? "Elige los meses que paga." : "Elige las semanas que paga.") : datos.bloqueo ? "Bloqueado: no hay nada atrasado que cobrar." : aviso?.bloquea ? "Todavía no se puede vender." : "No hay semanas por cobrar."}</dd>}
+                        {(modo === "hoja" ? lineasDeHojas(lunesSel, semanas, precioCobro ?? 0, atraso) : lineasDeFrecuencias(lunesSel, semanas, total, otroPrecio))
+                          .map((l) => <Linea key={l.t} t={l.t} v={sinAtrasadas ? "—" : formatearBs(l.v)} />)}
                       </>
                     )}
                   </>
@@ -669,7 +688,7 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
                     onChange={(e) => { setPrecioEscrito({ de: precioDe, texto: e.target.value }); cambioDeCobro(); }} />
                   <p className={precioValido ? "hint" : "err"} id="precio-h">
                     {!precioValido ? "Escribe un monto como 54 o 54,50."
-                      : dosPrecios ? `Normal: ${formatearBs(precioNormal!)}, y ${formatearBs(precioAtr!)} las semanas atrasadas. ${otroPrecio !== null ? "El que escribiste vale para todas, solo en este cobro." : "Si escribes otro, vale para todas."}`
+                      : dosPrecios ? `${precioAtr !== null ? `Normal: ${formatearBs(precioNormal!)}, y ${formatearBs(precioAtr)} las semanas atrasadas.` : "Cada gestión se cobra a su precio."} ${otroPrecio !== null ? "El que escribiste vale para todas, solo en este cobro." : "Si escribes otro, vale para todas."}`
                       : otroPrecio !== null ? `El precio normal es ${formatearBs(precioNormal!)}. El cambio vale solo para este cobro y queda en el asiento.`
                       : `Es el precio normal${precioTexto === "" ? `, ${formatearBs(precioNormal!)}` : ""}. Se puede cambiar solo para este cobro.`}
                   </p>

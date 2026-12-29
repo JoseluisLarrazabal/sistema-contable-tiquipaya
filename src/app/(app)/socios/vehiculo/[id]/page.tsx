@@ -11,10 +11,12 @@ import { autorizarCompra, cambiarPlaca, corregirPlaca, corregirTitular, darBajaV
 import { Fecha, Motivo, SelectLinea } from "../../campos";
 import { CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
-import { autorizacionHojas, fichaVehiculo, hojasPrevias, idValido, type Historia } from "../../datos";
+import { autorizacionHojas, bloqueos, fichaVehiculo, hojasPrevias, idValido, ultimaGestionPrevia, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
+import { AvisoPagina } from "@/components/aviso-pagina";
+import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
 
 export const metadata = { title: "Vehículo" };
 
@@ -52,6 +54,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const sp = await searchParams;
   const bajaHecha = sp.aviso === "baja";
   const { vehiculo: v, historia, lineas } = await fichaVehiculo(id);
+  const bloqueado = await bloqueos({ p_vehiculo: id });
   const hoy = hoyIso();
   // Semanas previas: solo CON las carga (la base lo exige) y solo tienen sentido en modalidades que pagan por semana.
   const porHojas = v.modalidad === "hoja_ruta";
@@ -60,9 +63,9 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const conPrevias = ctx.rol === "CON" && paga;
   const autorizacion = paga && v.baja_fecha === null ? await autorizacionHojas(id) : null;
   const unidad = porHojas ? "hojas" : "semanas";
-  const previas = conPrevias ? await hojasPrevias(id) : [];
+  const [previas, tope] = conPrevias ? await Promise.all([hojasPrevias(id), ultimaGestionPrevia()]) : [[], 0];
   const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
-  const gestionPrevia = pedida !== null && pedida >= 2000 && pedida <= 2200 ? pedida : undefined;
+  const gestionPrevia = pedida !== null && pedida >= 2000 && (tope === null || pedida <= tope) ? pedida : undefined;
   const placas = historia.filter((h) => h.tipo === "placa");
   const titulares = historia.filter((h) => h.tipo === "titular");
   const baja = v.baja_fecha !== null;
@@ -73,8 +76,12 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   return (
     <section className="view soc" aria-labelledby="titulo">
       <p className="migas"><Link href="/socios">Socios y vehículos</Link></p>
-      <h1 id="titulo" className="h1-soc">Vehículo {v.codigo}</h1>
+      <header className="soc-head">
+        <h1 id="titulo">Vehículo {v.codigo}</h1>
+        {bloqueado.some((b) => !b.levantado_el) && <span className="etq etq-falta">Bloqueado</span>}
+      </header>
       <p><Link href={rutaVehiculo(v.id)}>Ver el kardex: semanas compradas y recibos</Link></p>
+      <AvisoPagina />
       {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Vehículo dado de baja.</span></p>}
       <div className="veh">
         <div className="veh-main">
@@ -91,6 +98,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
           </div>
           {v.nota && <p className="hint">{v.nota}</p>}
         </div>
+        <AvisoBloqueo filas={bloqueado} />
         {baja && (
           <div className="warns"><div className="warn"><Icono nombre="triangle-alert" /><span><b>De baja desde el {formatearFecha(v.baja_fecha!)}.</b> No se le puede cobrar hasta reactivarlo.</span></div></div>
         )}
@@ -101,6 +109,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
 
       <div className="soc-cols">
         <div className="soc-col">
+          <Bloqueos filas={bloqueado} puede={ctx.rol === "CON"} persona={v.titular_id} vehiculo={v.id} />
           <Tabla filas={placas} titulo="Placas (historial)" ver={(h) => <span className="num">{formatearPlaca(h.valor)}</span>} />
           <Tabla filas={titulares} titulo="Titulares (historial)" ver={(h) => (h.persona_id ? <Link href={`/socios/persona/${h.persona_id}`}>{h.valor}</Link> : h.valor)} />
         </div>
@@ -173,7 +182,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               {conPrevias && (
                 <>
                   <h2 className="sec" id="hojas-previas">{porHojas ? "Hojas" : "Semanas"} del sistema anterior</h2>
-                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. El sistema empezó de cero: las gestiones anteriores no se piden ni impiden {porHojas ? "vender" : "cobrar"}. Carga una solo si hay que cobrar lo que le falte, y antes de su primera compra de la gestión siguiente: mientras falte, no podrá comprarla.</>}</p>
+                  <p className="hint">{anual ? "La volqueta paga por año: anota 52 si una gestión está pagada y 0 si no. Las que estén en 0 se cobran en la ventanilla, de la más antigua a la más nueva. Escribe la gestión." : <>Sirven para saber si al vehículo le faltan {unidad} por nivelar. El sistema empezó de cero: las gestiones anteriores no se piden ni impiden {porHojas ? "vender" : "cobrar"}. Carga una solo si hay que cobrar lo que le falte, y antes de su primera compra de la gestión siguiente: mientras falte, no podrá comprarla.</>}{tope !== null && <> Se carga hasta la gestión {tope}{porHojas && <>; desde la siguiente, una semana de hoja de ruta se condona en el <Link href={rutaVehiculo(v.id)}>kardex</Link></>}.</>}</p>
                   {previas.length > 0 && (
                     <div className="recent">
                       <table className="tbl">
@@ -184,7 +193,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                               <td className="num">{p.gestion}</td>
                               <td className="num">{p.exento ? "Exento" : p.hojas}</td>
                               <td className="cut" title={p.motivo ?? undefined}>{p.motivo ?? "—"}</td>
-                              <td><Link href={`?hojas=${p.gestion}`} aria-label={`Corregir la gestión ${p.gestion}`}>Corregir</Link></td>
+                              <td>{(tope === null || p.gestion <= tope) && <Link href={`?hojas=${p.gestion}`} aria-label={`Corregir la gestión ${p.gestion}`}>Corregir</Link>}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -195,7 +204,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
                     <summary>{previas.some((p) => p.gestion === gestionPrevia) ? `Corregir las ${unidad} de ${gestionPrevia}` : `Cargar ${unidad} previas`}</summary>
                     <FormAccion key={gestionPrevia ?? "nueva"} accion={guardarHojasPrevias} boton="Guardar">
                       <input type="hidden" name="vehiculo" value={v.id} />
-                      <CamposHojasPrevias gestion={gestionPrevia} unidad={unidad} anual={anual} previa={previas.find((p) => p.gestion === gestionPrevia)} />
+                      <CamposHojasPrevias gestion={gestionPrevia} tope={tope ?? undefined} unidad={unidad} anual={anual} previa={previas.find((p) => p.gestion === gestionPrevia)} />
                     </FormAccion>
                   </details>
                 </>

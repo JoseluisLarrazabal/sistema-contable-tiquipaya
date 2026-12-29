@@ -80,6 +80,8 @@ function Contenido({ destino, alCerrar, alHecho, ocupadoRef }: { destino: Destin
   const anulables = (recibos ?? []).filter((r) => r.anulable);
   const total = (recibos ?? []).filter((r) => marcados.has(r.operacion_id)).reduce((s, r) => s + aCentavos(Number(r.total)), 0);
   const mon = moneda((recibos ?? [])[0]?.moneda ?? "BOB");
+  // Anular solo el ahorro se permite, pero así no se corrige su importe: el ahorro ya no se registra sin la hoja.
+  const ahorroSinHoja = (recibos ?? []).some((r) => r.serie === "AH" && marcados.has(r.operacion_id)) && (recibos ?? []).some((r) => r.serie !== "AH" && !r.anulado && !marcados.has(r.operacion_id));
 
   function confirmar() {
     if (marcados.size === 0) { setError("Marca al menos un recibo."); return; }
@@ -127,7 +129,10 @@ function Contenido({ destino, alCerrar, alHecho, ocupadoRef }: { destino: Destin
               <span className="num">{moneda(r.moneda)} {formatearMonto(aCentavos(Number(r.total)))}</span>
             </label>
           ))}
-          {recibos.length > 1 && anulables.length > 1 && <p className="hint">Marca solo lo que se equivocó; los demás recibos del cobro siguen vigentes.</p>}
+          <div role="status">
+            {ahorroSinHoja ? <p className="hint-alerta">Para corregir el importe, anula también la hoja y cobra todo de nuevo.</p>
+              : recibos.length > 1 && anulables.length > 1 && <p className="hint">Marca solo lo que se equivocó; los demás recibos del cobro siguen vigentes.</p>}
+          </div>
         </fieldset>
       )}
       <div className="field">

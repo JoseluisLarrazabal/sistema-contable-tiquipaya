@@ -1,5 +1,7 @@
 # Plan: deuda de hojas a fin de año y plan de pagos
 
+**Retirado el 28-dic-2026:** lo que se debe no es exigible ni se contabiliza (migración `20270212000000_hojas_tres_cuentas.sql`). Queda como historia.
+
 | | |
 |---|---|
 | Fecha | 22-dic-2026 |

@@ -17,7 +17,7 @@ export function Gestiones({ anual, elegida }: { anual: Anual; elegida: AnualDebi
           <span className="gest-est">
             {primera.motivo ? `No se cobra aquí: ${primera.motivo}`
               : primera.estado === "sin_datos" ? "Faltan los datos: los carga la contadora"
-              : primera.estado === "revisar" ? "Pagó en parte con otra modalidad: Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta"
+              : primera.estado === "revisar" ? "Pagó en parte con otra modalidad: Contabilidad la cobra volviendo a la modalidad anterior"
               : primera.precio === null ? "Falta el precio de esa gestión: lo carga la contadora"
               : `Se cobra ahora · ${formatearBs(primera.precio)}`}
           </span>
@@ -26,7 +26,7 @@ export function Gestiones({ anual, elegida }: { anual: Anual; elegida: AnualDebi
       {resto.map((g) => (
         <li key={g.gestion} className="gest-op">
           <span className="gest-anio num">{g.gestion}</span>
-          <span className="gest-est">{g.gestion < primera!.gestion ? "Sigue pendiente" : "Se paga después"}{g.precio !== null && ` · ${formatearBs(g.precio)}`}</span>
+          <span className="gest-est">{g.motivo?.startsWith("vehículo bloqueado") ? "Bloqueada" : g.gestion < primera!.gestion ? "Sigue pendiente" : "Se paga después"}{g.precio !== null && ` · ${formatearBs(g.precio)}`}</span>
         </li>
       ))}
       {anual.debidas.length === 0 && anual.pagadas.length === 0 && <li className="gest-op paid"><span className="gest-est">No debe ninguna gestión.</span></li>}

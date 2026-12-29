@@ -1,5 +1,10 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(65);
+
+-- Se rinde solo lo que salió de caja o viene de la apertura (226); aquí se prueba el resto de la rendición con deudas sin efectivo.
+create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as 'select true';
 
 -- CONC-01 (docs/plan-conciliacion.md): auxiliares contra el libro. Todo ficticio. El «hoy» lo mueve cada paso (test.hoy), así los movimientos
 -- quedan en días distintos usando las vías reales. Las diferencias salen de funciones internas del sistema (operar sin contabilizar, asiento
@@ -169,7 +174,7 @@ select public.cobrar_pagar_obligacion('c1', jsonb_build_object('obligacion_id', 
 select public.cobrar_pagar_obligacion('c2', jsonb_build_object('obligacion_id', (select id from app.obligacion where cuenta_codigo = '16'), 'caja', 'ING', 'importe', 140, 'tc_real', 7));
 insert into ids select 'd2', (public.crear_obligacion_sin_efectivo('d2', jsonb_build_object('tipo', 'cobrar', 'cuenta', '15', 'moneda', 'BOB', 'importe', 60,
   'persona_id', pg_temp.id('juan'), 'descripcion', 'multa', 'contrapartida', jsonb_build_object('cuenta', '31'))) ->> 'obligacion_id')::uuid;
-select public.rendir_condonar_obligacion('r1', jsonb_build_object('obligacion_id', pg_temp.id('d2'), 'clase', 'condonacion', 'glosa', 'rebaja acordada',
+select public.rendir_condonar_obligacion('r1', jsonb_build_object('obligacion_id', pg_temp.id('d2'), 'clase', 'rendicion', 'glosa', 'rebaja acordada',
   'lineas', '[{"cuenta":"31","importe":10,"comprobante":"acta 1"}]'::jsonb));
 -- Materiales: compra al contado, compra al crédito y venta.
 select public.comprar_articulos('co1', '{"forma":"contado","respaldo":"F-1","lineas":[{"articulo":"PANTER","cantidad":10,"importe":200}]}');

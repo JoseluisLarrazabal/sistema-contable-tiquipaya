@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { opcionExacta } from "./buscar.ts";
 import { atajosLibro, avisosDescuadre, clavePeriodo, contrarioMayor, igual, ladoSaldo, leerEntrada, lineasFiltro, MENSAJE_PERIODO_GRANDE, mensajeLibro, numeroAsiento, periodosGestion, reciboConAnio, rutaExcel, rutaLibro, rutaMayor, textoAnuladas, textoGestion, textoPendientes, tipoAsiento,
-  CONSOLIDADO, datosHoja, filtraMayor, NIVELES, ramasSumas, resumenMayor, SIN_FONDO, textoComprobacion, tituloHoja, type CuentaSumas, type Diario, type Mayor, type MovimientoMayor, type Sumas } from "./libros.ts";
+  CONSOLIDADO, opcionesSubcuenta, SIN_VEHICULO, datosHoja, filtraMayor, NIVELES, ramasSumas, resumenMayor, SIN_FONDO, textoComprobacion, tituloHoja, type CuentaSumas, type Diario, type Mayor, type MovimientoMayor, type Sumas } from "./libros.ts";
 
 const HOY = "2026-12-20";
 const ID = "0a1b2c3d-0000-4000-8000-00000000000a";
@@ -242,4 +243,25 @@ test("Sumas: la comprobación resta en centavos y las ramas siguen el código de
 test("el recibo de una lista se busca con el año de su fecha", () => {
   assert.equal(reciboConAnio("HR 000123", "2026-12-28"), "HR-2026-000123");
   assert.equal(reciboConAnio("HR 000123 (2026)", "2026-12-28"), "HR-2026-000123");
+});
+
+test("buscador de subcuentas: el nombre elige el total, la placa el vehículo y lo repetido no elige nada", () => {
+  const x = { saldo_anterior: 0, debe: 0, haber: 0, saldo_final: 0 };
+  const sin = { ...x, id: SIN_VEHICULO, subcuenta: "112-0001-0000" };
+  const o = opcionesSubcuenta([
+    { ...x, id: "p", nombre: "Ana", subcuenta: "112-0001", vehiculos: [sin, { ...x, id: "v", placa: "4821KTR", subcuenta: "112-0001-0002" }, { ...x, id: "w", placa: "999AAA", subcuenta: "112-0001-0003" }] },
+    { ...x, id: "q", nombre: "Beto", subcuenta: "112-0002", vehiculos: [{ ...x, id: "w", placa: "999AAA", subcuenta: "112-0002-0003" }, { ...x, id: "s", subcuenta: "112-0002-0004" }] },
+    { ...x, id: "r", nombre: "Beto", subcuenta: "214-0003" },
+    { ...x },
+  ]);
+  assert.deepEqual(o.map((y) => y.label), [
+    "Ana · todos sus vehículos · 112-0001", "Ana · 112-0001-0000", "Ana · 4821KTR · 112-0001-0002", "Ana · 999AAA · 112-0001-0003",
+    "Beto · todos sus vehículos · 112-0002", "Beto · 999AAA · 112-0002-0003", "Beto · sin placa · 112-0002-0004", "Beto · 214-0003", "Placa 999AAA · todas las personas",
+  ]);
+  const elige = (t: string) => opcionExacta(o, t)?.value;
+  assert.equal(elige("ana"), "p|");
+  assert.equal(elige("4821 ktr"), "p|v");
+  assert.equal(elige("999AAA"), "|w");
+  assert.equal(elige("112-0001-0000"), `p|${SIN_VEHICULO}`);
+  for (const t of ["Beto", "sin placa", "todos sus vehículos", "todas las personas"]) assert.equal(elige(t), undefined, t);
 });

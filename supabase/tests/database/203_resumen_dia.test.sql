@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select no_plan();
 
 -- «El día del sindicato»: el ejemplo de la página 19 del capítulo 3 y los casos que la página no cuenta.
@@ -254,7 +256,7 @@ select throws_ok('select public.resumen_dia()', '42501', null, 'VEN no lo ve');
 select pg_temp.como('FIS');
 select throws_ok('select public.resumen_dia()', '42501', null, 'FIS no lo ve');
 reset role;
-select ok(not has_function_privilege('anon', 'public.resumen_dia(date)', 'execute'), 'sin sesión tampoco');
+select ok(not has_function_privilege('anon', 'public.resumen_dia(date, date)', 'execute'), 'sin sesión tampoco');
 
 select * from finish();
 rollback;

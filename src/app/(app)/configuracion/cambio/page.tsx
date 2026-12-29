@@ -5,7 +5,6 @@ import { Campo } from "@/components/campo";
 import { Icono } from "@/components/icono";
 import { evidenciaBcb, PAGINA_BCB, tasaOficial } from "@/lib/bcb";
 import { formatearFecha } from "@/lib/buscar";
-import { hoyIso } from "@/lib/fechas";
 import { FUENTES, tasaTexto } from "@/lib/tesoreria-entrada";
 import { guardarTasa } from "../acciones";
 import { tasaDeHoy, tasas } from "../datos";
@@ -36,8 +35,7 @@ async function Cambio(rol: Rol) {
   const edita = escribe(rol);
   const hoyTasa = await tasaDeHoy(); // antes del historial: puede registrar la de hoy
   const lista = await tasas();
-  const hoy = hoyIso();
-  const hay = hoyTasa.valor !== null;
+  const hay = hoyTasa.valor !== null && !hoyTasa.de; // con `de`, la que rige es de un día anterior
   const oficial = edita && !hay ? await tasaOficial(hoyTasa.fecha) : null;
   const deHoy = lista.find((t) => t.fecha === hoyTasa.fecha);
   const sola = deHoy && deHoy.fuente === "BCB" && !deHoy.registrado_por; // sin usuario: la registró el servidor
@@ -48,19 +46,20 @@ async function Cambio(rol: Rol) {
       {hay ? (
         <p role="status" className="okmsg tasa-hoy"><Icono nombre="check" /><span>Tasa de hoy: <b className="num">{tasaTexto(hoyTasa.valor!)}</b> Bs por dólar ({hoyTasa.fuente === "BCB" ? "BCB" : "otra fuente"}).{sola && (deHoy.usada ? " Se registró sola y ya se usó: no se corrige." : " Se registró sola desde el BCB. Si no corresponde, cámbiala en el Historial, con «Corregir».")}</span></p>
       ) : (
-        <p role="alert" className="err"><Icono nombre="circle-alert" /><span>Falta la tasa de hoy ({formatearFecha(hoyTasa.fecha)}). Sin ella no se pueden registrar cambios ni ahorros en dólares.</span></p>
+        <p role="alert" className="err"><Icono nombre="circle-alert" /><span>Falta la tasa de hoy ({formatearFecha(hoyTasa.fecha)}). {hoyTasa.de
+          ? `Mientras tanto vale la última registrada: ${tasaTexto(hoyTasa.valor!)} Bs por dólar, del ${formatearFecha(hoyTasa.de)}.`
+          : "Todavía no hay ninguna registrada: sin ella no se opera en dólares."}</span></p>
       )}
 
-      {edita && (
+      {edita && !hay && (
         <div className="caja">
-          <h2 className="sec">{hay ? "Registrar la tasa de otro día" : "Registrar la tasa de hoy"}</h2>
-          {!hay && oficial !== null && <p className="hint">El BCB publica hoy {tasaTexto(oficial)}, pero no se registró sola: se aleja más de 20 % de las registradas, ya hay operaciones de hoy con otra tasa o falló el guardado. Compruébala en {enlace} y escríbela.</p>}
-          {!hay && oficial === null && <p className="hint">No se pudo leer la tasa de hoy en el BCB. Búscala en {enlace} y escríbela.</p>}
-          {!hay && oficial === null && hoyTasa.ultima && <p className="hint">Se propone la última tasa registrada ({tasaTexto(hoyTasa.ultima.valor)}, del {formatearFecha(hoyTasa.ultima.fecha)}). Confírmala o cámbiala, y escribe de dónde sale la de hoy.</p>}
+          <h2 className="sec">Registrar la tasa de hoy</h2>
+          {oficial !== null && <p className="hint">El BCB publica hoy {tasaTexto(oficial)}, pero no se registró sola: se aleja más de 20 % de las registradas, ya hay operaciones de hoy con otra tasa o falló el guardado. Compruébala en {enlace} y escríbela.</p>}
+          {oficial === null && <p className="hint">No se pudo leer la tasa de hoy en el BCB. Búscala en {enlace} y escríbela.</p>}
+          {oficial === null && hoyTasa.ultima && <p className="hint">Se propone la última tasa registrada ({tasaTexto(hoyTasa.ultima.valor)}, del {formatearFecha(hoyTasa.ultima.fecha)}). Confírmala o cámbiala, y escribe de dónde sale la de hoy.</p>}
           <FormAccion accion={guardarTasa} boton="Guardar tasa">
-            <Campo id="tc-fecha" name="fecha" type="date" max={hoy} etiqueta="Fecha" required defaultValue={hay ? undefined : hoyTasa.fecha} />
-            <CamposTasa prefijo="tc" valor={!hay && oficial === null && hoyTasa.ultima ? tasaTexto(hoyTasa.ultima.valor) : undefined} />
-            <Campo id="tc-motivo" name="motivo" etiqueta="Motivo de la corrección" maxLength={300} ayuda="Solo si corriges una tasa ya registrada de esa fecha." />
+            <input type="hidden" name="fecha" value={hoyTasa.fecha} />
+            <CamposTasa prefijo="tc" valor={oficial === null && hoyTasa.ultima ? tasaTexto(hoyTasa.ultima.valor) : undefined} />
           </FormAccion>
         </div>
       )}

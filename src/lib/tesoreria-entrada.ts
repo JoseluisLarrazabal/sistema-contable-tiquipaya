@@ -10,25 +10,6 @@ export const MONEDA_TEXTO: Record<Moneda, string> = { BOB: "Bs", USD: "USD" };
 export const esMoneda = (m: unknown): m is Moneda => m === "BOB" || m === "USD";
 const mal = (campo: string, error: string) => ({ ok: false as const, campo, error });
 
-// ---------------------------------------------------------------- ahorro sin hoja
-// motivo: solo cuando la recepción de ahorros está cerrada; lo exige la base.
-export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string; motivo: string; caja: string };
-export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB", motivo: "", caja: "" };
-export type AhorroValido = { ok: true; datos: Record<string, unknown>; importe: number } | ReturnType<typeof mal>;
-
-export function validarAhorro(e: EntradaAhorro): AhorroValido {
-  const persona = s(e.persona).trim();
-  if (!UUID.test(persona)) return mal("persona", "Elige al socio de la lista.");
-  const vehiculo = s(e.vehiculo).trim();
-  if (vehiculo && !UUID.test(vehiculo)) return mal("persona", "Elige de nuevo al socio de la lista.");
-  if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda.");
-  const importe = importeAhorro(e.importe);
-  if (typeof importe === "string") return mal("importe", importe);
-  const motivo = s(e.motivo).trim();
-  if (motivo && (motivo.length < 3 || motivo.length > 200)) return mal("motivo", "Escribe el motivo (de 3 a 200 caracteres).");
-  if (MALOS.test(motivo) || !bienFormado(motivo)) return mal("motivo", "El motivo contiene caracteres no permitidos.");
-  return { ok: true, importe, datos: { persona_id: persona, ...(vehiculo ? { vehiculo_id: vehiculo } : {}), importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}), ...conCaja(e.caja) } };
-}
 // En centavos, o el motivo por el que no vale.
 function importeAhorro(t: string): number | string {
   const importe = parsearMonto(s(t));
@@ -108,6 +89,8 @@ export function validarTraspaso(e: EntradaTraspaso, cajas: CajaTraspaso[]): Tras
 
 // Una tasa completa, hasta 6 decimales y sin ceros de relleno: 6,96 · 6,965517 · 7.
 export const tasaTexto = (v: number | string) => String(Number(Number(v).toFixed(6))).replace(".", ",");
+// Para una tasa que no es la del día: «11,60, del 25/12». `de`: la fecha (ISO) de la que viene.
+export const tasaDe = (v: number | string, de: string) => `${tasaTexto(v)}, del ${de.slice(8, 10)}/${de.slice(5, 7)}`;
 
 // Tasa real de un cambio en Bs por dólar (solo para mostrarla; la que vale la calcula la base). null si no es un cambio.
 export function tasaReal(o: Moneda, d: Moneda, importe: number | null, recibido: number | null): number | null {

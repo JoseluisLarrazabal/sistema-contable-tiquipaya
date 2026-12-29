@@ -1,8 +1,12 @@
 -- CC-02: informe económico a las bases (docs/plan-informe-bases.md). Todo ficticio; las cifras esperadas están hechas a mano.
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(53);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
+-- Las condonaciones de antes del 28-dic se siguen leyendo: para tener una se quita el rechazo solo dentro de esta prueba (se deshace al final).
+do $$ begin execute replace(pg_get_functiondef('public.rendir_condonar_obligacion(text,jsonb)'::regprocedure), $a$if v_clase = 'condonacion' then$a$, 'if false then'); end $$;
 select set_config('test.hoy', '2027-02-10', true);
 
 -- ============================================================ fixture
@@ -45,7 +49,7 @@ select public.guardar_centro_costo(c, n, '2027-01-01') from (values ('ADM', 'Adm
 select public.configurar_serie(s, s, 0) from unnest(array['IN', 'EG', 'RC', 'TR', 'AH', 'MV']) s;
 select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '11'), public.guardar_caja('AHO', 'Caja de ahorro', 'ahorro', 'BOB', '12'), public.guardar_caja('CJU', 'Caja dólares', 'ingresos', 'USD', '17');
 select public.guardar_cuenta_bancaria('BNU', 'Banco', 'Banco ficticio', '1-FICTICIO', 'BOB', '16');
-select public.marcar_cuenta_deuda('13', 'cobrar'), public.marcar_cuenta_deuda('22', 'pagar');
+select public.marcar_cuenta_deuda('13', 'cobrar', true), public.marcar_cuenta_deuda('22', 'pagar');
 select public.guardar_concepto('CUOTA', 'Cuota', 'ingreso_restringido', 'IN', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('ALQ', 'Alquiler', 'ingreso_libre', 'IN', 'ADM', false, true);
 select public.guardar_concepto('PAPEL', 'Papelería', 'egreso', 'EG', 'ADM', false, true);

@@ -1,39 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AHORRO_VACIO, DEVOLUCION_VACIA, filtrarSocios, fuenteTasa, tasa, tasaReal, tasaTexto, TRASPASO_VACIO, validarAhorro, validarDevolucion, validarTraspaso, type CajaTraspaso } from "./tesoreria-entrada.ts";
+import { DEVOLUCION_VACIA, filtrarSocios, fuenteTasa, tasa, tasaReal, tasaTexto, TRASPASO_VACIO, validarDevolucion, validarTraspaso, type CajaTraspaso } from "./tesoreria-entrada.ts";
 import { Invalida } from "./socios-entrada.ts";
 
 const P = "11111111-1111-4111-8111-111111111111";
-const V = "22222222-2222-4222-8222-222222222222";
 const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
-
-test("ahorro: lo mínimo y el envío al servidor", () => {
-  const f = validarAhorro({ ...AHORRO_VACIO, persona: P, importe: "5", motivo: "  Estuvo de viaje " });
-  assert.equal(f.ok && f.datos.motivo, "Estuvo de viaje");
-  assert.equal(validarAhorro({ ...AHORRO_VACIO, persona: P, importe: "5", motivo: "x" }).ok, false);
-  const v = validarAhorro({ ...AHORRO_VACIO, persona: P, importe: "20,50" });
-  assert.ok(v.ok);
-  assert.deepEqual(v.datos, { persona_id: P, importe: 20.5, moneda: "BOB" });
-  assert.equal(v.importe, 2050);
-  const w = validarAhorro({ persona: P, vehiculo: V, importe: "10", moneda: "USD", motivo: "", caja: "AU2" });
-  assert.ok(w.ok);
-  assert.deepEqual(w.datos, { persona_id: P, vehiculo_id: V, importe: 10, moneda: "USD", caja: "AU2" });
-});
-
-test("ahorro: rechaza persona, importe y moneda mal puestos, con el campo que corresponde", () => {
-  const ok = { ...AHORRO_VACIO, persona: P, importe: "5" };
-  const campo = (e: Partial<typeof ok>) => { const v = validarAhorro({ ...ok, ...e }); return v.ok ? null : v.campo; };
-  assert.equal(campo({ persona: "" }), "persona");
-  assert.equal(campo({ persona: "x" }), "persona");
-  assert.equal(campo({ vehiculo: "x" }), "persona");
-  assert.equal(campo({ importe: "" }), "importe");
-  assert.equal(campo({ importe: "0" }), "importe");
-  assert.equal(campo({ importe: "0,05" }), "importe");
-  assert.equal(campo({ importe: "1000000" }), "importe");
-  assert.equal(campo({ importe: "-3" }), "importe");
-  assert.equal(campo({ moneda: "EUR" }), "moneda");
-  assert.equal(campo({}), null);
-});
 
 const cajas: CajaTraspaso[] = [
   { codigo: "ING", nombre: "Caja de ingresos Bs", tipo: "ingresos", moneda: "BOB", lado: "general" },
@@ -135,7 +106,8 @@ test("devolución: la ordinaria no lleva motivo ni carta; la anticipada exige lo
   assert.deepEqual(o.datos, { persona_id: P, moneda: "BOB", importe: 480.5, tipo: "ordinaria" });
   const campo = (e: Partial<typeof base>) => { const v = validarDevolucion({ ...base, ...e }); return v.ok ? null : v.campo; };
   assert.equal(campo({ persona: "" }), "persona");
-  assert.equal(campo({ importe: "0" }), "importe");
+  for (const importe of ["", "0", "0,05", "-3", "1000000"]) assert.equal(campo({ importe }), "importe", importe);
+  assert.equal(campo({ moneda: "EUR" }), "persona");
   assert.equal(campo({ tipo: "otra" }), "tipo");
   assert.equal(campo({ tipo: "anticipada" }), "motivo");
   assert.equal(campo({ tipo: "anticipada", motivo: "toString", carta: "Carta 3" }), "motivo");

@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Tipo } from "@/lib/obligaciones-entrada";
 import { propiaPrimero } from "@/lib/caja-propia";
 import { crearCliente } from "@/lib/supabase/server";
-import { hoyContable, type Tasa } from "../ahorros/datos";
+import { hoyIso } from "@/lib/fechas";
+import type { Tasa } from "../ahorros/datos";
 import { cajas, cuentasDeuda, cuentasImputables, noEsDinero, fondos, tasaDeHoy, type Caja, type CuentaDeuda, type CuentaImputable, type Fondo } from "../configuracion/datos";
 
 export type Moneda = "BOB" | "USD";
@@ -21,7 +22,7 @@ export type Movimiento = {
   asiento_id: string | null; asiento_numero: number | null; anulado: boolean; creado_por: string | null;
 };
 export type Ficha = Omit<FilaDeuda, "vehiculo"> & {
-  vehiculo_id: string | null; vehiculo: string | null; tasa_pactada: number | null; respaldo: string | null; cuotas: CuotaFicha[]; movimientos: Movimiento[];
+  vehiculo_id: string | null; vehiculo: string | null; tasa_pactada: number | null; se_rinde: boolean; respaldo: string | null; cuotas: CuotaFicha[]; movimientos: Movimiento[];
 };
 
 // Lo que hace falta para registrar: cajas de ingresos, bancos generales (solo para pagar), cuentas marcadas, contrapartidas posibles, fondos vigentes y la tasa de hoy.
@@ -29,7 +30,7 @@ export type Catalogos = { hoy: string; cajas: Caja[]; bancos: Caja[]; deuda: Cue
 export type LecturaFicha = { ficha: Ficha; catalogos: Catalogos };
 
 export async function leerCatalogos(): Promise<Catalogos> {
-  const hoy = hoyContable();
+  const hoy = hoyIso();
   const [listaCajas, deuda, cuentas, listaFondos, tasa] = await Promise.all([cajas(), cuentasDeuda(), cuentasImputables(), fondos(), tasaDeHoy()]);
   return {
     hoy,
