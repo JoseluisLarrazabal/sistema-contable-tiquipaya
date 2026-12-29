@@ -15,7 +15,7 @@ export type ResultadoLinea = {
 export const haberTexto = (r: ResultadoLinea) =>
   r.tramos ? r.tramos.map((t) => `${dinero(t.haber_basico)} (${t.dias} ${t.dias === 1 ? "día" : "días"})`).join(" y ") : r.haber_basico === null ? "—" : dinero(r.haber_basico);
 // «el periodo de la fecha 31/01/2027 está cerrado» no dice qué hacer.
-export const conQueHacer = (error: string) => error.replace(/^el periodo de la fecha (\S+) está (cerrado|en revisión)$/,
+export const conQueHacer = (error: string) => error.replace(/^el periodo de la fecha (\S+) está (cerrado|en revisión)\.?$/i,
   (_, fecha, estado) => `El mes de la fecha ${fecha} está ${estado}. ${estado === "cerrado" ? "Reábrelo" : "Vuelve a abrirlo"} en Contabilidad, Cierre de mes, y repite.`);
 export type MesPromedio = { mes: string; haber: number; otros: number; ganado: number };
 export type Novedad = { concepto: string; importe: number; obligacion_id?: string };
