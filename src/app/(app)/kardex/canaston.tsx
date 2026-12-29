@@ -10,11 +10,11 @@ export function BotonDialogo({ etiqueta, rotulo, clase = "btn", titulo, confirma
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const [veces, setVeces] = useState(0); // cada apertura empieza en blanco
+  const [veces, setVeces] = useState(0); // al cerrar se rearma: cada apertura empieza en blanco sin perder el foco del primer campo
   return (
     <>
-      <button type="button" className={clase} aria-label={rotulo} onClick={() => { setVeces((n) => n + 1); ref.current?.showModal(); }}>{etiqueta}</button>
-      <dialog ref={ref} className="dlg-anular" aria-labelledby={id}>
+      <button type="button" className={clase} aria-label={rotulo} onClick={() => ref.current?.showModal()}>{etiqueta}</button>
+      <dialog ref={ref} className="dlg-anular" aria-labelledby={id} onClose={() => setVeces((n) => n + 1)}>
         <div className="dlg-cuerpo" key={veces}>
           <h2 id={id} className="sec">{titulo}</h2>
           <FormAccion accion={accion} boton={confirmar} aviso alGuardar={() => ref.current?.close()}>{children}</FormAccion>
