@@ -183,6 +183,19 @@ set local session_replication_role = origin;
 select is((pg_temp.r('2027-12-31', '2028-01-03') ->> 'sin_asiento')::int, 1, 'la del medio se cuenta');
 select is((pg_temp.r('2028-01-02', '2028-01-03') ->> 'sin_asiento')::int, 0, 'la anterior al rango no');
 
+-- ============================================================ con días ya cerrados dentro del rango
+-- Cierre hasta el 02/01/2028; el 03/01 no tiene movimiento y el 04/01 sí.
+set local session_replication_role = replica;
+insert into app.precierre (id, org_id, fecha, clave, creado_por)
+select '99999999-0000-0000-0000-000000000001', org_id, '2028-01-02', 'p230', (select id from quien where rol = 'CON') from app.caja where codigo = 'ING';
+insert into app.precierre_fin (org_id, precierre_id, tipo, clave, creado_por)
+select org_id, id, 'cierre', 'c230', creado_por from app.precierre where id = '99999999-0000-0000-0000-000000000001';
+set local session_replication_role = origin;
+select is((pg_temp.r('2028-01-01', '2028-01-03') ->> 'cerrado') || (pg_temp.r('2028-01-01', '2028-01-03') ->> 'cierra'), 'falsefalse',
+  'todo lo que tenía movimiento está cerrado: no hay nada sin cerrar');
+select is(pg_temp.r('2028-01-02', '2028-01-02') ->> 'cierra', 'true', 'un solo día: como siempre, aunque esté cerrado');
+select is((pg_temp.r('2028-01-01', '2028-01-04') ->> 'cerrado') || (pg_temp.r('2028-01-01', '2028-01-04') ->> 'cierra'), 'falsetrue', 'con un día abierto con movimiento');
+
 -- ============================================================ fechas que no valen
 select throws_ok(format('select %s', f), 'P0001', null, f)
 from unnest(array[

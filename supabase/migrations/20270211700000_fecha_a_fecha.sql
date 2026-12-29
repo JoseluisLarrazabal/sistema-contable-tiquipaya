@@ -76,7 +76,12 @@ select pg_temp.parchar_rango('public.resumen_dia(date)',
   'select a.fecha = v_fecha as dia,', $b$select a.fecha >= v_desde as dia, a.fecha >= date_trunc('month', v_fecha)::date as mes,$b$,
   $a$a.fecha between date_trunc('month', v_fecha)::date and v_fecha$a$, $b$a.fecha between least(v_desde, date_trunc('month', v_fecha)::date) and v_fecha$b$,
   $a$'fecha', v_fecha, 'hoy', v_hoy,$a$, $b$'desde', v_desde, 'fecha', v_fecha, 'hoy', v_hoy,$b$,
-  'o.fecha = v_fecha and o.origen is distinct from', 'o.fecha between v_desde and v_fecha and o.origen is distinct from',
+  -- En un rango, «cierra» mira solo lo posterior al último día cerrado: lo ya cerrado no falta cerrar aunque el último día no tenga cierre.
+  'o.fecha = v_fecha and o.origen is distinct from', $b$o.fecha between v_desde and v_fecha
+                        and (v_desde = v_fecha or o.fecha > coalesce((select max(p.fecha) from app.precierre p
+                             join app.precierre_fin f on f.org_id = p.org_id and f.precierre_id = p.id and f.tipo = 'cierre'
+                             where p.org_id = v_org), '-infinity'))
+                        and o.origen is distinct from$b$,
   'app.operacion o where o.org_id = v_org and o.fecha = v_fecha)', 'app.operacion o where o.org_id = v_org and o.fecha between v_desde and v_fecha)',
   'a.org_id = v_org and a.fecha = v_fecha)', 'a.org_id = v_org and a.fecha between v_desde and v_fecha)',
   'p.org_id = v_org and p.fecha = v_fecha)', 'p.org_id = v_org and p.fecha between v_desde and v_fecha)',

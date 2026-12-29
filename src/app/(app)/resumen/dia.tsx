@@ -45,7 +45,7 @@ function Tabla({ m, desde, fecha }: { m: MonedaDia; desde: string; fecha: string
               <tr className="rep-grupo"><th scope="colgroup" colSpan={4}>{GRUPOS[g]}</th></tr>
               {filas.map((f) => (
                 <tr key={rotulo(f, filas)}>
-                  <th scope="row"><Link href={rutaFila(f, fecha, desde)} prefetch={false}>{rotulo(f, filas)}</Link></th>
+                  <th scope="row"><Link href={rutaFila(f, fecha, desde)} prefetch={false}>{rotulo(f, filas)}{g === "anulacion" && desde !== fecha && ` al ${formatearFecha(desde)}`}</Link></th>
                   <td className="num">{Number(f.general) === 0 ? "" : conSigno(f.general)}</td>
                   <td className="num">{Number(f.ahorro) === 0 ? "" : conSigno(f.ahorro)}</td>
                   <td className="num">{conSigno(f.total)}</td>
@@ -74,7 +74,7 @@ export function DiaSindicato({ d, org, usuario, children }: { d: Dia; org: strin
     Number(l.gastos_sin_caja) !== 0 && `Bs ${importe(l.gastos_sin_caja)} de los gastos no salieron de la caja ${rango ? "en esas fechas" : "ese día"} (banco, deuda, material usado o depreciación).`,
   ].filter(Boolean);
   const avisos: { texto: string; ruta: string }[] = [
-    ...(!d.cerrado && d.cierra && fecha < hoy ? [{ texto: rango ? `El ${formatearFecha(fecha)} está sin cerrar: estas cifras todavía pueden cambiar.` : "Este día está sin cerrar: sus cifras todavía pueden cambiar.", ruta: "/caja/cierre" }] : []),
+    ...(!d.cerrado && d.cierra && fecha < hoy ? [{ texto: rango ? "Hay días sin cerrar en estas fechas: sus cifras todavía pueden cambiar." : "Este día está sin cerrar: sus cifras todavía pueden cambiar.", ruta: "/caja/cierre" }] : []),
     ...(d.sin_asiento > 0 ? [{ texto: `Operaciones de ${rango ? "estas fechas" : "este día"} sin asiento: ${d.sin_asiento}. No están en ingresos, gastos ni excedente.`, ruta: rutaDiario }] : []),
     ...d.descuadres.map((c) => ({ texto: `${c.nombre}: la caja dice ${importe(c.saldo)} y los libros ${importe(c.libros)}${c.moneda === "USD" ? " dólares" : ""}.${c.extraordinario ? " La diferencia viene de un asiento extraordinario." : ""}`, ruta: `/contabilidad/conciliacion?corte=${fecha}` })),
   ];
