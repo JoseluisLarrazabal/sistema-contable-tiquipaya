@@ -335,7 +335,7 @@ where o.nombre = 'SMTT (desarrollo)'
     set local role authenticated;
     perform public.guardar_cuenta(v_plan, c.cod, c.nom, c.nat, c.clase, c.imp, c.cod in ('13', '14', '22', '23', '25'), c.mon, null)
     from (values
-      ('13', 'Cuentas por cobrar Bs', 'deudora', 'activo', true, 'BOB'),
+      ('13', 'Cuentas por cobrar y fondos a rendir Bs', 'deudora', 'activo', true, 'BOB'),
       ('14', 'Cuentas por cobrar USD', 'deudora', 'activo', true, 'USD'),
       ('22', 'Cuentas por pagar Bs', 'acreedora', 'pasivo', true, 'BOB'),
       ('25', 'Garantías de alquiler recibidas', 'acreedora', 'pasivo', true, 'BOB'),
@@ -357,7 +357,8 @@ where o.nombre = 'SMTT (desarrollo)'
       '[{"lado":"debe","caja":"origen","importe":"total"},{"lado":"haber","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
     perform public.guardar_regla('DEUDAS', 'salida', null, make_date(v_anio, 1, 1),
       '[{"lado":"haber","caja":"origen","importe":"total"},{"lado":"debe","importe":"obligacion"},{"lado":"haber","cuenta":"42","importe":"diferencia_cambio"},{"lado":"debe","cuenta":"62","importe":"diferencia_cambio"}]');
-    perform public.marcar_cuenta_deuda(c.cod, c.tipo)
+    -- La 13 se rinde (el dinero con cargo a rendir de más abajo); las demás solo se cobran o se pagan.
+    perform public.marcar_cuenta_deuda(c.cod, c.tipo, c.cod = '13')
     from (values ('13', 'cobrar'), ('14', 'cobrar'), ('22', 'pagar'), ('23', 'pagar'), ('25', 'pagar')) c (cod, tipo);
 
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);

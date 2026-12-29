@@ -171,8 +171,9 @@ export const marcarCuentaDeuda = accion(async (f, rpc) => {
   const clase = tipo === "cobrar" ? "activo" : "pasivo";
   const c = (await cuentasImputables()).find((x) => x.codigo === cta);
   if (c && c.clase !== clase) throw new Invalida(`Una cuenta por ${tipo} tiene que ser de ${clase}: la ${cta} no lo es.`, "cuenta");
-  await rpc("marcar_cuenta_deuda", { p_cuenta: cta, p_tipo: tipo });
-  return { ok: `Cuenta ${cta} marcada como cuenta por ${tipo}.` };
+  const rinde = f.get("rinde") === "on";
+  await rpc("marcar_cuenta_deuda", { p_cuenta: cta, p_tipo: tipo, p_rinde: rinde });
+  return { ok: `Cuenta ${cta} marcada como cuenta por ${tipo}${rinde ? ": sus deudas se rinden" : ""}.` };
 });
 
 export const desmarcarCuentaDeuda = accion(async (f, rpc) => {
