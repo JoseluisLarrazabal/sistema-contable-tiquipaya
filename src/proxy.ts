@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { conPlazo, esSesionInvalida, opcionesSupabase } from "@/lib/supabase/comun";
 
-const PUBLICAS = ["/entrar", "/sin-acceso", "/pendientes"];
+const PUBLICAS = ["/entrar", "/sin-acceso"];
 
 // Refresca la sesión y manda a /entrar a quien no la tenga. La autorización real vive en exigirRol() y en la base.
 export async function proxy(request: NextRequest) {
