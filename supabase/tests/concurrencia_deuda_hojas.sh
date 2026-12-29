@@ -148,9 +148,10 @@ esperar_sleep "c-uno"
 sesion c2 "$(nivelar cccccccc-0000-0000-0000-000000000001 ${V[3]})"
 esperar_bloqueo "nivelar_hojas" && ok "(c) el cobro espera" || fallo "(c) el cobro no esperó"
 wait
-comprobar "(c) pasan los dos" "ok ok" "$(res c)"
+comprobar "(c) pasa la deuda y no la ventanilla" "ok fail" "$(res c)"
+grep -q 'tiene la deuda CXC' "$OUT/c2.err" && ok "(c) porque ya la ve registrada" || fallo "(c) otro error: $(cat "$OUT/c2.err")"
 comprobar "(c) el ingreso entra una sola vez" 1760.00 "$(q -c "select ($(haber 41) - $ANTES)::numeric(18,2)")"
-comprobar "(c) la deuda queda saldada" 0.00 "$(q -c "select app.deuda_hojas_saldo(org_id, obligacion_id) from app.deuda_hojas where vehiculo_id='${V[3]}'")"
+comprobar "(c) la deuda queda entera" 1760.00 "$(q -c "select app.deuda_hojas_saldo(org_id, obligacion_id) from app.deuda_hojas where vehiculo_id='${V[3]}'")"
 
 # ---------------------------------------------------------------- (d) reconocer mientras se nivela
 sesion d1 "$(nivelar dddddddd-0000-0000-0000-000000000001 ${V[4]} 3)"
@@ -171,7 +172,7 @@ sesion e2 "$(nivelar eeeeeeee-0000-0000-0000-000000000001 ${V[5]})"
 esperar_bloqueo "nivelar_hojas" && ok "(e) el cobro espera" || fallo "(e) el cobro no esperó"
 wait
 comprobar "(e) pasa la parte y no la ventanilla" "ok fail" "$(res e)"
-grep -q 'pagos parciales' "$OUT/e2.err" && ok "(e) con su motivo" || fallo "(e) otro error: $(cat "$OUT/e2.err")"
+grep -q 'quedan Bs 1660.00' "$OUT/e2.err" && ok "(e) con su motivo" || fallo "(e) otro error: $(cat "$OUT/e2.err")"
 
 # ---------------------------------------------------------------- (f) pago total en Cuentas con otra caja contra la ventanilla
 ob() { q -c "select obligacion_id from app.deuda_hojas where org_id='$ORG' and vehiculo_id='$1'"; }
