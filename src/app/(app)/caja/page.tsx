@@ -46,7 +46,9 @@ export default function Page({ searchParams }: PageProps<"/caja">) {
 }
 
 async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["searchParams"] }) {
-  const mira = soloMira((await exigirRol(...LECTURA)).rol);
+  const { rol } = await exigirRol("AUX", ...LECTURA);
+  const aux = rol === "AUX"; // ve y cuenta solo sus cajas (lo filtra la base); no anula, no traspasa y no cierra el día
+  const mira = soloMira(rol) || aux;
   const sp = await searchParams;
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const supabase = await crearCliente();
@@ -76,7 +78,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
   const suma = (g: Caja[], campo: "saldo_inicial" | "entradas" | "salidas" | "anulaciones_previas" | "saldo_final") => g.reduce((s, c) => s + aCentavos(Number(c[campo])), 0) / 100;
   const totales = [...grupos].filter(([, g]) => g.length > 1).map(([k, g]) => ({ k, g, saldo: suma(g, "saldo_final") }));
   // Responsable de cada caja: a quién está asignada. Si no se puede leer, las cajas se muestran igual, sin nombre.
-  const [usuarios, asignadas] = await Promise.all([usuariosDeCaja(), asignaciones()]).catch((e) => { console.error("responsables de caja:", e); return [[], []]; });
+  const [usuarios, asignadas] = await (aux ? Promise.resolve([[], []] as [never[], never[]]) : Promise.all([usuariosDeCaja(), asignaciones()])).catch((e) => { console.error("responsables de caja:", e); return [[], []]; });
   // El banco de ahorros guarda dinero de los socios: no se suma con el del sindicato. Sin saber el uso de cada cuenta, no hay subtotal.
   const usos = new Map((await catalogoCajas().catch((e) => { console.error("uso de las cuentas de banco:", e); return []; })).map((c) => [c.id, c.uso]));
   const totalesBanco = (["general", "ahorro"] as const).flatMap((uso) => (["BOB", "USD"] as const).map((m) => ({ uso, m, g: bancos.filter((c) => c.moneda === m && usos.get(c.caja_id) === uso) })))
@@ -106,19 +108,19 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
           {elegida && <input type="hidden" name="caja" value={elegida.caja_id} />}
           <button type="submit" className="btn">Ver</button>
         </form>
-        <Link href="/caja/traspasos" className="btn">{mira ? "Traspasos" : "Traspaso"}</Link>
+        {!aux && <><Link href="/caja/traspasos" className="btn">{mira ? "Traspasos" : "Traspaso"}</Link>
         <Link href="/caja/banco" className="btn">Banco</Link>
         <Link href="/caja/contingencia" className="btn">Contingencia</Link>
         <Link href="/caja/correcciones" className="btn">Correcciones</Link>
-        <Link href="/caja/cierre" className="btn">Cierre del día</Link>
-        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={mira ? "btn" : "btn btn-primary"}>{mira ? "Arqueos" : "Hacer arqueo"}</Link>
+        <Link href="/caja/cierre" className="btn">Cierre del día</Link></>}
+        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={soloMira(rol) ? "btn" : "btn btn-primary"}>{soloMira(rol) ? "Arqueos" : "Hacer arqueo"}</Link>
       </div>
 
       {!periodo.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{periodo.mensaje} Se muestra hoy.</p>}
       {errCajas ? (
         <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar la caja. Intenta de nuevo.</p>
       ) : cajas.length === 0 ? (
-        <p className="hint">{todas.length === 0 ? "No hay cajas configuradas." : "No tienes cajas para ver. Se asignan en Configuración, Cajas y bancos."}</p>
+        <p className="hint">{aux ? "No tienes una caja asignada. Pídela a Contabilidad en Configuración, Cajas." : todas.length === 0 ? "No hay cajas configuradas." : "No tienes cajas para ver. Se asignan en Configuración, Cajas y bancos."}</p>
       ) : (
         <>
           <ul className="cajas" aria-label="Cajas">
@@ -203,7 +205,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
                         {rango && <td className="num">{formatearFecha(m.fecha!)}</td>}
                         <td className="num">{m.hora}</td>
                         <td className="num">
-                          <Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.recibo}</Link>
+                          {aux ? m.recibo : <Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.recibo}</Link>}
                           {m.anulada && <span className="tag-void">Anulada</span>}
                           {m.es_anulacion && <span className="tag-void">Anula {m.anula}</span>}
                         </td>
