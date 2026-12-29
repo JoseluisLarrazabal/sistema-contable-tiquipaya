@@ -64,6 +64,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
   const que = hoja ? "hojas de ruta" : k.cobra === "frecuencia_semanal" ? "frecuencias semanales" : k.cobra === "frecuencia_camioneta" ? "frecuencias de camionetas" : "la frecuencia anual";
   const u = unidadDe(k.cobra);
   const r = k.resumen;
+  const derecho = k.semanas.filter((s) => s.estado === "derecho" || s.estado === "derecho_debe").length;
   const perdonadas = gruposCondonados(k.semanas);
   const anuladas = [
     ...k.nivelaciones.filter((x) => x.anulada).map((x) => ({ de: `la nivelación de ${x.cantidad} ${u}`, x })),
@@ -82,6 +83,7 @@ export function HojaKardex({ k, c, condona = false }: { k: Kardex; c: Cab; condo
             <b>{r.compradas}</b> {hoja ? "comprada" : "pagada"}{r.compradas === 1 ? "" : "s"} · {!!r.regularizadas && <><b>{r.regularizadas}</b> nivelada{r.regularizadas === 1 ? "" : "s"} · </>}<b>{r.sin_comprar}</b> {hoja ? "sin comprar" : "sin pagar"}
             {!!r.cubiertas && <> · <b>{r.cubiertas}</b> que no se deben (del sistema anterior, niveladas o sobre el mínimo)</>}
             {!!r.condonadas && <> · <b>{r.condonadas}</b> condonada{r.condonadas === 1 ? "" : "s"}</>}
+            {derecho > 0 && <> · <b>{derecho}</b> con derecho al trabajo</>}
             {r.por_venir > 0 && <> · <b>{r.por_venir}</b> por venir</>}
             {r.fuera > 0 && <> · <b>{r.fuera}</b> no corresponden (antes del alta o mientras estuvo de baja)</>}
             {r.anuladas > 0 && <> · <b>{r.anuladas}</b> anuladas, que no cuentan</>}

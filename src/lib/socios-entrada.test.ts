@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional, numeroMovil } from "./socios-entrada.ts";
+import { entero, fecha, Invalida, modalidad, placa, texto, tipoPersona, uuid, uuidOpcional, numeroMovil, minDesdeDerecho } from "./socios-entrada.ts";
 
 const fd = (o: Record<string, string>) => Object.entries(o).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
 
@@ -15,6 +15,12 @@ test("fecha: vacía es null, real y no futura", () => {
   assert.equal(fecha(fd({ d: "2026-12-15" }), "d", "2026-12-15"), "2026-12-15");
   assert.throws(() => fecha(fd({ d: "2026-12-16" }), "d", "2026-12-15"), /futura/);
   assert.throws(() => fecha(fd({ d: "2026-02-30" }), "d", "2026-12-15"), /válida/);
+});
+
+test("derecho al trabajo: no empieza antes del lunes de la semana en curso", () => {
+  assert.equal(minDesdeDerecho("2026-12-29"), "2026-12-28");
+  assert.equal(minDesdeDerecho("2027-01-03"), "2026-12-28"); // domingo
+  assert.equal(minDesdeDerecho("2027-01-04"), "2027-01-04");
 });
 
 test("texto acota largo y obligatoriedad", () => {

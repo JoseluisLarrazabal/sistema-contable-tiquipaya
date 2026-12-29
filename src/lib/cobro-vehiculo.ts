@@ -5,7 +5,8 @@ import { listaSemanas, seleccionable, type Semana, type SemanaRef } from "./sema
 // Lo que la ventanilla sabe de un vehículo (cobro_vehiculo). Los importes llegan en Bs y aquí quedan en centavos. Nada se calcula aquí:
 // qué se cobra, cuánto falta y por qué no se puede cobrar lo decide el servidor.
 // Cada modalidad cobra lo suyo: hoja de ruta, frecuencia semanal (radiomóvil), de camionetas, o el pago anual (volqueta).
-export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_anual";
+// derecho_trabajo: el vehículo de línea marcado paga por semana en lugar de la hoja.
+export type Cobra = "hoja" | "derecho_trabajo" | "frecuencia_semanal" | "frecuencia_camioneta" | "frecuencia_anual";
 export type Unidad = "hojas" | "semanas";
 // Cada gestión se cobra al precio que regía en ella.
 // antes52: la gestión en curso no se nivela hasta vender su semana 52.
@@ -28,6 +29,8 @@ export type DatosCobro = {
   // Del titular, solo con hoja de ruta y fuera del talonario; importe por semana.
   habitual: Habitual | null;
   baja: boolean; titular: string | null; // a la fecha del cobro: con el talonario, la del recibo
+  // Solo en vehículos con derecho al trabajo. primero: las hojas anteriores que hay que pagar antes.
+  derecho: { desde: string | null; primero: string | null } | null;
 };
 // Contabilidad lo deja seguir comprando aunque deba gestiones anteriores. gestion: la que se está cobrando ahora.
 // Le faltan hojas o semanas para el Canastón de esa gestión y el plazo vence en 30 días o menos.
@@ -50,6 +53,7 @@ export function leerDatosCobro(j: Record<string, unknown>): DatosCobro {
   return {
     baja: v?.baja ?? false,
     titular: v?.titular ?? null,
+    derecho: (j.derecho as DatosCobro["derecho"] | undefined) ?? null,
     cobra: (j.cobra as Cobra | null) ?? null,
     concepto: (j.concepto as DatosCobro["concepto"]) ?? null,
     precio: cent(j.precio as Bs),
@@ -156,7 +160,11 @@ export function detalleDeRecibo(r: ReciboCobro): string {
     case "hoja": return de("Hoja");
     case "atrasadas": return `Sin hoja de ruta: ${r.cantidad === 1 ? "semana" : "semanas"} ${listaSemanas(r.semanas ?? [{ gestion: r.gestion!, semana: r.semana! }])}`;
     // Un recibo de una gestión pasada no lleva la semana en la línea, aunque sea una sola.
-    case "frecuencia_semanal": return r.semanas?.length && (r.semanas.length > 1 || r.semana === null) ? `Frecuencia ${r.semanas.length > 1 ? "semanas" : "semana"} ${listaSemanas(r.semanas)}` : de("Frecuencia");
+    case "frecuencia_semanal":
+    case "derecho_trabajo": {
+      const que = r.uso === "derecho_trabajo" ? "Derecho al trabajo" : "Frecuencia";
+      return r.semanas?.length && (r.semanas.length > 1 || r.semana === null) ? `${que} ${r.semanas.length > 1 ? "semanas" : "semana"} ${listaSemanas(r.semanas)}` : de(que);
+    }
     case "frecuencia_anual": return `Frecuencia anual ${r.gestion}`;
     case "nivelacion": return `Nivelación ${r.gestion}: ${cuantas(r.cantidad, r.unidad ?? "hojas")}`;
     default: return "Ahorro";
