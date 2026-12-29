@@ -56,7 +56,8 @@ Se unen y se aplican por orden de migración: A, B, E, D, C. F no lleva migraci�
 ### Cómo quedó
 
 - **Caja o banco:** `public.bancos_cobro` (ADM, CON, AUX; bancos de uso general) solo lo piden Otros ingresos y Vender; con el talonario de contingencia no hay bancos. La pantalla arranca en la caja habitual en Bs: un banco o los dólares se eligen a mano. Una venta cobrada en banco queda con detalle en la conciliación y por eso no entra en «Ingresos de hoy» ni en el informe de movimientos.
-- **Reposición:** Vender ya no la ofrece; la base la sigue aceptando en `vender` por las pestañas abiertas antes de publicar. En Otros ingresos la glosa es opcional.
+- **Boleta:** lleva al menos un número. Si ya está en un movimiento vivo de esa cuenta, se avisa con el comprobante anterior y se puede confirmar (un depósito puede pagar dos cosas).
+- **Reposición:** Vender ya no la ofrece; la base la sigue aceptando en `vender` por las pestañas abiertas antes de publicar. En Otros ingresos la glosa de la reposición es obligatoria: «qué se repuso».
 - **Cajas:** para contar y mostrar, la auxiliar y la secretaria solo ven las que tienen asignadas. «La única de ese tipo y moneda» vale como propia solo si no la tiene asignada nadie (para contar, solo Contabilidad y ADM). En una instalación con una sola caja sin asignar, la auxiliar cobra ahí pero no la cuenta.
 - **Dólares:** la migración asigna la caja en dólares sin responsable a los usuarios activos con rol CON. Desde entonces la auxiliar no cobra en dólares en caja.
 - **Banco de ahorros:** `BCO-Ahorros` se crea sin destino de cierre; banco y número quedan «Por completar» y se completan en Configuración, «Cajas y bancos».

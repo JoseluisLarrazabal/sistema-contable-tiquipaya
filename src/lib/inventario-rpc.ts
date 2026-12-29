@@ -12,7 +12,8 @@ export async function enviarInventario(rpc: string, clave: string, v: { ok: true
   if (typeof clave !== "string" || !UUID.test(clave) || !papelValido(papel)) return { ok: false, motivo: "entrada", mensaje: "Recarga la página e intenta de nuevo." };
   if (!v.ok) return { ok: false, motivo: "entrada", mensaje: v.error, campo: v.campo };
   const { data, error } = await (await crearCliente()).rpc(...conPapel(rpc, { p_clave: clave, p_datos: v.datos }, papel));
-  if (error) return fallaDeRpc(rpc, error);
+  // La boleta repetida se confirma en la pantalla: llega como un campo para que ofrezca hacerlo.
+  if (error) return error.hint === "boleta_repetida" ? { ...fallaDeRpc(rpc, error), motivo: "entrada", campo: "repetida" } : fallaDeRpc(rpc, error);
   return { ok: true, doc: data as DocInventario };
 }
 

@@ -79,7 +79,7 @@ EG-6115001-5;Gastos varios;Egreso (gasto);EG;Contabilidad y Administración;6130
 EG-122;Honorarios profesionales;Egreso (gasto);EG;Contabilidad y Administración;6110401;al registrar;libre;2026-01-01;;;si;no;listo;;;
 EG-21304;Impuesto municipal a inmuebles;Egreso (gasto);EG;Contabilidad y Administración;6111001;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-1110301-2;Ingreso por transferencia;Egreso (gasto);TR;Contabilidad y Administración;1110301;al registrar;libre;2026-01-01;;;no;no;no se carga;Es un traspaso entre cajas y bancos: se registra en Traspasos;;
-EG-6115004;Insumos y abarrotes del Canastón;Egreso (gasto);EG;Contabilidad y Administración;1130201;al registrar;libre;2026-01-01;;;no;no;por validar;¿Entra a inventario (1130201) o es gasto directo (6120101)?;;
+EG-6115004;Insumos y abarrotes del Canastón;Egreso (gasto);EG;Contabilidad y Administración;1130201;al registrar;libre;2026-01-01;;;no;no;por validar;¿Entra a inventario (1130201) o es gasto directo (6120101)? Si es gasto directo ya está como EG-6120101 (lista de egresos del QA del 28-dic) y este no se carga;;
 EG-6130101;Intereses de préstamos;Egreso (gasto);EG;Contabilidad y Administración;6310101;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-6110902;Mantenimientos y reparaciones;Egreso (gasto);EG;Contabilidad y Administración;6110902;al registrar;libre;2026-01-01;;;no;no;listo;;;
 EG-6110201;Material de escritorio;Egreso (gasto);EG;Contabilidad y Administración;6110201;al registrar;libre;2026-01-01;;;no;no;listo;;;

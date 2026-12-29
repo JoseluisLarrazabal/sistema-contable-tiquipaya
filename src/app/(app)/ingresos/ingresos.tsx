@@ -13,7 +13,7 @@ import { AjustarImpresion, RecibosImpresos, useAjuste } from "@/components/recib
 import { salir } from "@/lib/acciones-sesion";
 import { formatearPlaca } from "@/lib/buscar";
 import { aCentavos, equivalenteBs, formatearBs, formatearMonto, parsearMonto } from "@/lib/dinero";
-import { entradaAEnviar, fondoAEnviar, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
+import { entradaAEnviar, fondoAEnviar, REPOSICION, validarIngreso, VACIA_INGRESO, type EntradaIngreso } from "@/lib/ingresos-entrada";
 import type { ReciboImpreso } from "@/lib/impresion";
 import { escribe, soloMira, type Rol } from "@/lib/menu";
 import { imprimirRecibos } from "../cobrar/acciones";
@@ -88,6 +88,7 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
   const alBanco = esBanco(cajas, destino);
   const moneda = est.fase === "edicion" ? (cajas?.find((c) => c.codigo === destino)?.moneda ?? "BOB") : f.moneda;
   const enDolares = moneda === "USD";
+  const repone = f.concepto === REPOSICION;
   const faltaTasa = enDolares && leido && tasa.valor === null;
   // Concepto con tarifa: el total se muestra, no se escribe. Se calcula mientras se edita; en cualquier otra fase vale lo que se envió (no cambia si el catálogo se relee).
   const derivado = concepto && !concepto.libre && concepto.precio !== null && /^\d{1,3}$/.test(f.cantidad) ? concepto.precio * Number(f.cantidad) : null;
@@ -130,8 +131,8 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
 
   function elegirConcepto(codigo: string) {
     const c = conceptos.find((x) => x.codigo === codigo);
-    // Otro concepto arranca en bolivianos; una caja o un banco en Bs ya elegido se conserva.
-    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", ...(moneda === "USD" ? { caja: "" } : {}), fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
+    // Otro concepto arranca en bolivianos. Un banco elegido no se cambia solo: si es en dólares y el precio es fijo, se vuelve a elegir.
+    poner({ concepto: codigo, cantidad: "1", importe: "", gestion: "", ...(moneda === "USD" && !alBanco ? { caja: "" } : {}), fondo: c?.fondo && fondos.some((x) => x.codigo === c.fondo) ? c.fondo : "" });
   }
 
   // El concepto recién creado queda elegido: se relee el catálogo antes de elegirlo.
@@ -496,10 +497,10 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
 
             <div className="frm-campos">
               <div className="field">
-                <label htmlFor="in-glosa">Glosa (opcional)</label>
-                <textarea id="in-glosa" name="glosa" className="input eg-glosa" rows={2} maxLength={500} value={f.glosa} readOnly={!editable} aria-invalid={err("glosa")}
+                <label htmlFor="in-glosa">{repone ? "Qué se repuso" : "Glosa (opcional)"}</label>
+                <textarea id="in-glosa" name="glosa" className="input eg-glosa" rows={2} maxLength={500} value={f.glosa} readOnly={!editable} required={repone} aria-invalid={err("glosa")}
                   aria-describedby={desc("glosa", "in-glosa-h")} onChange={(e) => poner({ glosa: e.target.value })} />
-                <span id="in-glosa-h" className="hint">Sale en el recibo. Vacía, se imprime el nombre del concepto.</span>
+                <span id="in-glosa-h" className="hint">{repone ? "Sale en el recibo." : "Sale en el recibo. Vacía, se imprime el nombre del concepto."}</span>
               </div>
               <div className="field">
                 <label htmlFor="in-respaldo">{alBanco ? "N.º de boleta o de operación" : "Respaldo (opcional)"}</label>
@@ -547,9 +548,11 @@ export function Ingresos({ usuario, rol, inicial, cuentas = [] }: { usuario: str
                   {dup && (
                     <div className="warn eg-dup" role="alert" id="in-dup" tabIndex={-1}>
                       <Icono nombre="triangle-alert" />
-                      <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{monto(aCentavos(dup.total), f.moneda)}</b> a este pagador con este concepto{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro cobro?</span>
+                      {dup.boleta
+                        ? <span>La boleta {f.respaldo} ya está en el comprobante <b className="num">{dup.serie} {numero(dup.numero)}</b>. ¿El mismo depósito paga las dos cosas?</span>
+                        : <span>Hoy ya se registró <b className="num">{dup.serie} {numero(dup.numero)}</b> por <b className="num">{monto(aCentavos(dup.total), f.moneda)}</b> a este pagador con este concepto{dup.creado_por_email ? `, registrado por ${dup.creado_por_email}` : ""}. ¿Es otro cobro?</span>}
                       <button type="button" className="btn" onClick={() => void enviar(true)}>Registrar de todos modos</button>
-                      <button type="button" className="enlace" onClick={() => { dispatch({ t: "descarta_aviso" }); foco.current = "buscador"; }}>Revisar los datos</button>
+                      <button type="button" className="enlace" onClick={() => { dispatch({ t: "descarta_aviso" }); foco.current = dup.boleta ? "in-respaldo" : "buscador"; }}>Revisar los datos</button>
                     </div>
                   )}
                   <div className="err" role="alert" id="in-falla" tabIndex={-1}>

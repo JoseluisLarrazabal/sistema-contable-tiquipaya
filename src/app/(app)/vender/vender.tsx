@@ -9,7 +9,7 @@ import { CajaBusqueda, type ControlBusqueda } from "@/components/caja-busqueda";
 import { Icono } from "@/components/icono";
 import { coincide } from "@/lib/buscar";
 import { formatearBs, formatearMonto } from "@/lib/dinero";
-import { cantidadEntera, leerCantidades, validarVenta, VENTA_VACIA } from "@/lib/inventario-entrada";
+import { cantidadEntera, firmaBoleta, leerCantidades, validarVenta, VENTA_VACIA } from "@/lib/inventario-entrada";
 import type { DocInventario } from "@/lib/inventario-rpc";
 import { PieEnvio, useEnvio } from "../cuentas/use-envio";
 import { useImprimir } from "../cuentas/use-imprimir";
@@ -192,6 +192,14 @@ export function Vender({ usuario, anula, inicial }: { usuario: string; anula: bo
                 <CajaOBanco id={id("caja")} cajas={cajas} valor={caja} soloBs fijo={!editable} invalido={invalido("caja")} idError={id("falla")} onChange={(c) => poner({ caja: c })} />
                 {alBanco && <Campo id={id("respaldo")} name="respaldo" etiqueta="N.º de boleta o de operación" maxLength={200} spellCheck={false} required value={f.respaldo} readOnly={!editable}
                   aria-invalid={invalido("respaldo")} aria-describedby={desc("respaldo")} onChange={(e) => poner({ respaldo: e.target.value })} />}
+                {envio.falla?.campo === "repetida" && (
+                  <div className="warn eg-dup" role="alert" id={id("repetida")} tabIndex={-1}>
+                    <Icono nombre="triangle-alert" />
+                    <span>¿El mismo depósito paga las dos cosas?</span>
+                    <button type="button" className="btn" onClick={() => void envio.enviar({ repetida: firmaBoleta(f) })}>Registrar de todos modos</button>
+                    <button type="button" className="enlace" onClick={() => { poner({ repetida: "" }); document.getElementById(id("respaldo"))?.focus(); }}>Revisar los datos</button>
+                  </div>
+                )}
                 <PieEnvio envio={envio} boton={total > 0 ? `Cobrar ${formatearBs(total)}` : "Cobrar"} bloqueado={lineas.length === 0 || !!falta} />
               </div>
             </>

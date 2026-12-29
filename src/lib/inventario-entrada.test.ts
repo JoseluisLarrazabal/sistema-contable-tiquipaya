@@ -86,4 +86,8 @@ test("venta: la boleta del banco y la caja viajan solo si se escriben", () => {
   const sin = venta({});
   assert.ok(sin.ok && !("respaldo" in sin.datos));
   assert.equal(falla(venta({ respaldo: "x".repeat(201) })), "respaldo");
+  const confirmada = venta({ caja: "BCO", respaldo: "123", repetida: "BCO|123" });
+  assert.equal(confirmada.ok && confirmada.datos.boleta_repetida, true);
+  const otra = venta({ caja: "BCO", respaldo: "124", repetida: "BCO|123" });
+  assert.ok(otra.ok && !("boleta_repetida" in otra.datos), "otra boleta se vuelve a preguntar");
 });

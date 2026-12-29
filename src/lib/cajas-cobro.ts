@@ -22,16 +22,19 @@ export const nombreEnviado = (cajas: CajaCobro[] | null | undefined, valor: stri
 export const destinosDe = (cajas: CajaCobro[] | null | undefined, soloBs = false) =>
   (cajas ?? []).filter((c) => c.tipo !== "ahorro" && (!soloBs || c.moneda === "BOB"));
 
-// La elegida si sigue en la lista; si no, la caja habitual en Bs. Nunca un banco ni dólares sin elegirlos: "" obliga a elegir.
-export const destinoElegido = (cajas: CajaCobro[] | null | undefined, soloBs: boolean, elegida = "") =>
-  destinosDe(cajas, soloBs).some((c) => c.codigo === elegida) ? elegida : cajaElegida(cajas, "ingresos", "BOB");
+// Sin elegir nada, la caja habitual en Bs: un banco o los dólares se eligen a mano. Lo elegido que ya no está en la lista no se cambia por otra cosa:
+// "" obliga a elegir. Sin lista (no se leyó) viaja lo elegido y decide la base.
+export const destinoElegido = (cajas: CajaCobro[] | null | undefined, soloBs: boolean, elegida = "") => {
+  if (!elegida) return cajaElegida(cajas, "ingresos", "BOB");
+  return !cajas || destinosDe(cajas, soloBs).some((c) => c.codigo === elegida) ? elegida : "";
+};
 
 export const esBanco = (cajas: CajaCobro[] | null | undefined, codigo: string) => !!cajas?.some((c) => c.codigo === codigo && c.tipo === "banco");
 
 // Lo que falta antes de enviar; la base lo vuelve a comprobar. Sin lista no se exige nada: la base usa la habitual o dice que no hay.
 export function faltaEnDestino(cajas: CajaCobro[] | null | undefined, soloBs: boolean, caja: string, respaldo: string): { campo: "caja" | "respaldo"; texto: string } | null {
   if (!caja) return destinosDe(cajas, soloBs).length ? { campo: "caja", texto: "Elige la caja o el banco." } : null;
-  return esBanco(cajas, caja) && !respaldo.trim() ? { campo: "respaldo", texto: "Escribe el número de boleta o de operación del banco." } : null;
+  return esBanco(cajas, caja) && !/[0-9]/.test(respaldo) ? { campo: "respaldo", texto: "Escribe el número de boleta o de operación del banco." } : null;
 }
 
 // Se lee junto con los datos de cada pantalla. null: no se pudo (la pantalla lo dice y la base usa la habitual). `usuario`: quien cobró el papel del talonario.
@@ -44,8 +47,9 @@ export async function leerCajas(supabase: SupabaseClient, usuario?: string | nul
   ]);
   for (const [rpc, error] of [["cajas_cobro", cajas.error], ["bancos_cobro", bancos?.error]] as const)
     if (error && error.code !== "42501") console.error(`${rpc}: ${error.code ?? ""} ${error.message}`); // 42501: un rol que no cobra
-  if (cajas.error) return null;
-  return [...(cajas.data as CajaCobro[]), ...((bancos?.data ?? []) as CajaCobro[])]; // sin bancos se sigue cobrando en caja
+  // Una lista sin los bancos por una falla haría desaparecer el elegido: null conserva la última buena.
+  if (cajas.error || (bancos?.error && bancos.error.code !== "42501")) return null;
+  return [...(cajas.data as CajaCobro[]), ...((bancos?.data ?? []) as CajaCobro[])];
 }
 
 // En los datos que viajan a la base, que es quien comprueba la caja.

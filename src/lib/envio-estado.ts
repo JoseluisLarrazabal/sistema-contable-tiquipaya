@@ -1,6 +1,6 @@
 // Máquina de estados de las pantallas que registran un documento con clave (egresos, ingresos), pura y sin React. Cada fase lleva solo lo que le corresponde: no puede haber una consulta sin envío
 // pendiente, un egreso hecho con un error, ni un duplicado mientras se envía.
-export type Previo = { serie: string; numero: number; total: number; creado_por_email: string | null };
+export type Previo = { serie: string; numero: number; total: number; creado_por_email: string | null; boleta?: boolean }; // boleta: el mismo depósito ya está ahí
 export type Hecho = { operacion_id: string; serie: string; numero: number; total: number; anulado: boolean };
 export type Falla = { texto: string; campo?: string; sesion?: boolean };
 // Qué respondió la consulta de la clave: revisando, no registrado (seguro), sin respuesta, o hay que volver a entrar (sesión o permiso).

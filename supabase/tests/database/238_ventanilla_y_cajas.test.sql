@@ -30,7 +30,7 @@ create function pg_temp.vende(p_clave text, p_datos jsonb) returns void language
   insert into res values (p_clave, public.vender(p_clave, p_datos)); select pg_temp.flush() $$;
 create function pg_temp.ing(p_concepto text, p_importe numeric, p_caja text, p_resp text) returns jsonb language sql as $$
   select jsonb_strip_nulls(jsonb_build_object('concepto', p_concepto, 'importe', p_importe, 'fondo', 'F1', 'pagador', 'Persona Ficticia',
-    'caja', p_caja, 'respaldo', p_resp, 'moneda', 'BOB')) $$;
+    'caja', p_caja, 'respaldo', p_resp, 'moneda', 'BOB', 'glosa', case when p_concepto = '10016' then 'Una llave ficticia' end)) $$;
 create function pg_temp.saldo(p_cuenta text) returns numeric language sql security definer as $$
   select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id where c.codigo = p_cuenta $$;
 create function pg_temp.visibles() returns text language sql security definer as $$
@@ -68,6 +68,7 @@ select public.asignar_caja((select id from quien where rol = 'SEC'), 'ahorro', '
 select public.guardar_centro_costo(c, 'Fondo ' || c, '2027-01-01') from unnest(array['F1', 'FON-PCA', 'FON-PFE']) c;
 select public.guardar_concepto('10016', 'Reposición de material', 'ingreso_libre', 'MV', 'F1', false, true, true, '{ADM,CON,AUX}', false, true);
 select public.guardar_concepto('LIBRE', 'Otro servicio', 'ingreso_libre', 'MV', 'F1', false, true, true, '{ADM,CON}', false, true);
+select public.guardar_concepto('SINREGLA', 'Sin cuenta todavía', 'ingreso_libre', 'MV', 'F1', false, true, true, '{ADM,CON}', false, true);
 select public.guardar_concepto('YA', 'Letreros propios', 'egreso', 'EG', null, false, true, true, '{ADM,CON}', false, true);
 select pg_temp.como('CON');
 select public.guardar_regla(c, 'entrada', null, '2027-01-01',
@@ -124,6 +125,14 @@ select matches(pg_temp.err($$select public.vender('v-x1', '{"lineas":[{"articulo
 select matches(pg_temp.err($$select public.vender('v-x2', '{"lineas":[{"articulo":"PANT","cantidad":1}],"total":30,"caja":"ING-AUX","respaldo":"B-9"}')$$),
   '^P0001: El número de boleta solo va con un banco', 'en caja no se pierde una boleta en silencio');
 select is(pg_temp.saldo('1110301'), 110.00, 'la venta debita el banco');
+reset role;
+select pg_temp.como('CON');
+create temp table glosas as select x #>> '{}' as g from jsonb_path_query(public.informe_bases('2027-05-31', '2027-05-31', true), 'strict $.**.glosa') x;
+select ok(exists (select 1 from glosas where g ilike '%venta de panter%') and not exists (select 1 from glosas where g = 'Cobrado en banco'),
+  'el informe de bases dice lo vendido, no «Cobrado en banco»');
+select is(public.asiento_ficha((select id from app.asiento where operacion_id = pg_temp.op('v-banco'))) ->> 'origen', 'Cobro en banco', 'la ficha no dice caja');
+set local role authenticated;
+select pg_temp.como('AUX');
 select is((select string_agg(total::text, ',') from public.ingresos_de_hoy()), '20.00,50.00', 'la venta en banco no pasa por «otro ingreso»');
 select pg_temp.como('CON');
 select is((select string_agg(distinct x ->> 'concepto', ',') from jsonb_array_elements(public.informe_movimientos('ingresos', '2027-05-31', '2027-05-31') -> 'filas') x),
@@ -197,6 +206,42 @@ select is(pg_temp.visibles(), 'AHO-USD B2 BANCO BCO-Ahorros ING USD', 'es de Con
 select pg_temp.como('AUX');
 select is(pg_temp.visibles(), 'ING-AUX', 'la auxiliar no la ve ni la cuenta');
 select is((select string_agg(codigo, ' ' order by codigo) from public.cajas_cobro()), 'AHO-USD ING-AUX', 'pero puede cobrar ahí, como siempre');
+
+-- ============================================================ revisión: glosa, boleta, asiento, avisos de caja
+reset role;
+select pg_temp.como('CON');
+set local role authenticated;
+select matches(pg_temp.err($$select public.registrar_ingreso('g0', pg_temp.ing('10016', 5, 'ING', null) - 'glosa')$$),
+  '^P0001: Escribe qué se repuso', 'la reposición dice qué se repuso');
+select matches(pg_temp.err($$select public.registrar_ingreso('d0', pg_temp.ing('LIBRE', 5, 'BANCO', 'transferencia'))$$),
+  '^P0001: Escribe el número de boleta', 'la boleta lleva algún número');
+select matches(pg_temp.err($$select public.vender('v-d0', '{"lineas":[{"articulo":"PANT","cantidad":1}],"total":30,"caja":"BANCO","respaldo":"sin dato"}')$$),
+  '^P0001: Escribe el número de boleta', 'en la venta también');
+select matches(pg_temp.err($$select public.registrar_ingreso('s1', pg_temp.ing('SINREGLA', 9, 'BANCO', '901'))$$),
+  '^P0001: No se pudo contabilizar', 'en banco no queda un cobro sin asiento');
+select lives_ok($$select pg_temp.cobra('s2', pg_temp.ing('SINREGLA', 9, 'ING', null))$$, 'en caja sigue como antes');
+-- El mismo número en la misma cuenta, escrito de otra forma: avisa con el comprobante anterior y se puede confirmar.
+select is((select format('%s|%s|%s', r ->> 'duplicado', r -> 'previo' ->> 'boleta', (r -> 'previo' ->> 'numero')::int = (select numero from app.operacion where id = pg_temp.op('b2')))
+  from public.registrar_ingreso('r1', pg_temp.ing('10016', 7, 'B2', 'Boleta 004') || '{"pagador":"Quinta Ficticia"}') r), 'true|true|t', 'la boleta repetida se avisa');
+select is(public.registrar_ingreso('r1', pg_temp.ing('10016', 7, 'B2', 'Boleta 004') || '{"pagador":"Quinta Ficticia"}', true) ->> 'duplicado', 'false', 'y se confirma');
+select is(public.registrar_ingreso('r2', pg_temp.ing('10016', 7, 'BANCO', 'B-4') || '{"pagador":"Sexta Ficticia"}') ->> 'duplicado', 'false', 'en otra cuenta no es repetida');
+select is(public.registrar_ingreso('r3', pg_temp.ing('10016', 7, 'BANCO', 'B-1') || '{"pagador":"Séptima Ficticia"}') ->> 'duplicado', 'false', 'la de un cobro anulado se puede usar');
+select matches(pg_temp.err($$select public.vender('v-r1', '{"lineas":[{"articulo":"PANT","cantidad":1}],"total":30,"caja":"B2","respaldo":"4"}')$$),
+  '^P0001: Esa boleta ya está en el comprobante ', 'en la venta también avisa');
+select lives_ok($$select public.vender('v-r1', '{"lineas":[{"articulo":"PANT","cantidad":1}],"total":30,"caja":"B2","respaldo":"4","boleta_repetida":true}'), pg_temp.flush()$$, 'y se confirma');
+reset role;
+
+-- «Sin caja asignada»: con una sola caja que es de otra persona también avisa; la que no es de nadie, no.
+select ok(app.sin_caja(pg_temp.org()) like '%aux@test.local (ahorro Bs)%', 'la única de ahorro es de la secretaria: la auxiliar no tiene');
+select ok(app.sin_caja(pg_temp.org()) not like '%(ahorro $us)%', 'la única en dólares no es de nadie: no se avisa');
+-- Al crear otra caja, la de otra persona no se reparte.
+select public.otorgar_permiso_plan((select id from quien where rol = 'CON'));
+select pg_temp.como('CON');
+select lives_ok(format('select public.agregar_cuenta_con_uso(%L, ''1110109'', ''Segunda caja en dólares'', ''deudora'', ''activo'', false, ''USD'', null, %L)',
+  (select id from app.plan_cuentas where codigo = 'v0'), jsonb_build_object('tipo', 'caja', 'caja', 'ingresos', 'usuarios', jsonb_build_array(jsonb_build_object('id', (select id from quien where rol = 'CON'))))),
+  'se crea la segunda caja en dólares');
+select is((select string_agg(distinct r.rol::text, ',') from app.caja_usuario a join app.usuario_rol r on r.user_id = a.user_id where a.tipo = 'ingresos' and a.moneda = 'USD'),
+  'CON', 'la de Contabilidad no se le asigna a la auxiliar ni al delegado');
 
 select * from finish();
 rollback;

@@ -47,7 +47,7 @@ async function Cajas(rol: Rol) {
       {edita && (
         <div className="caja">
           <h2 className="sec">Cuenta de banco</h2>
-          <p className="hint">Una cuenta de banco no se arquea ni recibe cobros: se mueve con traspasos, con egresos por cheque o transferencia y con sus comisiones e intereses. Puede haber varias por moneda.</p>
+          <p className="hint">Una cuenta de banco no se arquea: se mueve con traspasos, con egresos por cheque o transferencia y con sus comisiones e intereses. La de uso general recibe además los cobros de Otros ingresos y Vender material. Puede haber varias por moneda.</p>
           <FormAccion accion={guardarCuentaBancaria} boton="Guardar cuenta de banco">
             <Campo id="bn-codigo" name="codigo" spellCheck={false} etiqueta="Código" required maxLength={20} placeholder="Ej.: BCO-GENERAL" ayuda="Un nombre corto que inventas para distinguir esta cuenta, por ejemplo «BCO-GENERAL» o «BCO-AHORROS». No es el número del banco ni la cuenta contable. Si repites uno que ya existe, se corrige esa cuenta." />
             <Campo id="bn-nombre" name="nombre" etiqueta="Nombre" required maxLength={80} ayuda="Como se verá en Cajas, por ejemplo «Banco Unión Bs»." />

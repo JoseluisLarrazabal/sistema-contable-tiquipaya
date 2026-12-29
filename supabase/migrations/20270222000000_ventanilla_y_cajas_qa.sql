@@ -52,7 +52,7 @@ begin
   if app.contingencia() is not null then
     raise exception 'Un recibo del talonario es dinero en efectivo: elige una caja.' using errcode = 'P0001';
   end if;
-  if nullif(btrim(p_respaldo), '') is null then
+  if coalesce(p_respaldo, '') !~ '[0-9]' then -- como en egresos
     raise exception 'Escribe el número de boleta o de operación del banco.' using errcode = 'P0001';
   end if;
   if exists (select 1 from app.plan_cuentas p where p.org_id = p_org and p.vigente_desde <= app.hoy(p_org))
@@ -62,6 +62,19 @@ begin
   return v_k.id;
 end $$;
 revoke all on function app.caja_ingreso(uuid, text, text, text) from public, anon, authenticated;
+
+-- La boleta ya usada en un banco, leída como la lee la conciliación: el último movimiento vivo de esa cuenta con el mismo número.
+create function app.boleta_usada(p_org uuid, p_caja uuid, p_boleta text) returns uuid language sql stable set search_path = '' as $$
+  select o.id from app.caja k
+  join app.operacion o on o.org_id = k.org_id and k.id in (o.caja_id, o.caja_destino_id)
+  left join app.operacion_detalle d on d.org_id = o.org_id and d.operacion_id = o.id
+  left join app.deposito_boleta b on b.org_id = o.org_id and b.operacion_id = o.id
+  where k.org_id = p_org and k.id = p_caja and k.tipo = 'banco' and o.revierte_a is null
+    and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id)
+    and app.banco_numero(coalesce(b.boleta, case when o.caja_destino_id is not null or o.idempotency_key ~ '^(banco|pago|ingreso|venta):' then d.respaldo end)) = app.banco_numero(p_boleta)
+  order by o.created_at desc, o.numero desc limit 1
+$$;
+revoke all on function app.boleta_usada(uuid, uuid, text) from public, anon, authenticated;
 
 -- La venta: lo mismo que app.inventario_abrir (que sigue igual para las compras), aceptando además un banco.
 create function app.venta_abrir(p_org uuid, p_fecha date, p_caja text, p_respaldo text) returns text
@@ -95,11 +108,41 @@ begin
     'if v_rol = ''AUX'' and v_conc.importe_libre and v_conc.codigo <> ''10016'' then');
   perform pg_temp.parche_ventanilla(v_f, 'raise exception ''% se cobra en «Vender material», con su detalle'', v_conc.nombre using errcode = ''P0001'';',
     'raise exception ''% lo cobra Contabilidad: es de importe libre'', v_conc.nombre using errcode = ''P0001'';');
+  perform pg_temp.parche_ventanilla(v_f, '  v_conc.centro_costo_id := app.fondo_de(v_org, v_conc.id, v_hoy);',
+    '  if v_conc.codigo = ''10016'' and v_glosa is null then
+    raise exception ''Escribe qué se repuso.'' using errcode = ''P0001'';
+  end if;
+  v_conc.centro_costo_id := app.fondo_de(v_org, v_conc.id, v_hoy);');
+  -- Un depósito puede pagar dos cosas: la boleta repetida se avisa con el comprobante anterior y se confirma como el otro duplicado.
+  perform pg_temp.parche_ventanilla(v_f, '  if not p_aceptar_duplicado then
+', '  if not p_aceptar_duplicado then
+    select o.serie, o.numero, o.total into v_prev from app.operacion o where o.id = app.boleta_usada(v_org, v_caja, v_resp);
+    if found then
+      return jsonb_build_object(''duplicado'', true, ''previo'', jsonb_build_object(
+        ''serie'', v_prev.serie, ''numero'', v_prev.numero, ''total'', v_prev.total, ''creado_por_email'', null, ''boleta'', true));
+    end if;
+');
+  -- En banco el asiento es obligatorio: sin él el depósito no llega a los libros ni se puede conciliar.
+  perform pg_temp.parche_ventanilla(v_f, '  perform app.contabilizar_operacion(v_id);',
+    '  if app.contabilizar_operacion(v_id) is null and exists (select 1 from app.caja k where k.org_id = v_org and k.id = v_caja and k.tipo = ''banco'') then
+    raise exception ''No se pudo contabilizar: %'', coalesce((select m.motivo from app.operacion_motivo m where m.org_id = v_org and m.operacion_id = v_id), ''el concepto no tiene cuenta'')
+      using errcode = ''P0001'';
+  end if;');
 
   v_f := 'public.vender(text, jsonb)';
-  perform pg_temp.parche_ventanilla(v_f, '''vehiculo_id'', ''caja'', ''reposiciones''', '''vehiculo_id'', ''caja'', ''reposiciones'', ''respaldo''');
+  perform pg_temp.parche_ventanilla(v_f, '''vehiculo_id'', ''caja'', ''reposiciones''', '''vehiculo_id'', ''caja'', ''reposiciones'', ''respaldo'', ''boleta_repetida''');
   perform pg_temp.parche_ventanilla(v_f, '  v_repo jsonb;', '  v_repo jsonb;
-  v_resp text;');
+  v_resp text;
+  v_previo text;');
+  perform pg_temp.parche_ventanilla(v_f, '  v_op := app.registrar_operacion(jsonb_build_object(''idempotency_key'', ''venta:''',
+    '  if v_resp is not null and p_datos -> ''boleta_repetida'' is distinct from ''true''::jsonb then
+    select app.comprobante(o.serie, o.numero, o.fecha) into v_previo from app.operacion o
+    where o.id = app.boleta_usada(v_org, (select k.id from app.caja k where k.org_id = v_org and k.codigo = v_caja), v_resp);
+    if v_previo is not null then
+      raise exception ''Esa boleta ya está en el comprobante %. Si el mismo depósito paga las dos cosas, confírmalo.'', v_previo using errcode = ''P0001'', hint = ''boleta_repetida'';
+    end if;
+  end if;
+  v_op := app.registrar_operacion(jsonb_build_object(''idempotency_key'', ''venta:''');
   perform pg_temp.parche_ventanilla(v_f, 'v_caja := app.inventario_abrir(v_org, v_hoy, p_datos ->> ''caja'');',
     'v_resp := app.obl_texto(p_datos -> ''respaldo'', ''respaldo'', 200, false);
   v_caja := app.venta_abrir(v_org, v_hoy, p_datos ->> ''caja'', v_resp);');
@@ -141,6 +184,13 @@ begin
     'd.operacion_id is not null and not app.es_venta(o.org_id, coalesce(o.revierte_a, o.id)) as con_detalle');
 end $$;
 
+-- En el informe de bases una venta dice lo que se vendió (la glosa del asiento), no el «Cobrado en banco» de su detalle.
+select pg_temp.parche_ventanilla('public.informe_bases(date, date, boolean, int)', 'coalesce(od.glosa, asi.glosa)',
+  'coalesce(case when not app.es_venta(v_org, coalesce(o.revierte_a, o.id)) then od.glosa end, asi.glosa)');
+select pg_temp.parche_ventanilla('public.asiento_ficha(uuid)', 'case o.sentido when ''entrada'' then ''Cobro en caja'' else ''Pago desde caja'' end',
+  'case when k.tipo = ''banco'' then case o.sentido when ''entrada'' then ''Cobro en banco'' else ''Pago desde el banco'' end
+      else case o.sentido when ''entrada'' then ''Cobro en caja'' else ''Pago desde caja'' end end');
+
 -- ---------------------------------------------------------------- cada quien ve sus cajas
 -- «La única de su tipo y moneda» vale sin asignar solo si no es de nadie: la única caja en dólares de otra persona no es de quien cobra.
 create function app.caja_unica_libre(p_org uuid, p_tipo text, p_moneda text) returns uuid language sql stable security definer set search_path = '' as $$
@@ -163,6 +213,21 @@ language sql stable security definer set search_path = '' as $$
     (select a.caja_id from app.caja_usuario a where a.org_id = p_org and a.user_id = app.quien_cobra() and a.tipo = p_tipo and a.moneda = p_moneda and a.habitual),
     app.caja_unica_libre(p_org, p_tipo, p_moneda))
 $$;
+
+-- El aviso «sin caja asignada»: a quien no tiene ninguna y tampoco le sirve la única (porque hay varias o es de otra persona).
+select pg_temp.parche_ventanilla('app.sin_caja(uuid)', '(select count(*) from app.caja k where k.org_id = p_org and k.tipo = t.tipo and k.moneda = t.moneda) > 1',
+  'exists (select 1 from app.caja k where k.org_id = p_org and k.tipo = t.tipo and k.moneda = t.moneda)
+    and app.caja_unica_libre(p_org, t.tipo, t.moneda) is null');
+-- Al crear una cuenta con caja, «la única que había» se reparte solo si de verdad era de todos; y solo entonces se anuncia como tal.
+do $$
+declare
+  v_f regprocedure := 'public.agregar_cuenta_con_uso(uuid, text, text, text, text, boolean, text, text, jsonb)';
+begin
+  perform pg_temp.parche_ventanilla(v_f, 'select (array_agg(k.codigo))[1] into v_otra from app.caja k where k.org_id = v_org and k.tipo = v_sub and k.moneda = p_moneda having count(*) = 1;',
+    'select k.codigo into v_otra from app.caja k where k.id = app.caja_unica_libre(v_org, v_sub, p_moneda);');
+  perform pg_temp.parche_ventanilla(v_f, 'select count(*) = 1 into v_unica from app.caja k where k.org_id = v_org and k.tipo = v_sub and k.moneda = p_moneda;',
+    'v_unica := app.caja_unica_libre(v_org, v_sub, p_moneda) is not null;');
+end $$;
 
 -- Para contar y mostrar, AUX y SEC tienen solo lo que se les asignó (y la auxiliar, la del delegado): nunca «la única».
 select pg_temp.parche_ventanilla('app.exigir_contar(uuid, uuid)', 'k.id in (select app.cajas_de_persona(p_org, auth.uid(), k.tipo, k.moneda))',
