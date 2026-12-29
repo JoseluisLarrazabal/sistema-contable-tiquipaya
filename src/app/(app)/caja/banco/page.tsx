@@ -88,7 +88,7 @@ async function Banco(rol: Rol, searchParams: PageProps<"/caja/banco">["searchPar
               <option value="">El del concepto</option>
               {(fondos.data as { codigo: string; nombre: string; vigente_hasta: string | null }[]).filter((x) => !x.vigente_hasta || x.vigente_hasta >= hoyIso()).map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}</option>)}
             </Selector>
-            <Campo id="bco-importe" name="importe" etiqueta="Importe (Bs)" inputMode="decimal" autoComplete="off" required maxLength={12} />
+            <Campo id="bco-importe" name="importe" etiqueta="Importe (Bs)" inputMode="decimal" autoComplete="off" required maxLength={16} />
             <Campo id="bco-fecha" name="fecha" type="date" etiqueta="Fecha del extracto" required defaultValue={hoyIso()} max={hoyIso()} ayuda="Puede ser de un día ya cerrado, si el mes sigue abierto." />
             <Campo id="bco-ref" name="referencia" etiqueta="Referencia" required maxLength={200} autoComplete="off" spellCheck={false} ayuda="Número de la operación o de la nota del banco." />
             <Campo id="bco-dep" name="depositante" etiqueta="Quién depositó" maxLength={200} autoComplete="off" ayuda="Solo en un depósito de otra persona o empresa." />
