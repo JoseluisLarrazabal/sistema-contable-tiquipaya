@@ -27,7 +27,8 @@ from app.plan_cuentas p cross join (values
   ('4', 'Ingresos', 'acreedora', 'ingreso', false, 'BOB'), ('42', 'Ganancia cambio', 'acreedora', 'ingreso', true, 'BOB'),
   ('5', 'Gastos', 'deudora', 'gasto', false, 'BOB'), ('51', 'Gasto', 'deudora', 'gasto', true, 'BOB'), ('52', 'Perdida cambio', 'deudora', 'gasto', true, 'BOB'))
   v (codigo, nombre, nat, clase, imp, mon);
-select public.marcar_cuenta_deuda(c, t) from (values ('14', 'cobrar'), ('15', 'cobrar'), ('24', 'pagar'), ('25', 'pagar')) v (c, t);
+select public.marcar_cuenta_deuda(c, t) from (values ('15', 'cobrar'), ('24', 'pagar'), ('25', 'pagar')) v (c, t);
+select public.marcar_cuenta_deuda('14', 'cobrar', true); -- fondos a rendir
 select public.guardar_centro_costo('F1', 'Fondo Uno', '2027-01-01');
 select public.configurar_serie(s, s, 0) from unnest(array['EG', 'RC']) s;
 select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '11'), public.guardar_caja('IUS', 'Caja USD', 'ingresos', 'USD', '13');
