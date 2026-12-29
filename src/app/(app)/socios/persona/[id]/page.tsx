@@ -7,7 +7,7 @@ import { enmascarar, formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { afiliar, darBajaAfiliacion, darBajaSocio } from "../../acciones";
-import { Fecha, Motivo, SelectLinea } from "../../campos";
+import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
 import { bloqueos, deudasAlBaja, fichaPersona, idValido } from "../../datos";
 import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
 import { AvisoPagina } from "@/components/aviso-pagina";
@@ -73,7 +73,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           {actuales.map((v) => <li key={v.id}>Vehículo {v.placa_actual ? formatearPlaca(v.placa_actual) : "sin placa"} (código {v.codigo})</li>)}
           {abiertas.map((a) => <li key={a.id}>Afiliación a {a.linea_nombre}</li>)}
         </ul>
-        {avisosBaja.length > 0 && <div className="warns">{avisosBaja.map((t) => <div key={t} className="warn"><Icono nombre="triangle-alert" /><span>{t}</span></div>)}</div>}
+        <AvisosBaja textos={avisosBaja} />
         <FormAccion accion={darBajaSocio} boton="Confirmar la baja">
           <input type="hidden" name="persona" value={p.id} />
           <Fecha id="bs-desde" hoy={hoy} etiqueta="Baja desde" ayuda="Vacía: hoy. No puede ser anterior al último alta o cambio de sus vehículos y afiliaciones." />
@@ -84,7 +84,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
       <div className="soc-cols">
         <div className="soc-col">
           <h2 className="sec">Vehículos de esta persona</h2>
-          <div className="recent">
+          <div className="recent" role="region" aria-label="Vehículos de esta persona" tabIndex={0}>
             <table className="tbl">
               <thead><tr><th scope="col">Placa</th><th scope="col">Código</th><th scope="col">Categoría</th><th scope="col">Modalidad</th></tr></thead>
               <tbody>

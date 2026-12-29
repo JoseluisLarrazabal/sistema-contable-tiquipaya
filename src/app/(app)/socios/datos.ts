@@ -111,21 +111,21 @@ export async function hojasPrevias(id: string): Promise<HojaPrevia[]> {
   return (ok(await sb.from("v_hojas_previas").select("*").eq("vehiculo_id", id).order("gestion", { ascending: false })) ?? []) as HojaPrevia[];
 }
 
-// Lo que conviene cobrar antes de dar de baja a un socio (no lo impide): sus cuentas pendientes y lo que deben sus vehículos.
+// Lo que conviene cobrar antes de dar de baja (no lo impide): las cuentas pendientes del socio (persona null: solo se va un vehículo) y lo que deben los vehículos.
 // Si no se puede leer, lo dice en vez de tumbar la ficha.
-export async function deudasAlBaja(persona: string, vehiculos: Vehiculo[]): Promise<string[]> {
+export async function deudasAlBaja(persona: string | null, vehiculos: Vehiculo[]): Promise<string[]> {
   const sb = await crearCliente();
   const [cuentas, ...cobros] = await Promise.all([
-    sb.rpc("lista_obligaciones", { p_filtros: { tipo: "cobrar", persona_id: persona } }),
+    persona ? sb.rpc("lista_obligaciones", { p_filtros: { tipo: "cobrar", persona_id: persona } }) : null,
     ...vehiculos.map((v) => sb.rpc("cobro_vehiculo", { p_vehiculo: v.id })),
   ]);
   const avisos: string[] = [];
-  const fallo = [cuentas, ...cobros].find((r) => r.error)?.error;
+  const fallo = [cuentas, ...cobros].find((r) => r?.error)?.error;
   if (fallo) {
     console.error(`deudas al dar de baja: ${fallo.code} ${fallo.message}`);
     avisos.push("No se pudo revisar si debe algo: míralo en Cobrar y en Cuentas antes de confirmar.");
   }
-  const totales = (cuentas.data as { totales: { moneda: Moneda; saldo: number }[] } | null)?.totales ?? [];
+  const totales = (cuentas?.data as { totales: { moneda: Moneda; saldo: number }[] } | null)?.totales ?? [];
   for (const t of totales) if (Number(t.saldo) > 0) avisos.push(`Debe ${monto(t.saldo, t.moneda)} en Cuentas.`);
   cobros.forEach((r, i) => {
     const debe = r.data ? deudaDe(leerDatosCobro(r.data as Record<string, unknown>)) : null;

@@ -1,3 +1,4 @@
+import { Icono } from "@/components/icono";
 import { Campo } from "@/components/campo";
 
 export type Linea = { id: string; codigo: string; nombre: string };
@@ -20,4 +21,9 @@ export function SelectLinea({ id, lineas, valor, vacio = "Sin categoría", name 
       </select>
     </div>
   );
+}
+
+// Lo que queda sin cobrar si se confirma la baja.
+export function AvisosBaja({ textos }: { textos: string[] }) {
+  return textos.length > 0 && <div className="warns">{textos.map((t) => <div key={t} className="warn"><Icono nombre="triangle-alert" /><span>{t}</span></div>)}</div>;
 }

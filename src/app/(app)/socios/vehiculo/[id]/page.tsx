@@ -8,10 +8,10 @@ import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
 import { rutaVehiculo } from "@/lib/kardex";
 import { Icono } from "@/components/icono";
 import { autorizarCompra, cambiarCategoria, cambiarPlaca, corregirPlaca, corregirTitular, darBajaVehiculo, guardarHojasPrevias, guardarVehiculo, marcarDerechoTrabajo, reactivarVehiculo, retirarAutorizacion, transferirVehiculo } from "../../acciones";
-import { Fecha, Motivo, SelectLinea } from "../../campos";
+import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
 import { CamposDerecho, CamposModalidad } from "../modalidad";
 import { Campo } from "@/components/campo";
-import { autorizacionHojas, bloqueos, derechoTrabajo, fichaVehiculo, hojasPrevias, idValido, nombrePersona, ultimaGestionPrevia, type Historia } from "../../datos";
+import { autorizacionHojas, bloqueos, derechoTrabajo, deudasAlBaja, fichaVehiculo, hojasPrevias, idValido, nombrePersona, ultimaGestionPrevia, type Historia } from "../../datos";
 import { CamposHojasPrevias } from "./hojas-previas";
 import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
@@ -65,6 +65,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
   const derecho = porHojas ? await derechoTrabajo(id) : null;
   const marcado = derecho !== null && derecho.hasta === null; // sin fecha de fin: se puede quitar; si no, se puede volver a poner
   const unidad = porHojas ? "hojas" : "semanas";
+  const avisosBaja = !soloMira(ctx.rol) && !v.baja_fecha ? await deudasAlBaja(null, [v]) : [];
   const [previas, tope] = conPrevias ? await Promise.all([hojasPrevias(id), ultimaGestionPrevia()]) : [[], 0];
   const pedida = typeof sp.hojas === "string" && /^\d{4}$/.test(sp.hojas) ? Number(sp.hojas) : null;
   const gestionPrevia = pedida !== null && pedida >= 2000 && (tope === null || pedida <= tope) ? pedida : undefined;
@@ -196,6 +197,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
               )}
               <details className="acc" name="acciones">
                 <summary>Dar de baja el vehículo</summary>
+                <AvisosBaja textos={avisosBaja} />
                 <FormAccion accion={darBajaVehiculo} boton="Dar de baja">
                   <input type="hidden" name="vehiculo" value={v.id} />
                   <Fecha id="bj-desde" hoy={hoy} etiqueta="Baja desde" />
