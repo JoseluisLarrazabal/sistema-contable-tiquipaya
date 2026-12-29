@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarCortes, conteoObsoleto, motivoAnulacion, notaAjuste, parsearCantidad, textoDiferencia, totalContado } from "./arqueo.ts";
+import { armarCortes, conteoObsoleto, motivoAnulacion, notaAjuste, parsearCantidad, textoDiferencia, totalContado, contadoEnCero } from "./arqueo.ts";
 
 const BOB = [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1];
 
@@ -52,4 +52,10 @@ test("notaAjuste: un ajuste anulado no dice «Regularizado»", () => {
   assert.deepEqual(notaAjuste({ ...a, anulado: true }),
     ["Ajuste anulado", " (AJ 000001): la diferencia sigue sin regularizar. Cuenta la caja de nuevo."]);
   assert.equal(notaAjuste({ ...a, recibo: null, anulado: null })[0], "Ajuste preparado");
+});
+
+test("contar cero se confirma; con dólares contados no está vacía", () => {
+  assert.equal(contadoEnCero(0, 0), true);
+  assert.equal(contadoEnCero(0, 500), false);
+  assert.equal(contadoEnCero(100, 0), false);
 });

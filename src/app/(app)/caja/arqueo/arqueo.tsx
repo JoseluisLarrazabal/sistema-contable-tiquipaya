@@ -7,7 +7,7 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { Icono } from "@/components/icono";
 import { ArqueoImpreso } from "@/components/arqueo-impreso";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, SIN_CANTIDADES, textoDiferencia, totalContado } from "@/lib/arqueo";
+import { armarCortes, conteoObsoleto, ETIQUETA_ESTADO, moneda, montoMoneda, notaAjuste, parsearCantidad, SIN_CANTIDADES, textoDiferencia, totalContado, contadoEnCero } from "@/lib/arqueo";
 import { avisoPosterior } from "@/lib/cierre";
 import { cerrarConteo, detalleConteo, guardarConteo, type Conteo, type Respuesta } from "./acciones";
 import { imprimirComo } from "@/lib/imprimir";
@@ -30,7 +30,8 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   const [justificar, setJustificar] = useState(false);
   const [just, setJust] = useState("");
   const [error, setError] = useState("");
-  const [preguntaCero, setPreguntaCero] = useState(false); // se contó cero y el sistema espera dinero
+  const [preguntaCero, setPreguntaCero] = useState(false); // se contó cero: se confirma antes de guardar
+  const preguntaRef = useRef<HTMLDivElement>(null);
   const [motivo, setMotivo] = useState("");
   const [exigido, setExigido] = useState(false); // la base pidió el motivo aunque esta pantalla no lo sabía
   const pideMotivo = datos.pide_motivo || exigido;
@@ -67,6 +68,8 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
     } catch { /* sin almacenamiento o dato dañado: se empieza de cero */ }
   }, [guardado]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (preguntaCero) preguntaRef.current?.focus(); }, [preguntaCero]);
+
   // El foco va al resultado cuando se guarda o se cierra.
   useEffect(() => { if (conteo) resultadoRef.current?.focus(); }, [conteo?.conteo_id, conteo?.estado]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -96,7 +99,8 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
     if (cant.every((x) => x.trim() === "")) { setError(SIN_CANTIDADES); refs.current[0]?.focus(); return; }
     if (hayMalas) { setError("Hay una cantidad que no es un número entero. Revisa los campos marcados."); refs.current[malas.indexOf(true)]?.focus(); return; }
     if (pideMotivo && motivo.trim().length < 3) { setError("Esta caja ya se contó: escribe el motivo del nuevo conteo (al menos 3 letras)."); motivoRef.current?.focus(); return; }
-    if (!vacia && total === 0 && cents(datos.esperado) > 0) { setError(""); setPreguntaCero(true); return; }
+    // Siempre, sin mirar el saldo: el de esta pantalla puede ser viejo.
+    if (!vacia && contadoEnCero(total, totalUsd)) { setError(""); setPreguntaCero(true); return; }
     conRed(async () => aplicar(await guardarConteo(clave.current, datos.caja.id, armarCortes(datos.cortes, cant), pideMotivo ? motivo : "", armarCortes(cortesUsd, cant.slice(nCaja))), olvidar));
   };
   const cerrar = () => {
@@ -185,9 +189,9 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
               )}
               <p role="alert" className="err">{error && <><Icono nombre="circle-alert" /><span>{error}</span></>}</p>
               {preguntaCero && (
-                <div className="warn eg-dup" role="alert">
+                <div ref={preguntaRef} tabIndex={-1} className="warn eg-dup" role="alert">
                   <Icono nombre="triangle-alert" />
-                  <span>Contaste {montoMoneda(0, mon)} y el sistema espera {montoMoneda(cents(datos.esperado), mon)}: falta todo el dinero. ¿La caja de verdad está vacía?</span>
+                  <span>Contaste {montoMoneda(0, mon)}. ¿La caja de verdad está vacía?</span>
                   <button type="button" className="btn" disabled={pendiente} onClick={() => guardar(true)}>Sí, la caja está vacía: guardar</button>
                   <button type="button" className="enlace" onClick={() => { setPreguntaCero(false); refs.current[0]?.focus(); }}>Volver a contar</button>
                 </div>
