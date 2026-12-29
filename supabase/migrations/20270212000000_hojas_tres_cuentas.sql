@@ -71,6 +71,7 @@ create function public.reconocer_deuda_hojas(p_clave text, p_vehiculo uuid, p_ge
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
   perform app.exigir_rol('CON');
+  perform p_clave, p_vehiculo, p_gestion, p_fecha, p_importe_esperado; -- la firma se conserva; sin esto db lint los marca sin usar
   raise exception 'las deudas de hojas ya no se registran: lo pendiente no genera cuenta por cobrar y se contabiliza recién al cobrarlo' using errcode = 'P0001';
 end $$;
 revoke all on function public.reconocer_deuda_hojas(text, uuid, integer, date, numeric) from public, anon;
