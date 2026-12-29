@@ -1,7 +1,7 @@
 -- KAR-03 y AUX-02: nivelación, hojas previas y frecuencias. El reloj se simula con app.hoy(uuid) (test.hoy), como en la 101.
 -- Calendario por defecto: la gestión 2026 va del 29-dic-2025 al 27-dic-2026; la 2027 empieza el lunes 28-dic-2026.
 begin;
-select plan(230);
+select plan(231);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$ ;
 select set_config('test.hoy', '2026-12-28', true);
@@ -294,13 +294,13 @@ select pg_temp.aux();
 select matches(pg_temp.err($$select pg_temp.cob(20, 'vr', array['2026-12-28']::date[], 90)$$), '^P0001: el vehículo 4001RAD es radio movil: corresponde cobrar la frecuencia semanal', 'hoja a un radiomóvil: dice que corresponde la frecuencia semanal');
 select matches(pg_temp.err($$select pg_temp.cob(20, 'vv', array['2026-12-28']::date[], 90)$$), '^P0001: el vehículo 5001VOL es camioneta: corresponde cobrar la frecuencia de camionetas', 'hoja a una volqueta: su frecuencia');
 -- Radiomóviles y volqueta siguen la misma regla que las hojas: sin las semanas de 2026 no se les vende 2027.
-select matches(pg_temp.err($$select pg_temp.fr(20, 'vr', array['2026-12-28']::date[], 50)$$), '^P0001: al vehículo 4001RAD le faltan 52 semanas de la gestión 2026: primero hay que nivelar', 'radiomóvil sin semanas de 2026: bloqueado');
-select matches(pg_temp.err($$select pg_temp.fr(20, 'vv', array['2026-12-28']::date[], 60)$$), '^P0001: al vehículo 5001VOL le faltan 52 semanas de la gestión 2026', 'volqueta también');
+select matches(pg_temp.err($$select pg_temp.fr(20, 'vr', array['2026-12-28']::date[], 50)$$), '^P0001: el vehículo 4001RAD debe la semana 49 de 2026: la frecuencia se paga en orden', 'radiomóvil sin semanas de 2026: primero la más antigua desde su alta');
+select matches(pg_temp.err($$select pg_temp.fr(20, 'vv', array['2026-12-28']::date[], 60)$$), '^P0001: el vehículo 5001VOL debe la semana 49 de 2026', 'volqueta también');
 select pg_temp.con();
 -- 52: radiomóvil y camioneta no tienen el mínimo de 48 (plan-reglas-hojas.md).
 select public.guardar_hojas_previas(pg_temp.v(k), 2026, 52, false, null) from unnest(array['vr', 'vr2', 'vv']) k;
 select pg_temp.aux();
-select matches(pg_temp.err($$select pg_temp.niv(20, 'vr', 2026, 50)$$), '^P0001: al vehículo 4001RAD no le falta ninguna semana de la gestión 2026', 'radiomóvil con 52: nada que nivelar');
+select matches(pg_temp.err($$select pg_temp.niv(20, 'vr', 2026, 50)$$), '^P0001: la frecuencia no se nivela', 'el radiomóvil no se nivela');
 select matches(pg_temp.err($$select pg_temp.fr(20, 'v2', array['2026-12-28']::date[], 54)$$), '^P0001: el vehículo 1002ABC es hoja ruta: corresponde cobrar hojas de ruta y su nivelación', 'frecuencia semanal a una hoja de ruta');
 select matches(pg_temp.err($$select pg_temp.fr(20, 'vv', array['2026-12-28']::date[], 54)$$), '^P0001: el total cambió: ahora es Bs 60.00 y esperabas Bs 54', 'la volqueta se cobra con su tarifa, no con la del radiomóvil');
 select pg_temp.con();
@@ -325,7 +325,7 @@ select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-04', '20
 select is((select count(*)::int from app.kardex_cobro where vehiculo_id = pg_temp.v('vr')), 1, 'sin dejar nada a medias');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2026-12-28']::date[], 90)$$), '^P0001: el total cambió: ahora es Bs 54.00 y esperabas Bs 90', 'total distinto');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-11']::date[], 54)$$), '^P0001: la semana del 2027-01-11 aún no se puede cobrar', 'dos semanas adelante: aún no');
-select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2026-12-21']::date[], 54)$$), '^P0001: la semana del 2026-12-21 es de una gestión anterior', 'la gestión anterior se regulariza aparte');
+select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2026-12-21']::date[], 54)$$), '^P0001: la semana del 2026-12-21 no se debe', 'de la gestión anterior, pagada entera, no se vende nada');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-05']::date[], 54)$$), '^P0001: cada semana se indica por su lunes', 'un martes no es una semana');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr', array['2027-01-04', '2027-01-04']::date[], 108)$$), '^P0001: hay semanas repetidas', 'semanas repetidas');
 select matches(pg_temp.err($$select pg_temp.fr(31, 'vr3', array['2027-01-04']::date[], 54)$$), '^P0001: el vehículo está dado de baja', 'vehículo de baja');
@@ -355,7 +355,7 @@ select is((select tipo from app.kardex_cobro where vehiculo_id = pg_temp.v('vv')
 
 -- ============================================================ lecturas
 select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('v1'))) k), 'atrasadas,cobra,concepto,habitual,motivo,nivelacion,precio,semanas,vehiculo', 'claves de una hoja de ruta');
-select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('vr'))) k), 'cobra,concepto,motivo,nivelacion,precio,semanas,vehiculo', 'claves de un radiomóvil: las mismas');
+select is((select string_agg(k, ',' order by k) from jsonb_object_keys(public.cobro_vehiculo(pg_temp.v('vr'))) k), 'cobra,concepto,motivo,precio,semanas,vehiculo', 'claves de un radiomóvil: sin aviso de nivelación');
 select is((public.cobro_vehiculo(pg_temp.v('vr')) ->> 'cobra') || ' ' || (public.cobro_vehiculo(pg_temp.v('vr')) ->> 'precio') || ' ' || (public.cobro_vehiculo(pg_temp.v('vr')) -> 'concepto' ->> 'codigo'), 'frecuencia_semanal 54.00 FRSEM', 'radiomóvil: frecuencia semanal a Bs 54');
 select is((select jsonb_array_length(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas')), 2, 'semanas: la 1 y la 2 de 2027');
 select is((select (s ->> 'recibo') from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas') s where (s ->> 'semana')::int = 2), 'FR 000002', 'con el recibo que pagó cada semana');
@@ -388,14 +388,17 @@ select is((select string_agg(placa || ' ' || titular || ' ' || gestion || '/' ||
   '4001RAD Juan Pérez 2027/6 debe 4;4002RAD Juan Pérez 2027/6 debe 4;5001VOL Juan Pérez 2027/6 debe 5', 'el 1-feb-2027 (semana 6): los radiomóviles pagaron 2 de 6 y la volqueta 1');
 select is((select count(*)::int from app.kardex_cobro where tipo = 'frecuencia_semanal' and vehiculo_id in (pg_temp.v('vr'), pg_temp.v('vr2')) and anulada_por is null), 4, 'las pagadas');
 -- Quien pagó la semana actual pero debe anteriores sigue en la lista, y primero va quien más debe.
-select lives_ok($$select pg_temp.fr(300, 'vr', array['2027-02-01']::date[], 54)$$, 'vr paga la semana actual (6)');
+select lives_ok($$select pg_temp.fr(300, 'vr', array['2027-01-11']::date[], 54)$$, 'vr paga la más antigua que debe (3)');
 select is((select string_agg(placa || ' debe ' || debe, ';' order by ordinality) from public.frecuencias_pendientes() with ordinality), '5001VOL debe 5;4002RAD debe 4;4001RAD debe 3', 'vr sigue pendiente con 3; va primero quien más debe');
 select set_config('test.hoy', '2028-12-27', true);
-select is((select count(*)::int from public.frecuencias_pendientes()), 0, 'el 27-dic-2028 no tiene semana: sin pendientes');
+select is((select string_agg(placa || ' ' || gestion || '/' || semana || ' debe ' || debe, ';' order by placa) from public.frecuencias_pendientes()),
+  '4001RAD 2028/52 debe 101;4002RAD 2028/52 debe 102;5001VOL 2028/52 debe 103', 'el 27-dic-2028 no tiene semana: quien debe atrasadas sigue en la lista');
+select is((select concat_ws(' ', count(*) filter (where s ? 'debe'), count(*) filter (where s ? 'orden'), min(s ->> 'lunes'), max(s ->> 'lunes'))
+  from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas') s), '101 1 2027-01-18 2029-01-01', 'y la ventanilla ofrece las mismas, más la siguiente');
 select is((select count(*)::int from jsonb_array_elements(public.cobro_vehiculo(pg_temp.v('vr')) -> 'semanas') s where (s ->> 'actual')::boolean), 0, 'ni semana actual en la pantalla');
 select matches(pg_temp.err($$select pg_temp.fr(50, 'vr', array['2028-12-25']::date[], 54)$$), '^P0001: la semana del 2028-12-25 aún no se puede cobrar', 'el lunes sin gestión no se cobra');
 select matches(pg_temp.err($$select pg_temp.niv(50, 'v2', 2029, 90)$$), '^P0001: solo se pueden nivelar gestiones anteriores a la 2029, no la 2029', 'se nivela cualquier gestión anterior a la que se cobra');
-select matches(pg_temp.err($$select pg_temp.fr(50, 'vr', array['2029-01-01']::date[], 54)$$), '^P0001: al vehículo 4001RAD le faltan 49 semanas de la gestión 2027', 'la semana 1 de 2029 se bloquea por las gestiones que debe, la más antigua primero');
+select matches(pg_temp.err($$select pg_temp.fr(50, 'vr', array['2029-01-01']::date[], 54)$$), '^P0001: el vehículo 4001RAD debe la semana 4 de 2027', 'la semana 1 de 2029 no sale sin las atrasadas, la más antigua primero');
 select pg_temp.con();
 select public.guardar_hojas_previas(pg_temp.v('vr'), 2027, 49, false, null); -- radiomóvil: hasta 52
 select public.guardar_hojas_previas(pg_temp.v('vr'), 2028, 52, false, null);

@@ -47,7 +47,6 @@ async function Cuentas({ searchParams }: { searchParams: PageProps<"/cuentas">["
         <h1 id="cta-t" className="h1-soc">CxC y CxP</h1>
         <span className="frm-pie">
           {filas.some((f) => !q.persona || f.estado !== "anulada") && <a className="btn" href={rutaCuentas({ tipo: q.tipo, persona: q.persona, estado: q.estado }).replace("/cuentas", "/cuentas/excel")}>{q.persona ? "Estado de cuenta en Excel" : "Descargar en Excel"}</a>}
-          <Link href="/cuentas/hojas" className="btn">Deudas de hojas</Link>
           {registra && (Object.keys(TIPOS) as Tipo[]).map((t) => (
             <Link key={t} href={`/cuentas/nueva?tipo=${t}`} className={t === q.tipo ? "btn btn-primary" : "btn"}>Nueva {TIPOS[t].titulo.toLowerCase()}</Link>
           ))}

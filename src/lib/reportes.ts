@@ -34,7 +34,10 @@ export type CajaReporte = { tipo: "ingresos" | "ahorro"; desde: string; hasta: s
 // REP-05: una fila por recibo; semanas solo consta cuando el recibo cobró semanas ya transcurridas.
 export type Nivelacion = { fecha: string; recibo: string; placa: string | null; titular: string | null; concepto: string; gestiones: number[];
   semanas: { gestion: number; semana: number }[] | null; cantidad: number; bs: number; usd: number; anulado: boolean; anula: string | null };
-export type Nivelaciones = { desde: string; hasta: string; filas: Nivelacion[]; total: Cifras };
+// gestion null: la actual. frecuencia: las de antes de que la frecuencia dejara de nivelarse.
+export type ResumenNivelacion = { gestion: number | null; frecuencia: boolean; cantidad: number; bs: number; usd: number };
+export type Nivelaciones = { desde: string; hasta: string; filas: Nivelacion[]; total: Cifras; resumen?: ResumenNivelacion[] };
+export const etiquetaNivelacion = (x: ResumenNivelacion) => `${x.frecuencia ? "Frecuencias" : "Nivelación"}, gestión ${x.gestion ?? "actual"}`;
 
 // Lo pagado desde la ficha de la deuda no pasa por el kardex de cobros, de donde sale el reporte.
 export const NOTA_NIVELACIONES = "No incluye las hojas atrasadas que se pagaron en «CxC y CxP», desde la ficha de la deuda.";
