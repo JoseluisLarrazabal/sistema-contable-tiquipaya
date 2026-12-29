@@ -815,7 +815,7 @@ h3.arq-cap { padding-inline: 0; }
 .rep-resumen .num { text-align: right; white-space: nowrap; }
 .rep-resumen .rep-total th, .rep-resumen .rep-total td { border-top: 2px solid var(--color-ink); border-bottom: 2px solid var(--color-ink); background: var(--color-accent-weak); }
 .rep-pie { margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--color-rule); font-size: 12px; color: var(--color-ink-mute); }
-@media (max-width: 760px) { .rep-atajos { margin-left: 0; width: 100%; } .rep-hoja { padding: 12px; } .rep-cab { flex-direction: column; } .rep-tabs a { padding: 4px 10px; } }
+@media screen and (max-width: 760px) { .rep-atajos { margin-left: 0; width: 100%; } .rep-hoja { padding: 12px; } .rep-cab { flex-direction: column; } .rep-tabs a { padding: 4px 10px; } }
 /* Informe a las bases: rubro con su subtotal y sus cuentas debajo, con sangría. */
 .inf-rubro th, .inf-rubro td { font-weight: 700; color: var(--color-ink); font-size: 14px; border-bottom: 1px solid var(--color-rule); }
 .inf-cuenta > :first-child { padding-left: 24px; }
@@ -1024,7 +1024,8 @@ h3.arq-cap { padding-inline: 0; }
 /* El Diario, en carta vertical. */
 @page lib-v { size: letter portrait; margin: 12mm 10mm 14mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt Helvetica, Arial, sans-serif; } }
 .lib-hoja.lib-vertical { page: lib-v; }
-@media (max-width: 760px) {
+/* Solo pantalla: la carta vertical mide menos de 760px y al imprimir se activaban. */
+@media screen and (max-width: 760px) {
   .lib-form .field, .lib-form .field.lib-cuenta { flex: 1 1 100%; max-width: none; }
   .lib-form .field:not(.lib-cuenta) { flex-basis: calc(50% - 6px); min-width: 0; }
   /* En el teléfono solo queda fijo el número: la fecha ocuparía la mitad de la pantalla. */
