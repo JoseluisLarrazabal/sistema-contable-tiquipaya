@@ -254,7 +254,7 @@ select throws_ok('select public.resumen_dia()', '42501', null, 'VEN no lo ve');
 select pg_temp.como('FIS');
 select throws_ok('select public.resumen_dia()', '42501', null, 'FIS no lo ve');
 reset role;
-select ok(not has_function_privilege('anon', 'public.resumen_dia(date)', 'execute'), 'sin sesión tampoco');
+select ok(not has_function_privilege('anon', 'public.resumen_dia(date, date)', 'execute'), 'sin sesión tampoco');
 
 select * from finish();
 rollback;

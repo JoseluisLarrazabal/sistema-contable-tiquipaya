@@ -119,7 +119,7 @@ export function leerConfiguracion(textos, hoy = hoyIso()) {
       else if (!bancosListos.has(f.pasa_a)) { avisos.push(`La caja ${f.codigo} queda sin banco de destino: ${f.pasa_a} está por validar.`); x.pasa_a = ""; }
     }
     if (t === "cuenta_deuda") {
-      if (!["cobrar", "pagar"].includes(f.valor)) mal("catalogos", f.n, "en una cuenta de deudas, valor es «cobrar» o «pagar».");
+      if (!["cobrar", "pagar", "rendir"].includes(f.valor)) mal("catalogos", f.n, "en una cuenta de deudas, valor es «cobrar», «pagar» o «rendir».");
       cuentaUsable("catalogos", f, f.codigo);
     }
     listos[t].push(x);
@@ -370,8 +370,10 @@ export function planificar({ listos, cuentas }, base) {
       llamadas: [llama("guardar_feriados", { p_feriados: nuevos })] });
   }
   for (const d of listos.cuenta_deuda) {
-    paso(`cuenta de deudas ${d.codigo} (${d.valor})`, base.cuentasDeuda.find((x) => x.cuenta_codigo === d.codigo), { tipo: d.valor },
-      [llama("marcar_cuenta_deuda", { p_cuenta: d.codigo, p_tipo: d.valor })]);
+    // «rendir» es una cuenta por cobrar cuyas deudas se rinden (anticipos y fondos a rendir).
+    const rinde = d.valor === "rendir", tipo = rinde ? "cobrar" : d.valor;
+    paso(`cuenta de deudas ${d.codigo} (${d.valor})`, base.cuentasDeuda.find((x) => x.cuenta_codigo === d.codigo), { tipo, rinde },
+      [llama("marcar_cuenta_deuda", { p_cuenta: d.codigo, p_tipo: tipo, p_rinde: rinde })]);
   }
 
   const fijarUso = (c) => {

@@ -39,6 +39,11 @@ async function Deudas(rol: Rol) {
     <FormAccion accion={marcarCuentaDeuda} boton={`Marcar como «${TIPOS[tipo].titulo.toLowerCase()}»`} aviso>
       <input type="hidden" name="tipo" value={tipo} />
       <SelectorCuenta etiqueta={`Cuenta ${TIPOS[tipo].titulo.toLowerCase()} (${clase})`} cuentas={libres.filter((c) => c.clase === clase && noEsDinero(c))} />
+      {tipo === "cobrar" && (
+        <div className="field cfg-confirma frm-todo">
+          <label><input type="checkbox" name="rinde" /><span>Sus deudas se rinden: es dinero entregado para gastar, que se devuelve o se justifica. Un préstamo solo se cobra.</span></label>
+        </div>
+      )}
     </FormAccion>
   );
 
@@ -50,11 +55,11 @@ async function Deudas(rol: Rol) {
         <AvisoPagina />
         {marcadas.length === 0 ? <p>Todavía no hay cuentas marcadas.</p> : (
           <Tabla etiqueta="Cuentas de deudas">
-            <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Uso</th><th scope="col">Moneda</th>{edita && <th scope="col">Acción</th>}</tr></thead>
+            <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Uso</th><th scope="col">Moneda</th><th scope="col">Se rinde</th>{edita && <th scope="col">Acción</th>}</tr></thead>
             <tbody>
               {marcadas.map((m) => (
                 <tr key={m.cuenta_codigo}>
-                  <td className="num">{m.cuenta_codigo}</td><td>{m.nombre ?? "No está en el plan vigente"}</td><td>{TIPOS[m.tipo].titulo}</td><td>{m.moneda ?? "—"}</td>
+                  <td className="num">{m.cuenta_codigo}</td><td>{m.nombre ?? "No está en el plan vigente"}</td><td>{TIPOS[m.tipo].titulo}</td><td>{m.moneda ?? "—"}</td><td>{m.tipo === "pagar" ? "—" : m.rinde ? "Sí" : "No"}</td>
                   {edita && (
                     <td>
                       <FormAccion accion={desmarcarCuentaDeuda} boton="Desmarcar" aviso>

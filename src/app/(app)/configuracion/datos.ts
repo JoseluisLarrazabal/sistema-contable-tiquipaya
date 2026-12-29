@@ -156,9 +156,9 @@ export async function cuentasImputables(): Promise<CuentaImputable[]> {
   return todas.filter((c) => !deCaja.has(c.codigo));
 }
 
-export type CuentaDeuda = { cuenta_codigo: string; tipo: "cobrar" | "pagar"; nombre: string | null; moneda: string | null };
+export type CuentaDeuda = { cuenta_codigo: string; tipo: "cobrar" | "pagar"; nombre: string | null; moneda: string | null; rinde: boolean };
 export async function cuentasDeuda(): Promise<CuentaDeuda[]> {
-  return ok(await (await crearCliente()).from("v_cuentas_deuda").select("cuenta_codigo,tipo,nombre,moneda").order("cuenta_codigo"));
+  return ok(await (await crearCliente()).from("v_cuentas_deuda").select("cuenta_codigo,tipo,nombre,moneda,rinde").order("cuenta_codigo"));
 }
 
 export type CierreConfig = {
