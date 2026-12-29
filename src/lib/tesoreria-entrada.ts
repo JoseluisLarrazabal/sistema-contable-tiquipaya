@@ -17,11 +17,14 @@ export function vehiculoDelAhorro(v: { vehiculo_id: string | null; placa: string
   if (!v.vehiculo_id) return "Sin vehículo";
   return [v.placa && formatearPlaca(v.placa), v.movil && `Móvil ${v.movil}`, v.linea && `Línea ${v.linea}`].filter(Boolean).join(" · ") || "Sin placa";
 }
-// La fila del buscador, si en ella se ahorra: un vehículo de hoja de ruta en servicio. La base lo vuelve a exigir.
+// anterior: hoy otra persona es titular del vehículo; baja: dado de baja sin otro titular.
+export const estadoDelVehiculo = (s: { anterior: boolean; baja?: boolean }) => (s.anterior ? "titular anterior" : s.baja ? "dado de baja" : "");
+// La fila del buscador, si sirve: hoy solo un vehículo de hoja de ruta en servicio; con un papel del talonario también uno dado de baja
+// (vale si la baja es posterior al papel); al corregir un depósito, cualquier vehículo. La base lo vuelve a exigir.
 export type VehiculoElegido = { persona_id: string; vehiculo_id: string; nombre: string; codigo: string; texto: string };
-export function vehiculoElegido(x: Fila): VehiculoElegido | null {
-  if (!x.vehiculo_id || x.modalidad !== "hoja_ruta" || x.baja_fecha) return null;
-  const vehiculo = vehiculoDelAhorro({ vehiculo_id: x.vehiculo_id, placa: x.placa_actual, linea: x.linea });
+export function vehiculoElegido(x: Fila, admite: "hoy" | "papel" | "cualquiera" = "hoy"): VehiculoElegido | null {
+  if (!x.vehiculo_id || (admite !== "cualquiera" && (x.modalidad !== "hoja_ruta" || (admite === "hoy" && x.baja_fecha)))) return null;
+  const vehiculo = vehiculoDelAhorro({ vehiculo_id: x.vehiculo_id, placa: x.placa_actual ?? x.placa_coincidente, linea: x.linea });
   return { persona_id: x.persona_id, vehiculo_id: x.vehiculo_id, nombre: x.nombre, codigo: x.persona_codigo, texto: `${x.nombre} · Cód. ${x.persona_codigo} · ${vehiculo}` };
 }
 

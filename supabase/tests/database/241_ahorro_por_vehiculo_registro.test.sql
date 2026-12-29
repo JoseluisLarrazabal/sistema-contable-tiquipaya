@@ -1,6 +1,6 @@
 -- Parte D: registrar, corregir y proponer el ahorro por vehículo; quién puede y qué responde a la web anterior.
 begin;
-select plan(31);
+select plan(47);
 
 insert into auth.users (id, email)
 select ('a2410000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, rol || '@test.local'
@@ -9,7 +9,8 @@ insert into app.org (id, nombre) values ('a2410000-0000-0000-0000-0000000000f0',
 insert into app.usuario_rol (org_id, user_id, rol)
 select 'a2410000-0000-0000-0000-0000000000f0', id, upper(split_part(email, '@', 1))::app.rol from auth.users where id::text like 'a2410000-%';
 
-create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select date '2027-06-16' $$;
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
+  select coalesce((app.contingencia() ->> 'fecha')::date, nullif(current_setting('test.hoy', true), '')::date, date '2027-06-16') $$;
 create function pg_temp.como(n int) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"a2410000-0000-0000-0000-%s","role":"authenticated"}', lpad(n::text, 12, '0')), true) $$;
 
@@ -84,7 +85,6 @@ select pg_temp.como(2);
 select is(pg_temp.err(format('select public.corregir_ahorro(%L, %L, ''era de otra'')', pg_temp.id('a1'), pg_temp.v('ana'))),
   'P0001: Elige el vehículo correcto. Si no lo ves, recarga la página.', 'la web anterior (solo la persona) recibe un error claro');
 select is(pg_temp.mover('a1', 'v1'), 'P0001: El depósito ya es de ese vehículo.', 'al mismo vehículo, no');
-select matches(pg_temp.mover('a1', 'radio'), '^P0001: Ese vehículo no ahorra', 'a uno que no ahorra, no');
 select is(pg_temp.mover('a1', 'va', 'juan'), 'P0001: Ese vehículo no es de ese socio.', 'ni con un nombre que no es el de su titular');
 select is(pg_temp.mover('a1', 'va'), 'ok', 'se pasa a otro vehículo');
 select is(pg_temp.saldos('juan') || ' | ' || pg_temp.saldos('ana'), '1002ABC 30.00 | 2000ABC 10.00', 'sale de uno y entra en el otro, a nombre de su titular');
@@ -103,6 +103,47 @@ select results_eq($$select nombre, placas, importe from public.ahorro_habitual_l
 select matches(pg_temp.err(format('select public.guardar_ahorro_habitual(null, 5, %L)', pg_temp.v('radio'))), '^P0001: Ese vehículo no ahorra', 'no en uno que no ahorra');
 select public.transferir_vehiculo(pg_temp.v('v2'), pg_temp.v('ana'), date '2027-06-16', 'venta');
 select is((select count(*)::int from public.ahorro_habitual_lista(p_vehiculo => pg_temp.v('v2'))), 0, 'quien lo compra no hereda el monto');
+
+-- ============================================================ corregir: vale el titular del día del depósito, no el de hoy
+select set_config('test.hoy', '2027-06-10', true);
+select is(pg_temp.ahorro('v1-antes', 'juan', 'v1'), 'ok', 'depósito de antes de las ventas');
+select is(pg_temp.ahorro('v1-otro', 'juan', 'v1'), 'ok', 'y otro');
+select set_config('test.hoy', '', true);
+reset role;
+insert into ids select 'v3', public.registrar_vehiculo('V3', 'hoja_ruta', null, '1003ABC', (select v from ids where k = 'ana'), date '2027-06-16');
+set local role authenticated;
+select results_eq($$select nombre, del_dia from public.ahorro_titular(pg_temp.v('v2'), '2027-06-10')$$, $$values ('Juan Ficticio', true)$$,
+  'el titular de ese día, aunque después se vendió');
+select results_eq($$select nombre, del_dia from public.ahorro_titular(pg_temp.v('v3'), '2027-06-10')$$, $$values ('Ana Ficticia', false)$$,
+  'si ese día no tenía, el de ahora');
+select is(public.corregir_ahorro(p_operacion => pg_temp.id('v1-antes'), p_persona => null, p_motivo => 'era de otro', p_vehiculo => pg_temp.v('v2')) ->> 'persona',
+  'Juan Ficticio', 'vendido después: queda a nombre de quien era titular, y la respuesta lo dice');
+select is(pg_temp.mover('v1-otro', 'v2', 'ana'), 'ok', 'quien es titular hoy también se acepta si se la nombra');
+select set_config('test.hoy', '2027-06-10', true);
+select is(pg_temp.ahorro('v1-baja', 'juan', 'v1'), 'ok', 'otro depósito');
+select set_config('test.hoy', '', true);
+select is(pg_temp.mover('v1-baja', 'baja'), 'ok', 'a un vehículo dado de baja después: se corrige igual');
+
+-- ============================================================ talonario: vale la fecha del papel
+create function pg_temp.papel(p_fecha date, p_num text, p_persona text, p_veh text) returns text language sql as $$
+  select pg_temp.err(format('select public.registrar_contingencia(%L, ''a2410000-0000-0000-0000-000000000002'', %L, ''registrar_ahorro'', %L)', p_fecha, p_num,
+    jsonb_build_object('p_clave', gen_random_uuid(), 'p_datos', jsonb_build_object('persona_id', pg_temp.v(p_persona), 'vehiculo_id', pg_temp.v(p_veh), 'importe', 5, 'moneda', 'BOB')))) $$;
+grant execute on function pg_temp.papel(date, text, text, text) to authenticated;
+select is(pg_temp.papel('2027-06-10', '1', 'juan', 'v2'), 'ok', 'vendido después del papel: se registra a nombre del que vendió');
+select is(pg_temp.papel('2027-06-10', '2', 'juan', 'baja'), 'ok', 'dado de baja después del papel: se registra');
+select matches(pg_temp.papel('2027-06-16', '3', 'juan', 'v2'), 'no es de ese socio', 'con la fecha ya vendida, no');
+select matches(pg_temp.papel('2027-06-17', '4', 'juan', 'v1'), '^P0001', 'ni con fecha futura');
+
+-- ============================================================ derecho al trabajo: no se ahorra
+reset role;
+insert into app.derecho_trabajo (org_id, vehiculo_id, desde, motivo) values ('a2410000-0000-0000-0000-0000000000f0', pg_temp.v('va'), '2027-06-14', 'carta ficticia');
+select is(app.cobro_vehiculo_habitual('a2410000-0000-0000-0000-0000000000f0', pg_temp.v('va'), '{"cobra":"hoja"}') -> 'habitual' ->> 'importe', null,
+  'Cobrar no propone el habitual');
+set local role authenticated;
+select matches(pg_temp.ahorro('dt', 'ana', 'va'), 'derecho al trabajo', 'ni por separado');
+select matches(pg_temp.err(format('select public.guardar_ahorro_habitual(null, 9, %L)', pg_temp.v('va'))), 'derecho al trabajo', 'ni se pone habitual');
+select is(pg_temp.err(format('select public.guardar_ahorro_habitual(null, null, %L)', pg_temp.v('va'))), 'ok', 'quitarlo sí se puede');
+select is(pg_temp.papel('2027-06-10', '5', 'ana', 'va'), 'ok', 'un papel de antes de la marca se registra');
 
 select * from finish();
 rollback;

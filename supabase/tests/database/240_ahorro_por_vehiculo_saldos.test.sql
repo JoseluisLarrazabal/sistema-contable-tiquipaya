@@ -116,21 +116,13 @@ select ok(pg_temp.cuadra(), 'y todo sigue cuadrando');
 select is(pg_temp.devuelve('d8', 'ana', null, 10), 'ok', 'sin mandar el vehículo y con un solo saldo, se usa ese');
 select is((select vehiculo_id from app.operacion where idempotency_key = 'ahorro:d8'), pg_temp.v('v2'), 'y queda anotado el vehículo');
 
--- ============================================================ devoluciones anteriores a la regla (sin vehículo, contra ahorros de un vehículo)
+-- ============================================================ dado de baja sin otro titular no es «de otro titular»
 select pg_temp.ahorra('a5', 'juan', 'v1', 100);
-reset role;
-set constraints all immediate;
-set constraints all deferred;
-alter table app.operacion disable trigger operacion_ahorro_saldo;
-insert into ids values ('vieja', app.registrar_operacion(jsonb_build_object('idempotency_key', 'ahorro:vieja', 'sentido', 'salida', 'caja', 'AHO',
-  'persona_id', (select v from ids where k = 'juan'), 'lineas', '[{"concepto":"AHORRO","cantidad":1,"importe":40}]'::jsonb)));
-set constraints all immediate;
-set constraints all deferred;
-alter table app.operacion enable always trigger operacion_ahorro_saldo;
-set local role authenticated;
-select results_eq($$select placa, saldo from public.ahorro_por_vehiculo(pg_temp.v('juan')) where saldo <> 0$$, $$values ('1001ABC', 60.00)$$,
-  'lo devuelto antes sin vehículo se descuenta: las filas suman lo que la persona tiene');
-select is(pg_temp.devuelve('d9', 'juan', 'v1', 100), 'El socio tiene ahorrado Bs 60.00 por la placa 1001ABC y no se le puede devolver más.', 'y el tope es ese');
+select public.dar_baja_vehiculo(pg_temp.v('v1'));
+select results_eq($$select placa, saldo, anterior, baja from public.ahorro_por_vehiculo(p_vehiculo => pg_temp.v('v1'))$$,
+  $$values ('1001ABC', 100.00, false, true)$$, 'se marca la baja, no un titular anterior');
+select is((select string_agg(distinct coalesce(vehiculo_id::text, 'sin'), ',') || ' ' || count(*) from public.ahorro_movimientos(pg_temp.v('juan'), p_sin_vehiculo => true)),
+  'sin 2', '«Sin vehículo» se filtra en la base');
 
 select * from finish();
 rollback;

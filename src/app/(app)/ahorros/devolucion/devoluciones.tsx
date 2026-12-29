@@ -11,7 +11,7 @@ import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
 import type { Referencia } from "@/lib/envio-pendiente";
 import { escribe, soloMira, type Rol } from "@/lib/menu";
-import { DEVOLUCION_VACIA, filtrarSocios, MONEDA_TEXTO, MOTIVOS_DEVOLUCION, validarDevolucion, vehiculoDelAhorro, type EntradaDevolucion, type Moneda } from "@/lib/tesoreria-entrada";
+import { DEVOLUCION_VACIA, estadoDelVehiculo, filtrarSocios, MONEDA_TEXTO, MOTIVOS_DEVOLUCION, validarDevolucion, vehiculoDelAhorro, type EntradaDevolucion, type Moneda } from "@/lib/tesoreria-entrada";
 import { PieEnvio, useEnvio } from "../../cuentas/use-envio";
 import { useImprimir } from "../../cuentas/use-imprimir";
 import { consultarAhorro, type Recibo } from "../acciones";
@@ -19,8 +19,8 @@ import { registrarDevolucion } from "./acciones";
 import { EntraA, useCajas } from "../../caja/entra-a";
 import { cajaElegida, type CajaCobro } from "@/lib/cajas-cobro";
 
-// Un renglón por persona y vehículo; anterior: el vehículo ya es de otro titular.
-type Socio = { persona_id: string; persona: string; codigo: string; vehiculo_id: string | null; placa: string | null; movil: string | null; linea: string | null; anterior: boolean; moneda: Moneda; saldo: number | string };
+// Un renglón por persona y vehículo; anterior: hoy el vehículo es de otra persona; baja: dado de baja.
+type Socio = { persona_id: string; persona: string; codigo: string; vehiculo_id: string | null; placa: string | null; movil: string | null; linea: string | null; anterior: boolean; baja: boolean; moneda: Moneda; saldo: number | string };
 type Hecha = { operacion_id: string; fecha: string; serie: string; numero: number; persona: string; moneda: Moneda; total: number | string; glosa: string | null; anulado: boolean; placa: string | null };
 export type Datos = {
   hoy: string;
@@ -33,7 +33,7 @@ export type Datos = {
 const monto = (centavos: number, m: Moneda) => `${MONEDA_TEXTO[m]} ${formatearMonto(centavos)}`;
 const dinero = (v: number | string, m: Moneda) => monto(aCentavos(Number(v)), m);
 const recibo = (serie: string, n: number) => `${serie} ${String(n).padStart(6, "0")}`;
-const deQue = (s: Socio) => `${vehiculoDelAhorro(s)}${s.anterior ? " (titular anterior)" : ""}`;
+const deQue = (s: Socio) => `${vehiculoDelAhorro(s)}${estadoDelVehiculo(s) && ` (${estadoDelVehiculo(s)})`}`;
 
 export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: string; rol: Rol; datos: Datos | null; cajas: CajaCobro[] | null }) {
   const ir = useRouter();
@@ -164,12 +164,12 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
               <p className="sr" role="status">{filtro.trim() ? `${socios.length} en la lista` : ""}</p>
               <div className="recent" role="region" aria-labelledby="dev-socios" tabIndex={0}>
                 <table className="tbl cta-tabla cta-mov" aria-labelledby="dev-socios">
-                  <thead><tr><th scope="col">Socio</th><th scope="col">Código</th><th scope="col">Vehículo</th><th scope="col" className="num">Ahorrado</th>{puede && <th scope="col"><span className="sr">Acciones</span></th>}</tr></thead>
+                  <thead><tr><th scope="col">Socio</th><th scope="col" className="c-opc">Código</th><th scope="col">Vehículo</th><th scope="col" className="num">Ahorrado</th>{puede && <th scope="col"><span className="sr">Acciones</span></th>}</tr></thead>
                   <tbody>
                     {socios.map((s) => (
                       <tr key={`${s.persona_id}-${s.vehiculo_id}-${s.moneda}`}>
                         <td className="cut" title={s.persona}>{s.persona}</td>
-                        <td>{s.codigo}</td>
+                        <td className="c-opc">{s.codigo}</td>
                         <td className="cut">{deQue(s)}</td>
                         <td className="num">{dinero(s.saldo, s.moneda)}</td>
                         {puede && <td><button type="button" className="enlace" disabled={fase === "enviando" || fase === "pendiente"} aria-label={`Devolver a ${s.persona} su ahorro en ${s.moneda === "USD" ? "dólares" : "bolivianos"}, ${deQue(s)}`} onClick={() => elegir(s)}>Devolver</button></td>}

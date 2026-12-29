@@ -7,7 +7,7 @@ import { AjustarImpresion } from "@/components/recibos-impresos";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import type { Rol } from "@/lib/menu";
-import { vehiculoDelAhorro } from "@/lib/tesoreria-entrada";
+import { estadoDelVehiculo, vehiculoDelAhorro } from "@/lib/tesoreria-entrada";
 import { soloElUltimo } from "@/lib/ultimo-pedido";
 import { ahorroDeSocio, type Movimiento, type Saldo } from "../acciones";
 import { AccionesRecibo } from "./acciones-recibo";
@@ -55,7 +55,7 @@ export function ConsultaSocio({ rol }: { rol: Rol }) {
                   {d.saldos.map((s) => (
                     <tr key={`${s.persona_id}-${s.vehiculo_id}-${s.moneda}`}>
                       <td>{vehiculoDelAhorro(s)}</td>
-                      <td className="cut">{s.persona}{s.anterior && <span className="hint"> Titular anterior</span>}</td>
+                      <td className="cut">{s.persona}{estadoDelVehiculo(s) && <span className="hint"> ({estadoDelVehiculo(s)})</span>}</td>
                       <td className="num">{monto(s.saldo, s.moneda)}</td>
                     </tr>
                   ))}

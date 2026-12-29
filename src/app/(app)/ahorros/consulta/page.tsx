@@ -9,7 +9,7 @@ import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { rutaRecibo } from "@/lib/libros";
 import { UUID } from "@/lib/socios-entrada";
-import { filtrarSocios, vehiculoDelAhorro } from "@/lib/tesoreria-entrada";
+import { estadoDelVehiculo, filtrarSocios, vehiculoDelAhorro } from "@/lib/tesoreria-entrada";
 import type { Saldo } from "../acciones";
 import { Pestanas } from "../pestanas";
 import { AccionesRecibo } from "./acciones-recibo";
@@ -68,7 +68,7 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
       )}
 
       {elegido && elegido.length > 0 && <Movimientos filas={elegido} veh={veh} corregir={typeof corregir === "string" ? corregir : undefined}
-        movs={await leerMovimientos(supabase, elegido[0].persona_id, veh && veh !== "sin" ? veh : null)} />}
+        movs={await leerMovimientos(supabase, elegido[0].persona_id, veh ?? null)} />}
 
       {cobertura && cobertura.length > 0 && !elegido && (
         <>
@@ -104,21 +104,21 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
           </form>
           <p className="hint" role="status">{busca ? `${filas.length} en la lista. El total es de todos.` : "Elige un renglón para ver sus movimientos."}</p>
           <div className="recent" role="region" aria-label="Ahorro por socio y vehículo" tabIndex={0}>
-            <table className="tbl">
-              <thead><tr><th scope="col">Socio</th><th scope="col">Código</th><th scope="col">Vehículo</th><th scope="col" className="num">Saldo</th></tr></thead>
+            <table className="tbl cta-tabla cta-mov">
+              <thead><tr><th scope="col">Socio</th><th scope="col" className="c-opc">Código</th><th scope="col">Vehículo</th><th scope="col" className="num">Saldo</th></tr></thead>
               <tbody>
                 {filas.map((f) => (
                   <tr key={`${f.persona_id}-${f.vehiculo_id}-${f.moneda}`}>
                     <td className="cut"><Link prefetch={false} href={rutaDe(f.persona_id, f.vehiculo_id ?? "sin")} title={f.persona}>{f.persona}</Link></td>
-                    <td>{f.persona_codigo ?? "—"}</td>
-                    <td className="cut">{vehiculoDelAhorro(f)}{f.anterior && <span className="hint"> Titular anterior</span>}</td>
+                    <td className="c-opc">{f.persona_codigo ?? "—"}</td>
+                    <td className="cta-que">{vehiculoDelAhorro(f)}{estadoDelVehiculo(f) && <span className="hint"> ({estadoDelVehiculo(f)})</span>}</td>
                     <td className="num">{dinero(f.saldo, f.moneda)}</td>
                   </tr>
                 ))}
                 {filas.length === 0 && <tr><td colSpan={4} className="vacio">{busca ? "Nada coincide con la búsqueda." : "Todavía no hay ahorros."}</td></tr>}
               </tbody>
               <tfoot>
-                {[...totales].map(([m, t]) => <tr key={m} className="rep-total"><th scope="row" colSpan={3}>Total en {nombreMoneda(m)}</th><td className="num">{monto(t, m)}</td></tr>)}
+                {[...totales].map(([m, t]) => <tr key={m} className="rep-total"><th scope="row" colSpan={2}>Total en {nombreMoneda(m)}</th><td className="c-opc" /><td className="num">{monto(t, m)}</td></tr>)}
               </tfoot>
             </table>
           </div>
@@ -133,8 +133,7 @@ const rutaDe = (persona: string, veh?: string, extra = "") => `/ahorros/consulta
 function Movimientos({ filas, veh, movs, corregir }: { filas: Saldo[]; veh?: string; movs: Awaited<ReturnType<typeof leerMovimientos>>; corregir?: string }) {
   // Lo que se puede pasar a otro vehículo: un depósito vigente que no sea de la carga de apertura.
   const pasable = (m: { anulado: boolean; importe: number | string; serie: string }) => !m.anulado && Number(m.importe) > 0 && m.serie !== "AP";
-  const lista = veh === "sin" ? (movs?.filter((m) => m.vehiculo_id === null) ?? null) : movs;
-  const elegido = lista?.find((m) => m.operacion_id === corregir && pasable(m));
+  const elegido = movs?.find((m) => m.operacion_id === corregir && pasable(m));
   const { persona, persona_codigo, persona_id } = filas[0];
   const totales = new Map<string, number>();
   for (const f of filas) totales.set(f.moneda, (totales.get(f.moneda) ?? 0) + aCentavos(Number(f.saldo)));
@@ -148,7 +147,7 @@ function Movimientos({ filas, veh, movs, corregir }: { filas: Saldo[]; veh?: str
           <tbody>
             {filas.map((f) => (
               <tr key={`${f.vehiculo_id}-${f.moneda}`}>
-                <td><Link prefetch={false} href={rutaDe(persona_id, f.vehiculo_id ?? "sin")} aria-current={(f.vehiculo_id ?? "sin") === veh ? "true" : undefined}>{vehiculoDelAhorro(f)}</Link>{f.anterior && <span className="hint"> Titular anterior</span>}</td>
+                <td><Link prefetch={false} href={rutaDe(persona_id, f.vehiculo_id ?? "sin")} aria-current={(f.vehiculo_id ?? "sin") === veh ? "true" : undefined}>{vehiculoDelAhorro(f)}</Link>{estadoDelVehiculo(f) && <span className="hint"> ({estadoDelVehiculo(f)})</span>}</td>
                 <td className="num">{dinero(f.saldo, f.moneda)}</td>
               </tr>
             ))}
@@ -157,15 +156,15 @@ function Movimientos({ filas, veh, movs, corregir }: { filas: Saldo[]; veh?: str
       </div>
       <h3 id="co-mov">Movimientos{veh ? ` de ${veh === "sin" ? "lo que no tiene vehículo" : "ese vehículo"}` : ""}</h3>
       {veh && <p><Link href={rutaDe(persona_id)}>Ver todos los movimientos del socio</Link></p>}
-      {!lista ? (
+      {!movs ? (
         <p className="eg-aviso" role="alert">No se pudieron leer los movimientos. <Link href={rutaDe(persona_id, veh)} className="enlace">Reintentar</Link></p>
       ) : (
         <div className="recent" role="region" aria-labelledby="co-mov" tabIndex={0}>
           <table className="tbl">
             <thead><tr><th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col">Placa</th><th scope="col" className="num">Importe</th><th scope="col">Estado</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
             <tbody>
-              {lista.length === 0 && <tr><td colSpan={6} className="vacio">No hay movimientos.</td></tr>}
-              {lista.map((m) => (
+              {movs.length === 0 && <tr><td colSpan={6} className="vacio">No hay movimientos.</td></tr>}
+              {movs.map((m) => (
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                   <td>{formatearFecha(m.fecha)}</td>
                   <td><Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.serie} {String(m.numero).padStart(6, "0")}</Link>{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.fuera_plazo !== null && <span className="hint"> Fuera de plazo: {m.fuera_plazo}</span>}</td>
@@ -188,8 +187,8 @@ function Movimientos({ filas, veh, movs, corregir }: { filas: Saldo[]; veh?: str
       {elegido && (
         <section id="corregir" aria-labelledby="corregir-t">
           <h3 id="corregir-t">Pasar a otro vehículo el {elegido.serie} {String(elegido.numero).padStart(6, "0")}, de {dinero(elegido.importe, elegido.moneda)}</h3>
-          <p className="hint">Se hace un recibo nuevo en el vehículo correcto, a nombre de su titular, y se anula este; los dos con fecha de hoy y en la misma caja: el dinero no se mueve. Quedan enlazados en Correcciones.</p>
-          <CorregirVehiculo key={elegido.operacion_id} operacion={elegido.operacion_id} />
+          <p className="hint">Se hace un recibo nuevo en el vehículo correcto, a nombre de quien era su titular el día del depósito, y se anula este; los dos con fecha de hoy y en la misma caja: el dinero no se mueve. Quedan enlazados en Correcciones.</p>
+          <CorregirVehiculo key={elegido.operacion_id} operacion={elegido.operacion_id} fecha={elegido.fecha} />
         </section>
       )}
       {movs?.length === 200 && <p className="hint">Se muestran los últimos 200 movimientos.</p>}

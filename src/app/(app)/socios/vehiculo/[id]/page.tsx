@@ -122,7 +122,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
       <div className="soc-cols">
         <div className="soc-col">
           <Bloqueos filas={bloqueado} puede={ctx.rol === "CON"} persona={v.titular_id} vehiculo={v.id} />
-          <AhorroDelVehiculo vehiculo={v} puede={ctx.cobra.ahorro} />
+          <AhorroDelVehiculo vehiculo={v} puede={ctx.cobra.ahorro} derecho={derecho !== null && derecho.desde <= hoyIso()} />
           <Tabla filas={placas} titulo="Placas (historial)" ver={(h) => <span className="num">{formatearPlaca(h.valor)}</span>} />
           {categorias.length > 0 && <>
             <h2 className="sec">Categorías (historial)</h2>

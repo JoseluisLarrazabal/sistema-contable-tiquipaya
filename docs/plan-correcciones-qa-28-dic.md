@@ -84,9 +84,12 @@ Hoy todo se calcula por persona. En producción no hay ningún ahorro registrado
 
 Migración `20270224000000_ahorro_por_vehiculo.sql`; pruebas pgTAP 240 y 241.
 
-- El saldo es (vehículo, persona, moneda). Si el vehículo cambió de titular, lo del anterior queda como fila aparte a su nombre («titular anterior») y se le devuelve a esa persona. El total por persona sigue igual que la cuenta 2140101: los asientos no cambian.
-- Registrar por separado exige un vehículo de hoja de ruta en servicio y va a nombre de su titular. `app.admite_ahorro_suelto()` sigue en `false` y ahora significa «admite ahorro **sin** vehículo» (solo las pruebas la encienden).
-- Devoluciones hechas antes de esta regla (sin vehículo) se descuentan de los saldos por vehículo, en orden, para que las filas sumen lo que la persona tiene.
+- El saldo es (vehículo, persona, moneda). Si el vehículo cambió de titular, lo del anterior queda como fila aparte a su nombre y se le devuelve a esa persona. «Titular anterior» solo si hoy el vehículo es de otra persona; un vehículo de baja sin otro titular dice «dado de baja». El total por persona sigue igual que la cuenta 2140101: los asientos no cambian.
+- Registrar por separado exige un vehículo de hoja de ruta en servicio y va a nombre de su titular. Con derecho al trabajo activo no se ahorra: ni por separado ni como habitual.
+- Talonario: vale la fecha del papel. Un vehículo vendido o dado de baja después se registra a nombre de quien era su titular ese día.
+- «Pasar a otro vehículo»: queda a nombre de quien era titular del vehículo correcto el día del depósito (si no tenía, el actual); la pantalla lo muestra antes de confirmar. `app.admite_ahorro_suelto()` sigue en `false` y ahora significa «admite ahorro **sin** vehículo» (solo las pruebas la encienden).
+- La migración se detiene si hay alguna devolución de ahorro sin vehículo (en producción hay cero ahorros).
+- `ahorro_general`, `ahorro_de_persona` y `registrar_persona_con_ahorro` quedan sin uso en la web: retirarlas en una migración posterior.
 - Web anterior (los minutos entre la migración y la publicación): devolver y poner el habitual funcionan si la persona tiene un solo lugar; si no, piden recargar. Nunca adivinan.
 - El habitual que había por persona se copió a cada uno de sus vehículos que ahorran. En el alta de una persona ya no se pide: se pone al registrar el vehículo o en su ficha.
 - El número de móvil es solo de radio móvil, que no ahorra: en ahorros se busca en la práctica por placa o nombre.

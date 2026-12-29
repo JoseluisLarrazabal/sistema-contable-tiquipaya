@@ -77,9 +77,9 @@ export function Registrar({ usuario, rol, inicial }: { usuario: string; rol: Rol
             <p className={doc.anulado ? "ok-pagina avisomsg" : "ok-pagina okmsg"}><Icono nombre={doc.anulado ? "triangle-alert" : "check"} /><span>{doc.anulado
               ? `El ahorro ${numero(doc.serie, doc.numero)} está anulado: ese dinero ya no está en la caja de ahorro.`
               : `Ahorro registrado: ${numero(doc.serie, doc.numero)}, ${monto(doc.importe, doc.moneda)}${elegido ? ` de ${elegido.nombre}` : ""}.`}</span></p>
-            <p><button type="button" className="btn" disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button></p>
+            <p><button type="button" className="btn btn-primary" autoFocus disabled={imp.imprimiendo} onClick={() => void imp.imprimir(doc.operacion_id)}>{imp.imprimiendo ? <><Icono nombre="loader-circle" className="spin" />Preparando…</> : "Imprimir recibo"}</button></p>
             <p className="err" role="alert">{imp.error}</p>
-            <p><button type="button" className="btn btn-primary" autoFocus onClick={nuevo}>Nuevo ahorro</button></p>
+            <p><button type="button" className="btn" onClick={nuevo}>Nuevo ahorro</button></p>
           </div>
         ) : (
           <form className="frm" noValidate onSubmit={(e) => { e.preventDefault(); if (!sinPlazo || fase === "pendiente") void envio.enviar(fase === "edicion" ? { caja } : undefined); }}>

@@ -22,6 +22,8 @@ export async function leerCobertura(supabase: SupabaseClient): Promise<FilaCober
 }
 
 export async function leerMovimientos(supabase: SupabaseClient, persona: string, vehiculo: string | null): Promise<Movimiento[] | null> {
-  const { data, error } = await supabase.rpc("ahorro_movimientos", { p_persona: persona, ...(vehiculo && { p_vehiculo: vehiculo }) });
+  // "sin": lo que no tiene vehículo; se filtra en la base, antes del tope de 200.
+  const filtro = vehiculo === "sin" ? { p_sin_vehiculo: true } : vehiculo && { p_vehiculo: vehiculo };
+  const { data, error } = await supabase.rpc("ahorro_movimientos", { p_persona: persona, ...filtro });
   return error ? falla("movimientos", error) : ((data ?? []) as Movimiento[]);
 }

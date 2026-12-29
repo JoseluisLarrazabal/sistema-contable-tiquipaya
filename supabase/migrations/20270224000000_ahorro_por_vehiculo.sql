@@ -3,6 +3,17 @@
 -- Si el vehículo cambió de titular, lo que ahorró el anterior queda a su nombre y se le devuelve a él: el total por persona
 -- sigue siendo el del auxiliar de la cuenta del ahorro y los asientos no cambian.
 
+-- Una devolución sin vehículo no dice de qué vehículo salió y dejaría los saldos por vehículo sin cuadrar. En producción no hay
+-- ninguna (cero ahorros al 29-dic): si apareciera, se resuelve a mano antes de migrar.
+do $previo$
+begin
+  if exists (select 1 from app.operacion o join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro'
+             where o.sentido = 'salida' and o.persona_id is not null and o.vehiculo_id is null and o.revierte_a is null and o.caja_destino_id is null
+               and not exists (select 1 from app.operacion a where a.org_id = o.org_id and a.revierte_a = o.id)) then
+    raise exception 'Hay devoluciones de ahorro sin vehículo: no se puede pasar al ahorro por vehículo. Anúlalas, migra y regístralas por su vehículo.';
+  end if;
+end $previo$;
+
 -- Cambia una parte exacta de la definición vigente de una función; si no está exactamente una vez, la migración se detiene.
 create function pg_temp.parche_ahorro(p_def text, p_viejo text, p_nuevo text) returns text language plpgsql as $$
 begin
@@ -49,26 +60,16 @@ create function app.placa_de(p_org uuid, p_vehiculo uuid) returns text language 
 $$;
 revoke all on function app.placa_de(uuid, uuid) from public, anon, authenticated;
 
--- El saldo por (persona, vehículo, moneda). Las devoluciones anteriores a esta regla no dicen de qué vehículo salieron y pueden
--- dejar «Sin vehículo» en negativo: ese faltante se descuenta de los vehículos, en orden, para que las filas sumen lo que la persona tiene.
+-- El saldo por (persona, vehículo, moneda).
 create function app.ahorro_saldos(p_org uuid, p_persona uuid default null)
 returns table (persona_id uuid, vehiculo_id uuid, moneda text, saldo numeric)
 language sql stable security definer set search_path = '' as $$
-  with crudo as (
-    select o.persona_id, o.vehiculo_id, k.moneda, sum(m.delta) as saldo
-    from app.operacion o
-    join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro'
-    join app.caja_movimiento m on m.org_id = o.org_id and m.caja_id = k.id and m.operacion_id = o.id
-    where o.org_id = p_org and o.persona_id is not null and (p_persona is null or o.persona_id = p_persona)
-    group by o.persona_id, o.vehiculo_id, k.moneda),
-  d as (
-    select c.*,
-      greatest(-coalesce(sum(c.saldo) filter (where c.vehiculo_id is null) over (partition by c.persona_id, c.moneda), 0), 0) as falta,
-      coalesce(sum(c.saldo) over (partition by c.persona_id, c.moneda order by c.vehiculo_id rows between unbounded preceding and 1 preceding), 0) as antes
-    from crudo c)
-  select d.persona_id, d.vehiculo_id, d.moneda,
-    (case when d.vehiculo_id is null then greatest(d.saldo, 0) else greatest(d.saldo - greatest(d.falta - d.antes, 0), 0) end)::numeric(18, 2)
-  from d
+  select o.persona_id, o.vehiculo_id, k.moneda, sum(m.delta)::numeric(18, 2)
+  from app.operacion o
+  join app.caja k on k.org_id = o.org_id and k.id = o.caja_id and k.tipo = 'ahorro'
+  join app.caja_movimiento m on m.org_id = o.org_id and m.caja_id = k.id and m.operacion_id = o.id
+  where o.org_id = p_org and o.persona_id is not null and (p_persona is null or o.persona_id = p_persona)
+  group by o.persona_id, o.vehiculo_id, k.moneda
 $$;
 revoke all on function app.ahorro_saldos(uuid, uuid) from public, anon, authenticated;
 
@@ -135,6 +136,9 @@ $t$  if v_veh is not null and not exists (select 1 from app.vehiculo v where v.o
        and app.cobra_modalidad(v.modalidad) = 'hoja' and not app.baja_al_cobrar(v.baja_fecha)) then
     raise exception 'Ese vehículo no ahorra: solo ahorran los vehículos de hoja de ruta que siguen en servicio.' using errcode = 'P0001';
   end if;
+  if v_veh is not null and app.es_derecho(v_org, v_veh, date_trunc('week', v_hoy)::date) then
+    raise exception 'El vehículo de la placa % está con derecho al trabajo: mientras lo tenga no se ahorra.', app.placa_de(v_org, v_veh) using errcode = 'P0001';
+  end if;
   if v_veh is not null and not exists (select 1 from app.titularidad t$t$);
   execute v_def;
 
@@ -168,9 +172,11 @@ $t$  if v_veh is not null and not exists (select 1 from app.vehiculo v where v.o
     $t$    raise exception 'El ahorro habitual ahora se pone en la ficha de cada vehículo: registra a la persona sin él. Recarga la página.' using errcode = 'P0001';$t$);
   execute v_def;
 
-  -- Cobrar: el habitual es el de este vehículo; ya no hace falta avisar que el titular tiene otro.
+  -- Cobrar: el habitual es el de este vehículo (con derecho al trabajo no se propone); ya no hace falta avisar que el titular tiene otro.
   v_def := pg_get_functiondef('app.cobro_vehiculo_habitual(uuid,uuid,jsonb)'::regprocedure);
   v_def := pg_temp.parche_ahorro(v_def, 'on h.org_id = t.org_id and h.persona_id = t.persona_id', 'on h.org_id = t.org_id and h.vehiculo_id = t.vehiculo_id and h.persona_id = t.persona_id');
+  v_def := pg_temp.parche_ahorro(v_def, $t$'importe', h.importe,$t$,
+    $t$'importe', case when not app.es_derecho(p_org, p_vehiculo, date_trunc('week', x.hoy)::date) then h.importe end,$t$);
   v_def := pg_temp.parche_ahorro(v_def, $t$,
              'otro', exists (select 1 from app.titularidad o join app.vehiculo v on v.org_id = o.org_id and v.id = o.vehiculo_id
                              where o.org_id = p_org and o.persona_id = t.persona_id and o.vehiculo_id <> p_vehiculo
@@ -179,14 +185,43 @@ $t$  if v_veh is not null and not exists (select 1 from app.vehiculo v where v.o
   execute v_def;
 end $migrar$;
 
--- Una fila por persona, vehículo y moneda, con lo que hace falta para reconocerla. anterior: ese vehículo ya no es suyo.
+-- El titular del vehículo en una fecha; si ese día no tenía, el de ahora.
+create function app.titular_a(p_org uuid, p_vehiculo uuid, p_fecha date) returns uuid language sql stable security definer set search_path = '' as $$
+  select t.persona_id from app.titularidad t
+  where t.org_id = p_org and t.vehiculo_id = p_vehiculo
+    and (t.vigente_hasta is null or p_fecha between t.vigente_desde and t.vigente_hasta)
+  order by (p_fecha between t.vigente_desde and coalesce(t.vigente_hasta, 'infinity')) desc
+  limit 1
+$$;
+revoke all on function app.titular_a(uuid, uuid, date) from public, anon, authenticated;
+
+-- Para las pantallas que registran con otra fecha (talonario, corrección): a nombre de quién quedará. del_dia: era titular ese día.
+create function public.ahorro_titular(p_vehiculo uuid, p_fecha date)
+returns table (persona_id uuid, nombre text, codigo text, del_dia boolean)
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_org uuid := app.org_actual();
+begin
+  perform app.exigir_rol('ADM', 'CON');
+  return query
+  select p.id, p.nombre, p.codigo,
+         exists (select 1 from app.titularidad t where t.org_id = v_org and t.vehiculo_id = p_vehiculo and t.persona_id = p.id
+                   and p_fecha between t.vigente_desde and coalesce(t.vigente_hasta, 'infinity'))
+  from app.persona p where p.org_id = v_org and p.id = app.titular_a(v_org, p_vehiculo, p_fecha);
+end $$;
+revoke all on function public.ahorro_titular(uuid, date) from public, anon;
+grant execute on function public.ahorro_titular(uuid, date) to authenticated;
+
+-- Una fila por persona, vehículo y moneda, con lo que hace falta para reconocerla.
+-- anterior: hoy otra persona es titular de ese vehículo. baja: el vehículo está dado de baja.
 create function app.ahorro_filas(p_org uuid, p_persona uuid default null, p_vehiculo uuid default null)
-returns table (persona_id uuid, persona text, persona_codigo text, vehiculo_id uuid, placa text, movil text, linea text, anterior boolean, moneda text, saldo numeric)
+returns table (persona_id uuid, persona text, persona_codigo text, vehiculo_id uuid, placa text, movil text, linea text, anterior boolean, baja boolean, moneda text, saldo numeric)
 language sql stable security definer set search_path = '' as $$
   select s.persona_id, p.nombre, p.codigo, s.vehiculo_id, app.placa_de(p_org, s.vehiculo_id), v.nro_movil::text, li.nombre,
-         s.vehiculo_id is not null and not exists (select 1 from app.titularidad t where t.org_id = p_org and t.vehiculo_id = s.vehiculo_id
-                                                     and t.persona_id = s.persona_id and t.vigente_hasta is null),
-         s.moneda, s.saldo
+         exists (select 1 from app.titularidad t where t.org_id = p_org and t.vehiculo_id = s.vehiculo_id
+                   and t.persona_id <> s.persona_id and t.vigente_hasta is null),
+         v.baja_fecha is not null, s.moneda, s.saldo
   from app.ahorro_saldos(p_org, p_persona) s
   join app.persona p on p.org_id = p_org and p.id = s.persona_id
   left join app.vehiculo v on v.org_id = p_org and v.id = s.vehiculo_id
@@ -196,7 +231,7 @@ $$;
 revoke all on function app.ahorro_filas(uuid, uuid, uuid) from public, anon, authenticated;
 
 create function public.ahorro_por_vehiculo(p_persona uuid default null, p_vehiculo uuid default null)
-returns table (persona_id uuid, persona text, persona_codigo text, vehiculo_id uuid, placa text, movil text, linea text, anterior boolean, moneda text, saldo numeric)
+returns table (persona_id uuid, persona text, persona_codigo text, vehiculo_id uuid, placa text, movil text, linea text, anterior boolean, baja boolean, moneda text, saldo numeric)
 language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
@@ -222,7 +257,7 @@ begin
                           from (select persona_id, moneda, sum(delta) as saldo from mov group by persona_id, moneda having sum(delta) > 0) s
                           join app.persona p on p.org_id = v_org and p.id = s.persona_id), '[]'::jsonb),$t$,
 $t$      'socios', coalesce((select jsonb_agg(jsonb_build_object('persona_id', f.persona_id, 'persona', f.persona, 'codigo', f.persona_codigo, 'moneda', f.moneda, 'saldo', f.saldo,
-                                             'vehiculo_id', f.vehiculo_id, 'placa', f.placa, 'movil', f.movil, 'linea', f.linea, 'anterior', f.anterior)
+                                             'vehiculo_id', f.vehiculo_id, 'placa', f.placa, 'movil', f.movil, 'linea', f.linea, 'anterior', f.anterior, 'baja', f.baja)
                                            order by f.persona, f.persona_id, f.placa nulls last, f.moneda)
                           from app.ahorro_filas(v_org) f where f.saldo > 0), '[]'::jsonb),$t$);
   v_def := pg_temp.parche_ahorro(v_def, $t$o.persona_id, o.sentido, k.moneda,$t$, $t$o.persona_id, o.vehiculo_id, o.sentido, k.moneda,$t$);
@@ -232,7 +267,7 @@ end $migrar$;
 
 -- Movimientos de una persona, de un vehículo o de ambos.
 drop function public.ahorro_movimientos(uuid);
-create function public.ahorro_movimientos(p_persona uuid default null, p_vehiculo uuid default null)
+create function public.ahorro_movimientos(p_persona uuid default null, p_vehiculo uuid default null, p_sin_vehiculo boolean default false)
 returns table (operacion_id uuid, fecha date, serie text, numero bigint, moneda text, importe numeric, anulado boolean, fuera_plazo text,
                vehiculo_id uuid, placa text, persona text)
 language plpgsql stable security definer set search_path = '' as $$
@@ -258,13 +293,15 @@ begin
   join app.persona p on p.org_id = o.org_id and p.id = o.persona_id
   where o.org_id = v_org and o.revierte_a is null
     and (p_persona is null or o.persona_id = p_persona) and (p_vehiculo is null or o.vehiculo_id = p_vehiculo)
+    and (p_sin_vehiculo is not true or o.vehiculo_id is null)
   order by o.created_at desc, o.numero desc
   limit 200; -- shortcut: los 200 últimos (unos 4 años de ahorro semanal); paginar si alguien necesita más
 end $$;
-revoke all on function public.ahorro_movimientos(uuid, uuid) from public, anon;
-grant execute on function public.ahorro_movimientos(uuid, uuid) to authenticated;
+revoke all on function public.ahorro_movimientos(uuid, uuid, boolean) from public, anon;
+grant execute on function public.ahorro_movimientos(uuid, uuid, boolean) to authenticated;
 
--- Pasar un depósito mal cargado a otro vehículo (y a su titular). Lo demás que garantizaba sigue igual.
+-- Pasar un depósito mal cargado a otro vehículo: queda a nombre de quien era su titular el día del depósito (si no tenía, el actual).
+-- No se exige que el vehículo siga en servicio ni que hoy ahorre: se corrige algo que ya entró. La respuesta dice a nombre de quién quedó.
 drop function public.corregir_ahorro(uuid, uuid, text);
 create function public.corregir_ahorro(p_operacion uuid, p_persona uuid, p_motivo text, p_vehiculo uuid default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -297,13 +334,13 @@ begin
   end if;
   v_pers := p_persona;
   if p_vehiculo is not null then
-    select t.persona_id into v_pers from app.vehiculo v
-    join app.titularidad t on t.org_id = v.org_id and t.vehiculo_id = v.id and t.vigente_hasta is null
-    where v.org_id = v_org and v.id = p_vehiculo and app.cobra_modalidad(v.modalidad) = 'hoja' and v.baja_fecha is null;
-    if not found then
-      raise exception 'Ese vehículo no ahorra: elige uno de hoja de ruta en servicio y con titular.' using errcode = 'P0001';
-    end if;
-    if p_persona is not null and p_persona <> v_pers then
+    if p_persona is null then
+      v_pers := app.titular_a(v_org, p_vehiculo, v_o.fecha);
+      if v_pers is null then
+        raise exception 'Ese vehículo no tiene titular: elige otro.' using errcode = 'P0001';
+      end if;
+    elsif not exists (select 1 from app.titularidad t where t.org_id = v_org and t.vehiculo_id = p_vehiculo and t.persona_id = p_persona
+                        and (t.vigente_hasta is null or v_o.fecha between t.vigente_desde and t.vigente_hasta)) then
       raise exception 'Ese vehículo no es de ese socio.' using errcode = 'P0001';
     end if;
   end if;
@@ -317,7 +354,8 @@ begin
     if exists (select 1 from app.operacion x where x.org_id = v_org and x.revierte_a = v_n.id) then
       raise exception 'Esa corrección ya se anuló con el recibo %. Recarga la página.', app.recibo_texto(v_n.serie, v_n.numero) using errcode = 'P0001';
     end if;
-    return jsonb_build_object('operacion_id', v_n.id, 'recibo', app.recibo_texto(v_n.serie, v_n.numero));
+    return jsonb_build_object('operacion_id', v_n.id, 'recibo', app.recibo_texto(v_n.serie, v_n.numero),
+      'persona', (select p.nombre from app.persona p where p.org_id = v_org and p.id = v_n.persona_id));
   end if;
   if exists (select 1 from app.operacion x where x.org_id = v_org and x.revierte_a = v_o.id) then
     raise exception 'Ese recibo está anulado.' using errcode = 'P0001';
@@ -353,7 +391,8 @@ begin
       (select m.motivo from app.operacion_motivo m where m.org_id = v_org and m.operacion_id in (v_anula, v_id) limit 1) using errcode = 'P0001';
   end if;
   select * into v_n from app.operacion o where o.org_id = v_org and o.id = v_id;
-  return jsonb_build_object('operacion_id', v_n.id, 'recibo', app.recibo_texto(v_n.serie, v_n.numero));
+  return jsonb_build_object('operacion_id', v_n.id, 'recibo', app.recibo_texto(v_n.serie, v_n.numero),
+    'persona', (select p.nombre from app.persona p where p.org_id = v_org and p.id = v_n.persona_id));
 end $$;
 revoke all on function public.corregir_ahorro(uuid, uuid, text, uuid) from public, anon;
 grant execute on function public.corregir_ahorro(uuid, uuid, text, uuid) to authenticated;
@@ -406,6 +445,9 @@ begin
     end if;
     if not exists (select 1 from app.vehiculo v where v.org_id = v_org and v.id = v_veh and app.cobra_modalidad(v.modalidad) = 'hoja' and v.baja_fecha is null) then
       raise exception 'Ese vehículo no ahorra: solo ahorran los vehículos de hoja de ruta que siguen en servicio.' using errcode = 'P0001';
+    end if;
+    if app.es_derecho(v_org, v_veh, date_trunc('week', app.hoy(v_org))::date) then
+      raise exception 'El vehículo de la placa % está con derecho al trabajo: mientras lo tenga no se ahorra.', app.placa_de(v_org, v_veh) using errcode = 'P0001';
     end if;
   end if;
   select h.importe into v_antes from app.ahorro_habitual h where h.org_id = v_org and h.vehiculo_id = v_veh and h.persona_id = v_pers for update;
