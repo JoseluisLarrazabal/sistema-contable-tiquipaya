@@ -28,6 +28,8 @@ export const entradaAEnviar = <T>(enEdicion: boolean, guardada: T, calculada: T)
 // Solo quien puede elegir fondo (importe libre y no AUX) envía el suyo; el resto, el del concepto (el servidor lo exige).
 export const fondoAEnviar = (eligeFondo: boolean, elegido: string, delConcepto: string | null): string => (eligeFondo ? elegido : (delConcepto ?? ""));
 
+export const REPOSICION = "10016"; // reposición de material: la glosa dice qué se repuso
+
 export type ValidadaIngreso = { ok: true; datos: Record<string, unknown>; importe: number } | { ok: false; error: string; campo: string };
 const mal = (campo: string, error: string): ValidadaIngreso => ({ ok: false, campo, error });
 
@@ -54,6 +56,7 @@ export function validarIngreso(e: EntradaIngreso): ValidadaIngreso {
   const glosa = s(e.glosa).trim();
   if (glosa.length > 500) return mal("glosa", "La glosa admite hasta 500 caracteres.");
   if (MALOS_GLOSA.test(s(e.glosa)) || !bienFormado(s(e.glosa))) return mal("glosa", "La glosa contiene caracteres no permitidos.");
+  if (concepto === REPOSICION && !glosa) return mal("glosa", "Escribe qué se repuso.");
   const respaldo = s(e.respaldo).trim();
   if (respaldo.length > 200) return mal("respaldo", "El respaldo admite hasta 200 caracteres.");
   if (MALOS.test(s(e.respaldo)) || !bienFormado(s(e.respaldo))) return mal("respaldo", "El respaldo contiene caracteres no permitidos.");

@@ -3,16 +3,14 @@ import { conCaja } from "./cajas-cobro.ts";
 import { aCentavos, parsearMonto } from "./dinero.ts";
 import { UUID } from "./socios-entrada.ts";
 
-export type EntradaVenta = { lineas: string; total: string; persona: string; vehiculo: string; caja: string; reposiciones: string };
+export type EntradaVenta = { lineas: string; total: string; persona: string; vehiculo: string; caja: string; respaldo: string; repetida: string }; // respaldo: la boleta, si se cobra en banco; repetida: confirmada para esa caja y boleta
 export type EntradaCompra = { forma: string; lineas: string; persona: string; respaldo: string; cuenta: string; vencimiento: string; caja: string };
 export type EntradaInicial = { articulo: string; cantidad: string; valor: string; cuenta: string; fondo: string };
 // «que»: se corrigen las unidades (conteo) o el valor total de las que hay; «quedan» y «valen» son lo que mostraba la pantalla.
 export type EntradaConteo = { que: string; valen: string; articulo: string; contadas: string; quedan: string; valor: string; cuenta: string; fondo: string; motivo: string; respaldo: string };
 export type LineaCompra = { articulo: string; cantidad: string; importe: string };
 
-export const VENTA_VACIA: EntradaVenta = { lineas: "{}", total: "", persona: "", vehiculo: "", caja: "", reposiciones: "[]" };
-export const MAX_REPOSICIONES = 10;
-export type Reposicion = { detalle: string; importe: string };
+export const VENTA_VACIA: EntradaVenta = { lineas: "{}", total: "", persona: "", vehiculo: "", caja: "", respaldo: "", repetida: "" };
 export const COMPRA_VACIA: EntradaCompra = { forma: "contado", lineas: "[]", persona: "", respaldo: "", cuenta: "", vencimiento: "", caja: "" };
 export const INICIAL_VACIA: EntradaInicial = { articulo: "", cantidad: "", valor: "", cuenta: "", fondo: "" };
 export const CONTEO_VACIO: EntradaConteo = { que: "unidades", valen: "", articulo: "", contadas: "", quedan: "", valor: "", cuenta: "", fondo: "", motivo: "", respaldo: "" };
@@ -47,18 +45,8 @@ export function leerLineas(t: string): LineaCompra[] {
   return a.map((x) => ({ articulo: texto(x?.articulo), cantidad: texto(x?.cantidad), importe: texto(x?.importe) }));
 }
 
-export function leerReposiciones(t: string): Reposicion[] {
-  const a = json(t);
-  return Array.isArray(a) ? a.map((x) => ({ detalle: texto(x?.detalle), importe: texto(x?.importe) })) : [];
-}
-
-// Una reposición de material: qué se repone y cuánto se cobra. El concepto, el precio y quién puede los decide la base.
-export function validarReposicion(r: Reposicion): { ok: true; detalle: string; centavos: number } | { ok: false; campo: "detalle" | "importe"; error: string } {
-  const detalle = r.detalle.trim(), c = parsearMonto(r.importe);
-  if (!detalle || detalle.length > 200) return { ok: false, campo: "detalle", error: "Escribe qué se repone (hasta 200 caracteres)." };
-  if (c === null || c < 10 || c > 99999999) return { ok: false, campo: "importe", error: "El importe de la reposición va de 0,10 a 999.999,99, como 20 o 20,50." };
-  return { ok: true, detalle, centavos: c };
-}
+// La confirmación vale para esa caja y esa boleta: si cambia una, se vuelve a preguntar.
+export const firmaBoleta = (e: Pick<EntradaVenta, "caja" | "respaldo">) => `${e.caja}|${e.respaldo}`;
 
 export function validarVenta(e: EntradaVenta): Valida {
   const lineas: { articulo: string; cantidad: number }[] = [];
@@ -68,19 +56,14 @@ export function validarVenta(e: EntradaVenta): Valida {
     if (cantidad === null) return mal("lineas", "La cantidad es un número entero, como 2.");
     lineas.push({ articulo, cantidad });
   }
-  const reposiciones: { detalle: string; importe: number }[] = [];
-  for (const r of leerReposiciones(texto(e.reposiciones))) {
-    const v = validarReposicion(r);
-    if (!v.ok) return mal("reposiciones", v.error);
-    reposiciones.push({ detalle: v.detalle, importe: v.centavos / 100 });
-  }
-  if (reposiciones.length > MAX_REPOSICIONES) return mal("reposiciones", `Van hasta ${MAX_REPOSICIONES} reposiciones por recibo.`);
-  if (lineas.length > 20 || lineas.length + reposiciones.length < 1) return mal("lineas", "Escribe cuántas unidades se venden (de 1 a 20 artículos) o agrega una reposición.");
+  if (lineas.length < 1 || lineas.length > 20) return mal("lineas", "Escribe cuántas unidades se venden (de 1 a 20 artículos).");
   const total = Number(e.total);
   if (!/^\d{1,11}$/.test(texto(e.total)) || total <= 0) return mal("lineas", "Recarga la página e intenta de nuevo.");
   const persona = texto(e.persona), vehiculo = texto(e.vehiculo);
   if ((persona && !UUID.test(persona)) || (vehiculo && !UUID.test(vehiculo))) return mal("persona", "Elige de nuevo al comprador.");
-  return { ok: true, datos: { lineas, total: total / 100, ...(reposiciones.length ? { reposiciones } : {}), ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : {}), ...conCaja(e.caja) } };
+  const respaldo = texto(e.respaldo).trim();
+  if (respaldo.length > 200) return mal("respaldo", "El número de boleta admite hasta 200 caracteres.");
+  return { ok: true, datos: { lineas, total: total / 100, ...(vehiculo ? { vehiculo_id: vehiculo } : persona ? { persona_id: persona } : {}), ...conCaja(e.caja), ...(respaldo ? { respaldo } : {}), ...(e.repetida && e.repetida === firmaBoleta(e) ? { boleta_repetida: true } : {}) } };
 }
 
 export function validarCompra(e: EntradaCompra): Valida {

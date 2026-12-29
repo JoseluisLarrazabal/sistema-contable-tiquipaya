@@ -61,9 +61,12 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
   const rutaCaja = (id: string) => (pedido ? rutaCajaDia(fecha, id, desde) : `/caja?caja=${id}`);
   const previas = rango ? `Anulaciones de días anteriores al ${formatearFecha(desde)}` : "Anulaciones de días anteriores";
 
-  const { data, error } = await supabase.rpc("caja_diaria", argumentos);
-  const errCajas = manejar("caja_diaria", error);
-  const cajas = (data ?? []) as Caja[];
+  const [{ data, error }, vista] = await Promise.all([supabase.rpc("caja_diaria", argumentos), supabase.rpc("cajas_visibles")]);
+  const errCajas = [manejar("caja_diaria", error), manejar("cajas_visibles", vista.error)].some(Boolean);
+  // La base decide qué cajas se ofrecen aquí (caja_diaria las trae todas para el Resumen y el cierre). La pedida por un enlace también se abre.
+  const todas = (data ?? []) as Caja[];
+  const aLaVista = new Set((vista.data ?? []) as string[]);
+  const cajas = todas.filter((c) => aLaVista.has(c.caja_id) || c.caja_id === uno(sp.caja));
   // El banco va aparte y nunca se suma con el efectivo; tampoco se arquea.
   const efectivo = cajas.filter((c) => c.tipo !== "banco");
   const bancos = cajas.filter((c) => c.tipo === "banco");
@@ -115,7 +118,7 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
       {errCajas ? (
         <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar la caja. Intenta de nuevo.</p>
       ) : cajas.length === 0 ? (
-        <p className="hint">No hay cajas configuradas.</p>
+        <p className="hint">{todas.length === 0 ? "No hay cajas configuradas." : "No tienes cajas para ver. Se asignan en Configuración, Cajas y bancos."}</p>
       ) : (
         <>
           <ul className="cajas" aria-label="Cajas">

@@ -124,25 +124,28 @@ set local role authenticated;
 select is(pg_temp.crear('1110102', 'Caja auxiliar', format('{"tipo":"caja","caja":"ingresos","usuarios":[{"id":"%s","habitual":true}]}', (select id from quien where k = 'AUX'))::jsonb),
   '{"caja":"CJ-1110102","unica":false,"conservan":3}'::jsonb, 'segunda caja: los tres que cobraban en la única la conservan asignada (el delegado, apagado, no)');
 select is(pg_temp.crear('1110103', 'Caja en dólares', format('{"tipo":"caja","caja":"ingresos","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'CON'))::jsonb, 'USD') ->> 'unica',
-  'true', 'la primera en dólares es la única: se avisa');
+  'false', 'la primera en dólares ya es de alguien: no se anuncia como de todos');
 select pg_temp.como('AUX');
 select is((select string_agg(codigo || case when habitual then '*' else '' end, ' ' order by codigo) from public.cajas_cobro() where moneda = 'BOB' and tipo = 'ingresos'),
   'CJ-1110102* ING', 'la auxiliar tiene las dos y la nueva es la habitual');
 reset role;
 select pg_temp.como('CON');
 select is((select count(*)::int from app.caja_usuario where user_id = (select id from quien where k = 'VEN')), 0, 'al delegado apagado no se le asigna nada');
--- En dólares no hay hojas: ni encendido.
+-- Las cajas se reparten solo si no son de nadie: se suelta para ver a quién le toca. En dólares no hay hojas: ni encendido.
+select public.cambiar_caja_asignada((select id from quien where k = 'CON'), 'CJ-1110103', 'quitar');
 select is(pg_temp.con_delegado('delegado_hojas', pg_temp.sql('1110104', 'Segunda en dólares', format('{"tipo":"caja","caja":"ingresos","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'CON'))::jsonb, 'USD')),
-  '2 0', 'una segunda caja en dólares no le toca al delegado');
+  '3 0', 'una segunda caja en dólares no le toca al delegado');
+select public.cambiar_caja_asignada((select id from quien where k = 'CON'), 'CJ-1110103', 'agregar');
 set local role authenticated;
 -- Ahorro: el delegado, solo con su ahorro encendido.
 select pg_temp.crear('1110105', 'Caja de ahorro ficticia', format('{"tipo":"caja","caja":"ahorro","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'AUX'))::jsonb);
 reset role;
+select public.cambiar_caja_asignada((select id from quien where k = 'AUX'), 'CJ-1110105', 'quitar');
 select is(pg_temp.con_delegado('delegado_ahorro', pg_temp.sql('1110106', 'Segunda de ahorro', format('{"tipo":"caja","caja":"ahorro","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'AUX'))::jsonb)),
-  '3 1', 'con el ahorro del delegado encendido, también la conserva');
+  '4 1', 'con el ahorro del delegado encendido, también la conserva');
 set local role authenticated;
 select is(pg_temp.crear('1110106', 'Segunda de ahorro', format('{"tipo":"caja","caja":"ahorro","usuarios":[{"id":"%s"}]}', (select id from quien where k = 'AUX'))::jsonb) ->> 'conservan',
-  '2', 'y apagado, no');
+  '3', 'y apagado, no');
 select pg_temp.como('CON');
 
 -- ============================================================ ingresos: libre, con precio y repartido

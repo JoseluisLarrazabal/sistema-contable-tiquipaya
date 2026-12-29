@@ -15,7 +15,7 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'informe_movimientos informe_ventas_materiales'),
   ('consulta', 'ADM CON VEN FIS', 'reporte_nivelaciones'),
   ('consulta', 'ADM CON AUX SEC', 'cajas_sin_arqueo'),
-  ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo'),
+  ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo cajas_visibles'),
   ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
      elegibilidad_canaston estado_configuracion
      asiento_de_recibo asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
@@ -47,6 +47,7 @@ insert into catalogo values
      registrar_vehiculo registrar_vehiculo_baja transferir_vehiculo marcar_derecho_trabajo registrar_vehiculo_derecho dar_baja_socio cambiar_categoria'),
   ('cambio', 'ADM CON', 'asignar_caja cambiar_caja_asignada'),
   ('consulta', 'ADM CON AUX SEC VEN', 'cajas_cobro'),
+  ('consulta', 'ADM CON AUX', 'bancos_cobro'),
   ('cambio', 'ADM', 'guardar_delegado_cobro reabrir_conciliacion_banco'),
   ('cambio', 'ADM', 'guardar_nombre_usuario'),
   ('cambio', 'ADM CON', 'guardar_delegado_supervisor'),

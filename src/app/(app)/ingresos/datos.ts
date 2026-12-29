@@ -3,6 +3,7 @@ import type { Rol } from "@/lib/menu";
 import { aCentavos } from "@/lib/dinero";
 import type { Requisito } from "@/lib/conceptos";
 import { leerCajas, type CajaCobro } from "@/lib/cajas-cobro";
+import { REPOSICION } from "@/lib/ingresos-entrada";
 import { tasaDelDia } from "@/lib/tasa";
 import type { Tasa } from "../ahorros/datos";
 import type { Concepto, Fila, Fondo } from "./ingresos";
@@ -33,7 +34,7 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol, fecha?: strin
     supabase.from("v_centros_costo").select("codigo, nombre, vigente_desde, vigente_hasta").order("codigo"),
     tasaDelDia(supabase, fecha), // para cobrar en dólares
     fecha ? supabase.rpc("contingencia_precios", { p_fecha: fecha }) : null,
-    leerCajas(supabase, cobro), // si falla no cuenta como lectura fallida: se cobra en la habitual
+    leerCajas(supabase, cobro, !fecha), // si falla no cuenta como lectura fallida: se cobra en la habitual. Con el talonario, sin bancos
   ]);
   const falla = lista.error ?? conceptos.error ?? fondos.error ?? tasa.error ?? deEseDia?.error;
   if (falla) return { ok: false, codigo: falla.code, mensaje: falla.message };
@@ -45,7 +46,7 @@ export async function leerTodo(supabase: SupabaseClient, rol: Rol, fecha?: strin
     conceptos: (conceptos.data as ConceptoV[])
       .map((c) => (deEseDia ? { ...c, precio_vigente: (deEseDia.data.conceptos as Record<string, number>)[c.codigo] ?? null, fondo: (deEseDia.data.fondos as Record<string, string>)[c.codigo] ?? null } : c))
       .filter((c) => NATURALEZAS.includes(c.naturaleza) && c.uso === null && !SERIES_AJENAS.includes(c.serie) && c.roles_habilitados.includes(rol)
-        && (c.importe_libre ? rol !== "AUX" : c.precio_vigente !== null)) // la reposición de importe libre la cobra la ventanilla en Vender material
+        && (c.importe_libre ? rol !== "AUX" || c.codigo === REPOSICION : c.precio_vigente !== null)) // de importe libre, la auxiliar solo cobra la reposición de material
       .map((c) => ({ codigo: c.codigo, nombre: c.nombre, fondo: c.fondo, libre: c.importe_libre, precio: c.importe_libre ? null : aCentavos(Number(c.precio_vigente)), exigePersona: c.exige_persona,
         requisito: c.requisito as Requisito | null })),
     fondos: (fondos.data as FondoV[]).filter((f) => f.vigente_desde <= hoy && (f.vigente_hasta === null || f.vigente_hasta >= hoy)).map((f) => ({ codigo: f.codigo, nombre: f.nombre })),

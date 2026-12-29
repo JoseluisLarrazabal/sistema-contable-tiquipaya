@@ -21,7 +21,7 @@ export async function releerVenta(fecha?: string, cobro?: string): Promise<Lectu
   try {
     const ctx = await obtenerContexto();
     if (ctx.tipo !== "ok") return null;
-    return await leerVenta(await crearCliente(), ctx.rol, esFechaReal(fecha ?? "") ? fecha : undefined, cobro);
+    return await leerVenta(await crearCliente(), esFechaReal(fecha ?? "") ? fecha : undefined, cobro);
   } catch (e) {
     console.error("vender:", e);
     return null;

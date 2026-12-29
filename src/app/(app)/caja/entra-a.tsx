@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { cajasDe, nombreEnviado, type CajaCobro } from "@/lib/cajas-cobro";
+import { cajasDe, destinosDe, nombreEnviado, type CajaCobro } from "@/lib/cajas-cobro";
 
 // La última lista buena: si una relectura falla (null) se conserva, y la caja elegida sigue viajando; la base la valida.
 // null: la primera lectura falló. undefined: todavía no se leyó.
@@ -33,6 +33,35 @@ export function EntraA({ cajas, valor, onChange, tipo = "ingresos", moneda = "BO
       <select id={id} className="input" value={elegida.codigo} onChange={(e) => onChange(e.target.value)}>
         {suyas.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}{c.habitual ? " (habitual)" : ""}</option>)}
       </select>
+    </div>
+  );
+}
+
+// «Caja o banco» de Otros ingresos y Vender: un solo campo, y la moneda sale de lo elegido. `fijo`: el envío ya salió y `valor` es lo enviado.
+export function CajaOBanco({ id, cajas, valor, onChange, soloBs = false, fijo = false, invalido, idError, ayuda }: {
+  id: string; cajas: CajaCobro[] | null | undefined; valor: string; onChange: (codigo: string) => void;
+  soloBs?: boolean; fijo?: boolean; invalido?: boolean; idError: string; ayuda?: string;
+}) {
+  const opciones = destinosDe(cajas, soloBs);
+  const texto = cajas === null ? "No se pudo leer la lista: se cobra en tu caja habitual, en bolivianos."
+    : cajas && !fijo && opciones.length === 0 ? "No tienes una caja asignada para cobrar: pídela a Contabilidad." : ayuda;
+  return (
+    <div className="field">
+      <label htmlFor={id}>Caja o banco</label>
+      <select id={id} name="caja" className="input" value={valor} disabled={fijo} aria-invalid={invalido} onChange={(e) => onChange(e.target.value)}
+        aria-describedby={[texto && `${id}-h`, invalido && idError].filter(Boolean).join(" ") || undefined}>
+        {!valor && <option value="">{cajas === undefined ? "…" : fijo || !cajas ? "Tu caja habitual" : "Elige la caja o el banco"}</option>}
+        {valor && !opciones.some((c) => c.codigo === valor) && <option value={valor}>{nombreEnviado(cajas, valor)}</option>}
+        {[false, true].map((banco) => {
+          const grupo = opciones.filter((c) => (c.tipo === "banco") === banco);
+          return grupo.length > 0 && (
+            <optgroup key={String(banco)} label={banco ? "Bancos" : "Cajas"}>
+              {grupo.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre} · {c.moneda === "USD" ? "USD" : "Bs"}</option>)}
+            </optgroup>
+          );
+        })}
+      </select>
+      {texto && <span id={`${id}-h`} className="hint">{texto}</span>}
     </div>
   );
 }

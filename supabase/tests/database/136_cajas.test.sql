@@ -374,7 +374,7 @@ select matches(pg_temp.err($$select public.registrar_conteo('no-2', pg_temp.caja
 select pg_temp.ven();
 select matches(pg_temp.err($$select public.registrar_conteo('no-3', pg_temp.caja('ID'), '{}')$$), '^42501: rol insuficiente', 'el delegado no cuenta');
 select pg_temp.con();
-select is((select count(*)::int from public.cajas_arqueo()), 6, 'la contadora, cualquiera');
+select is((select string_agg(codigo, ',' order by codigo) from public.cajas_arqueo()), 'AC,IC', 'la contadora, las suyas');
 
 -- El ahorro cargado como saldo de apertura entra a la caja de quien carga y se deposita ese día, antes del arqueo.
 create temp table ape as select jsonb_build_object('fecha', pg_temp.hoy(), 'puente', '31',

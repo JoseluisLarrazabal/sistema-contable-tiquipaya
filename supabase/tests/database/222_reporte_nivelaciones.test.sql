@@ -45,6 +45,7 @@ from app.plan_cuentas p cross join (values
 where p.org_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select public.configurar_serie('HR', 'HR', 0), public.configurar_serie('NV', 'NV', 0), public.configurar_serie('FR', 'FR', 0);
 select public.guardar_caja('ING', 'Caja ingresos Bs', 'ingresos', 'BOB', '11');
+select public.asignar_caja(u.user_id, 'ingresos', 'BOB', 'ING') from app.usuario_rol u where u.org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and u.rol in ('CON', 'AUX');
 select public.guardar_concepto('HOJA', 'Hoja de ruta', 'ingreso_restringido', 'HR', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('NIVEL', 'Nivelación de hojas', 'ingreso_restringido', 'NV', null, false, true, false, '{ADM,CON,AUX}');
 select public.guardar_concepto('FRSEM', 'Frecuencia semanal', 'ingreso_restringido', 'FR', null, false, true, false, '{ADM,CON,AUX}');
@@ -149,7 +150,7 @@ select is((select count(*) from (select pg_temp.admb()) x, lateral public.cajas_
 select pg_temp.ven();
 select is(pg_temp.err($$select * from public.cajas_sin_arqueo()$$), '42501', 'quien no cuenta no tiene aviso');
 select pg_temp.aux();
-select is((select count(*) from public.cajas_sin_arqueo()), 1::bigint, 'AUX: su caja (la única en Bs)');
+select is((select count(*) from public.cajas_sin_arqueo()), 1::bigint, 'AUX: su caja asignada');
 select pg_temp.con();
 select public.cerrar_arqueo((public.registrar_conteo('arq-1', (select id from public.cajas_arqueo()), '{}'::jsonb) ->> 'conteo_id')::uuid, 'prueba');
 select is((select count(*) from public.cajas_sin_arqueo()), 0::bigint, 'con el arqueo de hoy cerrado no avisa');
