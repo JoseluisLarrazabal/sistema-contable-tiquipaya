@@ -77,6 +77,15 @@ export function motivoSinCobro(d: DatosCobro): string | null {
   return `No se le puede cobrar: ${d.motivo}.${/^(falta|el concepto)/.test(d.motivo) ? " Avisa a Contabilidad." : ""}`;
 }
 
+// Lo que un vehículo tiene sin pagar, en una frase para avisar antes de darlo de baja. null: nada.
+export function deudaDe(d: DatosCobro): string | null {
+  const semanas = d.semanas.filter((s) => s.debe && !s.recibo && !s.condonada).length;
+  const niveles = d.nivelacion?.pendientes.map((p) => p.gestion) ?? [];
+  const anuales = d.anual?.debidas.filter((a) => a.estado === "falta").map((a) => a.gestion) ?? [];
+  const partes = [semanas && `${semanas} ${semanas === 1 ? "semana" : "semanas"}`, niveles.length && `la nivelación de ${niveles.join(", ")}`, anuales.length && `la frecuencia anual de ${anuales.join(", ")}`].filter(Boolean);
+  return partes.length ? partes.join(" y ") : null;
+}
+
 // desde: la primera gestión cuyas semanas no se pueden vender; null si no bloquea nada.
 export type AvisoNivelacion =
   | { tipo: "falta"; unidad: Unidad; desde: number | null; bloquea: boolean; gestion: number; faltante: number; precio: number | null; total: number | null; noPuede: string | null; antes52: boolean; pendientes: Pendiente[]; totalPendiente: number | null; sinDatosDe: number | null }

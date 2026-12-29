@@ -32,6 +32,8 @@ async function Nuevo({ searchParams }: { searchParams: PageProps<"/socios/vehicu
         <FormAccion accion={registrarVehiculo} boton="Registrar vehículo" ancho>
           <ElegirPersona nombre="persona" etiqueta="Titular (debe estar registrado)" inicial={titular} />
           <Campo id="placa" name="placa" etiqueta="Placa" required maxLength={12} />
+          <Campo id="anio" name="anio" etiqueta="Año (opcional)" inputMode="numeric" maxLength={4} />
+          <Campo id="modelo" name="modelo" etiqueta="Modelo (opcional)" maxLength={60} />
           <CamposModalidad alta={hoyIso()}><SelectLinea id="linea" lineas={ls} /></CamposModalidad>
           <Campo id="codigo" name="codigo" etiqueta="Código (opcional)" maxLength={20} ayuda="Vacío: el sistema asigna VEH-0001, VEH-0002…" />
         </FormAccion>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcarPendientes, seleccionable, seleccionInicial } from "./semanas.ts";
-import { anualElegida, avisoNivelacion, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
+import { anualElegida, avisoNivelacion, deudaDe, fraseRetorno, leerDatosCobro, motivoBloqueo, motivoSinCobro, vistaCobro } from "./cobro-vehiculo.ts";
 
 const niv = (o: Record<string, unknown>) => {
   const n = { gestion: 2025, estado: "falta", exento: false, base: 40, nivelado: 0, minimo: 48, faltante: 8, precio: "90.00", total: "720.00", bloquea: true, motivo: null, ...o };
@@ -170,4 +170,12 @@ test("volqueta autorizada: se cobra la gestión en curso y se puede volver a la 
   assert.equal(anualElegida(d, true)?.gestion, 2026);
   assert.equal(vistaCobro(d, true).modo, null);
   assert.equal(anualElegida({ ...d, autorizacion: null }, false)?.gestion, 2026);
+});
+
+test("antes de dar de baja se avisa lo que el vehículo debe; al día, nada", () => {
+  assert.equal(deudaDe(datos({ nivelacion: null })), null);
+  const semanas = [{ ...s52, debe: true }, { ...s1, debe: true }, { ...s1, lunes: "2027-01-04", debe: true, recibo: "FR 1" }, { ...s1, lunes: "2027-01-11", orden: true }];
+  assert.equal(deudaDe(datos({ semanas, nivelacion: null })), "2 semanas");
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: niv({ estado: "falta" }) })), "la nivelación de 2025");
+  assert.equal(deudaDe(datos({ semanas: [], nivelacion: null, anual: { debidas: [{ gestion: 2026, estado: "falta", precio: "600" }, { gestion: 2027, estado: "sin_datos", precio: null }], pagadas: [] } })), "la frecuencia anual de 2026");
 });

@@ -13,12 +13,13 @@ export type ControlBusqueda = { enfocar: () => void; limpiar: () => void; elegir
 const docDe = (f: Fila) => (f.documento_enmascarado ? `Doc. ${f.documento_enmascarado}` : `Cód. ${f.persona_codigo}`);
 
 // Búsqueda por placa, nombre, documento o código (buscar_socios). La usan /cobrar y /socios: quien la monta decide qué hacer con la fila elegida.
-export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus = false, unaPorPersona = false, errorId, alElegir, alEditar, alFilas, ref }: {
+export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus = false, unaPorPersona = false, sinRotulo = false, errorId, alElegir, alEditar, alFilas, ref }: {
   etiqueta: string;
   placeholder: string;
   ocupado?: boolean;
   autoFocus?: boolean;
   unaPorPersona?: boolean; // quien busca personas y no vehículos: una fila por persona
+  sinRotulo?: boolean; // en Socios la categoría va sola, sin «Línea» delante
   errorId?: string; // id del mensaje de error de quien la monta: se enlaza al campo y lo marca como inválido
   alElegir: (f: Fila) => void;
   alEditar?: () => void; // el texto cambió: lo elegido antes ya no corresponde
@@ -161,7 +162,7 @@ export function CajaBusqueda({ etiqueta, placeholder, ocupado = false, autoFocus
               <li key={`${f.persona_id}-${f.vehiculo_id}`} id={idOp(i)} role="option" aria-selected={i === activo}
                 onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(f)}>
                 <span className="pl">{placaDe(f)}</span>
-                <span className="ln">{f.linea ? `Línea ${f.linea}` : ""}</span>
+                <span className="ln">{f.linea ? (sinRotulo ? f.linea : `Línea ${f.linea}`) : ""}</span>
                 <span>
                   {f.nombre}
                   {f.placa_historica && f.placa_coincidente && <span className="sub"> · placa anterior {formatearPlaca(f.placa_coincidente)}</span>}
