@@ -25,7 +25,7 @@ function enOrden(antes: Set<string>, n: Set<string>, semanas: Semana[], limite: 
   const pasadas = semanas.filter((x) => x.optativa && seleccionable(x, true, limite));
   const enCurso = semanas.filter((x) => !x.optativa && n.has(x.lunes));
   if (enCurso.length && pasadas.some((x) => n.has(x.lunes)) && !pasadas.every((x) => n.has(x.lunes))) {
-    const completar = enCurso.some((x) => !antes.has(x.lunes)) || semanas.some((x) => x.exigida && seleccionable(x, true, limite));
+    const completar = enCurso.some((x) => !antes.has(x.lunes));
     for (const x of completar ? pasadas : enCurso) if (completar) n.add(x.lunes); else n.delete(x.lunes);
   }
   return n;
@@ -53,7 +53,7 @@ export function listaSemanas(items: SemanaRef[], base?: number): string {
 }
 
 // El servidor solo devuelve las semanas cobrables (hasta la siguiente a la actual; la camioneta, además, las de su gestión hasta fin del mes
-// siguiente sin pasar de año), así que lo no pagado es seleccionable.
+// siguiente sin pasar de año) y, de una frecuencia, no las pasadas que no se deben: lo no pagado es seleccionable.
 // Con el vehículo de baja o sin titular nada lo es.
 // limite: la última gestión que se puede vender (una nivelación o unos datos por cargar bloquean las posteriores); null = sin límite.
 export const seleccionable = (s: Semana, puedeCobrar: boolean, limite: number | null = null) => puedeCobrar && !estaPagada(s) && (limite === null || s.gestion <= limite);
