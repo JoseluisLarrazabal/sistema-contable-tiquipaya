@@ -13,10 +13,11 @@ export type Fila = {
   placa_coincidente: string | null;
   placa_historica: boolean | null;
   coincidencia: string;
+  nro_movil?: string | null;
 };
 
 // Con menos de 3 letras solo se busca un número: el de móvil puede ser de una o dos cifras.
-export const buscable = (t: string) => t.length >= 3 || /^[1-9]\d?$/.test(t);
+export const buscable = (t: string) => t.length >= 3 || /^([1-9]\d?|00|s[1-9])$/i.test(t);
 
 export const MAX_FILAS = 30; // la función devuelve hasta 31: la 31 solo avisa que hay más
 

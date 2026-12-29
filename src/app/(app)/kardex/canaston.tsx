@@ -5,15 +5,15 @@ import { FormAccion } from "@/components/form-accion";
 import type { Estado } from "@/lib/accion";
 
 // Botón que pide confirmación (y los datos que falten) en una ventana antes de ejecutar la acción.
-export function BotonDialogo({ etiqueta, rotulo, titulo, confirmar, accion, children }: {
-  etiqueta: string; rotulo?: string; titulo: string; confirmar: string; accion: (f: FormData) => Promise<Estado>; children: React.ReactNode;
+export function BotonDialogo({ etiqueta, rotulo, clase = "btn", titulo, confirmar, accion, children }: {
+  etiqueta: string; rotulo?: string; clase?: string; titulo: string; confirmar: string; accion: (f: FormData) => Promise<Estado>; children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [veces, setVeces] = useState(0); // cada apertura empieza en blanco
   return (
     <>
-      <button type="button" className="btn" aria-label={rotulo} onClick={() => { setVeces((n) => n + 1); ref.current?.showModal(); }}>{etiqueta}</button>
+      <button type="button" className={clase} aria-label={rotulo} onClick={() => { setVeces((n) => n + 1); ref.current?.showModal(); }}>{etiqueta}</button>
       <dialog ref={ref} className="dlg-anular" aria-labelledby={id}>
         <div className="dlg-cuerpo" key={veces}>
           <h2 id={id} className="sec">{titulo}</h2>

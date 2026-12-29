@@ -131,6 +131,7 @@ function Ficha({ f, filas, alElegir, ocupado, deTalonario }: { f: Fila; filas: F
         <div className="veh-main">
           <div className="plate">{placaDe(f)}</div>
           <div className="kv"><span className="k">Línea</span><span className="v">{f.linea ?? "—"}</span></div>
+          {f.nro_movil && <div className="kv"><span className="k">Móvil</span><span className="v num">{f.nro_movil}</span></div>}
           <Titular f={f} />
           {f.modalidad && <Modalidad vehiculo={f.vehiculo_id} valor={f.modalidad} />}
         </div>

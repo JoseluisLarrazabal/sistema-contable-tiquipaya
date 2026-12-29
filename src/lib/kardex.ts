@@ -10,20 +10,21 @@ export type Cobra = "hoja" | "frecuencia_semanal" | "frecuencia_camioneta" | "fr
 export const unidadDe = (cobra: Cobra) => (cobra === "hoja" ? "hojas" : "semanas");
 export type Anulacion = { recibo: string; fecha: string; hora: string; usuario: string | null; motivo: string | null };
 export type Compra = { recibo: string; fecha: string; hora: string; usuario: string | null; cantidad: number; precio: number; importe: number; anulacion?: Anulacion | null };
-export type Semana = { semana: number; lunes: string; estado: "comprada" | "regularizada" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; anuladas: Compra[] };
+export type Condonacion = { motivo: string; usuario: string | null; fecha: string };
+export type Semana = { semana: number; lunes: string; estado: "comprada" | "regularizada" | "condonada" | "sin_comprar" | "por_venir" | "fuera"; compra: Compra | null; condonacion?: Condonacion | null; anuladas: Compra[] };
 export type Kardex = {
-  vehiculo: { id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string; baja_fecha: string | null; alta: string | null };
+  vehiculo: { id: string; codigo: string; movil?: string | null; placa: string | null; titular: string | null; linea: string | null; modalidad: string; baja_fecha: string | null; alta: string | null };
   gestion: number; hoy: string; cobra: Cobra; gestiones: number[];
   semanas: Semana[];
-  resumen: { compradas: number; regularizadas?: number; sin_comprar: number; por_venir: number; fuera: number; anuladas: number };
+  resumen: { compradas: number; regularizadas?: number; condonadas?: number; sin_comprar: number; por_venir: number; fuera: number; anuladas: number };
   anual: { compra: Compra | null; anuladas: Compra[] } | null;
   previas: { hojas: number; exento: boolean; motivo: string | null } | null;
   nivelaciones: (Compra & { anulada: boolean })[];
-  nivelacion: { estado: "al_dia" | "falta" | "sin_datos" | "revisar"; exento: boolean; motivo: string | null; base: number; previas: number; nivelado: number; niveladas_tarde: number; minimo: number; faltante: number; precio: number | null; total: number | null } | null;
+  nivelacion: { estado: "al_dia" | "falta" | "sin_datos" | "revisar"; exento: boolean; motivo: string | null; base: number; previas: number; nivelado: number; niveladas_tarde: number; condonadas?: number; minimo: number; faltante: number; precio: number | null; total: number | null } | null;
 };
 
 export type FilaSemanas = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string;
-  compradas: number; sin_comprar: number; previas: number; niveladas: number; semanas: number[] };
+  compradas: number; sin_comprar: number; previas: number; niveladas: number; semanas: number[]; condonadas?: number; movil?: string | null };
 export type ListaSemanas = { gestion: number; hoy: string; gestiones: number[]; transcurridas: number; filtros: { linea: string | null; modalidad: string | null };
   total: { vehiculos: number; semanas: number }; vehiculos: FilaSemanas[] };
 
@@ -31,6 +32,7 @@ export type Veredicto = "elegible" | "no_elegible" | "revisar" | "sin_datos" | "
 export type FilaCanaston = { vehiculo_id: string; codigo: string; placa: string | null; titular: string | null; linea: string | null; modalidad: string; cobra: Cobra;
   baja_fecha: string | null; alta: string | null; alta_mitad: boolean; estado: Veredicto;
   compradas: number | null; previas: number | null; niveladas: number | null; niveladas_tarde: number | null; minimo: number | null; faltante: number | null; monto: number | null; motivo: string | null;
+  condonadas?: number; movil?: string | null;
   medio?: boolean; // cumple como vehículo que entró a mitad de gestión: le toca medio Canastón
   // El titular de hoy y lo suyo (no vienen en camionetas ni volquetas); la entrega vigente de la gestión.
   titular_id?: string | null; cuota_pagada?: boolean; pro_pagado?: boolean; multas?: number; entrega: EntregaCanaston | null };
@@ -53,7 +55,7 @@ export const MODALIDADES_SEMANALES = ["hoja_ruta", "camioneta", "radio_movil"] a
 
 export const SIN_MULTAS = "Todavía no se puede entregar: falta configurar los conceptos de multa (Configuración, ficha del concepto).";
 export const NOTA_SEMANAS = "Lista informativa: las semanas sin comprar no son deuda. Lo del sistema anterior no dice qué semanas fueron: esas salen como sin comprar.";
-export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", regularizada: "Nivelada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
+export const ESTADO_SEMANA: Record<Semana["estado"], string> = { comprada: "Comprada", regularizada: "Nivelada", condonada: "Condonada", sin_comprar: "Sin comprar", por_venir: "Por venir", fuera: "No corresponde" };
 export const VEREDICTO: Record<Veredicto, string> = { elegible: "Cumple", no_elegible: "No cumple", revisar: "Por revisar", sin_datos: "Sin datos", exento: "Exento", no_corresponde: "No corresponde" };
 
 // La regla del mínimo de la gestión, en una frase (pantalla, papel y Excel).
@@ -144,6 +146,26 @@ export function rangos(semanas: number[]): string {
   return tramos.map(([a, b]) => (a === b ? `${a}` : b === a + 1 ? `${a}, ${b}` : `${a} a ${b}`)).join(", ");
 }
 
+export const condonadas = (n: number) => `${n} condonada${n === 1 ? "" : "s"}`;
+
+// El número de móvil va tras la placa: «4821 KTR · Móvil 7».
+export const conMovil = (placa: string, movil: string | null | undefined) => (movil ? `${placa} · Móvil ${movil}` : placa);
+
+// Las condonaciones de un kardex, juntas por motivo, quién y cuándo: el motivo entero sale una vez y no estira las 52 filas.
+export function gruposCondonados(semanas: Semana[]): (Condonacion & { semanas: number[] })[] {
+  const grupos = new Map<string, Condonacion & { semanas: number[] }>();
+  for (const s of semanas) {
+    const x = s.condonacion;
+    if (!x) continue;
+    const clave = JSON.stringify([x.motivo, x.usuario, x.fecha]);
+    const g = grupos.get(clave) ?? { ...x, semanas: [] };
+    g.semanas.push(s.semana);
+    grupos.set(clave, g);
+  }
+  return [...grupos.values()];
+}
+export const textoCondonacion = (x: Condonacion) => `${formatearFecha(x.fecha)}${x.usuario ? ` por ${x.usuario}` : ""}: ${x.motivo}`;
+
 // La conclusión de las semanas de un vehículo en la gestión, en una frase (la misma en pantalla, papel y Excel). dinero: cómo se escribe un importe.
 export function fraseNivelacion(k: Kardex, dinero: (n: number) => string): string {
   const n = k.nivelacion;
@@ -152,9 +174,9 @@ export function fraseNivelacion(k: Kardex, dinero: (n: number) => string): strin
   const anual = k.cobra === "frecuencia_anual";
   if (n.estado === "sin_datos") return anual ? `Sin datos de la gestión ${k.gestion}: falta cargar si se pagó antes del sistema.` : `Sin datos de la gestión ${k.gestion}: falta cargar las ${u} del sistema anterior. No se puede decir si cumple.`;
   if (n.exento) return `Exento en la gestión ${k.gestion}${n.motivo ? `: ${n.motivo}` : ""}.`;
-  if (n.estado === "revisar") return `Gestión ${k.gestion} por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior, o la marca exenta.`;
+  if (n.estado === "revisar") return `Gestión ${k.gestion} por revisar: se pagó en parte con otra modalidad. Contabilidad la cobra volviendo a la modalidad anterior.`;
   if (anual) return n.faltante === 0 ? `La frecuencia anual ${k.gestion} está pagada.` : `Falta pagar la frecuencia anual ${k.gestion}${n.total == null ? "" : ` (Bs ${dinero(n.total)})`}.`;
-  const cuenta = `Cuenta ${n.base + n.nivelado} de ${n.minimo} ${u}`;
+  const cuenta = `Cuenta ${n.base + n.nivelado} de ${n.minimo} ${u}${n.condonadas ? ` y ${condonadas(n.condonadas)}` : ""}`;
   if (n.faltante === 0) return `${cuenta}: está al día.`;
   return `${cuenta}: ${n.faltante === 1 ? "falta 1" : `faltan ${n.faltante}`}${n.total == null ? "" : ` (Bs ${dinero(n.total)} al precio de esa gestión)`}.`;
 }
@@ -166,6 +188,7 @@ export function notaCanaston(f: FilaCanaston): string {
   if (f.estado === "sin_datos") notas.push(`Falta cargar las ${unidadDe(f.cobra)} del sistema anterior`);
   if (f.alta_mitad && f.alta) notas.push(`Entró el ${formatearFecha(f.alta)}`);
   if (f.baja_fecha) notas.push(`De baja desde el ${formatearFecha(f.baja_fecha)}`);
+  if (f.condonadas) notas.push(`${condonadas(f.condonadas)}: no cuentan para el Canastón`);
   if (f.niveladas_tarde && f.estado !== "no_corresponde") notas.push(fraseTarde(f.niveladas_tarde, unidadDe(f.cobra)));
   return notas.join(". ");
 }

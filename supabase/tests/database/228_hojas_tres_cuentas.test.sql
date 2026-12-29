@@ -4,6 +4,8 @@
 -- El caso 12 (CxC histórica) está en 142_deuda_hojas y el Canastón de la frecuencia tardía en 121.
 begin;
 select plan(49);
+-- Estas pruebas arman semanas ya cumplidas con la carga del sistema anterior en gestiones 2027+: aquí se abre su tope (233 lo prueba).
+create or replace function app.ultima_gestion_previa() returns integer language sql immutable set search_path = '' as $$ select 2200 $$;
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
