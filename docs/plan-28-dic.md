@@ -10,6 +10,10 @@
 
 Este es el único documento que dice qué sigue y en qué orden. Los demás `plan-*.md` describen cómo se construye cada módulo.
 
+## En curso: correcciones de la contadora (28-dic)
+
+Van antes que todo lo que sigue y mandan donde se contradigan. Partes, estado y decisiones: [`plan-correcciones-contadora.md`](plan-correcciones-contadora.md).
+
 ## Orden
 
 Los ajustes del CEO van marcados con **CEO**. Dentro de cada bloque, de arriba hacia abajo.
