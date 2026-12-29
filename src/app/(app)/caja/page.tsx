@@ -106,13 +106,16 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
           {elegida && <input type="hidden" name="caja" value={elegida.caja_id} />}
           <button type="submit" className="btn">Ver</button>
         </form>
+      </div>
+      {/* Primero lo de cada día (arqueo y cierre), después lo demás. */}
+      <nav className="cfg-acciones caja-acciones" aria-label="Acciones de caja">
+        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={mira ? "btn" : "btn btn-primary"}>{mira ? "Arqueos" : "Hacer arqueo"}</Link>
+        <Link href="/caja/cierre" className="btn">Cierre del día</Link>
         <Link href="/caja/traspasos" className="btn">{mira ? "Traspasos" : "Traspaso"}</Link>
         <Link href="/caja/banco" className="btn">Banco</Link>
         <Link href="/caja/contingencia" className="btn">Contingencia</Link>
         <Link href="/caja/correcciones" className="btn">Correcciones</Link>
-        <Link href="/caja/cierre" className="btn">Cierre del día</Link>
-        <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={mira ? "btn" : "btn btn-primary"}>{mira ? "Arqueos" : "Hacer arqueo"}</Link>
-      </div>
+      </nav>
 
       {!periodo.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{periodo.mensaje} Se muestra hoy.</p>}
       {errCajas ? (
