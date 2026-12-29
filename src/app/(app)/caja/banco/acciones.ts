@@ -19,7 +19,7 @@ export const registrar = crearAccion("banco", "/caja", "CON")(async (f, rpc) => 
       referencia: texto(f, "referencia", "Referencia", 200, true), detalle: texto(f, "detalle", "Detalle", 500), depositante: texto(f, "depositante", "Quién depositó", 200), fondo: texto(f, "fondo", "Fondo", 20),
     },
   }).catch((e) => {
-    if (e instanceof Invalida && e.message.startsWith("saldo insuficiente")) throw new Invalida("La cuenta no tenía ese saldo en esa fecha. Registra antes el depósito o el traspaso que falta.", "importe");
+    if (e instanceof Invalida && /^saldo insuficiente/i.test(e.message)) throw new Invalida("La cuenta no tenía ese saldo en esa fecha. Registra antes el depósito o el traspaso que falta.", "importe");
     const campo = e instanceof Invalida && Object.entries({ "Escribe quién hizo": "depositante", "Elige el fondo": "fondo", "Ese movimiento es anterior": "fecha" }).find(([t]) => e.message.startsWith(t))?.[1];
     if (campo) throw new Invalida((e as Invalida).message, campo);
     throw e;

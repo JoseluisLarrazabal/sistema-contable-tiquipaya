@@ -167,19 +167,19 @@ export function exigirReparto(r: Reparto[], objetivo: number | null) {
 // Mensajes de la base que una contadora no debería leer tal cual.
 export function traducir(e: Invalida, campo: string): Invalida {
   const m = e.message;
-  if (/hay operaciones del concepto/.test(m)) return new Invalida("Ya hay cobros de este concepto desde esa fecha, y un precio nuevo no cambia lo ya cobrado. Elige una fecha posterior al último cobro (por ejemplo, mañana).", campo);
+  if (/hay operaciones del concepto/i.test(m)) return new Invalida("Ya hay cobros de este concepto desde esa fecha, y un precio nuevo no cambia lo ya cobrado. Elige una fecha posterior al último cobro (por ejemplo, mañana).", campo);
   if (/regir después del último asiento|cubriría asientos/.test(m)) return new Invalida("Ya hay asientos contables desde esa fecha. Elige una fecha posterior al último cobro (por ejemplo, mañana).", campo);
   if (/AUX solo se habilita/.test(m)) return new Invalida("La ventanilla solo cobra ingresos o materiales con precio fijo. Quita la ventanilla o cambia a precio fijo.", "ventanilla");
   if (/importe libre no puede repartir/.test(m)) return new Invalida("Este concepto reparte entre fondos: necesita precio fijo.", "cobro");
   const otro = /ya tiene el uso (\w+): quítalo primero/.exec(m);
   if (otro) return new Invalida(`Este concepto ya tiene otro uso («${USOS[otro[1]]?.etiqueta ?? otro[1]}»). Primero elige «Quitar el uso» y guarda; después fija el nuevo.`, "uso");
   if (/Quita o mueve el uso con fijar_uso_concepto/.test(m)) return new Invalida("Este concepto tiene un uso asignado: quítalo primero en el bloque Uso.");
-  if (/^la cuenta \S+ exige persona en cada asiento/.test(m)) return new Invalida(m, "cuenta");
-  if (/^la cuenta \S+ es en dólares y el concepto \S+ cobra/.test(m)) return new Invalida(m, "cuenta");
-  if (/^la cuenta \S+ de este concepto exige persona/.test(m)) return new Invalida(m, "exige_persona");
-  if (/^la cuenta \S+ de este concepto es en dólares/.test(m)) return new Invalida(m, "cobro");
-  const prog = /^desde el (\d{4})-(\d{2})-(\d{2}) ya hay programada la cuenta (\S+):/.exec(m);
-  if (prog) return new Invalida(`Marca «Confirmo guardar así»: desde el ${prog[3]}/${prog[2]}/${prog[1]} ya está programada la cuenta ${prog[4]} y ese día este cambio se deshace.`, "confirmo");
+  if (/^la cuenta \S+ exige persona en cada asiento/i.test(m)) return new Invalida(m, "cuenta");
+  if (/^la cuenta \S+ es en dólares y el concepto \S+ cobra/i.test(m)) return new Invalida(m, "cuenta");
+  if (/^la cuenta \S+ de este concepto exige persona/i.test(m)) return new Invalida(m, "exige_persona");
+  if (/^la cuenta \S+ de este concepto es en dólares/i.test(m)) return new Invalida(m, "cobro");
+  const prog = /^desde el (\d{2}\/\d{2}\/\d{4}) ya hay programada la cuenta (\S+):/i.exec(m);
+  if (prog) return new Invalida(`Marca «Confirmo guardar así»: desde el ${prog[1]} ya está programada la cuenta ${prog[2]} y ese día este cambio se deshace.`, "confirmo");
   if (/reparte distinto en cada línea/.test(m)) return new Invalida(m, "precio");
   if (/ya tiene precio: solo Contabilidad/.test(m)) return new Invalida("Este concepto ya tiene precio: solo Contabilidad pasa su cobro a importe libre o le quita el precio estable.", "cobro");
   if (/tiene operaciones: su naturaleza no cambia/.test(m)) return new Invalida("Este concepto ya tiene cobros: no se puede cambiar su tipo.", "naturaleza");

@@ -70,10 +70,10 @@ export const cerrarFondo = accion(async (f, rpc) => {
   try {
     await rpc("cerrar_centro_costo", { p_id: uuid(f, "fondo"), p_vigente_hasta: desdeFondo(f, "hasta"), p_motivo: texto(f, "motivo", "Motivo", 200, true) });
   } catch (e) {
-    const d = e instanceof Invalida ? /posteriores al (\d{4}-\d{2}-\d{2})/.exec(e.message)?.[1] : undefined;
-    if (d) throw new Invalida(`No se puede cerrar el fondo el ${formatearFecha(d)}: tiene movimientos registrados después de esa fecha. Elige una fecha posterior.`);
-    const r = e instanceof Invalida ? /una regla contable reparte a este fondo después del (\d{4}-\d{2}-\d{2})/.exec(e.message)?.[1] : undefined;
-    if (r) throw new Invalida(`No se puede cerrar el fondo el ${formatearFecha(r)}: una regla contable todavía reparte importes a este fondo después de esa fecha. Primero cambia el reparto de la regla para quitarlo, y luego cierra el fondo.`);
+    const d = e instanceof Invalida ? /posteriores al (\d{2}\/\d{2}\/\d{4})/.exec(e.message)?.[1] : undefined;
+    if (d) throw new Invalida(`No se puede cerrar el fondo el ${d}: tiene movimientos registrados después de esa fecha. Elige una fecha posterior.`);
+    const r = e instanceof Invalida ? /una regla contable reparte a este fondo después del (\d{2}\/\d{2}\/\d{4})/i.exec(e.message)?.[1] : undefined;
+    if (r) throw new Invalida(`No se puede cerrar el fondo el ${r}: una regla contable todavía reparte importes a este fondo después de esa fecha. Primero cambia el reparto de la regla para quitarlo, y luego cierra el fondo.`);
     throw e;
   }
   return { ok: "Fondo cerrado." };

@@ -23,6 +23,16 @@ test("lo demás es genérico, no culpa a la red y se registra", () => {
 
 test("el mes que no está abierto se dice en castellano", () => {
   const m = (estado: string) => mensajeDeError({ code: "P0001", message: `el periodo de la fecha 2026-12-05 está ${estado}` }).mensaje;
-  assert.equal(m("en_revision"), "el periodo de la fecha 05/12/2026 está en revisión");
-  assert.equal(m("cerrado"), "el periodo de la fecha 05/12/2026 está cerrado");
+  assert.equal(m("en_revision"), "El periodo de la fecha 05/12/2026 está en revisión.");
+  assert.equal(m("cerrado"), "El periodo de la fecha 05/12/2026 está cerrado.");
+});
+
+test("las reglas de la base salen con mayúscula, punto, fecha e importe legibles", () => {
+  const m = (message: string) => mensajeDeError({ code: "P0001", message }).mensaje;
+  assert.equal(m("saldo insuficiente en la caja ING al 2026-12-29"), "Saldo insuficiente en la caja ING al 29/12/2026.");
+  assert.equal(m("ahorrado Bs 35.00 por la placa 1010KAX"), "Ahorrado Bs 35,00 por la placa 1010KAX.");
+  assert.equal(m("quedan USD 1234.50 y Bs -5,5"), "Quedan USD 1.234,50 y Bs -5,50.");
+  assert.equal(m("El socio tiene Bs 1.234,50 (asiento AJ-2026-000001)."), "El socio tiene Bs 1.234,50 (asiento AJ-2026-000001).");
+  assert.equal(m("AUX solo cobra Bs 15.00."), "AUX solo cobra Bs 15,00.");
+  assert.equal(m("¿Ya está anulado?"), "¿Ya está anulado?");
 });
