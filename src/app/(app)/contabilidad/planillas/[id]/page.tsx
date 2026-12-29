@@ -6,7 +6,6 @@ import { BotonImprimir } from "@/components/boton-imprimir";
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { Icono } from "@/components/icono";
-import { AjustarImpresion } from "@/components/recibos-impresos";
 import { formatearFecha } from "@/lib/buscar";
 import { numeroAsiento, rutaAsiento } from "@/lib/libros";
 import { ESCRIBE } from "@/lib/menu";
@@ -14,7 +13,8 @@ import { columnas, ESTADO_PLANILLA, haberTexto, importeDe, periodoPlanilla, TEXT
 import { dinero } from "@/lib/reportes";
 import { exigirRol } from "@/lib/sesion";
 import { anularPlanilla, aprobarPlanilla } from "../acciones";
-import { leerPlanilla } from "../datos";
+import { leerCajasPago, leerPlanilla } from "../datos";
+import { PagosPlanilla } from "../pago";
 import { ImprimirBoletas } from "./boletas";
 import { EditarAguinaldo, EditarLinea } from "./fila";
 
@@ -32,6 +32,7 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
   const r = p.lineas.map((l) => l.resultado), t = totalesPlanilla(r);
   const mas = columnas(r, "ingreso"), menos = columnas(r, "descuento"), borrador = p.estado === "borrador", aprobada = p.estado === "aprobada";
   const conError = p.lineas.filter((l) => l.error), cabecera = { org: ctx.orgNombre, encabezado: p.encabezado, clase: p.clase, mes: p.mes }, x = TEXTOS[p.clase], mensual = p.clase === "mensual";
+  const paga = aprobada && ctx.rol === "CON", cajas = paga ? await leerCajasPago() : []; // pagar es de Contabilidad, como en Cuentas
   return (
     <section className="view soc" aria-labelledby="titulo">
       <div className="rep-ui">
@@ -50,7 +51,6 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
             {aprobada && <ImprimirBoletas boletas={p.lineas.filter((l) => l.resultado.ganado > 0).map((l) => ({ id: l.trabajador_id, r: l.resultado }))} texto="Imprimir todas las boletas" {...cabecera} />}
             <BotonImprimir />
             <a className="btn" href={`/contabilidad/planillas/${p.id}/excel`}><Icono nombre="file-text" />Descargar Excel</a>
-            {aprobada && <AjustarImpresion />}
           </div>
         )}
       </div>
@@ -103,6 +103,8 @@ async function Pantalla({ params }: { params: PageProps<"/contabilidad/planillas
         </article>
       )}
       <div className="rep-ui">
+        {paga && <PagosPlanilla cajas={cajas} usuario={ctx.userId} cabecera={cabecera}
+          lineas={p.lineas.flatMap((l) => (l.obligacion_id ? [{ obligacion: l.obligacion_id, trabajador: l.trabajador_id, nombre: l.resultado.nombre, saldo: Number(l.por_pagar ?? 0), r: l.resultado }] : []))} />}
         {borrador && r.length > 0 && (
           <>
             <h2 className="sec">{mensual ? "Días, ingresos y descuentos" : "Días y promedio"}</h2>
