@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { CajaBusqueda } from "@/components/caja-busqueda";
+import { Combobox } from "@/components/combobox";
 import { Icono } from "@/components/icono";
 import { FechaTexto } from "@/components/fecha-texto";
 import { asientoVacio, esIngresoOGasto, leerLineas, LINEA_VACIA, MAX_LINEAS, ponerLineas, totales, validarAsiento, type CuentaOpcion, type EntradaAsiento, type Linea, type Reservada } from "@/lib/asientos-entrada";
@@ -170,13 +171,9 @@ function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, ca
       <legend>Línea {i + 1}</legend>
       <div className="field frm-todo">
         <label htmlFor={id(`l${i}-cuenta`)}>Cuenta</label>
-        <select {...campo("cuenta")} aria-describedby={[desc(`l${i}-cuenta`), c?.reservada && aviso].filter(Boolean).join(" ") || undefined} className="input" value={l.cuenta} disabled={!editable}
-          onChange={(e) => {
-            cambiar({ cuenta: e.target.value, fondo: "", persona: "", personaNombre: "", me: "", tc: "" });
-          }}>
-          <option value="">Elige la cuenta</option>
-          {cat?.cuentas.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nombre}{x.moneda === "USD" ? " (USD)" : ""}{x.reservada ? " (uso extraordinario)" : ""}</option>)}
-        </select>
+        <Combobox {...campo("cuenta")} aria-describedby={[desc(`l${i}-cuenta`), c?.reservada && aviso].filter(Boolean).join(" ") || undefined} value={l.cuenta} disabled={!editable}
+          vacio="Elige la cuenta: escribe el código o el nombre" opciones={(cat?.cuentas ?? []).map((x) => ({ value: x.codigo, claves: [x.codigo, x.nombre], label: `${x.codigo} · ${x.nombre}${x.moneda === "USD" ? " (USD)" : ""}${x.reservada ? " (uso extraordinario)" : ""}` }))}
+          onChange={(cuenta) => cambiar({ cuenta, fondo: "", persona: "", personaNombre: "", me: "", tc: "" })} />
         {/* Vacío mientras no haga falta: la región viva tiene que existir antes para que el lector de pantalla la anuncie. */}
         <p id={aviso} className="err asi-aviso" role="status">{c?.reservada && <><Icono nombre="triangle-alert" /><span>Solo usar esta cuenta en casos extraordinarios; su uso correcto no es en este apartado.<span className="hint">{DONDE[c.reservada]}</span></span></>}</p>
       </div>

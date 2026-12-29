@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { clave, coincide } from "@/lib/buscar";
+import { clave, coincide, opcionExacta } from "@/lib/buscar";
 
-export type Opcion = { value: string; label: string };
+// claves: lo que, escrito entero, también elige la opción al salir (ver opcionExacta).
+export type Opcion = { value: string; label: string; claves?: string[] };
 
 // Lista con búsqueda. La primera opción (`vacio`) vuelve a «Todas» o «Elige…»; borrar el texto hace lo mismo.
 export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, name, disabled, ...r }: {
@@ -45,7 +46,7 @@ export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, 
   const resolver = (v: string) => {
     const escrito = clave(v.trim());
     if (!escrito) return elegir("");
-    const exacta = opciones.find((o) => clave(o.label) === escrito);
+    const exacta = opcionExacta(opciones, escrito);
     if (exacta) elegir(exacta.value);
     else cerrar();
   };
@@ -85,7 +86,14 @@ export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, 
         value={texto ?? etiqueta}
         onClick={abrir}
         onFocus={(e) => e.target.select()}
-        onChange={(e) => { setTexto(e.target.value); setActivo(0); setAbierto(true); }}
+        onChange={(e) => {
+          const v = e.target.value;
+          const exacta = opcionExacta(opciones, v);
+          setTexto(v);
+          // Enter elige lo resaltado: que sea lo mismo que elegiría salir del campo.
+          setActivo(Math.max(0, exacta ? opciones.filter((o) => coincide(o.label, clave(v))).indexOf(exacta) : 0));
+          setAbierto(true);
+        }}
         onBlur={() => (texto === null ? cerrar() : resolver(texto))}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
