@@ -27,6 +27,7 @@ create table app.bloqueo (
   vehiculo_id uuid, -- null: la persona, para los vehículos que registre desde ahora
   motivo text not null check (btrim(motivo) <> '' and length(motivo) <= 300),
   desde date not null,
+  origen uuid, -- la copia que heredó un registro por la placa: se levanta junto con el bloqueo del que salió
   creado_por uuid default auth.uid() references auth.users (id),
   created_at timestamptz not null default now(),
   -- levantado: la fila queda, con quién, cuándo y por qué (los nombres de columna son los de app.solo_anular)
@@ -35,6 +36,7 @@ create table app.bloqueo (
   anulado_motivo text check (btrim(anulado_motivo) <> '' and length(anulado_motivo) <= 300),
   check ((anulado_at is null) = (anulado_motivo is null)),
   unique (org_id, id),
+  foreign key (org_id, origen) references app.bloqueo (org_id, id),
   foreign key (org_id, persona_id) references app.persona (org_id, id),
   foreign key (org_id, vehiculo_id) references app.vehiculo (org_id, id)
 );
@@ -70,6 +72,8 @@ language sql stable set search_path = '' as $$
                join app.vehiculo_placa n on n.org_id = a.org_id and n.placa = a.placa
                where a.org_id = p_org and a.vehiculo_id = b.vehiculo_id and (a.vigente_hasta is null or a.vigente_hasta = bv.baja_fecha)
                  and n.vehiculo_id = p_vehiculo and n.vigente_hasta is null)
+    -- el que ya se le copió a este al registrarlo no cuenta dos veces, y levantado aquí no vuelve por la placa
+      and not exists (select 1 from app.bloqueo c where c.org_id = p_org and c.vehiculo_id = p_vehiculo and c.origen = coalesce(b.origen, b.id))
     or (b.vehiculo_id is null
         and exists (select 1 from app.titularidad t where t.org_id = p_org and t.vehiculo_id = p_vehiculo and t.vigente_hasta is null and t.persona_id = b.persona_id)
         and not exists (select 1 from app.titularidad t0 where t0.org_id = p_org and t0.persona_id = b.persona_id and t0.vehiculo_id = p_vehiculo
@@ -155,7 +159,7 @@ begin
   end if;
   perform app.fijar_contexto_auditoria(v_motivo);
   update app.bloqueo set anulado_at = now(), anulado_por = auth.uid(), anulado_motivo = v_motivo
-  where org_id = v_org and id = p_bloqueo and anulado_at is null;
+  where org_id = v_org and (id = p_bloqueo or origen = p_bloqueo) and anulado_at is null;
   if not found then
     raise exception 'ese bloqueo no existe o ya se levantó' using errcode = 'P0001';
   end if;
@@ -242,6 +246,26 @@ select pg_temp.parche('public.corregir_titular(uuid,uuid,date,text)',
     on conflict do nothing;
   end if;');
 
+-- Registrar (o reactivar) con la placa de un bloqueado le deja el bloqueo en su propio vehículo: un cambio de placa posterior no lo suelta.
+create function app.heredar_bloqueo(p_org uuid, p_vehiculo uuid, p_persona uuid) returns void language sql set search_path = '' as $$
+  insert into app.bloqueo (org_id, persona_id, vehiculo_id, motivo, desde, origen)
+  select p_org, p_persona, p_vehiculo, b.motivo, b.desde, coalesce(b.origen, b.id) from app.bloqueos_de(p_org, p_vehiculo) b where b.vehiculo_id <> p_vehiculo
+  on conflict do nothing
+$$;
+revoke all on function app.heredar_bloqueo(uuid, uuid, uuid) from public, anon, authenticated;
+do $$
+declare
+  v_f regprocedure;
+  v_def text;
+begin
+  for v_f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('registrar_vehiculo', 'reactivar_vehiculo') loop
+    v_def := pg_get_functiondef(v_f);
+    v_def := pg_temp.cambiar(v_def, 'p_titular_id, v_desde);', 'p_titular_id, v_desde);
+  perform app.heredar_bloqueo(v_org, ' || case when v_f::text like 'reactivar%' then 'v.id' else 'v_id' end || ', p_titular_id);');
+    execute v_def;
+  end loop;
+end $$;
+
 -- La búsqueda marca a quien está bloqueado. Cambia lo que devuelve: hay que volver a crearla.
 do $$
 declare
@@ -293,7 +317,10 @@ select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)
   'v_estado := case when v_falta > 0 then ''falta'' else ''al_dia'' end;',
   'if v_falta > 0 and v_prev.vehiculo_id is null and p_gestion > app.ultima_gestion_previa() then
     v_falta := least(v_falta, coalesce((
-      select min(greatest(0, f.faltante - v_base - v_hecho - case when p_limite is null then app.hojas_condonadas(p_org, p_vehiculo, p_gestion) else 0 end))
+      -- f.faltante ya resta el derecho al trabajo de aquel: se le devuelve lo que no pagó y se resta el de este
+      select min(greatest(0, f.faltante + case when p_limite is null then app.semanas_derecho(p_org, x.id, p_gestion)
+          - (select count(*)::int from app.kardex_cobro c where c.org_id = p_org and c.vehiculo_id = x.id and c.gestion = p_gestion
+               and c.tipo = ''derecho_trabajo'' and c.anulada_por is null) - v_dt else 0 end - v_base - v_hecho - case when p_limite is null then app.hojas_condonadas(p_org, p_vehiculo, p_gestion) else 0 end))
       from app.placa_anterior(p_org, p_vehiculo, p_gestion) x(id)
       join app.vehiculo av on av.org_id = p_org and av.id = x.id
       cross join lateral app.faltante_hojas_a(p_org, x.id, p_gestion, 0, p_corte, p_limite) f

@@ -462,6 +462,8 @@ create function public.cobrar_derecho(p_clave uuid, p_vehiculo uuid, p_lunes dat
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX');
+  -- Vehículo bloqueado (feat/socios-bloqueados): el disparador bloqueado_no_compra de app.kardex_cobro ya rechaza la semana en curso y las
+  -- futuras, también aquí. Si el bloqueo debe frenar además lo atrasado, va aquí: app.bloqueo_de(app.org_actual(), p_vehiculo).
   return app.cobrar('derecho_trabajo', p_clave, p_vehiculo, p_lunes, null, null, p_total_esperado, p_precio => p_precio, p_caja => p_caja);
 end $$;
 revoke all on function public.cobrar_derecho(uuid, uuid, date[], numeric, numeric, text) from public, anon;

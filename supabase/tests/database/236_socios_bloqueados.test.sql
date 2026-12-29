@@ -1,7 +1,7 @@
 -- Socios bloqueados (no se les vende desde la semana actual; lo atrasado sí), y los dos huecos de la revisión del Kardex: condonar tras un
 -- cambio de modalidad y la baja con alta de la misma placa. Hoy, en la prueba: 10-jun-2027, semana 24 de la gestión 2027.
 begin;
-select plan(82);
+select plan(92);
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
@@ -188,7 +188,7 @@ select is((select motivo || ' | ' || levantado_motivo || ' | ' || (levantado_el 
   from public.bloqueos(p_vehiculo => pg_temp.v('a'))), 'Debe una multa | Pagó la multa | true', 'el historial dice por qué se levantó');
 select matches(pg_temp.err($$delete from app.bloqueo$$), '^P0001: ', 'no se borra');
 select matches(pg_temp.err($$update app.bloqueo set motivo = 'otro'$$), '^P0001: ', 'ni se edita');
-select is((select count(*)::int from app.audit_log where org_id = pg_temp.org() and tabla = 'bloqueo' and accion = 'INSERT'), 4, 'cada bloqueo en la bitácora');
+select is((select count(*)::int from app.audit_log where org_id = pg_temp.org() and tabla = 'bloqueo' and accion = 'INSERT'), 5, 'cada bloqueo en la bitácora, también el heredado');
 
 -- ============================================================ no se condona si cambió de modalidad en la gestión
 select pg_temp.veh('c', 'hoja_ruta', '1003AAA', 52, 52);
@@ -285,7 +285,13 @@ select public.dar_baja_vehiculo(pg_temp.v('bp'), '2027-06-10', 'prueba');
 insert into ids select 'bp2', public.registrar_vehiculo('BP2', 'hoja_ruta', null, '1013AAA', pg_temp.v('otro'), date '2027-06-11');
 select is(pg_temp.bloqueado('bp2'), 'Deuda de la placa', 'alta a nombre de otra persona: sigue bloqueada');
 select pg_temp.con();
-select is(pg_temp.err(format('select public.desbloquear_socio(%L, %L)', pg_temp.id_bloqueo('Deuda de la placa'), 'pagó')), 'ok', 'Contabilidad lo levanta');
+select is((select count(*)::int from public.bloqueos(null, pg_temp.v('bp2')) where levantado_el is null), 1, 'con su propio bloqueo, una sola vez');
+select pg_temp.adm();
+select public.cambiar_placa(pg_temp.v('bp2'), '1017AAA', date '2027-06-12', 'prueba');
+select is(pg_temp.bloqueado('bp2'), 'Deuda de la placa', 'cambiar la placa después no lo suelta');
+select pg_temp.con();
+select is(pg_temp.err(format('select public.desbloquear_socio(%L, %L)', (select id from app.bloqueo where vehiculo_id = pg_temp.v('bp2') and anulado_at is null), 'pagó')),
+  'ok', 'Contabilidad lo levanta');
 select is(pg_temp.bloqueado('bp2'), null, 'y queda libre');
 
 -- ============================================================ corregir el titular hacia una persona bloqueada sin vehículo
@@ -325,6 +331,43 @@ select is(pg_temp.err(format('select public.cobrar_derecho(%L, %L, array(select 
   'ok', 'las atrasadas sí');
 select matches(pg_temp.err(format('select public.cobrar_derecho(%L, %L, array[pg_temp.lun(24)], 60)', pg_temp.k(52), pg_temp.v('dt'))),
   '^P0001: vehículo bloqueado', 'ni sola');
+
+-- ============================================================ lo que hereda la placa sabe del derecho al trabajo
+create function pg_temp.marca(p_veh text) returns void language plpgsql as $$
+begin
+  perform pg_temp.con();
+  perform public.marcar_derecho_trabajo(pg_temp.v(p_veh), true, null, 'carta de prueba');
+end $$;
+create function pg_temp.alta(p_k text, p_modalidad text, p_placa text, p_desde date) returns void language plpgsql as $$
+begin
+  perform pg_temp.adm();
+  insert into ids select p_k, public.registrar_vehiculo(upper(p_k), p_modalidad, null, p_placa, pg_temp.v('socio'), p_desde);
+  update app.vehiculo set created_at = clock_timestamp() + interval '1 second' where id = pg_temp.v(p_k);
+end $$;
+select set_config('test.hoy', pg_temp.lun(1)::text, true);
+select pg_temp.veh('ta', 'hoja_ruta', '1021AAA', 52, 52), pg_temp.veh('tb', 'hoja_ruta', '1022AAA', 52, 52),
+  pg_temp.veh('tc', 'hoja_ruta', '1023AAA', 52, 52), pg_temp.veh('td', 'hoja_ruta', '1024AAA', 52, 52), pg_temp.veh('te', 'hoja_ruta', '1025AAA', 52, 52);
+select pg_temp.marca(k) from unnest(array['ta', 'tb', 'tc', 'te']) k;
+select set_config('test.hoy', '2027-06-10', true); -- semana 24
+select pg_temp.adm();
+select is(pg_temp.err(format('select public.cobrar_derecho(%L, %L, array(select pg_temp.lun(n) from generate_series(1, 23) n), 1380)', pg_temp.k(60), pg_temp.v('tc'))),
+  'ok', 'tc paga derecho 1 a 23');
+select is(pg_temp.err(format('select public.cobrar_hojas(%L, %L, array(select pg_temp.lun(n) from generate_series(1, 23) n), null, 2070, 23)', pg_temp.k(61), pg_temp.v('td'))),
+  'ok', 'td compra hojas 1 a 23');
+select public.dar_baja_vehiculo(pg_temp.v('tc'), '2027-06-08', 'prueba');
+select public.dar_baja_vehiculo(pg_temp.v('td'), '2027-06-08', 'prueba');
+select pg_temp.alta('tc2', 'hoja_ruta', '1023AAA', '2027-06-09'), pg_temp.alta('td2', 'hoja_ruta', '1024AAA', '2027-06-09');
+select pg_temp.marca('td2');
+select set_config('test.hoy', '2027-12-20', true); -- semana 52
+select pg_temp.adm();
+select is(pg_temp.err(format('select public.cobrar_derecho(%L, %L, array(select pg_temp.lun(n) from generate_series(1, 52) n), 3120)', pg_temp.k(62), pg_temp.v('te'))),
+  'ok', 'te paga derecho todo el año');
+select is(pg_temp.realta('ta', 'ta2', 'hoja_ruta', '1021AAA'), 'falta 52', 'derecho sin pagar, vuelve como hoja: debe 52');
+select is(pg_temp.realta('tb', 'tb2', 'volqueta', '1022AAA'), 'falta 1', 'como volqueta: el año');
+select is(pg_temp.realta('te', 'te2', 'hoja_ruta', '1025AAA'), 'al_dia 0', 'derecho pagado entero: nada');
+select set_config('test.hoy', '2028-01-10', true);
+select is(pg_temp.falta('tc2'), 'falta 29', 'derecho pagado hasta la 23: debe 29 como hoja');
+select is(pg_temp.falta('td2'), 'al_dia 0', 'hojas pagadas hasta la 23 y derecho desde la 24: nada');
 
 select * from finish();
 rollback;
