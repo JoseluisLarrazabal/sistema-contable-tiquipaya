@@ -24,11 +24,7 @@ export const guardarPersona = accion(async (f, rpc) => {
     await rpc("guardar_persona", { p_id: id, ...datos });
     return { ok: "Datos guardados." };
   }
-  // El ahorro habitual va en la misma transacción que el alta: si no vale, no queda nada a medias.
-  const escrito = String(f.get("ahorro") ?? "").trim();
-  const ahorro = escrito ? parsearMonto(escrito) : null;
-  if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10 o 10,50, desde 0,10, o déjalo vacío. No se registró la persona.", "ahorro");
-  const nuevo = ahorro === null ? await rpc("guardar_persona", { p_id: null, ...datos }) : await rpc("registrar_persona_con_ahorro", { ...datos, p_ahorro: aBs(ahorro) });
+  const nuevo = await rpc("guardar_persona", { p_id: null, ...datos });
   return { ok: "Persona registrada.", ir: `/socios/persona/${nuevo as string}` };
 });
 
@@ -59,10 +55,22 @@ export const registrarVehiculo = accion(async (f, rpc) => {
     p_es_doble: f.get("es_doble") === "true", p_nro_movil: numeroMovil(f),
     p_anio: anio(f), p_modelo: texto(f, "modelo", "Modelo", 60),
   };
+  // El ahorro habitual se comprueba antes de registrar: si no vale, no se crea nada.
+  const escrito = String(f.get("ahorro") ?? "").trim();
+  const ahorro = escrito ? parsearMonto(escrito) : null;
+  if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10 o 10,50, desde 0,10, o déjalo vacío. No se registró el vehículo.", "ahorro");
   // Con la casilla, el alta y la marca van en la misma transacción.
   const id = f.get("derecho") === "on"
     ? await rpc("registrar_vehiculo_derecho", { ...datos, p_motivo: texto(f, "derecho_motivo", "Carta o solicitud", 200, true), p_derecho_desde: fecha(f, "derecho_desde", maxDesdeDerecho()) })
     : await rpc("registrar_vehiculo", datos);
+  if (ahorro !== null) {
+    try {
+      await rpc("guardar_ahorro_habitual", { p_persona: datos.p_titular_id, p_importe: aBs(ahorro), p_vehiculo: id });
+    } catch {
+      // Sin «ir»: el aviso tiene que verse. El vehículo ya está; repetir el alta lo rechazaría la placa.
+      return { ok: `Vehículo ${datos.p_placa} registrado, pero el ahorro habitual NO se guardó: ponlo en la ficha del vehículo.`, alerta: true };
+    }
+  }
   return { ok: "Vehículo registrado.", ir: `/socios/vehiculo/${id as string}` };
 });
 

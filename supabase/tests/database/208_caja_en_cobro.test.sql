@@ -142,7 +142,7 @@ begin
     when 'ingreso_usd' then public.registrar_ingreso('u' || n, jsonb_build_object('concepto', 'LIBRE', 'importe', 7, 'moneda', 'USD', 'fondo', null, 'pagador', 'Pagador ' || n) || v_caja)
     when 'ahorro' then public.registrar_ahorro('a' || n, jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 20, 'moneda', 'BOB') || v_caja)
     when 'ahorro_usd' then public.registrar_ahorro('d' || n, jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 3, 'moneda', 'USD') || v_caja)
-    when 'devolucion' then public.registrar_devolucion_ahorro('dv' || n, jsonb_build_object('persona_id', pg_temp.v('juan'), 'importe', 1, 'moneda', 'BOB',
+    when 'devolucion' then public.registrar_devolucion_ahorro('dv' || n, jsonb_build_object('persona_id', pg_temp.v('juan'), 'vehiculo_id', null, 'importe', 1, 'moneda', 'BOB',
       'tipo', 'anticipada', 'motivo', 'salud', 'carta', 'Carta ficticia') || v_caja)
     when 'compra' then public.comprar_articulos('co' || n, jsonb_build_object('forma', 'contado', 'respaldo', 'F-' || n, 'lineas', '[{"articulo":"PANTER","cantidad":1,"importe":20}]'::jsonb) || v_caja)
     when 'venta' then public.vender('ve' || n, jsonb_build_object('lineas', '[{"articulo":"PANTER","cantidad":1}]'::jsonb, 'total', 30) || v_caja)

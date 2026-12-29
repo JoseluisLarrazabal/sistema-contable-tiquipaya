@@ -1,4 +1,5 @@
--- Contadora, puntos 2 y 3: no hay ahorro por separado. Solo entra con la venta de una hoja de ruta, en su propio recibo, y no queda sin ella.
+-- Contadora, puntos 2 y 3: el ahorro que entra con la venta de una hoja de ruta va en su propio recibo y no queda sin ella.
+-- Por separado se registra solo diciendo el vehículo (240 y 241): sin vehículo, por ninguna vía.
 begin;
 select plan(40);
 
@@ -65,24 +66,24 @@ create function pg_temp.operaciones() returns bigint language sql security defin
 grant execute on function pg_temp.como(int), pg_temp.suelto(text), pg_temp.operaciones() to authenticated;
 set local role authenticated;
 
--- ============================================================ no hay ahorro suelto, por ninguna vía
+-- ============================================================ no hay ahorro sin vehículo, por ninguna vía
 select pg_temp.como(1);
-select throws_ok(pg_temp.suelto('s-1'), 'P0001', 'El ahorro ya no se registra por separado: se cobra junto con la hoja de ruta, en Cobrar.', 'ADM no registra un ahorro suelto');
+select throws_ok(pg_temp.suelto('s-1'), 'P0001', 'Elige el vehículo que ahorra. Si no lo ves, recarga la página.', 'ADM no registra un ahorro sin vehículo');
 select pg_temp.como(2);
-select throws_ok(pg_temp.suelto('s-2'), 'P0001', 'El ahorro ya no se registra por separado: se cobra junto con la hoja de ruta, en Cobrar.', 'CON no registra un ahorro suelto');
+select throws_ok(pg_temp.suelto('s-2'), 'P0001', 'Elige el vehículo que ahorra. Si no lo ves, recarga la página.', 'CON no registra un ahorro sin vehículo');
 select pg_temp.como(3);
-select throws_ok(pg_temp.suelto('s-3'), 'P0001', 'El ahorro ya no se registra por separado: se cobra junto con la hoja de ruta, en Cobrar.', 'AUX no registra un ahorro suelto');
+select throws_ok(pg_temp.suelto('s-3'), 'P0001', 'Elige el vehículo que ahorra. Si no lo ves, recarga la página.', 'AUX no registra un ahorro sin vehículo');
 select pg_temp.como(4);
-select throws_ok(pg_temp.suelto('s-4'), 'P0001', 'El ahorro ya no se registra por separado: se cobra junto con la hoja de ruta, en Cobrar.', 'SEC no registra un ahorro suelto');
+select throws_ok(pg_temp.suelto('s-4'), 'P0001', 'Elige el vehículo que ahorra. Si no lo ves, recarga la página.', 'SEC no registra un ahorro sin vehículo');
 select pg_temp.como(5);
-select throws_ok(pg_temp.suelto('s-5'), 'P0001', 'El ahorro ya no se registra por separado: se cobra junto con la hoja de ruta, en Cobrar.', 'VEN no registra un ahorro suelto');
+select throws_ok(pg_temp.suelto('s-5'), 'P0001', 'Elige el vehículo que ahorra. Si no lo ves, recarga la página.', 'VEN no registra un ahorro sin vehículo');
 select pg_temp.como(2);
 select throws_like($$select public.registrar_ingreso('i-1', '{"concepto":"AHORRO","importe":10,"pagador":"X","glosa":"Ahorro"}')$$, '%no se cobra aquí%', 'no entra como otro ingreso');
 select throws_like($$select public.registrar_movimiento_banco('b-1', '{"banco":"BCO","concepto":"AHORRO","importe":10,"referencia":"Extracto","depositante":"X"}')$$,
   '%se cobra en ventanilla%', 'no entra como abono del banco');
 select throws_ok(format($$select public.registrar_contingencia('2027-06-15', 'a2340000-0000-0000-0000-000000000002', '7', 'registrar_ahorro',
   jsonb_build_object('p_clave', gen_random_uuid(), 'p_datos', jsonb_build_object('persona_id', %L, 'importe', 10, 'moneda', 'BOB')))$$, (select v from ids where k = 'juan')),
-  'P0001', 'El ahorro ya no se registra por separado: se cobra junto con la hoja de ruta, en Cobrar.', 'ni con un recibo del talonario');
+  'P0001', 'Elige el vehículo que ahorra. Si no lo ves, recarga la página.', 'ni con un recibo del talonario');
 select is(pg_temp.operaciones(), 0::bigint, 'ningún intento dejó un recibo');
 
 -- ============================================================ con la hoja, dos recibos
@@ -105,7 +106,7 @@ select is(public.registrar_ahorro('viejo-1', jsonb_build_object('persona_id', (s
 select is((select count(*) from public.ahorros_de_hoy()), 1::bigint, 'y se sigue viendo');
 select is((select count(*) from public.ahorro_movimientos((select v from ids where k = 'juan'))), 2::bigint, 'con el de la hoja, en los movimientos del socio');
 select lives_ok(format('select public.imprimir_recibos(array[%L]::uuid[])', (select r ->> 'operacion_id' from viejo)), 'se reimprime');
-select lives_ok(format('select public.corregir_ahorro(%L, %L, ''era de otra socia'')', (select r ->> 'operacion_id' from viejo), (select v from ids where k = 'ana')), 'se pasa a otra socia');
+select lives_ok(format('select public.corregir_ahorro(%L, %L, ''era de otra socia'', %L)', (select r ->> 'operacion_id' from viejo), (select v from ids where k = 'ana'), (select v from ids where k = 'va')), 'se pasa al vehículo de otra socia');
 select lives_ok(format('select public.anular_recibos(array[%L]::uuid[], ''ahorro mal cargado'')',
   (select operacion_id from public.ahorro_movimientos((select v from ids where k = 'ana')) where not anulado and importe > 0)), 'y se anula');
 reset role;
@@ -149,10 +150,10 @@ select lives_ok(format('select public.condonar_hoja(%L, %s, %s, true, ''prueba''
 select throws_like($$select pg_temp.cobra(6, 'v4', array[date '2027-06-14'], 100)$$, '%está condonada%', 'condonada: no sale ni la hoja ni el ahorro');
 
 -- el ahorro pasado a otra socia sigue siendo de su hoja
-create temp table pasado as select (public.corregir_ahorro(pg_temp.op(1, 2), (select v from ids where k = 'ana'), 'era de otra socia') ->> 'operacion_id')::uuid as id;
+create temp table pasado as select (public.corregir_ahorro(pg_temp.op(1, 2), (select v from ids where k = 'ana'), 'era de otra socia', (select v from ids where k = 'va')) ->> 'operacion_id')::uuid as id;
 select ok((select id from pasado) is not null, 'el ahorro del primer cobro pasa a otra socia');
 select throws_ok(pg_temp.anula(pg_temp.op(1, 1)), 'P0001',
-  'El ahorro va con la hoja: el recibo ' || pg_temp.ref((select id from pasado)) || ' se pasó a otro socio. Anúlalo primero en «Consulta de ahorros» y después la hoja.', 'la hoja no se anula dejando vivo el que se pasó');
+  'El ahorro va con la hoja: el recibo ' || pg_temp.ref((select id from pasado)) || ' se pasó a otro vehículo o socio. Anúlalo primero en «Consulta de ahorros» y después la hoja.', 'la hoja no se anula dejando vivo el que se pasó');
 select lives_ok(pg_temp.anula((select id from pasado)), 'se anula el que se pasó');
 select lives_ok(pg_temp.anula(pg_temp.op(1, 1)), 'y entonces la hoja');
 
@@ -164,7 +165,7 @@ select ok((select id from dev) is not null, 'se devuelve el ahorro');
 select throws_ok(pg_temp.anula(pg_temp.op(5, 1)), 'P0001',
   'El ahorro va con la hoja y el del recibo ' || pg_temp.ref(pg_temp.op(5, 2)) || ' ya se devolvió al socio: anula primero la devolución ' || pg_temp.ref((select id from dev)) || ' y después la hoja junto con el ahorro.',
   'la hoja sola: dice que primero va la devolución');
-select throws_ok(pg_temp.anula(pg_temp.op(5, 1), pg_temp.op(5, 2)), 'P0001', 'Ese ahorro ya se devolvió al socio: anula primero la devolución.', 'los dos juntos: lo mismo');
+select throws_ok(pg_temp.anula(pg_temp.op(5, 1), pg_temp.op(5, 2)), 'P0001', 'El ahorro de la placa 2000ABC ya se devolvió al socio: anula primero la devolución.', 'los dos juntos: lo mismo, con la placa');
 select lives_ok(pg_temp.anula((select id from dev)), 'se anula la devolución');
 select lives_ok(pg_temp.anula(pg_temp.op(5, 1), pg_temp.op(5, 2)), 'y después la hoja con su ahorro');
 reset role;

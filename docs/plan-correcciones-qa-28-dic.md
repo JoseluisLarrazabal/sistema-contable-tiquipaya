@@ -80,6 +80,17 @@ Hoy todo se calcula por persona. En producción no hay ningún ahorro registrado
 5. «Ahorros» muestra en su menú registrar, devolver, consultar y habitual. Registrar por separado exige vehículo.
 6. Corregir un ahorro mal puesto lo pasa a otro vehículo.
 
+### Cómo quedó
+
+Migración `20270224000000_ahorro_por_vehiculo.sql`; pruebas pgTAP 240 y 241.
+
+- El saldo es (vehículo, persona, moneda). Si el vehículo cambió de titular, lo del anterior queda como fila aparte a su nombre («titular anterior») y se le devuelve a esa persona. El total por persona sigue igual que la cuenta 2140101: los asientos no cambian.
+- Registrar por separado exige un vehículo de hoja de ruta en servicio y va a nombre de su titular. `app.admite_ahorro_suelto()` sigue en `false` y ahora significa «admite ahorro **sin** vehículo» (solo las pruebas la encienden).
+- Devoluciones hechas antes de esta regla (sin vehículo) se descuentan de los saldos por vehículo, en orden, para que las filas sumen lo que la persona tiene.
+- Web anterior (los minutos entre la migración y la publicación): devolver y poner el habitual funcionan si la persona tiene un solo lugar; si no, piden recargar. Nunca adivinan.
+- El habitual que había por persona se copió a cada uno de sus vehículos que ahorran. En el alta de una persona ya no se pide: se pone al registrar el vehículo o en su ficha.
+- El número de móvil es solo de radio móvil, que no ahorra: en ahorros se busca en la práctica por placa o nombre.
+
 ## E. Materiales y reportes
 
 1. Materiales: desde y hasta. Muestra el stock al empezar, lo que entró, lo que salió y el stock al terminar.

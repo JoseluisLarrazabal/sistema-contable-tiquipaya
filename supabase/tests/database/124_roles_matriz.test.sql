@@ -71,7 +71,7 @@ insert into catalogo values
   ('cambio', 'ADM CON AUX SEC VEN', 'registrar_ahorro'),
   ('cambio', 'ADM CON AUX SEC VEN', 'guardar_ahorro_habitual'),
   ('cambio', 'ADM CON', 'registrar_persona_con_ahorro'),
-  ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_habitual_lista ahorro_responsables'),
+  ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_habitual_lista ahorro_por_vehiculo ahorro_responsables'),
   ('cambio', 'ADM CON SEC', 'registrar_devolucion_ahorro'),
   ('cambio', 'ADM CON', 'guardar_campana_ahorro'),
   ('consulta', 'ADM CON SEC VEN FIS', 'devolucion_ahorros'),

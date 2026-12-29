@@ -1,3 +1,4 @@
+import { formatearPlaca, type Fila } from "./buscar.ts";
 import { conCaja } from "./cajas-cobro.ts";
 import { aBs, parsearMonto } from "./dinero.ts";
 import { bienFormado, MALOS, MALOS_GLOSA, MAX_IMPORTE, MIN_IMPORTE, s } from "./egresos-entrada.ts";
@@ -10,6 +11,38 @@ export const MONEDA_TEXTO: Record<Moneda, string> = { BOB: "Bs", USD: "USD" };
 export const esMoneda = (m: unknown): m is Moneda => m === "BOB" || m === "USD";
 const mal = (campo: string, error: string) => ({ ok: false as const, campo, error });
 
+// ---------------------------------------------------------------- el vehículo que ahorra
+// Cómo se nombra el vehículo de un saldo; sin vehículo: lo que viene de la apertura.
+export function vehiculoDelAhorro(v: { vehiculo_id: string | null; placa: string | null; movil?: string | null; linea?: string | null }): string {
+  if (!v.vehiculo_id) return "Sin vehículo";
+  return [v.placa && formatearPlaca(v.placa), v.movil && `Móvil ${v.movil}`, v.linea && `Línea ${v.linea}`].filter(Boolean).join(" · ") || "Sin placa";
+}
+// La fila del buscador, si en ella se ahorra: un vehículo de hoja de ruta en servicio. La base lo vuelve a exigir.
+export type VehiculoElegido = { persona_id: string; vehiculo_id: string; nombre: string; codigo: string; texto: string };
+export function vehiculoElegido(x: Fila): VehiculoElegido | null {
+  if (!x.vehiculo_id || x.modalidad !== "hoja_ruta" || x.baja_fecha) return null;
+  const vehiculo = vehiculoDelAhorro({ vehiculo_id: x.vehiculo_id, placa: x.placa_actual, linea: x.linea });
+  return { persona_id: x.persona_id, vehiculo_id: x.vehiculo_id, nombre: x.nombre, codigo: x.persona_codigo, texto: `${x.nombre} · Cód. ${x.persona_codigo} · ${vehiculo}` };
+}
+
+// ---------------------------------------------------------------- ahorro sin hoja
+// motivo: solo cuando la recepción de ahorros está cerrada; lo exige la base.
+export type EntradaAhorro = { persona: string; vehiculo: string; importe: string; moneda: string; motivo: string; caja: string };
+export const AHORRO_VACIO: EntradaAhorro = { persona: "", vehiculo: "", importe: "", moneda: "BOB", motivo: "", caja: "" };
+export type AhorroValido = { ok: true; datos: Record<string, unknown>; importe: number } | ReturnType<typeof mal>;
+
+export function validarAhorro(e: EntradaAhorro): AhorroValido {
+  const persona = s(e.persona).trim(), vehiculo = s(e.vehiculo).trim();
+  if (!UUID.test(persona) || !UUID.test(vehiculo)) return mal("persona", "Elige de la lista el vehículo que ahorra.");
+  if (!esMoneda(e.moneda)) return mal("moneda", "Elige la moneda.");
+  const importe = importeAhorro(e.importe);
+  if (typeof importe === "string") return mal("importe", importe);
+  const motivo = s(e.motivo).trim();
+  if (motivo && (motivo.length < 3 || motivo.length > 200)) return mal("motivo", "Escribe el motivo (de 3 a 200 caracteres).");
+  if (MALOS.test(motivo) || !bienFormado(motivo)) return mal("motivo", "El motivo contiene caracteres no permitidos.");
+  return { ok: true, importe, datos: { persona_id: persona, vehiculo_id: vehiculo, importe: aBs(importe), moneda: e.moneda, ...(motivo ? { motivo } : {}), ...conCaja(e.caja) } };
+}
+
 // En centavos, o el motivo por el que no vale.
 function importeAhorro(t: string): number | string {
   const importe = parsearMonto(s(t));
@@ -21,16 +54,17 @@ function importeAhorro(t: string): number | string {
 
 // ---------------------------------------------------------------- devolución de ahorros
 export const MOTIVOS_DEVOLUCION = { venta_linea: "Venta de la línea", salud: "Emergencia de salud" } as const;
-export type EntradaDevolucion = { persona: string; moneda: string; importe: string; tipo: string; motivo: string; carta: string; caja: string };
-export const DEVOLUCION_VACIA: EntradaDevolucion = { persona: "", moneda: "BOB", importe: "", tipo: "ordinaria", motivo: "", carta: "", caja: "" };
+export type EntradaDevolucion = { persona: string; vehiculo: string; moneda: string; importe: string; tipo: string; motivo: string; carta: string; caja: string };
+export const DEVOLUCION_VACIA: EntradaDevolucion = { persona: "", vehiculo: "", moneda: "BOB", importe: "", tipo: "ordinaria", motivo: "", carta: "", caja: "" };
 
 export function validarDevolucion(e: EntradaDevolucion): { ok: true; datos: Record<string, unknown> } | ReturnType<typeof mal> {
   const persona = s(e.persona).trim();
-  if (!UUID.test(persona) || !esMoneda(e.moneda)) return mal("persona", "Elige al socio de la lista.");
+  const vehiculo = s(e.vehiculo).trim(); // "": el saldo «Sin vehículo»
+  if (!UUID.test(persona) || (vehiculo && !UUID.test(vehiculo)) || !esMoneda(e.moneda)) return mal("persona", "Elige al socio de la lista.");
   if (e.tipo !== "ordinaria" && e.tipo !== "anticipada") return mal("tipo", "Elige el tipo de devolución.");
   const importe = importeAhorro(e.importe);
   if (typeof importe === "string") return mal("importe", importe);
-  const datos = { persona_id: persona, moneda: e.moneda, importe: aBs(importe), tipo: e.tipo, ...conCaja(e.caja) };
+  const datos = { persona_id: persona, vehiculo_id: vehiculo || null, moneda: e.moneda, importe: aBs(importe), tipo: e.tipo, ...conCaja(e.caja) };
   if (e.tipo === "ordinaria") return { ok: true, datos };
   if (!Object.hasOwn(MOTIVOS_DEVOLUCION, s(e.motivo))) return mal("motivo", "Elige el motivo.");
   const carta = s(e.carta).trim();
@@ -39,11 +73,11 @@ export function validarDevolucion(e: EntradaDevolucion): { ok: true; datos: Reco
   return { ok: true, datos: { ...datos, motivo: e.motivo, carta } };
 }
 
-// Por nombre o código, sin acentos ni mayúsculas; cada palabra tiene que estar.
+// Por nombre, código, placa o móvil, sin acentos ni mayúsculas; cada palabra tiene que estar.
 const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-export function filtrarSocios<T extends { persona: string; codigo: string }>(socios: T[], busca: string): T[] {
+export function filtrarSocios<T extends { persona: string; codigo?: string | null; persona_codigo?: string | null; placa?: string | null; movil?: string | null }>(socios: T[], busca: string): T[] {
   const palabras = plano(busca).split(/\s+/).filter(Boolean);
-  return palabras.length === 0 ? socios : socios.filter((x) => { const t = plano(`${x.persona} ${x.codigo}`); return palabras.every((w) => t.includes(w)); });
+  return palabras.length === 0 ? socios : socios.filter((x) => { const t = plano([x.persona, x.codigo, x.persona_codigo, x.placa, x.movil].filter(Boolean).join(" ")); return palabras.every((w) => t.includes(w)); });
 }
 
 // ---------------------------------------------------------------- traspasos

@@ -26,9 +26,9 @@ Fuentes: [`respuestas-contadora-2026-12-17-entrega01.md`](fuentes/respuestas-con
 
 1. `app.campana_ahorro`: desde, hasta (60 días como mucho) y comunicado. La guardan CON y ADM. Mientras una campaña no terminó, guardar mueve sus fechas, aunque pasen a otro año; cada cambio queda en la bitácora.
 2. `registrar_devolucion_ahorro(clave, datos)`: usa el concepto de ahorro en sentido de salida, con la serie AH. Repetir la clave devuelve la misma operación.
-3. El disparador `operacion_ahorro_saldo` impide que el saldo de un socio quede negativo, venga de donde venga la salida. También rechaza anular un ahorro que ya se devolvió: primero se anula la devolución.
+3. El disparador `operacion_ahorro_saldo` impide que el saldo de un socio en un vehículo (y su total) quede negativo, venga de donde venga la salida. El saldo es por vehículo y persona desde `20270224000000`. También rechaza anular un ahorro que ya se devolvió: primero se anula la devolución.
 4. `guardar_regla_simple` crea a la vez la regla de entrada y la de salida del ahorro. En dólares lo hace la pantalla «Traspasos y ahorro en dólares».
-5. Pantalla `/ahorros/devolucion`: campaña, lista de socios con saldo, formulario, devoluciones hechas, reimprimir y anular.
+5. Pantalla `/ahorros/devolucion`: campaña, lista de saldos por socio y vehículo, formulario, devoluciones hechas, reimprimir y anular.
 6. Recibo: el diseño del comprobante de egreso con el título «Devolución de ahorro», el número AH, el comunicado o la carta y dos firmas.
 
 ## Decisiones

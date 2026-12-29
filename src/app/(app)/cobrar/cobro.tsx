@@ -467,12 +467,13 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
 
   // Acción aparte del cobro: no lo registra ni cambia lo que se va a cobrar.
   async function guardarComoHabitual(porSem: number) {
-    const persona = datos?.habitual?.persona;
-    if (!persona || guardandoHabitual) return;
+    const persona = datos?.habitual?.persona, vehiculo = elegida?.vehiculo_id;
+    if (!persona || !vehiculo || guardandoHabitual) return;
     setGuardandoHabitual(true);
     setAvisoHabitual({});
     const f = new FormData();
     f.set("persona", persona);
+    f.set("vehiculo", vehiculo);
     f.set("importe", textoAhorro(porSem));
     try {
       const r = await guardarHabitual(f);

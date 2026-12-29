@@ -17,6 +17,7 @@ import { ElegirPersona } from "../../formularios";
 import { FormAccion } from "@/components/form-accion";
 import { AvisoPagina } from "@/components/aviso-pagina";
 import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
+import { AhorroDelVehiculo } from "../../../ahorros/ahorro-del-vehiculo";
 
 export const metadata = { title: "Vehículo" };
 
@@ -121,6 +122,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/vehi
       <div className="soc-cols">
         <div className="soc-col">
           <Bloqueos filas={bloqueado} puede={ctx.rol === "CON"} persona={v.titular_id} vehiculo={v.id} />
+          <AhorroDelVehiculo vehiculo={v} puede={ctx.cobra.ahorro} />
           <Tabla filas={placas} titulo="Placas (historial)" ver={(h) => <span className="num">{formatearPlaca(h.valor)}</span>} />
           {categorias.length > 0 && <>
             <h2 className="sec">Categorías (historial)</h2>

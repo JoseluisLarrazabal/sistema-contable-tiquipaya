@@ -17,3 +17,4 @@ export function avisosDePlazo(p: Plazos): string[] {
   ];
 }
 
+export const ahorroCerrado = (a: NonNullable<Plazos["ahorro"]>) => `La recepción de ahorros terminó el ${formatearFecha(a.limite)} y se reanuda el ${formatearFecha(a.reabre)}.`;

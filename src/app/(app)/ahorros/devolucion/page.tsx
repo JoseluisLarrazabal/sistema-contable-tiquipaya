@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { Campo } from "@/components/campo";
 import { FormAccion } from "@/components/form-accion";
 import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { leerCajas } from "@/lib/cajas-cobro";
 import { crearCliente } from "@/lib/supabase/server";
+import { Pestanas } from "../pestanas";
 import { guardarCampana } from "./acciones";
 import { Devoluciones, type Datos } from "./devoluciones";
 
@@ -29,13 +29,8 @@ async function Pantalla() {
   const c = datos?.campana;
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <div className="sec-head"><h1 id="titulo" className="h1-soc">Devolución de ahorros</h1>
-        <span className="frm-pie">
-          <Link href="/ahorros/habitual" className="enlace">Ahorro habitual</Link>
-          {escribe(ctx.rol) && <Link href="/ahorros/consulta" className="enlace">Saldos por socio y cobertura</Link>}
-        </span>
-      </div>
-      <p className="hint">El ahorro no se registra por separado: se cobra junto con la hoja de ruta, en Cobrar.</p>
+      <h1 id="titulo" className="h1-soc">Devolución de ahorros</h1>
+      <Pestanas activa="devolucion" rol={ctx.rol} cobra={ctx.cobra} />
       <Devoluciones usuario={ctx.userId} rol={ctx.rol} datos={datos} cajas={cajas} />
       {datos && escribe(ctx.rol) && (
         <details className="acc">

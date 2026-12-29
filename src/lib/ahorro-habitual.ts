@@ -3,8 +3,8 @@ import { formatearFecha } from "./buscar.ts";
 import { formatearBs } from "./dinero.ts";
 
 // Lo que cobro_vehiculo dice del titular. inicio: las semanas cuentan desde ese lunes; desde: el mismo día, si todavía no llegó.
-// puede: quien cobra puede registrar ahorro. otro: tiene otro vehículo de hoja de ruta.
-export type Habitual = { persona: string; importe: number | null; inicio: string; desde: string | null; puede: boolean; otro: boolean };
+// puede: quien cobra puede registrar ahorro. El importe es el de este vehículo.
+export type Habitual = { persona: string; importe: number | null; inicio: string; desde: string | null; puede: boolean };
 
 // Las semanas marcadas que cuentan: las de un lunes desde el inicio del ahorro, aunque se paguen antes de ese día (CTO, 25-dic-2026).
 export const semanasDeAhorro = (lunes: string[], h: Habitual) => lunes.filter((l) => l >= h.inicio).length;
@@ -24,7 +24,6 @@ export function ayudaAhorro(h: Habitual | null, manual: string | null, lunes: st
     partes.push(n === 0 ? `No se propone: lo marcado es anterior al ${formatearFecha(h.inicio)}.`
       : `${cuenta} × ${formatearBs(h.importe)}${n < lunes.length ? ` (cuentan desde el ${formatearFecha(h.inicio)})` : ""}.`);
   }
-  if (h?.otro) partes.push("Tiene otro vehículo: revisa si ya ahorró esta semana.");
   partes.push("Vacío o 0: sin recibo de ahorro.");
   return partes.join(" ");
 }

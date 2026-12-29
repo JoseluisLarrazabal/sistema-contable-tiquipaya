@@ -6,12 +6,16 @@ import { escribe } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
-import { formatearFecha } from "@/lib/buscar";
+import { formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { rutaRecibo } from "@/lib/libros";
+import { UUID } from "@/lib/socios-entrada";
+import { filtrarSocios, vehiculoDelAhorro } from "@/lib/tesoreria-entrada";
+import type { Saldo } from "../acciones";
+import { Pestanas } from "../pestanas";
 import { AccionesRecibo } from "./acciones-recibo";
 import { ConsultaSocio } from "./consulta-socio";
-import { CorregirSocio } from "./corregir-socio";
-import { leerCobertura, leerGeneral, leerMovimientos, type FilaGeneral } from "./datos";
+import { CorregirVehiculo } from "./corregir-vehiculo";
+import { leerCobertura, leerMovimientos, leerSaldos } from "./datos";
 
 export const metadata = { title: "Consulta de ahorros" };
 
@@ -28,23 +32,26 @@ const monto = (centavos: number, moneda: string) => `${moneda === "USD" ? "USD" 
 const dinero = (v: number | string, moneda: string) => monto(aCentavos(Number(v)), moneda);
 
 async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "searchParams">) {
-  const { rol } = await exigirRol("CON", "ADM", "SEC", "AUX");
+  const { rol, cobra } = await exigirRol("CON", "ADM", "SEC", "AUX");
   if (!escribe(rol)) {
     return (
       <section className="view soc" aria-labelledby="titulo">
-        {rol === "SEC" && <p><Link href="/ahorros/devolucion">Devolución de ahorros</Link></p>}
         <h1 id="titulo" className="h1-soc">Consulta de ahorros</h1>
+        <Pestanas activa="consulta" rol={rol} cobra={cobra} />
         <ConsultaSocio rol={rol} />
       </section>
     );
   }
-  const { persona, corregir } = await searchParams;
+  const { persona, vehiculo, corregir, q } = await searchParams;
   const supabase = await crearCliente();
-  const [general, cobertura] = await Promise.all([leerGeneral(supabase), leerCobertura(supabase)]);
+  const [general, cobertura] = await Promise.all([leerSaldos(supabase), leerCobertura(supabase)]);
 
   // El reporte trae a todo socio con movimientos, también con saldo cero: quien no está ahí no existe, es de otra organización o nunca ahorró.
   const elegido = persona === undefined ? null : (general?.filter((f) => f.persona_id === persona) ?? []);
   if (general && elegido?.length === 0) notFound();
+  const veh = typeof vehiculo === "string" && (vehiculo === "sin" || UUID.test(vehiculo)) ? vehiculo : undefined;
+  const busca = typeof q === "string" ? q.trim().slice(0, 60) : "";
+  const filas = filtrarSocios(general ?? [], busca);
 
   const totales = new Map<string, number>();
   for (const f of general ?? []) totales.set(f.moneda, (totales.get(f.moneda) ?? 0) + aCentavos(Number(f.saldo)));
@@ -52,15 +59,16 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
 
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <p><Link href="/ahorros/devolucion">Devolución de ahorros</Link></p>
       <h1 id="titulo" className="h1-soc">Consulta de ahorros</h1>
+      <Pestanas activa="consulta" rol={rol} cobra={cobra} />
       <AvisoPagina />
 
       {(!general || !cobertura) && (
         <p className="eg-aviso" role="alert">No se pudieron leer los ahorros. <Link href="/ahorros/consulta" className="enlace">Reintentar</Link></p>
       )}
 
-      {elegido && elegido.length > 0 && <Movimientos filas={elegido} movs={await leerMovimientos(supabase, elegido[0].persona_id)} corregir={typeof corregir === "string" ? corregir : undefined} />}
+      {elegido && elegido.length > 0 && <Movimientos filas={elegido} veh={veh} corregir={typeof corregir === "string" ? corregir : undefined}
+        movs={await leerMovimientos(supabase, elegido[0].persona_id, veh && veh !== "sin" ? veh : null)} />}
 
       {cobertura && cobertura.length > 0 && !elegido && (
         <>
@@ -87,23 +95,30 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
 
       {general && !elegido && (
         <>
-          <h2>Ahorro por socio</h2>
-          <p className="hint">Elige un socio para ver sus movimientos.</p>
-          <div className="recent" role="region" aria-label="Ahorro por socio" tabIndex={0}>
+          <h2>Ahorro por socio y vehículo</h2>
+          <form method="get" action="/ahorros/consulta" role="search" className="fecha-form" key={busca}>
+            <label htmlFor="co-q">Buscar en la lista</label>
+            <input id="co-q" name="q" type="search" className="input" defaultValue={busca} maxLength={60} placeholder="Nombre, código, placa o móvil" autoComplete="off" />
+            <button type="submit" className="btn">Buscar</button>
+            {busca && <Link href="/ahorros/consulta">Ver todos</Link>}
+          </form>
+          <p className="hint" role="status">{busca ? `${filas.length} en la lista. El total es de todos.` : "Elige un renglón para ver sus movimientos."}</p>
+          <div className="recent" role="region" aria-label="Ahorro por socio y vehículo" tabIndex={0}>
             <table className="tbl">
-              <thead><tr><th scope="col">Socio</th><th scope="col">Código</th><th scope="col" className="num">Saldo</th></tr></thead>
+              <thead><tr><th scope="col">Socio</th><th scope="col">Código</th><th scope="col">Vehículo</th><th scope="col" className="num">Saldo</th></tr></thead>
               <tbody>
-                {general.map((f) => (
-                  <tr key={`${f.persona_id}-${f.moneda}`}>
-                    <td className="cut"><Link href={`/ahorros/consulta?persona=${f.persona_id}`} title={f.persona}>{f.persona}</Link></td>
+                {filas.map((f) => (
+                  <tr key={`${f.persona_id}-${f.vehiculo_id}-${f.moneda}`}>
+                    <td className="cut"><Link prefetch={false} href={rutaDe(f.persona_id, f.vehiculo_id ?? "sin")} title={f.persona}>{f.persona}</Link></td>
                     <td>{f.persona_codigo ?? "—"}</td>
+                    <td className="cut">{vehiculoDelAhorro(f)}{f.anterior && <span className="hint"> Titular anterior</span>}</td>
                     <td className="num">{dinero(f.saldo, f.moneda)}</td>
                   </tr>
                 ))}
-                {general.length === 0 && <tr><td colSpan={3} className="vacio">Todavía no hay ahorros.</td></tr>}
+                {filas.length === 0 && <tr><td colSpan={4} className="vacio">{busca ? "Nada coincide con la búsqueda." : "Todavía no hay ahorros."}</td></tr>}
               </tbody>
               <tfoot>
-                {[...totales].map(([m, t]) => <tr key={m} className="rep-total"><th scope="row" colSpan={2}>Total en {nombreMoneda(m)}</th><td className="num">{monto(t, m)}</td></tr>)}
+                {[...totales].map(([m, t]) => <tr key={m} className="rep-total"><th scope="row" colSpan={3}>Total en {nombreMoneda(m)}</th><td className="num">{monto(t, m)}</td></tr>)}
               </tfoot>
             </table>
           </div>
@@ -113,31 +128,53 @@ async function Consulta({ searchParams }: Pick<PageProps<"/ahorros/consulta">, "
   );
 }
 
-function Movimientos({ filas, movs, corregir }: { filas: FilaGeneral[]; movs: Awaited<ReturnType<typeof leerMovimientos>>; corregir?: string }) {
-  // Lo que se puede pasar a otro socio: un depósito vigente que no sea de la carga de apertura.
+const rutaDe = (persona: string, veh?: string, extra = "") => `/ahorros/consulta?persona=${persona}${veh ? `&vehiculo=${veh}` : ""}${extra}`;
+
+function Movimientos({ filas, veh, movs, corregir }: { filas: Saldo[]; veh?: string; movs: Awaited<ReturnType<typeof leerMovimientos>>; corregir?: string }) {
+  // Lo que se puede pasar a otro vehículo: un depósito vigente que no sea de la carga de apertura.
   const pasable = (m: { anulado: boolean; importe: number | string; serie: string }) => !m.anulado && Number(m.importe) > 0 && m.serie !== "AP";
-  const elegido = movs?.find((m) => m.operacion_id === corregir && pasable(m));
+  const lista = veh === "sin" ? (movs?.filter((m) => m.vehiculo_id === null) ?? null) : movs;
+  const elegido = lista?.find((m) => m.operacion_id === corregir && pasable(m));
   const { persona, persona_codigo, persona_id } = filas[0];
+  const totales = new Map<string, number>();
+  for (const f of filas) totales.set(f.moneda, (totales.get(f.moneda) ?? 0) + aCentavos(Number(f.saldo)));
   return (
     <>
       <h2>{persona}{persona_codigo && ` · ${persona_codigo}`}</h2>
-      <p>Saldo: <b>{filas.map((f) => dinero(f.saldo, f.moneda)).join(" · ")}</b></p>
-      {!movs ? (
-        <p className="eg-aviso" role="alert">No se pudieron leer los movimientos. <Link href={`/ahorros/consulta?persona=${persona_id}`} className="enlace">Reintentar</Link></p>
+      <p>Saldo: <b>{[...totales].map(([m, t]) => monto(t, m)).join(" · ")}</b></p>
+      <div className="recent" role="region" aria-label={`Ahorro de ${persona} por vehículo`} tabIndex={0}>
+        <table className="tbl">
+          <thead><tr><th scope="col">Vehículo</th><th scope="col" className="num">Saldo</th></tr></thead>
+          <tbody>
+            {filas.map((f) => (
+              <tr key={`${f.vehiculo_id}-${f.moneda}`}>
+                <td><Link prefetch={false} href={rutaDe(persona_id, f.vehiculo_id ?? "sin")} aria-current={(f.vehiculo_id ?? "sin") === veh ? "true" : undefined}>{vehiculoDelAhorro(f)}</Link>{f.anterior && <span className="hint"> Titular anterior</span>}</td>
+                <td className="num">{dinero(f.saldo, f.moneda)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3 id="co-mov">Movimientos{veh ? ` de ${veh === "sin" ? "lo que no tiene vehículo" : "ese vehículo"}` : ""}</h3>
+      {veh && <p><Link href={rutaDe(persona_id)}>Ver todos los movimientos del socio</Link></p>}
+      {!lista ? (
+        <p className="eg-aviso" role="alert">No se pudieron leer los movimientos. <Link href={rutaDe(persona_id, veh)} className="enlace">Reintentar</Link></p>
       ) : (
-        <div className="recent" role="region" aria-label={`Movimientos de ${persona}`} tabIndex={0}>
+        <div className="recent" role="region" aria-labelledby="co-mov" tabIndex={0}>
           <table className="tbl">
-            <thead><tr><th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col" className="num">Importe</th><th scope="col">Estado</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Recibo</th><th scope="col">Placa</th><th scope="col" className="num">Importe</th><th scope="col">Estado</th><th scope="col"><span className="sr">Acciones</span></th></tr></thead>
             <tbody>
-              {movs.map((m) => (
+              {lista.length === 0 && <tr><td colSpan={6} className="vacio">No hay movimientos.</td></tr>}
+              {lista.map((m) => (
                 <tr key={m.operacion_id} className={m.anulado ? "void" : undefined}>
                   <td>{formatearFecha(m.fecha)}</td>
                   <td><Link prefetch={false} href={rutaRecibo(m.operacion_id)} title="Ver su asiento">{m.serie} {String(m.numero).padStart(6, "0")}</Link>{Number(m.importe) < 0 && <span className="hint"> Devolución</span>}{m.fuera_plazo !== null && <span className="hint"> Fuera de plazo: {m.fuera_plazo}</span>}</td>
+                  <td className="num">{m.placa ? formatearPlaca(m.placa) : "—"}</td>
                   <td className="num">{dinero(m.importe, m.moneda)}</td>
                   <td>{m.anulado ? "Anulado" : "Vigente"}</td>
                   <td>
                     <div className="frm-pie">
-                      {pasable(m) && <Link href={`/ahorros/consulta?persona=${persona_id}&corregir=${m.operacion_id}#corregir`} aria-label={`Pasar a otro socio el ${m.serie} ${m.numero}`}>Pasar a otro socio</Link>}
+                      {pasable(m) && <Link href={rutaDe(persona_id, veh, `&corregir=${m.operacion_id}#corregir`)} aria-label={`Pasar a otro vehículo el ${m.serie} ${m.numero}`}>Pasar a otro vehículo</Link>}
                       {/* La carga de apertura no es un recibo: se anula en Contabilidad. */}
                       {m.serie !== "AP" && <AccionesRecibo operacion={m.operacion_id} recibo={`${m.serie} ${String(m.numero).padStart(6, "0")}`} anulado={m.anulado} puedeAnular />}
                     </div>
@@ -150,13 +187,13 @@ function Movimientos({ filas, movs, corregir }: { filas: FilaGeneral[]; movs: Aw
       )}
       {elegido && (
         <section id="corregir" aria-labelledby="corregir-t">
-          <h3 id="corregir-t">Pasar a otro socio el {elegido.serie} {String(elegido.numero).padStart(6, "0")}, de {dinero(elegido.importe, elegido.moneda)}</h3>
-          <p className="hint">Se hace un recibo nuevo a nombre del socio correcto y se anula este, los dos con fecha de hoy y en la misma caja: el dinero no se mueve. Quedan enlazados en Correcciones.</p>
-          <CorregirSocio key={elegido.operacion_id} operacion={elegido.operacion_id} />
+          <h3 id="corregir-t">Pasar a otro vehículo el {elegido.serie} {String(elegido.numero).padStart(6, "0")}, de {dinero(elegido.importe, elegido.moneda)}</h3>
+          <p className="hint">Se hace un recibo nuevo en el vehículo correcto, a nombre de su titular, y se anula este; los dos con fecha de hoy y en la misma caja: el dinero no se mueve. Quedan enlazados en Correcciones.</p>
+          <CorregirVehiculo key={elegido.operacion_id} operacion={elegido.operacion_id} />
         </section>
       )}
       {movs?.length === 200 && <p className="hint">Se muestran los últimos 200 movimientos.</p>}
-      <p><Link href="/ahorros/consulta">Volver a todos los socios</Link></p>
+      <p><Link href="/ahorros/consulta">Volver a la lista</Link></p>
     </>
   );
 }

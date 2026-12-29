@@ -5,8 +5,7 @@ import { hoyIso } from "@/lib/fechas";
 import type { Persona } from "../datos";
 
 // Sin "use client": es un Server Component que arma los campos y se los pasa a FormAccion.
-// conAhorro: solo en el alta y para quien registra ahorro; después se cambia en la ficha.
-export function FormPersona({ persona, conAhorro = false }: { persona?: Persona; conAhorro?: boolean }) {
+export function FormPersona({ persona }: { persona?: Persona }) {
   const p = persona;
   return (
     <FormAccion accion={guardarPersona} boton={p ? "Guardar datos" : "Registrar persona"}>
@@ -25,7 +24,6 @@ export function FormPersona({ persona, conAhorro = false }: { persona?: Persona;
       <Campo id="fecha_nacimiento" name="fecha_nacimiento" type="date" min="1900-01-01" max={hoyIso()} etiqueta="Fecha de nacimiento (opcional)" ayuda="La ven Contabilidad y Administración." defaultValue={p?.fecha_nacimiento ?? ""} />
       <Campo id="tipo_ingreso" name="tipo_ingreso" etiqueta="Tipo de ingreso (opcional)" maxLength={60} defaultValue={p?.tipo_ingreso ?? ""} />
       {!p && <Campo id="codigo" name="codigo" etiqueta="Código (opcional)" maxLength={20} ayuda="Vacío: el sistema asigna PER-0001, PER-0002…" />}
-      {!p && conAhorro && <Campo id="ahorro" name="ahorro" className="input num" inputMode="decimal" etiqueta="Ahorro habitual por semana (Bs), opcional" ayuda="Cobrar lo propone al vender hojas de ruta. Vacío: no se guarda nada." />}
     </FormAccion>
   );
 }
