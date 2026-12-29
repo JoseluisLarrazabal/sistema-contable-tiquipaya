@@ -393,7 +393,7 @@ export function Traspasos({ org, usuario, soloLectura, inicial }: { org: string;
                     <td className="tr-ruta" title={r.glosa ?? undefined}>
                       <span>{r.origen_nombre}</span><span>→ {r.destino_nombre}</span>{r.anulado && <span className="tag-void">Anulado</span>}
                     </td>
-                    <td className="cut col-rec" title={r.referencia ?? undefined}>{r.referencia ?? ""}</td>
+                    <td className="cut col-rec" title={r.referencia ?? undefined} data-rotulo="Referencia">{r.referencia ?? ""}</td>
                     <td className="num" data-rotulo="Sale">{monto(r.total, r.moneda_origen)}</td>
                     <td className="num" data-rotulo="Llega">{monto(r.importe_destino, r.moneda_destino)}</td>
                     <td>

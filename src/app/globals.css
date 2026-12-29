@@ -251,7 +251,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
   .tbl.apilada td.num { white-space: nowrap; }
   .tbl.apilada td:empty { display: none; }
   .tbl.apilada td.vacio { display: block; text-align: left; }
-  .tbl.apilada td > a { display: inline; line-height: inherit; min-height: 0; }
+  .tbl.apilada td > a { display: inline-flex; align-items: center; line-height: inherit; min-height: 44px; }
   .tbl.apilada td.cut { max-width: none; justify-content: flex-start; text-align: left; }
   .tbl.apilada td.cut > a { display: inline-flex; line-height: inherit; min-height: 44px; white-space: normal; }
   .tbl.apilada :is(th, td).c-opc, .tbl.apilada :is(th, td).col-rec { display: flex; }
@@ -469,6 +469,8 @@ select.input { appearance: auto; }
 .eg-glosa { height: auto; min-height: 88px; padding: 10px 12px; resize: vertical; line-height: 1.4; }
 .eg-lista .tbl td.cut { max-width: 0; width: 34%; } /* las celdas largas se acortan con «…»; la tabla cabe siempre y «Reimprimir» no se corta */
 .eg-lista .tbl td.cut.col-rec { width: 26%; }
+/* Apilada en el celular la celda ocupa la fila: sin esto el recorte la deja en una letra por renglón. */
+@media screen and (max-width: 560px) { .eg-lista .tbl.apilada td.cut { max-width: none; width: auto; } }
 .eg-lista .tbl td:nth-child(-n+2) { text-align: left; }
 .eg-lista .tbl td.tr-ruta { white-space: normal; text-align: left; min-width: 180px; }
 /* La columna de acciones queda fija a la derecha: «Anular» se alcanza en pantallas angostas sin desplazar la tabla. */
