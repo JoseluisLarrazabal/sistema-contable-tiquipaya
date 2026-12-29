@@ -1,4 +1,4 @@
-import { aBs, parsearMonto } from "./dinero.ts";
+import { aBs, parsearMonto, equivalenteBs } from "./dinero.ts";
 import { bienFormado, colapsar, MALOS, MAX_IMPORTE, MIN_IMPORTE, s } from "./egresos-entrada.ts";
 import { fechaReal } from "./fechas.ts";
 import { UUID } from "./socios-entrada.ts";
@@ -77,7 +77,7 @@ function sumarMeses(iso: string, n: number): string {
 }
 
 // El mismo tope está en app.obl_cuotas.
-export const MAX_CUOTAS = 10;
+export const MAX_CUOTAS = 100;
 
 // N cuotas mensuales iguales con el resto en la última. null si no se puede (fecha inválida, N fuera de 1..MAX_CUOTAS o menos de un centavo por cuota).
 export function repartirCuotas(importe: number, n: number, primera: string): Cuota[] | null {
@@ -100,17 +100,19 @@ export type EntradaDeuda = {
   fondo: string;
   importe: string;
   fecha: string; // sin efectivo: se envía siempre la que se ve
-  tasa_pactada: string; // opcional, solo en dólares
+  tasa_pactada: string; // la tasa de la deuda: obligatoria en dólares, solo en dólares
+  confirmada?: string; // la tasa rara que la persona confirmó; no se envía a la base
   descripcion: string;
   respaldo: string;
   vencimiento: string;
   cuotas: string; // "" = un solo vencimiento; si no, JSON de Cuota[]
 };
-export const DEUDA_VACIA: EntradaDeuda = { caso: "", tipo: "cobrar", persona: "", vehiculo: "", cuenta: "", caja: "", moneda: "BOB", contrapartida: "", fondo: "", importe: "", fecha: "", tasa_pactada: "", descripcion: "", respaldo: "", vencimiento: "", cuotas: "" };
+export const DEUDA_VACIA: EntradaDeuda = { caso: "", tipo: "cobrar", persona: "", vehiculo: "", cuenta: "", caja: "", moneda: "BOB", contrapartida: "", fondo: "", importe: "", fecha: "", tasa_pactada: "", descripcion: "", respaldo: "", vencimiento: "", cuotas: "", confirmada: "" };
 
 export type DeudaValida = { ok: true; datos: Record<string, unknown>; importe: number; efectivo: boolean } | Invalido;
 
-export function validarDeuda(e: EntradaDeuda, hoy: string): DeudaValida {
+// monedaCaja: la sabe solo la pantalla; con dinero, el servidor no la recibe y la tasa la exige la base.
+export function validarDeuda(e: EntradaDeuda, hoy: string, monedaCaja?: string): DeudaValida {
   if (!esCaso(e.caso)) return mal("caso", "Elige primero qué caso es.");
   const { efectivo } = CASOS[e.caso];
   const tipo = tipoDe(e.caso, e.tipo);
@@ -133,7 +135,7 @@ export function validarDeuda(e: EntradaDeuda, hoy: string): DeudaValida {
   const fecha = s(e.fecha);
   if (!efectivo && (!fechaReal(fecha) || fecha > hoy)) return mal("fecha", "Escribe la fecha de la deuda: no puede ser futura.");
   const pactada = e.tasa_pactada ? tasaMillonesimas(e.tasa_pactada) : null;
-  if (e.tasa_pactada && pactada === null) return mal("tasa_pactada", "Tasa pactada: Bs por dólar, como 11,68 (hasta 6 decimales).");
+  if (pactada === null && (e.tasa_pactada || (efectivo ? monedaCaja : e.moneda) === "USD")) return mal("tasa_pactada", "Escribe la tasa de la deuda: Bs por dólar, como 11,68 (hasta 6 decimales).");
   const desc = texto(e.descripcion, "descripcion", "Descripción", 500, true);
   if (!desc.ok) return desc;
   const resp = texto(e.respaldo, "respaldo", "Respaldo", 200);
@@ -191,8 +193,18 @@ export function aplicadoUsd(importe: number, tasa: number, saldo: number): numbe
 // Los Bs que saldan un saldo en dólares a esa tasa.
 export const bsParaSaldar = (saldo: number, tasa: number) => Number((BigInt(2) * BigInt(saldo) * BigInt(tasa) + BigInt(1_000_000)) / BigInt(2_000_000));
 
-// Tasa usada a más de 5 % de la contable: casi siempre es un error de tecla (0,696 por 6,96) que daría la deuda por saldada con una fracción.
-// Devuelve cuánto valdría en Bs, a la tasa contable, lo que baja la deuda; null si no hay que preguntar.
+// Fuera de la mitad al doble de la de referencia: casi siempre un error de tecla. `usada` en millonésimas.
+export function tasaAbsurda(usada: number, referencia: number) {
+  const ref = Math.round(referencia * 1_000_000);
+  return usada * 2 < ref || usada > ref * 2;
+}
+
+// Deuda nueva con dólares en efectivo: la caja va a la tasa contable y la deuda a la suya. Centavos de Bs; positivo es ganancia y negativo pérdida.
+export const diferenciaAlCrear = (tipo: Tipo, importe: number, tasaDeuda: number, tasaCaja: number) =>
+  (tipo === "cobrar" ? 1 : -1) * (equivalenteBs(importe, tasaDeuda) - equivalenteBs(importe, tasaCaja));
+
+// Tasa usada a más de 5 % de la de la deuda (`contable`): casi siempre es un error de tecla (0,696 por 6,96) que daría la deuda por saldada con una fracción.
+// Devuelve cuánto valdría en Bs, a la tasa de la deuda, lo que baja la deuda; null si no hay que preguntar.
 export function desvioDeTasa(importe: number, usada: number, contable: number | null, saldo: number): { aContable: number; porcentaje: number } | null {
   if (contable === null) return null;
   const ref = Math.round(contable * 1_000_000);
@@ -201,8 +213,12 @@ export function desvioDeTasa(importe: number, usada: number, contable: number | 
   return { aContable: Number((BigInt(2) * BigInt(usd) * BigInt(ref) + BigInt(1_000_000)) / BigInt(2_000_000)), porcentaje: (Math.abs(usada - ref) * 100) / ref };
 }
 
-// Punto 14 del plan: misma moneda, o cobrar en Bs una deuda en dólares. Las cajas que llegan son las de ingresos.
-export const cajaSirve = (tipo: Tipo, deuda: Moneda, caja: Moneda) => caja === deuda || (tipo === "cobrar" && deuda === "USD" && caja === "BOB");
+// La tasa a la que está una deuda en dólares: la escrita al registrarla; si no tiene (carga inicial), la de su valor en libros.
+export const tasaDeDeuda = (pactada: number | null, saldo: number, saldoBs: number) =>
+  pactada !== null ? Number(pactada) : saldo > 0 ? Math.round((saldoBs / saldo) * 1_000_000) / 1_000_000 : null;
+
+// Punto 14 del plan: misma moneda, o una deuda en dólares con una caja en Bs. Las cajas que llegan son las de ingresos (y el banco al pagar).
+export const cajaSirve = (deuda: Moneda, caja: Moneda) => caja === deuda || (deuda === "USD" && caja === "BOB");
 
 export type EntradaPago = { obligacion: string; caja: string; importe: string; tc_real: string; a_nombre_de: string; glosa: string; confirmada: string;
   ret_importe: string; ret_cuenta: string; ret_fondo: string; ret_motivo: string; // lo que se retiene al devolver (garantías)
@@ -212,18 +228,19 @@ export const PAGO_VACIO: EntradaPago = { obligacion: "", caja: "", importe: "", 
 // Lo confirmado es esto y no otra cosa: cambiar la caja, el importe o la tasa vuelve a preguntar.
 export const firmaPago = (e: EntradaPago) => `${e.caja}|${e.importe}|${e.tc_real}`;
 // Lo que la pantalla sabe y sirve para avisar antes; el servidor no lo recibe (lo comprueba la base).
-export type ContextoPago = { tipo: Tipo; moneda: Moneda; saldo: number; monedaCaja: Moneda | null; hoy: string; banco?: boolean };
+export type ContextoPago = { tipo: Tipo; moneda: Moneda; saldo: number; monedaCaja: Moneda | null; hoy: string; banco?: boolean; tasaDeuda?: number | null };
 export type PagoValido = { ok: true; datos: Record<string, unknown>; importe: number; aplicado: number | null } | Invalido;
 
 export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
   if (!UUID.test(s(e.obligacion))) return mal("caja", "Recarga la página e intenta de nuevo.");
   const caja = s(e.caja);
-  if (!caja || caja.length > 20 || (ctx && (!ctx.monedaCaja || !cajaSirve(ctx.tipo, ctx.moneda, ctx.monedaCaja)))) return mal("caja", "Elige la caja.");
+  if (!caja || caja.length > 20 || (ctx && (!ctx.monedaCaja || !cajaSirve(ctx.moneda, ctx.monedaCaja)))) return mal("caja", "Elige la caja.");
   const imp = monto(e.importe, "importe", MIN_IMPORTE, MAX_IMPORTE);
   if (!imp.ok) return imp;
   const conTasa = ctx?.moneda === "USD" && ctx.monedaCaja === "BOB";
   const tasa = e.tc_real ? tasaMillonesimas(e.tc_real) : null;
   if (e.tc_real ? tasa === null : conTasa) return mal("tc_real", "Escribe la tasa usada: Bs por dólar, como 11,68 (hasta 6 decimales).");
+  if (conTasa && ctx?.tasaDeuda != null && tasaAbsurda(tasa!, ctx.tasaDeuda)) return mal("tc_real", "La tasa se aleja demasiado de la de la deuda: se admite de la mitad al doble. Revisa que esté bien escrita.");
   // Los otros campos sin importe también cuentan: que no se pierda una retención a medio escribir.
   let retencion: { importe: number; cuenta: string; fondo: string; motivo: string } | null = null, retenido = 0;
   if (s(e.ret_importe) || s(e.ret_cuenta) || s(e.ret_fondo) || s(e.ret_motivo)) {
@@ -241,6 +258,7 @@ export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
     aplicado = conTasa ? aplicadoUsd(imp.c, tasa!, ctx.saldo) : imp.c + retenido;
     if (aplicado <= 0) return mal("importe", "El importe es demasiado pequeño para bajar la deuda.");
     if (aplicado > ctx.saldo) return mal("importe", retenido ? "Lo que se entrega más lo retenido supera el saldo." : "El importe supera el saldo de la deuda.");
+    if (ctx.moneda === "BOB" && ctx.saldo > aplicado && ctx.saldo - aplicado < 10) return mal("importe", "Quedaría un resto que no cabe en un recibo: paga todo o deja al menos Bs 0,10.");
   }
   const nueva = s(e.nueva_fecha);
   if (nueva && !fechaReal(nueva)) return mal("nueva_fecha", "Escribe una fecha válida.");
@@ -259,11 +277,11 @@ export function validarPago(e: EntradaPago, ctx?: ContextoPago): PagoValido {
   };
 }
 
-// ---------------------------------------------------------------- rendir o condonar
+// ---------------------------------------------------------------- rendir
 export type LineaRendicion = { cuenta: string; fondo: string; importe: string; comprobante: string };
 export const LINEA_VACIA: LineaRendicion = { cuenta: "", fondo: "", importe: "", comprobante: "" };
-export type EntradaRendicion = { obligacion: string; clase: string; glosa: string; lineas: string }; // lineas: JSON de LineaRendicion[]
-export const RENDICION_VACIA: EntradaRendicion = { obligacion: "", clase: "rendicion", glosa: "", lineas: JSON.stringify([LINEA_VACIA]) };
+export type EntradaRendicion = { obligacion: string; glosa: string; lineas: string }; // lineas: JSON de LineaRendicion[]
+export const RENDICION_VACIA: EntradaRendicion = { obligacion: "", glosa: "", lineas: JSON.stringify([LINEA_VACIA]) };
 
 export function leerLineas(t: string): LineaRendicion[] | null {
   try {
@@ -279,7 +297,6 @@ export type RendicionValida = { ok: true; datos: Record<string, unknown>; total:
 
 export function validarRendicion(e: EntradaRendicion, ctx?: { saldo: number }): RendicionValida {
   if (!UUID.test(s(e.obligacion))) return mal("lineas", "Recarga la página e intenta de nuevo.");
-  if (e.clase !== "rendicion" && e.clase !== "condonacion") return mal("clase", "Elige si es rendición o condonación.");
   const lista = leerLineas(s(e.lineas));
   if (!lista || lista.length < 1 || lista.length > 50) return mal("lineas", "Agrega de 1 a 50 líneas.");
   let total = 0;
@@ -298,7 +315,7 @@ export function validarRendicion(e: EntradaRendicion, ctx?: { saldo: number }): 
   if (ctx && total > ctx.saldo) return mal("lineas", "Las líneas suman más que el saldo. Lo gastado de más se registra aparte, como egreso.");
   const glosa = texto(e.glosa, "glosa", "Glosa", 400);
   if (!glosa.ok) return glosa;
-  return { ok: true, total, datos: { obligacion_id: e.obligacion, clase: e.clase, ...(glosa.v ? { glosa: glosa.v } : {}), lineas } };
+  return { ok: true, total, datos: { obligacion_id: e.obligacion, clase: "rendicion", ...(glosa.v ? { glosa: glosa.v } : {}), lineas } };
 }
 
 export function validarMotivo(m: unknown): { ok: true; v: string } | Invalido {

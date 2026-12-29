@@ -395,7 +395,7 @@ where o.nombre = 'SMTT (desarrollo)'
     if not exists (select 1 from app.tipo_cambio where org_id = v_org and fecha = v_hoy) then
       perform public.guardar_tipo_cambio(v_hoy, 6.96, 'BCB', 'Comunicado del BCB (ficticio)');
     end if;
-    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100,
+    v_j := public.crear_obligacion_sin_efectivo('demo-deuda-0007', jsonb_build_object('tipo', 'cobrar', 'cuenta', '14', 'moneda', 'USD', 'importe', 100, 'tasa_pactada', 6.96,
       'persona_id', (select id from app.persona where org_id = v_org and codigo = 'DEMO-01'), 'descripcion', 'Venta en dólares a cobrar (ficticia)',
       'contrapartida', jsonb_build_object('cuenta', '31')));
     perform public.cobrar_pagar_obligacion('demo-cobro-0002', jsonb_build_object('obligacion_id', v_j ->> 'obligacion_id', 'caja', 'ING', 'importe', 350, 'tc_real', 7));

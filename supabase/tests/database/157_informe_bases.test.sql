@@ -3,6 +3,8 @@ begin;
 select plan(53);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
+-- Las condonaciones de antes del 28-dic se siguen leyendo: para tener una se quita el rechazo solo dentro de esta prueba (se deshace al final).
+do $$ begin execute replace(pg_get_functiondef('public.rendir_condonar_obligacion(text,jsonb)'::regprocedure), $a$if v_clase = 'condonacion' then$a$, 'if false then'); end $$;
 select set_config('test.hoy', '2027-02-10', true);
 
 -- ============================================================ fixture

@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CajaTraspaso, Moneda } from "@/lib/tesoreria-entrada";
-import { tasaDelDia } from "@/lib/tasa";
+import { tasaDelDia, type TasaDia } from "@/lib/tasa";
 
 export type CajaSaldo = CajaTraspaso & { saldo: number };
-export type Tasa = { fecha: string; valor: number | null; ultima: { fecha: string; valor: number } | null };
+export type Tasa = TasaDia;
 export type Fila = {
   operacion_id: string; dia: string; serie: string; numero: number; origen_nombre: string; destino_nombre: string; moneda_origen: Moneda; moneda_destino: Moneda;
   origen: string; destino: string; total: number | string; importe_destino: number | string; tc_real: number | string | null; referencia: string | null; glosa: string | null; anulado: boolean; created_at: string;

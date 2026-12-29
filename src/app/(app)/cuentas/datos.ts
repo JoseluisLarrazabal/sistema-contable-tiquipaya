@@ -21,7 +21,7 @@ export type Movimiento = {
   asiento_id: string | null; asiento_numero: number | null; anulado: boolean; creado_por: string | null;
 };
 export type Ficha = Omit<FilaDeuda, "vehiculo"> & {
-  vehiculo_id: string | null; vehiculo: string | null; tasa_pactada: number | null; respaldo: string | null; cuotas: CuotaFicha[]; movimientos: Movimiento[];
+  vehiculo_id: string | null; vehiculo: string | null; tasa_pactada: number | null; se_rinde: boolean; respaldo: string | null; cuotas: CuotaFicha[]; movimientos: Movimiento[];
 };
 
 // Lo que hace falta para registrar: cajas de ingresos, bancos generales (solo para pagar), cuentas marcadas, contrapartidas posibles, fondos vigentes y la tasa de hoy.

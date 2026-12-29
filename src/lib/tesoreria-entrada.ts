@@ -108,6 +108,8 @@ export function validarTraspaso(e: EntradaTraspaso, cajas: CajaTraspaso[]): Tras
 
 // Una tasa completa, hasta 6 decimales y sin ceros de relleno: 6,96 · 6,965517 · 7.
 export const tasaTexto = (v: number | string) => String(Number(Number(v).toFixed(6))).replace(".", ",");
+// Para una tasa que no es la del día: «11,60, del 25/12». `de`: la fecha (ISO) de la que viene.
+export const tasaDe = (v: number | string, de: string) => `${tasaTexto(v)}, del ${de.slice(8, 10)}/${de.slice(5, 7)}`;
 
 // Tasa real de un cambio en Bs por dólar (solo para mostrarla; la que vale la calcula la base). null si no es un cambio.
 export function tasaReal(o: Moneda, d: Moneda, importe: number | null, recibido: number | null): number | null {

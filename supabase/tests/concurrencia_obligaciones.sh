@@ -145,7 +145,7 @@ grep -q 'supera el saldo' "$OUT/b2.err" && ok "(b) el segundo recibe «supera el
 comprobar "(b) la deuda queda en 30" "30.00" "$(saldo_bs "$D3")"
 
 # ---------------------------------------------------------------- (c) cajas y deudas distintas
-D4=$(deuda_sin 100 BOB "deuda c1" '{}'); D5=$(deuda_sin 100 USD "deuda c2" '{"tc":6.96}')
+D4=$(deuda_sin 100 BOB "deuda c1" '{}'); D5=$(deuda_sin 100 USD "deuda c2" '{"tc":6.96,"tasa_pactada":6.96}')
 sesion c1 "$(cobro c-1 "$D4" ING 10 3)"
 esperar_sleep "c-1"
 sesion c2 "$(cobro c-2 "$D5" IUS 10 0 '{"tc":6.96}')"
@@ -158,7 +158,7 @@ grep -qi deadlock "$OUT"/c*.err && fallo "(c) hubo deadlock" || ok "(c) sin dead
 # Una deuda en USD con un primer pago en la caja de dólares. Un tercero retiene la serie RC para que los dos candidatos lleguen a ella
 # en cola: la anulación primero (con la caja IUS) y el cobro en Bs después. Sin tomar la deuda antes de las series, la anulación
 # espera la serie y luego la deuda, y el cobro tiene la deuda y espera la serie: deadlock.
-D6=$(deuda_sin 100 USD "deuda d" '{"tc":6.96}')
+D6=$(deuda_sin 100 USD "deuda d" '{"tc":6.96,"tasa_pactada":6.96}')
 q -c "$(sql_con "select public.cobrar_pagar_obligacion('d-p1', jsonb_build_object('obligacion_id','$D6','caja','IUS','importe',40,'tc',6.96))::text;")" >/dev/null
 P1=$(q -c "select id from app.operacion where org_id='$ORG' and idempotency_key = 'pago:d-p1'")
 sesion dh "begin; select 1 from app.serie where org_id = '$ORG' and codigo = 'RC' for update; select pg_sleep(4); commit;"
@@ -194,7 +194,7 @@ comprobar "(e2) la deuda queda en cero" "0.00" "$(saldo_bs "$DE2")"
 grep -qi deadlock "$OUT"/e*.err && fallo "(e) hubo deadlock" || ok "(e) sin deadlock"
 
 # ---------------------------------------------------------------- (f) dos rendiciones de la misma deuda
-D7=$(deuda_sin 100 BOB "deuda f" '{}')
+D7=$(deuda_de_op "$(deuda_con 100 "deuda f")") # solo se rinde lo que salió de caja
 sesion f1 "$(rendir f-1 "$D7" 70 3)"
 esperar_sleep "f-1"
 sesion f2 "$(rendir f-2 "$D7" 70 0)"
@@ -227,7 +227,7 @@ comprobar "(g2) la deuda sigue en 90" "90.00" "$(saldo_bs "$D8")"
 # ---------------------------------------------------------------- (h) asiento manual contra el orden caja -> deuda
 # La sesión hh repite el orden de un cobro (caja, pausa, deuda). Si el asiento toma la deuda antes que la caja, se cruzan.
 q -c "begin; $(jwt $ADM) select public.cambiar_estado_periodo((select id from app.periodo where org_id='$ORG' and '$HOY' between fecha_inicio and fecha_fin), 'abierto'); commit;" >/dev/null
-D9=$(deuda_sin 100 USD "deuda h" '{"tc":6.96}')
+D9=$(deuda_sin 100 USD "deuda h" '{"tc":6.96,"tasa_pactada":6.96}')
 asiento_h="begin; $(jwt $ADM) select app.crear_asiento('$HOY', 'ajuste', 'asiento h', jsonb_build_array(
   jsonb_build_object('cuenta','15','haber',69.60,'importe_me',10,'tc',6.96,'persona_id','$PER','obligacion_id','$D9'),
   jsonb_build_object('cuenta','13','debe',69.60,'importe_me',10,'tc',6.96))); commit;"
