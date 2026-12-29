@@ -240,8 +240,8 @@ select pg_temp.parche('public.corregir_titular(uuid,uuid,date,text)',
   'update app.titularidad set persona_id = coalesce(p_persona_id, persona_id), vigente_desde = v_desde where id = t.id;',
   'update app.titularidad set persona_id = coalesce(p_persona_id, persona_id), vigente_desde = v_desde where id = t.id;
   if p_persona_id <> t.persona_id then
-    insert into app.bloqueo (org_id, persona_id, vehiculo_id, motivo, desde)
-    select b.org_id, b.persona_id, v.id, b.motivo, b.desde from app.bloqueo b
+    insert into app.bloqueo (org_id, persona_id, vehiculo_id, motivo, desde, origen)
+    select b.org_id, b.persona_id, v.id, b.motivo, b.desde, b.id from app.bloqueo b
     where b.org_id = v_org and b.persona_id = p_persona_id and b.vehiculo_id is null and b.anulado_at is null
     on conflict do nothing;
   end if;');

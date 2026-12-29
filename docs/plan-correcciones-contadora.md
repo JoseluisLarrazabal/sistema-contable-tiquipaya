@@ -11,17 +11,17 @@
 
 | Parte | Puntos | Qué | Migración | Estado |
 |---|---|---|---|---|
-| 1. Cargador de socios | 7 | Camionetas mal leídas, filas dudosas y números de móvil | — | Aplicado en producción el 28-dic: 67 vehículos nuevos, 67 de baja, 19 a camioneta. Quedan 38 filas dudosas |
+| 1. Cargador de socios | 7 | Camionetas mal leídas, filas dudosas y números de móvil | — | Aplicado en producción el 28-dic: 67 vehículos nuevos, 67 de baja, 19 a camioneta. Las 38 filas dudosas ya tienen decisión y van en la próxima carga, salvo una sin línea |
 | 2. Cuentas | 0, 1, 4 | Sin condonación, 100 cuotas, cambio a mano, alta de deudas por pagar | `20270211000000`; sigue `20270211500000` | En producción (#180, 28-dic; #182, 29-dic: solo se rinden fondos y anticipos, y las 83 cuentas apagadas están encendidas) |
 | 3. Hojas y frecuencias | 13, 16, 20 | Tres cuentas de ingreso, sin cuenta por cobrar | `20270212000000` | En producción (#184, 29-dic) |
-| 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270219000000` | Hecho en `feat/derecho-al-trabajo` con los arreglos de la revisión; falta revisarlos y publicar |
+| 4. Derecho al trabajo | 17, 18 | Bs 60, correlativo propio, check en el vehículo | `20270219000000` | En producción (#188, 29-dic) |
 | 5. Kardex y frecuencias | 0, 6, 8, 9, 11, 19, 20 | Condonar una semana, una hoja, filtro y móvil | `20270214000000` | En producción (#186) |
 | 6. Pendientes de 2026 | — | Cargar quién debe qué semanas de hojas y frecuencias | `20270216000000` | En espera: el CTO pasa las listas; no frena nada (28-dic) |
-| 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | En `main` (#187) |
+| 7. Ahorro | 2, 3 | Solo junto con la hoja, con recibo aparte | `20270217000000` | En producción (#187, 29-dic) |
 | 8. Contabilidad | 10, 12, 21, 22, 24 | Buscador de cuentas y de subcuentas, Diario vertical, fondos impresos | — | En producción (#179, 28-dic). Las cuentas apagadas se encendieron con #182 |
 | 9. Planillas | 23 | Pagar desde la planilla; boleta en media carta | — | En producción (#185, 29-dic). El formato definitivo de la boleta lo pasa el CTO |
-| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | `20270211700000`, `20270217100000` | Cajas, Banco y Resumen en producción (#183, 29-dic). CxC y CxP en `main` (#187). Faltan Frecuencias pendientes (parte 5) |
-| 11. Socios bloqueados | — | Los (0) con motivo quedan activos y bloqueados; los demás se borran | `20270220000000` | En rama `feat/socios-bloqueados` con los arreglos de la revisión; se publica después de Derecho al trabajo |
+| 10. Fecha a fecha | 15 | En Frecuencias y en todo lo que se imprime | `20270211700000`, `20270217100000` | Cajas, Banco y Resumen en producción (#183, 29-dic). CxC y CxP (#187) y Frecuencias (#186), 29-dic |
+| 11. Socios bloqueados | — | Los (0) con motivo quedan activos y bloqueados; los demás se borran | `20270220000000` | En producción (#189, 29-dic). Falta cargar los de la lista (#178) y decidir los inactivos ya cargados |
 
 El 5 y el 14 ya estaban: los cobros salen en rollo y los bancos se registran en Configuración, Cajas.
 

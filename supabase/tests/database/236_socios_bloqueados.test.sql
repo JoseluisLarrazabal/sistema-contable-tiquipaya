@@ -1,7 +1,7 @@
 -- Socios bloqueados (no se les vende desde la semana actual; lo atrasado sí), y los dos huecos de la revisión del Kardex: condonar tras un
 -- cambio de modalidad y la baja con alta de la misma placa. Hoy, en la prueba: 10-jun-2027, semana 24 de la gestión 2027.
 begin;
-select plan(92);
+select plan(94);
 
 -- Como la real: en una contingencia manda la fecha del papel.
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
@@ -302,6 +302,8 @@ select is(pg_temp.err(format('select public.bloquear_socio(%L, null, %L)', pg_te
 select is(pg_temp.bloqueado('ct'), null, 'el vehículo de otro no está bloqueado');
 select is(pg_temp.err(format('select public.corregir_titular(%L, %L, null, %L)', pg_temp.v('ct'), pg_temp.v('castigado'), 'mal cargado')), 'ok', 'corrige el titular');
 select is(pg_temp.bloqueado('ct'), 'Expulsión', 'el vehículo queda bloqueado');
+select is(pg_temp.err(format('select public.desbloquear_socio((select id from app.bloqueo where persona_id = %L and vehiculo_id is null and anulado_at is null), %L)', pg_temp.v('castigado'), 'Regularizó')), 'ok', 'levanta el bloqueo de la persona');
+select is(pg_temp.bloqueado('ct'), null, 'y con él, el que se copió al vehículo');
 
 -- ============================================================ semana 52 de un bloqueado: el mensaje no pide venderla
 select pg_temp.veh('s5', 'hoja_ruta', '1015AAA', 52, 52);
