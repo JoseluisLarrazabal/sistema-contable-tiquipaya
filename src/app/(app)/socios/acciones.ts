@@ -1,16 +1,23 @@
 "use server";
 
-import { crearAccion } from "@/lib/accion";
+import { crearAccion, type Resultado } from "@/lib/accion";
+import { crearCliente } from "@/lib/supabase/server";
 import { aBs, parsearMonto } from "@/lib/dinero";
-import { entero, fecha, Invalida, maxDesdeDerecho, modalidad, numeroMovil, placa, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
+import { entero, fecha, Invalida, maxDesdeDerecho, modalidad, nombreRaro, numeroMovil, placa, placaRara, texto, tipoPersona, uuid, uuidOpcional } from "@/lib/socios-entrada";
 
 const accion = crearAccion("socios", "/socios", "CON", "ADM");
 
 const motivo = (f: FormData, obligatorio = false) => texto(f, "motivo", "Motivo", 200, obligatorio);
 
+// Pregunta antes de guardar: null cuando la persona ya dijo que sí.
+const pregunta = (f: FormData, confirmar: string, si: string): Resultado | null => (f.get("confirmar") === "si" ? null : { ok: "", confirmar, si });
+const preguntaPlaca = (f: FormData, v: string) =>
+  placaRara(v) ? pregunta(f, `La placa «${v.toUpperCase()}» no tiene la forma de siempre (3 o 4 números y 3 letras). Revísala.`, "Sí, la placa está bien: guardar") : null;
+const juntar = (v: string) => v.replace(/\s+/g, " ").trim();
+
 export const guardarPersona = accion(async (f, rpc) => {
   const id = uuidOpcional(f, "id");
-  const nombre = texto(f, "nombre", "Nombre", 120, true);
+  const nombre = juntar(texto(f, "nombre", "Nombre", 120, true)!);
   const tipo = tipoPersona(f, "tipo");
   const documento = texto(f, "documento", "Documento", 30);
   const telefono = texto(f, "telefono", "Teléfono", 30);
@@ -20,6 +27,12 @@ export const guardarPersona = accion(async (f, rpc) => {
   const codigo = id ? null : texto(f, "codigo", "Código", 20);
   // En edición '' borra el documento, el teléfono, la dirección, la fecha de nacimiento o el tipo de ingreso; en alta, null y '' dan lo mismo.
   const datos = { p_codigo: codigo, p_nombre: nombre, p_documento: documento ?? "", p_tipo: tipo, p_telefono: telefono ?? "", p_direccion: direccion ?? "", p_fecha_nacimiento: nacimiento ?? "", p_tipo_ingreso: tipoIngreso ?? "" };
+  // El nombre repetido y el nombre raro van en una sola pregunta, y solo si el nombre es nuevo o cambió.
+  if (f.get("confirmar") !== "si" && nombre !== juntar(String(f.get("nombre_actual") ?? ""))) {
+    const otro = (await rpc("persona_con_nombre", { p_nombre: nombre, p_excluir: id })) as string | null;
+    const avisos = [otro && `Ya hay una persona con ese nombre (código ${otro}).`, tipo === "natural" && nombreRaro(nombre) && "El nombre tiene números o símbolos."].filter(Boolean);
+    if (avisos.length) return pregunta(f, `${avisos.join(" ")} Revisa antes de guardar.`, otro ? "Sí, es otra persona: guardar" : "Sí, el nombre está bien: guardar")!;
+  }
   if (id) {
     await rpc("guardar_persona", { p_id: id, ...datos });
     return { ok: "Datos guardados." };
@@ -42,8 +55,19 @@ export const darBajaAfiliacion = accion(async (f, rpc) => {
 
 export const darBajaSocio = accion(async (f, rpc) => {
   const persona = uuid(f, "persona");
-  await rpc("dar_baja_socio", { p_persona: persona, p_fecha: fecha(f, "desde"), p_motivo: motivo(f, true) });
+  const datos = { p_persona: persona, p_fecha: fecha(f, "desde"), p_motivo: motivo(f, true) };
+  // Las cuentas vienen de la ficha: solo redactan la pregunta.
+  const n = (k: string, uno: string, varios: string) => `${Number(f.get(k))} ${Number(f.get(k)) === 1 ? uno : varios}`;
+  const p = pregunta(f, `Vas a dar de baja al socio: se cierran ${n("vehiculos", "vehículo", "vehículos")} y ${n("afiliaciones", "afiliación", "afiliaciones")}. Con fecha de hoy se puede deshacer solo hoy.`, "Sí, dar de baja");
+  if (p) return p;
+  await rpc("dar_baja_socio", datos);
   return { ok: "Baja registrada.", ir: `/socios/persona/${persona}?aviso=baja` };
+});
+
+export const deshacerBajaSocio = accion(async (f, rpc) => {
+  const persona = uuid(f, "persona");
+  await rpc("deshacer_baja_socio", { p_persona: persona, p_motivo: motivo(f, true) });
+  return { ok: "Baja deshecha.", ir: `/socios/persona/${persona}?aviso=deshecha` };
 });
 
 const anio = (f: FormData) => (f.get("anio") ? entero(f, "anio", "Año", 1950, 2100) : null);
@@ -55,22 +79,38 @@ export const registrarVehiculo = accion(async (f, rpc) => {
     p_es_doble: f.get("es_doble") === "true", p_nro_movil: numeroMovil(f),
     p_anio: anio(f), p_modelo: texto(f, "modelo", "Modelo", 60),
   };
+  if (datos.p_modalidad === "hoja_ruta" && !datos.p_linea_id) throw new Invalida("Elige la categoría: en hoja de ruta es obligatoria.", "linea");
   // El ahorro habitual se comprueba antes de registrar: si no vale, no se crea nada.
   const escrito = String(f.get("ahorro") ?? "").trim();
   const ahorro = escrito ? parsearMonto(escrito) : null;
   if (escrito && (ahorro === null || ahorro < 10)) throw new Invalida("Escribe el ahorro por semana como 10 o 10,50, desde 0,10, o déjalo vacío. No se registró el vehículo.", "ahorro");
+  const derecho = f.get("derecho") === "on"
+    ? { p_motivo: texto(f, "derecho_motivo", "Carta o solicitud", 200, true), p_derecho_desde: fecha(f, "derecho_desde", maxDesdeDerecho()) }
+    : null;
+  const p = preguntaPlaca(f, datos.p_placa);
+  if (p) return p;
   // Con la casilla, el alta y la marca van en la misma transacción.
-  const id = f.get("derecho") === "on"
-    ? await rpc("registrar_vehiculo_derecho", { ...datos, p_motivo: texto(f, "derecho_motivo", "Carta o solicitud", 200, true), p_derecho_desde: fecha(f, "derecho_desde", maxDesdeDerecho()) })
-    : await rpc("registrar_vehiculo", datos);
+  const id = derecho ? await rpc("registrar_vehiculo_derecho", { ...datos, ...derecho }) : await rpc("registrar_vehiculo", datos);
+  // Lo que viene después del alta no la deshace: si falla, se avisa.
+  const fallos: string[] = [];
+  if (f.get("afiliar") === "on" && datos.p_linea_id) {
+    try {
+      const sb = await crearCliente();
+      const ya = await sb.from("v_afiliaciones").select("id").eq("persona_id", datos.p_titular_id).eq("linea_id", datos.p_linea_id).is("vigente_hasta", null).limit(1);
+      if (!ya.data?.length) await rpc("afiliar", { p_persona_id: datos.p_titular_id, p_linea_id: datos.p_linea_id, p_desde: datos.p_desde });
+    } catch {
+      fallos.push("la afiliación NO se guardó (hazla en la ficha del titular)");
+    }
+  }
   if (ahorro !== null) {
     try {
       await rpc("guardar_ahorro_habitual", { p_persona: datos.p_titular_id, p_importe: aBs(ahorro), p_vehiculo: id });
     } catch {
-      // Sin «ir»: el aviso tiene que verse. El vehículo ya está; repetir el alta lo rechazaría la placa.
-      return { ok: `Vehículo ${datos.p_placa} registrado, pero el ahorro habitual NO se guardó: ponlo en la ficha del vehículo.`, alerta: true };
+      fallos.push("el ahorro habitual NO se guardó (ponlo en la ficha del vehículo)");
     }
   }
+  // Sin «ir»: el aviso tiene que verse. El vehículo ya está; repetir el alta lo rechazaría la placa.
+  if (fallos.length) return { ok: `Vehículo ${datos.p_placa} registrado, pero ${fallos.join(" y ")}.`, alerta: true };
   return { ok: "Vehículo registrado.", ir: `/socios/vehiculo/${id as string}` };
 });
 
@@ -81,7 +121,10 @@ export const marcarDerechoTrabajo = accion(async (f, rpc) => {
 });
 
 export const cambiarPlaca = accion(async (f, rpc) => {
-  await rpc("cambiar_placa", { p_vehiculo_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_desde: fecha(f, "desde"), p_motivo: motivo(f) });
+  const datos = { p_vehiculo_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_desde: fecha(f, "desde"), p_motivo: motivo(f) };
+  const p = preguntaPlaca(f, datos.p_placa);
+  if (p) return p;
+  await rpc("cambiar_placa", datos);
   return { ok: "Herramienta cambiada. La placa anterior queda en el historial." };
 });
 
@@ -97,8 +140,17 @@ export const transferirVehiculo = accion(async (f, rpc) => {
 
 export const darBajaVehiculo = accion(async (f, rpc) => {
   const vehiculo = uuid(f, "vehiculo");
-  await rpc("dar_baja_vehiculo", { p_vehiculo_id: vehiculo, p_fecha: fecha(f, "desde"), p_motivo: motivo(f) });
+  const datos = { p_vehiculo_id: vehiculo, p_fecha: fecha(f, "desde"), p_motivo: motivo(f, true) };
+  const p = pregunta(f, "Vas a dar de baja este vehículo: ya no se le podrá cobrar. Con fecha de hoy se puede deshacer solo hoy.", "Sí, dar de baja");
+  if (p) return p;
+  await rpc("dar_baja_vehiculo", datos);
   return { ok: "Vehículo dado de baja.", ir: `/socios/vehiculo/${vehiculo}?aviso=baja` };
+});
+
+export const deshacerBajaVehiculo = accion(async (f, rpc) => {
+  const vehiculo = uuid(f, "vehiculo");
+  await rpc("deshacer_baja_vehiculo", { p_vehiculo: vehiculo, p_motivo: motivo(f, true) });
+  return { ok: "Baja deshecha.", ir: `/socios/vehiculo/${vehiculo}?aviso=deshecha` };
 });
 
 export const guardarVehiculo = accion(async (f, rpc) => {
@@ -110,14 +162,18 @@ export const guardarVehiculo = accion(async (f, rpc) => {
 });
 
 export const reactivarVehiculo = accion(async (f, rpc) => {
-  await rpc("reactivar_vehiculo", {
-    p_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_titular_id: uuid(f, "persona", "Elige el titular."), p_desde: fecha(f, "desde"), p_motivo: motivo(f, true),
-  });
+  const datos = { p_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_titular_id: uuid(f, "persona", "Elige el titular."), p_desde: fecha(f, "desde"), p_motivo: motivo(f, true) };
+  const p = preguntaPlaca(f, datos.p_placa);
+  if (p) return p;
+  await rpc("reactivar_vehiculo", datos);
   return { ok: "Vehículo reactivado." };
 });
 
 export const corregirPlaca = accion(async (f, rpc) => {
-  await rpc("corregir_placa", { p_vehiculo_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_desde: fecha(f, "desde"), p_motivo: motivo(f, true) });
+  const datos = { p_vehiculo_id: uuid(f, "vehiculo"), p_placa: placa(f, "placa"), p_desde: fecha(f, "desde"), p_motivo: motivo(f, true) };
+  const p = preguntaPlaca(f, datos.p_placa);
+  if (p) return p;
+  await rpc("corregir_placa", datos);
   return { ok: "Placa corregida." };
 });
 

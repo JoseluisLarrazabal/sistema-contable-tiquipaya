@@ -102,7 +102,7 @@ insert into ids select 'vr', public.registrar_vehiculo('VR', 'radio_movil', null
 insert into ids select 'vr2', public.registrar_vehiculo('VR2', 'radio_movil', null, '4002RAD', (select v from ids where k = 'juan'), date '2026-12-01');
 insert into ids select 'vr3', public.registrar_vehiculo('VR3', 'radio_movil', null, '4003RAD', (select v from ids where k = 'juan'), date '2026-12-01');
 insert into ids select 'vv', public.registrar_vehiculo('VV', 'camioneta', null, '5001VOL', (select v from ids where k = 'juan'), date '2026-12-01');
-select public.dar_baja_vehiculo((select v from ids where k = 'vr3'));
+select public.dar_baja_vehiculo((select v from ids where k = 'vr3'), null, 'prueba');
 -- Los vehículos ya existían en 2026 (registrados después de terminar 2025: de 2025 no deben nada); vn se creó en 2027, cuando 2026 ya había terminado.
 update app.vehiculo set created_at = '2026-01-15' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo <> 'VN';
 update app.vehiculo set created_at = '2027-01-10' where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'VN';
@@ -474,7 +474,7 @@ select lives_ok($$select pg_temp.cob(210, 'w7', array['2026-12-28']::date[], 90)
 select matches(pg_temp.err($$select pg_temp.cob(211, 'w7', array['2026-12-28']::date[], 90)$$), '^P0001: la semana 1 de 2027 ya está pagada \(HR ', 'recobrar la misma semana: ya está pagada');
 -- Baja y alta con la misma placa no es un vehículo nuevo.
 select pg_temp.adm();
-select public.dar_baja_vehiculo(pg_temp.v('w10'));
+select public.dar_baja_vehiculo(pg_temp.v('w10'), null, 'prueba');
 select set_config('test.hoy', '2027-01-10', true);
 insert into ids select 'w11', public.registrar_vehiculo('W11', 'hoja_ruta', null, '7010ABC', (select v from ids where k = 'juan'), date '2027-01-10');
 select set_config('test.hoy', '2026-12-28', true);

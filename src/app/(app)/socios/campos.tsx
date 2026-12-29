@@ -1,10 +1,13 @@
+"use client";
+
 import { Icono } from "@/components/icono";
 import { Campo } from "@/components/campo";
+import { ErrorCampo, useCampo } from "@/components/form-accion";
 
 export type Linea = { id: string; codigo: string; nombre: string };
 
-export function Fecha({ id, hoy, etiqueta = "Fecha", name = "desde", ayuda = "Si la dejas vacía, es hoy." }: { id: string; hoy: string; etiqueta?: string; name?: string; ayuda?: string }) {
-  return <Campo id={id} name={name} type="date" max={hoy} etiqueta={etiqueta} ayuda={ayuda} />;
+export function Fecha({ id, hoy, min, etiqueta = "Fecha", name = "desde", ayuda = "Si la dejas vacía, es hoy." }: { id: string; hoy: string; min?: string; etiqueta?: string; name?: string; ayuda?: string }) {
+  return <Campo id={id} name={name} type="date" min={min} max={hoy} etiqueta={etiqueta} ayuda={ayuda} />;
 }
 
 export function Motivo({ id, obligatorio = false }: { id: string; obligatorio?: boolean }) {
@@ -12,13 +15,15 @@ export function Motivo({ id, obligatorio = false }: { id: string; obligatorio?: 
 }
 
 export function SelectLinea({ id, lineas, valor, vacio = "Sin categoría", name = "linea", etiqueta = "Categoría" }: { id: string; lineas: Linea[]; valor?: string | null; vacio?: string; name?: string; etiqueta?: string }) {
+  const { invalido, idError } = useCampo(name);
   return (
     <div className="field">
       <label htmlFor={id}>{etiqueta}</label>
-      <select id={id} name={name} className="input" defaultValue={valor ?? ""}>
+      <select id={id} name={name} className="input" defaultValue={valor ?? ""} aria-invalid={invalido || undefined} aria-describedby={invalido ? idError : undefined}>
         <option value="">{vacio}</option>
         {lineas.map((l) => <option key={l.id} value={l.id}>{l.codigo} · {l.nombre}</option>)}
       </select>
+      <ErrorCampo name={name} />
     </div>
   );
 }

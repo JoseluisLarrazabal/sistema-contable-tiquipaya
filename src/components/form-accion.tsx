@@ -51,8 +51,10 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
   const idErr = useId();
   const formEl = useRef<HTMLFormElement>(null);
   const err = useRef<HTMLParagraphElement>(null);
-  // El foco va al error ya pintado; con éxito no se mueve.
+  // El foco va al error ya pintado, o a la pregunta (así un segundo Enter no la contesta solo); con éxito no se mueve.
+  const pregunta = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (estado.confirmar) pregunta.current?.focus();
     if (!estado.error) return;
     const campo = estado.campo && formEl.current?.querySelector<HTMLElement>(`[name="${estado.campo}"]:not([type=hidden]), [data-campo="${estado.campo}"]`);
     (campo || err.current)?.focus();
@@ -88,10 +90,10 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
     >
       <div className="frm-campos" key={version}>{children}</div>
       {estado.confirmar && (
-        <div className="warn eg-dup" role="alert">
+        <div ref={pregunta} tabIndex={-1} className="warn eg-dup" role="alert">
           <Icono nombre="triangle-alert" />
           <span>{estado.confirmar}</span>
-          <button type="submit" name="confirmar" value="si" className="btn" disabled={pendiente}>Sí, es correcta: guardar</button>
+          <button type="submit" name="confirmar" value="si" className="btn" disabled={pendiente}>{estado.si ?? "Sí, es correcta: guardar"}</button>
         </div>
       )}
       <div className="frm-pie">

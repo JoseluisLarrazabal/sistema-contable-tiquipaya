@@ -40,7 +40,7 @@ insert into ids select 'v2', public.registrar_vehiculo('V2', 'hoja_ruta', null, 
 insert into ids select 'va', public.registrar_vehiculo('VA', 'hoja_ruta', null, '2000ABC', (select v from ids where k = 'ana'), date '2027-06-01');
 insert into ids select 'radio', public.registrar_vehiculo('R1', 'radio_movil', null, '3000RDM', (select v from ids where k = 'juan'), date '2027-06-01');
 insert into ids select 'baja', public.registrar_vehiculo('B1', 'hoja_ruta', null, '4000BAJ', (select v from ids where k = 'juan'), date '2027-06-01');
-select public.dar_baja_vehiculo((select v from ids where k = 'baja'));
+select public.dar_baja_vehiculo((select v from ids where k = 'baja'), null, 'prueba');
 create function pg_temp.v(p text) returns uuid language sql security definer as $$ select v from ids where k = p $$;
 
 create function pg_temp.err(p text) returns text language plpgsql as $$

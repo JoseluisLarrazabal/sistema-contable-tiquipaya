@@ -6,7 +6,7 @@ import { Icono } from "@/components/icono";
 import { enmascarar, formatearFecha, formatearPlaca } from "@/lib/buscar";
 import { hoyIso } from "@/lib/fechas";
 import { ETIQUETA_MODALIDAD } from "@/lib/socios-entrada";
-import { afiliar, darBajaAfiliacion, darBajaSocio } from "../../acciones";
+import { afiliar, darBajaAfiliacion, darBajaSocio, deshacerBajaSocio } from "../../acciones";
 import { AvisosBaja, Fecha, Motivo, SelectLinea } from "../../campos";
 import { bloqueos, derechoTrabajo, deudasAlBaja, fichaPersona, idValido } from "../../datos";
 import { AvisoBloqueo, Bloqueos } from "../../bloqueo";
@@ -34,13 +34,16 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
   const { rol, cobra } = await exigirRol(...LECTURA);
   const mira = soloMira(rol);
   const id = idValido((await params).id);
-  const bajaHecha = (await searchParams).aviso === "baja";
+  const { aviso } = await searchParams;
   const { persona: p, codigos, ahorrado, movimientos, afiliaciones, vehiculos, anteriores, lineas } = await fichaPersona(id);
   const hoy = hoyIso();
   const abiertas = afiliaciones.filter((a) => !a.vigente_hasta);
   const habitual = await ahorroHabitual({ persona: id });
   // Los de baja siguen en la ficha de quien fue su último titular; bloquear, ahorrar y dar de baja es de los vigentes.
   const actuales = vehiculos.filter((v) => !v.baja_fecha);
+  // Lo cerrado hoy (baja del socio, de un vehículo o de una afiliación) se puede deshacer hasta la medianoche.
+  const vehiculosDeHoy = vehiculos.filter((v) => v.baja_fecha === hoy);
+  const afiliacionesDeHoy = afiliaciones.filter((a) => a.vigente_hasta === hoy);
   const deHoja = actuales.filter((v) => v.modalidad === "hoja_ruta");
   // Con derecho al trabajo desde hoy o antes no se ahorra: ahí no se ofrece el habitual.
   const conDerecho = await Promise.all(deHoja.map((v) => derechoTrabajo(v.id)));
@@ -68,9 +71,23 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
       <p className="hint num">{p.codigo}{p.documento ? ` · Doc. ${enmascarar(p.documento)}` : ""}{p.telefono ? ` · ${p.telefono}` : ""}{p.direccion ? ` · ${p.direccion}` : ""}{p.fecha_nacimiento ? ` · Nació el ${formatearFecha(p.fecha_nacimiento)}` : ""}{p.tipo_ingreso ? ` · Ingreso: ${p.tipo_ingreso}` : ""} · Subcuenta {String(p.subcuenta).padStart(4, "0")}</p>
 
       <AvisoPagina />
-      {bajaHecha && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
+      {aviso === "baja" && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja registrada.</span></p>}
+      {aviso === "deshecha" && <p role="status" className="okmsg ok-pagina"><Icono nombre="check" /><span>Baja deshecha.</span></p>}
 
       <AvisoBloqueo filas={vigentes} vehiculos={cuales} />
+
+      {!mira && (vehiculosDeHoy.length > 0 || afiliacionesDeHoy.length > 0) && <details className="acc" name="acciones">
+        <summary>Deshacer la baja de hoy</summary>
+        <p className="hint">Vuelve a quedar como estaba. Solo se puede hoy:</p>
+        <ul className="cfg-detalle">
+          {vehiculosDeHoy.map((v) => <li key={v.id}>Vehículo {v.placa_ultima ? formatearPlaca(v.placa_ultima) : "sin placa"} (código {v.codigo})</li>)}
+          {afiliacionesDeHoy.map((a) => <li key={a.id}>Afiliación a {a.linea_nombre}</li>)}
+        </ul>
+        <FormAccion accion={deshacerBajaSocio} boton="Deshacer la baja">
+          <input type="hidden" name="persona" value={p.id} />
+          <Motivo id="ds-motivo" obligatorio />
+        </FormAccion>
+      </details>}
 
       {daBaja && <details className="acc" name="acciones">
         <summary>Dar de baja al socio</summary>
@@ -82,6 +99,8 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
         <AvisosBaja textos={avisosBaja} />
         <FormAccion accion={darBajaSocio} boton="Confirmar la baja">
           <input type="hidden" name="persona" value={p.id} />
+          <input type="hidden" name="vehiculos" value={actuales.length} />
+          <input type="hidden" name="afiliaciones" value={abiertas.length} />
           <Fecha id="bs-desde" hoy={hoy} etiqueta="Baja desde" ayuda="Vacía: hoy. No puede ser anterior al último alta o cambio de sus vehículos y afiliaciones." />
           <Motivo id="bs-motivo" obligatorio />
         </FormAccion>
@@ -98,7 +117,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
                 {vehiculos.map((v) => (
                   <tr key={v.id}>
                     <td><Link href={`/socios/vehiculo/${v.id}`} className="num">{v.placa_ultima ? formatearPlaca(v.placa_ultima) : "Sin placa"}</Link>{v.baja_fecha && <span className="hint"> De baja el {formatearFecha(v.baja_fecha)}</span>}</td>
-                    <td className="num">{v.codigo}</td><td>{v.linea_nombre ?? "—"}</td><td>{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</td>
+                    <td><span className="num">{v.codigo}</span></td><td>{v.linea_nombre ?? "—"}</td><td>{ETIQUETA_MODALIDAD[v.modalidad] ?? v.modalidad}</td>
                   </tr>
                 ))}
               </tbody>
@@ -119,7 +138,7 @@ async function Ficha({ params, searchParams }: { params: PageProps<"/socios/pers
           {movimientos.length > 0 && <div className="recent" role="region" aria-label="Últimos movimientos de ahorro" tabIndex={0}>
             <table className="tbl">
               <caption className="sr-only">Últimos movimientos de ahorro</caption>
-              <thead><tr><th scope="col" className="num">Fecha</th><th scope="col">Recibo</th><th scope="col">Placa</th><th scope="col" className="num">Importe</th></tr></thead>
+              <thead><tr><th scope="col" className="num">Fecha</th><th scope="col" className="num">Recibo</th><th scope="col" className="num">Placa</th><th scope="col" className="num">Importe</th></tr></thead>
               <tbody>
                 {movimientos.slice(0, 10).map((m) => (
                   <tr key={m.operacion_id}>

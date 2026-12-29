@@ -63,6 +63,12 @@ export function placa(f: FormData, k: string): string {
   return v;
 }
 
+// Las placas del padrón son 3 o 4 números y 3 letras, en cualquier orden. Otra forma no se rechaza: se pregunta.
+export const placaRara = (v: string) => !/^(?=(?:\D*\d){3,4}\D*$)(?=(?:\d*[A-Z]){3}\d*$)[A-Z0-9]+$/.test(v.replace(/[\s-]/g, "").toUpperCase());
+
+// Números o símbolos en el nombre de una persona natural. Hay algunos reales: se pregunta.
+export const nombreRaro = (v: string) => /[^\p{L}\p{M}\s.'’-]/u.test(v);
+
 export function modalidad(f: FormData, k: string): (typeof MODALIDADES)[number] {
   const v = crudo(f, k);
   if (!(MODALIDADES as readonly string[]).includes(v)) throw new Invalida("Elige la modalidad.");
