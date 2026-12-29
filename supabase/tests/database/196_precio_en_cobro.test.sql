@@ -10,7 +10,7 @@ insert into quien values ('ADM', 'a0000000-0000-0000-0000-00000000000a'), ('CON'
   ('AUX', 'a0000000-0000-0000-0000-00000000000d'), ('VEN', 'a0000000-0000-0000-0000-0000000000e2');
 grant select on quien to authenticated;
 insert into auth.users (id, email) select id, lower(rol) || '@test.local' from quien;
-insert into app.org (id, nombre) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A');
+insert into app.org (id, nombre, created_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Org A', '2026-01-01'); -- antes de la gestión que se cobra
 insert into app.usuario_rol (org_id, user_id, rol) select 'aaaaaaaa-0000-0000-0000-000000000001', id, rol::app.rol from quien;
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', (select id from quien where rol = p)), true) $$;
