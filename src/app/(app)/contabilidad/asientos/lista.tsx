@@ -8,13 +8,13 @@ import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto } from "@/lib/dinero";
 import { escribe, type Rol } from "@/lib/menu";
-import { hoyIso as hoyContable, nombreMes } from "@/lib/fechas";
+import { hoyIso as hoyContable, mesesHacia, nombreMes } from "@/lib/fechas";
 import { anularAsientoManual, releerAsientos } from "./acciones";
 import type { AsientoLista } from "./datos";
 
 const bs = (n: number) => (n ? formatearMonto(aCentavos(n)) : "");
 
-export function Lista({ rol, mes, actual, inicial, version }: { rol: Rol; mes: string; actual: string; inicial: AsientoLista[] | null; version: number }) {
+export function Lista({ rol, mes, actual, primero, inicial, version }: { rol: Rol; mes: string; actual: string; primero: string; inicial: AsientoLista[] | null; version: number }) {
   const [asientos, setAsientos] = useState(inicial);
   const [alDia, setAlDia] = useState(inicial !== null); // false = la última lectura falló
   const [anular, setAnular] = useState<Asiento | null>(null);
@@ -36,9 +36,8 @@ export function Lista({ rol, mes, actual, inicial, version }: { rol: Rol; mes: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
 
-  // Los últimos 36 meses, del más nuevo al más viejo; el selector de mes del navegador sale en su idioma.
-  const [a, m] = [actual, hoyContable().slice(0, 7)].sort()[1].split("-").map(Number);
-  const meses = Array.from({ length: 36 }, (_, i) => new Date(Date.UTC(a, m - 1 - i, 1)).toISOString().slice(0, 7));
+  // Meses con nombre en español: el selector de mes del navegador sale en su idioma.
+  const meses = mesesHacia(primero, [actual, hoyContable().slice(0, 7)].sort()[1]);
   if (!meses.includes(mes)) meses.push(mes);
   return (
     <section aria-labelledby="asi-lista-t" className="asi-lista">
