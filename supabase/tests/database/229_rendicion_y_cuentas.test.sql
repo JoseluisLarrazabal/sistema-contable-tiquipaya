@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(22);
 
 -- Solo se rinde lo entregado en una cuenta que se rinde (un préstamo no), y las cuentas apagadas del plan vigente se encienden.
 
@@ -35,7 +35,7 @@ order by length(v.codigo), v.codigo;
 -- Las de anticipos con su código real (11203…).
 insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
 select p.org_id, p.id, v.codigo, v.nombre, 'deudora', 'activo', v.imp, false, 'BOB'
-from app.plan_cuentas p cross join (values ('11', 'Anticipos', false), ('112', 'Anticipos', false), ('11203', 'Anticipos y rendiciones', false), ('1120303', 'Fondos a rendir', true)) v (codigo, nombre, imp) order by length(v.codigo);
+from app.plan_cuentas p cross join (values ('11', 'Anticipos', false), ('112', 'Anticipos', false), ('11203', 'Anticipos y rendiciones', false), ('1120303', 'Fondos a rendir', true), ('1120304', 'Otros fondos a rendir', true)) v (codigo, nombre, imp) order by length(v.codigo);
 select public.guardar_centro_costo('F1', 'Fondo Uno', '2027-01-01');
 select public.configurar_serie(s, s, 0) from unnest(array['EG', 'RC']) s;
 select public.guardar_caja('ING', 'Caja Bs', 'ingresos', 'BOB', '19');
@@ -57,6 +57,7 @@ select is((select count(*)::int from app.cuenta_deuda where rinde), 0, 'ninguna 
 select app.rinde_inicial();
 select is((select string_agg(cuenta_codigo, ',') from public.v_cuentas_deuda where rinde), '1120303', 'la migración enciende solo las de anticipos y fondos a rendir');
 select matches((select motivo from app.audit_log where tabla = 'cuenta_deuda' and accion = 'UPDATE' order by id desc limit 1), 'se rinden', 'con su motivo en la bitácora');
+select public.marcar_cuenta_deuda('1120304', 'cobrar', true);
 
 create temp table r (k text primary key, j jsonb);
 create function pg_temp.oid(p text) returns uuid language sql as $$ select (j ->> 'obligacion_id')::uuid from r where k = p $$;
@@ -91,7 +92,9 @@ select is(pg_temp.ficha('pre') || pg_temp.ficha('fon'), 'falsetrue', 'la ficha d
 select is(pg_temp.rinde('re1', 'fon'), 'ok', 'un fondo a rendir sí');
 select is(pg_temp.reclas('prer', 'pre2', '1120303'), 'ok', 'un préstamo se reclasifica a fondos a rendir');
 select matches(pg_temp.rinde('re2', 'prer'), 'no se rinde', 'y sigue sin rendirse: manda la primera deuda');
-select is(pg_temp.reclas('fonr', 'fon2', '1210101') || pg_temp.rinde('re3', 'fonr'), 'okok', 'un fondo reclasificado a préstamos se sigue rindiendo');
+select is(pg_temp.reclas('fonr', 'fon2', '1210101'), 'ok', 'un fondo se reclasifica a préstamos');
+select matches(pg_temp.ficha('fonr') || ' ' || pg_temp.rinde('re3', 'fonr'), '^false .*no se rinde', 'y deja de rendirse: la ficha no lo ofrece y la base lo rechaza');
+select is(pg_temp.entregar('fon3', '1120303') || pg_temp.reclas('fonf', 'fon3', '1120304') || pg_temp.rinde('re4', 'fonf'), 'okokok', 'entre cuentas de fondos a rendir se sigue rindiendo');
 
 -- ============================================================ cuentas apagadas
 create temp table antes (k text primary key, j text);
@@ -112,6 +115,19 @@ select is((select count(*)::int from app.audit_log where tabla = 'cuenta' and ac
 select ok((select (public.asiento_manual_opciones() -> 'cuentas')::text like '%61101%'), 'el asiento manual las ofrece');
 select lives_ok('select app.cuentas_encender(), app.rinde_inicial()', 'se puede repetir');
 select is((select count(*)::int from app.cuenta where org_id = 'bbbbbbbb-0000-0000-0000-000000000001'), 0, 'una organización sin plan no estorba');
+
+
+-- ============================================================ las cuentas de deudas que estaban apagadas
+insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar, moneda)
+select p.org_id, p.id, v.codigo, v.codigo, v.nat::app.naturaleza_cuenta, v.clase::app.clase_cuenta, v.imp, false, 'BOB'
+from app.plan_cuentas p cross join (values ('11206', 'deudora', 'activo', false), ('1120601', 'deudora', 'activo', true), ('1120603', 'deudora', 'activo', true),
+  ('21', 'acreedora', 'pasivo', false), ('211', 'acreedora', 'pasivo', false), ('21101', 'acreedora', 'pasivo', false), ('2110104', 'acreedora', 'pasivo', true))
+  v (codigo, nat, clase, imp) order by length(v.codigo);
+-- La 1120603 ya tiene líneas en el libro: no se marca.
+create temp table linea as select app.crear_asiento('2027-05-31', 'ajuste', 'Línea ficticia', '[{"cuenta":"1120603","debe":10},{"cuenta":"31","haber":10}]'::jsonb);
+select app.deudas_apagadas_marcar();
+select is((select string_agg(concat_ws(' ', cuenta_codigo, tipo, rinde), ', ' order by cuenta_codigo) from app.cuenta_deuda where cuenta_codigo in ('1120601', '1120603', '2110104')),
+  '1120601 cobrar f, 2110104 pagar f', 'se marcan las que estaban apagadas, sin rendirse; la que ya tiene líneas, no');
 
 select * from finish();
 rollback;

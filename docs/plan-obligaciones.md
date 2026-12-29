@@ -186,10 +186,12 @@ Cobrando o pagando en Bs, los dólares que bajan son `importe / tasa` redondeado
 
 Migración `20270211500000_rendicion_y_cuentas.sql`, prueba 229. No toca asientos ni deudas.
 
-- **Un préstamo no se rinde.** Cada cuenta de deudas dice si sus deudas se rinden (por omisión, no; solo las por cobrar pueden). Se rinde lo que además salió de caja o viene de la apertura. En una reclasificada manda la cuenta de la **primera** deuda: pasar un préstamo a fondos a rendir no lo vuelve rendible. La migración lo enciende en las cuentas ya marcadas cuyo código empieza por `11203`.
+- **Un préstamo no se rinde.** Cada cuenta de deudas dice si sus deudas se rinden (por omisión, no; solo las por cobrar pueden). Se rinde lo que además salió de caja o viene de la apertura. En una reclasificada tienen que rendirse **las dos** cuentas, la de la primera deuda y la de ahora: pasar un préstamo a fondos a rendir no lo vuelve rendible, y un fondo pasado a préstamos solo se cobra. Entre cuentas de fondos a rendir se sigue rindiendo. La migración lo enciende en las cuentas ya marcadas cuyo código empieza por `11203`.
 - **Se elige al marcar la cuenta** (Configuración → Cuentas por cobrar y por pagar). En una ya marcada se cambia desmarcando y volviendo a marcar, lo que solo se puede sin líneas en el libro. Las cuentas que crea el Plan de cuentas con uso «por cobrar» nacen sin rendirse.
+- **La casilla «se rinde» la configura Contabilidad, a propósito:** no se limita por código. La regla fija es que un préstamo va en una cuenta sin marcar.
 - **Carga de configuración:** en `catalogos.csv`, `valor` = `rendir` es una cuenta por cobrar que se rinde.
 - **Todas las cuentas de movimiento del plan vigente quedan encendidas** (pedido de la contadora para el asiento manual), con sus madres. Saldos, estados financieros, sumas y saldos y deudas no cambian. Se vuelven a apagar en Plan de cuentas.
+- **`1120601`, `1120603` y `2110104`**, que no se habían marcado como cuentas de deudas por estar apagadas, se marcan en la misma migración (sin rendirse), si nada las usa ya. Quedan encendidas también en `plan_cuentas_modelo.csv` y «listo» en `catalogos.csv`.
 
 **Listas que ahora ofrecen cuentas que no les corresponden** (no se cambiaron):
 

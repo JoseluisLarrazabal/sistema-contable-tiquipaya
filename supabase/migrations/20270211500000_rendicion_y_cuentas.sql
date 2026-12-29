@@ -72,7 +72,8 @@ create or replace view public.v_cuentas_deuda with (security_invoker = true) as
     where p.org_id = d.org_id and p.vigente_desde <= (now() at time zone o.zona_horaria)::date
     order by p.vigente_desde desc limit 1);
 
--- En una cadena de reclasificaciones solo la primera salió de una caja o vino de la apertura: manda su cuenta, no la de ahora.
+-- Se rinde si lo permiten las dos: la cuenta de ahora (lo pasado a préstamos se cobra) y la de la primera de la cadena, que es la que salió
+-- de una caja o vino de la apertura (un préstamo no se vuelve rendible al moverlo).
 create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boolean language sql stable set search_path = '' as $f$
   with recursive cadena as (
     select m.obligacion_id, m.operacion_id, m.asiento_id from app.obligacion_movimiento m where m.org_id = p_org and m.obligacion_id = p_id and m.clase = 'origen'
@@ -81,7 +82,10 @@ create or replace function app.obl_se_rinde(p_org uuid, p_id uuid) returns boole
     join app.obligacion_movimiento a on a.org_id = p_org and a.asiento_id = c.asiento_id and a.clase = 'aplicacion' and a.clave like 'reclas-ant:%'
     join app.obligacion_movimiento o on o.org_id = p_org and o.obligacion_id = a.obligacion_id and o.clase = 'origen'
   )
-  select exists (select 1 from cadena c
+  select exists (select 1 from app.obligacion d
+    join app.cuenta_deuda k on k.org_id = p_org and k.cuenta_codigo = d.cuenta_codigo and k.rinde
+    where d.org_id = p_org and d.id = p_id)
+  and exists (select 1 from cadena c
     join app.obligacion d on d.org_id = p_org and d.id = c.obligacion_id
     join app.cuenta_deuda k on k.org_id = p_org and k.cuenta_codigo = d.cuenta_codigo and k.rinde
     where c.operacion_id is not null
@@ -123,3 +127,27 @@ begin
 end $f$;
 revoke all on function app.cuentas_encender() from public, anon, authenticated;
 select app.cuentas_encender();
+
+-- ---------------------------------------------------------------- 3. las cuentas de deudas que estaban apagadas
+-- No se podían marcar. Se marcan con las mismas condiciones que exige marcar_cuenta_deuda, y sin rendirse.
+create function app.deudas_apagadas_marcar() returns void language plpgsql set search_path = '' as $f$
+begin
+  perform app.fijar_contexto_auditoria('Cuentas de deudas que no se habían marcado por estar apagadas, 28-dic-2026');
+  insert into app.cuenta_deuda (org_id, cuenta_codigo, tipo)
+  select o.id, c.codigo, v.tipo
+  from app.org o
+  join app.cuenta c on c.org_id = o.id and c.plan_id = (
+    select p.id from app.plan_cuentas p where p.org_id = o.id and p.vigente_desde <= app.hoy(o.id) order by p.vigente_desde desc limit 1)
+  join (values ('1120601', 'cobrar', 'activo'), ('1120603', 'cobrar', 'activo'), ('2110104', 'pagar', 'pasivo')) v (codigo, tipo, clase)
+    on v.codigo = c.codigo and v.clase = c.clase::text
+  where c.imputable and c.activa
+    and not exists (select 1 from app.cuenta_deuda d where d.org_id = o.id and d.cuenta_codigo = c.codigo)
+    and not app.es_disponibilidad(o.id, c.codigo)
+    and not app.cuenta_con_lineas(o.id, c.codigo)
+    and not exists (select 1 from app.regla_contable q join app.regla_linea l on l.org_id = q.org_id and l.regla_id = q.id
+                    where q.org_id = o.id and l.cuenta_codigo = c.codigo and q.reemplazada_en is null
+                      and app.regla_sin_sucesora(q.org_id, q.concepto_id, q.sentido, q.moneda, q.vigente_desde, app.hoy(o.id)))
+    and not exists (select 1 from app.operacion_retencion x where x.org_id = o.id and x.cuenta_codigo = c.codigo);
+end $f$;
+revoke all on function app.deudas_apagadas_marcar() from public, anon, authenticated;
+select app.deudas_apagadas_marcar();
