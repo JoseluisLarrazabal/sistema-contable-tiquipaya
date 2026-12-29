@@ -1,6 +1,7 @@
 "use server";
 
-import { crearAccion } from "@/lib/accion";
+import { crearAccion, pregunta } from "@/lib/accion";
+import { nombreAjuste } from "@/lib/cierre-gestion";
 import { cuenta, Invalida, texto } from "@/lib/configuracion-entrada";
 
 const accion = crearAccion("configuracion-cierre", "/configuracion/cierre", "CON", "ADM");
@@ -13,6 +14,9 @@ export const guardarCuentasCierre = accion(async (f, rpc) => {
 
 export const guardarTipoAjuste = accion(async (f, rpc) => {
   const activo = f.get("activo") === "si";
-  await rpc("guardar_ajuste_tipo", { p_tipo: String(f.get("tipo") ?? ""), p_activo: activo, p_motivo: texto(f, "motivo", "Motivo", 200, true) });
+  const tipo = String(f.get("tipo") ?? ""), motivo = texto(f, "motivo", "Motivo", 200, true);
+  const q = !activo && pregunta(f, `¿Apagar «${nombreAjuste(tipo)}»? No se podrá usar en asientos nuevos hasta que lo habilites otra vez.`, "Sí, apagar");
+  if (q) return q;
+  await rpc("guardar_ajuste_tipo", { p_tipo: tipo, p_activo: activo, p_motivo: motivo });
   return { ok: activo ? "Tipo habilitado." : "Tipo apagado. Lo ya registrado no cambia." };
 });

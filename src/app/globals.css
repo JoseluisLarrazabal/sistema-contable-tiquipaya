@@ -404,6 +404,7 @@ select.input { appearance: auto; }
 }
 .cfg-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .dis-tabla, .dis-tabla .cfg-tabla { max-width: 1100px; }
+.cfg-scroll:has(th:nth-child(8)), .cfg-scroll:has(th:nth-child(8)) .cfg-tabla { max-width: 1100px; } /* Cajas: ocho columnas no entran en 720 px */
 .dis-tabla { max-height: 62vh; overflow-y: auto; scroll-padding-top: 44px; } /* el encabezado fijo no tapa la casilla con foco */
 .dis-tabla .cfg-tabla { min-width: 760px; }
 .dis-tabla thead th { position: sticky; top: 0; z-index: 1; }
@@ -419,7 +420,7 @@ select.input { appearance: auto; }
   .dis-tabla.cfg-apilada td:nth-child(2) { flex: 1 1 0; }
   .dis-tabla.cfg-apilada td:nth-child(n+3) { flex: 1 1 100%; padding-left: 56px; }
   .dis-tabla.cfg-apilada td.imp { white-space: normal; text-align: left; }
-  .dis-tabla.cfg-apilada [data-rotulo]::before { content: attr(data-rotulo); color: var(--color-ink-mute); }
+  .cfg-apilada [data-rotulo]::before { content: attr(data-rotulo) " "; color: var(--color-ink-mute); }
 }
 .caja > .hint + .frm { margin-top: 12px; }
 .cfg-detalle { margin: 0; padding: 8px 12px 8px 28px; max-height: 320px; overflow-y: auto; border: 1px solid var(--color-rule); background: var(--color-sunken); font-size: var(--text-sm); }
@@ -976,10 +977,6 @@ h3.arq-cap { padding-inline: 0; }
 }
 
 /* nivelación y frecuencias pendientes (KAR-03, AUX-02) */
-.cfg-scroll .cfg-tabla:has(.fer-quitar) { min-width: 0; } /* tres columnas cortas: caben en el teléfono */
-@media (max-width: 560px) { .cfg-tabla:has(.fer-quitar) th, .cfg-tabla:has(.fer-quitar) td { padding-inline: 8px; } }
-.cfg-tabla .fer-quitar .btn-primary { background: var(--color-surface); min-height: 36px; padding-block: 4px; }
-.cfg-tabla .fer-quitar .btn-primary:hover { background: var(--color-hover); }
 .fer-lista { display: flex; flex-direction: column; gap: 4px; border: 0; margin: 0; padding: 0; }
 .gest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
 .gest-op { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 10px 14px; border: 1px solid var(--color-ink); border-radius: var(--radius); background: var(--color-surface); }
