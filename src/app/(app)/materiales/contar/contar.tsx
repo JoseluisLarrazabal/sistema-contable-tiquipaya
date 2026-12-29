@@ -26,7 +26,7 @@ export function Contar({ usuario, datos, articulo: elegido, que }: { usuario: st
   });
   const { f, poner, editable, fase, doc, id, invalido, desc } = envio;
   if (fase === "hecho" && doc) {
-    return <Hecho doc={doc} que={f.que !== "valor" ? "Diferencia" : signo(f) < 0 ? "Baja de valor" : "Subida de valor"} detalle="" otra={() => { envio.nuevo(); ir.refresh(); }} otraTexto={f.que === "valor" ? "Corregir otro artículo" : "Contar otro artículo"} />;
+    return <Hecho doc={doc} que={f.que !== "valor" ? "Diferencia" : signo(f) < 0 ? "Baja de valor" : "Subida de valor"} detalle="" otra={() => { envio.nuevo(); if (elegido) ir.push("/materiales/contar"); else ir.refresh(); }} otraTexto={f.que === "valor" ? "Corregir otro artículo" : "Contar otro artículo"} />;
   }
 
   const articulo = datos?.materiales.find((m) => m.codigo === f.articulo);

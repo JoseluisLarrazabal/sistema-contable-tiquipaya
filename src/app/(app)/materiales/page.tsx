@@ -65,7 +65,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
 
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <div className="rep-ui inv-bloque">
+      <div className={elegido ? "inv-bloque" : "rep-ui inv-bloque"}>
         {elegido && <p className="migas"><Link href={rango ? `/materiales?${new URLSearchParams(rango)}` : "/materiales"}>← Todos los materiales</Link></p>}
         <div className="sec-head inv-cab">
           <h1 id="titulo" className="h1-soc">{elegido ? elegido.nombre : "Materiales"}</h1>
@@ -126,11 +126,11 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           {p.ok && !elegido && <BotonImprimir texto="Imprimir stock" />}
         </form>
         {!p.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{p.mensaje}</p>}
-        {rango && <p className="hint">Estás viendo el stock de esas fechas, no el de hoy. Comprar y ajustar siempre usan el de hoy.</p>}
+        {rango && <p className="hint">{elegido ? "El precio, el costo y el stock de arriba son los de hoy; abajo, los movimientos de esas fechas." : "Estás viendo el stock de esas fechas, no el de hoy. Comprar y ajustar siempre usan el de hoy."}</p>}
       </div>
       {!elegido && (rango ? <HojaStock {...cab} {...rango} periodo={s!.data as MaterialPeriodo[]} ruta={ruta} />
         : p.ok && <div className="rep-solo"><HojaStock {...cab} hoy={hoy} filas={filas} /></div>)}
-      <div className="rep-ui inv-bloque">
+      <div className={elegido ? "inv-bloque" : "rep-ui inv-bloque"}>
       {p.ok && !rango && !elegido && (<>
       <div className="recent" role="region" aria-label="Existencias" tabIndex={0}>
         <table className="tbl cta-tabla inv-tbl">

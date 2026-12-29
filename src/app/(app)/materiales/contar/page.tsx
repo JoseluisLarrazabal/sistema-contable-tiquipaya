@@ -25,7 +25,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/materiales
       <p className="migas"><Link href={articulo ? `/materiales?articulo=${encodeURIComponent(articulo)}` : "/materiales"}>← {articulo ? "Volver al artículo" : "Materiales"}</Link></p>
       <h1 id="titulo" className="h1-soc">Contar y ajustar</h1>
       <p>Para cuando lo que hay en el estante no es lo que dice el sistema (faltantes, sobrantes o unidades dañadas) o cuando la cantidad está bien pero el valor no (costo mal cargado o pérdida de valor). El sistema calcula la diferencia y el asiento.</p>
-      <Contar usuario={ctx.userId} datos={datos} articulo={articulo} que={sp.que === "valor" ? "valor" : "unidades"} />
+      <Contar key={`${articulo}|${sp.que === "valor"}`} usuario={ctx.userId} datos={datos} articulo={articulo} que={sp.que === "valor" ? "valor" : "unidades"} />
     </section>
   );
 }
