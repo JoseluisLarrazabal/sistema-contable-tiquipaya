@@ -4,7 +4,7 @@
 |---|---|
 | Origen | Reunión de Anett con la contadora (25 puntos) y respuestas del CTO con la contadora al lado, 28-dic-2026 |
 | Regla de hojas | [`fuentes/regla-nivelacion-hojas-ceo-2026-12-28.md`](fuentes/regla-nivelacion-hojas-ceo-2026-12-28.md). «Se toma como ley» (CTO) |
-| Autorización | El CTO autorizó construir todo el 28-dic. **Publicar en producción pide su permiso en cada PR** |
+| Autorización | El CTO autorizó construir todo el 28-dic. Desde esa noche, lo que esté listo se publica sin pedir permiso cada vez y se le informa. Borrar datos ya cargados se sigue preguntando |
 | Reemplaza | El devengado de hojas y frecuencias del CEO, la condonación de deudas, el tope de 10 cuotas, el ahorro sin hoja de la auxiliar y la nivelación de frecuencias |
 
 ## Seguimiento
