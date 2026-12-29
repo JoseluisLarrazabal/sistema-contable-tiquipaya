@@ -117,7 +117,7 @@ export function lugaresDeUso(h: Hecho): { texto: string; enlaces: [href: string,
     case "caja": {
       const comunes: [string, string][] = [["/caja", "Cajas y arqueo"], ["/configuracion/cajas", "Quién la usa"], ["/configuracion/traspasos", "A qué banco pasa"]];
       const banco = " Falta elegir a qué banco pasa su dinero al cerrar el día: sin eso, se queda en la caja.";
-      if (h.ahorro) return { texto: `Ya recibe el ahorro, y sale en el arqueo y en los reportes.${banco}`, enlaces: [["/ahorros", "Ahorros"], ...comunes] };
+      if (h.ahorro) return { texto: `Ya recibe el ahorro que se cobra con las hojas, y sale en el arqueo y en los reportes.${banco}`, enlaces: [["/cobrar", "Cobrar"], ["/ahorros", "Ahorros"], ...comunes] };
       return h.moneda === "USD"
         ? { texto: `Ya sale al cobrar en dólares en «Otros ingresos», en las deudas en dólares, en el arqueo y en los traspasos.${banco}`, enlaces: [["/ingresos", "Otros ingresos"], ...comunes, ["/caja/traspasos", "Traspasos"]] }
         : { texto: `Ya sale al cobrar (hojas, frecuencias y otros ingresos), en el arqueo, en el cierre y en los traspasos.${banco}`, enlaces: [["/cobrar", "Cobrar"], ["/ingresos", "Otros ingresos"], ...comunes, ["/caja/traspasos", "Traspasos"]] };

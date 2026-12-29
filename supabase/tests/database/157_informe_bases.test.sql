@@ -1,5 +1,7 @@
 -- CC-02: informe económico a las bases (docs/plan-informe-bases.md). Todo ficticio; las cifras esperadas están hechas a mano.
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(53);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;

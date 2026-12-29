@@ -38,7 +38,7 @@ Contraseña de todos: `Demo-smtt-2026`.
 | DEMO-V4 | 1904 XCV | Hoja de ruta | Mismo titular que DEMO-V3 |
 | DEMO-V5 | 5562 LKD | Hoja de ruta | Cambió de placa (antes 1180 ABC) |
 | DEMO-V6 | 4096 TSR | Hoja de ruta | Dado de baja |
-| DEMO-V7, DEMO-V8 | 6650 MNP, 7718 RTS | Hoja de ruta | Al día, con la semana actual cobrada; DEMO-V8 con ahorro |
+| DEMO-V7, DEMO-V8 | 6650 MNP, 7718 RTS | Hoja de ruta | Al día, con la semana actual cobrada; DEMO-V8 con ahorro (también DEMO-V4 y DEMO-V5, en las cajas por responsable) |
 | DEMO-V9 | 8801 RDM | Radiomóvil | Al día |
 | DEMO-V10 | 9902 VQT | Volqueta | Debe dos gestiones anuales |
 | DEMO-V11 | 3105 CMT | Camioneta | Le faltan 12 semanas de la gestión actual |

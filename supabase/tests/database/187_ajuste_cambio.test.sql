@@ -1,4 +1,6 @@
 begin;
+-- Ahorros sueltos anteriores a la regla «solo con la hoja» (234): la prueba los necesita como dato.
+create or replace function app.admite_ahorro_suelto() returns boolean language sql stable set search_path = '' as $$ select true $$;
 select plan(67);
 
 -- FX-02 y FX-03 (docs/plan-ajuste-cambio.md): ajuste por tipo de cambio y dólares entre cajas propias. El «hoy» lo mueve cada paso.

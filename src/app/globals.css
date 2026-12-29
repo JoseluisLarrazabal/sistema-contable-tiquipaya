@@ -284,6 +284,7 @@ h2.sec { font-size: var(--text-base); font-weight: 700; }
 .frm { display: flex; flex-direction: column; gap: 12px; }
 .frm-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; align-items: start; }
 .frm-pie { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sec-head:has(> .frm-pie) { flex-wrap: wrap; } /* en pantalla angosta los botones bajan y el título no se parte */
 .frm-pie p { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: var(--text-sm); }
 .frm-pie p:empty { width: 0; height: 0; margin-left: -12px; } /* región viva vacía: sigue en el árbol, sin ocupar espacio */
 .frm-pie p:focus { outline: none; }

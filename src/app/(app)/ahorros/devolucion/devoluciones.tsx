@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnularRecibos } from "@/components/anular-recibos";
 import { BotonReimprimir } from "@/components/boton-reimprimir";
+import { AjustarImpresion } from "@/components/recibos-impresos";
 import { Icono } from "@/components/icono";
 import { formatearFecha } from "@/lib/buscar";
 import { aCentavos, formatearMonto, parsearMonto } from "@/lib/dinero";
@@ -176,7 +177,7 @@ export function Devoluciones({ usuario, rol, datos, cajas: leidas }: { usuario: 
             </>
           )}
 
-          <h2 className="sec" id="dev-hechas">Devoluciones hechas</h2>
+          <div className="sec-head"><h2 className="sec" id="dev-hechas">Devoluciones hechas</h2>{!soloMira(rol) && <AjustarImpresion />}</div>
           {datos.devuelto.length > 0 && <p>Durante la campaña: <b className="num">{datos.devuelto.map((d) => `${dinero(d.total, d.moneda)} en ${d.cantidad} ${Number(d.cantidad) === 1 ? "recibo" : "recibos"}`).join(" · ")}</b></p>}
           {imp.error && fase !== "hecho" && <p className="err" role="alert">{imp.error}</p>}
           <div className="recent" role="region" aria-labelledby="dev-hechas" tabIndex={0}>
