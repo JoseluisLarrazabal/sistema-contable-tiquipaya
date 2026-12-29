@@ -331,14 +331,14 @@ export function Cobro({ elegida, rol, conAhorro, alNuevo, alOcupado }: { elegida
       return;
     }
     if (i < 0 || !btns.length) return;
-    // Con gestiones atrasadas la primera fila puede venir incompleta: manda la más llena.
-    const filas = new Map<number, number>();
-    for (const b of btns) filas.set(b.offsetTop, (filas.get(b.offsetTop) ?? 0) + 1);
-    const cols = Math.max(...filas.values());
-    const paso = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
-    if (paso === undefined) return;
+    const lado = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const alto = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (lado === undefined && alto === undefined) return;
     e.preventDefault();
-    const j = i + paso;
+    // Arriba y abajo van por posición y no por índice (con gestiones atrasadas hay filas incompletas): la fila más cercana y, en ella, la columna más cercana.
+    const yo = btns[i];
+    const lejos = (b: HTMLButtonElement) => Math.abs(b.offsetTop - yo.offsetTop) * 10_000 + Math.abs(b.offsetLeft - yo.offsetLeft);
+    const j = lado !== undefined ? i + lado : btns.indexOf(btns.filter((b) => (b.offsetTop - yo.offsetTop) * alto! > 0).sort((a, b) => lejos(a) - lejos(b))[0]);
     if (j >= 0 && j < btns.length) {
       btns.forEach((b, k) => (b.tabIndex = k === j ? 0 : -1));
       btns[j].focus();
