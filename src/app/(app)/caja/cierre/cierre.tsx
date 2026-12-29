@@ -161,13 +161,15 @@ export function Cierre({ usuario, soloLectura, inicial }: { usuario: string; sol
       {p && cerrar(`3. ${soloLectura ? "Cierre pendiente del día" : aux ? "Cerrar mis cajas del" : "Cerrar el día"} ${dma(p.fecha)}`, aux ? "mis cajas" : "el día", p, e.cajas, e.manana)}
 
       {parciales.map((x) => (
-        <section key={x.id} aria-labelledby={`pa-${x.id}`}>
-          <h2 className="sec" id={`pa-${x.id}`}>Cajas de {x.usuario ?? "—"}: en precierre del {dma(x.fecha)}</h2>
-          <p className="hint">Lo hizo el {x.hora}. Las puede cerrar quien las usa, o Contabilidad desde aquí.</p>
+        <section key={x.id} className="cie-parcial" aria-labelledby={`pa-${x.id}`}>
+          <div className="caja">
+            <h2 className="sec" id={`pa-${x.id}`}>Cajas de {x.usuario ?? "—"}: en precierre del {dma(x.fecha)}</h2>
+            <p>Lo hizo el {x.hora}. Las puede cerrar quien las usa, o Contabilidad desde aquí.</p>
+            {!soloLectura && <Reabrir id={x.id} titulo={`Reabrir el precierre de ${x.usuario ?? "—"}`} exito="Se reabrió: esas cajas vuelven a recibir operaciones." pendiente={pendiente} enviar={enviar} />}
+          </div>
           <Tarjetas etiqueta={`pa-${x.id}`} cajas={x.cajas} hasta={x.fecha} cerrado={false} soloLectura={soloLectura} diferencias={e.diferencias} />
           <ImprimirArqueos {...arqueosDelDia(x.cajas)} dia={x.fecha} />
           {cerrar(`Cerrar las cajas de ${x.usuario ?? "—"} del ${dma(x.fecha)}`, "sus cajas", x, x.cajas, x.manana)}
-          {!soloLectura && <Reabrir id={x.id} titulo={`Reabrir el precierre de ${x.usuario ?? "—"}`} exito="Se reabrió: esas cajas vuelven a recibir operaciones." pendiente={pendiente} enviar={enviar} />}
         </section>
       ))}
 

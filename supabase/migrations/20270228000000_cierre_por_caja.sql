@@ -115,6 +115,7 @@ select pg_temp.parchar_caja('public.recibos_anulables(uuid,uuid)', 'as del_banco
 select pg_temp.parchar_caja('public.recibos_anulables(uuid,uuid)', 'v_rechazo is null', 'x.rechazo is null');
 select pg_temp.parchar_caja('public.recibos_anulables(uuid,uuid)', 'when v_rechazo is not null and not x.del_banco then v_rechazo',
   'when x.rechazo is not null and not x.del_banco then x.rechazo');
+select pg_temp.parchar_caja('public.recibos_anulables(uuid,uuid)', E'\n  v_rechazo text;', '');
 
 -- ============================================================ arqueo: cada caja con su precierre
 select pg_temp.parchar_caja('public.registrar_conteo(text,uuid,jsonb,text,jsonb)', 'v_pre := app.precierre_vigente(v_org);', 'v_pre := app.precierre_de_caja(v_org, p_caja);');
