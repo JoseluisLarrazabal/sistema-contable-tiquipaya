@@ -101,7 +101,8 @@ Estos son los apartados que generan asiento sin que nadie escriba cuentas. «Caj
 | Operación | Debe | Haber | Fondo |
 | --- | --- | --- | --- |
 | Hoja de ruta, Bs 90 | Caja 90 | `4110101` Venta de hojas 90 | Administración 57, Pro-Canastón 18, Pro-Deporte 3, Pro-Festividad 6, FAS 6 |
-| Nivelación, Bs 90 por semana | Caja 90 | `4110102` Nivelación de hojas 90 | El mismo reparto |
+| Nivelación de la gestión actual, Bs 90 por semana | Caja 90 | `4110102` Nivelación de la gestión actual 90 | El mismo reparto |
+| Nivelación de una gestión pasada, Bs 90 por semana | Caja 90 | `4110104` Nivelación de gestiones pasadas 90 | El mismo reparto |
 | Frecuencia de radiomóvil, Bs 54 | Caja 54 | `4110201` Frecuencia radiomóvil 54 | Bolsa Común |
 | Frecuencia de camioneta, Bs 70 | Caja 70 | `4110202` Frecuencia camionetas 70 | Bolsa Común |
 | Frecuencia anual de volqueta, Bs 2.000 | Caja 2.000 | `4110203` Frecuencia volquetas 2.000 | Bolsa Común |
@@ -197,19 +198,9 @@ Cada deuda tiene su código, su persona, sus cuotas y su saldo. Ese saldo es el 
 
 Cobrar una deuda no es un ingreso nuevo y pagarla no es un gasto nuevo. En los casos sin efectivo, la contadora elige la contrapartida y el sistema arma el asiento. Los intereses se registran aparte: no bajan el capital. Una deuda cargada en otra cuenta o a otra persona se corrige pasando su saldo, sin rehacerla. Las deudas se cobran y se pagan desde una caja, no directo desde el banco: para usar dinero del banco se registra antes el retiro.
 
-### Deuda de hojas al terminar la gestión
+### Semanas que se deben
 
-La contadora la registra desde Cuentas, con la lista de lo que quedó debiendo cada vehículo. No se hace con el asiento manual: sin el enlace con el socio y la gestión, el pago posterior entraría otra vez como ingreso. Ejemplo: 3 semanas a Bs 90.
-
-| Operación | Debe | Haber |
-| --- | --- | --- |
-| Reconocer la deuda | `1120103` Nivelaciones por cobrar 270 | `4110102` Nivelación de hojas 270, con el mismo reparto por fondo |
-| Reconocer la frecuencia anual de una volqueta | `1120104` 2.000 | `4110203` Frecuencia volquetas 2.000 |
-| Cobrarla después, en ventanilla o en Cuentas | Caja 270 | `1120103` 270 |
-
-- **Fecha:** dentro de la gestión que termina; el 31 de diciembre si no se cambia. Para 2026 se puede registrar desde el 28 de diciembre.
-- **Pagos en partes:** solo en Cuentas. La ventanilla cobra el saldo completo.
-- **Multas, cuota sindical y Pro-Canastón** no entran en esta deuda: tienen su propio concepto.
+Las hojas y frecuencias que un socio debe son internas, no contables (CEO y CTO, 28-dic-2026): no se exigen, no hacen asiento ni cuenta por cobrar y no aparecen en los estados financieros. Se ven en el kardex y en ventanilla, y son ingreso cuando se pagan. La frecuencia se paga en orden, desde la semana más antigua.
 
 ### Cobros con talonario durante un corte
 

@@ -3,7 +3,7 @@
 -- Gestión 2025: del 30-dic-2024. Gestión 2026: del 29-dic-2025 al 27-dic-2026. La 2027 empieza el lunes 28-dic-2026.
 -- El caso 12 (CxC histórica) está en 142_deuda_hojas y el Canastón de la frecuencia tardía en 121.
 begin;
-select plan(27);
+select plan(29);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2026-12-22', true);
@@ -91,6 +91,10 @@ create function pg_temp.falta(p_k text, p_g int) returns text language sql as $$
   select estado || ' ' || faltante from app.faltante_hojas(pg_temp.org(), pg_temp.v(p_k), p_g) $$;
 create function pg_temp.ops() returns int language sql as $$ select count(*)::int from app.operacion $$;
 
+-- Las semanas debidas son internas, no contables (CTO, 28-dic-2026): cargar quién debe no escribe nada en contabilidad.
+select is((select count(*) from app.asiento) || ' ' || (select count(*) from app.obligacion) || ' ' || pg_temp.ops(), '0 0 0',
+  'cargar lo que se debe no crea asiento, cuenta por cobrar ni movimiento');
+
 -- ============================================================ cambio de gestión operativa en diciembre (caso 5)
 select pg_temp.adm();
 select public.cobrar_hojas(pg_temp.k(1), pg_temp.v('b'), array[pg_temp.lun(51, 2026)], null, 90, 1), pg_temp.flush();
@@ -104,6 +108,9 @@ select set_config('test.hoy', '2027-06-10', true); -- semana 24 de 2027
 -- ============================================================ lo pendiente no genera nada (caso 4)
 create temp table antes as select (select count(*) from app.asiento) as asientos, (select count(*) from app.obligacion) as cxc, pg_temp.ops() as ops;
 select is(public.cobro_vehiculo(pg_temp.v('a')) -> 'nivelacion' ->> 'faltante', '14', 'debe 14 hojas de 2026');
+select ok((select count(*) > 0 from app.frecuencias_atrasadas(pg_temp.org(), pg_temp.v('r'), '2027-06-10')), 'la frecuencia también debe semanas');
+-- Verlas en ventanilla y en el kardex tampoco las lleva a contabilidad.
+create temp table vistas as select public.cobro_vehiculo(pg_temp.v('r')) as c, public.kardex_vehiculo(pg_temp.v('r'), 2027) as k, public.kardex_vehiculo(pg_temp.v('a'), 2027) as ka;
 select is((select count(*) from app.asiento) - asientos || ' ' || (select count(*) from app.obligacion) - cxc || ' ' || pg_temp.ops() - ops, '0 0 0',
   'sin asiento, sin cuenta por cobrar y sin movimiento de caja') from antes;
 select pg_temp.con();
