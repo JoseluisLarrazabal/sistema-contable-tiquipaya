@@ -83,7 +83,6 @@ insert into catalogo values
   ('consulta', 'ADM', 'eeff_emitido'),
   ('cambio', 'ADM CON', 'cerrar_gestion enviar_a_revision guardar_ajuste_tipo guardar_cuentas_cierre iniciar_ajustes marcar_ajuste_cierre responder_observacion'),
   ('cambio', 'ADM', 'aprobar_eeff devolver_a_ajustes emitir_eeff observar_eeff reabrir_gestion resolver_observacion'),
-  ('consulta', 'ADM CON VEN FIS', 'deudas_hojas_propuestas'),
   ('cambio', 'CON', 'reconocer_deuda_hojas autorizar_compra_hojas retirar_autorizacion_hojas'),
   ('consulta', 'ADM CON VEN FIS', 'apertura_estado'),
   ('cambio', 'ADM CON', 'fijar_requisito_concepto entregar_canaston anular_entrega_canaston marcar_requisito_previo anular_requisito_previo'),

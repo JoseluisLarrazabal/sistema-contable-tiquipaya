@@ -3,9 +3,11 @@
 -- Gestión 2025: del 30-dic-2024. Gestión 2026: del 29-dic-2025 al 27-dic-2026. La 2027 empieza el lunes 28-dic-2026.
 -- El caso 12 (CxC histórica) está en 142_deuda_hojas y el Canastón de la frecuencia tardía en 121.
 begin;
-select plan(29);
+select plan(49);
 
-create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
+-- Como la real: en una contingencia manda la fecha del papel.
+create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
+  select coalesce((app.contingencia() ->> 'fecha')::date, current_setting('test.hoy')::date) $$;
 select set_config('test.hoy', '2026-12-22', true);
 
 -- ============================================================ fixture
@@ -95,6 +97,9 @@ create function pg_temp.ops() returns int language sql as $$ select count(*)::in
 select is((select count(*) from app.asiento) || ' ' || (select count(*) from app.obligacion) || ' ' || pg_temp.ops(), '0 0 0',
   'cargar lo que se debe no crea asiento, cuenta por cobrar ni movimiento');
 
+-- A propósito (contadora, 17-dic-2026, y CTO, 28-dic): en las hojas de ruta de la gestión en curso se puede comprar la actual y nivelar
+-- las saltadas después; las gestiones pasadas sí bloquean. El orden estricto es solo de las frecuencias.
+
 -- ============================================================ cambio de gestión operativa en diciembre (caso 5)
 select pg_temp.adm();
 select public.cobrar_hojas(pg_temp.k(1), pg_temp.v('b'), array[pg_temp.lun(51, 2026)], null, 90, 1), pg_temp.flush();
@@ -180,6 +185,72 @@ select is((select string_agg((c ->> 'nombre') || ' ' || (c ->> 'bs'), ' | ' orde
 select is((select string_agg(coalesce(x ->> 'gestion', 'actual') || ':' || (x ->> 'bs'), ' ' order by x ->> 'gestion' nulls first) from rep, jsonb_array_elements(niv -> 'resumen') x),
   'actual:270.00 2025:1440.00 2026:1890.00', 'el reporte de nivelaciones suma igual');
 select ok((select count(*) > 0 from app.cuentas_usos(pg_temp.org(), '4110104')), '4110104 está en uso: no se puede apagar');
+
+-- ============================================================ una contingencia con fecha de la gestión anterior
+-- Manda la fecha del papel (23-dic-2026): ese día la 2026 era la gestión actual, aunque hoy (10-jun-2027) ya sea pasada.
+select pg_temp.veh('g', 'hoja_ruta', '1007AAA', 36, 50), pg_temp.veh('s', 'radio_movil', '2002RAD', 52, 51);
+select pg_temp.con();
+create function pg_temp.papel(p_numero text, p_funcion text, p_args jsonb) returns text language sql as $$
+  select pg_temp.err(format('select public.registrar_contingencia(''2026-12-23'', %L, %L, %L, %L)', 'a0000000-0000-0000-0000-00000000000c', p_numero, p_funcion, p_args)) $$;
+select is(pg_temp.papel('2', 'nivelar_hojas', jsonb_build_object('p_clave', pg_temp.k(21), 'p_vehiculo', pg_temp.v('g'), 'p_gestion', 2025, 'p_total_esperado', 1440)),
+  'ok', 'nivelación de la 2025 con el talonario de diciembre');
+select is(pg_temp.papel('1', 'cobrar_hojas', jsonb_build_object('p_clave', pg_temp.k(20), 'p_vehiculo', pg_temp.v('g'),
+  'p_lunes', array[pg_temp.lun(51, 2026), pg_temp.lun(52, 2026)], 'p_total_esperado', 180, 'p_atrasadas', 1)), 'ok', 'y la hoja con una atrasada');
+select is(pg_temp.papel('3', 'cobrar_frecuencias', jsonb_build_object('p_clave', pg_temp.k(22), 'p_vehiculo', pg_temp.v('s'),
+  'p_lunes', array[pg_temp.lun(52, 2026)], 'p_total_esperado', 40)), 'ok', 'y una frecuencia, al precio de entonces');
+select pg_temp.flush();
+select is(pg_temp.asientos(20) || ' / ' || pg_temp.asientos(21) || ' / ' || pg_temp.asientos(22),
+  '1110101 D 180.00 | 4110101 H 90.00 | 4110102 H 90.00 / 1110101 D 1440.00 | 4110104 H 1440.00 / 1110101 D 40.00 | 4110201 H 40.00',
+  'clasificadas como el día del papel: la 2026 es actual y la 2025 pasada');
+
+-- ============================================================ autorizado con frecuencias atrasadas
+select pg_temp.veh('q', 'radio_movil', '2003RAD', 52, 40);
+select pg_temp.adm();
+create function pg_temp.frec(p_k int, p_veh text, p_total numeric, variadic p_lunes date[]) returns text language sql as $$
+  select pg_temp.err(format('select public.cobrar_frecuencias(%L, %L, %L, %s)', pg_temp.k(p_k), pg_temp.v(p_veh), p_lunes, p_total)) $$;
+create function pg_temp.pend(p_veh text) returns text language sql as $$
+  select gestion || '/' || semana || ' debe ' || debe from public.frecuencias_pendientes() where vehiculo_id = pg_temp.v(p_veh) $$;
+create temp table anio as select array(select pg_temp.lun(n) from generate_series(1, 24) n) as l;
+select matches(pg_temp.frec(30, 'q', 1200, variadic (select l from anio)), 'debe la semana 41 de 2026', 'sin autorización no salta la gestión pasada');
+select pg_temp.con();
+select public.autorizar_compra_hojas(pg_temp.v('q'), 'acuerdo de pago en asamblea');
+select matches(pg_temp.frec(31, 'q', 50, pg_temp.lun(24)), 'debe la semana 1 de 2027', 'autorizado, la gestión en curso sigue en orden');
+select is(pg_temp.frec(32, 'q', 1200, variadic (select l from anio)), 'ok', 'autorizado paga la gestión en curso sin las pasadas');
+select pg_temp.flush();
+select is(pg_temp.pend('q'), '2027/24 debe 12', 'y las 12 de 2026 siguen debiéndose');
+
+-- ============================================================ alta a mitad de año
+select pg_temp.adm();
+insert into ids select 'm', public.registrar_vehiculo('M', 'radio_movil', null, '2004RAD', pg_temp.v('socio'), pg_temp.lun(20));
+update app.vehiculo set created_at = pg_temp.lun(20) where id = pg_temp.v('m');
+select is(pg_temp.pend('m'), '2027/24 debe 5', 'entró en la semana 20: de la 20 a la actual');
+select pg_temp.veh('n', 'radio_movil', '2005RAD', 52, 52);
+select set_config('test.hoy', '2027-12-21', true); -- semana 52 de 2027
+select pg_temp.con();
+select public.guardar_hojas_previas(pg_temp.v('n'), 2027, 51, false, null);
+select pg_temp.adm();
+-- ============================================================ de la semana 52 a la 1
+select matches(pg_temp.frec(40, 'n', 50, pg_temp.lun(1, 2028)), 'debe la semana 52 de 2027', 'la 1 no sale sin la 52, que es la semana en curso');
+select is(pg_temp.frec(41, 'n', 100, pg_temp.lun(52), pg_temp.lun(1, 2028)), 'ok', 'las dos juntas');
+select pg_temp.flush();
+select is(pg_temp.asientos(41), '1110101 D 100.00 | 4110201 H 100.00', 'a la cuenta de su frecuencia');
+
+select set_config('test.hoy', '2028-01-10', true); -- semana 3 de 2028
+select is(pg_temp.pend('m'), '2028/3 debe 36', 'al año siguiente: 33 de 2027 desde su alta y 3 de 2028, ninguna anterior');
+select is((select gestion || '/' || semana from app.frecuencias_atrasadas(pg_temp.org(), pg_temp.v('m'), '2028-01-10') order by gestion, semana limit 1),
+  '2027/20', 'la más antigua es la de su alta');
+select is(pg_temp.frec(42, 'm', 1800, variadic array(select pg_temp.lun(n) from generate_series(20, 52) n)
+  || array(select pg_temp.lun(n, 2028) from generate_series(1, 3) n)), 'ok', 'paga hasta la actual: las semanas previas al alta no lo bloquean');
+select pg_temp.flush();
+select is(pg_temp.pend('m'), null, 'y sale de la lista');
+
+-- ============================================================ los días sin gestión (25 al 31-dic-2028)
+select set_config('test.hoy', '2028-12-27', true);
+select is(pg_temp.pend('n'), '2028/52 debe 51', 'sin semana en curso, lo atrasado sigue en la lista');
+select matches(pg_temp.frec(50, 'n', 50, pg_temp.lun(1, 2029)), 'debe la semana 2 de 2028', 'la 1 de 2029 no salta las atrasadas');
+select is(pg_temp.frec(51, 'n', 2550, variadic array(select pg_temp.lun(n, 2028) from generate_series(2, 52) n)), 'ok', 'las atrasadas se cobran en esos días');
+select pg_temp.flush();
+select is(pg_temp.pend('n'), null, 'y queda al día');
 
 select * from finish();
 rollback;

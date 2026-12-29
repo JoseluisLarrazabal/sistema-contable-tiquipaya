@@ -10,7 +10,7 @@ import { frecuenciasPendientes, type Pendiente } from "../acciones";
 
 type Carga = "cargando" | "ok" | "servicio" | "sesion" | "permiso";
 
-// Radiomóviles y camionetas con semanas sin pagar de la gestión en curso. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido (ni el delegado ni fiscalización cobran frecuencias).
+// Radiomóviles y camionetas con semanas sin pagar, de la gestión en curso o de anteriores. Solo informa: un clic lleva a /cobrar con ese vehículo ya elegido (ni el delegado ni fiscalización cobran frecuencias).
 export function Lista({ puedeCobrar }: { puedeCobrar: boolean }) {
   const [filas, setFilas] = useState<Pendiente[]>([]);
   const [carga, setCarga] = useState<Carga>("cargando");
@@ -44,7 +44,7 @@ export function Lista({ puedeCobrar }: { puedeCobrar: boolean }) {
   const f0 = filas[0];
   return (
     <>
-      <p className="hint">{f0 ? `Semana ${f0.semana} de ${f0.gestion}. «Debe» cuenta las semanas sin pagar de la gestión, esta incluida.` : "Semanas sin pagar de la gestión en curso, la actual incluida."}</p>
+      <p className="hint">{f0 ? `Semana ${f0.semana} de ${f0.gestion}. «Debe» cuenta todas las semanas sin pagar, esta incluida.` : "Todas las semanas sin pagar, la actual incluida."}</p>
       <div className="field fr-buscar">
         <label htmlFor="fr-q">Buscar por placa, código o titular</label>
         <input id="fr-q" name="q" className="input" type="search" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} />

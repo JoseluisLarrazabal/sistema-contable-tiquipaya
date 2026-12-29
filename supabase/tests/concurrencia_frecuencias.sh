@@ -135,8 +135,8 @@ q -c "$(jwt $CON) select public.guardar_hojas_previas('$(vid 1)', $GA, 0, true, 
 # De GA-1 todos exentos: la primera hoja de GA no se prueba aquí.
 q -c "insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
       select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, $GA - 1, 0, true, 'fixture' from generate_series(1, 10) n;" >/dev/null
-# La frecuencia se paga en orden: las semanas ya transcurridas de GM de V1 a V4 vienen pagadas del sistema anterior.
-YA=$(q -c "select count(*) from generate_series(1, 52) n where app.lunes_de('$ORG', $GM, n) < date_trunc('week', '$HOY'::date)")
+# La frecuencia se paga en orden: las semanas de GM de V1 a V4 hasta la de hoy vienen pagadas del sistema anterior (la siguiente no salta la de hoy).
+YA=$(q -c "select count(*) from generate_series(1, 52) n where app.lunes_de('$ORG', $GM, n) <= date_trunc('week', '$HOY'::date)")
 if [ "$YA" -gt 0 ]; then
   q -c "insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
         select '$ORG', ('ffffffff-0000-0000-0000-' || lpad((100 + n)::text, 12, '0'))::uuid, $GM, $YA, false, 'fixture' from generate_series(1, 4) n;" >/dev/null
@@ -308,8 +308,10 @@ GF=$(q -c "select app.gestion_en_curso('$ORG', '$FUTURO')")
 q -c "insert into app.hoja_previa (org_id, vehiculo_id, gestion, hojas, exento, motivo)
       select '$ORG', '$(vid 13)', $GF, count(*), false, 'fixture' from generate_series(1, 52) n where app.lunes_de('$ORG', $GF, n) < date_trunc('week', '$FUTURO'::date)
       on conflict (org_id, vehiculo_id, gestion) do update set hojas = excluded.hojas, exento = false;" >/dev/null
-LEJOS=$(q -c "select max(lunes) from app.semanas_vendibles('$ORG', 'frecuencia_camioneta', '$FUTURO')")
-sesion l1 "$(rpc $AUX1 "public.cobrar_frecuencias('$(clave 23)', '$(vid 13)', array['$LEJOS']::date[], 60)" 3)"
+# Para llegar a la última hay que pagar la de ese día y todas las intermedias.
+LEJOS=$(q -c "select string_agg(quote_literal(lunes), ',' order by lunes) || ' ' || count(*) from app.semanas_vendibles('$ORG', 'frecuencia_camioneta', '$FUTURO') where lunes >= date_trunc('week', '$FUTURO'::date)")
+N=${LEJOS##* }; LEJOS=${LEJOS% *}
+sesion l1 "$(rpc $AUX1 "public.cobrar_frecuencias('$(clave 23)', '$(vid 13)', array[$LEJOS]::date[], $((60 * N)))" 3)"
 esperar_sleep "$(clave 23)"
 sesion l2 "$(rpc $ADM "public.guardar_vehiculo('$(vid 13)', null, null, 'radio_movil')" 0)"
 esperar_bloqueo "guardar_vehiculo" && ok "(l) el cambio de modalidad espera al cobro" || fallo "(l) el cambio no esperó"

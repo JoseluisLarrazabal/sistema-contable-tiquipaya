@@ -2,20 +2,21 @@
 // exigida: ya transcurrida de la gestión en curso de quien vuelve sin haber comprado nada el año anterior; va en el cobro y no se puede quitar.
 // adelantada: camioneta, semana que todavía no empezó.
 // debe: semana de frecuencia atrasada; se paga en orden. precio (centavos): solo las de una gestión pasada, que cobran el suyo.
+// orden: semana de frecuencia en curso o futura sin pagar; no está atrasada, pero tampoco se salta.
 // optativa: de una gestión pasada de un autorizado; la semana en curso no la arrastra.
 export type Semana = { lunes: string; gestion: number; semana: number; actual: boolean; recibo: string | null; pagada_el: string | null; exigida?: boolean; atrasada?: boolean; adelantada?: boolean;
-  debe?: boolean; precio?: number | null; optativa?: boolean };
+  debe?: boolean; orden?: boolean; precio?: number | null; optativa?: boolean };
 
 // La gestión en curso de la lista: la de la primera semana que no viene de una gestión pasada.
 export const gestionBase = (semanas: Semana[]) => (semanas.find((s) => s.precio === undefined) ?? semanas[0])?.gestion;
 
-// Las frecuencias se pagan en orden: al marcar se suman las que debe antes; al quitar una que debe salen también las posteriores.
+// Las frecuencias se pagan en orden: al marcar se suman las anteriores sin pagar; al quitar una salen también las posteriores.
 function enOrden(antes: Set<string>, n: Set<string>, semanas: Semana[], limite: number | null): Set<string> {
   for (const s of semanas) {
     if (n.has(s.lunes) && !antes.has(s.lunes)) {
-      for (const x of semanas) if (x.debe && x.lunes < s.lunes && (!x.optativa || s.optativa) && seleccionable(x, true, limite)) n.add(x.lunes);
+      for (const x of semanas) if ((x.debe || x.orden) && x.lunes < s.lunes && (!x.optativa || s.optativa) && seleccionable(x, true, limite)) n.add(x.lunes);
     }
-    if (s.debe && antes.has(s.lunes) && !n.has(s.lunes)) {
+    if ((s.debe || s.orden) && antes.has(s.lunes) && !n.has(s.lunes)) {
       for (const x of semanas) if (x.lunes > s.lunes && (!s.optativa || x.optativa)) n.delete(x.lunes);
     }
   }

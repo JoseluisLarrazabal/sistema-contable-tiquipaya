@@ -157,3 +157,10 @@ test("la frecuencia atrasada se marca en orden: con una van las anteriores y al 
   assert.deepEqual([...seleccionInicial(autorizado, true)], ["2026-12-28"]);
   assert.deepEqual([...alternar(new Set(), autorizado[3], true, null, autorizado)].sort(), ["2026-12-28", "2027-01-04"]);
 });
+
+test("la frecuencia futura no salta la semana en curso ni las intermedias", () => {
+  const cam = [s(51, "2026-12-14", { actual: true, orden: true }), s(52, "2026-12-21", { orden: true }), { ...s(1, "2026-12-28", { orden: true }), gestion: 2027 }];
+  const tres = alternar(new Set(), cam[2], true, null, cam);
+  assert.deepEqual([...tres].sort(), cam.map((x) => x.lunes));
+  assert.deepEqual([...alternar(tres, cam[0], true, null, cam)], []);
+});

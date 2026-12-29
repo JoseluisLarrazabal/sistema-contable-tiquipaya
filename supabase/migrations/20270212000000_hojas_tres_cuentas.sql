@@ -33,6 +33,10 @@ begin
     end if;
     update app.cuenta set nombre = 'Ingresos por nivelación de hojas de la gestión actual' where org_id = v_c.org_id and id = v_c.id;
   end loop;
+  if exists (select 1 from app.cuenta c where c.codigo = '4110102'
+             and not exists (select 1 from app.cuenta x where x.org_id = c.org_id and x.plan_id = c.plan_id and x.codigo = '4110104')) then
+    raise exception 'hay un plan con la cuenta 4110102 y sin la 4110104: 4110102 no se llama «…nivelación…». Revisa ese nombre o crea 4110104 antes de migrar';
+  end if;
 end $$;
 
 -- ---------------------------------------------------------------- cuenta del Haber
@@ -77,6 +81,10 @@ end $$;
 revoke all on function public.reconocer_deuda_hojas(text, uuid, integer, date, numeric) from public, anon;
 grant execute on function public.reconocer_deuda_hojas(text, uuid, integer, date, numeric) to authenticated;
 
+-- Su pantalla se retiró: la lista de propuestas queda sin acceso.
+alter function public.deudas_hojas_propuestas(integer) set schema app;
+revoke all on function app.deudas_hojas_propuestas(integer) from public, anon, authenticated;
+
 -- Una deuda viva con saldo bloquea el cobro de esas semanas: cobrarlas aquí podría ser un segundo ingreso.
 create or replace function app.deuda_hojas_motivo(p_org uuid, p_vehiculo uuid, p_gestion integer, p_importe numeric)
 returns text language sql stable set search_path = '' as $$
@@ -87,14 +95,17 @@ returns text language sql stable set search_path = '' as $$
 $$;
 
 -- ---------------------------------------------------------------- frecuencias: en orden
--- Las semanas que debe antes de la semana en curso, de la más antigua a la más nueva. Cuántas faltan de una gestión pasada lo dice la
--- regla de siempre (app.hojas_debidas); de la actual, las transcurridas mientras estuvo en servicio. Las del sistema anterior y las
--- niveladas no tienen número: cubren las primeras sin pagar.
+-- Las semanas que debe antes de la semana de p_hoy, de la más antigua a la más nueva. Cuántas faltan de una gestión pasada lo dice la
+-- regla de siempre (app.hojas_debidas). En toda gestión cuentan las transcurridas mientras estuvo en servicio y las que exige la vuelta
+-- de una inactividad: quien entró a mitad de año no debe las anteriores a su alta. Con un dato del sistema anterior de esa gestión, el
+-- vehículo ya circulaba entonces aunque aquí su alta sea posterior (la lista de socios entró el 23-dic-2026). Las del sistema anterior y
+-- las niveladas no tienen número: cubren las primeras sin pagar.
 create function app.frecuencias_atrasadas(p_org uuid, p_vehiculo uuid, p_hoy date)
 returns table (gestion integer, semana integer, lunes date) language sql stable set search_path = '' as $$
   with c as (select app.gestion_en_curso(p_org, p_hoy) as g, p_hoy - (extract(isodow from p_hoy)::int - 1) as lunes),
   d as materialized (
-    select x.g, x.faltante, f.previas + f.nivelado as cubiertas
+    select x.g, x.faltante, f.previas + f.nivelado as cubiertas,
+           exists (select 1 from app.hoja_previa hp where hp.org_id = p_org and hp.vehiculo_id = p_vehiculo and hp.gestion = x.g) as anterior
     from (select h.gestion as g, h.faltante from c cross join lateral app.hojas_debidas(p_org, p_vehiculo, c.g) h where h.estado = 'falta'
           union all select c.g, null from c) x
     cross join lateral app.faltante_hojas_a(p_org, p_vehiculo, x.g) f
@@ -103,9 +114,9 @@ returns table (gestion integer, semana integer, lunes date) language sql stable 
     select d.g, s.n, d.faltante, d.cubiertas, row_number() over (partition by d.g order by s.n) as i
     from d cross join c cross join generate_series(1, 52) s (n)
     where not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = d.g and h.semana = s.n)
-      -- en la gestión en curso, las transcurridas en servicio y las que ya exigía la vuelta de una inactividad total
-      and (d.g < c.g or s.n in (select e.semana from app.semanas_en_servicio(p_org, c.g, p_vehiculo) e where e.lunes < c.lunes
-                                union all select r.semana from app.semanas_retorno(p_org, p_vehiculo, c.g, p_hoy) r)))
+      and app.lunes_de(p_org, d.g, s.n) < c.lunes
+      and (d.anterior or s.n in (select e.semana from app.semanas_en_servicio(p_org, d.g, p_vehiculo) e
+                                 union all select r.semana from app.semanas_retorno(p_org, p_vehiculo, d.g, p_hoy) r)))
   select l.g, l.n, app.lunes_de(p_org, l.g, l.n) from libres l
   where l.i > l.cubiertas and (l.faltante is null or l.i <= l.cubiertas + l.faltante)
   order by 1, 2
@@ -154,8 +165,9 @@ $nuevo$app.semanas_vendibles(v_org, v_mod, v_hoy) s)
 $viejo$    for v_g in select distinct g from unnest(v_gs) g loop
 $viejo$,
 $nuevo$    if v_frec then
-      -- Con una semana van, en el mismo cobro, todas las que debe antes. El autorizado paga la gestión en curso sin las pasadas.
-      select a.gestion, a.semana into v_g, v_i from app.frecuencias_atrasadas(v_org, p_vehiculo, v_hoy) a
+      -- Con una semana van, en el mismo cobro, todas las que debe antes (con una futura, también la semana en curso y las intermedias).
+      -- El autorizado paga la gestión en curso sin las pasadas.
+      select a.gestion, a.semana into v_g, v_i from app.frecuencias_atrasadas(v_org, p_vehiculo, greatest(v_hoy, v_lunes[cardinality(v_lunes)])) a
       where a.lunes < v_lunes[cardinality(v_lunes)] and a.lunes <> all (v_lunes)
         and not (a.gestion < v_gc and v_gs[1] >= v_gc and app.hojas_autorizado(v_org, p_vehiculo))
       order by a.lunes limit 1;
@@ -213,7 +225,31 @@ $nuevo$  if v_frec then
   v_junto := v_np;$nuevo$),
 (10,
 $viejo$  for v_k in greatest(v_junto, 1) .. cardinality(v_gs) loop$viejo$,
-$nuevo$  for v_k in greatest(v_junto, 1) .. case when v_frec then 0 else cardinality(v_gs) end loop$nuevo$)
+$nuevo$  for v_k in greatest(v_junto, 1) .. case when v_frec then 0 else cardinality(v_gs) end loop$nuevo$),
+(11, -- la ventanilla ya no cobra deudas reconocidas: deuda_hojas_cobrar solo devuelve null o rechaza (con la deuda bloqueada)
+$viejo$    v_deuda := app.deuda_hojas_cobrar(v_org, p_vehiculo, p_gestion, v_tarifa * v_cant, v_cant);
+    if v_deuda.id is not null and v_precio <> v_tarifa then
+      raise exception 'la gestión % ya está registrada como deuda (%): se cobra completa, Bs %', p_gestion, v_deuda.codigo, v_tarifa * v_cant using errcode = 'P0001';
+    end if;
+    v_titular := coalesce(v_deuda.persona_id, v_titular);
+$viejo$,
+$nuevo$    perform app.deuda_hojas_cobrar(v_org, p_vehiculo, p_gestion, v_tarifa * v_cant, v_cant);
+$nuevo$),
+(12,
+$viejo$  -- El movimiento antes del asiento: con él, app.generar_asiento abona la cuenta por cobrar y no el ingreso.
+  if v_deuda.id is not null then
+    insert into app.obligacion_movimiento (org_id, obligacion_id, clase, operacion_id, importe, clave, huella)
+    values (v_org, v_deuda.id, 'aplicacion', v_ids[1], v_total, 'cobro:' || p_clave::text, md5('cobro_deuda_hojas:' || p_clave::text));
+  end if;
+$viejo$,
+$nuevo$$nuevo$),
+(13,
+$viejo$  -- Gestión con deuda reconocida: el recibo va a nombre de quien la debe.$viejo$,
+$nuevo$  -- Con una deuda viva de esa gestión no se cobra aquí.$nuevo$),
+(14, -- al final: mientras la función la usaba, no se podía quitar
+$viejo$  v_deuda app.obligacion;
+$viejo$,
+$nuevo$$nuevo$)
 ) v (n, viejo, nuevo)
 order by v.n;
 
@@ -229,12 +265,14 @@ select pg_temp.parche('public.cobro_vehiculo(uuid)', v.viejo, v.nuevo)
 from (values (1,
 $viejo$app.semanas_retorno(v_org, v_veh.id, g.gestion, v_hoy) x)$viejo$,
 $nuevo$app.semanas_retorno(v_org, v_veh.id, g.gestion, v_hoy) x where v_cobra = 'hoja'),
-      a as materialized (select * from app.frecuencias_atrasadas(v_org, v_veh.id, v_hoy) where v_cobra <> 'hoja'),
-      sv as materialized (select * from app.semanas_vendibles(v_org, v_cobra, v_hoy))$nuevo$),
+      sv as materialized (select * from app.semanas_vendibles(v_org, v_cobra, v_hoy)),
+      -- hasta la última que se ofrece: las pasadas salen como «debe»; la actual y las siguientes, como «orden» (se pagan seguidas)
+      a as materialized (select * from app.frecuencias_atrasadas(v_org, v_veh.id, (select max(sv.lunes) from sv) + 7) where v_cobra <> 'hoja')$nuevo$),
 (2,
 $viejo$|| case when s.adelantada then '{"adelantada": true}'::jsonb else '{}'::jsonb end order by s.lunes)$viejo$,
 $nuevo$|| case when s.adelantada then '{"adelantada": true}'::jsonb else '{}'::jsonb end
                || case when a.lunes is null then '{}'::jsonb
+                       when a.lunes >= v_hoy - (extract(isodow from v_hoy)::int - 1) then '{"orden": true}'::jsonb
                        when a.gestion >= app.gestion_en_curso(v_org, v_hoy) then '{"debe": true}'::jsonb
                        else jsonb_build_object('debe', true, 'precio', app.precio_gestion(v_org, v_cobra, a.gestion, v_hoy))
                             || case when app.hojas_autorizado(v_org, v_veh.id) then '{"optativa": true}'::jsonb else '{}'::jsonb end end
@@ -290,6 +328,45 @@ from (values (1, 'select distinct on (m.semana) m.semana, m.operacion_id from mo
       '''compradas'', count(*) filter (where f.estado = ''comprada''), ''regularizadas'', count(*) filter (where f.estado = ''regularizada''),')
 ) v (n, viejo, nuevo)
 order by v.n;
+
+-- ---------------------------------------------------------------- listas
+-- Semanas sin comprar: compradas y niveladas separadas, como en el kardex.
+select pg_temp.parche('public.semanas_sin_comprar(integer,uuid,text)', v.viejo, v.nuevo)
+from (values (1, 'compras as (select distinct h.vehiculo_id, h.semana from app.semana_pagada h where h.org_id = v_org and h.gestion = v_g),',
+    'compras as (select distinct h.vehiculo_id, h.semana from app.semana_pagada h where h.org_id = v_org and h.gestion = v_g),
+  regu as (select distinct c.vehiculo_id, c.semana from app.kardex_cobro c
+           where c.org_id = v_org and c.gestion = v_g and c.tipo = ''nivelacion'' and c.semana is not null and c.anulada_por is null),'),
+  (2, 'count(*) filter (where k.semana is not null)::int as compradas,',
+    'count(*) filter (where k.semana is not null and n.semana is null)::int as compradas,
+           count(n.semana)::int as regularizadas,'),
+  (3, 'left join compras k on k.vehiculo_id = v.id and k.semana = s.semana',
+    'left join compras k on k.vehiculo_id = v.id and k.semana = s.semana
+    left join regu n on n.vehiculo_id = v.id and n.semana = s.semana'),
+  (4, 'y) as niveladas', 'y) + p.regularizadas as niveladas')
+) v (n, viejo, nuevo)
+order by v.n;
+
+-- Frecuencias pendientes: cuenta como la ventanilla (lo atrasado de cualquier gestión, desde el alta, más la semana en curso).
+create or replace function public.frecuencias_pendientes()
+returns table (vehiculo_id uuid, codigo text, placa text, titular text, gestion integer, semana integer, debe integer)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_org uuid := app.org_actual();
+  v_hoy date;
+begin
+  perform app.exigir_rol('ADM', 'CON', 'AUX', 'VEN', 'FIS');
+  v_hoy := app.hoy(v_org);
+  return query
+  select ve.id, ve.codigo, vp.placa, pe.nombre, app.gestion_en_curso(v_org, v_hoy),
+         coalesce((select so.semana from app.semana_operativa(v_org, v_hoy) so), 52), d.n -- sin semana: los días entre dos gestiones
+  from app.vehiculo ve
+  left join app.vehiculo_placa vp on vp.org_id = ve.org_id and vp.vehiculo_id = ve.id and vp.vigente_hasta is null
+  left join app.titularidad ti on ti.org_id = ve.org_id and ti.vehiculo_id = ve.id and ti.vigente_hasta is null
+  left join app.persona pe on pe.org_id = ti.org_id and pe.id = ti.persona_id
+  cross join lateral (select count(*)::int as n from app.frecuencias_atrasadas(v_org, ve.id, v_hoy + 7)) d
+  where ve.org_id = v_org and ve.modalidad in ('radio_movil', 'camioneta') and ve.baja_fecha is null and d.n > 0
+  order by d.n desc, vp.placa, ve.codigo;
+end $$;
 
 -- ---------------------------------------------------------------- reportes
 -- Ingresos: la nivelación sale en un renglón por la gestión actual y uno por cada gestión pasada.

@@ -1,7 +1,7 @@
 -- Deuda de hojas reconocida y autorización para seguir comprando (KAR-08, docs/plan-deuda-hojas.md).
 -- Gestión 2026: del 29-dic-2025 al 27-dic-2026. Hoy es el 1-jun-2027 (semana 23 de 2027).
 begin;
-select plan(105);
+select plan(114);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$ select current_setting('test.hoy')::date $$;
 select set_config('test.hoy', '2027-06-01', true);
@@ -121,7 +121,7 @@ create function pg_temp.fila(p jsonb, p_k text) returns jsonb language sql as $$
 
 -- ============================================================ la lista propuesta
 select pg_temp.con();
-create temp table lista as select public.deudas_hojas_propuestas() r;
+create temp table lista as select app.deudas_hojas_propuestas() r;
 select is((select concat_ws(' ', r ->> 'gestion', r ->> 'fin', r ->> 'fecha_sugerida') from lista), '2026 2026-12-27 2026-12-31', 'la última gestión terminada, con el 31-dic sugerido');
 select is((select concat_ws(' ', pg_temp.fila(r, 'v1') ->> 'estado', pg_temp.fila(r, 'v1') ->> 'cantidad', pg_temp.fila(r, 'v1') ->> 'importe') from lista),
   'proponer 22 1760.00', 'lo que falta según el mínimo, al precio de esa gestión');
@@ -132,20 +132,20 @@ select is((select concat_ws(' · ', pg_temp.fila(r, 'v5') ->> 'estado', pg_temp.
 select ok((select pg_temp.fila(r, 'v6') is null and pg_temp.fila(r, 'v7') is null and pg_temp.fila(r, 'v8') ->> 'estado' = 'proponer' from lista),
   'al día y dado de baja antes de la gestión no salen; el dado de baja a mitad de gestión sí');
 select is((select (r ->> 'total')::numeric from lista), 1760 + 4160 + 640 + 2560 + 4160 + 1680 + 600.00, 'total de lo proponible');
-select matches(pg_temp.err('select public.deudas_hojas_propuestas(2027)'), '^P0001: .*todavía no termina', 'gestión no terminada');
+select matches(pg_temp.err('select app.deudas_hojas_propuestas(2027)'), '^P0001: .*todavía no termina', 'gestión no terminada');
 -- VAL-09: las semanas sin comprar no crean una deuda. Nace solo cuando Contabilidad la reconoce; si una función nueva crea deudas, tiene que entrar aquí a propósito.
 select is((select count(*)::int from app.obligacion), 0, 'VAL-09: con hojas faltantes y la lista consultada, no hay ninguna deuda');
 select is((select string_agg(p.proname, ' ' order by p.proname) from pg_proc p where p.pronamespace in ('app'::regnamespace, 'public'::regnamespace) and p.prosrc ~* 'insert\s+into\s+app\.obligacion\s*\('),
   'comprar_articulos crear_obligacion_efectivo crear_obligacion_sin_efectivo planilla_deuda reclasificar_obligacion reconocer_deuda_hojas registrar_apertura', 'VAL-09: solo estas funciones crean deudas, y todas las inicia una persona');
 select pg_temp.como('e');
-select lives_ok('select public.deudas_hojas_propuestas(2026)', 'VEN consulta la lista');
+select lives_ok('select app.deudas_hojas_propuestas(2026)', 'VEN consulta la lista');
 select matches(pg_temp.err($$select pg_temp.reconocer('x', 'v1', 1760)$$), '^42501', 'VEN no reconoce');
 select matches(pg_temp.err($$select public.autorizar_compra_hojas(pg_temp.v('v4'), 'motivo largo')$$), '^42501', 'VEN no autoriza');
 select pg_temp.adm();
 select matches(pg_temp.err($$select pg_temp.reconocer('x', 'v1', 1760)$$), '^42501', 'ADM no reconoce');
 select matches(pg_temp.err($$select public.retirar_autorizacion_hojas(pg_temp.v('v4'), 'motivo largo')$$), '^42501', 'ADM no retira');
 select pg_temp.aux();
-select matches(pg_temp.err('select public.deudas_hojas_propuestas(2026)'), '^42501', 'AUX no consulta la lista');
+select matches(pg_temp.err('select app.deudas_hojas_propuestas(2026)'), '^42501', 'AUX no consulta la lista');
 
 -- ============================================================ fechas alrededor del cierre de la gestión (termina el 27-dic)
 savepoint fechas;
@@ -189,7 +189,7 @@ select lives_ok($$select pg_temp.reconocer('r-v2', 'v2', 4160), pg_temp.reconoce
 select pg_temp.flush();
 select is((select pg_temp.asiento(m.asiento_id) from app.obligacion_movimiento m where m.obligacion_id = (pg_temp.deuda('vol')).id),
   '1120104 D 600.00 | 42 H 600.00', 'la volqueta va a Frecuencias por cobrar');
-select is((select pg_temp.fila(public.deudas_hojas_propuestas(2026), 'v1') ->> 'estado'), 'reconocida', 'la lista ya la marca reconocida');
+select is((select pg_temp.fila(app.deudas_hojas_propuestas(2026), 'v1') ->> 'estado'), 'reconocida', 'la lista ya la marca reconocida');
 
 -- ============================================================ con la deuda viva, la ventanilla no cobra esas semanas
 select pg_temp.aux();
@@ -236,12 +236,12 @@ select is(concat_ws(' ', pg_temp.falta('v3'), (select count(*) from app.deuda_ho
   'falta 8 0 1', 'la gestión queda libre');
 select matches(pg_temp.err($$select pg_temp.reconocer('r-v3x', 'v3', 640, '2026-12-31')$$), '^P0001: .*se anuló el 01/06/2027: la nueva se fecha desde ese día',
   'con la fecha del año anterior el ingreso se contaría dos veces');
-select is((select concat_ws(' ', f ->> 'corrige', f ->> 'desde', f ->> 'hasta') from (select pg_temp.fila(public.deudas_hojas_propuestas(2026), 'v3') f) x),
+select is((select concat_ws(' ', f ->> 'corrige', f ->> 'desde', f ->> 'hasta') from (select pg_temp.fila(app.deudas_hojas_propuestas(2026), 'v3') f) x),
   '2027-06-01 2027-06-01 2027-06-01', 'la lista trae el rango de la corrección');
 select lives_ok($$select pg_temp.reconocer('r-v3b', 'v3', 640, '2027-06-01')$$, 'y se puede reconocer otra vez');
 select pg_temp.flush();
 select is((select concat_ws(' ', pg_temp.haber_anio(2026) - h26, pg_temp.haber_anio(2027) - h27) from anual), '0.00 0.00', 'el ingreso de cada año queda como estaba');
-select is((select pg_temp.fila(public.deudas_hojas_propuestas(2026), 'v3') ->> 'corrige'), '2027-06-01', 'registrada de nuevo, sigue marcada como corrección');
+select is((select pg_temp.fila(app.deudas_hojas_propuestas(2026), 'v3') ->> 'corrige'), '2027-06-01', 'registrada de nuevo, sigue marcada como corrección');
 
 -- ============================================================ la frecuencia atrasada con deuda viva tampoco se cobra en ventanilla
 select pg_temp.aux();
@@ -394,7 +394,7 @@ select public.abrir_gestion(y) from generate_series(2026, 2027) y;
 create temp table otra (antes int);
 insert into otra select count(*) from app.autorizacion_hojas where anulado_at is null;
 select set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
-select is(jsonb_array_length(public.deudas_hojas_propuestas(2026) -> 'filas'), 0, 'otra organización: la lista no trae vehículos ajenos');
+select is(jsonb_array_length(app.deudas_hojas_propuestas(2026) -> 'filas'), 0, 'otra organización: la lista no trae vehículos ajenos');
 select matches(pg_temp.err($$select pg_temp.reconocer('b1', 'v6', 80)$$), '^P0002: vehículo no encontrado', 'no reconoce deudas ajenas');
 select matches(pg_temp.err($$select public.autorizar_compra_hojas(pg_temp.v('v6'), 'motivo largo')$$), '^P0002: vehículo no encontrado', 'no autoriza vehículos ajenos');
 select matches(pg_temp.err($$select public.retirar_autorizacion_hojas(pg_temp.v('v5'), 'motivo largo')$$), '^P000[12]: .*(no encontrado|no tiene una autorización)',
@@ -404,6 +404,52 @@ select is((select count(*)::int from app.autorizacion_hojas where anulado_at is 
 reset role;
 select is((select count(*) filter (where a.glosa ~ 'semana') || ' de ' || (count(*) > 0) from app.asiento a join app.kardex_cobro c on c.operacion_id = a.operacion_id
            where c.tipo = 'frecuencia_anual'), '0 de true', 'el pago anual no se escribe como una semana');
+
+-- ============================================================ recibos de ventanilla de antes de la regla (se insertan como dato)
+-- Hasta el 28-dic-2026 la ventanilla cobraba la deuda reconocida: recibo, kardex, movimiento de la deuda y abono a la cuenta por cobrar.
+select pg_temp.con();
+select pg_temp.veh(x.k, x.m, x.placa, x.p) from (values ('h1', 'hoja_ruta', '5001HHH', 30), ('h2', 'hoja_ruta', '5002HHH', 30), ('hv', 'volqueta', '5003HHH', 0)) x (k, m, placa, p);
+select pg_temp.flush();
+select pg_temp.reconocer('r-h1', 'h1', 1760), pg_temp.reconocer('r-h2', 'h2', 1760), pg_temp.reconocer('r-hv', 'hv', 600);
+select public.transferir_vehiculo(pg_temp.v('h2'), pg_temp.v('ana'), null, 'venta');
+select pg_temp.flush();
+create function pg_temp.historico(p_n int, p_k text, p_concepto text, p_cantidad int, p_total numeric) returns uuid language plpgsql as $$
+declare
+  v_d app.obligacion := pg_temp.deuda(p_k);
+  v_op uuid;
+begin
+  v_op := app.registrar_operacion(jsonb_build_object('idempotency_key', 'cobro:' || pg_temp.k(p_n) || ':1', 'sentido', 'entrada', 'caja', 'ING',
+    'persona_id', v_d.persona_id, 'vehiculo_id', pg_temp.v(p_k), 'grupo_id', pg_temp.k(p_n),
+    'lineas', jsonb_build_array(jsonb_build_object('concepto', p_concepto, 'cantidad', p_cantidad, 'gestion', 2026))), false);
+  insert into app.obligacion_movimiento (org_id, obligacion_id, clase, operacion_id, importe, clave, huella)
+  values (pg_temp.org(), v_d.id, 'aplicacion', v_op, p_total, 'cobro:' || pg_temp.k(p_n), md5('cobro_deuda_hojas:' || pg_temp.k(p_n)));
+  perform app.contabilizar_operacion(v_op);
+  return v_op;
+end $$;
+select pg_temp.aux();
+insert into ids select 'oph1', pg_temp.historico(130, 'h1', 'NIVEL', 22, 1760);
+insert into ids select 'ophv', pg_temp.historico(131, 'hv', 'FRANU', 1, 600);
+select pg_temp.flush();
+select is(pg_temp.asiento_op(pg_temp.v('oph1')), '1110101 D 1760.00 | 1120103 H 1760.00', 'recibo histórico: caja contra la cuenta por cobrar');
+select is(pg_temp.asiento_op(pg_temp.v('ophv')), '1110101 D 600.00 | 1120104 H 600.00', 'la volqueta abona Frecuencias por cobrar, sin ingreso');
+select is(concat_ws(' ', pg_temp.saldo('h1'), pg_temp.falta('h1')), '0.00 al_dia 0 22', 'deuda saldada y la gestión nivelada');
+select pg_temp.adm();
+select lives_ok($$select public.anular_recibos(array[pg_temp.v('oph1')], 'cobrado por error')$$, 'el recibo que pagó una deuda se anula');
+select pg_temp.flush();
+select is(concat_ws(' ', pg_temp.saldo('h1'), pg_temp.falta('h1')), '1760.00 falta 22 0', 'vuelve la deuda y la gestión vuelve a faltar');
+update app.cuenta set activa = false where codigo = '1120103';
+select pg_temp.aux();
+insert into ids select 'oph2', pg_temp.historico(132, 'h2', 'NIVEL', 22, 1760);
+select pg_temp.flush();
+select is((select count(*)::int from app.operacion_motivo m where m.operacion_id = pg_temp.v('oph2')), 1, 'sin la cuenta activa queda pendiente de asiento');
+select is((select o.persona_id = pg_temp.v('juan') from app.operacion o where o.id = pg_temp.v('oph2')), true, 'el recibo está a nombre del titular anterior, que debía');
+update app.cuenta set activa = true where codigo = '1120103';
+select pg_temp.con();
+select matches(pg_temp.err($$select pg_temp.pagar('pend', 'h2', 1)$$), '^P0001: la deuda CXC.* ya está pagada en parte o del todo: queda Bs 0',
+  'el recibo sin asiento todavía cuenta: en Cuentas no se cobra de nuevo');
+select public.contabilizar_pendientes(100);
+select pg_temp.flush();
+select is(pg_temp.asiento_op(pg_temp.v('oph2')), '1110101 D 1760.00 | 1120103 H 1760.00', 'al contabilizarlo abona la cuenta por cobrar');
 
 select * from finish();
 rollback;
