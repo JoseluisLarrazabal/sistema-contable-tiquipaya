@@ -77,3 +77,17 @@ Revisado el 28-dic: Reportes, Contabilidad y bases de reportes ya filtran «desd
 ## Verificación
 
 Los catorce casos de la sección 9 de la regla del CEO, más: deuda de USD 1.000 a 7,50 con BCB a 11,68 sin diferencia de cambio; deuda por pagar a un tercero nuevo; plan de 100 cuotas; derecho al trabajo de Bs 60 fuera del Canastón; semana condonada que no pasa por caja; suite completa, concurrencia y recorrido en el navegador.
+
+## Derecho al trabajo: arreglos pendientes de la revisión (29-dic, bloquean la publicación)
+
+Rama `feat/derecho-al-trabajo`, migración `20270219000000`. Primero unir `main` (ya trae Kardex) y Ahorro cuando esté publicado.
+
+1. `marcar_derecho_trabajo`: rechazar una fecha anterior al lunes de la semana en curso, al poner y al quitar (hoy convierte semanas debidas de Bs 90 en Bs 60 y permite saltarse el bloqueo). `min` en el campo de fecha; ajustar la prueba 232.
+2. `derecho_orden` mira solo `v_lunes[1]`: pasar la última, `v_lunes[cardinality(v_lunes)]`, en las dos llamadas; un cobro de varias semanas se salta el orden.
+3. Alta a mitad de año con la marca: el tope de hojas cuenta las semanas anteriores al alta y al año siguiente exige nivelarlas. Contar solo desde `app.vehiculo_alta`.
+4. Con Kardex: `condonar_hoja` debe rechazar una semana de derecho (`app.es_derecho`), y `marcar_derecho_trabajo` debe rechazar si hay una condonación vigente desde esa semana.
+5. `semana_52_por_vender` se redefine entera y borra el parche de Kardex: usar `pg_temp.parche`.
+6. Kardex: la frase «al día» debe decir también cuántas semanas de derecho debe.
+7. `marcar_derecho_trabajo` debe rechazar si no hay un concepto activo con uso `derecho_trabajo`.
+8. Prueba 232: ya no puede cargar hojas previas de 2027. Mensajes: «la frecuencia de la semana…» y «el concepto de el derecho».
+9. Un vehículo bloqueado (`feat/socios-bloqueados`, `app.bloqueo`) tampoco compra derecho al trabajo.
