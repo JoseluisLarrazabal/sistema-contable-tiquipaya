@@ -12,7 +12,7 @@ import { AvisoPagina } from "@/components/aviso-pagina";
 import { BotonImprimir } from "@/components/boton-imprimir";
 import { Combobox } from "@/components/combobox";
 import { leerLibro, leerOpciones } from "./datos";
-import { FiltroSubcuenta } from "./filtro-subcuenta";
+import { FiltroSubcuenta, SoloDeSuCuenta } from "./filtro-subcuenta";
 import { Avisos, HojaDiario, HojaMayor, HojaSubcuentas, HojaSumas } from "./hojas";
 import { PeriodoLibro } from "./periodo";
 
@@ -32,6 +32,7 @@ function SelectorCuenta({ id, opciones, valor, obligatoria, conSub = false }: { 
   const planes = opciones.planes.map((p) => (conSub ? { ...p, cuentas: p.cuentas.filter((c) => c.auxiliar) } : p)).filter((p) => p.cuentas.length > 0);
   const lista = planes.flatMap((p) => p.cuentas.map((c) => ({
     value: c.id,
+    claves: [c.codigo, c.nombre],
     label: `${c.codigo} · ${c.nombre}${c.activa ? "" : " (apagada)"}${planes.length > 1 ? ` · Plan ${p.codigo}, desde ${formatearFecha(p.vigente_desde)}` : ""}`,
   })));
   return <Combobox id={id} name="cuenta" opciones={lista} defaultValue={valor ?? ""} required={obligatoria} vacio={obligatoria ? "Elige una cuenta" : "Todas las cuentas"} />;
@@ -63,7 +64,14 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
     if (!e.todo || !r.ok || r.libro !== "diario" || (r.datos.paginas ?? 1) === 1 || r.datos.total.lineas > MAX_FILAS_PANTALLA) return r;
     return leerLibro(supabase, { ...pedido, pagina: undefined });
   };
-  const [opciones, lectura] = await Promise.all([leerOpciones(supabase), lee()]);
+  const leeOpciones = leerOpciones(supabase);
+  // Las subcuentas del buscador del Mayor salen del libro de Subcuentas (traen placa y vehículo). Se piden a la vez que el Mayor.
+  const leeSubcuentas = async () => {
+    if (libro !== "mayor" || !listo || !p.ok) return null;
+    const lleva = (await leeOpciones)?.planes.some((x) => x.cuentas.some((c) => c.id === e.cuenta && c.auxiliar));
+    return lleva ? leerLibro(supabase, { ...e, libro: "subcuentas", desde: p.desde, hasta: p.hasta }) : null;
+  };
+  const [opciones, lectura, subcuentas] = await Promise.all([leeOpciones, lee(), leeSubcuentas()]);
   let error: string | null = null;
   if (lectura && !lectura.ok) {
     if (lectura.codigo === "42501") redirect("/sin-acceso");
@@ -94,13 +102,14 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
   const avanzados = [cuenta, fondo ?? sinFondo, tipo, origen, agrupar, ocultar].filter(Boolean).length;
   const auxiliares = new Set(opciones?.planes.flatMap((x) => x.cuentas.filter((y) => y.auxiliar).map((y) => y.id)));
   const conSub = cuenta !== undefined && auxiliares.has(cuenta);
-  // Las subcuentas del buscador del Mayor salen del mismo libro de Subcuentas: traen la placa y el vehículo de cada una.
-  const subcuentas = libro === "mayor" && conSub && mayor && p.ok ? await leerLibro(supabase, { ...e, libro: "subcuentas", desde: p.desde, hasta: p.hasta }) : null;
-  const personas = subcuentas?.ok && subcuentas.libro === "subcuentas" ? opcionesSubcuenta(subcuentas.datos.personas) : null;
-  // Lo elegido sigue a la vista aunque en el periodo no tenga saldo ni movimientos.
-  const elegida = persona ? `${persona}|${vehiculo ?? ""}` : "";
+  // El buscador reemplaza a Persona y Vehículo solo si cubre lo que ellos filtran: sin vehículos, o en las deudas por cobrar, que se separan por vehículo.
+  const filas = subcuentas?.ok && subcuentas.libro === "subcuentas" ? subcuentas.datos.personas : null;
+  const personas = mayor && filas && (!mayor.vehiculos?.length || filas.some((x) => x.vehiculos)) ? opcionesSubcuenta(filas) : null;
+  // Lo elegido sigue a la vista aunque en el periodo no tenga saldo ni movimientos, también un vehículo sin persona.
+  const elegida = persona || vehiculo ? `${persona ?? ""}|${vehiculo ?? ""}` : "";
   if (personas && elegida && !personas.some((x) => x.value === elegida)) {
-    personas.push({ value: elegida, label: [mayor?.persona?.nombre ?? "Subcuenta elegida", mayor?.vehiculo?.placa, mayor?.subcuenta].filter(Boolean).join(" · ") });
+    const placa = vehiculo === SIN_VEHICULO ? "Sin vehículo" : mayor?.vehiculo && `Placa ${mayor.vehiculo.placa}`;
+    personas.push({ value: elegida, claves: [], label: [mayor?.persona?.nombre ?? (persona ? "Subcuenta elegida" : "Todas las personas"), placa, mayor?.subcuenta].filter(Boolean).join(" · ") });
   }
   const desdePlan = opciones?.planes.map((x) => Number(x.vigente_desde.slice(0, 4))) ?? [];
   const anioHoy = Number(hoy.slice(0, 4));
@@ -150,6 +159,7 @@ async function Contabilidad({ searchParams }: { searchParams: PageProps<"/contab
               </select>
             </div>
           )}
+          {libro === "mayor" && cuenta && <SoloDeSuCuenta cuenta={cuenta} />}
           {personas && (
             <div className="field lib-cuenta"><label htmlFor="lib-persona">Subcuenta</label><FiltroSubcuenta id="lib-persona" opciones={personas} valor={elegida} /></div>
           )}

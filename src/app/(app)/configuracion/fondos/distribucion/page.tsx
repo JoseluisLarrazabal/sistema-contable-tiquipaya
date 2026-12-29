@@ -29,7 +29,7 @@ async function Cuerpo(rol: Rol) {
     <>
       <div className="rep-acciones"><BotonImprimir /></div>
       <HojaImpresa org={ctx.orgNombre} titulo="Distribución por fondo" detalle={`A qué fondo va cada concepto, al ${formatearFecha(hoy)}`} usuario={ctx.nombre}>
-        <p className="rep-periodo">Fondos: {fnd.map((f) => `${f.codigo} ${f.nombre}`).join(" · ")}</p>
+        <p className="rep-periodo">Fondos: {fnd.map((f) => `${f.codigo} ${f.nombre}${f.vigente_hasta ? " (cerrado)" : ""}`).join(" · ")}</p>
         <table className="rep-tbl">
           <thead><tr><th scope="col">Concepto</th><th scope="col" className="num">Precio</th><th scope="col">Hoy va a</th><th scope="col">Próximo cambio</th></tr></thead>
           <tbody>{filas.map((f) => (

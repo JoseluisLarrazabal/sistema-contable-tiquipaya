@@ -172,7 +172,7 @@ function LineaAsiento({ i, l, cat, envio, total, tasa, reintentarTasa, fecha, ca
       <div className="field frm-todo">
         <label htmlFor={id(`l${i}-cuenta`)}>Cuenta</label>
         <Combobox {...campo("cuenta")} aria-describedby={[desc(`l${i}-cuenta`), c?.reservada && aviso].filter(Boolean).join(" ") || undefined} value={l.cuenta} disabled={!editable}
-          vacio="Elige la cuenta: escribe el código o el nombre" opciones={(cat?.cuentas ?? []).map((x) => ({ value: x.codigo, label: `${x.codigo} · ${x.nombre}${x.moneda === "USD" ? " (USD)" : ""}${x.reservada ? " (uso extraordinario)" : ""}` }))}
+          vacio="Elige la cuenta: escribe el código o el nombre" opciones={(cat?.cuentas ?? []).map((x) => ({ value: x.codigo, claves: [x.codigo, x.nombre], label: `${x.codigo} · ${x.nombre}${x.moneda === "USD" ? " (USD)" : ""}${x.reservada ? " (uso extraordinario)" : ""}` }))}
           onChange={(cuenta) => cambiar({ cuenta, fondo: "", persona: "", personaNombre: "", me: "", tc: "" })} />
         {/* Vacío mientras no haga falta: la región viva tiene que existir antes para que el lector de pantalla la anuncie. */}
         <p id={aviso} className="err asi-aviso" role="status">{c?.reservada && <><Icono nombre="triangle-alert" /><span>Solo usar esta cuenta en casos extraordinarios; su uso correcto no es en este apartado.<span className="hint">{DONDE[c.reservada]}</span></span></>}</p>

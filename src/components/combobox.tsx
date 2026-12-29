@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { clave, coincide } from "@/lib/buscar";
+import { clave, coincide, opcionExacta } from "@/lib/buscar";
 
-export type Opcion = { value: string; label: string };
+// claves: lo que, escrito entero, también elige la opción al salir (ver opcionExacta).
+export type Opcion = { value: string; label: string; claves?: string[] };
 
 // Lista con búsqueda. La primera opción (`vacio`) vuelve a «Todas» o «Elige…»; borrar el texto hace lo mismo.
 export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, name, disabled, ...r }: {
@@ -45,9 +46,8 @@ export function Combobox({ opciones, vacio, value, defaultValue = "", onChange, 
   const resolver = (v: string) => {
     const escrito = clave(v.trim());
     if (!escrito) return elegir("");
-    // También vale una parte entera de la etiqueta (el código, la placa) si es de una sola opción: escribirlo y salir con Tab la elige.
-    const exactas = opciones.filter((o) => clave(o.label) === escrito || clave(o.label).split(" · ").includes(escrito));
-    if (exactas.length === 1) elegir(exactas[0].value);
+    const exacta = opcionExacta(opciones, escrito);
+    if (exacta) elegir(exacta.value);
     else cerrar();
   };
   // Lo tecleado antes de que React hidratara está en el campo pero no pasó por onChange: es una búsqueda en curso.
