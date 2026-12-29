@@ -17,7 +17,7 @@ test("T11: 500 en tránsito dejan la diferencia en cero", () => {
 });
 
 test("el saldo del extracto puede ser negativo", () => {
-  assert.deepEqual(["14500", "-20,5", " 0 ", "", "-", "--5", "1.234,50"].map(parsearSaldo), [1450000, -2050, 0, null, null, null, null]);
+  assert.deepEqual(["14500", "-20,5", " 0 ", "", "-", "--5", "1.234,50", "1.234"].map(parsearSaldo), [1450000, -2050, 0, null, null, null, 123450, null]);
 });
 
 test("cada partida dice qué es", () => {

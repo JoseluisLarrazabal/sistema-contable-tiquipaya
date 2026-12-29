@@ -28,7 +28,7 @@ export function ayudaAhorro(h: Habitual | null, manual: string | null, lunes: st
   return partes.join(" ");
 }
 
-// Como se escribe en el campo: sin separador de miles, que parsearMonto no admite.
+// Como se escribe en el campo: sin separador de miles.
 export const textoAhorro = (centavos: number) => (centavos % 100 ? (centavos / 100).toFixed(2).replace(".", ",") : String(centavos / 100));
 
 // Lo que muestra el campo «Ahorro», que es lo único que se cobra. manual: lo escrito a mano para este cobro (null = no se tocó); manda aunque
