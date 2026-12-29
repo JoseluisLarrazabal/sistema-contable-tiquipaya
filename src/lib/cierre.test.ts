@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, puedeQuedar, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
+import { arqueosDelDia, avisoPosterior, avisoSinContar, avisosDePase, glosaPase, pasesDe, puedeQuedar, pasoCaja, pendientesDeCierre, sinDiaPorPrecerrar, avisoReapertura, sinDiaMisCajas, tarjetaAjustada, type CajaCierre } from "./cierre.ts";
 
 const caja = (x: Partial<CajaCierre>): CajaCierre => ({
   caja_id: "c1", codigo: "ING", nombre: "Caja ingresos", moneda: "BOB", saldo: "10000.00", requerida: true, conteo_id: "k", contado: "9980.00",
@@ -69,6 +69,18 @@ test("la fecha del pase se anuncia solo si el cierre fue antes de hoy", () => {
   for (const hoy of ["2027-02-06", "2027-02-09"])
     assert.match(sinDiaPorPrecerrar({ hoy, ultimo_cierre: cierre("2027-02-05", "2027-02-10") }), /lleva fecha 10\/02\/2027, y lo de hoy entra en el cierre de ese día/);
   assert.match(sinDiaPorPrecerrar({ hoy: "2026-12-22", ultimo_cierre: null }), /hoy ya está cerrado/);
+});
+
+test("la auxiliar sin día por precerrar: por el pase de un cierre anterior o porque ya cerró hoy", () => {
+  assert.match(sinDiaMisCajas({ fecha: "2027-07-19", cajas: "Caja" }), /pase de un cierre anterior de tus cajas lleva fecha 19\/07\/2027/);
+  assert.match(sinDiaMisCajas(null), /tus cajas de hoy ya están cerradas/);
+});
+
+test("reabrir no promete operaciones de un día que el cierre general ya cubre", () => {
+  assert.equal(avisoReapertura("tus cajas", "2027-07-21", null), "Se reabrió: tus cajas vuelven a recibir operaciones.");
+  assert.equal(avisoReapertura("esas cajas", "2027-07-21", "2027-07-20"), "Se reabrió: esas cajas vuelven a recibir operaciones.");
+  for (const barrera of ["2027-07-21", "2027-07-23"])
+    assert.match(avisoReapertura("tus cajas", "2027-07-21", barrera), /solo entran operaciones con fecha posterior/);
 });
 
 test("una caja que no frena el cierre y quedó sin contar con dinero lo dice; contada o en cero, no", () => {

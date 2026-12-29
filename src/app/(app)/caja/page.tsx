@@ -47,7 +47,7 @@ export default function Page({ searchParams }: PageProps<"/caja">) {
 
 async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["searchParams"] }) {
   const { rol } = await exigirRol("AUX", ...LECTURA);
-  const aux = rol === "AUX"; // ve y cuenta solo sus cajas (lo filtra la base); no anula, no traspasa y no cierra el día
+  const aux = rol === "AUX"; // ve y cuenta solo sus cajas (lo filtra la base); no anula, no traspasa y solo cierra las suyas
   const mira = soloMira(rol) || aux;
   const sp = await searchParams;
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -112,8 +112,8 @@ async function Caja({ searchParams }: { searchParams: PageProps<"/caja">["search
       {/* Primero lo de cada día (arqueo y cierre), después lo demás. */}
       <nav className="cfg-acciones caja-acciones" aria-label="Acciones de caja">
         <Link href={elegida && elegida.tipo !== "banco" ? `/caja/arqueo?caja=${elegida.caja_id}` : "/caja/arqueo"} className={soloMira(rol) ? "btn" : "btn btn-primary"}>{soloMira(rol) ? "Arqueos" : "Hacer arqueo"}</Link>
+        <Link href="/caja/cierre" className="btn">{aux ? "Cerrar mis cajas" : "Cierre del día"}</Link>
         {!aux && <>
-        <Link href="/caja/cierre" className="btn">Cierre del día</Link>
         <Link href="/caja/traspasos" className="btn">{mira ? "Traspasos" : "Traspaso"}</Link>
         <Link href="/caja/banco" className="btn">Banco</Link>
         <Link href="/caja/contingencia" className="btn">Contingencia</Link>

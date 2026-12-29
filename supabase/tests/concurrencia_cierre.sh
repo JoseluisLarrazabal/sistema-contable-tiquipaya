@@ -9,12 +9,18 @@
 #  (f) precierre en curso contra cobro: el cobro espera y se rechaza
 #  (g) cierre en curso contra traspaso a mano del día: espera y se rechaza
 #  (h) alta de una cuenta de gasto con su uso, detenida a la mitad, contra precierre: el precierre espera y pasan los dos, sin deadlock
+# Cierre por caja (parciales de la auxiliar):
+#  (i) dos cierres parciales de cajas distintas a la vez: pasan los dos; el mismo parcial cerrado dos veces a la vez, uno solo
+#  (j) cobro en curso contra precierre parcial: el precierre espera y lo incluye
+#  (k) precierre parcial en curso contra cobros: el de su caja se rechaza y el de la caja general pasa
+#  (l) precierre parcial y general a la vez, en los dos órdenes: pasan los dos y la caja queda solo en el parcial
 set -euo pipefail
 DB="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54522/postgres}"
 ORG=ffffffff-0000-0000-0000-0000000000e1
 ADM=ffffffff-0000-0000-0000-0000000000e2
 CON=ffffffff-0000-0000-0000-0000000000e3
 AUX=ffffffff-0000-0000-0000-0000000000e4
+AU2=ffffffff-0000-0000-0000-0000000000e7
 P0=ffffffff-0000-0000-0000-0000000000e5
 T1=ffffffff-0000-0000-0000-0000000000e6
 vid() { printf 'ffffffff-0000-0000-0000-%012d' $((200 + $1)); }
@@ -32,6 +38,7 @@ limpiar() {
     alter table app.persona disable trigger no_borrar; alter table app.vehiculo disable trigger no_borrar;
     delete from app.cierre_caja where org_id = '$ORG'; delete from app.arqueo where org_id = '$ORG'; delete from app.arqueo_conteo where org_id = '$ORG';
     delete from app.precierre_fin where org_id = '$ORG'; delete from app.precierre_saldo where org_id = '$ORG'; delete from app.precierre where org_id = '$ORG';
+    delete from app.caja_usuario where org_id = '$ORG';
     delete from app.asiento_linea where org_id = '$ORG'; delete from app.asiento where org_id = '$ORG';
     delete from app.operacion_motivo where org_id = '$ORG'; delete from app.operacion_detalle where org_id = '$ORG';
     delete from app.hoja_previa where org_id = '$ORG'; delete from app.kardex_hoja where org_id = '$ORG'; delete from app.operacion_linea where org_id = '$ORG'; delete from app.operacion where org_id = '$ORG';
@@ -50,7 +57,7 @@ limpiar() {
     delete from app.serie_anio where org_id = '$ORG'; delete from app.serie where org_id = '$ORG';
     delete from app.parametro_gestion where org_id = '$ORG'; delete from app.periodo where org_id = '$ORG';
     delete from app.gestion where org_id = '$ORG'; delete from app.usuario_rol where org_id = '$ORG';
-    delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$CON','$AUX'); commit;" >/dev/null 2>"$OUT/limpiar.err" || true
+    delete from app.org where id = '$ORG'; delete from auth.users where id in ('$ADM','$CON','$AUX','$AU2'); commit;" >/dev/null 2>"$OUT/limpiar.err" || true
 }
 cleanup() { limpiar; rm -rf "$OUT"; }
 trap cleanup EXIT
@@ -85,13 +92,13 @@ como() { echo "set local role authenticated; $(jwt "$1")"; }
 tx() { echo "begin; $(como "$1") $2; select pg_sleep(${3:-0}); commit;"; }
 
 # ---------------------------------------------------------------- fixture
-q -c "insert into auth.users (id, email) values ('$ADM','cie-adm@test.local'), ('$CON','cie-con@test.local'), ('$AUX','cie-aux@test.local');
+q -c "insert into auth.users (id, email) values ('$ADM','cie-adm@test.local'), ('$CON','cie-con@test.local'), ('$AUX','cie-aux@test.local'), ('$AU2','cie-aux2@test.local');
       insert into app.org (id, nombre) values ('$ORG','Concurrencia cierre');
-      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$CON','CON'), ('$ORG','$AUX','AUX');
+      insert into app.usuario_rol (org_id, user_id, rol) values ('$ORG','$ADM','ADM'), ('$ORG','$CON','CON'), ('$ORG','$AUX','AUX'), ('$ORG','$AU2','AUX');
       insert into app.plan_cuentas (id, org_id, codigo, nombre, vigente_desde, activado_por) values ('$P0','$ORG','p0','P0','2020-01-01','$ADM');
       insert into app.cuenta (org_id, plan_id, codigo, nombre, naturaleza, clase, imputable, requiere_auxiliar)
         select '$ORG', '$P0', c.codigo, c.nombre, c.nat::app.naturaleza_cuenta, c.clase::app.clase_cuenta, c.imp, false from (values
-          ('1','Activo','deudora','activo',false), ('11','Caja ingresos','deudora','activo',true), ('15','Banco','deudora','activo',true),
+          ('1','Activo','deudora','activo',false), ('11','Caja ingresos','deudora','activo',true), ('12','Caja auxiliar 1','deudora','activo',true), ('13','Caja auxiliar 2','deudora','activo',true), ('15','Banco','deudora','activo',true),
           ('4','Ingresos','acreedora','ingreso',false), ('41','Ingreso','acreedora','ingreso',true),
           ('6','Gastos','deudora','gasto',false), ('61','Gastos','deudora','gasto',false), ('611','Gastos','deudora','gasto',false), ('61101','Gastos','deudora','gasto',false)) c (codigo, nombre, nat, clase, imp);
       insert into app.persona (id, org_id, codigo, nombre, tipo) values ('$T1','$ORG','T1','Titular ficticio','natural');
@@ -107,6 +114,9 @@ q -c "insert into auth.users (id, email) values ('$ADM','cie-adm@test.local'), (
       select public.guardar_caja('ING','Caja ingresos','ingresos','BOB','11');
       select public.guardar_cuenta_bancaria('BN1','Banco ficticio','Banco','1-2','BOB','15');
       select public.fijar_destino_cierre('ING','BN1');
+      select public.guardar_caja('IA1','Caja auxiliar 1','ingresos','BOB','12');
+      select public.guardar_caja('IA2','Caja auxiliar 2','ingresos','BOB','13');
+      select public.fijar_destino_cierre('IA1','BN1'); select public.fijar_destino_cierre('IA2','BN1');
       select public.guardar_fecha_pase(false);
       select public.guardar_concepto('LIBRE','Libre','ingreso_libre','HR',null,false,true);
       select public.guardar_regla('LIBRE','entrada',null,'2020-01-01','[{\"lado\":\"debe\",\"caja\":\"origen\",\"importe\":\"total\"},{\"lado\":\"haber\",\"cuenta\":\"41\",\"importe\":\"total\"}]');
@@ -133,6 +143,37 @@ pases() { q -c "select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('
 listo() { ingreso "$1" 100 "$2"; q -c "begin; $(jwt $CON) $(precierre "pre-$1" "$2"); commit;" >/dev/null; arquear "cnt-$1"; echo "$(prid)|$(pases)"; }
 cerrar() { echo "select public.cerrar_dia('$1', '$2', '$3')::text"; }
 n_pases() { q -c "select count(*) from app.operacion where org_id='$ORG' and origen = 'cierre_pase' and fecha = app.fecha_pase('$ORG', date '$1')"; }
+
+# ---------------------------------------------------------------- parciales de la auxiliar (antes de tocar los días de arriba)
+caja_de() { q -c "select id from app.caja where org_id='$ORG' and codigo = '$1'"; }
+IA1=$(caja_de IA1); IA2=$(caja_de IA2)
+asignar() { q -c "begin; $(jwt $ADM) select public.asignar_caja('$AUX','ingresos','BOB',$1); select public.asignar_caja('$AU2','ingresos','BOB',$2); commit;" >/dev/null; }
+asignar "'IA1'" "'IA2'"
+ppid() { q -c "select p.id from app.precierre p where p.org_id='$ORG' and p.parcial and p.creado_por='$1' and not exists (select 1 from app.precierre_fin f where f.precierre_id = p.id)"; }
+ppases() { q -c "select coalesce(jsonb_object_agg(x.caja_id, jsonb_build_object('importe', x.importe, 'destino', x.destino_id, 'fecha', app.fecha_pase_de('$ORG', p.id))), '{}')
+  from app.precierre p cross join lateral app.cierre_cajas(p.org_id, p.fecha, p.id) x where p.id = '$1' and x.importe > 0"; }
+# plisto <usuario> <clave> <caja> <día>: venta, precierre propio, conteo y arqueo. Imprime «precierre|pases».
+plisto() {
+  q -c "begin; $(jwt $ADM) select app.registrar_operacion(jsonb_build_object('idempotency_key','ing-$2','sentido','entrada','caja','$3','fecha','$4','lineas',jsonb_build_array(jsonb_build_object('concepto','LIBRE','importe',20)))); commit;" >/dev/null
+  q -c "begin; $(jwt $1) $(precierre "pre-$2" "$4"); commit;" >/dev/null
+  q -c "begin; $(jwt $1) select public.registrar_conteo('cnt-$2', (select id from app.caja where org_id='$ORG' and codigo='$3'), '{\"20\":1}', 'Recuento');
+    select public.cerrar_arqueo((select id from app.arqueo_conteo where org_id='$ORG' and clave = 'cnt-$2'), null); commit;" >/dev/null
+  echo "$(ppid $1)|$(ppases "$(ppid $1)")"
+}
+reabrir() { q -c "begin; $(jwt $1) select public.reabrir_dia('$2', '$3', 'prueba de concurrencia'); commit;" >/dev/null; }
+
+# ---------------------------------------------------------------- (i) dos cierres parciales a la vez
+D=$(dia 9)
+IFS='|' read -r P1 PAS1 <<<"$(plisto $AUX i1 IA1 "$D")"; IFS='|' read -r P2 PAS2 <<<"$(plisto $AU2 i2 IA2 "$D")"
+sesion i1 "$(tx $AUX "$(cerrar cie-i1 "$P1" "$PAS1")" 3)"
+esperar_sleep "cie-i1"
+sesion i2 "$(tx $AU2 "$(cerrar cie-i2 "$P2" "$PAS2")")"
+sesion i3 "$(tx $CON "$(cerrar cie-i3 "$P1" "$PAS1")")"
+espera "cie-i2" "(i) el segundo cierre parcial espera al primero"
+wait
+comprobar "(i) pasan los dos parciales; el mismo cerrado otra vez, no" "ok ok fail" "$(par i1 i2) $(cat "$OUT/i3.res")"
+dice i3 'ya está cerrado' "(i) el repetido recibe «ya está cerrado»"
+comprobar "(i) un pase por caja" 2 "$(n_pases "$D")"
 
 # ---------------------------------------------------------------- (h) alta de un gasto con su uso contra precierre
 # La compuerta detiene el alta al crear el concepto, con el candado del plan tomado; después su regla pide el del cierre.
@@ -205,8 +246,54 @@ comprobar "(d) pasan los dos" "ok ok" "$(par d1 d2)"
 comprobar "(d) el pase saca solo lo del día cerrado" 100.00 "$(q -c "select total from app.operacion where org_id='$ORG' and origen = 'cierre_pase' and fecha = '$HOY'")"
 comprobar "(d) queda lo de hoy menos el traspaso" 40.00 "$(q -c "select app.caja_saldo('$ORG','$CAJA')")"
 
-# ---------------------------------------------------------------- (e) cobro en curso contra precierre
+# ---------------------------------------------------------------- (j) cobro en curso contra precierre parcial
 cobro() { echo "select public.cobrar_hojas('$(clave "$1")', '$(vid "$1")', array['$SEM']::date[], null, 90)::text"; }
+sesion j1 "$(tx $AUX "$(cobro 3)" 3)"
+esperar_sleep "$(clave 3)"
+sesion j2 "$(tx $AUX "$(precierre pre-j "$HOY")")"
+espera "pre-j" "(j) el precierre parcial espera al cobro en curso"
+wait
+comprobar "(j) pasan los dos" "ok ok" "$(par j1 j2)"
+[ "$(par j1 j2)" = "ok ok" ] || cat "$OUT"/j[12].err
+comprobar "(j) el saldo congelado incluye el cobro" 90.00 "$(q -c "select saldo from app.precierre_saldo where precierre_id = '$(ppid $AUX)' and caja_id = '$IA1'")"
+reabrir $AUX re-j "$(ppid $AUX)"
+
+# ---------------------------------------------------------------- (k) precierre parcial en curso contra cobros
+sesion k1 "$(tx $AUX "$(precierre pre-k "$HOY")" 3)"
+esperar_sleep "pre-k"
+sesion k2 "$(tx $AUX "$(cobro 4)")"
+# Sin COMMIT: solo importa que no lo frene el parcial, y así no cambia los saldos de (e).
+sesion k3 "begin; $(jwt $CON) select app.registrar_operacion('{\"idempotency_key\":\"ing-k\",\"sentido\":\"entrada\",\"caja\":\"ING\",\"fecha\":\"$HOY\",\"lineas\":[{\"concepto\":\"LIBRE\",\"importe\":5}]}'); rollback;"
+espera "$(clave 4)" "(k) el cobro espera al precierre parcial en curso"
+wait
+comprobar "(k) su caja se rechaza y la general pasa" "ok fail ok" "$(par k1 k2) $(cat "$OUT/k3.res")"
+[ "$(cat "$OUT/k3.res")" = ok ] || cat "$OUT/k3.err"
+dice k2 'está en precierre' "(k) con el mensaje del precierre"
+reabrir $AUX re-k "$(ppid $AUX)"
+
+# ---------------------------------------------------------------- (l) parcial y general a la vez
+en_general() { q -c "select count(*) from app.cierre_cajas('$ORG', '$HOY', (app.precierre_vigente('$ORG')).id) x where x.caja_id = '$IA1'"; }
+sesion l1 "$(tx $CON "$(precierre pre-l1 "$HOY")" 3)"
+esperar_sleep "pre-l1"
+sesion l2 "$(tx $AUX "$(precierre pre-l2 "$HOY")")"
+espera "pre-l2" "(l) el parcial espera al general en curso"
+wait
+comprobar "(l) general y después parcial: pasan los dos" "ok ok" "$(par l1 l2)"
+[ "$(par l1 l2)" = "ok ok" ] || cat "$OUT"/l[12].err
+comprobar "(l) la caja salió del general" 0 "$(en_general)"
+reabrir $AUX re-l2 "$(ppid $AUX)"; reabrir $ADM re-l1 "$(prid)"
+sesion l3 "$(tx $AUX "$(precierre pre-l3 "$HOY")" 3)"
+esperar_sleep "pre-l3"
+sesion l4 "$(tx $CON "$(precierre pre-l4 "$HOY")")"
+espera "pre-l4" "(l) el general espera al parcial en curso"
+wait
+comprobar "(l) parcial y después general: pasan los dos" "ok ok" "$(par l3 l4)"
+comprobar "(l) el general nace sin esa caja" 0 "$(en_general)"
+reabrir $AUX re-l3 "$(ppid $AUX)"; reabrir $ADM re-l4 "$(prid)"
+# Lo de abajo usa la caja general: la auxiliar pasa a tener esa.
+q -c "begin; $(jwt $ADM) select public.cambiar_caja_asignada('$AUX','IA1','quitar'); select public.cambiar_caja_asignada('$AU2','IA2','quitar'); select public.asignar_caja('$AUX','ingresos','BOB','ING'); commit;" >/dev/null
+
+# ---------------------------------------------------------------- (e) cobro en curso contra precierre
 sesion e1 "$(tx $AUX "$(cobro 1)" 3)"
 esperar_sleep "$(clave 1)"
 sesion e2 "$(tx $CON "$(precierre pre-e "$HOY")")"
@@ -227,7 +314,9 @@ dice f2 'está en precierre' "(f) con el mensaje del precierre"
 comprobar "(f) el cobro no quedó" 0 "$(q -c "select count(*) from app.operacion where org_id='$ORG' and grupo_id = '$(clave 2)'")"
 
 # ---------------------------------------------------------------- (g) cierre en curso contra traspaso a mano del día
-arquear cnt-g; PRE=$(prid); PAS=$(pases)
+arquear cnt-g
+q -c "begin; $(jwt $CON) select public.registrar_conteo('cnt-g1', '$IA1', '{\"1\":90}', 'Recuento'); select public.cerrar_arqueo((select id from app.arqueo_conteo where org_id='$ORG' and clave = 'cnt-g1'), null); commit;" >/dev/null
+PRE=$(prid); PAS=$(pases)
 sesion g1 "$(tx $CON "$(cerrar cie-g "$PRE" "$PAS")" 3)"
 esperar_sleep "cie-g"
 sesion g2 "$(tx $CON "$(traspaso tr-g2)")"
@@ -241,6 +330,10 @@ grep -Eqi 'deadlock|40P01' "$OUT"/*.err && fallo "(final) hubo un interbloqueo: 
 RES=$(q -c "select (select coalesce(sum(delta), 0) from app.caja_movimiento where caja_id = '$CAJA') || '/' ||
   (select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id where l.org_id = '$ORG' and c.codigo = '11')")
 comprobar "(final) caja = mayor" "${RES%%/*}" "${RES##*/}"
+for k in "IA1 12" "IA2 13"; do set -- $k
+  comprobar "(final) caja $1 = mayor" "$(q -c "select coalesce(sum(delta), 0) from app.caja_movimiento where caja_id = '$(caja_de $1)'")" \
+    "$(q -c "select coalesce(sum(l.debe - l.haber), 0) from app.asiento_linea l join app.cuenta c on c.org_id = l.org_id and c.id = l.cuenta_id where l.org_id = '$ORG' and c.codigo = '$2'")"
+done
 comprobar "(final) sin operaciones pendientes de asiento" 0 "$(q -c "select count(*) from app.operacion_pendiente where org_id='$ORG'")"
 
 if [ "$FALLOS" -gt 0 ]; then echo "FALLARON $FALLOS comprobaciones"; exit 1; fi

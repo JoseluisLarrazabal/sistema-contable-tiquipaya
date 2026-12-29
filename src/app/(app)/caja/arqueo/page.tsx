@@ -31,7 +31,7 @@ function manejar(nombre: string, e: { code?: string; message: string } | null) {
 
 async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arqueo">["searchParams"] }) {
   const ctx = await exigirRol(...ARQUEO);
-  const propias = ctx.rol === "AUX" || ctx.rol === "SEC"; // solo cuentan las suyas y no entran al cierre
+  const propias = ctx.rol === "AUX" || ctx.rol === "SEC"; // solo cuentan las suyas; la auxiliar además las cierra
   const sp = await searchParams;
   const pedida = Array.isArray(sp.caja) ? sp.caja[0] : sp.caja;
   const supabase = await crearCliente();
@@ -67,7 +67,7 @@ async function Pantalla({ searchParams }: { searchParams: PageProps<"/caja/arque
               </li>
             ))}
           </ul>
-          <Arqueo key={id} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} veCierre={!propias} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
+          <Arqueo key={id} usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} veCierre={ctx.rol !== "SEC"} ajusta={!propias} datos={datos.data as Datos} historial={(historial?.data ?? []) as Historial[]} />
         </>
       )}
     </section>

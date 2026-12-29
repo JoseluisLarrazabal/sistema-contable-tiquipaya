@@ -19,6 +19,8 @@ Control contra el retiro de dinero (CEO, 21-dic, 20:14): «si no cierra y hace a
 
 El día es de todo el sindicato, no de una caja, y pasa por tres estados: **abierto**, **en precierre** y **cerrado**.
 
+> **29-dic:** además del cierre general, la auxiliar puede precerrar y cerrar solo sus cajas, sin frenar al general ([`plan-cierre-por-caja.md`](plan-cierre-por-caja.md)). Ahí se cambian «el día es de todo el sindicato» y quién puede reabrir.
+
 ### 1. Precierre
 
 1. CON o ADM hace el precierre desde Cajas y arqueo. Congela el saldo según sistema de cada caja.

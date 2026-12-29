@@ -468,7 +468,7 @@ select is(pg_temp.saldo('ING', pg_temp.d(12, 31, 1)), 9980.00, 'el 31 muestra en
 select is(pg_temp.resultado(), (select r from antes), 'el pase no cambia el resultado del mes');
 select is(pg_temp.cuadre(), '', 'caja = mayor tras el cierre');
 select pg_temp.aux();
-select matches(pg_temp.err($$select public.reabrir_dia('r-31', (select pre from antes), 'me equivoqué')$$), '^42501', 'AUX no reabre');
+select matches(pg_temp.err($$select public.reabrir_dia('r-31', (select pre from antes), 'me equivoqué')$$), '^P0002', 'AUX no reabre un cierre que no es de sus cajas');
 select pg_temp.adm();
 select matches(pg_temp.err($$select public.reabrir_dia('r-31', (select pre from antes), 'me equivoqué')$$), '^P0001: El día ya está cerrado: no se reabre', 'el cierre no se reabre (punto 12)');
 select throws_ok($$update app.precierre_fin set tipo = 'reapertura', motivo = 'x'$$, 'P0001', 'el precierre, el cierre y los ajustes no se modifican', 'inmutable');
@@ -1089,8 +1089,8 @@ select matches((select motivo_no from public.recibos_anulables((select id from o
 -- Punto 28: un cobro ya registrado antes del precierre se puede repetir y devuelve su recibo.
 select pg_temp.aux();
 select lives_ok($$select public.cobrar_hojas('c0000000-0000-0000-0000-000000000001', pg_temp.id('v1'), array[pg_temp.sem(0)]::date[], null, 90)$$, 'reintento de un cobro anterior');
-select matches(pg_temp.err($$select public.cierre_estado()$$), '^42501', 'AUX no ve el cierre');
-select matches(pg_temp.err($$select public.precierre_dia('z', pg_temp.hoy())$$), '^42501', 'ni lo hace');
+select is(public.cierre_estado() ->> 'alcance', 'parcial', 'AUX solo ve el cierre de sus cajas');
+select matches(pg_temp.err($$select public.precierre_dia('z', pg_temp.hoy())$$), '^P0001: No tienes una caja asignada', 'y sin cajas no precierra nada');
 -- Otra organización no queda barrada.
 select pg_temp.admb();
 select is((public.cierre_estado() ->> 'precierre'), null, 'la otra organización sigue abierta');
@@ -1106,7 +1106,7 @@ select pg_temp.arquear('hoy-ing');
 
 -- ============================================================ reapertura (punto 4)
 select pg_temp.aux();
-select matches(pg_temp.err($$select public.reabrir_dia('r-hoy', pg_temp.pre(), 'abrir')$$), '^42501', 'AUX no reabre');
+select matches(pg_temp.err($$select public.reabrir_dia('r-hoy', pg_temp.pre(), 'abrir')$$), '^P0002', 'AUX no reabre un cierre que no es de sus cajas');
 select pg_temp.con();
 select matches(pg_temp.err($$select public.reabrir_dia('r-hoy', pg_temp.pre(), ' ')$$), '^P0001: Escribe el motivo', 'reabrir exige motivo');
 create temp table p1 as select pg_temp.pre() as id;

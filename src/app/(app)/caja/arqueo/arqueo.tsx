@@ -19,7 +19,7 @@ const fecha = (f: string) => f.split("-").reverse().join("/");
 const cents = (v: number | string) => aCentavos(Number(v));
 const nombreCorte = (c: number, mon: string) => `${moneda(mon)} ${formatearMonto(aCentavos(c))}`;
 
-export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { usuario: string; soloLectura: boolean; veCierre: boolean; datos: Datos; historial: Historial[] }) {
+export function Arqueo({ usuario, soloLectura, veCierre, ajusta, datos, historial }: { usuario: string; soloLectura: boolean; veCierre: boolean; ajusta: boolean; datos: Datos; historial: Historial[] }) {
   const mon = datos.caja.moneda;
   const [conteo, setConteo] = useState<Conteo | null>(datos.pendiente); // conteo guardado en pantalla (pendiente, o el que se acaba de cerrar)
   // Una sola lista de casillas: primero los cortes de la moneda de la caja y, si la caja cuenta dólares aparte, los de dólar.
@@ -159,7 +159,7 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
           <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>{avisoPosterior(datos.posterior, mon, datos.precierre)}</span></p>
         )}
         {conteo ? (
-          <Resultado c={conteo} veCierre={veCierre} mon={conteo.moneda} justificar={justificar} just={just} setJust={setJust} pendiente={pendiente} imprimiendo={imprimiendo}
+          <Resultado c={conteo} ajusta={ajusta} mon={conteo.moneda} justificar={justificar} just={just} setJust={setJust} pendiente={pendiente} imprimiendo={imprimiendo}
             resultadoRef={resultadoRef} alRecontar={recontar} alCerrar={() => (cents(conteo.diferencia) === 0 ? cerrar() : justificar ? cerrar() : setJustificar(true))}
             alImprimir={() => void imprimir(conteo.conteo_id, conteo)} />
         ) : (
@@ -230,8 +230,8 @@ export function Arqueo({ usuario, soloLectura, veCierre, datos, historial }: { u
   );
 }
 
-function Resultado({ c, veCierre, mon, justificar, just, setJust, pendiente, imprimiendo, resultadoRef, alRecontar, alCerrar, alImprimir }: {
-  c: Conteo; veCierre: boolean; mon: string; justificar: boolean; just: string; setJust: (s: string) => void; pendiente: boolean; imprimiendo: boolean;
+function Resultado({ c, ajusta, mon, justificar, just, setJust, pendiente, imprimiendo, resultadoRef, alRecontar, alCerrar, alImprimir }: {
+  c: Conteo; ajusta: boolean; mon: string; justificar: boolean; just: string; setJust: (s: string) => void; pendiente: boolean; imprimiendo: boolean;
   resultadoRef: React.RefObject<HTMLHeadingElement | null>; alRecontar: () => void; alCerrar: () => void; alImprimir: () => void;
 }) {
   const dif = cents(c.diferencia);
@@ -280,7 +280,7 @@ function Resultado({ c, veCierre, mon, justificar, just, setJust, pendiente, imp
         {c.ajuste && (
           <p className="hint"><b>{notaAjuste(c.ajuste)[0]}</b>{notaAjuste(c.ajuste)[1]}</p>
         )}
-        {veCierre && cerrado && dif !== 0 && !c.ajuste && <p className="hint">La diferencia se puede regularizar en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>, con motivo y respaldo.</p>}
+        {ajusta && cerrado && dif !== 0 && !c.ajuste && <p className="hint">La diferencia se puede regularizar en <Link href="/caja/cierre" className="enlace">Cierre del día</Link>, con motivo y respaldo.</p>}
         {cerrado ? (
           <p className="hint"><b>Arqueo cerrado</b> por {c.cierre?.cerrado_por ?? "—"} el {fecha(c.cierre?.fecha ?? c.fecha)} {c.cierre?.hora}.{c.cierre?.justificacion ? ` Justificación: ${c.cierre.justificacion}` : ""}</p>
         ) : justificar && dif !== 0 ? (

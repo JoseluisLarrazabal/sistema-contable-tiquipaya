@@ -20,7 +20,8 @@ export default function Page() {
 }
 
 async function Pantalla() {
-  const ctx = await exigirRol(...LECTURA);
+  const ctx = await exigirRol("AUX", ...LECTURA);
+  const titulo = ctx.rol === "AUX" ? "Cerrar mis cajas" : "Cierre del día";
   const { data, error } = await (await crearCliente()).rpc("cierre_estado");
   if (error) {
     if (error.code === "42501") redirect("/sin-acceso");
@@ -29,8 +30,8 @@ async function Pantalla() {
   }
   return (
     <section className="view soc" aria-labelledby="titulo">
-      <nav className="migas" aria-label="Ruta"><Link href="/caja">Cajas</Link> <span aria-hidden="true">/</span> <span>Cierre del día</span></nav>
-      <h1 id="titulo" className="h1-caja">Cierre del día</h1>
+      <nav className="migas" aria-label="Ruta"><Link href="/caja">Cajas</Link> <span aria-hidden="true">/</span> <span>{titulo}</span></nav>
+      <h1 id="titulo" className="h1-caja">{titulo}</h1>
       {error ? <p className="err" role="alert"><Icono nombre="circle-alert" />No se pudo cargar el cierre. Intenta de nuevo.</p>
         : <Cierre usuario={ctx.userId} soloLectura={soloMira(ctx.rol)} inicial={data as EstadoCierre} />}
     </section>

@@ -44,3 +44,9 @@ test("antes del primer cierre avisa si hay dinero en las cajas", () => {
   assert.deepEqual(porAtender({ ...nada, cierre }).map((x) => x.texto), ["Todavía no se hizo ningún cierre del día"]);
   assert.deepEqual(porAtender({ ...nada, cierre: { ...cierre, cajas: [{ saldo: "0.00" }] } }), []);
 });
+
+test("las cajas que alguien dejó en precierre otro día se avisan; las de hoy, no", () => {
+  const parcial = (fecha: string) => ({ id: fecha, fecha, hora: "", usuario: "Auxiliar ficticia", manana: fecha, cajas: [] });
+  const r = porAtender({ ...nada, cierre: { ...nada.cierre!, parciales: [parcial("2027-03-09"), parcial("2027-03-10")] } });
+  assert.deepEqual(r.map((x) => x.texto), ["Las cajas de Auxiliar ficticia del 09/03/2027 están sin cerrar"]);
+});

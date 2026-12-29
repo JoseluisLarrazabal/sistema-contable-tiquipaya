@@ -11,14 +11,20 @@ export type DiferenciaCierre = {
   conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null;
   ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null; es_mio: boolean } | null;
 };
+export type CierreHecho = { fecha: string; hora: string; usuario: string | null; cajas?: string[];
+  arqueos?: string[]; sin_arqueo?: string[]; // para imprimirlos juntos, y las cajas sin arqueo; faltan si la base aún no tiene la migración
+  pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
+    id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] };
 export type EstadoCierre = {
+  // Cierre por caja (faltan si la base aún no tiene la migración). alcance «parcial»: la auxiliar, solo sus cajas.
+  alcance?: "general" | "parcial"; general?: string | null; bloqueo?: string | null; sin_caja?: boolean; fuera?: string[];
+  barrera?: string | null; pase_pendiente?: { fecha: string; cajas: string } | null; // hasta dónde frena el general; el pase futuro de la auxiliar
+  parciales?: { id: string; fecha: string; hora: string; usuario: string | null; manana: string; cajas: CajaCierre[] }[];
+  cierres_parciales?: CierreHecho[];
   hoy: string; dia: string; manana: string;
   precierre: { id: string; fecha: string; hora: string; usuario: string | null } | null;
   fechas: string[]; sin_cerrar_desde: string | null;
-  ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
-    arqueos?: string[]; sin_arqueo?: string[]; // para imprimirlos juntos, y las cajas sin arqueo; faltan si la base aún no tiene la migración
-    pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
-      id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] } | null;
+  ultimo_cierre: CierreHecho | null;
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
 };
 
@@ -60,6 +66,17 @@ export const sinDiaPorPrecerrar = (e: Pick<EstadoCierre, "hoy" | "ultimo_cierre"
     ? `No hay ningún día por precerrar: el pase del último cierre lleva fecha ${dma(pase)}, y lo de hoy entra en el cierre de ese día.`
     : "No hay ningún día por precerrar: hoy ya está cerrado.";
 };
+
+// Lo mismo para la auxiliar, que mira solo sus cajas. `pase`: el de un cierre anterior que salió con fecha posterior a hoy.
+export const sinDiaMisCajas = (pase: EstadoCierre["pase_pendiente"]) => pase
+  ? `No hay ningún día por precerrar: el pase de un cierre anterior de tus cajas lleva fecha ${dma(pase.fecha)}, y lo de hoy entra en el cierre de ese día.`
+  : "No hay ningún día por precerrar: tus cajas de hoy ya están cerradas.";
+
+// Al reabrir un precierre propio: si el cierre general ya llegó a ese día, las cajas no vuelven a recibir operaciones de esa fecha.
+export const avisoReapertura = (cajas: "tus cajas" | "esas cajas", dia: string, barrera: string | null | undefined) =>
+  barrera && barrera >= dia
+    ? `Se reabrió. El cierre general llega hasta el ${dma(barrera)}: en ${cajas} solo entran operaciones con fecha posterior.`
+    : `Se reabrió: ${cajas} vuelven a recibir operaciones.`;
 
 // Lo que impide cerrar, en palabras.
 export const pendientesDeCierre = (cajas: CajaCierre[]) =>

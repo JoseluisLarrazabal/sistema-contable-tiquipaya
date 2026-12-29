@@ -192,7 +192,7 @@ select is((select string_agg(codigo || ' ' || saldo_final, ',') from public.caja
   (select 'ING-AUX ' || pg_temp.saldo('1110102')), 'en Cajas y arqueo sale solo la suya, con el saldo del libro');
 select isnt_empty($$select 1 from public.movimientos_caja(pg_temp.caja('ING-AUX'), '2027-05-31', '2027-05-01')$$, 'y ve sus movimientos');
 select matches(pg_temp.err(format('select * from public.movimientos_caja(%L)', pg_temp.caja('ING'))), '^42501', 'los de la caja de Contabilidad, no');
-select matches(pg_temp.err('select public.cierre_estado()'), '^42501', 'ni el cierre del día');
+select is(public.cierre_estado() ->> 'alcance', 'parcial', 'y del cierre del día, solo el de sus cajas');
 -- La caja del delegado la cuenta la auxiliar, pero no es suya: no sale en Cajas. Se quita al terminar.
 select pg_temp.como('ADM');
 select public.asignar_caja((select id from quien where rol = 'VEN'), 'ingresos', 'BOB', 'ING-X');

@@ -50,6 +50,7 @@ Migraciones `20270108100000_roles_valores.sql` y `20270108100100_roles.sql`. La 
 | Usuarios, roles, claves ajenas | sí | — | — | — | — | — |
 | Series (número inicial), reabrir un mes, anular de otro día (recibos, asientos de deudas, asientos manuales y el pase a banco del cierre), corregir placa o titular de otro día | sí | **sí (nuevo)** | — | — | — | — |
 | Precierre, reapertura, preparar el ajuste de arqueo, cerrar el día y su configuración | sí | sí | — | — | — | — |
+| Precierre, contar, cerrar el arqueo, cerrar y reabrir (sin cerrar) **solo sus cajas** ([`plan-cierre-por-caja.md`](plan-cierre-por-caja.md), 29-dic) | sí (todas) | sí (todas) | **sí (nuevo): solo las suyas** | contar solo las suyas | — | — |
 | Autorizar o anular un ajuste de arqueo | sí | — | — | — | — | — |
 | Precios (`guardar_tarifa`), deudas y sus cobros, semanas previas | — (igual que antes) | sí | — | — | — | — |
 | Anular recibos | sí | sí | — | — | — | — |
