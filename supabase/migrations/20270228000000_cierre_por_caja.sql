@@ -310,7 +310,7 @@ begin
       raise exception '% ya tiene en precierre la caja «%» (día %): pide que lo reabra, o a Contabilidad que lo cierre.', v_otro.quien, v_otro.caja, to_char(v_otro.fecha, 'DD/MM/YYYY') using errcode = 'P0001';
     end if;
   end if;
-  if p_fecha is null or not (p_fecha = any (app.fechas_precierre(v_org, v_cajas))) then
+  if p_fecha is null or not (p_fecha = any (app.fechas_precierre(v_org, case when v_parcial then app.cajas_propias(v_org, auth.uid()) end))) then -- las mismas que ve en pantalla
     raise exception 'Ese día no se puede precerrar: solo hoy, o el último con operaciones si después no hay ninguna.' using errcode = 'P0001';
   end if;
   perform app.bloquear_plan_compartido(v_org);
@@ -582,6 +582,18 @@ select pg_temp.parchar_caja('app.aviso_pase(uuid,date[])', 'case when o.id = cc.
           where g.org_id = p_org and not g.parcial and g.created_at <= f.created_at and not exists (select 1 from app.precierre_fin x
               where x.org_id = g.org_id and x.precierre_id = g.id and x.tipo = ''reapertura'' and x.created_at <= f.created_at)
           order by g.fecha desc limit 1)) end');
+
+-- Un ajuste de arqueo registrado después del conteo ya pudo corregir ese mismo faltante (el de otro conteo de la caja): se cuenta de
+-- nuevo, sea cual sea la fecha del ajuste. El ajuste del propio conteo y los anulados no.
+select pg_temp.parchar_caja('app.conteo_superado(uuid,uuid)', $a$r.origen = 'apertura' or r.contingencia)$a$,
+  $b$r.origen in ('apertura', 'arqueo_ajuste') or r.contingencia)$b$);
+select pg_temp.parchar_caja('app.conteo_superado(uuid,uuid)', $a$(r.origen = 'apertura' or r.fecha <= c.dia)$a$,
+  $b$(r.origen in ('apertura', 'arqueo_ajuste') or r.fecha <= c.dia) and not exists (select 1 from app.arqueo_ajuste j
+       join app.arqueo_ajuste_hecho h on h.org_id = j.org_id and h.ajuste_id = j.id where j.org_id = c.org_id and j.conteo_id = c.id and h.operacion_id = r.id)$b$);
+select pg_temp.parchar_caja('app.conteo_superado(uuid,uuid)', $a$when r.revierte_a is null then format('Después de este conteo entró$a$,
+  $b$when r.revierte_a is null and r.origen = 'arqueo_ajuste' then format('Después de este conteo se registró el ajuste %s: cuenta de nuevo la caja.',
+        app.recibo_texto(o.serie, o.numero))
+      when r.revierte_a is null then format('Después de este conteo entró$b$);
 
 -- «Día cerrado» en el resumen es el cierre general: el de una sola persona no cierra el día.
 select pg_temp.parchar_caja('public.resumen_dia(date,date)', 'f.tipo = ''cierre''', 'f.tipo = ''cierre'' and not p.parcial', 2);

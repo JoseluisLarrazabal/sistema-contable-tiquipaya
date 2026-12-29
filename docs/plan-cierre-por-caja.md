@@ -29,6 +29,7 @@ Hoy un precierre frena todas las operaciones de esa fecha en todo el sindicato. 
 12. **Caja compartida:** el parcial toma solo las cajas propias que no estén ya cerradas para esa fecha (por un cierre de esa fecha o posterior, o por un pase fechado después). Si no queda ninguna, lo dice.
 13. **Días sin cerrar, caja por caja:** desde el último cierre que de verdad incluyó cada caja (la que nunca entró en uno, desde el primer cierre general). Las que están en un parcial abierto no avisan: ya se ven en «parciales».
 14. **Contabilidad ve los cierres de cada quien** desde el último cierre general: los de esa fecha en adelante y los que se cerraron después, sin tope.
+15. **Un faltante no se ajusta dos veces:** si después de un conteo se registró otro ajuste de arqueo en esa caja (sin anular), de la fecha que sea, ese conteo ya no se ajusta: se cuenta de nuevo.
 
 ## Archivos críticos
 

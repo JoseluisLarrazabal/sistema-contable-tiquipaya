@@ -1,5 +1,5 @@
 begin;
-select plan(157);
+select plan(180);
 
 -- Cierre por caja (docs/plan-cierre-por-caja.md, parte 2): la auxiliar hace precierre, arqueo y cierre de sus cajas sin frenar ni
 -- esperar a la contadora. El «hoy» se fija y avanza día por día desde el lunes 14-jun-2027.
@@ -511,6 +511,91 @@ select is((select string_agg(distinct pg_temp.dia_solo(d::date, 1), ',') from un
 select pg_temp.con();
 select is((select count(*)::int from jsonb_array_elements(public.cierre_estado() -> 'cierres_parciales') x where x ->> 'fecha' >= '2027-07-26'), 11, 'y se listan todos');
 select is(pg_temp.cuadre(), '', 'caja = mayor');
+
+-- ============================================================ segunda revisión: un faltante no se ajusta dos veces
+create function pg_temp.ultimo() returns uuid language sql security definer as $$ select id from app.arqueo_conteo order by n desc limit 1 $$;
+create function pg_temp.contar_resto() returns void language plpgsql as $$
+declare k record;
+begin
+  for k in select c.codigo from app.cierre_cajas(pg_temp.org(), pg_temp.hoy(), pg_temp.general()) x join app.caja c on c.id = x.caja_id
+      where x.saldo <> 0 and c.codigo <> 'IAU' loop
+    perform pg_temp.arquear(k.codigo);
+  end loop;
+end $$;
+create function pg_temp.ajustar(p_clave text, p_conteo text) returns text language sql as $$
+  select pg_temp.err(format('select public.registrar_ajuste(%L, %L, %L, %L)', p_clave, (select v from ids where k = p_conteo), 'Billete faltante', 'Acta ficticia')) $$;
+grant execute on all functions in schema pg_temp to authenticated;
+select pg_temp.es('2027-08-10');
+select is(pg_temp.todo('g0810'), 'ok ok', 'general limpio antes de los ajustes');
+
+-- Primero el conteo de Contabilidad y después el control de la auxiliar.
+select pg_temp.es('2027-08-11');
+select pg_temp.aux(); select pg_temp.ing(30, 'IAU');
+select pg_temp.con();
+select is(pg_temp.pre('g0811'), 'ok', 'general del 11');
+select pg_temp.arquear('IAU', 29);
+insert into ids select 'contab', pg_temp.ultimo();
+select pg_temp.contar_resto();
+select pg_temp.es('2027-08-12');
+select pg_temp.aux(); select pg_temp.ing(40, 'IAU');
+select pg_temp.arquear('IAU', 69);
+insert into ids select 'control', pg_temp.ultimo();
+select pg_temp.con();
+select is(pg_temp.ajustar('doble-1', 'contab'), 'ok', 'un ajuste normal se registra');
+select is(pg_temp.cerrar(pg_temp.general()), 'ok', 'y el general se cierra');
+select matches(pg_temp.ajustar('doble-2', 'control'), '^P0001: Después de este conteo se registró el ajuste AJ .+: cuenta de nuevo la caja',
+  'el mismo billete no se ajusta otra vez desde el control');
+select matches((select string_agg((x ->> 'ajustable') || ' ' || (x ->> 'razon'), ',') from jsonb_array_elements(public.cierre_estado() -> 'diferencias') x
+    where x ->> 'caja_id' = pg_temp.caja('IAU')::text), '^false Después de este conteo se registró el ajuste AJ', '«Diferencias» ya no lo ofrece');
+select is(pg_temp.saldo('IAU'), 40.00, 'el libro es lo que hay');
+-- Anulado ese ajuste, el control vuelve a valer.
+select is(pg_temp.err(format('select public.anular_recibos(array[%L]::uuid[], %L)',
+  (select id from app.operacion where origen = 'arqueo_ajuste' and revierte_a is null order by seq desc limit 1), 'Apareció el billete')), 'ok', 'se anula el ajuste');
+select is(pg_temp.ajustar('doble-3', 'control'), 'ok', 'un ajuste anulado no cuenta');
+select is(pg_temp.saldo('IAU'), 40.00, 'y el libro vuelve a ser lo que hay');
+
+-- Al revés: primero se ajusta el de la auxiliar (en su parcial) y después se intenta el de Contabilidad.
+select pg_temp.es('2027-08-16');
+select is(pg_temp.todo('g0816'), 'ok ok', 'general limpio');
+select pg_temp.es('2027-08-17');
+select pg_temp.aux(); select pg_temp.ing(30, 'IAU');
+select pg_temp.con();
+select is(pg_temp.pre('g0817'), 'ok', 'general del 17');
+select pg_temp.arquear('IAU', 29);
+insert into ids select 'contab2', pg_temp.ultimo();
+select is(pg_temp.err(format('select public.preparar_ajuste(%L, %L, %L, %L)', 'doble-4', (select v from ids where k = 'contab2'), 'Billete faltante', 'Acta ficticia')),
+  'ok', 'Contabilidad deja preparado su ajuste');
+select pg_temp.es('2027-08-18');
+select pg_temp.aux(); select pg_temp.ing(40, 'IAU');
+select is(pg_temp.pre('p0818'), 'ok', 'la auxiliar hace su precierre');
+select pg_temp.arquear('IAU', 69);
+insert into ids select 'parcial', pg_temp.ultimo();
+select pg_temp.con();
+select is(pg_temp.ajustar('doble-5', 'parcial'), 'ok', 'el ajuste dentro de un parcial sigue funcionando');
+select pg_temp.aux();
+select is(pg_temp.err(format('select public.reabrir_dia(%L, %L, %L)', 'r0818', pg_temp.mio(), 'Falta algo')), 'ok', 'reabre su parcial');
+select pg_temp.con();
+select matches(pg_temp.err(format('select public.autorizar_ajuste(%L)', (select id from app.arqueo_ajuste where clave = 'doble-4'))),
+  '^P0001: Después de este conteo se registró el ajuste AJ', 'el preparado antes ya no se autoriza, aunque el otro ajuste lleve fecha posterior');
+select public.reabrir_dia('r0817', pg_temp.general(), 'Prueba');
+
+-- ============================================================ segunda revisión: la pantalla y el precierre miran las mismas cajas
+select pg_temp.es('2027-08-23');
+select is(pg_temp.todo('g0823'), 'ok ok', 'general limpio');
+select pg_temp.es('2027-08-24');
+select pg_temp.con(); select pg_temp.ahorro(3);
+select pg_temp.es('2027-08-25');
+select pg_temp.adm();
+select public.asignar_caja('a0000000-0000-0000-0000-0000000000d2', 'ingresos', 'BOB', 'IAU');
+select pg_temp.aux2(); select pg_temp.ing(4, 'IAU');
+select is(pg_temp.pre('q0825'), 'ok', 'la otra persona precierra la compartida');
+select pg_temp.arquear('IAU');
+select is(pg_temp.cerrar(pg_temp.mio('a0000000-0000-0000-0000-0000000000d2')), 'ok', 'y la cierra');
+select pg_temp.es('2027-08-26');
+select pg_temp.aux();
+select is(public.cierre_estado() -> 'fechas', '["2027-08-26", "2027-08-25"]'::jsonb, 'a la auxiliar se le proponen los dos días');
+select is(pg_temp.err($$select public.precierre_dia('p0825', '2027-08-25')$$), 'ok', 'y el que se propone se puede precerrar');
+select is(pg_temp.cajas_de(pg_temp.mio()), 'AAU', 'con la caja que sigue abierta');
 
 select * from finish();
 rollback;
