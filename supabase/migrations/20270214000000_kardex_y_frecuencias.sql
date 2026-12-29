@@ -6,7 +6,7 @@
 --  4. Frecuencias: qué semanas debe y cuáles pagó cada uno.
 -- La web publicada sigue funcionando: solo se agregan campos; frecuencias_pendientes() no cambia.
 
-create function pg_temp.cambiar(p_def text, p_viejo text, p_nuevo text) returns text language plpgsql as $$
+create or replace function pg_temp.cambiar(p_def text, p_viejo text, p_nuevo text) returns text language plpgsql as $$
 declare
   v_n int := (length(p_def) - length(replace(p_def, p_viejo, ''))) / length(p_viejo);
 begin
@@ -16,7 +16,7 @@ begin
   return replace(p_def, p_viejo, p_nuevo);
 end $$;
 -- Parche por texto sobre la definición vigente: exactamente una coincidencia.
-create function pg_temp.parche(p_f regprocedure, p_viejo text, p_nuevo text) returns void language plpgsql as $$
+create or replace function pg_temp.parche(p_f regprocedure, p_viejo text, p_nuevo text) returns void language plpgsql as $$
 begin
   execute pg_temp.cambiar(pg_get_functiondef(p_f), p_viejo, p_nuevo);
 end $$;
