@@ -11,9 +11,9 @@ import { Reparto, cuadra, type FondoOpcion } from "./reparto";
 
 // Precio nuevo (solo Contabilidad). El reparto entre fondos se escribe aquí y tiene que sumar el precio: la base guarda las dos cosas o ninguna.
 // El del precio vigente es el de la cuenta que rige en la fecha escrita; un precio que ya tiene sucesor guarda el suyo y se corrige aquí.
-export function FormPrecio({ accion, concepto, naturaleza, precioInicial, hoy, fondos, reglas, precios, pideConfirmar }: {
+export function FormPrecio({ accion, concepto, naturaleza, precioInicial, hoy, fondos, reglas, precios, pideConfirmar, ayudaFecha }: {
   accion: (f: FormData) => Promise<Estado>; concepto: string; naturaleza: string; precioInicial: string; hoy: string;
-  fondos: FondoOpcion[]; reglas: Regla[]; precios: Tarifa[]; pideConfirmar: boolean;
+  fondos: FondoOpcion[]; reglas: Regla[]; precios: Tarifa[]; pideConfirmar: boolean; ayudaFecha?: string;
 }) {
   // Qué reparto se pide para la fecha escrita, con lo que ya se sabe de él. Sin reparto que pedir: undefined.
   const repartoEn = (f: string) => {
@@ -45,7 +45,7 @@ export function FormPrecio({ accion, concepto, naturaleza, precioInicial, hoy, f
       <Fragment key={firma}>
         <input type="hidden" name="concepto" value={concepto} />
         <Campo id="precio" name="precio" etiqueta="Precio (Bs)" inputMode="decimal" required value={precio} onChange={(e) => setPrecio(e.target.value)} />
-        <Campo id="desde-precio" name="desde" type="date" etiqueta="Rige desde" required value={fecha} ayuda="Puede ser una fecha futura. La nivelación de una gestión pasada usa el precio que regía en ella: cárgalo con una fecha de ese año. A un precio anterior con cobros solo se le corrige el reparto, con el mismo importe y la misma fecha."
+        <Campo id="desde-precio" name="desde" type="date" etiqueta="Rige desde" required value={fecha} ayuda={ayudaFecha ?? "Puede ser una fecha futura. La nivelación de una gestión pasada usa el precio que regía en ella: cárgalo con una fecha de ese año. A un precio anterior con cobros solo se le corrige el reparto, con el mismo importe y la misma fecha."}
           onChange={(e) => { setFecha(e.target.value); setRep((fechaReal(e.target.value) ? repartoEn(e.target.value)?.valores : null) ?? {}); }} />
         {anterior && <p className="hint frm-todo">En esa fecha ya hay un precio de {formatearBs(Math.round(anterior.precio * 100))}.</p>}
         {pideConfirmar && (
