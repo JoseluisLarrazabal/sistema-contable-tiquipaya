@@ -83,7 +83,8 @@ Mismo estilo que el recibo de ahorro, con varias filas de ítems. Se detalla cua
   2. En Chrome, al imprimir un recibo: destino la Epson TM-T20IV; en «Más opciones», tamaño del papel de rollo de 80 mm, márgenes «Ninguno», escala «Predeterminada» (100) y sin encabezados ni pies de página. Chrome lo recuerda.
   3. Para egresos, hojas de ruta y reportes se cambia el destino a la impresora de hojas, con papel carta.
 - En el diálogo de Chrome: escala 100 % y márgenes ninguno.
-- **Firefox (el que usa la contadora, foto del 29-dic):** con el papel de rollo bien elegido y márgenes «Predeterminado», el recibo salía al 68 % del ancho, porque Firefox descuenta esos márgenes de las medidas `vw`. Desde el 29-dic las medidas salen del ancho del propio recibo y llena el rollo con cualquier margen (comprobado con Firefox 162 y Chrome generando el papel). Ajustes: destino la Epson TM-T20IV-L, papel `Roll Paper 80 x 297 mm`, márgenes «Ninguno» y sin «Imprimir encabezados y pies de página».
+- **Papel de referencia:** el recibo de cobro impreso el 28-dic desde Firefox en Linux, aprobado por el CTO. En los navegadores de Windows tiene que salir igual.
+- **Firefox en Windows (foto del 29-dic; la contadora usa Chrome y probó también con este):** con el papel de rollo bien elegido y márgenes «Predeterminado», el recibo salía al 68 % del ancho, porque Firefox descuenta esos márgenes de las medidas `vw`. Desde el 29-dic las medidas salen del ancho del propio recibo y llena el rollo con cualquier margen (comprobado con Firefox 162 y Chrome generando el papel). Ajustes: destino la Epson TM-T20IV-L, papel `Roll Paper 80 x 297 mm`, márgenes «Ninguno» y sin «Imprimir encabezados y pies de página».
 
 ## Reglas comunes
 
