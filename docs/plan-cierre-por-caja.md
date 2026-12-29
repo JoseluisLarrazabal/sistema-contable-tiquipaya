@@ -23,8 +23,12 @@ Hoy un precierre frena todas las operaciones de esa fecha en todo el sindicato. 
 6. **La auxiliar reabre su propio parcial** mientras no lo haya cerrado (se equivocó o llegó un socio), con motivo y en la bitácora. Las cajas que venían de un general abierto vuelven a él. Lo cerrado, los pases, las anulaciones y lo ajeno siguen siendo de Contabilidad y Administración. Los ajustes de arqueo no cambian: la auxiliar cierra con la diferencia justificada.
 7. **Pantalla:** «Cierre del día» para la auxiliar solo con sus cajas. Contabilidad ve además los precierres parciales abiertos y puede cerrarlos o reabrirlos.
 8. Los cierres anteriores son generales: la migración no cambia ninguno.
-9. **El arqueo del día nuevo compara con el saldo de hoy.** Con un general anterior abierto, si la caja se movió después de esa fecha, el conteo de la auxiliar usa el saldo de hoy; el de Contabilidad sigue siendo el del día que cierra.
+9. **El arqueo del día nuevo compara con el saldo de hoy.** Con un general anterior abierto, si una caja propia de la auxiliar se movió después de esa fecha, su conteo usa el saldo de hoy; el de la caja del delegado y el de Contabilidad siguen siendo los del día que se cierra. Ese control no anula el conteo que Contabilidad hizo para el general.
 10. **Pase de un parcial atrasado:** si al cerrarlo Contabilidad ya cerró o precerró ese día, el pase lleva la fecha siguiente a la del general. Nunca escribe en ese día.
+11. **Ajuste de arqueo en un parcial atrasado:** lleva la fecha del parcial, aunque el general de un día posterior ya esté cerrado (es la diferencia de ese día).
+12. **Caja compartida:** el parcial toma solo las cajas propias que no estén ya cerradas para esa fecha (por un cierre de esa fecha o posterior, o por un pase fechado después). Si no queda ninguna, lo dice.
+13. **Días sin cerrar, caja por caja:** desde el último cierre que de verdad incluyó cada caja (la que nunca entró en uno, desde el primer cierre general). Las que están en un parcial abierto no avisan: ya se ven en «parciales».
+14. **Contabilidad ve los cierres de cada quien** desde el último cierre general: los de esa fecha en adelante y los que se cerraron después, sin tope.
 
 ## Archivos críticos
 
