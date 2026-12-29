@@ -11,14 +11,19 @@ export type DiferenciaCierre = {
   conteo_id: string; caja_id: string; caja_nombre: string; moneda: "BOB" | "USD"; diferencia: number | string; fecha: string; dia: string | null; ajustable: boolean; razon: string | null;
   ajuste: { id: string; motivo: string; respaldo: string; preparado_por: string | null; es_mio: boolean } | null;
 };
+export type CierreHecho = { fecha: string; hora: string; usuario: string | null; cajas?: string[];
+  arqueos?: string[]; sin_arqueo?: string[]; // para imprimirlos juntos, y las cajas sin arqueo; faltan si la base aún no tiene la migración
+  pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
+    id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] };
 export type EstadoCierre = {
+  // Cierre por caja (faltan si la base aún no tiene la migración). alcance «parcial»: la auxiliar, solo sus cajas.
+  alcance?: "general" | "parcial"; general?: string | null; bloqueo?: string | null; sin_caja?: boolean; fuera?: string[];
+  parciales?: { id: string; fecha: string; hora: string; usuario: string | null; manana: string; cajas: CajaCierre[] }[];
+  cierres_parciales?: CierreHecho[];
   hoy: string; dia: string; manana: string;
   precierre: { id: string; fecha: string; hora: string; usuario: string | null } | null;
   fechas: string[]; sin_cerrar_desde: string | null;
-  ultimo_cierre: { fecha: string; hora: string; usuario: string | null;
-    arqueos?: string[]; sin_arqueo?: string[]; // para imprimirlos juntos, y las cajas sin arqueo; faltan si la base aún no tiene la migración
-    pases: { caja: string; banco: string; moneda: "BOB" | "USD"; importe: number | string; recibo: string; fecha: string; anulado: boolean;
-      id: string; antes: string | null; motivo: string | null; sugerida: string | null }[] } | null;
+  ultimo_cierre: CierreHecho | null;
   cajas: CajaCierre[]; diferencias: DiferenciaCierre[]; autoriza_ajustes: boolean;
 };
 

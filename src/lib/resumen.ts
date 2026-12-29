@@ -8,7 +8,7 @@ import { avisosDePlazo, type Plazos } from "./plazos.ts";
 import { sumarDias } from "./reportes.ts";
 import type { EstadoCierre } from "./cierre.ts";
 
-type Cierre = Pick<EstadoCierre, "hoy" | "precierre" | "sin_cerrar_desde" | "ultimo_cierre" | "diferencias"> & { cajas: Pick<EstadoCierre["cajas"][number], "saldo">[] };
+type Cierre = Pick<EstadoCierre, "hoy" | "precierre" | "sin_cerrar_desde" | "ultimo_cierre" | "diferencias" | "parciales"> & { cajas: Pick<EstadoCierre["cajas"][number], "saldo">[] };
 type Deuda = { tipo: "cobrar" | "pagar"; moneda: string; saldo: number | string; estado: string };
 type Material = { nombre: string; activo: boolean; cantidad: number; minimo: number | null };
 type Paso = { titulo: string; ok: boolean; aviso: boolean };
@@ -33,6 +33,9 @@ export function porAtender(d: Datos): Pendiente[] {
     // Antes del primer cierre la base no dice desde cuándo falta (sin_cerrar_desde viene vacío).
     else if (!d.cierre.ultimo_cierre && !d.cierre.precierre && d.cierre.cajas.some((c) => Number(c.saldo) !== 0))
       r.push({ texto: "Todavía no se hizo ningún cierre del día", detalle: "Hay dinero en las cajas.", ruta: "/caja/cierre" });
+    // Cajas que alguien dejó en precierre: el cierre general no las incluye.
+    for (const x of d.cierre.parciales ?? []) if (x.fecha < d.cierre.hoy)
+      r.push({ texto: `Las cajas de ${x.usuario ?? "—"} del ${formatearFecha(x.fecha)} están sin cerrar`, detalle: "Quedan fuera del cierre general hasta que se cierren o se reabran.", ruta: "/caja/cierre" });
     for (const x of d.cierre.diferencias) {
       const n = Number(x.diferencia);
       r.push({ texto: `${x.caja_nombre}: diferencia de arqueo sin regularizar`,
