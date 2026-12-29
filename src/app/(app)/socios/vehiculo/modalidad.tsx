@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Campo } from "@/components/campo";
 import { Fecha } from "../campos";
-import { ETIQUETA_MODALIDAD, maxDesdeDerecho, MODALIDADES } from "@/lib/socios-entrada";
+import { ETIQUETA_MODALIDAD, maxDesdeDerecho, minDesdeDerecho, MODALIDADES } from "@/lib/socios-entrada";
 
 // Modalidad, número de móvil (solo radio móvil, ID-05) y herramienta. `pre` distingue los ids cuando el formulario edita.
 // `alta` (hoy, solo al registrar) pone la fecha de entrada, después de `children`: su ayuda depende de la modalidad.
@@ -46,7 +46,7 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta, ch
 export function CamposDerecho({ pre = "", name = "desde", motivo = "motivo" }: { pre?: string; name?: string; motivo?: string }) {
   return (
     <>
-      <Campo id={`${pre}derecho-desde`} name={name} type="date" max={maxDesdeDerecho()} etiqueta="Rige desde" ayuda="Cuenta la semana entera. Vacía: la semana en curso." />
+      <Campo id={`${pre}derecho-desde`} name={name} type="date" min={minDesdeDerecho()} max={maxDesdeDerecho()} etiqueta="Rige desde" ayuda="Cuenta la semana entera. Vacía: la semana en curso." />
       <Campo id={`${pre}derecho-motivo`} name={motivo} etiqueta="Carta o solicitud (obligatorio)" required maxLength={200} />
     </>
   );

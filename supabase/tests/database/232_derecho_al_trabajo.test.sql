@@ -2,7 +2,7 @@
 -- de la hoja. La marca rige por fecha, no cuenta para ningún beneficio y todo se paga en orden.
 -- Gestión 2027: del lunes 28-dic-2026 (semana 1); la 2028 empieza el 27-dic-2027. El 10-mar-2027 es miércoles de la semana 11.
 begin;
-select plan(41);
+select plan(71);
 
 create or replace function app.hoy(p_org uuid) returns date language sql stable as $$
   select coalesce((app.contingencia() ->> 'fecha')::date, current_setting('test.hoy')::date) $$;
@@ -110,28 +110,43 @@ select matches(pg_temp.marcar('a', true), 'ya paga derecho al trabajo', 'una sol
 select is((select motivo from app.audit_log where tabla = 'derecho_trabajo' order by id desc limit 1), 'carta 12', 'queda en la bitácora con el motivo');
 select matches(pg_temp.err(format('select public.guardar_vehiculo(%L, null, null, %L)', pg_temp.v('a'), 'radio_movil')), 'derecho al trabajo vigente', 'no cambia de modalidad con la marca puesta');
 
-select pg_temp.con();
-select public.guardar_hojas_previas(pg_temp.v('n'), 2027, 52, false, null);
 select matches(pg_temp.derecho(20, 'n', 60, pg_temp.lun(11)), 'la semana 11 de 2027 no paga derecho al trabajo', 'sin la marca no se cobra derecho al trabajo');
 select pg_temp.adm();
 
--- ============================================================ lo anterior se sigue debiendo como hoja
-select is(pg_temp.falta('a', 2027), 'falta 10 de 10', 'quedan 10 semanas de hoja: las anteriores a la marca, a Bs 90');
-select is(public.cobro_vehiculo(pg_temp.v('a')) ->> 'cobra', 'hoja', 'primero la pantalla de hojas');
-select matches(public.cobro_vehiculo(pg_temp.v('a')) -> 'derecho' ->> 'primero', 'primero se paga la hoja de ruta de la semana 1', 'y dice por qué');
+-- nunca hacia atrás, y solo con el concepto activo
+select matches(pg_temp.marcar('n', true, date '2027-03-01'), 'desde el lunes de la semana en curso \(08/03/2027\)', 'no se marca hacia atrás');
+select matches(pg_temp.marcar('a', false, date '2027-03-01'), 'desde el lunes de la semana en curso', 'ni se quita hacia atrás');
+select matches(pg_temp.err(format('select public.registrar_vehiculo_derecho(%L, %L, null, %L, %L, %L, null, %L)', 'Y0', 'hoja_ruta', '3009DER', pg_temp.v('socio'), 'carta', '2027-03-01')),
+  'desde el lunes de la semana en curso', 'tampoco en el alta');
+select is(pg_temp.marcar('n', true, date '2027-03-22'), 'ok', 'una marca a futuro');
+select is(public.cobro_vehiculo(pg_temp.v('n')) ->> 'cobra', 'hoja', 'hasta que rija sigue comprando hojas');
+select is(pg_temp.marcar('n', false), 'ok', 'y se puede cancelar');
+select is((select desde = hasta from app.derecho_trabajo where vehiculo_id = pg_temp.v('n')), true, 'cancelada antes de regir');
+update app.concepto set activo = false where org_id = pg_temp.org() and codigo = '20000';
+select is(pg_temp.marcar('n', true), 'falta configurar el concepto de derecho al trabajo, o está inactivo: sin él no se podría cobrar', 'sin concepto activo no se marca');
 select pg_temp.aux();
-select matches(pg_temp.derecho(1, 'a', 60, pg_temp.lun(11)), 'anterior al derecho al trabajo', 'no se cobra el derecho antes que las hojas');
+select is(pg_temp.derecho(21, 'a', 60, pg_temp.lun(11)), 'el concepto de derecho al trabajo 20000 está inactivo', 'y el cobro lo dice sin «de el»');
+select pg_temp.adm();
+update app.concepto set activo = true where org_id = pg_temp.org() and codigo = '20000';
+
+-- ============================================================ las hojas atrasadas de la gestión en curso no frenan el derecho
+select is(pg_temp.falta('a', 2027), 'falta 10 de 10', 'quedan 10 semanas de hoja: las anteriores a la marca, a Bs 90');
+select is(public.cobro_vehiculo(pg_temp.v('a')) ->> 'cobra', 'derecho_trabajo', 'la pantalla cobra el derecho aunque deba hojas de esta gestión');
+select is(public.cobro_vehiculo(pg_temp.v('a')) -> 'derecho' ->> 'primero', null, 'nada va antes');
+select is((public.cobro_vehiculo(pg_temp.v('a')) ->> 'precio')::numeric, 60::numeric, 'al precio configurado');
+select pg_temp.aux();
 select matches(pg_temp.hoja(2, 'a', 90, 0, pg_temp.lun(11)), 'paga derecho al trabajo, no hoja', 'una semana marcada no lleva hoja');
-select is(pg_temp.hoja(3, 'a', 900, 10, variadic array(select pg_temp.lun(n) from generate_series(1, 10) n)), 'ok', 'paga las 10 atrasadas como hoja');
-select pg_temp.flush();
-select is(pg_temp.falta('a', 2027), 'al_dia 0 de 10', 'sin deuda de hojas');
 
 -- ============================================================ el cobro en orden
-select is(public.cobro_vehiculo(pg_temp.v('a')) ->> 'cobra', 'derecho_trabajo', 'ahora la pantalla cobra el derecho al trabajo');
-select is((public.cobro_vehiculo(pg_temp.v('a')) ->> 'precio')::numeric, 60::numeric, 'al precio configurado');
 select matches(pg_temp.derecho(4, 'a', 60, pg_temp.lun(12)), 'el derecho al trabajo se paga en orden', 'no se salta la semana en curso');
 select matches(pg_temp.derecho(5, 'a', 60, pg_temp.lun(13)), 'aún no se puede cobrar', 'solo hasta la semana siguiente');
 select is(pg_temp.derecho(6, 'a', 120, pg_temp.lun(11), pg_temp.lun(12)), 'ok', 'la actual y la siguiente, en un recibo');
+select matches(pg_temp.derecho(22, 'a', 60, pg_temp.lun(11)), 'la semana 11 de 2027 ya está pagada', 'repetida: «la semana», no «la frecuencia»');
+select is(public.cobro_vehiculo(pg_temp.v('a')) ->> 'cobra', 'hoja', 'al día en el derecho, la pantalla ofrece las hojas atrasadas');
+select is(pg_temp.hoja(3, 'a', 900, 10, variadic array(select pg_temp.lun(n) from generate_series(1, 10) n)), 'ok', 'paga las 10 atrasadas como hoja');
+select pg_temp.flush();
+select is(pg_temp.falta('a', 2027), 'al_dia 0 de 10', 'sin deuda de hojas');
+select is(public.cobro_vehiculo(pg_temp.v('a')) ->> 'cobra', 'derecho_trabajo', 'sin hojas pendientes, otra vez el derecho');
 select pg_temp.flush();
 select is(pg_temp.asientos(6), '1110101 D 120.00 | 4110103 H 120.00 FON-BC', 'todo a 4110103 y al fondo Bolsa Común');
 select is((select serie from app.operacion where grupo_id = pg_temp.k(6)), 'DT', 'correlativo propio');
@@ -150,21 +165,31 @@ select is((select (r ->> 'copia') || ' ' || jsonb_array_length(r -> 'semanas') f
 select matches(pg_temp.marcar('a', false, pg_temp.lun(12)), 'la semana 12 de 2027 ya está pagada', 'lo pagado no cambia de clase');
 
 -- ============================================================ anulación, quitar la marca y el orden entre las dos clases
+select pg_temp.adm();
+select is(pg_temp.marcar('n', true), 'ok', 'otro que no paga nada: marcado en la semana 11');
 select pg_temp.con();
 select public.anular_recibos(array(select id from app.operacion where grupo_id = pg_temp.k(6)), 'cobrado por error'), pg_temp.flush();
 select set_config('test.hoy', '2027-03-31', true); -- semana 14
 select pg_temp.adm();
-select is(pg_temp.marcar('a', false, pg_temp.lun(13), 'carta 30'), 'ok', 'se quita desde la semana 13');
+select matches(pg_temp.marcar('a', false, pg_temp.lun(13)), 'desde el lunes de la semana en curso', 'quitar hacia atrás no perdona el derecho');
+select is(pg_temp.marcar('a', false, null, 'carta 30'), 'ok', 'se quita desde la semana en curso');
+select is(pg_temp.marcar('n', false), 'ok', 'al otro también');
 select pg_temp.aux();
-select matches(pg_temp.hoja(7, 'a', 180, 1, pg_temp.lun(13), pg_temp.lun(14)), 'debe derecho al trabajo desde la semana 11 de 2027', 'la hoja posterior espera');
-select is(pg_temp.derecho(8, 'a', 120, pg_temp.lun(11), pg_temp.lun(12)), 'ok', 'paga lo que debe del derecho');
-select is(pg_temp.hoja(9, 'a', 180, 1, pg_temp.lun(13), pg_temp.lun(14)), 'ok', 'y vuelve a comprar hojas');
+select matches(pg_temp.hoja(7, 'a', 90, 0, pg_temp.lun(14)), 'debe derecho al trabajo desde la semana 11 de 2027', 'la hoja posterior espera');
+select matches(pg_temp.hoja(23, 'n', 990, 10, variadic array(select pg_temp.lun(n) from generate_series(1, 10) n) || pg_temp.lun(14)),
+  'debe derecho al trabajo desde la semana 11 de 2027', 'pedida junto con las anteriores, tampoco');
+select is(pg_temp.hoja(24, 'n', 900, 10, variadic array(select pg_temp.lun(n) from generate_series(1, 10) n)), 'ok',
+  'las anteriores al derecho sí se nivelan solas');
+select is(pg_temp.derecho(8, 'a', 180, pg_temp.lun(11), pg_temp.lun(12), pg_temp.lun(13)), 'ok', 'paga lo que debe del derecho');
+select is(pg_temp.hoja(9, 'a', 180, 0, pg_temp.lun(14), pg_temp.lun(15)), 'ok', 'y vuelve a comprar hojas');
 select pg_temp.flush();
 
 -- ============================================================ gestiones: cada una a su precio
-select pg_temp.con();
-select public.guardar_hojas_previas(pg_temp.v('b'), 2027, 49, false, null);
 select set_config('test.hoy', '2027-12-08', true); -- semana 50
+select pg_temp.aux();
+select is(pg_temp.hoja(25, 'b', 4410, 49, variadic array(select pg_temp.lun(n) from generate_series(1, 49) n)), 'ok', 'compra las 49 anteriores');
+select pg_temp.flush();
+select pg_temp.adm();
 select is(pg_temp.marcar('b', true), 'ok', 'otro vehículo se marca desde la semana en curso');
 select set_config('test.hoy', '2028-01-05', true); -- semana 2 de 2028
 select pg_temp.aux();
@@ -177,6 +202,45 @@ select is(pg_temp.asientos(10), '1110101 D 320.00 | 4110103 H 320.00 FON-BC', 's
 select pg_temp.adm();
 insert into ids select 'x', public.registrar_vehiculo_derecho('X', 'hoja_ruta', null, '3001DER', pg_temp.v('socio'), 'solicitud a la contadora');
 select is((select desde from app.derecho_trabajo where vehiculo_id = pg_temp.v('x')), date '2028-01-03', 'alta: rige desde la semana en curso');
+
+-- ============================================================ alta a mitad de año: nada de hojas por lo anterior al alta
+select set_config('test.hoy', '2027-03-10', true);
+insert into ids select 'm', public.registrar_vehiculo_derecho('M', 'hoja_ruta', null, '3002DER', pg_temp.v('socio'), 'carta');
+select set_config('test.hoy', '2027-08-11', true);
+insert into ids select 'g', public.registrar_vehiculo_derecho('G', 'hoja_ruta', null, '3003DER', pg_temp.v('socio'), 'carta');
+select is(pg_temp.falta('m', 2027), 'al_dia 0 de 0', 'alta en marzo con la marca: ninguna hoja debida');
+select is(pg_temp.falta('g', 2027), 'al_dia 0 de 0', 'alta en agosto: tampoco');
+select set_config('test.hoy', '2028-01-05', true);
+select is((select count(*)::int from app.hojas_debidas(pg_temp.org(), pg_temp.v('m'), 2028))
+        + (select count(*)::int from app.hojas_debidas(pg_temp.org(), pg_temp.v('g'), 2028)), 0, 'en 2028 se les cobra sin nivelar');
+
+-- ============================================================ condonadas, semana 52 y gestiones pasadas
+select set_config('test.hoy', '2027-03-10', true);
+select pg_temp.veh('d', 'hoja_ruta', '1004AAA');
+select pg_temp.con();
+select is(pg_temp.err(format('select public.condonar_hoja(%L, 2027, 11, true, %L)', pg_temp.v('d'), 'feriado')), 'ok', 'se condona la semana 11');
+select matches(pg_temp.marcar('d', true), 'la semana 11 de 2027 está condonada', 'no se marca encima de una condonada');
+select is(pg_temp.marcar('d', true, date '2027-03-15'), 'ok', 'desde la siguiente, sí');
+select set_config('test.hoy', '2027-03-17', true);
+select matches(pg_temp.err(format('select public.condonar_hoja(%L, 2027, 12, true, %L)', pg_temp.v('d'), 'feriado')), 'paga derecho al trabajo: no se condona',
+  'una semana de derecho no se condona');
+select set_config('test.hoy', '2027-12-22', true); -- semana 52
+select pg_temp.veh('e', 'hoja_ruta', '1005AAA');
+select is(app.semana_52_por_vender(pg_temp.org(), pg_temp.v('e'), 2027, date '2027-12-22'), true, 'la 52 sin vender');
+select pg_temp.con();
+select public.condonar_hoja(pg_temp.v('e'), 2027, 52, true, 'feriado');
+select is(app.semana_52_por_vender(pg_temp.org(), pg_temp.v('e'), 2027, date '2027-12-22'), false, 'condonada no está por vender');
+select is(app.semana_52_por_vender(pg_temp.org(), pg_temp.v('d'), 2027, date '2027-12-22'), false, 'ni con derecho al trabajo');
+
+select set_config('test.hoy', '2027-03-10', true);
+select pg_temp.veh('p', 'hoja_ruta', '1006AAA');
+select public.guardar_hojas_previas(pg_temp.v('p'), 2026, 40, false, null);
+select pg_temp.adm();
+select is(pg_temp.marcar('p', true), 'ok', 'se marca con deuda de 2026');
+select is(public.cobro_vehiculo(pg_temp.v('p')) ->> 'cobra', 'hoja', 'la gestión pasada va primero');
+select matches(public.cobro_vehiculo(pg_temp.v('p')) -> 'derecho' ->> 'primero', 'hojas de ruta de la gestión 2026', 'y dice por qué');
+select pg_temp.aux();
+select matches(pg_temp.derecho(26, 'p', 60, pg_temp.lun(11)), 'primero se pagan las hojas de ruta de la gestión 2026', 'no se cobra el derecho antes');
 
 select * from finish();
 rollback;

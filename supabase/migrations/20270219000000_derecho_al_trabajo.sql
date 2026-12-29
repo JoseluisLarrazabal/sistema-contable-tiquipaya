@@ -91,35 +91,28 @@ returns table (gestion integer, semana integer, lunes date) language sql stable 
   order by 1, 2
 $$;
 
--- Las hojas anteriores al lunes p_lunes van antes que el derecho al trabajo de esa semana: null si no queda ninguna.
+-- Lo que va antes del derecho al trabajo de la semana p_lunes: lo mismo que hoy frena una hoja de ruta, las gestiones pasadas (null: nada).
+-- Las hojas atrasadas de la gestión en curso no lo frenan: se nivelan después (regla del CTO).
 create function app.derecho_hoja_pendiente(p_org uuid, p_vehiculo uuid, p_lunes date, p_hoy date) returns text
 language plpgsql stable set search_path = '' as $$
 declare
   v_gc int := app.gestion_en_curso(p_org, p_hoy);
   v_g int;
-  v_s int;
   v_f record;
 begin
   select s.gestion into v_g from app.semana_operativa(p_org, p_lunes) s;
-  if not app.hojas_autorizado(p_org, p_vehiculo) then
-    select * into v_f from app.hojas_debidas(p_org, p_vehiculo, least(v_g + 1, v_gc)) d order by d.gestion limit 1;
-    if found then
-      return case v_f.estado
-        when 'falta' then format('primero se pagan las hojas de ruta de la gestión %s: le faltan %s', v_f.gestion, v_f.faltante)
-        when 'revisar' then format('la gestión %s se pagó en parte con otra modalidad: Contabilidad tiene que revisarla antes de cobrar', v_f.gestion)
-        else format('falta cargar cuántas hojas compró en %s: lo carga la contadora', v_f.gestion) end;
-    end if;
+  if app.hojas_autorizado(p_org, p_vehiculo) or not app.hojas_revisar_anteriores(p_org, p_vehiculo, v_gc) then
+    return null;
   end if;
-  if v_g = v_gc and exists (select 1 from app.faltante_hojas_a(p_org, p_vehiculo, v_gc) f where f.estado = 'falta') then
-    select e.semana into v_s from app.semanas_en_servicio(p_org, v_gc, p_vehiculo) e
-    where e.lunes < p_lunes and not app.es_derecho(p_org, p_vehiculo, e.lunes)
-      and not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = v_gc and h.semana = e.semana)
-    order by e.semana limit 1;
-    if found then
-      return format('primero se paga la hoja de ruta de la semana %s: es anterior al derecho al trabajo', v_s);
-    end if;
+  -- una semana de derecho de una gestión ya pasada también espera las hojas de esa gestión
+  select * into v_f from app.hojas_debidas(p_org, p_vehiculo, least(v_g + 1, v_gc)) d order by d.gestion limit 1;
+  if not found then
+    return null;
   end if;
-  return null;
+  return case v_f.estado
+    when 'falta' then format('primero se pagan las hojas de ruta de la gestión %s: le faltan %s', v_f.gestion, v_f.faltante)
+    when 'revisar' then format('la gestión %s se pagó en parte con otra modalidad: Contabilidad tiene que revisarla antes de cobrar', v_f.gestion)
+    else format('falta cargar cuántas hojas compró en %s: lo carga la contadora', v_f.gestion) end;
 end $$;
 
 -- Orden entre las dos clases de semanas: el motivo por el que este cobro todavía no va, o null.
@@ -173,8 +166,10 @@ begin
   if p_activar is null then
     raise exception 'indica si paga hoja de ruta o derecho al trabajo' using errcode = 'P0001';
   end if;
-  if p_desde is not null and (not isfinite(p_desde) or p_desde not between v_hoy - 370 and v_hoy + 60) then
-    raise exception 'la fecha no puede ser de hace más de un año ni de dentro de más de dos meses' using errcode = 'P0001';
+  -- Nunca hacia atrás de la semana en curso: lo ya transcurrido se sigue debiendo como lo que era.
+  if p_desde is not null and (not isfinite(p_desde) or p_desde < date_trunc('week', v_hoy)::date or p_desde > v_hoy + 60) then
+    raise exception 'la fecha va desde el lunes de la semana en curso (%) hasta dos meses adelante', to_char(date_trunc('week', v_hoy), 'DD/MM/YYYY')
+      using errcode = 'P0001';
   end if;
   v_l := date_trunc('week', coalesce(p_desde, v_hoy))::date;
   -- El mismo candado que toma el cobro: nadie paga una semana mientras cambia de clase.
@@ -189,6 +184,16 @@ begin
     end if;
     if v_m.id is not null then
       raise exception 'el vehículo ya paga derecho al trabajo desde el %', to_char(v_m.desde, 'DD/MM/YYYY') using errcode = 'P0001';
+    end if;
+    if not exists (select 1 from app.concepto k where k.org_id = v_org and k.uso = 'derecho_trabajo' and k.activo) then
+      raise exception 'falta configurar el concepto de derecho al trabajo, o está inactivo: sin él no se podría cobrar' using errcode = 'P0001';
+    end if;
+    select c.gestion, c.semana into v_p from app.hoja_condonada c
+    where c.org_id = v_org and c.vehiculo_id = p_vehiculo and c.anulado_at is null and app.lunes_de(v_org, c.gestion, c.semana) >= v_l
+    order by c.gestion, c.semana limit 1;
+    if found then
+      raise exception 'la semana % de % está condonada: vuelve a «Sin pagar» en el Kardex o elige desde una semana posterior', v_p.semana, v_p.gestion
+        using errcode = 'P0001';
     end if;
   else
     if v_m.id is null then
@@ -222,6 +227,14 @@ begin
 end $$;
 revoke all on function public.marcar_derecho_trabajo(uuid, boolean, date, text) from public, anon;
 grant execute on function public.marcar_derecho_trabajo(uuid, boolean, date, text) to authenticated;
+
+-- Y al revés: una semana de derecho al trabajo no se condona.
+select pg_temp.parche('public.condonar_hoja(uuid,integer,integer,boolean,text)',
+  'if app.cobra_modalidad(v_veh.modalidad) is distinct from ''hoja'' then',
+  'if app.es_derecho(v_org, p_vehiculo, app.lunes_de(v_org, p_gestion, p_semana)) then
+    raise exception ''la semana % de % paga derecho al trabajo: no se condona'', p_semana, p_gestion using errcode = ''P0001'';
+  end if;
+  if app.cobra_modalidad(v_veh.modalidad) is distinct from ''hoja'' then');
 
 -- Alta con la marca, de una vez: rige desde la semana en curso salvo que se indique otra.
 create function public.registrar_vehiculo_derecho(p_codigo text, p_modalidad text, p_linea_id uuid, p_placa text, p_titular_id uuid, p_motivo text,
@@ -320,6 +333,9 @@ select pg_temp.parche('app.kardex_hoja_registrar()',
   end if;
   if v_uso = ''frecuencia_anual'' and (new.semana is not null or new.cantidad <> 1) then');
 
+select pg_temp.parche('app.kardex_hoja_registrar()',
+  'case when v_uso = ''nivelacion'' then ''la semana'' else', 'case when v_uso in (''nivelacion'', ''derecho_trabajo'') then ''la semana'' else');
+
 -- ---------------------------------------------------------------- las hojas no cuentan esas semanas
 -- Con fecha límite se mira el Canastón: allí el derecho al trabajo no rebaja el mínimo (no cuenta para ningún beneficio).
 select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)', 'v_falta int;', 'v_falta int;
@@ -338,9 +354,11 @@ select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)
         and (v_dt = 0 or not app.es_derecho(p_org, p_vehiculo, app.lunes_de(p_org, p_gestion, h.semana))));');
 select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)',
   'else v_hoja end;', 'else v_hoja end;
-    -- No se deben como hojas: el mínimo nunca pasa de las semanas que quedan.
+    -- El mínimo nunca pasa de las semanas que quedan como hoja: desde su alta y sin las de derecho al trabajo.
     if v_dt > 0 and p_limite is null then
-      v_minimo := greatest(0, least(v_minimo, v_cero - v_dt));
+      v_minimo := least(v_minimo, (select count(*)::int from generate_series(1, 52) n
+        where app.lunes_de(p_org, p_gestion, n) + 6 >= app.vehiculo_alta(p_org, p_vehiculo)
+          and not app.es_derecho(p_org, p_vehiculo, app.lunes_de(p_org, p_gestion, n))));
     end if;');
 select pg_temp.parche('app.faltante_hojas_a(uuid,uuid,integer,integer,date,date)',
   'else c.tipo end from app.kardex_cobro c
@@ -356,12 +374,8 @@ returns boolean language sql stable set search_path = '' as $$
                      and not app.es_derecho(p_org, p_vehiculo, app.lunes_de(p_org, h.gestion, h.semana)))
 $$;
 -- La semana 52 con derecho al trabajo no es una hoja que todavía se venda.
-create or replace function app.semana_52_por_vender(p_org uuid, p_vehiculo uuid, p_gestion integer, p_hoy date)
-returns boolean language sql stable set search_path = '' as $$
-  select exists (select 1 from app.semanas_cobrables(p_org, p_hoy) s where s.gestion = p_gestion and s.semana = 52
-                 and not app.es_derecho(p_org, p_vehiculo, s.lunes))
-     and not exists (select 1 from app.semana_pagada h where h.org_id = p_org and h.vehiculo_id = p_vehiculo and h.gestion = p_gestion and h.semana = 52)
-$$;
+select pg_temp.parche('app.semana_52_por_vender(uuid,uuid,integer,date)',
+  's.semana = 52)', 's.semana = 52 and not app.es_derecho(p_org, p_vehiculo, s.lunes))');
 -- Quien pagó derecho al trabajo el año anterior no «vuelve»: estaba trabajando.
 select pg_temp.parche('app.semanas_retorno(uuid,uuid,integer,date)',
   '-- exento (también el incorporado después) y sin datos no entran',
@@ -422,6 +436,10 @@ begin
     '% se paga en orden, desde la semana más antigua'', v_placa, v_i, v_g, case when p_uso = ''derecho_trabajo'' then ''el derecho al trabajo'' else ''la frecuencia'' end');
   perform pg_temp.parche(v_f, 'when ''frecuencia_camioneta'' then ''la frecuencia de camionetas'' else',
     'when ''frecuencia_camioneta'' then ''la frecuencia de camionetas'' when ''derecho_trabajo'' then ''el derecho al trabajo'' else');
+  perform pg_temp.parche(v_f, 'concepto de % (fijar_uso_concepto)'', replace(v_et, ''hojas de ruta'', ''hoja de ruta'')',
+    'concepto de % (fijar_uso_concepto)'', replace(replace(v_et, ''hojas de ruta'', ''hoja de ruta''), ''el derecho'', ''derecho'')');
+  perform pg_temp.parche(v_f, 'el concepto de % % está inactivo'', replace(v_et, ''hojas de ruta'', ''hoja de ruta'')',
+    'el concepto de % % está inactivo'', replace(replace(v_et, ''hojas de ruta'', ''hoja de ruta''), ''el derecho'', ''derecho'')');
   perform pg_temp.parche(v_f, 'v_pal := case when v_mod = ''hoja'' then', 'v_pal := case when v_mod = ''hoja'' and p_uso <> ''derecho_trabajo'' then');
   perform pg_temp.parche(v_f, 'or (p_uso = ''frecuencia_semanal'' and v_corresponde not in',
     'or (p_uso = ''derecho_trabajo'' and v_corresponde <> ''hoja'') or (p_uso = ''frecuencia_semanal'' and v_corresponde not in');
@@ -430,8 +448,8 @@ begin
     'for v_g in select distinct g from unnest(v_gs) g where p_uso <> ''derecho_trabajo'' loop');
   perform pg_temp.parche(v_f, 'perform 1 from app.persona p where p.org_id = v_org and p.id = v_titular for share;',
     'perform 1 from app.persona p where p.org_id = v_org and p.id = v_titular for share;
-  if app.derecho_orden(v_org, p_vehiculo, p_uso, v_lunes[1], p_gestion, v_hoy) is not null then
-    raise exception ''%'', app.derecho_orden(v_org, p_vehiculo, p_uso, v_lunes[1], p_gestion, v_hoy) using errcode = ''P0001'';
+  if app.derecho_orden(v_org, p_vehiculo, p_uso, v_lunes[cardinality(v_lunes)], p_gestion, v_hoy) is not null then
+    raise exception ''%'', app.derecho_orden(v_org, p_vehiculo, p_uso, v_lunes[cardinality(v_lunes)], p_gestion, v_hoy) using errcode = ''P0001'';
   end if;');
 end $$;
 
@@ -440,6 +458,8 @@ create function public.cobrar_derecho(p_clave uuid, p_vehiculo uuid, p_lunes dat
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
   perform app.exigir_rol('ADM', 'CON', 'AUX');
+  -- Vehículo bloqueado (feat/socios-bloqueados): el disparador bloqueado_no_compra de app.kardex_cobro ya rechaza la semana en curso y las
+  -- futuras, también aquí. Si el bloqueo debe frenar además lo atrasado, va aquí: app.bloqueo_de(app.org_actual(), p_vehiculo).
   return app.cobrar('derecho_trabajo', p_clave, p_vehiculo, p_lunes, null, null, p_total_esperado, p_precio => p_precio, p_caja => p_caja);
 end $$;
 revoke all on function public.cobrar_derecho(uuid, uuid, date[], numeric, numeric, text) from public, anon;
@@ -468,7 +488,10 @@ begin
   perform pg_temp.parche(v_f, 'v_semanal := coalesce(v_cobra <> ''frecuencia_anual'', false);',
     'if v_cobra = ''hoja'' then
     select min(d.lunes) into v_dt from app.derecho_atrasadas(v_org, v_veh.id, v_hoy + 7) d where d.lunes <= v_hoy;
-    if v_dt is null and app.es_derecho(v_org, v_veh.id, date_trunc(''week'', v_hoy)::date) then
+    -- al día en derecho pero le faltan hojas de la gestión (anteriores a la marca): la pantalla las ofrece para nivelarlas
+    -- shortcut: entonces la semana siguiente de derecho se paga junto con la actual o el lunes; un selector si la ventanilla lo pide
+    if v_dt is null and app.es_derecho(v_org, v_veh.id, date_trunc(''week'', v_hoy)::date)
+       and not exists (select 1 from app.faltante_hojas_a(v_org, v_veh.id, app.gestion_en_curso(v_org, v_hoy)) f where f.estado = ''falta'') then
       v_dt := date_trunc(''week'', v_hoy)::date;
     end if;
     if v_dt is not null then
@@ -485,13 +508,13 @@ begin
     'app.debidas(v_cobra, v_org, v_veh.id, v_hoy, (select max(x.lunes) from app.semanas_vendibles(v_org, v_cobra, v_hoy) x) + 7) where v_cobra <> ''hoja''');
   perform pg_temp.parche(v_f, 'if v_cobra <> ''hoja'' and coalesce(v_sin_datos, v_revisar) is null then',
     'if v_cobra = ''derecho_trabajo'' or v_cobra <> ''hoja'' and coalesce(v_sin_datos, v_revisar) is null then');
-  perform pg_temp.parche(v_f, 'return app.cobro_vehiculo_habitual(',
-    'if exists (select 1 from app.derecho_trabajo d where d.org_id = v_org and d.vehiculo_id = v_veh.id and (d.hasta is null or d.hasta > v_hoy)) or v_dt is not null then
-    v_res := v_res || jsonb_build_object(''derecho'', jsonb_build_object(
-      ''desde'', (select max(d.desde) from app.derecho_trabajo d where d.org_id = v_org and d.vehiculo_id = v_veh.id and (d.hasta is null or d.hasta > d.desde)),
-      ''primero'', v_primero));
-  end if;
-  return app.cobro_vehiculo_habitual(');
+  perform pg_temp.parche(v_f, 'app.cobro_vehiculo_deudas(v_org, v_veh.id, v_res)',
+    'app.cobro_vehiculo_deudas(v_org, v_veh.id, v_res || case
+      when v_dt is not null or exists (select 1 from app.derecho_trabajo d where d.org_id = v_org and d.vehiculo_id = v_veh.id and (d.hasta is null or d.hasta > v_hoy))
+      then jsonb_build_object(''derecho'', jsonb_build_object(
+        ''desde'', (select max(d.desde) from app.derecho_trabajo d where d.org_id = v_org and d.vehiculo_id = v_veh.id and (d.hasta is null or d.hasta > d.desde)),
+        ''primero'', v_primero))
+      else ''{}''::jsonb end)');
 end $$;
 
 -- ---------------------------------------------------------------- configuración
