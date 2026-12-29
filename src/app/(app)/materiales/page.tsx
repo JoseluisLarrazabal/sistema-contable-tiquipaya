@@ -14,6 +14,7 @@ import { escribe, LECTURA } from "@/lib/menu";
 import { exigirRol } from "@/lib/sesion";
 import { crearCliente } from "@/lib/supabase/server";
 import { guardarMinimo } from "./acciones";
+import { Precio } from "./precio";
 import { AnularInicial } from "./anular-inicial";
 import { CampoUnidad } from "./unidad";
 import { HojaStock } from "./hoja-stock";
@@ -22,6 +23,8 @@ import { exigirLectura, type Material, type MaterialPeriodo, type Movimiento } f
 export const metadata = { title: "Materiales" };
 
 const CLASES: Record<Movimiento["clase"], string> = { inicial: "Existencia inicial", compra: "Compra", venta: "Venta", ajuste: "Ajuste por conteo", valoracion: "Ajuste de valor", anulacion: "Anulación" };
+const corregir = (articulo: string, que: "valor" | "unidades") => `/materiales/contar?${new URLSearchParams({ articulo, que })}`;
+const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const bs = (n: number | string) => formatearMonto(aCentavos(Number(n)));
 
 export default function Page({ searchParams }: PageProps<"/materiales">) {
@@ -38,7 +41,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
   const sp = await searchParams;
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const hoy = hoyIso();
-  const [pedidoDesde, pedidoHasta, codigo] = [uno(sp.desde), uno(sp.hasta), uno(sp.articulo) ?? ""];
+  const [pedidoDesde, pedidoHasta, codigo, buscado] = [uno(sp.desde), uno(sp.hasta), uno(sp.articulo) ?? "", (uno(sp.buscar) ?? "").trim()];
   // Sin fechas: el stock de hoy, como siempre. Con ellas, el del rango (solo «desde»: hasta hoy); no hay tope de días.
   const p = validarPeriodo(pedidoDesde, pedidoHasta || (pedidoDesde ? hoy : undefined), hoy, Infinity);
   const rango = p.ok && p.explicito ? { desde: p.desde, hasta: p.hasta } : null;
@@ -53,6 +56,8 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
   const filas = r.data as Material[];
   const elegido = p.ok ? filas.find((f) => f.codigo === codigo) : undefined;
   const movs = (m?.data ?? []) as Movimiento[];
+  const claves = sinTildes(buscado).split(/\s+/);
+  const visibles = filas.filter((f) => { const t = sinTildes(`${f.codigo} ${f.nombre}`); return claves.every((c) => t.includes(c)); });
   const total = filas.reduce((a, f) => a + aCentavos(Number(f.valor)), 0);
   const ruta = (articulo: string) => `/materiales?${new URLSearchParams({ articulo, ...rango })}`;
   const cab = { org: ctx.orgNombre, usuario: ctx.nombre,
@@ -61,10 +66,11 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
   return (
     <section className="view soc" aria-labelledby="titulo">
       <div className="rep-ui inv-bloque">
+        {elegido && <p className="migas"><Link href={rango ? `/materiales?${new URLSearchParams(rango)}` : "/materiales"}>← Todos los materiales</Link></p>}
         <div className="sec-head inv-cab">
-          <h1 id="titulo" className="h1-soc">Materiales</h1>
-          <Link href="/materiales/ventas" className="enlace">Ventas por periodo</Link>
-          {actua && (
+          <h1 id="titulo" className="h1-soc">{elegido ? elegido.nombre : "Materiales"}</h1>
+          {!elegido && <Link href="/materiales/ventas" className="enlace">Ventas por periodo</Link>}
+          {actua && !elegido && (
             <div className="soc-alta">
               {ctx.rol === "CON" && <Link href="/materiales/nuevo" className="enlace">Nuevo artículo</Link>}
               <Link href="/materiales/inicial" className="enlace">Existencia inicial</Link>
@@ -73,6 +79,42 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
             </div>
           )}
         </div>
+        {elegido && (
+          <>
+            {!elegido.activo && <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>Este artículo está inactivo: no se ofrece al vender.</span></p>}
+            <ul className="inv-ficha" aria-label={`Datos de ${elegido.nombre}`}>
+              <li>
+                <h2>Precio de venta</h2>
+                <b className="num">{elegido.precio === null ? "Sin precio" : `Bs ${bs(elegido.precio)}`}</b>
+                <span className="hint">Lo que paga el socio por cada {elegido.unidad.toLowerCase()}.</span>
+                {ctx.rol === "CON" && <Precio articulo={elegido} />}
+              </li>
+              <li>
+                <h2>Precio de compra (costo)</h2>
+                <b className="num">{elegido.cantidad ? `Bs ${bs(Number(elegido.valor) / elegido.cantidad)}` : "—"}</b>
+                <span className="hint">{elegido.cantidad ? <>Sale de tus compras: Bs {bs(elegido.valor)} entre {elegido.cantidad}.</> : "Sale de tus compras: hoy no queda ninguno."}</span>
+                {actua && elegido.cantidad > 0 && <Link className="btn" href={corregir(elegido.codigo, "valor")}>Corregir costo</Link>}
+              </li>
+              <li>
+                <h2>Stock</h2>
+                <b className="num">{elegido.cantidad}</b>
+                <span className="hint">{elegido.minimo === null ? "Sin stock mínimo." : <>Mínimo {elegido.minimo}.{elegido.cantidad < elegido.minimo && " Quedan menos del mínimo."}</>}</span>
+                {actua && <Link className="btn" href={corregir(elegido.codigo, "unidades")}>Corregir cantidad</Link>}
+              </li>
+            </ul>
+            {elegido.precio !== null && elegido.cantidad > 0 && elegido.precio < Number(elegido.valor) / elegido.cantidad && (
+              <p className="warn" role="note"><Icono nombre="triangle-alert" /><span>Se vende por debajo de lo que costó: se pierden Bs {bs(Number(elegido.valor) / elegido.cantidad - elegido.precio)} en cada venta. Revisa cuál de los dos está mal.</span></p>
+            )}
+          </>
+        )}
+        {!elegido && !rango && p.ok && (
+          <form method="get" className="fecha-form" role="search">
+            <label htmlFor="buscar">Buscar artículo</label>
+            <input id="buscar" name="buscar" type="search" className="input" autoComplete="off" defaultValue={buscado} placeholder="Ej.: letrero 120" />
+            <button type="submit" className="btn">Buscar</button>
+            {buscado && <Link href="/materiales" className="btn">Ver todos</Link>}
+          </form>
+        )}
         <form method="get" className="fecha-form">
           {codigo && <input type="hidden" name="articulo" value={codigo} />}
           <label htmlFor="desde">Desde</label>
@@ -81,23 +123,24 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
           <FechaTexto id="hasta" name="hasta" className="input" defaultValue={rango?.hasta ?? pedidoHasta ?? ""} max={hoy} />
           <button type="submit" className="btn">Ver</button>
           {(rango || !p.ok) && <Link href={codigo ? `/materiales?articulo=${encodeURIComponent(codigo)}` : "/materiales"} className="btn">Ver el stock de hoy</Link>}
-          {p.ok && <BotonImprimir texto="Imprimir stock" />}
+          {p.ok && !elegido && <BotonImprimir texto="Imprimir stock" />}
         </form>
         {!p.ok && <p className="err" role="alert"><Icono nombre="circle-alert" />{p.mensaje}</p>}
         {rango && <p className="hint">Estás viendo el stock de esas fechas, no el de hoy. Comprar y ajustar siempre usan el de hoy.</p>}
       </div>
-      {rango ? <HojaStock {...cab} {...rango} periodo={s!.data as MaterialPeriodo[]} ruta={ruta} />
-        : p.ok && <div className="rep-solo"><HojaStock {...cab} hoy={hoy} filas={filas} /></div>}
+      {!elegido && (rango ? <HojaStock {...cab} {...rango} periodo={s!.data as MaterialPeriodo[]} ruta={ruta} />
+        : p.ok && <div className="rep-solo"><HojaStock {...cab} hoy={hoy} filas={filas} /></div>)}
       <div className="rep-ui inv-bloque">
-      {p.ok && !rango && (<>
+      {p.ok && !rango && !elegido && (<>
       <div className="recent" role="region" aria-label="Existencias" tabIndex={0}>
         <table className="tbl cta-tabla inv-tbl">
-          <thead><tr><th scope="col">Artículo</th><th scope="col">Unidad</th><th scope="col" className="num">Stock</th><th scope="col" className="num">Stock mínimo</th><th scope="col" className="num">Costo por unidad (Bs)</th><th scope="col" className="num">Precio de venta (Bs)</th><th scope="col" className="num">Costo del stock (Bs)</th><th scope="col" className="num">Cuenta</th></tr></thead>
+          <thead><tr><th scope="col">Artículo</th><th scope="col">Unidad</th><th scope="col" className="num">Stock</th><th scope="col" className="num">Stock mínimo</th><th scope="col" className="num">Costo por unidad (Bs)</th><th scope="col" className="num">Precio de venta (Bs)</th><th scope="col" className="num">Costo del stock (Bs)</th><th scope="col" className="num">Cuenta</th><th scope="col"><span className="sr-only">Abrir</span></th></tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={8} className="vacio">Todavía no hay artículos.{actua && " El primero lo crea Contabilidad con «Nuevo artículo»."}</td></tr>}
-            {filas.map((f) => (
+            {filas.length > 0 && visibles.length === 0 && <tr><td colSpan={9} className="vacio">Ningún artículo coincide con «{buscado}».</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={9} className="vacio">Todavía no hay artículos.{actua && " El primero lo crea Contabilidad con «Nuevo artículo»."}</td></tr>}
+            {visibles.map((f) => (
               <tr key={f.codigo}>
-                <td><Link href={ruta(f.codigo)} aria-current={f.codigo === codigo ? "true" : undefined}>{f.nombre}</Link>{!f.activo && <span className="tag-void">Inactivo</span>}</td>
+                <td><Link href={ruta(f.codigo)}>{f.nombre}</Link>{!f.activo && <span className="tag-void">Inactivo</span>}</td>
                 <td>{f.unidad}</td>
                 <td className="num">{f.cantidad}{f.activo && f.minimo !== null && f.cantidad < f.minimo && <span className="tag-void">Bajo</span>}</td>
                 <td className="num">{f.minimo ?? "—"}</td>
@@ -105,6 +148,7 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
                 <td className="num">{f.precio === null ? "Sin precio" : bs(f.precio)}</td>
                 <td className="num">{bs(f.valor)}</td>
                 <td className="num">{f.cuenta}</td>
+                <td><Link href={ruta(f.codigo)} className="enlace">{actua ? "Editar" : "Ver"}<span className="sr-only"> {f.nombre}</span></Link></td>
               </tr>
             ))}
           </tbody>
@@ -116,8 +160,8 @@ async function Materiales({ searchParams }: { searchParams: PageProps<"/material
       {elegido && (
         <>
           <div className="sec-head">
-            <h2 className="sec">Movimientos de {elegido.nombre}{rango && `, del ${formatearFecha(rango.desde)} al ${formatearFecha(rango.hasta)}`}</h2>
-            {ctx.rol === "CON" && <Link href={`/configuracion/conceptos/${encodeURIComponent(elegido.codigo)}`}>Cambiar precio</Link>}
+            <h2 className="sec">Movimientos{rango && `, del ${formatearFecha(rango.desde)} al ${formatearFecha(rango.hasta)}`}</h2>
+            {actua && <span className="hint">¿Una compra mal cargada? Anúlala aquí y regístrala de nuevo.</span>}
           </div>
           <div className="recent" role="region" aria-label={`Movimientos de ${elegido.nombre}`} tabIndex={0}>
             <table className="tbl tbl-fija cta-mov">
