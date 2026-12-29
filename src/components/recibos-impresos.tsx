@@ -27,7 +27,7 @@ export function useAjuste(): [Ajuste, (a: Ajuste) => void] {
 }
 
 // Una hoja carta por recibo. Se pinta en el body (portal) y solo se ve al imprimir: la pantalla del cajero queda oculta con @media print.
-// Los recibos de un cobro salen juntos en un RECIBO-COBRO; con `hoja`, solo las hojas de ruta (formulario preimpreso, otro papel).
+// Los recibos de un cobro salen juntos en un RECIBO-COBRO; con `hoja`, solo las hojas de ruta (formulario preimpreso, en papel oficio).
 export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpreso[]; ajuste: Ajuste; hoja?: boolean }) {
   const { cobro, aparte, hojas } = armarImpresion(recibos);
   const enRollo = (r: ReciboImpreso) => ajuste.papel === "rollo" && !hoja && vaEnRollo(r);
@@ -49,7 +49,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
         // Los comprobantes ocupan la carta entera en papel blanco.
         const comprobante = formato === "eg" || formato === "ing";
         return (
-          <section className={comprobante ? "pag pag-eg" : "pag"} key={`${r.operacion_id}-${i}`}>
+          <section className={comprobante ? "pag pag-eg" : formato === "hr" ? "pag pag-hr" : "pag"} key={`${r.operacion_id}-${i}`}>
             <div className="cal">
               {formato === "hr" ? <HojaRuta r={r} /> : formato === "eg" ? <Egreso r={r} /> : formato === "ing" ? <Ingreso r={r} /> : <Ahorro r={r} />}
               {sello && <div className={`sello sello-${formato === "ing" ? "eg" : formato}`}>{sello}</div>}
@@ -65,7 +65,7 @@ export function RecibosImpresos({ recibos, ajuste, hoja }: { recibos: ReciboImpr
 // Sin tamaño propio: el recibo empieza arriba en la hoja de la impresora y el controlador recorta el papel que sobra. Con un alto declarado, Chrome lo
 // centraba en esa hoja y llenaba el hueco con la fecha, la dirección y «1/1» (visto en la Epson TM-T20IV).
 function Rollo({ hojas }: { hojas: { clave: string; contenido: React.ReactNode }[] }) {
-  return hojas.map((h) => <article className="tk" key={h.clave}>{h.contenido}</article>);
+  return hojas.map((h) => <article className="tk" key={h.clave}><div className="tk-cuerpo">{h.contenido}</div></article>);
 }
 
 // Con carga inmediata: la copia de impresión está oculta en pantalla y una imagen diferida no llegaría al papel.
@@ -78,7 +78,7 @@ function TicketRollo({ t }: { t: Ticket }) {
   return (
     <>
       <div className="tk-cab"><Emblema /><h1>{t.titulo}</h1></div>
-      <p className="tk-num">N.º {t.numero}</p>
+      <p className="tk-num">N.º {t.numero.split(" · ").map((n, i, l) => <span key={n}>{n}{i < l.length - 1 ? " · " : ""}</span>)}</p>
       <p className="tk-centro">{LUGAR}, {f.dia}/{f.mes}/{f.anio} · {t.hora}</p>
       {t.sello && <p className="tk-sello">{t.sello}</p>}
       <dl>{t.datos.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

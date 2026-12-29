@@ -240,7 +240,7 @@ select pg_temp.como('VEN');
 select lives_ok($$select * from public.movimientos_caja(pg_temp.caja('ING'), '2028-01-02', '2027-12-31')$$, 'Ventas mira las cajas en un rango');
 select throws_ok($$select public.resumen_dia('2028-01-02', '2027-12-31')$$, '42501', null, 'pero no el resumen');
 select pg_temp.como('AUX');
-select throws_ok($$select * from public.caja_diaria('2028-01-02', '2027-12-31')$$, '42501', null, 'AUX no ve cajas');
+select throws_ok($$select * from public.movimientos_caja(pg_temp.caja('ING'), '2028-01-02', '2027-12-31')$$, '42501', null, 'AUX no ve la caja de otra persona');
 
 select * from finish();
 rollback;

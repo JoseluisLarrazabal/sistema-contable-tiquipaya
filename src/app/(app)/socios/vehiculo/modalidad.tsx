@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { Campo } from "@/components/campo";
-import { Fecha } from "../campos";
+import { Fecha, SelectLinea, type Linea } from "../campos";
 import { ETIQUETA_MODALIDAD, maxDesdeDerecho, minDesdeDerecho, MODALIDADES } from "@/lib/socios-entrada";
 
 // Modalidad, número de móvil (solo radio móvil, ID-05) y herramienta. `pre` distingue los ids cuando el formulario edita.
-// `alta` (hoy, solo al registrar) pone la fecha de entrada, después de `children`: su ayuda depende de la modalidad.
-export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta, children }: { pre?: string; modalidad?: string; nroMovil?: string | null; doble?: boolean; alta?: string; children?: React.ReactNode }) {
+// `alta` (hoy y las categorías, solo al registrar) pone la categoría y la fecha de entrada: lo que piden depende de la modalidad.
+export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta }: { pre?: string; modalidad?: string; nroMovil?: string | null; doble?: boolean; alta?: { hoy: string; lineas: Linea[] } }) {
   const [elegida, setElegida] = useState(modalidad ?? "hoja_ruta");
   const [derecho, setDerecho] = useState(false);
+  const [linea, setLinea] = useState("");
   return (
     <>
       <div className="field">
@@ -26,7 +27,15 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta, ch
           <option value="true">Doble (chofer)</option>
         </select>
       </div>
-      {children}
+      {alta && (
+        <>
+          <SelectLinea id={`${pre}linea`} lineas={alta.lineas} etiqueta={elegida === "hoja_ruta" ? "Categoría" : "Categoría (opcional)"} vacio={elegida === "hoja_ruta" ? "Elige la categoría" : "Sin categoría"} alElegir={setLinea} />
+          {linea && <label className="chk">
+            <input type="checkbox" name="afiliar" defaultChecked />
+            <span>Afiliar al titular a esta categoría</span>
+          </label>}
+        </>
+      )}
       {alta && elegida === "hoja_ruta" && (
         <>
           <label className="chk">
@@ -37,7 +46,7 @@ export function CamposModalidad({ pre = "", modalidad, nroMovil, doble, alta, ch
           {!derecho && <Campo id={`${pre}ahorro`} name="ahorro" className="input num" inputMode="decimal" etiqueta="Ahorro habitual por semana (Bs), opcional" ayuda="Cobrar lo propone al vender sus hojas." />}
         </>
       )}
-      {alta && <Fecha id="desde" hoy={alta} etiqueta="Vigente desde"
+      {alta && <Fecha id="desde" hoy={alta.hoy} etiqueta="Vigente desde"
         ayuda={`Fecha en que entró al sindicato.${elegida === "hoja_ruta" ? " Si entró después del 1 de julio, cumple con 27 hojas." : ""} Vacía: hoy.`} />}
     </>
   );

@@ -16,11 +16,11 @@ insert into catalogo values
   ('consulta', 'ADM CON VEN FIS', 'reporte_nivelaciones'),
   ('consulta', 'ADM CON AUX SEC', 'cajas_sin_arqueo'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'arqueo_datos arqueo_detalle arqueos_anteriores cajas_arqueo cajas_visibles'),
-  ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones caja_diaria cierre_configuracion cierre_estado
+  ('consulta', 'ADM CON VEN FIS', 'usuarios_de_caja bitacora bitacora_opciones cierre_configuracion cierre_estado
      elegibilidad_canaston estado_configuracion
-     asiento_de_recibo asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones movimientos_caja reporte_caja reporte_ingresos
+     asiento_de_recibo asiento_ficha ficha_obligacion huellas_planes kardex_vehiculo libro_diario libro_mayor libro_opciones libro_subcuentas lista_obligaciones reporte_caja reporte_ingresos
      resumen_ingresos semanas_sin_comprar sin_resolver_plan sumas_y_saldos tipos_cambio'),
-  ('consulta', 'ADM CON AUX VEN FIS', 'cobro_vehiculo frecuencias_pendientes hojas_reporte ingresos_de_hoy recibos_de_grupo semanas_vehiculo ultimos_cobros'),
+  ('consulta', 'ADM CON AUX VEN FIS', 'caja_diaria movimientos_caja cobro_vehiculo frecuencias_pendientes hojas_reporte ingresos_de_hoy recibos_de_grupo semanas_vehiculo ultimos_cobros'),
   ('consulta', 'ADM CON AUX SEC VEN FIS', 'ahorro_de_persona ahorro_movimientos ahorros_de_hoy avisos_plazo buscar_socios mi_contexto tipo_cambio_del_dia'),
   ('consulta', 'ADM CON AUX SEC VEN', 'ahorro_por_clave'),
   ('consulta', 'ADM CON AUX', 'ingreso_por_clave'),
@@ -44,7 +44,10 @@ insert into catalogo values
      dar_baja_activo dar_baja_afiliacion dar_baja_vehiculo desactivar_plan desmarcar_cuenta_deuda fijar_uso_concepto guardar_activo guardar_activo_categoria guardar_caja guardar_centro_costo guardar_concepto
      guardar_cuenta guardar_cuenta_bancaria guardar_linea guardar_persona guardar_regla guardar_regla_simple guardar_tipo_cambio guardar_vehiculo
      importar_plan_cuentas importar_plan_cuentas_si marcar_cuenta_deuda reactivar_vehiculo registrar_egreso registrar_traspaso
-     registrar_vehiculo registrar_vehiculo_baja transferir_vehiculo marcar_derecho_trabajo registrar_vehiculo_derecho dar_baja_socio cambiar_categoria'),
+     registrar_vehiculo registrar_vehiculo_baja transferir_vehiculo marcar_derecho_trabajo registrar_vehiculo_derecho dar_baja_socio cambiar_categoria deshacer_baja_vehiculo deshacer_baja_socio'),
+  ('consulta', 'ADM CON', 'persona_con_nombre'),
+  ('consulta', 'ADM CON VEN FIS', 'lista_socios'),
+  ('consulta', 'ADM CON', 'bajas_de_hoy'),
   ('cambio', 'ADM CON', 'asignar_caja cambiar_caja_asignada'),
   ('consulta', 'ADM CON AUX SEC VEN', 'cajas_cobro'),
   ('consulta', 'ADM CON AUX', 'bancos_cobro'),

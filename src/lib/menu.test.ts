@@ -5,7 +5,7 @@ import { escribe, inicio, menuPara, ROLES, rutaActiva, type Rol } from "./menu.t
 const nombres = (r: Parameters<typeof menuPara>[0]) => menuPara(r).map((i) => i.etiqueta);
 
 test("AUX ve su ventanilla y Ahorros", () => {
-  assert.deepEqual(nombres("AUX"), ["Cobrar", "Otros ingresos", "Vender material", "Ahorros", "Consulta de ahorros", "Arqueo de mi caja"]);
+  assert.deepEqual(nombres("AUX"), ["Cobrar", "Otros ingresos", "Vender material", "Cajas y arqueo", "Ahorros", "Consulta de ahorros", "Arqueo de mi caja"]);
 });
 
 test("CON y ADM ven todas las pantallas", () => {

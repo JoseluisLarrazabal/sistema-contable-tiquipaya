@@ -73,26 +73,30 @@ const cobro = [
   op({ operacion_id: "a", serie: "AH", numero: 5, concepto_codigo: "AHORRO", importe: 10, precio: 10, total: 10 }),
 ];
 
-test("armarImpresion: un recibo por el cobro, el ahorro aparte y una hoja por semana", async () => {
+test("armarImpresion: un recibo por el cobro, con su ahorro, y una hoja por semana", async () => {
   const { armarImpresion } = await import("./impresion.ts");
   const p = armarImpresion(cobro);
-  assert.equal(p.cobro!.numero, "HR-2026-000001, 000002 · NV-2026-000007");
+  assert.equal(p.cobro!.numero, "HR-2026-000001, 000002 · NV-2026-000007 · AH-2026-000005");
   assert.deepEqual(p.cobro!.lineas.map((l) => [l.codigo, l.detalle, l.recibos, l.cantidad, l.precio, l.importe]), [
     ["NIVA", "SEMANA 43 Y 44", "NV-2026-000007", 2, 8010, 16020],
     ["HOJA", "SEMANA 45 Y 46", "HR-2026-000001, 000002", 2, 9000, 18000],
+    ["AHORRO", "", "AH-2026-000005", 1, 1000, 1000],
   ]);
-  assert.equal(p.cobro!.total, 34020); // centavos: 160,20 + 90 + 90, sin el ahorro
+  assert.equal(p.cobro!.total, 35020); // centavos: 160,20 + 90 + 90 + 10 de ahorro
   assert.equal(p.cobro!.anulado, "no");
   assert.equal(p.cobro!.copia, false);
-  assert.deepEqual(p.aparte.map((x) => x.operacion_id), ["a"]);
+  assert.deepEqual(p.aparte, []);
+  assert.equal(armarImpresion(cobro.map((x) => ({ ...x, copia: x.serie === "AH" }))).cobro!.copia, false); // el ahorro ya impreso solo no hace COPIA al cobro
+  // En dólares no se suma con los bolivianos: conserva su recibo.
+  assert.deepEqual(armarImpresion(cobro.map((x) => (x.serie === "AH" ? { ...x, moneda: "USD" as const } : x))).aparte.map((x) => x.operacion_id), ["a"]);
   assert.deepEqual(p.hojas.map((x) => x.operacion_id), ["h2", "h1"]);
 });
 
 test("armarImpresion: la parte anulada sale marcada, no suma y no tiene hoja", async () => {
   const { armarImpresion } = await import("./impresion.ts");
   const p = armarImpresion(cobro.map((x) => ({ ...x, anulado: x.operacion_id === "h1", copia: x.operacion_id === "n" })));
-  assert.deepEqual(p.cobro!.lineas.map((l) => [l.detalle, l.anulada, l.importe]), [["SEMANA 43 Y 44", false, 16020], ["SEMANA 45", true, 9000], ["SEMANA 46", false, 9000]]);
-  assert.equal(p.cobro!.total, 25020);
+  assert.deepEqual(p.cobro!.lineas.map((l) => [l.detalle, l.anulada, l.importe]), [["SEMANA 43 Y 44", false, 16020], ["SEMANA 45", true, 9000], ["SEMANA 46", false, 9000], ["", false, 1000]]);
+  assert.equal(p.cobro!.total, 26020);
   assert.equal(p.cobro!.anulado, "parcial");
   assert.equal(p.cobro!.copia, true);
   assert.deepEqual(p.hojas.map((x) => x.operacion_id), ["h2"]);

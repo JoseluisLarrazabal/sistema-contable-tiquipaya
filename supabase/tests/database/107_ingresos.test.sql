@@ -111,7 +111,7 @@ insert into ids select 'v1', public.registrar_vehiculo('V1', 'hoja_ruta', null, 
 insert into ids select 'v2', public.registrar_vehiculo('V2', 'hoja_ruta', null, '1002ABC', (select v from ids where k = 'maria'), date '2025-06-01');
 insert into ids select 'vbaja', public.registrar_vehiculo('VBAJA', 'hoja_ruta', null, '1003ABC', (select v from ids where k = 'juan'), date '2025-06-01');
 insert into ids select 'v3', public.registrar_vehiculo('V3', 'hoja_ruta', null, '1005ABC', (select v from ids where k = 'maria'), date '2025-06-01');
-select public.dar_baja_vehiculo((select v from ids where k = 'vbaja'));
+select public.dar_baja_vehiculo((select v from ids where k = 'vbaja'), null, 'prueba');
 select public.registrar_vehiculo('VSIN', 'hoja_ruta', null, '1004ABC', (select v from ids where k = 'juan'), date '2025-06-01');
 insert into ids select 'vsin', id from app.vehiculo where org_id = 'aaaaaaaa-0000-0000-0000-000000000001' and codigo = 'VSIN';
 insert into ids select 'pb', id from app.persona where org_id = 'bbbbbbbb-0000-0000-0000-000000000001';

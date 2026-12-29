@@ -51,8 +51,12 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
   const idErr = useId();
   const formEl = useRef<HTMLFormElement>(null);
   const err = useRef<HTMLParagraphElement>(null);
-  // El foco va al error ya pintado; con éxito no se mueve.
+  // El foco va al error ya pintado, o a la pregunta (así un segundo Enter no la contesta solo); con éxito no se mueve.
+  const pregunta = useRef<HTMLDivElement>(null);
+  // Solo el botón contesta «Sí»: si fuera de envío, un Enter en cualquier campo lo pulsaría (es el primero del formulario).
+  const confirmado = useRef(false);
   useEffect(() => {
+    if (estado.confirmar) pregunta.current?.focus();
     if (!estado.error) return;
     const campo = estado.campo && formEl.current?.querySelector<HTMLElement>(`[name="${estado.campo}"]:not([type=hidden]), [data-campo="${estado.campo}"]`);
     (campo || err.current)?.focus();
@@ -66,7 +70,8 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
       onChange={() => { if (estado.confirmar) setEstado({}); }}
       onSubmit={(e) => {
         e.preventDefault();
-        const datos = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); // el botón «Sí» viaja como dato
+        const datos = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); // el botón pulsado viaja como dato
+        if (confirmado.current) datos.set("confirmar", "si");
         empezar(async () => {
           let r: Estado;
           try {
@@ -88,10 +93,11 @@ export function FormAccion({ accion, boton, children, ancho, aviso, deshabilitad
     >
       <div className="frm-campos" key={version}>{children}</div>
       {estado.confirmar && (
-        <div className="warn eg-dup" role="alert">
+        <div ref={pregunta} tabIndex={-1} className="warn eg-dup" role="alert">
           <Icono nombre="triangle-alert" />
           <span>{estado.confirmar}</span>
-          <button type="submit" name="confirmar" value="si" className="btn" disabled={pendiente}>Sí, es correcta: guardar</button>
+          <button type="button" className="btn" disabled={pendiente}
+            onClick={() => { confirmado.current = true; formEl.current?.requestSubmit(); confirmado.current = false; }}>{estado.si ?? "Sí, es correcta: guardar"}</button>
         </div>
       )}
       <div className="frm-pie">

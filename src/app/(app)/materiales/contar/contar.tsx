@@ -10,13 +10,13 @@ import { consultarConteo, registrarConteo } from "../acciones";
 import type { Formulario } from "../formularios";
 import { Hecho } from "../hecho";
 
-export function Contar({ usuario, datos }: { usuario: string; datos: Formulario | null }) {
+export function Contar({ usuario, datos, articulo: elegido, que }: { usuario: string; datos: Formulario | null; articulo: string; que: "valor" | "unidades" }) {
   const ir = useRouter();
   const contrapartidas = (dif: number) => datos?.contrapartidas.filter((c) => c.clase === (dif < 0 ? "gasto" : "ingreso")) ?? [];
   // Negativo: falta o vale menos (gasto). Positivo: sobra o vale más (ingreso).
   const signo = (e: typeof CONTEO_VACIO) => (e.que === "valor" ? (parsearMonto(e.valor) ?? aCentavos(Number(e.valen))) - aCentavos(Number(e.valen)) : Number(e.contadas) - Number(e.quedan));
   const envio = useEnvio<typeof CONTEO_VACIO, DocInventario>({
-    llave: "conteo-pendiente", usuario, vacia: CONTEO_VACIO, que: "el ajuste",
+    llave: "conteo-pendiente", usuario, vacia: { ...CONTEO_VACIO, articulo: elegido, que }, que: "el ajuste",
     // Si la existencia cambió, la cuenta elegida pudo quedar fuera de la lista: no se envía lo que ya no se ve.
     validar: (e) => validarConteo({ ...e, cuenta: !datos || contrapartidas(signo(e)).some((c) => c.codigo === e.cuenta) ? e.cuenta : "" }),
     registrar: registrarConteo,
@@ -26,7 +26,7 @@ export function Contar({ usuario, datos }: { usuario: string; datos: Formulario 
   });
   const { f, poner, editable, fase, doc, id, invalido, desc } = envio;
   if (fase === "hecho" && doc) {
-    return <Hecho doc={doc} que={f.que !== "valor" ? "Diferencia" : signo(f) < 0 ? "Baja de valor" : "Subida de valor"} detalle="" otra={() => { envio.nuevo(); ir.refresh(); }} otraTexto={f.que === "valor" ? "Corregir otro artículo" : "Contar otro artículo"} />;
+    return <Hecho doc={doc} que={f.que !== "valor" ? "Diferencia" : signo(f) < 0 ? "Baja de valor" : "Subida de valor"} detalle="" otra={() => { envio.nuevo(); if (elegido) ir.push("/materiales/contar"); else ir.refresh(); }} otraTexto={f.que === "valor" ? "Corregir otro artículo" : "Contar otro artículo"} />;
   }
 
   const articulo = datos?.materiales.find((m) => m.codigo === f.articulo);

@@ -163,10 +163,12 @@ function numerosDe(rs: ReciboImpreso[]): string {
   }).join(" · ");
 }
 
-// Lo que se imprime de los recibos de un cobro: el RECIBO-COBRO (hojas, atrasadas, nivelación y frecuencias), lo que lleva recibo propio
-// (ahorro y lo que no es cobro de ventanilla) y las hojas de ruta vigentes. Qué semana lleva hoja ya lo decidió el servidor al cobrar.
+// Lo que se imprime de los recibos de un cobro: el RECIBO-COBRO (hojas, atrasadas, nivelación, frecuencias y el ahorro cobrado con ellas: CTO, 29-dic),
+// lo que lleva recibo propio (el ahorro por separado y lo que no es cobro de ventanilla) y las hojas de ruta vigentes. Qué semana lleva hoja ya lo decidió el servidor al cobrar.
 export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro | null; aparte: ReciboImpreso[]; hojas: ReciboImpreso[] } {
-  const delCobro = recibos.filter((r) => r.frecuencia || esHoja(r));
+  const cobradas = recibos.filter((r) => r.frecuencia || esHoja(r));
+  const ahorros = cobradas.length ? recibos.filter((r) => formatoDe(r) === "ah" && r.moneda !== "USD") : [];
+  const delCobro = [...cobradas, ...ahorros];
   const aparte = recibos.filter((r) => !delCobro.includes(r));
   const hojas = delCobro.filter((r) => esHoja(r) && !r.anulado);
   if (!delCobro.length) return { cobro: null, aparte, hojas };
@@ -183,17 +185,18 @@ export function armarImpresion(recibos: ReciboImpreso[]): { cobro: ReciboCobro |
     grupos.set(clave, [...(grupos.get(clave) ?? []), r]);
   }
   const lineas = [
-    ...delCobro.filter((r) => !esHoja(r)).sort(porNumero).map((r) => linea([r], detalleFrecuencia(r))),
+    ...cobradas.filter((r) => !esHoja(r)).sort(porNumero).map((r) => linea([r], detalleFrecuencia(r))),
     ...[...grupos.values()].map((rs) => linea(rs, `SEMANA ${listaSemanas(rs.map((r) => ({ gestion: r.gestion!, semana: r.semana! })), rs[0].gestion_cobro ?? undefined)}`.toUpperCase())),
+    ...ahorros.sort(porNumero).map((r) => linea([r], "")),
   ];
   const anuladas = lineas.filter((l) => l.anulada).length;
   return {
     cobro: {
       cabecera: delCobro[0], lineas,
-      numero: delCobro.length > 1 ? numerosDe(delCobro) : comprobante(delCobro[0]),
+      numero: delCobro.length > 1 ? [cobradas, ahorros].filter((l) => l.length).map(numerosDe).join(" · ") : comprobante(delCobro[0]),
       total: lineas.reduce((n, l) => n + (l.anulada ? 0 : l.importe), 0),
       anulado: anuladas === 0 ? "no" : anuladas === lineas.length ? "total" : "parcial",
-      copia: delCobro.some((r) => r.copia),
+      copia: cobradas.some((r) => r.copia), // el ahorro puede haberse impreso antes solo, desde Ahorros
     },
     aparte, hojas,
   };
